@@ -355,6 +355,7 @@ function setupChatRoom() {
 
     if (captureBtn) {
         captureBtn.addEventListener('click', () => {
+            if (db && (db.uiMode === 'a' || db.uiMode === 'c')) return;
             enterChatMultiSelectMode(null, 'capture');
             showPanel('none');
         });
@@ -691,6 +692,38 @@ function setupChatRoom() {
         clearTimeout(csBgLongPressTimer);
     });
 
+    /* 桌面端：鼠标左键按住 500ms 触发长按菜单（右键 contextmenu 已单独处理） */
+    let _mouseLPTimer = null, _mouseLPStart = null, _mouseLPOpen = false;
+    messageArea.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.id === 'load-more-btn' || isInMultiSelectMode) return;
+        if (e.target.closest('.message-avatar')) return;
+        const messageWrapper = e.target.closest('.message-wrapper');
+        if (!messageWrapper) return;
+        _mouseLPStart = { x: e.clientX, y: e.clientY };
+        const sx = e.clientX, sy = e.clientY;
+        clearTimeout(_mouseLPTimer);
+        _mouseLPTimer = setTimeout(() => {
+            _mouseLPOpen = true;
+            try {
+                if (window.getSelection) window.getSelection().removeAllRanges();
+                handleMessageLongPress(messageWrapper, sx, sy);
+            } finally {
+                setTimeout(() => { _mouseLPOpen = false; }, 350);
+            }
+        }, 500);
+    });
+    messageArea.addEventListener('mousemove', (e) => {
+        if (_mouseLPStart && (Math.abs(e.clientX - _mouseLPStart.x) > 10 || Math.abs(e.clientY - _mouseLPStart.y) > 10)) {
+            clearTimeout(_mouseLPTimer);
+        }
+    });
+    ['mouseup', 'mouseleave'].forEach(ev => messageArea.addEventListener(ev, () => clearTimeout(_mouseLPTimer)));
+    /* 长按松手的那一下 click 会把刚弹出的菜单关掉，捕获阶段吞掉这一下 */
+    messageArea.addEventListener('click', (e) => {
+        if (_mouseLPOpen) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+
     /* 点击消息区以外的地方时，清除所有单词选中 */
     document.addEventListener('click', function (e) {
         if (e.target.closest('.dict-overlay')) return; /* 词典卡片内部的点击不清除（遮罩点击也不清除，因为 DictCard.hide 后下一行再清） */
@@ -750,7 +783,12 @@ function setupChatRoom() {
     document.getElementById('select-all-msg-btn').addEventListener('click', toggleSelectAllMessages);
     document.getElementById('generate-capture-btn').addEventListener('click', generateCapture);
     document.getElementById('close-capture-modal-btn').addEventListener('click', () => {
-        document.getElementById('capture-result-modal').classList.remove('visible');
+        const m = document.getElementById('capture-result-modal');
+        m.classList.remove('visible', 'drawer-open');
+        const convo = document.getElementById('capture-convo');
+        if (convo) convo.innerHTML = '';
+        const prev = document.getElementById('capture-preview-container');
+        if (prev) prev.innerHTML = '';
     });
     document.getElementById('cancel-reply-btn').addEventListener('click', cancelQuoteReply);
 }
@@ -863,7 +901,8 @@ function openChatRoom(chatId, type) {
     if (peekBtn) {
         if (type === 'private') {
             // 角色设置里可关闭「显示查手机图标」→ 只隐视觉，位置和点击保留
-            const hidden = !!(chat && chat.peekBtnHidden);
+            // 但自定义气泡 CSS 写了 peek 相关选择器时不隐（用户自己画的样式不能被清除规则抹掉）
+            const hidden = !!(chat && chat.peekBtnHidden) && !(typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(chat));
             peekBtn.style.display = 'flex';   // 清掉群聊分支遗留的 display:none
             peekBtn.classList.toggle('mie-peek-hidden', hidden);
             // inline !important：主题里有更高特异性的 opacity:1 !important，普通赋值压不过
@@ -1030,7 +1069,7 @@ async function sendMessage() {
     messageInput.value = '';
     if (!chat.history) chat.history = [];
 
-    if (db.apiSettings && db.apiSettings.timePerceptionEnabled) {
+    if (typeof isTimePerceptionEnabled === 'function' && isTimePerceptionEnabled()) {
         const now = new Date();
         const lastMessageTime = chat.lastUserMessageTimestamp;
         if (lastMessageTime) {

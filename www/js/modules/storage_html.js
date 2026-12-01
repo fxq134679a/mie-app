@@ -55,8 +55,7 @@ function injectStorageHTML() {
                 <div class="storage-group-title">单独备份</div>
                 <div class="storage-solo-row">
                     <div class="storage-solo-info">
-                        <span class="storage-solo-name">📖 世界书</span>
-                        <span class="storage-solo-desc">导出全部世界书条目；导入时只新增，原有世界书和其他数据不会被覆盖</span>
+                        <span class="storage-solo-name">📖 世界书</span>
                     </div>
                     <div class="storage-solo-btns">
                         <button class="storage-action-btn storage-export-btn" id="wb-solo-export-btn">导出</button>
@@ -65,8 +64,7 @@ function injectStorageHTML() {
                 </div>
                 <div class="storage-solo-row">
                     <div class="storage-solo-info">
-                        <span class="storage-solo-name">🎨 主屏幕美化</span>
-                        <span class="storage-solo-desc">主屏幕壁纸 + APP 图标；导入只替换这两项，其他数据不受影响</span>
+                        <span class="storage-solo-name">🎨 主屏幕美化</span>
                     </div>
                     <div class="storage-solo-btns">
                         <button class="storage-action-btn storage-export-btn" id="homestyle-solo-export-btn">导出</button>

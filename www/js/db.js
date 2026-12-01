@@ -169,6 +169,43 @@ const DEFAULT_COT_PRESETS = [
     }
 ];
 
+/* 内置默认聊天预设：AI 核心准则 + 时间感知，只读、置顶、默认启用
+   用户不可编辑/删除；时间感知条目(pe_time_sense)的启用状态 = 时间感知功能开关 */
+const DEFAULT_CHAT_PRESET = {
+    id: 'cp_default_builtin',
+    name: '默认预设',
+    isDefault: true,
+    enabled: true,
+    version: 3,
+    promptEntries: [
+        {
+            id: 'pe_cp_format',
+            title: '消息格式',
+            enabled: true,
+            content: '所有回复使用消息格式输出：普通消息 [{角色名}：内容]；语音 [{角色名}的语音：内容]；照片 [{角色名}发来的照片：描述]；引用 [{角色名}引用“原文”并回复：回复]；转账 [{角色名}的转账：金额元；备注：备注]；红包 [hb:金额:留言]；撤回 [{角色名}撤回了一条消息：内容]；动态 [{角色名}发布了一条动态：内容]。一次回复多条短消息，各格式灵活搭配。'
+        },
+        {
+            id: 'pe_cp_rhythm',
+            title: '聊天节奏',
+            enabled: true,
+            content: '模拟真人聊天节奏：一次回复数条短消息，保持数量随机，勿陷入固定套路；普通消息为主，其他消息为辅，聊天略显单调时主动用其他消息格式丰富对话、推进剧情；结尾留给用户回应的空间。'
+        },
+        {
+            id: 'pe_cp_rules',
+            title: '行为准则',
+            enabled: true,
+            content: '像真人一样聊天：正常人的注意力是有限的，不会每句话都逐句回复；不对已有信息进行重复反问；对玩梗、玩笑直接回应，不调侃不质疑不升华；维持角色的真实生活运转；本次回复要与上一轮回复在消息条数、格式出现位置上做出区别，杜绝套路化。'
+        },
+        {
+            id: 'pe_time_sense',
+            title: '时间感知加强',
+            enabled: true,
+            content: '每条消息都带有时间标记，你能感知时间的流逝。用户和你一样是普通人，有自己的工作、学习、生活和朋友：没话说或各自忙碌时几天甚至更久不联系，是再正常不过的事，不回复绝不代表失联、失踪或冷落。因此严禁质问、抱怨、追责（如“你这么多天去哪了”“怎么一直不回我”“我这几天都在等你”），不要渲染被冷落、失落、焦虑之类的情绪。间隔较久后用户重新找你时，像现实中网上聊天的人那样自然回应即可：具体怎么反应（是否调侃、调侃什么、用什么语气）完全由你的性格和人设决定，正常接续或开启新话题就好；不要假装刚才还在连续聊天，也不要反复提“好久不见”。这段时间里你同样在过自己的生活（上班、上学、社交、日常琐事），被问起就按角色身份自然讲述，绝不要说成一直在干等用户的消息。'
+        }
+    ],
+    regexRules: []
+};
+
 const globalSettingKeys = [
     'apiSettings', 'wallpaper', 'homeScreenMode', 'fontUrl', 'customIcons',
     'apiPresets', 'bubbleCssPresets', 'myPersonaPresets', 'globalCss',
@@ -176,10 +213,12 @@ const globalSettingKeys = [
     'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
     'globalSendSound', 'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
     'chatPresets', 'journalFont', 'journalRoleFonts',
+    'simPhoneEnabled',
+    'simPhoneOutsideBg', 'simPhoneFrameColor', 'simPhoneShowTime', 'simPhoneShowIcons', 'simPhoneBatteryDrain',
     'cotSettings', 'cotPresets', 'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint',
     'workshopSettings', 'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder',
     'homeLayoutPages', 'widgetTemplates', 'addedWidgets', 'backupReminderSettings',
-    'stUnlocked', 'igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan',
+    'stUnlocked', 'igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks',
     'xAvatarSettings', 'igFollowState', 'igNotifications', 'uiMode', 'aModeLook', 'aModeGlass', 'aModeBubble', 'aModeSendColor',
     'mailboxLetters', 'wallet', 'cardPools', 'cardDrawPrefs',
     'communityMoments', 'communityGroups', 'communitySettings', 'wxEmojiRecent', 'kaomojiData',
@@ -812,6 +851,7 @@ const loadData = async () => {
             xAvatarSettings: [],
             igFollowState: {},
             igStories: {},
+            igReplyTasks: [],
             igNotifications: [],
             wallet: { balance: 0, transactions: [], cardNumber: '6222 0913 2026 1111', cardholder: 'MIE MEMBER', updatedAt: 0 },
             communityMoments: [],
@@ -819,10 +859,37 @@ const loadData = async () => {
             communitySettings: {},
             wxEmojiRecent: [],
             kaomojiData: [],
-            coupleWidget: { on: false, charId: '', since: '', syncedAt: 0 }
+            coupleWidget: { on: false, charId: '', since: '', syncedAt: 0 },
+            simPhoneEnabled: false,
+            simPhoneOutsideBg: '#dcdce1',
+            simPhoneFrameColor: '#17171b',
+            simPhoneShowTime: true,
+            simPhoneShowIcons: true,
+            simPhoneBatteryDrain: false
         };
         db[key] = settings[key] !== undefined ? settings[key] : (defaultValue[key] !== undefined ? JSON.parse(JSON.stringify(defaultValue[key])) : undefined);
     });
+
+    /* 内置默认聊天预设：保证存在且置顶（用户删除后下次启动自动恢复）；版本低于内置版时自动刷新条目内容（只读内容以源码为准，保留启用状态） */
+    if (!Array.isArray(db.chatPresets)) db.chatPresets = [];
+    const _defCpIdx = db.chatPresets.findIndex(p => p && p.isDefault);
+    if (_defCpIdx === -1) {
+        db.chatPresets.unshift(JSON.parse(JSON.stringify(DEFAULT_CHAT_PRESET)));
+    } else {
+        const _defCp = db.chatPresets[_defCpIdx];
+        if ((_defCp.version || 1) < (DEFAULT_CHAT_PRESET.version || 1)) {
+            const _fresh = JSON.parse(JSON.stringify(DEFAULT_CHAT_PRESET));
+            _defCp.name = _fresh.name;
+            _defCp.promptEntries = _fresh.promptEntries;
+            _defCp.regexRules = _fresh.regexRules;
+            _defCp.version = _fresh.version;
+            db.chatPresets[_defCpIdx] = _defCp;
+        }
+        if (_defCpIdx !== 0) {
+            db.chatPresets.splice(_defCpIdx, 1);
+            db.chatPresets.unshift(_defCp);
+        }
+    }
 
     // Data integrity checks
     db.characters.forEach(c => {

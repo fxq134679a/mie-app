@@ -147,7 +147,7 @@
         if (!list) return;
         loadRoles();
         if (!view.roles.length) {
-            list.innerHTML = '<p class="mb-role-font-empty">还没有角色。先在主屏幕里添加角色，再回来给 TA 挑字体。</p>';
+            list.innerHTML = '<p class="mb-role-font-empty">还没有角色</p>';
             return;
         }
         list.innerHTML = view.roles.map((role) => {
@@ -257,7 +257,7 @@
             toRoleId: 'self',
             fromName: '信箱',
             toName: '你',
-            content: '这是你的信箱。\n\n从今天起，你可以给手机里的任何一个角色写信，也可以让他们坐下来，认真给你写一封。\n\n点右上角的 +，选一个角色当收件人，把想说的话写在信纸上。如果想收到他们的来信，把寄件人换成角色、收件人换成你，再点「让 TA 写」，信就会自己落到信箱里。\n\n信纸一页放不下的时候，左右轻轻一滑就能翻页。\n\n收到信以后，左上角的回形针会提醒你还没拆。拆开时，封盖会翻起来，信纸从信封里抽出来。读完了，把信收回信封，它会自己躺回原来的位置。',
+            content: '这是你的信箱。\n\n从今天起，你可以给手机里的任何一个角色写信，也可以让他们坐下来，认真给你写一封。',
             createdAt: new Date().toISOString(),
             readAt: null,
             reply: null,
@@ -589,7 +589,6 @@
                         <button type="button" class="mb-decor-test" id="mb-decor-test-btn">放一封测试信</button>
                     </div>
                     <div class="mb-decor-list" id="mb-decor-list"></div>
-                    <p class="mb-note">勾选后，TA 写信时才「可以」使用这些效果——用不用由信的内容和心情决定，不是每封都会出现。划掉心事可点击查看；随信照片需要先在绘图工坊配好 API。</p>
                 </div>
                 <p class="mb-note">信件只保存在这台设备里。密码锁是本地锁，不用于保护真正机密的信息。</p>
             </div>
@@ -1125,7 +1124,7 @@
                 `<label class="mb-decor-opt"><input type="checkbox" data-role="${esc(r.id)}" data-decor="${key}"${d[key] !== false ? ' checked' : ''}><span>${label}</span></label>`
             ).join('');
             return `<div class="mb-decor-row"><span class="mb-decor-name">${esc(r.name)}</span>${opts}</div>`;
-        }).join('') : '<p class="mb-note">还没有角色，先去聊天里创建一个。</p>';
+        }).join('') : '<p class="mb-note">还没有角色</p>';
     }
 
     function syncAiRow() {
@@ -1138,7 +1137,7 @@
 
     function openAiWrite() {
         if (!view.roles.length) {
-            toast('还没有角色，先去聊天里创建一个');
+            toast('还没有角色');
             return;
         }
         const role = view.roles.slice().sort((a, b) => ((b.raw.history || []).length) - ((a.raw.history || []).length))[0];
@@ -1193,7 +1192,7 @@
         $('mb-write-title').textContent = letter ? 'Edit Letter' : 'Write a Letter';
         $('mb-btn-del').hidden = !letter;
         $('mb-roles-note').hidden = !!letter || view.roles.length > 0;
-        $('mb-roles-note').textContent = view.roles.length ? '' : '还没有角色，先去聊天里创建一个，再回来写信。';
+        $('mb-roles-note').textContent = view.roles.length ? '' : '还没有角色';
 
         for (const id of ['mb-lock-days', 'mb-lock-hours', 'mb-lock-minutes', 'mb-letter-password', 'mb-ai-topic']) $(id).value = '';
         $('mb-remove-lock-row').hidden = !letter;

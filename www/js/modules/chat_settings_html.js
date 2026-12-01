@@ -55,11 +55,12 @@ const chatSettingsHtml = `
                                 <div class="kkt-item-label" style="margin-bottom:8px;">角色人设</div>
                                 <textarea id="setting-char-persona" class="ios-glass-input" style="width:100%; min-height:80px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(31,35,65,.08), 0 1px 3px rgba(31,35,65,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:14px; color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="详细描述角色的性格..."></textarea>
                             </div>
-                             <!-- 表情包分组 -->
-                            <div data-a-hide class="kkt-item" style="flex-direction:column; align-items:flex-start;">
-                                <div class="kkt-item-label" style="margin-bottom:8px;">可用表情包分组</div>
-                                <div id="setting-char-sticker-groups-container" style="width:100%; max-height: 120px; overflow-y: auto; border: 1px solid #eee; padding: 10px; border-radius: 8px;">
-                                    <!-- JS populate -->
+                             <!-- 表情包 -->
+                            <div data-a-hide class="kkt-item" style="align-items:center;">
+                                <div class="kkt-item-label">表情包</div>
+                                <div class="kkt-item-control" style="display:flex;align-items:center;gap:10px;">
+                                    <span id="setting-char-sticker-count" style="font-size:12px;color:#999;">已选 0 组表情</span>
+                                    <button type="button" id="edit-char-sticker-groups-btn" class="btn btn-small btn-secondary" style="margin:0;padding:5px 14px;">编辑</button>
                                 </div>
                             </div>
                         </div>
@@ -143,16 +144,28 @@ const chatSettingsHtml = `
                                 </div>
                             </div>
                             <div id="status-preset-body" style="display:none; padding: 4px 0 6px;">
-                                <div class="preset-select-container" style="width: 100%;">
-                                    <label class="preset-select-label">选择预设（应用到当前角色）</label>
-                                    <div style="display:flex; gap:5px; align-items:center; width:100%;">
-                                        <select id="setting-status-preset-select" style="flex:1; border: 1px solid #eee; border-radius: 6px; padding: 6px;">
-                                            <option value="">-- 选择预设自动填充 --</option>
+                                <div class="kkt-item">
+                                    <div class="kkt-item-label">选择预设</div>
+                                    <div class="kkt-item-control">
+                                        <select id="setting-status-preset-select" style="border:none; background:transparent; text-align:right; max-width:160px;">
+                                            <option value="">选择</option>
                                         </select>
                                     </div>
                                 </div>
-                                <div style="font-size:12px; line-height:1.6; color:#999; margin-top:8px;">
-                                    状态栏格式、正则等详细配置请到「更多」页面的状态栏中修改
+                                <div class="kkt-item">
+                                    <div class="kkt-item-label">随机预设</div>
+                                    <div class="kkt-item-control">
+                                        <label class="kkt-switch">
+                                            <input type="checkbox" id="setting-status-random-enabled">
+                                            <span class="kkt-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="kkt-item">
+                                    <div class="kkt-item-label">每 x 轮生成一次</div>
+                                    <div class="kkt-item-control">
+                                        <input type="number" id="setting-status-history-limit" value="3" min="0" style="width:50px; text-align:right; border:none;">
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -260,7 +273,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">角色状态栏</div>
-                                        <div class="feature-card-desc">显示角色实时状态</div>
                                     </div>
                                 </div>
 
@@ -280,7 +292,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">主动发消息</div>
-                                        <div class="feature-card-desc">她会自己来找你（默认关闭）</div>
                                     </div>
                                 </div>
 
@@ -318,7 +329,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">真实相册</div>
-                                        <div class="feature-card-desc">匹配相册图片发送</div>
                                     </div>
                                 </div>
 
@@ -353,7 +363,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">朋友圈互动</div>
-                                        <div class="feature-card-desc">允许角色发动态</div>
                                     </div>
                                 </div>
 
@@ -378,7 +387,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">商城互动</div>
-                                        <div class="feature-card-desc">允许角色购买商品</div>
                                     </div>
                                 </div>
 
@@ -395,7 +403,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">主动通话</div>
-                                        <div class="feature-card-desc">允许角色发起通话</div>
                                     </div>
                                 </div>
 
@@ -432,7 +439,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">吃了么记录</div>
-                                        <div class="feature-card-desc">开启后角色可使用吃了么记账</div>
                                     </div>
                                 </div>
 
@@ -449,7 +455,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">自动隔空投送</div>
-                                        <div class="feature-card-desc">角色发图时自动接收</div>
                                     </div>
                                 </div>
 
@@ -466,7 +471,6 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">自动生图</div>
-                                        <div class="feature-card-desc">角色发图时画出真实图片</div>
                                     </div>
                                 </div>
 
@@ -508,21 +512,6 @@ const chatSettingsHtml = `
                                     <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
                                         <div class="kkt-item-label" style="margin-bottom:8px;">正则替换式 (HTML Template)</div>
                                         <textarea id="setting-status-replace" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px; min-height:60px;" placeholder='例如：<div class="hp-bar" style="width:$1%"></div>'></textarea>
-                                    </div>
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">状态栏更新频率：每 x 次回复生成 1 个（0 = 不生成）</div>
-                                        <div class="kkt-item-control">
-                                            <input type="number" id="setting-status-history-limit" value="3" min="0" style="width:50px; text-align:right; border:none; background: #f5f5f5; border-radius: 4px; padding: 4px;">
-                                        </div>
-                                    </div>
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">随机状态</div>
-                                        <div class="kkt-item-control">
-                                            <label class="kkt-switch">
-                                                <input type="checkbox" id="setting-status-random-enabled">
-                                                <span class="kkt-slider"></span>
-                                            </label>
-                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1254,7 +1243,7 @@ const chatSettingsHtml = `
                         <button type="button" class="afm-mini-btn danger" id="afm-all-delete-btn">删除选中 (0)</button>
                         <button type="button" class="afm-mini-btn" id="afm-all-done-btn">完成</button>
                     </div>
-                    <div class="afm-lib-empty" id="afm-all-empty">还没有头像框，点击「批量上传」添加</div>
+                    <div class="afm-lib-empty" id="afm-all-empty">还没有头像框</div>
                 </div>
                 <button type="button" class="btn btn-neutral" id="afm-all-close-btn" style="width:100%; margin-top:12px;">关闭</button>
             </div>

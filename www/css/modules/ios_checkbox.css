@@ -139,3 +139,13 @@
 /* 禁用态 */
 .ios-checkbox > input:disabled + .checkbox-wrapper { opacity: 0.45; }
 .ios-checkbox:has(> input:disabled) { cursor: not-allowed; }
+
+/* 聊天预设两个弹窗：勾选框强制黑底白勾 */
+#chat-presets-modal .ios-checkbox,
+#chat-preset-editor-modal .ios-checkbox,
+#chat-presets-modal .ios-checkbox.blue,
+#chat-preset-editor-modal .ios-checkbox.blue {
+    --checkbox-color: #1c1c1e;
+    --checkbox-bg: #e5e5ea;
+    --checkbox-border: #1c1c1e;
+}

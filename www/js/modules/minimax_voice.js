@@ -631,7 +631,7 @@
                             <b style="font-size:13px;color:#1a1a1a;">${SFX_LABELS[key]}</b>
                             <span style="font-size:11px;color:#9ab0c5;">共 ${list.length} 个 · 播放时随机选一个</span>
                         </div>
-                        ${rows || '<div style="font-size:12px;color:#b8c9da;padding:2px 0 6px;">暂无音效，可点击下方添加</div>'}
+                        ${rows || '<div style="font-size:12px;color:#b8c9da;padding:2px 0 6px;">暂无音效</div>'}
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
                             <label style="display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:16px;border:1px dashed #b9d4ef;color:#4a7bb5;font-size:12px;cursor:pointer;background:#f0f7ff;">
                                 ＋ 添加音效

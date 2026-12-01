@@ -81,6 +81,11 @@ function handleMessageLongPress(messageWrapper, x, y) {
         }
     });
 
+    // 多选/长截图仅 PHONE 模式提供（A / C 模式不出现该入口）
+    const isPhoneMode = !(db && (db.uiMode === 'a' || db.uiMode === 'c'));
+    if (isPhoneMode) {
+        menuItems.push({label: '多选', action: () => enterChatMultiSelectMode(messageId, 'delete')});
+    }
     menuItems.push({label: '删除', action: () => deleteSingleMessage(messageId)});
     menuItems.push({label: '从这里创建分支', action: () => createBranchArchiveAtMessage(messageId)});
 
@@ -531,24 +536,21 @@ function cancelMessageEdit() {
 function enterChatMultiSelectMode(initialMessageId, mode = 'delete') {
     isInMultiSelectMode = true;
     currentMultiSelectMode = mode;
-    
+
     chatRoomHeaderDefault.style.display = 'none';
     chatRoomHeaderSelect.style.display = 'flex';
     document.querySelector('.chat-input-wrapper').style.display = 'none';
-    
-    if (mode === 'delete') {
-        multiSelectBar.classList.add('visible');
-        document.getElementById('multi-select-title').textContent = '选择消息';
-    } else if (mode === 'capture') {
-        document.getElementById('capture-mode-bar').classList.add('visible');
-        document.getElementById('multi-select-title').textContent = '选择截图范围';
-    }
-    
+
+    multiSelectBar.classList.add('visible');
+    const titleEl = document.getElementById('multi-select-title');
+    if (titleEl) titleEl.textContent = '选择消息';
+
     chatRoomScreen.classList.add('multi-select-active');
     selectedMessageIds.clear();
     if (initialMessageId) {
         toggleMessageSelection(initialMessageId);
     }
+    updateSelectAllBtnState();
 }
 
 function exitChatMultiSelectMode() {
@@ -556,10 +558,9 @@ function exitChatMultiSelectMode() {
     chatRoomHeaderDefault.style.display = 'flex';
     chatRoomHeaderSelect.style.display = 'none';
     document.querySelector('.chat-input-wrapper').style.display = 'block';
-    
+
     multiSelectBar.classList.remove('visible');
-    document.getElementById('capture-mode-bar').classList.remove('visible');
-    
+
     chatRoomScreen.classList.remove('multi-select-active');
     selectedMessageIds.forEach(id => {
         const el = messageArea.querySelector(`.message-wrapper[data-id="${id}"]`);
@@ -579,14 +580,10 @@ function toggleMessageSelection(messageId) {
         selectedMessageIds.add(messageId);
         el.classList.add('multi-select-selected');
     }
-    
-    if (currentMultiSelectMode === 'delete') {
-        selectCount.textContent = `已选择 ${selectedMessageIds.size} 项`;
-        deleteSelectedBtn.disabled = selectedMessageIds.size === 0;
-        updateSelectAllBtnState();
-    } else if (currentMultiSelectMode === 'capture') {
-        document.getElementById('capture-select-count').textContent = `已选择 ${selectedMessageIds.size} 项`;
-    }
+
+    if (selectCount) selectCount.textContent = `已选 ${selectedMessageIds.size} 项`;
+    if (typeof deleteSelectedBtn !== 'undefined' && deleteSelectedBtn) deleteSelectedBtn.disabled = selectedMessageIds.size === 0;
+    updateSelectAllBtnState();
 }
 
 function toggleSelectAllMessages() {
@@ -603,8 +600,8 @@ function toggleSelectAllMessages() {
             el.classList.add('multi-select-selected');
         });
     }
-    selectCount.textContent = `已选择 ${selectedMessageIds.size} 项`;
-    deleteSelectedBtn.disabled = selectedMessageIds.size === 0;
+    if (selectCount) selectCount.textContent = `已选 ${selectedMessageIds.size} 项`;
+    if (typeof deleteSelectedBtn !== 'undefined' && deleteSelectedBtn) deleteSelectedBtn.disabled = selectedMessageIds.size === 0;
     updateSelectAllBtnState();
 }
 
@@ -616,12 +613,44 @@ function updateSelectAllBtnState() {
     btn.textContent = allSelected ? '取消全选' : '全选';
 }
 
+/* 长截图：把选中对话填进全屏预览页 */
+function fillCaptureConvo() {
+    const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
+    const convo = document.getElementById('capture-convo');
+    if (!convo || !chat) return;
+    convo.innerHTML = '';
+    chat.history.filter(m => selectedMessageIds.has(m.id)).forEach(msg => {
+        const originalEl = messageArea.querySelector(`.message-wrapper[data-id="${msg.id}"]`);
+        if (originalEl) {
+            const clone = originalEl.cloneNode(true);
+            clone.classList.remove('multi-select-selected');
+            clone.style.marginBottom = '15px';
+            convo.appendChild(clone);
+        }
+    });
+}
+
+/* 长截图：打开全屏页并让抽屉上滑（previewHTML 为抽屉内初始内容，通常为生成中转圈） */
+function openCaptureResult(previewHTML) {
+    const modal = document.getElementById('capture-result-modal');
+    const storeBtn = document.getElementById('pov-store-btn');
+    const saveBtn = document.getElementById('download-capture-btn');
+    const preview = document.getElementById('capture-preview-container');
+    if (!modal || !preview) return;
+    preview.innerHTML = previewHTML || '';
+    if (saveBtn) saveBtn.disabled = true;
+    if (storeBtn) storeBtn.style.display = 'none';
+    modal.classList.add('visible');
+    requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('drawer-open')));
+}
+
 async function generateCapture() {
     // TA 视角：选中的几条按角色自己的目光重排（TA 的话在右边）再打印
     if (window.PovSnap && window.PovSnap.isPovMode()) {
         try {
             const povUrl = await window.PovSnap.captureSelected(selectedMessageIds);
             if (!povUrl) return;
+            fillCaptureConvo();
             const povContainer = document.getElementById('capture-preview-container');
             povContainer.innerHTML = '';
             const povImg = document.createElement('img');
@@ -629,6 +658,7 @@ async function generateCapture() {
             povContainer.appendChild(povImg);
             const povDownload = document.getElementById('download-capture-btn');
             if (povDownload) {
+                povDownload.disabled = false;
                 povDownload.onclick = () => {
                     const link = document.createElement('a');
                     link.href = povUrl;
@@ -643,7 +673,9 @@ async function generateCapture() {
                 povStore.style.display = '';
                 povStore.dataset.snapIds = JSON.stringify(Array.from(selectedMessageIds));
             }
-            document.getElementById('capture-result-modal').classList.add('visible');
+            const povModal = document.getElementById('capture-result-modal');
+            povModal.classList.add('visible');
+            requestAnimationFrame(() => requestAnimationFrame(() => povModal.classList.add('drawer-open')));
             exitChatMultiSelectMode();
         } catch (povError) {
             console.error('TA视角打印失败:', povError);
@@ -657,8 +689,12 @@ async function generateCapture() {
         ? await window.PovSnap.ensureH2C() : null;
 
     if (selectedMessageIds.size === 0) return showToast('请至少选择一条消息');
-    
+
     showToast('正在生成截图，请稍候...', 3000);
+
+    // 全屏预览页 + 抽屉先上滑，抽屉里显示生成中
+    fillCaptureConvo();
+    openCaptureResult('<div class="capture-loading"><div class="capture-spinner"></div>正在生成长图…</div>');
     
     // 1. 获取选中的消息元素并排序
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
@@ -721,17 +757,18 @@ async function generateCapture() {
         });
         
         const imgUrl = canvas.toDataURL('image/png');
-        
-        // 5. 显示结果
+
+        // 5. 抽屉里展示长图，保存按钮亮起
         const previewContainer = document.getElementById('capture-preview-container');
         previewContainer.innerHTML = '';
         const img = document.createElement('img');
         img.src = imgUrl;
         previewContainer.appendChild(img);
-        
-        // 设置下载按钮
+
+        // 设置保存按钮（右上角下载图标）
         const downloadBtn = document.getElementById('download-capture-btn');
         if (downloadBtn) {
+            downloadBtn.disabled = false;
             downloadBtn.onclick = () => {
                 const link = document.createElement('a');
                 link.href = imgUrl;
@@ -742,7 +779,6 @@ async function generateCapture() {
             };
         }
 
-        document.getElementById('capture-result-modal').classList.add('visible');
         exitChatMultiSelectMode();
         
     } catch (error) {

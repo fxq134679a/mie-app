@@ -1147,11 +1147,53 @@ function renderCustomizeForm() {
             </div>
         </div>
 
+        <!-- 模拟手机 -->
+        <div class="kkt-item" id="sim-phone-toggle-row" style="cursor: pointer;" onclick="if(window.SimPhoneUI)SimPhoneUI.toggleExpand()">
+            <div class="kkt-item-content">
+                <div class="kkt-item-title">模拟手机</div>
+            </div>
+            <label class="a-mode-switch" onclick="event.stopPropagation();">
+                <input type="checkbox" id="sim-phone-switch" ${db.simPhoneEnabled ? 'checked' : ''}>
+                <span class="a-mode-switch-slider"></span>
+            </label>
+            <span class="kkt-arrow" id="sim-phone-expand-arrow" style="transition: transform 0.2s ease, color 0.2s ease; transform: rotate(0deg); color: #bbb;">›</span>
+        </div>
+        <div class="island-cfg" id="sim-phone-cfg" style="display:none;">
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">框外背景颜色</span>
+                <input type="color" id="sim-outside-bg-color" value="${db.simPhoneOutsideBg || '#dcdce1'}" style="width:44px;height:28px;border:none;background:none;padding:0;cursor:pointer;">
+            </div>
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">手机框颜色</span>
+                <input type="color" id="sim-frame-color" value="${db.simPhoneFrameColor || '#17171b'}" style="width:44px;height:28px;border:none;background:none;padding:0;cursor:pointer;">
+            </div>
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">刘海时间</span>
+                <label class="a-mode-switch" onclick="event.stopPropagation();">
+                    <input type="checkbox" id="sim-show-time" ${db.simPhoneShowTime !== false ? 'checked' : ''}>
+                    <span class="a-mode-switch-slider"></span>
+                </label>
+            </div>
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">状态图标</span>
+                <label class="a-mode-switch" onclick="event.stopPropagation();">
+                    <input type="checkbox" id="sim-show-icons" ${db.simPhoneShowIcons !== false ? 'checked' : ''}>
+                    <span class="a-mode-switch-slider"></span>
+                </label>
+            </div>
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">电量消耗</span>
+                <label class="a-mode-switch" onclick="event.stopPropagation();">
+                    <input type="checkbox" id="sim-battery-drain" ${db.simPhoneBatteryDrain ? 'checked' : ''}>
+                    <span class="a-mode-switch-slider"></span>
+                </label>
+            </div>
+        </div>
+
         <!-- 灵动岛开关（整行可点击展开/收起设置） -->
         <div class="kkt-item" id="island-toggle-row" style="cursor: pointer;" onclick="AIslandUI.toggleExpand()">
             <div class="kkt-item-content">
                 <div class="kkt-item-title">灵动岛</div>
-                <div class="kkt-item-subtitle">${(window.AIsland && window.AIsland.realIsland) ? 'iPhone 真灵动岛（Live Activity），六只像素小蟹轮播' : '刘海假岛：网页胶囊盖在真灵动岛上，以假乱真'}</div>
             </div>
             <label class="a-mode-switch" onclick="event.stopPropagation();">
                 <input type="checkbox" id="island-toggle" ${window.AIsland && window.AIsland.isOn() ? 'checked' : ''} onchange="if(window.AIsland){window.AIsland.setOn(this.checked); AIslandUI.onSwitchChange(this.checked);}">
@@ -1206,7 +1248,6 @@ function renderCustomizeForm() {
             <div style="display: flex; align-items: center; margin-bottom: 10px;">
                 <div class="kkt-item-content" style="flex:1;">
                     <div class="kkt-item-title">全局字体大小</div>
-                    <div class="kkt-item-subtitle">调整应用内文字的缩放比例</div>
                 </div>
                 <span id="font-size-value" style="color: var(--primary-color); font-weight: bold; font-size: 16px;">${(db.fontSizeScale || 1.0).toFixed(1)}x</span>
             </div>
@@ -1218,7 +1259,6 @@ function renderCustomizeForm() {
             <div class="collapsible-header">
                 <div class="kkt-item-content">
                     <div class="kkt-item-title">字体库</div>
-                    <div class="kkt-item-subtitle">上传字体文件或输入链接，统一管理与应用</div>
                 </div>
                 <button type="button" id="font-lib-manage-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px; font-size:12px;" onclick="event.stopPropagation(); if(typeof openFontManageModal==='function') openFontManageModal();">管理</button>
                 <span class="collapsible-arrow">›</span>
@@ -1239,14 +1279,12 @@ function renderCustomizeForm() {
                     <div class="kkt-item" style="padding:10px 0; border-bottom:1px solid #f5f5f5;">
                         <div class="kkt-item-content">
                             <div class="kkt-item-title" style="font-size:14px;">全局字体</div>
-                            <div class="kkt-item-subtitle">整个应用的默认字体</div>
                         </div>
                         <select id="font-lib-global-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:13px;text-align:right;color:#888;"><option value="">默认字体</option></select>
                     </div>
                     <div class="kkt-item" id="font-lib-journal-btn" style="padding:10px 0; border-bottom:1px solid #f5f5f5; cursor:pointer;">
                         <div class="kkt-item-content">
                             <div class="kkt-item-title" style="font-size:14px;">日记字体</div>
-                            <div class="kkt-item-subtitle">回忆日记正文，可按角色单独设置</div>
                         </div>
                         <div id="font-lib-journal-label" style="font-size:13px; color:#888; margin-right:4px;">默认字体</div>
                         <span class="kkt-arrow">›</span>
@@ -1255,7 +1293,6 @@ function renderCustomizeForm() {
                         <div style="display:flex; align-items:center; gap:10px;">
                             <div class="kkt-item-content" style="flex:1;">
                                 <div class="kkt-item-title" style="font-size:14px;">纸条字体</div>
-                                <div class="kkt-item-subtitle">纸条上的字迹，可按角色单独设置</div>
                             </div>
                             <div id="note-font-label" style="font-size:13px; color:#888; margin-right:4px;">默认手写</div>
                             <span class="kkt-arrow">›</span>
@@ -1296,7 +1333,6 @@ function renderCustomizeForm() {
         <div class="kkt-item" onclick="openMieSplashSettings()" style="cursor: pointer;">
             <div class="kkt-item-content">
                 <div class="kkt-item-title">开屏动画</div>
-                <div class="kkt-item-subtitle">停留时间、背景图（擦雾水波效果保留）</div>
             </div>
             <span class="kkt-arrow">›</span>
         </div>
@@ -1317,7 +1353,6 @@ function renderCustomizeForm() {
         <div class="kkt-item" onclick="document.getElementById('sound-settings-modal').classList.add('visible')" style="cursor: pointer;">
             <div class="kkt-item-content">
                 <div class="kkt-item-title">消息提示音</div>
-                <div class="kkt-item-subtitle">发送与接收消息的音效</div>
             </div>
             <span class="kkt-arrow">›</span>
         </div>
@@ -1330,7 +1365,6 @@ function renderCustomizeForm() {
         <div class="kkt-item" onclick="document.getElementById('icon-settings-modal').classList.add('visible')" style="cursor: pointer;">
             <div class="kkt-item-content">
                 <div class="kkt-item-title">自定义图标</div>
-                <div class="kkt-item-subtitle">修改主页应用图标</div>
             </div>
             <span class="kkt-arrow">›</span>
         </div>
@@ -1496,7 +1530,6 @@ function renderCustomizeForm() {
                 <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom: 1px solid #f5f5f5;">
                     <div>
                         <label style="font-weight:bold; font-size:13px; color:#333; margin-bottom:0;">不自动消失</label>
-                        <p style="font-size:11px; color:#999; margin:4px 0 0;">开启后开屏会一直显示，直到点击 ENTER</p>
                     </div>
                     <label class="kkt-switch">
                         <input type="checkbox" id="splash-stay-toggle">
@@ -1616,7 +1649,6 @@ function renderCustomizeForm() {
                         <span class="kkt-slider"></span>
                     </label>
                 </div>
-                <p style="font-size: 12px; color: #999; margin-top: 5px;">开启后，AI 连续回复的多条消息都会触发提示音。</p>
 
                 <div style="background:#f9f9f9; padding:10px; border-radius:8px; margin-top:15px; border: 1px solid #f0f0f0;">
                     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
@@ -1715,6 +1747,42 @@ function renderCustomizeForm() {
             showToast('字体大小已保存');
         });
     }
+
+    // 模拟手机（事件委托：美化页每次进入都会重新渲染表单）
+    document.body.addEventListener('change', async (e) => {
+        const t = e.target;
+        if (!t || !t.id) return;
+        if (t.id === 'sim-phone-switch') {
+            db.simPhoneEnabled = t.checked;
+            await saveData();
+            if (typeof applySimPhone === 'function') applySimPhone();
+        } else if (t.id === 'sim-show-time') {
+            db.simPhoneShowTime = t.checked;
+            await saveData();
+            if (typeof applySimPhone === 'function') applySimPhone();
+        } else if (t.id === 'sim-show-icons') {
+            db.simPhoneShowIcons = t.checked;
+            await saveData();
+            if (typeof applySimPhone === 'function') applySimPhone();
+        } else if (t.id === 'sim-battery-drain') {
+            db.simPhoneBatteryDrain = t.checked;
+            await saveData();
+            if (typeof applySimPhone === 'function') applySimPhone();
+        } else if (t.id === 'sim-outside-bg-color' || t.id === 'sim-frame-color') {
+            if (t.id === 'sim-outside-bg-color') db.simPhoneOutsideBg = t.value;
+            else db.simPhoneFrameColor = t.value;
+            await saveData();
+            if (typeof applySimPhone === 'function') applySimPhone();
+        }
+    });
+
+    document.body.addEventListener('input', (e) => {
+        const t = e.target;
+        if (!t || !t.id || (t.id !== 'sim-outside-bg-color' && t.id !== 'sim-frame-color')) return;
+        const root = document.documentElement;
+        if (t.id === 'sim-outside-bg-color') root.style.setProperty('--sim-outside-bg', t.value);
+        else root.style.setProperty('--sim-frame-color', t.value);
+    });
 
     // iOS 液态玻璃下拉（通用）：点击触发开合，点选项或点外部自动收起
     function initGlassSelect(selectEl, onPick) {

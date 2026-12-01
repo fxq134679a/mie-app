@@ -197,7 +197,7 @@ function _bppEsc(s) {
 }
 function openBubblePresetPicker() {
     const presets = _getBubblePresets();
-    if (!presets.length) return showToast('暂无预设，可先点「存」把当前气泡 CSS 保存为预设');
+    if (!presets.length) return showToast('暂无预设');
     let ov = document.getElementById('bubble-preset-picker-modal');
     if (!ov) {
         ov = document.createElement('div');

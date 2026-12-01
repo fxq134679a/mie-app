@@ -762,7 +762,7 @@ function renderJournalList() {
         if (bindBtn) bindBtn.style.display = 'none';
         if (title) { title.style.display = ''; title.textContent = '智能总结'; }
         if (placeholder) {
-            placeholder.innerHTML = '<p>还没有总结哦~</p><p>点击右上角的“+号”来生成第一篇吧！</p>';
+            placeholder.innerHTML = '<p>还没有总结哦~</p>';
         }
         renderJournalCards(container, journals, placeholder, false);
         return;
@@ -784,7 +784,7 @@ function renderJournalList() {
         const switchBtnD = document.getElementById('journal-switch-char-btn');
         if (switchBtnD) switchBtnD.style.display = 'none';
         if (placeholder) {
-            placeholder.innerHTML = '<p>还没有日记哦~</p><p>点右上角的笔，让 TA 写下第一篇吧！</p>';
+            placeholder.innerHTML = '<p>还没有日记哦~</p>';
         }
         if (!journals || journals.length === 0) {
             odCurrentMonth = null;
@@ -810,7 +810,7 @@ function renderJournalList() {
         if (bindBtn) bindBtn.style.display = '';
         if (title) { title.style.display = ''; title.textContent = '总结'; }
         if (placeholder) {
-            placeholder.innerHTML = '<p>还没有总结哦~</p><p>点击右上角的“+号”来生成第一篇吧！</p>';
+            placeholder.innerHTML = '<p>还没有总结哦~</p>';
         }
         renderJournalCards(container, journals, placeholder);
         return;
@@ -826,7 +826,7 @@ function renderJournalList() {
     const odActions = document.getElementById('od-char-actions');
     if (odActions) odActions.style.display = 'none';
     if (placeholder) {
-        placeholder.innerHTML = '<p>还没有日记哦~</p><p>点击右上角的“+号”来创建第一篇吧！</p>';
+        placeholder.innerHTML = '<p>还没有日记哦~</p>';
     }
 
     if ((!journals || journals.length === 0)) {

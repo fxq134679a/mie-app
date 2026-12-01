@@ -43,7 +43,7 @@ const chatRoomHtml = `
             <div class="title-container">
                 <h1 class="title" id="multi-select-title">选择消息</h1>
             </div>
-            <div class="placeholder"></div>
+            <button class="action-btn" id="select-all-msg-btn">全选</button>
         </header>
         <main class="content">
             <div class="message-area" id="message-area"></div>
@@ -238,14 +238,13 @@ const chatRoomHtml = `
 
         
         <div id="multi-select-bar">
-            <button class="btn btn-neutral" id="select-all-msg-btn" style="width: auto; padding: 8px 12px; font-size: 13px;">全选</button>
-            <span id="select-count">已选择 0 项</span>
-            <button class="btn btn-danger" id="delete-selected-btn" style="width: auto; padding: 8px 16px;">删除已选
+            <span class="ms-count" id="select-count">已选 0 项</span>
+            <button class="ms-capsule-btn ms-danger" id="delete-selected-btn" aria-label="删除">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/></svg>
             </button>
-        </div>
-        <div id="capture-mode-bar">
-            <span id="capture-select-count">已选择 0 项</span>
-            <button class="btn btn-primary" id="generate-capture-btn" style="width: auto; padding: 8px 16px;">生成截图</button>
+            <button class="ms-capsule-btn ms-primary" id="generate-capture-btn" aria-label="长截图">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.2-1.8h5.6L16 5"/></svg>
+            </button>
         </div>
 `;
 
@@ -377,7 +376,8 @@ function renderPeekPhoneIcon(chat) {
     const peekBtn = document.getElementById('peek-btn');
     // 显隐先处理，且不依赖手机图标节点是否存在（换主题时节点可能被替换掉）
     if (peekBtn && chat && currentChatType === 'private') {
-        const hidden = !!chat.peekBtnHidden;
+        // 自定义气泡 CSS 写了 peek 相关选择器时不隐（用户自己画的样式不能被清除规则抹掉）
+        const hidden = !!chat.peekBtnHidden && !(typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(chat));
         peekBtn.classList.toggle('mie-peek-hidden', hidden);
         // 用 inline !important，才能压过主题里更高特异性的 opacity:1 !important
         peekBtn.style.setProperty('opacity', hidden ? '0' : '1', 'important');

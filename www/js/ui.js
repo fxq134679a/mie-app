@@ -60,35 +60,218 @@ function setupAirDropPanelBtn() {
 // 导航历史栈（供左滑返回手势使用）
 const screenHistory = [];
 
-// 用户回复角色快拍 → 角色生成一条回复通知（延迟落地，像真人看到后回的）
-async function igNotifyStoryReply(charId, userText) {
+// 快拍场景共用的 API 文本生成：返回一句短文案，失败时静默回退
+async function igStoryApiText(charId, prompt) {
     const c = (db.characters || []).find(x => x.id === charId);
-    if (!c) return;
+    if (!c) return '';
     const apiConfig = resolveAuxiliaryApiConfig('instagram');
     const { url, key, model, provider } = apiConfig || {};
-    let reply = '';
-    if (url && model) {
-        const prompt = `以 Instagram 用户的身份回复别人对你快拍的私信。
+    if (!url || !model) return '';
+    let endpoint, headers, requestBody;
+    if (provider === 'gemini') {
+        endpoint = `${url}/v1beta/models/${model}:generateContent?key=${key}`;
+        headers = { 'Content-Type': 'application/json' };
+        requestBody = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 1.0 } };
+    } else {
+        endpoint = `${url}/v1/chat/completions`;
+        headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` };
+        requestBody = { model, messages: [{ role: 'user', content: prompt }], temperature: 1.0 };
+    }
+    try {
+        const content = await fetchAiResponse(apiConfig, requestBody, headers, endpoint);
+        return String(content || '').replace(/```/g, '').trim().slice(0, 80);
+    } catch (e) { return ''; }
+}
+
+// 用户回复角色快拍 / 回复角色上一条回复 → 角色再调用 API 回一句
+async function igNotifyStoryReply(charId, userText, opts) {
+    const c = (db.characters || []).find(x => x.id === charId);
+    if (!c) return;
+    const o = opts || {};
+    const thread = Array.isArray(o.thread) ? o.thread.slice(-6) : [];
+    const prompt = `以 Instagram 用户的身份回复别人对你快拍的私信。
 你的身份：${igCharDisplayName(c)}
 人设：${(c.persona || '').slice(0, 200)}
-对方回复：${String(userText).slice(0, 80)}
+${thread.length ? '最近对话：\n' + thread.join('\n') + '\n' : ''}对方最新回复：${String(userText).slice(0, 80)}
 只输出一句回复（20字以内，口语化，符合人设），不要解释。`;
+    const reply = await igStoryApiText(charId, prompt);
+    const nextThread = thread.concat(['对方：' + String(userText).slice(0, 80), '你：' + (reply || String(userText).slice(0, 20))]);
+    setTimeout(() => igAddNotification(charId, o.notifType || 'storyReply', reply || String(userText).slice(0, 30),
+        Object.assign({ thread: nextThread, storyId: o.storyId || '' }, o.extra || {})), 1500 + Math.random() * 2500);
+}
+
+// 角色评论用户的快拍
+async function igGenerateStoryComment(charId, story) {
+    const c = (db.characters || []).find(x => x.id === charId);
+    if (!c) return;
+    const prompt = `以 Instagram 用户的身份评论别人刚发的快拍。
+你的身份：${igCharDisplayName(c)}
+人设：${(c.persona || '').slice(0, 200)}
+对方快拍文案：${String((story && story.caption) || '').slice(0, 80) || '（无文案）'}
+只输出一句公开评论（20字以内，口语化，符合人设），不要解释。`;
+    const text = await igStoryApiText(charId, prompt);
+    const comment = text || '好好看';
+    setTimeout(() => igAddNotification(charId, 'storyComment', comment, {
+        thread: ['对方快拍：' + String((story && story.caption) || '').slice(0, 80), '你：' + comment],
+        storyId: (story && story.id) || '',
+        thumb: (story && story.img && story.img.startsWith('data:')) ? story.img : ''
+    }), 2000 + Math.random() * 3000);
+}
+
+// 用户在通知里回复角色的快拍/评论 → 再走一次 API，形成可持续的多轮对话
+async function igSendStoryThreadReply(notif, text) {
+    const t = String(text || '').trim();
+    if (!t) return;
+    await igNotifyStoryReply(notif.charId, t, {
+        thread: Array.isArray(notif.thread) ? notif.thread : [],
+        storyId: notif.storyId || '',
+        extra: { replyTo: notif.id, thumb: notif.thumb || '' }
+    });
+    notif.read = true;
+    if (typeof saveData === 'function') saveData();
+    igUpdateNotifBadge();
+}
+
+// ===== 主动回复评论：用户发帖/快拍后，角色在设定的"发布后 N~M 小时"内调用 API 回复 =====
+// 任务按真实时间排期。App 被划掉不会执行，下次打开时把所有到期任务合并成一次 API 调用补发。
+function igGetReplyTasks() {
+    if (!Array.isArray(db.igReplyTasks)) db.igReplyTasks = [];
+    return db.igReplyTasks;
+}
+
+// 发帖/快拍时入队：按回复时间区间分组，同区间共享一个到期时刻，组内每个角色带自己的评论条数
+function igQueueReplyFor(kind, ref) {
+    const now = Date.now();
+    const groups = {};
+    (db.characters || []).forEach(c => {
+        const s = igGetCharPostSetting(c.id);
+        if (!s.replyEnabled) return;
+        const min = Math.max(0, Number(s.replyMinHours) || 0);
+        const max = Math.max(min, Number(s.replyMaxHours) || min);
+        const key = min + '~' + max;
+        if (!groups[key]) groups[key] = { min, max, members: [] };
+        const count = Math.max(1, Math.min(20, parseInt(s.replyCount, 10) || 1));
+        groups[key].members.push({ charId: c.id, count });
+    });
+    if (!Object.keys(groups).length) return;
+    const caption = String((ref && (ref.caption || ref.desc)) || '').slice(0, 80);
+    const thumb = (ref && ref.img && String(ref.img).startsWith('data:')) ? ref.img : '';
+    const refId = (ref && ref.id) || '';
+    Object.keys(groups).forEach(key => {
+        const g = groups[key];
+        const delayH = g.min + Math.random() * (g.max - g.min);
+        igGetReplyTasks().push({
+            id: 'rt_' + now + '_' + key + '_' + Math.floor(Math.random() * 100000),
+            kind, refId, caption, thumb,
+            members: g.members,
+            windowKey: key,
+            dueAt: now + delayH * 3600000,
+            createdAt: now,
+            done: false
+        });
+    });
+    if (typeof saveData === 'function') saveData();
+}
+
+// 一次 API 调用批量生成所有（到期任务里所有角色）的评论，再逐条落成通知
+async function igBatchReplyComments(items) {
+    if (!items.length) return;
+    // 按 角色+内容 聚合出每条要生成的评论数
+    const agg = [];
+    const seen = {};
+    items.forEach(it => {
+        const k = it.charId + '|' + it.kind + '|' + it.refId;
+        if (seen[k] === undefined) {
+            seen[k] = agg.length;
+            agg.push(Object.assign({}, it, { count: Math.max(1, it.count || 1) }));
+        }
+    });
+    const blocks = agg.map((g, i) => {
+        const c = (db.characters || []).find(x => x.id === g.charId);
+        const name = c ? igCharDisplayName(c) : '角色';
+        const persona = c ? String(c.persona || '').slice(0, 150) : '';
+        return `${i + 1}. 角色「${name}」${persona ? '（人设：' + persona + '）' : ''} 给${g.kind === 'story' ? '快拍' : '帖子'}「${g.caption || '（无文案）'}」写 ${g.count} 条评论`;
+    }).join('\n');
+    const prompt = `以 Instagram 用户的身份，替下列角色给对方刚发的帖子/快拍写公开评论。
+${blocks}
+要求：每条评论 1~20 字，口语化，符合各自人设，像真实好友随手评论。只输出 JSON 数组，格式：[{"i":1,"texts":["评论1","评论2"]}]，i 对应上面序号，texts 条数与要求一致，不要任何其他文字。`;
+
+    let results = null;
+    const apiConfig = resolveAuxiliaryApiConfig('instagram');
+    const { url, key, model, provider } = apiConfig || {};
+    if (url && model) {
         let endpoint, headers, requestBody;
         if (provider === 'gemini') {
             endpoint = `${url}/v1beta/models/${model}:generateContent?key=${key}`;
             headers = { 'Content-Type': 'application/json' };
-            requestBody = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 1.0 } };
+            requestBody = { contents: [{ role: 'user', parts: [{ text: '你是一个只输出 JSON 数据的 API 接口。' + prompt }] }], generationConfig: { temperature: 1.0 } };
         } else {
             endpoint = `${url}/v1/chat/completions`;
             headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` };
-            requestBody = { model, messages: [{ role: 'user', content: prompt }], temperature: 1.0 };
+            requestBody = { model, messages: [{ role: 'system', content: '你是一个只输出 JSON 数据的 API 接口。' }, { role: 'user', content: prompt }], temperature: 1.0 };
         }
         try {
-            const content = await fetchAiResponse(apiConfig, requestBody, headers, endpoint);
-            reply = String(content || '').replace(/```/g, '').trim().slice(0, 80);
-        } catch (e) { /* 静默回退 */ }
+            let content = await fetchAiResponse(apiConfig, requestBody, headers, endpoint);
+            content = String(content || '').replace(/```json/g, '').replace(/```/g, '').trim();
+            const m = content.match(/\[[\s\S]*\]/);
+            results = JSON.parse(m ? m[0] : content);
+        } catch (e) { results = null; }
     }
-    setTimeout(() => igAddNotification(charId, 'storyReply', reply || String(userText).slice(0, 30)), 1500 + Math.random() * 2500);
+
+    agg.forEach((g, i) => {
+        const row = Array.isArray(results) ? results.find(r => Number(r.i) === i + 1) : null;
+        const texts = (row && Array.isArray(row.texts) && row.texts.length) ? row.texts : null;
+        for (let n = 0; n < g.count; n++) {
+            const comment = String((texts && texts[n]) || (g.kind === 'story' ? '好好看' : '真好看！')).slice(0, 80);
+            const extra = {
+                storyId: g.refId || '',
+                thumb: g.thumb || '',
+                replyTarget: g.kind,
+                thread: [(g.kind === 'story' ? '对方快拍：' : '对方帖子：') + (g.caption || ''), '你：' + comment]
+            };
+            // 补发时按任务本该触发的时刻作为通知时间（从发布时间起算，而不是打开 App 的时刻）
+            if (g.dueAt && g.dueAt < Date.now()) extra.timestamp = g.dueAt;
+            igAddNotification(g.charId, g.kind === 'story' ? 'storyComment' : 'comment', comment, extra);
+        }
+    });
+}
+
+async function igRunReplyEngine() {
+    const tasks = igGetReplyTasks();
+    if (!tasks.length) return;
+    const now = Date.now();
+    const due = tasks.filter(t => !t.done && (t.dueAt || 0) <= now);
+    if (!due.length) return;
+    const items = [];
+    due.forEach(t => {
+        if (Array.isArray(t.members) && t.members.length) {
+            t.members.forEach(m => items.push({
+                charId: m.charId, kind: t.kind, caption: t.caption || '', thumb: t.thumb || '', refId: t.refId || '', count: m.count || 1, dueAt: t.dueAt
+            }));
+        } else if (t.charId) { // 兼容旧任务结构
+            items.push({ charId: t.charId, kind: t.kind, caption: t.caption || '', thumb: t.thumb || '', refId: t.refId || '', count: 1, dueAt: t.dueAt });
+        }
+    });
+    if (!items.length) { due.forEach(t => { t.done = true; }); }
+    else {
+        try { await igBatchReplyComments(items); }
+        catch (e) {
+            items.forEach(it => igAddNotification(it.charId, it.kind === 'story' ? 'storyComment' : 'comment', '真好看！', Object.assign({ replyTarget: it.kind, storyId: it.refId || '' }, (it.dueAt && it.dueAt < Date.now()) ? { timestamp: it.dueAt } : {})));
+        }
+    }
+    due.forEach(t => { t.done = true; t.repliedAt = Date.now(); });
+    if (typeof saveData === 'function') saveData();
+}
+
+function igInitReplyEngine() {
+    // 启动即检查一次（App 被划掉后重新打开，把所有到期任务合并成一次 API 补发）
+    setTimeout(() => igRunReplyEngine(), 1500);
+    // 运行中定时巡检
+    setInterval(() => igRunReplyEngine(), 60000);
+    // 切到前台时再查一次
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) igRunReplyEngine();
+    });
 }
 
 // ===== Instagram 通知：角色点赞/评论/关注/回复快拍/发布快拍 =====
@@ -114,6 +297,8 @@ function igAddNotification(charId, type, text, extra) {
     if (list.length > 200) list.length = 200;
     if (typeof saveData === 'function') saveData();
     igUpdateNotifBadge();
+    const screen = document.getElementById('ig-notif-screen');
+    if (screen && screen.classList.contains('active') && typeof igRenderNotifications === 'function') igRenderNotifications();
 }
 
 function igUnreadNotifCount() {
@@ -154,6 +339,7 @@ const IG_NOTIF_VERB = {
     follow: '关注了你',
     reply: '回复了你的评论',
     storyReply: '回复了你的快拍',
+    storyComment: '评论了你的快拍',
     storyPost: '发布了新快拍'
 };
 
@@ -174,11 +360,14 @@ function igRenderNotifications() {
     const grouped = {};
     groupNames.forEach(g => { grouped[g] = []; });
     items.forEach(n => grouped[igNotifGroup(n.timestamp)].push(n));
+    // 组内按时间倒序（补发多条通知时保证顺序正确）
+    groupNames.forEach(g => grouped[g].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)));
 
     list.innerHTML = groupNames.map(g => {
         if (!grouped[g].length) return '';
         return `<div class="ig-notif-section-title">${g}</div>` + grouped[g].map(n => {
-            const canReply = n.type === 'comment' || n.type === 'reply' || n.type === 'storyReply';
+            const storyThread = n.type === 'storyReply' || n.type === 'storyComment';
+            const canReply = storyThread || n.type === 'comment' || n.type === 'reply';
             const hasStory = igActiveIgStories(n.charId).length > 0;
             const posts = (db.igCharPosts && db.igCharPosts[n.charId]) || [];
             const postImg = (posts.find(p => p && p.img) || {}).img || '';
@@ -194,6 +383,10 @@ function igRenderNotifications() {
                 ${canReply ? `<div class="ig-notif-actions">
                     <button class="ig-notif-action ig-notif-like" title="赞"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.6-9.2-8.2C0.8 8.5 2.4 5.2 5.7 4.5c2.1-.5 4.2.4 5.3 2.2 1.1-1.8 3.2-2.7 5.3-2.2 3.3.7 4.9 4 2.9 7.3C19 15.4 12 20 12 20z"/></svg></button>
                     <button class="ig-notif-action ig-notif-reply">回复</button>
+                </div>` : ''}
+                ${storyThread ? `<div class="ig-notif-replybox">
+                    <input class="ig-notif-reply-input" type="text" placeholder="回复…">
+                    <button class="ig-notif-reply-send">发送</button>
                 </div>` : ''}
             </div>
             ${n.type === 'follow' && !n.followBackDone ? '<button class="ig-notif-follow-btn">回关</button>' : ''}
@@ -231,9 +424,27 @@ function igRenderNotifications() {
             const svg = btn.querySelector('svg');
             if (svg) { svg.style.fill = on ? '#e1306c' : 'none'; svg.style.stroke = on ? '#e1306c' : ''; }
         });
+        const replyBox = row.querySelector('.ig-notif-replybox');
+        replyBox?.addEventListener('click', e => e.stopPropagation());
+        replyBox?.querySelector('.ig-notif-reply-send')?.addEventListener('click', e => {
+            e.stopPropagation();
+            const input = replyBox.querySelector('.ig-notif-reply-input');
+            const text = (input?.value || '').trim();
+            if (!text) return;
+            if (input) input.value = '';
+            replyBox.style.display = 'none';
+            markRead();
+            igSendStoryThreadReply(n, text);
+        });
         row.querySelector('.ig-notif-reply')?.addEventListener('click', e => {
             e.stopPropagation();
             markRead();
+            if (replyBox) {
+                const open = replyBox.style.display === 'flex';
+                replyBox.style.display = open ? 'none' : 'flex';
+                if (!open) replyBox.querySelector('.ig-notif-reply-input')?.focus();
+                return;
+            }
             if ((db.characters || []).some(c => c.id === n.charId)) igOpenCharProfile(n.charId);
         });
     });
@@ -254,26 +465,33 @@ function igBindNotifications() {
     igUpdateNotifBadge();
 }
 
-// Instagram 首页快拍栏渲染：你的快拍 + 最多 3 个角色
+// Instagram 首页快拍栏渲染：你的快拍 + 最多 4 个角色，有活跃快拍的角色排前面
 function renderInstagramStories() {
     const row = document.getElementById('ig-stories-row');
     if (!row) return;
     const info = igGetMyInfo();
-    const chars = (db.characters || []).slice(0, 3);
+    const myActive = igActiveIgStories('me');
+    const myUnseen = myActive.some(s => !s.seen);
+    const chars = (db.characters || []).slice();
+    const hasActive = c => igActiveIgStories(c.id).length > 0;
+    // 有快拍的角色往前排，其余按原顺序往后排，最多显示 4 个
+    const ordered = chars.filter(hasActive).concat(chars.filter(c => !hasActive(c))).slice(0, 4);
     row.innerHTML = `
         <button class="ig-story-item" data-story="me">
             <div class="ig-story-avatar-wrap">
-                <div class="ig-story-ring plain"><img src="${info.avatar}" alt="${info.name}"></div>
+                <div class="ig-story-ring ${myUnseen ? '' : 'plain'}"><img src="${info.avatar}" alt="${info.name}"></div>
                 <div class="ig-story-plus">+</div>
             </div>
             <span class="ig-story-name">你的快拍</span>
         </button>
-        ${chars.map(c => {
-            const active = igActiveIgStories(c.id);
-            const unseen = active.some(s => !s.seen);
+        ${ordered.map(c => {
+            const act = igActiveIgStories(c.id);
+            const unseen = act.some(s => !s.seen);
+            // 有未看快拍 → 彩圈；快拍已看过但还在时效内 → 灰圈；快拍过期/没有 → 不显示框
+            const ringCls = !act.length ? 'none' : (unseen ? '' : 'plain');
             return `
         <button class="ig-story-item" data-story="${c.id}">
-            <div class="ig-story-ring ${unseen ? '' : 'plain'}"><img src="${c.avatar || ''}" alt="${c.name || ''}" onerror="this.style.visibility='hidden'"></div>
+            <div class="ig-story-ring ${ringCls}"><img src="${c.avatar || ''}" alt="${c.name || ''}" onerror="this.style.visibility='hidden'"></div>
             <span class="ig-story-name">${c.name || c.realName || '角色'}</span>
         </button>`;
         }).join('')}
@@ -281,7 +499,8 @@ function renderInstagramStories() {
     row.querySelectorAll('.ig-story-item[data-story]').forEach(item => {
         item.addEventListener('click', () => {
             const cid = item.dataset.story;
-            if (cid === 'me') return;
+            if (cid === 'me' && !igActiveIgStories('me').length) return;
+            if (cid !== 'me' && !igActiveIgStories(cid).length) return; // 快拍已过期，不响应点击
             igOpenStoryViewer(cid);
         });
     });
@@ -329,10 +548,14 @@ function igStoryLoad(userIndex, storyIndex) {
     st.elapsed = 0;
     st.last = 0;
     const s = st.stories[st.index];
+    const isMe = st.users[userIndex] === 'me';
     const c = (db.characters || []).find(x => x.id === st.users[userIndex]);
+    const me = igGetMyInfo();
     const avatar = ov.querySelector('#ig-story-avatar');
-    avatar.src = (c && c.avatar) || IG_DEFAULT_AVATAR;
-    ov.querySelector('#ig-story-name').textContent = igCharDisplayName(c || { id: st.users[userIndex] }) || '角色';
+    avatar.src = isMe ? me.avatar : ((c && c.avatar) || IG_DEFAULT_AVATAR);
+    ov.querySelector('#ig-story-name').textContent = isMe ? (me.handle || me.name) : (igCharDisplayName(c || { id: st.users[userIndex] }) || '角色');
+    const replyBar = ov.querySelector('.ig-story-reply');
+    if (replyBar) replyBar.style.display = isMe ? 'none' : '';
     ov.querySelector('#ig-story-time').textContent = igStoryAgo(s.timestamp);
     ov.querySelector('#ig-story-media').src = igStoryMedia(s);
     ov.querySelector('#ig-story-caption').textContent = s.caption || '';
@@ -434,7 +657,13 @@ function igBindStoryViewer() {
         showToast('已回复');
         if (replyInput) replyInput.value = '';
         const st = igStoryState;
-        if (st) igNotifyStoryReply(st.users[st.userIndex], text);
+        if (!st || st.users[st.userIndex] === 'me') return;
+        const s = st.stories[st.index];
+        igNotifyStoryReply(st.users[st.userIndex], text, {
+            thread: (s && Array.isArray(s.thread)) ? s.thread : [],
+            storyId: (s && s.id) || '',
+            extra: { thumb: s ? igStoryMedia(s) : '' }
+        });
     });
     ov.querySelector('#ig-story-like').addEventListener('click', () => showToast('已赞'));
     let touchHandled = false;
@@ -522,6 +751,16 @@ function igGetMyInfo() {
 
 // 选择中的图片（页面临时状态）
 let igSelectedPhoto = null;
+let igComposeMode = 'post';
+
+function igSetComposeMode(mode) {
+    igComposeMode = mode === 'story' ? 'story' : 'post';
+    document.querySelectorAll('#ig-compose-switch button').forEach(b => {
+        b.classList.toggle('active', b.dataset.composeMode === igComposeMode);
+    });
+    const title = document.querySelector('#ig-new-post-screen .title');
+    if (title) title.textContent = igComposeMode === 'story' ? '新快拍' : '新帖子';
+}
 
 function igRenderGallery() {
     const grid = document.getElementById('ig-newpost-gallery');
@@ -650,7 +889,7 @@ function igOpenPostDetail(postId) {
         <img src="${post.img}" style="width:100%;display:block;background:#000;" alt="帖子图片">
         <div style="padding:12px 14px 4px;font-size:13.5px;color:#1a1a1a;line-height:1.5;">${post.desc ? `<span style="font-weight:600;margin-right:6px;">${igEscapeHtml(info.handle)}</span>${igEscapeHtml(post.desc)}` : '<span style="color:#999;">（无文案）</span>'}</div>
         <div style="padding:12px 14px;border-bottom:1px solid #f0f0f0;margin-top:6px;font-size:12.5px;color:#666;">评论 ${total}</div>
-        <div>${cmtsHtml || '<div style="text-align:center;color:#999;font-size:13px;padding:30px 20px;">还没有评论，快去首页的评论弹窗里查看吧</div>'}</div>`;
+        <div>${cmtsHtml || '<div style="text-align:center;color:#999;font-size:13px;padding:30px 20px;">还没有评论</div>'}</div>`;
     window.__isBackNavigation = true;
     switchScreen('ig-post-detail-screen');
     window.__isBackNavigation = false;
@@ -792,6 +1031,7 @@ function igOpenCommentSettings() {
     document.getElementById('ig-cs-stranger-prompt').value = s.strangerPrompt;
     igRenderAutoPostList();
     igRenderAutoStoryList();
+    igRenderAutoReplyList();
     igRenderImgGenList();
     igRenderStoryImgGenList();
     switchScreen('ig-comment-settings-screen');
@@ -954,6 +1194,85 @@ function igBindAutoStoryDetail() {
     });
 }
 
+// ===== 主动回复评论（每角色）：用户发帖/发快拍后，按设定延迟调用 API 生成评论/回复 =====
+function igRenderAutoReplyList() {
+    const wrap = document.getElementById('ig-ar-char-list');
+    if (!wrap) return;
+    const settings = igGetPostSettings();
+    const chars = db.characters || [];
+    if (!chars.length) {
+        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:13px;text-align:center;padding:12px 0;">暂无角色</div>';
+        return;
+    }
+    wrap.innerHTML = chars.map(c => {
+        const on = !!(settings[c.id] && settings[c.id].replyEnabled);
+        return `<div class="ig-ap-row" data-cid="${c.id}" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(142,142,142,0.1);cursor:pointer;">
+            <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;">
+            <div style="flex:1;min-width:0;">
+                <div style="font-size:14px;font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
+            </div>
+            <label class="ig-switch" style="transform:scale(0.92);" onclick="event.stopPropagation();"><input type="checkbox" data-ar-toggle="${c.id}" ${on ? 'checked' : ''}><span class="track"></span></label>
+        </div>`;
+    }).join('');
+    wrap.querySelectorAll('[data-ar-toggle]').forEach(t => {
+        t.addEventListener('change', () => {
+            const cid = t.dataset.arToggle;
+            const s = igGetCharPostSetting(cid);
+            s.replyEnabled = t.checked;
+            if (typeof saveData === 'function') saveData();
+            igRenderAutoReplyList();
+        });
+    });
+    wrap.querySelectorAll('.ig-ap-row').forEach(row => {
+        row.addEventListener('click', () => igOpenAutoReplyDetail(row.dataset.cid));
+    });
+}
+
+let igArDetailCharId = null;
+
+function igOpenAutoReplyDetail(charId) {
+    igArDetailCharId = charId;
+    const c = (db.characters || []).find(x => x.id === charId);
+    document.getElementById('ig-ard-title').textContent = `${c ? igCharDisplayName(c) : '角色'} · 主动回复`;
+    const s = igGetCharPostSetting(charId);
+    document.getElementById('ig-ard-min').value = s.replyMinHours;
+    document.getElementById('ig-ard-max').value = s.replyMaxHours;
+    document.getElementById('ig-ard-count').value = s.replyCount;
+    switchScreen('ig-ar-detail-screen');
+}
+
+function igBindAutoReplyDetail() {
+    const screen = document.getElementById('ig-ar-detail-screen');
+    if (!screen) return;
+    document.getElementById('ig-ard-back').addEventListener('click', () => {
+        window.__isBackNavigation = true;
+        switchScreen('ig-comment-settings-screen');
+        window.__isBackNavigation = false;
+    });
+    document.getElementById('ig-ard-save').addEventListener('click', () => {
+        if (!igArDetailCharId) return;
+        let min = parseFloat(document.getElementById('ig-ard-min').value);
+        let max = parseFloat(document.getElementById('ig-ard-max').value);
+        let count = parseInt(document.getElementById('ig-ard-count').value, 10);
+        if (isNaN(min) || isNaN(max) || min < 0 || max < 0 || max > 168) { showToast('时间需在 0~168 小时之间'); return; }
+        if (max < min) { const t = min; min = max; max = t; }
+        if (isNaN(count) || count < 1 || count > 20) { showToast('评论条数需在 1~20 之间'); return; }
+        const s = igGetCharPostSetting(igArDetailCharId);
+        s.replyMinHours = min;
+        s.replyMaxHours = max;
+        s.replyCount = count;
+        const done = () => {
+            showToast('回复设置已保存');
+            igRenderAutoReplyList();
+            window.__isBackNavigation = true;
+            switchScreen('ig-comment-settings-screen');
+            window.__isBackNavigation = false;
+        };
+        if (typeof saveData === 'function') { const r = saveData(); if (r && typeof r.then === 'function') r.then(done); else done(); }
+        else done();
+    });
+}
+
 // ===== 发帖生图开关（每角色）：开启后发帖配图调用绘图工坊生图 API =====
 function igRenderImgGenList() {
     const wrap = document.getElementById('ig-ig-char-list');
@@ -1031,6 +1350,10 @@ function igGetCharPostSetting(charId) {
     if (s.storyEnabled === undefined) s.storyEnabled = false;
     if (s.storyCycleDays === undefined) s.storyCycleDays = 2;
     if (s.storyPerCycle === undefined) s.storyPerCycle = 2;
+    if (s.replyEnabled === undefined) s.replyEnabled = false;
+    if (s.replyMinHours === undefined) s.replyMinHours = 0.5;
+    if (s.replyMaxHours === undefined) s.replyMaxHours = 2;
+    if (s.replyCount === undefined) s.replyCount = 1;
     return s;
 }
 
@@ -2007,7 +2330,7 @@ function renderInstagramPosts() {
         ...charPostList
     ].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     if (allPosts.length === 0) {
-        feed.innerHTML = '<div style="text-align:center;color:#999;font-size:13px;padding:40px 20px;">还没有帖子，点左上角相机发布第一条吧</div>';
+        feed.innerHTML = '<div style="text-align:center;color:#999;font-size:13px;padding:40px 20px;">还没有帖子</div>';
         return;
     }
     feed.innerHTML = allPosts.map(post => `
@@ -2289,7 +2612,7 @@ function igOpenComments(postId) {
     igMaybeGenerateCharComments(post, listEl, renderList, save);
 }
 
-// 路人评论生成（任务4）：按设置条数区间调 API，昵称/语气由提示词控制，立即生成插到评论最上方
+// 路人评论生成：发帖后后台自动生成（无 listEl 也能跑），按账号热度分层点赞 + 路人互评楼中楼
 // 角色帖子不走路人开关：其评论区由发帖引擎自动生成（任务2），这里只负责触发补生成
 async function igMaybeGenerateStrangers(post, listEl, rerender, save) {
     if (post.charId !== undefined) { igBackfillCharPostComments(post, listEl); return; }
@@ -2297,12 +2620,21 @@ async function igMaybeGenerateStrangers(post, listEl, rerender, save) {
     if (!s.strangerEnabled) return;
     if (!Array.isArray(post.comments)) post.comments = [];
     if (post.strangersDone || post.comments.some(c => c.who === 'stranger')) return;
+    if (post._strangerBusy) return;
+    post._strangerBusy = true;
+    const finish = () => { post._strangerBusy = false; };
     const count = s.strangerMin + Math.floor(Math.random() * (s.strangerMax - s.strangerMin + 1));
-    if (count <= 0) { post.strangersDone = true; save(); return; }
+    if (count <= 0) { post.strangersDone = true; if (save) save(); return; }
 
     const apiConfig = resolveAuxiliaryApiConfig('instagram');
     const { url, key, model, provider } = apiConfig || {};
-    if (!url || !model) return; // 未配置 API 时静默跳过，等配置后再生成
+    if (!url || !model) { finish(); return; } // 未配置 API 时静默跳过，等配置后再生成
+
+    // 按账号热度决定评论点赞数区间（与角色帖同档）
+    const tier = (db.igProfile && db.igProfile.popularity) || 'unknown';
+    const heatDesc = tier === 'top' ? '顶流（几十万到几百万粉丝，评论区非常热闹）' : tier === 'rising' ? '小红（一万到十万粉丝，评论区较活跃）' : '默默无闻（几百粉丝以内，评论区冷清）';
+    const likeRange = tier === 'top' ? '200~50000' : tier === 'rising' ? '30~3000' : '0~30';
+    const likeFallback = igReplyLikeBase(post); // [min,max] 兜底
 
     // 生成中状态（插在列表最上面；后台模式无列表则跳过）
     let loadingEl = null;
@@ -2313,13 +2645,17 @@ async function igMaybeGenerateStrangers(post, listEl, rerender, save) {
         listEl.prepend(loadingEl);
     }
 
-    const prompt = `请为一条 Instagram 帖子生成 ${count} 条路人评论。
-【帖子内容】${post.desc ? post.desc : '（图片帖子，无文案）'}
+    const me = igGetMyInfo();
+    const prompt = `请为一个 Instagram 帖子的评论区生成路人评论。
+【楼主】${me.name || '用户'}（${heatDesc}）
+【帖子文案】${post.desc ? post.desc : '（图片帖子，无文案）'}
 ${s.strangerPrompt ? `【路人设定】${s.strangerPrompt}` : '【路人设定】普通的 Instagram 用户，昵称随机自然，评论简短口语化。'}
 【要求】
-1. 每条评论包含 name（昵称）和 text（评论内容，1~15个字，像真实网友）
-2. 评论要自然多样：夸赞、玩梗、提问、纯表情均可
-3. 只输出 JSON 数组，格式：[{"name":"昵称","text":"评论内容"}]，不要任何其他解释文字`;
+1. 生成 ${count} 条路人评论，模拟真实 Instagram 评论区氛围
+2. 路人是平台陌生大众，不认识楼主；语气自然多样（夸赞/玩梗/提问/闲聊/纯表情），与帖子内容相关
+3. 允许路人之间互动：部分评论可回复其他路人，在 replyTo 填对方 idx（从 0 开始的序号）；大部分 replyTo 为 -1
+4. likes 为该条评论的点赞数（${likeRange} 之间的数字），越热闹评论点赞越高
+5. 只输出 JSON 数组：[{"idx":0,"name":"昵称","text":"评论","likes":123,"replyTo":-1}]，不要任何其他解释文字`;
 
     let requestBody, endpoint, headers;
     if (provider === 'gemini') {
@@ -2344,24 +2680,38 @@ ${s.strangerPrompt ? `【路人设定】${s.strangerPrompt}` : '【路人设定�
         content = String(content || '').replace(/```json/g, '').replace(/```/g, '').trim();
         const m = content.match(/\[[\s\S]*\]/);
         const arr = JSON.parse(m ? m[0] : content);
+        if (!Array.isArray(arr)) throw new Error('empty');
         const now = Date.now();
-        const strangers = (Array.isArray(arr) ? arr : []).filter(x => x && (x.text || x.content)).slice(0, count).map((x, i) => ({
-            id: 'c_' + now + '_s' + i,
-            who: 'stranger',
-            name: String(x.name || '用户').slice(0, 20),
-            avatar: '',
-            text: String(x.text || x.content),
-            timestamp: now - Math.floor((Math.random() * 71 + 1)) * 3600000 - Math.floor(Math.random() * 3600000),
-            likes: Math.floor(Math.random() * 40),
-            liked: false
-        }));
-        if (!strangers.length) throw new Error('empty');
-        post.comments = strangers.concat(post.comments);
+        const randLike = () => likeFallback[0] + Math.floor(Math.random() * (likeFallback[1] - likeFallback[0] + 1));
+        const mk = (name, text, likes, ts) => ({
+            id: 'c_' + now + '_s' + Math.floor(Math.random() * 100000),
+            who: 'stranger', name: String(name || '用户').slice(0, 20), avatar: '',
+            text: String(text || '').slice(0, 120),
+            timestamp: ts,
+            likes: Math.max(0, Math.floor(Number(likes)) || randLike()), liked: false, replies: []
+        });
+        const built = [];
+        arr.filter(x => x && (x.text || x.content)).slice(0, count).forEach(x => {
+            const ts = (post.timestamp || now) + (5 * 60000) + Math.floor(Math.random() * 23 * 3600000);
+            const item = mk(x.name, x.text || x.content, x.likes, ts);
+            const rt = parseInt(x.replyTo, 10);
+            if (!isNaN(rt) && rt >= 0 && rt < built.length) {
+                item.timestamp = built[rt].timestamp + 60000 + Math.floor(Math.random() * 2 * 3600000);
+                built[rt].replies = built[rt].replies || [];
+                built[rt].replies.push(item);
+            } else {
+                built.push(item);
+            }
+        });
+        if (!built.length) throw new Error('empty');
+        post.comments = built.concat(post.comments);
         post.strangersDone = true;
-        save();
+        delete post._strangerBusy;
+        if (save) save(); else if (typeof igSavePosts === 'function') igSavePosts(igGetPosts());
         loadingEl?.remove();
         rerender?.();
     } catch (err) {
+        finish();
         loadingEl?.remove();
         if (listEl) showToast('路人评论生成失败');
     }
@@ -2796,7 +3146,12 @@ async function igMaybeGenerateCharComments(post, listEl, rerender, save) {
     if (!s.charEnabled) return;
     if (!Array.isArray(post.comments)) post.comments = [];
     if (post.charsDone || post.pendingChars?.length) return;
-    const chars = (db.characters || []).filter(c => c && (c.name || c.remarkName));
+    // 已开启「主动回复评论」的角色不再走这里的即时评论，避免与设定时间的补发评论重复
+    const chars = (db.characters || []).filter(c => {
+        if (!c || !(c.name || c.remarkName)) return false;
+        const ps = igGetCharPostSetting(c.id);
+        return !(ps && ps.replyEnabled);
+    });
     if (!chars.length) { post.charsDone = true; save(); return; }
     const count = s.charMin + Math.floor(Math.random() * (s.charMax - s.charMin + 1));
     if (count <= 0) { post.charsDone = true; save(); return; }
@@ -2897,8 +3252,13 @@ ${charBlocks}
 
 
 function initInstagramNewPost() {
+    igSetComposeMode('post');
+    document.querySelectorAll('#ig-compose-switch button').forEach(btn => {
+        btn.addEventListener('click', () => igSetComposeMode(btn.dataset.composeMode));
+    });
     // 左上角相机图标 → 滑出新帖子页
     document.getElementById('ig-open-newpost')?.addEventListener('click', () => {
+        igSetComposeMode('post');
         igSelectedPhoto = null;
         const previewImg = document.getElementById('ig-newpost-preview-img');
         if (previewImg) { previewImg.style.display = 'none'; previewImg.src = ''; }
@@ -3072,14 +3432,54 @@ function initInstagramNewPost() {
         const caption = (document.getElementById('ig-newpost-caption')?.value || '').trim();
         const item = igGetPhotos().find(p => p.img === igSelectedPhoto);
         const desc = caption || (item ? (item.desc || '') : '');
+        if (igComposeMode === 'story') {
+            const now = Date.now();
+            const stories = igGetStories();
+            if (!Array.isArray(stories.me)) stories.me = [];
+            const story = {
+                id: 'myStory_' + now,
+                charId: 'me',
+                img: igSelectedPhoto,
+                caption: desc,
+                timestamp: now,
+                expiresAt: now + IG_STORY_TTL,
+                seen: false
+            };
+            stories.me.unshift(story);
+            if (stories.me.length > 50) stories.me.length = 50;
+            if (typeof saveData === 'function') saveData();
+            showToast('已发布');
+            if (typeof renderInstagramStories === 'function') renderInstagramStories();
+            igQueueReplyFor('story', story);
+            (db.characters || []).forEach(c => {
+                const sp = igGetCharPostSetting(c.id);
+                if (!sp.replyEnabled && Math.random() < 0.8) {
+                    setTimeout(() => igGenerateStoryComment(c.id, story), 2000 + Math.random() * 3000);
+                }
+            });
+            igSelectedPhoto = null;
+            const captionBox = document.getElementById('ig-newpost-caption');
+            if (captionBox) captionBox.value = '';
+            window.__isBackNavigation = true;
+            switchScreen('instagram-screen');
+            window.__isBackNavigation = false;
+            return;
+        }
         const posts = igGetPosts();
-        posts.unshift({ id: 'igpost_' + Date.now(), img: igSelectedPhoto, desc, timestamp: Date.now() });
+        const post = { id: 'igpost_' + Date.now(), img: igSelectedPhoto, desc, timestamp: Date.now() };
+        posts.unshift(post);
         localStorage.setItem(IG_POSTS_KEY, JSON.stringify(posts));
         showToast('已发布');
         // 角色评论开启时，2秒后自动为帖子安排角色评论
         if (igGetCommentSettings().charEnabled) setTimeout(() => igBackfillCharComments(), 2000);
-        (db.characters || []).slice(0, 2).forEach(c => {
-            if (Math.random() < 0.5) setTimeout(() => igAddNotification(c.id, 'like', ''), 1500 + Math.random() * 3000);
+        // 路人评论开启时，发帖后后台立即生成（热度点赞 + 路人互评），不依赖打开评论区
+        if (igGetCommentSettings().strangerEnabled) igMaybeGenerateStrangers(post, null, null, () => igSavePosts(posts));
+        igQueueReplyFor('post', post);
+        (db.characters || []).forEach(c => {
+            const sp = igGetCharPostSetting(c.id);
+            if (!sp.replyEnabled && Math.random() < 0.5) {
+                setTimeout(() => igAddNotification(c.id, 'like', ''), 1500 + Math.random() * 3000);
+            }
         });
         igSelectedPhoto = null;
         const captionBox = document.getElementById('ig-newpost-caption');
@@ -3094,8 +3494,10 @@ igBindCommentSettings();
 igBindGalleryPage();
 igBindAutoPostDetail();
 igBindAutoStoryDetail();
+igBindAutoReplyDetail();
 igInitAutoPostEngine();
 igInitAutoStoryEngine();
+igInitReplyEngine();
 igBindHeartBoost();
 igBindStoryViewer();
 igBindNotifications();

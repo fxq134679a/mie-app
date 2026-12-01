@@ -228,7 +228,7 @@ function renderCommunityFeed() {
     const moments = db.communityMoments;
 
     if (moments.length === 0) {
-        feedContainer.innerHTML = '<div style="text-align: center; padding: 50px; color: #999;">暂无动态，点击下方 + 发布第一条动态吧</div>';
+        feedContainer.innerHTML = '<div style="text-align: center; padding: 50px; color: #999;">暂无动态</div>';
         return;
     }
 

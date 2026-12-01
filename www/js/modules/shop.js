@@ -1401,7 +1401,6 @@ function renderFavoritePage() {
                 <div class="fav-empty">
                     <div class="fav-empty-icon">🫧</div>
                     <div class="fav-empty-title">还没有收藏</div>
-                    <div class="fav-empty-sub">点右上角的 + 添加一件喜欢的物品</div>
                 </div>
             ` : `<div class="fav-grid">${cardsHtml}</div>`}
         </div>

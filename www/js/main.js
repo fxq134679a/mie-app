@@ -98,6 +98,7 @@ const init = async () => {
     if (typeof applyNotificationCss === 'function') applyNotificationCss(db.notificationCss || '', false);
     applyFontSize(db.fontSizeScale || 1.0);
     if (typeof applyThemeSettings === 'function') applyThemeSettings();
+    if (typeof applySimPhone === 'function') applySimPhone();
 
     // 初始化各个模块
     // setupGlobalRescueGesture(); // 全局救援手势（已移除：5次快速点击清空弹窗）

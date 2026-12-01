@@ -305,8 +305,7 @@ function setupApiSettingsApp() {
             gemini: 'https://generativelanguage.googleapis.com'
         };
     db.apiSettings && (n.value = db.apiSettings.provider || 'newapi', r.value = db.apiSettings.url || '', s.value = db.apiSettings.key || '', db.apiSettings.model && (a.innerHTML = `<option value="${db.apiSettings.model}">${db.apiSettings.model}</option>`));
-    if (db.apiSettings && typeof db.apiSettings.timePerceptionEnabled !== 'undefined') { document.getElementById('time-perception-switch').checked = db.apiSettings.timePerceptionEnabled; }
-    if (db.apiSettings && typeof db.apiSettings.streamEnabled !== 'undefined') { document.getElementById('stream-switch').checked = db.apiSettings.streamEnabled; } else { document.getElementById('stream-switch').checked = true; } 
+    if (db.apiSettings && typeof db.apiSettings.streamEnabled !== 'undefined') { document.getElementById('stream-switch').checked = db.apiSettings.streamEnabled; } else { document.getElementById('stream-switch').checked = true; }
     
     const keepAliveSwitch = document.getElementById('keep-alive-switch');
     if (keepAliveSwitch) {
@@ -466,7 +465,6 @@ function setupApiSettingsApp() {
             url: r.value,
             key: s.value,
             model: a.value,
-            timePerceptionEnabled: document.getElementById('time-perception-switch').checked,
             streamEnabled: document.getElementById('stream-switch').checked,
             keepAliveEnabled: document.getElementById('keep-alive-switch') ? document.getElementById('keep-alive-switch').checked : false,
             temperatureEnabled: document.getElementById('temperature-enabled-switch').checked,

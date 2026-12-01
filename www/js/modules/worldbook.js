@@ -1470,7 +1470,7 @@ function renderWorldBookList() {
     const phEl = document.getElementById('no-world-books-placeholder');
     phEl.innerHTML = q
         ? '<p>没有找到与「' + wbEscape(wbSearchQuery.trim()) + '」匹配的世界书或条目</p>'
-        : '<p>你的世界一片混沌...</p><p>点击右上角的"+"创造第一个设定吧！</p>';
+        : '<p>你的世界一片混沌...</p>';
     container.innerHTML = '';
 
     // 世界书内部：条目横排成列表

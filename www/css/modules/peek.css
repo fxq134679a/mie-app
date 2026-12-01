@@ -251,9 +251,9 @@
     box-shadow: 0 2px 8px rgba(31, 38, 55, 0.14);
 }
 
-/* 主按钮「保存配置」用黑描边区分层级，依旧白底黑字 */
+/* 主按钮「保存配置」白底黑字加粗 */
 .peek-settings-window .btn-primary {
-    border: 1.5px solid #000;
+    border: none;
     font-weight: 700;
 }
 

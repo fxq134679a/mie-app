@@ -173,6 +173,17 @@ function setupPeekFeature() {
         peekWallpaperModal.classList.add('visible');
     });
 
+    // 一键全部生成：放大镜按钮，一次性生成所有 App 的内容
+    document.getElementById('peek-generate-all-btn')?.addEventListener('click', () => {
+        const allTypes = Object.keys(peekScreenApps);
+        const busy = allTypes.filter(t => generatingPeekApps.has(t));
+        if (busy.length) {
+            showToast(`应用 ${busy.map(t => peekScreenApps[t]?.name || t).join('、')} 正在生成中，请稍候...`);
+            return;
+        }
+        generateBatchPeekContent(allTypes);
+    });
+
     // --- 批量生成逻辑 ---
     peekBatchBtn?.addEventListener('click', () => {
         // 批量入口已移入设置弹窗底部：先收起弹窗再进入批量选择模式

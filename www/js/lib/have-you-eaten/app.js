@@ -700,7 +700,7 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
       return shopFilter === 'all' || (shopFilter === 'good' ? i.s.verdict === 'good' : (i.s.verdict === 'bad' || i.bad.length || i.ms.some(function (m) { return m.verdict === 'bad'; })));
     }).sort(function (a, b) { return (shopFilter === 'all' ? (a.s.verdict === 'bad') - (b.s.verdict === 'bad') : 0) || b.ms.length - a.ms.length || ((b.ms[0] || {}).eaten_on > (a.ms[0] || {}).eaten_on ? 1 : -1); });
     if (!list.length) {
-      return h + '<p class="fd-empty">' + (shopFilter === 'bad' ? '这里还没有拉黑的店、踩过的雷。' : shopFilter === 'good' ? '还没认准哪家。去一家店的页面，点「编辑」就能认准它。' : '还没记过店。点「记一笔」，吃过的店就会出现在这儿。') + '</p>';
+      return h + '<p class="fd-empty">' + (shopFilter === 'bad' ? '这里还没有拉黑的店、踩过的雷。' : shopFilter === 'good' ? '还没认准哪家。' : '还没记过店。') + '</p>';
     }
     var groups = {}, order = [];
     list.forEach(function (i) {

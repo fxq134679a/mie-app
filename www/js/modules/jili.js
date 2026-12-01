@@ -810,7 +810,7 @@
 
     if (!feedAt) {
       body = '<div class="jl-empty"><p>' +
-        "还没有内容。点「刷新」让 AI 生成视频和直播。</p>" +
+        "还没有内容。</p>" +
         '<button class="jl-btn" data-jili-action="refresh">刷新</button></div>';
       ui.main.innerHTML = homeHeaderHTML() + '<div class="jl-scroll with-tabbar">' + body + "</div>";
       bindHomeInput();
@@ -819,7 +819,7 @@
 
     if (!(st.creators || []).length) {
       body = '<div class="jl-empty"><p>' +
-        "站里还没有 UP 主。点「刷新」，AI 会顺带请来一批主播，带着投稿和直播一起出现；也可以去主播工坊自己捏。</p>" +
+        "站里还没有 UP 主。</p>" +
         '<button class="jl-btn" data-jili-action="refresh">刷新</button>' +
         '<button class="jl-btn ghost" data-jili-action="openWorkshop">去主播工坊</button></div>';
       ui.main.innerHTML = homeHeaderHTML() + '<div class="jl-scroll with-tabbar">' + body + "</div>";
@@ -837,7 +837,7 @@
     } else if (HOME_SEG === "hot") {
       var hot = videos.slice().sort(function (a, b) { return (b.play || 0) - (a.play || 0); });
       body = hot.map(function (p) { return hotRowHTML(p, cmap[p.creatorId]); }).join("") ||
-        '<p class="jili-subhint">还没有视频，点「刷新」让 UP 主们投稿</p>';
+        '<p class="jili-subhint">还没有视频</p>';
     } else if (HOME_SEG === "series") {
       body = seriesGridHTML(cmap);
     } else {
@@ -899,7 +899,7 @@
               '<span class="jlb-name jl-one">' + esc(w.title) + "</span>" +
               '<span class="jlb-sub jl-one">' + esc(w.sub || "") + "</span></button>";
           }).join("") + "</div>"
-        : '<div class="jl-empty"><p>还没有想看的影片。去片库标记想看吧。</p></div>';
+        : '<div class="jl-empty"><p>还没有想看的影片。</p></div>';
     } else if (libBusy) {
       body = '<div class="jl-empty"><p><i class="jl-spin"></i> 正在加载片库…</p></div>';
     } else if (lib && lib.error) {
@@ -1859,7 +1859,7 @@
     var body;
     if (!followIds.length) {
       body = '<div class="jl-follow-empty"><span>' + ICONS.follow + "</span>" +
-        "<b>还没有关注 UP 主</b><p>去 UP 主空间点击「关注」，这里就会显示 TA 的更新。</p></div>";
+        "<b>还没有关注 UP 主</b></div>";
     } else {
       var avatars = followIds.map(function (id) {
         var cr = cmap[id];
@@ -2062,7 +2062,7 @@
     save();
     var rows = (st.inbox || []).filter(function (r) { return r.cat === INBOX_CAT; })
       .sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-    var emptyTxt = { reply: "还没有人回复你。发条评论、投个稿，大家就会来找你聊", like: "还没有收到喜欢。投稿、发动态或写评论被点赞后会出现在这里", fan: "还没有新增粉丝" }[INBOX_CAT];
+    var emptyTxt = { reply: "还没有人回复你", like: "还没有收到喜欢", fan: "还没有新增粉丝" }[INBOX_CAT];
     var html = titlebar("消息中心") +
       '<div class="jili-segs">' + INBOX_SEGS.map(function (s) {
         return '<button class="' + (INBOX_CAT === s[0] ? "on" : "") + '" data-jili-action="inboxSeg" data-id="' + s[0] + '">' + s[1] + "</button>";
@@ -2579,7 +2579,7 @@
         '<button class="jl-iconbtn" data-jili-action="postDelete" data-id="' + esc(p.id) + '">🗑</button></div>';
     }).join("");
     var html = titlebar("稿件管理") + '<div class="jl-scroll">' +
-      (rows || '<div class="jl-empty"><p>还没有稿件，去「发布」投个稿吧</p></div>') + "</div>";
+      (rows || '<div class="jl-empty"><p>还没有稿件</p></div>') + "</div>";
     var d = ovEl("manuscripts");
     if (d) d.innerHTML = html;
     else pushOv("manuscripts", html, 36);
@@ -2611,7 +2611,7 @@
         '<button class="jl-btn sm ghost" data-jili-action="creatorEdit" data-id="' + esc(cr.id) + '">编辑</button>' +
         '<button class="jl-iconbtn" data-jili-action="creatorDelete" data-id="' + esc(cr.id) + '">🗑</button></div>';
     }).join("");
-    return rows || '<div class="jl-empty"><p>站里还没有 UP 主。点「刷新」，AI 会顺带请来一批主播，带着投稿和直播一起出现；也可以去主播工坊自己捏，或让角色成为 UP 主。</p></div>';
+    return rows || '<div class="jl-empty"><p>站里还没有 UP 主。</p></div>';
   }
 
   function wsMakeHTML() {
@@ -2779,7 +2779,7 @@
     var st = S.state;
     function cb(key, label, desc) {
       return '<label class="jl-crow" style="grid-template-columns:1fr auto"><span><b>' + label + "</b>" +
-        (desc ? "<span>" + desc + "</span>" : "") + "</span>" +
+        "" + "</span>" +
         '<input id="jili-setting-' + key + '" type="checkbox" ' + (st.settings[key] ? "checked" : "") +
         ' style="width:20px;height:20px;accent-color:#ff6699"></label>';
     }
@@ -2805,13 +2805,11 @@
       '<input type="file" id="jili-setting-avatar-file" accept="image/*" style="display:none">' +
       '<div class="jili-btnrow"><button class="jl-btn sm" data-jili-action="saveProfile">保存资料</button></div></div>' +
       '<div class="jl-sect"><div class="jl-secthead"><b>世界观</b><span class="jl-hint">' + (st.worldview ? "已生成" : "未生成") + "</span></div>" +
-      '<p class="jl-hint">描述这个小镇和 UP 主们的背景设定，AI 会按它来生成内容。</p>' +
       '<div class="jl-field"><textarea id="jili-setting-world" rows="5">' + esc(st.worldview || "") + "</textarea></div>" +
       '<div class="jili-btnrow"><button class="jl-btn sm" data-jili-action="worldDraft">AI 起草</button>' +
       '<button class="jl-btn sm ghost" data-jili-action="worldClear">清空</button></div>' +
-      '<p class="jl-hint">AI 起草会调用一次 API。</p></div>' +
+      '</div>' +
       '<div class="jl-sect"><div class="jl-secthead"><b>AI 接口</b></div>' +
-      '<p class="jl-hint">配置 AI 服务的 API Key 和端点。</p>' +
       '<div class="jl-field"><label>API Key</label><input id="jili-setting-apikey" type="password" value="' + esc(st.settings.apiKey || "") + '" placeholder="sk-..."></div>' +
       '<div class="jl-field"><label>API 端点</label><input id="jili-setting-apiurl" value="' + esc(st.settings.apiUrl || "") + '" placeholder="https://api.openai.com/v1"></div>' +
       '<div class="jl-field"><label>模型</label><input id="jili-setting-model" value="' + esc(st.settings.model || "") + '" placeholder="gpt-4"></div>' +
@@ -2819,10 +2817,10 @@
       '<button class="jl-btn sm ghost" data-jili-action="testApi">测试连接</button></div></div>' +
       '<div class="jl-sect"><div class="jl-secthead"><b>名册角色上网</b></div>' +
       cb("charOnline", "允许角色自动上网", "角色会浏览网页并分享见闻") +
-      '<p class="jl-hint">开启后，角色会定期上网冲浪，回来后会发动态分享。</p></div>' +
+      '</div>' +
       '<div class="jl-sect"><div class="jl-secthead"><b>角色分享</b></div>' +
       cb("charShare", "允许角色分享到外部", "角色内容可以分享到其他平台") +
-      '<p class="jl-hint">开启后，可以将角色的视频或动态分享到社交媒体。</p></div>' +
+      '</div>' +
       '<div class="jl-sect"><div class="jl-secthead"><b>直播间设置</b></div>' +
       cb("autoRenew", "自动续播", "直播结束后自动开始下一场") +
       cb("giftFxOn", "礼物特效", "观众送礼物时显示特效") +
@@ -2851,13 +2849,13 @@
       cb("adultSexOnly", "仅成人向生成", "更开放地生成成人向内容，不淡出") +
       cb("breakLimit", "破限", "把勾选的世界书「破限」条目注入叽哩叽哩所有 AI 生成的最前面") +
       jbRowsHTML() +
-      '<p class="jl-hint">开启后，AI 生成的内容可能包含成人主题。请确保你已成年。</p></div>' +
+      '</div>' +
       '<div class="jl-sect"><div class="jl-secthead"><b>选项</b></div>' +
       cb("dmReactOn", "弹幕互动", "视频播放时生成互动弹幕") +
       "</div>" +
       '<div class="jl-sect"><div class="jl-secthead"><b>数据</b></div>' +
       '<div class="jili-btnrow"><button class="jl-btn ghost" data-jili-action="wipeData">清空叽哩叽哩数据</button></div>' +
-      '<p class="jl-hint">清空后所有 UP 主、视频、私信都会重新生成。</p></div>' +
+      '</div>' +
       "</div>";
     var d = ovEl("settings");
     if (d) d.innerHTML = html;
@@ -3308,7 +3306,7 @@
         return '<div class="jl-lib-row"><button class="jl-row" data-jili-action="' + (isReplay ? "openReplay" : "openLive") + '" data-id="' + esc(r.id) + '">' +
           '<span class="jili-thumb" style="' + coverStyle(r.seed) + '"><i class="jili-cx">' + (r.liveNow ? "直播" : isReplay ? "回放" : "未开播") + '</i></span>' +
           '<span class="jili-rowb"><b>' + esc(r.title) + "</b><span>" + fmtN(r.viewers || 0) + " 观看</span><span>" + (r.liveNow ? "直播中" : isReplay ? "查看回放" : "未开播") + "</span></span></button></div>";
-      }).join("") : '<div class="jl-empty"><p>还没有直播间，去「发布」开始直播吧</p></div>') + "</div>";
+      }).join("") : '<div class="jl-empty"><p>还没有直播间</p></div>') + "</div>";
     var d = ovEl("mylive");
     if (d) d.innerHTML = html;
     else pushOv("mylive", html, 36);
@@ -3366,7 +3364,7 @@
         return '<div class="jl-lib-row"><button class="jl-row" data-jili-action="openSpace" data-id="' + esc(c.creatorId) + '">' +
           avHTML(cr, 44) +
           '<span class="jili-rowb"><b>' + esc(cr ? cr.name : "UP 主") + "</b><span>充电至 " + new Date(c.until).toLocaleDateString() + "</span></span></button></div>";
-      }).join("") : '<div class="jl-empty"><p>还没有充电的 UP 主，去喜欢的 UP 主空间充电吧</p></div>') + "</div>";
+      }).join("") : '<div class="jl-empty"><p>还没有充电的 UP 主</p></div>') + "</div>";
     var d = ovEl("chargepage");
     if (d) d.innerHTML = html;
     else pushOv("chargepage", html, 36);
@@ -4302,7 +4300,7 @@
           return "<li><span class=\"dot k-" + m.kind + '">' + milestoneIcon(m.kind) + '</span><span class="b"><span class="jl-two">' + esc(milestoneText(cr, m)) + "</span></span>" +
             "<small>" + (m.at ? new Date(m.at).toLocaleDateString() : "初次相遇前") + "</small></li>";
         }).join("") + "</ul>"
-        : '<div class="jl-hint" style="padding:4px 0 12px">还没有里程碑，点「添加」记录你想记住的瞬间</div>') +
+        : '<div class="jl-hint" style="padding:4px 0 12px">还没有里程碑</div>') +
       "</div>";
   }
 

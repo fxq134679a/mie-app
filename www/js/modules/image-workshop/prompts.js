@@ -21,7 +21,7 @@ function initGPTTagsSystem() {
         const tags = db.workshopSettings.gptTags;
 
         if (tags.length === 0) {
-            tagsListContainer.innerHTML = '<div style="text-align: center; color: #999; padding: 20px;">暂无标签，点击右上角添加</div>';
+            tagsListContainer.innerHTML = '<div style="text-align: center; color: #999; padding: 20px;">暂无标签</div>';
             return;
         }
 

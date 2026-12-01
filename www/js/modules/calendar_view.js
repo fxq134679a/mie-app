@@ -1548,7 +1548,7 @@ function calOpenGenerateModal() {
     calState.owners = calBuildOwners(); // 刷新角色列表（包含新建角色）
     const chars = calState.owners.filter(o => o.ownerType === "character");
     if (!chars.length) {
-        calNotice("还没有角色，先去创建一个吧");
+        calNotice("还没有角色");
         return;
     }
     if (!calState.genOwnerKey || !chars.some(o => o.key === calState.genOwnerKey)) {
@@ -1648,7 +1648,7 @@ async function calHandleGenerate(ownerKey, opts = {}) {
     // 「全部」：为所有角色依次生成
     if (ownerKey === "all") {
         const chars = calState.owners.filter(o => o.ownerType === "character");
-        if (!chars.length) { calNotice("还没有角色，先去创建一个吧"); return; }
+        if (!chars.length) { calNotice("还没有角色"); return; }
 
         calState.isGenerating = true;
         calSyncGeneratingState();

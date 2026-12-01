@@ -133,7 +133,6 @@
             '      <button type="button" class="fpm-btn fpm-btn-primary" id="fpm-save-btn">保存</button>',
             '    </div>',
             '  </header>',
-            '  <div class="fpm-tip">左右滑动翻页 · 长按拖动排序 · 点 × 隐藏</div>',
             '  <div class="fpm-swiper-container">',
             '    <div class="fpm-swiper-wrapper" id="fpm-swiper-wrapper"></div>',
             '    <div class="fpm-pagination" id="fpm-pagination"></div>',

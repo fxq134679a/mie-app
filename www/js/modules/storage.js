@@ -117,7 +117,7 @@ async function calculateStorageSize() {
     sizes.xApp += stringifySize(db.xAvatarSettings);
 
     // 8. instagram
-    const igKeys = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igFollowState', 'igNotifications'];
+    const igKeys = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications'];
     igKeys.forEach(key => {
         sizes.instagram += stringifySize(db[key]);
     });
@@ -486,7 +486,7 @@ async function handleExport() {
 
         // 8. Instagram
         if (selectedModules.instagram) {
-            const igExportKeys = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igFollowState', 'igNotifications'];
+            const igExportKeys = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications'];
             igExportKeys.forEach(key => {
                 exportData.modules[key] = db[key];
             });
@@ -596,7 +596,7 @@ const IMPORT_SETTINGS_KEYS = [
     'widgetTemplates', 'addedWidgets', 'backupReminderSettings', 'stUnlocked',
     'peekIconPresets'
 ];
-const IMPORT_IG_KEYS = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igFollowState', 'igNotifications'];
+const IMPORT_IG_KEYS = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications'];
 
 // 旧版整包备份（_exportVersion !== '3.0'）兼容转换：重组分块聊天记录 + 世界书 position 迁移
 function normalizeBackupToMods(data) {
@@ -1226,7 +1226,6 @@ function showPersistencePrompt() {
             <h3 style="margin-bottom: 10px;">🛡️ 防止数据丢失</h3>
             <p style="color: #666; line-height: 1.6; margin-bottom: 20px; font-size: 14px;">
                 为了避免聊天记录被浏览器自动清理，建议开启<strong>持久化存储</strong>保护。<br>
-                <span style="font-size: 12px; color: #999; display: block; margin-top: 8px;">(开启后，浏览器将不会在空间不足时自动删除你的数据)</span>
             </p>
             <div style="display: flex; gap: 10px;">
                 <button id="persist-allow-btn" class="btn btn-primary" style="flex: 1;">开启保护</button>

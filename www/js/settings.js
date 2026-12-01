@@ -371,7 +371,7 @@ function loadSettingsToSidebar() {
         const charGroups = (e.stickerGroups || '').split(/[,，]/).map(s => s.trim());
 
         if (allGroups.length === 0) {
-            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:12px;">暂无表情包分组，请先在表情包管理中添加。</span>';
+            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:12px;">暂无表情包分组</span>';
         } else {
             allGroups.forEach(group => {
                 const tag = document.createElement('div');
@@ -2469,7 +2469,6 @@ function renderCustomizeForm() {
                 </div>
                 <div class="kkt-item-content">
                     <div class="kkt-item-title">全局字体大小</div>
-                    <div class="kkt-item-subtitle">调整应用内文字的缩放比例</div>
                 </div>
                 <span id="font-size-value" style="color: var(--primary-color); font-weight: bold; font-size: 16px;">${(db.fontSizeScale || 1.0).toFixed(1)}x</span>
             </div>
@@ -2483,7 +2482,6 @@ function renderCustomizeForm() {
             </div>
             <div class="kkt-item-content">
                 <div class="kkt-item-title">自定义字体</div>
-                <div class="kkt-item-subtitle">上传或输入字体链接</div>
             </div>
             <span class="kkt-arrow">›</span>
         </div>
@@ -2495,11 +2493,9 @@ function renderCustomizeForm() {
             </div>
             <div class="kkt-item-content">
                 <div class="kkt-item-title">全局CSS美化</div>
-                <div class="kkt-item-subtitle">自定义应用全局样式</div>
             </div>
             <span class="kkt-arrow">›</span>
         </div>
-    </div>
     `;
 
     const soundSectionHTML = `
@@ -2511,7 +2507,6 @@ function renderCustomizeForm() {
             </div>
             <div class="kkt-item-content">
                 <div class="kkt-item-title">消息提示音</div>
-                <div class="kkt-item-subtitle">发送与接收消息的音效</div>
             </div>
             <span class="kkt-arrow">›</span>
         </div>
@@ -2527,7 +2522,6 @@ function renderCustomizeForm() {
             </div>
             <div class="kkt-item-content">
                 <div class="kkt-item-title">自定义图标</div>
-                <div class="kkt-item-subtitle">修改主页应用图标</div>
             </div>
             <span class="kkt-arrow">›</span>
         </div>

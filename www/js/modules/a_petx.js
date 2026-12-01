@@ -531,10 +531,7 @@
             + '<span class="px-row-val">已选 ' + on + ' / ' + ALL.length + '</span>'
             + '<span class="px-row-ic">›</span></button>'
             + '<button class="grow" id="apxResetRow">恢复默认<span class="px-row-val">全开 · 只在聊天页</span></button>'
-            + '</div>'
-            + '<div class="px-tip">留“随机”的状态，会从你勾上的那些里随手挑一只；勾掉的不参与随机。'
-            + '但哪个状态你亲手点名了某一只，就算它被勾掉也照演——你说了算。'
-            + '点一下页面上那只，他会按“被戳一下”反应。</div>';
+            + '</div>';
         b.innerHTML = h;
 
         $('apxOnRow').addEventListener('click', () => {

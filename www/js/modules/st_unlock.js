@@ -74,7 +74,6 @@ async function generateUnlockCard(file) {
     <h3 style="margin-top: 0; color: #007AFF;">🐙 章鱼喷墨机认证系统</h3>
     <p style="font-size: 14px; opacity: 0.9;">检测到您正在使用 SillyTavern 环境。</p>
     <div style="margin: 20px 0; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px;">
-        <p style="font-size: 12px; color: #aaa; margin-bottom: 8px;">点击下方按钮生成您的专属解锁密钥：</p>
         <button id="uwu-gen-btn" onclick="generateUwUKey()" style="background: #007AFF; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%;">生成解锁密钥</button>
         <div id="uwu-key-output" style="margin-top: 12px; padding: 8px; background: #000; color: #00ff00; font-family: monospace; font-size: 12px; word-break: break-all; border-radius: 4px; display: none; user-select: all;"></div>
     </div>

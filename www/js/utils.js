@@ -484,6 +484,23 @@ function formatTimeGap(milliseconds) {
     return `${seconds}秒`;
 }
 
+/* 该角色的自定义气泡 CSS 是否写了查手机图标（peek）相关的选择器。
+   是的话，「显示查手机图标」关闭时不再套 mie-peek-hidden 的视觉清除规则，
+   避免把用户自己写的查手机位置样式一并抹掉。 */
+function chatCustomCssCoversPeek(chat) {
+    if (!chat) return false;
+    let css = '';
+    let enabled = false;
+    if (typeof isAClaudeUI === 'function' && isAClaudeUI()) {
+        enabled = !!chat.aUseCustomBubbleCss;
+        css = chat.aCustomBubbleCss || '';
+    } else {
+        enabled = !!chat.useCustomBubbleCss;
+        css = chat.customBubbleCss || '';
+    }
+    return enabled && /peek/i.test(css);
+}
+
 function calculateVoiceDuration(text) {
     return Math.max(1, Math.min(60, Math.ceil(text.length / 3.5)));
 }
@@ -494,13 +511,18 @@ function getStatusPresetList() {
     return presets.filter(p => p && (p.promptSuffix || p.regexPattern || p.replacePattern));
 }
 
-// 每轮生成状态前调用：随机挑一条预设，保证本轮的提示词和解析用的是同一条
+// 每轮生成状态前调用：随机挑一条预设，保证本轮的提示词和解析用的是同一条（不会和上一轮重复）
 function pickRandomStatusPreset(char) {
     const sp = char && char.statusPanel;
     if (!sp || sp.randomEnabled !== true) return null;
     const list = getStatusPresetList();
     if (!list.length) { sp.activePresetId = ''; return null; }
-    const preset = list[Math.floor(Math.random() * list.length)];
+    let pool = list;
+    if (list.length > 1 && sp.activePresetId) {
+        const others = list.filter(p => p.id !== sp.activePresetId);
+        if (others.length) pool = others;
+    }
+    const preset = pool[Math.floor(Math.random() * pool.length)];
     sp.activePresetId = preset.id;
     return preset;
 }

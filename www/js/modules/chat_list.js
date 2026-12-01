@@ -235,7 +235,7 @@ function setupFolderManagement() {
             });
         } else {
             const emptyLi = document.createElement('li');
-            emptyLi.textContent = '暂无自定义文件夹，请先创建';
+            emptyLi.textContent = '暂无自定义文件夹';
             emptyLi.style.padding = '15px';
             emptyLi.style.color = '#999';
             emptyLi.style.textAlign = 'center';

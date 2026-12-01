@@ -141,16 +141,16 @@
     </style>
     <!-- CSS Split: Base & Layout -->
     <link rel="stylesheet" href="css/base.css?v=20261128igchar1">
-    <link rel="stylesheet" href="css/layout.css?v=20261129notif1">
+    <link rel="stylesheet" href="css/layout.css?v=20261129classmerge1">
 
     <!-- CSS Split: Core Features -->
-    <link rel="stylesheet" href="css/chat.css?v=20261123pk4">
+    <link rel="stylesheet" href="css/chat.css?v=20261202ms5">
     <link rel="stylesheet" href="css/settings.css?v=20261127notifglass1">
     <link rel="stylesheet" href="css/a_mode.css?v=20261124am1">
     <link rel="stylesheet" href="css/c_mode.css?v=20261122ts2"> <!-- C 模式：purr 微信风聊天页 -->
 
     <!-- CSS Split: Modules -->
-    <link rel="stylesheet" href="css/modules/peek.css?v=20261123pk1">
+    <link rel="stylesheet" href="css/modules/peek.css?v=20261202pk2">
     <link rel="stylesheet" href="css/modules/moments.css">
     <link rel="stylesheet" href="css/modules/search.css">
     <link rel="stylesheet" href="css/modules/worldbook.css?v=20261128wbsel1">
@@ -165,7 +165,8 @@
     <link rel="stylesheet" href="css/modules/tutorial.css">
     <link rel="stylesheet" href="css/modules/knowledge.css?v=20261025c">
     <link rel="stylesheet" href="css/modules/shop.css?v=20261117sh1">
-    <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261116cb1">
+    <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261130presets1">
+    <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261201sim7">
     <link rel="stylesheet" href="css/modules/chat_feature_switches.css?v=20261117blk1">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/modules/wallet.css?v=20261112w6">
@@ -444,7 +445,6 @@
             <ul class="list-container" id="chat-list-container"></ul>
             <div class="placeholder-text" id="no-chats-placeholder" style="display: none;">
                 <p>还没有聊天对象哦~</p>
-                <p>点击右上角的“+”创建一个吧！</p>
             </div>
         </main>
     </div>
@@ -524,7 +524,7 @@
                 </div>
             </div>
             <div class="community-feed" id="community-feed-container">
-                <div style="text-align: center; padding: 50px; color: #999;">暂无动态，点击下方 + 发布第一条动态吧</div>
+                <div style="text-align: center; padding: 50px; color: #999;">暂无动态</div>
             </div>
         </main>
         <div class="community-comment-input-area" id="community-comment-input-area" style="display: none;">
@@ -624,7 +624,6 @@
             <div class="community-display-setting" id="community-sync-comment-setting">
                 <div class="community-setting-info" style="flex:1;">
                     <div class="community-setting-name">同时评论</div>
-                    <div class="community-setting-status">开启后所有角色共用同一个随机时间点，一次 API 调用同时出评论；关闭则各角色按自己的间隔随机挑时间分别调用</div>
                 </div>
                 <label class="community-setting-toggle">
                     <input type="checkbox" id="community-sync-comment-toggle">
@@ -1203,20 +1202,6 @@
                     <div class="kkt-group">
                         <div class="kkt-item">
                             <div class="kkt-item-icon">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                            </div>
-                            <div class="kkt-item-content">
-                                <div class="kkt-item-title">时间感知加强</div>
-                            </div>
-                            <div class="kkt-item-control">
-                                <label class="kkt-switch">
-                                    <input type="checkbox" id="time-perception-switch">
-                                    <span class="kkt-slider"></span>
-                                </label>
-                            </div>
-                        </div>
-                        <div class="kkt-item">
-                            <div class="kkt-item-icon">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
                             </div>
                             <div class="kkt-item-content">
@@ -1287,7 +1272,6 @@
                                     <button type="button" class="ka-mode-btn" data-ka-mode="both">两者都开（最稳）</button>
                                     <button type="button" class="ka-mode-btn" data-ka-mode="pip">画中画（不占音频）</button>
                                 </div>
-                                <div class="kkt-item-subtitle" id="ka-mode-tip">若切到别的 App 保活就断，改用「静音音频循环」更可靠；「两者都开」最不易掉。「振荡器」完全静音、不冒锁屏播放器，但部分机型后台会被系统收回。「画中画」完全不起任何音频，靠系统小窗保活——听歌、刷视频都不受影响。</div>
                                 <button type="button" id="ka-pip-enter" class="btn btn-secondary" style="margin-top:10px;display:none;width:auto;padding:8px 14px;border-radius:14px;">进入画中画</button>
                             </div>
                         </div>
@@ -1408,7 +1392,6 @@
                             <div class="kkt-item">
                                 <div class="kkt-item-content">
                                     <div class="kkt-item-title">副 API 地址</div>
-                                    <div class="kkt-item-subtitle">Base URL</div>
                                 </div>
                                 <div class="kkt-item-control" style="flex:1;max-width:55%;">
                                     <input type="text" id="secondary-api-url" autocomplete="off" placeholder="https://..." style="text-align:right;border:none;background:transparent;width:100%;font-size:14px;">
@@ -1623,7 +1606,7 @@
 
                 <div id="chat-presets-modal" class="modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:9999;align-items:center;justify-content:center;">
                     <div class="modal-window" style="width:640px;max-width:94%;max-height:88vh;display:flex;flex-direction:column;background:var(--panel-bg,#fff);padding:20px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.12);">
-                        <h3 style="margin:0 0 16px 0; font-size: 18px;">聊天预设管理</h3>
+                        <h3 style="margin:0 0 16px 0; font-size: 18px; color:#000;">聊天预设管理</h3>
                         <div id="chat-presets-list" style="flex:1;min-height:120px;overflow:auto;border:1px solid #f0f0f0;padding:8px;border-radius:8px; background: #fafafa;"></div>
                         <div style="display:flex;gap:10px;margin-top:16px;justify-content:space-between;align-items:center;">
                             <button type="button" id="chat-preset-new-btn" class="btn btn-secondary" style="width:auto;padding:10px 18px;">新建预设</button>
@@ -1634,7 +1617,7 @@
 
                 <div id="chat-preset-editor-modal" class="modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:10000;align-items:center;justify-content:center;">
                     <div class="modal-window" style="width:720px;max-width:96%;max-height:90vh;display:flex;flex-direction:column;background:var(--panel-bg,#fff);padding:20px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.12);">
-                        <h3 style="margin:0 0 12px 0; font-size: 18px;" id="chat-preset-editor-title">编辑预设</h3>
+                        <h3 style="margin:0 0 12px 0; font-size: 18px; color:#000;" id="chat-preset-editor-title">编辑预设</h3>
                         <div style="flex:1;min-height:0;overflow:auto;padding-right:4px;">
                             <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
                                 <label style="font-size:14px;font-weight:600;white-space:nowrap;">预设名称</label>
@@ -1703,21 +1686,21 @@
             <div id="ig-posts-feed"></div>
         </main>
         <nav class="ig-bottom-nav" style="display:flex;justify-content:space-around;align-items:center;padding:8px 12px 14px;background:#fff;border-top:1px solid #f0f0f0;">
-            <button class="ig-nav-btn active" data-ig-nav="home" title="首页" style="background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/9nZyAJWnDRyjVsw0_%E9%A6%96%E9%A1%B5_home-two.png" alt="首页" style="width:26px;height:26px;object-fit:contain;">
+            <button class="ig-nav-btn active" data-ig-nav="home" title="首页" >
+                <img src="https://imgbed.heliar.top/i/9nZyAJWnDRyjVsw0_%E9%A6%96%E9%A1%B5_home-two.png" alt="首页" >
             </button>
-            <button class="ig-nav-btn" data-ig-nav="play" title="播放器" style="background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/ieQ8FXdGlk4f7SgJ_%E6%92%AD%E6%94%BE%E5%99%A8_play-two.png" alt="播放器" style="width:26px;height:26px;object-fit:contain;">
+            <button class="ig-nav-btn" data-ig-nav="play" title="播放器" >
+                <img src="https://imgbed.heliar.top/i/ieQ8FXdGlk4f7SgJ_%E6%92%AD%E6%94%BE%E5%99%A8_play-two.png" alt="播放器" >
             </button>
-            <button class="ig-nav-btn" data-ig-nav="notify" title="通知" style="position:relative;background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+            <button class="ig-nav-btn" data-ig-nav="notify" title="通知" style="position:relative;">
                 <svg viewBox="0 0 24 24" style="width:26px;height:26px;" fill="none" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
                 <span class="ig-nav-badge" style="display:none;position:absolute;top:4px;right:3px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#ff3040;color:#fff;font-size:10px;font-weight:600;line-height:16px;text-align:center;"></span>
             </button>
-            <button class="ig-nav-btn" data-ig-nav="search" title="搜索" style="background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/SlYxDeZ6y-bKSJJN_%E6%90%9C%E7%B4%A2_search%202.png" alt="搜索" style="width:26px;height:26px;object-fit:contain;">
+            <button class="ig-nav-btn" data-ig-nav="search" title="搜索" >
+                <img src="https://imgbed.heliar.top/i/SlYxDeZ6y-bKSJJN_%E6%90%9C%E7%B4%A2_search%202.png" alt="搜索" >
             </button>
-            <button class="ig-nav-btn" data-ig-nav="me" title="我的" style="background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/z7zVaqXVs0gCNDcI_%E6%88%91%E7%9A%84_me.png" alt="我的" style="width:26px;height:26px;object-fit:contain;">
+            <button class="ig-nav-btn" data-ig-nav="me" title="我的" >
+                <img src="https://imgbed.heliar.top/i/z7zVaqXVs0gCNDcI_%E6%88%91%E7%9A%84_me.png" alt="我的" >
             </button>
         </nav>
         <div id="ig-story-viewer" class="ig-story-viewer" style="display:none;">
@@ -1745,8 +1728,12 @@
                 <button id="ig-newpost-close" title="返回" style="background:none;border:none;color:#fff;font-size:24px;line-height:1;cursor:pointer;padding:4px 8px;">✕</button>
             </div>
             <div class="title-container"><h1 class="title" style="color:#fff;">新帖子</h1></div>
-            <div class="placeholder" style="display:flex;justify-content:flex-end;">
-                <button id="ig-newpost-publish" title="发布" style="background:none;border:none;color:#3897f0;font-size:15px;font-weight:600;cursor:pointer;padding:4px 8px;white-space:nowrap;">发布</button>
+            <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;gap:6px;">
+                <div class="ig-compose-switch" id="ig-compose-switch">
+                    <button type="button" data-compose-mode="post" class="active">帖子</button>
+                    <button type="button" data-compose-mode="story">快拍</button>
+                </div>
+                <button id="ig-newpost-publish" title="发布" style="background:none;border:none;color:#3897f0;font-size:15px;font-weight:600;cursor:pointer;padding:4px 0 4px 4px;white-space:nowrap;">发布</button>
             </div>
         </header>
         <main class="content" style="background:#000;padding:0;display:flex;flex-direction:column;">
@@ -1812,27 +1799,27 @@
             <div id="ig-profile-grid" class="ig-profile-grid"></div>
         </main>
         <nav class="ig-bottom-nav" style="display:flex;justify-content:space-around;align-items:center;padding:8px 12px 14px;background:#fff;border-top:1px solid #f0f0f0;">
-            <button class="ig-nav-btn" data-ig-nav="home" title="首页" style="background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/9nZyAJWnDRyjVsw0_%E9%A6%96%E9%A1%B5_home-two.png" alt="首页" style="width:26px;height:26px;object-fit:contain;">
+            <button class="ig-nav-btn" data-ig-nav="home" title="首页" >
+                <img src="https://imgbed.heliar.top/i/9nZyAJWnDRyjVsw0_%E9%A6%96%E9%A1%B5_home-two.png" alt="首页" >
             </button>
-            <button class="ig-nav-btn" data-ig-nav="play" title="播放器" style="background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/ieQ8FXdGlk4f7SgJ_%E6%92%AD%E6%94%BE%E5%99%A8_play-two.png" alt="播放器" style="width:26px;height:26px;object-fit:contain;">
+            <button class="ig-nav-btn" data-ig-nav="play" title="播放器" >
+                <img src="https://imgbed.heliar.top/i/ieQ8FXdGlk4f7SgJ_%E6%92%AD%E6%94%BE%E5%99%A8_play-two.png" alt="播放器" >
             </button>
-            <button class="ig-nav-btn" data-ig-nav="notify" title="通知" style="position:relative;background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+            <button class="ig-nav-btn" data-ig-nav="notify" title="通知" style="position:relative;">
                 <svg viewBox="0 0 24 24" style="width:26px;height:26px;" fill="none" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
                 <span class="ig-nav-badge" style="display:none;position:absolute;top:4px;right:3px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#ff3040;color:#fff;font-size:10px;font-weight:600;line-height:16px;text-align:center;"></span>
             </button>
-            <button class="ig-nav-btn" data-ig-nav="search" title="搜索" style="background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/SlYxDeZ6y-bKSJJN_%E6%90%9C%E7%B4%A2_search%202.png" alt="搜索" style="width:26px;height:26px;object-fit:contain;">
+            <button class="ig-nav-btn" data-ig-nav="search" title="搜索" >
+                <img src="https://imgbed.heliar.top/i/SlYxDeZ6y-bKSJJN_%E6%90%9C%E7%B4%A2_search%202.png" alt="搜索" >
             </button>
-            <button class="ig-nav-btn active" data-ig-nav="me" title="我的" style="background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/z7zVaqXVs0gCNDcI_%E6%88%91%E7%9A%84_me.png" alt="我的" style="width:26px;height:26px;object-fit:contain;">
+            <button class="ig-nav-btn active" data-ig-nav="me" title="我的" >
+                <img src="https://imgbed.heliar.top/i/z7zVaqXVs0gCNDcI_%E6%88%91%E7%9A%84_me.png" alt="我的" >
             </button>
         </nav>
     </div>
     <div id="ig-comment-settings-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
-            <button id="ig-cs-back" style="background:none;border:none;font-size:26px;color:#1a1a1a;cursor:pointer;padding:4px 10px;">‹</button>
+            <button id="ig-cs-back" class="ig-back-btn">‹</button>
             <div class="title-container"><h1 class="title" style="font-size:17px;">Ins 设置</h1></div>
             <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;width:auto;min-width:40px;">
                 <button id="ig-cs-save" style="margin:0;padding:6px 16px;font-size:13px;border-radius:16px;border:1px solid rgba(225,48,108,0.25);background:rgba(225,48,108,0.08);backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);color:#e1306c;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(225,48,108,0.12);transition:all .2s;white-space:nowrap;">保存</button>
@@ -1958,11 +1945,19 @@
             </div>
                 </div>
             </details>
+            <details class="ig-cs-fold">
+                <summary>主动回复评论</summary>
+                <div class="ig-cs-fold-body">
+            <div class="ig-cs-group" style="padding:6px 16px;margin-bottom:0;">
+                <div id="ig-ar-char-list"></div>
+            </div>
+                </div>
+            </details>
         </main>
     </div>
     <div id="ig-gallery-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
-            <button id="ig-gal-back" style="background:none;border:none;font-size:26px;color:#1a1a1a;cursor:pointer;padding:4px 10px;">‹</button>
+            <button id="ig-gal-back" class="ig-back-btn">‹</button>
             <div class="title-container"><h1 class="title" id="ig-gal-title" style="font-size:17px;">INS 图库</h1></div>
             <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;">
                 <button id="ig-gal-manage" style="margin:0;padding:6px 14px;font-size:13px;border-radius:16px;border:1px solid rgba(225,48,108,0.25);background:rgba(225,48,108,0.08);backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);color:#e1306c;font-weight:600;cursor:pointer;">管理</button>
@@ -2000,7 +1995,7 @@
     </div>
     <div id="ig-ap-detail-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
-            <button id="ig-apd-back" style="background:none;border:none;font-size:26px;color:#1a1a1a;cursor:pointer;padding:4px 10px;">‹</button>
+            <button id="ig-apd-back" class="ig-back-btn">‹</button>
             <div class="title-container"><h1 class="title" id="ig-apd-title" style="font-size:17px;">主动发帖设置</h1></div>
             <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;width:auto;min-width:40px;">
                 <button id="ig-apd-save" style="margin:0;padding:6px 16px;font-size:13px;border-radius:16px;border:1px solid rgba(225,48,108,0.25);background:rgba(225,48,108,0.08);backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);color:#e1306c;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(225,48,108,0.12);transition:all .2s;white-space:nowrap;">保存</button>
@@ -2053,7 +2048,6 @@
                 <div class="ig-cs-row">
                     <div>
                         <div class="ig-cs-label">调用 INS 图库</div>
-                        <div class="ig-cs-sub">开启后大概率发图库图片，小概率黑底文字图；关闭则只发黑底文字图</div>
                     </div>
                     <label class="ig-switch"><input type="checkbox" id="ig-apd-use-gallery"><span class="track"></span></label>
                 </div>
@@ -2079,7 +2073,7 @@
     </div>
     <div id="ig-as-detail-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
-            <button id="ig-asd-back" style="background:none;border:none;font-size:26px;color:#1a1a1a;cursor:pointer;padding:4px 10px;">‹</button>
+            <button id="ig-asd-back" class="ig-back-btn">‹</button>
             <div class="title-container"><h1 class="title" id="ig-asd-title" style="font-size:17px;">主动快拍设置</h1></div>
             <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;width:auto;min-width:40px;">
                 <button id="ig-asd-save" style="margin:0;padding:6px 16px;font-size:13px;border-radius:16px;border:1px solid rgba(225,48,108,0.25);background:rgba(225,48,108,0.08);color:#e1306c;font-weight:600;cursor:pointer;white-space:nowrap;">保存</button>
@@ -2111,6 +2105,43 @@
             </div>
         </main>
     </div>
+    <div id="ig-ar-detail-screen" class="screen">
+        <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
+            <button id="ig-ard-back" class="ig-back-btn">‹</button>
+            <div class="title-container"><h1 class="title" id="ig-ard-title" style="font-size:17px;">主动回复评论</h1></div>
+            <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;width:auto;min-width:40px;">
+                <button id="ig-ard-save" style="margin:0;padding:6px 16px;font-size:13px;border-radius:16px;border:1px solid rgba(225,48,108,0.25);background:rgba(225,48,108,0.08);color:#e1306c;font-weight:600;cursor:pointer;white-space:nowrap;">保存</button>
+            </div>
+        </header>
+        <main class="content" style="background:#fff;padding:14px 14px 40px;">
+            <style>
+                #ig-ar-detail-screen .ig-cs-group { background:#f7f8fa; border-radius:18px; padding:4px 16px; margin-bottom:14px; }
+                #ig-ar-detail-screen .ig-cs-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:1px solid rgba(142,142,142,0.1); }
+                #ig-ar-detail-screen .ig-cs-row:last-child { border-bottom:none; }
+                #ig-ar-detail-screen .ig-cs-label { font-size:14.5px; font-weight:500; color:#1a1a1a; }
+                #ig-ar-detail-screen .ig-cs-input { width:64px; padding:7px 4px; border:none; background:#fff; border-radius:10px; text-align:center; font-size:13.5px; color:#1a1a1a; outline:none; font-family:inherit; }
+                #ig-ar-detail-screen .ig-cs-tilde { color:#b0b0b8; font-size:13px; }
+            </style>
+            <div class="ig-cs-group">
+                <div class="ig-cs-row">
+                    <div class="ig-cs-label" style="flex:none;margin-right:10px;">发布后</div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <input type="number" id="ig-ard-min" min="0" max="168" step="0.5" class="ig-cs-input">
+                        <span class="ig-cs-tilde">~</span>
+                        <input type="number" id="ig-ard-max" min="0" max="168" step="0.5" class="ig-cs-input">
+                        <span style="color:#b0b0b8;font-size:13px;">小时</span>
+                    </div>
+                </div>
+                <div class="ig-cs-row">
+                    <div class="ig-cs-label">评论条数</div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <input type="number" id="ig-ard-count" min="1" max="20" class="ig-cs-input">
+                        <span style="color:#b0b0b8;font-size:13px;">条</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
     <div id="ig-notif-screen" class="screen">
         <header class="app-header ig-notif-header" style="background:#fff;border-bottom:none;justify-content:flex-start;gap:4px;padding-left:12px;padding-right:12px;">
             <button id="ig-notif-back" class="ig-notif-back" title="返回">
@@ -2127,7 +2158,7 @@
     </div>
     <div id="ig-post-detail-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
-            <button class="back-btn" data-target="ig-profile-screen" style="background:none;border:none;font-size:26px;color:#1a1a1a;cursor:pointer;padding:4px 10px;">‹</button>
+            <button class="back-btn ig-back-btn" data-target="ig-profile-screen">‹</button>
             <div class="title-container"><h1 class="title" style="font-size:17px;">帖子</h1></div>
             <div class="placeholder"></div>
         </header>
@@ -2135,7 +2166,7 @@
     </div>
     <div id="ig-edit-profile-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
-            <button class="back-btn" data-target="ig-profile-screen" style="background:none;border:none;font-size:26px;color:#1a1a1a;cursor:pointer;padding:4px 10px;">‹</button>
+            <button class="back-btn ig-back-btn" data-target="ig-profile-screen">‹</button>
             <div class="title-container"><h1 class="title" style="font-size:17px;">编辑主页</h1></div>
             <div class="placeholder" style="display:flex;justify-content:flex-end;">
                 <button id="ig-edit-profile-save" style="background:none;border:none;color:#3897f0;font-size:15px;font-weight:600;cursor:pointer;padding:4px 10px;white-space:nowrap;">保存</button>
@@ -2183,7 +2214,7 @@
     </div>
     <div id="ig-following-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
-            <button class="back-btn" data-target="ig-profile-screen" style="background:none;border:none;font-size:26px;color:#1a1a1a;cursor:pointer;padding:4px 10px;">‹</button>
+            <button class="back-btn ig-back-btn" data-target="ig-profile-screen">‹</button>
             <div class="title-container"><h1 class="title" style="font-size:17px;">关注的人</h1></div>
             <div class="placeholder"></div>
         </header>
@@ -2779,7 +2810,7 @@
                         <input type="text" id="sb-preset-name" placeholder="例如：通用HP条" required>
                     </div>
                     <div class="form-group">
-                        <label>Prompt 后缀 <span class="hint">(告诉AI如何输出状态)</span></label>
+                        <label>Prompt 后缀</label>
                         <textarea id="sb-preset-prompt" rows="2" placeholder="例如：请在回复末尾输出状态码：[HP:xx]"></textarea>
                     </div>
                 </div>
@@ -2787,11 +2818,11 @@
                 <!-- 核心配置与预览 -->
                 <div class="editor-section">
                     <div class="form-group">
-                        <label>提取正则 (Regex) <span class="hint">(使用 () 捕获变量)</span></label>
+                        <label>提取正则 (Regex)</label>
                         <input type="text" id="sb-preset-regex" class="code-input" placeholder="例如：\[HP:(\d+)\]">
                     </div>
                     <div class="form-group">
-                        <label>HTML 模板 <span class="hint">(使用 $1, $2 引用变量)</span></label>
+                        <label>HTML 模板</label>
                         <textarea id="sb-preset-html" class="code-input" rows="3" placeholder='例如：<div class="hp-bar" style="width:$1%"></div>'></textarea>
                     </div>
                 </div>
@@ -2800,7 +2831,7 @@
                 <div class="editor-section preview-lab">
                     <div class="lab-header">🧪 实时预览实验室</div>
                     <div class="form-group">
-                        <label>测试文本 <span class="hint">(模拟AI的回复内容)</span></label>
+                        <label>测试文本</label>
                         <textarea id="sb-test-input" rows="2" placeholder="输入包含状态码的文本，例如：受到攻击！[HP:80]"></textarea>
                     </div>
                     <div class="preview-result-box">
@@ -2986,18 +3017,30 @@
         </div>
     </div>
 
-    <!-- Capture Result Modal -->
-    <div id="capture-result-modal" class="modal-overlay">
-        <div class="modal-window" style="max-width: 90%; width: 400px;">
-            <h3>截图生成成功</h3>
-            <div id="capture-preview-container" style="max-height: 60vh; overflow-y: auto; margin: 15px 0; border: 1px solid #eee; border-radius: 8px; display: flex; justify-content: center; background: #f9f9f9;">
-                <!-- Image will be injected here -->
+    <!-- 长截图：全屏预览页 + 底部抽屉（生成长图） -->
+    <div id="capture-result-modal" class="modal-overlay capture-fullscreen">
+        <div class="capture-page">
+            <div class="capture-topbar">
+                <button id="close-capture-modal-btn" class="capture-top-btn" aria-label="关闭">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+                <div class="capture-topbar-title">长截图预览</div>
+                <span style="width:34px"></span>
             </div>
-            <p style="font-size: 12px; color: #999; text-align: center; margin-bottom: 15px;">长按图片可保存到手机</p>
-            <div style="display: flex; gap: 10px;">
-                <button id="pov-store-btn" class="btn btn-secondary" style="flex: 1; display: none;">存进聊天</button>
-                <button id="download-capture-btn" class="btn btn-secondary" style="flex: 1;">下载图片</button>
-                <button id="close-capture-modal-btn" class="btn btn-primary" style="flex: 1;">关闭</button>
+            <div id="capture-convo" class="capture-convo"><!-- 选中的对话预览 --></div>
+            <div class="capture-drawer">
+                <div class="capture-drawer-head">
+                    <span class="capture-drawer-title">生成长图</span>
+                    <span style="display:flex;gap:8px;align-items:center;">
+                        <button id="pov-store-btn" class="capture-save-btn" style="display:none;background:#1c1c1e;color:#fff;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;">存进聊天</button>
+                        <button id="download-capture-btn" class="capture-save-btn" disabled aria-label="保存到相册">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+                        </button>
+                    </span>
+                </div>
+                <div id="capture-preview-container" class="capture-preview">
+                    <!-- 生成的长图 -->
+                </div>
             </div>
         </div>
     </div>
@@ -3108,7 +3151,6 @@
 
             <div class="form-group" style="margin-top: 20px;">
                 <label style="font-weight: bold;">第二步：获取密钥</label>
-                <p style="font-size: 12px; color: #888; margin-bottom: 10px;">将下载的图片导入酒馆，新建聊天，点击卡片中的【生成密钥】按钮并复制。</p>
                 <input type="text" id="st-unlock-key-input" placeholder="在此粘贴密钥 (Base64)" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-family: monospace;">
             </div>
 
@@ -3364,6 +3406,48 @@
             </div>
         </div>
     </div>
+    <!-- 表情包分组选择页（纯白风格） -->
+    <style>
+        #sticker-group-modal .sg-modal-window {
+            width: 100%; height: 100%; max-width: none; border-radius: 0; padding: 0; margin: 0;
+            border: none; box-shadow: none; background: #fff;
+            display: flex; flex-direction: column; animation: none;
+        }
+        #sticker-group-modal .sg-modal-header {
+            flex-shrink: 0; background: #fff;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        #sticker-group-modal .sg-modal-body { flex: 1; overflow-y: auto; padding: 8px 16px 40px; background: #fff; -webkit-overflow-scrolling: touch; }
+        #sticker-group-modal .sg-row {
+            display: flex; align-items: center; gap: 12px; padding: 14px 2px; cursor: pointer;
+            background: #fff; border: none; border-bottom: 1px solid #f0f0f0;
+            transition: opacity .2s;
+        }
+        #sticker-group-modal .sg-row:active { opacity: .6; }
+        #sticker-group-modal .sg-row.checked { background: #fff; }
+        #sticker-group-modal .sg-name { flex: 1; font-size: 14.5px; color: #000; font-weight: 500; }
+        #sticker-group-modal .sg-check {
+            width: 22px; height: 22px; border-radius: 50%; flex: none;
+            border: 1.5px solid rgba(0,0,0,0.25); background: #fff;
+            display: flex; align-items: center; justify-content: center; transition: all .2s;
+        }
+        #sticker-group-modal .sg-row.checked .sg-check { background: #000; border-color: #000; }
+        #sticker-group-modal .sg-check svg { width: 14px; height: 14px; opacity: 0; transition: opacity .2s; }
+        #sticker-group-modal .sg-row.checked .sg-check svg { opacity: 1; }
+        #sticker-group-modal .sg-empty { text-align: center; color: #8e8e93; font-size: 14px; padding: 48px 20px; }
+    </style>
+    <div id="sticker-group-modal" class="modal-overlay full-screen-modal">
+        <div class="modal-window sg-modal-window">
+            <header class="app-header sg-modal-header">
+                <button class="back-btn" id="sg-modal-cancel" style="font-size:16px;width:auto;padding:0 10px;">取消</button>
+                <div class="title-container"><h1 class="title">表情包分组</h1></div>
+                <button class="action-btn" id="sg-modal-save" style="font-size:16px;width:auto;padding:0 10px;color:#000;font-weight:bold;">完成</button>
+            </header>
+            <div class="sg-modal-body">
+                <div id="sticker-group-modal-list"></div>
+            </div>
+        </div>
+    </div>
     <!-- Group Chat Creation Modal -->
     <div id="create-group-modal" class="modal-overlay">
         <div class="modal-window">
@@ -3512,7 +3596,6 @@
             </ul>
             <div class="placeholder-text" id="no-journals-placeholder" style="display: none;">
                 <p>还没有日记哦~</p>
-                <p>点击右上角的“+号”来创建第一篇吧！</p>
             </div>
         </main>
         
@@ -3592,6 +3675,9 @@
             <button class="back-btn" data-target="chat-room-screen">‹</button>
             <div class="title-container"></div>
             <div class="action-btn-group">
+                <button class="action-btn" id="peek-generate-all-btn" title="一键生成全部应用内容">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
+                </button>
                 <button class="action-btn" id="peek-settings-btn" title="设置">
                     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                 </button>
@@ -4092,7 +4178,6 @@
         <div class="modal-window peek-settings-window">
             <div class="peek-settings-header">
                 <h3>内容生成自定义</h3>
-                <p class="peek-settings-subtitle">设置 AI 每次生成的条目数量</p>
             </div>
             
             <div class="peek-settings-content">
@@ -4123,7 +4208,6 @@
                         <img id="peek-wallpaper-preview" class="peek-wallpaper-preview" alt="壁纸预览">
                         <div class="peek-wallpaper-info">
                             <div class="peek-wallpaper-name">角色手机壁纸</div>
-                            <div class="peek-wallpaper-hint">上传的壁纸只改 TA 手机的壁纸，与主屏幕壁纸互相独立；未上传时 TA 的手机默认使用主屏幕壁纸</div>
                         </div>
                         <div class="peek-wallpaper-actions">
                             <button type="button" id="peek-wallpaper-upload-btn" class="btn btn-neutral btn-small">从本地上传</button>
@@ -4135,8 +4219,7 @@
 
                 <div class="peek-settings-group">
                     <div class="peek-settings-group-title">相册图片库</div>
-                    <div class="peek-wallpaper-hint">上传的图片供相册 APP 生成内容时随机选用：勾选=参与随机，取消勾选=暂不参与。图片库所有角色共用，在 A 角色上传后，B 角色也能直接勾选使用。</div>
-                    <div class="peek-wallpaper-actions" style="margin-top: 8px;">
+                    <div class="peek-wallpaper-actions">
                         <button type="button" id="peek-pool-upload-btn" class="btn btn-neutral btn-small">上传图片（可多选）</button>
                         <button type="button" id="peek-pool-clear-btn" class="btn btn-neutral btn-small">清空图片库</button>
                     </div>
@@ -4156,7 +4239,6 @@
                         <input type="color" id="peek-appname-color-input" value="#161616">
                         <button type="button" id="peek-appname-color-reset" class="btn btn-neutral btn-small">默认</button>
                     </div>
-                    <div class="peek-wallpaper-hint" style="margin-top: 6px;">改的是 TA 手机主屏幕上的时钟和图标下方名字的颜色，点「默认」恢复原样</div>
                 </div>
 
                 <div class="peek-settings-group">
@@ -4164,7 +4246,6 @@
                     <div class="peek-wallpaper-row" style="align-items: flex-start;">
                         <div class="peek-wallpaper-info">
                             <div class="peek-wallpaper-name">保存当前图标为预设</div>
-                            <div class="peek-wallpaper-hint">把该角色已自定义的 App 图标打包成预设，可应用到其他角色的手机上</div>
                         </div>
                         <div class="peek-wallpaper-actions" style="flex-direction: column; align-items: stretch; gap: 6px;">
                             <input type="text" id="peek-icon-preset-name" placeholder="预设名称" maxlength="20" style="width: 130px; padding: 5px 8px; border-radius: 6px; border: 1px solid #ddd; font-size: 12px; box-sizing: border-box;">
@@ -4301,19 +4382,19 @@
                         <img id="airdrop-preview-img" src="" style="width: 100%; height: 100%; object-fit: cover;">
                     </div>
                     <div style="display: flex; justify-content: space-around; align-items: center;">
-                        <button id="airdrop-save-btn" class="icon-btn-simple" style="color: #007AFF; display: flex; flex-direction: column; align-items: center; gap: 5px;" title="保存">
+                        <button id="airdrop-save-btn" class="icon-btn-simple airdrop-icon-btn" title="保存">
                             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
                         </button>
-                        <button id="airdrop-regenerate-btn" class="icon-btn-simple" style="color: #007AFF; display: flex; flex-direction: column; align-items: center; gap: 5px;" title="重新生成">
+                        <button id="airdrop-regenerate-btn" class="icon-btn-simple airdrop-icon-btn" title="重新生成">
                             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
                         </button>
-                        <button id="airdrop-details-btn" class="icon-btn-simple" style="color: #007AFF; display: flex; flex-direction: column; align-items: center; gap: 5px;" title="详情">
+                        <button id="airdrop-details-btn" class="icon-btn-simple airdrop-icon-btn" title="详情">
                             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
                         </button>
-                        <button id="airdrop-gallery-btn" class="icon-btn-simple" style="color: #007AFF; display: flex; flex-direction: column; align-items: center; gap: 5px;" title="相册">
+                        <button id="airdrop-gallery-btn" class="icon-btn-simple airdrop-icon-btn" title="相册">
                             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z"/></svg>
                         </button>
-                        <button id="airdrop-result-close-btn" class="icon-btn-simple" style="color: #007AFF; display: flex; flex-direction: column; align-items: center; gap: 5px;" title="关闭">
+                        <button id="airdrop-result-close-btn" class="icon-btn-simple airdrop-icon-btn" title="关闭">
                             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                         </button>
                     </div>
@@ -5039,7 +5120,7 @@
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261127notif1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261130peek1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -5051,7 +5132,7 @@
     }
 </script>
 <script src="js/lsdb.js?v=20261113a"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
-<script src="js/db.js?v=20261128notif1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/db.js?v=20261201sim1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261127wb1"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <!-- MDX 词典引擎（韩语学习模式） -->
@@ -5072,7 +5153,7 @@
 <script src="js/modules/vocab_book.js?v=20261109b"></script>
 <script src="js/sfx_data.js"></script> <!-- 默认音效数据（自动生成，勿手改） -->
 <script src="js/modules/binaural_voice.js?v=20261025c"></script>
-<script src="js/modules/minimax_voice.js?v=20261121zk12"></script>
+<script src="js/modules/minimax_voice.js?v=20261129tipclean1"></script>
 <script src="js/modules/haimian.js?v=20261121zk13"></script>
 <script src="js/modules/touch_translate.js?v=20261122ts2"></script>
 <script src="js/modules/touch_surface.js?v=20261122ts2"></script>
@@ -5086,9 +5167,9 @@
 <script src="js/lib/maple-crab/maple-crab.js?v=20261111f"></script>
 <script src="js/modules/have_you_eaten.js?v=20261113food5"></script>
 <script src="js/modules/ios_checkbox.js?v=20261111like2"></script>
-<script src="js/ui.js?v=20261129notif2"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261129tipclean1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261126cl1"></script>
+<script src="js/modules/chat_list.js?v=20261129tipclean1"></script>
 <script src="js/modules/character_import.js?v=20261127wb1"></script>
 <script src="js/modules/chat_render.js?v=20261125fx1"></script>
 <script src="js/modules/chat_archives.js?v=20261119long1"></script>
@@ -5098,16 +5179,17 @@
 <script src="js/modules/chat_ai_call.js?v=20261127wb1"></script>
     <script src="js/lib/kitchenette-card.js?v=20261113kt1"></script>
     <script src="js/modules/kitchen.js?v=20261113kt1"></script>
-    <script src="js/modules/chat_ai.js?v=20261127wb1"></script>
+    <script src="js/modules/chat_ai.js?v=20261130presets1"></script>
 <script src="js/modules/chat_features.js?v=20261128speech1"></script>
-<script src="js/modules/chat_ops.js?v=20261124st1"></script>
+<script src="js/modules/chat_ops.js?v=20261201ms3"></script>
 <script src="js/modules/keepsake.js?v=20261115hk2"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
-<script src="js/chat.js?v=20261124st1"></script>     <!-- 聊天核心入口 -->
-<script src="js/group_chat.js?v=20261127wb1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
+<script src="js/chat.js?v=20261202mp1"></script>     <!-- 聊天核心入口 -->
+<script src="js/group_chat.js?v=20261129tipclean1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261110a"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261115hb1"></script> <!-- 气泡库 -->
-<script src="js/contacts.js?v=20261125fr1"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261123pk2"></script> <!-- 聊天室HTML注入 -->
+<script src="js/contacts.js?v=20261129tipclean1"></script> <!-- 联系人：好友列表、名片 -->
+<script src="js/modules/chat_room_html.js?v=20261202ms4"></script> <!-- 聊天室HTML注入 -->
+<script src="js/modules/sim_phone.js?v=20261201sim6"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261120cm1"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261123af1"></script> <!-- 弹弹乐：拖拽头像 -->
 <script src="js/lib/avatar-puff.js?v=20261123ap1"></script> <!-- 河豚：长按头像 -->
@@ -5115,41 +5197,41 @@
 <script src="js/modules/chat_fidget.js?v=20261123cf1"></script> <!-- 趣味互动集成（纯视觉，无提示消息） -->
 <script src="js/modules/chat_stardust.js?v=20261109f"></script> <!-- 聊天星尘：雾住的文字 -->
 <script src="js/modules/chat_fx.js?v=20261125fx1"></script> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
-<script src="js/modules/chat_settings_html.js?v=20261127spc1"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/chat_settings_html.js?v=20261130stp1"></script> <!-- 聊天设置HTML注入 -->
 <script src="js/modules/group_settings_html.js?v=20261120ap1"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261114gy1"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261117sh1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261112w5"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261128wbsel1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261130stp1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/clawd_temperature.js?v=20261113b"></script> <!-- 角色专属温度（clawd 滑块） -->
-<script src="js/modules/notify.js?v=20261125nt5"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
+<script src="js/modules/notify.js?v=20261129classmerge1"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
 <script src="js/modules/mini_phone.js?v=20261125mp21"></script> <!-- 常驻小手机：悬浮球→点按展开手机框，框里是微信 App 真页面 -->
 <script src="js/modules/keep_alive.js?v=20261125ka1"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
 <script src="js/modules/settings_background.js?v=20261125bg1"></script> <!-- 设置App「后台与保活」折叠组 -->
-<script src="js/modules/settings_api.js?v=20261118cm1"></script> <!-- API 设置与预设 -->
-<script src="js/modules/settings_chat_presets.js?v=20261118cm1"></script> <!-- 聊天预设 -->
-<script src="js/modules/settings_presets.js?v=20261127bpp3col1"></script> <!-- 预设管理 -->
-<script src="js/modules/settings_customize.js?v=20261127notiflayout1"></script> <!-- 个性化与外观设置 -->
+<script src="js/modules/settings_api.js?v=20261130presets1"></script> <!-- API 设置与预设 -->
+<script src="js/modules/settings_chat_presets.js?v=20261130presets1"></script> <!-- 聊天预设 -->
+<script src="js/modules/settings_presets.js?v=20261129tipclean1"></script> <!-- 预设管理 -->
+<script src="js/modules/settings_customize.js?v=20261201sim1"></script> <!-- 个性化与外观设置 -->
 <script src="js/modules/notification_skin.js?v=20261127notif1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
 <script src="js/modules/sticker.js?v=20261111zc"></script>   <!-- 表情包管理系统 -->
-<script src="js/modules/worldbook.js?v=20261128wbsel1"></script> <!-- 世界书设定集 -->
-<script src="js/modules/peek.js?v=20261127wb1"></script>      <!-- 偷看手机：浏览器修复、草稿星标收藏、相册图片库、背面果冻风 -->
-<script src="js/modules/journal.js?v=20261127wb1"></script>   <!-- 回忆日记生成 -->
-<script src="js/modules/storage_html.js?v=20261112b"></script> <!-- 存储空间HTML注入 -->
-<script src="js/modules/storage.js?v=20261128notif1"></script>   <!-- 存储空间分析图表 -->
+<script src="js/modules/worldbook.js?v=20261129tipclean1"></script> <!-- 世界书设定集 -->
+<script src="js/modules/peek.js?v=20261202pk2"></script>      <!-- 偷看手机：浏览器修复、草稿星标收藏、相册图片库、背面果冻风 -->
+<script src="js/modules/journal.js?v=20261129tipclean1"></script>   <!-- 回忆日记生成 -->
+<script src="js/modules/storage_html.js?v=20261129tipclean1"></script> <!-- 存储空间HTML注入 -->
+<script src="js/modules/storage.js?v=20261129tipclean1"></script>   <!-- 存储空间分析图表 -->
 <script src="js/modules/widgets.js"></script>   <!-- 桌面小组件设置 -->
 <script src="js/modules/widget_market.js?v=20261126wg1"></script> <!-- 小组件市场 -->
 <script src="js/modules/tutorial.js?v=20261113t2"></script>  <!-- 教程、更新日志、GitHub备份 -->
-<script src="js/modules/more_menu.js?v=20261114sg1"></script> <!-- 更多菜单与状态栏管理 -->
+<script src="js/modules/more_menu.js?v=20261130stp1"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261123gc1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261114fb1"></script> <!-- Friends 联系人页背景设置 -->
 <script src="js/modules/char_profile.js?v=20261113ce1"></script> <!-- 角色档案自动生成 -->
 <script src="js/modules/search.js"></script> <!-- 聊天记录搜索模块 -->
 <script src="js/modules/battery_interaction.js?v=20261127wb1"></script> <!-- 电量交互模块 -->
 <script src="js/modules/gallery.js"></script> <!-- 角色相册管理模块 -->
-<script src="js/modules/shop.js?v=20261117sh1"></script>    <!-- 商城模块 -->
+<script src="js/modules/shop.js?v=20261129tipclean1"></script>    <!-- 商城模块 -->
 <script src="js/modules/wallet.js?v=20261112w1"></script>    <!-- 钱包模块 -->
 <script src="js/vendor/lianhuan/silk-rope.js?v=20261112lh1"></script> <!-- 桌面排法：垂丝/横渡/灯串物理（lianhuan, MIT） -->
 <script src="js/modules/home_arrange_data.js?v=20261112lh2"></script> <!-- 桌面排法：舞台 markup（lianhuan 平移） -->
@@ -5167,15 +5249,15 @@
 <script src="js/modules/xiaohongshu.js?v=20261022d"></script> <!-- 小红书主模块 -->
 <script src="js/modules/jili_core.js?v=20261127follow2"></script> <!-- 叽哩叽哩核心逻辑 -->
 <script src="js/modules/jili_html.js?v=20261108b"></script> <!-- 叽哩叽哩HTML注入 -->
-<script src="js/modules/jili.js?v=20261127dm3"></script> <!-- 叽哩叽哩主模块 -->
-<script src="js/modules/mailbox.js?v=20261117zk12a"></script> <!-- 信箱主模块 -->
+<script src="js/modules/jili.js?v=20261129tipclean1"></script> <!-- 叽哩叽哩主模块 -->
+<script src="js/modules/mailbox.js?v=20261129tipclean1"></script> <!-- 信箱主模块 -->
 <script src="js/modules/radio_html.js"></script> <!-- 一起听电台HTML注入 -->
-<script src="js/modules/radio.js?v=20261113qr2"></script> <!-- 一起听电台主模块 -->
+<script src="js/modules/radio.js?v=20261129tipclean1"></script> <!-- 一起听电台主模块 -->
 <script src="js/modules/music_popup.js?v=20261112mp3"></script> <!-- 音乐弹窗（uiverse pretty-panther-5） -->
 <script type="module" src="js/modules/radio_player3d.js?v=20261110f"></script> <!-- 一起听：3D 转轮播放器桥接 -->
 <script src="js/modules/treasure_map.js?v=20261026a"></script> <!-- 藏宝地图接入（iframe 外壳） -->
-<script src="js/modules/tongye.js?v=20261113t1"></script> <!-- 同页：手帐日记本（角色选择 + iframe） -->
-<script src="js/modules/diary_app.js?v=20261112da7"></script> <!-- 日记 App：主屏日记入口（复用回忆日记） -->
+<script src="js/modules/tongye.js?v=20261129tipclean1"></script> <!-- 同页：手帐日记本（角色选择 + iframe） -->
+<script src="js/modules/diary_app.js?v=20261129tipclean1"></script> <!-- 日记 App：主屏日记入口（复用回忆日记） -->
 <script src="js/modules/blister_dropdown.js?v=20261110d"></script>
 <script src="js/modules/card_draw.js?v=20261114ck1"></script> <!-- 给你抽一张 · 卡片抽卡系统 -->
 <script src="js/modules/chat_note.js?v=20261116fn1"></script> <!-- 小纸条 · 纸团特效消息 -->
@@ -5195,11 +5277,11 @@
 <script src="js/modules/image-workshop/prompts.js"></script>
 <script src="js/modules/image-workshop/generation.js?v=20261117ws2"></script>
 <script src="js/modules/image-workshop/history.js"></script>
-<script src="js/modules/image-workshop/char.js?v=20261117ws2"></script>
+<script src="js/modules/image-workshop/char.js?v=20261129tipclean1"></script>
 <script src="js/workshop.js?v=20261117ws2"></script> <!-- 绘图工坊模块 -->
 <script src="js/modules/console.js?v=20261109b"></script> <!-- 控制台模块 -->
-<script src="js/modules/community.js?v=20261127wb1"></script> <!-- 社区模块 -->
-<script src="js/modules/function_panel_manager.js?v=20261116di2"></script> <!-- 管理功能集 -->
+<script src="js/modules/community.js?v=20261129tipclean1"></script> <!-- 社区模块 -->
+<script src="js/modules/function_panel_manager.js?v=20261129tipclean1"></script> <!-- 管理功能集 -->
 <script src="js/modules/sticker_manager.js?v=20261115hb1"></script> <!-- 表情包管理页 -->
 <script src="js/modules/engawa.js?v=20261112app1"></script> <!-- 檐廊 engawa MCP 模块 -->
 <script src="js/modules/st_unlock.js"></script> <!-- 酒馆解锁模块 -->
@@ -5238,7 +5320,7 @@
 <!-- <script src="js/modules/reader_analyzer.js"></script> -->
 <!-- <script src="js/modules/reader_skill_forge.js"></script> -->
 <!-- <script src="js/modules/reader_view.js"></script> -->
-<script src="js/modules/x_bridge.js?v=20261127cs1"></script> <!-- X社交适配桥：为pp.js提供chats/apiConfig接口 -->
+<script src="js/modules/x_bridge.js?v=20261201msgdm3"></script> <!-- X社交适配桥：为pp.js提供chats/apiConfig接口 -->
 <script src="js/modules/pp.js" defer></script> <!-- X社交模块（吃了羊老师的软件，本地化副本） -->
 
 <!-- [4. 程序入口] -->
@@ -5247,13 +5329,13 @@
 <script src="pet/clawd-pool.js"></script> <!-- 捉宠：职业四帧 ClawdPool（蟹蟹日历同人） -->
 <script src="pet/operit/pixel.js"></script> <!-- 捉宠：operit-clawd 像素雪碧图 -->
 <script src="js/modules/a_maple.js?v=20261120mc3"></script> <!-- A 模式：枫枝螃蟹（组件在 js/lib/maple-crab） -->
-<script src="js/modules/a_mode.js?v=20261124st1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
-<script src="js/modules/c_mode.js?v=20261122ts2"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261129tipclean1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/c_mode.js?v=20261202mp1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261109b"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
-<script src="js/modules/a_petx.js?v=20261111a"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
+<script src="js/modules/a_petx.js?v=20261129tipclean1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261127il1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
-<script src="js/modules/a_pages.js?v=20261120am1"></script> <!-- A 模式：独立设置页 -->
-<script src="js/main.js?v=20261127notif1"></script>
+<script src="js/modules/a_pages.js?v=20261129tipclean1"></script> <!-- A 模式：独立设置页 -->
+<script src="js/main.js?v=20261130sim2"></script>
 <script src="js/modules/loading_animations.js?v=20261112ld5"></script> <!-- 全局加载动画接管器 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->
 

@@ -1205,7 +1205,7 @@
         if (recent) {
             openAChat(recent.id, recent.type);  // openAChat 内部会显示开屏
         } else {
-            if (typeof showToast === 'function') showToast('还没有聊天，先添加一个角色吧');
+            if (typeof showToast === 'function') showToast('还没有聊天');
             openDrawer();
         }
     }

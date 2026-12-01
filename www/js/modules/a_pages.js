@@ -135,7 +135,7 @@
             return '<button class="ss-chip" data-id="' + esc(c.id) + '">' +
                 '<span class="ss-chip-face' + (url ? ' has' : '') + '">' + inner + '</span>' +
                 '<span class="ss-chip-name">' + esc(c.name || '未命名') + '</span></button>';
-        }).join('') || '<div class="ap-empty">还没有角色，先去加一个好友吧</div>';
+        }).join('') || '<div class="ap-empty">还没有角色</div>';
         chips.addEventListener('click', (e) => {
             const chip = e.target.closest('.ss-chip');
             if (!chip) return;
@@ -263,7 +263,7 @@
                 });
             } else {
                 wrap.innerHTML = presets.map(presetRow).join('') ||
-                    '<div class="ap-empty">还没有预设，点下面「新建预设」加一个</div>';
+                    '<div class="ap-empty">还没有预设</div>';
             }
         }
         const modelLists = {};   // 预设名 -> 本次打开页面里拉到的模型 id 列表

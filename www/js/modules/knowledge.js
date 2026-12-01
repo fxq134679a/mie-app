@@ -11,7 +11,7 @@
     // ============== 教程 1：AI 主动发消息（Dylan Heartbeat） ==============
     const tutorialHeartbeat = {
         id: 'heartbeat',
-        emoji: '💗',
+        emoji: '',
         title: '让 AI 主动发来关心',
         subtitle: 'Dylan Heartbeat 后台模式',
         accent: '#ff7fa0',
@@ -29,28 +29,28 @@
                 ]
             },
             {
-                heading: '怎么开？一步步来 ✨',
+                heading: '怎么开？一步步来',
                 steps: [
                     '打开 miemie → **微信 App → 我 → 设置 → API 设置**',
-                    '滚到最上面，找到那个**粉色的 💗 Dylan Heartbeat 卡片**',
+                    '滚到最上面，找到那个**粉色的 Dylan Heartbeat 卡片**',
                     '把右边的开关打开 → 下面会展开一行 Gateway 地址输入框',
                     'Gateway 地址默认填的是你电脑的局域网 IP（比如 http://192.168.1.103:3000），电脑 IP 变了在这里改就行',
                     '点粉色的**「保存并启用」按钮** → 下面的服务商、API 地址、密钥会自动填上并锁住（防止手滑改乱）',
-                    '🎉 搞定！现在发条消息试试，然后放下手机走开 60 分钟——AI 会醒来找你啦'
+                    '搞定！现在发条消息试试，然后放下手机走开 60 分钟——AI 会醒来找你啦'
                 ]
             },
             {
                 heading: '设置里还有什么？',
-                body: '点粉色卡片里的 **🕒 时间线 & 记忆** 折叠按钮，你会看到：',
+                body: '点粉色卡片里的 **时间线 & 记忆** 折叠按钮，你会看到：',
                 bullets: [
-                    '💗 **注入记忆开关**（默认开）：把 AI 主动发来的消息注入到每次聊天的 system prompt，让 AI 有连续感，不会"失忆"',
-                    '🔩 **沉默阈值滑块**（10–180 分钟）：控制"多久没说话 AI 才会主动找你"。改完需要重启 Gateway 生效',
-                    '📜 **查看时间线**：拉取 Gateway 的时间线文件，显示最近 20 条对话（包括 AI 主动唤醒的）',
-                    '🧹 **清空时间线**：一键删除 Gateway 的时间线和唤醒记录（miemie 本地聊天记录不受影响）'
+                    '**注入记忆开关**（默认开）：把 AI 主动发来的消息注入到每次聊天的 system prompt，让 AI 有连续感，不会"失忆"',
+                    '**沉默阈值滑块**（10–180 分钟）：控制"多久没说话 AI 才会主动找你"。改完需要重启 Gateway 生效',
+                    '**查看时间线**：拉取 Gateway 的时间线文件，显示最近 20 条对话（包括 AI 主动唤醒的）',
+                    '**清空时间线**：一键删除 Gateway 的时间线和唤醒记录（miemie 本地聊天记录不受影响）'
                 ]
             },
             {
-                heading: '常见问题 ❓',
+                heading: '常见问题',
                 faq: [
                     ['AI 没主动找我？', '先看看手机是不是真的 60 分钟没碰过；然后去设置里拉一下时间线，看 wake_up 有没有触发。如果时间线里什么都没有，多半是 Gateway/wake_up 进程挂了（电脑重启过？），重启一下就行。'],
                     ['Bark 推送收不到？', 'iPhone 上打开 Bark App 确认右上角显示的 Key 还是你原来那串；iPhone 设置 → 通知 → Bark → 允许通知；Bark App 本身也要开着一次（向苹果注册 device token）。'],
@@ -342,7 +342,7 @@
             <div class="kb-list">
                 ${ALL_TUTORIALS.map(t => `
                 <div class="kb-card" data-tutorial="${t.id}" style="--kb-accent:${t.accent}">
-                    <div class="kb-card-emoji">${t.emoji}</div>
+                    ${t.emoji ? `<div class="kb-card-emoji">${t.emoji}</div>` : ''}
                     <div class="kb-card-body">
                         <div class="kb-card-title">${t.title}</div>
                         <div class="kb-card-sub">${t.subtitle}</div>
@@ -392,7 +392,7 @@
         <div class="kb-wrap">
             <div class="kb-back" id="kb-back">‹ 返回教程列表</div>
             <div class="kb-hero" style="background: linear-gradient(135deg, ${t.accent}1f, ${t.accent}3d);">
-                <div class="kb-hero-emoji">${t.emoji}</div>
+                ${t.emoji ? `<div class="kb-hero-emoji">${t.emoji}</div>` : ''}
                 <div class="kb-hero-title" style="color:${t.accent};">${t.title}</div>
                 <div class="kb-hero-sub" style="color:${t.accent}bb;">${t.subtitle}</div>
             </div>

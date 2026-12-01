@@ -137,6 +137,7 @@ function setupChatSettings() {
     if (typeof injectChatSettingsHtml === 'function') {
         injectChatSettingsHtml();
     }
+    bindStickerGroupModal();
 
     const themeSelect = document.getElementById('setting-theme-color');
     themeSelect.innerHTML = '';
@@ -1033,6 +1034,82 @@ function applySketchbookTheme(char) {
     groupSettings && groupSettings.classList.remove('sketchbook-theme');
 }
 
+// ===== 角色表情包分组：列表显示已选组数 + 独立勾选页 =====
+let tempSelectedStickerGroups = null; // 打开勾选页时的临时集合，null 表示尚未初始化
+
+function getAllStickerGroups() {
+    const known = Array.isArray(db.stickerGroups) ? db.stickerGroups.slice() : [];
+    const extra = (db.myStickers || []).map(s => s && s.group).filter(g => g && !known.includes(g));
+    return known.concat(extra);
+}
+
+function updateStickerGroupCount(character) {
+    const el = document.getElementById('setting-char-sticker-count');
+    const groups = (character && character.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    // 加载设置时同步初始化临时集合，避免用户未打开勾选页就保存导致清空
+    tempSelectedStickerGroups = new Set(groups);
+    if (el) el.textContent = `已选 ${groups.length} 组表情`;
+}
+
+function openStickerGroupModal() {
+    const character = db.characters.find(c => c.id === currentChatId);
+    if (!character) return;
+    const groups = (character.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    tempSelectedStickerGroups = new Set(groups);
+    renderStickerGroupModalList();
+    document.getElementById('sticker-group-modal').classList.add('visible');
+}
+
+function closeStickerGroupModal() {
+    document.getElementById('sticker-group-modal').classList.remove('visible');
+}
+
+function renderStickerGroupModalList() {
+    const list = document.getElementById('sticker-group-modal-list');
+    if (!list) return;
+    const all = getAllStickerGroups();
+    if (!all.length) {
+        list.innerHTML = '<div class="sg-empty">暂无表情包分组</div>';
+        return;
+    }
+    const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+    const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    list.innerHTML = all.map(g => {
+        const on = tempSelectedStickerGroups.has(g);
+        return `<div class="sg-row${on ? ' checked' : ''}" data-group="${encodeURIComponent(g)}">
+            <div class="sg-name">${esc(g)}</div>
+            <div class="sg-check">${checkSvg}</div>
+        </div>`;
+    }).join('');
+    list.querySelectorAll('.sg-row').forEach(row => {
+        row.addEventListener('click', () => {
+            const g = decodeURIComponent(row.dataset.group);
+            if (tempSelectedStickerGroups.has(g)) tempSelectedStickerGroups.delete(g);
+            else tempSelectedStickerGroups.add(g);
+            row.classList.toggle('checked', tempSelectedStickerGroups.has(g));
+            if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('light');
+        });
+    });
+}
+
+async function saveStickerGroupModal() {
+    const character = db.characters.find(c => c.id === currentChatId);
+    if (character) {
+        character.stickerGroups = Array.from(tempSelectedStickerGroups).join(',');
+        updateStickerGroupCount(character);
+    }
+    closeStickerGroupModal();
+    showToast('表情包分组已更新');
+    // 保存不阻塞界面：即使弹出持久化提示，勾选页也能正常关闭并刷新
+    try { if (typeof saveData === 'function') await saveData(); } catch (e) { console.error('保存表情包分组失败', e); }
+}
+
+function bindStickerGroupModal() {
+    document.getElementById('edit-char-sticker-groups-btn')?.addEventListener('click', openStickerGroupModal);
+    document.getElementById('sg-modal-cancel')?.addEventListener('click', closeStickerGroupModal);
+    document.getElementById('sg-modal-save')?.addEventListener('click', saveStickerGroupModal);
+}
+
 function loadSettingsToSidebar() {
     const e = db.characters.find(e => e.id === currentChatId);
     applySketchbookTheme(e);
@@ -1047,31 +1124,8 @@ function loadSettingsToSidebar() {
         document.getElementById('setting-char-remark').value = e.remarkName;
         document.getElementById('setting-char-persona').value = e.persona;
         
-        const stickerGroupsContainer = document.getElementById('setting-char-sticker-groups-container');
-        stickerGroupsContainer.innerHTML = '';
-        
-        const allGroups = [...new Set(db.myStickers.map(s => s.group || '未分类'))].filter(g => g);
-        const charGroups = (e.stickerGroups || '').split(/[,，]/).map(s => s.trim());
-
-        if (allGroups.length === 0) {
-            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:12px;">暂无表情包分组，请先在表情包管理中添加。</span>';
-        } else {
-            allGroups.forEach(group => {
-                const tag = document.createElement('div');
-                tag.className = 'sticker-group-tag';
-                if (charGroups.includes(group)) {
-                    tag.classList.add('selected');
-                }
-                tag.textContent = group;
-                tag.dataset.group = group;
-                
-                tag.addEventListener('click', () => {
-                    tag.classList.toggle('selected');
-                });
-                
-                stickerGroupsContainer.appendChild(tag);
-            });
-        }
+        // 表情包：列表项右侧显示已选组数（勾选在独立页面完成）
+        updateStickerGroupCount(e);
         
         document.getElementById('setting-my-avatar-preview').src = e.myAvatar;
         document.getElementById('setting-my-name').value = e.myName;
@@ -1570,10 +1624,7 @@ async function saveSettingsFromSidebar() {
         e.remarkName = document.getElementById('setting-char-remark').value;
         e.persona = document.getElementById('setting-char-persona').value;
         
-        const selectedGroups = Array.from(document.querySelectorAll('#setting-char-sticker-groups-container .sticker-group-tag.selected'))
-            .map(tag => tag.dataset.group)
-            .join(',');
-        e.stickerGroups = selectedGroups;
+        e.stickerGroups = tempSelectedStickerGroups ? Array.from(tempSelectedStickerGroups).join(',') : (e.stickerGroups || '');
 
         e.myAvatar = document.getElementById('setting-my-avatar-preview').src;
         e.myName = document.getElementById('setting-my-name').value;
@@ -2021,7 +2072,7 @@ function updateACustomBubbleStyle(chatId, css, enabled) {
 }
 function _openABubblePresetPicker(cfg) {
     const presets = _getABubblePresets();
-    if (!presets.length) return showToast('暂无预设，可先点「存」把当前气泡 CSS 保存为预设');
+    if (!presets.length) return showToast('暂无预设');
     let ov = document.getElementById('a-bubble-preset-picker-modal');
     if (!ov) {
         ov = document.createElement('div');

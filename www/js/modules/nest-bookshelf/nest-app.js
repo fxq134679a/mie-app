@@ -1504,7 +1504,7 @@ function MarksView({ onOpenBook }) {
     fontStyle: "normal",
     fontSize: 14,
     color: sv("--text3")
-  } }, "还没有标记。在阅读时点选句子，即可高亮收藏。"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10, padding: "0 16px" } }, booksWithMarks.map(({ book, count }) => {
+  } }, "还没有标记"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10, padding: "0 16px" } }, booksWithMarks.map(({ book, count }) => {
     const latest = [...book.annotations].sort((a, b) => b.date.localeCompare(a.date))[0];
     return /* @__PURE__ */ React.createElement(
       "div",

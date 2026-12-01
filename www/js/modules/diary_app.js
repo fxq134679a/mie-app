@@ -128,7 +128,7 @@
                     <h1 class="od-title">Our Diaries</h1>
                     <p class="od-sub">把日子，一本一本留下来</p>
                 </div>
-                <div class="od-empty-hint">还没有日记哦~ 进角色的聊天，点右上角「✦」管理日记或「+」创建第一篇吧</div>`;
+                <div class="od-empty-hint">还没有日记哦~</div>`;
             return page;
         }
 
@@ -214,7 +214,7 @@
                         <h1 class="od-title">Our Diaries</h1>
                         <p class="od-sub">把日子，一本一本留下来</p>
                     </div>
-                    <div class="od-empty-hint">还没有角色。先去创建一个角色，再回来写日记吧</div>
+                    <div class="od-empty-hint">还没有角色</div>
                 </div>`;
             return;
         }

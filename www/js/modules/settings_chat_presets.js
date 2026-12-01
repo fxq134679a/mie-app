@@ -55,7 +55,7 @@ function renderChatPresetsList() {
     list.innerHTML = '';
     const presets = _getChatPresets();
     if (!presets.length) {
-        list.innerHTML = '<p style="color:#888;margin:6px 0;">暂无预设，点击下方"新建预设"创建</p>';
+        list.innerHTML = '<p style="color:#888;margin:6px 0;">暂无预设</p>';
         return;
     }
     presets.forEach((p, idx) => {
@@ -71,6 +71,13 @@ function renderChatPresetsList() {
         nameDiv.style.cssText = 'font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
         nameDiv.textContent = p.name;
         nameRow.appendChild(nameDiv);
+
+        if (p.isDefault) {
+            const defTag = document.createElement('span');
+            defTag.style.cssText = 'font-size:11px;color:#fff;background:#1c1c1e;padding:1px 6px;border-radius:8px;flex-shrink:0;';
+            defTag.textContent = '默认';
+            nameRow.appendChild(defTag);
+        }
 
         if (p.enabled === false) {
             const offTag = document.createElement('span');
@@ -107,39 +114,49 @@ function renderChatPresetsList() {
         toggleLabel.appendChild(document.createTextNode('启用'));
         btnWrap.appendChild(toggleLabel);
 
-        const editBtn = document.createElement('button');
-        editBtn.className = 'btn btn-primary';
-        editBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
-        editBtn.textContent = '编辑';
-        editBtn.onclick = function () { openChatPresetEditor(idx); };
-        btnWrap.appendChild(editBtn);
+        if (p.isDefault) {
+            /* 内置默认预设：只读，只能启停和查看，不可编辑/重命名/删除 */
+            const viewBtn = document.createElement('button');
+            viewBtn.className = 'btn btn-primary';
+            viewBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
+            viewBtn.textContent = '查看';
+            viewBtn.onclick = function () { openChatPresetEditor(idx); };
+            btnWrap.appendChild(viewBtn);
+        } else {
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn btn-primary';
+            editBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
+            editBtn.textContent = '编辑';
+            editBtn.onclick = function () { openChatPresetEditor(idx); };
+            btnWrap.appendChild(editBtn);
 
-        const renameBtn = document.createElement('button');
-        renameBtn.className = 'btn';
-        renameBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
-        renameBtn.textContent = '重命名';
-        renameBtn.onclick = function () {
-            const newName = prompt('输入新名称：', p.name);
-            if (!newName) return;
-            const all = _getChatPresets();
-            all[idx].name = newName.trim();
-            _saveChatPresets(all);
-            renderChatPresetsList();
-        };
-        btnWrap.appendChild(renameBtn);
+            const renameBtn = document.createElement('button');
+            renameBtn.className = 'btn';
+            renameBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
+            renameBtn.textContent = '重命名';
+            renameBtn.onclick = function () {
+                const newName = prompt('输入新名称：', p.name);
+                if (!newName) return;
+                const all = _getChatPresets();
+                all[idx].name = newName.trim();
+                _saveChatPresets(all);
+                renderChatPresetsList();
+            };
+            btnWrap.appendChild(renameBtn);
 
-        const delBtn = document.createElement('button');
-        delBtn.className = 'btn btn-danger';
-        delBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
-        delBtn.textContent = '删除';
-        delBtn.onclick = function () {
-            if (!confirm('确定删除预设 "' + p.name + '"？')) return;
-            const all = _getChatPresets();
-            all.splice(idx, 1);
-            _saveChatPresets(all);
-            renderChatPresetsList();
-        };
-        btnWrap.appendChild(delBtn);
+            const delBtn = document.createElement('button');
+            delBtn.className = 'btn btn-danger';
+            delBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
+            delBtn.textContent = '删除';
+            delBtn.onclick = function () {
+                if (!confirm('确定删除预设 "' + p.name + '"？')) return;
+                const all = _getChatPresets();
+                all.splice(idx, 1);
+                _saveChatPresets(all);
+                renderChatPresetsList();
+            };
+            btnWrap.appendChild(delBtn);
+        }
 
         row.appendChild(btnWrap);
         list.appendChild(row);
@@ -158,16 +175,30 @@ function openChatPresetEditor(idx) {
     const presets = _getChatPresets();
     const isNew = idx < 0;
     const preset = isNew ? _newChatPreset('') : presets[idx];
+    const isDefault = !isNew && !!preset.isDefault;
 
     const title = document.getElementById('chat-preset-editor-title');
     const nameInput = document.getElementById('chat-preset-editor-name');
     const enabledCheck = document.getElementById('chat-preset-editor-enabled');
-    title.textContent = isNew ? '新建预设' : '编辑预设';
+    title.textContent = isNew ? '新建预设' : (isDefault ? '默认预设' : '编辑预设');
+    title.style.color = '#000';
     nameInput.value = preset.name === '新预设' ? '' : preset.name;
+    nameInput.disabled = isDefault;
     enabledCheck.checked = preset.enabled !== false;
 
-    renderChatPresetEntries(preset.promptEntries || []);
-    renderChatPresetRegexes(preset.regexRules || []);
+    /* 默认预设只读：隐藏添加按钮，条目/正则以只读形式展示（启用勾选框可切换） */
+    const addEntryBtn = document.getElementById('chat-preset-add-entry-btn');
+    const addRegexBtn = document.getElementById('chat-preset-add-regex-btn');
+    if (addEntryBtn) addEntryBtn.style.display = isDefault ? 'none' : '';
+    if (addRegexBtn) addRegexBtn.style.display = isDefault ? 'none' : '';
+
+    if (isDefault) {
+        renderChatPresetEntriesReadonly(preset.promptEntries || []);
+        renderChatPresetRegexesReadonly(preset.regexRules || []);
+    } else {
+        renderChatPresetEntries(preset.promptEntries || []);
+        renderChatPresetRegexes(preset.regexRules || []);
+    }
 
     document.getElementById('chat-presets-modal').style.display = 'none';
     modal.style.display = 'flex';
@@ -194,6 +225,28 @@ function _collectEditingPreset() {
 }
 
 function saveChatPresetEditor() {
+    const presets = _getChatPresets();
+    /* 内置默认预设：只保存启用状态（预设开关 + 各条目开关），内容不可改 */
+    if (_editingChatPresetIdx >= 0 && presets[_editingChatPresetIdx] && presets[_editingChatPresetIdx].isDefault) {
+        const preset = presets[_editingChatPresetIdx];
+        preset.enabled = document.getElementById('chat-preset-editor-enabled').checked;
+        const list = document.getElementById('chat-preset-entries-list');
+        if (list && Array.isArray(preset.promptEntries)) {
+            const boxes = list.children;
+            for (let i = 0; i < boxes.length; i++) {
+                const check = boxes[i].querySelector('input[data-entry-field="enabled"]');
+                if (!check) continue;
+                const entryIdx = parseInt(check.dataset.entryIdx, 10);
+                if (entryIdx >= 0 && preset.promptEntries[entryIdx]) {
+                    preset.promptEntries[entryIdx].enabled = check.checked;
+                }
+            }
+        }
+        _saveChatPresets(presets);
+        closeChatPresetEditor();
+        showToast('默认预设已保存');
+        return;
+    }
     const nameInput = document.getElementById('chat-preset-editor-name');
     if (!(nameInput.value || '').trim()) {
         showToast('请输入预设名称');
@@ -215,12 +268,83 @@ function closeChatPresetEditor() {
 
 /* ===== 条目渲染 ===== */
 
+/* 只读条目渲染（内置默认预设用）：内容不可改，仅启用勾选框可切换 */
+function renderChatPresetEntriesReadonly(entries) {
+    const list = document.getElementById('chat-preset-entries-list');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!entries.length) {
+        list.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 4px;">暂无条目</div>';
+        return;
+    }
+    entries.forEach((entry, i) => {
+        const box = document.createElement('div');
+        box.style.cssText = 'border:1px solid #e5e5ea;border-radius:12px;padding:10px;background:#fafafa;';
+
+        const headRow = document.createElement('div');
+        headRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;';
+
+        const titleDiv = document.createElement('div');
+        titleDiv.style.cssText = 'flex:1;min-width:0;font-weight:600;font-size:13px;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        titleDiv.textContent = (entry.title && entry.title.trim()) ? entry.title.trim() : '未命名条目';
+        headRow.appendChild(titleDiv);
+
+        const enableLabel = document.createElement('label');
+        enableLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:12px;color:#666;cursor:pointer;white-space:nowrap;';
+        const enableCheck = document.createElement('input');
+        enableCheck.type = 'checkbox';
+        enableCheck.checked = entry.enabled !== false;
+        enableCheck.dataset.entryField = 'enabled';
+        enableCheck.dataset.entryIdx = i;
+        enableLabel.appendChild(enableCheck);
+        enableLabel.appendChild(document.createTextNode('启用'));
+        headRow.appendChild(enableLabel);
+
+        box.appendChild(headRow);
+
+        const contentDiv = document.createElement('div');
+        contentDiv.style.cssText = 'font-size:13px;color:#333;line-height:1.6;white-space:pre-wrap;word-break:break-word;';
+        contentDiv.textContent = entry.content || '';
+        box.appendChild(contentDiv);
+
+        list.appendChild(box);
+    });
+}
+
+/* 只读正则渲染（内置默认预设用） */
+function renderChatPresetRegexesReadonly(rules) {
+    const list = document.getElementById('chat-preset-regex-list');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!rules.length) {
+        list.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 4px;">暂无正则规则</div>';
+        return;
+    }
+    rules.forEach((rule, i) => {
+        const box = document.createElement('div');
+        box.style.cssText = 'border:1px solid #e5e5ea;border-radius:12px;padding:10px;background:#fafafa;';
+        const headRow = document.createElement('div');
+        headRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px;';
+        const scopeDiv = document.createElement('div');
+        scopeDiv.style.cssText = 'flex:1;font-size:12px;color:#666;';
+        const scopeText = { ai: 'AI 回复显示前', user: '发送给 AI 前', both: '两者都生效' }[rule.scope || 'ai'] || 'AI 回复显示前';
+        scopeDiv.textContent = scopeText + (rule.enabled === false ? ' · 已停用' : '');
+        headRow.appendChild(scopeDiv);
+        box.appendChild(headRow);
+        const codeDiv = document.createElement('div');
+        codeDiv.style.cssText = 'font-size:13px;color:#333;font-family:monospace;word-break:break-all;';
+        codeDiv.textContent = '/' + (rule.pattern || '') + '/' + (rule.flags || 'g') + ' → ' + (rule.replacement || '(删除)');
+        box.appendChild(codeDiv);
+        list.appendChild(box);
+    });
+}
+
 function renderChatPresetEntries(entries) {
     const list = document.getElementById('chat-preset-entries-list');
     if (!list) return;
     list.innerHTML = '';
     if (!entries.length) {
-        list.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 4px;">暂无条目，点击"添加条目"新增提示词内容</div>';
+        list.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 4px;">暂无条目</div>';
         return;
     }
     entries.forEach((entry, i) => {
@@ -443,6 +567,32 @@ function _collectRegexRules() {
 
 /* ===== 应用层（供提示词 / 消息处理调用） ===== */
 
+function getBuiltinDefaultChatPreset() {
+    const presets = _getChatPresets();
+    return presets.find(p => p && p.isDefault) || null;
+}
+
+/* 时间感知加强开关 = 默认预设启用 + 「时间感知加强」条目启用（兼容旧的全局开关字段） */
+function isTimePerceptionEnabled() {
+    const def = getBuiltinDefaultChatPreset();
+    if (def && def.enabled !== false) {
+        const entry = (def.promptEntries || []).find(e => e && e.id === 'pe_time_sense');
+        if (entry) return entry.enabled !== false;
+    }
+    return !!(db.apiSettings && db.apiSettings.timePerceptionEnabled);
+}
+window.isTimePerceptionEnabled = isTimePerceptionEnabled;
+
+/* 组装本轮生效的预设列表：默认预设（启用时）始终参与，角色专属/全局激活预设叠加（去重） */
+function _collectActiveChatPresets(character) {
+    const collected = [];
+    const def = getBuiltinDefaultChatPreset();
+    if (def && def.enabled !== false) collected.push(def);
+    const active = getActiveChatPreset(character);
+    if (active && active.enabled !== false && !collected.includes(active)) collected.push(active);
+    return collected;
+}
+
 function getActiveChatPreset(character) {
     const presets = _getChatPresets();
     if (!presets.length) return null;
@@ -458,43 +608,48 @@ function getActiveChatPreset(character) {
 }
 
 function buildChatPresetPromptSection(character) {
-    const preset = getActiveChatPreset(character);
-    if (!preset) return '';
-    const entries = (preset.promptEntries || [])
-        .filter(e => e.enabled !== false && (e.content || '').trim());
-    if (!entries.length) return '';
+    const presets = _collectActiveChatPresets(character);
+    if (!presets.length) return '';
     const charName = (character && (character.realName || character.name)) || '角色';
     const userName = (character && character.myName) || '用户';
-    let section = '\n\n【聊天预设】\n';
-    entries.forEach(e => {
-        let content = e.content
-            .replace(/\{角色名\}/g, charName)
-            .replace(/\{用户名\}/g, userName);
-        if (e.title && e.title.trim()) {
-            section += `\n<${e.title.trim()}>\n${content}\n</${e.title.trim()}>\n`;
-        } else {
-            section += `\n${content}\n`;
-        }
+    let section = '';
+    presets.forEach(preset => {
+        const entries = (preset.promptEntries || [])
+            .filter(e => e.enabled !== false && (e.content || '').trim());
+        if (!entries.length) return;
+        section += '\n\n【聊天预设' + (preset.isDefault ? ' · 默认' : '') + '】\n';
+        entries.forEach(e => {
+            let content = e.content
+                .replace(/\{角色名\}/g, charName)
+                .replace(/\{用户名\}/g, userName);
+            if (e.title && e.title.trim()) {
+                section += `\n<${e.title.trim()}>\n${content}\n</${e.title.trim()}>\n`;
+            } else {
+                section += `\n${content}\n`;
+            }
+        });
     });
     return section;
 }
 
 function applyChatPresetRegex(text, character, scope) {
     if (!text || typeof text !== 'string') return text;
-    const preset = getActiveChatPreset(character);
-    if (!preset) return text;
+    const presets = _collectActiveChatPresets(character);
+    if (!presets.length) return text;
     let result = text;
-    (preset.regexRules || []).forEach(rule => {
-        if (rule.enabled === false || !rule.pattern) return;
-        const ruleScope = rule.scope || 'ai';
-        if (scope && ruleScope !== 'both' && ruleScope !== scope) return;
-        try {
-            const flags = rule.flags || 'g';
-            const re = new RegExp(rule.pattern, flags.includes('g') ? flags : flags + 'g');
-            result = result.replace(re, rule.replacement || '');
-        } catch (e) {
-            console.warn('聊天预设正则无效:', rule.pattern, e.message);
-        }
+    presets.forEach(preset => {
+        (preset.regexRules || []).forEach(rule => {
+            if (rule.enabled === false || !rule.pattern) return;
+            const ruleScope = rule.scope || 'ai';
+            if (scope && ruleScope !== 'both' && ruleScope !== scope) return;
+            try {
+                const flags = rule.flags || 'g';
+                const re = new RegExp(rule.pattern, flags.includes('g') ? flags : flags + 'g');
+                result = result.replace(re, rule.replacement || '');
+            } catch (e) {
+                console.warn('聊天预设正则无效:', rule.pattern, e.message);
+            }
+        });
     });
     return result;
 }

@@ -1112,7 +1112,7 @@ function loadGroupSettingsToSidebar() {
         const groupStickerGroups = (group.stickerGroups || '').split(/[,，]/).map(s => s.trim());
 
         if (allGroups.length === 0) {
-            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:12px;">暂无表情包分组，请先在表情包管理中添加。</span>';
+            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:12px;">暂无表情包分组</span>';
         } else {
             allGroups.forEach(g => {
                 const tag = document.createElement('div');

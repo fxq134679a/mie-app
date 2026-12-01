@@ -151,7 +151,7 @@ function renderStatusBarManager() {
     if (presets.length === 0) {
         listContainer.innerHTML = keyword
             ? '<div class="placeholder-text" style="grid-column: 1/-1;">没有找到名称包含“' + escapeHtml(keyword) + '”的预设</div>'
-            : '<div class="placeholder-text" style="grid-column: 1/-1;">暂无预设，点击右上角“+”添加</div>';
+            : '<div class="placeholder-text" style="grid-column: 1/-1;">暂无预设</div>';
         return;
     }
 
@@ -392,7 +392,7 @@ function populateStatusBarPresetSelect() {
     const select = document.getElementById('setting-status-preset-select');
     if (!select) return;
 
-    select.innerHTML = '<option value="">-- 选择预设自动填充 --</option>';
+    select.innerHTML = '<option value="">选择</option>';
     const presets = db.statusBarPresets || [];
     
     presets.forEach(preset => {

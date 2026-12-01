@@ -103,7 +103,6 @@
                         <span class="ty-empty-dot"></span>
                     </div>
                     <div class="ty-empty-title">还没有和谁共用一本</div>
-                    <div class="ty-empty-sub">先去创建一个角色，再来一起写本子吧</div>
                     <button type="button" class="ty-empty-btn" id="ty-goto-contacts">去创建角色</button>
                 </div>`;
             const go = document.getElementById('ty-goto-contacts');

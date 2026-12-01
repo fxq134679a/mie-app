@@ -511,6 +511,23 @@
             clearTimeout(cLongPressTimer);
             cFireLongPress(row, e.clientX, e.clientY);
         });
+        // 桌面端：鼠标左键按住 500ms 触发长按菜单（右键 contextmenu 上面已接）
+        let cMouseLPStart = null;
+        cList.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            if (e.target.closest('.c-av')) return;
+            const row = e.target.closest('.c-row');
+            if (!row) return;
+            cMouseLPStart = { x: e.clientX, y: e.clientY };
+            clearTimeout(cLongPressTimer);
+            cLongPressTimer = setTimeout(() => cFireLongPress(row, e.clientX, e.clientY), 500);
+        });
+        cList.addEventListener('mousemove', (e) => {
+            if (cMouseLPStart && (Math.abs(e.clientX - cMouseLPStart.x) > 10 || Math.abs(e.clientY - cMouseLPStart.y) > 10)) {
+                clearTimeout(cLongPressTimer);
+            }
+        });
+        ['mouseup', 'mouseleave'].forEach(ev => cList.addEventListener(ev, () => clearTimeout(cLongPressTimer)));
         // 长按松手后的 click 会顺手触发头像/红包/语音或把刚弹的菜单关掉，拦掉这一下
         cList.addEventListener('click', (e) => {
             if (!cLongPressFired) return;
@@ -1565,7 +1582,7 @@
     }
 
     function emptyHtml() {
-        return '<div class="c-none"><div class="c-none-t">还没有聊天对象<br><small>先创建角色，再回到这里聊天<br>想换界面请点底部「我」→ 切换界面</small></div></div>';
+        return '<div class="c-none"><div class="c-none-t">还没有聊天对象</div></div>';
     }
 
     function chatsHtml() {
@@ -2001,7 +2018,7 @@
         const style = db.wallpaper ? ' style="background-image:url(&quot;' + esc(db.wallpaper) + '&quot;)"' : '';
         let html = '<div class="c-cover"' + style + '><span class="c-own">' + esc(me.name) + av2(me.avatar, me.name, 'xl') + '</span></div>';
         if (!list.length) {
-            html += '<div class="c-none"><div class="c-none-t">朋友圈还空着<br><small>点右上角相机发一条，角色平时也会自己发</small></div></div>';
+            html += '<div class="c-none"><div class="c-none-t">朋友圈还空着</div></div>';
         } else {
             html += '<div class="c-mlist">' + list.map(moRow).join('') + '</div>';
         }

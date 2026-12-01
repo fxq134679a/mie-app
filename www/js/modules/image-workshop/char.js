@@ -76,7 +76,7 @@ function initWorkshopCharManagement() {
     const renderCharPanel = async () => {
         const char = getWorkshopActiveChar();
         if (!char) {
-            panel.innerHTML = '<div class="ws-empty" style="margin: 14px 16px;">还没有角色，先去创建一个角色吧</div>';
+            panel.innerHTML = '<div class="ws-empty" style="margin: 14px 16px;">还没有角色</div>';
             return;
         }
         const bc = ensureWorkshopBoundChar(char.id);

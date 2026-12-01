@@ -210,6 +210,452 @@
             }
         }
 
+        // X应用左上角头像 → 左侧滑出侧边栏（仅头像/昵称/@handle/关注数；点侧边栏头像进主页）
+        if (!window.__xSideDrawerAdded) {
+            window.__xSideDrawerAdded = true;
+
+            if (!document.getElementById('x-side-drawer-style')) {
+                const style = document.createElement('style');
+                style.id = 'x-side-drawer-style';
+                style.textContent = `
+                    #x-side-drawer-overlay{
+                        position:absolute; left:0; top:0; right:0; bottom:0;
+                        z-index:9000; background:rgba(0,0,0,.62);
+                        opacity:0; pointer-events:none; transition:opacity .25s ease;
+                    }
+                    #x-side-drawer-overlay.open{ opacity:1; pointer-events:auto; }
+                    #x-side-drawer{
+                        position:absolute; left:0; top:0; bottom:0; width:100%; max-width:none;
+                        background:#000; z-index:9001; overflow-y:auto;
+                        transform:translateX(-100%);
+                        transition:transform .28s cubic-bezier(.2,.8,.2,1);
+                    }
+                    #x-side-drawer.open{ transform:translateX(0); }
+                    #x-drawer-profile{ padding:64px 28px 24px; }
+                    #x-drawer-avatar{
+                        width:40px; height:40px; border-radius:50%; object-fit:cover;
+                        display:block; cursor:pointer; margin-bottom:10px;
+                    }
+                    #x-drawer-name{ font-size:17px; font-weight:700; color:#fff; line-height:1.25; }
+                    #x-drawer-handle{ font-size:13px; color:#71767b; margin-top:2px; }
+                    #x-drawer-stats{ display:flex; gap:16px; margin-top:10px; font-size:13px; color:#71767b !important; }
+                    #x-drawer-stats span{ color:#71767b !important; }
+                    #x-drawer-stats b{ color:#fff !important; font-weight:700; }
+                    /* 侧边栏菜单：个人资料（暂不做功能）+ 设置（进原设置页） */
+                    #x-drawer-menu{ margin-top:30px; }
+                    #x-drawer-menu .x-drawer-item{
+                        display:flex; align-items:center; gap:16px;
+                        padding:10px 0; font-size:15px; font-weight:700; color:#fff;
+                    }
+                    #x-drawer-menu .x-drawer-item svg{ width:22px; height:22px; fill:#fff; flex:none; }
+                    #x-drawer-menu .x-drawer-sep{ border-top:1px solid #2f3336; margin:14px 0; }
+                    #x-drawer-menu #x-drawer-menu-profile,
+                    #x-drawer-menu #x-drawer-menu-settings{ cursor:pointer; }
+                    /* 编辑个人资料弹层全屏（从侧边栏进入时） */
+                    #edit-profile-modal.x-from-drawer{ background:#000 !important; }
+                    #edit-profile-modal.x-from-drawer .modal-content{
+                        margin:0 !important; width:100% !important; max-width:none !important;
+                        height:100% !important; max-height:none !important; border-radius:0 !important;
+                    }
+                    /* 首页右上角设置已移入侧边栏 */
+                    #x-social-screen.x-on-home .x-top-bar .x-settings{ display:none !important; }
+                    #x-social-screen.day-mode #x-side-drawer{ background:#fff; }
+                    #x-social-screen.day-mode #x-drawer-name,
+                    #x-social-screen.day-mode #x-drawer-stats b,
+                    #x-social-screen.day-mode #x-drawer-menu .x-drawer-item{ color:#0f1419 !important; }
+                    #x-social-screen.day-mode #x-drawer-handle,
+                    #x-social-screen.day-mode #x-drawer-stats,
+                    #x-social-screen.day-mode #x-drawer-stats span{ color:#536471 !important; }
+                    #x-social-screen.day-mode #x-drawer-menu .x-drawer-item svg{ fill:#0f1419; }
+                    #x-social-screen.day-mode #x-drawer-menu .x-drawer-sep{ border-color:#eff3f4; }
+                `;
+                document.head.appendChild(style);
+            }
+
+            const __ensureDrawer = () => {
+                const screen = document.getElementById('x-social-screen');
+                if (!screen) return null;
+                let overlay = document.getElementById('x-side-drawer-overlay');
+                if (!overlay) {
+                    overlay = document.createElement('div');
+                    overlay.id = 'x-side-drawer-overlay';
+                    overlay.innerHTML = `
+                        <div id="x-side-drawer">
+                          <div id="x-drawer-profile">
+                            <img id="x-drawer-avatar" alt="">
+                            <div id="x-drawer-name"></div>
+                            <div id="x-drawer-handle"></div>
+                            <div id="x-drawer-stats">
+                              <span><b id="x-drawer-following"></b> 正在关注</span>
+                              <span><b id="x-drawer-followers"></b> 关注者</span>
+                            </div>
+                            <div id="x-drawer-menu">
+                              <div id="x-drawer-menu-profile" class="x-drawer-item">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11.5a3.75 3.75 0 100-7.5 3.75 3.75 0 000 7.5zm0 1.5c-4.14 0-7.5 2.02-7.5 4.5V19h15v-1.5c0-2.48-3.36-4.5-7.5-4.5z"/></svg>
+                                <span>个人资料</span>
+                              </div>
+                              <div id="x-drawer-menu-account" class="x-drawer-item">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L19 6.5C18.5 4.4 16.6 2.5 14.5 2L14 0H10L9.5 2C7.4 2.5 5.5 4.4 5 6.5L3 7V9L5 9.5C5.5 11.6 7.4 13.5 9.5 14L10 16H14L14.5 14C16.6 13.5 18.5 11.6 19 9.5L21 9ZM12 8C13.66 8 15 9.34 15 11C15 12.66 13.66 14 12 14C10.34 14 9 12.66 9 11C9 9.34 10.34 8 12 8ZM19 17H5V19H19V17ZM12 20C10.9 20 10 20.9 10 22H14C14 20.9 13.1 20 12 20Z"/></svg>
+                                <span>账号管理</span>
+                              </div>
+                              <div id="x-drawer-menu-wallet" class="x-drawer-item">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                                <span>钱包</span>
+                              </div>
+                              <div id="x-drawer-menu-tools" class="x-drawer-item">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-5.5-2.5l7.51-3.49L17.5 6.5 9.99 9.99 6.5 17.5zm5.5-6.6c.61 0 1.1.49 1.1 1.1s-.49 1.1-1.1 1.1-1.1-.49-1.1-1.1.49-1.1 1.1-1.1z"/></svg>
+                                <span>账户道具</span>
+                              </div>
+                              <div class="x-drawer-sep"></div>
+                              <div id="x-drawer-menu-settings" class="x-drawer-item">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.54 1.75h2.92l1.57 2.36c.11.17.32.25.53.21l2.53-.59 2.17 2.17-.58 2.54c-.05.2.04.41.21.53l2.36 1.57v2.92l-2.36 1.57c-.17.12-.26.33-.21.53l.58 2.54-2.17 2.17-2.53-.59c-.21-.04-.42.04-.53.21l-1.57 2.36h-2.92l-1.58-2.36c-.11-.17-.32-.25-.52-.21l-2.54.59-2.17-2.17.58-2.54c.05-.2-.03-.41-.21-.53l-2.35-1.57v-2.92L4.1 8.97c.18-.12.26-.33.21-.53L3.73 5.9 5.9 3.73l2.54.59c.2.04.41-.04.52-.21l1.58-2.36zm1.07 2l-.98 1.47C10.05 6.08 9 6.5 7.99 6.27l-1.46-.34-.6.6.33 1.46c.24 1.01-.18 2.07-1.05 2.64l-1.46.98v.78l1.46.98c.87.57 1.29 1.63 1.05 2.64l-.33 1.46.6.6 1.46-.34c1.01-.23 2.06.19 2.64 1.05l.98 1.47h.78l.97-1.47c.58-.86 1.63-1.28 2.65-1.05l1.45.34.61-.6-.34-1.46c-.23-1.01.18-2.07 1.05-2.64l1.47-.98v-.78l-1.47-.98c-.87-.57-1.28-1.63-1.05-2.64l.34-1.46-.61-.6-1.45.34c-1.02.23-2.07-.19-2.65-1.05l-.97-1.47h-.78zM12 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5c.82 0 1.5-.67 1.5-1.5s-.68-1.5-1.5-1.5zM8.5 12c0-1.93 1.56-3.5 3.5-3.5 1.93 0 3.5 1.57 3.5 3.5s-1.57 3.5-3.5 3.5c-1.94 0-3.5-1.57-3.5-3.5z"/></svg>
+                                <span>设置</span>
+                              </div>
+                              <div id="x-drawer-menu-help" class="x-drawer-item">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
+                                <span>帮助中心</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>`;
+                    screen.appendChild(overlay);
+                    overlay.addEventListener('click', (e) => {
+                        if (e.target === overlay) window.__xCloseSideDrawer();
+                    });
+                    overlay.querySelector('#x-drawer-avatar').addEventListener('click', (e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        window.__xCloseSideDrawer();
+                        setTimeout(() => { if (typeof switchXPage === 'function') switchXPage('profile'); }, 180);
+                    });
+                    overlay.querySelector('#x-drawer-menu-settings').addEventListener('click', (e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        window.__xCloseSideDrawer();
+                        setTimeout(() => { if (typeof switchXPage === 'function') switchXPage('settings'); }, 180);
+                    });
+                    [['x-drawer-menu-account', 'openAccountManager'], ['x-drawer-menu-wallet', 'openAccountWallet'], ['x-drawer-menu-tools', 'openToolModal']].forEach(([id, fn]) => {
+                        const item = overlay.querySelector('#' + id);
+                        if (!item) return;
+                        item.addEventListener('click', (e) => {
+                            e.preventDefault(); e.stopPropagation();
+                            window.__xCloseSideDrawer();
+                            if (typeof window[fn] === 'function') window[fn]();
+                        });
+                    });
+                    overlay.querySelector('#x-drawer-menu-profile').addEventListener('click', (e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        window.__xCloseSideDrawer();
+                        if (typeof editProfile === 'function') editProfile();
+                        const mark = () => {
+                            const modal = document.getElementById('edit-profile-modal');
+                            if (modal && !modal.classList.contains('x-from-drawer')) {
+                                modal.classList.add('x-from-drawer');
+                                clearInterval(timer);
+                            }
+                        };
+                        const timer = setInterval(mark, 50);
+                        setTimeout(() => { mark(); clearInterval(timer); }, 1500);
+                    });
+                }
+                return overlay;
+            };
+
+            window.__xOpenSideDrawer = function () {
+                const overlay = __ensureDrawer();
+                if (!overlay) return;
+                const set = (id, val) => { const el = overlay.querySelector('#' + id); if (el) el.textContent = val || ''; };
+                const mainAvatar = document.getElementById('x-profile-main-avatar');
+                const topAvatar = document.getElementById('top-bar-avatar');
+                const img = overlay.querySelector('#x-drawer-avatar');
+                const src = (mainAvatar && mainAvatar.src) || (topAvatar && topAvatar.src) || window.__getXRandomAvatar('user');
+                if (img && img.src !== src) img.src = src;
+                set('x-drawer-name', (document.getElementById('x-profile-user-name') || {}).textContent);
+                set('x-drawer-handle', (document.getElementById('x-profile-user-handle') || {}).textContent);
+                set('x-drawer-following', (document.getElementById('x-profile-following-count') || {}).textContent);
+                set('x-drawer-followers', (document.getElementById('x-profile-followers-count') || {}).textContent);
+                overlay.classList.add('open');
+                const drawer = overlay.querySelector('#x-side-drawer');
+                if (drawer) drawer.classList.add('open');
+            };
+            window.__xCloseSideDrawer = function () {
+                const overlay = document.getElementById('x-side-drawer-overlay');
+                if (!overlay) return;
+                overlay.classList.remove('open');
+                const drawer = overlay.querySelector('#x-side-drawer');
+                if (drawer) drawer.classList.remove('open');
+            };
+
+            // 捕获阶段拦截左上角头像，阻止内联 onclick 直接进主页
+            document.addEventListener('click', (e) => {
+                const screen = document.getElementById('x-social-screen');
+                if (!screen || !screen.classList.contains('active')) return;
+                const av = e.target.closest && e.target.closest('#top-bar-avatar, .x-search-top-avatar');
+                if (!av) return;
+                e.preventDefault();
+                e.stopPropagation();
+                window.__xOpenSideDrawer();
+            }, true);
+
+            const __startDrawer = () => {
+                const screen = document.getElementById('x-social-screen');
+                if (!screen) return false;
+                __ensureDrawer();
+                return true;
+            };
+            if (!__startDrawer()) {
+                const __check = setInterval(() => { if (__startDrawer()) clearInterval(__check); }, 500);
+            }
+        }
+
+        // 个人主页全屏：隐藏全局顶栏/底栏，只保留页面内 profile-header（我 / 信封 / 三个点）
+        if (!window.__xProfileFullAdded) {
+            window.__xProfileFullAdded = true;
+            if (!document.getElementById('x-profile-full-style')) {
+                const st = document.createElement('style');
+                st.id = 'x-profile-full-style';
+                st.textContent = `
+                    #x-social-screen.x-on-profile{ background:#000 !important; }
+                    /* 主页保留底部导航，只隐藏全局顶栏 */
+                    #x-social-screen.x-on-profile > .x-top-bar{ display:none !important; }
+                    #x-social-screen.x-on-profile > .x-bottom-nav{ display:flex !important; }
+                    #x-social-screen.x-on-profile .x-pages-container{ background:#000 !important; }
+                    #x-social-screen.x-on-profile #x-profile-page{ background:#000 !important; padding-bottom:76px !important; }
+                    /* 主页返回箭头要显示（覆盖通配 back-btn 隐藏规则） */
+                    #x-social-screen #x-profile-page .profile-back-btn{ display:block !important; }
+                    /* 主页顶栏：透明背景，返回改成 chevron，图标套半透明圆，去掉文字与三点 */
+                    #x-profile-page .profile-header{
+                        background:transparent !important; backdrop-filter:none !important;
+                        height:0 !important; min-height:0 !important; padding:0 !important;
+                        overflow:visible !important;
+                    }
+                    /* 覆盖通配 [class*="header"] 的 min-height:80px */
+                    #x-social-screen #x-profile-page .profile-header{
+                        height:0 !important; min-height:0 !important; padding:0 !important;
+                    }
+                    /* 头像按参考图比例缩小（inline 88px → 72px，保持半压封面下沿） */
+                    #x-profile-page #x-profile-main-avatar{
+                        width:72px !important; height:72px !important; top:-36px !important;
+                    }
+                    #x-profile-page .profile-header #x-profile-header-name,
+                    #x-profile-page .profile-header #x-profile-header-count{ display:none !important; }
+                    #x-profile-page .profile-header #profile-menu-btn{ display:none !important; }
+                    #x-profile-page .profile-header .x-header-circle{
+                        width:36px !important; height:36px !important; padding:0 !important; margin:0 !important;
+                        border-radius:50% !important; background:rgba(0,0,0,.42) !important;
+                        display:inline-flex !important; align-items:center; justify-content:center; flex:none;
+                    }
+                    #x-profile-page .profile-header .x-header-circle svg{ width:20px; height:20px; }
+                    /* 覆盖通配 [class*="header"] 的 min-height:80px 与 back-btn 的 display:block */
+                    #x-social-screen #x-profile-page .profile-header .x-header-circle{
+                        display:inline-flex !important; min-height:0 !important; height:36px !important;
+                    }
+                    /* 两个圆按钮浮到封面图上（参考图：返回在左、搜索在右，都压在封面里） */
+                    #x-social-screen #x-profile-page .profile-header .profile-back-btn.x-header-circle{
+                        position:absolute !important; left:15px !important; top:30px !important;
+                    }
+                    #x-social-screen #x-profile-page .profile-header [title="提问箱"].x-header-circle{
+                        position:absolute !important; right:15px !important; top:30px !important;
+                    }
+                    /* 编辑个人资料已移入侧边栏，主页上不再显示（保留占位避免昵称上移与头像重叠） */
+                    #x-social-screen #x-profile-page .user-info-section button[onclick="editProfile()"]{ visibility:hidden !important; }
+                    /* 标签栏白色图标 */
+                    #x-profile-page .profile-tab{ display:flex !important; align-items:center; justify-content:center; gap:6px; }
+                    #x-profile-page .profile-tab .x-tab-icon{ width:17px; height:17px; flex:none; display:inline-flex; }
+                    #x-profile-page .profile-tab .x-tab-icon svg{ width:17px; height:17px; fill:#fff !important; }
+                    /* 关注信息里的日历/标签图标（SVG，不用 emoji） */
+                    #x-profile-page #x-profile-tag1-icon,
+                    #x-profile-page #x-profile-tag2-icon{ display:inline-flex; align-items:center; justify-content:center; color:#71767b; }
+                    #x-profile-page #x-profile-tag1-icon svg,
+                    #x-profile-page #x-profile-tag2-icon svg{ width:15px; height:15px; }
+                    #x-profile-page #x-profile-tag2-icon svg{ fill:none; stroke:currentColor; stroke-width:2; }
+                    /* 标签栏：默认只显示图标，点击激活的 tab 才显示文字 */
+                    #x-profile-page .profile-tab .x-tab-label{ display:none !important; }
+                    #x-profile-page .profile-tab.active .x-tab-label{ display:inline !important; }
+                    /* 日历图标可点 */
+                    #x-profile-page #x-profile-tag2-icon{ cursor:pointer; }
+                    /* 加入时间选择器 */
+                    #x-join-date-picker{
+                        position:fixed; inset:0; z-index:20000; background:rgba(0,0,0,.7);
+                        display:none; align-items:center; justify-content:center;
+                    }
+                    #x-join-date-picker.open{ display:flex; }
+                    #x-join-date-picker .x-jdp-box{
+                        background:#000; border:1px solid #2f3336; border-radius:16px;
+                        width:min(320px,86vw); padding:18px; color:#fff;
+                    }
+                    #x-join-date-picker .x-jdp-title{ font-size:17px; font-weight:700; margin-bottom:14px; }
+                    #x-join-date-picker .x-jdp-row{ display:flex; gap:10px; align-items:center; margin-bottom:14px; }
+                    #x-join-date-picker select{
+                        flex:1; background:#000; color:#fff; border:1px solid #333; border-radius:8px;
+                        padding:10px; font-size:16px; outline:none;
+                    }
+                    #x-join-date-picker .x-jdp-actions{ display:flex; justify-content:flex-end; gap:12px; }
+                    #x-join-date-picker button{
+                        background:transparent; color:#fff; border:1px solid #536471; border-radius:20px;
+                        padding:7px 18px; font-size:14px; font-weight:600; cursor:pointer;
+                    }
+                    #x-join-date-picker #x-jdp-save{ background:#fff; color:#000; border-color:#fff; }
+                `;
+                document.head.appendChild(st);
+            }
+            // 标签栏白色图标（帖子/喜欢/亮点/文章/媒体）
+            const __tabIcons = {
+                posts: '<svg viewBox="0 0 24 24"><path d="M3 4.5h18v2H3v-2zm0 5h18v2H3v-2zm0 5h12v2H3v-2zm0 5h18v2H3v-2z"/></svg>',
+                likes: '<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+                highlights: '<svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5z"/></svg>',
+                articles: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>',
+                media: '<svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>'
+            };
+            const __PIN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z"/></svg>';
+            const __CAL_SVG = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+            const __xChevronD = 'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z';
+            const __decorateProfile = () => {
+                const prof = document.getElementById('x-profile-page');
+                if (!prof) return;
+                // 顶栏：返回改成 chevron 小于号 + 透明圆，提问箱图标也套透明圆（幂等）
+                const hdr = prof.querySelector('.profile-header');
+                if (hdr) {
+                    const back = hdr.querySelector('.profile-back-btn');
+                    if (back) {
+                        back.classList.add('x-header-circle');
+                        const p = back.querySelector('svg path');
+                        if (p && p.getAttribute('d') !== __xChevronD) p.setAttribute('d', __xChevronD);
+                    }
+                    const ask = hdr.querySelector('[title="提问箱"]');
+                    if (ask) ask.classList.add('x-header-circle');
+                }
+                // 标签图标：每个 tab 前面塞一个 SVG（幂等），并把文字包进 .x-tab-label
+                const tabs = prof.querySelectorAll('.profile-tabs .profile-tab');
+                tabs.forEach(tab => {
+                    const m = (tab.getAttribute('onclick') || '').match(/switchProfileTab\('([^']+)'\)/);
+                    const key = m && m[1];
+                    if (!key || !__tabIcons[key]) return;
+                    if (!tab.querySelector('.x-tab-icon')) {
+                        const wrap = document.createElement('span');
+                        wrap.className = 'x-tab-icon';
+                        wrap.innerHTML = __tabIcons[key];
+                        tab.insertBefore(wrap, tab.firstChild);
+                    }
+                    // 把文字 span 标记成 label（除图标和指示器外）
+                    [...tab.querySelectorAll(':scope > span[data-i18n]')].forEach(sp => {
+                        if (!sp.classList.contains('x-tab-label')) sp.classList.add('x-tab-label');
+                    });
+                });
+                // 默认数据：把旧文案调成参考图样式
+                const d = window.userProfileData;
+                if (d && d.customTag1 === '科技爱好者') d.customTag1 = '出生2004年1月1日';
+                if (d && d.customTag2 === '2024年加入') d.customTag2 = '2018年7月加入';
+                // 标签1：位置图标 + 出生日期
+                const tag1 = prof.querySelector('#x-profile-tag1-icon');
+                if (tag1 && !tag1.querySelector('svg')) tag1.innerHTML = __PIN_SVG;
+                if (d && prof.querySelector('#x-profile-tag1')) prof.querySelector('#x-profile-tag1').textContent = d.customTag1 || '';
+                // 标签2：日历图标 + 加入时间
+                const tag2 = prof.querySelector('#x-profile-tag2-icon');
+                if (tag2 && !tag2.querySelector('svg')) {
+                    tag2.innerHTML = __CAL_SVG;
+                    tag2.addEventListener('click', (e) => { e.stopPropagation(); window.__xOpenJoinDatePicker(); });
+                }
+                if (d && prof.querySelector('#x-profile-tag2')) prof.querySelector('#x-profile-tag2').textContent = d.customTag2 || '';
+            };
+            const __syncProfileFull = () => {
+                const screen = document.getElementById('x-social-screen');
+                if (!screen) return;
+                const prof = document.getElementById('x-profile-page');
+                const on = !!(prof && screen.classList.contains('active') && getComputedStyle(prof).display !== 'none');
+                screen.classList.toggle('x-on-profile', on);
+                if (on) __decorateProfile();
+            };
+            const __startProfileFull = () => {
+                const screen = document.getElementById('x-social-screen');
+                if (!screen) return false;
+                new MutationObserver(__syncProfileFull).observe(screen, { subtree:true, attributes:true, attributeFilter:['style'] });
+                new MutationObserver(__syncProfileFull).observe(screen, { attributes:true, attributeFilter:['class'] });
+                __syncProfileFull();
+                return true;
+            };
+            if (!__startProfileFull()) {
+                const t = setInterval(() => { if (__startProfileFull()) clearInterval(t); }, 500);
+            }
+            // 低频兜底：原生重渲染可能冲掉装饰，周期恢复（不写 DOM 时幂等）
+            setInterval(() => {
+                const screen = document.getElementById('x-social-screen');
+                const prof = document.getElementById('x-profile-page');
+                if (screen && prof && screen.classList.contains('active') && getComputedStyle(prof).display !== 'none') __decorateProfile();
+            }, 600);
+
+            // 加入时间选择器：点日历图标弹出年月选择
+            window.__xOpenJoinDatePicker = () => {
+                let box = document.getElementById('x-join-date-picker');
+                if (!box) {
+                    box = document.createElement('div');
+                    box.id = 'x-join-date-picker';
+                    const now = new Date();
+                    let years = '';
+                    for (let y = now.getFullYear(); y >= 1970; y--) years += `<option value="${y}">${y}年</option>`;
+                    let months = '';
+                    for (let m = 1; m <= 12; m++) months += `<option value="${m}">${m}月</option>`;
+                    box.innerHTML = `<div class="x-jdp-box">
+                        <div class="x-jdp-title">选择加入时间</div>
+                        <div class="x-jdp-row"><select id="x-jdp-year">${years}</select><select id="x-jdp-month">${months}</select></div>
+                        <div class="x-jdp-actions"><button id="x-jdp-cancel">取消</button><button id="x-jdp-save">确定</button></div>
+                    </div>`;
+                    document.body.appendChild(box);
+                    box.addEventListener('click', e => { if (e.target === box) box.classList.remove('open'); });
+                    box.querySelector('#x-jdp-cancel').addEventListener('click', () => box.classList.remove('open'));
+                    box.querySelector('#x-jdp-save').addEventListener('click', () => {
+                        const y = box.querySelector('#x-jdp-year').value;
+                        const m = box.querySelector('#x-jdp-month').value;
+                        const text = `${y}年${m}月加入`;
+                        if (window.userProfileData) window.userProfileData.customTag2 = text;
+                        const tag2 = document.querySelector('#x-profile-page #x-profile-tag2');
+                        if (tag2) tag2.textContent = text;
+                        // 同步到编辑弹层字段（下次打开带出）
+                        const input = document.getElementById('edit-custom-tag2');
+                        if (input) input.value = text;
+                        // 持久化：走原生保存
+                        if (typeof saveProfileChanges === 'function') saveProfileChanges();
+                        box.classList.remove('open');
+                    });
+                }
+                // 预选当前值
+                const d = window.userProfileData || {};
+                const mm = String(d.customTag2 || '').match(/(\d{4})年(\d{1,2})月/);
+                const ySel = box.querySelector('#x-jdp-year');
+                const mSel = box.querySelector('#x-jdp-month');
+                if (mm && ySel) ySel.value = mm[1];
+                if (mm && mSel) mSel.value = String(Number(mm[2]));
+                box.classList.add('open');
+            };
+
+            // 编辑弹层：把「自定义标签1」改成「出生日期」，「自定义标签2」改成「加入时间」
+            const __patchEditLabels = () => {
+                const modal = document.getElementById('edit-profile-modal');
+                if (!modal) return false;
+                const groups = [...modal.querySelectorAll('.form-group')];
+                for (const g of groups) {
+                    const lab = g.querySelector('label');
+                    if (!lab) continue;
+                    if (g.querySelector('#edit-custom-tag1') && lab.textContent.trim() !== '出生日期') {
+                        lab.textContent = '出生日期';
+                        const iconInput = g.querySelector('#edit-tag1-icon');
+                        if (iconInput) iconInput.value = '📍';
+                    }
+                    if (g.querySelector('#edit-custom-tag2') && lab.textContent.trim() !== '加入时间') {
+                        lab.textContent = '加入时间';
+                        const iconInput = g.querySelector('#edit-tag2-icon');
+                        if (iconInput) iconInput.value = '📅';
+                    }
+                }
+                return true;
+            };
+            // 弹层是原生异步创建的，用定时器在打开后打补丁
+            document.addEventListener('click', (e) => {
+                const t = e.target.closest && e.target.closest('#x-drawer-menu-profile');
+                if (!t) return;
+                let n = 0;
+                const timer = setInterval(() => { if (__patchEditLabels() || ++n > 30) clearInterval(timer); }, 100);
+            }, true);
+        }
+
         // 为 X 应用第一个页面的返回按钮添加返回功能
         // 使用事件委托捕获 #x-social-screen 内的 .back-btn 点击
         if (!window.__xSocialBackBtnHandlerAdded) {
@@ -1245,6 +1691,16 @@
                         display: none !important;
                     }
 
+                    /* ── 首页/通知页右上角刷新图标去掉，改由顶部中间图标刷新 ── */
+                    #x-social-screen.x-on-home .x-top-bar .x-refresh-btn,
+                    #x-social-screen.x-on-notifications .x-top-bar .x-refresh-btn {
+                        display: none !important;
+                    }
+                    #x-social-screen.x-on-home .x-top-bar .x-logo-center,
+                    #x-social-screen.x-on-notifications .x-top-bar .x-logo-center {
+                        cursor: pointer !important;
+                    }
+
                     /* ── 顶部中央页标题（通知/聊天），白色，日间模式反黑 ── */
                     #x-social-screen .x-page-title {
                         color: #fff;
@@ -1406,6 +1862,16 @@
                             ? `<span class="x-page-title">${title}</span>`
                             : __xXLogoSvg;
                     }
+                    // 顶部中间图标点击 → 刷新（接管原右上角刷新按钮）
+                    // 首页是 X logo、通知页是「通知」标题，共用同一个元素，按当前页判断
+                    if (!logo.dataset.refreshBound) {
+                        logo.dataset.refreshBound = '1';
+                        logo.addEventListener('click', () => {
+                            if (screen.classList.contains('x-on-home') || screen.classList.contains('x-on-notifications')) {
+                                if (typeof window.refreshXTweets === 'function') window.refreshXTweets();
+                            }
+                        });
+                    }
                 }
 
                 /* 通知页「全部」标签注入铃铛 */
@@ -1460,6 +1926,260 @@
                 }
             };
 
+            // ============ 私信聊天详情页：按参考图重排 ============
+            const __MSG_VERIFIED_SVG = '<svg class="x-dm-verified" viewBox="0 0 24 24" style="width:15px;height:15px;min-width:15px;fill:#1d9bf0;display:inline-block;vertical-align:middle;"><g><path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91c-1.31.67-2.19 1.91-2.19 3.34s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.34 2.34 4.98-4.98 1.41 1.42z"></path></g></svg>';
+            const __MSG_MIC_SVG = '<svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:var(--x-text-secondary);display:block;"><g><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"></path></g></svg>';
+            // 私信页返回按钮：小于号 chevron（与主页返回一致）
+            const __DM_CHEVRON = 'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z';
+            // 私信页视频图标：实心摄像机（圆角机身+右侧镜头），比原 X 图标更像视频
+            const __DM_VIDEO_PATH = 'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z';
+            if (!window.__xMsgDetailPatched) {
+                window.__xMsgDetailPatched = true;
+                const css = document.createElement('style');
+                css.id = 'x-msg-detail-skin-style';
+                css.textContent = `
+                    /* 顶栏：头像/昵称/未加密 */
+                    #x-message-detail-page{ z-index:60 !important; }
+                    #x-message-detail-page .message-detail-header{ padding-top:55px !important; }
+                    #x-message-detail-page #message-detail-top-avatar{ width:34px !important; height:34px !important; }
+                    #x-message-detail-page .x-dm-avatar-verified{
+                        position:absolute !important; left:26px !important; top:30px !important;
+                        width:13px !important; height:13px !important; z-index:2 !important;
+                        background:var(--x-bg-primary) !important; border-radius:50% !important;
+                        display:flex !important; align-items:center !important; justify-content:center !important;
+                    }
+                    #x-message-detail-page .x-dm-avatar-verified svg{ width:13px !important; height:13px !important; fill:#1d9bf0 !important; display:block !important; }
+                    #x-message-detail-page .x-dm-name-wrap{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+                    #x-message-detail-page .x-dm-name-line{ display:flex; align-items:center; gap:4px; }
+                    #x-message-detail-page #message-detail-top-name{ font-size:16px !important; font-weight:700 !important; color:var(--x-text-primary) !important; }
+                    #x-message-detail-page .x-dm-lock{ display:flex; align-items:center; gap:3px; font-size:13px; color:var(--x-text-secondary) !important; }
+                    #x-message-detail-page .x-dm-lock svg{ width:13px; height:13px; fill:var(--x-text-secondary) !important; }
+                    /* 资料区：去掉大头像/名字/@handle/bio，只留加入时间+关注者+按钮 */
+                    #x-message-detail-page #message-detail-scrollable > div:first-child{
+                        padding:20px 16px 22px !important;
+                    }
+                    #x-message-detail-page #message-detail-avatar,
+                    #x-message-detail-page #message-detail-name,
+                    #x-message-detail-page #message-detail-handle,
+                    #x-message-detail-page #message-detail-bio{
+                        display:none !important;
+                    }
+                    #x-message-detail-page #message-detail-name,
+                    #x-message-detail-page #message-detail-handle,
+                    #x-message-detail-page #message-detail-bio{
+                        width:0 !important; height:0 !important; margin:0 !important; overflow:hidden !important;
+                    }
+                    #x-message-detail-page .x-dm-join,
+                    #x-message-detail-page #message-detail-followers{
+                        text-align:center !important; color:var(--x-text-secondary) !important;
+                        font-size:15px !important; line-height:1.5 !important; margin:0 auto 2px !important;
+                    }
+                    #x-message-detail-page .x-dm-profile-btn{
+                        display:block !important; margin:16px auto 0 !important;
+                        background:var(--x-bg-secondary) !important; color:var(--x-text-primary) !important;
+                        border:none !important; border-radius:9999px !important;
+                        padding:11px 24px !important; font-size:15px !important; font-weight:700 !important;
+                        cursor:pointer !important;
+                    }
+                    /* 消息区日期胶囊：参考图中日期在资料区，这里隐藏原生胶囊 */
+                    #x-message-detail-page .x-dm-date-pill{ display:none !important; }
+                    /* 气泡下的相对时间（刚刚/x分钟前等）：隐藏，改用居中时间戳分隔线 */
+                    #x-message-detail-page .message-item.x-dm-time-hidden > div:last-child{ display:none !important; }
+                    /* 居中时间戳分隔线（X 样式：上午 7:38 · 2026年12月1日） */
+                    #x-message-detail-page .x-dm-time-divider{ text-align:center !important; margin:18px 0 14px !important; }
+                    #x-message-detail-page .x-dm-time-divider span{ font-size:13px !important; font-weight:400 !important; color:var(--x-text-secondary) !important; }
+                    /* 资料区底部白线（容器 border-bottom）去掉 */
+                    #x-message-detail-page #message-detail-scrollable > div:first-child{ border-bottom:none !important; }
+                    /* 底部输入栏：加号在框外、占位灰字、麦克风 */
+                    #x-message-detail-page .message-input-area{ padding:10px 12px !important; background:var(--x-bg-primary) !important; position:relative !important; }
+                    #x-message-detail-page .message-input-area > div[style*="border-radius: 20px"]{ margin-left:48px !important; padding:5px 12px !important; }
+                    #x-message-detail-page #message-add-btn{
+                        position:fixed !important; left:16px !important; bottom:14px !important;
+                        z-index:30 !important; width:34px !important; height:34px !important;
+                        border-radius:50% !important; background:var(--x-bg-secondary) !important;
+                        display:flex !important; align-items:center !important; justify-content:center !important;
+                    }
+                    #x-message-detail-page #message-add-btn svg{ width:20px !important; height:20px !important; fill:var(--x-text-primary) !important; }
+                    #x-message-detail-page #message-input{ color:var(--x-text-primary) !important; }
+                    #x-message-detail-page #message-input::placeholder{ color:var(--x-text-secondary) !important; }
+                    #x-message-detail-page #message-send-btn{
+                        width:34px !important; height:34px !important; border-radius:50% !important;
+                        background:transparent !important; padding:0 !important; display:flex !important;
+                        align-items:center !important; justify-content:center !important;
+                    }
+                    #x-message-detail-page #message-send-btn > svg{ display:none !important; }
+                    #x-message-detail-page .x-dm-mic{ display:flex !important; align-items:center !important; justify-content:center !important; }
+                `;
+                document.head.appendChild(css);
+            }
+            const __skinMessageDetail = () => {
+                // 钩住 openMessageDetail（无论聊天页是否可见都要装，否则首次打开时捕获不到 chat）
+                if (typeof window.openMessageDetail === 'function' && !window.openMessageDetail.__xDmHooked) {
+                    const __origOpenDM = window.openMessageDetail;
+                    window.openMessageDetail = async function (chat, type) {
+                        window.__xDMCurrentChat = chat;
+                        window.__xDMCurrentType = type;
+                        return __origOpenDM.apply(this, arguments);
+                    };
+                    window.openMessageDetail.__xDmHooked = true;
+                }
+                const pg = document.getElementById('x-message-detail-page');
+                const visible = pg && pg.style.display !== 'none';
+                // 聊天页打开时隐藏首页顶栏（真机左上角会透出首页头像），关闭时恢复
+                const homeTopBar = document.querySelector('#x-social-screen > .x-top-bar');
+                if (homeTopBar) {
+                    if (visible) {
+                        if (!homeTopBar.dataset.xDmHidden) { homeTopBar.style.setProperty('display', 'none', 'important'); homeTopBar.dataset.xDmHidden = '1'; }
+                    } else if (homeTopBar.dataset.xDmHidden) {
+                        homeTopBar.style.removeProperty('display');
+                        delete homeTopBar.dataset.xDmHidden;
+                    }
+                }
+                if (!pg || !visible) return;
+                // 返回按钮：带横杆箭头 → 小于号 chevron
+                const backBtn = pg.querySelector('.message-detail-header > div:first-child');
+                if (backBtn) {
+                    const bp = backBtn.querySelector('svg path');
+                    if (bp && bp.getAttribute('d') !== __DM_CHEVRON) bp.setAttribute('d', __DM_CHEVRON);
+                }
+                // 视频图标：换成更明显的实心摄像机（电话图标不动）
+                pg.querySelectorAll('.message-detail-header svg path').forEach(p => {
+                    const d = p.getAttribute('d') || '';
+                    if (d.startsWith('M3 5.5C3 4.119') && d !== __DM_VIDEO_PATH) p.setAttribute('d', __DM_VIDEO_PATH);
+                });
+                // 顶栏：昵称 + 蓝勾 + 未加密
+                const topName = document.getElementById('message-detail-top-name');
+                if (topName && !topName.dataset.xDmDone) {
+                    topName.dataset.xDmDone = '1';
+                    const name = topName.textContent.trim();
+                    const wrap = document.createElement('div'); wrap.className = 'x-dm-name-wrap';
+                    const line = document.createElement('div'); line.className = 'x-dm-name-line';
+                    const span = document.createElement('span'); span.id = 'message-detail-top-name';
+                    span.textContent = name; span.style.cssText = topName.style.cssText;
+                    span.dataset.xDmDone = '1';
+                    line.appendChild(span);
+                    line.insertAdjacentHTML('beforeend', __MSG_VERIFIED_SVG);
+                    const lock = document.createElement('div'); lock.className = 'x-dm-lock';
+                    lock.innerHTML = '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm3 12c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"></path></svg><span>未加密</span>';
+                    wrap.appendChild(line); wrap.appendChild(lock);
+                    topName.replaceWith(wrap);
+                }
+                // 头像右下角蓝勾徽章
+                const topAvatar = document.getElementById('message-detail-top-avatar');
+                if (topAvatar && topAvatar.parentElement && !topAvatar.parentElement.querySelector('.x-dm-avatar-verified')) {
+                    const b = document.createElement('span'); b.className = 'x-dm-avatar-verified';
+                    b.innerHTML = __MSG_VERIFIED_SVG;
+                    const svg = b.querySelector('svg'); if (svg) { svg.style.width = '13px'; svg.style.height = '13px'; svg.style.minWidth = '13px'; }
+                    topAvatar.parentElement.style.position = 'relative';
+                    topAvatar.insertAdjacentElement('afterend', b);
+                }
+                // 资料区：加入时间 + 关注者 + 查看个人资料按钮
+                const scroller = document.getElementById('message-detail-scrollable');
+                const profile = scroller && scroller.firstElementChild;
+                if (profile && !profile.dataset.xDmDone) {
+                    profile.dataset.xDmDone = '1';
+                    const join = document.createElement('div'); join.className = 'x-dm-join'; join.textContent = '加入于 2026年6月';
+                    const followers = document.getElementById('message-detail-followers');
+                    if (followers) join.insertAdjacentElement('afterend', followers);
+                    else profile.appendChild(join);
+                    // join 要排到 followers 前面
+                    if (followers) profile.insertBefore(join, followers);
+                    const btn = document.createElement('button'); btn.className = 'x-dm-profile-btn'; btn.textContent = '查看个人资料';
+                    btn.addEventListener('click', e => {
+                        e.stopPropagation();
+                        const c = window.__xDMCurrentChat;
+                        if (typeof openAccountProfileFromDM === 'function' && c) {
+                            openAccountProfileFromDM(c, c.senderProfile);
+                        } else if (typeof openAccountProfile === 'function' && c && c.user) {
+                            openAccountProfile(c.user.name, c.user.handle, c.user.avatar, { source: 'dm' });
+                        }
+                    });
+                    profile.appendChild(btn);
+                }
+                // 消息区日期胶囊加类以便隐藏
+                const content = document.getElementById('message-detail-content');
+                if (content) {
+                    [...content.children].forEach(ch => {
+                        if (/^\d{4}年\d{1,2}月\d{1,2}日$/.test((ch.textContent || '').trim())) ch.classList.add('x-dm-date-pill');
+                    });
+                    // 气泡下的相对时间（刚刚/x分钟前）隐藏 + 居中时间戳分隔线
+                    const items = [...content.querySelectorAll('.message-item')];
+                    items.forEach(it => {
+                        const kids = [...it.children];
+                        const last = kids[kids.length - 1];
+                        if (kids.length >= 2 && last && last.tagName === 'DIV' && last.textContent.trim().length <= 12) {
+                            last.style.setProperty('display', 'none', 'important');
+                            it.classList.add('x-dm-time-hidden');
+                        }
+                    });
+                    // 居中时间戳分隔线：首条消息 + 相邻消息间隔超 5 分钟/跨天时插入
+                    // 时间来源优先级：聊天对象 messages[].timestamp > 首次见到该消息时的时钟
+                    const chatId = (window.__xDMCurrentChat && window.__xDMCurrentChat.id) || '_';
+                    if (!window.__xDmMsgTs) window.__xDmMsgTs = {};
+                    const tsMap = window.__xDmMsgTs[chatId] = window.__xDmMsgTs[chatId] || {};
+                    const sig = chatId + ':' + items.map(it => it.dataset.messageId).join(',');
+                    // pp.js 重渲染会清掉 divider 元素，所以即使 sig 未变也要在缺失时重建
+                    const hasDividers = !!content.querySelector('[data-x-dm-divider]');
+                    if (sig !== content.dataset.xDmDividerSig || !hasDividers) {
+                        content.dataset.xDmDividerSig = sig;
+                        content.querySelectorAll('[data-x-dm-divider]').forEach(e => e.remove());
+                        const msgs = (window.__xDMCurrentChat && window.__xDMCurrentChat.messages) || [];
+                        const __fmtTs = ts => {
+                            const d = new Date(ts), now = new Date();
+                            const h = d.getHours();
+                            const ampm = h < 12 ? '上午' : '下午';
+                            const h12 = h % 12 === 0 ? 12 : h % 12;
+                            const time = `${ampm} ${h12}:${String(d.getMinutes()).padStart(2, '0')}`;
+                            // 今天只显示几点；今年内不写年份；跨年才写年份
+                            if (d.toDateString() === now.toDateString()) return time;
+                            const md = `${d.getMonth() + 1}月${d.getDate()}日`;
+                            return d.getFullYear() === now.getFullYear() ? `${md} ${time}` : `${d.getFullYear()}年${md} ${time}`;
+                        };
+                        let lastTs = 0;
+                        items.forEach(it => {
+                            const mid = it.dataset.messageId || '';
+                            const m = /^msg_idx_(\d+)$/.exec(mid);
+                            const idx = m ? parseInt(m[1], 10) : -1;
+                            const msg = idx >= 0 ? msgs[idx] : null;
+                            let ts = msg && msg.timestamp ? msg.timestamp : (tsMap[mid] || 0);
+                            if (!ts) { ts = Date.now(); tsMap[mid] = ts; }
+                            const show = lastTs === 0 || ts - lastTs > 5 * 60 * 1000 || new Date(ts).toDateString() !== new Date(lastTs).toDateString();
+                            if (show) {
+                                const dv = document.createElement('div');
+                                dv.className = 'x-dm-time-divider';
+                                dv.dataset.xDmDivider = '1';
+                                const sp = document.createElement('span');
+                                sp.textContent = __fmtTs(ts);
+                                dv.appendChild(sp);
+                                it.parentElement.insertBefore(dv, it);
+                            }
+                            lastTs = ts;
+                        });
+                    }
+                }
+                // 输入栏：占位 + 麦克风（加号外移由 CSS 处理）
+                // 注意：页面里有两个 #message-input（隐藏的 input + 可见的 textarea），全部处理
+                pg.querySelectorAll('#message-input').forEach(input => {
+                    if (input.hasAttribute('data-i18n-placeholder')) input.removeAttribute('data-i18n-placeholder');
+                    if (input.getAttribute('placeholder') !== '未加密') input.setAttribute('placeholder', '未加密');
+                    // 高度修复：textarea 未设 rows（默认 2 行）+ pp.js 内联 min-height:36px，空框被撑到 ~50px
+                    if (input.tagName === 'TEXTAREA' && !input.dataset.xDmAutoGrow) {
+                        input.dataset.xDmAutoGrow = '1';
+                        input.setAttribute('rows', '1');
+                        input.style.setProperty('min-height', '24px', 'important');
+                        const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; };
+                        input.addEventListener('input', grow);
+                        grow();
+                    }
+                });
+                pg.querySelectorAll('#message-send-btn').forEach(send => {
+                    if (!send.querySelector('.x-dm-mic')) {
+                        const mic = document.createElement('span'); mic.className = 'x-dm-mic'; mic.innerHTML = __MSG_MIC_SVG;
+                        send.appendChild(mic);
+                    }
+                });
+            };
+
             const __startV2 = () => {
                 const screen = document.getElementById('x-social-screen');
                 if (!screen) return false;
@@ -1469,6 +2189,10 @@
             };
             if (!__startV2()) {
                 const __check = setInterval(() => { if (__startV2()) clearInterval(__check); }, 500);
+            }
+            // 聊天详情皮肤：低频轮询（不放 MutationObserver，避免自触发死循环）
+            if (!window.__xMsgDetailTimer) {
+                window.__xMsgDetailTimer = setInterval(() => { try { __skinMessageDetail(); } catch(e) {} }, 600);
             }
         }
 
@@ -1653,6 +2377,408 @@
         if (!__startPopupKiller()) {
             const t = setInterval(() => { if (__startPopupKiller()) clearInterval(t); }, 300);
         }
+    }
+
+    // ============ 通知页通知条皮肤：按参考图重排（头像与文字并排 / 图标配色 / 时间） ============
+    if (!window.__xNotifSkinAdded) {
+        window.__xNotifSkinAdded = true;
+        const __NOTIF_SKIN_CSS = `
+            /* 通知列表通栏：切标签后原生会变成 flex 居中导致条目收缩到 295px，分隔线两端留白 */
+            #x-notifications-page .notifications-list{
+                display:block !important; width:100% !important; max-width:none !important;
+                margin:0 !important; padding:0 !important;
+            }
+            #x-notifications-page .stranger-message-item,
+            #x-notifications-page .mention-item{
+                width:100% !important; max-width:none !important; margin:0 !important;
+                box-sizing:border-box !important;
+            }
+            /* 通知条：左图标列 + 右侧头像在上/文案在下（参考图布局） */
+            #x-notifications-page .stranger-message-item,
+            #x-notifications-page .mention-item{
+                align-items:flex-start !important;
+                padding:14px 8px !important;
+                position:relative !important;
+                border-bottom:none !important;
+            }
+            /* 左图标列贴紧星星：整条内容以星星为基准左移，图标距页面边缘 8px */
+            #x-notifications-page .stranger-message-item > div:first-child,
+            #x-notifications-page .mention-item > div:first-child{
+                width:28px !important; min-width:28px !important;
+                justify-content:flex-start !important; flex-shrink:0 !important;
+            }
+            /* 分隔线：从页面最左到最右，通栏不截断 */
+            #x-notifications-page .stranger-message-item::after,
+            #x-notifications-page .mention-item::after{
+                content:'' !important; display:block !important;
+                position:absolute !important; left:0 !important; right:0 !important; bottom:0 !important;
+                height:1px !important; width:auto !important;
+                background:#2f3336 !important; border:0 !important;
+                margin:0 !important; padding:0 !important;
+            }
+            /* 左图标：四角紫星 / 蓝色人形，缩小到 28px */
+            #x-notifications-page .stranger-message-item > div:first-child svg,
+            #x-notifications-page .mention-item > div:first-child svg{
+                width:28px !important; height:28px !important;
+            }
+            #x-notifications-page .stranger-message-item > div:first-child svg path{ fill:#7856ff !important; }
+            #x-notifications-page .mention-item > div:first-child svg path{ fill:#1d9bf0 !important; }
+            /* 右区：头像正常文档流在上，文案在下方 */
+            #x-notifications-page .stranger-message-item > div:nth-child(2),
+            #x-notifications-page .mention-item > div:nth-child(2){
+                position:static !important; text-align:left !important;
+            }
+            #x-notifications-page .stranger-message-item > div:nth-child(2) > img,
+            #x-notifications-page .mention-item > div:nth-child(2) > div:first-child img{
+                position:static !important; left:auto !important; top:auto !important;
+                display:block !important; float:none !important;
+                width:28px !important; height:28px !important; border-radius:50% !important;
+                object-fit:cover !important; margin:0 0 6px 0 !important;
+            }
+            #x-notifications-page .stranger-message-item.x-notif-skinned > div:nth-child(2) > .x-notif-body{
+                padding-left:0 !important;
+            }
+            /* 第一行文案 + 时间：灰字小号 */
+            #x-notifications-page .stranger-message-item .x-notif-action{
+                font-size:14px !important; color:var(--x-text-secondary) !important;
+                margin-bottom:4px !important; line-height:1.35 !important;
+            }
+            #x-notifications-page .stranger-message-item .x-notif-action strong{ color:var(--x-text-primary) !important; }
+            #x-notifications-page .stranger-message-item .x-notif-time{
+                color:var(--x-text-secondary) !important; font-size:13px !important; margin-left:4px;
+            }
+            /* 内容：灰字常规粗细（与参考图一致） */
+            #x-notifications-page .stranger-message-item .x-notif-content{
+                font-size:14px !important; color:var(--x-text-secondary) !important;
+                line-height:1.45 !important; font-weight:400 !important; margin-top:0 !important;
+            }
+            /* 提及条（关注/回复）：文案灰色、时间灰色 */
+            #x-notifications-page .mention-item .x-notif-mention-action{
+                font-size:14px !important; color:var(--x-text-secondary) !important; line-height:1.35 !important;
+            }
+            #x-notifications-page .mention-item .x-notif-mention-action strong{ color:var(--x-text-primary) !important; }
+            #x-notifications-page .mention-item .x-notif-time{
+                color:var(--x-text-secondary) !important; font-size:13px !important; margin-left:0 !important;
+            }
+            /* ── 回复通知：推文卡片式（头像最左，去掉左侧图标） ── */
+            #x-notifications-page .mention-item.x-reply-card,
+            #x-notifications-page [data-x-reply-clone].x-reply-card{
+                align-items:flex-start !important; padding:14px 8px !important;
+            }
+            #x-notifications-page .mention-item.x-reply-card > .x-reply-layout,
+            #x-notifications-page [data-x-reply-clone].x-reply-card > .x-reply-layout{
+                display:flex !important; gap:10px !important; align-items:flex-start !important;
+                width:100% !important; min-width:0 !important; flex-direction:row !important;
+            }
+            #x-notifications-page .x-reply-avatar{
+                width:40px !important; height:40px !important; border-radius:50% !important;
+                object-fit:cover !important; flex-shrink:0 !important; display:block !important;
+                position:static !important; margin:0 !important;
+            }
+            #x-notifications-page .x-reply-main{flex:1 1 auto !important; min-width:0 !important;}
+            #x-notifications-page .x-reply-l1{
+                display:flex; align-items:center; gap:4px; flex-wrap:wrap;
+                font-size:14px; line-height:1.3; color:var(--x-text-secondary);
+            }
+            #x-notifications-page .x-reply-name{color:#fff !important; font-weight:700 !important;}
+            #x-notifications-page .x-reply-l1 .x-reply-verified{width:15px !important; height:15px !important; min-width:15px !important; fill:#1d9bf0 !important; display:inline-block !important;}
+            #x-notifications-page .x-reply-handle,
+            #x-notifications-page .x-reply-sep,
+            #x-notifications-page .x-reply-date{color:#71767b !important; font-weight:400 !important;}
+            #x-notifications-page .x-reply-l2{font-size:14px !important; color:#71767b !important; margin-top:2px !important; line-height:1.35 !important;}
+            #x-notifications-page .x-reply-target{color:#1d9bf0 !important;}
+            #x-notifications-page .x-reply-l3{font-size:15px !important; color:#fff !important; line-height:1.4 !important; margin-top:6px !important;}
+            #x-notifications-page .x-reply-actions{
+                display:flex; align-items:center; justify-content:space-between;
+                margin-top:14px !important; max-width:290px; color:#71767b !important;
+            }
+            #x-notifications-page .x-reply-actions .x-reply-act svg,
+            #x-notifications-page .x-reply-actions .x-reply-views svg{
+                width:18px !important; height:18px !important; min-width:18px !important; max-width:18px !important;
+                fill:#71767b !important; display:block !important;
+            }
+            #x-notifications-page .x-reply-actions svg path{ fill:#71767b !important; }
+            #x-notifications-page .x-reply-l1 .x-reply-verified path{ fill:#1d9bf0 !important; }
+            #x-notifications-page .x-reply-views{display:flex; align-items:center; gap:6px; font-size:14px; color:#71767b !important;}
+        `;
+        const __injectNotifSkinStyle = () => {
+            if (document.getElementById('x-notif-skin-style')) return true;
+            if (!document.head) return false;
+            const st = document.createElement('style');
+            st.id = 'x-notif-skin-style';
+            st.textContent = __NOTIF_SKIN_CSS;
+            document.head.appendChild(st);
+            return true;
+        };
+        // 时间格式化：参考图用「4周/5周/1小时」这类相对时间
+        const __notifAgo = (ts) => {
+            if (!ts) return '';
+            const diff = Date.now() - (typeof ts === 'number' ? ts : new Date(ts).getTime());
+            if (!isFinite(diff) || diff < 0) return '';
+            const min = Math.floor(diff / 60000);
+            if (min < 1) return '刚刚';
+            if (min < 60) return min + '分钟';
+            const hr = Math.floor(min / 60);
+            if (hr < 24) return hr + '小时';
+            const day = Math.floor(hr / 24);
+            if (day < 7) return day + '天';
+            const wk = Math.floor(day / 7);
+            if (wk < 5) return wk + '周';
+            const mo = Math.floor(day / 30);
+            return mo + '个月';
+        };
+        // 四角闪光星（参考图样式），替换原生五角星
+        const __SPARKLE_PATH = 'M12 2C12 8 16 12 22 12C16 12 12 16 12 22C12 16 8 12 2 12C8 12 12 8 12 2Z';
+        // mentions 数据（异步读，供回复卡片取 @handle / 日期）
+        let __xMentionRows = [];
+        let __xMentionsLoaded = false;
+        // 认证蓝勾 SVG
+        const __VERIFIED_SVG = '<svg class="x-reply-verified" viewBox="0 0 24 24"><path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z"/></svg>';
+        // 底部四个操作图标（气泡/转推/喜欢/浏览量）
+        const __REPLY_ACTIONS_SVG = `
+            <span class="x-reply-act"><svg viewBox="0 0 24 24"><path d="M1.751 10c0-4.42 3.584-8.005 8.005-8.005h4.366c4.49 0 8.129 3.64 8.129 8.13 0 2.96-1.607 5.68-4.196 7.11l-8.054 4.46v-3.69h-.067c-4.49.1-8.183-3.51-8.183-8.005zm8.005-6.005c-3.317 0-6.005 2.69-6.005 6.005 0 3.37 2.77 6.08 6.138 6.01l.351-.01h1.761v2.3l5.087-2.81c1.951-1.08 3.163-3.13 3.163-5.36 0-3.39-2.744-6.13-6.129-6.13H9.756z"/></svg></span>
+            <span class="x-reply-act"><svg viewBox="0 0 24 24"><path d="M4.5 3.88l4.432 4.14-1.364 1.46L5.5 7.55V16c0 1.1.896 2 2 2H13v2H7.5c-2.209 0-4-1.79-4-4V7.55L1.432 9.48.068 8.02 4.5 3.88zM16.5 6H11V4h5.5c2.209 0 4 1.79 4 4v8.45l2.068-1.93 1.364 1.46-4.432 4.14-4.432-4.14 1.364-1.46 2.068 1.93V8c0-1.1-.896-2-2-2z"/></svg></span>
+            <span class="x-reply-act"><svg viewBox="0 0 24 24"><path d="M12 21.638h-.014C9.403 21.59 1.95 14.856 1.95 8.478c0-3.064 2.525-5.755 5.407-5.755 1.862 0 3.279.885 4.143 2.209.864-1.324 2.281-2.209 4.143-2.209 2.882 0 5.407 2.691 5.407 5.755 0 6.378-7.453 13.112-10.036 13.16H12z"/></svg></span>
+            <span class="x-reply-views"><svg viewBox="0 0 24 24"><path d="M8.75 21V3h2v18h-2zM14.75 10h2v11h-2v-11zM20.75 15h2v6h-2v-6zM2.75 15h2v6h-2v-6z"/></svg><b>2800</b></span>
+        `;
+        // 时间 → 2026/10/22 格式
+        const __notifDate = (ts) => {
+            if (!ts) return '';
+            const d = new Date(typeof ts === 'number' ? ts : Date.parse(ts));
+            if (isNaN(d.getTime())) return '';
+            const p = n => String(n).padStart(2, '0');
+            return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate());
+        };
+        const __skinReplyItem = (item) => {
+            if (!item || item.dataset.xReplySkin) return;
+            const action = item.querySelector('.x-notif-mention-action');
+            const txt = (action ? action.textContent : item.textContent) || '';
+            const isFollow = /关注/.test(txt) || /follow/i.test(txt);
+            if (isFollow) {
+                // 关注通知：不显示
+                item.style.setProperty('display', 'none', 'important');
+                item.dataset.xReplySkin = 'follow';
+                return;
+            }
+            const isReply = /回复|reply/i.test(txt);
+            if (!isReply) { item.dataset.xReplySkin = 'skip'; return; }
+            const right = item.children[1];
+            if (!right) return;
+            const img = right.querySelector('img');
+            const avatar = img ? img.getAttribute('src') : '';
+            // 昵称：从 action 里「XXX 回复了你」取第一段
+            let name = '';
+            const nm = txt.match(/^\s*([^\s]+)\s+回复/);
+            if (nm) name = nm[1];
+            // @handle：从 DB 的 users 里取（按 mention-id 匹配）
+            let handle = '';
+            const id = item.getAttribute('data-mention-id');
+            const rec = (__xMentionRows || []).find(r => String(r.id) === String(id));
+            if (rec && rec.users && rec.users[0]) handle = rec.users[0].handle || '';
+            if (!name && rec && rec.users && rec.users[0]) name = rec.users[0].name || '';
+            // 时间：DB 里的 timestamp → 2026/10/22
+            const ts = rec && rec.timestamp;
+            const dateStr = __notifDate(ts) || (txt.match(/·\s*([^·]+)$/) ? txt.match(/·\s*([^·]+)$/)[1].trim() : '');
+            // 回复目标 @xxx + 内容：从 tweet.content 解析「回复 @ll776hhhh 一百万年之期已到」
+            let target = '@ll776hhhh', content = '';
+            const tw = rec && rec.tweet && rec.tweet.content;
+            if (tw) {
+                const tm = String(tw).match(/回复\s*(@\S+)\s*([\s\S]*)/);
+                if (tm) { target = tm[1]; content = (tm[2] || '').trim(); }
+                else content = String(tw).trim();
+            }
+            if (!content) {
+                // 兜底：从原生 tweet 卡片 div 里取
+                const boxes = right.querySelectorAll(':scope > div');
+                const last = boxes[boxes.length - 1];
+                if (last) {
+                    const inner = last.querySelector('div');
+                    const t = (inner || last).textContent.trim();
+                    const tm2 = t.match(/回复\s*(@\S+)\s*([\s\S]*)/);
+                    if (tm2) { target = tm2[1]; content = (tm2[2] || '').trim(); }
+                    else content = t;
+                }
+            }
+            // 重建为推文卡片式 DOM
+            const layout = document.createElement('div');
+            layout.className = 'x-reply-layout';
+            const av = document.createElement('img');
+            av.className = 'x-reply-avatar';
+            av.src = avatar; av.alt = name || '用户';
+            const main = document.createElement('div');
+            main.className = 'x-reply-main';
+            const l1 = document.createElement('div'); l1.className = 'x-reply-l1';
+            const strong = document.createElement('strong'); strong.className = 'x-reply-name'; strong.textContent = name;
+            l1.appendChild(strong);
+            l1.insertAdjacentHTML('beforeend', __VERIFIED_SVG);
+            const vEl = l1.querySelector('.x-reply-verified');
+            if (vEl) {
+                vEl.style.setProperty('width', '15px', 'important');
+                vEl.style.setProperty('height', '15px', 'important');
+                const vp = vEl.querySelector('path');
+                if (vp) vp.style.setProperty('fill', '#1d9bf0', 'important');
+            }
+            if (handle) { const h = document.createElement('span'); h.className = 'x-reply-handle'; h.textContent = '@' + handle; l1.appendChild(h); }
+            const sep = document.createElement('span'); sep.className = 'x-reply-sep'; sep.textContent = '·'; l1.appendChild(sep);
+            const dt = document.createElement('span'); dt.className = 'x-reply-date'; dt.textContent = dateStr; l1.appendChild(dt);
+            const l2 = document.createElement('div'); l2.className = 'x-reply-l2';
+            l2.appendChild(document.createTextNode('回复 '));
+            const tg = document.createElement('span'); tg.className = 'x-reply-target'; tg.textContent = target; l2.appendChild(tg);
+            const l3 = document.createElement('div'); l3.className = 'x-reply-l3'; l3.textContent = content;
+            const acts = document.createElement('div'); acts.className = 'x-reply-actions'; acts.innerHTML = __REPLY_ACTIONS_SVG;
+            // 全局通配 CSS 会把 path 刷成蓝色、svg 高度撑到 28px，这里 inline 强制
+            acts.querySelectorAll('svg').forEach(s => {
+                s.style.setProperty('width', '18px', 'important');
+                s.style.setProperty('height', '18px', 'important');
+                s.style.setProperty('fill', '#71767b', 'important');
+                const p = s.querySelector('path');
+                if (p) p.style.setProperty('fill', '#71767b', 'important');
+            });
+            main.appendChild(l1); main.appendChild(l2); main.appendChild(l3); main.appendChild(acts);
+            layout.appendChild(av); layout.appendChild(main);
+            item.innerHTML = '';
+            item.appendChild(layout);
+            item.classList.add('x-reply-card');
+            item.dataset.xReplySkin = 'reply';
+        };
+        const __skinNotifItem = (item) => {
+            if (!item || item.dataset.xNotifSkinned) return;
+            const isStranger = item.classList.contains('stranger-message-item');
+            if (!isStranger) {
+                // 提及条：需等 DB 数据读取完成再皮肤（取 @handle / 日期）
+                if (!__xMentionsLoaded) return;
+                __skinReplyItem(item);
+                item.classList.add('x-notif-skinned'); item.dataset.xNotifSkinned = '1';
+                return;
+            }
+            // 五角星 → 四角闪光星，紫色
+            const starSvg = item.querySelector(':scope > div:first-child svg');
+            const starPath = starSvg && starSvg.querySelector('path');
+            if (starPath) starPath.setAttribute('d', __SPARKLE_PATH);
+            if (starSvg) {
+                starSvg.style.setProperty('fill', '#7856ff', 'important');
+                starSvg.style.setProperty('width', '28px', 'important');
+                starSvg.style.setProperty('height', '28px', 'important');
+            }
+            const right = item.children[1];
+            if (!right) return;
+            const img = right.querySelector(':scope > img');
+            if (img) {
+                img.style.setProperty('position', 'static', 'important');
+                img.style.setProperty('left', 'auto', 'important');
+                img.style.setProperty('top', 'auto', 'important');
+                img.style.setProperty('width', '28px', 'important');
+                img.style.setProperty('height', '28px', 'important');
+                img.style.setProperty('border-radius', '50%', 'important');
+                img.style.setProperty('object-fit', 'cover', 'important');
+                img.style.setProperty('margin', '0 0 6px 0', 'important');
+            }
+            // 收集右区文字节点（除 img）
+            const textNodes = [...right.childNodes].filter(n => n !== img);
+            if (!img || !textNodes.length) return;
+            const body = document.createElement('div');
+            body.className = 'x-notif-body';
+            textNodes.forEach(n => body.appendChild(n));
+            // 第一行文案：保留 strong（用户名），把 "In case you missed X's Message" 改为 "Recent post from X"
+            const action = body.querySelector('div');
+            if (action) {
+                action.classList.add('x-notif-action');
+                const strong = action.querySelector('strong');
+                const name = strong ? strong.textContent : '';
+                if (/In case you missed/i.test(action.textContent)) {
+                    action.textContent = 'Recent post from ';
+                    if (strong) { action.appendChild(strong); strong.textContent = name; }
+                    action.appendChild(document.createTextNode(' '));
+                    const tm = document.createElement('span');
+                    tm.className = 'x-notif-time';
+                    tm.textContent = '· ' + (__notifAgo(item.__ts) || '最近');
+                    action.appendChild(tm);
+                }
+            }
+            // 内容行
+            const divs = body.querySelectorAll(':scope > div');
+            if (divs.length > 1) divs[divs.length - 1].classList.add('x-notif-content');
+            right.appendChild(body);
+            item.classList.add('x-notif-skinned');
+            item.dataset.xNotifSkinned = '1';
+        };
+        // 异步读 mentions 数据（幂等：只补一次）
+        let __xMentionsLoadStarted = false;
+        const __loadMentionsData = async () => {
+            if (__xMentionsLoadStarted) return;
+            __xMentionsLoadStarted = true;
+            try {
+                let acc = 'main';
+                try { if (window._0x5751) acc = window._0x5751(0x2444) || 'main'; } catch (e) {}
+                const req = indexedDB.open('XSocialDB');
+                const db = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+                const row = await new Promise((res) => {
+                    const r = db.transaction('xAccountProfiles').objectStore('xAccountProfiles').get('mentions_' + acc);
+                    r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+                });
+                db.close();
+                __xMentionRows = (row && Array.isArray(row.data)) ? row.data : [];
+            } catch (e) { __xMentionRows = []; }
+            __xMentionsLoaded = true;
+        };
+        // 把「提及」列表里的回复卡片克隆到「全部」列表（幂等），关注条不克隆
+        const __syncRepliesToAll = (pg) => {
+            const allList = pg.querySelector('#notifications-all-list');
+            const menList = pg.querySelector('#notifications-mentions-list');
+            if (!allList || !menList) return;
+            const replies = [...menList.querySelectorAll('.mention-item.x-reply-card')];
+            replies.forEach((it) => {
+                const mid = it.getAttribute('data-mention-id') || '';
+                if (allList.querySelector('[data-x-clone-mention="' + mid + '"]')) return;
+                const c = it.cloneNode(true);
+                c.setAttribute('data-x-clone-mention', mid);
+                allList.appendChild(c);
+            });
+        };
+        const __skinNotifications = () => {
+            if (!__injectNotifSkinStyle()) return;
+            const pg = document.getElementById('x-notifications-page');
+            if (!pg) return;
+            __loadMentionsData();
+            // 从 db 拿时间戳，按索引对应通知条（strangerMessages_main / mentions_main）
+            __skinNotifItemsWithTs(pg);
+            pg.querySelectorAll('.stranger-message-item, .mention-item').forEach(__skinNotifItem);
+            if (__xMentionsLoaded) __syncRepliesToAll(pg);
+        };
+        // 异步读时间戳（幂等：只补一次）
+        let __notifTsLoaded = false;
+        const __skinNotifItemsWithTs = async (pg) => {
+            if (__notifTsLoaded) return;
+            const items = [...pg.querySelectorAll('.stranger-message-item')];
+            if (!items.length) return;
+            try {
+                let acc = 'main';
+                try { if (window._0x5751) acc = window._0x5751(0x2444) || 'main'; } catch (e) {}
+                // 原生 indexedDB 读，绕开 Dexie schema 版本差异
+                const req = indexedDB.open('XSocialDB');
+                const db = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+                const row = await new Promise((res, rej) => {
+                    const r = db.transaction('xAccountProfiles').objectStore('xAccountProfiles').get('strangerMessages_' + acc);
+                    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+                });
+                db.close();
+                if (row && Array.isArray(row.data)) {
+                    items.forEach((it, i) => {
+                        if (row.data[i]) {
+                            it.__ts = row.data[i].timestamp;
+                            const tm = it.querySelector('.x-notif-time');
+                            if (tm) tm.textContent = '· ' + (__notifAgo(it.__ts) || '最近');
+                        }
+                    });
+                }
+            } catch (e) { /* 读不到时间就显示「最近」 */ }
+            __notifTsLoaded = true;
+        };
+        // 轮询：通知条异步渲染，低频扫描（幂等）
+        setInterval(() => {
+            const pg = document.getElementById('x-notifications-page');
+            if (pg && pg.style.display !== 'none') __skinNotifications();
+        }, 800);
     }
 
     // 本脚本在 db.js 之后、pp.js(defer) 之前执行；db 对象在 db.js 解析时即创建

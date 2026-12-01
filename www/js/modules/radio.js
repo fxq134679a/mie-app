@@ -1230,7 +1230,6 @@
         '<button class="radio-modal-btn radio-modal-btn-cancel" id="rv-ne-qr-refresh" style="display:none;width:100%">刷新二维码</button>' +
       '</div>' +
       '<div class="rv-ne-login-divider"><span>或手动粘贴 Cookie</span></div>' +
-      '<div class="rv-ne-login-hint">电脑浏览器打开 music.163.com 登录 → 按 F12 → Application(应用) → Cookies → 复制 MUSIC_U 的值，粘贴到这里</div>' +
       '<textarea class="radio-modal-input rv-ne-cookie-input" id="rv-ne-cookie-input" placeholder="粘贴 MUSIC_U 的值（或整段 Cookie）" rows="4" autocomplete="off"></textarea>' +
       '<div class="radio-modal-actions">' +
         '<button class="radio-modal-btn radio-modal-btn-cancel" id="radio-modal-cancel">取消</button>' +
@@ -1468,8 +1467,7 @@
     html += '<div class="rv-song-list">';
 
     if (songs.length === 0) {
-      html += '<div class="rv-empty"><div class="rv-empty-icon">🎶</div><div class="rv-empty-text">歌单是空的' +
-        (isUpload ? '<br>点击右上角 ⋯ 上传音频文件' : '<br>去搜索添加歌曲吧') + '</div></div>';
+      html += '<div class="rv-empty"><div class="rv-empty-icon">🎶</div><div class="rv-empty-text">歌单是空的</div></div>';
     } else {
       for (var i = 0; i < songs.length; i++) {
         var s = songs[i];
@@ -1631,7 +1629,7 @@
     });
 
     if (!html) {
-      html = '<div class="rv-me-empty">还没有歌单，去首页找歌吧</div>';
+      html = '<div class="rv-me-empty">还没有歌单</div>';
     }
 
     container.innerHTML = html;
@@ -3516,7 +3514,7 @@
 
     if (creators.length === 0) {
       var html = '<div class="radio-modal-title">选择一起听的好友</div>' +
-        '<div style="padding:20px 0;text-align:center;color:#8e8e93;font-size:14px;">还没有创建角色<br>先去微信里添加好友吧</div>' +
+        '<div style="padding:20px 0;text-align:center;color:#8e8e93;font-size:14px;">还没有创建角色</div>' +
         '<div style="margin-top:8px;">' +
           '<button class="radio-modal-btn radio-modal-btn-cancel" id="radio-modal-cancel" style="width:100%">取消</button>' +
         '</div>';

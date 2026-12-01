@@ -335,7 +335,6 @@ function renderContactList() {
                     </svg>
                 </div>
                 <div class="friends-empty-title">还没有好友</div>
-                <div class="friends-empty-hint">在聊天页点右上角的 + 创建第一个角色吧</div>
             </div>`;
         return;
     }
