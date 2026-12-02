@@ -300,10 +300,10 @@ function importStatusBarPreset(e) {
     reader.onload = async (event) => {
         try {
             const imported = JSON.parse(event.target.result);
-            // 简单校验结构
-            if (imported.name && imported.regexPattern !== undefined) {
-                // 可能是单个对象，也可能是数组（如果是批量导出的话，虽然目前只做了单个导出，但兼容一下数组更好）
-                const presetsToAdd = Array.isArray(imported) ? imported : [imported];
+            // 兼容单个对象和批量数组
+            const presetsToAdd = Array.isArray(imported) ? imported : [imported];
+            // 简单校验结构（数组则逐项校验）
+            if (presetsToAdd.length && presetsToAdd.every(p => p.name && p.regexPattern !== undefined)) {
                 
                 if (!db.statusBarPresets) db.statusBarPresets = [];
 
