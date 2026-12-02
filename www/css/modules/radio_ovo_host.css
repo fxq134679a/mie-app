@@ -1,0 +1,454 @@
+/* ============================================================
+   OVO 音乐仿网易云 — MIE 宿主基础层
+   设计稿（radio_ovo.css）只负责"好看"，它不写任何 App 级几何：
+   宽高、滚动容器、浮层定位、播放页容器全部由本文件提供。
+   必须在 radio_ovo.css 之前引入，让主题规则覆盖同名属性。
+   ============================================================ */
+
+/* 1. 舞台：设计稿按 360px 逐像素绘制（首页/搜索是真实 DOM，"我的"/歌单页
+      是 360px 宽的绝对定位 SVG 贴画）。整屏铺满的正确做法是把 360px 设计稿
+      等比放大到实际屏宽：--ovo-scale 由 radio_ovo.js 按 #radio-screen 宽度写入。
+      transform 同时让主题里 position:fixed 的贴画收进舞台并一起缩放。 */
+#radio-screen.rv-skin-ovo {
+  background: var(--ovo-page-bg, #121212);
+  overflow: hidden;
+}
+#radio-screen.rv-skin-ovo > .radio-root {
+  display: none; /* 旧皮肤整体让位；进"设置"时临时恢复 */
+}
+#radio-screen.rv-skin-ovo.rv-show-settings > .radio-root {
+  display: flex;
+}
+#radio-screen.rv-skin-ovo.rv-show-settings > .ovo-stage {
+  display: none;
+}
+
+.ovo-stage {
+  position: relative;
+  width: 360px;
+  height: calc(100% / var(--ovo-scale, 1));
+  margin: 0;
+  transform: scale(var(--ovo-scale, 1));
+  transform-origin: top left;
+  color: var(--music-ink);
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.ovo-stage,
+.ovo-stage *,
+.ovo-stage *::before,
+.ovo-stage *::after {
+  box-sizing: border-box;
+}
+.ovo-stage [hidden] {
+  display: none !important;
+}
+
+/* 2. 颜色变量：主题只在播放页/弹窗/深色里定义了 ink 与 bg，
+      首页/搜索/我的页在浅色模式下读的是宿主变量，缺了会变透明色。
+      data-theme 挂在 #radio-screen 上（主题自己就是这么选的） */
+#radio-screen.rv-skin-ovo {
+  --music-bg: #f4f5f7;
+  --music-ink: #191a1e;
+  --music-muted: rgba(25, 26, 30, 0.58);
+  --music-soft: #ffffff;
+}
+#radio-screen.rv-skin-ovo[data-theme="dark"] {
+  --music-bg: #0e0e16;
+  --music-ink: #ffffff;
+  --music-muted: rgba(255, 255, 255, 0.66);
+  --music-soft: #1b1b24;
+}
+
+/* 3. 主框架 */
+.ovo-stage .music-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--music-bg);
+}
+.ovo-stage .sp-content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.ovo-stage .sp-content::-webkit-scrollbar {
+  display: none;
+}
+.ovo-stage .sp-header {
+  flex: none;
+  padding: 0 16px;
+  color: var(--music-ink);
+}
+.ovo-stage .sp-dock {
+  position: relative;
+  flex: none;
+  z-index: 6;
+}
+
+/* 4. 小播放条：主题给了高度/边距/背景，排列方式由宿主给 */
+.ovo-stage .sp-mini {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 22px;
+  overflow: hidden;
+  color: var(--music-ink);
+}
+
+/* 5. 播放页：主题只用 :has() 探测它，从不布局它 */
+.ovo-stage #music-player {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--music-player-bg, #121212);
+  color: var(--music-ink);
+  overscroll-behavior: contain;
+}
+.ovo-stage .sp-player-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 35px;
+  padding: 0 14px;
+}
+/* 歌词态：歌词区自己是滚动视口（主题的上下渐隐遮罩以此为前提） */
+.ovo-stage .sp-player:has(.music-lyrics) {
+  overflow: hidden;
+}
+.ovo-stage .music-lyrics {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.ovo-stage .music-lyrics::-webkit-scrollbar {
+  display: none;
+}
+
+/* 5b. 播放页内部各行：主题只画装饰，从不写 display，排列归宿主 */
+.ovo-stage .sp-song-title {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 0 4px;
+}
+.ovo-stage .sp-progress {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+}
+.ovo-stage .sp-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.ovo-stage .sp-player-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.ovo-stage .sp-player-controls > * {
+  flex: none;
+}
+.ovo-stage .music-lyrics-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+.ovo-stage .sp-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* 播放页全屏模糊封面底图：主题只写 scale/blur，位置和尺寸归宿主
+   （mini 在 dock 里，dock 的 z-index 低于播放页，正好垫在渐变背景下面） */
+#radio-screen.rv-skin-ovo:has(#music-player:not([hidden])) .ovo-stage .sp-mini-song {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+/* .sp-mini 的 overflow:hidden 会把这张 fixed 底图裁回进度条高度，播放页态要放行 */
+#radio-screen.rv-skin-ovo:has(#music-player:not([hidden])) .ovo-stage .sp-mini {
+  overflow: visible;
+}
+
+/* 6. 底部弹窗（更多 / 播放队列）：主题只管内部，外壳由宿主定位 */
+.ovo-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.5);
+  animation: ovoMaskIn 0.22s ease both;
+}
+.ovo-stage .sp-sheet {
+  position: relative;
+  width: 100%;
+  max-height: 86%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: 22px 22px 0 0;
+  background: #1c1c1e;
+  color: #f2f2f2;
+  padding: 0 0 max(25px, env(safe-area-inset-bottom));
+  animation: ovoSheetIn 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.ovo-stage .sp-sheet::-webkit-scrollbar {
+  display: none;
+}
+.ovo-stage .sp-handle {
+  width: 100%;
+  height: 26px;
+}
+.ovo-stage .sp-sheet-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 16px;
+}
+.ovo-stage .sp-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 49px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+@keyframes ovoMaskIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ovoSheetIn {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* 7. 歌曲行：首页/搜索/队列/歌单各自覆盖，这里给未覆盖时的兜底 */
+.ovo-stage .sp-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 16px;
+  color: var(--music-ink);
+}
+.ovo-stage .sp-track > img {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 4px;
+  object-fit: cover;
+  background: rgba(128, 128, 128, 0.2);
+}
+.ovo-stage .sp-track-name {
+  flex: 1;
+  min-width: 0;
+}
+.ovo-stage .sp-track-name strong,
+.ovo-stage .sp-quick strong,
+.ovo-stage .sp-album strong,
+.ovo-stage .sp-library-row strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.ovo-stage .sp-track-name small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--music-muted);
+  font-size: 11.5px;
+}
+
+/* 8. 通用按钮重置（主题里所有 .sp-icon 都靠伪元素画图标） */.ovo-stage button {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ovo-stage svg {
+  display: block;
+  /* 皮肤里的 svg 都只是占位（图标全部由主题的伪元素画），
+     不给尺寸的话浏览器会按 300x150 撑爆按钮；主题自己的尺寸优先级更高 */
+  width: 0;
+  height: 0;
+}
+.ovo-stage img {
+  display: block;
+}
+
+/* 9. 主题用 gap / flex:1 却从不声明 display 的行 —— 排列方式由宿主补齐 */
+.ovo-stage .sp-searchbox {
+  display: flex;
+  align-items: center;
+}
+.ovo-stage .sp-searchbox input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  padding: 0;
+  color: inherit;
+}
+.ovo-stage .sp-pills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ovo-stage .sp-pills::-webkit-scrollbar {
+  display: none;
+}
+.ovo-stage .sp-library-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ovo-stage .music-result-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ovo-stage .sp-source,
+.ovo-stage .sp-search-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ovo-stage .sp-liked-art,
+.ovo-stage .music-local-art,
+.ovo-stage .music-recent-art {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.ovo-stage .sp-liked-art > svg,
+.ovo-stage .music-local-art > svg,
+.ovo-stage .music-recent-art > svg {
+  width: 100%;
+  height: 100%;
+}
+.ovo-stage .sp-track > .sp-liked-art,
+.ovo-stage .sp-track > .music-local-art,
+.ovo-stage .sp-track > .music-recent-art,
+.ovo-stage .sp-library-row > .sp-liked-art,
+.ovo-stage .sp-library-row > .music-local-art,
+.ovo-stage .sp-library-row > .music-recent-art {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.18);
+}
+.ovo-stage .sp-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* I8 歌单页顶栏: 主题只画了返回箭头，真正的点击区是 .sp-playlist-top 里原来那个按钮，
+   位置得宿主给（fixed 相对 .ovo-stage，和装饰一样固定不动） */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top > .sp-icon {
+  position: fixed;
+  z-index: 5;
+  left: 6px;
+  top: var(--hpt);
+  width: 40px;
+  height: 35px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+}
+
+/* ============================================================
+   E3.2 搜索分类行 —— 主题把 .sp-search-source 画成纯装饰轨道
+   （综合恒选中、子元素 display:none!important）。这里用更高优先级
+   把真按钮显示出来接管点击，并关掉主题的静态贴画。
+   选择器多带一个 .ovo-stage 祖先 + .ovo-cat 类，压过主题的 !important。
+   ============================================================ */
+#radio-screen .ovo-stage .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source::before,
+#radio-screen .ovo-stage .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source::after {
+  display: none !important;
+}
+#radio-screen .ovo-stage .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source {
+  white-space: nowrap;
+  padding: 0 14px;
+  font-size: 0;
+}
+#radio-screen .ovo-stage .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source > .ovo-cat {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  height: 32px;
+  padding: 0 10px;
+  margin: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 32px;
+  color: color-mix(in srgb, var(--music-ink) 55%, transparent);
+  white-space: nowrap;
+}
+#radio-screen .ovo-stage .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source > .ovo-cat.on {
+  color: var(--music-ink);
+  font-weight: 600;
+}
+#radio-screen .ovo-stage .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source > .ovo-cat.on::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: #ff3b3b;
+}

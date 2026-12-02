@@ -142,37 +142,37 @@ body.a-mode #toast-notification.notif-custom:not(.simple) .ios-notification-bann
 
     function saveNotificationCssPreset() {
         const ta = document.getElementById('notif-css-editor');
-        const nameEl = document.getElementById('notif-css-name');
         const css = ta ? ta.value.trim() : '';
-        const name = nameEl ? nameEl.value.trim() : '';
         if (!css) return showToast('CSS 内容为空，无法保存');
-        if (!name) return showToast('请输入预设名称');
-        const presets = getPresets();
-        const idx = presets.findIndex(p => p.name === name);
-        if (idx >= 0) presets[idx].css = css;
-        else presets.push({ name, css });
-        db.notificationCssPresets = presets;
-        applyNotificationCss(css, true);
-        populateNotificationCssPresetSelect();
-        showToast('通知栏预设已保存');
+        openGlassNameModal({
+            title: '保存通知栏预设',
+            hint: '起个名字，同名预设会被覆盖',
+            placeholder: '预设名称',
+            onConfirm: (name) => {
+                const presets = getPresets();
+                const idx = presets.findIndex(p => p.name === name);
+                if (idx >= 0) presets[idx].css = css;
+                else presets.push({ name, css });
+                db.notificationCssPresets = presets;
+                applyNotificationCss(css, true);
+                populateNotificationCssPresetSelect();
+                showToast('通知栏预设已保存');
+            }
+        });
     }
 
     function loadNotificationCssPreset(name) {
         const preset = getPresets().find(p => p.name === name);
         if (!preset) return showToast('请选择或输入一个预设');
         const ta = document.getElementById('notif-css-editor');
-        const nameEl = document.getElementById('notif-css-name');
         if (ta) ta.value = preset.css || '';
-        if (nameEl) nameEl.value = preset.name;
         applyNotificationCss(preset.css || '', true);
         showToast('通知栏样式已应用');
     }
 
     function resetNotificationCss() {
         const ta = document.getElementById('notif-css-editor');
-        const nameEl = document.getElementById('notif-css-name');
         if (ta) ta.value = '';
-        if (nameEl) nameEl.value = '';
         applyNotificationCss('', true);
         showToast('通知栏已恢复默认');
     }
@@ -183,11 +183,7 @@ body.a-mode #toast-notification.notif-custom:not(.simple) .ios-notification-bann
         reader.onload = () => {
             const text = String(reader.result || '');
             const ta = document.getElementById('notif-css-editor');
-            const nameEl = document.getElementById('notif-css-name');
             if (ta) ta.value = text;
-            if (nameEl && !nameEl.value.trim()) {
-                nameEl.value = file.name.replace(/\.(txt|css)$/i, '');
-            }
             applyNotificationCss(text, true);
             const input = document.getElementById('notif-css-file');
             if (input) input.value = '';

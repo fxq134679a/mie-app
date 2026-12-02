@@ -1,0 +1,3963 @@
+/* ============================================================
+   OVO音乐仿网易云by包子 — 结构对齐重建版
+   来源: D:\A\html\OVO音乐仿网易云by包子.docx（禁止二改二传，此处仅作原样挂载）
+   自动生成: _test/ovo_music/build_css.js
+   改动: #music-screen -> #radio-screen (568 处)，其余规则未改
+   ============================================================ */
+
+/* ============================================================
+   OVO音乐仿网易云by包子
+   禁止二改二传
+   播放页背景图、搜索前的大卡片背景图在代码最底下可删改，其余都在顶栏能找到
+   粘贴位置: 美化设置 > 全局 CSS 美化与拓展
+
+   目录
+   0 统一设置 (名字 头像 弹窗高度)
+   B 播放页
+   C 更多弹窗
+   D 首页
+   E 搜索页
+   F 小播放条 底栏
+   G 播放队列面板
+   H 我的页
+   I 歌单页
+   ============================================================ */
+
+
+/* ============================================================
+   0 统一设置 (名字 头像 弹窗高度 只在这里改一次 其他地方都会跟着变)
+   ============================================================ */
+#radio-screen {
+  --user-name: "baoziiii";   /* 昵称: 我的页的大名字 和 歌单页标题下面的创建者名字 */
+  --user-avatar: url("https://img.baibai.cv/f/nEo5ip/IMG_20261114_201516.jpg");   /* 头像: 我的页头像 歌单页创建者小头像 更多弹窗里 一起听 左边的头像 */
+  --sheet-h: 66dvh;                    /* 更多弹窗 和 播放队列面板 的高度 两个共用 想再矮一点就改小 */
+}
+
+
+/* ============================================================
+   B 播放页
+   ============================================================ */
+
+/* B1 全局变量 (所有可调参数都在这里) */
+#radio-screen {
+  /* 图标 (顶栏 首页 搜索页 播放页共用) */
+  --ico-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5.5H21M3 12H21M3 18.5H21' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --ico-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='10.5' cy='10.5' r='7' fill='none' stroke='black' stroke-width='2.2'/%3E%3Cpath d='M15.8 15.8L21 21' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --ico-queue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 3.2l5 3.1-5 3.1z' fill='black' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M11.5 6.3H21M3 12.2H21M3 17.5H21' stroke='black' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+  --ico-pause: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='4.2' y='3.5' width='5' height='17' rx='2' fill='black'/%3E%3Crect x='14.8' y='3.5' width='5' height='17' rx='2' fill='black'/%3E%3C/svg%3E");
+  --ico-tri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3.6L19.8 12 6 20.4Z' fill='black' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 4.5L16 12 8.5 19.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.1L6.2 12L15 19.9' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-clear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='24' height='24' fill='white'/%3E%3Cpath d='M8.3 8.3L15.7 15.7M15.7 8.3L8.3 15.7' stroke='black' stroke-width='2.1' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Ccircle cx='12' cy='12' r='12' mask='url(%23m)'/%3E%3C/svg%3E");
+  --eq-w: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23fff'%3E%3Crect x='3' y='8' width='4.2' height='13' rx='2.1'%3E%3Canimate attributeName='height' values='8;18;6;13;8' dur='0.95s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='13;3;15;8;13' dur='0.95s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='9.9' y='5' width='4.2' height='16' rx='2.1'%3E%3Canimate attributeName='height' values='16;7;15;9;16' dur='1.1s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='5;14;6;12;5' dur='1.1s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='16.8' y='16' width='4.2' height='5' rx='2.1'%3E%3Canimate attributeName='height' values='5;11;18;6;5' dur='0.8s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='16;10;3;15;16' dur='0.8s' repeatCount='indefinite'/%3E%3C/rect%3E%3C/g%3E%3C/svg%3E");
+  --eq-g: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23c4c4c4'%3E%3Crect x='3' y='8' width='4.2' height='13' rx='2.1'%3E%3Canimate attributeName='height' values='8;18;6;13;8' dur='0.95s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='13;3;15;8;13' dur='0.95s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='9.9' y='5' width='4.2' height='16' rx='2.1'%3E%3Canimate attributeName='height' values='16;7;15;9;16' dur='1.1s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='5;14;6;12;5' dur='1.1s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='16.8' y='16' width='4.2' height='5' rx='2.1'%3E%3Canimate attributeName='height' values='5;11;18;6;5' dur='0.8s' repeatCount='indefinite'/%3E%3Canimate attributeName='y' values='16;10;3;15;16' dur='0.8s' repeatCount='indefinite'/%3E%3C/rect%3E%3C/g%3E%3C/svg%3E");
+
+  /* 首页 搜索页 公共 */
+  /* --search-banner: url("https://img.baibai.cv/f/n3BPTp/IMG_20261111_205518.jpg") center / cover no-repeat; */
+  --search-banner: linear-gradient(135deg, #0d6177, #073c4f);   /* 搜索页大卡片 想换图就用上面那行 */
+  --hpt: max(46px, env(safe-area-inset-top));                    /* 顶栏文字的高度 和播放页一致 */
+  --tab-dim: color-mix(in srgb, var(--music-ink) 45%, transparent);
+  --tab-gap: 17px;                                               /* 顶栏 音乐 播客 之间的间距 */
+}
+#radio-screen[data-theme="dark"] .music-app:has(.sp-nav) {
+  --music-bg: #0e0e16;     /* 网易云偏蓝黑的背景 */
+}
+
+/* B2 播放页本体 + 所有可调参数 */
+#radio-screen .music-app .sp-header {
+  padding-top: max(34px, env(safe-area-inset-top));
+}
+#radio-screen .music-app .sp-player {
+  --pt: max(46px, env(safe-area-inset-top));
+  --art-top: 102px;
+  --art-size: 296px;
+  --disc-scale: 0.9;                              /* 黑盘整体大小 */
+  --lyrics-tools-top: 40px;
+  --art-min-gap: 6px;                             /* 唱片和歌名之间最少留多少 (屏幕矮时才会用到) */
+
+  /* 外圈光环 */
+  --ring-scale: 0.97;                             /* 外圈光环大小比例 */
+  --ring-color: rgba(255, 255, 255, 0.02);        /* 半透明白带的颜色 */
+  --ring-border-color: rgba(255, 255, 255, 0.06); /* 最外侧细边的颜色 */
+  --ring-border-width: 0.8px;                     /* 细边的粗细 */
+
+  /* 颜色 */
+  --music-ink: #ffffff;
+  --music-muted: rgba(255, 255, 255, .66);
+  --music-bg: #121212;
+  --music-player-bg:
+    linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .4)),
+    linear-gradient(rgba(0, 0, 0, .2), rgba(0, 0, 0, .7));
+  --ctl: rgba(255, 255, 255, .66);                /* 控制键灰白色 */
+  --icon-grey: #b4b7ba;                           /* 图标灰色 */
+  --like-red: #ef4f45;                            /* 点赞后的红色 */
+  --tab-grey: rgba(255, 255, 255, .5);
+  --tab-active: #e9ebed;
+
+  /* 间距 */
+  --ctl-gap: 17px;                                /* 时间到控制键的距离 */
+  --like-count: "400w+";                          /* 点赞数字 想去掉就写 "" */
+  --comment-count: "4w+";                         /* 评论数字 想去掉就写 "" */
+  --title-h: 55px;                                /* 歌名加歌手这一块的高度 更多按钮对不齐时微调 */
+  --title-shift: 39px;                            /* 歌名整体往下挪多少 */
+  --nav-up: 16px;                                 /* 底部 首页 搜索 关注 我的 整行往上提多少 */
+  --more-fix: 0px;                                /* 歌名行所有点击区的上下微调 正数往上 */
+  --title-center: calc(max(20px, env(safe-area-inset-bottom)) + 53px + 98px + 16px + 31px + var(--title-h) / 2 + var(--more-fix));
+  --deco-col: 1;                                  /* 首页 所在列 */
+  --col-phone: 2;                                 /* 原耳机按钮 所在列 (文字 搜索) */
+  --col-timer: 3;                                 /* 原定时按钮 所在列 (文字 关注) */
+  --col-list: 4;                                  /* 原列表按钮 所在列 (文字 我的) */
+
+  /* 进度条 */
+  --chorus: 18%;                                  /* 进度条副歌点的位置 */
+  --chorus-size: 2.6px;                           /* 副歌点半径 */
+
+  /* 歌词 */
+  --lrc-size: 14px;                               /* 非当前行歌词字号 */
+  --lrc-cur-size: 18px;                           /* 当前行歌词字号 */
+  --lrc-dim: rgba(255, 255, 255, .38);            /* 非当前行颜色 */
+  --lrc-cur: rgba(255, 255, 255, .96);            /* 当前行颜色 */
+  --lrc-gap: 6px;                                 /* 行与行之间的上下间距 */
+
+  /* 图标 */
+  --ico-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.2 4.6L19.4 12 7.2 19.4Z' fill='black' stroke='black' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-pause: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='4.9' y='4.1' width='4.5' height='15.8' rx='1.8' fill='black'/%3E%3Crect x='14.6' y='4.1' width='4.5' height='15.8' rx='1.8' fill='black'/%3E%3C/svg%3E");
+  --ico-prev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3.5' y='3' width='3.2' height='18' rx='1.4' fill='black'/%3E%3Cpath d='M20.4 3.9V20.1L9.2 12Z' fill='black' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-heart-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='119 214 175 168'%3E%3Cpath d='M222 240L213 233C206 229 194 224 180 223C152 222 128 244 129 276C130 318 176 350 206 373C240 352 281 322 283 289' fill='none' stroke='black' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-heart-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='119 214 175 168'%3E%3Cpath d='M206 373C176 350 130 318 129 276C128 244 152 222 180 223C194 224 206 229 213 233L222 240A52 52 0 0 0 283 289C281 322 240 352 206 373Z' fill='black' stroke='black' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ico-comment: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='519 214 162 167'%3E%3Cg fill='none' stroke='black' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M612 227C560 225 528 255 528 297C528 322 534 345 530 362Q529 371 539 372C575 376 600 374 625 365C655 352 672 325 673 293'/%3E%3Cpath d='M571 284H604M570 315H629'/%3E%3C/g%3E%3C/svg%3E");
+  --ico-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='927 226 24 142'%3E%3Cg fill='black'%3E%3Ccircle cx='939' cy='240' r='11'/%3E%3Ccircle cx='939' cy='302' r='11'/%3E%3Ccircle cx='939' cy='356' r='11'/%3E%3C/g%3E%3C/svg%3E");
+  --ico-circle-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9.1' fill='none' stroke='black' stroke-width='1.25'/%3E%3Ccircle cx='5.1' cy='10' r='1.5'/%3E%3Ccircle cx='10' cy='10' r='1.5'/%3E%3Ccircle cx='14.9' cy='10' r='1.5'/%3E%3C/svg%3E");
+  --ico-mic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 28'%3E%3Cg fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='8'/%3E%3Cpath d='M3 13.9L17.5 7.2'/%3E%3Cpath d='M12.6 17.7L15.4 24.1A2.1 2.1 0 0 0 19.1 22.1L15.2 16.3'/%3E%3Cpath d='M18.3 24.9L19.1 26.6'/%3E%3C/g%3E%3C/svg%3E");
+
+  color: #ffffff;
+  padding-top: var(--pt);
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+#radio-screen .music-app .sp-player::-webkit-scrollbar {
+  display: none;
+}
+
+/* B3 封面改成圆形 (唱片中心) */
+#radio-screen .music-app .sp-player .sp-player-art {
+  width: calc(var(--art-size) * 0.633 * var(--disc-scale));
+  max-width: none;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #050505;
+  margin: calc(var(--art-top) + var(--art-size) * 0.1835 * var(--disc-scale) + var(--art-size) * (1 - var(--disc-scale)) / 2) auto calc(var(--art-size) * 0.1835 * var(--disc-scale) + var(--art-size) * (1 - var(--disc-scale)) / 2 + var(--art-min-gap));
+}
+#radio-screen .music-app .music-lyrics-tools {
+  margin-top: var(--lyrics-tools-top);
+  position: relative;
+  z-index: 5;
+}
+#radio-screen .music-app .music-lyrics {
+  cursor: pointer;
+}
+
+/* B4 外圈光环层 (黑盘底下) */
+#radio-screen .music-app .sp-player:not(:has(.music-lyrics)) .sp-player-top::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  pointer-events: none;
+  left: calc(50% - var(--art-size) * var(--ring-scale) / 2);
+  top: calc(var(--pt) + 35px + var(--art-top) + var(--art-size) * (1 - var(--ring-scale)) / 2);
+  width: calc(var(--art-size) * var(--ring-scale));
+  height: calc(var(--art-size) * var(--ring-scale));
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, transparent calc(100% - var(--ring-border-width)), var(--ring-border-color) calc(100% - var(--ring-border-width)) 100%),
+    var(--ring-color);
+}
+
+/* B5 黑胶唱片本体 */
+#radio-screen .music-app .sp-player:not(:has(.music-lyrics))::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: calc(50% - var(--art-size) * var(--disc-scale) / 2);
+  top: calc(var(--pt) + 35px + var(--art-top) + var(--art-size) * (1 - var(--disc-scale)) / 2);
+  width: calc(var(--art-size) * var(--disc-scale));
+  height: calc(var(--art-size) * var(--disc-scale));
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, transparent 62.5%, #000 63.3%, transparent 67%),
+    radial-gradient(closest-side, transparent 0 70%, rgba(0,0,0,.6) 70% 70.7%, transparent 70.7% 78.4%, rgba(0,0,0,.6) 78.4% 79.1%, transparent 79.1% 85.6%, rgba(0,0,0,.6) 85.6% 86.3%, transparent 86.3%),
+    repeating-radial-gradient(closest-side, rgba(255,255,255,.075) 0 .5px, transparent .5px 2.8px),
+    #020202;
+}
+
+/* B6 唱片上的高光 */
+#radio-screen .music-app .sp-player:not(:has(.music-lyrics)) .sp-player-top::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  left: calc(50% - var(--art-size) * var(--disc-scale) / 2);
+  top: calc(var(--pt) + 35px + var(--art-top) + var(--art-size) * (1 - var(--disc-scale)) / 2);
+  width: calc(var(--art-size) * var(--disc-scale));
+  height: calc(var(--art-size) * var(--disc-scale));
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255,255,255,0.190) 0deg, rgba(255,255,255,0.177) 15deg, rgba(255,255,255,0.143) 30deg, rgba(255,255,255,0.095) 45deg, rgba(255,255,255,0.048) 60deg, rgba(255,255,255,0.013) 75deg, rgba(255,255,255,0.000) 90deg, rgba(255,255,255,0.013) 105deg, rgba(255,255,255,0.047) 120deg, rgba(255,255,255,0.095) 135deg, rgba(255,255,255,0.143) 150deg, rgba(255,255,255,0.177) 165deg, rgba(255,255,255,0.190) 180deg, rgba(255,255,255,0.177) 195deg, rgba(255,255,255,0.142) 210deg, rgba(255,255,255,0.095) 225deg, rgba(255,255,255,0.048) 240deg, rgba(255,255,255,0.013) 255deg, rgba(255,255,255,0.000) 270deg, rgba(255,255,255,0.013) 285deg, rgba(255,255,255,0.048) 300deg, rgba(255,255,255,0.095) 315deg, rgba(255,255,255,0.142) 330deg, rgba(255,255,255,0.177) 345deg, rgba(255,255,255,0.190) 360deg);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 62.8%, #000 64%, #000 99.5%, transparent 100%);
+  mask-image: radial-gradient(closest-side, transparent 62.8%, #000 64%, #000 99.5%, transparent 100%);
+}
+
+/* B7 唱臂 */
+#radio-screen .music-app .sp-player:not(:has(.music-lyrics))::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  left: calc(50% - var(--art-size) * var(--disc-scale) / 2 + var(--art-size) * var(--disc-scale) * 0.4434);
+  top: calc(var(--pt) + 35px + var(--art-top) + var(--art-size) * (1 - var(--disc-scale)) / 2 - var(--art-size) * var(--disc-scale) * 0.2647);
+  width: calc(var(--art-size) * var(--disc-scale) * 0.5034);
+  height: calc(var(--art-size) * var(--disc-scale) * 0.379);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='490 320 445 335'%3E%3Cdefs%3E%3CradialGradient id='d' cx='.4' cy='.35' r='.8'%3E%3Cstop offset='0' stop-color='%23f2f2f2'/%3E%3Cstop offset='1' stop-color='%23d4d4d4'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M 548 376 C 551.8 381.7 565.8 402.7 571 410 C 576.2 417.3 575.8 415.8 579 420 C 582.2 424.2 586.2 430.0 590 435 C 593.8 440.0 597.8 445.0 602 450 C 606.2 455.0 610.8 460.0 615 465 C 619.2 470.0 622.8 475.0 627 480 C 631.2 485.0 635.7 490.0 640 495 C 644.3 500.0 648.3 505.0 653 510 C 657.7 515.0 662.8 520.0 668 525 C 673.2 530.0 678.8 535.8 684 540 C 689.2 544.2 693.0 546.7 699 550 C 705.0 553.3 712.2 556.7 720 560 C 727.8 563.3 736.7 566.7 746 570 C 755.3 573.3 765.0 576.5 776 580 C 787.0 583.5 806.0 589.2 812 591' fill='none' stroke='%23fff' stroke-width='16' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='540' cy='366' r='23.5' fill='%23fff'/%3E%3Ccircle cx='540' cy='366' r='9' fill='url(%23d)'/%3E%3Cg transform='rotate(14 807.5 591)'%3E%3Crect x='798' y='585.5' width='19' height='11' rx='5.5' fill='%23fff'/%3E%3C/g%3E%3Cg transform='rotate(11.7 847.6 601.3)'%3E%3Crect x='816.6' y='589' width='62' height='24.5' rx='8' fill='%23fff'/%3E%3Crect x='851' y='590.5' width='26' height='21.5' fill='%23fff'/%3E%3C/g%3E%3Cg transform='rotate(16.5 898.7 615.6)'%3E%3Crect x='877.2' y='596.8' width='43' height='37.6' rx='9' fill='%23fff'/%3E%3Cpath d='M 886 606.5 L 912 606.5 M 886 625 L 912 625' stroke='%23d4d4d4' stroke-width='3.6' stroke-linecap='round' fill='none'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  transform-origin: 11.24% 13.73%;
+  animation: sp-arm-up 0.8s ease both;
+}
+
+/* B8 点击区域 (点唱片切歌词) */
+#radio-screen .music-app .sp-lyrics-card {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--pt) + 35px + var(--art-top));
+  width: var(--art-size);
+  height: var(--art-size);
+  border-radius: 50%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  opacity: 0;
+  z-index: 4;
+}
+#radio-screen .music-app .sp-lyrics-card button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* 歌词页点击区 */
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-lyrics-card {
+  left: 24px;
+  right: 24px;
+  transform: none;
+  width: auto;
+  border-radius: 0;
+  top: calc(var(--pt) + 35px + var(--lyrics-tools-top) + 50px);
+  height: 190px;
+}
+
+/* B9 动画 */
+@keyframes sp-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes sp-arm-down { from { transform: rotate(0deg); } to { transform: rotate(24deg); } }
+@keyframes sp-arm-up { from { transform: rotate(24deg); } to { transform: rotate(0deg); } }
+@keyframes sp-icon-in { from { opacity: 0; } to { opacity: 1; } }
+#radio-screen .music-app .sp-player:has(.sp-play[aria-label="暂停"]) .sp-player-art,
+#radio-screen .music-app .sp-player:has(.sp-play[aria-label="暂停"]):not(:has(.music-lyrics))::before,
+#radio-screen .music-app .sp-player:has(.sp-play[aria-label="暂停"]):not(:has(.music-lyrics)) .sp-player-top::before {
+  animation: sp-spin 18s linear infinite;
+}
+#radio-screen .music-app .sp-player:has(.sp-play[aria-label="暂停"]):not(:has(.music-lyrics))::after {
+  animation: sp-arm-down 0.8s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  #radio-screen .music-app .sp-player .sp-player-art,
+  #radio-screen .music-app .sp-player::before,
+  #radio-screen .music-app .sp-player::after,
+  #radio-screen .music-app .sp-player .sp-player-top::before { animation: none !important; }
+}
+
+/* B10 播放页背景 (用封面放大模糊) */
+#radio-screen:has(#music-player:not([hidden])) .sp-dock {
+  z-index: 5;
+  background: transparent;
+  padding: 0;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-dock > .sp-nav {
+  visibility: hidden;
+}
+#radio-screen:has(#music-player:not([hidden])) #music-mini {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  margin: 0;
+}
+#radio-screen:has(#music-player:not([hidden])) #music-mini > *:not(.sp-mini-song) {
+  display: none;
+}
+#radio-screen:has(#music-player:not([hidden])) #music-mini .sp-mini-song {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  pointer-events: none;
+  padding: 0;
+  gap: 0;
+}
+#radio-screen:has(#music-player:not([hidden])) #music-mini .sp-mini-song > span {
+  display: none;
+}
+#radio-screen:has(#music-player:not([hidden])) #music-mini .sp-mini-song img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 0;
+  object-fit: cover;
+  transform: scale(6);
+  filter: blur(60px) saturate(1.4);
+}
+
+/* B11 控制行 (顺序 随机 上一首 播放 下一首 循环) */
+#radio-screen .music-app .sp-player .sp-player-controls {
+  margin: var(--ctl-gap) 0 9px;
+  align-items: center;
+}
+/* 随机 与 循环: 看不见但位置和点击都保留 */
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:first-child,
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:last-child {
+  opacity: 0;
+}
+/* 上一首 下一首 */
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:nth-child(2),
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:nth-child(4) {
+  width: 56px;
+  height: 56px;
+  color: var(--ctl);
+}
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:nth-child(2) > svg,
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:nth-child(4) > svg {
+  display: none;
+}
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:nth-child(2)::before,
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:nth-child(4)::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  background: var(--ctl);
+  -webkit-mask: var(--ico-prev) center / contain no-repeat;
+  mask: var(--ico-prev) center / contain no-repeat;
+}
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-icon:nth-child(4)::before {
+  transform: scaleX(-1);
+}
+/* 播放 暂停: 去掉白圆 只留灰色图形 */
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-play {
+  width: 72px;
+  height: 72px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ctl);
+}
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-play > svg {
+  display: none;
+}
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-play::before {
+  content: "";
+  width: 46px;
+  height: 46px;
+  background: var(--ctl);
+  -webkit-mask: var(--ico-play) center / contain no-repeat;
+  mask: var(--ico-play) center / contain no-repeat;
+}
+#radio-screen .music-app .sp-player .sp-player-controls > .sp-play[aria-label="暂停"]::before {
+  -webkit-mask: var(--ico-pause) center / contain no-repeat;
+  mask: var(--ico-pause) center / contain no-repeat;
+}
+
+/* B12 进度条: 细线 小白点 副歌点 已播放部分纯白 */
+/*     做法: 白点自带一道向左延伸的白色影子 再用 clip-path 裁成 2px 细线 不需要 JS */
+#radio-screen .music-app .sp-player .sp-progress {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  margin: 9px 0 -2px;
+  padding: 0;
+  overflow: hidden;   /* 把向左延伸的白线限制在进度条范围内 */
+  background:
+    radial-gradient(circle var(--chorus-size) at var(--chorus) 50%, #fff 0, #fff calc(var(--chorus-size) - .6px), transparent var(--chorus-size))
+    no-repeat;
+}
+#radio-screen .music-app .sp-player .sp-progress::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .3);   /* 未播放部分的颜色 */
+}
+#radio-screen .music-app .sp-player .sp-progress::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 7px;
+  height: 7px;
+  margin-top: -2.5px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: -2000px 0 0 2000px #fff;   /* 已播放部分的颜色 */
+  clip-path: path('M-2000 2.5H3.5V4.5H-2000Z M0 3.5A3.5 3.5 0 1 1 7 3.5A3.5 3.5 0 1 1 0 3.5Z');
+}
+#radio-screen .music-app .sp-player .sp-progress::-moz-range-track {
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .3);
+}
+#radio-screen .music-app .sp-player .sp-progress::-moz-range-progress {
+  height: 2px;
+  border-radius: 2px;
+  background: #fff;
+}
+#radio-screen .music-app .sp-player .sp-progress::-moz-range-thumb {
+  width: 7px;
+  height: 7px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* B13 时间 左右两端 中间加 极高音质 */
+#radio-screen .music-app .sp-player .sp-times {
+  position: relative;
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, .38);
+  font-variant-numeric: tabular-nums;
+}
+#radio-screen .music-app .sp-player .sp-times::after {
+  content: "极高音质";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* B14 去掉 已暂停 (出错提示和重试按钮仍会显示) */
+#radio-screen .music-app .sp-player .music-play-status:not(:has(button)) {
+  display: none;
+}
+
+/* B15 歌名行 */
+#radio-screen .music-app .sp-player:not(:has(.music-lyrics)) .sp-song-title {
+  margin-top: auto;
+}
+#radio-screen .music-app .sp-player .sp-song-title {
+  position: relative;
+}
+#radio-screen .music-app .sp-player .sp-song-title > div {
+  flex: 1;
+  min-width: 0;
+}
+#radio-screen .music-app .sp-player .sp-song-title h1,
+#radio-screen .music-app .sp-player .sp-song-title p {
+  max-width: 100%;
+  transition: color .3s ease;
+}
+#radio-screen .music-app .sp-player .sp-song-title h1 {
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -.2px;
+  margin-bottom: 6px;
+  color: rgba(255, 255, 255, .84);
+  /* 歌名太长时右边渐隐 (代替省略号) */
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent);
+}
+#radio-screen .music-app .sp-player .sp-song-title p {
+  font-size: 14px;
+  line-height: 20px;
+  color: rgba(255, 255, 255, .5);
+}
+/* 关注 小标签 */
+#radio-screen .music-app .sp-player .sp-song-title p::after {
+  content: "关注";
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 7px;
+  padding: 4px 7px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .12);
+  color: rgba(255, 255, 255, .5);
+  font-size: 11.5px;
+  line-height: 1;
+  pointer-events: none;
+  transition: opacity .3s ease;
+}
+
+/* B16 点赞 (真实功能的那个按钮) */
+#radio-screen .music-app .sp-player .sp-song-title > button {
+  position: relative;
+  z-index: 8;
+  flex-shrink: 0;
+  width: 24px;
+  height: 40px;
+  margin-right: 104px;
+  color: var(--icon-grey);
+  transition: color .2s;
+}
+#radio-screen .music-app .sp-player .sp-song-title > button > svg {
+  display: none;
+}
+#radio-screen .music-app .sp-player .sp-song-title > button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 24px;
+  height: 23px;
+  transform: translateY(-50%);
+  background: currentColor;
+  -webkit-mask: var(--ico-heart-off) center / 100% 100% no-repeat;
+  mask: var(--ico-heart-off) center / 100% 100% no-repeat;
+}
+#radio-screen .music-app .sp-player .sp-song-title > button::after {
+  content: var(--like-count);
+  position: absolute;
+  left: 18px;
+  top: calc(50% - 13px);
+  font: 700 8.5px/1 Arial, sans-serif;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  color: currentColor;
+}
+/* 已点赞 (已收藏时图标会从加号换成对勾 按这个判断) */
+#radio-screen .music-app .sp-player .sp-song-title > button:has(path[d="m7 12 3 3 7-7"]) {
+  color: var(--like-red);
+}
+#radio-screen .music-app .sp-player .sp-song-title > button:has(path[d="m7 12 3 3 7-7"])::before {
+  -webkit-mask: var(--ico-heart-on) center / 100% 100% no-repeat;
+  mask: var(--ico-heart-on) center / 100% 100% no-repeat;
+}
+
+/* B17 评论 (装饰) 和 三点 (图标画在歌名行 点击区在下面) */
+#radio-screen .music-app .sp-player .sp-song-title::after {
+  content: "";
+  position: absolute;
+  right: 49px;
+  top: 50%;
+  width: 23px;
+  height: 24px;
+  transform: translateY(-50%);
+  background: var(--icon-grey);
+  pointer-events: none;
+  -webkit-mask: var(--ico-comment) center / 100% 100% no-repeat;
+  mask: var(--ico-comment) center / 100% 100% no-repeat;
+}
+#radio-screen .music-app .sp-player .sp-song-title > div::after {
+  content: var(--comment-count);
+  position: absolute;
+  left: calc(100% - 55px);
+  top: calc(50% - 13px);
+  font: 700 8.5px/1 Arial, sans-serif;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  color: var(--icon-grey);
+  pointer-events: none;
+}
+#radio-screen .music-app .sp-player .sp-song-title::before {
+  content: "";
+  position: absolute;
+  right: 11.5px;
+  top: 50%;
+  width: 3.5px;
+  height: 20.5px;
+  transform: translateY(-50%);
+  background: var(--icon-grey);
+  pointer-events: none;
+  -webkit-mask: var(--ico-more) center / 100% 100% no-repeat;
+  mask: var(--ico-more) center / 100% 100% no-repeat;
+}
+
+/* B18 顶栏: 三条横线是返回键 其余都是装饰 */
+#radio-screen .music-app .sp-player .sp-player-top > :first-child {
+  position: relative;
+  z-index: 8;
+  width: 35px;
+  height: 35px;
+  transform: translateX(-16px);
+}
+#radio-screen .music-app .sp-player .sp-player-top > :first-child > svg {
+  display: none;
+}
+#radio-screen .music-app .sp-player .sp-player-top > :first-child::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: rgba(255, 255, 255, .92);
+  -webkit-mask: var(--ico-menu) center / contain no-repeat;
+  mask: var(--ico-menu) center / contain no-repeat;
+}
+#radio-screen .music-app .sp-player .sp-player-top > :first-child::after {
+  content: "双11";
+  position: absolute;
+  left: 16px;
+  top: 1px;
+  width: 22px;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(110, 50, 50, .75);
+  color: #f3b3ad;
+  font-size: 8.5px;
+  line-height: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+/* 中间原来的 正在播放 文字藏起来 换成装饰标签 */
+#radio-screen .music-app .sp-player .sp-player-top > :nth-child(2) {
+  height: 35px;
+  visibility: hidden;
+}
+/* 心动 (选中 带下划线) */
+#radio-screen .music-app .sp-player .sp-player-top > :nth-child(2)::before {
+  content: "心动";
+  visibility: visible;
+  position: absolute;
+  top: auto;
+  left: 55px;
+  height: 37px;
+  padding-bottom: 2px;
+  line-height: 35px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  background: linear-gradient(#fff, #fff) left bottom / 100% 2px no-repeat;
+  pointer-events: none;
+}
+/* 推荐 音乐 播客 听书 续费 (右边渐隐) */
+#radio-screen .music-app .sp-player .sp-player-top > :nth-child(2) p::before {
+  content: "推荐 音乐 播客 听书 续费";
+  visibility: visible;
+  position: absolute;
+  top: auto;
+  left: 104px;
+  right: 45px;
+  height: 35px;
+  line-height: 35px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+  white-space: nowrap;
+  word-spacing: var(--tab-gap);
+  overflow: hidden;
+  color: rgba(255, 255, 255, .45);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 45px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 45px), transparent);
+}
+/* 搜索图标 */
+#radio-screen .music-app .sp-player .sp-player-top > :nth-child(2) p::after {
+  content: "";
+  visibility: visible;
+  position: absolute;
+  top: auto;
+  margin-top: 6.5px;
+  right: 16px;
+  width: 22px;
+  height: 22px;
+  background: rgba(255, 255, 255, .92);
+  pointer-events: none;
+  -webkit-mask: var(--ico-search) center / contain no-repeat;
+  mask: var(--ico-search) center / contain no-repeat;
+}
+
+/* B19 更多按钮 (原来右上角那个) 点击区放到歌名行右端 图标已经画在 B17 */
+#radio-screen .music-app .sp-player .sp-player-top > :last-child,
+#radio-screen .music-app .sp-player:not(:has(.music-lyrics)) .sp-player-top > :last-child {
+  position: absolute;
+  z-index: 8;
+  width: 35px;
+  height: 35px;
+  right: 19px;
+  bottom: calc(var(--title-center) - 17.5px);
+  color: var(--icon-grey);
+}
+#radio-screen .music-app .sp-player .sp-player-top > :last-child > svg {
+  display: none;
+}
+
+/* B20 底部 首页 搜索 关注 我的 */
+/*     首页 是装饰 其余三个字上盖着原来的三个按钮 (图标隐藏 点击照常) */
+#radio-screen .music-app .sp-player .sp-player-tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  height: 35px;
+  margin: calc(3px - var(--nav-up)) -24px calc(15px + var(--nav-up));
+}
+#radio-screen .music-app .sp-player .sp-player-tools .music-volume {
+  display: none;
+}
+#radio-screen .music-app .sp-player .sp-player-tools > div:not(.music-volume) {
+  display: contents;
+}
+#radio-screen .music-app .sp-player .sp-player-tools::before {
+  content: "首页";
+  grid-column: var(--deco-col);
+  grid-row: 1;
+  text-align: center;
+  font: 700 14px/1 "Microsoft YaHei", Arial, sans-serif;
+  color: var(--tab-active);
+  pointer-events: none;
+}
+#radio-screen .music-app .sp-player .sp-player-tools button {
+  position: relative;
+  z-index: 8;
+  grid-row: 1;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tab-grey);
+  font: 500 14px/1 "Microsoft YaHei", Arial, sans-serif;
+}
+#radio-screen .music-app .sp-player .sp-player-tools button > svg {
+  display: none;
+}
+#radio-screen .music-app .sp-player .sp-player-tools > button:first-child {
+  grid-column: var(--col-phone);
+}
+#radio-screen .music-app .sp-player .sp-player-tools > button:first-child::before {
+  content: "搜索";
+}
+#radio-screen .music-app .sp-player .sp-player-tools > div:not(.music-volume) > button:nth-of-type(1),
+#radio-screen .music-app .sp-player .sp-player-tools > button:nth-of-type(2) {
+  grid-column: var(--col-timer);
+}
+#radio-screen .music-app .sp-player .sp-player-tools > div:not(.music-volume) > button:nth-of-type(1)::before,
+#radio-screen .music-app .sp-player .sp-player-tools > button:nth-of-type(2)::before {
+  content: "关注";
+}
+#radio-screen .music-app .sp-player .sp-player-tools > div:not(.music-volume) > button:nth-of-type(2),
+#radio-screen .music-app .sp-player .sp-player-tools > button:nth-of-type(3) {
+  grid-column: var(--col-list);
+}
+#radio-screen .music-app .sp-player .sp-player-tools > div:not(.music-volume) > button:nth-of-type(2)::before,
+#radio-screen .music-app .sp-player .sp-player-tools > button:nth-of-type(3)::before {
+  content: "我的";
+}
+
+/* B21 歌词页: 歌名和歌手淡出 换成 译 和 回到当前歌词 两个图标 */
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-song-title h1,
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-song-title p {
+  color: transparent;
+}
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-song-title h1 {
+  -webkit-mask-image: none;   /* 渐隐遮罩会把 回到当前歌词 图标一起遮掉 */
+  mask-image: none;
+}
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-song-title p::after {
+  opacity: 0;
+}
+/* 译 */
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-song-title > div::before {
+  content: "译";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 31px;
+  height: 21px;
+  transform: translateY(-50%);
+  border: 1.25px solid var(--icon-grey);
+  border-radius: 11px;
+  color: var(--icon-grey);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+  animation: sp-icon-in .35s ease both;
+}
+/* 回到当前歌词 (圆圈三点) */
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-song-title h1::before {
+  content: "";
+  position: absolute;
+  left: 50px;
+  top: 50%;
+  width: 21px;
+  height: 21px;
+  transform: translateY(-50%);
+  background: var(--icon-grey);
+  pointer-events: none;
+  -webkit-mask: var(--ico-circle-dots) center / 100% 100% no-repeat;
+  mask: var(--ico-circle-dots) center / 100% 100% no-repeat;
+  animation: sp-icon-in .35s ease both;
+}
+/* 歌词模版 小红标 (纯装饰 不想要就删掉这一段) */
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-song-title p::before {
+  content: "歌词模版";
+  position: absolute;
+  left: 67px;
+  bottom: calc(50% + 11px);
+  height: 15px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: #f0504a;
+  color: #fff;
+  font-size: 9px;
+  line-height: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: sp-icon-in .35s ease both;
+}
+/* 更多: 歌词页换成麦克风图标 */
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-song-title::before {
+  right: 4px;
+  width: 19px;
+  height: 24px;
+  -webkit-mask: var(--ico-mic) center / 100% 100% no-repeat;
+  mask: var(--ico-mic) center / 100% 100% no-repeat;
+}
+/* 原来歌词上方那一行 只留两个按钮当点击区 */
+#radio-screen .music-app .sp-player:has(.music-lyrics) .music-lyrics-tools {
+  min-height: 24px;
+}
+#radio-screen .music-app .sp-player:has(.music-lyrics) .music-lyrics-tools > :nth-child(-n+2) {
+  position: absolute;
+  z-index: 8;
+  bottom: calc(var(--title-center) - 20px);
+  height: 40px;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  color: transparent;
+  font-size: 0;
+}
+#radio-screen .music-app .sp-player:has(.music-lyrics) .music-lyrics-tools > :nth-child(1) {
+  left: 16px;
+  width: 48px;
+}
+#radio-screen .music-app .sp-player:has(.music-lyrics) .music-lyrics-tools > :nth-child(2) {
+  left: 68px;
+  width: 40px;
+}
+#radio-screen .music-app .sp-player:has(.music-lyrics) .music-lyrics-tools > :nth-child(n+3),
+#radio-screen .music-app .sp-player:has(.music-lyrics) .music-lyrics-tools input,
+#radio-screen .music-app .sp-player:has(.music-lyrics) .music-lyrics-tools label {
+  display: none;
+}
+
+/* B22 歌词区: 居中 细字 当前行放大变亮 上下渐隐 */
+#radio-screen .music-app .sp-player .music-lyrics {
+  padding: 62px 16px 70px;
+  margin: 0 0 6px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 70%, transparent 100%);
+}
+#radio-screen .music-app .sp-player .music-lyrics button {
+  text-align: center;
+  font-size: var(--lrc-size);
+  font-weight: 400;
+  line-height: 1.32;
+  letter-spacing: 0;
+  padding: var(--lrc-gap) 4px;
+  color: var(--lrc-dim);
+  transition: color .3s ease, font-size .3s ease;
+}
+#radio-screen .music-app .sp-player .music-lyrics button.current {
+  font-size: var(--lrc-cur-size);
+  color: var(--lrc-cur);
+}
+/* 翻译行 */
+#radio-screen .music-app .sp-player .music-lyrics button small {
+  font-size: calc(var(--lrc-size) - 3px);
+  margin-top: 4px;
+  color: inherit;
+  opacity: .8;
+}
+/* 没有时间轴的纯文本歌词 */
+#radio-screen .music-app .sp-player .music-lyrics p {
+  text-align: center;
+  font-size: var(--lrc-size);
+  line-height: 2.1;
+  color: var(--lrc-dim);
+}
+
+/* B23 歌曲百科小标签 (纯装饰 只出现在歌词页) */
+#radio-screen .music-app .sp-player:has(.music-lyrics) .sp-player-top::after {
+  content: "ⓘ 歌曲百科";
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--pt) + 69px);
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .12);
+  color: rgba(255, 255, 255, .55);
+  font-size: 13.5px;
+  line-height: 28px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+
+/* ============================================================
+   C 更多弹窗 (播放页右下三点) 仿网易云
+   歌手名字是读取当前歌曲的真实文字 不需要 JS
+   ============================================================ */
+
+/* C1 图标 和 顶部封面 (封面纯 CSS 读不到 只能手动填图片地址 头像在最上面的统一设置里) */
+#radio-screen {
+  --mi-list: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3.2l5.2 3.1L3 9.4z' fill='%23dcdcde'/%3E%3Cpath d='M11.5 6.3H21M3 13H21M3 18H21M3 23H13'/%3E%3C/svg%3E");
+  --mi-quality: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.6'/%3E%3Ccircle cx='9.8' cy='15.2' r='2.3'/%3E%3Cpath d='M12.1 15.2V6.8l4 1.6'/%3E%3C/svg%3E");
+  --mi-fx: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5.5c2.4-.2 3.8 1.2 4 3 2.7.9 6.3.9 9 0 .2-1.8 1.6-3.2 4-3 .2 6.5-.8 11.2-4 14-1.6 1.4-3.2 2-4.5 2s-2.9-.6-4.5-2c-3.2-2.8-4.2-7.5-4-14z'/%3E%3Cpath d='M9.6 14.5c1.4 1.2 3.4 1.2 4.8 0'/%3E%3C/svg%3E");
+  --mi-style: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13.6' r='8.4'/%3E%3Ccircle cx='12' cy='13.6' r='2.4'/%3E%3Cpath d='M12 5.2V2.6M9.6 2.6h4.8'/%3E%3C/svg%3E");
+  --mi-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 20.6C5.500 16.600 2.800 13.500 2.800 10a4.400 4.400 0 0 1 8.200-2.200l.5 .8.5-.8A4.400 4.400 0 0 1 20.200 10c0 3.500-2.700 6.600-8.200 10.600z'/%3E%3Cpath d='M19 15.500v4M17 17.500h4'/%3E%3C/svg%3E");
+  --mi-cart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 3.5h3l2.3 11.3h10.9L21 7H6.2'/%3E%3Ccircle cx='9.2' cy='19.7' r='1.5'/%3E%3Ccircle cx='17.3' cy='19.7' r='1.5'/%3E%3C/svg%3E");
+  --mi-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12.5' r='9'/%3E%3Cpath d='M12 7v5.5l3.5 2'/%3E%3C/svg%3E");
+  --mi-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 17.5V11a6 6 0 0 1 12 0v6.5l1.5 1.5h-15z'/%3E%3Cpath d='M10 21.2h4'/%3E%3C/svg%3E");
+  --mi-loop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e0e0e2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.5-5.8'/%3E%3Cpath d='M18.2 2.5v4.2H14'/%3E%3C/svg%3E");
+  --mi-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.6'/%3E%3Cpath d='M12 11v6'/%3E%3Ccircle cx='12' cy='7.7' r='.9' fill='%23dcdcde' stroke='none'/%3E%3C/svg%3E");
+  /* --song-cover: url("封面图地址");            顶部封面 去掉这行两边的注释符号再填 */
+}
+
+/* C2 弹窗本体 (高度和播放队列面板共用最上面的 --sheet-h) */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) {
+  --music-ink: #fff;
+  --music-muted: rgba(255, 255, 255, .5);
+  position: relative;
+  background: #1c1c1e;
+  color: #fff;
+  border-radius: 22px 22px 0 0;
+  padding: 0 0 max(25px, env(safe-area-inset-bottom));
+  height: var(--sheet-h, 66dvh) !important;
+  min-height: 0 !important;
+  max-height: var(--sheet-h, 66dvh) !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-handle {
+  width: 35px;
+  height: 4px;
+  margin: 10px auto 0;
+  background: #48484a;
+}
+/* 分享 (装饰) */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-handle::after {
+  content: "分享";
+  position: absolute;
+  left: 61.3%;
+  top: 120px;
+  width: 72px;
+  height: 52px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 30px;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: #ededed;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.2 13.2A9.2 9.2 0 1 1 10.8 2.9'/%3E%3Cpath d='M9.5 14.2c.2-4.2 3-6.7 8-6.7M14.8 3.2l3.2 4.3-4.1 3.4'/%3E%3C/svg%3E") center 0 / 23px 23px no-repeat;
+  pointer-events: none;
+}
+/* 歌名过长时右边渐隐 (盖一块和背景同色的渐变) */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option)::after {
+  content: "";
+  position: absolute;
+  left: 205px;
+  top: 28px;
+  width: 141px;
+  height: 28px;
+  background: linear-gradient(to right, rgba(28, 28, 30, 0), #1c1c1e 32px);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* C3 顶部 封面 歌名 歌手 为TA心动 */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option)::before {
+  content: "";
+  position: absolute;
+  left: 24px;
+  top: 24px;
+  width: 51px;
+  height: 51px;
+  box-sizing: border-box;
+  border: 2.5px solid #fff;
+  border-radius: 8px;
+  background: var(--song-cover, linear-gradient(#8f1f1f, #8f1f1f)) center / cover no-repeat;
+  pointer-events: none;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading {
+  display: block;
+  margin: 16px 120px 0 88px;
+  height: 24px;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 9px 161px 0 #f2f2f2;   /* 把歌名复制到下面 专辑 那一行 */
+}
+/* 关闭按钮 网易云没有 留一个看不见的点击区在右上角 */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading > button {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  width: 40px;
+  height: 32px;
+  opacity: 0;
+}
+/* 歌手: 这个 p 里是当前歌手的真实文字 放到下面 歌手 那一行 */
+/* 同一份文字再用文字阴影复制一份到顶部歌名下面 所以两处都会跟着换歌 */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading ~ p {
+  position: absolute;
+  left: 0;
+  top: 240px;
+  margin: 0;
+  height: 24px;
+  padding-left: 55px;
+  font-size: 13.5px;
+  line-height: 24px;
+  color: #f2f2f2;
+  white-space: nowrap;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='9.5' cy='8' r='4'/%3E%3Cpath d='M2.5 21c0-4.2 3-7 7-7 1.3 0 2.4.3 3.4.8'/%3E%3Cpath d='M18 12v6.6'/%3E%3Ccircle cx='16.1' cy='19' r='1.9'/%3E%3C/svg%3E") 21px center / 18px 18px no-repeat;
+  text-shadow: -7.5px -191px 0 rgba(255, 255, 255, .5);   /* 前两个数字是复制到顶部的偏移 */
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading ~ p::before {
+  content: "歌手：";
+  display: inline-block;
+  width: 3em;
+  text-shadow: none;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading ~ p::after {
+  content: "关注";
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+  height: 18px;
+  padding: 0 8px 0 18px;
+  border-radius: 9px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' stroke='white' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M6 2v8M2 6h8'/%3E%3C/svg%3E") 5px center / 9px 9px no-repeat, #e63b36;
+  font-size: 10px;
+  line-height: 18px;
+  color: #fff;
+  text-shadow: none;
+}
+
+/* C4 为TA心动 = 真按钮 (原来的 喜欢/取消喜欢)  收藏 = 真按钮 (原来的 加入歌单) */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(-n+2) {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(-n+2) > * {
+  display: none;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(1) {
+  z-index: 2;
+  top: 37px;
+  right: 20px;
+  width: 89px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 13px;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(1)::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 4.5px;
+  width: 15px;
+  height: 15px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef4f45' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 20.3C6 16 3 12.9 3 9.2a4.4 4.4 0 0 1 8.6-1.3h.8A4.4 4.4 0 0 1 21 9.2c0 3.7-3 6.8-9 11.1Z'/%3E%3Cpath d='M8 12.5h2.2l1.2-2.2 1.6 3.5 1-1.3h1.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(1)::after {
+  content: "为TA心动";
+  position: absolute;
+  left: 27px;
+  top: 0;
+  font-size: 12px;
+  line-height: 24px;
+  color: rgba(255, 255, 255, .92);
+  white-space: nowrap;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(2) {
+  top: 120px;
+  left: 9.74%;
+  width: 72px;
+  height: 52px;
+  transform: translateX(-50%);
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(2)::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 23px;
+  height: 23px;
+  margin-left: -11.5px;
+  background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='7.5' width='18' height='14' rx='3.2'/%3E%3Cpath d='M6 3.6h12M12 11.6v6.2M8.9 14.7h6.2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='7.5' width='18' height='14' rx='3.2'/%3E%3Cpath d='M6 3.6h12M12 11.6v6.2M8.9 14.7h6.2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(2)::after {
+  content: "收藏";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 30px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: #ededed;
+}
+/* 下载 (装饰) */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading::before {
+  content: "下载";
+  position: absolute;
+  left: 35.4%;
+  top: 120px;
+  width: 72px;
+  height: 52px;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 30px;
+  box-sizing: border-box;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: #ededed;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.5 3v13M8 11.8l4.5 4.5 4.5-4.5'/%3E%3Cpath d='M4.3 13.5C3.6 20 7.5 24.5 13 24.5c3.6 0 6.2-1.7 7.5-4.2'/%3E%3Cpath d='M20.5 11.6c.8 1 1.3 2.2 1.5 3.4'/%3E%3Crect x='14.6' y='16.8' width='12.4' height='8.2' rx='4.1' fill='%23fff' stroke='%231c1c1e' stroke-width='1.2'/%3E%3Ctext x='20.8' y='23' font-size='6' font-weight='700' text-anchor='middle' fill='%231c1c1e' stroke='none' font-family='Arial'%3EVIP%3C/text%3E%3C/svg%3E") center 0 / 25px 25px no-repeat;
+  pointer-events: none;
+}
+/* 一起听 (装饰) 加号圆是画的 头像见下面 */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading::after {
+  content: "一起听";
+  position: absolute;
+  left: 88.6%;
+  top: 120px;
+  width: 74px;
+  height: 52px;
+  margin-left: -37px;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 30px;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: #ededed;
+  background:
+    linear-gradient(#fff, #fff) 44.5px 11.2px / 9px 1.6px no-repeat,
+    linear-gradient(#fff, #fff) 48.2px 7.5px / 1.6px 9px no-repeat,
+    radial-gradient(circle at 49px 12px, #3b3b3f 10.7px, transparent 11px);
+  pointer-events: none;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading h2::after {
+  content: "";
+  text-shadow: none;
+  position: absolute;
+  left: calc(88.6% - 23px);
+  top: 120px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--user-avatar, linear-gradient(#5a5a5e, #3a3a3d)) center / cover no-repeat;
+  pointer-events: none;
+}
+
+/* C5 装饰行 专辑 和 查看歌曲百科 */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading h2::before {
+  content: "专辑：";
+  text-shadow: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 178.5px;
+  height: 49px;
+  box-sizing: border-box;
+  padding-left: 55px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 400;
+  color: #f2f2f2;
+  white-space: nowrap;
+  overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dcdcde' stroke-width='1.5'%3E%3Ccircle cx='12' cy='12' r='9.6'/%3E%3Ccircle cx='12' cy='12' r='3.4'/%3E%3C/svg%3E");
+  background-position: 21px center;
+  background-size: 18px 18px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-handle::before {
+  content: "查看歌曲百科";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 92px;
+  height: 233.5px;
+  box-sizing: border-box;
+  padding: 184.5px 0 0 55px;
+  display: flex;
+  align-items: flex-start;
+  line-height: 49px;
+  font-size: 14px;
+  color: #f2f2f2;
+  white-space: nowrap;
+  background:
+    linear-gradient(rgba(255, 255, 255, .05), rgba(255, 255, 255, .05)) 24px 0 / calc(100% - 44px) 1px no-repeat,
+    var(--mi-info) 21px 200px / 18px 18px no-repeat;
+  pointer-events: none;
+}
+
+/* C6 真按钮行 外观换成网易云那几行 功能还是原来的功能 */
+/*    下一首播放 -> 播放列表   邀请角色一起听 -> 音质   分享到角色聊天 -> 音效   切换播放线路 -> 播放器样式 */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(n+3) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 49px;
+  min-height: 49px;
+  padding: 0 0 0 55px;
+  gap: 0;
+  background-repeat: no-repeat;
+  background-position: 21px center;
+  background-size: 18px 18px;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(n+3) > * {
+  display: none;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(n+3)::before {
+  font-size: 14px;
+  color: #f2f2f2;
+  white-space: nowrap;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(3) {
+  margin-top: 271.5px;
+  margin-bottom: 17px;
+  background-image: var(--mi-list);
+  box-shadow: 0 33px 0 -24px rgba(255, 255, 255, .05);   /* 下面那条淡分割线 */
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(4) { background-image: var(--mi-quality); }
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(5) { background-image: var(--mi-fx); position: relative; }
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(6) { background-image: var(--mi-style); position: relative; }
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(3)::before { content: "播放列表"; }
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(4)::before { content: "音质：极高"; }
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(5)::before { content: "音效"; }
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(6)::before { content: "播放器样式"; }
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(3)::after {
+  content: "顺序";
+  margin-left: 9px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 8px 0 21px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #e0e0e2;
+  background: var(--mi-loop) 7px center / 10px 10px no-repeat;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(4)::after {
+  content: "VIP";
+  margin-left: 8px;
+  height: 16px;
+  padding: 0 6px 0 19px;
+  border-radius: 8px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #d0d0d3;
+  background: radial-gradient(circle at 9px 50%, #e8453c 0 2.2px, #666 2.4px 5.4px, transparent 5.6px), #2e2e30;
+}
+
+/* C7 装饰行 (红心动效 单曲购买 定时关闭 设置铃声) 挂在后面两个真按钮上 把弹窗撑长 可以往下滑 */
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(6)::after {
+  content: "红心动效";
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 100%;
+  height: 49px;
+  box-sizing: border-box;
+  padding-left: 55px;
+  line-height: 49px;
+  font-size: 14px;
+  color: #f2f2f2;
+  background: var(--mi-heart) 21px center / 18px 18px no-repeat;
+  pointer-events: none;
+}
+#radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(5)::after {
+  content: "单曲购买\A 定时关闭\A 设置铃声";   /* 想加行就在后面接 \A 文字 再在下面的 background 里补一个图标 */
+  white-space: pre;
+  position: absolute;
+  left: 0;
+  top: 147px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 17px 0 0 55px;
+  line-height: 49px;
+  font-size: 14px;
+  color: #f2f2f2;
+  background:
+    linear-gradient(rgba(255, 255, 255, .05), rgba(255, 255, 255, .05)) 24px 8.5px / calc(100% - 44px) 1px no-repeat,
+    var(--mi-cart) 21px 32.5px / 18px 18px no-repeat,
+    var(--mi-clock) 21px 81.5px / 18px 18px no-repeat,
+    var(--mi-bell) 21px 130.5px / 18px 18px no-repeat;
+  pointer-events: none;
+}
+
+
+/* ============================================================
+   D 首页 (底栏第一个)
+   ============================================================ */
+
+/* D1 顶栏: 菜单 心动 推荐 音乐 播客 听书 续费 搜索 + */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-content { background: var(--music-bg); }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: block;
+  height: calc(var(--hpt) + 39px);
+  padding: 0;
+  gap: 0;
+  background: var(--music-bg);
+}
+/* 心动 (灰) */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header::before {
+  content: "心动";
+  position: absolute;
+  left: 55px;
+  top: var(--hpt);
+  height: 35px;
+  line-height: 35px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--tab-dim);
+  pointer-events: none;
+}
+/* 推荐 (选中 白色 带下划线) */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header::after {
+  content: "推荐";
+  position: absolute;
+  left: 104px;
+  top: var(--hpt);
+  height: 37px;
+  padding-bottom: 2px;
+  line-height: 35px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--music-ink);
+  background: linear-gradient(currentColor, currentColor) left bottom / 100% 2px no-repeat;
+  pointer-events: none;
+}
+/* 原来的 晚上好 文字藏起来 换成后面几个标签 (右边渐隐) */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header h1 {
+  margin: 0;
+  font-size: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header h1::before {
+  content: "音乐 播客 听书 续费";
+  position: absolute;
+  left: 154px;
+  right: 45px;
+  top: var(--hpt);
+  height: 35px;
+  line-height: 35px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+  word-spacing: var(--tab-gap);
+  overflow: hidden;
+  color: var(--tab-dim);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 45px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 45px), transparent);
+}
+
+/* 菜单图标 (原来的返回键 点击功能不变) + 双11 小标 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header > .sp-icon {
+  position: absolute;
+  left: 5.5px;
+  top: var(--hpt);
+  width: 35px;
+  height: 35px;
+  z-index: 3;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header > .sp-icon > svg { display: none; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header > .sp-icon::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: var(--music-ink);
+  -webkit-mask: var(--ico-menu) center / contain no-repeat;
+  mask: var(--ico-menu) center / contain no-repeat;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header > .sp-icon::after {
+  content: "双11";
+  position: absolute;
+  left: 16px;
+  top: 1px;
+  width: 22px;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(110, 50, 50, .75);
+  color: #f3b3ad;
+  font-size: 8.5px;
+  line-height: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+/* 右边三个原按钮 (历史 日夜 设置) 变成看不见的点击区 压在 听书 续费 搜索 的位置上 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--hpt);
+  height: 35px;
+  margin: 0;
+  display: block;
+  pointer-events: none;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header-actions .sp-icon {
+  position: absolute;
+  top: 0;
+  width: 40px;
+  height: 35px;
+  opacity: 0;
+  pointer-events: auto;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header-actions .sp-icon:nth-child(3) { right: 0; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header-actions .sp-icon:nth-child(2) { right: 40px; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header-actions .sp-icon:nth-child(1) { right: 80px; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-header-actions::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 6.5px;
+  width: 22px;
+  height: 22px;
+  background: var(--music-ink);
+  -webkit-mask: var(--ico-search) center / contain no-repeat;
+  mask: var(--ico-search) center / contain no-repeat;
+}
+
+/* D2 第一个分类: 大卡片横滑 (每日推荐 榜单推荐 心动模式...) */
+/*    主标题是固定文字 副标题是歌曲名 (这里读不到歌手) 想改主标题改下面的 content */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-pills { display: none; }      /* 全部 音乐 歌单 筛选先藏起来 想要回来就删这行 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick-grid {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 0 16px;
+  margin: 6px 0 22px;
+  scrollbar-width: none;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick-grid::-webkit-scrollbar { display: none; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick {
+  position: relative;
+  flex: 0 0 130px;
+  width: 130px;
+  height: 176px;
+  display: block;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--music-soft);
+  text-align: left;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick img,
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick .sp-liked-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick .sp-liked-art svg { width: 56px; height: 56px; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick::before {
+  content: "为你推荐";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 10px 28px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+  color: #fff;
+  background: linear-gradient(to bottom, transparent 52%, rgba(0, 0, 0, .78));
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick:nth-child(1)::before { content: "每日推荐"; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick:nth-child(2)::before { content: "榜单推荐"; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick:nth-child(3)::before { content: "心动模式"; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick:nth-child(4)::before { content: "私人雷达"; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick:nth-child(5)::before { content: "风格推荐"; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick:nth-child(6)::before { content: "新歌速递"; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick strong {
+  position: absolute;
+  z-index: 2;
+  left: 10px;
+  right: 34px;
+  bottom: 9px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 14px;
+  color: rgba(255, 255, 255, .58);
+  -webkit-line-clamp: 1;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  right: 6px;
+  top: 138px;
+  width: 21px;
+  height: 21px;
+  background: #fff;
+  -webkit-mask: var(--ico-tri) center / contain no-repeat;
+  mask: var(--ico-tri) center / contain no-repeat;
+}
+
+/* D3 标题 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin: 24px 0 21px;
+  padding: 0 16px;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0;
+}
+/* 第一个标题 继续收听 -> 推荐歌单 > */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(1) { font-size: 0; margin: 39px 0 5px; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(1)::before {
+  content: "推荐歌单";
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--music-ink);
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(1)::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  background: var(--music-ink);
+  -webkit-mask: var(--ico-chev) center / contain no-repeat;
+  mask: var(--ico-chev) center / contain no-repeat;
+}
+/* 第二个标题 热播歌曲 -> 近期云村热播 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) { font-size: 0; margin: 30px 0 9px; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2)::before {
+  content: "近期云村热播";
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--music-ink);
+}
+/* 第三个标题 我的歌单 (没有 > ) */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(3) { margin: 30px 0 5px; }
+
+/* D4 推荐歌单 和 我的歌单 (第一排和第三排): 方卡片 两行歌名 没有歌手 右下角白色三角 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:is(:nth-of-type(1), :nth-of-type(3)) + .sp-shelf { gap: 10px; padding-bottom: 0; align-items: flex-start; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:is(:nth-of-type(1), :nth-of-type(3)) + .sp-shelf .sp-album {
+  position: relative;
+  flex: 0 0 130px;
+  width: 130px;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:is(:nth-of-type(1), :nth-of-type(3)) + .sp-shelf .sp-album img {
+  width: 130px;
+  height: 130px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:is(:nth-of-type(1), :nth-of-type(3)) + .sp-shelf .sp-album strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 6px;
+  white-space: normal;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--music-ink);
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:is(:nth-of-type(1), :nth-of-type(3)) + .sp-shelf .sp-album small { display: none; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:is(:nth-of-type(1), :nth-of-type(3)) + .sp-shelf .sp-album::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 103px;
+  width: 21px;
+  height: 21px;
+  background: #fff;
+  -webkit-mask: var(--ico-tri) center / contain no-repeat;
+  mask: var(--ico-tri) center / contain no-repeat;
+}
+
+/* D5 近期云村热播: 三行一屏 横滑 每行 封面 歌名 VIP 歌手 右边灰色三角 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf {
+  display: grid;
+  grid-template-rows: repeat(3, 58px);
+  grid-auto-flow: column;
+  grid-auto-columns: 328px;
+  gap: 0;
+  padding: 0 0 0 17px;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 17px;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf .sp-album {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: 24px 24px;
+  align-content: center;
+  column-gap: 10px;
+  flex: none;
+  width: auto;
+  height: 58px;
+  padding-right: 88px;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf .sp-album:nth-child(3n+1) { scroll-snap-align: start; }
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf .sp-album img {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 48px;
+  height: 48px;
+  border-radius: 5px;
+  box-shadow: none;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf .sp-album strong {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--music-ink);
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf .sp-album small {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--tab-dim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf .sp-album small::before {
+  content: "VIP";
+  flex: none;
+  box-sizing: border-box;
+  height: 14px;
+  margin-right: 5px;
+  padding: 0 4px;
+  border: 1px solid #b8423a;
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 12px;
+  color: #d9534a;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf .sp-album::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 21px;
+  width: 16px;
+  height: 16px;
+  background: color-mix(in srgb, var(--music-ink) 72%, transparent);
+  -webkit-mask: var(--ico-tri) center / contain no-repeat;
+  mask: var(--ico-tri) center / contain no-repeat;
+}
+
+/* D6 正在播放的那首 播放键变成三条跳动的线 */
+/*    按常见的 current active playing aria-current 去认 认不到的话告诉我 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick:is(.current, .active, .playing, [aria-current])::after,
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:is(:nth-of-type(1), :nth-of-type(3)) + .sp-shelf .sp-album:is(.current, .active, .playing, [aria-current])::after {
+  -webkit-mask: none;
+  mask: none;
+  background: var(--eq-w) center / contain no-repeat;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) + .sp-shelf .sp-album:is(.current, .active, .playing, [aria-current])::after {
+  -webkit-mask: none;
+  mask: none;
+  background: var(--eq-g) center / contain no-repeat;
+}
+
+/* D7 首页和搜索页其余的粗体也变正常 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) :is(strong, b, h1, h2, h3),
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) :is(strong, b, h1, h2, h3) { font-weight: 400; }
+
+
+/* ============================================================
+   E 搜索页 (底栏第二个)
+   ============================================================ */
+
+/* E1 顶栏: 菜单 + 搜索框 + 麦克风 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-content { background: var(--music-bg); }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: block;
+  height: calc(var(--hpt) + 48px);
+  padding: 0;
+  gap: 0;
+  background: var(--music-bg);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header h1 { margin: 0; font-size: 0; }
+/* 右上角的 音乐设置键 变成话筒 点它还是打开音乐设置 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--hpt);
+  height: 35px;
+  margin: 0;
+  display: block;
+  pointer-events: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header-actions .sp-icon { display: none; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header-actions .sp-icon:last-child {
+  display: inline-flex;
+  position: absolute;
+  right: 0;
+  top: 0;
+  box-sizing: border-box;
+  justify-content: flex-end;
+  align-items: center;
+  padding-right: 16px;
+  width: 40px;
+  height: 35px;
+  pointer-events: auto;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header-actions .sp-icon:last-child > * { display: none; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header-actions .sp-icon:last-child::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: var(--music-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='8' y='2.5' width='8' height='13' rx='4'/%3E%3Cpath d='M4.5 11.5a7.5 7.5 0 0 0 15 0M12 19v3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='8' y='2.5' width='8' height='13' rx='4'/%3E%3Cpath d='M4.5 11.5a7.5 7.5 0 0 0 15 0M12 19v3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header > .sp-icon {
+  position: absolute;
+  left: 5.5px;
+  top: var(--hpt);
+  width: 35px;
+  height: 35px;
+  z-index: 3;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header > .sp-icon > svg { display: none; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-header > .sp-icon::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: var(--music-ink);
+  -webkit-mask: var(--ico-menu) center / contain no-repeat;
+  mask: var(--ico-menu) center / contain no-repeat;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-searchbox {
+  position: fixed;
+  z-index: 5;
+  top: calc(var(--hpt) - .5px);
+  left: 52px;
+  right: 53px;
+  height: 36px;
+  padding: 0 13px 0 14px;
+  gap: 9px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--music-ink) 9%, var(--music-bg));
+  color: var(--music-ink);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-searchbox svg {
+  width: 16px;
+  height: 16px;
+  color: var(--tab-dim);
+  stroke-width: 2.2;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-searchbox input {
+  color: var(--music-ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-searchbox input::placeholder { color: var(--tab-dim); }
+/* 原来的搜索按钮 变成扫一扫图标 点击还是搜索 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-searchbox .music-search-submit {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-searchbox .music-search-submit::before {
+  content: "";
+  width: 15px;
+  height: 15px;
+  background: var(--tab-dim);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8V5.5A2 2 0 0 1 5.5 3.5H8M16 3.5h2.5a2 2 0 0 1 2 2V8M20.5 16v2.5a2 2 0 0 1-2 2H16M8 20.5H5.5a2 2 0 0 1-2-2V16M3.5 12h17'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8V5.5A2 2 0 0 1 5.5 3.5H8M16 3.5h2.5a2 2 0 0 1 2 2V8M20.5 16v2.5a2 2 0 0 1-2 2H16M8 20.5H5.5a2 2 0 0 1-2-2V16M3.5 12h17'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* E2 大卡片: 一张可以换图的横幅 右下角有 活动 小标 (搜索前) */
+/*    搜索前大卡片下面原来的 4 个小卡片 浏览全部 已经删掉 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-search { position: relative; padding-top: 12px; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-search::before {
+  content: "";
+  display: block;
+  height: 187px;
+  margin: 0 -4px 15px;
+  border-radius: 8px;
+  background: var(--search-banner);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-search::after {
+  content: "活动";
+  position: absolute;
+  top: 179.7px;
+  right: 17.3px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .92);
+  color: #222;
+  font-size: 9.5px;
+  line-height: 14px;
+  pointer-events: none;
+}
+/* 搜索来源 下拉 (原来的功能) 缩小放到大卡片左上角 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-search-source {
+  font-size: 0;
+  position: absolute;
+  z-index: 2;
+  top: 20px;
+  left: 20px;
+  margin: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-search-source > span { display: none; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-source {
+  max-width: 120px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .38);
+  color: #fff;
+  font-size: 11px;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .music-empty {
+  display: none;
+}
+
+/* E3 搜索结果页 (页面里出现 .sp-track 的时候) */
+/* E3.1 大卡片不要 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search {
+  padding-top: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search::before,
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* E3.2 顶栏: 返回箭头 + 搜索框带清除键 + 可左右滑的分类行 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-header {
+  height: calc(var(--hpt) + 76.2px);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-header > .sp-icon {
+  left: 10px;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-header > .sp-icon::before {
+  width: 24px;
+  height: 24px;
+  -webkit-mask: var(--ico-back) center / contain no-repeat;
+  mask: var(--ico-back) center / contain no-repeat;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-header-actions .sp-icon:last-child {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-searchbox {
+  left: 48px;
+  right: 16px;
+  padding: 0 11px;
+  gap: 3px;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-searchbox .music-search-submit {
+  width: 15px;
+  height: 15px;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-searchbox .music-search-submit::before {
+  width: 15px;
+  height: 15px;
+  background: color-mix(in srgb, var(--music-ink) 33%, var(--music-bg));
+  -webkit-mask: var(--ico-clear) center / contain no-repeat;
+  mask: var(--ico-clear) center / contain no-repeat;
+}
+/* 分类行: 综合 单曲 歌单 播客 笔记 专辑 歌词 视频 声音 用户 */
+/* 做法: 把原来的 搜索来源 那个元素 变成一条能横滑的轨道 里面的字是画上去的 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source {
+  display: block !important;
+  position: fixed;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(var(--hpt) + 44.2px);
+  width: auto;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  transform: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  font-size: 0;
+  pointer-events: auto;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source::-webkit-scrollbar {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source > * {
+  display: none !important;
+}
+/* 灰色的标签 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 560px;
+  height: 32px;
+  background: color-mix(in srgb, var(--music-ink) 55%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='32' viewBox='0 0 560 32'%3E%3Cg font-family='PingFang SC,Helvetica Neue,Arial,sans-serif' font-size='15' font-weight='500' text-anchor='middle'%3E%3Ctext x='80' y='21.5'%3E%E5%8D%95%E6%9B%B2%3C/text%3E%3Ctext x='136' y='21.5'%3E%E6%AD%8C%E5%8D%95%3C/text%3E%3Ctext x='192' y='21.5'%3E%E6%92%AD%E5%AE%A2%3C/text%3E%3Ctext x='248' y='21.5'%3E%E7%AC%94%E8%AE%B0%3C/text%3E%3Ctext x='304' y='21.5'%3E%E4%B8%93%E8%BE%91%3C/text%3E%3Ctext x='360' y='21.5'%3E%E6%AD%8C%E8%AF%8D%3C/text%3E%3Ctext x='416' y='21.5'%3E%E8%A7%86%E9%A2%91%3C/text%3E%3Ctext x='472' y='21.5'%3E%E5%A3%B0%E9%9F%B3%3C/text%3E%3Ctext x='528' y='21.5'%3E%E7%94%A8%E6%88%B7%3C/text%3E%3C/g%3E%3C/svg%3E") 0 0 / 560px 32px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='32' viewBox='0 0 560 32'%3E%3Cg font-family='PingFang SC,Helvetica Neue,Arial,sans-serif' font-size='15' font-weight='500' text-anchor='middle'%3E%3Ctext x='80' y='21.5'%3E%E5%8D%95%E6%9B%B2%3C/text%3E%3Ctext x='136' y='21.5'%3E%E6%AD%8C%E5%8D%95%3C/text%3E%3Ctext x='192' y='21.5'%3E%E6%92%AD%E5%AE%A2%3C/text%3E%3Ctext x='248' y='21.5'%3E%E7%AC%94%E8%AE%B0%3C/text%3E%3Ctext x='304' y='21.5'%3E%E4%B8%93%E8%BE%91%3C/text%3E%3Ctext x='360' y='21.5'%3E%E6%AD%8C%E8%AF%8D%3C/text%3E%3Ctext x='416' y='21.5'%3E%E8%A7%86%E9%A2%91%3C/text%3E%3Ctext x='472' y='21.5'%3E%E5%A3%B0%E9%9F%B3%3C/text%3E%3Ctext x='528' y='21.5'%3E%E7%94%A8%E6%88%B7%3C/text%3E%3C/g%3E%3C/svg%3E") 0 0 / 560px 32px no-repeat;
+  pointer-events: none;
+}
+/* 选中的 综合 带红色下划线 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-search-source::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 560px;
+  height: 32px;
+  background: linear-gradient(#ff3b3b, #ff3b3b) 17px 27px / 14px 2px no-repeat, var(--music-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='32' viewBox='0 0 560 32'%3E%3Cg font-family='PingFang SC,Helvetica Neue,Arial,sans-serif' font-size='15' font-weight='600' text-anchor='middle'%3E%3Ctext x='24' y='21.5'%3E%E7%BB%BC%E5%90%88%3C/text%3E%3C/g%3E%3Crect x='17' y='27' width='14' height='2' rx='1'/%3E%3C/svg%3E") 0 0 / 560px 32px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='32' viewBox='0 0 560 32'%3E%3Cg font-family='PingFang SC,Helvetica Neue,Arial,sans-serif' font-size='15' font-weight='600' text-anchor='middle'%3E%3Ctext x='24' y='21.5'%3E%E7%BB%BC%E5%90%88%3C/text%3E%3C/g%3E%3Crect x='17' y='27' width='14' height='2' rx='1'/%3E%3C/svg%3E") 0 0 / 560px 32px no-repeat;
+  pointer-events: none;
+}
+/* 播放页打开时 分类行藏起来 */
+#radio-screen:has(#music-player:not([hidden])) .sp-search-source {
+  visibility: hidden !important;
+}
+
+/* E3.3 单曲列表容器 (原来结果上面那行 歌曲数和播放全部 隐藏) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) :is(div, section, ul):not(.sp-search):has(> .sp-track) > :not(.sp-track) { display: none; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) :is(div, section, ul):not(.sp-search):has(> .sp-track) {
+  display: block;
+  position: relative;
+  margin: 0;
+  padding: 0 16px;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) :is(div, section, ul):not(.sp-search):has(> .sp-track)::before {
+  content: "单曲";
+  display: block;
+  height: 36px;
+  margin: 7px 0 3px;
+  padding-right: 120px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 36px;
+  color: var(--music-ink);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Ccircle cx='11' cy='11' r='11' fill='%23f33'/%3E%3Cpath d='M8.500 6.500l7 4.500-7 4.500z' fill='black' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") 44px 50% / 20px 20px no-repeat;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) :is(div, section, ul):not(.sp-search):has(> .sp-track)::after {
+  content: "每天0元解锁会员畅听 ›";
+  position: absolute;
+  top: 13px;
+  right: 21px;
+  font-size: 12px;
+  line-height: 24px;
+  color: var(--music-ink);
+}
+/* 更多歌曲 按钮 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) :is(div, section, ul):not(.sp-search):has(> .sp-track) > .music-load-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 14px auto 6px;
+  padding: 8px 18px;
+  font-size: 13px;
+  color: var(--tab-dim);
+}
+
+/* E3.4 歌曲行: 行高 58 (带标签的 72.5) 歌名 14.5 歌手 11.5 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track {
+  position: relative;
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 10px 124px 10px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track > img,
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track > .sp-liked-art { display: none; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track .sp-track-name {
+  display: block;
+  position: static;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track .sp-track-name strong {
+  display: block;
+  height: 20px;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--music-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track .sp-track-name small {
+  position: relative;
+  display: block;
+  margin-top: 1px;
+  padding-left: 0;
+  height: 17px;
+  font-size: 11.5px;
+  line-height: 17px;
+  color: color-mix(in srgb, var(--music-ink) 62%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* E3.5 歌手前面的标签 (装饰) 三种: VIP (红色实心) 超清母带 沉浸声 (金色空心) */
+/*      从第1首排到第50首 越往后越少 想改哪一首有什么标签 就改下面 :nth-child 里的数字 (数字 = 第几首 + 1) */
+#radio-screen {
+  --tag-vip-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='11' viewBox='0 0 17 11'%3E%3Crect x='.5' y='.5' width='16' height='10' rx='2' fill='none' stroke='%23d6453d'/%3E%3C/svg%3E");
+  --tag-hq: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='11' viewBox='0 0 36 11'%3E%3Crect x='.5' y='.5' width='35' height='10' rx='2' fill='none' stroke='%23c9a15a'/%3E%3C/svg%3E");
+  --tag-imm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='27' height='11' viewBox='0 0 27 11'%3E%3Crect x='.5' y='.5' width='26' height='10' rx='2' fill='none' stroke='%23c9a15a'/%3E%3C/svg%3E");
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(7),:nth-child(9),:nth-child(13),:nth-child(14),:nth-child(17),:nth-child(19),:nth-child(21)) .sp-track-name small { padding-left: 60px; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(6),:nth-child(8),:nth-child(10),:nth-child(11),:nth-child(12),:nth-child(16),:nth-child(22),:nth-child(23),:nth-child(37)) .sp-track-name small { padding-left: 21px; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(15),:nth-child(25),:nth-child(29),:nth-child(31)) .sp-track-name small { padding-left: 40px; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(18),:nth-child(24),:nth-child(27),:nth-child(34),:nth-child(46),:nth-child(50),:nth-child(51)) .sp-track-name small { padding-left: 31px; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(10),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(16),:nth-child(17),:nth-child(19),:nth-child(21),:nth-child(22),:nth-child(23),:nth-child(37)) .sp-track-name small::before {
+  content: "VIP";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  width: 17px;
+  height: 11px;
+  border-radius: 2px;
+  background: #f33;
+  color: #fff;
+  font-size: 7.5px;
+  line-height: 11px;
+  text-align: center;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(15),:nth-child(25),:nth-child(29),:nth-child(31)) .sp-track-name small::before {
+  content: "超清母带";
+  position: absolute;
+  left: 0px;
+  top: 3px;
+  width: 36px;
+  height: 11px;
+  background: var(--tag-hq) 0 0 / 100% 100% no-repeat;
+  color: #c9a15a;
+  font-size: 7.5px;
+  line-height: 11px;
+  text-align: center;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(18),:nth-child(24),:nth-child(27),:nth-child(34),:nth-child(46),:nth-child(50),:nth-child(51)) .sp-track-name small::before {
+  content: "沉浸声";
+  position: absolute;
+  left: 0px;
+  top: 3px;
+  width: 27px;
+  height: 11px;
+  background: var(--tag-imm) 0 0 / 100% 100% no-repeat;
+  color: #c9a15a;
+  font-size: 7.5px;
+  line-height: 11px;
+  text-align: center;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(7),:nth-child(9),:nth-child(13),:nth-child(14),:nth-child(17),:nth-child(19),:nth-child(21)) .sp-track-name small::after {
+  content: "超清母带";
+  position: absolute;
+  left: 20px;
+  top: 3px;
+  width: 36px;
+  height: 11px;
+  background: var(--tag-hq) 0 0 / 100% 100% no-repeat;
+  color: #c9a15a;
+  font-size: 7.5px;
+  line-height: 11px;
+  text-align: center;
+}
+
+/* E3.6 第三行红色小标签 只有一部分歌有 越往后越少 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(7),:nth-child(9),:nth-child(10),:nth-child(13),:nth-child(15),:nth-child(18),:nth-child(20),:nth-child(23),:nth-child(26),:nth-child(30),:nth-child(34),:nth-child(39),:nth-child(45),:nth-child(50)) .sp-track-name::after {
+  display: block;
+  box-sizing: border-box;
+  width: max-content;
+  height: 12.5px;
+  margin-top: 2px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(255, 51, 51, .14);
+  color: #ff4b4b;
+  font-size: 8px;
+  line-height: 12.5px;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(2) .sp-track-name::after { content: "黑胶VIP热歌榜第4名›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(3) .sp-track-name::after { content: "万人收藏›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(4) .sp-track-name::after { content: "优质歌曲精选"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(7) .sp-track-name::after { content: "放松时都爱听›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(9) .sp-track-name::after { content: "十万评论›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(10) .sp-track-name::after { content: "百万人收藏›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(13) .sp-track-name::after { content: "评论过万›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(15) .sp-track-name::after { content: "收藏过万›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(18) .sp-track-name::after { content: "万人收藏›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(20) .sp-track-name::after { content: "放松时都爱听›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(23) .sp-track-name::after { content: "深夜单曲循环›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(26) .sp-track-name::after { content: "歌单收录过千›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(30) .sp-track-name::after { content: "评论过万›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(34) .sp-track-name::after { content: "十万评论›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(39) .sp-track-name::after { content: "收藏过万›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(45) .sp-track-name::after { content: "万人收藏›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(50) .sp-track-name::after { content: "评论过万›"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(2)::before {
+  content: "十万评论›";
+  position: absolute;
+  left: 92px;
+  bottom: 10px;
+  box-sizing: border-box;
+  height: 12.5px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(255, 51, 51, .14);
+  color: #ff4b4b;
+  font-size: 8px;
+  line-height: 12.5px;
+}
+
+/* E3.7 右边 心形和点赞数 (装饰) 第一首已点赞 (实心红色) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track .sp-track-name::before {
+  content: "9w+";
+  position: absolute;
+  top: 27px;
+  right: 96px;
+  width: 24px;
+  height: 23px;
+  margin-top: -11.5px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 23'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='24' height='23' fill='white'/%3E%3Ccircle cx='20.6' cy='4.4' r='5.4' fill='black'/%3E%3C/mask%3E%3C/defs%3E%3Cpath mask='url(%23m)' d='M12 21.3C5.3 16.7 2.1 13.2 2.1 9C2.1 5.8 4.5 3.3 7.6 3.3C9.4 3.3 11 4.1 12 5.5C13 4.1 14.6 3.3 16.4 3.3C19.5 3.3 21.9 5.8 21.9 9C21.9 13.2 18.7 16.7 12 21.3Z' fill='none' stroke='%23a9a9ae' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center / 24px 23px no-repeat;
+  color: color-mix(in srgb, var(--music-ink) 62%, transparent);
+  font: 700 8.5px/8px Arial, sans-serif;
+  letter-spacing: .2px;
+  text-indent: 18px;
+  white-space: nowrap;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(2) .sp-track-name::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 23'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='24' height='23' fill='white'/%3E%3Ccircle cx='20.4' cy='4.4' r='4.6' fill='black'/%3E%3C/mask%3E%3C/defs%3E%3Cpath mask='url(%23m)' d='M12 21.8C5 17 1.6 13.4 1.6 9C1.6 5.5 4.2 2.8 7.6 2.8C9.5 2.8 11 3.6 12 5C13 3.6 14.5 2.8 16.4 2.8C19.8 2.8 22.4 5.5 22.4 9C22.4 13.4 19 17 12 21.8Z' fill='%23ef4f45' stroke='%23ef4f45' stroke-width='.8' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color: #ef4f45;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(2) .sp-track-name::before { content: "999w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(3) .sp-track-name::before { content: "999w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(4) .sp-track-name::before { content: "900w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(5) .sp-track-name::before { content: "999w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(6) .sp-track-name::before { content: "999w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(7) .sp-track-name::before { content: "350w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(8) .sp-track-name::before { content: "29w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(9) .sp-track-name::before { content: "999w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(10) .sp-track-name::before { content: "120w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(11) .sp-track-name::before { content: "86w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(12) .sp-track-name::before { content: "410w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(13) .sp-track-name::before { content: "57w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(14) .sp-track-name::before { content: "18w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(15) .sp-track-name::before { content: "230w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(16) .sp-track-name::before { content: "9.6w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(17) .sp-track-name::before { content: "74w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(18) .sp-track-name::before { content: "5.2w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(19) .sp-track-name::before { content: "31w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(20) .sp-track-name::before { content: "12w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(21) .sp-track-name::before { content: "3.8w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(22) .sp-track-name::before { content: "46w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(23) .sp-track-name::before { content: "2.1w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(24) .sp-track-name::before { content: "8.7w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(25) .sp-track-name::before { content: "1.4w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(26) .sp-track-name::before { content: "6w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(27) .sp-track-name::before { content: "38w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(28) .sp-track-name::before { content: "7.3w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(29) .sp-track-name::before { content: "15w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(30) .sp-track-name::before { content: "2.6w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(31) .sp-track-name::before { content: "44w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(32) .sp-track-name::before { content: "9.1w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(33) .sp-track-name::before { content: "1.8w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(34) .sp-track-name::before { content: "23w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(35) .sp-track-name::before { content: "5.5w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(36) .sp-track-name::before { content: "3.2w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(37) .sp-track-name::before { content: "16w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(38) .sp-track-name::before { content: "1.1w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(39) .sp-track-name::before { content: "7.9w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(40) .sp-track-name::before { content: "2.4w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(41) .sp-track-name::before { content: "12w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(42) .sp-track-name::before { content: "6.6w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(43) .sp-track-name::before { content: "4.1w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(44) .sp-track-name::before { content: "1.5w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(45) .sp-track-name::before { content: "9.4w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(46) .sp-track-name::before { content: "3w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(47) .sp-track-name::before { content: "8.2w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(48) .sp-track-name::before { content: "1.9w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(49) .sp-track-name::before { content: "5w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(50) .sp-track-name::before { content: "2.8w+"; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(51) .sp-track-name::before { content: "6.1w+"; }
+
+/* E3.8 添加到歌单图标 (装饰) 和 最右边竖三点 (原来右边的按钮 功能不变) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track::after {
+  content: "";
+  position: absolute;
+  top: 27px;
+  right: 40px;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='24' height='24' fill='white'/%3E%3Ccircle cx='9.6' cy='18.2' r='5.2' fill='black'/%3E%3C/mask%3E%3C/defs%3E%3Cpath mask='url(%23m)' d='M4.3 4.7C4.3 3.1 6 2.2 7.3 2.9L20.6 10.5C21.8 11.2 21.8 12.8 20.6 13.5L7.3 21.1C6 21.8 4.3 20.9 4.3 19.3Z' fill='none' stroke='%23a3a3a8' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='M9.6 15.2v6M6.6 18.2h6' stroke='%23a3a3a8' stroke-width='1.7' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center / 24px 24px no-repeat;
+  pointer-events: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track > .sp-icon {
+  position: absolute;
+  top: 7px;
+  right: -1px;
+  width: 28px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--music-ink);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track > .sp-icon > * { display: none; }
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track > .sp-icon::before {
+  content: "";
+  display: block;
+  width: 4px;
+  height: 24px;
+  margin: auto;
+  background: radial-gradient(circle, color-mix(in srgb, var(--music-ink) 52%, transparent) 1.7px, transparent 2px) 0 0 / 4px 8px repeat-y;
+}
+
+/* E3.9 结果页没有底栏 小播放条贴底 返回键改成回首页 */
+/*      做法: 底栏不整个隐藏 而是把里面的 首页 按钮变成透明的 盖在返回箭头上 */
+/*      原来的返回键点击关掉 (它会退出应用) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-nav {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-dock {
+  padding-bottom: max(26px, env(safe-area-inset-bottom));
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-header > .sp-icon {
+  pointer-events: none;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-nav {
+  display: grid;
+  height: 0;
+  padding: 0;
+  overflow: visible;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-nav::before,
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-nav::after {
+  display: none;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-nav button {
+  visibility: hidden;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-nav button:nth-child(1) {
+  visibility: visible;
+  opacity: 0;
+  position: fixed;
+  left: 2px;
+  top: var(--hpt);
+  width: 46px;
+  height: 36px;
+  z-index: 30;
+}
+/* 底部渐隐: 内容在小播放条后面 36px 内慢慢淡出 */
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-dock {
+  position: relative;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-dock::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(to bottom, transparent, var(--music-bg) 36px);
+  pointer-events: none;
+}
+
+
+/* ============================================================
+   F 小播放条 和 底栏 (所有页面)
+   ============================================================ */
+
+/* F1 底栏: 首页 搜索 关注 我的 */
+#radio-screen .sp-nav {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  padding: 4px 0 max(6px, calc(42px - env(safe-area-inset-bottom)));
+}
+#radio-screen .sp-nav button {
+  grid-row: 1;
+  min-width: 0;
+  height: 40px;
+  flex-direction: row;
+  justify-content: center;
+  gap: 0;
+  font-size: 0;
+}
+#radio-screen .sp-nav button > * { display: none; }
+#radio-screen .sp-nav button::before,
+#radio-screen .sp-nav::after {
+  font-size: 14px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--music-ink) 50%, transparent);
+}
+#radio-screen .sp-nav button[aria-current="page"]::before {
+  font-weight: 400;
+  color: var(--music-ink);
+}
+#radio-screen .sp-nav button:nth-child(1) { grid-column: 1; }
+#radio-screen .sp-nav button:nth-child(2) { grid-column: 2; }
+#radio-screen .sp-nav button:nth-child(3) { grid-column: 4; }
+#radio-screen .sp-nav button:nth-child(1)::before { content: "首页"; }
+#radio-screen .sp-nav button:nth-child(2)::before { content: "搜索"; }
+#radio-screen .sp-nav button:nth-child(3)::before { content: "我的"; }   /* 原来的 音乐库 */
+#radio-screen .sp-nav::after {
+  content: "关注";
+  grid-column: 3;
+  grid-row: 1;
+  text-align: center;
+  pointer-events: none;
+}
+/* 底栏上方加一段渐变 内容慢慢淡进底栏 不再硬切 */
+#radio-screen .sp-nav::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 36px;
+  z-index: -1;
+  background: linear-gradient(to bottom, transparent, var(--music-bg));
+  pointer-events: none;
+}
+
+/* F2 日间模式小播放条的边框 (底色在 F3 里统一设置) */
+#radio-screen:not([data-theme="dark"]) .music-app .sp-mini {
+  border: 1px solid #ececec;
+}
+#radio-screen:not([data-theme="dark"]) .music-recent-art {
+  background: #ededed;
+  color: #171717;
+}
+#radio-screen[data-theme="dark"] .music-recent-art {
+  background: #1c1c1c;
+}
+
+/* F3 底部小播放条 (未播放 播放中) */
+/*    播放键是看 aria-label 是不是 暂停 来判断播放中的 如果播放中没有变化 告诉我 */
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini {
+  --mini-bg: rgba(128, 128, 132, .84);   /* 灰色半透明 数字越小越透 */
+  margin: 0 16px;
+  height: 43px;
+  min-height: 43px;
+  padding: 0;
+  gap: 6px;
+  border-radius: 22px;
+  background: var(--mini-bg);
+}
+/* 小播放条凸在内容上面 把后面深色底去掉 (底栏文字那一行保留底色) */
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-dock { background: transparent; z-index: 5; }
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-dock:has(.sp-mini:not([hidden])) { margin-top: -47px; }
+#radio-screen .sp-content { padding-bottom: 70px; }
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-progress { display: none; }
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song {
+  position: relative;
+  order: 1;
+  height: 43px;
+  gap: 0;
+  overflow: hidden;
+}
+/* 右边渐隐 (半透明底下不能再盖渐变 所以改成遮罩 把文字本身淡出) */
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+}
+#radio-screen:not([data-theme="dark"]):not(:has(#music-player:not([hidden]))) .sp-mini {
+  --mini-bg: rgba(222, 222, 227, .86);
+}
+/* 首页的 心动 也能点开播放页: 小播放条的点击区延伸到 心动 上面 (看不见) */
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-mini-song::after {
+  content: "";
+  position: fixed;
+  left: 48px;
+  top: var(--hpt);
+  width: 44px;
+  height: 35px;
+}
+/* 黑胶封面 播放时转 */
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song img {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  border: 6.5px solid #0a0a0a;
+  background: #0a0a0a;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini:has([aria-label="暂停"]) .sp-mini-song img { animation: sp-spin 18s linear infinite; }
+/* 歌名 - 歌手 一行 播放时太长会来回滚动 */
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song > span {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  margin-left: 8.7px;
+  white-space: nowrap;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song strong {
+  display: inline;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--music-ink);
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song small {
+  display: inline;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--tab-dim);
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song small::before {
+  content: "-";
+  margin: 0 6px;
+}
+@keyframes mini-mq {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(min(0px, calc(100vw - 183px - 100%))); }
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini:has([aria-label="暂停"]) .sp-mini-song > span {
+  animation: mini-mq 10s ease-in-out infinite alternate;
+}
+/* 右边两个按钮: 原来的 播放暂停 变成圆环 原来的 耳机 变成播放列表图标 (功能不变) */
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini > .sp-icon {
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini > .sp-icon > * { display: none; }
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini .sp-mini-song + .sp-icon { order: 3; margin-right: 15px; }
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini .sp-icon + .sp-icon { order: 2; }
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini .sp-mini-song + .sp-icon::before {
+  content: "";
+  width: 19px;
+  height: 19px;
+  background: var(--music-ink);
+  -webkit-mask: var(--ico-queue) center / contain no-repeat;
+  mask: var(--ico-queue) center / contain no-repeat;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini .sp-icon + .sp-icon::before {
+  content: "";
+  width: 23px;
+  height: 23px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2.4px solid color-mix(in srgb, var(--music-ink) 88%, transparent);
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini .sp-icon + .sp-icon[aria-label="暂停"]::before {
+  border-color: color-mix(in srgb, var(--music-ink) 30%, transparent);
+  border-top-color: var(--music-ink);
+  transform: rotate(-35deg);
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini .sp-icon + .sp-icon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -4.5px;
+  background: var(--music-ink);
+  -webkit-mask: var(--ico-tri) center / contain no-repeat;
+  mask: var(--ico-tri) center / contain no-repeat;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini .sp-icon + .sp-icon[aria-label="暂停"]::after {
+  margin: -5.5px 0 0 -5.5px;
+  -webkit-mask: var(--ico-pause) center / contain no-repeat;
+  mask: var(--ico-pause) center / contain no-repeat;
+}
+
+
+/* ============================================================
+   G 播放队列面板 (播放页点列表出来的那个) 仿网易云 当前播放 / 历史播放
+   先把搜索页的列表样式全部挡掉 再按网易云重做
+   重复写 .sp-sheet 是为了把优先级顶高 这样不管在哪个页面打开都不会被搜索页规则盖掉
+   ============================================================ */
+
+/* G1 面板本体 高度和更多弹窗共用最上面的 --sheet-h */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) {
+  counter-reset: spq;
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 0 0 110px;
+  height: var(--sheet-h, 66dvh) !important;
+  min-height: 0 !important;
+  max-height: var(--sheet-h, 66dvh) !important;
+  border-radius: 26px 26px 0 0;
+  background: #1c1c1e;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track)::-webkit-scrollbar {
+  display: none;
+}
+/* 如果歌曲外面还包了一层 把那一层上的搜索页装饰也去掉 */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) :is(div, section, ul):has(> .sp-track) {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) :is(div, section, ul):has(> .sp-track)::before,
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) :is(div, section, ul):has(> .sp-track)::after {
+  content: none !important;
+}
+
+/* G2 顶部小横条 (顺便放 来自：心动) */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-handle {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  width: 34px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .2);
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-handle::before {
+  content: "来自：心动";
+  position: absolute;
+  left: -147px;
+  top: 65px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, .45);
+  pointer-events: none;
+}
+
+/* G3 标题行 固定在最上面 (当前播放 历史播放 + 右边两个图标) */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-sheet-heading {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 98.3px;
+  margin: -12px 0 0;
+  padding: 0;
+  background: #1c1c1e;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-sheet-heading h2 {
+  margin: 0;
+  font-size: 0;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-sheet-heading h2::before {
+  content: "当前播放";
+  position: absolute;
+  left: 16px;
+  top: 29.7px;
+  font-size: 15.5px;
+  font-weight: 400;
+  line-height: 24px;
+  white-space: nowrap;
+  color: #fff;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-sheet-heading h2::after {
+  content: "历史播放";
+  position: absolute;
+  left: 120.3px;
+  top: 29.7px;
+  font-size: 15.5px;
+  font-weight: 400;
+  line-height: 24px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, .4);
+}
+/* 右边 列表勾选 图标 */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-sheet-heading::before {
+  content: "";
+  position: absolute;
+  left: 282px;
+  top: 33.7px;
+  width: 16px;
+  height: 16px;
+  background: rgba(255, 255, 255, .88);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 5h19M2.5 11h19M2.5 17h10M15 18.2l2.6 2.6 4.8-5.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 5h19M2.5 11h19M2.5 17h10M15 18.2l2.6 2.6 4.8-5.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+/* 右边 垃圾桶 图标 */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-sheet-heading::after {
+  content: "";
+  position: absolute;
+  left: 321px;
+  top: 30.2px;
+  width: 22px;
+  height: 23px;
+  background: rgba(255, 255, 255, .88);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6h17M9 6V3.6h6V6M5.8 6l.9 14.4h10.6L18.2 6M12 10v7.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6h17M9 6V3.6h6V6M5.8 6l.9 14.4h10.6L18.2 6M12 10v7.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+/* 原来的关闭按钮 变成看不见的点击区 盖在列表勾选图标上 */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) > .sp-sheet-heading > button {
+  position: absolute;
+  right: 50px;
+  top: 26px;
+  width: 40px;
+  height: 30px;
+  opacity: 0;
+}
+/* 把 90首歌曲 清除待播 那一行变成高度 0 的隐形条 里面的 清除待播 按钮挪到垃圾桶上 (点垃圾桶 = 清除待播) */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .music-result-heading {
+  display: block;
+  position: sticky;
+  top: 98.3px;
+  z-index: 4;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  font-size: 0;
+  color: transparent;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .music-result-heading > :not(button) {
+  display: none;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .music-result-heading button {
+  display: block;
+  position: absolute;
+  left: 312px;
+  top: -73.6px;
+  width: 40px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  font-size: 0;
+}
+/* 当前播放右上角的小数字 = 歌曲数量 (用计数器数出来的) */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track)::after {
+  content: counter(spq);
+  position: fixed;
+  z-index: 6;
+  left: 78.5px;
+  top: calc(100dvh - var(--sheet-h, 66dvh) + 31.8px);
+  right: auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  font-size: 8px;
+  font-weight: 400;
+  line-height: 10px;
+  color: rgba(255, 255, 255, .92);
+  pointer-events: none;
+}
+
+/* G4 底部 顺序播放 智能过渡 (装饰) 加一段渐变 */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track)::before {
+  content: "";
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: block;
+  width: auto;
+  height: 140px;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='44' viewBox='0 0 360 44'%3E%3Crect x='16' y='0' width='154' height='44' rx='22' fill='%23fff' fill-opacity='.07'/%3E%3Crect x='180' y='0' width='154' height='44' rx='22' fill='%23fff' fill-opacity='.07'/%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.92' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M72.2 22.4a5.8 5.8 0 1 1-1.7-4.1'/%3E%3Cpath d='M71 14.8V18.8H67'/%3E%3Ccircle cx='228.6' cy='22.4' r='5.8'/%3E%3Ccircle cx='235.8' cy='22.4' r='5.8'/%3E%3C/g%3E%3Cg font-family='PingFang SC,Helvetica Neue,Arial,sans-serif' font-size='12' font-weight='500' fill='%23fff' fill-opacity='.92'%3E%3Ctext x='82' y='26.2'%3E%E9%A1%BA%E5%BA%8F%E6%92%AD%E6%94%BE%3C/text%3E%3Ctext x='246.5' y='26.2'%3E%E6%99%BA%E8%83%BD%E8%BF%87%E6%B8%A1%3C/text%3E%3C/g%3E%3C/svg%3E") 0 calc(100% - 30px) / 360px 44px no-repeat,
+    linear-gradient(to bottom, transparent, #1c1c1e 62%);
+}
+
+/* G5 歌曲行: 48 高 没有封面 歌名 加 小字歌手 同一行 右边 叉 和 三条横线 */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track {
+  counter-increment: spq;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  box-sizing: border-box;
+  height: 48px;
+  min-height: 0;
+  padding: 0 87px 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track > img,
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track > .sp-liked-art {
+  display: none;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track .sp-track-name {
+  display: flex;
+  align-items: baseline;
+  position: static;
+  flex: 1;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track .sp-track-name strong {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: auto;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+  color: rgba(255, 255, 255, .95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track.current .sp-track-name strong {
+  color: #ef4f45;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track .sp-track-name small {
+  display: block;
+  flex: 0 99 auto;
+  min-width: 26px;
+  height: auto;
+  margin: 0 0 0 6px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 20px;
+  color: rgba(255, 255, 255, .5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* 歌手前面的小点 (把搜索页的 VIP 标换掉) */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track .sp-track-name small::before {
+  content: "·";
+  position: static;
+  display: inline;
+  width: auto;
+  height: auto;
+  margin: 0 5px 0 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+}
+/* 搜索页的其它装饰 (超清母带 红色标签 点赞数 加入歌单) 在这里全部不要 */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track .sp-track-name small::after,
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track .sp-track-name::before,
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track .sp-track-name::after,
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track::before {
+  content: none !important;
+}
+/* 右边 三条横线 (装饰) */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 22px;
+  width: 12px;
+  height: 9px;
+  margin: -4.5px 0 0;
+  background: rgba(255, 255, 255, .5);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M1 1h10M1 4.5h10M1 8h10'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M1 1h10M1 4.5h10M1 8h10'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+/* 右边 叉 (用原来那一行右边的按钮 功能不变) */
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track > .sp-icon {
+  position: absolute;
+  top: 50%;
+  right: 56px;
+  width: 28px;
+  height: 40px;
+  margin: -20px 0 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track > .sp-icon > * {
+  display: none;
+}
+#radio-screen .sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet.sp-sheet:has(.sp-track) .sp-track > .sp-icon::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  background: rgba(255, 255, 255, .6);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3.5 3.5l17 17M20.5 3.5l-17 17'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3.5 3.5l17 17M20.5 3.5l-17 17'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+
+/* ============================================================
+   H 我的页 (底栏第三个) 仿网易云
+   只在 我的 主页生效 点进歌单页 搜索页 播放页都不会再出现这些东西
+   ============================================================ */
+
+/* H0 想改的都在这里 (引号别删) */
+#radio-screen {
+  --my-sign: "不懂";
+  --my-badge: "1枚徽章·慢热";
+  --my-stats: "5 关注\3000 2 粉丝\3000 Lv.8\3000 232 小时";
+  --my-status: "+ 添加状态";
+  /* 昵称右边的金色徽章文字 不想要徽章就把下一行的注释符号去掉 */
+  --my-vip: "SVIP·伍";
+  /* --my-vip-display: none; */
+  /* 四个快捷按钮的字 写两个字 */
+  --my-q1: "最近";
+  --my-q2: "本地";
+  --my-q3: "会员";
+  --my-q4: "装扮";
+  /* 音乐 播客 笔记 写两个字 */
+  --my-t1: "音乐";
+  --my-t2: "播客";
+  --my-t3: "笔记";
+  /* 近期 创建 第二个可以带上标数字 */
+  --my-s1: "近期";
+  --my-s2: "创建³";
+  /* 列表里 已点赞的歌曲 和 最近播放 显示成什么名字 (本地音乐 保持原名) */
+  --my-liked-name: "我喜欢的音乐";
+  --my-recent-name: "听歌排行";
+  /* 右上角两个按钮的点击位置 点反了就把这两个数字对调 */
+  --my-hit-plus: 266px;    /* 加号 = 添加歌单 */
+  --my-hit-dots: 314px;    /* 三个点 = 搜索音乐库 */
+  /* 名字和头像在文件最上面的 统一设置 里改 */
+  /* 背景 三个特殊封面 把整行的注释符号去掉再填图片地址 (三个封面不填就是原来的图标) */
+  /* 这三个封面在首页 我的页 歌单页 推荐歌单那一排 所有页面统一生效 */
+  --my-bg: url("https://img.baibai.cv/f/zvjXfD/IMG_20260727_091134.jpg") center top / cover no-repeat;
+  --my-liked-cover: url("https://img.baibai.cv/f/nY1Gip/IMG_20260727_091246.jpg") center / cover no-repeat;
+  /* --my-local-cover: url("本地音乐封面地址") center / cover no-repeat; */
+  /* --my-recent-cover: url("听歌排行封面地址") center / cover no-repeat; */
+
+  /* 日间配色 */
+  --my-ink: #171717;
+  --my-dim: rgba(0, 0, 0, .5);
+  --my-panel-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='500' viewBox='0 0 360 500'%3E%3Cpath d='M0 391a14 14 0 0 1 14-14H346a14 14 0 0 1 14 14V500H0Z' fill='%23fff'/%3E%3Crect y='424' width='360' height='.7' fill='%23000' fill-opacity='.08'/%3E%3Crect x='60.3' y='422.3' width='34' height='2' rx='1' fill='%23171717'/%3E%3Cg fill='none' stroke='%23171717' stroke-opacity='.8' stroke-width='1.2' stroke-linecap='round'%3E%3Crect x='17.9' y='445.6' width='9.6' height='8.4' rx='2'/%3E%3Cpath d='M20.1 445.6v-1.4a2.6 2.6 0 0 1 5.2 0v1.4'/%3E%3C/g%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.5' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M312.7 447.8V443.5A3.5 3.5 0 0 0 309.2 440H300.2A3.5 3.5 0 0 0 296.7 443.5V452.5A3.5 3.5 0 0 0 300.2 456H309.2A3.5 3.5 0 0 0 312.7 452.5V451.6'/%3E%3Cpath d='M312.7 449.7H303.6M306.6 446.9L303.6 449.7L306.6 452.5'/%3E%3C/g%3E%3Cg fill='%23000' fill-opacity='.5'%3E%3Ccircle cx='340.7' cy='441.7' r='1.4'/%3E%3Ccircle cx='340.7' cy='448' r='1.4'/%3E%3Ccircle cx='340.7' cy='454.3' r='1.4'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* 夜间配色 */
+#radio-screen[data-theme="dark"] {
+  --my-ink: #fff;
+  --my-dim: rgba(255, 255, 255, .5);
+  --my-panel-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='500' viewBox='0 0 360 500'%3E%3Cpath d='M0 391a14 14 0 0 1 14-14H346a14 14 0 0 1 14 14V500H0Z' fill='%230e0e16'/%3E%3Crect y='424' width='360' height='.7' fill='%23fff' fill-opacity='.07'/%3E%3Crect x='60.3' y='422.3' width='34' height='2' rx='1' fill='%23fff'/%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.75' stroke-width='1.2' stroke-linecap='round'%3E%3Crect x='17.9' y='445.6' width='9.6' height='8.4' rx='2'/%3E%3Cpath d='M20.1 445.6v-1.4a2.6 2.6 0 0 1 5.2 0v1.4'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M312.7 447.8V443.5A3.5 3.5 0 0 0 309.2 440H300.2A3.5 3.5 0 0 0 296.7 443.5V452.5A3.5 3.5 0 0 0 300.2 456H309.2A3.5 3.5 0 0 0 312.7 452.5V451.6'/%3E%3Cpath d='M312.7 449.7H303.6M306.6 446.9L303.6 449.7L306.6 452.5'/%3E%3C/g%3E%3Cg fill='%23fff' fill-opacity='.55'%3E%3Ccircle cx='340.7' cy='441.7' r='1.4'/%3E%3Ccircle cx='340.7' cy='448' r='1.4'/%3E%3Ccircle cx='340.7' cy='454.3' r='1.4'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* H1 基础 (只在我的主页) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) {
+  --hp: calc(var(--hpt) - 36.5px);          /* 整体上下偏移 刘海屏自动补偿 顶栏图标就是靠它和首页对齐的 */
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-content {
+  position: relative;
+  background: var(--music-bg);
+}
+/* 原来的筛选条 排序行 小头像 不要了 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-pills,
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-sort,
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header .sp-profile {
+  display: none;
+}
+
+/* H2 顶部大块: 背景图 + 渐变 + 画好的快捷按钮和图标 + 圆角卡片 (日夜间各一套) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header {
+  position: relative;
+  display: block;
+  height: calc(var(--hp) + 469.3px);
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cg fill='%23fff' fill-opacity='.11'%3E%3Crect x='16' y='319' width='63.3' height='33.7' rx='8'/%3E%3Crect x='89.7' y='319' width='63.3' height='33.7' rx='8'/%3E%3Crect x='163.3' y='319' width='63.4' height='33.7' rx='8'/%3E%3Crect x='236.7' y='319' width='63.3' height='33.7' rx='8'/%3E%3Crect x='310' y='319' width='34' height='33.7' rx='8'/%3E%3C/g%3E%3Ccircle cx='33.7' cy='336' r='7' fill='%23fff' fill-opacity='.85'/%3E%3Cpath d='M33.7 331.8v4.4l3 1.7' stroke='%23222' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Crect x='101' y='330' width='12.6' height='10.6' rx='2.2' fill='%23fff' fill-opacity='.85'/%3E%3Crect x='102.4' y='326.8' width='9.8' height='2' rx='1' fill='%23fff' fill-opacity='.85'/%3E%3Cpath d='M107.3 332.4v4.2M105.3 334.8l2 2 2-2' stroke='%23222' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='180.7' cy='336' r='7.2' fill='%23fff' fill-opacity='.85'/%3E%3Ctext x='180.7' y='337.9' font-size='5.4' font-weight='700' text-anchor='middle' fill='%23222' font-family='Arial,sans-serif'%3EVIP%3C/text%3E%3Cpath d='M246.3 331.4l3.7-2.6c.6 1.3 1.7 2 3 2s2.4-.7 3-2l3.7 2.6-1.8 3.3-1.9-.9v7h-9.2v-7l-1.9.9z' fill='%23fff' fill-opacity='.85'/%3E%3Cg fill='%23fff' fill-opacity='.85'%3E%3Crect x='320.7' y='329.4' width='5.6' height='5.6' rx='1.5'/%3E%3Cpath d='M331.4 328.4l3 3-3 3-3-3z' stroke='%23fff' stroke-opacity='.85' stroke-width='1' stroke-linejoin='round'/%3E%3Crect x='320.7' y='337.2' width='5.6' height='5.6' rx='1.5'/%3E%3Crect x='328.6' y='337.2' width='5.6' height='5.6' rx='1.5'/%3E%3C/g%3E%3C/svg%3E") 0 var(--hp) / 360px 360px no-repeat,
+    var(--my-panel-svg) 0 var(--hp) / 360px 500px no-repeat,
+    linear-gradient(to bottom, rgba(0, 0, 0, .25) 0, rgba(0, 0, 0, .55) calc(var(--hp) + 200px), #000 calc(var(--hp) + 340px)),
+    var(--my-bg, linear-gradient(#2c2c33, #0a0a0d));
+}
+
+/* H3 头像 (圆 80 白边 3) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 140px;
+  top: calc(var(--hp) + 95.8px);
+  width: 80px;
+  height: 80px;
+  box-sizing: border-box;
+  border: 2.7px solid #fff;
+  border-radius: 50%;
+  background: var(--user-avatar, none) center / cover no-repeat, linear-gradient(135deg, #55555c, #26262b);
+}
+
+/* H4 昵称 + 金色 SVIP 徽章 (一行 整组居中 名字长短都自动对齐) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header h1 {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: calc(var(--hp) + 193.7px);
+  width: 360px;
+  height: 30px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  font-size: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header h1::before {
+  content: var(--user-name);
+  display: block;
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 30px;
+  white-space: nowrap;
+  color: #fff;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header h1::after {
+  content: var(--my-vip);
+  display: var(--my-vip-display, block);
+  box-sizing: border-box;
+  flex: none;
+  height: 16.4px;
+  margin-left: 6px;
+  padding: 0 5px 0 19.5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 16.4px;
+  white-space: nowrap;
+  color: #f5e4bc;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f8e0a0'/%3E%3Cstop offset='.5' stop-color='%23c8963c'/%3E%3Cstop offset='1' stop-color='%23f1d088'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='1' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23d9ac55'/%3E%3Cstop offset='1' stop-color='%23a9782c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='50' fill='%231e1409'/%3E%3Ccircle cx='50' cy='50' r='45' fill='url(%23g)'/%3E%3Ccircle cx='50' cy='50' r='24' fill='%231e1409'/%3E%3Ccircle cx='50' cy='50' r='17' fill='url(%23h)'/%3E%3Ccircle cx='50' cy='50' r='3.6' fill='%231e1409'/%3E%3C/svg%3E") 0 50% / 16.4px 16.4px no-repeat,
+    radial-gradient(circle at calc(100% - 6.7px) 50%, #3b2f2b 6.7px, transparent 7px),
+    linear-gradient(#3b2f2b, #3b2f2b) 8.2px 50% / calc(100% - 15px) 13.4px no-repeat;
+}
+
+/* H5 个性签名 (借用左上角原来的返回键这个元素 它本身已经是装饰 点不了) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header > .sp-icon {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: calc(var(--hp) + 223.7px);
+  width: 360px;
+  height: 23px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header > .sp-icon > * {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header > .sp-icon::before {
+  content: var(--my-sign);
+  display: block;
+  width: auto;
+  height: auto;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  font-size: 12px;
+  line-height: 23px;
+  text-align: center;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, .62);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header > .sp-icon::after {
+  content: none;
+}
+
+/* H6 徽章那一行: 小盾牌跟着文字走 整体居中 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions {
+  position: static;
+  display: block;
+  height: 0;
+  margin: 0;
+  padding: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions::before {
+  content: var(--my-badge);
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: calc(var(--hp) + 246px);
+  transform: translateX(-50%);
+  padding-left: 12px;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 20px;
+  color: rgba(255, 255, 255, .62);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 11'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.62' stroke-width='1' stroke-linejoin='round'%3E%3Cpath d='M5 .8l4 1.4v3.5c0 2.1-1.6 3.7-4 4.5-2.4-.8-4-2.4-4-4.5V2.2z'/%3E%3Ccircle cx='5' cy='5.2' r='1.5'/%3E%3C/g%3E%3C/svg%3E") 0 center / 9px 10px no-repeat;
+}
+
+/* H7 统计行 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header::after {
+  content: var(--my-stats);
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: calc(var(--hp) + 280.7px);
+  width: 360px;
+  text-align: center;
+  white-space: pre;
+  font-size: 13px;
+  letter-spacing: .3px;
+  line-height: 20px;
+  color: rgba(255, 255, 255, .88);
+}
+
+/* H8 四个快捷按钮的字 (每个间距 73.3) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions::after {
+  content: var(--my-q1) "\3000\3000\3000\3000" var(--my-q2) "\3000\3000\3000\3000" var(--my-q3) "\3000\3000\3000\3000" var(--my-q4);
+  position: absolute;
+  z-index: 2;
+  left: 46px;
+  top: calc(var(--hp) + 325.8px);
+  white-space: pre;
+  letter-spacing: .22px;
+  font-size: 12px;
+  line-height: 20px;
+  color: rgba(255, 255, 255, .92);
+}
+
+/* H9 音乐 播客 笔记 (第一个深色 其余灰色 下划线是画好的) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-content::after {
+  content: var(--my-t1) "\3000\3000\3000\3000" var(--my-t2) "\3000\3000\3000\3000" var(--my-t3);
+  position: absolute;
+  z-index: 2;
+  left: 60.3px;
+  top: calc(var(--hp) + 391.3px);
+  white-space: pre;
+  letter-spacing: .12px;
+  font-size: 17px;
+  line-height: 24px;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background: linear-gradient(90deg, var(--my-ink) 0 68px, var(--my-dim) 68px);
+  -webkit-background-clip: text;
+  background-clip: text;
+  pointer-events: none;
+}
+
+/* H10 近期 创建 (锁头是画好的) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-content::before {
+  content: var(--my-s1) "\3000\3000" var(--my-s2);
+  position: absolute;
+  z-index: 2;
+  left: 32.3px;
+  top: calc(var(--hp) + 438.3px);
+  white-space: pre;
+  font-size: 13px;
+  line-height: 20px;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background: linear-gradient(90deg, var(--my-ink) 0 39px, var(--my-dim) 39px);
+  -webkit-background-clip: text;
+  background-clip: text;
+  pointer-events: none;
+}
+
+/* H11 顶栏: 图标和 添加状态 画在 .music-app 上 固定不动 位置和首页顶栏一样 半透明 */
+/*      原来右上角三个按钮变成看不见的点击区: 第一个 = 加号 (添加歌单) 第二个 = 三个点 (搜索音乐库) 第三个及以后 不再显示不能点 */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top))::after {
+  content: var(--my-status);
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: var(--hpt);
+  width: 360px;
+  height: 35px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 35px;
+  color: #fff;
+  opacity: .72;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='35' viewBox='0 0 360 35'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M16.9 11.5h16.2M16.9 17.5h16.2M16.9 23.5h16.2' stroke-width='1.7'/%3E%3Cpath d='M286 8.7v17.6M277.2 17.5h17.6' stroke-width='1.3'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='334' cy='9.2' r='1.8'/%3E%3Ccircle cx='334' cy='17.5' r='1.8'/%3E%3Ccircle cx='334' cy='25.8' r='1.8'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 360px 35px no-repeat;
+  pointer-events: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top))::before {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--hpt) + 41px);
+  background: var(--music-bg);
+  opacity: 0;
+  pointer-events: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions .sp-icon {
+  position: fixed;
+  z-index: 4;
+  top: var(--hpt);
+  width: 40px;
+  height: 35px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions .sp-icon > * {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions .sp-icon::before,
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions .sp-icon::after {
+  content: none;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions .sp-icon:nth-child(1) {
+  left: var(--my-hit-plus);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions .sp-icon:nth-child(2) {
+  left: var(--my-hit-dots);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header-actions .sp-icon:nth-child(n+3) {
+  display: none;
+}
+
+/* H12 列表往下滑后 顶栏出现背景 (图标在日间会变成深色) */
+/*      需要支持滚动联动动画的浏览器 (安卓 Chrome 可以) 不支持的话就不会出现背景 */
+@keyframes my-bar-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes my-ico-dark {
+  from { filter: none; }
+  to { filter: invert(1); }
+}
+@supports (animation-timeline: scroll()) {
+  #radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) {
+    timeline-scope: --mylib;
+  }
+  #radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-content {
+    scroll-timeline: --mylib block;
+  }
+  #radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top))::before {
+    animation: my-bar-in linear both;
+    animation-timeline: --mylib;
+    animation-range: 90px 170px;
+  }
+  #radio-screen:not([data-theme="dark"]) .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top))::after {
+    animation: my-ico-dark linear both;
+    animation-timeline: --mylib;
+    animation-range: 90px 170px;
+  }
+}
+
+/* H13 歌单列表行: 封面 52 圆角 4 歌名 15 小字 12 行距 68 右边三点 (第一行没有) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row {
+  position: relative;
+  gap: 12px;
+  padding: 8px 16px;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row > img,
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row > .sp-liked-art {
+  width: 52px;
+  height: 52px;
+  border-radius: 4px;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row strong {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--my-ink);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row small {
+  margin-top: 3.7px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--my-dim);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row small svg {
+  color: var(--my-dim);
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row ~ .sp-library-row::after {
+  content: "";
+  position: absolute;
+  right: 17.3px;
+  top: 50%;
+  width: 4px;
+  height: 20px;
+  margin-top: -10px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--my-ink) 55%, transparent) 1.4px, transparent 1.7px) 0 0 / 4px 6.3px repeat-y;
+  pointer-events: none;
+}
+
+/* H14 三个特殊行 (已点赞的歌曲 本地音乐 最近播放) 改名 */
+/*      用不同的类名分开认 改名只改对应那一行 互不影响 */
+/*      封面见 H15 */
+/* 我喜欢的音乐 (已点赞的歌曲) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row:has(> .sp-liked-art):not(:has(> .music-local-art)):not(:has(> .music-recent-art)) strong {
+  font-size: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row:has(> .sp-liked-art):not(:has(> .music-local-art)):not(:has(> .music-recent-art)) strong::before {
+  content: var(--my-liked-name);
+  font-size: 15px;
+  line-height: 22px;
+}
+/* 最近播放 -> 听歌排行 (本地音乐 保持原名) */
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row:has(> .music-recent-art) strong {
+  font-size: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row:has(> .music-recent-art) strong::before {
+  content: var(--my-recent-name);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* H15 我喜欢的音乐 本地音乐 听歌排行 的封面: 所有页面统一用 H0 里那三个变量 */
+/*     (首页快捷卡片 我的页列表 歌单页大封面 推荐歌单那一排 都会生效) */
+/*     歌曲行里的小封面不在这里面 不会被盖掉 */
+#radio-screen .sp-library-row > :is(.sp-liked-art, .music-local-art, .music-recent-art),
+#radio-screen .sp-album > .sp-liked-art {
+  position: relative;
+}
+#radio-screen .sp-library-row > :is(.sp-liked-art, .music-local-art, .music-recent-art),
+#radio-screen .sp-album > .sp-liked-art,
+#radio-screen .sp-playlist-cover.sp-liked-art {
+  overflow: hidden;
+}
+#radio-screen :is(.sp-quick, .sp-library-row, .sp-album) > :is(.sp-liked-art, .music-local-art, .music-recent-art)::before,
+#radio-screen .sp-playlist-cover.sp-liked-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: none;
+}
+/* 我喜欢的音乐 */
+#radio-screen :is(.sp-quick, .sp-library-row, .sp-album) > .sp-liked-art:not(.music-local-art):not(.music-recent-art)::before,
+#radio-screen .sp-playlist-cover.sp-liked-art:not(.music-local-art):not(.music-recent-art)::before {
+  background: var(--my-liked-cover, none);
+}
+/* 本地音乐 */
+#radio-screen :is(.sp-quick, .sp-library-row, .sp-album) > .music-local-art::before,
+#radio-screen .sp-playlist-cover.music-local-art::before {
+  background: var(--my-local-cover, none);
+}
+/* 听歌排行 (最近播放) */
+#radio-screen :is(.sp-quick, .sp-library-row, .sp-album) > .music-recent-art::before,
+#radio-screen .sp-playlist-cover.music-recent-art::before {
+  background: var(--my-recent-cover, none);
+}
+
+
+/* ============================================================
+   I 歌单页 仿网易云 (页面里有 .sp-playlist-top 的时候)
+   ============================================================ */
+
+/* I0 想改的都在这里 (引号别删) */
+#radio-screen {
+  --pl-plays: "2次播放";                    /* 播放次数 */
+  --pl-desc: "来说说创建歌单的理由吧 ~";     /* 简介那一行 */
+  --pl-cover: 90px;                        /* 封面大小 (上半部分整体比例主要看这个) */
+  --pl-bar: #454547;                       /* 整页背景的灰色 下滑后的顶栏也是这个颜色 (不透明) */
+  --pl-panel: rgba(255, 255, 255, .08);    /* 列表那一整块的白色半透明 数字越大越白 */
+  /* 创建者名字和小头像在文件最上面的 统一设置 里改 */
+  /* 整页背景图 把整行的注释符号去掉再填 */
+  /* --pl-bg: url("背景图地址") center / cover no-repeat;     填了以后整页用这张图 顶栏还是 --pl-bar 的灰色 */
+}
+/* 纯 CSS 读不到歌单封面的图片地址 没法把歌单自己的封面放大模糊 */
+/* 所以背景默认是纯灰色 想换颜色就改上面的 --pl-bar */
+
+/* I1 基础 */
+#radio-screen .music-app:has(.sp-playlist-top) {
+  --hq: calc(var(--hpt) - 32.5px);          /* 整体上下偏移 顶栏图标和首页对齐就靠它 */
+  background: var(--pl-bg, var(--pl-bar, #454547));
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-content {
+  --music-ink: #fff;
+  --music-muted: rgba(255, 255, 255, .55);
+  display: flex;                           /* 让最下面那块半透明能自动撑满 歌曲少的时候也不会在中间断掉 */
+  flex-direction: column;
+  background: transparent;
+  padding-bottom: 0;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-content > * {
+  flex: none;
+}
+/* 在歌单中搜索 那个输入框先藏起来 (想要回来就删掉这一段) */
+#radio-screen .music-app:has(.sp-playlist-top) .music-list-filter {
+  display: none;
+}
+/* 列表最后一块 自动撑到屏幕底 (最少 70px 给小播放条留位置) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-content::after {
+  content: "";
+  display: block;
+  flex: 1 0 70px;
+  background: var(--pl-panel, rgba(255, 255, 255, .08));
+}
+/* 歌单页没有底栏 (网易云就是这样) 只留小播放条悬在列表上面 想把底栏加回来就删掉下面这一段 */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-nav {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-dock {
+  padding-bottom: max(26px, env(safe-area-inset-bottom));
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-playlist-top) .sp-dock {
+  margin-top: calc(-4px - max(26px, env(safe-area-inset-bottom)));
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-playlist-top) .sp-dock:has(.sp-mini:not([hidden])) {
+  margin-top: calc(-47px - max(26px, env(safe-area-inset-bottom)));
+}
+
+/* I2 顶部大块 (高度到歌曲列表开始) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top {
+  position: relative;
+  height: calc(var(--hq) + 312px);
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: #fff;
+}
+
+/* I3 封面 98 圆角 7 上面露出一条浅色的叠层 */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-cover {
+  position: absolute;
+  left: 20px;
+  top: calc(var(--hq) + 80px);
+  width: var(--pl-cover, 90px);
+  height: var(--pl-cover, 90px);
+  margin: 0;
+  border-radius: 7px;
+  object-fit: cover;
+  box-shadow: 0 -9px 0 -6px rgba(255, 255, 255, .22);
+}
+
+/* I4 标题 + 创建者 (小头像 名字) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top h1 {
+  position: absolute;
+  left: calc(20px + var(--pl-cover, 90px) + 14px);
+  right: 16px;
+  top: calc(var(--hq) + 84px);
+  height: 28px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 28px;
+  white-space: nowrap;
+  color: #fff;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top h1::before {
+  content: var(--user-name);
+  position: absolute;
+  left: 19.3px;
+  top: 28px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, .88);
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top h1::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 31.2px;
+  width: 13.3px;
+  height: 13.3px;
+  border-radius: 50%;
+  background: var(--user-avatar, none) center / cover no-repeat, linear-gradient(135deg, #6a6a72, #2c2c32);
+}
+
+/* I5 三个药丸 (分享 评论 收藏 装饰) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: calc(var(--hq) + 184px);
+  width: 360px;
+  height: 36px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='36' viewBox='0 0 360 36'%3E%3Cdefs%3E%3Cmask id='a'%3E%3Crect width='360' height='40' fill='%23fff'/%3E%3Cpath d='M161.8 17.6h8.4M161.8 21.6h5.4' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M275.85 19.4v6M272.85 22.4h6' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/mask%3E%3C/defs%3E%3Cg fill='%23fff' fill-opacity='.12'%3E%3Crect x='20' y='0' width='98' height='36' rx='18'/%3E%3Crect x='130' y='0' width='98' height='36' rx='18'/%3E%3Crect x='240' y='0' width='98' height='36' rx='18'/%3E%3C/g%3E%3Cg transform='translate(0 -1.65)'%3E%3Cg fill='%23fff' fill-opacity='.92' mask='url(%23a)'%3E%3Cpath d='M54 27.2c.2-7.2 4.6-11.8 12.4-12.4V10.5L75 18.7l-8.6 8.2v-4.6c-4.6.1-8.6 1.5-12.4 4.9z'/%3E%3Cpath d='M157.3 20c0-5 3.9-8.7 8.7-8.7s8.7 3.7 8.7 8.7-3.9 8.7-8.7 8.7c-1.5 0-2.9-.4-4.1-1l-4.6 1.2 1.3-3.9c-.6-1.3-1.3-2.9-1.3-5z'/%3E%3Crect x='269.2' y='10.3' width='13.3' height='4' rx='2'/%3E%3Crect x='267.7' y='16.4' width='16.3' height='11.9' rx='3.6'/%3E%3C/g%3E%3Cg font-family='PingFang SC,Helvetica Neue,Arial,sans-serif' fill='%23fff' fill-opacity='.92'%3E%3Ctext x='80' y='24.4' font-size='13'%3E1%3C/text%3E%3Ctext x='181.7' y='24' font-size='11.5'%3E%E8%AF%84%E8%AE%BA%3C/text%3E%3Ctext x='291.7' y='24' font-size='11.5'%3E%E6%94%B6%E8%97%8F%3C/text%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0 / 360px 36px no-repeat;
+  pointer-events: none;
+}
+
+/* I6 圆角卡片 (列表的底 半透明 和歌曲行用同一个颜色 接起来看不出缝) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  top: calc(var(--hq) + 242px);
+  bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--pl-panel, rgba(255, 255, 255, .08));
+  pointer-events: none;
+}
+
+/* I7 播放全部 一行: 红色播放键 + 文字 + 右边三个图标 */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: calc(var(--hq) + 262px);
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  display: block;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-play {
+  position: absolute;
+  left: 19.3px;
+  top: 0;
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  background: #f33;
+  color: #fff;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-play svg {
+  width: 17px;
+  height: 17px;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-play::after {
+  content: "播放全部";
+  position: absolute;
+  left: 51px;
+  top: .3px;
+  font-size: 15px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--music-ink);
+}
+/* 歌曲数量 (原来标题下面那行字 挪到 播放全部 下面) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-muted {
+  position: absolute;
+  z-index: 2;
+  left: 70.3px;
+  top: calc(var(--hq) + 282.3px);
+  margin: 0;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--music-muted);
+}
+/* 播放次数 (前面带一条竖线) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls::before {
+  content: var(--pl-plays);
+  position: absolute;
+  right: 20px;
+  top: -150px;
+  padding-left: 9px;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, .88);
+  background: linear-gradient(rgba(255, 255, 255, .3), rgba(255, 255, 255, .3)) 0 50% / 1px 11px no-repeat;
+}
+/* 简介那一行 (后面带一个 >) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls::after {
+  content: var(--pl-desc);
+  position: absolute;
+  left: calc(20px + var(--pl-cover, 90px) + 14.7px);
+  top: -124px;
+  padding-right: 16px;
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, .55);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cpath d='M1 1l4 4-4 4' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right center / 6px 10px no-repeat;
+}
+/* 右边三个按钮 (原来的 加入 下载 更多 功能不变) 换成 收藏 下载 管理 的图标 */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon {
+  position: absolute;
+  top: 0;
+  width: 34px;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  color: var(--music-ink);
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon > * {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  background: currentColor;
+  opacity: .88;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon:nth-child(1) {
+  left: 230.5px;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon:nth-child(1)::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.95 8.4C21.05 8.8 21.1 9.2 21.1 9.6C21.1 13.6 17.8 16.9 12 20.8C6.2 16.9 2.9 13.6 2.9 9.6C2.9 6.9 5 4.9 7.6 4.9C9.4 4.9 11 5.8 12 7.2C12.7 6.2 13.8 5.4 15.1 5.1' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 8C12.3 10.2 13.8 11.7 16 12C13.8 12.3 12.3 13.8 12 16C11.7 13.8 10.2 12.3 8 12C10.2 11.7 11.7 10.2 12 8Z'/%3E%3Cpath d='M19.4 2.2C19.5 3.7 20.3 4.5 21.8 4.6C20.3 4.7 19.5 5.5 19.4 7C19.3 5.5 18.5 4.7 17 4.6C18.5 4.5 19.3 3.7 19.4 2.2Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.95 8.4C21.05 8.8 21.1 9.2 21.1 9.6C21.1 13.6 17.8 16.9 12 20.8C6.2 16.9 2.9 13.6 2.9 9.6C2.9 6.9 5 4.9 7.6 4.9C9.4 4.9 11 5.8 12 7.2C12.7 6.2 13.8 5.4 15.1 5.1' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 8C12.3 10.2 13.8 11.7 16 12C13.8 12.3 12.3 13.8 12 16C11.7 13.8 10.2 12.3 8 12C10.2 11.7 11.7 10.2 12 8Z'/%3E%3Cpath d='M19.4 2.2C19.5 3.7 20.3 4.5 21.8 4.6C20.3 4.7 19.5 5.5 19.4 7C19.3 5.5 18.5 4.7 17 4.6C18.5 4.5 19.3 3.7 19.4 2.2Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon:nth-child(2) {
+  left: 273px;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon:nth-child(2)::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.4'/%3E%3Cpath d='M12 7.2v8.2M8.4 11.9l3.6 3.6 3.6-3.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.4'/%3E%3Cpath d='M12 7.2v8.2M8.4 11.9l3.6 3.6 3.6-3.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon:nth-child(3) {
+  left: 315px;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-playlist-top .sp-playlist-controls > .sp-icon:nth-child(3)::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 5h19M2.5 11h19M2.5 17h10M15 18.2l2.6 2.6 4.8-5.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 5h19M2.5 11h19M2.5 17h10M15 18.2l2.6 2.6 4.8-5.4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* I8 顶栏 返回 搜索 三个点 (画在 .music-app 上 固定不动) */
+/*     返回键是原来的按钮 变成看不见的点击区 搜索和三个点是装饰 */
+#radio-screen .music-app:has(.sp-playlist-top)::after {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: var(--hpt);
+  width: 360px;
+  height: 35px;
+  opacity: .8;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='35' viewBox='0 0 360 35'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'%3E%3Cpath d='M31.5 10.2L23 17.5L31.5 24.8'/%3E%3Ccircle cx='285.2' cy='16.6' r='6.4' stroke-width='1.6'/%3E%3Cpath d='M290 21.6L294.6 26.2' stroke-width='1.6'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='334.3' cy='9.2' r='1.8'/%3E%3Ccircle cx='334.3' cy='17.5' r='1.8'/%3E%3Ccircle cx='334.3' cy='25.8' r='1.8'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 360px 35px no-repeat;
+  pointer-events: none;
+}
+/* 顶栏背景: 一直都在 颜色和整页背景一样 (不透明) 所以往下滑时下面的内容不会透上来 */
+#radio-screen .music-app:has(.sp-playlist-top)::before {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--hpt) + 41px);
+  background: var(--pl-bar, #454547);
+  pointer-events: none;
+}
+#radio-screen .music-app:has(.sp-playlist-top) :is(.sp-playlist-top, .sp-header) > .sp-icon {
+  position: fixed;
+  z-index: 4;
+  left: 4px;
+  top: var(--hpt);
+  width: 44px;
+  height: 35px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+#radio-screen .music-app:has(.sp-playlist-top) :is(.sp-playlist-top, .sp-header) > .sp-icon > * {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-playlist-top) :is(.sp-playlist-top, .sp-header) > .sp-icon::before,
+#radio-screen .music-app:has(.sp-playlist-top) :is(.sp-playlist-top, .sp-header) > .sp-icon::after {
+  content: none;
+}
+/* I9 歌曲行: 封面 44 行高 62 歌名 14.5 小字 11.5 右边竖三点 (半透明底和 I6 同色) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track {
+  position: relative;
+  gap: 10.3px;
+  min-height: 62px;
+  padding: 9px 16px;
+  background: var(--pl-panel, rgba(255, 255, 255, .08));
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track > img,
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track > .sp-liked-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 3px;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track .sp-track-name {
+  padding: 0;
+  min-width: 0;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track .sp-track-name strong {
+  display: block;
+  height: 20px;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--music-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track.current .sp-track-name strong {
+  color: #ef4f45;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track .sp-track-name small {
+  position: relative;
+  display: block;
+  height: 17px;
+  margin: 0;
+  padding-left: 0;
+  font-size: 11.5px;
+  line-height: 17px;
+  color: color-mix(in srgb, var(--music-ink) 62%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track > .sp-icon {
+  width: 28px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  color: var(--music-ink);
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track > .sp-icon > * {
+  display: none;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track > .sp-icon::before {
+  content: "";
+  display: block;
+  width: 4px;
+  height: 20px;
+  margin: auto;
+  background: radial-gradient(circle, color-mix(in srgb, var(--music-ink) 55%, transparent) 1.4px, transparent 1.7px) 0 0 / 4px 6.7px repeat-y;
+}
+
+/* I10 歌手前面的标签 从第1首排到第50首 越往后越少 */
+/*     歌单页的 VIP 是红色空心框 (和搜索页的红色实心不一样) 前六首照网易云的样子固定 */
+/*     想改哪一首有什么标签 就改下面 :nth-child 里的数字 (数字 = 第几首) */
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track:is(:nth-child(3),:nth-child(5),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(14),:nth-child(17),:nth-child(18),:nth-child(19),:nth-child(23),:nth-child(29),:nth-child(33),:nth-child(45),:nth-child(46),:nth-child(47)) .sp-track-name small { padding-left: 60px; }
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track:is(:nth-child(15),:nth-child(21),:nth-child(40)) .sp-track-name small { padding-left: 21px; }
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track:is(:nth-child(1),:nth-child(2),:nth-child(4),:nth-child(10),:nth-child(24),:nth-child(25),:nth-child(26),:nth-child(28),:nth-child(41),:nth-child(50)) .sp-track-name small { padding-left: 40px; }
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track:is(:nth-child(6),:nth-child(16),:nth-child(22)) .sp-track-name small { padding-left: 31px; }
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track:is(:nth-child(3),:nth-child(5),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(14),:nth-child(15),:nth-child(17),:nth-child(18),:nth-child(19),:nth-child(21),:nth-child(23),:nth-child(29),:nth-child(33),:nth-child(40),:nth-child(45),:nth-child(46),:nth-child(47)) .sp-track-name small::before {
+  content: "VIP";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  width: 17px;
+  height: 11px;
+  background: var(--tag-vip-out) 0 0 / 100% 100% no-repeat;
+  color: #d6453d;
+  font-size: 8px;
+  line-height: 11px;
+  text-align: center;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track:is(:nth-child(1),:nth-child(2),:nth-child(4),:nth-child(10),:nth-child(24),:nth-child(25),:nth-child(26),:nth-child(28),:nth-child(41),:nth-child(50)) .sp-track-name small::before {
+  content: "超清母带";
+  position: absolute;
+  left: 0px;
+  top: 3px;
+  width: 36px;
+  height: 11px;
+  background: var(--tag-hq) 0 0 / 100% 100% no-repeat;
+  color: #c9a15a;
+  font-size: 7.5px;
+  line-height: 11px;
+  text-align: center;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track:is(:nth-child(6),:nth-child(16),:nth-child(22)) .sp-track-name small::before {
+  content: "沉浸声";
+  position: absolute;
+  left: 0px;
+  top: 3px;
+  width: 27px;
+  height: 11px;
+  background: var(--tag-imm) 0 0 / 100% 100% no-repeat;
+  color: #c9a15a;
+  font-size: 7.5px;
+  line-height: 11px;
+  text-align: center;
+}
+#radio-screen .music-app:has(.sp-playlist-top) .sp-track:is(:nth-child(3),:nth-child(5),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(14),:nth-child(17),:nth-child(18),:nth-child(19),:nth-child(23),:nth-child(29),:nth-child(33),:nth-child(45),:nth-child(46),:nth-child(47)) .sp-track-name small::after {
+  content: "超清母带";
+  position: absolute;
+  left: 20px;
+  top: 3px;
+  width: 36px;
+  height: 11px;
+  background: var(--tag-hq) 0 0 / 100% 100% no-repeat;
+  color: #c9a15a;
+  font-size: 7.5px;
+  line-height: 11px;
+  text-align: center;
+}
+/* 补丁 小播放条: 其他页面恢复原来的 半透明只留在歌单页 */
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini,
+#radio-screen:not([data-theme="dark"]):not(:has(#music-player:not([hidden]))) .sp-mini {
+  --mini-bg: color-mix(in srgb, var(--music-ink) 8%, var(--music-bg));
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  background: linear-gradient(to right, transparent, var(--mini-bg));
+  pointer-events: none;
+}
+/* 歌单页单独用灰色半透明 */
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-playlist-top) .sp-mini {
+  --mini-bg: rgba(128, 128, 132, .84);
+}
+#radio-screen:not([data-theme="dark"]):not(:has(#music-player:not([hidden]))) .music-app:has(.sp-playlist-top) .sp-mini {
+  --mini-bg: rgba(222, 222, 227, .86);
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-playlist-top) .sp-mini-song {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+}
+#radio-screen:not(:has(#music-player:not([hidden]))) .music-app:has(.sp-playlist-top) .sp-mini-song::before {
+  content: none;
+}
+/* 音乐小窗 仿底栏小播放条 纯 CSS 版 */
+.music-floating-player {
+  --fp-w: 180px;                 /* 小窗长度 */
+  --fp-right: 12px;              /* 离右边多远 */
+  --fp-bottom: calc(660px + env(safe-area-inset-bottom));   /* 离底部多远 想放高一点就把 85 改大 */
+  --fp-bg: #ececec;
+  --fp-ink: #171717;
+  --fp-tri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3.6L19.8 12 6 20.4Z' fill='black' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --fp-pause: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='4.2' y='3.5' width='5' height='17' rx='2' fill='black'/%3E%3Crect x='14.8' y='3.5' width='5' height='17' rx='2' fill='black'/%3E%3C/svg%3E");
+  right: var(--fp-right);
+  bottom: var(--fp-bottom);
+  width: var(--fp-w);
+  height: 43px;
+  padding: 0;
+  gap: 0;
+  border-radius: 22px;
+  background: var(--fp-bg);
+  color: var(--fp-ink);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .18);
+  overflow: hidden;
+  font-family: "PingFang Custom", Arial, "Microsoft YaHei", sans-serif;
+}
+.music-floating-player[data-theme="dark"] {
+  --fp-bg: #212129;
+  --fp-ink: #fff;
+}
+
+/* 第一个按钮 黑胶封面加歌名 右边渐隐 */
+.music-floating-player button:nth-child(1) {
+  flex: 1;
+  min-width: 0;
+  height: 43px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+}
+.music-floating-player img {
+  flex: none;
+  box-sizing: border-box;
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  border: 6.5px solid #0a0a0a;
+  background: #0a0a0a;
+}
+.music-floating-player button:nth-child(1) span {
+  max-width: none;
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--fp-ink);
+  text-overflow: clip;
+}
+@keyframes fp-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.music-floating-player:has([aria-label="暂停"]) img {
+  animation: fp-spin 18s linear infinite;
+}
+
+/* 第二个按钮 圆环播放键 */
+.music-floating-player button:nth-child(2) {
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+}
+.music-floating-player button:nth-child(2) > * { display: none; }
+.music-floating-player button:nth-child(2)::before {
+  content: "";
+  box-sizing: border-box;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  border: 2.4px solid var(--fp-ink);
+}
+.music-floating-player button:nth-child(2)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -4.5px;
+  background: var(--fp-ink);
+  -webkit-mask: var(--fp-tri) center / contain no-repeat;
+  mask: var(--fp-tri) center / contain no-repeat;
+}
+.music-floating-player button:nth-child(2)[aria-label="暂停"]::before {
+  border-color: color-mix(in srgb, var(--fp-ink) 30%, transparent);
+  border-top-color: var(--fp-ink);
+  transform: rotate(-35deg);
+}
+.music-floating-player button:nth-child(2)[aria-label="暂停"]::after {
+  margin: -5.5px 0 0 -5.5px;
+  -webkit-mask: var(--fp-pause) center / contain no-repeat;
+  mask: var(--fp-pause) center / contain no-repeat;
+}
+
+/* 第三个按钮 叉叉 */
+.music-floating-player button:nth-child(3) {
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  margin-right: 8px;
+  justify-content: center;
+}
+.music-floating-player button:nth-child(3) > * { display: none; }
+.music-floating-player button:nth-child(3)::before,
+.music-floating-player button:nth-child(3)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 2px;
+  margin: -1px 0 0 -7px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--fp-ink) 65%, transparent);
+  -webkit-mask: none;
+  mask: none;
+  border: 0;
+}
+.music-floating-player button:nth-child(3)::before { transform: rotate(45deg); }
+.music-floating-player button:nth-child(3)::after { transform: rotate(-45deg); }
+/* 小窗背景色 强制盖掉源代码的绿色 */
+.music-floating-player.music-floating-player {
+  background: #ececec !important;
+  color: #171717 !important;
+  --fp-bg: #ececec;
+  --fp-ink: #171717;
+}
+.music-floating-player.music-floating-player[data-theme="dark"] {
+  background: #212129 !important;
+  color: #fff !important;
+  --fp-bg: #212129;
+  --fp-ink: #fff;
+}
+/* 叉叉加深加粗 */
+.music-floating-player button:nth-child(3)::before,
+.music-floating-player button:nth-child(3)::after {
+  width: 15px;
+  height: 2.4px;
+  margin: -1.2px 0 0 -7.5px;
+  background: var(--fp-ink) !important;
+  opacity: .9;
+}
+/* 1 播放页背景图 */
+#radio-screen .music-app .sp-player {
+  --player-bg-url: url("https://img.baibai.cv/f/kZepIX/IMG_20261107_161910.jpg");
+  --player-dim: 0.45;
+  --music-player-bg:
+    linear-gradient(rgba(0, 0, 0, var(--player-dim)), rgba(0, 0, 0, var(--player-dim))),
+    var(--player-bg-url) center / cover no-repeat;
+
+  /* 3 关注标签位置 */
+  --follow-x: 7px;
+  --follow-y: -1px;
+}
+
+/* 2 首页第一张卡片 */
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick > .sp-liked-art {
+  z-index: 0;
+}
+#radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-quick:nth-child(1)::before {
+  content: "点赞歌曲";
+}
+
+/* 3 关注标签 */
+#radio-screen .music-app .sp-player .sp-song-title p::after {
+  margin-left: var(--follow-x);
+  position: relative;
+  top: var(--follow-y);
+}
+/* 4 搜索页大卡片背景图 */
+#radio-screen {
+  --search-banner: url("https://img.baibai.cv/f/n3BPTp/IMG_20261111_205518.jpg") center / cover no-repeat;
+}

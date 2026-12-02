@@ -222,7 +222,7 @@ const globalSettingKeys = [
     'xAvatarSettings', 'igFollowState', 'igNotifications', 'uiMode', 'aModeLook', 'aModeGlass', 'aModeBubble', 'aModeSendColor',
     'mailboxLetters', 'wallet', 'cardPools', 'cardDrawPrefs',
     'communityMoments', 'communityGroups', 'communitySettings', 'wxEmojiRecent', 'kaomojiData',
-    'weatherFx', 'worldBookTimedState'
+    'weatherFx', 'worldBookTimedState', 'wbCategories'
 ];
 
 
@@ -835,6 +835,7 @@ const loadData = async () => {
             cotSettings: { enabled: false, activePresetId: 'default', prefillEnabled: true, callPrefillEnabled: true },
             cotPresets: JSON.parse(JSON.stringify(DEFAULT_COT_PRESETS)),
             worldBookTimedState: {},
+            wbCategories: [],
             hasSeenVideoCallDisclaimer: false,
             hasSeenVideoCallAvatarHint: false,
             workshopSettings: {

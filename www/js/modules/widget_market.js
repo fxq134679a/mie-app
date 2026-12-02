@@ -504,7 +504,7 @@ function renderWidgetGallery(container, templates, isTemplateLibrary = false) {
         createCard.className = 'widget-market-card widget-create-card';
         createCard.style.cssText = 'cursor: pointer; border: 2px dashed #ddd; border-radius: 12px; padding: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; min-height: 90px;';
         createCard.innerHTML = `
-            <div class="widget-create-icon" style="background: rgba(0, 123, 255, 0.1); color: var(--primary-color); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+            <div class="widget-create-icon" style="background: rgba(0, 0, 0, 0.06); color: #000; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             </div>
             <div style="font-size: 12px; font-weight: bold; color: #666; margin-top: 8px;">新建组件</div>
@@ -517,7 +517,7 @@ function renderWidgetGallery(container, templates, isTemplateLibrary = false) {
         importCard.className = 'widget-market-card widget-create-card';
         importCard.style.cssText = 'cursor: pointer; border: 2px dashed #ddd; border-radius: 12px; padding: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; min-height: 90px;';
         importCard.innerHTML = `
-            <div class="widget-create-icon" style="background: rgba(76, 175, 80, 0.1); color: #4CAF50; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+            <div class="widget-create-icon" style="background: rgba(0, 0, 0, 0.06); color: #000; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             </div>
             <div style="font-size: 12px; font-weight: bold; color: #666; margin-top: 8px;">导入组件</div>
@@ -651,7 +651,7 @@ function renderWidgetList(container, templates, isModal = false, isTemplateLibra
         if (db.wallpaper) {
             previewCanvas.style.background = 'url("' + db.wallpaper + '") center / cover no-repeat';
         } else {
-            previewCanvas.style.background = 'linear-gradient(135deg, #dfe6f0 0%, #c9d4e4 55%, #b9c6da 100%)';
+            previewCanvas.style.background = 'linear-gradient(135deg, #f2f2f2 0%, #e6e6e6 55%, #dcdcdc 100%)';
         }
 
         // 注入预览 HTML 和 CSS
@@ -681,8 +681,9 @@ function renderWidgetList(container, templates, isModal = false, isTemplateLibra
         // 卡片插入 DOM 后会再按预览框真实宽度重算（见本函数末尾）。
         const isBottomSheet = container.classList.contains('widget-add-grid');
         const padding = 20;
-        const availableWidth = isBottomSheet ? (window.innerWidth * 0.45 - padding) : (140 - padding);
-        const scale = Math.min(1, availableWidth / baseWidth);
+        const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+        const availableWidth = isBottomSheet ? Math.max(140, vw * 0.45 - padding) : (140 - padding);
+        const scale = Math.min(1, Math.max(0.35, availableWidth / baseWidth));
         scaleWrapper.style.transform = `scale(${scale})`;
         scaleWrapper.style.transformOrigin = 'top left';
 
@@ -750,7 +751,6 @@ function renderWidgetList(container, templates, isModal = false, isTemplateLibra
                     return;
                 }
                 exportWidgets([template]);
-                showToast('已开始下载模板');
             };
             actionsBox.appendChild(getBtn);
             
@@ -894,28 +894,67 @@ function renderWidgetList(container, templates, isModal = false, isTemplateLibra
         // 弹窗网格：卡片入 DOM 后按预览框真实宽度重算缩放，
         // 避免跨两列的 4x2/4x4 仍被按半屏宽缩成一小块。
         if (isBottomSheet) {
-            const realW = previewCanvas.getBoundingClientRect().width;
-            if (realW > 0) {
-                const realScale = Math.min(1, realW / baseWidth);
-                scaleWrapper.style.transform = `scale(${realScale})`;
-                previewCanvas.style.height = Math.round(baseHeight * realScale) + 'px';
+            const refit = () => {
+                const canvasRect = previewCanvas.getBoundingClientRect();
+                let s = scale;
+                if (canvasRect.width >= 60) {
+                    s = Math.min(1, Math.max(0.35, canvasRect.width / baseWidth));
+                    scaleWrapper.style.transform = `scale(${s})`;
+                }
+                const inner = scaleWrapper.firstElementChild;
+                if (!inner) return;
+                scaleWrapper.style.alignItems = 'flex-start';
+                scaleWrapper.style.marginTop = '0px';
+                let top = 0, bottom = 0, has = false;
+                const merge = (r) => {
+                    if (!r.width && !r.height) return;
+                    if (!has) { has = true; top = r.top; bottom = r.bottom; return; }
+                    if (r.top < top) top = r.top;
+                    if (r.bottom > bottom) bottom = r.bottom;
+                };
+                merge(inner.getBoundingClientRect());
+                const kids = inner.querySelectorAll('*');
+                for (let i = 0, n = Math.min(kids.length, 60); i < n; i++) merge(kids[i].getBoundingClientRect());
+                if (!has) return;
+                const overflowTop = Math.max(0, Math.round(canvasRect.top - top));
+                if (overflowTop) scaleWrapper.style.marginTop = overflowTop + 'px';
+                const coverH = Math.round(bottom - canvasRect.top) + overflowTop;
+                previewCanvas.style.height = Math.max(Math.round(baseHeight * s), coverH) + 'px';
+            };
+            const target = scaleWrapper.firstElementChild || scaleWrapper;
+            refit();
+            requestAnimationFrame(refit);
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(() => setTimeout(refit, 0));
+                ro.observe(target);
+                setTimeout(() => ro.disconnect(), 5000);
+            } else {
+                setTimeout(refit, 300);
             }
         }
     });
 }
 
 // 导出小组件
+function safeFileName(name) {
+    return String(name || 'widget').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || 'widget';
+}
+
 function exportWidgets(templates) {
-    const dataStr = JSON.stringify(templates.length === 1 ? templates[0] : templates, null, 2);
+    const list = (templates || []).filter(Boolean);
+    if (!list.length) return showToast('没有可导出的组件');
+    const dataStr = JSON.stringify(list.length === 1 ? list[0] : list, null, 2);
     const blob = new Blob([dataStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = templates.length === 1 ? `widget_${templates[0].name}.json` : `widgets_export_${Date.now()}.json`;
+    a.download = list.length === 1 ? `widget_${safeFileName(list[0].name)}.json` : `widgets_export_${Date.now()}.json`;
+    a.style.display = 'none';
     document.body.appendChild(a);
     a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // 立即回收 blob 会让部分内核把下载判成失败，等浏览器真正把任务接走
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
+    showToast('已导出 ' + a.download);
 }
 
 // 删除小组件
@@ -992,8 +1031,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tabMy && tabTemplates) {
         tabMy.addEventListener('click', () => {
             tabMy.classList.add('active');
-            tabMy.style.borderBottomColor = 'var(--primary-color)';
-            tabMy.style.color = 'var(--primary-color)';
+            tabMy.style.borderBottomColor = '#000';
+            tabMy.style.color = '#000';
             tabTemplates.classList.remove('active');
             tabTemplates.style.borderBottomColor = 'transparent';
             tabTemplates.style.color = '#999';
@@ -1008,8 +1047,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         tabTemplates.addEventListener('click', () => {
             tabTemplates.classList.add('active');
-            tabTemplates.style.borderBottomColor = 'var(--primary-color)';
-            tabTemplates.style.color = 'var(--primary-color)';
+            tabTemplates.style.borderBottomColor = '#000';
+            tabTemplates.style.color = '#000';
             tabMy.classList.remove('active');
             tabMy.style.borderBottomColor = 'transparent';
             tabMy.style.color = '#999';
@@ -1177,16 +1216,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     await saveData();
                     showToast('导入成功');
                     renderWidgetMarket();
-                    
-                    // 注入全局 CSS
-                    const styleId = `custom-widget-style-${template.id}`;
-                    let styleEl = document.getElementById(styleId);
-                    if (!styleEl) {
-                        styleEl = document.createElement('style');
-                        styleEl.id = styleId;
-                        document.head.appendChild(styleEl);
-                    }
-                    styleEl.textContent = template.css;
+
+                    // 注入全局 CSS：走统一入口，必须把 {{id}} 换成真实模板 ID，
+                    // 否则 `#{{id}} .x` 是非法选择器，整段组件样式失效（裸样式下 checkbox 会露出来）
+                    injectWidgetTemplateStyles();
 
                 } catch (error) {
                     console.error(error);
@@ -1334,8 +1367,8 @@ function injectWidgetTemplateStyles() {
             style.id = styleId;
             style.textContent = cssText;
             document.head.appendChild(style);
-        } else if (!style.textContent && cssText) {
-            // 已有占位但内容为空（如上次注入时 db 未就绪）→ 补填
+        } else if (style.textContent !== cssText) {
+            // 内容为空（上次注入时 db 未就绪）或含未替换的 {{id}}（历史脏节点）→ 以正确文本覆盖
             style.textContent = cssText;
         }
     });

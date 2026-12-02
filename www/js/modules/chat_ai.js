@@ -1199,6 +1199,17 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             pushMomentToCommunity(chat, author, momentContent, null, isPrivate ? 'private' : 'public');
         };
         
+        // --- 状态栏块整块保护：先摘出来，拆完气泡后再作为独立一条放回 ---
+        let heldStatusBlocks = [];
+        if (targetChatType === 'private' && typeof holdStatusBlocks === 'function') {
+            const statusChar = db.characters.find(c => c.id === targetChatId) || chat;
+            const held = holdStatusBlocks(statusChar, fullResponse);
+            if (held.blocks.length) {
+                heldStatusBlocks = [held.blocks[held.blocks.length - 1]];
+                fullResponse = held.text;
+            }
+        }
+
         let messagesToProcess = getMixedContent(fullResponse).filter(item => item.content.trim() !== '');
         let remainingMessages = [];
 
@@ -1364,6 +1375,11 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             if (targetChatType === 'private') {
                 messages = clampReplyCountToRange(messages, chat);
             }
+        }
+
+        // 状态栏块整块放回：放在拆条与条数裁切之后，保证它只作为最后一条「状态更新」被解析
+        if (heldStatusBlocks.length) {
+            messages = messages.concat(heldStatusBlocks.map(b => ({ type: 'text', content: b })));
         }
 
         let firstMessageProcessed = false;

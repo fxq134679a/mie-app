@@ -153,7 +153,7 @@
     transform: none !important;
     letter-spacing: -0.5px;
     user-select: none;
-    font-family: 'Poppins', sans-serif !important;
+    font-family: 'Poppins', var(--font-family) !important;
 }
 
 .hidden-back-btn {

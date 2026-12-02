@@ -5,7 +5,7 @@
  * - 内置：默认 / 仓鼠跑轮 / 铅笔画圈 / 拍桌手 / ZZZ / 散步鸟 / 颠勺煎锅 / 蝴蝶 /
  *         蹦跳小球 / 心形描线 / 洗衣机
  * - 通过 MutationObserver 自动接管各 APP 动态插入的等待节点，
- *   不需要逐个改业务模块；角色聊天「正在输入」等待被明确排除
+ *   不需要逐个改业务模块
  * ========================================================= */
 (function () {
     'use strict';
@@ -28,8 +28,8 @@
     /* 大尺寸动画的最小显示尺寸（小于该值会糊成一团） */
     var MIN_SIZE = { hamster: 120, fish: 80, zzz: 80, quail: 120, rat: 80, butterfly: 60, turtle: 100, heart: 120, washer: 100 };
 
-    /* 角色聊天等待（用户明确排除）与设置页自身，兜底扫描时一律跳过 */
-    var EXCLUDE = '#chat-room-screen, .typing-indicator, .message-wrapper, .message-bubble, ' +
+    /* 兜底扫描（generic / 文本匹配）跳过区域：聊天气泡与设置页自身，避免把动画塞进正文 */
+    var EXCLUDE = '#chat-room-screen, .message-wrapper, .message-bubble, ' +
         '#customize-screen, #mie-ld-modal, textarea, input, script, style, .mie-ld';
 
     /* ---------------------------------------------------------
@@ -37,6 +37,8 @@
      * selectors —— 精确等待容器；text —— 文本兜底（无 class 的提示节点）
      * --------------------------------------------------------- */
     var SCENES = [
+        { id: 'chat', label: '角色聊天', size: 40, maxSize: 62, block: true,
+            selectors: ['#typing-indicator', '#a-typing', '#c-typing'] },
         { id: 'airdrop', label: '隔空投送', size: 78, block: true,
             selectors: ['#airdrop-loading'], hide: ['#airdrop-loading-icon'] },
         { id: 'journal', label: '日记', size: 72, block: true,
@@ -63,7 +65,7 @@
             selectors: ['.jlb-loading', '.jl-empty', '.jl-refresh-txt', '.jl-refresh'],
             matchText: /正在加载|加载中|正在生成|AI 正在生成/, hide: ['.jl-spin'] },
         { id: 'workshop', label: '图像工坊', size: 30,
-            text: { scopes: ['#image-workshop-screen', '.image-workshop-screen'], pattern: /生成中|正在生成/ } },
+            text: { scopes: ['#drawing-workshop-screen', '.drawing-workshop-screen'], pattern: /生成中|正在生成/ } },
         { id: 'voice', label: '语音', size: 32,
             selectors: ['#sfx-body'], matchText: /加载中|生成中/ },
         { id: 'calendar', label: '日历', size: 26,
@@ -427,6 +429,7 @@
         var size = scene.size || 40;
         var min = MIN_SIZE[animId];
         if (min) size = Math.max(size, min);
+        if (scene.maxSize) size = Math.min(size, scene.maxSize);
         var wrap = buildNode(animId, size);
         wrap.dataset.mieLd = animId;
         if (scene.block || animId === 'hamster' || animId === 'fish' || animId === 'quail' ||

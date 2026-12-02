@@ -1,11 +1,26 @@
 /* 桌面小组件数据源：把「TA此刻」排成一整天，连同「在一起多久」的起点和两张头像，
-   压成一份快照推给原生壳。文案只从角色自己写好的状态库里挑，一次 API 都不调。 */
+   压成一份快照推给原生壳。文案只从角色自己写好的状态库里挑，一次 API 都不调。
+
+   壳侧契约（iOS 出包时按任意一条实现即可，网页会自动探测）：
+     1) Capacitor 插件：Plugins.CoupleWidget.write({ payload })
+     2) Capacitor 插件：Plugins.HaimianBridge.widgetWrite({ payload })（也接受 coupleWidgetWrite / writeWidget）
+     3) 注入对象：OctoNative.widgetWrite({ payload })（也接受 coupleWidgetWrite / writeWidget）
+     4) 裸 WKScriptMessageHandler：window.webkit.messageHandlers.<octoNative|OctoNative|mieNative|haimian>
+        .postMessage({ action: 'widgetWrite', payload })
+   payload = JSON 字符串：{ on, charId, taName, myName, sinceMs, slots:[{at,text}],
+                            taAvatar:{kind,value}, myAvatar:{kind,value}, updatedAt }
+   原生侧收到后必须写进 App Group（group.com.uwu.octopusink）的共享存储，并调
+   WidgetCenter.shared.reloadAllTimelines()，否则桌面仍会显示「打开MIE同步一次」。 */
 (function () {
     'use strict';
 
     const SLOTS = 8;                       // 一次往后排几条
     const STEP_MS = 3 * 3600 * 1000;       // 条目间隔：3 小时
     const AVATAR_PX = 128;
+    const AVATAR_MS = 3000;                // 头像压缩上限：超时就用原值，绝不卡住整条链路
+    const WRITE_MS = 5000;                 // 单次投递上限
+    const PENDING_STALE_MS = 15000;        // 超过这个时长还没结束的同步视为卡死，允许重开
+    const LS_LAST = 'mie_couple_widget_last_v1';
 
     const cfg = () => Object.assign(
         { on: false, charId: '', since: '', syncedAt: 0 },
@@ -37,14 +52,17 @@
         return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
     }
 
-    /* 文案来源：最近写进状态栏的历史 → 都没有就留空 */
+    const stripTags = t => String(t || '').replace(/<[^>]*>/g, '').trim();
+
+    /* 文案来源：状态栏历史 → 当前状态 → 都没有就留空
+       （历史上只读 history，角色没写过状态栏时 slots 全空，桌面也会一直显示占位文案） */
     function dayLines(char) {
         if (!char) return [];
         const seen = [];
-        ((char.statusPanel || {}).history || []).forEach(h => {
-            const t = String((h && h.raw) || '').replace(/<[^>]*>/g, '').trim();
-            if (t && seen.indexOf(t) < 0) seen.push(t);
-        });
+        const push = t => { if (t && seen.indexOf(t) < 0) seen.push(t); };
+        ((char.statusPanel || {}).history || []).forEach(h => push(stripTags((h && (h.raw || h.html)) || '')));
+        push(stripTags((char.statusPanel || {}).currentStatusHtml));
+        push(stripTags(char.statusText || char.status || ''));
         return seen;
     }
 
@@ -57,9 +75,18 @@
         return a;
     }
 
+    function withTimeout(promise, ms, tag) {
+        return Promise.race([
+            Promise.resolve(promise),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout:' + tag)), ms))
+        ]);
+    }
+
     /* dataURL 头像在网页里先缩到 128 方图再交出去，免得几 MB 的底图过桥 */
     function shrinkDataUrl(dataUrl) {
         return new Promise(resolve => {
+            let done = false;
+            const fin = v => { if (!done) { done = true; resolve(v); } };
             const im = new Image();
             im.onload = () => {
                 try {
@@ -70,10 +97,10 @@
                         im, (im.width - side) / 2, (im.height - side) / 2, side, side,
                         0, 0, AVATAR_PX, AVATAR_PX
                     );
-                    resolve(String(cv.toDataURL('image/jpeg', 0.85)).split(',')[1] || '');
-                } catch (e) { resolve(''); }
+                    fin(String(cv.toDataURL('image/jpeg', 0.85)).split(',')[1] || '');
+                } catch (e) { fin(''); }
             };
-            im.onerror = () => resolve('');
+            im.onerror = () => fin('');
             im.src = dataUrl;
         });
     }
@@ -89,8 +116,11 @@
     async function avatarFinal(src) {
         const a = avatarOut(src);
         if (a.kind !== 'wait') return a;
-        const b64 = await shrinkDataUrl(a.value);
-        return b64 ? { kind: 'b64', value: b64 } : { kind: 'none', value: '' };
+        let b64 = '';
+        try { b64 = await withTimeout(shrinkDataUrl(a.value), AVATAR_MS, 'avatar'); }
+        catch (e) { b64 = ''; }
+        // 压不动就直接把原底图交出去：宁可大，也不要桌面拿不到头像
+        return b64 ? { kind: 'b64', value: b64 } : { kind: 'raw', value: a.value };
     }
 
     async function build() {
@@ -110,6 +140,8 @@
 
         const p = persona();
         const myFace = (char && char.myAvatar) || (p && p.avatar) || DEFAULT_ME_AVATAR;
+        // 两张头像并行压缩：串行时最坏要等两个超时，桌面端等于白等
+        const [taAvatar, myAvatar] = await Promise.all([avatarFinal(char && char.avatar), avatarFinal(myFace)]);
 
         return {
             on: !!c.on && !!char,
@@ -118,63 +150,154 @@
             myName: myNameOf(char),
             sinceMs: sinceMs(c.since),
             slots,
-            taAvatar: await avatarFinal(char && char.avatar),
-            myAvatar: await avatarFinal(myFace),
+            taAvatar,
+            myAvatar,
             updatedAt: now
         };
     }
 
-    function plugin() {
-        const Cap = window.Capacitor;
-        if (Cap && typeof Cap.isNativePlatform === 'function' && Cap.isNativePlatform()) {
-            const cp = (Cap.Plugins || {}).CoupleWidget;
-            if (cp && typeof cp.write === 'function') return { kind: 'cap', write: (payload) => cp.write({ payload }) };
-        }
-        const ON = window.OctoNative;
-        if (ON && typeof ON.widgetWrite === 'function') {
-            return { kind: 'octo', write: (payload) => Promise.resolve(ON.widgetWrite({ payload })) };
-        }
-        if (ON && typeof ON.coupleWidgetWrite === 'function') {
-            return { kind: 'octo', write: (payload) => Promise.resolve(ON.coupleWidgetWrite({ payload })) };
+    /* ===== 原生桥探测 ===== */
+    function capFn(pluginName, method) {
+        const cp = ((window.Capacitor || {}).Plugins || {})[pluginName];
+        const f = cp && cp[method];
+        return typeof f === 'function' ? (payload) => f.call(cp, { payload }) : null;
+    }
+    function objFn(obj, method) {
+        const f = obj && obj[method];
+        return typeof f === 'function' ? (payload) => f.call(obj, { payload }) : null;
+    }
+    function handlerFn(handler, action) {
+        const h = ((window.webkit || {}).messageHandlers || {})[handler];
+        if (!h || typeof h.postMessage !== 'function') return null;
+        return (payload) => { h.postMessage({ action: action, payload: payload }); return true; };
+    }
+
+    const CHANNELS = [
+        { label: 'Capacitor.CoupleWidget.write', receipt: true, get: () => capFn('CoupleWidget', 'write') },
+        { label: 'Capacitor.HaimianBridge.widgetWrite', receipt: true, get: () => capFn('HaimianBridge', 'widgetWrite') },
+        { label: 'Capacitor.HaimianBridge.coupleWidgetWrite', receipt: true, get: () => capFn('HaimianBridge', 'coupleWidgetWrite') },
+        { label: 'Capacitor.HaimianBridge.writeWidget', receipt: true, get: () => capFn('HaimianBridge', 'writeWidget') },
+        { label: 'OctoNative.widgetWrite', receipt: true, get: () => objFn(window.OctoNative, 'widgetWrite') },
+        { label: 'OctoNative.coupleWidgetWrite', receipt: true, get: () => objFn(window.OctoNative, 'coupleWidgetWrite') },
+        { label: 'OctoNative.writeWidget', receipt: true, get: () => objFn(window.OctoNative, 'writeWidget') },
+        { label: 'messageHandlers.octoNative', receipt: false, get: () => handlerFn('octoNative', 'widgetWrite') },
+        { label: 'messageHandlers.OctoNative', receipt: false, get: () => handlerFn('OctoNative', 'widgetWrite') },
+        { label: 'messageHandlers.mieNative', receipt: false, get: () => handlerFn('mieNative', 'widgetWrite') },
+        { label: 'messageHandlers.haimian', receipt: false, get: () => handlerFn('haimian', 'widgetWrite') }
+    ];
+
+    function findChannel() {
+        for (const ch of CHANNELS) {
+            let fn = null;
+            try { fn = ch.get(); } catch (e) { fn = null; }
+            if (fn) return { label: ch.label, receipt: ch.receipt, write: fn };
         }
         return null;
     }
 
+    /* 最近一次投递结果：设置页状态行、以及排查「桌面一直让我去同步」全靠它 */
+    let last = { ok: false, at: 0, via: '', error: '', snapshotAt: 0, lines: 0 };
+    try {
+        const raw = localStorage.getItem(LS_LAST);
+        if (raw) last = Object.assign(last, JSON.parse(raw) || {});
+    } catch (e) { /* ignore */ }
+
+    function remember(patch) {
+        last = Object.assign({}, last, patch, { at: Date.now() });
+        try { localStorage.setItem(LS_LAST, JSON.stringify(last)); } catch (e) { /* ignore */ }
+    }
+
+    function status() {
+        const c = cfg();
+        const char = findChar(c.charId);
+        return {
+            enabled: !!c.on,
+            hasChar: !!char,
+            charName: taName(char) || (char && char.name) || '',
+            lines: dayLines(char).length,
+            since: c.since || '',
+            days: c.since ? Math.max(0, Math.floor((Date.now() - sinceMs(c.since)) / 86400000)) : 0,
+            bridge: !!findChannel(),
+            bridgeLabel: (findChannel() || {}).label || '',
+            lastOk: !!last.ok,
+            lastVia: last.via || '',
+            lastAt: last.at || 0,
+            lastError: last.error || '',
+            snapshotAt: last.snapshotAt || 0
+        };
+    }
+
     let pending = null;
+    let pendingAt = 0;
+    let retryTimer = null;
+
+    function stopRetry() {
+        if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
+    }
+
     async function syncNow() {
-        if (pending) return pending;
+        if (pending && (Date.now() - pendingAt) < PENDING_STALE_MS) return pending;
+        pendingAt = Date.now();
         pending = (async () => {
+            let snap = null;
             try {
-                const snap = await build();
+                snap = await build();
                 if (typeof db !== 'undefined' && db.coupleWidget) {
                     db.coupleWidget.syncedAt = snap.updatedAt;
                     try { await saveData(); } catch (e) { /* 存储失败不影响推给桌面 */ }
                 }
-                const p = plugin();
-                if (p) {
-                    try { await p.write(JSON.stringify(snap)); }
-                    catch (e) { console.warn('[CoupleWidget] write failed:', e); }
-                } else {
-                    // 壳既没 Capacitor CoupleWidget 插件也没 OctoNative 桥
-                    // 不要硬报错，boot 时可能壳还没注入桥
-                    console.warn('[CoupleWidget] 原生桥未就绪，数据暂存 localStorage');
+                remember({ snapshotAt: snap.updatedAt, lines: (snap.slots || []).filter(s => s.text).length });
+                const ch = findChannel();
+                if (!ch) {
+                    remember({ ok: false, via: '', error: 'no-bridge' });
+                    scheduleRetry();
+                    return { ok: false, error: 'no-bridge', snap };
                 }
-                return snap;
-            } finally {
-                pending = null;
+                try {
+                    await withTimeout(ch.write(JSON.stringify(snap)), WRITE_MS, 'write');
+                    stopRetry();
+                    remember({ ok: true, via: ch.label + (ch.receipt ? '' : '（无回执）'), error: '' });
+                    return { ok: true, via: ch.label, snap };
+                } catch (e) {
+                    remember({ ok: false, via: ch.label, error: String((e && e.message) || e).slice(0, 120) });
+                    scheduleRetry();
+                    return { ok: false, error: last.error, via: ch.label, snap };
+                }
+            } catch (e) {
+                remember({ ok: false, via: last.via || '', error: String((e && e.message) || e).slice(0, 120) });
+                scheduleRetry();
+                return { ok: false, error: last.error, snap };
             }
         })();
-        return pending;
+        try { return await pending; }
+        finally { pending = null; }
+    }
+
+    /* 桥可能是壳晚一步注入的（或上一次写失败）：开开关后重试几轮，别让用户反复拨开关 */
+    function scheduleRetry() {
+        if (retryTimer) return;
+        let n = 0;
+        retryTimer = setInterval(() => {
+            n++;
+            if (n > 8 || !cfg().on || !cfg().charId) { stopRetry(); return; }
+            syncNow().then(r => {
+                if (r && r.ok && r.snap && r.snap.on && typeof showToast === 'function') showToast('桌面小组件已同步');
+            });
+        }, 1500);
     }
 
     async function save(patch) {
         db.coupleWidget = Object.assign({ on: false, charId: '', since: '', syncedAt: 0 }, db.coupleWidget || {}, patch || {});
         try { await saveData(); } catch (e) { /* ignore */ }
-        const snap = await syncNow();
-        if (patch && patch.on !== undefined && typeof showToast === 'function') {
-            showToast(snap.on ? '已同步到桌面' : '已停止同步桌面');
+        if (!db.coupleWidget.on || !db.coupleWidget.charId) stopRetry();
+        const res = await syncNow();
+        if (typeof showToast === 'function') {
+            if (patch && patch.on === false) showToast('已停止同步桌面');
+            else if (res && res.ok) showToast('已同步到桌面');
+            else if (res && res.error === 'no-bridge') showToast('这个 App 版本还没接桌面小组件桥，桌面不会更新');
+            else showToast('同步失败：' + ((res && res.error) || '未知错误'));
         }
-        return snap;
+        return res;
     }
 
     function boot() {
@@ -185,5 +308,5 @@
         });
     }
 
-    window.CoupleWidget = { boot, save, syncNow, build, cfg };
+    window.CoupleWidget = { boot, save, syncNow, build, cfg, status, findChannel };
 })();

@@ -566,6 +566,41 @@ function renderStatusTemplate(template, match) {
     });
 }
 
+// 预设里的正则可能写成 "/xxx/gs"，也可能直接写 xxx
+function toStatusRegex(pattern, defFlags) {
+    const raw = String(pattern || '').trim();
+    if (!raw) return null;
+    let body = raw, flags = defFlags || 'gs';
+    const m = raw.match(/^\/([\s\S]*)\/([a-z]*)$/);
+    if (m) { body = m[1]; flags = m[2] || flags; }
+    if (!flags.includes('s')) flags += 's';
+    return new RegExp(body, flags);
+}
+
+// 把整段状态栏块从回复里摘出来单独成条。
+// JSON 值里带中括号（如 {"rows":[...]}）时，getMixedContent 会把块当成气泡边界切碎，
+// 既解析不到状态，还会把片段当成聊天气泡上屏。
+function holdStatusBlocks(char, text) {
+    const out = { text: String(text || ''), blocks: [] };
+    if (!out.text || !char || !char.statusPanel || char.statusPanel.enabled !== true) return out;
+    const cfg = (typeof getStatusConfig === 'function') ? getStatusConfig(char) : char.statusPanel;
+    if (!cfg || !cfg.regexPattern) return out;
+    let re;
+    try {
+        re = toStatusRegex(cfg.regexPattern, 'gs');
+        if (re && !re.flags.includes('g')) re = new RegExp(re.source, re.flags + 'g');
+    } catch (e) { return out; }
+    if (!re) return out;
+    let m;
+    while ((m = re.exec(out.text))) {
+        out.blocks.push(m[0]);
+        if (m.index === re.lastIndex) re.lastIndex++;
+    }
+    if (!out.blocks.length) return out;
+    out.text = out.text.replace(re, ' ').trim();
+    return out;
+}
+
 // 模板处理函数：替换头像、名字等变量
 function processTemplate(html, char) {
     if (!html || !char) return html;
@@ -1238,3 +1273,64 @@ function findGroupMember(chat, id, msg) {
     return null;
 }
 window.findGroupMember = findGroupMember;
+
+/* 通用「取名字」液态玻璃弹窗：白底黑字，回车确定，Esc 或点遮罩取消 */
+function openGlassNameModal(opts) {
+    const o = opts || {};
+    const ID = 'glass-name-modal';
+    let modal = document.getElementById(ID);
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = ID;
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-window gnm-window">
+                <div class="gnm-head">
+                    <h3 id="gnm-title"></h3>
+                    <button type="button" class="icon-btn-simple" id="gnm-close">✕</button>
+                </div>
+                <div class="gnm-hint" id="gnm-hint"></div>
+                <input type="text" id="gnm-input" maxlength="30">
+                <div class="gnm-actions">
+                    <button type="button" id="gnm-cancel">取消</button>
+                    <button type="button" id="gnm-ok">确定</button>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+        let onOk = null;
+        const close = () => { modal.classList.remove('visible'); onOk = null; };
+        const submit = () => {
+            const name = (document.getElementById('gnm-input').value || '').trim();
+            if (!name) return showToast('请输入名称');
+            const cb = onOk;
+            close();
+            if (cb) cb(name);
+        };
+        modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+        modal.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); submit(); }
+            else if (e.key === 'Escape') close();
+        });
+        document.getElementById('gnm-close').addEventListener('click', close);
+        document.getElementById('gnm-cancel').addEventListener('click', close);
+        document.getElementById('gnm-ok').addEventListener('click', submit);
+        modal._open = (title, hint, placeholder, cb) => {
+            onOk = cb;
+            document.getElementById('gnm-title').textContent = title;
+            document.getElementById('gnm-hint').textContent = hint;
+            const input = document.getElementById('gnm-input');
+            input.value = '';
+            input.placeholder = placeholder;
+            modal.classList.add('visible');
+            setTimeout(() => { try { input.focus(); } catch (e) { /* 忽略 */ } }, 80);
+        };
+        modal._cancel = close;
+    }
+    modal._open(
+        o.title || '保存为预设',
+        o.hint || '起个名字，同名会覆盖',
+        o.placeholder || '名称',
+        typeof o.onConfirm === 'function' ? o.onConfirm : null
+    );
+}
+window.openGlassNameModal = openGlassNameModal;

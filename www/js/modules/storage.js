@@ -434,6 +434,7 @@ async function handleExport() {
         // 2. Worldbooks
         if (selectedModules.worldbooks) {
             exportData.modules.worldBooks = db.worldBooks;
+            exportData.modules.wbCategories = db.wbCategories;
         }
 
         // 3. Personas
@@ -782,6 +783,17 @@ async function executeImportMerge(mods, sel) {
                 map.set(w.id, w);
             });
             db.worldBooks = Array.from(map.values());
+            // 分类按 id 合并：保留本机顺序，只追加备份里缺失的分类
+            if (Array.isArray(mods.wbCategories)) {
+                const seen = new Set((db.wbCategories || []).map(c => c && c.id));
+                const merged = (db.wbCategories || []).slice();
+                mods.wbCategories.forEach(c => {
+                    if (!c || !c.id || seen.has(c.id)) return;
+                    seen.add(c.id);
+                    merged.push(c);
+                });
+                db.wbCategories = merged;
+            }
             window.__importCounts.wbAdded = added;
         });
     }

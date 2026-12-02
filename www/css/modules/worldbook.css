@@ -1960,7 +1960,753 @@
     transform: translateX(18px);
 }
 
+/* 编辑模式：靠图标（铅笔 ↔ 退出）表达状态，按钮本体保持白色液态玻璃，只加一圈细黑环 */
 #world-book-screen .app-header #wb-entry-editmode-btn.active {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    color: #000;
+    background-color: rgba(255, 255, 255, .72);
+    background-image: linear-gradient(145deg,
+        rgba(255, 255, 255, .96) 0%,
+        rgba(255, 255, 255, .62) 100%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(16px) saturate(180%);
+    box-shadow:
+        inset 0 0 0 1.4px rgba(28, 28, 30, .55),
+        inset 0 1px 1px rgba(255, 255, 255, .95),
+        0 4px 12px rgba(28, 28, 30, .10);
+}
+
+/* ============================================================
+   条目列表 iOS 液态玻璃 + 右下角多选胶囊（2026-12-03）
+   约束：只允许白色底 + 黑色字，选中态也只用黑白，不出现任何彩色高亮
+   ============================================================ */
+
+/* ---- 一条条条目：白色玻璃卡 ---- */
+#world-book-screen .wb-entry-row {
+    background-color: rgba(255, 255, 255, .78);
+    background-image: linear-gradient(145deg,
+        rgba(255, 255, 255, .94) 0%,
+        rgba(255, 255, 255, .66) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .92);
+    border-radius: 18px;
+    box-shadow:
+        0 8px 22px rgba(33, 28, 32, .07),
+        0 1px 3px rgba(33, 28, 32, .04),
+        inset 0 1.5px 1px rgba(255, 255, 255, .96),
+        inset 0 -1px 1px rgba(255, 255, 255, .52);
+}
+
+#world-book-screen .wb-entry-row:active {
+    background-color: rgba(255, 255, 255, .92);
+    background-image: linear-gradient(145deg,
+        rgba(255, 255, 255, .98) 0%,
+        rgba(255, 255, 255, .78) 100%);
+}
+
+#world-book-screen .wb-entry-name,
+#world-book-screen .wb-entry-content {
+    color: #000;
+}
+
+#world-book-screen .wb-entry-preview {
+    color: rgba(0, 0, 0, .58);
+}
+
+#world-book-screen .wb-entry-arrow {
+    color: rgba(0, 0, 0, .34);
+}
+
+#world-book-screen .wb-entry-cat {
+    color: rgba(0, 0, 0, .6);
+    background: rgba(0, 0, 0, .05);
+    border: 1px solid rgba(0, 0, 0, .08);
+    border-radius: 999px;
+    padding: 1px 8px;
+}
+
+#world-book-screen .wb-entry-row.open .wb-entry-content {
+    border-top-color: rgba(0, 0, 0, .08);
+}
+
+/* ---- 条目右侧启用开关：中性黑 ---- */
+#world-book-screen .wb-entry-switch {
+    background: rgba(0, 0, 0, .12);
+}
+
+#world-book-screen .wb-entry-switch.on {
+    background: #1c1c1e;
+}
+
+/* ---- 长按选中：只用黑白（细黑描边 + 更实的白），不用彩色底 ---- */
+#world-book-screen .wb-rows-view .wb-entry-row.selected {
+    background-color: rgba(255, 255, 255, .96);
+    background-image: linear-gradient(145deg, #fff 0%, rgba(248, 248, 248, .92) 100%);
+    border-color: rgba(28, 28, 30, .8);
+    box-shadow:
+        0 0 0 1px rgba(28, 28, 30, .8),
+        0 8px 20px rgba(33, 28, 32, .12),
+        inset 0 1.5px 1px rgba(255, 255, 255, .95);
+}
+
+#world-book-screen .list-view .wb-item-card.selected {
+    background-color: rgba(255, 255, 255, .95);
+    box-shadow: inset 0 0 0 1.5px rgba(28, 28, 30, .8);
+}
+
+#world-book-screen .grid-view .wb-item-card.selected .wb-cover {
+    box-shadow: 0 0 0 2px #1c1c1e, 0 6px 14px rgba(33, 28, 32, .14);
+}
+
+#world-book-screen .grid-view .wb-item-card.selected::after {
     background: #1c1c1e;
     color: #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .22);
+}
+
+/* ---- 多选操作条：右下角悬浮胶囊 ---- */
+@keyframes wbPillIn {
+    from { opacity: 0; transform: translateY(16px) scale(.94); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#world-book-multi-select-bar {
+    left: auto;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    width: auto;
+    margin: 0;
+    padding: 7px 8px 7px 16px;
+    gap: 12px;
+    border: 1px solid rgba(255, 255, 255, .94);
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, .7);
+    background-image: linear-gradient(145deg,
+        rgba(255, 255, 255, .94) 0%,
+        rgba(255, 255, 255, .7) 100%);
+    -webkit-backdrop-filter: blur(24px) saturate(185%);
+    backdrop-filter: blur(24px) saturate(185%);
+    box-shadow:
+        0 14px 32px rgba(33, 28, 32, .16),
+        0 2px 8px rgba(33, 28, 32, .08),
+        inset 0 1.5px 1px rgba(255, 255, 255, .96),
+        inset 0 -1px 1px rgba(255, 255, 255, .5);
+    color: #000;
+    animation: wbPillIn .28s cubic-bezier(.22, 1, .36, 1);
+}
+
+#world-book-multi-select-bar #world-book-select-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: #000;
+    white-space: nowrap;
+}
+
+#world-book-multi-select-bar .btn,
+#move-selected-world-books-btn,
+#delete-selected-world-books-btn {
+    width: auto !important;
+    padding: 7px 16px !important;
+    border-radius: 999px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #000 !important;
+    border: 1px solid rgba(255, 255, 255, .95) !important;
+    background-color: rgba(255, 255, 255, .86) !important;
+    background-image: linear-gradient(145deg,
+        rgba(255, 255, 255, .96) 0%,
+        rgba(255, 255, 255, .72) 100%) !important;
+    box-shadow:
+        0 2px 8px rgba(33, 28, 32, .08),
+        inset 0 1px 1px rgba(255, 255, 255, .92) !important;
+    text-shadow: none !important;
+    transition: transform .16s ease, background-color .16s ease;
+}
+
+#world-book-multi-select-bar .btn:active {
+    background-color: rgba(255, 255, 255, .98) !important;
+    transform: scale(.96);
+}
+
+#world-book-multi-select-bar .btn[disabled] {
+    opacity: .42;
+}
+
+/* ============================================================
+   「选择世界书」全屏页 iOS 液态玻璃（2026-12-03）
+   白底 + 黑字，禁止出现任何其他颜色（含原米色/蓝色/棕色）
+   ============================================================ */
+#world-book-selection-modal .modal-window {
+    background-color: #ffffff;
+    background-image: linear-gradient(180deg, #ffffff 0%, #f7f7f9 100%);
+    color: #000;
+}
+
+#world-book-selection-modal .kkt-group {
+    overflow: visible;
+}
+
+/* ---- 顶部栏：白色玻璃，无分隔线 ---- */
+#world-book-selection-modal .app-header {
+    background-color: rgba(255, 255, 255, .78);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .7) 100%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border-bottom: none !important;
+    box-shadow: 0 6px 18px rgba(33, 28, 32, .05), inset 0 -1px 0 rgba(255, 255, 255, .8);
+    color: #000;
+}
+
+#world-book-selection-modal .app-header .title {
+    color: #000 !important;
+    font-family: inherit;
+    letter-spacing: .2px;
+}
+
+#world-book-selection-modal .app-header .back-btn,
+#world-book-selection-modal .app-header .action-btn {
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+}
+
+/* 取消／完成：白色玻璃胶囊 */
+#cancel-world-book-selection-btn,
+#save-world-book-selection-btn {
+    background-color: rgba(255, 255, 255, .82);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, .7) 100%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .95) !important;
+    border-radius: 999px !important;
+    padding: 6px 15px !important;
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    text-shadow: none;
+    box-shadow: 0 3px 10px rgba(33, 28, 32, .07), inset 0 1.5px 1px rgba(255, 255, 255, .95), inset 0 -1px 1px rgba(255, 255, 255, .5);
+    transition: transform .15s ease, background-color .15s ease;
+}
+
+#cancel-world-book-selection-btn:active,
+#save-world-book-selection-btn:active {
+    transform: scale(.95);
+    background-color: rgba(255, 255, 255, .96);
+}
+
+/* ---- 面包屑（仅进入文件夹后出现）：白玻璃条，无分隔线 ---- */
+#wb-selector-breadcrumb {
+    background-color: rgba(255, 255, 255, .72) !important;
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .68) 100%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .92) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, .92) !important;
+    border-radius: 999px;
+    margin: 4px 15px 2px;
+    color: #000 !important;
+    box-shadow: 0 4px 14px rgba(33, 28, 32, .06), inset 0 1px 0 rgba(255, 255, 255, .9);
+    align-self: flex-start;
+}
+
+#wb-selector-back-folder-btn {
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    font-weight: 600;
+}
+
+#wb-selector-current-folder-name {
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+}
+
+/* ---- 每一行：白色玻璃卡片 ---- */
+#world-book-selection-modal .wb-selector-row {
+    border-radius: 18px;
+    background-color: rgba(255, 255, 255, .84);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .68) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow:
+        0 8px 22px rgba(33, 28, 32, .07),
+        inset 0 1.5px 1px rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .55);
+    transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+
+#world-book-selection-modal .wb-selector-row:active {
+    background-color: rgba(255, 255, 255, .96);
+    transform: scale(.985);
+    box-shadow:
+        0 4px 12px rgba(33, 28, 32, .09),
+        inset 0 1.5px 1px rgba(255, 255, 255, .95);
+}
+
+/* 全局书那一行也保持中性，不再用米色 */
+#world-book-selection-modal .wb-selector-row.is-global-row {
+    background-color: rgba(255, 255, 255, .84);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .68) 100%);
+    border-color: rgba(255, 255, 255, .92);
+}
+
+#world-book-selection-modal .wb-selector-icon {
+    color: #000;
+}
+
+#world-book-selection-modal .wb-selector-name {
+    color: #000;
+    font-weight: 600;
+}
+
+#world-book-selection-modal .wb-selector-arrow::after {
+    border-top-color: rgba(0, 0, 0, .32);
+    border-right-color: rgba(0, 0, 0, .32);
+}
+
+#world-book-selection-modal .wb-selector-global-badge {
+    color: #000;
+    background-color: rgba(0, 0, 0, .06);
+    border: 1px solid rgba(255, 255, 255, .9);
+}
+
+/* 行内开关：只用黑白 */
+#world-book-selection-modal .wb-entry-switch {
+    background: rgba(0, 0, 0, .12);
+}
+
+#world-book-selection-modal .wb-entry-switch.on {
+    background: #1c1c1e;
+}
+
+#world-book-selection-modal .wb-selector-empty {
+    padding: 26px 20px;
+    text-align: center;
+    font-size: 14px;
+    color: rgba(0, 0, 0, .5);
+}
+
+
+/* ============================================================
+   世界书第三种排列：分类（卡片 → 分类内列表）+ 管理分类弹窗
+   约束：白色液态玻璃底 + 黑色字，选中/落点只用黑白灰，不引入彩色
+   ============================================================ */
+
+/* ---- 分类卡片首页：一排最多 3 个正方形卡 ---- */
+#world-book-screen .wb-cat-view {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    animation: wbRise .34s ease both;
+}
+
+/* 卡片本体：正方形玻璃框（封面区）+ 框外的分类名称 */
+#world-book-screen .wb-cat-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#world-book-screen .wb-cat-covers {
+    box-sizing: border-box;
+    aspect-ratio: 1 / 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px;
+    border-radius: 20px;
+    background-color: rgba(255, 255, 255, .74);
+    background-image: linear-gradient(145deg,
+        rgba(255, 255, 255, .94) 0%,
+        rgba(255, 255, 255, .66) 100%);
+    -webkit-backdrop-filter: blur(20px) saturate(185%);
+    backdrop-filter: blur(20px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, .94);
+    box-shadow:
+        0 10px 24px rgba(28, 28, 30, .08),
+        0 1px 3px rgba(28, 28, 30, .05),
+        inset 0 1.5px 1px rgba(255, 255, 255, .96),
+        inset 0 -1px 1px rgba(255, 255, 255, .52);
+    transition: transform .16s ease, box-shadow .16s ease;
+}
+
+#world-book-screen .wb-cat-card:active .wb-cat-covers {
+    transform: scale(.965);
+    box-shadow:
+        0 5px 14px rgba(28, 28, 30, .07),
+        inset 0 1.5px 1px rgba(255, 255, 255, .96);
+}
+
+#world-book-screen .wb-cat-cover {
+    justify-self: center;
+    align-self: center;
+    height: 100%;
+    max-width: 100%;
+    width: auto;
+    aspect-ratio: 3 / 4;
+    padding: 0;
+    border-radius: 3px 7px 7px 3px;
+    box-shadow:
+        0 2px 6px rgba(28, 28, 30, .12),
+        inset 0 0 0 1px rgba(255, 255, 255, .42);
+}
+
+#world-book-screen .wb-cat-cover::before {
+    width: 4px;
+}
+
+/* 封面不足 4 本时把落单的那本居中，卡片视觉不歪 */
+#world-book-screen .wb-cat-cover:only-child,
+#world-book-screen .wb-cat-cover:nth-child(3):last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+}
+
+#world-book-screen .wb-cat-cover::after {
+    display: none;
+}
+
+#world-book-screen .wb-cat-cover .wb-cover-top {
+    display: none;
+}
+
+#world-book-screen .wb-cat-covers-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.6;
+    color: rgba(0, 0, 0, .32);
+}
+
+/* 名称在正方形框下面 */
+#world-book-screen .wb-cat-foot {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-width: 0;
+    padding: 0 2px;
+}
+
+#world-book-screen .wb-cat-name {
+    max-width: 100%;
+    font-size: 13px;
+    font-weight: 600;
+    color: #000;
+    line-height: 1.3;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#world-book-screen .wb-cat-count {
+    font-size: 10px;
+    color: rgba(0, 0, 0, .45);
+}
+
+/* ---- 分类详情页：该分类下的世界书按列表排布 ---- */
+#world-book-screen .wb-cat-books-view {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    animation: wbRise .34s ease both;
+}
+
+#world-book-screen .wb-cat-book-row {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    background-color: rgba(255, 255, 255, .78);
+    background-image: linear-gradient(145deg,
+        rgba(255, 255, 255, .94) 0%,
+        rgba(255, 255, 255, .66) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow:
+        0 8px 22px rgba(33, 28, 32, .07),
+        0 1px 3px rgba(33, 28, 32, .04),
+        inset 0 1.5px 1px rgba(255, 255, 255, .96),
+        inset 0 -1px 1px rgba(255, 255, 255, .52);
+}
+
+#world-book-screen .wb-cat-book-row:active {
+    background-color: rgba(255, 255, 255, .92);
+}
+
+#world-book-screen .wb-cat-book-row.selected {
+    box-shadow:
+        inset 0 0 0 1.6px rgba(28, 28, 30, .8),
+        0 8px 22px rgba(33, 28, 32, .10);
+}
+
+#world-book-screen .wb-cat-book-cover {
+    flex: none;
+    width: 34px;
+    aspect-ratio: 3 / 4;
+    padding: 0;
+    border-radius: 4px 9px 9px 4px;
+    box-shadow:
+        0 4px 10px rgba(28, 28, 30, .14),
+        inset 0 0 0 1px rgba(255, 255, 255, .45);
+}
+
+#world-book-screen .wb-cat-book-cover::before {
+    width: 6px;
+}
+
+#world-book-screen .wb-cat-book-cover::after {
+    display: none;
+}
+
+#world-book-screen .wb-cat-book-cover .wb-cover-top {
+    display: none;
+}
+
+#world-book-screen .wb-cat-book-info {
+    flex: 1;
+    min-width: 0;
+}
+
+#world-book-screen .wb-cat-book-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #000;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#world-book-screen .wb-cat-book-meta {
+    margin-top: 3px;
+    font-size: 12px;
+    color: rgba(0, 0, 0, .45);
+}
+
+#world-book-screen .wb-cat-book-arrow {
+    flex: none;
+    font-size: 20px;
+    color: rgba(0, 0, 0, .30);
+}
+
+/* ---- 分类相关弹窗（管理分类 / 移入世界书 / 编辑分类 / 归入分类） ---- */
+.wb-cat-sheet {
+    max-width: 348px;
+    max-height: 76vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.wb-cat-sheet .wb-cat-sheet-list {
+    flex: 1;
+    min-height: 0;
+    margin-bottom: 4px;
+}
+
+.wb-cat-sheet-hint {
+    margin: -6px 0 14px;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+    color: rgba(0, 0, 0, .5);
+}
+
+.wb-cat-sheet-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border-radius: 15px;
+    border: 1px solid rgba(255, 255, 255, .92);
+    background-color: rgba(255, 255, 255, .80);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 3px 10px rgba(28, 28, 30, .05);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color .15s ease;
+}
+
+.wb-cat-sheet-row:active {
+    background-color: rgba(255, 255, 255, .96);
+}
+
+.wb-cat-sheet-main {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #000;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-cat-sheet-sub {
+    flex: none;
+    font-size: 11px;
+    color: rgba(0, 0, 0, .45);
+}
+
+.wb-cat-sheet-act {
+    flex: none;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, .12);
+    background: linear-gradient(145deg, rgba(255, 255, 255, .98), rgba(255, 255, 255, .74));
+    color: #000;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wb-cat-sheet-act:active {
+    background: rgba(0, 0, 0, .06);
+}
+
+.wb-cat-sheet-empty {
+    padding: 24px 10px;
+    text-align: center;
+    font-size: 13px;
+    color: rgba(0, 0, 0, .45);
+}
+
+.wb-move-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wb-move-item-count {
+    margin-left: auto;
+    flex: none;
+    font-size: 11px;
+    color: rgba(0, 0, 0, .45);
+}
+
+/* 管理分类：可拖动排序的行 */
+.wb-cat-mgr-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border-radius: 15px;
+    border: 1px solid rgba(255, 255, 255, .92);
+    background-color: rgba(255, 255, 255, .80);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 3px 10px rgba(28, 28, 30, .05);
+    transition: background-color .15s ease;
+}
+
+.wb-cat-mgr-row.is-dragging {
+    z-index: 3;
+    background-color: rgba(255, 255, 255, .96);
+    box-shadow: 0 14px 30px rgba(28, 28, 30, .20), inset 0 1px 0 rgba(255, 255, 255, .98);
+}
+
+.wb-cat-mgr-handle {
+    flex: none;
+    width: 22px;
+    text-align: center;
+    font-size: 16px;
+    line-height: 1;
+    color: rgba(0, 0, 0, .45);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.wb-cat-mgr-row.is-builtin .wb-cat-mgr-handle {
+    cursor: default;
+    color: rgba(0, 0, 0, .25);
+}
+
+.wb-cat-mgr-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #000;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-cat-mgr-tag {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .06);
+    border: 1px solid rgba(255, 255, 255, .9);
+    font-size: 10px;
+    font-weight: 500;
+    color: #000;
+}
+
+.wb-cat-mgr-count {
+    flex: none;
+    font-size: 11px;
+    color: rgba(0, 0, 0, .45);
+}
+
+.wb-cat-mgr-act {
+    flex: none;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, .12);
+    background: linear-gradient(145deg, rgba(255, 255, 255, .98), rgba(255, 255, 255, .74));
+    color: #000;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wb-cat-mgr-act:active {
+    background: rgba(0, 0, 0, .06);
+}
+
+.wb-cat-mgr-act.is-danger {
+    box-shadow: inset 0 0 0 1px rgba(28, 28, 30, .28);
+}
+
+/* 拖动落点指示：只用黑白细线 */
+.wb-cat-mgr-row.is-drop-before::before,
+.wb-cat-mgr-row.is-drop-after::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    height: 2px;
+    border-radius: 2px;
+    background: #1c1c1e;
+}
+
+.wb-cat-mgr-row.is-drop-before::before {
+    top: -5px;
+}
+
+.wb-cat-mgr-row.is-drop-after::after {
+    bottom: -5px;
 }

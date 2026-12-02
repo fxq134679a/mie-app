@@ -1044,11 +1044,9 @@ function getAllStickerGroups() {
 }
 
 function updateStickerGroupCount(character) {
-    const el = document.getElementById('setting-char-sticker-count');
     const groups = (character && character.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
     // 加载设置时同步初始化临时集合，避免用户未打开勾选页就保存导致清空
     tempSelectedStickerGroups = new Set(groups);
-    if (el) el.textContent = `已选 ${groups.length} 组表情`;
 }
 
 function openStickerGroupModal() {

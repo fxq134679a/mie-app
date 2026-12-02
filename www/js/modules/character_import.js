@@ -1,6 +1,61 @@
 // --- 角色导入与创建模块 ---
 
 let pendingImportData = null;
+/* 手动创建：右上角上传的 TXT 正文，创建时直接写进角色人设 */
+let pendingManualPersona = '';
+let pendingManualPersonaFile = '';
+
+function resetManualPersonaStaging() {
+    pendingManualPersona = '';
+    pendingManualPersonaFile = '';
+    const state = document.getElementById('addchar-txt-state');
+    if (state) state.style.display = 'none';
+    const myName = document.getElementById('my-name-for-char');
+    if (myName) myName.required = true;
+}
+
+function renderManualPersonaState() {
+    const state = document.getElementById('addchar-txt-state');
+    if (!state) return;
+    if (!pendingManualPersona) { state.style.display = 'none'; return; }
+    document.getElementById('addchar-txt-name').textContent = pendingManualPersonaFile || '人设.txt';
+    document.getElementById('addchar-txt-sub').textContent = `已作为人设 · ${pendingManualPersona.length.toLocaleString()} 字`;
+    state.style.display = '';
+}
+
+function readTxtFile(file) {
+    return file.arrayBuffer().then(buf => {
+        try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+        catch (e) {
+            /* 中文 TXT 常见 GBK/GB18030 编码，UTF-8 解不动时退回 */
+            try { return new TextDecoder('gb18030').decode(buf); }
+            catch (e2) { return new TextDecoder('utf-8').decode(buf); }
+        }
+    });
+}
+
+async function handleManualPersonaTxt(file) {
+    if (!file) return;
+    if (!/\.txt$/i.test(file.name || '')) return showToast('只支持 .txt 文本文件');
+    try {
+        const text = await readTxtFile(file);
+        if (!text.trim()) return showToast('这个 TXT 没有内容');
+        pendingManualPersona = text;
+        pendingManualPersonaFile = file.name;
+        renderManualPersonaState();
+        /* 名字默认 char，用户仍可改 */
+        ['char-real-name', 'char-remark-name'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && !el.value.trim()) el.value = 'char';
+        });
+        const myName = document.getElementById('my-name-for-char');
+        if (myName) myName.required = false;
+        showToast('TXT 已载入，创建后自动写入人设');
+    } catch (e) {
+        console.error('TXT 读取失败', e);
+        showToast('TXT 读取失败，请重试');
+    }
+}
 
 // 分段切换逻辑（模块级，供启动绑定与打开时补绑共用）
 function addcharSwitchTab(mode) {
@@ -14,8 +69,12 @@ function addcharSwitchTab(mode) {
     segImport.classList.toggle('on', !manual);
     paneManual.style.display = manual ? '' : 'none';
     paneImport.style.display = manual ? 'none' : '';
-    // 切到导入时，手动输入框不再参与校验
-    paneManual.querySelectorAll('input').forEach(i => { i.required = manual; });
+    const txtBtn = document.getElementById('addchar-txt-btn');
+    if (txtBtn) txtBtn.style.display = manual ? '' : 'none';
+    // 切到导入时，手动输入框不再参与校验（已载入 TXT 人设时「我的姓名」可留空）
+    paneManual.querySelectorAll('input').forEach(i => {
+        i.required = manual && !(pendingManualPersona && i.id === 'my-name-for-char');
+    });
 }
 
 // 双保险绑定：部分 iOS WKWebView 环境下启动期绑定会失效（同 more_menu 问题），
@@ -47,6 +106,28 @@ function setupAddCharModal() {
     if (segManual && segImport && paneManual && paneImport) {
         ensureAddCharTabsBound();
 
+        // 右上角「上传 TXT 人设」
+        const txtBtn = document.getElementById('addchar-txt-btn');
+        const txtInput = document.getElementById('addchar-txt-input');
+        if (txtBtn && txtInput) {
+            txtBtn.addEventListener('click', () => txtInput.click());
+            txtInput.addEventListener('change', async () => {
+                const file = txtInput.files && txtInput.files[0];
+                await handleManualPersonaTxt(file);
+                txtInput.value = '';
+            });
+        }
+        document.getElementById('addchar-txt-clear')?.addEventListener('click', resetManualPersonaStaging);
+
+        // 每次打开弹窗都丢掉上一次没创建的暂存，避免下次手动创建误带人设
+        const modalEl = document.getElementById('add-char-modal');
+        if (modalEl && !modalEl.__personaStagingWatched) {
+            modalEl.__personaStagingWatched = true;
+            new MutationObserver(() => {
+                if (modalEl.classList.contains('visible')) resetManualPersonaStaging();
+            }).observe(modalEl, { attributes: true, attributeFilter: ['class'] });
+        }
+
         // 导入酒馆卡：复用聊天页设置图标的同一套认证 + 导入管线
         const importZone = document.getElementById('addchar-import-zone');
         if (importZone) {
@@ -77,7 +158,7 @@ function setupAddCharModal() {
             id: `char_${Date.now()}`,
             realName: document.getElementById('char-real-name').value,
             remarkName: document.getElementById('char-remark-name').value,
-            persona: '',
+            persona: pendingManualPersona,
             avatar: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==',
             myName: document.getElementById('my-name-for-char').value || 'user',
             myRemarkName: '',
@@ -123,6 +204,7 @@ function setupAddCharModal() {
         // 联系人页同步刷新：新创建的角色立刻出现在联系人卡片里（不等下次重启）
         if (typeof renderContactList === 'function') { try { renderContactList(); } catch (e) { /* 忽略 */ } }
         document.getElementById('add-char-modal').classList.remove('visible');
+        resetManualPersonaStaging();
         showToast(`角色“${newChar.remarkName}”创建成功！`);
         promptForBackupIfNeeded('new_char');
     });

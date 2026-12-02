@@ -2562,6 +2562,46 @@
   border: 1px solid #e5e7ec;
 }
 
+.rv-style-thumb-ovo {
+  background: linear-gradient(160deg, #1b1b24, #0e0e16);
+  border: 1px solid #2a2a34;
+}
+
+.rv-style-thumb-ovo i {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #d8d8de 0 26%, #101014 28% 100%);
+}
+
+.rv-style-thumb-ovo b {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 8px;
+  height: 5px;
+  border-radius: 3px;
+  background: #e6e6ea;
+}
+
+.rv-style-thumb-legacy {
+  background: #f2f4f8;
+  border: 1px solid #e5e7ec;
+}
+
+.rv-style-thumb-legacy i {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 12px;
+  height: 20px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(#d6dae2 0 3px, transparent 3px 9px);
+}
+
 .rv-style-thumb-plate {
   position: absolute;
   left: 5px;

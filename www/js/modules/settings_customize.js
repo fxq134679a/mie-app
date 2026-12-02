@@ -100,8 +100,8 @@ function refreshSplashRevealUI() {
         b.title = title;
         if (hex) b.dataset.color = hex; else b.dataset.color = '';
         b.style.cssText = 'width:32px;height:32px;border-radius:50%;cursor:pointer;padding:0;' +
-            'border:2px solid ' + (selected ? 'var(--primary-color,#ff6b9d)' : 'rgba(0,0,0,0.12)') + ';' +
-            'box-shadow:' + (selected ? '0 0 0 2px rgba(255,107,157,0.25)' : 'none') + ';' +
+            'border:2px solid ' + (selected ? '#000' : 'rgba(0,0,0,0.12)') + ';' +
+            'box-shadow:' + (selected ? '0 0 0 2px rgba(0,0,0,0.14)' : 'none') + ';' +
             'background:' + (hex || '#092161') + ';transition:border-color .15s, box-shadow .15s;';
         return b;
     };
@@ -152,8 +152,8 @@ function refreshSplashClockUI() {
         b.title = title;
         b.dataset.color = hex || '';
         b.style.cssText = 'width:32px;height:32px;border-radius:50%;cursor:pointer;padding:0;' +
-            'border:2px solid ' + (selected ? 'var(--primary-color,#ff6b9d)' : 'rgba(0,0,0,0.12)') + ';' +
-            'box-shadow:' + (selected ? '0 0 0 2px rgba(255,107,157,0.25)' : 'none') + ';' +
+            'border:2px solid ' + (selected ? '#000' : 'rgba(0,0,0,0.12)') + ';' +
+            'box-shadow:' + (selected ? '0 0 0 2px rgba(0,0,0,0.14)' : 'none') + ';' +
             'background:' + (hex || 'linear-gradient(180deg,#fff 8%,rgba(255,255,255,.5) 55%,#fff 100%)') + ';' +
             'transition:border-color .15s, box-shadow .15s;';
         return b;
@@ -313,8 +313,9 @@ function setupCustomizeApp() {
             }
         }
 
-        if (target.matches('.reset-icon-btn')) {
-            const iconId = target.dataset.id;
+        const resetBtn = target.closest('.reset-icon-btn');
+        if (resetBtn) {
+            const iconId = resetBtn.dataset.id;
             if (db.customIcons) {
                 delete db.customIcons[iconId];
             }
@@ -402,23 +403,25 @@ function setupCustomizeApp() {
             return;
         }
         
-        if (target.matches('#lib-font-save-btn')) {
-            const nameInput = document.getElementById('lib-font-name');
-            const urlInput = document.getElementById('lib-font-url');
-            const name = nameInput ? nameInput.value.trim() : '';
-            const url = urlInput ? urlInput.value.trim() : '';
-            if (!name) return showToast('请先输入字体名字');
-            if (!url) return showToast('请先输入字体链接');
-            if (!/\.(ttf|woff2?|otf)(\?|#|$)/i.test(url)) return showToast('链接需要以 .ttf / .woff / .woff2 / .otf 结尾');
-            const presets = _getFontPresets();
-            const idx = presets.findIndex(p => p.name === name);
-            const preset = { name, url, isCustom: false };
-            if (idx >= 0) presets[idx] = preset; else presets.push(preset);
-            _saveFontPresets(presets);
-            populateFontLibSelects();
-            nameInput.value = '';
-            urlInput.value = '';
-            showToast('「' + name + '」已保存到字体库');
+        if (target.closest('#lib-font-save-btn')) {
+            saveLibFontFromInputs();
+            return;
+        }
+
+        if (target.closest('#cw-sync-now')) {
+            const btn = target.closest('#cw-sync-now');
+            if (!window.CoupleWidget) return showToast('小组件模块未加载');
+            const c = window.CoupleWidget.cfg();
+            if (!c.on) return showToast('请先打开「同步到桌面」');
+            if (!c.charId) return showToast('请先选择「另一半」');
+            btn.disabled = true;
+            btn.textContent = '同步中…';
+            window.CoupleWidget.syncNow().then(res => {
+                btn.disabled = false;
+                btn.textContent = '立即同步';
+                renderCoupleWidgetStatus();
+                showToast(res && res.ok ? ('已推给原生壳：' + res.via) : ('没推出去：' + ((res && res.error) || '未知错误')));
+            }).catch(() => { btn.disabled = false; btn.textContent = '立即同步'; renderCoupleWidgetStatus(); });
             return;
         }
 
@@ -603,6 +606,7 @@ function setupCustomizeApp() {
     document.body.addEventListener('input', async (e) => {
         const target = e.target;
 
+        if (target.matches('.icon-upload-input')) return;
         if (target.dataset.iconId) { 
             const iconId = target.dataset.iconId;
             const newUrl = target.value.trim();
@@ -611,7 +615,11 @@ function setupCustomizeApp() {
                 if (!db.customIcons) db.customIcons = {};
                 db.customIcons[iconId] = newUrl;
                 if(previewImg) previewImg.src = newUrl;
+            } else if (db.customIcons) {
+                delete db.customIcons[iconId];
+                if (previewImg && defaultIcons[iconId]) previewImg.src = defaultIcons[iconId].url;
             }
+            syncIconRowState(iconId);
             await saveData();
             setupHomeScreen();
         } 
@@ -675,8 +683,7 @@ function setupCustomizeApp() {
                     timestamp: Date.now()
                 });
 
-                const nameInput = document.getElementById('lib-font-name');
-                const presetName = (nameInput && nameInput.value.trim()) || file.name.substring(0, file.name.lastIndexOf('.')) || '自定义字体';
+                const presetName = (file.name.replace(/\.[^.]+$/, '') || '').trim() || '自定义字体';
                 const presets = _getFontPresets();
                 const existIdx = presets.findIndex(p => p.name === presetName);
                 const newPreset = { id: presetId, name: presetName, isCustom: true, fontFamily: fontFamily };
@@ -692,7 +699,6 @@ function setupCustomizeApp() {
 
                 await injectCustomFont(newPreset);
                 populateFontLibSelects();
-                if (nameInput) nameInput.value = '';
 
                 showToast('「' + presetName + '」已保存到字体库');
             } catch (error) {
@@ -712,16 +718,18 @@ function setupCustomizeApp() {
                 applyGlobalFont('', false);
                 showToast('已恢复默认字体');
             } else {
-                applyFontPreset(name);
+                await applyFontPreset(name);
             }
+            populateFontLibSelects();
             return;
         }
 
-        // === 开屏动画设置 ===
-        if (e.target.id === 'cw-enabled') { window.CoupleWidget && window.CoupleWidget.save({ on: e.target.checked }); return; }
-        if (e.target.id === 'cw-char-select') { window.CoupleWidget && window.CoupleWidget.save({ charId: e.target.value }); return; }
-        if (e.target.id === 'cw-since-date') { window.CoupleWidget && window.CoupleWidget.save({ since: e.target.value }); return; }
+        // === 桌面小组件 ===
+        if (e.target.id === 'cw-enabled') { window.CoupleWidget && await window.CoupleWidget.save({ on: e.target.checked }); renderCoupleWidgetStatus(); return; }
+        if (e.target.id === 'cw-char-select') { window.CoupleWidget && await window.CoupleWidget.save({ charId: e.target.value }); renderCoupleWidgetStatus(); return; }
+        if (e.target.id === 'cw-since-date') { window.CoupleWidget && await window.CoupleWidget.save({ since: e.target.value }); renderCoupleWidgetStatus(); return; }
 
+        // === 开屏动画设置 ===
         if (e.target.id === 'splash-duration-slider') {
             saveMieSplashConfig({ durationMs: (Number(e.target.value) || 7) * 1000 });
             return;
@@ -864,6 +872,7 @@ function setupCustomizeApp() {
                 
                 if (previewImg) previewImg.src = compressedUrl;
                 if (urlInput) urlInput.value = compressedUrl;
+                syncIconRowState(iconId);
                 
                 await saveData();
                 setupHomeScreen();
@@ -915,6 +924,172 @@ function setupCustomizeApp() {
     });
 }
 
+// 角色专属提示音：在「消息提示音」弹窗里统一配置，省去逐个进聊天设置。
+// 与 js/modules/chat_ai.js 的取值口径一致 —— charSoundEnabled 打开且填了音才覆盖全局，
+// 且多条消息连响在开启专属音时改读 charMultiMsgSound，所以这一行必须一起露出来。
+function csEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function findCharForSound(cid) {
+    const list = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters : [];
+    return list.find(c => String(c.id) === String(cid));
+}
+
+function csSoundRow(char, kind, label) {
+    const value = kind === 'send' ? (char.charSendSound || '') : (char.charReceiveSound || '');
+    const isFile = /^data:audio/i.test(value);
+    const state = isFile ? '<span class="cs-tag">已上传音频</span>'
+        : (value ? '<span class="cs-tag cs-tag-on">已填链接</span>' : '<span class="cs-tag cs-tag-off">未设置</span>');
+    return `<div class="cs-row">
+        <div class="cs-row-top"><span class="cs-row-label">${label}</span>${state}</div>
+        <div class="cs-row-ctrl">
+            <input type="text" class="cs-url" data-cid="${csEsc(char.id)}" data-kind="${kind}"
+                value="${isFile ? '' : csEsc(value)}" placeholder="${isFile ? '留空即沿用已上传音频' : '粘贴音频链接（mp3 / ogg / wav）'}">
+            <button type="button" class="cs-btn cs-pick" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="上传音频">📂</button>
+            <button type="button" class="cs-btn cs-test" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="试听">▶</button>
+            <button type="button" class="cs-btn cs-clear" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="清空">✕</button>
+        </div>
+    </div>`;
+}
+
+function renderCharSoundList() {
+    const wrap = document.getElementById('char-sound-list');
+    if (!wrap) return;
+    const chars = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters : [];
+    if (!chars.length) {
+        wrap.innerHTML = '<div class="cs-empty">还没有角色，先去添加一个角色吧</div>';
+        return;
+    }
+    wrap.innerHTML = chars.map(char => {
+        const on = !!char.charSoundEnabled;
+        const displayName = char.remarkName || char.name || char.realName || '未命名';
+        const avatar = char.avatar
+            ? `<img class="cs-avatar" src="${csEsc(char.avatar)}" alt="">`
+            : `<span class="cs-avatar cs-avatar-fallback">${csEsc(displayName.slice(0, 1))}</span>`;
+        return `<div class="cs-card${on ? ' on' : ''}" data-cid="${csEsc(char.id)}">
+            <div class="cs-head">
+                ${avatar}
+                <span class="cs-name">${csEsc(displayName)}</span>
+                ${on ? '<span class="cs-badge">专属音生效</span>' : ''}
+                <label class="kkt-switch cs-switch">
+                    <input type="checkbox" class="cs-enable" data-cid="${csEsc(char.id)}" ${on ? 'checked' : ''}>
+                    <span class="kkt-slider"></span>
+                </label>
+            </div>
+            ${on ? `<div class="cs-body">
+                ${csSoundRow(char, 'send', '触发回复音')}
+                ${csSoundRow(char, 'receive', '消息通知音')}
+                <div class="cs-row cs-row-inline">
+                    <span class="cs-row-label">多条消息连续提示</span>
+                    <label class="kkt-switch">
+                        <input type="checkbox" class="cs-multi" data-cid="${csEsc(char.id)}" ${char.charMultiMsgSound ? 'checked' : ''}>
+                        <span class="kkt-slider"></span>
+                    </label>
+                </div>
+            </div>` : ''}
+        </div>`;
+    }).join('');
+}
+
+function csCurrentSound(charId, kind) {
+    const char = findCharForSound(charId);
+    if (!char) return '';
+    return (kind === 'send' ? char.charSendSound : char.charReceiveSound) || '';
+}
+
+(function setupCharSoundList() {
+    document.body.addEventListener('change', async (e) => {
+        const t = e.target;
+        if (t.id === 'char-snd-file') {
+            const file = t.files && t.files[0];
+            const pending = t._csPending;
+            t.value = null;
+            if (!file || !pending) return;
+            if (file.size > 2 * 1024 * 1024) return showToast('文件过大，请限制在 2MB 以内');
+            const char = findCharForSound(pending.cid);
+            if (!char) return;
+            const reader = new FileReader();
+            reader.onload = async (evt) => {
+                const base64 = String(evt.target.result || '');
+                if (pending.kind === 'send') char.charSendSound = base64;
+                else char.charReceiveSound = base64;
+                if (!char.charSoundEnabled) char.charSoundEnabled = true;
+                await saveData();
+                renderCharSoundList();
+                showToast('已保存到「' + (char.name || '角色') + '」');
+            };
+            reader.onerror = () => showToast('文件读取失败');
+            reader.readAsDataURL(file);
+            return;
+        }
+
+        if (t.classList.contains('cs-enable')) {
+            const char = findCharForSound(t.dataset.cid);
+            if (!char) return;
+            char.charSoundEnabled = t.checked;
+            if (t.checked && char.charMultiMsgSound === undefined) char.charMultiMsgSound = true;
+            await saveData();
+            renderCharSoundList();
+            return;
+        }
+        if (t.classList.contains('cs-multi')) {
+            const char = findCharForSound(t.dataset.cid);
+            if (!char) return;
+            char.charMultiMsgSound = t.checked;
+            await saveData();
+            return;
+        }
+        if (t.classList.contains('cs-url')) {
+            const char = findCharForSound(t.dataset.cid);
+            if (!char) return;
+            const next = t.value.trim();
+            if (/^data:audio/i.test(next)) return showToast('请直接点 📂 上传音频文件');
+            // 留空时不清掉已上传的音频，避免误触把 base64 抹掉
+            if (!next && /^data:audio/i.test(csCurrentSound(char.id, t.dataset.kind))) {
+                t.value = '';
+                return showToast('已上传的音频请用 ✕ 删除');
+            }
+            if (t.dataset.kind === 'send') char.charSendSound = next;
+            else char.charReceiveSound = next;
+            await saveData();
+            renderCharSoundList();
+        }
+    });
+
+    document.body.addEventListener('click', async (e) => {
+        const btn = e.target.closest ? e.target.closest('.cs-pick, .cs-test, .cs-clear') : null;
+        if (!btn) return;
+        const cid = btn.dataset.cid;
+        const kind = btn.dataset.kind;
+        if (btn.classList.contains('cs-pick')) {
+            const input = document.getElementById('char-snd-file');
+            if (!input) return;
+            input._csPending = { cid, kind };
+            input.click();
+            return;
+        }
+        const source = csCurrentSound(cid, kind);
+        if (!source) return showToast('这条音还没设置');
+        if (btn.classList.contains('cs-test')) {
+            if (typeof playSound === 'function') playSound(source);
+            else {
+                const audio = new Audio(source);
+                audio.play().catch(() => showToast('试听失败，检查链接或格式'));
+            }
+            return;
+        }
+        const char = findCharForSound(cid);
+        if (!char) return;
+        if (kind === 'send') char.charSendSound = '';
+        else char.charReceiveSound = '';
+        await saveData();
+        renderCharSoundList();
+        showToast('已删除');
+    });
+})();
+
+
 // 纸条字迹预览：跟随面板里的「默认字迹」
 function syncNoteFontPreview() {
     if (!window.ChatNote) return;
@@ -932,12 +1107,12 @@ function syncNoteFontPreview() {
 // 字体库分区的「应用设置」：全局字体走下拉，日记 / 纸条点开按角色挑字体。
 function populateFontLibSelects() {
     const presets = _getFontPresets();
+    const current = presets.find(p => (p.isCustom ? p.fontFamily === db.fontUrl : p.url === db.fontUrl));
 
     const globalSel = document.getElementById('font-lib-global-select');
     if (globalSel) {
         globalSel.innerHTML = '<option value="">默认字体</option>' + presets.map(p =>
             `<option value="${p.name.replace(/"/g, '&quot;')}">${p.name}</option>`).join('');
-        const current = presets.find(p => (p.isCustom ? p.fontFamily === db.fontUrl : p.url === db.fontUrl));
         globalSel.value = current ? current.name : '';
         if (current) {
             try { globalSel.style.fontFamily = current.isCustom ? `"${current.fontFamily}"` : `"${current.name}"`; } catch (e) { /* 忽略 */ }
@@ -952,6 +1127,12 @@ function populateFontLibSelects() {
         journalLabel.style.fontFamily = getPresetFontFamily(name) || '';
     }
 
+    // 示例文字：跟随当前全局字体，URL 预设由 getPresetFontFamily 惰性注入 @font-face
+    const previewBox = document.getElementById('font-lib-preview-box');
+    if (previewBox) {
+        previewBox.style.fontFamily = current ? (getPresetFontFamily(current.name) || '') : '';
+    }
+
     syncNoteFontPreview();
 }
 
@@ -961,6 +1142,30 @@ const ROLE_FONT_TITLES = { journal: '日记字体', note: '纸条字体' };
 
 function fontLibEsc(text) {
     return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* 保存到字体库的命名弹窗（iOS 液态玻璃，风格同 #mie-role-font-modal） */
+/* 标题行「保存」图标：字体链接入库，名字在弹窗里填 */
+function saveLibFontFromInputs() {
+    const urlInput = document.getElementById('lib-font-url');
+    const url = urlInput ? urlInput.value.trim() : '';
+    if (!url) return showToast('请先输入字体链接');
+    if (!/\.(ttf|woff2?|otf)(\?|#|$)/i.test(url)) return showToast('链接需要以 .ttf / .woff / .woff2 / .otf 结尾');
+    openGlassNameModal({
+        title: '保存到字体库',
+        hint: '给这个字体起个名字，同名预设会被覆盖',
+        placeholder: '预设名称',
+        onConfirm: (name) => {
+            const presets = _getFontPresets();
+            const idx = presets.findIndex(p => p.name === name);
+            const preset = { name, url, isCustom: false };
+            if (idx >= 0) presets[idx] = preset; else presets.push(preset);
+            _saveFontPresets(presets);
+            populateFontLibSelects();
+            if (urlInput) urlInput.value = '';
+            showToast('「' + name + '」已保存到字体库');
+        }
+    });
 }
 
 // 日记的值域 = 字体库预设名；纸条的值域 = ChatNote 内置键 / 自定义预设 id
@@ -987,14 +1192,29 @@ function roleFontValue(kind, charId) {
     return map[String(charId)] || '';
 }
 
-function roleFontRowHtml(kind, charId, name, value, follow) {
+function roleFontAvatarHtml(name, src) {
+    const initial = fontLibEsc((String(name || '').trim().charAt(0) || '？'));
+    // 首字母永远垫底：图片加载失败或还没加载完时，头像圈不会空着
+    const img = src ? `<img src="${fontLibEsc(src)}" alt="" onerror="this.remove();">` : '';
+    return `<span class="mie-rf-avatar"><i>${initial}</i>${img}</span>`;
+}
+
+function roleFontMyAvatar() {
+    try { if (typeof igGetMyInfo === 'function') return (igGetMyInfo() || {}).avatar || ''; } catch (e) { /* 忽略 */ }
+    return '';
+}
+
+function roleFontRowHtml(kind, charId, name, value, follow, avatarSrc) {
     const opts = kind === 'journal'
         ? journalFontOptions(value, follow)
         : (follow ? window.ChatNote.roleFontOptions(value) : window.ChatNote.fontOptions(value));
     const family = roleFontFamily(kind, value);
-    return `<div style="display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid #f5f5f5;">
-        <span style="flex:1; font-size:14px; color:#333;">${fontLibEsc(name)}</span>
-        <select data-char="${fontLibEsc(charId)}" style="width:150px; padding:6px 8px; border:1px solid #eee; border-radius:8px; background:transparent; font-size:13px; text-align:right; color:#666;${family ? ' font-family:' + family + ';' : ''}">${opts}</select>
+    return `<div class="mie-rf-row">
+        <div class="mie-rf-left">
+            ${roleFontAvatarHtml(name, avatarSrc)}
+            <span class="mie-rf-name">${fontLibEsc(name || '未命名')}</span>
+        </div>
+        <select class="mie-rf-select" data-char="${fontLibEsc(charId)}" style="${family ? 'font-family:' + family + ';' : ''}">${opts}</select>
     </div>`;
 }
 
@@ -1003,11 +1223,11 @@ function renderRoleFontRows(kind) {
     if (!box) return;
     box.dataset.kind = kind;
     const defVal = kind === 'journal' ? (db.journalFont || '') : (window.ChatNote ? window.ChatNote.getMyFont() : '');
-    let html = roleFontRowHtml(kind, '', kind === 'journal' ? '默认字体' : '我的字迹', defVal, false);
+    let html = roleFontRowHtml(kind, '', kind === 'journal' ? '默认字体' : '我的字迹', defVal, false, roleFontMyAvatar());
     const chars = Array.isArray(db.characters) ? db.characters : [];
     html += chars.length
-        ? chars.map(c => roleFontRowHtml(kind, c.id, c.name, roleFontValue(kind, c.id), true)).join('')
-        : '<div style="padding:14px 0; color:#999; font-size:13px;">还没有角色</div>';
+        ? chars.map(c => roleFontRowHtml(kind, c.id, c.name, roleFontValue(kind, c.id), true, c.avatar)).join('')
+        : '<div class="mie-rf-empty">还没有角色</div>';
     box.innerHTML = html;
 }
 
@@ -1020,11 +1240,12 @@ function openRoleFontModal(kind) {
         modal.id = ROLE_FONT_MODAL_ID;
         modal.className = 'modal-overlay';
         modal.innerHTML = `
-            <div class="modal-window" style="max-height:80vh; overflow-y:auto;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <h3 style="margin:0;" id="mie-role-font-title"></h3>
+            <div class="modal-window mie-rf-window">
+                <div class="mie-rf-head">
+                    <h3 id="mie-role-font-title"></h3>
                     <button type="button" class="icon-btn-simple" id="mie-role-font-close">✕</button>
                 </div>
+                <div class="mie-rf-hint">左边是角色，右边选择 TA 使用的字体</div>
                 <div id="mie-role-font-rows"></div>
             </div>`;
         document.body.appendChild(modal);
@@ -1067,6 +1288,45 @@ async function onRoleFontRowChange(e) {
     populateFontLibSelects();
 }
 
+/* 桌面小组件同步状态：iPhone 上没有控制台可看，桌面不更新时必须在这里能看出卡在哪一步 */
+function renderCoupleWidgetStatus() {
+    const box = document.getElementById('cw-status-text');
+    if (!box) return;
+    if (!window.CoupleWidget) { box.textContent = '小组件模块未加载。'; return; }
+    const s = CoupleWidget.status();
+    const t = (ms) => {
+        const d = new Date(ms);
+        const p = n => String(n).padStart(2, '0');
+        return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    };
+    const out = [];
+    if (!s.enabled) out.push('「同步到桌面」还没打开，桌面不会更新。');
+    else if (!s.hasChar) out.push('请先在「另一半」里选一个角色。');
+    else {
+        out.push('角色：' + (s.charName || '未命名')
+            + (s.since ? '，在一起 ' + s.days + ' 天' : '，还没填在一起的日子')
+            + '，可排的状态文案 ' + s.lines + ' 条。');
+        if (!s.lines) out.push('这个角色还没写过状态栏，桌面只会显示名字和天数。');
+    }
+    out.push(s.bridge ? ('原生桥：' + s.bridgeLabel)
+        : '原生桥：没检测到。浏览器里是正常的；iPhone 的 App 里说明这个包没实现 widgetWrite，桌面必然不会更新。');
+    if (s.lastAt) {
+        out.push((s.lastOk ? '最近一次同步成功' : '最近一次同步失败') + '：' + t(s.lastAt)
+            + (s.lastVia ? '（' + s.lastVia + '）' : '') + (s.lastOk ? '' : ' ' + (s.lastError || '')));
+    } else {
+        out.push('还没尝试过同步。');
+    }
+    box.textContent = out.join(' ');
+}
+
+/* 图标行不整页重渲时，手动同步「已自定义 / 默认图标」小字 */
+function syncIconRowState(iconId) {
+    const row = document.querySelector(`.icg-row[data-app-id="${iconId}"]`);
+    if (!row) return;
+    const state = row.querySelector('.icg-state');
+    if (state) state.textContent = (db.customIcons && db.customIcons[iconId]) ? '已自定义' : '默认图标';
+}
+
 function renderCustomizeForm() {
     const customizeForm = document.getElementById('customize-form');
     customizeForm.innerHTML = ''; 
@@ -1084,23 +1344,30 @@ function renderCustomizeForm() {
         'treasure-map-screen', 'tongye-screen', 'diary-screen', 'engawa-screen'
     ];
 
+    const ICG_CAMERA = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h3.1l1.7-2.6h6.4L16.9 7.5H20a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>';
+    const ICG_RESET = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/></svg>';
+
     let iconsContentHTML = '';
     iconOrder.forEach(id => {
         if (!defaultIcons[id]) return;
         const { name, url } = defaultIcons[id];
-        const currentIcon = (db.customIcons && db.customIcons[id]) || url;
+        const customIcon = (db.customIcons && db.customIcons[id]) || '';
+        const currentIcon = customIcon || url;
         iconsContentHTML += `
-        <div class="kkt-item">
-            <div class="kkt-item-label">
-                <img src="${currentIcon}" alt="${name}" class="kkt-small-avatar" id="icon-preview-${id}" style="width: 40px; height: 40px; border-radius: 10px; margin-right: 10px; object-fit: cover;">
-                <span>${name || '模式切换'}</span>
+        <div class="icg-row" data-app-id="${id}">
+            <div class="icg-main">
+                <img src="${currentIcon}" alt="${name}" class="icg-icon" id="icon-preview-${id}">
+                <div class="icg-info">
+                    <div class="icg-name">${name || '模式切换'}</div>
+                    <div class="icg-state">${customIcon ? '已自定义' : '默认图标'}</div>
+                </div>
+                <div class="icg-acts">
+                    <input type="file" id="upload-icon-${id}" data-icon-id="${id}" accept="image/*" style="display:none;" class="icon-upload-input">
+                    <label for="upload-icon-${id}" class="icg-btn" title="上传图标">${ICG_CAMERA}</label>
+                    <button type="button" class="icg-btn reset-icon-btn" data-id="${id}" title="恢复默认图标">${ICG_RESET}</button>
+                </div>
             </div>
-            <div class="kkt-item-control" style="gap: 8px;">
-                <input type="url" placeholder="URL" value="${(db.customIcons && db.customIcons[id]) || ''}" data-icon-id="${id}" style="text-align:right; border:none; background:transparent; width: 100px; font-size: 13px; color: #888;">
-                <input type="file" id="upload-icon-${id}" data-icon-id="${id}" accept="image/*" style="display:none;" class="icon-upload-input">
-                <label for="upload-icon-${id}" class="btn btn-small btn-neutral" style="padding: 4px 8px; font-size: 12px; margin: 0; cursor: pointer;">📷</label>
-                <button type="button" class="reset-icon-btn btn btn-small" data-id="${id}" style="padding: 4px 8px; font-size: 12px; margin: 0; background-color: #f0f0f0; color: #666; border:none;">↺</button>
-            </div>
+            <input type="url" class="icg-url" placeholder="图片链接" value="${customIcon}" data-icon-id="${id}">
         </div>`;
     });
 
@@ -1254,56 +1521,6 @@ function renderCustomizeForm() {
             <input type="range" id="font-size-slider" min="0.8" max="1.5" step="0.1" value="${db.fontSizeScale || 1.0}" style="width: 100%; accent-color: var(--primary-color); margin-top: 4px;">
         </div>
 
-        <!-- 字体库 -->
-        <div class="collapsible-section" id="font-lib-section">
-            <div class="collapsible-header">
-                <div class="kkt-item-content">
-                    <div class="kkt-item-title">字体库</div>
-                </div>
-                <button type="button" id="font-lib-manage-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px; font-size:12px;" onclick="event.stopPropagation(); if(typeof openFontManageModal==='function') openFontManageModal();">管理</button>
-                <span class="collapsible-arrow">›</span>
-            </div>
-            <div class="collapsible-content">
-                <!-- 入库：字体名字 + 链接 / 本地上传 -->
-                <div style="display:flex; flex-direction:column; gap:8px;">
-                    <input type="text" id="lib-font-name" placeholder="字体名字（保存时必填）" style="width:100%; border:1px solid #eee; border-radius:8px; padding:9px; font-size:13px; box-sizing:border-box;">
-                    <input type="text" id="lib-font-url" placeholder="字体链接（.ttf / .woff / .woff2 / .otf）" style="width:100%; border:1px solid #eee; border-radius:8px; padding:9px; font-size:13px; box-sizing:border-box;">
-                    <div style="display:flex; gap:8px;">
-                        <button type="button" id="lib-font-save-btn" class="btn btn-primary btn-small" style="flex:1; padding:8px 0;">保存到字体库</button>
-                        <input type="file" id="lib-font-upload" accept=".ttf,.woff,.woff2,.otf,font/ttf,font/woff,font/woff2,font/otf" style="display:none;">
-                        <label for="lib-font-upload" class="btn btn-secondary btn-small" style="flex:1; text-align:center; cursor:pointer; padding:8px 0; border:1px dashed #ccc; background:#fafafa; color:#666; margin:0;">📁 上传字体文件</label>
-                    </div>
-                </div>
-                <!-- 应用设置 -->
-                <div style="border-top:1px solid #f0f0f0; margin-top:14px; padding-top:6px;">
-                    <div class="kkt-item" style="padding:10px 0; border-bottom:1px solid #f5f5f5;">
-                        <div class="kkt-item-content">
-                            <div class="kkt-item-title" style="font-size:14px;">全局字体</div>
-                        </div>
-                        <select id="font-lib-global-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:13px;text-align:right;color:#888;"><option value="">默认字体</option></select>
-                    </div>
-                    <div class="kkt-item" id="font-lib-journal-btn" style="padding:10px 0; border-bottom:1px solid #f5f5f5; cursor:pointer;">
-                        <div class="kkt-item-content">
-                            <div class="kkt-item-title" style="font-size:14px;">日记字体</div>
-                        </div>
-                        <div id="font-lib-journal-label" style="font-size:13px; color:#888; margin-right:4px;">默认字体</div>
-                        <span class="kkt-arrow">›</span>
-                    </div>
-                    <div class="kkt-item" id="font-lib-note-btn" style="padding:10px 0; flex-direction:column; align-items:stretch; cursor:pointer;">
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <div class="kkt-item-content" style="flex:1;">
-                                <div class="kkt-item-title" style="font-size:14px;">纸条字体</div>
-                            </div>
-                            <div id="note-font-label" style="font-size:13px; color:#888; margin-right:4px;">默认手写</div>
-                            <span class="kkt-arrow">›</span>
-                        </div>
-                        <div id="note-font-preview" style="margin-top:10px;font-size:17px;line-height:1.6;color:#333;">示例：放学别走，我有话跟你说</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-
         <!-- 通知栏美化 -->
         <div class="collapsible-section" id="notif-css-section">
             <div class="collapsible-header">
@@ -1314,7 +1531,6 @@ function renderCustomizeForm() {
             </div>
             <div class="collapsible-content">
                 <div style="display:flex;flex-direction:column;gap:8px;">
-                    <input type="text" id="notif-css-name" placeholder="预设名称（保存时必填）" style="width:100%; border:1px solid #eee; border-radius:8px; padding:9px; font-size:13px; box-sizing:border-box;">
                     <textarea id="notif-css-editor" rows="8" placeholder="在此输入通知栏 CSS 代码，留空恢复默认..." style="width:100%; box-sizing:border-box; border:1px solid #eee; border-radius:8px; padding:9px; font-family:monospace; font-size:12px; line-height:1.6; resize:vertical;"></textarea>
                     <div style="display:flex;justify-content:flex-end;gap:5px;margin-top:5px;flex-wrap:wrap;">
                         <select id="notif-css-preset-select" class="mono-select"><option value="">选择预设</option></select>
@@ -1344,6 +1560,59 @@ function renderCustomizeForm() {
             </div>
             <span class="kkt-arrow">›</span>
         </div>
+    </div>
+    `;
+
+    const fontSectionHTML = `
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666; margin-top: 20px;">字体</div>
+    <div class="kkt-group">
+        <div class="collapsible-section" id="font-lib-section">
+            <div class="collapsible-header">
+                <div class="kkt-item-content">
+                    <div class="kkt-item-title">字体库</div>
+                </div>
+                <button type="button" id="lib-font-save-btn" class="font-lib-icon-btn" title="保存到字体库" aria-label="保存到字体库" onclick="event.preventDefault(); event.stopPropagation(); if(typeof saveLibFontFromInputs==='function') saveLibFontFromInputs();" style="margin:0;">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-7H7v7"></path><path d="M7 3v4h7"></path></svg>
+                </button>
+                <button type="button" id="lib-font-upload-btn" class="font-lib-icon-btn" title="上传字体文件" aria-label="上传字体文件" onclick="event.preventDefault(); event.stopPropagation(); var f=document.getElementById('lib-font-upload'); if(f) f.click();" style="margin:0;">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M12 3v12"></path><path d="M7 8l5-5 5 5"></path></svg>
+                </button>
+                <button type="button" id="font-lib-manage-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px; font-size:12px;" onclick="event.preventDefault(); event.stopPropagation(); if(typeof openFontManageModal==='function') openFontManageModal();">管理</button>
+                <span class="collapsible-arrow">›</span>
+            </div>
+            <div class="collapsible-content">
+                <input type="text" id="lib-font-url" placeholder="字体链接（.ttf / .woff / .woff2 / .otf）" style="width:100%; border:1px solid #eee; border-radius:8px; padding:9px; font-size:13px; box-sizing:border-box;">
+                <!-- 应用设置 -->
+                <div style="border-top:1px solid #f0f0f0; margin-top:14px; padding-top:6px;">
+                    <div class="kkt-item" style="padding:10px 0; border-bottom:1px solid #f5f5f5;">
+                        <div class="kkt-item-content">
+                            <div class="kkt-item-title" style="font-size:14px;">全局字体</div>
+                        </div>
+                        <select id="font-lib-global-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:13px;text-align:right;color:#888;"><option value="">默认字体</option></select>
+                    </div>
+                    <div class="kkt-item" id="font-lib-journal-btn" style="padding:10px 0; border-bottom:1px solid #f5f5f5; cursor:pointer;">
+                        <div class="kkt-item-content">
+                            <div class="kkt-item-title" style="font-size:14px;">日记字体</div>
+                        </div>
+                        <div id="font-lib-journal-label" style="font-size:13px; color:#888; margin-right:4px;">默认字体</div>
+                        <span class="kkt-arrow">›</span>
+                    </div>
+                    <div class="kkt-item" id="font-lib-note-btn" style="padding:10px 0; cursor:pointer;">
+                        <div class="kkt-item-content">
+                            <div class="kkt-item-title" style="font-size:14px;">纸条字体</div>
+                        </div>
+                        <div id="note-font-label" style="font-size:13px; color:#888; margin-right:4px;">默认手写</div>
+                        <span class="kkt-arrow">›</span>
+                    </div>
+                    <div class="kkt-item" style="padding:10px 0 2px; flex-direction:column; align-items:stretch;">
+                        <div style="font-size:12px; color:#999; margin-bottom:7px;">示例文字</div>
+                        <div id="font-lib-preview-box" style="border:1px solid #fff; border-radius:10px; padding:12px 13px; font-size:17px; line-height:1.7; color:#000; background:#fff; word-break:break-all;">放学别走，我有话跟你说。The quick brown fox 0123</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 文件选择框放在折叠头之外：放进 header 时，label 转发给 input 的点击会冒泡触发 header 折叠 -->
+        <input type="file" id="lib-font-upload" accept=".ttf,.woff,.woff2,.otf,font/ttf,font/woff,font/woff2,font/otf" style="display:none;">
     </div>
     `;
 
@@ -1404,11 +1673,21 @@ function renderCustomizeForm() {
             </div>
             <input type="date" id="cw-since-date" value="${cw.since || ''}" style="${cwSelStyle}">
         </div>
+        <div class="kkt-item" style="flex-direction:column; align-items:stretch; gap:8px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <div class="kkt-item-content">
+                    <div class="kkt-item-title">同步状态</div>
+                </div>
+                <button type="button" id="cw-sync-now" class="btn btn-small btn-neutral" style="margin:0; padding:4px 12px; font-size:12px;">立即同步</button>
+            </div>
+            <div id="cw-status-text" style="font-size:12px; line-height:1.6; color:#666; word-break:break-all;"></div>
+        </div>
     </div>
     `;
 
-    container.innerHTML = appearanceSection + soundSectionHTML + cwSectionHTML + iconsSectionHTML;
+    container.innerHTML = appearanceSection + fontSectionHTML + soundSectionHTML + cwSectionHTML + iconsSectionHTML;
     customizeForm.appendChild(container);
+    renderCoupleWidgetStatus();
 
     // === 灵动岛设置：展开/收起 + 滑块实时绑定 ===
     window.AIslandUI = {
@@ -1622,7 +1901,7 @@ function renderCustomizeForm() {
                     <button class="icon-btn-simple" onclick="document.getElementById('sound-settings-modal').classList.remove('visible')">✕</button>
                 </div>
                 <div class="form-group" style="margin-top: 15px; margin-bottom: 15px;">
-                    <label style="font-weight: bold; font-size: 13px; color: #333;">开始生成提示音</label>
+                    <label style="font-weight: bold; font-size: 13px; color: #333;">触发回复提示音</label>
                     <div style="display: flex; gap: 8px; margin-top: 5px;">
                         <input type="url" id="global-send-sound-url" placeholder="音频URL" value="${db.globalSendSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: 13px;">
                         <input type="file" id="global-send-sound-upload" accept="audio/*" style="display: none;">
@@ -1632,7 +1911,7 @@ function renderCustomizeForm() {
                     </div>
                 </div>
                 <div class="form-group">
-                    <label style="font-weight: bold; font-size: 13px; color: #333;">收到回复提示音</label>
+                    <label style="font-weight: bold; font-size: 13px; color: #333;">消息通知声音</label>
                     <div style="display: flex; gap: 8px; margin-top: 5px;">
                         <input type="url" id="global-receive-sound-url" placeholder="音频URL" value="${db.globalReceiveSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: 13px;">
                         <input type="file" id="global-receive-sound-upload" accept="audio/*" style="display: none;">
@@ -1650,6 +1929,14 @@ function renderCustomizeForm() {
                     </label>
                 </div>
 
+                <!-- 角色专属提示音：不用进每个聊天设置，这里一次性配完 -->
+                <div style="margin-top: 18px;">
+                    <div style="font-weight: bold; font-size: 13px; color: #333;">角色专属提示音</div>
+                    <p style="font-size: 11px; color: #999; margin: 5px 0 4px;">打开某个角色的开关后，TA 触发回复与发来消息时改用下面两条音，不再走全局；改完即时保存。</p>
+                    <div id="char-sound-list"></div>
+                    <input type="file" id="char-snd-file" accept="audio/*" style="display: none;">
+                </div>
+
                 <div style="background:#f9f9f9; padding:10px; border-radius:8px; margin-top:15px; border: 1px solid #f0f0f0;">
                     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
                         <label for="sound-preset-select" style="width:auto;color:#666;font-size:13px;">预设库</label>
@@ -1664,38 +1951,51 @@ function renderCustomizeForm() {
             </div>
         </div>
 
-        <!-- 自定义图标模态框 -->
-        <div id="icon-settings-modal" class="modal-overlay">
-            <div class="modal-window" style="max-height: 80vh; overflow-y: auto;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                    <h3 style="margin: 0;">自定义图标</h3>
-                    <button class="icon-btn-simple" onclick="document.getElementById('icon-settings-modal').classList.remove('visible')">✕</button>
-                </div>
-                <div class="icon-settings-content" style="border-top: 1px solid #f5f5f5; padding-top: 15px;">
-                    ${iconsContentHTML}
-                </div>
-                <div style="background:#f9f9f9; padding:10px; border-radius:8px; margin-top:15px; border: 1px solid #f0f0f0;">
-                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                        <label for="icon-preset-select" style="width:auto;color:#666;font-size:13px;">预设库</label>
-                        <select id="icon-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:13px; background: transparent;"><option value="">— 选择 —</option></select>
+        <!-- 自定义图标：全屏页（iOS 液态玻璃 · 白底黑字） -->
+        <div id="icon-settings-modal" class="modal-overlay full-screen-modal">
+            <div class="modal-window icg-window">
+                <header class="app-header icg-header">
+                    <button type="button" class="back-btn" onclick="document.getElementById('icon-settings-modal').classList.remove('visible')" aria-label="返回">
+                        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div class="title-container"><h1 class="title">自定义图标</h1></div>
+                    <button type="button" class="action-btn icg-done" onclick="document.getElementById('icon-settings-modal').classList.remove('visible')">完成</button>
+                </header>
+                <div class="icg-body">
+                    <div class="icg-tip">给桌面上任意 App 换一张自己的图标：上传图片或粘贴链接，随时恢复默认。</div>
+                    <div class="icon-settings-content">
+                        ${iconsContentHTML}
                     </div>
-                    <div style="display:flex;gap:8px;justify-content: flex-end;">
-                        <button type="button" id="icon-apply-preset-btn" class="btn btn-small btn-primary" style="padding:4px 8px;">加载</button>
-                        <button type="button" id="icon-save-preset-btn" class="btn btn-small" style="padding:4px 8px;">保存</button>
-                        <button type="button" id="icon-manage-presets-btn" class="btn btn-small" style="padding:4px 8px;">管理</button>
+                    <div class="icg-preset">
+                        <div class="icg-preset-title">预设库</div>
+                        <div class="icg-preset-hint">保存会连同主屏幕壁纸、桌面排法、APP 与组件的位置和组件本体一起记录；旧预设只换图标。</div>
+                        <div class="icg-select-wrap">
+                            <select id="icon-preset-select" class="icg-preset-select"><option value="">— 选择预设 —</option></select>
+                            <svg class="icg-select-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                        </div>
+                        <div class="icg-chips">
+                            <button type="button" id="icon-apply-preset-btn" class="icg-chip">加载</button>
+                            <button type="button" id="icon-save-preset-btn" class="icg-chip">保存</button>
+                            <button type="button" id="icon-manage-presets-btn" class="icg-chip">管理</button>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- 图标预设管理模态框 -->
-        <div id="icon-presets-modal" class="modal-overlay" style="display:none;">
-            <div class="modal-window" style="max-height: 70vh; overflow-y: auto;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                    <h3 style="margin: 0;">图标预设管理</h3>
-                    <button class="icon-btn-simple" onclick="document.getElementById('icon-presets-modal').style.display='none'">✕</button>
+        <!-- 图标预设管理：全屏页（同一套白底黑字液态玻璃） -->
+        <div id="icon-presets-modal" class="modal-overlay full-screen-modal" style="display:none;">
+            <div class="modal-window icg-window">
+                <header class="app-header icg-header">
+                    <button type="button" class="back-btn" onclick="document.getElementById('icon-presets-modal').classList.remove('visible')" aria-label="返回">
+                        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div class="title-container"><h1 class="title">图标预设管理</h1></div>
+                    <span class="icg-slot"></span>
+                </header>
+                <div class="icg-body">
+                    <div id="icon-presets-list"></div>
                 </div>
-                <div id="icon-presets-list" style="max-height:50vh;overflow:auto;"></div>
             </div>
         </div>
         `;
@@ -1719,6 +2019,7 @@ function renderCustomizeForm() {
     populateSoundPresetSelect();
     populateIconPresetSelect();
     populateFontLibSelects();
+    renderCharSoundList();
     if (typeof populateNotificationCssPresetSelect === 'function') populateNotificationCssPresetSelect();
     const notifCssEditor = document.getElementById('notif-css-editor');
     if (notifCssEditor) notifCssEditor.value = db.notificationCss || '';
@@ -1850,7 +2151,7 @@ function populateIconPresetSelect() {
     const select = document.getElementById('icon-preset-select');
     if (!select) return;
     const presets = db.iconPresets || [];
-    select.innerHTML = '<option value="">— 选择 —</option>';
+    select.innerHTML = '<option value="">— 选择预设 —</option>';
     presets.forEach(p => {
         const opt = document.createElement('option');
         opt.value = p.name;
@@ -1859,23 +2160,89 @@ function populateIconPresetSelect() {
     });
 }
 
+function deepClone(v) {
+    return v === undefined ? v : JSON.parse(JSON.stringify(v));
+}
+
+function captureDesktopSnapshot() {
+    const widgets = deepClone(db.addedWidgets || []);
+    const usedTemplateIds = [...new Set(widgets.map(w => w && w.templateId).filter(Boolean))];
+    const templates = usedTemplateIds
+        .map(id => (db.widgetTemplates || []).find(t => t.id === id))
+        .filter(Boolean)
+        .map(deepClone);
+
+    return {
+        icons: deepClone(db.customIcons || {}),
+        wallpaper: db.wallpaper || '',
+        homeScreenMode: db.homeScreenMode || 'night',
+        homeArrange: db.homeArrange || 'grid',
+        layoutOrder: deepClone(db.homeLayoutOrder || []),
+        layoutPages: deepClone(db.homeLayoutPages || [[]]),
+        widgets,
+        widgetTemplates: templates,
+        homeWidgetSettings: deepClone(db.homeWidgetSettings || {}),
+        insWidgetSettings: deepClone(db.insWidgetSettings || {})
+    };
+}
+
+function applyDesktopSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return false;
+    if (snap.icons) db.customIcons = deepClone(snap.icons);
+    if (snap.wallpaper) db.wallpaper = snap.wallpaper;
+    if (snap.homeScreenMode) db.homeScreenMode = snap.homeScreenMode;
+    if (snap.homeArrange) db.homeArrange = snap.homeArrange;
+
+    if (Array.isArray(snap.widgetTemplates) && snap.widgetTemplates.length) {
+        if (!Array.isArray(db.widgetTemplates)) db.widgetTemplates = [];
+        snap.widgetTemplates.forEach(tpl => {
+            if (!tpl || !tpl.id) return;
+            const idx = db.widgetTemplates.findIndex(t => t && t.id === tpl.id);
+            if (idx >= 0) db.widgetTemplates[idx] = deepClone(tpl);
+            else db.widgetTemplates.push(deepClone(tpl));
+        });
+    }
+    if (Array.isArray(snap.widgets)) db.addedWidgets = deepClone(snap.widgets);
+    if (snap.homeWidgetSettings && Object.keys(snap.homeWidgetSettings).length) db.homeWidgetSettings = deepClone(snap.homeWidgetSettings);
+    if (snap.insWidgetSettings && Object.keys(snap.insWidgetSettings).length) db.insWidgetSettings = deepClone(snap.insWidgetSettings);
+
+    if (Array.isArray(snap.layoutPages) && snap.layoutPages.length) db.homeLayoutPages = deepClone(snap.layoutPages);
+    if (Array.isArray(snap.layoutOrder) && snap.layoutOrder.length) db.homeLayoutOrder = deepClone(snap.layoutOrder);
+    return true;
+}
+
+function describePreset(preset) {
+    const snap = preset.snapshot;
+    const iconCount = Object.keys((snap && snap.icons) || preset.icons || {}).length;
+    if (!snap) return `${iconCount} 个图标`;
+    const parts = [`${iconCount} 个图标`];
+    if (snap.wallpaper) parts.push('壁纸');
+    if (snap.homeArrange || snap.homeScreenMode) parts.push('排法');
+    const widgetCount = (snap.widgets || []).length;
+    if (widgetCount) parts.push(`${widgetCount} 个组件`);
+    else if (Array.isArray(snap.layoutPages) && snap.layoutPages.some(p => (p || []).length > 1)) parts.push('位置');
+    return parts.join(' · ');
+}
+
 function saveCurrentIconsAsPreset() {
-    const icons = db.customIcons ? JSON.parse(JSON.stringify(db.customIcons)) : {};
-    if (!Object.keys(icons).length) return showToast('当前没有自定义图标，无法保存');
+    const snap = captureDesktopSnapshot();
+    if (!Object.keys(snap.icons).length && !snap.wallpaper) return showToast('当前没有自定义图标，无法保存');
 
-    let name = prompt('请输入预设名称（将覆盖同名预设）：');
-    if (!name) return;
-
-    if (!db.iconPresets) db.iconPresets = [];
-    const idx = db.iconPresets.findIndex(p => p.name === name);
-    const preset = { name, icons };
-
-    if (idx >= 0) db.iconPresets[idx] = preset;
-    else db.iconPresets.push(preset);
-
-    saveData();
-    populateIconPresetSelect();
-    showToast('图标预设已保存');
+    openGlassNameModal({
+        title: '保存桌面预设',
+        hint: '会一并记录壁纸、桌面排法、APP 与组件的位置和组件本体',
+        placeholder: '预设名称',
+        onConfirm: (name) => {
+            if (!Array.isArray(db.iconPresets)) db.iconPresets = [];
+            const idx = db.iconPresets.findIndex(p => p.name === name);
+            const preset = { name, icons: snap.icons, snapshot: snap };
+            if (idx >= 0) db.iconPresets[idx] = preset;
+            else db.iconPresets.push(preset);
+            saveData();
+            populateIconPresetSelect();
+            showToast(describePreset(preset) + ' 已保存');
+        }
+    });
 }
 
 async function applyIconPreset(name) {
@@ -1883,11 +2250,12 @@ async function applyIconPreset(name) {
     const preset = presets.find(p => p.name === name);
     if (!preset) return showToast('未找到该预设');
 
-    db.customIcons = JSON.parse(JSON.stringify(preset.icons));
+    // 旧预设只有 icons 字段，缺字段就跳过，保持和以前一样只换图标
+    applyDesktopSnapshot(preset.snapshot || { icons: preset.icons });
     await saveData();
     renderCustomizeForm();
     setupHomeScreen();
-    showToast('图标预设已应用');
+    showToast('桌面预设已应用');
 }
 
 function openIconManageModal() {
@@ -1898,18 +2266,21 @@ function openIconManageModal() {
     list.innerHTML = '';
     const presets = db.iconPresets || [];
     if (!presets.length) {
-        list.innerHTML = '<p style="color:#888;margin:6px 0;">暂无预设</p>';
+        list.innerHTML = '<div class="icg-empty">还没有桌面预设<br>在「自定义图标」页调好一套后点「保存」即可</div>';
     } else {
         presets.forEach((p, idx) => {
             const row = document.createElement('div');
-            row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #f0f0f0;';
+            row.className = 'icg-preset-row';
 
-            const count = Object.keys(p.icons || {}).length;
+            const count = describePreset(p);
             row.innerHTML = `
-                <span style="font-size:14px;">${p.name} <span style="color:#999;font-size:12px;">(${count}个图标)</span></span>
-                <div style="display:flex;gap:6px;">
-                    <button class="btn btn-small btn-primary" data-icon-preset-apply="${idx}" style="padding:4px 8px;font-size:12px;">加载</button>
-                    <button class="btn btn-small btn-danger" data-icon-preset-delete="${idx}" style="padding:4px 8px;font-size:12px;">删除</button>
+                <div class="icg-preset-info">
+                    <div class="icg-preset-name">${p.name}</div>
+                    <div class="icg-preset-count">${count}</div>
+                </div>
+                <div class="icg-chips">
+                    <button type="button" class="icg-chip" data-icon-preset-apply="${idx}">加载</button>
+                    <button type="button" class="icg-chip" data-icon-preset-delete="${idx}">删除</button>
                 </div>
             `;
             list.appendChild(row);
@@ -1925,12 +2296,8 @@ function openIconManageModal() {
             const idx = parseInt(applyBtn.dataset.iconPresetApply);
             const preset = db.iconPresets[idx];
             if (preset) {
-                db.customIcons = JSON.parse(JSON.stringify(preset.icons));
-                await saveData();
-                renderCustomizeForm();
-                setupHomeScreen();
                 modal.classList.remove('visible');
-                showToast('图标预设已应用');
+                await applyIconPreset(preset.name);
             }
             return;
         }

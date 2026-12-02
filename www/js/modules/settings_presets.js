@@ -21,6 +21,32 @@ function populateBubblePresetSelect(selectId) {
     });
 }
 
+// 应用预设时只精准回写预设真正携带的样式控件。
+// 不要用 loadSettingsToSidebar() 整表重载：它会用数据库里的旧值覆盖用户还没点「保存」的所有输入，
+// 典型后果就是「角色人设／群公告」等刚填完的文字凭空消失。
+function syncStyleFieldsToForm(prefix, s) {
+    if (!s) return;
+    const set = (id, val, isCheck) => {
+        const el = document.getElementById(prefix + id);
+        if (!el || val === undefined) return;
+        if (isCheck) el.checked = !!val; else el.value = val;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    set('theme-color', s.theme);
+    set('bilingual-mode', s.bilingualModeEnabled, true);
+    set('bilingual-style', s.bilingualBubbleStyle);
+    set('avatar-mode', s.avatarMode);
+    set('avatar-radius', s.avatarRadius);
+    set('title-layout', s.titleLayout);
+    set('show-timestamp', s.showTimestamp, true);
+    set('timestamp-style', s.timestampStyle);
+    set('bubble-blur', s.bubbleBlurEnabled, true);
+    if (s.avatarRadius !== undefined) {
+        const lv = document.getElementById(prefix + 'avatar-radius-value');
+        if (lv) lv.textContent = s.avatarRadius + '%';
+    }
+}
+
 async function applyPresetToCurrentChat(presetName) {
     const presets = _getBubblePresets();
     const preset = presets.find(p => p.name === presetName);
@@ -75,10 +101,10 @@ async function applyPresetToCurrentChat(presetName) {
                 if (preset.settings.showTimestamp !== undefined) chat.showTimestamp = preset.settings.showTimestamp;
                 if (preset.settings.timestampStyle !== undefined) chat.timestampStyle = preset.settings.timestampStyle;
                 
-                if (currentChatType === 'private' && typeof loadSettingsToSidebar === 'function') {
-                    loadSettingsToSidebar();
-                } else if (currentChatType === 'group' && typeof loadGroupSettingsToSidebar === 'function') {
-                    loadGroupSettingsToSidebar();
+                if (currentChatType === 'private') {
+                    syncStyleFieldsToForm('setting-', preset.settings);
+                } else if (currentChatType === 'group') {
+                    syncStyleFieldsToForm('setting-group-', preset.settings);
                 }
                 
                 if (typeof renderMessages === 'function') {
@@ -470,7 +496,6 @@ async function applyMyPersonaPresetToCurrentChat(presetName) {
                 if (newAvatar) e.myAvatar = newAvatar;
                 await saveData();
                 showToast('预设已应用并保存到当前聊天');
-                if (typeof loadSettingsToSidebar === 'function') try{ loadSettingsToSidebar(); }catch(e){}
                 if (typeof renderChatList === 'function') try{ renderChatList(); }catch(e){}
             }
         } else {

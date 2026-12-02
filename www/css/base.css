@@ -622,7 +622,15 @@ label.btn-primary {
     font-weight: 400;
 }
 
-#add-char-modal .form-group input:focus,
+#add-char-modal .form-group input:focus {
+    outline: none;
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow:
+        0 0 0 3.5px rgba(10, 10, 12, 0.1),
+        inset 0 0 0 1px rgba(10, 10, 12, 0.55),
+        0 2px 10px rgba(10, 10, 12, 0.08);
+}
+
 #create-group-modal .form-group input:focus {
     outline: none;
     background: rgba(255, 255, 255, 0.98);
@@ -940,6 +948,96 @@ label.btn-primary {
     color: rgba(10, 10, 12, 0.45);
     text-align: center;
     margin: 14px 4px 0;
+}
+
+/* ===== 手动创建：右上角上传 TXT → 角色人设 ===== */
+#add-char-modal .addchar-txt-btn {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    background-color: rgba(255, 255, 255, 0.72);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.6) 100%);
+    backdrop-filter: blur(14px) saturate(180%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08), inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+    color: #0a0a0c;
+    cursor: pointer;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#add-char-modal .addchar-txt-btn:active {
+    transform: scale(0.9);
+    background-color: rgba(255, 255, 255, 0.95);
+}
+
+#add-char-modal .addchar-txt-state {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    background-color: rgba(255, 255, 255, 0.66);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.58) 100%);
+    backdrop-filter: blur(14px) saturate(180%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    color: #0a0a0c;
+}
+
+#add-char-modal .addchar-txt-doc {
+    flex: none;
+    color: #0a0a0c;
+}
+
+#add-char-modal .addchar-txt-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#add-char-modal .addchar-txt-file {
+    font-size: 13px;
+    font-weight: 650;
+    color: #0a0a0c;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#add-char-modal .addchar-txt-sub {
+    font-size: 11px;
+    color: rgba(10, 10, 12, 0.5);
+}
+
+#add-char-modal .addchar-txt-clear {
+    flex: none;
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0a0a0c;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    background-color: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    transition: transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#add-char-modal .addchar-txt-clear:active {
+    transform: scale(0.94);
 }
 
 /* ===== 导入流程的两个后续弹窗（确认信息 / ST认证）统一玻璃风 ===== */

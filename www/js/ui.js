@@ -5719,6 +5719,8 @@ function applyJournalFont(charId) {
         : '';
 }
 
+const GLOBAL_FONT_FALLBACK = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif";
+
 function applyGlobalFont(fontValue, isCustom = false) {
     const styleId = 'global-font-style';
     let styleElement = document.getElementById(styleId);
@@ -5727,16 +5729,24 @@ function applyGlobalFont(fontValue, isCustom = false) {
         styleElement.id = styleId;
         document.head.appendChild(styleElement);
     }
+    let family = GLOBAL_FONT_FALLBACK;
+    let face = '';
     if (fontValue) {
         if (isCustom) {
-            styleElement.innerHTML = `:root { --font-family: '${fontValue}', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }`;
+            family = `'${fontValue}', ${GLOBAL_FONT_FALLBACK}`;
         } else {
-            const fontName = 'CustomGlobalFont';
-            styleElement.innerHTML = `@font-face { font-family: '${fontName}'; src: url('${fontValue}'); } :root { --font-family: '${fontName}', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }`;
+            face = `@font-face { font-family: 'CustomGlobalFont'; src: url('${fontValue}'); font-display: swap; }`;
+            family = `'CustomGlobalFont', ${GLOBAL_FONT_FALLBACK}`;
         }
-    } else {
-        styleElement.innerHTML = `:root { --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }`;
     }
+    // 只改 --font-family 是不够的：各模块里有大量硬编码 font-family（含 nest-bookshelf 直接写 body），
+    // 继承链会被它们截断。故再补一条通配规则强制套用全局字体。
+    // :where() 不贡献特异性，因此按角色/功能单独设字体的 !important 规则（气泡、日记）与内联字体（纸条手写字）仍优先。
+    const scope = fontValue
+        ? `:where(html, body, body *:not(svg):not(svg *):not(code):not(pre):not(kbd):not(samp):not([style*="font-family"])) { font-family: ${family} !important; }`
+        : '';
+    styleElement.innerHTML = face + `:root { --font-family: ${family}; }` + scope;
+    if (fontValue && !isCustom) { try { document.fonts && document.fonts.load(`16px 'CustomGlobalFont'`); } catch (e) { /* 忽略 */ } }
 }
 
 // 全局 CSS 美化：用户代码必须盖过主题/页面自带样式（含 !important 与内联样式）

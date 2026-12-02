@@ -1,6 +1,6 @@
 /* iOS 风格勾选框 · 全项目自动接入
    把「方形打勾」的 <input type=checkbox> 现场包成 .ios-checkbox 结构（不改动任何业务代码）。
-   跳过：滑动开关、隐藏辅助输入框、已包装的、显式标记 data-ios-cb-skip 的。
+   跳过：滑动开关、隐藏辅助输入框（内联或 CSS 类隐藏）、已包装的、显式标记 data-ios-cb-skip 的。
    动态渲染的弹窗/列表由 MutationObserver 自动补包。 */
 (function () {
     'use strict';
@@ -8,6 +8,17 @@
     var SWITCH_PARENT = /switch|toggle/i;                       // kkt-switch / ig-switch / community-setting-toggle ...
     var SWITCH_SIBLING = /slider|track|toggle|switch/i;         // kkt-slider / toggle-slider / .track / .ap-switch i
     var HIDDEN_STYLE = /opacity\s*:\s*0|\bwidth\s*:\s*0|\bheight\s*:\s*0|display\s*:\s*none|visibility\s*:\s*hidden/i;
+
+    // 用 CSS 类（而非内联 style）隐藏的纯逻辑 checkbox：组件普遍靠
+    // `input:checked ~ .xxx` 兄弟选择器驱动视觉，一旦被包进 label 就全部失效。
+    // 只采信元素自身的声明（opacity 不继承），未渲染的子树不据此判定，
+    // 否则「弹窗里暂时没打开」的勾选框会被误判成逻辑框而丢掉美化样式。
+    function hiddenByCss(cb) {
+        if (!cb.getClientRects().length) return false;
+        var cs = getComputedStyle(cb);
+        if (cs.opacity === '0') return true;
+        return parseFloat(cs.width) === 0 && parseFloat(cs.height) === 0;
+    }
 
     function skip(cb) {
         if (cb.dataset.iosCb !== undefined) return true;
@@ -18,6 +29,7 @@
         if (cb.type !== 'checkbox') return true;
         var inline = cb.getAttribute('style') || '';
         if (HIDDEN_STYLE.test(inline)) return true;             // 纯逻辑用隐藏输入框
+        if (hiddenByCss(cb)) return true;                       // 同上，但隐藏写在 CSS 类里
         var parent = cb.parentElement;
         if (!parent) return true;
         if (SWITCH_PARENT.test(parent.className || '')) return true;

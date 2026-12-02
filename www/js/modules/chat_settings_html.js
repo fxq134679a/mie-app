@@ -53,14 +53,13 @@ const chatSettingsHtml = `
                             </div>
                             <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
                                 <div class="kkt-item-label" style="margin-bottom:8px;">角色人设</div>
-                                <textarea id="setting-char-persona" class="ios-glass-input" style="width:100%; min-height:80px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(31,35,65,.08), 0 1px 3px rgba(31,35,65,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:14px; color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="详细描述角色的性格..."></textarea>
+                                <textarea id="setting-char-persona" class="ios-glass-input" style="width:100%; min-height:80px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(28,28,30,.08), 0 1px 3px rgba(28,28,30,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:14px; color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="详细描述角色的性格..."></textarea>
                             </div>
                              <!-- 表情包 -->
                             <div data-a-hide class="kkt-item" style="align-items:center;">
                                 <div class="kkt-item-label">表情包</div>
                                 <div class="kkt-item-control" style="display:flex;align-items:center;gap:10px;">
-                                    <span id="setting-char-sticker-count" style="font-size:12px;color:#999;">已选 0 组表情</span>
-                                    <button type="button" id="edit-char-sticker-groups-btn" class="btn btn-small btn-secondary" style="margin:0;padding:5px 14px;">编辑</button>
+                                    <button type="button" id="edit-char-sticker-groups-btn" class="btn btn-small btn-secondary cs-pill-btn">编辑</button>
                                 </div>
                             </div>
                         </div>
@@ -71,7 +70,7 @@ const chatSettingsHtml = `
                                 <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px;">
                                     <div class="kkt-item-label">关联世界书</div>
                                     <div class="kkt-item-control">
-                                        <button type="button" id="link-world-book-btn" class="btn btn-small btn-secondary" style="margin: 0; padding: 4px 8px;">设置</button>
+                                        <button type="button" id="link-world-book-btn" class="btn btn-small btn-secondary cs-pill-btn">设置</button>
                                     </div>
                                 </div>
                                 <div id="private-bound-worldbooks-wrapper" style="display: none; padding-bottom: 10px;">
@@ -110,7 +109,7 @@ const chatSettingsHtml = `
                             </div>
                             <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
                                 <div class="kkt-item-label" style="margin-bottom:8px;">我的人设</div>
-                                <textarea id="setting-my-persona" class="ios-glass-input" style="width:100%; min-height:60px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(31,35,65,.08), 0 1px 3px rgba(31,35,65,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:14px; color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="描述你的形象..."></textarea>
+                                <textarea id="setting-my-persona" class="ios-glass-input" style="width:100%; min-height:60px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(28,28,30,.08), 0 1px 3px rgba(28,28,30,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:14px; color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="描述你的形象..."></textarea>
                             </div>
                             <!-- 人设预设 -->
                             <div class="kkt-item">

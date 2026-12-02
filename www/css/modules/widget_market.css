@@ -219,3 +219,112 @@
 .widget-add-grid .widget-preview-canvas {
     flex-shrink: 0;
 }
+
+/* ===== 小组件 App 全页改黑白 =====
+ * 只作用于小组件相关页面，不动背景，也不影响共用 .workshop-* 的图像工坊。
+ */
+#widget-market-screen,
+#widget-add-modal,
+#widget-editor-modal {
+    --primary-color: #000;
+}
+
+#widget-market-screen .workshop-tab.active {
+    color: #000;
+    border-bottom-color: #000;
+}
+
+#widget-market-screen .widget-gallery-title::before {
+    background-color: #000;
+}
+
+#widget-market-screen .size-nav-item.active {
+    background: #fff;
+    color: #000;
+    border-color: #000;
+    font-weight: 600;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, .12);
+}
+
+#widget-market-screen .widget-create-card:hover {
+    border-color: #000;
+    background: #fff;
+}
+
+#widget-market-screen .widget-create-card:hover .widget-create-icon {
+    background: rgba(0, 0, 0, .1);
+    color: #000;
+}
+
+#widget-market-screen .widget-card-btn:hover {
+    background: #000;
+    color: #fff;
+    border-color: #000;
+}
+
+#widget-market-screen .widget-market-card.selected {
+    border-color: #000;
+}
+
+#widget-market-screen .widget-market-card.selected .widget-checkbox {
+    background: #000;
+    border-color: #000;
+}
+
+#widget-market-screen .btn-primary,
+#widget-add-modal .btn-primary,
+#widget-editor-modal .btn-primary {
+    background-color: #fff;
+    color: #000;
+    border: 1px solid #000;
+}
+
+#widget-market-screen .btn-primary:hover,
+#widget-add-modal .btn-primary:hover,
+#widget-editor-modal .btn-primary:hover {
+    background-color: #f2f2f2;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, .12);
+}
+
+#widget-add-modal .bottom-sheet-window {
+    background: rgba(255, 255, 255, .94);
+    border-top-color: rgba(255, 255, 255, .95);
+    backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+}
+
+#widget-add-modal .bottom-sheet-header .title { color: #000; }
+
+#widget-add-modal .category-tab {
+    border: 1px solid transparent;
+    color: #333;
+}
+
+#widget-add-modal .category-tab.active {
+    background: #fff;
+    color: #000;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .1);
+    border-color: #000;
+    font-weight: 600;
+}
+
+#widget-add-modal .widget-market-card {
+    background: rgba(255, 255, 255, .72);
+    border-color: rgba(0, 0, 0, .06);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .06);
+}
+
+#widget-add-modal .widget-market-card .widget-meta { color: #666; }
+
+#widget-add-modal .search-input-wrapper:focus-within {
+    background: #fff;
+    border-color: #000;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, .08);
+}
+
+#widget-add-modal .widget-card-btn {
+    background: #fff;
+    color: #000;
+    border: 1px solid #000;
+}
+
