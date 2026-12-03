@@ -154,6 +154,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
                 /<think>[\s\S]*?<\/think>/.source,
                 /^<think>[\s\S]*/.source,
                 momentsRegex.source,
+                /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
                 foreignMomentRegex.source
             ].join('|'));
         } else {
@@ -173,6 +174,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
                 /<think>[\s\S]*?<\/think>/.source,
                 /^<think>[\s\S]*/.source,
                 momentsRegex.source,
+                /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
                 foreignMomentRegex.source
             ].join('|'));
         }
@@ -551,6 +553,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             /<think>[\s\S]*?<\/think>/.source,
             /^<think>[\s\S]*/.source,
             momentsRegex.source,
+            /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
             foreignMomentRegex.source
         ].join('|'));
     } else {
@@ -569,6 +572,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             /<think>[\s\S]*?<\/think>/.source,
             /^<think>[\s\S]*/.source,
             momentsRegex.source,
+            /\[(视频|语音)通话记录[：:][\s\S]*?\]/.source,
             foreignMomentRegex.source
         ].join('|'));
     }
@@ -730,6 +734,41 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         bubbleElement.addEventListener('click', function () {
             if (window.ChatNote) window.ChatNote.openFromBubble(message.note, bubbleElement);
         });
+    } else if (message && message.pickupCard) {
+        // 昨夜拾音卡：实时通话守夜录到的原声，由角色挑一段发进聊天
+        const p = message.pickupCard;
+        bubbleElement = document.createElement('div');
+        bubbleElement.className = 'pickup-card';
+        bubbleElement.innerHTML = `
+            <div class="pickup-card-head">
+                <svg class="pickup-card-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+                <span class="pickup-card-title">昨夜拾音</span>
+            </div>
+            <div class="pickup-card-meta">${p.time} · ${p.name} · ${p.duration}"</div>
+            <button class="pickup-card-play" type="button">${p.audioData ? '▶ 播放' : '原声未保留'}</button>
+        `;
+        const pickupBtn = bubbleElement.querySelector('.pickup-card-play');
+        if (p.audioData) {
+            pickupBtn.addEventListener('click', () => {
+                if (bubbleElement.classList.contains('pickup-playing')) {
+                    if (window._pickupAudio) window._pickupAudio.pause();
+                    return;
+                }
+                document.querySelectorAll('.pickup-card.pickup-playing').forEach(c => c.classList.remove('pickup-playing'));
+                if (window._pickupAudio) { window._pickupAudio.pause(); window._pickupAudio = null; }
+                const au = new Audio(p.audioData);
+                window._pickupAudio = au;
+                const resetPickup = () => { bubbleElement.classList.remove('pickup-playing'); pickupBtn.textContent = '▶ 播放'; };
+                au.addEventListener('ended', resetPickup);
+                au.addEventListener('error', resetPickup);
+                au.addEventListener('pause', resetPickup);
+                bubbleElement.classList.add('pickup-playing');
+                pickupBtn.textContent = '❚❚ 暂停';
+                au.play().catch(resetPickup);
+            });
+        } else {
+            pickupBtn.disabled = true;
+        }
     } else if (redPacketMatch || message.type === 'red-packet') {
         const senderName = redPacketMatch ? redPacketMatch[1] : (isSent ? '你' : '用户');
         const remark = message.remark || (redPacketMatch ? redPacketMatch[3] : '恭喜发财，大吉大利');

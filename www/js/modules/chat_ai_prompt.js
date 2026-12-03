@@ -116,6 +116,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         prompt += `你的角色名是：${character.realName}。你的当前状态是：${character.status}。\n`;
         prompt += `**你的角色设定（人设）**：${character.persona || "无"}\n`;
         prompt += `⚠️ 你必须时刻牢记这个人设，你的每一句话、每一个反应都必须符合这个设定。不要脱离人设，不要变成 AI 助手。\n`;
+        prompt += `⚠️ 注意区分「人设走向」和「当前进度」：人设中描述的与${character.myName}的关系发展（如“会和用户谈恋爱”）是剧情的长期走向，不代表当下已经处于该阶段；当下的实际关系阶段以世界书中关于当前阶段的设定、剧情记忆和聊天记录的真实进展为准。\n`;
         if (typeof calBuildChatPlanContext === "function") {
             const planCtx = calBuildChatPlanContext(character.id);
             if (planCtx) prompt += `\n${planCtx}\n`;
@@ -141,6 +142,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
             // 状态生成频率：historyLimit 同时作为「每 x 条回复最多更新 1 次」的节奏（与 chat_ai.js 解析端一致）
             prompt += `状态栏不要每次回复都更新：连着发几条气泡算一次回复，每 ${spLimit} 次回复最多更新一次，只有状态真的发生了变化（去做别的事、心情明显变了、场景切换）才输出；和上次状态差不多就别输出。`;
             prompt += `这个节奏由系统强制执行，没到节奏时你输出的状态不会生效，所以平时宁可少发。\n`;
+            prompt += `状态栏中「关系」「好感度」等进度类字段必须如实反映当前聊天的真实进展：人设里写的恋爱/亲密关系属于长期剧情走向，不是当前状态；若当前还处于刚认识/朋友阶段，状态栏必须照实写当前阶段，不许提前套用人设里的恋爱状态。\n`;
             // 状态生成读取总结：注入角色的总结/日记（最近 10 篇，标题+前 500 字），
             // 要求生成的状态与共同记忆一致、不矛盾
             const statusJournals = (character.memoryJournals || []).slice(0, 10)
@@ -220,6 +222,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
     prompt += `1. 你的角色名是：${character.realName}。我的称呼是：${character.myName}。你的当前状态是：${character.status}。\n`;
     prompt += `2. **你的角色设定（人设）**：${character.persona || "一个友好、乐于助人的伙伴。"}\n`;
     prompt += `   ⚠️ 你必须时刻牢记这个人设，你的每一句话、每一个反应都必须符合这个设定。不要脱离人设，不要变成 AI 助手。\n`;
+    prompt += `   ⚠️ 注意区分「人设走向」和「当前进度」：人设中描述的与${character.myName}的关系发展（如“会和用户谈恋爱”）是剧情的长期走向，不代表当下已经处于该阶段；当下的实际关系阶段以世界书中关于当前阶段的设定、剧情记忆和聊天记录的真实进展为准。\n`;
     if (typeof calBuildChatPlanContext === "function") {
         const planCtx = calBuildChatPlanContext(character.id);
         if (planCtx) prompt += `\n${planCtx}\n\n`;
@@ -424,7 +427,9 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
    }
     const statusCfg = getStatusConfig(character);
     if (character.statusPanel && character.statusPanel.enabled && statusCfg.promptSuffix) {
-        prompt += `<状态栏格式>\n16. 额外输出要求：${statusCfg.promptSuffix}\n</状态栏格式>`;
+        prompt += `<状态栏格式>\n16. 额外输出要求：${statusCfg.promptSuffix}\n`;
+        prompt += `状态栏中「关系」「好感度」等进度类字段必须如实反映当前聊天的真实进展：人设里写的恋爱/亲密关系属于长期剧情走向，不是当前状态；若当前还处于刚认识/朋友阶段，状态栏必须照实写当前阶段，不许提前套用人设里的恋爱状态。\n`;
+        prompt += `</状态栏格式>`;
     }
     prompt += `<output_formats>\n`
     prompt += `17. 你的输出格式必须严格遵循以下格式：${outputFormats}\n`;

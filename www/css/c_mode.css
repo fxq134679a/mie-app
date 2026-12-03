@@ -1522,9 +1522,13 @@ body.c-mode #create-group-modal {
     50% { transform: scale(1.12); }
 }
 
-/* ==================== 触感空间 ==================== */
-#ts-layer { position: fixed; inset: 0; z-index: 5000; display: none; }
+/* ==================== 触感空间（原版 touch-space 交互） ==================== */
+/* 透明画布盖在聊天页上：聊天页保持原样，直接在上面画触摸；
+   层 absolute 挂在聊天页内部（宿主 #c-cv/.phone-screen/#a-app 都是定位容器），
+   打开时由 JS 动态锚定可视区，避免可滚动宿主把层滚出去 */
+#ts-layer { position: absolute; inset: 0; z-index: 5000; display: none; overflow: hidden; }
 #ts-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* 顶部一排按钮：效果 / 区域 / 实时 / 确认 / 关闭（与原版一致） */
 #ts-top {
     position: absolute; top: 0; left: 0; right: 0; z-index: 2;
     display: flex; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
@@ -1538,14 +1542,24 @@ body.c-mode #create-group-modal {
 }
 .ts-tb.ts-x { margin-left: auto; }
 .ts-tb.ts-ok { background: rgba(24,144,255,.85); }
-/* 待发送徽章（手动模式：攒着的触摸挂在输入栏上方） */
+/* 待发送徽章（手动模式：确认后攒着的触摸挂在输入栏上方，随下一条消息一起发） */
 #ts-pending {
-    position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom));
+    position: absolute; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom));
     z-index: 4999; display: none; align-items: center; justify-content: space-between;
     background: rgba(30,30,30,.85); color: #fff; border-radius: 14px;
     padding: 8px 14px; font-size: 12px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 #ts-pending button { border: none; background: none; color: #aaa; font-size: 16px; cursor: pointer; padding: 0 2px; }
+/* 发送出去的触摸：聊天流中间显示一小行译文（像系统消息一样居中） */
+.c-touchline {
+    display: flex; align-items: baseline; justify-content: center; gap: 6px;
+    margin: 10px 0; font-size: 12.5px; color: #8a8f95; line-height: 1.5;
+    max-width: 86%; margin-left: auto; margin-right: auto; text-align: center;
+}
+.c-touchline .tl-ic { font-style: normal; font-size: 12px; }
+.c-touchline .tl-txt { color: #6c7278; white-space: pre-wrap; }
+.c-touchline .tl-meta { font-style: normal; font-size: 10.5px; opacity: .65; white-space: nowrap; }
+body.dark-mode .c-touchline .tl-txt { color: #b9bdc2; }
 /* 气泡里的触摸徽章 */
 #c-app .c-bub.touch { background: none; box-shadow: none; padding: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 #c-app .c-bub.touch .ts-chip {

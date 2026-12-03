@@ -39,6 +39,12 @@ function exclusiveApiPrefix(scope) {
 function setExclusiveModelRowVisible(scope, visible) {
     const row = document.getElementById(exclusiveApiPrefix(scope) + '-model-row');
     if (row) row.style.display = visible ? 'flex' : 'none';
+    // 专属模型行隐藏时，"使用专属模型"行就是组里最后可见行，去掉多余的底部分割线
+    if (scope === 'private') {
+        const switchEl = document.getElementById('setting-exclusive-api-enabled');
+        const item = switchEl ? switchEl.closest('.kkt-item') : null;
+        if (item) item.style.borderBottom = visible ? '' : 'none';
+    }
 }
 
 // 打开设置时先把已存的模型填回去，避免列表没拉取就显示空
@@ -1039,7 +1045,9 @@ let tempSelectedStickerGroups = null; // 打开勾选页时的临时集合，nul
 
 function getAllStickerGroups() {
     const known = Array.isArray(db.stickerGroups) ? db.stickerGroups.slice() : [];
-    const extra = (db.myStickers || []).map(s => s && s.group).filter(g => g && !known.includes(g));
+    // 分组名去重：分组下有多个表情包时，每个表情包都带着同一个分组名，不去重会把同一个分组渲染成多行
+    const extra = [...new Set((db.myStickers || []).map(s => s && s.group).filter(g => g))]
+        .filter(g => !known.includes(g));
     return known.concat(extra);
 }
 
@@ -1275,6 +1283,22 @@ function loadSettingsToSidebar() {
             }
         }
 
+        // 状态栏圆点颜色（聊天顶栏状态文字左边的小点）
+        const statusDotColorEl = document.getElementById('setting-char-status-dot-color');
+        if (statusDotColorEl) {
+            const savedDotColor = e.statusDotColor || '';
+            statusDotColorEl.value = savedDotColor || '#4CAF50';
+            statusDotColorEl.dataset.isDefault = savedDotColor ? '0' : '1';
+            statusDotColorEl.oninput = () => { statusDotColorEl.dataset.isDefault = '0'; };
+            const statusDotResetBtn = document.getElementById('setting-char-status-dot-reset');
+            if (statusDotResetBtn) {
+                statusDotResetBtn.onclick = () => {
+                    statusDotColorEl.value = '#4CAF50';
+                    statusDotColorEl.dataset.isDefault = '1';
+                };
+            }
+        }
+
         document.getElementById('setting-bilingual-mode').checked = e.bilingualModeEnabled || false;
         document.getElementById('setting-bilingual-style').value = e.bilingualBubbleStyle || 'under';
         document.getElementById('setting-korean-mode').checked = e.koreanModeEnabled || false;
@@ -1440,6 +1464,20 @@ function loadSettingsToSidebar() {
         if (window.ClawdTemp) setTimeout(() => window.ClawdTemp.mount(), 80);
     }
 }
+
+// 随机状态栏：每轮随机挑中预设后，同步刷新角色设置页的「选择预设」下拉框，让用户看到本轮随机到的是哪条预设
+window.syncStatusPresetSelectUI = function(char) {
+    if (!char || typeof currentChatId === 'undefined' || char.id !== currentChatId) return;
+    const screen = document.getElementById('chat-settings-screen');
+    if (!screen || !screen.classList.contains('active')) return;
+    const sel = document.getElementById('setting-status-preset-select');
+    if (!sel) return;
+    const sp = char.statusPanel || {};
+    const id = sp.presetId || sp.activePresetId || '';
+    if (id && sel.querySelector(`option[value="${id}"]`)) {
+        sel.value = id;
+    }
+};
 
 // 初始化文本框搜索替换工具栏
 function initTextareaSearchReplace(toolbarId, textareaId) {
@@ -1733,6 +1771,13 @@ async function saveSettingsFromSidebar() {
             if (window.AMode && typeof window.AMode.applyAFeatureLabelColor === 'function') {
                 try { window.AMode.applyAFeatureLabelColor(currentChatId); } catch (err) { console.warn('applyAFeatureLabelColor failed:', err); }
             }
+        }
+
+        // 状态栏圆点颜色：存空 = 跟随默认绿色，改动立即刷新聊天页
+        const statusDotColorSave = document.getElementById('setting-char-status-dot-color');
+        if (statusDotColorSave) {
+            e.statusDotColor = (statusDotColorSave.dataset.isDefault === '1') ? '' : statusDotColorSave.value;
+            if (typeof applyStatusDotColor === 'function') applyStatusDotColor(currentChatId);
         }
 
         e.useCustomBubbleCss = document.getElementById('setting-use-custom-css').checked;

@@ -26,10 +26,8 @@ body.dark-mode #memory-journal-screen .content {
     margin-bottom: 16px;
     position: relative;
     overflow: hidden;
-    transition: transform 0.25s ease;
     list-style: none;
 }
-.journal-card:active { transform: scale(0.985); }
 
 /* 纸张肌理 + 顶部封盖折角 */
 .journal-paper-tex {

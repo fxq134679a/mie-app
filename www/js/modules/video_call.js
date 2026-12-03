@@ -30,7 +30,18 @@ const VideoCallModule = {
         callMicStream: null, // 整个通话共用的麦克风流（环境音识别 + 录音共用）
         ttsBusy: 0, // 正在生成/播放角色语音的数量（期间暂停环境音识别）
         soundCount: 0, // 本轮（AI上次开口后）已插入的环境音提示数
-        soundReplyTimer: null // 环境音触发AI回复的防抖计时器
+        soundReplyTimer: null, // 环境音触发AI回复的防抖计时器
+        realtimeMode: localStorage.getItem('mie_call_realtime') === '1', // 实时通话设置（主题弹窗开关，localStorage 持久化）
+        recordEnabled: localStorage.getItem('mie_call_record') === '1', // 通话录音开关（开启后把双方声音存进通话记录）
+        realtimeActive: false, // 实时会话进行中（麦克风处于打开状态）
+        realtimeSilenceTimer: null, // 实时模式静音检测计时器
+        realtimeAutoReply: false, // 本次发送由实时静音触发，发完自动请求回复
+        speechInterim: '', // 实时识别中的临时文字（未定稿）
+        nightWatch: false, // 守夜中（实时会话双方安静后的状态：只听不说）
+        nightWatchTimer: null, // 进入守夜的倒计时
+        soundEvents: [], // 本通电话记录到的声音事件 [{t, name, audioId}]
+        pendingClipSaves: 0, // 尚未写完 IndexedDB 的原声片段数
+        soundClipRec: null // 正在录制的守夜原声片段
     },
 
     init: function() {
@@ -272,7 +283,6 @@ const VideoCallModule = {
                 const text = vInput.value.trim();
                 if (text) {
                     this.sendUserAction(text);
-                    this.triggerAiReply();
                 }
                 vInput.value = '';
                 vOverlay.style.display = 'none';
@@ -646,6 +656,11 @@ const VideoCallModule = {
         this.state.callMicStream = null;
         this.state.ttsBusy = 0;
         this.state.soundCount = 0;
+        this.state.nightWatch = false;
+        if (this.state.nightWatchTimer) { clearTimeout(this.state.nightWatchTimer); this.state.nightWatchTimer = null; }
+        this.state.soundEvents = [];
+        this.state.pendingClipSaves = 0;
+        this.state.soundClipRec = null;
         if (this.state.soundReplyTimer) { clearTimeout(this.state.soundReplyTimer); this.state.soundReplyTimer = null; }
         const liveEl = document.getElementById('vc-speech-live');
         if (liveEl) liveEl.style.display = 'none';
@@ -894,6 +909,32 @@ const VideoCallModule = {
         const modal = document.getElementById('vc-voice-bg-modal');
         const list = document.getElementById('vc-voice-bg-list');
         if (!modal || !list) return;
+        // 实时通话开关
+        const rtToggle = document.getElementById('vcv-realtime-toggle');
+        if (rtToggle) {
+            rtToggle.classList.toggle('on', !!this.state.realtimeMode);
+            rtToggle.onclick = () => {
+                this.state.realtimeMode = !this.state.realtimeMode;
+                localStorage.setItem('mie_call_realtime', this.state.realtimeMode ? '1' : '0');
+                rtToggle.classList.toggle('on', this.state.realtimeMode);
+                if (!this.state.realtimeMode) {
+                    // 关闭设置：本轮说完不再自动续听/自动回复
+                    this.state.realtimeActive = false;
+                    this.clearRealtimeSilence();
+                }
+            };
+        }
+        // 通话录音开关：开启后把用户麦克风录音 + 角色语音存进通话记录
+        const recToggle = document.getElementById('vcv-record-toggle');
+        if (recToggle) {
+            recToggle.classList.toggle('on', !!this.state.recordEnabled);
+            recToggle.onclick = () => {
+                this.state.recordEnabled = !this.state.recordEnabled;
+                localStorage.setItem('mie_call_record', this.state.recordEnabled ? '1' : '0');
+                recToggle.classList.toggle('on', this.state.recordEnabled);
+                showToast(this.state.recordEnabled ? '通话录音已开启' : '通话录音已关闭');
+            };
+        }
         list.innerHTML = '';
         this.VOICE_BGS.forEach(bg => {
             const item = document.createElement('div');
@@ -927,11 +968,11 @@ const VideoCallModule = {
         input.focus();
     },
 
-    /* 状态行：listening to you / listening... / speaking... */
+    /* 状态行：listening to you / listening... / night watch... / speaking... */
     updateVoiceStatus: function() {
         const el = document.getElementById('vc-voice-status');
         if (!el || this.state.callType !== 'voice') return;
-        if (this.state.isListening) el.textContent = 'listening...';
+        if (this.state.isListening) el.textContent = this.state.nightWatch ? 'night watch...' : 'listening...';
         else if (this.state.isGenerating || this.state.ttsBusy > 0) el.textContent = 'speaking...';
         else el.textContent = 'listening to you';
     },
@@ -1308,6 +1349,9 @@ const VideoCallModule = {
             return;
         }
 
+        // 角色开口 = 离开守夜
+        this.exitNightWatch();
+
         this.state.isGenerating = true;
         this.state.isAiSpeaking = true; // 同时也标记为 speaking 以防其他操作干扰
         
@@ -1340,6 +1384,7 @@ const VideoCallModule = {
             this.state.isGenerating = false;
             this.state.isAiSpeaking = false;
             this.updateVoiceStatus();
+            this.maybeResumeRealtime();
         }
     },
 
@@ -1361,17 +1406,11 @@ const VideoCallModule = {
             }
         }
 
-        // 把本次说话录音挂到最后一条语音消息，随通话记录保存
-        if (audioBlob && lastVoiceIndex >= 0 && this.state.callRecordId && window.CallAudioStore) {
+        // 通话录音开着时，把本次说话录音挂到最后一条语音消息，随通话记录保存
+        if (audioBlob && lastVoiceIndex >= 0 && this.state.recordEnabled && this.state.callRecordId && window.CallAudioStore) {
             const audioId = this.state.callRecordId + ':' + lastVoiceIndex;
             await window.CallAudioStore.put(audioId, audioBlob, this.state.callRecordId);
             this.state.currentCallContext[lastVoiceIndex].audioId = audioId;
-        }
-
-        if (!db.hasSeenVideoCallAvatarHint) {
-            showToast("点击对方头像可触发回复");
-            db.hasSeenVideoCallAvatarHint = true;
-            saveData();
         }
     },
 
@@ -1393,6 +1432,10 @@ const VideoCallModule = {
             }
             const liveText = document.getElementById('vc-speech-live-text');
             if (liveText) liveText.textContent = (this.state.speechFinal + interim) || '聆听中...';
+            this.state.speechInterim = interim;
+            if (this.state.realtimeActive) this.armRealtimeSilence();
+            // 守夜里听到你说话 = 唤回
+            if ((this.state.speechFinal || interim).trim()) this.exitNightWatch();
         };
         rec.onerror = (event) => {
             console.warn('通话语音识别错误:', event.error);
@@ -1416,10 +1459,57 @@ const VideoCallModule = {
 
     toggleListening: function() {
         if (this.state.isListening) {
+            // 实时模式：关麦克风 = 暂停会话，最后说的话照常发送但不自动回复
+            this.state.realtimeActive = false;
+            this.clearRealtimeSilence();
             this.stopListening(true);
         } else {
+            // 实时模式：开麦克风 = 进入实时会话（说完停顿自动回复、角色说完自动续听）
+            if (this.state.realtimeMode) this.state.realtimeActive = true;
             this.startListening();
         }
+    },
+
+    // --- 实时通话：说完停顿自动回复，角色说完自动续听，关麦克风暂停 ---
+
+    armRealtimeSilence: function() {
+        this.clearRealtimeSilence();
+        this.state.realtimeSilenceTimer = setTimeout(() => this.realtimeFlush(), 1700);
+    },
+
+    clearRealtimeSilence: function() {
+        if (this.state.realtimeSilenceTimer) {
+            clearTimeout(this.state.realtimeSilenceTimer);
+            this.state.realtimeSilenceTimer = null;
+        }
+    },
+
+    // 静音超时：把这段话发出去并让角色回复
+    realtimeFlush: function() {
+        this.state.realtimeSilenceTimer = null;
+        if (!this.state.isCallActive || !this.state.realtimeActive || !this.state.isListening) return;
+        if (this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0) return;
+        const text = ((this.state.speechFinal || '') + (this.state.speechInterim || '')).trim();
+        if (!text) {
+            // 还没说话，继续等
+            this.armRealtimeSilence();
+            return;
+        }
+        this.state.realtimeAutoReply = true;
+        this.stopListening(true);
+    },
+
+    // 角色说完（生成+语音播放都结束）后，实时会话自动重新开始聆听
+    maybeResumeRealtime: function() {
+        if (!this.state.isCallActive || !this.state.realtimeActive || this.state.isListening) return;
+        if (this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0) return;
+        setTimeout(() => {
+            if (this.state.isCallActive && this.state.realtimeActive &&
+                !this.state.isListening && !this.state.isGenerating &&
+                !this.state.isAiSpeaking && this.state.ttsBusy <= 0) {
+                this.startListening();
+            }
+        }, 600);
     },
 
     startListening: function() {
@@ -1444,12 +1534,19 @@ const VideoCallModule = {
         const vMuteBtn = document.getElementById('vc-voice-mute-btn');
         if (vMuteBtn) vMuteBtn.querySelector('.vcv-ctl-btn').classList.add('vcv-recording');
         this.state.isListening = true;
+        this.state.speechInterim = '';
         this.updateVoiceStatus();
-        this.startUserRecording();
+        if (this.state.recordEnabled) this.startUserRecording();
         try { this.state.speechRec.start(); } catch (e) {}
+        if (this.state.realtimeActive) {
+            this.armRealtimeSilence();
+            this.armNightWatch();
+        }
     },
 
     stopListening: function(send) {
+        this.clearRealtimeSilence();
+        this.exitNightWatch();
         if (!this.state.isListening && !this.state.pendingSendAfterStop) {
             const btn = document.getElementById('vc-action-voice-btn');
             if (btn) btn.classList.remove('recording');
@@ -1493,7 +1590,10 @@ const VideoCallModule = {
         }
         await this.sendUserAction(text, audioBlob);
         this.updateVoiceStatus();
-        this.triggerAiReply();
+        if (this.state.realtimeAutoReply) {
+            this.state.realtimeAutoReply = false;
+            this.triggerAiReply();
+        }
     },
 
     startUserRecording: async function() {
@@ -1538,15 +1638,28 @@ const VideoCallModule = {
 
     maybeSpeakAiMessage: function(index, msgType, content) {
         const chat = this.state.currentChat;
-        if (!chat || !chat.charCallVoice) return;
-        if (msgType !== 'voice' || !content) return;
-        if (!window.MinimaxVoice) return;
-        this.state.ttsBusy++;
-        this.updateVoiceStatus();
-        if (window.AmbientSoundWatch) AmbientSoundWatch.pause(true);
-        this.state.ttsQueue = (this.state.ttsQueue || Promise.resolve())
-            .then(() => this.playAiVoice(index, content))
-            .catch(() => {});
+        if (!chat || msgType !== 'voice' || !content) return;
+        if (chat.charCallVoice && window.MinimaxVoice) {
+            this.state.ttsBusy++;
+            this.updateVoiceStatus();
+            if (window.AmbientSoundWatch) AmbientSoundWatch.pause(true);
+            this.state.ttsQueue = (this.state.ttsQueue || Promise.resolve())
+                .then(() => this.playAiVoice(index, content))
+                .catch(() => {});
+        } else if (this.state.recordEnabled && this.state.callRecordId && window.MinimaxVoice) {
+            // 通话录音开着但角色不开口：静默合成语音，只存进通话记录，不播放
+            window.MinimaxVoice.synthBytes(content, chat.id)
+                .then(blob => this.saveAiAudio(index, blob))
+                .catch(e => console.warn('通话录音合成失败:', e));
+        }
+    },
+
+    saveAiAudio: async function(index, blob) {
+        if (blob && blob.size && this.state.callRecordId && window.CallAudioStore && this.state.currentCallContext[index]) {
+            const audioId = this.state.callRecordId + ':' + index;
+            await window.CallAudioStore.put(audioId, blob, this.state.callRecordId);
+            this.state.currentCallContext[index].audioId = audioId;
+        }
     },
 
     playAiVoice: async function(index, content) {
@@ -1561,15 +1674,14 @@ const VideoCallModule = {
         } finally {
             window.MinimaxVoice.setCaptureHook(null);
         }
-        if (this.state.isCallActive && blobs.length && this.state.callRecordId && window.CallAudioStore && this.state.currentCallContext[index]) {
+        if (this.state.recordEnabled && this.state.isCallActive && blobs.length && this.state.callRecordId && window.CallAudioStore) {
             const merged = blobs.length === 1 ? blobs[0] : new Blob(blobs, { type: blobs[0].type });
-            const audioId = this.state.callRecordId + ':' + index;
-            await window.CallAudioStore.put(audioId, merged, this.state.callRecordId);
-            this.state.currentCallContext[index].audioId = audioId;
+            await this.saveAiAudio(index, merged);
         }
         this.state.ttsBusy = Math.max(0, this.state.ttsBusy - 1);
         this.updateVoiceStatus();
         if (this.state.ttsBusy <= 0 && window.AmbientSoundWatch) AmbientSoundWatch.pause(false);
+        if (this.state.ttsBusy <= 0) this.maybeResumeRealtime();
     },
 
     // --- 通话环境音识别 ---
@@ -1578,7 +1690,9 @@ const VideoCallModule = {
         // IPA（file://）里 getUserMedia 拿不到麦克风权限，别每次接通都弹「权限被拒绝」
         if (location.protocol === 'file:') return;
         const chat = this.state.currentChat;
-        if (!chat || !chat.charCallSoundWatch) return;
+        if (!chat) return;
+        // 实时通话模式下守夜拾音需要环境音识别：忽略角色开关
+        if (!chat.charCallSoundWatch && !this.state.realtimeMode) return;
         if (!window.AmbientSoundWatch || !AmbientSoundWatch.supported()) {
             showToast('此浏览器不支持环境音识别');
             return;
@@ -1606,6 +1720,13 @@ const VideoCallModule = {
 
     onAmbientSound: function(name, continuing) {
         if (!this.state.isCallActive) return;
+        // 实时通话（守夜拾音）：记录声音事件时间点，并留几秒原声（不受提示条数限制）
+        if (this.state.realtimeMode && this.state.callRecordId) {
+            this.state.soundEvents.push({ t: this.state.seconds || 0, name });
+            this.recordSoundClip(name);
+        }
+        // 守夜中保持安静：只记录，不插入提示、不触发回复
+        if (this.state.nightWatch) return;
         // 每轮（AI上次开口后）最多提示2条，防止刷屏
         if (this.state.soundCount >= 2) return;
         this.state.soundCount++;
@@ -1620,9 +1741,81 @@ const VideoCallModule = {
         }, 1800);
     },
 
+    // --- 守夜拾音：声音事件的原声片段（录 3 秒，存进 CallAudioStore） ---
+
+    recordSoundClip: function(name) {
+        try {
+            if (!window.MediaRecorder || !this.state.callMicStream) return;
+            // 上一段还没录完就不叠加，保证同时只有一段在录
+            if (this.state.soundClipRec && this.state.soundClipRec.state !== 'inactive') return;
+            const stream = this.state.callMicStream;
+            const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => MediaRecorder.isTypeSupported(m));
+            const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+            const chunks = [];
+            const ev = this.state.soundEvents[this.state.soundEvents.length - 1];
+            const audioId = this.state.callRecordId + ':snd:' + this.state.soundEvents.length;
+            rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+            rec.onstop = async () => {
+                this.state.soundClipRec = null;
+                try {
+                    const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+                    if (blob.size && window.CallAudioStore && ev) {
+                        await window.CallAudioStore.put(audioId, blob, this.state.callRecordId);
+                        ev.audioId = audioId;
+                    }
+                } catch (e) { console.warn('守夜原声保存失败:', e); }
+                finally { this.state.pendingClipSaves = Math.max(0, this.state.pendingClipSaves - 1); }
+            };
+            this.state.soundClipRec = rec;
+            this.state.pendingClipSaves++;
+            rec.start();
+            setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) {} }, 3000);
+        } catch (e) {
+            console.warn('守夜原声录制不可用:', e);
+        }
+    },
+
+    // 挂断前等待未写完的原声片段落盘（最多 3.5 秒）
+    waitForSoundClips: async function() {
+        for (let i = 0; i < 35 && this.state.pendingClipSaves > 0; i++) {
+            await new Promise(r => setTimeout(r, 100));
+        }
+    },
+
+    // --- 守夜状态机：实时会话双方安静 90 秒进入守夜，一说话即唤回 ---
+
+    armNightWatch: function() {
+        if (this.state.nightWatchTimer) clearTimeout(this.state.nightWatchTimer);
+        this.state.nightWatchTimer = setTimeout(() => {
+            this.state.nightWatchTimer = null;
+            if (!this.state.isCallActive || !this.state.realtimeActive) return;
+            if (this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0) return;
+            if (this.state.nightWatch) return;
+            this.state.nightWatch = true;
+            this.updateVoiceStatus();
+            showToast('进入守夜');
+        }, 90000);
+    },
+
+    exitNightWatch: function() {
+        if (this.state.nightWatchTimer) { clearTimeout(this.state.nightWatchTimer); this.state.nightWatchTimer = null; }
+        if (this.state.nightWatch) {
+            this.state.nightWatch = false;
+            this.updateVoiceStatus();
+        }
+    },
+
     endCall: async function(isLoading = false) {
         this.state.isCallActive = false;
         this.state.isMinimized = false;
+        this.state.realtimeActive = false;
+        this.state.realtimeAutoReply = false;
+        this.clearRealtimeSilence();
+        this.exitNightWatch();
+        if (this.state.nightWatchTimer) { clearTimeout(this.state.nightWatchTimer); this.state.nightWatchTimer = null; }
+
+        // 等守夜原声片段写完盘（最多 3.5 秒），再停麦克风
+        if (this.state.pendingClipSaves > 0) await this.waitForSoundClips();
 
         // 停止语音识别/录音、环境音识别与角色语音播放
         this.stopListening(false);
@@ -1687,42 +1880,73 @@ const VideoCallModule = {
                 context: [...this.state.currentCallContext],
                 summary: ""
             };
+            // 守夜拾音：声音事件随通话记录保存
+            if (this.state.soundEvents && this.state.soundEvents.length) {
+                callRecord.soundEvents = this.state.soundEvents;
+            }
 
             if (!this.state.currentChat.callHistory) {
                 this.state.currentChat.callHistory = [];
             }
             this.state.currentChat.callHistory.push(callRecord);
+
+            // 实时通话守夜：角色挑一段昨夜原声，做成拾音卡发进聊天
+            if (this.state.soundEvents && this.state.soundEvents.length && window.CallAudioStore) {
+                const clips = this.state.soundEvents.filter(ev => ev.audioId);
+                if (clips.length) {
+                    const ev = clips[Math.floor(Math.random() * clips.length)];
+                    const t = ev.t || 0;
+                    const timeStr = `${Math.floor(t / 60).toString().padStart(2, '0')}:${Math.round(t % 60).toString().padStart(2, '0')}`;
+                    try {
+                        const blob = await window.CallAudioStore.get(ev.audioId);
+                        const dataUrl = blob ? await new Promise((res) => {
+                            const fr = new FileReader();
+                            fr.onload = () => res(fr.result);
+                            fr.onerror = () => res(null);
+                            fr.readAsDataURL(blob);
+                        }) : null;
+                        if (dataUrl) {
+                            this.state.currentChat.history.push({
+                                id: `msg_${Date.now()}_${Math.random()}`,
+                                role: 'assistant',
+                                content: `[昨夜拾音：${timeStr} ${ev.name}]`,
+                                timestamp: Date.now(),
+                                pickupCard: { audioData: dataUrl, time: timeStr, name: ev.name, duration: 3 }
+                            });
+                        }
+                    } catch (e) { console.warn('拾音卡生成失败:', e); }
+                }
+            }
             
+            // 通话记录消息不在聊天页显示（renderMessages / cSync 已过滤），
+            // 但保留在 history 里：角色由此知道刚通过话、聊了什么、打了多久
             const summaryMsg = {
                 id: `msg_${Date.now()}_${Math.random()}`,
                 role: 'assistant',
-                content: `[视频通话记录：${dateStr}；${durationStr}；]`, 
+                content: `[视频通话记录：${dateStr}；${durationStr}；]`,
                 timestamp: Date.now(),
                 callRecordId: callRecord.id
             };
             this.state.currentChat.history.push(summaryMsg);
 
             await saveData();
-            showToast('通话结束，正在生成总结...');
-            
+
             if (typeof renderMessages === 'function' && currentChatId === this.state.currentChat.id) {
                 renderMessages(false, true);
             }
 
+            // 总结静默生成：只进通话记录详情和角色记忆，不再弹提示
             if (typeof generateCallSummary === 'function') {
                 generateCallSummary(this.state.currentChat, this.state.currentCallContext).then(async (summary) => {
                     if (summary) {
                         callRecord.summary = summary;
                         summaryMsg.content = `[视频通话记录：${dateStr}；${durationStr}；${summary}]`;
-                        
+
                         await saveData();
-                        
+
                         if (typeof renderMessages === 'function' && currentChatId === this.state.currentChat.id) {
                             renderMessages(false, false);
                         }
-                        showToast('通话总结已生成');
-                    } else {
-                        showToast('通话总结生成失败，可稍后重试');
                     }
                 });
             }
@@ -1915,6 +2139,42 @@ const VideoCallModule = {
                 logHtml += '</div>';
                 
                 detailContent.innerHTML += logHtml;
+
+                // 3. 守夜拾音（实时通话记录的声音事件与原声回放）
+                if (record.soundEvents && record.soundEvents.length) {
+                    let sndHtml = '<div class="vc-detail-sounds"><div class="vc-summary-label">守夜拾音</div>';
+                    record.soundEvents.forEach(ev => {
+                        const t = ev.t || 0;
+                        const mm = Math.floor(t / 60).toString().padStart(2, '0');
+                        const ss = Math.round(t % 60).toString().padStart(2, '0');
+                        sndHtml += `<div class="vc-sound-line${ev.audioId ? ' has-clip' : ''}" data-aid="${ev.audioId || ''}"><span class="vc-sound-time">${mm}:${ss}</span><span class="vc-sound-name">${ev.name}</span>${ev.audioId ? '<span class="vc-sound-play">▶</span>' : ''}</div>`;
+                    });
+                    sndHtml += '</div>';
+                    detailContent.innerHTML += sndHtml;
+                    detailContent.querySelectorAll('.vc-sound-line.has-clip').forEach(line => {
+                        line.addEventListener('click', async (e) => {
+                            e.stopPropagation();
+                            const aid = line.dataset.aid;
+                            if (!aid || !window.CallAudioStore) return;
+                            if (this._sndAudio) {
+                                this._sndAudio.pause();
+                                this._sndAudio = null;
+                                document.querySelectorAll('.vc-sound-line.playing').forEach(x => x.classList.remove('playing'));
+                                if (line.classList.contains('playing')) return;
+                            }
+                            const blob = await window.CallAudioStore.get(aid);
+                            if (!blob) { showToast('原声已失效'); return; }
+                            const au = new Audio(URL.createObjectURL(blob));
+                            this._sndAudio = au;
+                            au.addEventListener('ended', () => { line.classList.remove('playing'); URL.revokeObjectURL(au.src); });
+                            au.addEventListener('error', () => line.classList.remove('playing'));
+                            au.addEventListener('pause', () => line.classList.remove('playing'));
+                            line.classList.add('playing');
+                            au.play().catch(() => line.classList.remove('playing'));
+                        });
+                    });
+                }
+
                 detail.appendChild(detailContent);
 
                 // 绑定点击事件 (展开/收起)

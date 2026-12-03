@@ -636,7 +636,7 @@ const chatSettingsHtml = `
                                             <span class="kkt-arrow">›</span>
                                         </div>
                                     </div>
-                                    <div class="kkt-item" id="setting-exclusive-api-model-row" style="display: none;">
+                                    <div class="kkt-item" id="setting-exclusive-api-model-row" style="display: none; border-bottom: none;">
                                         <div class="kkt-item-label" style="flex:none; white-space:nowrap;">专属模型</div>
                                         <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
                                             <select id="setting-exclusive-api-model" style="min-width:0; flex:1; border:none; background:transparent; text-align:right; font-size:14px; appearance:none; -webkit-appearance:none;">
@@ -696,7 +696,7 @@ const chatSettingsHtml = `
                         <details data-a-hide id="setting-exclusive-call" class="kkt-group exclusive-settings-section">
                             <summary>通话设置</summary>
                             <div class="exclusive-settings-body">
-                                <!-- 通话形象 -->
+                                <!-- 通话形象 / 语音通话播放声音 / 通话环境音识别：同一组，行高等一致 -->
                                 <div class="kkt-group" style="margin-top: 15px;">
                                     <div class="kkt-item">
                                         <div class="kkt-item-label">通话形象</div>
@@ -707,9 +707,6 @@ const chatSettingsHtml = `
                                             <span class="kkt-arrow">›</span>
                                         </div>
                                     </div>
-                                </div>
-                                <!-- 通话自动播放语音 -->
-                                <div class="kkt-group" style="margin-top: 15px;">
                                     <div class="kkt-item">
                                         <div class="kkt-item-label">语音通话播放声音</div>
                                         <div class="kkt-item-control">
@@ -720,11 +717,6 @@ const chatSettingsHtml = `
                                         </div>
                                     </div>
                                     <div class="kkt-item" style="border-bottom: none;">
-                                    </div>
-                                </div>
-                                <!-- 通话环境音识别 -->
-                                <div class="kkt-group" style="margin-top: 15px;">
-                                    <div class="kkt-item">
                                         <div class="kkt-item-label">通话环境音识别</div>
                                         <div class="kkt-item-control">
                                             <label class="kkt-switch">
@@ -732,8 +724,6 @@ const chatSettingsHtml = `
                                                 <span class="kkt-slider"></span>
                                             </label>
                                         </div>
-                                    </div>
-                                    <div class="kkt-item" style="border-bottom: none;">
                                     </div>
                                 </div>
                             </div>
@@ -755,10 +745,7 @@ const chatSettingsHtml = `
                                             <span class="kkt-arrow">›</span>
                                         </div>
                                     </div>
-                                    <div class="kkt-item" style="border-bottom: none;">
-                                    </div>
-                                    <!-- 查手机图标显隐开关 -->
-                                    <div class="kkt-item" style="border-top: 1px solid #f0f0f0;">
+                                    <div class="kkt-item">
                                         <div class="kkt-item-label">显示查手机图标</div>
                                         <div class="kkt-item-control">
                                             <label class="kkt-switch">
@@ -766,8 +753,6 @@ const chatSettingsHtml = `
                                                 <span class="kkt-slider"></span>
                                             </label>
                                         </div>
-                                    </div>
-                                    <div class="kkt-item" style="border-bottom: none;">
                                     </div>
                                 </div>
                             </div>
@@ -788,8 +773,6 @@ const chatSettingsHtml = `
                                         </div>
                                     </div>
                                     <div class="kkt-item" style="border-bottom: none;">
-                                    </div>
-                                    <div class="kkt-item">
                                         <div class="kkt-item-label">专属提示音</div>
                                         <div class="kkt-item-control">
                                             <label class="kkt-switch">
@@ -847,6 +830,16 @@ const chatSettingsHtml = `
                         <details id="setting-exclusive-appearance" class="kkt-group exclusive-settings-section">
                             <summary>外观与互动设置</summary>
                             <div class="exclusive-settings-body">
+                                <!-- 状态栏圆点颜色（聊天顶栏状态文字左边的小点） -->
+                                <div class="kkt-group" style="margin-top: 15px;">
+                                    <div class="kkt-item">
+                                        <div class="kkt-item-label">状态栏圆点颜色</div>
+                                        <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px;">
+                                            <input type="color" id="setting-char-status-dot-color" value="#4CAF50" style="width:38px; height:30px; border:none; background:transparent; padding:0; cursor:pointer;">
+                                            <button type="button" id="setting-char-status-dot-reset" style="border:none; background:rgba(0,0,0,0.07); color:#888; font-size:12px; padding:4px 12px; border-radius:999px; cursor:pointer;">默认</button>
+                                        </div>
+                                    </div>
+                                </div>
                                 <!-- 功能面板文字颜色 -->
                                 <div class="kkt-group" id="setting-func-label-group" style="margin-top: 15px; display:none;">
                                     <div class="kkt-item">
@@ -868,8 +861,6 @@ const chatSettingsHtml = `
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="kkt-item">
-                                    </div>
                                     <div data-a-hide class="kkt-item">
                                         <div class="kkt-item-label">打印聊天记录</div>
                                         <div class="kkt-item-control">
@@ -878,8 +869,6 @@ const chatSettingsHtml = `
                                                 <span class="kkt-slider"></span>
                                             </label>
                                         </div>
-                                    </div>
-                                    <div class="kkt-item">
                                     </div>
                                     <div data-a-hide class="kkt-item" id="setting-sticker-row" style="cursor:pointer;">
                                         <div class="kkt-item-label">贴表情</div>
@@ -917,8 +906,6 @@ const chatSettingsHtml = `
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="kkt-item" style="border-bottom: none;">
-                                    </div>
                                     <div class="kkt-item">
                                         <div class="kkt-item-label">角色也知道这些特效</div>
                                         <div class="kkt-item-control">
@@ -927,8 +914,6 @@ const chatSettingsHtml = `
                                                 <span class="kkt-slider"></span>
                                             </label>
                                         </div>
-                                    </div>
-                                    <div class="kkt-item" style="border-bottom: none;">
                                     </div>
                                     <div class="kkt-item" style="flex-direction: column; align-items: stretch; border-bottom: none;">
                                         <div class="kkt-editor-title" style="margin-bottom: 4px;">特效列表（14 种）</div>

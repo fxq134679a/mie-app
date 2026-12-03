@@ -59,170 +59,284 @@ window.CallAudioStore = {
     }
 };
 
-const CR_PLAY_SVG = `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M11.596 8.697l-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z"/></svg>`;
-const CR_PAUSE_SVG = `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5zm5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg>`;
-
 const CallRecordsModule = {
-    _audio: null,
-    _btn: null,
-
     open: function() {
         this.render();
         switchScreen('call-records-screen');
     },
 
+    _fmtDuration: function(seconds) {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        if (m === 0) return `${s}秒`;
+        return `${m}分${s}秒`;
+    },
+
     render: function() {
         const list = document.getElementById('cr-list');
         if (!list) return;
-        this._stopAudio();
         list.innerHTML = '';
 
         const entries = [];
-        const collect = (chats, type) => {
+        const collect = (chats) => {
             (chats || []).forEach(chat => {
                 (chat.callHistory || []).forEach(rec => {
-                    entries.push({ rec, chat, type });
+                    entries.push({ rec, chat });
                 });
             });
         };
-        collect(db.characters, 'private');
-        collect(db.groups, 'group');
+        collect(db.characters);
+        collect(db.groups);
 
         if (!entries.length) {
-            list.innerHTML = '<div class="cr-empty">暂无通话记录</div>';
+            list.innerHTML = '<div class="vc-history-empty">暂无通话记录</div>';
             return;
         }
 
         entries.sort((a, b) => b.rec.startTime - a.rec.startTime);
 
-        entries.forEach(({ rec, chat, type }) => {
-            const name = type === 'private' ? (chat.remarkName || chat.name) : chat.name;
+        entries.forEach(({ rec, chat }) => {
+            const name = chat.remarkName || chat.name;
             const avatar = chat.avatar || 'https://i.postimg.cc/1zsGZ85M/Camera_1040g3k831o3b7f1bkq105oaltnigkev8gp3kia8.jpg';
             const date = new Date(rec.startTime);
-            const dateStr = `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-            const durMin = Math.floor(rec.duration / 60);
-            const durSec = rec.duration % 60;
-            const durationStr = `${durMin}分${durSec.toString().padStart(2, '0')}秒`;
-            const typeText = rec.type === 'video' ? '视频通话' : '语音通话';
+            const now = new Date();
+            let dateStr;
+            if (date.toDateString() === now.toDateString()) {
+                dateStr = `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+            } else {
+                dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
+            }
+            const durationStr = this._fmtDuration(rec.duration);
+            const typeTitle = rec.type === 'video' ? '视频通话' : '语音通话';
+            const typeIcon = rec.type === 'video'
+                ? `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M0 5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 1.983 1.738l3.11-1.382A1 1 0 0 1 16 4.269v7.462a1 1 0 0 1-1.406.913l-3.111-1.382A2 2 0 0 1 9.5 13H2a2 2 0 0 1-2-2V5z"/></svg>`
+                : `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M3.654 1.328a.678.678 0 0 0-1.015-.063L1.605 2.3c-.483.484-.661 1.169-.45 1.77a17.568 17.568 0 0 0 4.168 6.608 17.569 17.569 0 0 0 6.608 4.168c.601.211 1.286.033 1.77-.45l1.034-1.034a.678.678 0 0 0-.063-1.015l-2.307-1.794a.678.678 0 0 0-.58-.122l-2.19.547a1.745 1.745 0 0 1-1.657-.459L5.482 8.062a1.745 1.745 0 0 1-.46-1.657l.548-2.19a.678.678 0 0 0-.122-.58L3.654 1.328z"/></svg>`;
 
-            const item = document.createElement('div');
-            item.className = 'cr-item';
+            const container = document.createElement('div');
+            container.className = `vc-history-item-container ${rec.type}`;
+
+            const contentWrapper = document.createElement('div');
+            contentWrapper.className = 'vc-history-content-wrapper';
 
             const header = document.createElement('div');
-            header.className = 'cr-header';
-            const typeIcon = rec.type === 'video'
-                ? `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M0 5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 1.983 1.738l3.11-1.382A1 1 0 0 1 16 4.269v7.462a1 1 0 0 1-1.406.913l-3.111-1.382A2 2 0 0 1 9.5 13H2a2 2 0 0 1-2-2V5z"/></svg>`
-                : `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="currentColor" viewBox="0 0 16 16"><path d="M3.654 1.328a.678.678 0 0 0-1.015-.063L1.605 2.3c-.483.484-.661 1.169-.45 1.77a17.568 17.568 0 0 0 4.168 6.608 17.569 17.569 0 0 0 6.608 4.168c.601.211 1.286.033 1.77-.45l1.034-1.034a.678.678 0 0 0-.063-1.015l-2.307-1.794a.678.678 0 0 0-.58-.122l-2.19.547a1.745 1.745 0 0 1-1.657-.459L5.482 8.062a1.745 1.745 0 0 1-.46-1.657l.548-2.19a.678.678 0 0 0-.122-.58L3.654 1.328z"/></svg>`;
+            header.className = 'vc-history-header';
             header.innerHTML = `
-                <div class="cr-avatar" style="background-image:url('${avatar}')"></div>
-                <div class="cr-info">
-                    <div class="cr-name">${name}</div>
-                    <div class="cr-sub"><span class="cr-type-icon ${rec.type}">${typeIcon}</span><span>${typeText} · ${durationStr}</span></div>
+                <div class="vc-history-avatar" style="background-image:url('${avatar}')"></div>
+                <div class="vc-history-icon">${typeIcon}</div>
+                <div class="vc-history-info">
+                    <div class="vc-history-title">${name}</div>
+                    <div class="vc-history-subtitle">${typeTitle} ${durationStr}</div>
                 </div>
-                <div class="cr-date">${dateStr}</div>
-                <div class="cr-arrow"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/></svg></div>
+                <div class="vc-history-right">
+                    <div class="vc-history-date">${dateStr}</div>
+                    <div class="vc-history-info-icon">i</div>
+                </div>
             `;
 
             const detail = document.createElement('div');
-            detail.className = 'cr-detail';
+            detail.className = 'vc-history-detail';
 
-            let html = '';
+            const detailContent = document.createElement('div');
+            detailContent.className = 'vc-detail-content';
+
+            // 1. 总结（无总结时显示生成按钮）
             if (rec.summary) {
-                html += `<div class="cr-summary"><div class="cr-summary-label">通话总结</div>${rec.summary}</div>`;
-            }
-            const ctx = rec.context || [];
-            if (ctx.length) {
-                const myName = chat.myName || '我';
-                ctx.forEach((msg, i) => {
-                    const isUser = msg.role === 'user';
-                    const roleTag = isUser ? myName : name;
-                    if (msg.type === 'sound') {
-                        html += `
-                            <div class="cr-sound-hint">
-                                <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="6" width="2.5" height="4" rx="1"/><rect x="6.75" y="3" width="2.5" height="10" rx="1"/><rect x="11.5" y="6" width="2.5" height="4" rx="1"/></svg>
-                                <span>${msg.content}</span>
-                            </div>
-                        `;
-                        return;
+                detailContent.innerHTML += `
+                    <div class="vc-detail-summary">
+                        <div class="vc-summary-label">通话总结</div>
+                        <div class="vc-summary-text">${rec.summary}</div>
+                    </div>
+                `;
+            } else {
+                const generateBtnId = `cr-gen-summary-${rec.id}`;
+                detailContent.innerHTML += `
+                    <div class="vc-detail-summary" id="cr-summary-container-${rec.id}">
+                        <div class="vc-summary-label">通话总结</div>
+                        <div class="vc-summary-empty-action">
+                            <button class="vc-type-btn small" id="${generateBtnId}" style="margin: 0; width: auto; padding: 4px 12px; font-size: 12px;">生成总结</button>
+                        </div>
+                    </div>
+                `;
+
+                setTimeout(() => {
+                    const genBtn = document.getElementById(generateBtnId);
+                    if (genBtn) {
+                        genBtn.addEventListener('click', async (e) => {
+                            e.stopPropagation();
+                            if (genBtn.disabled) return;
+                            genBtn.disabled = true;
+                            genBtn.textContent = '生成中...';
+                            try {
+                                if (typeof generateCallSummary === 'function') {
+                                    const summary = await generateCallSummary(chat, rec.context);
+                                    if (summary) {
+                                        rec.summary = summary;
+                                        const summaryMsg = chat.history.find(m => m.callRecordId === rec.id);
+                                        if (summaryMsg) {
+                                            const d = new Date(rec.startTime);
+                                            const ds = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+                                            summaryMsg.content = `[视频通话记录：${ds}；${this._fmtDuration(rec.duration)}；${summary}]`;
+                                        }
+                                        await saveData();
+                                        const sc = document.getElementById(`cr-summary-container-${rec.id}`);
+                                        if (sc) {
+                                            sc.innerHTML = `
+                                                <div class="vc-summary-label">通话总结</div>
+                                                <div class="vc-summary-text">${summary}</div>
+                                            `;
+                                            const dt = sc.closest('.vc-history-detail');
+                                            if (dt) dt.style.height = 'auto';
+                                        }
+                                        showToast('通话总结已生成');
+                                        if (typeof renderMessages === 'function' && currentChatId === chat.id) {
+                                            renderMessages(false, false);
+                                        }
+                                    } else {
+                                        showToast('生成失败，请重试');
+                                        genBtn.disabled = false;
+                                        genBtn.textContent = '生成总结';
+                                    }
+                                } else {
+                                    showToast('生成功能不可用');
+                                    genBtn.disabled = false;
+                                    genBtn.textContent = '生成总结';
+                                }
+                            } catch (err) {
+                                console.error(err);
+                                showToast('发生错误');
+                                genBtn.disabled = false;
+                                genBtn.textContent = '生成总结';
+                            }
+                        });
                     }
+                }, 0);
+            }
+
+            // 2. 对话记录（合并显示，与聊天页通话记录一致）
+            let logHtml = '<div class="vc-detail-log">';
+            if (rec.context && rec.context.length > 0) {
+                rec.context.forEach(msg => {
+                    const roleName = msg.role === 'ai' ? 'TA' : 'YOU';
+                    const roleClass = msg.role;
                     if (msg.type === 'visual') {
-                        html += `
-                            <div class="cr-msg visual ${isUser ? 'user' : 'assistant'}">
-                                <div class="cr-role-tag">${roleTag}</div>
-                                <div class="cr-msg-row"><div class="cr-bubble">${msg.content}</div></div>
-                            </div>
-                        `;
+                        logHtml += `<span class="vc-log-line"><span class="vc-log-role ${roleClass}">${roleName}</span><span class="vc-log-visual">${msg.content}</span></span>`;
                     } else {
-                        const audioId = msg.audioId
-                            ? `<button class="cr-play-btn" data-audio-id="${msg.audioId}">${CR_PLAY_SVG}</button>`
-                            : '';
-                        html += `
-                            <div class="cr-msg ${isUser ? 'user' : 'assistant'}">
-                                <div class="cr-role-tag">${roleTag}</div>
-                                <div class="cr-msg-row">
-                                    ${audioId}
-                                    <div class="cr-bubble">${msg.content}</div>
-                                </div>
-                            </div>
-                        `;
+                        logHtml += `<span class="vc-log-line"><span class="vc-log-role ${roleClass}">${roleName}</span><span class="vc-log-text">${msg.content}</span></span>`;
                     }
                 });
             } else {
-                html += '<div class="cr-audio-tip">无通话内容</div>';
+                logHtml += '<span style="color:#999; font-style:italic;">无详细记录</span>';
             }
-            detail.innerHTML = html;
+            logHtml += '</div>';
+            detailContent.innerHTML += logHtml;
+            detail.appendChild(detailContent);
 
+            // 点击展开/收起（与聊天页通话记录相同的动画逻辑）
             header.addEventListener('click', () => {
-                const isOpen = item.classList.contains('open');
-                document.querySelectorAll('.cr-item.open').forEach(el => el.classList.remove('open'));
-                if (!isOpen) item.classList.add('open');
-                else this._stopAudio();
+                const isExpanded = container.classList.contains('expanded');
+                if (isExpanded) {
+                    detail.style.height = detail.scrollHeight + 'px';
+                    detail.offsetHeight;
+                    container.classList.remove('expanded');
+                    detail.style.height = '0';
+                    detail.style.overflow = 'hidden';
+                } else {
+                    container.classList.add('expanded');
+                    detail.style.height = detailContent.scrollHeight + 'px';
+                    const transitionEndHandler = () => {
+                        if (container.classList.contains('expanded')) {
+                            detail.style.height = 'auto';
+                            detail.style.overflow = 'visible';
+                        }
+                        detail.removeEventListener('transitionend', transitionEndHandler);
+                    };
+                    detail.addEventListener('transitionend', transitionEndHandler);
+                    setTimeout(() => {
+                        if (container.classList.contains('expanded')) {
+                            detail.style.height = 'auto';
+                            detail.style.overflow = 'visible';
+                        }
+                    }, 350);
+                }
             });
 
-            detail.querySelectorAll('.cr-play-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    this._togglePlay(btn.dataset.audioId, btn);
-                });
-            });
+            // 长按删除（与聊天页通话记录一致）
+            let pressTimer;
+            const startPress = () => {
+                pressTimer = setTimeout(() => {
+                    if (typeof navigator.vibrate === 'function') navigator.vibrate(50);
+                    this._showDeleteConfirm(rec.id, chat, container);
+                }, 600);
+            };
+            const cancelPress = () => {
+                if (pressTimer) clearTimeout(pressTimer);
+            };
+            header.addEventListener('touchstart', startPress, { passive: true });
+            header.addEventListener('touchend', cancelPress);
+            header.addEventListener('touchmove', cancelPress);
 
-            item.appendChild(header);
-            item.appendChild(detail);
-            list.appendChild(item);
+            contentWrapper.appendChild(header);
+            contentWrapper.appendChild(detail);
+            container.appendChild(contentWrapper);
+            list.appendChild(container);
         });
     },
 
-    _togglePlay: async function(audioId, btn) {
-        if (this._audio && this._btn === btn) {
-            this._stopAudio();
-            return;
-        }
-        this._stopAudio();
-        const blob = await window.CallAudioStore.get(audioId);
-        if (!blob) {
-            showToast('音频不存在或已被清理');
-            return;
-        }
-        const audio = new Audio(URL.createObjectURL(blob));
-        this._audio = audio;
-        this._btn = btn;
-        btn.classList.add('playing');
-        btn.innerHTML = CR_PAUSE_SVG;
-        audio.onended = () => this._stopAudio();
-        audio.onerror = () => this._stopAudio();
-        audio.play().catch(() => this._stopAudio());
+    _showDeleteConfirm: function(recordId, chat, domElement) {
+        const modal = document.getElementById('vc-type-modal');
+        const sheet = modal.querySelector('.vc-type-sheet');
+
+        sheet.innerHTML = `
+            <div class="vc-type-group">
+                <div class="vc-type-label" style="padding: 16px; text-align: center; font-size: 13px; color: #8e8e93; border-bottom: 1px solid rgba(0,0,0,0.1);">
+                    确定要删除这条通话记录吗？
+                </div>
+                <button class="vc-type-btn" id="cr-confirm-delete-btn" style="color: #ff3b30; font-weight: 600;">删除记录</button>
+            </div>
+            <button class="vc-type-cancel" id="cr-cancel-delete-btn">取消</button>
+        `;
+
+        document.getElementById('cr-confirm-delete-btn').onclick = () => {
+            this._deleteRecord(recordId, chat, domElement);
+            modal.classList.remove('visible');
+            setTimeout(() => { modal.style.display = 'none'; }, 300);
+        };
+        document.getElementById('cr-cancel-delete-btn').onclick = () => {
+            modal.classList.remove('visible');
+            setTimeout(() => { modal.style.display = 'none'; }, 300);
+        };
+
+        modal.style.display = 'flex';
+        modal.offsetHeight;
+        modal.classList.add('visible');
     },
 
-    _stopAudio: function() {
-        if (this._audio) {
-            try { this._audio.pause(); } catch (e) {}
-            if (this._audio.src) URL.revokeObjectURL(this._audio.src);
-            this._audio = null;
-        }
-        if (this._btn) {
-            this._btn.classList.remove('playing');
-            this._btn.innerHTML = CR_PLAY_SVG;
-            this._btn = null;
+    _deleteRecord: async function(recordId, chat, domElement) {
+        const index = (chat.callHistory || []).findIndex(r => r.id === recordId);
+        if (index === -1) return;
+
+        chat.callHistory.splice(index, 1);
+        const msgIndex = (chat.history || []).findIndex(m => m.callRecordId === recordId);
+        if (msgIndex !== -1) chat.history.splice(msgIndex, 1);
+
+        await saveData();
+
+        domElement.style.height = domElement.offsetHeight + 'px';
+        domElement.style.transition = 'height 0.3s ease, opacity 0.3s ease';
+        requestAnimationFrame(() => {
+            domElement.style.height = '0';
+            domElement.style.opacity = '0';
+        });
+        setTimeout(() => {
+            domElement.remove();
+            const list = document.getElementById('cr-list');
+            if (list && list.children.length === 0) {
+                list.innerHTML = '<div class="vc-history-empty">暂无通话记录</div>';
+            }
+        }, 300);
+
+        if (typeof renderMessages === 'function' && currentChatId === chat.id) {
+            renderMessages(false, false);
         }
     }
 };

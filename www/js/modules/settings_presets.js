@@ -197,26 +197,42 @@ function openBubblePresetPreview(presetName) {
     if (!preset.previewImg) {
         return showToast('该预设还没有预览图，可在气泡库右上角 ＋ → 管理聊天预设里上传');
     }
-    let ov = document.getElementById('bubble-preset-preview-modal');
-    if (!ov) {
-        ov = document.createElement('div');
-        ov.id = 'bubble-preset-preview-modal';
-        ov.style.cssText = 'position:fixed;inset:0;z-index:10080;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;';
-        document.body.appendChild(ov);
-        ov.addEventListener('click', (e) => { if (e.target === ov) ov.style.display = 'none'; });
+    // 放大预览也渲染进 Shadow DOM，避免泄漏的气泡 CSS（!important）把图片压扁
+    let ovHost = document.getElementById('bubble-preset-preview-modal');
+    if (!ovHost) {
+        ovHost = document.createElement('div');
+        ovHost.id = 'bubble-preset-preview-modal';
+        ovHost.style.cssText = 'position:fixed;inset:0;z-index:10080;display:none;pointer-events:none;margin:0;padding:0;border:0;background:transparent;';
+        document.body.appendChild(ovHost);
     }
+    const pvRoot = ovHost.shadowRoot || ovHost.attachShadow({ mode: 'open' });
+    pvRoot.innerHTML = [
+        '<style>',
+        ':host{all:initial;}',
+        '.bppv-root{position:fixed;inset:0;z-index:10080;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#000;}',
+        '.bppv-box{background:#fff;border-radius:16px;max-width:92vw;max-height:82vh;padding:10px;position:relative;}',
+        '.bppv-close{position:absolute;top:6px;right:8px;border:none;background:rgba(0,0,0,0.05);border-radius:50%;width:26px;height:26px;font-size:14px;color:#666;cursor:pointer;}',
+        '.bppv-title{text-align:center;font-size:14px;font-weight:600;color:#333;margin:4px 0 8px;}',
+        '.bppv-img{display:block;max-width:calc(92vw - 20px);max-height:calc(82vh - 60px);width:auto;height:auto;border:0;margin:0;border-radius:10px;}',
+        '</style>',
+        '<div class="bppv-root">',
+        '<div class="bppv-box">',
+        '<button type="button" class="bppv-close">✕</button>',
+        '<div class="bppv-title">' + _bppEsc(presetName) + '</div>',
+        '<img class="bppv-img" src="' + preset.previewImg + '" alt="预设预览">',
+        '</div>',
+        '</div>'
+    ].join('');
     // 全屏选择页（10060）之上放大查看
-    ov.style.zIndex = '10080';
-    ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:92vw;max-height:82vh;overflow:auto;padding:10px;position:relative;">'
-        + '<button type="button" id="bpp-close" style="position:absolute;top:6px;right:8px;border:none;background:rgba(0,0,0,0.05);border-radius:50%;width:26px;height:26px;font-size:14px;color:#666;cursor:pointer;">✕</button>'
-        + '<div style="text-align:center;font-size:14px;font-weight:600;color:#333;margin:4px 0 8px;">' + _bppEsc(presetName) + '</div>'
-        + '<img src="' + preset.previewImg + '" alt="预设预览" style="display:block;max-width:none;">'
-        + '</div>';
-    ov.style.display = 'flex';
-    ov.querySelector('#bpp-close').addEventListener('click', () => { ov.style.display = 'none'; });
+    ovHost.style.zIndex = '10080';
+    ovHost.style.display = 'block';
+    const pvClose = () => { ovHost.style.display = 'none'; };
+    pvRoot.querySelector('.bppv-close').addEventListener('click', pvClose);
+    pvRoot.querySelector('.bppv-root').addEventListener('click', (e) => { if (e.target.classList && e.target.classList.contains('bppv-root')) pvClose(); });
 }
 
-// 选择预设：全屏页面，网格排列（预览图在上、名字 + 选择按钮在下）
+// 选择预设：全屏页面，网格排列（竖屏预览图在上、名字 + 眼睛预览 + 白色「应用」按钮在下，一行三个）
+// 渲染进 Shadow DOM：角色设置可能应用了带 !important 的气泡美化 CSS，会把普通弹层压成细条，shadow 里完全隔离
 function _bppEsc(s) {
     return String(s == null ? '' : s)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -224,79 +240,82 @@ function _bppEsc(s) {
 function openBubblePresetPicker() {
     const presets = _getBubblePresets();
     if (!presets.length) return showToast('暂无预设');
-    let ov = document.getElementById('bubble-preset-picker-modal');
-    if (!ov) {
-        ov = document.createElement('div');
-        ov.id = 'bubble-preset-picker-modal';
-        document.body.appendChild(ov);
+    let host = document.getElementById('bubble-preset-picker-modal');
+    if (!host) {
+        host = document.createElement('div');
+        host.id = 'bubble-preset-picker-modal';
+        document.body.appendChild(host);
     }
-    // 每次打开都重置成全屏容器（兼容旧版居中小弹窗节点）
-    ov.style.cssText = 'position:fixed;inset:0;z-index:10060;background:#fff;display:none;flex-direction:column;';
-
-    // 黑白 · iOS 液态玻璃样式（只注入一次）
-    if (!document.getElementById('bpp-picker-style')) {
-        const st = document.createElement('style');
-        st.id = 'bpp-picker-style';
-        st.textContent = [
-            '#bubble-preset-picker-modal{background:radial-gradient(130% 70% at 50% 0%,#ffffff 0%,#fdfdfd 52%,#f6f6f6 100%)!important;}',
-            '#bubble-preset-picker-modal .bpp-head{flex:none;display:flex;align-items:center;padding:56px 14px 12px;background:rgba(255,255,255,.78);border-bottom:.5px solid rgba(0,0,0,.08);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);position:relative;}',
-            '#bubble-preset-picker-modal .bpp-back{width:34px;height:34px;border:none;background:rgba(0,0,0,.05);border-radius:50%;font-size:22px;line-height:1;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 0 3px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.9);transition:transform .18s ease,background .18s ease;}',
-            '#bubble-preset-picker-modal .bpp-back:active{transform:scale(.92);background:rgba(0,0,0,.09);}',
-            '#bubble-preset-picker-modal .bpp-title{flex:1;text-align:center;font-size:16px;font-weight:600;color:#000;letter-spacing:.3px;margin-right:34px;}',
-            '#bubble-preset-picker-modal .bpp-grid{flex:1;overflow-y:auto;padding:14px 10px calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:start;-webkit-overflow-scrolling:touch;}',
-            '#bubble-preset-picker-modal .bpp-card{position:relative;min-width:0;background:rgba(255,255,255,.66);border:.5px solid rgba(0,0,0,.08);border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.06),inset 0 1px 0 rgba(255,255,255,.95);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease;}',
-            '#bubble-preset-picker-modal .bpp-card::after{content:"";position:absolute;inset:0;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 38%);pointer-events:none;}',
-            '#bubble-preset-picker-modal .bpp-card:active{transform:scale(.975);box-shadow:0 4px 14px rgba(0,0,0,.08);}',
-            '#bubble-preset-picker-modal .bpp-thumb{border:none;padding:0;width:100%;height:auto;position:relative;display:block;overflow:hidden;background:linear-gradient(170deg,#fff 0%,#f4f4f4 100%);}',
-            '#bubble-preset-picker-modal .bpp-thumb::before{content:"";display:block;padding-top:133.333%;}',
-            '#bubble-preset-picker-modal .bpp-thumb>img{position:absolute;inset:0;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block;}',
-            '#bubble-preset-picker-modal .bpp-thumb-empty{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:rgba(0,0,0,.35);font-size:12px;}',
-            '#bubble-preset-picker-modal .bpp-meta{display:block;padding:8px;text-align:center;position:relative;z-index:1;}',
-            '#bubble-preset-picker-modal .bpp-name{display:block;width:100%;margin-bottom:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11.5px;color:#000;}',
-            '#bubble-preset-picker-modal .bpp-pick-btn{display:block;width:100%;border:none;border-radius:999px;background:#000;color:#fff;font-size:11px;font-weight:600;padding:5px 0;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 12px rgba(0,0,0,.18);transition:transform .16s ease,opacity .16s ease;}',
-            '#bubble-preset-picker-modal .bpp-pick-btn:active{transform:scale(.94);opacity:.9;}'
-        ].join('');
-        document.head.appendChild(st);
-    }
+    // 宿主节点本身也可能被泄漏的气泡 CSS 命中，用行内样式锁死布局与显隐
+    host.style.cssText = 'position:fixed;inset:0;z-index:10060;display:none;pointer-events:none;margin:0;padding:0;border:0;background:transparent;';
+    const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
 
     const cardsHtml = presets.map((p, idx) => {
         const name = _bppEsc(p.name);
         const thumb = p.previewImg
-            ? '<img src="' + p.previewImg + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">'
+            ? '<img class="bpp-img" src="' + p.previewImg + '" alt="">'
             : '<div class="bpp-thumb-empty">暂无预览图</div>';
         return '<div class="bpp-card" data-idx="' + idx + '">'
-            + '<button type="button" class="bpp-thumb" data-name="' + name + '" data-has-img="' + (p.previewImg ? '1' : '0') + '" style="cursor:' + (p.previewImg ? 'zoom-in' : 'default') + ';">' + thumb + '</button>'
+            + '<div class="bpp-thumb" data-name="' + name + '" data-has-img="' + (p.previewImg ? '1' : '0') + '">' + thumb + '</div>'
             + '<div class="bpp-meta">'
             + '<div class="bpp-name">' + name + '</div>'
-            + '<button type="button" class="bpp-pick-btn" data-name="' + name + '">选择</button>'
+            + '<button type="button" class="bpp-eye" data-name="' + name + '" title="预览">👁</button>'
+            + '<button type="button" class="bpp-apply" data-name="' + name + '">应用</button>'
             + '</div></div>';
     }).join('');
 
-    ov.innerHTML = '<div class="bpp-head">'
-        + '<button type="button" id="bpp-picker-back" class="bpp-back">‹</button>'
-        + '<div class="bpp-title">选择预设</div>'
-        + '</div>'
-        + '<div class="bpp-grid">'
-        + cardsHtml
-        + '</div>';
-    ov.style.display = 'flex';
+    root.innerHTML = [
+        '<style>',
+        ':host{all:initial;}',
+        '.bpp-root{position:fixed;inset:0;z-index:10060;display:flex;flex-direction:column;background:radial-gradient(130% 70% at 50% 0%,#ffffff 0%,#fdfdfd 52%,#f6f6f6 100%);pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#000;}',
+        '.bpp-head{flex:none;display:flex;align-items:center;padding:56px 14px 12px;background:rgba(255,255,255,.78);border-bottom:.5px solid rgba(0,0,0,.08);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px) saturate(180%);}',
+        '.bpp-back{width:34px;height:34px;border:none;background:rgba(0,0,0,.05);border-radius:50%;font-size:22px;line-height:1;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 0 3px 0;}',
+        '.bpp-title{flex:1;text-align:center;font-size:16px;font-weight:600;color:#000;letter-spacing:.3px;margin-right:34px;}',
+        '.bpp-grid{flex:1;overflow-y:auto;padding:14px 10px calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:start;-webkit-overflow-scrolling:touch;}',
+        '.bpp-card{min-width:0;background:#fff;border:.5px solid rgba(0,0,0,.1);border-radius:14px;overflow:hidden;}',
+        '.bpp-thumb{position:relative;width:100%;padding-top:133.333%;overflow:hidden;background:linear-gradient(170deg,#fff 0%,#f4f4f4 100%);cursor:zoom-in;}',
+        '.bpp-thumb[data-has-img="0"]{cursor:default;}',
+        '.bpp-img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block;border:0;margin:0;}',
+        '.bpp-thumb-empty{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:rgba(0,0,0,.35);font-size:12px;}',
+        '.bpp-meta{display:flex;align-items:center;gap:6px;padding:7px 8px 9px;}',
+        '.bpp-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11.5px;color:#000;}',
+        '.bpp-eye,.bpp-apply{flex:none;border:1px solid rgba(0,0,0,.14);background:#fff;color:#000;font-size:11px;font-weight:600;line-height:1;padding:5px 10px;border-radius:999px;cursor:pointer;}',
+        '.bpp-eye{font-size:12px;padding:4px 8px;}',
+        '.bpp-apply:active{background:#000;color:#fff;}',
+        '</style>',
+        '<div class="bpp-root">',
+        '<div class="bpp-head">',
+        '<button type="button" class="bpp-back">‹</button>',
+        '<div class="bpp-title">选择预设</div>',
+        '</div>',
+        '<div class="bpp-grid">' + cardsHtml + '</div>',
+        '</div>'
+    ].join('');
 
-    ov.querySelector('#bpp-picker-back').addEventListener('click', () => { ov.style.display = 'none'; });
+    const close = () => { host.style.display = 'none'; };
+    root.querySelector('.bpp-back').addEventListener('click', close);
 
-    // 点图片 → 放大查看（没上传预览图的就保持空白占位，不弹窗）
-    ov.querySelectorAll('.bpp-thumb').forEach(btn => {
+    // 点图片（或眼睛）→ 放大查看；没上传预览图的保持占位不弹窗
+    root.querySelectorAll('.bpp-thumb').forEach(el => {
+        el.addEventListener('click', () => {
+            if (el.dataset.hasImg !== '1') return showToast('该预设还没有预览图，可在气泡库 ＋ → 管理聊天预设里上传');
+            openBubblePresetPreview(el.dataset.name);
+        });
+    });
+    root.querySelectorAll('.bpp-eye').forEach(btn => {
         btn.addEventListener('click', () => {
-            if (btn.dataset.hasImg !== '1') return showToast('该预设还没有预览图，可在气泡库 ＋ → 管理聊天预设里上传');
             openBubblePresetPreview(btn.dataset.name);
         });
     });
-    // 名字右边的「选择」→ 应用该预设
-    ov.querySelectorAll('.bpp-pick-btn').forEach(btn => {
+    // 「应用」→ 选中该预设
+    root.querySelectorAll('.bpp-apply').forEach(btn => {
         btn.addEventListener('click', () => {
-            ov.style.display = 'none';
+            close();
             applyPresetToCurrentChat(btn.dataset.name);
         });
     });
+
+    host.style.display = 'block';
 }
 
 // 管理聊天预设：全屏页面（所有预设 + 上传预览图 / 重命名 / 删除）
@@ -369,6 +388,16 @@ function _bpfsConfirm(text, onOk) {
     ov.style.display = 'flex';
 }
 
+/* 管理页图标按钮（svg 行内图标，页面更简洁） */
+const BPFS_ICON_BTN_CSS = 'width:28px;height:28px;flex:none;border:none;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:#444;';
+const BPFS_ICON_SVG_ATTR = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;"';
+const BPFS_ICONS = {
+    view: '<svg ' + BPFS_ICON_SVG_ATTR + '><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    upload: '<svg ' + BPFS_ICON_SVG_ATTR + '><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    rename: '<svg ' + BPFS_ICON_SVG_ATTR + '><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>',
+    del: '<svg ' + BPFS_ICON_SVG_ATTR + '><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
+};
+
 function _renderBpfsList() {
     const list = document.getElementById('bpfs-list');
     if (!list) return;
@@ -380,24 +409,14 @@ function _renderBpfsList() {
     }
     presets.forEach((p, idx) => {
         const card = document.createElement('div');
-        card.style.cssText = 'background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,0.05);';
-        card.innerHTML = '<div style="display:flex;align-items:center;margin-bottom:8px;">'
-            + '<div style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;font-weight:600;color:#111;">' + p.name + '</div>'
-            + '</div>'
-            + '<div class="bpfs-thumb" style="margin-bottom:10px;text-align:center;"></div>'
-            + '<div style="display:flex;gap:6px;flex-wrap:wrap;">'
-            + '<button type="button" class="bpfs-upload-btn mono-btn" style="padding:6px 10px;border-radius:8px;font-size:12px;">上传预览图</button>'
-            + '<button type="button" class="bpfs-view-btn mono-btn" style="padding:6px 10px;border-radius:8px;font-size:12px;">查看预览</button>'
-            + '<button type="button" class="bpfs-rename-btn mono-btn" style="padding:6px 10px;border-radius:8px;font-size:12px;">重命名</button>'
-            + '<button type="button" class="bpfs-del-btn mono-btn" style="padding:6px 10px;border-radius:8px;font-size:12px;color:#e53935;">删除</button>'
+        card.style.cssText = 'background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,0.05);';
+        card.innerHTML = '<div style="display:flex;align-items:center;gap:8px;">'
+            + '<div style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;font-weight:600;color:#111;">' + _bppEsc(p.name) + '</div>'
+            + '<button type="button" class="bpfs-view-btn" title="查看预览" style="' + BPFS_ICON_BTN_CSS + '">' + BPFS_ICONS.view + '</button>'
+            + '<button type="button" class="bpfs-upload-btn" title="上传预览图" style="' + BPFS_ICON_BTN_CSS + '">' + BPFS_ICONS.upload + '</button>'
+            + '<button type="button" class="bpfs-rename-btn" title="重命名" style="' + BPFS_ICON_BTN_CSS + '">' + BPFS_ICONS.rename + '</button>'
+            + '<button type="button" class="bpfs-del-btn" title="删除" style="' + BPFS_ICON_BTN_CSS + 'color:#e53935;background:rgba(229,57,53,0.08);">' + BPFS_ICONS.del + '</button>'
             + '</div>';
-        // 缩略图（管理页里限高展示，点「查看预览」看原尺寸）
-        const thumb = card.querySelector('.bpfs-thumb');
-        if (p.previewImg) {
-            thumb.innerHTML = '<img src="' + p.previewImg + '" alt="" style="max-width:100%;max-height:150px;width:auto;height:auto;border-radius:8px;">';
-        } else {
-            thumb.innerHTML = '<div style="color:#bbb;font-size:12px;padding:10px 0;">尚未上传预览图</div>';
-        }
         card.querySelector('.bpfs-upload-btn').addEventListener('click', () => {
             _bpfsTargetIdx = idx;
             document.getElementById('bpfs-file').click();

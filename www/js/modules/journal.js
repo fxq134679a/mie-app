@@ -823,7 +823,7 @@ function renderJournalList() {
         if (title) title.style.display = 'none';
         if (bindBtn) bindBtn.style.display = 'none';
         const fabElD = document.getElementById('journal-fab');
-        if (fabElD && !isMultiSelectMode) fabElD.style.display = 'block'; // 日记页才有手写/多选/合并
+        if (fabElD) fabElD.style.display = 'block'; // 日记页才有手写/多选/合并
         const odActionsD = document.getElementById('od-char-actions');
         if (odActionsD) odActionsD.style.display = 'flex'; // CSS 默认 display:none，这里要显式打开
         const switchBtnD = document.getElementById('journal-switch-char-btn');
@@ -873,7 +873,7 @@ function renderJournalList() {
     const odActions = document.getElementById('od-char-actions');
     if (odActions) odActions.style.display = 'none';
     const fabElA = document.getElementById('journal-fab');
-    if (fabElA && !isMultiSelectMode) fabElA.style.display = 'block'; // 日记 App 书架也可手写/多选/合并
+    if (fabElA) fabElA.style.display = 'block'; // 日记 App 书架也可手写/多选/合并
     if (placeholder) {
         placeholder.innerHTML = '<p>还没有日记哦~</p>';
     }

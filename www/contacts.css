@@ -2121,9 +2121,9 @@ textarea.mp-transparent-input {
    Friends 页 · 列表式布局（我的资料 + 推荐好友）
    ========================================================= */
 
-/* 页面背景：白 → 淡紫渐变 */
+/* 页面背景：纯白（与 Chats 等底部页面一致） */
 #contacts-screen {
-    background: linear-gradient(180deg, #ffffff 0%, #f6f2ff 100%);
+    background: #ffffff;
 }
 
 /* 隐藏旧版头像横排行 / 卡片堆 / 指示点（保留 DOM 与 JS，方便回退） */

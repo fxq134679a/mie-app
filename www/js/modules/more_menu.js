@@ -31,7 +31,8 @@ function initMoreMenu() {
         } else if (action === 'drawing-workshop') {
             switchScreen('drawing-workshop-screen');
         } else if (action === 'call-records') {
-            if (window.CallRecordsModule) window.CallRecordsModule.open();
+            if (window.CallMemo) window.CallMemo.open('all');
+            else if (window.CallRecordsModule) window.CallRecordsModule.open();
         } else if (action === 'bubble-library') {
             if (typeof openBubbleLibraryManager === 'function') openBubbleLibraryManager();
         } else if (action === 'chat-list-bg') {

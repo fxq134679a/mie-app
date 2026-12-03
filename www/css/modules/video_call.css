@@ -641,6 +641,34 @@
 .vc-log-text { color: var(--vc-modal-text); }
 .vc-log-visual { color: var(--vc-modal-text-sub); font-style: italic; }
 
+/* 守夜拾音：声音事件列表 */
+.vc-detail-sounds { margin-top: 10px; }
+.vc-sound-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 2px;
+    font-size: 13px;
+    color: var(--vc-modal-text);
+    border-bottom: 1px dashed rgba(0, 0, 0, 0.06);
+}
+.vc-sound-line:last-child { border-bottom: none; }
+.vc-sound-time {
+    font-variant-numeric: tabular-nums;
+    color: var(--vc-modal-text-sub);
+    font-size: 12px;
+    flex: none;
+}
+.vc-sound-name { flex: 1; }
+.vc-sound-play {
+    flex: none;
+    font-size: 11px;
+    color: var(--vc-modal-text-sub);
+}
+.vc-sound-line.has-clip { cursor: pointer; }
+.vc-sound-line.has-clip:hover .vc-sound-play { color: #e886ab; }
+.vc-sound-line.playing .vc-sound-name { color: #e886ab; animation: voicePlayingPulse 0.9s ease-in-out infinite; }
+
 /* =========================================
    Incoming Call Card (Uiverse · htwarriors108 odd-turtle-69 原版还原)
    原版 .card 190×254 黑色卡片 + 圆形头像框 + 左绿右红听筒。

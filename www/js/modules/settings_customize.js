@@ -1137,6 +1137,24 @@ function populateFontLibSelects() {
         journalLabel.style.fontFamily = getPresetFontFamily(name) || '';
     }
 
+    // 用户字体（通话记录里「我」说的话）：字体库预设名存 db.userFont
+    const userSel = document.getElementById('font-lib-user-select');
+    if (userSel) {
+        userSel.innerHTML = '<option value="">默认字体</option>' + presets.map(p =>
+            `<option value="${p.name.replace(/"/g, '&quot;')}">${p.name}</option>`).join('');
+        userSel.value = presets.some(p => p.name === db.userFont) ? db.userFont : '';
+        try { userSel.style.fontFamily = getPresetFontFamily(userSel.value) || ''; } catch (e) { /* 忽略 */ }
+        if (!userSel.dataset.bound) {
+            userSel.dataset.bound = '1';
+            userSel.addEventListener('change', async () => {
+                db.userFont = userSel.value || '';
+                try { userSel.style.fontFamily = getPresetFontFamily(db.userFont) || ''; } catch (e) { /* 忽略 */ }
+                await saveData();
+                showToast(db.userFont ? '用户字体已更新' : '用户字体已恢复默认');
+            });
+        }
+    }
+
     // 示例文字：跟随当前全局字体，URL 预设由 getPresetFontFamily 惰性注入 @font-face
     const previewBox = document.getElementById('font-lib-preview-box');
     if (previewBox) {
@@ -1318,8 +1336,13 @@ function renderCoupleWidgetStatus() {
             + '，可排的状态文案 ' + s.lines + ' 条。');
         if (!s.lines) out.push('这个角色还没写过状态栏，桌面只会显示名字和天数。');
     }
-    out.push(s.bridge ? ('原生桥：' + s.bridgeLabel)
-        : '原生桥：没检测到。浏览器里是正常的；iPhone 的 App 里说明这个包没实现 widgetWrite，桌面必然不会更新。');
+    if (s.bridge) {
+        out.push('原生桥：' + s.bridgeLabel);
+    } else if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
+        out.push('原生桥：App 里没检测到。这个 IPA 的原生插件没注册成功，需要用最新代码重新出包安装（设置里的桌面小组件/真灵动岛/震动都靠它）。');
+    } else {
+        out.push('原生桥：没检测到。浏览器里是正常的；iPhone 的 App 里说明这个包没实现 widgetWrite，桌面必然不会更新。');
+    }
     if (s.lastAt) {
         out.push((s.lastOk ? '最近一次同步成功' : '最近一次同步失败') + '：' + t(s.lastAt)
             + (s.lastVia ? '（' + s.lastVia + '）' : '') + (s.lastOk ? '' : ' ' + (s.lastError || '')));
@@ -1604,6 +1627,12 @@ function renderCustomizeForm() {
                         </div>
                         <div id="font-lib-journal-label" style="font-size:13px; color:#888; margin-right:4px;">默认字体</div>
                         <span class="kkt-arrow">›</span>
+                    </div>
+                    <div class="kkt-item" style="padding:10px 0; border-bottom:1px solid #f5f5f5;">
+                        <div class="kkt-item-content">
+                            <div class="kkt-item-title" style="font-size:14px;">用户字体</div>
+                        </div>
+                        <select id="font-lib-user-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:13px;text-align:right;color:#888;"><option value="">默认字体</option></select>
                     </div>
                     <div class="kkt-item" id="font-lib-note-btn" style="padding:10px 0; cursor:pointer;">
                         <div class="kkt-item-content">

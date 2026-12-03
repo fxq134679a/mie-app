@@ -175,7 +175,7 @@
     <link rel="stylesheet" href="css/modules/cot_settings.css">
     <link rel="stylesheet" href="css/modules/video_call.css?v=20261112c1">
     <link rel="stylesheet" href="css/modules/voice_call.css?v=20261108c">
-    <link rel="stylesheet" href="css/modules/call_records.css?v=20261025c">
+    <link rel="stylesheet" href="css/modules/call_records.css?v=20261204cr1">
     <link rel="stylesheet" href="css/modules/chat_stickers.css?v=20261117tr1">
     <link rel="stylesheet" href="css/modules/chat_stardust.css?v=20261026a">
     <link rel="stylesheet" href="css/modules/chat_fx.css?v=20261125fx2">
@@ -1169,7 +1169,7 @@
                                 <span class="kkt-arrow">›</span>
                             </div>
                         </div>
-                        <div class="kkt-item">
+                        <div class="kkt-item" id="vision-model-btn" style="cursor: pointer;">
                             <div class="kkt-item-icon">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                             </div>
@@ -1177,9 +1177,7 @@
                                 <div class="kkt-item-title">识图模型</div>
                             </div>
                             <div class="kkt-item-control">
-                                <select id="api-vision-model" style="border:none; background:transparent; text-align:right; direction: rtl; max-width: 180px; appearance: none; -webkit-appearance: none; padding-right: 15px; font-size: 14px;">
-                                    <option value="">不使用</option>
-                                </select>
+                                <div id="vision-model-label" style="font-size:14px; color:#888; max-width:180px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">不使用</div>
                                 <span class="kkt-arrow">›</span>
                             </div>
                         </div>
@@ -2635,8 +2633,8 @@
             <div class="title-container"><h1 class="title">通话记录</h1></div>
             <div class="placeholder"></div>
         </header>
-        <main class="content" style="padding: 12px;">
-            <div class="cr-list" id="cr-list"></div>
+        <main class="content" style="padding: 0;">
+            <div class="vc-history-list" id="cr-list"></div>
         </main>
     </div>
 
@@ -4073,12 +4071,20 @@
             </div>
         </div>
 
-        <!-- 语音通话：背景选择 -->
+        <!-- 语音通话：背景选择 + 实时通话开关 -->
         <div id="vc-voice-bg-modal" class="vc-type-modal">
             <div class="vc-type-sheet">
                 <div class="vc-type-header">
                     <span class="vc-type-title">通话背景</span>
                     <button class="vc-type-close" id="vc-voice-bg-close-btn">×</button>
+                </div>
+                <div class="vcv-realtime-row">
+                    <span class="vcv-realtime-title">实时通话</span>
+                    <button class="vcv-realtime-toggle" id="vcv-realtime-toggle" type="button"><span class="vcv-realtime-knob"></span></button>
+                </div>
+                <div class="vcv-realtime-row">
+                    <span class="vcv-realtime-title">通话录音</span>
+                    <button class="vcv-realtime-toggle" id="vcv-record-toggle" type="button"><span class="vcv-realtime-knob"></span></button>
                 </div>
                 <div class="vcv-bg-list" id="vc-voice-bg-list"></div>
             </div>
@@ -5123,7 +5129,7 @@
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261203sec1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261204sp1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -5191,7 +5197,7 @@
 <script src="assets/baobao-icons/icons.js?v=20261110a"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261115hb1"></script> <!-- 气泡库 -->
 <script src="js/contacts.js?v=20261129tipclean1"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261202ms4"></script> <!-- 聊天室HTML注入 -->
+<script src="js/modules/chat_room_html.js?v=20261204fp1"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261201sim6"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261120cm1"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261123af1"></script> <!-- 弹弹乐：拖拽头像 -->
@@ -5205,16 +5211,16 @@
 <script src="js/modules/my_profile_html.js?v=20261114gy1"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261117sh1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261112w5"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261203sb1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261204sp2"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/clawd_temperature.js?v=20261113b"></script> <!-- 角色专属温度（clawd 滑块） -->
 <script src="js/modules/notify.js?v=20261129classmerge1"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
 <script src="js/modules/mini_phone.js?v=20261125mp21"></script> <!-- 常驻小手机：悬浮球→点按展开手机框，框里是微信 App 真页面 -->
 <script src="js/modules/keep_alive.js?v=20261125ka1"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
 <script src="js/modules/settings_background.js?v=20261125bg1"></script> <!-- 设置App「后台与保活」折叠组 -->
-<script src="js/modules/settings_api.js?v=20261203sec1"></script> <!-- API 设置与预设 -->
+<script src="js/modules/settings_api.js?v=20261204sec3"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261130presets1"></script> <!-- 聊天预设 -->
-<script src="js/modules/settings_presets.js?v=20261203persona1"></script> <!-- 预设管理 -->
-<script src="js/modules/settings_customize.js?v=20261203snd3"></script> <!-- 个性化与外观设置 -->
+<script src="js/modules/settings_presets.js?v=20261204bpv1"></script> <!-- 预设管理 -->
+<script src="js/modules/settings_customize.js?v=20261204snd4"></script> <!-- 个性化与外观设置 -->
 <script src="js/modules/notification_skin.js?v=20261203snd1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
@@ -5227,7 +5233,7 @@
 <script src="js/modules/widgets.js"></script>   <!-- 桌面小组件设置 -->
 <script src="js/modules/widget_market.js?v=20261203mono9"></script> <!-- 小组件市场 -->
 <script src="js/modules/tutorial.js?v=20261113t2"></script>  <!-- 教程、更新日志、GitHub备份 -->
-<script src="js/modules/more_menu.js?v=20261202stp1"></script> <!-- 更多菜单与状态栏管理 -->
+<script src="js/modules/more_menu.js?v=20261204cm1"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261123gc1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261114fb1"></script> <!-- Friends 联系人页背景设置 -->
 <script src="js/modules/char_profile.js?v=20261203fix1"></script> <!-- 角色档案自动生成 -->
@@ -5273,8 +5279,9 @@
 <script src="weather/corvus/weather.js?v=20261120w1"></script> <!-- 真实天气读数：wttr.in 六态（corvus 仓库自带，未改动） -->
 <script src="js/modules/chat_weather.js?v=20261120st1"></script> <!-- 气象功能（A 模式）· 天气图层与设置 -->
 <script src="js/modules/sound_watch.js?v=20261025c"></script> <!-- 通话环境音识别 -->
-<script src="js/modules/call_records.js?v=20261025c"></script> <!-- 通话记录模块 -->
-<script src="js/modules/video_call.js?v=20261114ck2"></script> <!-- 视频通话模块 -->
+<script src="js/modules/call_records.js?v=20261204cr1"></script> <!-- 通话记录模块 -->
+<script src="js/modules/call_memo.js?v=20261204cm13"></script> <!-- 通话记录·语音备忘录页面（功能集入口） -->
+<script src="js/modules/video_call.js?v=20261204fp2"></script> <!-- 视频通话模块 -->
     <script type="module" src="js/modules/livliv_call.js?v=20261107b"></script> <!-- LivLiv 2.5D 通话形象 -->
 <script src="js/workshop_html.js?v=20261117ws2"></script> <!-- 绘图工坊HTML注入 -->
 <script src="js/modules/image-workshop/settings.js?v=20261117ws2"></script>
@@ -5285,7 +5292,7 @@
 <script src="js/workshop.js?v=20261117ws2"></script> <!-- 绘图工坊模块 -->
 <script src="js/modules/console.js?v=20261109b"></script> <!-- 控制台模块 -->
 <script src="js/modules/community.js?v=20261129tipclean1"></script> <!-- 社区模块 -->
-<script src="js/modules/function_panel_manager.js?v=20261129tipclean1"></script> <!-- 管理功能集 -->
+<script src="js/modules/function_panel_manager.js?v=20261204fp1"></script> <!-- 管理功能集 -->
 <script src="js/modules/sticker_manager.js?v=20261115hb1"></script> <!-- 表情包管理页 -->
 <script src="js/modules/engawa.js?v=20261112app1"></script> <!-- 檐廊 engawa MCP 模块 -->
 <script src="js/modules/st_unlock.js"></script> <!-- 酒馆解锁模块 -->
@@ -5334,7 +5341,7 @@
 <script src="pet/operit/pixel.js"></script> <!-- 捉宠：operit-clawd 像素雪碧图 -->
 <script src="js/modules/a_maple.js?v=20261120mc3"></script> <!-- A 模式：枫枝螃蟹（组件在 js/lib/maple-crab） -->
 <script src="js/modules/a_mode.js?v=20261129tipclean1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
-<script src="js/modules/c_mode.js?v=20261202mp1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/c_mode.js?v=20261204cm1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261109b"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/a_petx.js?v=20261129tipclean1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261127il1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->

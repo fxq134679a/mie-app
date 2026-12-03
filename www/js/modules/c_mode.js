@@ -113,9 +113,9 @@
         }
         let m;
         if ((m = raw.match(/\[system-display:([\s\S]+?)\]/))) return { who: 'sys', text: m[1].trim() };
-        // 事件类消息 → 系统通知样式（与 B / A 一致）
+        // 通话记录 → 不在聊天页显示（角色通过历史记录仍知道通话内容/时长；详情看通话记录页）
         if ((m = raw.match(/\[(视频|语音)通话记录[：:](.*?)[；;](.*?)[；;](.*?)\]/)))
-            return { who: 'sys', text: (m[1] === '视频' ? '视频通话结束 ' : '语音通话结束 ') + m[3] };
+            return { who: 'hide', text: '' };
         if ((m = raw.match(/\[(.*?)邀请(.*?)加入了群聊\]/)))
             return { who: 'sys', text: m[1] + '邀请' + m[2] + '加入了群聊' };
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
@@ -1732,7 +1732,7 @@
             }
         },
         workshop: { scr: 'drawing-workshop-screen', run: () => switchScreen('drawing-workshop-screen') },
-        calls: { scr: 'call-records-screen', run: () => window.CallRecordsModule.open() },
+        calls: { c: () => { if (window.CallMemo) window.CallMemo.open('all'); else if (window.CallRecordsModule) window.CallRecordsModule.open(); } },
         bubble: { modal: 'bubble-library-overlay', run: () => openBubbleLibraryManager() },
         friends: { c: () => setCTab('contacts') }
     };
@@ -2382,6 +2382,14 @@
 
             if (info.who === 'sys') {
                 html += '<div class="c-sys">' + esc(info.text) + '</div>';
+                return;
+            }
+
+            /* 触感空间：纯触摸消息（没附带文字）在聊天流中间显示一小行译文 */
+            if (info.touch && !info.text) {
+                html += '<div class="c-touchline"><i class="tl-ic">👆</i>' +
+                    '<span class="tl-txt">' + esc(info.touch.detail || '轻轻摸了摸你') + '</span>' +
+                    '<i class="tl-meta">' + info.touch.strokes + '笔 · ' + info.touch.span + 's</i></div>';
                 return;
             }
 

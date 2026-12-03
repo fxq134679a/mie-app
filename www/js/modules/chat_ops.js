@@ -644,7 +644,9 @@ function openCaptureResult(previewHTML) {
     requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('drawer-open')));
 }
 
+let captureInFlight = false;
 async function generateCapture() {
+    if (!isInMultiSelectMode || captureInFlight) return;
     // TA 视角：选中的几条按角色自己的目光重排（TA 的话在右边）再打印
     if (window.PovSnap && window.PovSnap.isPovMode()) {
         try {
@@ -685,12 +687,19 @@ async function generateCapture() {
     }
     const storeBtn = document.getElementById('pov-store-btn');
     if (storeBtn) storeBtn.style.display = 'none';
-    const h2c = (window.PovSnap && typeof window.PovSnap.ensureH2C === 'function')
-        ? await window.PovSnap.ensureH2C() : null;
 
-    if (selectedMessageIds.size === 0) return showToast('请至少选择一条消息');
+    captureInFlight = true;
+    try {
+        if (selectedMessageIds.size === 0) { showToast('请先勾选消息再生成截图'); return; }
+        // html2canvas 可能加载慢或失败：放在勾选校验之后，失败时给出提示而不是无响应
+        const h2c = (window.PovSnap && typeof window.PovSnap.ensureH2C === 'function')
+            ? await window.PovSnap.ensureH2C() : null;
+        if (!h2c && typeof html2canvas !== 'function') {
+            showToast('截图组件还没加载好，请稍后再试');
+            return;
+        }
 
-    showToast('正在生成截图，请稍候...', 3000);
+        showToast('正在生成截图，请稍候...', 3000);
 
     // 全屏预览页 + 抽屉先上滑，抽屉里显示生成中
     fillCaptureConvo();
@@ -780,12 +789,18 @@ async function generateCapture() {
         }
 
         exitChatMultiSelectMode();
-        
+
     } catch (error) {
         console.error('截图生成失败:', error);
         showToast('截图生成失败，请重试');
     } finally {
         document.body.removeChild(tempContainer);
+    }
+    } catch (outerError) {
+        console.error('长截图流程失败:', outerError);
+        showToast('截图生成失败，请重试');
+    } finally {
+        captureInFlight = false;
     }
 }
 
@@ -805,9 +820,11 @@ async function deleteSingleMessage(messageId) {
 }
 
 async function deleteSelectedChatMessages() {
-    if (selectedMessageIds.size === 0) return;
+    if (!isInMultiSelectMode) return;
+    if (selectedMessageIds.size === 0) { showToast('请先勾选要删除的消息'); return; }
     const deletedCount = selectedMessageIds.size;
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
+    if (!chat) { showToast('找不到当前聊天，无法删除'); return; }
     chat.history = chat.history.filter(m => !selectedMessageIds.has(m.id));
 
     if (currentChatType === 'private') {
@@ -1158,3 +1175,27 @@ function recalculateChatStatus(chat) {
         }
     }
 }
+
+/* =========================================================
+   多选栏按钮：document 级事件委托（兜底）
+   原实现把取消/删除/全选/长截图的直连绑定放在 setupChatRoom 末尾，
+   初始化只要中途报过一次错，这些绑定就全部丢失，按钮表现为“没有反应”。
+   委托不依赖初始化顺序，节点被重建后也依然有效。
+   ========================================================= */
+(function setupMultiSelectBarDelegation() {
+    if (window.__msBarDelegation) return;
+    window.__msBarDelegation = true;
+    document.addEventListener('click', (e) => {
+        const t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('#delete-selected-btn')) {
+            deleteSelectedChatMessages();
+        } else if (t.closest('#generate-capture-btn')) {
+            generateCapture();
+        } else if (t.closest('#select-all-msg-btn')) {
+            if (isInMultiSelectMode) toggleSelectAllMessages();
+        } else if (t.closest('#cancel-multi-select-btn')) {
+            if (isInMultiSelectMode) exitChatMultiSelectMode();
+        }
+    });
+})();

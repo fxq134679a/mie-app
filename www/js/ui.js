@@ -5543,6 +5543,17 @@ function applyJournalFont(charId) {
         : '';
 }
 
+/* 状态栏圆点颜色：聊天顶栏状态文字左边的小点（.online-indicator）。
+   db.statusDotColor 按角色存色值，空 = 默认绿色（base.css 的 --online-status-color） */
+function applyStatusDotColor(charId) {
+    const screen = document.getElementById('chat-room-screen');
+    if (!screen) return;
+    const c = (typeof db !== 'undefined' && db && Array.isArray(db.characters)) ? db.characters.find(x => x.id === charId) : null;
+    const color = (c && c.statusDotColor) ? String(c.statusDotColor) : '';
+    if (color) screen.style.setProperty('--online-status-color', color);
+    else screen.style.removeProperty('--online-status-color');
+}
+
 const GLOBAL_FONT_FALLBACK = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif";
 
 function applyGlobalFont(fontValue, isCustom = false) {

@@ -778,10 +778,8 @@ function setupChatRoom() {
         });
     }
 
-    document.getElementById('cancel-multi-select-btn').addEventListener('click', exitChatMultiSelectMode);
-    document.getElementById('delete-selected-btn').addEventListener('click', deleteSelectedChatMessages);
-    document.getElementById('select-all-msg-btn').addEventListener('click', toggleSelectAllMessages);
-    document.getElementById('generate-capture-btn').addEventListener('click', generateCapture);
+    /* 多选栏四个按钮已改为 chat_ops.js 里的 document 级事件委托：
+       不依赖本函数执行成功与否（一旦 setup 中途报错，这里的直连绑定会全部丢失，表现为按钮“没有反应”） */
     document.getElementById('close-capture-modal-btn').addEventListener('click', () => {
         const m = document.getElementById('capture-result-modal');
         m.classList.remove('visible', 'drawer-open');
@@ -818,6 +816,7 @@ function openChatRoom(chatId, type) {
     if (type === 'private') {
         subtitle.style.display = (chat.showStatus !== false) ? 'flex' : 'none';
         chatRoomStatusText.textContent = chat.status || '在线';
+        if (typeof applyStatusDotColor === 'function') applyStatusDotColor(chat.id);
     } else {
         subtitle.style.display = 'none';
     }

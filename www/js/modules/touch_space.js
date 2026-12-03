@@ -101,7 +101,9 @@
     }
 
     /* ---- 悬浮层 ---- */
-    /* 触摸层挂到当前模式的聊天页里：C = 微信页，A = Claude 风外壳，B = 原生聊天页 */
+    /* 触摸层挂到当前模式的聊天页里：C = 微信页，A = Claude 风外壳，B = 原生聊天页。
+       与原版 touch-space 一致：透明画布盖在聊天页上直接摸，顶上一排按钮（效果 / 区域 / 实时 / 确认 / 关闭）。
+       确认后这批触摸放进输入栏上方的待发送徽章（👆 N），随下一条消息一起发，纯触摸也能单独发。 */
     function hostEl() {
         const body = document.body;
         if (body.classList.contains('c-mode')) return document.getElementById('c-cv');
@@ -150,6 +152,15 @@
         const layer = ensureLayer();
         if (!layer) return;
         layerEl.style.display = 'block';
+        /* 宿主可能是可滚动容器（如 .phone-screen）：inset:0 会锚到滚动内容顶部导致层滚出可视区，
+           打开时动态锚定到当前可视区域 */
+        const page = layerEl.parentElement;
+        if (page) {
+            layerEl.style.top = (page.scrollTop || 0) + 'px';
+            layerEl.style.height = page.clientHeight + 'px';
+            layerEl.style.left = (page.scrollLeft || 0) + 'px';
+            layerEl.style.width = page.clientWidth + 'px';
+        }
         const c = cfg();
         /* 发送模式（pause）变了必须重建触摸面——包括绕过 UI 直接改配置的情况 */
         if (surface && surface.__rt !== c.realtime) { surface.destroy(); surface = null; }
@@ -205,14 +216,25 @@
                 if (surface) surface.destroy(), surface = null;   // pause 模式变了，重建触摸面
             }
             else if (k === 'ok') {
-                /* 确认：这批触摸放进待发送徽章（原版交互），之后可直接按发送键发出（纯触摸也可） */
+                /* 原版交互：确认 → 这批触摸放进待发送徽章（👆 N），随下一条消息一起发；
+                   什么都不打、直接按发送键也能只发触摸。生成中则排队，回复完自动补发。 */
                 const s = surface ? surface.flush() : null;
                 const all = s ? (pendingText ? pendingText + '\n\n' + s : s) : pendingText;
                 pendingText = all || null;
                 updateBadge();
-                console.log('[TS] ok: strokes=' + (surface ? surface.count() : 0) + ' pending=' + (all ? all.length : 0));
-                if (!all && typeof showToast === 'function') showToast('还没有记录到触摸');
-                else close();
+                if (!all) {
+                    if (typeof showToast === 'function') showToast('还没有记录到触摸');
+                } else if (generating()) {
+                    waiting.push(all);
+                    pendingText = null;
+                    updateBadge();
+                    startPoll();
+                    if (typeof showToast === 'function') showToast('对方回复中，触摸会在回复后发出');
+                    close();
+                } else {
+                    close();
+                }
+                return;
             }
             else if (k === 'close') { close(); return; }
             save(c);

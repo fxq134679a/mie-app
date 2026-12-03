@@ -524,6 +524,11 @@ function pickRandomStatusPreset(char) {
     }
     const preset = pool[Math.floor(Math.random() * pool.length)];
     sp.activePresetId = preset.id;
+    // 同步写回角色设置里的「选择预设」，让设置页能看出本轮随机到的是哪条预设
+    sp.presetId = preset.id;
+    if (typeof window !== 'undefined' && typeof window.syncStatusPresetSelectUI === 'function') {
+        window.syncStatusPresetSelectUI(char);
+    }
     return preset;
 }
 
@@ -542,6 +547,7 @@ function getStatusConfig(char) {
     if (!preset) {
         preset = list[Math.floor(Math.random() * list.length)];
         sp.activePresetId = preset.id;
+        sp.presetId = preset.id;
     }
     return {
         promptSuffix: preset.promptSuffix || own.promptSuffix,

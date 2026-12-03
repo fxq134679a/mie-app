@@ -295,6 +295,73 @@ function setupHeartbeatTimeline() {
     }
 }
 
+/* ===== 识图模型：按钮弹窗选择，拉取后按关键词自动提取可识图的模型 ===== */
+/* /v1/models 接口不会标注视觉能力，这里用模型名关键词做启发式判断 */
+function isVisionModelName(id) {
+    const s = String(id || '').toLowerCase();
+    if (/(vision|-vl\b|vl-|qvq|-4v\b|4v-|omni)/.test(s)) return true;
+    if (/(gpt-4o|gpt-4\.1|chatgpt-4o|gpt-4-turbo|^o3|^o4)/.test(s)) return true;
+    if (/claude-(3|sonnet|opus|haiku)/.test(s)) return true;
+    if (/gemini/.test(s)) return true;
+    if (/(grok.*(vision|-4)|pixtral|step-1v|step-1o|yi-vision|kimi-latest|llama.*(vision|90b|11b))/.test(s)) return true;
+    return false;
+}
+function updateVisionLabel() {
+    const el = document.getElementById('vision-model-label');
+    if (el) el.textContent = (db.apiSettings && db.apiSettings.visionModel) || '不使用';
+}
+function openVisionModelPicker() {
+    let modal = document.getElementById('vision-model-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'vision-model-modal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-window" style="max-width:330px;width:86%;max-height:72vh;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;flex:none;">
+                    <h3 style="margin:0;font-size:15px;">选择识图模型</h3>
+                    <button type="button" class="icon-btn-simple" id="vision-model-close">✕</button>
+                </div>
+                <div id="vision-model-hint" style="padding:0 16px 8px;font-size:12px;color:#999;flex:none;"></div>
+                <div id="vision-model-rows" style="overflow-y:auto;padding:0 10px 12px;flex:1;min-height:0;-webkit-overflow-scrolling:touch;"></div>
+            </div>`;
+        document.body.appendChild(modal);
+        const st = document.createElement('style');
+        st.textContent = '.vision-model-row:hover{background:#f5f5f7 !important;}.vision-model-row:active{background:#eceff3 !important;}';
+        document.head.appendChild(st);
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('visible'); });
+        document.getElementById('vision-model-close').addEventListener('click', () => modal.classList.remove('visible'));
+    }
+    const all = (db.apiSettings && Array.isArray(db.apiSettings.lastModels)) ? db.apiSettings.lastModels : [];
+    const saved = (db.apiSettings && db.apiSettings.visionModel) || '';
+    const hits = all.filter(isVisionModelName);
+    const list = hits.length ? hits : all;
+    const hint = document.getElementById('vision-model-hint');
+    if (hint) hint.textContent = hits.length
+        ? `已从拉取的模型里自动提取 ${hits.length} 个可识图的模型`
+        : (all.length ? '没认出明确的视觉模型，先列出全部模型可选' : '还没拉取过模型列表，请先点上面的「拉取」');
+    const rows = document.getElementById('vision-model-rows');
+    if (rows) {
+        const rowHtml = (val, text) => `
+            <div class="vision-model-row" data-v="${String(val).replace(/"/g, '&quot;')}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 10px;border-radius:10px;cursor:pointer;font-size:14px;color:#222;${val === saved ? 'background:#eef4ff;' : ''}">
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${String(text).replace(/</g, '&lt;')}</span>
+                <span class="vm-ck" style="flex:none;color:#3478f6;font-weight:700;${val === saved ? 'visibility:visible;' : 'visibility:hidden;'}">✓</span>
+            </div>`;
+        rows.innerHTML = rowHtml('', '不使用') + list.map(m => rowHtml(m, m)).join('');
+        rows.querySelectorAll('.vision-model-row').forEach(r => {
+            r.addEventListener('click', async () => {
+                db.apiSettings = db.apiSettings || {};
+                db.apiSettings.visionModel = r.dataset.v || '';
+                await saveData();
+                updateVisionLabel();
+                modal.classList.remove('visible');
+                showToast(r.dataset.v ? '识图模型：' + r.dataset.v : '识图模型已关闭');
+            });
+        });
+    }
+    modal.classList.add('visible');
+}
+
 function setupApiSettingsApp() {
     const e = document.getElementById('api-form'), t = document.getElementById('fetch-models-btn'),
         a = document.getElementById('api-model'), n = document.getElementById('api-provider'),
@@ -305,6 +372,10 @@ function setupApiSettingsApp() {
             gemini: 'https://generativelanguage.googleapis.com'
         };
     db.apiSettings && (n.value = db.apiSettings.provider || 'newapi', r.value = db.apiSettings.url || '', s.value = db.apiSettings.key || '', db.apiSettings.model && (a.innerHTML = `<option value="${db.apiSettings.model}">${db.apiSettings.model}</option>`));
+    // 识图模型：按钮 + 弹窗选择，行末标签显示当前选择
+    const visionBtn = document.getElementById('vision-model-btn');
+    if (visionBtn) visionBtn.addEventListener('click', openVisionModelPicker);
+    updateVisionLabel();
     if (db.apiSettings && typeof db.apiSettings.streamEnabled !== 'undefined') { document.getElementById('stream-switch').checked = db.apiSettings.streamEnabled; } else { document.getElementById('stream-switch').checked = true; }
     
     const keepAliveSwitch = document.getElementById('keep-alive-switch');
@@ -413,6 +484,7 @@ function setupApiSettingsApp() {
             const currentVal = modelSelect.value;
             
             modelSelect.innerHTML = '';
+            // 识图模型不再用下拉：拉取后把完整模型列表存库，弹窗里自动提取可识图的模型
             if (models.length > 0) {
                 models.forEach(m => {
                     const opt = document.createElement('option');
@@ -420,13 +492,18 @@ function setupApiSettingsApp() {
                     opt.textContent = m;
                     modelSelect.appendChild(opt);
                 });
-                
+
                 if (models.includes(currentVal)) {
                     modelSelect.value = currentVal;
                 } else if (db.apiSettings && db.apiSettings.model && models.includes(db.apiSettings.model)) {
                     modelSelect.value = db.apiSettings.model;
                 }
-                
+
+                // 存下完整模型列表供识图模型弹窗筛选
+                db.apiSettings = db.apiSettings || {};
+                db.apiSettings.lastModels = models;
+                try { await saveData(); } catch (e2) { /* 忽略 */ }
+
                 if (showToastFlag) showToast('模型列表拉取成功！');
             } else {
                 modelSelect.innerHTML = '<option value="">未找到任何模型</option>';
@@ -465,6 +542,7 @@ function setupApiSettingsApp() {
             url: r.value,
             key: s.value,
             model: a.value,
+            visionModel: (db.apiSettings && db.apiSettings.visionModel) || '',
             streamEnabled: document.getElementById('stream-switch').checked,
             keepAliveEnabled: document.getElementById('keep-alive-switch') ? document.getElementById('keep-alive-switch').checked : false,
             temperatureEnabled: document.getElementById('temperature-enabled-switch').checked,

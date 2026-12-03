@@ -44,6 +44,10 @@ jobs:
       - name: 同步网页资源到 iOS 工程
         run: npx cap sync ios
 
+      - name: 登记工程内自定义插件（cap sync 只认 npm 插件，会抹掉本地插件类）
+        run: |
+          node -e "const fs=require('fs');const f='ios/App/App/capacitor.config.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));const need=['CoupleWidgetPlugin','CrabIslandPlugin','HaimianBridgePlugin','TouchBridgePlugin','OctoSpeechPlugin'];j.packageClassList=[...new Set([...(j.packageClassList||[]),...need])];fs.writeFileSync(f,JSON.stringify(j,null,'\t'));console.log(fs.readFileSync(f,'utf8'));"
+
       - name: 校验原生配置（缺了就报错，别糊过去）
         run: |
           set -e
