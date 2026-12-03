@@ -962,6 +962,8 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
 
 function resolveAuxiliaryApiConfig(featureKey, fallbackConfig = null) {
     const primaryConfig = fallbackConfig || (db.apiSettings || {});
+    // 副 API 现在只服务微信底部的「总结」（journal），其他功能一律走主 API
+    if (featureKey !== 'journal') return primaryConfig;
     const secondary = db.apiSettings && db.apiSettings.secondary;
     const shouldUseSecondary = secondary
         && secondary.enabled

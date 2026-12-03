@@ -333,6 +333,16 @@ function setupCustomizeApp() {
             await saveData();
             showToast('全局样式已应用');
         }
+
+        // 重置按钮的直绑在 chat_list_bg 的设置页里，从美化 APP 打开时没人绑 → 委托兜底
+        if (target.matches('#global-css-reset-btn')) {
+            const textarea = document.getElementById('global-beautification-css');
+            if (textarea) textarea.value = '';
+            db.globalCss = '';
+            applyGlobalCss('');
+            await saveData();
+            showToast('全局样式已重置');
+        }
         
         if (target.matches('#global-css-apply-btn')) {
             const select = document.getElementById('global-css-preset-select');
@@ -900,8 +910,8 @@ function setupCustomizeApp() {
         if (e.target.id === 'global-send-sound-upload' || e.target.id === 'global-receive-sound-upload') {
             const file = e.target.files[0];
             if (!file) return;
-            if (file.size > 2 * 1024 * 1024) {
-                showToast('文件过大，请限制在 2MB 以内');
+            if (file.size > 10 * 1024 * 1024) {
+                showToast('文件过大，请限制在 10MB 以内');
                 e.target.value = null;
                 return;
             }
@@ -946,7 +956,7 @@ function csSoundRow(char, kind, label) {
         <div class="cs-row-ctrl">
             <input type="text" class="cs-url" data-cid="${csEsc(char.id)}" data-kind="${kind}"
                 value="${isFile ? '' : csEsc(value)}" placeholder="${isFile ? '留空即沿用已上传音频' : '粘贴音频链接（mp3 / ogg / wav）'}">
-            <button type="button" class="cs-btn cs-pick" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="上传音频">📂</button>
+            <button type="button" class="cs-btn cs-pick" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="上传音频"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
             <button type="button" class="cs-btn cs-test" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="试听">▶</button>
             <button type="button" class="cs-btn cs-clear" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="清空">✕</button>
         </div>
@@ -1006,7 +1016,7 @@ function csCurrentSound(charId, kind) {
             const pending = t._csPending;
             t.value = null;
             if (!file || !pending) return;
-            if (file.size > 2 * 1024 * 1024) return showToast('文件过大，请限制在 2MB 以内');
+            if (file.size > 10 * 1024 * 1024) return showToast('文件过大，请限制在 10MB 以内');
             const char = findCharForSound(pending.cid);
             if (!char) return;
             const reader = new FileReader();
@@ -1510,17 +1520,6 @@ function renderCustomizeForm() {
         </div>`;
         })() : ''}
 
-        <!-- 字体大小 -->
-        <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding: 15px;">
-            <div style="display: flex; align-items: center; margin-bottom: 10px;">
-                <div class="kkt-item-content" style="flex:1;">
-                    <div class="kkt-item-title">全局字体大小</div>
-                </div>
-                <span id="font-size-value" style="color: var(--primary-color); font-weight: bold; font-size: 16px;">${(db.fontSizeScale || 1.0).toFixed(1)}x</span>
-            </div>
-            <input type="range" id="font-size-slider" min="0.8" max="1.5" step="0.1" value="${db.fontSizeScale || 1.0}" style="width: 100%; accent-color: var(--primary-color); margin-top: 4px;">
-        </div>
-
         <!-- 通知栏美化 -->
         <div class="collapsible-section" id="notif-css-section">
             <div class="collapsible-header">
@@ -1589,6 +1588,15 @@ function renderCustomizeForm() {
                             <div class="kkt-item-title" style="font-size:14px;">全局字体</div>
                         </div>
                         <select id="font-lib-global-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:13px;text-align:right;color:#888;"><option value="">默认字体</option></select>
+                    </div>
+                    <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding:10px 0; border-bottom:1px solid #f5f5f5;">
+                        <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                            <div class="kkt-item-content" style="flex:1;">
+                                <div class="kkt-item-title" style="font-size:14px;">全局字体大小</div>
+                            </div>
+                            <span id="font-size-value" style="color: #888; font-size: 13px;">${(db.fontSizeScale || 1.0).toFixed(1)}x</span>
+                        </div>
+                        <input type="range" id="font-size-slider" min="0.8" max="1.5" step="0.1" value="${db.fontSizeScale || 1.0}" style="width: 100%; accent-color: var(--primary-color); margin-top: 4px;">
                     </div>
                     <div class="kkt-item" id="font-lib-journal-btn" style="padding:10px 0; border-bottom:1px solid #f5f5f5; cursor:pointer;">
                         <div class="kkt-item-content">
@@ -1904,8 +1912,8 @@ function renderCustomizeForm() {
                     <label style="font-weight: bold; font-size: 13px; color: #333;">触发回复提示音</label>
                     <div style="display: flex; gap: 8px; margin-top: 5px;">
                         <input type="url" id="global-send-sound-url" placeholder="音频URL" value="${db.globalSendSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: 13px;">
-                        <input type="file" id="global-send-sound-upload" accept="audio/*" style="display: none;">
-                        <label for="global-send-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer;">📂</label>
+                        <input type="file" id="global-send-sound-upload" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
+                        <label for="global-send-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></label>
                         <button type="button" id="test-send-sound-btn" class="btn btn-primary btn-small" style="margin: 0;">▶</button>
                         <button type="button" id="reset-send-sound-btn" class="btn btn-danger btn-small" style="margin: 0;">×</button>
                     </div>
@@ -1914,8 +1922,8 @@ function renderCustomizeForm() {
                     <label style="font-weight: bold; font-size: 13px; color: #333;">消息通知声音</label>
                     <div style="display: flex; gap: 8px; margin-top: 5px;">
                         <input type="url" id="global-receive-sound-url" placeholder="音频URL" value="${db.globalReceiveSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: 13px;">
-                        <input type="file" id="global-receive-sound-upload" accept="audio/*" style="display: none;">
-                        <label for="global-receive-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer;">📂</label>
+                        <input type="file" id="global-receive-sound-upload" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
+                        <label for="global-receive-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></label>
                         <button type="button" id="test-receive-sound-btn" class="btn btn-primary btn-small" style="margin: 0;">▶</button>
                         <button type="button" id="reset-receive-sound-btn" class="btn btn-danger btn-small" style="margin: 0;">×</button>
                     </div>
@@ -1934,10 +1942,10 @@ function renderCustomizeForm() {
                     <div style="font-weight: bold; font-size: 13px; color: #333;">角色专属提示音</div>
                     <p style="font-size: 11px; color: #999; margin: 5px 0 4px;">打开某个角色的开关后，TA 触发回复与发来消息时改用下面两条音，不再走全局；改完即时保存。</p>
                     <div id="char-sound-list"></div>
-                    <input type="file" id="char-snd-file" accept="audio/*" style="display: none;">
+                    <input type="file" id="char-snd-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
                 </div>
 
-                <div style="background:#f9f9f9; padding:10px; border-radius:8px; margin-top:15px; border: 1px solid #f0f0f0;">
+                <div class="sound-preset-box" style="padding:10px; border-radius:12px; margin-top:15px;">
                     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
                         <label for="sound-preset-select" style="width:auto;color:#666;font-size:13px;">预设库</label>
                         <select id="sound-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:13px; background: transparent;"><option value="">— 选择 —</option></select>

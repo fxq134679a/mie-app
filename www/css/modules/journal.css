@@ -1275,13 +1275,9 @@ body.dark-mode .ode-mon { color: #8a98a2; }
     margin: 0;
     max-height: 76vh;
     overflow-y: auto;
-    transition:
-        left .4s cubic-bezier(.32, .9, .34, 1),
-        top .4s cubic-bezier(.32, .9, .34, 1),
-        width .4s cubic-bezier(.32, .9, .34, 1),
-        height .4s cubic-bezier(.32, .9, .34, 1),
-        opacity .3s ease;
-    will-change: left, top, width, height;
+    will-change: transform;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
 }
 
 /* =========================================================
@@ -1660,4 +1656,108 @@ body.dark-mode .od-entry-edit { background: rgba(70, 78, 90, 0.9); color: #c7ced
 #manual-journal-modal .modal-window .btn-primary:active,
 #generate-journal-modal .modal-window .btn-primary:active {
     background-color: #e8e8ed;
+}
+
+/* ============ 右下角悬浮加号（FAB）+ 向上弹出的液态玻璃菜单 ============ */
+#memory-journal-screen .journal-fab {
+    position: absolute;
+    right: 18px;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    z-index: 90;
+}
+
+#memory-journal-screen .journal-fab #journal-fab-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 30px;
+    font-weight: 300;
+    line-height: 1;
+    color: #1c1c1e;
+    background: rgba(255, 255, 255, .92);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .98);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .16), inset 0 1px 0 #fff;
+}
+
+#memory-journal-screen .journal-fab #journal-fab-btn:active {
+    transform: scale(.92);
+}
+
+.journal-fab-menu {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    right: 0;
+    min-width: 170px;
+    background-color: rgba(255, 255, 255, .86);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, .98), rgba(255, 255, 255, .74));
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .98);
+    border-radius: 20px;
+    box-shadow:
+        0 18px 44px rgba(0, 0, 0, .16),
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        inset 0 -1px 0 rgba(255, 255, 255, .5);
+    overflow: hidden;
+    animation: jfMenuIn .18s ease-out;
+}
+
+@keyframes jfMenuIn {
+    from { opacity: 0; transform: translateY(8px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.journal-fab-menu .menu-item {
+    padding: 13px 18px;
+    color: #1c1c1e;
+    font-weight: 600;
+    font-size: 14px;
+    border-bottom: 1px solid rgba(60, 60, 67, .10);
+    transition: background-color .18s ease;
+    cursor: pointer;
+}
+
+.journal-fab-menu .menu-item:last-child { border-bottom: none; }
+
+.journal-fab-menu .menu-item:active {
+    background-color: rgba(0, 0, 0, .055);
+}
+
+/* ============ 总结三弹窗：直接显示，去掉从下往上的滑入动画 ============ */
+#manual-journal-modal,
+#manual-journal-modal .modal-window,
+#generate-journal-modal,
+#generate-journal-modal .modal-window,
+#journal-style-selection-modal,
+#journal-style-selection-modal .modal-window {
+    animation: none !important;
+}
+
+/* ============ 手动添加总结弹窗：白色液态玻璃 ============ */
+#manual-journal-modal .modal-window {
+    background-color: rgba(255, 255, 255, .94);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, .98), rgba(255, 255, 255, .88));
+    -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    border: 1px solid rgba(255, 255, 255, .98);
+    border-radius: 26px;
+    box-shadow:
+        0 24px 60px rgba(0, 0, 0, .18),
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        inset 0 -1px 0 rgba(255, 255, 255, .5);
+}
+
+/* 日期框超出弹窗的修复：全局字体放大时日期输入框会被自身内容撑开，这里钳住 */
+#manual-journal-modal .modal-window input[type="date"] {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    display: block;
+    font-size: 14px;
 }

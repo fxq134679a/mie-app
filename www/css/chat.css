@@ -164,7 +164,9 @@
     height: 400px;
     opacity: 0;
     margin: 0;
-    pointer-events: auto;
+    /* 400x400 的透明层不能截胡点击：真实设备上压住标题/列表，
+       命中检测也不稳；导航交给 h1.title[data-target] 委托（与 Friends 一致） */
+    pointer-events: none;
     z-index: 10;
     cursor: pointer;
 }

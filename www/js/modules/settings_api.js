@@ -488,17 +488,8 @@ function setupApiSettingsApp() {
 }
 
 function getDefaultSecondaryApiRoutes() {
-    return {
-        callReply: false,
-        callSummary: false,
-        journal: false,
-        peek: false,
-        shop: false,
-        batteryReminder: false,
-        twitter: false,
-        charProfile: false,
-        instagram: false
-    };
+    // 副 API 现在只服务微信底部的「总结」（journal），其余功能不再走副 API
+    return { journal: false };
 }
 
 function readSecondaryApiSettings() {
@@ -561,6 +552,48 @@ function setupSecondaryApiSettings() {
         panel.style.display = enabledEl.checked ? 'block' : 'none';
     };
     updatePanelState();
+
+    // 应用 API 预设：把保存过的预设一键填进副 API 的服务商/地址/密钥/模型
+    const presetSel = document.getElementById('secondary-api-preset-select');
+    const applyBtn = document.getElementById('secondary-apply-preset-btn');
+    const populateSecondaryPresetSelect = () => {
+        if (!presetSel) return;
+        presetSel.innerHTML = '<option value="">— 选择预设 —</option>';
+        _getApiPresets().forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name;
+            presetSel.appendChild(opt);
+        });
+    };
+    populateSecondaryPresetSelect();
+    window.addEventListener('api-presets-updated', populateSecondaryPresetSelect);
+    if (applyBtn && !applyBtn.dataset.listenerBound) {
+        applyBtn.dataset.listenerBound = 'true';
+        applyBtn.addEventListener('click', () => {
+            const preset = _getApiPresets().find(p => p.id === presetSel.value);
+            if (!preset || !preset.data) return showToast('请先选择一个 API 预设！');
+            const d = preset.data;
+            if (d.provider && [...providerEl.options].some(o => o.value === d.provider)) {
+                providerEl.value = d.provider;
+            } else {
+                providerEl.value = 'newapi';
+            }
+            urlEl.value = d.apiUrl || '';
+            keyEl.value = d.apiKey || '';
+            if (d.model) {
+                modelEl.innerHTML = '';
+                const opt = document.createElement('option');
+                opt.value = d.model;
+                opt.textContent = d.model;
+                modelEl.appendChild(opt);
+                modelEl.value = d.model;
+            } else {
+                modelEl.innerHTML = '<option value="">请重新拉取模型</option>';
+            }
+            showToast('已应用预设「' + preset.name + '」');
+        });
+    }
 
     if (enabledEl.dataset.listenerBound === 'true') return;
     enabledEl.dataset.listenerBound = 'true';

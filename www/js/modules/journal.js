@@ -2,6 +2,16 @@
 
 let generatingChatId = null;
 
+/* ---- 数据分家：总结（memoryJournals）和日记（roleDiaries）是两个独立功能 ----
+   · 总结：客观总结聊天内容，每轮生成、会被角色读取注入上下文 → chat.memoryJournals
+   · 日记：角色以自己的口吻写给用户看的，不进入 AI 上下文 → chat.roleDiaries
+   书架/月份视图/日记 App 一律走 roleDiaries；总结列表页走 memoryJournals。 */
+function odDiaryStore(chat) {
+    if (!chat) return [];
+    if (!Array.isArray(chat.roleDiaries)) chat.roleDiaries = [];
+    return chat.roleDiaries;
+}
+
 /* ---- 总结进度：已总结的条数 / 下一条该从哪开始 ----
    日记的 range 是 1-based 且含端点（slice(start-1, end) 取的是第 start..end 条）。
    手写日记 range={0,0} 不算进度。范围有空洞时从空洞起点接着写，不跳过没总结的部分。 */
@@ -50,24 +60,29 @@ function setupMemoryJournalScreen() {
     const mergeBtn = document.getElementById('journal-merge-btn');
     const selectCountSpan = document.getElementById('journal-select-count');
 
+    // 右下角悬浮加号 + 玻璃菜单
+    const journalFab = document.getElementById('journal-fab');
+    const journalFabBtn = document.getElementById('journal-fab-btn');
+    const journalFabMenu = document.getElementById('journal-fab-menu');
+
     // --- 手写日记（手动添加） ---
-    const manualAddBtn = document.getElementById('journal-manual-add-btn');
     const manualJournalModal = document.getElementById('manual-journal-modal');
     const manualJournalForm = document.getElementById('manual-journal-form');
 
     function padManual(n) { return String(n).padStart(2, '0'); }
 
-    if (manualAddBtn && manualJournalModal && manualJournalForm) {
-        manualAddBtn.addEventListener('click', () => {
-            manualJournalForm.reset();
-            const dateInput = document.getElementById('manual-journal-date');
-            if (dateInput) {
-                const now = new Date();
-                dateInput.value = `${now.getFullYear()}-${padManual(now.getMonth() + 1)}-${padManual(now.getDate())}`;
-            }
-            manualJournalModal.classList.add('visible');
-        });
+    function openManualJournalModal() {
+        if (!manualJournalModal || !manualJournalForm) return;
+        manualJournalForm.reset();
+        const dateInput = document.getElementById('manual-journal-date');
+        if (dateInput) {
+            const now = new Date();
+            dateInput.value = `${now.getFullYear()}-${padManual(now.getMonth() + 1)}-${padManual(now.getDate())}`;
+        }
+        manualJournalModal.classList.add('visible');
+    }
 
+    if (manualJournalModal && manualJournalForm) {
         // 点遮罩关闭
         manualJournalModal.addEventListener('click', (e) => {
             if (e.target === manualJournalModal) manualJournalModal.classList.remove('visible');
@@ -88,10 +103,10 @@ function setupMemoryJournalScreen() {
             const dateVal = document.getElementById('manual-journal-date').value;
             const createdAt = dateVal ? new Date(`${dateVal}T12:00:00`).getTime() : Date.now();
 
-            if (!chat.memoryJournals) {
-                chat.memoryJournals = [];
+            if (!chat.roleDiaries) {
+                chat.roleDiaries = [];
             }
-            chat.memoryJournals.push({
+            chat.roleDiaries.push({
                 id: `journal_${Date.now()}`,
                 range: { start: 0, end: 0 },
                 startMessageId: null,
@@ -108,34 +123,59 @@ function setupMemoryJournalScreen() {
 
             manualJournalModal.classList.remove('visible');
             renderJournalList();
-            showToast('总结已保存');
+            showToast('日记已保存');
         });
     }
 
     let isMultiSelectMode = false;
     let selectedJournalIds = new Set();
 
-    // 绑定按钮点击事件
-    if (manageBtn) {
-        manageBtn.addEventListener('click', () => {
-            toggleMultiSelectMode(true);
-        });
-    }
-
+    // 绑定按钮点击事件（旧星星管理按钮已移除，多选统一从右下角加号进入）
     if (cancelManageBtn) {
         cancelManageBtn.addEventListener('click', () => {
             toggleMultiSelectMode(false);
         });
     }
 
+    // 右下角加号：弹出液态玻璃菜单
+    function closeJournalFabMenu() {
+        if (journalFabMenu) journalFabMenu.style.display = 'none';
+    }
+    if (journalFabBtn && journalFabMenu) {
+        journalFabBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            journalFabMenu.style.display = (journalFabMenu.style.display === 'none') ? 'block' : 'none';
+        });
+        const manualItem = document.getElementById('jf-menu-manual-add');
+        const deleteItem = document.getElementById('jf-menu-delete');
+        const mergeItem = document.getElementById('jf-menu-merge');
+        if (manualItem) manualItem.addEventListener('click', () => {
+            closeJournalFabMenu();
+            openManualJournalModal();
+        });
+        if (deleteItem) deleteItem.addEventListener('click', () => {
+            closeJournalFabMenu();
+            toggleMultiSelectMode(true);
+        });
+        if (mergeItem) mergeItem.addEventListener('click', () => {
+            closeJournalFabMenu();
+            toggleMultiSelectMode(true);
+        });
+        document.addEventListener('click', (e) => {
+            if (journalFabMenu.style.display !== 'none' && !e.target.closest('#journal-fab')) {
+                closeJournalFabMenu();
+            }
+        });
+    }
+
     if (batchDeleteBtn) {
         batchDeleteBtn.addEventListener('click', async () => {
             if (selectedJournalIds.size === 0) return;
-            if (confirm(`确定要删除选中的 ${selectedJournalIds.size} 篇总结吗？此操作不可恢复。`)) {
+            if (confirm(`确定要删除选中的 ${selectedJournalIds.size} 篇日记吗？此操作不可恢复。`)) {
                 const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
                 if (!chat) return;
 
-                chat.memoryJournals = chat.memoryJournals.filter(j => !selectedJournalIds.has(j.id));
+                chat.roleDiaries = odDiaryStore(chat).filter(j => !selectedJournalIds.has(j.id));
                 await saveData();
                 toggleMultiSelectMode(false);
                 renderJournalList();
@@ -169,12 +209,13 @@ function setupMemoryJournalScreen() {
         const cards = container.querySelectorAll('.journal-card');
         
         if (active) {
-            manageBtn.style.display = 'none';
+            if (manageBtn) manageBtn.style.display = 'none';
             cancelManageBtn.style.display = 'flex';
             multiSelectBar.style.display = 'flex';
             generateNewJournalBtn.style.display = 'none'; // 隐藏生成按钮避免干扰
             if (bindWorldBookBtn) bindWorldBookBtn.style.display = 'none';
-            
+            if (journalFab) journalFab.style.display = 'none';
+
             cards.forEach(card => {
                 card.classList.add('select-mode');
             });
@@ -184,11 +225,12 @@ function setupMemoryJournalScreen() {
                 odCurrentMonth = null;
                 renderJournalList();
             }
-            manageBtn.style.display = 'flex';
+            if (manageBtn) manageBtn.style.display = 'flex';
             cancelManageBtn.style.display = 'none';
             multiSelectBar.style.display = 'none';
             generateNewJournalBtn.style.display = 'flex';
             if (bindWorldBookBtn && currentChatType === 'private') bindWorldBookBtn.style.display = 'flex';
+            if (journalFab) journalFab.style.display = 'block';
 
             cards.forEach(card => {
                 card.classList.remove('select-mode');
@@ -208,8 +250,8 @@ function setupMemoryJournalScreen() {
         const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
         if (!chat) return;
 
-        // 1. 获取选中的日记对象并排序
-        const selectedJournals = chat.memoryJournals
+        // 1. 获取选中的日记对象并排序（合并入口在日记书架，走 roleDiaries）
+        const selectedJournals = odDiaryStore(chat)
             .filter(j => journalIds.includes(j.id))
             .sort((a, b) => a.range.start - b.range.start); // 按消息范围起始排序
 
@@ -304,10 +346,10 @@ function setupMemoryJournalScreen() {
                 isFavorited: false 
             };
 
-            if (!chat.memoryJournals) {
-                chat.memoryJournals = [];
+            if (!chat.roleDiaries) {
+                chat.roleDiaries = [];
             }
-            chat.memoryJournals.push(newJournal);
+            chat.roleDiaries.push(newJournal);
             await saveData();
 
             renderJournalList();
@@ -418,16 +460,15 @@ function setupMemoryJournalScreen() {
         odDaysGrid.querySelectorAll('.od-day-chip').forEach(ch => ch.classList.toggle('on', (s.days || []).includes(+ch.dataset.day)));
     }
 
-    // 笔图标：让角色写一篇日记（自动取最近最多 60 条消息作为素材）
+    // 笔图标：让角色写一篇日记（按天取材：今天→最后聊天的那天→那天条数少就合并 2~3 天）
     odPenBtn.addEventListener('click', async () => {
         if (currentChatType !== 'private' || isGenerating) return;
         const chat = db.characters.find(c => c.id === currentChatId);
         if (!chat) return;
         const total = (chat.history || []).length;
         if (total < 2) { showToast('还没有足够的聊天记录，先和 TA 聊聊天吧'); return; }
-        const end = total;
-        const start = Math.max(1, end - 59);
-        await generateJournal(start, end, true);
+        if (!confirm('确定要让 TA 现在写一篇日记吗？')) return;
+        await generateDiary();
     });
 
     // 设置图标：打开日记设置弹窗
@@ -479,7 +520,7 @@ function setupMemoryJournalScreen() {
 
     generateNewJournalBtn.addEventListener('click', () => {
         const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
-        const totalMessages = chat ? chat.history.length : 0;
+        const totalMessages = chat ? (chat.history || []).length : 0;
         const prog = journalProgress(chat, totalMessages);
 
         const rangeInfo = document.getElementById('journal-range-info');
@@ -624,8 +665,7 @@ function setupMemoryJournalScreen() {
             ? `创建于 ${formattedDate}`
             : `创建于 ${formattedDate} | 消息范围: ${journal.range.start}-${journal.range.end}`;
         document.getElementById('journal-detail-content').textContent = journal.content;
-        
-        if (typeof applyJournalFont === 'function') applyJournalFont(currentChatId);
+
         switchScreen('memory-journal-detail-screen');
     });
 
@@ -745,6 +785,7 @@ function renderJournalList() {
 
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
     const journals = chat ? chat.memoryJournals : [];
+    const diaries = chat ? odDiaryStore(chat) : []; // 日记（书架）用独立数据，不与总结混用
 
     // 更新标题和按钮显示
     const bindBtn = document.getElementById('bind-journal-worldbook-btn');
@@ -760,6 +801,8 @@ function renderJournalList() {
         const switchBtn0 = document.getElementById('journal-switch-char-btn');
         if (switchBtn0) switchBtn0.style.display = 'none'; // 群聊总结就是本群的，不能切换
         if (bindBtn) bindBtn.style.display = 'none';
+        const fabEl0 = document.getElementById('journal-fab');
+        if (fabEl0) fabEl0.style.display = 'none'; // FAB 是日记操作（手写/多选/合并），总结页不放
         if (title) { title.style.display = ''; title.textContent = '智能总结'; }
         if (placeholder) {
             placeholder.innerHTML = '<p>还没有总结哦~</p>';
@@ -779,6 +822,8 @@ function renderJournalList() {
         if (actionGroupD) actionGroupD.style.display = 'none';
         if (title) title.style.display = 'none';
         if (bindBtn) bindBtn.style.display = 'none';
+        const fabElD = document.getElementById('journal-fab');
+        if (fabElD && !isMultiSelectMode) fabElD.style.display = 'block'; // 日记页才有手写/多选/合并
         const odActionsD = document.getElementById('od-char-actions');
         if (odActionsD) odActionsD.style.display = 'flex'; // CSS 默认 display:none，这里要显式打开
         const switchBtnD = document.getElementById('journal-switch-char-btn');
@@ -786,14 +831,14 @@ function renderJournalList() {
         if (placeholder) {
             placeholder.innerHTML = '<p>还没有日记哦~</p>';
         }
-        if (!journals || journals.length === 0) {
+        if (!diaries || diaries.length === 0) {
             odCurrentMonth = null;
             if (placeholder) placeholder.style.display = 'block';
             return;
         }
         if (placeholder) placeholder.style.display = 'none';
-        if (odCurrentMonth) renderDiaryMonthView(container, journals);
-        else renderDiaryBookshelf(container, chat, journals);
+        if (odCurrentMonth) renderDiaryMonthView(container, diaries);
+        else renderDiaryBookshelf(container, chat, diaries);
         return;
     }
 
@@ -808,6 +853,8 @@ function renderJournalList() {
         const switchBtn1 = document.getElementById('journal-switch-char-btn');
         if (switchBtn1) switchBtn1.style.display = 'none'; // 从聊天功能栏进入就是当前角色的总结，不能切换角色
         if (bindBtn) bindBtn.style.display = '';
+        const fabEl1 = document.getElementById('journal-fab');
+        if (fabEl1) fabEl1.style.display = 'none'; // FAB 是日记操作，总结页不放
         if (title) { title.style.display = ''; title.textContent = '总结'; }
         if (placeholder) {
             placeholder.innerHTML = '<p>还没有总结哦~</p>';
@@ -825,20 +872,22 @@ function renderJournalList() {
     // 日记 App 入口：书架右上角不放「写日记 + 日记设置」（那是聊天功能栏「日记」和总结页的工具）
     const odActions = document.getElementById('od-char-actions');
     if (odActions) odActions.style.display = 'none';
+    const fabElA = document.getElementById('journal-fab');
+    if (fabElA && !isMultiSelectMode) fabElA.style.display = 'block'; // 日记 App 书架也可手写/多选/合并
     if (placeholder) {
         placeholder.innerHTML = '<p>还没有日记哦~</p>';
     }
 
-    if ((!journals || journals.length === 0)) {
+    if ((!diaries || diaries.length === 0)) {
         if (placeholder) placeholder.style.display = 'block';
         return;
     }
     if (placeholder) placeholder.style.display = 'none';
 
     if (!odCurrentMonth) {
-        renderDiaryBookshelf(container, chat, journals);
+        renderDiaryBookshelf(container, chat, diaries);
     } else {
-        renderDiaryMonthView(container, journals);
+        renderDiaryMonthView(container, diaries);
     }
 }
 
@@ -1049,7 +1098,7 @@ function buildOdEntryCard(journal, styleIdx, full) {
             const chat2 = (currentChatType === 'private')
                 ? db.characters.find(c => c.id === currentChatId)
                 : db.groups.find(g => g.id === currentChatId);
-            const journal2 = chat2 ? (chat2.memoryJournals || []).find(j => j.id === card.dataset.id) : null;
+            const journal2 = chat2 ? odDiaryStore(chat2).find(j => j.id === card.dataset.id) : null;
             if (journal2) {
                 odOpenEntryModal(journal2, styleIdx % 3, card);
             }
@@ -1064,6 +1113,9 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
     if (Date.now() - odModalOpenedAt < 600) return;
     if (document.querySelector('.od-entry-overlay')) return; // 已有弹层
     odModalOpenedAt = Date.now();
+
+    // 日记阅读视图套用日记字体（字体设置只作用于日记，不影响总结页）
+    if (typeof applyJournalFont === 'function') applyJournalFont(currentChatId);
 
     const overlay = document.createElement('div');
     overlay.className = 'od-entry-overlay';
@@ -1085,7 +1137,7 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
         const chat2 = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
         if (!chat2) return;
         if (!confirm('删除这篇日记？删除后无法恢复。')) return;
-        chat2.memoryJournals = (chat2.memoryJournals || []).filter(j => j.id !== journal.id);
+        chat2.roleDiaries = odDiaryStore(chat2).filter(j => j.id !== journal.id);
         await saveData();
         closed = true;              // 防止 close() 重复执行
         overlay.classList.remove('open');
@@ -1107,16 +1159,21 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
         return { left: (window.innerWidth - w) / 2, top: window.innerHeight / 2 - 100, width: w, height: 180 };
     })();
 
-    zoomCard.style.left = startRect.left + 'px';
-    zoomCard.style.top = startRect.top + 'px';
-    zoomCard.style.width = startRect.width + 'px';
-    if (startRect.height) zoomCard.style.height = startRect.height + 'px';
-
     // 目标：屏幕居中的竖长方形（高约为宽的 1.5 倍，且不超屏高的 74%）
     const targetW = Math.min(300, window.innerWidth - 56);
     const targetH = Math.min(Math.round(window.innerHeight * 0.74), Math.round(targetW * 1.55));
     const tx = (window.innerWidth - targetW) / 2;
     const ty = (window.innerHeight - targetH) / 2;
+
+    // 卡片直接摆到最终位置，飞入/飞出全用 transform。
+    // 不要动画 left/top/width/height：那是布局属性，手机上每帧都重排整篇文字，展开卡顿、关闭闪烁都出在这。
+    zoomCard.style.left = tx + 'px';
+    zoomCard.style.top = ty + 'px';
+    zoomCard.style.width = targetW + 'px';
+    zoomCard.style.height = targetH + 'px';
+    zoomCard.style.transformOrigin = 'top left';
+    const flyTransform = `translate(${startRect.left - tx}px, ${startRect.top - ty}px) scale(${startRect.width / targetW}, ${(startRect.height || targetH) / targetH})`;
+    zoomCard.style.transform = flyTransform;
 
     let closed = false;
     const close = () => {
@@ -1124,16 +1181,14 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
         closed = true;
         overlay.classList.remove('open');
         // 飞回原位
-        zoomCard.style.left = startRect.left + 'px';
-        zoomCard.style.top = startRect.top + 'px';
-        zoomCard.style.width = startRect.width + 'px';
-        zoomCard.style.height = startRect.height + 'px';
+        zoomCard.style.transition = 'transform .34s cubic-bezier(.4, 0, .68, 1), opacity .28s ease';
+        zoomCard.style.transform = flyTransform;
         zoomCard.style.opacity = '0';
         setTimeout(() => {
             overlay.remove();
             zoomCard.remove();
             if (fromCard) fromCard.style.visibility = '';
-        }, 420);
+        }, 380);
     };
 
     overlay.addEventListener('click', close);
@@ -1142,13 +1197,12 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
         if (ev.target === overlay) { ev.preventDefault(); close(); }
     }, { passive: false });
 
-    requestAnimationFrame(() => {
-        overlay.classList.add('open');
-        zoomCard.style.width = targetW + 'px';
-        zoomCard.style.height = targetH + 'px';
-        zoomCard.style.left = tx + 'px';
-        zoomCard.style.top = ty + 'px';
-    });
+    overlay.classList.add('open');
+    // 强制回流让初始 transform 先入样式快照，再改到 none 才会平滑起飞。
+    // 不用双 rAF：页面不可见时 rAF 会被节流，卡片会一直停在下层初始位置不动。
+    void zoomCard.offsetHeight;
+    zoomCard.style.transition = 'transform .42s cubic-bezier(.32, .9, .34, 1)';
+    zoomCard.style.transform = 'none';
 }
 
 // 点顶栏返回箭头离开回忆日记页时，重置 Our Diaries 视图状态，
@@ -1528,6 +1582,162 @@ async function generateJournal(start, end, includeFavorited = false) {
     }
 }
 
+/* ================= 角色日记（与总结完全独立） =================
+   角色以自己的口吻写给用户看，不进入 AI 上下文，存 chat.roleDiaries。
+   取材按天：今天聊过 → 写今天的；今天没聊 → 写最后聊天的那天；
+   那天条数特别少（<5 条）→ 往前合并最多两天（合计最多 3 天），素材够（≥8 条）就提前停。 */
+function odLocalDayStr(ts) {
+    const d = new Date(ts || Date.now());
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+async function generateDiary() {
+    if (currentChatType !== 'private') return;
+    const chat = db.characters.find(c => c.id === currentChatId);
+    if (!chat) return;
+    if (!Array.isArray(chat.history) || chat.history.length < 2) {
+        showToast('还没有足够的聊天记录，先和 TA 聊聊天吧');
+        return;
+    }
+
+    /* 1. 按本地日期给消息分天（range 为 1-based 含端点） */
+    const days = [];
+    chat.history.forEach((m, i) => {
+        const day = odLocalDayStr(m.timestamp);
+        const last = days[days.length - 1];
+        if (last && last.day === day) { last.end = i + 1; last.count++; }
+        else days.push({ day, start: i + 1, end: i + 1, count: 1 });
+    });
+
+    /* 2. 选材：今天优先，否则最后聊天的那天；条数少就往前并最多 3 天 */
+    const today = odTodayStr(new Date());
+    let baseIdx = -1;
+    for (let i = days.length - 1; i >= 0; i--) { if (days[i].day === today) { baseIdx = i; break; } }
+    if (baseIdx < 0) baseIdx = days.length - 1;
+    const base = days[baseIdx];
+    const picked = [base];
+    if (base.count < 5) {
+        for (let i = baseIdx - 1; i >= 0 && picked.length < 3; i--) {
+            picked.unshift(days[i]);
+            if (picked.reduce((s, d) => s + d.count, 0) >= 8) break;
+        }
+    }
+    const start = picked[0].start;
+    const end = base.end;
+
+    /* 3. 取出消息并清洗 thinking */
+    let messages = chat.history.slice(start - 1, end).filter(m => !m.isThinking);
+    messages.forEach(m => {
+        if (m.content && typeof m.content === 'string') {
+            m.content = m.content.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+        }
+    });
+
+    const container = document.getElementById('journal-list-container');
+    const placeholder = document.getElementById('no-journals-placeholder');
+    if (placeholder) placeholder.style.display = 'none';
+    const loadingCard = document.createElement('li');
+    loadingCard.className = 'journal-card generating';
+    loadingCard.id = 'journal-generating-card';
+    loadingCard.innerHTML = `<div class="spinner"></div><div class="text">正在写日记...</div>`;
+    if (container.firstChild) container.insertBefore(loadingCard, container.firstChild);
+    else container.appendChild(loadingCard);
+    container.scrollTop = 0;
+
+    isGenerating = true;
+    generatingChatId = currentChatId;
+
+    try {
+        /* 4. 组装日记 Prompt（角色口吻，写真正的日记，不是摘要） */
+        migrateJournalSettings(chat);
+        const _wbRes = (typeof wbRunForChat === 'function')
+            ? wbRunForChat(chat, 'private', messages, messages.length, { static: true })
+            : null;
+        const worldBooksContent = _wbRes ? wbBlocksText(_wbRes) : '';
+
+        let prompt = `现在请你完全以 "${chat.remarkName || chat.name}" 的身份，用第一人称写一篇真正的日记。\n\n`;
+        prompt += `【这是日记，不是总结】不要用“今天我们聊了什么”这种汇报腔，也不要分条罗列。像真的在写日记一样：有当天的时间、地点、小事、情绪和想法，可以用细节和心里话，语言风格要符合你的人设。\n\n`;
+        if (worldBooksContent) prompt += `世界观设定（写的时候自然遵守，不要照抄）：\n${worldBooksContent}\n\n`;
+        prompt += `你的角色设定:\n- 角色名: ${chat.realName}\n- 人设: ${chat.persona || "一个友好、乐于助人的伙伴。"}\n\n`;
+        prompt += `你在写“我”的相关内容时的称呼: ${chat.myName}\n- 我的人设: ${chat.myPersona || "无特定人设。"}\n\n`;
+
+        const styleSettings = chat.journalStyleSettings || { mode: 'default' };
+        if (styleSettings.mode === 'custom') {
+            const customWorldBooks = (styleSettings.customWorldBookIds || []).map(id => db.worldBooks.find(wb => wb.id === id)).filter(Boolean).sort((a, b) => (a.depth || 100) - (b.depth || 100));
+            const customStyleContent = customWorldBooks.map(wb => wb.content).join('\n\n');
+            if (customStyleContent) {
+                prompt += `**日记格式/风格要求**（优先严格遵守）：\n${customStyleContent}\n\n`;
+            }
+        }
+
+        const dayLabel = picked.map(d => d.day).join(' 至 ');
+        prompt += `这篇日记写的日子是：${base.day}${picked.length > 1 ? `（素材跨 ${dayLabel}，按时间顺序自然融合进日记里）` : ''}。\n\n`;
+        prompt += `以下是这些天的聊天记录（日记内容要从这里面取材：当天发生的事、你和我聊了什么、你的感受）：\n\n---\n${(() => {
+            let lastTime = 0;
+            return messages.map(m => {
+                let prefix = '';
+                const currentTime = m.timestamp;
+                const isSameDay = new Date(currentTime).toDateString() === new Date(lastTime).toDateString();
+                if (lastTime === 0 || currentTime - lastTime > 20 * 60 * 1000 || !isSameDay) {
+                    const d = new Date(currentTime);
+                    prefix = `\n[${odLocalDayStr(currentTime)} ${pad(d.getHours())}:${pad(d.getMinutes())}]\n`;
+                }
+                lastTime = currentTime;
+                return `${prefix}${m.content}`;
+            }).join('\n');
+        })()}\n---\n\n`;
+        prompt += `输出必须使用XML标签包裹，包含 <title>MM月DD日·一个日记风格的标题</title> 和 <content>完整的日记正文</content> 两个部分，不要输出任何其他多余的文字。`;
+
+        const apiConfig = resolveAuxiliaryApiConfig('journal');
+        let { url, key, model } = apiConfig;
+        if (!url || !key || !model) throw new Error("API设置不完整。");
+        if (url.endsWith('/')) url = url.slice(0, -1);
+
+        const { requestBody, endpoint, headers } = buildChatApiRequest(
+            apiConfig,
+            [{ role: 'user', content: prompt }],
+            { temperature: 0.9 }
+        );
+
+        const rawContent = await fetchAiResponse(apiConfig, requestBody, headers, endpoint);
+        const titleMatch = rawContent.match(/<title>([\s\S]*?)<\/title>/i);
+        const contentMatch = rawContent.match(/<content>([\s\S]*?)<\/content>/i);
+        const parsedTitle = titleMatch ? titleMatch[1].trim() : `${base.day.slice(5).replace('-', '月')}日`;
+        const parsedContent = contentMatch ? contentMatch[1].trim() : "内容为空。";
+
+        odDiaryStore(chat).push({
+            id: `journal_${Date.now()}`,
+            range: { start, end },
+            startMessageId: chat.history[start - 1]?.id || null,
+            endMessageId: chat.history[end - 1]?.id || null,
+            title: parsedTitle,
+            content: parsedContent,
+            createdAt: Date.now(),
+            chatId: currentChatId,
+            chatType: 'private',
+            isFavorited: false,
+            day: base.day,
+            sourceDays: picked.map(d => d.day)
+        });
+        await saveData();
+
+        // 小厨房：AI 写日记赚买菜券（每天限 1 张，设置里可关）
+        if (window.MieKitchen) {
+            try { window.MieKitchen.rewardDiary(currentChatId); } catch (e) { /* 忽略 */ }
+        }
+
+        renderJournalList();
+        showToast('日记写好啦！');
+    } catch (error) {
+        const card = document.getElementById('journal-generating-card');
+        if (card) card.remove();
+        showApiError(error);
+    } finally {
+        isGenerating = false;
+        generatingChatId = null;
+    }
+}
+
 function migrateJournalSettings(chat) {
     if (!chat.journalStyleSettings) {
         const oldJournalIds = chat.journalWorldBookIds || [];
@@ -1603,8 +1813,7 @@ async function runAutoJournalCheck() {
         odCurrentMonth = null;
         try {
             if (typeof showToast === 'function') showToast(`✍️ ${c.remarkName || c.name} 正在写日记…`);
-            const total = c.history.length;
-            await generateJournal(Math.max(1, total - 59), total, true);
+            await generateDiary();
             c.autoJournalLast = odTodayStr(now);
             await saveData();
         } catch (err) {

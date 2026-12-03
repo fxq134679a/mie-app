@@ -3244,3 +3244,124 @@ input:checked + .kkt-slider:before {
     #char-sound-list .cs-btn { width: 28px; height: 28px; font-size: 12px; }
 }
 
+/* ===== 消息提示音弹窗：iOS 液态玻璃，只允许白底 + 黑字 ===== */
+#sound-settings-modal .modal-window {
+    background: rgba(255, 255, 255, .94);
+    -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    border: 1px solid rgba(255, 255, 255, .95);
+    border-radius: 26px;
+    padding: 20px 18px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .18);
+}
+#sound-settings-modal h3,
+#sound-settings-modal label,
+#sound-settings-modal p,
+#sound-settings-modal div,
+#sound-settings-modal span {
+    color: #000 !important;
+    -webkit-text-fill-color: #000 !important;
+}
+#sound-settings-modal p,
+#sound-settings-modal .cs-empty {
+    color: rgba(0, 0, 0, .45) !important;
+    -webkit-text-fill-color: rgba(0, 0, 0, .45) !important;
+}
+/* 按钮：白玻璃圆片 + 黑字 */
+#sound-settings-modal .btn,
+#sound-settings-modal .icon-btn-simple {
+    -webkit-appearance: none;
+    appearance: none;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, .64) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, .95) !important;
+    border-radius: 12px;
+    color: #000 !important;
+    -webkit-text-fill-color: #000 !important;
+    font-weight: 600;
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .95), 0 3px 10px rgba(33, 28, 32, .07);
+}
+#sound-settings-modal .icon-btn-simple { border-radius: 50%; }
+#sound-settings-modal .btn:active,
+#sound-settings-modal .icon-btn-simple:active {
+    background: linear-gradient(145deg, rgba(255, 255, 255, .72) 0%, rgba(255, 255, 255, .5) 100%) !important;
+}
+/* 输入框 / 下拉：白底黑字，细黑边 */
+#sound-settings-modal input[type="url"],
+#sound-settings-modal input[type="text"],
+#sound-settings-modal select {
+    -webkit-appearance: none;
+    appearance: none;
+    background: rgba(255, 255, 255, .86) !important;
+    border: 1px solid rgba(0, 0, 0, .1) !important;
+    border-radius: 10px !important;
+    color: #000 !important;
+    -webkit-text-fill-color: #000 !important;
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .95), 0 2px 8px rgba(33, 28, 32, .05);
+}
+#sound-settings-modal input::placeholder {
+    color: rgba(0, 0, 0, .35) !important;
+    -webkit-text-fill-color: rgba(0, 0, 0, .35) !important;
+}
+#sound-settings-modal input:focus,
+#sound-settings-modal select:focus {
+    outline: none;
+    border-color: rgba(0, 0, 0, .4) !important;
+}
+#sound-settings-modal select option { background: #fff; color: #000; }
+/* 预设库卡片 */
+#sound-settings-modal .sound-preset-box {
+    background: rgba(255, 255, 255, .6);
+    border: 1px solid rgba(0, 0, 0, .08);
+}
+/* 开关：关闭浅灰、打开实心黑 */
+#sound-settings-modal .kkt-slider { background: rgba(0, 0, 0, .14) !important; }
+#sound-settings-modal .kkt-slider:before {
+    background: #fff !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .22);
+}
+#sound-settings-modal input:checked + .kkt-slider { background: #1c1c1e !important; }
+/* 角色专属提示音区黑白化 */
+#sound-settings-modal .cs-card {
+    background: rgba(255, 255, 255, .7);
+    border: 1px solid rgba(255, 255, 255, .95);
+    box-shadow: 0 3px 10px rgba(33, 28, 32, .06);
+}
+#sound-settings-modal .cs-card.on { border-color: rgba(0, 0, 0, .2); }
+#sound-settings-modal .cs-body { border-top-color: rgba(0, 0, 0, .08); }
+#sound-settings-modal .cs-tag { background: rgba(0, 0, 0, .05); color: rgba(0, 0, 0, .5) !important; -webkit-text-fill-color: rgba(0, 0, 0, .5) !important; }
+#sound-settings-modal .cs-tag-on {
+    background: rgba(0, 0, 0, .14);
+    color: #000 !important;
+    -webkit-text-fill-color: #000 !important;
+    font-weight: 600;
+}
+#sound-settings-modal .cs-tag-off { background: rgba(0, 0, 0, .05); color: rgba(0, 0, 0, .35) !important; -webkit-text-fill-color: rgba(0, 0, 0, .35) !important; }
+#sound-settings-modal .cs-badge { background: rgba(0, 0, 0, .08); color: #000 !important; -webkit-text-fill-color: #000 !important; }
+#sound-settings-modal .cs-avatar-fallback { background: rgba(0, 0, 0, .08); color: #000 !important; -webkit-text-fill-color: #000 !important; }
+#sound-settings-modal .cs-url {
+    background: #fff !important;
+    border: 1px solid rgba(0, 0, 0, .1) !important;
+    color: #000 !important;
+    -webkit-text-fill-color: #000 !important;
+}
+#sound-settings-modal .cs-url::placeholder { color: rgba(0, 0, 0, .35) !important; -webkit-text-fill-color: rgba(0, 0, 0, .35) !important; }
+#sound-settings-modal .cs-btn {
+    background: linear-gradient(145deg, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, .64) 100%);
+    border: 1px solid rgba(255, 255, 255, .95);
+    color: #000 !important;
+    -webkit-text-fill-color: #000 !important;
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .95), 0 2px 8px rgba(33, 28, 32, .06);
+}
+#sound-settings-modal .cs-btn:active { background: rgba(0, 0, 0, .06) !important; }
+#sound-settings-modal .cs-clear { color: #000 !important; -webkit-text-fill-color: #000 !important; }
+
+/* ===== 消息提示音 / 开屏动画 / 加载动画弹窗：直接显示，不要自下而上滑入 ===== */
+#sound-settings-modal,
+#splash-settings-modal,
+#mie-ld-modal,
+#sound-settings-modal .modal-window,
+#splash-settings-modal .modal-window,
+#mie-ld-modal .modal-window {
+    animation: none !important;
+}
+

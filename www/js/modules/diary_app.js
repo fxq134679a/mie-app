@@ -3,7 +3,7 @@
 //   · 默认展示排列第一（日记篇数最多）的角色，右上角白色胶囊按钮显示当前角色头像 + 名字
 //   · 按钮下拉可切换角色，切换后书架原地刷新
 //   · 点某个月的书 → 进入该月的日记列表（memory-journal-screen 月份视图，返回键回书架）
-// 与角色聊天「功能集 → 日记」共用同一套数据（chat.memoryJournals）和 journal.js 的渲染函数。
+// 与角色聊天「功能集 → 日记」共用同一套数据（chat.roleDiaries，独立于总结的 memoryJournals）和 journal.js 的渲染函数。
 
 (function () {
     'use strict';
@@ -49,7 +49,7 @@
 
         const make = (id, name, avatar, persona, journals) => ({
             id: id, name: name, avatar: avatar, persona: persona,
-            memoryJournals: journals.map(j => Object.assign({}, j, { chatId: id }))
+            roleDiaries: journals.map(j => Object.assign({}, j, { chatId: id }))
         });
 
         const chars = [
@@ -89,7 +89,7 @@
 
     function sortedChars() {
         return (db.characters || []).slice().sort((a, b) => {
-            const ja = (a.memoryJournals || []).length, jb = (b.memoryJournals || []).length;
+            const ja = (a.roleDiaries || []).length, jb = (b.roleDiaries || []).length;
             return jb - ja;
         });
     }
@@ -219,7 +219,7 @@
             return;
         }
 
-        mount.appendChild(buildBookshelf(char, char.memoryJournals || []));
+        mount.appendChild(buildBookshelf(char, char.roleDiaries || []));
     }
 
     /* 书架交互（挂载点持久，只绑一次） */
@@ -300,7 +300,7 @@
             return;
         }
         menu.innerHTML = chars.map(c => {
-            const count = (c.memoryJournals || []).length;
+            const count = (c.roleDiaries || []).length;
             const avatar = c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : '<span class="jcm-avatar-empty"></span>';
             const curId = (mode === 'switch') ? (currentChatType === 'private' ? currentChatId : null) : currentDiaryCharId;
             const cur = c.id === curId ? ' current' : '';

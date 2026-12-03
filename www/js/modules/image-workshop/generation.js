@@ -2,10 +2,11 @@
 let currentGeneratedImage = null;
 let currentGeneratedPayload = null;
 
-// 参考图只借长相，不借动作：跟随强度压低，并给模型一句明确说明
+// 参考图只借画面（构图/动作/服装/场景/画风），不借长相：五官/发型/体型一律跟提示词走；
+// infoExtracted 压低让 vibe 少抽取人物身份信息，再给模型一句明确说明
 const WS_REF_STRENGTH = 0.5;
-const WS_REF_EXTRACT = 1.0;
-const WS_REF_APPEARANCE_NOTE = 'the reference image is used only for the character face, hair and body; do not copy its pose, gesture, camera angle, framing or background';
+const WS_REF_EXTRACT = 0.45;
+const WS_REF_APPEARANCE_NOTE = 'Use the reference image only for composition, pose, outfit, scene and art style. Do not copy the face, facial features, hairstyle, hair color or body of the person in the reference image; the character appearance must follow the text prompt exactly.';
 
 // 接口形态由地址推断：NovelAI 风格的完整地址发原生生图请求体，其余按 OpenAI 图片兼容
 function detectImageApiKind(rawUrl) {

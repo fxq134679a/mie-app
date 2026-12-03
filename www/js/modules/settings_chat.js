@@ -1434,7 +1434,7 @@ function loadSettingsToSidebar() {
         if (typeof applyStyleTabModeScope === 'function') applyStyleTabModeScope();
         populateMyPersonaSelect();
         if (typeof populateStatusBarPresetSelect === 'function') {
-            populateStatusBarPresetSelect();
+            populateStatusBarPresetSelect((e.statusPanel && e.statusPanel.presetId) || '');
         }
         // 专属温度滑块（等页面显示后挂载，隐藏状态量不到尺寸）
         if (window.ClawdTemp) setTimeout(() => window.ClawdTemp.mount(), 80);
@@ -1805,6 +1805,9 @@ async function saveSettingsFromSidebar() {
         e.statusPanel.promptSuffix = document.getElementById('setting-status-prompt-suffix').value;
         e.statusPanel.regexPattern = document.getElementById('setting-status-regex').value;
         e.statusPanel.replacePattern = document.getElementById('setting-status-replace').value;
+        // 记录当下用的预设，下次进设置回显名字（没选/手动填的就是空）
+        const statusPresetSel = document.getElementById('setting-status-preset-select');
+        e.statusPanel.presetId = statusPresetSel ? (statusPresetSel.value || '') : '';
         const historyLimitInput = parseInt(document.getElementById('setting-status-history-limit').value, 10);
         e.statusPanel.historyLimit = isNaN(historyLimitInput) ? 3 : historyLimitInput;
         const statusRandomCheckbox = document.getElementById('setting-status-random-enabled');

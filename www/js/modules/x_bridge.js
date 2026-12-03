@@ -2248,19 +2248,12 @@
         };
 
         // ---------- apiConfig 虚拟表：miemie 的 apiSettings → k-main 格式 ----------
-        // 勾选「推特帖子生成」副 API 路由后，X 应用全部 AI 生成走副 API
+        // X 应用始终走主 API（副 API 已收敛给「总结」功能专用）
         const apiConfigTable = {
             async get(id) {
                 if (id !== 'main') return undefined;
                 const s = window.db.apiSettings || {};
                 let cfg = { url: s.url, key: s.key, model: s.model };
-                try {
-                    const sec = s.secondary;
-                    if (sec && sec.enabled && sec.routes && sec.routes.twitter
-                        && sec.url && sec.key && sec.model) {
-                        cfg = { url: sec.url, key: sec.key, model: sec.model };
-                    }
-                } catch (e) { /* 配置异常时回落主 API */ }
                 if (!cfg.url || !cfg.key || !cfg.model) return undefined;
                 return {
                     id: 'main',

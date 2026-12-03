@@ -3,7 +3,7 @@
     'use strict';
 
     var _generating = {}; // charId -> Promise，防并发
-    var PROFILE_VERSION = 2; // 档案提示词版本：升级后旧档案会自动重新生成
+    var PROFILE_VERSION = 2; // 档案提示词版本（仅作记录，档案生成一次后不再自动重新生成）
 
     function charById(charId) {
         return (db.characters || []).find(function (c) { return c.id === charId; });
@@ -118,7 +118,7 @@
     }
 
     // 生成确认弹窗：触发生成必须经用户确认（仅联系人页面点开角色卡这一入口会调）
-    function askGenerateConfirm(char, isRegen) {
+    function askGenerateConfirm(char) {
         var existed = document.getElementById('cp-gen-confirm');
         if (existed) existed.remove();
 
@@ -130,9 +130,9 @@
         card.style.cssText = 'width:280px;max-width:82vw;background:#fff;border-radius:16px;overflow:hidden;text-align:center;font-family:-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.25);';
         card.innerHTML =
             '<div style="padding:20px 18px 6px;">'
-            + '<div id="cp-gen-title" style="font-size:16px;font-weight:600;color:#111;">' + (isRegen ? '重新生成角色档案？' : '生成角色档案？') + '</div>'
+            + '<div id="cp-gen-title" style="font-size:16px;font-weight:600;color:#111;">生成角色档案？</div>'
             + '<div style="margin-top:8px;font-size:13px;color:#666;line-height:1.5;">'
-            + (isRegen ? '该角色的人设已变更，将使用新的人设重新生成档案。' : '将根据「' + (char.realName || '该角色') + '」的人设用 AI 生成一份仅供自己查看的角色档案。')
+            + '将根据「' + (char.realName || '该角色') + '」的人设用 AI 生成一份仅供自己查看的角色档案。'
             + '</div>'
             + '</div>'
             + '<div style="display:flex;border-top:0.5px solid #d9d9de;margin-top:14px;">'
@@ -162,17 +162,16 @@
         overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
     }
 
-    // 点开角色卡弹窗：已有档案且人设未变 → 不弹不生成（默认只生成一次）；
-    // 档案缺失或人设变更/提示词版本升级 → 弹确认弹窗，用户确认后才生成
+    // 点开角色卡弹窗：已有档案 → 直接展示，永不弹「重新生成」（用户要求档案只生成一次）；
+    // 档案缺失 → 弹确认弹窗，用户确认后才生成
     function ensureProfile(charId) {
         var char = charById(charId);
         if (!char) return;
         paintModal(char);
         var personaEmpty = !(char.persona && char.persona.trim());
         if (personaEmpty) return;
-        var stale = !char.profile || char.profile.sourcePersona !== (char.persona || '') || char.profile.promptVersion !== PROFILE_VERSION;
-        if (!stale) return;
-        askGenerateConfirm(char, !!char.profile);
+        if (char.profile) return;
+        askGenerateConfirm(char);
     }
 
     function regenerate(charId) {

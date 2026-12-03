@@ -3502,206 +3502,27 @@ igBindHeartBoost();
 igBindStoryViewer();
 igBindNotifications();
 
-// ===== App 特效开关（设置页）：关 = 点 App 无动画直接进入 =====
-// 存 localStorage 'mie_app_fx'，缺省开
-const appFxOn = () => localStorage.getItem('mie_app_fx') !== 'off';
-(function bindAppFxSwitch() {
-    const el = document.getElementById('app-fx-switch');
-    if (!el) return;
-    el.checked = appFxOn();
-    el.addEventListener('change', () => {
-        localStorage.setItem('mie_app_fx', el.checked ? 'on' : 'off');
-    });
-})();
-
-// ===== iOS 式 App 开合动画（GSAP，单时间线） =====
-// 打开：App 页面从图标位置放大展开成整屏，主屏幕同步微缩变暗垫底
-// 关闭：App 页面缩回图标位置，主屏幕放大回弹
-// 所有开屏/返回最终都走 switchScreen（含左滑返回手势），所以挂在这里
+// ===== App 开合特效已移除：切屏直接切换，不再做开合动画 =====
+// 仅保留清理职责：终止历史 GSAP 时间线并释放残留内联样式，
+// 防止旧版本动画半途被打断留下的缩放中间态把页面钉在窄条上
 const animateScreenSwitch = (prevScreen, targetId) => {
-    if (!window.gsap || isHomeEditMode) return;
-    const home = document.getElementById('home-screen');
-    const targetScreen = document.getElementById(targetId);
-    if (!home || !targetScreen) return;
-
-    const opening = !!(prevScreen && prevScreen.id === 'home-screen') && targetId !== 'home-screen';
-    const closing = targetId === 'home-screen' && !!(prevScreen && prevScreen.id !== 'home-screen');
-
-    // 释放开合动画遗留的内联样式。半截 transform/absolute 定位会把页面钉在缩放中间态，
-    // 表现为聊天列表等页面“卡住”变成窄窄一条（快速连点打断动画时最容易触发）
+    if (!window.gsap) return;
+    if (window.__appMorphTl) {
+        window.__appMorphTl.kill();
+        window.__appMorphTl = null;
+    }
+    window.__appMorphing = false;
+    document.body.classList.remove('morph-lean');
     const release = (el) => {
         if (!el) return;
         gsap.set(el, { clearProps: 'position,top,left,width,height,transform,transformOrigin,opacity,borderRadius,willChange' });
         el.style.transition = '';
     };
-    // 杀掉还在飞的时间线，并释放它当时正在动的两个元素（否则它们的中间态样式永久残留）
-    const killRunningMorph = () => {
-        if (window.__appMorphTl) {
-            const els = window.__appMorphTl.__morphEls || [];
-            window.__appMorphTl.kill();
-            els.forEach(release);
-            window.__appMorphTl = null;
-            window.__appMorphing = false;
-            document.body.classList.remove('morph-lean');
-        }
-    };
-
-    if (!opening && !closing) {
-        // App 内部互跳（微信 tab、聊天室等）不做开合，但目标页可能带着上一次被打断的
-        // 开屏残留样式进来（典型：开屏动画被另一个 App 打断 → 左滑返回进原 App），
-        // 激活前先清一遍，自愈任何历史残留
-        killRunningMorph();
-        if (targetScreen) release(targetScreen);
-        return;
-    }   // App 内部页面互跳（微信 tab、聊天室等）不做开合
-
-    const appScreen = opening ? targetScreen : prevScreen;
-
-    // 设置里关闭了 App 特效，或 C 模式（微信壳）正借用这边的页面：点 App 直接进入，不做任何开合动画
-    // （仍要清掉可能残留的动画中间态，防止页面钉在缩放中间态）
-    if (!appFxOn() || window.__cFlatOpen) {
-        killRunningMorph();
-        release(home);
-        release(appScreen);
-        return;
-    }
-
-    const sourceId = opening ? targetId : appScreen.id;
-    // 来源图标：优先用点击时记录的那个（切屏后主页图标可能被重建）
-    const icon = (opening && window.__appOpenIcon && window.__appOpenIcon.isConnected)
-        ? window.__appOpenIcon
-        : home.querySelector(`.app-icon[data-target="${sourceId}"]`);
-    if (opening) window.__appOpenIcon = null;
-
-    // 打断上一次动画并清掉残留内联样式，否则量到的锚点会被缩放后的尺寸污染
-    killRunningMorph();
-    gsap.killTweensOf([home, appScreen]);
-    release(home);
-    release(appScreen);
-
-    // 两个页面同时 active：改成绝对定位叠放，避免 .phone-screen 的 flex 把高度劈成两半
-    home.classList.add('active');
-    appScreen.classList.add('active');
-    gsap.set([home, appScreen], {
-        position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
-        willChange: 'transform,opacity'
-    });
-    home.style.transition = 'none';
-    appScreen.style.transition = 'none';
-
-    // 弱环境降级：IPA 原生壳（OctoNative 桥存在）或运行中实测掉帧的设备，
-    // 用更短的轻量动画——WKWebView 性能弱，长动画只会放大卡顿感
-    const lite = !!window.OctoNative || !!window.__liteMorph;
-
-    // 锚点：让 App 页面首帧正好等于图标矩形（原点 0 0 → 平移 + 缩放，缩放后左上角仍落在图标左上角）
-    // lite 模式（iOS）用居中缩放，不需要图标锚点 —— 跳过两次 getBoundingClientRect 强制重排
-    let sx = 0.85, sy = 0.85, dx = 0, dy = 0, originCss = '50% 50%';
-    if (!lite) {
-        const tr = appScreen.getBoundingClientRect();
-        const imgEl = icon ? (icon.querySelector('.icon-img') || icon) : null;
-        const ir = imgEl ? imgEl.getBoundingClientRect() : null;
-        const hasIcon = !!(ir && ir.width > 1 && ir.height > 1 && tr.width > 1);
-        if (hasIcon) {
-            sx = Math.max(ir.width / tr.width, 0.02);
-            sy = Math.max(ir.height / tr.height, 0.02);
-            dx = ir.left - tr.left;
-            dy = ir.top - tr.top;
-            originCss = '0px 0px';
-        }
-    }
-
-    const DUR_BASE = opening ? 0.55 : 0.45;
-    const DUR = lite ? (opening ? 0.3 : 0.26) : DUR_BASE;
-    // 飞行期间禁用 backdrop-filter：iOS WKWebView 上模糊层每帧重算，
-    // 是点图标卡几秒的主因；0.3~0.55s 内关闭毛玻璃肉眼几乎无感
-    document.body.classList.add('morph-lean');
-
-    const tl = gsap.timeline({
-        paused: lite,   // lite 模式等目标屏首帧绘制完再启动（见下方双 rAF）
-        defaults: { overwrite: 'auto' },
-        onComplete: () => {
-            document.body.classList.remove('morph-lean');
-            if (opening) {
-                /* ★ 迟到的回调守卫：0.55s 的开 App 动画窗口里用户可能已经切回主页
-                   （开 App → 立刻返回），这时主页的 active 是 switchScreen 刚加回去的，
-                   不能让这条开屏动画的 onComplete 把它摘掉 —— 否则主页 display:none，
-                   桌面排法（纸夹/散摞）的物理循环量不到宽度、永不初始化，点按全死。 */
-                if (targetScreen.classList.contains('active')) home.classList.remove('active');
-            } else {
-                if (!home.classList.contains('active')) return;   // 用户已经又进 App 了，别动
-                appScreen.classList.remove('active');
-            }
-            release(home);
-            release(appScreen);
-            window.__appMorphing = false;
-            window.__appMorphTl = null;
-        },
-        onInterrupt: () => {
-            document.body.classList.remove('morph-lean');
-            window.__appMorphing = false;
-        }
-    });
-
-    if (opening) {
-        gsap.set(home, { transformOrigin: '50% 50%', scale: 1, opacity: 1, borderRadius: 0 });
-        if (lite) {
-            // 弱设备轻路径：放弃"从图标矩形精确放大"——从 0.0x 缩放拉到 1 会跨过
-            // 多档栅格化尺度，WKWebView 中途反复重栅格化（动画中段掉帧卡顿的元凶），
-            // 改为居中轻微缩放 + 淡入，全程纯合成器动画，逐帧只走 GPU
-            gsap.set(appScreen, { transformOrigin: '50% 50%', x: 0, y: 0, scale: 0.88, opacity: 0, borderRadius: 0 });
-            tl.to(home, { scale: 0.94, opacity: 0.4, duration: DUR, ease: 'power2.out' }, 0)
-              .to(appScreen, { scale: 1, opacity: 1, duration: DUR, ease: 'power2.out' }, 0);
-        } else {
-            gsap.set(appScreen, {
-                transformOrigin: originCss,
-                x: dx, y: dy, scaleX: sx, scaleY: sy, opacity: 0.5, borderRadius: 16
-            });
-            tl.to(home, { scale: 0.9, opacity: 0.35, borderRadius: 28, duration: DUR, ease: 'power2.out' }, 0)
-              .to(appScreen, { x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, borderRadius: 0, duration: DUR, ease: 'expo.out' }, 0);
-        }
-    } else {
-        gsap.set(home, { transformOrigin: '50% 50%', scale: lite ? 0.94 : 0.9, opacity: lite ? 0.4 : 0.35, borderRadius: lite ? 0 : 28 });
-        gsap.set(appScreen, {
-            transformOrigin: lite ? '50% 50%' : originCss,
-            x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, borderRadius: 0
-        });
-        if (lite) {
-            tl.to(home, { scale: 1, opacity: 1, duration: DUR, ease: 'power2.out' }, 0)
-              .to(appScreen, { scale: 0.88, opacity: 0, duration: DUR, ease: 'power2.out' }, 0);
-        } else {
-            tl.to(home, { scale: 1, opacity: 1, borderRadius: 0, duration: DUR, ease: 'power2.out' }, 0)
-              .to(appScreen, { x: dx, y: dy, scaleX: sx, scaleY: sy, opacity: 0, borderRadius: 16, duration: DUR, ease: 'power3.inOut' }, 0);
-        }
-    }
-
-    window.__appMorphing = true;
-    tl.__morphEls = [home, appScreen];   // 记录本条动画正在动的元素，被打断时用于清理
-    window.__appMorphTl = tl;
-
-    if (lite) {
-        // 让"激活目标屏"这次大重排/重绘先被浏览器消化成首帧（双 rAF 保证已上屏），
-        // 再启动补间——否则布局、绘制、动画首帧挤进同一帧，点下去会先顿一下
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-            if (window.__appMorphTl === tl) tl.play(0);
-        }));
-    }
-
-    // 掉帧探针：动画期间某帧间隔明显拉长（>90ms）说明这台设备跑不动完整动画，
-    // 之后自动降到 lite 模式（下一拍生效）
-    try {
-        let lastFrame = performance.now();
-        const probe = () => {
-            if (!window.__appMorphTl) return;   // 动画已结束
-            const now = performance.now();
-            if (now - lastFrame > 90) window.__liteMorph = true;
-            lastFrame = now;
-            requestAnimationFrame(probe);
-        };
-        requestAnimationFrame(probe);
-    } catch (e) { /* 探针失败不影响动画 */ }
-
-    return tl;
+    release(document.getElementById('home-screen'));
+    release(document.getElementById(targetId));
+    release(prevScreen);
 };
+
 
 // 屏幕切换
 const switchScreen = (targetId) => {
@@ -3899,6 +3720,7 @@ window.goBackScreen = goBackScreen;
         if (active.id === 'api-settings-screen') return false; // 设置 APP（API 设置）固定，不触发返回手势
         if (active.id === 'group-settings-screen') return false; // 群聊设置页面同样固定
         if (active.id === 'chat-list-bg-screen') return false; // 微信-更多-设置 页面固定，不触发返回手势
+        if (active.id === 'customize-screen') return false; // 美化 APP 页面固定，不触发右滑返回
         if (active.id === 'shop-screen') return false;
         if (active.id === 'keepsake-screen') return false; // 收藏库（泡泡）页面固定，不触发返回手势（泡泡本身可横向滑动）
         if (active.id.startsWith('peek-')) return false; // 角色手机整套页面（主屏/信息/相册/备忘录等）固定，不触发右滑返回
@@ -3999,6 +3821,9 @@ window.goBackScreen = goBackScreen;
 
     // 触摸
     document.addEventListener('touchstart', (e) => {
+        // 起手在输入框/文本域里不追踪：长按选中文字后拖动选择条不能被当成右滑返回，
+        // 否则页面被拽动 + body.userSelect=none 会把 iOS 的选中状态搅没（拷贝变空）
+        if (e.target && e.target.closest && e.target.closest('textarea, input, [contenteditable="true"]')) { tracking = false; return; }
         if (!canGoBack()) { tracking = false; return; }
         const t = e.touches[0];
         start(t.clientX, t.clientY);
@@ -4980,7 +4805,6 @@ function setupHomeScreen() {
             e.preventDefault();
             if (isHomeEditMode) return; // 编辑模式下禁止点击
             const target = icon.getAttribute('data-target');
-            window.__appOpenIcon = icon; // 供开屏动画定位缩放起点
             if (target === 'world-book-screen') renderWorldBookList();
             else if (target === 'customize-screen') renderCustomizeForm();
             else if (target === 'api-settings-screen') { switchScreen(target); }
@@ -5715,7 +5539,7 @@ function applyJournalFont(charId) {
     const name = (charId && map[String(charId)]) || db.journalFont;
     const family = getPresetFontFamily(name);
     st.textContent = family
-        ? `#memory-journal-detail-screen #journal-detail-content, #memory-journal-detail-screen #journal-detail-title { font-family: ${family} !important; }`
+        ? `.od-entry-zoom .odc-title, .od-entry-zoom .odc-body { font-family: ${family} !important; }`
         : '';
 }
 

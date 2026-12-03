@@ -387,20 +387,24 @@ window.deleteStatusBarPreset = async function(presetId, event) {
     }
 };
 
-// 填充设置页面的下拉框 (供 settings.js 调用)
-function populateStatusBarPresetSelect() {
+// 填充设置页面的下拉框 (供 settings.js 调用)；selectedId = 该角色当前用的预设，进来就回显名字
+function populateStatusBarPresetSelect(selectedId) {
     const select = document.getElementById('setting-status-preset-select');
     if (!select) return;
 
     select.innerHTML = '<option value="">选择</option>';
     const presets = db.statusBarPresets || [];
-    
+
     presets.forEach(preset => {
         const option = document.createElement('option');
         option.value = preset.id;
         option.textContent = preset.name;
         select.appendChild(option);
     });
+
+    if (selectedId && presets.some(p => p.id === selectedId)) {
+        select.value = selectedId;
+    }
 
     // 绑定选择事件
     select.onchange = function() {

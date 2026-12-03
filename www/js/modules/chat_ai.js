@@ -917,14 +917,14 @@ function createMailboxLetterFromChat(character, body) {
     return letter;
 }
 
-/* 角色在聊天里写日记 → 收进 TA 的日记本（chat.memoryJournals，和「日记」/日记 App 同一份数据） */
+/* 角色在聊天里写日记 → 收进 TA 的日记本（chat.roleDiaries，日记与总结分家，不进总结页） */
 function createJournalFromChat(character, rawTitle, body) {
     if (!character || !window.db) return null;
     const text = String(body || '').replace(/\r\n/g, '\n').trim().slice(0, 4000);
     if (!text) return null;
     const now = Date.now();
-    if (!Array.isArray(character.memoryJournals)) character.memoryJournals = [];
-    const tooSoon = character.memoryJournals.some(j => j && now - Number(j.createdAt || 0) < CHAT_DIARY_GAP_MS);
+    if (!Array.isArray(character.roleDiaries)) character.roleDiaries = [];
+    const tooSoon = character.roleDiaries.some(j => j && now - Number(j.createdAt || 0) < CHAT_DIARY_GAP_MS);
     if (tooSoon) return null;
     const d = new Date(now);
     const title = String(rawTitle || '').trim().slice(0, 30) || `${d.getMonth() + 1}月${d.getDate()}日`;
@@ -942,7 +942,7 @@ function createJournalFromChat(character, rawTitle, body) {
         manual: true,
         fromChat: true
     };
-    character.memoryJournals.push(entry);
+    character.roleDiaries.push(entry);
     try { if (typeof saveData === 'function') saveData(); } catch (e) { /* 保存失败也先留在内存 */ }
     if (window.MieKitchen) { try { window.MieKitchen.rewardDiary(character.id); } catch (e) { /* 忽略 */ } }
     const screen = document.getElementById('memory-journal-screen');

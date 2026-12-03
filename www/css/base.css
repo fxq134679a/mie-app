@@ -1078,14 +1078,15 @@ label.btn-primary {
     color: #0a0a0c !important;
 }
 
-/* --- App 开合动画飞行期：全局临时禁用毛玻璃模糊 ---
-   iOS WKWebView 上 backdrop-filter 在缩放动画时每帧重算，是 IPA 里点图标卡几秒的主因。
-   动画结束/打断后由 JS 移除 morph-lean 类恢复。0.3~0.55s 内关闭模糊肉眼几乎无感。 */
-body.morph-lean, body.morph-lean * {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    /* 飞行期同时暂停页面自带的 CSS 动画（扫光、均衡条、加载圈等）：
-       WKWebView 上这些层会跟着缩放一起被重新栅格化，抢走合成器时间片。
-       动画只有 0.3s 左右，暂停无感知；GSAP 走 rAF 不受影响 */
-    animation-play-state: paused !important;
+
+/* ===== iOS 复制修复：输入框/文本域强制可选中 =====
+   WebKit 的怪癖：只要祖先链上有 user-select:none（含 iOS 壳注入的），
+   textarea/input 仍会弹出拷贝菜单，但拷到剪贴板的内容是空的。
+   在元素自身强制 text，可以把祖先的 none 压掉。 */
+textarea,
+input,
+[contenteditable="true"] {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
 }

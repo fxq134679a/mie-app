@@ -140,12 +140,12 @@
     }
     </style>
     <!-- CSS Split: Base & Layout -->
-    <link rel="stylesheet" href="css/base.css?v=20261203txtchar1">
+    <link rel="stylesheet" href="css/base.css?v=20261203cp1">
     <link rel="stylesheet" href="css/layout.css?v=20261129classmerge1">
 
     <!-- CSS Split: Core Features -->
-    <link rel="stylesheet" href="css/chat.css?v=20261202fontfix1">
-    <link rel="stylesheet" href="css/settings.css?v=20261203desk1">
+    <link rel="stylesheet" href="css/chat.css?v=20261203fix1">
+    <link rel="stylesheet" href="css/settings.css?v=20261203snd2">
     <link rel="stylesheet" href="css/a_mode.css?v=20261124am1">
     <link rel="stylesheet" href="css/c_mode.css?v=20261122ts2"> <!-- C 模式：purr 微信风聊天页 -->
 
@@ -154,7 +154,7 @@
     <link rel="stylesheet" href="css/modules/moments.css">
     <link rel="stylesheet" href="css/modules/search.css">
     <link rel="stylesheet" href="css/modules/worldbook.css?v=20261203wtcat2">
-    <link rel="stylesheet" href="css/modules/journal.css?v=20261120sum1">
+    <link rel="stylesheet" href="css/modules/journal.css?v=20261203jr3">
     <link rel="stylesheet" href="css/modules/kitchen.css?v=20261113kt1">
     <link rel="stylesheet" href="css/modules/chat_archives.css">
     <link rel="stylesheet" href="css/modules/steps.css">
@@ -212,7 +212,7 @@
     <link rel="stylesheet" href="css/modules/keepsake.css?v=20261115hk2">
     
     <!-- Other Styles -->
-    <link rel="stylesheet" href="contacts.css?v=20261123fl2">
+    <link rel="stylesheet" href="contacts.css?v=20261203fix1">
     <link rel="stylesheet" href="more_menu.css?v=20261123sf1">
     <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261203snd1">
     <!-- 预览验证用：uwu Bubble 全局主题（验证完可删这一行） -->
@@ -1394,7 +1394,14 @@
                         </div>
                         <div id="secondary-api-panel">
                             <div class="kkt-item">
-                                <div class="kkt-item-content"><div class="kkt-item-title">副 API 服务商</div></div>
+                                <div class="kkt-item-content"><div class="kkt-item-title">应用 API 预设</div></div>
+                                <div class="kkt-item-control" style="display:flex;gap:8px;max-width:62%;">
+                                    <select id="secondary-api-preset-select" style="min-width:0;max-width:150px;border:none;background:transparent;font-size:14px;text-align:right;direction:rtl;appearance:none;padding-right:4px;"><option value="">— 选择预设 —</option></select>
+                                    <button type="button" id="secondary-apply-preset-btn" class="btn btn-secondary" style="width:auto;padding:7px 10px;">应用</button>
+                                </div>
+                            </div>
+                            <div class="kkt-item">
+                                <div class="kkt-item-content"><div class="kkt-item-title">API 服务商</div></div>
                                 <div class="kkt-item-control">
                                     <select id="secondary-api-provider" style="border:none;background:transparent;text-align:right;direction:rtl;appearance:none;padding-right:15px;font-size:14px;">
                                         <option value="newapi">NewAPI (自定义)</option>
@@ -1406,20 +1413,20 @@
                             </div>
                             <div class="kkt-item">
                                 <div class="kkt-item-content">
-                                    <div class="kkt-item-title">副 API 地址</div>
+                                    <div class="kkt-item-title">API 地址</div>
                                 </div>
                                 <div class="kkt-item-control" style="flex:1;max-width:55%;">
                                     <input type="text" id="secondary-api-url" autocomplete="off" placeholder="https://..." style="text-align:right;border:none;background:transparent;width:100%;font-size:14px;">
                                 </div>
                             </div>
                             <div class="kkt-item">
-                                <div class="kkt-item-content"><div class="kkt-item-title">副 API 密钥</div></div>
+                                <div class="kkt-item-content"><div class="kkt-item-title">API 密钥</div></div>
                                 <div class="kkt-item-control" style="flex:1;max-width:55%;">
                                     <input type="password" id="secondary-api-key" autocomplete="new-password" placeholder="sk-..." style="text-align:right;border:none;background:transparent;width:100%;font-size:14px;">
                                 </div>
                             </div>
                             <div class="kkt-item">
-                                <div class="kkt-item-content"><div class="kkt-item-title">副 API 模型</div></div>
+                                <div class="kkt-item-content"><div class="kkt-item-title">API 模型</div></div>
                                 <div class="kkt-item-control" style="display:flex;gap:8px;max-width:60%;">
                                     <select id="secondary-api-model" style="min-width:0;max-width:180px;border:none;background:transparent;font-size:14px;"><option value="">请先拉取模型</option></select>
                                     <button type="button" id="secondary-fetch-models-btn" class="btn btn-secondary" style="width:auto;padding:7px 10px;">拉取</button>
@@ -1427,16 +1434,8 @@
                             </div>
                             <div class="kkt-item" style="display:block;padding-top:14px;padding-bottom:14px;">
                                 <div class="kkt-item-title" style="margin-bottom:4px;">使用副 API 的功能</div>
-                                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;">
-                                    <label><input type="checkbox" data-secondary-route="callReply"> 通话回复</label>
-                                    <label><input type="checkbox" data-secondary-route="callSummary"> 通话总结</label>
-                                    <label><input type="checkbox" data-secondary-route="journal"> 回忆日记</label>
-                                    <label><input type="checkbox" data-secondary-route="peek"> 偷看手机</label>
-                                    <label><input type="checkbox" data-secondary-route="shop"> 商城生成</label>
-                                    <label><input type="checkbox" data-secondary-route="batteryReminder"> 低电量提醒</label>
-                                    <label><input type="checkbox" data-secondary-route="twitter"> 推特帖子生成</label>
-                                    <label><input type="checkbox" data-secondary-route="charProfile"> 角色资料生成</label>
-                                    <label><input type="checkbox" data-secondary-route="instagram"> Instagram发帖</label>
+                                <div style="display:flex;flex-direction:column;gap:10px;">
+                                    <label><input type="checkbox" data-secondary-route="journal"> 总结</label>
                                 </div>
                             </div>
                         </div>
@@ -1662,23 +1661,6 @@
                     </div>
                 </div>
 
-                    <!-- App 特效开关 -->
-                    <div class="kkt-group">
-                        <div class="kkt-item">
-                            <div class="kkt-item-icon">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/><path d="M5 16l.7 1.6L7.3 18.3l-1.6.7L5 20.6l-.7-1.6L2.7 18.3l1.6-.7z"/></svg>
-                            </div>
-                            <div class="kkt-item-content">
-                                <div class="kkt-item-title">App 特效</div>
-                            </div>
-                            <div class="kkt-item-control">
-                                <label class="kkt-switch">
-                                    <input type="checkbox" id="app-fx-switch">
-                                    <span class="kkt-slider"></span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
                 <!-- 教程内容区域 -->
                 <div id="settings-tutorial-area" style="margin-top: 20px;"></div>
             </div>
@@ -3584,35 +3566,19 @@
                 </button>
             </div>
             <div class="action-btn-group">
-                <button class="action-btn journal-char-switch-btn" id="journal-switch-char-btn" title="切换角色" aria-label="切换角色">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M17 3l4 4-4 4"/><path d="M21 7H9.5a4.5 4.5 0 0 0-4.5 4.5"/>
-                        <path d="M7 21l-4-4 4-4"/><path d="M3 17h11.5a4.5 4.5 0 0 0 4.5-4.5"/>
-                    </svg>
-                </button>
-                <button class="action-btn" id="journal-manage-btn" title="管理日记">
+                <button class="action-btn" id="generate-new-journal-btn" title="生成新日记">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="24" height="24">
-                        <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
                 </button>
                 <button class="action-btn" id="journal-cancel-manage-btn" title="取消" style="display: none; font-size: 14px; width: auto; padding: 0 8px;">
                     取消
                 </button>
-                <button class="action-btn" id="bind-journal-worldbook-btn" title="绑定世界书">
+                <button class="action-btn" id="bind-journal-worldbook-btn" title="总结功能设置">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="24" height="24">
                         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
                         <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-                    </svg>
-                </button>
-                <button class="action-btn" id="journal-manual-add-btn" title="手动添加总结">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="24" height="24">
-                        <path d="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.13,5.12L18.88,8.87M3,17.25V21H6.75L17.81,9.94L14.06,6.19L3,17.25Z"/>
-                    </svg>
-                </button>
-                <button class="action-btn" id="generate-new-journal-btn" title="生成新日记">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="24" height="24">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
                 </button>
             </div>
@@ -3626,6 +3592,16 @@
             </div>
         </main>
         
+        <!-- 右下角悬浮加号 + 向上弹出的液态玻璃菜单 -->
+        <div class="journal-fab" id="journal-fab">
+            <div id="journal-fab-menu" class="journal-fab-menu" style="display: none;">
+                <div class="menu-item" id="jf-menu-manual-add">手动添加总结</div>
+                <div class="menu-item" id="jf-menu-delete">删除</div>
+                <div class="menu-item" id="jf-menu-merge">合并精简</div>
+            </div>
+            <button class="action-btn" id="journal-fab-btn" aria-label="总结操作">+</button>
+        </div>
+
         <!-- 日记多选操作栏 -->
         <div id="journal-multi-select-bar" style="display: none;">
             <span id="journal-select-count">已选 0 篇</span>
@@ -5147,7 +5123,7 @@
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261203snd1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261203sec1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -5194,7 +5170,7 @@
 <script src="js/lib/maple-crab/maple-crab.js?v=20261111f"></script>
 <script src="js/modules/have_you_eaten.js?v=20261113food5"></script>
 <script src="js/modules/ios_checkbox.js?v=20261203cbskip1"></script>
-<script src="js/ui.js?v=20261202fontfix1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261203cp1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
 <script src="js/modules/chat_list.js?v=20261129tipclean1"></script>
 <script src="js/modules/character_import.js?v=20261203txtchar1"></script>
@@ -5229,23 +5205,23 @@
 <script src="js/modules/my_profile_html.js?v=20261114gy1"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261117sh1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261112w5"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261203btnalign1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261203sb1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/clawd_temperature.js?v=20261113b"></script> <!-- 角色专属温度（clawd 滑块） -->
 <script src="js/modules/notify.js?v=20261129classmerge1"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
 <script src="js/modules/mini_phone.js?v=20261125mp21"></script> <!-- 常驻小手机：悬浮球→点按展开手机框，框里是微信 App 真页面 -->
 <script src="js/modules/keep_alive.js?v=20261125ka1"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
 <script src="js/modules/settings_background.js?v=20261125bg1"></script> <!-- 设置App「后台与保活」折叠组 -->
-<script src="js/modules/settings_api.js?v=20261130presets1"></script> <!-- API 设置与预设 -->
+<script src="js/modules/settings_api.js?v=20261203sec1"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261130presets1"></script> <!-- 聊天预设 -->
 <script src="js/modules/settings_presets.js?v=20261203persona1"></script> <!-- 预设管理 -->
-<script src="js/modules/settings_customize.js?v=20261203desk1"></script> <!-- 个性化与外观设置 -->
+<script src="js/modules/settings_customize.js?v=20261203snd3"></script> <!-- 个性化与外观设置 -->
 <script src="js/modules/notification_skin.js?v=20261203snd1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
 <script src="js/modules/sticker.js?v=20261111zc"></script>   <!-- 表情包管理系统 -->
 <script src="js/modules/worldbook.js?v=20261203wtcat1"></script> <!-- 世界书设定集 -->
 <script src="js/modules/peek.js?v=20261202pk2"></script>      <!-- 偷看手机：浏览器修复、草稿星标收藏、相册图片库、背面果冻风 -->
-<script src="js/modules/journal.js?v=20261129tipclean1"></script>   <!-- 回忆日记生成 -->
+<script src="js/modules/journal.js?v=20261203jr3"></script>   <!-- 回忆日记生成 -->
 <script src="js/modules/storage_html.js?v=20261129tipclean1"></script> <!-- 存储空间HTML注入 -->
 <script src="js/modules/storage.js?v=20261203wtcat1"></script>   <!-- 存储空间分析图表 -->
 <script src="js/modules/widgets.js"></script>   <!-- 桌面小组件设置 -->
@@ -5254,7 +5230,7 @@
 <script src="js/modules/more_menu.js?v=20261202stp1"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261123gc1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261114fb1"></script> <!-- Friends 联系人页背景设置 -->
-<script src="js/modules/char_profile.js?v=20261113ce1"></script> <!-- 角色档案自动生成 -->
+<script src="js/modules/char_profile.js?v=20261203fix1"></script> <!-- 角色档案自动生成 -->
 <script src="js/modules/search.js"></script> <!-- 聊天记录搜索模块 -->
 <script src="js/modules/battery_interaction.js?v=20261127wb1"></script> <!-- 电量交互模块 -->
 <script src="js/modules/gallery.js"></script> <!-- 角色相册管理模块 -->
@@ -5303,7 +5279,7 @@
 <script src="js/workshop_html.js?v=20261117ws2"></script> <!-- 绘图工坊HTML注入 -->
 <script src="js/modules/image-workshop/settings.js?v=20261117ws2"></script>
 <script src="js/modules/image-workshop/prompts.js"></script>
-<script src="js/modules/image-workshop/generation.js?v=20261117ws2"></script>
+<script src="js/modules/image-workshop/generation.js?v=20261203ref1"></script>
 <script src="js/modules/image-workshop/history.js"></script>
 <script src="js/modules/image-workshop/char.js?v=20261129tipclean1"></script>
 <script src="js/workshop.js?v=20261117ws2"></script> <!-- 绘图工坊模块 -->
@@ -5348,7 +5324,7 @@
 <!-- <script src="js/modules/reader_analyzer.js"></script> -->
 <!-- <script src="js/modules/reader_skill_forge.js"></script> -->
 <!-- <script src="js/modules/reader_view.js"></script> -->
-<script src="js/modules/x_bridge.js?v=20261201msgdm3"></script> <!-- X社交适配桥：为pp.js提供chats/apiConfig接口 -->
+<script src="js/modules/x_bridge.js?v=20261203sec1"></script> <!-- X社交适配桥：为pp.js提供chats/apiConfig接口 -->
 <script src="js/modules/pp.js" defer></script> <!-- X社交模块（吃了羊老师的软件，本地化副本） -->
 
 <!-- [4. 程序入口] -->
