@@ -4037,6 +4037,9 @@ function createContextMenu(items, x, y, anchor, opts) {
     removeContextMenu(true); // 清旧菜单，但保留刚弹出的胶囊表情栏
     const menu = document.createElement('div');
     menu.className = 'context-menu';
+    // 锚定气泡的两列网格布局必须先于测量生效：若先按默认单列 flex 量高（约两倍），
+    // 底部气泡翻转上移时会因虚高算出负值被钳到屏幕顶部，菜单远离气泡
+    if (anchor && anchor.getBoundingClientRect) menu.classList.add('ctx-bubble');
 
     menu.style.visibility = 'hidden';
     document.body.appendChild(menu);
@@ -4069,7 +4072,6 @@ function createContextMenu(items, x, y, anchor, opts) {
 
     if (anchor && anchor.getBoundingClientRect) {
         // iMessage 式：长方形液态玻璃菜单出现在选中气泡的正下方，气泡带选中态
-        menu.classList.add('ctx-bubble');
         anchor.classList.add('ctx-selected');
         const ar = anchor.getBoundingClientRect();
         let left = ar.left + ar.width / 2 - rect.width / 2;

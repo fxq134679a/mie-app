@@ -231,7 +231,7 @@ function openBubblePresetPreview(presetName) {
     pvRoot.querySelector('.bppv-root').addEventListener('click', (e) => { if (e.target.classList && e.target.classList.contains('bppv-root')) pvClose(); });
 }
 
-// 选择预设：全屏页面，网格排列（竖屏预览图在上、名字 + 眼睛预览 + 白色「应用」按钮在下，一行三个）
+// 选择预设：全屏页面，与管理聊天预设一致的一行一行列表（预设名 + 👁 预览 + 应用），不显示预览图
 // 渲染进 Shadow DOM：角色设置可能应用了带 !important 的气泡美化 CSS，会把普通弹层压成细条，shadow 里完全隔离
 function _bppEsc(s) {
     return String(s == null ? '' : s)
@@ -250,18 +250,13 @@ function openBubblePresetPicker() {
     host.style.cssText = 'position:fixed;inset:0;z-index:10060;display:none;pointer-events:none;margin:0;padding:0;border:0;background:transparent;';
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
 
-    const cardsHtml = presets.map((p, idx) => {
+    const rowsHtml = presets.map((p, idx) => {
         const name = _bppEsc(p.name);
-        const thumb = p.previewImg
-            ? '<img class="bpp-img" src="' + p.previewImg + '" alt="">'
-            : '<div class="bpp-thumb-empty">暂无预览图</div>';
-        return '<div class="bpp-card" data-idx="' + idx + '">'
-            + '<div class="bpp-thumb" data-name="' + name + '" data-has-img="' + (p.previewImg ? '1' : '0') + '">' + thumb + '</div>'
-            + '<div class="bpp-meta">'
+        return '<div class="bpp-row" data-idx="' + idx + '">'
             + '<div class="bpp-name">' + name + '</div>'
             + '<button type="button" class="bpp-eye" data-name="' + name + '" title="预览">👁</button>'
             + '<button type="button" class="bpp-apply" data-name="' + name + '">应用</button>'
-            + '</div></div>';
+            + '</div>';
     }).join('');
 
     root.innerHTML = [
@@ -271,16 +266,12 @@ function openBubblePresetPicker() {
         '.bpp-head{flex:none;display:flex;align-items:center;padding:56px 14px 12px;background:rgba(255,255,255,.78);border-bottom:.5px solid rgba(0,0,0,.08);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px) saturate(180%);}',
         '.bpp-back{width:34px;height:34px;border:none;background:rgba(0,0,0,.05);border-radius:50%;font-size:22px;line-height:1;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 0 3px 0;}',
         '.bpp-title{flex:1;text-align:center;font-size:16px;font-weight:600;color:#000;letter-spacing:.3px;margin-right:34px;}',
-        '.bpp-grid{flex:1;overflow-y:auto;padding:14px 10px calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:start;-webkit-overflow-scrolling:touch;}',
-        '.bpp-card{min-width:0;background:#fff;border:.5px solid rgba(0,0,0,.1);border-radius:14px;overflow:hidden;}',
-        '.bpp-thumb{position:relative;width:100%;padding-top:133.333%;overflow:hidden;background:linear-gradient(170deg,#fff 0%,#f4f4f4 100%);cursor:zoom-in;}',
-        '.bpp-thumb[data-has-img="0"]{cursor:default;}',
-        '.bpp-img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block;border:0;margin:0;}',
-        '.bpp-thumb-empty{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:rgba(0,0,0,.35);font-size:12px;}',
-        '.bpp-meta{display:flex;align-items:center;gap:6px;padding:7px 8px 9px;}',
-        '.bpp-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11.5px;color:#000;}',
-        '.bpp-eye,.bpp-apply{flex:none;border:1px solid rgba(0,0,0,.14);background:#fff;color:#000;font-size:11px;font-weight:600;line-height:1;padding:5px 10px;border-radius:999px;cursor:pointer;}',
-        '.bpp-eye{font-size:12px;padding:4px 8px;}',
+        '.bpp-list{flex:1;overflow-y:auto;padding:4px 16px calc(20px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;}',
+        '.bpp-row{display:flex;align-items:center;gap:10px;padding:13px 2px;border-bottom:.5px solid rgba(0,0,0,.1);}',
+        '.bpp-row:last-child{border-bottom:none;}',
+        '.bpp-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:#000;}',
+        '.bpp-eye,.bpp-apply{flex:none;border:1px solid rgba(0,0,0,.14);background:#fff;color:#000;font-size:12px;font-weight:600;line-height:1;padding:6px 12px;border-radius:999px;cursor:pointer;}',
+        '.bpp-eye{font-size:13px;padding:5px 10px;}',
         '.bpp-apply:active{background:#000;color:#fff;}',
         '</style>',
         '<div class="bpp-root">',
@@ -288,26 +279,24 @@ function openBubblePresetPicker() {
         '<button type="button" class="bpp-back">‹</button>',
         '<div class="bpp-title">选择预设</div>',
         '</div>',
-        '<div class="bpp-grid">' + cardsHtml + '</div>',
+        '<div class="bpp-list">' + rowsHtml + '</div>',
         '</div>'
     ].join('');
 
     const close = () => { host.style.display = 'none'; };
     root.querySelector('.bpp-back').addEventListener('click', close);
 
-    // 点图片（或眼睛）→ 放大查看；没上传预览图的保持占位不弹窗
-    root.querySelectorAll('.bpp-thumb').forEach(el => {
-        el.addEventListener('click', () => {
-            if (el.dataset.hasImg !== '1') return showToast('该预设还没有预览图，可在气泡库 ＋ → 管理聊天预设里上传');
-            openBubblePresetPreview(el.dataset.name);
-        });
-    });
+    // 眼睛 → 放大查看预览图；没上传预览图的提示
     root.querySelectorAll('.bpp-eye').forEach(btn => {
         btn.addEventListener('click', () => {
+            const presets2 = _getBubblePresets();
+            const p = presets2.find(x => x.name === btn.dataset.name);
+            if (!p) return showToast('未找到该预设');
+            if (!p.previewImg) return showToast('该预设还没有预览图，可在气泡库 ＋ → 管理聊天预设里上传');
             openBubblePresetPreview(btn.dataset.name);
         });
     });
-    // 「应用」→ 选中该预设
+    // 「应用」→ 预设 CSS 自动填进文本框并应用到当前聊天
     root.querySelectorAll('.bpp-apply').forEach(btn => {
         btn.addEventListener('click', () => {
             close();

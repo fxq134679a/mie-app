@@ -1578,7 +1578,29 @@ function addMessageBubble(message, targetChatId, targetChatType) {
 
             const textMatch = previewText.match(/\[.*?的消息[：:]([\s\S]+?)\]/);
             if (textMatch) {
-                previewText = window.MieStardust ? window.MieStardust.redact(textMatch[1], senderChat.stardustEnabled === false ? null : message.dust) : textMatch[1];
+                let innerText = textMatch[1];
+                // 双语模式：通知预览只显示外语原文，剥掉末尾的「中文翻译」/（中文翻译）
+                if (senderChat && senderChat.bilingualModeEnabled) {
+                    const lastClose = innerText.lastIndexOf('」');
+                    if (lastClose > -1) {
+                        const lastOpen = innerText.lastIndexOf('「', lastClose);
+                        if (lastOpen > -1 && innerText.substring(0, lastOpen).trim()) {
+                            innerText = innerText.substring(0, lastOpen).trim();
+                        }
+                    } else {
+                        const lastCloseParen = Math.max(innerText.lastIndexOf(')'), innerText.lastIndexOf('）'));
+                        if (lastCloseParen > -1) {
+                            const lastOpenParen = Math.max(
+                                innerText.lastIndexOf('(', lastCloseParen),
+                                innerText.lastIndexOf('（', lastCloseParen)
+                            );
+                            if (lastOpenParen > -1 && innerText.substring(0, lastOpenParen).trim()) {
+                                innerText = innerText.substring(0, lastOpenParen).trim();
+                            }
+                        }
+                    }
+                }
+                previewText = window.MieStardust ? window.MieStardust.redact(innerText, senderChat.stardustEnabled === false ? null : message.dust) : innerText;
             } else {
                 if (/\[.*?的表情包[：:].*?\]/.test(previewText)) previewText = '[表情包]';
                 else if (/\[.*?的语音[：:].*?\]/.test(previewText)) previewText = '[语音]';

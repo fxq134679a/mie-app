@@ -140,7 +140,7 @@
     }
     </style>
     <!-- CSS Split: Base & Layout -->
-    <link rel="stylesheet" href="css/base.css?v=20261203cp1">
+    <link rel="stylesheet" href="css/base.css?v=20261204me1">
     <link rel="stylesheet" href="css/layout.css?v=20261129classmerge1">
 
     <!-- CSS Split: Core Features -->
@@ -3045,9 +3045,9 @@
         <div class="modal-window">
             <h3 id="message-edit-modal-title">编辑消息</h3>
             <form id="message-edit-form">
-                <div class="form-group" id="message-edit-type-group" style="display: none; margin-bottom: 10px;">
-                    <label style="font-size: 12px; color: #666;">消息类型</label>
-                    <select id="message-edit-type" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #ddd;">
+                <div class="form-group" id="message-edit-type-group" style="display: none;">
+                    <label for="message-edit-type">消息类型</label>
+                    <select id="message-edit-type">
                         <option value="text">文字</option>
                         <option value="voice">语音</option>
                         <option value="image">照片/视频</option>
@@ -3058,20 +3058,20 @@
                     <textarea id="message-edit-textarea" rows="6" required></textarea>
                 </div>
                 <!-- 新增：时间戳编辑输入框，默认隐藏 -->
-                <div class="form-group" id="message-edit-timestamp-group" style="display: none; margin-top: 10px;">
-                    <label for="message-edit-timestamp" style="font-size: 12px; color: #666;">消息时间 (修改可能影响排序)</label>
-                    <div style="display: flex; gap: 8px; align-items: center;">
-                        <input type="datetime-local" id="message-edit-timestamp" step="1" style="flex: 1;">
-                        <button type="button" id="hide-timestamp-btn" class="btn btn-neutral" style="padding: 8px 12px; font-size: 12px; white-space: nowrap; display: none;" title="将时间设置为上一条消息+1分钟">隐藏时间戳</button>
+                <div class="form-group" id="message-edit-timestamp-group" style="display: none;">
+                    <label for="message-edit-timestamp">消息时间</label>
+                    <div class="me-time-row">
+                        <input type="datetime-local" id="message-edit-timestamp" step="1">
+                        <button type="button" id="hide-timestamp-btn" class="btn btn-neutral" style="display: none;" title="将时间设置为上一条消息+1分钟">隐藏时间戳</button>
                     </div>
                 </div>
-                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <div class="me-btn-row">
                     <!-- 新增的删除按钮，默认隐藏 -->
-                    <button type="button" id="debug-delete-msg-btn" class="btn btn-danger" style="flex: 1; display: none;">删除</button>
-                    <button type="submit" class="btn btn-primary" style="flex: 1;">保存</button>
-                    <button type="button" id="cancel-edit-modal-btn" class="btn btn-neutral" style="flex: 1;">取消</button>
+                    <button type="button" id="debug-delete-msg-btn" class="btn btn-danger" style="display: none;">删除</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                    <button type="button" id="cancel-edit-modal-btn" class="btn btn-neutral">取消</button>
                 </div>
-                
+
             </form>
         </div>
     </div>
@@ -5176,11 +5176,11 @@
 <script src="js/lib/maple-crab/maple-crab.js?v=20261111f"></script>
 <script src="js/modules/have_you_eaten.js?v=20261113food5"></script>
 <script src="js/modules/ios_checkbox.js?v=20261203cbskip1"></script>
-<script src="js/ui.js?v=20261203cp1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261204cm14"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
 <script src="js/modules/chat_list.js?v=20261129tipclean1"></script>
 <script src="js/modules/character_import.js?v=20261203txtchar1"></script>
-<script src="js/modules/chat_render.js?v=20261125fx1"></script>
+<script src="js/modules/chat_render.js?v=20261204bl1"></script>
 <script src="js/modules/chat_archives.js?v=20261119long1"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261126api1"></script>
     <script src="js/modules/wx_emoji.js?v=20261111a"></script>
@@ -5219,7 +5219,7 @@
 <script src="js/modules/settings_background.js?v=20261125bg1"></script> <!-- 设置App「后台与保活」折叠组 -->
 <script src="js/modules/settings_api.js?v=20261204sec3"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261130presets1"></script> <!-- 聊天预设 -->
-<script src="js/modules/settings_presets.js?v=20261204bpv1"></script> <!-- 预设管理 -->
+<script src="js/modules/settings_presets.js?v=20261204bpv2"></script> <!-- 预设管理 -->
 <script src="js/modules/settings_customize.js?v=20261204snd4"></script> <!-- 个性化与外观设置 -->
 <script src="js/modules/notification_skin.js?v=20261203snd1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
