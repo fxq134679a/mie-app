@@ -103,10 +103,10 @@ function setupMemoryJournalScreen() {
             const dateVal = document.getElementById('manual-journal-date').value;
             const createdAt = dateVal ? new Date(`${dateVal}T12:00:00`).getTime() : Date.now();
 
-            if (!chat.roleDiaries) {
-                chat.roleDiaries = [];
+            if (!chat.memoryJournals) {
+                chat.memoryJournals = [];
             }
-            chat.roleDiaries.push({
+            chat.memoryJournals.push({
                 id: `journal_${Date.now()}`,
                 range: { start: 0, end: 0 },
                 startMessageId: null,
@@ -123,7 +123,7 @@ function setupMemoryJournalScreen() {
 
             manualJournalModal.classList.remove('visible');
             renderJournalList();
-            showToast('日记已保存');
+            showToast('总结已保存');
         });
     }
 
@@ -171,11 +171,11 @@ function setupMemoryJournalScreen() {
     if (batchDeleteBtn) {
         batchDeleteBtn.addEventListener('click', async () => {
             if (selectedJournalIds.size === 0) return;
-            if (confirm(`确定要删除选中的 ${selectedJournalIds.size} 篇日记吗？此操作不可恢复。`)) {
+            if (confirm(`确定要删除选中的 ${selectedJournalIds.size} 篇总结吗？此操作不可恢复。`)) {
                 const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
                 if (!chat) return;
 
-                chat.roleDiaries = odDiaryStore(chat).filter(j => !selectedJournalIds.has(j.id));
+                chat.memoryJournals = (chat.memoryJournals || []).filter(j => !selectedJournalIds.has(j.id));
                 await saveData();
                 toggleMultiSelectMode(false);
                 renderJournalList();
@@ -199,12 +199,7 @@ function setupMemoryJournalScreen() {
         selectedJournalIds.clear();
         updateSelectCount();
 
-        // 书架视图下进入多选：先切到平铺列表，勾选框才有卡片可挂
-        if (active && currentChatType === 'private' && !odCurrentMonth) {
-            odCurrentMonth = 'ALL';
-            renderJournalList();
-        }
-
+        // 多选入口现在只在总结页（加号菜单），无需书架/平铺视图切换
         const container = document.getElementById('journal-list-container');
         const cards = container.querySelectorAll('.journal-card');
         
@@ -220,11 +215,6 @@ function setupMemoryJournalScreen() {
                 card.classList.add('select-mode');
             });
         } else {
-            // 退出多选：回到书架视图
-            if (currentChatType === 'private' && odCurrentMonth === 'ALL') {
-                odCurrentMonth = null;
-                renderJournalList();
-            }
             if (manageBtn) manageBtn.style.display = 'flex';
             cancelManageBtn.style.display = 'none';
             multiSelectBar.style.display = 'none';
@@ -250,8 +240,8 @@ function setupMemoryJournalScreen() {
         const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
         if (!chat) return;
 
-        // 1. 获取选中的日记对象并排序（合并入口在日记书架，走 roleDiaries）
-        const selectedJournals = odDiaryStore(chat)
+        // 1. 获取选中的总结对象并排序（加号入口在总结页，走 memoryJournals）
+        const selectedJournals = (chat.memoryJournals || [])
             .filter(j => journalIds.includes(j.id))
             .sort((a, b) => a.range.start - b.range.start); // 按消息范围起始排序
 
@@ -265,7 +255,7 @@ function setupMemoryJournalScreen() {
         const combinedContent = selectedJournals.map(j => `【${j.title}】\n${j.content}`).join('\n\n---\n\n');
 
         // 4. 构建 Prompt
-        let summaryPrompt = `你是一个专业的档案记录员。请将以下多篇日记合并整理成一篇连贯、精简的“回忆录”。\n\n`;
+        let summaryPrompt = `你是一个专业的档案记录员。请将以下多篇总结合并整理成一篇连贯、精简的“回忆录”。\n\n`;
 
         summaryPrompt += `【核心要求】\n`;
         summaryPrompt += `1. **体现时间进程**：正文内容必须按时间顺序组织，并明确指出时间点。**格式规范：**请严格按照“x年x月x日，发生了[事件]”的格式进行叙述，确保时间线清晰。\n`;
@@ -330,7 +320,7 @@ function setupMemoryJournalScreen() {
             const titleMatch = rawContent.match(/<title>([\s\S]*?)<\/title>/i);
             const contentMatch = rawContent.match(/<content>([\s\S]*?)<\/content>/i);
 
-            const parsedTitle = titleMatch ? titleMatch[1].trim() : "合并日记";
+            const parsedTitle = titleMatch ? titleMatch[1].trim() : "合并总结";
             const parsedContent = contentMatch ? contentMatch[1].trim() : "内容为空。";
 
             const newJournal = {
@@ -343,17 +333,17 @@ function setupMemoryJournalScreen() {
                 createdAt: Date.now(),
                 chatId: currentChatId,
                 chatType: currentChatType,
-                isFavorited: false 
+                isFavorited: false
             };
 
-            if (!chat.roleDiaries) {
-                chat.roleDiaries = [];
+            if (!chat.memoryJournals) {
+                chat.memoryJournals = [];
             }
-            chat.roleDiaries.push(newJournal);
+            chat.memoryJournals.push(newJournal);
             await saveData();
 
             renderJournalList();
-            showToast('日记合并完成！');
+            showToast('总结合并完成！');
 
         } catch (error) {
             const card = document.getElementById('journal-generating-card');
@@ -802,7 +792,7 @@ function renderJournalList() {
         if (switchBtn0) switchBtn0.style.display = 'none'; // 群聊总结就是本群的，不能切换
         if (bindBtn) bindBtn.style.display = 'none';
         const fabEl0 = document.getElementById('journal-fab');
-        if (fabEl0) fabEl0.style.display = 'none'; // FAB 是日记操作（手写/多选/合并），总结页不放
+        if (fabEl0) fabEl0.style.display = 'block'; // FAB 是总结操作（手动添加/多选/合并），总结页要放
         if (title) { title.style.display = ''; title.textContent = '智能总结'; }
         if (placeholder) {
             placeholder.innerHTML = '<p>还没有总结哦~</p>';
@@ -823,7 +813,7 @@ function renderJournalList() {
         if (title) title.style.display = 'none';
         if (bindBtn) bindBtn.style.display = 'none';
         const fabElD = document.getElementById('journal-fab');
-        if (fabElD) fabElD.style.display = 'block'; // 日记页才有手写/多选/合并
+        if (fabElD) fabElD.style.display = 'none'; // FAB 是总结操作，日记页不放
         const odActionsD = document.getElementById('od-char-actions');
         if (odActionsD) odActionsD.style.display = 'flex'; // CSS 默认 display:none，这里要显式打开
         const switchBtnD = document.getElementById('journal-switch-char-btn');
@@ -854,7 +844,7 @@ function renderJournalList() {
         if (switchBtn1) switchBtn1.style.display = 'none'; // 从聊天功能栏进入就是当前角色的总结，不能切换角色
         if (bindBtn) bindBtn.style.display = '';
         const fabEl1 = document.getElementById('journal-fab');
-        if (fabEl1) fabEl1.style.display = 'none'; // FAB 是日记操作，总结页不放
+        if (fabEl1) fabEl1.style.display = 'block'; // FAB 是总结操作，总结页要放
         if (title) { title.style.display = ''; title.textContent = '总结'; }
         if (placeholder) {
             placeholder.innerHTML = '<p>还没有总结哦~</p>';
@@ -873,7 +863,7 @@ function renderJournalList() {
     const odActions = document.getElementById('od-char-actions');
     if (odActions) odActions.style.display = 'none';
     const fabElA = document.getElementById('journal-fab');
-    if (fabElA) fabElA.style.display = 'block'; // 日记 App 书架也可手写/多选/合并
+    if (fabElA) fabElA.style.display = 'none'; // FAB 是总结操作，日记 App 书架不放
     if (placeholder) {
         placeholder.innerHTML = '<p>还没有日记哦~</p>';
     }

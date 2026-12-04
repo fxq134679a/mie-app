@@ -433,7 +433,28 @@ function renderChatList() {
                     if (plainTextMatch && plainTextMatch[1]) {
                         text = plainTextMatch[1].trim();
                     }
-                    text = text.replace(/\[发送时间:.*?\]$/, '').trim(); 
+                    // 双语模式：列表预览只显示外语原文，剥掉末尾的「中文翻译」/（中文翻译）
+                    if (chat.bilingualModeEnabled && lastMsg.role === 'assistant') {
+                        const lastClose = text.lastIndexOf('」');
+                        if (lastClose > -1) {
+                            const lastOpen = text.lastIndexOf('「', lastClose);
+                            if (lastOpen > -1 && text.substring(0, lastOpen).trim()) {
+                                text = text.substring(0, lastOpen).trim();
+                            }
+                        } else {
+                            const lastCloseParen = Math.max(text.lastIndexOf(')'), text.lastIndexOf('）'));
+                            if (lastCloseParen > -1) {
+                                const lastOpenParen = Math.max(
+                                    text.lastIndexOf('(', lastCloseParen),
+                                    text.lastIndexOf('（', lastCloseParen)
+                                );
+                                if (lastOpenParen > -1 && text.substring(0, lastOpenParen).trim()) {
+                                    text = text.substring(0, lastOpenParen).trim();
+                                }
+                            }
+                        }
+                    }
+                    text = text.replace(/\[发送时间:.*?\]$/, '').trim();
                     if (window.MieStardust && (chat.type === 'group' || chat.stardustEnabled !== false)) text = window.MieStardust.redact(text, lastMsg.dust);
                     const htmlRegex = /<[a-z][\s\S]*>/i;
                     if (htmlRegex.test(text)) {

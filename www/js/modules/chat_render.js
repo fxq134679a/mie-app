@@ -221,8 +221,12 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         messageArea.prepend(loadMoreButton);
     }
     if (forceScrollToBottom) {
+        // 进入聊天室的首次定位：临时禁用平滑滚动，直接落在最底部，
+        // 避免页面先停在顶部再平滑滚到最近的 messages（scroll-behavior: smooth 导致）
         setTimeout(() => {
+            messageArea.style.scrollBehavior = 'auto';
             messageArea.scrollTop = messageArea.scrollHeight;
+            messageArea.style.scrollBehavior = '';
         }, 0);
     } else if (isLoadMore) {
         // 临时禁用平滑滚动以防止位置跳动

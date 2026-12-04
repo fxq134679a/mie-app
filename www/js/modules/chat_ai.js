@@ -322,7 +322,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                    prefix = `[system: ${timeStr}]`;
                    
                    if (typeof isTimePerceptionEnabled === 'function' && isTimePerceptionEnabled() && timeDiff > 30 * 60 * 1000 && lastMsgTimeForAI !== 0) {
-                       prefix += `\n[system: 距离上次互动已过去 ${formatTimeGap(timeDiff)}。话题可能已中断，请自然地开启新话题或对时间流逝做出反应。]`;
+                       prefix += `\n[system: 距离上次互动已过去 ${formatTimeGap(timeDiff)}。请先对这段间隔做出符合你性格的轻微反应（如随口一问或轻轻调侃，点到为止），再自然接续或开启新话题。]`;
                    }
                    
                    prefix += '\n';
@@ -485,20 +485,26 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             };
 
             let lastTimeMarkerForAI = 0;
-            
+            let lastMsgTimeForAI = 0;
+
             historySlice.forEach(msg => {
                let content;
                let prefix = '';
-               
+
                const currentMsgTime = msg.timestamp;
                const isSameMarkerDay = new Date(currentMsgTime).toDateString() === new Date(lastTimeMarkerForAI).toDateString();
-               
+
                if (lastTimeMarkerForAI === 0 || currentMsgTime - lastTimeMarkerForAI >= 10 * 60 * 1000 || !isSameMarkerDay) {
                    const dateObj = new Date(currentMsgTime);
                    const timeStr = `${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())} ${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
-                   prefix = `[system: ${timeStr}]\n`;
+                   prefix = `[system: ${timeStr}]`;
+                   if (typeof isTimePerceptionEnabled === 'function' && isTimePerceptionEnabled() && currentMsgTime - lastMsgTimeForAI > 30 * 60 * 1000 && lastMsgTimeForAI !== 0) {
+                       prefix += `\n[system: 距离上次互动已过去 ${formatTimeGap(currentMsgTime - lastMsgTimeForAI)}。请先对这段间隔做出符合你性格的轻微反应（如随口一问或轻轻调侃，点到为止），再自然接续或开启新话题。]`;
+                   }
+                   prefix += '\n';
                    lastTimeMarkerForAI = currentMsgTime;
                }
+               lastMsgTimeForAI = currentMsgTime;
 
                if (msg.role === 'user' && msg.quote) {
                    const replyTextMatch = msg.content.match(/\[.*?的消息：([\s\S]+?)\]/);
@@ -1390,23 +1396,22 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             const stickerMatch = item.content.match(stickerRegex);
             if (stickerMatch) {
                 const stickerName = stickerMatch[1].trim();
-                const groups = (chat.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+                const groups = (chat.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(s => s && s !== '未分类');
                 let targetSticker = null;
-                
-                // 1. 优先在绑定分组中查找
+
                 if (groups.length > 0) {
+                    // 1. 绑定了分组：只在勾选分组的表情包中查找（与提示词侧列表一致），
+                    //    取消勾选的分组立即失效，不再全局兜底
                     targetSticker = db.myStickers.find(s => groups.includes(s.group) && s.name === stickerName);
-                }
-                
-                // 2. 兜底在所有表情包中查找
-                if (!targetSticker) {
+                } else {
+                    // 2. 未绑定任何分组：不限制，在所有表情包中查找
                     targetSticker = db.myStickers.find(s => s.name === stickerName);
                 }
-                
+
                 // 3. 如果完全找不到，则剔除该消息
                 if (!targetSticker) {
-                    console.log(`[Auto-Filter] 剔除不存在的表情包: ${stickerName}`);
-                    continue; 
+                    console.log(`[Auto-Filter] 剔除不存在或未勾选分组的表情包: ${stickerName}`);
+                    continue;
                 }
             }
 
