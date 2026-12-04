@@ -147,7 +147,11 @@ function openChatFromToast(toastElement) {
     if (typeof updateCustomBubbleStyle === 'function') {
         updateCustomBubbleStyle(chatId, chat.customBubbleCss, chat.useCustomBubbleCss);
     }
+    // 从通知点进来的会话先静音：后续消息不再弹这个角色的顶栏通知，
+    // 直到用户在会话里回复过、或下次手动（非通知）进入该会话才恢复
+    window.__muteNotifyNextOpen = true;
     openChatRoom(chatId, chatType);
+    window.__muteNotifyNextOpen = false;
     if (document.body.classList.contains('c-mode')) {
         const cPage = document.getElementById('c-page');
         if (cPage) cPage.classList.remove('on');
@@ -485,8 +489,9 @@ function formatTimeGap(milliseconds) {
 }
 
 /* 该角色的自定义气泡 CSS 是否写了查手机图标（peek）相关的选择器。
-   是的话，「显示查手机图标」关闭时不再套 mie-peek-hidden 的视觉清除规则，
-   避免把用户自己写的查手机位置样式一并抹掉。 */
+   是的话，「显示查手机图标」开关不再套 mie-peek-hidden 的视觉清除规则：
+   用户 CSS 会自动接管/覆盖原本的手机图标（原位置样式被 CSS 覆盖，CSS 手机必须显示），
+   无需手动去关开关，关了也不会把用户自己写的手机样式抹掉。 */
 function chatCustomCssCoversPeek(chat) {
     if (!chat) return false;
     let css = '';
@@ -498,7 +503,8 @@ function chatCustomCssCoversPeek(chat) {
         enabled = !!chat.useCustomBubbleCss;
         css = chat.customBubbleCss || '';
     }
-    return enabled && /peek/i.test(css);
+    // peek：#peek-btn / .mie-peek-* 系列；mie-st-：手机样式类（mie-st-emu/ape/kang）；另兼容中文「查手机」写法
+    return enabled && /peek|mie-st-|查手机/i.test(css);
 }
 
 function calculateVoiceDuration(text) {
@@ -1247,6 +1253,27 @@ window.pad = pad;
 window.formatTimeGap = formatTimeGap;
 window.filterHistoryForAI = filterHistoryForAI;
 window.showToast = showToast;
+
+/* 底部小弹窗：页面底部短暂浮出一条提示（默认 1 秒），与顶部 toast 互不影响 */
+let _bottomToastTimer = null;
+function showBottomToast(text, ms) {
+    let el = document.getElementById('bottom-toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'bottom-toast';
+        el.style.cssText = 'position:fixed;bottom:calc(34px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);background:rgba(20,20,20,.85);color:#fff;padding:9px 26px;border-radius:22px;font-size:13px;line-height:1;z-index:21000;opacity:0;transition:opacity .18s ease,transform .18s ease;pointer-events:none;max-width:80%;text-align:center;white-space:nowrap;';
+        document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.opacity = '1';
+    el.style.transform = 'translateX(-50%) translateY(0)';
+    clearTimeout(_bottomToastTimer);
+    _bottomToastTimer = setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(-50%) translateY(16px)';
+    }, ms || 1000);
+}
+window.showBottomToast = showBottomToast;
 window.playSound = (typeof playSound !== 'undefined') ? playSound : null; // 防止循环依赖
 
 // ============================================================

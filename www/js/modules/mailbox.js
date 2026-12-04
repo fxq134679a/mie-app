@@ -583,12 +583,15 @@
                     </div>
                     <div class="mb-role-font-list" id="mb-role-font-list"></div>
                 </div>
-                <div class="mb-role-fonts">
-                    <div class="mb-role-fonts-head">
+                <div class="mb-role-fonts mb-decor-section">
+                    <button type="button" class="mb-role-fonts-head mb-decor-toggle" id="mb-decor-toggle" aria-expanded="false" aria-controls="mb-decor-panel">
                         <span>信件装饰效果（按角色）</span>
+                        <span class="mb-decor-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <div class="mb-decor-panel" id="mb-decor-panel" hidden>
+                        <div class="mb-decor-list" id="mb-decor-list"></div>
                         <button type="button" class="mb-decor-test" id="mb-decor-test-btn">放一封测试信</button>
                     </div>
-                    <div class="mb-decor-list" id="mb-decor-list"></div>
                 </div>
                 <p class="mb-note">信件只保存在这台设备里。密码锁是本地锁，不用于保护真正机密的信息。</p>
             </div>
@@ -2680,7 +2683,19 @@
             previewRoleFont($('mb-paper-font'));
             renderRoleFonts();
             renderDecorList();
+            // 装饰效果默认收起，每次打开设置都先折叠
+            $('mb-decor-panel').hidden = true;
+            $('mb-decor-toggle').setAttribute('aria-expanded', 'false');
             $('mb-settings-modal').classList.add('open');
+        });
+        // 信件装饰效果：点击标题展开/收起（展开时按最新角色数据重渲染）
+        $('mb-decor-toggle').addEventListener('click', () => {
+            const panel = $('mb-decor-panel');
+            const toggle = $('mb-decor-toggle');
+            const opening = panel.hidden;
+            panel.hidden = !opening;
+            toggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
+            if (opening) renderDecorList();
         });
         $('mb-decor-list').addEventListener('change', (event) => {
             const input = event.target.closest('input[data-decor]');

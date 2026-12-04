@@ -489,3 +489,17 @@
     transition: transform .15s ease;
 }
 .ks-exit:active { transform: scale(.9); }
+
+/* ── 收藏详情里的语音条：模拟聊天语音气泡，有音频的点击回放 ── */
+.ks-voice { display: flex; align-items: center; gap: 8px; min-width: 84px; max-width: 78%; }
+.ks-voice .ks-vplay {
+    flex: none; width: 24px; height: 24px; border-radius: 50%;
+    background: rgba(0, 0, 0, .08); color: inherit;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; line-height: 1; padding-left: 1px;
+}
+.ks-voice.has-aud { cursor: pointer; }
+.ks-voice.has-aud .ks-vplay { background: rgba(52, 120, 246, .15); color: #3478f6; }
+.ks-voice .ks-vtxt { font-size: 13px; opacity: .85; white-space: pre-wrap; word-break: break-word; }
+.ks-voice.playing .ks-vplay { animation: ksVPlay 1s ease-in-out infinite; }
+@keyframes ksVPlay { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }

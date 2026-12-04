@@ -1,11 +1,11 @@
 /* ============================================================
-   常驻小手机（mini_phone）：悬浮小手机图标 → 点按弹出手机框，
+   悬浮小手机（mini_phone）：悬浮小手机图标 → 点按弹出手机框，
    框里就是微信 App 的真页面（DOM 原样搬进去，同一个路口的另一扇门，
    数据/功能/消息完全同步）。
    - 仅 phone 模式（db.uiMode==='mie'）显示；微信 App 自己的页面不显示
    - 按住拖动挪位置，松手即落位；快速点按（没拖动）展开
    - 展开动画：从悬浮球位置放大成手机框；点框底横条（Home Indicator）收回
-   - 设置入口：美化 App 底部「常驻小手机」组（开关 + 三种图标样式：经典手机/灵动岛 iPhone/霓虹渐变手机）
+   - 设置入口：美化 App「个性化」分组内、自定义图标下方的折叠项（默认收起，点开有开关 + 三种图标样式：经典手机/灵动岛 iPhone/霓虹渐变手机）
    桥契约（ui.js / settings_customize.js 已挂钩）：
      window.MiniPhone.rehostActive(targetScreen) —— switchScreen 里调用，
        小手机开着时保证 modal 背后的宿主页面不被切屏逻辑熄掉；
@@ -61,7 +61,7 @@
             cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;
             filter:drop-shadow(0 4px 10px rgba(0,0,0,.28));transition:transform .18s ease;will-change:transform;}
         #miniphone-fab .mie-peek-phone{--pp-h:46px;}
-        /* 点击不弹跳：只亮屏（.lit 由 peek.css 接管），随后直接长成手机框 */
+        /* 点击不弹跳不动画：手机框直接出现在页面上 */
         #miniphone-fab:active{transform:scale(.92);}
         #miniphone-fab.mp-dragging{transition:none;transform:scale(1.12);}
         #miniphone-modal{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;
@@ -308,37 +308,12 @@
         });
     }
 
-    /* FLIP：从悬浮球的位置长成手机框（动画作用于壳层） */
-    function animateFrom(rect) {
-        const fr = shell.getBoundingClientRect();
-        const dx = (rect.left + rect.width / 2) - (fr.left + fr.width / 2);
-        const dy = (rect.top + rect.height / 2) - (fr.top + fr.height / 2);
-        const sx = Math.max(.08, rect.width / fr.width);
-        const sy = Math.max(.08, rect.height / fr.height);
-        shell.style.transition = 'none';
-        shell.style.transformOrigin = 'center center';
-        shell.style.transform = `translate(${dx}px,${dy}px) scale(${sx},${sy})`;
-        shell.style.opacity = '.35';
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-            shell.style.transition = 'transform .42s cubic-bezier(.32,.72,.33,1),opacity .3s ease';
-            shell.style.transform = 'none';
-            shell.style.opacity = '1';
-        }));
-    }
-
     function openMini(fromEl) {
-        if (state.open || state.closing || state.opening) return;
+        if (state.open || state.closing) return;
         if (!fab) return;
-        // 点击不弹跳：屏幕直接点亮（.lit，peek.css 三种样式各自亮法），亮起后直接长成手机框
-        state.opening = true;
+        // 点击直出：不做亮屏过渡、不做 FLIP 生长动画，手机框直接出现在页面上
         state.fabRect = fab.getBoundingClientRect();
-        const peekEl = fab.querySelector('.mie-peek-phone');
-        if (peekEl) peekEl.classList.add('lit');
-        setTimeout(() => {
-            state.opening = false;
-            openMiniNow(state.fabRect);
-            // .lit 留在悬浮球上，关闭缩回时再熄屏
-        }, 420);
+        openMiniNow(state.fabRect);
     }
 
     function openMiniNow(rect) {
@@ -363,8 +338,11 @@
             try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { /* 渲染失败不影响弹出 */ }
         }
 
+        // 背景遮罩同步直出：禁用过渡，无任何淡入动画
+        modal.style.transition = 'none';
         modal.classList.add('mp-open');
-        if (rect) animateFrom(rect);
+        void modal.offsetWidth;
+        modal.style.transition = '';
     }
 
     function closeMini(animated) {
@@ -431,7 +409,7 @@
         restoreQuiet();
     }
 
-    /* ---------- 美化 App 设置组 ---------- */
+    /* ---------- 美化 App 设置组（个性化分组 · 自定义图标下方，默认折叠，点击展开） ---------- */
     function renderSettings(container) {
         if (!container || document.getElementById('miniphone-group')) return;
         injectStyle();
@@ -439,11 +417,16 @@
         const group = document.createElement('div');
         group.id = 'miniphone-group';
         group.innerHTML = `
-            <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666;">常驻小手机</div>
-            <div class="kkt-group">
+            <div class="kkt-item" id="miniphone-toggle-item" style="cursor:pointer;">
+                <div class="kkt-item-content">
+                    <div class="kkt-item-title">悬浮小手机</div>
+                </div>
+                <span class="kkt-arrow" id="miniphone-arrow" style="transition:transform .2s ease;">›</span>
+            </div>
+            <div id="miniphone-panel" style="display:none;">
                 <div class="kkt-item">
                     <div class="kkt-item-content">
-                        <div class="kkt-item-title">常驻小手机</div>
+                        <div class="kkt-item-title">开启悬浮小手机</div>
                     </div>
                     <div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="miniphone-enabled"><span class="kkt-slider"></span></label></div>
                 </div>
@@ -460,13 +443,26 @@
             </div>`;
         container.appendChild(group);
 
+        // 折叠交互：点击标题展开/收起（默认收起），箭头随展开旋转 90°
+        const panel = group.querySelector('#miniphone-panel');
+        const arrow = group.querySelector('#miniphone-arrow');
+        const toggleItem = group.querySelector('#miniphone-toggle-item');
+        let expanded = false;
+        toggleItem.addEventListener('click', () => {
+            expanded = !expanded;
+            panel.style.display = expanded ? '' : 'none';
+            toggleItem.style.borderBottom = expanded ? '' : 'none';
+            arrow.style.transform = expanded ? 'rotate(90deg)' : '';
+        });
+        toggleItem.style.borderBottom = 'none';
+
         const sw = group.querySelector('#miniphone-enabled');
         sw.checked = c.enabled === true;
         sw.addEventListener('change', () => {
             saveCfg({ enabled: sw.checked });
             ensureFab();
             updateVisibility();
-            if (typeof showToast === 'function') showToast(sw.checked ? '常驻小手机已开启' : '常驻小手机已关闭');
+            if (typeof showToast === 'function') showToast(sw.checked ? '悬浮小手机已开启' : '悬浮小手机已关闭');
         });
         group.querySelectorAll('.mp-style-btn').forEach((btn) => {
             btn.classList.toggle('on', normStyle(c.style) === btn.dataset.style);

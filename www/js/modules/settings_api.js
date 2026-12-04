@@ -310,56 +310,79 @@ function updateVisionLabel() {
     const el = document.getElementById('vision-model-label');
     if (el) el.textContent = (db.apiSettings && db.apiSettings.visionModel) || '不使用';
 }
-function openVisionModelPicker() {
-    let modal = document.getElementById('vision-model-modal');
-    if (!modal) {
-        modal = document.createElement('div');
-        modal.id = 'vision-model-modal';
-        modal.className = 'modal-overlay';
-        modal.innerHTML = `
-            <div class="modal-window" style="max-width:330px;width:86%;max-height:72vh;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;">
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;flex:none;">
-                    <h3 style="margin:0;font-size:15px;">选择识图模型</h3>
-                    <button type="button" class="icon-btn-simple" id="vision-model-close">✕</button>
-                </div>
-                <div id="vision-model-hint" style="padding:0 16px 8px;font-size:12px;color:#999;flex:none;"></div>
-                <div id="vision-model-rows" style="overflow-y:auto;padding:0 10px 12px;flex:1;min-height:0;-webkit-overflow-scrolling:touch;"></div>
-            </div>`;
-        document.body.appendChild(modal);
-        const st = document.createElement('style');
-        st.textContent = '.vision-model-row:hover{background:#f5f5f7 !important;}.vision-model-row:active{background:#eceff3 !important;}';
-        document.head.appendChild(st);
-        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('visible'); });
-        document.getElementById('vision-model-close').addEventListener('click', () => modal.classList.remove('visible'));
-    }
+
+/* 识图模型选择：不用弹窗，点击行在原位向下展开 iOS 液态玻璃面板；
+   模型名完整换行显示，不再折叠省略 */
+function _vmEnsureStyles() {
+    if (document.getElementById('vm-expand-style')) return;
+    const st = document.createElement('style');
+    st.id = 'vm-expand-style';
+    st.textContent = [
+        '.vm-inner{background:rgba(255,255,255,.62);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.65);border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.7);max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}',
+        '.vm-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:11px 14px;font-size:13px;line-height:1.45;color:#111;word-break:break-all;cursor:pointer;}',
+        '.vm-row + .vm-row{border-top:.5px solid rgba(0,0,0,.07);}',
+        '.vm-row:active{background:rgba(0,0,0,.05);}',
+        '.vm-row.sel{background:rgba(52,120,246,.09);}',
+        '.vm-row .vm-ck{flex:none;color:#3478f6;font-weight:700;padding-top:1px;}'
+    ].join('');
+    document.head.appendChild(st);
+}
+
+function _vmClose() {
+    const panel = document.getElementById('vision-model-expand');
+    if (!panel || !panel.classList.contains('open')) return;
+    panel.style.maxHeight = panel.scrollHeight + 'px';
+    void panel.offsetHeight; // 强制回流，让过渡从当前高度收起
+    panel.classList.remove('open');
+    panel.style.maxHeight = '0px';
+    panel.style.opacity = '0';
+    const arrow = document.getElementById('vision-model-arrow');
+    if (arrow) arrow.style.transform = '';
+}
+
+function _vmRenderRows() {
     const all = (db.apiSettings && Array.isArray(db.apiSettings.lastModels)) ? db.apiSettings.lastModels : [];
     const saved = (db.apiSettings && db.apiSettings.visionModel) || '';
     const hits = all.filter(isVisionModelName);
     const list = hits.length ? hits : all;
-    const hint = document.getElementById('vision-model-hint');
-    if (hint) hint.textContent = hits.length
-        ? `已从拉取的模型里自动提取 ${hits.length} 个可识图的模型`
-        : (all.length ? '没认出明确的视觉模型，先列出全部模型可选' : '还没拉取过模型列表，请先点上面的「拉取」');
-    const rows = document.getElementById('vision-model-rows');
-    if (rows) {
-        const rowHtml = (val, text) => `
-            <div class="vision-model-row" data-v="${String(val).replace(/"/g, '&quot;')}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 10px;border-radius:10px;cursor:pointer;font-size:14px;color:#222;${val === saved ? 'background:#eef4ff;' : ''}">
-                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${String(text).replace(/</g, '&lt;')}</span>
-                <span class="vm-ck" style="flex:none;color:#3478f6;font-weight:700;${val === saved ? 'visibility:visible;' : 'visibility:hidden;'}">✓</span>
-            </div>`;
-        rows.innerHTML = rowHtml('', '不使用') + list.map(m => rowHtml(m, m)).join('');
-        rows.querySelectorAll('.vision-model-row').forEach(r => {
-            r.addEventListener('click', async () => {
-                db.apiSettings = db.apiSettings || {};
-                db.apiSettings.visionModel = r.dataset.v || '';
-                await saveData();
-                updateVisionLabel();
-                modal.classList.remove('visible');
-                showToast(r.dataset.v ? '识图模型：' + r.dataset.v : '识图模型已关闭');
-            });
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const rowHtml = (val) => `
+        <div class="vm-row${val === saved ? ' sel' : ''}" data-v="${esc(val)}">
+            <span>${esc(val) || '不使用'}</span>
+            <span class="vm-ck"${val === saved ? '' : ' style="visibility:hidden;"'}>✓</span>
+        </div>`;
+    return rowHtml('') + list.map(m => rowHtml(m)).join('');
+}
+
+function _vmOpen() {
+    _vmEnsureStyles();
+    const panel = document.getElementById('vision-model-expand');
+    if (!panel) return;
+    panel.innerHTML = '<div class="vm-inner">' + _vmRenderRows() + '</div>';
+    panel.classList.add('open');
+    const inner = panel.querySelector('.vm-inner');
+    const h = Math.min(inner.scrollHeight, Math.round(window.innerHeight * 0.5)) + 16;
+    panel.style.maxHeight = h + 'px';
+    panel.style.opacity = '1';
+    const arrow = document.getElementById('vision-model-arrow');
+    if (arrow) arrow.style.transform = 'rotate(90deg)';
+    panel.querySelectorAll('.vm-row').forEach(r => {
+        r.addEventListener('click', async () => {
+            db.apiSettings = db.apiSettings || {};
+            db.apiSettings.visionModel = r.dataset.v || '';
+            await saveData();
+            updateVisionLabel();
+            _vmClose();
+            showToast(r.dataset.v ? '识图模型：' + r.dataset.v : '识图模型已关闭');
         });
-    }
-    modal.classList.add('visible');
+    });
+}
+
+function toggleVisionModelExpand() {
+    const panel = document.getElementById('vision-model-expand');
+    if (!panel) return;
+    if (panel.classList.contains('open')) _vmClose();
+    else _vmOpen();
 }
 
 function setupApiSettingsApp() {
@@ -372,9 +395,9 @@ function setupApiSettingsApp() {
             gemini: 'https://generativelanguage.googleapis.com'
         };
     db.apiSettings && (n.value = db.apiSettings.provider || 'newapi', r.value = db.apiSettings.url || '', s.value = db.apiSettings.key || '', db.apiSettings.model && (a.innerHTML = `<option value="${db.apiSettings.model}">${db.apiSettings.model}</option>`));
-    // 识图模型：按钮 + 弹窗选择，行末标签显示当前选择
+    // 识图模型：点击行原位展开液态玻璃面板选择，行末标签显示当前选择
     const visionBtn = document.getElementById('vision-model-btn');
-    if (visionBtn) visionBtn.addEventListener('click', openVisionModelPicker);
+    if (visionBtn) visionBtn.addEventListener('click', toggleVisionModelExpand);
     updateVisionLabel();
     if (db.apiSettings && typeof db.apiSettings.streamEnabled !== 'undefined') { document.getElementById('stream-switch').checked = db.apiSettings.streamEnabled; } else { document.getElementById('stream-switch').checked = true; }
     
@@ -561,13 +584,14 @@ function setupApiSettingsApp() {
             }
         } catch (err) { console.warn('语音设置随主保存失败', err); }
         await saveData();
-        showToast('已保存：' + ['API'].concat(savedParts).join('、') + '！')
+        if (typeof showBottomToast === 'function') showBottomToast('已保存', 1000);
+        else showToast('已保存', 1000);
     })
 }
 
 function getDefaultSecondaryApiRoutes() {
-    // 副 API 现在只服务微信底部的「总结」（journal），其余功能不再走副 API
-    return { journal: false };
+    // journal = 微信底部「总结」；xDm/xTweets/xComments/xSearch = 推特 APP 内各生成点
+    return { journal: false, xDm: false, xTweets: false, xComments: false, xSearch: false };
 }
 
 function readSecondaryApiSettings() {

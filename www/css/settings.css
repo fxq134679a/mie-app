@@ -2834,7 +2834,7 @@ input:checked + .kkt-slider:before {
 #icon-settings-modal .icg-header,
 #icon-presets-modal .icg-header {
     flex: none;
-    padding: 10px 8px;
+    padding: 50px 8px 10px;
     background-color: rgba(255, 255, 255, .78);
     background-image: linear-gradient(180deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .7) 100%);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
@@ -2886,28 +2886,17 @@ input:checked + .kkt-slider:before {
     padding: 14px 14px calc(36px + env(safe-area-inset-bottom));
 }
 
-.icg-tip {
-    font-size: 12px;
-    line-height: 1.65;
-    color: #000;
-    padding: 0 4px 4px;
-}
-
-/* ---- 每本 App 一张白玻璃卡 ---- */
+/* ---- 每个图标一行：不用胶囊卡片，直接白底平铺 ---- */
 .icg-row {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 12px 14px;
-    border-radius: 20px;
-    background-color: rgba(255, 255, 255, .74);
-    background-image: linear-gradient(145deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .66) 100%);
-    -webkit-backdrop-filter: blur(20px) saturate(185%);
-    backdrop-filter: blur(20px) saturate(185%);
-    border: 1px solid rgba(255, 255, 255, .94);
-    box-shadow: 0 10px 24px rgba(28, 28, 30, .07), 0 1px 3px rgba(28, 28, 30, .04),
-        inset 0 1.5px 1px rgba(255, 255, 255, .96), inset 0 -1px 1px rgba(255, 255, 255, .5);
+    padding: 10px 4px;
+    border-radius: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
 }
 
 .icg-main { display: flex; align-items: center; gap: 12px; }
@@ -2953,22 +2942,61 @@ input:checked + .kkt-slider:before {
 }
 .icg-btn:active { transform: scale(.9); }
 
-/* 链接输入：白玻璃细条 */
-.icg-url {
+/* 图标链接编辑弹窗：与图标页同一套白玻璃 */
+#icon-url-modal { z-index: 360; }
+#icon-url-modal .iu-window {
+    border-radius: 22px;
+    padding: 18px 16px 14px;
+    background-color: rgba(255, 255, 255, .9);
+    background-image: linear-gradient(160deg, rgba(255, 255, 255, .98) 0%, rgba(255, 255, 255, .82) 100%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .95);
+    box-shadow: 0 18px 40px rgba(28, 28, 30, .18), inset 0 1.5px 1px rgba(255, 255, 255, .96);
+}
+#icon-url-modal .iu-title {
+    margin: 0 0 12px;
+    text-align: center;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #000;
+}
+#icon-url-modal .iu-input {
     box-sizing: border-box;
     width: 100%;
     border: none;
     outline: none;
     border-radius: 12px;
-    padding: 8px 12px;
-    font-size: 12px;
+    padding: 10px 12px;
+    font-size: 13px;
     color: #000;
     background-color: rgba(255, 255, 255, .62);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .92), inset 0 1px 3px rgba(28, 28, 30, .05);
-    text-overflow: ellipsis;
 }
-.icg-url:focus { box-shadow: inset 0 0 0 1.4px rgba(28, 28, 30, .5); }
-.icg-url::placeholder { color: rgba(0, 0, 0, .42); }
+#icon-url-modal .iu-input:focus { box-shadow: inset 0 0 0 1.4px rgba(28, 28, 30, .5); }
+#icon-url-modal .iu-actions { display: flex; gap: 8px; margin-top: 14px; }
+#icon-url-modal .iu-btn {
+    flex: 1;
+    padding: 10px 0;
+    border-radius: 13px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    border: 1px solid rgba(255, 255, 255, .95);
+    transition: transform .15s ease;
+}
+#icon-url-modal .iu-btn:active { transform: scale(.95); }
+#icon-url-modal .iu-neutral {
+    color: #000;
+    background-color: rgba(240, 240, 242, .9);
+    box-shadow: 0 3px 10px rgba(28, 28, 30, .06), inset 0 1.5px 1px rgba(255, 255, 255, .95);
+}
+#icon-url-modal .iu-primary {
+    color: #fff;
+    background: #000;
+    box-shadow: 0 4px 12px rgba(28, 28, 30, .22);
+}
 
 /* ---- 预设库 ---- */
 .icg-preset {
@@ -2987,13 +3015,6 @@ input:checked + .kkt-slider:before {
     box-shadow: 0 10px 24px rgba(28, 28, 30, .07), inset 0 1.5px 1px rgba(255, 255, 255, .96);
 }
 .icg-preset-title { font-size: 13px; font-weight: 600; color: #000; }
-
-.icg-preset-hint {
-    font-size: 11px;
-    line-height: 1.55;
-    color: rgba(0, 0, 0, .55);
-    margin-top: -4px;
-}
 
 .icg-select-wrap { position: relative; }
 .icg-preset-select {

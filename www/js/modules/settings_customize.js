@@ -313,6 +313,12 @@ function setupCustomizeApp() {
             }
         }
 
+        const linkBtn = target.closest('.icg-link-btn');
+        if (linkBtn) {
+            openIconUrlEditor(linkBtn.dataset.id);
+            return;
+        }
+
         const resetBtn = target.closest('.reset-icon-btn');
         if (resetBtn) {
             const iconId = resetBtn.dataset.id;
@@ -415,23 +421,6 @@ function setupCustomizeApp() {
         
         if (target.closest('#lib-font-save-btn')) {
             saveLibFontFromInputs();
-            return;
-        }
-
-        if (target.closest('#cw-sync-now')) {
-            const btn = target.closest('#cw-sync-now');
-            if (!window.CoupleWidget) return showToast('小组件模块未加载');
-            const c = window.CoupleWidget.cfg();
-            if (!c.on) return showToast('请先打开「同步到桌面」');
-            if (!c.charId) return showToast('请先选择「另一半」');
-            btn.disabled = true;
-            btn.textContent = '同步中…';
-            window.CoupleWidget.syncNow().then(res => {
-                btn.disabled = false;
-                btn.textContent = '立即同步';
-                renderCoupleWidgetStatus();
-                showToast(res && res.ok ? ('已推给原生壳：' + res.via) : ('没推出去：' + ((res && res.error) || '未知错误')));
-            }).catch(() => { btn.disabled = false; btn.textContent = '立即同步'; renderCoupleWidgetStatus(); });
             return;
         }
 
@@ -617,23 +606,7 @@ function setupCustomizeApp() {
         const target = e.target;
 
         if (target.matches('.icon-upload-input')) return;
-        if (target.dataset.iconId) { 
-            const iconId = target.dataset.iconId;
-            const newUrl = target.value.trim();
-            const previewImg = document.getElementById(`icon-preview-${iconId}`);
-            if (newUrl) {
-                if (!db.customIcons) db.customIcons = {};
-                db.customIcons[iconId] = newUrl;
-                if(previewImg) previewImg.src = newUrl;
-            } else if (db.customIcons) {
-                delete db.customIcons[iconId];
-                if (previewImg && defaultIcons[iconId]) previewImg.src = defaultIcons[iconId].url;
-            }
-            syncIconRowState(iconId);
-            await saveData();
-            setupHomeScreen();
-        } 
-        else if (target.dataset.widgetPart) {
+        if (target.dataset.widgetPart) {
             const part = target.dataset.widgetPart;
             const prop = target.dataset.widgetProp;
             const newValue = target.value.trim();
@@ -733,11 +706,6 @@ function setupCustomizeApp() {
             populateFontLibSelects();
             return;
         }
-
-        // === 桌面小组件 ===
-        if (e.target.id === 'cw-enabled') { window.CoupleWidget && await window.CoupleWidget.save({ on: e.target.checked }); renderCoupleWidgetStatus(); return; }
-        if (e.target.id === 'cw-char-select') { window.CoupleWidget && await window.CoupleWidget.save({ charId: e.target.value }); renderCoupleWidgetStatus(); return; }
-        if (e.target.id === 'cw-since-date') { window.CoupleWidget && await window.CoupleWidget.save({ since: e.target.value }); renderCoupleWidgetStatus(); return; }
 
         // === 开屏动画设置 ===
         if (e.target.id === 'splash-duration-slider') {
@@ -878,10 +846,8 @@ function setupCustomizeApp() {
                 db.customIcons[iconId] = compressedUrl;
                 
                 const previewImg = document.getElementById(`icon-preview-${iconId}`);
-                const urlInput = document.querySelector(`input[data-icon-id="${iconId}"][type="url"]`);
-                
+
                 if (previewImg) previewImg.src = compressedUrl;
-                if (urlInput) urlInput.value = compressedUrl;
                 syncIconRowState(iconId);
                 
                 await saveData();
@@ -1316,48 +1282,68 @@ async function onRoleFontRowChange(e) {
     populateFontLibSelects();
 }
 
-/* 桌面小组件同步状态：iPhone 上没有控制台可看，桌面不更新时必须在这里能看出卡在哪一步 */
-function renderCoupleWidgetStatus() {
-    const box = document.getElementById('cw-status-text');
-    if (!box) return;
-    if (!window.CoupleWidget) { box.textContent = '小组件模块未加载。'; return; }
-    const s = CoupleWidget.status();
-    const t = (ms) => {
-        const d = new Date(ms);
-        const p = n => String(n).padStart(2, '0');
-        return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-    };
-    const out = [];
-    if (!s.enabled) out.push('「同步到桌面」还没打开，桌面不会更新。');
-    else if (!s.hasChar) out.push('请先在「另一半」里选一个角色。');
-    else {
-        out.push('角色：' + (s.charName || '未命名')
-            + (s.since ? '，在一起 ' + s.days + ' 天' : '，还没填在一起的日子')
-            + '，可排的状态文案 ' + s.lines + ' 条。');
-        if (!s.lines) out.push('这个角色还没写过状态栏，桌面只会显示名字和天数。');
-    }
-    if (s.bridge) {
-        out.push('原生桥：' + s.bridgeLabel);
-    } else if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) {
-        out.push('原生桥：App 里没检测到。这个 IPA 的原生插件没注册成功，需要用最新代码重新出包安装（设置里的桌面小组件/真灵动岛/震动都靠它）。');
-    } else {
-        out.push('原生桥：没检测到。浏览器里是正常的；iPhone 的 App 里说明这个包没实现 widgetWrite，桌面必然不会更新。');
-    }
-    if (s.lastAt) {
-        out.push((s.lastOk ? '最近一次同步成功' : '最近一次同步失败') + '：' + t(s.lastAt)
-            + (s.lastVia ? '（' + s.lastVia + '）' : '') + (s.lastOk ? '' : ' ' + (s.lastError || '')));
-    } else {
-        out.push('还没尝试过同步。');
-    }
-    box.textContent = out.join(' ');
-}
-
 /* 图标行不整页重渲时，手动同步「已自定义 / 默认图标」小字 */
 function syncIconRowState(iconId) {
     const row = document.querySelector(`.icg-row[data-app-id="${iconId}"]`);
     if (!row) return;
     const state = row.querySelector('.icg-state');
     if (state) state.textContent = (db.customIcons && db.customIcons[iconId]) ? '已自定义' : '默认图标';
+}
+
+/* 图标链接编辑弹窗：每个图标行右侧的链形按钮点开，改链接保存后立即生效 */
+let iconUrlEditId = null;
+function ensureIconUrlModal() {
+    if (document.getElementById('icon-url-modal')) return;
+    document.body.insertAdjacentHTML('beforeend', `
+    <div id="icon-url-modal" class="modal-overlay">
+        <div class="modal-window iu-window">
+            <h3 class="iu-title">编辑图片链接</h3>
+            <input type="url" id="icon-url-input" class="iu-input" placeholder="粘贴图片链接" autocomplete="off">
+            <div class="iu-actions">
+                <button type="button" id="icon-url-cancel" class="iu-btn iu-neutral">取消</button>
+                <button type="button" id="icon-url-save" class="iu-btn iu-primary">保存</button>
+            </div>
+        </div>
+    </div>`);
+
+    const modal = document.getElementById('icon-url-modal');
+    const input = document.getElementById('icon-url-input');
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('visible');
+    });
+    document.getElementById('icon-url-cancel').addEventListener('click', () => modal.classList.remove('visible'));
+    document.getElementById('icon-url-save').addEventListener('click', async () => {
+        if (!iconUrlEditId) { modal.classList.remove('visible'); return; }
+        const iconId = iconUrlEditId;
+        const newUrl = input.value.trim();
+        const previewImg = document.getElementById(`icon-preview-${iconId}`);
+        if (newUrl) {
+            if (!db.customIcons) db.customIcons = {};
+            db.customIcons[iconId] = newUrl;
+            if (previewImg) previewImg.src = newUrl;
+        } else if (db.customIcons) {
+            delete db.customIcons[iconId];
+            if (previewImg && defaultIcons[iconId]) previewImg.src = defaultIcons[iconId].url;
+        }
+        syncIconRowState(iconId);
+        await saveData();
+        setupHomeScreen();
+        modal.classList.remove('visible');
+        showToast('图标链接已保存');
+    });
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('icon-url-save').click();
+    });
+}
+
+function openIconUrlEditor(iconId) {
+    if (!iconId) return;
+    ensureIconUrlModal();
+    iconUrlEditId = iconId;
+    const input = document.getElementById('icon-url-input');
+    input.value = (db.customIcons && db.customIcons[iconId]) || '';
+    document.getElementById('icon-url-modal').classList.add('visible');
+    setTimeout(() => input.focus(), 80);
 }
 
 function renderCustomizeForm() {
@@ -1379,6 +1365,7 @@ function renderCustomizeForm() {
 
     const ICG_CAMERA = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h3.1l1.7-2.6h6.4L16.9 7.5H20a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>';
     const ICG_RESET = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/></svg>';
+    const ICG_LINK = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
 
     let iconsContentHTML = '';
     iconOrder.forEach(id => {
@@ -1396,11 +1383,11 @@ function renderCustomizeForm() {
                 </div>
                 <div class="icg-acts">
                     <input type="file" id="upload-icon-${id}" data-icon-id="${id}" accept="image/*" style="display:none;" class="icon-upload-input">
+                    <button type="button" class="icg-btn icg-link-btn" data-id="${id}" title="编辑图片链接">${ICG_LINK}</button>
                     <label for="upload-icon-${id}" class="icg-btn" title="上传图标">${ICG_CAMERA}</label>
                     <button type="button" class="icg-btn reset-icon-btn" data-id="${id}" title="恢复默认图标">${ICG_RESET}</button>
                 </div>
             </div>
-            <input type="url" class="icg-url" placeholder="图片链接" value="${customIcon}" data-icon-id="${id}">
         </div>`;
     });
 
@@ -1408,46 +1395,8 @@ function renderCustomizeForm() {
     const arrangeValue = db.homeArrange || 'grid';
     const arrangeOptions = [['grid','原生'],['drape','垂丝'],['blinds','横渡'],['lantern','灯串'],['paper','纸夹'],['stack','散摞']];
 
-    const appearanceSection = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666;">界面与外观</div>
-    <div class="kkt-group">
-        <!-- 切换模式 -->
-        <div class="kkt-item" id="ui-mode-item">
-            <div class="kkt-item-content">
-                <div class="kkt-item-title">切换模式</div>
-            </div>
-            <div class="glass-select" id="ui-mode-select">
-                <button type="button" class="glass-select-trigger">
-                    <span class="glass-select-label">${({ mie: 'phone', a: 'Claude风', c: 'wechat' })[uiModeValue] || 'phone'}</span>
-                    <span class="glass-select-arrow">▾</span>
-                </button>
-                <div class="glass-select-menu">
-                    ${[['mie','phone'],['a','Claude风'],['c','wechat']].map(m =>
-                        `<button type="button" data-mode="${m[0]}" class="${uiModeValue === m[0] ? 'on' : ''}">${m[1]}</button>`
-                    ).join('')}
-                </div>
-            </div>
-        </div>
-
-        <!-- 桌面排法 -->
-        <div class="kkt-item">
-            <div class="kkt-item-content">
-                <div class="kkt-item-title">桌面排法</div>
-            </div>
-            <div class="glass-select" id="home-arrange-select">
-                <button type="button" class="glass-select-trigger">
-                    <span class="glass-select-label">${(arrangeOptions.find(m => m[0] === arrangeValue) || arrangeOptions[0])[1]}</span>
-                    <span class="glass-select-arrow">▾</span>
-                </button>
-                <div class="glass-select-menu">
-                    ${arrangeOptions.map(m =>
-                        `<button type="button" data-arrange="${m[0]}" class="${arrangeValue === m[0] ? 'on' : ''}">${m[1]}</button>`
-                    ).join('')}
-                </div>
-            </div>
-        </div>
-
-        <!-- 模拟手机 -->
+    /* 模拟手机设置项：放在「个性化」分组、悬浮小手机下方 */
+    const simPhoneItemsHTML = `
         <div class="kkt-item" id="sim-phone-toggle-row" style="cursor: pointer;" onclick="if(window.SimPhoneUI)SimPhoneUI.toggleExpand()">
             <div class="kkt-item-content">
                 <div class="kkt-item-title">模拟手机</div>
@@ -1488,7 +1437,48 @@ function renderCustomizeForm() {
                     <span class="a-mode-switch-slider"></span>
                 </label>
             </div>
+        </div>`;
+
+    const appearanceSection = `
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666;">界面与外观</div>
+    <div class="kkt-group">
+        <!-- 切换模式 -->
+        <div class="kkt-item" id="ui-mode-item">
+            <div class="kkt-item-content">
+                <div class="kkt-item-title">切换模式</div>
+            </div>
+            <div class="glass-select" id="ui-mode-select">
+                <button type="button" class="glass-select-trigger">
+                    <span class="glass-select-label">${({ mie: 'phone', a: 'Claude风', c: 'wechat' })[uiModeValue] || 'phone'}</span>
+                    <span class="glass-select-arrow">▾</span>
+                </button>
+                <div class="glass-select-menu">
+                    ${[['mie','phone'],['a','Claude风'],['c','wechat']].map(m =>
+                        `<button type="button" data-mode="${m[0]}" class="${uiModeValue === m[0] ? 'on' : ''}">${m[1]}</button>`
+                    ).join('')}
+                </div>
+            </div>
         </div>
+
+        <!-- 桌面排法 -->
+        <div class="kkt-item">
+            <div class="kkt-item-content">
+                <div class="kkt-item-title">桌面排法</div>
+            </div>
+            <div class="glass-select" id="home-arrange-select">
+                <button type="button" class="glass-select-trigger">
+                    <span class="glass-select-label">${(arrangeOptions.find(m => m[0] === arrangeValue) || arrangeOptions[0])[1]}</span>
+                    <span class="glass-select-arrow">▾</span>
+                </button>
+                <div class="glass-select-menu">
+                    ${arrangeOptions.map(m =>
+                        `<button type="button" data-arrange="${m[0]}" class="${arrangeValue === m[0] ? 'on' : ''}">${m[1]}</button>`
+                    ).join('')}
+                </div>
+            </div>
+        </div>
+
+        <!-- 模拟手机（设置项移到「个性化」分组、悬浮小手机下方） -->
 
         <!-- 灵动岛开关（整行可点击展开/收起设置） -->
         <div class="kkt-item" id="island-toggle-row" style="cursor: pointer;" onclick="AIslandUI.toggleExpand()">
@@ -1674,57 +1664,22 @@ function renderCustomizeForm() {
             </div>
             <span class="kkt-arrow">›</span>
         </div>
+        <div id="mp-settings-anchor"></div>
+        ${simPhoneItemsHTML}
     </div>
     `;
 
     /* 纸条字体已并入「字体库」折叠分区 */
 
-    const cw = db.coupleWidget || {};
-    const cwOptions = (db.characters || []).map(c => {
-        const n = (c.remarkName && c.remarkName.trim()) || c.realName || c.name || '';
-        return `<option value="${c.id}" ${cw.charId === c.id ? 'selected' : ''}>${fontLibEsc(n)}</option>`;
-    }).join('');
-    const cwSelStyle = 'width:150px;padding:6px 8px;border:none;background:transparent;font-size:13px;text-align:right;color:#888;';
+    /* 桌面小组件同步功能已整体移除：强制关闭开关，并让原生壳清掉桌面上的小组件 */
+    if (db.coupleWidget && db.coupleWidget.on) {
+        db.coupleWidget.on = false;
+        if (typeof saveData === 'function') saveData();
+        if (window.CoupleWidget) { try { window.CoupleWidget.syncNow(); } catch (e) { /* 原生桥不可用则忽略 */ } }
+    }
 
-    const cwSectionHTML = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666; margin-top: 20px;">桌面小组件</div>
-    <div class="kkt-group">
-        <div class="kkt-item">
-            <div class="kkt-item-content">
-                <div class="kkt-item-title">同步到桌面</div>
-            </div>
-            <label class="a-mode-switch" onclick="event.stopPropagation();">
-                <input type="checkbox" id="cw-enabled" ${cw.on ? 'checked' : ''}>
-                <span class="a-mode-switch-slider"></span>
-            </label>
-        </div>
-        <div class="kkt-item">
-            <div class="kkt-item-content">
-                <div class="kkt-item-title">另一半</div>
-            </div>
-            <select id="cw-char-select" style="${cwSelStyle}"><option value="">— 选择 —</option>${cwOptions}</select>
-        </div>
-        <div class="kkt-item">
-            <div class="kkt-item-content">
-                <div class="kkt-item-title">在一起的日子</div>
-            </div>
-            <input type="date" id="cw-since-date" value="${cw.since || ''}" style="${cwSelStyle}">
-        </div>
-        <div class="kkt-item" style="flex-direction:column; align-items:stretch; gap:8px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-                <div class="kkt-item-content">
-                    <div class="kkt-item-title">同步状态</div>
-                </div>
-                <button type="button" id="cw-sync-now" class="btn btn-small btn-neutral" style="margin:0; padding:4px 12px; font-size:12px;">立即同步</button>
-            </div>
-            <div id="cw-status-text" style="font-size:12px; line-height:1.6; color:#666; word-break:break-all;"></div>
-        </div>
-    </div>
-    `;
-
-    container.innerHTML = appearanceSection + fontSectionHTML + soundSectionHTML + cwSectionHTML + iconsSectionHTML;
+    container.innerHTML = appearanceSection + fontSectionHTML + soundSectionHTML + iconsSectionHTML;
     customizeForm.appendChild(container);
-    renderCoupleWidgetStatus();
 
     // === 灵动岛设置：展开/收起 + 滑块实时绑定 ===
     window.AIslandUI = {
@@ -1966,12 +1921,16 @@ function renderCustomizeForm() {
                     </label>
                 </div>
 
-                <!-- 角色专属提示音：不用进每个聊天设置，这里一次性配完 -->
+                <!-- 角色专属提示音：默认收起，点击标题展开逐角色配置 -->
                 <div style="margin-top: 18px;">
-                    <div style="font-weight: bold; font-size: 13px; color: #333;">角色专属提示音</div>
-                    <p style="font-size: 11px; color: #999; margin: 5px 0 4px;">打开某个角色的开关后，TA 触发回复与发来消息时改用下面两条音，不再走全局；改完即时保存。</p>
-                    <div id="char-sound-list"></div>
-                    <input type="file" id="char-snd-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
+                    <div id="char-sound-toggle" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
+                        <div style="font-weight: bold; font-size: 13px; color: #333;">角色专属提示音</div>
+                        <span id="char-sound-arrow" style="color:#bbb; transition: transform .2s ease;">›</span>
+                    </div>
+                    <div id="char-sound-panel" style="display: none;">
+                        <div id="char-sound-list"></div>
+                        <input type="file" id="char-snd-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
+                    </div>
                 </div>
 
                 <div class="sound-preset-box" style="padding:10px; border-radius:12px; margin-top:15px;">
@@ -1999,13 +1958,11 @@ function renderCustomizeForm() {
                     <button type="button" class="action-btn icg-done" onclick="document.getElementById('icon-settings-modal').classList.remove('visible')">完成</button>
                 </header>
                 <div class="icg-body">
-                    <div class="icg-tip">给桌面上任意 App 换一张自己的图标：上传图片或粘贴链接，随时恢复默认。</div>
                     <div class="icon-settings-content">
                         ${iconsContentHTML}
                     </div>
                     <div class="icg-preset">
                         <div class="icg-preset-title">预设库</div>
-                        <div class="icg-preset-hint">保存会连同主屏幕壁纸、桌面排法、APP 与组件的位置和组件本体一起记录；旧预设只换图标。</div>
                         <div class="icg-select-wrap">
                             <select id="icon-preset-select" class="icg-preset-select"><option value="">— 选择预设 —</option></select>
                             <svg class="icg-select-arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
@@ -2037,6 +1994,18 @@ function renderCustomizeForm() {
         </div>
         `;
         document.body.insertAdjacentHTML('beforeend', modalsHTML);
+
+        // 角色专属提示音：默认收起，点击标题展开/收起（弹窗节点只注入一次，绑定一次即可）
+        const csToggle = document.getElementById('char-sound-toggle');
+        if (csToggle) {
+            csToggle.addEventListener('click', () => {
+                const panel = document.getElementById('char-sound-panel');
+                const arrow = document.getElementById('char-sound-arrow');
+                const open = panel.style.display !== 'none';
+                panel.style.display = open ? 'none' : '';
+                arrow.style.transform = open ? 'rotate(0deg)' : 'rotate(90deg)';
+            });
+        }
     } else {
         const iconModalWindow = document.getElementById('icon-settings-modal')?.querySelector('.modal-window');
         if (iconModalWindow) {
@@ -2180,8 +2149,11 @@ function renderCustomizeForm() {
         globalCssTextarea.value = db.globalCss || '';
     }
 
-    // 常驻小手机（mini_phone.js）：美化 App 里注入设置组（开关 + 三种悬浮图标样式）
-    try { window.MiniPhone && window.MiniPhone.renderSettings && window.MiniPhone.renderSettings(container); } catch (e) { /* 注入失败不影响美化页 */ }
+    // 常驻小手机（mini_phone.js）：注入到「个性化」分组、自定义图标下方（折叠项）
+    try {
+        const mpAnchor = document.getElementById('mp-settings-anchor');
+        window.MiniPhone && window.MiniPhone.renderSettings && window.MiniPhone.renderSettings(mpAnchor || container);
+    } catch (e) { /* 注入失败不影响美化页 */ }
 }
 
 function populateIconPresetSelect() {

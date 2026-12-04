@@ -170,6 +170,26 @@
     }
     K.openSaveDialog = openSaveDialog;
 
+    // ══════════════ 你的手 2：多选 →「收藏」 ══════════════
+    // 把多选勾中的消息按聊天顺序原封存进收藏库；角色语音条带上已固化的音频，详情页可直接回放。
+    K.favoriteMessages = function (chatId, chatType, ids) {
+        const chat = chatOf(chatId, chatType);
+        if (!chat) { if (typeof showToast === 'function') showToast('找不到这个聊天'); return; }
+        const set = new Set(ids || []);
+        const msgs = (chat.history || []).filter(m => set.has(m.id) && !m.isThinking && !m.isWithdrawn);
+        if (!msgs.length) { if (typeof showToast === 'function') showToast('没有可收藏的消息'); return; }
+        const charName = chatType === 'private' ? (chat.realName || 'Ta') : (chat.name || '群聊');
+        const lines = msgs.map(m => {
+            const line = { w: m.role === 'user' ? 'you' : 'ta', text: String(m.content || '') };
+            if (m.genVoiceAudio && m.genVoiceAudio.data) line.aud = m.genVoiceAudio.data; // 语音条固化过的音频（dataURL）
+            return line;
+        });
+        const firstText = (lines[0].text || '').replace(/\s+/g, ' ').trim();
+        const title = firstText.slice(0, 12) || (fmtD(Date.now()) + '的对话');
+        K.add({ charId: chatId, charName, who: 'you', t: title, ctx: [], lines, pre: { you: '', ta: '' }, kind: 'chat' });
+        if (typeof showToast === 'function') showToast('已收藏 · 到 Menu 页「收藏库」看看');
+    };
+
     // ══════════════ ta 的手：⟪封存⟫⟪泡⟫⟪前情⟫ 标记解析 ══════════════
     // 协议同 keepsake server/marks.js：一轮同类标记最多执行两个，超出的原样留在正文里（看得见才不会静默失败）。
     const RE_SEAL = /⟪封存[:：]([^|⟫]{1,20})\|([^|⟫]{2,30})\|([^|⟫]{0,30})(?:\|([^|⟫]{2,1500}))?⟫/g;
@@ -420,10 +440,18 @@
     }
 
     function render(m) {
-        // 行数据兼容两种形状：旧数据 [w, text] 数组、新数据 {w, text} 对象
+        // 行数据兼容两种形状：旧数据 [w, text] 数组、新数据 {w, text} 对象；语音行带 aud（dataURL）可直接回放
+        const VOICE_RE = /^\[.*?的语音[：:]\s*([\s\S]*?)\]$/;
         const row = (x, c) => {
             const w = Array.isArray(x) ? x[0] : x.w;
             const t = Array.isArray(x) ? x[1] : x.text;
+            const aud = (!Array.isArray(x) && x.aud) || '';
+            const vm = String(t || '').match(VOICE_RE);
+            if (vm || aud) {
+                // 语音条：模拟聊天气泡里的语音样式，有音频的点击回放，没有的只显示文字稿
+                const txt = (vm ? vm[1] : String(t || '')).trim() || '语音';
+                return `<div class="ks-row ${w}${c ? ' ctx' : ''}"><div class="ks-bub ks-voice${aud ? ' has-aud' : ''}"${aud ? ` data-aud="${esc(aud)}"` : ''}><span class="ks-vplay">${aud ? '▶' : '♪'}</span><span class="ks-vtxt">${esc(txt)}</span></div></div>`;
+            }
             return `<div class="ks-row ${w}${c ? ' ctx' : ''}"><div class="ks-bub">${esc(t)}</div></div>`;
         };
         const WALLS = ['paper', 'blue', 'mist', 'night'];
@@ -439,6 +467,20 @@
             + `<div class="ks-sec ks-mono">前情</div><div id="ks-pre"></div>`
             + `<div class="ks-sec ks-mono" id="ks-cmh">评论</div><div id="ks-notes"></div>`;
         document.getElementById('ks-more').onclick = () => document.getElementById('ks-drawer').classList.toggle('on');
+        // 语音条回放：点一下播放存下来的原声
+        sheet.querySelectorAll('.ks-voice.has-aud').forEach(el => {
+            el.onclick = e => {
+                e.stopPropagation();
+                const src = el.dataset.aud;
+                if (!src) return;
+                if (render._au) { render._au.pause(); render._au = null; sheet.querySelectorAll('.ks-voice.playing').forEach(x => x.classList.remove('playing')); }
+                const au = new Audio(src);
+                render._au = au;
+                el.classList.add('playing');
+                au.onended = au.onerror = () => el.classList.remove('playing');
+                au.play().catch(() => el.classList.remove('playing'));
+            };
+        });
         document.getElementById('ks-drawer').onclick = e => {
             const w = e.target.dataset && e.target.dataset.wall;
             if (w) { m.wall = w; K.update(m.id, { wall: w }); render(m); document.getElementById('ks-drawer').classList.add('on'); }
@@ -608,7 +650,7 @@
             const k = kindOf(m);
             const first = k === 'status' ? '📊 收藏的状态栏'
                 : k === 'phone' ? '📱 ' + ((m.lines && m.lines[0] && m.lines[0].text || '').replace(/\s+/g, ' ').slice(0, 40) || '角色手机收藏')
-                : ((m.lines && m.lines[0] && m.lines[0].text || '').replace(/\s+/g, ' ').slice(0, 42));
+                : ((m.lines && m.lines[0] && m.lines[0].text || '').replace(/^\[.*?的语音[：:]/, '🎵 ').replace(/\s+/g, ' ').slice(0, 42));
             const nN = (m.notes || []).length;
             return `<div class="ks-fb-item" data-id="${esc(m.id)}">
                 <div class="ks-fb-meta ks-mono">${fmtD(m.timestamp)} · ${nameOf(m)}存的${m.days > 3 ? ` · ${m.days} 天没回来看` : ''}${nN ? ` · ${nN} 条评论` : ''}</div>

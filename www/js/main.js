@@ -157,6 +157,7 @@ const init = async () => {
     if (typeof initDrawingWorkshop === 'function') { try { initDrawingWorkshop(); } catch(e) { console.error("initDrawingWorkshop failed:", e); } }
     if (typeof setupCalendar === 'function') { try { setupCalendar(); } catch(e) { console.error("setupCalendar failed:", e); } }
     if (window.CoupleWidget) { try { window.CoupleWidget.boot(); } catch(e) { console.error("CoupleWidget.boot failed:", e); } }
+    if (window.TongyePrewarm) { try { window.TongyePrewarm(); } catch(e) { console.error("TongyePrewarm failed:", e); } }
 
     // 全局事件绑定
     const delWBBtn = document.getElementById('delete-selected-world-books-btn');

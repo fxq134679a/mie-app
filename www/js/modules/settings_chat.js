@@ -1258,7 +1258,12 @@ function loadSettingsToSidebar() {
                 if (currentChatType === 'private' && typeof renderPeekPhoneIcon === 'function') {
                     renderPeekPhoneIcon(ch);
                 }
-                showToast(peekBtnEnabledEl.checked ? '已显示查手机图标' : '已隐藏查手机图标');
+                // 关开关但自定义 CSS 已接管手机样式时，图标不会被隐藏（CSS 手机必须显示）
+                if (!peekBtnEnabledEl.checked && typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(ch)) {
+                    showToast('自定义CSS已接管手机样式，图标保持显示');
+                } else {
+                    showToast(peekBtnEnabledEl.checked ? '已显示查手机图标' : '已隐藏查手机图标');
+                }
             };
         }
 

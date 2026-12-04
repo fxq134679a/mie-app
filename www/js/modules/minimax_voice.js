@@ -311,14 +311,20 @@
     async function speak(text, characterId) {
         if (resolveEngine(characterId) === 'elevenlabs') return speakEl(text, characterId);
         const cfg = load();
-        if (!cfg.apiKey || !cfg.groupId) throw new Error('请先在设置中配置 MiniMax Group ID 和 API Key');
+        if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
         const voiceId = resolveVoiceId(characterId);
         if (!voiceId) throw new Error('未设置音色ID，请在语音设置中填写');
         const model = cfg.voiceModel || 'speech-01-turbo';
         if (_currentAudio) { _currentAudio.pause(); _currentAudio = null; }
         const cached = await getCachedAudio(text, voiceId);
         if (cached) return playBlob(cached);
-        const resp = await fetch(`https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(cfg.groupId)}`, {
+        // sk- 新密钥（platform.minimax.cn）走新域名，无需 GroupId；老密钥走 api.minimax.chat + GroupId
+        const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
+        if (!isNewKey && !cfg.groupId) throw new Error('请先在设置中配置 Group ID');
+        const endpoint = isNewKey
+            ? 'https://api.minimax.cn/v1/t2a_v2'
+            : `https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(cfg.groupId)}`;
+        const resp = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.apiKey}` },
             body: JSON.stringify({
@@ -329,9 +335,12 @@
                 audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 }
             })
         });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-        if (data.base_resp && data.base_resp.status_code !== 0) throw new Error(data.base_resp.status_msg || '合成失败');
+        if (resp.status === 401 || resp.status === 403) throw new Error('API Key 无效或已过期，请检查 API Key 和 Group ID');
+        let data = null;
+        try { data = await resp.json(); }
+        catch (e) { throw new Error('MiniMax 返回格式异常（HTTP ' + resp.status + '），请检查 API Key 和 Group ID 是否填对'); }
+        if (!resp.ok) throw new Error('MiniMax 请求失败：HTTP ' + resp.status);
+        if (data.base_resp && data.base_resp.status_code !== 0) throw new Error(data.base_resp.status_msg || ('MiniMax 错误码 ' + data.base_resp.status_code));
         if (!data.data || !data.data.audio) throw new Error('未返回音频数据');
         const hex = data.data.audio;
         const bytes = new Uint8Array(hex.length / 2);
@@ -495,6 +504,51 @@
         }
     }
 
+    /* ===== 把已生成的音频固化到消息上（genVoiceAudio），重启后点语音条直接回放，不再重新合成 ===== */
+    function blobToDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onload = () => resolve(fr.result);
+            fr.onerror = () => reject(fr.error);
+            fr.readAsDataURL(blob);
+        });
+    }
+    function audioDurationOf(dataUrl) {
+        return new Promise((resolve) => {
+            try {
+                const a = new Audio(dataUrl);
+                const done = (d) => resolve(isFinite(d) && d > 0 ? Math.round(d * 10) / 10 : 1);
+                a.addEventListener('loadedmetadata', () => done(a.duration));
+                a.addEventListener('error', () => resolve(1));
+                setTimeout(() => resolve(1), 3000);
+            } catch (e) { resolve(1); }
+        });
+    }
+    async function persistToMessage(message, text, characterId) {
+        if (!message || message.genVoiceAudio) return;
+        const cfg = load();
+        let key, cacheVoice;
+        if (resolveEngine(characterId) === 'elevenlabs') {
+            const voiceId = resolveElVoiceId(characterId);
+            if (!voiceId) return;
+            key = 'el|' + text;
+            cacheVoice = voiceId + '|' + (cfg.elModel || 'eleven_multilingual_v2');
+        } else {
+            const voiceId = resolveVoiceId(characterId);
+            if (!voiceId) return;
+            key = text;
+            cacheVoice = voiceId;
+        }
+        const blob = await getCachedAudio(key, cacheVoice);
+        if (!blob || !blob.size) return;
+        try {
+            const dataUrl = await blobToDataUrl(blob);
+            const duration = await audioDurationOf(dataUrl);
+            message.genVoiceAudio = { data: dataUrl, duration };
+            if (typeof saveData === 'function') { try { await saveData(); } catch (e) {} }
+        } catch (e) { /* 固化失败不影响本次播放 */ }
+    }
+
     let _currentAudio = null;
     function stop() {
         _stopSeq = true;
@@ -514,7 +568,7 @@
         c.groupId = groupEl.value.trim();
         c.apiKey = keyEl ? keyEl.value.trim() : '';
         c.voiceModel = (modelEl ? modelEl.value.trim() : '') || 'speech-01-turbo';
-        c.defaultVoiceId = defaultVoiceEl ? defaultVoiceEl.value.trim() : '';
+        c.defaultVoiceId = defaultVoiceEl ? defaultVoiceEl.value.trim() : (c.defaultVoiceId || '');
         save(c);
         return { ok: true };
     }
@@ -541,36 +595,26 @@
         const groupEl = document.getElementById('minimax-group-id');
         const keyEl = document.getElementById('minimax-api-key');
         const modelEl = document.getElementById('minimax-voice-model');
-        const defaultVoiceEl = document.getElementById('minimax-default-voice-id');
         if (!groupEl) return;
         groupEl.value = cfg.groupId || '';
         keyEl.value = cfg.apiKey || '';
         if (modelEl) modelEl.value = cfg.voiceModel || 'speech-01-turbo';
-        if (defaultVoiceEl) defaultVoiceEl.value = cfg.defaultVoiceId || '';
 
-        document.getElementById('minimax-save-btn')?.addEventListener('click', () => {
-            saveVoiceSettingsFromUI();
-            showToast('语音设置已保存');
-        });
-
-        document.getElementById('minimax-char-voice-btn')?.addEventListener('click', openCharVoiceModal);
+        document.getElementById('minimax-char-voice-btn')?.addEventListener('click', () => openCharVoiceModal('minimax'));
         document.getElementById('minimax-sfx-btn')?.addEventListener('click', openSfxModal);
 
         const elKeyEl = document.getElementById('elevenlabs-api-key');
-        const elVoiceEl = document.getElementById('elevenlabs-voice-id');
-        const elModelEl = document.getElementById('elevenlabs-model');
-        const elStabEl = document.getElementById('elevenlabs-stability');
-        const elBinauralEl = document.getElementById('elevenlabs-binaural');
         if (elKeyEl) {
             elKeyEl.value = cfg.elApiKey || '';
+            const elVoiceEl = document.getElementById('elevenlabs-voice-id');
+            const elModelEl = document.getElementById('elevenlabs-model');
+            const elStabEl = document.getElementById('elevenlabs-stability');
+            const elBinauralEl = document.getElementById('elevenlabs-binaural');
             if (elVoiceEl) elVoiceEl.value = cfg.elVoiceId || '';
             if (elModelEl) elModelEl.value = cfg.elModel || 'eleven_multilingual_v2';
             if (elStabEl) elStabEl.value = (typeof cfg.elStability === 'number' ? cfg.elStability : 0.35);
             if (elBinauralEl) elBinauralEl.checked = !!cfg.elBinaural;
-            document.getElementById('elevenlabs-save-btn')?.addEventListener('click', () => {
-                const res = saveElevenLabsFromUI();
-                showToast('ElevenLabs 设置已保存' + (res.binaural ? '（双耳语音已开启）' : ''));
-            });
+            document.getElementById('elevenlabs-char-voice-btn')?.addEventListener('click', () => openCharVoiceModal('elevenlabs'));
         }
     }
 
@@ -693,7 +737,33 @@
         } catch (e) { return null; }
     }
 
-    function openCharVoiceModal() {
+    /* 拉取 MiniMax 音色列表：sk- 新密钥走 minimax.cn（免 GroupId），老密钥走 api.minimax.chat + GroupId */
+    async function fetchMinimaxVoices() {
+        const cfg = load();
+        if (!cfg.apiKey) throw new Error('请先填写 API Key');
+        const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
+        if (!isNewKey && !cfg.groupId) throw new Error('请先填写 Group ID');
+        const url = isNewKey
+            ? 'https://api.minimax.cn/v1/get_voice'
+            : 'https://api.minimax.chat/v1/get_voice?GroupId=' + encodeURIComponent(cfg.groupId);
+        const resp = await fetch(url, { headers: { 'Authorization': 'Bearer ' + cfg.apiKey } });
+        if (resp.status === 401 || resp.status === 403) throw new Error('API Key 无效或已过期');
+        let data = null;
+        try { data = await resp.json(); }
+        catch (e) { throw new Error('返回格式异常（HTTP ' + resp.status + '）'); }
+        if (data.base_resp && data.base_resp.status_code !== 0) throw new Error(data.base_resp.status_msg || '拉取失败');
+        const list = [];
+        ['system_voice', 'voice_cloning', 'voice_cloning_repo'].forEach(k => {
+            (data[k] || []).forEach(v => {
+                if (v && v.voice_id && !list.some(x => x.id === v.voice_id)) list.push({ id: v.voice_id, name: v.voice_name || v.voice_id });
+            });
+        });
+        return list;
+    }
+
+    // engine: 'minimax' | 'elevenlabs'——由所在设置组决定，弹窗内只填对应引擎的音色ID
+    function openCharVoiceModal(engine) {
+        const eng = engine === 'elevenlabs' ? 'elevenlabs' : 'minimax';
         const chars = (typeof db !== 'undefined' && db.characters) ? db.characters : [];
         if (!chars.length) return showToast('暂无角色');
         let overlay = document.getElementById('minimax-char-voice-modal');
@@ -703,66 +773,74 @@
         overlay.className = 'modal-overlay';
         overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:9999;display:flex;align-items:center;justify-content:center;';
         const cfg = load();
+        const dataKey = eng === 'minimax' ? 'charVoices' : 'charElVoices';
+        const attr = eng === 'minimax' ? 'data-char-voice' : 'data-char-elvoice';
+        const ph = eng === 'minimax' ? 'MiniMax音色ID' : 'ElevenLabs音色ID';
         const rows = chars.map(c => `
-            <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f0f4fa;">
+            <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f0f0f0;">
                 <img src="${c.avatar || ''}" onerror="this.style.visibility='hidden'" style="width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;">
                 <div style="flex:1;min-width:0;">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <div style="flex:1;min-width:0;font-size:14px;font-weight:600;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name || c.realName || '未命名'}</div>
-                        <select data-char-engine="${c.id}" style="padding:4px 6px;border:1px solid #d3e3f8;border-radius:8px;background:#f5faff;font-size:12px;flex-shrink:0;">
-                            <option value="minimax" ${(cfg.charEngines && cfg.charEngines[c.id] !== 'elevenlabs') ? 'selected' : ''}>MiniMax</option>
-                            <option value="elevenlabs" ${(cfg.charEngines && cfg.charEngines[c.id] === 'elevenlabs') ? 'selected' : ''}>ElevenLabs</option>
-                        </select>
-                    </div>
-                    <div style="display:flex;gap:6px;margin-top:5px;">
-                        <input type="text" data-char-voice="${c.id}" value="${(cfg.charVoices && cfg.charVoices[c.id]) || ''}" placeholder="MiniMax音色ID" style="flex:1;min-width:0;padding:5px 8px;border:1px solid #d3e3f8;border-radius:8px;background:#f5faff;font-size:12px;">
-                        <input type="text" data-char-elvoice="${c.id}" value="${(cfg.charElVoices && cfg.charElVoices[c.id]) || ''}" placeholder="ElevenLabs音色ID" style="flex:1;min-width:0;padding:5px 8px;border:1px solid #d3e3f8;border-radius:8px;background:#f5faff;font-size:12px;">
-                    </div>
+                    <div style="font-size:14px;font-weight:600;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px;">${c.name || c.realName || '未命名'}</div>
+                    <input type="text" ${attr}="${c.id}" value="${(cfg[dataKey] && cfg[dataKey][c.id]) || ''}" placeholder="${ph}" style="width:100%;box-sizing:border-box;padding:5px 8px;border:1px solid #e3e3e3;border-radius:8px;background:#fff;color:#000;font-size:12px;">
                 </div>
             </div>`).join('');
         overlay.innerHTML = `
-            <div style="width:540px;max-width:92%;background:#fff;padding:18px;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,0.12);">
-                <h3 style="margin:0 0 6px 0;font-size:16px;color:#1a1a1a;">角色语音设置</h3>
-                <p style="margin:0 0 10px 0;font-size:12px;color:#5f7d99;">给每个角色选语音引擎（MiniMax / ElevenLabs），并填对应的音色ID；不填音色ID时用设置页里的默认音色</p>
-                <div style="max-height:380px;overflow:auto;border:1px solid #eef4fb;border-radius:12px;padding:6px 12px;">${rows}</div>
+            <div style="width:540px;max-width:92%;background:#fff;padding:18px;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,0.12);color:#000;">
+                <h3 style="margin:0 0 10px 0;font-size:16px;color:#000;">角色语音设置</h3>
+                <div style="max-height:380px;overflow:auto;border:1px solid #f0f0f0;border-radius:12px;padding:6px 12px;color:#000;">${rows}</div>
                 <div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end;">
-                    <button type="button" id="mm-cv-clear" style="padding:8px 16px;border-radius:12px;border:1px solid #d3e3f8;background:#fff;color:#1a1a1a;cursor:pointer;">全部清除</button>
-                    <button type="button" id="mm-cv-save" style="padding:8px 24px;border-radius:12px;border:none;background:linear-gradient(135deg,#e8f1fd,#d6e6fb);color:#1a1a1a;font-weight:600;cursor:pointer;">保存</button>
+                    ${eng === 'minimax' ? '<button type="button" id="mm-cv-fetch" style="padding:8px 18px;border-radius:12px;border:1px solid #e3e3e3;background:#fff;color:#000;cursor:pointer;">拉取音色</button>' : ''}
+                    <button type="button" id="mm-cv-save" style="padding:8px 24px;border-radius:12px;border:none;background:linear-gradient(135deg,#e8f1fd,#d6e6fb);color:#000;font-weight:600;cursor:pointer;">保存</button>
                 </div>
             </div>`;
         document.body.appendChild(overlay);
         overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
         overlay.querySelector('#mm-cv-save').addEventListener('click', () => {
             const c = load();
-            c.charVoices = c.charVoices || {};
-            c.charElVoices = c.charElVoices || {};
             c.charEngines = c.charEngines || {};
-            overlay.querySelectorAll('[data-char-voice]').forEach(input => {
-                const val = input.value.trim();
-                if (val) c.charVoices[input.dataset.charVoice] = val;
-                else delete c.charVoices[input.dataset.charVoice];
-            });
-            overlay.querySelectorAll('[data-char-elvoice]').forEach(input => {
-                const val = input.value.trim();
-                if (val) c.charElVoices[input.dataset.charElvoice] = val;
-                else delete c.charElVoices[input.dataset.charElvoice];
-            });
-            overlay.querySelectorAll('[data-char-engine]').forEach(sel => {
-                if (sel.value === 'elevenlabs') c.charEngines[sel.dataset.charEngine] = 'elevenlabs';
-                else delete c.charEngines[sel.dataset.charEngine];
-            });
+            if (eng === 'minimax') {
+                c.charVoices = c.charVoices || {};
+                overlay.querySelectorAll('[data-char-voice]').forEach(input => {
+                    const id = input.dataset.charVoice, val = input.value.trim();
+                    if (val) { c.charVoices[id] = val; delete c.charEngines[id]; }
+                    else delete c.charVoices[id];
+                });
+            } else {
+                c.charElVoices = c.charElVoices || {};
+                overlay.querySelectorAll('[data-char-elvoice]').forEach(input => {
+                    const id = input.dataset.charElvoice, val = input.value.trim();
+                    if (val) { c.charElVoices[id] = val; c.charEngines[id] = 'elevenlabs'; }
+                    else { delete c.charElVoices[id]; delete c.charEngines[id]; }
+                });
+            }
             save(c);
             overlay.remove();
             showToast('角色语音设置已保存');
         });
-        overlay.querySelector('#mm-cv-clear').addEventListener('click', () => {
-            const c = load();
-            delete c.charVoices;
-            delete c.charElVoices;
-            delete c.charEngines;
-            save(c);
-            overlay.remove();
-            showToast('已清除全部角色语音设置');
+        const fetchBtn = overlay.querySelector('#mm-cv-fetch');
+        if (fetchBtn) fetchBtn.addEventListener('click', async () => {
+            fetchBtn.disabled = true;
+            fetchBtn.textContent = '拉取中…';
+            try {
+                const list = await fetchMinimaxVoices();
+                if (!list.length) throw new Error('未拉取到音色');
+                const esc = (s) => String(s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+                overlay.querySelectorAll('[data-char-voice]').forEach(input => {
+                    const cur = input.value.trim();
+                    const sel = document.createElement('select');
+                    sel.setAttribute('data-char-voice', input.getAttribute('data-char-voice'));
+                    sel.style.cssText = input.style.cssText;
+                    const opts = list.slice();
+                    if (cur && !opts.some(v => v.id === cur)) opts.unshift({ id: cur, name: cur });
+                    sel.innerHTML = '<option value="">未设置</option>' + opts.map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
+                    input.replaceWith(sel);
+                });
+                showToast('已拉取 ' + list.length + ' 个音色');
+            } catch (e) {
+                showToast(e.message || '拉取失败');
+            }
+            fetchBtn.disabled = false;
+            fetchBtn.textContent = '拉取音色';
         });
     }
 
@@ -791,11 +869,16 @@
             return await resp.blob();
         }
         const cfg = load();
-        if (!cfg.apiKey || !cfg.groupId) throw new Error('请先在设置中配置 MiniMax Group ID 和 API Key');
+        if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
         const voiceId = resolveVoiceId(characterId);
         if (!voiceId) throw new Error('未设置音色ID');
         const model = cfg.voiceModel || 'speech-01-turbo';
-        const resp = await fetch(`https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(cfg.groupId)}`, {
+        const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
+        if (!isNewKey && !cfg.groupId) throw new Error('请先在设置中配置 Group ID');
+        const endpoint = isNewKey
+            ? 'https://api.minimax.cn/v1/t2a_v2'
+            : `https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(cfg.groupId)}`;
+        const resp = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.apiKey}` },
             body: JSON.stringify({
@@ -806,9 +889,12 @@
                 audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'wav', channel: 1 }
             })
         });
-        if (!resp.ok) throw new Error(`MiniMax合成失败：HTTP ${resp.status}`);
-        const data = await resp.json();
-        if (data.base_resp && data.base_resp.status_code !== 0) throw new Error(data.base_resp.status_msg || '合成失败');
+        if (resp.status === 401 || resp.status === 403) throw new Error('API Key 无效或已过期，请检查 API Key 和 Group ID');
+        let data = null;
+        try { data = await resp.json(); }
+        catch (e) { throw new Error('MiniMax 返回格式异常（HTTP ' + resp.status + '），请检查 API Key 和 Group ID 是否填对'); }
+        if (!resp.ok) throw new Error('MiniMax 请求失败：HTTP ' + resp.status);
+        if (data.base_resp && data.base_resp.status_code !== 0) throw new Error(data.base_resp.status_msg || ('MiniMax 错误码 ' + data.base_resp.status_code));
         if (!data.data || !data.data.audio) throw new Error('未返回音频数据');
         const hex = data.data.audio;
         const bytes = new Uint8Array(hex.length / 2);
@@ -816,5 +902,5 @@
         return new Blob([bytes], { type: 'audio/wav' });
     }
 
-    window.MinimaxVoice = { speak, speakSequence, playSfx, hasSfxMarkers: (t) => { SFX_RE.lastIndex = 0; return SFX_RE.test(String(t)); }, stop, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes };
+    window.MinimaxVoice = { speak, speakSequence, playSfx, hasSfxMarkers: (t) => { SFX_RE.lastIndex = 0; return SFX_RE.test(String(t)); }, stop, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, persistToMessage, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes };
 })();

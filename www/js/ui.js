@@ -3597,6 +3597,17 @@ const switchScreen = (targetId) => {
     // 常驻小手机：小手机开着时，modal 背后的宿主 App 页面不能被切屏逻辑熄掉
     try { window.MiniPhone && window.MiniPhone.rehostActive && window.MiniPhone.rehostActive(targetScreen); } catch (e) { /* 未开启小手机时是空操作 */ }
 
+    // 返回聊天室时把消息区落回最近一条消息：
+    // screen 隐藏用 display:none，期间浏览器会重置其内部 scrollTop，回来就停在顶部
+    if (targetId === 'chat-room-screen') {
+        const ma = document.getElementById('message-area');
+        if (ma && ma.scrollHeight) {
+            ma.style.scrollBehavior = 'auto';
+            ma.scrollTop = ma.scrollHeight;
+            ma.style.scrollBehavior = '';
+        }
+    }
+
     // iOS 键盘把窗口/固定容器顶出后，残留的滚动偏移与容器压缩会带进下一个页面
     // （表现为页面整体上移、底部一条黑块）。切屏时若无输入框在聚焦，一律清掉。
     try {

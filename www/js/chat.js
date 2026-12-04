@@ -795,6 +795,15 @@ function openChatRoom(chatId, type) {
     const chat = (type === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
 
+    // 通知栏点进来的会话：静音这个角色的后续顶栏通知；
+    // 手动（从会话列表等）进入则解除静音，恢复正常通知
+    if (window.__muteNotifyNextOpen) {
+        window.__muteNotifyNextOpen = false;
+        (window.__mutedNotifyChats = window.__mutedNotifyChats || new Set()).add(chatId);
+    } else if (window.__mutedNotifyChats && window.__mutedNotifyChats.has(chatId)) {
+        window.__mutedNotifyChats.delete(chatId);
+    }
+
     // 迁移旧的私聊数据 (仅群聊)
     if (type === 'group' && chat.privateSessions && typeof migratePrivateSessionsToHistory === 'function') {
         migratePrivateSessionsToHistory(chat);
@@ -804,7 +813,8 @@ function openChatRoom(chatId, type) {
     if (chat.unreadCount && chat.unreadCount > 0) {
         chat.unreadCount = 0;
         saveData();
-        renderChatList(); 
+        renderChatList();
+        if (window.MieBadgeSync) window.MieBadgeSync.update(); // 查看后桌面图标角标同步清减
     }
     exitChatMultiSelectMode();
     cancelMessageEdit();

@@ -194,8 +194,14 @@
     function injectSettingsUI(host) {
         const screen = document.getElementById('api-settings-screen');
         if (!screen) return;
+        // 已注入过：如果指定了宿主且当前不在宿主里（曾落到页面底部等旧位置），直接搬进宿主
+        const existing = document.getElementById('mie-notify-group');
+        if (existing) {
+            if (host && existing.parentElement !== host) host.appendChild(existing);
+            return;
+        }
         const container = host || screen.querySelector('.kkt-settings-container');
-        if (!container || document.getElementById('mie-notify-group')) return;
+        if (!container) return;
 
         const c = cfg();
         const headTitle = host ? '启用通知' : '后台消息通知';
@@ -361,7 +367,8 @@
         if (!screen || !window.MutationObserver) return;
         new MutationObserver(() => {
             if (screen.classList.contains('active')) {
-                if (!document.getElementById('mie-notify-group')) injectSettingsUI();
+                // 已注入但不在折叠组宿主里时也会被搬回去（injectSettingsUI 内部处理）
+                injectSettingsUI(document.getElementById('mie-notify-host') || undefined);
                 const enabledEl = document.getElementById('mie-notify-enabled');
                 const barkEl = document.getElementById('mie-notify-bark');
                 const privacyEl = document.getElementById('mie-notify-privacy');
@@ -374,12 +381,22 @@
     }
 
     function boot() {
-        // "后台与保活"折叠组加载后会把宿主容器挂到 __mieNotifyUIHost；
-        // 没有宿主（旧 index.html / 纯浏览器）则走旧注入位置。
-        const host = window.__mieNotifyUIHost;
-        if (host) injectSettingsUI(host);
-        else injectSettingsUI();
+        // 优先注入「后台与保活」折叠组里的宿主容器（#mie-notify-host）；
+        // 折叠组脚本可能晚于本模块启动，先试一次，再延时补救搬迁。
+        const mount = () => {
+            const host = window.__mieNotifyUIHost || document.getElementById('mie-notify-host');
+            injectSettingsUI(host || undefined);
+        };
+        mount();
+        setTimeout(mount, 300);
+        setTimeout(mount, 1200);
         watchScreen();
+        // 角标启动同步：db 异步加载完后再对齐一次；回到前台（点开 App）也对齐，
+        // 这样「测试红点」设的角标会在下次进 App 时被真实未读数冲掉（全看完就是 0）
+        setTimeout(syncBadge, 2500);
+        setTimeout(syncBadge, 6000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBadge(); });
+        window.addEventListener('pageshow', syncBadge);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
@@ -413,6 +430,29 @@
             window.OctoNative.setBadge(1);
         }
     });
+
+    /* ---------- App 桌面图标角标：与微信未读消息数实时同步 ----------
+       角标数字 = 所有聊天（私聊+群聊）未查看的回复消息总数；
+       查看对应聊天后自动减掉，全部看完即清零（「测试红点」也会在下次同步时被真实未读数冲掉）。 */
+    function totalUnread() {
+        let n = 0;
+        try {
+            if (typeof db !== 'undefined' && db) {
+                (db.characters || []).forEach(c => { n += (c.unreadCount || 0); });
+                (db.groups || []).forEach(g => { n += (g.unreadCount || 0); });
+            }
+        } catch (e) { /* db 未就绪按 0 处理 */ }
+        return n;
+    }
+    let _lastBadge = -1;
+    function syncBadge() {
+        if (!(window.OctoNative && typeof window.OctoNative.setBadge === 'function')) return;
+        const n = totalUnread();
+        if (n === _lastBadge) return;
+        _lastBadge = n;
+        try { window.OctoNative.setBadge(n); } catch (e) { /* 忽略 */ }
+    }
+    window.MieBadgeSync = { update: syncBadge };
 
     window.MieNotify = {
         message,

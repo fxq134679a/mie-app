@@ -1162,8 +1162,15 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
                 let audio;
                 if (window.MinimaxVoice.hasSfxMarkers && window.MinimaxVoice.hasSfxMarkers(voiceText)) {
                     audio = await window.MinimaxVoice.speakSequence(voiceText, charId);
+                } else if (message.genVoiceAudio && message.genVoiceAudio.data) {
+                    // 已生成过：直接播放固化在消息上的音频，不再重新生成
+                    window.MinimaxVoice.stop();
+                    audio = new Audio(message.genVoiceAudio.data);
+                    audio.play().catch(() => {});
                 } else {
                     audio = await window.MinimaxVoice.speak(voiceText, charId);
+                    // 首次播放后把音频固化到消息上，划掉后台重启后仍直接回放
+                    if (window.MinimaxVoice.persistToMessage) window.MinimaxVoice.persistToMessage(message, voiceText, charId);
                 }
                 audio.addEventListener('ended', () => bubbleElement.classList.remove('voice-playing'));
                 audio.addEventListener('error', () => bubbleElement.classList.remove('voice-playing'));
@@ -1502,6 +1509,10 @@ function animateMessageIn(el) {
 }
 
 function addMessageBubble(message, targetChatId, targetChatType) {
+    // 用户在会话里发消息 = 回复过：解除该会话的通知静音（离开聊天页后恢复弹通知）
+    if (message && message.role === 'user' && window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId)) {
+        window.__mutedNotifyChats.delete(targetChatId);
+    }
     // 关键词特效：消息落进当前聊天时检测触发词并播放演出（内部自带可见性与开关判断）
     if (window.ChatFx && typeof window.ChatFx.onMessage === 'function') {
         try { window.ChatFx.onMessage(message, targetChatId, targetChatType); } catch (e) { console.warn('[ChatFx]', e); }
@@ -1555,8 +1566,9 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             }
             if (!invisibleRegex.test(message.content)) {
                 senderChat.unreadCount = (senderChat.unreadCount || 0) + 1;
-                saveData(); 
-                renderChatList(); 
+                saveData();
+                renderChatList();
+                if (window.MieBadgeSync) window.MieBadgeSync.update(); // 桌面图标角标跟随未读数
             }
             
             let senderName, senderAvatar;
@@ -1616,13 +1628,16 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 else if (message.parts && message.parts.some(p => p.type === 'html')) previewText = '[互动]';
             }
             
-            showToast({
-                avatar: senderAvatar,
-                name: senderName,
-                chatId: targetChatId,
-                chatType: targetChatType,
-                message: previewText.substring(0, 50)
-            });
+            // 通知静音中的会话：只累计未读，不弹这个角色的顶栏通知
+            if (!(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId))) {
+                showToast({
+                    avatar: senderAvatar,
+                    name: senderName,
+                    chatId: targetChatId,
+                    chatType: targetChatType,
+                    message: previewText.substring(0, 50)
+                });
+            }
         }
         return; 
     }

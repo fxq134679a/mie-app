@@ -583,6 +583,8 @@ function toggleMessageSelection(messageId) {
 
     if (selectCount) selectCount.textContent = `已选 ${selectedMessageIds.size} 项`;
     if (typeof deleteSelectedBtn !== 'undefined' && deleteSelectedBtn) deleteSelectedBtn.disabled = selectedMessageIds.size === 0;
+    const favBtn = document.getElementById('favorite-selected-btn');
+    if (favBtn) favBtn.disabled = selectedMessageIds.size === 0;
     updateSelectAllBtnState();
 }
 
@@ -602,6 +604,8 @@ function toggleSelectAllMessages() {
     }
     if (selectCount) selectCount.textContent = `已选 ${selectedMessageIds.size} 项`;
     if (typeof deleteSelectedBtn !== 'undefined' && deleteSelectedBtn) deleteSelectedBtn.disabled = selectedMessageIds.size === 0;
+    const favBtn = document.getElementById('favorite-selected-btn');
+    if (favBtn) favBtn.disabled = selectedMessageIds.size === 0;
     updateSelectAllBtnState();
 }
 
@@ -611,6 +615,16 @@ function updateSelectAllBtnState() {
     const visibleMsgs = messageArea.querySelectorAll('.message-wrapper[data-id]');
     const allSelected = visibleMsgs.length > 0 && Array.from(visibleMsgs).every(el => selectedMessageIds.has(el.dataset.id));
     btn.textContent = allSelected ? '取消全选' : '全选';
+}
+
+/* 收藏：把选中的消息按聊天顺序存进收藏库（Menu 页「收藏库」，语音条带音频可回放） */
+function favoriteSelectedChatMessages() {
+    if (!isInMultiSelectMode || !selectedMessageIds.size) return;
+    if (window.Keepsake && typeof window.Keepsake.favoriteMessages === 'function') {
+        window.Keepsake.favoriteMessages(currentChatId, currentChatType, Array.from(selectedMessageIds));
+    } else {
+        showToast('收藏库模块未加载');
+    }
 }
 
 /* 长截图：把选中对话填进全屏预览页 */
@@ -1192,6 +1206,8 @@ function recalculateChatStatus(chat) {
             deleteSelectedChatMessages();
         } else if (t.closest('#generate-capture-btn')) {
             generateCapture();
+        } else if (t.closest('#favorite-selected-btn')) {
+            favoriteSelectedChatMessages();
         } else if (t.closest('#select-all-msg-btn')) {
             if (isInMultiSelectMode) toggleSelectAllMessages();
         } else if (t.closest('#cancel-multi-select-btn')) {

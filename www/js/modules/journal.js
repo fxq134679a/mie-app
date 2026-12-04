@@ -1097,6 +1097,369 @@ function buildOdEntryCard(journal, styleIdx, full) {
     return card;
 }
 
+/* ---------- 每篇日记的信纸壁纸：预设库 + 应用 ---------- */
+function odPaperPresets() {
+    if (!Array.isArray(db.diaryPaperPresets)) db.diaryPaperPresets = [];
+    return db.diaryPaperPresets;
+}
+
+/* 详情卡背景：有壁纸就整卡铺图（文字照常印在上面），没有就保持原样（默认白信纸） */
+function applyOdPaperBackground(card, journal) {
+    if (!card) return;
+    if (journal && journal.paperImg) {
+        card.style.backgroundImage = 'url("' + journal.paperImg + '")';
+        card.style.backgroundSize = 'cover';
+        card.style.backgroundPosition = 'center';
+        card.style.backgroundRepeat = 'no-repeat';
+    } else {
+        card.style.backgroundImage = '';
+        card.style.backgroundSize = '';
+        card.style.backgroundPosition = '';
+        card.style.backgroundRepeat = '';
+    }
+}
+
+/* CSS 样式预设库 */
+function odPaperCssPresets() {
+    if (!Array.isArray(db.diaryPaperCssPresets)) db.diaryPaperCssPresets = [];
+    return db.diaryPaperCssPresets;
+}
+
+/* 日记详情卡的 CSS 美化代码：打开弹层时注入，关闭时移除 */
+let odPaperCssStyleEl = null;
+function applyOdPaperCss(css) {
+    if (!odPaperCssStyleEl || !odPaperCssStyleEl.isConnected) {
+        odPaperCssStyleEl = document.createElement('style');
+        odPaperCssStyleEl.id = 'od-paper-css-style';
+        document.head.appendChild(odPaperCssStyleEl);
+    }
+    odPaperCssStyleEl.textContent = css || '';
+}
+function clearOdPaperCss() {
+    if (odPaperCssStyleEl) { odPaperCssStyleEl.remove(); odPaperCssStyleEl = null; }
+}
+
+/* 自定义确认弹窗：iOS WebView 会吞掉原生 confirm，预设删除走自定义弹层 */
+function odPaperConfirm(message) {
+    return new Promise((resolve) => {
+        const overlay = document.createElement('div');
+        overlay.className = 'od-paper-confirm-overlay';
+        overlay.innerHTML = `
+            <div class="od-paper-confirm" role="alertdialog" aria-modal="true">
+                <p class="odpc-msg"></p>
+                <div class="odpc-btns">
+                    <button type="button" class="odpc-cancel">取消</button>
+                    <button type="button" class="odpc-del">删除</button>
+                </div>
+            </div>`;
+        overlay.querySelector('.odpc-msg').textContent = message;
+        document.body.appendChild(overlay);
+        const done = (val) => {
+            overlay.classList.remove('open');
+            setTimeout(() => overlay.remove(), 180);
+            resolve(val);
+        };
+        overlay.querySelector('.odpc-cancel').addEventListener('click', () => done(false));
+        overlay.querySelector('.odpc-del').addEventListener('click', () => done(true));
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) done(false); });
+        requestAnimationFrame(() => overlay.classList.add('open'));
+    });
+}
+
+/* 换背景弹窗：图片壁纸 / CSS 样式 两个标签页 + 管理（删除预设） */
+function odOpenPaperModal(journal, zoomCard) {
+    if (document.querySelector('.od-paper-overlay')) return;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'od-paper-overlay';
+    const sheet = document.createElement('div');
+    sheet.className = 'od-paper-sheet';
+    sheet.innerHTML = `
+        <div class="odp-grabber"></div>
+        <div class="odp-head">
+            <h3 class="odp-title">日记背景</h3>
+            <button type="button" class="odp-manage">管理</button>
+        </div>
+        <p class="odp-sub">图片壁纸或 CSS 样式，文字都会照常显示在上面</p>
+        <div class="odp-tabs">
+            <button type="button" class="odp-tab on" data-tab="img">图片壁纸</button>
+            <button type="button" class="odp-tab" data-tab="css">CSS 样式</button>
+        </div>
+        <div class="odp-pane odp-pane-img">
+            <div class="odp-grid"></div>
+            <div class="odp-upload-row">
+                <input type="file" accept="image/*" class="odp-file" hidden>
+                <button type="button" class="odp-upload-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                    上传图片保存为预设
+                </button>
+            </div>
+            <div class="odp-name-row" hidden>
+                <input type="text" class="odp-name-input" maxlength="12" placeholder="给这个壁纸起个名字">
+                <button type="button" class="odp-name-save">保存</button>
+            </div>
+        </div>
+        <div class="odp-pane odp-pane-css" hidden>
+            <div class="odp-css-grid"></div>
+            <textarea class="odp-css-input" rows="5" placeholder="输入 CSS 美化代码。可用选择器：.od-entry-zoom（卡片）、.odc-title（标题）、.odc-body（正文）"></textarea>
+            <div class="odp-css-save-row">
+                <input type="text" class="odp-css-name" maxlength="12" placeholder="样式名">
+                <button type="button" class="odp-css-save">保存为预设</button>
+            </div>
+        </div>
+        <div class="odp-foot">
+            <button type="button" class="odp-cancel">取消</button>
+            <button type="button" class="odp-ok">确定</button>
+        </div>`;
+    overlay.appendChild(sheet);
+    document.body.appendChild(overlay);
+
+    const grid = sheet.querySelector('.odp-grid');
+    const cssGrid = sheet.querySelector('.odp-css-grid');
+    const nameRow = sheet.querySelector('.odp-name-row');
+    const nameInput = sheet.querySelector('.odp-name-input');
+    const fileInput = sheet.querySelector('.odp-file');
+    const cssInput = sheet.querySelector('.odp-css-input');
+    const cssNameInput = sheet.querySelector('.odp-css-name');
+    let pendingImg = null; // 新上传、待保存成预设的图
+    let manageMode = false;
+
+    // 图片选中项：默认 / 预设 id / ''（用了不在库里的图）
+    let selImgId = 'default';
+    if (journal.paperImg) {
+        const hit = odPaperPresets().find(p => p.img === journal.paperImg);
+        selImgId = hit ? hit.id : '';
+    }
+    // CSS 选中项：''（无 CSS）/ 预设 id / 'custom'（当前用了不在库里的 CSS）
+    let selCssId = '';
+    if (journal.paperCss) {
+        const hit = odPaperCssPresets().find(p => p.css === journal.paperCss);
+        selCssId = hit ? hit.id : 'custom';
+    }
+
+    /* ---------- 图片壁纸面板 ---------- */
+    function buildItem(id, label, img, isDefault) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'odp-item' + (selImgId === id ? ' sel' : '');
+        btn.dataset.id = id;
+        const thumb = document.createElement('span');
+        thumb.className = 'odp-thumb' + (isDefault ? ' odp-thumb-default' : '');
+        if (img) {
+            const im = document.createElement('img');
+            im.src = img;
+            im.alt = '';
+            thumb.appendChild(im);
+        } else {
+            thumb.textContent = 'Aa';
+        }
+        const name = document.createElement('span');
+        name.className = 'odp-name';
+        name.textContent = label;
+        btn.appendChild(thumb);
+        btn.appendChild(name);
+        if (manageMode) {
+            const badge = document.createElement('span');
+            badge.className = 'odp-del-badge';
+            badge.textContent = '×';
+            btn.appendChild(badge);
+        }
+        return btn;
+    }
+
+    function renderGrid() {
+        grid.innerHTML = '';
+        grid.appendChild(buildItem('default', '默认', null, true));
+        odPaperPresets().forEach(p => grid.appendChild(buildItem(p.id, p.name || '壁纸', p.img, false)));
+        if (selImgId === '' && journal.paperImg) {
+            const cur = buildItem('custom', '当前', journal.paperImg, false);
+            cur.classList.add('sel');
+            grid.appendChild(cur);
+        }
+    }
+    renderGrid();
+
+    grid.addEventListener('click', async (e) => {
+        const badge = e.target.closest('.odp-del-badge');
+        const item = e.target.closest('.odp-item');
+        if (!item) return;
+        if (badge) {
+            if (item.dataset.id === 'default' || item.dataset.id === 'custom') return;
+            if (!(await odPaperConfirm('删除这个壁纸预设？已设置该壁纸的日记不受影响。'))) return;
+            const list = odPaperPresets();
+            const idx = list.findIndex(p => p.id === item.dataset.id);
+            if (idx >= 0) list.splice(idx, 1);
+            await saveData();
+            if (selImgId === item.dataset.id) selImgId = 'default';
+            renderGrid();
+            if (typeof showToast === 'function') showToast('壁纸预设已删除');
+            return;
+        }
+        selImgId = item.dataset.id === 'custom' ? '' : item.dataset.id;
+        renderGrid();
+    });
+
+    sheet.querySelector('.odp-upload-btn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        e.target.value = '';
+        try {
+            pendingImg = await compressImage(file, { maxWidth: 1280, maxHeight: 1280, quality: 0.82 });
+            nameRow.hidden = false;
+            nameInput.value = '壁纸' + (odPaperPresets().length + 1);
+            setTimeout(() => nameInput.focus(), 60);
+        } catch (err) {
+            if (typeof showToast === 'function') showToast('图片读取失败');
+        }
+    });
+
+    async function saveImgPreset() {
+        if (!pendingImg) return;
+        const preset = {
+            id: 'odpp_' + Date.now(),
+            name: (nameInput.value || '').trim() || ('壁纸' + (odPaperPresets().length + 1)),
+            img: pendingImg,
+        };
+        odPaperPresets().push(preset);
+        await saveData();
+        pendingImg = null;
+        nameRow.hidden = true;
+        selImgId = preset.id;
+        renderGrid();
+        if (typeof showToast === 'function') showToast('壁纸预设已保存');
+    }
+    sheet.querySelector('.odp-name-save').addEventListener('click', saveImgPreset);
+    nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveImgPreset(); });
+
+    /* ---------- CSS 样式面板 ---------- */
+    function buildCssItem(id, label) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'odp-css-item' + (selCssId === id ? ' sel' : '');
+        btn.dataset.id = id;
+        const name = document.createElement('span');
+        name.className = 'odp-css-item-name';
+        name.textContent = label;
+        btn.appendChild(name);
+        if (manageMode && id !== 'none') {
+            const badge = document.createElement('span');
+            badge.className = 'odp-del-badge';
+            badge.textContent = '×';
+            btn.appendChild(badge);
+        }
+        return btn;
+    }
+
+    function renderCssGrid() {
+        cssGrid.innerHTML = '';
+        cssGrid.appendChild(buildCssItem('none', '无 CSS（默认样式）'));
+        odPaperCssPresets().forEach(p => cssGrid.appendChild(buildCssItem(p.id, p.name || '样式')));
+        if (selCssId === 'custom' && journal.paperCss) {
+            const cur = buildCssItem('custom', '当前 CSS');
+            cur.classList.add('sel');
+            cssGrid.appendChild(cur);
+        }
+    }
+    renderCssGrid();
+
+    cssGrid.addEventListener('click', async (e) => {
+        const badge = e.target.closest('.odp-del-badge');
+        const item = e.target.closest('.odp-css-item');
+        if (!item) return;
+        if (badge) {
+            if (item.dataset.id === 'none' || item.dataset.id === 'custom') return;
+            if (!(await odPaperConfirm('删除这个 CSS 预设？已设置该样式的日记不受影响。'))) return;
+            const list = odPaperCssPresets();
+            const idx = list.findIndex(p => p.id === item.dataset.id);
+            if (idx >= 0) list.splice(idx, 1);
+            await saveData();
+            if (selCssId === item.dataset.id) selCssId = '';
+            renderCssGrid();
+            if (typeof showToast === 'function') showToast('CSS 预设已删除');
+            return;
+        }
+        const id = item.dataset.id;
+        if (id === 'custom') { selCssId = ''; renderCssGrid(); return; }
+        selCssId = id;
+        if (id !== 'none') {
+            const preset = odPaperCssPresets().find(p => p.id === id);
+            if (preset) cssInput.value = preset.css; // 选中预设时把代码带回输入框方便改
+        }
+        renderCssGrid();
+    });
+
+    async function saveCssPreset() {
+        const css = (cssInput.value || '').trim();
+        if (!css) {
+            if (typeof showToast === 'function') showToast('请先填写 CSS 代码');
+            return;
+        }
+        const preset = {
+            id: 'odpc_' + Date.now(),
+            name: (cssNameInput.value || '').trim() || ('样式' + (odPaperCssPresets().length + 1)),
+            css,
+        };
+        odPaperCssPresets().push(preset);
+        await saveData();
+        selCssId = preset.id;
+        renderCssGrid();
+        if (typeof showToast === 'function') showToast('CSS 预设已保存');
+    }
+    sheet.querySelector('.odp-css-save').addEventListener('click', saveCssPreset);
+    cssNameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveCssPreset(); });
+
+    /* ---------- 标签页切换 ---------- */
+    sheet.querySelector('.odp-tabs').addEventListener('click', (e) => {
+        const tab = e.target.closest('.odp-tab');
+        if (!tab) return;
+        sheet.querySelectorAll('.odp-tab').forEach(t => t.classList.toggle('on', t === tab));
+        sheet.querySelector('.odp-pane-img').hidden = tab.dataset.tab !== 'img';
+        sheet.querySelector('.odp-pane-css').hidden = tab.dataset.tab !== 'css';
+    });
+
+    /* ---------- 管理：显示/隐藏删除角标 ---------- */
+    const manageBtn = sheet.querySelector('.odp-manage');
+    manageBtn.addEventListener('click', () => {
+        manageMode = !manageMode;
+        manageBtn.textContent = manageMode ? '完成' : '管理';
+        manageBtn.classList.toggle('on', manageMode);
+        renderGrid();
+        renderCssGrid();
+    });
+
+    function close() {
+        overlay.classList.remove('open');
+        setTimeout(() => { overlay.remove(); }, 220);
+    }
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    sheet.querySelector('.odp-cancel').addEventListener('click', close);
+    sheet.querySelector('.odp-ok').addEventListener('click', async () => {
+        // 图片壁纸
+        if (selImgId === 'default' || selImgId === '') {
+            delete journal.paperImg;
+        } else {
+            const preset = odPaperPresets().find(p => p.id === selImgId);
+            if (preset) journal.paperImg = preset.img;
+        }
+        // CSS 样式
+        if (selCssId && selCssId !== 'none') {
+            const cssPreset = odPaperCssPresets().find(p => p.id === selCssId);
+            if (cssPreset) journal.paperCss = cssPreset.css;
+        } else {
+            delete journal.paperCss;
+        }
+        try { await saveData(); } catch (err) { /* 忽略保存失败，界面照常反馈 */ }
+        applyOdPaperBackground(zoomCard, journal);
+        applyOdPaperCss(journal.paperCss || '');
+        close();
+        if (typeof showToast === 'function') showToast('日记背景已更新');
+    });
+
+    requestAnimationFrame(() => overlay.classList.add('open'));
+}
+
 /* ---------- 放大查看弹层：卡片飞到屏幕中间 + 背景虚化 ---------- */
 let odModalOpenedAt = 0; // 防抖：同一张卡 600ms 内只开一次
 function odOpenEntryModal(journal, styleIdx, fromCard) {
@@ -1115,13 +1478,34 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
     zoomCard.classList.remove('od-entry-card');
     // 保留类名供样式命中（odc-*），od-entry-card 已被移除避免 :active 缩放
 
-    // 右上角编辑图标：删除这篇日记（简约 SVG，非 emoji）
-    const odEditBtn = document.createElement('button');
-    odEditBtn.type = 'button';
-    odEditBtn.className = 'od-entry-edit';
-    odEditBtn.setAttribute('aria-label', '删除这篇日记');
-    odEditBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
-    odEditBtn.addEventListener('click', async (ev) => {
+    // 每篇日记的信纸壁纸：详情卡背景直接铺上图片，文字印在壁纸上
+    applyOdPaperBackground(zoomCard, journal);
+    // 每篇日记的 CSS 美化代码：注入全局 style，关闭弹层时移除
+    if (journal.paperCss) applyOdPaperCss(journal.paperCss);
+
+    // 右下角功能键：点一下旁边展开「换背景 / 删除」两个功能
+    const actionsWrap = document.createElement('div');
+    actionsWrap.className = 'od-entry-actions';
+
+    const paperBtn = document.createElement('button');
+    paperBtn.type = 'button';
+    paperBtn.className = 'od-entry-action';
+    paperBtn.setAttribute('aria-label', '更换日记背景');
+    paperBtn.title = '更换日记背景';
+    paperBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+    paperBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        odOpenPaperModal(journal, zoomCard);
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'od-entry-action od-action-del';
+    delBtn.setAttribute('aria-label', '删除这篇日记');
+    delBtn.title = '删除';
+    delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+    delBtn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
         ev.preventDefault();
         const chat2 = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
@@ -1133,10 +1517,27 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
         overlay.classList.remove('open');
         overlay.remove();
         zoomCard.remove();
+        clearOdPaperCss();
         renderJournalList();
         showToast('日记已删除');
     });
-    zoomCard.appendChild(odEditBtn);
+
+    const editToggle = document.createElement('button');
+    editToggle.type = 'button';
+    editToggle.className = 'od-entry-edit';
+    editToggle.setAttribute('aria-label', '日记操作');
+    editToggle.title = '更多操作';
+    editToggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+    editToggle.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        actionsWrap.classList.toggle('expanded');
+    });
+
+    actionsWrap.appendChild(paperBtn);
+    actionsWrap.appendChild(delBtn);
+    actionsWrap.appendChild(editToggle);
+    zoomCard.appendChild(actionsWrap);
 
     document.body.appendChild(overlay);
     document.body.appendChild(zoomCard);
@@ -1149,9 +1550,9 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
         return { left: (window.innerWidth - w) / 2, top: window.innerHeight / 2 - 100, width: w, height: 180 };
     })();
 
-    // 目标：屏幕居中的竖长方形（高约为宽的 1.5 倍，且不超屏高的 74%）
-    const targetW = Math.min(300, window.innerWidth - 56);
-    const targetH = Math.min(Math.round(window.innerHeight * 0.74), Math.round(targetW * 1.55));
+    // 目标：屏幕居中的竖长方形（信纸放大：两侧各留 16px 边距不贴边，高约宽的 1.5 倍，不超屏高 78%）
+    const targetW = Math.min(340, window.innerWidth - 32);
+    const targetH = Math.min(Math.round(window.innerHeight * 0.78), Math.round(targetW * 1.55));
     const tx = (window.innerWidth - targetW) / 2;
     const ty = (window.innerHeight - targetH) / 2;
 
@@ -1169,6 +1570,7 @@ function odOpenEntryModal(journal, styleIdx, fromCard) {
     const close = () => {
         if (closed) return;
         closed = true;
+        clearOdPaperCss(); // 移除这篇日记的 CSS 美化代码，不污染其他页面
         overlay.classList.remove('open');
         // 飞回原位
         zoomCard.style.transition = 'transform .34s cubic-bezier(.4, 0, .68, 1), opacity .28s ease';

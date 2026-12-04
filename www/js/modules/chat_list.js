@@ -387,9 +387,9 @@ function renderChatList() {
     
     const sortedChats = filteredChats.sort((a, b) => {
         if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-        const lastMsgTimeA = a.history && a.history.length > 0 ? a.history[a.history.length - 1].timestamp : 0;
-        const lastMsgTimeB = b.history && b.history.length > 0 ? b.history[b.history.length - 1].timestamp : 0;
-        return lastMsgTimeB - lastMsgTimeA;
+        /* 排序同样按时间戳取最新消息，不信任数组顺序（最后一条未必是最新的） */
+        const maxTs = (c) => (c.history && c.history.length > 0) ? c.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0;
+        return maxTs(b) - maxTs(a);
     });
     
     sortedChats.forEach(chat => {
@@ -404,7 +404,8 @@ function renderChatList() {
             /* 状态栏 / 思考过程 / 已撤回的消息聊天流里不显示，预览也跳过，取角色真正说的最后一句 */
             const visibleHistory = chat.history.filter(msg => !msg.isStatusUpdate && !msg.isThinking && !msg.isWithdrawn && !invisibleRegex.test(msg.content));
             if (visibleHistory.length > 0) {
-                const lastMsg = visibleHistory[visibleHistory.length - 1];
+                /* 历史数组顺序不保证时间递增（时间跳跃/补发会把更晚消息插在前面），按时间戳取真正最新的一条 */
+                const lastMsg = visibleHistory.reduce((a, b) => ((Number(b.timestamp) || 0) >= (Number(a.timestamp) || 0) ? b : a));
                 const urlRegex = /^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/[a-z]+;base64,)/i;
                 const imageRecogRegex = /\[.*?发来了一张图片：\]/
                 const voiceRegex = /\[.*?的语音：.*?\]/;
@@ -464,7 +465,8 @@ function renderChatList() {
                     }
                 }
             } else {
-                const lastEverMsg = chat.history[chat.history.length - 1];
+                /* 全是不可见消息时兜底：同样按时间戳取最新一条系统类消息 */
+                const lastEverMsg = chat.history.reduce((a, b) => ((Number(b.timestamp) || 0) >= (Number(a.timestamp) || 0) ? b : a));
                 const inviteRegex = /\[(.*?)邀请(.*?)加入了群聊\]/;
                 const renameRegex = /\[.*?修改群名为：.*?\]/;
                 const timeSkipRegex = /\[system-display:([\s\S]+?)\]/;
@@ -492,14 +494,16 @@ function renderChatList() {
         const pinBadgeHTML = chat.isPinned ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" style="color: #999; margin-left: 4px; flex-shrink: 0;"><path d="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z" /></svg>' : '';
         
         let timeString = '';
-        /* 时间取最后一条可见消息（撤回/状态/思考消息不参与） */
+        /* 时间取最后一条可见消息（撤回/状态/思考消息不参与）；同样按时间戳取最新，不信任数组顺序 */
         let lastMessage = null;
         if (chat.history && chat.history.length > 0) {
             for (let i = chat.history.length - 1; i >= 0; i--) {
                 const m = chat.history[i];
-                if (!m.isWithdrawn && !m.isStatusUpdate && !m.isThinking) { lastMessage = m; break; }
+                if (!m.isWithdrawn && !m.isStatusUpdate && !m.isThinking) {
+                    if (!lastMessage || (Number(m.timestamp) || 0) >= (Number(lastMessage.timestamp) || 0)) lastMessage = m;
+                }
             }
-            if (!lastMessage) lastMessage = chat.history[chat.history.length - 1];
+            if (!lastMessage) lastMessage = chat.history.reduce((a, b) => ((Number(b.timestamp) || 0) >= (Number(a.timestamp) || 0) ? b : a));
         }
         if (lastMessage) {
             const date = new Date(lastMessage.timestamp);

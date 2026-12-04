@@ -212,7 +212,7 @@ const globalSettingKeys = [
     'globalCssPresets', 'notificationCss', 'notificationCssPresets', 'fontPresets', 'homeSignature', 'insWidgetSettings', 'homeWidgetSettings', 'coupleWidget',
     'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
     'globalSendSound', 'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
-    'chatPresets', 'journalFont', 'journalRoleFonts',
+    'chatPresets', 'journalFont', 'journalRoleFonts', 'diaryPaperPresets', 'diaryPaperCssPresets',
     'simPhoneEnabled',
     'simPhoneOutsideBg', 'simPhoneFrameColor', 'simPhoneShowTime', 'simPhoneShowIcons', 'simPhoneBatteryDrain',
     'cotSettings', 'cotPresets', 'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint',
@@ -759,12 +759,23 @@ function initDatabase() {
 }
 
 // 数据保存与加载
+// iOS WKWebView 会话期间可能丢失 IndexedDB 连接（DatabaseClosedError: Connection to
+// Indexed Database server lost，多发生在 App 后台切换/内存回收后）。这里自动重连并重试，
+// 避免一次连接丢失就让保存报错；bulkPut 幂等，重试整段重写是安全的。
+async function _ensureDbOpen() {
+    let open = false;
+    try { open = dexieDB.isOpen(); } catch (e) { open = false; }
+    if (open) return;
+    try { dexieDB.close(); } catch (e) { /* 已关则忽略 */ }
+    await dexieDB.open();
+}
+
 const saveData = async () => {
     if (!dexieDB) return;
     if (typeof syncAllActiveArchives === 'function') {
         syncAllActiveArchives();
     }
-    await dexieDB.transaction('rw', dexieDB.tables, async () => {
+    const doWrite = () => dexieDB.transaction('rw', dexieDB.tables, async () => {
         await dexieDB.characters.bulkPut(db.characters);
         await dexieDB.groups.bulkPut(db.groups);
         await dexieDB.worldBooks.bulkPut(db.worldBooks);
@@ -778,6 +789,26 @@ const saveData = async () => {
         }).filter(p => p);
         await Promise.all(settingsPromises);
     });
+    let lastErr = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            await doWrite();
+            return;
+        } catch (e) {
+            lastErr = e;
+            const name = (e && e.name) || '';
+            const msg = String((e && e.message) || e || '');
+            const connLost = name === 'DatabaseClosedError'
+                || /Connection to Indexed Database server lost/i.test(msg)
+                || /DatabaseClosedError/i.test(name + ' ' + msg);
+            if (!connLost) throw e;
+            await new Promise(r => setTimeout(r, 300 * (attempt + 1)));
+            try { await _ensureDbOpen(); } catch (re) { lastErr = re; }
+        }
+    }
+    // 三次重连重试都失败：不再向调用方抛错（避免打断聊天/报红），内存里的数据还在，
+    // 下一次任意 saveData 调用会自动再写
+    console.warn('saveData 重连重试后仍失败，等待下次保存:', lastErr);
 };
 
 const loadData = async () => {

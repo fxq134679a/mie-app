@@ -251,6 +251,9 @@ const chatRoomHtml = `
             <button class="ms-capsule-btn ms-primary" id="generate-capture-btn" aria-label="长截图">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.2-1.8h5.6L16 5"/></svg>
             </button>
+            <button class="ms-capsule-btn ms-keepsake" id="favorite-selected-btn" aria-label="收藏">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            </button>
         </div>
 `;
 

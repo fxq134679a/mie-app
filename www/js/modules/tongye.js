@@ -6,6 +6,7 @@
     'use strict';
 
     let currentCharId = null;
+    let lastBookQuery = ''; // 当前 iframe 已加载的本子参数；参数没变就不重载，避免每次进入都白屏一闪
 
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,6 +15,17 @@
     // 用户名（B 的私聊字段 myName，没有就"我"）
     function myNameFor(chat) {
         try { return (chat && chat.myName) ? String(chat.myName) : '我'; } catch (e) { return '我'; }
+    }
+
+    // 本子 URL 参数（角色/署名/头像）；参数一致 → iframe 不重载
+    function bookQueryFor(chat, charId) {
+        const params = new URLSearchParams({
+            char: charId,
+            her: chat.name || 'TA',
+            me: myNameFor(chat),
+        });
+        if (chat.avatar) params.set('avatar', chat.avatar);
+        return params.toString();
     }
 
     function lastCharId() {
@@ -45,27 +57,25 @@
         const chat = (db.characters || []).find(c => c.id === charId);
         if (!chat) { showCharView(); return; }
 
-        // 同一角色且本子开着 → 保留现场，不重载
         const bookView = document.getElementById('tongye-book-view');
-        if (!forceReload && currentCharId === charId && bookView.style.display !== 'none') {
-            return;
-        }
+        const iframe = document.getElementById('tongye-iframe');
+        const query = bookQueryFor(chat, charId);
+        // 同一角色且参数没变（角色名/头像/我的署名都没改）→ 保留已加载的本子，直接显示不重载
+        const sameBook = !forceReload
+            && currentCharId === charId
+            && lastBookQuery === query
+            && (iframe.src || '').indexOf('tongye/book/app.html') !== -1;
         currentCharId = charId;
         try { localStorage.setItem('tongye:lastChar', charId); } catch (e) {}
-
-        const iframe = document.getElementById('tongye-iframe');
-        const params = new URLSearchParams({
-            char: charId,
-            her: chat.name || 'TA',
-            me: myNameFor(chat),
-        });
-        if (chat.avatar) params.set('avatar', chat.avatar);
-        // 每次进入都重设 src：接入层按最新角色名同步署名（存储前缀不变，数据不丢）
-        iframe.src = 'tongye/book/app.html?v=20261113t1&' + params.toString();
 
         document.getElementById('tongye-char-view').style.display = 'none';
         bookView.style.display = 'block';
         document.getElementById('tongye-header').style.display = 'none'; // 本子占满全屏，有自己的顶栏
+        if (sameBook) return;
+
+        lastBookQuery = query;
+        // 只有换了角色或署名/头像变了才重设 src（接入层按最新角色名同步署名，存储前缀不变，数据不丢）
+        iframe.src = 'tongye/book/app.html?v=20261113t1&' + query;
     }
 
     // 进 App：直接落到本子页（记住上次看的角色），没有角色才显示引导页
@@ -80,8 +90,15 @@
     // 引导页（无角色时的空状态 + 备用角色网格）
     function showCharView() {
         currentCharId = null;
+        // 不再把 iframe 清成 about:blank：保留已加载的本子（仅隐藏），
+        // 否则下次进入要整页重载，表现为先白屏一闪才出内容。
+        // 只有角色全部删光时才真正停掉本子。
+        const hasChars = (db.characters || []).length > 0;
         const iframe = document.getElementById('tongye-iframe');
-        iframe.src = 'about:blank'; // 停掉本子，避免后台继续跑
+        if (!hasChars) {
+            iframe.src = 'about:blank';
+            lastBookQuery = '';
+        }
         document.getElementById('tongye-book-view').style.display = 'none';
         document.getElementById('tongye-char-view').style.display = 'block';
         document.getElementById('tongye-header').style.display = 'flex';
@@ -177,5 +194,24 @@
     window.TongyeOpen = function () {
         if (typeof switchScreen === 'function') switchScreen('tongye-screen');
         enterScreen(); // 同步执行，避免先画一帧旧状态再翻转造成闪烁
+    };
+
+    // 启动预热（main.js db 加载完后调用）：把上次角色提前装进隐藏 iframe，
+    // 用户第一次点开同页也是直接看到内容，不白屏
+    window.TongyePrewarm = function () {
+        try {
+            const chars = (db.characters || []);
+            if (!chars.length) return;
+            const last = lastCharId();
+            const target = (last && chars.some(c => c.id === last)) ? last : chars[0].id;
+            const chat = chars.find(c => c.id === target);
+            if (!chat) return;
+            const iframe = document.getElementById('tongye-iframe');
+            if ((iframe.src || '').indexOf('tongye/book/app.html') !== -1) return; // 已预热/已加载
+            const query = bookQueryFor(chat, target);
+            lastBookQuery = query;
+            currentCharId = target;
+            iframe.src = 'tongye/book/app.html?v=20261113t1&' + query;
+        } catch (e) { /* 预热失败不影响点击后再正常加载 */ }
     };
 })();

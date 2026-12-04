@@ -1655,6 +1655,7 @@
         chat.history = [];
         chat.unreadCount = 0;
         chat.cHidden = true;
+        if (window.MieBadgeSync) window.MieBadgeSync.update(); // 桌面图标角标同步清减
         if (currentChatId === id) { readIds.clear(); hideTyping(); }
         renderCHome(true);
         saveData().then(() => cToast('聊天记录已删除')).catch(() => cToast('聊天记录已删除'));

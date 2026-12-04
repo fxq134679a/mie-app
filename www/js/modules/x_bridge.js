@@ -2774,6 +2774,207 @@
         }, 800);
     }
 
+    /* ===================================================================
+       X 通用确认弹窗：深色卡片 + 取消/确认双按钮，
+       供搜索条目、私信对话详情等生成入口复用（幂等注入样式）
+       =================================================================== */
+    (function installXConfirmDialog() {
+        if (document.getElementById('x-confirm-dialog-style')) return;
+        const style = document.createElement('style');
+        style.id = 'x-confirm-dialog-style';
+        style.textContent = `
+            #x-confirm-overlay { position: fixed; inset: 0; z-index: 10060; background: rgba(91,112,131,.4); display: flex; align-items: center; justify-content: center; padding: 0 44px; opacity: 0; transition: opacity .18s ease; }
+            #x-confirm-overlay.open { opacity: 1; }
+            #x-confirm-card { width: 100%; max-width: 300px; background: #15202b; color: #e7e9ea; border-radius: 18px; padding: 20px 18px 0; box-shadow: 0 24px 60px rgba(0,0,0,.45); transform: scale(.92); transition: transform .18s cubic-bezier(.32,.9,.34,1); }
+            #x-confirm-overlay.open #x-confirm-card { transform: scale(1); }
+            #x-confirm-card .xc-msg { margin: 0; text-align: center; font-size: 14.5px; font-weight: 600; line-height: 1.55; }
+            #x-confirm-card .xc-sub { margin: 5px 0 0; text-align: center; font-size: 12.5px; line-height: 1.4; color: rgba(231,233,234,.55); }
+            #x-confirm-card .xc-sub:empty { display: none; }
+            #x-confirm-card .xc-topic { display: block; margin: 10px 4px 0; padding: 10px 14px; border-radius: 12px; background: rgba(239,243,244,.08); color: #1d9bf0; font-size: 14px; font-weight: 600; word-break: break-all; text-align: center; }
+            #x-confirm-card .xc-topic:empty { display: none; }
+            #x-confirm-card .xc-btns { display: flex; border-top: 1px solid rgba(239,243,244,.12); margin: 18px -18px 0; }
+            #x-confirm-card .xc-btn { flex: 1; height: 48px; border: none; background: none; font-size: 15.5px; font-weight: 500; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s ease; }
+            #x-confirm-card .xc-cancel { color: #e7e9ea; border-right: 1px solid rgba(239,243,244,.12); border-radius: 0 0 0 18px; }
+            #x-confirm-card .xc-ok { color: #1d9bf0; font-weight: 700; border-radius: 0 0 18px 0; }
+            #x-confirm-card .xc-btn:active { background: rgba(239,243,244,.08); }
+            #x-social-screen.x-theme-light #x-confirm-card { background: #fff; color: #0f1419; box-shadow: 0 24px 60px rgba(0,0,0,.25); }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-sub { color: rgba(15,20,25,.5); }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-topic { background: rgba(15,20,25,.06); }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-cancel { color: #0f1419; border-right-color: rgba(15,20,25,.1); }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-btn:active { background: rgba(15,20,25,.06); }
+        `;
+        document.head.appendChild(style);
+
+        window.__showXConfirm = function ({ message, sub, topic, okText = '确定', onOk }) {
+            const screen = document.getElementById('x-social-screen');
+            const old = document.getElementById('x-confirm-overlay');
+            if (old) old.remove();
+            const overlay = document.createElement('div');
+            overlay.id = 'x-confirm-overlay';
+            overlay.innerHTML = `
+                <div id="x-confirm-card" role="alertdialog" aria-modal="true">
+                    <p class="xc-msg"></p>
+                    <p class="xc-sub"></p>
+                    <span class="xc-topic"></span>
+                    <div class="xc-btns">
+                        <button type="button" class="xc-btn xc-cancel">取消</button>
+                        <button type="button" class="xc-btn xc-ok"></button>
+                    </div>
+                </div>`;
+            overlay.querySelector('.xc-msg').textContent = message || '';
+            overlay.querySelector('.xc-sub').textContent = sub || '';
+            overlay.querySelector('.xc-topic').textContent = topic || '';
+            overlay.querySelector('.xc-ok').textContent = okText;
+            (screen || document.body).appendChild(overlay);
+            const close = () => { overlay.classList.remove('open'); setTimeout(() => overlay.remove(), 180); };
+            overlay.querySelector('.xc-cancel').addEventListener('click', close);
+            overlay.querySelector('.xc-ok').addEventListener('click', () => { close(); onOk && onOk(); });
+            overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+            requestAnimationFrame(() => overlay.classList.add('open'));
+        };
+    })();
+
+    /* ===================================================================
+       搜索条目确认弹窗：点击搜索页的热搜条目先弹窗询问，
+       点「搜索」确认后才真正触发 handleTrendingClick 生成结果
+       （pp.js 为 5.5MB 混淆包，不动它，在桥接层用捕获阶段拦截内联 onclick）
+       =================================================================== */
+    (function installSearchConfirm() {
+        let bypass = false; // 确认后由我们主动触发的 click 放行
+
+        // 捕获阶段拦截：阻止条目内联 onclick 直接触发生成
+        document.addEventListener('click', (e) => {
+            const item = e.target.closest && e.target.closest('#x-search-page .trending-item');
+            if (!item) return;
+            // 条目右侧的 ⋮ 更多按钮走 handleTrendingMore，不拦
+            if (e.target.closest('.trending-more')) return;
+            if (bypass) { bypass = false; return; } // 我们确认后主动触发的点击放行
+            const onclick = item.getAttribute('onclick') || '';
+            const m = onclick.match(/handleTrendingClick\((['"])([\s\S]*?)\1/);
+            if (!m) return; // 没挂 handleTrendingClick 的条目不管
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const titleEl = item.querySelector('.trending-title');
+            const topic = (titleEl && titleEl.textContent.trim()) || m[2] || (item.textContent || '').trim();
+            window.__showXConfirm({
+                message: '确定要搜索这个内容吗？',
+                sub: '确认后才会生成搜索结果',
+                topic,
+                okText: '搜索',
+                onOk: () => { bypass = true; item.click(); }
+            });
+        }, true);
+    })();
+
+    /* ===================================================================
+       私信对话详情确认弹窗：钩住 openMessageDetail——
+       尚未生成过内容的对话先弹窗询问「是否确定查看对话」，
+       点「查看对话」确认后才进入并生成；已有缓存内容的对话直接放行
+       =================================================================== */
+    (function installDmDetailConfirm() {
+        if (window.__xDmConfirmInstalled) return;
+        window.__xDmConfirmInstalled = true;
+
+        const __getAcc = () => {
+            try { return (window._0x5751 && window._0x5751(0x2444)) || 'main'; } catch (e) { return 'main'; }
+        };
+
+        // 读 pp.js 的会话缓存（messageConversation_账号_会话id），有消息即视为已生成
+        const __readCachedConversation = async (id) => {
+            if (!id) return null;
+            try {
+                const req = indexedDB.open('XSocialDB');
+                const db = await new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+                const row = await new Promise((res) => {
+                    const r = db.transaction('xAccountProfiles').objectStore('xAccountProfiles').get('messageConversation_' + __getAcc() + '_' + id);
+                    r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+                });
+                db.close();
+                if (!row || !row.data) return null;
+                const msgs = Array.isArray(row.data) ? row.data : (Array.isArray(row.data.messages) ? row.data.messages : null);
+                return (msgs && msgs.length) ? msgs : null;
+            } catch (e) { return null; }
+        };
+
+        const __tryHook = () => {
+            if (typeof window.openMessageDetail !== 'function' || window.openMessageDetail.__xDmConfirmHooked) return;
+            const __origOpenDM = window.openMessageDetail;
+            const hooked = async function (chat, type) {
+                const id = chat && (chat.id || chat.chatId || chat.conversationId || chat.handle);
+                const cached = await __readCachedConversation(id);
+                if (cached) return __origOpenDM.call(window, chat, type); // 已生成过，直接查看
+                const name = (chat && (chat.name || chat.userName || (chat.user && (chat.user.name || chat.user.nickname)))) || '';
+                window.__showXConfirm({
+                    message: '确定要查看这段对话吗？',
+                    sub: '确认后才会生成对话详情',
+                    topic: name,
+                    okText: '查看对话',
+                    onOk: () => __origOpenDM.call(window, chat, type)
+                });
+            };
+            hooked.__xDmConfirmHooked = true;
+            window.openMessageDetail = hooked;
+        };
+        // pp.js 是 defer 加载，openMessageDetail 稍后才挂到 window，低频轮询装钩
+        setInterval(() => { try { __tryHook(); } catch (e) {} }, 500);
+    })();
+
+    /* ===================================================================
+       副 API 功能路由（推特 APP）：pp.js 所有生成都经 sendAIRequest → fetch，
+       且配置来自本桥的 apiConfig 虚拟表。这里在 fetch 层按 systemPrompt
+       特征识别推特各生成点，勾选了对应副 API 路由时把请求改写到副 API。
+       （pp.js 为混淆包拿不到内部模块引用，fetch 是唯一稳定的公共切点）
+       =================================================================== */
+    (function installXSecondaryApiRouting() {
+        if (window.__xSecondaryApiRouting) return;
+        window.__xSecondaryApiRouting = true;
+
+        // 特征词取自 pp.js 各生成提示词里的稳定片段；顺序：先专用后宽泛
+        const X_ROUTE_RULES = [
+            ['xDm', /请生成完整的私信对话详情/],
+            ['xSearch', /搜索结果生成器|这是全局搜索，需要生成符合搜索关键词/],
+            ['xComments', /对此评论的互动回复|对此楼中楼回复的反应|生成\*\*新的\*\*评论和互动/],
+            ['xTweets', /X社交平台的内容生成器|生成的主页推文|用户完成的推贴内容|发布了一条推文，转发了自己的粉丝群链接/]
+        ];
+
+        const __getSecondary = () => {
+            const s = (window.db && window.db.apiSettings && window.db.apiSettings.secondary) || null;
+            if (!s || !s.enabled || !s.url || !s.key || !s.model) return null;
+            return s;
+        };
+
+        const __matchRoute = (sysPrompt, routes) => {
+            if (!routes || !sysPrompt) return null;
+            for (const [key, re] of X_ROUTE_RULES) {
+                if (routes[key] && re.test(sysPrompt)) return key;
+            }
+            return null;
+        };
+
+        const __origFetch = window.fetch;
+        window.fetch = async function (input, init) {
+            try {
+                const body = init && typeof init.body === 'string' ? init.body : '';
+                if (body && body.indexOf('"messages"') !== -1) {
+                    const j = JSON.parse(body);
+                    const sys = j && j.messages && j.messages[0] && j.messages[0].content;
+                    const sec = __getSecondary();
+                    const route = sec && __matchRoute(String(sys || ''), sec.routes);
+                    if (route) {
+                        const newInit = Object.assign({}, init);
+                        const newBody = Object.assign({}, j, { model: sec.model });
+                        newInit.body = JSON.stringify(newBody);
+                        const headers = new Headers((init && init.headers) || undefined);
+                        headers.set('Authorization', 'Bearer ' + sec.key);
+                        newInit.headers = headers;
+                        return __origFetch(sec.url.replace(/\/$/, '') + '/chat/completions', newInit);
+                    }
+                }
+            } catch (e) { /* 解析失败按原请求放行 */ }
+            return __origFetch.apply(this, arguments);
+        };
+    })();
+
     // 本脚本在 db.js 之后、pp.js(defer) 之前执行；db 对象在 db.js 解析时即创建
     installBridge();
 })();
