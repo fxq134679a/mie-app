@@ -660,11 +660,7 @@ function setupCustomizeApp() {
                 const presetId = 'font_' + Date.now();
                 const fontFamily = 'CustomFont_' + Date.now();
 
-                await dexieDB.customFonts.put({
-                    id: presetId,
-                    file: file,
-                    timestamp: Date.now()
-                });
+                await dexieDB.customFonts.put(await (window.MieFontStore ? MieFontStore.put(presetId, file) : { id: presetId, file: file, timestamp: Date.now() }));
 
                 const presetName = (file.name.replace(/\.[^.]+$/, '') || '').trim() || '自定义字体';
                 const presets = _getFontPresets();
@@ -673,7 +669,7 @@ function setupCustomizeApp() {
                 if (existIdx >= 0) {
                     // 同名覆盖：旧预设若是本地上传，顺带清掉旧字体文件
                     const old = presets[existIdx];
-                    if (old.isCustom && old.id) { try { await dexieDB.customFonts.delete(old.id); } catch (err) { /* 忽略 */ } }
+                    if (old.isCustom && old.id) { try { await dexieDB.customFonts.delete(old.id); if (window.MieFontStore) MieFontStore.remove(old.id); } catch (err) { /* 忽略 */ } }
                     presets[existIdx] = newPreset;
                 } else {
                     presets.push(newPreset);
@@ -797,11 +793,7 @@ function setupCustomizeApp() {
                 const presetId = 'font_' + Date.now();
                 const fontFamily = 'CustomFont_' + Date.now();
                 
-                await dexieDB.customFonts.put({
-                    id: presetId,
-                    file: file,
-                    timestamp: Date.now()
-                });
+                await dexieDB.customFonts.put(await (window.MieFontStore ? MieFontStore.put(presetId, file) : { id: presetId, file: file, timestamp: Date.now() }));
 
                 const presetName = file.name.substring(0, file.name.lastIndexOf('.'));
                 const newPreset = {

@@ -148,6 +148,8 @@ async function calculateStorageSize() {
                 fonts.forEach(font => {
                     if (font.file && font.file.size) {
                         sizes.fonts += font.file.size;
+                    } else if (font.fsPath && font.size) {
+                        sizes.fonts += font.size;
                     }
                 });
             }

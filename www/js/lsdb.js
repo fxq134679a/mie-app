@@ -4,12 +4,59 @@
 //   表级：toArray / put / bulkPut / add / bulkDelete / delete / get / update / count / clear / orderBy / where(...).equals(...)
 //   库级：transaction(mode, tables, fn) / tables / version().stores()（no-op，建表走 MIE_LSDB_SCHEMA）
 // 数据持久化到 localStorage（key: mie_lsdb:<表名>），写入做 400ms 防抖 + pagehide 兜底冲刷。
-// 注意：localStorage 上限约 5MB，超限时写入失败仅告警不崩溃。
+// 注意：localStorage 上限约 5MB。超过配额的写入会失败——失败时不再静默：
+//   记入 window.__mieLSDBFailTables 并广播 mie-lsdb-writefail 事件（页面顶部红条提示），恢复后广播 writeok。
+// 大表落盘前用 LZString（libs/lz-string.js）压缩（LZ1: 前缀标记），旧格式（未压缩）兼容直读。
 (function () {
     'use strict';
 
     var PREFIX = 'mie_lsdb:';
     var SEQ_PREFIX = 'mie_lsdb_seq:';
+
+    // ── 压缩包装：大表压缩落盘，读取按前缀自动解压（无 LZString 或解压失败回退原文） ──
+    var LZ_OK = typeof window.LZString !== 'undefined' && typeof window.LZString.compressToUTF16 === 'function';
+    var C_MARK = 'LZ1:';
+    function pack(str) {
+        if (!LZ_OK || str.length < 2048) return str;
+        try {
+            var packed = C_MARK + window.LZString.compressToUTF16(str);
+            return packed.length < str.length ? packed : str;
+        } catch (e) { return str; }
+    }
+    function unpack(str) {
+        if (typeof str === 'string' && str.indexOf(C_MARK) === 0 && LZ_OK) {
+            try {
+                var out = window.LZString.decompressFromUTF16(str.slice(C_MARK.length));
+                if (out != null) return out;
+                console.warn('[LSDB] 压缩数据解压失败，按原文解析');
+            } catch (e) { /* 回退原文 */ }
+        }
+        return str;
+    }
+
+    // ── 写入健康跟踪：全局失败集合 + 事件广播（供顶部红条） ──
+    if (!window.__mieLSDBFailTables) window.__mieLSDBFailTables = {};
+    function fireHealth() {
+        var hasFail = false;
+        for (var k in window.__mieLSDBFailTables) { if (window.__mieLSDBFailTables[k]) { hasFail = true; break; } }
+        try {
+            window.dispatchEvent(new CustomEvent(hasFail ? 'mie-lsdb-writefail' : 'mie-lsdb-writeok'));
+        } catch (e) { }
+    }
+    function markWrite(table, ok) {
+        table._lastWriteOk = ok;
+        if (ok) {
+            if (window.__mieLSDBFailTables[table.name]) {
+                delete window.__mieLSDBFailTables[table.name];
+                fireHealth();
+            }
+        } else {
+            if (!window.__mieLSDBFailTables[table.name]) {
+                window.__mieLSDBFailTables[table.name] = true;
+                fireHealth();
+            }
+        }
+    }
 
     // ── IndexedDB 可用性同步探测：file:// / 不透明源下 indexedDB.open 同步抛 SecurityError ──
     window.mieIdbAvailable = function () {
@@ -64,9 +111,9 @@
         var table = _allTables[name];
         if (!table) return;
         try {
-            var ok = ls.set(PREFIX + name, JSON.stringify(table.data));
-            table._lastWriteOk = ok !== false;
-        } catch (e) { table._lastWriteOk = false; /* ls.set 已内部兜底 */ }
+            var ok = ls.set(PREFIX + name, pack(JSON.stringify(table.data)));
+            markWrite(table, ok !== false);
+        } catch (e) { markWrite(table, false); /* ls.set 已内部兜底 */ }
     }
     function flushAll() {
         // 冲刷所有已创建的库实例（页面隐藏/关闭时兜底落盘）
@@ -155,7 +202,7 @@
         if (first.indexOf('&') === 0) { this.pk = first.slice(1); this.unique = true; }
         else if (first.indexOf('++') === 0) { this.pk = first.slice(2); this.auto = true; }
         else { this.pk = first || null; }
-        try { this.data = JSON.parse(ls.get(PREFIX + name) || '[]') || []; }
+        try { this.data = JSON.parse(unpack(ls.get(PREFIX + name)) || '[]') || []; }
         catch (e) { console.warn('[LSDB] 表数据损坏，重置:', name, e); this.data = []; }
         _allTables[name] = this;
     }

@@ -1562,6 +1562,7 @@ function openFontManageModal() {
             if (deletedPreset.isCustom && deletedPreset.id) {
                 try {
                     await dexieDB.customFonts.delete(deletedPreset.id);
+                    if (window.MieFontStore) { try { MieFontStore.remove(deletedPreset.id); } catch (e) { } }
                     document.fonts.forEach(font => {
                         if (font.family === deletedPreset.fontFamily) {
                             document.fonts.delete(font);
@@ -2316,11 +2317,7 @@ function setupCustomizeApp() {
                 const presetId = 'font_' + Date.now();
                 const fontFamily = 'CustomFont_' + Date.now();
                 
-                await dexieDB.customFonts.put({
-                    id: presetId,
-                    file: file,
-                    timestamp: Date.now()
-                });
+                await dexieDB.customFonts.put(await (window.MieFontStore ? MieFontStore.put(presetId, file) : { id: presetId, file: file, timestamp: Date.now() }));
 
                 const presetName = file.name.substring(0, file.name.lastIndexOf('.'));
                 const newPreset = {

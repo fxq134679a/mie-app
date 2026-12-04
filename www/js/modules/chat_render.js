@@ -987,74 +987,53 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         `;
 
     } else if (shopPayRequestMatch) {
-        // 代付请求小票渲染
+        // 代付请求 - 美团外卖风格
         // [A向B发起了代付请求:总价|商品名 x数量]
-        let stampHtml = '';
         const totalPrice = shopPayRequestMatch[3];
         const itemsStr = shopPayRequestMatch[4];
-        
-        const items = itemsStr.split(/,\s*/).map(s => {
-            const parts = s.match(/(.+?)\s*x(\d+)$/);
-            if (parts) {
-                return { name: parts[1], qty: parts[2] };
-            }
-            return { name: s, qty: 1 };
-        });
-
-        const now = new Date(timestamp);
-        const orderId = `REQ.${now.getTime().toString().slice(-8)}`;
-        const dateStr = `${now.getMonth()+1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
         bubbleElement = document.createElement('div');
-        bubbleElement.className = 'receipt-bubble pay-request';
-        
-        let itemsHtml = items.map(item => `
-            <div class="receipt-item-row">
-                <span class="receipt-item-name">${item.name}</span>
-                <span class="receipt-dots"></span>
-                <span class="receipt-item-qty">x${item.qty}</span>
-            </div>
-        `).join('');
+        bubbleElement.className = 'pay-bubble';
+        bubbleElement.style.cursor = 'pointer';
+        bubbleElement.dataset.msgId = id;
 
-        // 移除印章逻辑，改为修改底部文字
-        let statusText = '待支付';
+        let statusTag = '';
         if (message.payStatus === 'paid') {
-            statusText = '已支付';
+            statusTag = '<span class="pay-bubble-status paid">已支付</span>';
         } else if (message.payStatus === 'rejected') {
-            statusText = '已拒绝';
-        }
-
-        let actionButtonsHtml = '';
-        // 如果是接收到的消息 (AI -> User) 且状态为 pending，显示操作按钮
-        if (!isSent && !message.payStatus) {
-            actionButtonsHtml = `
-                <div class="receipt-actions">
-                    <button class="receipt-action-btn" onclick="sendPayResponse('${id}', 'pay')">支付</button>
-                    <button class="receipt-action-btn" onclick="sendPayResponse('${id}', 'reject')">拒绝</button>
-                </div>
-            `;
+            statusTag = '<span class="pay-bubble-status rejected">已拒绝</span>';
         }
 
         bubbleElement.innerHTML = `
-            ${stampHtml}
-            <div class="receipt-header">
-                <div class="receipt-brand">PAY FOR ME</div>
-                <div class="receipt-id">${orderId}</div>
+            <div class="pay-bubble-top">
+                <span class="pay-bubble-icon">🥡</span>
+                <span class="pay-bubble-brand">美团外卖</span>
+                <span class="pay-bubble-sep">|</span>
+                <span class="pay-bubble-sub">外卖美食奶茶咖啡...</span>
+                <span class="pay-bubble-safe">交易保障</span>
             </div>
-            <div class="receipt-items">
-                ${itemsHtml}
-            </div>
-            <div class="receipt-total-section">
-                <span class="receipt-total-price">¥${totalPrice}</span>
-            </div>
-            <div class="receipt-footer">
-                <div class="receipt-delivery-info">
-                    <span class="pay-status-text">${statusText}</span>
-                    <span>${dateStr}</span>
+            <div class="pay-bubble-greet">Hi，你和我的距离只差一顿外卖~</div>
+            <div class="pay-bubble-yellow">
+                <div class="pay-bubble-yellow-inner">
+                    <div class="pay-bubble-cta">来帮我代付吧 ~</div>
+                    <div class="pay-bubble-card">
+                        <div class="pay-bubble-card-label">代付金额</div>
+                        <div class="pay-bubble-card-price">¥${totalPrice}</div>
+                        <button class="pay-bubble-btn" data-pay-action="detail">查看详情</button>
+                    </div>
                 </div>
-                ${actionButtonsHtml}
+            </div>
+            <div class="pay-bubble-bottom">
+                <span class="pay-bubble-mini-icon">◆</span>
+                <span>小程序</span>
+                ${statusTag}
             </div>
         `;
+
+        // 点击气泡打开详情页
+        bubbleElement.addEventListener('click', () => {
+            openPayDetailModal(message, chat, id, shopPayRequestMatch);
+        });
 
     } else if ((isSent && sentStickerMatch) || (!isSent && receivedStickerMatch)) {
         bubbleElement = document.createElement('div');
@@ -1441,6 +1420,170 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     }
     return wrapper;
 }
+
+// 代付详情全屏弹窗
+window.openPayDetailModal = function(message, chat, msgId, payMatch) {
+    const totalPrice = payMatch[3];
+    const itemsStr = payMatch[4];
+    const payStatus = message.payStatus || 'pending';
+
+    // 解析商品
+    const items = itemsStr.split(/,\s*/).map(s => {
+        const parts = s.match(/(.+?)\s*x(\d+)$/);
+        if (parts) return { name: parts[1], qty: parseInt(parts[2], 10) };
+        return { name: s, qty: 1 };
+    });
+
+    const isPaid = payStatus === 'paid';
+    const isRejected = payStatus === 'rejected';
+    const isPending = !isPaid && !isRejected;
+    const isFromRole = message.role === 'assistant'; // 角色发来的代付请求 -> 用户可以点支付
+    const canPay = isPending && isFromRole && !message.isPovSnap;
+
+    // 角色头像
+    const avatar = chat.avatar || '';
+    const realName = chat.realName || '好友';
+
+    // 店铺名（从第一条商品推断）
+    const shopName = '附近美食外卖';
+
+    let itemsHtml = items.map((it, idx) => `
+        <div class="pd-item-row">
+            <div class="pd-item-img" style="background:${['#ffe8d6','#d6e8ff','#e8ffd6','#ffe0e8','#fff3d6'][idx%5]}; display:flex; align-items:center; justify-content:center; font-size:28px;">🍜</div>
+            <div class="pd-item-info">
+                <div class="pd-item-name">${DOMPurify.sanitize(it.name)}</div>
+                <div class="pd-item-desc">1人份 · x${it.qty}</div>
+            </div>
+            <div class="pd-item-price">¥${(parseFloat(totalPrice) / Math.max(items.length, 1)).toFixed(2)}</div>
+        </div>
+    `).join('');
+
+    // 头部留言（气泡里没有，这里写一个默认的可爱话语）
+    const greetMsg = isFromRole
+        ? '我们友谊的小船更加稳固了~'
+        : '快来帮我付一下吧~';
+
+    // 状态卡片（上半部分）
+    let statusCardHtml = '';
+    if (isPaid) {
+        statusCardHtml = `
+            <div class="pd-status paid">
+                <div class="pd-check">✓</div>
+                <div class="pd-status-title">支付成功</div>
+                <div class="pd-status-amount">¥${totalPrice}</div>
+                <div class="pd-status-sub">他人代付</div>
+            </div>
+        `;
+    } else if (isRejected) {
+        statusCardHtml = `
+            <div class="pd-status rejected">
+                <div class="pd-check">✕</div>
+                <div class="pd-status-title">已拒绝支付</div>
+                <div class="pd-status-amount">¥${totalPrice}</div>
+                <div class="pd-status-sub">代付请求已取消</div>
+            </div>
+        `;
+    } else {
+        statusCardHtml = `
+            <div class="pd-status pending">
+                <div class="pd-check-pending">🥡</div>
+                <div class="pd-status-title">待支付</div>
+                <div class="pd-status-amount">¥${totalPrice}</div>
+                <div class="pd-status-sub">请确认后完成支付</div>
+            </div>
+        `;
+    }
+
+    // 按钮区
+    let actionArea = '';
+    if (canPay) {
+        actionArea = `
+            <div class="pd-notice">
+                <div class="pd-notice-title">付款须知</div>
+                <div class="pd-notice-item">1.代付订单创建后15分钟内未付款，订单会自动取消，可以重新下单。</div>
+                <div class="pd-notice-item">2.当代付订单退款成功后，实付金额将原路退还代付人。</div>
+            </div>
+            <div class="pd-actions">
+                <button class="pd-btn pd-btn-secondary" data-pay-detail-close>取消</button>
+                <button class="pd-btn pd-btn-primary" data-pay-detail-action="pay">确认支付 ¥${totalPrice}</button>
+            </div>
+        `;
+    } else if (isPaid || isRejected) {
+        actionArea = `
+            <div class="pd-notice">
+                <div class="pd-notice-title">付款须知</div>
+                <div class="pd-notice-item">1.代付订单创建后15分钟内未付款，订单会自动取消，可以重新下单。</div>
+                <div class="pd-notice-item">2.当代付订单退款成功后，实付金额将原路退还代付人。</div>
+            </div>
+            <div class="pd-actions">
+                <button class="pd-btn pd-btn-primary" data-pay-detail-close>完成</button>
+            </div>
+        `;
+    } else {
+        // 用户发的代付请求（自己不能付自己的）
+        actionArea = `
+            <div class="pd-notice">
+                <div class="pd-notice-title">付款须知</div>
+                <div class="pd-notice-item">1.代付订单创建后15分钟内未付款，订单会自动取消，可以重新下单。</div>
+                <div class="pd-notice-item">2.当代付订单退款成功后，实付金额将原路退还代付人。</div>
+            </div>
+            <div class="pd-actions">
+                <button class="pd-btn pd-btn-secondary" data-pay-detail-close>关闭</button>
+            </div>
+        `;
+    }
+
+    // 构建全屏弹窗
+    const overlay = document.createElement('div');
+    overlay.className = 'pay-detail-overlay';
+    overlay.innerHTML = `
+        <div class="pay-detail-page">
+            <div class="pd-topbar">
+                <button class="pd-back" data-pay-detail-close>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="pd-title">代付详情</div>
+                <div class="pd-topbar-right"></div>
+            </div>
+
+            <div class="pd-scroll">
+                <div class="pd-user">
+                    <img class="pd-avatar" src="${DOMPurify.sanitize(avatar)}" alt="">
+                    <div class="pd-user-info">
+                        <div class="pd-user-name">${DOMPurify.sanitize(realName)}</div>
+                        <div class="pd-user-greet">${DOMPurify.sanitize(greetMsg)}</div>
+                    </div>
+                </div>
+
+                ${statusCardHtml}
+
+                ${actionArea}
+
+                <div class="pd-section">
+                    <div class="pd-section-title">${shopName}</div>
+                    <div class="pd-items">${itemsHtml}</div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // 事件绑定
+    const close = () => overlay.remove();
+    overlay.querySelectorAll('[data-pay-detail-close]').forEach(btn => btn.addEventListener('click', close));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    const payBtn = overlay.querySelector('[data-pay-detail-action="pay"]');
+    if (payBtn) {
+        payBtn.addEventListener('click', async () => {
+            close();
+            if (typeof window.sendPayResponse === 'function') {
+                await window.sendPayResponse(msgId, 'pay');
+            }
+        });
+    }
+
+    document.body.appendChild(overlay);
+};
 
 // 全局函数：处理代付响应
 window.sendPayResponse = async function(msgId, action) {

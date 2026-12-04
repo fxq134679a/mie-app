@@ -5500,13 +5500,19 @@ async function injectCustomFont(preset) {
     if (!preset || !preset.isCustom || !preset.fontFamily || !preset.id) return;
     try {
         const fontData = await dexieDB.customFonts.get(preset.id);
-        if (fontData && fontData.file) {
-            const arrayBuffer = await fontData.file.arrayBuffer();
-            const fontFace = new FontFace(preset.fontFamily, arrayBuffer);
-            const loadedFace = await fontFace.load();
-            document.fonts.add(loadedFace);
-            console.log(`Custom font ${preset.fontFamily} injected successfully.`);
+        if (!fontData) return;
+        let arrayBuffer = null;
+        if (fontData.fsPath && window.MieFontStore) {
+            // 原生文件仓记录（IPA 模式）：Documents/mie_font_<id>.bin
+            try { arrayBuffer = await MieFontStore.read(fontData.fsPath); } catch (e) { console.warn('原生字体读取失败:', e); }
+        } else if (fontData.file && typeof fontData.file.arrayBuffer === 'function') {
+            arrayBuffer = await fontData.file.arrayBuffer();
         }
+        if (!arrayBuffer) return;
+        const fontFace = new FontFace(preset.fontFamily, arrayBuffer);
+        const loadedFace = await fontFace.load();
+        document.fonts.add(loadedFace);
+        console.log(`Custom font ${preset.fontFamily} injected successfully.`);
     } catch (error) {
         console.error(`Failed to inject custom font ${preset.fontFamily}:`, error);
     }

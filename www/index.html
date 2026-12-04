@@ -164,7 +164,7 @@
     <link rel="stylesheet" href="css/modules/monitor.css">
     <link rel="stylesheet" href="css/modules/tutorial.css">
     <link rel="stylesheet" href="css/modules/knowledge.css?v=20261025c">
-    <link rel="stylesheet" href="css/modules/shop.css?v=20261117sh1">
+    <link rel="stylesheet" href="css/modules/shop.css?v=20261204sh2">
     <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261130presets1">
     <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261201sim7">
     <link rel="stylesheet" href="css/modules/chat_feature_switches.css?v=20261117blk1">
@@ -5139,8 +5139,29 @@
         if (window.ScrollToPlugin) gsap.registerPlugin(ScrollToPlugin);
     }
 </script>
-<script src="js/lsdb.js?v=20261113a"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
-<script src="js/db.js?v=20261204dp4"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="libs/lz-string.js?v=20261205lz1"></script>       <!-- LZString 压缩：LSDB 大表落盘前压缩，5MB 配额变相扩容 -->
+<script>
+(function () {
+    // 存储写入失败红条：LSDB 配额超限不再静默（事件由 js/lsdb.js 广播）
+    var el = null;
+    function ensure() {
+        if (el || !document.body) return;
+        el = document.createElement('div');
+        el.id = 'mieQuotaBanner';
+        el.textContent = '⚠ 存储已满，数据未保存';
+        el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#c0392b;color:#fff;font:600 13px/34px -apple-system,system-ui,sans-serif;text-align:center;pointer-events:none;';
+        document.body.appendChild(el);
+    }
+    window.addEventListener('mie-lsdb-writefail', ensure);
+    window.addEventListener('mie-lsdb-writeok', function () { if (el) { el.remove(); el = null; } });
+    // 启动时已有失败记录（红条脚本加载前发生过）也补显
+    var ft = window.__mieLSDBFailTables || {};
+    for (var k in ft) { if (ft[k]) { ensure(); break; } }
+})();
+</script>
+<script src="js/font_store.js?v=20261205fs1"></script>       <!-- 字体原生文件仓：customFonts 大文件存 Documents，LSDB 只存引用 -->
+<script src="js/lsdb.js?v=20261205lsdb1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
+<script src="js/db.js?v=20261205dp5"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261127wb1"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <!-- MDX 词典引擎（韩语学习模式） -->
@@ -5175,11 +5196,11 @@
 <script src="js/lib/maple-crab/maple-crab.js?v=20261111f"></script>
 <script src="js/modules/have_you_eaten.js?v=20261113food5"></script>
 <script src="js/modules/ios_checkbox.js?v=20261203cbskip1"></script>
-<script src="js/ui.js?v=20261204cm15"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261205font1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
 <script src="js/modules/chat_list.js?v=20261204bl3"></script>
 <script src="js/modules/character_import.js?v=20261203txtchar1"></script>
-<script src="js/modules/chat_render.js?v=20261204scr4"></script>
+<script src="js/modules/chat_render.js?v=20261204scr5"></script>
 <script src="js/modules/chat_archives.js?v=20261119long1"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261126api1"></script>
     <script src="js/modules/wx_emoji.js?v=20261111a"></script>
@@ -5218,8 +5239,8 @@
 <script src="js/modules/settings_background.js?v=20261125bg1"></script> <!-- 设置App「后台与保活」折叠组 -->
 <script src="js/modules/settings_api.js?v=20261204sec5"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261130presets1"></script> <!-- 聊天预设 -->
-<script src="js/modules/settings_presets.js?v=20261204bpv2"></script> <!-- 预设管理 -->
-<script src="js/modules/settings_customize.js?v=20261204snd9"></script> <!-- 个性化与外观设置 -->
+<script src="js/modules/settings_presets.js?v=20261205font1"></script> <!-- 预设管理 -->
+<script src="js/modules/settings_customize.js?v=20261205font1"></script> <!-- 个性化与外观设置 -->
 <script src="js/modules/notification_skin.js?v=20261203snd1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
@@ -5228,7 +5249,7 @@
 <script src="js/modules/peek.js?v=20261202pk2"></script>      <!-- 偷看手机：浏览器修复、草稿星标收藏、相册图片库、背面果冻风 -->
 <script src="js/modules/journal.js?v=20261204dp4"></script>   <!-- 回忆日记生成 -->
 <script src="js/modules/storage_html.js?v=20261129tipclean1"></script> <!-- 存储空间HTML注入 -->
-<script src="js/modules/storage.js?v=20261203wtcat1"></script>   <!-- 存储空间分析图表 -->
+<script src="js/modules/storage.js?v=20261205font1"></script>   <!-- 存储空间分析图表 -->
 <script src="js/modules/widgets.js"></script>   <!-- 桌面小组件设置 -->
 <script src="js/modules/widget_market.js?v=20261203mono9"></script> <!-- 小组件市场 -->
 <script src="js/modules/tutorial.js?v=20261113t2"></script>  <!-- 教程、更新日志、GitHub备份 -->
