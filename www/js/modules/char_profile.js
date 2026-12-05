@@ -12,7 +12,7 @@
     function buildPrompt(char) {
         return '你是角色档案撰写助手。请根据下面给定的角色设定，为该角色生成一份角色档案。'
             + '严格按照如下 JSON 格式输出，不要输出任何多余文字、不要使用 markdown 代码块：\n'
-            + '{"personality":"性格描述，20~40字，多个特质用顿号分隔","likes":"喜好，若干项用顿号分隔","quote":"一句能代表TA的语录，12~30字，不要自带引号","background":"人设背景概括，60~90字，概括角色的出身、经历与当前处境，简洁凝练"}\n\n'
+            + '{"personality":"性格描述，20~40字，多个特质用顿号分隔","likes":"喜好，若干项用顿号分隔","quote":"一句类似个性签名的文案，12~30字，像社交主页上展示的个性签名（不是TA说过的话），贴合角色的性格与气质，不要自带引号","background":"人设背景概括，60~90字，概括角色的出身、经历与当前处境，简洁凝练"}\n\n'
             + '角色姓名：' + (char.realName || '未知') + '\n'
             + '角色昵称：' + (char.remarkName || '') + '\n'
             + '角色人设：' + (char.persona || '（未提供，请合理虚构一份与名字气质相符的设定）');
@@ -58,9 +58,9 @@
         var quoteEl = document.getElementById('pc2-quote');
         if (quoteEl) {
             if (p && p.quote) {
-                // 前后引号随语录一起输出（黑色），去掉模型自带引号避免重复
+                // 个性签名：去掉模型自带的引号，按签名样式直接展示
                 var q = String(p.quote).replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '');
-                quoteEl.textContent = '\u201C' + q + '\u201D';
+                quoteEl.textContent = q;
                 quoteEl.classList.remove('is-loading');
             } else {
                 quoteEl.textContent = personaEmpty ? '暂无人设，先在聊天设置里填写人设吧' : '尚未生成，确认后自动生成';
@@ -228,7 +228,7 @@
             + '<div style="flex:1;overflow-y:auto;padding:6px 18px 10px;">'
             + editorField('性格', 'cp-edit-personality', p.personality)
             + editorField('喜好', 'cp-edit-likes', p.likes)
-            + editorField('语录', 'cp-edit-quote', cleanQuote)
+            + editorField('个性签名', 'cp-edit-quote', cleanQuote)
             + editorField('人设背景', 'cp-edit-background', p.background, 4)
             + '</div>'
             + '<div style="display:flex;border-top:0.5px solid #d9d9de;">'

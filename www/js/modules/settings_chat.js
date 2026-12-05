@@ -1935,7 +1935,8 @@ async function saveSettingsFromSidebar() {
         }
         window.__autoReplyWasOn = _autoReplyOn;
 
-        showToast(_autoReplyMsg || '设置已保存！');
+        if (_autoReplyMsg) showToast(_autoReplyMsg);
+        showBottomToast('已保存');
         chatRoomTitle.textContent = e.remarkName;
         renderChatList();
         currentPage = 1;

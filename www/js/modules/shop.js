@@ -1090,57 +1090,62 @@ function confirmPurchase() {
     // 生成商品列表字符串: 商品名x数量
     const itemsStr = shopState.cart.map(entry => `${entry.item.name} x${entry.quantity}`).join(', ');
 
-    // 从钱包扣款
-    if (deliveryType !== 'pay-for-me' && totalPrice > 0 && window.Wallet) {
-        const paid = Wallet.spend(totalPrice, {
-            type: 'payment',
-            title: '商城购物',
-            subtitle: `${deliveryName} · ${itemsStr.length > 28 ? itemsStr.slice(0, 28) + '…' : itemsStr}`
+    // 后续完整购买流程（扣款 + 创建订单 + 发消息 + 清空购物车 + 关弹窗）
+    const doPurchase = () => {
+        // 从钱包扣款
+        if (deliveryType !== 'pay-for-me' && totalPrice > 0 && window.Wallet) {
+            const paid = Wallet.spend(totalPrice, {
+                type: 'payment',
+                title: '商城购物',
+                subtitle: `${deliveryName} · ${itemsStr.length > 28 ? itemsStr.slice(0, 28) + '…' : itemsStr}`
+            });
+            if (!paid) { showToast('钱包余额不足'); return; }
+        }
+        // 创建订单记录
+        addOrder({
+            items: itemsStr,
+            totalPrice: totalPrice.toFixed(2),
+            deliveryType: deliveryName
         });
-        if (!paid) {
-            showToast('钱包余额不足');
-            return;
+        // 格式生成
+        let messageText = '';
+        if (deliveryType === 'pay-for-me') {
+            messageText = `[${myName}向${realName}发起了代付请求:${totalPrice.toFixed(2)}|${itemsStr}]`;
+        } else {
+            messageText = `[${myName}为${realName}下单了：${deliveryName}|${totalPrice.toFixed(2)}|${itemsStr}]`;
         }
-    }
-
-    // 创建订单记录
-    addOrder({
-        items: itemsStr,
-        totalPrice: totalPrice.toFixed(2),
-        deliveryType: deliveryName
-    });
-
-    // 格式生成
-    let messageText = '';
-    if (deliveryType === 'pay-for-me') {
-        // 代付请求格式: [myName向realName发起了代付请求:总价|商品清单]
-        messageText = `[${myName}向${realName}发起了代付请求:${totalPrice.toFixed(2)}|${itemsStr}]`;
-    } else {
-        // 普通订单格式: [myName为realName下单了：配送方式|总价|商品清单]
-        messageText = `[${myName}为${realName}下单了：${deliveryName}|${totalPrice.toFixed(2)}|${itemsStr}]`;
-    }
-
-    // 清空购物车
-    clearCart();
-
-    // 关闭所有层级，发送消息
-    document.getElementById('shop-delivery-modal').classList.remove('visible');
-    if (!currentChatId) {
-        currentChatId = chat.id;
-        currentChatType = 'private';
-        if (typeof updateCustomBubbleStyle === 'function') {
-            updateCustomBubbleStyle(chat.id, chat.customBubbleCss, chat.useCustomBubbleCss);
-        }
-        if (typeof openChatRoom === 'function') openChatRoom(chat.id, 'private');
-    } else {
+        clearCart();
+        document.getElementById('shop-delivery-modal').classList.remove('visible');
+        if (!currentChatId) {
+            currentChatId = chat.id;
+            currentChatType = 'private';
+            if (typeof updateCustomBubbleStyle === 'function') updateCustomBubbleStyle(chat.id, chat.customBubbleCss, chat.useCustomBubbleCss);
+            if (typeof openChatRoom === 'function') openChatRoom(chat.id, 'private');
+        } else {
         switchScreen('chat-room-screen');
-    }
-    
-    // 调用 chat.js 的发送逻辑
-    const input = document.getElementById('message-input');
-    if (input) {
-        input.value = messageText;
-        document.getElementById('send-message-btn').click(); // 触发点击事件发送
+        }
+        // 调用 chat.js 的发送逻辑
+        const input = document.getElementById('message-input');
+        if (input) {
+            input.value = messageText;
+            document.getElementById('send-message-btn').click();
+        }
+    };
+
+    // 代付请求不扣自己的钱，直接下单；其他支付前弹窗验证密码
+    if (deliveryType === 'pay-for-me' || totalPrice <= 0) {
+        doPurchase();
+    } else {
+        showPayPassword({
+            amount: totalPrice.toFixed(2),
+            title: '商城支付',
+            fromLabel: 'FROM',
+            fromValue: '余额',
+            toLabel: 'TO',
+            toValue: `为 ${realName} 下单`,
+            item: `${deliveryName} · ${itemsStr.slice(0, 22)}`,
+            onSuccess: doPurchase
+        });
     }
 }
 

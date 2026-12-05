@@ -220,37 +220,51 @@
                 style.textContent = `
                     #x-side-drawer-overlay{
                         position:absolute; left:0; top:0; right:0; bottom:0;
-                        z-index:9000; background:rgba(0,0,0,.62);
-                        opacity:0; pointer-events:none; transition:opacity .25s ease;
+                        z-index:9000; background:rgba(0,0,0,.55);
+                        opacity:0; pointer-events:none; transition:opacity .22s ease;
                     }
                     #x-side-drawer-overlay.open{ opacity:1; pointer-events:auto; }
                     #x-side-drawer{
-                        position:absolute; left:0; top:0; bottom:0; width:100%; max-width:none;
+                        position:absolute; left:0; top:0; bottom:0; width:58%; max-width:440px; min-width:300px;
                         background:#000; z-index:9001; overflow-y:auto;
                         transform:translateX(-100%);
-                        transition:transform .28s cubic-bezier(.2,.8,.2,1);
+                        transition:transform .28s cubic-bezier(.22,.8,.24,1);
+                        border-right:1px solid rgba(255,255,255,.06);
                     }
                     #x-side-drawer.open{ transform:translateX(0); }
-                    #x-drawer-profile{ padding:64px 28px 24px; }
+                    #x-drawer-profile{ padding:72px 28px 32px; }
                     #x-drawer-avatar{
-                        width:40px; height:40px; border-radius:50%; object-fit:cover;
-                        display:block; cursor:pointer; margin-bottom:10px;
+                        width:56px; height:56px; border-radius:50%; object-fit:cover;
+                        display:block; cursor:pointer; margin-bottom:14px;
+                        border:2px solid rgba(255,255,255,.1);
                     }
-                    #x-drawer-name{ font-size:17px; font-weight:700; color:#fff; line-height:1.25; }
-                    #x-drawer-handle{ font-size:13px; color:#71767b; margin-top:2px; }
-                    #x-drawer-stats{ display:flex; gap:16px; margin-top:10px; font-size:13px; color:#71767b !important; }
+                    #x-drawer-name{ font-size:20px; font-weight:800; color:#fff; line-height:1.2; letter-spacing:-.3px; }
+                    #x-drawer-handle{ font-size:14px; color:#71767b; margin-top:3px; }
+                    #x-drawer-stats{ display:flex; gap:20px; margin-top:14px; font-size:14px; color:#71767b !important; }
                     #x-drawer-stats span{ color:#71767b !important; }
-                    #x-drawer-stats b{ color:#fff !important; font-weight:700; }
-                    /* 侧边栏菜单：个人资料（暂不做功能）+ 设置（进原设置页） */
-                    #x-drawer-menu{ margin-top:30px; }
+                    #x-drawer-stats b{ color:#fff !important; font-weight:700; font-size:15px; }
+                    /* 侧边栏菜单：大图标大文字，参考图风格 */
+                    #x-drawer-menu{ margin-top:28px; display:flex; flex-direction:column; }
                     #x-drawer-menu .x-drawer-item{
-                        display:flex; align-items:center; gap:16px;
-                        padding:10px 0; font-size:15px; font-weight:700; color:#fff;
+                        display:flex; align-items:center; gap:18px;
+                        padding:14px 0; font-size:16px; font-weight:700; color:#fff;
+                        transition:background .18s ease; -webkit-tap-highlight-color:transparent;
                     }
-                    #x-drawer-menu .x-drawer-item svg{ width:22px; height:22px; fill:#fff; flex:none; }
-                    #x-drawer-menu .x-drawer-sep{ border-top:1px solid #2f3336; margin:14px 0; }
+                    #x-drawer-menu .x-drawer-item:active{ background:rgba(255,255,255,.06); }
+                    #x-drawer-menu .x-drawer-item svg{ width:26px; height:26px; fill:#fff; flex:none; }
+                    #x-drawer-menu .x-drawer-sep{ display:none; }
                     #x-drawer-menu #x-drawer-menu-profile,
-                    #x-drawer-menu #x-drawer-menu-settings{ cursor:pointer; }
+                    #x-drawer-menu #x-drawer-menu-settings,
+                    #x-drawer-menu #x-drawer-menu-help,
+                    #x-drawer-menu #x-drawer-menu-account,
+                    #x-drawer-menu #x-drawer-menu-wallet,
+                    #x-drawer-menu #x-drawer-menu-tools{ cursor:pointer; }
+                    /* 设置+帮助中心贴底显示 */
+                    #x-drawer-menu .x-drawer-bottom-group{
+                        margin-top:auto;
+                        padding-top:24px;
+                        border-top:1px solid rgba(255,255,255,.08);
+                    }
                     /* 编辑个人资料弹层全屏（从侧边栏进入时） */
                     #edit-profile-modal.x-from-drawer{ background:#000 !important; }
                     #edit-profile-modal.x-from-drawer .modal-content{
@@ -267,7 +281,9 @@
                     #x-social-screen.day-mode #x-drawer-stats,
                     #x-social-screen.day-mode #x-drawer-stats span{ color:#536471 !important; }
                     #x-social-screen.day-mode #x-drawer-menu .x-drawer-item svg{ fill:#0f1419; }
-                    #x-social-screen.day-mode #x-drawer-menu .x-drawer-sep{ border-color:#eff3f4; }
+                    #x-social-screen.day-mode #x-drawer-avatar{ border-color:rgba(0,0,0,.08); }
+                    #x-social-screen.day-mode #x-side-drawer{ border-right-color:rgba(0,0,0,.06); }
+                    #x-social-screen.day-mode #x-drawer-menu .x-drawer-bottom-group{ border-top-color:rgba(0,0,0,.08); }
                 `;
                 document.head.appendChild(style);
             }
@@ -306,14 +322,15 @@
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-5.5-2.5l7.51-3.49L17.5 6.5 9.99 9.99 6.5 17.5zm5.5-6.6c.61 0 1.1.49 1.1 1.1s-.49 1.1-1.1 1.1-1.1-.49-1.1-1.1.49-1.1 1.1-1.1z"/></svg>
                                 <span>账户道具</span>
                               </div>
-                              <div class="x-drawer-sep"></div>
-                              <div id="x-drawer-menu-settings" class="x-drawer-item">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.54 1.75h2.92l1.57 2.36c.11.17.32.25.53.21l2.53-.59 2.17 2.17-.58 2.54c-.05.2.04.41.21.53l2.36 1.57v2.92l-2.36 1.57c-.17.12-.26.33-.21.53l.58 2.54-2.17 2.17-2.53-.59c-.21-.04-.42.04-.53.21l-1.57 2.36h-2.92l-1.58-2.36c-.11-.17-.32-.25-.52-.21l-2.54.59-2.17-2.17.58-2.54c.05-.2-.03-.41-.21-.53l-2.35-1.57v-2.92L4.1 8.97c.18-.12.26-.33.21-.53L3.73 5.9 5.9 3.73l2.54.59c.2.04.41-.04.52-.21l1.58-2.36zm1.07 2l-.98 1.47C10.05 6.08 9 6.5 7.99 6.27l-1.46-.34-.6.6.33 1.46c.24 1.01-.18 2.07-1.05 2.64l-1.46.98v.78l1.46.98c.87.57 1.29 1.63 1.05 2.64l-.33 1.46.6.6 1.46-.34c1.01-.23 2.06.19 2.64 1.05l.98 1.47h.78l.97-1.47c.58-.86 1.63-1.28 2.65-1.05l1.45.34.61-.6-.34-1.46c-.23-1.01.18-2.07 1.05-2.64l1.47-.98v-.78l-1.47-.98c-.87-.57-1.28-1.63-1.05-2.64l.34-1.46-.61-.6-1.45.34c-1.02.23-2.07-.19-2.65-1.05l-.97-1.47h-.78zM12 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5c.82 0 1.5-.67 1.5-1.5s-.68-1.5-1.5-1.5zM8.5 12c0-1.93 1.56-3.5 3.5-3.5 1.93 0 3.5 1.57 3.5 3.5s-1.57 3.5-3.5 3.5c-1.94 0-3.5-1.57-3.5-3.5z"/></svg>
-                                <span>设置</span>
-                              </div>
-                              <div id="x-drawer-menu-help" class="x-drawer-item">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
-                                <span>帮助中心</span>
+                              <div class="x-drawer-bottom-group">
+                                <div id="x-drawer-menu-settings" class="x-drawer-item">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.54 1.75h2.92l1.57 2.36c.11.17.32.25.53.21l2.53-.59 2.17 2.17-.58 2.54c-.05.2.04.41.21.53l2.36 1.57v2.92l-2.36 1.57c-.17.12-.26.33-.21.53l.58 2.54-2.17 2.17-2.53-.59c-.21-.04-.42.04-.53.21l-1.57 2.36h-2.92l-1.58-2.36c-.11-.17-.32-.25-.52-.21l-2.54.59-2.17-2.17.58-2.54c.05-.2-.03-.41-.21-.53l-2.35-1.57v-2.92L4.1 8.97c.18-.12.26-.33.21-.53L3.73 5.9 5.9 3.73l2.54.59c.2.04.41-.04.52-.21l1.58-2.36zm1.07 2l-.98 1.47C10.05 6.08 9 6.5 7.99 6.27l-1.46-.34-.6.6.33 1.46c.24 1.01-.18 2.07-1.05 2.64l-1.46.98v.78l1.46.98c.87.57 1.29 1.63 1.05 2.64l-.33 1.46.6.6 1.46-.34c1.01-.23 2.06.19 2.64 1.05l.98 1.47h.78l.97-1.47c.58-.86 1.63-1.28 2.65-1.05l1.45.34.61-.6-.34-1.46c-.23-1.01.18-2.07 1.05-2.64l1.47-.98v-.78l-1.47-.98c-.87-.57-1.28-1.63-1.05-2.64l.34-1.46-.61-.6-1.45.34c-1.02.23-2.07-.19-2.65-1.05l-.97-1.47h-.78zM12 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5c.82 0 1.5-.67 1.5-1.5s-.68-1.5-1.5-1.5zM8.5 12c0-1.93 1.56-3.5 3.5-3.5 1.93 0 3.5 1.57 3.5 3.5s-1.57 3.5-3.5 3.5c-1.94 0-3.5-1.57-3.5-3.5z"/></svg>
+                                  <span>设置</span>
+                                </div>
+                                <div id="x-drawer-menu-help" class="x-drawer-item">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
+                                  <span>帮助中心</span>
+                                </div>
                               </div>
                             </div>
                           </div>

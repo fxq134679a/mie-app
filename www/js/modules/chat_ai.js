@@ -142,6 +142,15 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     const chat = (chatType === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
 
+    // 时间感知：触发回复时（本轮没有新用户消息，如「获取回复」按钮、A/C 模式催回复、
+    // 主动发消息后台唤醒），若距上一条消息已超过 30 分钟，先插入间隔显示条，
+    // 并把间隔文本带回去给 system prompt 注入提示，让角色对这段时间做出反应。
+    let triggerTimesenseGap = null;
+    if (typeof maybeInsertTimesenseGap === 'function') {
+        try { triggerTimesenseGap = maybeInsertTimesenseGap(chat, chatId, chatType); }
+        catch (e) { console.warn('[TimeSense] 触发回复间隔条插入失败', e); }
+    }
+
     if (!isBackground) {
         const sendSound = (chat.charSoundEnabled && chat.charSendSound) ? chat.charSendSound : db.globalSendSound;
         const receiveSound = (chat.charSoundEnabled && chat.charReceiveSound) ? chat.charReceiveSound : db.globalReceiveSound;
@@ -225,6 +234,59 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             return true;
         });
 
+        // === 换头像意图检测：用户先发图、再单独发"换成头像"时，把那张图回挖附到本轮请求 ===
+        // 原因：如果 system prompt 用了历史占位符折叠，之前那条带图的消息会被折成
+        // "图片已简略"纯文本，视觉模型实际上没看到图 → 无法根据图片+人设+关系判断。
+        // 这里检测意图词 → 从 chat.history 里回挖最近一张用户图片 → 追加到本轮最后一条 user 的 parts。
+        let avatarImageReattached = false;
+        if (chatType === 'private' && historySlice.length > 0) {
+            const lastUserIdx = [...historySlice].reverse().findIndex(m => m.role === 'user');
+            if (lastUserIdx !== -1) {
+                const lastUser = historySlice[historySlice.length - 1 - lastUserIdx];
+                // 先看这条 user 消息自己有没有图片（正常发图+触发回复的情况）
+                const selfHasImage = Array.isArray(lastUser.parts) && lastUser.parts.some(p => p && p.type === 'image');
+
+                // 提取这条 user 消息的文字内容做意图匹配
+                let lastUserText = '';
+                if (Array.isArray(lastUser.parts)) {
+                    lastUserText = lastUser.parts.map(p => (p.type === 'text' || p.type === 'html') ? (p.text || '') : '').join(' ');
+                } else if (typeof lastUser.content === 'string') {
+                    lastUserText = lastUser.content;
+                }
+                const wantsAvatarChange = /(?:换|改|更).{0,2}(?:头像|头像)|(?:当|作为|改成|换成).{0,2}(?:头像|我的头像|你的头像|这个)/.test(lastUserText);
+
+                if (wantsAvatarChange && !selfHasImage) {
+                    // 从 chat.history 往回找最近一条带图的 user 消息，限制 20 条内避免翻太远
+                    let foundImg = null;
+                    const startIdx = chat.history.length - 1;
+                    const limit = Math.max(0, startIdx - 20);
+                    for (let i = startIdx; i >= limit; i--) {
+                        const m = chat.history[i];
+                        if (!m || m.role !== 'user') continue;
+                        if (Array.isArray(m.parts)) {
+                            const imgPart = m.parts.find(p => p && p.type === 'image' && p.data);
+                            if (imgPart) { foundImg = imgPart.data; break; }
+                        }
+                    }
+                    if (foundImg) {
+                        // 深度克隆后再改，不污染原 lastUser 对象
+                        if (Array.isArray(lastUser.parts)) {
+                            lastUser.parts.push({ type: 'image', data: foundImg });
+                        } else {
+                            lastUser.parts = [
+                                { type: 'text', text: typeof lastUser.content === 'string' ? lastUser.content : '' },
+                                { type: 'image', data: foundImg }
+                            ];
+                            lastUser.content = lastUser.parts;
+                        }
+                        avatarImageReattached = true;
+                        console.log('[Avatar-Intent] 检测到换头像意图，已回挖用户图片附到本轮请求');
+                    }
+                }
+            }
+        }
+        // === 换头像意图检测结束 ===
+
         // 世界书：酒馆式触发引擎（扫描最近消息 → 关键词/范围/概率/时序 → 优先级分块）
         let wbResult = null;
         if (typeof wbRunForChat === 'function') {
@@ -250,16 +312,35 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             wbSpliceDepthEntries(historySlice, wbResult.depthEntries);
         }
 
-        // 识图模型：设置 APP 里配了专属视觉模型，且本轮发送的对话里带有图片时，改用该模型识别（没设置则继续用主聊天模型）
+        // 识图模型：仅当本轮最后一条 user 消息确实带图（或换头像意图回挖附了图）时才切视觉模型。
+        // 不能只看 historySlice 里有没有任何图片——历史里残留的旧图片会导致不必要的模型切换。
         const visionModelName = (db.apiSettings && typeof db.apiSettings.visionModel === 'string') ? db.apiSettings.visionModel.trim() : '';
-        const hasImageInContext = historySlice.some(m => m && Array.isArray(m.parts) && m.parts.some(p => p && p.type === 'image'));
-        if (visionModelName && hasImageInContext && model !== visionModelName) {
+        let lastUserHasImage = avatarImageReattached;
+        if (!lastUserHasImage && historySlice.length > 0) {
+            for (let i = historySlice.length - 1; i >= 0; i--) {
+                const m = historySlice[i];
+                if (m.role === 'user') {
+                    lastUserHasImage = Array.isArray(m.parts) && m.parts.some(p => p && p.type === 'image');
+                    break;
+                }
+            }
+        }
+        if (visionModelName && lastUserHasImage && model !== visionModelName) {
             model = visionModelName;
         }
 
         // 群聊 @ 提及：被 @ 的消息是用户特意对 TA 说的，注入提示让被点名的角色优先回应
         if (chatType === 'group' && typeof buildMentionPromptHint === 'function') {
             systemPrompt += buildMentionPromptHint(historySlice);
+        }
+
+        // 时间感知：触发回复（无新用户消息）时距上次聊天超过 30 分钟 → 注入间隔提示。
+        // 话题没聊完可以按人设追问/调侃为什么这么久没回；聊完了就自然开新话题，一切以人设为准。
+        if (triggerTimesenseGap) {
+            const nowDateObj = new Date();
+            const nowTimeStr = `${pad(nowDateObj.getMonth() + 1)}-${pad(nowDateObj.getDate())} ${pad(nowDateObj.getHours())}:${pad(nowDateObj.getMinutes())}`;
+            const who = (chatType === 'private') ? '对方' : '大家';
+            systemPrompt += `\n\n[system: 当前真实时间是 ${nowTimeStr}。注意：距离上一条消息已经过去 ${triggerTimesenseGap}，这段时间${who}一直没有说话——现在是你主动来找${(chatType === 'private') ? 'TA' : '大家'}聊天。请根据你的人设自然处理这段间隔：如果之前的话题还没聊完，可以按你的性格追问或调侃${who}为什么这么久没回；如果话题已经自然结束，就正常开启你现在想聊的话题。不要生硬地复述时间，也不要跳出人设。]`;
         }
 
         // 检查系统提示词中是否包含聊天记录占位符
@@ -1472,9 +1553,9 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                 const avatarChangeMatch = item.content.match(/\[(?:[^\[\]]{0,15}?)更换了头像\]/);
                 if (avatarChangeMatch) {
                     item.content = item.content.replace(avatarChangeMatch[0], '').trim();
-                    // 找最近一条带图片的用户消息（本轮对话发的那张），最多往前翻 8 条
+                    // 找最近一条带图片的用户消息（本轮对话发的那张），最多往前翻 20 条（匹配上面意图检测的范围）
                     let newAvatar = null;
-                    for (let i = chat.history.length - 1; i >= 0 && chat.history.length - i <= 8; i--) {
+                    for (let i = chat.history.length - 1; i >= 0 && chat.history.length - i <= 20; i--) {
                         const m = chat.history[i];
                         if (m.role !== 'user' || !Array.isArray(m.parts)) continue;
                         const imgPart = m.parts.find(pt => pt.type === 'image' && pt.data);
@@ -1482,7 +1563,23 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     }
                     if (newAvatar) {
                         chat.avatar = newAvatar;   // 私聊 chat 就是 db.characters 里的角色对象，直接替换
+                        // 刷联系人列表、聊天页所有 assistant 气泡头像、以及可能的设置弹窗头像预览
                         if (typeof renderContactList === 'function') renderContactList();
+                        // 聊天页 assistant 气泡：.message-wrapper.received 或 .message-bubble.received 里的 .message-avatar
+                        document.querySelectorAll('#chat-room-screen .received img.message-avatar, .message-wrapper.received img.message-avatar').forEach(img => {
+                            img.src = newAvatar;
+                        });
+                        // 通用兜底：所有 src 等于旧头像的 img 也一起替换（避免漏掉其他容器）
+                        const charId = chat.id;
+                        document.querySelectorAll('img').forEach(img => {
+                            if (img.src === newAvatar) return;
+                            // 微信等容器里可能有 data-char-id 绑定的头像
+                            if (img.dataset && img.dataset.charId === String(charId)) {
+                                img.src = newAvatar;
+                            }
+                        });
+                        // 写回持久化（chat.history 外的 db.characters 也要同步，避免重载丢失）
+                        if (typeof saveData === 'function') { saveData().catch(() => {}); }
                     }
                     // 没找到图片（AI 幻觉输出了指令）：只吞掉标记，头像保持不变
                     if (!item.content.trim()) continue;
@@ -1571,23 +1668,6 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     }
                     if (!item.content.trim()) continue;
                 }
-            }
-
-// --- 自动隔空投送检测 ---
-            const photoRegex = /\[(.*?)发来的照片\/视频：(.*?)\]/;
-            const photoMatch = item.content.match(photoRegex);
-            // 开了自动生图就只走生图那一条路：同一条消息重复生成两次既费额度又会出两张不一样的图
-            if (photoMatch && chat.autoAirDropEnabled && !chat.autoImageGen) {
-                // 延迟一点触发，确保消息已经渲染
-                setTimeout(() => {
-                    if (typeof receiveAirDropPhoto === 'function') {
-                        // 找到刚插入的这条消息的 ID
-                        const targetMsg = chat.history[chat.history.length - 1];
-                        if (targetMsg) {
-                            receiveAirDropPhoto(targetMsg.id, true);
-                        }
-                    }
-                }, 500);
             }
 
             // --- 视频/语音通话邀请检测 ---

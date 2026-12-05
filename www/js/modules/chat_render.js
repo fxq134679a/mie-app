@@ -1106,7 +1106,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             }
             document.querySelectorAll('.voice-bubble.voice-playing').forEach(b => b.classList.remove('voice-playing'));
             if (rawVoice) {
-                // 原声消息：播放真实录音
+                // 原声消息（不管是用户还是角色发的）：播放真实录音
                 if (window.MinimaxVoice) window.MinimaxVoice.stop();
                 if (!rawVoiceAudioEl || rawVoiceAudioEl.src !== message.voiceAudio.data) {
                     if (rawVoiceAudioEl) { rawVoiceAudioEl.pause(); rawVoiceAudioEl = null; }
@@ -1118,6 +1118,12 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
                 }
                 bubbleElement.classList.add('voice-playing');
                 try { await rawVoiceAudioEl.play(); } catch (e) { bubbleElement.classList.remove('voice-playing'); }
+                return;
+            }
+            // 用户发的"文字占位"语音条（通过语音识别转文字发送，没有真实录音数据）：点击没声音
+            // 只有角色发的语音条才会走下面的 MinimaxVoice.speak 生成 TTS 播放
+            if (message && message.role === 'user') {
+                if (typeof showToast === 'function') showToast('这条语音是文字转写，无真实录音可播放', 1500);
                 return;
             }
             if (!window.MinimaxVoice) return;
@@ -1574,10 +1580,28 @@ window.openPayDetailModal = function(message, chat, msgId, payMatch) {
 
     const payBtn = overlay.querySelector('[data-pay-detail-action="pay"]');
     if (payBtn) {
-        payBtn.addEventListener('click', async () => {
-            close();
-            if (typeof window.sendPayResponse === 'function') {
-                await window.sendPayResponse(msgId, 'pay');
+        payBtn.addEventListener('click', () => {
+            // 代付支付前也需要输入支付密码
+            const amountNum = parseFloat(totalPrice) || 0;
+            const doPay = async () => {
+                close();
+                if (typeof window.sendPayResponse === 'function') {
+                    await window.sendPayResponse(msgId, 'pay');
+                }
+            };
+            if (amountNum > 0 && typeof showPayPassword === 'function') {
+                showPayPassword({
+                    amount: totalPrice,
+                    title: '代付确认',
+                    fromLabel: 'FROM',
+                    fromValue: '余额',
+                    toLabel: 'TO',
+                    toValue: realName + ' 的外卖订单',
+                    item: itemsStr.slice(0, 20),
+                    onSuccess: doPay
+                });
+            } else {
+                doPay();
             }
         });
     }
@@ -1679,6 +1703,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
                 invisibleRegex = new RegExp([
                     /\[system:.*?\]/.source,
+                    /\[system-display:.*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?(?:接收|退回).*?的转账\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
@@ -1694,6 +1719,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
                 invisibleRegex = new RegExp([
                     /\[system:.*?\]/.source,
+                    /\[system-display:.*?\]/.source,
                     /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?(?:接收|退回).*?的转账\]/.source,
@@ -1772,7 +1798,9 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             }
             
             // 通知静音中的会话：只累计未读，不弹这个角色的顶栏通知
-            if (!(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId))) {
+            // 时间感知间隔条（距离上次聊天…）：纯视觉展示，不弹顶栏通知
+            if (!(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId)) &&
+                !/^\[system-display:距离上次聊天/.test(previewText || '')) {
                 showToast({
                     avatar: senderAvatar,
                     name: senderName,

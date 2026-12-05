@@ -1027,11 +1027,20 @@ function setupWalletSystem() {
         e.preventDefault();
         const amount = transferAmountInput.value;
         const remark = transferRemarkInput.value.trim();
-        if (amount > 0) {
-            sendMyTransfer(amount, remark);
-        } else {
-            showToast('请输入有效的金额');
-        }
+        if (!(amount > 0)) { showToast('请输入有效的金额'); return; }
+        // 支付密码弹窗（默认密码 134679）
+        const chat = db.characters.find(c => c.id === currentChatId);
+        const name = (chat && chat.name) || '对方';
+        showPayPassword({
+            amount,
+            title: '微信转账',
+            fromLabel: 'FROM',
+            fromValue: '余额',
+            toLabel: 'TO',
+            toValue: `转账给 ${name}`,
+            item: remark || '转账',
+            onSuccess: () => sendMyTransfer(amount, remark)
+        });
     });
     acceptTransferBtn.addEventListener('click', () => respondToTransfer('received'));
     returnTransferBtn.addEventListener('click', () => respondToTransfer('returned'));
@@ -1039,9 +1048,28 @@ function setupWalletSystem() {
     // 全屏转账页：返回按钮 + 自定义数字键盘
     const transferBackBtn = document.getElementById('transfer-back-btn');
     if (transferBackBtn) {
-        transferBackBtn.addEventListener('click', () => sendTransferModal.classList.remove('visible'));
+        transferBackBtn.addEventListener('click', () => {
+            sendTransferModal.classList.remove('visible');
+            if (tfKeypad) tfKeypad.classList.remove('tf-keypad-open');
+        });
     }
     const tfKeypad = document.getElementById('tf-keypad');
+
+    // 点击金额区才弹出数字键盘
+    const amountRow = document.querySelector('#send-transfer-modal .tf-amount-row');
+    if (amountRow) {
+        amountRow.addEventListener('click', () => {
+            if (!tfKeypad) return;
+            tfKeypad.classList.toggle('tf-keypad-open');
+            if (tfKeypad.classList.contains('tf-keypad-open')) {
+                tfKeypad.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            }
+        });
+    }
+    // 打开转账弹窗时重置键盘状态
+    walletBtn.addEventListener('click', () => {
+        if (tfKeypad) tfKeypad.classList.remove('tf-keypad-open');
+    });
     if (tfKeypad) {
         tfKeypad.addEventListener('click', (e) => {
             const key = e.target.closest('.tf-key');

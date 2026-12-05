@@ -3,6 +3,7 @@
 let currentPersonaIndex = 0;
 let currentEditingBindingCharId = null;
 let myProfileEditing = false; // 我的档案页：默认只读浏览，点击右上角「编辑」进入编辑模式
+let profilePickMode = false;  // Friends 页：右上角编辑图标进入的选择模式 → 点好友手动改角色档案
 
 // 进入/退出我的档案编辑模式（退出时自动保存）
 function toggleMyProfileEdit(forceOff) {
@@ -44,6 +45,7 @@ function setupContactsScreen() {
     renderMyProfile();
     renderContactList();
     setupFriendSearch();
+    setupProfilePickMode();
 
     // 绑定我的名片点击事件 -> 已移动到 Menu 页的「收藏」入口
     const myProfileSection = document.getElementById('my-profile-section');
@@ -282,10 +284,15 @@ function renderFriendsList() {
             <span class="friends-row-status">${escapeContactHtml(statusText)}</span>
         `;
 
-        li.addEventListener('click', () => openProfileCard(char.id));
+        li.addEventListener('click', () => {
+            // 档案编辑选择模式：点击好友 = 打开档案编辑器（优先于查看资料卡）
+            if (profilePickMode) { handleProfilePick(char.id); return; }
+            openProfileCard(char.id);
+        });
         li.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
+                if (profilePickMode) { handleProfilePick(char.id); return; }
                 openProfileCard(char.id);
             }
         });
@@ -698,6 +705,43 @@ function setupFriendSwipe(stack, avatarRow, dotsEl) {
     }
 }
 
+// --- 手动改档案：右上角编辑图标进入选择模式，点好友打开档案编辑器 ---
+function setupProfilePickMode() {
+    const btn = document.getElementById('contacts-new-btn');
+    const screen = document.getElementById('contacts-screen');
+    if (!btn || !screen || btn._pickModeBound) return;
+    btn._pickModeBound = true;
+
+    btn.addEventListener('click', () => {
+        profilePickMode = !profilePickMode;
+        screen.classList.toggle('profile-pick-mode', profilePickMode);
+        if (profilePickMode) {
+            showToast('点击一位好友，手动修改 TA 的角色档案（已生成档案的才能改）');
+        } else {
+            showToast('已退出档案编辑选择');
+        }
+    });
+}
+
+function exitProfilePickMode() {
+    profilePickMode = false;
+    const screen = document.getElementById('contacts-screen');
+    if (screen) screen.classList.remove('profile-pick-mode');
+}
+
+// 选择模式下点击好友：有档案 → 打开编辑器；没档案 → 提示并打开资料卡走生成流程
+function handleProfilePick(charId) {
+    const char = db.characters.find(c => c.id === charId);
+    exitProfilePickMode();
+    if (!char) return;
+    if (char.profile && window.MieCharProfile && window.MieCharProfile.openEditor) {
+        window.MieCharProfile.openEditor(char.id);
+    } else {
+        showToast((char.remarkName || char.realName || '该好友') + ' 还没有角色档案，先打开资料卡生成一份');
+        openProfileCard(char.id);
+    }
+}
+
 // --- 好友搜索 ---
 
 function setupFriendSearch() {
@@ -998,17 +1042,21 @@ function renderPersonaCarousel() {
     carousel.style.paddingLeft = `${padding}px`;
     carousel.style.paddingRight = `${padding}px`;
 
-    // 渲染人设卡片
+        // 渲染人设卡片
     db.myPersonaPresets.forEach((p, index) => {
         const item = document.createElement('div');
         item.className = 'mp-carousel-item';
+        item.dataset.index = String(index);
         
         const img = document.createElement('img');
         img.src = p.avatar || 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg';
         img.className = 'mp-avatar-card';
         img.onclick = () => {
             if (!item.classList.contains('active')) {
-                item.scrollIntoView({ behavior: 'smooth', inline: 'center' });
+                // 只在 carousel 容器内滚动，避免把整个 document 也带动上移
+                const cw = carousel.clientWidth;
+                const idx = item.dataset.index != null ? item.dataset.index : index;
+                carousel.scrollTo({ left: idx * (100 + 20) + ((cw - 100) / 2) - 20, behavior: 'smooth' });
                 return;
             }
             // 点击当前居中头像：仅编辑模式下允许更换头像

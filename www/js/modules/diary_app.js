@@ -84,6 +84,11 @@
         if (typeof saveData === 'function') saveData();
     }
 
+    /* 角色显示名：备注优先，其次真名/原名（contacts.js 同规则），name 只是兜底 */
+    function charDisplayName(c) {
+        return (c && (c.remarkName || c.realName || c.name)) || '未命名';
+    }
+
     /* ---------- 状态 ---------- */
     let currentDiaryCharId = null; // null = 默认取排列第一的角色
 
@@ -112,8 +117,8 @@
         }
         const avatar = char.avatar
             ? `<img class="dcb-avatar" src="${esc(char.avatar)}" alt="">`
-            : `<span class="dcb-avatar dcb-avatar-empty">${esc((char.name || '？').slice(0, 1))}</span>`;
-        btn.innerHTML = `${avatar}<span class="dcb-name">${esc(char.name || '未命名')}</span>` +
+            : `<span class="dcb-avatar dcb-avatar-empty">${esc(charDisplayName(char).slice(0, 1))}</span>`;
+        btn.innerHTML = `${avatar}<span class="dcb-name">${esc(charDisplayName(char))}</span>` +
             '<svg class="dcb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
     }
 
@@ -306,7 +311,7 @@
             const cur = c.id === curId ? ' current' : '';
             const check = cur ? '<svg class="jcm-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : '';
             return `<button type="button" class="journal-char-menu-item${cur}" data-char-id="${esc(c.id)}">${avatar}` +
-                `<span class="jcm-name">${esc(c.name || '未命名')}</span>` +
+                `<span class="jcm-name">${esc(charDisplayName(c))}</span>` +
                 `<span class="jcm-count">${count} 篇</span>${check}</button>`;
         }).join('');
         menu.querySelectorAll('.journal-char-menu-item').forEach(item => {

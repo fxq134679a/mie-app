@@ -294,43 +294,6 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
 
-                                <!-- 真实相册 -->
-                                <div class="feature-card" data-feature="gallery">
-                                    <div class="feature-card-header">
-                                        <div class="feature-card-icon">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                                        </div>
-                                        <label class="fc-pool-table" data-ios-cb-skip>
-                                            <input type="checkbox" id="setting-use-real-gallery" data-ios-cb-skip>
-                                            <div class="wood-grain"></div>
-                                            <div class="diamonds">
-                                                <div class="diamond d1"></div><div class="diamond d2"></div><div class="diamond d3"></div>
-                                                <div class="diamond d4"></div><div class="diamond d5"></div><div class="diamond d6"></div>
-                                                <div class="diamond d7"></div><div class="diamond d8"></div>
-                                            </div>
-                                            <div class="felt">
-                                                <div class="baulk-line"></div>
-                                                <div class="d-semi"></div>
-                                                <div class="pocket p-tl"></div><div class="pocket p-tr"></div>
-                                                <div class="pocket p-bl"></div><div class="pocket p-br"></div>
-                                                <div class="pocket p-tm"></div><div class="pocket p-bm"></div>
-                                                <div class="pocket-glow"></div>
-                                                <div class="balls-layer">
-                                                    <div class="ball cue-ball"></div>
-                                                    <div class="ball eight-ball"><div class="eight-circle">8</div></div>
-                                                </div>
-                                                <div class="cue-stick"></div>
-                                                <div class="impact-spark"></div>
-                                            </div>
-                                            <div class="overhead-light"></div>
-                                            <div class="glass-glare"></div>
-                                        </label>
-                                    </div>
-                                    <div class="feature-card-body">
-                                        <div class="feature-card-title">真实相册</div>
-                                    </div>
-                                </div>
-
                                 <!-- 朋友圈互动 -->
                                 <div data-a-hide class="feature-card" data-feature="moments">
                                     <div class="feature-card-header">
@@ -441,19 +404,19 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
 
-                                <!-- 自动隔空投送 -->
-                                <div data-a-hide class="feature-card" data-feature="auto-airdrop">
+                                <!-- 真实相册 -->
+                                <div class="feature-card" data-feature="gallery">
                                     <div class="feature-card-header">
                                         <div class="feature-card-icon">
-                                            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M10 3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4zM6 2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H6z"/><path d="M8 12a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM1.599 4.058a.5.5 0 0 1 .208.676A6.967 6.967 0 0 0 1 8c0 1.18.292 2.292.807 3.266a.5.5 0 0 1-.884.468A7.968 7.968 0 0 1 0 8c0-1.347.334-2.619.923-3.734a.5.5 0 0 1 .676-.208zm12.802 0a.5.5 0 0 1 .676.208A7.967 7.967 0 0 1 16 8a7.967 7.967 0 0 1-.923 3.734.5.5 0 0 1-.884-.468A6.967 6.967 0 0 0 15 8c0-1.18-.292-2.292-.807-3.266a.5.5 0 0 1 .208-.676zM3.057 5.534a.5.5 0 0 1 .284.648A4.986 4.986 0 0 0 3 8c0 .642.12 1.255.34 1.818a.5.5 0 1 1-.93.364A5.986 5.986 0 0 1 2 8c0-.769.145-1.505.41-2.182a.5.5 0 0 1 .647-.284zm9.886 0a.5.5 0 0 1 .648.284C13.855 6.495 14 7.231 14 8c0 .769-.145 1.505-.41 2.182a.5.5 0 0 1-.93-.364C12.88 9.255 13 8.642 13 8c0-.642-.12-1.255-.34-1.818a.5.5 0 0 1 .283-.648z"/></svg>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                                         </div>
-                                        <div class="fc-airdrop-toggle" data-ios-cb-skip>
-                                            <input type="checkbox" id="setting-auto-airdrop-enabled" data-ios-cb-skip>
-                                            <label for="setting-auto-airdrop-enabled"><span class="handle"></span></label>
+                                        <div class="fc-imagegen-toggle" data-ios-cb-skip>
+                                            <input type="checkbox" id="setting-use-real-gallery" data-ios-cb-skip>
+                                            <label for="setting-use-real-gallery"><span class="handle"></span></label>
                                         </div>
                                     </div>
                                     <div class="feature-card-body">
-                                        <div class="feature-card-title">自动隔空投送</div>
+                                        <div class="feature-card-title">真实相册</div>
                                     </div>
                                 </div>
 
@@ -461,9 +424,9 @@ const chatSettingsHtml = `
                                 <div class="feature-card" data-feature="auto-image-gen">
                                     <div class="feature-card-header">
                                         <div class="feature-card-icon">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.09 4.26L19 8l-3.5 3.41.83 4.82L12 14.77 7.67 16.23l.83-4.82L5 8l4.91-.74L12 3z"></path></svg>
                                         </div>
-                                        <div class="fc-imagegen-toggle" data-ios-cb-skip>
+                                        <div class="fc-airdrop-toggle" data-ios-cb-skip>
                                             <input type="checkbox" id="setting-auto-image-gen-enabled" data-ios-cb-skip>
                                             <label for="setting-auto-image-gen-enabled"><span class="handle"></span></label>
                                         </div>

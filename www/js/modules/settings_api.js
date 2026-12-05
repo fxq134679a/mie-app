@@ -385,6 +385,68 @@ function toggleVisionModelExpand() {
     else _vmOpen();
 }
 
+/* ===== 语音识别模型(ASR)：点击行原位展开液态玻璃面板选择 ===== */
+/* 多数 API 供应商不会标注 ASR 能力，这里直接展示全部拉取到的模型让用户自选 */
+function updateAsrLabel() {
+    const el = document.getElementById('asr-model-label');
+    if (el) el.textContent = (db.apiSettings && db.apiSettings.asrModel) || '不使用';
+}
+
+function _amClose() {
+    const panel = document.getElementById('asr-model-expand');
+    if (!panel || !panel.classList.contains('open')) return;
+    panel.style.maxHeight = panel.scrollHeight + 'px';
+    void panel.offsetHeight;
+    panel.classList.remove('open');
+    panel.style.maxHeight = '0px';
+    panel.style.opacity = '0';
+    const arrow = document.getElementById('asr-model-arrow');
+    if (arrow) arrow.style.transform = '';
+}
+
+function _amRenderRows() {
+    const all = (db.apiSettings && Array.isArray(db.apiSettings.lastModels)) ? db.apiSettings.lastModels : [];
+    const saved = (db.apiSettings && db.apiSettings.asrModel) || '';
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const rowHtml = (val) => `
+        <div class="vm-row${val === saved ? ' sel' : ''}" data-v="${esc(val)}">
+            <span>${esc(val) || '不使用'}</span>
+            <span class="vm-ck"${val === saved ? '' : ' style="visibility:hidden;"'}>✓</span>
+        </div>`;
+    return rowHtml('') + all.map(m => rowHtml(m)).join('');
+}
+
+function _amOpen() {
+    _vmEnsureStyles(); // 复用 vision 的样式，类名 vm-row 通用
+    const panel = document.getElementById('asr-model-expand');
+    if (!panel) return;
+    panel.innerHTML = '<div class="vm-inner">' + _amRenderRows() + '</div>';
+    panel.classList.add('open');
+    const inner = panel.querySelector('.vm-inner');
+    const h = Math.min(inner.scrollHeight, Math.round(window.innerHeight * 0.5)) + 16;
+    panel.style.maxHeight = h + 'px';
+    panel.style.opacity = '1';
+    const arrow = document.getElementById('asr-model-arrow');
+    if (arrow) arrow.style.transform = 'rotate(90deg)';
+    panel.querySelectorAll('.vm-row').forEach(r => {
+        r.addEventListener('click', async () => {
+            db.apiSettings = db.apiSettings || {};
+            db.apiSettings.asrModel = r.dataset.v || '';
+            await saveData();
+            updateAsrLabel();
+            _amClose();
+            showToast(r.dataset.v ? '语音识别模型：' + r.dataset.v : '语音识别模型已关闭');
+        });
+    });
+}
+
+function toggleAsrModelExpand() {
+    const panel = document.getElementById('asr-model-expand');
+    if (!panel) return;
+    if (panel.classList.contains('open')) _amClose();
+    else _amOpen();
+}
+
 function setupApiSettingsApp() {
     const e = document.getElementById('api-form'), t = document.getElementById('fetch-models-btn'),
         a = document.getElementById('api-model'), n = document.getElementById('api-provider'),
@@ -399,6 +461,10 @@ function setupApiSettingsApp() {
     const visionBtn = document.getElementById('vision-model-btn');
     if (visionBtn) visionBtn.addEventListener('click', toggleVisionModelExpand);
     updateVisionLabel();
+    // 语音识别模型：同上，点击行原位展开
+    const asrBtn = document.getElementById('asr-model-btn');
+    if (asrBtn) asrBtn.addEventListener('click', toggleAsrModelExpand);
+    updateAsrLabel();
     if (db.apiSettings && typeof db.apiSettings.streamEnabled !== 'undefined') { document.getElementById('stream-switch').checked = db.apiSettings.streamEnabled; } else { document.getElementById('stream-switch').checked = true; }
     
     const keepAliveSwitch = document.getElementById('keep-alive-switch');
@@ -590,8 +656,9 @@ function setupApiSettingsApp() {
 }
 
 function getDefaultSecondaryApiRoutes() {
-    // journal = 微信底部「总结」；xDm/xTweets/xComments/xSearch = 推特 APP 内各生成点
-    return { journal: false, xDm: false, xTweets: false, xComments: false, xSearch: false };
+    // journal = 微信底部「总结」；charProfile = 微信 Friends 页角色档案生成；
+    // xDm/xTweets/xComments/xSearch = 推特 APP 内各生成点
+    return { journal: false, charProfile: false, xDm: false, xTweets: false, xComments: false, xSearch: false };
 }
 
 function readSecondaryApiSettings() {
@@ -650,10 +717,32 @@ function setupSecondaryApiSettings() {
         input.checked = Boolean(savedRoutes[input.dataset.secondaryRoute]);
     });
 
-    const updatePanelState = () => {
-        panel.style.display = enabledEl.checked ? 'block' : 'none';
+    const toggleRow = document.getElementById('secondary-api-toggle-row');
+    const collapseArrow = document.getElementById('secondary-api-collapse-arrow');
+    const COLLAPSE_KEY = 'uwu_secondary_api_panel';
+    let panelCollapsed = false;
+    try { panelCollapsed = localStorage.getItem(COLLAPSE_KEY) === '1'; } catch (e) {}
+
+    // 面板显隐 = 副 API 已启用 且 未被手动折叠（点击「启用副 API」行可切换折叠）
+    const applyPanelState = () => {
+        panel.style.display = (enabledEl.checked && !panelCollapsed) ? 'block' : 'none';
+        if (collapseArrow) collapseArrow.style.transform = panelCollapsed ? 'rotate(0deg)' : 'rotate(90deg)';
     };
-    updatePanelState();
+    window.__toggleSecondaryApiPanel = () => {
+        panelCollapsed = !panelCollapsed;
+        try { localStorage.setItem(COLLAPSE_KEY, panelCollapsed ? '1' : '0'); } catch (err) {}
+        applyPanelState();
+    };
+    applyPanelState();
+
+    if (toggleRow && toggleRow.dataset.collapseBound !== 'true') {
+        toggleRow.dataset.collapseBound = 'true';
+        toggleRow.addEventListener('click', (e) => {
+            if (e.target.closest('.kkt-switch')) return; // 开关自己管自己
+            window.__secRowToggledAt = Date.now();       // 供委托兜底判重
+            window.__toggleSecondaryApiPanel();
+        });
+    }
 
     // 应用 API 预设：把保存过的预设一键填进副 API 的服务商/地址/密钥/模型
     const presetSel = document.getElementById('secondary-api-preset-select');
@@ -699,12 +788,20 @@ function setupSecondaryApiSettings() {
 
     if (enabledEl.dataset.listenerBound === 'true') return;
     enabledEl.dataset.listenerBound = 'true';
-    enabledEl.addEventListener('change', updatePanelState);
+    enabledEl.addEventListener('change', () => {
+        // 打开开关时自动展开面板
+        if (enabledEl.checked) {
+            panelCollapsed = false;
+            try { localStorage.setItem(COLLAPSE_KEY, '0'); } catch (err) {}
+        }
+        applyPanelState();
+    });
     providerEl.addEventListener('change', () => {
         urlEl.value = providerUrls[providerEl.value] || '';
         modelEl.innerHTML = '<option value="">请重新拉取模型</option>';
     });
-    fetchBtn.addEventListener('click', async () => {
+    // 提取为全局函数：副 API 模型拉取（直绑 + 文档级委托兜底，双保险防 WKWebView 点击丢失）
+    window.fetchSecondaryApiModels = async () => {
         let apiUrl = urlEl.value.trim().replace(/\/$/, '');
         const apiKey = keyEl.value.trim();
         const provider = providerEl.value;
@@ -746,6 +843,10 @@ function setupSecondaryApiSettings() {
             fetchBtn.disabled = false;
             fetchBtn.classList.remove('loading');
         }
+    };
+    fetchBtn.addEventListener('click', () => {
+        window.__secFetchFiredAt = Date.now();
+        window.fetchSecondaryApiModels();
     });
 }
 
@@ -1005,6 +1106,26 @@ function importApiPresets() {
         if (!urlVal) { showToast('请先填 Gateway 地址'); return; }
         if (!/^https?:\/\//.test(urlVal)) { showToast('Gateway 地址需以 http:// 或 https:// 开头'); return; }
         enableHeartbeat();
+    });
+    // 副 API「拉取」按钮委托兜底：直绑失效（WKWebView 点击丢失/按钮被重绘）时从这里触发
+    document.addEventListener('click', function (ev) {
+        if (!ev.target || !ev.target.closest) return;
+        const btn = ev.target.closest('#secondary-fetch-models-btn');
+        if (!btn) return;
+        if (fresh('__secFetchFiredAt')) return;             // 直绑路径已处理
+        if (typeof window.fetchSecondaryApiModels !== 'function') return;
+        window.__secFetchFiredAt = Date.now();
+        window.fetchSecondaryApiModels();
+    });
+    // 「启用副 API」行折叠委托兜底：直绑失效时从这里触发（点击开关区域不折叠）
+    document.addEventListener('click', function (ev) {
+        if (!ev.target || !ev.target.closest) return;
+        const row = ev.target.closest('#secondary-api-toggle-row');
+        if (!row) return;
+        if (ev.target.closest('.kkt-switch')) return;
+        if (fresh('__secRowToggledAt')) return;             // 直绑路径已处理
+        if (typeof window.__toggleSecondaryApiPanel !== 'function') return;
+        window.__toggleSecondaryApiPanel();
     });
     document.addEventListener('change', function (ev) {
         const el = ev.target;

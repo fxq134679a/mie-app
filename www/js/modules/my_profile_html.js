@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 <div class="mp-divider"></div>
 
-                <div class="mp-section-title" style="margin-bottom: 10px;">已绑定角色 (专属设定)</div>
+                <div class="mp-section-title" style="margin-bottom: 10px;">已绑定角色</div>
                 <div class="mp-tags-container" id="mp-tags-container">
                     <!-- JS 生成 Tag -->
                     <button class="mp-tag-add mp-edit-only" id="mp-add-binding-btn">+ 添加</button>

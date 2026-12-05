@@ -739,7 +739,7 @@ async function saveSettingsFromSidebar() {
         e.useRealGallery = document.getElementById('setting-use-real-gallery').checked;
 
         await saveData();
-        showToast('设置已保存！');
+        showBottomToast('已保存');
         chatRoomTitle.textContent = e.remarkName;
         renderChatList();
         // updateCustomBubbleStyle(currentChatId, e.customBubbleCss, e.useCustomBubbleCss); // 移除实时应用以防污染设置页
