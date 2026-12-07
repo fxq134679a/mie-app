@@ -1037,6 +1037,57 @@ function createJournalFromChat(character, rawTitle, body) {
     return entry;
 }
 
+// ===== 角色唱歌（海绵音乐）：AI 回复里的 [xx想唱：歌名|歌手] → 后台录制 → 歌曲卡片落进聊天 =====
+function startAiSing(chat, targetChatId, targetChatType, rawQuery) {
+    if (!window.Haimian || typeof window.Haimian.singForChat !== 'function' || targetChatType !== 'private') return;
+    const charName = chat.remarkName || chat.realName || chat.name || 'TA';
+    const title = String(rawQuery || '').split(/[|｜]/)[0].trim();
+    if (!title) return;
+    const notice = {
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        role: 'system',
+        content: `[system-display:${charName}正在录制《${title}》…]`,
+        timestamp: Date.now(),
+        isContextDisabled: true
+    };
+    chat.history.push(notice);
+    if (typeof addMessageBubble === 'function') addMessageBubble(notice, targetChatId, targetChatType);
+    const env = {
+        chatId: targetChatId,
+        charId: targetChatId,
+        charName: charName,
+        sendSong(content, song) {
+            const message = {
+                id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                role: 'assistant',
+                type: 'song',
+                content: content,
+                parts: [{ type: 'text', text: content }],
+                song: song,
+                timestamp: Date.now()
+            };
+            chat.history.push(message);
+            if (typeof addMessageBubble === 'function') addMessageBubble(message, targetChatId, targetChatType);
+            if (typeof saveData === 'function') { try { saveData(); } catch (e) { /* 忽略 */ } }
+            if (typeof renderChatList === 'function') renderChatList();
+        }
+    };
+    window.Haimian.singForChat(env, rawQuery)
+        .then(() => { if (typeof showToast === 'function') showToast('《' + title + '》唱好啦 🎵'); })
+        .catch(err => {
+            console.warn('[Haimian] AI唱歌失败:', err);
+            const failNotice = {
+                id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                role: 'system',
+                content: `[system-display:《${title}》没唱成：${String((err && err.message) || err).slice(0, 80)}]`,
+                timestamp: Date.now(),
+                isContextDisabled: true
+            };
+            chat.history.push(failNotice);
+            if (typeof addMessageBubble === 'function') addMessageBubble(failNotice, targetChatId, targetChatType);
+        });
+}
+
 // ===== 自定义回复条数：客户端硬约束（模型不遵守提示词时兜底生效） =====
 // 解析 [名字的消息：正文] 包装；不匹配返回 null
 function unwrapAiMsgWrapper(content) {
@@ -1517,6 +1568,16 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     item.content = item.content || '';
                 }
                 if (!item.content.trim()) continue;
+            }
+
+            // --- 角色唱歌（私聊）：[xx想唱：歌名|歌手] → 海绵音乐后台录制，完成后发歌曲卡片 ---
+            if (targetChatType === 'private' && window.Haimian) {
+                const singMatch = item.content.match(/\[[^\[\]]{0,15}想唱[：:]([^\[\]]{1,60}?)\]/);
+                if (singMatch) {
+                    item.content = item.content.replace(singMatch[0], '').trim();
+                    startAiSing(chat, targetChatId, targetChatType, singMatch[1].trim());
+                    if (!item.content.trim()) continue;
+                }
             }
 
             // --- AI 红包：[hb:金额:留言]（私聊）→ 转成 B 的红包消息对象（A/B/C 统一渲染与钱包结算） ---

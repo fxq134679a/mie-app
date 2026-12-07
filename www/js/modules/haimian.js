@@ -608,6 +608,24 @@
         return songId;
     }
 
+    /* AI 聊天唱歌入口：给歌名（可带「|歌手」），自动搜歌选曲后走 makeSong 全链路 */
+    async function singForChat(env, query, onStep) {
+        onStep = onStep || (() => {});
+        if (!load().cookie) throw new Error('海绵音乐还没配置 Cookie，先在设置里填好');
+        query = String(query || '').trim().split(/[|｜]/).map(s => s.trim()).filter(Boolean);
+        if (!query.length) throw new Error('没说要唱哪首');
+        onStep('找歌');
+        let songs = [];
+        try { songs = await searchSongs(query.join(' ')); } catch (e) { songs = []; }
+        if (!songs.length && query.length > 1) {
+            try { songs = await searchSongs(query[0]); } catch (e2) { songs = []; }
+        }
+        if (!songs.length) throw new Error('《' + query[0] + '》没搜到，换一首吧');
+        const pick = songs.find(s => s.durationMs > 60000 && s.durationMs <= 5 * 60 * 1000) || songs[0];
+        onStep('选定了《' + pick.name + '》');
+        return await makeSong(env, pick, onStep);
+    }
+
     /* ================= UI：进度浮层 / 点歌面板 / 设置 ================= */
     function ensureOverlay(id) {
         let ov = document.getElementById(id);
@@ -699,21 +717,27 @@
         const ov = ensureOverlay('hm-settings');
         const chars = (typeof db !== 'undefined' && db.characters) || [];
         const native = hasNative() && bridge();
-        ov.innerHTML = '<div style="width:380px;max-width:92%;background:#fff;border-radius:18px;padding:18px;max-height:80vh;overflow:auto;">' +
-            '<div style="font-size:16px;font-weight:bold;color:#1a1a1a;margin-bottom:4px;">海绵音乐 · 角色唱歌</div>' +
+        ov.innerHTML = '<div style="width:380px;max-width:92%;background:#fff;border-radius:18px;padding:18px;max-height:80vh;overflow:auto;box-sizing:border-box;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
+            '<button id="hm-set-x" style="width:28px;height:28px;border:none;background:#f0f0f2;border-radius:50%;font-size:13px;color:#666;cursor:pointer;line-height:1;">✕</button>' +
+            '<div style="font-size:16px;font-weight:bold;color:#1a1a1a;">海绵音乐 · 角色唱歌</div>' +
+            '<button id="hm-set-save" style="border:none;background:#1a1a1a;color:#fff;border-radius:10px;padding:6px 16px;font-size:13px;cursor:pointer;">保存</button></div>' +
             '<div style="font-size:11px;color:#999;line-height:1.6;margin-bottom:12px;">电脑浏览器登录海绵音乐 → F12 → Network → 任意请求 → 复制整串 Cookie 粘贴到下面（约能用 3 天，过期重新抓）。每天免费额度可唱约 20 首。' +
             (native ? '' : '<b style="color:#c0392b">当前环境无原生桥，接口会被浏览器拦截，请在 App 内使用。</b>') + '</div>' +
             '<textarea id="hm-cookie" placeholder="粘贴完整 Cookie（一行）" style="width:100%;height:70px;border:1px solid #e5e5ea;border-radius:10px;padding:8px;font-size:12px;outline:none;resize:vertical;box-sizing:border-box;"></textarea>' +
-            '<div style="text-align:right;margin:8px 0 14px;"><button id="hm-cookie-save" style="border:none;background:#1a1a1a;color:#fff;border-radius:10px;padding:7px 18px;font-size:13px;cursor:pointer;">保存 Cookie</button></div>' +
-            '<div style="font-size:13px;font-weight:bold;color:#1a1a1a;margin-bottom:8px;">角色音色（每个角色一次性免费克隆）</div>' +
-            '<div id="hm-char-list"></div>' +
-            '<div style="text-align:right;margin-top:14px;"><button id="hm-set-close" style="font-size:12px;color:#999;background:none;border:none;cursor:pointer;">关闭</button></div></div>';
-        ov.querySelector('#hm-set-close').addEventListener('click', () => ov.remove());
+            '<div style="font-size:13px;font-weight:bold;color:#1a1a1a;margin:14px 0 8px;">角色音色（每个角色一次性免费克隆）</div>' +
+            '<div id="hm-char-list"></div></div>';
         const ta = ov.querySelector('#hm-cookie');
         ta.value = cfg.cookie || '';
-        ov.querySelector('#hm-cookie-save').addEventListener('click', () => {
-            const c = load(); c.cookie = ta.value.trim(); save(c);
-            toast('Cookie 已保存');
+        ov.querySelector('#hm-set-x').addEventListener('click', () => ov.remove());
+        ov.querySelector('#hm-set-save').addEventListener('click', () => {
+            const c = load();
+            c.cookie = ta.value.trim();
+            c.voiceGender = c.voiceGender || {};
+            ov.querySelectorAll('[data-gsel]').forEach(sel => { c.voiceGender[sel.dataset.gsel] = sel.value; });
+            save(c);
+            toast('已保存');
+            ov.remove();
         });
         renderCharList();
         function renderCharList() {
@@ -730,6 +754,14 @@
                     '<select data-gsel="' + escH(ch.id) + '" style="border:1px solid #e5e5ea;border-radius:8px;font-size:11px;padding:3px 4px;"><option value="male"' + (g === 'male' ? ' selected' : '') + '>男声</option><option value="female"' + (g === 'female' ? ' selected' : '') + '>女声</option></select>' +
                     '<button data-clone="' + escH(ch.id) + '" style="border:none;background:#1a1a1a;color:#fff;border-radius:9px;padding:5px 12px;font-size:11px;cursor:pointer;">' + (vid ? '重新克隆' : '克隆音色') + '</button></div></div>';
             }).join('');
+            el.querySelectorAll('[data-gsel]').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const c = load();
+                    c.voiceGender = c.voiceGender || {};
+                    c.voiceGender[sel.dataset.gsel] = sel.value;
+                    save(c);
+                });
+            });
             el.querySelectorAll('[data-clone]').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     const cid = btn.dataset.clone;
@@ -751,6 +783,7 @@
         openSettings: openSettings,
         cloneVoice: cloneVoice,
         makeSong: makeSong,
+        singForChat: singForChat,
         togglePlay: togglePlay,
         getSong: getSong,
         deleteSong: deleteSong,

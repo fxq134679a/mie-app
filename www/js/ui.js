@@ -4394,6 +4394,7 @@ function setupHomeScreen() {
         'app-treasure-map': `<div class="grid-item-1x1" data-id="app-treasure-map"><a href="#" class="app-icon" data-target="treasure-map-screen"><img src="${getIcon('treasure-map-screen')}" alt="藏宝地图" class="icon-img"><span class="app-name">${defaultIcons['treasure-map-screen'].name}</span></a></div>`,
         'app-tongye': `<div class="grid-item-1x1" data-id="app-tongye"><a href="#" class="app-icon" data-target="tongye-screen"><img src="${getIcon('tongye-screen')}" alt="同页" class="icon-img"><span class="app-name">${defaultIcons['tongye-screen'].name}</span></a></div>`,
         'app-diary': `<div class="grid-item-1x1" data-id="app-diary"><a href="#" class="app-icon" data-target="diary-screen"><img src="${getIcon('diary-screen')}" alt="日记" class="icon-img"><span class="app-name">${defaultIcons['diary-screen'].name}</span></a></div>`,
+        'app-memory': `<div class="grid-item-1x1" data-id="app-memory"><a href="#" class="app-icon" data-target="memory-screen"><img src="${getIcon('memory-screen')}" alt="记忆" class="icon-img"><span class="app-name">${defaultIcons['memory-screen'].name}</span></a></div>`,
         /* 檐廊 App：点击打开檐廊面板（无独立 screen） */
         'app-engawa': `<div class="grid-item-1x1" data-id="app-engawa"><a href="#" class="app-icon" onclick="if(window.EngawaMCP&&EngawaMCP.openPorch){EngawaMCP.openPorch();}return false;"><img src="${getIcon('engawa-screen')}" alt="檐廊" class="icon-img"><span class="app-name">檐廊</span></a></div>`
     };
@@ -4447,7 +4448,7 @@ function setupHomeScreen() {
     
     // 数据结构迁移与初始化
     if (!db.homeLayoutPages) {
-        const order = db.homeLayoutOrder || ['app-chat', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-console', 'app-widget-market', 'app-vocab', 'app-calendar', 'app-shop', 'app-xiaohongshu', 'app-jili', 'app-radio', 'app-tongye', 'app-treasure-map', 'app-have-you-eaten', 'app-placeholder'];
+        const order = db.homeLayoutOrder || ['app-chat', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-console', 'app-widget-market', 'app-vocab', 'app-calendar', 'app-shop', 'app-xiaohongshu', 'app-jili', 'app-radio', 'app-tongye', 'app-memory', 'app-treasure-map', 'app-have-you-eaten', 'app-placeholder'];
         db.homeLayoutPages = calculatePagesFromIds(order, allItems);
         saveData();
     }
@@ -4466,6 +4467,23 @@ function setupHomeScreen() {
         if (!placed) {
             if (!db.homeLayoutPages[0]) db.homeLayoutPages[0] = [];
             db.homeLayoutPages[0].push('app-engawa');
+        }
+        saveData();
+    }
+
+    // 记忆 App：插到「日记」右边（檐廊前面），只执行一次，之后存于 homeLayoutPages
+    if (allItems['app-memory'] && !db.homeLayoutPages.flat().includes('app-memory')) {
+        let placed = false;
+        for (let p = 0; p < db.homeLayoutPages.length && !placed; p++) {
+            const idx = db.homeLayoutPages[p].indexOf('app-diary');
+            if (idx >= 0) {
+                db.homeLayoutPages[p].splice(idx + 1, 0, 'app-memory');
+                placed = true;
+            }
+        }
+        if (!placed) {
+            if (!db.homeLayoutPages[0]) db.homeLayoutPages[0] = [];
+            db.homeLayoutPages[0].push('app-memory');
         }
         saveData();
     }

@@ -89,7 +89,7 @@
 #chat-settings-screen.sketchbook-theme .kkt-profile-avatar,
 #group-settings-screen.sketchbook-theme .kkt-profile-avatar {
   border: 2.5px solid var(--sk-ink);
-  border-radius: 48% 52% 46% 54% / 52% 46% 54% 48%;
+  border-radius: var(--kkt-avatar-radius, 48% 52% 46% 54% / 52% 46% 54% 48%);
   box-shadow: 3px 4px 0 rgba(42, 42, 42, 0.16);
   background: var(--sk-card);
 }

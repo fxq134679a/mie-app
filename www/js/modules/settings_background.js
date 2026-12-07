@@ -8,14 +8,17 @@
 (function () {
     'use strict';
 
-    const PIP_SUPPORTED = typeof HTMLVideoElement !== 'undefined'
-        && 'requestPictureInPicture' in HTMLVideoElement.prototype;
+    // 标准画中画 API（桌面浏览器）；iOS Safari/WKWebView 走 webkitSetPresentationMode 私有入口
+    const PIP_SUPPORTED = (typeof HTMLVideoElement !== 'undefined'
+        && 'requestPictureInPicture' in HTMLVideoElement.prototype)
+        || (typeof document !== 'undefined'
+            && typeof document.createElement('video').webkitSetPresentationMode === 'function');
 
     const MODE_TIPS = {
         osc: '振荡器：网页自己凭空发声，完全静音、不冒锁屏播放器；但部分机型后台会被系统收回。',
-        audio: '静音音频循环：循环播放一段听不见的声音，切后台/锁屏更可靠；通知栏会挂一个播放器。',
+        audio: '静音音频循环：循环播放一段听不见的声音，切后台/锁屏更可靠；通知栏会挂一个播放器。iOS 原生壳需在壳工程开启后台音频权限（UIBackgroundModes audio），否则一进后台就被掐。',
         both: '两者都开（最稳）：振荡器和静音音频同时跑，最不易被系统掐掉，略耗电。',
-        pip: '画中画（不占音频）：靠系统小窗保活，听歌、刷视频都不受影响；需要点「进入画中画」把小窗带出来，关掉小窗即退出。'
+        pip: '画中画（不占音频）：靠系统小窗保活，听歌、刷视频都不受影响；需要点「进入画中画」把小窗带出来，关掉小窗即退出。iOS 原生壳内可能被系统拒绝，失败会自动降级回静音音频。'
     };
 
     function modeButtons() {

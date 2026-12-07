@@ -340,8 +340,9 @@ body.a-mode.a-look-glass #a-app .a-title .sub {
     background-image: var(--frame-img, none);
     background-repeat: no-repeat;
     background-size: 100% 100%;
-    background-position: calc(50% + var(--frame-dx, 0px)) calc(50% + var(--frame-dy, 0px));
-    transform: scale(var(--frame-scale, 1));
+    background-position: 50% 50%;
+    /* 平移用 transform 移动整层：不会被自身盒子裁剪，上下左右随便移都不截断 */
+    transform: translate(var(--frame-dx, 0px), var(--frame-dy, 0px)) scale(var(--frame-scale, 1));
 }
 #a-app .a-body {
     min-width: 0;

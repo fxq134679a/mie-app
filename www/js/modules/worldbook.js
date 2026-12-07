@@ -2136,10 +2136,10 @@ function renderWorldBookList() {
             return;
         }
 
-        // 书本结构：封面保留手账本配色，悬停/按住时翻开，内页（浅色同色系）显示世界书名称
+        // 书本结构：封面保留手账本配色，悬停/按住时翻开，内页是空白纸（不印字）
         card.innerHTML = `
             <div class="wb-book wb-page-${idx % 6}">
-                <div class="wb-book-page"><span class="wb-book-page-title">${wbEscape(item.name)}</span></div>
+                <div class="wb-book-page"></div>
                 <div class="wb-icon-wrapper wb-cover wb-cover-${idx % 6}${item.cover ? ' has-custom-cover' : ''}">
                     <div class="wb-cover-image"></div>
                     <span class="wb-cover-top">NOTE BOOK</span>

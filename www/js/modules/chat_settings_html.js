@@ -1137,85 +1137,80 @@ const chatSettingsHtml = `
             </div>
         </main>
 
-        <!-- 头像框设置弹窗 -->
+        <!-- 头像框设置：全屏液态玻璃页 -->
         <div id="avatar-frame-modal" class="modal-overlay">
-            <div class="modal-window" style="width: 320px; max-height: 86%; overflow-y: auto; padding: 16px; border-radius: 20px;">
-                <div class="afm-title">头像框设置</div>
-
-                <!-- 顶部双预览：点击选中要编辑的一侧 -->
-                <div class="afm-preview-row">
-                    <div class="afm-side selected" id="afm-side-char">
-                        <div class="afm-preview-box avatar-frame-wrap" id="af-char-preview-box">
-                            <img id="af-char-avatar" class="af-avatar" src="" alt="">
-                        </div>
-                        <div class="afm-side-label">角色</div>
-                    </div>
-                    <div class="afm-side" id="afm-side-my">
-                        <div class="afm-preview-box avatar-frame-wrap" id="af-my-preview-box">
-                            <img id="af-my-avatar" class="af-avatar" src="" alt="">
-                        </div>
-                        <div class="afm-side-label">我</div>
-                    </div>
+            <div class="modal-window">
+                <div class="afm-fs-head">
+                    <button type="button" class="afm-fs-icon-btn" id="af-cancel-btn" aria-label="关闭">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                    <div class="afm-fs-title">头像框设置</div>
+                    <button type="button" class="afm-fs-icon-btn" id="afm-menu-btn" aria-label="设置">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    </button>
                 </div>
-
-                <!-- 当前选中侧的操作 -->
-                <div class="afm-ops-row">
-                    <button type="button" class="btn btn-small btn-primary" id="afm-upload-btn" style="padding:6px 14px;">上传图片</button>
-                    <button type="button" class="btn btn-small btn-neutral" id="afm-remove-btn" style="padding:6px 14px;">移除头像框</button>
-                    <input type="file" id="afm-upload" accept="image/*" style="display:none;">
+                <div class="afm-menu" id="afm-menu" style="display:none;">
+                    <button type="button" class="afm-menu-item" id="afm-menu-edit"><span>编辑头像框位置</span><span class="afm-menu-check" id="afm-menu-edit-check"></span></button>
+                    <div class="afm-menu-label">头像形状</div>
+                    <button type="button" class="afm-menu-item" id="afm-shape-circle"><span>圆形</span><span class="afm-menu-check" id="afm-shape-circle-check"></span></button>
+                    <button type="button" class="afm-menu-item" id="afm-shape-square"><span>方形</span><span class="afm-menu-check" id="afm-shape-square-check"></span></button>
                 </div>
-
-                <!-- 头像库 -->
-                <div class="afm-lib">
-                    <div class="afm-lib-header">
-                        <span class="afm-lib-title">头像库</span>
-                        <span class="afm-lib-actions">
-                            <button type="button" class="afm-mini-btn" id="afm-lib-upload-btn">批量上传</button>
-                            <input type="file" id="afm-lib-upload" accept="image/*" multiple style="display:none;">
-                        </span>
+                <div class="afm-fs-side-switch">
+                    <button type="button" id="afm-side-char" class="active">角色</button>
+                    <button type="button" id="afm-side-my">我</button>
+                </div>
+                <div class="afm-fs-preview">
+                    <div class="afm-preview-box avatar-frame-wrap" id="af-char-preview-box">
+                        <img id="af-char-avatar" class="af-avatar" src="" alt="">
                     </div>
-                    <div class="afm-lib-grid" id="afm-lib-grid"></div>
-                    <div class="afm-lib-more" id="afm-lib-more">查看全部头像框 ›</div>
-                    <div class="afm-lib-empty" id="afm-lib-empty">头像库是空的，点击「批量上传」添加头像框素材</div>
+                    <div class="afm-preview-box avatar-frame-wrap" id="af-my-preview-box" style="display:none;">
+                        <img id="af-my-avatar" class="af-avatar" src="" alt="">
+                    </div>
+                    <div class="afm-fs-preview-name" id="afm-preview-name">角色</div>
                 </div>
-
-                <!-- 位置与大小调整 -->
-                <div class="afm-sliders">
-                    <div class="afm-slider-title" id="afm-slider-title">调整「角色」的头像框</div>
+                <div class="afm-fs-ops">
+                    <button type="button" class="afm-fs-icon-btn" id="afm-remove-btn" aria-label="移除头像框">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
+                    </button>
+                </div>
+                <div class="afm-fs-card afm-fs-sliders">
                     <div class="af-slider-row"><span>左右</span><input type="range" id="af-dx" min="-40" max="40" step="1" value="0"><span class="af-val" id="af-dx-val">0</span></div>
                     <div class="af-slider-row"><span>上下</span><input type="range" id="af-dy" min="-40" max="40" step="1" value="0"><span class="af-val" id="af-dy-val">0</span></div>
                     <div class="af-slider-row"><span>大小</span><input type="range" id="af-scale" min="60" max="180" step="5" value="100"><span class="af-val" id="af-scale-val">100%</span></div>
                 </div>
-
-                <div style="display:flex; gap:10px; margin-top:12px;">
-                    <button type="button" class="btn btn-neutral" id="af-cancel-btn" style="flex:1;">取消</button>
-                    <button type="button" class="btn btn-primary" id="af-save-btn" style="flex:1;">保存</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- 全部头像框选择弹窗 -->
-        <div id="afm-all-modal" class="modal-overlay">
-            <div class="modal-window" style="width: 320px; max-height: 80%; overflow-y: auto; padding: 16px; border-radius: 20px;">
-                <div class="afm-title">选择头像框</div>
-                <div class="afm-lib">
+                <div class="afm-fs-card">
                     <div class="afm-lib-header">
-                        <span class="afm-lib-title">全部头像框</span>
-                        <span class="afm-lib-actions">
-                            <button type="button" class="afm-mini-btn" id="afm-all-upload-btn">批量上传</button>
-                            <button type="button" class="afm-mini-btn" id="afm-all-manage-btn">批量删除</button>
-                            <input type="file" id="afm-all-upload" accept="image/*" multiple style="display:none;">
-                        </span>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-upload-btn" aria-label="上传">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
+                        </button>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-manage-btn" aria-label="批量删除">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
+                        </button>
                     </div>
-                    <div class="afm-lib-grid" id="afm-all-grid"></div>
-                    <div class="afm-lib-manage-bar" id="afm-all-manage-bar" style="display:none;">
-                        <button type="button" class="afm-mini-btn danger" id="afm-all-delete-btn">删除选中 (0)</button>
-                        <button type="button" class="afm-mini-btn" id="afm-all-done-btn">完成</button>
+                    <div class="afm-lib-grid" id="afm-lib-grid"></div>
+                    <div class="afm-lib-sections" id="afm-lib-sections" style="display:none;">
+                        <div class="afm-lib-sec-title">未固定</div>
+                        <div class="afm-lib-grid" id="afm-lib-grid-loose"></div>
+                        <div class="afm-lib-empty" id="afm-lib-empty-loose">都已固定好了</div>
+                        <div class="afm-lib-sec-title">已固定</div>
+                        <div class="afm-lib-grid" id="afm-lib-grid-fixed"></div>
                     </div>
-                    <div class="afm-lib-empty" id="afm-all-empty">还没有头像框</div>
+                    <div class="afm-lib-empty" id="afm-lib-empty">还没有头像框</div>
+                    <div class="afm-lib-manage-bar" id="afm-lib-manage-bar" style="display:none;">
+                        <button type="button" class="afm-fs-mini danger" id="afm-lib-delete-btn">删除选中 (0)</button>
+                        <button type="button" class="afm-fs-mini" id="afm-lib-done-btn">完成</button>
+                    </div>
+                    <div class="afm-edit-bar" id="afm-edit-bar" style="display:none;">
+                        <button type="button" class="afm-fs-mini" id="afm-edit-cancel-btn">取消</button>
+                        <button type="button" class="afm-fs-mini danger" id="afm-edit-confirm-btn">固定</button>
+                    </div>
+                    <div class="afm-edit-hint" id="afm-edit-hint" style="display:none;">选一个框，用上面三个滑块调好位置，再点固定</div>
                 </div>
-                <button type="button" class="btn btn-neutral" id="afm-all-close-btn" style="width:100%; margin-top:12px;">关闭</button>
+                <div class="afm-fs-foot">
+                    <button type="button" class="afm-fs-save" id="af-save-btn">保存</button>
+                </div>
             </div>
+            <input type="file" id="afm-lib-upload" accept="image/*,.webp" multiple style="display:none;">
         </div>
 `;
 

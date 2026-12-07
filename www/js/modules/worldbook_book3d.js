@@ -8,14 +8,14 @@
  */
 import * as T from '../lib/three.module.min.js';
 
-const COVER_TARGET = 0.523;   // 约 94°：越过竖直后立刻淡出，不甩到左邻卡片
-const COVER_AT = [40, 380];
-const LEAVES = [[190, 320, 0.58], [300, 290, 0.55]];
-const SWAP_AT = 470;          // 提前触发列表渲染，让 wbRise 在纸页余光里跑完
-const FADE_AT = 520;
-const END = 640;
+const COVER_TARGET = 0.6;     // 约 108°：完全翻到左边后淡出
+const COVER_AT = [30, 500];
+const LEAVES = [[150, 400, 0.62], [255, 340, 0.58]];
+const SWAP_AT = 540;          // 提前触发列表渲染，让 wbRise 在纸页余光里跑完
+const FADE_AT = 575;
+const END = 820;
 const FOV = 16;               // perspective:900px 贴在 ~110px 的卡片上近乎正交
-const NX = 34, NY = 4;
+const NX = 40, NY = 12;       // 纸面网格：纵向太稀会看出一棱一棱的折面
 
 const smooth = t => t * t * (3 - 2 * t);
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -137,6 +137,16 @@ function coverCanvas(rect, grad, image) {
 const PAGE_GRAD = { angle: 150, colors: ['#fdf6f8', '#fbeef1'] };
 const COVER_GRAD = { angle: 150, colors: ['#fbcfdd', '#f6b3ca'] };
 
+/* 翻动纸页落在内页上的软投影，跟着纸一起绕装订边转 */
+function shadowCanvas() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(32, 64, 2, 32, 64, 58);
+  rg.addColorStop(0, 'rgba(90,66,52,.5)'); rg.addColorStop(.55, 'rgba(90,66,52,.2)'); rg.addColorStop(1, 'rgba(90,66,52,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 64, 128);
+  return c;
+}
+
 const world = () => {
   let renderer, scene, camera, root, cache, sheets = [], liveKey = '', ready = false;
 
@@ -156,7 +166,7 @@ const world = () => {
     const b = new T.Mesh(face(true), new T.MeshStandardMaterial({ map: back, roughness: 0.92, metalness: 0, vertexColors: true, transparent: true, side: T.BackSide }));
     for (const n of ['color', 'position', 'normal']) b.geometry.setAttribute(n, fg.attributes[n]);
     for (const m of [f, b]) { m.frustumCulled = false; root.add(m); }
-    return { front: f, back: b, geo: fg, p: -1, z: -1, aspect: -1 };
+    return { front: f, back: b, geo: fg, p: -1, z: -1, aspect: -1, c: -1 };
   }
 
   const tangents = Array.from({ length: NX + 1 }, (_, col) => {
@@ -165,13 +175,14 @@ const world = () => {
   });
 
   /* 沿纸面积分切线：装订边扫过去时纸保持长度，中间拱起、远角滞后 */
-  function bend(pair, p, restZ, aspect, stiff, lift) {
-    if (pair.p === p && pair.z === restZ && pair.aspect === aspect) return;
-    pair.p = p; pair.z = restZ; pair.aspect = aspect;
+  function bend(pair, p, restZ, aspect, stiff, lift, curl) {
+    if (pair.p === p && pair.z === restZ && pair.aspect === aspect && pair.c === curl) return;
+    pair.p = p; pair.z = restZ; pair.aspect = aspect; pair.c = curl || 0;
     const amp = (p === 0 || p === 1) ? 0 : Math.sin(p * Math.PI);
     const angle = p * Math.PI, headroom = Math.min(angle, Math.PI - angle);
     // 两端收敛弯度，且整条切线留在上半空间，纸才不会插进下面那叠
     const curve = Math.min(amp, headroom / 1.73) * stiff;
+    const bulge = (curl || 0) * amp;
     const pos = pair.geo.attributes.position, col = pair.geo.attributes.color;
     for (let row = 0; row <= NY; row++) {
       const v = row / NY; let x = 0, z = 0;
@@ -181,7 +192,7 @@ const world = () => {
         const tint = 1 - 0.32 * gutter * (1 - amp) * (1 - amp);
         col.setXYZ(idx, tint, tint, tint);
         pos.setXYZ(idx, x, (.5 - v) * aspect + 0.038 * amp * u * u * (1 - v),
-          z + restZ + (0.003 + 0.017 * (1 - gutter)) * lift);
+          z + restZ + (0.003 + 0.017 * (1 - gutter)) * lift + bulge * Math.sin(Math.PI * u));
         const tg = tangents[i];
         const tilt = angle + curve * (tg.bend + 0.38 * (v - 0.48) * tg.mid);
         x += Math.cos(tilt) / NX; z += Math.sin(tilt) / NX;
@@ -198,6 +209,8 @@ const world = () => {
     sheets = [];
     const board = root.userData.board;
     if (board) { root.remove(board); board.geometry.dispose(); board.material.dispose(); root.userData.board = null; }
+    const shadow = root.userData.shadow;
+    if (shadow) { root.remove(shadow); shadow.geometry.dispose(); shadow.material.dispose(); root.userData.shadow = null; }
   }
 
   return {
@@ -229,7 +242,8 @@ const world = () => {
         dropSheets();
         if (cache.size > 30) { for (const t of cache.values()) t.dispose(); cache.clear(); }
         const t = (k, make) => { if (!cache.has(k)) cache.set(k, new T.CanvasTexture(make())); const x = cache.get(k); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 4; return x; };
-        const page = t('p' + key, () => sheetCanvas(rect, gradientOf(pageEl, PAGE_GRAD), .4, 1, item.name, 'rgba(120,90,80,.28)'));
+        // 纸面上不印字，只留纸的底色、斑点和装订边阴影
+        const page = t('p' + key, () => sheetCanvas(rect, gradientOf(pageEl, PAGE_GRAD), .4, 1, '', 'rgba(120,90,80,.28)'));
         const plain = t('q' + key, () => sheetCanvas(rect, gradientOf(pageEl, PAGE_GRAD), .4, 1, '', 'rgba(120,90,80,.18)'));
         const jacket = t('c' + key, () => coverCanvas(rect, gradientOf(coverEl, COVER_GRAD), image));
         const liner = t('l' + key, () => sheetCanvas(rect, gradientOf(pageEl, PAGE_GRAD), .4, 1, '', null));
@@ -237,11 +251,18 @@ const world = () => {
           new T.MeshStandardMaterial({ map: plain, roughness: 0.95, metalness: 0 }));
         board.position.set(0.5, 0, -0.019);
         root.add(board); root.userData.board = board;
+        const shadow = new T.Mesh(new T.PlaneGeometry(1, rect.height / rect.width),
+          new T.MeshBasicMaterial({ map: t('s', shadowCanvas), transparent: true, depthWrite: false, opacity: 0 }));
+        // 先绕 X 躺平成水平面，再绕装订边（x=0）随封面转，rotation.order 必须是 YZX
+        shadow.position.set(0.5, 0, 0.012);
+        shadow.rotation.order = 'YZX';
+        shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 5;
+        root.add(shadow); root.userData.shadow = shadow;
         // sheets[0] 内页、[1..] 扇动的软页、[3] 封面；rest 必须极小，否则 t=0 封面会比卡片大
         sheets = [
           Object.assign(sheet(page, page), { rest: -0.005, stiff: 1 }),
           ...LEAVES.map((_, i) => Object.assign(sheet(plain, plain), { rest: 0.0002 + i * 0.0022, stiff: 1 })),
-          Object.assign(sheet(jacket, liner), { rest: 0.003, stiff: 0.3 }),
+          Object.assign(sheet(jacket, liner), { rest: 0.003, stiff: 0.5 }),
         ];
       }
       return { aspect: rect.height / rect.width, w: rect.width, h: rect.height };
@@ -265,16 +286,23 @@ const world = () => {
       // pull=0 时相机必须正对画面，否则 t=0 的封面和 CSS 那份会有仰角透视差
       camera.position.set(0.5, -0.05 * dist * pull, dist);
       camera.lookAt(0.5, 0, 0); camera.updateMatrixWorld();
-      bend(sheets[3], span(t, COVER_AT[0], COVER_AT[1]) * COVER_TARGET, sheets[3].rest, aspect, sheets[3].stiff, 0);
+      const cp = span(t, COVER_AT[0], COVER_AT[1]) * COVER_TARGET;
+      bend(sheets[3], cp, sheets[3].rest, aspect, sheets[3].stiff, 0, 0.03);
+      const shadow = root.userData.shadow;
+      if (shadow) {
+        const mid = Math.sin(cp * Math.PI);
+        shadow.rotation.z = -cp;
+        shadow.material.opacity = 0.5 * mid * Math.max(0, 1 - span(t, FADE_AT, END - FADE_AT));
+      }
       for (let i = 0; i < LEAVES.length; i++) {
         const s = sheets[1 + i], [start, dur, to] = LEAVES[i];
         const p = clamp01(span(t, start, dur)) * to;
         // 静止时软页被封面挡住，p 太小就不必重算几何
         const show = p > 0.01;
         s.front.visible = s.back.visible = show;
-        if (show) bend(s, p, s.rest, aspect, s.stiff, 1);
+        if (show) bend(s, p, s.rest, aspect, s.stiff, 1, 0.05);
       }
-      bend(sheets[0], 0, sheets[0].rest, aspect, 1, 1);
+      bend(sheets[0], 0, sheets[0].rest, aspect, 1, 1, 0);
       renderer.render(scene, camera);
     },
     /* 只建 context 不算预热：shader 要真的渲染过才会编译，这里拿一张 2px 白图先跑一遍 */
@@ -384,7 +412,8 @@ window.WorldBookOpen = {
         const view = W.stage(box, item, coverEl, pageEl, image);
         if (!view) return bail();
         coverEl.style.visibility = 'hidden'; pageEl.style.visibility = 'hidden';
-        W.resize(view); W.place(box); W.show(); W.opacity(1);
+        // 先挂到 body 再定尺寸：canvas 游离时 setSize 可能算出错误的绘制缓冲
+        W.show(); W.resize(view); W.place(box); W.opacity(1);
         // 列表一重建会连卡片一起换掉，所以图层挂在 body 上、位置冻结，靠淡出收尾
         onScroll = () => { if (card.isConnected) W.place(card.getBoundingClientRect()); };
         window.addEventListener('scroll', onScroll, true);
@@ -393,7 +422,7 @@ window.WorldBookOpen = {
         const tick = () => {
           if (stopped) return;
           const t = performance.now() - t0;
-          if (++frames === 4 && !W.hasPaper()) return bail();   // WebKit 可能只回全透明像素
+          if (++frames === 4 && !window.__wbForcePaper && !W.hasPaper()) return bail();   // WebKit 可能只回全透明像素
           if (!swapped && t >= SWAP_AT) { swapped = true; done(); }
           try { W.render(view, t, Math.sin(clamp01(t / END) * Math.PI)); }
           catch (e) { return bail(); }

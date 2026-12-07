@@ -6,16 +6,24 @@ let rawVoiceAudioEl = null;
 // 头像框包装：给头像 img 外套一层带背景头像框的 span（CSS ::after 绘制框，偏移由 CSS 变量控制）
 // 私聊传角色/我的框；群聊传成员专属头像框（group.memberAvatarFrames[senderId]）或我的框
 function applyAvatarFrame(avatarImg, frame, chatType) {
-    if (!frame || !frame.src) return avatarImg;
+    if (!frame || (!frame.src && !frame.mediaId)) return avatarImg;
     const wrap = document.createElement('span');
     wrap.className = 'avatar-frame-wrap';
     // 合并/Kkt 模式下头像是隐形占位，框画在这层 ::after 上必须跟着消失（只藏 img 会留下空框）
     if (avatarImg.classList.contains('avatar-invisible')) wrap.classList.add('avatar-invisible');
     else if (avatarImg.classList.contains('avatar-hidden')) wrap.classList.add('avatar-hidden');
-    wrap.style.setProperty('--frame-img', `url("${frame.src}")`);
     wrap.style.setProperty('--frame-dx', (frame.dx || 0) + 'px');
     wrap.style.setProperty('--frame-dy', (frame.dy || 0) + 'px');
     wrap.style.setProperty('--frame-scale', (frame.scale || 100) / 100);
+    if (frame.src) {
+        // 旧数据：dataURL 直接用
+        wrap.style.setProperty('--frame-img', `url("${frame.src}")`);
+    } else if (frame.mediaId && window.FrameMediaStore) {
+        // 新数据：大文件存 IndexedDB，异步取 Blob URL 画到这层框上
+        FrameMediaStore.getUrl(frame.mediaId)
+            .then(url => { wrap.style.setProperty('--frame-img', `url("${url}")`); })
+            .catch(() => { /* 素材缺失就只不画框 */ });
+    }
     wrap.appendChild(avatarImg);
     return wrap;
 }

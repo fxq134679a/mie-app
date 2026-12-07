@@ -28,10 +28,19 @@
 .kkt-profile-avatar {
     width: 90px;
     height: 90px;
-    border-radius: 42%; /* 稍微圆一点的矩形，或者50%全圆 */
+    /* 未显式设置头像形状时沿用各主题自己的圆角 */
+    border-radius: var(--kkt-avatar-radius, 42%);
     object-fit: cover;
     margin-bottom: 12px;
     box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+}
+
+/* 顶部头像套了头像框时，外边距交给容器，否则 ::after 的框会跟着 margin 一起被撑高 */
+.kkt-profile-section > .avatar-frame-wrap {
+    margin-bottom: 12px;
+}
+.kkt-profile-section .avatar-frame-wrap > .kkt-profile-avatar {
+    margin-bottom: 0;
 }
 
 .kkt-profile-name {
