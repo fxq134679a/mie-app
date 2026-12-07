@@ -62,6 +62,11 @@ const SearchSystem = {
 
     // 打开搜索界面
     open() {
+        // 从聊天列表进入时取消后返回该页；其他入口保持原有的“返回更多页”行为
+        const activeScreen = document.querySelector('.screen.active');
+        window._searchReturnScreen = activeScreen && activeScreen.id === 'chat-list-screen'
+            ? 'chat-list-screen'
+            : 'more-screen';
         // 重置状态
         this.currentScope = 'all';
         this.updateScopeUI();
@@ -84,7 +89,7 @@ const SearchSystem = {
     },
 
     closeSearchScreen() {
-        switchScreen('more-screen'); // 返回上一个屏幕
+        switchScreen(window._searchReturnScreen || 'more-screen'); // 返回来源屏幕
     },
 
     // 执行搜索

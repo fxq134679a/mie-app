@@ -1895,16 +1895,20 @@ async function setupWorldBookApp() {
 
         if (item.type === 'folder') {
             const book = itemCard.querySelector('.wb-book');
-            if (book && worldBookListContainer.classList.contains('grid-view') && !wbFolderOpenTimer) {
-                book.classList.add('is-open');
-                wbFolderOpenTimer = setTimeout(() => {
-                    wbFolderOpenTimer = null;
-                    wbPathStack.push({ id: item.id, name: item.name });
-                    renderWorldBookList();
-                }, 520);
-            } else {
+            const enter = () => {
+                wbFolderOpenTimer = null;
                 wbPathStack.push({ id: item.id, name: item.name });
                 renderWorldBookList();
+            };
+            if (book && worldBookListContainer.classList.contains('grid-view') && !wbFolderOpenTimer) {
+                // 翻开那一下交给 3D 图层接管；不支持或播不起来时回到原来的 CSS 路径
+                wbFolderOpenTimer = {};
+                if (!(window.WorldBookOpen && WorldBookOpen.play(book, item, enter))) {
+                    book.classList.add('is-open');
+                    wbFolderOpenTimer = setTimeout(enter, 520);
+                }
+            } else {
+                enter();
             }
             return;
         }
@@ -1992,6 +1996,8 @@ async function setupWorldBookApp() {
 
 function renderWorldBookList() {
     const container = document.getElementById('world-book-list-container');
+    // grid 视图才有书本卡片，提前把 context 和 shader 备好，别等到用户真点下去
+    if (window.WorldBookOpen && wbViewMode === 'grid') WorldBookOpen.prewarm();
     const currentFolder = wbPathStack[wbPathStack.length - 1];
     const atRoot = currentFolder.id === null;
     // 分类视图：atCatGrid = 分类卡片首页；inCatPage = 某个分类下的世界书列表页

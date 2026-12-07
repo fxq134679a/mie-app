@@ -83,6 +83,21 @@ function setupChatListScreen() {
             }
         }
     });
+
+    // LINE 全局美化的兼容按钮：仅在对应 CSS 显示，点击复用上面的原功能
+    document.getElementById('add-chat-btn-kkt')?.addEventListener('click', () => {
+        document.getElementById('plus-add-char')?.click();
+    });
+    document.getElementById('create-group-btn-kkt')?.addEventListener('click', () => {
+        document.getElementById('plus-create-group')?.click();
+    });
+    document.getElementById('import-btn-kkt')?.addEventListener('click', () => {
+        document.getElementById('plus-import')?.click();
+    });
+    document.getElementById('chat-search-entry-kkt')?.addEventListener('click', () => {
+        window._searchReturnScreen = 'chat-list-screen';
+        if (window.SearchSystem) window.SearchSystem.open();
+    });
     
     cardInput.addEventListener('change', (e) => {
         const file = e.target.files[0];

@@ -46,6 +46,312 @@
     };
 
     function installBridge() {
+        // ───────────────────────────────────────────────
+        // 设置页补丁函数（定义在最前，switchXPage 包装器会调用）
+        // ───────────────────────────────────────────────
+
+        // 渲染自定义头像网格
+        window.__renderXAvatarSettings = function() {
+            const container = document.getElementById('x-avatar-settings-list');
+            if (!container) return;
+            const customAvatars = (window.db && window.db.xAvatarSettings) || [];
+            if (customAvatars.length === 0) {
+                container.innerHTML = '<p style="color:#71767b;font-size:14px;text-align:center;margin:10px 0;">暂无自定义头像，使用默认头像池</p>';
+                return;
+            }
+            let html = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">';
+            customAvatars.forEach((url, idx) => {
+                html += `<div style="position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid #333;">
+                    <img src="${url}" style="width:100%;height:100%;object-fit:cover;" alt="avatar">
+                    <div onclick="window.__removeXAvatar(${idx})" style="position:absolute;top:-2px;right:-2px;width:20px;height:20px;background:#e0245e;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;color:#fff;font-weight:bold;">×</div>
+                </div>`;
+            });
+            html += '</div>';
+            container.innerHTML = html;
+        };
+        window.__removeXAvatar = function(idx) {
+            if (!window.db.xAvatarSettings) return;
+            window.db.xAvatarSettings.splice(idx, 1);
+            if (typeof saveData === 'function') saveData();
+            window.__renderXAvatarSettings();
+        };
+        window.__addXAvatar = function() {
+            const input = document.getElementById('x-avatar-url-input');
+            if (!input || !input.value.trim()) return;
+            const url = input.value.trim();
+            if (!window.db.xAvatarSettings) window.db.xAvatarSettings = [];
+            window.db.xAvatarSettings.push(url);
+            if (typeof saveData === 'function') saveData();
+            input.value = '';
+            window.__renderXAvatarSettings();
+        };
+
+        // 注入默认头像管理（折叠）
+        window.__xInjectAvatarSettings = function() {
+            const settingsContent = document.querySelector('#x-settings-page .settings-content');
+            if (!settingsContent) return false;
+            if (document.getElementById('x-avatar-settings-section')) return true;
+            const presetSection = settingsContent.querySelector('.preset-management');
+            if (!presetSection) return false;
+            const section = document.createElement('div');
+            section.id = 'x-avatar-settings-section';
+            section.style.cssText = 'margin-top:30px;padding-top:20px;border-top:1px solid #333;';
+            section.innerHTML = `
+                <div id="x-avatar-avatar-header" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;">
+                    <h3 style="color:#fff;font-size:18px;font-weight:700;margin:0;">默认头像管理</h3>
+                    <svg id="x-avatar-chevron" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;fill:#71767b;transition:transform .25s ease;transform:rotate(-90deg);">
+                        <g><path d="M7.414 9.757L12 14.343l4.586-4.586 1.414 1.415L12 17.172l-5.414-5.415z"></path></g>
+                    </svg>
+                </div>
+                <div id="x-avatar-avatar-body" style="display:none;margin-top:12px;">
+                    <div style="display:flex;gap:8px;margin-bottom:15px;">
+                        <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:14px;outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
+                        <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
+                    </div>
+                    <div id="x-avatar-settings-list"></div>
+                </div>`;
+            section.querySelector('#x-avatar-avatar-header').addEventListener('click', () => {
+                const body = document.getElementById('x-avatar-avatar-body');
+                const chev = document.getElementById('x-avatar-chevron');
+                if (!body) return;
+                const expanded = body.style.display !== 'none';
+                body.style.display = expanded ? 'none' : 'block';
+                if (chev) chev.style.transform = expanded ? 'rotate(-90deg)' : 'rotate(0deg)';
+            });
+            presetSection.parentNode.insertBefore(section, presetSection.nextSibling);
+            window.__renderXAvatarSettings();
+            return true;
+        };
+
+        // 右上角统一保存按钮回调：只保存本页设置，不生成预设
+        window.__xSettingsSaveAll = function () {
+            try { if (typeof saveXSettings === 'function') saveXSettings(); } catch (e) {}
+            try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+            // saveXSettings 内部已会弹原生 .x-toast（统一胶囊+液态玻璃风），这里不重复弹
+        };
+
+        // 注入液态玻璃 CSS（设置页 + 原生 toast 统一改胶囊底部玻璃风）
+        window.__xInjectToastLiquidGlass = function () {
+            if (document.getElementById('x-toast-liquid-glass')) return;
+            const s = document.createElement('style');
+            s.id = 'x-toast-liquid-glass';
+            s.textContent = `
+                /* ═══════════════════════════════════════
+                   原生 .x-toast → 胶囊 + 底部 + 液态玻璃
+                   ═══════════════════════════════════════ */
+                .x-toast {
+                    top: auto !important;
+                    bottom: 92px !important;
+                    left: 50% !important;
+                    transform: translateX(-50%) scale(1) !important;
+                    border-radius: 28px !important;
+                    padding: 10px 22px !important;
+                    background-color: rgba(22,22,24,0.62) !important;
+                    -webkit-backdrop-filter: blur(26px) saturate(1.75) !important;
+                    backdrop-filter: blur(26px) saturate(1.75) !important;
+                    border: 1px solid rgba(255,255,255,0.18) !important;
+                    box-shadow: 0 8px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.22) !important;
+                    min-width: 160px !important;
+                    max-width: 85vw !important;
+                    color: rgba(255,255,255,0.95) !important;
+                    animation: xToastBottleIn 0.35s cubic-bezier(.22,.8,.24,1) !important;
+                }
+                .x-toast[style*="opacity: 0"] {
+                    animation: xToastBottleOut 0.28s cubic-bezier(.4,0,.2,1) forwards !important;
+                }
+                /* 把 pp.js 内联的居中位移覆盖掉 */
+                .x-toast[style*="translate(-50%, -50%)"],
+                .x-toast[style*="translate(-50%,-50%)"] {
+                    transform: translateX(-50%) scale(1) !important;
+                }
+                /* scanline 去掉，液态玻璃不需要 */
+                .x-toast-scanline { display: none !important; }
+
+                /* 日间模式 */
+                .day-mode .x-toast {
+                    background-color: rgba(255,255,255,0.72) !important;
+                    border-color: rgba(0,0,0,0.08) !important;
+                    color: rgba(15,20,25,0.92) !important;
+                    box-shadow: 0 8px 26px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.9) !important;
+                }
+
+                /* ═══════════════════════════════════════
+                   我自己加的 .x-toast-custom（保存成功等）
+                   ═══════════════════════════════════════ */
+                .x-toast-custom {
+                    position: fixed;
+                    bottom: 140px;
+                    left: 50%;
+                    transform: translateX(-50%) scale(0.92);
+                    opacity: 0;
+                    padding: 12px 26px;
+                    border-radius: 28px;
+                    background-color: rgba(22,22,24,0.62);
+                    -webkit-backdrop-filter: blur(26px) saturate(1.75);
+                    backdrop-filter: blur(26px) saturate(1.75);
+                    border: 1px solid rgba(255,255,255,0.18);
+                    box-shadow: 0 8px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.22);
+                    color: rgba(255,255,255,0.95);
+                    font-size: 14px;
+                    font-weight: 600;
+                    letter-spacing: 0.3px;
+                    white-space: nowrap;
+                    z-index: 9999;
+                    pointer-events: none;
+                    transition: transform 0.32s cubic-bezier(.22,.8,.24,1), opacity 0.32s ease;
+                }
+                .x-toast-custom-in { opacity: 1; transform: translateX(-50%) scale(1); }
+                .x-toast-custom-out { opacity: 0; transform: translateX(-50%) scale(0.85); }
+                .day-mode .x-toast-custom {
+                    background-color: rgba(255,255,255,0.72);
+                    border-color: rgba(0,0,0,0.08);
+                    color: rgba(15,20,25,0.92);
+                    box-shadow: 0 8px 26px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.9);
+                }
+
+                /* 动画 */
+                @keyframes xToastBottleIn {
+                    from { transform: translateX(-50%) translateY(30px) scale(0.92); opacity: 0; }
+                    to   { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+                }
+                @keyframes xToastBottleOut {
+                    from { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+                    to   { transform: translateX(-50%) translateY(20px) scale(0.92); opacity: 0; }
+                }
+            `;
+            document.head.appendChild(s);
+        };
+        window.__xInjectToastLiquidGlass();
+
+        // 注入液态玻璃 CSS
+        window.__xInjectSettingsLiquidGlass = function () {
+            if (document.getElementById('x-settings-liquid-glass')) return;
+            const s = document.createElement('style');
+            s.id = 'x-settings-liquid-glass';
+            s.textContent = `
+                #x-settings-page { position: relative; overflow: hidden; }
+                #x-settings-page::before {
+                    content: ''; position: absolute; inset: 0;
+                    background:
+                        radial-gradient(120% 80% at 50% -20%, rgba(56,189,248,.22), transparent 60%),
+                        radial-gradient(80% 60% at 100% 0%, rgba(236,72,153,.14), transparent 70%),
+                        radial-gradient(90% 60% at 0% 100%, rgba(168,85,247,.14), transparent 70%);
+                    pointer-events: none; z-index: 0;
+                }
+                #x-settings-page > * { position: relative; z-index: 1; }
+                #x-settings-page .settings-header {
+                    background-color: rgba(28,28,30,0.55) !important;
+                    -webkit-backdrop-filter: blur(28px) saturate(1.7) !important;
+                    backdrop-filter: blur(28px) saturate(1.7) !important;
+                    border-bottom: 1px solid rgba(255,255,255,0.12) !important;
+                }
+                .day-mode #x-settings-page .settings-header {
+                    background-color: rgba(242,242,247,0.78) !important;
+                    border-bottom-color: rgba(0,0,0,0.08) !important;
+                }
+                #x-settings-page .settings-back-btn {
+                    display: inline-flex !important;
+                    width: 32px; height: 32px; border-radius: 50%;
+                    align-items: center; justify-content: center;
+                    background-color: rgba(255,255,255,0.14);
+                    border: 1px solid rgba(255,255,255,0.25);
+                    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+                    backdrop-filter: blur(18px) saturate(1.5);
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.22);
+                    margin-right: 12px !important; cursor: pointer;
+                    transition: transform .15s ease, background-color .2s;
+                }
+                #x-settings-page .settings-back-btn:hover {
+                    background-color: rgba(255,255,255,0.22); transform: scale(1.06);
+                }
+                #x-settings-page .settings-back-btn:active { transform: scale(0.95); }
+                #x-settings-page .settings-back-btn svg { width: 18px !important; height: 18px !important; fill: #fff !important; }
+                /* 答疑入口移到侧边栏「帮助中心」，设置页右上角不再放这个图标 */
+                #x-settings-page #help-toggle-btn { display: none !important; }
+                .day-mode #x-settings-page .settings-back-btn {
+                    background-color: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.12);
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.6);
+                }
+                .day-mode #x-settings-page .settings-back-btn svg { fill: #0f1419 !important; }
+                #x-settings-page .settings-section {
+                    background-color: rgba(255,255,255,0.06) !important;
+                    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+                    backdrop-filter: blur(22px) saturate(1.5);
+                    border: 1px solid rgba(255,255,255,0.1) !important;
+                    border-radius: 18px !important; padding: 12px 16px !important;
+                    margin: 10px 0 !important;
+                    box-shadow: 0 6px 20px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.12);
+                }
+                .day-mode #x-settings-page .settings-section {
+                    background-color: rgba(255,255,255,0.72) !important;
+                    border-color: rgba(0,0,0,0.06) !important;
+                    box-shadow: 0 4px 16px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9);
+                }
+                #x-settings-page .settings-buttons > button {
+                    border-radius: 20px !important;
+                    border: 1px solid rgba(255,255,255,0.18) !important;
+                    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+                    backdrop-filter: blur(18px) saturate(1.4);
+                }
+                #x-avatar-avatar-header { padding: 10px 4px !important; }
+            `;
+            document.head.appendChild(s);
+        };
+
+        // 补丁：设置页显示后一次性执行
+        window.__xPatchSettingsPageOnce = function() {
+            const page = document.getElementById('x-settings-page');
+            if (!page || page.style.display === 'none') return false;
+            if (page.dataset.patched === '1') return true;
+            const header = page.querySelector('.settings-header');
+            if (!header) return false;
+            window.__xInjectSettingsLiquidGlass();
+            document.getElementById('review-toggle-btn')?.remove();
+            document.getElementById('language-toggle-btn')?.remove();
+
+            const rightBtnBox = header.querySelector(':scope > div:last-child');
+            if (rightBtnBox && !rightBtnBox.querySelector('#x-header-save-btn')) {
+                const saveBtn = document.createElement('button');
+                saveBtn.id = 'x-header-save-btn';
+                saveBtn.type = 'button';
+                saveBtn.onclick = () => window.__xSettingsSaveAll();
+                saveBtn.textContent = '保存';
+                saveBtn.style.cssText = 'cursor:pointer;padding:6px 14px;border-radius:16px;background-color:var(--x-accent);color:#fff;border:none;font-size:13px;font-weight:700;transition:background-color .2s;white-space:nowrap;';
+                saveBtn.onmouseover = () => { saveBtn.style.backgroundColor = '#1a8cd8'; };
+                saveBtn.onmouseout = () => { saveBtn.style.backgroundColor = 'var(--x-accent)'; };
+                rightBtnBox.prepend(saveBtn);
+            }
+
+            const sb = page.querySelector('.settings-buttons');
+            if (sb) {
+                let hidden = 0;
+                for (const c of Array.from(sb.children)) {
+                    const txt = (c.textContent || '').trim();
+                    if ((txt === '保存设置' || txt.startsWith('保存为预设')) && hidden < 2) {
+                        c.style.display = 'none';
+                        hidden++;
+                    }
+                }
+            }
+
+            const nativeBack = page.querySelector('.settings-back-btn');
+            if (nativeBack) {
+                nativeBack.onclick = (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (typeof switchXPage === 'function') {
+                        const prevPage = window.__xPrevPage || 'home';
+                        switchXPage(prevPage);
+                    }
+                    return false;
+                };
+            }
+
+            window.__xInjectAvatarSettings();
+            page.dataset.patched = '1';
+            return true;
+        };
+
         // 修复：pp.js 创建的 #x-social-screen 带内联 display:flex，会一直盖在主屏幕上。
         // 注入规则让它跟随 miemie 的 .screen.active 机制显隐。
         // 同时固定屏幕位置，防止滚动时底部栏移位。
@@ -63,6 +369,17 @@
                     overflow:hidden !important;
                 }
                 #x-social-screen.active{ display:flex !important; }
+                /* 设置页全屏：进入设置页时隐藏共享顶栏 + 底栏，
+                   让内部的 settings-header 直接贴顶、x-pages-container 撑满高度 */
+                #x-social-screen.x-on-settings > .x-top-bar,
+                #x-social-screen.x-on-settings > .x-bottom-nav {
+                    display: none !important;
+                }
+                #x-social-screen.x-on-settings .x-pages-container {
+                    height: 100% !important;
+                    flex: 1 1 100% !important;
+                }
+
                 /* 设置页按钮兜底：宿主/主题 CSS 可能污染 --x-accent 等变量，
                    导致按钮白底白字（点一下才显字）。用字面色强制可见。 */
                 #x-settings-page button[style*="var(--x-accent)"]{
@@ -259,10 +576,11 @@
                     #x-drawer-menu #x-drawer-menu-account,
                     #x-drawer-menu #x-drawer-menu-wallet,
                     #x-drawer-menu #x-drawer-menu-tools{ cursor:pointer; }
-                    /* 设置+帮助中心贴底显示 */
+                    /* 设置+帮助中心：贴底部并整体下移 */
                     #x-drawer-menu .x-drawer-bottom-group{
                         margin-top:auto;
-                        padding-top:24px;
+                        margin-block-start:44px;
+                        padding-top:26px;
                         border-top:1px solid rgba(255,255,255,.08);
                     }
                     /* 编辑个人资料弹层全屏（从侧边栏进入时） */
@@ -310,6 +628,10 @@
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11.5a3.75 3.75 0 100-7.5 3.75 3.75 0 000 7.5zm0 1.5c-4.14 0-7.5 2.02-7.5 4.5V19h15v-1.5c0-2.48-3.36-4.5-7.5-4.5z"/></svg>
                                 <span>个人资料</span>
                               </div>
+                              <div id="x-drawer-menu-following" class="x-drawer-item">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zm-9 0a3 3 0 100-6 3 3 0 000 6zm0 2c-3.1 0-6 1.6-6 3.6V19h12v-2.4c0-2-2.9-3.6-6-3.6zm9 0c-.5 0-1 .05-1.5.15 1.3.9 2.2 2.1 2.2 3.35V19H24v-2.4c0-2-2.9-3.6-6.5-3.6z"/></svg>
+                                <span>关注的人</span>
+                              </div>
                               <div id="x-drawer-menu-account" class="x-drawer-item">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C13.1 2 14 2.9 14 4C14 5.1 13.1 6 12 6C10.9 6 10 5.1 10 4C10 2.9 10.9 2 12 2ZM21 9V7L19 6.5C18.5 4.4 16.6 2.5 14.5 2L14 0H10L9.5 2C7.4 2.5 5.5 4.4 5 6.5L3 7V9L5 9.5C5.5 11.6 7.4 13.5 9.5 14L10 16H14L14.5 14C16.6 13.5 18.5 11.6 19 9.5L21 9ZM12 8C13.66 8 15 9.34 15 11C15 12.66 13.66 14 12 14C10.34 14 9 12.66 9 11C9 9.34 10.34 8 12 8ZM19 17H5V19H19V17ZM12 20C10.9 20 10 20.9 10 22H14C14 20.9 13.1 20 12 20Z"/></svg>
                                 <span>账号管理</span>
@@ -349,7 +671,12 @@
                         window.__xCloseSideDrawer();
                         setTimeout(() => { if (typeof switchXPage === 'function') switchXPage('settings'); }, 180);
                     });
-                    [['x-drawer-menu-account', 'openAccountManager'], ['x-drawer-menu-wallet', 'openAccountWallet'], ['x-drawer-menu-tools', 'openToolModal']].forEach(([id, fn]) => {
+                    overlay.querySelector('#x-drawer-menu-following').addEventListener('click', (e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        window.__xCloseSideDrawer();
+                        setTimeout(() => { if (typeof window.__xOpenFollowingPage === 'function') window.__xOpenFollowingPage(); }, 180);
+                    });
+                    [['x-drawer-menu-account', 'openAccountManager'], ['x-drawer-menu-wallet', 'openAccountWallet'], ['x-drawer-menu-tools', 'openToolModal'], ['x-drawer-menu-help', 'openHelpPage']].forEach(([id, fn]) => {
                         const item = overlay.querySelector('#' + id);
                         if (!item) return;
                         item.addEventListener('click', (e) => {
@@ -436,6 +763,17 @@
                     #x-social-screen.x-on-profile > .x-bottom-nav{ display:flex !important; }
                     #x-social-screen.x-on-profile .x-pages-container{ background:#000 !important; }
                     #x-social-screen.x-on-profile #x-profile-page{ background:#000 !important; padding-bottom:76px !important; }
+                    /* 角色X主页（关注的人 → 点角色）同样全屏：隐藏首页顶栏，只留页面自己的标题栏 */
+                    #x-social-screen.x-on-account-profile{ background:#000 !important; }
+                    #x-social-screen.x-on-account-profile > .x-top-bar{ display:none !important; }
+                    #x-social-screen.x-on-account-profile > .x-bottom-nav{ display:flex !important; }
+                    #x-social-screen.x-on-account-profile .x-pages-container{ background:#000 !important; }
+                    #x-social-screen.x-on-account-profile #account-profile-page{ background:#000 !important; padding-bottom:76px !important; }
+                    #x-social-screen.x-on-account-profile #account-profile-page > div:first-child{
+                        background:transparent !important; backdrop-filter:none !important;
+                        -webkit-backdrop-filter:none !important; border-bottom:none !important;
+                        padding-top:44px !important;
+                    }
                     /* 主页返回箭头要显示（覆盖通配 back-btn 隐藏规则） */
                     #x-social-screen #x-profile-page .profile-back-btn{ display:block !important; }
                     /* 主页顶栏：透明背景，返回改成 chevron，图标套半透明圆，去掉文字与三点 */
@@ -580,6 +918,10 @@
                 const on = !!(prof && screen.classList.contains('active') && getComputedStyle(prof).display !== 'none');
                 screen.classList.toggle('x-on-profile', on);
                 if (on) __decorateProfile();
+                // 角色X主页：跟自己的主页一样占满全屏，不露出首页顶栏
+                const acc = document.getElementById('account-profile-page');
+                screen.classList.toggle('x-on-account-profile',
+                    !!(acc && screen.classList.contains('active') && getComputedStyle(acc).display !== 'none'));
             };
             const __startProfileFull = () => {
                 const screen = document.getElementById('x-social-screen');
@@ -594,6 +936,7 @@
             }
             // 低频兜底：原生重渲染可能冲掉装饰，周期恢复（不写 DOM 时幂等）
             setInterval(() => {
+                __syncProfileFull();
                 const screen = document.getElementById('x-social-screen');
                 const prof = document.getElementById('x-profile-page');
                 if (screen && prof && screen.classList.contains('active') && getComputedStyle(prof).display !== 'none') __decorateProfile();
@@ -878,8 +1221,8 @@
                 const style = document.createElement('style');
                 style.id = 'x-top-bar-restructure-style';
                 style.textContent = `
-                    /* 顶栏垂直基准线：头像/图标/X logo 都对齐这条线（整体已下移） */
-                    #x-social-screen { --x-bar-mid: 92px; }
+                    /* 顶栏垂直基准线：头像/图标/X logo 都对齐这条线（2026-12-06 整体上移 92→78） */
+                    #x-social-screen { --x-bar-mid: 78px; }
 
                     /* 所有顶栏区域基础样式 */
                     #x-social-screen .x-top-bar,
@@ -911,9 +1254,9 @@
                         cursor: pointer !important;
                     }
 
-                    /* 隐藏原本的返回箭头 */
+                    /* 隐藏原本的返回箭头（设置页的返回按钮除外，它要露在左上角） */
                     #x-social-screen .back-btn,
-                    #x-social-screen [class*="back-btn"] {
+                    #x-social-screen [class*="back-btn"]:not(.settings-back-btn) {
                         display: none !important;
                     }
 
@@ -944,6 +1287,24 @@
                     }
                     #x-social-screen .tweet-item .tweet-user-name {
                         font-size: 16.5px !important;
+                    }
+                    /* 名字过长不许折行：整行保持一行，超出部分打点（参考真 X） */
+                    #x-social-screen .tweet-user-info {
+                        flex-wrap: nowrap !important;
+                        overflow: hidden !important;
+                        min-width: 0 !important;
+                    }
+                    #x-social-screen .tweet-item .tweet-user-name {
+                        white-space: nowrap !important;
+                        overflow: hidden !important;
+                        text-overflow: ellipsis !important;
+                        flex: 0 1 auto !important;
+                        min-width: 0 !important;
+                    }
+                    #x-social-screen .tweet-item .tweet-user-handle,
+                    #x-social-screen .tweet-item .tweet-time {
+                        flex: 0 0 auto !important;
+                        white-space: nowrap !important;
                     }
                     #x-social-screen .tweet-item .tweet-content {
                         font-size: 16px !important;
@@ -991,7 +1352,7 @@
                         if (avatarContainer) {
                             avatarContainer.style.position = 'absolute';
                             avatarContainer.style.left = '12px';
-                            avatarContainer.style.top = 'var(--x-bar-mid, 92px)';
+                            avatarContainer.style.top = 'var(--x-bar-mid, 78px)';
                             avatarContainer.style.transform = 'translateY(-50%)';
                             avatarContainer.style.zIndex = '100';
                         }
@@ -1024,7 +1385,7 @@
                                 ? i === groups.length - 1
                                 : iconCount >= 2;
                             group.style.position = 'absolute';
-                            group.style.top = 'var(--x-bar-mid, 92px)';
+                            group.style.top = 'var(--x-bar-mid, 78px)';
                             group.style.transform = 'translateY(-50%)';
                             group.style.display = 'flex';
                             group.style.alignItems = 'center';
@@ -1397,18 +1758,28 @@
                 window.__xSwitchXPageWrapped = true;
 
                 const orig = window.switchXPage;
+                const PREV_IDS = ['x-home-page', 'x-search-page', 'x-notifications-page', 'x-messages-page', 'x-profile-page'];
                 window.switchXPage = function(pageName) {
-                    // 记录当前页面作为上一页（用于设置页返回）
-                    const currentPage = document.querySelector('.x-page[style*="display: block"], .x-page[style*="display:block"]');
-                    if (currentPage) {
-                        const id = currentPage.id || '';
-                        if (id === 'x-home-page') window.__xPrevPage = 'home';
-                        else if (id === 'x-search-page') window.__xPrevPage = 'search';
-                        else if (id === 'x-notifications-page') window.__xPrevPage = 'notifications';
-                        else if (id === 'x-messages-page') window.__xPrevPage = 'messages';
+                    // 记录当前页面作为上一页（用于设置页返回）：以真正可见的 x-page 为准
+                    const visible = [...document.querySelectorAll('#x-social-screen .x-page')]
+                        .filter(p => p.id !== 'x-settings-page' && getComputedStyle(p).display !== 'none');
+                    const currentPage = visible[visible.length - 1]
+                        || document.querySelector('.x-page[style*="display: block"], .x-page[style*="display:block"]');
+                    if (currentPage && PREV_IDS.includes(currentPage.id)) {
+                        window.__xPrevPage = currentPage.id.replace(/^x-/, '').replace(/-page$/, '');
                     }
                     const result = orig.apply(this, arguments);
                     setTimeout(() => __updatePerPageTopBars(pageName), 10);
+                    const screen = document.getElementById('x-social-screen');
+                    if (pageName === 'settings') {
+                        if (screen) screen.classList.add('x-on-settings');
+                        setTimeout(() => {
+                            if (typeof window.__xPatchSettingsPageOnce === 'function') window.__xPatchSettingsPageOnce();
+                            else if (typeof window.__xPatchSettingsPage === 'function') window.__xPatchSettingsPage();
+                        }, 0);
+                    } else {
+                        if (screen) screen.classList.remove('x-on-settings');
+                    }
                     return result;
                 };
                 return true;
@@ -1497,27 +1868,6 @@
                 return true;
             };
 
-            const __createSettingsBackArea = () => {
-                const settingsPage = document.getElementById('x-settings-page');
-                if (!settingsPage) return false;
-                if (settingsPage.querySelector('.x-settings-back-area')) return true;
-
-                // 设置页的顶栏可能在页面内部
-                const header = settingsPage.querySelector('.settings-header, .x-settings-header, header, .top-bar') || settingsPage;
-                const backArea = document.createElement('div');
-                backArea.className = 'x-settings-back-area';
-                backArea.onclick = () => {
-                    // 返回到上一页（搜索页或首页）
-                    if (typeof switchXPage === 'function') {
-                        // 尝试返回到之前的页面
-                        const prevPage = window.__xPrevPage || 'search';
-                        switchXPage(prevPage);
-                    }
-                };
-                header.insertBefore(backArea, header.firstChild);
-                return true;
-            };
-
             const __updateHomeBackArea = (pageName) => {
                 const screen = document.getElementById('x-social-screen');
                 if (!screen) return;
@@ -1529,18 +1879,18 @@
                 }
             };
 
-            const __updateSettingsBackArea = (pageName) => {
+            // 仅在 pp.js 原切换函数上挂类名（不再给 header 塞透明 div，避免重绘闪烁）
+            const __updateSettingsClass = (pageName) => {
                 const screen = document.getElementById('x-social-screen');
                 if (!screen) return;
                 if (pageName === 'settings') {
                     screen.classList.add('x-on-settings');
-                    __createSettingsBackArea();
                 } else {
                     screen.classList.remove('x-on-settings');
                 }
             };
 
-            // MutationObserver 检测页面切换
+            // MutationObserver 检测页面切换：只处理 home 页（设置页切换已经由 switchXPage 包装直接挂类）
             const __backObserver = new MutationObserver((mutations) => {
                 for (const m of mutations) {
                     if (m.type === 'attributes' && m.attributeName === 'style') {
@@ -1551,13 +1901,8 @@
                                 const id = page.id || '';
                                 if (id === 'x-home-page') {
                                     __updateHomeBackArea('home');
-                                    __updateSettingsBackArea('other');
-                                } else if (id === 'x-settings-page') {
-                                    __updateSettingsBackArea('settings');
-                                    __updateHomeBackArea('other');
                                 } else {
                                     __updateHomeBackArea('other');
-                                    __updateSettingsBackArea('other');
                                 }
                             }
                         }
@@ -1636,38 +1981,225 @@
                 section.id = 'x-avatar-settings-section';
                 section.style.cssText = 'margin-top:30px;padding-top:20px;border-top:1px solid #333;';
                 section.innerHTML = `
-                    <h3 style="color:#fff;font-size:18px;font-weight:700;margin-bottom:8px;">默认头像管理</h3>
-                    <p style="color:#71767b;font-size:13px;margin-bottom:15px;line-height:1.4;">添加自定义头像URL，帖子和评论的用户将随机使用这些头像。留空则使用默认头像池。</p>
-                    <div style="display:flex;gap:8px;margin-bottom:15px;">
-                        <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:14px;outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
-                        <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
+                    <div id="x-avatar-avatar-header" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;">
+                        <h3 style="color:#fff;font-size:18px;font-weight:700;margin:0;">默认头像管理</h3>
+                        <svg id="x-avatar-chevron" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;fill:#71767b;transition:transform .25s ease;transform:rotate(-90deg);">
+                            <g><path d="M7.414 9.757L12 14.343l4.586-4.586 1.414 1.415L12 17.172l-5.414-5.415z"></path></g>
+                        </svg>
                     </div>
-                    <div id="x-avatar-settings-list"></div>
+                    <div id="x-avatar-avatar-body" style="display:none;margin-top:12px;">
+                        <div style="display:flex;gap:8px;margin-bottom:15px;">
+                            <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:14px;outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
+                            <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
+                        </div>
+                        <div id="x-avatar-settings-list"></div>
+                    </div>
                 `;
+
+                section.querySelector('#x-avatar-avatar-header').addEventListener('click', () => {
+                    const body = document.getElementById('x-avatar-avatar-body');
+                    const chev = document.getElementById('x-avatar-chevron');
+                    if (!body) return;
+                    const expanded = body.style.display !== 'none';
+                    body.style.display = expanded ? 'none' : 'block';
+                    if (chev) chev.style.transform = expanded ? 'rotate(-90deg)' : 'rotate(0deg)';
+                });
 
                 presetSection.parentNode.insertBefore(section, presetSection.nextSibling);
                 window.__renderXAvatarSettings();
                 return true;
             };
 
-            // 监听设置页显示时注入
-            const __avatarSettingsObserver = new MutationObserver(() => {
-                const settingsPage = document.getElementById('x-settings-page');
-                if (settingsPage && settingsPage.style.display !== 'none') {
-                    __injectAvatarSettings();
-                }
-            });
-            const __startAvatarObserver = () => {
-                const screen = document.getElementById('x-social-screen');
-                if (screen) {
-                    __avatarSettingsObserver.observe(screen, { subtree: true, attributes: true, attributeFilter: ['style'] });
-                    return true;
-                }
-                return false;
+            // 设置页右上角统一保存按钮（只保存本页设置：saveXSettings + saveData）
+            window.__xSettingsSaveAll = function () {
+                const msgs = [];
+                try { if (typeof saveXSettings === 'function') saveXSettings(); } catch (e) { msgs.push('设置保存失败'); }
+                try { if (typeof saveData === 'function') saveData(); } catch (e) { /* 默认头像已即时保存，兜底再写一次 */ }
+                // 顶部 toast 提示
+                const t = document.createElement('div');
+                t.textContent = '已保存';
+                t.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(29,155,240,.95);color:#fff;padding:10px 20px;border-radius:20px;font-size:14px;font-weight:600;z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,.3);transition:opacity .25s ease;';
+                document.body.appendChild(t);
+                setTimeout(() => { t.style.opacity = '0'; }, 1100);
+                setTimeout(() => t.remove(), 1400);
             };
-            if (!__startAvatarObserver()) {
-                const __check = setInterval(() => { if (__startAvatarObserver()) clearInterval(__check); }, 500);
-            }
+
+            // 设置页全局一次性注入液态玻璃 CSS（只做一次）
+            const __injectSettingsLiquidGlass = () => {
+                if (document.getElementById('x-settings-liquid-glass')) return;
+                const s = document.createElement('style');
+                s.id = 'x-settings-liquid-glass';
+                s.textContent = `
+                    /* ═══════════════════════════════════════
+                       设置页 iOS 液态玻璃风格
+                       ═══════════════════════════════════════ */
+                    /* 页面整体：从纯黑 → 深色玻璃 */
+                    #x-settings-page {
+                        background-color: #000 !important;
+                        position: relative;
+                        overflow: hidden;
+                    }
+                    #x-settings-page::before {
+                        content: '';
+                        position: absolute; inset: 0;
+                        background:
+                            radial-gradient(120% 80% at 50% -20%, rgba(56,189,248,.22), transparent 60%),
+                            radial-gradient(80% 60% at 100% 0%, rgba(236,72,153,.14), transparent 70%),
+                            radial-gradient(90% 60% at 0% 100%, rgba(168,85,247,.14), transparent 70%);
+                        pointer-events: none;
+                        z-index: 0;
+                    }
+                    #x-settings-page > * { position: relative; z-index: 1; }
+
+                    /* 顶栏：半透明白 + 强模糊 + 细描边 */
+                    #x-settings-page .settings-header {
+                        background-color: rgba(28,28,30,0.55) !important;
+                        -webkit-backdrop-filter: blur(28px) saturate(1.7) !important;
+                        backdrop-filter: blur(28px) saturate(1.7) !important;
+                        border-bottom: 1px solid rgba(255,255,255,0.12) !important;
+                        position: relative;
+                        z-index: 10;
+                    }
+                    /* 日间模式反色 */
+                    .day-mode #x-settings-page .settings-header {
+                        background-color: rgba(242,242,247,0.78) !important;
+                        border-bottom-color: rgba(0,0,0,0.08) !important;
+                    }
+
+                    /* 原生 .settings-back-btn → 液态玻璃胶囊圆形 */
+                    #x-settings-page .settings-back-btn {
+                        width: 32px; height: 32px;
+                        border-radius: 50%;
+                        display: inline-flex !important;
+                        align-items: center; justify-content: center;
+                        background-color: rgba(255,255,255,0.14);
+                        border: 1px solid rgba(255,255,255,0.25);
+                        -webkit-backdrop-filter: blur(18px) saturate(1.5);
+                        backdrop-filter: blur(18px) saturate(1.5);
+                        box-shadow: 0 2px 10px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.22);
+                        margin-right: 12px !important;
+                        cursor: pointer;
+                        transition: transform .15s ease, background-color .2s;
+                    }
+                    #x-settings-page .settings-back-btn:hover {
+                        background-color: rgba(255,255,255,0.22);
+                        transform: scale(1.06);
+                    }
+                    #x-settings-page .settings-back-btn:active { transform: scale(0.95); }
+                    #x-settings-page .settings-back-btn svg {
+                        width: 18px !important; height: 18px !important;
+                        fill: #fff !important;
+                    }
+                    .day-mode #x-settings-page .settings-back-btn {
+                        background-color: rgba(0,0,0,0.05);
+                        border-color: rgba(0,0,0,0.12);
+                        box-shadow: 0 2px 8px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.6);
+                    }
+                    .day-mode #x-settings-page .settings-back-btn svg { fill: #0f1419 !important; }
+
+                    /* settings-section 卡片：液态玻璃圆角 */
+                    #x-settings-page .settings-section {
+                        background-color: rgba(255,255,255,0.06) !important;
+                        -webkit-backdrop-filter: blur(22px) saturate(1.5);
+                        backdrop-filter: blur(22px) saturate(1.5);
+                        border: 1px solid rgba(255,255,255,0.1) !important;
+                        border-radius: 18px !important;
+                        padding: 12px 16px !important;
+                        margin: 10px 0 !important;
+                        box-shadow: 0 6px 20px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.12);
+                    }
+                    .day-mode #x-settings-page .settings-section {
+                        background-color: rgba(255,255,255,0.72) !important;
+                        border-color: rgba(0,0,0,0.06) !important;
+                        box-shadow: 0 4px 16px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9);
+                    }
+
+                    /* settings-buttons 大按钮也玻璃化 */
+                    #x-settings-page .settings-buttons > button {
+                        border-radius: 20px !important;
+                        border: 1px solid rgba(255,255,255,0.18) !important;
+                        -webkit-backdrop-filter: blur(18px) saturate(1.4);
+                        backdrop-filter: blur(18px) saturate(1.4);
+                    }
+
+                    /* 折叠头行 */
+                    #x-avatar-avatar-header {
+                        padding: 10px 4px !important;
+                    }
+                `;
+                document.head.appendChild(s);
+            };
+
+            // 补丁函数：设置页显示后清理右上角图标 + 注入保存按钮 + 隐藏底部保存
+            const __patchSettingsPageOnce = () => {
+                const page = document.getElementById('x-settings-page');
+                if (!page || page.style.display === 'none') return false;
+                if (page.dataset.patched === '1') return true;
+                const header = page.querySelector('.settings-header');
+                if (!header) return false;
+
+                // 先注入液态玻璃 CSS
+                __injectSettingsLiquidGlass();
+
+                // 1. 删除审核 / 语言切换 两个按钮
+                document.getElementById('review-toggle-btn')?.remove();
+                document.getElementById('language-toggle-btn')?.remove();
+
+                // 2. 右上角插入保存按钮（放在现有右按钮容器里）
+                const rightBtnBox = header.querySelector(':scope > div:last-child');
+                if (rightBtnBox && !rightBtnBox.querySelector('#x-header-save-btn')) {
+                    const saveBtn = document.createElement('button');
+                    saveBtn.id = 'x-header-save-btn';
+                    saveBtn.type = 'button';
+                    saveBtn.onclick = () => window.__xSettingsSaveAll();
+                    saveBtn.textContent = '保存';
+                    saveBtn.style.cssText = 'cursor:pointer;padding:6px 14px;border-radius:16px;background-color:var(--x-accent);color:#fff;border:none;font-size:13px;font-weight:700;transition:background-color .2s;white-space:nowrap;';
+                    saveBtn.onmouseover = () => { saveBtn.style.backgroundColor = '#1a8cd8'; };
+                    saveBtn.onmouseout = () => { saveBtn.style.backgroundColor = 'var(--x-accent)'; };
+                    rightBtnBox.prepend(saveBtn);
+                }
+
+                // 3. 隐藏 settings-buttons 里前两个保存按钮，保留导入/导出
+                const sb = page.querySelector('.settings-buttons');
+                if (sb) {
+                    const allChildren = Array.from(sb.children);
+                    let hidden = 0;
+                    for (const c of allChildren) {
+                        const txt = (c.textContent || '').trim();
+                        if ((txt === '保存设置' || txt.startsWith('保存为预设')) && hidden < 2) {
+                            c.style.display = 'none';
+                            hidden++;
+                        }
+                    }
+                }
+
+                // 4. 重写原生 settings-back-btn 的返回逻辑（默认回 home，改成回上一页）
+                const nativeBack = page.querySelector('.settings-back-btn');
+                if (nativeBack) {
+                    nativeBack.onclick = (e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        if (typeof switchXPage === 'function') {
+                            const prevPage = window.__xPrevPage || 'home';
+                            switchXPage(prevPage);
+                        }
+                        return false;
+                    };
+                }
+
+                // 5. 默认头像注入
+                __injectAvatarSettings();
+
+                page.dataset.patched = '1';
+                return true;
+            };
+            // 暴露给 switchXPage 包装（两者不在同一个块级作用域）
+            window.__xPatchSettingsPage = __patchSettingsPageOnce;
+            // 兜底：未经 switchXPage 直接显示设置页时也补齐补丁
+            setInterval(() => {
+                const page = document.getElementById('x-settings-page');
+                if (page && page.style.display !== 'none') __patchSettingsPageOnce();
+            }, 700);
         }
 
         // X应用四页面精修V2：FAB固定蓝/页标题/铃铛/空状态居中/私信页「全部」液态玻璃按钮弹窗/搜索页下移
@@ -1689,7 +2221,7 @@
                         background-color: #1d9bf0 !important;
                     }
 
-                    /* ── 通知/私信页顶栏与首页同一水平线（头像/标题/图标对齐 92px 基准线） ──
+                    /* ── 通知/私信页顶栏与首页同一水平线（头像/标题/图标对齐 78px 基准线） ──
                        （曾用 --x-bar-mid:112px 单独下移通知/私信页，现已取消，四页统一） ── */
 
                     /* ── 通知页「全部/提及」行上移：与首页「为你推荐/正在关注」同高（清掉原版 44px 顶部内边距） ── */
@@ -1762,7 +2294,7 @@
                     #x-social-screen .x-msg-all-btn {
                         position: absolute;
                         right: 15px;
-                        top: var(--x-bar-mid, 92px);
+                        top: var(--x-bar-mid, 78px);
                         transform: translateY(-50%);
                         z-index: 120;
                         width: 44px;
@@ -1795,7 +2327,7 @@
                     #x-social-screen .x-msg-all-pop {
                         position: absolute;
                         right: 15px;
-                        top: calc(var(--x-bar-mid, 92px) + 30px);
+                        top: calc(var(--x-bar-mid, 78px) + 30px);
                         z-index: 130;
                         display: none;
                         flex-direction: column;
@@ -2800,25 +3332,27 @@
         const style = document.createElement('style');
         style.id = 'x-confirm-dialog-style';
         style.textContent = `
-            #x-confirm-overlay { position: fixed; inset: 0; z-index: 10060; background: rgba(91,112,131,.4); display: flex; align-items: center; justify-content: center; padding: 0 44px; opacity: 0; transition: opacity .18s ease; }
+            #x-confirm-overlay { position: fixed; inset: 0; z-index: 10060; background: rgba(10,14,20,.34); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); display: flex; align-items: center; justify-content: center; padding: 0 34px; opacity: 0; transition: opacity .2s ease; }
             #x-confirm-overlay.open { opacity: 1; }
-            #x-confirm-card { width: 100%; max-width: 300px; background: #15202b; color: #e7e9ea; border-radius: 18px; padding: 20px 18px 0; box-shadow: 0 24px 60px rgba(0,0,0,.45); transform: scale(.92); transition: transform .18s cubic-bezier(.32,.9,.34,1); }
-            #x-confirm-overlay.open #x-confirm-card { transform: scale(1); }
-            #x-confirm-card .xc-msg { margin: 0; text-align: center; font-size: 14.5px; font-weight: 600; line-height: 1.55; }
-            #x-confirm-card .xc-sub { margin: 5px 0 0; text-align: center; font-size: 12.5px; line-height: 1.4; color: rgba(231,233,234,.55); }
+            #x-confirm-card { position: relative; overflow: hidden; box-sizing: border-box; width: 100%; max-width: 300px; border-radius: 30px; padding: 24px 18px 18px; color: #fff; background-color: rgba(28,31,36,.5); background-image: radial-gradient(120% 80% at 14% -12%, rgba(255,255,255,.22), rgba(255,255,255,0) 58%), linear-gradient(155deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.05) 42%, rgba(255,255,255,.09) 100%); -webkit-backdrop-filter: blur(28px) saturate(1.85); backdrop-filter: blur(28px) saturate(1.85); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 26px 64px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(255,255,255,.08); transform: scale(.9); opacity: .4; transition: transform .3s cubic-bezier(.22,.8,.24,1), opacity .22s ease; }
+            #x-confirm-overlay.open #x-confirm-card { transform: scale(1); opacity: 1; }
+            #x-confirm-card::before { content: ""; position: absolute; left: 6%; right: 6%; top: 0; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none; }
+            #x-confirm-card .xc-msg { position: relative; margin: 0; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.5; letter-spacing: .2px; text-shadow: 0 1px 8px rgba(0,0,0,.25); }
+            #x-confirm-card .xc-sub { position: relative; margin: 6px 0 0; text-align: center; font-size: 12.5px; line-height: 1.45; color: rgba(255,255,255,.62); }
             #x-confirm-card .xc-sub:empty { display: none; }
-            #x-confirm-card .xc-topic { display: block; margin: 10px 4px 0; padding: 10px 14px; border-radius: 12px; background: rgba(239,243,244,.08); color: #1d9bf0; font-size: 14px; font-weight: 600; word-break: break-all; text-align: center; }
+            #x-confirm-card .xc-topic { position: relative; display: block; margin: 14px 2px 0; padding: 9px 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); color: rgba(255,255,255,.95); font-size: 13.5px; font-weight: 600; word-break: break-all; text-align: center; }
             #x-confirm-card .xc-topic:empty { display: none; }
-            #x-confirm-card .xc-btns { display: flex; border-top: 1px solid rgba(239,243,244,.12); margin: 18px -18px 0; }
-            #x-confirm-card .xc-btn { flex: 1; height: 48px; border: none; background: none; font-size: 15.5px; font-weight: 500; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s ease; }
-            #x-confirm-card .xc-cancel { color: #e7e9ea; border-right: 1px solid rgba(239,243,244,.12); border-radius: 0 0 0 18px; }
-            #x-confirm-card .xc-ok { color: #1d9bf0; font-weight: 700; border-radius: 0 0 18px 0; }
-            #x-confirm-card .xc-btn:active { background: rgba(239,243,244,.08); }
-            #x-social-screen.x-theme-light #x-confirm-card { background: #fff; color: #0f1419; box-shadow: 0 24px 60px rgba(0,0,0,.25); }
-            #x-social-screen.x-theme-light #x-confirm-card .xc-sub { color: rgba(15,20,25,.5); }
-            #x-social-screen.x-theme-light #x-confirm-card .xc-topic { background: rgba(15,20,25,.06); }
-            #x-social-screen.x-theme-light #x-confirm-card .xc-cancel { color: #0f1419; border-right-color: rgba(15,20,25,.1); }
-            #x-social-screen.x-theme-light #x-confirm-card .xc-btn:active { background: rgba(15,20,25,.06); }
+            #x-confirm-card .xc-btns { position: relative; display: flex; gap: 10px; margin: 20px 0 0; border-top: none; }
+            #x-confirm-card .xc-btn { flex: 1; height: 44px; border-radius: 22px; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s ease, background-color .16s ease; }
+            #x-confirm-card .xc-cancel { color: #fff; background-color: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
+            #x-confirm-card .xc-ok { color: #fff; background-color: rgba(29,155,240,.55); border: 1px solid rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 18px rgba(29,155,240,.28); }
+            #x-confirm-card .xc-btn:active { transform: scale(.955); }
+            #x-social-screen.x-theme-light #x-confirm-overlay { background: rgba(245,248,252,.3); }
+            #x-social-screen.x-theme-light #x-confirm-card { color: #0f1419; background-color: rgba(255,255,255,.6); background-image: linear-gradient(155deg, rgba(255,255,255,.85), rgba(255,255,255,.45) 40%, rgba(255,255,255,.6)); border-color: rgba(15,20,25,.1); box-shadow: 0 26px 64px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.9); }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-sub { color: rgba(15,20,25,.55); }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-topic { background: rgba(15,20,25,.06); border-color: rgba(15,20,25,.08); color: rgba(15,20,25,.85); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-cancel { color: #0f1419; background-color: rgba(15,20,25,.07); border-color: rgba(15,20,25,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-ok { color: #fff; background-color: rgba(29,155,240,.92); border-color: rgba(255,255,255,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 18px rgba(29,155,240,.3); }
         `;
         document.head.appendChild(style);
 
@@ -2990,6 +3524,116 @@
             } catch (e) { /* 解析失败按原请求放行 */ }
             return __origFetch.apply(this, arguments);
         };
+    })();
+
+    /* ===================================================================
+       首页滚动收栏：帖子列表向下滚 → 顶栏（头像行 + 为你推荐/正在关注）向上收起、
+       底栏向下收起；向上滚或回到顶部再展开。
+       只首页生效（CSS 用 .x-on-home 限定），收起量按实测高度写入 CSS 变量，
+       负 margin 同时完成「滑出可视区」和「让内容区补上空间」两件事。
+       =================================================================== */
+    (function installXHomeBarCollapse() {
+        if (window.__xHomeBarCollapse) return;
+        window.__xHomeBarCollapse = true;
+
+        const style = document.createElement('style');
+        style.id = 'x-home-bar-collapse-style';
+        style.textContent = `
+            #x-social-screen > .x-top-bar,
+            #x-social-screen > .x-bottom-nav,
+            #x-social-screen #x-home-page > .x-home-tabs {
+                transition: margin-top .3s cubic-bezier(.32,.72,0,1),
+                            margin-bottom .3s cubic-bezier(.32,.72,0,1),
+                            opacity .22s ease;
+            }
+            #x-social-screen.x-on-home.x-bars-hidden > .x-top-bar {
+                margin-top: calc(-1 * var(--x-bar-top-h, 110px));
+                opacity: 0;
+                pointer-events: none;
+            }
+            #x-social-screen.x-on-home.x-bars-hidden #x-home-page > .x-home-tabs {
+                margin-top: calc(-1 * var(--x-bar-tabs-h, 41px));
+                opacity: 0;
+                pointer-events: none;
+            }
+            #x-social-screen.x-on-home.x-bars-hidden > .x-bottom-nav {
+                margin-bottom: calc(-1 * var(--x-bar-nav-h, 69px));
+                opacity: 0;
+                pointer-events: none;
+            }
+        `;
+        document.head.appendChild(style);
+
+        const TOP_ZONE = 24;   // 距列表顶部 24px 内一律展开
+        const THRESHOLD = 10;  // 方向判定的最小位移，避免抖动
+        const LOCK_MS = 320;   // 收/展动画期间重新测量 scrollTop，不再切换状态
+
+        let hidden = false, lastEl = null, lastY = 0, lockUntil = 0;
+
+        const screenEl = () => document.getElementById('x-social-screen');
+        // 首页真正的滚动元素：帖子容器优先，其次 tab 内容区（pp.js 两层都可能带 overflow:auto）
+        const activeList = () => {
+            const s = screenEl();
+            const tab = s && s.querySelector('#x-home-page > .tab-content.active');
+            if (!tab) return null;
+            const inner = tab.querySelector('.tweets-container');
+            if (inner && inner.scrollHeight > inner.clientHeight + 4) return inner;
+            return tab;
+        };
+
+        const setBars = (on) => {
+            const s = screenEl();
+            if (!s || on === hidden) return;
+            const h = sel => { const el = s.querySelector(sel); return el ? el.offsetHeight : 0; };
+            s.style.setProperty('--x-bar-top-h', h(':scope > .x-top-bar') + 'px');
+            s.style.setProperty('--x-bar-tabs-h', h('#x-home-page > .x-home-tabs') + 'px');
+            s.style.setProperty('--x-bar-nav-h', h(':scope > .x-bottom-nav') + 'px');
+            hidden = on;
+            s.classList.toggle('x-bars-hidden', on);
+            lockUntil = performance.now() + LOCK_MS;
+        };
+
+        // scroll 不冒泡，用捕获阶段代理，pp.js 重渲染列表元素也不用重装
+        document.addEventListener('scroll', (e) => {
+            const el = e.target;
+            if (!el || typeof el.closest !== 'function') return;
+            if (!el.closest('#x-home-page')) return;
+            const s = screenEl();
+            if (!s || !s.classList.contains('x-on-home')) return;
+            const y = el.scrollTop;
+            if (performance.now() < lockUntil) { lastY = y; lastEl = el; return; }
+            if (el !== lastEl) { lastEl = el; lastY = y; setBars(y > TOP_ZONE); return; }
+            const dy = y - lastY;
+            if (Math.abs(dy) < THRESHOLD) return;
+            lastY = y;
+            if (y <= TOP_ZONE) { setBars(false); return; }
+            if (y + el.clientHeight >= el.scrollHeight - 4) return; // 已触底，不再翻转
+            setBars(dy > 0);
+        }, true);
+
+        const classSig = () => {
+            const s = screenEl();
+            return s ? [...s.classList].filter(c => c !== 'x-bars-hidden').join(' ') : '';
+        };
+
+        const watchScreen = () => {
+            const s = screenEl();
+            if (!s) return false;
+            let sig = classSig();
+            new MutationObserver(() => {
+                const next = classSig();
+                if (next === sig) return;   // 我们自己的 x-bars-hidden 切换
+                sig = next;
+                if (!s.classList.contains('x-on-home')) return;
+                lastEl = null;
+                const el = activeList();
+                setBars(!!el && el.scrollTop > TOP_ZONE);
+            }).observe(s, { attributes: true, attributeFilter: ['class'] });
+            return true;
+        };
+        if (!watchScreen()) {
+            const t = setInterval(() => { if (watchScreen()) clearInterval(t); }, 400);
+        }
     })();
 
     // 本脚本在 db.js 之后、pp.js(defer) 之前执行；db 对象在 db.js 解析时即创建

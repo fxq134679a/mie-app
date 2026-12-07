@@ -1246,6 +1246,12 @@ function loadSettingsToSidebar() {
         const phoneStyleSel = document.getElementById('setting-char-phone-style');
         if (phoneStyleSel) phoneStyleSel.value = e.phoneStyle || 'emu';
 
+        // 气泡进场动画 + 上翻历史时的下方未读
+        const arrivalSel = document.getElementById('setting-bubble-arrival-mode');
+        if (arrivalSel) arrivalSel.value = e.bubbleArrivalMode || 'classic';
+        const unseenSwitch = document.getElementById('setting-unseen-below-enabled');
+        if (unseenSwitch) unseenSwitch.checked = !!e.unseenBelowEnabled;
+
         // 查手机图标显隐
         const peekBtnEnabledEl = document.getElementById('setting-char-peek-btn-enabled');
         if (peekBtnEnabledEl) {
@@ -1757,6 +1763,15 @@ async function saveSettingsFromSidebar() {
             if (styleChanged && typeof renderPeekPhoneIcon === 'function') {
                 renderPeekPhoneIcon(e);
             }
+        }
+
+        // 气泡进场动画 + 上翻历史时的下方未读
+        const arrivalSave = document.getElementById('setting-bubble-arrival-mode');
+        if (arrivalSave) e.bubbleArrivalMode = arrivalSave.value || 'classic';
+        const unseenSave = document.getElementById('setting-unseen-below-enabled');
+        if (unseenSave) {
+            e.unseenBelowEnabled = unseenSave.checked;
+            if (window.UnseenBelow) window.UnseenBelow.onScroll();
         }
 
         // 查手机图标显隐；变化时立即刷新聊天页入口

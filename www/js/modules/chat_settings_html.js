@@ -793,6 +793,28 @@ const chatSettingsHtml = `
                         <details id="setting-exclusive-appearance" class="kkt-group exclusive-settings-section">
                             <summary>外观与互动设置</summary>
                             <div class="exclusive-settings-body">
+                                <!-- 气泡进场 / 下方未读 -->
+                                <div class="kkt-group" style="margin-top: 15px;">
+                                    <div class="kkt-item">
+                                        <div class="kkt-item-label">气泡进场动画</div>
+                                        <div class="kkt-item-control">
+                                            <select id="setting-bubble-arrival-mode" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
+                                                <option value="classic">默认淡入</option>
+                                                <option value="shared">整列同推</option>
+                                            </select>
+                                            <span class="kkt-arrow">›</span>
+                                        </div>
+                                    </div>
+                                    <div class="kkt-item" style="border-bottom: none;">
+                                        <div class="kkt-item-label">上翻历史时显示未读</div>
+                                        <div class="kkt-item-control">
+                                            <label class="kkt-switch">
+                                                <input type="checkbox" id="setting-unseen-below-enabled">
+                                                <span class="kkt-slider"></span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
                                 <!-- 状态栏圆点颜色（聊天顶栏状态文字左边的小点） -->
                                 <div class="kkt-group" style="margin-top: 15px;">
                                     <div class="kkt-item">

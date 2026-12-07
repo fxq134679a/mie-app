@@ -1254,23 +1254,25 @@ window.formatTimeGap = formatTimeGap;
 window.filterHistoryForAI = filterHistoryForAI;
 window.showToast = showToast;
 
-/* 底部小弹窗：页面底部短暂浮出一条提示（默认 1 秒），与顶部 toast 互不影响 */
+/* 底部小弹窗：页面底部短暂浮出一条提示（默认 1 秒），与顶部 toast 互不影响；外观见 css/base.css #bottom-toast */
 let _bottomToastTimer = null;
 function showBottomToast(text, ms) {
     let el = document.getElementById('bottom-toast');
     if (!el) {
         el = document.createElement('div');
         el.id = 'bottom-toast';
-        el.style.cssText = 'position:fixed;bottom:calc(34px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(16px);background:rgba(20,20,20,.85);color:#fff;padding:9px 26px;border-radius:22px;font-size:13px;line-height:1;z-index:21000;opacity:0;transition:opacity .18s ease,transform .18s ease;pointer-events:none;max-width:80%;text-align:center;white-space:nowrap;';
+        el.className = 'bottom-toast';
+        el.style.cssText = 'position:fixed;bottom:calc(34px + env(safe-area-inset-bottom,0px));left:50%;z-index:21000;pointer-events:none;opacity:0;transform:translateX(-50%) translateY(14px) scale(.94);';
         document.body.appendChild(el);
     }
     el.textContent = text;
+    void el.offsetWidth; // 刚插入时先排版一次，过渡才有隐藏态作为起点
     el.style.opacity = '1';
-    el.style.transform = 'translateX(-50%) translateY(0)';
+    el.style.transform = 'translateX(-50%) translateY(0) scale(1)';
     clearTimeout(_bottomToastTimer);
     _bottomToastTimer = setTimeout(() => {
         el.style.opacity = '0';
-        el.style.transform = 'translateX(-50%) translateY(16px)';
+        el.style.transform = 'translateX(-50%) translateY(14px) scale(.94)';
     }, ms || 1000);
 }
 window.showBottomToast = showBottomToast;

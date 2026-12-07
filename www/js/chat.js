@@ -821,6 +821,8 @@ function openChatRoom(chatId, type) {
     if (typeof hideMentionPicker === 'function') hideMentionPicker();
     /* 右上角偷看入口的手机样式跟随角色「专属→手机样式」设置 */
     if (typeof renderPeekPhoneIcon === 'function') renderPeekPhoneIcon(chat);
+    /* 「专属→上翻历史时显示未读」：换会话时重接滚动监听并清掉上一个角色的计数 */
+    if (window.UnseenBelow) window.UnseenBelow.attach(messageArea);
     chatRoomTitle.textContent = (type === 'private') ? chat.remarkName : chat.name;
     const subtitle = document.getElementById('chat-room-subtitle');
     if (type === 'private') {

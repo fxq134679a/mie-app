@@ -1,3 +1,16 @@
+/* 语音标记说明：动作音（轻喘/吻）永远可写；环境音（雨声/水声…）是否可写
+   取决于角色/全局的环境音开关，关掉时连提示词一起收掉，免得模型写了没素材匹配。 */
+function voiceMarkerHint(character) {
+    const ambOn = !(window.MinimaxVoice && window.MinimaxVoice.ambEnabled && !window.MinimaxVoice.ambEnabled(character && character.id));
+    let line = '  - 语音内容里的声音效果标记：需要呼吸声时插入（轻喘）、亲吻声时插入（吻）。标记只是配音提示不是文字，必须根据上下文和当前场景判断：只有聊天确实进入亲吻、爱抚等亲密情节时才插入，日常聊天一律不要用；一条语音最多插1个。\n';
+    if (ambOn) {
+        line += '  - 环境音标记：这条语音真的发生在某个场景里时，在语音内容开头插一个环境音标记，系统会在语音底下垫一层真实环境音：（雨声）（水声）（风声）（雷声）（海浪）（篝火）（壁炉）（鸟叫）（夜声）（被子）。'
+            + '只有人身处那个场景才写——在洗澡才写（水声），外面在下雨才写（雨声）；日常聊天一律不要写，不要为了效果硬塞。'
+            + '一条语音只挑最贴的一种，不要和环境音与动作音混着堆，也不要每条语音都写。\n';
+    }
+    return line;
+}
+
 function generatePrivateSystemPrompt(character, wbResult) {
     // 世界书：酒馆式引擎（关键词/范围/优先级分块）。无历史消息的调用（如商城上下文）只注入常驻条目。
     const wb = wbResult || ((typeof wbRunForChat === 'function') ? wbRunForChat(character, 'private', [], 0, { static: true }) : { jailbreak: '', high: '', medium: '', low: '', depthEntries: [] });
@@ -50,7 +63,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         }
         
         prompt += `4.语音消息: [${character.realName}的语音：语音内容]\n`;
-        prompt += `  - 语音内容里的声音效果标记：需要呼吸声时插入（轻喘）、亲吻声时插入（吻）、需要水声背景时在该段开头插入（水声）。标记只是配音提示不是文字，必须根据上下文和当前场景判断：只有聊天确实进入亲吻、爱抚、洗漱等亲密情节时才插入，日常聊天一律不要用；不要每条语音都加，一条语音最多插1个标记。\n`;
+        prompt += voiceMarkerHint(character);
         if (window.MinimaxVoice && window.MinimaxVoice.resolveEngine && window.MinimaxVoice.resolveEngine(character.id) === 'elevenlabs') {
             prompt += `  - 语音台词的呼吸感：句首句尾用“……”制造停顿和喘息，一句话中间可以断一下，每处喘息换个花样；喘息不要写成文字，不要用方括号标签。\n`;
         }
@@ -373,7 +386,7 @@ a) 普通消息: [${character.realName}的消息：{消息内容}]
 b) 双语模式下的普通消息（非双语模式请忽略此条）: [${character.realName}的消息：{外语原文}「中文翻译」]
 c) 送我的礼物: [${character.realName}送来的礼物：{礼物描述}]
 d) 语音消息: [${character.realName}的语音：{语音内容}]
-  - 语音内容里的声音效果标记：需要呼吸声时插入（轻喘）、亲吻声时插入（吻）、需要水声背景时在该段开头插入（水声）。标记只是配音提示不是文字，必须根据上下文和当前场景判断：只有聊天确实进入亲吻、爱抚、洗漱等亲密情节时才插入，日常聊天一律不要用；不要每条语音都加，一条语音最多插1个标记。
+${voiceMarkerHint(character)}
 ${photoVideoFormat}
 e) 给我的转账: [${character.realName}的转账：{金额}元；备注：{备注}]`;
 

@@ -756,7 +756,7 @@
         if (!window.MinimaxVoice) return;
         const charId = (currentChatType === 'private') ? currentChatId : ((msg && msg.senderId) || currentChatId);
         try {
-            if (window.MinimaxVoice.hasSfxMarkers && window.MinimaxVoice.hasSfxMarkers(text)) {
+            if (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(text, charId)) {
                 await window.MinimaxVoice.speakSequence(text, charId);
             } else {
                 await window.MinimaxVoice.speak(text, charId);

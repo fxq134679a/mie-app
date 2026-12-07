@@ -140,12 +140,12 @@
     }
     </style>
     <!-- CSS Split: Base & Layout -->
-    <link rel="stylesheet" href="css/base.css?v=20261206ios1">
+    <link rel="stylesheet" href="css/base.css?v=20261207glass1">
     <link rel="stylesheet" href="css/layout.css?v=20261129classmerge1">
 
     <!-- CSS Split: Core Features -->
-    <link rel="stylesheet" href="css/chat.css?v=20261206tf1">
-    <link rel="stylesheet" href="css/settings.css?v=20261204icg3">
+    <link rel="stylesheet" href="css/chat.css?v=20261207ba1">
+    <link rel="stylesheet" href="css/settings.css?v=20261207gl2">
     <link rel="stylesheet" href="css/a_mode.css?v=20261124am1">
     <link rel="stylesheet" href="css/c_mode.css?v=20261122ts2"> <!-- C 模式：purr 微信风聊天页 -->
 
@@ -418,6 +418,19 @@
                 <button class="back-btn hidden-back-btn" data-target="home-screen">‹</button>
             </div>
             <div class="action-btn-group">
+                <!-- LINE 全局美化兼容按钮：默认隐藏，仅由对应全局 CSS 显示；点击复用原有加号菜单功能 -->
+                <button type="button" class="action-btn line-chat-compat-btn" id="chat-search-entry-kkt" title="搜索" aria-label="搜索聊天记录" style="display: none;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.3" cy="10.3" r="6.1"></circle><path d="M14.8 14.8 18.8 18.8"></path></svg>
+                </button>
+                <button type="button" class="action-btn line-chat-compat-btn" id="import-btn-kkt" title="导入或设置" aria-label="导入或设置" style="display: none;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                </button>
+                <button type="button" class="action-btn line-chat-compat-btn" id="create-group-btn-kkt" title="创建群聊" aria-label="创建群聊" style="display: none;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                </button>
+                <button type="button" class="action-btn line-chat-compat-btn" id="add-chat-btn-kkt" title="添加新角色" aria-label="添加新角色" style="display: none;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
                 <!-- 右上角整合入口：液态玻璃圆形加号 → 下拉菜单 -->
                 <div class="chat-plus-wrap" id="chat-plus-wrap">
                     <button class="chat-plus-btn" id="chat-plus-btn" title="添加" aria-label="添加">
@@ -1493,6 +1506,17 @@
                         </div>
                         <div class="kkt-item-control" style="flex:1;max-width:50%;">
                             <input type="text" id="minimax-voice-model" autocomplete="off" placeholder="speech-01-turbo" value="speech-01-turbo" style="text-align:right;border:none;background:transparent;width:100%;font-size:14px;">
+                        </div>
+                    </div>
+                    <div class="kkt-item">
+                        <div class="kkt-item-content">
+                            <div class="kkt-item-title">环境音垫底</div>
+                        </div>
+                        <div class="kkt-item-control" style="flex:1;max-width:50%;display:flex;justify-content:flex-end;">
+                            <label class="kkt-toggle" style="position:relative;display:inline-block;width:50px;height:28px;">
+                                <input type="checkbox" id="minimax-amb-bed" style="opacity:0;width:0;height:0;">
+                                <span class="kkt-toggle-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#ccc;transition:.3s;border-radius:28px;"></span>
+                            </label>
                         </div>
                     </div>
                     <div class="kkt-item">
@@ -5143,7 +5167,7 @@
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261206api1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261207glass1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -5197,7 +5221,7 @@
 <script src="js/modules/vocab_book.js?v=20261109b"></script>
 <script src="js/sfx_data.js"></script> <!-- 默认音效数据（自动生成，勿手改） -->
 <script src="js/modules/binaural_voice.js?v=20261025c"></script>
-<script src="js/modules/minimax_voice.js?v=20261204mm4"></script>
+<script src="js/modules/minimax_voice.js?v=20261207gl1"></script>
 <script src="js/modules/haimian.js?v=20261121zk13"></script>
 <script src="js/modules/touch_translate.js?v=20261122ts2"></script>
 <script src="js/modules/touch_surface.js?v=20261122ts2"></script>
@@ -5213,13 +5237,14 @@
 <script src="js/modules/ios_checkbox.js?v=20261203cbskip1"></script>
 <script src="js/ui.js?v=20261205font1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261204bl3"></script>
+<script src="js/modules/chat_list.js?v=20261206line1"></script>
+<script src="js/modules/bubble_arrival.js?v=20261207ba1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
 <script src="js/modules/character_import.js?v=20261203txtchar1"></script>
-<script src="js/modules/chat_render.js?v=20261206ts2"></script>
+<script src="js/modules/chat_render.js?v=20261207amb1"></script>
 <script src="js/modules/chat_archives.js?v=20261119long1"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261126api1"></script>
     <script src="js/modules/wx_emoji.js?v=20261111a"></script>
-<script src="js/modules/chat_ai_prompt.js?v=20261127wb1"></script>
+<script src="js/modules/chat_ai_prompt.js?v=20261207amb1"></script>
 <script src="js/modules/chat_ai_call.js?v=20261127wb1"></script>
     <script src="js/lib/kitchenette-card.js?v=20261113kt1"></script>
     <script src="js/modules/kitchen.js?v=20261113kt1"></script>
@@ -5227,12 +5252,12 @@
 <script src="js/modules/chat_features.js?v=20261206cf2"></script>
 <script src="js/modules/chat_ops.js?v=20261205fav1"></script>
 <script src="js/modules/keepsake.js?v=20261205fav1"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
-<script src="js/chat.js?v=20261206ts1"></script>     <!-- 聊天核心入口 -->
+<script src="js/chat.js?v=20261207ba1"></script>     <!-- 聊天核心入口 -->
 <script src="js/group_chat.js?v=20261129tipclean1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261110a"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261115hb1"></script> <!-- 气泡库 -->
 <script src="js/contacts.js?v=20261206api1"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261205fav1"></script> <!-- 聊天室HTML注入 -->
+<script src="js/modules/chat_room_html.js?v=20261207ba1"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261201sim6"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261120cm1"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261123af1"></script> <!-- 弹弹乐：拖拽头像 -->
@@ -5241,12 +5266,12 @@
 <script src="js/modules/chat_fidget.js?v=20261123cf1"></script> <!-- 趣味互动集成（纯视觉，无提示消息） -->
 <script src="js/modules/chat_stardust.js?v=20261109f"></script> <!-- 聊天星尘：雾住的文字 -->
 <script src="js/modules/chat_fx.js?v=20261125fx1"></script> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
-<script src="js/modules/chat_settings_html.js?v=20261205sh2"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/chat_settings_html.js?v=20261207ba1"></script> <!-- 聊天设置HTML注入 -->
 <script src="js/modules/group_settings_html.js?v=20261120ap1"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261206mp1"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261117sh1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261206wh1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261205sp4"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261207ba1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/clawd_temperature.js?v=20261113b"></script> <!-- 角色专属温度（clawd 滑块） -->
 <script src="js/modules/notify.js?v=20261204bdg2"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
 <script src="js/modules/mini_phone.js?v=20261204mp24"></script> <!-- 悬浮小手机：点击直出手机框，无动画 -->
@@ -5260,7 +5285,8 @@
 
 <!-- [3. 独立功能模块 (Plugins)] -->
 <script src="js/modules/sticker.js?v=20261111zc"></script>   <!-- 表情包管理系统 -->
-<script src="js/modules/worldbook.js?v=20261203wtcat1"></script> <!-- 世界书设定集 -->
+<script src="js/modules/worldbook.js?v=20261207wbopen1"></script> <!-- 世界书设定集 -->
+<script type="module" src="js/modules/worldbook_book3d.js?v=20261207wbopen1"></script> <!-- 世界书：点卡片进入时的 3D 就地翻开 -->
 <script src="js/modules/peek.js?v=20261202pk2"></script>      <!-- 偷看手机：浏览器修复、草稿星标收藏、相册图片库、背面果冻风 -->
 <script src="js/modules/journal.js?v=20261204dp4"></script>   <!-- 回忆日记生成 -->
 <script src="js/modules/storage_html.js?v=20261205fullbak1"></script> <!-- 存储空间HTML注入 -->
@@ -5272,7 +5298,7 @@
 <script src="js/modules/chat_list_bg.js?v=20261123gc1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261114fb1"></script> <!-- Friends 联系人页背景设置 -->
 <script src="js/modules/char_profile.js?v=20261206api1"></script> <!-- 角色档案自动生成 -->
-<script src="js/modules/search.js"></script> <!-- 聊天记录搜索模块 -->
+<script src="js/modules/search.js?v=20261206line1"></script> <!-- 聊天记录搜索模块 -->
 <script src="js/modules/battery_interaction.js?v=20261127wb1"></script> <!-- 电量交互模块 -->
 <script src="js/modules/gallery.js"></script> <!-- 角色相册管理模块 -->
 <script src="js/modules/shop.js?v=20261206sh1"></script>    <!-- 商城模块 -->
@@ -5366,7 +5392,13 @@
 <!-- <script src="js/modules/reader_analyzer.js"></script> -->
 <!-- <script src="js/modules/reader_skill_forge.js"></script> -->
 <!-- <script src="js/modules/reader_view.js"></script> -->
-<script src="js/modules/x_bridge.js?v=20261206xd1"></script> <!-- X社交适配桥：为pp.js提供chats/apiConfig接口 -->
+<script src="js/modules/x_bridge.js?v=20261207set1"></script> <!-- X社交适配桥：为pp.js提供chats/apiConfig接口 -->
+<script src="js/modules/x_timelines.js?v=20261207tl4"></script> <!-- X社交 APP：自定义「时间线」分类（置顶标签 + 世界观生成） -->
+<script src="js/modules/x_following.js?v=20261207fol4"></script> <!-- X社交 APP：侧边栏「关注的人」（绑定角色名单 / X主页 / 编辑X资料） -->
+<script src="js/modules/x_presets.js?v=20261207pre1"></script> <!-- X社交 APP：设置页「预设管理」保存/管理/应用 -->
+<script src="js/modules/x_render_fix.js?v=20261207ios4"></script> <!-- X社交 APP：iOS 兜底（开关蓝色、var(--x-accent) 字面色、弹窗盖住头像、弹窗按钮事件里的 var 写法） -->
+<script src="js/modules/x_search_ui.js?v=20261207srch2"></script> <!-- X社交 APP：搜索页紧凑布局 + 标签选中白横线 -->
+<script src="js/modules/x_tweet_detail.js?v=20261207dtl2"></script> <!-- X社交 APP：帖子详情页全屏（隐藏首页顶栏、返回图标、输入框抬到底栏上、评论线程线） -->
 <script src="js/modules/pp.js" defer></script> <!-- X社交模块（吃了羊老师的软件，本地化副本） -->
 
 <!-- [4. 程序入口] -->
@@ -5375,8 +5407,8 @@
 <script src="pet/clawd-pool.js"></script> <!-- 捉宠：职业四帧 ClawdPool（蟹蟹日历同人） -->
 <script src="pet/operit/pixel.js"></script> <!-- 捉宠：operit-clawd 像素雪碧图 -->
 <script src="js/modules/a_maple.js?v=20261120mc3"></script> <!-- A 模式：枫枝螃蟹（组件在 js/lib/maple-crab） -->
-<script src="js/modules/a_mode.js?v=20261129tipclean1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
-<script src="js/modules/c_mode.js?v=20261204cm2"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261207amb1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/c_mode.js?v=20261207amb1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261109b"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/a_petx.js?v=20261129tipclean1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261127il1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->

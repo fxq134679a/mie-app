@@ -2799,6 +2799,233 @@ input:checked + .kkt-slider:before {
 
 
 /* ============================================================
+   MiniMax 语音弹窗（音效管理 / 角色语音设置）· iOS 液态玻璃
+   纯白底 + 纯黑字，不出现其他颜色
+   ============================================================ */
+#minimax-sfx-modal, #minimax-char-voice-modal {
+    background: rgba(0, 0, 0, .26) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+}
+#minimax-sfx-modal .mmv-window, #minimax-char-voice-modal .mmv-window {
+    width: min(520px, 92vw);
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: 18px 18px 16px !important;
+    border-radius: 22px !important;
+    color: #000 !important;
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .98) 0%,
+        rgba(255, 255, 255, .9) 100%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    border: 1px solid rgba(255, 255, 255, .95) !important;
+    box-shadow:
+        0 18px 48px rgba(33, 28, 32, .14),
+        inset 0 1.5px 1px rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .55) !important;
+}
+#minimax-char-voice-modal .mmv-window { width: min(540px, 92vw); }
+#minimax-sfx-modal .mmv-head, #minimax-char-voice-modal .mmv-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex: 0 0 auto;
+}
+#minimax-sfx-modal .mmv-head h3, #minimax-char-voice-modal .mmv-head h3 {
+    margin: 0;
+    color: #000 !important;
+    font-size: 16px;
+    font-weight: 600;
+}
+#minimax-sfx-modal .mmv-x, #minimax-char-voice-modal .mmv-x {
+    width: 30px;
+    height: 30px;
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .9) 0%,
+        rgba(255, 255, 255, .64) 100%);
+    box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, .95),
+        0 3px 10px rgba(33, 28, 32, .07);
+    color: #000 !important;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+#minimax-sfx-modal .mmv-body, #minimax-char-voice-modal .mmv-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin-top: 12px;
+}
+#minimax-sfx-modal .mmv-actions, #minimax-char-voice-modal .mmv-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+    flex: 0 0 auto;
+}
+/* 通用玻璃控件：按钮、行、标签都只有白与黑 */
+#minimax-sfx-modal .mmv-btn, #minimax-char-voice-modal .mmv-btn,
+#minimax-sfx-modal label.mmv-btn, #minimax-char-voice-modal label.mmv-btn {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .92) 0%,
+        rgba(255, 255, 255, .66) 100%);
+    box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, .9),
+        0 2px 7px rgba(33, 28, 32, .06);
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    font-size: 13px;
+    cursor: pointer;
+}
+#minimax-sfx-modal .mmv-btn-primary, #minimax-char-voice-modal .mmv-btn-primary {
+    font-weight: 600;
+}
+#minimax-sfx-modal .mmv-btn:active, #minimax-char-voice-modal .mmv-btn:active {
+    opacity: .72;
+}
+#minimax-sfx-modal .mmv-btn:disabled, #minimax-char-voice-modal .mmv-btn:disabled {
+    opacity: .5;
+    cursor: default;
+}
+#minimax-sfx-modal .mmv-sec { margin-bottom: 16px; }
+#minimax-sfx-modal .mmv-sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+}
+#minimax-sfx-modal .mmv-sec-title { font-size: 13px; font-weight: 600; color: #000 !important; }
+#minimax-sfx-modal .mmv-sec-count { font-size: 11px; color: rgba(0, 0, 0, .5); }
+#minimax-sfx-modal .mmv-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .86) 0%,
+        rgba(255, 255, 255, .56) 100%);
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .9);
+}
+#minimax-sfx-modal .mmv-row-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: #000 !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#minimax-sfx-modal .mmv-row-label b { font-weight: 600; }
+#minimax-sfx-modal .mmv-mini {
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 4px 13px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: rgba(255, 255, 255, .9);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9);
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    font-size: 12px;
+    cursor: pointer;
+}
+#minimax-sfx-modal .mmv-mini:active { opacity: .72; }
+#minimax-sfx-modal .mmv-empty {
+    font-size: 12px;
+    color: rgba(0, 0, 0, .5);
+    padding: 2px 0 8px;
+}
+#minimax-sfx-modal .mmv-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+#minimax-sfx-modal label.mmv-btn, #minimax-sfx-modal .mmv-tools .mmv-btn { padding: 7px 16px; font-size: 12px; border-radius: 14px; }
+/* 角色语音设置的每行 */
+#minimax-char-voice-modal .mmv-cv-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, .85);
+}
+#minimax-char-voice-modal .mmv-cv-row:last-child { border-bottom: none; }
+#minimax-char-voice-modal .mmv-cv-avatar {
+    position: relative;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .95);
+    box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, .9),
+        0 2px 7px rgba(33, 28, 32, .1);
+}
+#minimax-char-voice-modal .mmv-cv-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+#minimax-char-voice-modal .mmv-cv-main { flex: 1; min-width: 0; }
+#minimax-char-voice-modal .mmv-cv-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #000 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 5px;
+}
+#minimax-char-voice-modal .mmv-cv-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .92) 0%,
+        rgba(255, 255, 255, .66) 100%);
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .9);
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    font-size: 12px;
+}
+#minimax-char-voice-modal .mmv-cv-input::placeholder { color: rgba(0, 0, 0, .5); }
+#minimax-char-voice-modal select.mmv-cv-input option { color: #000 !important; background: #fff !important; }
+#minimax-char-voice-modal select.mmv-cv-select {
+    flex: 0 0 auto;
+    width: 104px;
+    padding: 6px 2px;
+    font-size: 11px;
+}
+
+
+/* ============================================================
    「自定义图标」全屏页 · iOS 液态玻璃（2026-12-03）
    纯白底 + 纯黑字，除书本/图标本身外不允许出现其他颜色
    ============================================================ */

@@ -171,7 +171,7 @@
             const t = m[1].trim();
             return {
                 who: msg.role === 'user' ? 'me' : 'ai', text: '',
-                voice: { duration: calculateVoiceDuration(t), transcript: t }
+                voice: { duration: calculateVoiceDuration(window.MinimaxVoice ? window.MinimaxVoice.stripMarkers(t) : t), transcript: t }
             };
         }
         // 表情包：消息自带 stickerData（B 的 sendSticker 会带），否则按名字解析 myStickers
@@ -956,8 +956,8 @@
         const charId = currentChatType === 'private' ? chat.id : (msg.senderId || null);
         (async () => {
             try {
-                const audio = (window.MinimaxVoice.hasSfxMarkers && window.MinimaxVoice.hasSfxMarkers(v.transcript))
-                    ? await window.MinimaxVoice.speakSequence(v.transcript, charId)
+                const audio = (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(v.transcript, charId, msg.voiceBed))
+                    ? await window.MinimaxVoice.speakSequence(v.transcript, charId, null, msg.voiceBed)
                     : await window.MinimaxVoice.speak(v.transcript, charId);
                 if (!audio) { el.classList.remove('playing'); return; }
                 ['ended', 'error', 'pause'].forEach(ev =>

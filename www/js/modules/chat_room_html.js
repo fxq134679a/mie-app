@@ -48,6 +48,11 @@ const chatRoomHtml = `
         <main class="content">
             <div class="message-area" id="message-area"></div>
             <div class="typing-indicator" id="typing-indicator"></div>
+            <!-- 上翻历史时浮出：点一下跳到第一条新消息（角色「专属→上翻历史时显示未读」开启） -->
+            <button type="button" id="jump-latest-btn" aria-label="回到最新">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                <span class="unseen-count"></span>
+            </button>
         </main>
         
         <!-- 角色状态栏覆盖层 -->

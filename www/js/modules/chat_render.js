@@ -1092,7 +1092,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             bubbleElement.style.backgroundColor = bubbleTheme.bg;
             bubbleElement.style.color = bubbleTheme.text;
         }
-        const voiceTextClean = voiceMatch[1].replace(/（(?:轻喘|吻|水声)）/g, '').trim();
+        const voiceTextClean = window.MinimaxVoice ? window.MinimaxVoice.stripMarkers(voiceMatch[1]) : String(voiceMatch[1]).trim();
         const durLabel = rawVoice ? (message.voiceAudio.duration + '"') : calculateVoiceDuration(voiceTextClean) + '"';
         bubbleElement.innerHTML = `<svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg><span class="duration">${durLabel}</span>`;
         // 点击语音气泡播放
@@ -1145,10 +1145,17 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             try {
                 const voiceText = voiceMatch[1].trim();
                 let audio;
-                if (window.MinimaxVoice.hasSfxMarkers && window.MinimaxVoice.hasSfxMarkers(voiceText)) {
-                    audio = await window.MinimaxVoice.speakSequence(voiceText, charId);
+                const plan = window.MinimaxVoice.planVoice ? window.MinimaxVoice.planVoice(voiceText, charId, message.voiceBed) : { bed: null, hasShot: false };
+                if (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(voiceText, charId, message.voiceBed)) {
+                    audio = await window.MinimaxVoice.speakSequence(voiceText, charId, null, message.voiceBed);
+                    // 记下这条语音垫了什么，下次点开还是同一层，不会一次有一次没有
+                    if (message.voiceBed === undefined) {
+                        message.voiceBed = window.MinimaxVoice.bedForStore(plan.bed);
+                        if (typeof saveData === 'function') { try { saveData(); } catch (e) {} }
+                    }
                 } else if (message.genVoiceAudio && message.genVoiceAudio.data) {
                     // 已生成过：直接播放固化在消息上的音频，不再重新生成
+                    // 走到这里说明这条没有要垫的环境音（有的话上面 needsSequence 就拦下了）
                     window.MinimaxVoice.stop();
                     audio = new Audio(message.genVoiceAudio.data);
                     audio.play().catch(() => {});
@@ -2022,17 +2029,32 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     shouldShowTimestamp = true;
                 }
 
+                const sharedArrival = !!(window.BubbleArrival && BubbleArrival.isEnabled(character));
+                const unseenOn = !!(window.UnseenBelow && UnseenBelow.isEnabled(character));
+                const stayInHistory = unseenOn && !UnseenBelow.isPinned(messageArea);
+                const beforeArrival = sharedArrival ? BubbleArrival.capture(messageArea) : null;
+                const arriving = [];
+
                 if (shouldShowTimestamp) {
                     const timeDivider = document.createElement('div');
                     timeDivider.className = 'message-wrapper system-notification time-divider';
                     const timeText = formatTimeDivider(message.timestamp);
                     timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: 12px; padding: 2px 8px;">${timeText}</div>`;
                     messageArea.appendChild(timeDivider);
+                    arriving.push(timeDivider);
                 }
 
                 messageArea.appendChild(bubbleElement);
-                animateMessageIn(bubbleElement);
-                messageArea.scrollTop = messageArea.scrollHeight;
+                arriving.push(bubbleElement);
+                if (sharedArrival && !stayInHistory) {
+                    BubbleArrival.pinToBottom(messageArea);
+                    BubbleArrival.run(messageArea, beforeArrival, arriving, el => BubbleArrival.sideOf(el));
+                } else if (stayInHistory) {
+                    UnseenBelow.onMessageAppended(bubbleElement);
+                } else {
+                    animateMessageIn(bubbleElement);
+                    messageArea.scrollTop = messageArea.scrollHeight;
+                }
             }
         }
     } else { 
@@ -2114,17 +2136,32 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 shouldShowTimestamp = true;
             }
 
+            const sharedArrival = !!(window.BubbleArrival && BubbleArrival.isEnabled(group));
+            const unseenOn = !!(window.UnseenBelow && UnseenBelow.isEnabled(group));
+            const stayInHistory = unseenOn && !UnseenBelow.isPinned(messageArea);
+            const beforeArrival = sharedArrival ? BubbleArrival.capture(messageArea) : null;
+            const arriving = [];
+
             if (shouldShowTimestamp) {
                 const timeDivider = document.createElement('div');
                 timeDivider.className = 'message-wrapper system-notification time-divider';
                 const timeText = formatTimeDivider(message.timestamp);
                 timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: 12px; padding: 2px 8px;">${timeText}</div>`;
                 messageArea.appendChild(timeDivider);
+                arriving.push(timeDivider);
             }
 
             messageArea.appendChild(bubbleElement);
-            animateMessageIn(bubbleElement);
-            messageArea.scrollTop = messageArea.scrollHeight;
+            arriving.push(bubbleElement);
+            if (sharedArrival && !stayInHistory) {
+                BubbleArrival.pinToBottom(messageArea);
+                BubbleArrival.run(messageArea, beforeArrival, arriving, el => BubbleArrival.sideOf(el));
+            } else if (stayInHistory) {
+                UnseenBelow.onMessageAppended(bubbleElement);
+            } else {
+                animateMessageIn(bubbleElement);
+                messageArea.scrollTop = messageArea.scrollHeight;
+            }
         }
     }
 }
