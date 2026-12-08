@@ -105,14 +105,15 @@
     <!-- 关键库保持同步：Dexie 被 db.js 顶层引用，DOMPurify/ crypto-js 被多处立即使用 -->
     <!-- 本地优先，CDN 兜底：关键库断网/CDN 抽风时应用照样能起 -->
     <script src="libs/dexie.min.js"></script>
-    <script>window.Dexie || document.write('<script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"><\/script>');</script>
+    <script>window.Dexie || document.write('<script src="libs/dexie.min.js"><\/script>');</script>
     <script src="libs/purify.min.js"></script>
-    <script>window.DOMPurify || document.write('<script src="https://cdn.jsdelivr.net/npm/dompurify@2.3.8/dist/purify.min.js"><\/script>');</script>
+    <script>window.DOMPurify || document.write('<script src="libs/purify.min.js"><\/script>');</script>
     <!-- 4 个非关键 CDN 移到 body 末尾 defer 加载：echarts/html2canvas/mammoth/sortablejs -->
     <!-- Google Fonts 非阻塞：media=print 先让浏览器不阻塞渲染，onload 后切换为 all -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="manifest" href="manifest.json">
     <style>
     /* 开屏动画：Mist 擦雾水波（资源在 mist-splash/） */
@@ -140,14 +141,15 @@
     }
     </style>
     <!-- CSS Split: Base & Layout -->
-    <link rel="stylesheet" href="css/base.css?v=20261204me2">
+    <link rel="stylesheet" href="css/base.css?v=20261208afm6">
     <link rel="stylesheet" href="css/layout.css?v=20261129classmerge1">
 
     <!-- CSS Split: Core Features -->
-    <link rel="stylesheet" href="css/chat.css?v=20261203fix1">
-    <link rel="stylesheet" href="css/settings.css?v=20261204icg3">
-    <link rel="stylesheet" href="css/a_mode.css?v=20261124am1">
-    <link rel="stylesheet" href="css/c_mode.css?v=20261122ts2"> <!-- C 模式：purr 微信风聊天页 -->
+    <link rel="stylesheet" href="css/chat.css?v=20261207ba1">
+    <link rel="stylesheet" href="css/settings.css?v=20261209lgs7">
+    <link rel="stylesheet" href="css/a_mode.css?v=20261209lgs7">
+    <link rel="stylesheet" href="css/c_mode.css?v=20261208ps1"> <!-- C 模式：purr 微信风聊天页 -->
+    <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261208ps1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
     <!-- CSS Split: Modules -->
     <link rel="stylesheet" href="css/modules/peek.css?v=20261202pk2">
@@ -164,12 +166,12 @@
     <link rel="stylesheet" href="css/modules/monitor.css">
     <link rel="stylesheet" href="css/modules/tutorial.css">
     <link rel="stylesheet" href="css/modules/knowledge.css?v=20261025c">
-    <link rel="stylesheet" href="css/modules/shop.css?v=20261117sh1">
+    <link rel="stylesheet" href="css/modules/shop.css?v=20261204sh2">
     <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261130presets1">
     <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261201sim7">
     <link rel="stylesheet" href="css/modules/chat_feature_switches.css?v=20261117blk1">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="css/modules/wallet.css?v=20261112w6">
+    <link rel="stylesheet" href="css/modules/wallet.css?v=20261206w1">
     <link rel="stylesheet" href="css/modules/lianhuan_home.css?v=20261112lh1">
     <link rel="stylesheet" href="css/modules/widget_market.css?v=20261203mono5">
     <link rel="stylesheet" href="css/modules/cot_settings.css">
@@ -179,7 +181,9 @@
     <link rel="stylesheet" href="css/modules/chat_stickers.css?v=20261117tr1">
     <link rel="stylesheet" href="css/modules/chat_stardust.css?v=20261026a">
     <link rel="stylesheet" href="css/modules/chat_fx.css?v=20261125fx2">
-    <link rel="stylesheet" href="css/modules/sketchbook_settings.css?v=20261108d">
+    <link rel="stylesheet" href="css/modules/sketchbook_settings.css?v=20261208kkt1">
+    <link rel="stylesheet" href="css/modules/liquidglass_settings.css?v=20261209lgstyle1">
+    <link rel="stylesheet" href="css/modules/liquidglass_range.css?v=20261209rng1">
     <link rel="stylesheet" href="css/modules/storage.css?v=20261112d">
     <link rel="stylesheet" href="css/workshop.css">
     <link rel="stylesheet" href="css/modules/console.css?v=20261109b">
@@ -206,13 +210,14 @@
     <link rel="stylesheet" href="css/modules/crumple_paper.css?v=20261120cp1">
     <link rel="stylesheet" href="css/modules/chat_note.css?v=20261110a">
     <link rel="stylesheet" href="css/modules/chat_toy.css?v=20261111b">
-    <link rel="stylesheet" href="css/modules/pov_snap.css?v=20261110b">
+    <link rel="stylesheet" href="css/modules/pov_snap.css?v=20261209cap1">
     <link rel="stylesheet" href="css/modules/maple-crab.css?v=20261111a">
     <link rel="stylesheet" href="css/modules/a_maple.css?v=20261120mc3">
-    <link rel="stylesheet" href="css/modules/keepsake.css?v=20261205fav1">
+    <link rel="stylesheet" href="css/modules/keepsake.css?v=20261209lgp2">
+    <link rel="stylesheet" href="css/modules/lg_pop.css?v=20261209lgp2">
     
     <!-- Other Styles -->
-    <link rel="stylesheet" href="contacts.css?v=20261203fix1">
+    <link rel="stylesheet" href="contacts.css?v=20261209paper6">
     <link rel="stylesheet" href="more_menu.css?v=20261123sf1">
     <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261203snd1">
     <!-- 预览验证用：uwu Bubble 全局主题（验证完可删这一行） -->
@@ -220,7 +225,7 @@
     <!-- <link rel="stylesheet" href="style.css"> (Deprecated) -->
 
     <script src="libs/crypto-js.min.js"></script>
-    <script>window.CryptoJS || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"><\/script>');</script>
+    <script>window.CryptoJS || document.write('<script src="libs/crypto-js.min.js"><\/script>');</script>
 </head>
 
 <body>
@@ -329,7 +334,7 @@
         frame.title = '开屏动画';
         frame.scrolling = 'no';
         frame.tabIndex = -1;
-        frame.src = 'mist-splash/index.html';
+        frame.src = 'mist-splash/index.html?v=7';
 
         overlay.appendChild(frame);
         document.body.appendChild(overlay);
@@ -338,11 +343,26 @@
 
         frame.addEventListener('load', function () {
             try {
+                var doc = frame.contentDocument;
+                // 开屏资源没部署上时 iframe 会是空白/整站 HTML —— 直接跳过动画，避免一片蓝屏
+                var ok = !!(doc && doc.getElementById('mist-living-water'));
+                if (current) current.loadOk = ok;
+                if (!ok) { dismiss(true); return; }
                 var a = getSafeArea();
                 a.type = 'mie-mist-insets';
                 frame.contentWindow.postMessage(a, '*');
-            } catch (e) { /* ignore */ }
+            } catch (e) {
+                if (current) current.loadOk = false;
+                dismiss(true);
+            }
         });
+
+        frame.addEventListener('error', function () { dismiss(true); });
+
+        // 兜底：4 秒内开屏没真正加载出来，跳过动画
+        setTimeout(function () {
+            if (current && current.frame === frame && !current.loadOk && !current.leaving) dismiss(true);
+        }, 4000);
 
         if (!cfg.stayUntilEnter) {
             current.timer = setTimeout(dismiss, cfg.durationMs);
@@ -418,6 +438,19 @@
                 <button class="back-btn hidden-back-btn" data-target="home-screen">‹</button>
             </div>
             <div class="action-btn-group">
+                <!-- LINE 全局美化兼容按钮：默认隐藏，仅由对应全局 CSS 显示；点击复用原有加号菜单功能 -->
+                <button type="button" class="action-btn line-chat-compat-btn" id="chat-search-entry-kkt" title="搜索" aria-label="搜索聊天记录" style="display: none;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.3" cy="10.3" r="6.1"></circle><path d="M14.8 14.8 18.8 18.8"></path></svg>
+                </button>
+                <button type="button" class="action-btn line-chat-compat-btn" id="import-btn-kkt" title="导入或设置" aria-label="导入或设置" style="display: none;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                </button>
+                <button type="button" class="action-btn line-chat-compat-btn" id="create-group-btn-kkt" title="创建群聊" aria-label="创建群聊" style="display: none;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                </button>
+                <button type="button" class="action-btn line-chat-compat-btn" id="add-chat-btn-kkt" title="添加新角色" aria-label="添加新角色" style="display: none;">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
                 <!-- 右上角整合入口：液态玻璃圆形加号 → 下拉菜单 -->
                 <div class="chat-plus-wrap" id="chat-plus-wrap">
                     <button class="chat-plus-btn" id="chat-plus-btn" title="添加" aria-label="添加">
@@ -452,38 +485,44 @@
     </div>
     <div id="contacts-screen" class="screen">
         <main class="content">
-            <!-- Friends Swipe Card Section（Tinder 风格） -->
+            <!-- Friends · 白纸方案（人像书架 Portrait Shelf） -->
             <div class="friends-section">
-                <!-- 左上角 FRIENDS 标题 -->
-                <div class="friends-page-title" data-target="home-screen" role="button" tabindex="0" aria-label="返回主屏幕">Friends</div>
-
-                <!-- 右上角两个图标：搜索 / 新建 -->
-                <div class="friends-top-actions">
-                    <button type="button" class="friends-top-btn" id="contacts-search-btn" title="搜索好友" aria-label="搜索好友">
-                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"></circle><line x1="21" y1="21" x2="16.2" y2="16.2"></line></svg>
-                    </button>
-                    <button type="button" class="friends-top-btn" id="contacts-new-btn" title="新建好友" aria-label="新建好友">
-                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M8 11.5h8M8 15h5"></path><path d="M16.2 2.6l2.2 2.2-1.6 1.6-2.2-2.2z" fill="currentColor" stroke="none"></path></svg>
-                    </button>
-                </div>
-
-                <!-- 我的资料分组 -->
-                <div class="friends-my-profile" id="friends-my-profile">
-                    <div class="friends-group-title">我的资料</div>
-                    <div class="friends-my-profile-row" id="friends-my-profile-row" role="button" tabindex="0" aria-label="打开我的档案">
-                        <img id="contacts-my-avatar" class="friends-my-avatar" src="https://i.postimg.cc/GtbTnxhP/o-o-1.jpg" alt="我的头像">
-                        <span id="contacts-my-name" class="friends-my-name">User Name</span>
+                <!-- 标题 + 右上角图标（同一行、同一基线） -->
+                <div class="fv2-head">
+                    <div class="friends-page-title" data-target="home-screen" role="button" tabindex="0" aria-label="返回主屏幕">Friends</div>
+                    <div class="friends-top-actions">
+                        <button type="button" class="friends-top-btn" id="contacts-search-btn" title="搜索好友" aria-label="搜索好友">
+                            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"></circle><line x1="21" y1="21" x2="16.2" y2="16.2"></line></svg>
+                        </button>
+                        <button type="button" class="friends-top-btn" id="contacts-new-btn" title="编辑好友档案" aria-label="编辑好友档案">
+                            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M8 11.5h8M8 15h5"></path><path d="M16.2 2.6l2.2 2.2-1.6 1.6-2.2-2.2z" fill="currentColor" stroke="none"></path></svg>
+                        </button>
                     </div>
                 </div>
 
-                <!-- 分割线 -->
+                <!-- 人像书架：大图 + 名字 + 状态，点击弹出档案 -->
+                <div class="friends-recent-row fv2-shelf" id="friends-recent-row"></div>
+
+                <!-- 分组标题 -->
+                <div class="fv2-sec-head">
+                    <span class="fv2-sec-title">Recent</span>
+                    <span class="fv2-sec-meta">按最近联系排序</span>
+                </div>
                 <div class="friends-divider" id="friends-divider"></div>
 
-                <!-- 推荐好友标题 + 列表 -->
-                <div class="friends-group-title friends-recommend-title">推荐好友 <span id="friends-recommend-count">0</span></div>
-                <ul id="friends-list" class="friends-list" aria-label="推荐好友列表"></ul>
+                <!-- 最近联系人列表：小头像 + 名字 + 状态 + 时间 -->
+                <ul id="friends-list" class="friends-list" aria-label="角色列表"></ul>
 
-                <!-- 旧版卡片堆：保留 DOM / JS，仅隐藏，方便回退 -->
+                <!-- 收尾引言 + 全部角色 -->
+                <div class="fv2-quote">“有些人不必每天说话，也一直在。”</div>
+                <button type="button" class="fv2-more" id="friends-more-btn">展开</button>
+
+                <!-- 旧版结构：保留 DOM/JS，仅隐藏，方便回退 -->
+                <div class="friends-banner" id="friends-banner" role="button" tabindex="0" aria-label="更换横幅图片">
+                    <img class="friends-banner-img" id="friends-banner-img" src="" alt="">
+                    <div class="friends-banner-hint" id="friends-banner-hint">点击更换图片</div>
+                </div>
+                <input type="file" id="friends-banner-input" accept="image/*" style="display:none;">
                 <div class="friends-avatar-row" id="friends-avatar-row"></div>
                 <div class="friend-swipe-stage" id="friend-swipe-stage">
                     <div class="friend-swipe-stack" id="contacts-list" aria-label="好友卡片列表"></div>
@@ -1079,9 +1118,10 @@
             <button class="back-btn" data-target="home-screen">‹</button>
             <div class="title-container"><h1 class="title">设置</h1></div>
             <div style="display:flex;align-items:center;gap:8px;margin-right:8px;">
-                <button type="submit" form="api-form" class="btn btn-primary" id="save-btn" style="width:auto;padding:8px 20px;border-radius:20px;">
-                    <span class="btn-text">保存</span>
-                    <div class="spinner"></div>
+                <button type="submit" form="api-form" class="lgb-glass-button" id="save-btn">
+                    <canvas aria-hidden="true" data-glass-canvas style="position:absolute;z-index:-1;pointer-events:none;width:0;height:0"></canvas>
+                    <span class="lgb-label">保存</span>
+                    <span class="spinner"></span>
                 </button>
             </div>
         </header>
@@ -1182,11 +1222,24 @@
                             </div>
                         </div>
                         <div id="vision-model-expand" style="overflow:hidden;max-height:0;opacity:0;transition:max-height .32s cubic-bezier(.4,0,.2,1),opacity .25s ease;margin:0 10px;"></div>
+                        <div class="kkt-item" id="asr-model-btn" style="cursor: pointer;">
+                            <div class="kkt-item-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                            </div>
+                            <div class="kkt-item-content">
+                                <div class="kkt-item-title">语音识别模型</div>
+                            </div>
+                            <div class="kkt-item-control">
+                                <div id="asr-model-label" style="font-size:14px; color:#888; max-width:180px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">不使用</div>
+                                <span class="kkt-arrow" id="asr-model-arrow">›</span>
+                            </div>
+                        </div>
+                        <div id="asr-model-expand" style="overflow:hidden;max-height:0;opacity:0;transition:max-height .32s cubic-bezier(.4,0,.2,1),opacity .25s ease;margin:0 10px;"></div>
                         </div>
                     </div>
 
                     <div class="kkt-group" style="margin-top: 16px;">
-                        <div class="kkt-item">
+                        <div class="kkt-item" id="secondary-api-toggle-row" style="cursor:pointer;user-select:none;-webkit-user-select:none;">
                             <div class="kkt-item-content">
                                 <div class="kkt-item-title">启用副 API</div>
                             </div>
@@ -1196,13 +1249,14 @@
                                     <span class="kkt-slider"></span>
                                 </label>
                             </div>
+                            <span class="kkt-collapse-arrow" id="secondary-api-collapse-arrow" style="margin-left:12px;font-size:20px;line-height:1;color:#999;transform:rotate(90deg);transition:transform 0.25s;flex-shrink:0;">›</span>
                         </div>
                         <div id="secondary-api-panel">
                             <div class="kkt-item">
                                 <div class="kkt-item-content"><div class="kkt-item-title">预设</div></div>
-                                <div class="kkt-item-control" style="display:flex;gap:8px;max-width:62%;">
-                                    <select id="secondary-api-preset-select" style="min-width:0;max-width:150px;border:none;background:transparent;font-size:14px;text-align:right;direction:rtl;appearance:none;padding-right:4px;"><option value="">— 选择预设 —</option></select>
-                                    <button type="button" id="secondary-apply-preset-btn" class="btn btn-secondary" style="width:auto;padding:4px 9px;font-size:12px;white-space:nowrap;">应用</button>
+                                <div class="kkt-item-control" style="display:flex;align-items:center;gap:8px;max-width:62%;">
+                                    <select id="secondary-api-preset-select" style="min-width:0;max-width:150px;height:32px;box-sizing:border-box;border:none;background:transparent;font-size:14px;text-align:right;direction:rtl;appearance:none;-webkit-appearance:none;padding-right:4px;"><option value="">— 选择预设 —</option></select>
+                                    <button type="button" id="secondary-apply-preset-btn" class="btn btn-secondary" style="width:auto;height:32px;box-sizing:border-box;padding:0 12px;font-size:12px;white-space:nowrap;">应用</button>
                                 </div>
                             </div>
                             <div class="kkt-item">
@@ -1232,15 +1286,16 @@
                             </div>
                             <div class="kkt-item">
                                 <div class="kkt-item-content"><div class="kkt-item-title">API 模型</div></div>
-                                <div class="kkt-item-control" style="display:flex;gap:8px;max-width:60%;">
-                                    <select id="secondary-api-model" style="min-width:0;max-width:180px;border:none;background:transparent;font-size:14px;"><option value="">请先拉取模型</option></select>
-                                    <button type="button" id="secondary-fetch-models-btn" class="btn btn-secondary" style="width:auto;padding:4px 9px;font-size:12px;white-space:nowrap;">拉取</button>
+                                <div class="kkt-item-control" style="display:flex;align-items:center;gap:8px;max-width:60%;">
+                                    <select id="secondary-api-model" style="min-width:0;max-width:180px;height:32px;box-sizing:border-box;border:none;background:transparent;font-size:14px;"><option value="">请先拉取模型</option></select>
+                                    <button type="button" id="secondary-fetch-models-btn" class="btn btn-secondary" style="width:auto;height:32px;box-sizing:border-box;padding:0 12px;font-size:12px;white-space:nowrap;">拉取</button>
                                 </div>
                             </div>
                             <div class="kkt-item" style="display:block;padding-top:14px;padding-bottom:14px;">
                                 <div class="kkt-item-title" style="margin-bottom:4px;">使用副 API 的功能</div>
                                 <div style="display:flex;flex-direction:column;gap:10px;">
                                     <label><input type="checkbox" data-secondary-route="journal"> 总结</label>
+                                    <label><input type="checkbox" data-secondary-route="charProfile"> 角色档案（微信 Friends 页生成档案走副 API）</label>
                                     <div style="margin-top:2px;font-size:12px;opacity:.55;">推特 APP（勾选后相关生成走副 API）</div>
                                     <label><input type="checkbox" data-secondary-route="xDm"> 推特私信（对话详情）</label>
                                     <label><input type="checkbox" data-secondary-route="xTweets"> 推特帖子（首页/主页/发帖）</label>
@@ -1353,6 +1408,57 @@
                                     <button type="button" class="ka-mode-btn" data-ka-mode="pip">画中画（不占音频）</button>
                                 </div>
                                 <button type="button" id="ka-pip-enter" class="btn btn-secondary" style="margin-top:10px;display:none;width:auto;padding:8px 14px;border-radius:14px;">进入画中画</button>
+                            </div>
+                            <!-- 云端离线保活：页面/App 彻底关掉，Cloudflare Worker 定时调 AI 生成消息并经 Bark 推送 -->
+                            <div class="kkt-item" style="background:rgba(167,160,148,0.08); margin-top:6px;">
+                                <div class="kkt-item-content">
+                                    <div class="kkt-item-title" style="font-size:12px;color:#8a857c;">云端离线保活（关掉页面也能发）</div>
+                                </div>
+                            </div>
+                            <div class="kkt-item">
+                                <div class="kkt-item-icon">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+                                </div>
+                                <div class="kkt-item-content">
+                                    <div class="kkt-item-title">云端保活（Cloudflare Worker）</div>
+                                    <div class="kkt-item-subtitle" id="cloud-ka-status" data-state="off">未启用</div>
+                                </div>
+                                <div class="kkt-item-control">
+                                    <label class="kkt-switch">
+                                        <input type="checkbox" id="cloud-ka-switch">
+                                        <span class="kkt-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div id="cloud-ka-config" style="display:none; padding: 2px 16px 16px;">
+                                <div style="font-size: 12px; color: #999; margin-bottom: 6px;">Worker URL（按下面教程部署后填这里）：</div>
+                                <div style="display: flex; gap: 6px; align-items: center;">
+                                    <input type="text" id="cloud-ka-url" autocomplete="off" spellcheck="false" placeholder="https://mie-keepalive.你的名字.workers.dev" style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: 13px;">
+                                    <button type="button" id="cloud-ka-connect" style="padding: 8px 14px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; color: #1a1a1a; font-size: 12px; cursor: pointer; white-space: nowrap;">连接并同步</button>
+                                </div>
+                                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">
+                                    <button type="button" id="cloud-ka-tutorial" style="padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; color: #1a1a1a; font-size: 12px; cursor: pointer;">📖 部署教程</button>
+                                    <button type="button" id="cloud-ka-copy" style="padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; color: #1a1a1a; font-size: 12px; cursor: pointer;">📋 复制云端代码</button>
+                                    <button type="button" id="cloud-ka-test" style="padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; color: #1a1a1a; font-size: 12px; cursor: pointer;">🔔 10秒离线测试</button>
+                                    <button type="button" id="cloud-ka-clear" style="padding: 8px 12px; border-radius: 10px; border: 1px solid #e8c9c5; background: #fff; color: #c0504d; font-size: 12px; cursor: pointer;">🧹 清空云端缓存</button>
+                                </div>
+                                <div style="margin-top:12px; border-top:1px dashed #e5e5e5; padding-top:10px; display:flex; align-items:center; justify-content:space-between;">
+                                    <div>
+                                        <div style="font-size: 12.5px; color: #1a1a1a; font-weight: 600;">免打扰时段</div>
+                                        <div style="font-size: 11px; color: #999;">该时段内云端不触发主动消息</div>
+                                    </div>
+                                    <label class="kkt-switch" style="flex-shrink:0;">
+                                        <input type="checkbox" id="cloud-ka-dnd">
+                                        <span class="kkt-slider"></span>
+                                    </label>
+                                </div>
+                                <div id="cloud-ka-dnd-wrap" style="display:flex; gap:8px; margin-top:8px;">
+                                    <input type="time" id="cloud-ka-dnd-start" style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: 13px; text-align:center;">
+                                    <input type="time" id="cloud-ka-dnd-end" style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: 13px; text-align:center;">
+                                </div>
+                                <div style="font-size: 11px; color: #999; margin-top: 10px; line-height: 1.6;">
+                                    说明：推送走「后台消息通知」里的 Bark Key（App 彻底关掉也能弹）；云端只跑开启了「自动回复」（定时主动消息）的角色，间隔用各自设置；角色快照和 API Key 会存到你自己的 Cloudflare KV 里。云端生成的消息会暂存在云端信箱，下次打开 App 自动拉回聊天记录。
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1478,6 +1584,17 @@
                         </div>
                         <div class="kkt-item-control" style="flex:1;max-width:50%;">
                             <input type="text" id="minimax-voice-model" autocomplete="off" placeholder="speech-01-turbo" value="speech-01-turbo" style="text-align:right;border:none;background:transparent;width:100%;font-size:14px;">
+                        </div>
+                    </div>
+                    <div class="kkt-item">
+                        <div class="kkt-item-content">
+                            <div class="kkt-item-title">环境音垫底</div>
+                        </div>
+                        <div class="kkt-item-control" style="flex:1;max-width:50%;display:flex;justify-content:flex-end;">
+                            <label class="kkt-toggle" style="position:relative;display:inline-block;width:50px;height:28px;">
+                                <input type="checkbox" id="minimax-amb-bed" style="opacity:0;width:0;height:0;">
+                                <span class="kkt-toggle-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#ccc;transition:.3s;border-radius:28px;"></span>
+                            </label>
                         </div>
                     </div>
                     <div class="kkt-item">
@@ -2482,12 +2599,14 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
             <div class="ks-brand"><h1>封存</h1><span class="ks-mono" id="ks-count"></span></div>
-            <div class="ks-char-wrap" id="ks-char-wrap">
-                <button class="ks-char-btn" id="ks-char-btn" type="button">
+            <div class="ks-char-wrap lg-pop" id="ks-char-wrap" data-lg-min-width="220">
+                <button class="ks-char-btn lg-pop__anchor" id="ks-char-btn" type="button">
                     <span id="ks-char-name">全部</span>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <div class="ks-char-menu" id="ks-char-menu"></div>
+                <div class="ks-char-menu lg-pop__panel" id="ks-char-menu">
+                    <div class="ks-char-list lg-pop__list" id="ks-char-list"></div>
+                </div>
             </div>
         </div>
         <div class="ks-search">
@@ -2958,14 +3077,20 @@
 
     <!-- Profile Card Modal -->
     <div id="profile-card-modal" class="modal-overlay">
+        <div class="pc2-stage">
+            <div class="pc2-sheet pc2-sheet-a"></div>
+            <div class="pc2-sheet pc2-sheet-b"></div>
         <div class="modal-window pc2-window">
             <!-- 磨砂背景装饰层（纯视觉，在最底） -->
             <div class="pc2-bg-deco"></div>
 
             <div class="pc2-topbar">
-                <span class="pc2-topbar-title">角色档案</span>
+                <div class="pc2-topbar-left">
+                    <span class="pc2-topbar-title">角色档案</span>
+                    <span class="pc2-file-no" id="pc-file-no">No.01</span>
+                </div>
                 <button type="button" class="pc2-close" id="pc2-close-btn" aria-label="关闭">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
                 </button>
             </div>
 
@@ -2980,6 +3105,7 @@
                         <div class="pc2-hero-name" id="pc-name">Character Name</div>
                         <div class="pc2-hero-remark" id="pc-remark">备注 RemarkName</div>
                         <div class="pc2-hero-realname" id="pc-realname">@RealName</div>
+                        <div class="pc2-hero-status" id="pc-hero-status"><i class="pc-dot"></i><span></span></div>
                     </div>
                 </div>
 
@@ -2995,9 +3121,9 @@
                     </div>
                 </div>
 
-                <!-- 语录 -->
+                <!-- 个性签名 -->
                 <div class="pc2-field">
-                    <div class="pc2-label">语录</div>
+                    <div class="pc2-label">个性签名</div>
                     <div class="pc2-quote" id="pc2-quote">…</div>
                 </div>
 
@@ -3007,7 +3133,12 @@
                     <div class="pc2-value" id="pc2-background">…</div>
                 </div>
             </div>
-            <!-- 底部按钮已去掉 -->
+            <!-- 底部：档案编号 / 日期 -->
+            <div class="pc2-foot">
+                <span>MIE ARCHIVE</span>
+                <span id="pc-foot-date">2026 · 12</span>
+            </div>
+        </div>
         </div>
     </div>
 
@@ -4305,7 +4436,7 @@
                 </label>
             </div>
             <div style="display: flex; gap: 10px; margin-top: 20px;">
-                <button type="submit" class="btn btn-danger" style="flex: 1;" id="confirm-clean-btn" disabled>确认清理</button>
+                <button type="button" class="btn btn-danger" style="flex: 1;" id="confirm-clean-btn">确认清理</button>
                 <button type="button" id="cancel-clean-btn" class="btn btn-neutral" style="flex: 1;">取消</button>
             </div>
         </form>
@@ -5057,6 +5188,18 @@
         </main>
     </div>
 
+    <!-- 记忆 App：角色记忆档案夹 -->
+    <div id="memory-screen" class="screen">
+        <header class="app-header">
+            <button class="back-btn" data-target="home-screen" aria-label="主屏幕">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.8 12 4.4l8.4 6.4"/><path d="M5.8 12.4v6.4a1.2 1.2 0 0 0 1.2 1.2h10a1.2 1.2 0 0 0 1.2-1.2v-6.4"/></svg>
+            </button>
+            <div class="title-container"><h1 class="title">记忆</h1></div>
+            <div style="width:34px"></div>
+        </header>
+        <main class="content" id="memory-app-content"></main>
+    </div>
+
     <!-- 藏宝地图屏幕：整屏 iframe，内容来自独立服务 hidden-letters（默认 8800） -->
     <div id="treasure-map-screen" class="screen">
         <header class="app-header">
@@ -5101,6 +5244,11 @@
         <iframe id="have-you-eaten-iframe" title="吃了么" src="about:blank" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
     </div>
 
+    <!-- 抖音：整页 iframe，功能与独立版一致，数据由父页面桥接 -->
+    <div id="douyin-screen" class="screen">
+        <iframe id="douyin-iframe" title="抖音" src="about:blank" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+    </div>
+
     <div id="tm-mobile-modal" class="tm-mobile-modal" style="display:none">
         <div class="tm-mobile-backdrop"></div>
         <div class="tm-mobile-sheet">
@@ -5128,7 +5276,7 @@
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261204bt2"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261207glass1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -5139,8 +5287,29 @@
         if (window.ScrollToPlugin) gsap.registerPlugin(ScrollToPlugin);
     }
 </script>
-<script src="js/lsdb.js?v=20261113a"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
-<script src="js/db.js?v=20261204dp4"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="libs/lz-string.js?v=20261205lz1"></script>       <!-- LZString 压缩：LSDB 大表落盘前压缩，5MB 配额变相扩容 -->
+<script>
+(function () {
+    // 存储写入失败红条：LSDB 配额超限不再静默（事件由 js/lsdb.js 广播）
+    var el = null;
+    function ensure() {
+        if (el || !document.body) return;
+        el = document.createElement('div');
+        el.id = 'mieQuotaBanner';
+        el.textContent = '⚠ 存储已满，数据未保存';
+        el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#c0392b;color:#fff;font:600 13px/34px -apple-system,system-ui,sans-serif;text-align:center;pointer-events:none;';
+        document.body.appendChild(el);
+    }
+    window.addEventListener('mie-lsdb-writefail', ensure);
+    window.addEventListener('mie-lsdb-writeok', function () { if (el) { el.remove(); el = null; } });
+    // 启动时已有失败记录（红条脚本加载前发生过）也补显
+    var ft = window.__mieLSDBFailTables || {};
+    for (var k in ft) { if (ft[k]) { ensure(); break; } }
+})();
+</script>
+<script src="js/font_store.js?v=20261205fs1"></script>       <!-- 字体原生文件仓：customFonts 大文件存 Documents，LSDB 只存引用 -->
+<script src="js/lsdb.js?v=20261205lsdb1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
+<script src="js/db.js?v=20261208dy1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261127wb1"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <!-- MDX 词典引擎（韩语学习模式） -->
@@ -5159,13 +5328,13 @@
 <script src="js/modules/dict_card.js?v=20261105a"></script>
 <script src="js/modules/vocab_store.js?v=20261105a"></script>
 <script src="js/modules/vocab_book.js?v=20261109b"></script>
-<script src="js/sfx_data.js"></script> <!-- 默认音效数据（自动生成，勿手改） -->
+<!-- sfx_data.js（192KB 默认音效）改为启动后懒加载：见 js/modules/lazy_boot.js，运行时经 window.MIE_SFX_DATA 访问 -->
 <script src="js/modules/binaural_voice.js?v=20261025c"></script>
-<script src="js/modules/minimax_voice.js?v=20261204mm4"></script>
-<script src="js/modules/haimian.js?v=20261121zk13"></script>
+<script src="js/modules/minimax_voice.js?v=20261207gl1"></script>
+<script src="js/modules/haimian.js?v=20261208ats1"></script>
 <script src="js/modules/touch_translate.js?v=20261122ts2"></script>
-<script src="js/modules/touch_surface.js?v=20261122ts2"></script>
-<script src="js/modules/touch_space.js?v=20261122ts2"></script>
+<script src="js/modules/touch_surface.js?v=20261208ts1"></script>
+<script src="js/modules/touch_space.js?v=20261208ts1"></script>
 
 <!-- [2. 核心交互层] -->
 <script src="js/lib/pixel-toggle.js?v=20261110b"></script>
@@ -5174,29 +5343,33 @@
 <script src="js/lib/maple-crab/crab-art.js?v=20261111a"></script>
 <script src="js/lib/maple-crab/maple-crab.js?v=20261111f"></script>
 <script src="js/modules/have_you_eaten.js?v=20261113food5"></script>
+<script src="js/modules/douyin_bridge.js?v=20261208dy4"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261203cbskip1"></script>
-<script src="js/ui.js?v=20261204cm15"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261208dy1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261204bl3"></script>
+<script src="js/modules/chat_list.js?v=20261209line1"></script>
+<script src="js/modules/bubble_arrival.js?v=20261207ba1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
 <script src="js/modules/character_import.js?v=20261203txtchar1"></script>
-<script src="js/modules/chat_render.js?v=20261204scr4"></script>
+<script src="js/modules/frame_media.js?v=20261208fm1"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
+<script src="js/modules/chat_render.js?v=20261209fm1"></script>
 <script src="js/modules/chat_archives.js?v=20261119long1"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261126api1"></script>
     <script src="js/modules/wx_emoji.js?v=20261111a"></script>
-<script src="js/modules/chat_ai_prompt.js?v=20261127wb1"></script>
+<script src="js/modules/chat_ai_prompt.js?v=20261207sing1"></script>
 <script src="js/modules/chat_ai_call.js?v=20261127wb1"></script>
     <script src="js/lib/kitchenette-card.js?v=20261113kt1"></script>
     <script src="js/modules/kitchen.js?v=20261113kt1"></script>
-    <script src="js/modules/chat_ai.js?v=20261204ts1"></script>
-<script src="js/modules/chat_features.js?v=20261128speech1"></script>
-<script src="js/modules/chat_ops.js?v=20261205fav1"></script>
-<script src="js/modules/keepsake.js?v=20261205fav1"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
-<script src="js/chat.js?v=20261204ms7"></script>     <!-- 聊天核心入口 -->
-<script src="js/group_chat.js?v=20261129tipclean1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
+    <script src="js/modules/chat_ai.js?v=20261207sing1"></script>
+<script src="js/modules/chat_features.js?v=20261206cf2"></script>
+<script src="js/modules/chat_ops.js?v=20261208rm1"></script>
+<script src="js/modules/lg_pop.js?v=20261209lgp2"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
+<script src="js/modules/keepsake.js?v=20261209lgp2"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
+<script src="js/chat.js?v=20261208rm1"></script>     <!-- 聊天核心入口 -->
+<script src="js/group_chat.js?v=20261208fm1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261110a"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261115hb1"></script> <!-- 气泡库 -->
-<script src="js/contacts.js?v=20261129tipclean1"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261205fav1"></script> <!-- 聊天室HTML注入 -->
+<script src="js/contacts.js?v=20261209paper6"></script> <!-- 联系人：好友列表、名片 -->
+<script src="js/modules/chat_room_html.js?v=20261208rm1"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261201sim6"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261120cm1"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261123af1"></script> <!-- 弹弹乐：拖拽头像 -->
@@ -5205,42 +5378,453 @@
 <script src="js/modules/chat_fidget.js?v=20261123cf1"></script> <!-- 趣味互动集成（纯视觉，无提示消息） -->
 <script src="js/modules/chat_stardust.js?v=20261109f"></script> <!-- 聊天星尘：雾住的文字 -->
 <script src="js/modules/chat_fx.js?v=20261125fx1"></script> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
-<script src="js/modules/chat_settings_html.js?v=20261203btnalign1"></script> <!-- 聊天设置HTML注入 -->
-<script src="js/modules/group_settings_html.js?v=20261120ap1"></script> <!-- 群聊设置HTML注入 -->
-<script src="js/modules/my_profile_html.js?v=20261114gy1"></script> <!-- 我的档案HTML注入 -->
+<script src="js/modules/auto_frame.js?v=20261208af1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
+<script src="js/modules/chat_settings_html.js?v=20261209lgs2"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/group_settings_html.js?v=20261209lge2"></script> <!-- 群聊设置HTML注入 -->
+<script src="js/modules/my_profile_html.js?v=20261206mp1"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261117sh1"></script> <!-- 商城HTML注入 -->
-<script src="js/modules/wallet_html.js?v=20261112w5"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261204sp3"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/wallet_html.js?v=20261206wh1"></script> <!-- 钱包HTML注入 -->
+<script src="js/modules/settings_chat.js?v=20261209lgs2"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/lgs_switch.js?v=20261209lgs8"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
+<script src="js/modules/memory_app.js?v=20261209mem4"></script> <!-- 记忆 App：角色记忆档案夹 -->
 <script src="js/modules/clawd_temperature.js?v=20261113b"></script> <!-- 角色专属温度（clawd 滑块） -->
-<script src="js/modules/notify.js?v=20261204bdg2"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
+<!-- 云端离线保活：部署教程弹窗 -->
+<div id="cloud-ka-tutorial-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:14000; align-items:center; justify-content:center; padding:20px;">
+    <div style="width:min(430px, 92vw); max-height:80vh; overflow-y:auto; background:#fff; border-radius:18px; padding:18px; box-shadow:0 12px 40px rgba(0,0,0,0.25);">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+            <div style="font-size:16px; font-weight:700; color:#1a1a1a;">云端保活 · 部署教程（约 10 分钟）</div>
+            <button type="button" id="cloud-ka-tutorial-close" style="width:28px; height:28px; border-radius:50%; border:none; background:#f2f0ec; color:#666; font-size:14px; cursor:pointer;">✕</button>
+        </div>
+        <div style="font-size:13px; color:#333; line-height:1.8;">
+            <div style="font-weight:700; color:#1a1a1a;">第 0 步 · 原理</div>
+            在 Cloudflare（免费）上部署一个小服务器。它每分钟巡逻一次：到点就替你调 AI 生成消息，用 Bark 推到你手机，并把消息暂存云端信箱，等你回来再拉回聊天记录。网页/App 彻底关掉也照发。费用：免费额度个人用绰绰有余，无需绑卡。<br><br>
+            <div style="font-weight:700; color:#1a1a1a;">第 1 步 · 注册 Cloudflare</div>
+            手机或电脑浏览器打开 dash.cloudflare.com 注册账号（免费，不用绑卡）。<br><br>
+            <div style="font-weight:700; color:#1a1a1a;">第 2 步 · 创建 KV 存储</div>
+            左侧菜单「存储和数据库 (Storage & Databases)」→「KV」→ 创建命名空间，名字随便（如 mie-kv）。<br><br>
+            <div style="font-weight:700; color:#1a1a1a;">第 3 步 · 创建 Worker 并粘贴代码</div>
+            左侧「Workers 和 Pages」→ 创建 Worker → 名字随便（如 mie-keepalive）→ 部署后点「编辑代码」→ 全选删掉默认代码 → 点 App 里「📋 复制云端代码」然后粘贴进去 → 先点右上角「部署」。<br><br>
+            <div style="font-weight:700; color:#1a1a1a;">第 4 步 · 绑定 KV + 定时器（关键）</div>
+            回到 Worker 详情 →「设置」→「绑定/变量」→ 添加 KV 命名空间绑定：<b>变量名必须填 MIE_KV</b>，选择第 2 步创建的命名空间 → 再到「设置」→「Cron 触发器/定时事件」→ 添加 Cron：<b>* * * * *</b>（每分钟）→ 保存部署。<br><br>
+            <div style="font-weight:700; color:#1a1a1a;">第 5 步 · 回填并连接</div>
+            复制 Worker 的访问地址（形如 https://mie-keepalive.你的子域.workers.dev）→ 填进上面的 Worker URL → 点「连接并同步」→ 点「🔔 10秒离线测试」，手机收到推送就全通了。<br><br>
+            <div style="font-weight:700; color:#1a1a1a;">前置条件</div>
+            ① 「后台消息通知」里已填 Bark Key（App Store 免费 App「Bark」，打开即得 Key）；② API 设置已配好；③ 要云端代跑的角色开了「自动回复」并设好间隔分钟数。
+        </div>
+        <button type="button" id="cloud-ka-tutorial-ok" style="width:100%; margin-top:14px; padding:11px; border:none; border-radius:12px; background:#1a1a1a; color:#fff; font-size:14px; cursor:pointer;">我已了解</button>
+    </div>
+</div>
+
+<!-- 内置完整 Cloudflare Worker 代码源（Bark 推送 + 云端信箱 + 免打扰 + 自动休眠） -->
+<textarea id="mie-cloud-worker-code" style="display:none;" readonly>// ============================================================
+// MIE 云端离线保活 Worker
+// 部署步骤（4 处关键，缺一不可）：
+//   1. Cloudflare → Workers 和 Pages → 创建 Worker（名字如 mie-keepalive）
+//   2. 编辑代码：清空默认代码，粘贴本文件全部内容 → 部署
+//   3. Worker 设置 → 绑定 → 添加 KV 命名空间绑定：变量名 MIE_KV
+//   4. Worker 设置 → Cron 触发器：添加 * * * * *（每分钟巡逻一次）→ 部署
+// 端点：/sync /pull-inbox /ack-inbox /test-push /clear-cache /status
+// ============================================================
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+function jsonRes(data, status = 200) {
+  return new Response(JSON.stringify(data, null, 2), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+function getTzInfo(nowDate, tz) {
+  try {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz || "Asia/Shanghai",
+      hour12: false,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", weekday: "long",
+    });
+    const parts = {};
+    fmt.formatToParts(nowDate).forEach((p) => { parts[p.type] = p.value; });
+    const h = parseInt(parts.hour || "0", 10) % 24;
+    const m = parseInt(parts.minute || "0", 10);
+    return {
+      totalMin: h * 60 + m,
+      hour: h,
+      nowText: `${parts.year}/${parts.month}/${parts.day} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} ${parts.weekday || ""}`.trim(),
+    };
+  } catch (e) {
+    const h = (nowDate.getUTCHours() + 8) % 24;
+    return { totalMin: h * 60 + nowDate.getUTCMinutes(), hour: h, nowText: nowDate.toISOString() };
+  }
+}
+
+function hhmmToMin(hhmm) {
+  const arr = String(hhmm || "00:00").replace("：", ":").split(":");
+  return (parseInt(arr[0], 10) || 0) * 60 + (parseInt(arr[1], 10) || 0);
+}
+
+function isInDnd(nowMin, dnd) {
+  if (!dnd || !dnd.enabled) return false;
+  const s = hhmmToMin(dnd.start || "23:00");
+  const e = hhmmToMin(dnd.end || "07:00");
+  if (s === e) return true;
+  if (s < e) return nowMin >= s && nowMin < e;
+  return nowMin >= s || nowMin < e;
+}
+
+function barkBase(bark) {
+  let base = String(bark || "").trim().replace(/\/+$/, "");
+  if (!base) return "";
+  if (!/^https?:\/\//.test(base)) base = "https://api.day.app/" + base;
+  return base;
+}
+
+async function sendBark(state, title, body, group) {
+  const base = barkBase(state.bark);
+  if (!base) return { ok: false, detail: "未配置 Bark Key" };
+  const url = base + "/" + encodeURIComponent(title) + "/" + encodeURIComponent(body || " ")
+    + "?group=" + encodeURIComponent(group || "mie");
+  try {
+    const res = await fetch(url);
+    const text = await res.text().catch(() => "");
+    return { ok: res.ok, status: res.status, detail: text.slice(0, 120) };
+  } catch (e) {
+    return { ok: false, detail: e.message };
+  }
+}
+
+function normalizeApi(api) {
+  let url = String((api && api.url) || "").trim().replace(/\/+$/, "");
+  if (!url || !api.key) return null;
+  if (!url.startsWith("http")) url = "https://" + url;
+  const fetchUrl = url.endsWith("/chat/completions") ? url
+    : url.endsWith("/v1") ? url + "/chat/completions"
+    : url + "/v1/chat/completions";
+  return {
+    fetchUrl,
+    key: api.key,
+    model: api.model || "gpt-4o-mini",
+    temperature: api.temperature !== undefined && api.temperature !== null ? Number(api.temperature) : 0.8,
+  };
+}
+
+function periodName(h) {
+  if (h >= 5 && h < 9) return "早晨";
+  if (h >= 9 && h < 11) return "上午";
+  if (h >= 11 && h < 13) return "中午";
+  if (h >= 13 && h < 18) return "下午";
+  if (h >= 18 && h < 24) return "晚上";
+  return "深夜";
+}
+
+async function generateLines(char, api, state, now) {
+  const norm = normalizeApi(api);
+  if (!norm) throw new Error("API 配置不完整（缺 url 或 key）");
+  const tz = getTzInfo(now, state.timezone);
+  const recent = (char.recentCtx || []).join("\n") || "无";
+  const sys = `${char.prompt}
+
+【当前真实时间】
+${tz.nowText}（${periodName(tz.hour)}）
+
+【离线期间的消息流水（防止复读，最后几条就是你已发过的）】
+${recent}
+${char.lastMsgRole === "assistant" ? "注意：最后一条是你自己发的，用户还没回——自然延续或补充新话题，严禁重复你说过的话！" : "最后一条是用户发的，你可以顺着接话。"}`;
+
+  const res = await fetch(norm.fetchUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${norm.key}` },
+    body: JSON.stringify({
+      model: norm.model,
+      messages: [
+        { role: "system", content: sys },
+        { role: "user", content: "请现在主动给用户发消息（用户手机离线中）。" },
+      ],
+      temperature: norm.temperature,
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`API HTTP ${res.status}: ${errText.slice(0, 120)}`);
+  }
+  const data = await res.json();
+  let text = (data?.choices?.[0]?.message?.content) || "";
+  text = text
+    .replace(/<(cot|think|thinking|thought|reasoning)>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(cot|think|thinking|thought|reasoning)>[\s\S]*/gi, "")
+    .replace(/```[a-z]*\n?/gi, "")
+    .replace(/\[(表情|图片|语音|照片|视频|转账|红包)[^\]]*\]/g, "")
+    .replace(/【(表情|图片|语音)[^】]*】/g, "")
+    .replace(/@\[(.*?)\]/g, "@$1");
+  const lines = text.replace(/\\n/g, "\n").replace(/\r/g, "")
+    .split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 6);
+  return lines;
+}
+
+async function readState(env) {
+  const raw = await env.MIE_KV.get("CLOUD_STATE");
+  return raw ? JSON.parse(raw) : null;
+}
+
+async function writeState(env, state) {
+  await env.MIE_KV.put("CLOUD_STATE", JSON.stringify(state));
+}
+
+function sanitizeChar(nc) {
+  return {
+    id: String(nc.id || ""),
+    name: String(nc.name || "角色"),
+    prompt: String(nc.prompt || "").slice(0, 32000),
+    intervalMin: Math.max(5, Number(nc.intervalMin) || 60),
+    lastHistoryTs: Number(nc.lastHistoryTs || 0),
+    lastMsgRole: nc.lastMsgRole === "assistant" ? "assistant" : "user",
+    recentCtx: Array.isArray(nc.recentCtx) ? nc.recentCtx.slice(-40) : [],
+    proactiveNextAt: 0,
+  };
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+    if (!env.MIE_KV) {
+      return jsonRes({ ok: false, error: "未绑定 KV：请在 Worker 设置 → 绑定中添加 KV 命名空间，变量名必须是 MIE_KV" }, 500);
+    }
+
+    const url = new URL(request.url);
+
+    // 同步设置 + 角色快照（全量覆盖式，单设备）
+    if (url.pathname === "/sync" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const old = await readState(env);
+        const rawInbox = await env.MIE_KV.get("CLOUD_INBOX");
+        const inbox = rawInbox ? JSON.parse(rawInbox) : [];
+        const oldMap = new Map((old && Array.isArray(old.chars) ? old.chars : []).map((c) => [c.id, c]));
+
+        const chars = (Array.isArray(body.chars) ? body.chars : []).map((nc) => {
+          const c = sanitizeChar(nc);
+          const oc = oldMap.get(c.id);
+          if (oc && Number(oc.intervalMin) === Number(c.intervalMin) && oc.proactiveNextAt) {
+            c.proactiveNextAt = Math.max(c.proactiveNextAt, Number(oc.proactiveNextAt) || 0);
+          }
+          // 把云端信箱里还没回填本地的消息并入流水，防止云端复读
+          const pending = inbox.filter((it) => it && it.charId === c.id && Number(it.timestamp || 0) > Number(nc.lastHistoryTs || 0));
+          if (pending.length > 0) {
+            for (const it of pending) c.recentCtx.push(...(it.lines || []).map((l) => "assistant:" + l));
+            c.recentCtx = c.recentCtx.slice(-40);
+            c.lastMsgRole = "assistant";
+          }
+          return c;
+        });
+
+        const state = {
+          enabled: !!body.enabled,
+          bark: String(body.bark || ""),
+          apiConfig: body.apiConfig || (old && old.apiConfig) || null,
+          dnd: body.dnd || { enabled: false, start: "23:00", end: "07:00" },
+          timezone: body.timezone || "Asia/Shanghai",
+          chars,
+          lastSyncAt: Date.now(),
+          sleepPaused: false,
+          lastCronAt: (old && old.lastCronAt) || null,
+          lastCronInfo: (old && old.lastCronInfo) || "",
+          lastError: "",
+        };
+        await writeState(env, state);
+        return jsonRes({ ok: true, charCount: chars.length, enabled: state.enabled });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    // 拉取离线信箱（不删除，等 App 确认入库后 ack）
+    if (url.pathname === "/pull-inbox") {
+      try {
+        const raw = await env.MIE_KV.get("CLOUD_INBOX");
+        return jsonRes({ ok: true, items: raw ? JSON.parse(raw) : [] });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    // 确认入库，阅后即焚
+    if (url.pathname === "/ack-inbox" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const ackIds = new Set(Array.isArray(body.ids) ? body.ids : []);
+        const raw = await env.MIE_KV.get("CLOUD_INBOX");
+        if (raw && ackIds.size > 0) {
+          const rest = JSON.parse(raw).filter((it) => !ackIds.has(it.id));
+          await env.MIE_KV.put("CLOUD_INBOX", JSON.stringify(rest));
+        }
+        const state = await readState(env);
+        if (state) { state.lastSyncAt = Date.now(); state.sleepPaused = false; await writeState(env, state); }
+        return jsonRes({ ok: true });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    // 延迟离线推送测试
+    if (url.pathname === "/test-push" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const state = await readState(env);
+        if (!state || !state.bark) {
+          return jsonRes({ ok: false, error: "云端还没有 Bark Key：请先在 App 里连接同步一次" }, 400);
+        }
+        const delayMs = Math.min(Number(body.delayMs ?? 10000), 25000);
+        const tz = getTzInfo(new Date(), body.timezone || state.timezone);
+        if (delayMs === 0) {
+          return jsonRes(await sendBark(state, "MIE 云端测试", "直发推送成功，通道畅通！", "mie-test"));
+        }
+        ctx.waitUntil(new Promise((r) => setTimeout(r, delayMs)).then(() =>
+          sendBark(state, "MIE 云端保活成功", `离线状态依然在 ${tz.nowText} 成功送达`, "mie-test")
+        ));
+        return jsonRes({ ok: true, msg: `将在 ${delayMs / 1000} 秒后发送系统推送` });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    // 一键清空
+    if (url.pathname === "/clear-cache" && request.method === "POST") {
+      try {
+        await env.MIE_KV.delete("CLOUD_STATE");
+        await env.MIE_KV.delete("CLOUD_INBOX");
+        return jsonRes({ ok: true, msg: "云端缓存已全部清空" });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    // 云端真实运行状态
+    if (url.pathname === "/status") {
+      try {
+        const state = await readState(env);
+        if (!state) return jsonRes({ ok: true, bound: false });
+        return jsonRes({
+          ok: true,
+          bound: true,
+          enabled: !!state.enabled,
+          hasBark: !!state.bark,
+          hasApiConfig: !!(state.apiConfig && state.apiConfig.url && state.apiConfig.key),
+          charCount: Array.isArray(state.chars) ? state.chars.length : 0,
+          sleepPaused: !!state.sleepPaused,
+          lastCronAt: state.lastCronAt || null,
+          lastCronInfo: state.lastCronInfo || "",
+          lastError: state.lastError || "",
+        });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    return jsonRes({ ok: true, status: "MIE Cloud Keep-Alive Worker 运行中" });
+  },
+
+  // 每分钟巡逻（需在 Worker 设置里添加 Cron 触发器 * * * * *）
+  async scheduled(event, env, ctx) {
+    if (!env.MIE_KV) return;
+    const state = await readState(env);
+    if (!state || !state.enabled) return;
+    const now = Date.now();
+
+    // 7 天没连过 App：自动休眠省请求，连上即恢复
+    if (state.lastSyncAt && now - state.lastSyncAt > 7 * 86400000) {
+      if (!state.sleepPaused) { state.sleepPaused = true; await writeState(env, state); }
+      return;
+    }
+    if (!barkBase(state.bark) || !state.apiConfig || !Array.isArray(state.chars) || state.chars.length === 0) return;
+
+    const tz = getTzInfo(new Date(now), state.timezone);
+    if (isInDnd(tz.totalMin, state.dnd)) {
+      state.lastCronAt = now;
+      state.lastCronInfo = "免打扰时段，跳过";
+      await writeState(env, state);
+      return;
+    }
+
+    const rawInbox = await env.MIE_KV.get("CLOUD_INBOX");
+    const inbox = rawInbox ? JSON.parse(rawInbox) : [];
+    let fired = "";
+    let lastError = "";
+
+    for (const char of state.chars) {
+      if (!char.prompt) continue;
+      const intervalMs = Math.max(5, Number(char.intervalMin) || 60) * 60000;
+      if (now < (Number(char.proactiveNextAt) || 0)) continue;
+      try {
+        const lines = await generateLines(char, state.apiConfig, state, now);
+        if (lines.length === 0) {
+          char.proactiveNextAt = now + 15 * 60000;
+          continue;
+        }
+        const preview = lines.slice(0, 2).join(" ").slice(0, 80);
+        const pushRes = await sendBark(state, char.name, preview, "mie-" + char.id);
+        if (!pushRes.ok) {
+          lastError = "Bark 推送失败: " + pushRes.detail;
+          char.proactiveNextAt = now + 15 * 60000;
+          continue;
+        }
+        inbox.push({ id: `inb_${now}_${Math.random().toString(36).slice(2, 8)}`, charId: char.id, lines, timestamp: now });
+        if (inbox.length > 200) inbox.splice(0, inbox.length - 200);
+        char.recentCtx = [...(char.recentCtx || []), ...lines.map((l) => "assistant:" + l)].slice(-40);
+        char.lastMsgRole = "assistant";
+        char.proactiveNextAt = now + intervalMs;
+        fired = `${char.name} · ${lines.length} 条`;
+      } catch (e) {
+        lastError = `${char.name}: ${e.message}`;
+        char.proactiveNextAt = now + 15 * 60000;
+      }
+    }
+
+    state.lastCronAt = now;
+    if (fired) state.lastCronInfo = fired;
+    state.lastError = lastError;
+    await env.MIE_KV.put("CLOUD_INBOX", JSON.stringify(inbox));
+    await writeState(env, state);
+  },
+}</textarea>
+
+<script src="js/modules/notify.js?v=20261209bdg2"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
 <script src="js/modules/mini_phone.js?v=20261204mp24"></script> <!-- 悬浮小手机：点击直出手机框，无动画 -->
 <script src="js/modules/keep_alive.js?v=20261125ka1"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
 <script src="js/modules/settings_background.js?v=20261125bg1"></script> <!-- 设置App「后台与保活」折叠组 -->
-<script src="js/modules/settings_api.js?v=20261204sec5"></script> <!-- API 设置与预设 -->
+<script src="js/modules/cloud_keepalive.js?v=20261207ck1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
+<script src="js/modules/settings_api.js?v=20261206fold1"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261130presets1"></script> <!-- 聊天预设 -->
-<script src="js/modules/settings_presets.js?v=20261204bpv2"></script> <!-- 预设管理 -->
-<script src="js/modules/settings_customize.js?v=20261204snd9"></script> <!-- 个性化与外观设置 -->
+<script src="js/modules/settings_presets.js?v=20261205font1"></script> <!-- 预设管理 -->
+<script src="js/modules/click_effect.js?v=20261208ce2"></script> <!-- 全局点击特效：8 种样式，美化 App 下拉选择 -->
+<script src="js/modules/settings_customize.js?v=20261208dy1"></script> <!-- 个性化与外观设置 -->
 <script src="js/modules/notification_skin.js?v=20261203snd1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
 <script src="js/modules/sticker.js?v=20261111zc"></script>   <!-- 表情包管理系统 -->
-<script src="js/modules/worldbook.js?v=20261203wtcat1"></script> <!-- 世界书设定集 -->
+<script src="js/modules/worldbook.js?v=20261208wbopen2"></script> <!-- 世界书设定集 -->
+<script type="module" src="js/modules/worldbook_book3d.js?v=20261208wbopen2"></script> <!-- 世界书：点卡片进入时的 3D 就地翻开 -->
 <script src="js/modules/peek.js?v=20261202pk2"></script>      <!-- 偷看手机：浏览器修复、草稿星标收藏、相册图片库、背面果冻风 -->
 <script src="js/modules/journal.js?v=20261204dp4"></script>   <!-- 回忆日记生成 -->
-<script src="js/modules/storage_html.js?v=20261129tipclean1"></script> <!-- 存储空间HTML注入 -->
-<script src="js/modules/storage.js?v=20261203wtcat1"></script>   <!-- 存储空间分析图表 -->
+<script src="js/modules/storage_html.js?v=20261205fullbak1"></script> <!-- 存储空间HTML注入 -->
+<script src="js/modules/storage.js?v=20261205fullbak1"></script>   <!-- 存储空间分析图表 -->
 <script src="js/modules/widgets.js"></script>   <!-- 桌面小组件设置 -->
 <script src="js/modules/widget_market.js?v=20261203mono9"></script> <!-- 小组件市场 -->
 <script src="js/modules/tutorial.js?v=20261113t2"></script>  <!-- 教程、更新日志、GitHub备份 -->
-<script src="js/modules/more_menu.js?v=20261204cm1"></script> <!-- 更多菜单与状态栏管理 -->
+<script src="js/modules/more_menu.js?v=20261206exp1"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261123gc1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261114fb1"></script> <!-- Friends 联系人页背景设置 -->
-<script src="js/modules/char_profile.js?v=20261203fix1"></script> <!-- 角色档案自动生成 -->
-<script src="js/modules/search.js"></script> <!-- 聊天记录搜索模块 -->
+<script src="js/modules/char_profile.js?v=20261206api1"></script> <!-- 角色档案自动生成 -->
+<script src="js/modules/search.js?v=20261206line1"></script> <!-- 聊天记录搜索模块 -->
 <script src="js/modules/battery_interaction.js?v=20261127wb1"></script> <!-- 电量交互模块 -->
 <script src="js/modules/gallery.js"></script> <!-- 角色相册管理模块 -->
-<script src="js/modules/shop.js?v=20261129tipclean1"></script>    <!-- 商城模块 -->
-<script src="js/modules/wallet.js?v=20261112w1"></script>    <!-- 钱包模块 -->
+<script src="js/modules/shop.js?v=20261206sh1"></script>    <!-- 商城模块 -->
+<script src="js/modules/wallet.js?v=20261206w1"></script>    <!-- 钱包模块 -->
 <script src="js/vendor/lianhuan/silk-rope.js?v=20261112lh1"></script> <!-- 桌面排法：垂丝/横渡/灯串物理（lianhuan, MIT） -->
 <script src="js/modules/home_arrange_data.js?v=20261112lh2"></script> <!-- 桌面排法：舞台 markup（lianhuan 平移） -->
 <script src="js/modules/home_arrange.js?v=20261112paper1"></script>      <!-- 桌面排法：接线与映射 -->
@@ -5272,11 +5856,12 @@
 <script src="js/modules/chat_note.js?v=20261116fn1"></script> <!-- 小纸条 · 纸团特效消息 -->
 <script src="js/modules/couple_widget.js?v=20261202cwfix1"></script> <!-- 桌面小组件 · 数据快照 -->
 <script src="js/modules/chat_toy.js?v=20261111a"></script> <!-- 玩具 · 功能集里的全屏老虎机 -->
-<script src="js/modules/pov_snap.js?v=20261110c"></script> <!-- TA视角截图 · 把对话打印成一张照片 -->
+<script src="js/modules/pov_snap.js?v=20261209ps1"></script> <!-- TA视角截图 · 把对话打印成一张照片 -->
 <script src="js/lib/mie_emotion_blackbox.js?v=20261111c"></script> <!-- 情绪黑箱纯函数库（上游 emotion-blackbox，MIT） -->
 <script src="js/modules/chat_blackbox.js?v=20261120w5"></script> <!-- 情绪黑箱 · 角色自己攒着的不满，按真实时间消退 -->
 <script src="weather/corvus/weather.js?v=20261120w1"></script> <!-- 真实天气读数：wttr.in 六态（corvus 仓库自带，未改动） -->
-<script src="js/modules/chat_weather.js?v=20261120st1"></script> <!-- 气象功能（A 模式）· 天气图层与设置 -->
+<script src="js/lib/china-areas.js?v=20261208a"></script> <!-- 省市区三级数据（气象用，离线） -->
+<script src="js/modules/chat_weather.js?v=20261209lgs4"></script> <!-- 气象功能（A/C/Phone 模式）· 天气图层与设置 · Open-Meteo 真实天气 + 城市点选 + 气象情绪独立区块 -->
 <script src="js/modules/sound_watch.js?v=20261025c"></script> <!-- 通话环境音识别 -->
 <script src="js/modules/call_records.js?v=20261204cr1"></script> <!-- 通话记录模块 -->
 <script src="js/modules/call_memo.js?v=20261204cm13"></script> <!-- 通话记录·语音备忘录页面（功能集入口） -->
@@ -5291,7 +5876,7 @@
 <script src="js/workshop.js?v=20261117ws2"></script> <!-- 绘图工坊模块 -->
 <script src="js/modules/console.js?v=20261109b"></script> <!-- 控制台模块 -->
 <script src="js/modules/community.js?v=20261129tipclean1"></script> <!-- 社区模块 -->
-<script src="js/modules/function_panel_manager.js?v=20261204fp1"></script> <!-- 管理功能集 -->
+<script src="js/modules/function_panel_manager.js?v=20261208rm1"></script> <!-- 管理功能集 -->
 <script src="js/modules/sticker_manager.js?v=20261115hb1"></script> <!-- 表情包管理页 -->
 <script src="js/modules/engawa.js?v=20261112app1"></script> <!-- 檐廊 engawa MCP 模块 -->
 <script src="js/modules/st_unlock.js"></script> <!-- 酒馆解锁模块 -->
@@ -5308,7 +5893,7 @@
 </script>
 <script src="js/modules/nest-bookshelf/react.min.js"></script>
 <script src="js/modules/nest-bookshelf/react-dom.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="libs/jszip.min.js"></script> <!-- JSZip 本地副本（原 CDN 会导致 IPA 每次冷启动都等网络） -->
 <script>
 // Restore AMD define after React/ReactDOM/JSZip have loaded
 (function() {
@@ -5330,8 +5915,15 @@
 <!-- <script src="js/modules/reader_analyzer.js"></script> -->
 <!-- <script src="js/modules/reader_skill_forge.js"></script> -->
 <!-- <script src="js/modules/reader_view.js"></script> -->
-<script src="js/modules/x_bridge.js?v=20261204xc1"></script> <!-- X社交适配桥：为pp.js提供chats/apiConfig接口 -->
-<script src="js/modules/pp.js" defer></script> <!-- X社交模块（吃了羊老师的软件，本地化副本） -->
+<script src="js/modules/x_bridge.js?v=20261207set1"></script> <!-- X社交适配桥：为pp.js提供chats/apiConfig接口 -->
+<script src="js/modules/x_timelines.js?v=20261207tl4"></script> <!-- X社交 APP：自定义「时间线」分类（置顶标签 + 世界观生成） -->
+<script src="js/modules/x_following.js?v=20261207fol4"></script> <!-- X社交 APP：侧边栏「关注的人」（绑定角色名单 / X主页 / 编辑X资料） -->
+<script src="js/modules/x_presets.js?v=20261207pre1"></script> <!-- X社交 APP：设置页「预设管理」保存/管理/应用 -->
+<script src="js/modules/x_render_fix.js?v=20261207ios4"></script> <!-- X社交 APP：iOS 兜底（开关蓝色、var(--x-accent) 字面色、弹窗盖住头像、弹窗按钮事件里的 var 写法） -->
+<script src="js/modules/x_search_ui.js?v=20261207srch2"></script> <!-- X社交 APP：搜索页紧凑布局 + 标签选中白横线 -->
+<script src="js/modules/x_tweet_detail.js?v=20261207dtl2"></script> <!-- X社交 APP：帖子详情页全屏（隐藏首页顶栏、返回图标、输入框抬到底栏上、评论线程线） -->
+<!-- pp.js（5.4MB，占启动脚本量近 80%）改为启动后空闲时懒加载：js/modules/lazy_boot.js；
+     X 图标点击时若未就绪，switchScreen 守卫会等待加载完成再进入 -->
 
 <!-- [4. 程序入口] -->
 
@@ -5339,25 +5931,27 @@
 <script src="pet/clawd-pool.js"></script> <!-- 捉宠：职业四帧 ClawdPool（蟹蟹日历同人） -->
 <script src="pet/operit/pixel.js"></script> <!-- 捉宠：operit-clawd 像素雪碧图 -->
 <script src="js/modules/a_maple.js?v=20261120mc3"></script> <!-- A 模式：枫枝螃蟹（组件在 js/lib/maple-crab） -->
-<script src="js/modules/a_mode.js?v=20261129tipclean1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
-<script src="js/modules/c_mode.js?v=20261204cm2"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261208fm1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/chat_photo_stack.js?v=20261208ps1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
+<script src="js/modules/c_mode.js?v=20261208ps1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261109b"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/a_petx.js?v=20261129tipclean1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261127il1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
 <script src="js/modules/a_pages.js?v=20261129tipclean1"></script> <!-- A 模式：独立设置页 -->
 <script src="js/main.js?v=20261204ty1"></script>
 <script src="js/modules/loading_animations.js?v=20261203snd1"></script> <!-- 全局加载动画接管器 -->
+<script src="js/modules/lazy_boot.js?v=20261208lz1"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->
 
 <!-- 非关键 CDN：全部 body 末尾 defer+async，不阻塞 DOMContentLoaded 和渲染 -->
 <!-- echarts：存储空间图表 -->
-<script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"
+<script defer src="libs/echarts.min.js"
         onerror="window.__echartsFail=true"></script>
 <!-- html2canvas 截图 -->
 <script defer src="js/lib/html2canvas.min.js?v=20261110a"
         onerror="window.__html2canvasFail=true"></script>
 <!-- mammoth：Word 文档导入 -->
-<script defer src="https://unpkg.com/mammoth@1.4.21/mammoth.browser.min.js"
+<script defer src="libs/mammoth.browser.min.js"
         onerror="window.__mammothFail=true"></script>
 <!-- sortablejs：拖拽排序（defer 加载后手动触发 init，因为 init() 时还没就绪） -->
 <!-- 注意：UMD 可能被页面里临时的 AMD define（NEST 模块）截获导致 Sortable 不挂 window，onload 里做救援 -->
@@ -5381,6 +5975,33 @@
     retrySortable();
   })();
 "></script>
+<!-- Liquid Glass：参考站 GlassButton 原版引擎（engine.ts / dom-snapshot.ts 的浏览器版） -->
+<script src="js/lib/liquid-glass-engine.js?v=20261209lge2"></script>
+<script src="js/lib/liquid-glass-dom.js?v=20261209lge2"></script>
+<script src="js/lib/liquid-glass.js?v=20261209lge2"></script>
+<script src="js/lib/liquid-glass-runtime.js?v=20261209rng2"></script>
+<script src="js/lib/liquidglass-range.js?v=20261209rng2"></script>
+<script>
+(function () {
+    function initGlassButtons(root) {
+        if (!window.LiquidGlass) return;
+        var list = (root && root.querySelectorAll) ? root.querySelectorAll('.lgb-glass-button') : document.querySelectorAll('.lgb-glass-button');
+        if (root && root.matches && root.matches('.lgb-glass-button')) window.LiquidGlass.attach(root);
+        list.forEach(function (b) { window.LiquidGlass.attach(b); });
+    }
+    initGlassButtons();
+    var watch = new MutationObserver(function (records) {
+        records.forEach(function (r) {
+            r.addedNodes.forEach(function (n) {
+                if (n.nodeType !== 1) return;
+                initGlassButtons(n);
+            });
+        });
+    });
+    watch.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
   <script src="js/native-bridge.js"></script>
 </body>
 </html>
+

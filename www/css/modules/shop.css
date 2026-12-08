@@ -1837,3 +1837,454 @@
     box-shadow: 0 10px 22px rgba(255, 107, 0, 0.32),
                 inset 0 1px 1px rgba(255, 255, 255, 0.5);
 }
+
+/* =========================================
+   代付气泡 · 美团外卖风格
+   ========================================= */
+
+.pay-bubble {
+    width: 280px;
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    color: #1a1a1a;
+    position: relative;
+}
+
+.pay-bubble-top {
+    display: flex;
+    align-items: center;
+    padding: 10px 14px;
+    font-size: 13px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+
+.pay-bubble-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.pay-bubble-brand {
+    font-weight: 700;
+    color: #1a1a1a;
+    flex-shrink: 0;
+}
+
+.pay-bubble-sep {
+    color: #ccc;
+    flex-shrink: 0;
+}
+
+.pay-bubble-sub {
+    color: #888;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.pay-bubble-safe {
+    color: #07c160;
+    font-weight: 500;
+    font-size: 12px;
+    flex-shrink: 0;
+    margin-left: 4px;
+}
+
+.pay-bubble-greet {
+    padding: 2px 14px 10px 14px;
+    font-size: 15px;
+    color: #1a1a1a;
+    font-weight: 500;
+}
+
+.pay-bubble-yellow {
+    background: #ffe24b;
+    margin: 0;
+    position: relative;
+    min-height: 150px;
+    padding: 0;
+}
+
+.pay-bubble-yellow-inner {
+    padding: 14px 14px 16px 14px;
+    position: relative;
+}
+
+.pay-bubble-cta {
+    font-size: 20px;
+    font-weight: 800;
+    color: #2a2318;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.pay-bubble-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 12px 16px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.pay-bubble-card-label {
+    font-size: 12px;
+    color: #888;
+}
+
+.pay-bubble-card-price {
+    font-size: 32px;
+    font-weight: 800;
+    color: #ff4d4f;
+    letter-spacing: -0.5px;
+}
+
+.pay-bubble-btn {
+    margin-top: 10px;
+    width: 100%;
+    background: linear-gradient(135deg, #ffd24d, #ffc107);
+    border: none;
+    padding: 10px 0;
+    border-radius: 22px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #5a4300;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 2px 8px rgba(255, 193, 7, 0.4);
+}
+
+.pay-bubble-btn:active {
+    transform: scale(0.97);
+}
+
+.pay-bubble-bottom {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #999;
+}
+
+.pay-bubble-mini-icon {
+    color: #888;
+    font-size: 10px;
+}
+
+.pay-bubble-status {
+    margin-left: auto;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+.pay-bubble-status.paid {
+    background: rgba(7, 193, 96, 0.1);
+    color: #07c160;
+}
+
+.pay-bubble-status.rejected {
+    background: rgba(255, 77, 79, 0.1);
+    color: #ff4d4f;
+}
+
+/* =========================================
+   代付详情全屏页
+   ========================================= */
+
+.pay-detail-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.3);
+    display: flex;
+    animation: pdFadeIn 0.2s ease;
+}
+
+@keyframes pdFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.pay-detail-page {
+    width: 100%;
+    height: 100%;
+    background: #f7f7f7;
+    display: flex;
+    flex-direction: column;
+    animation: pdSlideUp 0.25s ease;
+}
+
+@keyframes pdSlideUp {
+    from { transform: translateY(20px); opacity: 0.6; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.pd-topbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px 14px;
+    background: #fff;
+    position: relative;
+}
+
+.pd-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #1a1a1a;
+}
+
+.pd-back {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.pd-topbar-right {
+    width: 36px;
+}
+
+.pd-scroll {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pd-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    background: #fff;
+    margin-bottom: 10px;
+}
+
+.pd-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #eee;
+    flex-shrink: 0;
+}
+
+.pd-user-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.pd-user-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 2px;
+}
+
+.pd-user-greet {
+    font-size: 13px;
+    color: #888;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 状态卡片 */
+.pd-status {
+    margin: 0;
+    padding: 24px 18px;
+    background: #fff;
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.pd-check {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #07c160;
+    color: #fff;
+    font-size: 32px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px auto;
+    box-shadow: 0 4px 16px rgba(7, 193, 96, 0.3);
+}
+
+.pd-status.rejected .pd-check {
+    background: #ff4d4f;
+    box-shadow: 0 4px 16px rgba(255, 77, 79, 0.3);
+}
+
+.pd-status.pending .pd-check-pending {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #ffd24d;
+    color: #5a4300;
+    font-size: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px auto;
+    box-shadow: 0 4px 16px rgba(255, 193, 7, 0.3);
+}
+
+.pd-status-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 8px;
+}
+
+.pd-status-amount {
+    font-size: 40px;
+    font-weight: 900;
+    color: #ff4d4f;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    margin-bottom: 4px;
+}
+
+.pd-status-sub {
+    font-size: 13px;
+    color: #999;
+}
+
+/* 付款须知 + 按钮区 */
+.pd-notice {
+    background: #fff8e1;
+    border-radius: 10px;
+    margin: 0 14px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    border: 1px solid rgba(255, 193, 7, 0.2);
+}
+
+.pd-notice-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #8a6d00;
+    margin-bottom: 6px;
+}
+
+.pd-notice-item {
+    font-size: 12px;
+    color: #8a6d00;
+    line-height: 1.6;
+}
+
+.pd-actions {
+    display: flex;
+    gap: 10px;
+    padding: 0 14px;
+    margin-bottom: 16px;
+}
+
+.pd-btn {
+    flex: 1;
+    border: none;
+    border-radius: 22px;
+    padding: 12px 0;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.pd-btn:active {
+    transform: scale(0.97);
+}
+
+.pd-btn-primary {
+    background: linear-gradient(135deg, #ffd24d, #ffc107);
+    color: #5a4300;
+    box-shadow: 0 4px 14px rgba(255, 193, 7, 0.4);
+}
+
+.pd-btn-secondary {
+    background: #f0f0f0;
+    color: #666;
+    box-shadow: none;
+}
+
+/* 商品区块 */
+.pd-section {
+    background: #fff;
+    padding: 14px 18px;
+}
+
+.pd-section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 12px;
+}
+
+.pd-items {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pd-item-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.pd-item-img {
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.pd-item-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.pd-item-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pd-item-desc {
+    font-size: 12px;
+    color: #999;
+}
+
+.pd-item-price {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a1a;
+    flex-shrink: 0;
+}

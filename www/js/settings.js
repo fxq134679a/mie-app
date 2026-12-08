@@ -417,6 +417,7 @@ function loadSettingsToSidebar() {
         const radiusValue = document.getElementById('setting-avatar-radius-value');
         radiusSlider.oninput = () => {
             radiusValue.textContent = `${radiusSlider.value}%`;
+            document.documentElement.style.setProperty('--chat-avatar-radius', radiusSlider.value + '%');
         };
 
         document.getElementById('setting-bubble-blur').checked = e.bubbleBlurEnabled !== false; 
@@ -679,6 +680,7 @@ async function saveSettingsFromSidebar() {
         
         e.avatarMode = document.getElementById('setting-avatar-mode').value;
         e.avatarRadius = parseInt(document.getElementById('setting-avatar-radius').value, 10);
+        document.documentElement.style.setProperty('--chat-avatar-radius', e.avatarRadius + '%');
 
         e.bubbleBlurEnabled = document.getElementById('setting-bubble-blur').checked;
         const chatScreen = document.getElementById('chat-room-screen');
@@ -739,7 +741,7 @@ async function saveSettingsFromSidebar() {
         e.useRealGallery = document.getElementById('setting-use-real-gallery').checked;
 
         await saveData();
-        showToast('设置已保存！');
+        showBottomToast('已保存');
         chatRoomTitle.textContent = e.remarkName;
         renderChatList();
         // updateCustomBubbleStyle(currentChatId, e.customBubbleCss, e.useCustomBubbleCss); // 移除实时应用以防污染设置页
@@ -1562,6 +1564,7 @@ function openFontManageModal() {
             if (deletedPreset.isCustom && deletedPreset.id) {
                 try {
                     await dexieDB.customFonts.delete(deletedPreset.id);
+                    if (window.MieFontStore) { try { MieFontStore.remove(deletedPreset.id); } catch (e) { } }
                     document.fonts.forEach(font => {
                         if (font.family === deletedPreset.fontFamily) {
                             document.fonts.delete(font);
@@ -2316,11 +2319,7 @@ function setupCustomizeApp() {
                 const presetId = 'font_' + Date.now();
                 const fontFamily = 'CustomFont_' + Date.now();
                 
-                await dexieDB.customFonts.put({
-                    id: presetId,
-                    file: file,
-                    timestamp: Date.now()
-                });
+                await dexieDB.customFonts.put(await (window.MieFontStore ? MieFontStore.put(presetId, file) : { id: presetId, file: file, timestamp: Date.now() }));
 
                 const presetName = file.name.substring(0, file.name.lastIndexOf('.'));
                 const newPreset = {

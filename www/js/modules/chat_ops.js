@@ -1,6 +1,6 @@
 // --- 消息操作模块 (编辑、撤回、多选、截图、历史记录管理) ---
 
-let currentMultiSelectMode = 'delete'; // 'delete' or 'capture'
+let currentMultiSelectMode = 'delete';
 let isAddingMessageMode = false;
 let addingAfterMessageId = null;
 
@@ -81,7 +81,7 @@ function handleMessageLongPress(messageWrapper, x, y) {
         }
     });
 
-    // 多选/长截图仅 PHONE 模式提供（A / C 模式不出现该入口）
+    // 多选仅 PHONE 模式提供（A / C 模式不出现该入口）
     const isPhoneMode = !(db && (db.uiMode === 'a' || db.uiMode === 'c'));
     if (isPhoneMode) {
         menuItems.push({label: '多选', action: () => enterChatMultiSelectMode(messageId, 'delete')});
@@ -627,197 +627,6 @@ function favoriteSelectedChatMessages() {
     }
 }
 
-/* 长截图：把选中对话填进全屏预览页 */
-function fillCaptureConvo() {
-    const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
-    const convo = document.getElementById('capture-convo');
-    if (!convo || !chat) return;
-    convo.innerHTML = '';
-    chat.history.filter(m => selectedMessageIds.has(m.id)).forEach(msg => {
-        const originalEl = messageArea.querySelector(`.message-wrapper[data-id="${msg.id}"]`);
-        if (originalEl) {
-            const clone = originalEl.cloneNode(true);
-            clone.classList.remove('multi-select-selected');
-            clone.style.marginBottom = '15px';
-            convo.appendChild(clone);
-        }
-    });
-}
-
-/* 长截图：打开全屏页并让抽屉上滑（previewHTML 为抽屉内初始内容，通常为生成中转圈） */
-function openCaptureResult(previewHTML) {
-    const modal = document.getElementById('capture-result-modal');
-    const storeBtn = document.getElementById('pov-store-btn');
-    const saveBtn = document.getElementById('download-capture-btn');
-    const preview = document.getElementById('capture-preview-container');
-    if (!modal || !preview) return;
-    preview.innerHTML = previewHTML || '';
-    if (saveBtn) saveBtn.disabled = true;
-    if (storeBtn) storeBtn.style.display = 'none';
-    modal.classList.add('visible');
-    requestAnimationFrame(() => requestAnimationFrame(() => modal.classList.add('drawer-open')));
-}
-
-let captureInFlight = false;
-async function generateCapture() {
-    if (!isInMultiSelectMode || captureInFlight) return;
-    // TA 视角：选中的几条按角色自己的目光重排（TA 的话在右边）再打印
-    if (window.PovSnap && window.PovSnap.isPovMode()) {
-        try {
-            const povUrl = await window.PovSnap.captureSelected(selectedMessageIds);
-            if (!povUrl) return;
-            fillCaptureConvo();
-            const povContainer = document.getElementById('capture-preview-container');
-            povContainer.innerHTML = '';
-            const povImg = document.createElement('img');
-            povImg.src = povUrl;
-            povContainer.appendChild(povImg);
-            const povDownload = document.getElementById('download-capture-btn');
-            if (povDownload) {
-                povDownload.disabled = false;
-                povDownload.onclick = () => {
-                    const link = document.createElement('a');
-                    link.href = povUrl;
-                    link.download = `pov_view_${Date.now()}.png`;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                };
-            }
-            const povStore = document.getElementById('pov-store-btn');
-            if (povStore) {
-                povStore.style.display = '';
-                povStore.dataset.snapIds = JSON.stringify(Array.from(selectedMessageIds));
-            }
-            const povModal = document.getElementById('capture-result-modal');
-            povModal.classList.add('visible');
-            requestAnimationFrame(() => requestAnimationFrame(() => povModal.classList.add('drawer-open')));
-            exitChatMultiSelectMode();
-        } catch (povError) {
-            console.error('TA视角打印失败:', povError);
-            showToast('TA视角打印失败');
-        }
-        return;
-    }
-    const storeBtn = document.getElementById('pov-store-btn');
-    if (storeBtn) storeBtn.style.display = 'none';
-
-    captureInFlight = true;
-    try {
-        if (selectedMessageIds.size === 0) { showToast('请先勾选消息再生成截图'); return; }
-        // html2canvas 可能加载慢或失败：放在勾选校验之后，失败时给出提示而不是无响应
-        const h2c = (window.PovSnap && typeof window.PovSnap.ensureH2C === 'function')
-            ? await window.PovSnap.ensureH2C() : null;
-        if (!h2c && typeof html2canvas !== 'function') {
-            showToast('截图组件还没加载好，请稍后再试');
-            return;
-        }
-
-        showToast('正在生成截图，请稍候...', 3000);
-
-    // 全屏预览页 + 抽屉先上滑，抽屉里显示生成中
-    fillCaptureConvo();
-    openCaptureResult('<div class="capture-loading"><div class="capture-spinner"></div>正在生成长图…</div>');
-    
-    // 1. 获取选中的消息元素并排序
-    const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
-    const sortedMessages = chat.history.filter(m => selectedMessageIds.has(m.id));
-    
-    // 2. 创建临时容器
-    const tempContainer = document.createElement('div');
-    tempContainer.style.position = 'absolute';
-    tempContainer.style.top = '-9999px';
-    tempContainer.style.left = '0';
-    tempContainer.style.width = '400px'; // 固定宽度模拟手机
-    tempContainer.style.backgroundColor = '#f5f5f5'; // 默认背景
-    if (chat.chatBg) {
-        tempContainer.style.backgroundImage = `url(${chat.chatBg})`;
-        tempContainer.style.backgroundSize = 'cover';
-        tempContainer.style.backgroundPosition = 'center';
-    } else if (chat.theme) {
-        // 应用主题背景色
-        const theme = colorThemes[chat.theme] || colorThemes['white_pink'];
-        // 这里简单处理，如果需要更精确的主题背景，可能需要更多逻辑
-    }
-    
-    tempContainer.style.padding = '20px';
-    tempContainer.style.display = 'flex';
-    tempContainer.style.flexDirection = 'column';
-    
-    // 3. 克隆并处理消息元素
-    // 为了保证样式正确，我们需要重新渲染这些消息，或者克隆现有的 DOM
-    // 这里选择重新渲染，因为现有的 DOM 可能包含多选状态的样式
-    
-    // 临时借用 createMessageBubbleElement，但需要注意它依赖全局状态
-    // 我们可以手动构建或者克隆现有的 DOM 并移除 .multi-select-selected 类
-    
-    sortedMessages.forEach(msg => {
-        const originalEl = messageArea.querySelector(`.message-wrapper[data-id="${msg.id}"]`);
-        if (originalEl) {
-            const clone = originalEl.cloneNode(true);
-            clone.classList.remove('multi-select-selected');
-            clone.style.marginBottom = '15px';
-            
-            // 处理一些可能在截图时显示不正常的元素
-            // 例如：如果是 HTML 气泡，iframe 可能无法被 html2canvas 捕获
-            // 这里暂时不做特殊处理，html2canvas 对 iframe 支持有限
-            
-            tempContainer.appendChild(clone);
-        }
-    });
-    
-    // 添加水印
-    
-    
-    document.body.appendChild(tempContainer);
-    
-    try {
-        // 4. 生成截图
-        const canvas = await (h2c || html2canvas)(tempContainer, {
-            useCORS: true, // 允许跨域图片
-            scale: 2, // 提高清晰度
-            backgroundColor: null // 透明背景
-        });
-        
-        const imgUrl = canvas.toDataURL('image/png');
-
-        // 5. 抽屉里展示长图，保存按钮亮起
-        const previewContainer = document.getElementById('capture-preview-container');
-        previewContainer.innerHTML = '';
-        const img = document.createElement('img');
-        img.src = imgUrl;
-        previewContainer.appendChild(img);
-
-        // 设置保存按钮（右上角下载图标）
-        const downloadBtn = document.getElementById('download-capture-btn');
-        if (downloadBtn) {
-            downloadBtn.disabled = false;
-            downloadBtn.onclick = () => {
-                const link = document.createElement('a');
-                link.href = imgUrl;
-                link.download = `uwu_chat_${new Date().getTime()}.png`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            };
-        }
-
-        exitChatMultiSelectMode();
-
-    } catch (error) {
-        console.error('截图生成失败:', error);
-        showToast('截图生成失败，请重试');
-    } finally {
-        document.body.removeChild(tempContainer);
-    }
-    } catch (outerError) {
-        console.error('长截图流程失败:', outerError);
-        showToast('截图生成失败，请重试');
-    } finally {
-        captureInFlight = false;
-    }
-}
-
 async function deleteSingleMessage(messageId) {
     removeContextMenu();
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
@@ -1192,7 +1001,7 @@ function recalculateChatStatus(chat) {
 
 /* =========================================================
    多选栏按钮：document 级事件委托（兜底）
-   原实现把取消/删除/全选/长截图的直连绑定放在 setupChatRoom 末尾，
+   原实现把取消/删除/全选的直连绑定放在 setupChatRoom 末尾，
    初始化只要中途报过一次错，这些绑定就全部丢失，按钮表现为“没有反应”。
    委托不依赖初始化顺序，节点被重建后也依然有效。
    ========================================================= */
@@ -1204,8 +1013,6 @@ function recalculateChatStatus(chat) {
         if (!t || !t.closest) return;
         if (t.closest('#delete-selected-btn')) {
             deleteSelectedChatMessages();
-        } else if (t.closest('#generate-capture-btn')) {
-            generateCapture();
         } else if (t.closest('#favorite-selected-btn')) {
             favoriteSelectedChatMessages();
         } else if (t.closest('#select-all-msg-btn')) {

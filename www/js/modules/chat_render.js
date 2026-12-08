@@ -6,16 +6,24 @@ let rawVoiceAudioEl = null;
 // 头像框包装：给头像 img 外套一层带背景头像框的 span（CSS ::after 绘制框，偏移由 CSS 变量控制）
 // 私聊传角色/我的框；群聊传成员专属头像框（group.memberAvatarFrames[senderId]）或我的框
 function applyAvatarFrame(avatarImg, frame, chatType) {
-    if (!frame || !frame.src) return avatarImg;
+    if (!frame || (!frame.src && !frame.mediaId)) return avatarImg;
     const wrap = document.createElement('span');
     wrap.className = 'avatar-frame-wrap';
     // 合并/Kkt 模式下头像是隐形占位，框画在这层 ::after 上必须跟着消失（只藏 img 会留下空框）
     if (avatarImg.classList.contains('avatar-invisible')) wrap.classList.add('avatar-invisible');
     else if (avatarImg.classList.contains('avatar-hidden')) wrap.classList.add('avatar-hidden');
-    wrap.style.setProperty('--frame-img', `url("${frame.src}")`);
     wrap.style.setProperty('--frame-dx', (frame.dx || 0) + 'px');
     wrap.style.setProperty('--frame-dy', (frame.dy || 0) + 'px');
     wrap.style.setProperty('--frame-scale', (frame.scale || 100) / 100);
+    if (frame.src) {
+        // 旧数据：dataURL 直接用
+        wrap.style.setProperty('--frame-img', `url("${frame.src}")`);
+    } else if (frame.mediaId && window.FrameMediaStore) {
+        // 新数据：大文件存 IndexedDB，异步取 Blob URL 画到这层框上
+        FrameMediaStore.getUrl(frame.mediaId)
+            .then(url => { wrap.style.setProperty('--frame-img', `url("${url}")`); })
+            .catch(() => { /* 素材缺失就只不画框 */ });
+    }
     wrap.appendChild(avatarImg);
     return wrap;
 }
@@ -987,74 +995,53 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         `;
 
     } else if (shopPayRequestMatch) {
-        // 代付请求小票渲染
+        // 代付请求 - 美团外卖风格
         // [A向B发起了代付请求:总价|商品名 x数量]
-        let stampHtml = '';
         const totalPrice = shopPayRequestMatch[3];
         const itemsStr = shopPayRequestMatch[4];
-        
-        const items = itemsStr.split(/,\s*/).map(s => {
-            const parts = s.match(/(.+?)\s*x(\d+)$/);
-            if (parts) {
-                return { name: parts[1], qty: parts[2] };
-            }
-            return { name: s, qty: 1 };
-        });
-
-        const now = new Date(timestamp);
-        const orderId = `REQ.${now.getTime().toString().slice(-8)}`;
-        const dateStr = `${now.getMonth()+1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
         bubbleElement = document.createElement('div');
-        bubbleElement.className = 'receipt-bubble pay-request';
-        
-        let itemsHtml = items.map(item => `
-            <div class="receipt-item-row">
-                <span class="receipt-item-name">${item.name}</span>
-                <span class="receipt-dots"></span>
-                <span class="receipt-item-qty">x${item.qty}</span>
-            </div>
-        `).join('');
+        bubbleElement.className = 'pay-bubble';
+        bubbleElement.style.cursor = 'pointer';
+        bubbleElement.dataset.msgId = id;
 
-        // 移除印章逻辑，改为修改底部文字
-        let statusText = '待支付';
+        let statusTag = '';
         if (message.payStatus === 'paid') {
-            statusText = '已支付';
+            statusTag = '<span class="pay-bubble-status paid">已支付</span>';
         } else if (message.payStatus === 'rejected') {
-            statusText = '已拒绝';
-        }
-
-        let actionButtonsHtml = '';
-        // 如果是接收到的消息 (AI -> User) 且状态为 pending，显示操作按钮
-        if (!isSent && !message.payStatus) {
-            actionButtonsHtml = `
-                <div class="receipt-actions">
-                    <button class="receipt-action-btn" onclick="sendPayResponse('${id}', 'pay')">支付</button>
-                    <button class="receipt-action-btn" onclick="sendPayResponse('${id}', 'reject')">拒绝</button>
-                </div>
-            `;
+            statusTag = '<span class="pay-bubble-status rejected">已拒绝</span>';
         }
 
         bubbleElement.innerHTML = `
-            ${stampHtml}
-            <div class="receipt-header">
-                <div class="receipt-brand">PAY FOR ME</div>
-                <div class="receipt-id">${orderId}</div>
+            <div class="pay-bubble-top">
+                <span class="pay-bubble-icon">🥡</span>
+                <span class="pay-bubble-brand">美团外卖</span>
+                <span class="pay-bubble-sep">|</span>
+                <span class="pay-bubble-sub">外卖美食奶茶咖啡...</span>
+                <span class="pay-bubble-safe">交易保障</span>
             </div>
-            <div class="receipt-items">
-                ${itemsHtml}
-            </div>
-            <div class="receipt-total-section">
-                <span class="receipt-total-price">¥${totalPrice}</span>
-            </div>
-            <div class="receipt-footer">
-                <div class="receipt-delivery-info">
-                    <span class="pay-status-text">${statusText}</span>
-                    <span>${dateStr}</span>
+            <div class="pay-bubble-greet">Hi，你和我的距离只差一顿外卖~</div>
+            <div class="pay-bubble-yellow">
+                <div class="pay-bubble-yellow-inner">
+                    <div class="pay-bubble-cta">来帮我代付吧 ~</div>
+                    <div class="pay-bubble-card">
+                        <div class="pay-bubble-card-label">代付金额</div>
+                        <div class="pay-bubble-card-price">¥${totalPrice}</div>
+                        <button class="pay-bubble-btn" data-pay-action="detail">查看详情</button>
+                    </div>
                 </div>
-                ${actionButtonsHtml}
+            </div>
+            <div class="pay-bubble-bottom">
+                <span class="pay-bubble-mini-icon">◆</span>
+                <span>小程序</span>
+                ${statusTag}
             </div>
         `;
+
+        // 点击气泡打开详情页
+        bubbleElement.addEventListener('click', () => {
+            openPayDetailModal(message, chat, id, shopPayRequestMatch);
+        });
 
     } else if ((isSent && sentStickerMatch) || (!isSent && receivedStickerMatch)) {
         bubbleElement = document.createElement('div');
@@ -1113,7 +1100,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             bubbleElement.style.backgroundColor = bubbleTheme.bg;
             bubbleElement.style.color = bubbleTheme.text;
         }
-        const voiceTextClean = voiceMatch[1].replace(/（(?:轻喘|吻|水声)）/g, '').trim();
+        const voiceTextClean = window.MinimaxVoice ? window.MinimaxVoice.stripMarkers(voiceMatch[1]) : String(voiceMatch[1]).trim();
         const durLabel = rawVoice ? (message.voiceAudio.duration + '"') : calculateVoiceDuration(voiceTextClean) + '"';
         bubbleElement.innerHTML = `<svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg><span class="duration">${durLabel}</span>`;
         // 点击语音气泡播放
@@ -1127,7 +1114,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             }
             document.querySelectorAll('.voice-bubble.voice-playing').forEach(b => b.classList.remove('voice-playing'));
             if (rawVoice) {
-                // 原声消息：播放真实录音
+                // 原声消息（不管是用户还是角色发的）：播放真实录音
                 if (window.MinimaxVoice) window.MinimaxVoice.stop();
                 if (!rawVoiceAudioEl || rawVoiceAudioEl.src !== message.voiceAudio.data) {
                     if (rawVoiceAudioEl) { rawVoiceAudioEl.pause(); rawVoiceAudioEl = null; }
@@ -1139,6 +1126,12 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
                 }
                 bubbleElement.classList.add('voice-playing');
                 try { await rawVoiceAudioEl.play(); } catch (e) { bubbleElement.classList.remove('voice-playing'); }
+                return;
+            }
+            // 用户发的"文字占位"语音条（通过语音识别转文字发送，没有真实录音数据）：点击没声音
+            // 只有角色发的语音条才会走下面的 MinimaxVoice.speak 生成 TTS 播放
+            if (message && message.role === 'user') {
+                if (typeof showToast === 'function') showToast('这条语音是文字转写，无真实录音可播放', 1500);
                 return;
             }
             if (!window.MinimaxVoice) return;
@@ -1160,10 +1153,17 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             try {
                 const voiceText = voiceMatch[1].trim();
                 let audio;
-                if (window.MinimaxVoice.hasSfxMarkers && window.MinimaxVoice.hasSfxMarkers(voiceText)) {
-                    audio = await window.MinimaxVoice.speakSequence(voiceText, charId);
+                const plan = window.MinimaxVoice.planVoice ? window.MinimaxVoice.planVoice(voiceText, charId, message.voiceBed) : { bed: null, hasShot: false };
+                if (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(voiceText, charId, message.voiceBed)) {
+                    audio = await window.MinimaxVoice.speakSequence(voiceText, charId, null, message.voiceBed);
+                    // 记下这条语音垫了什么，下次点开还是同一层，不会一次有一次没有
+                    if (message.voiceBed === undefined) {
+                        message.voiceBed = window.MinimaxVoice.bedForStore(plan.bed);
+                        if (typeof saveData === 'function') { try { saveData(); } catch (e) {} }
+                    }
                 } else if (message.genVoiceAudio && message.genVoiceAudio.data) {
                     // 已生成过：直接播放固化在消息上的音频，不再重新生成
+                    // 走到这里说明这条没有要垫的环境音（有的话上面 needsSequence 就拦下了）
                     window.MinimaxVoice.stop();
                     audio = new Audio(message.genVoiceAudio.data);
                     audio.play().catch(() => {});
@@ -1442,6 +1442,188 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     return wrapper;
 }
 
+// 代付详情全屏弹窗
+window.openPayDetailModal = function(message, chat, msgId, payMatch) {
+    const totalPrice = payMatch[3];
+    const itemsStr = payMatch[4];
+    const payStatus = message.payStatus || 'pending';
+
+    // 解析商品
+    const items = itemsStr.split(/,\s*/).map(s => {
+        const parts = s.match(/(.+?)\s*x(\d+)$/);
+        if (parts) return { name: parts[1], qty: parseInt(parts[2], 10) };
+        return { name: s, qty: 1 };
+    });
+
+    const isPaid = payStatus === 'paid';
+    const isRejected = payStatus === 'rejected';
+    const isPending = !isPaid && !isRejected;
+    const isFromRole = message.role === 'assistant'; // 角色发来的代付请求 -> 用户可以点支付
+    const canPay = isPending && isFromRole && !message.isPovSnap;
+
+    // 角色头像
+    const avatar = chat.avatar || '';
+    const realName = chat.realName || '好友';
+
+    // 店铺名（从第一条商品推断）
+    const shopName = '附近美食外卖';
+
+    let itemsHtml = items.map((it, idx) => `
+        <div class="pd-item-row">
+            <div class="pd-item-img" style="background:${['#ffe8d6','#d6e8ff','#e8ffd6','#ffe0e8','#fff3d6'][idx%5]}; display:flex; align-items:center; justify-content:center; font-size:28px;">🍜</div>
+            <div class="pd-item-info">
+                <div class="pd-item-name">${DOMPurify.sanitize(it.name)}</div>
+                <div class="pd-item-desc">1人份 · x${it.qty}</div>
+            </div>
+            <div class="pd-item-price">¥${(parseFloat(totalPrice) / Math.max(items.length, 1)).toFixed(2)}</div>
+        </div>
+    `).join('');
+
+    // 头部留言（气泡里没有，这里写一个默认的可爱话语）
+    const greetMsg = isFromRole
+        ? '我们友谊的小船更加稳固了~'
+        : '快来帮我付一下吧~';
+
+    // 状态卡片（上半部分）
+    let statusCardHtml = '';
+    if (isPaid) {
+        statusCardHtml = `
+            <div class="pd-status paid">
+                <div class="pd-check">✓</div>
+                <div class="pd-status-title">支付成功</div>
+                <div class="pd-status-amount">¥${totalPrice}</div>
+                <div class="pd-status-sub">他人代付</div>
+            </div>
+        `;
+    } else if (isRejected) {
+        statusCardHtml = `
+            <div class="pd-status rejected">
+                <div class="pd-check">✕</div>
+                <div class="pd-status-title">已拒绝支付</div>
+                <div class="pd-status-amount">¥${totalPrice}</div>
+                <div class="pd-status-sub">代付请求已取消</div>
+            </div>
+        `;
+    } else {
+        statusCardHtml = `
+            <div class="pd-status pending">
+                <div class="pd-check-pending">🥡</div>
+                <div class="pd-status-title">待支付</div>
+                <div class="pd-status-amount">¥${totalPrice}</div>
+                <div class="pd-status-sub">请确认后完成支付</div>
+            </div>
+        `;
+    }
+
+    // 按钮区
+    let actionArea = '';
+    if (canPay) {
+        actionArea = `
+            <div class="pd-notice">
+                <div class="pd-notice-title">付款须知</div>
+                <div class="pd-notice-item">1.代付订单创建后15分钟内未付款，订单会自动取消，可以重新下单。</div>
+                <div class="pd-notice-item">2.当代付订单退款成功后，实付金额将原路退还代付人。</div>
+            </div>
+            <div class="pd-actions">
+                <button class="pd-btn pd-btn-secondary" data-pay-detail-close>取消</button>
+                <button class="pd-btn pd-btn-primary" data-pay-detail-action="pay">确认支付 ¥${totalPrice}</button>
+            </div>
+        `;
+    } else if (isPaid || isRejected) {
+        actionArea = `
+            <div class="pd-notice">
+                <div class="pd-notice-title">付款须知</div>
+                <div class="pd-notice-item">1.代付订单创建后15分钟内未付款，订单会自动取消，可以重新下单。</div>
+                <div class="pd-notice-item">2.当代付订单退款成功后，实付金额将原路退还代付人。</div>
+            </div>
+            <div class="pd-actions">
+                <button class="pd-btn pd-btn-primary" data-pay-detail-close>完成</button>
+            </div>
+        `;
+    } else {
+        // 用户发的代付请求（自己不能付自己的）
+        actionArea = `
+            <div class="pd-notice">
+                <div class="pd-notice-title">付款须知</div>
+                <div class="pd-notice-item">1.代付订单创建后15分钟内未付款，订单会自动取消，可以重新下单。</div>
+                <div class="pd-notice-item">2.当代付订单退款成功后，实付金额将原路退还代付人。</div>
+            </div>
+            <div class="pd-actions">
+                <button class="pd-btn pd-btn-secondary" data-pay-detail-close>关闭</button>
+            </div>
+        `;
+    }
+
+    // 构建全屏弹窗
+    const overlay = document.createElement('div');
+    overlay.className = 'pay-detail-overlay';
+    overlay.innerHTML = `
+        <div class="pay-detail-page">
+            <div class="pd-topbar">
+                <button class="pd-back" data-pay-detail-close>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="pd-title">代付详情</div>
+                <div class="pd-topbar-right"></div>
+            </div>
+
+            <div class="pd-scroll">
+                <div class="pd-user">
+                    <img class="pd-avatar" src="${DOMPurify.sanitize(avatar)}" alt="">
+                    <div class="pd-user-info">
+                        <div class="pd-user-name">${DOMPurify.sanitize(realName)}</div>
+                        <div class="pd-user-greet">${DOMPurify.sanitize(greetMsg)}</div>
+                    </div>
+                </div>
+
+                ${statusCardHtml}
+
+                ${actionArea}
+
+                <div class="pd-section">
+                    <div class="pd-section-title">${shopName}</div>
+                    <div class="pd-items">${itemsHtml}</div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // 事件绑定
+    const close = () => overlay.remove();
+    overlay.querySelectorAll('[data-pay-detail-close]').forEach(btn => btn.addEventListener('click', close));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    const payBtn = overlay.querySelector('[data-pay-detail-action="pay"]');
+    if (payBtn) {
+        payBtn.addEventListener('click', () => {
+            // 代付支付前也需要输入支付密码
+            const amountNum = parseFloat(totalPrice) || 0;
+            const doPay = async () => {
+                close();
+                if (typeof window.sendPayResponse === 'function') {
+                    await window.sendPayResponse(msgId, 'pay');
+                }
+            };
+            if (amountNum > 0 && typeof showPayPassword === 'function') {
+                showPayPassword({
+                    amount: totalPrice,
+                    title: '代付确认',
+                    fromLabel: 'FROM',
+                    fromValue: '余额',
+                    toLabel: 'TO',
+                    toValue: realName + ' 的外卖订单',
+                    item: itemsStr.slice(0, 20),
+                    onSuccess: doPay
+                });
+            } else {
+                doPay();
+            }
+        });
+    }
+
+    document.body.appendChild(overlay);
+};
+
 // 全局函数：处理代付响应
 window.sendPayResponse = async function(msgId, action) {
     const chat = db.characters.find(c => c.id === currentChatId);
@@ -1536,6 +1718,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
                 invisibleRegex = new RegExp([
                     /\[system:.*?\]/.source,
+                    /\[system-display:.*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?(?:接收|退回).*?的转账\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
@@ -1551,6 +1734,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
                 invisibleRegex = new RegExp([
                     /\[system:.*?\]/.source,
+                    /\[system-display:.*?\]/.source,
                     /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?(?:接收|退回).*?的转账\]/.source,
@@ -1618,7 +1802,8 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 }
                 previewText = window.MieStardust ? window.MieStardust.redact(innerText, senderChat.stardustEnabled === false ? null : message.dust) : innerText;
             } else {
-                if (/\[.*?的表情包[：:].*?\]/.test(previewText)) previewText = '[表情包]';
+                if (message.isPovSnap) previewText = '对方发了一张图片';
+                else if (/\[.*?的表情包[：:].*?\]/.test(previewText)) previewText = '[表情包]';
                 else if (/\[.*?的语音[：:].*?\]/.test(previewText)) previewText = '[语音]';
                 else if (/\[.*?发来的照片\/视频[：:].*?\]/.test(previewText)) previewText = '[照片/视频]';
                 else if (/\[.*?的转账[：:].*?\]/.test(previewText) || /\[.*?向.*?转账[：:].*?\]/.test(previewText)) previewText = '[转账]';
@@ -1629,7 +1814,9 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             }
             
             // 通知静音中的会话：只累计未读，不弹这个角色的顶栏通知
-            if (!(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId))) {
+            // 时间感知间隔条（距离上次聊天…）：纯视觉展示，不弹顶栏通知
+            if (!(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId)) &&
+                !/^\[system-display:距离上次聊天/.test(previewText || '')) {
                 showToast({
                     avatar: senderAvatar,
                     name: senderName,
@@ -1851,17 +2038,32 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     shouldShowTimestamp = true;
                 }
 
+                const sharedArrival = !!(window.BubbleArrival && BubbleArrival.isEnabled(character));
+                const unseenOn = !!(window.UnseenBelow && UnseenBelow.isEnabled(character));
+                const stayInHistory = unseenOn && !UnseenBelow.isPinned(messageArea);
+                const beforeArrival = sharedArrival ? BubbleArrival.capture(messageArea) : null;
+                const arriving = [];
+
                 if (shouldShowTimestamp) {
                     const timeDivider = document.createElement('div');
                     timeDivider.className = 'message-wrapper system-notification time-divider';
                     const timeText = formatTimeDivider(message.timestamp);
                     timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: 12px; padding: 2px 8px;">${timeText}</div>`;
                     messageArea.appendChild(timeDivider);
+                    arriving.push(timeDivider);
                 }
 
                 messageArea.appendChild(bubbleElement);
-                animateMessageIn(bubbleElement);
-                messageArea.scrollTop = messageArea.scrollHeight;
+                arriving.push(bubbleElement);
+                if (sharedArrival && !stayInHistory) {
+                    BubbleArrival.pinToBottom(messageArea);
+                    BubbleArrival.run(messageArea, beforeArrival, arriving, el => BubbleArrival.sideOf(el));
+                } else if (stayInHistory) {
+                    UnseenBelow.onMessageAppended(bubbleElement);
+                } else {
+                    animateMessageIn(bubbleElement);
+                    messageArea.scrollTop = messageArea.scrollHeight;
+                }
             }
         }
     } else { 
@@ -1943,17 +2145,32 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 shouldShowTimestamp = true;
             }
 
+            const sharedArrival = !!(window.BubbleArrival && BubbleArrival.isEnabled(group));
+            const unseenOn = !!(window.UnseenBelow && UnseenBelow.isEnabled(group));
+            const stayInHistory = unseenOn && !UnseenBelow.isPinned(messageArea);
+            const beforeArrival = sharedArrival ? BubbleArrival.capture(messageArea) : null;
+            const arriving = [];
+
             if (shouldShowTimestamp) {
                 const timeDivider = document.createElement('div');
                 timeDivider.className = 'message-wrapper system-notification time-divider';
                 const timeText = formatTimeDivider(message.timestamp);
                 timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: 12px; padding: 2px 8px;">${timeText}</div>`;
                 messageArea.appendChild(timeDivider);
+                arriving.push(timeDivider);
             }
 
             messageArea.appendChild(bubbleElement);
-            animateMessageIn(bubbleElement);
-            messageArea.scrollTop = messageArea.scrollHeight;
+            arriving.push(bubbleElement);
+            if (sharedArrival && !stayInHistory) {
+                BubbleArrival.pinToBottom(messageArea);
+                BubbleArrival.run(messageArea, beforeArrival, arriving, el => BubbleArrival.sideOf(el));
+            } else if (stayInHistory) {
+                UnseenBelow.onMessageAppended(bubbleElement);
+            } else {
+                animateMessageIn(bubbleElement);
+                messageArea.scrollTop = messageArea.scrollHeight;
+            }
         }
     }
 }

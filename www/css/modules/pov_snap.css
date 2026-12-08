@@ -219,7 +219,7 @@
 .snap-card {
     width: 218px;
     margin: 0 8px;
-    padding: 7px 7px 26px;
+    padding: 7px;
     background: #fff;
     border-radius: 6px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
@@ -241,19 +241,7 @@
     object-fit: cover;
 }
 
-.snap-card .sc-cap {
-    position: absolute;
-    left: 9px;
-    right: 9px;
-    bottom: 6px;
-    font-size: 11px;
-    color: #9a9a9a;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-/* 照片卡自己带说明，不需要通用时间戳挤进来 */
+/* 照片卡本身没有再额外写字，通用时间戳也不挤进来 */
 .snap-card .message-time {
     display: none !important;
 }
@@ -288,7 +276,7 @@
     left: 7px;
     right: 7px;
     top: 7px;
-    bottom: 26px;
+    bottom: 7px;
     display: flex;
     flex-direction: column;
     align-items: center;

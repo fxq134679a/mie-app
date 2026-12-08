@@ -14,17 +14,6 @@ const STORAGE_CATEGORIES = [
 ];
 
 let currentStorageSizes = {};
-let selectedModules = {
-    chats: true,
-    contacts: true,
-    worldbooks: true,
-    personas: true,
-    wallpapers: true,
-    fonts: true,
-    settings: true,
-    xApp: true,
-    instagram: true
-};
 
 function formatBytes(bytes, decimals = 2) {
     if (bytes === 0) return '0 B';
@@ -148,6 +137,8 @@ async function calculateStorageSize() {
                 fonts.forEach(font => {
                     if (font.file && font.file.size) {
                         sizes.fonts += font.file.size;
+                    } else if (font.fsPath && font.size) {
+                        sizes.fonts += font.size;
                     }
                 });
             }
@@ -164,9 +155,8 @@ function renderStorageUI() {
     const totalEl = document.getElementById('storage-total-size');
     const barChart = document.getElementById('storage-bar-chart');
     const legendContainer = document.getElementById('storage-legend-container');
-    const backupOptions = document.getElementById('storage-backup-options');
 
-    if (!totalEl || !barChart || !legendContainer || !backupOptions) return;
+    if (!totalEl || !barChart || !legendContainer) return;
 
     totalEl.textContent = formatBytes(currentStorageSizes.total);
 
@@ -197,48 +187,6 @@ function renderStorageUI() {
             </div>
         `;
     });
-
-    // Render Backup Options
-    backupOptions.innerHTML = '';
-    STORAGE_CATEGORIES.forEach(cat => {
-        if (cat.key === 'other') return; // 不在备份选项中显示其他缓存
-        const size = currentStorageSizes[cat.key] || 0;
-        const isChecked = selectedModules[cat.key] ? 'checked' : '';
-        backupOptions.innerHTML += `
-            <div class="storage-setting-item">
-                <div class="storage-setting-info">
-                    <span class="storage-setting-name">${cat.name}</span>
-                    <span class="storage-setting-desc">${cat.desc} (${formatBytes(size)})</span>
-                </div>
-                <label class="kkt-switch">
-                    <input type="checkbox" class="backup-module-checkbox" data-key="${cat.key}" ${isChecked}>
-                    <span class="kkt-slider"></span>
-                </label>
-            </div>
-        `;
-    });
-    
-    backupOptions.innerHTML += `
-        <div style="font-size: 12px; color: #888; margin-top: 15px; text-align: center;">
-            * 注：为避免备份文件过大导致崩溃，相册、工坊历史等包含大量图片的本地缓存数据不参与导出。
-        </div>
-    `;
-
-    // Bind Checkbox Events
-    document.querySelectorAll('.backup-module-checkbox').forEach(cb => {
-        cb.addEventListener('change', (e) => {
-            selectedModules[e.target.dataset.key] = e.target.checked;
-            updateSelectAllBtn();
-        });
-    });
-    updateSelectAllBtn();
-}
-
-function updateSelectAllBtn() {
-    const btn = document.getElementById('storage-select-all-btn');
-    if (!btn) return;
-    const allSelected = Object.values(selectedModules).every(v => v);
-    btn.textContent = allSelected ? '全不选' : '全选';
 }
 
 function setupStorageAnalysisScreen() {
@@ -271,17 +219,6 @@ function setupStorageAnalysisScreen() {
     });
 
     observer.observe(screen, { attributes: true, attributeFilter: ['class'] });
-
-    // Select All Button
-    const selectAllBtn = document.getElementById('storage-select-all-btn');
-    if (selectAllBtn) {
-        selectAllBtn.addEventListener('click', () => {
-            const allSelected = Object.values(selectedModules).every(v => v);
-            const newValue = !allSelected;
-            Object.keys(selectedModules).forEach(k => selectedModules[k] = newValue);
-            renderStorageUI();
-        });
-    }
 
     // Export Button
     const exportBtn = document.getElementById('storage-export-btn');
@@ -379,123 +316,118 @@ function setupStorageAnalysisScreen() {
     try { updatePersistenceStatus(); } catch (e) { /* 忽略 */ }
 }
 
-// --- 导出逻辑 ---
-async function handleExport() {
-    if (!Object.values(selectedModules).some(v => v)) {
-        showToast('请至少选择一项要导出的数据');
-        return;
-    }
+// --- 导出逻辑（全量备份） ---
+// 一键导出软件内的全部数据：角色(含聊天/通话/相册)、群聊、世界书、人设、美化、
+// 设置、各APP数据、生图缓存、阅读器、收藏库、字体文件……一个不漏。
+// db 对象的键通用导出——以后新增模块的数据键自动被带上，不需要改这里。
 
+// JSON 安全深拷贝；失败返回 undefined
+function _safeClone(v) {
+    try { return JSON.parse(JSON.stringify(v)); } catch (e) { return undefined; }
+}
+
+// Blob / ArrayBuffer → base64（导出字体文件本体用）
+function _blobToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => {
+            const s = String(r.result || '');
+            const idx = s.indexOf(',');
+            resolve(idx >= 0 ? s.slice(idx + 1) : s);
+        };
+        r.onerror = () => reject(r.error || new Error('readAsDataURL failed'));
+        r.readAsDataURL(file);
+    });
+}
+
+function _bufToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+}
+
+// Dexie 独有表（db 内存态之外的全部落库数据）
+const BACKUP_DEXIE_TABLES = [
+    'workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps',
+    'reader_books', 'reader_chapters', 'reader_comments',
+    'cove_chapter_cache', 'cove_analysis_cache', 'keepsakes', 'customFonts'
+];
+
+// 导入时被专门逻辑处理的键；其余 db 键走「通用数据导入」（新模块数据自动覆盖）
+const IMPORT_HANDLED_KEYS = new Set([
+    'characters', 'groups', 'worldBooks', 'wbCategories',
+    'myPersonaPresets', 'homeSignature', 'activePersonaId',
+    'wallpaper', 'bubbleCssPresets', 'globalCss', 'globalCssPresets',
+    'notificationCss', 'notificationCssPresets', 'myStickers', 'moreProfileCardBg',
+    'themeSettings', 'themePresets', 'fontUrl', 'fontPresets', 'xAvatarSettings',
+    // 非数据键
+    '_exportVersion', '__chunks__', 'version', 'timestamp', 'modules', 'dexie',
+    'type', 'format', 'appVersion', 'exportedKeys'
+]);
+
+async function handleExport() {
     const exportBtn = document.getElementById('storage-export-btn');
     const exportText = document.getElementById('storage-export-text');
     exportBtn.disabled = true;
     exportText.textContent = '处理中...';
 
     try {
-        let exportData = {
+        if (!db || !db.characters) await loadData();
+
+        const exportData = {
             version: appVersion,
             timestamp: new Date().toISOString(),
+            format: 'full',
             modules: {}
         };
 
-        // 1. Chats & Contacts
-        if (selectedModules.chats || selectedModules.contacts) {
-            exportData.modules.characters = [];
-            exportData.modules.groups = [];
+        // 1) 角色与群聊：完整导出（聊天记录 + 通话记录 + 相册）
+        exportData.modules.characters = (db.characters || []).map(c => _safeClone(c) || c);
+        exportData.modules.groups = (db.groups || []).map(g => _safeClone(g) || g);
 
-            db.characters.forEach(char => {
-                let exportChar = { ...char };
-                if (!selectedModules.chats) {
-                    exportChar.history = [];
-                    exportChar.callHistory = [];
+        // 2) db 其余全部键：世界书/人设/美化/设置/钱包/信箱/社区/小组件/各APP……
+        //    通用导出，新模块的数据键无需登记即可带上
+        Object.keys(db).forEach(key => {
+            if (key === 'characters' || key === 'groups') return;
+            const v = _safeClone(db[key]);
+            if (v !== undefined) exportData.modules[key] = v;
+        });
+
+        // 3) Dexie 独有表：生图历史/相册照片/阅读器/收藏库/字体文件……
+        //    放在 modules.dexie 里，导入端从 mods.dexie 读取
+        exportData.modules.dexie = {};
+        if (dexieDB) {
+            for (const t of BACKUP_DEXIE_TABLES) {
+                try {
+                    if (dexieDB[t]) exportData.modules.dexie[t] = await dexieDB[t].toArray();
+                } catch (e) {
+                    console.warn('[备份] 读取表失败:', t, e);
                 }
-                if (!selectedModules.contacts) {
-                    // If only exporting chats, we still need basic info to identify the char
-                    exportChar = { id: char.id, name: char.name, history: char.history, callHistory: char.callHistory };
+            }
+            // 字体文件本体读成 base64 塞进记录（native 存 Documents / 浏览器存 Blob）
+            if (Array.isArray(exportData.modules.dexie.customFonts)) {
+                for (const f of exportData.modules.dexie.customFonts) {
+                    try {
+                        if (f && f.fsPath && window.MieFontStore) {
+                            const buf = await window.MieFontStore.read(f.fsPath);
+                            if (buf) { f.data = _bufToBase64(buf); delete f.file; }
+                        } else if (f && f.file instanceof Blob) {
+                            f.data = await _blobToBase64(f.file);
+                            delete f.file;
+                        }
+                    } catch (e) {
+                        console.warn('[备份] 字体文件读取失败:', f && f.id, e);
+                    }
                 }
-                // 始终不导出 gallery
-                exportChar.gallery = [];
-                exportData.modules.characters.push(exportChar);
-            });
-
-            db.groups.forEach(group => {
-                let exportGroup = { ...group };
-                if (!selectedModules.chats) {
-                    exportGroup.history = [];
-                    exportGroup.callHistory = [];
-                }
-                if (!selectedModules.contacts) {
-                    exportGroup = { id: group.id, name: group.name, history: group.history, callHistory: group.callHistory };
-                }
-                exportData.modules.groups.push(exportGroup);
-            });
-        }
-
-        // 2. Worldbooks
-        if (selectedModules.worldbooks) {
-            exportData.modules.worldBooks = db.worldBooks;
-            exportData.modules.wbCategories = db.wbCategories;
-        }
-
-        // 3. Personas
-        if (selectedModules.personas) {
-            exportData.modules.myPersonaPresets = db.myPersonaPresets;
-            exportData.modules.homeSignature = db.homeSignature;
-            exportData.modules.activePersonaId = db.activePersonaId;
-        }
-
-        // 4. Wallpapers
-        if (selectedModules.wallpapers) {
-            exportData.modules.wallpaper = db.wallpaper;
-            exportData.modules.bubbleCssPresets = db.bubbleCssPresets;
-            exportData.modules.globalCss = db.globalCss;
-            exportData.modules.globalCssPresets = db.globalCssPresets;
-            exportData.modules.notificationCss = db.notificationCss;
-            exportData.modules.notificationCssPresets = db.notificationCssPresets;
-            exportData.modules.myStickers = db.myStickers;
-            exportData.modules.moreProfileCardBg = db.moreProfileCardBg;
-            exportData.modules.themeSettings = db.themeSettings;
-            exportData.modules.themePresets = db.themePresets;
-        }
-
-        // 5. Fonts
-        if (selectedModules.fonts) {
-            exportData.modules.fontUrl = db.fontUrl;
-            exportData.modules.fontPresets = db.fontPresets;
-        }
-
-        // 6. Settings
-        if (selectedModules.settings) {
-            const settingsKeys = [
-                'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 
-                'customIcons', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders', 
-                'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'globalSendSound', 
-                'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets', 
-                'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint', 'workshopSettings', 
-                'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder', 'homeLayoutPages', 
-                'widgetTemplates', 'addedWidgets', 'backupReminderSettings', 'stUnlocked'
-            ];
-            settingsKeys.forEach(key => {
-                exportData.modules[key] = db[key];
-            });
-        }
-
-        // 7. X/Twitter APP
-        if (selectedModules.xApp) {
-            exportData.modules.xAvatarSettings = db.xAvatarSettings;
-        }
-
-        // 8. Instagram
-        if (selectedModules.instagram) {
-            const igExportKeys = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications'];
-            igExportKeys.forEach(key => {
-                exportData.modules[key] = db[key];
-            });
+            }
         }
 
         const jsonString = JSON.stringify(exportData);
         const dataBlob = new Blob([jsonString]);
-        
+
         try {
             const compressionStream = new CompressionStream('gzip');
             const compressedStream = dataBlob.stream().pipeThrough(compressionStream);
@@ -640,14 +572,24 @@ function detectImportItems(mods) {
     const len = k => Array.isArray(mods[k]) ? mods[k].length : 0;
     const historyMsgs = [].concat(mods.characters || [], mods.groups || [])
         .reduce((n, c) => n + (Array.isArray(c.history) ? c.history.length : 0), 0);
+    const galleryChars = [].concat(mods.characters || [], mods.groups || [])
+        .filter(c => Array.isArray(c.gallery) && c.gallery.length > 0).length;
+    const dexie = mods.dexie || {};
+    const dCount = names => names.reduce((n, t) => n + (Array.isArray(dexie[t]) ? dexie[t].length : 0), 0);
+    // 备份里未被专门逻辑处理的 db 键（新模块数据、钱包/信箱/社区等）走通用导入
+    const genericKeyCount = Object.keys(mods).filter(k => !IMPORT_HANDLED_KEYS.has(k) && k !== 'dexie').length;
     return [
-        { key: 'contacts', icon: '👤', name: '角色与群聊', count: len('characters') + len('groups'), unit: '个', detected: len('characters') + len('groups') > 0 },
+        { key: 'contacts', icon: '👤', name: '角色与群聊', count: len('characters') + len('groups') + galleryChars, unit: '个(含相册)', detected: len('characters') + len('groups') > 0 },
         { key: 'chats', icon: '💬', name: '聊天记录', count: historyMsgs, unit: '条消息', detected: historyMsgs > 0 },
         { key: 'worldbooks', icon: '🌍', name: '世界书', count: len('worldBooks'), unit: '条', detected: len('worldBooks') > 0 },
         { key: 'personas', icon: '🪪', name: '用户设定', count: len('myPersonaPresets') || (has('homeSignature') ? 1 : 0), unit: '项', detected: len('myPersonaPresets') > 0 || has('homeSignature') },
         { key: 'wallpapers', icon: '🎨', name: '壁纸与外观', count: len('myStickers') + len('themePresets') + len('bubbleCssPresets'), unit: '项', detected: len('myStickers') > 0 || len('themePresets') > 0 || len('bubbleCssPresets') > 0 || has('wallpaper') },
         { key: 'fonts', icon: '🔤', name: '字体', count: len('fontPresets') || (has('fontUrl') ? 1 : 0), unit: '项', detected: len('fontPresets') > 0 || has('fontUrl') },
-        { key: 'settings', icon: '⚙️', name: '基础设置（API / 桌面布局等）', count: IMPORT_SETTINGS_KEYS.filter(has).length, unit: '项', detected: IMPORT_SETTINGS_KEYS.some(has) },
+        { key: 'fontfiles', icon: '🔠', name: '字体文件', count: dCount(['customFonts']), unit: '个', detected: dCount(['customFonts']) > 0 },
+        { key: 'settings', icon: '⚙️', name: '设置与其他数据', count: IMPORT_SETTINGS_KEYS.filter(has).length + genericKeyCount, unit: '项', detected: IMPORT_SETTINGS_KEYS.some(has) || genericKeyCount > 0 },
+        { key: 'genimages', icon: '🖼️', name: '生图缓存与照片', count: dCount(['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps']), unit: '条', detected: dCount(['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps']) > 0 },
+        { key: 'reader', icon: '📚', name: '阅读器数据', count: dCount(['reader_books', 'reader_chapters', 'reader_comments', 'cove_chapter_cache', 'cove_analysis_cache']), unit: '条', detected: dCount(['reader_books', 'reader_chapters', 'reader_comments', 'cove_chapter_cache', 'cove_analysis_cache']) > 0 },
+        { key: 'keepsakes', icon: '🫧', name: '收藏库', count: dCount(['keepsakes']), unit: '段', detected: dCount(['keepsakes']) > 0 },
         { key: 'xApp', icon: '🐦', name: '推特APP', count: has('xAvatarSettings') ? 1 : 0, unit: '项', detected: has('xAvatarSettings') },
         { key: 'instagram', icon: '📸', name: 'Instagram', count: IMPORT_IG_KEYS.filter(has).length, unit: '项', detected: IMPORT_IG_KEYS.some(has) }
     ];
@@ -689,8 +631,9 @@ async function executeImportMerge(mods, sel) {
                             existingChar.history = tempHistory;
                             existingChar.callHistory = tempCallHistory;
                         }
-                        // 始终保留原有的 gallery
-                        existingChar.gallery = tempGallery;
+                        // 备份里有相册就还原（全量备份）；旧版备份没有相册则保留本地
+                        existingChar.gallery = (Array.isArray(importedChar.gallery) && importedChar.gallery.length > 0)
+                            ? importedChar.gallery : tempGallery;
                     }
                 } else {
                     added++;
@@ -856,6 +799,83 @@ async function executeImportMerge(mods, sel) {
                 if (mods[key] !== undefined) db[key] = mods[key];
             });
         });
+    }
+
+    // 9. 通用数据导入：备份里所有未被上面专门处理的 db 键（钱包/信箱/社区/小组件/
+    //    未来新模块的数据……）一并还原，保证全量备份导入不漏
+    if (sel.settings) {
+        runModule('其他数据', () => {
+            Object.keys(mods).forEach(key => {
+                if (IMPORT_HANDLED_KEYS.has(key) || key === 'dexie') return;
+                if (mods[key] === undefined) return;
+                db[key] = mods[key];
+            });
+        });
+    }
+
+    // 10. Dexie 独有表：生图缓存/照片/阅读器/收藏库/字体文件
+    if (mods.dexie) {
+        const restoreTables = async (names) => {
+            if (!dexieDB) return 0;
+            let n = 0;
+            for (const name of names) {
+                const rows = mods.dexie[name];
+                if (!Array.isArray(rows) || rows.length === 0 || !dexieDB[name]) continue;
+                try { await dexieDB[name].bulkPut(JSON.parse(JSON.stringify(rows))); n += rows.length; }
+                catch (e) { console.error('[备份] 还原表失败:', name, e); }
+            }
+            return n;
+        };
+        const tableGroups = [
+            { sel: 'genimages', names: ['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps'], label: '生图缓存' },
+            { sel: 'reader', names: ['reader_books', 'reader_chapters', 'reader_comments', 'cove_chapter_cache', 'cove_analysis_cache'], label: '阅读器' },
+            { sel: 'keepsakes', names: ['keepsakes'], label: '收藏库' }
+        ];
+        for (const g of tableGroups) {
+            if (!sel[g.sel]) continue;
+            try {
+                const n = await restoreTables(g.names);
+                if (n > 0) importReport.ok.push(g.label + '(' + n + '条)');
+            } catch (err) {
+                importReport.fail.push(g.label + '：' + (err && err.message ? err.message.slice(0, 40) : '未知错误'));
+            }
+        }
+        // 字体文件：带 base64 数据的记录恢复文件本体
+        if (sel.fontfiles && Array.isArray(mods.dexie.customFonts) && mods.dexie.customFonts.length > 0) {
+            try {
+                let n = 0;
+                for (const row of mods.dexie.customFonts) {
+                    if (!row || !row.id) continue;
+                    const rec = { id: row.id, name: row.name, size: row.size, timestamp: row.timestamp || Date.now() };
+                    if (row.data) {
+                        let restored = false;
+                        try {
+                            const FS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+                            if (FS) {
+                                const path = 'mie_font_' + row.id + '.bin';
+                                await FS.writeFile({ path: path, data: row.data, directory: 'Documents', encoding: 'base64' });
+                                rec.fsPath = path;
+                                restored = true;
+                            }
+                        } catch (e) { console.warn('[备份] 字体写盘失败，回退 Blob:', e); }
+                        if (!restored) {
+                            try {
+                                const bin = atob(row.data);
+                                const bytes = new Uint8Array(bin.length);
+                                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                                rec.file = new Blob([bytes]);
+                            } catch (e) { console.warn('[备份] 字体 base64 解码失败:', row.id, e); }
+                        }
+                    } else if (row.fsPath) {
+                        rec.fsPath = row.fsPath;
+                    }
+                    try { await dexieDB.customFonts.put(rec); n++; } catch (e) { console.error('[备份] 字体记录写入失败:', row.id, e); }
+                }
+                if (n > 0) importReport.ok.push('字体文件(' + n + '个)');
+            } catch (err) {
+                importReport.fail.push('字体文件：' + (err && err.message ? err.message.slice(0, 40) : '未知错误'));
+            }
+        }
     }
 
     // 落盘 + 校验（无论哪个模块失败都保证执行）
@@ -1283,8 +1303,6 @@ function setupCleanImageCache() {
     
     // The modal might not be in DOM immediately if it's injected, but it's in index.html currently.
     if (!modal || !form) return;
-    
-    const checkboxes = form.querySelectorAll('input[type="checkbox"]');
 
     let cacheSizes = {
         generated: 0,
@@ -1384,14 +1402,17 @@ function setupCleanImageCache() {
         document.getElementById('size-sticker-images').textContent = `(${formatBytes(cacheSizes.stickers)})`;
     }
 
+    const getCheckboxes = () => form.querySelectorAll('input[type="checkbox"]');
+
     // Use event delegation for the open button since it's injected dynamically
     document.addEventListener('click', async (e) => {
         if (e.target && (e.target.id === 'open-clean-cache-btn' || e.target.closest('#open-clean-cache-btn'))) {
             modal.classList.add('visible');
             form.style.display = 'none';
             loadingDiv.style.display = 'block';
-            confirmBtn.disabled = true;
-            checkboxes.forEach(cb => cb.checked = false);
+            // 确认按钮不再用 disabled 卡死：未勾选时点击只给提示，避免看起来"毫无反应"
+            confirmBtn.disabled = false;
+            getCheckboxes().forEach(cb => cb.checked = false);
 
             await calculateCacheSizes();
 
@@ -1406,19 +1427,19 @@ function setupCleanImageCache() {
         };
     }
 
-    checkboxes.forEach(cb => {
-        cb.addEventListener('change', () => {
-            const anyChecked = Array.from(checkboxes).some(c => c.checked);
-            confirmBtn.disabled = !anyChecked;
-        });
-    });
+    let cleaning = false;
 
-    form.onsubmit = async (e) => {
-        e.preventDefault();
-        const selectedCategories = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
-        
-        if (selectedCategories.length === 0) return;
+    async function runClean() {
+        if (cleaning) return;
+        // 勾选状态点击时实时从 DOM 读取（不依赖之前绑定的节点引用）
+        const selectedCategories = Array.from(getCheckboxes()).filter(cb => cb.checked).map(cb => cb.value);
 
+        if (selectedCategories.length === 0) {
+            showToast('请先勾选要清理的类型');
+            return;
+        }
+
+        cleaning = true;
         confirmBtn.disabled = true;
         confirmBtn.textContent = '清理中...';
 
@@ -1493,9 +1514,11 @@ function setupCleanImageCache() {
             }
 
             if (selectedCategories.includes('stickers')) {
-                const originalLength = db.myStickers.length;
-                db.myStickers = db.myStickers.filter(sticker => !isBase64Image(sticker.url));
-                if (originalLength !== db.myStickers.length) dataChanged = true;
+                if (Array.isArray(db.myStickers)) {
+                    const originalLength = db.myStickers.length;
+                    db.myStickers = db.myStickers.filter(sticker => !isBase64Image(sticker.url));
+                    if (originalLength !== db.myStickers.length) dataChanged = true;
+                }
             }
 
             if (dataChanged) {
@@ -1504,7 +1527,7 @@ function setupCleanImageCache() {
 
             showToast('清理完成！');
             modal.classList.remove('visible');
-            
+
             const screen = document.getElementById('storage-analysis-screen');
             if (screen && screen.classList.contains('active')) {
                 currentStorageSizes = await calculateStorageSize();
@@ -1515,9 +1538,33 @@ function setupCleanImageCache() {
             console.error("Error cleaning cache:", error);
             showToast('清理过程中发生错误');
         } finally {
+            cleaning = false;
             confirmBtn.disabled = false;
             confirmBtn.textContent = '确认清理';
         }
+    }
+
+    // 直接绑在按钮上的 click（不依赖 form submit —— 部分 WKWebView 环境下
+    // form 的 submit 事件不可靠，导致点「确认清理」毫无反应）
+    confirmBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        runClean();
+    });
+
+    // 文档级兜底委托：确认按钮节点被重注入/替换后仍然有效
+    // （confirmBtn 自身的 listener 已处理时会因 cleaning 标志去重）
+    document.addEventListener('click', (e) => {
+        if (!e.target || !e.target.closest) return;
+        if (e.target.closest('#confirm-clean-btn') && modal.classList.contains('visible') && !confirmBtn.contains(e.target)) {
+            e.preventDefault();
+            runClean();
+        }
+    });
+
+    // 表单 submit 兜底（回车提交等场景），与按钮 click 之间用 cleaning 标志去重
+    form.onsubmit = (e) => {
+        e.preventDefault();
+        runClean();
     };
 }
 

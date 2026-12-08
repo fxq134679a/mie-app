@@ -171,7 +171,7 @@
             const t = m[1].trim();
             return {
                 who: msg.role === 'user' ? 'me' : 'ai', text: '',
-                voice: { duration: calculateVoiceDuration(t), transcript: t }
+                voice: { duration: calculateVoiceDuration(window.MinimaxVoice ? window.MinimaxVoice.stripMarkers(t) : t), transcript: t }
             };
         }
         // 表情包：消息自带 stickerData（B 的 sendSticker 会带），否则按名字解析 myStickers
@@ -224,6 +224,7 @@
 
     // ==================== 已读回执（C 界面内存态，不写进共享数据） ====================
     const readIds = new Set();
+    const expandedStacks = new Set();   // 多图折叠：记住哪些消息处于「展开」状态，列表重建后恢复
     function markAllRead(chat) {
         (chat && chat.history || []).forEach(msg => { if (msg.role === 'user') readIds.add(msg.id); });
     }
@@ -615,6 +616,7 @@
     }
 
     // ==================== 发图片（走 B 的识图链路，自己带一个隐藏的选图框） ====================
+    // 支持一次选 1~N 张；多张在聊天里叠成一摞（chat-photo-stack），可左右拨、可展开
     let imgInput = null;
     function pickCImage() {
         if (typeof sendImageForRecognition !== 'function') {
@@ -629,20 +631,26 @@
             imgInput = document.createElement('input');
             imgInput.type = 'file';
             imgInput.accept = 'image/*';
+            imgInput.multiple = true;                 // 关键：手机相册可多选
             imgInput.style.display = 'none';
             document.body.appendChild(imgInput);
             imgInput.addEventListener('change', async () => {
-                const f = imgInput.files && imgInput.files[0];
+                const files = Array.prototype.slice.call(imgInput.files || []);
                 imgInput.value = '';
-                if (!f) return;
+                if (!files.length) return;
                 try {
-                    const url = (typeof compressImage === 'function')
-                        ? await compressImage(f, { quality: 0.8, maxWidth: 1024, maxHeight: 1024 })
-                        : await new Promise((res, rej) => {
-                            const fr = new FileReader();
-                            fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(f);
-                        });
-                    await sendImageForRecognition(url);
+                    const urls = [];
+                    for (const f of files) {
+                        const url = (typeof compressImage === 'function')
+                            ? await compressImage(f, { quality: 0.8, maxWidth: 1024, maxHeight: 1024 })
+                            : await new Promise((res, rej) => {
+                                const fr = new FileReader();
+                                fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(f);
+                            });
+                        urls.push(url);
+                    }
+                    // 多条一起发：一条消息带 N 个 image parts，聊天里叠成一摞；识图链路仍按最后一条带图处理
+                    await sendCImages(urls);
                     scheduleSync(true);
                 } catch (e) {
                     console.error('[CMode] image send failed:', e);
@@ -651,6 +659,35 @@
             });
         }
         imgInput.click();
+    }
+
+    // 一次发多张：复用 B 的数据格式，一条消息里塞 N 个 image part
+    async function sendCImages(urls) {
+        if (!urls || !urls.length) return;
+        if (typeof isGenerating !== 'undefined' && isGenerating) return;
+        const chat = (currentChatType === 'private')
+            ? db.characters.find(c => c.id === currentChatId)
+            : db.groups.find(g => g.id === currentChatId);
+        if (!chat) return;
+        const myName = (currentChatType === 'private') ? chat.myName : chat.me.nickname;
+        const label = urls.length > 1 ? ('发来了 ' + urls.length + ' 张图片') : '发来了一张图片';
+        const textPrompt = '[' + myName + label + '：]';
+        const parts = [{ type: 'text', text: textPrompt }];
+        urls.forEach(u => parts.push({ type: 'image', data: u }));
+        const message = {
+            id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            role: 'user',
+            content: urls[urls.length - 1],
+            parts: parts,
+            timestamp: Date.now()
+        };
+        if (currentChatType === 'group') message.senderId = 'user_me';
+        if (!Array.isArray(chat.history)) chat.history = [];
+        chat.history.push(message);
+        if (typeof addMessageBubble === 'function') addMessageBubble(message, currentChatId, currentChatType);
+        if (typeof saveData === 'function') await saveData();
+        if (typeof renderChatList === 'function') renderChatList();
+        scheduleSync(true);
     }
 
     // ==================== 语音：底栏切换 / 按住说话 / 框内麦克风转文字 ====================
@@ -956,8 +993,8 @@
         const charId = currentChatType === 'private' ? chat.id : (msg.senderId || null);
         (async () => {
             try {
-                const audio = (window.MinimaxVoice.hasSfxMarkers && window.MinimaxVoice.hasSfxMarkers(v.transcript))
-                    ? await window.MinimaxVoice.speakSequence(v.transcript, charId)
+                const audio = (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(v.transcript, charId, msg.voiceBed))
+                    ? await window.MinimaxVoice.speakSequence(v.transcript, charId, null, msg.voiceBed)
                     : await window.MinimaxVoice.speak(v.transcript, charId);
                 if (!audio) { el.classList.remove('playing'); return; }
                 ['ended', 'error', 'pause'].forEach(ev =>
@@ -1350,9 +1387,35 @@
         box.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
+    // 相册（WECHAT/C 模式）：和 PHONE 模式一样弹「输入描述」窗，不直接选本地图
+    function cOpenPvModal() {
+        const modal = document.getElementById('send-pv-modal');
+        const form = document.getElementById('send-pv-form');
+        const input = document.getElementById('pv-text-input');
+        if (!modal || !form) { cToast('相册功能不可用'); return; }
+        if (typeof sendMyPhotoVideo !== 'function') { cToast('相册功能未加载'); return; }
+        if (typeof isGenerating !== 'undefined' && isGenerating) { cToast('对方正在回复，等一下再发'); return; }
+        form.reset();
+        if (modal.parentElement !== document.body) { modal._cHome = modal.parentElement; document.body.appendChild(modal); }
+        modal.classList.add('visible');
+        // submit 已由 PHONE 的 setupPhotoVideoSystem 绑到 sendMyPhotoVideo，这里只补一次 C 列表刷新，不重复发送
+        if (!form._cSyncBound) {
+            form.addEventListener('submit', function () {
+                if (typeof scheduleSync === 'function') scheduleSync(true);
+            });
+            form._cSyncBound = true;
+        }
+        if (!modal._pvBgBound) {
+            modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('visible'); });
+            modal._pvBgBound = true;
+        }
+        watchPhoneModalClose(modal);
+        setTimeout(function () { try { input.focus(); } catch (e) {} }, 50);
+    }
+
     // ＋ 面板 = B 模式那套功能集（顺序 / 隐藏都跟着「管理功能集」的配置）
     const C_FN_DO = {
-        'photo-video-btn': () => pickCImage(),
+        'photo-video-btn': () => cOpenPvModal(),
         'wallet-btn': () => cMoneySheet('transfer'),
         'red-packet-btn': () => cMoneySheet('redpacket'),
         'voice-message-btn': () => setVoiceMode(true),
@@ -1891,6 +1954,7 @@
         'app-treasure-map': ['t', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 5.4 3.4 7.4v11.2l5.8-2 5.8 2 5.6-2V5.4l-5.6 2Z"/><path d="M9.2 5.4v11.2M15 7.4v11.2"/></svg>'],
         'app-tongye': ['g', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4.4h8.2l3 3v9.4a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2V6.4a2 2 0 0 1 2-2Z"/><path d="M12.6 18.8v.8a2 2 0 0 1-2 2H5.6a2 2 0 0 1-2-2v-9.4a2 2 0 0 1 2-2h1"/></svg>'],
         'app-diary': ['p', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.4" y="4" width="13.6" height="16" rx="2.4"/><path d="M9.6 4v16"/><path d="M12.2 9h5.2M12.2 12.6h5.2"/><path d="M3.6 7.6h2.8M3.6 12h2.8M3.6 16.4h2.8"/></svg>'],
+        'app-memory': ['b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 8.6a1.7 1.7 0 0 1 1.7-1.7h3.3l2 2.2h6.1a1.7 1.7 0 0 1 1.7 1.7v7.3a1.7 1.7 0 0 1-1.7 1.7H6.3a1.7 1.7 0 0 1-1.7-1.7Z"/><path d="M12 11.8l1.1 2.1 2.3.35-1.65 1.6.4 2.3-2.15-1.1-2.15 1.1.4-2.3-1.65-1.6 2.3-.35Z"/></svg>'],
         'app-engawa': ['p', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 11.2 12 5.4l8.6 5.8"/><path d="M5.6 12.6v6.8M18.4 12.6v6.8M4.4 19.6h15.2"/><circle cx="12" cy="15.4" r="2.2"/></svg>'],
         'app-have-you-eaten': ['k', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12.6h16.8c0 4-3.8 6.8-8.4 6.8s-8.4-2.8-8.4-6.8Z"/><path d="M13.4 4.6 19.8 9M16.4 4.2l3.4 2.4"/></svg>'],
     };
@@ -2434,7 +2498,12 @@
             } else if (info.stk) {
                 body += '<div class="c-bub stk"><img src="' + esc(info.stk) + '" alt="表情包"></div>';
             } else if (info.imgs) {
-                info.imgs.forEach(u => { body += '<div class="c-bub img"><img src="' + esc(u) + '" loading="lazy" alt=""></div>'; });
+                // 多张（≥3）用 chat-photo-stack 叠成一摞：可左右拨、展开/收起；1~2 张仍走原样平铺
+                if (info.imgs.length >= 3 && typeof createPhotoStack === 'function') {
+                    body += '<div class="c-photo-stack" data-mid="' + esc(msg.id) + '"></div>';
+                } else {
+                    info.imgs.forEach(u => { body += '<div class="c-bub img"><img src="' + esc(u) + '" loading="lazy" alt=""></div>'; });
+                }
             } else if (info.touch) {
                 /* 触感空间：👆 徽章（点开看译文）+ 剩余文字 */
                 body += '<div class="c-bub touch' + (me ? ' me' : '') + '">' +
@@ -2451,6 +2520,32 @@
             html += '</div>';
         });
         list.innerHTML = html;
+        // 多图折叠：把占位容器初始化成 chat-photo-stack；展开状态按消息 id 记住，列表重建后恢复
+        if (typeof createPhotoStack === 'function') {
+            Array.prototype.slice.call(list.querySelectorAll('.c-photo-stack')).forEach(function (host) {
+                const mid = host.dataset.mid;
+                const msg = chat.history.find(function (m) { return m.id === mid; });
+                if (!msg || !Array.isArray(msg.parts)) return;
+                const images = msg.parts.filter(function (p) { return p.type === 'image' && p.data; })
+                    .map(function (p) { return { src: p.data, alt: '' }; });
+                if (images.length < 3) return;
+                const me = msg.role === 'user';
+                const stack = createPhotoStack(host, {
+                    images: images,
+                    side: me ? 'right' : 'left',
+                    minCount: 3,
+                    onPhotoClick: function (i, image, ev) {
+                        if (ev && ev.stopPropagation) ev.stopPropagation();
+                        openZoom(image.src);
+                    },
+                    onToggle: function (isOpen) {
+                        if (isOpen) expandedStacks.add(mid); else expandedStacks.delete(mid);
+                        setTimeout(function () { list.scrollTop = list.scrollHeight; }, 60);
+                    }
+                });
+                if (expandedStacks.has(mid)) stack.open();
+            });
+        }
         // 表情回应 / 贴贴纸：整列表重建后把已贴的内容挂回去（B 模式由 chat_render 负责，C 模式这里补上）
         if (typeof buildReactionRow === 'function' && typeof buildStickerRow === 'function' && typeof csStickerHostOf === 'function') {
             chat.history.forEach((msg) => {

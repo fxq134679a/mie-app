@@ -3536,6 +3536,16 @@ const switchScreen = (targetId) => {
     window.__lastSwitchTarget = targetId;
     window.__lastSwitchAt = nowT;
 
+    // pp.js 已改为启动后懒加载：X 模块没就绪时先把请求挂起，加载完自动进入，
+    // 不能继续往下走——否则会把所有 screen 的 active 摘掉导致全屏熄灭
+    if (targetId === 'x-social-screen' && !document.getElementById('x-social-screen')) {
+        if (window.MieLazy && !window.MieLazy.isReady()) {
+            const accepted = window.MieLazy.requestX();
+            if (!accepted && typeof showToast === 'function') showToast('X 模块加载中，马上就好…');
+            return;
+        }
+    }
+
     const prevScreen = document.querySelector('.screen.active');
     // 记录导航历史：进入新 screen 前把当前 screen 压栈（返回导航时不重复记录；回到主屏幕则清空）
     if (!window.__isBackNavigation) {
@@ -4375,6 +4385,7 @@ function setupHomeScreen() {
     const allItems = {
         'app-have-you-eaten': `<div class="grid-item-1x1" data-id="app-have-you-eaten"><a href="#" class="app-icon" data-target="have-you-eaten-screen"><img src="${getIcon('have-you-eaten-screen')}" alt="吃了么" class="icon-img"><span class="app-name">${defaultIcons['have-you-eaten-screen'].name}</span></a></div>`,
         'app-chat': `<div class="grid-item-1x1" data-id="app-chat"><a href="#" class="app-icon" data-target="chat-list-screen"><img src="${getIcon('chat-list-screen')}" alt="微信" class="icon-img"><span class="app-name">${defaultIcons['chat-list-screen'].name}</span></a></div>`,
+        'app-douyin': `<div class="grid-item-1x1" data-id="app-douyin"><a href="#" class="app-icon" data-target="douyin-screen"><img src="${getIcon('douyin-screen')}" alt="抖音" class="icon-img"><span class="app-name">抖音</span></a></div>`,
         'app-api': `<div class="grid-item-1x1" data-id="app-api"><a href="#" class="app-icon" data-target="instagram-screen"><img src="${getIcon('instagram-screen')}" alt="instagram" class="icon-img"><span class="app-name">instagram</span></a></div>`,
                 'app-worldbook': `<div class="grid-item-1x1" data-id="app-worldbook"><a href="#" class="app-icon" data-target="world-book-screen"><img src="${getIcon('world-book-screen')}" alt="World Book" class="icon-img"><span class="app-name">${defaultIcons['world-book-screen'].name}</span></a></div>`,
         'app-customize': `<div class="grid-item-1x1" data-id="app-customize"><a href="#" class="app-icon" data-target="customize-screen"><img src="${getIcon('customize-screen')}" alt="Customize" class="icon-img"><span class="app-name">${defaultIcons['customize-screen'].name}</span></a></div>`,
@@ -4394,6 +4405,7 @@ function setupHomeScreen() {
         'app-treasure-map': `<div class="grid-item-1x1" data-id="app-treasure-map"><a href="#" class="app-icon" data-target="treasure-map-screen"><img src="${getIcon('treasure-map-screen')}" alt="藏宝地图" class="icon-img"><span class="app-name">${defaultIcons['treasure-map-screen'].name}</span></a></div>`,
         'app-tongye': `<div class="grid-item-1x1" data-id="app-tongye"><a href="#" class="app-icon" data-target="tongye-screen"><img src="${getIcon('tongye-screen')}" alt="同页" class="icon-img"><span class="app-name">${defaultIcons['tongye-screen'].name}</span></a></div>`,
         'app-diary': `<div class="grid-item-1x1" data-id="app-diary"><a href="#" class="app-icon" data-target="diary-screen"><img src="${getIcon('diary-screen')}" alt="日记" class="icon-img"><span class="app-name">${defaultIcons['diary-screen'].name}</span></a></div>`,
+        'app-memory': `<div class="grid-item-1x1" data-id="app-memory"><a href="#" class="app-icon" data-target="memory-screen"><img src="${getIcon('memory-screen')}" alt="记忆" class="icon-img"><span class="app-name">${defaultIcons['memory-screen'].name}</span></a></div>`,
         /* 檐廊 App：点击打开檐廊面板（无独立 screen） */
         'app-engawa': `<div class="grid-item-1x1" data-id="app-engawa"><a href="#" class="app-icon" onclick="if(window.EngawaMCP&&EngawaMCP.openPorch){EngawaMCP.openPorch();}return false;"><img src="${getIcon('engawa-screen')}" alt="檐廊" class="icon-img"><span class="app-name">檐廊</span></a></div>`
     };
@@ -4447,7 +4459,7 @@ function setupHomeScreen() {
     
     // 数据结构迁移与初始化
     if (!db.homeLayoutPages) {
-        const order = db.homeLayoutOrder || ['app-chat', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-console', 'app-widget-market', 'app-vocab', 'app-calendar', 'app-shop', 'app-xiaohongshu', 'app-jili', 'app-radio', 'app-tongye', 'app-treasure-map', 'app-have-you-eaten', 'app-placeholder'];
+        const order = db.homeLayoutOrder || ['app-chat', 'app-douyin', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-console', 'app-widget-market', 'app-vocab', 'app-calendar', 'app-shop', 'app-xiaohongshu', 'app-jili', 'app-radio', 'app-tongye', 'app-memory', 'app-treasure-map', 'app-have-you-eaten', 'app-placeholder'];
         db.homeLayoutPages = calculatePagesFromIds(order, allItems);
         saveData();
     }
@@ -4466,6 +4478,23 @@ function setupHomeScreen() {
         if (!placed) {
             if (!db.homeLayoutPages[0]) db.homeLayoutPages[0] = [];
             db.homeLayoutPages[0].push('app-engawa');
+        }
+        saveData();
+    }
+
+    // 记忆 App：插到「日记」右边（檐廊前面），只执行一次，之后存于 homeLayoutPages
+    if (allItems['app-memory'] && !db.homeLayoutPages.flat().includes('app-memory')) {
+        let placed = false;
+        for (let p = 0; p < db.homeLayoutPages.length && !placed; p++) {
+            const idx = db.homeLayoutPages[p].indexOf('app-diary');
+            if (idx >= 0) {
+                db.homeLayoutPages[p].splice(idx + 1, 0, 'app-memory');
+                placed = true;
+            }
+        }
+        if (!placed) {
+            if (!db.homeLayoutPages[0]) db.homeLayoutPages[0] = [];
+            db.homeLayoutPages[0].push('app-memory');
         }
         saveData();
     }
@@ -5500,13 +5529,19 @@ async function injectCustomFont(preset) {
     if (!preset || !preset.isCustom || !preset.fontFamily || !preset.id) return;
     try {
         const fontData = await dexieDB.customFonts.get(preset.id);
-        if (fontData && fontData.file) {
-            const arrayBuffer = await fontData.file.arrayBuffer();
-            const fontFace = new FontFace(preset.fontFamily, arrayBuffer);
-            const loadedFace = await fontFace.load();
-            document.fonts.add(loadedFace);
-            console.log(`Custom font ${preset.fontFamily} injected successfully.`);
+        if (!fontData) return;
+        let arrayBuffer = null;
+        if (fontData.fsPath && window.MieFontStore) {
+            // 原生文件仓记录（IPA 模式）：Documents/mie_font_<id>.bin
+            try { arrayBuffer = await MieFontStore.read(fontData.fsPath); } catch (e) { console.warn('原生字体读取失败:', e); }
+        } else if (fontData.file && typeof fontData.file.arrayBuffer === 'function') {
+            arrayBuffer = await fontData.file.arrayBuffer();
         }
+        if (!arrayBuffer) return;
+        const fontFace = new FontFace(preset.fontFamily, arrayBuffer);
+        const loadedFace = await fontFace.load();
+        document.fonts.add(loadedFace);
+        console.log(`Custom font ${preset.fontFamily} injected successfully.`);
     } catch (error) {
         console.error(`Failed to inject custom font ${preset.fontFamily}:`, error);
     }

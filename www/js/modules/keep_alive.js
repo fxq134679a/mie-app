@@ -197,13 +197,22 @@
         ctx.fillText('后台连线中', 32, 52);
     }
 
+    /* iOS WKWebView 没有 requestPictureInPicture 标准 API，只有 webkit 私有入口 */
+    function supportsStandardPip() {
+        return 'requestPictureInPicture' in HTMLVideoElement.prototype;
+    }
+    function supportsWebkitPip() {
+        return typeof document.createElement('video').webkitSetPresentationMode === 'function';
+    }
+
     async function startPip() {
         pipFallbackReason = '';
-        if (!('requestPictureInPicture' in HTMLVideoElement.prototype)) {
-            pipFallbackReason = '此环境不支持画中画';
+        if (!supportsStandardPip() && !supportsWebkitPip()) {
+            pipFallbackReason = '此环境不支持画中画（iOS 原生壳内 WKWebView 需系统/壳放开）';
             return false;
         }
-        if (document.pictureInPictureElement) return true; // 已经在小窗里
+        if (document.pictureInPictureElement
+            || (pipVideo && pipVideo.webkitPresentationMode === 'picture-in-picture')) return true; // 已经在小窗里
         try {
             if (!pipVideo) {
                 pipCanvas = document.createElement('canvas');
@@ -219,14 +228,28 @@
                 pipVideo.srcObject = pipStream;
                 pipVideo.style.cssText = 'position:fixed;left:-9999px;top:0;width:80px;height:80px;opacity:0.01;';
                 document.body.appendChild(pipVideo);
-                pipVideo.addEventListener('leavepictureinpicture', () => {
+                const onLeave = () => {
                     if (enabled && mode === 'pip') setStatus('画中画小窗已关闭，保活降级；点一下页面恢复', 'partial');
                     updateRunningStatus();
+                };
+                pipVideo.addEventListener('leavepictureinpicture', onLeave);
+                pipVideo.addEventListener('webkitpresentationmodechanged', () => {
+                    if (pipVideo.webkitPresentationMode !== 'picture-in-picture') onLeave();
+                    else updateRunningStatus();
                 });
             }
             if (!pipDrawTimer) pipDrawTimer = setInterval(drawPipFrame, 500);
             await pipVideo.play();
-            await pipVideo.requestPictureInPicture();
+            if (supportsStandardPip()) {
+                await pipVideo.requestPictureInPicture();
+            } else {
+                pipVideo.webkitSetPresentationMode('picture-in-picture');
+                if (pipVideo.webkitPresentationMode !== 'picture-in-picture') {
+                    pipFallbackReason = '画中画被系统拒绝（需要原生壳放开权限）';
+                    stopPip();
+                    return false;
+                }
+            }
             return true;
         } catch (error) {
             console.warn('[KeepAlive] 画中画启动失败:', error);
@@ -239,6 +262,12 @@
     function stopPip() {
         try {
             if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+        } catch (e) { /* 忽略 */ }
+        try {
+            if (pipVideo && typeof pipVideo.webkitSetPresentationMode === 'function'
+                && pipVideo.webkitPresentationMode === 'picture-in-picture') {
+                pipVideo.webkitSetPresentationMode('inline');
+            }
         } catch (e) { /* 忽略 */ }
         if (pipDrawTimer) { clearInterval(pipDrawTimer); pipDrawTimer = null; }
         if (pipVideo) { pipVideo.remove(); pipVideo = null; }
@@ -290,6 +319,7 @@
             audio: !!(audio && !audio.paused),
             osc: !!(oscNode && audioCtx && audioCtx.state === 'running'),
             pip: !!document.pictureInPictureElement
+                || !!(pipVideo && pipVideo.webkitPresentationMode === 'picture-in-picture')
         };
     }
 

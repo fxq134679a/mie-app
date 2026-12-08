@@ -283,13 +283,78 @@ window.exportStatusBarPreset = function(presetId) {
     if (!preset) return;
 
     const data = JSON.stringify(preset, null, 2);
+    // 文件名清洗：非法字符（/ \ : * ? " < > |）会让 iOS 直接静默失败
+    const safeName = 'status_preset_' + String(preset.name || 'preset').replace(/[\\/:*?"<>|]+/g, '_').trim() + '.json';
+    const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+    // ① 原生环境（iOS WKWebView）：<a download> 静默失效，走系统分享面板（「存储到文件」即下载到本地）
+    if (isNative) {
+        const file = new File([data], safeName, { type: 'application/json' });
+        if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+            navigator.share({ files: [file], title: preset.name }).catch(err => {
+                if (err && err.name === 'AbortError') return; // 用户主动取消
+                showStatusPresetCopySheet(data, preset.name); // 分享失败 → 复制兜底
+            });
+            return;
+        }
+        showStatusPresetCopySheet(data, preset.name);
+        return;
+    }
+
+    // ② 浏览器环境：常规 <a download>
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `status_preset_${preset.name}.json`;
+    a.download = safeName;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    if (typeof showToast === 'function') showToast('已导出 ' + safeName);
+};
+
+// 导出兜底：弹层展示 JSON + 一键复制（WKWebView 无下载能力时的最后手段）
+function showStatusPresetCopySheet(jsonText, presetName) {
+    const old = document.getElementById('sb-export-copy-overlay');
+    if (old) old.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'sb-export-copy-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10013;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);padding:20px;';
+
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    overlay.innerHTML =
+        '<div style="width:340px;max-width:92vw;max-height:86vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;font-family:-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.25);">'
+        + '<div style="padding:16px 18px 2px;font-size:16px;font-weight:600;color:#111;">导出预设</div>'
+        + '<div style="padding:2px 18px 0;font-size:12px;color:#999;">长按下方内容可全选复制（' + esc(presetName || '') + '）</div>'
+        + '<div style="flex:1;overflow-y:auto;padding:8px 18px 10px;">'
+        + '<textarea id="sb-export-copy-text" readonly style="width:100%;box-sizing:border-box;height:180px;resize:none;border:0.5px solid #d9d9de;border-radius:8px;padding:10px;font-size:12px;font-family:Menlo,monospace;color:#111;background:#f6f6f8;">' + esc(jsonText) + '</textarea>'
+        + '</div>'
+        + '<div style="display:flex;border-top:0.5px solid #d9d9de;">'
+        + '<button type="button" id="sb-export-copy-close" style="flex:1;padding:13px 0;background:#fff;border:none;border-right:0.5px solid #d9d9de;font-size:15px;color:#999;">关闭</button>'
+        + '<button type="button" id="sb-export-copy-btn" style="flex:1;padding:13px 0;background:#fff;border:none;font-size:15px;color:#111;font-weight:600;">复制</button>'
+        + '</div>'
+        + '</div>';
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector('#sb-export-copy-close').addEventListener('click', close);
+    overlay.querySelector('#sb-export-copy-btn').addEventListener('click', () => {
+        const ta = overlay.querySelector('#sb-export-copy-text');
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(ta.value).then(() => {}, () => {});
+            ok = true;
+        }
+        if (typeof showToast === 'function') showToast(ok ? '已复制，可粘贴保存' : '复制失败，请长按手动全选复制');
+        if (ok) close();
+    });
 };
 
 // 导入预设

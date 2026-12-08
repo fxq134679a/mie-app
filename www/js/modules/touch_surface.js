@@ -16,18 +16,22 @@
 
   // ---------- 着色器：画面是一张纹理，按手指算每个像素该从哪里取色 ----------
   const VS = 'attribute vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }';
+  /* MIE 适配：默认没有底图时画布全透明，只在手指附近画半透明水纹/暖光，
+     底下的聊天页原样透出来——不再像跳到一张新纸页。设了 background 才走原版变形采样。 */
   const FS = `
 precision highp float;
-uniform sampler2D uTex; uniform vec2 uRes; uniform float uTime, uMode, uDpr, uAmp;
-uniform vec4 uDrops[${MAX_DROPS}];   // 水纹：x, y, 起始时刻, 强度
-uniform vec4 uF[${MAX_F}];           // 皮肤：x, y, 深度, 暖
-uniform vec2 uO[${MAX_F}];           // 皮肤：被手指拖着走的位移
+uniform sampler2D uTex; uniform vec2 uRes; uniform float uTime, uMode, uDpr, uAmp, uHasBg;
+uniform vec4 uDrops[${MAX_DROPS}];
+uniform vec4 uF[${MAX_F}];
+uniform vec2 uO[${MAX_F}];
 uniform vec3 uWarm;
 void main(){
-  vec2 p = gl_FragCoord.xy, s = p; vec3 add = vec3(0.); float mul = 1., warm = 0.;
+  vec2 p = gl_FragCoord.xy, s = p;
+  vec3 col = vec3(0.);
+  float light = 0., warm = 0., shade = 0.;
   if (uMode < .5) {
-    // 水纹：每滴起一两道圈往外走，150pt/秒，1.6 秒散完
-    vec2 disp = vec2(0.); float light = 0.;
+    // 水纹：圈圈向外扩散
+    vec2 disp = vec2(0.);
     for (int i = 0; i < ${MAX_DROPS}; i++) {
       vec4 d = uDrops[i]; float age = uTime - d.z;
       if (d.w <= 0. || age < 0. || age > 1.6) continue;
@@ -35,11 +39,17 @@ void main(){
       vec2 v = p - d.xy; float r = length(v) + .001; float x = r - age * 150. * uDpr;
       float env = exp(-x * x / (w * w)) * exp(-age * 2.2) * d.w / (1. + r / (140. * uDpr));
       env *= smoothstep(0., 16. * uDpr, r);
-      float ph = x * 6.2831 / lam; disp += v / r * sin(ph) * env; light += cos(ph) * env;
+      float ph = x * 6.2831 / lam;
+      disp += v / r * sin(ph) * env; light += cos(ph) * env;
     }
-    s = p - disp * 10. * uDpr * uAmp; add = vec3(light * .06 * uAmp);
+    if (uHasBg > .5) {
+      s = p - disp * 10. * uDpr * uAmp;
+      col = texture2D(uTex, clamp(s / uRes, vec2(0.), vec2(1.))).rgb + vec3(light * .06 * uAmp);
+    } else {
+      col = mix(vec3(.26, .33, .40), vec3(1.), step(0., light));
+    }
   } else {
-    // 皮肤：手指处陷下去一小块，被拖着走，按久了透出暖色
+    // 皮肤：手指陷下去 + 按久了透暖色
     vec2 L = normalize(vec2(-.55, .8));
     for (int i = 0; i < ${MAX_F}; i++) {
       vec4 f = uF[i];
@@ -47,12 +57,22 @@ void main(){
       float R = (34. + 8. * f.w) * uDpr; vec2 v = p - f.xy; float r2 = dot(v, v);
       float fa = exp(-r2 / (R * R)), fb = exp(-r2 / (R * R * 1.6));
       s += v * f.z * .85 * fa * uAmp - uO[i] * fb * uAmp;
-      vec2 g = v / R * 2. * f.z * fa;
-      add += vec3(dot(g, L) * .16 * uAmp); mul *= 1. - .18 * max(f.z, 0.) * fa; warm += f.w * max(f.z, 0.) * fa;
+      shade += dot(v / R * 2. * f.z * fa, L) * .16;
+      warm += f.w * max(f.z, 0.) * fa;
+    }
+    if (uHasBg > .5) {
+      col = texture2D(uTex, clamp(s / uRes, vec2(0.), vec2(1.))).rgb * (1. - .18 * max(shade, 0.)) + vec3(shade);
+      col = mix(col, uWarm, clamp(warm * .16, 0., .32));
+    } else {
+      col = mix(vec3(.10, .09, .08), uWarm, clamp(warm * 1.8, 0., 1.));
     }
   }
-  vec3 col = texture2D(uTex, clamp(s / uRes, vec2(0.), vec2(1.))).rgb * mul + add;
-  gl_FragColor = vec4(mix(col, uWarm, clamp(warm * .16, 0., .32)), 1.);
+  float alpha = 1.;
+  if (uHasBg < .5) {
+    float eff = uMode < .5 ? abs(light) * .55 : (abs(shade) * .9 + warm * .6);
+    alpha = clamp(eff * uAmp, 0., .6);
+  }
+  gl_FragColor = vec4(col, alpha);
 }`;
 
   const ramp = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -95,15 +115,15 @@ void main(){
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-      for (const n of ['uRes', 'uTime', 'uMode', 'uDpr', 'uAmp', 'uDrops', 'uF', 'uO', 'uWarm']) U[n] = gl.getUniformLocation(prog, n);
+      for (const n of ['uRes', 'uTime', 'uMode', 'uDpr', 'uAmp', 'uHasBg', 'uDrops', 'uF', 'uO', 'uWarm']) U[n] = gl.getUniformLocation(prog, n);
       tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     }
 
-    // ---------- 底图：默认是一张纸（淡水渍 + 细纤维 + 点阵）；没有纹理的地方看不出变形 ----------
+    // ---------- 底图：MIE 默认不设底图 = 透明画布，聊天页从底下透出来 ----------
     const src = document.createElement('canvas'), ctx = src.getContext('2d');
-    let W = 0, H = 0, dpr = 1;
+    let W = 0, H = 0, dpr = 1, hasBg = false;
     function colors() {
       const cs = getComputedStyle(canvas), v = n => cs.getPropertyValue(n).trim();
       return Object.assign({ bg: v('--bg') || '#eef1f2', blot: v('--blot') || '#b9cdd8', line: v('--muted') || '#7b8891', warm: v('--warm') || '#e9a58f' }, opt.colors);
@@ -125,12 +145,15 @@ void main(){
     function redraw() {
       const c = colors();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (typeof background === 'function') background(ctx, W, H);
-      else if (background) ctx.drawImage(background, 0, 0, W, H);
-      else drawPaper(c);
+      ctx.clearRect(0, 0, W, H);
+      hasBg = false;
+      if (typeof background === 'function') { background(ctx, W, H); hasBg = true; }
+      else if (background) { ctx.drawImage(background, 0, 0, W, H); hasBg = true; }
+      else drawPaper(c);   /* 保留纸纹纹理，但 hasBg=false 时着色器不采样它 */
       if (!gl) return;
-      gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+      gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
       gl.uniform3fv(U.uWarm, rgb(c.warm));
+      gl.uniform1f(U.uHasBg, hasBg ? 1 : 0);
       wake();
     }
     function resize() {
@@ -188,6 +211,7 @@ void main(){
       drops.forEach((d, i) => dropArr.set([d.x * dpr, (H - d.y) * dpr, d.t, d.amp], i * 4));
       slots.forEach((s, i) => { fArr.set([s.cx * dpr, (H - s.cy) * dpr, s.depth, s.warm], i * 4); oArr.set([s.ox * dpr, -s.oy * dpr], i * 2); });
       gl.uniform1f(U.uTime, now()); gl.uniform1f(U.uMode, mode); gl.uniform1f(U.uAmp, reduced ? .5 : 1);
+      gl.uniform1f(U.uHasBg, hasBg ? 1 : 0);
       gl.uniform4fv(U.uDrops, dropArr); gl.uniform4fv(U.uF, fArr); gl.uniform2fv(U.uO, oArr);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }

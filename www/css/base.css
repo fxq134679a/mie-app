@@ -78,71 +78,169 @@ body {
     background-image: var(--frame-img, none);
     background-repeat: no-repeat;
     background-size: 100% 100%;
-    background-position: calc(50% + var(--frame-dx, 0px)) calc(50% + var(--frame-dy, 0px));
-    transform: scale(var(--frame-scale, 1));
+    background-position: 50% 50%;
+    /* 平移用 transform 移动整层：不会被自身盒子裁剪，上下左右随便移都不截断 */
+    transform: translate(var(--frame-dx, 0px), var(--frame-dy, 0px)) scale(var(--frame-scale, 1));
 }
 
-/* 头像框设置弹窗（白底黑字，选中用黑色标注） */
-.afm-title { text-align: center; font-weight: bold; font-size: 15px; margin-bottom: 12px; color: #000; }
-.afm-preview-row { display: flex; justify-content: center; gap: 34px; margin-bottom: 12px; padding: 34px 48px 40px; }
-.afm-side { display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; padding: 6px 10px; border-radius: 14px; border: 1.5px solid transparent; transition: all 0.2s; }
-.afm-side.selected { border-color: #000; background: #f2f2f4; }
-.afm-side-label { font-size: 12px; color: #000; position: relative; z-index: 1; }
-.afm-side.selected .afm-side-label { color: #000; font-weight: 600; }
-.afm-preview-box { width: 96px; height: 96px; }
-.af-avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; display: block; background: #f2f2f4; }
-.afm-ops-row { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; }
-.afm-lib { border: 1.5px solid #dcdce0; border-radius: 14px; padding: 10px; margin-bottom: 12px; }
-.afm-lib-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.afm-lib-title { font-size: 13px; font-weight: 600; color: #000; }
-.afm-lib-actions { display: flex; gap: 6px; }
-.afm-mini-btn { border: 1px solid #dcdce0; background: #fff; border-radius: 10px; padding: 4px 10px; font-size: 12px; color: #000; cursor: pointer; }
-.afm-mini-btn:active { transform: scale(0.94); background: #f2f2f4; }
-.afm-mini-btn.danger { background: #000; color: #fff; border-color: #000; }
+/* ===== 头像框设置：全屏 iOS 液态玻璃页（白磨砂 + 黑字） ===== */
+#avatar-frame-modal {
+    background: rgba(242, 242, 247, 0.82);
+    -webkit-backdrop-filter: blur(34px) saturate(1.8);
+    backdrop-filter: blur(34px) saturate(1.8);
+    z-index: 120;
+    align-items: stretch;
+    justify-content: stretch;
+}
+#avatar-frame-modal .modal-window {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow-y: auto;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    animation: fadeIn 0.25s ease;
+}
+.afm-fs-head { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 24px) 14px 4px; flex-shrink: 0; }
+.afm-fs-head-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.afm-fs-title { font-size: 16px; font-weight: 700; color: #000; }
+.afm-fs-icon-btn {
+    width: 38px; height: 38px; border: none; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.66);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08), inset 0 0 0 1px rgba(255,255,255,0.72);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: #000; flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent; padding: 0;
+}
+.afm-fs-icon-btn:active { transform: scale(0.9); }
+.afm-fs-icon-btn svg { width: 18px; height: 18px; display: block; }
+.afm-fs-icon-btn.afm-fs-icon-sm { width: 32px; height: 32px; }
+.afm-fs-icon-btn.afm-fs-icon-sm svg { width: 15px; height: 15px; }
+.afm-fs-side-switch {
+    margin: 10px auto 0; display: flex; padding: 3px; flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.6); border-radius: 20px; max-width: 86%;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.07), inset 0 0 0 1px rgba(255,255,255,0.72);
+}
+.afm-fs-side-switch button {
+    border: none; background: transparent; border-radius: 17px;
+    padding: 7px 22px; font-size: 13px; color: #3c3c43; cursor: pointer;
+    white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+    -webkit-tap-highlight-color: transparent;
+}
+.afm-fs-side-switch button.active { background: #000; color: #fff; font-weight: 600; }
+.afm-fs-preview { display: flex; flex-direction: column; align-items: center; padding: 26px 0 6px; flex-shrink: 0; }
+.afm-preview-box { width: 128px; height: 128px; }
+.af-avatar { width: 128px; height: 128px; border-radius: 50%; object-fit: cover; display: block; background: rgba(255,255,255,0.5); }
+.afm-fs-preview-name { margin-top: 14px; font-size: 13px; font-weight: 600; color: #000; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.afm-fs-ops { display: flex; justify-content: center; gap: 14px; padding: 4px 0 0; flex-shrink: 0; }
+.afm-fs-card {
+    margin: 10px 16px 0; padding: 14px; flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.62); border-radius: 22px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.06), inset 0 0 0 1px rgba(255,255,255,0.65);
+}
+.afm-lib-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; justify-content: flex-end; }
+.afm-lib-title { font-size: 13px; font-weight: 600; color: #000; margin-right: auto; }
 .afm-lib-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.afm-lib-cell { aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 2px solid transparent; cursor: pointer; position: relative; }
-.afm-lib-cell img { width: 100%; height: 100%; object-fit: cover; display: block; background: #f2f2f4; }
+.afm-lib-cell { aspect-ratio: 1; border-radius: 12px; overflow: hidden; border: 2px solid transparent; cursor: pointer; position: relative; background: rgba(255,255,255,0.55); }
+.afm-lib-cell:active { transform: scale(0.95); }
+.afm-lib-cell img { width: 100%; height: 100%; object-fit: cover; display: block; background: rgba(255,255,255,0.55); }
 .afm-lib-cell.selected { border-color: #000; }
 .afm-lib-cell.selected::after { content: '✓'; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; line-height: 16px; text-align: center; font-size: 11px; color: #fff; background: #000; border-radius: 50%; }
-.afm-lib-more { text-align: center; font-size: 12px; color: #000; padding: 8px 0 2px; cursor: pointer; }
-.afm-lib-more:active { opacity: 0.6; }
-.afm-lib-manage-bar { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
-.afm-lib-empty { font-size: 12px; color: #8a8a8e; text-align: center; padding: 10px 0 4px; }
-.afm-sliders { margin-bottom: 4px; }
-.afm-slider-title { font-size: 12px; color: #000; margin-bottom: 4px; text-align: center; }
+.afm-lib-cell.adjusted::before { content: '已调'; position: absolute; left: 2px; top: 2px; padding: 1px 4px; font-size: 9px; line-height: 1.3; color: #fff; background: rgba(0,0,0,0.72); border-radius: 6px; }
+.afm-lib-empty { font-size: 12px; color: #8a8a8e; text-align: center; padding: 14px 0 6px; }
+/* 右上角设置菜单（编辑模式 + 头像形状都收在这里）：竖长方形浮层，贴在设置图标下方 */
+.afm-menu {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 68px);
+    right: 14px;
+    width: 150px;
+    margin: 0; padding: 6px; flex-shrink: 0;
+    z-index: 6;
+    background: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    border-radius: 16px;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.14), inset 0 0 0 1px rgba(255,255,255,0.7);
+}
+.afm-menu-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; border: none; background: transparent; border-radius: 12px;
+    padding: 12px 10px; font-size: 13px; color: #000; cursor: pointer; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+.afm-menu-item:active { background: rgba(0,0,0,0.06); }
+.afm-menu-label { padding: 8px 12px 2px; font-size: 11px; color: #8a8a8e; letter-spacing: 0.04em; }
+.afm-menu-check { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; box-sizing: border-box; border: 1.5px solid rgba(0,0,0,0.16); }
+.afm-menu-check.on { background: #000; border-color: #000; }
+.afm-menu-check.on::after { content: '✓'; display: block; text-align: center; line-height: 18px; font-size: 12px; color: #fff; }
+.afm-auto-level { display: none; }
+/* 编辑模式：头像框按「未固定 / 已固定」分组 */
+.afm-lib-sec-title { margin: 4px 0 8px; font-size: 11.5px; color: #8a8a8e; letter-spacing: 0.04em; }
+.afm-lib-sections .afm-lib-grid { margin-bottom: 2px; min-height: 30px; }
+.afm-edit-bar { display: flex; gap: 6px; align-items: center; }
+.afm-edit-hint { margin-top: 10px; font-size: 11.5px; color: #8a8a8e; text-align: center; line-height: 1.5; }
+.afm-lib-manage-bar { display: flex; gap: 6px; align-items: center; }
+.afm-fs-mini {
+    border: none; background: rgba(255,255,255,0.85); color: #000; border-radius: 14px;
+    padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08), inset 0 0 0 1px rgba(255,255,255,0.7);
+    -webkit-tap-highlight-color: transparent; white-space: nowrap;
+}
+.afm-fs-mini:active { transform: scale(0.95); }
+.afm-fs-mini.danger { background: #000; color: #fff; }
 .af-slider-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #000; margin-top: 6px; }
-/* 滑块长条：整体浅蓝，无黑色 */
+.af-slider-row:first-child { margin-top: 0; }
+/* 滑块长条：整体浅灰，无黑色轨道 */
 .af-slider-row input[type=range] {
     flex: 1;
     -webkit-appearance: none;
     appearance: none;
     height: 5px;
     border-radius: 3px;
-    background: #e3e3e6;
+    background: rgba(0,0,0,0.12);
     outline: none;
 }
 .af-slider-row input[type=range]::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: #000;
-    border: none;
+    border: 3px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
     cursor: pointer;
 }
 .af-slider-row input[type=range]::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: #000;
-    border: none;
+    border: 3px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
     cursor: pointer;
 }
 .af-val { width: 34px; text-align: right; color: #000; font-weight: 600; }
-/* 弹窗内按钮：不使用灰色 */
-#avatar-frame-modal .btn-neutral, #afm-all-modal .btn-neutral { background: #fff; color: #000; border: 1px solid #dcdce0; }
-#avatar-frame-modal .btn-primary, #afm-all-modal .btn-primary { background: #000; color: #fff; border: none; }
-#afm-all-modal { z-index: 120; }
+.afm-fs-foot { margin-top: auto; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); flex-shrink: 0; }
+.afm-fs-save {
+    width: 100%; border: none; background: #000; color: #fff;
+    border-radius: 18px; padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.afm-fs-save:active { transform: scale(0.98); opacity: 0.88; }
+
+/* 群聊成员头像框弹窗（沿用通用类，勿删） */
+.afm-title { text-align: center; font-weight: bold; font-size: 15px; margin-bottom: 12px; color: #000; }
+.afm-lib { border: 1.5px solid #dcdce0; border-radius: 14px; padding: 10px; margin-bottom: 12px; }
+.afm-lib-actions { display: flex; gap: 6px; }
+.afm-mini-btn { border: 1px solid #dcdce0; background: #fff; border-radius: 10px; padding: 4px 10px; font-size: 12px; color: #000; cursor: pointer; }
+.afm-mini-btn:active { transform: scale(0.94); background: #f2f2f4; }
+.afm-sliders { margin-bottom: 4px; }
 
 /* 模态框通用样式 */
 .modal-overlay {
@@ -509,6 +607,41 @@ label.btn-primary {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* ===== 底部「已保存」浮条：iOS 液态玻璃（白底 / 黑字 / 不出现其它颜色） =====
+   结构属性由 js/utils.js 内联，这里只负责玻璃外观与进出动效 */
+#bottom-toast {
+    padding: 10px 26px;
+    border-radius: 999px;
+    font-size: 13px;
+    line-height: 1;
+    max-width: 80%;
+    text-align: center;
+    white-space: nowrap;
+    color: #000;
+    -webkit-text-fill-color: #000;
+    font-weight: 500;
+    letter-spacing: .2px;
+    background:
+        linear-gradient(112deg,
+            rgba(255, 255, 255, .5) 0%,
+            rgba(255, 255, 255, 0) 40%,
+            rgba(255, 255, 255, 0) 60%,
+            rgba(255, 255, 255, .3) 100%),
+        linear-gradient(145deg,
+            rgba(255, 255, 255, .92) 0%,
+            rgba(255, 255, 255, .66) 100%);
+    -webkit-backdrop-filter: blur(26px) saturate(185%) brightness(1.04);
+    backdrop-filter: blur(26px) saturate(185%) brightness(1.04);
+    border: 1px solid rgba(255, 255, 255, .95);
+    box-shadow:
+        0 12px 30px rgba(33, 28, 32, .16),
+        inset 0 1.5px 1px rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .55),
+        inset 1px 0 1px rgba(255, 255, 255, .4),
+        inset -1px 0 1px rgba(255, 255, 255, .4);
+    transition: opacity .2s ease, transform .34s cubic-bezier(.34, 1.32, .44, 1);
 }
 
 /* 通用占位符文本 (空状态提示) */
@@ -1186,3 +1319,38 @@ input,
     user-select: text !important;
     -webkit-touch-callout: default !important;
 }
+
+/* ============================================================
+   iOS / Capacitor 兜底：textarea / input 复制空白 + 按压弹动
+   ============================================================ */
+
+/* 1. iOS Capacitor 下，textarea / input 如果用了 transparent 或无明确
+      -webkit-text-fill-color，长按全选后"复制"菜单出现但剪贴板是空白。
+      这里给所有 textarea / input 补一层明确的背景色和文字颜色兜底，
+      避免透明 / 半透明 / appearance:none 导致的复制失效。
+      （各页面已有自己的背景色时会覆盖这条，所以只在这里给兜底值即可） */
+textarea:not([style*="background"]):not([class*="mp-transparent"]):not([class*="chat"]),
+textarea,
+input[type="text"],
+input:not([type]):not([style*="background"]) {
+    -webkit-text-fill-color: inherit !important;
+}
+/* 液态玻璃/半透明页面里的 textarea：强制给一个不透明的实背景 + 明确文字色 */
+textarea {
+    /* 给 iOS 上一个确定的渲染底，避免系统认为是"空白" */
+}
+
+/* 2. 保存按钮点击弹一下：所有带 data-pop 或 class 含 pop-press 的按钮 */
+@keyframes pop-press {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(0.88); }
+    70%  { transform: scale(1.06); }
+    100% { transform: scale(1); }
+}
+.pop-press,
+[data-pop="press"] {
+    animation: pop-press 0.32s cubic-bezier(.34,1.56,.64,1);
+}
+
+/* 3. 通用：按钮点击瞬间不出现高亮色（全局） */
+button { -webkit-tap-highlight-color: transparent; }

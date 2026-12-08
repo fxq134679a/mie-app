@@ -133,8 +133,6 @@
         return audio;
     }
 
-    /* ===== 声音效果标记（亲密音效插播） ===== */
-    const SFX_RE = /（(轻喘|吻|水声)）/g;
     /* 内置默认音效：首次使用时自动导入到音效管理，可试听、可删除 */
     const SFX_BUILTIN = [
         { key: 'breath1', name: '轻喘', label: '轻喘 1' },
@@ -223,54 +221,112 @@
         });
     }
 
-    /* 水声垫底：真录水声循环铺在语音底下（音量约人声峰下12dB），0.5秒淡入；说完留1秒再1.4秒淡出 */
-    let _waterBed = null;
-    async function startWaterBed() {
-        if (_waterBed) return;
-        const list = await listSfx('水声');
-        if (!list.length) return;
-        const blob = list[Math.floor(Math.random() * list.length)].blob;
-        const audio = new Audio(URL.createObjectURL(blob));
-        audio.loop = true;
-        const target = 0.2 + Math.random() * 0.08;
-        _waterBed = { audio, target };
-        audio.play().catch(() => {});
-        let i = 0;
-        const iv = setInterval(() => {
-            if (!_waterBed || _waterBed.audio !== audio) { clearInterval(iv); return; }
-            i++;
-            audio.volume = Math.min(target, audio.volume + target / 10);
-            if (i >= 10) clearInterval(iv);
-        }, 50);
-    }
-    function stopWaterBed(fast) {
-        if (!_waterBed) return;
-        const bed = _waterBed; _waterBed = null;
-        const startVol = bed.audio.volume;
-        let i = 0;
-        const iv = setInterval(() => {
-            i++;
-            bed.audio.volume = Math.max(0, startVol * (1 - i / 14));
-            if (bed.audio.volume <= 0 || i >= 14) {
-                clearInterval(iv);
-                bed.audio.pause();
-                bed.audio.loop = false;
-                URL.revokeObjectURL(bed.audio.src);
-            }
-        }, fast ? 30 : 100);
+    /* ===== 语音标记 =====
+       两类标记，走两条不同的路：
+       · 场景音（垫底）：水声/雨声这类「在哪种场景里」，整条语音底下循环铺着。
+       · 动作音（插播）：吻/轻喘这类「做了哪一下」，只在标记出现处响一声。
+       标记只喂给播放器，进 TTS 的文本一定先剥掉，否则 MiniMax 会把它当正文念出来。 */
+
+    /* 场景音 → 打包在 audio/ambience/ 下的循环素材 + 垫底音量（约人声峰下 12dB）。
+       main = 这个场景的主名，别名（洗澡/海边…）只是让模型写起来灵活，自定义素材统一挂主名。 */
+    const BED_SCENES = {
+        '水声': { file: 'water', vol: 0.22, main: '水声' },
+        '洗澡': { file: 'water', vol: 0.22, main: '水声' },
+        '雨声': { file: 'rain', vol: 0.2, main: '雨声' },
+        '下雨': { file: 'rain', vol: 0.2, main: '雨声' },
+        '风声': { file: 'wind', vol: 0.16, main: '风声' },
+        '雷声': { file: 'thunder', vol: 0.18, main: '雷声' },
+        '海浪': { file: 'waves', vol: 0.2, main: '海浪' },
+        '海边': { file: 'waves', vol: 0.2, main: '海浪' },
+        '篝火': { file: 'fire', vol: 0.17, main: '篝火' },
+        '壁炉': { file: 'fire', vol: 0.17, main: '篝火' },
+        '鸟叫': { file: 'birds', vol: 0.14, main: '鸟叫' },
+        '夜声': { file: 'room', vol: 0.16, main: '夜声' },
+        '夜晚': { file: 'room', vol: 0.16, main: '夜声' },
+        '被子': { file: 'fabric', vol: 0.2, main: '被子' },
+        '被窝': { file: 'fabric', vol: 0.2, main: '被子' }
+    };
+    const BED_MAIN = [...new Set(Object.values(BED_SCENES).map(s => s.main))];
+    /* 动作音：走音效库随机插播，一个标记响一声 */
+    const SHOT_SFX = { '轻喘': '轻喘', '吻': '吻', '亲吻': '吻' };
+    /* 标记里出现的场景词，实际用了哪个素材文件（垫底/插播都算） */
+    const SHOT_NAMES = ['轻喘', '吻', '亲吻'];
+    const BED_NAMES = Object.keys(BED_SCENES);
+    const MARKER_RE = new RegExp('（(' + SHOT_NAMES.concat(BED_NAMES).join('|') + ')）', 'g');
+
+    /* 去掉标记后的净文本（字幕和时长估算用，播放器不吃带标记的原文） */
+    function stripMarkers(text) {
+        return String(text ?? '').replace(new RegExp(MARKER_RE.source, 'g'), '').replace(/\s{2,}/g, ' ').trim();
     }
 
-    /* 把含标记的文本切成段：{type:'tts'|'sfx', text|name} */
+    /* 语音播放/垫底设置：ambBed 全局开关（默认开）、ambBedChar 每角色覆盖（'on'/'off'） */
+    function ambEnabled(characterId) {
+        const cfg = load();
+        const per = characterId && cfg.ambBedChar ? cfg.ambBedChar[characterId] : '';
+        if (per === 'on') return true;
+        if (per === 'off') return false;
+        return cfg.ambBed !== false;
+    }
+
+    /* 按当前时刻挑一种兜底场景音：模型没写标记时，靠时间推个氛围。
+       白天不垫 —— 大中午铺雨声很容易被认出来是假的，宁可不加。 */
+    function sceneByClock() {
+        const h = new Date().getHours();
+        if (h >= 5 && h < 8) return Math.random() < 0.5 ? '鸟叫' : null;
+        if (h >= 23 || h < 5) return Math.random() < 0.4 ? '夜声' : null;
+        return null;
+    }
+
+    /* 一条语音的配音计划：{bed: 场景词|null, hasShot: 是否有动作音}。
+       bed 定一次就记在消息上（stored 传 message.ambBed，'none' 表示已决定不垫），
+       否则重播同一条语音会出现「这次有雨声、下次没有」的抽风感。
+       抽到哪层氛围也在这里记下，调用方先问「要不要走分段播放」、再真的播，两次必须同结果。 */
+    const _planCache = new Map();
+    function planVoice(text, characterId, stored) {
+        // 键里带上 stored 和开关状态：改了角色覆盖/全局开关、或消息上已记的决定变了，
+        // 不能再用上一次抽的结果
+        const key = (characterId || '_') + '||' + text + '||' + (stored === undefined ? '~' : stored) + '||' + (ambEnabled(characterId) ? '1' : '0');
+        const hit = _planCache.get(key);
+        if (hit) return hit;
+        const raw = String(text ?? '');
+        const marks = raw.match(new RegExp(MARKER_RE.source, 'g')) || [];
+        let bed = null, hasShot = false;
+        const wantBed = ambEnabled(characterId);
+        for (const mk of marks) {
+            const name = mk.replace(/[（）]/g, '');
+            if (SHOT_SFX[name]) hasShot = true;
+            else if (!bed && wantBed && BED_SCENES[name]) bed = BED_SCENES[name].main;
+        }
+        // 模型没写场景标记 → 先认这条语音之前定下的（开关关着就不认），没有才按时辰抽一次
+        if (!bed && wantBed && stored !== undefined && stored !== null) bed = (stored !== 'none' && BED_SCENES[stored]) ? stored : null;
+        else if (!bed && wantBed) bed = sceneByClock();
+        const plan = { bed, hasShot };
+        _planCache.set(key, plan);
+        if (_planCache.size > 60) _planCache.delete(_planCache.keys().next().value);
+        return plan;
+    }
+
+    /* 记下这条语音最终垫了什么，回写消息用（'none' = 明确不垫） */
+    function bedForStore(bed) { return bed || 'none'; }
+
+    /* 这条语音要不要走分段播放（有插播动作音，或有垫底场景音）；否则走原来的直接合成 */
+    function needsSequence(text, characterId, stored) {
+        const p = planVoice(text, characterId, stored);
+        return p.hasShot || !!p.bed;
+    }
+
+    /* 把带标记的文本切成段：{type:'tts'|'shot', text|name}。垫底标记不切段，
+       整条语音共用一层循环，切了反而把话打断。 */
     function splitBySfx(text) {
         const segs = [];
         let last = 0, m;
-        SFX_RE.lastIndex = 0;
-        while ((m = SFX_RE.exec(text))) {
+        MARKER_RE.lastIndex = 0;
+        while ((m = MARKER_RE.exec(text))) {
             if (m.index > last) {
                 const t = text.slice(last, m.index).trim();
                 if (t) segs.push({ type: 'tts', text: t });
             }
-            segs.push({ type: 'sfx', name: m[1] });
+            if (SHOT_SFX[m[1]]) segs.push({ type: 'shot', name: SHOT_SFX[m[1]] });
             last = m.index + m[0].length;
         }
         if (last < text.length) {
@@ -281,21 +337,66 @@
         return segs;
     }
 
-    /* 顺序播放：文本段 → MiniMax TTS；（吻）（轻喘）→ 音效采样插播；（水声）→ 循环垫底背景音。
+    /* 垫底循环：真录场景音铺在语音底下，0.5 秒淡入；说完留 1 秒再淡出，不硬切。
+       素材优先用音效库里用户自己加的（名字就是场景词），没有就用打包在
+       audio/ambience/ 里的 CC0 循环 —— 本地相对路径，IPA 里离线可播。 */
+    let _bed = null;
+    async function startBed(scene) {
+        if (!scene || _bed) return;
+        const spec = BED_SCENES[scene];
+        if (!spec) return;
+        let src = 'audio/ambience/' + spec.file + '.mp3';
+        try {
+            // 用户自己加的场景采样优先；内置那批合成 wav 不参与，垫底要的是真录音
+            const mine = (await listSfx(spec.main)).filter(r => !r.builtIn);
+            if (mine.length) src = URL.createObjectURL(mine[Math.floor(Math.random() * mine.length)].blob);
+        } catch (e) { /* 没自定义素材就用内置 */ }
+        const audio = new Audio(src);
+        audio.loop = true;
+        audio.volume = 0;
+        const target = Math.max(0.05, spec.vol * (0.9 + Math.random() * 0.2));
+        _bed = { audio, target, own: src.indexOf('blob:') === 0 };
+        audio.play().catch(() => { if (_bed && _bed.audio === audio) stopBed(true); });
+        let i = 0;
+        const iv = setInterval(() => {
+            if (!_bed || _bed.audio !== audio) { clearInterval(iv); return; }
+            i++;
+            audio.volume = Math.min(target, audio.volume + target / 10);
+            if (i >= 10) clearInterval(iv);
+        }, 50);
+    }
+    function stopBed(fast) {
+        if (!_bed) return;
+        const bed = _bed; _bed = null;
+        const startVol = bed.audio.volume;
+        let i = 0;
+        const iv = setInterval(() => {
+            i++;
+            bed.audio.volume = Math.max(0, startVol * (1 - i / 14));
+            if (bed.audio.volume <= 0 || i >= 14) {
+                clearInterval(iv);
+                bed.audio.pause();
+                bed.audio.loop = false;
+                if (bed.own) URL.revokeObjectURL(bed.audio.src);
+            }
+        }, fast ? 30 : 100);
+    }
+
+    /* 顺序播放：文本段 → MiniMax TTS；（吻）（轻喘）→ 音效采样插播；场景标记 → 循环垫底背景音。
        返回最后一段的 audio（保持 ended 事件兼容） */
     let _stopSeq = false;
-    async function speakSequence(text, characterId, onSegment) {
+    async function speakSequence(text, characterId, onSegment, stored) {
         _stopSeq = false;
         const segs = splitBySfx(text);
+        const bed = planVoice(text, characterId, stored).bed;
         let lastAudio = null;
-        let hadWater = false;
+        if (bed) startBed(bed);
         for (let i = 0; i < segs.length; i++) {
             if (_stopSeq) break;
             const seg = segs[i];
             const isLast = i === segs.length - 1;
             if (onSegment) onSegment(seg, i, segs);
-            if (seg.type === 'sfx') {
-                if (seg.name === '水声') { hadWater = true; startWaterBed(); continue; }
+            if (seg.type === 'shot') {
                 const a = await playSfx(seg.name);
                 if (isLast) lastAudio = a;
             } else {
@@ -304,11 +405,14 @@
                 else if (a) await new Promise(r => a.addEventListener('ended', r, { once: true }));
             }
         }
-        if (hadWater) setTimeout(() => { if (!_stopSeq) stopWaterBed(false); }, 1000);
+        if (bed) setTimeout(() => { if (!_stopSeq) stopBed(false); }, 1000);
         return lastAudio;
     }
 
+    /* 场景音/动作音的标记绝不能进 TTS，MiniMax 会把「水声」当正文一字一顿念出来。
+       speakSequence 分段时已经剥过，这里兜住直接调 speak 的调用方（通话、备忘录回放）。 */
     async function speak(text, characterId) {
+        text = stripMarkers(text);
         if (resolveEngine(characterId) === 'elevenlabs') return speakEl(text, characterId);
         const cfg = load();
         if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
@@ -527,16 +631,17 @@
     async function persistToMessage(message, text, characterId) {
         if (!message || message.genVoiceAudio) return;
         const cfg = load();
+        const spoken = stripMarkers(text);
         let key, cacheVoice;
         if (resolveEngine(characterId) === 'elevenlabs') {
             const voiceId = resolveElVoiceId(characterId);
             if (!voiceId) return;
-            key = 'el|' + text;
+            key = 'el|' + spoken;
             cacheVoice = voiceId + '|' + (cfg.elModel || 'eleven_multilingual_v2');
         } else {
             const voiceId = resolveVoiceId(characterId);
             if (!voiceId) return;
-            key = text;
+            key = spoken;
             cacheVoice = voiceId;
         }
         const blob = await getCachedAudio(key, cacheVoice);
@@ -553,7 +658,7 @@
     function stop() {
         _stopSeq = true;
         if (_currentAudio) { _currentAudio.pause(); _currentAudio = null; }
-        stopWaterBed(true);
+        stopBed(true);
     }
 
     // ===== 设置页交互 =====
@@ -569,6 +674,8 @@
         c.apiKey = keyEl ? keyEl.value.trim() : '';
         c.voiceModel = (modelEl ? modelEl.value.trim() : '') || 'speech-01-turbo';
         c.defaultVoiceId = defaultVoiceEl ? defaultVoiceEl.value.trim() : (c.defaultVoiceId || '');
+        const ambEl = document.getElementById('minimax-amb-bed');
+        if (ambEl) c.ambBed = ambEl.checked;
         save(c);
         return { ok: true };
     }
@@ -599,6 +706,8 @@
         groupEl.value = cfg.groupId || '';
         keyEl.value = cfg.apiKey || '';
         if (modelEl) modelEl.value = cfg.voiceModel || 'speech-01-turbo';
+        const ambEl = document.getElementById('minimax-amb-bed');
+        if (ambEl) ambEl.checked = cfg.ambBed !== false;
 
         document.getElementById('minimax-char-voice-btn')?.addEventListener('click', () => openCharVoiceModal('minimax'));
         document.getElementById('minimax-sfx-btn')?.addEventListener('click', openSfxModal);
@@ -622,15 +731,25 @@
     const EL_SFX_PROMPTS = {
         '轻喘': 'A soft gentle female breath, quiet exhale very close to the microphone, intimate, natural, not theatrical',
         '吻': 'A single soft wet kiss sound, short and natural, close up',
-        '水声': 'Water bubbling and trickling softly, wet intimate sounds, close up, natural ambience'
+        '水声': 'Water bubbling and trickling softly, wet intimate sounds, close up, natural ambience',
+        '雨声': 'Steady gentle rain falling on a window, soft rain ambience, no thunder, seamless background',
+        '风声': 'Soft wind blowing outdoors, gentle airy ambience, steady and quiet',
+        '雷声': 'Distant low thunder rumbling behind soft rain, calm ambience, not startling',
+        '海浪': 'Ocean waves rolling onto a beach slowly and softly, steady seaside ambience',
+        '篝火': 'A small campfire crackling and popping softly, close up warm ambience',
+        '鸟叫': 'A few distant songbirds in the early morning, soft outdoors ambience, quiet',
+        '夜声': 'Very quiet indoor night room tone, faint distant silence hum, no music, no voices',
+        '被子': 'Soft bedsheets rustling as someone moves under a duvet, close fabric sounds, gentle'
     };
+    /* 垫底素材要长一些才够循环，动作音要短 */
+    const EL_SFX_DUR = { '轻喘': 2, '吻': 2 };
     async function genSfxWithElevenLabs(name) {
         const cfg = load();
         if (!cfg.elApiKey) throw new Error('请先在设置中配置 ElevenLabs API Key');
         const resp = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'xi-api-key': cfg.elApiKey },
-            body: JSON.stringify({ text: EL_SFX_PROMPTS[name] || name, duration_seconds: name === '水声' ? 8 : 2 })
+            body: JSON.stringify({ text: EL_SFX_PROMPTS[name] || name, duration_seconds: EL_SFX_DUR[name] || 8 })
         });
         if (!resp.ok) {
             let msg = 'HTTP ' + resp.status;
@@ -649,39 +768,50 @@
     function openSfxModal() {
         let overlay = document.getElementById('minimax-sfx-modal');
         if (overlay) overlay.remove();
+        /* 内置录音的试听元素：重渲染和关窗都要停掉，否则会一直放 */
+        const trying = [];
+        const stopTrying = () => { trying.splice(0).forEach(a => { try { a.pause(); } catch (e) {} }); };
         overlay = document.createElement('div');
         overlay.id = 'minimax-sfx-modal';
         overlay.className = 'modal-overlay';
-        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:9999;display:flex;align-items:center;justify-content:center;';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;';
         document.body.appendChild(overlay);
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) { stopTrying(); overlay.remove(); } });
 
-        const SFX_LABELS = { '轻喘': '轻喘', '吻': '吻', '水声': '水声' };
+        const SFX_LABELS = { '轻喘': '轻喘', '吻': '吻' };
+        /* 场景音也进同一个库：用户加了的就用自己的，没加的走 audio/ambience 内置素材。
+           只列主名，别名（洗澡/海边/夜晚）不单独开栏。 */
+        BED_MAIN.forEach(n => { SFX_LABELS[n] = n + '（垫底）'; });
         const escLabel = (s) => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
         async function render() {
+            stopTrying();
             await ensureSfxSeeded();
             const sections = [];
             for (const key of Object.keys(SFX_LABELS)) {
-                const list = await listSfx(key);
+                const isBed = BED_MAIN.includes(key);
+                /* 垫底场景只认用户自己加的：早期那批内置是程序合成的短音，
+                   拿来循环会明显听到接缝，现在走 audio/ambience 的真实录音 */
+                const list = (await listSfx(key)).filter(it => !isBed || !it.builtIn);
                 const rows = list.map(item => `
-                    <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:#f5faff;border-radius:10px;margin-bottom:6px;">
-                        <span style="flex:1;font-size:12px;color:#5f7d99;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.builtIn ? '<b style="font-weight:600;color:#4a7bb5;">内置</b> · ' : ''}${escLabel(item.label || '采样')} · ${new Date(item.createdAt).toLocaleString()}</span>
-                        <button type="button" data-sfx-play="${item.id}" style="padding:4px 12px;border-radius:14px;border:1px solid #d3e3f8;background:#fff;color:#1a1a1a;cursor:pointer;font-size:12px;">试听</button>
-                        <button type="button" data-sfx-del="${item.id}" style="padding:4px 10px;border-radius:14px;border:1px solid #f3d3d3;background:#fff;color:#c0392b;cursor:pointer;font-size:12px;">删除</button>
+                    <div class="mmv-row">
+                        <span class="mmv-row-label">${item.builtIn ? '<b>内置</b> · ' : ''}${escLabel(item.label || '采样')} · ${new Date(item.createdAt).toLocaleString()}</span>
+                        <button type="button" class="mmv-mini" data-sfx-play="${item.id}">试听</button>
+                        <button type="button" class="mmv-mini" data-sfx-del="${item.id}">删除</button>
                     </div>`).join('');
                 sections.push(`
-                    <div style="margin-bottom:14px;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-                            <b style="font-size:13px;color:#1a1a1a;">${SFX_LABELS[key]}</b>
-                            <span style="font-size:11px;color:#9ab0c5;">共 ${list.length} 个 · 播放时随机选一个</span>
+                    <div class="mmv-sec">
+                        <div class="mmv-sec-head">
+                            <b class="mmv-sec-title">${SFX_LABELS[key]}</b>
+                            <span class="mmv-sec-count">共 ${list.length} 个</span>
                         </div>
-                        ${rows || '<div style="font-size:12px;color:#b8c9da;padding:2px 0 6px;">暂无音效</div>'}
-                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                            <label style="display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:16px;border:1px dashed #b9d4ef;color:#4a7bb5;font-size:12px;cursor:pointer;background:#f0f7ff;">
+                        ${rows || `<div class="mmv-empty">${isBed ? '未添加 · 用内置录音' : '暂无音效'}</div>`}
+                        <div class="mmv-tools">
+                            <label class="mmv-btn">
                                 ＋ 添加音效
                                 <input type="file" accept="audio/*" multiple data-sfx-add="${key}" style="display:none;">
                             </label>
-                            <button type="button" data-sfx-gen="${key}" style="padding:7px 16px;border-radius:16px;border:1px dashed #cdb9ef;color:#7b4ab5;font-size:12px;cursor:pointer;background:#f7f0ff;">⚡ AI生成</button>
+                            <button type="button" class="mmv-btn" data-sfx-gen="${key}">生成</button>
+                            ${isBed ? `<button type="button" class="mmv-btn" data-bed-try="${BED_SCENES[key].file}">试听内置</button>` : ''}
                         </div>
                     </div>`);
             }
@@ -700,6 +830,18 @@
                 inp.value = '';
                 render();
             }));
+            overlay.querySelectorAll('[data-bed-try]').forEach(btn => btn.addEventListener('click', () => {
+                let a = btn._try;
+                if (!a) {
+                    a = new Audio('audio/ambience/' + btn.dataset.bedTry + '.mp3');
+                    a.loop = true;
+                    a.onerror = () => showToast('内置录音加载失败');
+                    btn._try = a;
+                    trying.push(a);
+                }
+                if (a.paused) { a.play().catch(() => {}); btn.textContent = '停止试听'; }
+                else { a.pause(); btn.textContent = '试听内置'; }
+            }));
             overlay.querySelectorAll('[data-sfx-gen]').forEach(btn => btn.addEventListener('click', async () => {
                 const key = btn.dataset.sfxGen;
                 btn.disabled = true;
@@ -715,15 +857,14 @@
             }));
         }
         overlay.innerHTML = `
-            <div style="width:520px;max-width:92%;background:#fff;padding:18px;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,0.12);">
-                <h3 style="margin:0 0 6px 0;font-size:16px;color:#1a1a1a;">音效管理</h3>
-                <p style="margin:0 0 10px 0;font-size:12px;color:#5f7d99;">语音播放到（轻喘）（吻）（水声）标记处会随机插播一个音效。已内置几个默认音效，可直接试听，不需要的可删除，也可以添加自己的采样。</p>
-                <div id="sfx-body" style="max-height:420px;overflow:auto;border:1px solid #eef4fb;border-radius:12px;padding:12px;">加载中…</div>
-                <div style="display:flex;justify-content:flex-end;margin-top:14px;">
-                    <button type="button" id="sfx-close" style="padding:8px 24px;border-radius:12px;border:1px solid #d3e3f8;background:#fff;color:#1a1a1a;cursor:pointer;">关闭</button>
+            <div class="mmv-window">
+                <div class="mmv-head">
+                    <h3>音效管理</h3>
+                    <button type="button" class="mmv-x" id="sfx-close">✕</button>
                 </div>
+                <div id="sfx-body" class="mmv-body">加载中…</div>
             </div>`;
-        overlay.querySelector('#sfx-close').addEventListener('click', () => overlay.remove());
+        overlay.querySelector('#sfx-close').addEventListener('click', () => { stopTrying(); overlay.remove(); });
         render();
     }
     async function dGetSfx(id) {
@@ -771,33 +912,50 @@
         overlay = document.createElement('div');
         overlay.id = 'minimax-char-voice-modal';
         overlay.className = 'modal-overlay';
-        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:9999;display:flex;align-items:center;justify-content:center;';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;';
         const cfg = load();
         const dataKey = eng === 'minimax' ? 'charVoices' : 'charElVoices';
         const attr = eng === 'minimax' ? 'data-char-voice' : 'data-char-elvoice';
         const ph = eng === 'minimax' ? 'MiniMax音色ID' : 'ElevenLabs音色ID';
-        const rows = chars.map(c => `
-            <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f0f0f0;">
-                <img src="${c.avatar || ''}" onerror="this.style.visibility='hidden'" style="width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;">
-                <div style="flex:1;min-width:0;">
-                    <div style="font-size:14px;font-weight:600;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px;">${c.name || c.realName || '未命名'}</div>
-                    <input type="text" ${attr}="${c.id}" value="${(cfg[dataKey] && cfg[dataKey][c.id]) || ''}" placeholder="${ph}" style="width:100%;box-sizing:border-box;padding:5px 8px;border:1px solid #e3e3e3;border-radius:8px;background:#fff;color:#000;font-size:12px;">
+        const rows = chars.map(c => {
+            const amb = (cfg.ambBedChar && cfg.ambBedChar[c.id]) || '';
+            return `
+            <div class="mmv-cv-row">
+                <div class="mmv-cv-avatar"><img src="${c.avatar || ''}" onerror="this.style.visibility='hidden'"></div>
+                <div class="mmv-cv-main">
+                    <div class="mmv-cv-name">${c.name || c.realName || '未命名'}</div>
+                    <input type="text" class="mmv-cv-input" ${attr}="${c.id}" value="${(cfg[dataKey] && cfg[dataKey][c.id]) || ''}" placeholder="${ph}">
                 </div>
-            </div>`).join('');
+                <select data-char-amb="${c.id}" class="mmv-cv-input mmv-cv-select" title="该角色的环境音垫底">
+                    <option value=""${amb === '' ? ' selected' : ''}>环境音·跟随</option>
+                    <option value="on"${amb === 'on' ? ' selected' : ''}>环境音·开</option>
+                    <option value="off"${amb === 'off' ? ' selected' : ''}>环境音·关</option>
+                </select>
+            </div>`;
+        }).join('');
         overlay.innerHTML = `
-            <div style="width:540px;max-width:92%;background:#fff;padding:18px;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,0.12);color:#000;">
-                <h3 style="margin:0 0 10px 0;font-size:16px;color:#000;">角色语音设置</h3>
-                <div style="max-height:380px;overflow:auto;border:1px solid #f0f0f0;border-radius:12px;padding:6px 12px;color:#000;">${rows}</div>
-                <div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end;">
-                    ${eng === 'minimax' ? '<button type="button" id="mm-cv-fetch" style="padding:8px 18px;border-radius:12px;border:1px solid #e3e3e3;background:#fff;color:#000;cursor:pointer;">拉取音色</button>' : ''}
-                    <button type="button" id="mm-cv-save" style="padding:8px 24px;border-radius:12px;border:none;background:linear-gradient(135deg,#e8f1fd,#d6e6fb);color:#000;font-weight:600;cursor:pointer;">保存</button>
+            <div class="mmv-window">
+                <div class="mmv-head">
+                    <h3>角色语音设置</h3>
+                    <button type="button" class="mmv-x" id="mm-cv-close">✕</button>
+                </div>
+                <div class="mmv-body">${rows}</div>
+                <div class="mmv-actions">
+                    ${eng === 'minimax' ? '<button type="button" class="mmv-btn" id="mm-cv-fetch">拉取音色</button>' : ''}
+                    <button type="button" class="mmv-btn mmv-btn-primary" id="mm-cv-save">保存</button>
                 </div>
             </div>`;
         document.body.appendChild(overlay);
         overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+        overlay.querySelector('#mm-cv-close').addEventListener('click', () => overlay.remove());
         overlay.querySelector('#mm-cv-save').addEventListener('click', () => {
             const c = load();
             c.charEngines = c.charEngines || {};
+            c.ambBedChar = c.ambBedChar || {};
+            overlay.querySelectorAll('[data-char-amb]').forEach(sel => {
+                const id = sel.dataset.charAmb, val = sel.value;
+                if (val) c.ambBedChar[id] = val; else delete c.ambBedChar[id];
+            });
             if (eng === 'minimax') {
                 c.charVoices = c.charVoices || {};
                 overlay.querySelectorAll('[data-char-voice]').forEach(input => {
@@ -829,7 +987,7 @@
                     const cur = input.value.trim();
                     const sel = document.createElement('select');
                     sel.setAttribute('data-char-voice', input.getAttribute('data-char-voice'));
-                    sel.style.cssText = input.style.cssText;
+                    sel.className = input.className;
                     const opts = list.slice();
                     if (cur && !opts.some(v => v.id === cur)) opts.unshift({ id: cur, name: cur });
                     sel.innerHTML = '<option value="">未设置</option>' + opts.map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
@@ -902,5 +1060,5 @@
         return new Blob([bytes], { type: 'audio/wav' });
     }
 
-    window.MinimaxVoice = { speak, speakSequence, playSfx, hasSfxMarkers: (t) => { SFX_RE.lastIndex = 0; return SFX_RE.test(String(t)); }, stop, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, persistToMessage, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes };
+    window.MinimaxVoice = { speak, speakSequence, playSfx, needsSequence, planVoice, bedForStore, stripMarkers, ambEnabled, stop, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, persistToMessage, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes };
 })();

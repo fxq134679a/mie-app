@@ -3,6 +3,7 @@
 let currentPersonaIndex = 0;
 let currentEditingBindingCharId = null;
 let myProfileEditing = false; // 我的档案页：默认只读浏览，点击右上角「编辑」进入编辑模式
+let profilePickMode = false;  // Friends 页：右上角编辑图标进入的选择模式 → 点好友手动改角色档案
 
 // 进入/退出我的档案编辑模式（退出时自动保存）
 function toggleMyProfileEdit(forceOff) {
@@ -42,8 +43,23 @@ function setMyProfileReadonly(ro) {
 // 联系人屏幕初始化
 function setupContactsScreen() {
     renderMyProfile();
+    setupFriendsBanner();
     renderContactList();
     setupFriendSearch();
+    setupProfilePickMode();
+
+    // 「查看全部 / 收起」按钮
+    const friendsMoreBtn = document.getElementById('friends-more-btn');
+    if (friendsMoreBtn && !friendsMoreBtn._bound) {
+        friendsMoreBtn._bound = true;
+        friendsMoreBtn.addEventListener('click', () => {
+            friendsListExpanded = !friendsListExpanded;
+            renderFriendsList();
+            if (friendsListExpanded) {
+                requestAnimationFrame(() => friendsMoreBtn.scrollIntoView({ block: 'end' }));
+            }
+        });
+    }
 
     // 绑定我的名片点击事件 -> 已移动到 Menu 页的「收藏」入口
     const myProfileSection = document.getElementById('my-profile-section');
@@ -244,9 +260,11 @@ function escapeContactHtml(value) {
 
 // 按最近聊天排序：最近发过消息的角色排最前（时间源与聊天列表一致），没聊过的按名字兜底
 function sortContactsByRecent(chars) {
+    const maxTs = (c) => (Array.isArray(c.history) && c.history.length)
+        ? c.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0)
+        : 0;
     return [...chars].sort((a, b) => {
-        const at = (Array.isArray(a.history) && a.history.length) ? (a.history[a.history.length - 1].timestamp || 0) : 0;
-        const bt = (Array.isArray(b.history) && b.history.length) ? (b.history[b.history.length - 1].timestamp || 0) : 0;
+        const at = maxTs(a), bt = maxTs(b);
         if (bt !== at) return bt - at;
         const an = String(a.remarkName || a.realName || '');
         const bn = String(b.remarkName || b.realName || '');
@@ -254,7 +272,108 @@ function sortContactsByRecent(chars) {
     });
 }
 
-// 渲染「推荐好友」纯列表（顺序与卡片堆一致：最近聊天的角色排第一）
+// 最近聊天相对时间：今天显示 HH:MM，昨天/更早显示日期（与聊天列表口径一致）
+function recentChatTimeLabel(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    const now = new Date();
+    const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+    const p = (n) => String(n).padStart(2, '0');
+    if (d.toDateString() === now.toDateString()) return p(d.getHours()) + ':' + p(d.getMinutes());
+    if (d.toDateString() === yesterday.toDateString()) return '昨天';
+    return (d.getMonth() + 1) + '月' + p(d.getDate()) + '日';
+}
+
+// 状态文案：取角色状态/签名的第一行，没有则兜底「在线」
+function charStatusText(char) {
+    const raw = char && (char.status || char.signature);
+    const line = String(raw || '').split('\n')[0].trim();
+    return line || '在线';
+}
+
+function charDisplayName(char) {
+    return (char && (char.remarkName || char.realName || char.name)) || '未命名';
+}
+
+// 点击角色 → 弹出档案（手动改档案的选择模式下走档案编辑器）
+function openCharProfile(charId) {
+    if (profilePickMode) { handleProfilePick(charId); return; }
+    if (typeof openProfileCard === 'function') openProfileCard(charId);
+}
+
+// 渲染「人像书架」：大图 + 名字 + 状态，点击弹出档案
+function renderFriendsRecentRow() {
+    const row = document.getElementById('friends-recent-row');
+    if (!row) return;
+    const allContacts = db.characters || [];
+    row.innerHTML = '';
+    if (!allContacts.length) {
+        const tip = document.createElement('div');
+        tip.className = 'fv2-empty';
+        tip.textContent = '还没有角色，先新建一个';
+        row.appendChild(tip);
+        return;
+    }
+    sortContactsByRecent(allContacts).forEach((char) => {
+        const card = document.createElement('div');
+        card.className = 'fv2-card';
+        card.dataset.charId = char.id;
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-label', '查看 ' + charDisplayName(char) + ' 的档案');
+        card.innerHTML =
+            '<div class="fv2-card-pic"><img src="' + escapeContactHtml(char.avatar || '') + '" alt="" draggable="false"></div>' +
+            '<div class="fv2-card-name">' + escapeContactHtml(charDisplayName(char)) + '</div>' +
+            '<div class="fv2-card-status">' + escapeContactHtml(charStatusText(char)) + '</div>';
+        const open = () => openCharProfile(char.id);
+        card.addEventListener('click', open);
+        card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+        row.appendChild(card);
+    });
+}
+
+// ===== 横幅图：点击更换，压缩后存 localStorage =====
+const FRIENDS_BANNER_KEY = 'mie_friends_banner_v1';
+function applyFriendsBanner() {
+    const img = document.getElementById('friends-banner-img');
+    const banner = document.getElementById('friends-banner');
+    if (!img || !banner) return;
+    const url = localStorage.getItem(FRIENDS_BANNER_KEY) || '';
+    img.src = url;
+    banner.classList.toggle('has-img', !!url);
+}
+function setupFriendsBanner() {
+    const banner = document.getElementById('friends-banner');
+    const input = document.getElementById('friends-banner-input');
+    if (!banner || !input || banner._bannerBound) return;
+    banner._bannerBound = true;
+    const pick = () => input.click();
+    banner.addEventListener('click', pick);
+    banner.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    input.addEventListener('change', (e) => {
+        const file = (e.target.files || [])[0];
+        input.value = '';
+        if (!file) return;
+        const done = (url) => {
+            try { localStorage.setItem(FRIENDS_BANNER_KEY, url); }
+            catch (err) { showToast('图片太大，存储空间不足'); return; }
+            applyFriendsBanner();
+            showToast('横幅已更新');
+        };
+        if (typeof compressImage === 'function') {
+            compressImage(file, { quality: 0.8, maxWidth: 900, maxHeight: 1600 }).then(done).catch(() => {
+                const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file);
+            });
+        } else {
+            const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file);
+        }
+    });
+}
+
+// 渲染「最近联系人」纯列表：小头像 + 名字 / 状态 + 时间，点击弹出档案
+let friendsListExpanded = false;
+const FRIENDS_LIST_PREVIEW = 6;
+
 function renderFriendsList() {
     const list = document.getElementById('friends-list');
     if (!list) return;
@@ -264,41 +383,63 @@ function renderFriendsList() {
     if (countEl) countEl.textContent = allContacts.length;
 
     const sortedContacts = sortContactsByRecent(allContacts);
+    const visible = friendsListExpanded ? sortedContacts : sortedContacts.slice(0, FRIENDS_LIST_PREVIEW);
 
     list.innerHTML = '';
-    sortedContacts.forEach((char) => {
+    visible.forEach((char) => {
         const li = document.createElement('li');
         li.className = 'friends-row';
         li.dataset.charId = char.id;
         li.setAttribute('role', 'button');
         li.setAttribute('tabindex', '0');
-        li.setAttribute('aria-label', '查看 ' + (char.remarkName || char.realName || '好友') + ' 的资料');
+        li.setAttribute('aria-label', '查看 ' + charDisplayName(char) + ' 的档案');
 
-        const displayName = char.remarkName || char.realName || char.name || '未命名';
-        const statusText = char.status || char.signature || '在线';
+        const lastTs = (Array.isArray(char.history) && char.history.length)
+            ? char.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0;
+
         li.innerHTML = `
             <img class="friends-row-avatar" src="${escapeContactHtml(char.avatar || '')}" alt="" draggable="false">
-            <span class="friends-row-name">${escapeContactHtml(displayName)}</span>
-            <span class="friends-row-status">${escapeContactHtml(statusText)}</span>
+            <span class="friends-row-main">
+                <span class="friends-row-name">${escapeContactHtml(charDisplayName(char))}</span>
+                <span class="friends-row-status">${escapeContactHtml(charStatusText(char))}</span>
+            </span>
+            <span class="friends-row-time">${escapeContactHtml(recentChatTimeLabel(lastTs))}</span>
         `;
 
-        li.addEventListener('click', () => openProfileCard(char.id));
+        li.addEventListener('click', () => openCharProfile(char.id));
         li.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                openProfileCard(char.id);
+                openCharProfile(char.id);
             }
         });
 
         list.appendChild(li);
     });
+
+    // 底部「查看全部 / 收起」：角色超过预览条数时才出现
+    const moreBtn = document.getElementById('friends-more-btn');
+    if (moreBtn) {
+        const rest = sortedContacts.length - FRIENDS_LIST_PREVIEW;
+        if (rest <= 0) {
+            moreBtn.style.display = 'none';
+        } else {
+            moreBtn.style.display = 'block';
+            moreBtn.textContent = friendsListExpanded ? '收起' : '展开';
+        }
+    }
 }
 
 // ================= Tinder 风格好友卡片 =================
 
 // 渲染联系人列表（堆叠大卡 + 顶部头像行 + 划掉切换）
 function renderContactList() {
+    if (typeof renderFriendsRecentRow === 'function') { try { renderFriendsRecentRow(); } catch (e) { /* 不影响列表 */ } }
+    applyFriendsBanner();
     renderFriendsList();
+
+    // 白纸方案（人像书架）不再使用 Tinder 卡片堆，跳过旧卡片渲染，避免隐藏元素量尺寸
+    if (document.querySelector('#contacts-screen .fv2-head')) return;
 
     const stack = document.getElementById('contacts-list');
     const stage = document.getElementById('friend-swipe-stage');
@@ -698,6 +839,43 @@ function setupFriendSwipe(stack, avatarRow, dotsEl) {
     }
 }
 
+// --- 手动改档案：右上角编辑图标进入选择模式，点好友打开档案编辑器 ---
+function setupProfilePickMode() {
+    const btn = document.getElementById('contacts-new-btn');
+    const screen = document.getElementById('contacts-screen');
+    if (!btn || !screen || btn._pickModeBound) return;
+    btn._pickModeBound = true;
+
+    btn.addEventListener('click', () => {
+        profilePickMode = !profilePickMode;
+        screen.classList.toggle('profile-pick-mode', profilePickMode);
+        if (profilePickMode) {
+            showToast('点击一位好友，手动修改 TA 的角色档案（已生成档案的才能改）');
+        } else {
+            showToast('已退出档案编辑选择');
+        }
+    });
+}
+
+function exitProfilePickMode() {
+    profilePickMode = false;
+    const screen = document.getElementById('contacts-screen');
+    if (screen) screen.classList.remove('profile-pick-mode');
+}
+
+// 选择模式下点击好友：有档案 → 打开编辑器；没档案 → 提示并打开资料卡走生成流程
+function handleProfilePick(charId) {
+    const char = db.characters.find(c => c.id === charId);
+    exitProfilePickMode();
+    if (!char) return;
+    if (char.profile && window.MieCharProfile && window.MieCharProfile.openEditor) {
+        window.MieCharProfile.openEditor(char.id);
+    } else {
+        showToast((char.remarkName || char.realName || '该好友') + ' 还没有角色档案，先打开资料卡生成一份');
+        openProfileCard(char.id);
+    }
+}
+
 // --- 好友搜索 ---
 
 function setupFriendSearch() {
@@ -879,6 +1057,25 @@ function openProfileCard(charId) {
     const realEl = document.getElementById('pc-realname');
     if (realEl) realEl.textContent = char.realName ? `@${char.realName}` : '';
 
+    // 状态行：角色状态 / 签名首行
+    const statusEl = document.getElementById('pc-hero-status');
+    if (statusEl) {
+        const span = statusEl.querySelector('span');
+        if (span) span.textContent = char.status || '在线';
+        statusEl.style.display = (char.status || '').trim() ? 'flex' : 'none';
+    }
+
+    // 档案编号：按角色在名单里的顺序
+    const idx = (db.characters || []).findIndex(c => c.id === charId);
+    const fileNo = document.getElementById('pc-file-no');
+    if (fileNo) fileNo.textContent = 'No.' + String(idx >= 0 ? idx + 1 : 1).padStart(2, '0');
+
+    const footDate = document.getElementById('pc-foot-date');
+    if (footDate) {
+        const d = new Date();
+        footDate.textContent = d.getFullYear() + ' · ' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+
     // 背景层：角色头像超强模糊作为磨砂底色
     const bgUrl = String(char.avatar || '').replace(/"/g, '%22');
     modal.style.setProperty('--pc-avatar-url', bgUrl ? `url("${bgUrl}")` : 'none');
@@ -998,17 +1195,21 @@ function renderPersonaCarousel() {
     carousel.style.paddingLeft = `${padding}px`;
     carousel.style.paddingRight = `${padding}px`;
 
-    // 渲染人设卡片
+        // 渲染人设卡片
     db.myPersonaPresets.forEach((p, index) => {
         const item = document.createElement('div');
         item.className = 'mp-carousel-item';
+        item.dataset.index = String(index);
         
         const img = document.createElement('img');
         img.src = p.avatar || 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg';
         img.className = 'mp-avatar-card';
         img.onclick = () => {
             if (!item.classList.contains('active')) {
-                item.scrollIntoView({ behavior: 'smooth', inline: 'center' });
+                // 只在 carousel 容器内滚动，避免把整个 document 也带动上移
+                const cw = carousel.clientWidth;
+                const idx = item.dataset.index != null ? item.dataset.index : index;
+                carousel.scrollTo({ left: idx * (100 + 20) + ((cw - 100) / 2) - 20, behavior: 'smooth' });
                 return;
             }
             // 点击当前居中头像：仅编辑模式下允许更换头像

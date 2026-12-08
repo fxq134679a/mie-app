@@ -240,7 +240,7 @@ function setupChatSettings() {
     if (bubbleFoldHead && !bubbleFoldHead.dataset.foldBound) {
         bubbleFoldHead.dataset.foldBound = '1';
         bubbleFoldHead.addEventListener('click', (ev) => {
-            if (ev.target.closest('.mono-switch')) return;
+            if (ev.target.closest('.lgs-switch, .mono-switch')) return;
             const body = document.getElementById('bubble-css-fold-body');
             const arrow = document.getElementById('bubble-css-fold-arrow');
             if (!body) return;
@@ -684,6 +684,32 @@ function frameInsetCss(hole) {
     if (!hole || hole <= 0.625) return '-30%';
     return (-((1 / hole - 1) / 2) * 100).toFixed(2) + '%';
 }
+// 角色设置页顶部的头像：形状跟随头像框设置里的圆角，头像框叠在同一层 ::after 上
+function syncProfileAvatarPreview(img, char) {
+    if (!img || !img.parentNode) return;
+    if (char && char.avatarRadius !== undefined) img.style.setProperty('--kkt-avatar-radius', char.avatarRadius + '%');
+    else img.style.removeProperty('--kkt-avatar-radius');
+    let wrap = img.parentElement;
+    if (!wrap || !wrap.classList.contains('avatar-frame-wrap')) {
+        wrap = document.createElement('span');
+        wrap.className = 'avatar-frame-wrap';
+        img.parentNode.insertBefore(wrap, img);
+        wrap.appendChild(img);
+    }
+    const f = char && char.avatarFrame;
+    if (!f || (!f.src && !f.mediaId)) { wrap.style.setProperty('--frame-img', 'none'); return; }
+    wrap.style.setProperty('--frame-dx', (f.dx || 0) + 'px');
+    wrap.style.setProperty('--frame-dy', (f.dy || 0) + 'px');
+    wrap.style.setProperty('--frame-scale', (f.scale || 100) / 100);
+    if (f.src) {
+        wrap.style.setProperty('--frame-img', `url("${f.src}")`);
+    } else if (f.mediaId && window.FrameMediaStore) {
+        FrameMediaStore.getUrl(f.mediaId)
+            .then(u => { if (img.isConnected && img.parentElement === wrap) wrap.style.setProperty('--frame-img', `url("${u}")`); })
+            .catch(() => { /* 素材缺失就不画框 */ });
+    }
+}
+
 function initAvatarFrameSettings() {
     const modal = document.getElementById('avatar-frame-modal');
     if (!modal) return;
@@ -695,253 +721,466 @@ function initAvatarFrameSettings() {
     let selectedSide = 'char';           // 当前编辑侧
     let libManageMode = false;           // 头像库批量删除模式
     const libSelected = new Set();       // 批量删除选中的 id
+    let pendingShape = 50;               // 头像形状圆角：50 圆形 / 0 方形
+    let previewToken = 0;                // 异步取框图时的防串位令牌
+    let editMode = false;                // 设置菜单里的「编辑头像框位置」
+    let editing = null;                  // 正在调位置的库条目 { id, url, dx, dy, scale, wasFixed }
+    const pendingEdits = new Map();      // 本次编辑模式内改过的所有条目 id → { dx, dy, scale }
 
-    // 编辑中的临时数据
+    // 编辑中的临时数据（src=旧 dataURL / mediaId=IndexedDB 素材 id / libId=来源库条目，用于打勾标记）
     const pending = {
-        char: { src: null, dx: 0, dy: 0, scale: 100 },
-        my: { src: null, dx: 0, dy: 0, scale: 100 }
+        char: { src: null, mediaId: null, libId: null, dx: 0, dy: 0, scale: 100, hole: 0 },
+        my: { src: null, mediaId: null, libId: null, dx: 0, dy: 0, scale: 100, hole: 0 }
     };
 
-    const applyPreview = (side) => {
+    const getChar = () => db.characters.find(c => c.id === currentChatId);
+    const charName = () => { const c = getChar(); return c ? (c.remarkName || c.name || '角色') : '角色'; };
+
+    // 每个框的位置跟着「框本身 + 头像形状」存在库条目上，调一次以后都不用重调
+    const shapeKey = () => pendingShape >= 50 ? 'c' : 's';
+    const fixedOffset = (item) => {
+        const f = item && item.fix && item.fix[shapeKey()];
+        return f ? { dx: f.dx || 0, dy: f.dy || 0, scale: f.scale || 100 } : null;
+    };
+    const isFixedItem = (item) => !!(item && item.fix && (item.fix.c || item.fix.s));
+
+    const applyPreview = async (side) => {
         const box = document.getElementById(side === 'char' ? 'af-char-preview-box' : 'af-my-preview-box');
         const p = pending[side];
-        box.style.setProperty('--frame-img', p.src ? `url("${p.src}")` : 'none');
+        const token = ++previewToken;
         box.style.setProperty('--frame-dx', p.dx + 'px');
         box.style.setProperty('--frame-dy', p.dy + 'px');
         box.style.setProperty('--frame-scale', (p.scale || 100) / 100);
+        let url = null;
+        if (p.src) url = p.src;
+        else if (p.mediaId && window.FrameMediaStore) {
+            try { url = await FrameMediaStore.getUrl(p.mediaId); } catch (e) { url = null; }
+        }
+        if (token !== previewToken) return;   // 已有更新的预览请求，丢弃这次
+        box.style.setProperty('--frame-img', url ? `url("${url}")` : 'none');
+    };
+
+    // 侧切换 UI：开关按钮只显示当前侧，单预览居中
+    const syncSideUi = () => {
+        document.getElementById('afm-side-char').textContent = charName();
+        document.getElementById('afm-side-char').classList.toggle('active', selectedSide === 'char');
+        document.getElementById('afm-side-my').classList.toggle('active', selectedSide === 'my');
+        document.getElementById('af-char-preview-box').style.display = selectedSide === 'char' ? '' : 'none';
+        document.getElementById('af-my-preview-box').style.display = selectedSide === 'my' ? '' : 'none';
+        document.getElementById('afm-preview-name').textContent = selectedSide === 'char' ? charName() : '我';
     };
 
     const syncSliders = () => {
-        const p = pending[selectedSide];
+        const p = (editMode && editing) ? editing : pending[selectedSide];
         document.getElementById('af-dx').value = p.dx;
         document.getElementById('af-dx-val').textContent = p.dx;
         document.getElementById('af-dy').value = p.dy;
         document.getElementById('af-dy-val').textContent = p.dy;
         document.getElementById('af-scale').value = p.scale;
         document.getElementById('af-scale-val').textContent = p.scale + '%';
-        document.getElementById('afm-slider-title').textContent =
-            `调整「${selectedSide === 'char' ? '角色' : '我'}」的头像框`;
     };
 
-    // 切换编辑侧
+    // 切换编辑侧（角色 / 我）
     const selectSide = (side) => {
         selectedSide = side;
-        document.getElementById('afm-side-char').classList.toggle('selected', side === 'char');
-        document.getElementById('afm-side-my').classList.toggle('selected', side === 'my');
+        syncSideUi();
         syncSliders();
     };
     document.getElementById('afm-side-char').addEventListener('click', () => selectSide('char'));
     document.getElementById('afm-side-my').addEventListener('click', () => selectSide('my'));
 
-    // 滑块（作用于当前选中侧）
+    // 滑块：编辑模式改的是「这个框的位置档案」，否则改当前选中侧
     [['dx', v => v], ['dy', v => v], ['scale', v => v]].forEach(([axis]) => {
         document.getElementById('af-' + axis).addEventListener('input', (e) => {
             const v = parseInt(e.target.value, 10) || 0;
-            pending[selectedSide][axis] = v;
+            const inEdit = editMode && editing;
+            if (inEdit) {
+                editing[axis] = v;
+                // 同步到批量暂存区，切框后不丢失
+                const pid = editing.id;
+                const prev = pendingEdits.get(pid) || {};
+                prev[axis] = v;
+                pendingEdits.set(pid, prev);
+                const cellEl = document.querySelector('#avatar-frame-modal .afm-lib-cell[data-id="' + pid + '"]');
+                if (cellEl) cellEl.classList.add('adjusted');
+            } else {
+                pending[selectedSide][axis] = v;
+            }
             if (axis === 'scale') document.getElementById('af-scale-val').textContent = v + '%';
             else document.getElementById('af-' + axis + '-val').textContent = v;
-            applyPreview(selectedSide);
+            if (inEdit) { applyEditPreview(); syncEditUi(); } else applyPreview(selectedSide);
         });
     });
 
-    // 打开弹窗：回填头像、头像框数据与头像圆角设置
-    document.getElementById('setting-avatar-frame-entry').addEventListener('click', () => {
+    // 头像形状：从页头挪进右上角设置菜单，选完立刻落到角色并同步聊天页
+    const applyShapeUi = () => {
+        const r = pendingShape + '%';
+        document.getElementById('af-char-avatar').style.borderRadius = r;
+        document.getElementById('af-my-avatar').style.borderRadius = r;
+        document.getElementById('afm-shape-circle-check').classList.toggle('on', pendingShape >= 50);
+        document.getElementById('afm-shape-square-check').classList.toggle('on', pendingShape < 50);
+    };
+
+    const closeMenu = () => { document.getElementById('afm-menu').style.display = 'none'; };
+
+    // 自动换框：开关 + 频率档位（读写 localStorage，逻辑在 auto_frame.js）
+    const syncAutoFrameUi = () => {
+        if (!window.AutoFrame) return;
+        const c = AutoFrame.cfg();
+        document.getElementById('afm-auto-on-check').classList.toggle('on', c.on);
+        ['low', 'mid', 'high'].forEach(lv => {
+            document.getElementById('afm-auto-' + lv + '-check').classList.toggle('on', c.level === lv);
+        });
+        document.querySelectorAll('.afm-auto-level').forEach(b => {
+            b.style.display = c.on ? 'flex' : 'none';
+        });
+    };
+    const bindAutoFrame = () => {
+        if (!window.AutoFrame) return;
+        document.getElementById('afm-auto-on').addEventListener('click', () => {
+            triggerHapticFeedback('light');
+            const next = !AutoFrame.cfg().on;
+            AutoFrame.save({ on: next, lastAt: next ? Date.now() : 0 });
+            syncAutoFrameUi();
+        });
+        ['low', 'mid', 'high'].forEach(lv => {
+            document.getElementById('afm-auto-' + lv).addEventListener('click', () => {
+                triggerHapticFeedback('light');
+                AutoFrame.save({ level: lv });
+                syncAutoFrameUi();
+            });
+        });
+    };
+    bindAutoFrame();
+
+    document.getElementById('afm-menu-btn').addEventListener('click', () => {
         triggerHapticFeedback('light');
-        const char = db.characters.find(c => c.id === currentChatId);
+        const m = document.getElementById('afm-menu');
+        const opening = m.style.display === 'none';
+        m.style.display = opening ? '' : 'none';
+        if (opening) syncAutoFrameUi();
+    });
+
+    // 编辑模式预览：把正在调位置的框画在角色头像上（url 已在手，不用再查库）
+    const applyEditPreview = () => {
+        const box = document.getElementById('af-char-preview-box');
+        ++previewToken;                       // 丢弃在途的常规预览，免得晚到的异步把它盖掉
+        box.style.setProperty('--frame-img', editing && editing.url ? `url("${editing.url}")` : 'none');
+        box.style.setProperty('--frame-dx', (editing ? editing.dx : 0) + 'px');
+        box.style.setProperty('--frame-dy', (editing ? editing.dy : 0) + 'px');
+        box.style.setProperty('--frame-scale', (editing ? editing.scale : 100) / 100);
+    };
+
+    // 编辑模式的页面形态：藏掉角色/我的切换、移除框按钮和整页保存，网格改两组
+    const syncEditUi = () => {
+        document.getElementById('afm-menu-edit-check').classList.toggle('on', editMode);
+        document.getElementById('afm-lib-grid').style.display = editMode ? 'none' : '';
+        document.getElementById('afm-lib-sections').style.display = editMode ? '' : 'none';
+        document.getElementById('afm-lib-manage-btn').style.display = editMode ? 'none' : '';
+        document.querySelector('#avatar-frame-modal .afm-fs-ops').style.display = editMode ? 'none' : '';
+        document.querySelector('#avatar-frame-modal .afm-fs-side-switch').style.display = editMode ? 'none' : '';
+        document.querySelector('#avatar-frame-modal .afm-fs-foot').style.display = editMode ? 'none' : '';
+        document.getElementById('afm-edit-bar').style.display = editMode ? 'flex' : 'none';
+        document.getElementById('afm-edit-hint').style.display = (editMode && !editing) ? '' : 'none';
+        const fixedCount = pendingEdits.size + (editing && !pendingEdits.has(editing.id) ? 1 : 0);
+        const confirmBtn = document.getElementById('afm-edit-confirm-btn');
+        confirmBtn.textContent = fixedCount > 1 ? `固定全部 (${fixedCount})`
+            : (editing && editing.wasFixed) ? '确定修改'
+            : '固定';
+        confirmBtn.disabled = fixedCount === 0;
+        if (editMode) document.getElementById('afm-preview-name').textContent = editing ? '调整位置' : '选一个框';
+    };
+
+    const showNormalPreview = () => {
+        syncSideUi();
+        applyPreview('char'); applyPreview('my');
+        syncSliders(); syncEditUi();
+    };
+
+    const startEdit = (item, url) => {
+        triggerHapticFeedback('light');
+        let dx, dy, scale;
+        // 同一个条目可能在本次编辑模式里已经调过位置，优先从暂存区恢复
+        const staged = pendingEdits.get(item.id);
+        if (staged) {
+            dx = staged.dx; dy = staged.dy; scale = staged.scale;
+        } else {
+            const f = fixedOffset(item) || { dx: 0, dy: 0, scale: 100 };
+            dx = f.dx; dy = f.dy; scale = f.scale;
+        }
+        editing = { id: item.id, url, dx, dy, scale, wasFixed: !!(item.fix && item.fix[shapeKey()]) };
+        syncSliders(); applyEditPreview(); syncEditUi();
+    };
+
+    // 形状换了，框的位置就换成那个形状调好的那一套（没调过回默认贴合）
+    const reloadOffsetsForShape = () => {
+        const lib = loadLib();
+        if (editMode && editing) {
+            const f = fixedOffset(lib.find(x => x.id === editing.id)) || { dx: 0, dy: 0, scale: 100 };
+            Object.assign(editing, f);
+            syncSliders(); applyEditPreview();
+            return;
+        }
+        ['char', 'my'].forEach(side => {
+            const p = pending[side];
+            if (!p.libId) return;
+            const f = fixedOffset(lib.find(x => x.id === p.libId)) || { dx: 0, dy: 0, scale: 100 };
+            Object.assign(p, f);
+            applyPreview(side);
+        });
+        syncSliders();
+    };
+
+    const setShape = async (r) => {
+        triggerHapticFeedback('light');
+        closeMenu();
+        if (r === pendingShape) return;
+        pendingShape = r;
+        applyShapeUi();
+        reloadOffsetsForShape();
+        const char = getChar();
+        if (!char) return;
+        char.avatarRadius = r;
+        document.documentElement.style.setProperty('--chat-avatar-radius', r + '%');
+        syncProfileAvatarPreview(document.getElementById('setting-char-avatar-preview'), char);
+        await saveData();
+        if (typeof renderMessages === 'function') renderMessages(false, true);
+    };
+    document.getElementById('afm-shape-circle').addEventListener('click', () => setShape(50));
+    document.getElementById('afm-shape-square').addEventListener('click', () => setShape(0));
+
+    // 菜单第一项：编辑头像框位置
+    document.getElementById('afm-menu-edit').addEventListener('click', () => {
+        triggerHapticFeedback('light');
+        closeMenu();
+        editMode = !editMode;
+        editing = null;
+        pendingEdits.clear();
+        if (libManageMode) exitManageMode();
+        if (editMode) { selectedSide = 'char'; syncSideUi(); applyEditPreview(); syncSliders(); }
+        else showNormalPreview();
+        renderLib();
+    });
+
+    document.getElementById('afm-edit-cancel-btn').addEventListener('click', () => {
+        triggerHapticFeedback('light');
+        editing = null;
+        pendingEdits.clear();
+        renderLib();
+        syncEditUi();
+        document.getElementById('afm-preview-name').textContent = '选一个框';
+    });
+    document.getElementById('afm-edit-confirm-btn').addEventListener('click', () => {
+        // 先把当前正在调的那个也塞进暂存区
+        if (editing) {
+            pendingEdits.set(editing.id, { dx: editing.dx, dy: editing.dy, scale: editing.scale });
+        }
+        if (pendingEdits.size === 0) { showToast('还没有改过任何框'); return; }
+        const lib = loadLib();
+        let saved = 0, updated = 0, created = 0;
+        for (const [id, pos] of pendingEdits) {
+            const it = lib.find(x => x.id === id);
+            if (!it) continue;
+            it.fix = it.fix || {};
+            const existed = !!it.fix[shapeKey()];
+            it.fix[shapeKey()] = { dx: pos.dx, dy: pos.dy, scale: pos.scale };
+            saved++;
+            if (existed) updated++; else created++;
+        }
+        saveLib(lib);
+        const tip = saved === 1
+            ? (updated === 1 ? '位置已更新' : '已固定，以后一点就回到这个位置')
+            : `已批量固定 ${saved} 个框` + (created ? ` (新增${created}，更新${updated})` : '');
+        showToast(tip);
+        editing = null;
+        pendingEdits.clear();
+        renderLib();
+        reloadOffsetsForShape();
+    });
+
+    // 打开：回填头像、头像框数据与头像形状
+    document.getElementById('setting-avatar-frame-entry').addEventListener('click', async () => {
+        triggerHapticFeedback('light');
+        const char = getChar();
         if (!char) { showToast('找不到当前聊天'); return; }
 
-        // 预览头像按「头像圆角」设置显示
-        const radius = (char.avatarRadius !== undefined ? char.avatarRadius : 50) + '%';
+        // 旧版库里的大 dataURL 先迁到 IndexedDB（localStorage 装不下）
+        if (window.FrameMediaStore) await FrameMediaStore.migrateLibIndex();
+
+        pendingShape = char.avatarRadius !== undefined ? char.avatarRadius : 50;
         document.getElementById('af-char-avatar').src = char.avatar || '';
         document.getElementById('af-my-avatar').src = char.myAvatar || '';
-        document.getElementById('af-char-avatar').style.borderRadius = radius;
-        document.getElementById('af-my-avatar').style.borderRadius = radius;
 
         ['char', 'my'].forEach(side => {
             const f = char[side === 'char' ? 'avatarFrame' : 'myAvatarFrame'];
-            pending[side] = f ? { src: f.src || null, dx: f.dx || 0, dy: f.dy || 0, scale: f.scale || 100, hole: f.hole } : { src: null, dx: 0, dy: 0, scale: 100 };
+            pending[side] = f
+                ? { src: f.src || null, mediaId: f.mediaId || null, libId: f.libId || null, dx: f.dx || 0, dy: f.dy || 0, scale: f.scale || 100, hole: f.hole || 0 }
+                : { src: null, mediaId: null, libId: null, dx: 0, dy: 0, scale: 100, hole: 0 };
             applyPreview(side);
         });
+        applyShapeUi();
+        editMode = false; editing = null; pendingEdits.clear();
+        closeMenu();
+        syncAutoFrameUi();
         selectSide('char');
         exitManageMode();
+        syncEditUi();
         renderLib();
         modal.classList.add('visible');
     });
 
     const closeModal = () => modal.classList.remove('visible');
     document.getElementById('af-cancel-btn').addEventListener('click', closeModal);
-    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
-    // 图片处理：压缩 → 居中裁成正方形（PNG 保留透明）
-    const cropSquare = (dataUrl, maxSide) => new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-            const size = Math.min(img.width, img.height, maxSide);
-            const canvas = document.createElement('canvas');
-            canvas.width = size; canvas.height = size;
-            canvas.getContext('2d').drawImage(
-                img,
-                (img.width - size) / 2, (img.height - size) / 2, size, size,
-                0, 0, size, size
-            );
-            resolve(canvas.toDataURL('image/png'));
-        };
-        img.onerror = reject;
-        img.src = dataUrl;
-    });
-
-    // 上传头像框（作用于当前选中侧）
-    document.getElementById('afm-upload-btn').addEventListener('click', () => document.getElementById('afm-upload').click());
-    document.getElementById('afm-upload').addEventListener('change', async (e) => {
-        const file = e.target.files[0];
-        e.target.value = '';
-        if (!file) return;
-        try {
-            const compressedUrl = await compressImage(file, { quality: 0.9, maxWidth: 600, maxHeight: 600 });
-            const src = await cropSquare(compressedUrl, 600);
-            pending[selectedSide].src = src;
-            pending[selectedSide].hole = await measureFrameHole(src);
-            applyPreview(selectedSide);
-            showToast('已上传，可拖动滑块调整位置和大小');
-        } catch (err) {
-            showToast('图片处理失败，请重试');
-        }
-    });
+    // 移除头像框（图标按钮，作用于当前选中侧）
     document.getElementById('afm-remove-btn').addEventListener('click', () => {
-        pending[selectedSide] = { src: null, dx: 0, dy: 0, scale: 100 };
+        triggerHapticFeedback('light');
+        const old = pending[selectedSide];
+        if (old && old.mediaId && String(old.mediaId).indexOf('afm_own_') === 0 && window.FrameMediaStore) {
+            FrameMediaStore.remove(old.mediaId).catch(() => { /* 清理失败无碍 */ });
+        }
+        pending[selectedSide] = { src: null, mediaId: null, libId: null, dx: 0, dy: 0, scale: 100, hole: 0 };
         applyPreview(selectedSide);
+        renderLib();
     });
 
-    // ===== 头像库 =====
-    const renderLib = () => {
-        const grid = document.getElementById('afm-lib-grid');
+    // ===== 头像库（图片存 IndexedDB，索引存 localStorage）=====
+    // 普通模式：平铺，点一下套到当前侧，位置直接用这个框调好的那一套
+    // 编辑模式：分「未固定 / 已固定」两组，点一下选中它来调位置
+    let libRenderToken = 0;   // 防并发重复渲染（打开时会连续触发两次 renderLib）
+    const renderLib = async () => {
+        const token = ++libRenderToken;
+        const grids = {
+            flat: document.getElementById('afm-lib-grid'),
+            loose: document.getElementById('afm-lib-grid-loose'),
+            fixed: document.getElementById('afm-lib-grid-fixed')
+        };
         const empty = document.getElementById('afm-lib-empty');
-        const more = document.getElementById('afm-lib-more');
+        const emptyLoose = document.getElementById('afm-lib-empty-loose');
+        const bar = document.getElementById('afm-lib-manage-bar');
         const lib = loadLib();
+        Object.values(grids).forEach(g => { g.innerHTML = ''; });
         empty.style.display = lib.length ? 'none' : 'block';
-        more.style.display = lib.length ? 'block' : 'none';
-        grid.innerHTML = '';
-        lib.slice(0, 4).forEach(item => {
-            const cell = document.createElement('div');
-            cell.className = 'afm-lib-cell';
-            const img = document.createElement('img');
-            img.src = item.src;
-            cell.appendChild(img);
-            grid.appendChild(cell);
-        });
-    };
-
-    const exitManageMode = () => {
-        libManageMode = false;
-        libSelected.clear();
-        const mb = document.getElementById('afm-all-manage-btn');
-        const bar = document.getElementById('afm-all-manage-bar');
-        if (mb) mb.textContent = '批量删除';
-        if (bar) bar.style.display = 'none';
-    };
-
-    // ===== 全部头像框弹窗 =====
-    const allModal = document.getElementById('afm-all-modal');
-    const renderAllGrid = () => {
-        const grid = document.getElementById('afm-all-grid');
-        const empty = document.getElementById('afm-all-empty');
-        const lib = loadLib();
-        empty.style.display = lib.length ? 'none' : 'block';
-        grid.innerHTML = '';
-        lib.forEach(item => {
-            const isCurrent = !libManageMode && pending[selectedSide].src === item.src;
+        if (bar) bar.style.display = libManageMode ? 'flex' : 'none';
+        let loose = 0, fixed = 0;
+        for (const item of lib) {
+            // 素材 URL：旧条目还在用 dataURL，新条目从 IndexedDB 取 Blob URL
+            let url = null;
+            if (item.src) url = item.src;
+            else if (window.FrameMediaStore) { try { url = await FrameMediaStore.getUrl(item.id); } catch (e) { continue; } }
+            else continue;
+            if (token !== libRenderToken) return;   // 已被更新的渲染接管，丢弃这次，防止格子翻倍
+            const isFixedItemHere = isFixedItem(item);
+            const isCurrent = !libManageMode && !editMode && (pending[selectedSide].libId === item.id || (item.src && pending[selectedSide].src === item.src) || pending[selectedSide].mediaId === item.id);
             const isPicked = libManageMode && libSelected.has(item.id);
+            const isEditing = editMode && !!editing && editing.id === item.id;
             const cell = document.createElement('div');
-            cell.className = 'afm-lib-cell' + (isCurrent || isPicked ? ' selected' : '');
+            cell.className = 'afm-lib-cell' + (isCurrent || isPicked || isEditing ? ' selected' : '') + (editMode && pendingEdits.has(item.id) ? ' adjusted' : '');
+            cell.dataset.id = item.id;
             const img = document.createElement('img');
-            img.src = item.src;
+            img.src = url;
             cell.appendChild(img);
             cell.addEventListener('click', async () => {
                 if (libManageMode) {
                     libSelected.has(item.id) ? libSelected.delete(item.id) : libSelected.add(item.id);
                     cell.classList.toggle('selected', libSelected.has(item.id));
-                    document.getElementById('afm-all-delete-btn').textContent = `删除选中 (${libSelected.size})`;
-                } else {
-                    // 点击即实时应用到顶部预览，无需保存；重置偏移让框默认紧贴头像边缘
-                    const hole = item.hole !== undefined ? item.hole : await measureFrameHole(item.src);
-                    pending[selectedSide] = { src: item.src, dx: 0, dy: 0, scale: 100, hole };
+                    document.getElementById('afm-lib-delete-btn').textContent = `删除选中 (${libSelected.size})`;
+                    return;
+                }
+                if (editMode) { startEdit(item, url); return; }
+                // 点击即套用到当前预览；先复制一份独立副本到 IDB（之后删库条目不影响已应用的框）
+                if (!window.FrameMediaStore) { showToast('媒体存储不可用'); return; }
+                try {
+                    const ownId = 'afm_own_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                    await FrameMediaStore.put(ownId, await FrameMediaStore.getBlob(item.id));
+                    const old = pending[selectedSide];
+                    if (old && old.mediaId && String(old.mediaId).indexOf('afm_own_') === 0) FrameMediaStore.remove(old.mediaId).catch(() => {});
+                    const off = fixedOffset(item) || { dx: 0, dy: 0, scale: 100 };
+                    pending[selectedSide] = {
+                        src: null, mediaId: ownId, libId: item.id,
+                        dx: off.dx, dy: off.dy, scale: off.scale,
+                        hole: item.hole !== undefined ? item.hole : await measureFrameHole(url)
+                    };
                     applyPreview(selectedSide);
-                    closeAllModal();
+                    renderLib();
+                } catch (err) {
+                    showToast('套用失败，请重试');
                 }
             });
-            grid.appendChild(cell);
-        });
+            if (editMode) {
+                grids[isFixedItemHere ? 'fixed' : 'loose'].appendChild(cell);
+                isFixedItemHere ? fixed++ : loose++;
+            } else grids.flat.appendChild(cell);
+        }
+        if (emptyLoose) emptyLoose.style.display = (editMode && !loose && fixed) ? '' : 'none';
+        syncEditUi();
     };
 
-    const openAllModal = () => {
-        exitManageMode();
-        renderAllGrid();
-        allModal.classList.add('visible');
-    };
-    const closeAllModal = () => {
-        exitManageMode();
-        allModal.classList.remove('visible');
+    const exitManageMode = () => {
+        libManageMode = false;
+        libSelected.clear();
+        renderLib();
     };
 
-    document.getElementById('afm-lib-grid').addEventListener('click', openAllModal);
-    document.getElementById('afm-lib-more').addEventListener('click', openAllModal);
-    document.getElementById('afm-lib-empty').addEventListener('click', openAllModal);
-    document.getElementById('afm-all-close-btn').addEventListener('click', closeAllModal);
-    allModal.addEventListener('click', (e) => { if (e.target === allModal) closeAllModal(); });
-
-    // 批量上传（主弹窗与全部弹窗共用处理）
+    // 批量上传（可多选，原文件进 IndexedDB，索引进 localStorage，不再撑爆 5MB 配额）
     const handleLibUpload = async (e) => {
         const files = Array.from(e.target.files || []);
         e.target.value = '';
         if (!files.length) return;
+        if (!window.FrameMediaStore) { showToast('媒体存储不可用'); return; }
         showToast('正在处理 ' + files.length + ' 张图片…');
         const lib = loadLib();
         let ok = 0;
         for (const file of files) {
             try {
-                const compressedUrl = await compressImage(file, { quality: 0.9, maxWidth: 300, maxHeight: 300 });
-                const src = await cropSquare(compressedUrl, 300);
-                lib.push({ id: 'afl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), src, hole: await measureFrameHole(src) });
+                const id = 'afl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                const objUrl = URL.createObjectURL(file);
+                const hole = await measureFrameHole(objUrl);
+                URL.revokeObjectURL(objUrl);
+                await FrameMediaStore.put(id, file);
+                lib.unshift({ id, hole });
                 ok++;
             } catch (err) { /* 单张失败跳过 */ }
         }
         saveLib(lib);
         renderLib();
-        renderAllGrid();
         showToast(ok + ' 张已加入头像库');
     };
     document.getElementById('afm-lib-upload-btn').addEventListener('click', () => document.getElementById('afm-lib-upload').click());
     document.getElementById('afm-lib-upload').addEventListener('change', handleLibUpload);
-    document.getElementById('afm-all-upload-btn').addEventListener('click', () => document.getElementById('afm-all-upload').click());
-    document.getElementById('afm-all-upload').addEventListener('change', handleLibUpload);
 
-    // 批量删除（在全部头像框弹窗内操作）
-    document.getElementById('afm-all-manage-btn').addEventListener('click', () => {
-        if (libManageMode) { exitManageMode(); renderAllGrid(); return; }
+    // 批量删除（垃圾桶图标进入勾选模式）
+    document.getElementById('afm-lib-manage-btn').addEventListener('click', () => {
+        triggerHapticFeedback('light');
+        if (libManageMode) { exitManageMode(); return; }
         libManageMode = true;
         libSelected.clear();
-        document.getElementById('afm-all-manage-btn').textContent = '取消';
-        document.getElementById('afm-all-manage-bar').style.display = 'flex';
-        document.getElementById('afm-all-delete-btn').textContent = '删除选中 (0)';
-        renderAllGrid();
-    });
-    document.getElementById('afm-all-done-btn').addEventListener('click', () => { exitManageMode(); renderAllGrid(); });
-    document.getElementById('afm-all-delete-btn').addEventListener('click', () => {
-        if (!libSelected.size) { showToast('请先点击选择要删除的头像框'); return; }
-        saveLib(loadLib().filter(item => !libSelected.has(item.id)));
-        exitManageMode();
+        document.getElementById('afm-lib-delete-btn').textContent = '删除选中 (0)';
         renderLib();
-        renderAllGrid();
+    });
+    document.getElementById('afm-lib-done-btn').addEventListener('click', exitManageMode);
+    document.getElementById('afm-lib-delete-btn').addEventListener('click', () => {
+        if (!libSelected.size) { showToast('请先选择要删除的头像框'); return; }
+        saveLib(loadLib().filter(item => !libSelected.has(item.id)));
+        if (window.FrameMediaStore) libSelected.forEach(id => FrameMediaStore.remove(id).catch(() => {}));
+        exitManageMode();
         showToast('已删除');
     });
 
-    // 保存：写入角色数据并立即重绘聊天页
+    // 保存：写入角色数据并立即重绘聊天页（含头像形状 圆/方）
     document.getElementById('af-save-btn').addEventListener('click', async () => {
-        const char = db.characters.find(c => c.id === currentChatId);
+        const char = getChar();
         if (!char) { showToast('找不到当前聊天'); return; }
-        const p = pending.char, m = pending.my;
-        char.avatarFrame = p.src ? { src: p.src, dx: p.dx, dy: p.dy, scale: p.scale, hole: p.hole } : null;
-        char.myAvatarFrame = m.src ? { src: m.src, dx: m.dx, dy: m.dy, scale: m.scale, hole: m.hole } : null;
+        const frameRec = (p) => {
+            if (p.src) return { src: p.src, dx: p.dx, dy: p.dy, scale: p.scale, hole: p.hole };   // 旧格式兜底
+            if (p.mediaId) return { mediaId: p.mediaId, libId: p.libId || null, dx: p.dx, dy: p.dy, scale: p.scale, hole: p.hole };   // 新格式：大文件在 IndexedDB，libId 用来找回库里的位置档案
+            return null;
+        };
+        char.avatarFrame = frameRec(pending.char);
+        char.myAvatarFrame = frameRec(pending.my);
+        char.avatarRadius = pendingShape;
+        document.documentElement.style.setProperty('--chat-avatar-radius', pendingShape + '%');
+        syncProfileAvatarPreview(document.getElementById('setting-char-avatar-preview'), char);
         await saveData();
         closeModal();
         showToast('头像框已保存');
@@ -1031,13 +1270,13 @@ function applySketchbookTheme(char) {
     const chatSettings = document.getElementById('chat-settings-screen');
     const groupSettings = document.getElementById('group-settings-screen');
     const useSketch = !!char && char.uiStyle === 'sketchbook';
+    const useGlass = !!char && char.uiStyle === 'liquidglass';
 
-    if (useSketch) {
-        chatSettings && chatSettings.classList.add('sketchbook-theme');
-    } else {
-        chatSettings && chatSettings.classList.remove('sketchbook-theme');
+    if (chatSettings) {
+        chatSettings.classList.toggle('sketchbook-theme', useSketch);
+        chatSettings.classList.toggle('liquidglass-theme', useGlass);
     }
-    groupSettings && groupSettings.classList.remove('sketchbook-theme');
+    groupSettings && groupSettings.classList.remove('sketchbook-theme', 'liquidglass-theme');
 }
 
 // ===== 角色表情包分组：列表显示已选组数 + 独立勾选页 =====
@@ -1123,6 +1362,7 @@ function loadSettingsToSidebar() {
     if (delCharBtn) delCharBtn.style.display = (e && document.body.classList.contains('c-mode')) ? '' : 'none';
     if (e) {
         document.getElementById('setting-char-avatar-preview').src = e.avatar;
+        syncProfileAvatarPreview(document.getElementById('setting-char-avatar-preview'), e);
         renderBoundWorldBooks('private', e.worldBookIds || []);
         const nameDisplay = document.getElementById('setting-char-name-display');
         if(nameDisplay) nameDisplay.textContent = e.remarkName;
@@ -1246,6 +1486,12 @@ function loadSettingsToSidebar() {
         const phoneStyleSel = document.getElementById('setting-char-phone-style');
         if (phoneStyleSel) phoneStyleSel.value = e.phoneStyle || 'emu';
 
+        // 气泡进场动画 + 上翻历史时的下方未读
+        const arrivalSel = document.getElementById('setting-bubble-arrival-mode');
+        if (arrivalSel) arrivalSel.value = e.bubbleArrivalMode || 'classic';
+        const unseenSwitch = document.getElementById('setting-unseen-below-enabled');
+        if (unseenSwitch) unseenSwitch.checked = !!e.unseenBelowEnabled;
+
         // 查手机图标显隐
         const peekBtnEnabledEl = document.getElementById('setting-char-peek-btn-enabled');
         if (peekBtnEnabledEl) {
@@ -1314,15 +1560,8 @@ function loadSettingsToSidebar() {
         };
         
         document.getElementById('setting-avatar-mode').value = e.avatarMode || 'full';
-        const avatarRadius = e.avatarRadius !== undefined ? e.avatarRadius : 50;
-        document.getElementById('setting-avatar-radius').value = avatarRadius;
-        document.getElementById('setting-avatar-radius-value').textContent = `${avatarRadius}%`;
-        
-        const radiusSlider = document.getElementById('setting-avatar-radius');
-        const radiusValue = document.getElementById('setting-avatar-radius-value');
-        radiusSlider.oninput = () => {
-            radiusValue.textContent = `${radiusSlider.value}%`;
-        };
+        // 头像形状统一走「头像框设置弹窗」的圆形/方形按钮，侧栏不再放独立滑杆
+        if (e.avatarRadius !== undefined) document.documentElement.style.setProperty('--chat-avatar-radius', e.avatarRadius + '%');
 
         document.getElementById('setting-bubble-blur').checked = e.bubbleBlurEnabled !== false; 
 
@@ -1759,6 +1998,15 @@ async function saveSettingsFromSidebar() {
             }
         }
 
+        // 气泡进场动画 + 上翻历史时的下方未读
+        const arrivalSave = document.getElementById('setting-bubble-arrival-mode');
+        if (arrivalSave) e.bubbleArrivalMode = arrivalSave.value || 'classic';
+        const unseenSave = document.getElementById('setting-unseen-below-enabled');
+        if (unseenSave) {
+            e.unseenBelowEnabled = unseenSave.checked;
+            if (window.UnseenBelow) window.UnseenBelow.onScroll();
+        }
+
         // 查手机图标显隐；变化时立即刷新聊天页入口
         const peekBtnEnabledSave = document.getElementById('setting-char-peek-btn-enabled');
         if (peekBtnEnabledSave) {
@@ -1811,7 +2059,8 @@ async function saveSettingsFromSidebar() {
         e.koreanModeEnabled = document.getElementById('setting-korean-mode').checked;
         
         e.avatarMode = document.getElementById('setting-avatar-mode').value;
-        e.avatarRadius = parseInt(document.getElementById('setting-avatar-radius').value, 10);
+        // avatarRadius 不再从侧栏滑杆读取，统一由「头像框设置弹窗」的圆形/方形按钮维护
+        document.documentElement.style.setProperty('--chat-avatar-radius', (e.avatarRadius !== undefined ? e.avatarRadius : 50) + '%');
 
         e.bubbleBlurEnabled = document.getElementById('setting-bubble-blur').checked;
         const chatScreen = document.getElementById('chat-room-screen');
@@ -1935,7 +2184,8 @@ async function saveSettingsFromSidebar() {
         }
         window.__autoReplyWasOn = _autoReplyOn;
 
-        showToast(_autoReplyMsg || '设置已保存！');
+        if (_autoReplyMsg) showToast(_autoReplyMsg);
+        showBottomToast('已保存');
         chatRoomTitle.textContent = e.remarkName;
         renderChatList();
         currentPage = 1;

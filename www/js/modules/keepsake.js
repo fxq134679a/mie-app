@@ -579,10 +579,11 @@
     }
 
     function renderCharMenu() {
-        const menu = document.getElementById('ks-char-menu');
-        if (!menu) return;
-        menu.innerHTML = charEntries().map(e => `
-            <div class="ks-char-item ${e.id === S.CHAR ? 'on' : ''}" data-cid="${e.id == null ? '' : esc(e.id)}">
+        const list = document.getElementById('ks-char-list');
+        if (!list) return;
+        // --i 给每条排个先后，面板长出来时选项依次浮上来（见 css/modules/lg_pop.css）
+        list.innerHTML = charEntries().map((e, i) => `
+            <div class="ks-char-item lg-pop__item ${e.id === S.CHAR ? 'on' : ''}" style="--i:${i}" data-cid="${e.id == null ? '' : esc(e.id)}">
                 <span class="nm">${esc(e.name)}</span><span class="n ks-mono">${e.n || ''}</span>
             </div>`).join('');
     }
@@ -596,6 +597,7 @@
         S.CHAR = id || null;
         renderCharBtn();
         renderList();
+        closeCharMenu();
     }
 
     function bindCharMenu() {

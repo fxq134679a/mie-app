@@ -1,6 +1,6 @@
 # 开屏动画（Mist · 擦雾水波）
 
-这是 `index.html` 打开时显示的全屏开屏页：手指/鼠标划过可以擦掉薄雾、推开水面；**默认停留 7 秒后自动淡出**，点右下角 `ENTER` 可以提前结束。
+这是 `index.html` 打开时显示的全屏开屏页：手指/鼠标划过可以擦掉薄雾、推开水面；**默认停留 7 秒后自动淡出**，把底部的液态玻璃滑杆拖到尽头（「滑动以解锁」）可以提前结束。
 
 素材与效果来自 [eveninwinter/mist](https://github.com/eveninwinter/mist)，许可见 `LICENSE.txt`（仅限个人、学习、非商业用途）。字体许可见 `THIRD_PARTY_NOTICES.md`。
 
@@ -50,7 +50,7 @@
 
   想改淡出速度，同时改 `FADE_MS` 和 `#mist-splash-overlay { transition: opacity 1.6s ease; }`。
 - `config.js` 在 `splash.js` 之前执行，读取上面的配置并替换 `.alw-photo` 的图。
-- `bridge.js` 负责两边通信：点 `ENTER` 通知宿主提前淡出；宿主把刘海/底部安全区传进来（iframe 内 `env(safe-area-inset-*)` 恒为 0）。
+- `bridge.js` 负责两边通信：完成底部「解锁」滑动后通知宿主提前淡出；宿主把刘海/底部安全区传进来（iframe 内 `env(safe-area-inset-*)` 恒为 0）。
 
 ## 想换成自己的内容
 

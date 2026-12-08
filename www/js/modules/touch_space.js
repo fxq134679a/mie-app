@@ -123,8 +123,8 @@
                 '<button type="button" class="ts-tb" data-ts="effect"></button>' +
                 '<button type="button" class="ts-tb" data-ts="map"></button>' +
                 '<button type="button" class="ts-tb" data-ts="real"></button>' +
-                '<button type="button" class="ts-tb ts-ok" data-ts="ok">✓ 发送</button>' +
-                '<button type="button" class="ts-tb ts-x" data-ts="close">✕</button>' +
+                '<button type="button" class="ts-tb ts-ok" data-ts="ok">发送</button>' +
+                '<button type="button" class="ts-tb ts-x" data-ts="close">退出</button>' +
             '</div>';
         page.appendChild(layerEl);
         /* 待发送徽章挂在输入栏上方 */
@@ -216,24 +216,17 @@
                 if (surface) surface.destroy(), surface = null;   // pause 模式变了，重建触摸面
             }
             else if (k === 'ok') {
-                /* 原版交互：确认 → 这批触摸放进待发送徽章（👆 N），随下一条消息一起发；
-                   什么都不打、直接按发送键也能只发触摸。生成中则排队，回复完自动补发。 */
+                /* 点「发送」直接把触摸译文发给角色并触发回复；生成中则排队，回复完自动补发 */
                 const s = surface ? surface.flush() : null;
                 const all = s ? (pendingText ? pendingText + '\n\n' + s : s) : pendingText;
-                pendingText = all || null;
-                updateBadge();
                 if (!all) {
                     if (typeof showToast === 'function') showToast('还没有记录到触摸');
-                } else if (generating()) {
-                    waiting.push(all);
-                    pendingText = null;
-                    updateBadge();
-                    startPoll();
-                    if (typeof showToast === 'function') showToast('对方回复中，触摸会在回复后发出');
-                    close();
-                } else {
-                    close();
+                    return;
                 }
+                pendingText = null;
+                updateBadge();
+                close();
+                autoSend(all);
                 return;
             }
             else if (k === 'close') { close(); return; }

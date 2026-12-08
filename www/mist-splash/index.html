@@ -11,11 +11,11 @@
 <meta name="theme-color" content="#719AE0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>章鱼喷墨机 · 开屏</title>
-  <link rel="stylesheet" href="splash.css?v=3">
+  <link rel="stylesheet" href="splash.css?v=10">
   <script src="standalone-fix.js?v=1" defer></script>
 <script src="quotes.js?v=2" defer></script>
   <script src="config.js?v=4" defer></script>
-  <script src="splash.js?v=3" defer></script>
+  <script src="splash.js?v=8" defer></script>
   <script src="bridge.js?v=2" defer></script>
 </head>
 <body>
@@ -28,7 +28,30 @@
         <div class="alw-clock-date" id="alw-clock-date"></div>
         <div class="alw-clock-time" id="alw-clock-time"></div>
       </div>
-      <button class="alw-enter" type="button" aria-label="进入">ENTER</button>
+      <div class="alw-slide" id="alw-slide" role="slider" tabindex="0" aria-label="滑动以解锁" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span class="alw-slide-track" aria-hidden="true">
+          <span class="alw-slide-bed"></span>
+          <span class="alw-slide-done"></span>
+          <span class="alw-slide-status"><span class="alw-slide-status-text">已解锁</span></span>
+        </span>
+        <span class="alw-slide-label" aria-hidden="true">
+          <span class="alw-slide-label-dim">滑动以解锁</span>
+          <span class="alw-slide-band"><span class="alw-slide-band-text">滑动以解锁</span></span>
+        </span>
+        <span class="alw-slide-thumb" aria-hidden="true">
+          <span class="alw-slide-disc">
+            <span class="alw-slide-lens"></span>
+            <span class="alw-slide-sheen"></span>
+          </span>
+          <span class="alw-slide-mark">
+            <span class="alw-slide-glyph"><span class="alw-slide-icon"></span></span>
+            <span class="alw-slide-check">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.75L10.5 18.75L19.5 5.25"/></svg>
+            </span>
+          </span>
+        </span>
+        <span class="alw-slide-sr" role="status">滑动以解锁</span>
+      </div>
       <span class="alw-access" aria-live="polite"></span>
     </div>
   </div>

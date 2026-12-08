@@ -633,14 +633,21 @@
             const memberFrames = (currentChatType === 'group' && chat.memberAvatarFrames) ? chat.memberAvatarFrames : {};
             const msgFrame = (msg.role === 'user') ? (chat.myAvatarFrame || null) : (memberFrames[msg.senderId] || null);
             const avEl = (state, url, frame) => {
+                const hasFrame = frame && (frame.src || frame.mediaId);
                 const a = document.createElement('div');
-                a.className = 'a-avatar' + (state === 'ghost' ? ' ghost' : '') + (frame && frame.src ? ' has-frame' : '');
+                a.className = 'a-avatar' + (state === 'ghost' ? ' ghost' : '') + (hasFrame ? ' has-frame' : '');
                 if (state === 'show' && url) a.style.backgroundImage = 'url("' + String(url).replace(/"/g, '%22') + '")';
-                if (frame && frame.src) {
-                    a.style.setProperty('--frame-img', 'url("' + frame.src + '")');
+                if (hasFrame) {
                     a.style.setProperty('--frame-dx', (frame.dx || 0) + 'px');
                     a.style.setProperty('--frame-dy', (frame.dy || 0) + 'px');
                     a.style.setProperty('--frame-scale', (frame.scale || 100) / 100);
+                    if (frame.src) {
+                        a.style.setProperty('--frame-img', 'url("' + frame.src + '")');
+                    } else if (frame.mediaId && window.FrameMediaStore) {
+                        FrameMediaStore.getUrl(frame.mediaId)
+                            .then(u => { a.style.setProperty('--frame-img', 'url("' + u + '")'); })
+                            .catch(() => { /* 素材缺失就不画框 */ });
+                    }
                 }
                 return a;
             };
@@ -756,7 +763,7 @@
         if (!window.MinimaxVoice) return;
         const charId = (currentChatType === 'private') ? currentChatId : ((msg && msg.senderId) || currentChatId);
         try {
-            if (window.MinimaxVoice.hasSfxMarkers && window.MinimaxVoice.hasSfxMarkers(text)) {
+            if (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(text, charId)) {
                 await window.MinimaxVoice.speakSequence(text, charId);
             } else {
                 await window.MinimaxVoice.speak(text, charId);

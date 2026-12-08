@@ -5,7 +5,7 @@ const chatSettingsHtml = `
                 <h1 class="title">聊天设置</h1>
             </div>
             <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;">
-                <button type="submit" form="chat-settings-form" class="btn btn-primary" style="margin:0;padding:9px 24px;font-size:14px;font-weight:600;border-radius:999px;white-space:nowrap;">保存</button>
+                <button type="submit" form="chat-settings-form" class="lgb-glass-button" id="chat-settings-save-btn"><canvas aria-hidden="true" data-glass-canvas style="position:absolute;z-index:-1;pointer-events:none;width:0;height:0"></canvas><span class="lgb-label">保存</span></button>
             </div>
         </header>
         <main class="content">
@@ -294,43 +294,6 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
 
-                                <!-- 真实相册 -->
-                                <div class="feature-card" data-feature="gallery">
-                                    <div class="feature-card-header">
-                                        <div class="feature-card-icon">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                                        </div>
-                                        <label class="fc-pool-table" data-ios-cb-skip>
-                                            <input type="checkbox" id="setting-use-real-gallery" data-ios-cb-skip>
-                                            <div class="wood-grain"></div>
-                                            <div class="diamonds">
-                                                <div class="diamond d1"></div><div class="diamond d2"></div><div class="diamond d3"></div>
-                                                <div class="diamond d4"></div><div class="diamond d5"></div><div class="diamond d6"></div>
-                                                <div class="diamond d7"></div><div class="diamond d8"></div>
-                                            </div>
-                                            <div class="felt">
-                                                <div class="baulk-line"></div>
-                                                <div class="d-semi"></div>
-                                                <div class="pocket p-tl"></div><div class="pocket p-tr"></div>
-                                                <div class="pocket p-bl"></div><div class="pocket p-br"></div>
-                                                <div class="pocket p-tm"></div><div class="pocket p-bm"></div>
-                                                <div class="pocket-glow"></div>
-                                                <div class="balls-layer">
-                                                    <div class="ball cue-ball"></div>
-                                                    <div class="ball eight-ball"><div class="eight-circle">8</div></div>
-                                                </div>
-                                                <div class="cue-stick"></div>
-                                                <div class="impact-spark"></div>
-                                            </div>
-                                            <div class="overhead-light"></div>
-                                            <div class="glass-glare"></div>
-                                        </label>
-                                    </div>
-                                    <div class="feature-card-body">
-                                        <div class="feature-card-title">真实相册</div>
-                                    </div>
-                                </div>
-
                                 <!-- 朋友圈互动 -->
                                 <div data-a-hide class="feature-card" data-feature="moments">
                                     <div class="feature-card-header">
@@ -441,19 +404,19 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
 
-                                <!-- 自动隔空投送 -->
-                                <div data-a-hide class="feature-card" data-feature="auto-airdrop">
+                                <!-- 真实相册 -->
+                                <div class="feature-card" data-feature="gallery">
                                     <div class="feature-card-header">
                                         <div class="feature-card-icon">
-                                            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M10 3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4zM6 2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H6z"/><path d="M8 12a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM1.599 4.058a.5.5 0 0 1 .208.676A6.967 6.967 0 0 0 1 8c0 1.18.292 2.292.807 3.266a.5.5 0 0 1-.884.468A7.968 7.968 0 0 1 0 8c0-1.347.334-2.619.923-3.734a.5.5 0 0 1 .676-.208zm12.802 0a.5.5 0 0 1 .676.208A7.967 7.967 0 0 1 16 8a7.967 7.967 0 0 1-.923 3.734.5.5 0 0 1-.884-.468A6.967 6.967 0 0 0 15 8c0-1.18-.292-2.292-.807-3.266a.5.5 0 0 1 .208-.676zM3.057 5.534a.5.5 0 0 1 .284.648A4.986 4.986 0 0 0 3 8c0 .642.12 1.255.34 1.818a.5.5 0 1 1-.93.364A5.986 5.986 0 0 1 2 8c0-.769.145-1.505.41-2.182a.5.5 0 0 1 .647-.284zm9.886 0a.5.5 0 0 1 .648.284C13.855 6.495 14 7.231 14 8c0 .769-.145 1.505-.41 2.182a.5.5 0 0 1-.93-.364C12.88 9.255 13 8.642 13 8c0-.642-.12-1.255-.34-1.818a.5.5 0 0 1 .283-.648z"/></svg>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                                         </div>
-                                        <div class="fc-airdrop-toggle" data-ios-cb-skip>
-                                            <input type="checkbox" id="setting-auto-airdrop-enabled" data-ios-cb-skip>
-                                            <label for="setting-auto-airdrop-enabled"><span class="handle"></span></label>
+                                        <div class="fc-imagegen-toggle" data-ios-cb-skip>
+                                            <input type="checkbox" id="setting-use-real-gallery" data-ios-cb-skip>
+                                            <label for="setting-use-real-gallery"><span class="handle"></span></label>
                                         </div>
                                     </div>
                                     <div class="feature-card-body">
-                                        <div class="feature-card-title">自动隔空投送</div>
+                                        <div class="feature-card-title">真实相册</div>
                                     </div>
                                 </div>
 
@@ -461,9 +424,9 @@ const chatSettingsHtml = `
                                 <div class="feature-card" data-feature="auto-image-gen">
                                     <div class="feature-card-header">
                                         <div class="feature-card-icon">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.09 4.26L19 8l-3.5 3.41.83 4.82L12 14.77 7.67 16.23l.83-4.82L5 8l4.91-.74L12 3z"></path></svg>
                                         </div>
-                                        <div class="fc-imagegen-toggle" data-ios-cb-skip>
+                                        <div class="fc-airdrop-toggle" data-ios-cb-skip>
                                             <input type="checkbox" id="setting-auto-image-gen-enabled" data-ios-cb-skip>
                                             <label for="setting-auto-image-gen-enabled"><span class="handle"></span></label>
                                         </div>
@@ -830,6 +793,28 @@ const chatSettingsHtml = `
                         <details id="setting-exclusive-appearance" class="kkt-group exclusive-settings-section">
                             <summary>外观与互动设置</summary>
                             <div class="exclusive-settings-body">
+                                <!-- 气泡进场 / 下方未读 -->
+                                <div class="kkt-group" style="margin-top: 15px;">
+                                    <div class="kkt-item">
+                                        <div class="kkt-item-label">气泡进场动画</div>
+                                        <div class="kkt-item-control">
+                                            <select id="setting-bubble-arrival-mode" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
+                                                <option value="classic">默认淡入</option>
+                                                <option value="shared">整列同推</option>
+                                            </select>
+                                            <span class="kkt-arrow">›</span>
+                                        </div>
+                                    </div>
+                                    <div class="kkt-item" style="border-bottom: none;">
+                                        <div class="kkt-item-label">上翻历史时显示未读</div>
+                                        <div class="kkt-item-control">
+                                            <label class="kkt-switch">
+                                                <input type="checkbox" id="setting-unseen-below-enabled">
+                                                <span class="kkt-slider"></span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
                                 <!-- 状态栏圆点颜色（聊天顶栏状态文字左边的小点） -->
                                 <div class="kkt-group" style="margin-top: 15px;">
                                     <div class="kkt-item">
@@ -956,10 +941,9 @@ const chatSettingsHtml = `
                             <div class="kkt-item" id="bubble-css-fold-head" style="cursor:pointer;">
                                 <div class="kkt-item-label">自定义气泡样式</div>
                                 <div class="kkt-item-control">
-                                    <label class="mono-switch" data-ios-cb-skip data-native-toggle>
+                                    <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                         <input type="checkbox" class="ms-input" id="setting-use-custom-css">
-                                        <span class="mono-track"></span>
-                                        <span class="mono-knob"></span>
+                                        <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
                                     <span id="bubble-css-fold-arrow" style="display:inline-block; margin-left:6px; font-size:16px; color:#bbb; transition:transform .2s ease;">›</span>
                                 </div>
@@ -988,6 +972,7 @@ const chatSettingsHtml = `
                                     <select id="setting-char-ui-style" style="border:none; background:transparent; text-align:right;">
                                         <option value="original">原风格</option>
                                         <option value="sketchbook">作业本风格</option>
+                                        <option value="liquidglass">液态玻璃</option>
                                     </select>
                                     <span class="kkt-arrow">›</span>
                                 </div>
@@ -1040,12 +1025,10 @@ const chatSettingsHtml = `
                             <div class="kkt-item b-only-item">
                                 <div class="kkt-item-label">显示时间戳</div>
                                 <div class="kkt-item-control">
-                                    <div class="fc-shoh5" data-ios-cb-skip>
-                                        <div class="check">
-                                            <input type="checkbox" id="setting-show-timestamp" data-ios-cb-skip>
-                                            <label for="setting-show-timestamp"></label>
-                                        </div>
-                                    </div>
+                                    <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <input type="checkbox" id="setting-show-timestamp" data-ios-cb-skip>
+                                        <span class="lgs-track"><span class="lgs-knob"></span></span>
+                                    </label>
                                 </div>
                             </div>
                             <div class="kkt-item b-only-item" id="setting-timestamp-style-container">
@@ -1061,36 +1044,29 @@ const chatSettingsHtml = `
                             <div class="kkt-item b-only-item">
                                 <div class="kkt-item-label">顶部显示在线状态</div>
                                 <div class="kkt-item-control">
-                                    <label class="kkt-switch">
+                                    <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                         <input type="checkbox" id="setting-show-status">
-                                        <span class="kkt-slider"></span>
+                                        <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
                                 </div>
                             </div>
                             <div class="kkt-item">
                                 <div class="kkt-item-label">聊天内显示状态更新消息</div>
                                 <div class="kkt-item-control">
-                                    <label class="kkt-switch">
+                                    <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                         <input type="checkbox" id="setting-show-status-update-msg">
-                                        <span class="kkt-slider"></span>
+                                        <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
                                 </div>
                             </div>
                             <div class="kkt-item b-only-item">
                                 <div class="kkt-item-label">气泡磨砂效果</div>
                                 <div class="kkt-item-control">
-                                    <label class="kkt-switch">
+                                    <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                         <input type="checkbox" id="setting-bubble-blur">
-                                        <span class="kkt-slider"></span>
+                                        <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
                                 </div>
-                            </div>
-                            <div class="kkt-item b-only-item" style="flex-direction: column; align-items: stretch; padding-bottom: 15px;">
-                                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
-                                    <div class="kkt-item-label">头像圆角</div>
-                                    <span id="setting-avatar-radius-value" style="color: #000; font-weight: bold;">50%</span>
-                                </div>
-                                <input type="range" id="setting-avatar-radius" min="0" max="50" step="1" value="50" style="width: 100%; accent-color: #000;">
                             </div>
                         </div>
 
@@ -1127,10 +1103,9 @@ const chatSettingsHtml = `
                             <div class="kkt-item">
                                 <div class="kkt-item-label">整页美化CSS</div>
                                 <div class="kkt-item-control">
-                                    <label class="mono-switch" data-ios-cb-skip data-native-toggle>
+                                    <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                         <input type="checkbox" class="ms-input" id="setting-a-use-custom-css">
-                                        <span class="mono-track"></span>
-                                        <span class="mono-knob"></span>
+                                        <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
                                 </div>
                             </div>
@@ -1152,85 +1127,87 @@ const chatSettingsHtml = `
             </div>
         </main>
 
-        <!-- 头像框设置弹窗 -->
+        <!-- 头像框设置：全屏液态玻璃页 -->
         <div id="avatar-frame-modal" class="modal-overlay">
-            <div class="modal-window" style="width: 320px; max-height: 86%; overflow-y: auto; padding: 16px; border-radius: 20px;">
-                <div class="afm-title">头像框设置</div>
-
-                <!-- 顶部双预览：点击选中要编辑的一侧 -->
-                <div class="afm-preview-row">
-                    <div class="afm-side selected" id="afm-side-char">
-                        <div class="afm-preview-box avatar-frame-wrap" id="af-char-preview-box">
-                            <img id="af-char-avatar" class="af-avatar" src="" alt="">
+            <div class="modal-window">
+                <div class="afm-fs-head">
+                    <button type="button" class="afm-fs-icon-btn" id="af-cancel-btn" aria-label="关闭">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                    <div class="afm-fs-title">头像框设置</div>
+                    <div class="afm-fs-head-right">
+                        <div class="afm-edit-bar" id="afm-edit-bar" style="display:none;">
+                            <button type="button" class="afm-fs-mini" id="afm-edit-cancel-btn">取消</button>
+                            <button type="button" class="afm-fs-mini danger" id="afm-edit-confirm-btn">固定</button>
                         </div>
-                        <div class="afm-side-label">角色</div>
-                    </div>
-                    <div class="afm-side" id="afm-side-my">
-                        <div class="afm-preview-box avatar-frame-wrap" id="af-my-preview-box">
-                            <img id="af-my-avatar" class="af-avatar" src="" alt="">
+                        <div class="afm-lib-manage-bar" id="afm-lib-manage-bar" style="display:none;">
+                            <button type="button" class="afm-fs-mini danger" id="afm-lib-delete-btn">删除选中 (0)</button>
+                            <button type="button" class="afm-fs-mini" id="afm-lib-done-btn">完成</button>
                         </div>
-                        <div class="afm-side-label">我</div>
+                        <button type="button" class="afm-fs-icon-btn" id="afm-menu-btn" aria-label="设置">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        </button>
                     </div>
                 </div>
-
-                <!-- 当前选中侧的操作 -->
-                <div class="afm-ops-row">
-                    <button type="button" class="btn btn-small btn-primary" id="afm-upload-btn" style="padding:6px 14px;">上传图片</button>
-                    <button type="button" class="btn btn-small btn-neutral" id="afm-remove-btn" style="padding:6px 14px;">移除头像框</button>
-                    <input type="file" id="afm-upload" accept="image/*" style="display:none;">
+                <div class="afm-menu" id="afm-menu" style="display:none;">
+                    <button type="button" class="afm-menu-item" id="afm-menu-edit"><span>编辑头像框位置</span><span class="afm-menu-check" id="afm-menu-edit-check"></span></button>
+                    <div class="afm-menu-label">头像形状</div>
+                    <button type="button" class="afm-menu-item" id="afm-shape-circle"><span>圆形</span><span class="afm-menu-check" id="afm-shape-circle-check"></span></button>
+                    <button type="button" class="afm-menu-item" id="afm-shape-square"><span>方形</span><span class="afm-menu-check" id="afm-shape-square-check"></span></button>
+                    <div class="afm-menu-label">自动换框</div>
+                    <button type="button" class="afm-menu-item" id="afm-auto-on"><span>开启</span><span class="afm-menu-check" id="afm-auto-on-check"></span></button>
+                    <button type="button" class="afm-menu-item afm-auto-level" id="afm-auto-low"><span>低</span><span class="afm-menu-check" id="afm-auto-low-check"></span></button>
+                    <button type="button" class="afm-menu-item afm-auto-level" id="afm-auto-mid"><span>中</span><span class="afm-menu-check" id="afm-auto-mid-check"></span></button>
+                    <button type="button" class="afm-menu-item afm-auto-level" id="afm-auto-high"><span>高</span><span class="afm-menu-check" id="afm-auto-high-check"></span></button>
                 </div>
-
-                <!-- 头像库 -->
-                <div class="afm-lib">
-                    <div class="afm-lib-header">
-                        <span class="afm-lib-title">头像库</span>
-                        <span class="afm-lib-actions">
-                            <button type="button" class="afm-mini-btn" id="afm-lib-upload-btn">批量上传</button>
-                            <input type="file" id="afm-lib-upload" accept="image/*" multiple style="display:none;">
-                        </span>
+                <div class="afm-fs-side-switch">
+                    <button type="button" id="afm-side-char" class="active">角色</button>
+                    <button type="button" id="afm-side-my">我</button>
+                </div>
+                <div class="afm-fs-preview">
+                    <div class="afm-preview-box avatar-frame-wrap" id="af-char-preview-box">
+                        <img id="af-char-avatar" class="af-avatar" src="" alt="">
                     </div>
-                    <div class="afm-lib-grid" id="afm-lib-grid"></div>
-                    <div class="afm-lib-more" id="afm-lib-more">查看全部头像框 ›</div>
-                    <div class="afm-lib-empty" id="afm-lib-empty">头像库是空的，点击「批量上传」添加头像框素材</div>
+                    <div class="afm-preview-box avatar-frame-wrap" id="af-my-preview-box" style="display:none;">
+                        <img id="af-my-avatar" class="af-avatar" src="" alt="">
+                    </div>
+                    <div class="afm-fs-preview-name" id="afm-preview-name">角色</div>
                 </div>
-
-                <!-- 位置与大小调整 -->
-                <div class="afm-sliders">
-                    <div class="afm-slider-title" id="afm-slider-title">调整「角色」的头像框</div>
+                <div class="afm-fs-ops">
+                    <button type="button" class="afm-fs-icon-btn" id="afm-remove-btn" aria-label="移除头像框">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
+                    </button>
+                </div>
+                <div class="afm-fs-card afm-fs-sliders">
                     <div class="af-slider-row"><span>左右</span><input type="range" id="af-dx" min="-40" max="40" step="1" value="0"><span class="af-val" id="af-dx-val">0</span></div>
                     <div class="af-slider-row"><span>上下</span><input type="range" id="af-dy" min="-40" max="40" step="1" value="0"><span class="af-val" id="af-dy-val">0</span></div>
                     <div class="af-slider-row"><span>大小</span><input type="range" id="af-scale" min="60" max="180" step="5" value="100"><span class="af-val" id="af-scale-val">100%</span></div>
                 </div>
-
-                <div style="display:flex; gap:10px; margin-top:12px;">
-                    <button type="button" class="btn btn-neutral" id="af-cancel-btn" style="flex:1;">取消</button>
-                    <button type="button" class="btn btn-primary" id="af-save-btn" style="flex:1;">保存</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- 全部头像框选择弹窗 -->
-        <div id="afm-all-modal" class="modal-overlay">
-            <div class="modal-window" style="width: 320px; max-height: 80%; overflow-y: auto; padding: 16px; border-radius: 20px;">
-                <div class="afm-title">选择头像框</div>
-                <div class="afm-lib">
+                <div class="afm-fs-card">
                     <div class="afm-lib-header">
-                        <span class="afm-lib-title">全部头像框</span>
-                        <span class="afm-lib-actions">
-                            <button type="button" class="afm-mini-btn" id="afm-all-upload-btn">批量上传</button>
-                            <button type="button" class="afm-mini-btn" id="afm-all-manage-btn">批量删除</button>
-                            <input type="file" id="afm-all-upload" accept="image/*" multiple style="display:none;">
-                        </span>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-upload-btn" aria-label="上传">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
+                        </button>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-manage-btn" aria-label="批量删除">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
+                        </button>
                     </div>
-                    <div class="afm-lib-grid" id="afm-all-grid"></div>
-                    <div class="afm-lib-manage-bar" id="afm-all-manage-bar" style="display:none;">
-                        <button type="button" class="afm-mini-btn danger" id="afm-all-delete-btn">删除选中 (0)</button>
-                        <button type="button" class="afm-mini-btn" id="afm-all-done-btn">完成</button>
+                    <div class="afm-lib-grid" id="afm-lib-grid"></div>
+                    <div class="afm-lib-sections" id="afm-lib-sections" style="display:none;">
+                        <div class="afm-lib-sec-title">未固定</div>
+                        <div class="afm-lib-grid" id="afm-lib-grid-loose"></div>
+                        <div class="afm-lib-empty" id="afm-lib-empty-loose">都已固定好了</div>
+                        <div class="afm-lib-sec-title">已固定</div>
+                        <div class="afm-lib-grid" id="afm-lib-grid-fixed"></div>
                     </div>
-                    <div class="afm-lib-empty" id="afm-all-empty">还没有头像框</div>
+                    <div class="afm-lib-empty" id="afm-lib-empty">还没有头像框</div>
+                    <div class="afm-edit-hint" id="afm-edit-hint" style="display:none;">逐个点进框调位置，改动会自动攒着，最后点一次「固定全部」统一保存</div>
                 </div>
-                <button type="button" class="btn btn-neutral" id="afm-all-close-btn" style="width:100%; margin-top:12px;">关闭</button>
+                <div class="afm-fs-foot">
+                    <button type="button" class="afm-fs-save" id="af-save-btn">保存</button>
+                </div>
             </div>
+            <input type="file" id="afm-lib-upload" accept="image/*,.webp" multiple style="display:none;">
         </div>
 `;
 

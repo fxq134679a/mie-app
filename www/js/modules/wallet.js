@@ -158,8 +158,10 @@ function renderWalletScreen() {
 
     const state = getWalletState();
 
-    const balanceEl = document.getElementById('wallet-balance-value');
-    if (balanceEl) balanceEl.textContent = walletFormatAmount(state.balance);
+    // 钱包页里有卡面余额和下方可用余额两个同 id 节点，必须一起刷新；
+    // 只更新第一个会导致充值后“可用余额”仍显示 0。
+    const balanceEls = document.querySelectorAll('#wallet-screen #wallet-balance-value');
+    balanceEls.forEach((el) => { el.textContent = walletFormatAmount(state.balance); });
 
     const numberEls = document.querySelectorAll('#wallet-screen .uw-card-number');
     numberEls.forEach((el) => { el.textContent = state.cardNumber || '6222 0913 2026 1111'; });
@@ -295,12 +297,22 @@ function setupWalletApp() {
     const rechargeBtn = document.getElementById('wallet-recharge-btn');
     if (rechargeBtn) rechargeBtn.addEventListener('click', openWalletRechargeSheet);
 
-    document.querySelectorAll('#wallet-detail-btn, #wallet-detail-btn-ghost').forEach((detailBtn) => {
-        detailBtn.addEventListener('click', () => {
-            const section = document.getElementById('wallet-history');
-            if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-    });
+    // 左上角明细按钮 → 打开全屏明细页
+    const openDetail = () => {
+        const screen = document.getElementById('wallet-detail-screen');
+        if (!screen) return;
+        // 刷新列表再打开
+        renderWalletScreen();
+        screen.classList.add('visible');
+    };
+    const closeDetail = () => {
+        const screen = document.getElementById('wallet-detail-screen');
+        if (screen) screen.classList.remove('visible');
+    };
+    const detailBtn = document.getElementById('wallet-detail-btn');
+    if (detailBtn) detailBtn.addEventListener('click', openDetail);
+    const detailBack = document.getElementById('wallet-detail-back');
+    if (detailBack) detailBack.addEventListener('click', closeDetail);
 
     const cancelBtn = document.getElementById('wallet-recharge-cancel');
     if (cancelBtn) cancelBtn.addEventListener('click', closeWalletRechargeSheet);

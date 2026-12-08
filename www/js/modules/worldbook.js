@@ -1895,16 +1895,20 @@ async function setupWorldBookApp() {
 
         if (item.type === 'folder') {
             const book = itemCard.querySelector('.wb-book');
-            if (book && worldBookListContainer.classList.contains('grid-view') && !wbFolderOpenTimer) {
-                book.classList.add('is-open');
-                wbFolderOpenTimer = setTimeout(() => {
-                    wbFolderOpenTimer = null;
-                    wbPathStack.push({ id: item.id, name: item.name });
-                    renderWorldBookList();
-                }, 520);
-            } else {
+            const enter = () => {
+                wbFolderOpenTimer = null;
                 wbPathStack.push({ id: item.id, name: item.name });
                 renderWorldBookList();
+            };
+            if (book && worldBookListContainer.classList.contains('grid-view') && !wbFolderOpenTimer) {
+                // 翻开那一下交给 3D 图层接管；不支持或播不起来时回到原来的 CSS 路径
+                wbFolderOpenTimer = {};
+                if (!(window.WorldBookOpen && WorldBookOpen.play(book, item, enter))) {
+                    book.classList.add('is-open');
+                    wbFolderOpenTimer = setTimeout(enter, 520);
+                }
+            } else {
+                enter();
             }
             return;
         }
@@ -1992,6 +1996,8 @@ async function setupWorldBookApp() {
 
 function renderWorldBookList() {
     const container = document.getElementById('world-book-list-container');
+    // grid 视图才有书本卡片，提前把 context 和 shader 备好，别等到用户真点下去
+    if (window.WorldBookOpen && wbViewMode === 'grid') WorldBookOpen.prewarm();
     const currentFolder = wbPathStack[wbPathStack.length - 1];
     const atRoot = currentFolder.id === null;
     // 分类视图：atCatGrid = 分类卡片首页；inCatPage = 某个分类下的世界书列表页
@@ -2130,10 +2136,10 @@ function renderWorldBookList() {
             return;
         }
 
-        // 书本结构：封面保留手账本配色，悬停/按住时翻开，内页（浅色同色系）显示世界书名称
+        // 书本结构：封面保留手账本配色，悬停/按住时翻开，内页是空白纸（不印字）
         card.innerHTML = `
             <div class="wb-book wb-page-${idx % 6}">
-                <div class="wb-book-page"><span class="wb-book-page-title">${wbEscape(item.name)}</span></div>
+                <div class="wb-book-page"></div>
                 <div class="wb-icon-wrapper wb-cover wb-cover-${idx % 6}${item.cover ? ' has-custom-cover' : ''}">
                     <div class="wb-cover-image"></div>
                     <span class="wb-cover-top">NOTE BOOK</span>

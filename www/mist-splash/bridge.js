@@ -1,5 +1,5 @@
 // 开屏页 → 宿主页面通信
-// 1) 点 ENTER：通知宿主提前结束开屏
+// 1) 底部滑动解锁：通知宿主提前结束开屏
 // 2) 接收宿主传来的安全区（iframe 内 env(safe-area-inset-*) 恒为 0）
 
 window.addEventListener('mist:enter', () => {

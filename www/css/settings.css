@@ -28,10 +28,19 @@
 .kkt-profile-avatar {
     width: 90px;
     height: 90px;
-    border-radius: 42%; /* 稍微圆一点的矩形，或者50%全圆 */
+    /* 未显式设置头像形状时沿用各主题自己的圆角 */
+    border-radius: var(--kkt-avatar-radius, 42%);
     object-fit: cover;
     margin-bottom: 12px;
     box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+}
+
+/* 顶部头像套了头像框时，外边距交给容器，否则 ::after 的框会跟着 margin 一起被撑高 */
+.kkt-profile-section > .avatar-frame-wrap {
+    margin-bottom: 12px;
+}
+.kkt-profile-section .avatar-frame-wrap > .kkt-profile-avatar {
+    margin-bottom: 0;
 }
 
 .kkt-profile-name {
@@ -1119,6 +1128,120 @@ input:checked + .kkt-slider:before {
 .mono-switch input:checked ~ .mono-track { background: #111; }
 .mono-switch input:checked ~ .mono-knob { left: 25px; background: #fff; }
 
+/* ===== 角色设置 · 美化栏：液态玻璃开关（官方 Switch 的逐帧弹簧复刻） =====
+   官方 registry（/r/switch.json）：轨道 137×60、旋钮 81×51、内边距 4.5、行程 47、透镜 1.55×。
+   实测渲染（md = 28px）：轨道 63.9×28、旋钮 37×23.2、内边距 2.4。
+   运动**不走 CSS 过渡**——cubic-bezier 会在终点前冲过头再顿一下，看着像"卡一下才过去"；
+   改由 js/modules/lgs_switch.js 用官方 stepSpring 逐帧积分（位置 ω15/ζ0.7、拖动 ω40/ζ1、
+   按压 ω16/ζ0.6）。CSS 只负责长相，读两个变量：
+     --lgs-pos   0~1，旋钮位置（弹簧允许轻微过冲）
+     --lgs-press 0~1，按压/越轨程度，决定透镜鼓多大、磨砂退多少
+   ===== */
+#chat-settings-screen #setting-tab-style .lgs-switch {
+    --lgs-h: 28px;
+    --lgs-w: calc(var(--lgs-h) * 2.28);
+    --lgs-pad: 2.4px;                                  /* 官方渲染实测 2.4（不是标称 2.1） */
+    --lgs-kh: calc(var(--lgs-h) - 2 * var(--lgs-pad)); /* 23.2，实测 23.3 */
+    --lgs-kw: calc(var(--lgs-kh) * 1.595);             /* 37.0，实测 37.0 */
+    --lgs-travel: calc(var(--lgs-w) - var(--lgs-kw) - 2 * var(--lgs-pad));
+    --lgs-lens: 1.55;                                  /* 官方 lensScale */
+    --lgs-accent: #111114;                             /* 官方默认 #3291ff；按你的要求用黑 */
+    --lgs-track-off: #c6c5c9;
+    --lgs-pos: 0;
+    --lgs-fill: 0;
+    --lgs-press: 0;
+    --lgs-p: clamp(0, var(--lgs-press), 1.15);         /* 尺寸用，留一点过冲 */
+    --lgs-pc: clamp(0, var(--lgs-press), 1);           /* 透明度/透明度衰减用 */
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    width: var(--lgs-w);
+    height: var(--lgs-h);
+    border-radius: 999px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    vertical-align: middle;
+    touch-action: pan-y;
+}
+/* 没有 JS 时的兜底（JS 会往根上写行内变量，优先级更高） */
+#chat-settings-screen #setting-tab-style .lgs-switch:has(input:checked) {
+    --lgs-pos: 1;
+    --lgs-fill: 1;
+}
+#chat-settings-screen #setting-tab-style .lgs-switch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    z-index: 2;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+}
+/* 轨道：纯色，开启色的透明度跟着旋钮位置走（官方 fillOpacity = saturate(pos)） */
+#chat-settings-screen #setting-tab-style .lgs-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--lgs-accent) calc(var(--lgs-fill) * 100%), var(--lgs-track-off));
+}
+/* 旋钮：中心定位 + transform 位移/缩放。只动合成层（transform），不碰 left/width/height，
+   所以逐帧弹簧不会触发重排，手机上也不会掉帧。缩放以中心为原点，胶囊比例不会被拉歪。 */
+#chat-settings-screen #setting-tab-style .lgs-knob {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--lgs-pad) + var(--lgs-kw) / 2);
+    width: var(--lgs-kw);
+    height: var(--lgs-kh);
+    transform: translate(-50%, -50%)
+        translateX(calc(var(--lgs-travel) * var(--lgs-pos)))
+        scale(calc(1 + (var(--lgs-lens) - 1) * var(--lgs-p)));
+    transform-origin: 50% 50%;
+    will-change: transform;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .16);
+}
+/* 按住时的透镜高光 / 内外阴影单独一层：只翻 opacity，不逐帧重画阴影，动画才不掉帧 */
+#chat-settings-screen #setting-tab-style .lgs-knob::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: calc(var(--lgs-pc) * 1.25);
+    box-shadow:
+        inset 0 2px 4px rgba(255, 255, 255, .88),
+        inset 0 0 0 1px rgba(255, 255, 255, .34),
+        inset 0 -12px 16px rgba(108, 118, 138, .24),
+        inset 0 0 20px rgba(120, 132, 152, .15),
+        0 10px 22px rgba(16, 20, 28, .2),
+        0 2px 6px rgba(16, 20, 28, .14);
+}
+/* 静止时的磨砂白胶囊（官方 frostCenter #fff / frostEdge #e9ebef）：按压时淡出，露出玻璃 */
+#chat-settings-screen #setting-tab-style .lgs-knob::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(180deg,
+        #f4f5f8 0%,
+        #fbfcfd 16%,
+        #ffffff 34%,
+        #ffffff 72%,
+        #fdfdfe 88%,
+        #f9fafc 100%);
+    opacity: calc(1 - var(--lgs-pc));
+    box-shadow: 0 0 0 .4px rgba(24, 30, 42, .05);
+}
+#chat-settings-screen #setting-tab-style .lgs-switch input:focus-visible + .lgs-track {
+    outline: 2px solid rgba(0, 0, 0, .35);
+    outline-offset: 3px;
+}
+
 /* 白底黑字简约按钮 / 下拉（气泡预设工具条：应用/存/管/导出/导入/重置） */
 .mono-btn {
     background: #fff;
@@ -1605,17 +1728,41 @@ input:checked + .kkt-slider:before {
     border-right-color: #000 !important;
 }
 
-/* 头部右上角保存按钮 */
-#api-settings-screen .app-header #save-btn {
-    background: var(--gl-field) !important;
-    border: 1px solid rgba(255, 255, 255, .95) !important;
-    box-shadow: var(--gl-edge), var(--gl-raise) !important;
-    color: var(--gl-ink) !important;
-    -webkit-text-fill-color: var(--gl-ink) !important;
-    font-weight: 600;
+/* 头部右上角保存按钮：液态玻璃 */
+#api-settings-screen .app-header #save-btn,
+#api-settings-screen .app-header .liquid-glass-btn {
+    border-radius: 999px;
+    padding: 9px 24px;
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.58) 0%,
+        rgba(255, 255, 255, 0.30) 45%,
+        rgba(255, 255, 255, 0.46) 100%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+    backdrop-filter: blur(18px) saturate(180%) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.72) !important;
+    color: #1c1e21 !important;
+    -webkit-text-fill-color: #1c1e21 !important;
+    box-shadow:
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.30),
+        inset 1px 1.5px 2px -1px rgba(255, 255, 255, 0.75),
+        0 6px 16px rgba(20, 26, 38, 0.14),
+        0 2px 4px rgba(20, 26, 38, 0.06) !important;
 }
-#api-settings-screen .app-header #save-btn:active { transform: scale(0.95); }
-#api-settings-screen .app-header #save-btn .btn-text { color: var(--gl-ink) !important; }
+#api-settings-screen .app-header #save-btn:active,
+#api-settings-screen .app-header .liquid-glass-btn:active {
+    transform: scale(0.95);
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.80) 0%,
+        rgba(255, 255, 255, 0.55) 45%,
+        rgba(255, 255, 255, 0.68) 100%) !important;
+    box-shadow:
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.20),
+        0 2px 6px rgba(20, 26, 38, 0.10) !important;
+}
+#api-settings-screen .app-header #save-btn .btn-text,
+#api-settings-screen .app-header .liquid-glass-btn .btn-text { color: #1c1e21 !important; }
 
 /* 危险按钮（退出登录等）：不给红色，只用黑 */
 #api-settings-screen .kkt-danger-btn {
@@ -2001,32 +2148,121 @@ input:checked + .kkt-slider:before {
 }
 #customize-screen #font-size-slider:active::-moz-range-thumb { transform: scale(1.14); }
 
+/* ── 液态玻璃按钮（角色设置 / 群聊设置 / 设置 APP 顶栏「保存」通用） ── */
+/* 材质参考 liquid-glass-react 的 GlassButton：背景透过玻璃被 blur+saturate 扭曲，
+   上方光照模拟（顶亮底暗渐变 + 顶缘高光线），内阴影做边缘折射，双层外阴影悬浮感 */
+.liquid-glass-btn {
+    position: relative;
+    margin: 0;
+    padding: 9px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 999px;
+    white-space: nowrap;
+    border: 0.5px solid rgba(255, 255, 255, 0.72);
+    color: #1c1e21;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    /* 液态玻璃：让背景透过被 blur+saturate 扭曲 */
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.58) 0%,
+        rgba(255, 255, 255, 0.30) 45%,
+        rgba(255, 255, 255, 0.46) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    text-shadow: 0 0.5px 0.5px rgba(255, 255, 255, 0.55);
+    box-shadow:
+        /* 内阴影：模拟玻璃边缘折射 */
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.30),
+        inset 1px 1.5px 2px -1px rgba(255, 255, 255, 0.75),
+        /* 外阴影：双层悬浮 */
+        0 6px 16px rgba(20, 26, 38, 0.14),
+        0 2px 4px rgba(20, 26, 38, 0.06);
+    transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.12s ease;
+}
+
+.liquid-glass-btn::before {
+    /* 顶部弧形高光：模拟玻璃的弧度透光 */
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(ellipse 80% 55% at 50% 0%,
+        rgba(255, 255, 255, 0.55) 0%,
+        rgba(255, 255, 255, 0.12) 55%,
+        rgba(255, 255, 255, 0) 80%);
+    mix-blend-mode: screen;
+}
+
+.liquid-glass-btn::after {
+    /* 中心垂直光条：让玻璃看起来有折射 */
+    content: '';
+    position: absolute;
+    top: 10%; left: 50%;
+    width: 40%; height: 55%;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    pointer-events: none;
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.30) 0%,
+        rgba(255, 255, 255, 0.04) 60%,
+        rgba(255, 255, 255, 0) 100%);
+    filter: blur(2px);
+    mix-blend-mode: screen;
+}
+
+.liquid-glass-btn:hover {
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(255, 255, 255, 0.42) 45%,
+        rgba(255, 255, 255, 0.58) 100%);
+    box-shadow:
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.35),
+        inset 1px 1.5px 2px -1px rgba(255, 255, 255, 0.82),
+        0 10px 24px rgba(20, 26, 38, 0.18),
+        0 3px 6px rgba(20, 26, 38, 0.08);
+}
+
+.liquid-glass-btn:active {
+    transform: scale(0.95);
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.80) 0%,
+        rgba(255, 255, 255, 0.55) 45%,
+        rgba(255, 255, 255, 0.68) 100%);
+    box-shadow:
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.20),
+        0 2px 6px rgba(20, 26, 38, 0.10);
+}
+
+/* 旧按钮样式彻底覆盖（inline style 已移除，这里兜底） */
+#chat-settings-screen .app-header .liquid-glass-btn,
+#group-settings-screen .app-header .liquid-glass-btn {
+    margin: 0;
+    padding: 9px 24px;
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.58) 0%,
+        rgba(255, 255, 255, 0.30) 45%,
+        rgba(255, 255, 255, 0.46) 100%) !important;
+    color: #1c1e21 !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.72) !important;
+}
+
+/* API 设置 APP 保存按钮（顶栏右上角，复用 liquid-glass-btn） */
+#api-settings-screen .app-header #save-btn.liquid-glass-btn {
+    padding: 9px 24px;
+}
+/* 如果原 save-btn 没有 liquid-glass-btn class，兜底把它变成玻璃 */
+#api-settings-screen .app-header #save-btn:not(.liquid-glass-btn) {
+    border-radius: 999px;
+    padding: 9px 24px;
+    font-weight: 600;
+}
+
 /* ── 角色设置页右上角「保存」按钮：液态玻璃（用户要求） ── */
-#chat-settings-screen .app-header button[form="chat-settings-form"] {
-    background: rgba(255, 255, 255, 0.55) !important;
-    background-color: rgba(255, 255, 255, 0.55) !important;
-    backdrop-filter: blur(18px) saturate(1.6);
-    -webkit-backdrop-filter: blur(18px) saturate(1.6);
-    color: #000 !important;
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    box-shadow:
-        0 4px 14px rgba(28, 28, 30, 0.14),
-        inset 0 1px 0 rgba(255, 255, 255, 0.8),
-        inset 0 0 0 0.5px rgba(255, 255, 255, 0.4);
-    transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.15s ease;
-}
-
-#chat-settings-screen .app-header button[form="chat-settings-form"]:hover {
-    background: rgba(255, 255, 255, 0.72) !important;
-    background-color: rgba(255, 255, 255, 0.72) !important;
-    box-shadow:
-        0 6px 18px rgba(28, 28, 30, 0.18),
-        inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-#chat-settings-screen .app-header button[form="chat-settings-form"]:active {
-    transform: scale(0.94);
-}
 
 /* ── 角色设置：主按钮统一黑底白字（原浅蓝主色） ── */
 #chat-settings-screen .btn-primary {
@@ -2799,6 +3035,233 @@ input:checked + .kkt-slider:before {
 
 
 /* ============================================================
+   MiniMax 语音弹窗（音效管理 / 角色语音设置）· iOS 液态玻璃
+   纯白底 + 纯黑字，不出现其他颜色
+   ============================================================ */
+#minimax-sfx-modal, #minimax-char-voice-modal {
+    background: rgba(0, 0, 0, .26) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+}
+#minimax-sfx-modal .mmv-window, #minimax-char-voice-modal .mmv-window {
+    width: min(520px, 92vw);
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: 18px 18px 16px !important;
+    border-radius: 22px !important;
+    color: #000 !important;
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .98) 0%,
+        rgba(255, 255, 255, .9) 100%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    backdrop-filter: blur(28px) saturate(185%) brightness(1.03);
+    border: 1px solid rgba(255, 255, 255, .95) !important;
+    box-shadow:
+        0 18px 48px rgba(33, 28, 32, .14),
+        inset 0 1.5px 1px rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .55) !important;
+}
+#minimax-char-voice-modal .mmv-window { width: min(540px, 92vw); }
+#minimax-sfx-modal .mmv-head, #minimax-char-voice-modal .mmv-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex: 0 0 auto;
+}
+#minimax-sfx-modal .mmv-head h3, #minimax-char-voice-modal .mmv-head h3 {
+    margin: 0;
+    color: #000 !important;
+    font-size: 16px;
+    font-weight: 600;
+}
+#minimax-sfx-modal .mmv-x, #minimax-char-voice-modal .mmv-x {
+    width: 30px;
+    height: 30px;
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .9) 0%,
+        rgba(255, 255, 255, .64) 100%);
+    box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, .95),
+        0 3px 10px rgba(33, 28, 32, .07);
+    color: #000 !important;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+#minimax-sfx-modal .mmv-body, #minimax-char-voice-modal .mmv-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin-top: 12px;
+}
+#minimax-sfx-modal .mmv-actions, #minimax-char-voice-modal .mmv-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 14px;
+    flex: 0 0 auto;
+}
+/* 通用玻璃控件：按钮、行、标签都只有白与黑 */
+#minimax-sfx-modal .mmv-btn, #minimax-char-voice-modal .mmv-btn,
+#minimax-sfx-modal label.mmv-btn, #minimax-char-voice-modal label.mmv-btn {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .92) 0%,
+        rgba(255, 255, 255, .66) 100%);
+    box-shadow:
+        inset 0 1.5px 1px rgba(255, 255, 255, .9),
+        0 2px 7px rgba(33, 28, 32, .06);
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    font-size: 13px;
+    cursor: pointer;
+}
+#minimax-sfx-modal .mmv-btn-primary, #minimax-char-voice-modal .mmv-btn-primary {
+    font-weight: 600;
+}
+#minimax-sfx-modal .mmv-btn:active, #minimax-char-voice-modal .mmv-btn:active {
+    opacity: .72;
+}
+#minimax-sfx-modal .mmv-btn:disabled, #minimax-char-voice-modal .mmv-btn:disabled {
+    opacity: .5;
+    cursor: default;
+}
+#minimax-sfx-modal .mmv-sec { margin-bottom: 16px; }
+#minimax-sfx-modal .mmv-sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+}
+#minimax-sfx-modal .mmv-sec-title { font-size: 13px; font-weight: 600; color: #000 !important; }
+#minimax-sfx-modal .mmv-sec-count { font-size: 11px; color: rgba(0, 0, 0, .5); }
+#minimax-sfx-modal .mmv-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .86) 0%,
+        rgba(255, 255, 255, .56) 100%);
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .9);
+}
+#minimax-sfx-modal .mmv-row-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: #000 !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#minimax-sfx-modal .mmv-row-label b { font-weight: 600; }
+#minimax-sfx-modal .mmv-mini {
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 4px 13px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: rgba(255, 255, 255, .9);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9);
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    font-size: 12px;
+    cursor: pointer;
+}
+#minimax-sfx-modal .mmv-mini:active { opacity: .72; }
+#minimax-sfx-modal .mmv-empty {
+    font-size: 12px;
+    color: rgba(0, 0, 0, .5);
+    padding: 2px 0 8px;
+}
+#minimax-sfx-modal .mmv-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+#minimax-sfx-modal label.mmv-btn, #minimax-sfx-modal .mmv-tools .mmv-btn { padding: 7px 16px; font-size: 12px; border-radius: 14px; }
+/* 角色语音设置的每行 */
+#minimax-char-voice-modal .mmv-cv-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, .85);
+}
+#minimax-char-voice-modal .mmv-cv-row:last-child { border-bottom: none; }
+#minimax-char-voice-modal .mmv-cv-avatar {
+    position: relative;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .95);
+    box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, .9),
+        0 2px 7px rgba(33, 28, 32, .1);
+}
+#minimax-char-voice-modal .mmv-cv-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+#minimax-char-voice-modal .mmv-cv-main { flex: 1; min-width: 0; }
+#minimax-char-voice-modal .mmv-cv-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #000 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 5px;
+}
+#minimax-char-voice-modal .mmv-cv-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: linear-gradient(145deg,
+        rgba(255, 255, 255, .92) 0%,
+        rgba(255, 255, 255, .66) 100%);
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .9);
+    color: #000 !important;
+    -webkit-text-fill-color: #000;
+    font-size: 12px;
+}
+#minimax-char-voice-modal .mmv-cv-input::placeholder { color: rgba(0, 0, 0, .5); }
+#minimax-char-voice-modal select.mmv-cv-input option { color: #000 !important; background: #fff !important; }
+#minimax-char-voice-modal select.mmv-cv-select {
+    flex: 0 0 auto;
+    width: 104px;
+    padding: 6px 2px;
+    font-size: 11px;
+}
+
+
+/* ============================================================
    「自定义图标」全屏页 · iOS 液态玻璃（2026-12-03）
    纯白底 + 纯黑字，除书本/图标本身外不允许出现其他颜色
    ============================================================ */
@@ -3384,5 +3847,185 @@ input:checked + .kkt-slider:before {
 #splash-settings-modal .modal-window,
 #mie-ld-modal .modal-window {
     animation: none !important;
+}
+
+/* ── 保存按钮：对齐 liquidglass.onemorethink.dev/docs/button 的 GlassButton 质感 ── */
+/* 顶部灰蓝折射带 + 底部透亮反光带 + 1px 白边 + 双层悬浮阴影 */
+:root {
+    --lgb-fill: linear-gradient(180deg,
+        rgba(116, 129, 148, 0.44) 0%,
+        rgba(160, 171, 186, 0.40) 12%,
+        rgba(206, 214, 223, 0.32) 36%,
+        rgba(240, 243, 246, 0.30) 58%,
+        rgba(255, 255, 255, 0.66) 84%,
+        rgba(255, 255, 255, 0.86) 100%);
+    --lgb-fill-hover: linear-gradient(180deg,
+        rgba(130, 143, 161, 0.40) 0%,
+        rgba(174, 184, 198, 0.36) 12%,
+        rgba(218, 225, 233, 0.30) 36%,
+        rgba(245, 247, 249, 0.30) 58%,
+        rgba(255, 255, 255, 0.76) 84%,
+        rgba(255, 255, 255, 0.94) 100%);
+    --lgb-fill-active: linear-gradient(180deg,
+        rgba(146, 158, 174, 0.38) 0%,
+        rgba(188, 197, 208, 0.34) 16%,
+        rgba(228, 234, 240, 0.30) 42%,
+        rgba(255, 255, 255, 0.82) 82%,
+        rgba(255, 255, 255, 0.96) 100%);
+    --lgb-edge: 1px solid rgba(255, 255, 255, 0.72);
+    --lgb-shadow:
+        inset 0 1px 0.6px rgba(255, 255, 255, 0.62),
+        inset 0 -2px 4px rgba(255, 255, 255, 0.88),
+        inset 2px 0 3px -2px rgba(255, 255, 255, 0.55),
+        inset -2px 0 3px -2px rgba(255, 255, 255, 0.55),
+        0 6px 16px rgba(20, 26, 38, 0.14),
+        0 2px 4px rgba(20, 26, 38, 0.06);
+}
+
+.liquid-glass-btn,
+#api-settings-screen .app-header #save-btn,
+#api-settings-screen .app-header .liquid-glass-btn,
+#chat-settings-screen .app-header .liquid-glass-btn,
+#group-settings-screen .app-header .liquid-glass-btn {
+    width: auto !important;
+    min-width: 0;
+    flex: 0 0 auto;
+    margin: 0 !important;
+    padding: 9px 24px !important;
+    border: var(--lgb-edge) !important;
+    border-radius: 999px !important;
+    color: #1c1e21 !important;
+    -webkit-text-fill-color: #1c1e21 !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    background: var(--lgb-fill) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+    backdrop-filter: blur(18px) saturate(180%) !important;
+    text-shadow: 0 0.5px 0.5px rgba(255, 255, 255, 0.5) !important;
+    box-shadow: var(--lgb-shadow) !important;
+    transition: background .25s ease, box-shadow .25s ease, transform .12s ease;
+}
+
+.liquid-glass-btn::before {
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.48) 0%,
+        rgba(255, 255, 255, 0.10) 10%,
+        rgba(255, 255, 255, 0) 28%) !important;
+    mix-blend-mode: screen;
+}
+
+.liquid-glass-btn::after {
+    top: auto !important;
+    bottom: 6% !important;
+    left: 50% !important;
+    width: 78% !important;
+    height: 42% !important;
+    transform: translateX(-50%) !important;
+    background: radial-gradient(ellipse 60% 100% at 50% 100%,
+        rgba(255, 255, 255, 0.78) 0%,
+        rgba(255, 255, 255, 0.12) 55%,
+        rgba(255, 255, 255, 0) 78%) !important;
+    filter: blur(1px) !important;
+    mix-blend-mode: screen;
+}
+
+.liquid-glass-btn:hover {
+    background: var(--lgb-fill-hover) !important;
+    box-shadow:
+        inset 0 1px 0.6px rgba(255, 255, 255, 0.72),
+        inset 0 -2px 5px rgba(255, 255, 255, 0.95),
+        inset 2px 0 3px -2px rgba(255, 255, 255, 0.6),
+        inset -2px 0 3px -2px rgba(255, 255, 255, 0.6),
+        0 10px 24px rgba(20, 26, 38, 0.18),
+        0 3px 6px rgba(20, 26, 38, 0.08) !important;
+}
+
+.liquid-glass-btn:active {
+    transform: scale(0.95);
+    background: var(--lgb-fill-active) !important;
+    box-shadow:
+        inset 0 1px 0.6px rgba(255, 255, 255, 0.55),
+        inset 0 -1px 3px rgba(255, 255, 255, 0.72),
+        0 2px 6px rgba(20, 26, 38, 0.10) !important;
+}
+
+/* ── 真正的 Liquid Glass 按钮：原样复刻 GlassButton(size=xl, tint=0) ── */
+/* 未出玻璃帧时的兜底外观；首帧后引擎通过 canvas 画出折射玻璃 */
+.lgb-glass-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    flex: 0 0 auto;
+    width: auto;
+    height: 40px;
+    margin: 0;
+    padding: 0 20px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    color: #1c1e21;
+    font: 600 14px/20px Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transform-origin: center;
+}
+.lgb-glass-button svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+}
+.lgb-glass-button .spinner { display: none; }
+.lgb-glass-button[data-glass-ready] {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+#api-settings-screen .app-header #save-btn.lgb-glass-button,
+#chat-settings-screen .app-header #chat-settings-save-btn.lgb-glass-button,
+#group-settings-screen .app-header #group-settings-save-btn.lgb-glass-button {
+    width: auto !important;
+    height: 40px !important;
+    padding: 0 20px !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    color: #1c1e21 !important;
+    -webkit-text-fill-color: #1c1e21 !important;
+    background: rgba(255, 255, 255, 0.6) !important;
+    box-shadow: none !important;
+    transform: none;
+}
+#api-settings-screen .app-header #save-btn.lgb-glass-button[data-glass-ready],
+#chat-settings-screen .app-header #chat-settings-save-btn.lgb-glass-button[data-glass-ready],
+#group-settings-screen .app-header #group-settings-save-btn.lgb-glass-button[data-glass-ready] {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+#api-settings-screen .app-header,
+#chat-settings-screen .app-header,
+#group-settings-screen .app-header {
+    min-height: 60px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: 6px;
+}
+#chat-settings-screen .app-header .placeholder,
+#group-settings-screen .app-header .placeholder {
+    width: auto;
+    flex: 0 0 auto;
+}
+#chat-settings-screen .app-header .title-container,
+#group-settings-screen .app-header .title-container {
+    left: calc(50% - 12px);
 }
 

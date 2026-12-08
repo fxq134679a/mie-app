@@ -99,6 +99,7 @@ const init = async () => {
     applyFontSize(db.fontSizeScale || 1.0);
     if (typeof applyThemeSettings === 'function') applyThemeSettings();
     if (typeof applySimPhone === 'function') applySimPhone();
+    if (window.ClickEffect) { try { window.ClickEffect.boot(); } catch(e) { console.error("ClickEffect failed:", e); } }
 
     // 初始化各个模块
     // setupGlobalRescueGesture(); // 全局救援手势（已移除：5次快速点击清空弹窗）

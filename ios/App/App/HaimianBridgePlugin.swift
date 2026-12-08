@@ -21,6 +21,35 @@ public class HaimianBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise)
     ]
 
+    // 重定向升级：网易云等外链会 302 跳到 http:// 的音频 CDN，iOS ATS 会拦；
+    // 这里在跟随重定向前把 http 统一改写成 https（主流音频 CDN 都支持 TLS），
+    // 让 ATS 检查根本碰不到明文请求。
+    private class RedirectUpgrader: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) {
+            var req = request
+            if let url = req.url, url.scheme == "http", let upgraded = upgradeToHttps(url) {
+                req.url = upgraded
+            }
+            completionHandler(req)
+        }
+    }
+
+    private static let upgrader = RedirectUpgrader()
+    // 共享会话：挂重定向升级代理（request / downloadToFile 共用）
+    private static let bridgeSession: URLSession = {
+        URLSession(configuration: URLSessionConfiguration.default,
+                   delegate: HaimianBridgePlugin.upgrader, delegateQueue: nil)
+    }()
+
+    private static func upgradeToHttps(_ url: URL) -> URL? {
+        var comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        comps?.scheme = "https"
+        return comps?.url
+    }
+
     private func buildRequest(_ call: CAPPluginCall) -> URLRequest? {
         guard let urlStr = call.getString("url"), let url = URL(string: urlStr) else { return nil }
         var req = URLRequest(url: url)
@@ -42,7 +71,7 @@ public class HaimianBridgePlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("参数错误：缺少 url")
             return
         }
-        let task = URLSession.shared.dataTask(with: req) { data, resp, err in
+        let task = Self.bridgeSession.dataTask(with: req) { data, resp, err in
             if let err = err {
                 call.reject("网络错误：\(err.localizedDescription)")
                 return
@@ -70,7 +99,7 @@ public class HaimianBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("hm_\(UUID().uuidString).bin")
-        let task = URLSession.shared.dataTask(with: req) { data, resp, err in
+        let task = Self.bridgeSession.dataTask(with: req) { data, resp, err in
             if let err = err {
                 call.reject("网络错误：\(err.localizedDescription)")
                 return

@@ -60,6 +60,7 @@
         const h = chat && Array.isArray(chat.history) ? chat.history : [];
         for (let i = h.length - 1; i >= 0; i--) {
             if (h[i] && h[i].role === 'assistant' && h[i].content) {
+                if (h[i].isPovSnap) return '对方发了一张图片';
                 let c = h[i].content;
                 const g = c.match(/\[.*?的消息[：:]([\s\S]*?)\]/);
                 if (g) c = g[1];

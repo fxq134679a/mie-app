@@ -1,6 +1,6 @@
 (()=>{
     const root=document.getElementById('mist-living-water'),screen=root.querySelector('.alw-screen'),canvas=root.querySelector('canvas'),photo=root.querySelector('img');
-    const enter=root.querySelector('.alw-enter');
+    const slide=root.querySelector('.alw-slide');
     const postNative=action=>{window.webkit?.messageHandlers?.mistSplash?.postMessage(action)};
     const viewport=screen.getBoundingClientRect();
     const W=390,H=Math.round(W*viewport.height/viewport.width),S=Math.min(2,window.devicePixelRatio||2),NX=130,NY=Math.round(NX*H/W),COUNT=NX*NY;
@@ -49,7 +49,7 @@
     }
     function paintText(){
       tctx.clearRect(0,0,W,H);tctx.fillStyle=revealInkLight?'#3a3a3a':'#fff';tctx.textBaseline='top';tctx.textAlign='left';tctx.font='300 11px '+textFont;tctx.shadowColor=revealInkLight?'rgba(255,255,255,.4)':'rgba(13,48,87,.25)';tctx.shadowBlur=1.4;
-      const stage=screen.getBoundingClientRect(),intro=root.querySelector('.alw-intro').getBoundingClientRect(),entry=enter.getBoundingClientRect(),ratio=W/stage.width;
+      const stage=screen.getBoundingClientRect(),intro=root.querySelector('.alw-intro').getBoundingClientRect(),entry=(slide||root).getBoundingClientRect(),ratio=W/stage.width;
       const top=(intro.bottom-stage.top)*ratio+30,bottom=(entry.top-stage.top)*ratio-20;
       const settings=[{x:36,w:238},{x:146,w:212},{x:42,w:265},{x:147,w:210},{x:47,w:286},{x:203,w:152},{x:43,w:264}];
       const blocks=quotes.map((q,i)=>{const slot=settings[i%settings.length];return{...slot,lines:wrapText(q,slot.w)}});
@@ -101,7 +101,155 @@
     canvas.addEventListener('pointermove',e=>{if(active!==e.pointerId||!last||entered)return;const now=performance.now(),p=point(e);prevPoint=last;drag(last,p,now);last=p;root.dataset.swipes=String((Number(root.dataset.swipes)||0)+1)});
     const finish=e=>{if(active!==e.pointerId)return;if(last&&prevPoint){const dx=last.x-prevPoint.x,dy=last.y-prevPoint.y,d=Math.hypot(dx,dy);if(d>1){const a=Math.atan2(dy,dx),now=performance.now();for(let i=1;i<=4;i++)dab({x:last.x+dx/d*i,y:last.y+dy/d*i},radius*(1-i/6),a,now,.075)}}active=null;last=null};
     ['pointerup','pointercancel','lostpointercapture'].forEach(k=>canvas.addEventListener(k,finish));
-    enter.addEventListener('click',()=>{if(entered)return;entered=true;active=null;last=null;root.dataset.enterRequested='true';postNative('enter');window.dispatchEvent(new CustomEvent('mist:enter'))});
+    /* ── 底部滑动解锁：LiquidGlass slide-to-confirm（size xl · fill=false · mirror） ── */
+    const SLIDE_THRESHOLD=.9;
+    const slideTrack=slide?slide.querySelector('.alw-slide-track'):null;
+    const slideThumb=slide?slide.querySelector('.alw-slide-thumb'):null;
+    const slideLabel=slide?slide.querySelector('.alw-slide-label'):null;
+    const slideStatus=slide?slide.querySelector('.alw-slide-status'):null;
+    const slideBed=slide?slide.querySelector('.alw-slide-bed'):null;
+    const slideLens=slide?slide.querySelector('.alw-slide-lens'):null;
+    const slidePhoto=root.querySelector('.alw-photo');
+    const thumbSpring={x:0,v:0},collapseSpring={x:0,v:0};
+    /* 膜鼓包：拇指按住/行进时把轨道向外顶出一点（BULGE .043·h，宽 1.35·半径，欠阻尼会晃一下） */
+    const slideState={max:0,width:0,height:96,target:0,dragging:false,pointerId:null,startX:0,startPos:0,confirmed:false,success:false,entered:false,raf:0,last:0,touched:false,membrane:{x:0,v:0},rect:null,photo:null,lensSrc:''};
+    const slideSmooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
+    function slideMeasure(){if(!slide)return;const w=slide.clientWidth,h=slide.clientHeight;slideState.width=w||0;slideState.height=h||96;slideState.max=Math.max(0,w-(h||96));const r=slide.getBoundingClientRect();slideState.rect={x:r.left,y:r.top};if(slidePhoto){const p=slidePhoto.getBoundingClientRect();slideState.photo={x:p.left,y:p.top,w:p.width,h:p.height};const src=slidePhoto.currentSrc||slidePhoto.src;if(slideLens&&src&&src!==slideState.lensSrc){slideLens.style.backgroundImage='url("'+src+'")';slideState.lensSrc=src}}}
+    function slideApply(){
+      if(!slide)return;
+      const max=slideState.max||1,x=clamp(thumbSpring.x,0,slideState.max),p=clamp(x/max,0,1),c=clamp(collapseSpring.x,0,1);
+      const d=slideState.height||96,speed=Math.min(1,Math.abs(thumbSpring.v)/(22*d));
+      const swell=(slideState.dragging||(slideState.confirmed&&!slideState.success))?1.12:1;
+      if(slideThumb)slideThumb.style.transform='translate3d('+x.toFixed(2)+'px,0,0) scale('+((1+.2*speed)*swell).toFixed(3)+','+((1-.12*speed)*swell).toFixed(3)+')';
+      if(slideTrack)slideTrack.style.left=(c*slideState.max).toFixed(2)+'px';
+      if(slideLabel){
+        const fade=Math.max(0,(1-.7*p)*(1-slideSmooth(0,1/3,c)));
+        slideLabel.style.transform='translate3d('+(12*p).toFixed(2)+'px,0,0)';
+        slideLabel.style.opacity=fade.toFixed(3);
+      }
+      if(slideStatus)slideStatus.style.opacity=slideSmooth(.5,1,c).toFixed(3);
+      /* 拇指里的透镜：把背后照片按拇指当前位置放大 3% 铺进去（真玻璃看得见背后的东西） */
+      if(slideLens&&slideState.rect&&slideState.photo&&!slideState.dragging&&!slideState.confirmed){
+        const k=1.03,D=d-8;
+        const cx=slideState.rect.x+4+x+D/2-slideState.photo.x;
+        const cy=slideState.rect.y+4+D/2-slideState.photo.y;
+        slideLens.style.backgroundSize=(slideState.photo.w*k).toFixed(2)+'px '+(slideState.photo.h*k).toFixed(2)+'px';
+        slideLens.style.backgroundPosition=(D/2-k*cx).toFixed(2)+'px '+(D/2-k*cy).toFixed(2)+'px';
+      }
+      /* 轨道底：按原组件的膜参数画一条带鼓包的胶囊路线（bed 盒比轨道上下各多 8px） */
+      if(slideBed){
+        const w=slideState.width||slide.clientWidth||1;
+        const amp=slideState.membrane.x*.043*d*(1+.8*speed);
+        const cx=Math.min(w,Math.max(0,x+d/2));
+        const reach=1.35*d/2,g=at=>amp*Math.exp(-Math.pow((at-cx)/reach,2));
+        const r=d/2,x0=r,x1=Math.max(x0,w-r),steps=Math.max(1,Math.round((x1-x0)/8));
+        let top='',bot='';
+        for(let i=0;i<=steps;i++){
+          const at=x0+(x1-x0)*i/steps,u=g(at);
+          top+='L'+at.toFixed(1)+' '+(8-u).toFixed(2);
+          bot='L'+at.toFixed(1)+' '+(8+d+u).toFixed(2)+bot;
+        }
+        slideBed.style.clipPath='path("M'+x0.toFixed(1)+' '+(8-g(x0)).toFixed(2)+top+'A'+r+' '+r+' 0 0 1 '+x1.toFixed(1)+' '+(8+d+g(x1)).toFixed(2)+bot+'A'+r+' '+r+' 0 0 1 '+x0.toFixed(1)+' '+(8-g(x0)).toFixed(2)+'Z")';
+      }
+      slide.setAttribute('aria-valuenow',String(Math.round(p*100)));
+    }
+    function slideSpringStep(s,target,omega,zeta,dt){const f=1+2*dt*zeta*omega,hoo=dt*omega*omega,hhoo=dt*hoo,det=f+hhoo;const x=(f*s.x+dt*s.v+hhoo*target)/det,v=(s.v+hoo*(target-s.x))/det;s.x=x;s.v=v}
+    function slideFrame(now){
+      if(!slide)return;
+      const dt=slideState.last?Math.min(.05,(now-slideState.last)/1000):1/60;slideState.last=now;
+      const omega=slideState.dragging?30:22,zeta=slideState.dragging?1:.78;
+      slideSpringStep(thumbSpring,slideState.target,omega,zeta,dt);
+      if(slideState.confirmed)slideSpringStep(collapseSpring,1,13.4,1,dt);
+      const mGoal=(slideState.dragging||(slideState.confirmed&&!slideState.success))?1:0;
+      slideSpringStep(slideState.membrane,mGoal,24,.32,dt);
+      if(thumbSpring.x<0){thumbSpring.x=0;thumbSpring.v=0}
+      if(thumbSpring.x>slideState.max){thumbSpring.x=slideState.max;thumbSpring.v=0}
+      if(collapseSpring.x<0){collapseSpring.x=0;collapseSpring.v=0}
+      if(collapseSpring.x>1){collapseSpring.x=1;collapseSpring.v=0}
+      slideApply();
+      const thumbDone=Math.abs(thumbSpring.x-slideState.target)<.4&&Math.abs(thumbSpring.v)<4;
+      const memDone=Math.abs(slideState.membrane.x-mGoal)<.02&&Math.abs(slideState.membrane.v)<3;
+      const drawn=!slideState.confirmed||collapseSpring.x>.994;
+      if(!slideState.dragging&&thumbDone&&drawn&&memDone){
+        thumbSpring.x=slideState.target;thumbSpring.v=0;
+        if(slideState.confirmed){collapseSpring.x=1;collapseSpring.v=0}
+        slideApply();slideState.raf=0;slideState.last=0;
+        if(!slideState.confirmed)slide.classList.remove('traveling','holding');
+        if(slideState.confirmed&&!slideState.success&&slideState.target>=slideState.max)slideSuccess();
+        return;
+      }
+      slideState.raf=requestAnimationFrame(slideFrame);
+    }
+    function slideKick(){if(slide&&!slideState.raf){slideState.last=0;slideState.raf=requestAnimationFrame(slideFrame)}}
+    function slideConfirm(){
+      if(!slide||slideState.confirmed||slideState.entered)return;
+      slideState.confirmed=true;slideState.dragging=false;slideState.target=slideState.max;
+      slide.classList.remove('holding');slide.classList.add('confirming','traveling');
+      slideKick();
+    }
+    function slideSuccess(){
+      if(!slide||slideState.success)return;
+      slideState.success=true;slide.classList.add('done');
+      setTimeout(slideEnter,700);
+    }
+    function slideEnter(){
+      if(slideState.entered)return;
+      slideState.entered=true;entered=true;active=null;last=null;
+      root.dataset.enterRequested='true';
+      postNative('enter');
+      window.dispatchEvent(new CustomEvent('mist:enter'));
+    }
+    function slideDown(e){
+      if(!slide||slideState.entered||slideState.confirmed)return;
+      if(e.button!==undefined&&e.button!==0)return;
+      slideState.touched=true;
+      slideMeasure();slideState.dragging=true;slideState.pointerId=e.pointerId;slideState.startX=e.clientX;slideState.startPos=thumbSpring.x;slideState.target=thumbSpring.x;
+      slide.classList.add('traveling','holding');
+      try{slide.setPointerCapture(e.pointerId)}catch(_){}
+      slideKick();
+    }
+    function slideMove(e){
+      if(!slide||!slideState.dragging||e.pointerId!==slideState.pointerId)return;
+      slideState.target=clamp(slideState.startPos+(e.clientX-slideState.startX),0,slideState.max);
+      if(slideState.target>=slideState.max-.5)slideConfirm();else slideKick();
+    }
+    function slideRelease(e){
+      if(!slide||!slideState.dragging||(e&&e.pointerId!==slideState.pointerId))return;
+      slideState.dragging=false;
+      try{slide.releasePointerCapture(e.pointerId)}catch(_){}
+      slide.classList.remove('holding');
+      if(slideState.confirmed)return;
+      slide.classList.remove('traveling');
+      if(slideState.target>=slideState.max*SLIDE_THRESHOLD)slideConfirm();
+      else{slideState.target=0;slideKick()}
+    }
+    if(slide){
+      slide.addEventListener('pointerdown',slideDown);
+      slide.addEventListener('pointermove',slideMove);
+      slide.addEventListener('pointerup',slideRelease);
+      slide.addEventListener('pointercancel',slideRelease);
+      slide.addEventListener('keydown',e=>{
+        if(slideState.entered||slideState.confirmed)return;
+        slideMeasure();slideState.touched=true;
+        const step=slideState.max/10;
+        if(e.key==='ArrowRight'||e.key==='ArrowUp'){slideState.dragging=true;slideState.target=clamp(slideState.target+step,0,slideState.max);slide.classList.add('traveling','holding');slideKick();e.preventDefault()}
+        else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){slideState.dragging=true;slideState.target=clamp(slideState.target-step,0,slideState.max);slide.classList.add('traveling','holding');slideKick();e.preventDefault()}
+        else if(e.key==='Home'){slideState.dragging=false;slideState.target=0;slide.classList.remove('traveling','holding');slideKick();e.preventDefault()}
+        else if(e.key==='End'||e.key===' '||e.key==='Enter'){slideConfirm();e.preventDefault()}
+      });
+      slide.addEventListener('keyup',e=>{
+        if(!slideState.dragging||slideState.entered||slideState.confirmed)return;
+        if(!/^Arrow|Home$/.test(e.key))return;
+        slideState.dragging=false;slide.classList.remove('traveling','holding');
+        if(slideState.target>=slideState.max*SLIDE_THRESHOLD)slideConfirm();else{slideState.target=0;slideKick()}
+      });
+      slideMeasure();slideApply();
+      /* 静置时每 4.2s 轻推一下拇指，告诉用户可以拖（与组件一致） */
+      if(!reduce)setInterval(()=>{
+        if(slideState.touched||slideState.entered||slideState.confirmed||slideState.dragging||document.hidden)return;
+        thumbSpring.v=8*(slideState.height||96);slideKick();
+      },4200);
+    }
     function updateWater(){if(!reduce){for(let step=0;step<2;step++){
       for(let y=1;y<NY-1;y++)for(let x=1;x<NX-1;x++){const i=y*NX+x,h=height[i],lap=height[i-1]+height[i+1]+height[i-NX]+height[i+NX]-4*h;next[i]=clamp((2*h-prior[i]+.23*lap)*.985,-4,4)}const tmp=prior;prior=height;height=next;next=tmp;
     }}
@@ -136,6 +284,7 @@
     window.mistSplashEnvironment=config=>{
       nativeActive=config.active!==false;root.dataset.active=String(nativeActive);
       for(const edge of ['top','bottom','left','right'])document.documentElement.style.setProperty('--safe-'+edge,Math.max(0,Number(config[edge])||0)+'px');
+      slideMeasure();slideApply();
       if(render)paintText();
     };
     window.mistSplashStop=()=>{stopped=true;cancelAnimationFrame(raf);releaseRenderer()};

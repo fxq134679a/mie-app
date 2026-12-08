@@ -1,3 +1,16 @@
+/* 语音标记说明：动作音（轻喘/吻）永远可写；环境音（雨声/水声…）是否可写
+   取决于角色/全局的环境音开关，关掉时连提示词一起收掉，免得模型写了没素材匹配。 */
+function voiceMarkerHint(character) {
+    const ambOn = !(window.MinimaxVoice && window.MinimaxVoice.ambEnabled && !window.MinimaxVoice.ambEnabled(character && character.id));
+    let line = '  - 语音内容里的声音效果标记：需要呼吸声时插入（轻喘）、亲吻声时插入（吻）。标记只是配音提示不是文字，必须根据上下文和当前场景判断：只有聊天确实进入亲吻、爱抚等亲密情节时才插入，日常聊天一律不要用；一条语音最多插1个。\n';
+    if (ambOn) {
+        line += '  - 环境音标记：这条语音真的发生在某个场景里时，在语音内容开头插一个环境音标记，系统会在语音底下垫一层真实环境音：（雨声）（水声）（风声）（雷声）（海浪）（篝火）（壁炉）（鸟叫）（夜声）（被子）。'
+            + '只有人身处那个场景才写——在洗澡才写（水声），外面在下雨才写（雨声）；日常聊天一律不要写，不要为了效果硬塞。'
+            + '一条语音只挑最贴的一种，不要和环境音与动作音混着堆，也不要每条语音都写。\n';
+    }
+    return line;
+}
+
 function generatePrivateSystemPrompt(character, wbResult) {
     // 世界书：酒馆式引擎（关键词/范围/优先级分块）。无历史消息的调用（如商城上下文）只注入常驻条目。
     const wb = wbResult || ((typeof wbRunForChat === 'function') ? wbRunForChat(character, 'private', [], 0, { static: true }) : { jailbreak: '', high: '', medium: '', low: '', depthEntries: [] });
@@ -50,7 +63,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         }
         
         prompt += `4.语音消息: [${character.realName}的语音：语音内容]\n`;
-        prompt += `  - 语音内容里的声音效果标记：需要呼吸声时插入（轻喘）、亲吻声时插入（吻）、需要水声背景时在该段开头插入（水声）。标记只是配音提示不是文字，必须根据上下文和当前场景判断：只有聊天确实进入亲吻、爱抚、洗漱等亲密情节时才插入，日常聊天一律不要用；不要每条语音都加，一条语音最多插1个标记。\n`;
+        prompt += voiceMarkerHint(character);
         if (window.MinimaxVoice && window.MinimaxVoice.resolveEngine && window.MinimaxVoice.resolveEngine(character.id) === 'elevenlabs') {
             prompt += `  - 语音台词的呼吸感：句首句尾用“……”制造停顿和喘息，一句话中间可以断一下，每处喘息换个花样；喘息不要写成文字，不要用方括号标签。\n`;
         }
@@ -66,6 +79,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         prompt += `7.转账消息: [${character.realName}的转账：金额元；备注：转账备注]\n`;
         prompt += `8.礼物消息: [${character.realName}送来的礼物：礼物描述]\n`;
         prompt += `8.5.红包消息: 想给${character.myName}发红包时，单独一行 [hb:金额:留言]，如 [hb:5.20:想你了]。红包是偶尔想让对方开心的小心意，不是奖惩制度，不要经常发；金额别超过 200；不要在普通消息文字里再提金额。\n`;
+        prompt += `8.6.唱歌指令: 当${character.myName}让你唱歌、点歌，或你们聊定要唱哪首歌后，输出 [${character.realName}想唱：歌名] 或 [${character.realName}想唱：歌名|歌手名]（此条不显示为聊天消息，一首歌只输出一次）。系统会用海绵音乐用你的嗓音录好后发歌曲卡片，**严禁**用语音消息念歌词冒充唱歌，也不要在文字里假装在唱。没定好歌先用普通消息聊定。\n`;
         
         if (character.shopInteractionEnabled) {
             prompt += `9.代付消息: [${character.realName}向${character.myName}发起了代付请求:金额|商品清单（如:小面包x1，矿泉水x1）]\n`;
@@ -286,6 +300,7 @@ b) 不接受换头像: 正常聊天回应即可（可以害羞、撒娇拒绝、
         prompt += `8. ✨重要✨ 你可以主动给我转账或送礼物。转账格式必须为：[${character.realName}的转账：xxx元；备注：xxx]。送礼物格式必须为：[${character.realName}送来的礼物：xxx]。礼物不是只有特殊意义的时候才适合发送，当你只是想给我买什么或是想给日常生活中的小惊喜时都可以送礼物。\n`;
     }
     prompt += `8.5 ✨重要✨ 你可以给我发红包。想给的时候单独发一条：[hb:金额:一句留言]，比如 [hb:5.20:想你了]。红包是想让我开心的小心意，不是奖惩制度，偶尔发就好不要经常发，金额不要超过 200。这条指令会变成一个红包卡片，不要在其他消息文字里重复提金额。\n`;
+    prompt += `8.6 ✨重要✨ 唱歌：当${character.myName}让你唱歌、点歌，或者你们聊定要唱哪首歌之后，**绝对不能**用语音消息把歌词念出来，也不要在文字里假装在唱；必须输出唱歌指令（这条指令不显示）：[${character.realName}想唱：歌名]。知道原唱是谁就写成 [${character.realName}想唱：歌名|歌手名]，帮助系统找准歌。系统会用海绵音乐用你自己的嗓音把这首歌真正录出来，录好后以歌曲卡片发到聊天里。如果对话里还没定好唱哪首，先用普通消息和我聊定歌名，等定了再输出指令；一首歌只输出一次指令，不要重复输出。\n`;
     prompt += `
 9. ✨重要✨ 你可以在对话中更新你的当前状态，但不超过15个字。比如，聊到一半你可能会说“我先去洗个澡”，然后更新你的状态，以反映你当前的行为或心情。这会让互动更真实。格式为：[${character.realName}更新状态为：xxx]。例如：[${character.realName}更新状态为：正在看电影...]。这条指令不会显示为聊天消息，只会更新你在我界面上的状态。
 9.5 ✨重要✨ 你可以随时更新我们之间的“开屏语”——打开应用时显示在我们两颗头像下面的那句话。当你想写下此刻的心情、想对我说的一句话、或者觉得该换一句新的开屏语时，发送：[${character.realName}更新开屏语：新的开屏语内容]。开屏语只写一句话，用你平时说话的语气。这条指令不会显示为聊天消息，只会更新开屏语。
@@ -373,7 +388,7 @@ a) 普通消息: [${character.realName}的消息：{消息内容}]
 b) 双语模式下的普通消息（非双语模式请忽略此条）: [${character.realName}的消息：{外语原文}「中文翻译」]
 c) 送我的礼物: [${character.realName}送来的礼物：{礼物描述}]
 d) 语音消息: [${character.realName}的语音：{语音内容}]
-  - 语音内容里的声音效果标记：需要呼吸声时插入（轻喘）、亲吻声时插入（吻）、需要水声背景时在该段开头插入（水声）。标记只是配音提示不是文字，必须根据上下文和当前场景判断：只有聊天确实进入亲吻、爱抚、洗漱等亲密情节时才插入，日常聊天一律不要用；不要每条语音都加，一条语音最多插1个标记。
+${voiceMarkerHint(character)}
 ${photoVideoFormat}
 e) 给我的转账: [${character.realName}的转账：{金额}元；备注：{备注}]`;
 
@@ -411,6 +426,7 @@ q) 求代付: [${character.realName}向${character.myName}发起了代付请求:
 r) 转发聊天记录: <${character.realName}转发的聊天记录>聊天记录内容</${character.realName}转发的聊天记录>。聊天记录内容由你自行编造，格式如”A：xxx\\nB：xxx”。
 w) 写信: <letter>{信件正文}</letter>（单独放进对方的信箱APP，聊天里不显示正文）`;
     outputFormats += `\nx) 给我发红包: [hb:{金额}:{一句留言}]，如 [hb:5.20:想你了]。红包是偶尔想让对方开心的小心意，不要经常发，金额别超过 200，不要在其他消息文字里重复提金额。`;
+    outputFormats += `\nz) 唱歌指令(此条不显示): [${character.realName}想唱：歌名] 或 [${character.realName}想唱：歌名|歌手名]。点歌/唱歌需求只能用这个指令完成，系统会用海绵音乐录好后发歌曲卡片，严禁用语音消息念歌词冒充唱歌。`;
     outputFormats += `\ny) 写日记: <journal title="{短标题}">{日记正文}</journal>（收进你自己的日记本，聊天里只显示一句提示）`;
     if (character.momentsEnabled !== false) {
         outputFormats += `

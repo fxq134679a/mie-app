@@ -7,13 +7,13 @@ document.addEventListener('DOMContentLoaded', () => {
     </div>
 
     <header class="wallet-header">
+        <button class="wallet-header-icon" id="wallet-detail-btn" aria-label="明细">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12a1 1 0 0 1 1 1v19l-3-2-4 2-4-2-3 2V3a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+        </button>
         <button class="wallet-back-btn" id="wallet-back-btn" aria-label="返回">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
         </button>
         <h1 class="wallet-brand">WALLET</h1>
-        <button class="wallet-header-icon" id="wallet-detail-btn" aria-label="明细">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12a1 1 0 0 1 1 1v19l-3-2-4 2-4-2-3 2V3a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
-        </button>
     </header>
 
     <main class="wallet-scroll">
@@ -222,26 +222,29 @@ document.addEventListener('DOMContentLoaded', () => {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
                     充值
                 </button>
-                <button class="wallet-action-ghost" id="wallet-detail-btn-ghost">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17V7"/><path d="M9 17V4"/><path d="M15 17v-6"/><path d="M21 17V9"/></svg>
-                    明细
-                </button>
             </div>
         </section>
+    </main>
 
-        <section class="wallet-history" id="wallet-history">
-            <div class="wallet-section-head">
-                <h2>交易明细</h2>
-                <span class="wallet-history-count" id="wallet-history-count"></span>
-            </div>
+    <!-- 全屏交易明细页 -->
+    <section class="wallet-detail-screen" id="wallet-detail-screen">
+        <header class="wallet-header wallet-detail-header">
+            <button class="wallet-back-btn" id="wallet-detail-back" aria-label="返回">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <h1 class="wallet-brand">交易明细</h1>
+            <div style="width:36px"></div>
+        </header>
+        <div class="wallet-detail-body">
             <div class="wallet-filter-row" role="tablist">
                 <button class="wallet-filter-chip active" data-wallet-filter="all" role="tab">全部</button>
                 <button class="wallet-filter-chip" data-wallet-filter="income" role="tab">收入</button>
                 <button class="wallet-filter-chip" data-wallet-filter="expense" role="tab">支出</button>
             </div>
+            <div class="wallet-detail-count" id="wallet-history-count"></div>
             <div class="wallet-history-list" id="wallet-history-list"></div>
-        </section>
-    </main>
+        </div>
+    </section>
 
     <div class="wallet-sheet-overlay" id="wallet-recharge-modal">
         <div class="wallet-sheet">

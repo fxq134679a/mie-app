@@ -660,11 +660,7 @@ function setupCustomizeApp() {
                 const presetId = 'font_' + Date.now();
                 const fontFamily = 'CustomFont_' + Date.now();
 
-                await dexieDB.customFonts.put({
-                    id: presetId,
-                    file: file,
-                    timestamp: Date.now()
-                });
+                await dexieDB.customFonts.put(await (window.MieFontStore ? MieFontStore.put(presetId, file) : { id: presetId, file: file, timestamp: Date.now() }));
 
                 const presetName = (file.name.replace(/\.[^.]+$/, '') || '').trim() || '自定义字体';
                 const presets = _getFontPresets();
@@ -673,7 +669,7 @@ function setupCustomizeApp() {
                 if (existIdx >= 0) {
                     // 同名覆盖：旧预设若是本地上传，顺带清掉旧字体文件
                     const old = presets[existIdx];
-                    if (old.isCustom && old.id) { try { await dexieDB.customFonts.delete(old.id); } catch (err) { /* 忽略 */ } }
+                    if (old.isCustom && old.id) { try { await dexieDB.customFonts.delete(old.id); if (window.MieFontStore) MieFontStore.remove(old.id); } catch (err) { /* 忽略 */ } }
                     presets[existIdx] = newPreset;
                 } else {
                     presets.push(newPreset);
@@ -797,11 +793,7 @@ function setupCustomizeApp() {
                 const presetId = 'font_' + Date.now();
                 const fontFamily = 'CustomFont_' + Date.now();
                 
-                await dexieDB.customFonts.put({
-                    id: presetId,
-                    file: file,
-                    timestamp: Date.now()
-                });
+                await dexieDB.customFonts.put(await (window.MieFontStore ? MieFontStore.put(presetId, file) : { id: presetId, file: file, timestamp: Date.now() }));
 
                 const presetName = file.name.substring(0, file.name.lastIndexOf('.'));
                 const newPreset = {
@@ -1355,7 +1347,7 @@ function renderCustomizeForm() {
     
     const iconOrder = [
         'chat-list-screen', 'instagram-screen', 'x-social-screen', 'api-settings-screen',
-        'world-book-screen', 'customize-screen', 'mailbox-screen', 'have-you-eaten-screen',
+        'world-book-screen', 'customize-screen', 'mailbox-screen', 'have-you-eaten-screen', 'douyin-screen',
         'night-mode-btn', 'forum-screen', 'console-screen', 'pomodoro-screen', 'storage-analysis-screen', 'widget-market-screen', 'reader-bookshelf-screen', 'vocab-book-screen', 'placeholder-app', 'calendar-screen',
         /* 补齐漏掉的 App（用户要求：屏幕上所有 App 都要能自定义图标） */
         'font-settings-screen', 'tutorial-screen', 'day-mode-btn', 'knowledge-screen',
@@ -1394,6 +1386,11 @@ function renderCustomizeForm() {
     const uiModeValue = db.uiMode || 'mie';
     const arrangeValue = db.homeArrange || 'grid';
     const arrangeOptions = [['grid','原生'],['drape','垂丝'],['blinds','横渡'],['lantern','灯串'],['paper','纸夹'],['stack','散摞']];
+
+    /* 点击特效（全局）：样式列表来自 click_effect.js */
+    const fxState = (window.ClickEffect && window.ClickEffect.state()) || { on: false, type: 'star', scale: 1 };
+    const fxList = (window.ClickEffect && window.ClickEffect.EFFECTS) || [{ id: 'star', name: '星光迸溅' }];
+    const fxName = (fxList.find(f => f.id === fxState.type) || fxList[0]).name;
 
     /* 模拟手机设置项：放在「个性化」分组、悬浮小手机下方 */
     const simPhoneItemsHTML = `
@@ -1479,6 +1476,44 @@ function renderCustomizeForm() {
         </div>
 
         <!-- 模拟手机（设置项移到「个性化」分组、悬浮小手机下方） -->
+
+        <!-- 点击特效：开关 + 样式下拉 + 大小，全 App 生效 -->
+        <div class="kkt-item">
+            <div class="kkt-item-content">
+                <div class="kkt-item-title">点击特效</div>
+            </div>
+            <label class="a-mode-switch">
+                <input type="checkbox" id="click-fx-switch" ${fxState.on ? 'checked' : ''}>
+                <span class="a-mode-switch-slider"></span>
+            </label>
+        </div>
+        <div class="island-cfg" id="click-fx-cfg" style="display:${fxState.on ? '' : 'none'};">
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">特效样式</span>
+                <div class="glass-select" id="click-fx-select">
+                    <button type="button" class="glass-select-trigger">
+                        <span class="glass-select-label">${fxName}</span>
+                        <span class="glass-select-arrow">▾</span>
+                    </button>
+                    <div class="glass-select-menu">
+                        ${fxList.map(f =>
+                            `<button type="button" data-fx="${f.id}" class="${fxState.type === f.id ? 'on' : ''}">${f.name}</button>`
+                        ).join('')}
+                    </div>
+                </div>
+            </div>
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">粒子大小</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <input type="range" id="click-fx-scale" min="0.6" max="2" step="0.1" value="${fxState.scale}" style="width:120px; accent-color:#000;">
+                    <span id="click-fx-scale-val" style="font-size:12px; color:#888; min-width:36px; text-align:right;">${Number(fxState.scale).toFixed(1)}x</span>
+                </div>
+            </div>
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">预览一下</span>
+                <button type="button" class="island-cfg-upload" id="click-fx-preview" style="border:none;">播放</button>
+            </div>
+        </div>
 
         <!-- 灵动岛开关（整行可点击展开/收起设置） -->
         <div class="kkt-item" id="island-toggle-row" style="cursor: pointer;" onclick="AIslandUI.toggleExpand()">
@@ -2143,6 +2178,38 @@ function renderCustomizeForm() {
             showToast(mode === 'grid' ? '已切回原生排法' : '已切换桌面排法');
         }
     });
+
+    // 点击特效：开关 / 样式下拉 / 大小滑杆（改动即时生效并落盘）
+    (function initClickFxUI() {
+        const sw = document.getElementById('click-fx-switch');
+        if (!sw || !window.ClickEffect) return;
+        const panel = document.getElementById('click-fx-cfg');
+        const scale = document.getElementById('click-fx-scale');
+        const scaleVal = document.getElementById('click-fx-scale-val');
+        const syncPanel = () => { if (panel) panel.style.display = sw.checked ? '' : 'none'; };
+        sw.addEventListener('change', () => {
+            window.ClickEffect.set({ on: sw.checked });
+            syncPanel();
+            if (sw.checked) window.ClickEffect.preview();
+        });
+        if (scale) {
+            scale.addEventListener('input', () => { if (scaleVal) scaleVal.textContent = Number(scale.value).toFixed(1) + 'x'; });
+            scale.addEventListener('change', () => {
+                window.ClickEffect.set({ scale: Number(scale.value) });
+                window.ClickEffect.preview();
+            });
+        }
+        initGlassSelect(document.getElementById('click-fx-select'), (btn) => {
+            const selEl = document.getElementById('click-fx-select');
+            selEl.querySelectorAll('.glass-select-menu button').forEach(b => b.classList.toggle('on', b === btn));
+            selEl.querySelector('.glass-select-label').textContent = btn.textContent;
+            window.ClickEffect.set({ type: btn.dataset.fx });
+            window.ClickEffect.preview();
+            if (!sw.checked) showToast('已选好样式，打开开关后生效');
+        });
+        const pv = document.getElementById('click-fx-preview');
+        if (pv) pv.addEventListener('click', () => window.ClickEffect.preview());
+    })();
 
     const globalCssTextarea = document.getElementById('global-beautification-css');
     if (globalCssTextarea) {

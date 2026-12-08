@@ -5,7 +5,7 @@ const groupSettingsHtml = `
                 <h1 class="title">群聊设置</h1>
             </div>
             <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;">
-                <button type="submit" form="group-settings-form" id="group-settings-save-btn" style="margin:0;padding:9px 22px;font-size:14px;font-weight:600;border-radius:999px;white-space:nowrap;background:#fff;color:#111;border:1.5px solid #e3e3e3;cursor:pointer;-webkit-tap-highlight-color:transparent;">保存</button>
+                <button type="submit" form="group-settings-form" id="group-settings-save-btn" class="lgb-glass-button"><canvas aria-hidden="true" data-glass-canvas style="position:absolute;z-index:-1;pointer-events:none;width:0;height:0"></canvas><span class="lgb-label">保存</span></button>
             </div>
         </header>
         <main class="content">

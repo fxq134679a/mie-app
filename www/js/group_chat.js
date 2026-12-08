@@ -1270,7 +1270,7 @@ function renderGroupMemberAvatarFrameList() {
     const countEl = document.getElementById('group-member-avatar-frame-count');
     if (countEl) {
         const map = group.memberAvatarFrames || {};
-        const n = group.members.filter(m => map[m.id] && map[m.id].src).length;
+        const n = group.members.filter(m => map[m.id] && (map[m.id].src || map[m.id].mediaId)).length;
         countEl.textContent = n ? `${n} 人已设置` : '0 人已设置';
     }
     const box = document.getElementById('group-member-avatar-frame-list');
@@ -1288,11 +1288,17 @@ function renderGroupMemberAvatarFrameList() {
         const avWrap = document.createElement('span');
         avWrap.className = 'avatar-frame-wrap';
         avWrap.style.cssText = 'width:26px;height:26px;flex:none;';
-        if (frame && frame.src) {
-            avWrap.style.setProperty('--frame-img', `url("${frame.src}")`);
+        if (frame && (frame.src || frame.mediaId)) {
             avWrap.style.setProperty('--frame-dx', (frame.dx || 0) + 'px');
             avWrap.style.setProperty('--frame-dy', (frame.dy || 0) + 'px');
             avWrap.style.setProperty('--frame-scale', (frame.scale || 100) / 100);
+            if (frame.src) {
+                avWrap.style.setProperty('--frame-img', `url("${frame.src}")`);
+            } else if (frame.mediaId && window.FrameMediaStore) {
+                FrameMediaStore.getUrl(frame.mediaId)
+                    .then(u => { avWrap.style.setProperty('--frame-img', `url("${u}")`); })
+                    .catch(() => { /* 素材缺失就不画框 */ });
+            }
         }
         const av = document.createElement('img');
         av.src = member.avatar || '';
@@ -1307,8 +1313,9 @@ function renderGroupMemberAvatarFrameList() {
         const right = document.createElement('div');
         right.style.cssText = 'display:flex;align-items:center;gap:4px;flex:none;';
         const st = document.createElement('span');
-        st.style.cssText = `font-size:12px;color:${frame && frame.src ? 'var(--primary-color)' : '#999'};`;
-        st.textContent = frame && frame.src ? '已设置' : '默认';
+        const hasFrame = frame && (frame.src || frame.mediaId);
+        st.style.cssText = `font-size:12px;color:${hasFrame ? 'var(--primary-color)' : '#999'};`;
+        st.textContent = hasFrame ? '已设置' : '默认';
         right.appendChild(st);
         const ar = document.createElement('span');
         ar.className = 'kkt-arrow';
@@ -1330,8 +1337,8 @@ function openMemberAvatarFramePicker(member) {
 
     const cur = (group.memberAvatarFrames || {})[member.id] || null;
     const pending = cur
-        ? { src: cur.src || null, dx: cur.dx || 0, dy: cur.dy || 0, scale: cur.scale || 100, hole: cur.hole || 0 }
-        : { src: null, dx: 0, dy: 0, scale: 100, hole: 0 };
+        ? { src: cur.src || null, mediaId: cur.mediaId || null, libId: null, dx: cur.dx || 0, dy: cur.dy || 0, scale: cur.scale || 100, hole: cur.hole || 0 }
+        : { src: null, mediaId: null, libId: null, dx: 0, dy: 0, scale: 100, hole: 0 };
 
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay visible';
@@ -1372,14 +1379,17 @@ function openMemberAvatarFramePicker(member) {
     const loadMafLib = () => { try { return JSON.parse(localStorage.getItem('uwu_avatar_frames_lib') || '[]'); } catch (e) { return []; } };
     const saveMafLib = (lib) => { try { localStorage.setItem('uwu_avatar_frames_lib', JSON.stringify(lib)); } catch (e) { if (typeof showToast === 'function') showToast('头像库存储空间不足'); } };
 
-    const applyMafPreview = () => {
+    const applyMafPreview = async () => {
         const box = overlay.querySelector('#maf-preview-box');
-        box.style.setProperty('--frame-img', pending.src ? `url("${pending.src}")` : 'none');
+        let u = null;
+        if (pending.src) u = pending.src;
+        else if (pending.mediaId && window.FrameMediaStore) { try { u = await FrameMediaStore.getUrl(pending.mediaId); } catch (e) { /* 素材缺失 */ } }
+        box.style.setProperty('--frame-img', u ? `url("${u}")` : 'none');
         box.style.setProperty('--frame-dx', pending.dx + 'px');
         box.style.setProperty('--frame-dy', pending.dy + 'px');
         box.style.setProperty('--frame-scale', (pending.scale || 100) / 100);
         const sl = overlay.querySelector('#maf-save-lib-btn');
-        if (sl) sl.style.display = pending.src ? '' : 'none';
+        if (sl) sl.style.display = (pending.src || pending.mediaId) ? '' : 'none';
     };
 
     const syncMafSliders = () => {
@@ -1391,28 +1401,34 @@ function openMemberAvatarFramePicker(member) {
         overlay.querySelector('#maf-scale-val').textContent = pending.scale + '%';
     };
 
-    const renderMafLib = () => {
+    const renderMafLib = async () => {
         const grid = overlay.querySelector('#maf-lib-grid');
         const empty = overlay.querySelector('#maf-lib-empty');
         const lib = loadMafLib();
         empty.style.display = lib.length ? 'none' : 'block';
         grid.innerHTML = '';
-        lib.forEach(item => {
+        for (const item of lib) {
             const cell = document.createElement('div');
-            cell.className = 'afm-lib-cell' + (pending.src === item.src ? ' selected' : '');
+            cell.className = 'afm-lib-cell' + (pending.libId === item.id || pending.mediaId === item.id ? ' selected' : '');
             const img = document.createElement('img');
-            img.src = item.src;
+            if (item.src) {
+                img.src = item.src;   // 旧数据未迁移
+            } else if (window.FrameMediaStore) {
+                try { img.src = await FrameMediaStore.getUrl(item.id); } catch (e) { continue; }
+            } else { continue; }
             cell.appendChild(img);
             cell.addEventListener('click', async () => {
-                pending.src = item.src;
+                pending.libId = item.id;
+                pending.mediaId = item.id;   // 直接引用库条目，保存时再复制独立副本
+                pending.src = null;
                 pending.dx = 0; pending.dy = 0; pending.scale = 100;
-                pending.hole = item.hole !== undefined ? item.hole : (typeof measureFrameHole === 'function' ? await measureFrameHole(item.src) : 0);
+                pending.hole = item.hole !== undefined ? item.hole : (typeof measureFrameHole === 'function' && window.FrameMediaStore ? await measureFrameHole(await FrameMediaStore.getUrl(item.id)) : 0);
                 syncMafSliders();
                 applyMafPreview();
                 renderMafLib();
             });
             grid.appendChild(cell);
-        });
+        }
     };
 
     ['dx', 'dy', 'scale'].forEach(axis => {
@@ -1444,17 +1460,24 @@ function openMemberAvatarFramePicker(member) {
         }
     });
 
-    overlay.querySelector('#maf-save-lib-btn').addEventListener('click', () => {
-        if (!pending.src) return;
-        const lib = loadMafLib();
-        lib.push({ id: 'afl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), src: pending.src, hole: pending.hole || 0 });
-        saveMafLib(lib);
-        renderMafLib();
-        if (typeof showToast === 'function') showToast('已存入头像库');
+    overlay.querySelector('#maf-save-lib-btn').addEventListener('click', async () => {
+        if (!pending.src && !pending.mediaId) return;
+        try {
+            const id = 'afl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+            const data = pending.src ? await FrameMediaStore.toBlob(pending.src) : await FrameMediaStore.getBlob(pending.mediaId);
+            await FrameMediaStore.put(id, data);
+            const lib = loadMafLib();
+            lib.push({ id, hole: pending.hole || 0 });
+            saveMafLib(lib);
+            renderMafLib();
+            if (typeof showToast === 'function') showToast('已存入头像库');
+        } catch (err) {
+            if (typeof showToast === 'function') showToast('存入头像库失败');
+        }
     });
 
     overlay.querySelector('#maf-remove-btn').addEventListener('click', () => {
-        pending.src = null; pending.dx = 0; pending.dy = 0; pending.scale = 100; pending.hole = 0;
+        pending.src = null; pending.mediaId = null; pending.libId = null; pending.dx = 0; pending.dy = 0; pending.scale = 100; pending.hole = 0;
         applyMafPreview();
         renderMafLib();
     });
@@ -1466,7 +1489,19 @@ function openMemberAvatarFramePicker(member) {
         const g2 = (db.groups || []).find(g => g.id === currentChatId);
         if (!g2) { overlay.remove(); return; }
         if (!g2.memberAvatarFrames || typeof g2.memberAvatarFrames !== 'object') g2.memberAvatarFrames = {};
-        if (pending.src) g2.memberAvatarFrames[member.id] = { src: pending.src, dx: pending.dx, dy: pending.dy, scale: pending.scale, hole: pending.hole };
+        let frameRec = null;
+        if (pending.src || pending.mediaId) {
+            // 保存时复制一份独立副本到 IDB：之后删除库条目不影响已应用的框
+            try {
+                const ownId = 'afm_own_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                const data = pending.src ? await FrameMediaStore.toBlob(pending.src) : await FrameMediaStore.getBlob(pending.mediaId);
+                await FrameMediaStore.put(ownId, data);
+                frameRec = { mediaId: ownId, dx: pending.dx, dy: pending.dy, scale: pending.scale, hole: pending.hole };
+            } catch (err) {
+                if (pending.src) frameRec = { src: pending.src, dx: pending.dx, dy: pending.dy, scale: pending.scale, hole: pending.hole }; // IDB 不可用兜底旧格式
+            }
+        }
+        if (frameRec) g2.memberAvatarFrames[member.id] = frameRec;
         else delete g2.memberAvatarFrames[member.id];
         if (typeof saveData === 'function') { try { await saveData(); } catch (err) { /* ignore */ } }
         overlay.remove();
@@ -1474,7 +1509,7 @@ function openMemberAvatarFramePicker(member) {
         if (typeof renderMessages === 'function' && typeof currentChatType !== 'undefined' && currentChatType === 'group' && currentChatId === g2.id) {
             try { renderMessages(false, true); } catch (err) { /* ignore */ }
         }
-        if (typeof showToast === 'function') showToast(pending.src ? '头像框已保存' : '已清除头像框');
+        if (typeof showToast === 'function') showToast(frameRec ? '头像框已保存' : '已清除头像框');
     });
 
     applyMafPreview();

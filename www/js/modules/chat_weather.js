@@ -18,32 +18,39 @@
         on: false,
         source: 'emotion',          // emotion | real
         side: 'me',                 // me | char
-        myCity: '',
+        myCity: '',                 // 市名（取天气用）
+        myCityObj: null,            // {p,c,d} 省市区完整选择
         look: 'none',               // none | a | b | c
         bg: '',                     // 自己上传的背景照片（dataURL）
         intensity: 60,
         layers: { fx: true, sky: false, caustic: false, glass: false },
         calmLook: 'calm',
         calmTint: 'none',
-        emotions: null
+        emotions: null,
+        tempOn: false,              // 真实天气按气温分档选效果（关=沿用按天气类型）
+        tempBands: null,            // [{max, look}]，上限为 null 表示「以上」
+        customPresets: [],          // 自定义气象预设
+        customId: ''                // 当前选中的自定义预设 id
     };
 
     // 天气档：两套仓库能画的样子全列进来，情绪表按档挑
     const LOOK_OPTS = [
-        ['calm', '放晴', { mood: 'clear', fx: null, sky: 'clear' }],
-        ['sunrain', '太阳雨', { mood: 'rain', fx: 'rain-streak', sky: 'clear' }],
-        ['rain', '落雨', { mood: 'rain', fx: 'rain-streak', sky: 'cloudy' }],
-        ['drizzle', '细雨', { mood: 'rain', fx: 'soft-fog', sky: 'cloudy' }],
-        ['storm', '雷暴', { mood: 'storm', fx: null, sky: 'storm' }],
-        ['hail', '冰雹', { mood: 'hail', fx: 'rain-streak', sky: 'storm' }],
-        ['snow', '落雪', { mood: 'snow', fx: 'soft-snow', sky: 'cloudy' }],
-        ['sleet', '雨夹雪', { mood: 'snow', fx: 'slant-snow', sky: 'cloudy' }],
-        ['fog', '起雾', { mood: 'clear', fx: 'soft-fog', sky: 'fog' }],
-        ['overcast', '阴天', { mood: 'clear', fx: null, sky: 'cloudy' }],
-        ['rainbow', '彩虹', { mood: 'rainbow', fx: null, sky: 'rainbow' }],
-        ['night', '夜里', { mood: 'clear', fx: null, sky: 'none' }]
+        ['calm', '放晴', { mood: 'clear', fx: null, sky: 'clear' }, 'gold'],
+        ['sunrain', '太阳雨', { mood: 'rain', fx: 'rain-streak', sky: 'clear' }, 'pink'],
+        ['rain', '落雨', { mood: 'rain', fx: 'rain-streak', sky: 'cloudy' }, 'grey'],
+        ['drizzle', '细雨', { mood: 'rain', fx: 'soft-fog', sky: 'cloudy' }, 'cool'],
+        ['storm', '雷暴', { mood: 'storm', fx: null, sky: 'storm' }, 'night'],
+        ['hail', '冰雹', { mood: 'hail', fx: 'rain-streak', sky: 'storm' }, 'cool'],
+        ['snow', '落雪', { mood: 'snow', fx: 'soft-snow', sky: 'cloudy' }, 'night'],
+        ['sleet', '雨夹雪', { mood: 'snow', fx: 'slant-snow', sky: 'cloudy' }, 'cool'],
+        ['fog', '起雾', { mood: 'clear', fx: 'soft-fog', sky: 'fog' }, 'grey'],
+        ['overcast', '阴天', { mood: 'clear', fx: null, sky: 'cloudy' }, 'grey'],
+        ['rainbow', '彩虹', { mood: 'rainbow', fx: null, sky: 'rainbow' }, 'pink'],
+        ['night', '夜里', { mood: 'clear', fx: null, sky: 'none' }, 'night']
     ];
     const LOOK = Object.fromEntries(LOOK_OPTS.map(l => [l[0], l[2]]));
+    // 每档天气自带配色：情绪只选天气档，颜色自动跟档走
+    const LOOK_TINT = Object.fromEntries(LOOK_OPTS.map(l => [l[0], l[3]]));
 
     // 配色只加在背景层上，粒子保持原色，免得整屏每帧做滤镜
     const TINT_OPTS = [
@@ -79,6 +86,56 @@
         { key: 'fear', name: '恐惧', halflife: 12, desc: '怕失去、被吓到、听到坏消息', look: 'sleet', tint: 'night' }
     ];
 
+    // 真实天气的气温分档：默认五档，用户可在设置面板改上限和效果
+    const DEFAULT_TEMP_BANDS = [
+        { max: -2, look: 'sleet' },
+        { max: 5, look: 'snow' },
+        { max: 12, look: 'drizzle' },
+        { max: 22, look: 'rain' },
+        { max: null, look: 'calm' }
+    ];
+
+    function tempBands() {
+        const p = prefs();
+        if (!Array.isArray(p.tempBands) || p.tempBands.length !== DEFAULT_TEMP_BANDS.length) {
+            p.tempBands = DEFAULT_TEMP_BANDS.map(b => Object.assign({}, b));
+        }
+        return p.tempBands;
+    }
+
+    // ── 自定义气象预设 ──
+    function customPresets() {
+        const p = prefs();
+        if (!Array.isArray(p.customPresets)) p.customPresets = [];
+        p.customPresets = p.customPresets.filter(x => x && x.id);
+        return p.customPresets;
+    }
+
+    function customPreset() {
+        const p = prefs();
+        const list = customPresets();
+        if (!list.length) return null;
+        return list.find(x => x.id === p.customId) || list[0];
+    }
+
+    function normPreset(raw) {
+        const src = raw || {};
+        const kind = LOOK[src.kind] ? src.kind : 'calm';
+        const sceneOk = src.scene === 'none' || !!LOOK_SRC[src.scene];
+        const tintOk = src.tint === 'none' || !!TINT[src.tint];
+        const layers = Object.assign({}, DEFAULTS.layers, src.layers && typeof src.layers === 'object' ? src.layers : {});
+        ['fx', 'sky', 'caustic', 'glass'].forEach(k => { layers[k] = !!layers[k]; });
+        return {
+            id: String(src.id || ('w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6))),
+            name: String(src.name || '自定义气象').trim().slice(0, 24) || '自定义气象',
+            kind: kind,
+            tint: tintOk ? src.tint : (LOOK_TINT[kind] || 'none'),
+            scene: sceneOk ? src.scene : 'none',
+            intensity: Math.max(10, Math.min(100, Number(src.intensity) || 60)),
+            layers: layers
+        };
+    }
+
     const CALM_FLOOR = 20;   // 数值低于这档就按平静算
 
     function emotions() {
@@ -92,7 +149,7 @@
             if (typeof e.desc !== 'string') e.desc = '';
             if (!(Number(e.halflife) > 0)) e.halflife = 24;
             if (!LOOK[e.look]) e.look = 'calm';
-            if (!TINT[e.tint]) e.tint = 'none';
+            e.tint = LOOK_TINT[e.look] || 'none';   // 配色跟随天气档，不再手动选
         });
         p.emotions = out;
         return out;
@@ -143,10 +200,26 @@
     }
 
     const isAMode = () => document.body.classList.contains('a-mode');
-    // 聊天界面没顶在前面时（设置页、其他界面把 #a-app 收走了），连量矩形都不用做
+    const isCMode = () => document.body.classList.contains('c-mode');
+    const isPhoneMode = () => !isAMode() && !isCMode();
+    const isAppMode = () => isAMode() || isCMode() || isPhoneMode();
+    // 聊天界面没顶在前面时（设置页、其他界面把外壳收走了），连量矩形都不用做
     const appShown = () => {
-        const a = document.getElementById('a-app');
-        return !!(a && a.classList.contains('on'));
+        if (isAMode()) {
+            const a = document.getElementById('a-app');
+            return !!(a && a.classList.contains('on'));
+        }
+        if (isCMode()) {
+            const a = document.getElementById('c-app');
+            const cv = document.getElementById('c-cv');   // 微信风主页和聊天页共用外壳，只有聊天页带 on
+            return !!(a && a.classList.contains('on') && !a.classList.contains('borrow') &&
+                cv && cv.classList.contains('on'));
+        }
+        if (isPhoneMode()) {
+            const scr = document.getElementById('chat-room-screen');
+            return !!(scr && scr.classList.contains('active'));
+        }
+        return false;
     };
 
     // ── 图层挂载 ──
@@ -162,6 +235,12 @@
 #a-weather-look{z-index:0;}
 #a-weather{z-index:1410;}
 body.aw-look #a-app{background:transparent;}
+body.aw-look #c-app{background:transparent;}
+body.aw-look .phone-screen{background:transparent;}
+.aw-band-max{width:54px;border:none;background:transparent;font:inherit;color:inherit;text-align:right;padding:0;}
+.aw-band-max:focus{outline:none;}
+#aw-temp-bands .kkt-item-control select{max-width:88px;border:none;background:transparent;font:inherit;font-size:12px;color:inherit;}
+#aw-temp-bands .kkt-item-control select:focus{outline:none;}
 .aw-emo .kkt-item-label{display:flex;gap:8px;align-items:center;flex:1;min-width:0;}
 .aw-emo .aw-emo-name{width:60px;flex:none;border:none;background:transparent;font:inherit;color:inherit;text-align:left;padding:0;}
 .aw-emo .aw-emo-desc{flex:1;min-width:0;border:none;background:transparent;font:inherit;color:inherit;opacity:.5;text-align:left;padding:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -169,22 +248,78 @@ body.aw-look #a-app{background:transparent;}
 .aw-emo-del{border:none;background:transparent;color:inherit;opacity:.45;font-size:14px;cursor:pointer;padding:0 2px;}
 .aw-emo-btn,.aw-bg-btn{border:none;background:transparent;color:inherit;font-size:12px;cursor:pointer;padding:0 4px;opacity:.7;}
 #aw-bg-thumb{width:26px;height:26px;border-radius:6px;object-fit:cover;display:none;}
+/* 气象+情绪 独立大区块：与其他卡片保持间距 */
+#a-weather-section{margin-top:15px;margin-bottom:16px;}
+/* A 模式下 kkt-group 的 margin-bottom 被清零，天气 section 需要自己撑开 */
+body.a-mode #chat-settings-screen #a-weather-section{margin-bottom:12px;}
+/* C / Phone 模式下确保不被 margin 合并吃掉 */
+#setting-tab-style > #a-weather-section{margin-bottom:16px;}
+/* 气象头行可点展开 */
 .a-weather-group.folded .aw-body{display:none;}
 .a-weather-group.folded #aw-head{border-bottom:none;}
 .a-weather-group #aw-head{cursor:pointer;}
 .a-weather-group #aw-head .kkt-arrow{display:inline-block;transition:transform .18s;}
 .a-weather-group:not(.folded) #aw-head .kkt-arrow{transform:rotate(90deg);}
-#a-weather-emo-group.folded .aw-emo{display:none;}
+/* 情绪：默认只露一行标题，点了才展开；新增按钮在展开区顶部 */
+.a-weather-group #aw-emo-head{cursor:pointer;}
+.a-weather-group #aw-emo-head .kkt-arrow{display:inline-block;transition:transform .18s;}
+.a-weather-group:not(.emo-folded) #aw-emo-head .kkt-arrow{transform:rotate(90deg);}
+.a-weather-group.emo-folded .aw-emo-body{display:none;}
 body.aw-look #a-app .a-gu,body.aw-look #a-app .a-nb-me{color:#f4f4f2;}
 body.aw-look #a-app .a-who,body.aw-look #a-app .a-time,body.aw-look #a-app .a-sys{color:rgba(244,244,242,.62);}
 body.aw-look #a-app .a-bubble{color:#2b2a27;}
+/* 高级区：默认收起 */
+#aw-advanced-head{cursor:pointer;}
+#aw-advanced-head .kkt-arrow{display:inline-block;transition:transform .18s;opacity:.5;}
+#aw-advanced-head.open .kkt-arrow{transform:rotate(90deg);}
+.aw-advanced.folded{display:none;}
+/* 城市按钮 */
+.aw-city-btn{border:none;background:transparent;color:inherit;font:inherit;font-size:13px;opacity:.75;cursor:pointer;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;}
+/* 省市区选择弹层 */
+.aw-city-mask{position:fixed;inset:0;z-index:3000;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.4);}
+.aw-city-panel{width:100%;max-width:420px;background:#fff;color:#222;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2);}
+.aw-city-title{font-size:15px;font-weight:600;text-align:center;margin-bottom:14px;}
+.aw-city-sels{display:flex;gap:8px;}
+.aw-city-sels select{flex:1;min-width:0;height:38px;border:1px solid #ddd;border-radius:9px;background:#f7f7f7;color:#222;font-size:14px;padding:0 6px;}
+.aw-city-btns{display:flex;gap:10px;margin-top:16px;}
+.aw-city-btns button{flex:1;height:40px;border:none;border-radius:10px;font-size:15px;cursor:pointer;}
+#aw-p-cancel{background:#eee;color:#333;}
+#aw-p-ok{background:#07c160;color:#fff;}
+/* 自定义气象：预设行 + 新建弹窗 */
+.aw-preset-add{border:none;background:transparent;color:inherit;font:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 4px;margin-left:2px;opacity:.7;}
+.aw-preset-add:active{opacity:1;}
+#aw-custom-sel{max-width:120px;}
+/* 自定义气象弹窗：iOS 液态玻璃（白底黑字，任何模式统一，无彩色） */
+.aw-preset-mask{position:fixed;inset:0;z-index:3001;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.28);padding:20px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+.aw-preset-panel{width:100%;max-width:360px;max-height:82vh;overflow:auto;background:rgba(255,255,255,.85);color:#1d1d1f;border:1px solid rgba(255,255,255,.9);border-radius:28px;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 16.5px 36px rgba(0,0,0,.08),0 26.4px 55.9px rgba(0,0,0,.08);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);}
+.aw-preset-title{font-size:16px;font-weight:600;text-align:center;margin-bottom:14px;color:#1d1d1f;}
+.aw-pp-field{display:flex;align-items:center;gap:12px;margin-bottom:11px;font-size:14px;}
+.aw-pp-field>span{flex:none;width:64px;color:#1d1d1f;}
+.aw-pp-field input[type=text],.aw-pp-field select{flex:1;min-width:0;height:38px;border:1px solid rgba(0,0,0,.1);border-radius:12px;background:rgba(255,255,255,.7);color:#1d1d1f;font-size:14px;padding:0 10px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 1px 2px rgba(0,0,0,.04);}
+.aw-pp-field input[type=range]{flex:1;min-width:0;}
+.aw-pp-sub{font-size:12px;color:#1d1d1f;opacity:.5;margin:14px 0 8px;}
+.aw-pp-layers{display:flex;flex-wrap:wrap;gap:9px 16px;margin-bottom:14px;font-size:14px;color:#1d1d1f;}
+.aw-pp-layers label{display:flex;align-items:center;gap:6px;}
+.aw-pp-layers input[type=checkbox]{accent-color:#1d1d1f;width:17px;height:17px;margin:0;cursor:pointer;}
+.aw-pp-btns{display:flex;gap:10px;margin-top:6px;}
+.aw-pp-btns button{flex:1;height:42px;border:1px solid rgba(255,255,255,.9);border-radius:14px;font-size:15px;font-weight:500;cursor:pointer;background:rgba(255,255,255,.7);color:#1d1d1f;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 1px 3px rgba(0,0,0,.06),inset 0 1px 0 #fff;}
+.aw-pp-btns button:active{transform:scale(.97);background:rgba(255,255,255,.55);}
+#aw-pp-cancel{background:rgba(255,255,255,.7);color:#1d1d1f;}
+#aw-pp-ok{background:rgba(255,255,255,.85);color:#1d1d1f;font-weight:600;}
+.aw-pp-tip{font-size:11px;color:#1d1d1f;opacity:.4;text-align:center;margin-top:10px;}
 `;
         document.head.appendChild(s);
     }
 
-    // 图层挂在 A 外壳里面：设置页/其他界面顶掉 #a-app 时，天气跟着一起不见，不会盖住面板
+    // 图层挂在当前模式的外壳里面：设置页/其他界面顶掉外壳时，天气跟着一起不见，不会盖住面板
     function hostParent() {
-        return document.getElementById('a-app') || document.body;
+        const a = document.getElementById('a-app');
+        if (a) return a;
+        const c = document.getElementById('c-app');
+        if (c) return c;
+        const p = document.querySelector('.phone-screen');
+        if (p) return p;
+        return document.body;
     }
 
     function place(id, beforeBg) {
@@ -312,10 +447,11 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         } catch (e) { /* 跨域时跳过 */ }
     }
 
-    function lookFrame() {
+    function lookFrame(key) {
         const f = document.getElementById('a-weather-look');
         if (!f) return null;
-        const src = LOOK_SRC[prefs().look];
+        const k = key != null ? key : prefs().look;
+        const src = LOOK_SRC[k];
         if (!src) { f.style.display = 'none'; f.__awBg = null; f.src = 'about:blank'; return null; }
         if (!f.dataset.loaded || f.dataset.loaded !== src) {
             f.dataset.loaded = src;
@@ -351,7 +487,10 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
 
     // ── 气泡矩形桥：雨点砸到气泡上溅开、雪在气泡顶堆起来（推法照 corvus demo/chat.html）──
     // 只量有底色的东西：我的气泡、语音条、图片、输入框、正在输入；纯文字回复没有面儿，堆雪会飘在空中。
-    const BUB_SEL = '#a-app .a-bubble, #a-app .a-voice, #a-app .a-imgs img, #a-app .a-composer, #a-app .a-typing';
+    const BUB_SEL = '#a-app .a-bubble, #a-app .a-voice, #a-app .a-imgs img, #a-app .a-composer, #a-app .a-typing, ' +
+                    '#c-app .c-bub, #c-app .c-row.me .c-body, #c-app .c-foot, ' +
+                    '#chat-room-screen .message-bubble, #chat-room-screen .voice-bubble, ' +
+                    '#chat-room-screen .chat-input-wrapper, #chat-room-screen .typing-indicator';
     let bubTimer = null;
     let bubLast = '';
 
@@ -369,7 +508,8 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
 
     function pushBubbles() {
         const p = prefs();
-        if (!isAMode() || !appShown() || !p.on || !p.layers.fx || !ready.fx) return;
+        const layers = (lastPlan && lastPlan.layers) || p.layers;
+        if (!isAppMode() || !appShown() || !p.on || !layers.fx || !ready.fx) return;
         const list = bubbleList();
         const json = JSON.stringify(list);
         if (json === bubLast) return;   // 位置没动就不推
@@ -402,18 +542,27 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         if (!plan) return;
         lastPlan = plan;
         const p = prefs();
+        // 只有角色聊天页顶在前面时才出画面：设置页、聊天列表、主页等其他界面一律不显示
+        const shown = appShown();
         const box = document.getElementById('a-weather');
-        if (box) box.style.display = p.on ? 'block' : 'none';
+        if (box) box.style.display = (shown && p.on) ? 'block' : 'none';
 
-        const showLook = !!(p.on && p.look !== 'none' && plan.mood);
+        // 自定义预设可以自带背景页和图层，缺省时沿用全局设置
+        const planLook = plan.look != null ? plan.look : p.look;
+        const planLayers = plan.layers || p.layers;
+        const planIntensity = plan.intensity == null ? p.intensity : plan.intensity;
+        const showLook = !!(shown && p.on && planLook !== 'none' && plan.mood);
         document.body.classList.toggle('aw-look', showLook);
-        const lf = showLook ? lookFrame() : null;
+        const lf = showLook ? lookFrame(planLook) : null;
         const lookBox = document.getElementById('a-weather-look');
         if (!showLook && lookBox) lookBox.style.display = 'none';
         if (lf) lf.style.filter = TINT[plan.tint] || 'none';
 
         Object.keys(LAYER_SRC).forEach(key => {
-            const on = !!p.on && !!p.layers[key];
+            // 平静/阴天/雷暴/彩虹这些档没有粒子（fx 为 null），天空层就是它们的画面本体；
+            // 用户没开天空层时自动兜底点亮，不然开完气象、没触发情绪前页面一点反应都没有
+            const forceSky = key === 'sky' && !plan.fx;
+            const on = !!(shown && p.on && (!!planLayers[key] || forceSky));
             const f = on ? layerFrame(key) : frames[key];
             if (f) f.style.display = on ? 'block' : 'none';
             if (!on) { if (ready[key]) send(key, 'setPaused', true); return; }
@@ -446,7 +595,7 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
             try {
                 if (typeof lf.contentWindow.setWeather === 'function') lf.contentWindow.setWeather(plan.mood);
             } catch (e) { /* 同源被限制时留给图层自己 */ }
-            setLookIntensity(lf, p.intensity);
+            setLookIntensity(lf, planIntensity);
             pushLookBg(lf);
         }
     }
@@ -454,7 +603,8 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
     // ── 该画哪一档：第 3、4 步接进来 ──
     function emotionPlan(chat) {
         const p = prefs();
-        const calm = { look: p.calmLook || 'calm', tint: p.calmTint || 'none', value: 0, name: '' };
+        const calmLook = p.calmLook || 'calm';
+        const calm = { look: calmLook, tint: LOOK_TINT[calmLook] || 'none', value: 0, name: '' };
         if (!chat || !window.ChatBlackbox || !ChatBlackbox.enabled(chat)) return calm;
         let st = null;
         try { st = ChatBlackbox.stateFor(chat); } catch (e) { return calm; }
@@ -470,12 +620,28 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         return { look: best.e.look, tint: best.e.tint, value: best.value, name: best.e.name };
     }
 
+    function customPlan() {
+        const p = prefs();
+        const preset = customPreset();
+        if (!preset) return { mood: null, fx: null, sky: 'none' };
+        const L = LOOK[preset.kind] || LOOK.calm;
+        return {
+            mood: L.mood, fx: L.fx, sky: L.sky,
+            tint: preset.tint || LOOK_TINT[preset.kind] || 'none',
+            fxCount: Math.round(Number(preset.intensity) || p.intensity),
+            fxSpeed: 1, splash: true, accumulate: true,
+            look: preset.scene, layers: preset.layers, intensity: preset.intensity,
+            emotion: '', weather: preset.name || ''
+        };
+    }
+
     function planFor() {
         const p = prefs();
         const w = chatWeather(currentChat());
         const on = w && w.on != null ? w.on : p.on;
         if (!on) return { mood: null, fx: null, sky: 'none' };
         if (p.source === 'real') return realPlan();
+        if (p.source === 'custom') return customPlan();
         const em = emotionPlan(currentChat());
         const L = LOOK[em.look] || LOOK.calm;
         const dens = em.value ? 0.4 + 0.6 * Math.min(1, em.value / 100) : 1;
@@ -487,13 +653,100 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         };
     }
 
-    // ── 真实天气：wttr.in 读数 → 12 档里的哪一档（取数走 corvus 自带的 weather.js，不改它）──
+    // ── 真实天气：Open-Meteo（geocoding 拿经纬度 → forecast 读数）→ 12 档里的哪一档 ──
+    // 数据源从 wttr.in 换掉：wttr.in 是境外服务，WKWebView file:// 下时好时坏；
+    // Open-Meteo 免费、无需 key、支持跨域，中文城市名也能查。
     const REAL_LOOK = { clear: 'calm', cloudy: 'overcast', fog: 'fog', storm: 'storm', rain: 'rain', snow: 'snow' };
     const REAL_CACHE_KEY = 'mieWeatherReal';
     const REAL_TTL = 30 * 60 * 1000;
+    const GEO_TTL = 30 * 24 * 60 * 60 * 1000;   // 经纬度缓存 30 天，城市坐标基本不变
     let real = null;      // { city, reading, at, failed }
     let realBusy = false;
     let realTimer = null;
+
+    // WMO weather code → 六种状态（和 Open-Meteo 官方文档一致）
+    function wmoKind(code) {
+        const c = Number(code);
+        if (c === 0 || c === 1) return 'clear';
+        if (c === 2 || c === 3) return 'cloudy';
+        if (c === 45 || c === 48) return 'fog';
+        if (c >= 51 && c <= 57) return 'rain';   // 毛毛雨 / 冻毛毛雨
+        if (c >= 61 && c <= 67) return 'rain';   // 雨 / 冻雨
+        if (c >= 71 && c <= 77) return 'snow';   // 雪
+        if (c >= 80 && c <= 82) return 'rain';   // 阵雨
+        if (c === 85 || c === 86) return 'snow'; // 阵雪
+        if (c >= 95) return 'storm';             // 雷暴（含冰雹）
+        return 'cloudy';
+    }
+    const WMO_LABEL = {
+        0: '晴', 1: '大部晴朗', 2: '多云', 3: '阴', 45: '雾', 48: '冻雾',
+        51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '冻毛毛雨', 57: '冻毛毛雨',
+        61: '小雨', 63: '中雨', 65: '大雨', 66: '冻雨', 67: '冻雨',
+        71: '小雪', 73: '中雪', 75: '大雪', 77: '雪粒',
+        80: '阵雨', 81: '阵雨', 82: '强阵雨', 85: '阵雪', 86: '强阵雪',
+        95: '雷雨', 96: '雷雨伴冰雹', 99: '雷雨伴冰雹'
+    };
+
+    function fetchJson(url, timeout) {
+        const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ac ? setTimeout(() => ac.abort(), timeout || 12000) : 0;
+        return fetch(url, { signal: ac ? ac.signal : undefined })
+            .then(r => r.ok ? r.json() : null)
+            .catch(() => null)
+            .finally(() => { if (timer) clearTimeout(timer); });
+    }
+
+    // 城市名 → 经纬度：优先用缓存，省名用来消歧（同名城市很多）
+    function geocode(city, province) {
+        const key = 'mieWeatherGeo';
+        let cache = {};
+        try { cache = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { cache = {}; }
+        const ck = (province || '') + '|' + city;
+        const hit = cache[ck];
+        if (hit && Date.now() - (hit.at || 0) < GEO_TTL) return Promise.resolve(hit);
+
+        const url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) +
+            '&count=8&language=zh&format=json';
+        return fetchJson(url).then(j => {
+            const list = (j && j.results) || [];
+            // 优先挑 country=中国、且 admin1（省）能匹配上的
+            let best = list.find(x => x.country_code === 'CN' && province && (x.admin1 || '').indexOf(province.slice(0, 2)) >= 0)
+                || list.find(x => x.country_code === 'CN');
+            if (!best) return null;
+            const out = { lat: best.latitude, lon: best.longitude, at: Date.now() };
+            cache[ck] = out;
+            try { localStorage.setItem(key, JSON.stringify(cache)); } catch (e) { /* 存不下就算了 */ }
+            return out;
+        });
+    }
+
+    // 真正的取数：geocode → forecast → 读数
+    function fetchReal(city, province) {
+        return geocode(city, province).then(g => {
+            if (!g) return null;
+            const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + g.lat + '&longitude=' + g.lon +
+                '&current=temperature_2m,weather_code,precipitation&timezone=Asia%2FShanghai';
+            return fetchJson(url).then(j => {
+                const cur = j && j.current;
+                if (!cur) return null;
+                const code = Number(cur.weather_code);
+                const precip = Number(cur.precipitation) || 0;
+                const kind = wmoKind(code);
+                return {
+                    kind: kind,
+                    label: WMO_LABEL[code] || fallbackLabel(kind),
+                    temp: Math.round(Number(cur.temperature_2m) || 0),
+                    precip: precip,
+                    level: precip >= 4 ? 3 : precip >= 0.5 ? 2 : 1,
+                    text: WMO_LABEL[code] || fallbackLabel(kind)
+                };
+            });
+        });
+    }
+
+    function fallbackLabel(kind) {
+        return { clear: '晴', cloudy: '多云', rain: '雨', snow: '雪', storm: '雷雨', fog: '雾' }[kind] || '天气';
+    }
 
     function loadRealCache() {
         try {
@@ -507,14 +760,29 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         try { localStorage.setItem(REAL_CACHE_KEY, JSON.stringify({ city: real.city, reading: real.reading, at: real.at })); } catch (e) { /* 存不下就算了 */ }
     }
 
-    function realCity() {
+    function realCityInfo() {
         const p = prefs();
-        return String(p.side === 'char' ? (chatWeather(currentChat()).city || '') : (p.myCity || '')).trim();
+        if (p.side === 'char') {
+            const w = chatWeather(currentChat());
+            return { city: String(w.city || '').trim(), province: String((w.cityObj && w.cityObj.p) || '').trim() };
+        }
+        return { city: String(p.myCity || '').trim(), province: String((p.myCityObj && p.myCityObj.p) || '').trim() };
     }
+
+    function realCity() { return realCityInfo().city; }
 
     // 雨夹雪、大雪这些级别差，落到不同的档上
     function lookKey(r) {
         if (!r) return 'calm';
+        const p = prefs();
+        if (p.tempOn && r.temp != null && r.temp !== '') {
+            const t = Number(r.temp);
+            if (Number.isFinite(t)) {
+                const ordered = tempBands().slice().sort((a, b) => (a.max == null ? Infinity : a.max) - (b.max == null ? Infinity : b.max));
+                const hit = ordered.find(b => b.max == null || t <= Number(b.max));
+                if (hit) return LOOK[hit.look] ? hit.look : 'calm';
+            }
+        }
         if (r.kind === 'rain') return r.level >= 2 ? 'rain' : 'drizzle';
         if (r.kind === 'snow') return r.level >= 3 ? 'sleet' : 'snow';
         return REAL_LOOK[r.kind] || 'calm';
@@ -522,14 +790,16 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
 
     function refreshReal(force) {
         const p = prefs();
-        if (!p.on || p.source !== 'real' || !window.WeatherFX || realBusy) return;
-        const city = realCity();
+        if (!p.on || p.source !== 'real' || realBusy) return;
+        const info = realCityInfo();
+        const city = info.city;
+        if (!city) return;                       // 没选城市就不查，不按 IP 猜
         if (!force && real && real.city === city && Date.now() - real.at < REAL_TTL) return;
         if (navigator.onLine === false) {       // 断网时不敲门，接着用上一次读数，画面不跳
             paintReal(); applyPlan(planFor()); return;
         }
         realBusy = true;
-        WeatherFX.fetchWeather(city).then(r => {
+        fetchReal(city, info.province).then(r => {
             if (r) {
                 real = { city: city, reading: r, at: Date.now(), failed: false };
                 saveRealCache();
@@ -549,7 +819,7 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
 
     function realText(r) {
         if (!r) return '';
-        const label = r.label || (window.WeatherFX ? WeatherFX.fallbackLabel(r.kind) : r.kind);
+        const label = r.label || fallbackLabel(r.kind);
         return label + ' ' + r.temp + '℃';
     }
 
@@ -582,8 +852,9 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
     }
 
     function sync() {
-        if (!isAMode()) { teardown(); return; }
+        if (!isAppMode()) { teardown(); return; }
         buildHosts();
+        watchC();
         startBubbles();
         if (prefs().source === 'real') refreshReal(false);
         applyPlan(planFor());
@@ -602,7 +873,7 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
 
     // ── 设置面板（A 模式 · 聊天设置 · 美化）──
     const OPTS = {
-        source: [['emotion', '角色情绪'], ['real', '真实天气']],
+        source: [['emotion', '角色情绪'], ['real', '真实天气'], ['custom', '自定义']],
         side: [['me', '我这边'], ['char', '角色那边']],
         look: [['none', '不铺'], ['a', '琉璃'], ['b', '山谷'], ['c', '流光']]
     };
@@ -612,6 +883,12 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
             `<div class="kkt-item-control">${controlHtml}<span class="kkt-arrow">›</span></div></div>`;
     }
 
+    // 城市按钮：显示已选城市，点开省市区三级选择
+    function cityLabel(obj, fallback) {
+        if (obj && obj.c) return [obj.p, obj.c, obj.d].filter(Boolean).join(' · ');
+        return fallback || '选择城市';
+    }
+
     function selectHtml(id, opts, val) {
         return `<select id="${id}" style="border:none;background:transparent;text-align:right;">` +
             opts.map(o => `<option value="${o[0]}"${o[0] === val ? ' selected' : ''}>${o[1]}</option>`).join('') +
@@ -619,46 +896,234 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
     }
 
     function switchHtml(id, checked) {
-        return `<label class="kkt-switch"><input type="checkbox" id="${id}"${checked ? ' checked' : ''}><span class="kkt-slider"></span></label>`;
+        return `<label class="lgs-switch" data-ios-cb-skip data-native-toggle><input type="checkbox" id="${id}"${checked ? ' checked' : ''}><span class="lgs-track"><span class="lgs-knob"></span></span></label>`;
+    }
+
+    function customOptionsHtml() {
+        const p = prefs(), list = customPresets();
+        if (!list.length) return '<option value="">还没有预设</option>';
+        const cur = list.some(x => x.id === p.customId) ? p.customId : list[0].id;
+        return list.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+    }
+
+    // 自定义气象预设弹窗：气象档 + 背景色调 + 背景页 + 强度 + 图层
+    let presetMask = null;
+    function openPresetEditor(done) {
+        if (presetMask) presetMask.remove();
+        const p = prefs();
+        const seed = normPreset({
+            name: '自定义气象',
+            kind: 'rain',
+            tint: 'cool',
+            scene: LOOK_SRC[p.look] ? p.look : 'none',
+            intensity: p.intensity,
+            layers: p.layers
+        });
+        const mask = document.createElement('div');
+        mask.className = 'aw-preset-mask';
+        mask.innerHTML =
+            '<div class="aw-preset-panel">' +
+            '<div class="aw-preset-title">新建自定义气象</div>' +
+            '<label class="aw-pp-field"><span>名称</span><input type="text" id="aw-pp-name" maxlength="24" placeholder="给这个气象起个名字"></label>' +
+            '<label class="aw-pp-field"><span>气象</span><select id="aw-pp-kind">' +
+            LOOK_OPTS.map(l => `<option value="${l[0]}">${l[1]}</option>`).join('') + '</select></label>' +
+            '<label class="aw-pp-field"><span>背景色调</span><select id="aw-pp-tint">' +
+            TINT_OPTS.map(t => `<option value="${t[0]}">${t[1]}</option>`).join('') + '</select></label>' +
+            '<label class="aw-pp-field"><span>背景</span><select id="aw-pp-scene">' +
+            OPTS.look.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('') + '</select></label>' +
+            '<label class="aw-pp-field"><span>强度</span><input type="range" id="aw-pp-int" min="10" max="100" step="1"></label>' +
+            '<div class="aw-pp-sub">图层</div>' +
+            '<div class="aw-pp-layers">' +
+            '<label><input type="checkbox" data-layer="fx" data-ios-cb-skip>雨雪雾</label>' +
+            '<label><input type="checkbox" data-layer="sky" data-ios-cb-skip>天空</label>' +
+            '<label><input type="checkbox" data-layer="caustic" data-ios-cb-skip>水波</label>' +
+            '<label><input type="checkbox" data-layer="glass" data-ios-cb-skip>雨水玻璃</label>' +
+            '</div>' +
+            '<div class="aw-pp-btns"><button type="button" id="aw-pp-cancel">取消</button>' +
+            '<button type="button" id="aw-pp-ok">确定</button></div>' +
+            '<div class="aw-pp-tip">保存后可在「预设」下拉里选择</div>' +
+            '</div>';
+        document.body.appendChild(mask);
+        presetMask = mask;
+
+        const $ = s => mask.querySelector(s);
+        $('#aw-pp-name').value = seed.name;
+        $('#aw-pp-kind').value = seed.kind;
+        $('#aw-pp-tint').value = seed.tint;
+        $('#aw-pp-scene').value = seed.scene;
+        $('#aw-pp-int').value = seed.intensity;
+        mask.querySelectorAll('input[data-layer]').forEach(cb => { cb.checked = !!seed.layers[cb.dataset.layer]; });
+
+        // 选气象时自动带出这一档的默认色调；用户改过色调就不再覆盖
+        let tintTouched = false;
+        $('#aw-pp-tint').addEventListener('change', () => { tintTouched = true; });
+        $('#aw-pp-kind').addEventListener('change', e => {
+            if (!tintTouched) $('#aw-pp-tint').value = LOOK_TINT[e.target.value] || 'none';
+        });
+
+        const close = () => { mask.remove(); if (presetMask === mask) presetMask = null; };
+        mask.addEventListener('click', e => { if (e.target === mask) close(); });
+        $('#aw-pp-cancel').addEventListener('click', close);
+        $('#aw-pp-ok').addEventListener('click', () => {
+            const layers = {};
+            mask.querySelectorAll('input[data-layer]').forEach(cb => { layers[cb.dataset.layer] = cb.checked; });
+            const preset = normPreset({
+                name: $('#aw-pp-name').value,
+                kind: $('#aw-pp-kind').value,
+                tint: $('#aw-pp-tint').value,
+                scene: $('#aw-pp-scene').value,
+                intensity: $('#aw-pp-int').value,
+                layers: layers
+            });
+            close();
+            if (typeof done === 'function') done(preset);
+        });
+        mask.style.display = 'flex';
+        setTimeout(() => { try { $('#aw-pp-name').focus(); } catch (e) { } }, 30);
+    }
+
+    // ── 省市区三级选择弹层 ──
+    let cityPicker = null;
+    function openCityPicker(cur, fallback, done) {
+        const areas = window.CHINA_AREAS || [];
+        if (!areas.length) { if (window.showToast) showToast('城市数据没加载'); return; }
+        if (!cityPicker) {
+            const mask = document.createElement('div');
+            mask.className = 'aw-city-mask';
+            mask.innerHTML = '<div class="aw-city-panel">' +
+                '<div class="aw-city-title">选择城市</div>' +
+                '<div class="aw-city-sels">' +
+                '<select id="aw-p-prov" aria-label="省"></select>' +
+                '<select id="aw-p-city" aria-label="市"></select>' +
+                '<select id="aw-p-dist" aria-label="区"></select>' +
+                '</div>' +
+                '<div class="aw-city-btns"><button type="button" id="aw-p-cancel">取消</button>' +
+                '<button type="button" id="aw-p-ok">确定</button></div>' +
+                '</div>';
+            document.body.appendChild(mask);
+            mask.addEventListener('click', e => { if (e.target === mask) mask.style.display = 'none'; });
+            mask.querySelector('#aw-p-cancel').addEventListener('click', () => { mask.style.display = 'none'; });
+            cityPicker = mask;
+        }
+        const mask = cityPicker;
+        const pSel = mask.querySelector('#aw-p-prov');
+        const cSel = mask.querySelector('#aw-p-city');
+        const dSel = mask.querySelector('#aw-p-dist');
+
+        function fillProvinces() {
+            pSel.innerHTML = areas.map((pr, i) => `<option value="${i}">${pr[0]}</option>`).join('');
+        }
+        function fillCities() {
+            const pr = areas[+pSel.value] || areas[0];
+            cSel.innerHTML = (pr[2] || []).map((c, i) => `<option value="${i}">${c[0]}</option>`).join('');
+        }
+        function fillDistricts() {
+            const pr = areas[+pSel.value] || areas[0];
+            const c = (pr[2] || [])[+cSel.value];
+            dSel.innerHTML = '<option value="">不限定区县</option>' +
+                ((c && c[1]) || []).map(d => `<option value="${d}">${d}</option>`).join('');
+        }
+        // 回填已选：按名字找省、市、区；只有旧市名（没存 cityObj）时反查它属于哪个省
+        fillProvinces();
+        const pName = (cur && cur.p) || '';
+        const cName = (cur && cur.c) || fallback || '';
+        const dName = (cur && cur.d) || '';
+        let pi = areas.findIndex(pr => pr[0] === pName || (cName && cName.indexOf(pr[0]) === 0));
+        if (pi < 0 && cName) {
+            pi = areas.findIndex(pr => (pr[2] || []).some(c => c[0] === cName || cName.indexOf(c[0]) >= 0));
+        }
+        pSel.value = pi >= 0 ? pi : 0;
+        fillCities();
+        const pr0 = areas[+pSel.value];
+        let ci = (pr0[2] || []).findIndex(c => c[0] === cName || (cName && cName.indexOf(c[0]) >= 0));
+        cSel.value = ci >= 0 ? ci : 0;
+        fillDistricts();
+        if (dName) dSel.value = dName;
+
+        pSel.onchange = () => { fillCities(); fillDistricts(); };
+        cSel.onchange = fillDistricts;
+        mask.querySelector('#aw-p-ok').onclick = () => {
+            const pr = areas[+pSel.value];
+            const c = (pr[2] || [])[+cSel.value];
+            if (!c) return;
+            const obj = { p: pr[0], c: c[0], d: dSel.value || '' };
+            mask.style.display = 'none';
+            done(obj);
+        };
+        mask.style.display = 'flex';
+    }
+
+    function tempRowsHtml() {
+        const bands = tempBands();
+        return bands.map((b, i) => {
+            const label = b.max == null ? '以上'
+                : `≤ <input type="number" class="aw-band-max" value="${esc(b.max)}"> ℃`;
+            return `<div class="kkt-item aw-band" data-i="${i}"><div class="kkt-item-label">${label}</div>` +
+                `<div class="kkt-item-control"><select class="aw-band-look">` +
+                LOOK_OPTS.map(l => `<option value="${l[0]}"${l[0] === b.look ? ' selected' : ''}>${l[1]}</option>`).join('') +
+                `</select></div></div>`;
+        }).join('');
     }
 
     function buildGroup() {
         const tab = document.getElementById('setting-tab-style');
-        if (!tab || !isAMode() || document.getElementById('a-weather-group')) return;
+        if (!tab || !isAppMode() || document.getElementById('a-weather-section')) return;
         const p = prefs();
         const chat = currentChat();
         const w = chatWeather(chat);
         const hasChat = !!chat;
+        const isReal = p.source === 'real';
+        // 气象 + 情绪 装进同一个独立大区块，跟其他设置卡片分开
+        const section = document.createElement('div');
+        section.className = 'kkt-group';
+        section.id = 'a-weather-section';
         const group = document.createElement('div');
-        group.className = 'kkt-group a-weather-group folded';
+        group.className = 'a-weather-group folded';
         group.id = 'a-weather-group';
         group.innerHTML = [
             row('气象', switchHtml('aw-on', p.on), 'aw-head'),
             '<div class="aw-body">' + [
-                `<div id="aw-char-row" style="display:${hasChat ? '' : 'none'}">${row('本角色气象', selectHtml('aw-char-on', [['follow', '跟随全局'], ['on', '开'], ['off', '关']], w.on == null ? 'follow' : (w.on ? 'on' : 'off')))}</div>`,
+                `<div id="aw-char-row" style="display:${hasChat ? '' : 'none'}">${row('本角色气象', switchHtml('aw-char-on', w.on !== false))}</div>`,
                 row('天气来源', selectHtml('aw-source', OPTS.source, p.source)),
-                `<div id="aw-side-row" style="display:${p.source === 'real' ? '' : 'none'}">${row('取哪边', selectHtml('aw-side', OPTS.side, p.side))}</div>`,
-                row('我的城市', `<input type="text" id="aw-mycity" value="${(p.myCity || '').replace(/"/g, '&quot;')}" style="border:none;background:transparent;text-align:right;width:120px;">`),
-                `<div id="aw-charcity-row" style="display:${hasChat ? '' : 'none'}">${row('角色城市', `<input type="text" id="aw-charcity" value="${(w.city || '').replace(/"/g, '&quot;')}" style="border:none;background:transparent;text-align:right;width:120px;">`)}</div>`,
-                `<div id="aw-real-row" style="display:${p.source === 'real' ? '' : 'none'}"><div class="kkt-item"><div class="kkt-item-label">现在</div><div class="kkt-item-control"><span id="aw-real-now"></span></div></div></div>`,
-                row('雨雪雾', switchHtml('aw-l-fx', p.layers.fx)),
-                row('天空', switchHtml('aw-l-sky', p.layers.sky)),
-                row('水波', switchHtml('aw-l-caustic', p.layers.caustic)),
-                row('雨水玻璃', switchHtml('aw-l-glass', p.layers.glass)),
-                row('背景', selectHtml('aw-look', OPTS.look, p.look)),
-                row('背景照片', `<img id="aw-bg-thumb" alt="">` +
-                    `<label class="aw-bg-btn" for="aw-bg-file">上传</label>` +
-                    `<button type="button" class="aw-bg-btn" id="aw-bg-clear">清除</button>` +
-                    `<input type="file" id="aw-bg-file" accept="image/*" style="display:none;">`),
-                row('强度', `<input type="range" id="aw-int" min="10" max="100" step="1" value="${p.intensity}">`)
+                `<div id="aw-custom-row" style="display:${p.source === 'custom' ? '' : 'none'}"><div class="kkt-item"><div class="kkt-item-label">预设</div>` +
+                `<div class="kkt-item-control"><select id="aw-custom-sel" style="border:none;background:transparent;text-align:right;">${customOptionsHtml()}</select>` +
+                `<button type="button" class="aw-preset-add" id="aw-custom-add" aria-label="新建自定义气象">＋</button></div></div></div>`,
+                `<div id="aw-side-row" style="display:${isReal ? '' : 'none'}">${row('取哪边', selectHtml('aw-side', OPTS.side, p.side))}</div>`,
+                `<div id="aw-mycity-row" style="display:${isReal && p.side === 'me' ? '' : 'none'}">${row('我的城市', `<button type="button" class="aw-city-btn" id="aw-mycity">${cityLabel(p.myCityObj, p.myCity)}</button>`)}</div>`,
+                `<div id="aw-charcity-row" style="display:${isReal && hasChat && p.side === 'char' ? '' : 'none'}">${row('角色城市', `<button type="button" class="aw-city-btn" id="aw-charcity">${cityLabel(w.cityObj, w.city)}</button>`)}</div>`,
+                `<div id="aw-real-row" style="display:${isReal ? '' : 'none'}"><div class="kkt-item"><div class="kkt-item-label">现在</div><div class="kkt-item-control"><span id="aw-real-now"></span></div></div></div>`,
+                `<div id="aw-temp-row" style="display:${isReal ? '' : 'none'}">${row('气温分档', switchHtml('aw-temp-on', p.tempOn))}</div>`,
+                `<div id="aw-temp-bands" style="display:${isReal && p.tempOn ? '' : 'none'}">${tempRowsHtml()}</div>`,
+                row('高级', '', 'aw-advanced-head') +
+                '<div id="aw-advanced" class="aw-advanced folded">' + [
+                    row('雨雪雾', switchHtml('aw-l-fx', p.layers.fx)),
+                    row('天空', switchHtml('aw-l-sky', p.layers.sky)),
+                    row('水波', switchHtml('aw-l-caustic', p.layers.caustic)),
+                    row('雨水玻璃', switchHtml('aw-l-glass', p.layers.glass)),
+                    row('背景', selectHtml('aw-look', OPTS.look, p.look)),
+                    row('背景照片', `<img id="aw-bg-thumb" alt="">` +
+                        `<label class="aw-bg-btn" for="aw-bg-file">上传</label>` +
+                        `<button type="button" class="aw-bg-btn" id="aw-bg-clear">清除</button>` +
+                        `<input type="file" id="aw-bg-file" accept="image/*" style="display:none;">`),
+                    row('强度', `<input type="range" id="aw-int" min="10" max="100" step="1" value="${p.intensity}">`)
+                ].join('') + '</div>'
             ].join('') + '</div>'
         ].join('');
-        tab.insertBefore(group, tab.firstChild.nextSibling || null);
+        section.appendChild(group);
+        // 情绪块：默认收起，只显示一行标题
+        buildEmoGroup(section);
+        tab.insertBefore(section, tab.firstChild.nextSibling || null);
 
         // 整块默认折叠：点「气象」那一行才展开，开关本身不算点行
         group.querySelector('#aw-head').addEventListener('click', e => {
-            if (e.target.closest('.kkt-switch')) return;
+            if (e.target.closest('.lgs-switch, .kkt-switch')) return;
             group.classList.toggle('folded');
+        });
+        // 高级区单独折叠
+        group.querySelector('#aw-advanced-head').addEventListener('click', e => {
+            const adv = group.querySelector('#aw-advanced');
+            adv.classList.toggle('folded');
+            e.currentTarget.classList.toggle('open', !adv.classList.contains('folded'));
         });
 
         const save = async () => {
@@ -667,23 +1132,92 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         };
         const q = sel => group.querySelector(sel);
 
+        // 城市行显隐：只有真实天气 + 对应那边才露出来
+        const paintCityRows = () => {
+            const pp = prefs();
+            const real = pp.source === 'real';
+            q('#aw-side-row').style.display = real ? '' : 'none';
+            q('#aw-mycity-row').style.display = (real && pp.side === 'me') ? '' : 'none';
+            q('#aw-charcity-row').style.display = (real && pp.side === 'char' && !!currentChat()) ? '' : 'none';
+            q('#aw-real-row').style.display = real ? '' : 'none';
+            q('#aw-temp-row').style.display = real ? '' : 'none';
+            q('#aw-temp-bands').style.display = (real && pp.tempOn) ? '' : 'none';
+        };
+
+        // 自定义：预设行只在「自定义」来源下露出来
+        const paintCustomRow = () => {
+            const list = customPresets();
+            const pp = prefs();
+            q('#aw-custom-row').style.display = pp.source === 'custom' ? '' : 'none';
+            if (!list.length) { pp.customId = ''; }
+            else if (!list.some(x => x.id === pp.customId)) pp.customId = list[0].id;
+            q('#aw-custom-sel').innerHTML = list.length
+                ? list.map(x => `<option value="${esc(x.id)}"${x.id === pp.customId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')
+                : '<option value="">还没有预设</option>';
+        };
+
         q('#aw-on').addEventListener('change', e => { prefs().on = e.target.checked; save(); });
         q('#aw-char-on').addEventListener('change', e => {
-            const v = e.target.value;
-            chatWeather(currentChat()).on = v === 'follow' ? null : v === 'on';
+            chatWeather(currentChat()).on = e.target.checked;
             save();
         });
         q('#aw-source').addEventListener('change', e => {
             prefs().source = e.target.value;
-            const isReal = e.target.value === 'real';
-            q('#aw-side-row').style.display = isReal ? '' : 'none';
-            q('#aw-real-row').style.display = isReal ? '' : 'none';
+            paintCityRows();
+            paintCustomRow();
             save();
-            if (isReal) refreshReal(true);
+            if (e.target.value === 'real') refreshReal(true);
         });
-        q('#aw-side').addEventListener('change', e => { prefs().side = e.target.value; save(); refreshReal(true); });
-        q('#aw-mycity').addEventListener('change', e => { prefs().myCity = e.target.value.trim(); save(); refreshReal(true); });
-        q('#aw-charcity').addEventListener('change', e => { chatWeather(currentChat()).city = e.target.value.trim(); save(); refreshReal(true); });
+        q('#aw-custom-sel').addEventListener('change', e => {
+            prefs().customId = e.target.value;
+            save();
+        });
+        q('#aw-custom-add').addEventListener('click', () => {
+            openPresetEditor(preset => {
+                customPresets().push(preset);
+                const pp = prefs();
+                pp.customId = preset.id;
+                if (pp.source !== 'custom') { pp.source = 'custom'; q('#aw-source').value = 'custom'; paintCityRows(); }
+                paintCustomRow();
+                save();
+            });
+        });
+        q('#aw-side').addEventListener('change', e => { prefs().side = e.target.value; paintCityRows(); save(); refreshReal(true); });
+        q('#aw-temp-on').addEventListener('change', e => {
+            prefs().tempOn = e.target.checked;
+            q('#aw-temp-bands').style.display = e.target.checked ? '' : 'none';
+            save();
+        });
+        group.addEventListener('change', e => {
+            const t = e.target;
+            if (!t.closest || !t.closest('.aw-band')) return;
+            const band = tempBands()[+t.closest('.aw-band').dataset.i];
+            if (!band) return;
+            if (t.classList.contains('aw-band-max')) {
+                const v = t.value.trim();
+                if (v === '') return;
+                band.max = v === '-' ? band.max : Number(v);
+            } else if (t.classList.contains('aw-band-look')) {
+                band.look = t.value;
+            } else return;
+            save();
+        });
+        // 城市点选：省 → 市 → 区 三级
+        q('#aw-mycity').addEventListener('click', () => {
+            openCityPicker(p.myCityObj, p.myCity, obj => {
+                prefs().myCityObj = obj; prefs().myCity = obj.c;
+                q('#aw-mycity').textContent = cityLabel(obj);
+                save(); refreshReal(true);
+            });
+        });
+        q('#aw-charcity').addEventListener('click', () => {
+            const cw = chatWeather(currentChat());
+            openCityPicker(cw.cityObj, cw.city, obj => {
+                cw.cityObj = obj; cw.city = obj.c;
+                q('#aw-charcity').textContent = cityLabel(obj);
+                save(); refreshReal(true);
+            });
+        });
         [['#aw-l-fx', 'fx'], ['#aw-l-sky', 'sky'], ['#aw-l-caustic', 'caustic'], ['#aw-l-glass', 'glass']].forEach(pair => {
             q(pair[0]).addEventListener('change', e => { prefs().layers[pair[1]] = e.target.checked; save(); });
         });
@@ -719,60 +1253,71 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         paintBg();
 
         paintReal();
-        buildEmoGroup();
+        paintCustomRow();
     }
 
     function emoRowsHtml() {
         const p = prefs();
         return [
-            row('平静', selectHtml('aw-calm-look', LOOK_OPTS, p.calmLook || 'calm') + selectHtml('aw-calm-tint', TINT_OPTS, p.calmTint || 'none')),
+            row('平静', selectHtml('aw-calm-look', LOOK_OPTS, p.calmLook || 'calm')),
             emotions().map((e, i) =>
                 `<div class="kkt-item aw-emo" data-i="${i}">` +
                 `<div class="kkt-item-label"><input type="text" class="aw-emo-name" value="${esc(e.name)}">` +
                 `<input type="text" class="aw-emo-desc" value="${esc(e.desc)}"></div>` +
                 `<div class="kkt-item-control">` +
                 `<select class="aw-emo-look">` + LOOK_OPTS.map(l => `<option value="${l[0]}"${l[0] === e.look ? ' selected' : ''}>${l[1]}</option>`).join('') + `</select>` +
-                `<select class="aw-emo-tint">` + TINT_OPTS.map(t => `<option value="${t[0]}"${t[0] === e.tint ? ' selected' : ''}>${t[1]}</option>`).join('') + `</select>` +
                 `<button type="button" class="aw-emo-del">✕</button></div></div>`
             ).join('')
         ].join('');
     }
 
-    function buildEmoGroup() {
-        const tab = document.getElementById('setting-tab-style');
-        if (!tab || !isAMode() || document.getElementById('a-weather-emo-group')) return;
+    function buildEmoGroup(section) {
+        section = section || document.getElementById('a-weather-section');
+        if (!section || document.getElementById('a-weather-emo-group')) return;
         const group = document.createElement('div');
-        group.className = 'kkt-group';
+        group.className = 'a-weather-group emo-folded';
         group.id = 'a-weather-emo-group';
-        group.innerHTML = row('情绪', '<button type="button" class="aw-emo-btn" id="aw-emo-add">新增</button>' +
-            '<button type="button" class="aw-emo-btn" id="aw-emo-fold">收起</button>') + emoRowsHtml();
-        tab.appendChild(group);
+        // 标题行只放「情绪」+箭头；新增按钮和条目都在展开区里
+        group.innerHTML =
+            row('情绪', '', 'aw-emo-head') +
+            '<div class="aw-emo-body">' +
+            '<div class="kkt-item"><div class="kkt-item-label"></div><div class="kkt-item-control">' +
+            '<button type="button" class="aw-emo-btn" id="aw-emo-add">新增</button></div></div>' +
+            emoRowsHtml() + '</div>';
+        section.appendChild(group);
 
         const save = async () => {
             try { await saveData(); } catch (e) { console.error('[Weather] save failed:', e); }
             applyPlan(planFor());
         };
-        const reBuild = () => { removeEmoGroup(); buildEmoGroup(); };
+        // 重建情绪块：保留展开状态
+        const reBuild = () => {
+            const wasOpen = !group.classList.contains('emo-folded');
+            const host = group.parentNode;
+            group.remove();
+            buildEmoGroup(host);
+            const next = document.getElementById('a-weather-emo-group');
+            if (next && wasOpen) next.classList.remove('emo-folded');
+        };
         // 每次现取现改：saveData 之后 db 里的数组可能被换掉，缓存下来会写到旧副本上
         const at = el => emotions()[+el.closest('.aw-emo').dataset.i];
 
+        // 点标题行展开/收起（点新增按钮不算）
+        group.querySelector('#aw-emo-head').addEventListener('click', e => {
+            if (e.target.closest('#aw-emo-add')) return;
+            group.classList.toggle('emo-folded');
+        });
         group.querySelector('#aw-emo-add').addEventListener('click', async () => {
             emotions().push({ key: 'e' + Date.now().toString(36), name: '新情绪', halflife: 24, desc: '', look: 'calm', tint: 'none' });
             await save();
             reBuild();
         });
-        group.querySelector('#aw-emo-fold').addEventListener('click', () => {
-            const folded = group.classList.toggle('folded');
-            group.querySelector('#aw-emo-fold').textContent = folded ? '展开' : '收起';
-        });
         group.addEventListener('change', async e => {
             const t = e.target;
             if (t.id === 'aw-calm-look') { prefs().calmLook = t.value; await save(); return; }
-            if (t.id === 'aw-calm-tint') { prefs().calmTint = t.value; await save(); return; }
             if (!t.closest || !t.closest('.aw-emo')) return;
             const it = at(t);
             if (t.classList.contains('aw-emo-look')) it.look = t.value;
-            else if (t.classList.contains('aw-emo-tint')) it.tint = t.value;
             else if (t.classList.contains('aw-emo-desc')) it.desc = t.value.trim();
             else if (t.classList.contains('aw-emo-name')) {
                 const v = t.value.trim();
@@ -799,9 +1344,8 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
     }
 
     function removeGroup() {
-        const g = document.getElementById('a-weather-group');
-        if (g) g.remove();
-        removeEmoGroup();
+        const s = document.getElementById('a-weather-section');
+        if (s) s.remove();
     }
 
     // 打开聊天设置时刷新面板里的值
@@ -814,20 +1358,34 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
     };
 
     // 聊天页切换角色 / 进出聊天时同步画面
-    let watching = false;
+    let watching = false, cWatching = false, scheduleSync = () => {};
+    // C 模式的外壳常驻，主页/聊天页只切 #c-cv 的 on，外壳 class 不一定变
+    function watchC() {
+        if (cWatching || typeof MutationObserver === 'undefined') return;
+        const capp = document.getElementById('c-app');
+        if (!capp) return;
+        cWatching = true;
+        new MutationObserver(scheduleSync).observe(capp, { attributes: true, attributeFilter: ['class'], subtree: true });
+    }
     function watch() {
         if (watching || typeof MutationObserver === 'undefined') return;
         watching = true;
         /* zk12：回调合并到宏任务，防同步级联；连续变更只跑一次 sync */
         let queued = false;
-        const schedule = () => {
+        scheduleSync = () => {
             if (queued) return;
             queued = true;
             setTimeout(() => { queued = false; sync(); }, 0);
         };
-        new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        new MutationObserver(scheduleSync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
         const nameEl = document.getElementById('a-name');
-        if (nameEl) new MutationObserver(schedule).observe(nameEl, { childList: true, characterData: true, subtree: true });
+        if (nameEl) new MutationObserver(scheduleSync).observe(nameEl, { childList: true, characterData: true, subtree: true });
+        // Phone 模式：监听 .phone-screen 内 .screen 的 active 切换（设置页 ↔ 聊天页）
+        const phone = document.querySelector('.phone-screen');
+        if (phone) {
+            new MutationObserver(scheduleSync).observe(phone, { attributes: true, attributeFilter: ['class'], subtree: true });
+        }
+        watchC();
     }
 
     window.MieWeather = {
@@ -880,7 +1438,7 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         loadRealCache();
         startRealTimer();
         ensureStyle();
-        if (isAMode()) {
+        if (isAppMode()) {
             buildHosts();
             sync();
         }

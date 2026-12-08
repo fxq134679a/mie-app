@@ -39,23 +39,12 @@ function injectStorageHTML() {
                 </div>
             </div>
 
-            <!-- 备份选项 -->
-            <div class="ios6-grouped-card">
-                <div class="storage-group-title">
-                    <span>备份选项</span>
-                    <button class="storage-select-all-btn" id="storage-select-all-btn">全不选</button>
-                </div>
-                <div id="storage-backup-options">
-                    <!-- JS 动态注入选项 -->
-                </div>
-            </div>
-
             <!-- 单独备份（合并式导入，不覆盖原有数据） -->
             <div class="ios6-grouped-card">
                 <div class="storage-group-title">单独备份</div>
                 <div class="storage-solo-row">
                     <div class="storage-solo-info">
-                        <span class="storage-solo-name">📖 世界书</span>
+                        <span class="storage-solo-name">📖 世界书</span>
                     </div>
                     <div class="storage-solo-btns">
                         <button class="storage-action-btn storage-export-btn" id="wb-solo-export-btn">导出</button>
@@ -64,7 +53,7 @@ function injectStorageHTML() {
                 </div>
                 <div class="storage-solo-row">
                     <div class="storage-solo-info">
-                        <span class="storage-solo-name">🎨 主屏幕美化</span>
+                        <span class="storage-solo-name">🎨 主屏幕美化</span>
                     </div>
                     <div class="storage-solo-btns">
                         <button class="storage-action-btn storage-export-btn" id="homestyle-solo-export-btn">导出</button>

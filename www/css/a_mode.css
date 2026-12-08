@@ -340,8 +340,9 @@ body.a-mode.a-look-glass #a-app .a-title .sub {
     background-image: var(--frame-img, none);
     background-repeat: no-repeat;
     background-size: 100% 100%;
-    background-position: calc(50% + var(--frame-dx, 0px)) calc(50% + var(--frame-dy, 0px));
-    transform: scale(var(--frame-scale, 1));
+    background-position: 50% 50%;
+    /* 平移用 transform 移动整层：不会被自身盒子裁剪，上下左右随便移都不截断 */
+    transform: translate(var(--frame-dx, 0px), var(--frame-dy, 0px)) scale(var(--frame-scale, 1));
 }
 #a-app .a-body {
     min-width: 0;
@@ -1972,29 +1973,44 @@ body.a-mode #group-settings-screen .app-header {
     border-bottom: 1px solid rgba(255, 255, 255, 0.55);
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
 }
-/* 右上角保存按钮：iOS 液态玻璃按钮 */
-body.a-mode #chat-settings-screen .app-header .btn-primary,
-body.a-mode #group-settings-screen .app-header .btn-primary {
+/* 右上角保存按钮：液态玻璃按钮（与 liquid-glass-btn 一致，适配 a-mode 纸张底色） */
+body.a-mode #chat-settings-screen .app-header .btn-primary.liquid-glass-btn,
+body.a-mode #group-settings-screen .app-header .btn-primary.liquid-glass-btn,
+body.a-mode #chat-settings-screen .app-header #chat-settings-save-btn,
+body.a-mode #group-settings-screen .app-header #group-settings-save-btn,
+body.a-mode #chat-settings-screen .app-header .btn-primary:not(.liquid-glass-btn),
+body.a-mode #group-settings-screen .app-header .btn-primary:not(.liquid-glass-btn) {
     width: auto;
     flex: 0 0 auto;
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.28) 45%, rgba(255, 255, 255, 0.42) 100%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
-    backdrop-filter: blur(16px) saturate(180%);
+    border-radius: 999px;
+    padding: 9px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    /* 液态玻璃：纸张底色上更透亮 */
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.70) 0%,
+        rgba(255, 255, 255, 0.38) 45%,
+        rgba(255, 255, 255, 0.56) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
     color: #1c1e21;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
-    border: 0.5px solid rgba(255, 255, 255, 0.75);
+    text-shadow: 0 0.5px 0.5px rgba(255, 255, 255, 0.45);
+    border: 0.5px solid rgba(255, 255, 255, 0.85);
     box-shadow:
-        inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.35),
-        inset 1.5px 1.5px 2px -1.5px rgba(255, 255, 255, 0.80),
-        0 6px 16px rgba(20, 26, 38, 0.12),
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.35),
+        inset 1px 1.5px 2px -1px rgba(255, 255, 255, 0.85),
+        0 6px 18px rgba(20, 26, 38, 0.14),
         0 2px 4px rgba(20, 26, 38, 0.06);
+    transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.12s ease;
 }
 body.a-mode #chat-settings-screen .app-header .btn-primary:active,
 body.a-mode #group-settings-screen .app-header .btn-primary:active {
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.50) 45%, rgba(255, 255, 255, 0.62) 100%);
+    transform: scale(0.95);
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.82) 0%,
+        rgba(255, 255, 255, 0.55) 45%,
+        rgba(255, 255, 255, 0.70) 100%);
 }
 /* 分组卡片：磨砂玻璃卡片 */
 body.a-mode #chat-settings-screen .kkt-group,
@@ -2078,6 +2094,8 @@ body.a-mode #chat-settings-screen textarea {
     border-radius: 12px !important; padding: 10px !important;
     color: #1c1e21 !important; font-size: 14px !important; line-height: 1.6;
 }
+/* 专属页各分组之间留出间距，别糊在一起 */
+body.a-mode #chat-settings-screen #setting-tab-exclusive > .exclusive-settings-section { margin-bottom: 15px; }
 body.a-mode #chat-settings-screen details.exclusive-settings-section > summary {
     list-style: none; padding: 13px 15px; font-size: 15px; color: #1c1e21; font-weight: 500;
 }
@@ -2165,4 +2183,128 @@ body.a-mode #chat-settings-screen .feature-details-panel.open { padding-top: 12p
 #a-app .a-touch .ts-rest {
     font-size: 14px; line-height: 1.5; max-width: 230px;
     word-break: break-word; white-space: pre-wrap;
+}
+
+/* ==================== 液态玻璃开关 .lgs-switch：A 模式下保留自己的长相 ====================
+   上面「花式开关统一收掉装饰」那组是 !important（input 46×26 + 白色圆球 + 兄弟节点 display:none），
+   会把美化栏里 .lgs-switch 的轨道/旋钮全按掉，只剩一枚老式胶囊 —— 气象面板那几行就是这么跟别的开关
+   长得不一样的。这里用同名字段的变量把几何、位移、透镜、磨砂逐项还回去；覆盖范围只到 .lgs-switch 内部，
+   其它开关仍然走 A 模式那套 46×26。 */
+body.a-mode #chat-settings-screen .kkt-item-control .lgs-switch.lgs-switch,
+body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch {
+    display: inline-flex !important;
+    position: relative !important;
+    width: var(--lgs-w) !important;
+    height: var(--lgs-h) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    overflow: visible !important;
+    vertical-align: middle;
+}
+body.a-mode #chat-settings-screen .kkt-item-control .lgs-switch.lgs-switch input[type="checkbox"],
+body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch input[type="checkbox"] {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    position: absolute !important;
+    top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: none !important;
+    box-shadow: none !important;
+    opacity: 0 !important;
+    visibility: visible !important;
+    overflow: visible !important;
+    z-index: 2 !important;
+    cursor: pointer;
+}
+body.a-mode #chat-settings-screen .kkt-item-control .lgs-switch.lgs-switch input[type="checkbox"]::before,
+body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch input[type="checkbox"]::before {
+    content: none !important;
+    display: none !important;
+}
+body.a-mode #chat-settings-screen .kkt-item-control .lgs-switch.lgs-switch .lgs-track,
+body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch .lgs-track {
+    display: block !important;
+    position: absolute !important;
+    top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: none !important;
+    background-color: color-mix(in srgb, var(--lgs-accent) calc(var(--lgs-fill) * 100%), var(--lgs-track-off)) !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+body.a-mode #chat-settings-screen .kkt-item-control .lgs-switch.lgs-switch .lgs-knob,
+body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch .lgs-knob {
+    display: block !important;
+    position: absolute !important;
+    top: 50% !important;
+    left: calc(var(--lgs-pad) + var(--lgs-kw) / 2) !important;
+    width: var(--lgs-kw) !important;
+    height: var(--lgs-kh) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, .16) !important;
+    box-shadow: none !important;
+    transform: translate(-50%, -50%)
+        translateX(calc(var(--lgs-travel) * var(--lgs-pos)))
+        scale(calc(1 + (var(--lgs-lens) - 1) * var(--lgs-p))) !important;
+    transform-origin: 50% 50% !important;
+    zoom: 1 !important;
+    will-change: transform;
+}
+body.a-mode #chat-settings-screen .kkt-item-control .lgs-switch.lgs-switch .lgs-knob::after,
+body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch .lgs-knob::after {
+    display: block !important;
+    content: '' !important;
+    position: absolute !important;
+    top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+    border-radius: inherit !important;
+    pointer-events: none;
+    opacity: calc(var(--lgs-pc) * 1.25) !important;
+    box-shadow:
+        inset 0 2px 4px rgba(255, 255, 255, .88),
+        inset 0 0 0 1px rgba(255, 255, 255, .34),
+        inset 0 -12px 16px rgba(108, 118, 138, .24),
+        inset 0 0 20px rgba(120, 132, 152, .15),
+        0 10px 22px rgba(16, 20, 28, .2),
+        0 2px 6px rgba(16, 20, 28, .14) !important;
+}
+body.a-mode #chat-settings-screen .kkt-item-control .lgs-switch.lgs-switch .lgs-knob::before,
+body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch .lgs-knob::before {
+    display: block !important;
+    content: '' !important;
+    position: absolute !important;
+    top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+    border-radius: inherit !important;
+    background: linear-gradient(180deg,
+        #f4f5f8 0%,
+        #fbfcfd 16%,
+        #ffffff 34%,
+        #ffffff 72%,
+        #fdfdfe 88%,
+        #f9fafc 100%) !important;
+    opacity: calc(1 - var(--lgs-pc)) !important;
+    box-shadow: 0 0 0 .4px rgba(24, 30, 42, .05) !important;
 }
