@@ -1,0 +1,91 @@
+/* ============================================================
+   官方 RangeSlider 质感（liquidglass.onemorethink.dev）
+   静止：细灰轨道 + 填充色（本项目 = 黑色）+ 白色玻璃 pill 旋钮
+   按下：旋钮放大、变通透（CSS 弹簧近似官方 press spring）
+   排除播放器进度条：.mpp-seek / .sp-progress
+   WKWebView(WebKit) 用 -webkit-slider-* 伪元素
+   ============================================================ */
+
+input[type="range"]:not(.mpp-seek):not(.sp-progress) {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-block;
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    --lg-fill: 0%;
+    --lg-track: #c6c5c9;
+    --lg-accent: #000000;
+}
+
+/* 轨道：12px 高的 pill，黑色填充到当前值 */
+input[type="range"]:not(.mpp-seek):not(.sp-progress)::-webkit-slider-runnable-track {
+    height: 12px;
+    border-radius: 999px;
+    background: linear-gradient(to right,
+        var(--lg-accent) 0 var(--lg-fill),
+        var(--lg-track) var(--lg-fill) 100%);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12), 0 1px 0 rgba(255, 255, 255, .75);
+}
+
+/* 旋钮：白色玻璃 pill（官方 frostCenter #f9fafc / frostEdge #e2e4e9） */
+input[type="range"]:not(.mpp-seek):not(.sp-progress)::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 42px;
+    height: 22px;
+    margin-top: -5px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffffff 0%, #f9fafc 55%, #e9ebef 100%);
+    box-shadow:
+        0 2px 7px rgba(0, 0, 0, .18),
+        0 6px 14px rgba(0, 0, 0, .08),
+        inset 0 1px 0 #ffffff,
+        inset 0 -1px 2px rgba(226, 228, 233, .9);
+    transition: transform .2s cubic-bezier(.2, .9, .3, 1), box-shadow .2s ease;
+}
+
+/* 按下：官方 press spring —— 旋钮横向拉长、变通透、阴影收紧 */
+input[type="range"]:not(.mpp-seek):not(.sp-progress):active::-webkit-slider-thumb {
+    transform: scale(1.18, 1.08);
+    background: linear-gradient(180deg, rgba(255,255,255,.96) 0%, rgba(249,250,252,.9) 60%, rgba(233,235,239,.88) 100%);
+    -webkit-backdrop-filter: blur(4px) saturate(150%);
+    backdrop-filter: blur(4px) saturate(150%);
+    box-shadow:
+        0 3px 10px rgba(0, 0, 0, .22),
+        0 10px 22px rgba(0, 0, 0, .1),
+        inset 0 1px 1px #ffffff,
+        inset 0 -1px 3px rgba(226, 228, 233, .9);
+}
+
+input[type="range"]:not(.mpp-seek):not(.sp-progress):focus-visible {
+    outline: none;
+}
+
+/* Firefox 备用（iOS 无此内核） */
+input[type="range"]:not(.mpp-seek):not(.sp-progress)::-moz-range-track {
+    height: 12px;
+    border-radius: 999px;
+    background: var(--lg-track);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12);
+}
+input[type="range"]:not(.mpp-seek):not(.sp-progress)::-moz-range-progress {
+    height: 12px;
+    border-radius: 999px;
+    background: var(--lg-accent);
+}
+input[type="range"]:not(.mpp-seek):not(.sp-progress)::-moz-range-thumb {
+    width: 42px;
+    height: 22px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffffff 0%, #f9fafc 55%, #e9ebef 100%);
+    box-shadow: 0 2px 7px rgba(0, 0, 0, .18), inset 0 1px 0 #fff;
+}

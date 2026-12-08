@@ -1,0 +1,312 @@
+// --- 全局点击特效 (js/modules/click_effect.js) ---
+// 配置存 db.clickEffect = { on, type, scale }，美化 App 里选样式，全 App 任意点击生效。
+(function () {
+    'use strict';
+
+    var LAYER_ID = 'mie-click-fx-layer';
+    var MAX_LIVE = 160;
+    var live = 0;
+
+    var HEART_PATH = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+
+    var CSS = [
+        '#' + LAYER_ID + '{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;overflow:hidden;}',
+        '#' + LAYER_ID + ' .mcf{position:absolute;pointer-events:none;will-change:transform,opacity;}',
+        '#' + LAYER_ID + ' .mcf-star{clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);-webkit-clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}',
+        '#' + LAYER_ID + ' .mcf-heart{' + maskRule(HEART_PATH) + '}',
+        '#' + LAYER_ID + ' .mcf-petal{border-radius:62% 8% 62% 8%;}',
+        '#' + LAYER_ID + ' .mcf-ring{border-radius:50%;border-style:solid;box-sizing:border-box;}',
+        '#' + LAYER_ID + ' .mcf-bubble{border-radius:50%;border:1px solid rgba(255,255,255,.75);background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.9),rgba(255,255,255,.12) 46%,rgba(180,215,255,.22) 72%,rgba(255,255,255,0));}',
+        '#' + LAYER_ID + ' .mcf-confetti{border-radius:1px;}',
+        '#' + LAYER_ID + ' .mcf-glow{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(255,244,214,.55) 32%,rgba(255,255,255,0) 70%);}',
+        '#' + LAYER_ID + ' .mcf-spark{border-radius:50%;}'
+    ].join('');
+
+    function maskRule(svg) {
+        var url = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+        return '-webkit-mask:' + url + ' center/contain no-repeat;mask:' + url + ' center/contain no-repeat;';
+    }
+
+    function layer() {
+        var el = document.getElementById(LAYER_ID);
+        if (!el) {
+            if (!document.getElementById('mie-click-fx-style')) {
+                var st = document.createElement('style');
+                st.id = 'mie-click-fx-style';
+                st.textContent = CSS;
+                (document.head || document.documentElement).appendChild(st);
+            }
+            el = document.createElement('div');
+            el.id = LAYER_ID;
+            document.body.appendChild(el);
+        }
+        return el;
+    }
+
+    function rnd(min, max) { return min + Math.random() * (max - min); }
+    function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+
+    function node(root, cls, x, y) {
+        var d = document.createElement('div');
+        d.className = 'mcf ' + cls;
+        d.style.left = x + 'px';
+        d.style.top = y + 'px';
+        return d;
+    }
+
+    function play(root, d, frames, opts) {
+        if (live > MAX_LIVE) return;
+        live++;
+        root.appendChild(d);
+        var removed = false;
+        var done = function () {
+            if (removed) return;
+            removed = true;
+            if (d.parentNode) d.parentNode.removeChild(d);
+            live--;
+        };
+        // 页面被挂起时动画不会 finish（后台保活场景），兜底定时清理防粒子堆积
+        setTimeout(done, (opts.duration || 800) + (opts.delay || 0) + 200);
+        if (typeof d.animate !== 'function') return;
+        var anim = d.animate(frames, opts);
+        anim.onfinish = done;
+        anim.oncancel = done;
+    }
+
+    var makers = {
+        /* 移植自参考项目：星形粒子向四周迸散 */
+        star: function (root, x, y, s) {
+            var colors = ['#ffffff', '#ffd700', '#ffb6c1', '#aaddff'];
+            for (var i = 0; i < 12; i++) {
+                var c = pick(colors);
+                var d = node(root, 'mcf-star', x, y);
+                var size = rnd(7, 12) * s;
+                d.style.width = size + 'px';
+                d.style.height = size + 'px';
+                d.style.backgroundColor = c;
+                d.style.filter = 'drop-shadow(0 0 4px ' + c + ')';
+                var a = Math.random() * Math.PI * 2;
+                var r = rnd(24, 58) * s;
+                play(root, d, [
+                    { transform: 'translate(-50%,-50%) scale(.4) rotate(0deg)', opacity: 1 },
+                    { transform: 'translate(calc(-50% + ' + (Math.cos(a) * r) + 'px),calc(-50% + ' + (Math.sin(a) * r) + 'px)) scale(1.2) rotate(' + rnd(180, 360) + 'deg)', opacity: 0 }
+                ], { duration: rnd(600, 1000), easing: 'cubic-bezier(.25,1,.5,1)' });
+            }
+        },
+
+        heart: function (root, x, y, s) {
+            var colors = ['#ff7a90', '#ff9fb2', '#ffd0d8', '#ff5c7c', '#fff0f3'];
+            for (var i = 0; i < 8; i++) {
+                var d = node(root, 'mcf-heart', x, y);
+                var size = rnd(9, 16) * s;
+                d.style.width = size + 'px';
+                d.style.height = size + 'px';
+                d.style.backgroundColor = pick(colors);
+                var dx = rnd(-30, 30) * s;
+                var dy = -rnd(46, 96) * s;
+                play(root, d, [
+                    { transform: 'translate(-50%,-50%) scale(.2) rotate(' + rnd(-25, 25) + 'deg)', opacity: 0 },
+                    { transform: 'translate(calc(-50% + ' + (dx * .3) + 'px),calc(-50% + ' + (dy * .35) + 'px)) scale(1) rotate(0deg)', opacity: 1, offset: .28 },
+                    { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(' + rnd(.7, 1) + ') rotate(' + rnd(-30, 30) + 'deg)', opacity: 0 }
+                ], { duration: rnd(900, 1400), delay: i * 22, easing: 'cubic-bezier(.3,.8,.4,1)' });
+            }
+        },
+
+        ripple: function (root, x, y, s) {
+            var colors = ['rgba(255,255,255,.9)', 'rgba(170,215,255,.85)', 'rgba(255,205,225,.85)', 'rgba(120,120,120,.5)'];
+            for (var i = 0; i < 3; i++) {
+                var d = node(root, 'mcf-ring', x, y);
+                var size = rnd(12, 18) * s;
+                d.style.width = size + 'px';
+                d.style.height = size + 'px';
+                d.style.borderWidth = Math.max(1, 2 * s) + 'px';
+                d.style.borderColor = pick(colors);
+                play(root, d, [
+                    { transform: 'translate(-50%,-50%) scale(.25)', opacity: .95 },
+                    { transform: 'translate(-50%,-50%) scale(' + (4 + i) + ')', opacity: 0 }
+                ], { duration: 720 + i * 130, delay: i * 90, easing: 'cubic-bezier(.2,.7,.3,1)' });
+            }
+        },
+
+        spark: function (root, x, y, s) {
+            var colors = ['#fff3b0', '#ffd166', '#ff8fa3', '#8ec5ff', '#ffffff'];
+            for (var i = 0; i < 20; i++) {
+                var c = pick(colors);
+                var d = node(root, 'mcf-spark', x, y);
+                var size = rnd(2.5, 4.5) * s;
+                d.style.width = size + 'px';
+                d.style.height = size + 'px';
+                d.style.backgroundColor = c;
+                d.style.boxShadow = '0 0 6px 1px ' + c;
+                var a = -Math.PI / 2 + rnd(-1.15, 1.15);
+                var r = rnd(38, 86) * s;
+                var mx = Math.cos(a) * r;
+                var my = Math.sin(a) * r;
+                play(root, d, [
+                    { transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 },
+                    { transform: 'translate(calc(-50% + ' + (mx * .55) + 'px),calc(-50% + ' + (my * .8) + 'px)) scale(1.1)', opacity: 1, offset: .3 },
+                    { transform: 'translate(calc(-50% + ' + mx + 'px),calc(-50% + ' + (my + 34 * s) + 'px)) scale(.25)', opacity: 0 }
+                ], { duration: rnd(760, 1150), easing: 'cubic-bezier(.15,.75,.35,1)' });
+            }
+        },
+
+        bubble: function (root, x, y, s) {
+            for (var i = 0; i < 7; i++) {
+                var d = node(root, 'mcf-bubble', x, y);
+                var size = rnd(7, 17) * s;
+                d.style.width = size + 'px';
+                d.style.height = size + 'px';
+                var dx = rnd(-26, 26) * s;
+                var dy = -rnd(60, 130) * s;
+                play(root, d, [
+                    { transform: 'translate(-50%,-50%) scale(.35)', opacity: 0 },
+                    { transform: 'translate(calc(-50% + ' + (dx * .45) + 'px),calc(-50% + ' + (dy * .4) + 'px)) scale(1)', opacity: .95, offset: .35 },
+                    { transform: 'translate(calc(-50% + ' + (dx * .8) + 'px),calc(-50% + ' + (dy * .72) + 'px)) scale(1)', opacity: .7, offset: .7 },
+                    { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(1.15)', opacity: 0 }
+                ], { duration: rnd(1000, 1500), delay: i * 30, easing: 'cubic-bezier(.3,.7,.4,1)' });
+            }
+        },
+
+        confetti: function (root, x, y, s) {
+            var colors = ['#ff6b6b', '#ffd93d', '#6bcB77', '#4d96ff', '#ff9f68', '#c084fc'];
+            for (var i = 0; i < 14; i++) {
+                var d = node(root, 'mcf-confetti', x, y);
+                var w = rnd(5, 9) * s;
+                var h = rnd(8, 14) * s;
+                d.style.width = w + 'px';
+                d.style.height = h + 'px';
+                d.style.backgroundColor = pick(colors);
+                var dx = rnd(-70, 70) * s;
+                var dy = rnd(45, 130) * s;
+                play(root, d, [
+                    { transform: 'translate(-50%,-50%) rotate(0deg) rotateY(0deg)', opacity: 1 },
+                    { transform: 'translate(calc(-50% + ' + (dx * .5) + 'px),calc(-50% + ' + (dy * .3) + 'px)) rotate(' + rnd(180, 420) + 'deg) rotateY(' + rnd(120, 300) + 'deg)', opacity: 1, offset: .5 },
+                    { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) rotate(' + rnd(520, 900) + 'deg) rotateY(' + rnd(500, 800) + 'deg)', opacity: 0 }
+                ], { duration: rnd(1000, 1500), delay: i * 12, easing: 'cubic-bezier(.3,.6,.5,1)' });
+            }
+        },
+
+        sakura: function (root, x, y, s) {
+            var colors = ['#ffc7dd', '#ffb3cf', '#ffd9e6', '#f9a8c8', '#fff0f6'];
+            for (var i = 0; i < 8; i++) {
+                var d = node(root, 'mcf-petal', x, y);
+                var size = rnd(9, 15) * s;
+                d.style.width = size + 'px';
+                d.style.height = size * rnd(.8, 1.1) + 'px';
+                d.style.backgroundColor = pick(colors);
+                var dx = rnd(-60, 60) * s;
+                var dy = rnd(40, 110) * s;
+                play(root, d, [
+                    { transform: 'translate(-50%,-50%) scale(.4) rotate(0deg)', opacity: 0 },
+                    { transform: 'translate(calc(-50% + ' + (dx * .35) + 'px),calc(-50% + ' + (dy * .3) + 'px)) scale(1) rotate(' + rnd(90, 200) + 'deg)', opacity: 1, offset: .3 },
+                    { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(.85) rotate(' + rnd(320, 560) + 'deg)', opacity: 0 }
+                ], { duration: rnd(1100, 1650), delay: i * 26, easing: 'cubic-bezier(.25,.7,.4,1)' });
+            }
+        },
+
+        glow: function (root, x, y, s) {
+            var d = node(root, 'mcf-glow', x, y);
+            var size = 26 * s;
+            d.style.width = size + 'px';
+            d.style.height = size + 'px';
+            play(root, d, [
+                { transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 },
+                { transform: 'translate(-50%,-50%) scale(1)', opacity: .95, offset: .25 },
+                { transform: 'translate(-50%,-50%) scale(' + rnd(2.6, 3.4) + ')', opacity: 0 }
+            ], { duration: 620, easing: 'cubic-bezier(.2,.8,.3,1)' });
+
+            for (var i = 0; i < 4; i++) {
+                var c = '#ffffff';
+                var p = node(root, 'mcf-star', x, y);
+                var ps = rnd(8, 14) * s;
+                p.style.width = ps + 'px';
+                p.style.height = ps + 'px';
+                p.style.backgroundColor = c;
+                p.style.filter = 'drop-shadow(0 0 5px ' + c + ')';
+                var a = Math.random() * Math.PI * 2;
+                var r = rnd(16, 40) * s;
+                play(root, p, [
+                    { transform: 'translate(-50%,-50%) scale(0) rotate(0deg)', opacity: 0 },
+                    { transform: 'translate(calc(-50% + ' + (Math.cos(a) * r * .5) + 'px),calc(-50% + ' + (Math.sin(a) * r * .5) + 'px)) scale(1) rotate(90deg)', opacity: 1, offset: .45 },
+                    { transform: 'translate(calc(-50% + ' + (Math.cos(a) * r) + 'px),calc(-50% + ' + (Math.sin(a) * r) + 'px)) scale(0) rotate(180deg)', opacity: 0 }
+                ], { duration: 700, delay: i * 45, easing: 'cubic-bezier(.3,.9,.4,1)' });
+            }
+        }
+    };
+
+    var EFFECTS = [
+        { id: 'star', name: '星光迸溅' },
+        { id: 'heart', name: '爱心飘散' },
+        { id: 'spark', name: '焰火四起' },
+        { id: 'ripple', name: '水波涟漪' },
+        { id: 'bubble', name: '气泡上浮' },
+        { id: 'confetti', name: '彩纸飘落' },
+        { id: 'sakura', name: '花瓣飞舞' },
+        { id: 'glow', name: '柔光闪现' }
+    ];
+
+    function state() {
+        var root = (typeof db !== 'undefined' && db) ? db : null;
+        if (!root) return null;
+        if (!root.clickEffect || typeof root.clickEffect !== 'object') {
+            root.clickEffect = { on: false, type: 'star', scale: 1 };
+        }
+        if (!makers[root.clickEffect.type]) root.clickEffect.type = 'star';
+        if (typeof root.clickEffect.scale !== 'number' || !isFinite(root.clickEffect.scale)) root.clickEffect.scale = 1;
+        return root.clickEffect;
+    }
+
+    function burst(type, x, y, scale) {
+        var maker = makers[type];
+        if (!maker || typeof document === 'undefined' || !document.body) return;
+        maker(layer(), x, y, scale || 1);
+    }
+
+    function onPointerDown(e) {
+        if (!e) return;
+        var cfg = state();
+        if (!cfg || !cfg.on) return;
+        var x = typeof e.clientX === 'number' ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+        var y = typeof e.clientY === 'number' ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+        burst(cfg.type, x, y, cfg.scale);
+    }
+
+    var bound = false;
+    function boot() {
+        if (bound) return;
+        bound = true;
+        var opts = { capture: true, passive: true };
+        if ('onpointerdown' in window) {
+            document.addEventListener('pointerdown', onPointerDown, opts);
+        } else {
+            document.addEventListener('touchstart', onPointerDown, opts);
+            document.addEventListener('mousedown', onPointerDown, opts);
+        }
+    }
+
+    window.ClickEffect = {
+        EFFECTS: EFFECTS,
+        names: EFFECTS.map(function (e) { return e.name; }),
+        state: state,
+        boot: boot,
+        set: function (patch) {
+            var cfg = state();
+            if (!cfg) return cfg;
+            if (patch && typeof patch === 'object') {
+                if (typeof patch.on === 'boolean') cfg.on = patch.on;
+                if (patch.type && makers[patch.type]) cfg.type = patch.type;
+                if (typeof patch.scale === 'number' && isFinite(patch.scale)) cfg.scale = Math.min(2, Math.max(.6, patch.scale));
+            }
+            if (typeof saveData === 'function') { try { saveData(); } catch (err) { /* ignore */ } }
+            return cfg;
+        },
+        /* 在美化页里点一下试效果：屏幕中部随机位置放一发 */
+        preview: function (type) {
+            var cfg = state();
+            var t = type || (cfg ? cfg.type : 'star');
+            var w = window.innerWidth || document.documentElement.clientWidth || 360;
+            var h = window.innerHeight || document.documentElement.clientHeight || 640;
+            burst(t, w / 2, h * 0.42, (cfg && cfg.scale) || 1);
+        }
+    };
+})();

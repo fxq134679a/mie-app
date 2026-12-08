@@ -1,0 +1,252 @@
+/* ============================================================
+   Liquid Glass UI —— 角色设置页整页液态玻璃风格
+   按 liquidglass.onemorethink.dev 官方组件配方（plain CSS fallback，
+   无 WebGL2 时的正式外观）逐项复刻：
+   - Card:  bg-white/85 + backdrop-blur(3px) + saturate(150%)
+            圆角 28px、无边框/无边线、双层柔和投影
+            (0 16.5px 36px rgba(0,0,0,.08), 0 26.4px 55.9px rgba(0,0,0,.08))
+   - Tabs:  轨道 bg-black/5，高亮滑块 bg-white，pill 圆角
+   - Input: bg-white/70 + border-black/10 + backdrop-blur(md)
+   - Switch: pill 圆角，旋钮白玻璃
+   用法：给 #chat-settings-screen 加 .liquidglass-theme 类。
+   注意：右上角保存按钮 .lgb-glass-button 由 WebGL 引擎渲染，本文件不覆盖。
+   ============================================================ */
+#chat-settings-screen.liquidglass-theme {
+  position: relative;
+  --lg-card-tint: rgba(255, 255, 255, .85);
+  --lg-card-blur: 3px;
+  --lg-card-shadow:
+    0 16.5px 36px rgba(0, 0, 0, .08),
+    0 26.4px 55.9px rgba(0, 0, 0, .08);
+  --lg-ink: #17171a;
+  --lg-ink-soft: rgba(23, 23, 26, .56);
+  --lg-accent: #3291ff;
+  background: #fff;
+}
+
+/* ---------- 页面底：纯白 ---------- */
+#chat-settings-screen.liquidglass-theme .content {
+  background: #fff;
+  color: var(--lg-ink);
+}
+
+/* ---------- 顶栏：白玻璃条 ---------- */
+#chat-settings-screen.liquidglass-theme .app-header {
+  background: rgba(255, 255, 255, .85);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  border-bottom: 1px solid rgba(0, 0, 0, .05);
+  box-shadow: none;
+}
+#chat-settings-screen.liquidglass-theme .app-header .title {
+  color: var(--lg-ink);
+  font-weight: 700;
+}
+
+/* ---------- 返回键：圆形玻璃（GlassButton clear 质感） ---------- */
+#chat-settings-screen.liquidglass-theme .app-header .back-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .6);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, .72);
+  box-shadow: inset 0 1px .6px rgba(255, 255, 255, .62), 0 6px 16px rgba(20, 26, 38, .1), 0 2px 4px rgba(20, 26, 38, .05);
+  color: var(--lg-ink);
+  padding: 0;
+}
+#chat-settings-screen.liquidglass-theme .app-header .back-btn:active { transform: scale(.94); }
+
+/* ---------- 资料区 ---------- */
+#chat-settings-screen.liquidglass-theme .kkt-profile-section { padding-top: 22px; }
+#chat-settings-screen.liquidglass-theme .kkt-profile-avatar {
+  border: 1px solid rgba(255, 255, 255, .72);
+  box-shadow: var(--lg-card-shadow);
+  background: rgba(255, 255, 255, .85);
+}
+#chat-settings-screen.liquidglass-theme .kkt-profile-name {
+  color: var(--lg-ink);
+  font-weight: 700;
+}
+
+/* ---------- 设置 Tab：官方 GlassTabs 轨道 + 白色高亮滑块 ---------- */
+#chat-settings-screen.liquidglass-theme .settings-tabs {
+  background: rgba(0, 0, 0, .05);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  padding: 4px;
+}
+#chat-settings-screen.liquidglass-theme .settings-tab-item {
+  color: var(--lg-ink-soft);
+  border-radius: 999px;
+  font-weight: 600;
+  transition: color .2s ease;
+}
+body.a-mode #chat-settings-screen.liquidglass-theme .settings-tab-item.active,
+#chat-settings-screen.liquidglass-theme .settings-tab-item.active {
+  color: var(--lg-ink);
+  background: #fff;
+  border: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 4px 10px rgba(0, 0, 0, .05);
+}
+
+/* ---------- 功能大框：官方 GlassCard 配方 ---------- */
+#chat-settings-screen.liquidglass-theme .kkt-group {
+  background: var(--lg-card-tint);
+  -webkit-backdrop-filter: blur(var(--lg-card-blur)) saturate(150%);
+  backdrop-filter: blur(var(--lg-card-blur)) saturate(150%);
+  border: 1px solid transparent;
+  border-radius: 28px;
+  box-shadow: var(--lg-card-shadow);
+  overflow: hidden;
+}
+#chat-settings-screen.liquidglass-theme .kkt-item {
+  border-bottom-color: rgba(0, 0, 0, .055);
+}
+#chat-settings-screen.liquidglass-theme .kkt-item:last-child { border-bottom-color: transparent; }
+#chat-settings-screen.liquidglass-theme .kkt-item:active { background: rgba(255, 255, 255, .5); }
+#chat-settings-screen.liquidglass-theme .kkt-item-title,
+#chat-settings-screen.liquidglass-theme .kkt-item-label { color: var(--lg-ink); font-weight: 600; }
+#chat-settings-screen.liquidglass-theme .kkt-item-subtitle,
+#chat-settings-screen.liquidglass-theme .kkt-item-control,
+#chat-settings-screen.liquidglass-theme .kkt-arrow { color: var(--lg-ink-soft); }
+
+/* ---------- 输入控件：官方 GlassInput 配方 ---------- */
+#chat-settings-screen.liquidglass-theme input[type="text"],
+#chat-settings-screen.liquidglass-theme input[type="number"],
+#chat-settings-screen.liquidglass-theme input[type="password"],
+#chat-settings-screen.liquidglass-theme input[type="url"],
+#chat-settings-screen.liquidglass-theme textarea,
+#chat-settings-screen.liquidglass-theme select {
+  background: rgba(255, 255, 255, .7) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 0, 0, .1) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04) !important;
+  color: var(--lg-ink) !important;
+}
+#chat-settings-screen.liquidglass-theme input:focus,
+#chat-settings-screen.liquidglass-theme textarea:focus,
+#chat-settings-screen.liquidglass-theme select:focus {
+  border-color: rgba(50, 145, 255, .6) !important;
+  box-shadow: 0 0 0 2px rgba(50, 145, 255, .2) !important;
+}
+#chat-settings-screen.liquidglass-theme input::placeholder,
+#chat-settings-screen.liquidglass-theme textarea::placeholder { color: rgba(23, 23, 26, .4); }
+#chat-settings-screen.liquidglass-theme input[type="range"] { accent-color: var(--lg-accent); }
+
+/* ---------- 开关：官方 GlassSwitch pill + 白玻璃旋钮 ---------- */
+#chat-settings-screen.liquidglass-theme .kkt-switch,
+#chat-settings-screen.liquidglass-theme .kkt-slider,
+#chat-settings-screen.liquidglass-theme .a-mode-switch-slider {
+  background: rgba(0, 0, 0, .1);
+  border: 1px solid rgba(255, 255, 255, .6);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08);
+  border-radius: 999px;
+}
+#chat-settings-screen.liquidglass-theme .kkt-slider:before {
+  background: #fff;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .2), inset 0 1px 0 #fff;
+}
+#chat-settings-screen.liquidglass-theme input:checked + .kkt-slider,
+#chat-settings-screen.liquidglass-theme .a-mode-switch input:checked + .a-mode-switch-slider {
+  background: var(--lg-accent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08);
+}
+/* mono-switch */
+#chat-settings-screen.liquidglass-theme .mono-switch .mono-track {
+  background: rgba(0, 0, 0, .1);
+  border: 1px solid rgba(255, 255, 255, .6);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08);
+  border-radius: 999px;
+}
+#chat-settings-screen.liquidglass-theme .mono-switch .mono-knob {
+  background: #fff;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .2), inset 0 1px 0 #fff;
+}
+#chat-settings-screen.liquidglass-theme .mono-switch input:checked ~ .mono-track { background: var(--lg-accent); }
+#chat-settings-screen.liquidglass-theme .mono-switch input:checked ~ .mono-knob { background: #fff; }
+
+/* ---------- 普通按钮：官方 GlassButton clear 质感 ---------- */
+#chat-settings-screen.liquidglass-theme .kkt-group .btn,
+#chat-settings-screen.liquidglass-theme .kkt-item .btn,
+#chat-settings-screen.liquidglass-theme .toolbar-toggle-btn {
+  background: rgba(255, 255, 255, .6);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 999px;
+  box-shadow: inset 0 1px .6px rgba(255, 255, 255, .62), 0 6px 16px rgba(20, 26, 38, .1), 0 2px 4px rgba(20, 26, 38, .05);
+  color: var(--lg-ink);
+  font-weight: 600;
+}
+#chat-settings-screen.liquidglass-theme .btn:active { transform: scale(.96); }
+#chat-settings-screen.liquidglass-theme .btn.btn-primary { background: var(--lg-accent); color: #fff; border-color: transparent; }
+#chat-settings-screen.liquidglass-theme .btn.btn-danger { background: #ff375f; color: #fff; border-color: transparent; }
+#chat-settings-screen.liquidglass-theme .btn .btn-text { color: inherit; }
+
+/* ---------- 功能卡 / 预览 / 工具栏 / 标签：同 Card 配方 ---------- */
+#chat-settings-screen.liquidglass-theme .feature-card,
+#chat-settings-screen.liquidglass-theme .toolbar-main-box,
+#chat-settings-screen.liquidglass-theme .bubble-css-preview {
+  background: var(--lg-card-tint);
+  -webkit-backdrop-filter: blur(var(--lg-card-blur)) saturate(150%);
+  backdrop-filter: blur(var(--lg-card-blur)) saturate(150%);
+  border: 1px solid transparent;
+  border-radius: 28px;
+  box-shadow: var(--lg-card-shadow);
+}
+#chat-settings-screen.liquidglass-theme .feature-card.is-on { background: rgba(50, 145, 255, .14); }
+#chat-settings-screen.liquidglass-theme .feature-card-title { color: var(--lg-ink); font-weight: 600; }
+#chat-settings-screen.liquidglass-theme .feature-card-desc { color: var(--lg-ink-soft); }
+#chat-settings-screen.liquidglass-theme .toolbar-search-input,
+#chat-settings-screen.liquidglass-theme .toolbar-replace-input {
+  background: rgba(255, 255, 255, .7) !important;
+  border: 1px solid rgba(0, 0, 0, .1) !important;
+  border-radius: 10px !important;
+  color: var(--lg-ink) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04) !important;
+}
+#chat-settings-screen.liquidglass-theme .sticker-group-tag {
+  background: rgba(255, 255, 255, .6);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .08);
+  color: var(--lg-ink);
+}
+#chat-settings-screen.liquidglass-theme .sticker-group-tag.selected {
+  background: var(--lg-accent);
+  color: #fff;
+}
+
+/* ---------- 小头像 / 图标预览 ---------- */
+#chat-settings-screen.liquidglass-theme .icon-preview,
+#chat-settings-screen.liquidglass-theme .kkt-small-avatar {
+  border: 1px solid rgba(255, 255, 255, .72);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .1);
+}
+
+/* ---------- 页内弹窗：官方 Dialog 玻璃面 ---------- */
+#chat-settings-screen.liquidglass-theme .modal-window {
+  background: rgba(255, 255, 255, .85);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 28px;
+  box-shadow: var(--lg-card-shadow), 0 30px 80px rgba(0, 0, 0, .12);
+  color: var(--lg-ink);
+}
+
+/* ---------- 保护：右上角玻璃保存按钮不受本风格影响 ---------- */
+#chat-settings-screen.liquidglass-theme .app-header #chat-settings-save-btn.lgb-glass-button {
+  /* 由 WebGL 引擎 + settings.css 的规则渲染，这里不做任何覆盖 */
+}

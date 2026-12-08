@@ -1,0 +1,115 @@
+/* ── 液态玻璃弹出面板（lg-pop）────────────────────────────────────────────
+   把 bilalgursen/liquid-glass 的 GlassSelect / GlassPopup 用纯 CSS 复刻：
+   面板和触发器是同一块玻璃——面板从触发器那一小块"长"成自己的大小（宽高 / 圆角 / 位置
+   逐帧插值，中途略超出再落定），选项按 --i 依次浮上来；关闭就是同一段动作倒放。
+
+   动效不交给 CSS 过渡（cubic-bezier 会在终点前冲过头再停一下），由 js/modules/lg_pop.js
+   逐帧积分弹簧，只往 .lg-pop 根上写 4 个变量：
+     --lg-top  面板顶边（面板已长到自身大小时 = 触发器高 + 10）
+     --lg-w    面板宽        --lg-h 面板高        --lg-r 圆角
+   结构：
+     <div class="lg-pop">
+       <button class="lg-pop__anchor">…</button>
+       <div class="lg-pop__panel">
+         <div class="lg-pop__list">
+           <div class="lg-pop__item" style="--i:0">…</div>
+   材质照官方 CARD：白色 60% 着色 + 10.25px 磨砂 + 1.5 倍饱和 + 0.3px 发丝边（黑 8%）。
+   ─────────────────────────────────────────────────────────────────────── */
+
+.lg-pop {
+    position: relative;
+    flex: none;
+}
+
+/* 触发器：按下鼓一点点（官方 PRESS_SCALE 1.08），不做 overshoot 曲线；
+   它压在面板上面，所以玻璃是从按钮底下长出来的，按钮上的字始终完整 */
+.lg-pop__anchor {
+    position: relative;
+    z-index: 2;
+    transform: scale(calc(1 + .08 * var(--lg-press, 0)));
+    transition: transform .18s ease-out;
+}
+
+.lg-pop__panel {
+    position: absolute;
+    right: 0;
+    top: var(--lg-top, calc(100% + 10px));
+    width: var(--lg-w, 220px);
+    height: var(--lg-h, auto);
+    max-width: 72vw;
+    max-height: 58vh;
+    border-radius: var(--lg-r, 24px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    z-index: 1;
+    opacity: clamp(0, calc(var(--lg-p, 0) * 14), 1);
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .78) 0%, rgba(255, 255, 255, .58) 100%);
+    -webkit-backdrop-filter: blur(10.25px) saturate(1.5);
+    backdrop-filter: blur(10.25px) saturate(1.5);
+    box-shadow:
+        0 24px 60px rgba(0, 0, 0, .13),
+        0 4px 14px rgba(0, 0, 0, .06),
+        inset 0 0 0 .5px rgba(0, 0, 0, .13),
+        inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+
+.lg-pop.is-on .lg-pop__panel { pointer-events: auto; }
+
+/* 量自然尺寸时用：临时挪成 fixed + 内容撑开，量完立刻摘掉（面板尺寸只认内容，不受触发器约束） */
+.lg-pop__panel.is-measuring {
+    position: fixed;
+    left: -9999px;
+    top: 0;
+    right: auto;
+    width: max-content;
+    height: auto;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* 列表按"最终尺寸"钉在面板右上角：玻璃在长大，内容不动，只是被玻璃的边缘一点点揭开
+   （官方说的 "the surface's content stays in place while the glass opens over it"） */
+.lg-pop__list {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--lg-full-w, 220px);
+    height: var(--lg-full-h, auto);
+    box-sizing: border-box;
+    padding: 6px;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+.lg-pop__list::-webkit-scrollbar { display: none; }
+
+/* 量自然尺寸时列表回到普通流，让面板撑开 */
+.lg-pop__panel.is-measuring .lg-pop__list {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+}
+
+/* 玻璃还在长的时候列表不滚，也不压字 */
+.lg-pop.is-opening .lg-pop__list { overflow: hidden; }
+
+/* 长身体的这 250ms 里先不开磨砂：宽高逐帧变会让 backdrop-filter 每帧重算，掉帧；
+   落定后再上磨砂，视觉上就是玻璃"定住"的那一下 */
+.lg-pop.is-opening .lg-pop__panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+.lg-pop__item {
+    flex: none;   /* 行高固定，条目多了靠列表滚动，不许被压扁 */
+    --lg-in: clamp(0, calc((var(--lg-p, 0) - var(--lg-base, .6) - var(--i, 0) * var(--lg-step, .03)) / .12), 1);
+    opacity: var(--lg-in);
+    transform: translateY(calc((1 - var(--lg-in)) * 4px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lg-pop__item { opacity: 1; transform: none; }
+    .lg-pop__panel { transition: none; }
+}
