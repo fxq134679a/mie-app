@@ -1,0 +1,25 @@
+{
+ "fs": 48000,
+ "dists": [
+  0.25,
+  0.5,
+  0.75,
+  1.0,
+  1.5
+ ],
+ "shape": [
+  5,
+  360,
+  2,
+  128
+ ],
+ "layout": "dist-major, then azimuth, then ear(0=L,1=R), then tap",
+ "gains": [
+  1.0,
+  0.33,
+  0.25,
+  0.16,
+  0.095
+ ],
+ "source": "Arend/Neidhardt/Porschmann, Spherical Near-Field HRIR Compilation of the Neumann KU100 (CC BY 4.0)"
+}

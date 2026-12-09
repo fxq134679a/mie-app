@@ -22,18 +22,6 @@ const BUBBLE_LIBRARY = [
         receiveSlice: '56 45 18 27',
         receiveWidth: '36px 30px 12px 17px',
         textColor: '#333333'
-    },
-    {
-        id: 'rainbow',
-        name: '彩虹',
-        send: 'img/bubbles/rainbow-send.png',
-        receive: 'img/bubbles/rainbow-receive.png',
-        /* 圆形气泡（源图 98x97 @2x）：四边切片留住彩虹圆环，中心浅色渐变随文字拉伸，×1.3 放大 */
-        sendSlice: '48 48 47 48',
-        sendWidth: '31px 31px 30px 31px',
-        receiveSlice: '48 48 47 48',
-        receiveWidth: '31px 31px 30px 31px',
-        textColor: '#333333'
     }
 ];
 
@@ -185,8 +173,10 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
     const st = document.createElement('style');
     st.id = 'bubble-theme-for-' + chatId;
     let css = '';
+    /* 纯 CSS 气泡（没存图片）：不覆盖气泡外观，外观全靠下面的 customCss */
+    const hasImg = !!(theme.send || theme.receive);
     /* B 模式（自定义气泡样式开着时跳过，互斥） */
-    if (!opts.skipB) {
+    if (hasImg && !opts.skipB) {
         css += `
 /* 气泡库主题：${theme.name} */
 .message-bubble {
@@ -220,7 +210,7 @@ function applyBubbleThemeStyle(chatId, themeId, opts) {
 `;
     }
     /* A 模式（自定义气泡样式开着时跳过，互斥） */
-    if (!opts.skipA) {
+    if (hasImg && !opts.skipA) {
         css += `
 #a-app .a-bubble {
     background: transparent !important;
@@ -393,6 +383,7 @@ let _bbpQuery = '';
 
 /* 创建页状态 */
 const _blCreate = {
+    mode: 'css',                       // 'css' = 只写自定义 CSS；'upload' = 上传背景图 + 贴纸
     editingId: null,                   // 非空 = 正在编辑已有气泡（保存时原地更新，id 不变）
     name: '',
     sendRaw: '', recvRaw: '',          // 上传原图（原比例保留）
@@ -452,6 +443,7 @@ function _ensureBubbleLibOverlay() {
         .blo-card.selected { border-color: rgba(255,107,157,0.7); background: rgba(255,255,255,0.92);
             box-shadow: 0 8px 26px rgba(255,107,157,0.20); }
         .blo-preview { height: 104px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; overflow: hidden; }
+        .blo-preview.is-css { display: block; margin: 0 -10px 8px; }
         .blo-preview .bubble-lib-sample { font-size: 12px; }
         .blo-name { font-size: 12.5px; color: #3c3c43; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .blo-card.selected .blo-name { color: #ff5c95; font-weight: 700; }
@@ -554,6 +546,16 @@ function _ensureBubbleLibOverlay() {
         .bcr-save-mini { border: none; cursor: pointer; border-radius: 14px; padding: 8px 18px; font-size: 13px; font-weight: 700; color: #fff;
             background: linear-gradient(135deg, #ff9cba, #ff6b9d); box-shadow: 0 6px 16px rgba(255,107,157,0.35); }
         .bcr-save-mini:active { transform: scale(.95); }
+        /* 右上角：创建方式切换（CSS / 上传），iOS 小分段控件 */
+        .bcr-mode { flex: none; display: flex; padding: 3px; border-radius: 13px; background: rgba(120,120,128,0.14);
+            -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); z-index: 2; }
+        .bcr-mode-btn { border: none; background: transparent; color: #6b6e7a; font: inherit; font-size: 12px; font-weight: 600;
+            letter-spacing: .5px; padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: background .18s, color .18s;
+            -webkit-tap-highlight-color: transparent; }
+        .bcr-mode-btn.on { background: #fff; color: #111; box-shadow: 0 2px 8px rgba(31,41,66,0.14); }
+        /* 两种创建方式各自的分区：靠 body 上的 class 切换显隐 */
+        #bubble-creator-overlay.mode-css .bcr-mode-up { display: none; }
+        #bubble-creator-overlay.mode-upload .bcr-mode-css { display: none; }
         .bcr-body { flex: 1; overflow-y: auto; padding: 14px 16px calc(28px + env(safe-area-inset-bottom, 0px));
             display: flex; flex-direction: column; gap: 14px; -webkit-overflow-scrolling: touch; }
         .bcr-card { background: rgba(255,255,255,0.66);
@@ -628,7 +630,6 @@ function _ensureBubbleLibOverlay() {
             </div>
         </div>
         <div class="blo-search"><input id="blo-search" type="text" placeholder="搜索气泡名字"></div>
-        <div class="blo-hint">长按气泡可编辑或删除</div>
         <div class="blo-grid" id="blo-grid"></div>
         <input type="file" id="blo-file" accept=".ktheme,.zip,image/png" multiple style="display:none">`;
     document.body.appendChild(ov);
@@ -666,7 +667,10 @@ function _ensureBubbleLibOverlay() {
         <div class="bcr-header">
             <button class="blo-back" id="bcr-back">‹</button>
             <div class="blo-title" id="bcr-title">创建气泡</div>
-            <button class="bcr-save-mini" id="bcr-save-top">保存</button>
+            <div class="bcr-mode" id="bcr-mode">
+                <button type="button" class="bcr-mode-btn on" data-mode="css">CSS</button>
+                <button type="button" class="bcr-mode-btn" data-mode="upload">上传</button>
+            </div>
         </div>
         <div class="bcr-body">
             <div class="bcr-card">
@@ -678,7 +682,7 @@ function _ensureBubbleLibOverlay() {
                     <input class="bcr-name-input" id="bcr-name" maxlength="12" placeholder="我的气泡">
                 </div>
             </div>
-            <div class="bcr-card">
+            <div class="bcr-card bcr-mode-up" id="bcr-sec-bgimg">
                 <div class="bcr-head">气泡背景图 <span class="bcr-chev">▾</span></div>
                 <div class="bcr-card-body">
                     <div class="bcr-uploads">
@@ -689,19 +693,19 @@ function _ensureBubbleLibOverlay() {
                     </div>
                 </div>
             </div>
-            <div class="bcr-card">
+            <div class="bcr-card bcr-mode-up" id="bcr-sec-bgadj">
                 <div class="bcr-head">背景调整 <span class="bcr-chev">▾</span></div>
                 <div class="bcr-card-body">
                     <div class="bcr-num-row" id="bcr-bgadj"></div>
                 </div>
             </div>
-            <div class="bcr-card">
+            <div class="bcr-card bcr-mode-up" id="bcr-sec-textpad">
                 <div class="bcr-head">文字位置 <span class="bcr-chev">▾</span></div>
                 <div class="bcr-card-body">
                     <div class="bcr-num-row" id="bcr-textpad"></div>
                 </div>
             </div>
-            <div class="bcr-card">
+            <div class="bcr-card bcr-mode-up" id="bcr-sec-sticker">
                 <div class="bcr-head">贴纸 <button type="button" class="bcr-mini-btn" id="bcr-sticker-del" style="display:none">移除贴纸</button> <span class="bcr-chev">▾</span></div>
                 <div class="bcr-card-body">
                     <div class="bcr-uploads">
@@ -720,16 +724,20 @@ function _ensureBubbleLibOverlay() {
                     </div>
                 </div>
             </div>
-            <div class="bcr-card">
+            <div class="bcr-card bcr-mode-css" id="bcr-sec-css">
                 <div class="bcr-head">自定义 CSS <span class="bcr-chev">▾</span></div>
                 <div class="bcr-card-body">
-                    <textarea class="bcr-css" id="bcr-css" rows="4" spellcheck="false"></textarea>
+                    <textarea class="bcr-css" id="bcr-css" rows="6" spellcheck="false" placeholder="写 .message-bubble / .message-bubble.sent / .received 的样式，或直接导入 TXT / CSS"></textarea>
                 </div>
             </div>
-            <div class="bcr-card">
+            <div class="bcr-card bcr-mode-css" id="bcr-sec-txtcss">
+                <button type="button" class="bcr-ktheme-btn" id="bcr-txtcss">导入 TXT / CSS → 填进自定义 CSS</button>
+                <input type="file" id="bcr-file-txtcss" accept=".txt,.css,text/plain,text/css" style="display:none">
+            </div>
+            <div class="bcr-card bcr-mode-up" id="bcr-sec-ktheme">
                 <button type="button" class="bcr-ktheme-btn" id="bcr-ktheme">导入 .ktheme / 成对 PNG 文件</button>
             </div>
-            <button type="button" class="bcr-save-big" id="bcr-save-big">保存到气泡库</button>
+            <button type="button" class="bcr-save-big" id="bcr-save-big">创建</button>
         </div>`;
     document.body.appendChild(cr);
 
@@ -748,7 +756,8 @@ function _ensureBubbleLibOverlay() {
             menu.style.cssText = 'position:fixed;inset:0;z-index:10015;background:rgba(0,0,0,0.35);display:none;align-items:flex-end;justify-content:center;';
             menu.innerHTML = '<div style="width:88%;max-width:360px;margin:0 auto 24px;background:#fff;border-radius:16px;overflow:hidden;">'
                 + '<button type="button" id="blo-pm-create" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:15px;color:#111;cursor:pointer;">创建气泡</button>'
-                + '<button type="button" id="blo-pm-manage" style="display:block;width:100%;padding:16px 0;border:none;background:#fff;font-size:15px;color:#111;cursor:pointer;">管理聊天预设</button>'
+                + '<button type="button" id="blo-pm-mymanage" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:15px;color:#111;cursor:pointer;">管理气泡</button>'
+                + '<button type="button" id="blo-pm-manage" style="display:block;width:100%;padding:16px 0;border:none;background:#fff;font-size:15px;color:#111;cursor:pointer;">管理气泡预设</button>'
                 + '<button type="button" id="blo-pm-cancel" style="display:block;width:calc(100% - 16px);margin:8px;padding:14px 0;border:none;border-radius:16px;background:#f2f3f7;font-size:15px;font-weight:600;color:#111;cursor:pointer;">取消</button>'
                 + '</div>';
             document.body.appendChild(menu);
@@ -757,6 +766,10 @@ function _ensureBubbleLibOverlay() {
             menu.querySelector('#blo-pm-create').addEventListener('click', () => {
                 menu.style.display = 'none';
                 _openBubbleCreator();
+            });
+            menu.querySelector('#blo-pm-mymanage').addEventListener('click', () => {
+                menu.style.display = 'none';
+                _openBubbleManage();
             });
             menu.querySelector('#blo-pm-manage').addEventListener('click', () => {
                 menu.style.display = 'none';
@@ -790,8 +803,11 @@ function _ensureBubbleLibOverlay() {
 
     /* ── 创建页事件 ── */
     document.getElementById('bcr-back').addEventListener('click', _closeBubbleCreator);
-    document.getElementById('bcr-save-top').addEventListener('click', _blSaveCreated);
     document.getElementById('bcr-save-big').addEventListener('click', _blSaveCreated);
+    /* 右上角切创建方式 */
+    document.querySelectorAll('#bcr-mode .bcr-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => _blSetCreatorMode(btn.dataset.mode));
+    });
     document.getElementById('bcr-up-send').addEventListener('click', () => document.getElementById('bcr-file-send').click());
     document.getElementById('bcr-up-recv').addEventListener('click', () => document.getElementById('bcr-file-recv').click());
     document.getElementById('bcr-up-sticker').addEventListener('click', () => document.getElementById('bcr-file-sticker').click());
@@ -812,6 +828,35 @@ function _ensureBubbleLibOverlay() {
         _blRenderCreatorPreview();
     });
     document.getElementById('bcr-ktheme').addEventListener('click', () => document.getElementById('blo-file').click());
+
+    /* 导入 TXT / CSS：读成文本直接灌进「自定义 CSS」，顺手把这张卡摊开并滚到眼前 */
+    document.getElementById('bcr-txtcss').addEventListener('click', () => document.getElementById('bcr-file-txtcss').click());
+    document.getElementById('bcr-file-txtcss').addEventListener('change', e => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+            const txt = String(r.result || '');
+            if (!txt.trim()) { if (typeof showToast === 'function') showToast('这个文件是空的'); return; }
+            const ta = document.getElementById('bcr-css');
+            ta.value = txt;
+            _blCreate.customCss = txt;
+            _blSyncPreviewCss();
+            const card = ta.closest('.bcr-card');
+            if (card) card.classList.add('open');
+            // 名字还空着就用文件名当名字
+            const nmEl = document.getElementById('bcr-name');
+            if (nmEl && !nmEl.value.trim()) {
+                nmEl.value = f.name.replace(/\.(txt|css)$/i, '').slice(0, 12);
+                _blCreate.name = nmEl.value;
+            }
+            if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (typeof showToast === 'function') showToast('已导入到自定义 CSS');
+        };
+        r.onerror = () => { if (typeof showToast === 'function') showToast('这个文件读不出来'); };
+        r.readAsText(f, 'utf-8');
+    });
     document.getElementById('bcr-css').addEventListener('input', e => {
         _blCreate.customCss = e.target.value;
         _blSyncPreviewCss();
@@ -1012,7 +1057,25 @@ function _openBubbleCreator(theme) {
     document.querySelectorAll('#bubble-creator-overlay .bcr-card.open').forEach(c => c.classList.remove('open'));
     const tEl = document.getElementById('bcr-title');
     if (tEl) tEl.textContent = (theme && theme.id) ? '编辑气泡' : '创建气泡';
+    const saveBtn = document.getElementById('bcr-save-big');
+    if (saveBtn) saveBtn.textContent = (theme && theme.id) ? '保存修改' : '创建';
+    /* 新建默认落在「自定义 CSS」；编辑老气泡时按它自己的类型回填 */
+    _blSetCreatorMode((theme && (theme.send || theme.receive)) ? 'upload' : 'css');
     document.getElementById('bubble-creator-overlay').classList.add('visible');
+}
+
+/* 切换创建方式：css = 只写自定义 CSS；upload = 上传背景图 + 贴纸 */
+function _blSetCreatorMode(mode) {
+    _blCreate.mode = mode === 'upload' ? 'upload' : 'css';
+    const ov = document.getElementById('bubble-creator-overlay');
+    if (ov) {
+        ov.classList.toggle('mode-css', _blCreate.mode === 'css');
+        ov.classList.toggle('mode-upload', _blCreate.mode === 'upload');
+    }
+    document.querySelectorAll('#bcr-mode .bcr-mode-btn').forEach(b => {
+        b.classList.toggle('on', b.dataset.mode === _blCreate.mode);
+    });
+    _blRenderCreatorPreview();
 }
 
 /* 编辑模式：把已有气泡的资料灌回创建页（名字/图片/文字位置/自定义 CSS 均可改） */
@@ -1204,15 +1267,13 @@ function _blStickerCss(scale) {
     return `left:${_blCreate.stickerX}%;top:${_blCreate.stickerY}%;transform:translate(-50%,-50%);width:${scale}%;`;
 }
 
-/* 预览区同步用户自定义 CSS */
+/* 预览区同步用户自定义 CSS（不再往全局 head 注入，只在预览 iframe 里生效） */
+let _blPvTimer = null;
 function _blSyncPreviewCss() {
-    let el = document.getElementById('bcr-css-style');
-    if (!el) {
-        el = document.createElement('style');
-        el.id = 'bcr-css-style';
-        document.head.appendChild(el);
-    }
-    el.textContent = _blCreate.customCss || '';
+    const old = document.getElementById('bcr-css-style');
+    if (old) old.remove();
+    clearTimeout(_blPvTimer);
+    _blPvTimer = setTimeout(_blRenderCreatorPreview, 240);
 }
 
 /* 上传块 / 贴纸工具 重渲染 */
@@ -1240,6 +1301,11 @@ function _blRenderCreatorTools() {
 function _blRenderCreatorPreview() {
     const pv = document.getElementById('bcr-preview');
     if (!pv) return;
+    if (_blCreate.mode === 'css') {
+        pv.innerHTML = '';
+        pv.appendChild(_blCssPreviewIframe());
+        return;
+    }
     const n = v => Math.max(0, Math.round(Number(v) || 0));
     const pad = `${n(_blCreate.textPad.t)}px ${n(_blCreate.textPad.r)}px ${n(_blCreate.textPad.b)}px ${n(_blCreate.textPad.l)}px`;
     /* 负数文字位置：padding 钳到 0，超出部分用 translate 补 */
@@ -1257,6 +1323,39 @@ function _blRenderCreatorPreview() {
         return `<div class="bcr-row ${cls}"><span class="bcr-bubble message-bubble ${cls}" style="border-width:${geo.width};border-image-source:url('${src}');border-image-slice:${geo.slice} fill;color:${geo.textColor || '#333'};padding:${pad};${geo.ratio ? `aspect-ratio:${geo.ratio};` : ''}">${stk}<span class="bubble-content" style="${shiftSty}">今天也要开心呀</span></span></div>`;
     };
     pv.innerHTML = mk(_blCreate.recvSrc, _blCreate.recvGeo, 'received') + mk(_blCreate.sendSrc, _blCreate.sendGeo, 'sent');
+}
+
+/* CSS 模式预览：和「角色设置 → 自定义气泡样式」那个预览同一套做法
+   把用户 CSS 原样灌进一个沙箱 iframe（选择器像真实页面一样命中，且绝不污染外层） */
+function _blCssPreviewIframe() {
+    const css = String(_blCreate.customCss || '').trim();
+    const safeCss = css.replace(/<\/(style|script)/gi, '<\\/$1');
+    const fallback = css ? '' : `
+        .message-bubble{max-width:72%;padding:9px 13px;border-radius:16px;font-size:14px;line-height:1.45;
+            box-shadow:0 2px 8px rgba(31,41,66,.10);}
+        .message-bubble.received{background:#fff;color:#333;border-bottom-left-radius:5px;}
+        .message-bubble.sent{background:#d7ecff;color:#123149;border-bottom-right-radius:5px;}
+    `;
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-same-origin');
+    frame.style.cssText = 'width:100%;height:176px;border:none;display:block;background:transparent;border-radius:14px;';
+    frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+        html,body{height:100%;margin:0;padding:0;background:transparent;font-family:-apple-system,'PingFang SC',sans-serif;}
+        #chat-room-screen{min-height:100%;box-sizing:border-box;padding:18px 14px;display:flex;flex-direction:column;justify-content:center;gap:12px;}
+        .message-bubble-row{display:flex;width:100%;}
+        .message-bubble-row.sent-row{justify-content:flex-end;}
+        .message-bubble-row.received-row{justify-content:flex-start;}
+        ${fallback}
+    </style><style>${safeCss}</style><style>
+        /* 用户 CSS 之后兜底：预览里除气泡外的一切保持透明，不铺背景 */
+        html,body,#chat-room-screen{background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;}
+    </style></head><body>
+    <div id="chat-room-screen">
+        <div class="message-bubble-row received-row"><div class="message-bubble received">今天也要开心呀</div></div>
+        <div class="message-bubble-row sent-row"><div class="message-bubble sent">今天也要开心呀</div></div>
+    </div>
+    </body></html>`;
+    return frame;
 }
 
 /* 贴纸合成进气泡图（X/Y 中心点百分比 + 大小），返回 PNG dataURL */
@@ -1277,24 +1376,30 @@ function _blComposeSticker(srcImg, stickerImg, xPct, yPct, scaleFrac) {
 async function _blSaveCreated() {
     const nameEl = document.getElementById('bcr-name');
     const name = (nameEl && nameEl.value.trim()) || '我的气泡';
-    if (!_blCreate.sendSrc && !_blCreate.recvSrc) {
-        if (typeof showToast === 'function') showToast('先上传气泡背景图');
+    const hasImg = !!(_blCreate.sendSrc || _blCreate.recvSrc);
+    const hasCss = !!String(_blCreate.customCss || '').trim();
+    if (!hasImg && !hasCss) {
+        if (typeof showToast === 'function') showToast('先上传气泡背景图，或者写 / 导入自定义 CSS');
         return;
     }
     try {
-        /* 只上传了一边时，另一边沿用同一张图 */
-        let send = _blCreate.sendSrc || _blCreate.recvSrc;
-        let recv = _blCreate.recvSrc || _blCreate.sendSrc;
-        let sendGeo = _blCreate.sendGeo || _blCreate.recvGeo;
-        let recvGeo = _blCreate.recvGeo || _blCreate.sendGeo;
-        if (_blCreate.stickerSrc) {
-            const st = await _blLoadImage(_blCreate.stickerSrc);
-            const sImg = await _blLoadImage(send), rImg = await _blLoadImage(recv);
-            const sc = _blCreate.stickerScale / 100;
-            send = _blComposeSticker(sImg, st, _blCreate.stickerX, _blCreate.stickerY, sc);
-            recv = _blComposeSticker(rImg, st, _blCreate.stickerX, _blCreate.stickerY, sc);
+        let send = '', recv = '', sendGeo = null, recvGeo = null;
+        if (hasImg) {
+            /* 只上传了一边时，另一边沿用同一张图 */
+            send = _blCreate.sendSrc || _blCreate.recvSrc;
+            recv = _blCreate.recvSrc || _blCreate.sendSrc;
+            sendGeo = _blCreate.sendGeo || _blCreate.recvGeo;
+            recvGeo = _blCreate.recvGeo || _blCreate.sendGeo;
+            if (_blCreate.stickerSrc) {
+                const st = await _blLoadImage(_blCreate.stickerSrc);
+                const sImg = await _blLoadImage(send), rImg = await _blLoadImage(recv);
+                const sc = _blCreate.stickerScale / 100;
+                send = _blComposeSticker(sImg, st, _blCreate.stickerX, _blCreate.stickerY, sc);
+                recv = _blComposeSticker(rImg, st, _blCreate.stickerX, _blCreate.stickerY, sc);
+            }
         }
-        const payload = {
+        /* 纯 CSS 气泡：不存图片，只靠 customCss 生效（聊天里按「无图主题」处理） */
+        const payload = hasImg ? {
             name,
             send, receive: recv,
             sendSlice: sendGeo.slice, sendWidth: sendGeo.width,
@@ -1303,6 +1408,14 @@ async function _blSaveCreated() {
             textColor: sendGeo.textColor || recvGeo.textColor || '#333333',
             textPad: { ..._blCreate.textPad },
             customCss: _blCreate.customCss || ''
+        } : {
+            name,
+            send: '', receive: '',
+            sendSlice: '', sendWidth: '', receiveSlice: '', receiveWidth: '',
+            textColor: '#333333',
+            textPad: { ..._blCreate.textPad },
+            customCss: _blCreate.customCss || '',
+            cssOnly: true
         };
         const editingId = _blCreate.editingId;
         if (editingId) {
@@ -1340,10 +1453,41 @@ function _scaleWidthStr(widthStr, k) {
     }).join(' ');
 }
 
+/* 纯 CSS 气泡在气泡库卡片里的缩略预览：单条气泡塞进沙箱 iframe */
+function _blCssCardFrame(css) {
+    const safeCss = String(css || '').replace(/<\/(style|script)/gi, '<\\/$1');
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-same-origin');
+    frame.setAttribute('scrolling', 'no');
+    frame.style.cssText = 'width:100%;height:104px;border:none;display:block;background:transparent;pointer-events:none;';
+    frame.srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+        html,body{height:100%;margin:0;padding:0;background:transparent;overflow:hidden;
+            font-family:-apple-system,'PingFang SC',sans-serif;}
+        .stage{height:100%;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;justify-content:center;}
+        /* 用户没写到的部分给一版中性底，保证任何 CSS 都能看出形状 */
+        .message-bubble{display:inline-block;max-width:88%;font-size:12px;line-height:1.4;padding:8px 12px;
+            border-radius:14px;background:rgba(255,255,255,.94);color:#333;border:1px solid #e7e8ee;
+            box-shadow:0 2px 8px rgba(31,41,66,.06);}
+    </style><style>${safeCss}</style><style>
+        html,body,.stage{background:transparent !important;background-image:none !important;border:none !important;
+            box-shadow:none !important;outline:none !important;}
+    </style></head><body>
+    <div class="stage"><div class="message-bubble received">你好呀</div></div>
+    </body></html>`;
+    return frame;
+}
+
 function _mkBloPreview(theme) {
     const box = document.createElement('div');
     box.className = 'blo-preview';
-    if (!theme) {
+    if (theme && !theme.receive && String(theme.customCss || '').trim()) {
+        /* 纯 CSS 气泡：卡片里也要看到用户 CSS 的真实样子（沙箱 iframe，避样式泄漏） */
+        box.classList.add('is-css');
+        box.appendChild(_blCssCardFrame(theme.customCss));
+        return box;
+    }
+    if (!theme || !theme.receive) {
+        /* 默认气泡 / 空 CSS 气泡都用素色示例 */
         box.innerHTML = '<span class="blo-default-sample">你好呀</span>';
         return box;
     }
@@ -1374,37 +1518,10 @@ function _renderBubbleLibGrid(filter) {
             card.appendChild(badge);
         }
         if (deletable) {
-            const del = document.createElement('button');
-            del.className = 'blo-del';
-            del.textContent = '×';
-            del.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                if (!confirm(`删除气泡「${name}」？删除后不可恢复。`)) return;
-                const arr = getUserBubbleThemes();
-                const idx = arr.findIndex(t => t.id === id);
-                if (idx > -1) arr.splice(idx, 1);
-                if (typeof db !== 'undefined' && db.defaultBubbleThemeId === id) db.defaultBubbleThemeId = '';
-                if (typeof saveData === 'function') await saveData();
-                _renderBubbleLibGrid(document.getElementById('blo-search').value.trim());
-                if (typeof showToast === 'function') showToast('已删除');
-            });
-            card.appendChild(del);
-
-            /* 长按（500ms）弹出 编辑/删除 操作单；桌面端右键同样呼出 */
-            const startLP = () => {
-                _blLPFired = false;
-                clearTimeout(_blLPTimer);
-                _blLPTimer = setTimeout(() => { _blLPFired = true; _openBubbleThemeActions(id, name); }, 500);
-            };
-            const cancelLP = () => clearTimeout(_blLPTimer);
-            card.addEventListener('touchstart', startLP, { passive: true });
-            card.addEventListener('touchend', cancelLP, { passive: true });
-            card.addEventListener('touchmove', cancelLP, { passive: true });
-            card.addEventListener('contextmenu', (e) => { e.preventDefault(); _blLPFired = true; _openBubbleThemeActions(id, name); });
+            /* 用户气泡不再在卡片上挂 × / 长按操作：编辑和删除统一走「＋ → 管理气泡」 */
+            card.dataset.userTheme = '1';
         }
         card.addEventListener('click', () => {
-            /* 长按刚触发完的这次 click 不算选用 */
-            if (_blLPFired) { _blLPFired = false; return; }
             if (typeof _blOnPick === 'function') _blOnPick(id);
             _closeBubbleLibOverlay();
         });
@@ -1421,7 +1538,129 @@ function _renderBubbleLibGrid(filter) {
     }
 }
 
-/* 长按气泡 → 编辑/删除 操作单 */
+/* ══════ 管理气泡：自定义气泡的编辑 / 删除（＋ 菜单第二项进这里） ══════ */
+function _bmgEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function _ensureBubbleManageOverlay() {
+    if (document.getElementById('bubble-manage-overlay')) return;
+    const st = document.createElement('style');
+    st.id = 'bubble-manage-style';
+    st.textContent = `
+        #bubble-manage-overlay { position: fixed; inset: 0; z-index: 10005; display: none; flex-direction: column;
+            background: linear-gradient(180deg,#fbfbfd 0%,#f4f5f8 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+        #bubble-manage-overlay.visible { display: flex; }
+        .bmg-header { flex: none; display: flex; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 12px;
+            background: rgba(255,255,255,0.82); border-bottom: 0.5px solid rgba(0,0,0,0.08);
+            -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); }
+        .bmg-back { width: 34px; height: 34px; border: none; background: rgba(0,0,0,0.05); border-radius: 50%;
+            font-size: 22px; line-height: 1; color: #111; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; padding: 0 0 3px 0; flex: none; }
+        .bmg-title { flex: 1; text-align: center; font-size: 16px; font-weight: 600; color: #111; letter-spacing: .3px; }
+        .bmg-count { flex: none; width: 34px; text-align: right; font-size: 12px; color: #9aa0ad; font-family: ui-monospace, Menlo, Consolas, monospace; }
+        .bmg-body { flex: 1; overflow-y: auto; padding: 14px 14px calc(24px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
+        .bmg-list { display: flex; flex-direction: column; gap: 10px; }
+        .bmg-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 18px;
+            background: rgba(255,255,255,0.92); border: 0.5px solid rgba(0,0,0,0.07);
+            box-shadow: 0 8px 20px rgba(20,22,30,0.06), inset 0 1px 0 rgba(255,255,255,0.9); }
+        .bmg-thumb { flex: none; width: 46px; height: 46px; border-radius: 12px; background: #f2f3f7;
+            display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .bmg-thumb img { max-width: 92%; max-height: 92%; object-fit: contain; }
+        .bmg-main { flex: 1; min-width: 0; }
+        .bmg-name { font-size: 14px; font-weight: 600; color: #111; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bmg-sub { margin-top: 4px; font-size: 10.5px; color: #9aa0ad; font-family: ui-monospace, Menlo, Consolas, monospace; }
+        .bmg-btn { flex: none; height: 30px; padding: 0 12px; border: 0.5px solid rgba(0,0,0,0.13); border-radius: 10px;
+            background: #fff; color: #111; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+            -webkit-tap-highlight-color: transparent; }
+        .bmg-btn.ghost { background: transparent; color: #b0392f; border-color: rgba(176,57,47,0.28); }
+        .bmg-btn:active { transform: scale(.96); }
+        .bmg-empty { padding: 60px 20px; text-align: center; font-size: 13px; color: #9aa0ad; letter-spacing: 1px; }
+    `;
+    document.head.appendChild(st);
+
+    const ov = document.createElement('div');
+    ov.id = 'bubble-manage-overlay';
+    ov.innerHTML = `
+        <div class="bmg-header">
+            <button class="bmg-back" id="bmg-back">‹</button>
+            <div class="bmg-title">管理气泡</div>
+            <div class="bmg-count" id="bmg-count">0</div>
+        </div>
+        <div class="bmg-body"><div class="bmg-list" id="bmg-list"></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#bmg-back').addEventListener('click', _closeBubbleManage);
+}
+
+function _closeBubbleManage() {
+    const ov = document.getElementById('bubble-manage-overlay');
+    if (ov) ov.classList.remove('visible');
+}
+
+function _renderBubbleManageList() {
+    const list = document.getElementById('bmg-list');
+    if (!list) return;
+    const arr = getUserBubbleThemes();
+    const cnt = document.getElementById('bmg-count');
+    if (cnt) cnt.textContent = String(arr.length);
+    if (!arr.length) {
+        list.innerHTML = '<div class="bmg-empty">还没有自定义气泡<br>用「创建气泡」做一个，或用 .ktheme / TXT / CSS 导入</div>';
+        return;
+    }
+    list.innerHTML = arr.map(t => {
+        const sub = t.cssOnly ? '纯 CSS 气泡' : ((t.customCss || t.css) ? '图片气泡 · 带自定义 CSS' : (t.receive || t.send ? '图片气泡' : '气泡'));
+        return `<div class="bmg-row" data-id="${_bmgEsc(t.id)}">
+            <div class="bmg-thumb">${t.receive ? `<img src="${_bmgEsc(t.receive)}" alt="">` : '<span style="font-size:11px;font-weight:700;color:#8a8f9d;letter-spacing:.5px;">CSS</span>'}</div>
+            <div class="bmg-main">
+                <div class="bmg-name">${_bmgEsc(t.name || '未命名气泡')}</div>
+                <div class="bmg-sub">${_bmgEsc(sub)}</div>
+            </div>
+            <button type="button" class="bmg-btn" data-edit="${_bmgEsc(t.id)}">编辑</button>
+            <button type="button" class="bmg-btn ghost" data-del="${_bmgEsc(t.id)}">删除</button>
+        </div>`;
+    }).join('');
+    list.querySelectorAll('[data-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const theme = getBubbleTheme(btn.dataset.edit);
+            if (theme) _openBubbleCreator(theme);
+        });
+    });
+    list.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = btn.dataset.del;
+            const theme = getBubbleTheme(id);
+            const name = (theme && theme.name) || '这个气泡';
+            if (!confirm(`删除气泡「${name}」？删除后不可恢复。`)) return;
+            const a = getUserBubbleThemes();
+            const idx = a.findIndex(t => t.id === id);
+            if (idx > -1) a.splice(idx, 1);
+            if (typeof db !== 'undefined') {
+                if (db.defaultBubbleThemeId === id) db.defaultBubbleThemeId = '';
+                (db.characters || []).forEach(c => { if (c.bubbleThemeId === id) c.bubbleThemeId = ''; });
+                (db.groups || []).forEach(g => {
+                    if (g.bubbleThemeId === id) g.bubbleThemeId = '';
+                    if (g.memberBubbleThemes) {
+                        Object.keys(g.memberBubbleThemes).forEach(mid => { if (g.memberBubbleThemes[mid] === id) delete g.memberBubbleThemes[mid]; });
+                    }
+                });
+            }
+            if (typeof saveData === 'function') await saveData();
+            _renderBubbleManageList();
+            _renderBubbleLibGrid((document.getElementById('blo-search') || { value: '' }).value.trim());
+            if (typeof showToast === 'function') showToast('已删除');
+        });
+    });
+}
+
+function _openBubbleManage() {
+    _ensureBubbleManageOverlay();
+    _renderBubbleManageList();
+    const ov = document.getElementById('bubble-manage-overlay');
+    if (ov) ov.classList.add('visible');
+}
+
+/* 长按气泡 → 编辑/删除 操作单（气泡库已改为走「管理气泡」，此函数保留兼容旧调用） */
 function _removeBubbleThemeActions() {
     const ov = document.getElementById('bubble-theme-actions');
     if (ov) ov.remove();

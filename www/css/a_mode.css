@@ -138,6 +138,54 @@ body.a-mode {
 }
 .glass-select-menu button.on::after { content: '✓'; font-size: 12px; }
 
+/* ==================== 点击特效 · 样式下拉：iOS 液态玻璃（只白底 + 黑字） ==================== */
+#click-fx-select .glass-select-trigger {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    border-radius: 14px;
+    padding: 6px 12px;
+    color: #111;
+    -webkit-backdrop-filter: blur(24px) saturate(200%);
+    backdrop-filter: blur(24px) saturate(200%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 6px 18px rgba(0, 0, 0, 0.10);
+}
+#click-fx-select .glass-select-trigger:active,
+#click-fx-select.open .glass-select-trigger {
+    background: rgba(255, 255, 255, 0.92);
+}
+#click-fx-select .glass-select-arrow { color: #111; opacity: .5; }
+#click-fx-select .glass-select-menu {
+    min-width: 150px;
+    padding: 6px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    -webkit-backdrop-filter: blur(30px) saturate(200%);
+    backdrop-filter: blur(30px) saturate(200%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(0, 0, 0, 0.04), 0 18px 44px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.06);
+    transform: translateY(-8px) scale(0.92);
+    transition: opacity .26s cubic-bezier(.32,1.2,.4,1), transform .26s cubic-bezier(.32,1.2,.4,1), visibility .26s;
+}
+#click-fx-select.open .glass-select-menu {
+    transform: translateY(0) scale(1);
+}
+#click-fx-select .glass-select-menu button {
+    color: #111;
+    font-size: 13.5px;
+    padding: 10px 12px;
+    border-radius: 12px;
+}
+#click-fx-select .glass-select-menu button:hover,
+#click-fx-select .glass-select-menu button:active {
+    background: rgba(0, 0, 0, 0.05);
+}
+#click-fx-select .glass-select-menu button.on {
+    background: rgba(0, 0, 0, 0.055);
+    color: #111;
+    font-weight: 600;
+}
+#click-fx-select .glass-select-menu button.on::after { color: #111; }
+
 /* ==================== A 应用外壳 ==================== */
 #a-app {
     position: fixed;
@@ -1586,6 +1634,49 @@ body.a-chat-on #pet:not(.px-global) { display: block; }
     text-shadow: 0 1px 3px rgba(255, 255, 255, 0.85), 0 0 8px rgba(255, 255, 255, 0.45);
 }
 
+/* ==================== 有壁纸 / 开气象时：顶栏不再压白雾，背景铺满整屏 ==================== */
+/* 原来顶栏自带 0.92 白的渐变 + 18px 毛玻璃，壁纸只铺到 header 下沿就"断"了，
+   上面一条仍是默认白底。有背景时把顶栏彻底透明，背景一路顶到屏幕最上沿。 */
+body.a-mode #a-app:has(#a-bgimg.on) .a-header,
+body.a-mode.aw-live #a-app .a-header,
+body.a-mode.aw-look #a-app .a-header {
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+/* 顶栏文字/图标压在壁纸上：给一层浅描边，深浅壁纸都读得清 */
+#a-app { --a-hd-shadow: 0 1px 2px rgba(255, 255, 255, 0.9), 0 0 10px rgba(255, 255, 255, 0.55); }
+body.a-mode #a-app:has(#a-bgimg.on) .a-title h1,
+body.a-mode #a-app:has(#a-bgimg.on) .a-sub,
+body.a-mode #a-app:has(#a-bgimg.on) .a-iconbtn,
+body.a-mode.aw-live #a-app .a-title h1,
+body.a-mode.aw-live #a-app .a-sub,
+body.a-mode.aw-live #a-app .a-iconbtn,
+body.a-mode.aw-look #a-app .a-title h1,
+body.a-mode.aw-look #a-app .a-sub,
+body.a-mode.aw-look #a-app .a-iconbtn {
+    text-shadow: var(--a-hd-shadow);
+}
+/* 壁纸偏暗时（JS 采样后打上 a-head-light）：顶栏文字换成浅墨 + 暗描边 */
+#a-app.a-head-light { --a-hd-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 12px rgba(0, 0, 0, 0.30); }
+#a-app.a-head-light .a-title h1,
+#a-app.a-head-light .a-sub,
+#a-app.a-head-light .a-iconbtn { color: #f4f4f2; }
+/* 气象 look 图层多是大片天空画面：顶栏用浅墨 + 暗描边（原先的浅描边在亮天空上等于隐形） */
+body.a-mode.aw-look #a-app { --a-hd-shadow: 0 1px 3px rgba(0, 0, 0, 0.50), 0 0 12px rgba(0, 0, 0, 0.35); }
+body.a-mode.aw-look #a-app .a-title h1,
+body.a-mode.aw-look #a-app .a-sub,
+body.a-mode.aw-look #a-app .a-iconbtn { color: #f4f4f2; }
+/* 顶栏没有白雾了，消息滚上来时会跟标题撞在一起：让列表上沿自己淡出代替白雾 */
+body.a-mode #a-app:has(#a-bgimg.on) #a-log,
+body.a-mode.aw-live #a-app #a-log,
+body.a-mode.aw-look #a-app #a-log {
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.35) 40px, #000 92px);
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.35) 40px, #000 92px);
+}
+
 /* ==================== A 独立设置页（开屏语 / API 设置） ==================== */
 #a-splashset,
 #a-apiset {
@@ -2307,4 +2398,72 @@ body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch .l
         #f9fafc 100%) !important;
     opacity: calc(1 - var(--lgs-pc)) !important;
     box-shadow: 0 0 0 .4px rgba(24, 30, 42, .05) !important;
+}
+
+/* ==================== 输入条 / 发送键：玻璃引擎接管 ====================
+   .a-composer = GlassInput 的字段玻璃（tint .74 / blur 3.5，OPTICS 同 GlassSearch），
+   形状照旧（24 圆角、原内边距、高度随文字长）；
+   #a-send = GlassButton 的整块玻璃（clear，press 长大 / hover 微鼓 / 拖动拉扯）。 */
+#a-app .a-composer {
+    position: relative;
+    isolation: isolate;
+}
+
+#a-app .a-composer[data-glass-ready] {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+/* 落影交给 CSS：引擎的阴影按整块画布铺，卡片会长出一条灰带 */
+#a-app .a-composer[data-glass-ready]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .10);
+    pointer-events: none;
+    z-index: -2;
+}
+
+/* 字段里的字压在半透的玻璃上，占位符按官方 placeholder:text-current/50 收淡 */
+#a-app .a-composer[data-glass-ready] #a-box::placeholder {
+    color: rgba(43, 42, 39, .5);
+}
+
+#a-app button.a-send {
+    position: relative;
+    isolation: isolate;
+}
+
+/* 字色跟玻璃的明暗走（官方 data-[glass-tone=light|dark]） */
+#a-app button.a-send[data-glass-ready][data-glass-tone="light"] {
+    color: #1b1b1d;
+}
+
+#a-app button.a-send[data-glass-ready][data-glass-tone="dark"] {
+    color: #ffffff;
+}
+
+/* 深色壁纸下，玻璃转暗：字跟着亮起来（官方 data-[glass-tone=dark]:text-white） */
+#a-app .a-composer[data-glass-ready][data-glass-tone="dark"] #a-box {
+    color: rgba(255, 255, 255, .92);
+}
+
+#a-app .a-composer[data-glass-ready][data-glass-tone="dark"] #a-box::placeholder {
+    color: rgba(255, 255, 255, .5);
+}
+
+#a-app .a-composer[data-glass-ready][data-glass-tone="dark"] .a-ctl {
+    color: rgba(255, 255, 255, .62);
+}
+
+
+/* 玻璃接管后按钮自己的橙底要撤掉，否则会在玻璃后面露一圈橙色 */
+#a-app button.a-send[data-glass-ready] {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
 }

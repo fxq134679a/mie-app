@@ -416,7 +416,27 @@
         if (node) node.remove();
         restoreOriginals(host);
         delete host.dataset.mieLd;
-        host.classList.remove('mie-ld-host');
+        host.classList.remove('mie-ld-host', 'mie-ld-bare');
+    }
+
+    /* 等待容器本身是「胶囊/圆形徽章」（有底色 + 圆角 ≥ 高度一半）时，
+       动画会被圈在一个框里。这种容器要去掉自己的底盘，让动画直接显示在页面上。
+       卡片、面板、骨架屏、提示条(toast)、按钮（圆角小于高度一半或本身是控件）不动。 */
+    function isBadgeBox(host) {
+        try {
+            if (!host || host.closest('button, a, [role="button"], .toast, [data-loading="true"]')) return false;
+            var cs = getComputedStyle(host);
+            var m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor || '');
+            if (!m) return false;
+            var parts = m[1].split(',');
+            var alpha = parts.length > 3 ? parseFloat(parts[3]) : 1;
+            if (!(alpha > 0.01)) return false;
+            var h = host.getBoundingClientRect().height;
+            if (h <= 0) return false;
+            var r = parseFloat(cs.borderTopLeftRadius);
+            if (!(r > 0)) return false;
+            return r >= h / 2 - 1;
+        } catch (e) { return false; }
     }
 
     function ensureInject(host, scene, animId) {
@@ -440,6 +460,8 @@
             animId === 'heart' || animId === 'washer') wrap.classList.add('mie-ld--stack');
         host.insertBefore(wrap, host.firstChild);
         host.classList.add('mie-ld-host');
+        if (isBadgeBox(host)) host.classList.add('mie-ld-bare');
+        else host.classList.remove('mie-ld-bare');
         host.dataset.mieLd = animId;
     }
 

@@ -1427,6 +1427,10 @@ function renderCustomizeForm() {
                     <span class="a-mode-switch-slider"></span>
                 </label>
             </div>
+            <div class="island-cfg-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <span class="island-cfg-label">状态图标 CSS</span>
+                <input type="file" id="sim-icons-css-file" accept=".txt,text/plain" style="width:100%;box-sizing:border-box;font-size:12px;border:1px solid #ddd;border-radius:8px;padding:8px;color:#000;background:#fff;">
+            </div>
             <div class="island-cfg-row">
                 <span class="island-cfg-label">电量消耗</span>
                 <label class="a-mode-switch" onclick="event.stopPropagation();">
@@ -1486,6 +1490,8 @@ function renderCustomizeForm() {
                 <input type="checkbox" id="click-fx-switch" ${fxState.on ? 'checked' : ''}>
                 <span class="a-mode-switch-slider"></span>
             </label>
+            <!-- 占位箭头：与「灵动岛」那行结构一致，开关才和它左右对齐 -->
+            <span class="kkt-arrow" aria-hidden="true" style="visibility:hidden;">›</span>
         </div>
         <div class="island-cfg" id="click-fx-cfg" style="display:${fxState.on ? '' : 'none'};">
             <div class="island-cfg-row">
@@ -2115,15 +2121,27 @@ function renderCustomizeForm() {
             else db.simPhoneFrameColor = t.value;
             await saveData();
             if (typeof applySimPhone === 'function') applySimPhone();
+        } else if (t.id === 'sim-icons-css-file') {
+            const file = t.files && t.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async () => {
+                db.simPhoneIconsCss = String(reader.result || '');
+                if (window.SimPhoneUI && typeof SimPhoneUI.setIconsCss === 'function') SimPhoneUI.setIconsCss(db.simPhoneIconsCss);
+                await saveData();
+            };
+            reader.readAsText(file);
         }
     });
 
     document.body.addEventListener('input', (e) => {
         const t = e.target;
-        if (!t || !t.id || (t.id !== 'sim-outside-bg-color' && t.id !== 'sim-frame-color')) return;
-        const root = document.documentElement;
-        if (t.id === 'sim-outside-bg-color') root.style.setProperty('--sim-outside-bg', t.value);
-        else root.style.setProperty('--sim-frame-color', t.value);
+        if (!t || !t.id) return;
+        if (t.id === 'sim-outside-bg-color' || t.id === 'sim-frame-color') {
+            const root = document.documentElement;
+            if (t.id === 'sim-outside-bg-color') root.style.setProperty('--sim-outside-bg', t.value);
+            else root.style.setProperty('--sim-frame-color', t.value);
+        }
     });
 
     // iOS 液态玻璃下拉（通用）：点击触发开合，点选项或点外部自动收起

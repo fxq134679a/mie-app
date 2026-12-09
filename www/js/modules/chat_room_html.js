@@ -141,6 +141,14 @@ const chatRoomHtml = `
                         </div>
                         <span class="expansion-item-name">通话</span>
                     </div>
+                    <div class="expansion-item" id="group-voice-btn">
+                        <div class="expansion-item-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-telephone-outbound" viewBox="0 0 16 16">
+                                <path d="M3.654 1.328a.678.678 0 0 0-1.015-.063L1.605 2.3c-.483.484-.661 1.169-.45 1.77a17.568 17.568 0 0 0 4.168 6.608 17.569 17.569 0 0 0 6.608 4.168c.601.211 1.286.033 1.77-.45l1.034-1.034a.678.678 0 0 0-.063-1.015l-2.307-1.794a.678.678 0 0 0-.58-.122l-2.19.547a1.745 1.745 0 0 1-1.357-.524 1.703 1.703 0 0 1-.462-1.357l.547-2.19a.678.678 0 0 0-.122-.58L3.654 1.328zM1.884.511a1.745 1.745 0 0 1 2.612.163L6.29 2.98c.329.423.445.974.315 1.494l-.547 2.19a.678.678 0 0 0 .178.643 2.335 2.335 0 0 0 2.318.588l2.19-.547a.678.678 0 0 0 .643.178l1.306.789a1.745 1.745 0 0 1 .163 2.612l-1.034 1.034c-.484.484-1.169.661-1.77.45a17.568 17.568 0 0 1-6.608-4.168 17.569 17.569 0 0 1-4.168-6.608c-.211-.601-.034-1.286.45-1.77L1.884.511z"/>
+                            </svg>
+                        </div>
+                        <span class="expansion-item-name">群语音</span>
+                    </div>
                     <div class="expansion-item" id="wallet-btn">
                         <div class="expansion-item-icon">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6C22 4.9 21.1 4 20 4ZM20 18H4V8H20V18ZM4 6H20V6H4Z"/></svg>

@@ -376,6 +376,18 @@ function setupChatRoom() {
         });
     }
 
+    const groupVoiceBtn = document.getElementById('group-voice-btn');
+    if (groupVoiceBtn) {
+        groupVoiceBtn.addEventListener('click', () => {
+            if (window.GroupVoiceCall) {
+                window.GroupVoiceCall.open();
+                showPanel('none');
+            } else {
+                showToast('群语音模块未加载');
+            }
+        });
+    }
+
     const charGalleryManageBtn = document.getElementById('char-gallery-manage-btn');
     if (charGalleryManageBtn) {
         charGalleryManageBtn.addEventListener('click', () => {
@@ -892,6 +904,18 @@ function openChatRoom(chatId, type) {
     const redPacketBtn = document.getElementById('red-packet-btn');
     if (redPacketBtn) {
         redPacketBtn.dataset.panelRule = '';   /* 红包恢复常显（私聊点击会提示仅限群聊使用） */
+    }
+
+    /* 群语音只属于群聊，私聊里不占格子 */
+    const groupVoiceBtn = document.getElementById('group-voice-btn');
+    if (groupVoiceBtn) {
+        groupVoiceBtn.dataset.panelRule = (type === 'group') ? '' : 'hide';
+    }
+
+    /* 通话只属于私聊（一对一），群聊里去掉，避免和群语音重复 */
+    const videoCallBtnRule = document.getElementById('video-call-btn');
+    if (videoCallBtnRule) {
+        videoCallBtnRule.dataset.panelRule = (type === 'private') ? '' : 'hide';
     }
 
     /* 显隐规则随会话类型变了，让功能集重新分页，否则空出来的格子会留在页面上 */

@@ -237,6 +237,12 @@ function _bppEsc(s) {
     return String(s == null ? '' : s)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+// 选择预设卡片上的「查看预览图」图标：纯黑线性眼睛，不再用 emoji
+const BPP_EYE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path d="M2.2 12s3.5-6.3 9.8-6.3 9.8 6.3 9.8 6.3-3.5 6.3-9.8 6.3S2.2 12 2.2 12Z" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<circle cx="12" cy="12" r="2.7" stroke-linecap="round"/>'
+    + '</svg>';
 function openBubblePresetPicker() {
     const presets = _getBubblePresets();
     if (!presets.length) return showToast('暂无预设');
@@ -252,10 +258,12 @@ function openBubblePresetPicker() {
 
     const rowsHtml = presets.map((p, idx) => {
         const name = _bppEsc(p.name);
-        return '<div class="bpp-row" data-idx="' + idx + '">'
+        return '<div class="bpp-card" data-idx="' + idx + '" data-nm="' + String(p.name || '').toLowerCase().replace(/"/g, '&quot;') + '">'
             + '<div class="bpp-name">' + name + '</div>'
-            + '<button type="button" class="bpp-eye" data-name="' + name + '" title="预览">👁</button>'
+            + '<div class="bpp-act">'
+            + '<button type="button" class="bpp-eye" data-name="' + name + '" title="查看预览图" aria-label="查看预览图">' + BPP_EYE_SVG + '</button>'
             + '<button type="button" class="bpp-apply" data-name="' + name + '">应用</button>'
+            + '</div>'
             + '</div>';
     }).join('');
 
@@ -263,28 +271,78 @@ function openBubblePresetPicker() {
         '<style>',
         ':host{all:initial;}',
         '.bpp-root{position:fixed;inset:0;z-index:10060;display:flex;flex-direction:column;background:radial-gradient(130% 70% at 50% 0%,#ffffff 0%,#fdfdfd 52%,#f6f6f6 100%);pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#000;}',
-        '.bpp-head{flex:none;display:flex;align-items:center;padding:56px 14px 12px;background:rgba(255,255,255,.78);border-bottom:.5px solid rgba(0,0,0,.08);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px) saturate(180%);}',
-        '.bpp-back{width:34px;height:34px;border:none;background:rgba(0,0,0,.05);border-radius:50%;font-size:22px;line-height:1;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 0 3px 0;}',
-        '.bpp-title{flex:1;text-align:center;font-size:16px;font-weight:600;color:#000;letter-spacing:.3px;margin-right:34px;}',
-        '.bpp-list{flex:1;overflow-y:auto;padding:4px 16px calc(20px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;}',
-        '.bpp-row{display:flex;align-items:center;gap:10px;padding:13px 2px;border-bottom:.5px solid rgba(0,0,0,.1);}',
-        '.bpp-row:last-child{border-bottom:none;}',
-        '.bpp-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;color:#000;}',
-        '.bpp-eye,.bpp-apply{flex:none;border:1px solid rgba(0,0,0,.14);background:#fff;color:#000;font-size:12px;font-weight:600;line-height:1;padding:6px 12px;border-radius:999px;cursor:pointer;}',
-        '.bpp-eye{font-size:13px;padding:5px 10px;}',
-        '.bpp-apply:active{background:#000;color:#fff;}',
+        '.bpp-head{flex:none;display:flex;align-items:center;gap:6px;padding:56px 14px 12px;background:rgba(255,255,255,.78);border-bottom:.5px solid rgba(0,0,0,.08);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px) saturate(180%);}',
+        '.bpp-back{flex:none;width:34px;height:34px;border:none;background:rgba(0,0,0,.05);border-radius:50%;font-size:22px;line-height:1;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 0 3px 0;}',
+        '.bpp-title{flex:1;text-align:center;font-size:16px;font-weight:600;color:#000;letter-spacing:.3px;}',
+        '.bpp-search{flex:none;width:34px;height:34px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}',
+        '.bpp-search svg,.bpp-searchwrap svg{width:18px;height:18px;display:block;stroke:#111;fill:none;stroke-width:1.7;stroke-linecap:round;}',
+        '.bpp-searchwrap{flex:1;display:none;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:12px;background:rgba(0,0,0,.06);}',
+        '.bpp-searchwrap svg{flex:none;width:15px;height:15px;stroke:rgba(0,0,0,.45);}',
+        '.bpp-searchwrap input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;color:#111;outline:none;padding:0;}',
+        '.bpp-cancel{flex:none;display:none;border:none;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#0a84ff;cursor:pointer;padding:0 2px;}',
+        '.bpp-head.searching .bpp-title,.bpp-head.searching .bpp-search{display:none;}',
+        '.bpp-head.searching .bpp-searchwrap,.bpp-head.searching .bpp-cancel{display:flex;}',
+        '.bpp-list{flex:1;overflow-y:auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start;}',
+        '.bpp-card{display:flex;flex-direction:column;gap:11px;padding:12px;border-radius:16px;background:rgba(255,255,255,.92);border:.5px solid rgba(0,0,0,.07);box-shadow:0 8px 20px rgba(20,22,30,.07),inset 0 1px 0 rgba(255,255,255,.9);}',
+        '.bpp-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:600;letter-spacing:.2px;color:#111;line-height:1.3;}',
+        '.bpp-act{display:flex;align-items:center;gap:8px;}',
+        '.bpp-eye,.bpp-apply{height:30px;border:.5px solid rgba(0,0,0,.13);background:#fff;color:#111;font:inherit;font-size:12px;font-weight:600;line-height:1;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;}',
+        '.bpp-eye{flex:none;width:36px;padding:0;}',
+        '.bpp-eye svg{width:17px;height:17px;display:block;stroke:#111;fill:none;stroke-width:1.6;}',
+        '.bpp-apply{flex:1;}',
+        '.bpp-apply:active{background:#111;color:#fff;}',
+        '.bpp-eye:active{background:rgba(0,0,0,.06);}',
+        '.bpp-none{grid-column:1/-1;display:none;padding:36px 0;text-align:center;font-size:13px;color:rgba(0,0,0,.42);letter-spacing:.5px;}',
         '</style>',
         '<div class="bpp-root">',
         '<div class="bpp-head">',
         '<button type="button" class="bpp-back">‹</button>',
         '<div class="bpp-title">选择预设</div>',
+        '<button type="button" class="bpp-search" title="搜索预设">'
+        + '<svg viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="6.6"/><path d="M15.6 15.6 21 21"/></svg>'
+        + '</button>',
+        '<div class="bpp-searchwrap"><svg viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="6.6"/><path d="M15.6 15.6 21 21"/></svg><input type="text" placeholder="搜索预设名称" /></div>',
+        '<button type="button" class="bpp-cancel">取消</button>',
         '</div>',
-        '<div class="bpp-list">' + rowsHtml + '</div>',
+        '<div class="bpp-list">' + rowsHtml + '<div class="bpp-none">没有找到这个预设</div></div>',
         '</div>'
     ].join('');
 
     const close = () => { host.style.display = 'none'; };
     root.querySelector('.bpp-back').addEventListener('click', close);
+
+    // 右上角搜索：点了标题变成搜索框，边打边筛卡片；取消/回车退出
+    const head = root.querySelector('.bpp-head');
+    const sBtn = root.querySelector('.bpp-search');
+    const sInput = root.querySelector('.bpp-searchwrap input');
+    const sCancel = root.querySelector('.bpp-cancel');
+    const sNone = root.querySelector('.bpp-none');
+    const cards = Array.prototype.slice.call(root.querySelectorAll('.bpp-card'));
+    const filterCards = () => {
+        const kw = sInput.value.trim().toLowerCase();
+        let hit = 0;
+        cards.forEach(c => {
+            const ok = !kw || String(c.dataset.nm || '').indexOf(kw) >= 0;
+            c.style.display = ok ? '' : 'none';
+            if (ok) hit++;
+        });
+        sNone.style.display = hit ? 'none' : 'block';
+        const list = root.querySelector('.bpp-list');
+        if (list) list.scrollTop = 0;
+    };
+    sBtn.addEventListener('click', () => {
+        head.classList.add('searching');
+        sInput.value = '';
+        filterCards();
+        setTimeout(() => sInput.focus(), 40);
+    });
+    sCancel.addEventListener('click', () => {
+        head.classList.remove('searching');
+        sInput.value = '';
+        filterCards();
+    });
+    sInput.addEventListener('input', filterCards);
+    sInput.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Enter') sCancel.click(); });
 
     // 眼睛 → 放大查看预览图；没上传预览图的提示
     root.querySelectorAll('.bpp-eye').forEach(btn => {

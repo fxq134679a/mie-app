@@ -12,15 +12,16 @@
     var STATUS_ICONS =
         /* 信号：4 根圆角递增柱 */'<svg viewBox="0 0 20 14" aria-hidden="true"><rect x="0" y="9.5" width="3.4" height="4.5" rx="1.3"></rect><rect x="4.9" y="6.3" width="3.4" height="7.7" rx="1.3"></rect><rect x="9.8" y="3.2" width="3.4" height="10.8" rx="1.3"></rect><rect x="14.7" y="0.5" width="3.4" height="13.5" rx="1.3"></rect></svg>' +
         /* WiFi：三层圆弧扇形 */'<svg viewBox="0 0 18 14" aria-hidden="true"><path d="M1.6 5.2 A 10.8 10.8 0 0 1 16.4 5.2" style="fill:none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"></path><path d="M4.5 8.4 A 6.4 6.4 0 0 1 13.5 8.4" style="fill:none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"></path><path d="M7.3 11.3 A 2.5 2.5 0 0 1 10.7 11.3" style="fill:none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"></path></svg>' +
-        /* 电池：实心胶囊 + 白色百分比数字 + 右侧凸头（低电量整体变红） */'<svg viewBox="0 0 30 14" aria-hidden="true"><rect class="sim-batt-body" x="0.5" y="0.5" width="24.5" height="13" rx="4.5"></rect><rect class="sim-batt-tip" x="26" y="4.7" width="1.9" height="4.6" rx="0.95"></rect><text class="sim-batt-num" x="12.7" y="10.6" text-anchor="middle">100</text></svg>';
+        /* 电池：HTML 结构（.battery-icon 外壳 / .battery-level 填充 / .battery-text 数字），供自定义 CSS 命中 */'<span id="status-bar-battery" class="status-bar-battery sim-batt-body"><span class="battery-icon"><span class="battery-level"></span><span class="battery-text sim-batt-num">100</span></span></span>';
 
     function ensureStatusBar() {
         var bar = document.getElementById('sim-status-bar');
         if (bar) return bar;
         bar = document.createElement('div');
         bar.id = 'sim-status-bar';
-        bar.className = 'sim-status-bar';
-        bar.innerHTML = '<span class="sim-status-time"></span><span class="sim-status-icons">' + STATUS_ICONS + '</span>';
+        bar.className = 'sim-status-bar status-bar-dark';
+        /* 挂用户自定义 CSS 期待的选择器：#status-bar / #status-bar-time / #status-bar-battery */
+        bar.innerHTML = '<div id="status-bar" class="status-bar-dark"><span id="status-bar-time" class="sim-status-time"></span><span class="sim-status-icons">' + STATUS_ICONS + '</span></div>';
         document.body.appendChild(bar);
         return bar;
     }
@@ -63,6 +64,18 @@
         if (battTimer) { clearInterval(battTimer); battTimer = null; }
     }
 
+    /* 状态图标自定义 CSS：独立 <style>，textContent 写入避免闭合标签逃逸 */
+    var ICONS_STYLE_ID = 'sim-icons-css';
+    function setIconsCss(css) {
+        var st = document.getElementById(ICONS_STYLE_ID);
+        if (!st) {
+            st = document.createElement('style');
+            st.id = ICONS_STYLE_ID;
+            (document.head || document.body).appendChild(st);
+        }
+        st.textContent = css || '';
+    }
+
     function applySimPhone() {
         var on = false;
         try {
@@ -83,6 +96,7 @@
             bar.classList.toggle('no-icons', db.simPhoneShowIcons === false);
         } catch (e) { /* ignore */ }
 
+        setIconsCss((db && db.simPhoneIconsCss) || '');
         updateClock();
         renderBattery();
         var drainOn = false;
@@ -93,6 +107,7 @@
 
     window.applySimPhone = applySimPhone;
     window.SimPhoneUI = {
+        setIconsCss: setIconsCss,
         toggleExpand: function () {
             var cfg = document.getElementById('sim-phone-cfg');
             var arrow = document.getElementById('sim-phone-expand-arrow');

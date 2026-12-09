@@ -5,11 +5,12 @@ function initMoreMenu() {
     // 初始化搜索模块
     if (window.SearchSystem) {
         window.SearchSystem.init();
-        
-        // 绑定搜索入口点击
-        const searchEntry = document.querySelector('.search-bar-decoration');
+
+        // 绑定搜索入口点击：Menu 右上角的搜索图标（旧版页内搜索条已移除）
+        const searchEntry = document.getElementById('more-search-btn') || document.querySelector('.search-bar-decoration');
         if (searchEntry) {
-            searchEntry.addEventListener('click', () => {
+            searchEntry.addEventListener('click', (e) => {
+                e.preventDefault();
                 window.SearchSystem.open();
             });
         }
@@ -46,6 +47,9 @@ function initMoreMenu() {
         } else if (action === 'keepsake') {
             if (window.Keepsake) window.Keepsake.open();
             switchScreen('keepsake-screen');
+        } else if (action === 'ks-covers') {
+            if (window.Keepsake && window.Keepsake.openCovers) window.Keepsake.openCovers();
+            switchScreen('ks-cover-screen');
         }
     }
 

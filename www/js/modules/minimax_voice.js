@@ -254,9 +254,46 @@
     const BED_NAMES = Object.keys(BED_SCENES);
     const MARKER_RE = new RegExp('（(' + SHOT_NAMES.concat(BED_NAMES).join('|') + ')）', 'g');
 
+    /* ASMR 标记：模型在语音内容开头写（ASMR），这条就强制做双耳渲染——不管角色开关开没开。
+       标记本身不显示、不送 TTS；位置标签 [左耳] 那套同理，只在 ASMR 时用来排走位。 */
+    const ASMR_MARK = /（\s*asmr\s*）|\[\s*asmr\s*\]|【\s*asmr\s*】/i;
+    /* 位置标签（往左耳/脑后挪）：也绝不显示、不送 TTS */
+    const POS_MARK = /\[(左耳|右耳|脑后|面前|贴近|退开)\]|（(左耳|右耳|脑后|面前|贴近|退开)）/g;
+    // 序列级强制：一条语音被拆成好几段念时，第一段里的标记要让整条都走 ASMR
+    let _seqAsmr = false;
+
     /* 去掉标记后的净文本（字幕和时长估算用，播放器不吃带标记的原文） */
     function stripMarkers(text) {
-        return String(text ?? '').replace(new RegExp(MARKER_RE.source, 'g'), '').replace(/\s{2,}/g, ' ').trim();
+        return String(text ?? '')
+            .replace(new RegExp(MARKER_RE.source, 'g'), '')
+            .replace(new RegExp(ASMR_MARK.source, 'gi'), '')
+            .replace(new RegExp(POS_MARK.source, 'g'), '')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+    }
+
+    /* 每个角色可单独开「ASMR 语音」：开着就把合成好的单声道人声做双耳渲染（贴耳/绕头），
+       关着还是原来的普通语音条。只对戴耳机听的人成立。 */
+    let _asmrOverride = null;   // 试听用：临时强制开关，不动用户设置
+    function asmrEnabled(characterId) {
+        if (_asmrOverride !== null) return _asmrOverride;
+        const cfg = load();
+        if (!cfg.charAsmr) return false;
+        const v = characterId ? cfg.charAsmr[characterId] : undefined;
+        return v === true || v === 'on';
+    }
+
+    /* 试听：用这个角色已保存的音色念一句短话，走一遍双耳渲染 */
+    async function previewAsmr(characterId) {
+        if (!characterId) return showToast('先选一个角色');
+        _asmrOverride = true;
+        try {
+            await speak('听得见吗？我就在这儿。', characterId);
+        } catch (e) {
+            showToast(e.message || '试听失败');
+        } finally {
+            _asmrOverride = null;
+        }
     }
 
     /* 语音播放/垫底设置：ambBed 全局开关（默认开）、ambBedChar 每角色覆盖（'on'/'off'） */
@@ -387,40 +424,65 @@
     let _stopSeq = false;
     async function speakSequence(text, characterId, onSegment, stored) {
         _stopSeq = false;
+        /* 整条语音里出现（ASMR）：这条的每一段都走双耳，不能只第一段有 */
+        const asked = ASMR_MARK.test(String(text || ''));
+        const prevSeqAsmr = _seqAsmr;
+        if (asked) {
+            _seqAsmr = true;
+            text = String(text).replace(new RegExp(ASMR_MARK.source, 'gi'), '');
+        }
         const segs = splitBySfx(text);
         const bed = planVoice(text, characterId, stored).bed;
         let lastAudio = null;
-        if (bed) startBed(bed);
-        for (let i = 0; i < segs.length; i++) {
-            if (_stopSeq) break;
-            const seg = segs[i];
-            const isLast = i === segs.length - 1;
-            if (onSegment) onSegment(seg, i, segs);
-            if (seg.type === 'shot') {
-                const a = await playSfx(seg.name);
-                if (isLast) lastAudio = a;
-            } else {
-                const a = await speak(seg.text, characterId);
-                if (isLast) lastAudio = a;
-                else if (a) await new Promise(r => a.addEventListener('ended', r, { once: true }));
+        try {
+            if (bed) startBed(bed);
+            for (let i = 0; i < segs.length; i++) {
+                if (_stopSeq) break;
+                const seg = segs[i];
+                const isLast = i === segs.length - 1;
+                if (onSegment) onSegment(seg, i, segs);
+                if (seg.type === 'shot') {
+                    const a = await playSfx(seg.name);
+                    if (isLast) lastAudio = a;
+                } else {
+                    const a = await speak(seg.text, characterId);
+                    if (isLast) lastAudio = a;
+                    else if (a) await new Promise(r => a.addEventListener('ended', r, { once: true }));
+                }
             }
+            if (bed) setTimeout(() => { if (!_stopSeq) stopBed(false); }, 1000);
+        } finally {
+            _seqAsmr = prevSeqAsmr;
         }
-        if (bed) setTimeout(() => { if (!_stopSeq) stopBed(false); }, 1000);
         return lastAudio;
     }
 
     /* 场景音/动作音的标记绝不能进 TTS，MiniMax 会把「水声」当正文一字一顿念出来。
        speakSequence 分段时已经剥过，这里兜住直接调 speak 的调用方（通话、备忘录回放）。 */
     async function speak(text, characterId) {
-        text = stripMarkers(text);
-        if (resolveEngine(characterId) === 'elevenlabs') return speakEl(text, characterId);
+        const raw = String(text || '');
+        /* 模型在语音内容里写了（ASMR）：这一条强制双耳，跟角色开关无关 */
+        const asked = ASMR_MARK.test(raw);
+        text = stripMarkers(raw);
+        if (resolveEngine(characterId) === 'elevenlabs') return speakEl(raw, characterId, asked || _seqAsmr);
         const cfg = load();
         if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
         const voiceId = resolveVoiceId(characterId);
         if (!voiceId) throw new Error('未设置音色ID，请在语音设置中填写');
         const model = cfg.voiceModel || 'speech-01-turbo';
+        const asmr = (asmrEnabled(characterId) || _seqAsmr || asked) && !!window.BinauralVoice;
+        /* 位置标签不能进 TTS：MiniMax 碰到不认识的方括号会把里头的字当正文念。
+           从原文里摘（此时还没被 stripMarkers 抹掉），只有走 ASMR 时才拿来排走位。 */
+        let reqText = text, relMarks = [];
+        if (window.BinauralVoice) {
+            const parsed = window.BinauralVoice.parseTags(raw);
+            const len = parsed.tts.length || 1;
+            reqText = stripMarkers(parsed.tts);
+            relMarks = asmr ? parsed.marks.map(m => ({ tag: m.tag, frac: m.at / len })) : [];
+        }
+        const cacheVoice = voiceId + (asmr ? '|asmr' : '');
         if (_currentAudio) { _currentAudio.pause(); _currentAudio = null; }
-        const cached = await getCachedAudio(text, voiceId);
+        const cached = await getCachedAudio(text, cacheVoice);
         if (cached) return playBlob(cached);
         // sk- 新密钥（platform.minimax.cn）走新域名，无需 GroupId；老密钥走 api.minimax.chat + GroupId
         const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
@@ -433,10 +495,11 @@
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.apiKey}` },
             body: JSON.stringify({
                 model: model,
-                text: text,
+                text: reqText,
                 stream: false,
                 voice_setting: { voice_id: voiceId, speed: 1.0, vol: 1.0, pitch: 0 },
-                audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 }
+                /* ASMR 要过 48k 的 HRIR，源头就用 44.1k，别从 32k 硬撑上去 */
+                audio_setting: { sample_rate: asmr ? 44100 : 32000, bitrate: asmr ? 192000 : 128000, format: 'mp3', channel: 1 }
             })
         });
         if (resp.status === 401 || resp.status === 403) throw new Error('API Key 无效或已过期，请检查 API Key 和 Group ID');
@@ -449,13 +512,21 @@
         const hex = data.data.audio;
         const bytes = new Uint8Array(hex.length / 2);
         for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
-        const blob = new Blob([bytes], { type: 'audio/mpeg' });
-        putCachedAudio(text, voiceId, blob);
+        let blob = new Blob([bytes], { type: 'audio/mpeg' });
+        if (asmr) {
+            try {
+                blob = await window.BinauralVoice.renderBlob(blob, relMarks);
+            } catch (e) {
+                // 数据没加载上、或者浏览器不给 OfflineAudioContext：退回单声道，别把话丢了
+                console.warn('[asmr] 双耳渲染失败，这次按普通语音播放：', e);
+            }
+        }
+        putCachedAudio(text, cacheVoice, blob);
         return playBlob(blob);
     }
 
     /* ElevenLabs 合成：POST /v1/text-to-speech/{voice_id}，返回二进制音频 */
-    async function speakEl(text, characterId) {
+    async function speakEl(text, characterId, forceAsmr) {
         const cfg = load();
         if (!cfg.elApiKey) throw new Error('请先在设置中配置 ElevenLabs API Key');
         const voiceId = resolveElVoiceId(characterId);
@@ -468,18 +539,19 @@
         if (model.indexOf('eleven_v4') !== 0) vs.style = 0.3;
         if (_currentAudio) { _currentAudio.pause(); _currentAudio = null; }
 
-        // 双耳语音模式
-        if (cfg.elBinaural && window.BinauralVoice) {
-            return speakElBinaural(text, voiceId, model, vs, cfg.elApiKey);
+        // 双耳语音模式（ElevenLabs 全局开关、这个角色单独开了 ASMR，或这条语音自己带了（ASMR）标记）
+        if ((cfg.elBinaural || asmrEnabled(characterId) || forceAsmr) && window.BinauralVoice) {
+            return speakElBinaural(text.replace(new RegExp(ASMR_MARK.source, 'gi'), '').trim(), voiceId, model, vs, cfg.elApiKey);
         }
 
-        const cached = await getCachedAudio('el|' + text, voiceId + '|' + model);
+        const spoken = stripMarkers(text);
+        const cached = await getCachedAudio('el|' + spoken, voiceId + '|' + model);
         if (cached) return playBlob(cached);
         const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'xi-api-key': cfg.elApiKey },
             body: JSON.stringify({
-                text: text,
+                text: spoken,
                 model_id: model,
                 voice_settings: vs
             })
@@ -632,6 +704,7 @@
         if (!message || message.genVoiceAudio) return;
         const cfg = load();
         const spoken = stripMarkers(text);
+        const askedAsmr = ASMR_MARK.test(String(text || ''));
         let key, cacheVoice;
         if (resolveEngine(characterId) === 'elevenlabs') {
             const voiceId = resolveElVoiceId(characterId);
@@ -642,7 +715,7 @@
             const voiceId = resolveVoiceId(characterId);
             if (!voiceId) return;
             key = spoken;
-            cacheVoice = voiceId;
+            cacheVoice = voiceId + ((asmrEnabled(characterId) || askedAsmr) ? '|asmr' : '');
         }
         const blob = await getCachedAudio(key, cacheVoice);
         if (!blob || !blob.size) return;
@@ -919,12 +992,21 @@
         const ph = eng === 'minimax' ? 'MiniMax音色ID' : 'ElevenLabs音色ID';
         const rows = chars.map(c => {
             const amb = (cfg.ambBedChar && cfg.ambBedChar[c.id]) || '';
+            const asmr = asmrEnabled(c.id);
             return `
             <div class="mmv-cv-row">
                 <div class="mmv-cv-avatar"><img src="${c.avatar || ''}" onerror="this.style.visibility='hidden'"></div>
                 <div class="mmv-cv-main">
                     <div class="mmv-cv-name">${c.name || c.realName || '未命名'}</div>
                     <input type="text" class="mmv-cv-input" ${attr}="${c.id}" value="${(cfg[dataKey] && cfg[dataKey][c.id]) || ''}" placeholder="${ph}">
+                    <div class="mmv-cv-asmr">
+                        <label class="mmv-cv-asmr-label">
+                            <input type="checkbox" data-char-asmr="${c.id}"${asmr ? ' checked' : ''}>
+                            <span>ASMR 双耳语音</span>
+                        </label>
+                        <span class="mmv-cv-asmr-hint">耳机才听得出</span>
+                        <button type="button" class="mmv-mini" data-asmr-preview="${c.id}">试听</button>
+                    </div>
                 </div>
                 <select data-char-amb="${c.id}" class="mmv-cv-input mmv-cv-select" title="该角色的环境音垫底">
                     <option value=""${amb === '' ? ' selected' : ''}>环境音·跟随</option>
@@ -948,10 +1030,24 @@
         document.body.appendChild(overlay);
         overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
         overlay.querySelector('#mm-cv-close').addEventListener('click', () => overlay.remove());
+        /* 试听：先摘掉还没保存的音色也没关系，用它已保存的那个 */
+        overlay.querySelectorAll('[data-asmr-preview]').forEach(btn => btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            btn.textContent = '渲染中…';
+            try { await previewAsmr(btn.dataset.asmrPreview); }
+            catch (e) { showToast(e.message || '试听失败'); }
+            btn.disabled = false;
+            btn.textContent = '试听';
+        }));
         overlay.querySelector('#mm-cv-save').addEventListener('click', () => {
             const c = load();
             c.charEngines = c.charEngines || {};
             c.ambBedChar = c.ambBedChar || {};
+            c.charAsmr = c.charAsmr || {};
+            overlay.querySelectorAll('[data-char-asmr]').forEach(cb => {
+                const id = cb.dataset.charAsmr;
+                if (cb.checked) c.charAsmr[id] = true; else delete c.charAsmr[id];
+            });
             overlay.querySelectorAll('[data-char-amb]').forEach(sel => {
                 const id = sel.dataset.charAmb, val = sel.value;
                 if (val) c.ambBedChar[id] = val; else delete c.ambBedChar[id];

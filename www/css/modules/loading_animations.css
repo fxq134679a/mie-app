@@ -34,6 +34,18 @@
     position: relative;
 }
 
+/* 等待容器是胶囊 / 圆形徽章时，去掉它自己的底盘，动画直接显示在页面上
+   （否则会像给动画套了个白色圆框） */
+.mie-ld-bare {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-radius: 0 !important;
+}
+
 /* 「默认」占位预览（接管关闭时不注入到页面，仅设置面板里用） */
 .mie-ld-native {
     display: inline-block;

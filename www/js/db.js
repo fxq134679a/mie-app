@@ -106,6 +106,8 @@ const defaultIcons = {
     'memory-screen': {name: '记忆', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="memBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3d46"/><stop offset="1" stop-color="#17181d"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#memBg)"/><path d="M14 24 Q14 20 18 20 H26 L30 24 H46 Q50 24 50 28 V44 Q50 48 46 48 H18 Q14 48 14 44 Z" fill="#fff"/><path d="M32 28.5 l2.3 4.6 5 .75 -3.6 3.5 .85 5 -4.55 -2.35 -4.55 2.35 .85 -5 -3.6 -3.5 5 -.75 Z" fill="#f2b23e"/></svg>')},
     /* 檐廊 App（主屏幕，日记右边）：渐变月+檐廊栏杆图标 */
     'engawa-screen': {name: '檐廊', url: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM3ZjlkZmYiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNhNThiZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZjlkYjgiLz48L2xpbmVhckdyYWRpZW50PjxtYXNrIGlkPSJtIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjcyIiBjeT0iMjQiIHI9IjE3IiBmaWxsPSIjMDAwIi8+PC9tYXNrPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSI0MiIgcj0iMjIiIGZpbGw9IiNmZmZmZmYiIG1hc2s9InVybCgjbSkiLz48cmVjdCB4PSIyMiIgeT0iNzAiIHdpZHRoPSI1NiIgaGVpZ2h0PSI3IiByeD0iMy41IiBmaWxsPSIjZmZmZmZmIiBvcGFjaXR5PSIwLjkyIi8+PHJlY3QgeD0iMzAiIHk9Ijc3IiB3aWR0aD0iNSIgaGVpZ2h0PSIxMCIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjY1IiB5PSI3NyIgd2lkdGg9IjUiIGhlaWdodD0iMTAiIGZpbGw9IiNmZmZmZmYiIG9wYWNpdHk9IjAuNzUiLz48L3N2Zz4='},
+    /* 情侣空间 App（主屏幕）：雾蓝奶白底 + 两枚头像 + 心 */
+    'couple-space-screen': {name: '情侣空间', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="csBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf1fa"/><stop offset="1" stop-color="#f9e3e6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#csBg)"/><circle cx="25" cy="29" r="11" fill="#ffffff" opacity="0.95"/><circle cx="41" cy="29" r="11" fill="#ffffff" opacity="0.95"/><path d="M33 37c-2.4-2.6-5-1-5 1.4 0 2.2 2.6 3.8 5 5.8 2.4-2 5-3.6 5-5.8 0-2.4-2.6-4-5-1.4z" fill="#df9aa6"/><rect x="16" y="49" width="32" height="3.4" rx="1.7" fill="#8fa7c9" opacity="0.5"/></svg>')},
     };
 
 const peekScreenApps = {
@@ -217,7 +219,7 @@ const globalSettingKeys = [
     'globalSendSound', 'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
     'chatPresets', 'journalFont', 'journalRoleFonts', 'journalFontSize', 'journalPageMode', 'diaryPaperPresets', 'diaryPaperCssPresets',
     'simPhoneEnabled',
-    'simPhoneOutsideBg', 'simPhoneFrameColor', 'simPhoneShowTime', 'simPhoneShowIcons', 'simPhoneBatteryDrain',
+    'simPhoneOutsideBg', 'simPhoneFrameColor', 'simPhoneShowTime', 'simPhoneShowIcons', 'simPhoneBatteryDrain', 'simPhoneIconsCss',
     'cotSettings', 'cotPresets', 'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint',
     'workshopSettings', 'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder',
     'homeLayoutPages', 'widgetTemplates', 'addedWidgets', 'backupReminderSettings',
@@ -225,7 +227,8 @@ const globalSettingKeys = [
     'xAvatarSettings', 'igFollowState', 'igNotifications', 'uiMode', 'aModeLook', 'aModeGlass', 'aModeBubble', 'aModeSendColor',
     'mailboxLetters', 'wallet', 'cardPools', 'cardDrawPrefs',
     'communityMoments', 'communityGroups', 'communitySettings', 'wxEmojiRecent', 'kaomojiData',
-    'weatherFx', 'worldBookTimedState', 'wbCategories', 'clickEffect'
+    'weatherFx', 'worldBookTimedState', 'wbCategories', 'clickEffect',
+    'coupleSpace'
 ];
 
 
@@ -883,6 +886,8 @@ const loadData = async () => {
             workshopPromptPresets: [],
             homeLayoutOrder: ['widget-top', 'widget-ins', 'app-chat', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-reader', 'widget-heart', 'app-placeholder'],
             homeLayoutPages: null,
+            /* 情侣空间（CoupleSpace）：charId=绑定的角色，since=纪念日，points=爱心点 */
+            coupleSpace: { charId: '', since: '', points: 0 },
             backupReminderSettings: { enabled: true, interval: 3, lastReminderTime: 0 },
             stUnlocked: false,
             xAvatarSettings: [],
@@ -903,6 +908,7 @@ const loadData = async () => {
             simPhoneShowTime: true,
             simPhoneShowIcons: true,
             simPhoneBatteryDrain: false,
+            simPhoneIconsCss: '',
             clickEffect: { on: false, type: 'star', scale: 1 }
         };
         db[key] = settings[key] !== undefined ? settings[key] : (defaultValue[key] !== undefined ? JSON.parse(JSON.stringify(defaultValue[key])) : undefined);

@@ -109,6 +109,15 @@
     transform: translateY(calc((1 - var(--lg-in)) * 4px));
 }
 
+/* ── 变体：图标随玻璃一起“倒下去”（官方 GlassMenu：按下后按钮上的点消失，
+      按外面 / 选一项 / 返回时同一路从菜单里长回按钮）
+   --lg-p 由 lg_pop.js 逐帧写入，图标在玻璃长到三成时就已经化没了，
+   所以画面上看到的是「玻璃从按钮里流出来」，而不是「按钮旁边弹出一块玻璃」 */
+.lg-pop--pour > .lg-pop__anchor > svg,
+.lg-pop--pour > .lg-pop__anchor > .lg-pop__glyph {
+    opacity: clamp(0, calc(1 - var(--lg-p, 0) * 2.6), 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .lg-pop__item { opacity: 1; transform: none; }
     .lg-pop__panel { transition: none; }

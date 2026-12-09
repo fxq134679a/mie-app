@@ -359,9 +359,43 @@
         el.dataset.bg = bg;
         el.style.backgroundImage = bg ? 'url("' + bg.replace(/"/g, '%22') + '")' : 'none';
         el.classList.toggle('on', !!bg);
+        // 顶栏透明了，壁纸深浅决定顶栏文字用深墨还是浅墨
+        sampleHeaderInk(bg);
         // 背景变了 → 重新采样玻璃三带（规范 §4）
         _lgCurrentBg = bg;
         refreshGlassSample();
+    }
+
+    /* 壁纸顶部一条的平均亮度决定顶栏墨色：偏暗用浅墨（加 a-head-light），偏亮用默认深墨 */
+    let _hdInkFor = null;
+    function sampleHeaderInk(src) {
+        const app = document.getElementById('a-app');
+        if (!app) return;
+        const set = (light) => app.classList.toggle('a-head-light', !!light);
+        if (!src) { _hdInkFor = null; set(false); return; }
+        if (_hdInkFor === src) return;
+        _hdInkFor = src;
+        try {
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    const W = 20, H = 12;
+                    c.width = W; c.height = H;
+                    const g = c.getContext('2d');
+                    g.drawImage(img, 0, 0, W, H);            // 整图压到 20×12，顶上 3 行≈顶栏覆盖区域
+                    const data = g.getImageData(0, 0, W, 3).data;
+                    let sum = 0, n = 0;
+                    for (let i = 0; i < data.length; i += 4) {
+                        sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                        n++;
+                    }
+                    set(n ? (sum / n) < 148 : false);
+                } catch (e) { set(false); }               // 跨域图污染画布 → 维持深墨
+            };
+            img.onerror = () => set(false);
+            img.src = src;
+        } catch (e) { set(false); }
     }
 
     // ==================== 消息渲染（A 样式） ====================
@@ -1063,8 +1097,7 @@
         scheduleSync();
         // 星尘画布挂到 A 的聊天流上（openChatRoom 里 B 的挂载已按模式跳过，这里直接接手）
         if (window.MieStardust) setTimeout(() => window.MieStardust.attach('a'), 120);
-        // 每次进入角色聊天界面都显示开屏
-        setTimeout(showSplash, 320);
+        // 进角色聊天不再弹开屏（#a-splash 相关代码保留但不再触发）
     }
 
     // 功能面板文字颜色（角色设置里自定义，'' = 跟随默认）
@@ -1210,11 +1243,22 @@
         }
         const recent = findMostRecentChat();
         if (recent) {
-            openAChat(recent.id, recent.type);  // openAChat 内部会显示开屏
+            openAChat(recent.id, recent.type);
         } else {
             if (typeof showToast === 'function') showToast('还没有聊天');
             openDrawer();
         }
+    }
+
+    /* 没有锁屏/时间页：切到 Claude 模式直接进最近在聊的那个角色 */
+    function enterApp() {
+        if (lockUnlocked) return;
+        lockUnlocked = true;
+        if (lockClockTimer) { clearInterval(lockClockTimer); lockClockTimer = null; }
+        const lock = document.getElementById('a-lock');
+        if (lock) lock.remove();
+        const recent = findMostRecentChat();
+        if (recent) openAChat(recent.id, recent.type);
     }
 
     // ==================== A 模式开屏（他/我头像 + 开屏语） ====================
@@ -1343,7 +1387,8 @@
     }
 
     function showLockScreen() {
-        buildLockScreen();
+        // 锁屏（显示时间那一页）已去掉：进来直接就是聊天页
+        enterApp();
     }
 
     // ==================== 抽屉（左缘把手 / 左上角 → 功能栏） ====================
@@ -1957,7 +2002,7 @@
         watchExpansionPanel();
         setupPanelBlankClose();
         injectALookSettings();
-        buildLockScreen();
+        enterApp();   // 不再弹锁屏（时间页），直接进聊天
         relocatePageModals();
         try { if (window.APetX && APetX.boot) APetX.boot(); } catch (e) { /* ignore */ }
         try { if (window.AMaple && AMaple.boot) AMaple.boot(); } catch (e) { console.warn('[AMode] 螃蟹挂载失败', e); }

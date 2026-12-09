@@ -16,11 +16,45 @@
         '#' + LAYER_ID + ' .mcf-heart{' + maskRule(HEART_PATH) + '}',
         '#' + LAYER_ID + ' .mcf-petal{border-radius:62% 8% 62% 8%;}',
         '#' + LAYER_ID + ' .mcf-ring{border-radius:50%;border-style:solid;box-sizing:border-box;}',
+        /* 真实水面涟漪：同心环由宽亮带 + 灰暗槽交替构成，越往外越宽越淡（贴参考图） */
+        '#' + LAYER_ID + ' .mcf-wave{border-radius:50%;background:' + waterBg() + ';filter:blur(1.1px);}',
+        '#' + LAYER_ID + ' .mcf-drop{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(255,255,255,.62) 38%,rgba(255,255,255,.20) 62%,rgba(255,255,255,0) 82%);}',
+        '#' + LAYER_ID + ' .mcf-droplet{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.98) 0%,rgba(255,255,255,.55) 52%,rgba(255,255,255,0) 82%);}',
         '#' + LAYER_ID + ' .mcf-bubble{border-radius:50%;border:1px solid rgba(255,255,255,.75);background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.9),rgba(255,255,255,.12) 46%,rgba(180,215,255,.22) 72%,rgba(255,255,255,0));}',
         '#' + LAYER_ID + ' .mcf-confetti{border-radius:1px;}',
         '#' + LAYER_ID + ' .mcf-glow{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(255,244,214,.55) 32%,rgba(255,255,255,0) 70%);}',
         '#' + LAYER_ID + ' .mcf-spark{border-radius:50%;}'
     ].join('');
+
+    /* 水面涟漪的环纹：宽厚的水波带交错排布（近乎铺满圆面），靠"提亮 + 压暗"的明暗起伏折射底色 */
+    function waterBg() {
+        var rings = [0.16, 0.34, 0.53, 0.72, 0.90];
+        var parts = [
+            'rgba(255,255,255,.42) 0%',
+            'rgba(255,255,255,.5) 3.5%',
+            'rgba(255,255,255,.06) 7.5%'
+        ];
+        for (var i = 0; i < rings.length; i++) {
+            var p = rings[i] * 100;
+            var q = rings[i];
+            var w = 8.2 + 2.6 * q;                          // 半宽（% 半径）
+            var aD = Number((0.21 - 0.17 * q).toFixed(3));   // 波谷：压暗，越外越浅
+            var aL = (0.55 - 0.42 * q).toFixed(3);           // 波峰：提亮，越外越弱
+            parts.push(
+                'rgba(255,255,255,0) ' + (p - w).toFixed(2) + '%',
+                'rgba(0,0,0,' + aD.toFixed(3) + ') ' + (p - w * 0.66).toFixed(2) + '%',
+                'rgba(0,0,0,' + (aD * 0.72).toFixed(3) + ') ' + (p - w * 0.3).toFixed(2) + '%',
+                'rgba(255,255,255,' + aL + ') ' + (p - w * 0.08).toFixed(2) + '%',
+                'rgba(255,255,255,' + (aL * 0.85).toFixed(3) + ') ' + (p + w * 0.12).toFixed(2) + '%',
+                'rgba(0,0,0,' + (aD * 0.66).toFixed(3) + ') ' + (p + w * 0.48).toFixed(2) + '%',
+                'rgba(255,255,255,0) ' + (p + w).toFixed(2) + '%'
+            );
+        }
+        parts.push('rgba(255,255,255,0) 100%');
+        /* 上面再压一层左上偏光的柔光，水面才有"被光打亮"的立体感 */
+        var sheen = 'radial-gradient(ellipse 100% 100% at 32% 22%,rgba(255,255,255,.30) 0%,rgba(255,255,255,.10) 32%,rgba(255,255,255,0) 64%)';
+        return sheen + ',' + 'radial-gradient(circle closest-side at 50% 50%,' + parts.join(',') + ')';
+    }
 
     function maskRule(svg) {
         var url = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
@@ -112,19 +146,51 @@
             }
         },
 
+        /* 水面涟漪：一层实心水波盘（同心环纹自带亮带/暗槽）从落点整片荡开 + 中心水冠 + 几粒反光 */
         ripple: function (root, x, y, s) {
-            var colors = ['rgba(255,255,255,.9)', 'rgba(170,215,255,.85)', 'rgba(255,205,225,.85)', 'rgba(120,120,120,.5)'];
-            for (var i = 0; i < 3; i++) {
-                var d = node(root, 'mcf-ring', x, y);
-                var size = rnd(12, 18) * s;
-                d.style.width = size + 'px';
-                d.style.height = size + 'px';
-                d.style.borderWidth = Math.max(1, 2 * s) + 'px';
-                d.style.borderColor = pick(colors);
+            var base = 336 * s;   // 涟漪盘直径（放大到 100% 时铺满）
+            var layers = [
+                { delay: 0, to: 1, o: .95, dur: 1180 },
+                { delay: 130, to: .84, o: .55, dur: 1320 }
+            ];
+            for (var i = 0; i < layers.length; i++) {
+                var w = layers[i];
+                var d = node(root, 'mcf-wave', x, y);
+                d.style.width = base + 'px';
+                d.style.height = base + 'px';
                 play(root, d, [
-                    { transform: 'translate(-50%,-50%) scale(.25)', opacity: .95 },
-                    { transform: 'translate(-50%,-50%) scale(' + (4 + i) + ')', opacity: 0 }
-                ], { duration: 720 + i * 130, delay: i * 90, easing: 'cubic-bezier(.2,.7,.3,1)' });
+                    { transform: 'translate(-50%,-50%) scale(.10)', opacity: 0 },
+                    { transform: 'translate(-50%,-50%) scale(.30)', opacity: w.o, offset: .16 },
+                    { transform: 'translate(-50%,-50%) scale(' + w.to + ')', opacity: 0 }
+                ], { duration: w.dur, delay: w.delay, easing: 'cubic-bezier(.16,.66,.36,1)', fill: 'backwards' });
+            }
+
+            /* 落点：被顶起的小水冠，一戳就亮、很快摊平 */
+            var drop = node(root, 'mcf-drop', x, y);
+            var ds = 78 * s;
+            drop.style.width = ds + 'px';
+            drop.style.height = ds + 'px';
+            play(root, drop, [
+                { transform: 'translate(-50%,-50%) scale(.55)', opacity: 0 },
+                { transform: 'translate(-50%,-50%) scale(1)', opacity: .85, offset: .28 },
+                { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }
+            ], { duration: 640, easing: 'cubic-bezier(.2,.7,.35,1)' });
+
+            /* 几粒反光碎光：贴着水波往外漂一点就化掉 */
+            for (var j = 0; j < 5; j++) {
+                var p = node(root, 'mcf-droplet', x, y);
+                var ps = rnd(2, 4.5) * s;
+                p.style.width = ps + 'px';
+                p.style.height = ps + 'px';
+                var a = rnd(0, Math.PI * 2);
+                var r = rnd(30, 90) * s;
+                var mx = Math.cos(a) * r;
+                var my = Math.sin(a) * r * .86;
+                play(root, p, [
+                    { transform: 'translate(-50%,-50%) scale(.5)', opacity: 0 },
+                    { transform: 'translate(calc(-50% + ' + (mx * .45).toFixed(1) + 'px),calc(-50% + ' + (my * .45).toFixed(1) + 'px)) scale(1)', opacity: .8, offset: .3 },
+                    { transform: 'translate(calc(-50% + ' + mx.toFixed(1) + 'px),calc(-50% + ' + my.toFixed(1) + 'px)) scale(.6)', opacity: 0 }
+                ], { duration: rnd(520, 820), delay: rnd(0, 90), easing: 'cubic-bezier(.25,.7,.4,1)' });
             }
         },
 

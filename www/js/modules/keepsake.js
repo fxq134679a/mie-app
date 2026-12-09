@@ -331,7 +331,6 @@
 
     // 分类：status=状态栏快照 / phone=角色手机里的收藏（草稿、备忘录、消息列表…）/ chat=聊天记录（泡泡、封存）
     const KINDS = [
-        { id: null, label: '全部' },
         { id: 'chat', label: '聊天记录' },
         { id: 'status', label: '状态栏' },
         { id: 'phone', label: '角色手机' }
@@ -559,18 +558,74 @@
             S.REPLY = 0; renderNotes(m);
         };
     }
-
-    // ── 右上角角色切换：每个角色/群聊都是独立的一个收藏库页面 ──
+    // ══════════════ 角色收藏夹（封面墙） ══════════════
+    // 每个角色是一个「收藏夹」，露一张方形封面 + 名字；点进去才是这个角色的收藏列表。
     function charEntries() {
-        const list = [{ id: null, name: '全部', n: K.items.length }];
-        (db.characters || []).forEach(c => list.push({ id: c.id, name: c.realName || '未命名角色', n: K.items.filter(x => x.charId === c.id).length }));
-        (db.groups || []).forEach(g => list.push({ id: g.id, name: g.name || '未命名群聊', n: K.items.filter(x => x.charId === g.id).length }));
+        const list = [];
+        (db.characters || []).forEach(c => list.push({
+            id: c.id, kind: 'char', name: c.remarkName || c.realName || c.name || '未命名角色',
+            n: K.items.filter(x => x.charId === c.id).length, cover: c.ksCover || c.avatar || ''
+        }));
+        (db.groups || []).forEach(g => list.push({
+            id: g.id, kind: 'group', name: g.name || '未命名群聊',
+            n: K.items.filter(x => x.charId === g.id).length, cover: g.ksCover || ''
+        }));
         return list;
     }
 
+    function curEntry() {
+        return charEntries().find(x => x.id === S.CHAR) || null;
+    }
+
     function curCharName() {
-        const e = charEntries().find(x => x.id === S.CHAR);
-        return e ? e.name : '全部';
+        const e = curEntry();
+        return e ? e.name : '全部角色';
+    }
+
+    function coverOf(e) {
+        if (e && e.cover) return `<img src="${esc(e.cover)}" alt="">`;
+        const ch = (e && e.name || '·').trim().slice(0, 1);
+        return `<span class="ph">${esc(ch)}</span>`;
+    }
+
+    function renderGrid() {
+        const box = document.getElementById('ks-grid');
+        if (!box) return;
+        const list = charEntries()
+            .filter(e => e.n > 0 || e.cover)
+            .sort((a, b) => b.n - a.n);
+        box.innerHTML = list.map(e => `
+            <div class="ks-cell" data-cid="${esc(e.id)}">
+                <div class="ks-cover">${coverOf(e)}${e.n ? `<i class="num ks-mono">${e.n}</i>` : ''}</div>
+                <div class="nm">${esc(e.name)}</div>
+            </div>`).join('') || `<div class="ks-grid-empty">还没有收藏夹<small>在聊天里长按一条消息，选「存泡泡」，这里就会出现 ta 的收藏夹</small></div>`;
+        box.onclick = ev => {
+            const cell = ev.target.closest('.ks-cell');
+            if (!cell) return;
+            openChar(cell.dataset.cid);
+        };
+    }
+
+    // 进入某个角色的收藏夹
+    function openChar(id) {
+        S.CHAR = id || null;
+        S.KIND = S.KIND || 'chat';
+        const sc = document.getElementById('keepsake-screen');
+        if (sc) sc.classList.add('in-char');
+        renderCharBtn();
+        hideSearch();
+        renderList();
+    }
+
+    // 退回封面墙
+    function backToGrid() {
+        S.CHAR = null;
+        S.KIND = 'chat';
+        const sc = document.getElementById('keepsake-screen');
+        if (sc) sc.classList.remove('in-char');
+        hideSearch();
+        renderCharBtn();
+        renderGrid();
     }
 
     function renderCharBtn() {
@@ -581,7 +636,6 @@
     function renderCharMenu() {
         const list = document.getElementById('ks-char-list');
         if (!list) return;
-        // --i 给每条排个先后，面板长出来时选项依次浮上来（见 css/modules/lg_pop.css）
         list.innerHTML = charEntries().map((e, i) => `
             <div class="ks-char-item lg-pop__item ${e.id === S.CHAR ? 'on' : ''}" style="--i:${i}" data-cid="${e.id == null ? '' : esc(e.id)}">
                 <span class="nm">${esc(e.name)}</span><span class="n ks-mono">${e.n || ''}</span>
@@ -594,10 +648,9 @@
     }
 
     function switchChar(id) {
-        S.CHAR = id || null;
-        renderCharBtn();
-        renderList();
         closeCharMenu();
+        if (!id) { backToGrid(); return; }
+        openChar(id);
     }
 
     function bindCharMenu() {
@@ -618,27 +671,116 @@
         document.addEventListener('click', e => { if (!wrap.contains(e.target)) closeCharMenu(); });
     }
 
+    // ══════════════ 搜索（右上角图标唤起的浮层） ══════════════
+    function showSearch() {
+        const layer = document.getElementById('ks-search-layer');
+        const res = document.getElementById('ks-search-res');
+        if (!layer) return;
+        const sc = document.getElementById('keepsake-screen');
+        if (sc) sc.classList.add('searching');
+        layer.classList.add('on');
+        if (res) res.classList.add('on');
+        const si = document.getElementById('ks-search');
+        if (si) { si.value = ''; setTimeout(() => si.focus(), 60); }
+        renderSearchRes();
+    }
+
+    function hideSearch() {
+        const layer = document.getElementById('ks-search-layer');
+        const res = document.getElementById('ks-search-res');
+        const sc = document.getElementById('keepsake-screen');
+        if (sc) sc.classList.remove('searching');
+        if (layer) layer.classList.remove('on');
+        if (res) { res.classList.remove('on'); res.innerHTML = ''; }
+    }
+
+    function searchHits(kw) {
+        const pool = K.items.filter(m => !S.CHAR || m.charId === S.CHAR);
+        const k = kw.trim().toLowerCase();
+        const L = !k ? pool.slice() : pool.filter(m =>
+            String(m.t || '').toLowerCase().includes(k) ||
+            String(m.charName || '').toLowerCase().includes(k) ||
+            (m.lines || []).some(x => String(x.text || '').toLowerCase().includes(k)) ||
+            (m.pre && (String(m.pre.you || '') + String(m.pre.ta || '')).toLowerCase().includes(k)) ||
+            (m.notes || []).some(n => String(n.t || '').toLowerCase().includes(k)));
+        return L.sort((a, b) => (b.touch || b.timestamp) - (a.touch || a.timestamp));
+    }
+
+    function renderSearchRes() {
+        const res = document.getElementById('ks-search-res');
+        if (!res) return;
+        const si = document.getElementById('ks-search');
+        const kw = si ? si.value : '';
+        const L = searchHits(kw).slice(0, 40);
+        if (!L.length) {
+            res.innerHTML = `<div class="ks-res-empty">没有找到${kw ? '「' + esc(kw) + '」' : '收藏'}。</div>`;
+            return;
+        }
+        res.innerHTML = L.map(m => {
+            const k = kindOf(m);
+            const first = k === 'status' ? '收藏的状态栏'
+                : k === 'phone' ? ((m.lines && m.lines[0] && m.lines[0].text) || '').replace(/\s+/g, ' ').slice(0, 40) || '角色手机收藏'
+                : ((m.lines && m.lines[0] && m.lines[0].text) || '').replace(/\s+/g, ' ').slice(0, 42);
+            return `<div class="ks-res-item" data-id="${esc(m.id)}">
+                <div class="ks-res-top"><b>${esc(m.t || '')}</b><span class="ks-mono">${fmtD(m.timestamp)}</span></div>
+                <p>${esc(first)}</p>
+                <div class="ks-res-sub ks-mono">${esc(m.charName || 'Ta')} · ${nameOf(m)}存的</div>
+            </div>`;
+        }).join('');
+    }
+
+    function bindSearch() {
+        const btn = document.getElementById('ks-search-btn');
+        const close = document.getElementById('ks-search-close');
+        const si = document.getElementById('ks-search');
+        const res = document.getElementById('ks-search-res');
+        if (btn && !btn._b) { btn._b = true; btn.onclick = e => { e.stopPropagation(); showSearch(); }; }
+        if (close && !close._b) { close._b = true; close.onclick = e => { e.stopPropagation(); hideSearch(); }; }
+        if (si && !si._b) { si._b = true; si.addEventListener('input', renderSearchRes); }
+        if (res && !res._b) {
+            res._b = true;
+            res.onclick = e => {
+                const it = e.target.closest('.ks-res-item');
+                if (!it) return;
+                const m = K.items.find(x => String(x.id) === it.dataset.id);
+                if (!m) return;
+                hideSearch();
+                openMem(m);
+            };
+        }
+    }
+
+    // ══════════════ 分类分段（聊天记录 / 状态栏 / 角色手机） ══════════════
+    function renderTabs() {
+        const box = document.getElementById('ks-tabs');
+        if (!box) return;
+        const base = K.items.filter(m => !S.CHAR || m.charId === S.CHAR);
+        const idx = Math.max(0, KINDS.findIndex(k => k.id === (S.KIND || 'chat')));
+        box.style.setProperty('--i', idx);
+        box.innerHTML = `<div class="ks-seg-knob"></div>` + KINDS.map(k => {
+            const n = base.filter(m => kindOf(m) === k.id).length;
+            return `<span class="ks-tab ${S.KIND === k.id ? 'on' : ''}" data-kind="${k.id}">${esc(k.label)}${n ? `<i>${n}</i>` : ''}</span>`;
+        }).join('');
+    }
+
     function renderCount() {
         const n = filtered().length;
-        document.getElementById('ks-count').textContent = `${n} 颗`;
+        const el = document.getElementById('ks-count');
+        if (el) el.textContent = `${n} 颗`;
+        const btn = document.getElementById('ks-char-name');
+        if (btn) {
+            // 胶囊上的数字是这个角色的收藏总数，不跟着分段控件变
+            const total = S.CHAR ? K.items.filter(m => m.charId === S.CHAR).length : 0;
+            btn.textContent = curCharName() + (S.CHAR ? ` · ${total}` : '');
+        }
     }
+
 
     // ── 列表渲染：搜索 + 按角色分组，按最近碰过排序 ──
     function renderList() {
         const box = document.getElementById('ks-list');
         if (!box) return;
-        const si = document.getElementById('ks-search');
-        const kw = si ? si.value.trim().toLowerCase() : '';
         let L = filtered().slice().sort((a, b) => (b.touch || b.timestamp) - (a.touch || a.timestamp));
-        if (kw) {
-            L = L.filter(m =>
-                String(m.t || '').toLowerCase().includes(kw) ||
-                String(m.charName || '').toLowerCase().includes(kw) ||
-                (m.lines || []).some(x => String(x.text || '').toLowerCase().includes(kw)) ||
-                (m.pre && (String(m.pre.you || '') + String(m.pre.ta || '')).toLowerCase().includes(kw)) ||
-                (m.notes || []).some(n => String(n.t || '').toLowerCase().includes(kw))
-            );
-        }
         // 按角色分组（保持最近碰过优先的排序）
         const groups = [];
         const gmap = new Map();
@@ -658,9 +800,11 @@
                 <div class="ks-fb-meta ks-mono">${fmtD(m.timestamp)} · ${nameOf(m)}存的${m.days > 3 ? ` · ${m.days} 天没回来看` : ''}${nN ? ` · ${nN} 条评论` : ''}</div>
                 <h3>${esc(m.t)}</h3><p>${esc(first)}</p></div>`;
         };
-        box.innerHTML = groups.map(g =>
-            `<div class="ks-grp ks-mono">${esc(g.key)}<span>${g.items.length}</span></div>` + g.items.map(item).join('')
-        ).join('');
+        // 单角色视图里不再重复角色名，只有跨角色时才分组
+        const single = !!S.CHAR;
+        box.innerHTML = single
+            ? L.map(item).join('')
+            : groups.map(g => `<div class="ks-grp ks-mono">${esc(g.key)}<span>${g.items.length}</span></div>` + g.items.map(item).join('')).join('');
         box.onclick = e => {
             const it = e.target.closest('.ks-fb-item');
             if (!it) return;
@@ -669,29 +813,113 @@
         };
         const empty = document.getElementById('ks-empty');
         if (empty) empty.style.display = L.length ? 'none' : 'flex';
-        renderTabs(); renderCharBtn(); renderCount();
+        renderTabs(); renderCount();
         const tb = document.getElementById('ks-tabs');
         if (tb && !tb._bound) {
             tb._bound = true;
             tb.onclick = e => {
                 const chip = e.target.closest('.ks-tab');
                 if (!chip) return;
-                S.KIND = chip.dataset.kind || null;
+                S.KIND = chip.dataset.kind || 'chat';
                 renderList();
             };
         }
     }
 
-    // ── 对外入口：打开收藏库 ──
+    // ══════════════ 对外入口：打开收藏库 ══════════════
     K.open = function () {
         S.screen = document.getElementById('keepsake-screen');
+        S.CHAR = null;
+        S.KIND = 'chat';
+        if (S.screen) S.screen.classList.remove('in-char');
         bindCharMenu();
+        bindSearch();
+        const ex = document.getElementById('ks-exit');
+        if (ex) {
+            ex.onclick = e => {
+                const sc = document.getElementById('keepsake-screen');
+                if (sc && sc.classList.contains('in-char')) {
+                    e.preventDefault(); e.stopPropagation();
+                    backToGrid();
+                    return;
+                }
+                S.CHAR = null; S.KIND = 'chat';
+            };
+        }
         const sb = document.getElementById('ks-back');
         if (sb) sb.onclick = closeSheet;
         const gap = document.getElementById('ks-gapTop');
         if (gap) gap.onclick = closeSheet;
-        const si = document.getElementById('ks-search');
-        if (si && !si._bound) { si._bound = true; si.addEventListener('input', renderList); }
-        renderList();
+        hideSearch();
+        renderCharBtn();
+        renderGrid();
+    };
+
+    // ══════════════ 设置：每个角色的收藏封面 ══════════════
+    K.openCovers = function () {
+        const body = document.getElementById('ks-cover-body');
+        if (!body) return;
+        const pick = id => {
+            const inp = document.createElement('input');
+            inp.type = 'file';
+            inp.accept = 'image/*';
+            inp.onchange = () => {
+                const f = inp.files && inp.files[0];
+                if (!f) return;
+                const fr = new FileReader();
+                fr.onload = () => {
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            const side = 640;
+                            const c = document.createElement('canvas');
+                            const s = Math.min(1, side / Math.max(img.width, img.height));
+                            c.width = Math.round(img.width * s);
+                            c.height = Math.round(img.height * s);
+                            const g = c.getContext('2d');
+                            g.drawImage(img, 0, 0, c.width, c.height);
+                            const url = c.toDataURL('image/jpeg', .84);
+                            const ch = db.characters.find(x => x.id === id) || db.groups.find(x => x.id === id);
+                            if (!ch) return;
+                            ch.ksCover = url;
+                            if (typeof saveData === 'function') saveData();
+                            K.openCovers();
+                            if (typeof showToast === 'function') showToast('封面已换好');
+                        } catch (err) { if (typeof showToast === 'function') showToast('这张图读不出来'); }
+                    };
+                    img.onerror = () => { if (typeof showToast === 'function') showToast('这张图读不出来'); };
+                    img.src = fr.result;
+                };
+                fr.readAsDataURL(f);
+            };
+            inp.click();
+        };
+        const rows = charEntries().map(e => `
+            <div class="kvc-row">
+                <div class="kvc-thumb">${coverOf(e)}</div>
+                <div class="kvc-main">
+                    <div class="kvc-name">${esc(e.name)}</div>
+                    <div class="kvc-sub ks-mono">${e.n} 颗收藏${e.kind === 'group' ? ' · 群聊' : ''}</div>
+                </div>
+                <button class="kvc-btn" data-pick="${esc(e.id)}" type="button">换图</button>
+                ${e.cover ? `<button class="kvc-btn ghost" data-clear="${esc(e.id)}" type="button">清除</button>` : ''}
+            </div>`).join('');
+        body.innerHTML = `<div class="kvc-wrap">
+            ${rows}
+        </div>`;
+        body.onclick = ev => {
+            const p = ev.target.closest('[data-pick]');
+            const c = ev.target.closest('[data-clear]');
+            if (p) { pick(p.dataset.pick); return; }
+            if (c) {
+                const ch = db.characters.find(x => x.id === c.dataset.clear) || db.groups.find(x => x.id === c.dataset.clear);
+                if (ch) {
+                    delete ch.ksCover;
+                    if (typeof saveData === 'function') saveData();
+                    K.openCovers();
+                    if (typeof showToast === 'function') showToast('已回到头像');
+                }
+            }
+        };
     };
 })();

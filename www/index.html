@@ -105,9 +105,9 @@
     <!-- 关键库保持同步：Dexie 被 db.js 顶层引用，DOMPurify/ crypto-js 被多处立即使用 -->
     <!-- 本地优先，CDN 兜底：关键库断网/CDN 抽风时应用照样能起 -->
     <script src="libs/dexie.min.js"></script>
-    <script>window.Dexie || document.write('<script src="libs/dexie.min.js"><\/script>');</script>
+    <script>window.Dexie || document.write('<script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"><\/script>');</script>
     <script src="libs/purify.min.js"></script>
-    <script>window.DOMPurify || document.write('<script src="libs/purify.min.js"><\/script>');</script>
+    <script>window.DOMPurify || document.write('<script src="https://cdn.jsdelivr.net/npm/dompurify@2.3.8/dist/purify.min.js"><\/script>');</script>
     <!-- 4 个非关键 CDN 移到 body 末尾 defer 加载：echarts/html2canvas/mammoth/sortablejs -->
     <!-- Google Fonts 非阻塞：media=print 先让浏览器不阻塞渲染，onload 后切换为 all -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -145,16 +145,17 @@
     <link rel="stylesheet" href="css/layout.css?v=20261129classmerge1">
 
     <!-- CSS Split: Core Features -->
-    <link rel="stylesheet" href="css/chat.css?v=20261207ba1">
+    <link rel="stylesheet" href="css/chat.css?v=20261209gmw11">
     <link rel="stylesheet" href="css/settings.css?v=20261209lgs7">
-    <link rel="stylesheet" href="css/a_mode.css?v=20261209lgs7">
+    <link rel="stylesheet" href="css/a_mode.css?v=20261210ga7">
     <link rel="stylesheet" href="css/c_mode.css?v=20261208ps1"> <!-- C 模式：purr 微信风聊天页 -->
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261208ps1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
     <!-- CSS Split: Modules -->
+    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261210cps15"> <!-- 情侣空间 · 雾蓝奶白 -->
     <link rel="stylesheet" href="css/modules/peek.css?v=20261202pk2">
     <link rel="stylesheet" href="css/modules/moments.css">
-    <link rel="stylesheet" href="css/modules/search.css">
+    <link rel="stylesheet" href="css/modules/search.css?v=20261209gs7">
     <link rel="stylesheet" href="css/modules/worldbook.css?v=20261203wtcat2">
     <link rel="stylesheet" href="css/modules/journal.css?v=20261204dp3">
     <link rel="stylesheet" href="css/modules/kitchen.css?v=20261113kt1">
@@ -168,7 +169,7 @@
     <link rel="stylesheet" href="css/modules/knowledge.css?v=20261025c">
     <link rel="stylesheet" href="css/modules/shop.css?v=20261204sh2">
     <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261130presets1">
-    <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261201sim7">
+    <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261210sim12">
     <link rel="stylesheet" href="css/modules/chat_feature_switches.css?v=20261117blk1">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/modules/wallet.css?v=20261206w1">
@@ -213,19 +214,20 @@
     <link rel="stylesheet" href="css/modules/pov_snap.css?v=20261209cap1">
     <link rel="stylesheet" href="css/modules/maple-crab.css?v=20261111a">
     <link rel="stylesheet" href="css/modules/a_maple.css?v=20261120mc3">
-    <link rel="stylesheet" href="css/modules/keepsake.css?v=20261209lgp2">
-    <link rel="stylesheet" href="css/modules/lg_pop.css?v=20261209lgp2">
+    <link rel="stylesheet" href="css/modules/keepsake.css?v=20261210ks8">
+    <link rel="stylesheet" href="css/modules/lg_pop.css?v=20261209gm1">
     
     <!-- Other Styles -->
     <link rel="stylesheet" href="contacts.css?v=20261209paper6">
     <link rel="stylesheet" href="more_menu.css?v=20261123sf1">
-    <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261203snd1">
+    <link rel="stylesheet" href="more-menu-v3.css?v=20261209d0">
+    <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261210ld1">
     <!-- 预览验证用：uwu Bubble 全局主题（验证完可删这一行） -->
     <link rel="stylesheet" href="assets/uwu-bubble.css?v=20261123uw6">
     <!-- <link rel="stylesheet" href="style.css"> (Deprecated) -->
 
     <script src="libs/crypto-js.min.js"></script>
-    <script>window.CryptoJS || document.write('<script src="libs/crypto-js.min.js"><\/script>');</script>
+    <script>window.CryptoJS || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"><\/script>');</script>
 </head>
 
 <body>
@@ -343,26 +345,11 @@
 
         frame.addEventListener('load', function () {
             try {
-                var doc = frame.contentDocument;
-                // 开屏资源没部署上时 iframe 会是空白/整站 HTML —— 直接跳过动画，避免一片蓝屏
-                var ok = !!(doc && doc.getElementById('mist-living-water'));
-                if (current) current.loadOk = ok;
-                if (!ok) { dismiss(true); return; }
                 var a = getSafeArea();
                 a.type = 'mie-mist-insets';
                 frame.contentWindow.postMessage(a, '*');
-            } catch (e) {
-                if (current) current.loadOk = false;
-                dismiss(true);
-            }
+            } catch (e) { /* ignore */ }
         });
-
-        frame.addEventListener('error', function () { dismiss(true); });
-
-        // 兜底：4 秒内开屏没真正加载出来，跳过动画
-        setTimeout(function () {
-            if (current && current.frame === frame && !current.loadOk && !current.leaving) dismiss(true);
-        }, 4000);
 
         if (!cfg.stayUntilEnter) {
             current.timer = setTimeout(dismiss, cfg.durationMs);
@@ -451,24 +438,27 @@
                 <button type="button" class="action-btn line-chat-compat-btn" id="add-chat-btn-kkt" title="添加新角色" aria-label="添加新角色" style="display: none;">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 </button>
-                <!-- 右上角整合入口：液态玻璃圆形加号 → 下拉菜单 -->
-                <div class="chat-plus-wrap" id="chat-plus-wrap">
-                    <button class="chat-plus-btn" id="chat-plus-btn" title="添加" aria-label="添加">
+                <!-- 右上角整合入口：液态玻璃圆形加号 → 玻璃从按钮里倒出来（lg-pop，同官方 GlassMenu） -->
+                <div class="chat-plus-wrap lg-pop lg-pop--pour" id="chat-plus-wrap" data-lg-min-width="176">
+                    <button class="chat-plus-btn lg-pop__anchor" id="chat-plus-btn" title="添加" aria-label="添加" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-plus-menu">
                         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
-                    <div class="chat-plus-menu" id="chat-plus-menu">
-                        <button class="chat-plus-item" id="plus-add-char">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
-                            <span>添加新角色</span>
-                        </button>
-                        <button class="chat-plus-item" id="plus-create-group">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                            <span>创建群聊</span>
-                        </button>
-                        <button class="chat-plus-item" id="plus-import">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                            <span>导入或设置</span>
-                        </button>
+                    <div class="chat-plus-menu lg-pop__panel" id="chat-plus-menu" role="menu" aria-label="添加">
+                        <div class="chat-plus-list lg-pop__list">
+                            <button class="chat-plus-item lg-pop__item" id="plus-add-char" style="--i:0">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                                <span>添加新角色</span>
+                            </button>
+                            <button class="chat-plus-item lg-pop__item" id="plus-create-group" style="--i:1">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                <span>创建群聊</span>
+                            </button>
+                            <div class="chat-plus-sep" id="plus-sep" aria-hidden="true"></div>
+                            <button class="chat-plus-item lg-pop__item" id="plus-import" style="--i:2">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                <span>导入或设置</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2424,30 +2414,56 @@
         <header class="app-header"><button class="back-btn" data-target="home-screen">‹</button><div class="title-container"><h1 class="title">美化</h1></div><div class="placeholder"></div></header><main class="content" style="padding: 16px;"><form id="customize-form"></form></main>
     </div>
 
-    <div id="search-history-screen" class="screen">
-        <header class="search-header">
-            <div class="search-input-wrapper">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                <input type="text" id="search-history-input" autocomplete="off" placeholder="搜索聊天记录...">
+    <div id="search-history-screen" class="screen sh-glass">
+        <div class="sh-bg" aria-hidden="true">
+            <div class="sh-bg-img" id="search-bg-img"></div>
+            <video id="search-bg-video" muted loop playsinline webkit-playsinline preload="auto"></video>
+        </div>
+        <div class="sh-veil" aria-hidden="true"></div>
+                <header class="search-header">
+            <div class="gs-field" id="gs-field">
+                <div class="gs-clip">
+                    <div class="gs-row">
+                        <svg class="gs-lens" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <div class="gs-text">
+                            <input type="text" id="search-history-input" autocomplete="off" placeholder="搜索聊天记录…" aria-label="搜索聊天记录">
+                            <span class="gs-ph" id="gs-ph" aria-hidden="true">搜索聊天记录…</span>
+                        </div>
+                    </div>
+                    <div class="gs-body" id="gs-body">
+                        <div class="search-filter-bar">
+                            <div class="search-scope-select active" id="search-scope-select">
+                                <span>搜索范围：全部</span>
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
+                            </div>
+                            <div class="search-option-toggle">
+                                <label class="kkt-switch kkt-switch-small">
+                                    <input type="checkbox" id="search-ignore-status" checked>
+                                    <span class="kkt-slider"></span>
+                                </label>
+                                <span class="search-option-label">忽略状态栏</span>
+                            </div>
+                        </div>
+                        <main class="search-content" id="search-results-container">
+                            <!-- JS 渲染结果 -->
+                        </main>
+                    </div>
+                </div>
+                <button type="button" class="gs-drop" data-gs-drop="all" aria-label="搜索全部范围" title="全部范围" aria-hidden="true" tabindex="-1">
+                    <span data-gs-fallback aria-hidden="true"></span><span class="gs-drop-ic">ALL</span>
+                </button>
+                <button type="button" class="gs-drop" data-gs-drop="all" aria-label="搜索全部范围" title="全部范围" aria-hidden="true" tabindex="-1">
+                    <span data-gs-fallback aria-hidden="true"></span><span class="gs-drop-ic">ALL</span>
+                </button>
+                <button type="button" class="gs-drop" data-gs-drop="all" aria-label="搜索全部范围" title="全部范围" aria-hidden="true" tabindex="-1">
+                    <span data-gs-fallback aria-hidden="true"></span><span class="gs-drop-ic">ALL</span>
+                </button>
+                <button type="button" class="gs-drop" data-gs-drop="all" aria-label="搜索全部范围" title="全部范围" aria-hidden="true" tabindex="-1">
+                    <span data-gs-fallback aria-hidden="true"></span><span class="gs-drop-ic">ALL</span>
+                </button>
             </div>
             <button class="search-cancel-btn" id="search-cancel-btn">取消</button>
         </header>
-        <div class="search-filter-bar">
-            <div class="search-scope-select active" id="search-scope-select">
-                <span>搜索范围：全部</span>
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
-            </div>
-            <div class="search-option-toggle">
-                <label class="kkt-switch kkt-switch-small">
-                    <input type="checkbox" id="search-ignore-status" checked>
-                    <span class="kkt-slider"></span>
-                </label>
-                <span style="font-size:12px; color:#666;">忽略状态栏</span>
-            </div>
-        </div>
-        <main class="search-content" id="search-results-container">
-            <!-- JS 渲染结果 -->
-        </main>
         
         <!-- 范围选择模态框 -->
         <div id="search-scope-modal" class="scope-modal">
@@ -2461,43 +2477,42 @@
     </div>
 
     <div id="more-screen" class="screen">
-        <header class="app-header chat-list-header">
-            <div class="header-left">
-                <h1 class="title">Menu</h1>
+        <video id="more-bg-video" class="mv-bg-video" muted loop playsinline webkit-playsinline preload="auto" aria-hidden="true"></video>
+        <header class="app-header mv-head">
+            <div class="mv-head-left">
+                <div class="mv-dossier">
+                    <span class="mv-dst"><b id="mv-stat-chats">0</b><i>次对话</i></span>
+                    <span class="mv-sep">·</span>
+                    <span class="mv-dst"><b id="mv-stat-together">0</b><i>在一起</i></span>
+                    <span class="mv-sep">·</span>
+                    <span class="mv-dst"><b id="mv-stat-known">0</b><i>认识</i></span>
+                </div>
+                <span class="mv-date" id="more-date"></span>
                 <button class="back-btn hidden-back-btn" data-target="home-screen">‹</button>
             </div>
-            <div class="action-btn-group">
-            </div>
+            <button class="mv-search-btn" id="more-search-btn" type="button" aria-label="搜索聊天记录" title="搜索聊天记录">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.7"/><path d="M20.2 20.2l-4.1-4.1"/></svg>
+            </button>
         </header>
-        <main class="content" style="padding: 20px;">
-            <!-- Profile Card (Custom Glass Style) -->
-            <div class="more-profile-card custom-glass-style">
-                <div class="glass-background-layer"></div>
-                <div class="profile-content-layer">
-                    <div class="avatar-quote-container">
-                        <div class="duo-avatar-stage" id="more-duo-stage">
-                            <div class="duo-avatar-wrap">
-                                <img class="duo-avatar duo-char" id="more-duo-char-avatar" src="" alt="角色头像">
-                                <img class="duo-avatar duo-user" id="more-duo-user-avatar" src="" alt="我的头像">
-                            </div>
-                            <div class="duo-heartbeat" aria-hidden="true">
-                                <svg viewBox="0 0 220 40" preserveAspectRatio="none">
-                                    <polyline class="duo-ecg-line" points="0,20 40,20 52,20 60,8 70,32 80,14 88,20 128,20 140,20 148,8 158,32 168,14 176,20 220,20"/>
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="search-bar-decoration">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        <span>搜索聊天记录</span>
-                    </div>
+        <main class="content mv-content">
+            <!-- 双人档案头：角色（上头像 / 下名字） & 我，中间一根红线连着 -->
+            <section class="mv-couple" id="more-duo-stage">
+                <div class="mv-who">
+                    <img class="mv-av" id="more-duo-char-avatar" src="" alt="角色头像">
+                    <div class="mv-nm" id="more-char-name"></div>
                 </div>
-            </div>
-            
+                <div class="mv-who">
+                    <img class="mv-av mv-mine" id="more-duo-user-avatar" src="" alt="我的头像">
+                    <div class="mv-nm" id="more-user-name"></div>
+                </div>
+                <svg class="mv-thread" id="more-thread" aria-hidden="true" preserveAspectRatio="none"><path d="" fill="none"/></svg>
+            </section>
+
             <!-- Placeholder for future content -->
             <div class="more-content-placeholder">
-                <div class="menu-grid">
+                <div class="menu-grid mv-cards">
+                    <div class="mv-card">
+                    <div class="mv-ch"><b>工具</b><em>tools</em></div>
                     <div class="menu-item" data-action="status-bar">
                         <div class="menu-icon-wrapper">
                             <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 12h12M6 8h12M6 16h12"/></svg>
@@ -2516,12 +2531,20 @@
                         </div>
                         <span class="menu-item-label">日历</span>
                     </div>
-                    <div class="menu-item" data-action="star">
+                    <div class="menu-item" data-action="call-records">
                         <div class="menu-icon-wrapper">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 12a9 9 0 1 0 9-9"/>
+                                <polyline points="12 7 12 12 15.5 13.5"/>
+                                <path d="M3 3v6h6"/>
+                            </svg>
                         </div>
-                        <span class="menu-item-label">用户</span>
+                        <span class="menu-item-label">通话记录</span>
                     </div>
+                    </div>
+
+                    <div class="mv-card">
+                    <div class="mv-ch"><b>内容</b><em>create</em></div>
                     <div class="menu-item" data-action="drawing-workshop">
                         <div class="menu-icon-wrapper">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2534,16 +2557,6 @@
                         </div>
                         <span class="menu-item-label">绘图工坊</span>
                     </div>
-                    <div class="menu-item" data-action="call-records">
-                        <div class="menu-icon-wrapper">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M3 12a9 9 0 1 0 9-9"/>
-                                <polyline points="12 7 12 12 15.5 13.5"/>
-                                <path d="M3 3v6h6"/>
-                            </svg>
-                        </div>
-                        <span class="menu-item-label">通话记录</span>
-                    </div>
                     <div class="menu-item" data-action="bubble-library">
                         <div class="menu-icon-wrapper">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2551,6 +2564,27 @@
                             </svg>
                         </div>
                         <span class="menu-item-label">气泡库</span>
+                    </div>
+                    <div class="menu-item" data-action="sticker-manager">
+                        <div class="menu-icon-wrapper">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="5"/>
+                                <path d="M8.5 14a3.5 3.5 0 0 0 7 0"/>
+                                <circle cx="9" cy="9.5" r="1" fill="currentColor"/>
+                                <circle cx="15" cy="9.5" r="1" fill="currentColor"/>
+                            </svg>
+                        </div>
+                        <span class="menu-item-label">表情包</span>
+                    </div>
+                    </div>
+
+                    <div class="mv-card">
+                    <div class="mv-ch"><b>个人</b><em>profile</em></div>
+                    <div class="menu-item" data-action="star">
+                        <div class="menu-icon-wrapper">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        </div>
+                        <span class="menu-item-label">用户</span>
                     </div>
                     <div class="menu-item" data-action="chat-list-bg">
                         <div class="menu-icon-wrapper">
@@ -2569,59 +2603,82 @@
                         </div>
                         <span class="menu-item-label">管理功能集</span>
                     </div>
-                    <div class="menu-item" data-action="sticker-manager">
-                        <div class="menu-icon-wrapper">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="3" width="18" height="18" rx="5"/>
-                                <path d="M8.5 14a3.5 3.5 0 0 0 7 0"/>
-                                <circle cx="9" cy="9.5" r="1" fill="currentColor"/>
-                                <circle cx="15" cy="9.5" r="1" fill="currentColor"/>
-                            </svg>
-                        </div>
-                        <span class="menu-item-label">表情包</span>
-                    </div>
                     <div class="menu-item" data-action="keepsake">
                         <div class="menu-icon-wrapper">
                             <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                         </div>
                         <span class="menu-item-label">收藏库</span>
                     </div>
+                    <div class="menu-item" data-action="ks-covers">
+                        <div class="menu-icon-wrapper">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="4"/>
+                                <circle cx="8.4" cy="8.4" r="1.6"/>
+                                <path d="M21 15.6l-4.4-4.4L6 21"/>
+                            </svg>
+                        </div>
+                        <span class="menu-item-label">收藏封面</span>
+                    </div>
+                    </div>
                 </div>
             </div>
-            
+
         </main>
     </div>
 
     <!-- 收藏库·泡泡（keepsake）：把一段对话封成一颗泡 -->
     <div id="keepsake-screen" class="screen">
         <div class="ks-top">
-            <button class="ks-exit back-btn" data-target="more-screen" type="button" aria-label="返回更多页">
+            <button class="ks-exit back-btn" id="ks-exit" data-target="more-screen" type="button" aria-label="返回">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
-            <div class="ks-brand"><h1>封存</h1><span class="ks-mono" id="ks-count"></span></div>
-            <div class="ks-char-wrap lg-pop" id="ks-char-wrap" data-lg-min-width="220">
-                <button class="ks-char-btn lg-pop__anchor" id="ks-char-btn" type="button">
-                    <span id="ks-char-name">全部</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            <div class="ks-top-right">
+                <button class="ks-ibtn" id="ks-search-btn" type="button" aria-label="搜索收藏">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="6.6"/><path d="M20.3 20.3l-4.2-4.2"/></svg>
                 </button>
-                <div class="ks-char-menu lg-pop__panel" id="ks-char-menu">
-                    <div class="ks-char-list lg-pop__list" id="ks-char-list"></div>
+                <div class="ks-char-wrap lg-pop" id="ks-char-wrap" data-lg-min-width="220">
+                    <button class="ks-char-btn lg-pop__anchor" id="ks-char-btn" type="button">
+                        <span id="ks-char-name">全部角色</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                    </button>
+                    <div class="ks-char-menu lg-pop__panel" id="ks-char-menu">
+                        <div class="ks-char-list lg-pop__list" id="ks-char-list"></div>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="ks-search">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
-            <input id="ks-search" type="text" placeholder="搜索收藏" aria-label="搜索收藏">
+        <div class="ks-search-layer" id="ks-search-layer">
+            <div class="ks-search">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+                <input id="ks-search" type="text" placeholder="搜索收藏" aria-label="搜索收藏">
+            </div>
+            <button class="ks-ibtn" id="ks-search-close" type="button" aria-label="关闭搜索">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
         </div>
-        <div id="ks-tabs"></div>
-        <div id="ks-list"></div>
-        <div class="ks-empty" id="ks-empty">这个收藏库还空着<small>在和 ta 的聊天里长按一条消息，选「存泡泡」</small></div>
+        <div class="ks-search-res" id="ks-search-res"></div>
+        <div id="ks-grid"></div>
+        <div id="ks-detail">
+            <div id="ks-tabs"></div>
+            <div id="ks-list"></div>
+            <div class="ks-empty" id="ks-empty">这个收藏库还空着<small>在和 ta 的聊天里长按一条消息，选「存泡泡」</small></div>
+        </div>
         <div class="ks-toast ks-mono" id="ks-toast"></div>
         <div class="ks-open" id="ks-open">
-            <div class="ks-back ks-mono" id="ks-back">‹ 封存</div>
+            <div class="ks-back ks-mono" id="ks-back">‹ 返回</div>
             <div class="ks-gapTop" id="ks-gapTop"></div>
             <div class="ks-sheet" id="ks-sheet"></div>
         </div>
+    </div>
+
+    <!-- 收藏封面：给每个角色选一张收藏夹里露出来的方形图 -->
+    <div id="ks-cover-screen" class="screen">
+        <header class="app-header">
+            <button class="back-btn" data-target="more-screen">‹</button>
+            <div class="title-container"><h1 class="title">收藏封面</h1></div>
+            <div class="placeholder"></div>
+        </header>
+        <main class="content" id="ks-cover-body"></main>
     </div>
 
     <div id="sticker-manager-screen" class="screen">
@@ -2730,6 +2787,36 @@
                 </div>
             </details>
 
+            <!-- Menu 页背景（可折叠） -->
+            <details class="set-fold">
+                <summary>Menu 页背景 · 模糊卡片</summary>
+                <div class="set-fold-body">
+            <div class="mmb-preview" id="mmb-preview">
+                <video class="mmb-preview-video" id="mmb-preview-video" muted loop playsinline webkit-playsinline aria-hidden="true"></video>
+                <div class="mmb-who"><span></span><span></span></div>
+                <div class="mmb-card mmb-c1"></div>
+                <div class="mmb-card mmb-c2"></div>
+                <div class="mmb-card mmb-c3"></div>
+            </div>
+            <div class="mmb-note">整页背景保持清晰，只有顶部数据与功能卡片做磨砂模糊。支持图片与 MP4 / WebM 视频，上传后可旋转、裁剪。</div>
+            <div class="clb-actions">
+                <button type="button" class="clb-btn primary" id="mmb-upload-btn">更换背景图片 / 视频</button>
+                <button type="button" class="clb-btn" id="mmb-reset-btn">恢复纯白</button>
+                <input type="file" id="mmb-file-input" accept="image/*,video/*" style="display: none;">
+            </div>
+            <button type="button" class="mmb-adjust" id="mmb-rotate-btn" style="display: none;">调整画面方向与裁剪</button>
+
+            <div class="mmb-row">
+                <span class="mmb-row-label">Menu 日夜外观</span>
+                <div class="mmb-seg" id="mmb-theme-seg">
+                    <button type="button" data-theme="day" class="on">日间</button>
+                    <button type="button" data-theme="night">夜间</button>
+                </div>
+            </div>
+            <div class="mmb-note">夜间：Menu 的顶部数据、功能卡片与底栏转为深色磨砂；切到 Chats / Friends / 朋友圈后，底栏恢复白色。</div>
+                </div>
+            </details>
+
             <!-- 更多页头像（可折叠） -->
             <details class="set-fold">
                 <summary>更多页头像 · 选择角色</summary>
@@ -2743,6 +2830,49 @@
                 </div>
             </details>
         </main>
+    </div>
+
+    <!-- Menu 视频背景 · 方向调整（上传视频后先在这里确认旋转角度） -->
+    <div class="mmb-editor" id="mmb-editor" aria-hidden="true">
+        <div class="mmb-editor__sheet">
+            <div class="mmb-editor__head">
+                <button type="button" class="mmb-editor__btn" id="mmb-editor-cancel">取消</button>
+                <span class="mmb-editor__title">调整画面方向与裁剪</span>
+                <button type="button" class="mmb-editor__btn is-done" id="mmb-editor-done">确定</button>
+            </div>
+            <div class="mmb-editor__body">
+                <div class="mmb-stage" id="mmb-stage">
+                    <video id="mmb-stage-video" muted loop playsinline webkit-playsinline></video>
+                    <div class="mmb-crop" id="mmb-crop">
+                        <div class="mmb-crop-rect" id="mmb-crop-rect">
+                            <b class="mmb-crop-h" data-h="nw"></b>
+                            <b class="mmb-crop-h" data-h="ne"></b>
+                            <b class="mmb-crop-h" data-h="sw"></b>
+                            <b class="mmb-crop-h" data-h="se"></b>
+                        </div>
+                    </div>
+                    <span class="mmb-stage-tag" id="mmb-stage-tag"></span>
+                    <span class="mmb-stage-size" id="mmb-crop-size"></span>
+                </div>
+                <p class="mmb-editor__hint" id="mmb-editor-hint">当前：原始方向 · 全画面</p>
+                <div class="mmb-editor__tools">
+                    <button type="button" class="mmb-tool" id="mmb-rot-left"><span>↺</span>左转 90°</button>
+                    <button type="button" class="mmb-tool" id="mmb-rot-right"><span>↻</span>右转 90°</button>
+                    <button type="button" class="mmb-tool" id="mmb-rot-reset">还原</button>
+                </div>
+                <div class="mmb-editor__ratios" id="mmb-crop-ratios">
+                    <button type="button" class="mmb-chip on" data-ratio="full">全画面</button>
+                    <button type="button" class="mmb-chip" data-ratio="screen">屏幕比例</button>
+                    <button type="button" class="mmb-chip" data-ratio="1:1">1:1</button>
+                    <button type="button" class="mmb-chip" data-ratio="16:9">16:9</button>
+                </div>
+                <p class="mmb-editor__tip">可左右旋转，并拖动裁剪框或拉四角来裁剪；确定后会按屏幕比例铺满整页。</p>
+            </div>
+        </div>
+        <div class="mmb-busy" id="mmb-busy">
+            <div class="mmb-spin"></div>
+            <p id="mmb-busy-text">正在生成旋转后的视频 0%</p>
+        </div>
     </div>
 
     <div id="call-records-screen" class="screen">
@@ -5309,7 +5439,7 @@
 </script>
 <script src="js/font_store.js?v=20261205fs1"></script>       <!-- 字体原生文件仓：customFonts 大文件存 Documents，LSDB 只存引用 -->
 <script src="js/lsdb.js?v=20261205lsdb1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
-<script src="js/db.js?v=20261208dy1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/db.js?v=20261210dy2"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261127wb1"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <!-- MDX 词典引擎（韩语学习模式） -->
@@ -5345,14 +5475,14 @@
 <script src="js/modules/have_you_eaten.js?v=20261113food5"></script>
 <script src="js/modules/douyin_bridge.js?v=20261208dy4"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261203cbskip1"></script>
-<script src="js/ui.js?v=20261208dy1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261209dy6"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261209line1"></script>
+<script src="js/modules/chat_list.js?v=20261209gmw11"></script>
 <script src="js/modules/bubble_arrival.js?v=20261207ba1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
 <script src="js/modules/character_import.js?v=20261203txtchar1"></script>
 <script src="js/modules/frame_media.js?v=20261208fm1"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
 <script src="js/modules/chat_render.js?v=20261209fm1"></script>
-<script src="js/modules/chat_archives.js?v=20261119long1"></script>
+<script src="js/modules/chat_archives.js?v=20261210ks3"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261126api1"></script>
     <script src="js/modules/wx_emoji.js?v=20261111a"></script>
 <script src="js/modules/chat_ai_prompt.js?v=20261207sing1"></script>
@@ -5362,15 +5492,17 @@
     <script src="js/modules/chat_ai.js?v=20261207sing1"></script>
 <script src="js/modules/chat_features.js?v=20261206cf2"></script>
 <script src="js/modules/chat_ops.js?v=20261208rm1"></script>
-<script src="js/modules/lg_pop.js?v=20261209lgp2"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
-<script src="js/modules/keepsake.js?v=20261209lgp2"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
-<script src="js/chat.js?v=20261208rm1"></script>     <!-- 聊天核心入口 -->
-<script src="js/group_chat.js?v=20261208fm1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
+<script src="js/modules/lg_pop.js?v=20261209gm1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
+<script src="js/modules/keepsake.js?v=20261210ks4"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
+<script src="js/modules/group_voice_call.js?v=20261210gvc4"></script> <!-- 群语音通话：骨架与生命周期 -->
+<script src="js/modules/group_voice_ai.js?v=20261210gvc4"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
+<script src="js/chat.js?v=20261210gvc4"></script>     <!-- 聊天核心入口 -->
+<script src="js/group_chat.js?v=20261210gvc2"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261110a"></script> <!-- 豹宝图标清单（本地） -->
-<script src="js/modules/bubble_library.js?v=20261115hb1"></script> <!-- 气泡库 -->
+<script src="js/modules/bubble_library.js?v=20261210bl5"></script> <!-- 气泡库 -->
 <script src="js/contacts.js?v=20261209paper6"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261208rm1"></script> <!-- 聊天室HTML注入 -->
-<script src="js/modules/sim_phone.js?v=20261201sim6"></script> <!-- 模拟手机外框 -->
+<script src="js/modules/chat_room_html.js?v=20261210gvc4"></script> <!-- 聊天室HTML注入 -->
+<script src="js/modules/sim_phone.js?v=20261210sim8"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261120cm1"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261123af1"></script> <!-- 弹弹乐：拖拽头像 -->
 <script src="js/lib/avatar-puff.js?v=20261123ap1"></script> <!-- 河豚：长按头像 -->
@@ -5380,7 +5512,7 @@
 <script src="js/modules/chat_fx.js?v=20261125fx1"></script> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
 <script src="js/modules/auto_frame.js?v=20261208af1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
 <script src="js/modules/chat_settings_html.js?v=20261209lgs2"></script> <!-- 聊天设置HTML注入 -->
-<script src="js/modules/group_settings_html.js?v=20261209lge2"></script> <!-- 群聊设置HTML注入 -->
+<script src="js/modules/group_settings_html.js?v=20261210gvc2"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261206mp1"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261117sh1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261206wh1"></script> <!-- 钱包HTML注入 -->
@@ -5800,9 +5932,9 @@ export default {
 <script src="js/modules/cloud_keepalive.js?v=20261207ck1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
 <script src="js/modules/settings_api.js?v=20261206fold1"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261130presets1"></script> <!-- 聊天预设 -->
-<script src="js/modules/settings_presets.js?v=20261205font1"></script> <!-- 预设管理 -->
-<script src="js/modules/click_effect.js?v=20261208ce2"></script> <!-- 全局点击特效：8 种样式，美化 App 下拉选择 -->
-<script src="js/modules/settings_customize.js?v=20261208dy1"></script> <!-- 个性化与外观设置 -->
+<script src="js/modules/settings_presets.js?v=20261210bp2"></script> <!-- 预设管理 -->
+<script src="js/modules/click_effect.js?v=20261210ce6"></script> <!-- 全局点击特效：8 种样式，美化 App 下拉选择 -->
+<script src="js/modules/settings_customize.js?v=20261210cz3"></script> <!-- 个性化与外观设置 -->
 <script src="js/modules/notification_skin.js?v=20261203snd1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
@@ -5815,12 +5947,14 @@ export default {
 <script src="js/modules/storage.js?v=20261205fullbak1"></script>   <!-- 存储空间分析图表 -->
 <script src="js/modules/widgets.js"></script>   <!-- 桌面小组件设置 -->
 <script src="js/modules/widget_market.js?v=20261203mono9"></script> <!-- 小组件市场 -->
-<script src="js/modules/tutorial.js?v=20261113t2"></script>  <!-- 教程、更新日志、GitHub备份 -->
-<script src="js/modules/more_menu.js?v=20261206exp1"></script> <!-- 更多菜单与状态栏管理 -->
+<script src="js/modules/tutorial.js?v=20261209t3"></script>  <!-- 教程、更新日志、GitHub备份 -->
+<script src="js/modules/more_menu.js?v=20261210ks2"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261123gc1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261114fb1"></script> <!-- Friends 联系人页背景设置 -->
+<script src="js/modules/menu_bg.js?v=20261209mb21"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
 <script src="js/modules/char_profile.js?v=20261206api1"></script> <!-- 角色档案自动生成 -->
 <script src="js/modules/search.js?v=20261206line1"></script> <!-- 聊天记录搜索模块 -->
+<script src="js/modules/search_glass.js?v=20261209gs1"></script> <!-- 搜索页：iOS 液态玻璃 + 日夜背景 -->
 <script src="js/modules/battery_interaction.js?v=20261127wb1"></script> <!-- 电量交互模块 -->
 <script src="js/modules/gallery.js"></script> <!-- 角色相册管理模块 -->
 <script src="js/modules/shop.js?v=20261206sh1"></script>    <!-- 商城模块 -->
@@ -5861,9 +5995,9 @@ export default {
 <script src="js/modules/chat_blackbox.js?v=20261120w5"></script> <!-- 情绪黑箱 · 角色自己攒着的不满，按真实时间消退 -->
 <script src="weather/corvus/weather.js?v=20261120w1"></script> <!-- 真实天气读数：wttr.in 六态（corvus 仓库自带，未改动） -->
 <script src="js/lib/china-areas.js?v=20261208a"></script> <!-- 省市区三级数据（气象用，离线） -->
-<script src="js/modules/chat_weather.js?v=20261209lgs4"></script> <!-- 气象功能（A/C/Phone 模式）· 天气图层与设置 · Open-Meteo 真实天气 + 城市点选 + 气象情绪独立区块 -->
+<script src="js/modules/chat_weather.js?v=20261210aw4"></script> <!-- 气象功能（A/C/Phone 模式）· 天气图层与设置 · Open-Meteo 真实天气 + 城市点选 + 气象情绪独立区块 -->
 <script src="js/modules/sound_watch.js?v=20261025c"></script> <!-- 通话环境音识别 -->
-<script src="js/modules/call_records.js?v=20261204cr1"></script> <!-- 通话记录模块 -->
+<script src="js/modules/call_records.js?v=20261210gvc3"></script> <!-- 通话记录模块 -->
 <script src="js/modules/call_memo.js?v=20261204cm13"></script> <!-- 通话记录·语音备忘录页面（功能集入口） -->
 <script src="js/modules/video_call.js?v=20261204fp2"></script> <!-- 视频通话模块 -->
     <script type="module" src="js/modules/livliv_call.js?v=20261107b"></script> <!-- LivLiv 2.5D 通话形象 -->
@@ -5931,27 +6065,28 @@ export default {
 <script src="pet/clawd-pool.js"></script> <!-- 捉宠：职业四帧 ClawdPool（蟹蟹日历同人） -->
 <script src="pet/operit/pixel.js"></script> <!-- 捉宠：operit-clawd 像素雪碧图 -->
 <script src="js/modules/a_maple.js?v=20261120mc3"></script> <!-- A 模式：枫枝螃蟹（组件在 js/lib/maple-crab） -->
-<script src="js/modules/a_mode.js?v=20261208fm1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261210sp3"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261208ps1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
 <script src="js/modules/c_mode.js?v=20261208ps1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261109b"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/a_petx.js?v=20261129tipclean1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261127il1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
 <script src="js/modules/a_pages.js?v=20261129tipclean1"></script> <!-- A 模式：独立设置页 -->
+    <script src="js/modules/couple_space.js?v=20261210cps15"></script> <!-- 情侣空间：页面 + 11 个入口 -->
 <script src="js/main.js?v=20261204ty1"></script>
-<script src="js/modules/loading_animations.js?v=20261203snd1"></script> <!-- 全局加载动画接管器 -->
+<script src="js/modules/loading_animations.js?v=20261210ld1"></script> <!-- 全局加载动画接管器 -->
 <script src="js/modules/lazy_boot.js?v=20261208lz1"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->
 
 <!-- 非关键 CDN：全部 body 末尾 defer+async，不阻塞 DOMContentLoaded 和渲染 -->
 <!-- echarts：存储空间图表 -->
-<script defer src="libs/echarts.min.js"
+<script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"
         onerror="window.__echartsFail=true"></script>
 <!-- html2canvas 截图 -->
 <script defer src="js/lib/html2canvas.min.js?v=20261110a"
         onerror="window.__html2canvasFail=true"></script>
 <!-- mammoth：Word 文档导入 -->
-<script defer src="libs/mammoth.browser.min.js"
+<script defer src="https://unpkg.com/mammoth@1.4.21/mammoth.browser.min.js"
         onerror="window.__mammothFail=true"></script>
 <!-- sortablejs：拖拽排序（defer 加载后手动触发 init，因为 init() 时还没就绪） -->
 <!-- 注意：UMD 可能被页面里临时的 AMD define（NEST 模块）截获导致 Sortable 不挂 window，onload 里做救援 -->
@@ -5979,6 +6114,10 @@ export default {
 <script src="js/lib/liquid-glass-engine.js?v=20261209lge2"></script>
 <script src="js/lib/liquid-glass-dom.js?v=20261209lge2"></script>
 <script src="js/lib/liquid-glass.js?v=20261209lge2"></script>
+<script src="js/lib/glass-menu.js?v=20261209gmw16"></script><!-- 原版 GlassMenu（grow 型 GlassPopup）移植：玻璃按钮长成菜单 -->
+<script src="js/lib/glass-search.js?v=20261209gs18"></script>
+<script src="js/lib/glass-a.js?v=20261210ga24"></script><!-- A 模式：输入条 = GlassInput 字段玻璃，发送键 = GlassButton -->
+<!-- 原版 GlassSearch 移植：搜索字段 + 图层水滴 + 结果长在下巴里 -->
 <script src="js/lib/liquid-glass-runtime.js?v=20261209rng2"></script>
 <script src="js/lib/liquidglass-range.js?v=20261209rng2"></script>
 <script>
@@ -6004,4 +6143,29 @@ export default {
   <script src="js/native-bridge.js"></script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 

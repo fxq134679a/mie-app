@@ -3698,6 +3698,16 @@ const switchScreen = (targetId) => {
         renderMoreScreen();
     }
 
+    // 视频背景只在 Menu 页播放，离开时暂停，省电省内存
+    if (window.MieMenuBg) {
+        try { window.MieMenuBg.onScreenChange(targetId === 'more-screen'); } catch (e) { /* 不影响切屏 */ }
+    }
+
+    // 搜索页：液态玻璃背景 + 日夜（同时接管搜索页夜间时的底栏配色）
+    if (window.MieSearchGlass) {
+        try { window.MieSearchGlass.onScreenChange(targetId); } catch (e) { /* 不影响切屏 */ }
+    }
+
     // 联系人页每次打开都重渲染：角色可能在本次会话中途被创建/导入/恢复
     // （添加好友、酒馆卡导入、备份恢复、日记/偷看生成角色等），启动时渲染的那一份早就过期了。
     // 只要 db.characters 里有这个角色，打开联系人页就必须能看到他的卡片。
@@ -3921,6 +3931,181 @@ function renderMoreScreen() {
     if (duoCharEl) duoCharEl.src = duoC ? (duoC.avatar || '') : '';
     if (duoUserEl) duoUserEl.src = duoC ? (duoC.myAvatar || duoC.avatar || '') : '';
 
+    // 头像框：角色设置里给「角色 / 我」选的框，同样叠在这一页的两张头像上
+    (function applyMenuFrames() {
+        const put = (imgEl, frame) => {
+            if (!imgEl || !imgEl.parentNode) return;
+            let wrap = imgEl.parentElement;
+            if (!wrap || !wrap.classList.contains('avatar-frame-wrap')) {
+                wrap = document.createElement('span');
+                wrap.className = 'avatar-frame-wrap mv-av-wrap';
+                imgEl.parentNode.insertBefore(wrap, imgEl);
+                wrap.appendChild(imgEl);
+            }
+            const hasFrame = frame && (frame.src || frame.mediaId);
+            wrap.style.setProperty('--frame-dx', ((frame && frame.dx) || 0) + 'px');
+            wrap.style.setProperty('--frame-dy', ((frame && frame.dy) || 0) + 'px');
+            wrap.style.setProperty('--frame-scale', ((frame && frame.scale) || 100) / 100);
+            if (!hasFrame) {
+                wrap.style.setProperty('--frame-img', 'none');
+                wrap.dataset.frameToken = '';
+                return;
+            }
+            if (frame.src) {
+                wrap.style.setProperty('--frame-img', `url("${frame.src}")`);
+                return;
+            }
+            const token = String(frame.mediaId);
+            wrap.dataset.frameToken = token;
+            if (window.FrameMediaStore) {
+                FrameMediaStore.getUrl(frame.mediaId)
+                    .then(u => {
+                        if (wrap.isConnected && wrap.dataset.frameToken === token) {
+                            wrap.style.setProperty('--frame-img', `url("${u}")`);
+                        }
+                    })
+                    .catch(() => { /* 素材缺失就不画框 */ });
+            }
+        };
+        put(duoCharEl, duoC && duoC.avatarFrame);
+        put(duoUserEl, duoC && duoC.myAvatarFrame);
+    })();
+
+    // ===== Menu 版式C：名字 / 头像形状 / 数据条 / 日期 =====
+    try {
+        const charNameEl = document.getElementById('more-char-name');
+        const userNameEl = document.getElementById('more-user-name');
+        const charName = duoC ? (duoC.remarkName || duoC.realName || duoC.name || '') : '';
+        const userRaw = duoC ? (duoC.myRemarkName || duoC.myName || '') : '';
+        const userName = (userRaw && userRaw !== 'user') ? userRaw : (myName || '');
+
+        if (charNameEl) charNameEl.textContent = charName || '未选择角色';
+        if (userNameEl) userNameEl.textContent = userName || '我';
+
+        // 头像形状跟随「角色头像框设置」：50% 圆形 / 0% 方形
+        const stageEl = document.getElementById('more-duo-stage');
+        if (stageEl) {
+            const r = (duoC && duoC.avatarRadius !== undefined) ? duoC.avatarRadius : 50;
+            stageEl.style.setProperty('--mv-av-radius', r + '%');
+        }
+
+        // 日期
+        const dateEl = document.getElementById('more-date');
+        if (dateEl) {
+            const now = new Date();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            dateEl.textContent = now.getFullYear() + ' · ' + mm + ' · ' + dd;
+        }
+
+        // 数据：次对话 / 在一起 / 认识
+        const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const daysFrom = (ts) => {
+            if (!ts) return 0;
+            const d = new Date(ts);
+            if (isNaN(d.getTime())) return 0;
+            return Math.max(0, Math.round((dayStart(new Date()) - dayStart(d)) / 86400000));
+        };
+        const parseSince = (s) => {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+            return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : 0;
+        };
+
+        const hist = (duoC && Array.isArray(duoC.history)) ? duoC.history : [];
+        const chatCount = hist.filter(m => m && m.role === 'user').length;
+        const firstTs = hist.reduce((min, m) => {
+            const t = m && (m.timestamp || m.time || 0);
+            return (t && (!min || t < min)) ? t : min;
+        }, 0);
+        const knownDays = firstTs ? daysFrom(firstTs) : 0;
+        const cw = db.coupleWidget || {};
+        const sinceTs = (!cw.charId || (duoC && cw.charId === duoC.id)) ? parseSince(cw.since) : 0;
+        const togetherDays = sinceTs ? daysFrom(sinceTs) : knownDays;
+
+        const chatsEl = document.getElementById('mv-stat-chats');
+        const togetherEl = document.getElementById('mv-stat-together');
+        const knownEl = document.getElementById('mv-stat-known');
+        if (chatsEl) chatsEl.textContent = chatCount;
+        if (togetherEl) togetherEl.textContent = togetherDays;
+        if (knownEl) knownEl.textContent = knownDays;
+    } catch (e) {}
+
+    // 红线造型：从参考图描摹出来的点位，x、y 都以「两个头像之间的间距」为 1 个单位
+    const THREAD_SHAPE_REF = [
+        [0, 0.02], [0.047, -0.011], [0.078, -0.02], [0.109, -0.021], [0.14, -0.013], [0.171, 0.003],
+        [0.202, 0.024], [0.233, 0.046], [0.264, 0.064], [0.295, 0.078], [0.326, 0.081], [0.357, 0.072],
+        [0.388, 0.048], [0.419, 0.019], [0.45, -0.012], [0.481, -0.038], [0.512, -0.06], [0.543, -0.075],
+        [0.574, -0.086], [0.605, -0.093], [0.632, -0.095], [0.657, -0.093], [0.678, -0.087], [0.696, -0.078],
+        [0.709, -0.067], [0.717, -0.049], [0.721, -0.02], [0.722, -0.001],
+        // 环结：从交叉点往左绕一圈再回来
+        [0.707, 0.001], [0.686, 0.005], [0.665, 0.012], [0.65, 0.022], [0.642, 0.034], [0.643, 0.046],
+        [0.653, 0.056], [0.667, 0.058], [0.684, 0.052], [0.7, 0.041], [0.713, 0.023], [0.72, 0.005],
+        [0.723, -0.002],
+        // 尾段：几乎水平，末尾上挑收在头像边上
+        [0.735, 0], [0.775, 0.002], [0.822, 0.004], [0.868, 0.006], [0.907, 0.005], [0.93, 0.001],
+        [0.953, -0.008], [0.977, -0.029], [1, -0.052]
+    ];
+
+    // 两个头像之间的「红线」：按参考图逐点描摹的手绘细线，按真实排版位置画
+    try {
+        const stageEl = document.getElementById('more-duo-stage');
+        const threadSvg = document.getElementById('more-thread');
+        const threadPath = threadSvg ? threadSvg.querySelector('path') : null;
+        const drawMenuThread = function () {
+            if (!stageEl || !threadSvg || !threadPath || !duoCharEl || !duoUserEl) return;
+            const ra = duoCharEl.getBoundingClientRect();
+            const rb = duoUserEl.getBoundingClientRect();
+            const rs = stageEl.getBoundingClientRect();
+            if (!ra.width || !rb.width || !rs.width) { threadPath.setAttribute('d', ''); return; }
+            const W = Math.round(rs.width), H = Math.round(rs.height);
+            threadSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+            const x1 = ra.right - rs.left, y1 = ra.top + ra.height / 2 - rs.top;
+            const x2 = rb.left - rs.left, y2 = rb.top + rb.height / 2 - rs.top;
+            const g = x2 - x1;
+            if (g <= 12) { threadPath.setAttribute('d', ''); return; }
+            const my = (y1 + y2) / 2;
+
+            // 造型按参考图 1:1 描摹：坐标以「两个头像的间距」为 1 个单位（纵向同理）
+            // 左起小波峰 → 一个缓谷 → 一个大拱 → 拱脚处绕成倾斜的细椭圆环结（自我交叉）→ 几乎平直的尾段 → 末尾上挑
+            const P = [];
+            const SHAPE = THREAD_SHAPE_REF;
+            // 小屏上按参考图的原始比例会被压得很细，所以起伏略作纵向加强、环结以交叉点为锚放大一点
+            const yE = 1.35, loopS = 1.45;
+            const px = SHAPE[27][0], py = SHAPE[27][1]; // 交叉点（来线与环结相遇处）
+            for (let i = 0; i < SHAPE.length; i++) {
+                let f = SHAPE[i][0], dy = SHAPE[i][1];
+                if (i > 27 && i < 41) { // 环结那一段：以交叉点为锚点放大（保持扁椭圆的形状，不再纵向拉长）
+                    f = px + (f - px) * loopS;
+                    dy = py + (dy - py) * loopS;
+                } else {
+                    dy *= yE;
+                }
+                P.push([x1 + f * g, my + dy * g]);
+            }
+
+            // Catmull-Rom → 三次贝塞尔，整条线连续光滑，环结处自然自我交叉
+            const n = (v) => v.toFixed(1);
+            let d = 'M ' + n(P[0][0]) + ' ' + n(P[0][1]);
+            for (let i = 0; i < P.length - 1; i++) {
+                const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || P[i + 1];
+                d += ' C ' + n(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + n(p1[1] + (p2[1] - p0[1]) / 6)
+                    + ' ' + n(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + n(p2[1] - (p3[1] - p1[1]) / 6)
+                    + ' ' + n(p2[0]) + ' ' + n(p2[1]);
+            }
+            threadPath.setAttribute('d', d);
+        };
+        window.__drawMenuThread = drawMenuThread;
+        if (!window.__menuThreadResizeBound) {
+            window.__menuThreadResizeBound = true;
+            window.addEventListener('resize', function () {
+                requestAnimationFrame(function () { if (window.__drawMenuThread) window.__drawMenuThread(); });
+            });
+        }
+        drawMenuThread();
+        requestAnimationFrame(drawMenuThread);
+        setTimeout(drawMenuThread, 260); // 头像框异步加载后再校一次
+    } catch (e) {}
+
     // 全局主题：MORE 页顶部名字同步为用户自己的名字
     try {
         const themeUserName = (duoC && duoC.myName) || myName || '';
@@ -3938,6 +4123,9 @@ function renderMoreScreen() {
     if (bgLayer && db.moreProfileCardBg) {
         bgLayer.style.backgroundImage = `url('${db.moreProfileCardBg}')`;
     }
+
+    // Menu 整页背景（设置页 →「Menu 页背景」）
+    if (window.MieMenuBg) window.MieMenuBg.apply();
 
     // 触发搜索引导
     if (window.GuideSystem) {
@@ -4407,7 +4595,9 @@ function setupHomeScreen() {
         'app-diary': `<div class="grid-item-1x1" data-id="app-diary"><a href="#" class="app-icon" data-target="diary-screen"><img src="${getIcon('diary-screen')}" alt="日记" class="icon-img"><span class="app-name">${defaultIcons['diary-screen'].name}</span></a></div>`,
         'app-memory': `<div class="grid-item-1x1" data-id="app-memory"><a href="#" class="app-icon" data-target="memory-screen"><img src="${getIcon('memory-screen')}" alt="记忆" class="icon-img"><span class="app-name">${defaultIcons['memory-screen'].name}</span></a></div>`,
         /* 檐廊 App：点击打开檐廊面板（无独立 screen） */
-        'app-engawa': `<div class="grid-item-1x1" data-id="app-engawa"><a href="#" class="app-icon" onclick="if(window.EngawaMCP&&EngawaMCP.openPorch){EngawaMCP.openPorch();}return false;"><img src="${getIcon('engawa-screen')}" alt="檐廊" class="icon-img"><span class="app-name">檐廊</span></a></div>`
+        'app-engawa': `<div class="grid-item-1x1" data-id="app-engawa"><a href="#" class="app-icon" onclick="if(window.EngawaMCP&&EngawaMCP.openPorch){EngawaMCP.openPorch();}return false;"><img src="${getIcon('engawa-screen')}" alt="檐廊" class="icon-img"><span class="app-name">檐廊</span></a></div>`,
+        /* 情侣空间 App：点击打开情侣空间页（无独立 screen，走 onclick） */
+        'app-couple-space': `<div class="grid-item-1x1" data-id="app-couple-space"><a href="#" class="app-icon" onclick="if(window.CoupleSpace&&CoupleSpace.open){CoupleSpace.open();}return false;"><img src="${getIcon('couple-space-screen')}" alt="情侣空间" class="icon-img"><span class="app-name">情侣空间</span></a></div>`
     };
     // C 模式（微信界面）的「发现」页要列同一份桌面 APP，模板在这里挂出去给它解析
     window.__homeAppItems = allItems;

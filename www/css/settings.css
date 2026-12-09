@@ -3259,6 +3259,70 @@ input:checked + .kkt-slider:before {
     padding: 6px 2px;
     font-size: 11px;
 }
+/* 每角色「ASMR 双耳语音」开关（2026-12-09） */
+#minimax-char-voice-modal .mmv-cv-asmr {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+}
+#minimax-char-voice-modal .mmv-cv-asmr-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    color: #000 !important;
+    margin: 0;
+}
+#minimax-char-voice-modal .mmv-cv-asmr-label input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 30px;
+    height: 17px;
+    margin: 0;
+    border-radius: 9px;
+    border: 1px solid rgba(0, 0, 0, .16);
+    background: rgba(0, 0, 0, .1);
+    position: relative;
+    cursor: pointer;
+    transition: background .18s ease;
+    flex: 0 0 auto;
+}
+#minimax-char-voice-modal .mmv-cv-asmr-label input[type="checkbox"]::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+    transition: transform .18s ease;
+}
+#minimax-char-voice-modal .mmv-cv-asmr-label input[type="checkbox"]:checked {
+    background: #ff6f9c;
+    border-color: #ff6f9c;
+}
+#minimax-char-voice-modal .mmv-cv-asmr-label input[type="checkbox"]:checked::after { transform: translateX(13px); }
+#minimax-char-voice-modal .mmv-cv-asmr-hint { font-size: 11px; color: rgba(0, 0, 0, .45); }
+#minimax-char-voice-modal .mmv-cv-asmr button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin-left: auto;
+    flex: 0 0 auto;
+    padding: 4px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .95);
+    background: rgba(255, 255, 255, .9);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .9);
+    color: #000 !important;
+    font-size: 11px;
+    cursor: pointer;
+}
+#minimax-char-voice-modal .mmv-cv-asmr button:disabled { opacity: .55; cursor: default; }
+#minimax-char-voice-modal .mmv-cv-row { align-items: flex-start; }
 
 
 /* ============================================================

@@ -26,31 +26,65 @@ function setupChatListScreen() {
     const plusWrap = document.getElementById('chat-plus-wrap');
     const plusBtn = document.getElementById('chat-plus-btn');
     const plusImport = document.getElementById('plus-import');
+    const plusSep = document.getElementById('plus-sep');
+    // 「导入或设置」隐藏时，它上面那道分隔线一起藏
+    const syncImportRow = () => {
+        const hide = !!db.stUnlocked;
+        if (plusImport) plusImport.style.display = hide ? 'none' : '';
+        if (plusSep) plusSep.style.display = hide ? 'none' : '';
+    };
     const addCharModal = document.getElementById('add-char-modal');
     const addCharForm = document.getElementById('add-char-form');
     const createGroupModal = document.getElementById('create-group-modal');
     const cardInput = document.getElementById('character-card-input');
 
-    const closePlusMenu = () => plusWrap && plusWrap.classList.remove('open');
+    // 原版 GlassMenu（WebGL）：能_attach 就交 给它（玻璃从按钮里长出来的那种），
+    // 失败（无 WebGL2）则保留 lg-pop 的 CSS 兜底路径
+    const plusGM = (window.GlassMenu && plusWrap && plusBtn)
+        ? window.GlassMenu.attach({ wrap: plusWrap, anchor: plusBtn, panel: document.getElementById('chat-plus-menu') })
+        : null;
+
+    const closePlusMenu = () => {
+        if (!plusWrap) return;
+        if (plusGM) { plusGM.close(); return; }
+        plusWrap.classList.remove('open');
+        if (plusBtn) plusBtn.setAttribute('aria-expanded', 'false');
+    };
 
     plusBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
         if (!plusWrap) return;
+        if (plusGM) {
+            // 已永久解锁认证的玩家：菜单里不再显示「导入或设置」（导入走导入酒馆卡入口）
+            syncImportRow();
+            plusGM.toggle();
+            return;
+        }
         if (plusWrap.classList.contains('open')) {
             closePlusMenu();
         } else {
             // 已永久解锁认证的玩家：菜单里不再显示「导入或设置」（导入走导入酒馆卡入口）
-            if (plusImport) plusImport.style.display = db.stUnlocked ? 'none' : '';
+            syncImportRow();
             plusWrap.classList.add('open');
+            plusBtn.setAttribute('aria-expanded', 'true');
         }
     });
 
-    // 点外面收起菜单
-    document.addEventListener('click', (e) => {
-        if (plusWrap && plusWrap.classList.contains('open') && !plusWrap.contains(e.target)) {
-            closePlusMenu();
-        }
-    });
+    if (!plusGM) {
+        // Esc 同官方 GlassMenu：外壳往回吸，菜单跟着倒放（WebGL 模式下 GlassMenu 自己监听）
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && plusWrap && plusWrap.classList.contains('open')) {
+                closePlusMenu();
+            }
+        });
+
+        // 点外面收起菜单
+        document.addEventListener('click', (e) => {
+            if (plusWrap && plusWrap.classList.contains('open') && !plusWrap.contains(e.target)) {
+                closePlusMenu();
+            }
+        });
+    }
 
     document.getElementById('plus-add-char')?.addEventListener('click', () => {
         closePlusMenu();

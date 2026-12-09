@@ -3771,102 +3771,124 @@
 }
 
 /* =========================================================
-   Chats 页右上角：液态玻璃圆形加号 + 下拉菜单
+   Chats 页右上角：液态玻璃圆形加号 + 从按钮里倒出来的玻璃菜单
    （原「添加新角色 / 创建群聊 / 导入或设置」三个按钮整合于此）
+   触发器几何 / 材质按官方 GlassButton 取值：48px 圆玻璃、1px 发丝边、
+   径向高光 + 竖向渐变 + 三层内高光 + 悬浮影；按下鼓 1.08（由 lg_pop.js 驱动）。
+   面板与触发器是同一块玻璃：宽高 / 圆角 / 顶边逐帧插值，见 css/modules/lg_pop.css。
    ========================================================= */
 .chat-plus-wrap {
     position: relative;
     flex: none;
 }
 
+/* 触发器：与官方 GlassButton 同一颗玻璃球（48px 正圆）
+   纯白页面上只给白色高光会被背景吃掉，所以按镜片的做法补三样东西：
+   ① 表面带一点点冷灰，让它和纸面分开；② 顶边一道锐利高光 + 底边一道暗收口；
+   ③ 最外圈 .5px 发丝，把轮廓勾出来。按下仍由 lg_pop.js 的 --lg-press 鼓 1.08。 */
 .chat-plus-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    background: rgba(255, 255, 255, 0.45);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
-    backdrop-filter: blur(24px) saturate(1.8);
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg,
+            rgba(255, 255, 255, .62) 0%,
+            rgba(255, 255, 255, .26) 46%,
+            rgba(255, 255, 255, .44) 100%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
     box-shadow:
-        0 4px 14px rgba(31, 38, 55, 0.14),
-        inset 0 1px 0 rgba(255, 255, 255, 0.8),
-        inset 0 0 14px rgba(255, 255, 255, 0.22);
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        inset 0 -1px 1.5px rgba(20, 26, 38, .10),
+        inset 0 0 0 1px rgba(255, 255, 255, .92),
+        0 0 0 .5px rgba(20, 26, 38, .10),
+        0 2px 4px rgba(20, 26, 38, .05),
+        0 8px 18px rgba(20, 26, 38, .10);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #1c1c1e;
+    color: #17171a;
     cursor: pointer;
-    padding: 0;
-    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s;
-}
-
-.chat-plus-btn:active {
-    transform: scale(0.86);
+    -webkit-tap-highlight-color: transparent;
 }
 
 .chat-plus-btn svg {
-    stroke: #1c1c1e;
-    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    stroke: #17171a;
+    flex: none;
 }
 
-/* 打开时加号旋转成 × */
-.chat-plus-wrap.open .chat-plus-btn svg {
-    transform: rotate(45deg);
-}
-
-.chat-plus-menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 10px);
-    min-width: 180px;
-    padding: 6px;
-    border-radius: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.65);
-    background: rgba(255, 255, 255, 0.62);
-    -webkit-backdrop-filter: blur(36px) saturate(1.8);
-    backdrop-filter: blur(36px) saturate(1.8);
-    box-shadow:
-        0 18px 44px rgba(31, 38, 55, 0.20),
-        0 4px 12px rgba(31, 38, 55, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.75);
-    z-index: 60;
-    opacity: 0;
-    transform: translateY(-10px) scale(0.9);
-    transform-origin: top right;
-    pointer-events: none;
-    transition: opacity 0.22s ease, transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.chat-plus-wrap.open .chat-plus-menu {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
+/* 面板本体（几何 / 材质 / 形变全在 lg_pop.css，这里只管列表排版：
+   行高 40、行圆角 16、内边距 6、字号 15、字重 500 —— 对齐官方 GlassMenu） */
+.chat-plus-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .chat-plus-item {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 10px;
     width: 100%;
-    padding: 11px 12px;
-    border: none;
+    height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 16px;
     background: none;
-    border-radius: 13px;
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
     font-size: 15px;
     font-weight: 500;
-    color: #000;
-    cursor: pointer;
+    letter-spacing: 0;
+    color: #111114;
     text-align: left;
-    transition: background 0.15s;
+    cursor: pointer;
+    transition: background .15s;
 }
 
 .chat-plus-item:active {
-    background: rgba(0, 0, 0, 0.07);
+    background: rgba(255, 255, 255, .55);
 }
 
 .chat-plus-item svg {
-    stroke: #1c1c1e;
     flex: none;
+    width: 18px;
+    height: 18px;
+    stroke: #17171a;
+}
+
+/* 分隔线（官方 GlassMenu 在「危险项」前那一刀，1px 黑 8%） */
+.chat-plus-sep {
+    flex: none;
+    height: 1px;
+    margin: 4px 8px;
+    background: rgba(0, 0, 0, .08);
+}
+
+.chat-plus-item span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 打开时：玻璃已经流进菜单，按钮只剩一层薄壳（官方 GlassMenu 的 dots go），
+   点一下薄壳仍然能把玻璃吸回来，所以不把整颗按钮拿掉 */
+.chat-plus-wrap.is-on .chat-plus-btn {
+    background: rgba(255, 255, 255, .26);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .78),
+        inset 0 0 0 1px rgba(255, 255, 255, .62),
+        0 0 0 .5px rgba(20, 26, 38, .07);
+    transition: background .24s ease, box-shadow .24s ease;
+}
+
+/* 收着的时候不参与 Tab 和点击（玻璃完全吸回按钮之后才彻底消失，
+   开合动效期间 is-on 一直挂着，所以中段不会突然断掉） */
+.chat-plus-wrap:not(.is-on) .chat-plus-menu {
+    visibility: hidden;
 }
 
 /* 长按聊天项（置顶/删除菜单）时禁止 iOS 原生"拷贝"蓝色选择条 */

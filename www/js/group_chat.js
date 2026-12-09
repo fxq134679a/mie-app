@@ -107,7 +107,8 @@ function setupGroupChatSystem() {
         'setting-group-theme-color', 'setting-group-use-custom-css', 'setting-group-show-timestamp',
         'setting-group-show-notice', 'setting-group-allow-gossip', 'setting-group-avatar-radius',
         'setting-group-bilingual-mode', 'setting-group-bilingual-style', 'setting-group-exclusive-api-enabled',
-        'setting-group-exclusive-api-preset-select', 'setting-group-exclusive-api-model'
+        'setting-group-exclusive-api-preset-select', 'setting-group-exclusive-api-model',
+        'setting-group-voice-enabled', 'setting-group-auto-voice', 'setting-group-user-voice-enabled'
     ];
     groupAutoSaveChanges.forEach(id => {
         const el = document.getElementById(id);
@@ -119,6 +120,15 @@ function setupGroupChatSystem() {
     if (showGroupNoticeCheckbox && groupNoticeTextarea) {
         showGroupNoticeCheckbox.addEventListener('change', (e) => {
             groupNoticeTextarea.disabled = !e.target.checked;
+        });
+    }
+
+    const gvEnabledToggle = document.getElementById('setting-group-voice-enabled');
+    if (gvEnabledToggle) {
+        gvEnabledToggle.addEventListener('change', (e) => {
+            const on = e.target.checked;
+            [document.getElementById('setting-group-voice-opts-row'), document.getElementById('setting-group-user-voice-row')]
+                .forEach(row => { if (row) row.style.display = on ? 'flex' : 'none'; });
         });
     }
 
@@ -1035,6 +1045,18 @@ function loadGroupSettingsToSidebar() {
     document.getElementById('setting-group-timestamp-style').value = group.timestampStyle || 'bubble';
     document.getElementById('setting-group-allow-gossip').checked = group.allowGossip || false;
 
+    // 群语音开关
+    const groupVoiceEnabledEl = document.getElementById('setting-group-voice-enabled');
+    const groupAutoVoiceEl = document.getElementById('setting-group-auto-voice');
+    const groupUserVoiceEl = document.getElementById('setting-group-user-voice-enabled');
+    const groupVoiceOptsRow = document.getElementById('setting-group-voice-opts-row');
+    const groupUserVoiceRow = document.getElementById('setting-group-user-voice-row');
+    if (groupVoiceEnabledEl) groupVoiceEnabledEl.checked = group.groupVoiceEnabled || false;
+    if (groupAutoVoiceEl) groupAutoVoiceEl.checked = group.groupAutoVoice || false;
+    if (groupUserVoiceEl) groupUserVoiceEl.checked = group.groupUserVoiceEnabled || false;
+    if (groupVoiceOptsRow) groupVoiceOptsRow.style.display = (group.groupVoiceEnabled || false) ? 'flex' : 'none';
+    if (groupUserVoiceRow) groupUserVoiceRow.style.display = (group.groupVoiceEnabled || false) ? 'flex' : 'none';
+
     // 专属模型
     const groupExclusiveApiSwitch = document.getElementById('setting-group-exclusive-api-enabled');
     const groupExclusiveApiContainer = document.getElementById('setting-group-exclusive-api-container');
@@ -1655,6 +1677,14 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
     
     group.bilingualModeEnabled = document.getElementById('setting-group-bilingual-mode').checked;
     group.bilingualBubbleStyle = document.getElementById('setting-group-bilingual-style').value;
+
+    // 群语音开关
+    const gvEnabledSaveEl = document.getElementById('setting-group-voice-enabled');
+    const gvAutoSaveEl = document.getElementById('setting-group-auto-voice');
+    const gvUserSaveEl = document.getElementById('setting-group-user-voice-enabled');
+    if (gvEnabledSaveEl) group.groupVoiceEnabled = gvEnabledSaveEl.checked;
+    if (gvAutoSaveEl) group.groupAutoVoice = gvAutoSaveEl.checked;
+    if (gvUserSaveEl) group.groupUserVoiceEnabled = gvUserSaveEl.checked;
 
     // --- 保存群公告 ---
     group.showNotice = document.getElementById('setting-group-show-notice').checked;

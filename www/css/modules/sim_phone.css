@@ -13,14 +13,14 @@ body.sim-phone-on {
 }
 
 body.sim-phone-on .phone-screen {
-    top: calc(var(--app-top, 0px) + var(--sim-gap-top, 42px)) !important;
+    top: calc(var(--app-top, 0px) + var(--sim-gap-top, 68px)) !important;
     left: var(--sim-gap-side, 0px) !important;
     right: var(--sim-gap-side, 0px) !important;
     bottom: var(--sim-gap-bottom, 2px) !important;
     width: auto !important;
     height: auto !important;
     border-radius: 44px;
-    border: 9px solid var(--sim-frame-color, #17171b);
+    border: 12px solid var(--sim-frame-color, #17171b);
     background-clip: padding-box;
     box-shadow:
         0 24px 48px -20px rgba(0, 0, 0, 0.5),
@@ -41,7 +41,7 @@ body.sim-phone-on .phone-screen > .screen {
 body.sim-phone-on::after {
     content: '';
     position: fixed;
-    top: calc(var(--app-top, 0px) + var(--sim-gap-top, 42px) + 9px);
+    top: calc(var(--app-top, 0px) + var(--sim-gap-top, 68px) + 12px);
     left: 50%;
     transform: translateX(-50%);
     width: 132px;
@@ -57,7 +57,7 @@ body.sim-phone-on::after {
 body.sim-phone-on .phone-screen::before {
     content: '';
     position: absolute;
-    left: -12px;
+    left: -15px;
     top: 130px;
     width: 3px;
     height: 34px;
@@ -71,7 +71,7 @@ body.sim-phone-on .phone-screen::before {
 body.sim-phone-on .phone-screen::after {
     content: '';
     position: absolute;
-    right: -12px;
+    right: -15px;
     top: 168px;
     width: 3px;
     height: 56px;
@@ -85,7 +85,7 @@ body.sim-phone-on .phone-screen::after {
 .sim-status-bar {
     display: none;
     position: fixed;
-    top: calc(var(--app-top, 0px) + var(--sim-gap-top, 42px) + 12px);
+    top: calc(var(--app-top, 0px) + var(--sim-gap-top, 68px) + 15px);
     left: 0;
     right: 0;
     height: 16px;
@@ -101,13 +101,13 @@ body.sim-phone-on .phone-screen::after {
     position: absolute;
     top: -2px;
     right: calc(50% + 105px);
-    font-size: 16px;
+    font-size: 18px;
 }
 
 .sim-status-icons {
     position: absolute;
     top: 1px;
-    left: calc(50% + 80px);
+    left: calc(50% + 105px);
 }
 
 body.sim-phone-on .sim-status-bar {
@@ -127,28 +127,78 @@ body.sim-phone-on .sim-status-bar {
 
 .sim-status-icons svg {
     display: block;
-    height: 12px;
+    height: 14px;
     width: auto;
     fill: currentColor;
 }
 
-/* 电池：实心黑胶囊 + 白色数字（低电量 ≤40% 整体变红） */
-.sim-status-icons .sim-batt-body,
-.sim-status-icons .sim-batt-tip {
-    fill: currentColor;
+/* 电池（HTML 结构，兼容用户自定义 CSS：#status-bar-battery / .battery-icon / .battery-level / .battery-text）
+   默认：深色胶囊 + 白色数字；低电量 ≤40% 变红；导入 CSS 后按用户样式覆盖 */
+#status-bar-battery {
+    position: relative;
+    display: inline-block;
+    width: 25px;
+    height: 13px;
+    vertical-align: middle;
 }
 
-.sim-status-icons .sim-batt-num {
-    fill: #fff;
+.battery-icon {
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    width: 24px;
+    height: 13px;
+    border: 1.2px solid currentColor;
+    border-radius: 4px;
+    overflow: visible;
+}
+
+.battery-icon::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    top: 4px;
+    width: 2px;
+    height: 4px;
+    border-radius: 0 1.5px 1.5px 0;
+    background: currentColor;
+}
+
+.battery-level {
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    left: 1px;
+    right: 1px;
+    border-radius: 2px;
+    background: currentColor;
+}
+
+.battery-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff;
     font-size: 9.5px;
     font-weight: 700;
     font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
     letter-spacing: 0.3px;
+    line-height: 1;
+    z-index: 1;
+    pointer-events: none;
 }
 
-.sim-status-icons.sim-batt-low .sim-batt-body,
-.sim-status-icons.sim-batt-low .sim-batt-tip {
-    fill: #ff3b30;
+.sim-status-icons.sim-batt-low .battery-icon {
+    border-color: #ff3b30;
+}
+
+.sim-status-icons.sim-batt-low .battery-icon::after {
+    background: #ff3b30;
+}
+
+.sim-status-icons.sim-batt-low .battery-level {
+    background: #ff3b30;
 }
 
 /* 模拟手机展开设置面板：白底黑字，行与行拉开距离（按钮样式不变） */

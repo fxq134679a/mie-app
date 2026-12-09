@@ -130,8 +130,8 @@ const GuideSystem = {
         switch (guideId) {
             case 'guide_search_entry':
                 config = {
-                    target: '.search-bar-decoration',
-                    text: '新增搜索功能！支持按角色、群聊筛选，快速查找历史记录。',
+                    target: '#more-search-btn',
+                    text: '搜索入口搬到右上角了：支持按角色、群聊筛选，快速查找历史记录。',
                     position: 'bottom'
                 };
                 break;

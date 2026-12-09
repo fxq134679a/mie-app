@@ -110,6 +110,33 @@ const groupSettingsHtml = `
                             </div>
                         </div>
                         <div class="kkt-item">
+                            <div class="kkt-item-label">群语音通话</div>
+                            <div class="kkt-item-control">
+                                <label class="kkt-switch">
+                                    <input type="checkbox" id="setting-group-voice-enabled">
+                                    <span class="kkt-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="kkt-item" id="setting-group-voice-opts-row">
+                            <div class="kkt-item-label">自动语音</div>
+                            <div class="kkt-item-control">
+                                <label class="kkt-switch">
+                                    <input type="checkbox" id="setting-group-auto-voice">
+                                    <span class="kkt-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="kkt-item" id="setting-group-user-voice-row">
+                            <div class="kkt-item-label">我的语音</div>
+                            <div class="kkt-item-control">
+                                <label class="kkt-switch">
+                                    <input type="checkbox" id="setting-group-user-voice-enabled">
+                                    <span class="kkt-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="kkt-item">
                             <div class="kkt-item-label">双语聊天模式</div>
                             <div class="kkt-item-control">
                                 <label class="kkt-switch">

@@ -2,7 +2,7 @@
 
 const CHAT_ARCHIVE_META_KEYS = new Set([
     'id', 'archives', 'activeArchiveId', 'isPinned', 'unreadCount', 'cHidden',
-    'realName', 'remarkName', 'name', 'avatar', 'folderId', 'folderIds'
+    'realName', 'remarkName', 'name', 'avatar', 'folderId', 'folderIds', 'ksCover'
 ]);
 
 function cloneArchiveValue(value) {

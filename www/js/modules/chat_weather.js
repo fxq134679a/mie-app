@@ -231,9 +231,11 @@
         const s = document.createElement('style');
         s.id = 'a-weather-style';
         s.textContent = `
-#a-weather,#a-weather-look{position:fixed;inset:0;width:100%;height:100%;border:0;pointer-events:none;display:none;}
+#a-weather,#a-weather-look{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;display:none;}
 #a-weather-look{z-index:0;}
-#a-weather{z-index:1410;}
+/* 气象图层是「聊天背景层」：压在壁纸/#a-bgimg 上面，但在消息流(#a-log)、顶栏、输入区下面，
+   气泡、按钮、底栏永远看得见（原来 z-index:1410 是一整屏盖住整个聊天页的遮罩） */
+#a-weather{z-index:0;}
 body.aw-look #a-app{background:transparent;}
 body.aw-look #c-app{background:transparent;}
 body.aw-look .phone-screen{background:transparent;}
@@ -485,6 +487,43 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         lookFrame();
     }
 
+    /* 雨水玻璃层的底图：优先用设置里自己上传的那张，否则用当前聊天的壁纸。
+       壁纸是远程图时先在父页转成 dataURL 再推——WebGL 会直接拒收跨域纹理，
+       原样推过去会整块变黑。转不出来（CORS）就退回玻璃页自带的场景，不影响其它层。 */
+    const glassBgCache = { src: '', data: '', failed: '' };
+
+    function glassBackground(onReady) {
+        const p = prefs();
+        if (p.bg) return p.bg;
+        const el = document.getElementById('a-bgimg');
+        const src = (el && el.classList.contains('on')) ? (el.dataset.bg || '') : '';
+        if (!src) return '';
+        if (/^data:/i.test(src)) return src;
+        if (glassBgCache.src === src) {
+            if (glassBgCache.data) return glassBgCache.data;
+            return '';
+        }
+        if (glassBgCache.failed === src) return '';
+        glassBgCache.src = src;
+        glassBgCache.data = '';
+        // 同一个源基本都能 fetch 到；拿不到就当没有（下一次换壁纸再试）
+        fetch(src, { mode: 'cors' })
+            .then(r => r.blob())
+            .then(b => new Promise(res => {
+                const fr = new FileReader();
+                fr.onload = () => res(String(fr.result || ''));
+                fr.onerror = () => res('');
+                fr.readAsDataURL(b);
+            }))
+            .then(d => {
+                glassBgCache.data = d;
+                if (!d) glassBgCache.failed = src;
+                if (d && typeof onReady === 'function') onReady();
+            })
+            .catch(() => { glassBgCache.failed = src; });
+        return '';
+    }
+
     // ── 气泡矩形桥：雨点砸到气泡上溅开、雪在气泡顶堆起来（推法照 corvus demo/chat.html）──
     // 只量有底色的东西：我的气泡、语音条、图片、输入框、正在输入；纯文字回复没有面儿，堆雪会飘在空中。
     const BUB_SEL = '#a-app .a-bubble, #a-app .a-voice, #a-app .a-imgs img, #a-app .a-composer, #a-app .a-typing, ' +
@@ -553,6 +592,8 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         const planIntensity = plan.intensity == null ? p.intensity : plan.intensity;
         const showLook = !!(shown && p.on && planLook !== 'none' && plan.mood);
         document.body.classList.toggle('aw-look', showLook);
+        // 气象整体开着时给 body 打标：A 模式顶栏据此去掉白雾，让画面一直铺到屏幕最上沿
+        document.body.classList.toggle('aw-live', !!(shown && p.on));
         const lf = showLook ? lookFrame(planLook) : null;
         const lookBox = document.getElementById('a-weather-look');
         if (!showLook && lookBox) lookBox.style.display = 'none';
@@ -587,7 +628,9 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
                 send(key, 'setPower', plan.caustic == null ? 90 : plan.caustic);
             } else if (key === 'glass') {
                 send(key, 'start');
-                if (p.bg && f && f.__awBg !== p.bg) { send(key, 'setBackground', p.bg); f.__awBg = p.bg; }
+                // 玻璃层自带一张暗场景；把当前聊天壁纸推过去，雨滴才是落在「自己的背景」上
+                const gbg = glassBackground(() => applyPlan(lastPlan));
+                if (f && gbg && f.__awBg !== gbg) { send(key, 'setBackground', gbg); f.__awBg = gbg; }
             }
         });
 
@@ -637,9 +680,8 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
 
     function planFor() {
         const p = prefs();
-        const w = chatWeather(currentChat());
-        const on = w && w.on != null ? w.on : p.on;
-        if (!on) return { mood: null, fx: null, sky: 'none' };
+        // 只有一个总开关：角色身上的旧 per-char 开关值不再参与判断
+        if (!p.on) return { mood: null, fx: null, sky: 'none' };
         if (p.source === 'real') return realPlan();
         if (p.source === 'custom') return customPlan();
         const em = emotionPlan(currentChat());
@@ -1083,7 +1125,6 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         group.innerHTML = [
             row('气象', switchHtml('aw-on', p.on), 'aw-head'),
             '<div class="aw-body">' + [
-                `<div id="aw-char-row" style="display:${hasChat ? '' : 'none'}">${row('本角色气象', switchHtml('aw-char-on', w.on !== false))}</div>`,
                 row('天气来源', selectHtml('aw-source', OPTS.source, p.source)),
                 `<div id="aw-custom-row" style="display:${p.source === 'custom' ? '' : 'none'}"><div class="kkt-item"><div class="kkt-item-label">预设</div>` +
                 `<div class="kkt-item-control"><select id="aw-custom-sel" style="border:none;background:transparent;text-align:right;">${customOptionsHtml()}</select>` +
@@ -1112,7 +1153,14 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         section.appendChild(group);
         // 情绪块：默认收起，只显示一行标题
         buildEmoGroup(section);
-        tab.insertBefore(section, tab.firstChild.nextSibling || null);
+        // 必须插在「自定义气泡样式」卡片后面（原来用 firstChild.nextSibling，
+        // 首个子节点是模板里的空白文本节点，结果整块被塞到最顶上、压住了自定义气泡）
+        const anchor = tab.querySelector('#b-bubble-style-group');
+        if (anchor && anchor.parentNode === tab) {
+            tab.insertBefore(section, anchor.nextSibling);
+        } else {
+            tab.appendChild(section);
+        }
 
         // 整块默认折叠：点「气象」那一行才展开，开关本身不算点行
         group.querySelector('#aw-head').addEventListener('click', e => {
@@ -1157,10 +1205,6 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         };
 
         q('#aw-on').addEventListener('change', e => { prefs().on = e.target.checked; save(); });
-        q('#aw-char-on').addEventListener('change', e => {
-            chatWeather(currentChat()).on = e.target.checked;
-            save();
-        });
         q('#aw-source').addEventListener('change', e => {
             prefs().source = e.target.value;
             paintCityRows();
