@@ -4594,8 +4594,8 @@ function setupHomeScreen() {
         'app-tongye': `<div class="grid-item-1x1" data-id="app-tongye"><a href="#" class="app-icon" data-target="tongye-screen"><img src="${getIcon('tongye-screen')}" alt="同页" class="icon-img"><span class="app-name">${defaultIcons['tongye-screen'].name}</span></a></div>`,
         'app-diary': `<div class="grid-item-1x1" data-id="app-diary"><a href="#" class="app-icon" data-target="diary-screen"><img src="${getIcon('diary-screen')}" alt="日记" class="icon-img"><span class="app-name">${defaultIcons['diary-screen'].name}</span></a></div>`,
         'app-memory': `<div class="grid-item-1x1" data-id="app-memory"><a href="#" class="app-icon" data-target="memory-screen"><img src="${getIcon('memory-screen')}" alt="记忆" class="icon-img"><span class="app-name">${defaultIcons['memory-screen'].name}</span></a></div>`,
-        /* 檐廊 App：点击打开檐廊面板（无独立 screen） */
-        'app-engawa': `<div class="grid-item-1x1" data-id="app-engawa"><a href="#" class="app-icon" onclick="if(window.EngawaMCP&&EngawaMCP.openPorch){EngawaMCP.openPorch();}return false;"><img src="${getIcon('engawa-screen')}" alt="檐廊" class="icon-img"><span class="app-name">檐廊</span></a></div>`,
+        /* 檐廊 App：独立页面（黄昏的檐廊），点击切屏 */
+        'app-engawa': `<div class="grid-item-1x1" data-id="app-engawa"><a href="#" class="app-icon" data-target="engawa-screen"><img src="${getIcon('engawa-screen')}" alt="檐廊" class="icon-img"><span class="app-name">檐廊</span></a></div>`,
         /* 情侣空间 App：点击打开情侣空间页（无独立 screen，走 onclick） */
         'app-couple-space': `<div class="grid-item-1x1" data-id="app-couple-space"><a href="#" class="app-icon" onclick="if(window.CoupleSpace&&CoupleSpace.open){CoupleSpace.open();}return false;"><img src="${getIcon('couple-space-screen')}" alt="情侣空间" class="icon-img"><span class="app-name">情侣空间</span></a></div>`
     };

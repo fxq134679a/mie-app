@@ -41,7 +41,11 @@
         tree: svg('<path d="M12 21V12"/><path d="M12 12c-3 0-5-1.8-5-4.4C7 5 9 3.6 12 4c3-.4 5 1 5 3.6 0 2.6-2 4.4-5 4.4z"/><path d="M8.5 21h7"/>'),
         shop: svg('<path d="M5 8h14l-1 12.5H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>'),
         hand: svg('<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 12V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M14 12V7.5a1.5 1.5 0 0 1 3 0v5.5"/><path d="M8 13v-2.2a1.4 1.4 0 0 0-2.6.6l.9 3.4A6 6 0 0 0 12 19h1.5a4.5 4.5 0 0 0 4.5-4.5"/>'),
-        pair: svg('<circle cx="8.2" cy="8.6" r="2.9"/><circle cx="16.4" cy="9.6" r="2.4"/><path d="M2.8 19c0-3 2.4-4.9 5.4-4.9s5.4 1.9 5.4 4.9"/><path d="M14.4 19c0-2.4 1.5-3.8 3.9-3.8 1.9 0 3.3 1.1 3.3 3.8"/>')
+        pair: svg('<circle cx="8.2" cy="8.6" r="2.9"/><circle cx="16.4" cy="9.6" r="2.4"/><path d="M2.8 19c0-3 2.4-4.9 5.4-4.9s5.4 1.9 5.4 4.9"/><path d="M14.4 19c0-2.4 1.5-3.8 3.9-3.8 1.9 0 3.3 1.1 3.3 3.8"/>'),
+        lock: svg('<rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'),
+        chip: svg('<rect x="6.5" y="6.5" width="11" height="11" rx="3"/><path d="M10 3v3.5M14 3v3.5M10 17.5V21M14 17.5V21M3 10h3.5M3 14h3.5M17.5 10H21M17.5 14H21"/>'),
+        photo: svg('<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17l4.2-4 3 2.8 3-3.2 4.8 4.6"/>'),
+        close: svg('<path d="M6 6l12 12M18 6L6 18"/>')
     };
     state.pairId = '';
 
@@ -98,7 +102,10 @@
         var base = sinceMs();
         if (!base) return 0;
         var d = Math.floor((Date.now() - base) / 86400000) + 1;
-        return d > 0 ? d : 0;
+        var carry = 0;
+        try { carry = Number((db.coupleSpace && db.coupleSpace.carryDays) || 0); } catch (e) { carry = 0; }
+        var total = d + (carry > 0 ? carry : 0);
+        return total > 0 ? total : 0;
     }
     function levelInfo() {
         var d = daysCount();
@@ -127,7 +134,7 @@
 
     /* ---------------- 卡片 ---------------- */
     function card(opt) {
-        return '<button class="cps-tile ' + opt.cls + '" data-act="' + esc(opt.key) + '" data-name="' + esc(opt.lbl) + '">' +
+        return '<button class="cps-tile ' + opt.cls + '" data-act="' + esc(opt.key) + '" data-gate="' + esc(opt.key) + '" data-name="' + esc(opt.lbl) + '">' +
             (opt.mark ? '<span class="mark">' + esc(opt.mark) + '</span>' : '') +
             '<span style="color:' + (opt.tone || '#79a0d0') + '">' + opt.icon + '</span>' +
             '<span class="lbl">' + esc(opt.lbl) + '</span>' +
@@ -137,7 +144,7 @@
     }
 
     function pill(opt) {
-        return '<button class="cps-tile ' + opt.cls + '" data-act="' + esc(opt.key) + '" data-name="' + esc(opt.lbl) + '">' +
+        return '<button class="cps-tile ' + opt.cls + '" data-act="' + esc(opt.key) + '" data-gate="' + esc(opt.key) + '" data-name="' + esc(opt.lbl) + '">' +
             '<span class="cps-ico' + (opt.pink ? ' pink' : '') + '" >' + opt.icon + '</span>' +
             '<span style="flex:1;min-width:0;text-align:left">' +
             '<span class="lbl" style="display:block">' + esc(opt.lbl) + '</span>' +
@@ -152,6 +159,7 @@
         var root = document.createElement('div');
         root.id = ROOT_ID;
         root.innerHTML =
+            '<div class="cps-invitewrap" data-invite></div>' +
             '<header class="cps-head">' +
             '<button class="cps-ibtn" data-act="close" aria-label="返回">' + IC.back + '</button>' +
             '<div class="cps-title">情侣空间</div>' +
@@ -159,21 +167,21 @@
             '</header>' +
             '<div class="cps-scroll" data-scroll>' +
             '<div class="cps-hero" data-hero></div>' +
-            '<div class="cps-sec"><b>牵绊日志</b><span class="chip">记录我们的点滴</span></div>' +
-            '<button class="cps-rowcard" data-act="logs" data-name="牵绊日志">' +
+            '<div class="cps-sec" data-sec="logs"><b>牵绊日志</b><span class="chip" data-sec-sub>记录我们的点滴</span></div>' +
+            '<button class="cps-rowcard" data-act="logs" data-name="牵绊日志" data-gate="logs">' +
             '<span class="cps-ico pink">' + IC.heart + '</span>' +
-            '<span class="tt"><b>牵绊时光</b><span>每一页都为你写</span></span>' +
+            '<span class="tt"><b data-logs-title>牵绊时光</b><span data-logs-sub>每一页都为你写</span></span>' +
             '<span class="cps-arrow">' + IC.arrow + '</span>' +
             '</button>' +
-            '<div class="cps-sec"><b>专属组件</b><span class="chip">把喜欢的，都藏在这里</span></div>' +
+            '<div class="cps-sec" data-sec="widgets"><b>专属组件</b><span class="chip">把喜欢的，都藏在这里</span></div>' +
             '<div class="cps-grid" data-grid></div>' +
-            '<button class="cps-touchpill" data-act="touch" data-name="专属贴贴">' +
+            '<button class="cps-touchpill" data-act="touch" data-name="专属贴贴" data-gate="achievements">' +
             '<span class="cps-ico pink">' + IC.hand + '</span>' +
-            '<span style="flex:1;min-width:0;text-align:left"><b>专属贴贴</b><span>摸摸 TA，TA 会说点什么</span></span>' +
+            '<span style="flex:1;min-width:0;text-align:left"><b data-touch-title>专属贴贴</b><span data-touch-sub>摸摸 TA，TA 会说点什么</span></span>' +
             '<span class="cps-arrow">' + IC.arrow + '</span>' +
             '</button>' +
             '<button class="cps-pairlink" data-act="pairs">' +
-            IC.pair + '<span>他们的空间</span><span class="dot">·</span><span>站在门外看一眼</span>' +
+            IC.pair + '<span data-pair-title>他们的空间</span><span class="dot">·</span><span>站在门外看一眼</span>' +
             '</button>' +
             '<div class="cps-foot"><span class="cps-script">With you</span><span class="sig">越来越好的我们</span></div>' +
             '</div>';
@@ -187,19 +195,60 @@
     function renderGrid() {
         var grid = state.root.querySelector('[data-grid]');
         if (!grid) return;
+        var b = bond();
         var g = [
-            card({ cls: 'cps-ann', key: 'anniversary', lbl: '纪念日', icon: IC.cal, mark: '+1', tone: '#86a4cc' }),
-            pill({ cls: 'cps-dia', key: 'diary', lbl: '交换日记', sub: '写下今天的我们', icon: IC.diary, pink: true }),
-            card({ cls: 'cps-wish', key: 'wishlist', lbl: '愿望清单', icon: IC.wish, tone: '#8aa8cf' }),
-            card({ cls: 'cps-gift', key: 'gifts', lbl: '礼物图鉴', icon: IC.gift, tone: '#d495a0' }),
-            card({ cls: 'cps-bal', key: 'balcony', lbl: '同频阳台', icon: IC.plant, sub: '遇见同频的你', tone: '#7f9cc9' }),
-            pill({ cls: 'cps-mail', key: 'mailbox', lbl: '时光信箱', sub: '给未来的一封信', icon: IC.mail }),
-            card({ cls: 'cps-ach', key: 'achievements', lbl: '成就墙', icon: IC.trophy, tone: '#c9a06a' }),
-            card({ cls: 'cps-mix', key: 'quiz', lbl: '默契问答', icon: IC.qa, tone: '#cf9aa3' }),
-            card({ cls: 'cps-tree', key: 'treehole', lbl: '树洞', icon: IC.tree, tone: '#94a9b8' }),
-            pill({ cls: 'cps-shop', key: 'bondshop', lbl: '羁绊商店', sub: '用爱兑换浪漫', icon: IC.shop, pink: true })
+            card({ cls: 'cps-ann', key: 'anniversary', lbl: b.anns, icon: IC.cal, mark: '+1', tone: '#86a4cc' }),
+            pill({ cls: 'cps-dia', key: 'diary', lbl: b.diary, sub: b.diarySub, icon: IC.diary, pink: true }),
+            card({ cls: 'cps-wish', key: 'wishlist', lbl: b.wish, icon: IC.wish, tone: '#8aa8cf' }),
+            card({ cls: 'cps-gift', key: 'gifts', lbl: b.gifts, icon: IC.gift, tone: '#d495a0' }),
+            card({ cls: 'cps-bal', key: 'balcony', lbl: b.balcony, icon: IC.plant, sub: b.balSub, tone: '#7f9cc9' }),
+            pill({ cls: 'cps-mail', key: 'mailbox', lbl: b.mail, sub: b.mailSub, icon: IC.mail }),
+            card({ cls: 'cps-ach', key: 'achievements', lbl: b.ach, icon: IC.trophy, tone: '#c9a06a' }),
+            card({ cls: 'cps-mix', key: 'quiz', lbl: b.quiz, icon: IC.qa, tone: '#cf9aa3' }),
+            card({ cls: 'cps-tree', key: 'treehole', lbl: b.tree, icon: IC.tree, tone: '#94a9b8' }),
+            pill({ cls: 'cps-shop', key: 'bondshop', lbl: b.shop, sub: b.shopSub, icon: IC.shop, pink: true })
         ];
         grid.innerHTML = g.join('');
+        gateTiles(grid);
+    }
+
+    /* 逐个解锁模式：没到的功能上锁 */
+    function gateTiles(scope) {
+        if (!scope) return;
+        Array.prototype.forEach.call(scope.querySelectorAll('[data-gate]'), function (el) {
+            var st = gateOf(el.getAttribute('data-gate'));
+            el.classList.toggle('locked', !st.open);
+            var lock = el.querySelector('.cps-lock');
+            if (!st.open && !lock) {
+                var s = document.createElement('span');
+                s.className = 'cps-lock';
+                s.textContent = st.left + ' 天';
+                el.appendChild(s);
+            } else if (st.open && lock) {
+                lock.parentNode.removeChild(lock);
+            }
+        });
+    }
+
+    function renderChrome() {
+        var root = state.root;
+        if (!root) return;
+        var b = bond();
+        var set = function (sel, txt) {
+            var el = root.querySelector(sel);
+            if (el) el.textContent = txt;
+        };
+        set('.cps-title', b.space);
+        set('[data-sec="logs"] b', b.logs);
+        set('[data-sec="logs"] [data-sec-sub]', b.logsSub);
+        set('[data-logs-title]', b.logsCard || b.logs);
+        set('[data-logs-sub]', b.heroSub);
+        set('[data-touch-title]', b.touch);
+        set('[data-touch-sub]', b.touch === '专属贴贴' ? '摸摸 TA，TA 会说点什么' : '轻轻碰一下 TA');
+        set('[data-pair-title]', b.pair);
+        var row = root.querySelector('.cps-rowcard');
+        if (row) row.setAttribute('data-name', b.logs);
+        gateTiles(root);
     }
 
     function renderHero() {
@@ -211,31 +260,12 @@
         var taFace = (c && c.avatar) || '';
         var day = daysCount();
         var lv = levelInfo();
-        var allChars = listChars();
-
-        // 还没有绑定角色但有角色：先走「邀请」这一层
-        if (!String(store().charId || '') && allChars.length) {
-            var from = allChars[0];
-            hero.innerHTML =
-                '<div class="cps-invite">' +
-                '<div class="cps-invite-face">' + ((from.avatar) ? '<img src="' + esc(from.avatar) + '" alt="">' : '<span class="ph">TA</span>') + '</div>' +
-                '<div class="cps-invite-title">' + esc(nameOf(from) || 'TA') + ' 邀请你开启专属情侣空间</div>' +
-                '<p class="cps-invite-desc">想和你一起开启我们的专属情侣空间，你愿意吗？</p>' +
-                '<div class="cps-prow">' +
-                '<button class="cps-btn sm" data-act="invite-accept" data-id="' + esc(from.id) + '">愿意</button>' +
-                '<button class="cps-btn sm ghost" data-act="invite-reject">再想想</button>' +
-                '</div>' +
-                '</div>';
-            state.root.dataset.charName = '';
-            state.root.dataset.since = '';
-            return;
-        }
 
         hero.innerHTML =
             '<div class="cps-faces">' +
             '<div class="cps-face me">' + (myFace ? '<img src="' + esc(myFace) + '" alt="">' : '<span class="ph">我</span>') + '</div>' +
             '<span class="cps-heart">' + IC.heart + '</span>' +
-            '<div class="cps-face ta">' + (taFace ? '<img src="' + esc(taFace) + '" alt="">' : '<span class="ph">TA</span>') + '</div>' +
+            '<div class="cps-face ta">' + (taFace ? '<img src="' + esc(taFace) + '" alt="">' : '<span class="ph">' + esc((nameOf(c) || 'TA').slice(0, 1)) + '</span>') + '</div>' +
             '</div>' +
             '<div class="cps-days">' +
             '<span class="num">' + (day || 0) + '</span>' +
@@ -243,7 +273,14 @@
             '<span class="cps-lv">Lv.' + lv.lv + '</span>' +
             '</div>' +
             '<div class="cps-bar"><i style="width:0%"></i></div>' +
-            (c ? '' : '<div style="margin-top:10px;font-size:11.5px;color:#98a1af">还没有绑定角色 · 点右上角设置里选一个</div>');
+            (c
+                ? '<div class="cps-since">' + (function () {
+                    var t = cdata().bondType;
+                    var word = t === 'family' ? '成为家人' : (t === 'friend' ? '认识' : '一起');
+                    return '和 ' + esc(nameOf(c) || 'TA') + ' ' + word + '的第 ' + (day || 1) + ' 天';
+                })() +
+                  (cs.since ? '<em>·</em>从 ' + esc(String(cs.since).replace(/-/g, '.')) + ' 算起' : '') + '</div>'
+                : '<div class="cps-since">还没有绑定角色</div>');
 
         var bar = hero.querySelector('.cps-bar i');
         if (bar) requestAnimationFrame(function () {
@@ -252,6 +289,7 @@
 
         state.root.dataset.charName = nameOf(c) || '';
         state.root.dataset.since = cs.since || '';
+        renderChrome();
     }
 
     /* ---------------- 交互 ---------------- */
@@ -267,19 +305,34 @@
         var act = el.getAttribute('data-act');
         if (act === 'close') { close(); return; }
         if (act === 'settings') { openSettings(); return; }
-        if (act === 'logs') { openPage('logs', '牵绊日志'); return; }
-        if (act === 'diary') { openPage('diary', '交换日记'); return; }
-        if (act === 'anniversary') { openPage('anns', '纪念日'); return; }
-        if (act === 'wishlist') { openPage('wishes', '愿望清单'); return; }
-        if (act === 'gifts') { openPage('gifts', '礼物图鉴'); return; }
-        if (act === 'mailbox') { openPage('mail', '时光信箱'); return; }
-        if (act === 'achievements') { openPage('ach', '成就墙'); return; }
-        if (act === 'balcony') { openPage('balcony', '同频阳台'); return; }
-        if (act === 'quiz') { openPage('quiz', '默契问答'); return; }
-        if (act === 'treehole') { openPage('tree', '树洞'); return; }
-        if (act === 'bondshop') { openPage('shop', '羁绊商店'); return; }
-        if (act === 'touch') { openPage('touch', '专属贴贴'); return; }
-        if (act === 'pairs') { openPage('pairs', '他们的空间'); return; }
+        var gk = el.getAttribute('data-gate');
+        if (gk) {
+            var gs = gateOf(gk);
+            if (!gs.open) { toast('还差 ' + gs.left + ' 天解锁 · 齿轮 → 功能解锁方式 可改成全部开启'); return; }
+        }
+        var b = bond();
+        if (act === 'logs') { openPage('logs', b.logs); return; }
+        if (act === 'diary') { openPage('diary', b.diary); return; }
+        if (act === 'anniversary') { openPage('anns', b.anns); return; }
+        if (act === 'wishlist') { openPage('wishes', b.wish); return; }
+        if (act === 'gifts') { openPage('gifts', b.gifts); return; }
+        if (act === 'mailbox') { openPage('mail', b.mail); return; }
+        if (act === 'achievements') { openPage('ach', b.ach); return; }
+        if (act === 'balcony') { openPage('balcony', b.balcony); return; }
+        if (act === 'quiz') { openPage('quiz', b.quiz); return; }
+        if (act === 'treehole') { openPage('tree', b.tree); return; }
+        if (act === 'bondshop') { openPage('shop', b.shop); return; }
+        if (act === 'touch') { openPage('touch', b.touch); return; }
+        if (act === 'pairs') { openPage('pairs', b.pair); return; }
+        if (act === 'invite-pick' || act === 'invite-again') { openPicker(); return; }
+        if (act === 'invite-gochat') {
+            var iv = inviteOf();
+            if (iv && iv.charId && typeof window.openChatRoom === 'function') {
+                close();
+                window.openChatRoom(iv.charId, 'private');
+            }
+            return;
+        }
         if (act === 'invite-accept') {
             var st0 = store();
             st0.charId = el.getAttribute('data-id') || '';
@@ -292,6 +345,13 @@
         }
         if (act === 'invite-reject') {
             toast('好，那先放在这儿');
+            return;
+        }
+        if (act === 'rebind') {
+            cdata().rebindMode = el.getAttribute('data-v') === 'restart' ? 'restart' : 'continue';
+            persist();
+            renderInvite();
+            toast(cdata().rebindMode === 'restart' ? '再开就从头开始算' : '接着上次的进度');
             return;
         }
         var nm = el.getAttribute('data-name') || FEATURE_HINT[act] || '这个功能';
@@ -331,7 +391,90 @@
         if (!Array.isArray(cs.plantScenes)) cs.plantScenes = [];
         if (!cs.diaryStyle) cs.diaryStyle = '文艺感';
         if (!Array.isArray(cs.pairs)) cs.pairs = [];
+        if (cs.bondType !== 'family' && cs.bondType !== 'friend') cs.bondType = 'romance';
+        if (cs.gate !== 'step') cs.gate = 'all';
+        if (!cs.api || typeof cs.api !== 'object') cs.api = { enabled: false, url: '', key: '', model: '', temperature: 0.9 };
+        if (!cs.api2) cs.api2 = {};
+        if (!cs.bgPos || typeof cs.bgPos !== 'object') cs.bgPos = { x: 50, y: 50 };
+        if (typeof cs.bgScale !== 'number' || !cs.bgScale) cs.bgScale = 1;
+        if (!Array.isArray(cs.past)) cs.past = [];
+        if (typeof cs.round !== 'number' || cs.round < 1) cs.round = 1;
+        if (typeof cs.endPending !== 'string') cs.endPending = '';
         return cs;
+    }
+
+    /* ---------- 羁绊类型 ---------- */
+    var BOND = {
+        romance: {
+            name: '恋爱', space: '情侣空间', partner: '对象',
+            sinceDesc: '我们在一起的那天',
+            heroSub: '每一页都为你写', logsCard: '牵绊时光',
+            logs: '牵绊日志', logsSub: '记录我们的点滴',
+            diary: '交换日记', diarySub: '写下今天的我们',
+            anns: '纪念日', wish: '愿望清单', gifts: '礼物图鉴',
+            balcony: '同频阳台', mail: '时光信箱', ach: '成就墙',
+            balSub: '遇见同频的你', mailSub: '给未来的一封信', shopSub: '用爱兑换浪漫',
+            quiz: '默契问答', tree: '树洞', shop: '羁绊商店',
+            touch: '专属贴贴', pair: '他们的空间',
+            inviteTitle: '邀请一位好友 一起开启情侣空间',
+            inviteDesc: '邀请 TA 之后，TA 会按自己的性格决定要不要和你开这间空间',
+            endDesc: '关掉这间空间，你们在一起的天数会记进「曾经的空間」'
+        },
+        family: {
+            name: '亲情', space: '亲情空间', partner: '家人',
+            sinceDesc: '我们成为家人的那天',
+            heroSub: '每一页都记着家里的事', logsCard: '家里的时光',
+            logs: '相处日志', logsSub: '记下家里的点滴',
+            diary: '家人手记', diarySub: '今天家里发生了什么',
+            anns: '家里的日子', wish: '家人约定', gifts: '心意典藏',
+            balcony: '窗台盆栽', mail: '留给家人的信', ach: '家人徽章',
+            balSub: '一起把它养大', mailSub: '写给家里人的话', shopSub: '用关心换点小东西',
+            quiz: '默契问答', tree: '心里话', shop: '心意小铺',
+            touch: '抱一抱', pair: '他们的相处',
+            inviteTitle: '邀请一位家人 一起开启亲情空间',
+            inviteDesc: '邀请 TA 之后，TA 会按自己的性格决定要不要和你开这间空间',
+            endDesc: '关掉这间空间，你们相处的天数会记进「曾经的空間」'
+        },
+        friend: {
+            name: '友情', space: '友情空间', partner: '朋友',
+            sinceDesc: '我们认识的那天',
+            heroSub: '每一页都是我们一起的日子', logsCard: '一起的时光',
+            logs: '同行日志', logsSub: '记下一起干过的事',
+            diary: '交换手记', diarySub: '今天遇到什么了',
+            anns: '值得记住的日子', wish: '一起想做的', gifts: '心意典藏',
+            balcony: '窗台盆栽', mail: '给朋友的信', ach: '同行徽章',
+            balSub: '一起养着玩', mailSub: '写给朋友的话', shopSub: '攒点小玩意儿',
+            quiz: '默契问答', tree: '吐槽角', shop: '小卖部',
+            touch: '拍一拍', pair: '他们的相处',
+            inviteTitle: '邀请一位朋友 一起开启友情空间',
+            inviteDesc: '邀请 TA 之后，TA 会按自己的性格决定要不要和你开这间空间',
+            endDesc: '关掉这间空间，你们认识的天数会记进「曾经的空間」'
+        }
+    };
+    function bond() { return BOND[cdata().bondType] || BOND.romance; }
+
+    /* ---------- 功能解锁 ---------- */
+    var GATE = [
+        { key: 'logs', need: 0 },
+        { key: 'diary', need: 0 },
+        { key: 'anniversary', need: 1 },
+        { key: 'wishlist', need: 2 },
+        { key: 'gifts', need: 3 },
+        { key: 'balcony', need: 5 },
+        { key: 'mailbox', need: 7 },
+        { key: 'achievements', need: 9 },
+        { key: 'quiz', need: 11 },
+        { key: 'treehole', need: 13 },
+        { key: 'bondshop', need: 15 }
+    ];
+    function gateOf(key) {
+        var cs = cdata();
+        if (cs.gate !== 'step') return { open: true, need: 0, left: 0 };
+        var g = GATE.filter(function (x) { return x.key === key; })[0];
+        if (!g) return { open: true, need: 0, left: 0 };
+        var d = daysCount();
+        var left = g.need - d;
+        return { open: left <= 0, need: g.need, left: Math.max(0, left) };
     }
 
     function charBrief() {
@@ -342,8 +485,14 @@
 
     /* 走项目里既有的 API 配置，和 mailbox / shop 模块同一套传输 */
     async function aiText(system, user) {
-        var api = (window.db && db.apiSettings) || null;
+        var cs = cdata();
+        var own = cs.api || {};
+        var useOwn = !!(own.enabled && own.url && own.key && own.model);
+        var api = useOwn
+            ? { url: own.url, key: own.key, model: own.model, provider: own.type || 'openai', temperature: own.temperature }
+            : ((window.db && db.apiSettings) || null);
         if (!api || !api.url || !api.key || !api.model) throw new Error('先在「设置 → API」里配好模型');
+        var temp = typeof api.temperature === 'number' ? api.temperature : 0.92;
         var endpoint, headers, body;
         if (api.provider === 'gemini') {
             endpoint = api.url.replace(/\/$/, '') + '/v1beta/models/' + api.model + ':generateContent?key=' + encodeURIComponent(api.key);
@@ -351,7 +500,7 @@
             body = JSON.stringify({
                 contents: [{ role: 'user', parts: [{ text: user }] }],
                 system_instruction: { parts: [{ text: system }] },
-                generationConfig: { temperature: 0.92 }
+                generationConfig: { temperature: temp }
             });
         } else {
             endpoint = api.url.replace(/\/$/, '') + '/v1/chat/completions';
@@ -359,7 +508,7 @@
             body = JSON.stringify({
                 model: api.model,
                 messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-                temperature: 0.92
+                temperature: temp
             });
         }
         var resp = await fetch(endpoint, { method: 'POST', headers: headers, body: body });
@@ -1596,11 +1745,21 @@
         if (!root) root = build();
         state.root = root;
         document.body.style.overflow = 'hidden';
-        renderHero();
-        renderGrid();
         requestAnimationFrame(function () {
             requestAnimationFrame(function () { root.classList.add('in'); });
         });
+        // 没绑定：先停在邀请页，不直接进空间
+        if (!String(store().charId || '')) {
+            applySkin();
+            applyBg();
+            renderInvite();
+            return;
+        }
+        hideInvite();
+        applySkin();
+        applyBg();
+        renderHero();
+        renderGrid();
         var sc = root.querySelector('[data-scroll]');
         if (sc) sc.scrollTop = 0;
     }
@@ -1614,8 +1773,342 @@
         setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 300);
     }
 
+    /* ============================================================
+       邀请流：全屏邀请页 → 挑一个人 → 聊天里发邀请 → 由 TA 自己决定
+       ============================================================ */
+    function meName() {
+        var p = persona() || {};
+        var n = p.name || p.nickname || p.title || (db && db.myNickname) || '';
+        return String(n || '我').slice(0, 12);
+    }
+    function inviteOf() {
+        var cs = cdata();
+        if (!cs.invite || typeof cs.invite !== 'object') cs.invite = null;
+        return cs.invite;
+    }
+    function avHtml(c, size) {
+        if (c && c.avatar) return '<img src="' + esc(c.avatar) + '" alt="">';
+        return '<span class="ph">' + esc(((c && nameOf(c)) || '?').slice(0, 1)) + '</span>';
+    }
+
+    function renderInvite() {
+        var wrap = state.root && state.root.querySelector('[data-invite]');
+        if (!wrap) return;
+        var all = listChars();
+        var inv = inviteOf();
+        var pending = inv && inv.status === 'pending' ? inv : null;
+        var declined = inv && inv.status === 'declined' ? inv : null;
+        var declinedChar = declined ? charById(declined.charId) : null;
+        var myFace = (persona() && persona().avatar) || '';
+
+        var body;
+        if (!all.length) {
+            body = '<p class="cpsi-note" style="margin-top:18px">还没有角色。先去聊天列表里加一个，再回来邀请。</p>' +
+                '<button class="cpsi-btn ghost" data-act="close">知道了</button>';
+        } else if (pending) {
+            var pc = charById(pending.charId);
+            body = '<div class="cpsi-wait">' +
+                '<div class="cpsi-wait-av">' + avHtml(pc) + '</div>' +
+                '<b>邀请已经送到 ' + esc((pc && nameOf(pc)) || 'TA') + ' 那里</b>' +
+                '<span>去聊天里让 TA 回你一句。答不答应，看 TA 自己的意思。</span>' +
+                '</div>' +
+                '<button class="cpsi-btn" data-act="invite-gochat">去聊天里看看</button>' +
+                '<button class="cpsi-btn ghost" data-act="invite-again">换一个人邀请</button>';
+        } else {
+            body = (declinedChar
+                ? '<p class="cpsi-hint">' + esc(nameOf(declinedChar)) + ' 这次没有答应。换一位，或者过些日子再问一次。</p>'
+                : '') +
+                '<button class="cpsi-btn" data-act="invite-pick">邀请好友</button>' +
+                '<p class="cpsi-note">邀请会发到你和 TA 的聊天里。要不要答应，由 TA 自己说。</p>';
+        }
+
+        var pastBlock = (function () {
+            var cs = cdata();
+            if (!cs.past.length) return '';
+            var rb = cs.rebindMode === 'restart' ? 'restart' : 'continue';
+            return pastHtml() +
+                '<div class="cpsi-rebind">' +
+                '<span class="rb-q">再开一次，要接着上次吗？</span>' +
+                '<div class="rb-row">' +
+                '<button class="rb-btn' + (rb === 'continue' ? ' on' : '') + '" data-act="rebind" data-v="continue">接着之前的进度</button>' +
+                '<button class="rb-btn' + (rb === 'restart' ? ' on' : '') + '" data-act="rebind" data-v="restart">重新开始</button>' +
+                '</div></div>';
+        })();
+
+        wrap.innerHTML =
+            '<button class="cpsi-back" data-act="close" aria-label="返回">' + IC.back + '</button>' +
+            '<div class="cpsi-in">' +
+            '<div class="cpsi-art">' +
+            '<div class="cpsi-face me">' + (myFace ? '<img src="' + esc(myFace) + '" alt="">' : '<span class="ph">我</span>') + '</div>' +
+            '<span class="cpsi-link">' + IC.heart + '</span>' +
+            '<div class="cpsi-face q"><span class="ph">?</span></div>' +
+            '</div>' +
+            '<h2 class="cpsi-title">' + esc(String(bond().inviteTitle).split(' ')[0]) + '<br>' +
+            esc(String(bond().inviteTitle).split(' ').slice(1).join(' ')) + '</h2>' +
+            '<p class="cpsi-sub">' + esc(bond().inviteDesc) + '</p>' +
+            pastBlock +
+            body +
+            '</div>';
+        wrap.classList.add('on');
+    }
+
+    function hideInvite() {
+        var wrap = state.root && state.root.querySelector('[data-invite]');
+        if (!wrap) return;
+        wrap.classList.remove('on');
+        wrap.innerHTML = '';
+    }
+
+    function openPicker() {
+        var all = listChars();
+        var inv = inviteOf();
+        var rows = all.map(function (x) {
+            var sig = String(x.persona || x.desc || x.description || '').replace(/\s+/g, ' ').slice(0, 34);
+            var tried = inv && inv.charId === x.id && inv.status === 'declined';
+            return '<button class="cps-pick" data-pick="' + esc(x.id) + '">' +
+                '<span class="av">' + avHtml(x) + '</span>' +
+                '<span class="meta"><b>' + esc(nameOf(x) || '未命名') +
+                (tried ? '<i class="cps-pick-tag">上次没答应</i>' : '') + '</b>' +
+                '<span>' + esc(sig || '还没有写人设') + '</span></span>' +
+                '<span class="cps-arrow">' + IC.arrow + '</span>' +
+                '</button>';
+        }).join('');
+
+        var sheet = document.createElement('div');
+        sheet.className = 'cps-sheet';
+        sheet.innerHTML =
+            '<div class="cps-sheet-card">' +
+            '<h3>邀请谁</h3>' +
+            '<p class="hint">选一位，邀请会直接发到你和 TA 的聊天里。</p>' +
+            '<div class="cps-picklist">' + (rows || '<p class="cps-pempty">还没有角色。</p>') + '</div>' +
+            '<button class="cps-btn ghost" data-pick="">取消</button>' +
+            '</div>';
+        document.body.appendChild(sheet);
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () { sheet.classList.add('in'); });
+        });
+        sheet.addEventListener('click', function (e) {
+            if (e.target === sheet) { closeSheet(sheet); return; }
+            var b = e.target.closest('[data-pick]');
+            if (!b) return;
+            var pid = b.getAttribute('data-pick');
+            closeSheet(sheet);
+            if (pid) setTimeout(function () { sendInvite(pid); }, 180);
+        });
+    }
+
+    function sendInvite(id) {
+        var c = charById(id);
+        if (!c) { toast('找不到这个角色'); return; }
+        var cs = cdata();
+        if (!Array.isArray(c.history)) c.history = [];
+        var txt = '我想请你和我一起开一间情侣空间，就我们两个人。你愿意吗？';
+        var content = '[' + meName() + '的消息：' + txt + ']';
+        var msg = {
+            id: 'msg_' + Date.now(),
+            role: 'user',
+            content: content,
+            parts: [{ type: 'text', text: content }],
+            timestamp: Date.now(),
+            coupleInvite: true
+        };
+        c.history.push(msg);
+        cs.invite = { charId: id, at: Date.now(), status: 'pending', msgId: msg.id };
+        persist();
+        try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { /* ignore */ }
+        toast('邀请已经发过去了');
+        renderInvite();
+        setTimeout(function () {
+            close();
+            // 必须先把当前会话指过去，否则聊天室会渲染成空页
+            try { window.currentChatId = id; window.currentChatType = 'private'; } catch (e) { /* ignore */ }
+            try {
+                if (typeof window.updateCustomBubbleStyle === 'function') {
+                    window.updateCustomBubbleStyle(id, c.customBubbleCss, c.useCustomBubbleCss);
+                }
+            } catch (e) { /* ignore */ }
+            if (!document.getElementById('message-area') && typeof window.injectChatRoomHtml === 'function') {
+                try { window.injectChatRoomHtml(); } catch (e) { /* ignore */ }
+            }
+            if (typeof window.openChatRoom === 'function') window.openChatRoom(id, 'private');
+        }, 340);
+    }
+
+    /* 提示词注入：只有在「这位角色手上有未处理的邀请」时才出现 */
+    function buildPromptSection(chatType, chat) {
+        if (chatType !== 'private' || !chat) return '';
+        var cs = cdata();
+        if (cs.endPending && cs.charId === chat.id) {
+            return '\n\n【TA 想解除你们的「' + bond().space + '」】\n' +
+                '对方提出了解除这间空间。回想你们的关系、最近发生了什么，再由你自己决定答不答应——' +
+                '别因为对方提了就顺着同意，也别为了留住人硬拖着。\n' +
+                '输出：用你平时的口气回一两句，然后在最后单独一行输出 ' +
+                '<couple-end-accept>（同意解除）或 <couple-end-decline>（不同意），只出一个。';
+        }
+        var inv = inviteOf();
+        if (!inv || inv.status !== 'pending' || inv.charId !== chat.id) return '';
+        return '\n\n【情侣空间邀请 · 要你自己拿主意】\n' +
+            '刚才对方在聊天里邀请你一起开「情侣空间」——这是只有彼此确定了关系的人才会开的。\n' +
+            '答不答应由你自己判断，不要因为是对方提出来的就顺着应下。按这几点想：\n' +
+            '1. 你是谁、什么性子、处在什么世界观和关系里（人设里有没有恋人、对亲密关系是什么态度）；\n' +
+            '2. 你们之前聊到哪儿了，熟到什么程度，有没有过暧昧、表白、越界的话；\n' +
+            '3. 如果你本来就不是会答应的人，就直接拒绝，别写得让人看不出是拒绝。\n' +
+            '输出：先用你平时的口气回应这句邀请，1~3 句，别写成告白小作文。然后在最后单独一行输出 ' +
+            '<couple-accept>（愿意）或 <couple-decline>（不愿意），两个只出一个，这一行不要写别的内容。';
+    }
+
+    /* 回复解析：拿到标签就把关系定下来，并把标签从正文里摘掉 */
+    function onReply(text, chat, chatType) {
+        if (!text || chatType !== 'private' || !chat) return text;
+        var cs = cdata();
+        if (cs.endPending && cs.charId === chat.id) {
+            var okEnd = /<couple-end-accept\s*\/?>/i.test(text);
+            var noEnd = /<couple-end-decline\s*\/?>/i.test(text);
+            if (okEnd || noEnd) {
+                var cl0 = String(text).replace(/<\/?couple-end-(?:accept|decline)\s*\/?>/gi, '')
+                    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+                cs.endPending = '';
+                persist();
+                if (okEnd && !noEnd) {
+                    endCore('mutual');
+                    toast((nameOf(chat) || 'TA') + ' 答应了，空间已解除');
+                    if (state.root && state.root.classList.contains('in')) { renderHero(); renderGrid(); renderInvite(); }
+                } else {
+                    toast((nameOf(chat) || 'TA') + ' 不想解除，那就先留着');
+                }
+                return cl0;
+            }
+        }
+        var inv = cs.invite;
+        if (!inv || inv.status !== 'pending' || inv.charId !== chat.id) return text;
+        var yes = /<couple-accept\s*\/?>/i.test(text);
+        var no = /<couple-decline\s*\/?>/i.test(text);
+        if (!yes && !no) return text;
+        var clean = String(text).replace(/<\/?couple-(?:accept|decline)\s*\/?>/gi, '')
+            .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        if (yes && !no) {
+            inv.status = 'accepted';
+            inv.doneAt = Date.now();
+            cs.charId = chat.id;
+            if (cs.past.length) {
+                cs.round = (cs.round || 1) + 1;
+                if (cs.rebindMode === 'restart') {
+                    cs.logs = []; cs.diary = {}; cs.anns = []; cs.wishes = []; cs.gifts = [];
+                    cs.letters = []; cs.tree = []; cs.quizLog = []; cs.shopLog = [];
+                    cs.plant = null; cs.plantScenes = []; cs.points = 0;
+                    cs.touch = { date: '', count: 0, line: '' };
+                    cs.carryDays = 0;
+                } else {
+                    cs.carryDays = cs.past[0].days || 0;
+                }
+            }
+            cs.since = dayKey();
+            persist();
+            if (state.root && state.root.classList.contains('in')) { hideInvite(); renderHero(); renderGrid(); }
+            toast('「' + (nameOf(chat) || 'TA') + '」答应了，空间开好了');
+        } else if (no && !yes) {
+            inv.status = 'declined';
+            inv.doneAt = Date.now();
+            persist();
+            toast((nameOf(chat) || 'TA') + ' 这次没有答应');
+        }
+        /* 邀请卡三态重绘：接受/拒绝后聊天里那张卡片要立刻换样子 */
+        try { if (window.CoupleInviteCard) window.CoupleInviteCard.paint(); } catch (e) { /* ignore */ }
+        return clean;
+    }
+
     /* ---------------- 空间设置 ---------------- */
-    function openSettings() {
+    function bgValue() {
+        try { return String((db.coupleSpace && db.coupleSpace.bg) || ''); } catch (e) { return ''; }
+    }
+    function skinOf() {
+        var s = '';
+        try { s = String((db.coupleSpace && db.coupleSpace.skin) || ''); } catch (e) { s = ''; }
+        return /^[abc]$/.test(s) ? s : 'a';
+    }
+    function layoutOf() {
+        var s = '';
+        try { s = String((db.coupleSpace && db.coupleSpace.layout) || ''); } catch (e) { s = ''; }
+        return /^L[0-4]$/.test(s) ? s : 'L4';
+    }
+    function applyLayout() {
+        var root = state.root || document.getElementById(ROOT_ID);
+        if (!root) return;
+        root.setAttribute('data-layout', layoutOf());
+    }
+    function applySkin() {
+        var root = state.root || document.getElementById(ROOT_ID);
+        if (!root) return;
+        root.setAttribute('data-skin', skinOf());
+        root.setAttribute('data-layout', layoutOf());
+    }
+    function applyBg() {
+        var root = state.root || document.getElementById(ROOT_ID);
+        if (!root) return;
+        var cs = cdata();
+        var bg = bgValue();
+        if (bg) {
+            root.style.setProperty('--cps-bg', 'url("' + bg + '")');
+            root.style.setProperty('--cps-bg-pos', (cs.bgPos.x || 50) + '% ' + (cs.bgPos.y || 50) + '%');
+            root.style.setProperty('--cps-bg-size', Math.round((cs.bgScale || 1) * 100) + '%');
+            root.classList.add('cps-hasbg');
+        } else {
+            root.style.removeProperty('--cps-bg');
+            root.style.removeProperty('--cps-bg-pos');
+            root.style.removeProperty('--cps-bg-size');
+            root.classList.remove('cps-hasbg');
+        }
+    }
+    // 压到最长边 1400、jpeg 0.82，避免把 localStorage 撑爆
+    function compressImage(file, maxSide) {
+        return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onerror = function () { reject(new Error('读不出来')); };
+            reader.onload = function () {
+                var img = new Image();
+                img.onerror = function () { reject(new Error('不是图片')); };
+                img.onload = function () {
+                    var w = img.width, h = img.height;
+                    var scale = Math.min(1, maxSide / Math.max(w, h));
+                    var cw = Math.max(1, Math.round(w * scale));
+                    var ch = Math.max(1, Math.round(h * scale));
+                    var cv = document.createElement('canvas');
+                    cv.width = cw; cv.height = ch;
+                    var ctx = cv.getContext('2d');
+                    ctx.drawImage(img, 0, 0, cw, ch);
+                    try {
+                        resolve(cv.toDataURL('image/jpeg', 0.82));
+                    } catch (e) { reject(e); }
+                };
+                img.src = String(reader.result || '');
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+    function pickBg(sheet) {
+        var inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'image/*';
+        inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', function () {
+            var f = inp.files && inp.files[0];
+            try { inp.remove(); } catch (e) { /* ignore */ }
+            if (!f) return;
+            compressImage(f, 1400).then(function (url) {
+                if (!db.coupleSpace) db.coupleSpace = { charId: '', since: '', points: 0 };
+                db.coupleSpace.bg = url;
+                persist();
+                applyBg();
+                var pv = sheet && sheet.querySelector('[data-bgprev]');
+                if (pv) { pv.style.backgroundImage = 'url("' + url + '")'; pv.classList.add('has'); }
+                toast('背景换好了');
+            }).catch(function () { toast('这张图读不出来，换一张试试'); });
+        });
+        inp.click();
+    }
+
+    function openSettingsOld() {
         var c = findChar();
         var cs = store();
         var all = listChars();
@@ -1639,6 +2132,26 @@
             '</span></div>' +
             '<div class="cps-field"><span class="k">当前</span><span class="v" style="color:#8d97a5">' +
             'Lv.' + levelInfo().lv + ' · 第 ' + daysCount() + ' 天</span></div>' +
+            '<div class="cps-field"><span class="k">外观</span><span class="v" style="text-align:right">' +
+            '<span class="cps-skins">' +
+            ['a', 'b', 'c'].map(function (k) {
+                return '<button class="cps-skinbtn' + (skinOf() === k ? ' on' : '') + '" data-s="skin" data-v="' + k + '">' +
+                    ({ a: '素白', b: '雾蓝', c: '米纸' })[k] + '</button>';
+            }).join('') +
+            '</span></span></div>' +
+            '<div class="cps-field"><span class="k">布局</span><span class="v" style="text-align:right">' +
+            '<span class="cps-skins">' +
+            ['L0', 'L1', 'L2', 'L3', 'L4'].map(function (k) {
+                return '<button class="cps-skinbtn' + (layoutOf() === k ? ' on' : '') + '" data-s="layout" data-v="' + k + '">' +
+                    ({ L0: '拼贴', L1: '宫格', L2: '列表', L3: '线条', L4: '层次' })[k] + '</button>';
+            }).join('') +
+            '</span></span></div>' +
+            '<div class="cps-field"><span class="k">背景</span><span class="v" style="text-align:right">' +
+            '<span class="cps-bgprev' + (bgValue() ? ' has' : '') + '" data-bgprev' +
+            (bgValue() ? ' style="background-image:url(' + "'" + bgValue() + "'" + ')"' : '') + '></span>' +
+            '</span></div>' +
+            '<button class="cps-btn ghost" data-s="bg">上传一张背景图</button>' +
+            (bgValue() ? '<button class="cps-btn ghost" data-s="bgclear">用回纯白背景</button>' : '') +
             '<button class="cps-btn" data-s="save">保存</button>' +
             '<button class="cps-btn ghost" data-s="reset">重置这间空间</button>' +
             '</div>';
@@ -1652,7 +2165,43 @@
             if (e.target === sheet) { closeSheet(sheet); return; }
             var s = e.target.closest('[data-s]');
             if (!s) return;
-            if (s.getAttribute('data-s') === 'save') {
+            var act = s.getAttribute('data-s');
+            if (act === 'bg') { pickBg(sheet); return; }
+            if (act === 'skin') {
+                var v = s.getAttribute('data-v') || 'a';
+                if (!db.coupleSpace) db.coupleSpace = { charId: '', since: '', points: 0 };
+                db.coupleSpace.skin = v;
+                persist();
+                applySkin();
+                Array.prototype.forEach.call(sheet.querySelectorAll('.cps-skinbtn'), function (b) {
+                    b.classList.toggle('on', b.getAttribute('data-v') === v);
+                });
+                toast('换好了');
+                return;
+            }
+            if (act === 'layout') {
+                var lv0 = s.getAttribute('data-v') || 'L0';
+                if (!db.coupleSpace) db.coupleSpace = { charId: '', since: '', points: 0 };
+                db.coupleSpace.layout = lv0;
+                persist();
+                applySkin();
+                Array.prototype.forEach.call(sheet.querySelectorAll('[data-s="layout"]'), function (b) {
+                    b.classList.toggle('on', b.getAttribute('data-v') === lv0);
+                });
+                toast('排版换好了');
+                return;
+            }
+            if (act === 'bgclear') {
+                if (db.coupleSpace) db.coupleSpace.bg = '';
+                persist();
+                applyBg();
+                var pv0 = sheet.querySelector('[data-bgprev]');
+                if (pv0) { pv0.style.backgroundImage = ''; pv0.classList.remove('has'); }
+                s.style.display = 'none';
+                toast('用回纯白背景了');
+                return;
+            }
+            if (act === 'save') {
                 var sel = sheet.querySelector('[data-f="char"]');
                 var sin = sheet.querySelector('[data-f="since"]');
                 var st = store();
@@ -1666,6 +2215,7 @@
                 if (!confirm('确定要重置这间空间吗？封面、纪念日与等级都会清空。')) return;
                 db.coupleSpace = { charId: '', since: '', points: 0 };
                 persist();
+                applyBg();
                 renderHero();
                 toast('已重置');
                 closeSheet(sheet);
@@ -1675,7 +2225,450 @@
 
     function closeSheet(sheet) {
         sheet.classList.remove('in');
+        var prev = sheet.__back;
+        if (prev) { try { prev.classList.remove('dim'); } catch (e) { /* ignore */ } }
         setTimeout(function () { if (sheet.parentNode) sheet.parentNode.removeChild(sheet); }, 260);
+    }
+
+    /* ============================================================
+       空间设定（对齐原站七项）
+       ============================================================ */
+    function gateModeLabel() { return cdata().gate === 'step' ? '逐个解锁' : '全部开启'; }
+    function fmtCnDate(s) {
+        var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s || ''));
+        return m ? (+m[1]) + '年' + (+m[2]) + '月' + (+m[3]) + '日' : '还没设定';
+    }
+    function mkSheet(html, back) {
+        var sheet = document.createElement('div');
+        sheet.className = 'cps-sheet';
+        sheet.innerHTML = '<div class="cps-sheet-card">' + html + '</div>';
+        document.body.appendChild(sheet);
+        sheet.__back = back || null;
+        if (back) back.classList.add('dim');
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () { sheet.classList.add('in'); });
+        });
+        sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(sheet); });
+        return sheet;
+    }
+    function setRow(opt) {
+        return '<button class="cps-setrow' + (opt.danger ? ' danger' : '') + '" data-s="' + esc(opt.k) + '">' +
+            '<span class="ico">' + opt.ic + '</span>' +
+            '<span class="tx"><b>' + esc(opt.t) + '</b><span>' + esc(opt.d) + '</span></span>' +
+            (opt.danger ? '' : '<span class="cps-arrow">' + IC.arrow + '</span>') +
+            '</button>';
+    }
+    function sheetHead(title, sub) {
+        return '<div class="cps-sheet-head"><h3>' + esc(title) + '</h3>' +
+            (sub ? '<p class="hint" style="margin:4px 0 0">' + esc(sub) + '</p>' : '') +
+            '<button class="cps-sheet-x" data-s="close">关闭</button></div>';
+    }
+
+    function settingsHtml() {
+        var cs = cdata(), b = bond();
+        var skins = ['a', 'b', 'c'].map(function (k) {
+            return '<button class="cps-skinbtn' + (skinOf() === k ? ' on' : '') + '" data-s="skin" data-v="' + k + '">' +
+                ({ a: '素白', b: '雾蓝', c: '米纸' })[k] + '</button>';
+        }).join('');
+        var lays = ['L0', 'L1', 'L2', 'L3', 'L4'].map(function (k) {
+            return '<button class="cps-skinbtn' + (layoutOf() === k ? ' on' : '') + '" data-s="layout" data-v="' + k + '">' +
+                ({ L0: '拼贴', L1: '宫格', L2: '列表', L3: '线条', L4: '层次' })[k] + '</button>';
+        }).join('');
+
+        return sheetHead('空间设定') +
+            '<div class="cps-setlist">' +
+            setRow({ k: 'type', ic: IC.heart, t: '羁绊类型', d: b.name + ' · 切换这个空间的关系定位与文案风格' }) +
+            setRow({ k: 'gate', ic: IC.lock, t: '功能解锁方式', d: gateModeLabel() + ' · 选怎么开启功能，查看约定书' }) +
+            setRow({ k: 'api', ic: IC.chip, t: '羁绊空间专属 API', d: (cs.api.enabled ? '已启用' : '跟随主 API') + ' · 日记、时光轴、信箱、贴贴都走这里' }) +
+            setRow({ k: 'pairs', ic: IC.pair, t: b.pair, d: '角色与角色之间的羁绊空间。你是旁观者，看他们自己的旅程。' }) +
+            setRow({ k: 'cover', ic: IC.photo, t: '更换封面', d: '从相册选一张美美的封面吧' }) +
+            '</div>' +
+            '<div class="cps-setdate">' +
+            '<div class="cps-setrow static"><span class="ico">' + IC.cal + '</span>' +
+            '<span class="tx"><b>设定纪念日</b><span>' + esc(b.sinceDesc) + '</span></span></div>' +
+            '<div class="cps-daterow">' +
+            '<button class="cps-datebtn" data-s="anniv">' + esc(fmtCnDate(cs.since)) + '</button>' +
+            '<button class="cps-mini" data-s="annivsave">保存</button>' +
+            '</div>' +
+            '<input type="date" data-f="since" value="' + esc(cs.since || '') + '" class="cps-datenative">' +
+            '</div>' +
+            '<div class="cps-sheet-sec">外观</div>' +
+            '<div class="cps-setskin"><span class="k">配色</span><span class="cps-skins">' + skins + '</span></div>' +
+            '<div class="cps-setskin"><span class="k">排版</span><span class="cps-skins">' + lays + '</span></div>' +
+            '<button class="cps-setrow danger" data-s="end"><span class="ico">' + IC.close + '</span>' +
+            '<span class="tx"><b>解除空间</b><span>' + esc(b.endDesc) + '</span></span>' +
+            '<span class="cps-arrow">' + IC.arrow + '</span></button>';
+    }
+
+    function openSettings() {
+        var sheet = mkSheet(settingsHtml());
+        sheet.addEventListener('change', function (e) {
+            var f = e.target.closest('[data-f="since"]');
+            if (!f) return;
+            var st = store();
+            st.since = f.value || '';
+            persist();
+            renderHero();
+            var btn = sheet.querySelector('.cps-datebtn');
+            if (btn) btn.textContent = fmtCnDate(st.since);
+            toast('纪念日记下了');
+        });
+        sheet.addEventListener('click', function (e) {
+            var el = e.target.closest('[data-s]');
+            if (!el) return;
+            var k = el.getAttribute('data-s');
+            if (k === 'close') { closeSheet(sheet); return; }
+            if (k === 'type') { openBondTypeSheet(sheet); return; }
+            if (k === 'gate') { openGateSheet(sheet); return; }
+            if (k === 'api') { openApiSheet(sheet); return; }
+            if (k === 'pairs') { closeSheet(sheet); openPage('pairs', bond().pair); return; }
+            if (k === 'cover') { openCoverSheet(sheet); return; }
+            if (k === 'end') { openEndSheet(sheet); return; }
+            if (k === 'anniv') { var inp = sheet.querySelector('[data-f="since"]'); if (inp) inp.click(); return; }
+            if (k === 'annivsave') {
+                var inp2 = sheet.querySelector('[data-f="since"]');
+                var st2 = store();
+                if (inp2) st2.since = inp2.value || '';
+                persist();
+                renderHero();
+                var btn2 = sheet.querySelector('.cps-datebtn');
+                if (btn2) btn2.textContent = fmtCnDate(st2.since);
+                toast('纪念日记下了');
+                return;
+            }
+            if (k === 'skin') {
+                var v = el.getAttribute('data-v') || 'a';
+                var st3 = store(); st3.skin = v; persist(); applySkin();
+                Array.prototype.forEach.call(sheet.querySelectorAll('[data-s="skin"]'), function (x) {
+                    x.classList.toggle('on', x.getAttribute('data-v') === v);
+                });
+                toast('换好了');
+                return;
+            }
+            if (k === 'layout') {
+                var v2 = el.getAttribute('data-v') || 'L4';
+                var st4 = store(); st4.layout = v2; persist(); applySkin();
+                Array.prototype.forEach.call(sheet.querySelectorAll('[data-s="layout"]'), function (x) {
+                    x.classList.toggle('on', x.getAttribute('data-v') === v2);
+                });
+                toast('排版换好了');
+                return;
+            }
+        });
+    }
+
+    /* 羁绊类型 */
+    function openBondTypeSheet(back) {
+        var cur = cdata().bondType;
+        var items = [
+            { k: 'romance', t: '恋爱', d: '情侣空间 · 恋人之间的那间' },
+            { k: 'family', t: '亲情', d: '亲情空间 · 家人之间的那间' },
+            { k: 'friend', t: '友情', d: '友情空间 · 朋友之间的那间' }
+        ].map(function (x) {
+            return '<button class="cps-pickrow' + (cur === x.k ? ' on' : '') + '" data-t="' + x.k + '">' +
+                '<span class="tx"><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></span>' +
+                (cur === x.k ? '<span class="dot-on">当前</span>' : '<span class="cps-arrow">' + IC.arrow + '</span>') +
+                '</button>';
+        }).join('');
+        var sheet = mkSheet(sheetHead('选择羁绊类型', '换类型会把这个空间的名字、入口文案和邀请说法一起换掉，里面的记录都留着。') +
+            '<div class="cps-setlist">' + items + '</div>' +
+            '<button class="cps-btn block" data-s="close">好了</button>', back);
+        sheet.addEventListener('click', function (e) {
+            var el = e.target.closest('[data-t],[data-s]');
+            if (!el) return;
+            var t = el.getAttribute('data-t');
+            if (t) {
+                var cs = cdata();
+                cs.bondType = t;
+                persist();
+                renderHero();
+                renderGrid();
+                applyBg();
+                toast('换成「' + BOND[t].name + '」了');
+                if (back) closeSheet(back);
+                closeSheet(sheet);
+                openSettings();
+                return;
+            }
+            if (el.getAttribute('data-s') === 'close') { closeSheet(sheet); }
+        });
+    }
+
+    /* 功能解锁方式 */
+    function openGateSheet(back) {
+        var cs = cdata();
+        var mode = cs.gate === 'step' ? 'step' : 'all';
+        var list = GATE.map(function (g) {
+            var lbl = (FEATURE_HINT[g.key] || g.key);
+            return '<div class="cps-gaterow"><span>' + esc(lbl) + '</span><em>' +
+                (g.need === 0 ? '一开始就有' : '第 ' + g.need + ' 天') + '</em></div>';
+        }).join('');
+        var sheet = mkSheet(sheetHead('功能解锁方式', '全部开启：一进去所有功能都能用。逐个解锁：按在一起的天数一个个开，像慢慢把家布置起来。') +
+            '<div class="cps-setlist">' +
+            '<button class="cps-pickrow' + (mode === 'all' ? ' on' : '') + '" data-g="all">' +
+            '<span class="tx"><b>全部开启</b><span>所有功能立刻可用</span></span>' + (mode === 'all' ? '<span class="dot-on">当前</span>' : '') + '</button>' +
+            '<button class="cps-pickrow' + (mode === 'step' ? ' on' : '') + '" data-g="step">' +
+            '<span class="tx"><b>逐个解锁</b><span>按天数按顺序开，未解锁的显示还差几天</span></span>' + (mode === 'step' ? '<span class="dot-on">当前</span>' : '') + '</button>' +
+            '</div>' +
+            '<div class="cps-sheet-sec">约定书 · 解锁顺序</div>' +
+            '<div class="cps-gatelist">' + list + '</div>' +
+            '<button class="cps-btn block" data-s="close">好了</button>', back);
+        sheet.addEventListener('click', function (e) {
+            var el = e.target.closest('[data-g],[data-s]');
+            if (!el) return;
+            var g = el.getAttribute('data-g');
+            if (g) {
+                cdata().gate = g;
+                persist();
+                renderGrid();
+                toast(g === 'step' ? '改成逐个解锁了' : '全部功能都开了');
+                if (back) closeSheet(back);
+                closeSheet(sheet);
+                openSettings();
+                return;
+            }
+            if (el.getAttribute('data-s') === 'close') closeSheet(sheet);
+        });
+    }
+
+    /* 专属 API */
+    function openApiSheet(back) {
+        var cs = cdata();
+        var a = cs.api;
+        var fields =
+            '<div class="cps-field"><span class="k">地址</span><span class="v"><input data-a="url" value="' + esc(a.url || '') + '" placeholder="https://.../v1"></span></div>' +
+            '<div class="cps-field"><span class="k">Key</span><span class="v"><input data-a="key" type="password" value="' + esc(a.key || '') + '" placeholder="sk-..."></span></div>' +
+            '<div class="cps-field"><span class="k">模型</span><span class="v"><input data-a="model" value="' + esc(a.model || '') + '" placeholder="gpt-4o-mini"></span></div>' +
+            '<div class="cps-field"><span class="k">协议</span><span class="v"><select data-a="type">' +
+            '<option value="openai"' + (a.type === 'gemini' ? '' : ' selected') + '>OpenAI 兼容</option>' +
+            '<option value="gemini"' + (a.type === 'gemini' ? ' selected' : '') + '>Gemini</option>' +
+            '</select></span></div>';
+        var sheet = mkSheet(sheetHead('羁绊空间专属 API', '这里的日记、时光轴、信箱回覆、阳台、贴贴台词、他们的空间都走这条通道；不开就照原来的主 API。') +
+            '<div class="cps-switchrow"><span class="tx"><b>启用羁绊空间专属 API</b><span>' +
+            (a.enabled ? '已启用，下面的配置生效' : '没启用，走主 API') + '</span></span>' +
+            '<button class="cps-switch' + (a.enabled ? ' on' : '') + '" data-s="toggle" aria-label="开关"></button></div>' +
+            fields +
+            '<button class="cps-btn" data-s="save">保存</button>' +
+            '<button class="cps-btn ghost" data-s="close">取消</button>', back);
+        sheet.addEventListener('click', function (e) {
+            var el = e.target.closest('[data-s]');
+            if (!el) return;
+            var k = el.getAttribute('data-s');
+            if (k === 'toggle') {
+                var cs0 = cdata();
+                cs0.api.enabled = !cs0.api.enabled;
+                persist();
+                el.classList.toggle('on', cs0.api.enabled);
+                var tx = sheet.querySelector('.cps-switchrow .tx span');
+                if (tx) tx.textContent = cs0.api.enabled ? '已启用，下面的配置生效' : '没启用，走主 API';
+                return;
+            }
+            if (k === 'save') {
+                var cs1 = cdata();
+                Array.prototype.forEach.call(sheet.querySelectorAll('[data-a]'), function (inp) {
+                    cs1.api[inp.getAttribute('data-a')] = String(inp.value || '').trim();
+                });
+                persist();
+                toast(cs1.api.enabled ? '专属 API 存好了' : '已存下，但没启用，仍走主 API');
+                if (back) closeSheet(back);
+                closeSheet(sheet);
+                openSettings();
+                return;
+            }
+            if (k === 'close') closeSheet(sheet);
+        });
+    }
+
+    /* 解除空间 */
+    function openEndSheet(back) {
+        var cs = cdata();
+        var c = findChar();
+        var nm = nameOf(c) || 'TA';
+        if (cs.endPending) {
+            var sh0 = mkSheet(sheetHead('等 TA 回覆', '已经向 ' + nm + ' 提出了，TA 还没回。不等了，直接解除吗？') +
+                '<button class="cps-btn" data-s="direct">直接解除</button>' +
+                '<button class="cps-btn ghost" data-s="close">再等等</button>', back);
+            sh0.addEventListener('click', function (e) {
+                var el = e.target.closest('[data-s]');
+                if (!el) return;
+                if (el.getAttribute('data-s') === 'direct') { doEnd('user', sh0, back); }
+                else closeSheet(sh0);
+            });
+            return;
+        }
+        var sheet = mkSheet(sheetHead('解除空间', '要怎么和 ' + nm + ' 解除这个空间？直接解除：马上关掉，TA 会收到通知。跟 TA 提出：由 TA 决定同意还是拒绝。不管哪种，里面的回忆都会留着。') +
+            '<button class="cps-btn" data-s="direct">直接解除</button>' +
+            '<button class="cps-btn ghost" data-s="ask">跟 ' + esc(nm) + ' 提出，让 TA 决定</button>' +
+            '<button class="cps-btn ghost" data-s="close">先算了</button>', back);
+        sheet.addEventListener('click', function (e) {
+            var el = e.target.closest('[data-s]');
+            if (!el) return;
+            var k = el.getAttribute('data-s');
+            if (k === 'direct') { doEnd('user', sheet, back); return; }
+            if (k === 'ask') {
+                var cs1 = cdata();
+                cs1.endPending = new Date().toISOString();
+                persist();
+                toast('已向 ' + nm + ' 提出，等 TA 回覆');
+                if (back) closeSheet(back);
+                closeSheet(sheet);
+                renderHero();
+                return;
+            }
+            closeSheet(sheet);
+        });
+    }
+    function endCore(by) {
+        var cs = cdata();
+        var day = daysCount();
+        cs.past.unshift({
+            since: cs.since || '',
+            endedAt: dayKey(),
+            days: day,
+            by: by,
+            rounds: cs.round || 1
+        });
+        cs.charId = '';
+        cs.since = '';
+        cs.carryDays = 0;
+        cs.endPending = '';
+        persist();
+        applyBg();
+        return day;
+    }
+    function doEnd(by, sheet, back) {
+        var day = endCore(by);
+        if (back) closeSheet(back);
+        closeSheet(sheet);
+        toast('空间已解除，在一起 ' + day + ' 天，回忆都留着');
+        renderHero();
+        renderGrid();
+        renderInvite();
+    }
+
+    /* 封面：选图 + 拖动 + 缩放 */
+    function openCoverSheet(back) {
+        var sheet = mkSheet(sheetHead('更换封面', '从相册选一张，按住拖动调位置，下面滑杆调大小。') +
+            '<div class="cps-covstage" data-stage><span class="cps-covempty">还没有封面</span></div>' +
+            '<div class="cps-zoomrow">' +
+            '<input type="range" min="100" max="220" step="1" value="' + Math.round((cdata().bgScale || 1) * 100) + '" data-zoom>' +
+            '</div>' +
+            '<button class="cps-btn" data-s="pick">从相册选一张</button>' +
+            '<div class="cps-covbtns">' +
+            '<button class="cps-btn ghost" data-s="reset">复位</button>' +
+            '<button class="cps-btn ghost" data-s="clear">移除封面</button>' +
+            '</div>', back);
+        var stage = sheet.querySelector('[data-stage]');
+        function paint() {
+            var c = cdata();
+            var bg = bgValue();
+            if (bg) {
+                stage.style.backgroundImage = 'url("' + bg + '")';
+                stage.style.backgroundPosition = (c.bgPos.x || 50) + '% ' + (c.bgPos.y || 50) + '%';
+                stage.style.backgroundSize = Math.round((c.bgScale || 1) * 100) + '%';
+                stage.classList.add('has');
+            } else {
+                stage.style.backgroundImage = '';
+                stage.classList.remove('has');
+            }
+        }
+        paint();
+        var dragging = false, sx = 0, sy = 0, bx = 50, by = 50;
+        stage.addEventListener('pointerdown', function (e) {
+            if (!bgValue()) return;
+            dragging = true; sx = e.clientX; sy = e.clientY;
+            var c = cdata();
+            bx = c.bgPos.x || 50; by = c.bgPos.y || 50;
+            try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        });
+        stage.addEventListener('pointermove', function (e) {
+            if (!dragging) return;
+            var r = stage.getBoundingClientRect();
+            var c = cdata();
+            c.bgPos = {
+                x: Math.max(0, Math.min(100, bx - (e.clientX - sx) / r.width * 100)),
+                y: Math.max(0, Math.min(100, by - (e.clientY - sy) / r.height * 100))
+            };
+            paint();
+        });
+        stage.addEventListener('pointerup', function () { dragging = false; });
+        stage.addEventListener('pointercancel', function () { dragging = false; });
+
+        var zoom = sheet.querySelector('[data-zoom]');
+        zoom.addEventListener('input', function () {
+            cdata().bgScale = Math.max(1, Math.min(2.2, Number(zoom.value) / 100));
+            paint();
+        });
+
+        sheet.addEventListener('click', function (e) {
+            var el = e.target.closest('[data-s]');
+            if (!el) return;
+            var k = el.getAttribute('data-s');
+            if (k === 'close') { closeSheet(sheet); return; }
+            if (k === 'pick') {
+                var inp = document.createElement('input');
+                inp.type = 'file';
+                inp.accept = 'image/*';
+                inp.style.display = 'none';
+                document.body.appendChild(inp);
+                inp.addEventListener('change', function () {
+                    var f = inp.files && inp.files[0];
+                    try { inp.remove(); } catch (err) { /* ignore */ }
+                    if (!f) return;
+                    compressImage(f, 1400).then(function (url) {
+                        var c = cdata();
+                        c.bg = url;
+                        c.bgPos = { x: 50, y: 50 };
+                        c.bgScale = 1;
+                        persist();
+                        applyBg();
+                        paint();
+                        toast('封面换好了');
+                    }).catch(function () { toast('这张图读不出来，换一张试试'); });
+                });
+                inp.click();
+                return;
+            }
+            if (k === 'reset') {
+                var c1 = cdata();
+                c1.bgPos = { x: 50, y: 50 };
+                c1.bgScale = 1;
+                zoom.value = '100';
+                persist();
+                paint();
+                toast('复位了');
+                return;
+            }
+            if (k === 'clear') {
+                var c2 = cdata();
+                c2.bg = '';
+                c2.bgPos = { x: 50, y: 50 };
+                c2.bgScale = 1;
+                persist();
+                applyBg();
+                paint();
+                toast('封面去掉了');
+                return;
+            }
+        });
+    }
+
+    /* 曾经的空間 */
+    function pastHtml() {
+        var cs = cdata();
+        if (!cs.past.length) return '';
+        var cards = cs.past.slice(0, 3).map(function (p) {
+            var apart = 0;
+            var t = parseDay(p.endedAt);
+            if (t) apart = Math.floor((Date.now() - t) / 86400000);
+            return '<div class="cps-pastcard">' +
+                '<div class="pc-top"><b>第 ' + (p.rounds || 1) + ' 次</b>' +
+                '<span>' + esc(p.by === 'mutual' ? '你提出、TA 同意后解除' : '由你解除') + '</span></div>' +
+                '<div class="pc-mid"><span>在一起的天数 <b>' + (p.days || 0) + '</b></span>' +
+                '<span>已解除 <b>' + apart + '</b> 天</span></div>' +
+                '</div>';
+        }).join('');
+        return '<div class="cps-pastwrap"><div class="cps-pasthead">曾经的空間</div>' + cards + '</div>';
     }
 
     /* ============================================================
@@ -1836,11 +2829,29 @@
             if (document.getElementById(ROOT_ID)) { renderHero(); renderGrid(); }
         },
         bindChar: function (charId) {
-            var st = store();
+            var st = cdata();
             st.charId = String(charId || '');
+            if (st.past.length) {
+                st.round = (st.round || 1) + 1;
+                if (st.rebindMode === 'restart') {
+                    st.logs = []; st.diary = {}; st.anns = []; st.wishes = []; st.gifts = [];
+                    st.letters = []; st.tree = []; st.quizLog = []; st.shopLog = [];
+                    st.plant = null; st.plantScenes = []; st.points = 0;
+                    st.touch = { date: '', count: 0, line: '' };
+                    st.carryDays = 0;
+                } else {
+                    st.carryDays = st.past[0].days || 0;
+                }
+                st.since = dayKey();
+            }
             persist();
             this.refresh();
         },
-        version: '2026.12.10'
+        // 给 chat_ai 用的两个钩子
+        buildPromptSection: buildPromptSection,
+        onReply: onReply,
+        sendInvite: sendInvite,
+        hasInvitePending: function () { var i = inviteOf(); return !!(i && i.status === 'pending'); },
+        version: '2026.12.10-invite'
     };
 })();

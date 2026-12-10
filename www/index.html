@@ -152,7 +152,7 @@
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261208ps1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
     <!-- CSS Split: Modules -->
-    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261210cps15"> <!-- 情侣空间 · 雾蓝奶白 -->
+    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261210cps38"> <!-- 情侣空间 · 雾蓝奶白 -->
     <link rel="stylesheet" href="css/modules/peek.css?v=20261202pk2">
     <link rel="stylesheet" href="css/modules/moments.css">
     <link rel="stylesheet" href="css/modules/search.css?v=20261209gs7">
@@ -193,6 +193,7 @@
     <link rel="stylesheet" href="css/modules/function_panel_manager.css?v=20261110a">
     <link rel="stylesheet" href="css/modules/sticker_manager.css?v=20261111zc">
     <link rel="stylesheet" href="css/modules/reader.css">
+    <link rel="stylesheet" href="css/modules/engawa.css?v=20261211eg3">
     <link rel="stylesheet" href="css/modules/nest-bookshelf/nest-bookshelf.css">
     <link rel="stylesheet" href="css/modules/calendar.css?v=20261110t">
     <link rel="stylesheet" href="css/modules/xiaohongshu.css?v=20261022c">
@@ -5330,6 +5331,82 @@
         <main class="content" id="memory-app-content"></main>
     </div>
 
+
+    <!-- 檐廊：engawa（诗、画、天文图、论文、历史今天、书架、爱好角） -->
+    <div id="engawa-screen" class="screen">
+        <div class="eg-bg" aria-hidden="true">
+            <div class="eg-bg-sky"></div>
+            <div class="eg-bg-stars"></div>
+            <div class="eg-bg-eave"></div>
+            <svg class="eg-bg-hills" viewBox="0 0 390 200" preserveAspectRatio="none">
+                <path d="M0 128 L58 104 L112 126 L176 92 L244 122 L306 96 L352 118 L390 106 L390 200 L0 200 Z" fill="#15121b" opacity="0.55"/>
+                <path d="M0 156 L72 136 L144 160 L214 130 L286 158 L338 138 L390 154 L390 200 L0 200 Z" fill="#0c0a11" opacity="0.92"/>
+            </svg>
+            <div class="eg-bg-lamp"></div>
+        </div>
+        <div class="eg-veil" aria-hidden="true"></div>
+
+        <header class="eg-head">
+            <button class="eg-icon-btn eg-back" data-target="home-screen" aria-label="返回主屏幕">‹</button>
+            <div class="eg-brand"><span>檐廊</span><i>engawa</i></div>
+            <button class="eg-icon-btn" id="eg-more-btn" aria-label="这是什么地方">⋯</button>
+        </header>
+
+        <main class="eg-scroll" id="eg-scroll">
+            <div class="eg-page" id="eg-page"></div>
+        </main>
+
+        <nav class="eg-dock">
+            <div class="eg-dock-inner">
+                <button class="eg-tab on" data-tab="porch">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 10 3.6a7 7 0 0 0 10.5 10.9z"/></svg>
+                    檐廊
+                </button>
+                <button class="eg-tab" data-tab="shelf">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 4.5h4.4v15H4zM9.8 4.5h4.4v15H9.8zM15.6 5.4l4.1-1 2.3 14.2-4.1 1z"/></svg>
+                    书架
+                </button>
+                <button class="eg-tab" data-tab="hobby">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-7 4.5-12 14-12 0 8-5 12-11 12H5z"/><path d="M5 19c2-4 5-6 9-7"/></svg>
+                    爱好
+                </button>
+                <button class="eg-tab" data-tab="me">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.6 20c1.2-4 4-6 7.4-6s6.2 2 7.4 6"/></svg>
+                    我的
+                </button>
+            </div>
+        </nav>
+
+        <!-- 阅读器 -->
+        <div class="eg-reader" id="eg-reader">
+            <div class="eg-reader-head">
+                <button class="eg-icon-btn eg-reader-back" aria-label="回到檐廊">‹</button>
+                <div class="eg-reader-title" id="eg-reader-title">檐廊</div>
+            </div>
+            <div class="eg-reader-body" id="eg-reader-body"></div>
+            <div class="eg-reader-foot">
+                <button class="eg-btn" data-act="reader-send">把这段拿给 TA 看</button>
+            </div>
+        </div>
+
+        <!-- 抽屉：某一架 / 一幅画 -->
+        <div class="eg-sheet-mask" id="eg-sheet-mask">
+            <div class="eg-sheet">
+                <div class="eg-sheet-grip"></div>
+                <div class="eg-sheet-title" id="eg-sheet-title"></div>
+                <div class="eg-sheet-sub" id="eg-sheet-sub"></div>
+                <div class="eg-sheet-body" id="eg-sheet-body"></div>
+            </div>
+        </div>
+
+        <!-- 图片放大 -->
+        <div class="eg-lightbox" id="eg-lightbox">
+            <img id="eg-lightbox-img" alt="">
+            <div class="eg-lightbox-cap" id="eg-lightbox-cap"></div>
+        </div>
+    </div>
+
+
     <!-- 藏宝地图屏幕：整屏 iframe，内容来自独立服务 hidden-letters（默认 8800） -->
     <div id="treasure-map-screen" class="screen">
         <header class="app-header">
@@ -5489,7 +5566,7 @@
 <script src="js/modules/chat_ai_call.js?v=20261127wb1"></script>
     <script src="js/lib/kitchenette-card.js?v=20261113kt1"></script>
     <script src="js/modules/kitchen.js?v=20261113kt1"></script>
-    <script src="js/modules/chat_ai.js?v=20261207sing1"></script>
+    <script src="js/modules/chat_ai.js?v=20261210cps38"></script>
 <script src="js/modules/chat_features.js?v=20261206cf2"></script>
 <script src="js/modules/chat_ops.js?v=20261208rm1"></script>
 <script src="js/modules/lg_pop.js?v=20261209gm1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
@@ -6012,7 +6089,10 @@ export default {
 <script src="js/modules/community.js?v=20261129tipclean1"></script> <!-- 社区模块 -->
 <script src="js/modules/function_panel_manager.js?v=20261208rm1"></script> <!-- 管理功能集 -->
 <script src="js/modules/sticker_manager.js?v=20261115hb1"></script> <!-- 表情包管理页 -->
-<script src="js/modules/engawa.js?v=20261112app1"></script> <!-- 檐廊 engawa MCP 模块 -->
+    <script src="js/data/engawa-artworks.js?v=20261211eg1"></script>
+<script src="js/data/engawa/engawa_data.js?v=20261211eg3"></script>
+    <script src="js/data/engawa/engawa_history.js?v=20261211eg3"></script>
+    <script src="js/modules/engawa.js?v=20261211eg3"></script> <!-- 檐廊 engawa MCP 模块 -->
 <script src="js/modules/st_unlock.js"></script> <!-- 酒馆解锁模块 -->
 <!-- NEST Bookshelf UI dependencies -->
 <script>
@@ -6072,7 +6152,8 @@ export default {
 <script src="js/modules/a_petx.js?v=20261129tipclean1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261127il1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
 <script src="js/modules/a_pages.js?v=20261129tipclean1"></script> <!-- A 模式：独立设置页 -->
-    <script src="js/modules/couple_space.js?v=20261210cps15"></script> <!-- 情侣空间：页面 + 11 个入口 -->
+    <script src="js/modules/couple_space.js?v=20261210cps38"></script> <!-- 情侣空间：页面 + 11 个入口 -->
+    <script src="js/modules/couple_invite_card.js?v=20261210cps38"></script> <!-- 情侣空间：聊天邀请卡（三态） -->
 <script src="js/main.js?v=20261204ty1"></script>
 <script src="js/modules/loading_animations.js?v=20261210ld1"></script> <!-- 全局加载动画接管器 -->
 <script src="js/modules/lazy_boot.js?v=20261208lz1"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
@@ -6143,7 +6224,6 @@ export default {
   <script src="js/native-bridge.js"></script>
 </body>
 </html>
-
 
 
 

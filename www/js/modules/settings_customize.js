@@ -1345,15 +1345,21 @@ function renderCustomizeForm() {
     const container = document.createElement('div');
     container.className = 'kkt-settings-container';
     
+    /* 只列「真的会显示图标」的 id：25 个桌面 App + 状态栏的 设置/夜间/存储，
+       老版本里 设置(api-settings)/字体(font-settings)/music(tutorial) 这三项
+       在界面上并不渲染图标，改了不起作用，已剔除 */
     const iconOrder = [
-        'chat-list-screen', 'instagram-screen', 'x-social-screen', 'api-settings-screen',
+        'chat-list-screen', 'instagram-screen', 'x-social-screen',
         'world-book-screen', 'customize-screen', 'mailbox-screen', 'have-you-eaten-screen', 'douyin-screen',
-        'night-mode-btn', 'forum-screen', 'console-screen', 'pomodoro-screen', 'storage-analysis-screen', 'widget-market-screen', 'reader-bookshelf-screen', 'vocab-book-screen', 'placeholder-app', 'calendar-screen',
-        /* 补齐漏掉的 App（用户要求：屏幕上所有 App 都要能自定义图标） */
-        'font-settings-screen', 'tutorial-screen', 'day-mode-btn', 'knowledge-screen',
+        'night-mode-btn', 'console-screen', 'storage-analysis-screen', 'widget-market-screen', 'reader-bookshelf-screen', 'vocab-book-screen', 'placeholder-app', 'calendar-screen',
+        'day-mode-btn', 'knowledge-screen',
         'shop-screen', 'xiaohongshu-screen', 'jili-screen', 'radio-screen',
-        'treasure-map-screen', 'tongye-screen', 'diary-screen', 'engawa-screen'
+        'treasure-map-screen', 'tongye-screen', 'diary-screen',
+        /* 记忆 / 檐廊 / 情侣空间：后加的三个桌面 App，之前漏在清单外，图标改不了 */
+        'memory-screen', 'engawa-screen', 'couple-space-screen'
     ];
+    /* 个别 id 的默认名字对不上界面，这里给个更准的显示名 */
+    const ICON_LABEL = { 'day-mode-btn': '设置（状态栏）' };
 
     const ICG_CAMERA = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h3.1l1.7-2.6h6.4L16.9 7.5H20a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>';
     const ICG_RESET = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/></svg>';
@@ -1363,14 +1369,15 @@ function renderCustomizeForm() {
     iconOrder.forEach(id => {
         if (!defaultIcons[id]) return;
         const { name, url } = defaultIcons[id];
+        const shownName = ICON_LABEL[id] || name;
         const customIcon = (db.customIcons && db.customIcons[id]) || '';
         const currentIcon = customIcon || url;
         iconsContentHTML += `
         <div class="icg-row" data-app-id="${id}">
             <div class="icg-main">
-                <img src="${currentIcon}" alt="${name}" class="icg-icon" id="icon-preview-${id}">
+                <img src="${currentIcon}" alt="${shownName}" class="icg-icon" id="icon-preview-${id}">
                 <div class="icg-info">
-                    <div class="icg-name">${name || '模式切换'}</div>
+                    <div class="icg-name">${shownName || '模式切换'}</div>
                     <div class="icg-state">${customIcon ? '已自定义' : '默认图标'}</div>
                 </div>
                 <div class="icg-acts">

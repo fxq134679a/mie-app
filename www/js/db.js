@@ -212,7 +212,7 @@ const DEFAULT_CHAT_PRESET = {
 };
 
 const globalSettingKeys = [
-    'apiSettings', 'wallpaper', 'homeScreenMode', 'fontUrl', 'customIcons',
+    'apiSettings', 'wallpaper', 'homeScreenMode', 'fontUrl', 'customIcons', 'iconPresets',
     'apiPresets', 'bubbleCssPresets', 'myPersonaPresets', 'globalCss',
     'globalCssPresets', 'notificationCss', 'notificationCssPresets', 'fontPresets', 'homeSignature', 'insWidgetSettings', 'homeWidgetSettings', 'coupleWidget',
     'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
@@ -429,6 +429,9 @@ var db = {
     journalFont: '',
     journalRoleFonts: {},
     customIcons: {},
+    /* 桌面预设（图标+壁纸+排法+组件快照）：必须进 globalSettingKeys，
+       否则只存在内存，刷新或备份恢复后整套预设会消失 */
+    iconPresets: [],
     apiPresets: [],
     bubbleCssPresets: [],
     myPersonaPresets: [],
@@ -850,6 +853,7 @@ const loadData = async () => {
             homeScreenMode: 'night',
             fontUrl: '',
             customIcons: {},
+            iconPresets: [],
             apiPresets: [],
             bubbleCssPresets: [],
             myPersonaPresets: [],
@@ -887,7 +891,7 @@ const loadData = async () => {
             homeLayoutOrder: ['widget-top', 'widget-ins', 'app-chat', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-reader', 'widget-heart', 'app-placeholder'],
             homeLayoutPages: null,
             /* 情侣空间（CoupleSpace）：charId=绑定的角色，since=纪念日，points=爱心点 */
-            coupleSpace: { charId: '', since: '', points: 0 },
+            coupleSpace: { charId: '', since: '', points: 0, skin: 'a', layout: 'L4' },
             backupReminderSettings: { enabled: true, interval: 3, lastReminderTime: 0 },
             stUnlocked: false,
             xAvatarSettings: [],

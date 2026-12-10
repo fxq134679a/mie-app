@@ -385,6 +385,11 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             systemPrompt += window.MieKitchen.buildPromptSection(chat, chatType);
         }
 
+        // 情侣空间邀请：只在「这个角色手上有未处理的邀请」时才注入
+        if (window.CoupleSpace && typeof window.CoupleSpace.buildPromptSection === 'function') {
+            systemPrompt += window.CoupleSpace.buildPromptSection(chatType, chat);
+        }
+
         if (provider === 'gemini') {
             let lastMsgTimeForAI = 0;
             let lastTimeMarkerForAI = 0;
@@ -1202,6 +1207,10 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
     const rawResponse = fullResponse;
     // 情绪黑箱：在拆条、上屏、朗读、落历史之前摘掉 <blackbox> 标签并把这一笔记进账。rawResponse 留原样方便调试。
     if (window.ChatBlackbox) fullResponse = window.ChatBlackbox.onReply(fullResponse, chat, targetChatType);
+    // 情侣空间邀请：识别 <couple-accept> / <couple-decline>，定关系并摘掉标签
+    if (window.CoupleSpace && typeof window.CoupleSpace.onReply === 'function' && targetChatType === 'private') {
+        fullResponse = window.CoupleSpace.onReply(fullResponse, chat, targetChatType);
+    }
     // 小厨房：解析暗号（[买菜][吃][零食][开锅]…），执行并从展示文本剔除，回执下一轮带回
     if (window.MieKitchen && targetChatType === 'private') {
         fullResponse = window.MieKitchen.onReply(fullResponse, chat, targetChatType);

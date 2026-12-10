@@ -91,7 +91,7 @@ async function calculateStorageSize() {
     // 6. settings
     const settingsKeys = [
         'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 
-        'customIcons', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders', 
+        'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders', 
         'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'globalSendSound', 
         'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets', 
         'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint', 'workshopSettings', 
@@ -521,7 +521,7 @@ window.readBackupFile = readBackupFile;
 // ============================================================
 const IMPORT_SETTINGS_KEYS = [
     'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode',
-    'customIcons', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders',
+    'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders',
     'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'globalSendSound',
     'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
     'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint', 'workshopSettings',
