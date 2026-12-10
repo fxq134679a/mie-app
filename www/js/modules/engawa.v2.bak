@@ -1,0 +1,1406 @@
+// ===================================================================
+// engawa.js — 檐廊（engawa）独立 App
+// 原型：engawa-mcp（MIT，晚晚 @tsuru0805）——诗、画、天文图、论文、书架、爱好、今晚的天空
+// 本实现是纯前端版：不依赖本机 Python 服务，iPhone 上也能直接开。
+// 数据源：本地烘好的 CC0 画作 + 公开免登录接口（诗词 / 维基历史 / arXiv / NASA）
+// 抓不到时按「少一件」处理，不编造。
+// ===================================================================
+
+(function () {
+    'use strict';
+
+    const SCREEN = 'engawa-screen';
+    const $ = (s, r) => (r || document).querySelector(s);
+    const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
+    const RAD = Math.PI / 180;
+    const DAY = 86400000;
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function norm360(x) { x %= 360; return x < 0 ? x + 360 : x; }
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+    function clock(mins) {
+        if (mins == null || isNaN(mins)) return '—';
+        mins = Math.round(((mins % 1440) + 1440) % 1440);
+        return pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60);
+    }
+    function toast(msg) { if (typeof showToast === 'function') showToast(msg); }
+
+    // ---------------- 设置 ----------------
+    const SET_KEY = 'engawa_settings_v2';
+    const DEFAULTS = {
+        relay: '',              // 可选中转：形如 https://your.host/fetch?url=
+        lat: 26.265,
+        lon: 117.638,
+        nasaKey: 'DEMO_KEY',
+        arxivCat: 'cs.AI',
+        remember: true
+    };
+    function loadSettings() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(SET_KEY) || '{}');
+            return Object.assign({}, DEFAULTS, raw || {});
+        } catch (e) { return Object.assign({}, DEFAULTS); }
+    }
+    function saveSettings(s) {
+        try { localStorage.setItem(SET_KEY, JSON.stringify(s)); } catch (e) { /* 隐私模式忽略 */ }
+    }
+    let S = loadSettings();
+
+    function seed() {
+        let v = localStorage.getItem('engawa_seed');
+        if (!v) { v = String(Math.floor(Math.random() * 1e9)); localStorage.setItem('engawa_seed', v); }
+        return parseInt(v, 10) || 1;
+    }
+
+    // 每日种子：同一份檐廊、同一天，看到同一幅画
+    function daySeed(str) {
+        let h = 2166136261;
+        const s = str + ':' + seed();
+        for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return Math.abs(h);
+    }
+
+    // ---------------- 缓存 ----------------
+    function cacheGet(key, ttl) {
+        try {
+            const o = JSON.parse(localStorage.getItem('engawa_c_' + key) || 'null');
+            if (!o) return null;
+            if (ttl && Date.now() - o.t > ttl) return null;
+            return o.v;
+        } catch (e) { return null; }
+    }
+    function cacheSet(key, v) {
+        try { localStorage.setItem('engawa_c_' + key, JSON.stringify({ t: Date.now(), v: v })); } catch (e) { /* 满了就算了 */ }
+    }
+
+    // ---------------- 网络 ----------------
+    // 大部分上游没有 CORS 头，浏览器直连会被拦。顺序：
+    // 1. 用户自己的中转（如果有）
+    // 2. 公共只读代理
+    // 3. 直连（少数本来就允许跨域的接口）
+    const PROXIES = [
+        'https://api.allorigins.win/raw?url=',
+        'https://api.codetabs.com/v1/proxy?quest='
+    ];
+
+    function relayUrl(url) {
+        if (!S.relay) return '';
+        const base = S.relay;
+        if (base.indexOf('{url}') >= 0) return base.replace('{url}', encodeURIComponent(url));
+        return base + (base.indexOf('?') >= 0 ? '' : '?') + 'url=' + encodeURIComponent(url);
+    }
+
+    async function req(url, opt) {
+        opt = opt || {};
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), opt.timeout || 16000);
+        try {
+            const res = await fetch(url, { signal: ctl.signal, headers: opt.headers || {}, credentials: 'omit' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return opt.binary ? await res.blob() : await res.text();
+        } finally { clearTimeout(timer); }
+    }
+
+    async function getText(url, opt) {
+        opt = opt || {};
+        const attempts = [];
+        if (opt.directFirst !== false) attempts.push(url);
+        const relay = relayUrl(url);
+        if (relay) attempts.push(relay);
+        if (opt.proxy !== false) {
+            for (const p of PROXIES) {
+                attempts.push(p === PROXIES[0] ? p + encodeURIComponent(url) : p + encodeURIComponent(url));
+            }
+        }
+        let lastErr = null;
+        for (const u of attempts) {
+            try {
+                const t = await req(u, { timeout: opt.timeout, headers: opt.headers });
+                if (t && t.length > 0) return t;
+            } catch (e) { lastErr = e; }
+        }
+        throw lastErr || new Error('取不到内容');
+    }
+
+    async function getJSON(url, opt) {
+        const t = await getText(url, opt);
+        try { return JSON.parse(t); } catch (e) { throw new Error('返回不是 JSON'); }
+    }
+
+    function meta(xml, tag) {
+        const el = xml.getElementsByTagName(tag)[0] || xml.getElementsByTagNameNS('*', tag)[0];
+        return el ? (el.textContent || '').trim() : '';
+    }
+    function stripHtml(s) {
+        if (!s) return '';
+        const d = document.createElement('div');
+        d.innerHTML = s;
+        $$('script,style', d).forEach(n => n.remove());
+        return (d.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+    function prettyDate(s) {
+        if (!s) return '';
+        const d = new Date(s);
+        if (isNaN(d.getTime())) return '';
+        return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    }
+
+    // Atom / RSS 通用解析
+    function parseFeed(text) {
+        const doc = new DOMParser().parseFromString(text, 'text/xml');
+        if (doc.querySelector('parsererror')) throw new Error('不是能读的 feed');
+        const isAtom = doc.querySelector('feed') != null;
+        const nodes = $$(isAtom ? 'entry' : 'item', doc);
+        return nodes.map(n => {
+            const linkEl = n.querySelector('link');
+            let link = '';
+            if (linkEl) link = linkEl.getAttribute('href') || linkEl.textContent || '';
+            const title = (n.querySelector('title') ? n.querySelector('title').textContent : '').trim();
+            const date = (n.querySelector('published, updated, pubDate, dc\\:date') || {}).textContent || '';
+            let desc = '';
+            const dEl = n.querySelector('summary, description, content');
+            if (dEl) desc = stripHtml(dEl.textContent || '');
+            const author = (n.querySelector('author name, author, dc\\:creator') || {}).textContent || '';
+            return { title: title, link: link.trim(), date: date, desc: desc, author: (author || '').trim() };
+        }).filter(x => x.title);
+    }
+
+    // 简易正文提取：找段落最多的容器
+    function extractArticle(html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        $$('script,style,noscript,iframe,svg,form,nav,header,footer,aside,.nav,.menu,.sidebar,.comment,.ad,.advert', doc).forEach(n => n.remove());
+        const title = (doc.querySelector('meta[property="og:title"]') || {}).content
+            || (doc.querySelector('title') ? doc.querySelector('title').textContent : '') || '';
+        let best = null, bestLen = 0;
+        $$('article, main, .article, .post, .content, #content, .entry-content, div', doc).forEach(el => {
+            const ps = $$(':scope > p', el);
+            const len = ps.reduce((a, p) => a + (p.textContent || '').length, 0);
+            if (ps.length >= 2 && len > bestLen) { best = el; bestLen = len; }
+        });
+        if (!best) best = doc.body;
+        const paras = $$('p, h2, h3, blockquote', best)
+            .map(p => ({ tag: p.tagName.toLowerCase(), text: (p.textContent || '').replace(/\s+/g, ' ').trim() }))
+            .filter(p => p.text.length > 1 && p.text.length < 2000);
+        const img = doc.querySelector('meta[property="og:image"]');
+        return {
+            title: title.trim(),
+            paras: paras,
+            image: img ? img.content : '',
+            site: location.hostname
+        };
+    }
+
+    // ---------------- 天文 ----------------
+    function julian(date) { return date.getTime() / DAY + 2440587.5; }
+
+    function sunLongitude(jd) {
+        // 低精度太阳黄经（SunCalc 同源公式），误差约 0.01°
+        const d = jd - 2451545;
+        const M = (357.5291 + 0.98560028 * d) * RAD;
+        const C = (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) * RAD;
+        const P = 102.9372 * RAD;
+        return norm360((M + C + P + Math.PI) / RAD);
+    }
+
+    function obliquity(jd) {
+        const T = (jd - 2451545) / 36525;
+        const e = 23 + (26 + (21.448 - 46.815 * T - 0.00059 * T * T + 0.001813 * T * T * T) / 60) / 60;
+        const om = 125.04 - 1934.136 * T;
+        return e + 0.00256 * Math.cos(om * RAD);
+    }
+
+    function sunEq(jd) {
+        const T = (jd - 2451545) / 36525;
+        const L0 = norm360(280.46646 + 36000.76983 * T + 0.0003032 * T * T);
+        const M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
+        const e = 0.016708634 - 0.000042037 * T - 0.0000001267 * T * T;
+        const eps = obliquity(jd) * RAD;
+        const lam = sunLongitude(jd) * RAD;
+        const decl = Math.asin(Math.sin(eps) * Math.sin(lam)) / RAD;
+        const y = Math.pow(Math.tan(eps / 2), 2);
+        const eot = (4 / RAD) * (
+            y * Math.sin(2 * L0 * RAD)
+            - 2 * e * Math.sin(M * RAD)
+            + 4 * e * y * Math.sin(M * RAD) * Math.cos(2 * L0 * RAD)
+            - 0.5 * y * y * Math.sin(4 * L0 * RAD)
+            - 1.25 * e * e * Math.sin(2 * M * RAD)
+        );
+        return { decl: decl, eot: eot };
+    }
+
+    function sunTimes(date, lat, lon) {
+        const p = sunEq(julian(date));
+        const cosH = Math.cos(90.833 * RAD) / (Math.cos(lat * RAD) * Math.cos(p.decl * RAD))
+            - Math.tan(lat * RAD) * Math.tan(p.decl * RAD);
+        if (cosH > 1 || cosH < -1) return null;
+        const H = Math.acos(cosH) / RAD;
+        const tzMin = -date.getTimezoneOffset();
+        const solarNoon = 720 - 4 * lon - p.eot + tzMin;
+        return { rise: solarNoon - 4 * H, set: solarNoon + 4 * H, decl: p.decl };
+    }
+
+    function moonPos(jd) {
+        const d = jd - 2451543.5;
+        const N = norm360(125.1228 - 0.0529538083 * d);
+        const inc = 5.1454;
+        const w = norm360(318.0634 + 0.1643573223 * d);
+        const a = 60.2666, e = 0.054900;
+        const M = norm360(115.3654 + 13.0649929509 * d);
+        let E = M + (180 / Math.PI) * e * Math.sin(M * RAD) * (1 + e * Math.cos(M * RAD));
+        for (let k = 0; k < 4; k++) {
+            E = E - (E - (180 / Math.PI) * e * Math.sin(E * RAD) - M) / (1 - e * Math.cos(E * RAD));
+        }
+        const xv = a * (Math.cos(E * RAD) - e);
+        const yv = a * Math.sqrt(1 - e * e) * Math.sin(E * RAD);
+        const v = Math.atan2(yv, xv) / RAD;
+        const r = Math.sqrt(xv * xv + yv * yv);
+        let x = r * (Math.cos(N * RAD) * Math.cos((v + w) * RAD) - Math.sin(N * RAD) * Math.sin((v + w) * RAD) * Math.cos(inc * RAD));
+        let y = r * (Math.sin(N * RAD) * Math.cos((v + w) * RAD) + Math.cos(N * RAD) * Math.sin((v + w) * RAD) * Math.cos(inc * RAD));
+        let z = r * (Math.sin((v + w) * RAD) * Math.sin(inc * RAD));
+        let lon = Math.atan2(y, x) / RAD;
+        let lat = Math.atan2(z, Math.sqrt(x * x + y * y)) / RAD;
+
+        const Ms = norm360(356.0470 + 0.9856002585 * d);
+        const Mm = norm360(115.3654 + 13.0649929509 * d);
+        const D = norm360(297.8502 + 445267.1115 * d);
+        const F = norm360(93.2721 + 483202.0175 * d);
+        lon += -1.274 * Math.sin((Mm - 2 * D) * RAD)
+            + 0.658 * Math.sin(2 * D * RAD)
+            - 0.186 * Math.sin(Ms * RAD)
+            - 0.059 * Math.sin((2 * Mm - 2 * D) * RAD)
+            - 0.057 * Math.sin((Mm - 2 * D + Ms) * RAD)
+            + 0.053 * Math.sin((Mm + 2 * D) * RAD)
+            + 0.046 * Math.sin((2 * D - Ms) * RAD)
+            + 0.041 * Math.sin((Mm - Ms) * RAD)
+            - 0.035 * Math.sin(D * RAD)
+            - 0.031 * Math.sin((Mm + Ms) * RAD)
+            - 0.015 * Math.sin((2 * F - 2 * D) * RAD)
+            + 0.011 * Math.sin((Mm - 4 * D) * RAD);
+        lat += -0.173 * Math.sin((F - 2 * D) * RAD)
+            - 0.055 * Math.sin((Mm - F - 2 * D) * RAD)
+            - 0.046 * Math.sin((Mm + F - 2 * D) * RAD)
+            + 0.033 * Math.sin((F + 2 * D) * RAD)
+            + 0.017 * Math.sin((2 * Mm + F) * RAD);
+        lon = norm360(lon);
+
+        const eps = obliquity(jd) * RAD;
+        const l = lon * RAD, b = lat * RAD;
+        const ra = Math.atan2(Math.sin(l) * Math.cos(eps) - Math.tan(b) * Math.sin(eps), Math.cos(l)) / RAD;
+        const dec = Math.asin(Math.sin(b) * Math.cos(eps) + Math.cos(b) * Math.sin(eps) * Math.sin(l)) / RAD;
+        return { lon: lon, lat: lat, ra: norm360(ra), dec: dec, dist: r };
+    }
+
+    function gmst0(jd) {
+        // 世界时 0 点时的恒星时（度）。必须用当天 0h UT，不能把一天里的小数带进去
+        const jd0 = Math.floor(jd - 0.5) + 0.5;
+        const d = jd0 - 2451543.5;
+        return norm360(280.460 + 0.9856474 * d + 180);
+    }
+
+    function moonAltitude(date, lat, lon) {
+        const jd = julian(date);
+        const m = moonPos(jd);
+        const d = jd - 2451543.5;
+        const ut = (date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600) * 15.04107;
+        const lst = norm360(gmst0(jd) + ut + lon);
+        const H = (lst - m.ra) * RAD;
+        const alt = Math.asin(Math.sin(lat * RAD) * Math.sin(m.dec * RAD)
+            + Math.cos(lat * RAD) * Math.cos(m.dec * RAD) * Math.cos(H)) / RAD;
+        // 视差 + 折射的粗略修正：月亮在地平线附近看起来比几何位置高约 0.95°
+        return alt + 0.95 * Math.cos(alt * RAD);
+    }
+
+    function moonRiseSet(base, lat, lon) {
+        const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 0, 0, 0);
+        let prev = moonAltitude(start, lat, lon);
+        let rise = null, set = null;
+        for (let i = 1; i <= 144; i++) {
+            const t = new Date(start.getTime() + i * 10 * 60000);
+            const alt = moonAltitude(t, lat, lon);
+            if (prev < 0 && alt >= 0 && rise == null) rise = refineAlt(start.getTime() + (i - 1) * 600000, t.getTime(), lat, lon, false);
+            if (prev >= 0 && alt < 0 && set == null) set = refineAlt(start.getTime() + (i - 1) * 600000, t.getTime(), lat, lon, true);
+            prev = alt;
+            if (rise != null && set != null) break;
+        }
+        const local = (ts) => { const d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); };
+        return { rise: rise ? local(rise) : null, set: set ? local(set) : null };
+    }
+
+    function refineAlt(a, b, lat, lon, down) {
+        for (let i = 0; i < 18; i++) {
+            const m = (a + b) / 2;
+            const alt = moonAltitude(new Date(m), lat, lon);
+            if ((alt >= 0) !== down) b = m; else a = m;
+        }
+        return Math.round((a + b) / 2);
+    }
+
+    const TERMS = ['春分', '清明', '谷雨', '立夏', '小满', '芒种', '夏至', '小暑', '大暑', '立秋', '处暑', '白露',
+        '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至', '小寒', '大寒', '立春', '雨水', '惊蛰'];
+
+    function solarTerm(date) {
+        const jd = julian(date);
+        const lon = sunLongitude(jd);
+        const idx = Math.floor(lon / 15) % 24;
+        // 找到这个节气交节的那一刻：往前 20 天里，太阳黄经跨过 idx*15 时
+        const idxAt = (t) => Math.floor(sunLongitude(julian(t)) / 15) % 24;
+        let lo = date.getTime() - 20 * DAY, hi = date.getTime();
+        if (idxAt(new Date(lo)) === idx) {
+            // 这 20 天都在同一个节气里（罕见），退化成按天算
+            lo = date.getTime() - 1 * DAY;
+        }
+        for (let i = 0; i < 36; i++) {
+            const mid = (lo + hi) / 2;
+            if (idxAt(new Date(mid)) === idx) hi = mid; else lo = mid;
+        }
+        const days = Math.max(1, Math.floor((date.getTime() - hi) / DAY) + 1);
+        return { name: TERMS[idx], days: days };
+    }
+
+    function moonName(phase) {
+        const p = ((phase % 1) + 1) % 1;
+        if (p < 0.033 || p > 0.967) return '新月';
+        if (p < 0.216) return '娥眉月';
+        if (p < 0.283) return '上弦月';
+        if (p < 0.466) return '盈凸月';
+        if (p < 0.534) return '满月';
+        if (p < 0.716) return '亏凸月';
+        if (p < 0.783) return '下弦月';
+        return '残月';
+    }
+
+    function nightLength(sky) {
+        if (sky.sunrise == null || sky.sunset == null) return '—';
+        let mins = 1440 - (sky.sunset - sky.sunrise);
+        mins = Math.round(mins);
+        if (mins < 0) mins += 1440;
+        const h = Math.floor(mins / 60), m = mins % 60;
+        return h + ' 小时' + (m ? ' ' + m + ' 分' : '');
+    }
+
+    function skyData() {
+        const now = new Date();
+        const jd = julian(now);
+        const sunLon = sunLongitude(jd);
+        const m = moonPos(jd);
+        let elong = norm360(m.lon - sunLon);
+        const phase = elong / 360;              // 0 新月，0.5 满月
+        const illum = (1 - Math.cos(elong * RAD)) / 2;
+        const st = sunTimes(now, S.lat, S.lon) || {};
+        const ms = moonRiseSet(now, S.lat, S.lon);
+        return {
+            phase: phase,
+            illum: illum,
+            name: moonName(phase),
+            age: phase * 29.530588853,
+            sunrise: st.rise,
+            sunset: st.set,
+            moonrise: ms.rise,
+            moonset: ms.set,
+            term: solarTerm(now)
+        };
+    }
+
+    // 月相画布：逐像素算明暗界线，比贴 emoji 体面
+    function drawMoon(canvas, phase, illum) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const css = canvas.clientWidth || 96;
+        canvas.width = css * dpr;
+        canvas.height = css * dpr;
+        const ctx = canvas.getContext('2d');
+        const R = canvas.width / 2 - 2 * dpr;
+        const cx = canvas.width / 2, cy = canvas.height / 2;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const theta = phase * Math.PI * 2;
+        // 新月时太阳在月亮背后：光线方向 (0,0,-1) 才是「看不见」
+        const lx = Math.sin(theta), lz = -Math.cos(theta);
+
+        const img = ctx.createImageData(canvas.width, canvas.height);
+        const data = img.data;
+        // 固定的环形山：位置在单位圆里，亮面上才看得见
+        const craters = [
+            [-0.28, -0.34, 0.16, 0.10], [0.22, -0.18, 0.12, 0.08], [0.06, 0.30, 0.18, 0.09],
+            [-0.40, 0.18, 0.11, 0.07], [0.36, 0.34, 0.10, 0.07], [-0.06, -0.06, 0.22, 0.045],
+            [0.12, 0.06, 0.08, 0.05], [-0.18, 0.02, 0.07, 0.045], [0.30, -0.42, 0.07, 0.05]
+        ];
+        for (let y = 0; y < canvas.height; y++) {
+            for (let x = 0; x < canvas.width; x++) {
+                const nx = (x - cx) / R, ny = (y - cy) / R;
+                const d2 = nx * nx + ny * ny;
+                if (d2 > 1) continue;
+                const nz = Math.sqrt(1 - d2);
+                let lit = nx * lx + nz * lz;
+                lit = Math.max(0, Math.min(1, lit * 1.6));
+                let shade = 1;
+                for (let c = 0; c < craters.length; c++) {
+                    const dx = nx - craters[c][0], dy = ny - craters[c][1];
+                    const q = (dx * dx + dy * dy) / (craters[c][2] * craters[c][2]);
+                    if (q < 1) shade -= craters[c][3] * (1 - q) * (1 - q);
+                }
+                const limb = 0.82 + 0.18 * nz;
+                const a = Math.pow(lit, 0.55) * shade * limb;
+                const i = (y * canvas.width + x) * 4;
+                data[i] = 255;
+                data[i + 1] = 246;
+                data[i + 2] = 224;
+                data[i + 3] = Math.round(255 * Math.max(0, a));
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+
+        // 暗面：一点点地球反照，让圆盘还是圆的；再描一圈极淡的边
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,238,210,0.045)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,240,214,0.14)';
+        ctx.lineWidth = Math.max(1, dpr * 0.7);
+        ctx.stroke();
+    }
+
+    // ---------------- 内容源 ----------------
+    const POEMS_FALLBACK = [
+        { c: '绿蚁新醅酒，红泥小火炉。晚来天欲雪，能饮一杯无。', o: '唐·白居易《问刘十九》' },
+        { c: '两个黄鹂鸣翠柳，一行白鹭上青天。窗含西岭千秋雪，门泊东吴万里船。', o: '唐·杜甫《绝句》' },
+        { c: '空山新雨后，天气晚来秋。明月松间照，清泉石上流。', o: '唐·王维《山居秋暝》' },
+        { c: '独坐幽篁里，弹琴复长啸。深林人不知，明月来相照。', o: '唐·王维《竹里馆》' },
+        { c: '月落乌啼霜满天，江枫渔火对愁眠。姑苏城外寒山寺，夜半钟声到客船。', o: '唐·张继《枫桥夜泊》' },
+        { c: '千山鸟飞绝，万径人踪灭。孤舟蓑笠翁，独钓寒江雪。', o: '唐·柳宗元《江雪》' },
+        { c: '春眠不觉晓，处处闻啼鸟。夜来风雨声，花落知多少。', o: '唐·孟浩然《春晓》' },
+        { c: '好雨知时节，当春乃发生。随风潜入夜，润物细无声。', o: '唐·杜甫《春夜喜雨》' },
+        { c: '竹外桃花三两枝，春江水暖鸭先知。蒌蒿满地芦芽短，正是河豚欲上时。', o: '宋·苏轼《惠崇春江晚景》' },
+        { c: '接天莲叶无穷碧，映日荷花别样红。', o: '宋·杨万里《晓出净慈寺送林子方》' },
+        { c: '银烛秋光冷画屏，轻罗小扇扑流萤。天阶夜色凉如水，卧看牵牛织女星。', o: '唐·杜牧《秋夕》' },
+        { c: '众鸟高飞尽，孤云独去闲。相看两不厌，只有敬亭山。', o: '唐·李白《独坐敬亭山》' }
+    ];
+
+    function localPoem() {
+        const d = new Date();
+        const i = (d.getMonth() * 31 + d.getDate()) % POEMS_FALLBACK.length;
+        const p = POEMS_FALLBACK[i];
+        const parts = p.o.split('《');
+        return { text: p.c, author: parts[0], title: (parts[1] || '').replace('》', ''), full: '' };
+    }
+
+    async function loadPoem(force) {
+        const key = 'poem_' + ymd(new Date());
+        if (!force) {
+            const c = cacheGet(key, DAY);
+            if (c) return c;
+        }
+        try {
+            const j = await getJSON('https://v1.jinrishici.com/all.json', { timeout: 9000, proxy: false });
+            const out = {
+                text: (j.content || '').trim(),
+                author: j.author || '',
+                title: j.origin || '',
+                full: '',
+                origin: '今日诗词'
+            };
+            if (!out.text) throw new Error('空');
+            cacheSet(key, out);
+            return out;
+        } catch (e) {
+            const p = localPoem();
+            p.origin = '本地';
+            return p;
+        }
+    }
+
+    function todayArt() {
+        const list = window.ENGAWA_ARTWORKS || [];
+        if (!list.length) return null;
+        const d = new Date();
+        const i = daySeed(ymd(d)) % list.length;
+        return list[i];
+    }
+
+    function artOfDay(offset) {
+        const list = window.ENGAWA_ARTWORKS || [];
+        if (!list.length) return null;
+        const d = new Date();
+        const i = (daySeed(ymd(d)) + (offset || 0)) % list.length;
+        return list[i];
+    }
+
+    const APOD_FALLBACK_TOPICS = ['nebula', 'galaxy', 'saturn', 'jupiter', 'orion nebula', 'andromeda galaxy', 'milky way', 'earth from space'];
+
+    async function loadApod() {
+        const key = 'apod_' + ymd(new Date());
+        const c = cacheGet(key, DAY);
+        if (c) return c;
+        // 1) NASA 正式接口（走代理）
+        try {
+            const j = await getJSON('https://api.nasa.gov/planetary/apod?api_key=' + encodeURIComponent(S.nasaKey || 'DEMO_KEY') + '&thumbs=true', { timeout: 14000 });
+            if (j && j.url) {
+                const out = {
+                    title: j.title || '',
+                    text: j.explanation || '',
+                    img: j.media_type === 'image' ? (j.hdurl || j.url) : (j.thumbnail_url || ''),
+                    page: 'https://apod.nasa.gov/apod/ap' + (j.date || '').replace(/-/g, '').slice(2) + '.html',
+                    credit: j.copyright || 'NASA / APOD',
+                    date: j.date || ''
+                };
+                cacheSet(key, out);
+                return out;
+            }
+        } catch (e) { /* 换下一条路 */ }
+        // 2) NASA 图片库：按日期挑一张
+        try {
+            const topic = APOD_FALLBACK_TOPICS[daySeed(ymd(new Date())) % APOD_FALLBACK_TOPICS.length];
+            const j = await getJSON('https://images-api.nasa.gov/search?q=' + encodeURIComponent(topic) + '&media_type=image&page_size=8', { timeout: 14000, proxy: false });
+            const items = (j.collection && j.collection.items) || [];
+            if (items.length) {
+                const pick = items[daySeed(ymd(new Date())) % items.length];
+                const info = pick.data && pick.data[0] || {};
+                const link = (pick.links && pick.links[0] && pick.links[0].href) || '';
+                const out = {
+                    title: info.title || '',
+                    text: info.description || '',
+                    img: link,
+                    page: 'https://images.nasa.gov/details/' + encodeURIComponent(info.nasa_id || ''),
+                    credit: (info.center || 'NASA') + ' / NASA Image Library',
+                    date: (info.date_created || '').slice(0, 10)
+                };
+                cacheSet(key, out);
+                return out;
+            }
+        } catch (e) { /* 没有就算了 */ }
+        return null;
+    }
+
+    async function loadHistory() {
+        const d = new Date();
+        const key = 'hist_' + (d.getMonth() + 1) + '_' + d.getDate();
+        const c = cacheGet(key, 7 * DAY);
+        if (c) return c;
+        const j = await getJSON('https://history.muffinlabs.com/date/' + (d.getMonth() + 1) + '/' + d.getDate(), { timeout: 15000, proxy: false });
+        const ev = (j.data && j.data.Events) || [];
+        const out = ev.slice(0, 4).map(e => ({ year: e.year, text: stripHtml(e.text || ''), link: (e.links && e.links[0] && e.links[0].link) || '' }));
+        cacheSet(key, out);
+        return out;
+    }
+
+    async function loadPapers() {
+        const key = 'papers_' + (S.arxivCat || 'cs.AI');
+        const c = cacheGet(key, 6 * 3600 * 1000);
+        if (c) return c;
+        const q = 'http://export.arxiv.org/api/query?search_query=cat:' + encodeURIComponent(S.arxivCat || 'cs.AI')
+            + '&sortBy=submittedDate&sortOrder=descending&max_results=6';
+        try {
+            const xml = await getText(q, { timeout: 18000, directFirst: false });
+            const items = parseFeed(xml).map(it => ({
+                title: it.title.replace(/\s+/g, ' '),
+                link: it.link,
+                date: prettyDate(it.date),
+                desc: it.desc,
+                meta: (it.author || '').split('\n')[0]
+            }));
+            if (!items.length) throw new Error('空');
+            cacheSet(key, items);
+            return items;
+        } catch (e) {
+            // 退路：OpenAlex（有 CORS，直接能取）
+            const since = new Date(Date.now() - 3 * DAY).toISOString().slice(0, 10);
+            const j = await getJSON('https://api.openalex.org/works?filter=from_publication_date:' + since + ',type:preprint&per-page=6&sort=publication_date:desc', { timeout: 15000, proxy: false });
+            const items = (j.results || []).map(w => ({
+                title: w.display_name || w.title || '',
+                link: w.doi ? ('https://doi.org/' + String(w.doi).replace('https://doi.org/', '')) : (w.id || ''),
+                date: w.publication_date || '',
+                desc: '',
+                meta: ((w.authorships && w.authorships[0] && w.authorships[0].author && w.authorships[0].author.display_name) || '')
+            }));
+            cacheSet(key, items);
+            return items;
+        }
+    }
+
+    async function loadPlanets() {
+        const key = 'planets_' + ymd(new Date());
+        const c = cacheGet(key, 3 * 3600 * 1000);
+        if (c) return c;
+        const j = await getJSON('https://api.visibleplanets.dev/v3?latitude=' + S.lat + '&longitude=' + S.lon, { timeout: 12000, proxy: false });
+        const CN = { Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星', Uranus: '天王星', Neptune: '海王星' };
+        const out = (j.data || []).filter(p => p.aboveHorizon && p.nakedEyeObject !== false).slice(0, 4).map(p => ({
+            name: CN[p.name] || p.name,
+            alt: Math.round(p.altitude),
+            dir: dirOf(p.azimuth)
+        }));
+        cacheSet(key, out);
+        return out;
+    }
+
+    function dirOf(az) {
+        const dirs = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+        return dirs[Math.round(((az % 360) / 45)) % 8];
+    }
+
+    // ---------------- 书架 ----------------
+    const SHELF_TAGS = ['建筑', '深海', '科学', '奇闻', '文字', '爱好'];
+    const SHELF = [
+        { id: 'aeon', name: 'Aeon', tag: '文字', desc: '哲学、科学、社会的长文', feed: 'https://aeon.co/feed.rss' },
+        { id: 'nautilus', name: 'Nautilus', tag: '科学', desc: '科学也是一件浪漫的事', feed: 'https://nautil.us/feed/' },
+        { id: 'marginalian', name: 'The Marginalian', tag: '文字', desc: '书、艺术与怎样活', feed: 'https://www.themarginalian.org/feed/' },
+        { id: 'pdr', name: 'Public Domain Review', tag: '奇闻', desc: '公版书里翻出来的怪东西', feed: 'https://publicdomainreview.org/rss/' },
+        { id: 'quanta', name: 'Quanta', tag: '科学', desc: '数学与物理，写给人看', feed: 'https://www.quantamagazine.org/feed/' },
+        { id: 'atlas', name: 'Atlas Obscura', tag: '奇闻', desc: '世界各地的偏门角落', feed: 'https://www.atlasobscura.com/feeds/latest' },
+        { id: 'dezeen', name: 'Dezeen', tag: '建筑', desc: '建筑与设计', feed: 'https://www.dezeen.com/feed/' },
+        { id: 'archdaily', name: 'ArchDaily', tag: '建筑', desc: '每天的房子', feed: 'https://www.archdaily.com/rss' },
+        { id: 'whoi', name: 'Woods Hole', tag: '深海', desc: '海洋研究所的船与鱼', feed: 'https://www.whoi.edu/feed/' },
+        { id: 'deepsea', name: 'Deep Sea News', tag: '深海', desc: '深海里那些不像地球的生物', feed: 'https://www.deepseanews.com/feed/' },
+        { id: 'wip', name: 'Works in Progress', tag: '文字', desc: '进步这件事怎么做', feed: 'https://worksinprogress.co/feed/' },
+        { id: 'noema', name: 'Noema', tag: '文字', desc: '技术、权力与未来', feed: 'https://www.noemamag.com/feed/' },
+        { id: 'nature', name: 'Nature', tag: '科学', desc: '本周的封面与论文', feed: 'https://www.nature.com/nature.rss' },
+        { id: 'sciencedaily', name: 'ScienceDaily', tag: '科学', desc: '新研究，一句话说清', feed: 'https://www.sciencedaily.com/rss/all.xml' },
+        { id: 'mit', name: 'MIT News', tag: '科学', desc: '实验室里刚发生的事', feed: 'https://news.mit.edu/rss/feed' },
+        { id: 'hn', name: 'Hacker News', tag: '科学', desc: '工程师在读什么', feed: 'https://hnrss.org/frontpage' },
+        { id: 'verge', name: 'The Verge', tag: '科学', desc: '科技与它的脾气', feed: 'https://www.theverge.com/rss/index.xml' },
+        { id: 'arstechnica', name: 'Ars Technica', tag: '科学', desc: '技术背后的来龙去脉', feed: 'https://feeds.arstechnica.com/arstechnica/index' },
+        { id: 'conversation', name: 'The Conversation', tag: '文字', desc: '学者自己写的科普', feed: 'https://theconversation.com/articles.atom' },
+        { id: 'lapham', name: 'Lapham\'s Quarterly', tag: '文字', desc: '历史里抄出来的一页', feed: 'https://www.laphamsquarterly.org/rss.xml' },
+        { id: 'sspai', name: '少数派', tag: '文字', desc: '中文的效率与工具', feed: 'https://sspai.com/feed' },
+        { id: 'ruanyf', name: '阮一峰的网络日志', tag: '文字', desc: '每周科技动态', feed: 'https://www.ruanyifeng.com/blog/atom.xml' },
+        { id: 'archiposition', name: '有方', tag: '建筑', desc: '中文建筑报道', feed: 'https://www.archiposition.com/feed' },
+        { id: 'thepaper', name: '澎湃新闻', tag: '奇闻', desc: '中文时事的另一面', feed: 'https://feed.thepaper.cn/rss/119.xml' }
+    ];
+
+    async function loadShelfSource(item, force) {
+        const key = 'shelf_' + item.id;
+        if (!force) {
+            const c = cacheGet(key, 30 * 60 * 1000);
+            if (c) return c;
+        }
+        const xml = await getText(item.feed, { timeout: 18000, directFirst: false });
+        const items = parseFeed(xml).slice(0, 12).map(it => ({
+            title: it.title,
+            link: it.link,
+            date: prettyDate(it.date),
+            desc: it.desc
+        }));
+        if (!items.length) throw new Error('这个源今天没吐东西');
+        cacheSet(key, items);
+        return items;
+    }
+
+    // ---------------- 爱好角 ----------------
+    function hobbies() {
+        try { return JSON.parse(localStorage.getItem('engawa_hobbies') || '[]'); } catch (e) { return []; }
+    }
+    function setHobbies(list) {
+        try { localStorage.setItem('engawa_hobbies', JSON.stringify(list)); } catch (e) { /* 忽略 */ }
+    }
+
+    async function loadHobbyNews(force) {
+        const list = hobbies();
+        if (!list.length) return [];
+        const key = 'hobby_' + list.join('|');
+        if (!force) {
+            const c = cacheGet(key, 60 * 60 * 1000);
+            if (c) return c;
+        }
+        const out = [];
+        for (const kw of list) {
+            try {
+                const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(kw) + '&hl=zh-CN&gl=CN&ceid=CN:zh-Hans';
+                const xml = await getText(url, { timeout: 15000, directFirst: false });
+                const items = parseFeed(xml).slice(0, 4).map(it => ({
+                    kw: kw,
+                    title: it.title.replace(/\s+-\s+[^-]+$/, ''),
+                    link: it.link,
+                    date: prettyDate(it.date),
+                    source: (it.title.match(/\s+-\s+([^-]+)$/) || [])[1] || ''
+                }));
+                out.push.apply(out, items);
+            } catch (e) {
+                out.push({ kw: kw, error: true, title: '「' + kw + '」这会儿没取到，等下再试' });
+            }
+        }
+        cacheSet(key, out);
+        return out;
+    }
+
+    // ---------------- 阅读 ----------------
+    async function readUrl(url) {
+        const html = await getText(url, { timeout: 22000, directFirst: false });
+        const art = extractArticle(html);
+        art.url = url;
+        try { art.site = new URL(url).hostname.replace(/^www\./, ''); } catch (e) { art.site = ''; }
+        if (!art.paras.length) throw new Error('这一页没读出正文');
+        return art;
+    }
+
+    // ---------------- 状态 ----------------
+    const view = { tab: 'porch', shelfTag: '全部', artOffset: 0, data: {} };
+
+    // ---------------- 渲染：骨架 ----------------
+    function screenEl() { return document.getElementById(SCREEN); }
+
+    function pageHtml() {
+        return '<div class="eg-page" id="eg-page"></div>';
+    }
+
+    function ensureScreen() {
+        const el = screenEl();
+        if (!el) return null;
+        if (!el.dataset.ready) {
+            el.dataset.ready = '1';
+            // 星空：两层随机点，写成背景图
+            const stars = (n, size) => {
+                const arr = [];
+                for (let i = 0; i < n; i++) {
+                    const x = Math.random() * 100, y = Math.random() * 100;
+                    const o = (0.35 + Math.random() * 0.6).toFixed(2);
+                    arr.push('radial-gradient(' + size + 'px ' + size + 'px at ' + x.toFixed(2) + '% ' + y.toFixed(2) + '%, rgba(255,250,238,' + o + ') 0%, rgba(255,250,238,0) 100%)');
+                }
+                return arr.join(',');
+            };
+            const s1 = $('.eg-stars', el), s2 = $('.eg-stars-2', el);
+            if (s1) s1.style.backgroundImage = stars(70, 1.1);
+            if (s2) s2.style.backgroundImage = stars(46, 1.7);
+        }
+        return el;
+    }
+
+    // ---------------- 渲染：今日 ----------------
+    function renderPorch() {
+        const page = $('#eg-page');
+        if (!page) return;
+        const now = new Date();
+        const week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+        const sky = skyData();
+        page.innerHTML =
+            '<section class="eg-hero">' +
+                '<div class="eg-hero-top">' +
+                    '<div>' +
+                        '<div class="eg-date">' + (now.getMonth() + 1) + '月' + now.getDate() + '日' +
+                            '<small>' + now.getFullYear() + ' · 星期' + week + '</small></div>' +
+                        '<div class="eg-term">' + sky.term.name + ' · 夜长 ' + nightLength(sky) + '</div>' +
+                    '</div>' +
+                    '<div class="eg-moonbox">' +
+                        '<canvas class="eg-moon" id="eg-moon-canvas"></canvas>' +
+                        '<div class="eg-moon-name">' + sky.name + ' · ' + Math.round(sky.illum * 100) + '%</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="eg-skyrow">' +
+                    '<div class="eg-skycell"><b>月出</b><span>' + clock(sky.moonrise) + '</span></div>' +
+                    '<div class="eg-skycell"><b>月落</b><span>' + clock(sky.moonset) + '</span></div>' +
+                    '<div class="eg-skycell"><b>日落</b><span>' + clock(sky.sunset) + '</span></div>' +
+                    '<div class="eg-skycell"><b>日出</b><span>' + clock(sky.sunrise) + '</span></div>' +
+                '</div>' +
+                '<div class="eg-planets" id="eg-planets"></div>' +
+                '<button class="eg-invite" data-act="invite">让 TA 也来檐廊坐一会儿</button>' +
+            '</section>' +
+            cardShell('poem', '今日一诗', 'POEM', '<span class="eg-mini" data-act="poem-next">换一句</span>') +
+            cardShell('art', '今日一画', 'ART') +
+            cardShell('apod', '今夜天文图', 'SKY') +
+            cardShell('papers', '今天的论文', 'ARXIV') +
+            cardShell('history', '历史上的今天', 'ON THIS DAY') +
+            '<div class="eg-foot-note">檐廊 · ENGAWA<br>不搜，只是看看</div>';
+
+        requestAnimationFrame(() => drawMoon($('#eg-moon-canvas'), sky.phase, sky.illum));
+        observeCards();
+
+        loadPlanets().then(list => {
+            const box = $('#eg-planets');
+            if (!box) return;
+            if (!list.length) { box.innerHTML = '<span class="eg-planet">今夜没有肉眼可见的行星</span>'; return; }
+            box.innerHTML = list.map(p => '<span class="eg-planet"><i>✦</i>' + esc(p.name) + ' · ' + p.alt + '° ' + p.dir + '</span>').join('');
+        }).catch(() => {
+            const box = $('#eg-planets');
+            if (box) box.innerHTML = '';
+        });
+
+        view.data.sky = sky;
+        loadPoemInto();
+        loadArtInto();
+        loadApodInto();
+        loadPapersInto();
+        loadHistoryInto();
+    }
+
+    function cardShell(key, title, en, extra) {
+        return '<article class="eg-card" data-card="' + key + '">' +
+            '<div class="eg-card-head"><span class="eg-kicker">' + title + ' · ' + en + '</span>' + (extra || '') + '</div>' +
+            '<div class="eg-slot" data-slot="' + key + '"><div class="eg-loading">正在看</div></div>' +
+            '</article>';
+    }
+
+    function slot(key) { return $('[data-slot="' + key + '"]'); }
+    function fail(key, err, retryAct) {
+        const el = slot(key);
+        if (!el) return;
+        el.innerHTML = '<div class="eg-empty">' + esc((err && err.message) || '没取到') +
+            (retryAct ? ' <span class="eg-mini" data-act="' + retryAct + '">再试</span>' : '') + '</div>';
+    }
+
+    function observeCards() {
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('eg-in'); io.unobserve(e.target); } });
+        }, { root: $('#eg-scroll'), threshold: 0.06 });
+        $$('#eg-page .eg-card', screenEl()).forEach(c => io.observe(c));
+    }
+
+    // 诗
+    async function loadPoemInto(force) {
+        const el = slot('poem');
+        if (!el) return;
+        if (force) el.innerHTML = '<div class="eg-loading">翻一页</div>';
+        try {
+            const p = await loadPoem(force);
+            const lines = (p.text || '').replace(/[。！？；]\s*/g, m => m + '\n').replace(/\n$/, '');
+            el.innerHTML =
+                '<div class="eg-poem">' +
+                    '<div class="eg-poem-lines">' + esc(lines) + '</div>' +
+                    '<div class="eg-poem-more" id="eg-poem-more">' + esc(p.full || '') + '</div>' +
+                    '<div class="eg-poem-from"><span class="eg-seal">檐</span><span>' + esc(p.author || '') +
+                        (p.title ? '《' + esc(p.title) + '》' : '') + '</span></div>' +
+                '</div>';
+            if (p.full) {
+                const more = $('#eg-poem-more');
+                more.classList.add('open');
+                more.innerHTML = esc(p.full).replace(/\n/g, '<br>');
+            }
+            view.data.poem = p;
+        } catch (e) { fail('poem', e, 'retry-poem'); }
+    }
+
+    // 画
+    function loadArtInto() {
+        const el = slot('art');
+        if (!el) return;
+        const a = artOfDay(view.artOffset);
+        if (!a) { el.innerHTML = '<div class="eg-empty">本地画作还没装进来</div>'; return; }
+        el.innerHTML =
+            '<div class="eg-frame"><img class="eg-art-img" src="' + esc(a.i) + '" data-orig="' + esc(a.i) + '" alt="" loading="lazy" data-act="lightbox" data-src="' + esc(a.i) + '" data-cap="' + esc(a.t) + ' · ' + esc(a.a) + '"></div>' +
+            '<div class="eg-art-meta">' +
+                '<div class="eg-art-title">' + esc(a.t) + '</div>' +
+                '<div class="eg-art-sub">' + esc(a.a) + (a.d ? ' · ' + esc(a.d) : '') + (a.m ? '<br>' + esc(a.m) : '') + (a.c ? ' · ' + esc(a.c) : '') + '</div>' +
+            '</div>' +
+            (a.s ? '<div class="eg-art-about" id="eg-art-about">' + esc(a.s) + '</div>' : '') +
+            '<div class="eg-art-actions">' +
+                (a.s ? '<button class="eg-mini" data-act="art-about">馆方介绍</button>' : '') +
+                '<button class="eg-mini" data-act="art-next">再看一幅</button>' +
+                '<button class="eg-mini" data-act="art-page">馆藏页</button>' +
+            '</div>';
+        view.data.art = a;
+    }
+
+    // 天文图
+    async function loadApodInto(force) {
+        const el = slot('apod');
+        if (!el) return;
+        if (force) el.innerHTML = '<div class="eg-loading">抬头</div>';
+        try {
+            const a = await loadApod();
+            if (!a) { el.innerHTML = '<div class="eg-empty">今晚 NASA 那边没应答，明天再看</div>'; return; }
+            el.innerHTML =
+                (a.img ? '<div class="eg-photo"><img src="' + esc(a.img) + '" data-orig="' + esc(a.img) + '" alt="" loading="lazy" data-act="lightbox" data-src="' + esc(a.img) + '" data-cap="' + esc(a.title) + '"><div class="eg-photo-cap">' + esc(a.credit || 'NASA') + '</div></div>' : '') +
+                '<div class="eg-art-title" style="margin-top:10px">' + esc(a.title) + '</div>' +
+                (a.text ? '<div class="eg-body-text" id="eg-apod-text">' + esc(a.text) + '</div>' +
+                    '<div class="eg-art-actions"><button class="eg-mini" data-act="apod-more">读全文</button>' +
+                    '<button class="eg-mini" data-act="apod-page">原页面</button></div>' : '');
+            view.data.apod = a;
+        } catch (e) { fail('apod', e, 'retry-apod'); }
+    }
+
+    // 论文
+    async function loadPapersInto(force) {
+        const el = slot('papers');
+        if (!el) return;
+        if (force) el.innerHTML = '<div class="eg-loading">翻今天的 arXiv</div>';
+        try {
+            const list = await loadPapers();
+            if (!list.length) { el.innerHTML = '<div class="eg-empty">今天这边还没有新论文</div>'; return; }
+            el.innerHTML = '<div class="eg-list">' + list.map((p, i) =>
+                '<div class="eg-item" data-act="open-paper" data-i="' + i + '">' +
+                    '<div class="eg-item-no">' + pad2(i + 1) + '</div>' +
+                    '<div class="eg-item-main"><div class="eg-item-title">' + esc(p.title) + '</div>' +
+                    '<div class="eg-item-meta"><span>' + esc(p.date || '') + '</span>' + (p.meta ? '<span>' + esc(p.meta) + '</span>' : '') + '</div></div>' +
+                '</div>').join('') + '</div>';
+            view.data.papers = list;
+        } catch (e) { fail('papers', e, 'retry-papers'); }
+    }
+
+    // 历史
+    async function loadHistoryInto(force) {
+        const el = slot('history');
+        if (!el) return;
+        if (force) el.innerHTML = '<div class="eg-loading">翻书</div>';
+        try {
+            const list = await loadHistory();
+            if (!list.length) { el.innerHTML = '<div class="eg-empty">这一天没翻到条目</div>'; return; }
+            el.innerHTML = '<div class="eg-list">' + list.map(e =>
+                '<div class="eg-item">' +
+                    '<div class="eg-item-year">' + esc(String(e.year)) + '</div>' +
+                    '<div class="eg-item-main"><div class="eg-item-title">' + esc(e.text) + '</div></div>' +
+                '</div>').join('') + '</div>' +
+                '<div class="eg-art-sub" style="margin-top:8px">· 维基百科「历史上的今天」</div>';
+            view.data.history = list;
+        } catch (e) { fail('history', e, 'retry-history'); }
+    }
+
+    // ---------------- 渲染：书架 ----------------
+    function renderShelf() {
+        const page = $('#eg-page');
+        if (!page) return;
+        const tags = ['全部'].concat(SHELF_TAGS);
+        const list = SHELF.filter(s => view.shelfTag === '全部' || s.tag === view.shelfTag);
+        page.innerHTML =
+            '<div class="eg-tabhead"><h2>书架</h2><span>' + SHELF.length + ' 架 · 你放什么它看什么</span></div>' +
+            '<div class="eg-chips">' + tags.map(t => '<button class="eg-chip' + (t === view.shelfTag ? ' on' : '') + '" data-act="shelf-tag" data-tag="' + t + '">' + t + '</button>').join('') + '</div>' +
+            '<article class="eg-card eg-in"><div class="eg-list">' + list.map(s =>
+                '<div class="eg-shelf-row" data-act="shelf-open" data-id="' + s.id + '">' +
+                    '<div class="eg-shelf-main"><div class="eg-shelf-name">' + esc(s.name) + '</div>' +
+                    '<div class="eg-shelf-desc">' + esc(s.desc) + '</div></div>' +
+                    '<span class="eg-shelf-tag">' + esc(s.tag) + '</span><span class="eg-arrow">›</span>' +
+                '</div>').join('') + '</div></article>' +
+            '<div class="eg-foot-note">点一架，看看今天有什么</div>';
+        observeCards();
+    }
+
+    // ---------------- 渲染：爱好 ----------------
+    function renderHobby() {
+        const page = $('#eg-page');
+        if (!page) return;
+        const list = hobbies();
+        page.innerHTML =
+            '<div class="eg-tabhead"><h2>爱好角</h2><span>订阅，不是搜索</span></div>' +
+            '<div class="eg-hobby-add">' +
+                '<input class="eg-input" id="eg-hobby-input" placeholder="写一个爱好，比如：手冲咖啡" maxlength="20">' +
+                '<button class="eg-btn" data-act="hobby-add">加上</button>' +
+            '</div>' +
+            (list.length ? '<div class="eg-chips">' + list.map(k =>
+                '<button class="eg-chip on" data-act="hobby-del" data-kw="' + esc(k) + '">' + esc(k) + ' ×</button>').join('') + '</div>' : '') +
+            '<article class="eg-card eg-in"><div class="eg-slot" id="eg-hobby-list">' +
+                (list.length ? '<div class="eg-loading">去看看</div>' : '<div class="eg-empty">还没有爱好。写一个，之后就来看看它今天发生了什么。<br><br>爱好设一次，不是临时搜一下。</div>') +
+            '</div></article>' +
+            '<div class="eg-foot-note">来源：Google 新闻（经只读代理）</div>';
+        observeCards();
+        if (list.length) loadHobbyInto();
+    }
+
+    async function loadHobbyInto(force) {
+        const el = $('#eg-hobby-list');
+        if (!el) return;
+        if (force) el.innerHTML = '<div class="eg-loading">去看看</div>';
+        try {
+            const news = await loadHobbyNews(force);
+            if (!news.length) { el.innerHTML = '<div class="eg-empty">这会儿没取到，等下再看</div>'; return; }
+            el.innerHTML = '<div class="eg-list">' + news.map((n, i) =>
+                n.error
+                    ? '<div class="eg-item"><div class="eg-item-main"><div class="eg-empty">' + esc(n.title) + '</div></div></div>'
+                    : '<div class="eg-item" data-act="open-news" data-i="' + i + '">' +
+                        '<div class="eg-item-main"><div class="eg-item-title">' + esc(n.title) + '</div>' +
+                        '<div class="eg-item-meta"><span>' + esc(n.kw) + '</span><span>' + esc(n.source || '') + '</span><span>' + esc(n.date) + '</span></div></div>' +
+                      '</div>').join('') + '</div>';
+            view.data.news = news;
+        } catch (e) {
+            el.innerHTML = '<div class="eg-empty">' + esc(e.message || '取不到') +
+                ' <span class="eg-mini" data-act="retry-hobby">再试</span></div>';
+        }
+    }
+
+    // ---------------- 渲染：我的 ----------------
+    function renderMe() {
+        const page = $('#eg-page');
+        if (!page) return;
+        const rows = Object.keys(SHELF_TAGS).length;
+        page.innerHTML =
+            '<div class="eg-tabhead"><h2>这间屋子</h2><span>檐廊 · engawa</span></div>' +
+            '<article class="eg-card eg-in">' +
+                '<div class="eg-poem"><div class="eg-poem-lines" style="font-size:16px;letter-spacing:0.08em">' +
+                '不用出门，不用说话，<br>外面的世界在那里。</div>' +
+                '<div class="eg-poem-from"><span class="eg-seal">廊</span><span>engawa-mcp · MIT</span></div></div>' +
+                '<div class="eg-art-actions"><button class="eg-mini" data-act="invite">让 TA 看看今天</button>' +
+                '<button class="eg-mini" data-act="refresh">全部重看</button></div>' +
+            '</article>' +
+            '<article class="eg-card eg-in">' +
+                '<div class="eg-card-head"><span class="eg-kicker">设置 · SETTINGS</span></div>' +
+                '<div class="eg-field"><label>中转地址（可选）</label>' +
+                    '<input id="eg-set-relay" placeholder="https://your.host/fetch?url=" value="' + esc(S.relay) + '">' +
+                    '<div class="eg-hint">手机上的纯前端拿不到没有跨域头的站。自己有一台小服务器时填这里，格式 <b>…?url=</b> 后接编码过的原地址；留空就走公共只读代理。</div></div>' +
+                '<div class="eg-field"><label>观测点（纬度 / 经度）</label><div class="eg-row2">' +
+                    '<input id="eg-set-lat" type="number" step="0.001" value="' + esc(S.lat) + '">' +
+                    '<input id="eg-set-lon" type="number" step="0.001" value="' + esc(S.lon) + '">' +
+                '</div><div class="eg-hint">默认福建三明。月亮升在哪，取决于你站在哪。<button class="eg-mini" data-act="geo">用当前定位</button></div></div>' +
+                '<div class="eg-field"><label>NASA API KEY</label>' +
+                    '<input id="eg-set-nasa" value="' + esc(S.nasaKey) + '">' +
+                    '<div class="eg-hint">DEMO_KEY 每天约 50 次，够用；不够去 api.nasa.gov 免费换一个。</div></div>' +
+                '<div class="eg-field"><label>论文分类</label>' +
+                    '<select id="eg-set-arxiv">' + ['cs.AI', 'cs.CL', 'cs.CV', 'cs.LG', 'math.AG', 'physics.optics', 'q-bio.NC', 'econ.GN'].map(c =>
+                        '<option value="' + c + '"' + (c === S.arxivCat ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></div>' +
+                '<div class="eg-switchrow"><span>记住读过什么（只存在本机）</span>' +
+                    '<div class="eg-switch' + (S.remember ? ' on' : '') + '" data-act="toggle-remember"></div></div>' +
+                '<div class="eg-art-actions"><button class="eg-btn" data-act="save-settings">存下</button>' +
+                    '<button class="eg-btn ghost" data-act="test-net">测一下网络</button></div>' +
+                '<div class="eg-status" id="eg-net-status"></div>' +
+            '</article>' +
+            '<div class="eg-foot-note">画：克利夫兰艺术博物馆 CC0<br>诗：今日诗词 · 史：维基百科 · 图：NASA</div>';
+        observeCards();
+    }
+
+    // ---------------- 交互 ----------------
+    async function refreshPorch() {
+        view.artOffset = 0;
+        renderPorch();
+    }
+
+    async function openReader(payload) {
+        const el = screenEl();
+        if (!el) return;
+        const box = $('#eg-reader', el);
+        $('#eg-reader-title', el).textContent = payload.source || '檐廊';
+        const body = $('#eg-reader-body', el);
+        $('#eg-reader', el).classList.add('open');
+        body.scrollTop = 0;
+        if (payload.paras) {
+            body.innerHTML = '<h1>' + esc(payload.title || '') + '</h1>' +
+                (payload.meta ? '<div class="eg-reader-meta">' + esc(payload.meta) + '</div>' : '') +
+                payload.paras.map(p => p.tag === 'h2' || p.tag === 'h3'
+                    ? '<h2 style="font-family:var(--eg-serif);font-size:17px;margin:20px 0 8px">' + esc(p.text) + '</h2>'
+                    : '<p>' + esc(p.text) + '</p>').join('');
+            view.reader = payload;
+        } else {
+            body.innerHTML = '<div class="eg-loading">正在读这一页</div>';
+            try {
+                const art = await readUrl(payload.url);
+                body.innerHTML = '<h1>' + esc(art.title || payload.title || '') + '</h1>' +
+                    '<div class="eg-reader-meta">' + esc(art.site) + (payload.meta ? ' · ' + esc(payload.meta) : '') + '</div>' +
+                    art.paras.map(p => p.tag === 'h2' || p.tag === 'h3'
+                        ? '<h2 style="font-family:var(--eg-serif);font-size:17px;margin:20px 0 8px">' + esc(p.text) + '</h2>'
+                        : '<p>' + esc(p.text) + '</p>').join('');
+                view.reader = { title: art.title, paras: art.paras, url: payload.url, source: art.site };
+            } catch (e) {
+                body.innerHTML = '<h1>' + esc(payload.title || '') + '</h1><div class="eg-empty">' + esc(e.message || '这一页读不出来') +
+                    '<br><br>有些站要登录、或者是纯 JS 渲染的，手机上没有服务端，就翻不动。</div>';
+            }
+        }
+    }
+
+    function closeReader() {
+        const el = screenEl();
+        if (el) $('#eg-reader', el).classList.remove('open');
+    }
+
+    function openSheet(html, title, sub) {
+        const el = screenEl();
+        if (!el) return;
+        $('#eg-sheet-title', el).textContent = title || '';
+        $('#eg-sheet-sub', el).textContent = sub || '';
+        $('#eg-sheet-body', el).innerHTML = html;
+        $('#eg-sheet-mask', el).classList.add('open');
+    }
+    function closeSheet() {
+        const el = screenEl();
+        if (el) $('#eg-sheet-mask', el).classList.remove('open');
+    }
+
+    async function openShelfSource(id) {
+        const src = SHELF.find(s => s.id === id);
+        if (!src) return;
+        openSheet('<div class="eg-loading">翻这一架</div>', src.name, src.desc);
+        try {
+            const list = await loadShelfSource(src);
+            $('#eg-sheet-body').innerHTML = '<div class="eg-list">' + list.map((it, i) =>
+                '<div class="eg-item" data-act="open-entry" data-i="' + i + '">' +
+                    '<div class="eg-item-main"><div class="eg-item-title">' + esc(it.title) + '</div>' +
+                    '<div class="eg-item-meta"><span>' + esc(it.date || '') + '</span></div></div>' +
+                '</div>').join('') + '</div>';
+            view.data.shelfList = list;
+        } catch (e) {
+            $('#eg-sheet-body').innerHTML = '<div class="eg-empty">' + esc(e.message || '这一架今天没打开') +
+                '<br><br>可以让它再试一次。<span class="eg-mini" data-act="retry-shelf" data-id="' + id + '">再试</span></div>';
+        }
+    }
+
+    function composeSkyLine() {
+        const s = view.data.sky;
+        if (!s) return '';
+        return '今晚是' + s.name + '，亮度 ' + Math.round(s.illum * 100) + '%，' +
+            s.term.name + '第 ' + s.term.days + ' 天；月出 ' + clock(s.moonrise) + '，日落 ' + clock(s.sunset) + '。';
+    }
+
+    async function inviteCharacter() {
+        const chat = (typeof currentChatType !== 'undefined' && currentChatType === 'private')
+            ? (typeof db !== 'undefined' ? db.characters.find(c => c.id === currentChatId) : null)
+            : (typeof db !== 'undefined' ? db.groups.find(g => g.id === currentChatId) : null);
+        if (!chat) { toast('先进入一个聊天，再叫 TA 来檐廊'); return; }
+        if (typeof isGenerating !== 'undefined' && isGenerating) { toast('TA 正在回消息，等一下'); return; }
+
+        const parts = [composeSkyLine()];
+        if (view.data.poem) parts.push('读到一句诗：「' + view.data.poem.text + '」——' + (view.data.poem.author || ''));
+        if (view.data.art) parts.push('今天的画是《' + view.data.art.t + '》');
+        if (view.data.apod) parts.push('天文图是「' + view.data.apod.title + '」');
+        if (view.data.papers && view.data.papers[0]) parts.push('今天翻到一篇论文，叫「' + view.data.papers[0].title + '」');
+        if (view.data.history && view.data.history[0]) parts.push('历史上这一天，' + view.data.history[0].year + ' 年：' + view.data.history[0].text);
+
+        const myName = (currentChatType === 'private') ? (chat.myName || '我') : ((chat.me && chat.me.nickname) || '我');
+        const text = '[' + myName + '的消息：我刚在檐廊上坐了一会儿——' + parts.join('；') + '。你要不要也来看看？]';
+        sendToChat(chat, text);
+    }
+
+    function sendToChat(chat, text) {
+        const message = {
+            id: 'msg_' + Date.now(),
+            role: 'user',
+            content: text,
+            parts: [{ type: 'text', text: text }],
+            timestamp: Date.now()
+        };
+        if (currentChatType === 'group') message.senderId = 'user_me';
+        if (!chat.history) chat.history = [];
+        chat.history.push(message);
+        try {
+            addMessageBubble(message, currentChatId, currentChatType);
+            if (typeof saveData === 'function') saveData();
+            if (typeof renderChatList === 'function') renderChatList();
+        } catch (e) { /* 不在聊天页也能存 */ }
+        toast('已经放到 TA 的门口了');
+        if (typeof switchScreen === 'function') switchScreen('chat-room-screen');
+        if (typeof getAiReply === 'function') setTimeout(() => getAiReply(currentChatId, currentChatType), 320);
+    }
+
+    function sendReaderToChat() {
+        const r = view.reader;
+        if (!r) return;
+        const chat = (typeof currentChatType !== 'undefined' && currentChatType === 'private')
+            ? (typeof db !== 'undefined' ? db.characters.find(c => c.id === currentChatId) : null)
+            : (typeof db !== 'undefined' ? db.groups.find(g => g.id === currentChatId) : null);
+        if (!chat) { toast('先进入一个聊天'); return; }
+        const body = (r.paras || []).slice(0, 6).map(p => p.text).join('\n');
+        sendToChat(chat, '[我在檐廊上读到「' + (r.title || '') + '」，' + (r.url ? '原文：' + r.url + '\n' : '') + '里面说：\n' + body.slice(0, 600) + ']');
+    }
+
+    async function testNet() {
+        const box = $('#eg-net-status');
+        if (!box) return;
+        box.innerHTML = '正在测…';
+        const checks = [
+            { name: '只读代理', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://example.com'), direct: true },
+            { name: '今日诗词', url: 'https://v1.jinrishici.com/all.json', direct: true },
+            { name: '维基历史', url: 'https://history.muffinlabs.com/date/1/1', direct: true },
+            { name: 'arXiv', url: 'http://export.arxiv.org/api/query?search_query=cat:cs.AI&max_results=1', direct: false },
+            { name: 'NASA', url: 'https://api.nasa.gov/planetary/apod?api_key=' + encodeURIComponent(S.nasaKey || 'DEMO_KEY'), direct: false }
+        ];
+        const lines = [];
+        for (const c of checks) {
+            let ok = false;
+            try {
+                const t = await getText(c.url, { timeout: 12000, directFirst: c.direct, proxy: true });
+                ok = !!t && t.length > 20;
+            } catch (e) { ok = false; }
+            lines.push('<div>' + c.name + '：<span class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? '通' : '不通') + '</span></div>');
+        }
+        box.innerHTML = lines.join('') + '<div style="margin-top:6px">不通的项在手机上会少一张卡，不会卡住整页。</div>';
+    }
+
+    function bind() {
+        const el = screenEl();
+        if (!el) return;
+
+        el.addEventListener('click', async (e) => {
+            const t = e.target.closest('[data-act]');
+            if (!t) {
+                if (e.target.id === 'eg-sheet-mask') closeSheet();
+                return;
+            }
+            const act = t.dataset.act;
+            if (act === 'invite') { inviteCharacter(); return; }
+            if (act === 'poem-next') { loadPoemInto(true); return; }
+            if (act === 'retry-poem') { loadPoemInto(true); return; }
+            if (act === 'retry-apod') { loadApodInto(true); return; }
+            if (act === 'retry-papers') { loadPapersInto(true); return; }
+            if (act === 'retry-history') { loadHistoryInto(true); return; }
+            if (act === 'retry-hobby') { loadHobbyInto(true); return; }
+            if (act === 'retry-shelf') { closeSheet(); openShelfSource(t.dataset.id); return; }
+            if (act === 'art-next') { view.artOffset = (view.artOffset + 1) % 40; loadArtInto(); return; }
+            if (act === 'art-about') {
+                const a = $('#eg-art-about');
+                if (a) a.classList.toggle('open');
+                return;
+            }
+            if (act === 'art-page') {
+                if (view.data.art && view.data.art.u) openReader({ url: view.data.art.u, title: view.data.art.t, source: '克利夫兰艺术博物馆' });
+                return;
+            }
+            if (act === 'apod-more') {
+                const p = $('#eg-apod-text');
+                if (p) p.classList.toggle('open');
+                return;
+            }
+            if (act === 'apod-page') {
+                if (view.data.apod && view.data.apod.page) openReader({ url: view.data.apod.page, title: view.data.apod.title, source: 'NASA APOD' });
+                return;
+            }
+            if (act === 'lightbox') {
+                const lb = $('#eg-lightbox', el);
+                $('#eg-lightbox-img', el).src = t.dataset.src;
+                $('#eg-lightbox-cap', el).textContent = t.dataset.cap || '';
+                lb.classList.add('open');
+                return;
+            }
+            if (act === 'shelf-tag') { view.shelfTag = t.dataset.tag; renderShelf(); return; }
+            if (act === 'shelf-open') { openShelfSource(t.dataset.id); return; }
+            if (act === 'open-entry') {
+                const it = (view.data.shelfList || [])[+t.dataset.i];
+                if (it) openReader({ url: it.link, title: it.title, meta: it.date });
+                return;
+            }
+            if (act === 'open-paper') {
+                const p = (view.data.papers || [])[+t.dataset.i];
+                if (!p) return;
+                openReader({
+                    title: p.title,
+                    meta: p.date + (p.meta ? ' · ' + p.meta : ''),
+                    paras: [{ tag: 'p', text: p.desc || '摘要还没出来。' }],
+                    url: p.link,
+                    source: 'arXiv'
+                });
+                return;
+            }
+            if (act === 'open-news') {
+                const n = (view.data.news || [])[+t.dataset.i];
+                if (n && n.link) openReader({ url: n.link, title: n.title, meta: n.date });
+                return;
+            }
+            if (act === 'hobby-add') {
+                const inp = $('#eg-hobby-input');
+                const kw = (inp.value || '').trim();
+                if (!kw) return;
+                const list = hobbies();
+                if (list.indexOf(kw) < 0) list.push(kw);
+                setHobbies(list.slice(0, 8));
+                renderHobby();
+                return;
+            }
+            if (act === 'hobby-del') {
+                setHobbies(hobbies().filter(k => k !== t.dataset.kw));
+                renderHobby();
+                return;
+            }
+            if (act === 'refresh') { refreshPorch(); return; }
+            if (act === 'reader-send') { sendReaderToChat(); return; }
+            if (act === 'save-settings') {
+                S.relay = ($('#eg-set-relay').value || '').trim();
+                S.lat = parseFloat($('#eg-set-lat').value) || DEFAULTS.lat;
+                S.lon = parseFloat($('#eg-set-lon').value) || DEFAULTS.lon;
+                S.nasaKey = ($('#eg-set-nasa').value || 'DEMO_KEY').trim();
+                S.arxivCat = $('#eg-set-arxiv').value;
+                saveSettings(S);
+                toast('存好了，下次按这个来');
+                view.tab = 'porch';
+                setTab('porch');
+                return;
+            }
+            if (act === 'toggle-remember') {
+                S.remember = !S.remember;
+                t.classList.toggle('on', S.remember);
+                saveSettings(S);
+                return;
+            }
+            if (act === 'test-net') { testNet(); return; }
+            if (act === 'geo') {
+                if (!navigator.geolocation) { toast('这台设备不给定位'); return; }
+                toast('正在问位置');
+                navigator.geolocation.getCurrentPosition(pos => {
+                    S.lat = +pos.coords.latitude.toFixed(3);
+                    S.lon = +pos.coords.longitude.toFixed(3);
+                    saveSettings(S);
+                    const la = $('#eg-set-lat'), lo = $('#eg-set-lon');
+                    if (la) la.value = S.lat;
+                    if (lo) lo.value = S.lon;
+                    toast('观测点改成你这里了');
+                }, () => toast('没拿到定位，先用默认的'), { timeout: 8000 });
+                return;
+            }
+        });
+
+        // 阅读器关闭 / 图片放大关闭 / 底栏
+        $('#eg-reader .eg-reader-back', el).addEventListener('click', closeReader);
+        $('#eg-lightbox', el).addEventListener('click', () => $('#eg-lightbox', el).classList.remove('open'));
+        $$('.eg-tab', el).forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
+
+        const back = $('.eg-back', el);
+        if (back) back.addEventListener('click', () => { if (typeof switchScreen === 'function') switchScreen('home-screen'); });
+        const more = $('#eg-more-btn', el);
+        if (more) more.addEventListener('click', () => setTab('me'));
+
+        // 图片取不到：先换只读代理再试一次，还不行就留一张说明，不留破图
+        el.addEventListener('error', (e) => {
+            const img = e.target;
+            if (!img || img.tagName !== 'IMG') return;
+            if (!img.dataset.fb) {
+                img.dataset.fb = '1';
+                const orig = img.dataset.orig || img.src;
+                img.src = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(orig);
+                return;
+            }
+            const ph = document.createElement('div');
+            ph.className = 'eg-img-missing';
+            ph.textContent = '这张图这会儿取不到（可以下拉再试）';
+            if (img.parentNode) img.parentNode.replaceChild(ph, img);
+        }, true);
+
+        // 弹层：点空白关闭
+        $('#eg-sheet-mask', el).addEventListener('click', (e) => { if (e.target.id === 'eg-sheet-mask') closeSheet(); });
+    }
+
+    function setTab(tab) {
+        view.tab = tab;
+        const el = screenEl();
+        if (!el) return;
+        $$('.eg-tab', el).forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+        if (tab === 'porch') renderPorch();
+        else if (tab === 'shelf') renderShelf();
+        else if (tab === 'hobby') renderHobby();
+        else if (tab === 'me') renderMe();
+        const scroll = $('#eg-scroll', el);
+        if (scroll) scroll.scrollTop = 0;
+    }
+
+    // ---------------- 兼容旧接口 ----------------
+    window.EngawaMCP = window.EngawaMCP || {};
+    window.EngawaMCP.openPorch = function () {
+        ensureScreen();
+        if (typeof switchScreen === 'function') switchScreen(SCREEN);
+        setTab('porch');
+    };
+    window.EngawaMCP.reload = function () { refreshPorch(); };
+    window.EngawaMCP.debugSky = function () { return skyData(); };
+    window.EngawaMCP.debugMoon = function () {
+        const now = new Date();
+        const jd = julian(now);
+        const m = moonPos(jd);
+        const sl = sunLongitude(jd);
+        const alts = [];
+        for (let h = 0; h < 24; h += 3) {
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, 0, 0);
+            alts.push(h + 'h:' + moonAltitude(d, S.lat, S.lon).toFixed(1));
+        }
+        return { moonLon: m.lon.toFixed(2), moonLat: m.lat.toFixed(2), sunLon: sl.toFixed(2), elong: norm360(m.lon - sl).toFixed(2), phase: (norm360(m.lon - sl) / 360).toFixed(3), alts: alts.join(' ') };
+    };
+    window.EngawaMCP.skyTonight = async function () { const s = skyData(); return Object.assign({ ok: true, moon_phase: s.name, moon_illumination: Math.round(s.illum * 100) + '%', moonrise: clock(s.moonrise), moonset: clock(s.moonset), sunset: clock(s.sunset) }); };
+    window.EngawaMCP.dailyPoem = async function () { const p = await loadPoem(); return { ok: true, sentence: p.text, full: p.full, author: p.author, title: p.title }; };
+    window.EngawaMCP.dailyArt = async function () { const a = artOfDay(0); return a ? { ok: true, title: a.t, artist: a.a, date: a.d, medium: a.m, image_url: a.i } : { ok: false }; };
+
+    // ---------------- 启动 ----------------
+    function boot() {
+        const el = ensureScreen();
+        if (!el) { console.warn('[檐廊] 页面骨架没找到'); return; }
+        bind();
+        if (el.classList.contains('active')) setTab('porch');
+        new MutationObserver(() => {
+            if (el.classList.contains('active')) setTab(view.tab || 'porch');
+        }).observe(el, { attributes: true, attributeFilter: ['class'] });
+        // 深链：index.html#engawa 直接落到檐廊
+        if (location.hash === '#engawa') setTimeout(() => { if (typeof switchScreen === 'function') switchScreen(SCREEN); }, 400);
+        console.log('✅ 檐廊（engawa）已就绪');
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+})();
