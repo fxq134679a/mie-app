@@ -1,0 +1,956 @@
+/* ============================================================
+   Menu 页 · 版式 C「分组卡片」(2026-12-09)
+   白底黑字 · 双人档案头 + 数据条 + 三张功能分组卡
+   ============================================================ */
+
+#more-screen {
+    background: #fff;
+}
+
+/* 顶部：左上角一行小字（次对话 · 在一起 · 认识 + 日期），右上角搜索图标 */
+#more-screen .app-header.mv-head {
+    background: #fff;
+    border-bottom: none;
+    box-shadow: none;
+    padding: 14px 22px 8px;
+    padding-top: max(14px, env(safe-area-inset-top));
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+#more-screen .mv-head-left {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    min-width: 0;
+    position: relative;
+}
+
+#more-screen .mv-dossier {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+#more-screen .mv-dst {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+}
+
+#more-screen .mv-dst b {
+    font-family: Georgia, "Songti SC", "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 13.5px;
+    line-height: 1;
+    letter-spacing: .01em;
+    color: #1d1d1d;
+}
+
+#more-screen .mv-dst i {
+    font-style: normal;
+    font-size: 8.5px;
+    letter-spacing: .06em;
+    color: #a2a2a2;
+}
+
+#more-screen .mv-sep {
+    font-size: 9px;
+    line-height: 1;
+    color: #cfcfcf;
+    transform: translateY(-1px);
+}
+
+#more-screen .mv-date {
+    font-family: -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+    font-size: 8px;
+    letter-spacing: .18em;
+    color: #b3b3b3;
+    white-space: nowrap;
+}
+
+#more-screen .mv-search-btn {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    margin: -6px -8px 0 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #2f2f2f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#more-screen .mv-search-btn svg {
+    width: 21px;
+    height: 21px;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    fill: none;
+    stroke-linecap: round;
+}
+
+#more-screen .mv-search-btn:active {
+    opacity: .45;
+}
+
+#more-screen .content.mv-content {
+    padding: 0 22px 92px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ---------- 双人档案头（头像放大两倍，中间一根手绘感的红线） ---------- */
+#more-screen .mv-couple {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    padding-top: 20px;
+    border-radius: 18px;
+    background-size: cover;
+    background-position: center;
+    transition: background-image .3s ease;
+    /* 头像为两倍大小（112px）；两人间距明显拉开，窄屏按可用宽度自动收 */
+    --mv-gap: clamp(62px, 30vw, 122px);
+    --mv-av-size: min(112px, calc((100vw - 44px - var(--mv-gap)) / 2));
+    gap: var(--mv-gap);
+}
+
+#more-screen .mv-who {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 3;
+}
+
+#more-screen .mv-av {
+    width: var(--mv-av-size, 112px);
+    height: var(--mv-av-size, 112px);
+    border-radius: 6px;
+    object-fit: cover;
+    background: #eee;
+    border: none;
+    box-shadow: none;
+    display: block;
+}
+
+/* 角色设置里给头像叠框时，img 会被包进 .avatar-frame-wrap：容器按头像尺寸走 */
+#more-screen .mv-who .avatar-frame-wrap {
+    display: block;
+    width: var(--mv-av-size, 112px);
+    height: var(--mv-av-size, 112px);
+    border-radius: 6px;
+}
+
+#more-screen .mv-who .avatar-frame-wrap > img {
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+#more-screen .mv-nm {
+    margin-top: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    color: #111;
+    max-width: 108px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+}
+
+/* 红线：手绘感的细线，从左边头像牵到右边，途中打一个小小的环结 */
+#more-screen .mv-thread {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 2;
+}
+
+#more-screen .mv-thread path {
+    fill: none;
+    stroke: #a1392c;
+    stroke-width: 1.05;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .12));
+}
+
+/* ---------- 三张分组卡片 ---------- */
+#more-screen .menu-grid.mv-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+    margin: 14px 0 0;
+    border-top: none;
+}
+
+#more-screen .mv-card {
+    border: 1px solid rgba(0, 0, 0, .075);
+    border-radius: 16px;
+    padding: 0 14px;
+    background: #fff;
+}
+
+#more-screen .mv-ch {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 10px 0 2px;
+}
+
+#more-screen .mv-ch b {
+    font-size: 8.5px;
+    font-weight: 400;
+    letter-spacing: .22em;
+    color: #a8a8a8;
+    text-transform: uppercase;
+}
+
+#more-screen .mv-ch em {
+    font-family: Georgia, "Songti SC", "Times New Roman", serif;
+    font-style: italic;
+    font-size: 9px;
+    color: #c8c8c8;
+}
+
+#more-screen .menu-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    height: 36px;
+    border-top: 1px solid rgba(0, 0, 0, .06);
+    cursor: pointer;
+    transition: opacity .15s ease;
+}
+
+#more-screen .menu-item:active {
+    transform: none;
+    opacity: .55;
+}
+
+#more-screen .menu-item::after {
+    content: "›";
+    margin-left: auto;
+    font-size: 12px;
+    line-height: 1;
+    color: #d4d4d4;
+}
+
+#more-screen .menu-icon-wrapper {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+#more-screen .menu-icon-wrapper svg {
+    width: 17px;
+    height: 17px;
+    stroke: #2f2f2f;
+    stroke-width: 1.6;
+    fill: none;
+}
+
+#more-screen .menu-item-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    color: #2f2f2f;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- 页脚（底部导航已存在，此页不重复页脚） ---------- */
+
+/* ============================================================
+   Menu 页整页背景（设置页 →「Menu 页背景」）
+   背景整张清晰，只有数据条 / 搜索框 / 功能卡片做磨砂
+   ============================================================ */
+
+#more-screen.more-has-bg {
+    position: relative;
+    background-color: transparent;
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+}
+
+#more-screen.more-has-bg .app-header {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+}
+
+#more-screen.more-has-bg .content.mv-content {
+    background: transparent;
+}
+
+/* 顶部一层很淡的白雾，保证 Menu 标题与名字在任意照片上都读得清 */
+#more-screen.more-has-bg::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 96px;
+    pointer-events: none;
+    z-index: 1;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, .24) 0%, rgba(255, 255, 255, .10) 55%, rgba(255, 255, 255, 0) 100%);
+}
+
+#more-screen.more-has-bg > .app-header,
+#more-screen.more-has-bg > .content {
+    position: relative;
+    z-index: 1;
+}
+
+/* 有背景图/视频：顶栏与名字改白字 + 暗投影，压在任何照片上都读得清 */
+#more-screen.more-has-bg .mv-nm,
+#more-screen.more-has-bg .mv-dst b {
+    color: #fff;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .45);
+}
+
+#more-screen.more-has-bg .mv-dst i,
+#more-screen.more-has-bg .mv-sep {
+    color: rgba(255, 255, 255, .82);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .5);
+}
+
+#more-screen.more-has-bg .mv-date {
+    color: rgba(255, 255, 255, .72);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .5);
+}
+
+#more-screen.more-has-bg .mv-search-btn {
+    color: #fff;
+    filter: drop-shadow(0 1px 8px rgba(0, 0, 0, .5));
+}
+
+#more-screen.more-has-bg .mv-av {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .85), 0 10px 26px rgba(20, 25, 35, .22);
+}
+
+/* 功能卡：半透明白 + 背景模糊 */
+#more-screen.more-has-bg .mv-card {
+    background: rgba(255, 255, 255, .5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+    border-color: rgba(255, 255, 255, .6);
+    box-shadow: 0 8px 24px rgba(20, 25, 35, .10), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+
+#more-screen.more-has-bg .menu-item {
+    border-top-color: rgba(0, 0, 0, .05);
+}
+#more-screen.more-has-bg .mv-ch b {
+    color: rgba(0, 0, 0, .52);
+}
+
+#more-screen.more-has-bg .mv-ch em {
+    color: rgba(0, 0, 0, .32);
+}
+
+/* ---------- 视频背景（整页 cover + 静音循环） ---------- */
+#more-screen .mv-bg-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    z-index: 0;
+    display: none;
+    pointer-events: none;
+    background: #000;
+}
+
+#more-screen.more-has-video {
+    background-color: #000;
+}
+
+#more-screen.more-has-video .mv-bg-video {
+    display: block;
+}
+
+#more-screen.more-has-video .content.mv-content,
+#more-screen.more-has-video .app-header {
+    background: transparent !important;
+}
+
+/* ---------- 设置页：Menu 背景预览 ---------- */
+.mmb-preview {
+    position: relative;
+    height: 200px;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #f4f2ef;
+    border: 1px solid rgba(0, 0, 0, .06);
+}
+
+.mmb-preview.mmb-has-bg {
+    background-size: cover;
+    background-position: center 62%;
+}
+
+.mmb-preview-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    display: none;
+    z-index: 0;
+}
+
+.mmb-preview.mmb-has-video .mmb-preview-video {
+    display: block;
+}
+
+.mmb-who {
+    position: absolute;
+    left: 50%;
+    top: 16px;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 16px;
+}
+
+.mmb-who span {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, .78);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .8), 0 4px 10px rgba(0, 0, 0, .10);
+}
+
+.mmb-card {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .42);
+    border: 1px solid rgba(255, 255, 255, .55);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 12px rgba(20, 25, 35, .08);
+}
+
+.mmb-c1 { top: 62px; }
+.mmb-c2 { top: 108px; }
+.mmb-c3 { top: 154px; }
+
+.mmb-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #999;
+}
+
+/* ---------- 设置页：日夜外观切换 ---------- */
+.mmb-adjust {
+    display: block;
+    margin: 12px auto 0;
+    padding: 4px 2px;
+    background: none;
+    border: none;
+    font-size: 12px;
+    color: #8a8a8a;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: rgba(0, 0, 0, .18);
+    cursor: pointer;
+}
+
+.mmb-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: #faf8f5;
+    border: 1px solid rgba(0, 0, 0, .05);
+}
+
+.mmb-row-label {
+    font-size: 13px;
+    color: #2f2f2f;
+}
+
+.mmb-seg {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, .055);
+}
+
+.mmb-seg button {
+    min-width: 52px;
+    height: 26px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    font-size: 12.5px;
+    color: #8a8a8a;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+
+.mmb-seg button.on {
+    background: #fff;
+    color: #111;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
+}
+
+/* ---------- 设置页：视频方向编辑 ---------- */
+.mmb-editor {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(12, 13, 16, .42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease;
+}
+
+.mmb-editor.open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.mmb-editor__sheet {
+    width: 100%;
+    max-width: 480px;
+    max-height: 94vh;
+    padding: 0 18px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    background: #fff;
+    box-shadow: 0 -18px 48px rgba(10, 12, 16, .28);
+    transform: translateY(110%);
+    transition: transform .28s cubic-bezier(.22, .8, .28, 1);
+    box-sizing: border-box;
+}
+
+.mmb-editor.open .mmb-editor__sheet {
+    transform: translateY(0);
+}
+
+.mmb-editor__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+}
+
+.mmb-editor__title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #111;
+}
+
+.mmb-editor__btn {
+    padding: 6px 2px;
+    background: none;
+    border: none;
+    font-size: 13px;
+    color: #9a9a9a;
+    cursor: pointer;
+}
+
+.mmb-editor__btn.is-done {
+    color: #111;
+    font-weight: 600;
+}
+
+.mmb-stage {
+    position: relative;
+    height: min(46vh, 420px);
+    margin: 0 auto;
+    aspect-ratio: 390 / 844;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #0b0c0e;
+    box-shadow: 0 10px 30px rgba(16, 18, 22, .22);
+}
+
+.mmb-stage video {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background: #000;
+}
+
+.mmb-stage-tag {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    z-index: 2;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .52);
+    color: rgba(255, 255, 255, .92);
+    font-size: 10px;
+    letter-spacing: .04em;
+    white-space: nowrap;
+}
+
+.mmb-editor__hint {
+    margin: 12px 0 0;
+    text-align: center;
+    font-family: Georgia, "Songti SC", serif;
+    font-style: italic;
+    font-size: 12.5px;
+    color: #7d7d7d;
+}
+
+.mmb-editor__tools {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.mmb-tool {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 42px;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 0, 0, .06);
+    background: #f6f4f1;
+    font-size: 12.5px;
+    color: #2f2f2f;
+    cursor: pointer;
+}
+
+.mmb-tool:active {
+    background: #efece7;
+}
+
+.mmb-tool span {
+    font-size: 15px;
+    line-height: 1;
+}
+
+.mmb-editor__tip {
+    margin: 10px 0 4px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #a5a5a5;
+}
+
+/* 裁剪框 */
+.mmb-crop {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 3;
+    transform: translate(-50%, -50%);
+    touch-action: none;
+    cursor: move;
+}
+
+.mmb-crop-rect {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1.5px solid rgba(255, 255, 255, .96);
+    box-shadow: 0 0 0 600px rgba(0, 0, 0, .42), 0 0 0 1px rgba(0, 0, 0, .25) inset;
+    background-image:
+        linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255, 255, 255, .38) 33.33%, transparent calc(33.33% + .5px)),
+        linear-gradient(to right, transparent calc(66.66% - .5px), rgba(255, 255, 255, .38) 66.66%, transparent calc(66.66% + .5px)),
+        linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255, 255, 255, .38) 33.33%, transparent calc(33.33% + .5px)),
+        linear-gradient(to bottom, transparent calc(66.66% - .5px), rgba(255, 255, 255, .38) 66.66%, transparent calc(66.66% + .5px));
+}
+
+.mmb-crop-h {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    z-index: 4;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45));
+}
+
+.mmb-crop-h[data-h="nw"] {
+    left: -10px; top: -10px;
+    border-left: 3px solid #fff; border-top: 3px solid #fff;
+    border-radius: 4px 0 0 0; cursor: nwse-resize;
+}
+
+.mmb-crop-h[data-h="ne"] {
+    right: -10px; top: -10px;
+    border-right: 3px solid #fff; border-top: 3px solid #fff;
+    border-radius: 0 4px 0 0; cursor: nesw-resize;
+}
+
+.mmb-crop-h[data-h="sw"] {
+    left: -10px; bottom: -10px;
+    border-left: 3px solid #fff; border-bottom: 3px solid #fff;
+    border-radius: 0 0 0 4px; cursor: nesw-resize;
+}
+
+.mmb-crop-h[data-h="se"] {
+    right: -10px; bottom: -10px;
+    border-right: 3px solid #fff; border-bottom: 3px solid #fff;
+    border-radius: 0 0 4px 0; cursor: nwse-resize;
+}
+
+.mmb-stage-size {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 4;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .52);
+    color: rgba(255, 255, 255, .92);
+    font-size: 10px;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* 裁剪比例快捷 */
+.mmb-editor__ratios {
+    display: flex;
+    gap: 7px;
+    margin-top: 9px;
+}
+
+.mmb-chip {
+    flex: 1;
+    height: 32px;
+    padding: 0 4px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, .08);
+    background: #fff;
+    color: #8b8b8b;
+    font-size: 11.5px;
+    letter-spacing: .01em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mmb-chip.on {
+    background: #111;
+    border-color: #111;
+    color: #fff;
+}
+
+.mmb-busy {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(255, 255, 255, .94);
+    z-index: 3;
+}
+
+.mmb-busy.open {
+    display: flex;
+}
+
+.mmb-busy p {
+    margin: 0;
+    font-size: 12.5px;
+    color: #6f6f6f;
+}
+
+.mmb-spin {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 0, 0, .14);
+    border-top-color: #111;
+    animation: mmb-spin .9s linear infinite;
+}
+
+@keyframes mmb-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ============================================================
+   Menu 夜间外观（设置页「Menu 日夜外观」）
+   只影响 Menu 页；底栏仅当停留在 Menu 时才转深色
+   ============================================================ */
+
+#more-screen.more-night {
+    background:
+        radial-gradient(126% 78% at 50% 0%, #262a32 0%, #15181d 46%, #0a0b0e 100%);
+}
+
+#more-screen.more-night.more-has-bg,
+#more-screen.more-night.more-has-video {
+    background-color: transparent;
+}
+
+#more-screen.more-night .app-header {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+#more-screen.more-night .content.mv-content {
+    background: transparent !important;
+}
+
+#more-screen.more-night .mv-dst b {
+    color: #f6f4f0;
+}
+
+#more-screen.more-night .mv-dst i {
+    color: rgba(255, 255, 255, .46);
+}
+
+#more-screen.more-night .mv-sep {
+    color: rgba(255, 255, 255, .22);
+}
+
+#more-screen.more-night .mv-date {
+    color: rgba(255, 255, 255, .48);
+    text-shadow: none;
+}
+
+#more-screen.more-night .mv-nm {
+    color: #f3f1ec;
+}
+
+#more-screen.more-night .mv-search-btn {
+    color: #f2efe9;
+}
+
+#more-screen.more-night .mv-av {
+    background: #24272d;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .18), 0 10px 26px rgba(0, 0, 0, .45);
+}
+
+#more-screen.more-night .mv-thread path {
+    stroke: #d0584b;
+    filter: drop-shadow(0 0 4px rgba(208, 88, 75, .35));
+}
+
+/* 有照片/视频背景时：颜色略提亮 + 一圈极淡白晕，暗底照片上也看得见，但仍是「一根线」 */
+#more-screen.more-has-bg .mv-thread path {
+    stroke: #bb4936;
+    filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .75));
+}
+
+/* 深色磨砂：功能卡 */
+#more-screen.more-night .mv-card {
+    background: rgba(16, 18, 23, .66);
+    border: 1px solid rgba(255, 255, 255, .10);
+    -webkit-backdrop-filter: blur(20px) saturate(1.05);
+    backdrop-filter: blur(20px) saturate(1.05);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+#more-screen.more-night .mv-ch b {
+    color: rgba(255, 255, 255, .56);
+}
+
+#more-screen.more-night .mv-ch em {
+    color: rgba(255, 255, 255, .34);
+}
+
+#more-screen.more-night .menu-item {
+    border-top-color: rgba(255, 255, 255, .075);
+}
+
+#more-screen.more-night .menu-item-label {
+    color: #ece9e3;
+}
+
+#more-screen.more-night .menu-icon-wrapper svg {
+    stroke: #e6e2db;
+}
+
+#more-screen.more-night .menu-item::after {
+    color: rgba(255, 255, 255, .38);
+}
+
+/* 夜间 + 背景：顶部改为暗雾，文字加暗投影 */
+#more-screen.more-night.more-has-bg::before,
+#more-screen.more-night.more-has-video::before {
+    background: linear-gradient(to bottom, rgba(8, 10, 13, .5) 0%, rgba(8, 10, 13, .24) 55%, rgba(8, 10, 13, 0) 100%);
+}
+
+#more-screen.more-night.more-has-bg .mv-nm,
+#more-screen.more-night.more-has-bg .mv-dst b,
+#more-screen.more-night.more-has-bg .mv-dst i,
+#more-screen.more-night.more-has-video .mv-nm,
+#more-screen.more-night.more-has-video .mv-dst b,
+#more-screen.more-night.more-has-video .mv-dst i {
+    text-shadow: 0 1px 14px rgba(0, 0, 0, .72), 0 0 4px rgba(0, 0, 0, .5);
+}
+
+#more-screen.more-night.more-has-bg .mv-search-btn,
+#more-screen.more-night.more-has-video .mv-search-btn {
+    filter: drop-shadow(0 1px 12px rgba(0, 0, 0, .75));
+}
+
+#more-screen.more-night.more-has-bg .mv-av,
+#more-screen.more-night.more-has-video .mv-av {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .28), 0 10px 26px rgba(0, 0, 0, .5);
+}
+
+/* 底栏：仅在 Menu 页停留时转深色 */
+#global-bottom-nav.mv-night {
+    background-image: linear-gradient(160deg, rgba(36, 40, 47, .88), rgba(15, 17, 21, .74)) !important;
+    background-color: rgba(15, 17, 21, .72) !important;
+    border-color: rgba(255, 255, 255, .14) !important;
+    box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, .16),
+        0 12px 32px -12px rgba(0, 0, 0, .72) !important;
+    --nav-icon-color: #fff;
+}
+
+#global-bottom-nav.mv-night .nav-item {
+    color: rgba(255, 255, 255, .72);
+}
+
+#global-bottom-nav.mv-night .nav-item.active {
+    color: #fff;
+}
+
