@@ -1130,7 +1130,7 @@ document.addEventListener('DOMContentLoaded', () => {
         color: #fff;
         padding: 8px 16px;
         border-radius: 20px;
-        font-size: 12px;
+        font-size: calc(12px * var(--app-font-scale, 1));
         z-index: 1000;
         display: none;
         pointer-events: none;

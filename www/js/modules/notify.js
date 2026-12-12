@@ -251,7 +251,7 @@
             + '</div>'
             + '<div class="kkt-item" style="padding-top:0;">'
             + '<div class="kkt-item-content" style="flex:1;">'
-            + '<input type="text" id="mie-notify-bark" placeholder="https://api.day.app/你的Key（或只填Key）" style="width:100%;border:1px solid #eee;border-radius:10px;padding:9px 12px;font-size:13px;">'
+            + '<input type="text" id="mie-notify-bark" placeholder="https://api.day.app/你的Key（或只填Key）" style="width:100%;border:1px solid #eee;border-radius:10px;padding:9px 12px;font-size:calc(13px * var(--app-font-scale, 1));">'
             + '</div>'
             + '</div>';
         container.appendChild(group);

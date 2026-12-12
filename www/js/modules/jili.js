@@ -2259,14 +2259,14 @@
     var cover = feedCoverStyle(p, feedGradientForPost(p));
     return '<div style="display:flex;align-items:center;gap:10px;width:238px;padding:10px;box-sizing:border-box;background:#fff;border-radius:8px;color:#181818;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif">' +
       '<div style="flex:1;min-width:0">' +
-        '<div style="font-size:14px;line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(p.title) + "</div>" +
-        '<div style="display:flex;align-items:center;gap:4px;margin-top:8px;font-size:12px;color:#8a8a8a;white-space:nowrap;overflow:hidden">' +
-          '<span style="display:inline-grid;place-items:center;width:14px;height:14px;border-radius:3px;background:#00aeec;color:#fff;font-size:9px">▶</span>' +
+        '<div style="font-size:calc(14px * var(--app-font-scale, 1));line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(p.title) + "</div>" +
+        '<div style="display:flex;align-items:center;gap:4px;margin-top:8px;font-size:calc(12px * var(--app-font-scale, 1));color:#8a8a8a;white-space:nowrap;overflow:hidden">' +
+          '<span style="display:inline-grid;place-items:center;width:14px;height:14px;border-radius:3px;background:#00aeec;color:#fff;font-size:calc(9px * var(--app-font-scale, 1))">▶</span>' +
           '<span style="overflow:hidden;text-overflow:ellipsis">叽哩叽哩 · ' + esc(by ? by.name : "UP 主") + "</span></div>" +
       "</div>" +
       '<div style="position:relative;width:64px;height:64px;flex:none;border-radius:6px;overflow:hidden;display:grid;place-items:center;' + cover + '">' +
-        (ct ? '<b style="max-width:100%;padding:0 4px;box-sizing:border-box;text-align:center;font-size:12px;line-height:1.2;color:#fff;text-shadow:0 1px 3px #000">' + ct + "</b>" : "") +
-        '<i style="position:absolute;left:4px;bottom:3px;font-style:normal;font-size:10px;color:#fff;text-shadow:0 1px 2px #000">' + fmtD(p.durationSec || 0) + "</i>" +
+        (ct ? '<b style="max-width:100%;padding:0 4px;box-sizing:border-box;text-align:center;font-size:calc(12px * var(--app-font-scale, 1));line-height:1.2;color:#fff;text-shadow:0 1px 3px #000">' + ct + "</b>" : "") +
+        '<i style="position:absolute;left:4px;bottom:3px;font-style:normal;font-size:calc(10px * var(--app-font-scale, 1));color:#fff;text-shadow:0 1px 2px #000">' + fmtD(p.durationSec || 0) + "</i>" +
       "</div></div>";
   }
 
@@ -3658,7 +3658,7 @@
     var blocks = String(s.dmBlock || "").split(/[,，、\s]+/).filter(Boolean);
     var myColor = s.dmMyColor || "#ffffff";
     var myMode = s.dmMyMode || "scroll";
-    return '<div class="jili-dmset-head" style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px 10px"><b style="font-size:16px">播放设置</b><button class="jl-iconbtn" data-jili-action="dmSetClose">✕</button></div>' +
+    return '<div class="jili-dmset-head" style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px 10px"><b style="font-size:calc(16px * var(--app-font-scale, 1))">播放设置</b><button class="jl-iconbtn" data-jili-action="dmSetClose">✕</button></div>' +
       '<div class="jl-field"><label>播放速度</label><div class="jl-chips">' + [0.75, 1, 1.25, 1.5, 2].map(function (r) {
         return '<button data-jili-action="rateSet" data-id="' + r + '" class="' + (player && player.rate === r ? "on" : "") + '">' + (r === 1 ? "正常" : r + "x") + "</button>";
       }).join("") + "</div></div>" +
@@ -5342,7 +5342,7 @@
             '<span class="e">⚓</span><b>' + GUARD_NAME[gd.id] + '</b><span class="p">' + fmtN(gd.price) + '</span>' +
             '<span class="fxtag">/ 月</span></button>';
         }).join("") + '</div>' +
-        '<div class="jlv-gfoot"><button class="rc" data-jili-action="rechargeOpen">充值</button><span class="bal">叽币 ' + fmtN(st.jibi || 0) + '</span><span class="jl-one" style="opacity:.7;font-size:12px">上舰有效期 30 天</span></div>';
+        '<div class="jlv-gfoot"><button class="rc" data-jili-action="rechargeOpen">充值</button><span class="bal">叽币 ' + fmtN(st.jibi || 0) + '</span><span class="jl-one" style="opacity:.7;font-size:calc(12px * var(--app-font-scale, 1))">上舰有效期 30 天</span></div>';
     } else {
       body = '<div class="jlv-ghint">醒目留言会置顶在弹幕最上方，主播一定会看到。</div>' +
         '<div class="jl-chips">' + SC_TIERS.map(function (t) {
@@ -5535,7 +5535,7 @@
           (pool.length ? pool.slice(0, 6).map(function (c) {
             return '<button class="' + (h.opp && h.opp.id === c.id ? "on" : "") + '" data-jili-action="hostPkOpp" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>';
           }).join("") : '<span style="opacity:.6">没有其他主播</span>') +
-        '</div><div style="margin-top:6px;opacity:.7;font-size:12px">当前：' + esc(oppName) + '</div></div>' +
+        '</div><div style="margin-top:6px;opacity:.7;font-size:calc(12px * var(--app-font-scale, 1))">当前：' + esc(oppName) + '</div></div>' +
         '<div class="jl-field"><span>时长（秒）</span>' + chips([120, 300, 600], h.pkSec, "hostPkSec") + '</div>' +
         '<button class="jl-btn" data-jili-action="hostPkStart">开始 PK</button>';
     }

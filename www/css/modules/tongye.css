@@ -70,7 +70,7 @@
 }
 
 .ty-char-name {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #5a4a38;
     max-width: 90px;
     overflow: hidden;
@@ -143,7 +143,7 @@
 
 .ty-empty-title {
     font-family: 'Noto Serif SC', 'Songti SC', serif;
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #3a3831;
     letter-spacing: 0.04em;
@@ -151,7 +151,7 @@
 
 .ty-empty-sub {
     margin-top: 8px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #9a927e;
     letter-spacing: 0.02em;
 }
@@ -163,7 +163,7 @@
     border-radius: 999px;
     background: #3a3831;
     color: #f6f2e8;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     letter-spacing: 0.08em;
     cursor: pointer;
     box-shadow: 0 6px 16px rgba(40, 36, 26, 0.28);

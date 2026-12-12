@@ -99,7 +99,7 @@
         .mp-statusbar{position:absolute;top:0;left:0;right:0;height:34px;z-index:60;
             display:flex;align-items:center;justify-content:space-between;
             padding:0 16px;pointer-events:none;}
-        .mp-sb-time{font-size:13px;font-weight:700;color:#111;letter-spacing:.2px;margin-left:28px;}
+        .mp-sb-time{font-size:calc(13px * var(--app-font-scale, 1));font-weight:700;color:#111;letter-spacing:.2px;margin-left:28px;}
         .mp-island{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:74px;height:21px;
             border-radius:11px;background:#000;display:flex;align-items:center;justify-content:flex-end;
             padding-right:7px;box-sizing:border-box;}
@@ -120,7 +120,7 @@
         .mp-style-row{display:flex;gap:10px;padding:10px 15px;}
         .mp-style-phone{display:flex;align-items:center;justify-content:center;height:48px;}
         .mp-style-btn{flex:1;border:2px solid #e5e5ea;border-radius:14px;background:#fff;padding:10px 4px 7px;
-            display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;font-size:11px;color:#666;}
+            display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;font-size:calc(11px * var(--app-font-scale, 1));color:#666;}
         .mp-style-btn .mie-peek-phone{--pp-h:40px;}
         .mp-style-btn.on{border-color:#3478f6;background:#eef4ff;color:#3478f6;}
         `;

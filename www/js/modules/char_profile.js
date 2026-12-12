@@ -130,14 +130,14 @@
         card.style.cssText = 'width:280px;max-width:82vw;background:#fff;border-radius:16px;overflow:hidden;text-align:center;font-family:-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.25);';
         card.innerHTML =
             '<div style="padding:20px 18px 6px;">'
-            + '<div id="cp-gen-title" style="font-size:16px;font-weight:600;color:#111;">生成角色档案？</div>'
-            + '<div style="margin-top:8px;font-size:13px;color:#666;line-height:1.5;">'
+            + '<div id="cp-gen-title" style="font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">生成角色档案？</div>'
+            + '<div style="margin-top:8px;font-size:calc(13px * var(--app-font-scale, 1));color:#666;line-height:1.5;">'
             + '将根据「' + (char.realName || '该角色') + '」的人设用 AI 生成一份仅供自己查看的角色档案。'
             + '</div>'
             + '</div>'
             + '<div style="display:flex;border-top:0.5px solid #d9d9de;margin-top:14px;">'
-            + '<button type="button" id="cp-gen-cancel" style="flex:1;padding:13px 0;background:#fff;border:none;border-right:0.5px solid #d9d9de;font-size:15px;color:#007aff;">取消</button>'
-            + '<button type="button" id="cp-gen-ok" style="flex:1;padding:13px 0;background:#fff;border:none;font-size:15px;color:#007aff;font-weight:600;">生成</button>'
+            + '<button type="button" id="cp-gen-cancel" style="flex:1;padding:13px 0;background:#fff;border:none;border-right:0.5px solid #d9d9de;font-size:calc(15px * var(--app-font-scale, 1));color:#007aff;">取消</button>'
+            + '<button type="button" id="cp-gen-ok" style="flex:1;padding:13px 0;background:#fff;border:none;font-size:calc(15px * var(--app-font-scale, 1));color:#007aff;font-weight:600;">生成</button>'
             + '</div>';
         overlay.appendChild(card);
         document.body.appendChild(overlay);
@@ -201,9 +201,9 @@
 
     function editorField(label, id, val, rows) {
         return '<div style="margin-top:10px;">'
-            + '<div style="font-size:12px;color:#666;margin-bottom:4px;">' + esc(label) + '</div>'
+            + '<div style="font-size:calc(12px * var(--app-font-scale, 1));color:#666;margin-bottom:4px;">' + esc(label) + '</div>'
             + '<textarea id="' + id + '" rows="' + (rows || 2) + '" placeholder="留空则显示占位提示"'
-            + ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #dcdce0;border-radius:8px;font-size:14px;line-height:1.5;color:#111;background:#f7f7f9;resize:none;-webkit-appearance:none;">'
+            + ' style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #dcdce0;border-radius:8px;font-size:calc(14px * var(--app-font-scale, 1));line-height:1.5;color:#111;background:#f7f7f9;resize:none;-webkit-appearance:none;">'
             + esc(val || '') + '</textarea></div>';
     }
 
@@ -223,8 +223,8 @@
 
         overlay.innerHTML =
             '<div style="width:340px;max-width:92vw;max-height:86vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;font-family:-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.25);">'
-            + '<div style="padding:16px 18px 2px;font-size:16px;font-weight:600;color:#111;">编辑角色档案</div>'
-            + '<div style="padding:2px 18px 0;font-size:12px;color:#999;">修改「' + esc(char.realName || char.remarkName || '该角色') + '」的档案内容，保存后立即生效</div>'
+            + '<div style="padding:16px 18px 2px;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">编辑角色档案</div>'
+            + '<div style="padding:2px 18px 0;font-size:calc(12px * var(--app-font-scale, 1));color:#999;">修改「' + esc(char.realName || char.remarkName || '该角色') + '」的档案内容，保存后立即生效</div>'
             + '<div style="flex:1;overflow-y:auto;padding:6px 18px 10px;">'
             + editorField('性格', 'cp-edit-personality', p.personality)
             + editorField('喜好', 'cp-edit-likes', p.likes)
@@ -232,8 +232,8 @@
             + editorField('人设背景', 'cp-edit-background', p.background, 4)
             + '</div>'
             + '<div style="display:flex;border-top:0.5px solid #d9d9de;">'
-            + '<button type="button" id="cp-edit-cancel" style="flex:1;padding:13px 0;background:#fff;border:none;border-right:0.5px solid #d9d9de;font-size:15px;color:#007aff;">取消</button>'
-            + '<button type="button" id="cp-edit-save" style="flex:1;padding:13px 0;background:#fff;border:none;font-size:15px;color:#007aff;font-weight:600;">保存</button>'
+            + '<button type="button" id="cp-edit-cancel" style="flex:1;padding:13px 0;background:#fff;border:none;border-right:0.5px solid #d9d9de;font-size:calc(15px * var(--app-font-scale, 1));color:#007aff;">取消</button>'
+            + '<button type="button" id="cp-edit-save" style="flex:1;padding:13px 0;background:#fff;border:none;font-size:calc(15px * var(--app-font-scale, 1));color:#007aff;font-weight:600;">保存</button>'
             + '</div>'
             + '</div>';
         document.body.appendChild(overlay);

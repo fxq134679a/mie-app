@@ -1297,7 +1297,7 @@ window.showForwardedChatModal = function(chatContent, charName) {
             
             html += `
                 <div style="display: flex; flex-direction: column; align-items: ${isSelf ? 'flex-end' : 'flex-start'}; margin-bottom: 12px;">
-                    <span style="font-size: 12px; color: #888; margin-bottom: 4px; margin-${isSelf ? 'right' : 'left'}: 4px;">${name}</span>
+                    <span style="font-size: calc(12px * var(--app-font-scale, 1)); color: #888; margin-bottom: 4px; margin-${isSelf ? 'right' : 'left'}: 4px;">${name}</span>
                     <div style="background: ${isSelf ? 'var(--primary-color)' : '#fff'}; color: ${isSelf ? '#fff' : '#333'}; padding: 8px 12px; border-radius: 12px; border-${isSelf ? 'top-right' : 'top-left'}-radius: 4px; max-width: 85%; word-wrap: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
                         ${DOMPurify.sanitize(text)}
                     </div>
@@ -1305,7 +1305,7 @@ window.showForwardedChatModal = function(chatContent, charName) {
             `;
         } else {
             // 如果没有匹配到名字，作为系统提示或居中显示
-            html += `<div style="text-align: center; font-size: 12px; color: #aaa; margin: 8px 0;">${DOMPurify.sanitize(line)}</div>`;
+            html += `<div style="text-align: center; font-size: calc(12px * var(--app-font-scale, 1)); color: #aaa; margin: 8px 0;">${DOMPurify.sanitize(line)}</div>`;
         }
     });
     

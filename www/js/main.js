@@ -334,14 +334,14 @@ function showGlobalRescuePanel() {
             <div style="width: 60px; height: 60px; background: #ffebee; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px;">
                 <svg style="width: 32px; height: 32px; color: #d32f2f;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
             </div>
-            <h3 style="margin: 0 0 10px; color: #333; font-size: 18px;">全局样式救援</h3>
-            <p style="margin: 0 0 20px; color: #666; font-size: 14px; line-height: 1.5;">
+            <h3 style="margin: 0 0 10px; color: #333; font-size: calc(18px * var(--app-font-scale, 1));">全局样式救援</h3>
+            <p style="margin: 0 0 20px; color: #666; font-size: calc(14px * var(--app-font-scale, 1)); line-height: 1.5;">
                 检测到您快速点击了五次屏幕。<br>
                 如果因为错误的全局 CSS 导致界面错乱，您可以在这里一键清空。
             </p>
             <div style="display: flex; flex-direction: column; gap: 10px;">
-                <button id="rescue-clear-btn" style="background: #d32f2f; color: #fff; border: none; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;">清空全局 CSS</button>
-                <button id="rescue-cancel-btn" style="background: #f5f5f5; color: #666; border: none; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;">取消</button>
+                <button id="rescue-clear-btn" style="background: #d32f2f; color: #fff; border: none; padding: 12px; border-radius: 10px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer;">清空全局 CSS</button>
+                <button id="rescue-cancel-btn" style="background: #f5f5f5; color: #666; border: none; padding: 12px; border-radius: 10px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer;">取消</button>
             </div>
         </div>
     `;

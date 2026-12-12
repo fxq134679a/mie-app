@@ -3,6 +3,10 @@
 const CAMERA_ON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-camera-video" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M0 5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 1.983 1.738l3.11-1.382A1 1 0 0 1 16 4.269v7.462a1 1 0 0 1-1.406.913l-3.111-1.382A2 2 0 0 1 9.5 13H2a2 2 0 0 1-2-2V5zm11.5 5.175 3.5 1.556V4.269l-3.5 1.556v4.35zM2 4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H2z"/></svg>`;
 const CAMERA_OFF_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-camera-video-off" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M10.961 12.365a1.99 1.99 0 0 0 .522-1.103l3.11 1.382A1 1 0 0 0 16 11.731V4.269a1 1 0 0 0-1.406-.913l-3.111 1.382A2 2 0 0 0 9.5 3H4.272l.714 1H9.5a1 1 0 0 1 1 1v6a1 1 0 0 1-.144.518l.605.847zM1.428 4.18A.999.999 0 0 0 1 5v6a1 1 0 0 0 1 1h5.014l.714 1H2a2 2 0 0 1-2-2V5c0-.675.334-1.272.847-1.634l.58.814zM15 11.73l-3.5-1.555v-4.35L15 4.269v7.462zm-4.407 3.56-10-14 .814-.58 10 14-.814.58z"/></svg>`;
 
+/* 视频通话先下线：入口已移除，这里再兜一层，防止历史记录/角色来电把界面拉起来。
+   要做回来时把这里改成 true，并把 showCallTypeModal 里的视频按钮加回去。 */
+const VIDEO_CALL_ENABLED = false;
+
 const VideoCallModule = {
     state: {
         isCallActive: false,
@@ -509,14 +513,12 @@ const VideoCallModule = {
             return;
         }
         
-        // 动态构建极简菜单
+        // 动态构建极简菜单（视频通话已下线，只留语音通话/通话记录）
         const modal = document.getElementById('vc-type-modal');
         const sheet = modal.querySelector('.vc-type-sheet');
         
-        // 重写内容为极简风格
         sheet.innerHTML = `
             <div class="vc-type-group">
-                <button class="vc-type-btn" id="vc-start-video-btn-new">视频通话</button>
                 <button class="vc-type-btn" id="vc-start-voice-btn-new">语音通话</button>
                 <button class="vc-type-btn" id="vc-history-btn-new">通话记录</button>
             </div>
@@ -524,7 +526,6 @@ const VideoCallModule = {
         `;
         
         // 重新绑定事件
-        document.getElementById('vc-start-video-btn-new').addEventListener('click', () => this.startCall('video'));
         document.getElementById('vc-start-voice-btn-new').addEventListener('click', () => this.startCall('voice'));
         document.getElementById('vc-history-btn-new').addEventListener('click', () => {
             this.hideCallTypeModal();
@@ -638,6 +639,11 @@ const VideoCallModule = {
     },
 
     startCall: async function(type, isIncoming = false, chatObject = null) {
+        if (type === 'video' && !VIDEO_CALL_ENABLED) {
+            showToast('视频通话还没开放，先用语音通话吧');
+            this.hideCallTypeModal();
+            return;
+        }
         this.hideCallTypeModal();
         this.state.callType = type;
         this.state.isCallActive = true;
@@ -1871,6 +1877,8 @@ const VideoCallModule = {
             const startTimeDate = new Date(this.state.startTime);
             const dateStr = `${startTimeDate.getFullYear()}/${startTimeDate.getMonth()+1}/${startTimeDate.getDate()} ${startTimeDate.getHours().toString().padStart(2,'0')}:${startTimeDate.getMinutes().toString().padStart(2,'0')}`;
             const durationStr = this.formatDuration(this.state.seconds);
+            // 记录标题跟着通话类型走（视频已下线，现在基本都是语音通话）
+            const callRecordLabel = this.state.callType === 'video' ? '视频通话' : '语音通话';
 
             const callRecord = {
                 id: this.state.callRecordId || (Date.now().toString() + Math.random().toString(36).substr(2, 5)),
@@ -1923,7 +1931,7 @@ const VideoCallModule = {
             const summaryMsg = {
                 id: `msg_${Date.now()}_${Math.random()}`,
                 role: 'assistant',
-                content: `[视频通话记录：${dateStr}；${durationStr}；]`,
+                content: `[${callRecordLabel}记录：${dateStr}；${durationStr}；]`,
                 timestamp: Date.now(),
                 callRecordId: callRecord.id
             };
@@ -1940,7 +1948,7 @@ const VideoCallModule = {
                 generateCallSummary(this.state.currentChat, this.state.currentCallContext).then(async (summary) => {
                     if (summary) {
                         callRecord.summary = summary;
-                        summaryMsg.content = `[视频通话记录：${dateStr}；${durationStr}；${summary}]`;
+                        summaryMsg.content = `[${callRecordLabel}记录：${dateStr}；${durationStr}；${summary}]`;
 
                         await saveData();
 
@@ -2043,7 +2051,7 @@ const VideoCallModule = {
                         <div class="vc-detail-summary" id="vc-summary-container-${record.id}">
                             <div class="vc-summary-label">通话总结</div>
                             <div class="vc-summary-empty-action">
-                                <button class="vc-type-btn small" id="${generateBtnId}" style="margin: 0; width: auto; padding: 4px 12px; font-size: 12px;">生成总结</button>
+                                <button class="vc-type-btn small" id="${generateBtnId}" style="margin: 0; width: auto; padding: 4px 12px; font-size: calc(12px * var(--app-font-scale, 1));">生成总结</button>
                             </div>
                         </div>
                     `;
@@ -2074,7 +2082,8 @@ const VideoCallModule = {
                                                 const date = new Date(record.startTime);
                                                 const dateStr = `${date.getFullYear()}/${date.getMonth()+1}/${date.getDate()} ${date.getHours().toString().padStart(2,'0')}:${date.getMinutes().toString().padStart(2,'0')}`;
                                                 const durationStr = this.formatDuration(record.duration);
-                                                summaryMsg.content = `[视频通话记录：${dateStr}；${durationStr}；${summary}]`;
+                                                const recLabel = record.type === 'video' ? '视频通话' : '语音通话';
+                                                summaryMsg.content = `[${recLabel}记录：${dateStr}；${durationStr}；${summary}]`;
                                             }
                                             
                                             await saveData();
@@ -2254,7 +2263,7 @@ const VideoCallModule = {
         
         sheet.innerHTML = `
             <div class="vc-type-group">
-                <div class="vc-type-label" style="padding: 16px; text-align: center; font-size: 13px; color: #8e8e93; border-bottom: 1px solid rgba(0,0,0,0.1);">
+                <div class="vc-type-label" style="padding: 16px; text-align: center; font-size: calc(13px * var(--app-font-scale, 1)); color: #8e8e93; border-bottom: 1px solid rgba(0,0,0,0.1);">
                     确定要删除这条通话记录吗？
                 </div>
                 <button class="vc-type-btn" id="vc-confirm-delete-btn" style="color: #ff3b30; font-weight: 600;">删除记录</button>

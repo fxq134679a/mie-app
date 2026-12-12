@@ -1744,7 +1744,11 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             const callInviteRegex = /\[(.*?)向(.*?)发起了(视频|语音)通话\]/;
             const callInviteMatch = item.content.match(callInviteRegex);
             if (callInviteMatch) {
-                const type = callInviteMatch[3] === '视频' ? 'video' : 'voice';
+                // 视频通话已下线：角色发来的「视频通话」邀请一律降级成语音通话
+                if (callInviteMatch[3] === '视频') {
+                    item.content = item.content.replace('视频通话', '语音通话');
+                }
+                const type = 'voice';
                 // 触发来电界面
                 if (window.VideoCallModule && typeof window.VideoCallModule.receiveCall === 'function') {
                     window.VideoCallModule.receiveCall(type);
@@ -1827,6 +1831,8 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
 
                         char.statusPanel.currentStatusRaw = rawStatus;
                         char.statusPanel.currentStatusHtml = html;
+                        /* 顶栏那行短状态跟着新卡片换（原来只有 [名更新状态为：…] 才会动） */
+                        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(char);
                         
                         item.isStatusUpdate = true;
                         item.statusSnapshot = {

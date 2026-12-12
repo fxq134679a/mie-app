@@ -60,7 +60,7 @@
 
 .bottom-sheet-header .title {
     margin: 0;
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1a1a1a;
     letter-spacing: -0.5px;
@@ -76,7 +76,7 @@
     align-items: center;
     justify-content: center;
     color: #666;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     cursor: pointer;
     transition: all 0.2s;
 }
@@ -116,7 +116,7 @@
     border: none;
     background: transparent;
     flex: 1;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     outline: none;
     color: #333;
 }
@@ -138,7 +138,7 @@
     padding: 6px 14px;
     background: rgba(0, 0, 0, 0.04);
     border-radius: 10px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #666;
     white-space: nowrap;
@@ -196,14 +196,14 @@
 }
 
 .widget-market-card .widget-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #1a1a1a;
     margin-bottom: 2px;
 }
 
 .widget-market-card .widget-meta {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #999;
 }
 

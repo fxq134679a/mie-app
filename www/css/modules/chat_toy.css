@@ -99,7 +99,7 @@
 }
 
 .mt-crest {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     letter-spacing: 3px;
     text-transform: uppercase;
     color: #f8eab0;
@@ -108,7 +108,7 @@
 .mt-card.mt-gore-on .mt-crest { color: #ff7d76; }
 
 .mt-sub {
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
     letter-spacing: 2px;
     text-transform: uppercase;
     color: rgba(201, 161, 74, 0.7);
@@ -132,7 +132,7 @@
 .mt-d {
     flex: 0 0 auto;
     min-width: 34px;
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
     letter-spacing: 1px;
     color: rgba(231, 196, 99, 0.62);
     padding-top: 3px;
@@ -146,13 +146,13 @@
 }
 
 .mt-zh {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #f8eab0;
 }
 
 .mt-lat {
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
     font-style: normal;
     letter-spacing: 0.4px;
     color: rgba(201, 161, 74, 0.75);
@@ -172,7 +172,7 @@
 }
 
 .mt-mark {
-    font-size: 8px;
+    font-size: calc(8px * var(--app-font-scale, 1));
     letter-spacing: 2.5px;
     text-transform: uppercase;
     color: rgba(201, 161, 74, 0.45);

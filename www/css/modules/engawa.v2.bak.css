@@ -124,7 +124,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     line-height: 1;
     cursor: pointer;
     -webkit-backdrop-filter: blur(8px);
@@ -142,14 +142,14 @@
 #engawa-screen .eg-head-title h1 {
     margin: 0;
     font-family: var(--eg-serif);
-    font-size: 21px;
+    font-size: calc(21px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.14em;
     color: #fbf6ea;
     text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
 }
 #engawa-screen .eg-head-title span {
-    font-size: 8.5px;
+    font-size: calc(8.5px * var(--app-font-scale, 1));
     letter-spacing: 0.34em;
     color: rgba(246, 239, 226, 0.5);
     text-transform: uppercase;
@@ -181,7 +181,7 @@
 }
 #engawa-screen .eg-date {
     font-family: var(--eg-serif);
-    font-size: 30px;
+    font-size: calc(30px * var(--app-font-scale, 1));
     line-height: 1.12;
     letter-spacing: 0.04em;
     color: #fdf8ec;
@@ -191,7 +191,7 @@
     display: block;
     margin-top: 8px;
     font-family: var(--font-family);
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     letter-spacing: 0.16em;
     color: rgba(250, 242, 228, 0.62);
 }
@@ -203,7 +203,7 @@
     padding: 4px 10px;
     border: 1px solid rgba(255, 229, 190, 0.28);
     border-radius: 999px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     letter-spacing: 0.08em;
     color: rgba(255, 235, 205, 0.86);
     background: rgba(255, 214, 164, 0.07);
@@ -222,7 +222,7 @@
 }
 #engawa-screen .eg-moon-name {
     margin-top: 4px;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     letter-spacing: 0.1em;
     color: rgba(250, 240, 222, 0.78);
     white-space: nowrap;
@@ -241,14 +241,14 @@
 }
 #engawa-screen .eg-skycell b {
     display: block;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
     font-weight: 400;
     letter-spacing: 0.16em;
     color: rgba(246, 236, 220, 0.48);
     margin-bottom: 3px;
 }
 #engawa-screen .eg-skycell span {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     letter-spacing: 0.02em;
     color: #f8f2e6;
     font-variant-numeric: tabular-nums;
@@ -267,13 +267,13 @@
     border-radius: 999px;
     background: rgba(12, 15, 24, 0.32);
     border: 1px solid rgba(255, 238, 210, 0.14);
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     color: rgba(252, 243, 229, 0.82);
 }
 #engawa-screen .eg-planet i {
     font-style: normal;
     color: #ffd9a0;
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
 }
 #engawa-screen .eg-invite {
     margin-top: 16px;
@@ -283,7 +283,7 @@
     color: #fdf6e8;
     border-radius: 14px;
     padding: 11px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     letter-spacing: 0.12em;
     cursor: pointer;
     -webkit-backdrop-filter: blur(4px);
@@ -328,7 +328,7 @@
 }
 #engawa-screen .eg-kicker {
     flex: 1;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
     letter-spacing: 0.28em;
     color: #9c9184;
     text-transform: uppercase;
@@ -346,7 +346,7 @@
     border: none;
     background: rgba(60, 48, 36, 0.06);
     color: #6d6257;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     padding: 4px 9px;
     border-radius: 999px;
     cursor: pointer;
@@ -363,7 +363,7 @@
 }
 #engawa-screen .eg-poem-lines {
     font-family: var(--eg-serif);
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     line-height: 2.05;
     letter-spacing: 0.1em;
     color: #2a2320;
@@ -371,7 +371,7 @@
 }
 #engawa-screen .eg-poem-from {
     margin-top: 12px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     letter-spacing: 0.1em;
     color: #968b7e;
     display: flex;
@@ -389,13 +389,13 @@
     background: var(--eg-seal);
     color: #fbeee0;
     font-family: var(--eg-serif);
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     letter-spacing: 0;
     opacity: 0.9;
 }
 #engawa-screen .eg-poem-more {
     margin-top: 10px;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: #7c6f61;
     line-height: 1.9;
     white-space: pre-line;
@@ -431,7 +431,7 @@
     border-radius: 4px;
     background: repeating-linear-gradient(135deg, #f1e9da 0 10px, #ece3d2 10px 20px);
     color: #9c8f7f;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     letter-spacing: 0.06em;
 }
 #engawa-screen .eg-art-meta {
@@ -441,19 +441,19 @@
 }
 #engawa-screen .eg-art-title {
     font-family: var(--eg-serif);
-    font-size: 16.5px;
+    font-size: calc(16.5px * var(--app-font-scale, 1));
     line-height: 1.5;
     color: #2a2320;
 }
 #engawa-screen .eg-art-sub {
     margin-top: 4px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     line-height: 1.7;
     color: #8d8173;
 }
 #engawa-screen .eg-art-about {
     margin-top: 10px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.85;
     color: #59504a;
     display: none;
@@ -485,7 +485,7 @@
     right: 0;
     bottom: 0;
     padding: 22px 12px 9px;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: rgba(255, 255, 255, 0.82);
     background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.62));
     letter-spacing: 0.04em;
@@ -494,7 +494,7 @@
     position: relative;
     z-index: 1;
     margin-top: 11px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     line-height: 1.9;
     color: #4b433c;
     display: -webkit-box;
@@ -524,14 +524,14 @@
 #engawa-screen .eg-item:first-child { border-top: none; padding-top: 2px; }
 #engawa-screen .eg-item-no {
     font-family: var(--eg-serif);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #b4a795;
     padding-top: 1px;
     min-width: 16px;
 }
 #engawa-screen .eg-item-main { flex: 1; min-width: 0; }
 #engawa-screen .eg-item-title {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     line-height: 1.62;
     color: #2f2823;
     display: -webkit-box;
@@ -541,7 +541,7 @@
 }
 #engawa-screen .eg-item-meta {
     margin-top: 4px;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #9c9184;
     letter-spacing: 0.02em;
     display: flex;
@@ -550,7 +550,7 @@
 }
 #engawa-screen .eg-item-year {
     font-family: var(--eg-serif);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #8c5a44;
     min-width: 42px;
     padding-top: 1px;
@@ -559,7 +559,7 @@
 #engawa-screen .eg-empty, #engawa-screen .eg-loading {
     position: relative;
     z-index: 1;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: #a29688;
     line-height: 1.9;
     padding: 6px 0;
@@ -606,7 +606,7 @@
     border: none;
     background: none;
     color: rgba(246, 231, 208, 0.56);
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     letter-spacing: 0.12em;
     padding: 7px 0 6px;
     border-radius: 11px;
@@ -634,12 +634,12 @@
 #engawa-screen .eg-tabhead h2 {
     margin: 0;
     font-family: var(--eg-serif);
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     font-weight: 500;
     letter-spacing: 0.16em;
 }
 #engawa-screen .eg-tabhead span {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     letter-spacing: 0.2em;
     color: rgba(246, 235, 216, 0.5);
 }
@@ -656,7 +656,7 @@
     border: 1px solid rgba(255, 235, 205, 0.2);
     background: rgba(16, 20, 30, 0.3);
     color: rgba(250, 240, 222, 0.72);
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     padding: 6px 12px;
     border-radius: 999px;
     cursor: pointer;
@@ -681,13 +681,13 @@
 #engawa-screen .eg-shelf-main { flex: 1; min-width: 0; }
 #engawa-screen .eg-shelf-name {
     font-family: var(--eg-serif);
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #2b2420;
     letter-spacing: 0.04em;
 }
 #engawa-screen .eg-shelf-desc {
     margin-top: 3px;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     color: #968b7d;
     line-height: 1.6;
     display: -webkit-box;
@@ -696,7 +696,7 @@
     overflow: hidden;
 }
 #engawa-screen .eg-shelf-tag {
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
     letter-spacing: 0.14em;
     color: #a2917c;
     border: 1px solid rgba(140, 118, 92, 0.28);
@@ -706,7 +706,7 @@
 }
 #engawa-screen .eg-arrow {
     color: #bcae9b;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     flex-shrink: 0;
 }
 
@@ -724,7 +724,7 @@
     color: #f7efdf;
     border-radius: 11px;
     padding: 9px 12px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     font-family: inherit;
 }
 #engawa-screen .eg-input::placeholder { color: rgba(246, 235, 216, 0.38); }
@@ -732,7 +732,7 @@
     border: none;
     border-radius: 11px;
     padding: 9px 14px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     letter-spacing: 0.08em;
     background: rgba(255, 227, 186, 0.9);
     color: #4a3626;
@@ -753,7 +753,7 @@
 }
 #engawa-screen .eg-field label {
     display: block;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     letter-spacing: 0.16em;
     color: #9c9184;
     margin-bottom: 6px;
@@ -766,12 +766,12 @@
     color: #2f2823;
     border-radius: 10px;
     padding: 9px 11px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     font-family: inherit;
 }
 #engawa-screen .eg-field .eg-hint {
     margin-top: 5px;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     color: #a79a8b;
     line-height: 1.7;
 }
@@ -784,7 +784,7 @@
     gap: 12px;
     padding: 10px 0;
     border-top: 1px solid rgba(120, 100, 70, 0.13);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #4b433c;
 }
 #engawa-screen .eg-switch {
@@ -812,7 +812,7 @@
 #engawa-screen .eg-switch.on { background: #7f9a76; }
 #engawa-screen .eg-switch.on::after { transform: translateX(17px); }
 #engawa-screen .eg-status {
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     line-height: 1.9;
     color: #8d8173;
     position: relative;
@@ -823,7 +823,7 @@
 #engawa-screen .eg-status .bad { color: #a4553f; }
 #engawa-screen .eg-foot-note {
     text-align: center;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
     letter-spacing: 0.14em;
     color: rgba(246, 235, 216, 0.32);
     padding: 18px 0 6px;
@@ -862,7 +862,7 @@
 #engawa-screen .eg-reader-title {
     flex: 1;
     min-width: 0;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #8d8173;
     letter-spacing: 0.06em;
     white-space: nowrap;
@@ -877,19 +877,19 @@
 }
 #engawa-screen .eg-reader-body h1 {
     font-family: var(--eg-serif);
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     line-height: 1.55;
     margin: 0 0 8px;
     letter-spacing: 0.02em;
 }
 #engawa-screen .eg-reader-body .eg-reader-meta {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #9a8e80;
     margin-bottom: 18px;
     line-height: 1.8;
 }
 #engawa-screen .eg-reader-body p {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     line-height: 1.95;
     margin: 0 0 15px;
     color: #332c26;
@@ -949,12 +949,12 @@
 }
 #engawa-screen .eg-sheet-title {
     font-family: var(--eg-serif);
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: #2a2320;
     margin-bottom: 2px;
 }
 #engawa-screen .eg-sheet-sub {
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     color: #9a8e80;
     margin-bottom: 10px;
 }
@@ -987,7 +987,7 @@
     right: 0;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
     text-align: center;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     color: rgba(255, 255, 255, 0.6);
     padding: 0 20px;
     line-height: 1.7;
@@ -995,8 +995,8 @@
 
 /* 小屏 */
 @media (max-width: 350px) {
-    #engawa-screen .eg-date { font-size: 26px; }
+    #engawa-screen .eg-date { font-size: calc(26px * var(--app-font-scale, 1)); }
     #engawa-screen .eg-moonbox { width: 82px; }
     #engawa-screen .eg-moon { width: 82px; height: 82px; }
-    #engawa-screen .eg-poem-lines { font-size: 17px; }
+    #engawa-screen .eg-poem-lines { font-size: calc(17px * var(--app-font-scale, 1)); }
 }

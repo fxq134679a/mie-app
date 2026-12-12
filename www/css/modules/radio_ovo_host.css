@@ -31,7 +31,7 @@
   transform: scale(var(--ovo-scale, 1));
   transform-origin: top left;
   color: var(--music-ink);
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   -webkit-tap-highlight-color: transparent;
 }
 .ovo-stage,
@@ -295,7 +295,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--music-muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
 }
 
 /* 8. 通用按钮重置（主题里所有 .sp-icon 都靠伪元素画图标） */.ovo-stage button {
@@ -431,7 +431,7 @@
   margin: 0;
   border: 0;
   background: none;
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   font-weight: 500;
   line-height: 32px;
   color: color-mix(in srgb, var(--music-ink) 55%, transparent);

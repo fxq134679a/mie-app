@@ -60,10 +60,10 @@ function getEffectiveBubbleTheme(chat) {
         .bubble-lib-card { flex: none; width: 108px; border: 2px solid transparent; border-radius: 12px; padding: 8px 6px 6px; text-align: center; cursor: pointer; background: rgba(0,0,0,0.03); transition: border-color .15s, background .15s; }
         .bubble-lib-card.selected { border-color: var(--primary-color, #ff6b9d); background: rgba(255,107,157,0.08); }
         .bubble-lib-sample-box { height: 64px; display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
-        .bubble-lib-sample { display: inline-block; max-width: 100%; font-size: 12px; line-height: 1.4; word-break: keep-all; white-space: nowrap; }
+        .bubble-lib-sample { display: inline-block; max-width: 100%; font-size: calc(12px * var(--app-font-scale, 1)); line-height: 1.4; word-break: keep-all; white-space: nowrap; }
         .bubble-lib-sample.is-default { background: #fff; border: 1px solid #e5e5e5; border-radius: 14px; padding: 7px 12px; color: #333; }
         .bubble-lib-sample.is-default::after { content: ''; }
-        .bubble-lib-name { font-size: 12px; color: #666; }
+        .bubble-lib-name { font-size: calc(12px * var(--app-font-scale, 1)); color: #666; }
         .bubble-lib-card.selected .bubble-lib-name { color: var(--primary-color, #ff6b9d); font-weight: 600; }
     `;
     document.head.appendChild(st);
@@ -369,12 +369,14 @@ function applyGroupMemberBubbleStyles(chatId) {
 /* ════════════════════════════════════════════════════════
    全屏气泡库（白色液态玻璃风）
    · 顶栏：返回 ‹ | 标题居中 | 右上角液态玻璃 ＋（进入创建页）
-   · 用户气泡卡片常驻 × 删除；点卡片即选用
+   · 选择模式(pick)：点卡片即选用（聊天 / 群成员气泡）
+   · 管理模式(manage)：点已创建气泡进详情编辑页（改名 / CSS / 图片 / 贴纸），不再设为全局
    · 创建页：命名 / 本地上传异形背景图 / 贴纸合成 / 文字九宫格定位
    ════════════════════════════════════════════════════════ */
 
 let _blOnPick = null;
 let _blCurrent = '';
+let _blMode = 'pick'; /* pick=选用气泡 | manage=气泡库管理（点卡片进详情编辑，不设全局） */
 let _blOverlayReady = false;
 
 /* 豹宝图标图库状态 */
@@ -413,14 +415,14 @@ function _ensureBubbleLibOverlay() {
             background: rgba(255,255,255,0.55);
             -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
             border-bottom: 1px solid rgba(255,255,255,0.7); }
-        .blo-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 700; color: #2b2b31; letter-spacing: .5px; pointer-events: none; }
+        .blo-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: calc(17px * var(--app-font-scale, 1)); font-weight: 700; color: #2b2b31; letter-spacing: .5px; pointer-events: none; }
         .blo-back { width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer;
-            background: rgba(255,255,255,0.75); color: #4a4a52; font-size: 24px; line-height: 1;
+            background: rgba(255,255,255,0.75); color: #4a4a52; font-size: calc(24px * var(--app-font-scale, 1)); line-height: 1;
             display: flex; align-items: center; justify-content: center;
             box-shadow: 0 4px 14px rgba(31,41,66,0.10), inset 0 1px 0 rgba(255,255,255,0.9); }
         .blo-back:active { transform: scale(.93); }
         .blo-plus { width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer;
-            background: rgba(255,255,255,0.78); color: #ff5c95; font-size: 22px; font-weight: 300; line-height: 1;
+            background: rgba(255,255,255,0.78); color: #ff5c95; font-size: calc(22px * var(--app-font-scale, 1)); font-weight: 300; line-height: 1;
             display: flex; align-items: center; justify-content: center;
             -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
             box-shadow: 0 6px 18px rgba(31,41,66,0.14), inset 0 1px 0 rgba(255,255,255,0.95); }
@@ -429,7 +431,7 @@ function _ensureBubbleLibOverlay() {
         .blo-search input { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.85); outline: none;
             background: rgba(255,255,255,0.62);
             -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-            border-radius: 16px; padding: 10px 16px; font-size: 14px;
+            border-radius: 16px; padding: 10px 16px; font-size: calc(14px * var(--app-font-scale, 1));
             box-shadow: inset 0 1px 4px rgba(31,41,66,0.06); }
         .blo-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
             padding: 14px 16px calc(26px + env(safe-area-inset-bottom, 0px)); align-content: start; -webkit-overflow-scrolling: touch; }
@@ -444,15 +446,15 @@ function _ensureBubbleLibOverlay() {
             box-shadow: 0 8px 26px rgba(255,107,157,0.20); }
         .blo-preview { height: 104px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; overflow: hidden; }
         .blo-preview.is-css { display: block; margin: 0 -10px 8px; }
-        .blo-preview .bubble-lib-sample { font-size: 12px; }
-        .blo-name { font-size: 12.5px; color: #3c3c43; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .blo-preview .bubble-lib-sample { font-size: calc(12px * var(--app-font-scale, 1)); }
+        .blo-name { font-size: calc(12.5px * var(--app-font-scale, 1)); color: #3c3c43; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .blo-card.selected .blo-name { color: #ff5c95; font-weight: 700; }
-        .blo-badge { position: absolute; top: 8px; left: 8px; font-size: 9px; background: rgba(255,107,157,0.14);
+        .blo-badge { position: absolute; top: 8px; left: 8px; font-size: calc(9px * var(--app-font-scale, 1)); background: rgba(255,107,157,0.14);
             color: #ff5c95; border-radius: 8px; padding: 2px 7px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-        .blo-del { position: absolute; top: 2px; right: 4px; border: none; background: none; font-size: 17px; color: #c6c8d0; cursor: pointer; padding: 5px; line-height: 1; }
+        .blo-del { position: absolute; top: 2px; right: 4px; border: none; background: none; font-size: calc(17px * var(--app-font-scale, 1)); color: #c6c8d0; cursor: pointer; padding: 5px; line-height: 1; }
         .blo-del:active { color: #ff5a5a; }
-        .blo-empty { grid-column: 1 / -1; text-align: center; color: #9a9aa4; padding: 48px 0; font-size: 13px; }
-        .blo-hint { padding: 0 16px 6px; font-size: 11px; color: #a8aab4; text-align: center; flex-shrink: 0; }
+        .blo-empty { grid-column: 1 / -1; text-align: center; color: #9a9aa4; padding: 48px 0; font-size: calc(13px * var(--app-font-scale, 1)); }
+        .blo-hint { padding: 0 16px 6px; font-size: calc(11px * var(--app-font-scale, 1)); color: #a8aab4; text-align: center; flex-shrink: 0; }
         /* ── 长按气泡操作单（液态玻璃） ── */
         #bubble-theme-actions { position: fixed; inset: 0; z-index: 10040; display: flex; align-items: flex-end; justify-content: center;
             background: rgba(24,26,33,0.30); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
@@ -464,15 +466,15 @@ function _ensureBubbleLibOverlay() {
             display: flex; flex-direction: column; gap: 6px;
             transform: translateY(14px); transition: transform .18s; }
         #bubble-theme-actions.visible .bta-sheet { transform: translateY(0); }
-        .bta-title { text-align: center; font-size: 13px; font-weight: 700; color: #2f2f36; padding: 6px 0 8px;
+        .bta-title { text-align: center; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; color: #2f2f36; padding: 6px 0 8px;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .bta-btn { border: none; cursor: pointer; border-radius: 18px; padding: 13px; font-size: 15px; font-weight: 600;
+        .bta-btn { border: none; cursor: pointer; border-radius: 18px; padding: 13px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600;
             color: #2f2f36; background: rgba(31,41,66,0.05); }
         .bta-btn:active { transform: scale(.97); background: rgba(31,41,66,0.10); }
         .bta-btn.danger { color: #ff3b30; }
         .bta-btn.cancel { font-weight: 700; background: linear-gradient(135deg, #ff9cba, #ff6b9d); color: #fff;
             box-shadow: 0 8px 20px rgba(255,107,157,0.28); }
-        .blo-default-sample { display: inline-block; background: rgba(255,255,255,0.95); border: 1px solid #e7e8ee; border-radius: 16px; padding: 10px 15px; color: #333; font-size: 12px; box-shadow: 0 3px 10px rgba(31,41,66,0.06); }
+        .blo-default-sample { display: inline-block; background: rgba(255,255,255,0.95); border: 1px solid #e7e8ee; border-radius: 16px; padding: 10px 15px; color: #333; font-size: calc(12px * var(--app-font-scale, 1)); box-shadow: 0 3px 10px rgba(31,41,66,0.06); }
         .blo-actions { display: flex; align-items: center; gap: 8px; }
         .blo-baobao { width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer;
             background: rgba(255,255,255,0.78); display: flex; align-items: center; justify-content: center;
@@ -491,19 +493,19 @@ function _ensureBubbleLibOverlay() {
             -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
             border-bottom: 1px solid rgba(255,255,255,0.7); }
         .bbp-count { min-width: 38px; height: 26px; box-sizing: border-box; padding: 0 10px; border-radius: 13px;
-            display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; font-size: calc(11px * var(--app-font-scale, 1)); font-weight: 700;
             color: #ff5c95; background: rgba(255,107,157,0.13); }
         .bbp-search { padding: 12px 14px 2px; flex-shrink: 0; }
         .bbp-search input { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.85); outline: none;
             background: rgba(255,255,255,0.62);
             -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-            border-radius: 16px; padding: 10px 16px; font-size: 14px;
+            border-radius: 16px; padding: 10px 16px; font-size: calc(14px * var(--app-font-scale, 1));
             box-shadow: inset 0 1px 4px rgba(31,41,66,0.06); }
         .bbp-styles { display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px 4px; flex-shrink: 0;
             -webkit-overflow-scrolling: touch; scrollbar-width: none; }
         .bbp-styles::-webkit-scrollbar { display: none; }
         .bbp-chip { flex: none; border: 1px solid rgba(255,255,255,0.9); background: rgba(255,255,255,0.62); color: #555863;
-            border-radius: 14px; padding: 7px 13px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+            border-radius: 14px; padding: 7px 13px; font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; white-space: nowrap;
             box-shadow: 0 3px 10px rgba(31,41,66,0.05); }
         .bbp-chip.active { background: linear-gradient(135deg, #ff9cba, #ff6b9d); color: #fff; border-color: transparent;
             box-shadow: 0 6px 16px rgba(255,107,157,0.28); }
@@ -514,10 +516,10 @@ function _ensureBubbleLibOverlay() {
             box-shadow: 0 5px 14px rgba(31,41,66,0.06); cursor: pointer; transition: transform .12s; }
         .bbp-tile:active { transform: scale(.94); }
         .bbp-tile img { width: 34px; height: 34px; object-fit: contain; pointer-events: none; }
-        .bbp-tile span { font-size: 9.5px; color: #6b6e7a; text-align: center; white-space: nowrap; overflow: hidden;
+        .bbp-tile span { font-size: calc(9.5px * var(--app-font-scale, 1)); color: #6b6e7a; text-align: center; white-space: nowrap; overflow: hidden;
             text-overflow: ellipsis; max-width: 100%; line-height: 1.2; }
-        .bbp-empty { grid-column: 1 / -1; text-align: center; color: #9a9aa4; padding: 48px 0; font-size: 13px; }
-        .bbp-footer { flex-shrink: 0; text-align: center; font-size: 10px; color: #9a9aa4;
+        .bbp-empty { grid-column: 1 / -1; text-align: center; color: #9a9aa4; padding: 48px 0; font-size: calc(13px * var(--app-font-scale, 1)); }
+        .bbp-footer { flex-shrink: 0; text-align: center; font-size: calc(10px * var(--app-font-scale, 1)); color: #9a9aa4;
             padding: 0 14px calc(10px + env(safe-area-inset-bottom, 0px)); line-height: 1.5; }
         #bbp-preview { position: fixed; inset: 0; z-index: 10030; display: none; align-items: center; justify-content: center;
             background: rgba(24,26,33,0.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); padding: 28px; }
@@ -527,10 +529,10 @@ function _ensureBubbleLibOverlay() {
             display: flex; flex-direction: column; align-items: center; gap: 8px; }
         .bbp-preview-icon { width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; }
         .bbp-preview-icon img { width: 110px; height: 110px; object-fit: contain; }
-        .bbp-preview-name { font-size: 15px; font-weight: 700; color: #2b2b31; }
-        .bbp-preview-meta { font-size: 11px; color: #8b8e99; }
+        .bbp-preview-name { font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; color: #2b2b31; }
+        .bbp-preview-meta { font-size: calc(11px * var(--app-font-scale, 1)); color: #8b8e99; }
         .bbp-preview-close { margin-top: 8px; width: 100%; border: none; border-radius: 16px; padding: 11px;
-            font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #ff9cba, #ff6b9d);
+            font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 700; color: #fff; background: linear-gradient(135deg, #ff9cba, #ff6b9d);
             cursor: pointer; box-shadow: 0 8px 20px rgba(255,107,157,0.3); }
         .bbp-preview-close:active { transform: scale(.97); }
 
@@ -543,13 +545,13 @@ function _ensureBubbleLibOverlay() {
             background: rgba(255,255,255,0.55);
             -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
             border-bottom: 1px solid rgba(255,255,255,0.7); }
-        .bcr-save-mini { border: none; cursor: pointer; border-radius: 14px; padding: 8px 18px; font-size: 13px; font-weight: 700; color: #fff;
+        .bcr-save-mini { border: none; cursor: pointer; border-radius: 14px; padding: 8px 18px; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; color: #fff;
             background: linear-gradient(135deg, #ff9cba, #ff6b9d); box-shadow: 0 6px 16px rgba(255,107,157,0.35); }
         .bcr-save-mini:active { transform: scale(.95); }
         /* 右上角：创建方式切换（CSS / 上传），iOS 小分段控件 */
         .bcr-mode { flex: none; display: flex; padding: 3px; border-radius: 13px; background: rgba(120,120,128,0.14);
             -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); z-index: 2; }
-        .bcr-mode-btn { border: none; background: transparent; color: #6b6e7a; font: inherit; font-size: 12px; font-weight: 600;
+        .bcr-mode-btn { border: none; background: transparent; color: #6b6e7a; font: inherit; font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600;
             letter-spacing: .5px; padding: 6px 12px; border-radius: 10px; cursor: pointer; transition: background .18s, color .18s;
             -webkit-tap-highlight-color: transparent; }
         .bcr-mode-btn.on { background: #fff; color: #111; box-shadow: 0 2px 8px rgba(31,41,66,0.14); }
@@ -562,17 +564,17 @@ function _ensureBubbleLibOverlay() {
             -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
             border: 1px solid rgba(255,255,255,0.85); border-radius: 20px; padding: 14px;
             box-shadow: 0 8px 24px rgba(31,41,66,0.07); }
-        .bcr-label { font-size: 13px; font-weight: 700; color: #2f2f36; margin-bottom: 10px;
+        .bcr-label { font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; color: #2f2f36; margin-bottom: 10px;
             display: flex; justify-content: space-between; align-items: center; }
-        .bcr-head { font-size: 13px; font-weight: 700; color: #2f2f36; display: flex;
+        .bcr-head { font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; color: #2f2f36; display: flex;
             justify-content: space-between; align-items: center; cursor: pointer; user-select: none;
             -webkit-user-select: none; padding: 2px 0; }
-        .bcr-chev { color: #a2a5b2; font-size: 12px; transition: transform .18s; flex: none; margin-left: 8px; }
+        .bcr-chev { color: #a2a5b2; font-size: calc(12px * var(--app-font-scale, 1)); transition: transform .18s; flex: none; margin-left: 8px; }
         .bcr-card.open .bcr-chev { transform: rotate(180deg); }
         .bcr-card-body { display: none; margin-top: 10px; }
         .bcr-card.open .bcr-card-body { display: block; }
         .bcr-name-input { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.9); outline: none;
-            background: rgba(255,255,255,0.8); border-radius: 14px; padding: 11px 14px; font-size: 14px;
+            background: rgba(255,255,255,0.8); border-radius: 14px; padding: 11px 14px; font-size: calc(14px * var(--app-font-scale, 1));
             box-shadow: inset 0 1px 3px rgba(31,41,66,0.05); }
         .bcr-uploads { display: flex; gap: 12px; }
         .bcr-upload { flex: 1; min-height: 108px; border: 1.5px dashed rgba(31,41,66,0.18); border-radius: 16px;
@@ -581,38 +583,38 @@ function _ensureBubbleLibOverlay() {
         .bcr-upload:active { border-color: rgba(255,107,157,0.5); }
         .bcr-upload.filled { border-style: solid; border-color: rgba(255,255,255,0.9); background: rgba(255,255,255,0.75); }
         .bcr-upload img { max-width: 88%; max-height: 88%; object-fit: contain; filter: drop-shadow(0 3px 8px rgba(31,41,66,0.14)); }
-        .bcr-up-icon { font-size: 21px; color: #b9bcc8; line-height: 1; }
-        .bcr-up-text { font-size: 11px; color: #8b8e99; }
+        .bcr-up-icon { font-size: calc(21px * var(--app-font-scale, 1)); color: #b9bcc8; line-height: 1; }
+        .bcr-up-text { font-size: calc(11px * var(--app-font-scale, 1)); color: #8b8e99; }
         .bcr-preview { border-radius: 18px; padding: 16px 14px; background: linear-gradient(135deg, #e8edf5, #f5edf2);
             display: flex; flex-direction: column; gap: 12px; min-height: 120px; }
         .bcr-row { display: flex; }
         .bcr-row.sent { justify-content: flex-end; }
         .bcr-bubble { display: inline-block; border-style: solid; border-color: transparent; border-image-repeat: stretch;
-            font-size: 13px; line-height: 1.55; max-width: 80%; word-break: break-word; position: relative; }
+            font-size: calc(13px * var(--app-font-scale, 1)); line-height: 1.55; max-width: 80%; word-break: break-word; position: relative; }
         .bcr-stk { position: absolute; pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.16)); }
-        .bcr-mini-btn { border: none; background: rgba(31,41,66,0.07); color: #6b6e7a; border-radius: 10px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+        .bcr-mini-btn { border: none; background: rgba(31,41,66,0.07); color: #6b6e7a; border-radius: 10px; padding: 5px 12px; font-size: calc(12px * var(--app-font-scale, 1)); cursor: pointer; }
         .bcr-size-slider { width: 100%; accent-color: #ff6b9d; margin: 0; }
         .bcr-num-row { display: flex; gap: 8px; flex-wrap: wrap; }
         .bcr-num { flex: 1; min-width: 64px; display: flex; flex-direction: column; gap: 4px; }
-        .bcr-num label { font-size: 11px; font-weight: 600; color: #8b8e99; text-align: center; }
+        .bcr-num label { font-size: calc(11px * var(--app-font-scale, 1)); font-weight: 600; color: #8b8e99; text-align: center; }
         .bcr-num input { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.9);
-            background: rgba(255,255,255,0.85); border-radius: 10px; padding: 8px 4px; font-size: 14px;
+            background: rgba(255,255,255,0.85); border-radius: 10px; padding: 8px 4px; font-size: calc(14px * var(--app-font-scale, 1));
             text-align: center; outline: none; box-shadow: inset 0 1px 3px rgba(31,41,66,0.05); }
         .bcr-num input:focus { border-color: rgba(255,107,157,0.55); }
         .bcr-arrow-row { display: flex; gap: 8px; justify-content: center; }
         .bcr-arrow { border: none; background: rgba(31,41,66,0.07); color: #555863; border-radius: 10px;
-            width: 40px; height: 32px; font-size: 14px; cursor: pointer; }
+            width: 40px; height: 32px; font-size: calc(14px * var(--app-font-scale, 1)); cursor: pointer; }
         .bcr-arrow:active { transform: scale(.92); background: rgba(255,107,157,0.16); }
         .bcr-css { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.9);
-            background: rgba(255,255,255,0.85); border-radius: 12px; padding: 10px 12px; font-size: 12px;
+            background: rgba(255,255,255,0.85); border-radius: 12px; padding: 10px 12px; font-size: calc(12px * var(--app-font-scale, 1));
             font-family: Consolas, Menlo, monospace; line-height: 1.5; color: #333; outline: none;
             resize: vertical; min-height: 92px; box-shadow: inset 0 1px 3px rgba(31,41,66,0.05); }
         .bcr-css:focus { border-color: rgba(255,107,157,0.55); }
         .bcr-sticker-tools { flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; align-items: center; }
         .bcr-ktheme-btn { width: 100%; border: 1px solid rgba(31,41,66,0.1); background: rgba(255,255,255,0.75); color: #555863;
-            border-radius: 14px; padding: 11px; font-size: 13px; font-weight: 600; cursor: pointer; }
+            border-radius: 14px; padding: 11px; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
         .bcr-ktheme-btn:active { transform: scale(.98); }
-        .bcr-save-big { width: 100%; border: none; border-radius: 18px; padding: 13px; font-size: 15px; font-weight: 700; color: #fff;
+        .bcr-save-big { width: 100%; border: none; border-radius: 18px; padding: 13px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; color: #fff;
             background: linear-gradient(135deg, #ff9cba, #ff6b9d); box-shadow: 0 10px 26px rgba(255,107,157,0.35); cursor: pointer; }
         .bcr-save-big:active { transform: scale(.98); }
     `;
@@ -731,8 +733,8 @@ function _ensureBubbleLibOverlay() {
                 </div>
             </div>
             <div class="bcr-card bcr-mode-css" id="bcr-sec-txtcss">
-                <button type="button" class="bcr-ktheme-btn" id="bcr-txtcss">导入 TXT / CSS → 填进自定义 CSS</button>
-                <input type="file" id="bcr-file-txtcss" accept=".txt,.css,text/plain,text/css" style="display:none">
+                <button type="button" class="bcr-ktheme-btn" id="bcr-txtcss">导入 TXT / CSV / CSS</button>
+                <input type="file" id="bcr-file-txtcss" accept=".txt,.csv,.css,text/plain,text/csv,text/css" multiple style="display:none">
             </div>
             <div class="bcr-card bcr-mode-up" id="bcr-sec-ktheme">
                 <button type="button" class="bcr-ktheme-btn" id="bcr-ktheme">导入 .ktheme / 成对 PNG 文件</button>
@@ -755,10 +757,10 @@ function _ensureBubbleLibOverlay() {
             menu.id = 'blo-plus-menu';
             menu.style.cssText = 'position:fixed;inset:0;z-index:10015;background:rgba(0,0,0,0.35);display:none;align-items:flex-end;justify-content:center;';
             menu.innerHTML = '<div style="width:88%;max-width:360px;margin:0 auto 24px;background:#fff;border-radius:16px;overflow:hidden;">'
-                + '<button type="button" id="blo-pm-create" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:15px;color:#111;cursor:pointer;">创建气泡</button>'
-                + '<button type="button" id="blo-pm-mymanage" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:15px;color:#111;cursor:pointer;">管理气泡</button>'
-                + '<button type="button" id="blo-pm-manage" style="display:block;width:100%;padding:16px 0;border:none;background:#fff;font-size:15px;color:#111;cursor:pointer;">管理气泡预设</button>'
-                + '<button type="button" id="blo-pm-cancel" style="display:block;width:calc(100% - 16px);margin:8px;padding:14px 0;border:none;border-radius:16px;background:#f2f3f7;font-size:15px;font-weight:600;color:#111;cursor:pointer;">取消</button>'
+                + '<button type="button" id="blo-pm-create" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#111;cursor:pointer;">创建气泡</button>'
+                + '<button type="button" id="blo-pm-mymanage" style="display:block;width:100%;padding:16px 0;border:none;border-bottom:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#111;cursor:pointer;">管理气泡</button>'
+                + '<button type="button" id="blo-pm-manage" style="display:block;width:100%;padding:16px 0;border:none;background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#111;cursor:pointer;">管理气泡预设</button>'
+                + '<button type="button" id="blo-pm-cancel" style="display:block;width:calc(100% - 16px);margin:8px;padding:14px 0;border:none;border-radius:16px;background:#f2f3f7;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#111;cursor:pointer;">取消</button>'
                 + '</div>';
             document.body.appendChild(menu);
             menu.addEventListener('click', (e) => { if (e.target === menu) menu.style.display = 'none'; });
@@ -829,33 +831,38 @@ function _ensureBubbleLibOverlay() {
     });
     document.getElementById('bcr-ktheme').addEventListener('click', () => document.getElementById('blo-file').click());
 
-    /* 导入 TXT / CSS：读成文本直接灌进「自定义 CSS」，顺手把这张卡摊开并滚到眼前 */
+    /* 导入 TXT / CSV / CSS：单个填进 CSS 框手动命名；多个走批量创建（数字命名，直接入库） */
     document.getElementById('bcr-txtcss').addEventListener('click', () => document.getElementById('bcr-file-txtcss').click());
-    document.getElementById('bcr-file-txtcss').addEventListener('change', e => {
-        const f = e.target.files && e.target.files[0];
+    document.getElementById('bcr-file-txtcss').addEventListener('change', async e => {
+        const files = Array.from((e.target.files || []));
         e.target.value = '';
-        if (!f) return;
-        const r = new FileReader();
-        r.onload = () => {
-            const txt = String(r.result || '');
-            if (!txt.trim()) { if (typeof showToast === 'function') showToast('这个文件是空的'); return; }
-            const ta = document.getElementById('bcr-css');
-            ta.value = txt;
-            _blCreate.customCss = txt;
-            _blSyncPreviewCss();
-            const card = ta.closest('.bcr-card');
-            if (card) card.classList.add('open');
-            // 名字还空着就用文件名当名字
-            const nmEl = document.getElementById('bcr-name');
-            if (nmEl && !nmEl.value.trim()) {
-                nmEl.value = f.name.replace(/\.(txt|css)$/i, '').slice(0, 12);
-                _blCreate.name = nmEl.value;
-            }
-            if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            if (typeof showToast === 'function') showToast('已导入到自定义 CSS');
-        };
-        r.onerror = () => { if (typeof showToast === 'function') showToast('这个文件读不出来'); };
-        r.readAsText(f, 'utf-8');
+        if (!files.length) return;
+        if (files.length === 1) {
+            const f = files[0];
+            const r = new FileReader();
+            r.onload = () => {
+                const txt = String(r.result || '');
+                if (!txt.trim()) { if (typeof showToast === 'function') showToast('这个文件是空的'); return; }
+                const ta = document.getElementById('bcr-css');
+                ta.value = txt;
+                _blCreate.customCss = txt;
+                _blSyncPreviewCss();
+                const card = ta.closest('.bcr-card');
+                if (card) card.classList.add('open');
+                // 名字还空着就用文件名当名字
+                const nmEl = document.getElementById('bcr-name');
+                if (nmEl && !nmEl.value.trim()) {
+                    nmEl.value = f.name.replace(/\.(txt|csv|css)$/i, '').slice(0, 12);
+                    _blCreate.name = nmEl.value;
+                }
+                if (card) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                if (typeof showToast === 'function') showToast('已导入到自定义 CSS');
+            };
+            r.onerror = () => { if (typeof showToast === 'function') showToast('这个文件读不出来'); };
+            r.readAsText(f, 'utf-8');
+            return;
+        }
+        await _blBatchImportCss(files);
     });
     document.getElementById('bcr-css').addEventListener('input', e => {
         _blCreate.customCss = e.target.value;
@@ -1331,7 +1338,7 @@ function _blCssPreviewIframe() {
     const css = String(_blCreate.customCss || '').trim();
     const safeCss = css.replace(/<\/(style|script)/gi, '<\\/$1');
     const fallback = css ? '' : `
-        .message-bubble{max-width:72%;padding:9px 13px;border-radius:16px;font-size:14px;line-height:1.45;
+        .message-bubble{max-width:72%;padding:9px 13px;border-radius:16px;font-size:calc(14px * var(--app-font-scale, 1));line-height:1.45;
             box-shadow:0 2px 8px rgba(31,41,66,.10);}
         .message-bubble.received{background:#fff;color:#333;border-bottom-left-radius:5px;}
         .message-bubble.sent{background:#d7ecff;color:#123149;border-bottom-right-radius:5px;}
@@ -1446,6 +1453,47 @@ async function _blSaveCreated() {
     }
 }
 
+/* 批量导入：每个文件建一个纯 CSS 气泡，数字命名（1,2,3…），避开已占用名字，直接入库 */
+async function _blBatchImportCss(files) {
+    const readOne = f => new Promise((resolve) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = () => resolve('');
+        r.readAsText(f, 'utf-8');
+    });
+    const texts = await Promise.all(files.map(readOne));
+    const usable = texts.filter(t => t.trim());
+    if (!usable.length) {
+        if (typeof showToast === 'function') showToast('选中的文件都是空的');
+        return;
+    }
+    /* 已占用名字集合：内置 + 用户气泡 */
+    const used = new Set(BUBBLE_LIBRARY.map(t => String(t.name || '').trim()));
+    getUserBubbleThemes().forEach(t => used.add(String(t.name || '').trim()));
+    const arr = getUserBubbleThemes();
+    let next = 1;
+    usable.forEach(txt => {
+        while (used.has(String(next))) next++;
+        const name = String(next++);
+        used.add(name);
+        arr.push({
+            id: 'user_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            name,
+            send: '', receive: '',
+            sendSlice: '', sendWidth: '', receiveSlice: '', receiveWidth: '',
+            textColor: '#333333',
+            textPad: { t: 2, r: 4, b: 4, l: 4 },
+            customCss: txt,
+            cssOnly: true
+        });
+    });
+    if (typeof saveData === 'function') await saveData();
+    _blResetCreator();
+    _closeBubbleCreator();
+    _renderBubbleLibGrid((document.getElementById('blo-search') || { value: '' }).value.trim());
+    if (typeof showToast === 'function') showToast(`已批量导入 ${usable.length} 个气泡`);
+}
+
 function _scaleWidthStr(widthStr, k) {
     return String(widthStr || '').split(' ').map(v => {
         const n = parseFloat(v);
@@ -1465,7 +1513,7 @@ function _blCssCardFrame(css) {
             font-family:-apple-system,'PingFang SC',sans-serif;}
         .stage{height:100%;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;justify-content:center;}
         /* 用户没写到的部分给一版中性底，保证任何 CSS 都能看出形状 */
-        .message-bubble{display:inline-block;max-width:88%;font-size:12px;line-height:1.4;padding:8px 12px;
+        .message-bubble{display:inline-block;max-width:88%;font-size:calc(12px * var(--app-font-scale, 1));line-height:1.4;padding:8px 12px;
             border-radius:14px;background:rgba(255,255,255,.94);color:#333;border:1px solid #e7e8ee;
             box-shadow:0 2px 8px rgba(31,41,66,.06);}
     </style><style>${safeCss}</style><style>
@@ -1518,10 +1566,19 @@ function _renderBubbleLibGrid(filter) {
             card.appendChild(badge);
         }
         if (deletable) {
-            /* 用户气泡不再在卡片上挂 × / 长按操作：编辑和删除统一走「＋ → 管理气泡」 */
             card.dataset.userTheme = '1';
         }
         card.addEventListener('click', () => {
+            if (_blMode === 'manage') {
+                /* 气泡库管理模式：点卡片进详情编辑页（改名 / 自定义 CSS / 图片 / 贴纸），不再设为全局 */
+                const theme = id && isUserBubbleTheme(id) ? getBubbleTheme(id) : null;
+                if (theme) {
+                    _openBubbleCreator(theme);
+                } else if (typeof showToast === 'function') {
+                    showToast('内置气泡不能修改，选一个自己创建的气泡');
+                }
+                return;
+            }
             if (typeof _blOnPick === 'function') _blOnPick(id);
             _closeBubbleLibOverlay();
         });
@@ -1556,10 +1613,10 @@ function _ensureBubbleManageOverlay() {
             background: rgba(255,255,255,0.82); border-bottom: 0.5px solid rgba(0,0,0,0.08);
             -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); }
         .bmg-back { width: 34px; height: 34px; border: none; background: rgba(0,0,0,0.05); border-radius: 50%;
-            font-size: 22px; line-height: 1; color: #111; display: flex; align-items: center; justify-content: center;
+            font-size: calc(22px * var(--app-font-scale, 1)); line-height: 1; color: #111; display: flex; align-items: center; justify-content: center;
             cursor: pointer; padding: 0 0 3px 0; flex: none; }
-        .bmg-title { flex: 1; text-align: center; font-size: 16px; font-weight: 600; color: #111; letter-spacing: .3px; }
-        .bmg-count { flex: none; width: 34px; text-align: right; font-size: 12px; color: #9aa0ad; font-family: ui-monospace, Menlo, Consolas, monospace; }
+        .bmg-title { flex: 1; text-align: center; font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 600; color: #111; letter-spacing: .3px; }
+        .bmg-count { flex: none; width: 34px; text-align: right; font-size: calc(12px * var(--app-font-scale, 1)); color: #9aa0ad; font-family: ui-monospace, Menlo, Consolas, monospace; }
         .bmg-body { flex: 1; overflow-y: auto; padding: 14px 14px calc(24px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
         .bmg-list { display: flex; flex-direction: column; gap: 10px; }
         .bmg-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 18px;
@@ -1569,14 +1626,14 @@ function _ensureBubbleManageOverlay() {
             display: flex; align-items: center; justify-content: center; overflow: hidden; }
         .bmg-thumb img { max-width: 92%; max-height: 92%; object-fit: contain; }
         .bmg-main { flex: 1; min-width: 0; }
-        .bmg-name { font-size: 14px; font-weight: 600; color: #111; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .bmg-sub { margin-top: 4px; font-size: 10.5px; color: #9aa0ad; font-family: ui-monospace, Menlo, Consolas, monospace; }
+        .bmg-name { font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 600; color: #111; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bmg-sub { margin-top: 4px; font-size: calc(10.5px * var(--app-font-scale, 1)); color: #9aa0ad; font-family: ui-monospace, Menlo, Consolas, monospace; }
         .bmg-btn { flex: none; height: 30px; padding: 0 12px; border: 0.5px solid rgba(0,0,0,0.13); border-radius: 10px;
-            background: #fff; color: #111; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+            background: #fff; color: #111; font: inherit; font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer;
             -webkit-tap-highlight-color: transparent; }
         .bmg-btn.ghost { background: transparent; color: #b0392f; border-color: rgba(176,57,47,0.28); }
         .bmg-btn:active { transform: scale(.96); }
-        .bmg-empty { padding: 60px 20px; text-align: center; font-size: 13px; color: #9aa0ad; letter-spacing: 1px; }
+        .bmg-empty { padding: 60px 20px; text-align: center; font-size: calc(13px * var(--app-font-scale, 1)); color: #9aa0ad; letter-spacing: 1px; }
     `;
     document.head.appendChild(st);
 
@@ -1611,7 +1668,7 @@ function _renderBubbleManageList() {
     list.innerHTML = arr.map(t => {
         const sub = t.cssOnly ? '纯 CSS 气泡' : ((t.customCss || t.css) ? '图片气泡 · 带自定义 CSS' : (t.receive || t.send ? '图片气泡' : '气泡'));
         return `<div class="bmg-row" data-id="${_bmgEsc(t.id)}">
-            <div class="bmg-thumb">${t.receive ? `<img src="${_bmgEsc(t.receive)}" alt="">` : '<span style="font-size:11px;font-weight:700;color:#8a8f9d;letter-spacing:.5px;">CSS</span>'}</div>
+            <div class="bmg-thumb">${t.receive ? `<img src="${_bmgEsc(t.receive)}" alt="">` : '<span style="font-size:calc(11px * var(--app-font-scale, 1));font-weight:700;color:#8a8f9d;letter-spacing:.5px;">CSS</span>'}</div>
             <div class="bmg-main">
                 <div class="bmg-name">${_bmgEsc(t.name || '未命名气泡')}</div>
                 <div class="bmg-sub">${_bmgEsc(sub)}</div>
@@ -1715,23 +1772,18 @@ function openBubbleLibraryOverlay(opts) {
     _ensureBubbleLibOverlay();
     _blOnPick = opts.onPick || null;
     _blCurrent = opts.current || '';
+    _blMode = opts.mode === 'manage' ? 'manage' : 'pick';
     document.getElementById('blo-title').textContent = opts.title || '气泡库';
     document.getElementById('blo-search').value = '';
     _renderBubbleLibGrid('');
     document.getElementById('bubble-library-overlay').classList.add('visible');
 }
-/* 美化 App 入口：管理 + 设为全局默认 */
+/* 美化 App 入口：气泡库管理。点气泡进详情编辑页，不再设为全局默认 */
 function openBubbleLibraryManager() {
     openBubbleLibraryOverlay({
         current: (typeof db !== 'undefined' && db.defaultBubbleThemeId) || '',
         title: '气泡库',
-        onPick: async (id) => {
-            if (typeof db === 'undefined') return;
-            db.defaultBubbleThemeId = id;
-            const t = getBubbleTheme(id);
-            if (typeof saveData === 'function') await saveData();
-            if (typeof showToast === 'function') showToast(t ? `全局默认气泡：${t.name}` : '已恢复默认气泡');
-        }
+        mode: 'manage'
     });
 }
 

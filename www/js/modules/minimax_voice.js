@@ -18,7 +18,13 @@
     /* ===== 双引擎：每个角色可选 MiniMax 或 ElevenLabs（默认 MiniMax） ===== */
     function resolveEngine(characterId) {
         const cfg = load();
-        return (characterId && cfg.charEngines && cfg.charEngines[characterId] === 'elevenlabs') ? 'elevenlabs' : 'minimax';
+        if (characterId && cfg.charEngines && cfg.charEngines[characterId] === 'elevenlabs') {
+            /* 只有这个角色明确配了 ElevenLabs 音色才走 EL；
+               只填了 MiniMax 音色（或两边都填过又删了）就回 MiniMax，避免引擎串线导致音色错乱 */
+            if (cfg.charElVoices && cfg.charElVoices[characterId]) return 'elevenlabs';
+            return 'minimax';
+        }
+        return 'minimax';
     }
     function resolveElVoiceId(characterId) {
         const cfg = load();
@@ -113,6 +119,24 @@
                 }
             };
         } catch (e) { /* 缓存失败不影响播放 */ }
+    }
+
+    /* ===== 换音色后清掉旧音色的缓存：删掉重新填、改绑别的角色后，
+       旧音色合成的那批音频不能再被回放，否则听起来就是「音色混乱」 ===== */
+    async function purgeVoiceCache(prefix) {
+        if (!prefix) return;
+        try {
+            const d = await openTtsDb();
+            const keys = await new Promise((resolve) => {
+                const r = d.transaction(TTS_STORE).objectStore(TTS_STORE).getAllKeys();
+                r.onsuccess = () => resolve(r.result || []);
+                r.onerror = () => resolve([]);
+            });
+            const doomed = keys.filter(k => String(k).indexOf(String(prefix)) === 0);
+            if (!doomed.length) return;
+            const tx = d.transaction(TTS_STORE, 'readwrite');
+            doomed.forEach(k => tx.objectStore(TTS_STORE).delete(k));
+        } catch (e) { /* 清不掉也不影响播放 */ }
     }
 
     let _captureHook = null;
@@ -563,7 +587,8 @@
         }
         const blob = await resp.blob();
         if (!blob || !blob.size) throw new Error('ElevenLabs未返回音频');
-        putCachedAudio('el|' + text, voiceId + '|' + model, blob);
+        /* 缓存键和查询处保持一致：存剥离标记后的净文本，否则带标记的语音永远命中不了缓存 */
+        putCachedAudio('el|' + spoken, voiceId + '|' + model, blob);
         return playBlob(blob);
     }
 
@@ -705,15 +730,19 @@
         const cfg = load();
         const spoken = stripMarkers(text);
         const askedAsmr = ASMR_MARK.test(String(text || ''));
-        let key, cacheVoice;
+        let key, cacheVoice, engine, tagVoice;
         if (resolveEngine(characterId) === 'elevenlabs') {
             const voiceId = resolveElVoiceId(characterId);
             if (!voiceId) return;
+            engine = 'elevenlabs';
+            tagVoice = voiceId + '|' + (cfg.elModel || 'eleven_multilingual_v2');
             key = 'el|' + spoken;
-            cacheVoice = voiceId + '|' + (cfg.elModel || 'eleven_multilingual_v2');
+            cacheVoice = tagVoice;
         } else {
             const voiceId = resolveVoiceId(characterId);
             if (!voiceId) return;
+            engine = 'minimax';
+            tagVoice = voiceId;
             key = spoken;
             cacheVoice = voiceId + ((asmrEnabled(characterId) || askedAsmr) ? '|asmr' : '');
         }
@@ -722,9 +751,25 @@
         try {
             const dataUrl = await blobToDataUrl(blob);
             const duration = await audioDurationOf(dataUrl);
-            message.genVoiceAudio = { data: dataUrl, duration };
+            /* 记下当时用的引擎和音色：之后音色ID被改过的话，genVoiceStale 会作废这条重说 */
+            message.genVoiceAudio = { data: dataUrl, duration, srcText: spoken, engine, voiceId: tagVoice };
             if (typeof saveData === 'function') { try { await saveData(); } catch (e) {} }
         } catch (e) { /* 固化失败不影响本次播放 */ }
+    }
+
+    /* 消息上固化的音频是不是旧音色说的：音色ID被改/删重填/换引擎后返回 true，
+       调用方把它作废，下次点击用当前音色重新合成一遍再固化 */
+    function genVoiceStale(message, characterId) {
+        const g = message && message.genVoiceAudio;
+        if (!g) return false;
+        const cfg = load();
+        const engine = resolveEngine(characterId);
+        let expected;
+        if (engine === 'elevenlabs') expected = resolveElVoiceId(characterId) + '|' + (cfg.elModel || 'eleven_multilingual_v2');
+        else expected = resolveVoiceId(characterId);
+        if (!expected || !String(expected.split('|')[0])) return false;   // 还没配音色就让播放时报错去
+        if (g.engine && g.engine !== engine) return true;
+        return String(g.voiceId || '') !== String(expected);
     }
 
     let _currentAudio = null;
@@ -749,6 +794,9 @@
         c.defaultVoiceId = defaultVoiceEl ? defaultVoiceEl.value.trim() : (c.defaultVoiceId || '');
         const ambEl = document.getElementById('minimax-amb-bed');
         if (ambEl) c.ambBed = ambEl.checked;
+        /* 默认音色换了：旧默认音色的缓存作废（那些没单独配音色的角色会换新声重说） */
+        const oldDefault = load().defaultVoiceId || '';
+        if (oldDefault && oldDefault !== c.defaultVoiceId) purgeVoiceCache(oldDefault);
         save(c);
         return { ok: true };
     }
@@ -766,8 +814,111 @@
         const st = parseFloat(elStabEl ? elStabEl.value : '0.35');
         c.elStability = isNaN(st) ? 0.35 : Math.min(1, Math.max(0, st));
         c.elBinaural = elBinauralEl ? elBinauralEl.checked : false;
+        /* 默认 EL 音色/模型换了：旧组合的缓存作废 */
+        const prev = load();
+        const oldElKey = (prev.elVoiceId || '') + '|' + (prev.elModel || 'eleven_multilingual_v2');
+        const newElKey = (c.elVoiceId || '') + '|' + (c.elModel || 'eleven_multilingual_v2');
+        if (prev.elVoiceId && oldElKey !== newElKey) purgeVoiceCache(prev.elVoiceId);
         save(c);
         return { ok: true, binaural: c.elBinaural };
+    }
+
+    /* ===== 声音模型：点「拉取」取 MiniMax 国内版的可用模型名，选中即回填 ===== */
+    const MM_MODEL_BUILTIN = [
+        { id: 'speech-2.5-hd-preview', note: '最新·高清' },
+        { id: 'speech-2.5-turbo-preview', note: '最新·快速' },
+        { id: 'speech-02-hd', note: '高清' },
+        { id: 'speech-02-turbo', note: '快速' },
+        { id: 'speech-01-turbo', note: '经典' },
+        { id: 'speech-01', note: '经典' }
+    ];
+    function pickModelArray(data) {
+        if (!data) return [];
+        if (Array.isArray(data)) return data;
+        const cand = data.models || data.model_list || data.modelList || (data.data && (data.data.models || data.data.list)) || data.list || [];
+        return Array.isArray(cand) ? cand : [];
+    }
+    function normModel(m) {
+        if (!m) return null;
+        if (typeof m === 'string') return { id: m, note: '' };
+        const id = m.id || m.model || m.model_id || m.model_name || m.name || m.title;
+        if (!id) return null;
+        return { id: String(id), note: String(m.note || m.desc || m.type || m.category || '') };
+    }
+    async function fetchMinimaxModels() {
+        const cfg = load();
+        if (!cfg.apiKey) throw new Error('请先填写 API Key');
+        const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
+        const hosts = isNewKey
+            ? ['https://api.minimax.cn', 'https://api.minimax.chat']
+            : ['https://api.minimax.chat', 'https://api.minimax.cn'];
+        const qs = cfg.groupId ? ('?GroupId=' + encodeURIComponent(cfg.groupId)) : '';
+        const paths = ['/v1/models', '/v1/model/list', '/v1/get_model_list'];
+        const out = [];
+        for (const h of hosts) {
+            for (const p of paths) {
+                try {
+                    const resp = await fetch(h + p + qs, { headers: { Authorization: 'Bearer ' + cfg.apiKey } });
+                    if (!resp.ok) continue;
+                    const data = await resp.json();
+                    if (data && data.base_resp && data.base_resp.status_code !== 0) continue;
+                    pickModelArray(data).forEach(raw => {
+                        const m = normModel(raw);
+                        if (m && !out.some(x => x.id === m.id)) out.push(m);
+                    });
+                    if (out.length) return out;
+                } catch (e) { /* 跨域或接口不存在，继续试下一个 */ }
+            }
+        }
+        return out;
+    }
+    function openModelSheet(list, fallbackNote) {
+        const old = document.getElementById('minimax-model-sheet');
+        if (old) old.remove();
+        const cur = (document.getElementById('minimax-voice-model') || {}).value || '';
+        const esc = (s) => String(s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+        const sheet = document.createElement('div');
+        sheet.id = 'minimax-model-sheet';
+        sheet.className = 'mm-model-sheet';
+        sheet.innerHTML = `
+            <div class="mm-model-panel">
+                <h4>选择声音模型${fallbackNote ? '<span class="mm-model-note">' + esc(fallbackNote) + '</span>' : ''}</h4>
+                <div class="mm-model-list">
+                    ${list.map(m => `<button type="button" class="mm-model-item${m.id === cur ? ' is-cur' : ''}" data-model="${esc(m.id)}">
+                        <span class="mm-model-id">${esc(m.id)}</span>
+                        ${m.note ? '<span class="mm-model-tag">' + esc(m.note) + '</span>' : ''}
+                    </button>`).join('')}
+                </div>
+                <button type="button" class="mm-model-cancel">取消</button>
+            </div>`;
+        document.body.appendChild(sheet);
+        sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+        sheet.querySelector('.mm-model-cancel').addEventListener('click', () => sheet.remove());
+        sheet.querySelectorAll('[data-model]').forEach(btn => btn.addEventListener('click', () => {
+            const el = document.getElementById('minimax-voice-model');
+            if (el) el.value = btn.dataset.model;
+            saveVoiceSettingsFromUI();
+            sheet.remove();
+            showToast('声音模型已设为 ' + btn.dataset.model);
+        }));
+    }
+    async function pullVoiceModels(btn) {
+        if (btn && btn.classList.contains('is-loading')) return;
+        if (btn) btn.classList.add('is-loading');
+        try {
+            const list = await fetchMinimaxModels();
+            if (list.length) {
+                openModelSheet(list, '');
+                showToast('已拉取 ' + list.length + ' 个模型');
+            } else {
+                openModelSheet(MM_MODEL_BUILTIN.map(m => ({ id: m.id, note: m.note })), '接口没返回列表，下面是常用模型');
+                showToast('接口没返回模型列表，已列常用模型');
+            }
+        } catch (e) {
+            openModelSheet(MM_MODEL_BUILTIN.map(m => ({ id: m.id, note: m.note })), '接口没返回列表，下面是常用模型');
+            showToast(e.message || '拉取失败，已列常用模型');
+        }
+        if (btn) btn.classList.remove('is-loading');
     }
 
     function initSettingsUI() {
@@ -784,6 +935,11 @@
 
         document.getElementById('minimax-char-voice-btn')?.addEventListener('click', () => openCharVoiceModal('minimax'));
         document.getElementById('minimax-sfx-btn')?.addEventListener('click', openSfxModal);
+        const modelPullBtn = document.getElementById('minimax-model-pull');
+        if (modelPullBtn && !modelPullBtn.__mmBound) {
+            modelPullBtn.__mmBound = true;
+            modelPullBtn.addEventListener('click', () => pullVoiceModels(modelPullBtn));
+        }
 
         const elKeyEl = document.getElementById('elevenlabs-api-key');
         if (elKeyEl) {
@@ -991,28 +1147,29 @@
         const attr = eng === 'minimax' ? 'data-char-voice' : 'data-char-elvoice';
         const ph = eng === 'minimax' ? 'MiniMax音色ID' : 'ElevenLabs音色ID';
         const rows = chars.map(c => {
-            const amb = (cfg.ambBedChar && cfg.ambBedChar[c.id]) || '';
+            const amb = (cfg.ambBedChar && cfg.ambBedChar[c.id]) || 'on';   // 默认开（环境音跟随→开）
             const asmr = asmrEnabled(c.id);
             return `
             <div class="mmv-cv-row">
                 <div class="mmv-cv-avatar"><img src="${c.avatar || ''}" onerror="this.style.visibility='hidden'"></div>
                 <div class="mmv-cv-main">
                     <div class="mmv-cv-name">${c.name || c.realName || '未命名'}</div>
-                    <input type="text" class="mmv-cv-input" ${attr}="${c.id}" value="${(cfg[dataKey] && cfg[dataKey][c.id]) || ''}" placeholder="${ph}">
+                    <div class="mmv-cv-line">
+                        <input type="text" class="mmv-cv-input" ${attr}="${c.id}" value="${(cfg[dataKey] && cfg[dataKey][c.id]) || ''}" placeholder="${ph}">
+                        <select data-char-amb="${c.id}" class="mmv-cv-input mmv-cv-select" title="该角色的环境音垫底">
+                            <option value="on"${amb === 'on' ? ' selected' : ''}>环境音·开</option>
+                            <option value="off"${amb === 'off' ? ' selected' : ''}>环境音·关</option>
+                        </select>
+                    </div>
                     <div class="mmv-cv-asmr">
-                        <label class="mmv-cv-asmr-label">
-                            <input type="checkbox" data-char-asmr="${c.id}"${asmr ? ' checked' : ''}>
-                            <span>ASMR 双耳语音</span>
+                        <label class="mmv-cv-asmr-label" data-ios-cb-skip>
+                            <input type="checkbox" data-char-asmr="${c.id}" data-ios-cb-skip${asmr ? ' checked' : ''}>
+                            <span class="mmv-asmr-track"></span>
+                            <span class="mmv-asmr-text">ASMR</span>
                         </label>
-                        <span class="mmv-cv-asmr-hint">耳机才听得出</span>
                         <button type="button" class="mmv-mini" data-asmr-preview="${c.id}">试听</button>
                     </div>
                 </div>
-                <select data-char-amb="${c.id}" class="mmv-cv-input mmv-cv-select" title="该角色的环境音垫底">
-                    <option value=""${amb === '' ? ' selected' : ''}>环境音·跟随</option>
-                    <option value="on"${amb === 'on' ? ' selected' : ''}>环境音·开</option>
-                    <option value="off"${amb === 'off' ? ' selected' : ''}>环境音·关</option>
-                </select>
             </div>`;
         }).join('');
         overlay.innerHTML = `
@@ -1023,7 +1180,6 @@
                 </div>
                 <div class="mmv-body">${rows}</div>
                 <div class="mmv-actions">
-                    ${eng === 'minimax' ? '<button type="button" class="mmv-btn" id="mm-cv-fetch">拉取音色</button>' : ''}
                     <button type="button" class="mmv-btn mmv-btn-primary" id="mm-cv-save">保存</button>
                 </div>
             </div>`;
@@ -1056,15 +1212,20 @@
                 c.charVoices = c.charVoices || {};
                 overlay.querySelectorAll('[data-char-voice]').forEach(input => {
                     const id = input.dataset.charVoice, val = input.value.trim();
+                    const old = c.charVoices[id] || '';
                     if (val) { c.charVoices[id] = val; delete c.charEngines[id]; }
                     else delete c.charVoices[id];
+                    /* 音色变了：旧音色的缓存整批作废，换过音色的老语音条用新音色重说 */
+                    if (old && old !== val) purgeVoiceCache(old);
                 });
             } else {
                 c.charElVoices = c.charElVoices || {};
                 overlay.querySelectorAll('[data-char-elvoice]').forEach(input => {
                     const id = input.dataset.charElvoice, val = input.value.trim();
+                    const old = c.charElVoices[id] || '';
                     if (val) { c.charElVoices[id] = val; c.charEngines[id] = 'elevenlabs'; }
                     else { delete c.charElVoices[id]; delete c.charEngines[id]; }
+                    if (old && old !== val) purgeVoiceCache(old);
                 });
             }
             save(c);
@@ -1072,30 +1233,7 @@
             showToast('角色语音设置已保存');
         });
         const fetchBtn = overlay.querySelector('#mm-cv-fetch');
-        if (fetchBtn) fetchBtn.addEventListener('click', async () => {
-            fetchBtn.disabled = true;
-            fetchBtn.textContent = '拉取中…';
-            try {
-                const list = await fetchMinimaxVoices();
-                if (!list.length) throw new Error('未拉取到音色');
-                const esc = (s) => String(s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
-                overlay.querySelectorAll('[data-char-voice]').forEach(input => {
-                    const cur = input.value.trim();
-                    const sel = document.createElement('select');
-                    sel.setAttribute('data-char-voice', input.getAttribute('data-char-voice'));
-                    sel.className = input.className;
-                    const opts = list.slice();
-                    if (cur && !opts.some(v => v.id === cur)) opts.unshift({ id: cur, name: cur });
-                    sel.innerHTML = '<option value="">未设置</option>' + opts.map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
-                    input.replaceWith(sel);
-                });
-                showToast('已拉取 ' + list.length + ' 个音色');
-            } catch (e) {
-                showToast(e.message || '拉取失败');
-            }
-            fetchBtn.disabled = false;
-            fetchBtn.textContent = '拉取音色';
-        });
+        if (fetchBtn) fetchBtn.remove();   // 拉取音色按钮已下线（音色ID 直接手填）
     }
 
     if (document.readyState === 'loading') {
@@ -1156,5 +1294,5 @@
         return new Blob([bytes], { type: 'audio/wav' });
     }
 
-    window.MinimaxVoice = { speak, speakSequence, playSfx, needsSequence, planVoice, bedForStore, stripMarkers, ambEnabled, stop, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, persistToMessage, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes };
+    window.MinimaxVoice = { speak, speakSequence, playSfx, needsSequence, planVoice, bedForStore, stripMarkers, ambEnabled, stop, stopBedSoft: stopBed, playBedStored: startBed, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, purgeVoiceCache, persistToMessage, genVoiceStale, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes };
 })();

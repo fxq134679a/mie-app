@@ -390,15 +390,15 @@ function showErrorModal(friendlyMessage, fullError) {
                 <div style="width: 60px; height: 60px; background: #ffebee; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px;">
                     <svg style="width: 32px; height: 32px; color: #d32f2f;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </div>
-                <h3 style="margin: 0 0 10px; color: #333; font-size: 18px; font-weight: 700;">出错了</h3>
-                <p style="margin: 0; color: #666; font-size: 15px; line-height: 1.5;">${friendlyMessage}</p>
+                <h3 style="margin: 0 0 10px; color: #333; font-size: calc(18px * var(--app-font-scale, 1)); font-weight: 700;">出错了</h3>
+                <p style="margin: 0; color: #666; font-size: calc(15px * var(--app-font-scale, 1)); line-height: 1.5;">${friendlyMessage}</p>
             </div>
             <div style="padding: 0 20px 25px; display: flex; flex-direction: column; gap: 10px;">
-                <button id="copy-error-btn" style="width: 100%; border-radius: 12px; font-weight: 600; font-size: 15px; padding: 12px; background: #f5f5f5; color: #555; border: none; display: flex; justify-content: center; align-items: center; cursor: pointer; transition: all 0.2s;">
+                <button id="copy-error-btn" style="width: 100%; border-radius: 12px; font-weight: 600; font-size: calc(15px * var(--app-font-scale, 1)); padding: 12px; background: #f5f5f5; color: #555; border: none; display: flex; justify-content: center; align-items: center; cursor: pointer; transition: all 0.2s;">
                     <svg style="width: 16px; height: 16px; margin-right: 6px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                     一键复制完整日志
                 </button>
-                <button id="close-error-modal-btn" style="width: 100%; border-radius: 12px; font-weight: 600; font-size: 16px; padding: 12px; background: #007aff; color: #fff; border: none; cursor: pointer;">
+                <button id="close-error-modal-btn" style="width: 100%; border-radius: 12px; font-weight: 600; font-size: calc(16px * var(--app-font-scale, 1)); padding: 12px; background: #007aff; color: #fff; border: none; cursor: pointer;">
                     我知道了
                 </button>
             </div>
@@ -511,6 +511,21 @@ function calculateVoiceDuration(text) {
     return Math.max(1, Math.min(60, Math.ceil(text.length / 3.5)));
 }
 
+/* 双语聊天模式下语音条念什么：「外文原句（中文翻译）」只说外文那句，翻译不念。
+   译文只认「挂在句子末尾」的那一段（「」优先，回退 ()（）），括号里必须有汉字，
+   免得把语气补充、韩语学习括号之类误当译文砍掉。 */
+function stripBilingualTranslationForSpeech(text) {
+    const s = String(text || '').trim();
+    if (!s) return s;
+    const tail = '[\\s。．.!！?？~～…]*$';
+    const curve = s.match(new RegExp('^([\\s\\S]*?)「([^「」]+)」' + tail));
+    if (curve && curve[1].trim() && /[\u4e00-\u9fa5]/.test(curve[2])) return curve[1].trim();
+    const paren = s.match(new RegExp('^([\\s\\S]*?)[（(]([^（）()]+)[)）]' + tail));
+    if (paren && paren[1].trim() && /[\u4e00-\u9fa5]/.test(paren[2])) return paren[1].trim();
+    return s;
+}
+if (typeof window !== 'undefined') window.stripBilingualTranslationForSpeech = stripBilingualTranslationForSpeech;
+
 // 状态栏「随机状态」：开关打开后，每次生成状态从用户维护的「状态预设」里随机取一条来用
 function getStatusPresetList() {
     const presets = (typeof db !== 'undefined' && Array.isArray(db.statusBarPresets)) ? db.statusBarPresets : [];
@@ -576,6 +591,129 @@ function renderStatusTemplate(template, match) {
         const value = match[Number(groupIndex)];
         return value === undefined ? fullMatch : value;
     });
+}
+
+/* ── 状态栏卡片 → 顶栏「简短状态」 ─────────────────────────────
+   状态栏卡片格式是用户自定义的（JSON / 一行竖线分隔 / 带样式的 HTML 都有人写），
+   这里只负责从最新一张卡里尽量抽一个能看的短标签：心情 > 状态/此刻/动作 > 地点+心情。
+   抽不出来就返回空，保持原文字不动，绝不把 JSON 原文糊到顶栏上。 */
+function statusPanelPlainText(html) {
+    let s = String(html || '');
+    if (!s) return '';
+    s = s.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ');
+    s = s.replace(/<(br|hr)\s*\/?>/gi, '\n');
+    s = s.replace(/<\/(div|p|li|tr|td|th|h[1-6]|section|article|ul|ol)>/gi, '\n');
+    s = s.replace(/<[^>]+>/g, '');
+    try {
+        const ta = document.createElement('textarea');
+        ta.innerHTML = s;
+        s = ta.value;
+    } catch (e) { /* 非浏览器环境跳过解码 */ }
+    return s.replace(/\u00a0/g, ' ');
+}
+
+const STATUS_SHORT_LABELS = [
+    ['心情', '情绪', '神态', '表情'],
+    ['状态', '此刻', '现在', '当前', '动作', '正在', '姿态', '行为'],
+    ['地点', '位置', '场景', '所在', '去处']
+];
+const STATUS_SHORT_SKIP = ['好感', '关系', '进度', '时间', '日期', '轮次', '回合', '姓名', '名字', '身高', '体重', '天气'];
+
+function _statusSegClean(t) {
+    return String(t || '')
+        .replace(/^[\s\[【(（<「『"'*#·•\-—]+/, '')
+        .replace(/[\s\]】)）」』"'*>]+$/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+function _statusClamp(t, max) {
+    const s = String(t || '').trim();
+    const lim = max || 14;
+    return s.length <= lim ? s : s.slice(0, lim) + '…';
+}
+
+// 从角色最新的状态栏卡片里抽一句简短状态（抽不到返回 ''）
+function statusPanelShortLabel(char) {
+    const sp = (char && char.statusPanel) || {};
+    const html = (sp.history && sp.history[0] && sp.history[0].html) || sp.currentStatusHtml || '';
+    const raw = statusPanelPlainText(html);
+    if (!raw.trim()) return '';
+
+    const name = String((char && (char.realName || char.name)) || '').trim();
+    let segs = raw.split(/[\n|｜]+/).map(_statusSegClean).filter(Boolean);
+
+    // JSON 卡片：{"地点":"卧室","心情":"平静"}
+    const jsonSrc = raw.trim();
+    if (/^[[{]/.test(jsonSrc)) {
+        try {
+            const walk = (v, out) => {
+                if (!v || typeof v !== 'object') return;
+                Object.keys(v).forEach(k => {
+                    const val = v[k];
+                    if (val && typeof val === 'object') walk(val, out);
+                    else if (val !== null && val !== undefined && String(val).trim()) out.push(k + '：' + val);
+                });
+            };
+            const flat = [];
+            walk(JSON.parse(jsonSrc), flat);
+            if (flat.length) segs = flat.map(_statusSegClean).filter(Boolean);
+        } catch (e) { /* 不是合法 JSON 就当普通文本处理 */ }
+    }
+
+    const pairs = segs.map(s => {
+        const m = s.match(/^([^：:]{1,10})[：:]\s*([\s\S]+)$/);
+        // 「23:10」这种不是“标签：值”，别把时间拆成心情
+        const timeLike = m && /^[\d\s年月日/.+-]+$/.test(m[1]);
+        return (m && !timeLike) ? { label: _statusSegClean(m[1]), value: _statusSegClean(m[2]) } : { label: '', value: s };
+    }).filter(p => p.value && p.value !== name);
+    const isTimeOrNumber = v => /^[\d\s:：/.+-]+$/.test(v) || /^\d{1,2}\s*[:：]\s*\d{2}$/.test(v);
+
+    const pick = words => {
+        for (const label of words) {
+            const hit = pairs.find(p => p.label && p.label.indexOf(label) >= 0);
+            if (hit) return hit.value;
+        }
+        return '';
+    };
+
+    const mood = pick(STATUS_SHORT_LABELS[0]);
+    const doing = pick(STATUS_SHORT_LABELS[1]);
+    const place = pick(STATUS_SHORT_LABELS[2]);
+
+    // 「地点 · 心情」拼起来更像一眼能读的状态，太长就只留一个
+    if (mood && place && mood.length <= 8 && place.length <= 8) return _statusClamp(place + ' · ' + mood);
+    if (mood) return _statusClamp(mood);
+    if (doing) return _statusClamp(doing);
+    if (place) return _statusClamp(place);
+
+    // 没有标签：取第一段非进度类、非时间数字的短文本
+    const fallback = pairs.find(p =>
+        !p.label && p.value.length <= 16 && !isTimeOrNumber(p.value) && !STATUS_SHORT_SKIP.some(w => p.value.indexOf(w) >= 0)
+    );
+    if (fallback) return _statusClamp(fallback.value);
+    const labeled = pairs.find(p =>
+        !isTimeOrNumber(p.value) && !STATUS_SHORT_SKIP.some(w => (p.label || '').indexOf(w) >= 0) && p.value.length <= 16
+    );
+    return labeled ? _statusClamp(labeled.value) : '';
+}
+
+// 状态栏换了 → 顶栏角色名下面那行短状态跟着换（顺带写回角色 status，列表/重进也一致）
+function syncChatStatusShortText(char) {
+    if (!char || !char.statusPanel || char.statusPanel.enabled !== true) return '';
+    const short = statusPanelShortLabel(char);
+    if (!short) return '';
+    char.status = short;
+    const isOpen = (typeof currentChatId !== 'undefined') && currentChatId === char.id;
+    if (isOpen) {
+        const el = document.getElementById('chat-room-status-text');
+        if (el) el.textContent = short;
+        if (typeof applyStatusDotColor === 'function') applyStatusDotColor(char.id);
+    }
+    return short;
+}
+if (typeof window !== 'undefined') {
+    window.statusPanelShortLabel = statusPanelShortLabel;
+    window.syncChatStatusShortText = syncChatStatusShortText;
 }
 
 // 预设里的正则可能写成 "/xxx/gs"，也可能直接写 xxx
@@ -1554,8 +1692,8 @@ window.showPayPassword = function (options) {
 
 /* 头部 */
 .paypwd-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:4px 0 14px;}
-.paypwd-eyebrow{font-size:11px;font-weight:700;letter-spacing:2.5px;color:#9a9aa0;margin-bottom:4px;}
-.paypwd-title{font-size:22px;font-weight:800;color:#000;letter-spacing:-.4px;}
+.paypwd-eyebrow{font-size:calc(11px * var(--app-font-scale, 1));font-weight:700;letter-spacing:2.5px;color:#9a9aa0;margin-bottom:4px;}
+.paypwd-title{font-size:calc(22px * var(--app-font-scale, 1));font-weight:800;color:#000;letter-spacing:-.4px;}
 .paypwd-close{flex:none;width:34px;height:34px;border:none;background:#f2f2f7;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#6e6e73;transition:background .15s,transform .1s;-webkit-tap-highlight-color:transparent;}
 .paypwd-close:active{background:#e5e5ea;transform:scale(.92)}
 .paypwd-close svg{width:16px;height:16px;}
@@ -1569,43 +1707,43 @@ window.showPayPassword = function (options) {
 .paypwd-route-line::before{content:'';position:absolute;top:14px;bottom:16px;left:50%;width:1.5px;background:#d1d1d6;transform:translateX(-50%);}
 .paypwd-route-body{flex:1;display:flex;flex-direction:column;gap:12px;padding-top:0px;}
 .paypwd-route-row{display:flex;flex-direction:column;gap:2px;}
-.paypwd-route-label{font-size:10px;font-weight:700;letter-spacing:1.8px;color:#8a8a90;}
-.paypwd-route-value{display:flex;align-items:center;gap:4px;font-size:15px;font-weight:600;color:#000;}
+.paypwd-route-label{font-size:calc(10px * var(--app-font-scale, 1));font-weight:700;letter-spacing:1.8px;color:#8a8a90;}
+.paypwd-route-value{display:flex;align-items:center;gap:4px;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#000;}
 .paypwd-route-value svg{color:#8a8a90;}
 
 /* TOTAL 角标 */
 .paypwd-total{flex:none;background:#000;color:#fff;border-radius:14px;padding:10px 14px;min-width:90px;text-align:center;align-self:center;box-shadow:0 6px 18px rgba(0,0,0,.18);}
-.paypwd-total-label{font-size:10px;font-weight:700;letter-spacing:2px;color:rgba(255,255,255,.6);}
-.paypwd-total-num{font-size:22px;font-weight:800;letter-spacing:-.5px;line-height:1.1;margin:2px 0;}
-.paypwd-total-unit{font-size:11px;color:rgba(255,255,255,.5);letter-spacing:1.5px;}
+.paypwd-total-label{font-size:calc(10px * var(--app-font-scale, 1));font-weight:700;letter-spacing:2px;color:rgba(255,255,255,.6);}
+.paypwd-total-num{font-size:calc(22px * var(--app-font-scale, 1));font-weight:800;letter-spacing:-.5px;line-height:1.1;margin:2px 0;}
+.paypwd-total-unit{font-size:calc(11px * var(--app-font-scale, 1));color:rgba(255,255,255,.5);letter-spacing:1.5px;}
 
 /* ITEM / DATE / TIME */
 .paypwd-meta{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;padding:10px 4px;margin-bottom:10px;border-top:1px solid #e5e5ea;border-bottom:1px solid #e5e5ea;}
 .paypwd-meta-col{display:flex;flex-direction:column;gap:2px;}
-.paypwd-meta-label{font-size:10px;font-weight:700;letter-spacing:1.8px;color:#8a8a90;}
-.paypwd-meta-val{font-size:13px;font-weight:600;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.paypwd-meta-label{font-size:calc(10px * var(--app-font-scale, 1));font-weight:700;letter-spacing:1.8px;color:#8a8a90;}
+.paypwd-meta-val{font-size:calc(13px * var(--app-font-scale, 1));font-weight:600;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
 /* 密码输入区 */
-.paypwd-prompt{font-size:13px;color:#8a8a90;text-align:center;margin:4px 0 10px;}
+.paypwd-prompt{font-size:calc(13px * var(--app-font-scale, 1));color:#8a8a90;text-align:center;margin:4px 0 10px;}
 .paypwd-boxes{display:flex;justify-content:center;gap:10px;margin-bottom:4px;}
 .paypwd-box{
     width:46px;height:46px;border-radius:6px;background:#e5e5ea;border:none;
-    display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#000;
+    display:flex;align-items:center;justify-content:center;font-size:calc(24px * var(--app-font-scale, 1));font-weight:700;color:#000;
     transition:background .12s;
 }
 .paypwd-box.filled{background:#fff;box-shadow:0 0 0 1px #000;}
-.paypwd-error{display:none;font-size:12px;color:#ff3b30;text-align:center;min-height:16px;margin-bottom:6px;}
+.paypwd-error{display:none;font-size:calc(12px * var(--app-font-scale, 1));color:#ff3b30;text-align:center;min-height:16px;margin-bottom:6px;}
 
 /* 键盘（直接连在卡片下面，sheet 内） */
 .paypwd-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 16px 18px;background:#fff;}
 .paypwd-key{
-    height:50px;border:none;background:#f2f2f7;border-radius:14px;font-size:22px;font-weight:600;color:#000;
+    height:50px;border:none;background:#f2f2f7;border-radius:14px;font-size:calc(22px * var(--app-font-scale, 1));font-weight:600;color:#000;
     cursor:pointer;display:flex;align-items:center;justify-content:center;
     transition:transform .08s,background .1s;-webkit-tap-highlight-color:transparent;
 }
 .paypwd-key:active{transform:scale(.95);background:#e5e5ea;}
 .paypwd-key svg{width:22px;height:22px;color:#000;}
-.paypwd-key-pay{background:#000;color:#fff;font-size:16px;font-weight:700;letter-spacing:1px;}
+.paypwd-key-pay{background:#000;color:#fff;font-size:calc(16px * var(--app-font-scale, 1));font-weight:700;letter-spacing:1px;}
 .paypwd-key-pay:active{background:#222;}
 
 /* shake */

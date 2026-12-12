@@ -784,7 +784,7 @@ function setupCommunityModule() {
         if (!groupsList) return;
         const groups = db.communityGroups || [];
         if (groups.length === 0) {
-            groupsList.innerHTML = '<div style="padding: 10px; text-align: center; color: #999; font-size: 13px;">暂无群组</div>';
+            groupsList.innerHTML = '<div style="padding: 10px; text-align: center; color: #999; font-size: calc(13px * var(--app-font-scale, 1));">暂无群组</div>';
             return;
         }
 

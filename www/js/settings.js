@@ -318,11 +318,11 @@ function renderBoundWorldBooks(type, worldBookIds) {
             const globalFolder = hasGlobalAncestor(wb.id);
             const isGlobalBound = !!globalFolder;
             const card = document.createElement('div');
-            card.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #eee; font-size: 13px; color: #666;';
-            const globalLabel = isGlobalBound ? '<span style="font-size:10px;color:#4CAF50;background:rgba(76,175,80,0.1);border:1px solid #4CAF50;border-radius:8px;padding:1px 5px;margin-right:6px;white-space:nowrap;">全局</span>' : '';
+            card.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #eee; font-size: calc(13px * var(--app-font-scale, 1)); color: #666;';
+            const globalLabel = isGlobalBound ? '<span style="font-size:calc(10px * var(--app-font-scale, 1));color:#4CAF50;background:rgba(76,175,80,0.1);border:1px solid #4CAF50;border-radius:8px;padding:1px 5px;margin-right:6px;white-space:nowrap;">全局</span>' : '';
             card.innerHTML = `
                 <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;">${globalLabel}${wb.name}</span>
-                ${isGlobalBound ? '<span style="font-size:11px;color:#aaa;padding:2px 6px;">自动绑定</span>' : '<button class="bound-wb-unbind-btn" data-id="'+id+'" style="background:none;border:none;color:#999;font-size:12px;padding:2px 6px;cursor:pointer;">解绑</button>'}
+                ${isGlobalBound ? '<span style="font-size:calc(11px * var(--app-font-scale, 1));color:#aaa;padding:2px 6px;">自动绑定</span>' : '<button class="bound-wb-unbind-btn" data-id="'+id+'" style="background:none;border:none;color:#999;font-size:calc(12px * var(--app-font-scale, 1));padding:2px 6px;cursor:pointer;">解绑</button>'}
             `;
             
             const unbindBtn = card.querySelector('.bound-wb-unbind-btn');
@@ -371,7 +371,7 @@ function loadSettingsToSidebar() {
         const charGroups = (e.stickerGroups || '').split(/[,，]/).map(s => s.trim());
 
         if (allGroups.length === 0) {
-            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:12px;">暂无表情包分组</span>';
+            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:calc(12px * var(--app-font-scale, 1));">暂无表情包分组</span>';
         } else {
             allGroups.forEach(group => {
                 const tag = document.createElement('div');
@@ -1002,7 +1002,7 @@ function openApiManageModal() {
         const left = document.createElement('div');
         left.style.flex = '1';
         left.style.minWidth = '0';
-        left.innerHTML = '<div style="font-weight:600;">'+p.name+'</div><div style="font-size:12px;color:#666;margin-top:4px;">' + (p.data && p.data.provider ? ('提供者：'+p.data.provider) : '') + '</div>';
+        left.innerHTML = '<div style="font-weight:600;">'+p.name+'</div><div style="font-size:calc(12px * var(--app-font-scale, 1));color:#666;margin-top:4px;">' + (p.data && p.data.provider ? ('提供者：'+p.data.provider) : '') + '</div>';
 
         const btns = document.createElement('div');
         btns.style.display = 'flex';
@@ -2449,16 +2449,16 @@ function renderCustomizeForm() {
                 <span>${name || '模式切换'}</span>
             </div>
             <div class="kkt-item-control" style="gap: 8px;">
-                <input type="url" placeholder="URL" value="${(db.customIcons && db.customIcons[id]) || ''}" data-icon-id="${id}" style="text-align:right; border:none; background:transparent; width: 100px; font-size: 13px; color: #888;">
+                <input type="url" placeholder="URL" value="${(db.customIcons && db.customIcons[id]) || ''}" data-icon-id="${id}" style="text-align:right; border:none; background:transparent; width: 100px; font-size: calc(13px * var(--app-font-scale, 1)); color: #888;">
                 <input type="file" id="upload-icon-${id}" data-icon-id="${id}" accept="image/*" style="display:none;" class="icon-upload-input">
-                <label for="upload-icon-${id}" class="btn btn-small btn-neutral" style="padding: 4px 8px; font-size: 12px; margin: 0; cursor: pointer;">📷</label>
-                <button type="button" class="reset-icon-btn btn btn-small" data-id="${id}" style="padding: 4px 8px; font-size: 12px; margin: 0; background-color: #f0f0f0; color: #666; border:none;">↺</button>
+                <label for="upload-icon-${id}" class="btn btn-small btn-neutral" style="padding: 4px 8px; font-size: calc(12px * var(--app-font-scale, 1)); margin: 0; cursor: pointer;">📷</label>
+                <button type="button" class="reset-icon-btn btn btn-small" data-id="${id}" style="padding: 4px 8px; font-size: calc(12px * var(--app-font-scale, 1)); margin: 0; background-color: #f0f0f0; color: #666; border:none;">↺</button>
             </div>
         </div>`;
     });
 
     const appearanceSection = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666;">界面与外观</div>
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: calc(13px * var(--app-font-scale, 1)); color: #666;">界面与外观</div>
     <div class="kkt-group">
         <!-- 字体大小 -->
         <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding-bottom: 15px;">
@@ -2469,7 +2469,7 @@ function renderCustomizeForm() {
                 <div class="kkt-item-content">
                     <div class="kkt-item-title">全局字体大小</div>
                 </div>
-                <span id="font-size-value" style="color: var(--primary-color); font-weight: bold; font-size: 16px;">${(db.fontSizeScale || 1.0).toFixed(1)}x</span>
+                <span id="font-size-value" style="color: var(--primary-color); font-weight: bold; font-size: calc(16px * var(--app-font-scale, 1));">${(db.fontSizeScale || 1.0).toFixed(1)}x</span>
             </div>
             <input type="range" id="font-size-slider" min="0.8" max="1.5" step="0.1" value="${db.fontSizeScale || 1.0}" style="width: 100%; accent-color: var(--primary-color); margin-top: 8px;">
         </div>
@@ -2498,7 +2498,7 @@ function renderCustomizeForm() {
     `;
 
     const soundSectionHTML = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666; margin-top: 20px;">声音与振动</div>
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: calc(13px * var(--app-font-scale, 1)); color: #666; margin-top: 20px;">声音与振动</div>
     <div class="kkt-group">
         <div class="kkt-item" onclick="document.getElementById('sound-settings-modal').classList.add('visible')" style="cursor: pointer;">
             <div class="kkt-item-icon" style="background: transparent; color: #34C759;">
@@ -2513,7 +2513,7 @@ function renderCustomizeForm() {
     `;
 
     const iconsSectionHTML = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666; margin-top: 20px;">个性化</div>
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: calc(13px * var(--app-font-scale, 1)); color: #666; margin-top: 20px;">个性化</div>
     <div class="kkt-group">
         <div class="kkt-item" onclick="document.getElementById('icon-settings-modal').classList.add('visible')" style="cursor: pointer;">
             <div class="kkt-item-icon" style="background: transparent; color: #FF2D55;">
@@ -2541,18 +2541,18 @@ function renderCustomizeForm() {
                     <button class="icon-btn-simple" onclick="document.getElementById('font-settings-modal').classList.remove('visible')">✕</button>
                 </div>
                 <div class="form-group" style="margin-top: 15px;">
-                    <input type="text" id="customize-font-url" placeholder="例如：https://example.com/font.woff2" value="${db.fontUrl && db.fontUrl.startsWith('CustomFont_') ? '[本地字体] 已应用' : (db.fontUrl || '')}" style="width:100%; border:1px solid #eee; border-radius:8px; padding:10px; font-size: 14px;">
+                    <input type="text" id="customize-font-url" placeholder="例如：https://example.com/font.woff2" value="${db.fontUrl && db.fontUrl.startsWith('CustomFont_') ? '[本地字体] 已应用' : (db.fontUrl || '')}" style="width:100%; border:1px solid #eee; border-radius:8px; padding:10px; font-size: calc(14px * var(--app-font-scale, 1));">
                 </div>
                 <div class="form-group" style="margin-top: 10px;">
                     <input type="file" id="local-font-upload" accept=".ttf,.woff,.woff2,.otf" style="display: none;">
                     <label for="local-font-upload" class="btn btn-secondary" style="display: block; text-align: center; cursor: pointer; padding: 10px; border-radius: 8px; border: 1px dashed #ccc; background: #fafafa; color: #666;">
-                        <span style="font-size: 16px; margin-right: 5px;">📁</span> 从本地上传字体文件
+                        <span style="font-size: calc(16px * var(--app-font-scale, 1)); margin-right: 5px;">📁</span> 从本地上传字体文件
                     </label>
                 </div>
                 <div style="background:#f9f9f9; padding:10px; border-radius:8px; margin-top:15px; border: 1px solid #f0f0f0;">
                     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                        <label for="font-preset-select" style="width:auto;color:#666;font-size:13px;">预设库</label>
-                        <select id="font-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:13px; background: transparent;"><option value="">— 选择 —</option></select>
+                        <label for="font-preset-select" style="width:auto;color:#666;font-size:calc(13px * var(--app-font-scale, 1));">预设库</label>
+                        <select id="font-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:calc(13px * var(--app-font-scale, 1)); background: transparent;"><option value="">— 选择 —</option></select>
                     </div>
                     <div style="display:flex;gap:8px;justify-content: flex-end;">
                         <button type="button" id="font-apply-preset-btn" class="btn btn-small btn-primary" style="padding:4px 8px;">应用</button>
@@ -2576,15 +2576,15 @@ function renderCustomizeForm() {
                 </div>
                 <div class="form-group" style="margin-top: 15px; margin-bottom: 15px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                        <label for="global-beautification-css" style="font-weight: bold; font-size: 14px; color: var(--primary-color); margin-bottom: 0;">CSS代码</label>
+                        <label for="global-beautification-css" style="font-weight: bold; font-size: calc(14px * var(--app-font-scale, 1)); color: var(--primary-color); margin-bottom: 0;">CSS代码</label>
                         <button type="button" id="apply-global-css-now-btn" class="btn btn-primary btn-small" style="width:auto;">立即应用</button>
                     </div>
-                    <textarea id="global-beautification-css" class="form-group" rows="8" placeholder="在此输入CSS代码..." style="width:100%; border:1px solid #eee; border-radius:8px; padding:10px; font-family: monospace; font-size: 12px;"></textarea>
+                    <textarea id="global-beautification-css" class="form-group" rows="8" placeholder="在此输入CSS代码..." style="width:100%; border:1px solid #eee; border-radius:8px; padding:10px; font-family: monospace; font-size: calc(12px * var(--app-font-scale, 1));"></textarea>
                 </div>
                 <div style="background:#f9f9f9; padding:10px; border-radius:8px; border: 1px solid #f0f0f0;">
                     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                        <label for="global-css-preset-select" style="width:auto;color:#666;font-size:13px;">预设库</label>
-                        <select id="global-css-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:13px; background: transparent;"><option value="">-- 选择 --</option></select>
+                        <label for="global-css-preset-select" style="width:auto;color:#666;font-size:calc(13px * var(--app-font-scale, 1));">预设库</label>
+                        <select id="global-css-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:calc(13px * var(--app-font-scale, 1)); background: transparent;"><option value="">-- 选择 --</option></select>
                     </div>
                     <div style="display:flex;gap:8px;justify-content: flex-end;">
                         <button type="button" id="global-css-apply-btn" class="btn btn-small btn-primary" style="padding:4px 8px;">应用</button>
@@ -2603,9 +2603,9 @@ function renderCustomizeForm() {
                     <button class="icon-btn-simple" onclick="document.getElementById('sound-settings-modal').classList.remove('visible')">✕</button>
                 </div>
                 <div class="form-group" style="margin-top: 15px; margin-bottom: 15px;">
-                    <label style="font-weight: bold; font-size: 13px; color: #333;">开始生成提示音</label>
+                    <label style="font-weight: bold; font-size: calc(13px * var(--app-font-scale, 1)); color: #333;">开始生成提示音</label>
                     <div style="display: flex; gap: 8px; margin-top: 5px;">
-                        <input type="url" id="global-send-sound-url" placeholder="音频URL" value="${db.globalSendSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: 13px;">
+                        <input type="url" id="global-send-sound-url" placeholder="音频URL" value="${db.globalSendSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: calc(13px * var(--app-font-scale, 1));">
                         <input type="file" id="global-send-sound-upload" accept="audio/*" style="display: none;">
                         <label for="global-send-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer;">📂</label>
                         <button type="button" id="test-send-sound-btn" class="btn btn-primary btn-small" style="margin: 0;">▶</button>
@@ -2613,9 +2613,9 @@ function renderCustomizeForm() {
                     </div>
                 </div>
                 <div class="form-group">
-                    <label style="font-weight: bold; font-size: 13px; color: #333;">收到回复提示音</label>
+                    <label style="font-weight: bold; font-size: calc(13px * var(--app-font-scale, 1)); color: #333;">收到回复提示音</label>
                     <div style="display: flex; gap: 8px; margin-top: 5px;">
-                        <input type="url" id="global-receive-sound-url" placeholder="音频URL" value="${db.globalReceiveSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: 13px;">
+                        <input type="url" id="global-receive-sound-url" placeholder="音频URL" value="${db.globalReceiveSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: calc(13px * var(--app-font-scale, 1));">
                         <input type="file" id="global-receive-sound-upload" accept="audio/*" style="display: none;">
                         <label for="global-receive-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer;">📂</label>
                         <button type="button" id="test-receive-sound-btn" class="btn btn-primary btn-small" style="margin: 0;">▶</button>
@@ -2624,18 +2624,18 @@ function renderCustomizeForm() {
                 </div>
                 
                 <div class="form-group" style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center;">
-                    <label for="multi-msg-sound-switch" style="font-weight: bold; font-size: 13px; color: #333; margin-bottom: 0;">多条消息连续提示音</label>
+                    <label for="multi-msg-sound-switch" style="font-weight: bold; font-size: calc(13px * var(--app-font-scale, 1)); color: #333; margin-bottom: 0;">多条消息连续提示音</label>
                     <label class="kkt-switch">
                         <input type="checkbox" id="multi-msg-sound-switch" ${db.multiMsgSoundEnabled ? 'checked' : ''}>
                         <span class="kkt-slider"></span>
                     </label>
                 </div>
-                <p style="font-size: 12px; color: #999; margin-top: 5px;">开启后，AI 连续回复的多条消息都会触发提示音。</p>
+                <p style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; margin-top: 5px;">开启后，AI 连续回复的多条消息都会触发提示音。</p>
 
                 <div style="background:#f9f9f9; padding:10px; border-radius:8px; margin-top:15px; border: 1px solid #f0f0f0;">
                     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                        <label for="sound-preset-select" style="width:auto;color:#666;font-size:13px;">预设库</label>
-                        <select id="sound-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:13px; background: transparent;"><option value="">— 选择 —</option></select>
+                        <label for="sound-preset-select" style="width:auto;color:#666;font-size:calc(13px * var(--app-font-scale, 1));">预设库</label>
+                        <select id="sound-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:calc(13px * var(--app-font-scale, 1)); background: transparent;"><option value="">— 选择 —</option></select>
                     </div>
                     <div style="display:flex;gap:8px;justify-content: flex-end;">
                         <button type="button" id="sound-apply-preset-btn" class="btn btn-small btn-primary" style="padding:4px 8px;">应用</button>

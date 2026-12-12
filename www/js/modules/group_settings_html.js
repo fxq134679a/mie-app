@@ -16,7 +16,7 @@ const groupSettingsHtml = `
                     <!-- 隐藏的文件上传input -->
                     <input type="file" id="setting-group-avatar-upload" accept="image/*" style="display:none;">
                     <!-- 群名直接在这里显示/编辑 -->
-                    <input type="text" id="setting-group-name" autocomplete="off" class="kkt-profile-name-input" placeholder="输入群名" style="text-align:center; border:none; background:transparent; font-size:18px; font-weight:bold; margin-top:10px; width:80%;">
+                    <input type="text" id="setting-group-name" autocomplete="off" class="kkt-profile-name-input" placeholder="输入群名" style="text-align:center; border:none; background:transparent; font-size:calc(18px * var(--app-font-scale, 1)); font-weight:bold; margin-top:10px; width:80%;">
                 </div>
 
                 <form id="group-settings-form">
@@ -90,7 +90,7 @@ const groupSettingsHtml = `
                         <div class="kkt-item" id="setting-group-exclusive-api-model-row" style="display: none;">
                             <div class="kkt-item-label" style="flex:none; white-space:nowrap;">专属模型</div>
                             <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
-                                <select id="setting-group-exclusive-api-model" style="min-width:0; flex:1; border:none; background:transparent; text-align:right; font-size:14px; appearance:none; -webkit-appearance:none;">
+                                <select id="setting-group-exclusive-api-model" style="min-width:0; flex:1; border:none; background:transparent; text-align:right; font-size:calc(14px * var(--app-font-scale, 1)); appearance:none; -webkit-appearance:none;">
                                     <option value="">请先拉取模型</option>
                                 </select>
                                 <button type="button" class="btn btn-secondary" id="setting-group-exclusive-api-fetch-btn" style="width:auto; margin:0; padding:6px 12px; flex:none;">拉取</button>
@@ -200,7 +200,7 @@ const groupSettingsHtml = `
                                 </div>
                             </div>
                             <div id="group-bound-worldbooks-wrapper" style="display: none; padding-bottom: 10px;">
-                                <div id="group-bound-worldbooks-toggle" style="font-size: 12px; color: #999; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+                                <div id="group-bound-worldbooks-toggle" style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; cursor: pointer; display: flex; align-items: center; gap: 4px;">
                                     <span>已绑定世界书 (<span id="group-bound-count">0</span>)</span>
                                     <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.3s;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </div>
@@ -252,7 +252,7 @@ const groupSettingsHtml = `
                         <div class="kkt-item" id="group-bubble-library-entry" style="cursor:pointer;">
                             <div class="kkt-item-label">气泡库</div>
                             <div class="kkt-item-control">
-                                <span id="group-bubble-library-entry-name" style="font-size:12px;color:#999;">默认气泡</span>
+                                <span id="group-bubble-library-entry-name" style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;">默认气泡</span>
                                 <span class="kkt-arrow">›</span>
                             </div>
                         </div>
@@ -263,13 +263,13 @@ const groupSettingsHtml = `
                         <div class="kkt-item" id="group-member-bubble-toggle" style="cursor:pointer;">
                             <div class="kkt-item-label">成员专属气泡</div>
                             <div class="kkt-item-control">
-                                <span id="group-member-bubble-count" style="font-size:12px;color:#999;">0 人已设置</span>
+                                <span id="group-member-bubble-count" style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;">0 人已设置</span>
                                 <svg class="mb-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.3s;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                             </div>
                         </div>
                         <div id="group-member-bubble-panel" style="display:none; padding: 0 15px 12px;">
                             <div id="group-member-bubble-list"></div>
-                            <div style="font-size:11px;color:#999;margin-top:8px;line-height:1.5;">点成员选气泡库气泡；选「默认气泡」清除专属。没设专属的成员使用上方气泡库/自定义气泡样式的效果，聊天页 CSS 不受影响。</div>
+                            <div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;margin-top:8px;line-height:1.5;">点成员选气泡库气泡；选「默认气泡」清除专属。没设专属的成员使用上方气泡库/自定义气泡样式的效果，聊天页 CSS 不受影响。</div>
                         </div>
                     </div>
 
@@ -278,13 +278,13 @@ const groupSettingsHtml = `
                         <div class="kkt-item" id="group-member-avatar-frame-toggle" style="cursor:pointer;">
                             <div class="kkt-item-label">成员专属头像框</div>
                             <div class="kkt-item-control">
-                                <span id="group-member-avatar-frame-count" style="font-size:12px;color:#999;">0 人已设置</span>
+                                <span id="group-member-avatar-frame-count" style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;">0 人已设置</span>
                                 <svg class="maf-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.3s;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                             </div>
                         </div>
                         <div id="group-member-avatar-frame-panel" style="display:none; padding: 0 15px 12px;">
                             <div id="group-member-avatar-frame-list"></div>
-                            <div style="font-size:11px;color:#999;margin-top:8px;line-height:1.5;">点成员设置专属头像框（头像框库与私聊共用，可上传）。没设的成员不套头像框。</div>
+                            <div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;margin-top:8px;line-height:1.5;">点成员设置专属头像框（头像框库与私聊共用，可上传）。没设的成员不套头像框。</div>
                         </div>
                     </div>
 
@@ -302,7 +302,7 @@ const groupSettingsHtml = `
                         </div>
                         <div class="kkt-item" style="display:block;">
                              <div id="group-bubble-css-preview" class="bubble-css-preview" style="margin-bottom:10px;"></div>
-                             <div id="group-bubble-author-note" style="font-size: 12px; color: #999; margin-bottom: 5px; display: none;"></div>
+                             <div id="group-bubble-author-note" style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; margin-bottom: 5px; display: none;"></div>
                              
                              <!-- 群聊 CSS 搜索替换工具栏 -->
                              <div class="textarea-edit-toolbar" id="group-css-toolbar">

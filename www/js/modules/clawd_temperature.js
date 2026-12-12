@@ -98,7 +98,7 @@
             });
         } catch (e) {
             console.warn('[专属温度] 组件加载失败', e);
-            el.innerHTML = '<p style="font-size:12px;color:#c66;padding:6px 0;">滑块组件加载失败，请刷新页面重试</p>';
+            el.innerHTML = '<p style="font-size:calc(12px * var(--app-font-scale, 1));color:#c66;padding:6px 0;">滑块组件加载失败，请刷新页面重试</p>';
             return;
         }
         if (token !== mountToken) return;

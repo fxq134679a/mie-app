@@ -53,14 +53,14 @@
 }
 
 .shop-header-subtitle {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
     display: block;
     line-height: 1.2;
 }
 
 .shop-header-title {
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1a1a1a;
     margin: 0;
@@ -107,7 +107,7 @@
     flex: 1;
     border: none;
     background: transparent;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
     outline: none;
     min-width: 0;
@@ -124,7 +124,7 @@
     border: none;
     border-radius: 18px;
     padding: 6px 14px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     cursor: pointer;
     transition: all 0.2s;
 }
@@ -150,7 +150,7 @@
 
 .shop-tab-item {
     padding: 8px 18px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
     font-weight: 500;
     cursor: pointer;
@@ -209,7 +209,7 @@
     backdrop-filter: blur(4px);
     padding: 4px 8px;
     border-radius: 4px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: bold;
     align-self: flex-start;
     margin-bottom: 8px;
@@ -217,14 +217,14 @@
 }
 
 .shop-banner-title {
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     font-weight: 800;
     margin-bottom: 4px;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .shop-banner-desc {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     opacity: 0.9;
 }
 
@@ -232,7 +232,7 @@
     position: absolute;
     right: -10px;
     bottom: -10px;
-    font-size: 80px;
+    font-size: calc(80px * var(--app-font-scale, 1));
     opacity: 0.2;
     transform: rotate(-15deg);
 }
@@ -295,7 +295,7 @@
     right: 8px;
     background-color: rgba(0, 0, 0, 0.05);
     color: #999;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     padding: 2px 4px;
     border-radius: 2px;
 }
@@ -308,7 +308,7 @@
 }
 
 .shop-item-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     margin-bottom: 4px;
@@ -320,7 +320,7 @@
 }
 
 .shop-item-desc {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #999;
     margin-bottom: 8px;
     line-height: 1.4;
@@ -335,14 +335,14 @@
 }
 
 .shop-item-price {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #FF6B00;
 }
 
 .shop-item-price::before {
     content: '¥';
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     margin-right: 1px;
 }
 
@@ -356,7 +356,7 @@
     align-items: center;
     justify-content: center;
     color: #fff;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     transition: all 0.2s;
 }
 
@@ -457,14 +457,14 @@
 }
 
 .shop-empty-state .empty-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #333;
     margin-bottom: 8px;
 }
 
 .shop-empty-state .empty-subtitle {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #999;
     line-height: 1.5;
 }
@@ -545,7 +545,7 @@
 }
 
 .delivery-icon {
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     margin-right: 15px;
     width: 40px;
     height: 40px;
@@ -564,12 +564,12 @@
 .delivery-title {
     font-weight: 600;
     color: #333;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     margin-bottom: 2px;
 }
 
 .delivery-desc {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #888;
 }
 
@@ -590,7 +590,7 @@
     color: #fff;
     padding: 10px 15px;
     font-weight: 700;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     letter-spacing: 0.5px;
     display: flex;
     align-items: center;
@@ -612,7 +612,7 @@
 }
 
 .shop-order-icon {
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     width: 40px;
     height: 40px;
     background: #fff5f0;
@@ -629,7 +629,7 @@
 }
 
 .shop-order-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     margin-bottom: 2px;
@@ -639,7 +639,7 @@
 }
 
 .shop-order-delivery {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #888;
 }
 
@@ -649,7 +649,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     border-bottom-left-radius: 12px;
     border-bottom-right-radius: 12px;
 }
@@ -664,7 +664,7 @@
     background: rgba(76, 217, 100, 0.1);
     padding: 2px 8px;
     border-radius: 4px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 500;
 }
 
@@ -704,7 +704,7 @@
 }
 
 .shop-cart-page-title {
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1a1a1a;
 }
@@ -713,7 +713,7 @@
     background: none;
     border: none;
     padding: 4px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #999;
     cursor: pointer;
 }
@@ -821,7 +821,7 @@
 .shop-cart-total {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-weight: 500;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #fff;
     letter-spacing: -0.5px;
 }
@@ -906,12 +906,12 @@
     justify-content: space-between;
     align-items: center;
     font-weight: 600;
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     color: #1a1a1a;
 }
 
 .cart-clear-btn {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #999;
     cursor: pointer;
     font-weight: 400;
@@ -928,7 +928,7 @@
     text-align: center;
     color: #ccc;
     padding: 40px 0;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 
 .cart-item-row {
@@ -945,7 +945,7 @@
 
 .cart-item-name {
     flex: 1;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #333;
     padding-right: 10px;
     white-space: nowrap;
@@ -957,7 +957,7 @@
     font-weight: 600;
     color: #333;
     margin-right: 20px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
 }
 
 .cart-item-controls {
@@ -977,7 +977,7 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1;
     padding-bottom: 2px;
     transition: all 0.2s;
@@ -994,7 +994,7 @@
 }
 
 .cart-item-qty {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
     min-width: 20px;
     text-align: center;
@@ -1011,7 +1011,7 @@
 }
 
 .cart-total-price {
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1a1a1a;
     letter-spacing: -0.5px;
@@ -1023,7 +1023,7 @@
     border: none;
     padding: 14px 32px;
     border-radius: 30px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     box-shadow: 0 4px 12px rgba(255, 107, 0, 0.3);
@@ -1066,14 +1066,14 @@
 
 .receipt-brand {
     font-weight: 800;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     letter-spacing: 2px;
     margin-bottom: 4px;
     text-transform: uppercase;
 }
 
 .receipt-id {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #999;
 }
 
@@ -1088,7 +1088,7 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.4;
 }
 
@@ -1126,17 +1126,17 @@
 
 .receipt-total-label {
     font-weight: 900;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 
 .receipt-total-price {
     font-weight: 900;
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
 }
 
 .receipt-footer {
     padding: 10px 15px 2px 15px;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #666;
     display: flex;
     flex-direction: column;
@@ -1195,7 +1195,7 @@
     border: none;
     background: transparent;
     padding: 10px 0;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.2s;
@@ -1216,7 +1216,7 @@
 
 .receipt-pickup-code {
     text-align: center;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: bold;
     color: #333;
     margin: 10px 0;
@@ -1260,7 +1260,7 @@
     border-radius: 10px;
     border: none;
     background-color: #f5f5f5;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     cursor: pointer;
@@ -1305,7 +1305,7 @@
 
 .fav-title {
     margin: 0;
-    font-size: 27px;
+    font-size: calc(27px * var(--app-font-scale, 1));
     font-weight: 800;
     letter-spacing: -0.6px;
     color: #1c1c1e;
@@ -1313,7 +1313,7 @@
 
 .fav-subtitle {
     margin: 4px 0 0 0;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: rgba(60, 60, 67, 0.6);
 }
 
@@ -1392,7 +1392,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     color: rgba(60, 60, 67, 0.3);
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.45);
@@ -1422,7 +1422,7 @@
 
 .fav-name {
     margin-top: 8px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #1c1c1e;
     line-height: 1.3;
@@ -1446,19 +1446,19 @@
 }
 
 .fav-empty-icon {
-    font-size: 40px;
+    font-size: calc(40px * var(--app-font-scale, 1));
     margin-bottom: 10px;
 }
 
 .fav-empty-title {
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1c1c1e;
 }
 
 .fav-empty-sub {
     margin-top: 6px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: rgba(60, 60, 67, 0.6);
 }
 
@@ -1557,7 +1557,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 40px;
+    font-size: calc(40px * var(--app-font-scale, 1));
     color: rgba(60, 60, 67, 0.3);
 }
 
@@ -1581,7 +1581,7 @@
 
 .fav-detail-name {
     margin: 0;
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     font-weight: 800;
     letter-spacing: -0.4px;
     color: #1c1c1e;
@@ -1597,7 +1597,7 @@
 .fav-detail-chip {
     padding: 5px 12px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #1c1c1e;
     background: #f2f2f5;
     border: 1px solid rgba(0, 0, 0, 0.04);
@@ -1605,7 +1605,7 @@
 
 .fav-detail-desc {
     margin-top: 16px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.7;
     color: rgba(60, 60, 67, 0.78);
     white-space: pre-wrap;
@@ -1667,7 +1667,7 @@
 
 .fav-modal-title {
     margin: 0;
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1c1c1e;
 }
@@ -1730,7 +1730,7 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: rgba(60, 60, 67, 0.55);
 }
 
@@ -1756,7 +1756,7 @@
     display: block;
     margin-bottom: 6px;
     padding-left: 4px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 600;
     color: rgba(60, 60, 67, 0.6);
 }
@@ -1769,7 +1769,7 @@
     border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.95);
     background: rgba(255, 255, 255, 0.55);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #1c1c1e;
     outline: none;
     resize: none;
@@ -1796,7 +1796,7 @@
     border-radius: 14px;
     background: rgba(255, 59, 48, 0.1);
     color: #ff3b30;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
 }
@@ -1816,7 +1816,7 @@
     padding: 13px 0;
     border: none;
     border-radius: 16px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     transition: transform 0.15s ease;
@@ -1857,14 +1857,14 @@
     display: flex;
     align-items: center;
     padding: 10px 14px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     gap: 4px;
     flex-wrap: nowrap;
     overflow: hidden;
 }
 
 .pay-bubble-icon {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     flex-shrink: 0;
 }
 
@@ -1890,14 +1890,14 @@
 .pay-bubble-safe {
     color: #07c160;
     font-weight: 500;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     flex-shrink: 0;
     margin-left: 4px;
 }
 
 .pay-bubble-greet {
     padding: 2px 14px 10px 14px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #1a1a1a;
     font-weight: 500;
 }
@@ -1916,7 +1916,7 @@
 }
 
 .pay-bubble-cta {
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     font-weight: 800;
     color: #2a2318;
     letter-spacing: 0.5px;
@@ -1936,12 +1936,12 @@
 }
 
 .pay-bubble-card-label {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #888;
 }
 
 .pay-bubble-card-price {
-    font-size: 32px;
+    font-size: calc(32px * var(--app-font-scale, 1));
     font-weight: 800;
     color: #ff4d4f;
     letter-spacing: -0.5px;
@@ -1954,7 +1954,7 @@
     border: none;
     padding: 10px 0;
     border-radius: 22px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #5a4300;
     cursor: pointer;
@@ -1971,18 +1971,18 @@
     align-items: center;
     gap: 6px;
     padding: 10px 14px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
 }
 
 .pay-bubble-mini-icon {
     color: #888;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
 }
 
 .pay-bubble-status {
     margin-left: auto;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     padding: 2px 8px;
     border-radius: 10px;
     font-weight: 600;
@@ -2041,7 +2041,7 @@
 }
 
 .pd-title {
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1a1a1a;
 }
@@ -2094,14 +2094,14 @@
 }
 
 .pd-user-name {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1a1a1a;
     margin-bottom: 2px;
 }
 
 .pd-user-greet {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #888;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2123,7 +2123,7 @@
     border-radius: 50%;
     background: #07c160;
     color: #fff;
-    font-size: 32px;
+    font-size: calc(32px * var(--app-font-scale, 1));
     font-weight: 900;
     display: flex;
     align-items: center;
@@ -2143,7 +2143,7 @@
     border-radius: 50%;
     background: #ffd24d;
     color: #5a4300;
-    font-size: 26px;
+    font-size: calc(26px * var(--app-font-scale, 1));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2152,14 +2152,14 @@
 }
 
 .pd-status-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1a1a1a;
     margin-bottom: 8px;
 }
 
 .pd-status-amount {
-    font-size: 40px;
+    font-size: calc(40px * var(--app-font-scale, 1));
     font-weight: 900;
     color: #ff4d4f;
     letter-spacing: -1px;
@@ -2168,7 +2168,7 @@
 }
 
 .pd-status-sub {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #999;
 }
 
@@ -2183,14 +2183,14 @@
 }
 
 .pd-notice-title {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #8a6d00;
     margin-bottom: 6px;
 }
 
 .pd-notice-item {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #8a6d00;
     line-height: 1.6;
 }
@@ -2207,7 +2207,7 @@
     border: none;
     border-radius: 22px;
     padding: 12px 0;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     cursor: pointer;
     transition: transform 0.15s, box-shadow 0.15s;
@@ -2236,7 +2236,7 @@
 }
 
 .pd-section-title {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1a1a1a;
     margin-bottom: 12px;
@@ -2268,7 +2268,7 @@
 }
 
 .pd-item-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #1a1a1a;
     margin-bottom: 3px;
@@ -2278,12 +2278,12 @@
 }
 
 .pd-item-desc {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
 }
 
 .pd-item-price {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #1a1a1a;
     flex-shrink: 0;

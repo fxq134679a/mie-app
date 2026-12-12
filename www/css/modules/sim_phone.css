@@ -16,10 +16,10 @@ body.sim-phone-on .phone-screen {
     top: calc(var(--app-top, 0px) + var(--sim-gap-top, 68px)) !important;
     left: var(--sim-gap-side, 0px) !important;
     right: var(--sim-gap-side, 0px) !important;
-    bottom: var(--sim-gap-bottom, 2px) !important;
+    bottom: var(--sim-gap-bottom, 0px) !important;
     width: auto !important;
     height: auto !important;
-    border-radius: 44px;
+    border-radius: 44px 44px 0 0;
     border: 12px solid var(--sim-frame-color, #17171b);
     background-clip: padding-box;
     box-shadow:
@@ -81,6 +81,21 @@ body.sim-phone-on .phone-screen::after {
     pointer-events: none;
 }
 
+/* 底部黑托：手机框贴到屏幕底后，圆角外侧仍会漏出框外背景色（看起来像一条白边）。
+   这里用状态栏的伪元素铺一条与手机框同宽的黑色底条，把底部缝隙和圆角缺口一起填成手机边框色。 */
+body.sim-phone-on .sim-status-bar::after {
+    content: '';
+    position: fixed;
+    left: var(--sim-gap-side, 0px);
+    right: var(--sim-gap-side, 0px);
+    bottom: 0;
+    height: 14px;
+    border-radius: 0;
+    background: var(--sim-frame-color, #17171b);
+    pointer-events: none;
+    z-index: 100001;
+}
+
 /* 刘海两侧状态栏：左时间、右信号/WiFi/电池（锚定刘海两侧，留出间距，黑色） */
 .sim-status-bar {
     display: none;
@@ -92,7 +107,7 @@ body.sim-phone-on .phone-screen::after {
     z-index: 100001;
     pointer-events: none;
     color: #000;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.2px;
 }
@@ -101,7 +116,7 @@ body.sim-phone-on .phone-screen::after {
     position: absolute;
     top: -2px;
     right: calc(50% + 105px);
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
 }
 
 .sim-status-icons {
@@ -180,7 +195,7 @@ body.sim-phone-on .sim-status-bar {
     left: 50%;
     transform: translate(-50%, -50%);
     color: #fff;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
     font-weight: 700;
     font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
     letter-spacing: 0.3px;
@@ -215,6 +230,6 @@ body.sim-phone-on .sim-status-bar {
 
 #sim-phone-cfg .island-cfg-label {
     color: #000;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 500;
 }

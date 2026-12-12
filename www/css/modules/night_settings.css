@@ -1,0 +1,371 @@
+/* ============================================================================
+   角色设置风格 · 夜间（night-theme）
+   用法：给 #chat-settings-screen 加 .night-theme，并用 data-night 指定配色。
+        data-night="black"  夜色·纯黑（默认）
+        data-night="blue"   夜色·深蓝（预留）
+        data-night="amber"  夜色·暖灯（预留）
+   只改设置页自己的外观，不动聊天页、不动群聊设置。
+   ============================================================================ */
+
+/* ---------- 调色板 ---------- */
+#chat-settings-screen.night-theme {
+    --nt-bg: radial-gradient(120% 60% at 50% 0%, #121216 0%, #08080a 55%, #050506 100%);
+    --nt-bg-solid: #050506;
+    --nt-header: rgba(10, 10, 12, 0.86);
+    --nt-card: #15151a;
+    --nt-card-hover: #1d1d24;
+    --nt-divider: rgba(255, 255, 255, 0.07);
+    --nt-ink: #ececf1;
+    --nt-ink-sub: #8b8b96;
+    --nt-ink-faint: #5d5d67;
+    --nt-icon: #e6e6ec;
+    --nt-accent: #f1f1f6;
+    --nt-accent-ink: #0b0b0e;
+    --nt-track-off: #3a3a44;
+    --nt-field: #1a1a20;
+    --nt-pill: #23232b;
+    --nt-pill-ink: #dcdce6;
+    --nt-glow: rgba(255, 255, 255, 0.05);
+}
+
+#chat-settings-screen.night-theme[data-night="blue"] {
+    --nt-bg: radial-gradient(120% 62% at 50% 0%, #0e1c31 0%, #070d18 55%, #05080f 100%);
+    --nt-bg-solid: #05080f;
+    --nt-header: rgba(7, 13, 23, 0.86);
+    --nt-card: #0f1a2b;
+    --nt-card-hover: #16243a;
+    --nt-divider: rgba(120, 170, 255, 0.12);
+    --nt-ink: #e7efff;
+    --nt-ink-sub: #8394b0;
+    --nt-ink-faint: #5a6b86;
+    --nt-icon: #cfdcf5;
+    --nt-accent: #4b86ff;
+    --nt-accent-ink: #ffffff;
+    --nt-track-off: #2a3a55;
+    --nt-field: #111d31;
+    --nt-pill: #17263d;
+    --nt-pill-ink: #cbd8ee;
+    --nt-glow: rgba(90, 150, 255, 0.10);
+}
+
+#chat-settings-screen.night-theme[data-night="amber"] {
+    --nt-bg: radial-gradient(120% 62% at 50% 0%, #16110c 0%, #0b0908 58%, #070606 100%);
+    --nt-bg-solid: #070606;
+    --nt-header: rgba(11, 9, 7, 0.86);
+    --nt-card: #171310;
+    --nt-card-hover: #201a15;
+    --nt-divider: rgba(255, 200, 140, 0.10);
+    --nt-ink: #f2e8dc;
+    --nt-ink-sub: #a08d79;
+    --nt-ink-faint: #6d5f52;
+    --nt-icon: #e6d8c6;
+    --nt-accent: #e0a45c;
+    --nt-accent-ink: #1a1209;
+    --nt-track-off: #3c3129;
+    --nt-field: #1c1712;
+    --nt-pill: #241d17;
+    --nt-pill-ink: #e2d3c2;
+    --nt-glow: rgba(255, 190, 120, 0.10);
+}
+
+/* ---------- 页面底与顶栏 ---------- */
+#chat-settings-screen.night-theme {
+    background: var(--nt-bg) !important;
+    background-color: var(--nt-bg-solid) !important;
+}
+
+#chat-settings-screen.night-theme .app-header {
+    background: var(--nt-header) !important;
+    border-bottom: 1px solid var(--nt-divider) !important;
+}
+
+#chat-settings-screen.night-theme .app-header .title,
+#chat-settings-screen.night-theme .app-header .subtitle {
+    color: var(--nt-ink) !important;
+}
+
+#chat-settings-screen.night-theme .app-header .back-btn {
+    color: var(--nt-icon) !important;
+    background: transparent !important;
+}
+
+/* 保存键：玻璃 canvas 在深色底上会“消失”，直接换成实心强调色胶囊 */
+#chat-settings-screen.night-theme .app-header #chat-settings-save-btn.lgb-glass-button,
+#chat-settings-screen.night-theme .app-header #chat-settings-save-btn.lgb-glass-button[data-glass-ready] {
+    background: var(--nt-accent) !important;
+    border: none !important;
+    box-shadow: 0 4px 14px var(--nt-glow) !important;
+    color: var(--nt-accent-ink) !important;
+    -webkit-text-fill-color: var(--nt-accent-ink) !important;
+}
+
+#chat-settings-screen.night-theme .app-header #chat-settings-save-btn .lgb-label {
+    color: var(--nt-accent-ink) !important;
+    -webkit-text-fill-color: var(--nt-accent-ink) !important;
+    font-weight: 600 !important;
+}
+
+#chat-settings-screen.night-theme .app-header #chat-settings-save-btn canvas {
+    display: none !important;
+}
+
+/* ---------- 头像区 ---------- */
+#chat-settings-screen.night-theme .kkt-profile-name {
+    color: var(--nt-ink) !important;
+}
+
+#chat-settings-screen.night-theme .kkt-profile-avatar {
+    box-shadow: 0 0 0 2px var(--nt-divider), 0 10px 30px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* ---------- Tab ---------- */
+#chat-settings-screen.night-theme .settings-tabs {
+    background: var(--nt-card) !important;
+    border: 1px solid var(--nt-divider);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+}
+
+#chat-settings-screen.night-theme .settings-tab-item {
+    color: var(--nt-ink-sub) !important;
+}
+
+#chat-settings-screen.night-theme .settings-tab-item.active {
+    background: var(--nt-accent) !important;
+    color: var(--nt-accent-ink) !important;
+    box-shadow: 0 2px 10px var(--nt-glow) !important;
+}
+
+/* ---------- 卡片与行 ---------- */
+#chat-settings-screen.night-theme .kkt-group {
+    background: var(--nt-card) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 var(--nt-glow) !important;
+}
+
+#chat-settings-screen.night-theme .kkt-item {
+    background: var(--nt-card) !important;
+    border-bottom: 1px solid var(--nt-divider) !important;
+}
+
+#chat-settings-screen.night-theme .kkt-item:active {
+    background: var(--nt-card-hover) !important;
+}
+
+#chat-settings-screen.night-theme .kkt-item-label {
+    color: var(--nt-ink) !important;
+}
+
+#chat-settings-screen.night-theme .kkt-item-control,
+#chat-settings-screen.night-theme .kkt-item-control > span,
+#chat-settings-screen.night-theme .kkt-item-control > div,
+#chat-settings-screen.night-theme .kkt-item-control span[style] {
+    color: var(--nt-ink-sub) !important;
+}
+
+#chat-settings-screen.night-theme .kkt-arrow {
+    color: var(--nt-ink-faint) !important;
+}
+
+/* ---------- 表单控件 ---------- */
+#chat-settings-screen.night-theme .kkt-item select,
+#chat-settings-screen.night-theme #setting-char-ui-style {
+    color: var(--nt-ink) !important;
+    background: transparent !important;
+}
+
+#chat-settings-screen.night-theme .kkt-item select option {
+    background: var(--nt-card);
+    color: var(--nt-ink);
+}
+
+#chat-settings-screen.night-theme .kkt-item input[type="text"],
+#chat-settings-screen.night-theme .kkt-item input[type="number"],
+#chat-settings-screen.night-theme .kkt-item textarea,
+#chat-settings-screen.night-theme .ios-glass-input {
+    background: var(--nt-field) !important;
+    color: var(--nt-ink) !important;
+    border: 1px solid var(--nt-divider) !important;
+    box-shadow: none !important;
+}
+
+#chat-settings-screen.night-theme .kkt-item input::placeholder,
+#chat-settings-screen.night-theme .kkt-item textarea::placeholder {
+    color: var(--nt-ink-faint) !important;
+}
+
+#chat-settings-screen.night-theme .bubble-css-preview,
+#chat-settings-screen.night-theme #private-bubble-css-preview {
+    background: var(--nt-field) !important;
+    border-color: var(--nt-divider) !important;
+}
+
+#chat-settings-screen.night-theme input[type="range"] {
+    accent-color: var(--nt-accent) !important;
+}
+
+/* 滑杆是 canvas 玻璃组件（颜色写死在 liquidglass-range.js），先在深色页里压暗它 */
+#chat-settings-screen.night-theme [data-lgr-host] canvas {
+    filter: brightness(0.42) saturate(0.5) contrast(1.05);
+}
+
+/* ---------- 胶囊按钮 ---------- */
+#chat-settings-screen.night-theme .btn,
+#chat-settings-screen.night-theme .btn.btn-secondary,
+#chat-settings-screen.night-theme .cs-pill-btn,
+#chat-settings-screen.night-theme .mono-btn {
+    background: var(--nt-pill) !important;
+    background-image: none !important;
+    color: var(--nt-pill-ink) !important;
+    -webkit-text-fill-color: var(--nt-pill-ink) !important;
+    border: 1px solid var(--nt-divider) !important;
+    box-shadow: none !important;
+}
+
+#chat-settings-screen.night-theme .btn *,
+#chat-settings-screen.night-theme .cs-pill-btn *,
+#chat-settings-screen.night-theme .mono-btn * {
+    color: var(--nt-pill-ink) !important;
+    -webkit-text-fill-color: var(--nt-pill-ink) !important;
+}
+
+/* ---------- 开关 ---------- */
+#chat-settings-screen.night-theme .lgs-switch,
+#chat-settings-screen.night-theme #setting-tab-style .lgs-switch {
+    --lgs-accent: var(--nt-accent) !important;
+    --lgs-track-off: var(--nt-track-off) !important;
+}
+
+/* ---------- 其他区块 ---------- */
+#chat-settings-screen.night-theme .exclusive-settings-section,
+#chat-settings-screen.night-theme .exclusive-card {
+    background: var(--nt-card) !important;
+    border-color: var(--nt-divider) !important;
+}
+
+#chat-settings-screen.night-theme .section-title,
+#chat-settings-screen.night-theme .kkt-section-title {
+    color: var(--nt-ink-sub) !important;
+}
+
+/* 折叠区在夜间主题下用暗色分隔线 */
+#chat-settings-screen.night-theme #chat-bg-fold .kkt-item:last-child { border-bottom: 1px solid var(--nt-divider); }
+#chat-settings-screen.night-theme #setting-char-ui-style-item.fold-closed { border-bottom-color: transparent !important; }
+
+/* 夜间：聊天背景里的「点击更换」用主文字色，恢复默认保持次级色 */
+#chat-settings-screen.night-theme #chat-bg-fold .kkt-item-control > span[onclick] { color: var(--nt-ink) !important; }
+#chat-settings-screen.night-theme #chat-bg-fold .kkt-item-control > span:nth-child(2) { color: var(--nt-ink-faint) !important; }
+
+/* ============================================================================
+   功能页：互动功能控制中心（角色状态栏 / 主动发消息 / 朋友圈 / 商城 / 通话 …）
+   ============================================================================ */
+#chat-settings-screen.night-theme .feature-control-center {
+    background: var(--nt-card) !important;
+    border: 1px solid var(--nt-divider) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
+}
+
+#chat-settings-screen.night-theme .feature-card {
+    background: var(--nt-field) !important;
+    border: 1px solid var(--nt-divider) !important;
+    box-shadow: none !important;
+}
+
+#chat-settings-screen.night-theme .feature-card.is-on {
+    background: var(--nt-card-hover) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+#chat-settings-screen.night-theme .feature-card-title {
+    color: var(--nt-ink) !important;
+}
+
+#chat-settings-screen.night-theme .feature-card-icon {
+    color: var(--nt-icon) !important;
+}
+
+#chat-settings-screen.night-theme .feature-card-desc {
+    color: var(--nt-ink-sub) !important;
+}
+
+/* 卡片里的开关底座 / 纸片白底换成暗色，别在深色卡片上发白 */
+#chat-settings-screen.night-theme .feature-card .toggle-base,
+#chat-settings-screen.night-theme .feature-card .toggle-button,
+#chat-settings-screen.night-theme .feature-card .origami-paper,
+#chat-settings-screen.night-theme .feature-card .fc-imagegen-toggle,
+#chat-settings-screen.night-theme .feature-card .fc-airdrop-toggle {
+    background: #2a2a33 !important;
+    box-shadow: none !important;
+}
+
+#chat-settings-screen.night-theme .feature-card .toggle-base-inside {
+    background: #1c1c22 !important;
+}
+
+#chat-settings-screen.night-theme .feature-card .origami-knob {
+    background: #d2d2db !important;
+}
+
+/* 折纸开关（韩语学习模式那种 3D 白纸片）：整块压暗，保住立体造型不发白 */
+#chat-settings-screen.night-theme .fc-origami {
+    filter: brightness(0.6) saturate(0.85);
+}
+
+/* 灵动岛 / 折叠区标题 */
+#chat-settings-screen.night-theme .kkt-item-title {
+    color: var(--nt-ink) !important;
+}
+
+/* 清空聊天记录：暗底红字 */
+#chat-settings-screen.night-theme .kkt-danger-btn {
+    background: rgba(255, 82, 82, 0.12) !important;
+    color: #ff8a8a !important;
+    -webkit-text-fill-color: #ff8a8a !important;
+    border: 1px solid rgba(255, 82, 82, 0.28) !important;
+    box-shadow: none !important;
+}
+
+/* ============================================================================
+   专属页：折叠标题、编辑器标题、关键词特效列表、老式滑杆
+   ============================================================================ */
+#chat-settings-screen.night-theme .exclusive-settings-section > summary,
+#chat-settings-screen.night-theme #setting-tab-exclusive summary {
+    color: var(--nt-ink) !important;
+    background: transparent !important;
+}
+
+#chat-settings-screen.night-theme .exclusive-settings-section > summary::after,
+#chat-settings-screen.night-theme #setting-tab-exclusive summary::after {
+    color: var(--nt-ink-faint) !important;
+}
+
+#chat-settings-screen.night-theme .kkt-editor-title {
+    color: var(--nt-ink) !important;
+}
+
+#chat-settings-screen.night-theme .chatfx-rule-row {
+    border-bottom-color: var(--nt-divider) !important;
+}
+
+#chat-settings-screen.night-theme .chatfx-rule-name {
+    color: var(--nt-ink) !important;
+}
+
+#chat-settings-screen.night-theme .chatfx-rule-words {
+    color: var(--nt-ink-faint) !important;
+}
+
+/* 老式 kkt 开关（专属页仍在使用） */
+#chat-settings-screen.night-theme .kkt-slider {
+    background: var(--nt-track-off) !important;
+}
+
+#chat-settings-screen.night-theme .kkt-slider:before {
+    background: #d6d6de !important;
+}
+
+#chat-settings-screen.night-theme input:checked + .kkt-slider {
+    background: var(--nt-accent) !important;
+}
+
+#chat-settings-screen.night-theme input:checked + .kkt-slider:before {
+    background: var(--nt-accent-ink) !important;
+}

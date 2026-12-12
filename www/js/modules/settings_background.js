@@ -124,8 +124,37 @@
         }
     }
 
+    /* 2026-12-12：同一张卡里的三组可折叠（后台与保活 / 后台消息通知 / Heartbeat），
+       点标题行展开收起，状态记在 localStorage 里 */
+    const SUB_KEY = 'mie_api_bg_sub_open_v1';
+    function subState() {
+        try { return JSON.parse(localStorage.getItem(SUB_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function bindSubCollapse() {
+        const wraps = document.querySelectorAll('.kkt-sub-collapse[data-sub-key]');
+        if (!wraps.length) return;
+        const st = subState();
+        Array.prototype.forEach.call(wraps, (w) => {
+            const key = w.dataset.subKey;
+            if (st[key] === true) w.classList.add('is-open');
+            const head = w.querySelector('[data-sub-toggle]');
+            if (!head || head.__subBound) return;
+            head.__subBound = true;
+            head.addEventListener('click', (e) => {
+                if (e.target.closest('.kkt-switch, input, select, button, a')) return;
+                const open = !w.classList.contains('is-open');
+                w.classList.toggle('is-open', open);
+                const s = subState();
+                s[key] = open;
+                try { localStorage.setItem(SUB_KEY, JSON.stringify(s)); } catch (err) {}
+                if (open) { syncButtons(); refreshStatus(); }
+            });
+        });
+    }
+
     function boot() {
         bind();
+        bindSubCollapse();
         mountNotify();
         syncButtons();
         refreshStatus();

@@ -1,0 +1,1322 @@
+// —— 表情包管理页（更多 → 表情包）：白底 · 黑字 · iOS 液态玻璃 ——
+(function () {
+    const BODY_ID = 'sticker-manager-body';
+    const SCREEN_ID = 'sticker-manager-screen';
+    const TITLE_ID = 'sticker-manager-title';
+    const MANAGE_BTN_ID = 'sm-manage-btn';
+    const OVERLAY_ID = 'sm-overlay';
+
+    let view = 'home';          // 单页式：固定 home（保留变量兼容旧逻辑）
+    let browseGroup = 'all';    // 表情分组：all | '' (未分组) | 分组名
+    let kaoGroup = 'all';       // 颜文字分类：all | 分类下标
+    let manageMode = false;     // 多选态开关
+    let manageKind = 'emoji';   // 多选态作用在 emoji | kao
+    let emojiOpen = false;      // 表情区是否展开全部（默认只看前 20 个）
+    let kaoOpen = false;        // 颜文字区是否展开全部（默认只看前 12 条）
+    let picked = new Set();     // 表情用 id，颜文字用 "分类下标:条目下标"
+    let sheet = '';             // '' | move | groups | rename | confirm | kmove | cats
+    let kaoAddPick = 0;
+    let renameCtx = null;       // 页内改名表单上下文（替代 window.prompt，WKWebView 不支持）
+    let pendingConfirm = null;  // 页内二次确认上下文 { msg, act, data }（替代 window.confirm）
+    let wired = false;
+
+    const TITLES = {
+        home: '表情包',
+        emojiAdd: '添加表情',
+        emojiImport: '批量导入',
+        browse: '整理表情',
+        kaoAdd: '添加颜文字',
+        kaoImport: '批量导入',
+        kaoBrowse: '整理颜文字'
+    };
+
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function body() { return document.getElementById(BODY_ID); }
+
+    // 弹层挂在 body 上，页面上有玻璃模糊层时 fixed 才不会被裁掉
+    function overlay() {
+        let ov = document.getElementById(OVERLAY_ID);
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = OVERLAY_ID;
+            document.body.appendChild(ov);
+            ov.addEventListener('click', (e) => {
+                if (e.target === ov) { sheet = ''; pendingConfirm = null; drawSheet(); return; }
+                const node = e.target.closest('[data-act]');
+                if (!node) return;
+                e.preventDefault();
+                e.stopPropagation();
+                act(node.dataset.act, node);
+            });
+        }
+        return ov;
+    }
+
+    function find(sel) {
+        const ov = document.getElementById(OVERLAY_ID);
+        const a = ov ? ov.querySelector(sel) : null;
+        if (a) return a;
+        const el = body();
+        return el ? el.querySelector(sel) : null;
+    }
+
+    // 分组列表：db.stickerGroups 是持久化的有序分组（支持新建空分组 / 拖动排序），
+    // 历史数据里贴纸自带的分组名（不在清单里的）追加在后，保证老数据不丢
+    function groups() {
+        if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
+        const known = new Set(db.stickerGroups);
+        const extra = [...new Set(db.myStickers.map(s => s.group).filter(g => g))].filter(g => !known.has(g));
+        return [...db.stickerGroups, ...extra];
+    }
+
+    function cats() {
+        return kaoList();
+    }
+
+    function kaoTotal() {
+        return cats().reduce((n, c) => n + c.items.length, 0);
+    }
+
+    function notifyPanel() {
+        if (window.MieStickerPanel) window.MieStickerPanel.refreshStickers();
+    }
+
+    async function persistStickers() {
+        await saveData();
+        notifyPanel();
+    }
+
+    function persistKaomoji() {
+        saveKaomoji();
+        if (window.MieStickerPanel) window.MieStickerPanel.refreshKaomoji();
+    }
+
+    // 从 IndexedDB 里删掉指定的表情 id。
+    // bulkDelete 在某些 WebView / 老库版本上会报错（表不存在、连接断开），
+    // 报错就退回「清空表 + 重新写入当前清单」，保证删掉的表情不会在下次启动时复活
+    async function purgeStickerIds(ids) {
+        if (!ids || !ids.length) return;
+        try {
+            await dexieDB.myStickers.bulkDelete(ids);
+            return;
+        } catch (err) {
+            console.warn('[表情包] bulkDelete 失败，改用整表重建:', err);
+        }
+        try {
+            await dexieDB.myStickers.clear();
+            if (db.myStickers.length) await dexieDB.myStickers.bulkPut(db.myStickers);
+        } catch (err) {
+            console.warn('[表情包] 整表重建失败:', err);
+        }
+    }
+
+    // ==================== 图标 ====================
+    const ICON = {
+        plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+        import: '<svg viewBox="0 0 24 24"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+        grid: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>',
+        trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M10 11v6M14 11v6"/></svg>',
+        text: '<svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg>'
+    };
+
+    // ==================== 首页：网页式单页（一页铺开，不跳子页面） ====================
+    function viewHome() {
+        return `
+        ${smQuickRow()}
+        ${smEmojiSection()}
+        ${smKaoSection()}
+        ${smOrganizeSection()}
+        <div class="sm2-foot">共 ${db.myStickers.length} 个表情 · ${groups().length} 个分组 · ${kaoTotal()} 条颜文字 · ${cats().length} 个分类</div>`;
+    }
+
+    function smScrollTo(id) {
+        const el = document.getElementById(id);
+        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // 顶部快捷条：添加表情 / 批量导入 / 新建分组
+    function smQuickRow() {
+        return `
+        <div class="sm2-quick">
+            <button class="sm2-q" data-act="emoji-add">${ICON.plus}<span>添加表情</span></button>
+            <button class="sm2-q" data-act="emoji-import">${ICON.import}<span>批量导入</span></button>
+            <button class="sm2-q" data-act="new-group">${ICON.plus}<span>新建分组</span></button>
+        </div>`;
+    }
+
+    function smSelBtn(kind) {
+        const on = manageMode && manageKind === kind;
+        return `<button class="sm2-sel ${on ? 'on' : ''}" data-act="${on ? 'end-manage' : 'sel-' + kind}">${on ? '完成' : '选择'}</button>`;
+    }
+
+    function smManageBar(kind) {
+        const n = picked.size;
+        if (kind === 'emoji') {
+            return `<div class="sm2-bar">
+                <button class="sm2-pill" data-act="pick-all">全选</button>
+                <button class="sm2-pill" data-act="pick-move">移动分组</button>
+                <button class="sm2-pill danger" data-act="pick-del">删除${n ? ' ' + n : ''}</button>
+                <span class="sm2-picked">已选 ${n}</span>
+            </div>`;
+        }
+        return `<div class="sm2-bar">
+            <button class="sm2-pill" data-act="kao-pick-all">全选</button>
+            <button class="sm2-pill" data-act="kao-move-open">移动分类</button>
+            <button class="sm2-pill danger" data-act="kao-pick-del">删除${n ? ' ' + n : ''}</button>
+            <span class="sm2-picked">已选 ${n}</span>
+        </div>`;
+    }
+
+    // ——— 区块一：表情包 ———
+    function smEmojiSection() {
+        const gs = groups();
+        const list = browseList();
+        let h = `
+        <section class="sm2-sec" id="sm-sec-emoji">
+            <div class="sm2-head"><h2>表情包<em>${db.myStickers.length}</em></h2>${smSelBtn('emoji')}</div>
+            <div class="sm2-chips">
+                <button class="sm2-chip ${browseGroup === 'all' ? 'on' : ''}" data-act="browse-group" data-g="all">全部<em>${db.myStickers.length}</em></button>
+                <button class="sm2-chip ${browseGroup === '' ? 'on' : ''}" data-act="browse-group" data-g="">未分组<em>${db.myStickers.filter(s => !s.group).length}</em></button>
+                ${gs.map(g => `<button class="sm2-chip ${browseGroup === g ? 'on' : ''}" data-act="browse-group" data-g="${esc(g)}">${esc(g)}<em>${db.myStickers.filter(s => s.group === g).length}</em></button>`).join('')}
+                <button class="sm2-chip plus" data-act="new-group">＋</button>
+            </div>
+            ${manageMode && manageKind === 'emoji' ? smManageBar('emoji') : ''}
+            <div class="sm2-grid">`;
+        const emojiLimit = (manageMode && manageKind === 'emoji') || emojiOpen ? list.length : 20;
+        const emojiShown = list.slice(0, emojiLimit);
+        if (!list.length) {
+            h += `<div class="sm2-empty">这个分组还没有表情<br><button class="sm2-link" data-act="emoji-add">添加一个</button></div>`;
+        } else {
+            emojiShown.forEach(s => {
+                const on = manageMode && manageKind === 'emoji' && picked.has(s.id);
+                h += `<button class="sm2-cell ${on ? 'on' : ''}" data-act="cell" data-id="${esc(s.id)}">
+                    <img src="${esc(s.data)}" alt="${esc(s.name)}" loading="lazy">
+                    <span>${esc(s.name)}</span>
+                </button>`;
+            });
+        }
+        h += `</div>
+            <div class="sm2-row">
+                <button class="sm2-link" data-act="emoji-add">＋ 添加表情</button>
+                <button class="sm2-link" data-act="emoji-import">批量导入</button>
+                ${list.length > emojiShown.length || emojiOpen
+                    ? `<button class="sm2-link more" data-act="toggle-emoji-more">${emojiOpen ? '收起' : '显示全部 ' + list.length + ' 个'}</button>`
+                    : ''}
+            </div>
+        </section>`;
+        return h;
+    }
+
+    // ——— 区块二：颜文字 ———
+    function smKaoSection() {
+        const cs = cats();
+        if (Number(kaoGroup) >= cs.length) kaoGroup = 'all';
+        const list = kaoItemList();
+        let h = `
+        <section class="sm2-sec" id="sm-sec-kao">
+            <div class="sm2-head"><h2>颜文字<em>${kaoTotal()}</em></h2>${smSelBtn('kao')}</div>
+            <div class="sm2-chips">
+                <button class="sm2-chip ${kaoGroup === 'all' ? 'on' : ''}" data-act="kao-group" data-i="all">全部<em>${kaoTotal()}</em></button>
+                ${cs.map((c, i) => `<button class="sm2-chip ${kaoGroup === String(i) ? 'on' : ''}" data-act="kao-group" data-i="${i}">${esc(c.name)}<em>${c.items.length}</em></button>`).join('')}
+            </div>
+            ${manageMode && manageKind === 'kao' ? smManageBar('kao') : ''}
+            <div class="sm2-kao">`;
+        const kaoLimit = (manageMode && manageKind === 'kao') || kaoOpen ? list.length : 12;
+        const kaoShown = list.slice(0, kaoLimit);
+        if (!list.length) {
+            h += `<div class="sm2-empty">还没有颜文字<br><button class="sm2-link" data-act="kao-add">添加一条</button></div>`;
+        } else {
+            kaoShown.forEach(o => {
+                const key = o.i + ':' + o.k;
+                const on = manageMode && manageKind === 'kao' && picked.has(key);
+                const desc = kaoDesc(o.x);
+                h += `<button class="sm2-kcell ${on ? 'on' : ''}" data-act="kao-cell" data-key="${key}">
+                    <b>${esc(kaoText(o.x))}</b>${desc ? `<span>${esc(desc)}</span>` : ''}
+                </button>`;
+            });
+        }
+        h += `</div>
+            <div class="sm2-row">
+                <button class="sm2-link" data-act="kao-add">＋ 添加颜文字</button>
+                <button class="sm2-link" data-act="kao-import">批量导入</button>
+                ${list.length > kaoShown.length || kaoOpen
+                    ? `<button class="sm2-link more" data-act="toggle-kao-more">${kaoOpen ? '收起' : '显示全部 ' + list.length + ' 条'}</button>`
+                    : ''}
+            </div>
+        </section>`;
+        return h;
+    }
+
+    // ——— 区块三：分组 / 分类整理（原「管理分组」弹层搬到页内） ———
+    function smOrganizeSection() {
+        const gs = groups();
+        const un = db.myStickers.filter(s => !s.group).length;
+        let h = `
+        <section class="sm2-sec" id="sm-sec-organize">
+            <div class="sm2-head"><h2>整理分组</h2><span class="sm2-hint">上下移 / 改名 / 删除</span></div>
+            <div class="sm2-list">
+                <div class="sm2-li">
+                    <span class="sm2-nm">未分组<em>${un}</em></span>
+                    <div class="sm2-ops">
+                        <button class="sm2-ico" data-act="grp-rename" data-g="">改名</button>
+                        <button class="sm2-ico danger" data-act="grp-del" data-g="" ${un ? '' : 'disabled'}>删除</button>
+                    </div>
+                </div>`;
+        gs.forEach((g, i) => {
+            h += `<div class="sm2-li">
+                    <span class="sm2-nm">${esc(g)}<em>${db.myStickers.filter(s => s.group === g).length}</em></span>
+                    <div class="sm2-ops">
+                        <button class="sm2-ico" data-act="grp-up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+                        <button class="sm2-ico" data-act="grp-down" data-i="${i}" ${i === gs.length - 1 ? 'disabled' : ''}>↓</button>
+                        <button class="sm2-ico" data-act="grp-rename" data-g="${esc(g)}">改名</button>
+                        <button class="sm2-ico danger" data-act="grp-del" data-g="${esc(g)}">删除</button>
+                    </div>
+                </div>`;
+        });
+        h += `</div>
+            <div class="sm2-inline">
+                <input type="text" id="sm-grp-inline" placeholder="新分组名">
+                <button class="sm2-pill dark" data-act="grp-new-inline">新建分组</button>
+            </div>
+
+            <div class="sm2-head sub"><h2>整理分类</h2><span class="sm2-hint">颜文字用的分类</span></div>
+            <div class="sm2-list">`;
+        const cs = cats();
+        if (!cs.length) h += `<div class="sm2-empty sm">还没有分类，下面新建一个</div>`;
+        cs.forEach((c, i) => {
+            h += `<div class="sm2-li">
+                    <span class="sm2-nm">${esc(c.name)}<em>${c.items.length}</em></span>
+                    <div class="sm2-ops">
+                        <button class="sm2-ico" data-act="cat-up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+                        <button class="sm2-ico" data-act="cat-down" data-i="${i}" ${i === cs.length - 1 ? 'disabled' : ''}>↓</button>
+                        <button class="sm2-ico" data-act="cat-rename" data-i="${i}">改名</button>
+                        <button class="sm2-ico danger" data-act="cat-del" data-i="${i}">删除</button>
+                    </div>
+                </div>`;
+        });
+        h += `</div>
+            <div class="sm2-inline">
+                <input type="text" id="sm-cat-inline" placeholder="新分类名">
+                <button class="sm2-pill dark" data-act="cat-new-inline">新建分类</button>
+            </div>
+        </section>`;
+        return h;
+    }
+
+    // ==================== 表情：添加 / 导入 ====================
+    function viewEmojiAdd() {
+        const gs = groups();
+        return `
+        <div class="sm-sheet">
+            <div class="sm-preview sm2-preview" id="sm-preview"><span>预览</span></div>
+            <div class="sm-field"><label>名称</label><input type="text" id="sm-em-name" placeholder="给表情起个名字"></div>
+            <div class="sm-field"><label>分组</label>
+                <div class="sm2-chips tipless" id="sm-em-group-chips">
+                    <button class="sm2-chip" data-act="fill-group" data-g="">未分组</button>
+                    ${gs.map(g => `<button class="sm2-chip" data-act="fill-group" data-g="${esc(g)}">${esc(g)}</button>`).join('')}
+                    <button class="sm2-chip plus" data-act="fill-group" data-g="__new">＋</button>
+                </div>
+                <input type="text" id="sm-em-group" list="sm-group-list" placeholder="选一个分组，或直接输入新分组名">
+                <datalist id="sm-group-list">${gs.map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+            </div>
+            <div class="sm-field"><label>图片网址</label><input type="text" id="sm-em-url" placeholder="https://..."></div>
+            <div class="sm-row">
+                <label class="sm-btn" for="sm-em-file">从相册选一张</label>
+                <input type="file" id="sm-em-file" accept="image/*" hidden>
+                <button class="sm-btn primary" data-act="emoji-save">保存</button>
+            </div>
+        </div>`;
+    }
+
+    function viewEmojiImport() {
+        return `
+        <div class="sm-sheet">
+            <div class="sm-field"><label>分组（留空则未分组）</label><input type="text" id="sm-imp-group" placeholder="例如：日常"></div>
+            <div class="sm-field"><label>每行一个：名称:图片网址</label><textarea id="sm-imp-text" rows="8" placeholder="猫猫:https://.../cat.png"></textarea></div>
+            <div class="sm-row"><button class="sm-btn primary" data-act="import-run">开始导入</button></div>
+        </div>`;
+    }
+
+    // ==================== 表情：整理 ====================
+    function browseList() {
+        if (browseGroup === 'all') return db.myStickers;
+        if (browseGroup === '') return db.myStickers.filter(s => !s.group);
+        return db.myStickers.filter(s => s.group === browseGroup);
+    }
+
+    function viewBrowse() {
+        const gs = groups();
+        const list = browseList();
+        let html = `
+        <div class="sm-chips top">
+            <button class="sm-chip ${browseGroup === 'all' ? 'on' : ''}" data-act="browse-group" data-g="all">全部<em>${db.myStickers.length}</em></button>
+            <button class="sm-chip ${browseGroup === '' ? 'on' : ''}" data-act="browse-group" data-g="">未分组<em>${db.myStickers.filter(s => !s.group).length}</em></button>
+            ${gs.map(g => `<button class="sm-chip ${browseGroup === g ? 'on' : ''}" data-act="browse-group" data-g="${esc(g)}">${esc(g)}<em>${db.myStickers.filter(s => s.group === g).length}</em></button>`).join('')}
+        </div>`;
+
+        if (manageMode) {
+            html += `
+            <div class="sm-tools">
+                <button class="sm-btn small" data-act="pick-all">全选</button>
+                <button class="sm-btn small" data-act="pick-move">移动分组</button>
+                <button class="sm-btn small danger" data-act="pick-del">删除${picked.size ? '(' + picked.size + ')' : ''}</button>
+                <button class="sm-btn small" data-act="groups-open">管理分组</button>
+            </div>`;
+        }
+
+        html += '<div class="sm-grid">';
+        if (!list.length) html += '<p class="sm-empty">还没有表情</p>';
+        list.forEach(s => {
+            html += `<div class="sm-cell ${manageMode && picked.has(s.id) ? 'on' : ''}" data-act="cell" data-id="${esc(s.id)}">
+                <img src="${esc(s.data)}" alt="${esc(s.name)}" loading="lazy">
+                <span>${esc(s.name)}</span>
+            </div>`;
+        });
+        html += '</div>';
+        return html;
+    }
+
+    function moveSheetHTML() {
+        const gs = groups();
+        return `
+        <div class="sm-ov-card">
+            <div class="sm-ov-title">移到哪个分组</div>
+            <div class="sm-chips">
+                <button class="sm-chip" data-act="move-to" data-g="">不留分组</button>
+                ${gs.map(g => `<button class="sm-chip" data-act="move-to" data-g="${esc(g)}">${esc(g)}</button>`).join('')}
+            </div>
+            <div class="sm-field"><label>新建分组</label><input type="text" id="sm-move-group"></div>
+            <div class="sm-row">
+                <button class="sm-btn primary" data-act="move-run">移动${picked.size ? '(' + picked.size + ')' : ''}</button>
+                <button class="sm-btn ghost" data-act="sheet-close">取消</button>
+            </div>
+        </div>`;
+    }
+
+    function groupsSheetHTML() {
+        const gs = groups();
+        const un = db.myStickers.filter(s => !s.group).length;
+        let rows = '';
+        rows += `
+        <div class="sm-gm-row">
+            <span class="sm-gm-n">未分组<em>${un}</em></span>
+            <div class="sm-gm-ops">
+                <button class="sm-ico" data-act="grp-rename" data-g="">改名</button>
+                <button class="sm-ico danger" data-act="grp-del" data-g="" ${un ? '' : 'disabled'}>删除</button>
+            </div>
+        </div>`;
+        gs.forEach((g, i) => {
+            rows += `
+            <div class="sm-gm-row">
+                <span class="sm-gm-n">${esc(g)}<em>${db.myStickers.filter(s => s.group === g).length}</em></span>
+                <div class="sm-gm-ops">
+                    <button class="sm-ico" data-act="grp-up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+                    <button class="sm-ico" data-act="grp-down" data-i="${i}" ${i === gs.length - 1 ? 'disabled' : ''}>↓</button>
+                    <button class="sm-ico" data-act="grp-rename" data-g="${esc(g)}">改名</button>
+                    <button class="sm-ico danger" data-act="grp-del" data-g="${esc(g)}">删除</button>
+                </div>
+            </div>`;
+        });
+        return `
+        <div class="sm-ov-card">
+            <div class="sm-ov-title">管理分组</div>
+            <div class="sm-gm-list">${rows}</div>
+            <div class="sm-field"><label>新建分组</label><input type="text" id="sm-grp-new" placeholder="输入分组名"></div>
+            <div class="sm-row">
+                <button class="sm-btn primary" data-act="grp-new">新建</button>
+                <button class="sm-btn ghost" data-act="sheet-close">完成</button>
+            </div>
+        </div>`;
+    }
+
+    // 改名表单（WKWebView 不支持 window.prompt，必须页内输入）
+    // renameCtx: { kind: 'grp' | 'cat', target: 原名 }
+    function renameSheetHTML() {
+        const t = renameCtx ? renameCtx.target : '';
+        return `
+        <div class="sm-ov-card">
+            <div class="sm-ov-title">${renameCtx && renameCtx.kind === 'cat' ? '分类改名' : '分组改名'}</div>
+            <div class="sm-field"><label>新名字</label><input type="text" id="sm-rename-input" value="${esc(t)}" placeholder="输入新的名字"></div>
+            <div class="sm-row">
+                <button class="sm-btn primary" data-act="rename-save">保存</button>
+                <button class="sm-btn ghost" data-act="grp-back">取消</button>
+            </div>
+        </div>`;
+    }
+
+    // 通用二次确认：屏幕正中的弹窗（不是底部弹层）
+    // pendingConfirm: { title, msg, act, data }
+    function confirmSheetHTML() {
+        const ctx = pendingConfirm || {};
+        const title = ctx.title || '确认操作';
+        const msg = ctx.msg || '';
+        return `
+        <div class="sm-dialog" role="dialog" aria-modal="true">
+            <div class="sm-dialog-card">
+                <div class="sm-dialog-icon">${ICON.trash}</div>
+                <div class="sm-dialog-title">${esc(title)}</div>
+                ${msg ? `<div class="sm-dialog-text">${esc(msg)}</div>` : ''}
+                <div class="sm-dialog-actions">
+                    <button class="sm-dialog-btn ghost" data-act="sheet-close">取消</button>
+                    <button class="sm-dialog-btn danger" data-act="confirm-run">删除</button>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    // ==================== 颜文字：添加 / 导入 ====================
+    function viewKaoAdd() {
+        const cs = cats();
+        return `
+        <div class="sm-sheet">
+            <div class="sm-field"><label>内容</label><input type="text" id="sm-kao-text"></div>
+            <div class="sm-field"><label>放进哪个分类</label>
+                <div class="sm-chips in">
+                    ${cs.map((c, i) => `<button class="sm-chip ${i === kaoAddPick ? 'on' : ''}" data-act="kao-pick" data-i="${i}">${esc(c.name)}<em>${c.items.length}</em></button>`).join('')}
+                </div>
+            </div>
+            <div class="sm-row"><button class="sm-btn primary" data-act="kao-save">添加</button></div>
+        </div>`;
+    }
+
+    function viewKaoImport() {
+        const cs = cats();
+        return `
+        <div class="sm-sheet">
+            <div class="sm-field"><label>分类</label><input type="text" id="sm-kimp-cat" list="sm-cat-list">
+                <datalist id="sm-cat-list">${cs.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>
+            </div>
+            <div class="sm-field"><label>导入内容</label><textarea id="sm-kimp-text" rows="10"></textarea></div>
+            <div class="sm-row"><button class="sm-btn primary" data-act="kao-import-run">开始导入</button></div>
+        </div>`;
+    }
+
+    // ==================== 颜文字：整理 ====================
+    function kaoItemList() {
+        const cs = cats();
+        const only = kaoGroup === 'all' ? -1 : Number(kaoGroup);
+        const out = [];
+        cs.forEach((c, i) => {
+            if (only >= 0 && i !== only) return;
+            c.items.forEach((x, k) => out.push({ i, k, x }));
+        });
+        return out;
+    }
+
+    function viewKaoBrowse() {
+        const cs = cats();
+        if (Number(kaoGroup) >= cs.length) kaoGroup = 'all';
+        const list = kaoItemList();
+        let html = `
+        <div class="sm-chips top">
+            <button class="sm-chip ${kaoGroup === 'all' ? 'on' : ''}" data-act="kao-group" data-i="all">全部<em>${kaoTotal()}</em></button>
+            ${cs.map((c, i) => `<button class="sm-chip ${kaoGroup === String(i) ? 'on' : ''}" data-act="kao-group" data-i="${i}">${esc(c.name)}<em>${c.items.length}</em></button>`).join('')}
+        </div>`;
+
+        if (manageMode) {
+            html += `
+            <div class="sm-tools">
+                <button class="sm-btn small" data-act="kao-pick-all">全选</button>
+                <button class="sm-btn small" data-act="kao-move-open">移动分类</button>
+                <button class="sm-btn small danger" data-act="kao-pick-del">删除${picked.size ? '(' + picked.size + ')' : ''}</button>
+                <button class="sm-btn small" data-act="cats-open">管理分类</button>
+            </div>`;
+        }
+
+        html += '<div class="sm-kao-grid">';
+        if (!list.length) html += '<p class="sm-empty">还没有颜文字</p>';
+        list.forEach(o => {
+            const key = o.i + ':' + o.k;
+            const desc = kaoDesc(o.x);
+            html += `<div class="sm-kao-cell ${manageMode && picked.has(key) ? 'on' : ''}" data-act="kao-cell" data-key="${key}">
+                <b>${esc(kaoText(o.x))}</b>${desc ? `<span>${esc(desc)}</span>` : ''}
+            </div>`;
+        });
+        html += '</div>';
+        return html;
+    }
+
+    function kmoveSheetHTML() {
+        const cs = cats();
+        return `
+        <div class="sm-ov-card">
+            <div class="sm-ov-title">移到哪个分类</div>
+            <div class="sm-chips">
+                ${cs.map(c => `<button class="sm-chip" data-act="kao-move-to" data-c="${esc(c.name)}">${esc(c.name)}</button>`).join('')}
+            </div>
+            <div class="sm-field"><label>新建分类</label><input type="text" id="sm-kmove-cat"></div>
+            <div class="sm-row">
+                <button class="sm-btn primary" data-act="kao-move-run">移动${picked.size ? '(' + picked.size + ')' : ''}</button>
+                <button class="sm-btn ghost" data-act="sheet-close">取消</button>
+            </div>
+        </div>`;
+    }
+
+    function catsSheetHTML() {
+        const cs = cats();
+        let rows = '';
+        cs.forEach((c, i) => {
+            rows += `
+            <div class="sm-gm-row">
+                <span class="sm-gm-n">${esc(c.name)}<em>${c.items.length}</em></span>
+                <div class="sm-gm-ops">
+                    <button class="sm-ico" data-act="cat-up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+                    <button class="sm-ico" data-act="cat-down" data-i="${i}" ${i === cs.length - 1 ? 'disabled' : ''}>↓</button>
+                    <button class="sm-ico" data-act="cat-rename" data-i="${i}">改名</button>
+                    <button class="sm-ico danger" data-act="cat-del" data-i="${i}">删除</button>
+                </div>
+            </div>`;
+        });
+        return `
+        <div class="sm-ov-card">
+            <div class="sm-ov-title">管理分类</div>
+            <div class="sm-gm-list">${rows || '<p class="sm-empty">还没有分类</p>'}</div>
+            <div class="sm-field"><label>新建分类</label><input type="text" id="sm-cat-new"></div>
+            <div class="sm-row">
+                <button class="sm-btn primary" data-act="cat-new">新建</button>
+                <button class="sm-btn ghost" data-act="sheet-close">完成</button>
+            </div>
+        </div>`;
+    }
+
+    function drawSheet() {
+        let html = '';
+        if (sheet === 'move') html = moveSheetHTML();
+        else if (sheet === 'groups') html = groupsSheetHTML();
+        else if (sheet === 'rename') html = renameSheetHTML();
+        else if (sheet === 'confirm') html = confirmSheetHTML();
+        else if (sheet === 'kmove') html = kmoveSheetHTML();
+        else if (sheet === 'cats') html = catsSheetHTML();
+        else if (sheet === 'addEmoji') html = smCard('添加表情', viewEmojiAdd());
+        else if (sheet === 'impEmoji') html = smCard('批量导入表情', viewEmojiImport());
+        else if (sheet === 'addKao') html = smCard('添加颜文字', viewKaoAdd());
+        else if (sheet === 'impKao') html = smCard('批量导入颜文字', viewKaoImport());
+        const ov = html ? overlay() : document.getElementById(OVERLAY_ID);
+        if (!ov) return;
+        if (html) {
+            ov.innerHTML = html;
+            ov.classList.add('open');
+            ov.classList.toggle('sm-ov-dialog', sheet === 'confirm');
+            if (sheet === 'kmove' || sheet === 'move') {
+                const input = ov.querySelector('input[id$="-cat"], input#sm-move-group');
+                if (input) input.addEventListener('input', () => {
+                    ov.querySelectorAll('.sm-chip, .sm2-chip').forEach(c => c.classList.remove('on'));
+                });
+            }
+            if (sheet === 'addEmoji') bindAddEmoji(ov);
+        } else {
+            ov.classList.remove('open');
+            ov.classList.remove('sm-ov-dialog');
+            ov.innerHTML = '';
+        }
+    }
+
+    // 把「添加 / 导入」四个表单包成底部弹层：标题 + 抓手 + 内容
+    function smCard(title, innerHtml, extra) {
+        const bodyHtml = String(innerHtml)
+            .replace(/^\s*<div class="sm-sheet">/, '')
+            .replace(/<\/div>\s*$/, '');
+        return `<div class="sm-ov-card sm2-card">
+            <div class="sm2-grab"></div>
+            <div class="sm2-stitle">${title}${extra || '<span class="sm2-x" data-act="sheet-close">取消</span>'}</div>
+            ${bodyHtml}
+        </div>`;
+    }
+
+    // 添加表情弹层：预览 / 选图 / 分组胶囊
+    function bindAddEmoji(ov) {
+        const url = ov.querySelector('#sm-em-url');
+        const file = ov.querySelector('#sm-em-file');
+        const preview = ov.querySelector('#sm-preview');
+        if (url) url.addEventListener('input', () => {
+            const v = url.value.trim();
+            preview.innerHTML = v ? `<img src="${esc(v)}" alt="预览">` : '<span>预览</span>';
+        });
+        if (file) file.addEventListener('change', async (e) => {
+            const f = e.target.files && e.target.files[0];
+            if (!f) return;
+            try {
+                const dataUrl = await compressImage(f, { quality: 0.8, maxWidth: 200, maxHeight: 200 });
+                preview.innerHTML = `<img src="${dataUrl}" alt="预览">`;
+                if (url) url.value = '';
+            } catch (err) {
+                showToast('图片处理失败');
+            }
+        });
+        ov.querySelectorAll('.sm2-chip[data-act="fill-group"]').forEach(chip => {
+            chip.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const inp = ov.querySelector('#sm-em-group');
+                if (!inp) return;
+                const g = chip.dataset.g;
+                if (g === '__new') {
+                    inp.value = '';
+                    inp.focus();
+                } else {
+                    inp.value = g;
+                }
+                ov.querySelectorAll('.sm2-chip[data-act="fill-group"]').forEach(c => c.classList.toggle('on', c === chip));
+            });
+        });
+    }
+
+    // ==================== 渲染 ====================
+    function render() {
+        const el = body();
+        if (!el) return;
+        el.innerHTML = viewHome();   // 单页式：永远渲染同一页
+        el.dataset.view = 'home';
+
+        const title = document.getElementById(TITLE_ID);
+        if (title) title.textContent = '表情包';
+
+        const mb = document.getElementById(MANAGE_BTN_ID);
+        if (mb) mb.style.display = 'none'; // 多选入口在各区块标题里
+
+        drawSheet();
+    }
+
+    function bindExtras() {
+        const el = body();
+        if (!el) return;
+
+        if (view === 'emojiAdd') {
+            const url = el.querySelector('#sm-em-url');
+            const file = el.querySelector('#sm-em-file');
+            const preview = el.querySelector('#sm-preview');
+            if (url) url.addEventListener('input', () => {
+                const v = url.value.trim();
+                preview.innerHTML = v ? `<img src="${esc(v)}" alt="预览">` : '<span>预览</span>';
+            });
+            if (file) file.addEventListener('change', async (e) => {
+                const f = e.target.files && e.target.files[0];
+                if (!f) return;
+                try {
+                    const dataUrl = await compressImage(f, { quality: 0.8, maxWidth: 200, maxHeight: 200 });
+                    preview.innerHTML = `<img src="${dataUrl}" alt="预览">`;
+                    if (url) url.value = '';
+                } catch (err) {
+                    showToast('图片处理失败');
+                }
+            });
+        }
+    }
+
+    // ==================== 动作 ====================
+    async function act(name, node, arg) {
+        const el = body();
+
+        if (name === 'sheet-close') { sheet = ''; pendingConfirm = null; drawSheet(); return; }
+        if (name === 'confirm-run') {
+            // 先把弹窗收起来、把上下文取出来，保证点了「删除」一定有反馈，
+            // 后面哪怕存储层报错，列表也已经变了
+            const ctx = pendingConfirm;
+            pendingConfirm = null;
+            sheet = '';
+            drawSheet();
+            if (!ctx || !ctx.act) return;
+            try {
+                await act(ctx.act, node, ctx.data);
+            } catch (err) {
+                console.warn('[表情包] 操作失败:', err);
+                showToast('删除失败，请再试一次');
+                render();
+            }
+            return;
+        }
+        if (name === 'home') { view = 'home'; manageMode = false; picked.clear(); sheet = ''; render(); return; }
+
+        // ——— 单页式：入口全部改走底部弹层，不再跳子页面 ———
+        if (name === 'emoji-add') { sheet = 'addEmoji'; drawSheet(); return; }
+        if (name === 'emoji-import') { sheet = 'impEmoji'; drawSheet(); return; }
+        if (name === 'kao-add') { kaoAddPick = 0; sheet = 'addKao'; drawSheet(); return; }
+        if (name === 'kao-import') { sheet = 'impKao'; drawSheet(); return; }
+        if (name === 'emoji-browse') { smScrollTo('sm-sec-emoji'); return; }
+        if (name === 'kao-browse') { smScrollTo('sm-sec-kao'); return; }
+        if (name === 'new-group') {
+            const inp = document.getElementById('sm-grp-inline');
+            const sec = document.getElementById('sm-sec-organize');
+            if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (inp) setTimeout(() => inp.focus(), 260);
+            return;
+        }
+        if (name === 'grp-new-inline') {
+            const input = document.getElementById('sm-grp-inline');
+            const t = input ? input.value.trim() : '';
+            if (!t) return showToast('名字不能为空');
+            if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
+            if (groups().includes(t)) return showToast('已经有这个分组了');
+            db.stickerGroups.push(t);
+            await persistStickers();
+            showToast(`已新建分组「${t}」`);
+            render();
+            return;
+        }
+        if (name === 'cat-new-inline') {
+            const input = document.getElementById('sm-cat-inline');
+            const t = input ? input.value.trim() : '';
+            if (!t) return showToast('名字不能为空');
+            if (cats().some(c => c.name === t)) return showToast('已经有这个分类了');
+            cats().push({ name: t, items: [] });
+            persistKaomoji();
+            showToast(`已新建分类「${t}」`);
+            render();
+            return;
+        }
+
+        // ——— 多选态：表情区 / 颜文字区各自开关 ———
+        if (name === 'sel-emoji') { manageMode = true; manageKind = 'emoji'; picked.clear(); sheet = ''; render(); return; }
+        if (name === 'sel-kao') { manageMode = true; manageKind = 'kao'; picked.clear(); sheet = ''; render(); return; }
+        if (name === 'end-manage') { manageMode = false; picked.clear(); sheet = ''; render(); return; }
+
+        if (name === 'toggle-manage') {
+            manageMode = !manageMode;
+            picked.clear();
+            sheet = '';
+            render();
+            return;
+        }
+
+        if (name === 'browse-group') { browseGroup = node.dataset.g; picked.clear(); emojiOpen = false; render(); return; }
+        if (name === 'kao-group') { kaoGroup = node.dataset.i; picked.clear(); kaoOpen = false; render(); return; }
+        if (name === 'toggle-emoji-more') { emojiOpen = !emojiOpen; render(); return; }
+        if (name === 'toggle-kao-more') { kaoOpen = !kaoOpen; render(); return; }
+
+        // ——— 添加表情 ———
+        if (name === 'emoji-save') {
+            const preview = find('#sm-preview img');
+            const data = preview ? preview.src : '';
+            const nameEl = find('#sm-em-name');
+            const groupEl = find('#sm-em-group');
+            const label = nameEl ? nameEl.value.trim() : '';
+            const group = groupEl ? groupEl.value.trim() : '';
+            if (!label) return showToast('给表情起个名字');
+            if (!data) return showToast('先选一张图或填图片网址');
+            db.myStickers.push({
+                id: `sticker_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+                name: label,
+                data: data,
+                group: group,
+                lastUsedTime: Date.now()
+            });
+            if (group && !groups().includes(group)) {
+                if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
+                db.stickerGroups.push(group);
+            }
+            await persistStickers();
+            showToast('已保存');
+            sheet = '';
+            render();
+            return;
+        }
+
+        // ——— 批量导入表情 ———
+        if (name === 'import-run') {
+            const ta = find('#sm-imp-text');
+            const gi = find('#sm-imp-group');
+            const text = ta ? ta.value.trim() : '';
+            const group = gi ? gi.value.trim() : '';
+            if (!text) return showToast('先粘贴要导入的内容');
+            const fresh = [];
+            text.split('\n').forEach(line => {
+                const t = line.trim().replace('：', ':');
+                if (!t) return;
+                const at = t.indexOf(':');
+                if (at <= 0) return;
+                const label = t.substring(0, at).trim();
+                const url = t.substring(at + 1).trim();
+                if (label && url.startsWith('http')) {
+                    fresh.push({
+                        id: `sticker_${Date.now()}_${Math.random().toString(36).substr(2, 6)}_${fresh.length}`,
+                        name: label,
+                        data: url,
+                        group: group,
+                        lastUsedTime: Date.now()
+                    });
+                }
+            });
+            if (!fresh.length) return showToast('没解析出有效行');
+            db.myStickers.push(...fresh);
+            if (group && !groups().includes(group)) {
+                if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
+                db.stickerGroups.push(group);
+            }
+            await persistStickers();
+            showToast(`导入了 ${fresh.length} 个表情`);
+            sheet = '';
+            render();
+            return;
+        }
+
+        // ——— 表情多选 / 移动 / 删除 ———
+        if (name === 'cell') {
+            if (!manageMode || manageKind !== 'emoji') return;
+            const id = node.dataset.id;
+            if (picked.has(id)) picked.delete(id); else picked.add(id);
+            render();
+            return;
+        }
+        if (name === 'pick-all') {
+            browseList().forEach(s => picked.add(s.id));
+            render();
+            return;
+        }
+        if (name === 'pick-del') {
+            if (!picked.size) return showToast('还没选中表情');
+            pendingConfirm = {
+                title: '删除表情',
+                msg: `将删除已选的 ${picked.size} 个表情，删除后不可恢复。`,
+                act: 'do-pick-del',
+                data: null
+            };
+            sheet = 'confirm';
+            drawSheet();
+            return;
+        }
+        if (name === 'do-pick-del') {
+            const ids = [...picked];
+            if (!ids.length) return;
+            db.myStickers = db.myStickers.filter(s => !picked.has(s.id));
+            picked.clear();
+            render();                       // 先把列表刷掉，用户立刻看到结果
+            await purgeStickerIds(ids);      // 再从持久层删干净
+            await persistStickers();
+            showToast(`已删除 ${ids.length} 个表情`);
+            return;
+        }
+        if (name === 'pick-move') {
+            if (!picked.size) return showToast('还没选中表情');
+            sheet = 'move';
+            drawSheet();
+            return;
+        }
+        if (name === 'move-to') {
+            overlay().querySelectorAll('.sm-chip').forEach(c => c.classList.remove('on'));
+            node.classList.add('on');
+            const input = find('#sm-move-group');
+            if (input) input.value = node.dataset.g;
+            return;
+        }
+        if (name === 'move-run') {
+            const input = find('#sm-move-group');
+            const target = input ? input.value.trim() : '';
+            const n = picked.size;
+            db.myStickers.forEach(s => { if (picked.has(s.id)) s.group = target; });
+            picked.clear();
+            sheet = '';
+            await persistStickers();
+            showToast(`已移动 ${n} 个表情`);
+            render();
+            return;
+        }
+
+        // ——— 管理分组 ———
+        if (name === 'grp-back') { sheet = (renameCtx && renameCtx.kind === 'cat') ? 'cats' : 'groups'; renameCtx = null; drawSheet(); return; }
+        if (name === 'grp-rename') {
+            renameCtx = { kind: 'grp', target: node.dataset.g || '' };
+            sheet = 'rename';
+            drawSheet();
+            return;
+        }
+        if (name === 'rename-save') {
+            const input = find('#sm-rename-input');
+            const t = input ? input.value.trim() : '';
+            if (!t) return showToast('名字不能为空');
+            if (!renameCtx) { sheet = ''; drawSheet(); return; }
+            const g = renameCtx.target;
+            if (renameCtx.kind === 'grp') {
+                db.myStickers.forEach(s => {
+                    if (g === '' ? !s.group : s.group === g) s.group = t;
+                });
+                if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
+                const gi = db.stickerGroups.indexOf(g);
+                if (gi >= 0) db.stickerGroups[gi] = t;
+                else db.stickerGroups.push(t);
+                if (browseGroup === g) browseGroup = t;
+            } else {
+                const c = cats().find(c => c.name === g);
+                if (c) c.name = t;
+            }
+            const kind = renameCtx.kind;
+            renameCtx = null;
+            sheet = '';
+            await persistStickers();
+            showToast('已改名');
+            render();
+            return;
+        }
+        if (name === 'grp-new') {
+            const input = find('#sm-grp-new');
+            const t = input ? input.value.trim() : '';
+            if (!t) return showToast('名字不能为空');
+            if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
+            if (groups().includes(t)) return showToast('已经有这个分组了');
+            db.stickerGroups.push(t);
+            sheet = '';
+            await persistStickers();
+            showToast(`已新建分组「${t}」`);
+            render();
+            return;
+        }
+        if (name === 'grp-up' || name === 'grp-down') {
+            const i = parseInt(node.dataset.i, 10);
+            if (!Array.isArray(db.stickerGroups)) db.stickerGroups = groups().slice();
+            const j = name === 'grp-up' ? i - 1 : i + 1;
+            if (j < 0 || j >= db.stickerGroups.length) return;
+            [db.stickerGroups[i], db.stickerGroups[j]] = [db.stickerGroups[j], db.stickerGroups[i]];
+            sheet = '';
+            await persistStickers();
+            render();
+            return;
+        }
+        if (name === 'grp-del') {
+            const g = node.dataset.g;
+            const doomed = db.myStickers.filter(s => (g === '' ? !s.group : s.group === g));
+            if (!doomed.length && g !== '') { // 空分组直接删清单
+                if (Array.isArray(db.stickerGroups)) db.stickerGroups = db.stickerGroups.filter(x => x !== g);
+                sheet = '';
+                await persistStickers();
+                render();
+                return;
+            }
+            pendingConfirm = {
+                title: '删除分组',
+                msg: `将删除分组「${g || '未分组'}」和里面的 ${doomed.length} 个表情，删除后不可恢复。`,
+                act: 'do-grp-del',
+                data: g
+            };
+            sheet = 'confirm';
+            drawSheet();
+            return;
+        }
+        if (name === 'do-grp-del') {
+            const g = (arg === undefined || arg === null) ? '' : arg;
+            const doomed = db.myStickers.filter(s => (g === '' ? !s.group : s.group === g));
+            const ids = doomed.map(s => s.id);
+            db.myStickers = db.myStickers.filter(s => (g === '' ? !!s.group : s.group !== g));
+            if (Array.isArray(db.stickerGroups)) db.stickerGroups = db.stickerGroups.filter(x => x !== g);
+            if (browseGroup === g) browseGroup = 'all';
+            picked.clear();
+            sheet = '';
+            render();                        // 先反馈，再落盘
+            await purgeStickerIds(ids);
+            await persistStickers();
+            showToast(g ? `已删除分组「${g}」` : '已清空未分组表情');
+            return;
+        }
+
+        // ——— 添加颜文字 ———
+        if (name === 'kao-pick') {
+            kaoAddPick = parseInt(node.dataset.i, 10);
+            const ovp = document.getElementById(OVERLAY_ID);
+            if (ovp) ovp.querySelectorAll('[data-act="kao-pick"]').forEach((c, i) => c.classList.toggle('on', i === kaoAddPick));
+            return;
+        }
+        if (name === 'kao-save') {
+            const kaoEl = find('#sm-kao-text');
+            const text = kaoEl ? kaoEl.value.trim() : '';
+            if (!text) return showToast('先输入颜文字');
+            const c = cats()[kaoAddPick];
+            if (!c) return showToast('还没有分类');
+            c.items.push(text);
+            persistKaomoji();
+            showToast(`已添加到「${c.name}」`);
+            view = 'home';
+            render();
+            return;
+        }
+
+        // ——— 批量导入颜文字：左边描述，冒号，右边颜文字 ———
+        if (name === 'kao-import-run') {
+            const ta2 = find('#sm-kimp-text');
+            const text = ta2 ? ta2.value.trim() : '';
+            const ci2 = find('#sm-kimp-cat');
+            const catName = ci2 ? ci2.value.trim() : '';
+            if (!text) return showToast('先粘贴要导入的内容');
+            const list = cats();
+            const label = catName || '未分类';
+            let ti = list.findIndex(c => c.name === label);
+            if (ti < 0) {
+                list.push({ name: label, items: [] });
+                ti = list.length - 1;
+            }
+            let n = 0;
+            text.split('\n').forEach(line => {
+                const t = line.trim().replace('：', ':');
+                if (!t) return;
+                const at = t.indexOf(':');
+                if (at < 0) {
+                    list[ti].items.push(t);
+                    n++;
+                    return;
+                }
+                const desc = t.substring(0, at).trim();
+                const kao = t.substring(at + 1).trim();
+                if (!kao) return;
+                list[ti].items.push(desc ? { d: desc, t: kao } : kao);
+                n++;
+            });
+            if (!n) return showToast('没解析出有效行');
+            persistKaomoji();
+            showToast(`导入了 ${n} 条颜文字`);
+            view = 'home';
+            render();
+            return;
+        }
+
+        // ——— 颜文字多选 / 移动 / 删除 ———
+        if (name === 'kao-cell') {
+            if (!manageMode || manageKind !== 'kao') return;
+            const key = node.dataset.key;
+            if (picked.has(key)) picked.delete(key); else picked.add(key);
+            render();
+            return;
+        }
+        if (name === 'kao-pick-all') {
+            kaoItemList().forEach(o => picked.add(o.i + ':' + o.k));
+            render();
+            return;
+        }
+        if (name === 'kao-move-open') {
+            if (!picked.size) return showToast('还没选中颜文字');
+            sheet = 'kmove';
+            drawSheet();
+            return;
+        }
+        if (name === 'kao-move-to') {
+            overlay().querySelectorAll('.sm-chip').forEach(c => c.classList.remove('on'));
+            node.classList.add('on');
+            const input = find('#sm-kmove-cat');
+            if (input) input.value = node.dataset.c;
+            return;
+        }
+        if (name === 'kao-move-run') {
+            const input = find('#sm-kmove-cat');
+            const target = input ? input.value.trim() : '';
+            if (!target) return showToast('给个分类名');
+            const moved = takePicked();
+            if (!moved.length) return;
+            const list = cats();
+            let ti = list.findIndex(c => c.name === target);
+            if (ti < 0) {
+                list.push({ name: target, items: [] });
+                ti = list.length - 1;
+            }
+            list[ti].items.push(...moved);
+            picked.clear();
+            kaoGroup = 'all';
+            sheet = '';
+            persistKaomoji();
+            showToast(`已移动 ${moved.length} 条`);
+            render();
+            return;
+        }
+        if (name === 'kao-pick-del') {
+            if (!picked.size) return showToast('还没选中颜文字');
+            pendingConfirm = {
+                title: '删除颜文字',
+                msg: `将删除已选的 ${picked.size} 条颜文字，删除后不可恢复。`,
+                act: 'do-kao-pick-del',
+                data: null
+            };
+            sheet = 'confirm';
+            drawSheet();
+            return;
+        }
+        if (name === 'do-kao-pick-del') {
+            takePicked();
+            picked.clear();
+            kaoGroup = 'all';
+            render();
+            persistKaomoji();
+            showToast('已删除');
+            return;
+        }
+
+        // ——— 管理分类 ———
+        if (name === 'cat-new') {
+            const input = find('#sm-cat-new');
+            const t = input ? input.value.trim() : '';
+            if (!t) return showToast('名字不能为空');
+            cats().push({ name: t, items: [] });
+            sheet = '';
+            persistKaomoji();
+            showToast(`已新建分类「${t}」`);
+            render();
+            return;
+        }
+        if (name === 'cat-up' || name === 'cat-down') {
+            const i = parseInt(node.dataset.i, 10);
+            const j = name === 'cat-up' ? i - 1 : i + 1;
+            const list = cats();
+            if (j < 0 || j >= list.length) return;
+            [list[i], list[j]] = [list[j], list[i]];
+            if (kaoGroup === String(i)) kaoGroup = String(j);
+            else if (kaoGroup === String(j)) kaoGroup = String(i);
+            picked.clear();
+            sheet = '';
+            persistKaomoji();
+            render();
+            return;
+        }
+        if (name === 'cat-rename') {
+            const i = parseInt(node.dataset.i, 10);
+            const c = cats()[i];
+            if (!c) return;
+            renameCtx = { kind: 'cat', target: c.name };
+            sheet = 'rename';
+            drawSheet();
+            return;
+        }
+        if (name === 'cat-del') {
+            const i = parseInt(node.dataset.i, 10);
+            const c = cats()[i];
+            if (!c) return;
+            pendingConfirm = {
+                title: '删除分类',
+                msg: `将删除分类「${c.name}」和里面 ${c.items.length} 条颜文字。`,
+                act: 'do-cat-del',
+                data: i
+            };
+            sheet = 'confirm';
+            drawSheet();
+            return;
+        }
+        if (name === 'do-cat-del') {
+            const i = Number(arg);
+            if (isNaN(i)) return;
+            cats().splice(i, 1);
+            picked.clear();
+            kaoGroup = 'all';
+            sheet = '';
+            render();
+            persistKaomoji();
+            showToast('已删除');
+            return;
+        }
+    }
+
+    // 按选中键把条目从各自分类里摘出来返回（下标从后往前删，不会错位）
+    function takePicked() {
+        const byCat = {};
+        picked.forEach(key => {
+            const p = String(key).split(':');
+            const i = p[0], k = Number(p[1]);
+            if (!byCat[i]) byCat[i] = [];
+            byCat[i].push(k);
+        });
+        const list = cats();
+        const out = [];
+        Object.keys(byCat).forEach(i => {
+            const c = list[+i];
+            if (!c) return;
+            byCat[i].sort((a, b) => b - a).forEach(k => {
+                if (k < c.items.length) out.push(c.items.splice(k, 1)[0]);
+            });
+        });
+        return out;
+    }
+
+    // ==================== 测试用表情包（一次性预置 3 组） ====================
+    // 纯矢量小图，不依赖网络，装了 IPA 也能显示
+    function testStickerSVG(bg, mood) {
+        const eyes = {
+            happy: '<path d="M44 62q7-9 14 0" stroke="#3a2f2b" stroke-width="4.4" fill="none" stroke-linecap="round"/><path d="M62 62q7-9 14 0" stroke="#3a2f2b" stroke-width="4.4" fill="none" stroke-linecap="round"/>',
+            wink: '<path d="M44 62q7-9 14 0" stroke="#3a2f2b" stroke-width="4.4" fill="none" stroke-linecap="round"/><circle cx="70" cy="60" r="4.6" fill="#3a2f2b"/>',
+            wide: '<circle cx="51" cy="61" r="5.4" fill="#3a2f2b"/><circle cx="69" cy="61" r="5.4" fill="#3a2f2b"/><circle cx="52.8" cy="59.2" r="1.7" fill="#fff"/><circle cx="70.8" cy="59.2" r="1.7" fill="#fff"/>',
+            flat: '<path d="M45 61h12M63 61h12" stroke="#3a2f2b" stroke-width="4" stroke-linecap="round"/>'
+        }[mood] || '';
+        const mouth = mood === 'wide'
+            ? '<ellipse cx="60" cy="78" rx="7" ry="8" fill="#3a2f2b"/><ellipse cx="60" cy="81" rx="4" ry="3.4" fill="#ff8f8f"/>'
+            : '<path d="M54 76q6 6 12 0" stroke="#3a2f2b" stroke-width="4" fill="none" stroke-linecap="round"/>';
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'
+            + `<rect width="120" height="120" rx="30" fill="${bg}"/>`
+            + '<path d="M38 44 L34 24 L54 34 Z" fill="#fff"/><path d="M82 44 L86 24 L66 34 Z" fill="#fff"/>'
+            + '<path d="M40 42 L38 30 L49 35 Z" fill="#ffb3a7"/><path d="M80 42 L82 30 L71 35 Z" fill="#ffb3a7"/>'
+            + '<path d="M60 36c-19 0-28 15-28 30 0 17 12 27 28 27s28-10 28-27c0-15-9-30-28-30z" fill="#fff"/>'
+            + eyes
+            + '<ellipse cx="43" cy="74" rx="5.5" ry="3.6" fill="#ffb3b3" opacity=".75"/>'
+            + '<ellipse cx="77" cy="74" rx="5.5" ry="3.6" fill="#ffb3b3" opacity=".75"/>'
+            + mouth + '</svg>';
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    async function seedTestPacks() {
+        try {
+            if (localStorage.getItem('sm_test_packs_v1')) return;
+            if (db.myStickers.some(s => String(s.id || '').indexOf('sticker_demo_') === 0)) {
+                localStorage.setItem('sm_test_packs_v1', '1');
+                return;
+            }
+            const packs = [
+                { group: '测试一 · 奶油猫', bg: '#ffd9c9', moods: ['happy', 'wink', 'wide', 'flat'], names: ['开心', '眨眼', '惊讶', '面瘫'] },
+                { group: '测试二 · 果冻蓝', bg: '#cfe4ff', moods: ['happy', 'flat', 'wink', 'wide'], names: ['开心', '面瘫', '眨眼', '惊讶'] },
+                { group: '测试三 · 抹茶绿', bg: '#d9efd0', moods: ['wink', 'wide', 'happy', 'flat'], names: ['眨眼', '惊讶', '开心', '面瘫'] }
+            ];
+            const added = [];
+            let serial = 0;
+            packs.forEach(p => {
+                const short = p.group.split(' · ')[1];
+                p.moods.forEach((m, i) => {
+                    added.push({
+                        id: 'sticker_demo_' + (serial++),
+                        name: short + '·' + p.names[i],
+                        data: testStickerSVG(p.bg, m),
+                        group: p.group,
+                        lastUsedTime: Date.now() - (20 - serial) * 1000
+                    });
+                });
+            });
+            if (!Array.isArray(db.stickerGroups)) db.stickerGroups = [];
+            db.stickerGroups = packs.map(p => p.group).concat(db.stickerGroups.filter(g => !packs.some(p => p.group === g)));
+            db.myStickers.push(...added);
+            await persistStickers();
+            localStorage.setItem('sm_test_packs_v1', '1');
+            console.log('[表情包] 已预置 3 个测试分组 / ' + added.length + ' 个测试表情');
+        } catch (e) {
+            console.warn('[表情包] 预置测试表情失败', e);
+        }
+    }
+
+    // ==================== 接线 ====================
+    function init() {
+        if (wired) return;
+        const el = body();
+        if (!el) return;
+        wired = true;
+
+        el.addEventListener('click', (e) => {
+            const node = e.target.closest('[data-act]');
+            if (!node) return;
+            e.preventDefault();
+            e.stopPropagation();
+            act(node.dataset.act, node);
+        });
+
+        // 顶栏「管理」按钮已隐藏（多选入口挪到各区块标题）
+        const mb = document.getElementById(MANAGE_BTN_ID);
+        if (mb) { mb.style.display = 'none'; }
+    }
+
+    window.MieStickerManager = {
+        async open() {
+            if (!document.getElementById(BODY_ID)) return;
+            init();
+            view = 'home';
+            manageMode = false;
+            manageKind = 'emoji';
+            picked.clear();
+            sheet = '';
+            kaoGroup = 'all';
+            browseGroup = 'all';
+            await seedTestPacks();
+            render();
+            switchScreen(SCREEN_ID);
+        }
+    };
+})();

@@ -256,6 +256,7 @@ function csCloseTrashBadge() {
 async function csRemoveMyReaction(message, emoji) {
     const chat = csGetCurrentChat();
     if (!chat || !message) return;
+    message = csLiveMsg(chat, message);
     message.reactions = (message.reactions || []).filter(r => !(r.e === emoji && r.k === 'user_me'));
     try { await saveData(); } catch (e) {}
     csRefreshReactionRow(chat, message);
@@ -264,6 +265,7 @@ async function csRemoveMyReaction(message, emoji) {
 async function csQuickToggleReaction(message, emoji) {
     const chat = csGetCurrentChat();
     if (!chat || !message) return;
+    message = csLiveMsg(chat, message);
     const existing = (message.reactions || []).find(r => r.k === 'user_me' && r.e === emoji);
     if (existing) {
         message.reactions = message.reactions.filter(r => !(r.k === 'user_me' && r.e === emoji));
@@ -276,21 +278,103 @@ async function csQuickToggleReaction(message, emoji) {
         type: 'react', emoji: emoji, whoKey: 'user_me',
         targetKey: csSenderKeyOf(message), excerpt: csStripContent(message.content).slice(0, 12)
     });
-    await saveData();
+    try { await saveData(); } catch (e) { console.warn('表情落盘失败', e); }
     csRefreshReactionRow(chat, message);
 }
 
 function csRefreshReactionRow(chat, message) {
-    if (!chat || !message || currentChatId !== chat.id) return;
+    if (!chat || !message) return;
     csCloseTrashBadge(); // 整行会被重建，浮标跟着收掉
     const wrapper = csFindMsgRow(message.id);
     if (!wrapper) return;
-    const old = wrapper.querySelector('.cs-reaction-row');
-    if (old) old.remove();
-    if (message.reactions && message.reactions.length > 0) {
+    // 顺手把贴纸也补齐（C 模式整列表重建后只补回应会漏掉大贴纸）
+    csAttachTapbacksToRow(wrapper, message, chat);
+}
+
+/* 按 id 从当前会话取回「活的」消息对象。
+   长按菜单/表情面板拿到的可能是渲染那一刻的副本，改副本不会写进 chat.history，
+   返回再进重建气泡时自然就没了。所有写入入口都先经过这里。 */
+function csLiveMsg(chat, message) {
+    if (!chat || !message) return message || null;
+    if (message.id) {
+        const hit = (chat.history || []).find(m => m && m.id === message.id);
+        if (hit) return hit;
+    }
+    return message;
+}
+
+/* 冷渲染时把回应/贴纸挂到气泡行上。
+   双语/引用气泡、撤回、系统通知、通话记录等分支都是提前 return，统一走这个 helper 收口。 */
+function csAttachTapbacksToRow(wrapper, message, chat) {
+    if (!wrapper || !message) return wrapper;
+    if (message.reactions && message.reactions.length > 0 && typeof buildReactionRow === 'function') {
+        const old = wrapper.querySelector(':scope > .cs-reaction-row');
+        if (old) old.remove();
         wrapper.appendChild(buildReactionRow(message, chat)); // B: wrapper / C: c-row（内部锚到 c-bub）
     }
+    if (message.stickers && message.stickers.length > 0 && typeof buildStickerRow === 'function') {
+        const host = csStickerHostOf(wrapper) || wrapper;
+        const old = host.querySelector(':scope > .cs-sticker-row');
+        if (old) old.remove();
+        host.appendChild(buildStickerRow(message, chat));
+    }
+    return wrapper;
 }
+window.csAttachTapbacksToRow = csAttachTapbacksToRow;
+
+/* 全场补挂：把已存在回应/贴纸的消息行逐条校对一遍。
+   B 模式 #message-area 的 .message-wrapper[data-id]、C 模式 #c-list 的 .c-row[data-mid] 都覆盖。
+   幂等，可反复调用；用于切屏、重渲染、以及任何「气泡重建后贴纸丢了」的兜底。 */
+function csRestoreTapbacks() {
+    let chat = null;
+    try { chat = csGetCurrentChat(); } catch (e) { return 0; }
+    if (!chat || !Array.isArray(chat.history)) return 0;
+    const byId = new Map();
+    chat.history.forEach(m => { if (m && m.id) byId.set(m.id, m); });
+    let n = 0;
+    document.querySelectorAll('#message-area .message-wrapper[data-id], #c-list .c-row[data-mid]').forEach(row => {
+        const mid = row.dataset.id || row.dataset.mid;
+        const msg = byId.get(mid);
+        if (!msg) return;
+        const hasR = !!(msg.reactions && msg.reactions.length);
+        const hasS = !!(msg.stickers && msg.stickers.length);
+        if (!hasR && !hasS) return;
+        const host = csStickerHostOf(row) || row;
+        const missing = (hasR && !row.querySelector('.cs-reaction-row')) || (hasS && !host.querySelector('.cs-sticker-row'));
+        if (!missing) return;
+        csAttachTapbacksToRow(row, msg, chat);
+        n++;
+    });
+    return n;
+}
+window.csRestoreTapbacks = csRestoreTapbacks;
+
+/* 观察消息列表：任何一次重建后自动补挂，避免出现「只有当场能看见」的情况 */
+(function csInstallTapbackWatch() {
+    if (window.__csTapbackWatch) return;
+    window.__csTapbackWatch = true;
+    let timer = null;
+    const schedule = () => {
+        if (timer) return;
+        timer = setTimeout(() => { timer = null; try { csRestoreTapbacks(); } catch (e) {} }, 120);
+    };
+    const bind = () => {
+        ['message-area', 'c-list'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el || el.__csWatched) return;
+            el.__csWatched = true;
+            new MutationObserver(schedule).observe(el, { childList: true });
+        });
+    };
+    const start = () => { bind(); schedule(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+    else setTimeout(start, 0);
+    // 页面里的列表容器可能是稍后才挂上的，多补几次绑定（bind 内部有 __csWatched 去重）
+    [800, 2000, 4000].forEach(t => setTimeout(() => { bind(); }, t));
+    // 切屏/回前台也补一遍
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
+    window.addEventListener('pageshow', schedule);
+})();
 
 /* ===================== 贴贴纸（大 emoji 贴纸，贴在气泡下方内侧） ===================== */
 
@@ -392,7 +476,10 @@ function csBindStickerEl(el, message, s) {
 }
 
 async function csAddSticker(message, emoji) {
-    if (!message) return;
+    const chat = csGetCurrentChat();
+    if (!message || !chat) return;
+    message = csLiveMsg(chat, message);
+    if (message.isWithdrawn) return;
     if (!message.stickers) message.stickers = [];
     if (message.stickers.length >= CS_MAX_STICKERS_PER_MSG) { showToast('贴纸太多啦'); return; }
     message.stickers.push({
@@ -400,27 +487,23 @@ async function csAddSticker(message, emoji) {
         e: emoji, dx: 0, dy: 0, t: Date.now()
     });
     try { await saveData(); } catch (e) {}
-    csRefreshStickerRow(csGetCurrentChat(), message);
+    csRefreshStickerRow(chat, message);
 }
 
 async function csRemoveSticker(message, stickerId) {
     const chat = csGetCurrentChat();
     if (!chat || !message) return;
+    message = csLiveMsg(chat, message);
     message.stickers = (message.stickers || []).filter(s => s.id !== stickerId);
     try { await saveData(); } catch (e) {}
     csRefreshStickerRow(chat, message);
 }
 
 function csRefreshStickerRow(chat, message) {
-    if (!chat || !message || currentChatId !== chat.id) return;
+    if (!chat || !message) return;
     const wrapper = csFindMsgRow(message.id);
     if (!wrapper) return;
-    const old = wrapper.querySelector('.cs-sticker-row');
-    if (old) old.remove();
-    if (message.stickers && message.stickers.length > 0) {
-        const host = csStickerHostOf(wrapper);
-        if (host) host.appendChild(buildStickerRow(message, chat));
-    }
+    csAttachTapbacksToRow(wrapper, message, chat);
 }
 
 // 长按菜单「贴贴纸」入口：弹出 emoji 选择面板

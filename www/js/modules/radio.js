@@ -729,7 +729,7 @@
 
     if (searchResults.length === 0) {
       html += '<div class="rv-search-empty">' +
-        '<div class="rv-empty-icon" style="font-size:36px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#c7c7cc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
+        '<div class="rv-empty-icon" style="font-size:calc(36px * var(--app-font-scale, 1));"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#c7c7cc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
         '<div class="rv-search-hint">输入关键词搜索歌曲</div>' +
       '</div>';
     } else {
@@ -820,7 +820,7 @@
     if (!query) {
       searchResults = [];
       body.innerHTML = '<div class="rv-search-empty">' +
-        '<div class="rv-empty-icon" style="font-size:36px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#c7c7cc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
+        '<div class="rv-empty-icon" style="font-size:calc(36px * var(--app-font-scale, 1));"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#c7c7cc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
         '<div class="rv-search-hint">输入关键词搜索歌曲</div>' +
       '</div>';
       return;
@@ -1427,7 +1427,7 @@
     if (s) {
       var coverHtml = s.cover
         ? '<img src="' + esc(s.cover) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">'
-        : '<span style="font-size:18px;"></span>';
+        : '<span style="font-size:calc(18px * var(--app-font-scale, 1));"></span>';
       html += '<div class="rv-mini-player" id="rv-mini-player">' +
         '<div class="rv-mini-cover">' + coverHtml + '</div>' +
         '<div class="rv-mini-info">' +
@@ -1549,7 +1549,7 @@
 
     var avatarHtml = profileData.avatar
       ? '<img src="' + profileData.avatar + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">'
-      : '<span style="font-size:28px;">♫</span>';
+      : '<span style="font-size:calc(28px * var(--app-font-scale, 1));">♫</span>';
 
     var html =
       '<div class="rv-me-banner" id="rv-me-banner" style="' + bgStyle + '">' +
@@ -3567,7 +3567,7 @@
 
     if (creators.length === 0) {
       var html = '<div class="radio-modal-title">选择一起听的好友</div>' +
-        '<div style="padding:20px 0;text-align:center;color:#8e8e93;font-size:14px;">还没有创建角色</div>' +
+        '<div style="padding:20px 0;text-align:center;color:#8e8e93;font-size:calc(14px * var(--app-font-scale, 1));">还没有创建角色</div>' +
         '<div style="margin-top:8px;">' +
           '<button class="radio-modal-btn radio-modal-btn-cancel" id="radio-modal-cancel" style="width:100%">取消</button>' +
         '</div>';
@@ -3591,7 +3591,7 @@
         avStyle = "background:#4a4f5a;";
       }
       html += '<button class="radio-song-menu-item" data-lt-char="' + esc(c.id) + '" style="gap:12px;">' +
-        '<span style="width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:600;' + avStyle + '">' + esc(displayName.charAt(0)) + '</span>' +
+        '<span style="width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;' + avStyle + '">' + esc(displayName.charAt(0)) + '</span>' +
         '<span>' + esc(displayName) + '</span>' +
       '</button>';
     }

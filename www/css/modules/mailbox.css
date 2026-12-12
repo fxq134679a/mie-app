@@ -252,7 +252,7 @@
     background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 #mailbox-screen .mailbox-folder-menu small {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: var(--text-mid);
     font-family: var(--font-en);
 }
@@ -855,7 +855,7 @@
     border-radius: 50%;
     background: var(--bg-secondary);
     color: var(--text);
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-address-row {
     display: grid;
@@ -884,11 +884,11 @@
     display: block;
     margin-bottom: 7px;
     color: var(--text-mid);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-address-row .mb-field > span {
     margin-bottom: 4px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-block { display: block; }
 #mailbox-screen .mb-role-fonts {
@@ -903,7 +903,7 @@
     gap: 12px;
     margin-bottom: 10px;
     color: var(--text-mid);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-role-font-list {
     display: flex;
@@ -922,19 +922,19 @@
 #mailbox-screen .mb-role-font-name {
     overflow: hidden;
     color: var(--text);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 #mailbox-screen .mb-role-font-select {
     padding: 8px 10px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-role-font-empty {
     margin: 0;
     padding: 4px 0 10px;
     color: var(--text-light);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.6;
 }
 #mailbox-screen .mb-input {
@@ -946,7 +946,7 @@
     border-radius: 12px;
     background: var(--bg-card);
     color: var(--text);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-input:focus-visible,
 #mailbox-screen .mb-paper-input:focus-visible {
@@ -977,13 +977,13 @@
     resize: vertical;
     line-height: 1.85;
     font-family: var(--font-cn);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-reply-input { min-height: 170px; margin-bottom: 16px; }
 #mailbox-screen .mb-note {
     margin: 0 0 14px;
     color: var(--text-mid);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.8;
 }
 #mailbox-screen .mb-ai-row {
@@ -1005,7 +1005,7 @@
     border-radius: 999px;
     background: var(--bg-secondary);
     color: var(--text);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-btn-primary {
     background: var(--accent);
@@ -1019,7 +1019,7 @@
     background: var(--accent-pale);
     border-color: color-mix(in srgb, var(--accent) 24%, transparent);
     color: var(--text);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-lock-block { margin-bottom: 16px; }
 #mailbox-screen .mb-lock-row {
@@ -1037,7 +1037,7 @@
     gap: 12px;
     padding: 4px 0;
     color: var(--text-mid);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mb-switch input {
     appearance: none;
@@ -1246,7 +1246,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: rgb(0 0 0 / .35);
     letter-spacing: .1em;
 }
@@ -1268,7 +1268,7 @@
     color: var(--text-mid);
 }
 #mailbox-screen .mb-decor-chevron {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     line-height: 1;
     color: var(--text-mid);
     transition: transform .2s ease;
@@ -1322,7 +1322,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: var(--text-mid);
     cursor: pointer;
 }
@@ -1346,7 +1346,7 @@
     border-radius: 99px;
     background: var(--bg-card);
     color: var(--text);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     opacity: 0;
     pointer-events: none;
     transition: opacity .2s, transform .2s;
@@ -1419,7 +1419,7 @@
     flex: none;
     margin: 10px 0 18px;
     color: var(--text-mid);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.6;
 }
 #mailbox-screen .mailbox-trash-list {
@@ -1452,7 +1452,7 @@
 }
 #mailbox-screen .mailbox-trash-date b {
     display: block;
-    font-size: 25px;
+    font-size: calc(25px * var(--app-font-scale, 1));
     line-height: 1.2;
     font-weight: 400;
 }
@@ -1499,13 +1499,13 @@
     min-height: 18px;
     margin: 12px 0 0;
     color: var(--text-mid);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
 }
 #mailbox-screen .mailbox-trash-empty {
     padding: 45px 12px;
     text-align: center;
     color: var(--text-mid);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }
 
 /* ============ 阅读器 ============ */
@@ -1801,7 +1801,7 @@
 }
 #mailbox-screen .reader-page-heading small {
     display: block;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: var(--mail-paper-muted);
     opacity: .85;
 }
@@ -2252,7 +2252,7 @@
 /* ===== 响应式 ===== */
 @media (max-width: 480px) {
     #mailbox-screen .mb-page { padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); gap: 12px; }
-    #mailbox-screen .mailbox-heading h1 { font-size: 32px; }
+    #mailbox-screen .mailbox-heading h1 { font-size: calc(32px * var(--app-font-scale, 1)); }
     #mailbox-screen .mailbox-scroller { padding-left: 18px; padding-right: 18px; }
     #mailbox-screen .mail-slot { height: clamp(102px, 14vh, 130px); }
     #mailbox-screen .mb-modal-overlay { padding: 0; }
@@ -2261,20 +2261,20 @@
         border-radius: 24px 24px 0 0;
         padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
     }
-    #mailbox-screen .reader-page-content { left: 25px; right: 25px; top: 80px; bottom: 62px; font-size: 16px; }
+    #mailbox-screen .reader-page-content { left: 25px; right: 25px; top: 80px; bottom: 62px; font-size: calc(16px * var(--app-font-scale, 1)); }
     #mailbox-screen .reader-page-header { left: 20px; right: 20px; top: 18px; }
     #mailbox-screen .reader-page-footer { left: 20px; right: 20px; bottom: 16px; }
-    #mailbox-screen .reader-page-heading { font-size: 11px; }
+    #mailbox-screen .reader-page-heading { font-size: calc(11px * var(--app-font-scale, 1)); }
 }
 @media (max-height: 650px) {
     #mailbox-screen .mb-page { gap: 8px; padding-top: 8px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
     #mailbox-screen .mailbox-heading { min-height: 36px; }
-    #mailbox-screen .mailbox-heading h1 { font-size: 28px; }
+    #mailbox-screen .mailbox-heading h1 { font-size: calc(28px * var(--app-font-scale, 1)); }
     #mailbox-screen .mail-slot { height: 95px; }
     #mailbox-screen .letter-reader-v1 { padding-top: 50px; padding-bottom: 14px; }
     #mailbox-screen .reader-stage { height: 100%; }
     #mailbox-screen .reader-paper-stage { gap: 10px; }
-    #mailbox-screen .reader-page-content { top: 70px; bottom: 55px; font-size: 15px; line-height: 1.75; }
+    #mailbox-screen .reader-page-content { top: 70px; bottom: 55px; font-size: calc(15px * var(--app-font-scale, 1)); line-height: 1.75; }
     #mailbox-screen .reader-page-header { top: 14px; }
     #mailbox-screen .reader-page-footer { bottom: 13px; }
     #mailbox-screen .reader-envelope-stage { gap: 14px; }

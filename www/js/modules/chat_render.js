@@ -136,7 +136,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
             
             const timeText = formatTimeDivider(currentMsgTime);
             
-            timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: 12px; padding: 2px 8px;">${timeText}</div>`;
+            timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: calc(12px * var(--app-font-scale, 1)); padding: 2px 8px;">${timeText}</div>`;
             fragment.appendChild(timeDivider);
         }
         lastMsgTime = currentMsgTime;
@@ -525,6 +525,8 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             const bb = wrapper.querySelector('.message-bubble');
             if (bb) bb.dataset.mid = senderId;
         }
+        // 双语/引用气泡也是提前 return，必须在这里补挂表情回应/贴纸，否则返回再进就丢了
+        if (typeof window.csAttachTapbacksToRow === 'function') window.csAttachTapbacksToRow(wrapper, message, chat);
         return wrapper;
     }
 
@@ -891,7 +893,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         // 直接设置 wrapper 内容，模仿系统通知
         wrapper.innerHTML = `
             <div class="system-notification-bubble" style="cursor: pointer;" title="点击查看详情">
-                ${title} ${durationStr} <span style="font-size: 10px; opacity: 0.6;">›</span>
+                ${title} ${durationStr} <span style="font-size: calc(10px * var(--app-font-scale, 1)); opacity: 0.6;">›</span>
             </div>
         `;
         
@@ -1130,8 +1132,8 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             }
             // 用户发的"文字占位"语音条（通过语音识别转文字发送，没有真实录音数据）：点击没声音
             // 只有角色发的语音条才会走下面的 MinimaxVoice.speak 生成 TTS 播放
+            // 注：这里原本会弹「这条语音是文字转写，无真实录音可播放」，按需求已静默处理
             if (message && message.role === 'user') {
-                if (typeof showToast === 'function') showToast('这条语音是文字转写，无真实录音可播放', 1500);
                 return;
             }
             if (!window.MinimaxVoice) return;
@@ -1151,22 +1153,51 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             window.MinimaxVoice.stop();
             bubbleElement.classList.add('voice-playing');
             try {
-                const voiceText = voiceMatch[1].trim();
+                const rawVoiceText = voiceMatch[1].trim();
+                /* 双语模式：语音条里挂着的中文译文只用于看，不该念出来 */
+                const voiceText = (chat.bilingualModeEnabled && typeof stripBilingualTranslationForSpeech === 'function')
+                    ? stripBilingualTranslationForSpeech(rawVoiceText)
+                    : rawVoiceText;
+                const translationDropped = voiceText !== rawVoiceText;
+                /* 之前合成过的音频可能把译文也念进去了：这条的缓存丢掉重合成（只有真的砍掉译文时才动，不误伤普通语音） */
+                if (translationDropped && message.genVoiceAudio && message.genVoiceAudio.data) {
+                    const cachedSrc = message.genVoiceAudio.srcText;
+                    const plain = window.MinimaxVoice.stripMarkers ? window.MinimaxVoice.stripMarkers(voiceText) : voiceText;
+                    if (!cachedSrc || cachedSrc !== plain) {
+                        message.genVoiceAudio = null;
+                        if (typeof saveData === 'function') { try { saveData(); } catch (e) {} }
+                    }
+                }
                 let audio;
                 const plan = window.MinimaxVoice.planVoice ? window.MinimaxVoice.planVoice(voiceText, charId, message.voiceBed) : { bed: null, hasShot: false };
-                if (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(voiceText, charId, message.voiceBed)) {
+                /* 音色ID被改过/删过重填的话，消息上固化的旧音频作废，用当前音色重说一遍再固化 */
+                if (message.genVoiceAudio && message.genVoiceAudio.data
+                    && window.MinimaxVoice.genVoiceStale && window.MinimaxVoice.genVoiceStale(message, charId)) {
+                    message.genVoiceAudio = null;
+                    if (typeof saveData === 'function') { try { saveData(); } catch (e) {} }
+                }
+                if (message.genVoiceAudio && message.genVoiceAudio.data) {
+                    // 已生成过：直接回放固化在消息上的音频，不再重新生成
+                    // 垫底场景音按当时定下的一起铺（message.voiceBed 记着），听完淡出
+                    window.MinimaxVoice.stop();
+                    if (message.voiceBed && message.voiceBed !== 'none' && window.MinimaxVoice.playBedStored) {
+                        window.MinimaxVoice.playBedStored(message.voiceBed);
+                    }
+                    audio = new Audio(message.genVoiceAudio.data);
+                    const fadeBed = () => { if (window.MinimaxVoice.stopBedSoft) window.MinimaxVoice.stopBedSoft(); };
+                    audio.addEventListener('ended', fadeBed);
+                    audio.addEventListener('error', fadeBed);
+                    audio.addEventListener('pause', fadeBed);
+                    audio.play().catch(() => fadeBed());
+                } else if (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(voiceText, charId, message.voiceBed)) {
                     audio = await window.MinimaxVoice.speakSequence(voiceText, charId, null, message.voiceBed);
                     // 记下这条语音垫了什么，下次点开还是同一层，不会一次有一次没有
                     if (message.voiceBed === undefined) {
                         message.voiceBed = window.MinimaxVoice.bedForStore(plan.bed);
                         if (typeof saveData === 'function') { try { saveData(); } catch (e) {} }
                     }
-                } else if (message.genVoiceAudio && message.genVoiceAudio.data) {
-                    // 已生成过：直接播放固化在消息上的音频，不再重新生成
-                    // 走到这里说明这条没有要垫的环境音（有的话上面 needsSequence 就拦下了）
-                    window.MinimaxVoice.stop();
-                    audio = new Audio(message.genVoiceAudio.data);
-                    audio.play().catch(() => {});
+                    // 只有一段人声的（比如只垫了雨声）也固化到消息上：之后点开走上面的回放，零请求
+                    if (window.MinimaxVoice.persistToMessage) window.MinimaxVoice.persistToMessage(message, voiceText, charId);
                 } else {
                     audio = await window.MinimaxVoice.speak(voiceText, charId);
                     // 首次播放后把音频固化到消息上，划掉后台重启后仍直接回放
@@ -1433,11 +1464,16 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         bubbleElement.dataset.mid = senderId;
     }
     wrapper.prepend(bubbleRow);
-    if (message.reactions && message.reactions.length > 0 && typeof buildReactionRow === 'function') {
-        wrapper.appendChild(buildReactionRow(message, chat));
-    }
-    if (message.stickers && message.stickers.length > 0 && typeof buildStickerRow === 'function') {
-        wrapper.appendChild(buildStickerRow(message, chat));
+    // 表情回应 / 贴贴纸：统一走 chat_stickers 的 helper（幂等，重复调用不会出两颗）
+    if (typeof window.csAttachTapbacksToRow === 'function') {
+        window.csAttachTapbacksToRow(wrapper, message, chat);
+    } else {
+        if (message.reactions && message.reactions.length > 0 && typeof buildReactionRow === 'function') {
+            wrapper.appendChild(buildReactionRow(message, chat));
+        }
+        if (message.stickers && message.stickers.length > 0 && typeof buildStickerRow === 'function') {
+            wrapper.appendChild(buildStickerRow(message, chat));
+        }
     }
     return wrapper;
 }
@@ -1470,7 +1506,7 @@ window.openPayDetailModal = function(message, chat, msgId, payMatch) {
 
     let itemsHtml = items.map((it, idx) => `
         <div class="pd-item-row">
-            <div class="pd-item-img" style="background:${['#ffe8d6','#d6e8ff','#e8ffd6','#ffe0e8','#fff3d6'][idx%5]}; display:flex; align-items:center; justify-content:center; font-size:28px;">🍜</div>
+            <div class="pd-item-img" style="background:${['#ffe8d6','#d6e8ff','#e8ffd6','#ffe0e8','#fff3d6'][idx%5]}; display:flex; align-items:center; justify-content:center; font-size:calc(28px * var(--app-font-scale, 1));">🍜</div>
             <div class="pd-item-info">
                 <div class="pd-item-name">${DOMPurify.sanitize(it.name)}</div>
                 <div class="pd-item-desc">1人份 · x${it.qty}</div>
@@ -2048,7 +2084,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     const timeDivider = document.createElement('div');
                     timeDivider.className = 'message-wrapper system-notification time-divider';
                     const timeText = formatTimeDivider(message.timestamp);
-                    timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: 12px; padding: 2px 8px;">${timeText}</div>`;
+                    timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: calc(12px * var(--app-font-scale, 1)); padding: 2px 8px;">${timeText}</div>`;
                     messageArea.appendChild(timeDivider);
                     arriving.push(timeDivider);
                 }
@@ -2155,7 +2191,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 const timeDivider = document.createElement('div');
                 timeDivider.className = 'message-wrapper system-notification time-divider';
                 const timeText = formatTimeDivider(message.timestamp);
-                timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: 12px; padding: 2px 8px;">${timeText}</div>`;
+                timeDivider.innerHTML = `<div class="system-notification-bubble" style="background-color: transparent; color: #999; font-size: calc(12px * var(--app-font-scale, 1)); padding: 2px 8px;">${timeText}</div>`;
                 messageArea.appendChild(timeDivider);
                 arriving.push(timeDivider);
             }

@@ -29,7 +29,7 @@
         '}',
         '#x-social-screen #x-tweet-detail-page .tweet-detail-header span{',
         '    display:block !important; width:100% !important; text-align:center !important;',
-        '    font-size:17px !important; font-weight:700 !important; color:#fff !important;',
+        '    font-size:calc(17px * var(--app-font-scale, 1)) !important; font-weight:700 !important; color:#fff !important;',
         '}',
         /* 返回图标：通配 [class*="back-btn"] 会把它 display:none，这里用更高优先级放行 */
         '#x-social-screen #x-tweet-detail-page .tweet-detail-back-btn{',
@@ -66,7 +66,7 @@
         '#x-social-screen.x-on-tweet-detail .detail-comment-input-area textarea#detail-comment-input{',
         '    background:rgba(255,255,255,.07) !important; border:1px solid rgba(255,255,255,.14) !important;',
         '    border-radius:20px !important; padding:9px 14px !important; min-height:38px !important;',
-        '    font-size:15px !important;',
+        '    font-size:calc(15px * var(--app-font-scale, 1)) !important;',
         '}',
         '#x-social-screen.x-on-tweet-detail .detail-comment-input-area #detail-comment-user-avatar{',
         '    width:32px !important; height:32px !important;',

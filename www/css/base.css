@@ -107,9 +107,19 @@ body {
     flex-direction: column;
     animation: fadeIn 0.25s ease;
 }
-.afm-fs-head { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 24px) 14px 4px; flex-shrink: 0; }
+.afm-fs-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: calc(env(safe-area-inset-top, 0px) + 24px) 14px 6px; flex-shrink: 0;
+    position: sticky; top: 0; z-index: 9;
+    background: rgba(242, 242, 247, 0.88);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+}
 .afm-fs-head-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.afm-fs-title { font-size: 16px; font-weight: 700; color: #000; }
+.afm-save-top { padding: 8px 15px; border-radius: 999px; font-size: calc(12.5px * var(--app-font-scale, 1)); }
+.afm-all-count { font-size: calc(11px * var(--app-font-scale, 1)); font-weight: 500; color: #8a8a8e; }
+.afm-all-head .afm-fs-title { display: flex; align-items: baseline; }
+.afm-fs-title { font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 700; color: #000; }
 .afm-fs-icon-btn {
     width: 38px; height: 38px; border: none; border-radius: 50%;
     background: rgba(255, 255, 255, 0.66);
@@ -122,14 +132,16 @@ body {
 .afm-fs-icon-btn svg { width: 18px; height: 18px; display: block; }
 .afm-fs-icon-btn.afm-fs-icon-sm { width: 32px; height: 32px; }
 .afm-fs-icon-btn.afm-fs-icon-sm svg { width: 15px; height: 15px; }
+/* 全部头像框页右上角：当前模式高亮成黑底白图标 */
+.afm-fs-icon-btn.active { background: #000; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
 .afm-fs-side-switch {
-    margin: 10px auto 0; display: flex; padding: 3px; flex-shrink: 0;
+    margin: 10px auto 0; display: flex; width: fit-content; padding: 3px; flex-shrink: 0;
     background: rgba(255, 255, 255, 0.6); border-radius: 20px; max-width: 86%;
     box-shadow: 0 2px 10px rgba(0,0,0,0.07), inset 0 0 0 1px rgba(255,255,255,0.72);
 }
 .afm-fs-side-switch button {
     border: none; background: transparent; border-radius: 17px;
-    padding: 7px 22px; font-size: 13px; color: #3c3c43; cursor: pointer;
+    padding: 7px 22px; font-size: calc(13px * var(--app-font-scale, 1)); color: #3c3c43; cursor: pointer;
     white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
     -webkit-tap-highlight-color: transparent;
 }
@@ -137,7 +149,14 @@ body {
 .afm-fs-preview { display: flex; flex-direction: column; align-items: center; padding: 26px 0 6px; flex-shrink: 0; }
 .afm-preview-box { width: 128px; height: 128px; }
 .af-avatar { width: 128px; height: 128px; border-radius: 50%; object-fit: cover; display: block; background: rgba(255,255,255,0.5); }
-.afm-fs-preview-name { margin-top: 14px; font-size: 13px; font-weight: 600; color: #000; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.afm-fs-preview-name { margin-top: 14px; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; color: #000; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 全部头像框页：把预览收小一点，给网格腾地方 */
+.afm-all-view .afm-fs-preview { padding: 14px 0 2px; }
+.afm-all-view .afm-preview-box { width: 92px; height: 92px; }
+.afm-all-view .af-avatar { width: 92px; height: 92px; }
+.afm-all-view .afm-fs-preview-name { margin-top: 8px; font-size: calc(12px * var(--app-font-scale, 1)); }
+/* 编辑模式：预览 + 滑杆留在上面，框列表自己滚，翻到很下面也能拖滑杆 */
+.afm-edit-mode .afm-lib-sections { max-height: 44vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 2px; }
 .afm-fs-ops { display: flex; justify-content: center; gap: 14px; padding: 4px 0 0; flex-shrink: 0; }
 .afm-fs-card {
     margin: 10px 16px 0; padding: 14px; flex-shrink: 0;
@@ -145,23 +164,23 @@ body {
     box-shadow: 0 4px 18px rgba(0,0,0,0.06), inset 0 0 0 1px rgba(255,255,255,0.65);
 }
 .afm-lib-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; justify-content: flex-end; }
-.afm-lib-title { font-size: 13px; font-weight: 600; color: #000; margin-right: auto; }
+.afm-lib-title { font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600; color: #8a8a8e; margin-right: auto; }
 .afm-lib-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .afm-lib-cell { aspect-ratio: 1; border-radius: 12px; overflow: hidden; border: 2px solid transparent; cursor: pointer; position: relative; background: rgba(255,255,255,0.55); }
 .afm-lib-cell:active { transform: scale(0.95); }
 .afm-lib-cell img { width: 100%; height: 100%; object-fit: cover; display: block; background: rgba(255,255,255,0.55); }
 .afm-lib-cell.selected { border-color: #000; }
-.afm-lib-cell.selected::after { content: '✓'; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; line-height: 16px; text-align: center; font-size: 11px; color: #fff; background: #000; border-radius: 50%; }
-.afm-lib-cell.adjusted::before { content: '已调'; position: absolute; left: 2px; top: 2px; padding: 1px 4px; font-size: 9px; line-height: 1.3; color: #fff; background: rgba(0,0,0,0.72); border-radius: 6px; }
-.afm-lib-empty { font-size: 12px; color: #8a8a8e; text-align: center; padding: 14px 0 6px; }
-/* 右上角设置菜单（编辑模式 + 头像形状都收在这里）：竖长方形浮层，贴在设置图标下方 */
+.afm-lib-cell.selected::after { content: '✓'; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; line-height: 16px; text-align: center; font-size: calc(11px * var(--app-font-scale, 1)); color: #fff; background: #000; border-radius: 50%; }
+.afm-lib-cell.adjusted::before { content: '已调'; position: absolute; left: 2px; top: 2px; padding: 1px 4px; font-size: calc(9px * var(--app-font-scale, 1)); line-height: 1.3; color: #fff; background: rgba(0,0,0,0.72); border-radius: 6px; }
+.afm-lib-empty { font-size: calc(12px * var(--app-font-scale, 1)); color: #8a8a8e; text-align: center; padding: 14px 0 6px; }
+/* 右上角设置菜单（头像形状 / 自动换框）：竖长方形浮层，固定在设置图标下方 */
 .afm-menu {
-    position: absolute;
+    position: fixed;
     top: calc(env(safe-area-inset-top, 0px) + 68px);
     right: 14px;
     width: 150px;
     margin: 0; padding: 6px; flex-shrink: 0;
-    z-index: 6;
+    z-index: 40;
     background: rgba(255, 255, 255, 0.86);
     -webkit-backdrop-filter: blur(20px) saturate(1.6);
     backdrop-filter: blur(20px) saturate(1.6);
@@ -171,31 +190,116 @@ body {
 .afm-menu-item {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     width: 100%; border: none; background: transparent; border-radius: 12px;
-    padding: 12px 10px; font-size: 13px; color: #000; cursor: pointer; white-space: nowrap;
+    padding: 12px 10px; font-size: calc(13px * var(--app-font-scale, 1)); color: #000; cursor: pointer; white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
 }
 .afm-menu-item:active { background: rgba(0,0,0,0.06); }
-.afm-menu-label { padding: 8px 12px 2px; font-size: 11px; color: #8a8a8e; letter-spacing: 0.04em; }
+.afm-menu-label { padding: 8px 12px 2px; font-size: calc(11px * var(--app-font-scale, 1)); color: #8a8a8e; letter-spacing: 0.04em; }
 .afm-menu-check { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; box-sizing: border-box; border: 1.5px solid rgba(0,0,0,0.16); }
 .afm-menu-check.on { background: #000; border-color: #000; }
-.afm-menu-check.on::after { content: '✓'; display: block; text-align: center; line-height: 18px; font-size: 12px; color: #fff; }
+.afm-menu-check.on::after { content: '✓'; display: block; text-align: center; line-height: 18px; font-size: calc(12px * var(--app-font-scale, 1)); color: #fff; }
 .afm-auto-level { display: none; }
 /* 编辑模式：头像框按「未固定 / 已固定」分组 */
-.afm-lib-sec-title { margin: 4px 0 8px; font-size: 11.5px; color: #8a8a8e; letter-spacing: 0.04em; }
+.afm-lib-sec-title { margin: 4px 0 8px; font-size: calc(11.5px * var(--app-font-scale, 1)); color: #8a8a8e; letter-spacing: 0.04em; }
 .afm-lib-sections .afm-lib-grid { margin-bottom: 2px; min-height: 30px; }
-.afm-edit-bar { display: flex; gap: 6px; align-items: center; }
-.afm-edit-hint { margin-top: 10px; font-size: 11.5px; color: #8a8a8e; text-align: center; line-height: 1.5; }
-.afm-lib-manage-bar { display: flex; gap: 6px; align-items: center; }
+/* 编辑位置 / 批量删除的操作坞：钉在屏幕右下角，不随内容滚动 */
+.afm-float-dock {
+    position: fixed;
+    right: 14px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+.afm-float-dock .afm-edit-bar,
+.afm-float-dock .afm-lib-manage-bar {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    padding: 7px;
+    border-radius: 999px;
+    pointer-events: auto;
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.72);
+}
+.afm-float-dock .afm-fs-mini {
+    padding: 9px 15px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: none;
+}
+.afm-float-dock .afm-fs-mini.danger { background: #000; color: #fff; }
+.afm-float-dock .afm-fs-mini:disabled { opacity: 0.4; }
+/* 批量删除时底部还有「保存」，坞整体抬高，别压住它 */
+.afm-float-dock.above-foot { bottom: calc(env(safe-area-inset-bottom, 0px) + 94px); }
+/* 坞出现时给内容底部留出空间，最后一行头像框不会被按钮压住 */
+#avatar-frame-modal .modal-window.afm-dock-open { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+.afm-edit-hint { margin-top: 10px; font-size: calc(11.5px * var(--app-font-scale, 1)); color: #8a8a8e; text-align: center; line-height: 1.5; }
 .afm-fs-mini {
     border: none; background: rgba(255,255,255,0.85); color: #000; border-radius: 14px;
-    padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+    padding: 6px 12px; font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer;
     box-shadow: 0 2px 8px rgba(0,0,0,0.08), inset 0 0 0 1px rgba(255,255,255,0.7);
     -webkit-tap-highlight-color: transparent; white-space: nowrap;
 }
 .afm-fs-mini:active { transform: scale(0.95); }
 .afm-fs-mini.danger { background: #000; color: #fff; }
-.af-slider-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #000; margin-top: 6px; }
+.af-slider-row { display: flex; align-items: center; gap: 8px; font-size: calc(12px * var(--app-font-scale, 1)); color: #000; margin-top: 6px; }
+.af-slider-row > span:not([data-lgr-host]) { flex-shrink: 0; white-space: nowrap; }
 .af-slider-row:first-child { margin-top: 0; }
+/* 头像框设置的三个滑杆不接液态玻璃组件（WKWebView 里量宽/命中区都不准），用最稳的原生样式：
+   轨道铺满剩余宽度、点击整条都能拖 */
+#avatar-frame-modal input.af-range {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    outline: none;
+    touch-action: pan-y;
+}
+#avatar-frame-modal input.af-range::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.14);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+#avatar-frame-modal input.af-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
+    border-radius: 50%;
+    background: #000;
+    border: 3px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+}
+#avatar-frame-modal input.af-range::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.14);
+}
+#avatar-frame-modal input.af-range::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #000;
+    border: 3px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+/* 兼容：如果哪天又接回液态玻璃组件，别让它的 width:100% 撑出卡片 */
+#avatar-frame-modal .afm-fs-sliders .af-slider-row > input[type="range"] { flex: 1 1 0; width: auto; min-width: 0; }
 /* 滑块长条：整体浅灰，无黑色轨道 */
 .af-slider-row input[type=range] {
     flex: 1;
@@ -229,16 +333,16 @@ body {
 .afm-fs-foot { margin-top: auto; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); flex-shrink: 0; }
 .afm-fs-save {
     width: 100%; border: none; background: #000; color: #fff;
-    border-radius: 18px; padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer;
+    border-radius: 18px; padding: 14px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer;
     -webkit-tap-highlight-color: transparent;
 }
 .afm-fs-save:active { transform: scale(0.98); opacity: 0.88; }
 
 /* 群聊成员头像框弹窗（沿用通用类，勿删） */
-.afm-title { text-align: center; font-weight: bold; font-size: 15px; margin-bottom: 12px; color: #000; }
+.afm-title { text-align: center; font-weight: bold; font-size: calc(15px * var(--app-font-scale, 1)); margin-bottom: 12px; color: #000; }
 .afm-lib { border: 1.5px solid #dcdce0; border-radius: 14px; padding: 10px; margin-bottom: 12px; }
 .afm-lib-actions { display: flex; gap: 6px; }
-.afm-mini-btn { border: 1px solid #dcdce0; background: #fff; border-radius: 10px; padding: 4px 10px; font-size: 12px; color: #000; cursor: pointer; }
+.afm-mini-btn { border: 1px solid #dcdce0; background: #fff; border-radius: 10px; padding: 4px 10px; font-size: calc(12px * var(--app-font-scale, 1)); color: #000; cursor: pointer; }
 .afm-mini-btn:active { transform: scale(0.94); background: #f2f2f4; }
 .afm-sliders { margin-bottom: 4px; }
 
@@ -315,7 +419,7 @@ body {
 #message-edit-modal .form-group { margin-bottom: 14px; }
 #message-edit-modal .form-group label {
     color: rgba(0, 0, 0, 0.55);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 600;
     margin-bottom: 6px;
 }
@@ -356,7 +460,7 @@ body {
 #message-edit-modal #hide-timestamp-btn {
     flex: 0 0 auto;
     padding: 11px 13px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     white-space: nowrap;
     border-radius: 14px;
 }
@@ -524,7 +628,7 @@ label.btn-primary {
     color: #333;
     padding: 12px;
     border-radius: 20px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     opacity: 0;
     visibility: hidden;
     transition: top 0.5s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -597,12 +701,12 @@ label.btn-primary {
 
 .toast-name {
     font-weight: 600;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #000;
 }
 
 .toast-message {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #444;
     white-space: nowrap;
     overflow: hidden;
@@ -614,7 +718,7 @@ label.btn-primary {
 #bottom-toast {
     padding: 10px 26px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     line-height: 1;
     max-width: 80%;
     text-align: center;
@@ -649,7 +753,7 @@ label.btn-primary {
     text-align: center;
     color: #999;
     margin-top: 50px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.6;
 }
 
@@ -674,13 +778,13 @@ label.btn-primary {
 
 .collapsible-header h4 {
     margin: 0;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: var(--primary-color);
     flex-grow: 1;
 }
 
 .collapsible-arrow {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #999;
     transition: transform 0.3s ease-in-out;
     display: inline-block; /* 确保旋转动画生效 */
@@ -738,7 +842,7 @@ label.btn-primary {
 }
 
 #update-log-modal-content h4 {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: var(--primary-color);
     margin-top: 10px;
     margin-bottom: 8px;
@@ -753,7 +857,7 @@ label.btn-primary {
 #update-log-modal-content li {
     margin-bottom: 8px;
     line-height: 1.6;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #555;
     position: relative;
     padding-left: 20px;
@@ -814,7 +918,7 @@ label.btn-primary {
 #add-char-modal .modal-window h3,
 #create-group-modal .modal-window h3 {
     color: #0a0a0c;
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.01em;
     margin-bottom: 18px;
@@ -823,7 +927,7 @@ label.btn-primary {
 #add-char-modal .form-group label,
 #create-group-modal .form-group label {
     color: rgba(10, 10, 12, 0.56);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.02em;
     margin-bottom: 7px;
@@ -970,7 +1074,7 @@ label.btn-primary {
 
 #ig-char-settings-modal .modal-window h3 {
     color: #0a0a0c;
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.01em;
     margin-bottom: 18px;
@@ -983,7 +1087,7 @@ label.btn-primary {
 
 #ig-char-settings-modal .form-group label {
     color: rgba(10, 10, 12, 0.56);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.02em;
     margin-bottom: 7px;
@@ -1125,7 +1229,7 @@ label.btn-primary {
     padding: 9px 0;
     background: transparent;
     color: rgba(10, 10, 12, 0.5);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     transition: background 0.22s, color 0.22s, box-shadow 0.22s;
@@ -1161,18 +1265,18 @@ label.btn-primary {
 }
 
 #add-char-modal .addchar-import-title {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #0a0a0c;
 }
 
 #add-char-modal .addchar-import-sub {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: rgba(10, 10, 12, 0.45);
 }
 
 #add-char-modal .addchar-import-hint {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.6;
     color: rgba(10, 10, 12, 0.45);
     text-align: center;
@@ -1237,7 +1341,7 @@ label.btn-primary {
 }
 
 #add-char-modal .addchar-txt-file {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 650;
     color: #0a0a0c;
     overflow: hidden;
@@ -1246,7 +1350,7 @@ label.btn-primary {
 }
 
 #add-char-modal .addchar-txt-sub {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: rgba(10, 10, 12, 0.5);
 }
 
@@ -1254,7 +1358,7 @@ label.btn-primary {
     flex: none;
     padding: 6px 13px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #0a0a0c;
     cursor: pointer;

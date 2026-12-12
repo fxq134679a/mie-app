@@ -419,11 +419,6 @@ function setupCustomizeApp() {
             return;
         }
         
-        if (target.closest('#lib-font-save-btn')) {
-            saveLibFontFromInputs();
-            return;
-        }
-
         if (target.matches('#apply-font-btn')) {
             const fontUrl = document.getElementById('customize-font-url').value.trim();
             if (fontUrl.startsWith('[本地字体] ')) {
@@ -460,21 +455,6 @@ function setupCustomizeApp() {
             openFontManageModal();
         }
 
-        if (target.matches('#sound-apply-preset-btn')) {
-            const select = document.getElementById('sound-preset-select');
-            const presetName = select.value;
-            if (!presetName) return showToast('请选择一个预设');
-            applySoundPreset(presetName);
-        }
-        
-        if (target.matches('#sound-save-preset-btn')) {
-            saveCurrentSoundAsPreset();
-        }
-        
-        if (target.matches('#sound-manage-presets-btn')) {
-            openSoundManageModal();
-        }
-
         if (target.matches('#icon-apply-preset-btn')) {
             const select = document.getElementById('icon-preset-select');
             const presetName = select.value;
@@ -488,45 +468,6 @@ function setupCustomizeApp() {
 
         if (target.matches('#icon-manage-presets-btn')) {
             openIconManageModal();
-        }
-
-        if (target.matches('#test-send-sound-btn')) {
-            const url = document.getElementById('global-send-sound-url').value;
-            if (url) {
-                try {
-                    const audio = new Audio(url);
-                    audio.play().catch(e => showToast('播放失败: ' + e.message));
-                } catch (e) {
-                    showToast('无效的音频地址');
-                }
-            } else {
-                showToast('未设置提示音');
-            }
-        }
-        if (target.matches('#reset-send-sound-btn')) {
-            document.getElementById('global-send-sound-url').value = '';
-            db.globalSendSound = '';
-            saveData();
-            showToast('已重置');
-        }
-        if (target.matches('#test-receive-sound-btn')) {
-            const url = document.getElementById('global-receive-sound-url').value;
-            if (url) {
-                try {
-                    const audio = new Audio(url);
-                    audio.play().catch(e => showToast('播放失败: ' + e.message));
-                } catch (e) {
-                    showToast('无效的音频地址');
-                }
-            } else {
-                showToast('未设置提示音');
-            }
-        }
-        if (target.matches('#reset-receive-sound-btn')) {
-            document.getElementById('global-receive-sound-url').value = '';
-            db.globalReceiveSound = '';
-            saveData();
-            showToast('已重置');
         }
 
         // === 开屏动画设置 ===
@@ -904,19 +845,240 @@ function findCharForSound(cid) {
     return list.find(c => String(c.id) === String(cid));
 }
 
+// 提示音预设数据层：一条预设 = 一个命名好的音频（兼容旧的 {name, sendSound, receiveSound} 结构）
+const SOUND_PLAY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.52.85l10.2-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5z"/></svg>';
+
+window.SoundCenter = {
+    presets() {
+        const list = (typeof db !== 'undefined' && Array.isArray(db.soundPresets)) ? db.soundPresets : [];
+        return list
+            .map(p => ({ name: p && p.name ? String(p.name) : '', url: (p && (p.url || p.sendSound || p.receiveSound)) || '' }))
+            .filter(p => p.url);
+    },
+
+    persist() {
+        saveData();
+    },
+
+    // 前缀化的选择器值 → 实际音频地址（不认识的值原样放行，兼容历史数据里的真实 URL）
+    resolveSelectValue(v) {
+        if (!v) return '';
+        if (v === '__custom') return null;
+        if (v.indexOf('p:') === 0) {
+            const item = this.presets()[parseInt(v.slice(2), 10)];
+            return item ? item.url : '';
+        }
+        return v;
+    },
+
+    // 按音频地址反查预设序号；找不到返回 -1
+    indexOfUrl(url) {
+        if (!url) return -1;
+        return this.presets().findIndex(p => p.url === url);
+    },
+
+    optionsHTML(currentUrl) {
+        const list = this.presets();
+        const idx = this.indexOfUrl(currentUrl);
+        let html = `<option value=""${!currentUrl ? ' selected' : ''}>不使用（静音）</option>`;
+        if (currentUrl && idx < 0) {
+            // 历史遗留的自定义 URL：原样保留为一个选项，让用户能选回它
+            html += `<option value="${csEsc(currentUrl)}" selected>当前自定义音频</option>`;
+        }
+        if (!list.length) {
+            html += '<option value="" disabled>先到预设库上传一个</option>';
+        }
+        list.forEach((p, i) => {
+            html += `<option value="p:${i}"${i === idx ? ' selected' : ''}>${csEsc(p.name)}</option>`;
+        });
+        return html;
+    },
+
+    selectHTML(currentUrl, attrs) {
+        // attrs 里自带 class 时以此为准（角色卡下拉需要挂 cs-snd 标记类），否则默认 ss-select
+        const m = /class="([^"]*)"/.exec(attrs || '');
+        const cls = m ? m[1] : 'ss-select';
+        const rest = (attrs || '').replace(/\s*class="[^"]*"/, '');
+        return `<select class="${cls}" ${rest}>${this.optionsHTML(currentUrl)}</select>`;
+    },
+
+    test(url) {
+        if (!url) return showToast('这条音还没设置');
+        if (typeof playSound === 'function') {
+            playSound(url);
+        } else {
+            const audio = new Audio(url);
+            audio.play().catch(() => showToast('试听失败，检查链接或格式'));
+        }
+    },
+
+    refreshAll() {
+        const sendSel = document.getElementById('global-send-sound-select');
+        if (sendSel) sendSel.innerHTML = this.optionsHTML(db.globalSendSound || '');
+        const recvSel = document.getElementById('global-receive-sound-select');
+        if (recvSel) recvSel.innerHTML = this.optionsHTML(db.globalReceiveSound || '');
+        renderCharSoundList();
+        this.renderPresetList();
+        const count = document.getElementById('sound-preset-count');
+        if (count) count.textContent = this.presets().length ? this.presets().length + ' 个' : '';
+    },
+
+    renderPresetList() {
+        const wrap = document.getElementById('sound-preset-list');
+        if (!wrap) return;
+        const list = this.presets();
+        const tip = document.getElementById('sound-preset-tip');
+        if (tip) tip.style.display = list.length ? 'none' : '';
+        if (!list.length) {
+            wrap.innerHTML = '<div class="ss-preset-empty">还没有预设，上传一个音频就能用了</div>';
+            return;
+        }
+        wrap.innerHTML = list.map((p, i) => `
+            <div class="ss-preset-item">
+                <span class="ss-preset-name">${csEsc(p.name)}</span>
+                <button type="button" class="ss-icon-btn ss-preset-test" data-i="${i}" title="试听" aria-label="试听">${SOUND_PLAY_ICON}</button>
+            </div>`).join('');
+    },
+
+    handlePresetFile(input) {
+        const file = input.files && input.files[0];
+        input.value = null;
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) return showToast('文件过大，请限制在 10MB 以内');
+        const reader = new FileReader();
+        reader.onload = () => {
+            input._pendingData = String(reader.result || '');
+            showToast('音频已就绪，命名后点保存');
+            const nameInput = document.getElementById('sound-preset-name');
+            if (nameInput && !nameInput.value.trim()) {
+                nameInput.value = file.name.replace(/\.[^.]+$/, '');
+            }
+        };
+        reader.onerror = () => showToast('文件读取失败');
+        reader.readAsDataURL(file);
+    },
+
+    saveFromForm() {
+        const nameInput = document.getElementById('sound-preset-name');
+        const urlInput = document.getElementById('sound-preset-url');
+        const fileInput = document.getElementById('sound-preset-file');
+        const name = (nameInput && nameInput.value || '').trim();
+        const typedUrl = (urlInput && urlInput.value || '').trim();
+        const pending = (fileInput && fileInput._pendingData) || '';
+        const url = pending || typedUrl;
+        if (!url) return showToast('先上传音频或填一个音频链接');
+        if (!name) return showToast('给这个提示音起个名字');
+        const list = this.presets();
+        const exist = list.findIndex(p => p.name === name);
+        if (exist >= 0) list[exist] = { name, url };
+        else list.push({ name, url });
+        db.soundPresets = list;
+        this.persist();
+        if (nameInput) nameInput.value = '';
+        if (urlInput) urlInput.value = '';
+        if (fileInput) fileInput._pendingData = '';
+        this.refreshAll();
+        showToast(exist >= 0 ? '已更新预设「' + name + '」' : '已保存预设「' + name + '」');
+    },
+
+    openManage() {
+        const main = document.getElementById('sound-main-view');
+        const manage = document.getElementById('sound-manage-view');
+        if (main) main.style.display = 'none';
+        if (manage) manage.style.display = '';
+        this.renderManageList();
+    },
+
+    closeManage() {
+        const main = document.getElementById('sound-main-view');
+        const manage = document.getElementById('sound-manage-view');
+        if (manage) manage.style.display = 'none';
+        if (main) main.style.display = '';
+    },
+
+    renderManageList() {
+        const wrap = document.getElementById('sound-manage-list');
+        if (!wrap) return;
+        const list = this.presets();
+        if (!list.length) {
+            wrap.innerHTML = '<div class="ss-preset-empty">还没有预设</div>';
+            return;
+        }
+        wrap.innerHTML = list.map((p, i) => `
+            <div class="ss-manage-item">
+                <span class="ss-manage-name">${csEsc(p.name)}</span>
+                <div class="ss-manage-actions">
+                    <button type="button" class="ss-mini-btn ss-preset-test" data-i="${i}">试听</button>
+                    <button type="button" class="ss-mini-btn ss-preset-rename" data-i="${i}">重命名</button>
+                    <button type="button" class="ss-mini-btn ss-mini-danger ss-preset-del" data-i="${i}">删除</button>
+                </div>
+            </div>`).join('');
+    },
+
+    applyPresetToGlobal(i) {
+        const p = this.presets()[i];
+        if (!p) return;
+        db.globalSendSound = p.url;
+        db.globalReceiveSound = p.url;
+        this.persist();
+        this.refreshAll();
+        showToast('已设为全局提示音');
+    },
+
+    renamePreset(i) {
+        const list = this.presets();
+        if (!list[i]) return;
+        const next = prompt('新的名字', list[i].name);
+        if (next === null) return;
+        const name = next.trim();
+        if (!name) return;
+        list[i].name = name;
+        db.soundPresets = list;
+        this.persist();
+        this.refreshAll();
+        this.renderManageList();
+    },
+
+    deletePreset(i) {
+        const list = this.presets();
+        if (!list[i]) return;
+        if (!confirm('删除预设「' + list[i].name + '」？')) return;
+        list.splice(i, 1);
+        db.soundPresets = list;
+        this.persist();
+        this.refreshAll();
+        this.renderManageList();
+    }
+};
+
+(function bindSoundCenterEvents() {
+    document.body.addEventListener('click', (e) => {
+        const test = e.target.closest ? e.target.closest('.ss-preset-test') : null;
+        if (test) {
+            const p = window.SoundCenter.presets()[parseInt(test.dataset.i, 10)];
+            if (p) window.SoundCenter.test(p.url);
+            return;
+        }
+        const ren = e.target.closest ? e.target.closest('.ss-preset-rename') : null;
+        if (ren) return window.SoundCenter.renamePreset(parseInt(ren.dataset.i, 10));
+        const del = e.target.closest ? e.target.closest('.ss-preset-del') : null;
+        if (del) return window.SoundCenter.deletePreset(parseInt(del.dataset.i, 10));
+        const csTest = e.target.closest ? e.target.closest('.cs-test') : null;
+        if (csTest) {
+            const source = csCurrentSound(csTest.dataset.cid, csTest.dataset.kind);
+            if (!source) return showToast('这条音还没设置');
+            window.SoundCenter.test(source);
+        }
+    });
+})();
+
 function csSoundRow(char, kind, label) {
     const value = kind === 'send' ? (char.charSendSound || '') : (char.charReceiveSound || '');
-    const isFile = /^data:audio/i.test(value);
-    const state = isFile ? '<span class="cs-tag">已上传音频</span>'
-        : (value ? '<span class="cs-tag cs-tag-on">已填链接</span>' : '<span class="cs-tag cs-tag-off">未设置</span>');
-    return `<div class="cs-row">
-        <div class="cs-row-top"><span class="cs-row-label">${label}</span>${state}</div>
-        <div class="cs-row-ctrl">
-            <input type="text" class="cs-url" data-cid="${csEsc(char.id)}" data-kind="${kind}"
-                value="${isFile ? '' : csEsc(value)}" placeholder="${isFile ? '留空即沿用已上传音频' : '粘贴音频链接（mp3 / ogg / wav）'}">
-            <button type="button" class="cs-btn cs-pick" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="上传音频"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
-            <button type="button" class="cs-btn cs-test" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="试听">▶</button>
-            <button type="button" class="cs-btn cs-clear" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="清空">✕</button>
+    return `<div class="ss-row cs-row">
+        <span class="ss-label">${label}</span>
+        <div class="ss-ctrl">
+            ${window.SoundCenter.selectHTML(value, `class="ss-select cs-snd" data-cid="${csEsc(char.id)}" data-kind="${kind}"`)}
+            <button type="button" class="ss-icon-btn cs-test" data-cid="${csEsc(char.id)}" data-kind="${kind}" title="试听" aria-label="试听">${SOUND_PLAY_ICON}</button>
         </div>
     </div>`;
 }
@@ -948,9 +1110,9 @@ function renderCharSoundList() {
             ${on ? `<div class="cs-body">
                 ${csSoundRow(char, 'send', '触发回复音')}
                 ${csSoundRow(char, 'receive', '消息通知音')}
-                <div class="cs-row cs-row-inline">
-                    <span class="cs-row-label">多条消息连续提示</span>
-                    <label class="kkt-switch">
+                <div class="ss-row cs-row-inline">
+                    <span class="ss-label">多条消息连续提示</span>
+                    <label class="kkt-switch" style="margin: 0;">
                         <input type="checkbox" class="cs-multi" data-cid="${csEsc(char.id)}" ${char.charMultiMsgSound ? 'checked' : ''}>
                         <span class="kkt-slider"></span>
                     </label>
@@ -969,26 +1131,18 @@ function csCurrentSound(charId, kind) {
 (function setupCharSoundList() {
     document.body.addEventListener('change', async (e) => {
         const t = e.target;
-        if (t.id === 'char-snd-file') {
-            const file = t.files && t.files[0];
-            const pending = t._csPending;
-            t.value = null;
-            if (!file || !pending) return;
-            if (file.size > 10 * 1024 * 1024) return showToast('文件过大，请限制在 10MB 以内');
-            const char = findCharForSound(pending.cid);
+
+        if (t.classList.contains('cs-snd')) {
+            const char = findCharForSound(t.dataset.cid);
             if (!char) return;
-            const reader = new FileReader();
-            reader.onload = async (evt) => {
-                const base64 = String(evt.target.result || '');
-                if (pending.kind === 'send') char.charSendSound = base64;
-                else char.charReceiveSound = base64;
-                if (!char.charSoundEnabled) char.charSoundEnabled = true;
-                await saveData();
-                renderCharSoundList();
-                showToast('已保存到「' + (char.name || '角色') + '」');
-            };
-            reader.onerror = () => showToast('文件读取失败');
-            reader.readAsDataURL(file);
+            const url = window.SoundCenter.resolveSelectValue(t.value);
+            if (url === null) { renderCharSoundList(); return; }
+            if (t.dataset.kind === 'send') char.charSendSound = url;
+            else char.charReceiveSound = url;
+            if (url) char.charSoundEnabled = true;
+            else if (!char.charSendSound && !char.charReceiveSound) char.charSoundEnabled = false;
+            await saveData();
+            renderCharSoundList();
             return;
         }
 
@@ -1008,52 +1162,6 @@ function csCurrentSound(charId, kind) {
             await saveData();
             return;
         }
-        if (t.classList.contains('cs-url')) {
-            const char = findCharForSound(t.dataset.cid);
-            if (!char) return;
-            const next = t.value.trim();
-            if (/^data:audio/i.test(next)) return showToast('请直接点 📂 上传音频文件');
-            // 留空时不清掉已上传的音频，避免误触把 base64 抹掉
-            if (!next && /^data:audio/i.test(csCurrentSound(char.id, t.dataset.kind))) {
-                t.value = '';
-                return showToast('已上传的音频请用 ✕ 删除');
-            }
-            if (t.dataset.kind === 'send') char.charSendSound = next;
-            else char.charReceiveSound = next;
-            await saveData();
-            renderCharSoundList();
-        }
-    });
-
-    document.body.addEventListener('click', async (e) => {
-        const btn = e.target.closest ? e.target.closest('.cs-pick, .cs-test, .cs-clear') : null;
-        if (!btn) return;
-        const cid = btn.dataset.cid;
-        const kind = btn.dataset.kind;
-        if (btn.classList.contains('cs-pick')) {
-            const input = document.getElementById('char-snd-file');
-            if (!input) return;
-            input._csPending = { cid, kind };
-            input.click();
-            return;
-        }
-        const source = csCurrentSound(cid, kind);
-        if (!source) return showToast('这条音还没设置');
-        if (btn.classList.contains('cs-test')) {
-            if (typeof playSound === 'function') playSound(source);
-            else {
-                const audio = new Audio(source);
-                audio.play().catch(() => showToast('试听失败，检查链接或格式'));
-            }
-            return;
-        }
-        const char = findCharForSound(cid);
-        if (!char) return;
-        if (kind === 'send') char.charSendSound = '';
-        else char.charReceiveSound = '';
-        await saveData();
-        renderCharSoundList();
-        showToast('已删除');
     });
 })();
 
@@ -1128,30 +1236,6 @@ const ROLE_FONT_TITLES = { journal: '日记字体', note: '纸条字体' };
 
 function fontLibEsc(text) {
     return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-/* 保存到字体库的命名弹窗（iOS 液态玻璃，风格同 #mie-role-font-modal） */
-/* 标题行「保存」图标：字体链接入库，名字在弹窗里填 */
-function saveLibFontFromInputs() {
-    const urlInput = document.getElementById('lib-font-url');
-    const url = urlInput ? urlInput.value.trim() : '';
-    if (!url) return showToast('请先输入字体链接');
-    if (!/\.(ttf|woff2?|otf)(\?|#|$)/i.test(url)) return showToast('链接需要以 .ttf / .woff / .woff2 / .otf 结尾');
-    openGlassNameModal({
-        title: '保存到字体库',
-        hint: '给这个字体起个名字，同名预设会被覆盖',
-        placeholder: '预设名称',
-        onConfirm: (name) => {
-            const presets = _getFontPresets();
-            const idx = presets.findIndex(p => p.name === name);
-            const preset = { name, url, isCustom: false };
-            if (idx >= 0) presets[idx] = preset; else presets.push(preset);
-            _saveFontPresets(presets);
-            populateFontLibSelects();
-            if (urlInput) urlInput.value = '';
-            showToast('「' + name + '」已保存到字体库');
-        }
-    });
 }
 
 // 日记的值域 = 字体库预设名；纸条的值域 = ChatNote 内置键 / 自定义预设 id
@@ -1231,7 +1315,6 @@ function openRoleFontModal(kind) {
                     <h3 id="mie-role-font-title"></h3>
                     <button type="button" class="icon-btn-simple" id="mie-role-font-close">✕</button>
                 </div>
-                <div class="mie-rf-hint">左边是角色，右边选择 TA 使用的字体</div>
                 <div id="mie-role-font-rows"></div>
             </div>`;
         document.body.appendChild(modal);
@@ -1436,7 +1519,7 @@ function renderCustomizeForm() {
             </div>
             <div class="island-cfg-row" style="flex-direction:column;align-items:stretch;gap:6px;">
                 <span class="island-cfg-label">状态图标 CSS</span>
-                <input type="file" id="sim-icons-css-file" accept=".txt,text/plain" style="width:100%;box-sizing:border-box;font-size:12px;border:1px solid #ddd;border-radius:8px;padding:8px;color:#000;background:#fff;">
+                <input type="file" id="sim-icons-css-file" accept=".txt,text/plain" style="width:100%;box-sizing:border-box;font-size:calc(12px * var(--app-font-scale, 1));border:1px solid #ddd;border-radius:8px;padding:8px;color:#000;background:#fff;">
             </div>
             <div class="island-cfg-row">
                 <span class="island-cfg-label">电量消耗</span>
@@ -1448,7 +1531,7 @@ function renderCustomizeForm() {
         </div>`;
 
     const appearanceSection = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666;">界面与外观</div>
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: calc(13px * var(--app-font-scale, 1)); color: #666;">界面与外观</div>
     <div class="kkt-group">
         <!-- 切换模式 -->
         <div class="kkt-item" id="ui-mode-item">
@@ -1488,17 +1571,16 @@ function renderCustomizeForm() {
 
         <!-- 模拟手机（设置项移到「个性化」分组、悬浮小手机下方） -->
 
-        <!-- 点击特效：开关 + 样式下拉 + 大小，全 App 生效 -->
-        <div class="kkt-item">
+        <!-- 点击特效：开关 + 样式下拉 + 大小，全 App 生效；整行可点击展开/收起 -->
+        <div class="kkt-item" id="click-fx-toggle-row" style="cursor: pointer;" onclick="if(window.ClickFxUI)ClickFxUI.toggleExpand()">
             <div class="kkt-item-content">
                 <div class="kkt-item-title">点击特效</div>
             </div>
-            <label class="a-mode-switch">
+            <label class="a-mode-switch" onclick="event.stopPropagation();">
                 <input type="checkbox" id="click-fx-switch" ${fxState.on ? 'checked' : ''}>
                 <span class="a-mode-switch-slider"></span>
             </label>
-            <!-- 占位箭头：与「灵动岛」那行结构一致，开关才和它左右对齐 -->
-            <span class="kkt-arrow" aria-hidden="true" style="visibility:hidden;">›</span>
+            <span class="kkt-arrow" id="click-fx-expand-arrow" style="transition: transform 0.2s ease, color 0.2s ease; transform: rotate(0deg); color: #bbb;">›</span>
         </div>
         <div class="island-cfg" id="click-fx-cfg" style="display:${fxState.on ? '' : 'none'};">
             <div class="island-cfg-row">
@@ -1519,7 +1601,7 @@ function renderCustomizeForm() {
                 <span class="island-cfg-label">粒子大小</span>
                 <div style="display:flex; align-items:center; gap:8px;">
                     <input type="range" id="click-fx-scale" min="0.6" max="2" step="0.1" value="${fxState.scale}" style="width:120px; accent-color:#000;">
-                    <span id="click-fx-scale-val" style="font-size:12px; color:#888; min-width:36px; text-align:right;">${Number(fxState.scale).toFixed(1)}x</span>
+                    <span id="click-fx-scale-val" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#888; min-width:36px; text-align:right;">${Number(fxState.scale).toFixed(1)}x</span>
                 </div>
             </div>
             <div class="island-cfg-row">
@@ -1568,14 +1650,14 @@ function renderCustomizeForm() {
                 <span class="island-cfg-label">黑色胶囊长短</span>
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <input type="range" class="island-cfg-len" min="40" max="220" step="2" value="${cfg.gapW}" style="flex: 1; accent-color: var(--primary-color);">
-                    <span class="island-cfg-len-val" style="color: #888; font-size: 12px; min-width: 36px; text-align: right;">${cfg.gapW}</span><span style="color:#aaa;font-size:12px;">px</span>
+                    <span class="island-cfg-len-val" style="color: #888; font-size: calc(12px * var(--app-font-scale, 1)); min-width: 36px; text-align: right;">${cfg.gapW}</span><span style="color:#aaa;font-size:calc(12px * var(--app-font-scale, 1));">px</span>
                 </div>
             </div>
             <div class="island-cfg-row" style="flex-direction: column; align-items: stretch; gap: 6px;">
                 <span class="island-cfg-label">螃蟹大小</span>
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <input type="range" class="island-cfg-crab" min="24" max="52" step="2" value="${cfg.crabSize}" style="flex: 1; accent-color: var(--primary-color);">
-                    <span class="island-cfg-crab-val" style="color: #888; font-size: 12px; min-width: 36px; text-align: right;">${cfg.crabSize}</span><span style="color:#aaa;font-size:12px;">px</span>
+                    <span class="island-cfg-crab-val" style="color: #888; font-size: calc(12px * var(--app-font-scale, 1)); min-width: 36px; text-align: right;">${cfg.crabSize}</span><span style="color:#aaa;font-size:calc(12px * var(--app-font-scale, 1));">px</span>
                 </div>
             </div>
         </div>`;
@@ -1591,7 +1673,7 @@ function renderCustomizeForm() {
             </div>
             <div class="collapsible-content">
                 <div style="display:flex;flex-direction:column;gap:8px;">
-                    <textarea id="notif-css-editor" rows="8" placeholder="在此输入通知栏 CSS 代码，留空恢复默认..." style="width:100%; box-sizing:border-box; border:1px solid #eee; border-radius:8px; padding:9px; font-family:monospace; font-size:12px; line-height:1.6; resize:vertical;"></textarea>
+                    <textarea id="notif-css-editor" rows="8" placeholder="在此输入通知栏 CSS 代码，留空恢复默认..." style="width:100%; box-sizing:border-box; border:1px solid #eee; border-radius:8px; padding:9px; font-family:monospace; font-size:calc(12px * var(--app-font-scale, 1)); line-height:1.6; resize:vertical;"></textarea>
                     <div style="display:flex;justify-content:flex-end;gap:5px;margin-top:5px;flex-wrap:wrap;">
                         <select id="notif-css-preset-select" class="mono-select"><option value="">选择预设</option></select>
                         <button type="button" id="notif-css-manage-btn" class="mono-btn">管理</button>
@@ -1624,64 +1706,60 @@ function renderCustomizeForm() {
     `;
 
     const fontSectionHTML = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666; margin-top: 20px;">字体</div>
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: calc(13px * var(--app-font-scale, 1)); color: #666; margin-top: 20px;">字体</div>
     <div class="kkt-group">
         <div class="collapsible-section" id="font-lib-section">
             <div class="collapsible-header">
                 <div class="kkt-item-content">
                     <div class="kkt-item-title">字体库</div>
                 </div>
-                <button type="button" id="lib-font-save-btn" class="font-lib-icon-btn" title="保存到字体库" aria-label="保存到字体库" onclick="event.preventDefault(); event.stopPropagation(); if(typeof saveLibFontFromInputs==='function') saveLibFontFromInputs();" style="margin:0;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-7H7v7"></path><path d="M7 3v4h7"></path></svg>
-                </button>
                 <button type="button" id="lib-font-upload-btn" class="font-lib-icon-btn" title="上传字体文件" aria-label="上传字体文件" onclick="event.preventDefault(); event.stopPropagation(); var f=document.getElementById('lib-font-upload'); if(f) f.click();" style="margin:0;">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M12 3v12"></path><path d="M7 8l5-5 5 5"></path></svg>
                 </button>
-                <button type="button" id="font-lib-manage-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px; font-size:12px;" onclick="event.preventDefault(); event.stopPropagation(); if(typeof openFontManageModal==='function') openFontManageModal();">管理</button>
+                <button type="button" id="font-lib-manage-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px; font-size:calc(12px * var(--app-font-scale, 1));" onclick="event.preventDefault(); event.stopPropagation(); if(typeof openFontManageModal==='function') openFontManageModal();">管理</button>
                 <span class="collapsible-arrow">›</span>
             </div>
             <div class="collapsible-content">
-                <input type="text" id="lib-font-url" placeholder="字体链接（.ttf / .woff / .woff2 / .otf）" style="width:100%; border:1px solid #eee; border-radius:8px; padding:9px; font-size:13px; box-sizing:border-box;">
                 <!-- 应用设置 -->
-                <div style="border-top:1px solid #f0f0f0; margin-top:14px; padding-top:6px;">
+                <div style="padding-top:6px;">
                     <div class="kkt-item" style="padding:10px 0; border-bottom:1px solid #f5f5f5;">
                         <div class="kkt-item-content">
-                            <div class="kkt-item-title" style="font-size:14px;">全局字体</div>
+                            <div class="kkt-item-title" style="font-size:calc(14px * var(--app-font-scale, 1));">全局字体</div>
                         </div>
-                        <select id="font-lib-global-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:13px;text-align:right;color:#888;"><option value="">默认字体</option></select>
+                        <select id="font-lib-global-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:calc(13px * var(--app-font-scale, 1));text-align:right;color:#888;"><option value="">默认字体</option></select>
                     </div>
                     <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding:10px 0; border-bottom:1px solid #f5f5f5;">
                         <div style="display: flex; align-items: center; margin-bottom: 8px;">
                             <div class="kkt-item-content" style="flex:1;">
-                                <div class="kkt-item-title" style="font-size:14px;">全局字体大小</div>
+                                <div class="kkt-item-title" style="font-size:calc(14px * var(--app-font-scale, 1));">全局字体大小</div>
                             </div>
-                            <span id="font-size-value" style="color: #888; font-size: 13px;">${(db.fontSizeScale || 1.0).toFixed(1)}x</span>
+                            <span id="font-size-value" style="color: #888; font-size: calc(13px * var(--app-font-scale, 1));">${(db.fontSizeScale || 1.0).toFixed(1)}x</span>
                         </div>
                         <input type="range" id="font-size-slider" min="0.8" max="1.5" step="0.1" value="${db.fontSizeScale || 1.0}" style="width: 100%; accent-color: var(--primary-color); margin-top: 4px;">
                     </div>
                     <div class="kkt-item" id="font-lib-journal-btn" style="padding:10px 0; border-bottom:1px solid #f5f5f5; cursor:pointer;">
                         <div class="kkt-item-content">
-                            <div class="kkt-item-title" style="font-size:14px;">日记字体</div>
+                            <div class="kkt-item-title" style="font-size:calc(14px * var(--app-font-scale, 1));">日记字体</div>
                         </div>
-                        <div id="font-lib-journal-label" style="font-size:13px; color:#888; margin-right:4px;">默认字体</div>
+                        <div id="font-lib-journal-label" style="font-size:calc(13px * var(--app-font-scale, 1)); color:#888; margin-right:4px;">默认字体</div>
                         <span class="kkt-arrow">›</span>
                     </div>
                     <div class="kkt-item" style="padding:10px 0; border-bottom:1px solid #f5f5f5;">
                         <div class="kkt-item-content">
-                            <div class="kkt-item-title" style="font-size:14px;">用户字体</div>
+                            <div class="kkt-item-title" style="font-size:calc(14px * var(--app-font-scale, 1));">用户字体</div>
                         </div>
-                        <select id="font-lib-user-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:13px;text-align:right;color:#888;"><option value="">默认字体</option></select>
+                        <select id="font-lib-user-select" style="width:132px;padding:6px 8px;border:none;background:transparent;font-size:calc(13px * var(--app-font-scale, 1));text-align:right;color:#888;"><option value="">默认字体</option></select>
                     </div>
                     <div class="kkt-item" id="font-lib-note-btn" style="padding:10px 0; cursor:pointer;">
                         <div class="kkt-item-content">
-                            <div class="kkt-item-title" style="font-size:14px;">纸条字体</div>
+                            <div class="kkt-item-title" style="font-size:calc(14px * var(--app-font-scale, 1));">纸条字体</div>
                         </div>
-                        <div id="note-font-label" style="font-size:13px; color:#888; margin-right:4px;">默认手写</div>
+                        <div id="note-font-label" style="font-size:calc(13px * var(--app-font-scale, 1)); color:#888; margin-right:4px;">默认手写</div>
                         <span class="kkt-arrow">›</span>
                     </div>
                     <div class="kkt-item" style="padding:10px 0 2px; flex-direction:column; align-items:stretch;">
-                        <div style="font-size:12px; color:#999; margin-bottom:7px;">示例文字</div>
-                        <div id="font-lib-preview-box" style="border:1px solid #fff; border-radius:10px; padding:12px 13px; font-size:17px; line-height:1.7; color:#000; background:#fff; word-break:break-all;">放学别走，我有话跟你说。The quick brown fox 0123</div>
+                        <div style="font-size:calc(12px * var(--app-font-scale, 1)); color:#999; margin-bottom:7px;">示例文字</div>
+                        <div id="font-lib-preview-box" style="border:1px solid #fff; border-radius:10px; padding:12px 13px; font-size:calc(17px * var(--app-font-scale, 1)); line-height:1.7; color:#000; background:#fff; word-break:break-all;">放学别走，我有话跟你说。The quick brown fox 0123</div>
                     </div>
                 </div>
             </div>
@@ -1692,7 +1770,7 @@ function renderCustomizeForm() {
     `;
 
     const soundSectionHTML = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666; margin-top: 20px;">声音与振动</div>
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: calc(13px * var(--app-font-scale, 1)); color: #666; margin-top: 20px;">声音与振动</div>
     <div class="kkt-group">
         <div class="kkt-item" onclick="document.getElementById('sound-settings-modal').classList.add('visible')" style="cursor: pointer;">
             <div class="kkt-item-content">
@@ -1704,7 +1782,7 @@ function renderCustomizeForm() {
     `;
 
     const iconsSectionHTML = `
-    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: 13px; color: #666; margin-top: 20px;">个性化</div>
+    <div class="kkt-group-title" style="margin-left: 15px; margin-bottom: 8px; font-size: calc(13px * var(--app-font-scale, 1)); color: #666; margin-top: 20px;">个性化</div>
     <div class="kkt-group">
         <div class="kkt-item" onclick="document.getElementById('icon-settings-modal').classList.add('visible')" style="cursor: pointer;">
             <div class="kkt-item-content">
@@ -1828,8 +1906,8 @@ function renderCustomizeForm() {
 
                 <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom: 1px solid #f5f5f5;">
                     <div>
-                        <label style="font-weight:bold; font-size:13px; color:#333; margin-bottom:0;">显示开屏动画</label>
-                        <p style="font-size:11px; color:#999; margin:4px 0 0;">关闭后打开应用不再显示</p>
+                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">显示开屏动画</label>
+                        <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">关闭后打开应用不再显示</p>
                     </div>
                     <label class="kkt-switch">
                         <input type="checkbox" id="splash-enabled-toggle">
@@ -1839,16 +1917,16 @@ function renderCustomizeForm() {
 
                 <div class="form-group" style="margin-top: 14px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-                        <label style="font-weight:bold; font-size:13px; color:#333; margin-bottom:0;">停留时间</label>
-                        <span id="splash-duration-value" style="color:#3d7ea6; font-weight:bold; font-size:14px;">7 秒</span>
+                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">停留时间</label>
+                        <span id="splash-duration-value" style="color:#3d7ea6; font-weight:bold; font-size:calc(14px * var(--app-font-scale, 1));">7 秒</span>
                     </div>
                     <input type="range" id="splash-duration-slider" min="3" max="20" step="1" value="7" style="width:100%; accent-color: var(--primary-color);">
-                    <p style="font-size:11px; color:#999; margin:4px 0 0;">到时间后自动淡出；点开屏上的 ENTER 可提前结束</p>
+                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">到时间后自动淡出；点开屏上的 ENTER 可提前结束</p>
                 </div>
 
                 <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom: 1px solid #f5f5f5;">
                     <div>
-                        <label style="font-weight:bold; font-size:13px; color:#333; margin-bottom:0;">不自动消失</label>
+                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">不自动消失</label>
                     </div>
                     <label class="kkt-switch">
                         <input type="checkbox" id="splash-stay-toggle">
@@ -1858,38 +1936,38 @@ function renderCustomizeForm() {
 
                 <div class="form-group" style="margin-top: 16px; border-top: 1px solid #f5f5f5; padding-top: 14px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
-                        <label style="font-weight:bold; font-size:13px; color:#333; margin-bottom:0;">开屏文字</label>
+                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">开屏文字</label>
                         <button type="button" id="splash-reset-text-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px;">恢复默认文字</button>
                     </div>
 
-                    <label for="splash-quotes-input" style="font-size:12px; color:#666; display:block; margin-bottom:4px;">擦开后显示的文字</label>
-                    <textarea id="splash-quotes-input" rows="7" placeholder="起雾了。&#10;你在玻璃那边，我在这边。" style="width:100%; border:1px solid #eee; border-radius:8px; padding:10px; font-size:13px; line-height:1.6; resize:vertical; box-sizing:border-box;"></textarea>
-                    <p style="font-size:11px; color:#999; margin:4px 0 0;">空一行分一段，最多 12 段；每段会散在雾后不同位置。</p>
+                    <label for="splash-quotes-input" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; display:block; margin-bottom:4px;">擦开后显示的文字</label>
+                    <textarea id="splash-quotes-input" rows="7" placeholder="起雾了。&#10;你在玻璃那边，我在这边。" style="width:100%; border:1px solid #eee; border-radius:8px; padding:10px; font-size:calc(13px * var(--app-font-scale, 1)); line-height:1.6; resize:vertical; box-sizing:border-box;"></textarea>
+                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">空一行分一段，最多 12 段；每段会散在雾后不同位置。</p>
 
                     <div style="display:flex; gap:8px; margin-top:10px;">
                         <div style="flex:1;">
-                            <label for="splash-intro-en" style="font-size:12px; color:#666; display:block; margin-bottom:4px;">左上角英文提示</label>
-                            <input type="text" id="splash-intro-en" maxlength="60" placeholder="TOUCH THE GLASS." style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:13px; box-sizing:border-box;">
+                            <label for="splash-intro-en" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; display:block; margin-bottom:4px;">左上角英文提示</label>
+                            <input type="text" id="splash-intro-en" maxlength="60" placeholder="TOUCH THE GLASS." style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:calc(13px * var(--app-font-scale, 1)); box-sizing:border-box;">
                         </div>
                         <div style="flex:1;">
-                            <label for="splash-intro-cn" style="font-size:12px; color:#666; display:block; margin-bottom:4px;">左上角中文提示</label>
-                            <input type="text" id="splash-intro-cn" maxlength="60" placeholder="用手指擦开这层雾。" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:13px; box-sizing:border-box;">
+                            <label for="splash-intro-cn" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; display:block; margin-bottom:4px;">左上角中文提示</label>
+                            <input type="text" id="splash-intro-cn" maxlength="60" placeholder="用手指擦开这层雾。" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:calc(13px * var(--app-font-scale, 1)); box-sizing:border-box;">
                         </div>
                     </div>
 
                     <div style="margin-top:10px;">
-                        <label for="splash-title-input" style="font-size:12px; color:#666; display:block; margin-bottom:4px;">手写标题</label>
-                        <input type="text" id="splash-title-input" maxlength="16" placeholder="Mist" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:13px; box-sizing:border-box;">
-                        <p style="font-size:11px; color:#999; margin:4px 0 0;">建议用英文；留空则不显示。</p>
+                        <label for="splash-title-input" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; display:block; margin-bottom:4px;">手写标题</label>
+                        <input type="text" id="splash-title-input" maxlength="16" placeholder="Mist" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:calc(13px * var(--app-font-scale, 1)); box-sizing:border-box;">
+                        <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">建议用英文；留空则不显示。</p>
                     </div>
 
                     <button type="button" id="splash-save-text-btn" class="btn btn-primary btn-small" style="width:100%; margin-top:10px;">保存文字</button>
-                    <p style="font-size:11px; color:#999; margin:6px 0 0;">换文字后会改用系统衬线字体（原字体只包含默认文案的字形）。</p>
+                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:6px 0 0;">换文字后会改用系统衬线字体（原字体只包含默认文案的字形）。</p>
                 </div>
 
                 <div class="form-group" style="margin-top: 16px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
-                        <label style="font-weight:bold; font-size:13px; color:#333; margin-bottom:0;">擦开底色</label>
+                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">擦开底色</label>
                         <button type="button" id="splash-reset-reveal-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px;">恢复默认</button>
                     </div>
                     <div id="splash-reveal-swatches" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"></div>
@@ -1897,8 +1975,8 @@ function renderCustomizeForm() {
 
                 <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom: 1px solid #f5f5f5;">
                     <div>
-                        <label style="font-weight:bold; font-size:13px; color:#333; margin-bottom:0;">锁屏时钟</label>
-                        <p style="font-size:11px; color:#999; margin:4px 0 0;">开屏背景上显示 iPhone 锁屏风格的液态玻璃大时钟，与现实时间同步</p>
+                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">锁屏时钟</label>
+                        <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">开屏背景上显示 iPhone 锁屏风格的液态玻璃大时钟，与现实时间同步</p>
                     </div>
                     <label class="kkt-switch">
                         <input type="checkbox" id="splash-clock-toggle">
@@ -1908,89 +1986,130 @@ function renderCustomizeForm() {
 
                 <div class="form-group" style="margin-top: 16px;" id="splash-clock-color-group">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
-                        <label style="font-weight:bold; font-size:13px; color:#333; margin-bottom:0;">时钟颜色</label>
+                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">时钟颜色</label>
                         <button type="button" id="splash-reset-clock-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px;">玻璃白</button>
                     </div>
                     <div id="splash-clock-swatches" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"></div>
-                    <p style="font-size:11px; color:#999; margin:8px 0 0;">时间上方还会显示「X月X日周X」；颜色会调成同色系玻璃渐变。</p>
+                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:8px 0 0;">时间上方还会显示「X月X日周X」；颜色会调成同色系玻璃渐变。</p>
                 </div>
 
                 <div class="form-group" style="margin-top: 16px;">
-                    <label style="font-weight:bold; font-size:13px; color:#333;">背景图</label>
+                    <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333;">背景图</label>
                     <div id="splash-bg-preview" style="height:190px; border-radius:12px; background:#719AE0 center/cover no-repeat; margin-top:8px; border:1px solid #eee;"></div>
                     <div style="display:flex; gap:8px; margin-top:8px;">
                         <input type="file" id="splash-bg-upload" accept="image/*" style="display:none;">
                         <label for="splash-bg-upload" class="btn btn-small btn-primary" style="margin:0; cursor:pointer; padding:8px 14px;">上传图片</label>
                         <button type="button" id="splash-reset-bg-btn" class="btn btn-small btn-neutral" style="margin:0; padding:8px 14px;">恢复默认</button>
                     </div>
-                    <p style="font-size:11px; color:#999; margin:6px 0 0;">图片会压缩后保存在本机；竖图效果最好，横图会自动裁切。</p>
+                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:6px 0 0;">图片会压缩后保存在本机；竖图效果最好，横图会自动裁切。</p>
                 </div>
 
                 <div style="display:flex; gap:10px; margin-top:18px;">
                     <button type="button" id="splash-preview-btn" class="btn btn-primary" style="flex:1;">预览开屏</button>
                 </div>
-                <p style="font-size:11px; color:#999; text-align:center; margin:10px 0 0;">设置立即保存，下次打开应用生效</p>
+                <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; text-align:center; margin:10px 0 0;">设置立即保存，下次打开应用生效</p>
             </div>
         </div>
 
         <!-- 提示音设置模态框 -->
         <div id="sound-settings-modal" class="modal-overlay">
-            <div class="modal-window" style="max-height: 80vh; overflow-y: auto;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                    <h3 style="margin: 0;">消息提示音</h3>
-                    <button class="icon-btn-simple" onclick="document.getElementById('sound-settings-modal').classList.remove('visible')">✕</button>
-                </div>
-                <div class="form-group" style="margin-top: 15px; margin-bottom: 15px;">
-                    <label style="font-weight: bold; font-size: 13px; color: #333;">触发回复提示音</label>
-                    <div style="display: flex; gap: 8px; margin-top: 5px;">
-                        <input type="url" id="global-send-sound-url" placeholder="音频URL" value="${db.globalSendSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: 13px;">
-                        <input type="file" id="global-send-sound-upload" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
-                        <label for="global-send-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></label>
-                        <button type="button" id="test-send-sound-btn" class="btn btn-primary btn-small" style="margin: 0;">▶</button>
-                        <button type="button" id="reset-send-sound-btn" class="btn btn-danger btn-small" style="margin: 0;">×</button>
+            <div class="modal-window ss-window" style="max-height: 82vh; overflow-y: auto;">
+                <!-- ===== 主视图：全局 / 角色专属 / 预设库 ===== -->
+                <div id="sound-main-view">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                        <h3 style="margin: 0;">消息提示音</h3>
+                        <button class="icon-btn-simple" onclick="document.getElementById('sound-settings-modal').classList.remove('visible')" aria-label="关闭">✕</button>
                     </div>
-                </div>
-                <div class="form-group">
-                    <label style="font-weight: bold; font-size: 13px; color: #333;">消息通知声音</label>
-                    <div style="display: flex; gap: 8px; margin-top: 5px;">
-                        <input type="url" id="global-receive-sound-url" placeholder="音频URL" value="${db.globalReceiveSound || ''}" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-size: 13px;">
-                        <input type="file" id="global-receive-sound-upload" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
-                        <label for="global-receive-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></label>
-                        <button type="button" id="test-receive-sound-btn" class="btn btn-primary btn-small" style="margin: 0;">▶</button>
-                        <button type="button" id="reset-receive-sound-btn" class="btn btn-danger btn-small" style="margin: 0;">×</button>
+
+                    <!-- 全局提示音（默认收起） -->
+                    <div class="ss-group">
+                        <div class="ss-group-head" id="global-sound-toggle">
+                            <div class="ss-group-text">
+                                <div class="ss-group-title">全局提示音</div>
+                                <div class="ss-group-sub">角色没单独设置时，都用这里的</div>
+                            </div>
+                            <span class="ss-arrow" id="global-sound-arrow">›</span>
+                        </div>
+                        <div class="ss-group-body" id="global-sound-panel" style="display: none;">
+                            <div class="ss-row">
+                                <span class="ss-label">触发回复提示音</span>
+                                <div class="ss-ctrl">
+                                    <select id="global-send-sound-select" class="ss-select"></select>
+                                    <button type="button" id="test-send-sound-btn" class="ss-icon-btn" title="试听" aria-label="试听">
+                                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.52.85l10.2-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5z"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="ss-row">
+                                <span class="ss-label">消息通知提示音</span>
+                                <div class="ss-ctrl">
+                                    <select id="global-receive-sound-select" class="ss-select"></select>
+                                    <button type="button" id="test-receive-sound-btn" class="ss-icon-btn" title="试听" aria-label="试听">
+                                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.52.85l10.2-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5z"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="ss-row">
+                                <span class="ss-label">多条消息连续提示音</span>
+                                <label class="kkt-switch" style="margin: 0;">
+                                    <input type="checkbox" id="multi-msg-sound-switch" ${db.multiMsgSoundEnabled ? 'checked' : ''}>
+                                    <span class="kkt-slider"></span>
+                                </label>
+                            </div>
+                        </div>
                     </div>
-                </div>
-                
-                <div class="form-group" style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center;">
-                    <label for="multi-msg-sound-switch" style="font-weight: bold; font-size: 13px; color: #333; margin-bottom: 0;">多条消息连续提示音</label>
-                    <label class="kkt-switch">
-                        <input type="checkbox" id="multi-msg-sound-switch" ${db.multiMsgSoundEnabled ? 'checked' : ''}>
-                        <span class="kkt-slider"></span>
-                    </label>
+
+                    <!-- 角色专属提示音（默认收起） -->
+                    <div class="ss-group">
+                        <div class="ss-group-head" id="char-sound-toggle">
+                            <div class="ss-group-text">
+                                <div class="ss-group-title">角色专属提示音</div>
+                                <div class="ss-group-sub">打开后覆盖全局，没开的角色继续用全局</div>
+                            </div>
+                            <span class="ss-arrow" id="char-sound-arrow">›</span>
+                        </div>
+                        <div class="ss-group-body" id="char-sound-panel" style="display: none;">
+                            <div id="char-sound-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- 预设库：上传 / 命名 / 列表 -->
+                    <div class="ss-preset-box">
+                        <div class="ss-preset-head">
+                            <span class="ss-preset-title">提示音预设库</span>
+                            <div class="ss-preset-head-right">
+                                <span class="ss-preset-count" id="sound-preset-count"></span>
+                                <button type="button" id="sound-manage-presets-btn" class="ss-btn ss-preset-manage-btn">管理</button>
+                            </div>
+                        </div>
+                        <div class="ss-preset-new">
+                            <input type="text" id="sound-preset-name" class="ss-input" placeholder="给这个提示音起个名字">
+                            <div class="ss-preset-actions">
+                                <input type="file" id="sound-preset-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
+                                <label for="sound-preset-file" class="ss-btn ss-btn-ghost">
+                                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                                    上传音频
+                                </label>
+                                <span class="ss-or">或</span>
+                                <input type="url" id="sound-preset-url" class="ss-input ss-input-url" placeholder="音频 URL（mp3）">
+                            </div>
+                            <button type="button" id="sound-preset-save-btn" class="ss-btn ss-btn-primary ss-save-btn">保存为预设</button>
+                        </div>
+                        <div class="ss-preset-list" id="sound-preset-list"></div>
+                        <div class="ss-preset-tip" id="sound-preset-tip">上传后即可在上面的下拉里选用</div>
+                    </div>
                 </div>
 
-                <!-- 角色专属提示音：默认收起，点击标题展开逐角色配置 -->
-                <div style="margin-top: 18px;">
-                    <div id="char-sound-toggle" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;">
-                        <div style="font-weight: bold; font-size: 13px; color: #333;">角色专属提示音</div>
-                        <span id="char-sound-arrow" style="color:#bbb; transition: transform .2s ease;">›</span>
+                <!-- ===== 管理视图 ===== -->
+                <div id="sound-manage-view" style="display: none;">
+                    <div class="ss-manage-head">
+                        <button type="button" id="sound-manage-back" class="ss-back-btn" aria-label="返回">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                        </button>
+                        <span class="ss-manage-title">管理提示音预设</span>
+                        <span class="ss-manage-slot"></span>
                     </div>
-                    <div id="char-sound-panel" style="display: none;">
-                        <div id="char-sound-list"></div>
-                        <input type="file" id="char-snd-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" style="display: none;">
-                    </div>
-                </div>
-
-                <div class="sound-preset-box" style="padding:10px; border-radius:12px; margin-top:15px;">
-                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                        <label for="sound-preset-select" style="width:auto;color:#666;font-size:13px;">预设库</label>
-                        <select id="sound-preset-select" style="flex:1;padding:6px;border-radius:6px;border:1px solid #ddd;font-size:13px; background: transparent;"><option value="">— 选择 —</option></select>
-                    </div>
-                    <div style="display:flex;gap:8px;justify-content: flex-end;">
-                        <button type="button" id="sound-apply-preset-btn" class="btn btn-small btn-primary" style="padding:4px 8px;">应用</button>
-                        <button type="button" id="sound-save-preset-btn" class="btn btn-small" style="padding:4px 8px;">保存</button>
-                        <button type="button" id="sound-manage-presets-btn" class="btn btn-small" style="padding:4px 8px;">管理</button>
-                    </div>
+                    <div id="sound-manage-list" class="ss-manage-list"></div>
                 </div>
             </div>
         </div>
@@ -2043,17 +2162,79 @@ function renderCustomizeForm() {
         `;
         document.body.insertAdjacentHTML('beforeend', modalsHTML);
 
-        // 角色专属提示音：默认收起，点击标题展开/收起（弹窗节点只注入一次，绑定一次即可）
-        const csToggle = document.getElementById('char-sound-toggle');
-        if (csToggle) {
-            csToggle.addEventListener('click', () => {
-                const panel = document.getElementById('char-sound-panel');
-                const arrow = document.getElementById('char-sound-arrow');
-                const open = panel.style.display !== 'none';
-                panel.style.display = open ? 'none' : '';
-                arrow.style.transform = open ? 'rotate(0deg)' : 'rotate(90deg)';
-            });
-        }
+        // ===== 消息提示音面板：分组折叠 / 预设库（弹窗节点只注入一次，绑定一次即可） =====
+        const bindSoundGroups = () => {
+            const mk = (headId, panelId, arrowId) => {
+                const head = document.getElementById(headId);
+                if (!head || head._bound) return;
+                head._bound = true;
+                head.addEventListener('click', () => {
+                    const panel = document.getElementById(panelId);
+                    const arrow = document.getElementById(arrowId);
+                    if (!panel) return;
+                    const collapsed = panel.style.display === 'none';
+                    panel.style.display = collapsed ? '' : 'none';
+                    if (arrow) arrow.style.transform = collapsed ? 'rotate(90deg)' : '';
+                });
+            };
+            mk('global-sound-toggle', 'global-sound-panel', 'global-sound-arrow');
+            mk('char-sound-toggle', 'char-sound-panel', 'char-sound-arrow');
+        };
+        bindSoundGroups();
+
+        const bindSoundPresetBox = () => {
+            const saveBtn = document.getElementById('sound-preset-save-btn');
+            if (saveBtn && !saveBtn._bound) {
+                saveBtn._bound = true;
+                saveBtn.addEventListener('click', () => window.SoundCenter.saveFromForm());
+            }
+            const fileInput = document.getElementById('sound-preset-file');
+            if (fileInput && !fileInput._bound) {
+                fileInput._bound = true;
+                fileInput.addEventListener('change', () => window.SoundCenter.handlePresetFile(fileInput));
+            }
+            const manageBtn = document.getElementById('sound-manage-presets-btn');
+            if (manageBtn && !manageBtn._bound) {
+                manageBtn._bound = true;
+                manageBtn.addEventListener('click', () => window.SoundCenter.openManage());
+            }
+            const backBtn = document.getElementById('sound-manage-back');
+            if (backBtn && !backBtn._bound) {
+                backBtn._bound = true;
+                backBtn.addEventListener('click', () => window.SoundCenter.closeManage());
+            }
+            const testSend = document.getElementById('test-send-sound-btn');
+            if (testSend && !testSend._bound) {
+                testSend._bound = true;
+                testSend.addEventListener('click', () => window.SoundCenter.test(db.globalSendSound));
+            }
+            const testRecv = document.getElementById('test-receive-sound-btn');
+            if (testRecv && !testRecv._bound) {
+                testRecv._bound = true;
+                testRecv.addEventListener('click', () => window.SoundCenter.test(db.globalReceiveSound));
+            }
+            const selSend = document.getElementById('global-send-sound-select');
+            if (selSend && !selSend._bound) {
+                selSend._bound = true;
+                selSend.addEventListener('change', (e) => {
+                    const url = window.SoundCenter.resolveSelectValue(e.target.value);
+                    if (url === null) { window.SoundCenter.refreshAll(); return; }
+                    db.globalSendSound = url;
+                    saveData();
+                });
+            }
+            const selRecv = document.getElementById('global-receive-sound-select');
+            if (selRecv && !selRecv._bound) {
+                selRecv._bound = true;
+                selRecv.addEventListener('change', (e) => {
+                    const url = window.SoundCenter.resolveSelectValue(e.target.value);
+                    if (url === null) { window.SoundCenter.refreshAll(); return; }
+                    db.globalReceiveSound = url;
+                    saveData();
+                });
+            }
+        };
+        bindSoundPresetBox();
     } else {
         const iconModalWindow = document.getElementById('icon-settings-modal')?.querySelector('.modal-window');
         if (iconModalWindow) {
@@ -2070,7 +2251,8 @@ function renderCustomizeForm() {
 
     populateGlobalCssPresetSelect();
     populateFontPresetSelect();
-    populateSoundPresetSelect();
+    if (window.SoundCenter) window.SoundCenter.refreshAll();
+    else populateSoundPresetSelect();
     populateIconPresetSelect();
     populateFontLibSelects();
     renderCharSoundList();
@@ -2205,14 +2387,47 @@ function renderCustomizeForm() {
     });
 
     // 点击特效：开关 / 样式下拉 / 大小滑杆（改动即时生效并落盘）
+    // 整行可点击折叠：开关打开后再次点这一行，下方的样式设置会收起来（与「灵动岛」一致）
     (function initClickFxUI() {
         const sw = document.getElementById('click-fx-switch');
         if (!sw || !window.ClickEffect) return;
         const panel = document.getElementById('click-fx-cfg');
+        const arrow = document.getElementById('click-fx-expand-arrow');
         const scale = document.getElementById('click-fx-scale');
         const scaleVal = document.getElementById('click-fx-scale-val');
-        const syncPanel = () => { if (panel) panel.style.display = sw.checked ? '' : 'none'; };
+
+        // 展开状态：不落盘，仅在本次渲染内有效；开关打开时默认展开一次
+        let expanded = sw.checked;
+
+        const updateArrow = () => {
+            if (!arrow) return;
+            if (!sw.checked) {
+                arrow.style.color = '#ccc';
+                arrow.style.transform = 'rotate(0deg)';
+            } else if (expanded) {
+                arrow.style.color = 'var(--primary-color, #ff6b9d)';
+                arrow.style.transform = 'rotate(90deg)';
+            } else {
+                arrow.style.color = '#bbb';
+                arrow.style.transform = 'rotate(0deg)';
+            }
+        };
+        const syncPanel = () => {
+            if (panel) panel.style.display = (sw.checked && expanded) ? '' : 'none';
+            updateArrow();
+        };
+
+        // 供行内 onclick 调用
+        window.ClickFxUI = {
+            toggleExpand: function () {
+                if (!sw.checked) { showToast('先打开点击特效开关哦'); return; }
+                expanded = !expanded;
+                syncPanel();
+            }
+        };
+
         sw.addEventListener('change', () => {
+            expanded = sw.checked; // 打开时自动展开、关闭时收起
             window.ClickEffect.set({ on: sw.checked });
             syncPanel();
             if (sw.checked) window.ClickEffect.preview();
@@ -2234,6 +2449,7 @@ function renderCustomizeForm() {
         });
         const pv = document.getElementById('click-fx-preview');
         if (pv) pv.addEventListener('click', () => window.ClickEffect.preview());
+        syncPanel(); // 首次渲染对齐箭头与面板
     })();
 
     const globalCssTextarea = document.getElementById('global-beautification-css');

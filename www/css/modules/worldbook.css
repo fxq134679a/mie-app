@@ -27,7 +27,7 @@
 
 #world-book-screen .placeholder-text {
     color: #9a8776;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     line-height: 1.9;
 }
 
@@ -49,7 +49,7 @@
     border: 1px solid #e3d5c3;
     border-radius: 17px;
     background: #fffdf9;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #4a3b30;
     outline: none;
 }
@@ -59,7 +59,7 @@
     border: none;
     background: none;
     color: #8a7154;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     padding: 6px 2px;
     cursor: pointer;
     flex-shrink: 0;
@@ -86,7 +86,7 @@
 
 .world-book-new-menu .menu-item {
     padding: 12px 16px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #4a3b30;
     cursor: pointer;
     border-bottom: 1px dashed #f0e6da;
@@ -178,7 +178,7 @@
     left: 12px;
     right: 8px;
     z-index: 3;
-    font-size: 7px;
+    font-size: calc(7px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 1.6px;
     text-align: center;
@@ -234,7 +234,7 @@
 
 .wb-search-entry-name {
     color: #000;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     word-break: break-all;
 }
@@ -242,13 +242,13 @@
 .wb-search-path {
     margin-top: 6px;
     color: rgba(0, 0, 0, .45);
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     line-height: 1.4;
     word-break: break-all;
 }
 
 .grid-view .wb-item-name {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     font-weight: 600;
     line-height: 1.3;
     color: #4a3b30;
@@ -263,7 +263,7 @@
 
 .wb-global-badge {
     display: inline-block;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #b07a3f;
     background: rgba(255, 255, 255, .8);
     border: 1px dashed #e0b98a;
@@ -322,7 +322,7 @@
 }
 
 .list-view .wb-item-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #4a3b30;
     flex: 1;
@@ -370,7 +370,7 @@
 }
 
 .wb-entry-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #4a3b30;
     overflow: hidden;
@@ -380,7 +380,7 @@
 
 .wb-entry-cat {
     flex: none;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #a8917b;
     background: #fdf3e8;
@@ -390,7 +390,7 @@
 
 .wb-entry-preview {
     margin-top: 3px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.5;
     color: #9a8776;
     overflow: hidden;
@@ -427,40 +427,8 @@
     width: 18px;
     line-height: 26px;
     text-align: center;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #b9a794;
-    transition: transform .25s ease;
-}
-
-.wb-entry-row.open .wb-entry-arrow {
-    transform: rotate(180deg);
-}
-
-/* 展开后才显示完整内容 */
-.wb-entry-body {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows .26s ease;
-}
-
-.wb-entry-row.open .wb-entry-body {
-    grid-template-rows: 1fr;
-}
-
-.wb-entry-content {
-    overflow: hidden;
-    font-size: 13px;
-    line-height: 1.72;
-    color: #4a3b30;
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-.wb-entry-row.open .wb-entry-content {
-    padding-top: 8px;
-    border-top: 1px dashed #f0e6da;
-    margin-top: 8px;
 }
 
 .wb-entry-row.is-folder-row {
@@ -489,7 +457,7 @@
     border-radius: 50%;
     background: #e8899f;
     color: #fff;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -571,7 +539,7 @@
 .wb-selector-global-badge {
     flex: none;
     margin-right: 10px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #8d735d;
     background: #fdf3e8;
@@ -588,7 +556,7 @@
 
 .wb-selector-name {
     flex: 1;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #333;
     white-space: nowrap;
     overflow: hidden;
@@ -746,7 +714,7 @@
     margin-bottom: 7px;
     color: #000;
     font-weight: 600;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     letter-spacing: .3px;
 }
 
@@ -797,7 +765,7 @@
     backdrop-filter: blur(12px);
     color: #000;
     font-weight: 500;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     cursor: pointer;
 }
 
@@ -1036,7 +1004,7 @@
 
 .wb-prompt-msg {
     margin: -4px 0 0;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     line-height: 1.6;
     color: #555;
     text-align: center;
@@ -1045,7 +1013,7 @@
 
 .wb-prompt-title {
     margin-bottom: 14px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000;
     text-align: center;
@@ -1060,7 +1028,7 @@
     border-radius: 16px;
     background-color: rgba(255, 255, 255, .78);
     color: #000;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     outline: none;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9);
     -webkit-backdrop-filter: blur(16px);
@@ -1081,7 +1049,7 @@
     align-items: center;
     margin-top: 14px;
     color: #000;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     cursor: pointer;
 }
 
@@ -1131,7 +1099,7 @@
     border: 1px solid #000;
     background: #fff;
     color: #000;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     cursor: pointer;
 }
 
@@ -1153,7 +1121,7 @@
     display: block;
     margin-bottom: 7px;
     color: rgba(0, 0, 0, .62);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 600;
 }
 
@@ -1167,7 +1135,7 @@
     border-radius: 16px;
     background-color: rgba(255, 255, 255, .78);
     color: #000;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     outline: none;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .92);
     -webkit-backdrop-filter: blur(16px);
@@ -1191,7 +1159,7 @@
 .wb-import-file-name {
     margin-top: 7px;
     color: rgba(0, 0, 0, .48);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.45;
     word-break: break-all;
 }
@@ -1200,7 +1168,27 @@
     min-height: 18px;
     margin-top: 8px;
     color: #b42318;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.5;
+}
+
+/* 导入世界书 JSON：解析结果预览 + 说明 */
+.wb-json-import-summary {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(0, 0, 0, .07);
+    border-radius: 14px;
+    background-color: rgba(0, 0, 0, .035);
+    color: rgba(0, 0, 0, .72);
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.5;
+    word-break: break-all;
+}
+
+.wb-import-tip {
+    margin-top: 10px;
+    color: rgba(0, 0, 0, .45);
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.5;
 }
 
@@ -1223,7 +1211,7 @@
     border: 1px solid rgba(0, 0, 0, .10);
     background-color: rgba(255, 255, 255, .82);
     color: #000;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -1277,6 +1265,7 @@
     perspective: 900px;
     border-radius: 7px 12px 12px 7px;
     box-shadow: 0 6px 14px rgba(126, 100, 82, .16);
+    transition: transform .24s ease;
 }
 
 /* 内页：封面翻开后露出，显示世界书名称 */
@@ -1310,7 +1299,7 @@
     position: relative;
     z-index: 1;
     max-width: 100%;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 700;
     line-height: 1.45;
     color: #6b5545;
@@ -1335,14 +1324,19 @@
     backface-visibility: hidden;
 }
 
-/* 桌面：悬停翻开 */
+/* 桌面悬停：只掀开一条缝，把整本轻轻托起来一点。
+   （以前悬停就翻到 -80°，点下去动效又从 0° 重来，看着像"弹回去再翻开"，
+   所以"翻开"这件事现在完整留给点击那一下。） */
 @media (hover: hover) {
     .grid-view .wb-item-card:hover .wb-cover {
-        transform: rotateY(-80deg);
+        transform: rotateY(-10deg);
+    }
+    .grid-view .wb-item-card:hover .wb-book {
+        transform: translateY(-3px);
     }
 }
 
-/* 移动端：按住翻开（.is-open 由 touchstart 计时器挂上，松手移除） */
+/* 动效不可用时的兜底：直接翻开 */
 .grid-view .wb-item-card .wb-book.is-open .wb-cover {
     transform: rotateY(-80deg);
 }
@@ -1350,6 +1344,52 @@
 /* 列表视图：维持原纸条样式，书本结构不参与布局 */
 .list-view .wb-book { display: contents; }
 .list-view .wb-book-page { display: none; }
+
+
+/* =========================================================
+   掀页入场：点世界书时临时盖在内容区上的一层纸
+   只在动画那 0.8 秒里存在，播完整层删掉，不留残留图层
+   ========================================================= */
+.wb-open-layer {
+    position: fixed;
+    z-index: 19000;
+    display: block;                 /* 带 .grid-view 只是为了命中书本那套选择器，这里不能变成 grid */
+    overflow: hidden;
+    pointer-events: none;
+    contain: strict;                /* 自成一层，不跟下面的列表互相触发重排 */
+}
+
+.wb-open-stage {
+    position: absolute;
+    transform-origin: 50% 50%;
+    backface-visibility: hidden;
+    will-change: transform;         /* 提前提层，点下去第一帧就不会"顿" */
+}
+
+/* 纸页本体的纸纹：和内页页面的点纹一致（颜色/渐变/圆角/书脊阴影由 JS 从真实内页上抄，不另写一份） */
+.wb-open-sheet::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-image: radial-gradient(rgba(255, 255, 255, .65) 1px, transparent 1.1px);
+    background-size: 8px 8px;
+    opacity: .4;
+    pointer-events: none;
+}
+
+/* 纸的下沿：一道很浅的卷边阴影，纸被抽走时才有"这是一张纸"的重量 */
+.wb-open-sheet::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 22px;
+    border-radius: 0 0 12px 12px;
+    background: linear-gradient(to top, rgba(120, 90, 80, .16), rgba(120, 90, 80, 0));
+    pointer-events: none;
+}
 
 
 /* =========================================================
@@ -1562,7 +1602,7 @@
     border-radius: 50%;
     background: #e85f92;
     color: #fff;
-    font-size: 32px;
+    font-size: calc(32px * var(--app-font-scale, 1));
     font-weight: 300;
     line-height: 1;
     border: 1px solid rgba(255, 255, 255, .7);
@@ -1867,7 +1907,7 @@
     backdrop-filter: blur(12px);
     color: #000;
     font-weight: 600;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     letter-spacing: .3px;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, .04);
     user-select: none;
@@ -1880,7 +1920,7 @@
 
 #edit-world-book-screen details.wb-extra-fold > summary::after {
     content: '\203A';
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     line-height: 1;
     color: rgba(0, 0, 0, .35);
     transform: rotate(90deg);
@@ -1914,7 +1954,7 @@
     border-radius: 16px;
     background-color: rgba(255, 255, 255, .78);
     color: #000;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     text-align: left;
     line-height: 1.4;
     word-break: break-all;
@@ -1960,8 +2000,8 @@
     transform: translateX(18px);
 }
 
-/* 编辑模式：靠图标（铅笔 ↔ 退出）表达状态，按钮本体保持白色液态玻璃，只加一圈细黑环 */
-#world-book-screen .app-header #wb-entry-editmode-btn.active {
+/* 查看模式：靠图标（眼睛 ↔ 划掉的眼睛）表达状态，按钮本体保持白色液态玻璃，只加一圈细黑环 */
+#world-book-screen .app-header #wb-entry-viewmode-btn.active {
     width: 40px;
     height: 40px;
     border-radius: 14px;
@@ -2007,8 +2047,7 @@
         rgba(255, 255, 255, .78) 100%);
 }
 
-#world-book-screen .wb-entry-name,
-#world-book-screen .wb-entry-content {
+#world-book-screen .wb-entry-name {
     color: #000;
 }
 
@@ -2020,16 +2059,21 @@
     color: rgba(0, 0, 0, .34);
 }
 
+/* 查看模式：整排条目暗示「点一下是看，不是改」 */
+.wb-view-mode .wb-entry-row {
+    cursor: zoom-in;
+}
+
+.wb-view-mode .wb-entry-arrow {
+    color: rgba(0, 0, 0, .58);
+}
+
 #world-book-screen .wb-entry-cat {
     color: rgba(0, 0, 0, .6);
     background: rgba(0, 0, 0, .05);
     border: 1px solid rgba(0, 0, 0, .08);
     border-radius: 999px;
     padding: 1px 8px;
-}
-
-#world-book-screen .wb-entry-row.open .wb-entry-content {
-    border-top-color: rgba(0, 0, 0, .08);
 }
 
 /* ---- 条目右侧启用开关：中性黑 ---- */
@@ -2099,7 +2143,7 @@
 }
 
 #world-book-multi-select-bar #world-book-select-count {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     white-space: nowrap;
@@ -2111,7 +2155,7 @@
     width: auto !important;
     padding: 7px 16px !important;
     border-radius: 999px !important;
-    font-size: 13px !important;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     color: #000 !important;
     border: 1px solid rgba(255, 255, 255, .95) !important;
@@ -2283,7 +2327,7 @@
 #world-book-selection-modal .wb-selector-empty {
     padding: 26px 20px;
     text-align: center;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .5);
 }
 
@@ -2378,7 +2422,7 @@
 #world-book-screen .wb-cat-covers-empty {
     grid-column: 1 / -1;
     text-align: center;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     line-height: 1.6;
     color: rgba(0, 0, 0, .32);
 }
@@ -2396,7 +2440,7 @@
 
 #world-book-screen .wb-cat-name {
     max-width: 100%;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     line-height: 1.3;
@@ -2407,7 +2451,7 @@
 }
 
 #world-book-screen .wb-cat-count {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .45);
 }
 
@@ -2485,7 +2529,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     overflow: hidden;
@@ -2495,13 +2539,13 @@
 
 #world-book-screen .wb-cat-book-meta {
     margin-top: 3px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .45);
 }
 
 #world-book-screen .wb-cat-book-arrow {
     flex: none;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .30);
 }
 
@@ -2521,7 +2565,7 @@
 
 .wb-cat-sheet-hint {
     margin: -6px 0 14px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.5;
     text-align: center;
     color: rgba(0, 0, 0, .5);
@@ -2549,7 +2593,7 @@
 .wb-cat-sheet-main {
     flex: 1;
     min-width: 0;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     overflow: hidden;
@@ -2559,7 +2603,7 @@
 
 .wb-cat-sheet-sub {
     flex: none;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .45);
 }
 
@@ -2570,7 +2614,7 @@
     border: 1px solid rgba(0, 0, 0, .12);
     background: linear-gradient(145deg, rgba(255, 255, 255, .98), rgba(255, 255, 255, .74));
     color: #000;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -2583,7 +2627,7 @@
 .wb-cat-sheet-empty {
     padding: 24px 10px;
     text-align: center;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .45);
 }
 
@@ -2596,7 +2640,7 @@
 .wb-move-item-count {
     margin-left: auto;
     flex: none;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .45);
 }
 
@@ -2625,7 +2669,7 @@
     flex: none;
     width: 22px;
     text-align: center;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1;
     color: rgba(0, 0, 0, .45);
     cursor: grab;
@@ -2645,7 +2689,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     overflow: hidden;
@@ -2659,14 +2703,14 @@
     border-radius: 999px;
     background: rgba(0, 0, 0, .06);
     border: 1px solid rgba(255, 255, 255, .9);
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #000;
 }
 
 .wb-cat-mgr-count {
     flex: none;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .45);
 }
 
@@ -2677,7 +2721,7 @@
     border: 1px solid rgba(0, 0, 0, .12);
     background: linear-gradient(145deg, rgba(255, 255, 255, .98), rgba(255, 255, 255, .74));
     color: #000;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -2709,4 +2753,159 @@
 
 .wb-cat-mgr-row.is-drop-after::after {
     bottom: -5px;
+}
+
+/* ============================================================
+   查看模式：条目内容大卡片（2026-12-12）
+   约束：只动 transform/opacity，不加 backdrop-filter，
+   整屏不做逐帧模糊，保证低端机也跟手
+   ============================================================ */
+.wb-entry-card-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 19500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    background-color: rgba(20, 18, 22, 0);
+    opacity: 0;
+    transition: opacity .26s ease, background-color .26s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wb-entry-card-overlay.show {
+    opacity: 1;
+    background-color: rgba(20, 18, 22, .3);
+}
+
+.wb-entry-card {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    max-height: 76vh;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 18px 16px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, .97);
+    border: 1px solid rgba(255, 255, 255, .94);
+    box-shadow:
+        0 24px 56px rgba(20, 18, 22, .22),
+        0 2px 8px rgba(20, 18, 22, .12),
+        inset 0 1.5px 1px #fff;
+    opacity: 0;
+    transform: translateY(18px) scale(.962);
+    transition: transform .3s cubic-bezier(.2, 1.06, .3, 1), opacity .22s ease;
+    will-change: transform, opacity;
+}
+
+.wb-entry-card-overlay.show .wb-entry-card {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+/* 退出时缩短一点，别让人等 */
+.wb-entry-card-overlay.closing {
+    transition-duration: .18s;
+}
+
+.wb-entry-card-overlay.closing .wb-entry-card {
+    transition-duration: .18s;
+}
+
+.wb-entry-card-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(0, 0, 0, .07);
+}
+
+.wb-entry-card-title {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(17px * var(--app-font-scale, 1));
+    font-weight: 800;
+    letter-spacing: .2px;
+    color: #000;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.wb-entry-card-cat {
+    flex: none;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, .6);
+    background: rgba(0, 0, 0, .05);
+    border: 1px solid rgba(0, 0, 0, .08);
+    border-radius: 999px;
+    padding: 1px 8px;
+}
+
+.wb-entry-card-close {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin-right: -4px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .05);
+    color: rgba(0, 0, 0, .5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.wb-entry-card-close:active {
+    background: rgba(0, 0, 0, .1);
+}
+
+.wb-entry-card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 14px 2px 4px;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    line-height: 1.85;
+    color: rgba(0, 0, 0, .82);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.wb-entry-card-empty {
+    color: rgba(0, 0, 0, .34);
+}
+
+.wb-entry-card-foot {
+    flex: none;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(0, 0, 0, .1);
+    font-size: calc(11px * var(--app-font-scale, 1));
+    line-height: 1.6;
+    color: rgba(0, 0, 0, .45);
+    word-break: break-word;
+}
+
+.wb-entry-card-foot span {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 6px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, .05);
+    color: rgba(0, 0, 0, .55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wb-entry-card,
+    .wb-entry-card-overlay {
+        transition-duration: .01s;
+    }
 }

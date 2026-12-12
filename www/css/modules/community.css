@@ -89,7 +89,7 @@
 
 .community-user-name {
     color: white;
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: bold;
     text-shadow: 0 1px 3px rgba(0,0,0,0.5);
     margin-bottom: 25px;
@@ -138,12 +138,12 @@
 
 .community-moment-name {
     color: #576b95;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
 }
 
 .community-moment-badge {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     padding: 1px 5px;
     border-radius: 3px;
     color: #fff;
@@ -155,7 +155,7 @@
 }
 
 .community-moment-text {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #333;
     line-height: 1.5;
     margin-bottom: 8px;
@@ -194,7 +194,7 @@
 }
 
 .community-moment-time {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #b2b2b2;
 }
 
@@ -228,7 +228,7 @@
     color: #576b95;
     font-weight: bold;
     letter-spacing: 2px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
 }
 
 .community-moment-action-popup {
@@ -255,7 +255,7 @@
 .community-moment-action-item {
     color: white;
     padding: 4px 10px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     display: flex;
     align-items: center;
     gap: 5px;
@@ -276,7 +276,7 @@
     background-color: #f7f7f7;
     border-radius: 4px;
     padding: 5px 10px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     position: relative;
     margin-top: 6px;
 }
@@ -344,7 +344,7 @@
     border: none;
     border-radius: 4px;
     padding: 8px 12px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     outline: none;
     -webkit-user-select: text;
     user-select: text;
@@ -400,12 +400,12 @@
     background: none;
     border: none;
     color: #999;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     cursor: pointer;
 }
 
 .community-modal-title {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
 }
@@ -414,7 +414,7 @@
     background: none;
     border: none;
     color: #000;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
 }
@@ -422,7 +422,7 @@
 .community-modal-panel textarea {
     border: none;
     padding: 14px 16px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     resize: none;
     outline: none;
     font-family: inherit;
@@ -454,7 +454,7 @@
     border-radius: 50%;
     width: 24px;
     height: 24px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -473,7 +473,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #000;
     cursor: pointer;
 }
@@ -486,7 +486,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #666;
     cursor: pointer;
     padding: 4px 8px;
@@ -529,13 +529,13 @@
 }
 
 .community-visibility-option span {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #333;
 }
 
 .community-visibility-option small {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
     margin-left: auto;
 }
@@ -555,7 +555,7 @@
 
 .community-partial-header {
     padding: 14px 16px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     border-bottom: 1px solid #f0f0f0;
     text-align: center;
@@ -590,7 +590,7 @@
 
 .community-partial-item .name {
     flex: 1;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
 }
 
@@ -613,7 +613,7 @@
 .community-partial-item.selected .check::after {
     content: '✓';
     color: #fff;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
 }
 
 .community-partial-actions {
@@ -669,7 +669,7 @@
 }
 
 .community-setting-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #333;
     white-space: nowrap;
@@ -678,7 +678,7 @@
 }
 
 .community-setting-status {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
     margin-top: 2px;
 }
@@ -687,7 +687,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #888;
     margin-top: 4px;
     cursor: pointer;
@@ -697,7 +697,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #888;
     margin-top: 4px;
 }
@@ -707,7 +707,7 @@
     padding: 2px 4px;
     border: 1px solid #e0e0e0;
     border-radius: 4px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     text-align: center;
 }
 
@@ -786,7 +786,7 @@
 }
 
 .community-interval-label {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #666;
     margin-bottom: 10px;
 }
@@ -802,7 +802,7 @@
     padding: 8px 12px;
     border: 1px solid #e0e0e0;
     border-radius: 8px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     outline: none;
     text-align: center;
 }
@@ -813,7 +813,7 @@
 
 .community-interval-inputs span {
     color: #999;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 
 .community-groups-section {
@@ -829,7 +829,7 @@
 }
 
 .community-groups-header span {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
 }
@@ -852,13 +852,13 @@
 }
 
 .community-group-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
     flex: 1;
 }
 
 .community-group-chars {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
     margin-left: 8px;
 }
@@ -868,7 +868,7 @@
     border: none;
     color: #ff4444;
     cursor: pointer;
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     padding: 4px 8px;
 }
 
@@ -899,7 +899,7 @@
 
 .community-group-char-item span {
     flex: 1;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
 }
 
@@ -938,7 +938,7 @@
     background: rgba(0, 0, 0, 0.06) !important;
     border: none !important;
     color: #000 !important;
-    font-size: 14px !important;
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     padding: 8px 14px !important;
     border-radius: 14px !important;
@@ -950,7 +950,7 @@
     transform: scale(0.95);
 }
 .community-modal-title {
-    font-size: 17px !important;
+    font-size: calc(17px * var(--app-font-scale, 1)) !important;
     font-weight: 700 !important;
     color: #000 !important;
     letter-spacing: 0.3px;
@@ -959,7 +959,7 @@
     background: #000 !important;
     border: none !important;
     color: #fff !important;
-    font-size: 14px !important;
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     padding: 8px 16px !important;
     border-radius: 14px !important;
@@ -987,12 +987,12 @@
         0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 .community-setting-name {
-    font-size: 15px !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     color: #000 !important;
 }
 .community-setting-status {
-    font-size: 12.5px !important;
+    font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
     color: rgba(0, 0, 0, 0.55) !important;
     margin-top: 3px !important;
 }
@@ -1016,7 +1016,7 @@
 
 /* 间隔设置区域 */
 .community-interval-label {
-    font-size: 13px !important;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
     color: rgba(0, 0, 0, 0.55) !important;
     margin-bottom: 10px !important;
 }
@@ -1024,7 +1024,7 @@
     border: 1px solid rgba(0, 0, 0, 0.12) !important;
     border-radius: 12px !important;
     padding: 10px 12px !important;
-    font-size: 14px !important;
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
     text-align: center !important;
     background: rgba(0, 0, 0, 0.02) !important;
     color: #000 !important;
@@ -1042,7 +1042,7 @@
 /* 群组区域 */
 .community-groups-header span {
     color: #000 !important;
-    font-size: 14px !important;
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
     font-weight: 700 !important;
 }
 #community-add-group-btn {
@@ -1051,7 +1051,7 @@
     border: none !important;
     border-radius: 12px !important;
     padding: 7px 14px !important;
-    font-size: 12px !important;
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     cursor: pointer !important;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
@@ -1136,12 +1136,12 @@
     min-width: 0;
 }
 .community-setting-name {
-    font-size: 15.5px !important;
+    font-size: calc(15.5px * var(--app-font-scale, 1)) !important;
     font-weight: 700 !important;
     color: #000 !important;
 }
 .community-setting-status {
-    font-size: 12px !important;
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
     color: rgba(0, 0, 0, 0.42) !important;
     margin-top: 2px !important;
     margin-bottom: 10px;
@@ -1155,7 +1155,7 @@
     align-items: center;
 }
 .community-setting-field-label {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 600;
     color: rgba(0, 0, 0, 0.5);
     letter-spacing: 0.3px;
@@ -1185,12 +1185,12 @@
 }
 .community-reply-timing span {
     color: rgba(0, 0, 0, 0.35);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }
 .community-reply-timing input {
     width: 46px !important;
     padding: 6px 4px !important;
-    font-size: 13px !important;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
     border: 1px solid rgba(0, 0, 0, 0.12) !important;
     border-radius: 10px !important;
     text-align: center !important;
@@ -1264,7 +1264,7 @@
 /* 分区标题（新加）—— 用 class cs-section-title */
 .cs-section-title {
     padding: 18px 22px 6px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 700;
     color: rgba(0, 0, 0, 0.4);
     letter-spacing: 1.2px;
@@ -1274,7 +1274,7 @@
     justify-content: space-between;
 }
 .cs-section-title .count-pill {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     background: rgba(0, 0, 0, 0.06);
     color: rgba(0, 0, 0, 0.6);
     padding: 2px 8px;
@@ -1296,12 +1296,12 @@
         0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 .community-display-setting .community-setting-name {
-    font-size: 15px !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
     font-weight: 700 !important;
     color: #000 !important;
 }
 .community-display-setting .community-setting-status {
-    font-size: 12px !important;
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
     color: rgba(0, 0, 0, 0.45) !important;
     margin-top: 2px !important;
 }
@@ -1317,7 +1317,7 @@
         0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 .community-interval-label {
-    font-size: 13px !important;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     color: rgba(0, 0, 0, 0.75) !important;
     margin-bottom: 12px !important;
@@ -1335,7 +1335,7 @@
     background: rgba(0, 0, 0, 0.02) !important;
     color: #000 !important;
     text-align: center !important;
-    font-size: 15px !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     outline: none !important;
 }
@@ -1345,7 +1345,7 @@
 }
 .community-interval-inputs span {
     color: rgba(0, 0, 0, 0.4) !important;
-    font-size: 15px !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
     font-weight: 500;
 }
 
@@ -1379,7 +1379,7 @@
 /* 中间信息区 */
 .community-setting-info { flex: 1 !important; min-width: 0; }
 .community-setting-name {
-    font-size: 15px !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
     font-weight: 700 !important;
     color: #000 !important;
     overflow: hidden;
@@ -1387,7 +1387,7 @@
     white-space: nowrap;
 }
 .community-setting-status {
-    font-size: 11.5px !important;
+    font-size: calc(11.5px * var(--app-font-scale, 1)) !important;
     color: rgba(0, 0, 0, 0.4);
     margin-top: 3px;
 }
@@ -1401,7 +1401,7 @@
     margin-top: 10px;
 }
 .community-setting-field-label {
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: rgba(0, 0, 0, 0.45);
     letter-spacing: 0.3px;
@@ -1428,12 +1428,12 @@
 }
 .community-reply-timing span {
     color: rgba(0, 0, 0, 0.35);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
 }
 .community-reply-timing input {
     width: 42px !important;
     padding: 5px 2px !important;
-    font-size: 12.5px !important;
+    font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
     border-radius: 8px !important;
     border: 1px solid rgba(0, 0, 0, 0.1) !important;
     background: rgba(0, 0, 0, 0.02) !important;
@@ -1491,7 +1491,7 @@
     border: none !important;
     border-radius: 12px !important;
     padding: 7px 14px !important;
-    font-size: 12px !important;
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     cursor: pointer !important;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
@@ -1537,7 +1537,7 @@
 }
 
 .community-setting-item .cs-row-label {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: rgba(0, 0, 0, 0.78);
     letter-spacing: 0.2px;
@@ -1562,7 +1562,7 @@
 .community-setting-item .community-reply-timing input {
     width: 44px !important;
     padding: 6px 4px !important;
-    font-size: 13px !important;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
     border-radius: 9px !important;
 }
 
@@ -1586,19 +1586,19 @@
 }
 
 .community-delete-title {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #222;
 }
 
 .community-delete-name {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
     margin-top: 4px;
 }
 
 .community-delete-preview {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #666;
     margin-top: 10px;
     line-height: 1.5;
@@ -1621,7 +1621,7 @@
     padding: 9px 0;
     border-radius: 10px;
     border: none;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 500;
     cursor: pointer;
 }

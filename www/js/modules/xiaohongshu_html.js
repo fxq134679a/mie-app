@@ -19,7 +19,7 @@ function injectXiaohongshuHTML() {
         + '<style id="xhs-inline-style">'
         + '@keyframes xhsDotBlink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}'
         + '@keyframes xhsSpin{to{transform:rotate(360deg)}}'
-        + '#xhs-busy-indicator{position:absolute;top:calc(var(--cp-appbar-safe-top,0px) + 12px);left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;background:rgba(28,25,32,.9);color:#fff;font-size:12px;line-height:1;padding:8px 14px;border-radius:999px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.22);white-space:nowrap}'
+        + '#xhs-busy-indicator{position:absolute;top:calc(var(--cp-appbar-safe-top,0px) + 12px);left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;background:rgba(28,25,32,.9);color:#fff;font-size:calc(12px * var(--app-font-scale, 1));line-height:1;padding:8px 14px;border-radius:999px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.22);white-space:nowrap}'
         + '#xhs-busy-indicator .cp-refresh-indicator-dots{display:inline-flex;gap:3px}'
         + '#xhs-busy-indicator .cp-refresh-indicator-dots i{width:4px;height:4px;border-radius:50%;background:currentColor;animation:xhsDotBlink 1.2s infinite}'
         + '#xhs-busy-indicator .cp-refresh-indicator-dots i:nth-child(2){animation-delay:.15s}'

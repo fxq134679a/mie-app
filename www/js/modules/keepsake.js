@@ -560,17 +560,34 @@
     }
     // ══════════════ 角色收藏夹（封面墙） ══════════════
     // 每个角色是一个「收藏夹」，露一张方形封面 + 名字；点进去才是这个角色的收藏列表。
+    // 「最近一次和 ta 聊天」的时间：最后一条消息 > 上次发消息 > 上次打开聊天页
+    function lastChatTs(o) {
+        let t = Number(o && o.lastUserMessageTimestamp) || 0;
+        const h = (o && Array.isArray(o.history)) ? o.history : [];
+        if (h.length) {
+            const last = h[h.length - 1];
+            const lt = Number(last && last.timestamp) || 0;
+            if (lt > t) t = lt;
+        }
+        const opened = Number(o && o.lastOpenedAt) || 0;
+        if (opened > t) t = opened;
+        return t;
+    }
+
     function charEntries() {
         const list = [];
         (db.characters || []).forEach(c => list.push({
             id: c.id, kind: 'char', name: c.remarkName || c.realName || c.name || '未命名角色',
-            n: K.items.filter(x => x.charId === c.id).length, cover: c.ksCover || c.avatar || ''
+            n: K.items.filter(x => x.charId === c.id).length, cover: c.ksCover || c.avatar || '',
+            ts: lastChatTs(c)
         }));
         (db.groups || []).forEach(g => list.push({
             id: g.id, kind: 'group', name: g.name || '未命名群聊',
-            n: K.items.filter(x => x.charId === g.id).length, cover: g.ksCover || ''
+            n: K.items.filter(x => x.charId === g.id).length, cover: g.ksCover || '',
+            ts: lastChatTs(g)
         }));
-        return list;
+        // 最近聊过的角色排前面；都没聊过就按收藏条数，再按名字
+        return list.sort((a, b) => (b.ts - a.ts) || (b.n - a.n) || String(a.name).localeCompare(String(b.name), 'zh'));
     }
 
     function curEntry() {
@@ -591,9 +608,8 @@
     function renderGrid() {
         const box = document.getElementById('ks-grid');
         if (!box) return;
-        const list = charEntries()
-            .filter(e => e.n > 0 || e.cover)
-            .sort((a, b) => b.n - a.n);
+        // charEntries 已按「最近聊过」排好，这里只过滤空的收藏夹
+        const list = charEntries().filter(e => e.n > 0 || e.cover);
         box.innerHTML = list.map(e => `
             <div class="ks-cell" data-cid="${esc(e.id)}">
                 <div class="ks-cover">${coverOf(e)}${e.n ? `<i class="num ks-mono">${e.n}</i>` : ''}</div>
@@ -856,9 +872,80 @@
     };
 
     // ══════════════ 设置：每个角色的收藏封面 ══════════════
+    // 封面页不在收藏库里，浮层 toast 有时看不见，所以页内再留一条提示
+    function coverMsg(text, tone) {
+        const body = document.getElementById('ks-cover-body');
+        if (!body) return;
+        let el = document.getElementById('kvc-msg');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'kvc-msg';
+            el.className = 'kvc-msg';
+            body.insertBefore(el, body.firstChild);
+        }
+        el.textContent = text || '';
+        el.classList.toggle('bad', tone === 'bad');
+        el.classList.toggle('on', !!text);
+        clearTimeout(coverMsg._t);
+        if (text) coverMsg._t = setTimeout(() => el.classList.remove('on'), 2600);
+    }
+
+    function notify(text) {
+        coverMsg(text, 'good');
+        try {
+            if (typeof window.showToast === 'function') window.showToast(text);
+            else if (typeof showToast === 'function') showToast(text);
+        } catch (e) { /* 全局 toast 不可用时只留页内提示 */ }
+    }
+
+    // 换完封面：封面列表、收藏库封面墙、单角色列表一起重画，避免「换了但收藏库还是旧图」
+    function refreshAfterCover() {
+        K.openCovers();
+        if (document.getElementById('ks-grid')) renderGrid();
+        if (S.CHAR) { renderCharBtn(); renderList(); }
+        renderCharMenu();
+    }
+
+    // 压成一张不超过 maxSide 的封面（保留原比例，网格里本来按方形裁）
+    function coverFromImage(img, maxSide) {
+        const c = document.createElement('canvas');
+        const s = Math.min(1, maxSide / Math.max(img.width, img.height));
+        c.width = Math.max(1, Math.round(img.width * s));
+        c.height = Math.max(1, Math.round(img.height * s));
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', .84);
+    }
+
     K.openCovers = function () {
         const body = document.getElementById('ks-cover-body');
         if (!body) return;
+
+        const applyCover = (id, file) => {
+            coverMsg('正在处理这张图…', 'good');
+            const fr = new FileReader();
+            fr.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const ch = (db.characters || []).find(x => x.id === id) || (db.groups || []).find(x => x.id === id);
+                    if (!ch) { coverMsg('找不到这个角色，刷新一下再试', 'bad'); return; }
+                    let url = '';
+                    try { url = coverFromImage(img, 640); } catch (e) { url = ''; }
+                    if (!url) { try { url = coverFromImage(img, 420); } catch (e) { url = ''; } }
+                    if (!url) { coverMsg('这张图太大，换一张小点的试试', 'bad'); return; }
+                    ch.ksCover = url;
+                    const done = () => { refreshAfterCover(); notify('封面已换好'); };
+                    let r = null;
+                    try { if (typeof saveData === 'function') r = saveData(); } catch (e) { r = null; }
+                    if (r && typeof r.then === 'function') r.then(done, done); else done();
+                };
+                img.onerror = () => coverMsg('这张图读不出来（HEIC 或文件损坏？），换一张 JPG / PNG 试试', 'bad');
+                img.src = fr.result;
+            };
+            fr.onerror = () => coverMsg('这张图读不出来，换一张试试', 'bad');
+            fr.readAsDataURL(file);
+        };
+
         const pick = id => {
             const inp = document.createElement('input');
             inp.type = 'file';
@@ -866,34 +953,11 @@
             inp.onchange = () => {
                 const f = inp.files && inp.files[0];
                 if (!f) return;
-                const fr = new FileReader();
-                fr.onload = () => {
-                    const img = new Image();
-                    img.onload = () => {
-                        try {
-                            const side = 640;
-                            const c = document.createElement('canvas');
-                            const s = Math.min(1, side / Math.max(img.width, img.height));
-                            c.width = Math.round(img.width * s);
-                            c.height = Math.round(img.height * s);
-                            const g = c.getContext('2d');
-                            g.drawImage(img, 0, 0, c.width, c.height);
-                            const url = c.toDataURL('image/jpeg', .84);
-                            const ch = db.characters.find(x => x.id === id) || db.groups.find(x => x.id === id);
-                            if (!ch) return;
-                            ch.ksCover = url;
-                            if (typeof saveData === 'function') saveData();
-                            K.openCovers();
-                            if (typeof showToast === 'function') showToast('封面已换好');
-                        } catch (err) { if (typeof showToast === 'function') showToast('这张图读不出来'); }
-                    };
-                    img.onerror = () => { if (typeof showToast === 'function') showToast('这张图读不出来'); };
-                    img.src = fr.result;
-                };
-                fr.readAsDataURL(f);
+                applyCover(id, f);
             };
             inp.click();
         };
+
         const rows = charEntries().map(e => `
             <div class="kvc-row">
                 <div class="kvc-thumb">${coverOf(e)}</div>
@@ -912,12 +976,13 @@
             const c = ev.target.closest('[data-clear]');
             if (p) { pick(p.dataset.pick); return; }
             if (c) {
-                const ch = db.characters.find(x => x.id === c.dataset.clear) || db.groups.find(x => x.id === c.dataset.clear);
+                const ch = (db.characters || []).find(x => x.id === c.dataset.clear) || (db.groups || []).find(x => x.id === c.dataset.clear);
                 if (ch) {
                     delete ch.ksCover;
-                    if (typeof saveData === 'function') saveData();
-                    K.openCovers();
-                    if (typeof showToast === 'function') showToast('已回到头像');
+                    const done = () => { refreshAfterCover(); notify('已回到头像'); };
+                    let r = null;
+                    try { if (typeof saveData === 'function') r = saveData(); } catch (e) { r = null; }
+                    if (r && typeof r.then === 'function') r.then(done, done); else done();
                 }
             }
         };

@@ -1,0 +1,201 @@
+/* ============================================================================
+   角色设置页 · 夜间背景预设
+   1) #cs-bg-layer：铺满设置页最底层的视频/图片
+   2) .csb-sheet：预设选择面板（从「更多」页保存的预设里挑）
+   ============================================================================ */
+
+#chat-settings-screen { position: relative; }
+
+#cs-bg-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: none;
+    overflow: hidden;
+    background: #050506;
+    pointer-events: none;
+}
+
+#chat-settings-screen.cs-has-bg #cs-bg-layer { display: block; }
+
+#cs-bg-layer video,
+#cs-bg-layer img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+}
+
+/* 顶栏与内容都在背景之上：区块不会被视频盖住 */
+#chat-settings-screen.cs-has-bg .app-header,
+#chat-settings-screen.cs-has-bg .content {
+    position: relative;
+    z-index: 2;
+}
+
+/* 有背景时卡片改成半透明磨砂，视频透出来但不影响阅读 */
+#chat-settings-screen.night-theme.cs-has-bg .app-header {
+    background: rgba(10, 10, 12, 0.62) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+}
+
+#chat-settings-screen.night-theme.cs-has-bg .settings-tabs,
+#chat-settings-screen.night-theme.cs-has-bg .kkt-group,
+#chat-settings-screen.night-theme.cs-has-bg .kkt-item {
+    background: rgba(18, 18, 23, 0.62) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(1.25);
+    backdrop-filter: blur(20px) saturate(1.25);
+}
+
+#chat-settings-screen.night-theme.cs-has-bg .kkt-group {
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* ---------- 预设面板 ---------- */
+.csb-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 4200;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.csb-sheet.open { display: flex; }
+
+.csb-sheet__panel {
+    width: 100%;
+    max-width: 520px;
+    max-height: 62vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 13px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-radius: 20px 20px 0 0;
+    background: #14141a;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+    animation: csb-up .22s ease-out;
+}
+
+@keyframes csb-up {
+    from { transform: translateY(14px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.csb-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.csb-sheet__title {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: #f2f2f7;
+}
+
+.csb-sheet__close {
+    border: none;
+    background: rgba(255, 255, 255, 0.08);
+    color: #c9c9d4;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.csb-sheet__hint {
+    font-size: 11px;
+    line-height: 1.45;
+    color: #8b8b96;
+    margin-bottom: 10px;
+}
+
+.csb-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.csb-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 6px 4px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #1b1b22;
+    color: #dcdce6;
+    cursor: pointer;
+    font: inherit;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.csb-item.on {
+    border-color: #f1f1f6;
+    box-shadow: 0 0 0 1px #f1f1f6 inset;
+}
+
+.csb-thumb {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 7px;
+    background: #262630 center/cover no-repeat;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9a9aa6;
+    overflow: hidden;
+}
+
+.csb-thumb svg { width: 16px; height: 16px; }
+
+.csb-thumb.is-none { background: #101014; }
+
+.csb-name {
+    display: block;
+    width: 100%;
+    font-size: 10.5px;
+    line-height: 1.3;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.csb-empty {
+    grid-column: 1 / -1;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #8b8b96;
+    padding: 4px 2px 2px;
+}
+
+.csb-done {
+    width: 100%;
+    height: 38px;
+    border: none;
+    border-radius: 999px;
+    background: #f1f1f6;
+    color: #0b0b0e;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* 夜间主题下「背景预设」这一行的名字 */
+#cs-bg-preset-item.is-on #cs-bg-preset-name { color: var(--nt-ink, #ececf1) !important; }

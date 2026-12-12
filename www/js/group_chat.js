@@ -1134,7 +1134,7 @@ function loadGroupSettingsToSidebar() {
         const groupStickerGroups = (group.stickerGroups || '').split(/[,，]/).map(s => s.trim());
 
         if (allGroups.length === 0) {
-            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:12px;">暂无表情包分组</span>';
+            stickerGroupsContainer.innerHTML = '<span style="color:#999; font-size:calc(12px * var(--app-font-scale, 1));">暂无表情包分组</span>';
         } else {
             allGroups.forEach(g => {
                 const tag = document.createElement('div');
@@ -1203,10 +1203,10 @@ function renderGroupMemberBubbleList() {
         row.innerHTML = `
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
                 <img src="${member.avatar}" style="width:26px;height:26px;border-radius:50%;object-fit:cover;" alt="">
-                <span style="font-size:13px;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${member.groupNickname}</span>
+                <span style="font-size:calc(13px * var(--app-font-scale, 1));color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${member.groupNickname}</span>
             </div>
             <div style="display:flex;align-items:center;gap:4px;flex:none;">
-                <span style="font-size:12px;color:${theme ? 'var(--primary-color)' : '#999'};">${theme ? theme.name : '默认气泡'}</span>
+                <span style="font-size:calc(12px * var(--app-font-scale, 1));color:${theme ? 'var(--primary-color)' : '#999'};">${theme ? theme.name : '默认气泡'}</span>
                 <span class="kkt-arrow">›</span>
             </div>`;
         row.addEventListener('click', () => {
@@ -1328,7 +1328,7 @@ function renderGroupMemberAvatarFrameList() {
         avWrap.appendChild(av);
         left.appendChild(avWrap);
         const nm = document.createElement('span');
-        nm.style.cssText = 'font-size:13px;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        nm.style.cssText = 'font-size:calc(13px * var(--app-font-scale, 1));color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
         nm.textContent = member.groupNickname;
         left.appendChild(nm);
 
@@ -1336,7 +1336,7 @@ function renderGroupMemberAvatarFrameList() {
         right.style.cssText = 'display:flex;align-items:center;gap:4px;flex:none;';
         const st = document.createElement('span');
         const hasFrame = frame && (frame.src || frame.mediaId);
-        st.style.cssText = `font-size:12px;color:${hasFrame ? 'var(--primary-color)' : '#999'};`;
+        st.style.cssText = `font-size:calc(12px * var(--app-font-scale, 1));color:${hasFrame ? 'var(--primary-color)' : '#999'};`;
         st.textContent = hasFrame ? '已设置' : '默认';
         right.appendChild(st);
         const ar = document.createElement('span');

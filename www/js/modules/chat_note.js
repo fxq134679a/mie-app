@@ -95,8 +95,18 @@
         try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* 存储不可用时保持内存态 */ }
     }
 
+    // 「用户字体」（字体库里设的 db.userFont）是我写字的字迹；没设再回退纸条自带的「我的字迹」
+    function userFontFamily() {
+        try {
+            if (typeof db !== 'undefined' && db.userFont && typeof getPresetFontFamily === 'function') {
+                return getPresetFontFamily(db.userFont) || '';
+            }
+        } catch (e) { /* 忽略 */ }
+        return '';
+    }
+
     function myNoteFont() {
-        return fontFamilyFor(getMyFont());
+        return userFontFamily() || fontFamilyFor(getMyFont());
     }
 
     // 该角色的纸条字迹：取「美化 → 字体库 → 纸条字体」按角色设置，没设就跟随我的字迹

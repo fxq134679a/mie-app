@@ -819,6 +819,9 @@ function openChatRoom(chatId, type) {
         renderChatList();
         if (window.MieBadgeSync) window.MieBadgeSync.update(); // 查看后桌面图标角标同步清减
     }
+    // 记一下「最近打开过这个聊天」：收藏库封面墙按它 + 最后一条消息的时间排序
+    // 不在这里额外 saveData，等下一条消息保存时一起落盘即可
+    chat.lastOpenedAt = Date.now();
     exitChatMultiSelectMode();
     cancelMessageEdit();
     if (typeof hideMentionPicker === 'function') hideMentionPicker();
@@ -831,6 +834,8 @@ function openChatRoom(chatId, type) {
     if (type === 'private') {
         subtitle.style.display = (chat.showStatus !== false) ? 'flex' : 'none';
         chatRoomStatusText.textContent = chat.status || '在线';
+        /* 状态栏开着的话，进聊天时按最新一张卡重算这行短状态，避免一直停在旧文字上 */
+        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
         if (typeof applyStatusDotColor === 'function') applyStatusDotColor(chat.id);
     } else {
         subtitle.style.display = 'none';
@@ -851,6 +856,14 @@ function openChatRoom(chatId, type) {
     
     const avatarRadius = chat.avatarRadius !== undefined ? chat.avatarRadius : 50;
     document.documentElement.style.setProperty('--chat-avatar-radius', `${avatarRadius}%`);
+
+    // 头像大小（角色设置 24~60，默认 36px；圆形/方形头像都按同一尺寸缩放）
+    const avatarSize = parseInt(chat.avatarSize, 10);
+    if (avatarSize) {
+        document.documentElement.style.setProperty('--chat-avatar-size', Math.max(24, Math.min(60, avatarSize)) + 'px');
+    } else {
+        document.documentElement.style.removeProperty('--chat-avatar-size');
+    }
 
     if (chat.bubbleBlurEnabled === false) {
         chatRoomScreen.classList.add('disable-blur');
@@ -1219,22 +1232,22 @@ function openGroupMemberCard(chat, msg) {
     const card = document.createElement('div');
     card.style.cssText = 'background:#fff;border-radius:18px;max-width:320px;width:100%;max-height:72vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,0.3);';
     const personaHtml = member.persona
-        ? `<div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 20px 12px;font-size:13px;color:#666;line-height:1.6;white-space:pre-wrap;max-height:36vh;border-top:1px solid #f0f0f0;padding-top:10px;">${DOMPurify.sanitize(String(member.persona), { ALLOWED_TAGS: [] })}</div>`
+        ? `<div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 20px 12px;font-size:calc(13px * var(--app-font-scale, 1));color:#666;line-height:1.6;white-space:pre-wrap;max-height:36vh;border-top:1px solid #f0f0f0;padding-top:10px;">${DOMPurify.sanitize(String(member.persona), { ALLOWED_TAGS: [] })}</div>`
         : '';
     const realNameHtml = (member.realName && member.realName !== member.groupNickname)
-        ? `<div style="font-size:13px;color:#999;margin-top:2px;">备注：${member.realName}</div>` : '';
+        ? `<div style="font-size:calc(13px * var(--app-font-scale, 1));color:#999;margin-top:2px;">备注：${member.realName}</div>` : '';
 
     card.innerHTML = `
         <div style="padding:24px 20px 14px;text-align:center;">
             <img src="${member.avatar || ''}" alt="" style="width:76px;height:76px;border-radius:16px;object-fit:cover;background:#f2f2f2;">
-            <div style="font-size:17px;font-weight:600;margin-top:10px;color:#111;">${member.groupNickname || ''}</div>
+            <div style="font-size:calc(17px * var(--app-font-scale, 1));font-weight:600;margin-top:10px;color:#111;">${member.groupNickname || ''}</div>
             ${realNameHtml}
-            <div style="font-size:12px;color:#bbb;margin-top:4px;">群内发言 ${msgCount} 条</div>
+            <div style="font-size:calc(12px * var(--app-font-scale, 1));color:#bbb;margin-top:4px;">群内发言 ${msgCount} 条</div>
         </div>
         ${personaHtml}
         <div style="display:flex;border-top:1px solid #eee;flex-shrink:0;">
-            <button type="button" id="member-card-edit" style="flex:1;padding:14px;background:#fff;border:none;border-right:1px solid #eee;font-size:15px;color:#333;cursor:pointer;">编辑成员</button>
-            <button type="button" id="member-card-close" style="flex:1;padding:14px;background:#fff;border:none;font-size:15px;color:#007aff;cursor:pointer;">关闭</button>
+            <button type="button" id="member-card-edit" style="flex:1;padding:14px;background:#fff;border:none;border-right:1px solid #eee;font-size:calc(15px * var(--app-font-scale, 1));color:#333;cursor:pointer;">编辑成员</button>
+            <button type="button" id="member-card-close" style="flex:1;padding:14px;background:#fff;border:none;font-size:calc(15px * var(--app-font-scale, 1));color:#007aff;cursor:pointer;">关闭</button>
         </div>`;
     overlay.appendChild(card);
     document.body.appendChild(overlay);

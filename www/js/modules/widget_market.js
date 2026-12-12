@@ -27,7 +27,7 @@ const basicWidgetTemplates = [
     padding: 10px;
 }
 #{{id}} .content {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333333;
     text-align: center;
     word-break: break-all;
@@ -70,7 +70,7 @@ const basicWidgetTemplates = [
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: bold;
     color: #333;
     background: #fff;
@@ -120,13 +120,13 @@ const basicWidgetTemplates = [
     box-sizing: border-box;
 }
 #{{id}} .title {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: bold;
     color: #333;
     margin-bottom: 8px;
 }
 #{{id}} .desc {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #666;
     line-height: 1.4;
     display: -webkit-box;
@@ -180,7 +180,7 @@ const basicWidgetTemplates = [
     margin-right: 12px;
 }
 #{{id}} .name {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: bold;
     color: #333;
 }
@@ -189,7 +189,7 @@ const basicWidgetTemplates = [
     background: rgba(255,255,255,0.6);
     border-radius: 12px;
     padding: 15px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #555;
     line-height: 1.6;
     overflow-y: auto;
@@ -235,14 +235,14 @@ const extractedBuiltInTemplates = [
 #{{id}} .ins-widget-row.user { justify-content: flex-start; }
 #{{id}} .ins-widget-row.character { justify-content: flex-end; }
 #{{id}} .ins-widget-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 2px solid white; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
-#{{id}} .ins-widget-bubble { position: relative; background-color: #fff; border-radius: 15px; padding: 6px 10px; font-size: 12px; color: #333; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07); max-width: 70%; }
+#{{id}} .ins-widget-bubble { position: relative; background-color: #fff; border-radius: 15px; padding: 6px 10px; font-size: calc(12px * var(--app-font-scale, 1)); color: #333; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07); max-width: 70%; }
 #{{id}} .ins-widget-row.user .ins-widget-bubble { margin-left: 12px; }
 #{{id}} .ins-widget-row.character .ins-widget-bubble { margin-right: 12px; }
 #{{id}} .ins-widget-bubble::after { content: ''; position: absolute; width: 0; height: 0; border-style: solid; }
 #{{id}} .ins-widget-row.user .ins-widget-bubble::after { top: 50%; left: -5.5px; margin-top: -4px; border-width: 4px 6px 4px 0; border-color: transparent #fff transparent transparent; }
 #{{id}} .ins-widget-row.character .ins-widget-bubble::after { top: 50%; right: -5.5px; margin-top: -6px; border-width: 6px 0 6px 8px; border-color: transparent transparent transparent #fff; }
 #{{id}} .ins-widget-divider { width: 90%; text-align: center; border-bottom: 1.5px dashed #d3d3d3; line-height: 0.1em; margin: 12px 0; }
-#{{id}} .ins-widget-divider span { background: transparent; padding: 0 10px; color: #b0b0b0; font-size: 14px; font-weight: bold; }`,
+#{{id}} .ins-widget-divider span { background: transparent; padding: 0 10px; color: #b0b0b0; font-size: calc(14px * var(--app-font-scale, 1)); font-weight: bold; }`,
         js: ``,
         defaultVars: {
             "avatar1": "https://i.postimg.cc/Y96LPskq/o-o-2.jpg",
@@ -307,19 +307,19 @@ const extractedBuiltInTemplates = [
         css: `#{{id}}.home-widget-container { position: relative; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; transform: scale(0.85); }
 #{{id}} .central-circle { width: 95px; height: 95px; border-radius: 50%; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); background-size: cover; background-position: center; transition: transform 0.3s ease; z-index: 2; }
 #{{id}} .central-circle:hover { transform: scale(1.05); }
-#{{id}} .satellite-oval { position: absolute; width: 120px; height: 45px; background-color: rgba(255, 255, 255, 0.2); backdrop-filter: blur(8px); border-radius: 18px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08); display: flex; flex-direction: row; align-items: center; justify-content: flex-start; padding: 0 8px; gap: 10px; font-size: 11px; color: #333; font-weight: 405; transition: all 0.3s ease; overflow: hidden; z-index: 1; }
+#{{id}} .satellite-oval { position: absolute; width: 120px; height: 45px; background-color: rgba(255, 255, 255, 0.2); backdrop-filter: blur(8px); border-radius: 18px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08); display: flex; flex-direction: row; align-items: center; justify-content: flex-start; padding: 0 8px; gap: 10px; font-size: calc(11px * var(--app-font-scale, 1)); color: #333; font-weight: 405; transition: all 0.3s ease; overflow: hidden; z-index: 1; }
 #{{id}} .satellite-oval:hover { transform: scale(1.08); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); }
-#{{id}} .satellite-emoji { font-size: 16px; width: 25px; height: 25px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; }
+#{{id}} .satellite-emoji { font-size: calc(16px * var(--app-font-scale, 1)); width: 25px; height: 25px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; }
 #{{id}} .satellite-text { flex-grow: 1; text-align: left; line-height: 1.4; white-space: normal; border-radius: 5px; padding: 2px 4px; margin: -2px -4px; }
 #{{id}} .oval-top-left { top: -10px; left: 10%; }
 #{{id}} .oval-top-right { top: -10px; right: 10%; }
 #{{id}} .oval-bottom-left { bottom: -10px; left: 10%; }
 #{{id}} .oval-bottom-right { bottom: -10px; right: 10%; }
-#{{id}} .widget-battery { color: #666; font-family: sans-serif; text-shadow: 0 5px 3px rgba(0,0,0,0.1); font-size: 17px; position: absolute; display: flex; align-items: center; bottom: 10px; right: 15%; }
+#{{id}} .widget-battery { color: #666; font-family: sans-serif; text-shadow: 0 5px 3px rgba(0,0,0,0.1); font-size: calc(17px * var(--app-font-scale, 1)); position: absolute; display: flex; align-items: center; bottom: 10px; right: 15%; }
 #{{id}} .widget-battery svg { margin-right: 5px; }
-#{{id}} .widget-time { color: #333; font-family: sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.1); position: absolute; left: 50%; transform: translateX(-50%); bottom: 5px; font-size: 25px; font-weight: 600; }
-#{{id}} .widget-date { color: #666; font-family: sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.1); position: absolute; width: 130px; text-align: center; bottom: 10px; left: 15%; font-size: 15px; }
-#{{id}} .widget-signature { color: #333; font-family: sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.1); position: absolute; left: 50%; transform: translateX(-50%); bottom: -25px; font-size: 14px; font-weight: 500; width: 90%; max-width: 300px; text-align: center; padding: 5px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`,
+#{{id}} .widget-time { color: #333; font-family: sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.1); position: absolute; left: 50%; transform: translateX(-50%); bottom: 5px; font-size: calc(25px * var(--app-font-scale, 1)); font-weight: 600; }
+#{{id}} .widget-date { color: #666; font-family: sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.1); position: absolute; width: 130px; text-align: center; bottom: 10px; left: 15%; font-size: calc(15px * var(--app-font-scale, 1)); }
+#{{id}} .widget-signature { color: #333; font-family: sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,0.1); position: absolute; left: 50%; transform: translateX(-50%); bottom: -25px; font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 500; width: 90%; max-width: 300px; text-align: center; padding: 5px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`,
         js: `function updateClock_{{id}}() {
     const now = new Date();
     const timeEl = document.getElementById('time-display-{{id}}');
@@ -507,7 +507,7 @@ function renderWidgetGallery(container, templates, isTemplateLibrary = false) {
             <div class="widget-create-icon" style="background: rgba(0, 0, 0, 0.06); color: #000; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             </div>
-            <div style="font-size: 12px; font-weight: bold; color: #666; margin-top: 8px;">新建组件</div>
+            <div style="font-size: calc(12px * var(--app-font-scale, 1)); font-weight: bold; color: #666; margin-top: 8px;">新建组件</div>
         `;
         createCard.onclick = () => openWidgetEditor();
         actionSection.appendChild(createCard);
@@ -520,7 +520,7 @@ function renderWidgetGallery(container, templates, isTemplateLibrary = false) {
             <div class="widget-create-icon" style="background: rgba(0, 0, 0, 0.06); color: #000; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             </div>
-            <div style="font-size: 12px; font-weight: bold; color: #666; margin-top: 8px;">导入组件</div>
+            <div style="font-size: calc(12px * var(--app-font-scale, 1)); font-weight: bold; color: #666; margin-top: 8px;">导入组件</div>
         `;
         importCard.onclick = () => document.getElementById('widget-import-input').click();
         actionSection.appendChild(importCard);
@@ -561,7 +561,7 @@ function renderWidgetGallery(container, templates, isTemplateLibrary = false) {
         const empty = document.createElement('div');
         empty.style.cssText = 'text-align: center; padding: 60px 20px; color: #999;';
         empty.innerHTML = `
-            <div style="font-size: 40px; margin-bottom: 10px;">📦</div>
+            <div style="font-size: calc(40px * var(--app-font-scale, 1)); margin-bottom: 10px;">📦</div>
             <p>该尺寸下暂无组件</p>
         `;
         container.appendChild(empty);
@@ -593,7 +593,7 @@ function renderGallerySection(container, title, templates, isTemplateLibrary, pr
     section.innerHTML = `
         <div class="widget-gallery-header">
             <div class="widget-gallery-title">${title}</div>
-            <div style="font-size: 12px; color: #999;">${templates.length} 个</div>
+            <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999;">${templates.length} 个</div>
         </div>
     `;
     

@@ -23,7 +23,7 @@ body.c-mode #mist-splash-overlay {
     background: #ededed;
     color: #111;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
@@ -63,7 +63,7 @@ body.c-mode #mist-splash-overlay {
     min-width: 0;
 }
 #c-app .c-title span {
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -72,7 +72,7 @@ body.c-mode #mist-splash-overlay {
 }
 #c-app .c-title small {
     font-weight: 400;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #888;
     white-space: nowrap;
 }
@@ -106,13 +106,13 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-time {
     text-align: center;
     color: #999;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     margin: 14px 0 8px;
 }
 #c-app .c-sys {
     text-align: center;
     color: #999;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     margin: 8px 0;
 }
 #c-app .c-row {
@@ -131,7 +131,7 @@ body.c-mode #mist-splash-overlay {
     align-items: center;
     justify-content: center;
     color: #fff;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     overflow: hidden;
     background: linear-gradient(135deg, #ffb35c, #ff8a3d);
@@ -156,13 +156,13 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-row.me .c-body { align-items: flex-end; }
 #c-app .c-who {
     color: #888;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     margin: 0 2px 2px;
 }
 #c-app .c-bub {
     padding: 9px 12px;
     border-radius: 6px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1.45;
     word-break: break-word;
     white-space: pre-wrap;
@@ -224,7 +224,7 @@ body.c-mode #mist-splash-overlay {
 /* 已读回执（purr：.read 靠消息侧底部对齐的小灰字） */
 #c-app .c-read {
     align-self: flex-end;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #aaa;
     margin-bottom: 2px;
     flex: none;
@@ -244,10 +244,10 @@ body.c-mode #mist-splash-overlay {
     gap: 10px;
     align-items: center;
     padding: 12px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.4;
 }
-#c-app .c-pk .t small { font-size: 11px; opacity: .85; }
+#c-app .c-pk .t small { font-size: calc(11px * var(--app-font-scale, 1)); opacity: .85; }
 #c-app .c-pk .ic {
     width: 36px;
     height: 44px;
@@ -267,7 +267,7 @@ body.c-mode #mist-splash-overlay {
     font-weight: 700;
 }
 #c-app .c-pk .b {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     padding: 4px 12px;
     background: #fff;
     color: #999;
@@ -277,7 +277,7 @@ body.c-mode #mist-splash-overlay {
 /* ==================== 输入中提示 ==================== */
 #c-app #c-typing {
     color: #888;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     padding: 0 0 4px 60px;
     height: 20px;
     flex: none;
@@ -343,7 +343,7 @@ body.c-mode #mist-splash-overlay {
     border-radius: 10px;
     background: none;
     color: #111;
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     line-height: 1;
     padding: 0;
     cursor: pointer;
@@ -354,16 +354,16 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-em-cat.on { background: #fff; }
 #c-app .c-em-cat img { width: 24px; height: 24px; object-fit: contain; border-radius: 5px; }
 #c-app .c-em-cat svg { width: 24px; height: 24px; }
-#c-app .c-em-kao { font-size: 13px; }
+#c-app .c-em-kao { font-size: calc(13px * var(--app-font-scale, 1)); }
 /* --- 表情：内容（微信截图：左右 17、小标题 14px 深灰、一格 52x48、图 30） --- */
 #c-app .c-em-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 17px 60px; }
-#c-app .c-em-sec { font-size: 14px; color: #5b5b5b; padding: 14px 0 12px; }
+#c-app .c-em-sec { font-size: calc(14px * var(--app-font-scale, 1)); color: #5b5b5b; padding: 14px 0 12px; }
 #c-app .c-em-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
 #c-app .c-em-grid img { width: 100%; height: 44px; object-fit: contain; cursor: pointer; }
 #c-app .c-em-grid.wx { grid-template-columns: repeat(8, 1fr); column-gap: 0; row-gap: 18px; }
 #c-app .c-em-grid.wx img { height: 30px; }
-#c-app .c-em-empty { text-align: center; color: #999; font-size: 14px; padding: 30px 0; }
-#c-app .c-em-empty small { font-size: 12px; color: #bbb; }
+#c-app .c-em-empty { text-align: center; color: #999; font-size: calc(14px * var(--app-font-scale, 1)); padding: 30px 0; }
+#c-app .c-em-empty small { font-size: calc(12px * var(--app-font-scale, 1)); color: #bbb; }
 /* --- 表情：颜文字 --- */
 #c-app .c-em-sub { display: flex; gap: 8px; padding: 10px 2px 6px; overflow-x: auto; }
 #c-app .c-em-pill {
@@ -372,7 +372,7 @@ body.c-mode #mist-splash-overlay {
     border-radius: 14px;
     background: #e6e6e6;
     color: #555;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     padding: 5px 12px;
     cursor: pointer;
     font-family: inherit;
@@ -385,7 +385,7 @@ body.c-mode #mist-splash-overlay {
     background: none;
     text-align: left;
     padding: 10px 4px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #111;
     cursor: pointer;
     font-family: inherit;
@@ -414,7 +414,7 @@ body.c-mode #mist-splash-overlay {
 }
 #c-app .c-em-del { width: 52px; }
 #c-app .c-em-del svg { width: 24px; height: 24px; display: block; }
-#c-app .c-em-send { padding: 0 16px; font-size: 15px; }
+#c-app .c-em-send { padding: 0 16px; font-size: calc(15px * var(--app-font-scale, 1)); }
 
 /* --- 功能集：4 列白卡，左右翻页 --- */
 #c-app .c-fn-scroll {
@@ -459,7 +459,7 @@ body.c-mode #mist-splash-overlay {
     justify-content: center;
 }
 #c-app .c-fn-ic svg, #c-app .c-fn-ic img { width: 28px; height: 28px; display: block; object-fit: contain; }
-#c-app .c-fn-cell small { font-size: 13px; color: #7f7f7f; line-height: 1; }
+#c-app .c-fn-cell small { font-size: calc(13px * var(--app-font-scale, 1)); color: #7f7f7f; line-height: 1; }
 #c-app .c-fn-dots { flex: none; height: 20px; display: flex; align-items: center; justify-content: center; gap: 6px; }
 #c-app .c-fn-dots i { width: 6px; height: 6px; border-radius: 50%; background: #d0d0d0; }
 #c-app .c-fn-dots i.on { background: #111; }
@@ -506,7 +506,7 @@ body.c-mode #mist-splash-overlay {
     resize: none;
     border: none;
     padding: 9px 2px 9px 10px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     max-height: 120px;
     height: 40px;
     font-family: inherit;
@@ -535,7 +535,7 @@ body.c-mode #mist-splash-overlay {
     border-radius: 6px;
     background: #07c160;
     color: #fff;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     padding: 0 14px;
     cursor: pointer;
     flex: none;
@@ -549,7 +549,7 @@ body.c-mode #mist-splash-overlay {
     justify-content: center;
     flex: 1;
     height: 40px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: #111;
     border-radius: 6px;
     user-select: none;
@@ -636,7 +636,7 @@ body.c-mode #mist-splash-overlay {
     border-radius: 25px;
     background: rgba(255, 255, 255, .16);
     color: #fff;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     transition: background-color .12s;
 }
 /* 每个热区自己顶起一个浅色小山丘，中间自然凹下去 */
@@ -658,7 +658,7 @@ body.c-mode #mist-splash-overlay {
     width: 100%;
     box-sizing: border-box;
     text-align: center;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 22px;
     color: #111;
     height: 100px;
@@ -717,7 +717,7 @@ body.c-mode #mist-splash-overlay {
     gap: 3px;
     color: #111;
     font-family: inherit;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     cursor: pointer;
 }
 #c-app .c-tab svg { width: 24px; height: 24px; display: block; }
@@ -731,7 +731,7 @@ body.c-mode #mist-splash-overlay {
     border-radius: 8px;
     background: #fa5151;
     color: #fff;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     font-style: normal;
     line-height: 16px;
     text-align: center;
@@ -785,7 +785,7 @@ body.c-mode #mist-splash-overlay {
     outline: none;
     background: none;
     font-family: inherit;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     line-height: 1.3;
     color: #191919;
     padding: 0;
@@ -804,12 +804,12 @@ body.c-mode #mist-splash-overlay {
     justify-content: center;
     background: linear-gradient(135deg, #ffb35c, #ff8a3d);
     color: #fff;
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 600;
 }
 #c-app .c-av2 img { width: 100%; height: 100%; object-fit: cover; display: block; }
-#c-app .c-av2.sm { width: 40px; height: 40px; border-radius: 4px; font-size: 16px; }
-#c-app .c-av2.xl { width: 64px; height: 64px; border-radius: 5px; font-size: 26px; }
+#c-app .c-av2.sm { width: 40px; height: 40px; border-radius: 4px; font-size: calc(16px * var(--app-font-scale, 1)); }
+#c-app .c-av2.xl { width: 64px; height: 64px; border-radius: 5px; font-size: calc(26px * var(--app-font-scale, 1)); }
 /* 头像 + 右上角红点角标 */
 #c-app .c-avw { position: relative; flex: none; }
 #c-app .c-list { background: #fff; }
@@ -848,7 +848,7 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-lmid { flex: 1; min-width: 0; }
 #c-app .c-lnm {
     display: block;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: #191919;
     line-height: 1.35;
     white-space: nowrap;
@@ -858,7 +858,7 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-lpv {
     display: block;
     margin-top: 3px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #9a9a9a;
     line-height: 1.3;
     white-space: nowrap;
@@ -876,7 +876,7 @@ body.c-mode #mist-splash-overlay {
     justify-content: space-between;
     padding: 2px 0 4px;
 }
-#c-app .c-ltm { font-size: 11px; color: #b2b2b2; white-space: nowrap; }
+#c-app .c-ltm { font-size: calc(11px * var(--app-font-scale, 1)); color: #b2b2b2; white-space: nowrap; }
 #c-app .c-lbg {
     position: absolute;
     top: -9px;
@@ -888,7 +888,7 @@ body.c-mode #mist-splash-overlay {
     border-radius: 9px;
     background: #fa5151;
     color: #fff;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 500;
     line-height: 15px;
     text-align: center;
@@ -899,7 +899,7 @@ body.c-mode #mist-splash-overlay {
 /* ==================== 通讯录 ==================== */
 #c-app .c-lbl {
     padding: 8px 14px 6px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #9a9a9a;
     background: #fff;
     border-top: 1px solid #f0f0f0;
@@ -927,7 +927,7 @@ body.c-mode #mist-splash-overlay {
     height: 1px;
     background: #f0f0f0;
 }
-#c-app .c-cnm { flex: 1; min-width: 0; font-size: 16px; color: #191919; }
+#c-app .c-cnm { flex: 1; min-width: 0; font-size: calc(16px * var(--app-font-scale, 1)); color: #191919; }
 #c-app .c-chev {
     flex: none;
     width: 16px;
@@ -939,10 +939,10 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-chev svg { width: 16px; height: 16px; }
 
 /* ==================== 空态 / 通用文字 ==================== */
-#c-app .c-none { padding: 44px 24px; text-align: center; color: #9a9a9a; font-size: 14px; }
-#c-app .c-none.sm { padding: 12px 24px; font-size: 13px; }
+#c-app .c-none { padding: 44px 24px; text-align: center; color: #9a9a9a; font-size: calc(14px * var(--app-font-scale, 1)); }
+#c-app .c-none.sm { padding: 12px 24px; font-size: calc(13px * var(--app-font-scale, 1)); }
 #c-app .c-none-t { line-height: 1.7; }
-#c-app .c-none small { font-size: 12px; color: #b2b2b2; }
+#c-app .c-none small { font-size: calc(12px * var(--app-font-scale, 1)); color: #b2b2b2; }
 #c-app .c-bigbtn {
     display: block;
     width: calc(100% - 24px);
@@ -952,7 +952,7 @@ body.c-mode #mist-splash-overlay {
     background: #07c160;
     color: #fff;
     font-family: inherit;
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     padding: 12px 0;
     cursor: pointer;
 }
@@ -974,7 +974,7 @@ body.c-mode #mist-splash-overlay {
     align-items: center;
     gap: 10px;
     color: #fff;
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
     text-shadow: 0 1px 3px rgba(0, 0, 0, .35);
 }
@@ -987,9 +987,9 @@ body.c-mode #mist-splash-overlay {
     border-bottom: 1px solid #f2f2f2;
 }
 #c-app .c-mobd { flex: 1; min-width: 0; }
-#c-app .c-monm { font-size: 16px; font-weight: 600; color: #576b95; margin-bottom: 4px; }
+#c-app .c-monm { font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 600; color: #576b95; margin-bottom: 4px; }
 #c-app .c-motx {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #191919;
     line-height: 1.5;
     white-space: pre-wrap;
@@ -1011,8 +1011,8 @@ body.c-mode #mist-splash-overlay {
     gap: 8px;
     margin-top: 8px;
 }
-#c-app .c-motm { font-size: 12px; color: #b2b2b2; }
-#c-app .c-movis { font-size: 11px; color: #b2b2b2; border: 1px solid #e5e5e5; border-radius: 3px; padding: 1px 5px; }
+#c-app .c-motm { font-size: calc(12px * var(--app-font-scale, 1)); color: #b2b2b2; }
+#c-app .c-movis { font-size: calc(11px * var(--app-font-scale, 1)); color: #b2b2b2; border: 1px solid #e5e5e5; border-radius: 3px; padding: 1px 5px; }
 #c-app .c-moact {
     margin-left: auto;
     width: 30px;
@@ -1034,7 +1034,7 @@ body.c-mode #mist-splash-overlay {
     background: #f7f7f7;
     border-radius: 4px;
     padding: 7px 9px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #576b95;
     line-height: 1.5;
 }
@@ -1055,14 +1055,14 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-merow:active { background: #f2f2f2; }
 #c-app .c-meinfo { flex: 1; min-width: 0; }
 #c-app .c-mename {
-    font-size: 21px;
+    font-size: calc(21px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #191919;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-#c-app .c-mewx { margin-top: 6px; font-size: 13px; color: #9a9a9a; display: flex; align-items: center; }
+#c-app .c-mewx { margin-top: 6px; font-size: calc(13px * var(--app-font-scale, 1)); color: #9a9a9a; display: flex; align-items: center; }
 #c-app .c-mewx .c-chev,
 #c-app .c-mewx .c-chev svg { width: 13px; height: 13px; }
 #c-app .c-mewx .c-chev { margin-left: 3px; }
@@ -1091,11 +1091,11 @@ body.c-mode #mist-splash-overlay {
     background: #f7f7f7;
     color: #575757;
     font-family: inherit;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     cursor: pointer;
 }
 #c-app .c-pill:active { background: #ebebeb; }
-#c-app .c-pill i { font-style: normal; margin-right: 5px; font-size: 15px; line-height: 1; }
+#c-app .c-pill i { font-style: normal; margin-right: 5px; font-size: calc(15px * var(--app-font-scale, 1)); line-height: 1; }
 #c-app .c-pdot { width: 6px; height: 6px; border-radius: 50%; background: #fa5151; margin-left: 6px; }
 #c-app .c-grp {
     margin-top: 10px;
@@ -1111,7 +1111,7 @@ body.c-mode #mist-splash-overlay {
     border: none;
     background: #fff;
     font-family: inherit;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: #191919;
     text-align: left;
     cursor: pointer;
@@ -1141,8 +1141,8 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-cico.d, #c-app .c-aico.d { color: #191919; }
 #c-app .c-cico.n, #c-app .c-aico.n { color: #8a8a8a; }
 #c-app .c-cnm3 { flex: 1; min-width: 0; }
-#c-app .c-cval { font-size: 14px; color: #9a9a9a; }
-#c-app .c-mver { padding: 18px 16px 30px; text-align: center; font-size: 11px; color: #c4c4c4; }
+#c-app .c-cval { font-size: calc(14px * var(--app-font-scale, 1)); color: #9a9a9a; }
+#c-app .c-mver { padding: 18px 16px 30px; text-align: center; font-size: calc(11px * var(--app-font-scale, 1)); color: #c4c4c4; }
 
 /* ==================== 发现（微信列表式：灰底 + 白卡片分组） ==================== */
 #c-app .c-scroll.tab-discover { background: #ededed; }
@@ -1191,17 +1191,17 @@ body.c-mode #mist-splash-overlay {
     border-radius: 50%;
     background: #fff;
     color: #f9a848;
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 700;
     display: flex;
     align-items: center;
     justify-content: center;
     flex: none;
 }
-#c-app .c-tr .a { font-size: 16px; font-weight: 600; line-height: 1.3; }
-#c-app .c-tr .n { font-size: 12px; opacity: .9; line-height: 1.3; }
+#c-app .c-tr .a { font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 600; line-height: 1.3; }
+#c-app .c-tr .n { font-size: calc(12px * var(--app-font-scale, 1)); opacity: .9; line-height: 1.3; }
 #c-app .c-tr .b {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     padding: 4px 12px;
     background: rgba(255, 255, 255, .92);
     color: #999;
@@ -1228,7 +1228,7 @@ body.c-mode #mist-splash-overlay {
     left: auto;
     right: 10px;
     padding: 0 12px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #07c160;
     font-family: inherit;
 }
@@ -1239,7 +1239,7 @@ body.c-mode #mist-splash-overlay {
     align-items: center;
     gap: 12px;
     padding: 14px 16px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: #191919;
 }
 #c-app .c-frow:after {
@@ -1252,7 +1252,7 @@ body.c-mode #mist-splash-overlay {
     background: #f0f0f0;
 }
 #c-app .c-flb { flex: none; min-width: 60px; }
-#c-app .c-flb small { display: block; font-size: 11px; color: #b2b2b2; margin-top: 2px; }
+#c-app .c-flb small { display: block; font-size: calc(11px * var(--app-font-scale, 1)); color: #b2b2b2; margin-top: 2px; }
 #c-app .c-frow input {
     flex: 1;
     min-width: 0;
@@ -1260,15 +1260,15 @@ body.c-mode #mist-splash-overlay {
     outline: none;
     background: none;
     font-family: inherit;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: #191919;
     text-align: right;
 }
 #c-app .c-famt { flex: 1; display: flex; align-items: center; gap: 6px; }
-#c-app .c-famt b { font-size: 22px; font-weight: 600; }
-#c-app .c-famt input { font-size: 24px; }
+#c-app .c-famt b { font-size: calc(22px * var(--app-font-scale, 1)); font-weight: 600; }
+#c-app .c-famt input { font-size: calc(24px * var(--app-font-scale, 1)); }
 #c-app .c-frow input::placeholder { color: #c8c8c8; }
-#c-app .c-fbal { padding: 12px 16px; font-size: 13px; color: #9a9a9a; }
+#c-app .c-fbal { padding: 12px 16px; font-size: calc(13px * var(--app-font-scale, 1)); color: #9a9a9a; }
 
 /* 白底子页面（零钱 / 零钱明细 / 充值）：整页白底，顶栏无分隔线，右上角是黑字入口 */
 #c-app .c-page.plain { background: #fff; }
@@ -1286,24 +1286,24 @@ body.c-mode #mist-splash-overlay {
     border-radius: 50%;
     background: #ffc000;
     color: #fff;
-    font-size: 25px;
+    font-size: calc(25px * var(--app-font-scale, 1));
     font-weight: 500;
     display: flex;
     align-items: center;
     justify-content: center;
 }
-#c-app .c-wlt-lb { margin-top: 30px; font-size: 16px; color: #191919; }
+#c-app .c-wlt-lb { margin-top: 30px; font-size: calc(16px * var(--app-font-scale, 1)); color: #191919; }
 #c-app .c-wlt-am { margin-top: 4px; display: flex; align-items: baseline; color: #191919; }
-#c-app .c-wlt-am b { font-size: 22px; font-weight: 500; margin-right: 2px; }
-#c-app .c-wlt-am span { font-size: 42px; font-weight: 700; letter-spacing: -.5px; }
+#c-app .c-wlt-am b { font-size: calc(22px * var(--app-font-scale, 1)); font-weight: 500; margin-right: 2px; }
+#c-app .c-wlt-am span { font-size: calc(42px * var(--app-font-scale, 1)); font-weight: 700; letter-spacing: -.5px; }
 #c-app .c-wlt-btns { margin: auto auto 150px; display: flex; flex-direction: column; gap: 22px; }
-#c-app .c-wlt-b { width: 168px; height: 44px; border: none; border-radius: 8px; font-size: 17px; font-family: inherit; cursor: pointer; }
+#c-app .c-wlt-b { width: 168px; height: 44px; border: none; border-radius: 8px; font-size: calc(17px * var(--app-font-scale, 1)); font-family: inherit; cursor: pointer; }
 #c-app .c-wlt-b.g { background: #07c160; color: #fff; }
 #c-app .c-wlt-b.g:active { background: #06ad56; }
 #c-app .c-wlt-b.k { background: #f2f2f2; color: #191919; }
 
 /* 零钱明细：按月分组，左边事由+时间，右边带正负的金额 */
-#c-app .c-wmon { padding: 14px 16px 8px; font-size: 13px; color: #b2b2b2; }
+#c-app .c-wmon { padding: 14px 16px 8px; font-size: calc(13px * var(--app-font-scale, 1)); color: #b2b2b2; }
 #c-app .c-wrow { position: relative; display: flex; align-items: center; gap: 14px; padding: 13px 16px; }
 #c-app .c-wrow:after {
     content: "";
@@ -1315,9 +1315,9 @@ body.c-mode #mist-splash-overlay {
     background: #f2f2f2;
 }
 #c-app .c-wrow .n { flex: 1; min-width: 0; }
-#c-app .c-wrow .n b { display: block; font-size: 16px; font-weight: 400; color: #191919; }
-#c-app .c-wrow .n small { display: block; margin-top: 4px; font-size: 13px; color: #b2b2b2; }
-#c-app .c-wrow .a { flex: none; font-size: 16px; color: #191919; white-space: nowrap; }
+#c-app .c-wrow .n b { display: block; font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 400; color: #191919; }
+#c-app .c-wrow .n small { display: block; margin-top: 4px; font-size: calc(13px * var(--app-font-scale, 1)); color: #b2b2b2; }
+#c-app .c-wrow .a { flex: none; font-size: calc(16px * var(--app-font-scale, 1)); color: #191919; white-space: nowrap; }
 #c-app .c-pgta {
     display: block;
     width: 100%;
@@ -1327,7 +1327,7 @@ body.c-mode #mist-splash-overlay {
     resize: none;
     background: #fff;
     font-family: inherit;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1.6;
     color: #191919;
     padding: 14px 16px;
@@ -1347,7 +1347,7 @@ body.c-mode #mist-splash-overlay {
     border-radius: 0 4px 0 4px;
     background: rgba(0, 0, 0, .6);
     color: #fff;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     cursor: pointer;
 }
 #c-app .c-pickbtn {
@@ -1423,7 +1423,7 @@ body.c-mode .toast {
     background: none;
     text-align: left;
     padding: 14px 22px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #fff;
     cursor: pointer;
     font-family: inherit;
@@ -1490,18 +1490,18 @@ body.c-mode #create-group-modal {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
 }
 #c-app .c-song-info { flex: 1; min-width: 0; }
 #c-app .c-song-title {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     line-height: 1.3;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-#c-app .c-song-sub { font-size: 10px; opacity: .55; margin-top: 2px; }
+#c-app .c-song-sub { font-size: calc(10px * var(--app-font-scale, 1)); opacity: .55; margin-top: 2px; }
 #c-app .c-song-play {
     flex: none;
     width: 26px;
@@ -1537,7 +1537,7 @@ body.c-mode #create-group-modal {
 }
 .ts-tb {
     pointer-events: auto; border: none; cursor: pointer;
-    font-size: 12px; color: #fff; background: rgba(30,30,30,.55);
+    font-size: calc(12px * var(--app-font-scale, 1)); color: #fff; background: rgba(30,30,30,.55);
     padding: 6px 12px; border-radius: 16px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .ts-tb.ts-x { margin-left: auto; }
@@ -1547,36 +1547,36 @@ body.c-mode #create-group-modal {
     position: absolute; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom));
     z-index: 4999; display: none; align-items: center; justify-content: space-between;
     background: rgba(30,30,30,.85); color: #fff; border-radius: 14px;
-    padding: 8px 14px; font-size: 12px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    padding: 8px 14px; font-size: calc(12px * var(--app-font-scale, 1)); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
-#ts-pending button { border: none; background: none; color: #aaa; font-size: 16px; cursor: pointer; padding: 0 2px; }
+#ts-pending button { border: none; background: none; color: #aaa; font-size: calc(16px * var(--app-font-scale, 1)); cursor: pointer; padding: 0 2px; }
 /* 发送出去的触摸：聊天流中间显示一小行译文（像系统消息一样居中） */
 .c-touchline {
     display: flex; align-items: baseline; justify-content: center; gap: 6px;
-    margin: 10px 0; font-size: 12.5px; color: #8a8f95; line-height: 1.5;
+    margin: 10px 0; font-size: calc(12.5px * var(--app-font-scale, 1)); color: #8a8f95; line-height: 1.5;
     max-width: 86%; margin-left: auto; margin-right: auto; text-align: center;
 }
-.c-touchline .tl-ic { font-style: normal; font-size: 12px; }
+.c-touchline .tl-ic { font-style: normal; font-size: calc(12px * var(--app-font-scale, 1)); }
 .c-touchline .tl-txt { color: #6c7278; white-space: pre-wrap; }
-.c-touchline .tl-meta { font-style: normal; font-size: 10.5px; opacity: .65; white-space: nowrap; }
+.c-touchline .tl-meta { font-style: normal; font-size: calc(10.5px * var(--app-font-scale, 1)); opacity: .65; white-space: nowrap; }
 body.dark-mode .c-touchline .tl-txt { color: #b9bdc2; }
 /* 气泡里的触摸徽章 */
 #c-app .c-bub.touch { background: none; box-shadow: none; padding: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 #c-app .c-bub.touch .ts-chip {
     display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
     background: #95ec69; color: #111; border-radius: 16px; padding: 7px 12px;
-    font-size: 13px; font-weight: 500; user-select: none;
+    font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 500; user-select: none;
 }
 #c-app .c-bub.touch:not(.me) .ts-chip { background: #fff; }
-#c-app .c-bub.touch .ts-chip i { font-style: normal; font-size: 10px; opacity: .5; }
+#c-app .c-bub.touch .ts-chip i { font-style: normal; font-size: calc(10px * var(--app-font-scale, 1)); opacity: .5; }
 #c-app .c-bub.touch .ts-detail {
     background: rgba(0,0,0,.75); color: #fff; border-radius: 12px;
-    padding: 8px 12px; font-size: 12px; line-height: 1.7; max-width: 230px;
+    padding: 8px 12px; font-size: calc(12px * var(--app-font-scale, 1)); line-height: 1.7; max-width: 230px;
     white-space: pre-line; text-align: left;
 }
 #c-app .c-bub.touch .ts-rest {
     background: #95ec69; color: #111; border-radius: 14px; padding: 8px 12px;
-    font-size: 14px; line-height: 1.5; max-width: 230px; word-break: break-word;
+    font-size: calc(14px * var(--app-font-scale, 1)); line-height: 1.5; max-width: 230px; word-break: break-word;
 }
 
 /* C 模式：移到 body 的通用弹窗（转账/红包/描述窗等）改成 fixed 全屏覆盖，避免 absolute 相对 body 错位 */

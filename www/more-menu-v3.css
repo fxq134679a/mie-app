@@ -46,7 +46,7 @@
     font-family: Georgia, "Songti SC", "Times New Roman", serif;
     font-style: italic;
     font-weight: 400;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     line-height: 1;
     letter-spacing: .01em;
     color: #1d1d1d;
@@ -54,13 +54,13 @@
 
 #more-screen .mv-dst i {
     font-style: normal;
-    font-size: 8.5px;
+    font-size: calc(8.5px * var(--app-font-scale, 1));
     letter-spacing: .06em;
     color: #a2a2a2;
 }
 
 #more-screen .mv-sep {
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
     line-height: 1;
     color: #cfcfcf;
     transform: translateY(-1px);
@@ -68,7 +68,7 @@
 
 #more-screen .mv-date {
     font-family: -apple-system, "Segoe UI", "PingFang SC", sans-serif;
-    font-size: 8px;
+    font-size: calc(8px * var(--app-font-scale, 1));
     letter-spacing: .18em;
     color: #b3b3b3;
     white-space: nowrap;
@@ -163,7 +163,7 @@
 
 #more-screen .mv-nm {
     margin-top: 10px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: .03em;
     color: #111;
@@ -220,7 +220,7 @@
 }
 
 #more-screen .mv-ch b {
-    font-size: 8.5px;
+    font-size: calc(8.5px * var(--app-font-scale, 1));
     font-weight: 400;
     letter-spacing: .22em;
     color: #a8a8a8;
@@ -230,7 +230,7 @@
 #more-screen .mv-ch em {
     font-family: Georgia, "Songti SC", "Times New Roman", serif;
     font-style: italic;
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
     color: #c8c8c8;
 }
 
@@ -253,7 +253,7 @@
 #more-screen .menu-item::after {
     content: "›";
     margin-left: auto;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1;
     color: #d4d4d4;
 }
@@ -281,7 +281,7 @@
 #more-screen .menu-item-label {
     flex: 1;
     min-width: 0;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #2f2f2f;
     text-align: left;
     white-space: nowrap;
@@ -361,13 +361,22 @@
     box-shadow: 0 0 0 1px rgba(255, 255, 255, .85), 0 10px 26px rgba(20, 25, 35, .22);
 }
 
-/* 功能卡：半透明白 + 背景模糊 */
+/* 功能卡：半透明白 + 背景模糊（模糊强度 / 通透度由设置页「模糊卡片」控制） */
 #more-screen.more-has-bg .mv-card {
-    background: rgba(255, 255, 255, .5);
-    -webkit-backdrop-filter: blur(18px) saturate(1.15);
-    backdrop-filter: blur(18px) saturate(1.15);
+    background: rgba(255, 255, 255, var(--menu-card-alpha, .5));
+    -webkit-backdrop-filter: blur(var(--menu-card-blur, 18px)) saturate(1.15);
+    backdrop-filter: blur(var(--menu-card-blur, 18px)) saturate(1.15);
     border-color: rgba(255, 255, 255, .6);
     box-shadow: 0 8px 24px rgba(20, 25, 35, .10), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+
+/* 关掉磨砂：卡片变实心白，背景保持清晰 */
+#more-screen.more-flat.more-has-bg .mv-card {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: rgba(0, 0, 0, .075);
+    box-shadow: none;
 }
 
 #more-screen.more-has-bg .menu-item {
@@ -474,7 +483,7 @@
 
 .mmb-note {
     margin: 10px 0 0;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.5;
     color: #999;
 }
@@ -486,7 +495,7 @@
     padding: 4px 2px;
     background: none;
     border: none;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #8a8a8a;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -507,7 +516,7 @@
 }
 
 .mmb-row-label {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #2f2f2f;
 }
 
@@ -526,7 +535,7 @@
     border: none;
     border-radius: 7px;
     background: transparent;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: #8a8a8a;
     cursor: pointer;
     transition: background .18s ease, color .18s ease, box-shadow .18s ease;
@@ -538,279 +547,7 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
 }
 
-/* ---------- 设置页：视频方向编辑 ---------- */
-.mmb-editor {
-    position: fixed;
-    inset: 0;
-    z-index: 12000;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    background: rgba(12, 13, 16, .42);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .22s ease;
-}
-
-.mmb-editor.open {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-.mmb-editor__sheet {
-    width: 100%;
-    max-width: 480px;
-    max-height: 94vh;
-    padding: 0 18px calc(16px + env(safe-area-inset-bottom));
-    border-radius: 24px 24px 0 0;
-    background: #fff;
-    box-shadow: 0 -18px 48px rgba(10, 12, 16, .28);
-    transform: translateY(110%);
-    transition: transform .28s cubic-bezier(.22, .8, .28, 1);
-    box-sizing: border-box;
-}
-
-.mmb-editor.open .mmb-editor__sheet {
-    transform: translateY(0);
-}
-
-.mmb-editor__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 56px;
-}
-
-.mmb-editor__title {
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: .02em;
-    color: #111;
-}
-
-.mmb-editor__btn {
-    padding: 6px 2px;
-    background: none;
-    border: none;
-    font-size: 13px;
-    color: #9a9a9a;
-    cursor: pointer;
-}
-
-.mmb-editor__btn.is-done {
-    color: #111;
-    font-weight: 600;
-}
-
-.mmb-stage {
-    position: relative;
-    height: min(46vh, 420px);
-    margin: 0 auto;
-    aspect-ratio: 390 / 844;
-    border-radius: 16px;
-    overflow: hidden;
-    background: #0b0c0e;
-    box-shadow: 0 10px 30px rgba(16, 18, 22, .22);
-}
-
-.mmb-stage video {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    background: #000;
-}
-
-.mmb-stage-tag {
-    position: absolute;
-    left: 10px;
-    top: 10px;
-    z-index: 2;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, .52);
-    color: rgba(255, 255, 255, .92);
-    font-size: 10px;
-    letter-spacing: .04em;
-    white-space: nowrap;
-}
-
-.mmb-editor__hint {
-    margin: 12px 0 0;
-    text-align: center;
-    font-family: Georgia, "Songti SC", serif;
-    font-style: italic;
-    font-size: 12.5px;
-    color: #7d7d7d;
-}
-
-.mmb-editor__tools {
-    display: flex;
-    gap: 8px;
-    margin-top: 12px;
-}
-
-.mmb-tool {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    height: 42px;
-    border-radius: 12px;
-    border: 1px solid rgba(0, 0, 0, .06);
-    background: #f6f4f1;
-    font-size: 12.5px;
-    color: #2f2f2f;
-    cursor: pointer;
-}
-
-.mmb-tool:active {
-    background: #efece7;
-}
-
-.mmb-tool span {
-    font-size: 15px;
-    line-height: 1;
-}
-
-.mmb-editor__tip {
-    margin: 10px 0 4px;
-    font-size: 11.5px;
-    line-height: 1.5;
-    color: #a5a5a5;
-}
-
-/* 裁剪框 */
-.mmb-crop {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    z-index: 3;
-    transform: translate(-50%, -50%);
-    touch-action: none;
-    cursor: move;
-}
-
-.mmb-crop-rect {
-    position: absolute;
-    box-sizing: border-box;
-    border: 1.5px solid rgba(255, 255, 255, .96);
-    box-shadow: 0 0 0 600px rgba(0, 0, 0, .42), 0 0 0 1px rgba(0, 0, 0, .25) inset;
-    background-image:
-        linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255, 255, 255, .38) 33.33%, transparent calc(33.33% + .5px)),
-        linear-gradient(to right, transparent calc(66.66% - .5px), rgba(255, 255, 255, .38) 66.66%, transparent calc(66.66% + .5px)),
-        linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255, 255, 255, .38) 33.33%, transparent calc(33.33% + .5px)),
-        linear-gradient(to bottom, transparent calc(66.66% - .5px), rgba(255, 255, 255, .38) 66.66%, transparent calc(66.66% + .5px));
-}
-
-.mmb-crop-h {
-    position: absolute;
-    width: 20px;
-    height: 20px;
-    z-index: 4;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45));
-}
-
-.mmb-crop-h[data-h="nw"] {
-    left: -10px; top: -10px;
-    border-left: 3px solid #fff; border-top: 3px solid #fff;
-    border-radius: 4px 0 0 0; cursor: nwse-resize;
-}
-
-.mmb-crop-h[data-h="ne"] {
-    right: -10px; top: -10px;
-    border-right: 3px solid #fff; border-top: 3px solid #fff;
-    border-radius: 0 4px 0 0; cursor: nesw-resize;
-}
-
-.mmb-crop-h[data-h="sw"] {
-    left: -10px; bottom: -10px;
-    border-left: 3px solid #fff; border-bottom: 3px solid #fff;
-    border-radius: 0 0 0 4px; cursor: nesw-resize;
-}
-
-.mmb-crop-h[data-h="se"] {
-    right: -10px; bottom: -10px;
-    border-right: 3px solid #fff; border-bottom: 3px solid #fff;
-    border-radius: 0 0 4px 0; cursor: nwse-resize;
-}
-
-.mmb-stage-size {
-    position: absolute;
-    right: 10px;
-    bottom: 10px;
-    z-index: 4;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, .52);
-    color: rgba(255, 255, 255, .92);
-    font-size: 10px;
-    letter-spacing: .02em;
-    white-space: nowrap;
-    pointer-events: none;
-}
-
-/* 裁剪比例快捷 */
-.mmb-editor__ratios {
-    display: flex;
-    gap: 7px;
-    margin-top: 9px;
-}
-
-.mmb-chip {
-    flex: 1;
-    height: 32px;
-    padding: 0 4px;
-    border-radius: 999px;
-    border: 1px solid rgba(0, 0, 0, .08);
-    background: #fff;
-    color: #8b8b8b;
-    font-size: 11.5px;
-    letter-spacing: .01em;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.mmb-chip.on {
-    background: #111;
-    border-color: #111;
-    color: #fff;
-}
-
-.mmb-busy {
-    position: absolute;
-    inset: 0;
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    background: rgba(255, 255, 255, .94);
-    z-index: 3;
-}
-
-.mmb-busy.open {
-    display: flex;
-}
-
-.mmb-busy p {
-    margin: 0;
-    font-size: 12.5px;
-    color: #6f6f6f;
-}
-
-.mmb-spin {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: 2px solid rgba(0, 0, 0, .14);
-    border-top-color: #111;
-    animation: mmb-spin .9s linear infinite;
-}
-
-@keyframes mmb-spin {
-    to { transform: rotate(360deg); }
-}
+/* 画面方向与裁剪编辑弹窗的样式统一放在 css/settings.css（全屏版），这里不再重复定义 */
 
 /* ============================================================
    Menu 夜间外观（设置页「Menu 日夜外观」）
@@ -877,13 +614,19 @@
     filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .75));
 }
 
-/* 深色磨砂：功能卡 */
+/* 深色磨砂：功能卡（同样吃「模糊卡片」的强度与通透度设置） */
 #more-screen.more-night .mv-card {
-    background: rgba(16, 18, 23, .66);
+    background: rgba(16, 18, 23, calc(var(--menu-card-alpha, .5) + .16));
     border: 1px solid rgba(255, 255, 255, .10);
-    -webkit-backdrop-filter: blur(20px) saturate(1.05);
-    backdrop-filter: blur(20px) saturate(1.05);
+    -webkit-backdrop-filter: blur(var(--menu-card-blur, 20px)) saturate(1.05);
+    backdrop-filter: blur(var(--menu-card-blur, 20px)) saturate(1.05);
     box-shadow: 0 10px 26px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+#more-screen.more-night.more-flat.more-has-bg .mv-card {
+    background: #101217;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
 }
 
 #more-screen.more-night .mv-ch b {
@@ -954,3 +697,41 @@
     color: #fff;
 }
 
+
+
+/* ============================================================
+   Menu 页 · 整体放大一档（2026-12-11）
+   需求：这一页（顶部档案 + 工具/内容/个人三组卡片）字和图标都偏小，
+   在手机上看不清楚，整体适度放大，不改版式与配色。
+   ============================================================ */
+
+/* --- 1. 顶部档案：数字/说明/日期 --- */
+#more-screen .mv-dst b { font-size: calc(14.5px * var(--app-font-scale, 1)); }
+#more-screen .mv-dst i { font-size: calc(9.5px * var(--app-font-scale, 1)); letter-spacing: .05em; }
+#more-screen .mv-sep  { font-size: calc(10px * var(--app-font-scale, 1)); }
+#more-screen .mv-date { font-size: calc(9px * var(--app-font-scale, 1)); letter-spacing: .16em; }
+#more-screen .mv-search-btn { width: 38px; height: 38px; }
+#more-screen .mv-search-btn svg { width: 23px; height: 23px; }
+#more-screen .mv-nm { font-size: calc(13.5px * var(--app-font-scale, 1)); max-width: 124px; }
+
+/* --- 2. 分组卡片标题（工具 tools / 内容 create / 个人 profile） --- */
+#more-screen .mv-card  { padding: 0 15px; }
+#more-screen .mv-ch    { padding: 11px 0 3px; }
+#more-screen .mv-ch b  { font-size: calc(10.5px * var(--app-font-scale, 1)); letter-spacing: .18em; }
+#more-screen .mv-ch em { font-size: calc(10.5px * var(--app-font-scale, 1)); }
+
+/* --- 3. 菜单项：行高、图标、文字、箭头一起放大 --- */
+#more-screen .menu-item {
+    height: 42px;
+    gap: 13px;
+}
+#more-screen .menu-icon-wrapper,
+#more-screen .menu-icon-wrapper svg {
+    width: 20px;
+    height: 20px;
+}
+#more-screen .menu-icon-wrapper svg { stroke-width: 1.65; }
+#more-screen .menu-item-label { font-size: calc(14px * var(--app-font-scale, 1)); }
+#more-screen .menu-item::after { font-size: calc(14px * var(--app-font-scale, 1)); }
+/* --- 4. 底部留白加大：行变高后总高增加，避免最后一项被悬浮导航条压住 --- */
+#more-screen .content.mv-content { padding-bottom: 132px; }

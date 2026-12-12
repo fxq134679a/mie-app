@@ -21,7 +21,7 @@ function renderUpdateLog() {
     updateLog.forEach((log, index) => {
         notesHtml += `
             <div style="margin-bottom: 15px; ${index < updateLog.length - 1 ? 'padding-bottom: 10px; border-bottom: 1px solid #f0f0f0;' : ''}">
-                <h4 style="font-size: 15px; color: #333; margin: 0 0 5px 0;">版本 ${log.version} (${log.date})</h4>
+                <h4 style="font-size: calc(15px * var(--app-font-scale, 1)); color: #333; margin: 0 0 5px 0;">版本 ${log.version} (${log.date})</h4>
                 <ul style="padding-left: 20px; margin: 0; list-style-type: '› ';">
                     ${log.notes.map(note => `<li style="margin-bottom: 5px; color: #666;">${note}</li>`).join('')}
                 </ul>
@@ -58,10 +58,10 @@ function showUpdateModal() {
             notesHtml += '<hr style="margin: 15px 0; border: 0; border-top: 1px dashed #ccc;">';
         } else if (/^\d+\./.test(note)) {
             // 标题行 (例如 "1.日记功能升级！")
-            notesHtml += `<h4 style="margin: 15px 0 8px; color: #333; font-size: 15px; font-weight: 600;">${formattedNote}</h4>`;
+            notesHtml += `<h4 style="margin: 15px 0 8px; color: #333; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600;">${formattedNote}</h4>`;
         } else {
             // 普通内容行
-            notesHtml += `<div style="margin-bottom: 6px; color: #555; font-size: 13px; line-height: 1.5; padding-left: 12px; position: relative;">
+            notesHtml += `<div style="margin-bottom: 6px; color: #555; font-size: calc(13px * var(--app-font-scale, 1)); line-height: 1.5; padding-left: 12px; position: relative;">
                 <span style="position: absolute; left: 0; top: 0; color: #999;">•</span>${formattedNote}
             </div>`;
         }
@@ -71,7 +71,7 @@ function showUpdateModal() {
     contentEl.innerHTML = `
         <h3 style="margin-top: 0; margin-bottom: 15px; text-align: center;">版本 ${latestLog.version} (${latestLog.date})</h3>
         ${notesHtml}
-        <p style=”font-size: 12px; color: #888; text-align: center; margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;”>过往更新说明可在”music”应用内查看。</p>
+        <p style=”font-size: calc(12px * var(--app-font-scale, 1)); color: #888; text-align: center; margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;”>过往更新说明可在”music”应用内查看。</p>
     `;
 
     modal.classList.add('visible');
@@ -783,7 +783,7 @@ const GitHubMgr = {
             console.log(`距离上次备份已过 ${hours.toFixed(1)} 小时，触发自动备份...`);
             
             const toast = document.createElement('div');
-            toast.style.cssText = 'position:fixed; top:10px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.7); color:#fff; padding:8px 15px; border-radius:20px; font-size:12px; z-index:9999; pointer-events:none; transition:opacity 0.5s;';
+            toast.style.cssText = 'position:fixed; top:10px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.7); color:#fff; padding:8px 15px; border-radius:20px; font-size:calc(12px * var(--app-font-scale, 1)); z-index:9999; pointer-events:none; transition:opacity 0.5s;';
             toast.innerText = '正在后台准备自动备份...';
             document.body.appendChild(toast);
             

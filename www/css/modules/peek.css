@@ -28,14 +28,14 @@
 
 .peek-settings-header h3 {
     margin: 0;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000;
 }
 
 .peek-settings-subtitle {
     margin: 6px 0 0;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #000;
 }
 
@@ -74,13 +74,13 @@
 }
 
 .peek-wallpaper-name {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #000;
 }
 
 .peek-wallpaper-hint {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #000;
     margin-top: 3px;
     line-height: 1.4;
@@ -95,7 +95,7 @@
 
 .peek-wallpaper-actions .btn {
     margin: 0;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     padding: 7px 14px;
     white-space: nowrap;
 }
@@ -105,7 +105,7 @@
 }
 
 .peek-settings-group-title {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000;
     text-transform: uppercase;
@@ -142,7 +142,7 @@
     align-items: center;
     justify-content: center;
     margin-right: 12px;
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     background: rgba(255, 255, 255, 0.75);
 }
 
@@ -151,7 +151,7 @@
 }
 
 .peek-settings-item-name {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #000;
 }
@@ -165,7 +165,7 @@
 }
 
 .peek-icon-upload-label {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     background: rgba(0, 0, 0, 0.05);
@@ -182,7 +182,7 @@
 }
 
 .peek-icon-reset-btn {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #555;
     background: transparent;
@@ -205,7 +205,7 @@
     border: 1px solid rgba(0, 0, 0, 0.15);
     border-radius: 8px;
     text-align: center;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     background: rgba(255, 255, 255, 0.7);
@@ -231,7 +231,7 @@
     width: 100%;
     height: 44px;
     border-radius: 12px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     margin: 0;
 }
@@ -360,7 +360,7 @@
 
 #peek-screen .peek-sb-time {
     flex: 1;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: .3px;
     color: #161616;   /* 黑色字体（用户指定） */
@@ -442,14 +442,14 @@
 }
 
 #peek-screen .time-widget .time {
-    font-size: 54px;
+    font-size: calc(54px * var(--app-font-scale, 1));
     font-weight: 200;
     letter-spacing: 2px;
     line-height: 1;
 }
 
 #peek-screen .time-widget .date {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 400;
     opacity: 0.85;
     margin-top: 6px;
@@ -475,7 +475,7 @@
 }
 
 #peek-screen .peek-phone-wall .app-icon .app-name {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
 }
 
 /* ── App 详情页装进手机框 ─────────────────────────
@@ -615,20 +615,20 @@
 }
 
 .unlock-profile-username {
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     font-weight: 300;
     margin: 0 0 4px 0;
 }
 
 .unlock-profile-handle {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #8e8e8e;
     margin: 0;
 }
 
 .unlock-profile-bio {
     padding: 0 16px 16px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.4;
 }
 
@@ -642,7 +642,7 @@
 }
 
 .unlock-profile-stat {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 
 .unlock-profile-stat .count {
@@ -685,16 +685,16 @@
 
 .unlock-post-card-author-info .username {
     font-weight: 600;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
 }
 
 .unlock-post-card-author-info .timestamp {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #8e8e8e;
 }
 
 .unlock-post-card-content {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     line-height: 1.6;
     margin-bottom: 12px;
 }
@@ -703,7 +703,7 @@
     display: flex;
     justify-content: space-around;
     color: #8e8e8e;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     padding-top: 12px;
     border-top: 1px solid #f5f5f5;
 }
@@ -858,7 +858,7 @@
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
     color: rgba(255, 255, 255, 0.92);
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     letter-spacing: 0.5px;
     white-space: nowrap;
     pointer-events: none;
@@ -928,7 +928,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 2px;
     color: #8b8fa3;
@@ -941,7 +941,7 @@
 
 #peek-photo-modal .flip-back-text {
     margin: 0 0 16px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.7;
     color: rgba(42, 44, 58, 0.92);
     white-space: pre-wrap;
@@ -953,7 +953,7 @@
     z-index: 1;
     text-align: center;
     padding: 0 0 13px;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     letter-spacing: 1px;
     color: #a4a8ba;
     pointer-events: none;
@@ -996,7 +996,7 @@
 #peek-messages-screen .title {
     color: #000;
     font-weight: 700;
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
 }
 
 /* 顶栏"返回"圆钮（原"编辑"胶囊改为返回按钮） */
@@ -1007,7 +1007,7 @@
     border: none;
     border-radius: 50%;
     padding: 0;
-    font-size: 26px;
+    font-size: calc(26px * var(--app-font-scale, 1));
     line-height: 1;
     padding-bottom: 3px;
     color: #1c1c1e;
@@ -1083,13 +1083,13 @@
 }
 
 #peek-messages-screen .item-name {
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
 }
 
 #peek-messages-screen .item-preview {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #8e8e93;
 }
 
@@ -1099,13 +1099,13 @@
     align-items: center;
     gap: 5px;
     color: #8e8e93;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     flex-shrink: 0;
 }
 
 #peek-messages-screen .im-meta .im-chevron {
     color: #c7c7cc;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1;
 }
 
@@ -1133,7 +1133,7 @@
     padding: 0 16px;
     gap: 10px;
     color: #8e8e93;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
 }
 
 .im-search-pill svg:last-child {
@@ -1206,7 +1206,7 @@
     justify-content: center;
     color: #1c1c1e;
     cursor: pointer;
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
 }
 
 /* 视频圆钮：白色液态玻璃质感 */
@@ -1245,7 +1245,7 @@
 }
 
 .im-convo-name-pill .title {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     margin: 0;
@@ -1253,7 +1253,7 @@
 
 .im-convo-chevron {
     color: #8e8e93;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     line-height: 1;
 }
 
@@ -1337,7 +1337,7 @@
 .im-time-label {
     text-align: center;
     color: #8e8e93;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     margin: 14px 0 8px;
 }
 
@@ -1345,7 +1345,7 @@
 .im-delivered {
     text-align: right;
     color: #8e8e93;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     margin: 2px 8px 0;
 }
 
@@ -1369,7 +1369,7 @@
     background: #fff;
     border: 1px solid #ececee;
     color: #8e8e93;
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     line-height: 1;
     display: flex;
     align-items: center;
@@ -1389,7 +1389,7 @@
     justify-content: space-between;
     padding: 0 14px;
     color: #8e8e93;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
 }
 
@@ -1428,7 +1428,7 @@
     align-items: center;
     justify-content: center;
     border: none;
-    font-size: 26px;
+    font-size: calc(26px * var(--app-font-scale, 1));
     line-height: 1;
     padding: 0 0 3px 0;
     color: #222 !important;
@@ -1441,7 +1441,7 @@
 
 /* 大标题 */
 .peek-memos-large-title {
-    font-size: 30px;
+    font-size: calc(30px * var(--app-font-scale, 1));
     font-weight: 800;
     color: #000;
     padding: 10px 20px 2px;
@@ -1468,7 +1468,7 @@
 }
 
 .peek-note-section-title {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #454548;
     margin: 0 0 8px 4px;
@@ -1498,7 +1498,7 @@
 }
 
 .peek-note-title {
-    font-size: 16.5px;
+    font-size: calc(16.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     margin: 0;
@@ -1508,7 +1508,7 @@
 }
 
 .peek-note-meta {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #8a8a8e;
     margin-top: 3px;
     white-space: nowrap;
@@ -1547,7 +1547,7 @@
     border: none;
     outline: none;
     background: transparent;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #000;
 }
 
@@ -1619,14 +1619,14 @@
 }
 
 #peek-memo-detail-screen .peek-note-detail-title {
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1c1c1e;
     margin: 6px 0 12px;
 }
 
 #peek-memo-detail-screen .peek-note-detail-content p {
-    font-size: 16.5px;
+    font-size: calc(16.5px * var(--app-font-scale, 1));
     color: #1c1c1e;
     line-height: 1.55;
     margin: 0 0 8px;
@@ -1673,7 +1673,7 @@
 #memo-title-input {
     border: none;
     padding: 20px;
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     font-weight: bold;
     outline: none;
     border-bottom: 1px solid #eee;
@@ -1683,7 +1683,7 @@
     flex-grow: 1;
     border: none;
     padding: 20px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1.6;
     outline: none;
     resize: none;
@@ -1733,19 +1733,19 @@
 
 .cart-item-title {
     font-weight: 600;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #333;
     margin: 0 0 5px 0;
 }
 
 .cart-item-spec {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #888;
     margin-bottom: 8px;
 }
 
 .cart-item-price {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: bold;
     color: #e53935;
 }
@@ -1762,13 +1762,13 @@
 }
 
 .cart-total-price {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: bold;
     color: #e53935;
 }
 
 .cart-total-price .label {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: normal;
     color: #333;
 }
@@ -1779,7 +1779,7 @@
     border: none;
     padding: 12px 30px;
     border-radius: 20px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: bold;
     cursor: pointer;
 }
@@ -1889,7 +1889,7 @@
 }
 
 .browser-history-date {
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000;
     padding: 14px 20px 4px;
@@ -1933,7 +1933,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 700;
     color: rgba(0, 0, 0, 0.55);
     margin-top: 1px;
@@ -1946,7 +1946,7 @@
 
 .history-item-title {
     font-weight: 500;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: #000;
     margin: 0;
     white-space: nowrap;
@@ -1955,7 +1955,7 @@
 }
 
 .history-item-url {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     color: #8e8e93;
     margin: 2px 0 0;
     white-space: nowrap;
@@ -1964,7 +1964,7 @@
 }
 
 .history-item-annotation {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #aeaeb2;
     margin-top: 3px;
     line-height: 1.45;
@@ -2104,13 +2104,13 @@
 }
 
 .draft-to {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: bold;
     margin-bottom: 20px;
 }
 
 .draft-content {
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     white-space: normal;
 }
 
@@ -2161,7 +2161,7 @@
     background-color: #fff;
     border-radius: 15px;
     padding: 6px 10px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #333;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07);
     max-width: 70%;
@@ -2211,7 +2211,7 @@
     background: transparent;
     padding: 0 10px;
     color: #b0b0b0;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: bold;
 }
 
@@ -2286,7 +2286,7 @@
 }
 
 .bag-name-highlight {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #1d1d1f;
     margin-bottom: 8px;
@@ -2294,7 +2294,7 @@
 }
 
 .bag-hint-text {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #86868b;
     text-align: center;
     transition: color 0.3s ease;
@@ -2330,13 +2330,13 @@
 }
 
 .bag-item-location {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #86868b;
     font-weight: 500;
 }
 
 .bag-item-progress {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #007aff;
     background: rgba(0, 122, 255, 0.1);
     padding: 2px 8px;
@@ -2345,14 +2345,14 @@
 }
 
 .bag-item-name {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #1d1d1f;
     margin-bottom: 12px;
 }
 
 .bag-item-annotation {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #48484a;
     font-style: italic;
     line-height: 1.5;
@@ -3187,7 +3187,7 @@
 }
 .peek-color-label {
     flex: 1;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
 }
 .peek-color-row input[type="color"] {
@@ -3242,7 +3242,7 @@
     border-radius: 50%;
     background: rgba(74, 144, 226, 0.92);
     color: #fff;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 18px;
     text-align: center;
     pointer-events: none;
@@ -3257,7 +3257,7 @@
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.55);
     color: #fff;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     line-height: 17px;
     text-align: center;
     padding: 0;

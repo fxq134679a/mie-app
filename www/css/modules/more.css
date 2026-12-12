@@ -1,7 +1,32 @@
 /* --- More Screen Styles --- */
 #more-screen {
     background-color: #fff; /* 整体背景色 */
+    position: relative;
 }
+
+/* 自定义背景图：等比铺满、居中裁掉多余部分（上传的图可能不是屏幕比例） */
+#more-screen.more-has-bg {
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+}
+
+/* 视频背景层：裁剪后按「裁剪框铺满屏幕」布局，层本身裁切并固定在页面上 */
+.mv-bg-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    z-index: 0;
+    display: none;
+    pointer-events: none;
+    background: #000;
+}
+#more-screen.more-has-video .mv-bg-layer,
+#more-screen.more-has-bg .mv-bg-layer { display: block; }
+.mv-bg-stage { position: absolute; left: 0; top: 0; will-change: transform; }
+.mv-bg-video, .mv-bg-img { position: absolute; left: 0; top: 0; object-fit: fill; transform-origin: 0 0; max-width: none; max-height: none; }
+.mv-bg-img { display: none; }
+.mv-head, .mv-content { position: relative; z-index: 1; }
 
 /* 自定义毛玻璃风格卡片 (2025 风格重构) */
 .more-profile-card.custom-glass-style {
@@ -60,7 +85,7 @@
 
 /* 名字 (移至卡片内部) */
 .more-profile-name {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     margin-top: 0;
@@ -88,7 +113,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 34px;
+    font-size: calc(34px * var(--app-font-scale, 1));
     font-family: serif;
     line-height: 1;
     padding-top: 10px;
@@ -134,7 +159,7 @@
 
 /* 日期显示 */
 .current-date-display {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #666;
     font-weight: 500;
     margin-bottom: 10px;
@@ -152,7 +177,7 @@
     align-items: center;
     justify-content: center;
     color: #bbb;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     gap: 8px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.05); /* 轻微阴影 */
     cursor: pointer; /* iOS 关键：无此属性非交互 div 不派发 click，点了没反应 */
@@ -301,7 +326,7 @@ body.dark-mode .duo-avatar { border-color: rgba(60, 66, 80, 0.9); background: #3
 }
 
 .duo-char-option-name {
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: #7a828c;
     max-width: 62px;
     overflow: hidden;

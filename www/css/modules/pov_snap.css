@@ -206,7 +206,7 @@
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.86);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     line-height: 1.5;
     color: #4a4a4a;
     white-space: pre-wrap;
@@ -282,7 +282,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #8a8a8a;
     background: rgba(255, 255, 255, 0.7);
     border-radius: 3px;
@@ -293,7 +293,7 @@
     background: #fff;
     border-radius: 12px;
     padding: 3px 10px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #444;
     cursor: pointer;
 }

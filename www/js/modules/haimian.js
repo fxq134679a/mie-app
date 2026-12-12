@@ -641,10 +641,10 @@
     function progressOverlay(title) {
         const ov = ensureOverlay('hm-progress');
         ov.innerHTML = '<div style="width:300px;max-width:86%;background:#fff;border-radius:18px;padding:20px;text-align:center;">' +
-            '<div style="font-size:15px;color:#1a1a1a;font-weight:bold;margin-bottom:10px;">' + escH(title) + '</div>' +
-            '<div id="hm-progress-step" style="font-size:12px;color:#888;">准备中…</div>' +
+            '<div style="font-size:calc(15px * var(--app-font-scale, 1));color:#1a1a1a;font-weight:bold;margin-bottom:10px;">' + escH(title) + '</div>' +
+            '<div id="hm-progress-step" style="font-size:calc(12px * var(--app-font-scale, 1));color:#888;">准备中…</div>' +
             '<div style="margin-top:12px;height:4px;background:#eee;border-radius:2px;overflow:hidden;"><div id="hm-progress-bar" style="height:100%;width:8%;background:#1a1a1a;border-radius:2px;transition:width .4s;"></div></div>' +
-            '<div style="margin-top:12px;"><button type="button" id="hm-progress-hide" style="font-size:12px;color:#999;background:none;border:none;cursor:pointer;">隐藏（后台继续）</button></div></div>';
+            '<div style="margin-top:12px;"><button type="button" id="hm-progress-hide" style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;background:none;border:none;cursor:pointer;">隐藏（后台继续）</button></div></div>';
         ov.querySelector('#hm-progress-hide').addEventListener('click', () => { ov.style.display = 'none'; });
         return {
             step(t) {
@@ -656,9 +656,9 @@
             done() { ov.remove(); },
             fail(msg) {
                 ov.innerHTML = '<div style="width:320px;max-width:86%;background:#fff;border-radius:18px;padding:20px;">' +
-                    '<div style="font-size:15px;color:#c0392b;font-weight:bold;margin-bottom:8px;">失败了</div>' +
-                    '<div style="font-size:12px;color:#555;line-height:1.6;">' + escH(msg) + '</div>' +
-                    '<div style="text-align:right;margin-top:14px;"><button type="button" id="hm-progress-ok" style="padding:7px 22px;border-radius:12px;border:none;background:#1a1a1a;color:#fff;font-size:13px;cursor:pointer;">知道啦</button></div></div>';
+                    '<div style="font-size:calc(15px * var(--app-font-scale, 1));color:#c0392b;font-weight:bold;margin-bottom:8px;">失败了</div>' +
+                    '<div style="font-size:calc(12px * var(--app-font-scale, 1));color:#555;line-height:1.6;">' + escH(msg) + '</div>' +
+                    '<div style="text-align:right;margin-top:14px;"><button type="button" id="hm-progress-ok" style="padding:7px 22px;border-radius:12px;border:none;background:#1a1a1a;color:#fff;font-size:calc(13px * var(--app-font-scale, 1));cursor:pointer;">知道啦</button></div></div>';
                 ov.querySelector('#hm-progress-ok').addEventListener('click', () => ov.remove());
             }
         };
@@ -669,12 +669,12 @@
         if (!load().cookie) { openSettings(); return; }
         const ov = ensureOverlay('hm-song-panel');
         ov.innerHTML = '<div style="width:340px;max-width:90%;background:#fff;border-radius:18px;padding:18px;">' +
-            '<div style="font-size:16px;font-weight:bold;color:#1a1a1a;margin-bottom:12px;">点一首歌 🎤</div>' +
+            '<div style="font-size:calc(16px * var(--app-font-scale, 1));font-weight:bold;color:#1a1a1a;margin-bottom:12px;">点一首歌 🎤</div>' +
             '<div style="display:flex;gap:8px;">' +
-            '<input id="hm-song-q" type="text" placeholder="歌名（可带歌手）" style="flex:1;border:1px solid #e5e5ea;border-radius:10px;padding:8px 10px;font-size:14px;outline:none;">' +
-            '<button id="hm-song-go" style="border:none;background:#1a1a1a;color:#fff;border-radius:10px;padding:8px 16px;font-size:13px;cursor:pointer;">搜歌</button></div>' +
-            '<div id="hm-song-list" style="margin-top:12px;max-height:300px;overflow:auto;font-size:13px;"></div>' +
-            '<div style="text-align:right;margin-top:12px;"><button id="hm-song-close" style="font-size:12px;color:#999;background:none;border:none;cursor:pointer;">关闭</button></div></div>';
+            '<input id="hm-song-q" type="text" placeholder="歌名（可带歌手）" style="flex:1;border:1px solid #e5e5ea;border-radius:10px;padding:8px 10px;font-size:calc(14px * var(--app-font-scale, 1));outline:none;">' +
+            '<button id="hm-song-go" style="border:none;background:#1a1a1a;color:#fff;border-radius:10px;padding:8px 16px;font-size:calc(13px * var(--app-font-scale, 1));cursor:pointer;">搜歌</button></div>' +
+            '<div id="hm-song-list" style="margin-top:12px;max-height:300px;overflow:auto;font-size:calc(13px * var(--app-font-scale, 1));"></div>' +
+            '<div style="text-align:right;margin-top:12px;"><button id="hm-song-close" style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;background:none;border:none;cursor:pointer;">关闭</button></div></div>';
         ov.querySelector('#hm-song-close').addEventListener('click', () => ov.remove());
         ov.querySelector('#hm-song-go').addEventListener('click', doSearch);
         ov.querySelector('#hm-song-q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
@@ -690,8 +690,8 @@
                 listEl.innerHTML = songs.map((s, i) => {
                     const dm = Math.round((s.durationMs || 0) / 1000);
                     return '<div class="hm-song-item" data-i="' + i + '" style="padding:9px 6px;border-bottom:1px solid #f0f0f0;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">' +
-                        '<div><div style="color:#1a1a1a;">' + escH(s.name) + '</div><div style="font-size:11px;color:#999;margin-top:2px;">' + escH(s.artist) + '</div></div>' +
-                        '<div style="font-size:11px;color:#bbb;">' + Math.floor(dm / 60) + ':' + String(dm % 60).padStart(2, '0') + '</div></div>';
+                        '<div><div style="color:#1a1a1a;">' + escH(s.name) + '</div><div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;margin-top:2px;">' + escH(s.artist) + '</div></div>' +
+                        '<div style="font-size:calc(11px * var(--app-font-scale, 1));color:#bbb;">' + Math.floor(dm / 60) + ':' + String(dm % 60).padStart(2, '0') + '</div></div>';
                 }).join('');
                 listEl.querySelectorAll('.hm-song-item').forEach(item => {
                     item.addEventListener('click', () => {
@@ -721,13 +721,13 @@
         const native = hasNative() && bridge();
         ov.innerHTML = '<div style="width:380px;max-width:92%;background:#fff;border-radius:18px;padding:18px;max-height:80vh;overflow:auto;box-sizing:border-box;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-            '<button id="hm-set-x" style="width:28px;height:28px;border:none;background:#f0f0f2;border-radius:50%;font-size:13px;color:#666;cursor:pointer;line-height:1;">✕</button>' +
-            '<div style="font-size:16px;font-weight:bold;color:#1a1a1a;">海绵音乐 · 角色唱歌</div>' +
-            '<button id="hm-set-save" style="border:none;background:#1a1a1a;color:#fff;border-radius:10px;padding:6px 16px;font-size:13px;cursor:pointer;">保存</button></div>' +
-            '<div style="font-size:11px;color:#999;line-height:1.6;margin-bottom:12px;">电脑浏览器登录海绵音乐 → F12 → Network → 任意请求 → 复制整串 Cookie 粘贴到下面（约能用 3 天，过期重新抓）。每天免费额度可唱约 20 首。' +
+            '<button id="hm-set-x" style="width:28px;height:28px;border:none;background:#f0f0f2;border-radius:50%;font-size:calc(13px * var(--app-font-scale, 1));color:#666;cursor:pointer;line-height:1;">✕</button>' +
+            '<div style="font-size:calc(16px * var(--app-font-scale, 1));font-weight:bold;color:#1a1a1a;">海绵音乐 · 角色唱歌</div>' +
+            '<button id="hm-set-save" style="border:none;background:#1a1a1a;color:#fff;border-radius:10px;padding:6px 16px;font-size:calc(13px * var(--app-font-scale, 1));cursor:pointer;">保存</button></div>' +
+            '<div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;line-height:1.6;margin-bottom:12px;">电脑浏览器登录海绵音乐 → F12 → Network → 任意请求 → 复制整串 Cookie 粘贴到下面（约能用 3 天，过期重新抓）。每天免费额度可唱约 20 首。' +
             (native ? '' : '<b style="color:#c0392b">当前环境无原生桥，接口会被浏览器拦截，请在 App 内使用。</b>') + '</div>' +
-            '<textarea id="hm-cookie" placeholder="粘贴完整 Cookie（一行）" style="width:100%;height:70px;border:1px solid #e5e5ea;border-radius:10px;padding:8px;font-size:12px;outline:none;resize:vertical;box-sizing:border-box;"></textarea>' +
-            '<div style="font-size:13px;font-weight:bold;color:#1a1a1a;margin:14px 0 8px;">角色音色（每个角色一次性免费克隆）</div>' +
+            '<textarea id="hm-cookie" placeholder="粘贴完整 Cookie（一行）" style="width:100%;height:70px;border:1px solid #e5e5ea;border-radius:10px;padding:8px;font-size:calc(12px * var(--app-font-scale, 1));outline:none;resize:vertical;box-sizing:border-box;"></textarea>' +
+            '<div style="font-size:calc(13px * var(--app-font-scale, 1));font-weight:bold;color:#1a1a1a;margin:14px 0 8px;">角色音色（每个角色一次性免费克隆）</div>' +
             '<div id="hm-char-list"></div></div>';
         const ta = ov.querySelector('#hm-cookie');
         ta.value = cfg.cookie || '';
@@ -745,16 +745,16 @@
         function renderCharList() {
             const c = load();
             const el = ov.querySelector('#hm-char-list');
-            if (!chars.length) { el.innerHTML = '<div style="color:#999;font-size:12px;">暂无角色</div>'; return; }
+            if (!chars.length) { el.innerHTML = '<div style="color:#999;font-size:calc(12px * var(--app-font-scale, 1));">暂无角色</div>'; return; }
             el.innerHTML = chars.map(ch => {
                 const vid = (c.voiceIds || {})[ch.id] || '';
                 const g = (c.voiceGender || {})[ch.id] || 'male';
                 return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f0;">' +
-                    '<div><div style="font-size:13px;color:#1a1a1a;">' + escH(ch.realName || ch.remarkName || ch.name || ch.id) + '</div>' +
-                    '<div style="font-size:10px;color:' + (vid ? '#27ae60' : '#bbb') + ';margin-top:2px;">' + (vid ? ('音色已就绪 · ' + (g === 'male' ? '男声' : '女声')) : '未克隆') + '</div></div>' +
+                    '<div><div style="font-size:calc(13px * var(--app-font-scale, 1));color:#1a1a1a;">' + escH(ch.realName || ch.remarkName || ch.name || ch.id) + '</div>' +
+                    '<div style="font-size:calc(10px * var(--app-font-scale, 1));color:' + (vid ? '#27ae60' : '#bbb') + ';margin-top:2px;">' + (vid ? ('音色已就绪 · ' + (g === 'male' ? '男声' : '女声')) : '未克隆') + '</div></div>' +
                     '<div style="display:flex;gap:6px;align-items:center;">' +
-                    '<select data-gsel="' + escH(ch.id) + '" style="border:1px solid #e5e5ea;border-radius:8px;font-size:11px;padding:3px 4px;"><option value="male"' + (g === 'male' ? ' selected' : '') + '>男声</option><option value="female"' + (g === 'female' ? ' selected' : '') + '>女声</option></select>' +
-                    '<button data-clone="' + escH(ch.id) + '" style="border:none;background:#1a1a1a;color:#fff;border-radius:9px;padding:5px 12px;font-size:11px;cursor:pointer;">' + (vid ? '重新克隆' : '克隆音色') + '</button></div></div>';
+                    '<select data-gsel="' + escH(ch.id) + '" style="border:1px solid #e5e5ea;border-radius:8px;font-size:calc(11px * var(--app-font-scale, 1));padding:3px 4px;"><option value="male"' + (g === 'male' ? ' selected' : '') + '>男声</option><option value="female"' + (g === 'female' ? ' selected' : '') + '>女声</option></select>' +
+                    '<button data-clone="' + escH(ch.id) + '" style="border:none;background:#1a1a1a;color:#fff;border-radius:9px;padding:5px 12px;font-size:calc(11px * var(--app-font-scale, 1));cursor:pointer;">' + (vid ? '重新克隆' : '克隆音色') + '</button></div></div>';
             }).join('');
             el.querySelectorAll('[data-gsel]').forEach(sel => {
                 sel.addEventListener('change', () => {

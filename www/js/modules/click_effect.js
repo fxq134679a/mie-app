@@ -6,11 +6,12 @@
     var LAYER_ID = 'mie-click-fx-layer';
     var MAX_LIVE = 160;
     var live = 0;
+    var actives = [];   /* { d: 节点, anim: Animation }，切换页面时统一收尾用 */
 
     var HEART_PATH = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
 
     var CSS = [
-        '#' + LAYER_ID + '{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;overflow:hidden;}',
+        '#' + LAYER_ID + '{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;overflow:hidden;transform:translateZ(0);will-change:transform;contain:layout style paint;}',
         '#' + LAYER_ID + ' .mcf{position:absolute;pointer-events:none;will-change:transform,opacity;}',
         '#' + LAYER_ID + ' .mcf-star{clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);-webkit-clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}',
         '#' + LAYER_ID + ' .mcf-heart{' + maskRule(HEART_PATH) + '}',
@@ -93,18 +94,46 @@
         live++;
         root.appendChild(d);
         var removed = false;
+        var record = { d: d, anim: null };
         var done = function () {
             if (removed) return;
             removed = true;
             if (d.parentNode) d.parentNode.removeChild(d);
-            live--;
+            live = Math.max(0, live - 1);
+            var k = actives.indexOf(record);
+            if (k >= 0) actives.splice(k, 1);
         };
         // 页面被挂起时动画不会 finish（后台保活场景），兜底定时清理防粒子堆积
         setTimeout(done, (opts.duration || 800) + (opts.delay || 0) + 200);
         if (typeof d.animate !== 'function') return;
         var anim = d.animate(frames, opts);
+        record.anim = anim;
+        actives.push(record);
         anim.onfinish = done;
         anim.oncancel = done;
+    }
+
+    /* 切换页面 / 切后台时把这些粒子一次收干净：
+       否则点「返回」「保存」这类会立刻重排页面的按钮时，动画合成层被丢弃，
+       粒子会卡在按钮上那一帧，等兜底 timeout 才消失（看起来就是"卡住几片"）。 */
+    function clearAll() {
+        var list = actives.slice();
+        actives.length = 0;
+        for (var i = 0; i < list.length; i++) {
+            var it = list[i];
+            try {
+                if (it.anim && it.anim.playState !== 'finished') {
+                    it.anim.onfinish = null;
+                    it.anim.oncancel = null;
+                    it.anim.finish();   /* 直接跳到终态（透明度 0），不让它停在半路 */
+                }
+            } catch (e) { /* ignore */ }
+            try { if (it.d && it.d.parentNode) it.d.parentNode.removeChild(it.d); } catch (e) { /* ignore */ }
+        }
+        // 兜底：把 layer 里可能残留的节点也清掉，并重置计数
+        var el = document.getElementById(LAYER_ID);
+        if (el) { while (el.firstChild) el.removeChild(el.firstChild); }
+        live = 0;
     }
 
     var makers = {
@@ -348,6 +377,10 @@
             document.addEventListener('touchstart', onPointerDown, opts);
             document.addEventListener('mousedown', onPointerDown, opts);
         }
+        // 切到后台/锁屏：动画会被系统挂起，回来时残留一帧，直接收掉
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') clearAll();
+        });
     }
 
     window.ClickEffect = {
@@ -355,6 +388,7 @@
         names: EFFECTS.map(function (e) { return e.name; }),
         state: state,
         boot: boot,
+        clear: clearAll,
         set: function (patch) {
             var cfg = state();
             if (!cfg) return cfg;

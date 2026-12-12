@@ -1736,7 +1736,7 @@
             <div class="kkt-item">
                 <div class="kkt-item-label">发送键颜色</div>
                 <div class="kkt-item-control">
-                    <button type="button" id="a-mode-send-reset" style="border:none;background:transparent;font-size:12px;color:inherit;opacity:.6;cursor:pointer;padding:0 2px;">默认</button>
+                    <button type="button" id="a-mode-send-reset" style="border:none;background:transparent;font-size:calc(12px * var(--app-font-scale, 1));color:inherit;opacity:.6;cursor:pointer;padding:0 2px;">默认</button>
                     <input type="color" id="a-mode-send-color" style="width:30px;height:26px;border:none;background:transparent;padding:0;cursor:pointer;">
                 </div>
             </div>

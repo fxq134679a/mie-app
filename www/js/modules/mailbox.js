@@ -81,11 +81,37 @@
         return preset ? `"${preset.fontFamily}", var(--font-b)` : '';
     }
 
+    /* 字体库「用户字体」= 我写字用的字迹（npm 全局函数 getPresetFontFamily 解析预设名） */
+    function userFontFamily() {
+        try {
+            if (typeof db !== 'undefined' && db.userFont && typeof getPresetFontFamily === 'function') {
+                return getPresetFontFamily(db.userFont) || '';
+            }
+        } catch (e) { /* 忽略 */ }
+        return '';
+    }
+
+    /* 写信/回信编辑框：寄件人是「我」时用用户字体 */
+    function applyComposeFont() {
+        const input = $('mb-letter-content');
+        const fromSel = $('mb-letter-from');
+        if (!input) return;
+        const f = fromSel && fromSel.value === 'self' ? userFontFamily() : '';
+        if (f) input.style.fontFamily = f;
+        else input.style.removeProperty('font-family');
+    }
+
     function applyLetterFont(letter) {
         const root = screenEl();
         if (!root) return;
-        const value = letter && letter.from !== 'self' ? (preferences.roleFonts || {})[String(letter.fromRoleId)] : '';
-        const family = fontFamilyFor(value);
+        let family = '';
+        if (letter && letter.from === 'self') {
+            // 我写的信：用「用户字体」
+            family = userFontFamily();
+        } else {
+            const value = letter ? (preferences.roleFonts || {})[String(letter.fromRoleId)] : '';
+            family = fontFamilyFor(value);
+        }
         if (family) root.style.setProperty('--font-letter-role', family);
         else root.style.removeProperty('--font-letter-role');
     }
@@ -1191,6 +1217,7 @@
             const alt = view.roles.find((r) => r.id !== fromSel.value);
             toSel.value = fromSel.value === 'self' ? (alt ? alt.id : 'self') : 'self';
         }
+        applyComposeFont();
 
         $('mb-write-title').textContent = letter ? 'Edit Letter' : 'Write a Letter';
         $('mb-btn-del').hidden = !letter;
@@ -1450,7 +1477,11 @@
 
     function openReply(letter) {
         replyTarget = letter;
-        $('mb-reply-content').value = '';
+        const replyInput = $('mb-reply-content');
+        replyInput.value = '';
+        const replyFont = userFontFamily();
+        if (replyFont) replyInput.style.fontFamily = replyFont;
+        else replyInput.style.removeProperty('font-family');
         $('mb-reply-modal').classList.add('open');
     }
 
@@ -2661,6 +2692,7 @@
                 const alt = view.roles.find((r) => r.id !== from.value);
                 to.value = from.value === 'self' ? (alt ? alt.id : 'self') : 'self';
             }
+            applyComposeFont();
             syncAiRow();
         });
         $('mb-letter-to').addEventListener('change', syncAiRow);

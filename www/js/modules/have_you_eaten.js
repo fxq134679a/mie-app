@@ -35,7 +35,7 @@
     border-radius: 999px; background: color-mix(in srgb, var(--card, #fff) 78%, transparent);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 2px 10px rgba(0,0,0,.10);
-    font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink, #2c2620);
+    font-family: inherit; font-size: calc(12.5px * var(--app-font-scale, 1)); font-weight: 600; color: var(--ink, #2c2620);
     cursor: pointer; pointer-events: auto;
 }
 #hye-char-switch.on { display: inline-flex; }
@@ -43,7 +43,7 @@
     flex: none; width: 22px; height: 22px; border-radius: 50%;
     background-size: cover; background-position: center; background-color: var(--maple, #c96f4a);
     display: flex; align-items: center; justify-content: center;
-    font-size: 10px; font-weight: 700; color: #fff;
+    font-size: calc(10px * var(--app-font-scale, 1)); font-weight: 700; color: #fff;
 }
 #hye-char-switch .hye-nm2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -80,11 +80,11 @@
     flex: none; width: 40px; height: 40px; border-radius: 50%;
     background-size: cover; background-position: center;
     display: flex; align-items: center; justify-content: center;
-    font-size: 15px; font-weight: 600; color: #fff;
+    font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; color: #fff;
 }
-#hye-char-list .hye-nm { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#hye-char-list .hye-cur { font-size: 11.5px; color: var(--maple, #c96f4a); flex: none; }
-#hye-char-empty { padding: 18px 8px 22px; font-size: 13.5px; color: var(--sub, #9a938a); text-align: center; line-height: 1.7; }
+#hye-char-list .hye-nm { flex: 1; min-width: 0; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hye-char-list .hye-cur { font-size: calc(11.5px * var(--app-font-scale, 1)); color: var(--maple, #c96f4a); flex: none; }
+#hye-char-empty { padding: 18px 8px 22px; font-size: calc(13.5px * var(--app-font-scale, 1)); color: var(--sub, #9a938a); text-align: center; line-height: 1.7; }
 
 /* 装载失败 / 空态的全屏兜底：不再让页面无声地空着 */
 #hye-fallback {
@@ -100,12 +100,12 @@
     box-shadow: 0 4px 14px rgba(43,39,36,.07), 0 14px 34px -14px rgba(43,39,36,.20);
     max-width: 78vw;
 }
-#hye-fallback .hye-fb-emoji { font-size: 34px; line-height: 1; }
-#hye-fallback p { margin: 0; font-size: 14px; line-height: 1.8; color: var(--sub, #6e665f); }
+#hye-fallback .hye-fb-emoji { font-size: calc(34px * var(--app-font-scale, 1)); line-height: 1; }
+#hye-fallback p { margin: 0; font-size: calc(14px * var(--app-font-scale, 1)); line-height: 1.8; color: var(--sub, #6e665f); }
 #hye-fallback button {
     border: 0; border-radius: 999px; padding: 9px 26px; cursor: pointer;
     background: var(--maple, #a84b33); color: var(--on-maple, #fff);
-    font-family: inherit; font-size: 14px; font-weight: 600;
+    font-family: inherit; font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 600;
     box-shadow: 0 3px 10px -2px rgba(168,75,51,.45);
 }
 #hye-fallback button:active { transform: scale(.95); }`;

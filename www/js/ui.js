@@ -353,7 +353,7 @@ function igRenderNotifications() {
     }
     const items = igGetNotifications();
     if (!items.length) {
-        list.innerHTML = '<div style="text-align:center;color:#b0b0b8;font-size:13px;padding:60px 20px;">暂无通知</div>';
+        list.innerHTML = '<div style="text-align:center;color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));padding:60px 20px;">暂无通知</div>';
         return;
     }
     const groupNames = ['精选动态', '过去 7 天', '过去 30 天', '更早'];
@@ -773,7 +773,7 @@ function igRenderGallery() {
         ${photos.map(p => `
             <div class="ig-photo-cell ${igSelectedPhoto === p.img ? 'selected' : ''}" data-photo="${p.img}" style="aspect-ratio:1;overflow:hidden;cursor:pointer;position:relative;">
                 <img src="${p.img}" style="width:100%;height:100%;object-fit:cover;display:block;">
-                ${igSelectedPhoto === p.img ? '<div style="position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;background:#3897f0;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;">✓</div>' : ''}
+                ${igSelectedPhoto === p.img ? '<div style="position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;background:#3897f0;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:calc(11px * var(--app-font-scale, 1));color:#fff;">✓</div>' : ''}
             </div>`).join('')}
     `;
     document.getElementById('ig-newpost-camera')?.addEventListener('click', () => {
@@ -828,8 +828,8 @@ function igOpenDescEditor() {
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;';
     overlay.innerHTML = `
         <div style="width:360px;max-width:88%;background:#fff;padding:18px;border-radius:16px;">
-            <h3 style="margin:0 0 10px 0;font-size:15px;color:#1a1a1a;">图片描述</h3>
-            <textarea id="ig-desc-input" placeholder="写点描述..." style="width:100%;height:90px;resize:none;border:1px solid #d3e3f8;border-radius:12px;padding:10px;font-size:14px;box-sizing:border-box;outline:none;">${item ? (item.desc || '') : ''}</textarea>
+            <h3 style="margin:0 0 10px 0;font-size:calc(15px * var(--app-font-scale, 1));color:#1a1a1a;">图片描述</h3>
+            <textarea id="ig-desc-input" placeholder="写点描述..." style="width:100%;height:90px;resize:none;border:1px solid #d3e3f8;border-radius:12px;padding:10px;font-size:calc(14px * var(--app-font-scale, 1));box-sizing:border-box;outline:none;">${item ? (item.desc || '') : ''}</textarea>
             <div style="display:flex;gap:10px;margin-top:12px;justify-content:flex-end;">
                 <button id="ig-desc-cancel" style="padding:8px 18px;border-radius:12px;border:1px solid #d3e3f8;background:#fff;color:#1a1a1a;cursor:pointer;">取消</button>
                 <button id="ig-desc-save" style="padding:8px 22px;border-radius:12px;border:none;background:linear-gradient(135deg,#d0e0fd,#b8d0f8);color:#1a1a1a;font-weight:600;cursor:pointer;">保存</button>
@@ -853,7 +853,7 @@ function igRenderProfileGrid() {
     const grid = document.getElementById('ig-profile-grid');
     const posts = igGetPosts();
     grid.innerHTML = posts.length === 0
-        ? '<div style="grid-column:1/-1;text-align:center;color:#999;font-size:13px;padding:40px 20px;">还没有帖子</div>'
+        ? '<div style="grid-column:1/-1;text-align:center;color:#999;font-size:calc(13px * var(--app-font-scale, 1));padding:40px 20px;">还没有帖子</div>'
         : posts.map(post => `<div class="ig-profile-cell" data-pid="${post.id}" style="cursor:pointer;"><img src="${post.img}" alt="帖子"></div>`).join('');
     // 点击帖子 → 帖子详情页
     grid.querySelectorAll('.ig-profile-cell').forEach(cell => {
@@ -872,9 +872,9 @@ function igOpenPostDetail(postId) {
         <div style="display:flex;gap:10px;padding:${isReply ? '6px' : '10px'} 14px;${isReply ? 'margin-left:42px;' : ''}">
             <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:${isReply ? 26 : 34}px;height:${isReply ? 26 : 34}px;border-radius:50%;object-fit:cover;flex:none;background:#f0f0f0;">
             <div style="flex:1;min-width:0;">
-                <div style="font-size:12.5px;font-weight:600;color:#1a1a1a;">${igEscapeHtml(c.name)}</div>
-                <div style="font-size:13.5px;color:#262626;margin-top:2px;word-break:break-word;line-height:1.45;">${isReply && c.pname ? `<span style="color:#385185;font-weight:500;">@${igEscapeHtml(c.pname)}</span> ` : ''}${igEscapeHtml(c.text)}</div>
-                <div style="font-size:10.5px;color:#999;margin-top:3px;">${igFormatTime(c.timestamp || Date.now())}</div>
+                <div style="font-size:calc(12.5px * var(--app-font-scale, 1));font-weight:600;color:#1a1a1a;">${igEscapeHtml(c.name)}</div>
+                <div style="font-size:calc(13.5px * var(--app-font-scale, 1));color:#262626;margin-top:2px;word-break:break-word;line-height:1.45;">${isReply && c.pname ? `<span style="color:#385185;font-weight:500;">@${igEscapeHtml(c.pname)}</span> ` : ''}${igEscapeHtml(c.text)}</div>
+                <div style="font-size:calc(10.5px * var(--app-font-scale, 1));color:#999;margin-top:3px;">${igFormatTime(c.timestamp || Date.now())}</div>
             </div>
         </div>`;
     const cmtsHtml = post.comments.map(c => rowHtml(c) + (c.replies?.length ? c.replies.map(r => rowHtml({ ...r, pname: c.name }, true)).join('') : '')).join('');
@@ -882,14 +882,14 @@ function igOpenPostDetail(postId) {
         <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;">
             <img src="${info.avatar || IG_DEFAULT_AVATAR}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;background:#f0f0f0;">
             <div style="flex:1;min-width:0;">
-                <div style="font-size:13.5px;font-weight:600;color:#1a1a1a;">${igEscapeHtml(info.handle)}</div>
-                <div style="font-size:11px;color:#999;margin-top:1px;">${igFormatTime(post.timestamp || Date.now())}</div>
+                <div style="font-size:calc(13.5px * var(--app-font-scale, 1));font-weight:600;color:#1a1a1a;">${igEscapeHtml(info.handle)}</div>
+                <div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;margin-top:1px;">${igFormatTime(post.timestamp || Date.now())}</div>
             </div>
         </div>
         <img src="${post.img}" style="width:100%;display:block;background:#000;" alt="帖子图片">
-        <div style="padding:12px 14px 4px;font-size:13.5px;color:#1a1a1a;line-height:1.5;">${post.desc ? `<span style="font-weight:600;margin-right:6px;">${igEscapeHtml(info.handle)}</span>${igEscapeHtml(post.desc)}` : '<span style="color:#999;">（无文案）</span>'}</div>
-        <div style="padding:12px 14px;border-bottom:1px solid #f0f0f0;margin-top:6px;font-size:12.5px;color:#666;">评论 ${total}</div>
-        <div>${cmtsHtml || '<div style="text-align:center;color:#999;font-size:13px;padding:30px 20px;">还没有评论</div>'}</div>`;
+        <div style="padding:12px 14px 4px;font-size:calc(13.5px * var(--app-font-scale, 1));color:#1a1a1a;line-height:1.5;">${post.desc ? `<span style="font-weight:600;margin-right:6px;">${igEscapeHtml(info.handle)}</span>${igEscapeHtml(post.desc)}` : '<span style="color:#999;">（无文案）</span>'}</div>
+        <div style="padding:12px 14px;border-bottom:1px solid #f0f0f0;margin-top:6px;font-size:calc(12.5px * var(--app-font-scale, 1));color:#666;">评论 ${total}</div>
+        <div>${cmtsHtml || '<div style="text-align:center;color:#999;font-size:calc(13px * var(--app-font-scale, 1));padding:30px 20px;">还没有评论</div>'}</div>`;
     window.__isBackNavigation = true;
     switchScreen('ig-post-detail-screen');
     window.__isBackNavigation = false;
@@ -917,9 +917,9 @@ function renderInstagramProfile() {
             tab.classList.add('active');
             const grid = document.getElementById('ig-profile-grid');
             if (tab.dataset.igTab === 'videos') {
-                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#999;font-size:13px;padding:40px 20px;">还没有视频</div>';
+                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#999;font-size:calc(13px * var(--app-font-scale, 1));padding:40px 20px;">还没有视频</div>';
             } else if (tab.dataset.igTab === 'tagged') {
-                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#999;font-size:13px;padding:40px 20px;">还没有被标记的照片</div>';
+                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#999;font-size:calc(13px * var(--app-font-scale, 1));padding:40px 20px;">还没有被标记的照片</div>';
             } else {
                 igRenderProfileGrid();
             }
@@ -1082,7 +1082,7 @@ function igRenderAutoPostList() {
     const settings = igGetPostSettings();
     const chars = db.characters || [];
     if (!chars.length) {
-        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:13px;text-align:center;padding:12px 0;">暂无角色</div>';
+        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));text-align:center;padding:12px 0;">暂无角色</div>';
         return;
     }
     wrap.innerHTML = chars.map(c => {
@@ -1091,7 +1091,7 @@ function igRenderAutoPostList() {
         return `<div class="ig-ap-row" data-cid="${c.id}" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(142,142,142,0.1);cursor:pointer;">
             <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;">
             <div style="flex:1;min-width:0;">
-                <div style="font-size:14px;font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
+                <div style="font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
             </div>
             <label class="ig-switch" style="transform:scale(0.92);" onclick="event.stopPropagation();"><input type="checkbox" data-ap-toggle="${c.id}" ${on ? 'checked' : ''}><span class="track"></span></label>
         </div>`;
@@ -1121,7 +1121,7 @@ function igRenderAutoStoryList() {
     const settings = igGetPostSettings();
     const chars = db.characters || [];
     if (!chars.length) {
-        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:13px;text-align:center;padding:12px 0;">暂无角色</div>';
+        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));text-align:center;padding:12px 0;">暂无角色</div>';
         return;
     }
     wrap.innerHTML = chars.map(c => {
@@ -1129,7 +1129,7 @@ function igRenderAutoStoryList() {
         return `<div class="ig-ap-row" data-cid="${c.id}" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(142,142,142,0.1);cursor:pointer;">
             <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;">
             <div style="flex:1;min-width:0;">
-                <div style="font-size:14px;font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
+                <div style="font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
             </div>
             <label class="ig-switch" style="transform:scale(0.92);" onclick="event.stopPropagation();"><input type="checkbox" data-as-toggle="${c.id}" ${on ? 'checked' : ''}><span class="track"></span></label>
         </div>`;
@@ -1201,7 +1201,7 @@ function igRenderAutoReplyList() {
     const settings = igGetPostSettings();
     const chars = db.characters || [];
     if (!chars.length) {
-        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:13px;text-align:center;padding:12px 0;">暂无角色</div>';
+        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));text-align:center;padding:12px 0;">暂无角色</div>';
         return;
     }
     wrap.innerHTML = chars.map(c => {
@@ -1209,7 +1209,7 @@ function igRenderAutoReplyList() {
         return `<div class="ig-ap-row" data-cid="${c.id}" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(142,142,142,0.1);cursor:pointer;">
             <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;">
             <div style="flex:1;min-width:0;">
-                <div style="font-size:14px;font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
+                <div style="font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
             </div>
             <label class="ig-switch" style="transform:scale(0.92);" onclick="event.stopPropagation();"><input type="checkbox" data-ar-toggle="${c.id}" ${on ? 'checked' : ''}><span class="track"></span></label>
         </div>`;
@@ -1280,7 +1280,7 @@ function igRenderImgGenList() {
     const settings = igGetPostSettings();
     const chars = db.characters || [];
     if (!chars.length) {
-        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:13px;text-align:center;padding:12px 0;">暂无角色</div>';
+        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));text-align:center;padding:12px 0;">暂无角色</div>';
         return;
     }
     wrap.innerHTML = chars.map(c => {
@@ -1288,7 +1288,7 @@ function igRenderImgGenList() {
         return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(142,142,142,0.1);">
             <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;">
             <div style="flex:1;min-width:0;">
-                <div style="font-size:14px;font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
+                <div style="font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
             </div>
             <label class="ig-switch" style="transform:scale(0.92);"><input type="checkbox" data-imggen-toggle="${c.id}" ${on ? 'checked' : ''}><span class="track"></span></label>
         </div>`;
@@ -1309,7 +1309,7 @@ function igRenderStoryImgGenList() {
     const settings = igGetPostSettings();
     const chars = db.characters || [];
     if (!chars.length) {
-        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:13px;text-align:center;padding:12px 0;">暂无角色</div>';
+        wrap.innerHTML = '<div style="color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));text-align:center;padding:12px 0;">暂无角色</div>';
         return;
     }
     wrap.innerHTML = chars.map(c => {
@@ -1317,7 +1317,7 @@ function igRenderStoryImgGenList() {
         return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(142,142,142,0.1);">
             <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;">
             <div style="flex:1;min-width:0;">
-                <div style="font-size:14px;font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
+                <div style="font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
             </div>
             <label class="ig-switch" style="transform:scale(0.92);"><input type="checkbox" data-storyimggen-toggle="${c.id}" ${on ? 'checked' : ''}><span class="track"></span></label>
         </div>`;
@@ -1685,21 +1685,21 @@ function igBindHeartBoost() {
         const selected = new Set();
         ov.innerHTML = `
             <div style="width:300px;max-width:86vw;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,0.18);">
-                <div style="padding:16px 16px 4px;text-align:center;font-size:15px;font-weight:600;color:#1a1a1a;">选择催更的角色</div>
-                <div style="text-align:center;font-size:11.5px;color:#a8a8b0;padding-bottom:10px;">可多选，选中后一起生成发布</div>
+                <div style="padding:16px 16px 4px;text-align:center;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#1a1a1a;">选择催更的角色</div>
+                <div style="text-align:center;font-size:calc(11.5px * var(--app-font-scale, 1));color:#a8a8b0;padding-bottom:10px;">可多选，选中后一起生成发布</div>
                 <div style="max-height:320px;overflow-y:auto;padding:0 10px 10px;">
                     ${chars.map(c => `
                         <div data-boost-cid="${c.id}" style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;cursor:pointer;transition:background .15s;">
                             <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;">
-                            <div style="flex:1;min-width:0;font-size:14px;font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
+                            <div style="flex:1;min-width:0;font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
                             <span data-boost-check style="width:23px;height:23px;border-radius:50%;border:1.5px solid #d6d6dc;display:flex;align-items:center;justify-content:center;flex:none;transition:all .15s;">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="opacity:0;"><polyline points="20 6 9 17 4 12"/></svg>
                             </span>
                         </div>`).join('')}
                 </div>
                 <div style="border-top:1px solid #f0f0f0;padding:10px;display:flex;gap:10px;">
-                    <div id="ig-heart-pick-cancel" style="flex:1;text-align:center;font-size:14px;color:#555;cursor:pointer;padding:10px;border-radius:12px;background:#f4f4f6;">取消</div>
-                    <div id="ig-heart-pick-go" style="flex:1.5;text-align:center;font-size:14px;color:#fff;font-weight:600;cursor:pointer;padding:10px;border-radius:12px;background:#e1306c;opacity:.45;transition:opacity .15s;">立即催更</div>
+                    <div id="ig-heart-pick-cancel" style="flex:1;text-align:center;font-size:calc(14px * var(--app-font-scale, 1));color:#555;cursor:pointer;padding:10px;border-radius:12px;background:#f4f4f6;">取消</div>
+                    <div id="ig-heart-pick-go" style="flex:1.5;text-align:center;font-size:calc(14px * var(--app-font-scale, 1));color:#fff;font-weight:600;cursor:pointer;padding:10px;border-radius:12px;background:#e1306c;opacity:.45;transition:opacity .15s;">立即催更</div>
                 </div>
             </div>`;
         document.getElementById('instagram-screen').appendChild(ov);
@@ -2099,7 +2099,7 @@ function renderFollowingList() {
     if (!list) return;
     const chars = db.characters || [];
     if (chars.length === 0) {
-        list.innerHTML = '<div style="text-align:center;color:#8e8e8e;font-size:13px;padding:60px 20px;">还没有创建角色</div>';
+        list.innerHTML = '<div style="text-align:center;color:#8e8e8e;font-size:calc(13px * var(--app-font-scale, 1));padding:60px 20px;">还没有创建角色</div>';
         return;
     }
     list.innerHTML = chars.map(c => {
@@ -2161,7 +2161,7 @@ function openIgCharProfile(charId) {
             <div class="ig-char-tab"><svg viewBox="0 0 24 24" style="width:22px;height:22px;" fill="none" stroke="#1a1a1a" stroke-width="1.8"><path d="M4 9v10h16V9M2 9h20l-2-5H4z"/><path d="M9 13h6"/></svg></div>
             <div class="ig-char-tab"><svg viewBox="0 0 24 24" style="width:22px;height:22px;" fill="none" stroke="#1a1a1a" stroke-width="1.8"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.5 3.5-5.5 7-5.5s6.2 2 7 5.5"/></svg></div>
         </div>
-        <div class="ig-char-grid"><div style="grid-column:1/-1;text-align:center;color:#8e8e8e;font-size:13px;padding:50px 20px;">暂无帖子</div></div>`;
+        <div class="ig-char-grid"><div style="grid-column:1/-1;text-align:center;color:#8e8e8e;font-size:calc(13px * var(--app-font-scale, 1));padding:50px 20px;">暂无帖子</div></div>`;
     document.getElementById('ig-char-follow-btn')?.addEventListener('click', () => {
         igToggleCharFollow(c.id);
         openIgCharProfile(c.id);
@@ -2330,7 +2330,7 @@ function renderInstagramPosts() {
         ...charPostList
     ].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     if (allPosts.length === 0) {
-        feed.innerHTML = '<div style="text-align:center;color:#999;font-size:13px;padding:40px 20px;">还没有帖子</div>';
+        feed.innerHTML = '<div style="text-align:center;color:#999;font-size:calc(13px * var(--app-font-scale, 1));padding:40px 20px;">还没有帖子</div>';
         return;
     }
     feed.innerHTML = allPosts.map(post => `
@@ -2449,14 +2449,14 @@ function igOpenComments(postId) {
         <div class="ig-cmt-sheet" style="width:100%;height:62vh;background:#fff;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden;transform:translateY(100%);transition:transform .3s cubic-bezier(.32,.72,.32,1);box-sizing:border-box;">
             <div style="flex:none;padding:8px 14px 10px;position:relative;">
                 <div style="width:36px;height:4px;border-radius:2px;background:#e4e4e8;margin:0 auto;"></div>
-                <div style="text-align:center;font-size:14px;font-weight:600;color:#1a1a1a;margin-top:8px;">评论</div>
-                <button class="ig-cmt-close" style="position:absolute;right:14px;top:24px;background:none;border:none;font-size:15px;color:#8e8e8e;cursor:pointer;">✕</button>
+                <div style="text-align:center;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;color:#1a1a1a;margin-top:8px;">评论</div>
+                <button class="ig-cmt-close" style="position:absolute;right:14px;top:24px;background:none;border:none;font-size:calc(15px * var(--app-font-scale, 1));color:#8e8e8e;cursor:pointer;">✕</button>
             </div>
             <div class="ig-cmt-list" style="flex:1;overflow-y:auto;padding:2px 16px 10px;-webkit-overflow-scrolling:touch;"></div>
             <div class="ig-cmt-inputbar" style="flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #f0f0f0;background:#fff;">
                 <img class="ig-cmt-my-avatar" src="${my.avatar || IG_DEFAULT_AVATAR}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;">
-                <input class="ig-cmt-input" type="text" placeholder="添加评论…" style="flex:1;min-width:0;padding:10px 14px;border:none;background:#f2f3f5;border-radius:20px;font-size:14px;outline:none;color:#1a1a1a;">
-                <button class="ig-cmt-send" style="flex:none;border:none;background:none;color:#e1306c;font-size:14px;font-weight:600;cursor:pointer;display:none;">发布</button>
+                <input class="ig-cmt-input" type="text" placeholder="添加评论…" style="flex:1;min-width:0;padding:10px 14px;border:none;background:#f2f3f5;border-radius:20px;font-size:calc(14px * var(--app-font-scale, 1));outline:none;color:#1a1a1a;">
+                <button class="ig-cmt-send" style="flex:none;border:none;background:none;color:#e1306c;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;cursor:pointer;display:none;">发布</button>
             </div>
         </div>`;
     document.getElementById('instagram-screen').appendChild(overlay);
@@ -2480,16 +2480,16 @@ function igOpenComments(postId) {
 
     const heartHtml = (c) => `<span class="ig-cmt-like" data-cid="${c.id}" data-rid="${c.rid || ''}" style="flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;cursor:pointer;min-width:18px;">
             <span style="display:block;transform:scale(${c.liked ? '1.15' : '1'});">${IG_COMMENT_HEART_SVG.replace('fill="none" stroke="#1a1a1a"', `fill="${c.liked ? '#ff3040' : 'none'}" stroke="${c.liked ? '#ff3040' : '#1a1a1a'}"`)}</span>
-            ${c.likes > 0 ? `<span style="font-size:11px;color:#8e8e8e;">${igFmtNum(c.likes)}</span>` : ''}
+            ${c.likes > 0 ? `<span style="font-size:calc(11px * var(--app-font-scale, 1));color:#8e8e8e;">${igFmtNum(c.likes)}</span>` : ''}
         </span>`;
 
     const rowHtml = (c, isReply) => `
         <div data-ig-row data-who="${c.who || 'user'}" data-del-cid="${c.id}" data-del-rid="${c.rid || ''}" style="display:flex;gap:10px;padding:10px 0;${isReply ? 'margin-left:42px;padding:6px 0;' : ''}">
             <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:${isReply ? 24 : 34}px;height:${isReply ? 24 : 34}px;border-radius:50%;object-fit:cover;flex:none;">
             <div style="flex:1;min-width:0;">
-                <div style="font-size:13px;font-weight:600;color:#1a1a1a;">${igEscapeHtml(c.name)}</div>
-                <div style="font-size:14px;color:#1a1a1a;line-height:1.45;word-break:break-word;">${isReply && c.pname ? `<span style="color:#385185;font-weight:500;">@${igEscapeHtml(c.pname)}</span> ` : ''}${igEscapeHtml(c.text)}</div>
-                <div style="display:flex;align-items:center;gap:14px;margin-top:3px;font-size:12px;color:#a0a0a8;">
+                <div style="font-size:calc(13px * var(--app-font-scale, 1));font-weight:600;color:#1a1a1a;">${igEscapeHtml(c.name)}</div>
+                <div style="font-size:calc(14px * var(--app-font-scale, 1));color:#1a1a1a;line-height:1.45;word-break:break-word;">${isReply && c.pname ? `<span style="color:#385185;font-weight:500;">@${igEscapeHtml(c.pname)}</span> ` : ''}${igEscapeHtml(c.text)}</div>
+                <div style="display:flex;align-items:center;gap:14px;margin-top:3px;font-size:calc(12px * var(--app-font-scale, 1));color:#a0a0a8;">
                     <span>${igFormatTime(c.timestamp)}</span>
                     ${!isReply ? '<span class="ig-cmt-reply" data-cid="' + c.id + '" style="cursor:pointer;font-weight:500;">回复</span>' : ''}
                 </div>
@@ -2499,7 +2499,7 @@ function igOpenComments(postId) {
 
     const renderList = () => {
         if (!post.comments.length) {
-            listEl.innerHTML = '<div style="text-align:center;color:#b0b0b8;font-size:13px;padding:56px 20px;">暂无评论，快来抢沙发～</div>';
+            listEl.innerHTML = '<div style="text-align:center;color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));padding:56px 20px;">暂无评论，快来抢沙发～</div>';
             return;
         }
         listEl.innerHTML = post.comments.map(c =>
@@ -2640,7 +2640,7 @@ async function igMaybeGenerateStrangers(post, listEl, rerender, save) {
     let loadingEl = null;
     if (listEl) {
         loadingEl = document.createElement('div');
-        loadingEl.style.cssText = 'text-align:center;color:#b0b0b8;font-size:12.5px;padding:14px 0;';
+        loadingEl.style.cssText = 'text-align:center;color:#b0b0b8;font-size:calc(12.5px * var(--app-font-scale, 1));padding:14px 0;';
         loadingEl.textContent = '路人评论生成中…';
         listEl.prepend(loadingEl);
     }
@@ -2755,7 +2755,7 @@ async function igGenerateCharPostComments(charId, post, listEl) {
     const loadingEl = (() => {
         if (!listEl) return null;
         const el = document.createElement('div');
-        el.style.cssText = 'text-align:center;color:#b0b0b8;font-size:12.5px;padding:14px 0;';
+        el.style.cssText = 'text-align:center;color:#b0b0b8;font-size:calc(12.5px * var(--app-font-scale, 1));padding:14px 0;';
         el.textContent = '评论区生成中…';
         listEl.prepend(el);
         return el;
@@ -2872,7 +2872,7 @@ ${threadText ? `【这条评论下已有的对话】\n${threadText}` : ''}
     // 生成中提示（列表底部）
     const loadingEl = document.createElement('div');
     if (listEl) {
-        loadingEl.style.cssText = 'text-align:center;color:#b0b0b8;font-size:12.5px;padding:12px 0;';
+        loadingEl.style.cssText = 'text-align:center;color:#b0b0b8;font-size:calc(12.5px * var(--app-font-scale, 1));padding:12px 0;';
         loadingEl.textContent = '正在回复…';
         listEl.appendChild(loadingEl);
         listEl.scrollTop = listEl.scrollHeight;
@@ -3008,7 +3008,7 @@ ${dialog || '（还没有对话，我刚刚评论了）'}
 
     const loadingEl = document.createElement('div');
     if (listEl) {
-        loadingEl.style.cssText = 'text-align:center;color:#b0b0b8;font-size:12.5px;padding:12px 0;';
+        loadingEl.style.cssText = 'text-align:center;color:#b0b0b8;font-size:calc(12.5px * var(--app-font-scale, 1));padding:12px 0;';
         loadingEl.textContent = `${myName} 正在回复…`;
         listEl.appendChild(loadingEl);
         listEl.scrollTop = listEl.scrollHeight;
@@ -3166,7 +3166,7 @@ async function igMaybeGenerateCharComments(post, listEl, rerender, save) {
     let loadingEl = null;
     if (listEl) {
         loadingEl = document.createElement('div');
-        loadingEl.style.cssText = 'text-align:center;color:#b0b0b8;font-size:12.5px;padding:14px 0;';
+        loadingEl.style.cssText = 'text-align:center;color:#b0b0b8;font-size:calc(12.5px * var(--app-font-scale, 1));padding:14px 0;';
         loadingEl.textContent = '角色评论生成中…';
         listEl.prepend(loadingEl);
     }
@@ -3546,6 +3546,12 @@ const switchScreen = (targetId) => {
         }
     }
 
+    // 切页时整页会重排，正在播放的点击特效（爱心/花瓣等）合成层被丢弃后会卡在按钮上不消失，
+    // 这里在切换前一次性收干净
+    if (window.ClickEffect && typeof window.ClickEffect.clear === 'function') {
+        try { window.ClickEffect.clear(); } catch (e) { /* 忽略 */ }
+    }
+
     const prevScreen = document.querySelector('.screen.active');
     // 记录导航历史：进入新 screen 前把当前 screen 压栈（返回导航时不重复记录；回到主屏幕则清空）
     if (!window.__isBackNavigation) {
@@ -3744,6 +3750,7 @@ window.goBackScreen = goBackScreen;
         if (active.id === 'chat-list-screen') return false; // 聊天列表页（底部tab第二页）固定，不触发返回手势
         if (active.id === 'ig-following-screen') return false; // Instagram 关注列表固定，不触发右滑返回
         if (active.id === 'chat-room-screen') return false; // 聊天页面不触发
+        if (active.id === 'pet-screen') return false; // 摸页面固定：拖照片/圆点、左右滑动都不当返回手势
         if (active.id === 'x-social-screen') return false; // X社交页面不触发
         if (active.id === 'world-book-screen') return false; // 世界书页面不触发
         if (active.id === 'reader-bookshelf-screen') return false; // 阅读器书架页面不触发
@@ -4238,7 +4245,7 @@ function ctxIconFor(label) {
     }
     // 没映射到的：取 label 里的第一个 emoji 当图标，没有就用圆点
     const em = label.match(/(\p{Extended_Pictographic})/u);
-    return em ? `<span style="font-size:19px;line-height:1">${em[1]}</span>`
+    return em ? `<span style="font-size:calc(19px * var(--app-font-scale, 1));line-height:1">${em[1]}</span>`
               : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/></svg>`;
 }
 
@@ -4420,7 +4427,7 @@ function updateBubbleCssPreview(previewContainer, css, useDefault, theme) {
             .message-bubble-row{display:flex;width:100%;}
             .message-bubble-row.sent-row{justify-content:flex-end;}
             .message-bubble-row.received-row{justify-content:flex-start;}
-            .message-bubble{max-width:70%;padding:8px 12px;border-radius:18px;word-wrap:break-word;line-height:1.4;font-size:15px;background:transparent;color:inherit;}
+            .message-bubble{max-width:70%;padding:8px 12px;border-radius:18px;word-wrap:break-word;line-height:1.4;font-size:calc(15px * var(--app-font-scale, 1));background:transparent;color:inherit;}
         </style><style>${safeCss}</style><style>
             /* 用户 CSS 之后兜底：预览里除气泡外的一切保持外层预览容器的原底色，不做任何背景替换 */
             html,body,#chat-room-screen{background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;}
@@ -4579,6 +4586,7 @@ function setupHomeScreen() {
         'app-customize': `<div class="grid-item-1x1" data-id="app-customize"><a href="#" class="app-icon" data-target="customize-screen"><img src="${getIcon('customize-screen')}" alt="Customize" class="icon-img"><span class="app-name">${defaultIcons['customize-screen'].name}</span></a></div>`,
         'app-tutorial': `<div class="grid-item-1x1" data-id="app-tutorial"><a href="#" class="app-icon" data-target="mailbox-screen"><img src="${getIcon('mailbox-screen')}" alt="信箱" class="icon-img"><span class="app-name">${defaultIcons['mailbox-screen'].name}</span></a></div>`,
         'app-console': `<div class="grid-item-1x1" data-id="app-console"><a href="#" class="app-icon" data-target="console-screen"><img src="${getIcon('console-screen')}" alt="Console" class="icon-img"><span class="app-name">${defaultIcons['console-screen'].name}</span></a></div>`,
+        'app-games': `<div class="grid-item-1x1" data-id="app-games"><a href="#" class="app-icon" data-target="game-lobby-screen"><img src="${getIcon('game-lobby-screen')}" alt="Steam" class="icon-img"><span class="app-name">${defaultIcons['game-lobby-screen'].name}</span></a></div>`,
         'app-widget-market': `<div class="grid-item-1x1" data-id="app-widget-market"><a href="#" class="app-icon" data-target="widget-market-screen"><img src="${getIcon('widget-market-screen')}" alt="小组件" class="icon-img"><span class="app-name">小组件</span></a></div>`,
         'app-reader': `<div class="grid-item-1x1" data-id="app-reader"><a href="#" class="app-icon" data-target="reader-bookshelf-screen"><img src="${getIcon('reader-bookshelf-screen')}" alt="阅读器" class="icon-img"><span class="app-name">${defaultIcons['reader-bookshelf-screen'].name}</span></a></div>`,
         'app-vocab': `<div class="grid-item-1x1" data-id="app-vocab"><a href="#" class="app-icon" data-target="vocab-book-screen"><img src="${getIcon('vocab-book-screen')}" alt="单词本" class="icon-img"><span class="app-name">${defaultIcons['vocab-book-screen'].name}</span></a></div>`,
@@ -4637,7 +4645,7 @@ function setupHomeScreen() {
                     <div class="${sizeClass}" data-id="${instance.id}">
                         <div class="custom-widget-container" style="width:100%; height:100%; position:relative;">
                             ${html}
-                            <button class="delete-widget-btn" data-id="${instance.id}" style="display:none; position:absolute; top:-5px; right:-5px; background:#ff3b30; color:white; border:none; border-radius:50%; width:24px; height:24px; cursor:pointer; z-index:10; align-items:center; justify-content:center; font-size:14px;">×</button>
+                            <button class="delete-widget-btn" data-id="${instance.id}" style="display:none; position:absolute; top:-5px; right:-5px; background:#ff3b30; color:white; border:none; border-radius:50%; width:24px; height:24px; cursor:pointer; z-index:10; align-items:center; justify-content:center; font-size:calc(14px * var(--app-font-scale, 1));">×</button>
                         </div>
                     </div>`;
             }
@@ -5453,16 +5461,16 @@ function openHomeMoveMenu() {
     modal.id = 'home-move-menu-modal';
     modal.innerHTML = `
         <div class="modal-window" style="width: 300px; max-width: 86%; text-align: center;">
-            <div style="font-size: 16px; font-weight: 700; color: #1c1c1e; padding: 6px 0 14px;">选择要移动的内容</div>
-            <button id="home-move-apps-btn" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px; margin-bottom: 10px; border: none; border-radius: 14px; background: #f2f2f7; font-size: 15px; color: #1c1c1e; cursor: pointer;">
+            <div style="font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 700; color: #1c1c1e; padding: 6px 0 14px;">选择要移动的内容</div>
+            <button id="home-move-apps-btn" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px; margin-bottom: 10px; border: none; border-radius: 14px; background: #f2f2f7; font-size: calc(15px * var(--app-font-scale, 1)); color: #1c1c1e; cursor: pointer;">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"></rect><line x1="10" y1="19" x2="14" y2="19"></line></svg>
                 移动 APP 图标
             </button>
-            <button id="home-move-widgets-btn" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px; margin-bottom: 6px; border: none; border-radius: 14px; background: #f2f2f7; font-size: 15px; color: #1c1c1e; cursor: pointer;">
+            <button id="home-move-widgets-btn" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px; margin-bottom: 6px; border: none; border-radius: 14px; background: #f2f2f7; font-size: calc(15px * var(--app-font-scale, 1)); color: #1c1c1e; cursor: pointer;">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"></rect><rect x="13" y="3" width="8" height="8" rx="2"></rect><rect x="3" y="13" width="8" height="8" rx="2"></rect><rect x="13" y="13" width="8" height="8" rx="2"></rect></svg>
                 移动小组件
             </button>
-            <button id="home-move-cancel-btn" style="width: 100%; padding: 12px 0 4px; border: none; background: transparent; font-size: 14px; color: #999; cursor: pointer;">取消</button>
+            <button id="home-move-cancel-btn" style="width: 100%; padding: 12px 0 4px; border: none; background: transparent; font-size: calc(14px * var(--app-font-scale, 1)); color: #999; cursor: pointer;">取消</button>
         </div>`;
     homeScreen.appendChild(modal);
     requestAnimationFrame(() => modal.classList.add('visible'));
@@ -5814,10 +5822,16 @@ function applyGlobalFont(fontValue, isCustom = false) {
     }
     // 只改 --font-family 是不够的：各模块里有大量硬编码 font-family（含 nest-bookshelf 直接写 body），
     // 继承链会被它们截断。故再补一条通配规则强制套用全局字体。
-    // :where() 不贡献特异性，因此按角色/功能单独设字体的 !important 规则（气泡、日记）与内联字体（纸条手写字）仍优先。
+    // 选择器用 html body / html body *（特异性 0,0,2）而不是 :where()（特异性 0）：
+    // 这样主题 CSS、全局 CSS、状态图标 CSS 里的 * / body * 通配字体盖不掉它，
+    // 而按角色单独设字体的 class 规则（气泡、日记、纸条）特异性更高，依旧优先；
+    // 内联 font-family 的节点由 [style*="font-family"] 排除，保持不变。
+    const exclusions = ':where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp):not([style*="font-family"]))';
+    // 选「默认字体」时同样落一条强制规则：否则任意一处 font-family 都会盖掉系统字体，
+    // 出现「字体设置显示默认、全页却是别的字体」。
     const scope = fontValue
-        ? `:where(html, body, body *:not(svg):not(svg *):not(code):not(pre):not(kbd):not(samp):not([style*="font-family"])) { font-family: ${family} !important; }`
-        : '';
+        ? `html body, html body *${exclusions} { font-family: ${family} !important; }`
+        : `html body, html body *${exclusions} { font-family: ${GLOBAL_FONT_FALLBACK} !important; }`;
     styleElement.innerHTML = face + `:root { --font-family: ${family}; }` + scope;
     if (fontValue && !isCustom) { try { document.fonts && document.fonts.load(`16px 'CustomGlobalFont'`); } catch (e) { /* 忽略 */ } }
 }
@@ -5961,9 +5975,22 @@ function showPanel(type) {
         renderStickerGrid();
     }
 
-    setTimeout(() => {
-        messageArea.scrollTop = messageArea.scrollHeight;
-    }, 50);
+    // 面板展开动画（0.22s）跑完再贴底：动画中途改 scrollTop 会再多一次大列表重排，看着更卡
+    let scrolled = false;
+    const settleScroll = () => {
+        if (scrolled) return;
+        scrolled = true;
+        if (messageArea) messageArea.scrollTop = messageArea.scrollHeight;
+    };
+    if (panel.__settleH) panel.removeEventListener('transitionend', panel.__settleH);
+    panel.__settleH = function (e) {
+        if (e.target !== panel || e.propertyName !== 'height') return;
+        panel.removeEventListener('transitionend', panel.__settleH);
+        panel.__settleH = null;
+        settleScroll();
+    };
+    panel.addEventListener('transitionend', panel.__settleH);
+    setTimeout(settleScroll, 280);
 }
 
 function initKeyboardDetection() {

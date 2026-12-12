@@ -8,7 +8,7 @@
 
 /* ---------- 1. 主动发消息：r7chardgh switch ---------- */
 .feature-card .fc-r7-switch {
-  font-size: 10px; /* 原版 17px，等比缩到卡片里 */
+  font-size: calc(10px * var(--app-font-scale, 1)); /* 原版 17px，等比缩到卡片里 */
   position: relative;
   display: inline-block;
   width: 5em;
@@ -230,13 +230,13 @@
 }
 
 /* ---------- 3. 朋友圈互动：Uiverse chase2k25「抓娃娃机」开关 ----------
-   原版 font-size:10px → 240×100；按功能卡头部可用宽等比缩到 4.4px → 约 106×44。
+   原版 font-size:calc(10px * var(--app-font-scale, 1)) → 240×100；按功能卡头部可用宽等比缩到 4.4px → 约 106×44。
    动画帧名加 mie-claw- 前缀，避免与全局动画名冲突。 */
 .feature-card .fc-moments-switch {
   position: relative;
   display: inline-flex;
   flex: none;
-  font-size: 4.4px;
+  font-size: calc(4.4px * var(--app-font-scale, 1));
   width: 24em;
   height: 10em;
   cursor: pointer;
@@ -611,7 +611,7 @@
   padding: .125em;
   background-image: linear-gradient(to bottom, #d5d5d5, #e8e8e8);
   box-shadow: 0 1px 1px rgb(255 255 255 / .6);
-  font-size: 16px; /* 原 1.5em，这里按卡片尺寸定为 16px → 48×24 */
+  font-size: calc(16px * var(--app-font-scale, 1)); /* 原 1.5em，这里按卡片尺寸定为 16px → 48×24 */
   flex: none;
 }
 
@@ -747,7 +747,7 @@
   align-items: center;
   padding: 1em;
   --dur: 0.3s;
-  font-size: 3px; /* 原版 16px，12em 主体由 192px 缩到 36px */
+  font-size: calc(3px * var(--app-font-scale, 1)); /* 原版 16px，12em 主体由 192px 缩到 36px */
   flex: none;
   position: relative;
   margin: 0 1.6em;
@@ -933,7 +933,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   line-height: 1;
   transform: rotate(-180deg);
   transition: left .3s, transform .3s, scale .3s;
@@ -1650,7 +1650,7 @@
   align-items: center;
   justify-content: center;
   font-family: "Arial Black", Impact, sans-serif;
-  font-size: 7px;
+  font-size: calc(7px * var(--app-font-scale, 1));
   font-weight: bold;
   color: #020617;
   box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.4);

@@ -46,14 +46,14 @@
 }
 
 .profile-name {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     margin-bottom: 4px;
 }
 
 .profile-status {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #888;
     white-space: nowrap;
     overflow: hidden;
@@ -73,7 +73,7 @@
 }
 
 .section-title {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
     margin-bottom: 10px;
     font-weight: 500;
@@ -107,7 +107,7 @@
 }
 
 .friend-list .profile-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 500;
 }
 
@@ -190,7 +190,7 @@
     padding: 16px 18px 8px;
 }
 .pc2-topbar-title {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1b1f27;
 }
@@ -246,7 +246,7 @@
 }
 .pc2-hero-info { min-width: 0; flex: 1; }
 .pc2-hero-label {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 300;
     color: #000000;
     letter-spacing: 0.5px;
@@ -254,7 +254,7 @@
     margin-bottom: 2px;
 }
 .pc2-hero-name {
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     font-weight: 800;
     color: #1b1f27;
     letter-spacing: 0.2px;
@@ -264,7 +264,7 @@
 }
 .pc2-hero-remark {
     margin-top: 3px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #7d8798;
     white-space: nowrap;
     overflow: hidden;
@@ -272,7 +272,7 @@
 }
 .pc2-hero-realname {
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, .45);
     letter-spacing: 0.2px;
     white-space: nowrap;
@@ -284,7 +284,7 @@
 
 /* 标签（小号）：黑色细体 */
 .pc2-label {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 300;
     color: #000000;
     letter-spacing: 0.5px;
@@ -315,17 +315,17 @@
     margin-bottom: 14px;
     padding: 14px 14px;
 }
-.pc2-grid .pc2-value { font-size: 13px; }
+.pc2-grid .pc2-value { font-size: calc(13px * var(--app-font-scale, 1)); }
 
 .pc2-value {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     line-height: 1.65;
     color: #000000;
     word-break: break-word;
 }
 .pc2-value.is-loading {
     color: #000000;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
 }
 
 /* 语录 —— 左侧实色黑色竖线，引号随文字一起显示 */
@@ -333,7 +333,7 @@
     position: relative;
     font-family: Georgia, "Songti SC", serif;
     font-style: italic;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     line-height: 1.75;
     color: #000000;
     padding: 2px 0 2px 14px;
@@ -341,13 +341,13 @@
 }
 .pc2-quote.is-loading {
     color: #000000;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     border-left-color: #000000;
 }
 
 /* 人设背景 —— 更长一点，行距放松 */
 #pc2-background {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     line-height: 1.78;
     color: #000000;
 }
@@ -394,7 +394,7 @@
     color: #3c4455;
     border-radius: 14px;
     padding: 12px 0;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     font-family: inherit;
@@ -534,7 +534,7 @@
     justify-content: center;
     align-items: center;
     color: #666;
-    font-size: 32px;
+    font-size: calc(32px * var(--app-font-scale, 1));
     border: 2px dashed rgba(0,0,0,0.1);
     cursor: pointer;
     box-shadow: none;
@@ -581,7 +581,7 @@
 }
 
 .mp-section-title {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #888;
     text-transform: uppercase;
@@ -602,7 +602,7 @@
 }
 
 .mp-transparent-input.title-input {
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     font-weight: 700;
     margin-bottom: 10px;
     border-bottom: 1px solid transparent;
@@ -613,7 +613,7 @@
 
 textarea.mp-transparent-input {
     resize: none;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.6;
     color: #666;
     background: #f9f9f9;
@@ -643,7 +643,7 @@ textarea.mp-transparent-input {
     padding: 6px 12px 6px 6px;
     background-color: #f0f2f5;
     border-radius: 20px;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #333;
     cursor: pointer;
     transition: background-color 0.2s, transform 0.1s;
@@ -678,7 +678,7 @@ textarea.mp-transparent-input {
     border: 1px dashed #ccc;
     border-radius: 20px;
     color: #888;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     cursor: pointer;
 }
 
@@ -694,7 +694,7 @@ textarea.mp-transparent-input {
 .mp-save-btn {
     width: 100%;
     padding: 14px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     border-radius: 16px;
 }
 
@@ -734,7 +734,7 @@ textarea.mp-transparent-input {
 
 #mp-panel-char-name {
     font-weight: 600;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
 }
 
 .mp-panel-body {
@@ -744,7 +744,7 @@ textarea.mp-transparent-input {
 
 .mp-label {
     display: block;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #888;
     margin-bottom: 8px;
 }
@@ -755,7 +755,7 @@ textarea.mp-transparent-input {
     background: #f9f9f9;
     border: 1px solid #eee;
     border-radius: 12px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.5;
     resize: none;
     font-family: inherit;
@@ -766,7 +766,7 @@ textarea.mp-transparent-input {
     align-items: center;
     gap: 10px;
     margin-top: 15px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
 }
 
@@ -833,7 +833,7 @@ textarea.mp-transparent-input {
 }
 
 .mp-select-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
 }
 /* --- Friends (Contacts) Screen Styles --- */
@@ -920,7 +920,7 @@ textarea.mp-transparent-input {
 
 .section-title {
     padding: 2px 2px 0px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #999;
 }
 
@@ -978,14 +978,14 @@ textarea.mp-transparent-input {
     box-shadow: 0 6px 16px rgba(60, 80, 120, 0.16);
 }
 #contacts-screen .profile-item.my-profile .profile-name {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1b1f27;
     margin-bottom: 3px;
 }
 #contacts-screen .profile-item.my-profile .profile-status {
     color: #98a1b0;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
 }
 
 /* 好友区标题 */
@@ -1004,7 +1004,7 @@ textarea.mp-transparent-input {
     align-items: center;
     gap: 7px;
     padding: 0;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.4px;
     color: #667085;
@@ -1017,7 +1017,7 @@ textarea.mp-transparent-input {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #5b6b8c;
     background: rgba(255, 255, 255, 0.78);
@@ -1028,7 +1028,7 @@ textarea.mp-transparent-input {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     font-weight: 500;
     letter-spacing: 0.3px;
     color: #a2abba;
@@ -1319,7 +1319,7 @@ textarea.mp-transparent-input {
     color: #fff;
 }
 .friend-card-chip-name {
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     font-weight: 800;
     letter-spacing: 0.3px;
     text-shadow: 0 2px 10px rgba(10, 20, 40, 0.55);
@@ -1329,7 +1329,7 @@ textarea.mp-transparent-input {
 }
 .friend-card-chip-meta {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 500;
     color: rgba(255, 255, 255, 0.88);
     text-shadow: 0 1px 6px rgba(10, 20, 40, 0.4);
@@ -1396,13 +1396,13 @@ textarea.mp-transparent-input {
         0 16px 34px rgba(130, 130, 220, 0.28);
 }
 .friends-empty-title {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #2a303a;
     margin-bottom: 5px;
 }
 .friends-empty-hint {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     line-height: 1.65;
     color: #98a1b0;
     max-width: 230px;
@@ -1467,7 +1467,7 @@ textarea.mp-transparent-input {
     min-width: 0;
     border: none;
     background: transparent;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
     color: #000000;
     font-family: inherit;
     outline: none;
@@ -1482,7 +1482,7 @@ textarea.mp-transparent-input {
     border: none;
     background: none;
     padding: 4px 2px;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000000;
     cursor: pointer;
@@ -1552,7 +1552,7 @@ textarea.mp-transparent-input {
 }
 
 .friend-search-name {
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000000;
     white-space: nowrap;
@@ -1568,7 +1568,7 @@ textarea.mp-transparent-input {
 }
 
 .friend-search-sub {
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: #8e8e93;
     white-space: nowrap;
     overflow: hidden;
@@ -1586,7 +1586,7 @@ textarea.mp-transparent-input {
     padding: 40px 20px;
     text-align: center;
     color: #8e8e93;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     line-height: 1.7;
 }
 
@@ -1594,7 +1594,7 @@ textarea.mp-transparent-input {
     padding: 30px 20px;
     text-align: center;
     color: #a1a1a6;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     line-height: 1.7;
 }
 
@@ -1742,7 +1742,7 @@ textarea.mp-transparent-input {
     flex: 1;
     min-width: 0;
     text-align: center;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #ffffff;
     letter-spacing: 0.5px;
@@ -2030,7 +2030,7 @@ textarea.mp-transparent-input {
     backdrop-filter: saturate(180%) blur(16px);
     -webkit-backdrop-filter: saturate(180%) blur(16px);
     color: #000;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     padding: 7px 16px;
     border-radius: 999px;
@@ -2052,12 +2052,12 @@ textarea.mp-transparent-input {
 }
 .mp-section-title {
     color: rgba(60,60,67,0.6);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     letter-spacing: 1px;
 }
 .mp-transparent-input { color: #000; background: transparent; }
 .mp-transparent-input.title-input {
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     font-weight: 800;
     color: #000;
 }
@@ -2069,7 +2069,7 @@ textarea.mp-transparent-input {
     color: #000 !important;
     border-radius: 18px;
     padding: 14px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.7;
     border: 1px solid rgba(0,0,0,0.04);
     box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6);
@@ -2141,7 +2141,7 @@ textarea.mp-transparent-input {
     background: #ffffff;
     border: 1px solid #e5e5e8;
     color: #111;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     transition: transform 0.15s, background 0.2s;
@@ -2199,7 +2199,7 @@ textarea.mp-transparent-input {
 
 /* 分组小标题 */
 #contacts-screen .friends-group-title {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 400;
     color: #B2B2B2;
     line-height: 1.4;
@@ -2234,7 +2234,7 @@ textarea.mp-transparent-input {
     background: #eee;
 }
 #contacts-screen .friends-my-name {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000;
     white-space: nowrap;
@@ -2290,7 +2290,7 @@ textarea.mp-transparent-input {
     background: #eee;
 }
 #contacts-screen #friends-list .friends-row-name {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000;
     white-space: nowrap;
@@ -2300,7 +2300,7 @@ textarea.mp-transparent-input {
 #contacts-screen #friends-list .friends-row-status {
     margin-left: auto;
     padding-left: 12px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #B2B2B2;
     white-space: nowrap;
     overflow: hidden;
@@ -2370,7 +2370,7 @@ textarea.mp-transparent-input {
     align-items: center;
     justify-content: center;
     text-align: center;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     line-height: 1.3;
     color: #111;
     background: rgba(255, 255, 255, 0.72);
@@ -2407,7 +2407,7 @@ textarea.mp-transparent-input {
 #contacts-screen .friends-recent-name {
     margin-top: 6px;
     max-width: 74px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     white-space: nowrap;
@@ -2416,13 +2416,13 @@ textarea.mp-transparent-input {
 }
 #contacts-screen .friends-recent-time {
     margin-top: 2px;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     letter-spacing: 0.04em;
     color: #B2B2B2;
 }
 #contacts-screen .friends-recent-empty {
     padding: 10px 22px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #B2B2B2;
 }
 
@@ -2453,7 +2453,7 @@ textarea.mp-transparent-input {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #9a9a9e;
     pointer-events: none;
 }
@@ -2462,7 +2462,7 @@ textarea.mp-transparent-input {
     align-items: flex-end;
     justify-content: flex-end;
     padding: 8px 10px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #fff;
     text-shadow: 0 1px 4px rgba(0,0,0,0.6);
     background: linear-gradient(to top, rgba(0,0,0,0.28), transparent 40%);
@@ -2553,7 +2553,7 @@ textarea.mp-transparent-input {
 }
 #contacts-screen .fv2-card-name {
     margin-top: 10px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     line-height: 1.2;
     color: #000;
@@ -2564,7 +2564,7 @@ textarea.mp-transparent-input {
 }
 #contacts-screen .fv2-card-status {
     margin-top: 4px;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
     line-height: 1.3;
     color: #9b9b9b;
     letter-spacing: 0.05em;
@@ -2574,7 +2574,7 @@ textarea.mp-transparent-input {
 }
 #contacts-screen .fv2-empty {
     padding: 10px 0;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: #9b9b9b;
 }
 
@@ -2586,14 +2586,14 @@ textarea.mp-transparent-input {
     padding: 26px 22px 10px;
 }
 #contacts-screen .fv2-sec-title {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.2em;
     text-transform: uppercase;
     color: #0a0a0a;
 }
 #contacts-screen .fv2-sec-meta {
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     color: #9b9b9b;
     letter-spacing: 0.06em;
 }
@@ -2648,7 +2648,7 @@ textarea.mp-transparent-input {
     gap: 4px;
 }
 #contacts-screen #friends-list .friends-row-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     line-height: 1.2;
     color: #000;
@@ -2660,7 +2660,7 @@ textarea.mp-transparent-input {
     margin: 0 !important;
     padding: 0 !important;
     max-width: none !important;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     line-height: 1.3;
     color: #6e6e6e;
     white-space: nowrap;
@@ -2670,7 +2670,7 @@ textarea.mp-transparent-input {
 #contacts-screen #friends-list .friends-row-time {
     flex: 0 0 auto;
     padding-left: 10px;
-    font-size: 9.5px;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
     color: #b0b0b0;
     letter-spacing: 0.04em;
 }
@@ -2681,7 +2681,7 @@ textarea.mp-transparent-input {
     text-align: center;
     font-family: 'Playfair Display', 'Songti SC', Georgia, serif;
     font-style: italic;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     line-height: 1.6;
     color: #9b9b9b;
     letter-spacing: 0.02em;
@@ -2693,7 +2693,7 @@ textarea.mp-transparent-input {
     background: none;
     border: 0;
     border-bottom: 1px solid rgba(0, 0, 0, 0.28);
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: #3d3d3d;
@@ -2785,7 +2785,7 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
     gap: 6px;
 }
 #profile-card-modal .pc2-topbar-title {
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
     font-weight: 400;
     letter-spacing: 0.22em;
     text-transform: uppercase;
@@ -2794,7 +2794,7 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
 #profile-card-modal .pc2-file-no {
     font-family: Georgia, "Songti SC", serif;
     font-style: italic;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #8d8d8d;
 }
 #profile-card-modal .pc2-close {
@@ -2831,14 +2831,14 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
     flex: 0 0 82px;
 }
 #profile-card-modal .pc2-hero-name {
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #111;
     letter-spacing: 0.02em;
 }
 #profile-card-modal .pc2-hero-realname {
     margin-top: 5px;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: #8d8d8d;
     letter-spacing: 0.03em;
 }
@@ -2847,7 +2847,7 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
     align-items: center;
     gap: 6px;
     margin-top: 8px;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #7a7a7a;
 }
 #profile-card-modal .pc2-hero-status .pc-dot {
@@ -2878,7 +2878,7 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
     flex: 0 0 48px;
     padding-top: 3px;
     margin: 0;
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
     font-weight: 400;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -2887,24 +2887,24 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
 #profile-card-modal .pc2-value,
 #profile-card-modal .pc2-grid .pc2-value {
     flex: 1;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     line-height: 1.62;
     color: #333;
     word-break: break-word;
 }
-#profile-card-modal .pc2-value.is-loading { font-size: 12px; color: #8d8d8d; }
+#profile-card-modal .pc2-value.is-loading { font-size: calc(12px * var(--app-font-scale, 1)); color: #8d8d8d; }
 #profile-card-modal .pc2-quote {
     margin: 14px 0 13px;
     padding: 0 0 0 12px;
     border-left: 2px solid #e2dbd2;
     font-family: Georgia, "Songti SC", serif;
     font-style: italic;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
     line-height: 1.55;
     color: #2b2b2b;
 }
-#profile-card-modal .pc2-quote.is-loading { font-size: 12px; color: #8d8d8d; border-left-color: #e2dbd2; }
-#profile-card-modal #pc2-background { font-size: 12.5px; line-height: 1.62; color: #333; }
+#profile-card-modal .pc2-quote.is-loading { font-size: calc(12px * var(--app-font-scale, 1)); color: #8d8d8d; border-left-color: #e2dbd2; }
+#profile-card-modal #pc2-background { font-size: calc(12.5px * var(--app-font-scale, 1)); line-height: 1.62; color: #333; }
 
 #profile-card-modal .pc2-foot {
     flex: 0 0 auto;
@@ -2916,7 +2916,7 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
     border-top: 1px solid rgba(0, 0, 0, 0.07);
 }
 #profile-card-modal .pc2-foot span {
-    font-size: 8.5px;
+    font-size: calc(8.5px * var(--app-font-scale, 1));
     letter-spacing: 0.2em;
     text-transform: uppercase;
     color: #b0b0b0;

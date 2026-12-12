@@ -90,9 +90,9 @@
   overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto
 }
 .kc-text.lang-en { font-family: "Cormorant Garamond", "Bodoni Moda", Georgia, serif }
-.kc-text-m { font-size: 14.5px; line-height: 1.7 }
-.kc-text-s { font-size: 13px; line-height: 1.65 }
-.kc-text-xs { font-size: 11.5px; line-height: 1.6 }
+.kc-text-m { font-size: calc(14.5px * var(--app-font-scale, 1)); line-height: 1.7 }
+.kc-text-s { font-size: calc(13px * var(--app-font-scale, 1)); line-height: 1.65 }
+.kc-text-xs { font-size: calc(11.5px * var(--app-font-scale, 1)); line-height: 1.6 }
 
 /* ── 标签（分类） ── */
 .kc-tag {
@@ -102,7 +102,7 @@
   color: var(--kc-tag, #9b7f8a); font: 11px/1.6 var(--cd-serif);
   letter-spacing: .12em; white-space: nowrap
 }
-.dc-draw-hand .kc-tag { font-size: 10px; padding: 1px 8px }
+.dc-draw-hand .kc-tag { font-size: calc(10px * var(--app-font-scale, 1)); padding: 1px 8px }
 
 /* ── 底部标记 ── */
 .kc-foot {
@@ -112,8 +112,8 @@
 }
 .kc-for { font: 13px var(--cd-serif); letter-spacing: .05em }
 .kc-side { font: 12px var(--cd-serif); letter-spacing: .04em; opacity: .9 }
-.dc-draw-hand .kc-foot { font-size: 9.5px }
-.dc-draw-hand .kc-for { font-size: 10.5px }
+.dc-draw-hand .kc-foot { font-size: calc(9.5px * var(--app-font-scale, 1)) }
+.dc-draw-hand .kc-for { font-size: calc(10.5px * var(--app-font-scale, 1)) }
 
 /* ── 翻开闪光 + 星星粒子 ── */
 .kc-shine {
@@ -178,15 +178,15 @@
 
 /* ── 手牌里的小卡：字截住不溢出 ── */
 .dc-draw-hand .kc-box { overflow: hidden }
-.dc-draw-hand .kc-text { font-size: 13.5px; line-height: 1.6 }
-.dc-draw-hand .kc-text-m { font-size: 12.5px }
-.dc-draw-hand .kc-text-s { font-size: 11.5px; line-height: 1.55 }
-.dc-draw-hand .kc-text-xs { font-size: 10.5px; line-height: 1.5 }
+.dc-draw-hand .kc-text { font-size: calc(13.5px * var(--app-font-scale, 1)); line-height: 1.6 }
+.dc-draw-hand .kc-text-m { font-size: calc(12.5px * var(--app-font-scale, 1)) }
+.dc-draw-hand .kc-text-s { font-size: calc(11.5px * var(--app-font-scale, 1)); line-height: 1.55 }
+.dc-draw-hand .kc-text-xs { font-size: calc(10.5px * var(--app-font-scale, 1)); line-height: 1.5 }
 .dc-draw-hand .kc-answer .kc-box { left: 10%; width: 80%; top: 17%; height: 66% }
-.dc-draw-hand .kc-answer .kc-text { font-size: 11.5px; line-height: 1.5 }
-.dc-draw-hand .kc-answer .kc-text-m { font-size: 11px }
-.dc-draw-hand .kc-answer .kc-text-s { font-size: 10px; line-height: 1.45 }
-.dc-draw-hand .kc-answer .kc-text-xs { font-size: 9.5px; line-height: 1.4 }
+.dc-draw-hand .kc-answer .kc-text { font-size: calc(11.5px * var(--app-font-scale, 1)); line-height: 1.5 }
+.dc-draw-hand .kc-answer .kc-text-m { font-size: calc(11px * var(--app-font-scale, 1)) }
+.dc-draw-hand .kc-answer .kc-text-s { font-size: calc(10px * var(--app-font-scale, 1)); line-height: 1.45 }
+.dc-draw-hand .kc-answer .kc-text-xs { font-size: calc(9.5px * var(--app-font-scale, 1)); line-height: 1.4 }
 
 /* ── 抽卡弹窗 · 简约高级欧式风（瓷白 + 发丝线 + 炭黑点缀） ── */
 .card-draw-overlay {
@@ -267,7 +267,7 @@
 }
 .cp-skin-preview img { width: 100%; height: 100%; object-fit: cover; display: block }
 .cp-skin-acts { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; justify-content: center }
-.cp-skin-acts .cp-filter-toggle { font-size: 11px; padding: 4px 10px }
+.cp-skin-acts .cp-filter-toggle { font-size: calc(11px * var(--app-font-scale, 1)); padding: 4px 10px }
 .cp-skin-note { font: 10px var(--cd-ui); color: #b3ad9f; margin-top: 8px; letter-spacing: .04em }
 .cp-settings {
   margin-top: 10px; padding: 4px 14px 14px; border-radius: 16px;
@@ -286,7 +286,7 @@
 }
 .cp-chip.over { color: #c2bcae; border-style: dashed }
 .cp-chip.over.on { background: #4a4750; border-color: #4a4750; color: #efece5 }
-.cp-chip small { margin-left: 4px; font-size: 10.5px; opacity: 0.55 }
+.cp-chip small { margin-left: 4px; font-size: calc(10.5px * var(--app-font-scale, 1)); opacity: 0.55 }
 
 /* ── 中央舞台：牌堆 + 极淡的银白光晕 ── */
 .cp-stage {
@@ -373,7 +373,7 @@
   font: 11.5px var(--cd-serif); color: #a19da5;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis
 }
-.cards-pool-go { color: #c4c1c8; font-size: 18px }
+.cards-pool-go { color: #c4c1c8; font-size: calc(18px * var(--app-font-scale, 1)) }
 .cards-import-text { width: 100%; min-height: 150px; font: 13px/1.7 ui-monospace, Menlo, monospace; resize: vertical; margin-top: 8px }
 .cards-import-check { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(40,39,44,.035); font: 12.5px/1.8 var(--cd-serif) }
 .cards-ok { color: #6c8a75 }
@@ -397,7 +397,7 @@
 .cards-add-row input:first-child { flex: 1 }
 .cards-add-row input[type=number] { width: 72px }
 .cards-tag-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 }
-.cards-tag-filter .cp-chip { font-family: var(--cd-ui); font-size: 12.5px; padding: 5px 11px }
+.cards-tag-filter .cp-chip { font-family: var(--cd-ui); font-size: calc(12.5px * var(--app-font-scale, 1)); padding: 5px 11px }
 .cards-tag-filter .cp-chip.on { background: #26242c; border-color: #26242c }
 .cards-card-list { display: flex; flex-direction: column; gap: 6px }
 .cards-card-row {
@@ -411,59 +411,59 @@
   border-radius: 999px; background: #f4ecef; color: #9b7f8a
 }
 .cards-card-text { flex: 1; min-width: 0; font: 13.5px/1.65 var(--cd-serif); white-space: pre-wrap }
-.cards-card-text i { display: block; font-style: normal; font-size: 12px; color: #9a97a0 }
+.cards-card-text i { display: block; font-style: normal; font-size: calc(12px * var(--app-font-scale, 1)); color: #9a97a0 }
 .cards-card-side { flex: none; font: 11px var(--cd-serif); color: #c4c1c8; padding-top: 3px }
 
 /* 设置卡片（原版 ck-*） */
 .ck-card { padding: 16px 16px 18px; border: 1px solid #e7e3d8; border-radius: 17px; background: rgba(255, 255, 255, 0.88); box-shadow: 0 7px 18px rgba(34, 34, 40, 0.05); margin-bottom: 14px }
 .ck-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px }
-.ck-title { font-size: 15px; font-weight: 600; color: #3c383f; letter-spacing: .02em }
+.ck-title { font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; color: #3c383f; letter-spacing: .02em }
 .ck-sub { margin-top: 4px; font: 12.5px/1.55 var(--cd-serif); color: #a09ca3 }
-.ck-label { margin: 16px 0 8px; font-size: 12px; color: #8f8b93; letter-spacing: .04em }
-.ck-link { border: 0; background: none; padding: 0; font-size: 13px; color: #8a7a84; text-decoration: none; cursor: pointer }
+.ck-label { margin: 16px 0 8px; font-size: calc(12px * var(--app-font-scale, 1)); color: #8f8b93; letter-spacing: .04em }
+.ck-link { border: 0; background: none; padding: 0; font-size: calc(13px * var(--app-font-scale, 1)); color: #8a7a84; text-decoration: none; cursor: pointer }
 .ck-link:active { opacity: .6 }
-.ck-input { width: 100%; margin-top: 10px; font-size: 14px; color: #3c383f; min-height: 42px; padding: 0 12px; display: block; border: 1px solid var(--cd-line); border-radius: 12px; background: #f7f6f8; outline: 0; max-width: 100% }
+.ck-input { width: 100%; margin-top: 10px; font-size: calc(14px * var(--app-font-scale, 1)); color: #3c383f; min-height: 42px; padding: 0 12px; display: block; border: 1px solid var(--cd-line); border-radius: 12px; background: #f7f6f8; outline: 0; max-width: 100% }
 textarea.ck-input { padding: 10px 12px; line-height: 1.6; resize: vertical }
 .ck-primary {
   display: block; width: 100%; height: 44px; margin-top: 18px; border: 0; border-radius: 999px;
   background: linear-gradient(180deg, #34323b, #232127); color: #f4f1ea;
-  font-size: 14.5px; font-weight: 500; letter-spacing: .06em; cursor: pointer;
+  font-size: calc(14.5px * var(--app-font-scale, 1)); font-weight: 500; letter-spacing: .06em; cursor: pointer;
   box-shadow: 0 6px 16px rgba(35, 33, 39, 0.28)
 }
 .ck-primary:disabled { background: #e4e1e6; color: #aaa6ad; box-shadow: none; cursor: default }
-.ck-ghost { height: 40px; padding: 0 18px; border: 1px solid var(--cd-line); border-radius: 999px; background: #fff; color: #6f6972; font-size: 13.5px; cursor: pointer }
+.ck-ghost { height: 40px; padding: 0 18px; border: 1px solid var(--cd-line); border-radius: 999px; background: #fff; color: #6f6972; font-size: calc(13.5px * var(--app-font-scale, 1)); cursor: pointer }
 .ck-btnrow { display: flex; gap: 8px; align-items: center; margin-top: 12px }
 .ck-btnrow .ck-primary { flex: 1; margin-top: 0; height: 40px }
 .ck-row {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 2px;
   border: 0; border-top: 1px solid rgba(40,39,44,.07); background: none;
-  text-align: left; font-size: 14px; color: #3c383f; cursor: pointer
+  text-align: left; font-size: calc(14px * var(--app-font-scale, 1)); color: #3c383f; cursor: pointer
 }
-.ck-row small { margin-left: auto; font-size: 12px; color: #aaa6ad }
+.ck-row small { margin-left: auto; font-size: calc(12px * var(--app-font-scale, 1)); color: #aaa6ad }
 .ck-menu { padding-top: 4px; padding-bottom: 4px }
 .ck-menu .ck-row:first-child { border-top: 0 }
 .ck-add { color: #8a7a84 }
 .ck-plus {
   width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
-  border: 1px dashed rgba(138,122,132,.45); font-size: 20px; line-height: 1; color: #a8949e; flex: none
+  border: 1px dashed rgba(138,122,132,.45); font-size: calc(20px * var(--app-font-scale, 1)); line-height: 1; color: #a8949e; flex: none
 }
 .ck-under { margin-top: 8px }
 .ck-step .cards-seg { margin: 0 }
 .ck-foot {
-  text-align: center; font-size: 12.5px; color: #aaa6ad; padding: 2px 0 10px;
+  text-align: center; font-size: calc(12.5px * var(--app-font-scale, 1)); color: #aaa6ad; padding: 2px 0 10px;
   display: flex; justify-content: center; gap: 6px; align-items: baseline
 }
-.ck-foot .ck-link { font-size: 12.5px }
-.ck-back { justify-self: start; align-self: flex-start; border: 0; background: none; padding: 4px 2px; font-size: 14px; color: #8a7a84; cursor: pointer; margin-bottom: 10px }
+.ck-foot .ck-link { font-size: calc(12.5px * var(--app-font-scale, 1)) }
+.ck-back { justify-self: start; align-self: flex-start; border: 0; background: none; padding: 4px 2px; font-size: calc(14px * var(--app-font-scale, 1)); color: #8a7a84; cursor: pointer; margin-bottom: 10px }
 .ck-hero { display: flex; align-items: center; gap: 14px }
 .ck-hero img { width: 56px; height: 56px; border-radius: 50%; flex: none; object-fit: cover }
 .ck-hero-text { flex: 1; min-width: 0 }
 .ck-name {
   width: 100%; border: 0; border-bottom: 1px solid rgba(40,39,44,.1); background: none;
-  padding: 4px 0 6px; font-size: 18px; font-weight: 600; color: #3c383f; outline: 0; border-radius: 0
+  padding: 4px 0 6px; font-size: calc(18px * var(--app-font-scale, 1)); font-weight: 600; color: #3c383f; outline: 0; border-radius: 0
 }
 .ck-weight { display: flex; align-items: center; gap: 4px; flex: none; margin-top: 10px }
-.ck-weight span { font-size: 14px; color: #aaa6ad }
+.ck-weight span { font-size: calc(14px * var(--app-font-scale, 1)); color: #aaa6ad }
 .ck-weight input { width: 64px; margin-top: 0 }
 .ck-toast {
   position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom,0px));

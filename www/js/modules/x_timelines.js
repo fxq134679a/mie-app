@@ -202,7 +202,7 @@
       }
       #x-social-screen .x-tl-tab {
         flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
-        padding: 10px 14px; font-weight: 600; font-size: 16px; line-height: 1.2;
+        padding: 10px 14px; font-weight: 600; font-size: calc(16px * var(--app-font-scale, 1)); line-height: 1.2;
         color: ${MUTED}; cursor: pointer; position: relative; white-space: nowrap;
         -webkit-tap-highlight-color: transparent;
       }
@@ -239,7 +239,7 @@
         flex: 0 0 auto; display: flex; align-items: center; gap: 12px;
         padding: 44px 12px 10px;
       }
-      #x-timeline-page .xtl-title { flex: 1; font-size: 20px; font-weight: 800; }
+      #x-timeline-page .xtl-title { flex: 1; font-size: calc(20px * var(--app-font-scale, 1)); font-weight: 800; }
       #x-timeline-page .xtl-round {
         width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto; border: none; cursor: pointer;
         background: #16181c; color: ${TEXT}; display: flex; align-items: center; justify-content: center;
@@ -253,11 +253,11 @@
       #x-timeline-page .xtl-search:focus-within { border-color: #1d9bf0; }
       #x-timeline-page .xtl-search input {
         flex: 1; min-width: 0; background: transparent; border: none; outline: none;
-        color: ${TEXT}; font-size: 15px; font-family: inherit;
+        color: ${TEXT}; font-size: calc(15px * var(--app-font-scale, 1)); font-family: inherit;
       }
       #x-timeline-page .xtl-sec {
         display: flex; align-items: center; justify-content: space-between;
-        margin: 22px 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: ${MUTED};
+        margin: 22px 0 4px; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 700; letter-spacing: .04em; color: ${MUTED};
       }
       #x-timeline-page .xtl-sec .chev { transition: transform .2s ease; display: flex; }
       #x-timeline-page .xtl-sec.folded .chev { transform: rotate(-90deg); }
@@ -267,7 +267,7 @@
         width: 42px; height: 42px; border-radius: 12px; flex: 0 0 auto;
         background: #16181c; color: ${TEXT}; display: flex; align-items: center; justify-content: center;
       }
-      #x-timeline-page .xtl-name { flex: 1; min-width: 0; font-size: 16px; color: ${TEXT}; cursor: pointer; }
+      #x-timeline-page .xtl-name { flex: 1; min-width: 0; font-size: calc(16px * var(--app-font-scale, 1)); color: ${TEXT}; cursor: pointer; }
       #x-timeline-page .xtl-name:active { opacity: .55; }
       #x-timeline-page .xtl-pin {
         width: 32px; height: 32px; border-radius: 50%; border: none; flex: 0 0 auto; cursor: pointer;
@@ -276,7 +276,7 @@
       #x-timeline-page .xtl-pin:active { transform: scale(.88); }
       #x-timeline-page .xtl-pin.unpin { background: #16181c; color: ${GREEN}; }
       #x-timeline-page .xtl-pin.unpin svg { transform: rotate(45deg); }
-      #x-timeline-page .xtl-empty { padding: 12px 2px 6px; font-size: 14.5px; color: ${MUTED}; }
+      #x-timeline-page .xtl-empty { padding: 12px 2px 6px; font-size: calc(14.5px * var(--app-font-scale, 1)); color: ${MUTED}; }
       /* 右下角加号：点开左侧两个动作 */
       #x-timeline-page .xtl-fab { position: absolute; right: 16px; bottom: 26px; display: flex; align-items: center; gap: 10px; }
       #x-timeline-page .xtl-fab-menu {
@@ -311,19 +311,19 @@
         animation: xtlUp .24s cubic-bezier(.32,.72,0,1);
       }
       @keyframes xtlUp { from { transform: translateY(45%); } to { transform: none; } }
-      #x-tl-sheet h3 { margin: 0 0 4px; font-size: 17px; font-weight: 800; color: ${TEXT}; }
-      #x-tl-sheet label { display: block; font-size: 12.5px; font-weight: 700; color: ${MUTED}; margin: 14px 0 6px; letter-spacing: .04em; }
+      #x-tl-sheet h3 { margin: 0 0 4px; font-size: calc(17px * var(--app-font-scale, 1)); font-weight: 800; color: ${TEXT}; }
+      #x-tl-sheet label { display: block; font-size: calc(12.5px * var(--app-font-scale, 1)); font-weight: 700; color: ${MUTED}; margin: 14px 0 6px; letter-spacing: .04em; }
       #x-tl-sheet input, #x-tl-sheet textarea {
         width: 100%; box-sizing: border-box; background: #16181c; color: ${TEXT};
-        border: 1px solid ${LINE}; border-radius: 10px; padding: 11px 12px; font-size: 15px;
+        border: 1px solid ${LINE}; border-radius: 10px; padding: 11px 12px; font-size: calc(15px * var(--app-font-scale, 1));
         outline: none; font-family: inherit; resize: none;
       }
       #x-tl-sheet input:focus, #x-tl-sheet textarea:focus { border-color: #1d9bf0; }
-      #x-tl-sheet textarea { min-height: 138px; line-height: 1.55; font-size: 14px; }
+      #x-tl-sheet textarea { min-height: 138px; line-height: 1.55; font-size: calc(14px * var(--app-font-scale, 1)); }
       #x-tl-sheet .btns { display: flex; gap: 10px; margin-top: 18px; }
       #x-tl-sheet .btns button {
         flex: 1; padding: 12px 0; border-radius: 999px; border: none; cursor: pointer;
-        font-size: 15px; font-weight: 700; font-family: inherit; background: #16181c; color: ${TEXT};
+        font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; font-family: inherit; background: #16181c; color: ${TEXT};
       }
       #x-tl-sheet .btns .primary { background: #1d9bf0; color: #fff; flex: 1.5; }
       #x-tl-sheet .btns .danger { flex: 0 0 72px; color: #f4212e; }
@@ -339,33 +339,33 @@
         border-radius: 16px 16px 0 0; padding: 18px 18px 22px; overflow-y: auto;
         animation: xtlUp .24s cubic-bezier(.32,.72,0,1);
       }
-      #x-tl-pick h3 { margin: 0 0 8px; font-size: 17px; font-weight: 800; color: ${TEXT}; }
+      #x-tl-pick h3 { margin: 0 0 8px; font-size: calc(17px * var(--app-font-scale, 1)); font-weight: 800; color: ${TEXT}; }
       #x-tl-pick .pick-row {
         display: flex; align-items: center; gap: 14px; padding: 10px 2px; cursor: pointer;
-        font-size: 16px; color: ${TEXT};
+        font-size: calc(16px * var(--app-font-scale, 1)); color: ${TEXT};
       }
       #x-tl-pick .pick-row:active { opacity: .55; }
       #x-tl-pick .pick-row .xtl-tile { width: 36px; height: 36px; border-radius: 10px; }
-      #x-tl-pick .xtl-empty { padding: 10px 2px 4px; font-size: 14.5px; color: ${MUTED}; }
+      #x-tl-pick .xtl-empty { padding: 10px 2px 4px; font-size: calc(14.5px * var(--app-font-scale, 1)); color: ${MUTED}; }
 
       /* ⑤ 时间线推文流 */
       #x-social-screen .x-tl-content { padding-bottom: 88px; }
       #x-social-screen .x-tl-tools { display: flex; justify-content: center; padding: 6px 16px 18px; }
       #x-social-screen .x-tl-regen {
         display: inline-flex; align-items: center; gap: 6px; padding: 9px 17px; border-radius: 999px;
-        border: 1px solid ${LINE}; background: #16181c; color: ${TEXT}; font-size: 13.5px; font-weight: 600;
+        border: 1px solid ${LINE}; background: #16181c; color: ${TEXT}; font-size: calc(13.5px * var(--app-font-scale, 1)); font-weight: 600;
         cursor: pointer; font-family: inherit;
       }
       #x-social-screen .x-tl-regen:active { background: #202327; }
       #x-social-screen .x-tl-blank { padding: 62px 30px; text-align: center; color: ${MUTED}; }
-      #x-social-screen .x-tl-loading { padding: 22px 0; text-align: center; font-size: 13px; color: ${MUTED}; }
-      #x-social-screen .x-tl-blank .big { font-size: 18px; font-weight: 800; color: ${TEXT}; margin-bottom: 10px; }
-      #x-social-screen .x-tl-blank p { font-size: 14px; line-height: 1.75; margin: 0 0 22px; }
+      #x-social-screen .x-tl-loading { padding: 22px 0; text-align: center; font-size: calc(13px * var(--app-font-scale, 1)); color: ${MUTED}; }
+      #x-social-screen .x-tl-blank .big { font-size: calc(18px * var(--app-font-scale, 1)); font-weight: 800; color: ${TEXT}; margin-bottom: 10px; }
+      #x-social-screen .x-tl-blank p { font-size: calc(14px * var(--app-font-scale, 1)); line-height: 1.75; margin: 0 0 22px; }
       #x-social-screen .tweet-action.bookmarked { color: #1d9bf0; }
       #x-tl-toast {
         position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); z-index: 700;
         max-width: 80%; background: rgba(231,233,234,.95); color: #0f1419; padding: 10px 16px;
-        border-radius: 999px; font-size: 13.5px; font-weight: 600; text-align: center;
+        border-radius: 999px; font-size: calc(13.5px * var(--app-font-scale, 1)); font-weight: 600; text-align: center;
         opacity: 0; transition: opacity .2s ease; pointer-events: none;
       }
       #x-tl-toast.show { opacity: 1; }

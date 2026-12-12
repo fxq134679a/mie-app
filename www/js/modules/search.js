@@ -78,7 +78,7 @@ const SearchSystem = {
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
                 <p>输入关键词搜索聊天记录</p>
-                <p style="font-size:12px; margin-top:5px;">支持搜索消息内容</p>
+                <p style="font-size:calc(12px * var(--app-font-scale, 1)); margin-top:5px;">支持搜索消息内容</p>
             </div>
         `;
         

@@ -35,7 +35,7 @@
             el = document.createElement('div');
             el.id = 'eg-toast';
             el.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:99999;' +
-                'background:rgba(20,17,14,.92);color:#f6efe0;font-size:12.5px;padding:9px 16px;border-radius:20px;' +
+                'background:rgba(20,17,14,.92);color:#f6efe0;font-size:calc(12.5px * var(--app-font-scale, 1));padding:9px 16px;border-radius:20px;' +
                 'max-width:76vw;text-align:center;line-height:1.5;transition:opacity .25s;font-family:-apple-system,sans-serif';
             document.body.appendChild(el);
         }
@@ -1025,7 +1025,7 @@
         try {
             const groups = await loadHobby(force);
             box.innerHTML = groups.map(g =>
-                '<div style="margin:16px 4px 6px;font-size:12px;color:rgba(243,236,221,.55);letter-spacing:.1em">' + esc(g.hobby) + '</div>' +
+                '<div style="margin:16px 4px 6px;font-size:calc(12px * var(--app-font-scale, 1));color:rgba(243,236,221,.55);letter-spacing:.1em">' + esc(g.hobby) + '</div>' +
                 (g.error
                     ? '<div class="eg-note" style="padding:0 4px">' + esc(g.error) + '</div>'
                     : (g.items.length
@@ -1065,7 +1065,7 @@
                     ).join('') + '</div>') +
                 row('记得我读过什么', '<small>' + readsCount() + ' 条 · 只存在这台设备</small>',
                     '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px">' +
-                        '<span style="font-size:12px;color:rgba(243,236,221,.5)">关掉就不再标「读过」</span>' +
+                        '<span style="font-size:calc(12px * var(--app-font-scale, 1));color:rgba(243,236,221,.5)">关掉就不再标「读过」</span>' +
                         '<div class="eg-switch' + (S.remember ? ' on' : '') + '" data-act="toggle-remember"></div></div>' +
                     '<button class="eg-btn" style="margin-top:10px" data-act="clear-reads">清空阅读记录</button>') +
                 row('内容来源', '<small>都是免费、免登录的</small>',
@@ -1319,7 +1319,7 @@
                     const a = artOf(V.artShift);
                     if (!a) break;
                     openSheet(a.t || '一幅画', [a.a, a.d, a.m].filter(Boolean).join(' · '), 
-                        (a.about ? '<div class="eg-note" style="font-size:13px;line-height:1.9;color:#3a332b">' + esc(a.about) + '</div>' : '<div class="eg-note">馆里没给这段的介绍。</div>') +
+                        (a.about ? '<div class="eg-note" style="font-size:calc(13px * var(--app-font-scale, 1));line-height:1.9;color:#3a332b">' + esc(a.about) + '</div>' : '<div class="eg-note">馆里没给这段的介绍。</div>') +
                         '<button class="eg-btn" style="margin-top:14px" data-act="art-source" data-u="' + esc(a.u) + '">去博物馆看原件</button>');
                     break;
                 }
@@ -1327,7 +1327,7 @@
                 case 'apod-open': {
                     const a = V.apod;
                     if (!a) { fillApod(true); break; }
-                    openSheet(a.title || '今夜天文图', a.date, '<div class="eg-note" style="font-size:13px;line-height:1.9;color:#3a332b">' +
+                    openSheet(a.title || '今夜天文图', a.date, '<div class="eg-note" style="font-size:calc(13px * var(--app-font-scale, 1));line-height:1.9;color:#3a332b">' +
                         esc(a.text || 'NASA 今天没写说明。') + '</div>' +
                         '<button class="eg-btn" style="margin-top:14px" data-act="apod-source" data-u="' + esc(a.link) + '">去 NASA 看</button>');
                     break;
@@ -1354,7 +1354,7 @@
                 case 'papers-retry': fillPapers(true); break;
                 case 'hist-open': {
                     const it = (V.hist || [])[parseInt(t.dataset.i, 10)];
-                    if (it) openSheet(it.y + ' 年', '历史上的今天', '<div class="eg-note" style="font-size:13.5px;line-height:1.95;color:#3a332b">' + esc(it.t) + '</div>');
+                    if (it) openSheet(it.y + ' 年', '历史上的今天', '<div class="eg-note" style="font-size:calc(13.5px * var(--app-font-scale, 1));line-height:1.95;color:#3a332b">' + esc(it.t) + '</div>');
                     break;
                 }
                 case 'hist-next': V.histShift++; fillHistory(); break;
@@ -1428,7 +1428,7 @@
         const more = $('#eg-more-btn', el);
         if (more) more.addEventListener('click', () => {
             openSheet('檐廊', 'engawa · 一个给 agent 坐的地方', 
-                '<div class="eg-note" style="font-size:13px;line-height:1.95;color:#3a332b">' +
+                '<div class="eg-note" style="font-size:calc(13px * var(--app-font-scale, 1));line-height:1.95;color:#3a332b">' +
                 '日本房子里，正屋和院子之间有一条走廊。不完全在屋里，不完全在外面。<br><br>' +
                 '这里每天放几件小事：一句应景的诗、一幅 CC0 的画、一张天文图、几篇新论文、历史上的今天。' +
                 '书架和爱好角是你自己挑的，它不知道你挑的是什么，只是每天去看看。<br><br>' +

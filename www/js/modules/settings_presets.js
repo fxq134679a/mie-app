@@ -37,6 +37,7 @@ function syncStyleFieldsToForm(prefix, s) {
     set('bilingual-style', s.bilingualBubbleStyle);
     set('avatar-mode', s.avatarMode);
     set('avatar-radius', s.avatarRadius);
+    set('avatar-size', s.avatarSize);
     set('title-layout', s.titleLayout);
     set('show-timestamp', s.showTimestamp, true);
     set('timestamp-style', s.timestampStyle);
@@ -96,6 +97,10 @@ async function applyPresetToCurrentChat(presetName) {
                 if (preset.settings.bilingualBubbleStyle !== undefined) chat.bilingualBubbleStyle = preset.settings.bilingualBubbleStyle;
                 if (preset.settings.avatarMode !== undefined) chat.avatarMode = preset.settings.avatarMode;
                 if (preset.settings.avatarRadius !== undefined) chat.avatarRadius = preset.settings.avatarRadius;
+                if (preset.settings.avatarSize !== undefined) {
+                    chat.avatarSize = preset.settings.avatarSize;
+                    if (typeof applyChatAvatarSize === 'function') applyChatAvatarSize(chat.avatarSize);
+                }
                 if (preset.settings.bubbleBlurEnabled !== undefined) chat.bubbleBlurEnabled = preset.settings.bubbleBlurEnabled;
                 if (preset.settings.titleLayout !== undefined) chat.titleLayout = preset.settings.titleLayout;
                 if (preset.settings.showTimestamp !== undefined) chat.showTimestamp = preset.settings.showTimestamp;
@@ -157,6 +162,7 @@ function saveCurrentTextareaAsPreset() {
                 bilingualBubbleStyle: document.getElementById('setting-bilingual-style') ? document.getElementById('setting-bilingual-style').value : chat.bilingualBubbleStyle,
                 avatarMode: document.getElementById('setting-avatar-mode') ? document.getElementById('setting-avatar-mode').value : chat.avatarMode,
                 avatarRadius: document.getElementById('setting-avatar-radius') ? parseInt(document.getElementById('setting-avatar-radius').value, 10) : chat.avatarRadius,
+                avatarSize: document.getElementById('setting-avatar-size') ? parseInt(document.getElementById('setting-avatar-size').value, 10) : chat.avatarSize,
                 bubbleBlurEnabled: document.getElementById('setting-bubble-blur') ? document.getElementById('setting-bubble-blur').checked : chat.bubbleBlurEnabled,
                 titleLayout: document.getElementById('setting-title-layout') ? document.getElementById('setting-title-layout').value : chat.titleLayout,
                 showTimestamp: document.getElementById('setting-show-timestamp') ? document.getElementById('setting-show-timestamp').checked : chat.showTimestamp,
@@ -211,8 +217,8 @@ function openBubblePresetPreview(presetName) {
         ':host{all:initial;}',
         '.bppv-root{position:fixed;inset:0;z-index:10080;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#000;}',
         '.bppv-box{background:#fff;border-radius:16px;max-width:92vw;max-height:82vh;padding:10px;position:relative;}',
-        '.bppv-close{position:absolute;top:6px;right:8px;border:none;background:rgba(0,0,0,0.05);border-radius:50%;width:26px;height:26px;font-size:14px;color:#666;cursor:pointer;}',
-        '.bppv-title{text-align:center;font-size:14px;font-weight:600;color:#333;margin:4px 0 8px;}',
+        '.bppv-close{position:absolute;top:6px;right:8px;border:none;background:rgba(0,0,0,0.05);border-radius:50%;width:26px;height:26px;font-size:calc(14px * var(--app-font-scale, 1));color:#666;cursor:pointer;}',
+        '.bppv-title{text-align:center;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;color:#333;margin:4px 0 8px;}',
         '.bppv-img{display:block;max-width:calc(92vw - 20px);max-height:calc(82vh - 60px);width:auto;height:auto;border:0;margin:0;border-radius:10px;}',
         '</style>',
         '<div class="bppv-root">',
@@ -272,27 +278,27 @@ function openBubblePresetPicker() {
         ':host{all:initial;}',
         '.bpp-root{position:fixed;inset:0;z-index:10060;display:flex;flex-direction:column;background:radial-gradient(130% 70% at 50% 0%,#ffffff 0%,#fdfdfd 52%,#f6f6f6 100%);pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#000;}',
         '.bpp-head{flex:none;display:flex;align-items:center;gap:6px;padding:56px 14px 12px;background:rgba(255,255,255,.78);border-bottom:.5px solid rgba(0,0,0,.08);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px) saturate(180%);}',
-        '.bpp-back{flex:none;width:34px;height:34px;border:none;background:rgba(0,0,0,.05);border-radius:50%;font-size:22px;line-height:1;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 0 3px 0;}',
-        '.bpp-title{flex:1;text-align:center;font-size:16px;font-weight:600;color:#000;letter-spacing:.3px;}',
+        '.bpp-back{flex:none;width:34px;height:34px;border:none;background:rgba(0,0,0,.05);border-radius:50%;font-size:calc(22px * var(--app-font-scale, 1));line-height:1;color:#000;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 0 3px 0;}',
+        '.bpp-title{flex:1;text-align:center;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#000;letter-spacing:.3px;}',
         '.bpp-search{flex:none;width:34px;height:34px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}',
         '.bpp-search svg,.bpp-searchwrap svg{width:18px;height:18px;display:block;stroke:#111;fill:none;stroke-width:1.7;stroke-linecap:round;}',
         '.bpp-searchwrap{flex:1;display:none;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:12px;background:rgba(0,0,0,.06);}',
         '.bpp-searchwrap svg{flex:none;width:15px;height:15px;stroke:rgba(0,0,0,.45);}',
-        '.bpp-searchwrap input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;color:#111;outline:none;padding:0;}',
-        '.bpp-cancel{flex:none;display:none;border:none;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#0a84ff;cursor:pointer;padding:0 2px;}',
+        '.bpp-searchwrap input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:calc(14px * var(--app-font-scale, 1));color:#111;outline:none;padding:0;}',
+        '.bpp-cancel{flex:none;display:none;border:none;background:transparent;font:inherit;font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#0a84ff;cursor:pointer;padding:0 2px;}',
         '.bpp-head.searching .bpp-title,.bpp-head.searching .bpp-search{display:none;}',
         '.bpp-head.searching .bpp-searchwrap,.bpp-head.searching .bpp-cancel{display:flex;}',
         '.bpp-list{flex:1;overflow-y:auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start;}',
         '.bpp-card{display:flex;flex-direction:column;gap:11px;padding:12px;border-radius:16px;background:rgba(255,255,255,.92);border:.5px solid rgba(0,0,0,.07);box-shadow:0 8px 20px rgba(20,22,30,.07),inset 0 1px 0 rgba(255,255,255,.9);}',
-        '.bpp-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:600;letter-spacing:.2px;color:#111;line-height:1.3;}',
+        '.bpp-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;letter-spacing:.2px;color:#111;line-height:1.3;}',
         '.bpp-act{display:flex;align-items:center;gap:8px;}',
-        '.bpp-eye,.bpp-apply{height:30px;border:.5px solid rgba(0,0,0,.13);background:#fff;color:#111;font:inherit;font-size:12px;font-weight:600;line-height:1;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;}',
+        '.bpp-eye,.bpp-apply{height:30px;border:.5px solid rgba(0,0,0,.13);background:#fff;color:#111;font:inherit;font-size:calc(12px * var(--app-font-scale, 1));font-weight:600;line-height:1;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;}',
         '.bpp-eye{flex:none;width:36px;padding:0;}',
         '.bpp-eye svg{width:17px;height:17px;display:block;stroke:#111;fill:none;stroke-width:1.6;}',
         '.bpp-apply{flex:1;}',
         '.bpp-apply:active{background:#111;color:#fff;}',
         '.bpp-eye:active{background:rgba(0,0,0,.06);}',
-        '.bpp-none{grid-column:1/-1;display:none;padding:36px 0;text-align:center;font-size:13px;color:rgba(0,0,0,.42);letter-spacing:.5px;}',
+        '.bpp-none{grid-column:1/-1;display:none;padding:36px 0;text-align:center;font-size:calc(13px * var(--app-font-scale, 1));color:rgba(0,0,0,.42);letter-spacing:.5px;}',
         '</style>',
         '<div class="bpp-root">',
         '<div class="bpp-head">',
@@ -375,8 +381,8 @@ function openManagePresetsModal() {
         // z-index 要高于气泡库（10000）和加号菜单（10015），否则会被气泡库整个盖住
         ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:#f2f3f7;display:none;flex-direction:column;';
         ov.innerHTML = '<div style="flex:none;display:flex;align-items:center;padding:56px 14px 14px;background:#fff;border-bottom:0.5px solid rgba(0,0,0,0.08);">'
-            + '<button type="button" id="bpfs-back" style="border:none;background:none;font-size:26px;line-height:1;color:#333;padding:0 8px;cursor:pointer;">‹</button>'
-            + '<div style="flex:1;text-align:center;font-size:16px;font-weight:600;color:#111;margin-right:42px;">管理聊天预设</div>'
+            + '<button type="button" id="bpfs-back" style="border:none;background:none;font-size:calc(26px * var(--app-font-scale, 1));line-height:1;color:#333;padding:0 8px;cursor:pointer;">‹</button>'
+            + '<div style="flex:1;text-align:center;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;margin-right:42px;">管理聊天预设</div>'
             + '</div>'
             + '<div id="bpfs-list" style="flex:1;overflow-y:auto;padding:14px;"></div>'
             + '<input type="file" id="bpfs-file" accept="image/*" style="display:none">';
@@ -417,10 +423,10 @@ function _bpfsConfirm(text, onOk) {
         ov.id = 'bpfs-confirm';
         ov.style.cssText = 'position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,0.35);display:none;align-items:center;justify-content:center;padding:0 34px;';
         ov.innerHTML = '<div style="width:100%;max-width:300px;background:#fff;border-radius:16px;overflow:hidden;text-align:center;">'
-            + '<div style="padding:22px 18px 18px;font-size:14px;line-height:1.55;color:#333;" id="bpfs-confirm-text"></div>'
+            + '<div style="padding:22px 18px 18px;font-size:calc(14px * var(--app-font-scale, 1));line-height:1.55;color:#333;" id="bpfs-confirm-text"></div>'
             + '<div style="display:flex;border-top:0.5px solid rgba(0,0,0,0.08);">'
-            + '<button type="button" id="bpfs-confirm-cancel" style="flex:1;padding:13px 0;border:none;background:#fff;font-size:15px;color:#666;cursor:pointer;">取消</button>'
-            + '<button type="button" id="bpfs-confirm-ok" style="flex:1;padding:13px 0;border:none;border-left:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:15px;font-weight:600;color:#e53935;cursor:pointer;">删除</button>'
+            + '<button type="button" id="bpfs-confirm-cancel" style="flex:1;padding:13px 0;border:none;background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#666;cursor:pointer;">取消</button>'
+            + '<button type="button" id="bpfs-confirm-ok" style="flex:1;padding:13px 0;border:none;border-left:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#e53935;cursor:pointer;">删除</button>'
             + '</div></div>';
         document.body.appendChild(ov);
     }
@@ -451,14 +457,14 @@ function _renderBpfsList() {
     list.innerHTML = '';
     const presets = _getBubblePresets();
     if (!presets.length) {
-        list.innerHTML = '<p style="color:#888;margin:20px 0;text-align:center;">暂无预设<br><span style="font-size:12px;">在聊天设置页自定义气泡 CSS 后点「存」即可保存</span></p>';
+        list.innerHTML = '<p style="color:#888;margin:20px 0;text-align:center;">暂无预设<br><span style="font-size:calc(12px * var(--app-font-scale, 1));">在聊天设置页自定义气泡 CSS 后点「存」即可保存</span></p>';
         return;
     }
     presets.forEach((p, idx) => {
         const card = document.createElement('div');
         card.style.cssText = 'background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,0.05);';
         card.innerHTML = '<div style="display:flex;align-items:center;gap:8px;">'
-            + '<div style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;font-weight:600;color:#111;">' + _bppEsc(p.name) + '</div>'
+            + '<div style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#111;">' + _bppEsc(p.name) + '</div>'
             + '<button type="button" class="bpfs-view-btn" title="查看预览" style="' + BPFS_ICON_BTN_CSS + '">' + BPFS_ICONS.view + '</button>'
             + '<button type="button" class="bpfs-upload-btn" title="上传预览图" style="' + BPFS_ICON_BTN_CSS + '">' + BPFS_ICONS.upload + '</button>'
             + '<button type="button" class="bpfs-rename-btn" title="重命名" style="' + BPFS_ICON_BTN_CSS + '">' + BPFS_ICONS.rename + '</button>'
@@ -907,6 +913,7 @@ function setupPresetFeatures() {
                         bilingualBubbleStyle: document.getElementById('setting-bilingual-style') ? document.getElementById('setting-bilingual-style').value : chat.bilingualBubbleStyle,
                         avatarMode: document.getElementById('setting-avatar-mode') ? document.getElementById('setting-avatar-mode').value : chat.avatarMode,
                         avatarRadius: document.getElementById('setting-avatar-radius') ? parseInt(document.getElementById('setting-avatar-radius').value, 10) : chat.avatarRadius,
+                        avatarSize: document.getElementById('setting-avatar-size') ? parseInt(document.getElementById('setting-avatar-size').value, 10) : chat.avatarSize,
                         bubbleBlurEnabled: document.getElementById('setting-bubble-blur') ? document.getElementById('setting-bubble-blur').checked : chat.bubbleBlurEnabled,
                         titleLayout: document.getElementById('setting-title-layout') ? document.getElementById('setting-title-layout').value : chat.titleLayout,
                         showTimestamp: document.getElementById('setting-show-timestamp') ? document.getElementById('setting-show-timestamp').checked : chat.showTimestamp,
@@ -1156,134 +1163,39 @@ function openGlobalCssManageModal() {
 }
 
 function _getSoundPresets() {
-    return db.soundPresets || [];
+    const raw = (window.SoundCenter ? window.SoundCenter.presets() : (db.soundPresets || []));
+    return raw.map(p => ({ name: p.name, url: p.url || p.sendSound || p.receiveSound || '' })).filter(p => p.url);
 }
 function _saveSoundPresets(arr) {
-    db.soundPresets = arr || [];
+    db.soundPresets = (arr || []).map(p => ({ name: p.name, url: p.url || p.sendSound || p.receiveSound || '' }));
     saveData();
 }
 
+// 预设库已改为「一条预设 = 一个命名音频」，入口在消息提示音弹窗底部
 function populateSoundPresetSelect() {
-    const sel = document.getElementById('sound-preset-select');
-    if (!sel) return;
-    const presets = _getSoundPresets();
-    sel.innerHTML = '<option value="">— 选择预设 —</option>';
-    presets.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p.name;
-        opt.textContent = p.name;
-        sel.appendChild(opt);
-    });
+    if (window.SoundCenter) window.SoundCenter.refreshAll();
 }
 
 function saveCurrentSoundAsPreset() {
-    const sendUrl = document.getElementById('global-send-sound-url').value.trim();
-    const receiveUrl = document.getElementById('global-receive-sound-url').value.trim();
-    
-    if (!sendUrl && !receiveUrl) return showToast('提示音配置为空，无法保存');
-    
-    let name = prompt('请输入预设名称（将覆盖同名预设）：');
-    if (!name) return;
-    
-    const presets = _getSoundPresets();
-    const idx = presets.findIndex(p => p.name === name);
-    const preset = { name, sendSound: sendUrl, receiveSound: receiveUrl };
-    
-    if (idx >= 0) presets[idx] = preset; 
-    else presets.push(preset);
-    
-    _saveSoundPresets(presets);
-    populateSoundPresetSelect();
-    showToast('提示音预设已保存');
+    showToast('在预设库填好名字后点「保存」');
 }
 
 function applySoundPreset(name) {
-    const presets = _getSoundPresets();
-    const p = presets.find(x => x.name === name);
+    const p = _getSoundPresets().find(x => x.name === name);
     if (!p) return showToast('未找到该预设');
-    
-    const sendInput = document.getElementById('global-send-sound-url');
-    const receiveInput = document.getElementById('global-receive-sound-url');
-    
-    if (sendInput) sendInput.value = p.sendSound || '';
-    if (receiveInput) receiveInput.value = p.receiveSound || '';
-    
-    db.globalSendSound = p.sendSound || '';
-    db.globalReceiveSound = p.receiveSound || '';
+    db.globalSendSound = p.url;
+    db.globalReceiveSound = p.url;
     saveData();
-    
+    if (window.SoundCenter) window.SoundCenter.refreshAll();
     showToast('已应用提示音预设');
 }
 
 function openSoundManageModal() {
-    const modal = document.getElementById('sound-presets-modal');
-    const list = document.getElementById('sound-presets-list');
-    if (!modal || !list) return;
-    
-    list.innerHTML = '';
-    const presets = _getSoundPresets();
-    if (!presets.length) list.innerHTML = '<p style="color:#888;margin:6px 0;">暂无预设</p>';
-    
-    presets.forEach((p, idx) => {
-        const row = document.createElement('div');
-        row.style.display = 'flex';
-        row.style.justifyContent = 'space-between';
-        row.style.alignItems = 'center';
-        row.style.padding = '8px 0';
-        row.style.borderBottom = '1px solid #f0f0f0';
-
-        const nameDiv = document.createElement('div');
-        nameDiv.style.flex = '1';
-        nameDiv.style.whiteSpace = 'nowrap';
-        nameDiv.style.overflow = 'hidden';
-        nameDiv.style.textOverflow = 'ellipsis';
-        nameDiv.textContent = p.name;
-        row.appendChild(nameDiv);
-
-        const btnWrap = document.createElement('div');
-        btnWrap.style.display = 'flex';
-        btnWrap.style.gap = '6px';
-
-        const applyBtn = document.createElement('button');
-        applyBtn.className = 'btn btn-primary';
-        applyBtn.style.padding = '6px 8px;border-radius:8px';
-        applyBtn.textContent = '应用';
-        applyBtn.onclick = function(){ applySoundPreset(p.name); modal.style.display = 'none'; };
-
-        const renameBtn = document.createElement('button');
-        renameBtn.className = 'btn';
-        renameBtn.style.padding = '6px 8px;border-radius:8px';
-        renameBtn.textContent = '重命名';
-        renameBtn.onclick = function(){
-            const newName = prompt('输入新名称：', p.name);
-            if (!newName) return;
-            const all = _getSoundPresets();
-            all[idx].name = newName;
-            _saveSoundPresets(all);
-            openSoundManageModal();
-            populateSoundPresetSelect();
-        };
-
-        const deleteBtn = document.createElement('button');
-        deleteBtn.className = 'btn';
-        deleteBtn.style.padding = '6px 8px;border-radius:8px;color:#e53935';
-        deleteBtn.textContent = '删除';
-        deleteBtn.onclick = function(){
-            if (!confirm('确认删除该预设？')) return;
-            const all = _getSoundPresets();
-            all.splice(idx,1);
-            _saveSoundPresets(all);
-            openSoundManageModal();
-            populateSoundPresetSelect();
-        };
-
-        btnWrap.appendChild(applyBtn);
-        btnWrap.appendChild(renameBtn);
-        btnWrap.appendChild(deleteBtn);
-        row.appendChild(btnWrap);
-
-        list.appendChild(row);
-    });
-
-    modal.style.display = 'flex';
+    const modal = document.getElementById('sound-settings-modal');
+    if (modal && document.getElementById('sound-manage-view')) {
+        modal.classList.add('visible');
+        if (window.SoundCenter) window.SoundCenter.openManage();
+        return;
+    }
+    showToast('预设管理在「美化 → 消息提示音」里');
 }

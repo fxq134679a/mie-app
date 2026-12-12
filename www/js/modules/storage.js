@@ -901,15 +901,15 @@ function openImportPickerModal(rawData) {
         overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:10001;display:flex;align-items:center;justify-content:center;';
         overlay.innerHTML = `
         <div class="modal-window" style="width:380px;max-width:92%;max-height:84vh;display:flex;flex-direction:column;background:var(--panel-bg,#fff);padding:20px;border-radius:18px;box-shadow:0 12px 32px rgba(0,0,0,0.18);box-sizing:border-box;">
-            <h3 style="margin:0 0 6px 0;font-size:18px;color:var(--text-primary,#1a1a1a);">选择要导入的内容</h3>
-            <div style="font-size:12px;color:#999;margin-bottom:12px;line-height:1.5;">已自动检测这份备份里的数据，勾选想要导入的部分。<br>现有数据不会被删除——角色/群聊按 ID 智能合并，并保留聊天记录与相册。</div>
+            <h3 style="margin:0 0 6px 0;font-size:calc(18px * var(--app-font-scale, 1));color:var(--text-primary,#1a1a1a);">选择要导入的内容</h3>
+            <div style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;margin-bottom:12px;line-height:1.5;">已自动检测这份备份里的数据，勾选想要导入的部分。<br>现有数据不会被删除——角色/群聊按 ID 智能合并，并保留聊天记录与相册。</div>
             <div id="imp-picker-list" style="flex:1;min-height:0;overflow:auto;">
                 ${items.map(it => `
                 <label style="display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:10px;background:#f7f7fa;margin-bottom:6px;${it.detected ? 'cursor:pointer;' : 'opacity:0.45;'}">
                     <input type="checkbox" data-imp-key="${it.key}" ${it.detected ? 'checked' : 'disabled'} style="width:17px;height:17px;flex:none;accent-color:var(--primary-color,#07c160);">
-                    <span style="font-size:18px;flex:none;">${it.icon}</span>
-                    <span style="flex:1;font-size:14px;color:var(--text-primary,#1a1a1a);">${it.name}</span>
-                    <span style="font-size:12px;color:#999;flex:none;">${it.detected ? (it.count + ' ' + it.unit) : '备份中没有'}</span>
+                    <span style="font-size:calc(18px * var(--app-font-scale, 1));flex:none;">${it.icon}</span>
+                    <span style="flex:1;font-size:calc(14px * var(--app-font-scale, 1));color:var(--text-primary,#1a1a1a);">${it.name}</span>
+                    <span style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;flex:none;">${it.detected ? (it.count + ' ' + it.unit) : '备份中没有'}</span>
                 </label>`).join('')}
             </div>
             <div style="display:flex;gap:10px;margin-top:14px;">
@@ -1256,7 +1256,7 @@ function showPersistencePrompt() {
     modal.innerHTML = `
         <div class="modal-window" style="max-width: 320px;">
             <h3 style="margin-bottom: 10px;">🛡️ 防止数据丢失</h3>
-            <p style="color: #666; line-height: 1.6; margin-bottom: 20px; font-size: 14px;">
+            <p style="color: #666; line-height: 1.6; margin-bottom: 20px; font-size: calc(14px * var(--app-font-scale, 1));">
                 为了避免聊天记录被浏览器自动清理，建议开启<strong>持久化存储</strong>保护。<br>
             </p>
             <div style="display: flex; gap: 10px;">

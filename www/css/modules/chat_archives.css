@@ -31,15 +31,15 @@
     border-bottom: 1px solid rgba(0, 0, 0, 0.07);
 }
 
-.archive-panel-header h2 { margin: 0; text-align: center; font-size: 17px; }
-.archive-panel-header button { border: 0; background: none; color: var(--primary-color, #d7899b); font-size: 15px; }
-.archive-panel-header button:first-child { text-align: left; font-size: 30px; }
+.archive-panel-header h2 { margin: 0; text-align: center; font-size: calc(17px * var(--app-font-scale, 1)); }
+.archive-panel-header button { border: 0; background: none; color: var(--primary-color, #d7899b); font-size: calc(15px * var(--app-font-scale, 1)); }
+.archive-panel-header button:first-child { text-align: left; font-size: calc(30px * var(--app-font-scale, 1)); }
 .archive-panel-header button:last-child { text-align: right; }
 
 .archive-help {
     margin: 14px 16px 6px;
     color: #888;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1.5;
 }
 
@@ -67,12 +67,12 @@
     border-radius: 999px;
     background: var(--primary-color, #d7899b);
     color: #fff;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
 }
 
-.archive-meta, .archive-origin { margin-top: 5px; color: #999; font-size: 11px; }
+.archive-meta, .archive-origin { margin-top: 5px; color: #999; font-size: calc(11px * var(--app-font-scale, 1)); }
 .archive-actions { display: flex; flex-direction: column; gap: 5px; }
-.archive-actions button { border: 0; background: none; color: var(--primary-color, #d7899b); font-size: 12px; }
+.archive-actions button { border: 0; background: none; color: var(--primary-color, #d7899b); font-size: calc(12px * var(--app-font-scale, 1)); }
 .archive-actions button.danger { color: #e45b63; }
 
 @media (prefers-color-scheme: dark) {

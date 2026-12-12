@@ -82,7 +82,7 @@
 }
 
 .item-time {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #aaa;
     white-space: nowrap; /* 防止时间换行 */
 }
@@ -90,7 +90,7 @@
 .pin-badge {
     background-color: var(--primary-color);
     color: white;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     font-weight: bold;
     padding: 2px 6px;
     border-radius: 5px;
@@ -105,7 +105,7 @@
     right: 20px;        /* 距离右侧20px */
     background-color: #ff3b30;
     color: white;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 500;
     line-height: 18px;
     min-width: 18px;
@@ -210,7 +210,7 @@
     padding: 0 14px;
     height: 38px;
     border-radius: 20px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     display: flex;
@@ -317,7 +317,7 @@
 }
 
 #chat-list-container .item-time {
-    font-size: 11px !important;
+    font-size: calc(11px * var(--app-font-scale, 1)) !important;
     color: #bbb !important;
     margin-top: -2px;
 }
@@ -331,7 +331,7 @@
     line-height: 18px;
     border-radius: 9px;
     padding: 0 5px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     margin-top: 5px;
     display: none;
 }
@@ -399,7 +399,7 @@
 }
 
 #chat-room-header-default .title {
-    font-size: 16px !important;
+    font-size: calc(16px * var(--app-font-scale, 1)) !important;
     font-weight: 600 !important;
     color: var(--global-title-color) !important;
 }
@@ -517,7 +517,7 @@
     border-radius: 9px;
     background: #000;
     color: #fff;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 600;
     text-align: center;
     opacity: 0;
@@ -593,7 +593,7 @@
 
 .group-nickname {
     position: static;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #666;
     margin-bottom: 2px;
     margin-left: 10px;
@@ -606,8 +606,10 @@
 }
 
 .message-avatar {
-    width: 36px;
-    height: 36px;
+    /* 头像大小：角色设置→美化「头像大小」写入 --chat-avatar-size（默认 36px），
+       圆形/方形头像共用同一尺寸，头像框跟着一起缩放 */
+    width: var(--chat-avatar-size, 36px);
+    height: var(--chat-avatar-size, 36px);
     border-radius: var(--chat-avatar-radius);
     object-fit: cover;
 }
@@ -657,7 +659,7 @@
 .transfer-card .message-time,
 .gift-card .message-time,
 .shop-order-card .message-time {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #aaa;
     position: absolute;
     bottom: 0;
@@ -704,7 +706,7 @@
 
 /* 消息时间戳 - 头像下方模式 */
 .message-info .message-time {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #aaa;
     margin-top: 2px;
     display: none;
@@ -774,7 +776,7 @@
     border: 1px dashed #999 !important;
     color: #555 !important;
     font-family: monospace;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     position: relative;
     white-space: pre-wrap;
 }
@@ -782,7 +784,7 @@
 .message-bubble.debug-visible::before {
     content: '【调试可见】';
     display: block;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #d32f2f;
     margin-bottom: 4px;
     font-weight: bold;
@@ -792,7 +794,7 @@
 .system-notification-bubble {
     background-color: rgba(200, 200, 200, 0.5);
     color: #666;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     padding: 4px 10px;
     border-radius: 10px;
     text-align: center;
@@ -816,7 +818,7 @@
     border-radius: 5px;
     padding: 3px 7px;
     margin: 0 0 6px;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #666;
     line-height: 1.5;
     overflow: hidden;
@@ -849,7 +851,7 @@
 /* 撤回消息样式 */
 .withdrawn-message {
     color: #999;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     padding: 4px 10px;
     text-align: center;
     cursor: pointer;
@@ -859,7 +861,7 @@
 }
 
 .withdrawn-content {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #555;
     background-color: rgba(255, 255, 255, 0.7);
     padding: 8px 12px;
@@ -900,7 +902,7 @@
 
 /* 修复图片/表情包消息时间戳样式 */
 .image-bubble .message-time {
-    font-size: 10px !important;
+    font-size: calc(10px * var(--app-font-scale, 1)) !important;
     position: absolute !important;
     bottom: 0 !important;
     line-height: 1 !important;
@@ -940,7 +942,7 @@
 }
 
 .voice-bubble .duration {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     margin: 0 8px;
     white-space: nowrap;
 }
@@ -983,12 +985,12 @@
     opacity: 0.75;
 }
 .pickup-card-title {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.5px;
 }
 .pickup-card-meta {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     opacity: 0.7;
     white-space: nowrap;
 }
@@ -997,7 +999,7 @@
     border: none;
     background: rgba(122, 108, 255, 0.16);
     color: #5a4fd0;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 600;
     padding: 5px 12px;
     border-radius: 999px;
@@ -1009,7 +1011,7 @@
 }
 
 .voice-transcript {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #555;
     background-color: rgba(255, 255, 255, 0.7);
     padding: 8px 12px;
@@ -1073,7 +1075,7 @@
     overflow-y: auto;
     color: var(--text-color);
     line-height: 1.6;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     background-color: white;
     position: relative;
     z-index: 1;
@@ -1083,7 +1085,7 @@
     background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
     color: white;
     padding: 20px 10px 8px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     display: flex;
     align-items: center;
     gap: 5px;
@@ -1138,7 +1140,7 @@
 }
 
 .transfer-title {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #999;
     margin: 4px 0 0 0;
     display: flex;
@@ -1157,12 +1159,12 @@
     background-color: #FEE500;
     color: #191919;
     font-weight: bold;
-    font-size: 9px;
+    font-size: calc(9px * var(--app-font-scale, 1));
     border-radius: 3px;
 }
 
 .transfer-amount {
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #191919;
     margin: 0;
@@ -1173,7 +1175,7 @@
 }
 
 .transfer-remark {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #666;
     margin: 0;
     font-style: normal;
@@ -1187,7 +1189,7 @@
 }
 
 .transfer-status {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #FEE500;
     background-color: #333;
     padding: 4px 0;
@@ -1250,7 +1252,7 @@
 }
 
 .red-packet-remark {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
@@ -1258,7 +1260,7 @@
 }
 
 .red-packet-type {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     opacity: 0.9;
     margin-top: 2px;
 }
@@ -1279,7 +1281,7 @@
     top: 10px;
     left: 15px;
     color: white;
-    font-size: 24px;
+    font-size: calc(24px * var(--app-font-scale, 1));
     cursor: pointer;
     background: none;
     border: none;
@@ -1287,19 +1289,19 @@
 }
 
 .red-packet-modal-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: bold;
     margin: 0;
 }
 
 .red-packet-modal-amount {
-    font-size: 36px;
+    font-size: calc(36px * var(--app-font-scale, 1));
     font-weight: bold;
     margin: 15px 0 5px;
 }
 
 .red-packet-modal-amount span {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: normal;
 }
 
@@ -1312,7 +1314,7 @@
 
 .red-packet-modal-info {
     padding: 10px 15px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #888;
     border-bottom: 1px solid #eee;
     background: white;
@@ -1354,13 +1356,13 @@
 
 .red-packet-detail-name {
     color: #333;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
 }
 
 .red-packet-detail-time {
     color: #999;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     margin-top: 2px;
 }
 
@@ -1372,12 +1374,12 @@
 
 .red-packet-detail-amount {
     color: #333;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
 }
 
 .red-packet-detail-luck {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #fa9d3b;
     display: flex;
     align-items: center;
@@ -1409,7 +1411,7 @@
 .message-wrapper.received .forwarded-chat-card { border-bottom-left-radius: 4px; }
 
 .forwarded-chat-title {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     white-space: nowrap;
@@ -1418,7 +1420,7 @@
 }
 
 .forwarded-chat-preview {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #888;
     line-height: 1.5;
     display: -webkit-box;
@@ -1428,7 +1430,7 @@
 }
 
 .forwarded-chat-footer {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #aaa;
     border-top: 1px solid #f0f0f0;
     padding-top: 8px;
@@ -1462,14 +1464,14 @@
 }
 
 .gift-card-text {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: bold;
     color: #333;
     font-family: 'Comic Sans MS', 'Chalkduster', 'Handwriting', cursive;
 }
 
 .gift-card-description {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #555;
     background-color: rgba(240, 240, 240, 0.9);
     padding: 8px 12px;
@@ -1501,7 +1503,7 @@
     position: absolute;
     top: 5px;
     right: 5px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: bold;
     color: var(--primary-color);
     border: 2px solid var(--primary-color);
@@ -1522,7 +1524,7 @@
 }
 
 .translation-text {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #555;
     background-color: rgba(255, 255, 255, 0.7);
     padding: 4px 10px;
@@ -1654,7 +1656,7 @@
     text-align: center;
     color: #aaa;
     font-style: italic;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     padding: 10px 0;
     display: none;
 }
@@ -1669,7 +1671,7 @@
     border-radius: 15px;
     cursor: pointer;
     display: block;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 500;
 }
 
@@ -1702,7 +1704,7 @@
 #mention-picker[hidden] { display: none; }
 
 .mention-picker-title {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #999;
     padding: 4px 10px 6px;
 }
@@ -1735,21 +1737,21 @@
 }
 
 .mention-item .mention-name {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #1c1c1e;
     line-height: 1.2;
 }
 
 .mention-item .mention-real {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #999;
     line-height: 1.2;
 }
 
 .mention-item .mention-at {
     margin-left: auto;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #bbb;
 }
 
@@ -1881,14 +1883,14 @@
 }
 
 .reply-preview-name {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     color: var(--primary-color);
     display: block;
 }
 
 .reply-preview-text {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #666;
     margin: 2px 0 0 0;
     white-space: nowrap;
@@ -1899,7 +1901,7 @@
 #cancel-reply-btn {
     background: none;
     border: none;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     color: #999;
     cursor: pointer;
     padding: 5px;
@@ -1920,8 +1922,10 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    transition: height 0.3s cubic-bezier(0.25, 0.8, 0.5, 1);
+    transition: height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     flex-shrink: 0;
+    /* 面板高度动画只影响自己，别把整页消息一起重排/重绘 */
+    contain: layout paint;
 }
 
 #chat-expansion-panel.no-transition {
@@ -1987,6 +1991,9 @@
     scroll-snap-align: start;
     box-sizing: border-box;
     align-content: flex-start;
+    /* 只有当前页参与绘制：翻到下一页时才现画，首帧不用一次画三页图标 */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
 }
 
 .function-pagination {
@@ -2044,7 +2051,7 @@
 }
 
 .expansion-item-name {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #666;
 }
 
@@ -2085,7 +2092,7 @@
 /* 分类行 = 文字 tabs，选中的那条下面一道下划线（不再是胶囊） */
 .sticker-category-item {
     position: relative;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1;
     color: #8e8e93;
     cursor: pointer;
@@ -2150,7 +2157,7 @@
 .sticker-item:active img { transform: scale(0.95); }
 
 .sticker-item-name {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     margin-top: 4px;
     color: #8a8a8e;
     overflow: hidden;
@@ -2165,13 +2172,13 @@
     color: #a0a0a5;
     text-align: center;
     padding: 24px 0;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }
 
 /* 颜文字：当前分类说明 */
 .kao-mode-line {
     padding: 2px 12px 8px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #6d6d72;
 }
 
@@ -2216,7 +2223,7 @@
 }
 
 .kao-pop-title {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #6d6d72;
     letter-spacing: 0.5px;
     text-align: center;
@@ -2236,7 +2243,7 @@
     gap: 6px;
     padding: 7px 13px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #1c1c1e;
     border: 1.5px solid rgba(255, 255, 255, 0.9);
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(238, 238, 244, 0.66));
@@ -2249,7 +2256,7 @@
 
 .kao-pop-chip em {
     font-style: normal;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #98989e;
 }
 
@@ -2279,7 +2286,7 @@
     border: 1.5px solid rgba(255, 255, 255, 0.9);
     border-radius: 16px;
     padding: 7px 13px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     cursor: pointer;
     transition: all 0.15s;
     text-align: center;
@@ -2333,7 +2340,7 @@
 #multi-select-bar.visible { display: flex; }
 
 #multi-select-bar .ms-count {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #1c1c1e;
     background: rgba(255, 255, 255, 0.55);
@@ -2365,7 +2372,7 @@
 
 /* 多选顶栏：取消/全选改细体小字 */
 #cancel-multi-select-btn {
-    font-size: 15px !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
     font-weight: 400 !important;
     color: #1c1c1e !important;
     background: none !important;
@@ -2380,7 +2387,7 @@
     width: auto !important;
     height: auto !important;
     min-width: 0;
-    font-size: 15px !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
     font-weight: 400 !important;
     color: #1c1c1e !important;
     white-space: nowrap;
@@ -2456,7 +2463,7 @@
 }
 
 #capture-result-modal .capture-topbar-title {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.02em;
 }
@@ -2518,7 +2525,7 @@
 }
 
 #capture-result-modal .capture-drawer-title {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #1c1c1e;
 }
@@ -2567,7 +2574,7 @@
     width: 100%;
     padding: 34px 0;
     color: #666;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 
 #capture-result-modal .capture-spinner {
@@ -2628,7 +2635,7 @@
 
 .context-menu.ctx-bubble .context-menu-item {
     padding: 10px 10px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     gap: 9px;
 }
 
@@ -2649,7 +2656,7 @@
     gap: 13px;
     padding: 11px 15px;
     cursor: pointer;
-    font-size: 15.5px;
+    font-size: calc(15.5px * var(--app-font-scale, 1));
     letter-spacing: 0.01em;
     color: #1c1c1e;
     user-select: none;
@@ -2738,7 +2745,7 @@
     background: white;
     border: none;
     padding: 15px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     color: var(--primary-color);
     font-weight: 500;
     cursor: pointer;
@@ -2847,7 +2854,7 @@
     color: white;
     padding: 4px 12px;
     border-radius: 12px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     font-weight: 500;
     z-index: 1002;
     pointer-events: none;
@@ -2864,7 +2871,7 @@
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    font-size: 28px;
+    font-size: calc(28px * var(--app-font-scale, 1));
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -2972,7 +2979,7 @@
     box-shadow: 0 4px 15px rgba(0,0,0,0.1);
     position: relative;
     max-width: 220px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #333;
     line-height: 1.4;
 }
@@ -3052,7 +3059,7 @@
 }
 
 #airdrop-window.collapsed #airdrop-loading-text {
-    font-size: 14px !important;
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
 }
 
 /* AirDrop 动画 */
@@ -3139,13 +3146,13 @@
 
 #send-voice-modal .voice-transcript-placeholder {
     color: #bbb;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     line-height: 1.5;
 }
 
 #send-voice-modal .voice-transcript-text {
     color: #222;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1.6;
     word-break: break-word;
 }
@@ -3272,7 +3279,7 @@
 }
 
 #send-voice-modal .voice-settings-label {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #888;
     margin-bottom: 8px;
     font-weight: 500;
@@ -3290,7 +3297,7 @@
     border-radius: 10px;
     background: #fff;
     color: #555;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     cursor: pointer;
     transition: all 0.2s ease;
     text-align: center;
@@ -3314,7 +3321,7 @@
     border-radius: 10px;
     background: #fff;
     color: #333;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -3345,7 +3352,7 @@
     border: none;
     background: #fff;
     color: #333;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     text-align: left;
     cursor: pointer;
     transition: background 0.15s ease;
@@ -3614,7 +3621,7 @@
 }
 
 .expansion-item-name {
-    font-size: 11.5px !important;
+    font-size: calc(11.5px * var(--app-font-scale, 1)) !important;
     color: #1b1f27 !important;
     font-weight: 500;
     letter-spacing: 0.2px;
@@ -3684,7 +3691,7 @@
     box-sizing: border-box;
     background-color: #f2f2f2;
     color: #555;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.5;
     overflow-y: auto;
     border-radius: inherit;
@@ -3726,7 +3733,7 @@
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.58);
     color: #fff;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     line-height: 1;
     white-space: nowrap;
     z-index: 4;
@@ -3839,7 +3846,7 @@
     border-radius: 16px;
     background: none;
     font-family: -apple-system, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
     letter-spacing: 0;
     color: #111114;
@@ -4144,7 +4151,7 @@
 }
 
 #send-transfer-modal .tf-title {
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #111;
     margin: 4px 0 16px;
@@ -4161,7 +4168,7 @@
 }
 
 #send-transfer-modal .tf-amount-label {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #333;
     margin-bottom: 10px;
 }
@@ -4175,7 +4182,7 @@
 }
 
 #send-transfer-modal .tf-yen {
-    font-size: 40px;
+    font-size: calc(40px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #111;
     line-height: 1;
@@ -4187,7 +4194,7 @@
     border: none;
     outline: none;
     background: transparent;
-    font-size: 40px;
+    font-size: calc(40px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #111;
     caret-color: #34c759;
@@ -4204,7 +4211,7 @@
     border: none;
     outline: none;
     background: transparent;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #111;
     margin-top: 14px;
     padding: 0;
@@ -4238,7 +4245,7 @@
     border-radius: 14px;
     background: rgba(255, 255, 255, 0.92);
     border: 1px solid rgba(0, 0, 0, 0.035);
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #111;
     display: flex;
@@ -4269,7 +4276,7 @@
     border-radius: 16px;
     background: linear-gradient(180deg, #4cd964, #34c759);
     color: #fff;
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -4291,16 +4298,16 @@
 #chat-room-screen .message-bubble.touch .ts-chip {
     display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
     background: rgba(128,128,128,.18); border-radius: 16px; padding: 7px 12px;
-    font-size: 13px; font-weight: 500; user-select: none;
+    font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 500; user-select: none;
 }
-#chat-room-screen .message-bubble.touch .ts-chip i { font-style: normal; font-size: 10px; opacity: .5; }
+#chat-room-screen .message-bubble.touch .ts-chip i { font-style: normal; font-size: calc(10px * var(--app-font-scale, 1)); opacity: .5; }
 #chat-room-screen .message-bubble.touch .ts-detail {
     background: rgba(0,0,0,.75); color: #fff; border-radius: 12px;
-    padding: 8px 12px; font-size: 12px; line-height: 1.7; max-width: 230px;
+    padding: 8px 12px; font-size: calc(12px * var(--app-font-scale, 1)); line-height: 1.7; max-width: 230px;
     white-space: pre-line; text-align: left;
 }
 #chat-room-screen .message-bubble.touch .ts-rest,
 #chat-room-screen .message-bubble.touch .bubble-content {
-    font-size: 14px; line-height: 1.5; max-width: 230px;
+    font-size: calc(14px * var(--app-font-scale, 1)); line-height: 1.5; max-width: 230px;
     word-break: break-word; white-space: pre-wrap;
 }

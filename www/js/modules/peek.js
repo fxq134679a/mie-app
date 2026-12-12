@@ -1067,7 +1067,7 @@ function renderPeekPoolList() {
     if (!list) return;
     const pool = db.peekImagePool || [];
     if (pool.length === 0) {
-        list.innerHTML = '<div style="grid-column: 1 / -1; font-size: 12px; color: #999; padding: 4px 2px; line-height: 1.5;">图片库还是空的。上传几张图后，相册 APP 生成照片时会从勾选的图片里随机选用。</div>';
+        list.innerHTML = '<div style="grid-column: 1 / -1; font-size: calc(12px * var(--app-font-scale, 1)); color: #999; padding: 4px 2px; line-height: 1.5;">图片库还是空的。上传几张图后，相册 APP 生成照片时会从勾选的图片里随机选用。</div>';
         return;
     }
     list.innerHTML = '';
@@ -1147,7 +1147,7 @@ function renderIconPresetList() {
     if (!list) return;
     const presets = db.peekIconPresets || [];
     if (presets.length === 0) {
-        list.innerHTML = '<div style="font-size:12px;color:#999;padding:6px 2px;line-height:1.5;">还没有预设。给上面的 App 上传自定义图标后，就能一键打包保存，别的角色直接套用。</div>';
+        list.innerHTML = '<div style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;padding:6px 2px;line-height:1.5;">还没有预设。给上面的 App 上传自定义图标后，就能一键打包保存，别的角色直接套用。</div>';
         return;
     }
     list.innerHTML = '';
@@ -1162,11 +1162,11 @@ function renderIconPresetList() {
             </div>
             <div class="peek-settings-item-info">
                 <div class="peek-settings-item-name">${escapePresetHtml(p.name)}</div>
-                <div style="font-size: 11px; color: #999;">${keys.length} 个自定义图标</div>
+                <div style="font-size: calc(11px * var(--app-font-scale, 1)); color: #999;">${keys.length} 个自定义图标</div>
             </div>
             <div class="peek-settings-item-icon-actions">
-                <button type="button" class="peek-preset-apply-btn btn btn-neutral btn-small" style="padding: 3px 8px; font-size: 12px;">应用到 TA</button>
-                <button type="button" class="peek-preset-del-btn btn btn-neutral btn-small" style="padding: 3px 8px; font-size: 12px; color: #c66;">删除</button>
+                <button type="button" class="peek-preset-apply-btn btn btn-neutral btn-small" style="padding: 3px 8px; font-size: calc(12px * var(--app-font-scale, 1));">应用到 TA</button>
+                <button type="button" class="peek-preset-del-btn btn btn-neutral btn-small" style="padding: 3px 8px; font-size: calc(12px * var(--app-font-scale, 1)); color: #c66;">删除</button>
             </div>`;
         row.querySelector('.peek-preset-apply-btn').addEventListener('click', async () => {
             const char = db.characters.find(c => c.id === currentChatId);

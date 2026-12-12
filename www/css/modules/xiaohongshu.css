@@ -383,7 +383,7 @@
   position: absolute;
   top: 12px;
   left: 16px;
-  font-size: 48px;
+  font-size: calc(48px * var(--app-font-scale, 1));
   color: #4a7fb5;
   font-family: Georgia, serif;
   line-height: 1;
@@ -394,7 +394,7 @@
   position: absolute;
   bottom: 8px;
   right: 16px;
-  font-size: 48px;
+  font-size: calc(48px * var(--app-font-scale, 1));
   color: #4a7fb5;
   font-family: Georgia, serif;
   line-height: 1;

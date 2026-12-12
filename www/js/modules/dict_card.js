@@ -200,7 +200,7 @@
     if (state === 'loading') { body.classList.add('loading'); body.textContent = '查词中…'; return; }
     if (state === 'not-loaded') {
       body.classList.add('not-loaded');
-      body.innerHTML = '<div class="dict-need-import">请先导入韩语词典</div><div style="font-size:12px;">（在「单词本」App 的设置中导入 .mdx 文件）</div>';
+      body.innerHTML = '<div class="dict-need-import">请先导入韩语词典</div><div style="font-size:calc(12px * var(--app-font-scale, 1));">（在「单词本」App 的设置中导入 .mdx 文件）</div>';
       return;
     }
     if (state === 'not-found') {

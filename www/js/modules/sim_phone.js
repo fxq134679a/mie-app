@@ -64,8 +64,84 @@
         if (battTimer) { clearInterval(battTimer); battTimer = null; }
     }
 
-    /* 状态图标自定义 CSS：独立 <style>，textContent 写入避免闭合标签逃逸 */
+    /* 状态图标自定义 CSS：独立 <style>，textContent 写入避免闭合标签逃逸。
+       注意：这段 CSS 由用户上传，必须只作用于状态栏（#sim-status-bar）。
+       否则用户随手写的 * { font-family: ... } / body { ... } 会泄漏到整个 App，
+       把「默认字体」也一起改掉（字体设置看着是默认，实际全页变样）。 */
     var ICONS_STYLE_ID = 'sim-icons-css';
+    var STATUS_SCOPE = '#sim-status-bar';
+
+    /* 给一条选择器加状态栏作用域：html/body/:root 映射到状态栏自身，其余挂在其下 */
+    function scopeSelector(sel) {
+        var s = sel.trim();
+        if (!s) return '';
+        if (/^(:root|html|body)$/i.test(s)) return STATUS_SCOPE;
+        if (s.indexOf(STATUS_SCOPE) === 0) return s;
+        return STATUS_SCOPE + ' ' + s;
+    }
+
+    /* 逐层给用户 CSS 加作用域；@font-face / @keyframes 原样保留，@media 等递归处理 */
+    function scopeStatusCss(css) {
+        var out = '';
+        var i = 0;
+        var len = css.length;
+        while (i < len) {
+            var sel = '';
+            while (i < len && css[i] !== '{') {
+                if (css[i] === '/' && css[i + 1] === '*') {
+                    var ce = css.indexOf('*/', i + 2);
+                    ce = ce === -1 ? len : ce + 2;
+                    sel += css.slice(i, ce);
+                    i = ce;
+                    continue;
+                }
+                sel += css[i];
+                i++;
+            }
+            if (i >= len) break; /* 结尾的残片（多半是注释）直接丢 */
+            i++; /* 跳过 '{' */
+            var depth = 1;
+            var body = '';
+            while (i < len && depth > 0) {
+                var ch = css[i];
+                if (ch === '/' && css[i + 1] === '*') {
+                    var ce2 = css.indexOf('*/', i + 2);
+                    ce2 = ce2 === -1 ? len : ce2 + 2;
+                    body += css.slice(i, ce2);
+                    i = ce2;
+                    continue;
+                }
+                if (ch === '"' || ch === "'") {
+                    var q = ch;
+                    var j = i + 1;
+                    while (j < len && css[j] !== q) { if (css[j] === '\\') j++; j++; }
+                    body += css.slice(i, Math.min(j + 1, len));
+                    i = j + 1;
+                    continue;
+                }
+                if (ch === '{') depth++;
+                else if (ch === '}') { depth--; if (depth === 0) { i++; break; } }
+                body += ch;
+                i++;
+            }
+            var selClean = sel.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+            if (!selClean) continue;
+            if (selClean.charAt(0) === '@') {
+                if (/^@(media|supports|layer|container|document)\b/i.test(selClean)) {
+                    out += selClean + '{' + scopeStatusCss(body) + '}';
+                }
+                /* @import 之类会引入外部样式，直接丢弃；@font-face / @keyframes 保留 */
+                else if (/^@(font-face|keyframes|-webkit-keyframes|property|page)\b/i.test(selClean)) {
+                    out += selClean + '{' + body + '}';
+                }
+                continue;
+            }
+            var scoped = selClean.split(',').map(scopeSelector).filter(Boolean).join(', ');
+            if (scoped) out += scoped + '{' + body + '}';
+        }
+        return out;
+    }
+
     function setIconsCss(css) {
         var st = document.getElementById(ICONS_STYLE_ID);
         if (!st) {
@@ -73,7 +149,11 @@
             st.id = ICONS_STYLE_ID;
             (document.head || document.body).appendChild(st);
         }
-        st.textContent = css || '';
+        try {
+            st.textContent = css ? scopeStatusCss(css) : '';
+        } catch (e) {
+            st.textContent = '';
+        }
     }
 
     function applySimPhone() {

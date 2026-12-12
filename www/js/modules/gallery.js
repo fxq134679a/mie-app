@@ -289,8 +289,8 @@ function renderGalleryList(char) {
         el.innerHTML = `
             <div style="width: 50px; height: 50px; background-image: url('${item.url}'); background-size: cover; background-position: center; border-radius: 4px; flex-shrink: 0;"></div>
             <div style="flex: 1; overflow: hidden;">
-                <div style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px;">${item.name}</div>
-                <div style="font-size: 12px; color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.url}</div>
+                <div style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(14px * var(--app-font-scale, 1));">${item.name}</div>
+                <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.url}</div>
             </div>
             <button class="btn btn-danger btn-small delete-btn" style="padding: 4px 8px;">删除</button>
         `;
@@ -341,7 +341,7 @@ function renderGalleryPresets() {
         el.innerHTML = `
             <div>
                 <div style="font-weight: 500;">${preset.name}</div>
-                <div style="font-size: 12px; color: #999;">${preset.items.length} 张图片</div>
+                <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999;">${preset.items.length} 张图片</div>
             </div>
             <div style="display: flex; gap: 5px;">
                 <button class="btn btn-primary btn-small load-btn">加载</button>

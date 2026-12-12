@@ -1271,7 +1271,7 @@ function calOpenSettingsModal() {
             ${calState.config.festivalIconImage ? 'data-active="true"' : ""}
             title="上传图片">
             <input type="file" id="cal-fest-icon-file" accept="image/*" style="display:none">
-            <span style="font-size:13px">🖼</span>
+            <span style="font-size:calc(13px * var(--app-font-scale, 1))">🖼</span>
         </label>`;
 
     const autoOn = !!calState.config.autoGenerateEnabled;
@@ -1284,7 +1284,7 @@ function calOpenSettingsModal() {
             <div class="calendar-edit-modal calendar-theme-modal" id="cal-theme-modal">
                 <div class="calendar-theme-modal-head">
                     <strong>日历设置</strong>
-                    <button type="button" class="calendar-icon-btn" id="cal-theme-close" aria-label="关闭" style="font-size:14px">✕</button>
+                    <button type="button" class="calendar-icon-btn" id="cal-theme-close" aria-label="关闭" style="font-size:calc(14px * var(--app-font-scale, 1))">✕</button>
                 </div>
                 <div class="cal-setting-label">配色</div>
                 <div class="calendar-theme-grid">${themesHtml}</div>

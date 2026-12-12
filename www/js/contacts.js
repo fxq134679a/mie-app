@@ -1016,10 +1016,10 @@ function showProfileCardMenu(charId) {
     overlay.style.cssText = 'position:fixed;inset:0;z-index:10011;background:rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:flex-end;padding:0 10px calc(10px + env(safe-area-inset-bottom, 0px));';
     overlay.innerHTML = `
         <div style="border-radius:14px;overflow:hidden;background:rgba(248,248,250,.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);">
-            <button type="button" data-act="view" style="display:block;width:100%;padding:16px 0;background:none;border:none;border-bottom:0.5px solid rgba(60,60,67,.29);font-size:17px;color:#007aff;font-family:-apple-system,sans-serif;">查看档案</button>
-            <button type="button" data-act="edit" style="display:block;width:100%;padding:16px 0;background:none;border:none;font-size:17px;color:#007aff;font-weight:600;font-family:-apple-system,sans-serif;">编辑档案</button>
+            <button type="button" data-act="view" style="display:block;width:100%;padding:16px 0;background:none;border:none;border-bottom:0.5px solid rgba(60,60,67,.29);font-size:calc(17px * var(--app-font-scale, 1));color:#007aff;font-family:-apple-system,sans-serif;">查看档案</button>
+            <button type="button" data-act="edit" style="display:block;width:100%;padding:16px 0;background:none;border:none;font-size:calc(17px * var(--app-font-scale, 1));color:#007aff;font-weight:600;font-family:-apple-system,sans-serif;">编辑档案</button>
         </div>
-        <button type="button" data-act="cancel" style="margin-top:8px;width:100%;padding:16px 0;border:none;border-radius:14px;background:#fff;font-size:17px;font-weight:600;color:#007aff;font-family:-apple-system,sans-serif;">取消</button>
+        <button type="button" data-act="cancel" style="margin-top:8px;width:100%;padding:16px 0;border:none;border-radius:14px;background:#fff;font-size:calc(17px * var(--app-font-scale, 1));font-weight:600;color:#007aff;font-family:-apple-system,sans-serif;">取消</button>
     `;
     document.body.appendChild(overlay);
 

@@ -368,8 +368,8 @@ function renderCategoryList() {
     list.innerHTML = categories.map((cat, index) => `
         <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid #eee;">
             <div style="flex:1;">
-                <div style="font-weight:bold;">${escapeShopText(cat.name)} <span style="font-weight:normal; color:#999; font-size:12px;">(${escapeShopText(cat.id)})</span></div>
-                <div style="font-size:12px; color:#666;">${escapeShopText(cat.prompt)}</div>
+                <div style="font-weight:bold;">${escapeShopText(cat.name)} <span style="font-weight:normal; color:#999; font-size:calc(12px * var(--app-font-scale, 1));">(${escapeShopText(cat.id)})</span></div>
+                <div style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666;">${escapeShopText(cat.prompt)}</div>
             </div>
             <button class="btn btn-danger btn-small" data-category-index="${index}" style="margin-left:10px;">删除</button>
         </div>
@@ -695,13 +695,13 @@ function renderShopError(errorMessage = '进货失败了，请稍后再试') {
     
     let html = `
         <div class="shop-empty-state">
-            <div style="font-size: 36px; margin-bottom: 12px;">${isApiError ? '⚙️' : '🚧'}</div>
+            <div style="font-size: calc(36px * var(--app-font-scale, 1)); margin-bottom: 12px;">${isApiError ? '⚙️' : '🚧'}</div>
             <div class="empty-title">${errorMessage}</div>
     `;
     
     if (isApiError) {
         html += `
-            <p style="font-size: 12px; color: #999; margin-top: 10px;">请先在设置中配置API接口</p>
+            <p style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; margin-top: 10px;">请先在设置中配置API接口</p>
             <button class="btn btn-primary" onclick="switchScreen('api-settings-screen')" style="margin-top: 15px;">去配置API</button>
         `;
     } else {
@@ -1270,7 +1270,7 @@ function renderCartPage() {
 
     const listHtml = isEmpty
         ? `<div class="shop-empty-state">
-                <div style="font-size: 48px; margin-bottom: 12px;">🛒</div>
+                <div style="font-size: calc(48px * var(--app-font-scale, 1)); margin-bottom: 12px;">🛒</div>
                 <div class="empty-title">购物车是空的</div>
                 <div class="empty-subtitle">去逛逛，把喜欢的商品加进来吧</div>
             </div>`
@@ -1324,7 +1324,7 @@ function renderDeliveryPage() {
     if (shopState.orders.length === 0) {
         container.innerHTML = `
             <div class="shop-empty-state">
-                <div style="font-size: 48px; margin-bottom: 12px;">📦</div>
+                <div style="font-size: calc(48px * var(--app-font-scale, 1)); margin-bottom: 12px;">📦</div>
                 <div class="empty-title">暂无订单</div>
                 <div class="empty-subtitle">下单后可以在这里查看配送状态</div>
             </div>
@@ -1340,16 +1340,16 @@ function renderDeliveryPage() {
         return `
             <div class="shop-order-card" style="background: white; border-radius: 12px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                    <div style="font-size: 12px; color: #999;">订单号: ${order.orderId}</div>
-                    <div style="font-size: 12px; color: ${statusColor}; font-weight: 600;">${statusIcon} ${statusText}</div>
+                    <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999;">订单号: ${order.orderId}</div>
+                    <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: ${statusColor}; font-weight: 600;">${statusIcon} ${statusText}</div>
                 </div>
-                <div style="font-size: 14px; color: #333; margin-bottom: 8px;">${order.items}</div>
+                <div style="font-size: calc(14px * var(--app-font-scale, 1)); color: #333; margin-bottom: 8px;">${order.items}</div>
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <div style="font-size: 16px; font-weight: 600; color: #FF6B00;">¥${order.totalPrice}</div>
-                    <div style="font-size: 12px; color: #999;">${order.deliveryType} · ${order.time}</div>
+                    <div style="font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 600; color: #FF6B00;">¥${order.totalPrice}</div>
+                    <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999;">${order.deliveryType} · ${order.time}</div>
                 </div>
                 ${order.status !== 'delivered' ? `
-                    <button class="btn btn-secondary" style="width: 100%; margin-top: 10px; font-size: 13px;" onclick="confirmOrderDelivery(${index})">确认送达</button>
+                    <button class="btn btn-secondary" style="width: 100%; margin-top: 10px; font-size: calc(13px * var(--app-font-scale, 1));" onclick="confirmOrderDelivery(${index})">确认送达</button>
                 ` : ''}
             </div>
         `;
@@ -1357,7 +1357,7 @@ function renderDeliveryPage() {
     
     container.innerHTML = `
         <div style="padding: 12px;">
-            <h3 style="margin: 0 0 15px 0; font-size: 18px; color: #333;">我的订单</h3>
+            <h3 style="margin: 0 0 15px 0; font-size: calc(18px * var(--app-font-scale, 1)); color: #333;">我的订单</h3>
             ${ordersHtml}
         </div>
     `;

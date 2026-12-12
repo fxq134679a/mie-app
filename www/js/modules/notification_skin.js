@@ -201,7 +201,7 @@ body.a-mode #toast-notification.notif-custom:not(.simple) .ios-notification-bann
             modal.className = 'modal-overlay';
             modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);justify-content:center;align-items:center;z-index:9999;';
             modal.innerHTML = '<div class="modal-window" style="max-width:520px;background:var(--panel-bg,#fff);padding:14px;border-radius:12px;box-shadow:0 12px 36px rgba(10,10,20,.12);">' +
-                '<h3 style="margin:0 0 10px;font-size:16px;">管理通知栏预设</h3>' +
+                '<h3 style="margin:0 0 10px;font-size:calc(16px * var(--app-font-scale, 1));">管理通知栏预设</h3>' +
                 '<div id="notif-css-manage-list" style="max-height:50vh;overflow:auto;"></div>' +
                 '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;"><button type="button" id="notif-css-manage-close" class="btn btn-primary">关闭</button></div>' +
                 '</div>';
@@ -222,14 +222,14 @@ body.a-mode #toast-notification.notif-custom:not(.simple) .ios-notification-bann
             const input = document.createElement('input');
             input.type = 'text';
             input.value = p.name;
-            input.style.cssText = 'flex:1;min-width:0;padding:6px 8px;border:1px solid #e5e5e5;border-radius:8px;font-size:13px;';
+            input.style.cssText = 'flex:1;min-width:0;padding:6px 8px;border:1px solid #e5e5e5;border-radius:8px;font-size:calc(13px * var(--app-font-scale, 1));';
             row.appendChild(input);
 
             const mkBtn = (label, handler) => {
                 const b = document.createElement('button');
                 b.type = 'button';
                 b.className = 'btn btn-small';
-                b.style.cssText = 'padding:5px 8px;font-size:12px;margin:0;';
+                b.style.cssText = 'padding:5px 8px;font-size:calc(12px * var(--app-font-scale, 1));margin:0;';
                 b.textContent = label;
                 b.addEventListener('click', handler);
                 row.appendChild(b);

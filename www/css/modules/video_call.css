@@ -154,7 +154,7 @@
 
 .vc-load-name {
     margin-top: 30px;
-    font-size: 42px;
+    font-size: calc(42px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #fff;
     letter-spacing: 2px;
@@ -173,7 +173,7 @@
 
 #vc-status-main {
     display: inline-block;
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     color: rgba(255,255,255,0.92);
     letter-spacing: 1px;
     transition: opacity 0.25s ease;
@@ -227,8 +227,8 @@
     margin-top: 10px;
 }
 
-.vc-contact-info .name { font-size: 20px; font-weight: 600; text-align: center; margin-bottom: 4px; color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,0.4); }
-.vc-contact-info .time { font-size: 13px; color: rgba(255,255,255,0.75); font-family: monospace; text-align: center; letter-spacing: 1px; }
+.vc-contact-info .name { font-size: calc(20px * var(--app-font-scale, 1)); font-weight: 600; text-align: center; margin-bottom: 4px; color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,0.4); }
+.vc-contact-info .time { font-size: calc(13px * var(--app-font-scale, 1)); color: rgba(255,255,255,0.75); font-family: monospace; text-align: center; letter-spacing: 1px; }
 
 .vc-header-avatar {
     width: 64px; height: 64px;
@@ -274,12 +274,12 @@
 .vc-msg-row.user { align-self: flex-end; text-align: right; align-items: flex-end; }
 
 .vc-text-visual {
-    font-family: var(--vc-font-serif); font-size: 13px; line-height: 1.5; margin-bottom: 4px; font-style: italic;
+    font-family: var(--vc-font-serif); font-size: calc(13px * var(--app-font-scale, 1)); line-height: 1.5; margin-bottom: 4px; font-style: italic;
 }
 .vc-text-visual.ai { color: var(--vc-ai-color); }
 .vc-text-visual.user { color: #9e998e; }
 
-.vc-text-voice { font-size: 15px; line-height: 1.5; font-weight: 300; }
+.vc-text-voice { font-size: calc(15px * var(--app-font-scale, 1)); line-height: 1.5; font-weight: 300; }
 .vc-text-voice.ai { color: var(--vc-ai-voice); text-shadow: 0 0 8px rgba(255,255,255,0.15); }
 .vc-text-voice.user { color: var(--vc-user-voice); }
 
@@ -313,7 +313,7 @@
 
 .vc-c-label {
     margin-top: 12px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: rgba(255,255,255,0.95);
     text-shadow: 0 1px 6px rgba(0,0,0,0.4);
     white-space: nowrap;
@@ -362,7 +362,7 @@
     background: transparent;
     border: none;
     color: #fff;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     outline: none;
     padding: 8px 0;
 }
@@ -436,7 +436,7 @@
     border: none;
     border-bottom: 1px solid rgba(0,0,0,0.1);
     color: var(--vc-accent-color);
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 400;
     cursor: pointer;
     transition: background 0.2s;
@@ -452,7 +452,7 @@
     border-radius: 14px;
     padding: 16px;
     color: var(--vc-accent-color);
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
     border: none;
     width: 100%;
@@ -462,7 +462,7 @@
 
 .vc-type-icon, .vc-type-desc { display: none; }
 .vc-type-info { align-items: center; }
-.vc-type-label { font-weight: 400; font-size: 18px; }
+.vc-type-label { font-weight: 400; font-size: calc(18px * var(--app-font-scale, 1)); }
 
 
 /* =========================================
@@ -489,7 +489,7 @@
 }
 
 .vc-type-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
     color: var(--vc-modal-text);
 }
@@ -501,7 +501,7 @@
     color: var(--vc-modal-text-sub);
     width: 30px; height: 30px;
     border-radius: 50%;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     line-height: 1;
     display: flex; align-items: center; justify-content: center;
     cursor: pointer;
@@ -522,7 +522,7 @@
     text-align: center;
     color: var(--vc-modal-text-sub);
     margin-top: 60px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
 }
 
 /* 列表项容器 */
@@ -548,7 +548,7 @@
 .vc-history-icon {
     width: 24px; height: 24px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     margin-right: 12px;
     color: var(--vc-modal-text-sub);
     background: transparent;
@@ -563,12 +563,12 @@
     gap: 2px;
 }
 .vc-history-title {
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 600;
     color: var(--vc-modal-text);
 }
 .vc-history-subtitle {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: var(--vc-modal-text-sub);
 }
 
@@ -578,7 +578,7 @@
     gap: 10px;
 }
 .vc-history-date {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: var(--vc-modal-text-sub);
 }
 .vc-history-info-icon {
@@ -587,7 +587,7 @@
     border-radius: 50%;
     color: var(--vc-accent-color);
     display: flex; align-items: center; justify-content: center;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-family: serif;
     font-weight: bold;
 }
@@ -609,7 +609,7 @@
 
 .vc-detail-content {
     padding: 16px 20px 16px 0;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.6;
     color: var(--vc-modal-text);
 }
@@ -623,7 +623,7 @@
     border: 1px solid rgba(0,0,0,0.05);
 }
 .vc-summary-label {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: var(--vc-modal-text-sub);
     text-transform: uppercase;
     margin-bottom: 4px;
@@ -637,7 +637,7 @@
     color: var(--vc-modal-text);
 }
 .vc-log-line { margin-bottom: 6px; display: block; }
-.vc-log-role { font-weight: 600; margin-right: 4px; font-size: 13px; color: var(--vc-modal-text-sub); }
+.vc-log-role { font-weight: 600; margin-right: 4px; font-size: calc(13px * var(--app-font-scale, 1)); color: var(--vc-modal-text-sub); }
 .vc-log-text { color: var(--vc-modal-text); }
 .vc-log-visual { color: var(--vc-modal-text-sub); font-style: italic; }
 
@@ -648,7 +648,7 @@
     align-items: center;
     gap: 10px;
     padding: 6px 2px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: var(--vc-modal-text);
     border-bottom: 1px dashed rgba(0, 0, 0, 0.06);
 }
@@ -656,13 +656,13 @@
 .vc-sound-time {
     font-variant-numeric: tabular-nums;
     color: var(--vc-modal-text-sub);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     flex: none;
 }
 .vc-sound-name { flex: 1; }
 .vc-sound-play {
     flex: none;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: var(--vc-modal-text-sub);
 }
 .vc-sound-line.has-clip { cursor: pointer; }
@@ -861,7 +861,7 @@
     background: transparent; /* 去掉黑色遮幕 */
     text-shadow: 0 1px 2px rgba(0,0,0,0.8); /* 增加阴影保证清晰度 */
     color: #fff;
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     text-align: center;
     font-family: monospace;
     pointer-events: none;
@@ -947,7 +947,7 @@
 .vc-context-item {
     padding: 10px 16px;
     color: #fff;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     text-align: center;
     cursor: pointer;
     border-radius: 8px;
@@ -965,7 +965,7 @@
 
 .vc-voice-trans {
     display: block;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     opacity: 0.7;
     margin-top: 4px;
     font-weight: normal;
@@ -978,7 +978,7 @@
     display: flex; align-items: center; justify-content: center; gap: 9px;
     margin: 0 auto 16px; padding: 8px 18px; max-width: 82%;
     background: rgba(0,0,0,0.45); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    border-radius: 999px; color: #fff; font-size: 14px; line-height: 1.45;
+    border-radius: 999px; color: #fff; font-size: calc(14px * var(--app-font-scale, 1)); line-height: 1.45;
     text-shadow: 0 1px 4px rgba(0,0,0,0.3);
 }
 .vc-live-dot {
@@ -1000,7 +1000,7 @@
     padding: 5px 14px; border-radius: 999px;
     background: rgba(0,0,0,0.35);
     -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-    color: rgba(255,255,255,0.88); font-size: 12px;
+    color: rgba(255,255,255,0.88); font-size: calc(12px * var(--app-font-scale, 1));
     animation: vcHintIn 0.35s ease;
 }
 .vc-sound-hint svg { width: 12px; height: 12px; fill: currentColor; opacity: 0.9; flex: none; }

@@ -87,6 +87,7 @@ const defaultIcons = {
     'day-mode-btn': {name: '白昼模式', url: 'https://i.postimg.cc/Jz0tYqnT/chan-145.png'},
     'night-mode-btn': {name: '夜间模式', url: 'https://i.postimg.cc/htYvkdQK/chan-146.png'},
     'console-screen': {name: '控制台', url: 'https://i.postimg.cc/sfMwnRvn/ji-lichan-(128).png'},
+    'game-lobby-screen': {name: 'Steam', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="stg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a475e"/><stop offset="1" stop-color="#0f1a26"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#stg)"/><rect x="12.5" y="23.5" width="39" height="20.5" rx="10" fill="none" stroke="#66c0f4" stroke-width="3.4"/><path d="M23.5 29.5v8.5M19.2 33.7h8.6" stroke="#66c0f4" stroke-width="3.2" stroke-linecap="round"/><circle cx="40.5" cy="31.6" r="2.3" fill="#c7d5e0"/><circle cx="45.4" cy="36.6" r="2.3" fill="#c7d5e0"/></svg>')},
     'storage-analysis-screen': {name: '存储分析', url: 'https://i.postimg.cc/J0F3Lt0T/chan-107.png'},
     'widget-market-screen': {name: '小组件', url: 'https://i.postimg.cc/NG2k67zS/ji-lichan-(138).png'},
     'reader-bookshelf-screen': {name: '阅读器', url: 'https://i.postimg.cc/FHkvm6WG/ji-lichan-(41).png'},
@@ -217,7 +218,7 @@ const globalSettingKeys = [
     'globalCssPresets', 'notificationCss', 'notificationCssPresets', 'fontPresets', 'homeSignature', 'insWidgetSettings', 'homeWidgetSettings', 'coupleWidget',
     'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
     'globalSendSound', 'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
-    'chatPresets', 'journalFont', 'journalRoleFonts', 'journalFontSize', 'journalPageMode', 'diaryPaperPresets', 'diaryPaperCssPresets',
+    'chatPresets', 'journalFont', 'journalRoleFonts', 'journalFontSize', 'journalPageMode', 'diaryPaperPresets', 'diaryPaperCssPresets', 'userFont',
     'simPhoneEnabled',
     'simPhoneOutsideBg', 'simPhoneFrameColor', 'simPhoneShowTime', 'simPhoneShowIcons', 'simPhoneBatteryDrain', 'simPhoneIconsCss',
     'cotSettings', 'cotPresets', 'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint',
@@ -228,7 +229,9 @@ const globalSettingKeys = [
     'mailboxLetters', 'wallet', 'cardPools', 'cardDrawPrefs',
     'communityMoments', 'communityGroups', 'communitySettings', 'wxEmojiRecent', 'kaomojiData',
     'weatherFx', 'worldBookTimedState', 'wbCategories', 'clickEffect',
-    'coupleSpace'
+    'coupleSpace',
+    'customGames', 'gameSaves',
+    'userBubbleThemes', 'defaultBubbleThemeId'
 ];
 
 
@@ -421,11 +424,14 @@ var db = {
     characters: [],
     groups: [],
     apiSettings: {},
+    customGames: [],   // 游戏大厅：导入的本地小游戏
+    gameSaves: {},     // 游戏大厅：每个游戏的存档
     wallpaper: 'https://i.postimg.cc/W4Z9R9x4/ins-1.jpg',
     myStickers: [],
     homeScreenMode: 'night',
     worldBooks: [],
     fontUrl: '',
+    userFont: '',
     journalFont: '',
     journalRoleFonts: {},
     customIcons: {},
@@ -722,6 +728,7 @@ function initDatabase() {
                 wallpaper: data.wallpaper || 'https://i.postimg.cc/W4Z9R9x4/ins-1.jpg',
                 homeScreenMode: data.homeScreenMode || 'night',
                 fontUrl: data.fontUrl || '',
+                userFont: data.userFont || '',
                 journalFont: data.journalFont || '',
                 journalRoleFonts: data.journalRoleFonts || {},
                 customIcons: data.customIcons || {},
@@ -852,6 +859,7 @@ const loadData = async () => {
             wallpaper: 'https://i.postimg.cc/W4Z9R9x4/ins-1.jpg',
             homeScreenMode: 'night',
             fontUrl: '',
+            userFont: '',
             customIcons: {},
             iconPresets: [],
             apiPresets: [],
@@ -913,7 +921,9 @@ const loadData = async () => {
             simPhoneShowIcons: true,
             simPhoneBatteryDrain: false,
             simPhoneIconsCss: '',
-            clickEffect: { on: false, type: 'star', scale: 1 }
+            clickEffect: { on: false, type: 'star', scale: 1 },
+            userBubbleThemes: [],
+            defaultBubbleThemeId: ''
         };
         db[key] = settings[key] !== undefined ? settings[key] : (defaultValue[key] !== undefined ? JSON.parse(JSON.stringify(defaultValue[key])) : undefined);
     });

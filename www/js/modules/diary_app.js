@@ -301,7 +301,7 @@
     function renderCharMenuInto(menu, mode) {
         const chars = sortedChars();
         if (!chars.length) {
-            menu.innerHTML = '<div style="padding:16px;text-align:center;font-size:12px;color:#9a948c;">还没有角色</div>';
+            menu.innerHTML = '<div style="padding:16px;text-align:center;font-size:calc(12px * var(--app-font-scale, 1));color:#9a948c;">还没有角色</div>';
             return;
         }
         menu.innerHTML = chars.map(c => {

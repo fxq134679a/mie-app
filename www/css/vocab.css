@@ -43,13 +43,13 @@
     gap: 1px;
 }
 #vocab-book-screen .app-header .title {
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.3px;
     color: #000 !important;
 }
 #vocab-book-screen .app-header .subtitle {
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     font-weight: 500;
     letter-spacing: 0.6px;
     color: var(--vb-ink-3);
@@ -71,7 +71,7 @@
     transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 #vocab-book-screen .app-header .back-btn {
-    font-size: 25px;
+    font-size: calc(25px * var(--app-font-scale, 1));
     font-weight: 500;
     line-height: 1;
     padding-bottom: 3px;
@@ -122,7 +122,7 @@
     border: 1px solid var(--vb-border);
     background: var(--vb-glass);
     color: #000;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
     font-weight: 500;
     font-family: inherit;
     outline: none;
@@ -157,7 +157,7 @@
     border-radius: 50%;
     background: rgba(28, 28, 30, 0.08);
     color: rgba(0, 0, 0, 0.6);
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     line-height: 1;
     cursor: pointer;
     display: flex;
@@ -178,7 +178,7 @@
 
 .vocab-search-bar .vocab-count {
     flex-shrink: 0;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: var(--vb-ink-2);
     white-space: nowrap;
@@ -260,7 +260,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000;
     letter-spacing: -0.5px;
@@ -287,7 +287,7 @@
     flex-wrap: wrap;
 }
 .vocab-word {
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #000;
     letter-spacing: 0.2px;
@@ -295,7 +295,7 @@
     word-break: keep-all;
 }
 .vocab-pron {
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     font-weight: 500;
     color: var(--vb-ink-2);
     padding: 2px 8px;
@@ -305,7 +305,7 @@
     white-space: nowrap;
 }
 .vocab-meaning {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     line-height: 1.55;
     color: var(--vb-ink-2);
     margin-bottom: 5px;
@@ -315,7 +315,7 @@
     overflow: hidden;
 }
 .vocab-meta {
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     font-weight: 500;
     letter-spacing: 0.2px;
     color: var(--vb-ink-3);
@@ -386,13 +386,13 @@
     50% { transform: translateY(-6px); }
 }
 .vocab-empty .vocab-empty-title {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #000;
     margin-bottom: 6px;
 }
 .vocab-empty .vocab-empty-hint {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     line-height: 1.65;
     color: var(--vb-ink-3);
     max-width: 240px;
@@ -430,21 +430,21 @@
 }
 .vocab-dict-title {
     text-align: center;
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.2px;
     color: #000;
 }
 .vocab-dict-subtitle {
     text-align: center;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: var(--vb-ink-3);
     margin: 5px 0 16px;
 }
 .vocab-dict-status {
     border-radius: 20px;
     padding: 14px 16px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     line-height: 1.85;
     color: rgba(0, 0, 0, 0.72);
     background: rgba(255, 255, 255, 0.62);
@@ -477,9 +477,9 @@
 .vocab-dict-row > b.is-ok { color: #000; }
 .vocab-dict-center { text-align: center; }
 .vocab-dict-muted { text-align: center; color: var(--vb-ink-3); }
-.vocab-dict-hint { text-align: center; font-size: 11.5px; color: var(--vb-ink-3); margin-top: 4px; }
+.vocab-dict-hint { text-align: center; font-size: calc(11.5px * var(--app-font-scale, 1)); color: var(--vb-ink-3); margin-top: 4px; }
 .vocab-dict-error { color: #000; text-align: center; font-weight: 600; }
-.vocab-dict-error-detail { color: rgba(0, 0, 0, 0.6); font-size: 11.5px; text-align: center; margin-top: 4px; word-break: break-word; }
+.vocab-dict-error-detail { color: rgba(0, 0, 0, 0.6); font-size: calc(11.5px * var(--app-font-scale, 1)); text-align: center; margin-top: 4px; word-break: break-word; }
 .vocab-dict-actions {
     display: flex;
     flex-direction: column;
@@ -492,7 +492,7 @@
     border: none;
     border-radius: 17px;
     font-family: inherit;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.2px;
     cursor: pointer;
@@ -523,7 +523,7 @@
     height: 40px;
     color: var(--vb-ink-2);
     background: transparent;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     font-weight: 500;
 }
 

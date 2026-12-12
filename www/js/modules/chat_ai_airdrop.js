@@ -83,7 +83,7 @@ async function receiveAirDropPhoto(messageId, isAuto = false) {
 
             // 阶段 2: 生图（使用该角色的工坊专属配置）
             loadingText.textContent = '正在接收中';
-            const base64Image = await generateImageFromTags(tags, chat);
+            const base64Image = await generateImageFromTags(tags, chat, genResult);
 
             // 阶段 3: 保存并展示
             await saveAirDropPhoto(chat.id, base64Image, tags);
@@ -162,7 +162,7 @@ async function autoGenerateChatPhoto(chat, messageId) {
         const tags = genResult && genResult.tags;
         if (!tags || !String(tags).trim()) throw new Error('没有拿到可用的画面提示词');
 
-        const base64Image = await generateImageFromTags(tags, chat);
+        const base64Image = await generateImageFromTags(tags, chat, genResult);
         const photoId = await dexieDB.characterPhotos.add({
             charId: chat.id,
             timestamp: Date.now(),
@@ -308,6 +308,18 @@ async function generateTagsFromDescription(chat, messageId) {
         ];
     }
 
+    // 让同一次请求顺手判断「画面主体」和「该穿哪套造型」，不额外花一次请求
+    const bcForTags = (db.workshopSettings?.boundCharacters || []).find(b => String(b.charId) === String(chat.id));
+    const outfitNames = ((bcForTags && bcForTags.imgGenOutfits) || []).map(o => String(o.name || '').trim()).filter(Boolean);
+    const wantOutfitPick = !!(bcForTags && bcForTags.imgGenOutfitAuto && outfitNames.length);
+    const extraAsk = '\n\n【附加输出】标签写完后另起两行，只输出下面两项，不要解释：' +
+        '\n<subject>人物</subject>（从 人物 / 双人 / 物品 / 风景 里选一个，判断这张画面主要是谁或什么）' +
+        (wantOutfitPick ? '\n<outfit>造型名</outfit>（从这些里挑最贴画面的一套：' + outfitNames.join('、') + '；画面里没有人物就留空）' : '');
+    if (messages.length) {
+        const last = messages[messages.length - 1];
+        messages[messages.length - 1] = { role: last.role, content: last.content + extraAsk };
+    }
+
     console.log('【生图 LLM 预设请求参数】:\n' + messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n------------------------\n\n'));
 
     const requestBody = {
@@ -320,7 +332,7 @@ async function generateTagsFromDescription(chat, messageId) {
     };
 
     if (provider === 'gemini') {
-        requestBody.contents = [{role: 'user', parts: [{text: `<参考资料>\n${contextText}\n</参考资料>\n请根据参考资料中最后一条消息的画面描述，结合前文语境，生成英文提示词标签。直接输出转换后的英文标签。`}]}];
+        requestBody.contents = [{role: 'user', parts: [{text: `<参考资料>\n${contextText}\n</参考资料>\n请根据参考资料中最后一条消息的画面描述，结合前文语境，生成英文提示词标签。直接输出转换后的英文标签。` + extraAsk}]}];
         requestBody.system_instruction = {parts: [{text: messages[0].content}]}; // Fix: use messages[0].content instead of undefined systemPrompt
         delete requestBody.messages;
     }
@@ -360,10 +372,30 @@ async function generateTagsFromDescription(chat, messageId) {
     // 清理可能包含的 markdown 代码块标记
     text = text.replace(/```[\s\S]*?\n/g, '').replace(/```/g, '').trim();
 
-    return { tags: text };
+    // 取出附加输出：画面主体 / 造型，并从标签里抹掉
+    let subjectKey = '';
+    let outfitName = '';
+    const subjMatch = text.match(/<subject>\s*([\s\S]*?)\s*<\/subject>/i);
+    if (subjMatch) {
+        const raw = subjMatch[1];
+        subjectKey = /双/.test(raw) ? 'two' : /物/.test(raw) ? 'object' : /景/.test(raw) ? 'scenery' : /人/.test(raw) ? 'person' : '';
+    }
+    const outfitMatch = text.match(/<outfit>\s*([\s\S]*?)\s*<\/outfit>/i);
+    if (outfitMatch) outfitName = outfitMatch[1].trim();
+    if (subjMatch || outfitMatch) {
+        text = text
+            .replace(/<subject>[\s\S]*?<\/subject>/ig, ' ')
+            .replace(/<outfit>[\s\S]*?<\/outfit>/ig, ' ')
+            .replace(/\s{2,}/g, ' ')
+            .replace(/,\s*,/g, ',')
+            .replace(/^\s*,\s*|\s*,\s*$/g, '')
+            .trim();
+    }
+
+    return { tags: text, subject: subjectKey, outfitName: outfitName };
 }
 
-async function generateImageFromTags(llmTags, chat) {
+async function generateImageFromTags(llmTags, chat, genMeta) {
     const settings = db.workshopSettings;
     if (!settings) {
         throw new Error("未配置绘图工坊 API，请先在工坊中完成设置");
@@ -395,8 +427,15 @@ async function generateImageFromTags(llmTags, chat) {
         }
     }
 
-    // 角色专属生图配置（优先级高于旧预设）
-    if (boundChar) {
+    // 角色配方：正面提示词 + 造型 + 风格 + 主体。
+    // 主体优先用 LLM 顺手判的，没判出来就按描述猜；物品/风景会自动跳过角色外观。
+    if (typeof wsApplyCharRecipe === 'function') {
+        const subject = (genMeta && genMeta.subject) ? genMeta.subject : ((typeof wsGuessSubject === 'function') ? wsGuessSubject(llmTags) : 'person');
+        finalSettings = wsApplyCharRecipe(finalSettings, boundChar, {
+            subject: subject,
+            outfitName: genMeta && genMeta.outfitName
+        });
+    } else if (boundChar) {
         if (boundChar.imgGenPositive) finalSettings.positivePrompt = boundChar.imgGenPositive;
         if (boundChar.imgGenNegative) finalSettings.negativePrompt = boundChar.imgGenNegative;
         if (boundChar.imgGenAspectRatio) finalSettings.aspectRatio = boundChar.imgGenAspectRatio;
@@ -405,9 +444,13 @@ async function generateImageFromTags(llmTags, chat) {
     // 本次扩写出的画面提示词作为「角色提示词」追加到正面提示词之后
     finalSettings.characterPrompt = llmTags;
 
-    // 参考图注入（原生接口走 vibe，OpenAI 兼容接口走 edits 多图上传）
-    if (typeof workshopRefsToVibeSettings === 'function') {
-        finalSettings = await workshopRefsToVibeSettings(finalSettings, boundChar && boundChar.imgGenRefs);
+    // 参考图注入（原生接口走 vibe / 锁脸，OpenAI 兼容接口走 edits 多图上传）
+    // 物品/风景图不送角色参考图，否则容易在画面里硬塞一个人
+    if (typeof workshopRefsToVibeSettings === 'function' && !finalSettings.skipCharTags) {
+        finalSettings = await workshopRefsToVibeSettings(finalSettings, boundChar && boundChar.imgGenRefs, boundChar && {
+            mode: boundChar.imgGenRefMode,
+            strength: boundChar.imgGenRefStrength
+        });
     }
 
     const { imageData } = await window.executeImageGeneration(finalSettings, llmTags);

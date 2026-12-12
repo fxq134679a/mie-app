@@ -34,13 +34,13 @@ function injectWorkshopHTML() {
     }
     #drawing-workshop-screen .app-header .back-btn { color: var(--ws-ink); }
     #drawing-workshop-screen .ws-title {
-        flex: 1; text-align: center; font-size: 16px; font-weight: 700; color: var(--ws-ink); letter-spacing: .02em;
+        flex: 1; text-align: center; font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 700; color: var(--ws-ink); letter-spacing: .02em;
     }
     #workshop-char-select {
         -webkit-appearance: none; appearance: none;
         border: 1px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.66);
         backdrop-filter: var(--ws-blur); -webkit-backdrop-filter: var(--ws-blur);
-        color: var(--ws-ink); border-radius: 999px; font-size: 13px; padding: 7px 26px 7px 13px;
+        color: var(--ws-ink); border-radius: 999px; font-size: calc(13px * var(--app-font-scale, 1)); padding: 7px 26px 7px 13px;
         max-width: 132px; text-align: right; direction: rtl; outline: none;
         box-shadow: 0 6px 16px -12px rgba(31, 41, 55, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
         background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%231c1c1e' stroke-width='1.4' stroke-linecap='round'/></svg>");
@@ -64,7 +64,7 @@ function injectWorkshopHTML() {
     }
     #drawing-workshop-screen .ws-fold-head { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
     #drawing-workshop-screen .ws-fold-head:active { background: rgba(255, 255, 255, 0.4); }
-    #drawing-workshop-screen .ws-sec-title { font-size: 15px; font-weight: 700; color: var(--ws-ink); }
+    #drawing-workshop-screen .ws-sec-title { font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; color: var(--ws-ink); }
     #drawing-workshop-screen .ws-chev {
         flex: none; width: 22px; height: 22px; border-radius: 50%;
         display: flex; align-items: center; justify-content: center;
@@ -80,17 +80,29 @@ function injectWorkshopHTML() {
     #drawing-workshop-screen .ws-section.open .ws-fold { grid-template-rows: 1fr; }
     #drawing-workshop-screen .ws-fold > div { overflow: hidden; min-height: 0; }
 
+    /* 卡片内部的小折叠（造型等） */
+    #drawing-workshop-screen .ws-subfold {
+        display: grid; grid-template-rows: 0fr;
+        transition: grid-template-rows .3s cubic-bezier(.32,.72,0,1);
+    }
+    #drawing-workshop-screen .ws-subfold.open { grid-template-rows: 1fr; }
+    #drawing-workshop-screen .ws-subfold > div { overflow: hidden; min-height: 0; }
+    #drawing-workshop-screen .ws-subhead { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+    /* 子折叠箭头单独一套，避免和外层 .ws-section.open 的箭头规则打架 */
+    #drawing-workshop-screen .ws-chev-sub { transform: rotate(-90deg) !important; }
+    #drawing-workshop-screen .ws-subhead.open .ws-chev-sub { transform: rotate(0deg) !important; }
+
     #drawing-workshop-screen .ws-row {
         display: flex; justify-content: space-between; align-items: center;
         padding: 13px 16px; gap: 12px;
     }
     #drawing-workshop-screen .ws-row + .ws-row,
     #drawing-workshop-screen .ws-fold-head + .ws-fold .ws-row:first-child { border-top: 1px solid rgba(255, 255, 255, 0.65); }
-    #drawing-workshop-screen .ws-label { font-size: 14px; color: var(--ws-ink); flex: none; }
+    #drawing-workshop-screen .ws-label { font-size: calc(14px * var(--app-font-scale, 1)); color: var(--ws-ink); flex: none; }
     #drawing-workshop-screen .ws-input, #drawing-workshop-screen .ws-select, #drawing-workshop-screen .ws-textarea {
         border: 1px solid rgba(255, 255, 255, 0.9); border-radius: 16px;
         background: rgba(255, 255, 255, 0.72); color: var(--ws-ink);
-        font-size: 14px; padding: 11px 13px; outline: none; width: 100%;
+        font-size: calc(14px * var(--app-font-scale, 1)); padding: 11px 13px; outline: none; width: 100%;
         box-shadow: inset 0 1px 2px rgba(31, 41, 55, 0.05);
     }
     #drawing-workshop-screen .ws-input:focus, #drawing-workshop-screen .ws-select:focus, #drawing-workshop-screen .ws-textarea:focus {
@@ -101,7 +113,7 @@ function injectWorkshopHTML() {
     #drawing-workshop-screen .ws-select { -webkit-appearance: none; appearance: none; text-align: right; direction: rtl; max-width: 62%; }
     #drawing-workshop-screen .ws-btn {
         border: 1px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.7); color: var(--ws-ink);
-        border-radius: 999px; font-size: 13px; padding: 7px 15px; cursor: pointer; white-space: nowrap; flex: none;
+        border-radius: 999px; font-size: calc(13px * var(--app-font-scale, 1)); padding: 7px 15px; cursor: pointer; white-space: nowrap; flex: none;
         box-shadow: 0 6px 16px -12px rgba(31, 41, 55, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
         transition: transform .18s ease, background .18s ease;
     }
@@ -112,7 +124,7 @@ function injectWorkshopHTML() {
     }
     #drawing-workshop-screen .ws-pill {
         border: 1px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.66); color: var(--ws-ink);
-        border-radius: 999px; font-size: 13px; padding: 8px 0; text-align: center; cursor: pointer; flex: 1;
+        border-radius: 999px; font-size: calc(13px * var(--app-font-scale, 1)); padding: 8px 0; text-align: center; cursor: pointer; flex: 1;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
     #drawing-workshop-screen .ws-pill.on { background: #111; color: #fff; border-color: #111; }
@@ -123,7 +135,7 @@ function injectWorkshopHTML() {
     #drawing-workshop-screen .kkt-switch input:checked + .kkt-slider { background: #111; }
     #drawing-workshop-screen .kkt-switch .kkt-slider::before { height: 22px; width: 22px; }
     #workshop-generate-btn {
-        width: 100%; padding: 14px; font-size: 15px; font-weight: 700;
+        width: 100%; padding: 14px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700;
         background: #111; color: #fff; border: none; border-radius: 999px;
         box-shadow: 0 16px 30px -18px rgba(0, 0, 0, 0.7);
     }
@@ -138,11 +150,11 @@ function injectWorkshopHTML() {
     #drawing-workshop-screen .ws-ref-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
     #drawing-workshop-screen .ws-ref-item .ws-ref-mask {
         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-        background: rgba(0, 0, 0, 0.16); color: #fff; font-size: 14px;
+        background: rgba(0, 0, 0, 0.16); color: #fff; font-size: calc(14px * var(--app-font-scale, 1));
     }
     #drawing-workshop-screen .ws-ref-item.del-sel .ws-ref-mask { background: rgba(0, 0, 0, 0.55); }
     #drawing-workshop-screen .ws-empty {
-        text-align: center; color: #98989d; font-size: 13px; padding: 18px;
+        text-align: center; color: #98989d; font-size: calc(13px * var(--app-font-scale, 1)); padding: 18px;
         border: 1px dashed rgba(120, 120, 128, 0.28); border-radius: 18px; background: rgba(255, 255, 255, 0.42);
     }
 </style>
@@ -180,12 +192,42 @@ function injectWorkshopHTML() {
             </div>
         </div>
 
-        <!-- ② 当前角色：专属生图配置（JS 渲染） -->
+        <!-- ② 风格预设（全局） -->
+        <div class="ws-section" id="workshop-style-section" data-fold="style">
+            <div class="ws-sec-head ws-fold-head" data-fold-toggle>
+                <div class="ws-sec-title">风格预设</div>
+                <span class="ws-chev"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="8" viewBox="0 0 12 8" fill="none"><path d="M1.5 1.5L6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+            <div class="ws-fold"><div style="padding: 0 16px 16px;">
+                <div style="font-size: calc(11px * var(--app-font-scale, 1)); color: var(--ws-sub); line-height: 1.55; padding-bottom: 12px;">一个风格 = 一段正向补充 + 一段负向补充。选一个当全局默认，角色也可以各自覆盖。</div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <select id="workshop-style-current" class="ws-select" style="flex: 1;"></select>
+                    <button type="button" class="ws-btn" id="workshop-style-manage">管理</button>
+                </div>
+                <button type="button" class="ws-btn" id="workshop-style-add" style="margin-top: 10px;">+ 新增风格</button>
+                <div style="margin-top: 16px; border-top: 1px solid var(--ws-line); padding-top: 12px;">
+                    <div class="ws-label" style="margin-bottom: 6px;">按画面主体自动换风格</div>
+                    <div id="workshop-subject-map"></div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px;">
+                        <div>
+                            <div class="ws-label">物品／风景图不加角色外观</div>
+                            <div style="font-size: calc(11px * var(--app-font-scale, 1)); color: var(--ws-sub); margin-top: 4px;">一张「桌上的茶杯」不该被塞进发色瞳色</div>
+                        </div>
+                        <label class="kkt-switch kkt-switch-small">
+                            <input type="checkbox" id="workshop-skip-char-tags">
+                            <span class="kkt-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div></div>
+        </div>
+
+        <!-- ③ 当前角色：专属生图配置（JS 渲染） -->
         <div class="ws-section" id="workshop-char-card">
             <div id="workshop-char-panel"></div>
         </div>
 
-        <!-- ③ 提示词扩写（折叠） -->
+        <!-- ④ 提示词扩写（折叠） -->
         <div class="ws-section" id="workshop-llm-section" data-fold="llm">
             <div class="ws-sec-head ws-fold-head" data-fold-toggle>
                 <div class="ws-sec-title">提示词扩写</div>
@@ -226,33 +268,6 @@ function injectWorkshopHTML() {
                         <div id="workshop-llm-prompt-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- ④ 生成测试图 -->
-        <div class="ws-section">
-            <div class="ws-sec-body" style="padding: 16px;">
-                <button class="btn btn-primary" id="workshop-generate-btn">生成测试图</button>
-                <div style="position: relative; margin-top: 12px;">
-                    <div id="workshop-preview-area" class="ws-empty" style="min-height: 200px; display: flex; align-items: center; justify-content: center;">
-                        图片预览区域
-                    </div>
-                    <div id="workshop-preview-actions" style="display: none; position: absolute; bottom: 10px; right: 10px; gap: 8px;">
-                        <button id="workshop-save-cache-btn" class="ws-btn" style="background: rgba(255,255,255,0.9);">存入缓存</button>
-                        <button id="workshop-download-btn" class="ws-btn ws-btn-dark">下载</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ⑤ 缓存管理 -->
-        <div class="ws-section">
-            <div class="ws-sec-head">
-                <div class="ws-sec-title">缓存管理</div>
-                <button class="ws-btn" id="workshop-history-btn">查看全部</button>
-            </div>
-            <div style="padding: 0 12px 12px;">
-                <div id="workshop-history-gallery" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;"></div>
             </div>
         </div>
 

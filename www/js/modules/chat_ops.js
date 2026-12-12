@@ -479,6 +479,8 @@ async function saveMessageEdit() {
                         
                         const html = renderStatusTemplate(statusCfg.replacePattern, match);
                         chat.statusPanel.currentStatusHtml = html;
+                        /* 编辑消息里的状态栏也要同步顶栏短状态 */
+                        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
                         
                         chat.history[messageIndex].isStatusUpdate = true;
                         chat.history[messageIndex].statusSnapshot = {
@@ -610,11 +612,8 @@ function toggleSelectAllMessages() {
 }
 
 function updateSelectAllBtnState() {
-    const btn = document.getElementById('select-all-msg-btn');
-    if (!btn) return;
-    const visibleMsgs = messageArea.querySelectorAll('.message-wrapper[data-id]');
-    const allSelected = visibleMsgs.length > 0 && Array.from(visibleMsgs).every(el => selectedMessageIds.has(el.dataset.id));
-    btn.textContent = allSelected ? '取消全选' : '全选';
+    /* 多选顶栏右上角按钮已改造为「进入角色/群聊聊天设置」的入口（点击），
+       全选功能保留在长按上，文字固定为「全选」，不再在 全选/取消全选 之间切换 */
 }
 
 /* 收藏：把选中的消息按聊天顺序存进收藏库（Menu 页「收藏库」，语音条带音频可回放） */
@@ -783,7 +782,7 @@ function generateRangePreview(chat, startIndex, endIndex) {
         let text = contentMatch ? contentMatch[1] : msg.content;
         text = text.replace(/</g, '<').replace(/>/g, '>'); // Escape HTML
         const sender = msg.role === 'user' ? '我' : (chat.remarkName || chat.name || '对方');
-        const status = msg.isContextDisabled ? ' <span style="color:red; font-size:10px;">(已隐藏)</span>' : '';
+        const status = msg.isContextDisabled ? ' <span style="color:red; font-size:calc(10px * var(--app-font-scale, 1));">(已隐藏)</span>' : '';
         return `<div style="margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid #eee;">
             <span style="font-weight:600; color:#555;">${sender}</span>${status}: 
             <span style="color:#666;">${text.substring(0, 60)}${text.length > 60 ? '...' : ''}</span>
@@ -797,7 +796,7 @@ function generateRangePreview(chat, startIndex, endIndex) {
         const lastTwo = messagesToPreview.slice(-2);
         
         previewHtml = firstThree.map(renderMsg).join('') + 
-                      `<div style="text-align: center; color: #999; margin: 8px 0; font-size: 10px;">... 共 ${totalToPreview} 条 ...</div>` + 
+                      `<div style="text-align: center; color: #999; margin: 8px 0; font-size: calc(10px * var(--app-font-scale, 1));">... 共 ${totalToPreview} 条 ...</div>` + 
                       lastTwo.map(renderMsg).join('');
     }
     
@@ -1004,10 +1003,35 @@ function recalculateChatStatus(chat) {
    原实现把取消/删除/全选的直连绑定放在 setupChatRoom 末尾，
    初始化只要中途报过一次错，这些绑定就全部丢失，按钮表现为“没有反应”。
    委托不依赖初始化顺序，节点被重建后也依然有效。
+
+   按钮行为（按需求改造）：
+   · 左上角「取消」= 返回（退出多选，回到聊天）
+   · 右上角「全选」= 点击进入角色/群聊聊天设置；长按 ≈0.6 秒仍是原「全选/取消全选」
    ========================================================= */
 (function setupMultiSelectBarDelegation() {
     if (window.__msBarDelegation) return;
     window.__msBarDelegation = true;
+    // 长按计时器：pointerdown 起表，0.6s 触发真·全选
+    document.addEventListener('pointerdown', (e) => {
+        const t = e.target;
+        if (!t || !t.closest) return;
+        const btn = t.closest('#select-all-msg-btn');
+        if (!btn || !isInMultiSelectMode) return;
+        btn.__msLongPress = false;
+        btn.__msLongTimer = setTimeout(() => {
+            btn.__msLongPress = true;
+            toggleSelectAllMessages();
+        }, 600);
+    });
+    const clearLongPress = (e) => {
+        const t = e.target;
+        if (!t || !t.closest) return;
+        const btn = t.closest('#select-all-msg-btn');
+        if (btn && btn.__msLongTimer) { clearTimeout(btn.__msLongTimer); btn.__msLongTimer = null; }
+    };
+    document.addEventListener('pointerup', clearLongPress);
+    document.addEventListener('pointercancel', clearLongPress);
+    document.addEventListener('pointerleave', clearLongPress);
     document.addEventListener('click', (e) => {
         const t = e.target;
         if (!t || !t.closest) return;
@@ -1016,7 +1040,17 @@ function recalculateChatStatus(chat) {
         } else if (t.closest('#favorite-selected-btn')) {
             favoriteSelectedChatMessages();
         } else if (t.closest('#select-all-msg-btn')) {
-            if (isInMultiSelectMode) toggleSelectAllMessages();
+            if (!isInMultiSelectMode) return;
+            const btn = t.closest('#select-all-msg-btn');
+            if (btn.__msLongPress) { btn.__msLongPress = false; return; } // 长按已处理过，吞掉这次 click
+            // 点击 = 进入角色/群聊聊天设置（与右上角设置按钮同一条路径）
+            if (typeof currentChatType !== 'undefined' && currentChatType === 'group') {
+                if (typeof loadGroupSettingsToSidebar === 'function') loadGroupSettingsToSidebar();
+                switchScreen('group-settings-screen');
+            } else {
+                if (typeof loadSettingsToSidebar === 'function') loadSettingsToSidebar();
+                switchScreen('chat-settings-screen');
+            }
         } else if (t.closest('#cancel-multi-select-btn')) {
             if (isInMultiSelectMode) exitChatMultiSelectMode();
         }

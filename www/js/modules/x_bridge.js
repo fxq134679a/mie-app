@@ -56,14 +56,14 @@
             if (!container) return;
             const customAvatars = (window.db && window.db.xAvatarSettings) || [];
             if (customAvatars.length === 0) {
-                container.innerHTML = '<p style="color:#71767b;font-size:14px;text-align:center;margin:10px 0;">暂无自定义头像，使用默认头像池</p>';
+                container.innerHTML = '<p style="color:#71767b;font-size:calc(14px * var(--app-font-scale, 1));text-align:center;margin:10px 0;">暂无自定义头像，使用默认头像池</p>';
                 return;
             }
             let html = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">';
             customAvatars.forEach((url, idx) => {
                 html += `<div style="position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid #333;">
                     <img src="${url}" style="width:100%;height:100%;object-fit:cover;" alt="avatar">
-                    <div onclick="window.__removeXAvatar(${idx})" style="position:absolute;top:-2px;right:-2px;width:20px;height:20px;background:#e0245e;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;color:#fff;font-weight:bold;">×</div>
+                    <div onclick="window.__removeXAvatar(${idx})" style="position:absolute;top:-2px;right:-2px;width:20px;height:20px;background:#e0245e;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:calc(12px * var(--app-font-scale, 1));color:#fff;font-weight:bold;">×</div>
                 </div>`;
             });
             html += '</div>';
@@ -98,15 +98,15 @@
             section.style.cssText = 'margin-top:30px;padding-top:20px;border-top:1px solid #333;';
             section.innerHTML = `
                 <div id="x-avatar-avatar-header" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;">
-                    <h3 style="color:#fff;font-size:18px;font-weight:700;margin:0;">默认头像管理</h3>
+                    <h3 style="color:#fff;font-size:calc(18px * var(--app-font-scale, 1));font-weight:700;margin:0;">默认头像管理</h3>
                     <svg id="x-avatar-chevron" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;fill:#71767b;transition:transform .25s ease;transform:rotate(-90deg);">
                         <g><path d="M7.414 9.757L12 14.343l4.586-4.586 1.414 1.415L12 17.172l-5.414-5.415z"></path></g>
                     </svg>
                 </div>
                 <div id="x-avatar-avatar-body" style="display:none;margin-top:12px;">
                     <div style="display:flex;gap:8px;margin-bottom:15px;">
-                        <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:14px;outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
-                        <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
+                        <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:calc(14px * var(--app-font-scale, 1));outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
+                        <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
                     </div>
                     <div id="x-avatar-settings-list"></div>
                 </div>`;
@@ -192,7 +192,7 @@
                     border: 1px solid rgba(255,255,255,0.18);
                     box-shadow: 0 8px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.22);
                     color: rgba(255,255,255,0.95);
-                    font-size: 14px;
+                    font-size: calc(14px * var(--app-font-scale, 1));
                     font-weight: 600;
                     letter-spacing: 0.3px;
                     white-space: nowrap;
@@ -316,7 +316,7 @@
                 saveBtn.type = 'button';
                 saveBtn.onclick = () => window.__xSettingsSaveAll();
                 saveBtn.textContent = '保存';
-                saveBtn.style.cssText = 'cursor:pointer;padding:6px 14px;border-radius:16px;background-color:var(--x-accent);color:#fff;border:none;font-size:13px;font-weight:700;transition:background-color .2s;white-space:nowrap;';
+                saveBtn.style.cssText = 'cursor:pointer;padding:6px 14px;border-radius:16px;background-color:var(--x-accent);color:#fff;border:none;font-size:calc(13px * var(--app-font-scale, 1));font-weight:700;transition:background-color .2s;white-space:nowrap;';
                 saveBtn.onmouseover = () => { saveBtn.style.backgroundColor = '#1a8cd8'; };
                 saveBtn.onmouseout = () => { saveBtn.style.backgroundColor = 'var(--x-accent)'; };
                 rightBtnBox.prepend(saveBtn);
@@ -427,7 +427,7 @@
                 }
                 #compose-tweet-modal .compose-header .compose-close-btn{
                     color:#fff !important;
-                    font-size:16px !important;
+                    font-size:calc(16px * var(--app-font-scale, 1)) !important;
                     font-weight:500 !important;
                     cursor:pointer !important;
                 }
@@ -555,16 +555,16 @@
                         display:block; cursor:pointer; margin-bottom:14px;
                         border:2px solid rgba(255,255,255,.1);
                     }
-                    #x-drawer-name{ font-size:20px; font-weight:800; color:#fff; line-height:1.2; letter-spacing:-.3px; }
-                    #x-drawer-handle{ font-size:14px; color:#71767b; margin-top:3px; }
-                    #x-drawer-stats{ display:flex; gap:20px; margin-top:14px; font-size:14px; color:#71767b !important; }
+                    #x-drawer-name{ font-size:calc(20px * var(--app-font-scale, 1)); font-weight:800; color:#fff; line-height:1.2; letter-spacing:-.3px; }
+                    #x-drawer-handle{ font-size:calc(14px * var(--app-font-scale, 1)); color:#71767b; margin-top:3px; }
+                    #x-drawer-stats{ display:flex; gap:20px; margin-top:14px; font-size:calc(14px * var(--app-font-scale, 1)); color:#71767b !important; }
                     #x-drawer-stats span{ color:#71767b !important; }
-                    #x-drawer-stats b{ color:#fff !important; font-weight:700; font-size:15px; }
+                    #x-drawer-stats b{ color:#fff !important; font-weight:700; font-size:calc(15px * var(--app-font-scale, 1)); }
                     /* 侧边栏菜单：大图标大文字，参考图风格 */
                     #x-drawer-menu{ margin-top:28px; display:flex; flex-direction:column; }
                     #x-drawer-menu .x-drawer-item{
                         display:flex; align-items:center; gap:18px;
-                        padding:14px 0; font-size:16px; font-weight:700; color:#fff;
+                        padding:14px 0; font-size:calc(16px * var(--app-font-scale, 1)); font-weight:700; color:#fff;
                         transition:background .18s ease; -webkit-tap-highlight-color:transparent;
                     }
                     #x-drawer-menu .x-drawer-item:active{ background:rgba(255,255,255,.06); }
@@ -837,16 +837,16 @@
                         background:#000; border:1px solid #2f3336; border-radius:16px;
                         width:min(320px,86vw); padding:18px; color:#fff;
                     }
-                    #x-join-date-picker .x-jdp-title{ font-size:17px; font-weight:700; margin-bottom:14px; }
+                    #x-join-date-picker .x-jdp-title{ font-size:calc(17px * var(--app-font-scale, 1)); font-weight:700; margin-bottom:14px; }
                     #x-join-date-picker .x-jdp-row{ display:flex; gap:10px; align-items:center; margin-bottom:14px; }
                     #x-join-date-picker select{
                         flex:1; background:#000; color:#fff; border:1px solid #333; border-radius:8px;
-                        padding:10px; font-size:16px; outline:none;
+                        padding:10px; font-size:calc(16px * var(--app-font-scale, 1)); outline:none;
                     }
                     #x-join-date-picker .x-jdp-actions{ display:flex; justify-content:flex-end; gap:12px; }
                     #x-join-date-picker button{
                         background:transparent; color:#fff; border:1px solid #536471; border-radius:20px;
-                        padding:7px 18px; font-size:14px; font-weight:600; cursor:pointer;
+                        padding:7px 18px; font-size:calc(14px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer;
                     }
                     #x-join-date-picker #x-jdp-save{ background:#fff; color:#000; border-color:#fff; }
                 `;
@@ -1127,11 +1127,11 @@
                     <div style="width:300px;max-width:80%;background:#1c1c1e;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,0.5);text-align:center;-webkit-user-select:none;user-select:none;">
                         <div style="padding:26px 20px 20px;">
                             <img src="${avatarSrc}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;margin-bottom:14px;background:#2c2c2e;">
-                            <div style="color:#fff;font-size:16px;font-weight:600;line-height:1.5;">是否确定查看该用户的主页？</div>
+                            <div style="color:#fff;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;line-height:1.5;">是否确定查看该用户的主页？</div>
                         </div>
                         <div style="display:flex;border-top:0.5px solid #3a3a3c;">
-                            <button type="button" id="x-profile-cancel" style="flex:1;padding:14px;background:#1c1c1e;border:none;border-right:0.5px solid #3a3a3c;color:#fff;font-size:16px;cursor:pointer;">取消</button>
-                            <button type="button" id="x-profile-ok" style="flex:1;padding:14px;background:#1c1c1e;border:none;color:#fff;font-size:16px;font-weight:600;cursor:pointer;">确定</button>
+                            <button type="button" id="x-profile-cancel" style="flex:1;padding:14px;background:#1c1c1e;border:none;border-right:0.5px solid #3a3a3c;color:#fff;font-size:calc(16px * var(--app-font-scale, 1));cursor:pointer;">取消</button>
+                            <button type="button" id="x-profile-ok" style="flex:1;padding:14px;background:#1c1c1e;border:none;color:#fff;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;cursor:pointer;">确定</button>
                         </div>
                     </div>`;
                 document.body.appendChild(overlay);
@@ -1286,7 +1286,7 @@
                         height: 48px !important;
                     }
                     #x-social-screen .tweet-item .tweet-user-name {
-                        font-size: 16.5px !important;
+                        font-size: calc(16.5px * var(--app-font-scale, 1)) !important;
                     }
                     /* 名字过长不许折行：整行保持一行，超出部分打点（参考真 X） */
                     #x-social-screen .tweet-user-info {
@@ -1307,7 +1307,7 @@
                         white-space: nowrap !important;
                     }
                     #x-social-screen .tweet-item .tweet-content {
-                        font-size: 16px !important;
+                        font-size: calc(16px * var(--app-font-scale, 1)) !important;
                     }
                 `;
                 document.head.appendChild(style);
@@ -1601,13 +1601,13 @@
                         background: transparent !important;
                         border: none;
                         color: #e7e9ea !important;
-                        font-size: 15px;
+                        font-size: calc(15px * var(--app-font-scale, 1));
                         outline: none;
                         min-width: 0;
                     }
                     #x-social-screen .x-search-top-bar .x-search-top-search-box input::placeholder {
                         color: #71767b !important;
-                        font-size: 15px;
+                        font-size: calc(15px * var(--app-font-scale, 1));
                     }
                     #x-social-screen .x-search-top-bar .x-search-top-settings {
                         flex-shrink: 0;
@@ -1935,7 +1935,7 @@
                 const customAvatars = (window.db && window.db.xAvatarSettings) || [];
 
                 if (customAvatars.length === 0) {
-                    container.innerHTML = '<p style="color:#71767b;font-size:14px;text-align:center;margin:10px 0;">暂无自定义头像，使用默认头像池</p>';
+                    container.innerHTML = '<p style="color:#71767b;font-size:calc(14px * var(--app-font-scale, 1));text-align:center;margin:10px 0;">暂无自定义头像，使用默认头像池</p>';
                     return;
                 }
 
@@ -1943,7 +1943,7 @@
                 customAvatars.forEach((url, idx) => {
                     html += `<div style="position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid #333;">
                         <img src="${url}" style="width:100%;height:100%;object-fit:cover;" alt="avatar">
-                        <div onclick="window.__removeXAvatar(${idx})" style="position:absolute;top:-2px;right:-2px;width:20px;height:20px;background:#e0245e;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;color:#fff;font-weight:bold;">×</div>
+                        <div onclick="window.__removeXAvatar(${idx})" style="position:absolute;top:-2px;right:-2px;width:20px;height:20px;background:#e0245e;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:calc(12px * var(--app-font-scale, 1));color:#fff;font-weight:bold;">×</div>
                     </div>`;
                 });
                 html += '</div>';
@@ -1982,15 +1982,15 @@
                 section.style.cssText = 'margin-top:30px;padding-top:20px;border-top:1px solid #333;';
                 section.innerHTML = `
                     <div id="x-avatar-avatar-header" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;">
-                        <h3 style="color:#fff;font-size:18px;font-weight:700;margin:0;">默认头像管理</h3>
+                        <h3 style="color:#fff;font-size:calc(18px * var(--app-font-scale, 1));font-weight:700;margin:0;">默认头像管理</h3>
                         <svg id="x-avatar-chevron" viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;fill:#71767b;transition:transform .25s ease;transform:rotate(-90deg);">
                             <g><path d="M7.414 9.757L12 14.343l4.586-4.586 1.414 1.415L12 17.172l-5.414-5.415z"></path></g>
                         </svg>
                     </div>
                     <div id="x-avatar-avatar-body" style="display:none;margin-top:12px;">
                         <div style="display:flex;gap:8px;margin-bottom:15px;">
-                            <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:14px;outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
-                            <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
+                            <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:calc(14px * var(--app-font-scale, 1));outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
+                            <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
                         </div>
                         <div id="x-avatar-settings-list"></div>
                     </div>
@@ -2018,7 +2018,7 @@
                 // 顶部 toast 提示
                 const t = document.createElement('div');
                 t.textContent = '已保存';
-                t.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(29,155,240,.95);color:#fff;padding:10px 20px;border-radius:20px;font-size:14px;font-weight:600;z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,.3);transition:opacity .25s ease;';
+                t.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(29,155,240,.95);color:#fff;padding:10px 20px;border-radius:20px;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,.3);transition:opacity .25s ease;';
                 document.body.appendChild(t);
                 setTimeout(() => { t.style.opacity = '0'; }, 1100);
                 setTimeout(() => t.remove(), 1400);
@@ -2153,7 +2153,7 @@
                     saveBtn.type = 'button';
                     saveBtn.onclick = () => window.__xSettingsSaveAll();
                     saveBtn.textContent = '保存';
-                    saveBtn.style.cssText = 'cursor:pointer;padding:6px 14px;border-radius:16px;background-color:var(--x-accent);color:#fff;border:none;font-size:13px;font-weight:700;transition:background-color .2s;white-space:nowrap;';
+                    saveBtn.style.cssText = 'cursor:pointer;padding:6px 14px;border-radius:16px;background-color:var(--x-accent);color:#fff;border:none;font-size:calc(13px * var(--app-font-scale, 1));font-weight:700;transition:background-color .2s;white-space:nowrap;';
                     saveBtn.onmouseover = () => { saveBtn.style.backgroundColor = '#1a8cd8'; };
                     saveBtn.onmouseout = () => { saveBtn.style.backgroundColor = 'var(--x-accent)'; };
                     rightBtnBox.prepend(saveBtn);
@@ -2253,7 +2253,7 @@
                     /* ── 顶部中央页标题（通知/聊天），白色，日间模式反黑 ── */
                     #x-social-screen .x-page-title {
                         color: #fff;
-                        font-size: 18px;
+                        font-size: calc(18px * var(--app-font-scale, 1));
                         font-weight: 700;
                         letter-spacing: 1px;
                         white-space: nowrap;
@@ -2304,7 +2304,7 @@
                         align-items: center;
                         justify-content: center;
                         color: #fff;
-                        font-size: 13px;
+                        font-size: calc(13px * var(--app-font-scale, 1));
                         font-weight: 700;
                         letter-spacing: 1px;
                         cursor: pointer;
@@ -2359,7 +2359,7 @@
                         gap: 10px;
                         padding: 13px 18px;
                         color: #fff;
-                        font-size: 14px;
+                        font-size: calc(14px * var(--app-font-scale, 1));
                         font-weight: 600;
                         cursor: pointer;
                     }
@@ -2500,8 +2500,8 @@
                     #x-message-detail-page .x-dm-avatar-verified svg{ width:13px !important; height:13px !important; fill:#1d9bf0 !important; display:block !important; }
                     #x-message-detail-page .x-dm-name-wrap{ display:flex; flex-direction:column; gap:1px; min-width:0; }
                     #x-message-detail-page .x-dm-name-line{ display:flex; align-items:center; gap:4px; }
-                    #x-message-detail-page #message-detail-top-name{ font-size:16px !important; font-weight:700 !important; color:var(--x-text-primary) !important; }
-                    #x-message-detail-page .x-dm-lock{ display:flex; align-items:center; gap:3px; font-size:13px; color:var(--x-text-secondary) !important; }
+                    #x-message-detail-page #message-detail-top-name{ font-size:calc(16px * var(--app-font-scale, 1)) !important; font-weight:700 !important; color:var(--x-text-primary) !important; }
+                    #x-message-detail-page .x-dm-lock{ display:flex; align-items:center; gap:3px; font-size:calc(13px * var(--app-font-scale, 1)); color:var(--x-text-secondary) !important; }
                     #x-message-detail-page .x-dm-lock svg{ width:13px; height:13px; fill:var(--x-text-secondary) !important; }
                     /* 资料区：去掉大头像/名字/@handle/bio，只留加入时间+关注者+按钮 */
                     #x-message-detail-page #message-detail-scrollable > div:first-child{
@@ -2521,13 +2521,13 @@
                     #x-message-detail-page .x-dm-join,
                     #x-message-detail-page #message-detail-followers{
                         text-align:center !important; color:var(--x-text-secondary) !important;
-                        font-size:15px !important; line-height:1.5 !important; margin:0 auto 2px !important;
+                        font-size:calc(15px * var(--app-font-scale, 1)) !important; line-height:1.5 !important; margin:0 auto 2px !important;
                     }
                     #x-message-detail-page .x-dm-profile-btn{
                         display:block !important; margin:16px auto 0 !important;
                         background:var(--x-bg-secondary) !important; color:var(--x-text-primary) !important;
                         border:none !important; border-radius:9999px !important;
-                        padding:11px 24px !important; font-size:15px !important; font-weight:700 !important;
+                        padding:11px 24px !important; font-size:calc(15px * var(--app-font-scale, 1)) !important; font-weight:700 !important;
                         cursor:pointer !important;
                     }
                     /* 消息区日期胶囊：参考图中日期在资料区，这里隐藏原生胶囊 */
@@ -2536,7 +2536,7 @@
                     #x-message-detail-page .message-item.x-dm-time-hidden > div:last-child{ display:none !important; }
                     /* 居中时间戳分隔线（X 样式：上午 7:38 · 2026年12月1日） */
                     #x-message-detail-page .x-dm-time-divider{ text-align:center !important; margin:18px 0 14px !important; }
-                    #x-message-detail-page .x-dm-time-divider span{ font-size:13px !important; font-weight:400 !important; color:var(--x-text-secondary) !important; }
+                    #x-message-detail-page .x-dm-time-divider span{ font-size:calc(13px * var(--app-font-scale, 1)) !important; font-weight:400 !important; color:var(--x-text-secondary) !important; }
                     /* 资料区底部白线（容器 border-bottom）去掉 */
                     #x-message-detail-page #message-detail-scrollable > div:first-child{ border-bottom:none !important; }
                     /* 底部输入栏：加号在框外、占位灰字、麦克风 */
@@ -2982,25 +2982,25 @@
             }
             /* 第一行文案 + 时间：灰字小号 */
             #x-notifications-page .stranger-message-item .x-notif-action{
-                font-size:14px !important; color:var(--x-text-secondary) !important;
+                font-size:calc(14px * var(--app-font-scale, 1)) !important; color:var(--x-text-secondary) !important;
                 margin-bottom:4px !important; line-height:1.35 !important;
             }
             #x-notifications-page .stranger-message-item .x-notif-action strong{ color:var(--x-text-primary) !important; }
             #x-notifications-page .stranger-message-item .x-notif-time{
-                color:var(--x-text-secondary) !important; font-size:13px !important; margin-left:4px;
+                color:var(--x-text-secondary) !important; font-size:calc(13px * var(--app-font-scale, 1)) !important; margin-left:4px;
             }
             /* 内容：灰字常规粗细（与参考图一致） */
             #x-notifications-page .stranger-message-item .x-notif-content{
-                font-size:14px !important; color:var(--x-text-secondary) !important;
+                font-size:calc(14px * var(--app-font-scale, 1)) !important; color:var(--x-text-secondary) !important;
                 line-height:1.45 !important; font-weight:400 !important; margin-top:0 !important;
             }
             /* 提及条（关注/回复）：文案灰色、时间灰色 */
             #x-notifications-page .mention-item .x-notif-mention-action{
-                font-size:14px !important; color:var(--x-text-secondary) !important; line-height:1.35 !important;
+                font-size:calc(14px * var(--app-font-scale, 1)) !important; color:var(--x-text-secondary) !important; line-height:1.35 !important;
             }
             #x-notifications-page .mention-item .x-notif-mention-action strong{ color:var(--x-text-primary) !important; }
             #x-notifications-page .mention-item .x-notif-time{
-                color:var(--x-text-secondary) !important; font-size:13px !important; margin-left:0 !important;
+                color:var(--x-text-secondary) !important; font-size:calc(13px * var(--app-font-scale, 1)) !important; margin-left:0 !important;
             }
             /* ── 回复通知：推文卡片式（头像最左，去掉左侧图标） ── */
             #x-notifications-page .mention-item.x-reply-card,
@@ -3020,16 +3020,16 @@
             #x-notifications-page .x-reply-main{flex:1 1 auto !important; min-width:0 !important;}
             #x-notifications-page .x-reply-l1{
                 display:flex; align-items:center; gap:4px; flex-wrap:wrap;
-                font-size:14px; line-height:1.3; color:var(--x-text-secondary);
+                font-size:calc(14px * var(--app-font-scale, 1)); line-height:1.3; color:var(--x-text-secondary);
             }
             #x-notifications-page .x-reply-name{color:#fff !important; font-weight:700 !important;}
             #x-notifications-page .x-reply-l1 .x-reply-verified{width:15px !important; height:15px !important; min-width:15px !important; fill:#1d9bf0 !important; display:inline-block !important;}
             #x-notifications-page .x-reply-handle,
             #x-notifications-page .x-reply-sep,
             #x-notifications-page .x-reply-date{color:#71767b !important; font-weight:400 !important;}
-            #x-notifications-page .x-reply-l2{font-size:14px !important; color:#71767b !important; margin-top:2px !important; line-height:1.35 !important;}
+            #x-notifications-page .x-reply-l2{font-size:calc(14px * var(--app-font-scale, 1)) !important; color:#71767b !important; margin-top:2px !important; line-height:1.35 !important;}
             #x-notifications-page .x-reply-target{color:#1d9bf0 !important;}
-            #x-notifications-page .x-reply-l3{font-size:15px !important; color:#fff !important; line-height:1.4 !important; margin-top:6px !important;}
+            #x-notifications-page .x-reply-l3{font-size:calc(15px * var(--app-font-scale, 1)) !important; color:#fff !important; line-height:1.4 !important; margin-top:6px !important;}
             #x-notifications-page .x-reply-actions{
                 display:flex; align-items:center; justify-content:space-between;
                 margin-top:14px !important; max-width:290px; color:#71767b !important;
@@ -3041,7 +3041,7 @@
             }
             #x-notifications-page .x-reply-actions svg path{ fill:#71767b !important; }
             #x-notifications-page .x-reply-l1 .x-reply-verified path{ fill:#1d9bf0 !important; }
-            #x-notifications-page .x-reply-views{display:flex; align-items:center; gap:6px; font-size:14px; color:#71767b !important;}
+            #x-notifications-page .x-reply-views{display:flex; align-items:center; gap:6px; font-size:calc(14px * var(--app-font-scale, 1)); color:#71767b !important;}
         `;
         const __injectNotifSkinStyle = () => {
             if (document.getElementById('x-notif-skin-style')) return true;
@@ -3337,13 +3337,13 @@
             #x-confirm-card { position: relative; overflow: hidden; box-sizing: border-box; width: 100%; max-width: 300px; border-radius: 30px; padding: 24px 18px 18px; color: #fff; background-color: rgba(28,31,36,.5); background-image: radial-gradient(120% 80% at 14% -12%, rgba(255,255,255,.22), rgba(255,255,255,0) 58%), linear-gradient(155deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.05) 42%, rgba(255,255,255,.09) 100%); -webkit-backdrop-filter: blur(28px) saturate(1.85); backdrop-filter: blur(28px) saturate(1.85); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 26px 64px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(255,255,255,.08); transform: scale(.9); opacity: .4; transition: transform .3s cubic-bezier(.22,.8,.24,1), opacity .22s ease; }
             #x-confirm-overlay.open #x-confirm-card { transform: scale(1); opacity: 1; }
             #x-confirm-card::before { content: ""; position: absolute; left: 6%; right: 6%; top: 0; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none; }
-            #x-confirm-card .xc-msg { position: relative; margin: 0; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.5; letter-spacing: .2px; text-shadow: 0 1px 8px rgba(0,0,0,.25); }
-            #x-confirm-card .xc-sub { position: relative; margin: 6px 0 0; text-align: center; font-size: 12.5px; line-height: 1.45; color: rgba(255,255,255,.62); }
+            #x-confirm-card .xc-msg { position: relative; margin: 0; text-align: center; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; line-height: 1.5; letter-spacing: .2px; text-shadow: 0 1px 8px rgba(0,0,0,.25); }
+            #x-confirm-card .xc-sub { position: relative; margin: 6px 0 0; text-align: center; font-size: calc(12.5px * var(--app-font-scale, 1)); line-height: 1.45; color: rgba(255,255,255,.62); }
             #x-confirm-card .xc-sub:empty { display: none; }
-            #x-confirm-card .xc-topic { position: relative; display: block; margin: 14px 2px 0; padding: 9px 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); color: rgba(255,255,255,.95); font-size: 13.5px; font-weight: 600; word-break: break-all; text-align: center; }
+            #x-confirm-card .xc-topic { position: relative; display: block; margin: 14px 2px 0; padding: 9px 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); color: rgba(255,255,255,.95); font-size: calc(13.5px * var(--app-font-scale, 1)); font-weight: 600; word-break: break-all; text-align: center; }
             #x-confirm-card .xc-topic:empty { display: none; }
             #x-confirm-card .xc-btns { position: relative; display: flex; gap: 10px; margin: 20px 0 0; border-top: none; }
-            #x-confirm-card .xc-btn { flex: 1; height: 44px; border-radius: 22px; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s ease, background-color .16s ease; }
+            #x-confirm-card .xc-btn { flex: 1; height: 44px; border-radius: 22px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s ease, background-color .16s ease; }
             #x-confirm-card .xc-cancel { color: #fff; background-color: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
             #x-confirm-card .xc-ok { color: #fff; background-color: rgba(29,155,240,.55); border: 1px solid rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 18px rgba(29,155,240,.28); }
             #x-confirm-card .xc-btn:active { transform: scale(.955); }

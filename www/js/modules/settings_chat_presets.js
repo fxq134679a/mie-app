@@ -68,20 +68,20 @@ function renderChatPresetsList() {
         const nameRow = document.createElement('div');
         nameRow.style.cssText = 'display:flex;align-items:center;gap:8px;';
         const nameDiv = document.createElement('div');
-        nameDiv.style.cssText = 'font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        nameDiv.style.cssText = 'font-weight:600;font-size:calc(14px * var(--app-font-scale, 1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
         nameDiv.textContent = p.name;
         nameRow.appendChild(nameDiv);
 
         if (p.isDefault) {
             const defTag = document.createElement('span');
-            defTag.style.cssText = 'font-size:11px;color:#fff;background:#1c1c1e;padding:1px 6px;border-radius:8px;flex-shrink:0;';
+            defTag.style.cssText = 'font-size:calc(11px * var(--app-font-scale, 1));color:#fff;background:#1c1c1e;padding:1px 6px;border-radius:8px;flex-shrink:0;';
             defTag.textContent = '默认';
             nameRow.appendChild(defTag);
         }
 
         if (p.enabled === false) {
             const offTag = document.createElement('span');
-            offTag.style.cssText = 'font-size:11px;color:#999;background:#eee;padding:1px 6px;border-radius:8px;flex-shrink:0;';
+            offTag.style.cssText = 'font-size:calc(11px * var(--app-font-scale, 1));color:#999;background:#eee;padding:1px 6px;border-radius:8px;flex-shrink:0;';
             offTag.textContent = '已禁用';
             nameRow.appendChild(offTag);
         }
@@ -90,7 +90,7 @@ function renderChatPresetsList() {
         const meta = document.createElement('div');
         const entryCount = (p.promptEntries || []).filter(e => e.enabled !== false).length;
         const regexCount = (p.regexRules || []).filter(r => r.enabled !== false).length;
-        meta.style.cssText = 'font-size:12px;color:#999;';
+        meta.style.cssText = 'font-size:calc(12px * var(--app-font-scale, 1));color:#999;';
         meta.textContent = `条目 ${entryCount} · 正则 ${regexCount}`;
         left.appendChild(meta);
 
@@ -100,7 +100,7 @@ function renderChatPresetsList() {
         btnWrap.style.cssText = 'display:flex;gap:6px;flex-shrink:0;';
 
         const toggleLabel = document.createElement('label');
-        toggleLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:12px;color:#666;cursor:pointer;';
+        toggleLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:calc(12px * var(--app-font-scale, 1));color:#666;cursor:pointer;';
         const toggle = document.createElement('input');
         toggle.type = 'checkbox';
         toggle.checked = p.enabled !== false;
@@ -118,21 +118,21 @@ function renderChatPresetsList() {
             /* 内置默认预设：只读，只能启停和查看，不可编辑/重命名/删除 */
             const viewBtn = document.createElement('button');
             viewBtn.className = 'btn btn-primary';
-            viewBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
+            viewBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:calc(12px * var(--app-font-scale, 1));';
             viewBtn.textContent = '查看';
             viewBtn.onclick = function () { openChatPresetEditor(idx); };
             btnWrap.appendChild(viewBtn);
         } else {
             const editBtn = document.createElement('button');
             editBtn.className = 'btn btn-primary';
-            editBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
+            editBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:calc(12px * var(--app-font-scale, 1));';
             editBtn.textContent = '编辑';
             editBtn.onclick = function () { openChatPresetEditor(idx); };
             btnWrap.appendChild(editBtn);
 
             const renameBtn = document.createElement('button');
             renameBtn.className = 'btn';
-            renameBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
+            renameBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:calc(12px * var(--app-font-scale, 1));';
             renameBtn.textContent = '重命名';
             renameBtn.onclick = function () {
                 const newName = prompt('输入新名称：', p.name);
@@ -146,7 +146,7 @@ function renderChatPresetsList() {
 
             const delBtn = document.createElement('button');
             delBtn.className = 'btn btn-danger';
-            delBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:12px;';
+            delBtn.style.cssText = 'padding:5px 10px;border-radius:8px;font-size:calc(12px * var(--app-font-scale, 1));';
             delBtn.textContent = '删除';
             delBtn.onclick = function () {
                 if (!confirm('确定删除预设 "' + p.name + '"？')) return;
@@ -274,7 +274,7 @@ function renderChatPresetEntriesReadonly(entries) {
     if (!list) return;
     list.innerHTML = '';
     if (!entries.length) {
-        list.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 4px;">暂无条目</div>';
+        list.innerHTML = '<div style="font-size:calc(13px * var(--app-font-scale, 1));color:#aaa;padding:8px 4px;">暂无条目</div>';
         return;
     }
     entries.forEach((entry, i) => {
@@ -285,12 +285,12 @@ function renderChatPresetEntriesReadonly(entries) {
         headRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;';
 
         const titleDiv = document.createElement('div');
-        titleDiv.style.cssText = 'flex:1;min-width:0;font-weight:600;font-size:13px;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        titleDiv.style.cssText = 'flex:1;min-width:0;font-weight:600;font-size:calc(13px * var(--app-font-scale, 1));color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
         titleDiv.textContent = (entry.title && entry.title.trim()) ? entry.title.trim() : '未命名条目';
         headRow.appendChild(titleDiv);
 
         const enableLabel = document.createElement('label');
-        enableLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:12px;color:#666;cursor:pointer;white-space:nowrap;';
+        enableLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:calc(12px * var(--app-font-scale, 1));color:#666;cursor:pointer;white-space:nowrap;';
         const enableCheck = document.createElement('input');
         enableCheck.type = 'checkbox';
         enableCheck.checked = entry.enabled !== false;
@@ -303,7 +303,7 @@ function renderChatPresetEntriesReadonly(entries) {
         box.appendChild(headRow);
 
         const contentDiv = document.createElement('div');
-        contentDiv.style.cssText = 'font-size:13px;color:#333;line-height:1.6;white-space:pre-wrap;word-break:break-word;';
+        contentDiv.style.cssText = 'font-size:calc(13px * var(--app-font-scale, 1));color:#333;line-height:1.6;white-space:pre-wrap;word-break:break-word;';
         contentDiv.textContent = entry.content || '';
         box.appendChild(contentDiv);
 
@@ -317,7 +317,7 @@ function renderChatPresetRegexesReadonly(rules) {
     if (!list) return;
     list.innerHTML = '';
     if (!rules.length) {
-        list.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 4px;">暂无正则规则</div>';
+        list.innerHTML = '<div style="font-size:calc(13px * var(--app-font-scale, 1));color:#aaa;padding:8px 4px;">暂无正则规则</div>';
         return;
     }
     rules.forEach((rule, i) => {
@@ -326,13 +326,13 @@ function renderChatPresetRegexesReadonly(rules) {
         const headRow = document.createElement('div');
         headRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px;';
         const scopeDiv = document.createElement('div');
-        scopeDiv.style.cssText = 'flex:1;font-size:12px;color:#666;';
+        scopeDiv.style.cssText = 'flex:1;font-size:calc(12px * var(--app-font-scale, 1));color:#666;';
         const scopeText = { ai: 'AI 回复显示前', user: '发送给 AI 前', both: '两者都生效' }[rule.scope || 'ai'] || 'AI 回复显示前';
         scopeDiv.textContent = scopeText + (rule.enabled === false ? ' · 已停用' : '');
         headRow.appendChild(scopeDiv);
         box.appendChild(headRow);
         const codeDiv = document.createElement('div');
-        codeDiv.style.cssText = 'font-size:13px;color:#333;font-family:monospace;word-break:break-all;';
+        codeDiv.style.cssText = 'font-size:calc(13px * var(--app-font-scale, 1));color:#333;font-family:monospace;word-break:break-all;';
         codeDiv.textContent = '/' + (rule.pattern || '') + '/' + (rule.flags || 'g') + ' → ' + (rule.replacement || '(删除)');
         box.appendChild(codeDiv);
         list.appendChild(box);
@@ -344,7 +344,7 @@ function renderChatPresetEntries(entries) {
     if (!list) return;
     list.innerHTML = '';
     if (!entries.length) {
-        list.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 4px;">暂无条目</div>';
+        list.innerHTML = '<div style="font-size:calc(13px * var(--app-font-scale, 1));color:#aaa;padding:8px 4px;">暂无条目</div>';
         return;
     }
     entries.forEach((entry, i) => {
@@ -360,11 +360,11 @@ function renderChatPresetEntries(entries) {
         titleInput.value = entry.title || '';
         titleInput.dataset.entryField = 'title';
         titleInput.dataset.entryIdx = i;
-        titleInput.style.cssText = 'flex:1;padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:13px;';
+        titleInput.style.cssText = 'flex:1;padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:calc(13px * var(--app-font-scale, 1));';
         headRow.appendChild(titleInput);
 
         const enableLabel = document.createElement('label');
-        enableLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:12px;color:#666;cursor:pointer;white-space:nowrap;';
+        enableLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:calc(12px * var(--app-font-scale, 1));color:#666;cursor:pointer;white-space:nowrap;';
         const enableCheck = document.createElement('input');
         enableCheck.type = 'checkbox';
         enableCheck.checked = entry.enabled !== false;
@@ -377,7 +377,7 @@ function renderChatPresetEntries(entries) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn btn-danger';
-        delBtn.style.cssText = 'padding:4px 10px;border-radius:8px;font-size:12px;';
+        delBtn.style.cssText = 'padding:4px 10px;border-radius:8px;font-size:calc(12px * var(--app-font-scale, 1));';
         delBtn.textContent = '删除';
         delBtn.onclick = function () {
             if (!confirm('删除该条目？')) return;
@@ -393,7 +393,7 @@ function renderChatPresetEntries(entries) {
         contentArea.value = entry.content || '';
         contentArea.dataset.entryField = 'content';
         contentArea.dataset.entryIdx = i;
-        contentArea.style.cssText = 'width:100%;min-height:90px;padding:8px 10px;border-radius:8px;border:1px solid #ddd;font-size:13px;box-sizing:border-box;resize:vertical;';
+        contentArea.style.cssText = 'width:100%;min-height:90px;padding:8px 10px;border-radius:8px;border:1px solid #ddd;font-size:calc(13px * var(--app-font-scale, 1));box-sizing:border-box;resize:vertical;';
         box.appendChild(contentArea);
 
         list.appendChild(box);
@@ -438,7 +438,7 @@ function renderChatPresetRegexes(rules) {
     if (!list) return;
     list.innerHTML = '';
     if (!rules.length) {
-        list.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 4px;">暂无正则规则</div>';
+        list.innerHTML = '<div style="font-size:calc(13px * var(--app-font-scale, 1));color:#aaa;padding:8px 4px;">暂无正则规则</div>';
         return;
     }
     rules.forEach((rule, i) => {
@@ -449,7 +449,7 @@ function renderChatPresetRegexes(rules) {
         headRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;';
 
         const enableLabel = document.createElement('label');
-        enableLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:12px;color:#666;cursor:pointer;';
+        enableLabel.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:calc(12px * var(--app-font-scale, 1));color:#666;cursor:pointer;';
         const enableCheck = document.createElement('input');
         enableCheck.type = 'checkbox';
         enableCheck.checked = rule.enabled !== false;
@@ -462,7 +462,7 @@ function renderChatPresetRegexes(rules) {
         const scopeSelect = document.createElement('select');
         scopeSelect.dataset.regexField = 'scope';
         scopeSelect.dataset.regexIdx = i;
-        scopeSelect.style.cssText = 'padding:4px 8px;border-radius:8px;border:1px solid #ddd;font-size:12px;';
+        scopeSelect.style.cssText = 'padding:4px 8px;border-radius:8px;border:1px solid #ddd;font-size:calc(12px * var(--app-font-scale, 1));';
         scopeSelect.innerHTML =
             '<option value="ai">AI 回复显示前</option>' +
             '<option value="user">发送给 AI 前</option>' +
@@ -475,7 +475,7 @@ function renderChatPresetRegexes(rules) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn btn-danger';
-        delBtn.style.cssText = 'padding:4px 10px;border-radius:8px;font-size:12px;margin-left:auto;';
+        delBtn.style.cssText = 'padding:4px 10px;border-radius:8px;font-size:calc(12px * var(--app-font-scale, 1));margin-left:auto;';
         delBtn.textContent = '删除';
         delBtn.onclick = function () {
             if (!confirm('删除该正则规则？')) return;
@@ -490,24 +490,24 @@ function renderChatPresetRegexes(rules) {
         patternRow.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:6px;';
         const slash1 = document.createElement('span');
         slash1.textContent = '/';
-        slash1.style.cssText = 'font-size:14px;color:#888;';
+        slash1.style.cssText = 'font-size:calc(14px * var(--app-font-scale, 1));color:#888;';
         const patternInput = document.createElement('input');
         patternInput.type = 'text';
         patternInput.placeholder = '正则表达式（不含两侧斜杠）';
         patternInput.value = rule.pattern || '';
         patternInput.dataset.regexField = 'pattern';
         patternInput.dataset.regexIdx = i;
-        patternInput.style.cssText = 'flex:1;padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:13px;font-family:monospace;';
+        patternInput.style.cssText = 'flex:1;padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:calc(13px * var(--app-font-scale, 1));font-family:monospace;';
         const slash2 = document.createElement('span');
         slash2.textContent = '/';
-        slash2.style.cssText = 'font-size:14px;color:#888;';
+        slash2.style.cssText = 'font-size:calc(14px * var(--app-font-scale, 1));color:#888;';
         const flagsInput = document.createElement('input');
         flagsInput.type = 'text';
         flagsInput.placeholder = 'g';
         flagsInput.value = rule.flags || 'g';
         flagsInput.dataset.regexField = 'flags';
         flagsInput.dataset.regexIdx = i;
-        flagsInput.style.cssText = 'width:52px;padding:6px 8px;border-radius:8px;border:1px solid #ddd;font-size:13px;font-family:monospace;text-align:center;';
+        flagsInput.style.cssText = 'width:52px;padding:6px 8px;border-radius:8px;border:1px solid #ddd;font-size:calc(13px * var(--app-font-scale, 1));font-family:monospace;text-align:center;';
         patternRow.appendChild(slash1);
         patternRow.appendChild(patternInput);
         patternRow.appendChild(slash2);
@@ -518,14 +518,14 @@ function renderChatPresetRegexes(rules) {
         replaceRow.style.cssText = 'display:flex;align-items:center;gap:6px;';
         const arrow = document.createElement('span');
         arrow.textContent = '→';
-        arrow.style.cssText = 'font-size:14px;color:#888;';
+        arrow.style.cssText = 'font-size:calc(14px * var(--app-font-scale, 1));color:#888;';
         const replaceInput = document.createElement('input');
         replaceInput.type = 'text';
         replaceInput.placeholder = '替换为（留空=删除匹配内容，可用 $1 $2 引用分组）';
         replaceInput.value = rule.replacement || '';
         replaceInput.dataset.regexField = 'replacement';
         replaceInput.dataset.regexIdx = i;
-        replaceInput.style.cssText = 'flex:1;padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:13px;font-family:monospace;';
+        replaceInput.style.cssText = 'flex:1;padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:calc(13px * var(--app-font-scale, 1));font-family:monospace;';
         replaceRow.appendChild(arrow);
         replaceRow.appendChild(replaceInput);
         box.appendChild(replaceRow);

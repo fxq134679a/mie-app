@@ -137,7 +137,19 @@
         sync();
         renderDuoPicker();
         bindGlobalCssEntry();
+        bindKsCoverEntry();
         if (typeof switchScreen === 'function') switchScreen('chat-list-bg-screen');
+    }
+
+    // ===== 收藏封面（自「更多」页网格移入设置页） =====
+    // 每次进设置页都重新绑一次，保证读到的封面与角色列表是最新的
+    function bindKsCoverEntry() {
+        var entry = document.getElementById('clb-ks-cover-entry');
+        if (!entry) return;
+        entry.onclick = function () {
+            if (window.Keepsake && window.Keepsake.openCovers) window.Keepsake.openCovers();
+            if (typeof switchScreen === 'function') switchScreen('ks-cover-screen');
+        };
     }
 
     // ===== 全局 CSS 美化（自美化 APP 移入的入口） =====

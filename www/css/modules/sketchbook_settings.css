@@ -54,7 +54,7 @@
 #chat-settings-screen.sketchbook-theme .app-header .title,
 #group-settings-screen.sketchbook-theme .app-header .title {
   font-family: var(--sk-font) !important;
-  font-size: 26px !important;
+  font-size: calc(26px * var(--app-font-scale, 1)) !important;
   font-weight: 700;
   color: var(--sk-ink);
   transform: rotate(-1.2deg);
@@ -63,7 +63,7 @@
 #chat-settings-screen.sketchbook-theme .app-header .btn,
 #group-settings-screen.sketchbook-theme .app-header .btn {
   font-family: var(--sk-font) !important;
-  font-size: 18px !important;
+  font-size: calc(18px * var(--app-font-scale, 1)) !important;
   font-weight: 700;
   color: var(--sk-ink) !important;
   background: var(--sk-yellow) !important;
@@ -96,7 +96,7 @@
 #chat-settings-screen.sketchbook-theme .kkt-profile-name,
 #group-settings-screen.sketchbook-theme .kkt-profile-name {
   font-family: var(--sk-font);
-  font-size: 24px;
+  font-size: calc(24px * var(--app-font-scale, 1));
   font-weight: 700;
   color: var(--sk-ink);
 }
@@ -113,7 +113,7 @@
 #chat-settings-screen.sketchbook-theme .settings-tab-item,
 #group-settings-screen.sketchbook-theme .settings-tab-item {
   font-family: var(--sk-font);
-  font-size: 19px;
+  font-size: calc(19px * var(--app-font-scale, 1));
   color: var(--sk-ink-soft);
   position: relative;
   transition: transform .2s ease;
@@ -181,20 +181,20 @@
 #chat-settings-screen.sketchbook-theme .kkt-item-title,
 #group-settings-screen.sketchbook-theme .kkt-item-title {
   font-family: var(--sk-font) !important;
-  font-size: 18px;
+  font-size: calc(18px * var(--app-font-scale, 1));
   font-weight: 700;
   color: var(--sk-ink) !important;
 }
 #chat-settings-screen.sketchbook-theme .kkt-item-subtitle,
 #group-settings-screen.sketchbook-theme .kkt-item-subtitle {
   font-family: var(--sk-font) !important;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   color: var(--sk-ink-soft) !important;
 }
 #chat-settings-screen.sketchbook-theme .kkt-item-label,
 #group-settings-screen.sketchbook-theme .kkt-item-label {
   font-family: var(--sk-font);
-  font-size: 18px;
+  font-size: calc(18px * var(--app-font-scale, 1));
   color: var(--sk-ink);
 }
 #chat-settings-screen.sketchbook-theme .kkt-item-control,
@@ -293,7 +293,7 @@
 #chat-settings-screen.sketchbook-theme .btn,
 #group-settings-screen.sketchbook-theme .btn {
   font-family: var(--sk-font) !important;
-  font-size: 16px !important;
+  font-size: calc(16px * var(--app-font-scale, 1)) !important;
   font-weight: 700;
   color: var(--sk-ink) !important;
   background: var(--sk-card) !important;

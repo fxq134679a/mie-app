@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     <div id="shop-delivery-modal" class="modal-overlay">
         <div class="modal-window">
             <h3 id="shop-delivery-item-name">确认订单</h3>
-            <p style="color: #666; font-size: 14px; margin-bottom: 15px;">请选择配送方式：</p>
+            <p style="color: #666; font-size: calc(14px * var(--app-font-scale, 1)); margin-bottom: 15px;">请选择配送方式：</p>
             <div class="delivery-options">
                 <div class="delivery-option-card active" data-type="timed" onclick="selectDeliveryOption('timed')">
                     <div class="delivery-icon">🛵</div>
@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             
             <div id="pickup-code-input-container" style="display: none; margin-top: 15px;">
-                <label style="font-size: 12px; color: #666; display: block; margin-bottom: 5px;">自提口令</label>
+                <label style="font-size: calc(12px * var(--app-font-scale, 1)); color: #666; display: block; margin-bottom: 5px;">自提口令</label>
                 <input type="text" id="shop-pickup-code" placeholder="输入取货码/口令" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; outline: none;">
             </div>
 
@@ -80,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
     <div id="shop-category-manage-modal" class="modal-overlay">
         <div class="modal-window" style="max-height: 85vh; overflow-y: auto;">
             <h3>商城分类管理</h3>
-            <div style="font-size: 12px; color: #666; margin-bottom: 10px; background: #f9f9f9; padding: 8px; border-radius: 6px;">
+            <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #666; margin-bottom: 10px; background: #f9f9f9; padding: 8px; border-radius: 6px;">
                 添加自定义分类后，下次进货时 AI 将会根据你的提示词生成对应商品。
             </div>
 
@@ -113,9 +113,9 @@ document.addEventListener('DOMContentLoaded', () => {
     <div id="shop-pickup-modal" class="modal-overlay">
         <div class="modal-window">
             <h3>提取商品</h3>
-            <p style="color: #666; font-size: 14px; margin-bottom: 15px;">请输入订单中的自提口令或暗号：</p>
+            <p style="color: #666; font-size: calc(14px * var(--app-font-scale, 1)); margin-bottom: 15px;">请输入订单中的自提口令或暗号：</p>
             <div class="form-group">
-                <input type="text" id="shop-pickup-input" placeholder="例如：888888 或 汪汪汪" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; outline: none; font-size: 16px; text-align: center;">
+                <input type="text" id="shop-pickup-input" placeholder="例如：888888 或 汪汪汪" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; outline: none; font-size: calc(16px * var(--app-font-scale, 1)); text-align: center;">
             </div>
             <div style="display: flex; gap: 10px; margin-top: 20px;">
                 <button id="shop-pickup-confirm" class="btn btn-primary" style="flex: 1;">确认提取</button>

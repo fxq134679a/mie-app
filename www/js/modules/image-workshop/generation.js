@@ -2,11 +2,105 @@
 let currentGeneratedImage = null;
 let currentGeneratedPayload = null;
 
-// 参考图只借画面（构图/动作/服装/场景/画风），不借长相：五官/发型/体型一律跟提示词走；
-// infoExtracted 压低让 vibe 少抽取人物身份信息，再给模型一句明确说明
+// 参考图两种用法：
+//   lock（锁脸，默认）——参考图当“长相样本”，强度越高越贴脸，提示词只管场景/动作/构图
+//   style（只借画面）——只借构图/动作/服装/场景/画风，不借长相，infoExtracted 压低并加一句明确说明
 const WS_REF_STRENGTH = 0.5;
 const WS_REF_EXTRACT = 0.45;
 const WS_REF_APPEARANCE_NOTE = 'Use the reference image only for composition, pose, outfit, scene and art style. Do not copy the face, facial features, hairstyle, hair color or body of the person in the reference image; the character appearance must follow the text prompt exactly.';
+
+// 锁脸模式下给 OpenAI 兼容接口的说明（那类接口没有强度参数，只能靠话术分层）
+const WS_FACE_LOCK_NOTE = (strength) => {
+    const s = Number(strength) || 0.6;
+    if (s >= 0.75) return 'Keep the same person as the reference image: identical face, facial features, hairstyle, hair color and body. Only the scene, pose, camera angle, lighting and outfit follow the text prompt.';
+    if (s >= 0.45) return 'Keep the person in the reference image recognizable — same face, hairstyle and body — while the scene, pose, camera angle and outfit follow the text prompt.';
+    return 'Use the reference image as a loose likeness hint only; the face may differ slightly and the text prompt takes priority.';
+};
+
+// 统一解析参考图配置：mode 只有 lock/style 两种，strength 收在 0.1~1（界面 10%~100%，默认 60%）
+function wsRefConfig(refCfg) {
+    const mode = refCfg && refCfg.mode === 'style' ? 'style' : 'lock';
+    const raw = Number(refCfg && refCfg.strength);
+    const strength = Number.isFinite(raw) && raw > 0 ? Math.max(0.1, Math.min(1, raw)) : 0.6;
+    return { mode, strength };
+}
+
+// --- 造型 / 风格 / 主体 ---
+const WS_SUBJECT_LABEL = { person: '人物', two: '双人', object: '物品', scenery: '风景' };
+
+function wsStylePresetList() {
+    return Array.isArray(db.workshopSettings && db.workshopSettings.stylePresets) ? db.workshopSettings.stylePresets : [];
+}
+
+function wsFindStylePreset(id) {
+    if (!id) return null;
+    return wsStylePresetList().find(p => String(p.id) === String(id)) || null;
+}
+
+function wsOutfitList(bc) {
+    return bc && Array.isArray(bc.imgGenOutfits) ? bc.imgGenOutfits : [];
+}
+
+function wsFindOutfit(bc, id) {
+    if (!id) return null;
+    return wsOutfitList(bc).find(o => String(o.id) === String(id)) || null;
+}
+
+function wsFindOutfitByName(bc, name) {
+    const n = String(name || '').trim();
+    if (!n) return null;
+    return wsOutfitList(bc).find(o => String(o.name || '').trim() === n) || null;
+}
+
+// 画面主体：先双人、再人物，最后才判物品/风景，避免「我坐在窗边」被认成风景
+// 中文描述和英文标签都要认（扩写结果是英文 tag）
+function wsGuessSubject(text) {
+    const s = String(text || '').toLowerCase();
+    if (/两个人|双人|我们俩|我们两个|一起|并肩|牵手|合影|合照|拥抱|亲吻|对视|两个女孩|两个男生/.test(s)) return 'two';
+    if (/\b(2girls|2boys|multiple girls|multiple boys|couple|group photo|two people)\b/.test(s)) return 'two';
+    if (/自拍|我|你|他|她|穿|笑|站在|坐着|躺着|回头|镜头|侧脸|头发|眼神|表情|脸上|手里|举起|摆姿/.test(s)) return 'person';
+    if (/\b(1girl|1boy|solo|selfie|looking at viewer|portrait|upper body|cowboy shot)\b/.test(s)) return 'person';
+    if (/一杯|一碗|一盘|桌上|食物|咖啡|蛋糕|奶茶|便当|猫|狗|花|书|手机|屏幕|键盘|杯子|手办|礼物|娃娃/.test(s)) return 'object';
+    if (/\b(still life|close-up of|coffee|tea cup|cup|plate|bowl|cake|dessert|cat|dog|flower|book|phone|screen|keyboard|food)\b/.test(s)) return 'object';
+    if (/天空|海|山|街|路|窗外|夕阳|夜景|下雨|下雪|云|风景|房间|店里|咖啡店|车站|阳台|走廊/.test(s)) return 'scenery';
+    if (/\b(scenery|landscape|no humans|sky|sea|ocean|mountain|street|city|room|windows|sunset|night|rain|snow|clouds)\b/.test(s)) return 'scenery';
+    return 'person';
+}
+
+// 把「角色配方」铺到一份 settings 上：造型、风格、主体、物品不塞角色外观
+// opts: { subject, outfitId, outfitName }
+function wsApplyCharRecipe(base, bc, opts) {
+    const o = opts || {};
+    const out = { ...base };
+    if (!bc) return out;
+
+    const subject = WS_SUBJECT_LABEL[o.subject] ? o.subject
+        : (WS_SUBJECT_LABEL[bc.imgGenSubject] ? bc.imgGenSubject : 'person');
+    const isObject = subject === 'object' || subject === 'scenery';
+    const skipAllowed = !(db.workshopSettings && db.workshopSettings.skipCharTagsOnObject === false);
+    const skipCharTags = isObject && skipAllowed;
+
+    // 造型：外部指定 > 当前造型；开了「AI 按剧情挑」时，聊天链路会把挑中的名字传进来
+    let outfit = null;
+    if (!skipCharTags) {
+        if (o.outfitName) outfit = wsFindOutfitByName(bc, o.outfitName);
+        if (!outfit) outfit = wsFindOutfit(bc, o.outfitId || bc.imgGenOutfitId);
+    }
+
+    const map = (db.workshopSettings && db.workshopSettings.subjectStyleMap) || {};
+    const globalDefault = (db.workshopSettings && db.workshopSettings.defaultStyleId) || '';
+    const style = wsFindStylePreset(map[subject] || bc.imgGenStyleId || globalDefault);
+
+    out.positivePrompt = skipCharTags ? '' : (bc.imgGenPositive || out.positivePrompt || '');
+    if (bc.imgGenNegative) out.negativePrompt = bc.imgGenNegative;
+    if (bc.imgGenAspectRatio) out.aspectRatio = bc.imgGenAspectRatio;
+    out.outfitPrompt = outfit ? String(outfit.prompt || '').trim() : '';
+    out.stylePositive = style ? String(style.positive || '').trim() : '';
+    out.styleNegative = style ? String(style.negative || '').trim() : '';
+    out.subject = subject;
+    out.skipCharTags = skipCharTags;
+    return out;
+}
 
 // 接口形态由地址推断：NovelAI 风格的完整地址发原生生图请求体，其余按 OpenAI 图片兼容
 function detectImageApiKind(rawUrl) {
@@ -93,7 +187,9 @@ function initWorkshopGeneration() {
             return;
         }
         const boundChar = ensureWorkshopBoundChar(char.id);
-        if (!boundChar.imgGenPositive) {
+        // 物品/风景出图不塞角色外观，所以不强制要求正面提示词
+        const needAppearance = boundChar.imgGenSubject !== 'object' && boundChar.imgGenSubject !== 'scenery';
+        if (needAppearance && !boundChar.imgGenPositive) {
             showToast('请先在角色生图配置里填写正面提示词');
             return;
         }
@@ -104,15 +200,20 @@ function initWorkshopGeneration() {
         generateBtn.disabled = true;
 
         try {
-            let genSettings = {
+            // 角色配方：正面提示词 + 造型 + 风格 + 主体（物品/风景自动不塞角色外观）
+            let genSettings = wsApplyCharRecipe({
                 ...settings,
-                positivePrompt: boundChar.imgGenPositive,
-                negativePrompt: boundChar.imgGenNegative || '',
                 characterPrompt: '',
-                aspectRatio: boundChar.imgGenAspectRatio || settings.aspectRatio || '3:4'
-            };
-            // 参考图注入（与隔空投送同链路）
-            genSettings = await workshopRefsToVibeSettings(genSettings, boundChar.imgGenRefs);
+                aspectRatio: settings.aspectRatio || '3:4'
+            }, boundChar, { subject: boundChar.imgGenSubject });
+            // 参考图注入（与隔空投送同链路）：带上角色的「用法 + 锁脸强度」
+            // 物品/风景图不送参考图，否则容易在画面里硬塞一个人
+            if (!genSettings.skipCharTags) {
+                genSettings = await workshopRefsToVibeSettings(genSettings, boundChar.imgGenRefs, {
+                    mode: boundChar.imgGenRefMode,
+                    strength: boundChar.imgGenRefStrength
+                });
+            }
 
             const { imageData, payload } = await window.executeImageGeneration(genSettings);
 
@@ -140,10 +241,13 @@ function initWorkshopGeneration() {
     });
 }
 
-// --- 参考图 → 生图请求注入（NovelAI/自定义协议的 vibe 参考图；openai 协议自动忽略） ---
+// --- 参考图 → 生图请求注入（NovelAI/自定义协议的参考图；openai 协议走 edits 上传） ---
 // 返回新的 settings 副本，不改原对象、不落库；没有参考图时显式关掉 vibe，避免旧数据串进来
-// 参考图只当作「长相样本」：NovelAI 侧压低跟随强度，动作与视角由提示词决定
-async function workshopRefsToVibeSettings(baseSettings, refs) {
+// refCfg：{ mode:'lock'|'style', strength:0.1~1 }，来自角色生图配置的「参考图怎么用 + 锁脸强度」
+async function workshopRefsToVibeSettings(baseSettings, refs, refCfg) {
+    const { mode, strength } = wsRefConfig(refCfg);
+    // 锁脸：信息提取拉满，让模型尽量拿走长相；只借画面：压低，少抽身份信息
+    const refInfo = mode === 'lock' ? 1 : WS_REF_EXTRACT;
     const images = [];
     for (const ref of (refs || [])) {
         if (!ref.src) continue;
@@ -164,16 +268,18 @@ async function workshopRefsToVibeSettings(baseSettings, refs) {
             });
         }
         const encoding = b64.replace(/\r?\n|\r|\s/g, '');
-        if (encoding) images.push({ encoding, infoExtracted: WS_REF_EXTRACT, refStrength: WS_REF_STRENGTH });
+        if (encoding) images.push({ encoding, infoExtracted: refInfo, refStrength: strength });
     }
-    if (!images.length) return { ...baseSettings, vibe: { enabled: false } };
+    if (!images.length) return { ...baseSettings, refMode: mode, refStrength: strength, vibe: { enabled: false } };
     const activeId = 'ws_char_refs';
     const entry = images.length === 1
         ? { id: activeId, base64: images[0].encoding, type: 'single' }
         : { id: activeId, type: 'group', images };
     return {
         ...baseSettings,
-        vibe: { enabled: true, activeImageId: activeId, infoExtracted: WS_REF_EXTRACT, refStrength: WS_REF_STRENGTH },
+        refMode: mode,
+        refStrength: strength,
+        vibe: { enabled: true, activeImageId: activeId, infoExtracted: refInfo, refStrength: strength },
         vibeLibrary: [entry]
     };
 }
@@ -230,8 +336,8 @@ window.executeImageGeneration = async function(settings, customPrompt = null) {
     let sendJson = true;
 
     if (!native) {
-        // 最终提示词 = 角色正面提示词 + 本次扩写内容；反面提示词与参考图说明由 buildGPTPayload 追加
-        const rawPrompt = [settings.positivePrompt, customPrompt || settings.characterPrompt]
+        // 最终提示词 = 风格补充 + 造型 + 角色正面提示词 + 本次扩写内容
+        const rawPrompt = [settings.stylePositive, settings.outfitPrompt, settings.positivePrompt, customPrompt || settings.characterPrompt]
             .filter(Boolean).join(', ');
         payload = await buildGPTPayload(settings, rawPrompt, refImages.length);
         console.log('【统一生图】发送给 OpenAI 兼容接口的请求:', JSON.stringify(payload, null, 2));
@@ -544,11 +650,12 @@ async function buildGPTPayload(settings, rawPrompt, refCount = 0) {
     if (stylePrompts.length > 0) {
         finalPrompt = `${stylePrompts.join(', ')}, ${finalPrompt}`;
     }
-    if (settings.negativePrompt) {
-        finalPrompt += `\nDo not include: ${settings.negativePrompt}`;
+    if (settings.negativePrompt || settings.styleNegative) {
+        finalPrompt += `\nDo not include: ${[settings.negativePrompt, settings.styleNegative].filter(Boolean).join(', ')}`;
     }
     if (refCount) {
-        finalPrompt += `\nNote: ${WS_REF_APPEARANCE_NOTE}`;
+        // OpenAI 兼容接口没有强度参数：锁脸靠话术分层，只借画面用“不抄脸”的说明
+        finalPrompt += `\nNote: ${settings.refMode === 'style' ? WS_REF_APPEARANCE_NOTE : WS_FACE_LOCK_NOTE(settings.refStrength)}`;
     }
 
     const model = getWorkshopImageModel();
@@ -582,15 +689,19 @@ async function buildNovelAIPayload(settings, customCharacterPrompt = null) {
     const negativeQualityTags = "lowres, (bad), text, error, missing, extra, fewer, cropped, jpeg artifacts, worst quality, bad quality, watermark, displeasing, unfinished, chromatic aberration, scan, scan artifacts";
     
     let finalPositive = '';
+    if (settings.stylePositive) finalPositive += `${settings.stylePositive}, `;
+    if (settings.outfitPrompt) finalPositive += `${settings.outfitPrompt}, `;
     if (settings.positivePrompt) finalPositive += `${settings.positivePrompt}, `;
     
     const charPrompt = stripVarTokens(customCharacterPrompt !== null ? customCharacterPrompt : settings.characterPrompt);
     if (charPrompt) finalPositive += `${charPrompt}, `;
     
     finalPositive += qualityTags;
-    if (settings.vibe && settings.vibe.enabled) finalPositive += `, ${WS_REF_APPEARANCE_NOTE}`;
+    // 只有「只借画面」才需要声明别抄脸；锁脸模式不需要，硬塞反而会拆掉参考图的相似度
+    if (settings.vibe && settings.vibe.enabled && settings.refMode !== 'lock') finalPositive += `, ${WS_REF_APPEARANCE_NOTE}`;
 
-    const finalNegative = `${settings.negativePrompt ? settings.negativePrompt + ', ' : ''}${negativeQualityTags}`;
+    const negUser = [settings.negativePrompt, settings.styleNegative].filter(Boolean).join(', ');
+    const finalNegative = `${negUser ? negUser + ', ' : ''}${negativeQualityTags}`;
 
     // 比例 → 尺寸（zk8：支持全部比例；未配置时默认竖版 3:4）
     const RATIO_SIZES = {
@@ -689,9 +800,24 @@ async function buildNovelAIPayload(settings, customCharacterPrompt = null) {
             }
 
             if (refImages.length > 0) {
-                payload.parameters.reference_image_multiple = refImages;
-                payload.parameters.reference_information_extracted_multiple = refInfoExtracted;
-                payload.parameters.reference_strength_multiple = refStrength;
+                const isV5 = String(currentModel || '').toLowerCase().includes('diffusion-5');
+                const lockStrength = Math.max(0.1, Math.min(1, Number(settings.refStrength) || 0.6));
+                if (isV5 && settings.refMode === 'lock') {
+                    // V5 原生锁脸参考（Director Reference）：primary 固定 1，secondary 收「1 - 强度」，
+                    // 与糯叽机的取法一致——强度越高，secondary 越低，画面越贴定妆图
+                    payload.parameters.director_reference_images = refImages;
+                    payload.parameters.director_reference_descriptions = refImages.map(() => ({
+                        legacy_uc: false,
+                        caption: { base_caption: 'character', char_captions: [] }
+                    }));
+                    payload.parameters.director_reference_strength_values = refImages.map(() => 1);
+                    payload.parameters.director_reference_secondary_strength_values = refImages.map(() => Number((1 - lockStrength).toFixed(2)));
+                    payload.parameters.director_reference_information_extracted = refImages.map(() => 1);
+                } else {
+                    payload.parameters.reference_image_multiple = refImages;
+                    payload.parameters.reference_information_extracted_multiple = refInfoExtracted;
+                    payload.parameters.reference_strength_multiple = refStrength;
+                }
             }
         }
     }

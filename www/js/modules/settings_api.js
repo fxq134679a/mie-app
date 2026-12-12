@@ -319,7 +319,7 @@ function _vmEnsureStyles() {
     st.id = 'vm-expand-style';
     st.textContent = [
         '.vm-inner{background:rgba(255,255,255,.62);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.65);border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.7);max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}',
-        '.vm-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:11px 14px;font-size:13px;line-height:1.45;color:#111;word-break:break-all;cursor:pointer;}',
+        '.vm-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:11px 14px;font-size:calc(13px * var(--app-font-scale, 1));line-height:1.45;color:#111;word-break:break-all;cursor:pointer;}',
         '.vm-row + .vm-row{border-top:.5px solid rgba(0,0,0,.07);}',
         '.vm-row:active{background:rgba(0,0,0,.05);}',
         '.vm-row.sel{background:rgba(52,120,246,.09);}',
@@ -979,7 +979,7 @@ function openApiManageModal() {
         const left = document.createElement('div');
         left.style.flex = '1';
         left.style.minWidth = '0';
-        left.innerHTML = '<div style="font-weight:600;">'+p.name+'</div><div style="font-size:12px;color:#666;margin-top:4px;">' + (p.data && p.data.provider ? ('提供者：'+p.data.provider) : '') + '</div>';
+        left.innerHTML = '<div style="font-weight:600;">'+p.name+'</div><div style="font-size:calc(12px * var(--app-font-scale, 1));color:#666;margin-top:4px;">' + (p.data && p.data.provider ? ('提供者：'+p.data.provider) : '') + '</div>';
 
         const btns = document.createElement('div');
         btns.style.display = 'flex';

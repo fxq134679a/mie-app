@@ -991,11 +991,15 @@
         if (!window.MinimaxVoice) { stopVoicePlay(el); cToast('这里暂时放不了语音'); return; }
         if (!v.transcript) { stopVoicePlay(el); cToast('这条语音没识别出文字'); return; }
         const charId = currentChatType === 'private' ? chat.id : (msg.senderId || null);
+        /* 双语模式：只念外文原句，括号里的中文译文不念 */
+        const speakText = (chat.bilingualModeEnabled && typeof stripBilingualTranslationForSpeech === 'function')
+            ? stripBilingualTranslationForSpeech(v.transcript)
+            : v.transcript;
         (async () => {
             try {
-                const audio = (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(v.transcript, charId, msg.voiceBed))
-                    ? await window.MinimaxVoice.speakSequence(v.transcript, charId, null, msg.voiceBed)
-                    : await window.MinimaxVoice.speak(v.transcript, charId);
+                const audio = (window.MinimaxVoice.needsSequence && window.MinimaxVoice.needsSequence(speakText, charId, msg.voiceBed))
+                    ? await window.MinimaxVoice.speakSequence(speakText, charId, null, msg.voiceBed)
+                    : await window.MinimaxVoice.speak(speakText, charId);
                 if (!audio) { el.classList.remove('playing'); return; }
                 ['ended', 'error', 'pause'].forEach(ev =>
                     audio.addEventListener(ev, () => el.classList.remove('playing')));

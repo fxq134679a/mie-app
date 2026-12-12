@@ -21,14 +21,14 @@
 }
 
 .kb-list-head-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #3f3a4a;
     letter-spacing: 0.02em;
 }
 
 .kb-list-head-sub {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: #9b93a6;
     margin-top: 4px;
 }
@@ -58,7 +58,7 @@
 }
 
 .kb-card-emoji {
-    font-size: 28px;
+    font-size: calc(28px * var(--app-font-scale, 1));
     width: 46px;
     height: 46px;
     flex: none;
@@ -76,14 +76,14 @@
 }
 
 .kb-card-title {
-    font-size: 15.5px;
+    font-size: calc(15.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #3f3a4a;
     letter-spacing: 0.02em;
 }
 
 .kb-card-sub {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #9b93a6;
     margin-top: 3px;
     line-height: 1.5;
@@ -91,7 +91,7 @@
 
 .kb-card-arrow {
     color: #c3bccb;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     flex: none;
 }
 
@@ -101,7 +101,7 @@
     align-items: center;
     gap: 4px;
     color: #7a7186;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     cursor: pointer;
     padding: 7px 12px;
     border-radius: 10px;
@@ -119,13 +119,13 @@
 }
 
 .kb-hero-emoji {
-    font-size: 30px;
+    font-size: calc(30px * var(--app-font-scale, 1));
     line-height: 1;
     margin-bottom: 8px;
 }
 
 .kb-hero-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #3f3a4a;
     margin-bottom: 6px;
@@ -133,7 +133,7 @@
 }
 
 .kb-hero-sub {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: #8b8396;
     letter-spacing: 0.03em;
 }
@@ -144,7 +144,7 @@
 }
 
 .kb-h2 {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #4a4356;
     margin-bottom: 12px;
@@ -154,7 +154,7 @@
 }
 
 .kb-p {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     color: #63596e;
     line-height: 1.9;
     margin: 0;
@@ -178,7 +178,7 @@
 }
 
 .kb-list-n li {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     color: #63596e;
     line-height: 1.9;
     margin-bottom: 9px;
@@ -191,7 +191,7 @@
     position: absolute;
     left: 0;
     top: 0;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
 }
 
 /* 普通列表 */
@@ -201,7 +201,7 @@
 }
 
 .kb-list-b li {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     color: #63596e;
     line-height: 1.9;
     margin-bottom: 9px;
@@ -228,7 +228,7 @@
     border-radius: 50%;
     background: var(--kb-accent, #ff9eb5);
     color: #fff;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 700;
     flex: none;
     margin-top: 1px;
@@ -236,7 +236,7 @@
 }
 
 .kb-step-text {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     color: #63596e;
     line-height: 1.85;
 }
@@ -249,7 +249,7 @@
     border-color: color-mix(in srgb, var(--kb-accent, #ff9eb5) 40%, #fff);
     border-radius: 14px;
     padding: 13px 15px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #5b5266;
     line-height: 1.9;
     margin-top: 12px;
@@ -277,7 +277,7 @@
 
 .kb-table td {
     padding: 11px 12px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #63596e;
     line-height: 1.7;
     vertical-align: top;
@@ -287,7 +287,7 @@
     width: 82px;
     flex: none;
     color: var(--kb-accent, #8a8296);
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     letter-spacing: 0.04em;
     white-space: nowrap;
 }
@@ -316,7 +316,7 @@
 }
 
 .kb-faq-q {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #4a4356;
     margin-bottom: 5px;
@@ -324,7 +324,7 @@
 }
 
 .kb-faq-a {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #6b6276;
     line-height: 1.9;
 }
@@ -333,7 +333,7 @@
 .kb-end {
     text-align: center;
     color: #b6afbd;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     margin: 30px 0 10px;
     letter-spacing: 0.08em;
 }

@@ -44,7 +44,7 @@
 
 /* 单词：顶部居中 */
 .dict-word {
-    font-size: 28px;
+    font-size: calc(28px * var(--app-font-scale, 1));
     font-weight: 700;
     color: #111;
     letter-spacing: 0.5px;
@@ -64,7 +64,7 @@
     border: 1px solid #e5e5e5;
     background: #fff;
     color: #333;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     cursor: pointer;
     transition: all 0.15s;
     font-family: inherit;
@@ -81,7 +81,7 @@
 .dict-pron {
     text-align: center;
     color: #f096b4;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     letter-spacing: 0.5px;
     padding: 8px 20px 10px;
     border-bottom: 1px solid #f0f0f0;
@@ -94,7 +94,7 @@
     overflow-y: auto;
     padding: 14px 20px 18px;
     color: #222;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.7;
 }
 
@@ -107,7 +107,7 @@
     justify-content: center;
     min-height: 90px;
     color: #888;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
 }
 .dict-body.error { color: #b04040; }
 .dict-body.empty { flex-direction: column; gap: 12px; text-align: center; }
@@ -119,7 +119,7 @@
     border: 1px solid #f3a8bd;
     background: #fff5f8;
     color: #d0486f;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     cursor: pointer;
     transition: all 0.15s;
     font-family: inherit;
@@ -129,12 +129,12 @@
 /* 在线翻译结果 */
 .dict-body.online-result { flex-direction: column; }
 .dict-body .dict-online-label {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #bbb;
     letter-spacing: 1px;
 }
 .dict-body .dict-online-text {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #d0486f;
     line-height: 1.6;
@@ -158,7 +158,7 @@
     width: 100%;
     border-collapse: collapse;
     margin: 4px 0;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     background: transparent;
 }
 .dict-body td, .dict-body th {
@@ -166,7 +166,7 @@
     border: none;
     vertical-align: top;
     background: transparent !important;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #222;
 }
 .dict-body th { font-weight: 600; color: #444; }
@@ -180,12 +180,12 @@
 .dict-body .hl { color: #000; font-weight: 600; }
 .dict-body .entry {
     font-weight: 700;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #000;
 }
 .dict-body .phonetic {
     color: #777;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     margin: 0 6px;
 }
 .dict-body .sense {
@@ -206,5 +206,5 @@
 }
 .dict-body.not-loaded .dict-need-import {
     color: #111;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
 }

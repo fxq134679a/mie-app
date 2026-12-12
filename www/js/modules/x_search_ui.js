@@ -11,7 +11,7 @@
         '#x-social-screen #trending-view .trending-item { padding: 8px 16px !important; border-bottom: 1px solid rgba(239, 243, 244, 0.07) !important; }',
         '#x-social-screen #trending-view .trending-item:last-child { border-bottom: none !important; }',
         '#x-social-screen #trending-view .trending-title { margin-bottom: 2px !important; }',
-        '#x-social-screen #trending-view .trending-category { font-weight: 400 !important; font-size: 13px !important; line-height: 16px !important; }',
+        '#x-social-screen #trending-view .trending-category { font-weight: 400 !important; font-size: calc(13px * var(--app-font-scale, 1)) !important; line-height: 16px !important; }',
         '#x-social-screen #trending-view .trending-count { margin-bottom: 0 !important; }',
         /* 「…」按整行垂直居中 */
         '#x-social-screen #trending-view .trending-item .trending-more { position: absolute !important; right: 10px !important; top: 50% !important; transform: translateY(-50%) !important; }',

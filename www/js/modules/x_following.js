@@ -77,20 +77,20 @@
       }
       #x-following-page .xf-round:active { background: #202327; }
       #x-following-page .xf-edit.on { background: rgba(29,155,240,.16); color: #1d9bf0; }
-      #x-following-page .xf-title { flex: 1; font-size: 20px; font-weight: 800; }
+      #x-following-page .xf-title { flex: 1; font-size: calc(20px * var(--app-font-scale, 1)); font-weight: 800; }
       #x-following-page .xf-body { flex: 1 1 auto; overflow-y: auto; padding: 6px 16px 24px; }
       #x-following-page .xf-row { display: flex; align-items: center; gap: 12px; padding: 12px 2px; cursor: pointer; }
       #x-following-page .xf-row:active { background: rgba(231,233,234,.06); }
       #x-following-page .xf-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; background: #16181c; }
       #x-following-page .xf-info { flex: 1; min-width: 0; }
       #x-following-page .xf-name {
-        display: flex; align-items: center; gap: 4px; font-size: 15.5px; font-weight: 700; color: #e7e9ea;
+        display: flex; align-items: center; gap: 4px; font-size: calc(15.5px * var(--app-font-scale, 1)); font-weight: 700; color: #e7e9ea;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
-      #x-following-page .xf-handle { font-size: 13.5px; color: #71767b; margin-top: 2px; }
+      #x-following-page .xf-handle { font-size: calc(13.5px * var(--app-font-scale, 1)); color: #71767b; margin-top: 2px; }
       #x-following-page .xf-mark { color: #71767b; flex: 0 0 auto; display: flex; opacity: 0; transition: opacity .18s ease; }
       #x-following-page.editing .xf-mark { opacity: 1; }
-      #x-following-page .xf-empty { padding: 60px 20px; text-align: center; color: #71767b; font-size: 14.5px; }
+      #x-following-page .xf-empty { padding: 60px 20px; text-align: center; color: #71767b; font-size: calc(14.5px * var(--app-font-scale, 1)); }
       #x-social-screen.day-mode #x-following-page { background: #fff; color: #0f1419; }
       #x-social-screen.day-mode #x-following-page .xf-round { background: #eff3f4; color: #0f1419; }
       #x-social-screen.day-mode #x-following-page .xf-name { color: #0f1419; }

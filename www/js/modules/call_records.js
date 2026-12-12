@@ -153,7 +153,7 @@ const CallRecordsModule = {
                     <div class="vc-detail-summary" id="cr-summary-container-${rec.id}">
                         <div class="vc-summary-label">通话总结</div>
                         <div class="vc-summary-empty-action">
-                            <button class="vc-type-btn small" id="${generateBtnId}" style="margin: 0; width: auto; padding: 4px 12px; font-size: 12px;">生成总结</button>
+                            <button class="vc-type-btn small" id="${generateBtnId}" style="margin: 0; width: auto; padding: 4px 12px; font-size: calc(12px * var(--app-font-scale, 1));">生成总结</button>
                         </div>
                     </div>
                 `;
@@ -288,7 +288,7 @@ const CallRecordsModule = {
 
         sheet.innerHTML = `
             <div class="vc-type-group">
-                <div class="vc-type-label" style="padding: 16px; text-align: center; font-size: 13px; color: #8e8e93; border-bottom: 1px solid rgba(0,0,0,0.1);">
+                <div class="vc-type-label" style="padding: 16px; text-align: center; font-size: calc(13px * var(--app-font-scale, 1)); color: #8e8e93; border-bottom: 1px solid rgba(0,0,0,0.1);">
                     确定要删除这条通话记录吗？
                 </div>
                 <button class="vc-type-btn" id="cr-confirm-delete-btn" style="color: #ff3b30; font-weight: 600;">删除记录</button>

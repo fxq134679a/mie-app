@@ -416,8 +416,8 @@ l) 同意代付(此条不显示): [${character.realName}同意了${character.myN
 m) 拒绝代付(此条不显示): [${character.realName}拒绝了${character.myName}的代付请求]`;
 
     if (character.videoCallEnabled) {
+        // 视频通话已下线，只留语音通话邀请
         outputFormats += `
-n) 发起视频通话: [${character.realName}向${character.myName}发起了视频通话]
 o) 发起语音通话: [${character.realName}向${character.myName}发起了语音通话]`;
     }
 

@@ -67,7 +67,7 @@ body.a-mode {
     cursor: pointer;
     font-family: inherit;
     padding: 7px 14px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     line-height: 1.2;
     color: #333;
     background: rgba(255, 255, 255, 0.55);
@@ -82,7 +82,7 @@ body.a-mode {
     background: rgba(255, 255, 255, 0.78);
 }
 .glass-select-arrow {
-    font-size: 10px;
+    font-size: calc(10px * var(--app-font-scale, 1));
     color: #999;
     transition: transform 0.25s ease;
 }
@@ -120,7 +120,7 @@ body.a-mode {
     background: transparent;
     cursor: pointer;
     font-family: inherit;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #333;
     padding: 9px 12px;
     border-radius: 11px;
@@ -136,7 +136,7 @@ body.a-mode {
     color: #c96442;
     font-weight: 600;
 }
-.glass-select-menu button.on::after { content: '✓'; font-size: 12px; }
+.glass-select-menu button.on::after { content: '✓'; font-size: calc(12px * var(--app-font-scale, 1)); }
 
 /* ==================== 点击特效 · 样式下拉：iOS 液态玻璃（只白底 + 黑字） ==================== */
 #click-fx-select .glass-select-trigger {
@@ -171,7 +171,7 @@ body.a-mode {
 }
 #click-fx-select .glass-select-menu button {
     color: #111;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     padding: 10px 12px;
     border-radius: 12px;
 }
@@ -201,7 +201,7 @@ body.a-mode {
     background: var(--a-bg);
     color: var(--a-text);
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1.7;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
@@ -263,7 +263,7 @@ body.a-mode {
 }
 #a-app .a-title h1 {
     margin: 0;
-    font-size: 17px;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 600;
     line-height: 1.3;
     overflow: hidden;
@@ -271,7 +271,7 @@ body.a-mode {
     white-space: nowrap;
 }
 #a-app .a-title .sub {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: var(--a-dim);
     line-height: 1.2;
     cursor: pointer;
@@ -328,7 +328,7 @@ body.a-mode.a-look-glass #a-app .a-title {
     padding: 9px 18px;
 }
 body.a-mode.a-look-glass #a-app .a-title h1 {
-    font-size: 15.5px;
+    font-size: calc(15.5px * var(--app-font-scale, 1));
     mix-blend-mode: var(--lg-blend-t, multiply);
 }
 body.a-mode.a-look-glass #a-app .a-title .sub {
@@ -364,9 +364,10 @@ body.a-mode.a-look-glass #a-app .a-title .sub {
 }
 /* 头像（full 全部 / merge・kkt 连续占位 / hidden 不渲染） */
 #a-app .a-avatar {
-    flex: 0 0 38px;
-    width: 38px;
-    height: 38px;
+    /* 头像大小跟随角色设置里的「头像大小」（--chat-avatar-size，未设置时 38px 保持 A 模式原尺寸） */
+    flex: 0 0 var(--chat-avatar-size, 36px);
+    width: var(--chat-avatar-size, 36px);
+    height: var(--chat-avatar-size, 36px);
     border-radius: 9px;
     background-color: rgba(128, 128, 128, 0.22);
     background-size: cover;
@@ -467,7 +468,7 @@ body.a-mode.a-look-glass #a-app .a-title .sub {
     opacity: 0.85;
 }
 #a-app .a-voice .a-voice-dur {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     opacity: 0.9;
 }
 #a-app .a-voice .a-voice-wave {
@@ -492,12 +493,12 @@ body.a-mode.a-look-glass #a-app .a-title .sub {
     50% { transform: scaleY(1); }
 }
 #a-app .a-who {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: var(--a-dim);
     margin-bottom: 3px;
 }
 #a-app .a-sys {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: var(--a-dim);
     background: rgba(128, 128, 128, 0.07);
     padding: 4px 12px;
@@ -507,7 +508,7 @@ body.a-mode.a-look-glass #a-app .a-title .sub {
 }
 #a-app .a-time {
     align-self: center;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: var(--a-dim);
     font-variant-numeric: tabular-nums;
 }
@@ -527,7 +528,7 @@ body.a-kb-up #a-app .a-foot {
     margin: 0 auto 7px;
     padding: 7px 14px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: var(--a-dim);
     background: var(--a-glass);
     -webkit-backdrop-filter: blur(20px) saturate(1.7);
@@ -619,7 +620,7 @@ body.a-mode.a-look-glass #a-chats .a-crow {
 .a-mode-look-group .a-glass-val {
     min-width: 2.5em;
     text-align: right;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #8a867c;
 }
 #a-app #a-box {
@@ -707,7 +708,7 @@ body.a-mode.a-look-glass #a-chats .a-crow {
 #a-dots .a-mi {
     text-align: left;
     padding: 10px 14px;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
     border-radius: 10px;
     color: var(--a-text);
 }
@@ -738,7 +739,7 @@ body.a-mode.a-look-glass #a-chats .a-crow {
 #a-chats .a-chats-title {
     flex: 1;
     text-align: center;
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 700;
 }
 #a-chats .a-chats-body {
@@ -771,11 +772,11 @@ body.a-mode.a-look-glass #a-chats .a-crow {
     min-width: 0;
 }
 #a-chats .a-cn {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
 }
 #a-chats .a-cp {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: var(--a-dim);
     margin-top: 2px;
     overflow: hidden;
@@ -783,7 +784,7 @@ body.a-mode.a-look-glass #a-chats .a-crow {
     white-space: nowrap;
 }
 #a-chats .a-ct {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: var(--a-dim);
     flex: none;
     font-variant-numeric: tabular-nums;
@@ -791,7 +792,7 @@ body.a-mode.a-look-glass #a-chats .a-crow {
 #a-chats .a-chats-empty {
     text-align: center;
     color: var(--a-dim);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     padding: 60px 0;
 }
 #a-chats .a-iconbtn {
@@ -836,13 +837,13 @@ body.a-mode #mist-splash-overlay {
 }
 #a-lock .al-time {
     font-family: var(--a-serif);
-    font-size: 68px;
+    font-size: calc(68px * var(--app-font-scale, 1));
     font-weight: 700;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
 #a-lock .al-date {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: var(--a-dim);
     text-align: center;
     margin-top: 6px;
@@ -864,7 +865,7 @@ body.a-mode #mist-splash-overlay {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     letter-spacing: 0.12em;
     color: var(--a-dim);
     user-select: none;
@@ -940,7 +941,7 @@ body.a-mode #mist-splash-overlay {
     transform: none;
 }
 #a-drawer-wrap .ad-brand {
-    font-size: 26px;
+    font-size: calc(26px * var(--app-font-scale, 1));
     font-weight: 700;
     letter-spacing: 0.01em;
     padding: 4px 22px 12px;
@@ -965,7 +966,7 @@ body.a-mode #mist-splash-overlay {
     width: 100%;
     padding: 11px 13px;
     border-radius: 13px;
-    font-size: 15.5px;
+    font-size: calc(15.5px * var(--app-font-scale, 1));
     text-align: left;
     color: #1d1c1a;
 }
@@ -982,7 +983,7 @@ body.a-mode #mist-splash-overlay {
     margin-top: 8px;
     justify-content: center;
     color: #8a867c;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
     gap: 6px;
 }
 #a-drawer-wrap .ad-expand svg {
@@ -995,7 +996,7 @@ body.a-mode #mist-splash-overlay {
     transform: rotate(180deg);
 }
 #a-drawer-wrap .ad-label {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.06em;
     color: #8a867c;
@@ -1020,7 +1021,7 @@ body.a-mode #mist-splash-overlay {
     background: none;
     border: 0;
     cursor: pointer;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
 }
 #a-drawer-wrap .ad-char:active {
     background: rgba(201, 100, 66, 0.12);
@@ -1033,7 +1034,7 @@ body.a-mode #mist-splash-overlay {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #fff;
     background: #c96442;
@@ -1055,13 +1056,13 @@ body.a-mode #mist-splash-overlay {
     white-space: nowrap;
 }
 #a-drawer-wrap .ad-char .adc-time {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #8a867c;
     flex: none;
     font-variant-numeric: tabular-nums;
 }
 #a-drawer-wrap .ad-chars-empty {
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     color: #8a867c;
     padding: 10px 13px;
 }
@@ -1139,7 +1140,7 @@ body.a-mode.a-chat-on #a-edge-handle {
 
 /* ==================== A 模式外观设置组 ==================== */
 .a-mode-look-group .kkt-item-label {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #2b2a27;
 }
 
@@ -1173,7 +1174,7 @@ body.a-mode.a-chat-on #a-edge-handle {
     border: 0;
     background: #f0eee6;
     color: #2b2a27;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     line-height: 1;
     display: flex;
     align-items: center;
@@ -1184,7 +1185,7 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-petx-page .apx-htitle {
     flex: 1;
     text-align: center;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
 }
 #a-petx-page .apx-body {
@@ -1210,16 +1211,16 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-petx-page .sh-head h1 {
     margin: 0;
     font-family: var(--a-serif);
-    font-size: 26px;
+    font-size: calc(26px * var(--app-font-scale, 1));
     font-weight: 400;
 }
 #a-petx-page .sh-head .sub {
     margin-top: 5px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: #8a867c;
 }
 #a-petx-page .hsect {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #8a867c;
     letter-spacing: 0.12em;
     margin: 22px 4px 8px;
@@ -1228,7 +1229,7 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-petx-page .px-tabs button {
     padding: 7px 15px;
     border-radius: 999px;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     border: 0;
     background: #f0eee6;
     color: #8a867c;
@@ -1236,7 +1237,7 @@ body.a-mode.a-chat-on #a-edge-handle {
     transition: background 0.18s ease, color 0.18s ease;
 }
 #a-petx-page .px-tabs button.on { background: #2b2a27; color: #ffffff; font-weight: 600; }
-#a-petx-page .px-tabs .cnt { font-variant-numeric: tabular-nums; opacity: 0.62; font-size: 12px; margin-left: 3px; }
+#a-petx-page .px-tabs .cnt { font-variant-numeric: tabular-nums; opacity: 0.62; font-size: calc(12px * var(--app-font-scale, 1)); margin-left: 3px; }
 #a-petx-page .px-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
 @media (min-width: 460px) { #a-petx-page .px-grid { grid-template-columns: repeat(4, 1fr); } }
 #a-petx-page .px-card {
@@ -1264,7 +1265,7 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-petx-page .px-stage img { width: 86px; height: 86px; display: block; transform: scale(1.2); }
 #a-petx-page .px-stage svg { width: 80px; height: auto; display: block; overflow: visible; transform: scale(1.16); }
 #a-petx-page .px-card .px-name {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     line-height: 1.3;
     font-weight: 600;
     max-width: 100%;
@@ -1273,7 +1274,7 @@ body.a-mode.a-chat-on #a-edge-handle {
     white-space: nowrap;
 }
 #a-petx-page .px-card .px-mean {
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
     line-height: 1.32;
     color: #8a867c;
     margin-top: 2px;
@@ -1293,7 +1294,7 @@ body.a-mode.a-chat-on #a-edge-handle {
 }
 #a-petx-page .px-tip {
     margin: 16px 2px 4px;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     line-height: 1.6;
     color: #8a867c;
 }
@@ -1310,10 +1311,10 @@ body.a-mode.a-chat-on #a-edge-handle {
 }
 #a-petx-page .px-one .big img { width: 178px; height: 178px; }
 #a-petx-page .px-one .big svg { width: min(300px, 88%); height: auto; overflow: visible; }
-#a-petx-page .px-one .nm { font-family: var(--a-serif); font-size: 21px; }
-#a-petx-page .px-one .jb { font-size: 12px; color: #8a867c; letter-spacing: 0.1em; margin-top: 5px; }
+#a-petx-page .px-one .nm { font-family: var(--a-serif); font-size: calc(21px * var(--app-font-scale, 1)); }
+#a-petx-page .px-one .jb { font-size: calc(12px * var(--app-font-scale, 1)); color: #8a867c; letter-spacing: 0.1em; margin-top: 5px; }
 #a-petx-page .px-one .ds {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     line-height: 1.7;
     color: #2b2a27;
     text-align: center;
@@ -1321,7 +1322,7 @@ body.a-mode.a-chat-on #a-edge-handle {
     max-width: 400px;
 }
 /* 设置行 */
-#a-petx-page .group-label { font-size: 14.5px; color: #8a867c; padding: 14px 4px 8px; }
+#a-petx-page .group-label { font-size: calc(14.5px * var(--app-font-scale, 1)); color: #8a867c; padding: 14px 4px 8px; }
 #a-petx-page .group { background: #f0eee6; border-radius: 18px; overflow: hidden; }
 #a-petx-page .group .grow {
     display: flex;
@@ -1329,7 +1330,7 @@ body.a-mode.a-chat-on #a-edge-handle {
     gap: 13px;
     width: 100%;
     padding: 15px 18px;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     text-align: left;
     border: 0;
     background: none;
@@ -1373,7 +1374,7 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-petx-page .px-seg button {
     padding: 5px 12px;
     border-radius: 999px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: #8a867c;
     border: 0;
     background: none;
@@ -1383,17 +1384,17 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-petx-page .px-row-val {
     margin-left: auto;
     color: #8a867c;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     max-width: 45%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-#a-petx-page .px-row-ic { margin-left: 6px; color: #8a867c; font-size: 14px; flex: none; }
+#a-petx-page .px-row-ic { margin-left: 6px; color: #8a867c; font-size: calc(14px * var(--app-font-scale, 1)); flex: none; }
 /* 选择器 */
 #a-petx-page .apx-pick-title {
     font-family: var(--a-serif);
-    font-size: 22px;
+    font-size: calc(22px * var(--app-font-scale, 1));
     padding: 10px 4px 2px;
 }
 #a-petx-page .px-pickrow {
@@ -1413,11 +1414,11 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-petx-page .px-pickrow .mini img { width: 52px; height: 52px; transform: scale(1.16); }
 #a-petx-page .px-pickrow .mini svg { width: 54px; height: auto; overflow: visible; }
 #a-petx-page .px-pickrow .tx { flex: 1; min-width: 0; }
-#a-petx-page .px-pickrow .tx b { display: block; font-size: 14.5px; font-weight: 600; }
+#a-petx-page .px-pickrow .tx b { display: block; font-size: calc(14.5px * var(--app-font-scale, 1)); font-weight: 600; }
 #a-petx-page .px-pickrow .tx i {
     display: block;
     font-style: normal;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: #8a867c;
     margin-top: 1px;
     overflow: hidden;
@@ -1434,7 +1435,7 @@ body.a-mode.a-chat-on #a-edge-handle {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
 }
 #a-petx-page .px-pickrow.on .bx { background: #4CA97A; border-color: #4CA97A; color: #fff; }
 /* 像素雪碧图 keyframes */
@@ -1497,7 +1498,7 @@ body.a-mode.a-chat-on #a-edge-handle {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #8a867c;
     overflow: hidden;
@@ -1513,7 +1514,7 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-splash.in .sp-face.me { transition-delay: 0.19s; }
 #a-splash .sp-hello {
     font-family: var(--a-serif);
-    font-size: 21px;
+    font-size: calc(21px * var(--app-font-scale, 1));
     line-height: 1.55;
     color: #2b2a27;
     letter-spacing: 0.01em;
@@ -1526,7 +1527,7 @@ body.a-mode.a-chat-on #a-edge-handle {
 #a-splash.in .sp-hello { opacity: 1; transform: none; }
 #a-splash .sp-days {
     margin-top: 14px;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     letter-spacing: 0.18em;
     color: #8a867c;
     opacity: 0;
@@ -1721,7 +1722,7 @@ body.a-mode.aw-look #a-app #a-log {
 #a-apiset .ap-title {
     flex: 1;
     text-align: center;
-    font-size: 16.5px;
+    font-size: calc(16.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #2b2a27;
     margin-right: 38px;
@@ -1743,20 +1744,20 @@ body.a-mode.aw-look #a-app #a-log {
 }
 #a-apiset .ap-label,
 #a-splashset .ap-label {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     color: #8a867c;
     margin: 2px 0 8px;
     letter-spacing: 0.04em;
 }
 #a-apiset .ap-hint {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #a9a49a;
     line-height: 1.6;
     margin-top: 10px;
 }
 #a-apiset .ap-empty,
 #a-splashset .ap-empty {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #a9a49a;
     text-align: center;
     padding: 14px 0;
@@ -1773,7 +1774,7 @@ body.a-mode.aw-look #a-app #a-log {
     border-radius: 12px;
     padding: 10px 12px;
     font: inherit;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #2b2a27;
     margin-bottom: 10px;
     resize: vertical;
@@ -1798,7 +1799,7 @@ body.a-mode.aw-look #a-app #a-log {
     background: #c96442;
     color: #fff;
     font: inherit;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
     font-weight: 600;
     padding: 9px 18px;
     border-radius: 999px;
@@ -1814,7 +1815,7 @@ body.a-mode.aw-look #a-app #a-log {
     background: #f0ede4;
     color: #6b675e;
     font: inherit;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     padding: 6px 12px;
     border-radius: 999px;
     cursor: pointer;
@@ -1833,7 +1834,7 @@ body.a-mode.aw-look #a-app #a-log {
 #a-apiset .ap-row.tall { padding: 12px 2px; }
 #a-apiset .ap-row-main { flex: 1; min-width: 0; }
 #a-apiset .ap-row-title {
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #2b2a27;
     overflow: hidden;
@@ -1841,7 +1842,7 @@ body.a-mode.aw-look #a-app #a-log {
     white-space: nowrap;
 }
 #a-apiset .ap-row-sub {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #a9a49a;
     margin-top: 2px;
     overflow: hidden;
@@ -1857,7 +1858,7 @@ body.a-mode.aw-look #a-app #a-log {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #8a867c;
     overflow: hidden;
 }
@@ -1866,7 +1867,7 @@ body.a-mode.aw-look #a-app #a-log {
     width: 130px;
     flex: none;
     margin-bottom: 0;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     padding: 8px 8px;
 }
 #a-apiset .ap-preset-sel:disabled { opacity: .45; }
@@ -1887,7 +1888,7 @@ body.a-mode.aw-look #a-app #a-log {
     min-width: 0;
     width: auto;
     margin-bottom: 0;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     padding: 8px 10px;
     border-radius: 999px;
     border-color: rgba(31, 122, 77, .32);
@@ -1898,7 +1899,7 @@ body.a-mode.aw-look #a-app #a-log {
     border: 1px solid rgba(31, 122, 77, .38);
     background: rgba(31, 122, 77, .12);
     color: #1f7a4d;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
     font-weight: 600;
     padding: 8px 13px;
     border-radius: 999px;
@@ -1964,7 +1965,7 @@ body.a-mode.aw-look #a-app #a-log {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #8a867c;
     overflow: hidden;
     box-shadow: 0 0 0 2px transparent;
@@ -1972,7 +1973,7 @@ body.a-mode.aw-look #a-app #a-log {
 }
 #a-splashset .ss-chip-face img { width: 100%; height: 100%; object-fit: cover; }
 #a-splashset .ss-chip-name {
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: #8a867c;
     max-width: 60px;
     overflow: hidden;
@@ -2010,7 +2011,7 @@ body.a-mode.aw-look #a-app #a-log {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #8a867c;
     overflow: hidden;
@@ -2020,7 +2021,7 @@ body.a-mode.aw-look #a-app #a-log {
 #a-splashset .ss-preview .sp-face.has span { display: none; }
 #a-splashset .ss-preview .sp-hello {
     font-family: var(--a-serif, Georgia, serif);
-    font-size: 19px;
+    font-size: calc(19px * var(--app-font-scale, 1));
     line-height: 1.55;
     color: #2b2a27;
     text-align: center;
@@ -2029,7 +2030,7 @@ body.a-mode.aw-look #a-app #a-log {
 }
 #a-splashset .ss-preview .sp-days {
     margin-top: 12px;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     letter-spacing: 0.18em;
     color: #8a867c;
 }
@@ -2075,7 +2076,7 @@ body.a-mode #group-settings-screen .app-header .btn-primary:not(.liquid-glass-bt
     flex: 0 0 auto;
     border-radius: 999px;
     padding: 9px 24px;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     /* 液态玻璃：纸张底色上更透亮 */
     background: linear-gradient(180deg,
@@ -2149,7 +2150,7 @@ body:not(.a-mode) #chat-settings-screen [data-a-only-soft] { display: none !impo
 body.a-mode #chat-settings-screen [data-a-hide] { display: none !important; }
 /* 只留功能名：说明段落和卡片副标题不显示 */
 body.a-mode #chat-settings-screen .feature-card-desc,
-body.a-mode #chat-settings-screen .kkt-item:has(> div[style*="font-size: 11px"]),
+body.a-mode #chat-settings-screen .kkt-item:has(> div[style*="font-size: calc(11px * var(--app-font-scale, 1))"]),
 body.a-mode #chat-settings-screen .kkt-item:has(> div[style*="line-height: 1.7"]) { display: none !important; }
 
 /* 纸面：暖米底 + 更紧的竖向节奏 */
@@ -2164,35 +2165,35 @@ body.a-mode #chat-settings-screen .settings-tabs {
     margin: 0 2px 2px; padding: 4px; border-radius: 999px;
     background-color: rgba(255, 255, 255, 0.62);
 }
-body.a-mode #chat-settings-screen .settings-tab-item { font-size: 13px; padding: 7px 0; color: #6b6f76; }
+body.a-mode #chat-settings-screen .settings-tab-item { font-size: calc(13px * var(--app-font-scale, 1)); padding: 7px 0; color: #6b6f76; }
 body.a-mode #chat-settings-screen .settings-tab-item.active { color: #fff; }
 
 /* 卡片行：细分隔线代替每项底边，隐藏项不留空档 */
 body.a-mode #chat-settings-screen .kkt-group { border-radius: 16px; margin-bottom: 0; }
 body.a-mode #chat-settings-screen .kkt-item { border-bottom: none !important; padding: 12px 15px; }
 body.a-mode #chat-settings-screen .kkt-item + .kkt-item { border-top: 1px solid rgba(28, 30, 33, 0.055); }
-body.a-mode #chat-settings-screen .kkt-item-label { font-size: 15px; color: #1c1e21; }
-body.a-mode #chat-settings-screen .kkt-item-control { font-size: 14px; color: #5f646b; }
+body.a-mode #chat-settings-screen .kkt-item-label { font-size: calc(15px * var(--app-font-scale, 1)); color: #1c1e21; }
+body.a-mode #chat-settings-screen .kkt-item-control { font-size: calc(14px * var(--app-font-scale, 1)); color: #5f646b; }
 body.a-mode #chat-settings-screen .kkt-item-control select {
     background: rgba(255, 255, 255, 0.72) !important;
     border: 1px solid rgba(28, 30, 33, 0.10) !important;
     border-radius: 10px !important; padding: 5px 8px !important;
-    color: #1c1e21 !important; font-size: 14px !important;
+    color: #1c1e21 !important; font-size: calc(14px * var(--app-font-scale, 1)) !important;
 }
 body.a-mode #chat-settings-screen textarea {
     background: rgba(255, 255, 255, 0.72) !important;
     border: 1px solid rgba(28, 30, 33, 0.10) !important;
     border-radius: 12px !important; padding: 10px !important;
-    color: #1c1e21 !important; font-size: 14px !important; line-height: 1.6;
+    color: #1c1e21 !important; font-size: calc(14px * var(--app-font-scale, 1)) !important; line-height: 1.6;
 }
 /* 专属页各分组之间留出间距，别糊在一起 */
 body.a-mode #chat-settings-screen #setting-tab-exclusive > .exclusive-settings-section { margin-bottom: 15px; }
 body.a-mode #chat-settings-screen details.exclusive-settings-section > summary {
-    list-style: none; padding: 13px 15px; font-size: 15px; color: #1c1e21; font-weight: 500;
+    list-style: none; padding: 13px 15px; font-size: calc(15px * var(--app-font-scale, 1)); color: #1c1e21; font-weight: 500;
 }
 body.a-mode #chat-settings-screen details.exclusive-settings-section > summary::-webkit-details-marker { display: none; }
 body.a-mode #chat-settings-screen details.exclusive-settings-section > summary::after {
-    content: '›'; float: right; color: #b3b7bd; font-size: 17px;
+    content: '›'; float: right; color: #b3b7bd; font-size: calc(17px * var(--app-font-scale, 1));
 }
 body.a-mode #chat-settings-screen .exclusive-settings-body { padding: 0 12px 12px; }
 
@@ -2247,7 +2248,7 @@ body.a-mode #chat-settings-screen .feature-card + .feature-card { border-top: 1p
 body.a-mode #chat-settings-screen .feature-card .feature-card-header,
 body.a-mode #chat-settings-screen .feature-card .feature-card-body { display: contents; }
 body.a-mode #chat-settings-screen .feature-card .feature-card-header > :not(.feature-card-icon) { order: 3; justify-self: end; }
-body.a-mode #chat-settings-screen .feature-card .feature-card-title { order: 2; font-size: 15px; font-weight: 500; color: #1c1e21; }
+body.a-mode #chat-settings-screen .feature-card .feature-card-title { order: 2; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 500; color: #1c1e21; }
 body.a-mode #chat-settings-screen .feature-card .feature-card-icon {
     order: 1; width: 24px !important; height: 24px !important; color: #5f646b;
 }
@@ -2263,16 +2264,16 @@ body.a-mode #chat-settings-screen .feature-details-panel.open { padding-top: 12p
 #a-app .a-touch .ts-chip {
     display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
     background: rgba(128,128,128,.18); border-radius: 16px; padding: 7px 12px;
-    font-size: 13px; font-weight: 500; user-select: none;
+    font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 500; user-select: none;
 }
-#a-app .a-touch .ts-chip i { font-style: normal; font-size: 10px; opacity: .5; }
+#a-app .a-touch .ts-chip i { font-style: normal; font-size: calc(10px * var(--app-font-scale, 1)); opacity: .5; }
 #a-app .a-touch .ts-detail {
     background: rgba(0,0,0,.75); color: #fff; border-radius: 12px;
-    padding: 8px 12px; font-size: 12px; line-height: 1.7; max-width: 230px;
+    padding: 8px 12px; font-size: calc(12px * var(--app-font-scale, 1)); line-height: 1.7; max-width: 230px;
     white-space: pre-line; text-align: left;
 }
 #a-app .a-touch .ts-rest {
-    font-size: 14px; line-height: 1.5; max-width: 230px;
+    font-size: calc(14px * var(--app-font-scale, 1)); line-height: 1.5; max-width: 230px;
     word-break: break-word; white-space: pre-wrap;
 }
 

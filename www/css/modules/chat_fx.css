@@ -288,9 +288,9 @@
 .chatfx-rule-row:last-child { border-bottom: none; }
 .chatfx-rule-row.off .chatfx-rule-info { opacity: .45; }
 .chatfx-rule-info { min-width: 0; flex: 1; }
-.chatfx-rule-name { font-size: 14px; font-weight: 600; color: #1c1c1e; }
+.chatfx-rule-name { font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 600; color: #1c1c1e; }
 .chatfx-rule-words {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     color: #999;
     margin-top: 3px;
     line-height: 1.5;
@@ -309,7 +309,7 @@
     border-radius: 50%;
     background: rgba(255, 61, 110, .12);
     color: #ff3d6e;
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     display: flex;
     align-items: center;
     justify-content: center;

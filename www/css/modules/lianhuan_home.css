@@ -46,7 +46,7 @@
 
 .silkhint {
   position: absolute; left: 0; right: 0; bottom: 4px; z-index: 2;
-  text-align: center; font-size: 10.5px; line-height: 1.6; color: var(--hint);
+  text-align: center; font-size: calc(10.5px * var(--app-font-scale, 1)); line-height: 1.6; color: var(--hint);
   transition: opacity .3s var(--e-out); pointer-events: none;
 }
 /* 纸夹 · 散摞 —— 两种主页排法的舞台样式
@@ -59,7 +59,7 @@
 /* 画布：两种排法都按固定尺寸画，整块等比缩放，不重排 */
 .hcanvas{position:relative;width:440px;height:748px;margin:0 auto;overflow:hidden;perspective:1100px}
 .paperstage{position:relative;width:393px;height:660px;margin:0 auto;overflow:hidden;perspective:1100px}
-.paperhint{position:absolute;left:0;right:0;bottom:86px;text-align:center;font-size:10.5px;color:var(--hint);pointer-events:none;transition:opacity .3s var(--e-out)}
+.paperhint{position:absolute;left:0;right:0;bottom:86px;text-align:center;font-size:calc(10.5px * var(--app-font-scale, 1));color:var(--hint);pointer-events:none;transition:opacity .3s var(--e-out)}
 [data-stackstage] [data-leaf] b{line-height:normal}
 [data-paperstage] [data-body] b,
 [data-paperstage] [data-body] i,

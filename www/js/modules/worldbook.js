@@ -2,24 +2,25 @@
 
 let wbViewMode = 'grid'; // 'grid' 或 'list'
 let wbPathStack = [{ id: null, name: '世界书' }];
-let wbEntryEditMode = false; // 全局世界书条目页的编辑模式（点右上角铅笔进入，点条目直接进编辑页）
+let wbEntryViewMode = false; // 世界书条目页的「查看模式」：默认点条目进编辑页，开了查看才把内容摊成卡片
 let wbSearchQuery = ''; // 世界书搜索关键字（按名字过滤当前层级）
 
-/** 编辑模式：铅笔图标换成退出图标，按钮本身保持液态玻璃，避免整块变黑 */
+/** 查看模式：眼睛图标换成划掉的眼睛，按钮本身保持液态玻璃，避免整块变黑 */
 function syncWbEntryModeIcon() {
-    const btn = document.getElementById('wb-entry-editmode-btn');
+    const btn = document.getElementById('wb-entry-viewmode-btn');
     if (!btn) return;
-    const pencil = document.getElementById('wb-editmode-pencil-icon');
-    const exitIcon = document.getElementById('wb-editmode-exit-icon');
-    if (pencil) pencil.style.display = wbEntryEditMode ? 'none' : 'block';
-    if (exitIcon) exitIcon.style.display = wbEntryEditMode ? 'block' : 'none';
-    btn.classList.toggle('active', wbEntryEditMode);
-    btn.title = wbEntryEditMode ? '退出编辑' : '编辑条目';
+    const eye = document.getElementById('wb-viewmode-eye-icon');
+    const off = document.getElementById('wb-viewmode-off-icon');
+    if (eye) eye.style.display = wbEntryViewMode ? 'none' : 'block';
+    if (off) off.style.display = wbEntryViewMode ? 'block' : 'none';
+    btn.classList.toggle('active', wbEntryViewMode);
+    btn.title = wbEntryViewMode ? '退出查看' : '查看条目';
 }
 
-function setWbEntryEditMode(on) {
-    wbEntryEditMode = !!on;
+function setWbEntryViewMode(on) {
+    wbEntryViewMode = !!on;
     syncWbEntryModeIcon();
+    if (!wbEntryViewMode) closeWorldBookEntryCard();
 }
 
 /** 排列方式：按钮显示当前排列的图标（沿用原来的语义），点击循环 网格 → 列表 → 分类 */
@@ -1537,6 +1538,266 @@ function openWorldBookTxtImportModal() {
     setTimeout(() => pickBtn.focus(), 60);
 }
 
+/* ============================================================
+   导入世界书 JSON（酒馆 / SillyTavern world info 导出格式）
+   默认行为：新建一本世界书，书名 = 文件名，条目全部写进去
+   ============================================================ */
+
+// 条目标题里常混着零宽字符、盲文空白、藏文/韩文填充符等隐形水印，导入时清掉
+function wbCleanImportName(raw) {
+    return String(raw == null ? '' : raw)
+        .replace(/[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u206A-\u206F\u2800-\u28FF\u3164\uFFA0\uFEFF]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function wbImportNum(value, fallback) {
+    const num = typeof wbToNum === 'function' ? wbToNum(value, fallback) : parseFloat(value);
+    return Number.isFinite(num) ? num : fallback;
+}
+
+function wbImportFlag(value, fallback) {
+    if (value === undefined || value === null || value === '') return fallback;
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value !== 0;
+    const s = String(value).trim().toLowerCase();
+    if (s === 'true' || s === '1' || s === 'on' || s === 'yes') return true;
+    if (s === 'false' || s === '0' || s === 'off' || s === 'no') return false;
+    return fallback;
+}
+
+// 解析成「项目内部条目字段」，id / parentId 由调用方补
+function wbParseWorldBookJson(data) {
+    if (!data || typeof data !== 'object') throw new Error('文件内容不是有效的 JSON。');
+
+    let rawEntries = null;
+    if (Array.isArray(data)) rawEntries = data;
+    else if (data.entries) rawEntries = data.entries;
+    else if (data.data && data.data.entries) rawEntries = data.data.entries;
+    else if (data.world_info && data.world_info.entries) rawEntries = data.world_info.entries;
+
+    if (!rawEntries) throw new Error('没有找到 entries 字段，这可能不是酒馆世界书导出文件。');
+
+    const list = Array.isArray(rawEntries)
+        ? rawEntries.slice()
+        : Object.keys(rawEntries).map(key => rawEntries[key]).filter(Boolean);
+
+    const toStr = value => (Array.isArray(value) ? value.filter(Boolean).join(',') : String(value == null ? '' : value));
+    const entries = [];
+
+    list.forEach((item, index) => {
+        if (!item || typeof item !== 'object') return;
+        const content = typeof item.content === 'string' ? item.content : String(item.entry == null ? '' : item.entry);
+        if (!content.trim()) return;
+
+        const keys = toStr(item.key !== undefined && item.key !== null ? item.key : item.keys).trim();
+        const keysSecondary = toStr(item.keysecondary !== undefined && item.keysecondary !== null ? item.keysecondary : item.keysSecondary).trim();
+        const title = wbCleanImportName(item.comment || item.name)
+            || wbCleanImportName(keys).slice(0, 24)
+            || `条目 ${index + 1}`;
+
+        // 没有关键词的条目在项目里等于永不触发，按项目自身迁移规则转常驻
+        const constant = wbImportFlag(item.constant, false) || (!keys && !keysSecondary);
+
+        entries.push({
+            type: 'entry',
+            name: title,
+            content,
+            category: '',
+            keys,
+            keysSecondary,
+            selectiveLogic: wbImportNum(item.selectiveLogic, 0),
+            constant,
+            useProbability: wbImportFlag(item.useProbability, false),
+            probability: wbImportNum(item.probability, 100),
+            priority: (item.priority === 'high' || item.priority === 'low') ? item.priority : 'medium',
+            position: wbImportNum(item.position, 0) === 4 ? 4 : 0,
+            depth: wbImportNum(item.depth, 4),
+            role: wbImportNum(item.role, 0),
+            order: wbImportNum(item.order, 100),
+            scanDepth: item.scanDepth == null ? '' : String(item.scanDepth),
+            caseSensitive: wbImportFlag(item.caseSensitive, false),
+            matchWholeWords: wbImportFlag(item.matchWholeWords, true),
+            group: item.group == null ? '' : String(item.group),
+            groupWeight: wbImportNum(item.groupWeight, 100),
+            groupOverride: wbImportFlag(item.groupOverride, false),
+            sticky: wbImportNum(item.sticky, 0),
+            cooldown: wbImportNum(item.cooldown, 0),
+            delay: wbImportNum(item.delay, 0),
+            excludeRecursion: wbImportFlag(item.excludeRecursion, false),
+            preventRecursion: wbImportFlag(item.preventRecursion, false),
+            delayUntilRecursion: wbImportFlag(item.delayUntilRecursion, false),
+            disable: wbImportFlag(item.disable, false),
+            entryType: 'normal',
+            chatScope: 'all',
+            _wbV2: true
+        });
+    });
+
+    if (!entries.length) throw new Error('文件里没有可导入的条目内容。');
+    return entries;
+}
+
+function openWorldBookJsonImportModal() {
+    const overlay = document.createElement('div');
+    overlay.className = 'wb-prompt-overlay wb-import-overlay';
+    overlay.innerHTML = `
+        <div class="wb-prompt-card wb-import-card" role="dialog" aria-modal="true" aria-labelledby="wb-json-import-title">
+            <div class="wb-prompt-title" id="wb-json-import-title">导入世界书 JSON</div>
+            <div class="wb-import-field">
+                <label class="wb-import-label">JSON 文件</label>
+                <button type="button" class="wb-import-file-btn" id="wb-json-import-pick">选择 JSON 文件</button>
+                <input type="file" id="wb-json-import-file" accept=".json,application/json" hidden>
+                <div class="wb-import-file-name" id="wb-json-import-file-name">尚未选择文件</div>
+            </div>
+            <div class="wb-json-import-summary" id="wb-json-import-summary" style="display: none;"></div>
+            <div class="wb-import-tip">会自动新建一本世界书，书名取文件名，条目全部写进去。</div>
+            <div class="wb-import-error" id="wb-json-import-error" role="alert"></div>
+            <div class="wb-prompt-actions">
+                <button type="button" class="wb-prompt-btn wb-prompt-cancel">取消</button>
+                <button type="button" class="wb-prompt-btn wb-prompt-ok" disabled>导入</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const pickBtn = overlay.querySelector('#wb-json-import-pick');
+    const fileInput = overlay.querySelector('#wb-json-import-file');
+    const fileNameEl = overlay.querySelector('#wb-json-import-file-name');
+    const summaryEl = overlay.querySelector('#wb-json-import-summary');
+    const errorEl = overlay.querySelector('#wb-json-import-error');
+    const okBtn = overlay.querySelector('.wb-prompt-ok');
+    const cancelBtn = overlay.querySelector('.wb-prompt-cancel');
+
+    let selectedFile = null;
+    let parsedEntries = null;
+    let importing = false;
+
+    const setError = message => { errorEl.textContent = message || ''; };
+    const updateConfirmState = () => {
+        okBtn.disabled = importing || !selectedFile || !parsedEntries || !parsedEntries.length;
+    };
+    const finish = () => {
+        document.removeEventListener('keydown', onKeyDown);
+        overlay.remove();
+    };
+    const onKeyDown = event => {
+        if (event.key === 'Escape' && !importing) finish();
+    };
+
+    pickBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        selectedFile = null;
+        parsedEntries = null;
+        summaryEl.style.display = 'none';
+        setError('');
+
+        if (!/\.json$/i.test(file.name) && file.type !== 'application/json') {
+            fileInput.value = '';
+            fileNameEl.textContent = '尚未选择文件';
+            setError('请选择 JSON 格式的世界书文件。');
+            updateConfirmState();
+            return;
+        }
+
+        const size = file.size < 1024 ? `${file.size} B` : `${(file.size / 1024).toFixed(1)} KB`;
+        try {
+            const raw = await file.text();
+            const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
+            parsedEntries = wbParseWorldBookJson(data);
+            selectedFile = file;
+            fileNameEl.textContent = `${file.name} · ${size}`;
+
+            const totalChars = parsedEntries.reduce((sum, entry) => sum + entry.content.length, 0);
+            const constantCount = parsedEntries.filter(entry => entry.constant).length;
+            const bookName = file.name.replace(/\.json$/i, '').trim() || '导入的世界书';
+            summaryEl.style.display = 'block';
+            summaryEl.textContent = `将新建「${bookName}」：${parsedEntries.length} 个条目 · 共 ${totalChars.toLocaleString()} 字 · 其中常驻 ${constantCount} 条`;
+            setError('');
+        } catch (error) {
+            fileInput.value = '';
+            fileNameEl.textContent = '尚未选择文件';
+            setError(error && error.message ? error.message : 'JSON 解析失败，请检查文件格式。');
+        }
+        updateConfirmState();
+    });
+
+    cancelBtn.addEventListener('click', () => { if (!importing) finish(); });
+    overlay.addEventListener('click', event => {
+        if (event.target === overlay && !importing) finish();
+    });
+    document.addEventListener('keydown', onKeyDown);
+
+    okBtn.addEventListener('click', async () => {
+        if (importing || !selectedFile || !parsedEntries || !parsedEntries.length) return;
+        importing = true;
+        okBtn.disabled = true;
+        okBtn.textContent = '导入中…';
+        cancelBtn.disabled = true;
+        try {
+            const parentId = wbPathStack[wbPathStack.length - 1]?.id ?? null;
+            const baseName = selectedFile.name.replace(/\.json$/i, '').trim() || '导入的世界书';
+            const siblings = db.worldBooks.filter(item => item && item.type === 'folder' && item.parentId === parentId);
+            let bookName = baseName;
+            let suffix = 0;
+            while (siblings.some(item => item.name === bookName)) {
+                suffix += 1;
+                bookName = suffix === 1 ? `${baseName}（导入）` : `${baseName}（导入${suffix}）`;
+            }
+
+            const folderId = `wb_f_${Date.now()}`;
+            const folder = { id: folderId, parentId, type: 'folder', name: bookName, _wbV2: true };
+            if (parentId === null && wbViewMode === 'cat' && wbCurrentCategoryId && wbCurrentCategoryId !== WB_CAT_UNCATEGORIZED_ID) {
+                folder.wbCategoryId = wbCurrentCategoryId;
+            }
+            db.worldBooks.push(folder);
+
+            const stamp = Date.now();
+            parsedEntries.forEach((entry, index) => {
+                db.worldBooks.push(Object.assign({}, entry, {
+                    id: `wb_${stamp}_${index}`,
+                    parentId: folderId
+                }));
+            });
+
+            let persisted = true;
+            try {
+                await saveData();
+            } catch (error) {
+                persisted = false;
+                console.error('世界书 JSON 导入持久化失败:', error);
+            }
+
+            // 直接进到这本新世界书里，让用户马上看到条目
+            const chain = [];
+            let node = folder;
+            while (node) {
+                chain.unshift({ id: node.id, name: node.name });
+                node = db.worldBooks.find(item => item && item.type === 'folder' && item.id === node.parentId);
+            }
+            wbPathStack = [{ id: null, name: '世界书' }].concat(chain);
+
+            renderWorldBookList();
+            finish();
+            switchScreen('world-book-screen');
+            showToast(persisted
+                ? `已导入「${bookName}」 · ${parsedEntries.length} 个条目`
+                : '条目已导入，但写入本地存储失败');
+        } catch (error) {
+            importing = false;
+            okBtn.textContent = '导入';
+            cancelBtn.disabled = false;
+            setError(error && error.message ? error.message : '导入失败，请重试。');
+            updateConfirmState();
+        }
+    });
+
+    updateConfirmState();
+    setTimeout(() => pickBtn.focus(), 60);
+}
+
 async function setupWorldBookApp() {
     await migrateWorldBookPositions();
     await migrateWorldBookCategories();
@@ -1729,6 +1990,15 @@ async function setupWorldBookApp() {
         openWorldBookTxtImportModal();
     });
 
+    const importJsonItem = document.getElementById('wb-menu-import-json');
+    if (importJsonItem) {
+        importJsonItem.addEventListener('click', (e) => {
+            e.stopPropagation();
+            newMenu.style.display = 'none';
+            openWorldBookJsonImportModal();
+        });
+    }
+
     // 编辑当前世界书：改名 / 设为全局
     const editFolderItem = document.getElementById('wb-menu-edit-folder');
     if (editFolderItem) {
@@ -1859,8 +2129,7 @@ async function setupWorldBookApp() {
         }
     });
 
-    // 点击世界书：先播翻封面动画，动画结束再进入（不再依赖长按）
-    let wbFolderOpenTimer = null;
+    // 点击世界书：先播「掀页」动效，动画到点再进入（不再依赖长按）
     worldBookListContainer.addEventListener('click', e => {
         // 分类卡片：进入该分类的世界书列表
         const catCard = e.target.closest('.wb-cat-card');
@@ -1896,26 +2165,18 @@ async function setupWorldBookApp() {
         if (item.type === 'folder') {
             const book = itemCard.querySelector('.wb-book');
             const enter = () => {
-                wbFolderOpenTimer = null;
                 wbPathStack.push({ id: item.id, name: item.name });
                 renderWorldBookList();
             };
-            if (book && worldBookListContainer.classList.contains('grid-view') && !wbFolderOpenTimer) {
-                // 翻开那一下交给 3D 图层接管；不支持或播不起来时回到原来的 CSS 路径
-                wbFolderOpenTimer = {};
-                if (!(window.WorldBookOpen && WorldBookOpen.play(book, item, enter))) {
-                    book.classList.add('is-open');
-                    wbFolderOpenTimer = setTimeout(enter, 520);
-                }
-            } else {
-                enter();
+            if (book && worldBookListContainer.classList.contains('grid-view')) {
+                // 动效接管：它会在纸页盖住屏幕的那一刻回调 enter，进入的瞬间用户看不出来
+                if (window.WorldBookOpen && WorldBookOpen.play(book, item, enter)) return;
+                // 兜底（省电模式 / 卡片太小）：纯 CSS 翻封面，也得能进去
+                book.classList.add('is-open');
+                setTimeout(enter, 460);
+                return;
             }
-            return;
-        }
-
-        // 编辑模式：点条目直接进编辑页（返回后仍保持编辑模式，直到再点右上角铅笔退出）
-        if (wbEntryEditMode && item.type === 'entry') {
-            openWorldBookEditor(item);
+            enter();
             return;
         }
 
@@ -1933,9 +2194,10 @@ async function setupWorldBookApp() {
             return;
         }
 
-        // 条目：点其他地方展开/收起具体内容
-        if (itemCard.classList.contains('wb-entry-row')) {
-            itemCard.classList.toggle('open');
+        // 条目：默认点一下进编辑页；开了查看模式就摊成一张大卡片（返回后仍保持，直到再点右上角眼睛）
+        if (item.type === 'entry') {
+            if (wbEntryViewMode) openWorldBookEntryCard(item);
+            else openWorldBookEditor(item);
             return;
         }
 
@@ -1962,11 +2224,11 @@ async function setupWorldBookApp() {
     document.getElementById('move-selected-world-books-btn').addEventListener('click', moveSelectedWorldBooksToTarget);
     document.getElementById('cancel-wb-multi-select-btn').addEventListener('click', exitWorldBookMultiSelectMode);
 
-    // 全局世界书条目页右上角编辑图标：铅笔 ↔ 退出，图标即状态（不再整块变黑）
-    const entryEditModeBtn = document.getElementById('wb-entry-editmode-btn');
-    if (entryEditModeBtn) {
-        entryEditModeBtn.addEventListener('click', () => {
-            setWbEntryEditMode(!wbEntryEditMode);
+    // 世界书条目页右上角查看图标：眼睛 ↔ 划掉的眼睛，图标即状态（不再整块变黑）
+    const entryViewModeBtn = document.getElementById('wb-entry-viewmode-btn');
+    if (entryViewModeBtn) {
+        entryViewModeBtn.addEventListener('click', () => {
+            setWbEntryViewMode(!wbEntryViewMode);
             renderWorldBookList();
         });
         syncWbEntryModeIcon();
@@ -2034,12 +2296,12 @@ function renderWorldBookList() {
     const searchToggleBtn = document.getElementById('wb-search-toggle-btn');
     if (searchToggleBtn) searchToggleBtn.style.display = (atRoot && !inCatPage) ? 'flex' : 'none';
 
-    // 进入世界书条目页：右上角显示编辑图标（进入后点条目直接编辑）；回到根目录退出编辑模式
-    const entryEditModeBtn = document.getElementById('wb-entry-editmode-btn');
-    if (entryEditModeBtn) {
-        entryEditModeBtn.style.display = atRoot ? 'none' : 'flex';
+    // 进入世界书条目页：右上角显示查看图标（默认点条目直接进编辑页，开了查看才弹卡片）；回到根目录退出查看模式
+    const entryViewModeBtn = document.getElementById('wb-entry-viewmode-btn');
+    if (entryViewModeBtn) {
+        entryViewModeBtn.style.display = atRoot ? 'none' : 'flex';
         if (atRoot) {
-            setWbEntryEditMode(false);
+            setWbEntryViewMode(false);
         }
     }
 
@@ -2100,7 +2362,7 @@ function renderWorldBookList() {
 
     // 世界书内部：条目横排成列表
     if (!atRoot) {
-        container.className = 'wb-rows-view';
+        container.className = 'wb-rows-view' + (wbEntryViewMode ? ' wb-view-mode' : '');
         currentItems.forEach(item => container.appendChild(buildWorldBookRow(item)));
         return;
     }
@@ -2155,7 +2417,7 @@ function renderWorldBookList() {
     });
 }
 
-/** 世界书内部的一条条目（横排，可展开查看内容） */
+/** 世界书内部的一条条目（横排：点一下进去编辑，开了查看模式则把内容摊成一张卡片） */
 function buildWorldBookRow(item) {
     const row = document.createElement('div');
     row.className = 'wb-item-card wb-entry-row';
@@ -2177,7 +2439,7 @@ function buildWorldBookRow(item) {
     }
 
     const preview = String(item.content || '').replace(/\s+/g, ' ').trim();
-    // 全局世界书里的条目：右侧是启用/停用开关；其他世界书条目右侧不放按钮（编辑统一走右上角铅笔）
+    // 全局世界书里的条目：右侧是启用/停用开关；其他世界书条目右侧不放按钮（编辑统一走点条目）
     const inGlobal = !!hasGlobalAncestor(item.id);
     const sideControl = inGlobal ? `
         <button type="button" class="wb-entry-switch${item.enabled === false || item.disable === true ? '' : ' on'}" aria-label="启用条目"><span class="wb-entry-switch-knob"></span></button>
@@ -2191,10 +2453,60 @@ function buildWorldBookRow(item) {
             <div class="wb-entry-preview">${wbEscape(preview)}</div>
         </div>
         ${sideControl}
-        <span class="wb-entry-arrow">⌄</span>
-        <div class="wb-entry-body"><div class="wb-entry-content">${wbEscape(item.content || '')}</div></div>
+        <span class="wb-entry-arrow">›</span>
     `;
     return row;
+}
+
+/* ---------- 查看模式：条目内容摊成一张大卡片 ---------- */
+
+let wbEntryCardEl = null;
+let wbEntryCardEsc = null;
+
+function closeWorldBookEntryCard() {
+    const ov = wbEntryCardEl;
+    if (!ov) return;
+    wbEntryCardEl = null;
+    if (wbEntryCardEsc) { document.removeEventListener('keydown', wbEntryCardEsc); wbEntryCardEsc = null; }
+    ov.classList.add('closing');
+    ov.classList.remove('show');
+    setTimeout(() => { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 220);
+}
+
+/** 点条目时浮一张大卡片出来，纸面质感跟手账本同色系，内容整段读得完 */
+function openWorldBookEntryCard(item) {
+    closeWorldBookEntryCard();
+
+    const body = String(item.content || '').trim();
+    const cat = String(item.category || '').trim();
+    const keys = String(item.keys || item.keysSecondary || '').trim();
+
+    const ov = document.createElement('div');
+    ov.className = 'wb-entry-card-overlay';
+    ov.innerHTML = `
+        <div class="wb-entry-card" role="dialog" aria-label="${wbEscape(item.name)}">
+            <div class="wb-entry-card-head">
+                <div class="wb-entry-card-title">${wbEscape(item.name)}</div>
+                ${cat ? `<span class="wb-entry-card-cat">${wbEscape(cat)}</span>` : ''}
+                <button type="button" class="wb-entry-card-close" aria-label="关闭">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                </button>
+            </div>
+            <div class="wb-entry-card-body">${body ? wbEscape(body) : '<span class="wb-entry-card-empty">这条还没有内容</span>'}</div>
+            ${keys ? `<div class="wb-entry-card-foot"><span>关键词</span>${wbEscape(keys)}</div>` : ''}
+        </div>
+    `;
+    document.body.appendChild(ov);
+    wbEntryCardEl = ov;
+
+    // 下一帧再挂 .show：先有起点姿态，transform/opacity 才有得动
+    requestAnimationFrame(() => ov.classList.add('show'));
+
+    ov.addEventListener('click', (e) => {
+        if (e.target === ov || e.target.closest('.wb-entry-card-close')) closeWorldBookEntryCard();
+    });
+    wbEntryCardEsc = (e) => { if (e.key === 'Escape') closeWorldBookEntryCard(); };
+    document.addEventListener('keydown', wbEntryCardEsc);
 }
 
 // 条目编辑页：按注入位置/概率开关显示或隐藏对应字段

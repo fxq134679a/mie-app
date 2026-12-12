@@ -1,4 +1,12 @@
+// 角色专属提示音的试听按钮（SVG 播放三角，与全局消息提示音弹窗同款）
+const CHAR_SND_PLAY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.52.85l10.2-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5z"/></svg>';
+
 const chatSettingsHtml = `
+        <!-- 夜间风格：来自「更多」页预设的背景层（在内容之下） -->
+        <div id="cs-bg-layer" aria-hidden="true">
+            <video id="cs-bg-video" muted loop playsinline webkit-playsinline preload="auto"></video>
+            <img id="cs-bg-img" alt="">
+        </div>
         <header class="app-header">
             <button class="back-btn" data-target="chat-room-screen">‹</button>
             <div class="title-container">
@@ -53,7 +61,7 @@ const chatSettingsHtml = `
                             </div>
                             <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
                                 <div class="kkt-item-label" style="margin-bottom:8px;">角色人设</div>
-                                <textarea id="setting-char-persona" class="ios-glass-input" style="width:100%; min-height:80px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(28,28,30,.08), 0 1px 3px rgba(28,28,30,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:14px; color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="详细描述角色的性格..."></textarea>
+                                <textarea id="setting-char-persona" class="ios-glass-input" style="width:100%; min-height:80px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(28,28,30,.08), 0 1px 3px rgba(28,28,30,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:calc(14px * var(--app-font-scale, 1)); color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="详细描述角色的性格..."></textarea>
                             </div>
                              <!-- 表情包 -->
                             <div data-a-hide class="kkt-item" style="align-items:center;">
@@ -74,7 +82,7 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
                                 <div id="private-bound-worldbooks-wrapper" style="display: none; padding-bottom: 10px;">
-                                    <div id="private-bound-worldbooks-toggle" style="font-size: 12px; color: #999; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+                                    <div id="private-bound-worldbooks-toggle" style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; cursor: pointer; display: flex; align-items: center; gap: 4px;">
                                         <span>已绑定世界书 (<span id="private-bound-count">0</span>)</span>
                                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.3s;"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                     </div>
@@ -109,7 +117,7 @@ const chatSettingsHtml = `
                             </div>
                             <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
                                 <div class="kkt-item-label" style="margin-bottom:8px;">我的人设</div>
-                                <textarea id="setting-my-persona" class="ios-glass-input" style="width:100%; min-height:60px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(28,28,30,.08), 0 1px 3px rgba(28,28,30,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:14px; color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="描述你的形象..."></textarea>
+                                <textarea id="setting-my-persona" class="ios-glass-input" style="width:100%; min-height:60px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(28,28,30,.08), 0 1px 3px rgba(28,28,30,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:calc(14px * var(--app-font-scale, 1)); color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="描述你的形象..."></textarea>
                             </div>
                             <!-- 人设预设 -->
                             <div class="kkt-item">
@@ -255,19 +263,9 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M6 12h12M6 8h12M6 16h12"></path></svg>
                                         </div>
-                                        <label class="toggle-container" data-ios-cb-skip data-native-toggle>
-                                            <input type="checkbox" class="toggle-input" id="setting-status-panel-enabled">
-                                            <div class="toggle-handle-wrapper">
-                                                <div class="toggle-handle">
-                                                    <div class="toggle-handle-knob"></div>
-                                                    <div class="toggle-handle-bar-wrapper">
-                                                        <div class="toggle-handle-bar"></div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="toggle-base">
-                                                <div class="toggle-base-inside"></div>
-                                            </div>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-status-panel-enabled" data-ios-cb-skip>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
                                         </label>
                                     </div>
                                     <div class="feature-card-body">
@@ -281,12 +279,9 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M7.5 10h.01M12 10h.01M16.5 10h.01"></path></svg>
                                         </div>
-                                        <label class="fc-r7-switch" data-ios-cb-skip>
-                                            <input type="checkbox" class="cb" id="setting-auto-reply-enabled" data-ios-cb-skip>
-                                            <span class="toggle">
-                                                <span class="left">off</span>
-                                                <span class="right">on</span>
-                                            </span>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-auto-reply-enabled" data-ios-cb-skip>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
                                         </label>
                                     </div>
                                     <div class="feature-card-body">
@@ -300,27 +295,9 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
                                         </div>
-                                        <label class="fc-moments-switch" data-ios-cb-skip>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-moments-enabled" data-ios-cb-skip>
-                                            <div class="claw-toggle-track">
-                                                <div class="claw-toggle-slot">
-                                                    <div class="claw-toggle-slot-fill"></div>
-                                                </div>
-                                                <div class="claw-toggle-core">
-                                                    <div class="claw-toggle-core-gear"></div>
-                                                    <div class="claw-toggle-core-inner"></div>
-                                                </div>
-                                                <div class="claw-machine-wrapper">
-                                                    <div class="claw-machine-arm">
-                                                        <div class="claw-machine-arm-detail"></div>
-                                                    </div>
-                                                    <div class="claw-pincer claw-pincer-top"></div>
-                                                    <div class="claw-pincer claw-pincer-bottom"></div>
-                                                    <div class="claw-machine-joint">
-                                                        <div class="claw-machine-joint-pin"></div>
-                                                    </div>
-                                                </div>
-                                            </div>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
                                         </label>
                                     </div>
                                     <div class="feature-card-body">
@@ -334,18 +311,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
                                         </div>
-                                        <div class="fc-shop-toggle" data-ios-cb-skip>
-                                            <input type="checkbox" class="toggle-checkbox" id="setting-shop-interaction-enabled" data-ios-cb-skip>
-                                            <div class="toggle-container">
-                                                <div class="toggle-button">
-                                                    <div class="toggle-button-circles-container">
-                                                        <span class="toggle-button-circle"></span>
-                                                        <span class="toggle-button-circle"></span>
-                                                        <span class="toggle-button-circle"></span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-shop-interaction-enabled" data-ios-cb-skip>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
+                                        </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">商城互动</div>
@@ -358,9 +327,9 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
                                         </div>
-                                        <label class="switch" data-ios-cb-skip data-native-toggle>
-                                            <input type="checkbox" class="chk" id="setting-video-call-enabled">
-                                            <span class="slider"></span>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-video-call-enabled" data-ios-cb-skip>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
                                         </label>
                                     </div>
                                     <div class="feature-card-body">
@@ -374,29 +343,9 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"></path></svg>
                                         </div>
-                                        <label class="switch-food" data-ios-cb-skip data-native-toggle>
-                                            <input type="checkbox" class="switch-input" id="setting-food-record-enabled">
-                                            <span class="switch-track">
-                                                <span class="switch-knob">
-                                                    <span class="burger-container">
-                                                        <span class="bun-top"><span class="seeds"></span></span>
-                                                        <span class="lettuce"></span>
-                                                        <span class="patty"></span>
-                                                        <span class="bun-bottom"></span>
-                                                    </span>
-                                                    <span class="fries-container">
-                                                        <span class="fry-box">
-                                                            <span class="box-face front"></span>
-                                                            <span class="box-face back"></span>
-                                                            <span class="box-face right"></span>
-                                                            <span class="box-face left"></span>
-                                                            <span class="box-face bottom"></span>
-                                                            <span class="fry f1"></span><span class="fry f2"></span><span class="fry f3"></span>
-                                                            <span class="fry f4"></span><span class="fry f5"></span><span class="fry f6"></span><span class="fry f7"></span>
-                                                        </span>
-                                                    </span>
-                                                </span>
-                                            </span>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-food-record-enabled" data-ios-cb-skip>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
                                         </label>
                                     </div>
                                     <div class="feature-card-body">
@@ -410,10 +359,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                                         </div>
-                                        <div class="fc-imagegen-toggle" data-ios-cb-skip>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-use-real-gallery" data-ios-cb-skip>
-                                            <label for="setting-use-real-gallery"><span class="handle"></span></label>
-                                        </div>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
+                                        </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">真实相册</div>
@@ -426,10 +375,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.09 4.26L19 8l-3.5 3.41.83 4.82L12 14.77 7.67 16.23l.83-4.82L5 8l4.91-.74L12 3z"></path></svg>
                                         </div>
-                                        <div class="fc-airdrop-toggle" data-ios-cb-skip>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-auto-image-gen-enabled" data-ios-cb-skip>
-                                            <label for="setting-auto-image-gen-enabled"><span class="handle"></span></label>
-                                        </div>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
+                                        </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">自动生图</div>
@@ -442,16 +391,9 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                                         </div>
-                                        <label class="fc-lever-switch" data-ios-cb-skip>
-                                            <span class="switch">
-                                                <input type="checkbox" class="lever" id="setting-a-delay-reply-enabled" data-ios-cb-skip>
-                                                <span class="lever-parts">
-                                                    <span class="lever-ball"></span>
-                                                    <span class="lever-shaft"></span>
-                                                </span>
-                                                <span class="led led-left"><span>off</span></span>
-                                                <span class="led led-right"><span>on</span></span>
-                                            </span>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-a-delay-reply-enabled" data-ios-cb-skip>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
                                         </label>
                                     </div>
                                     <div class="feature-card-body">
@@ -528,7 +470,7 @@ const chatSettingsHtml = `
                                     <span class="island-cfg-label">岛的长短</span>
                                     <div style="display:flex; align-items:center; gap:8px;">
                                         <input type="range" class="island-cfg-len" min="-60" max="300" step="1" value="126" style="width:120px; accent-color:#000;" oninput="if(window.AIsland)AIsland.setCfg({gapW:+this.value})">
-                                        <span class="island-cfg-len-val" style="font-size:12px; color:#888; min-width:36px; text-align:right;">126</span>
+                                        <span class="island-cfg-len-val" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#888; min-width:36px; text-align:right;">126</span>
                                     </div>
                                 </div>
                                 <div class="island-cfg-row">
@@ -542,7 +484,7 @@ const chatSettingsHtml = `
                                     <span class="island-cfg-label">动画大小</span>
                                     <div style="display:flex; align-items:center; gap:8px;">
                                         <input type="range" class="island-cfg-size" min="16" max="64" step="1" value="38" style="width:120px; accent-color:#000;" oninput="if(window.AIsland)AIsland.setCfg({crabSize:+this.value})">
-                                        <span class="island-cfg-size-val" style="font-size:12px; color:#888; min-width:36px; text-align:right;">38</span>
+                                        <span class="island-cfg-size-val" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#888; min-width:36px; text-align:right;">38</span>
                                     </div>
                                 </div>
                                 <div class="island-cfg-row">
@@ -602,7 +544,7 @@ const chatSettingsHtml = `
                                     <div class="kkt-item" id="setting-exclusive-api-model-row" style="display: none; border-bottom: none;">
                                         <div class="kkt-item-label" style="flex:none; white-space:nowrap;">专属模型</div>
                                         <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
-                                            <select id="setting-exclusive-api-model" style="min-width:0; flex:1; border:none; background:transparent; text-align:right; font-size:14px; appearance:none; -webkit-appearance:none;">
+                                            <select id="setting-exclusive-api-model" style="min-width:0; flex:1; border:none; background:transparent; text-align:right; font-size:calc(14px * var(--app-font-scale, 1)); appearance:none; -webkit-appearance:none;">
                                                 <option value="">请先拉取模型</option>
                                             </select>
                                             <button type="button" class="btn btn-secondary" id="setting-exclusive-api-fetch-btn" style="width:auto; margin:0; padding:6px 12px; flex:none;">拉取</button>
@@ -614,9 +556,9 @@ const chatSettingsHtml = `
                                     <div class="kkt-item" style="flex-direction: column; align-items: stretch; border-bottom: none; padding-bottom: 0;">
                                         <div style="display: flex; justify-content: space-between; align-items: center;">
                                             <div class="kkt-item-label">专属温度</div>
-                                            <div id="char-temp-badge" style="font-size: 12px; color: #999;">跟随全局</div>
+                                            <div id="char-temp-badge" style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999;">跟随全局</div>
                                         </div>
-                                        <div style="font-size: 12px; color: #999; line-height: 1.5; padding: 4px 0;">越往右思维越活跃，越往左越严谨</div>
+                                        <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; line-height: 1.5; padding: 4px 0;">越往右思维越活跃，越往左越严谨</div>
                                         <div id="char-temp-clawd"></div>
                                     </div>
                                 </div>
@@ -747,43 +689,27 @@ const chatSettingsHtml = `
                                 </div>
                                 <div id="char-sound-settings-container" style="display: none;">
                                     <div style="background: #f9f9f9; border-radius: 12px; padding: 12px; margin-top: 8px; border: 1px solid #f0f0f0;">
+                                        <p style="font-size: calc(11px * var(--app-font-scale, 1)); color: #999; margin: 0 0 10px;">选一个提示音预设即可；想新增预设，请到「美化 → 消息提示音」的预设库里上传。</p>
                                         <div style="margin-bottom: 12px;">
-                                            <label style="font-weight: bold; font-size: 12px; color: #666; display: block; margin-bottom: 5px;">发送提示音</label>
+                                            <label style="font-weight: bold; font-size: calc(12px * var(--app-font-scale, 1)); color: #666; display: block; margin-bottom: 5px;">发送提示音</label>
                                             <div style="display: flex; gap: 6px; align-items: center;">
-                                                <input type="url" id="char-send-sound-url" placeholder="音频URL" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 7px; font-size: 12px; min-width: 0;">
-                                                <input type="file" id="char-send-sound-upload" accept="audio/*,video/mp4" style="display: none;">
-                                                <label for="char-send-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer; padding: 6px 8px; font-size: 12px;">📂</label>
-                                                <button type="button" id="char-test-send-sound-btn" class="btn btn-primary btn-small" style="margin: 0; padding: 6px 10px;">▶</button>
-                                                <button type="button" id="char-reset-send-sound-btn" class="btn btn-danger btn-small" style="margin: 0; padding: 6px 10px;">×</button>
+                                                <select id="char-send-sound-select" style="flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; padding: 7px 24px 7px 10px; border-radius: 8px; border: 1px solid #e3e3e3; background-color: #fff; background-image: url(&quot;data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;); background-repeat: no-repeat; background-position: right 8px center; background-size: 12px; font-size: calc(12px * var(--app-font-scale, 1)); color: #333; text-overflow: ellipsis;"></select>
+                                                <button type="button" id="char-test-send-sound-btn" class="btn btn-primary btn-small" style="margin: 0; padding: 0; width: 30px; height: 30px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;" title="试听" aria-label="试听">${CHAR_SND_PLAY_ICON}</button>
                                             </div>
                                         </div>
                                         <div style="margin-bottom: 12px;">
-                                            <label style="font-weight: bold; font-size: 12px; color: #666; display: block; margin-bottom: 5px;">收到回复提示音</label>
+                                            <label style="font-weight: bold; font-size: calc(12px * var(--app-font-scale, 1)); color: #666; display: block; margin-bottom: 5px;">收到回复提示音</label>
                                             <div style="display: flex; gap: 6px; align-items: center;">
-                                                <input type="url" id="char-receive-sound-url" placeholder="音频URL" style="flex: 1; border: 1px solid #eee; border-radius: 8px; padding: 7px; font-size: 12px; min-width: 0;">
-                                                <input type="file" id="char-receive-sound-upload" accept="audio/*,video/mp4" style="display: none;">
-                                                <label for="char-receive-sound-upload" class="btn btn-secondary btn-small" style="margin: 0; display: flex; align-items: center; cursor: pointer; padding: 6px 8px; font-size: 12px;">📂</label>
-                                                <button type="button" id="char-test-receive-sound-btn" class="btn btn-primary btn-small" style="margin: 0; padding: 6px 10px;">▶</button>
-                                                <button type="button" id="char-reset-receive-sound-btn" class="btn btn-danger btn-small" style="margin: 0; padding: 6px 10px;">×</button>
+                                                <select id="char-receive-sound-select" style="flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; padding: 7px 24px 7px 10px; border-radius: 8px; border: 1px solid #e3e3e3; background-color: #fff; background-image: url(&quot;data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;); background-repeat: no-repeat; background-position: right 8px center; background-size: 12px; font-size: calc(12px * var(--app-font-scale, 1)); color: #333; text-overflow: ellipsis;"></select>
+                                                <button type="button" id="char-test-receive-sound-btn" class="btn btn-primary btn-small" style="margin: 0; padding: 0; width: 30px; height: 30px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;" title="试听" aria-label="试听">${CHAR_SND_PLAY_ICON}</button>
                                             </div>
                                         </div>
-                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                                            <label style="font-weight: bold; font-size: 12px; color: #666;">多条消息连续提示音</label>
+                                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                                            <label style="font-weight: bold; font-size: calc(12px * var(--app-font-scale, 1)); color: #666;">多条消息连续提示音</label>
                                             <label class="kkt-switch">
                                                 <input type="checkbox" id="char-multi-msg-sound-switch">
                                                 <span class="kkt-slider"></span>
                                             </label>
-                                        </div>
-                                        <div style="background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #eee;">
-                                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                                                <label style="color:#888;font-size:12px;white-space:nowrap;">预设库</label>
-                                                <select id="char-sound-preset-select" style="flex:1;padding:5px;border-radius:6px;border:1px solid #ddd;font-size:12px;background:transparent;min-width:0;"><option value="">— 选择 —</option></select>
-                                            </div>
-                                            <div style="display:flex;gap:6px;justify-content:flex-end;">
-                                                <button type="button" id="char-sound-apply-preset-btn" class="btn btn-small btn-primary" style="padding:4px 8px;font-size:12px;">应用</button>
-                                                <button type="button" id="char-sound-save-preset-btn" class="btn btn-small" style="padding:4px 8px;font-size:12px;">保存为预设</button>
-                                                <button type="button" id="char-sound-manage-presets-btn" class="btn btn-small" style="padding:4px 8px;font-size:12px;">管理</button>
-                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -821,7 +747,7 @@ const chatSettingsHtml = `
                                         <div class="kkt-item-label">状态栏圆点颜色</div>
                                         <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px;">
                                             <input type="color" id="setting-char-status-dot-color" value="#4CAF50" style="width:38px; height:30px; border:none; background:transparent; padding:0; cursor:pointer;">
-                                            <button type="button" id="setting-char-status-dot-reset" style="border:none; background:rgba(0,0,0,0.07); color:#888; font-size:12px; padding:4px 12px; border-radius:999px; cursor:pointer;">默认</button>
+                                            <button type="button" id="setting-char-status-dot-reset" style="border:none; background:rgba(0,0,0,0.07); color:#888; font-size:calc(12px * var(--app-font-scale, 1)); padding:4px 12px; border-radius:999px; cursor:pointer;">默认</button>
                                         </div>
                                     </div>
                                 </div>
@@ -831,7 +757,7 @@ const chatSettingsHtml = `
                                         <div class="kkt-item-label">功能文字颜色</div>
                                         <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px;">
                                             <input type="color" id="setting-char-func-label-color" value="#666666" style="width:38px; height:30px; border:none; background:transparent; padding:0; cursor:pointer;">
-                                            <button type="button" id="setting-char-func-label-reset" style="border:none; background:rgba(0,0,0,0.07); color:#888; font-size:12px; padding:4px 12px; border-radius:999px; cursor:pointer;">默认</button>
+                                            <button type="button" id="setting-char-func-label-reset" style="border:none; background:rgba(0,0,0,0.07); color:#888; font-size:calc(12px * var(--app-font-scale, 1)); padding:4px 12px; border-radius:999px; cursor:pointer;">默认</button>
                                         </div>
                                     </div>
                                 </div>
@@ -923,11 +849,11 @@ const chatSettingsHtml = `
                                         </div>
                                     </div>
                                     <div class="kkt-item">
-                                        <div style="font-weight: bold; font-size: 12px; color: #666; margin-bottom: 6px;">TA 给自己定的反应</div>
-                                        <textarea id="setting-blackbox-levels" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px; min-height:90px; font-size:12px;"></textarea>
+                                        <div style="font-weight: bold; font-size: calc(12px * var(--app-font-scale, 1)); color: #666; margin-bottom: 6px;">TA 给自己定的反应</div>
+                                        <textarea id="setting-blackbox-levels" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px; min-height:90px; font-size:calc(12px * var(--app-font-scale, 1));"></textarea>
                                     </div>
                                     <div class="kkt-item" style="border-bottom: none;">
-                                        <button type="button" id="setting-blackbox-clear" class="btn btn-small" style="padding:5px 12px;font-size:12px;">清掉这本账</button>
+                                        <button type="button" id="setting-blackbox-clear" class="btn btn-small" style="padding:5px 12px;font-size:calc(12px * var(--app-font-scale, 1));">清掉这本账</button>
                                     </div>
                                 </div>
                             </div>
@@ -945,14 +871,14 @@ const chatSettingsHtml = `
                                         <input type="checkbox" class="ms-input" id="setting-use-custom-css">
                                         <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
-                                    <span id="bubble-css-fold-arrow" style="display:inline-block; margin-left:6px; font-size:16px; color:#bbb; transition:transform .2s ease;">›</span>
+                                    <span id="bubble-css-fold-arrow" style="display:inline-block; margin-left:6px; font-size:calc(16px * var(--app-font-scale, 1)); color:#bbb; transition:transform .2s ease;">›</span>
                                 </div>
                             </div>
                             <div class="kkt-item" id="bubble-css-fold-body" style="display:none;">
                                  <div id="private-bubble-css-preview" class="bubble-css-preview" style="margin-bottom:10px;"></div>
-                                 <div id="private-bubble-author-note" style="font-size: 12px; color: #999; margin-bottom: 5px; display: none;"></div>
+                                 <div id="private-bubble-author-note" style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; margin-bottom: 5px; display: none;"></div>
 
-                                 <textarea id="setting-custom-bubble-css" rows="10" placeholder="CSS代码..." style="width:100%; box-sizing:border-box; min-height:200px; border:1px solid #eee; border-radius:16px; padding:10px 12px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; line-height:1.6; resize:vertical; outline:none;" disabled></textarea>
+                                 <textarea id="setting-custom-bubble-css" rows="10" placeholder="CSS代码..." style="width:100%; box-sizing:border-box; min-height:200px; border:1px solid #eee; border-radius:16px; padding:10px 12px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:calc(13px * var(--app-font-scale, 1)); line-height:1.6; resize:vertical; outline:none;" disabled></textarea>
                                  <div style="display:flex; justify-content:flex-end; gap:5px; margin-top:5px; flex-wrap: wrap;">
                                      <button type="button" id="apply-preset-btn" class="mono-btn">选择预设</button>
                                      <button type="button" id="save-preset-btn" class="mono-btn">存</button>
@@ -962,43 +888,30 @@ const chatSettingsHtml = `
                                      <button type="button" id="reset-custom-bubble-css-btn" class="mono-btn">重置</button>
                                  </div>
                             </div>
-                        </div>
-
-                        <!-- 聊天环境分组 -->
-                        <div class="kkt-group">
-                            <div class="kkt-item b-only-item">
-                                <div class="kkt-item-label">角色设置风格</div>
+                            <!-- 气泡库 + 气泡字体：与「自定义气泡样式」同一区块 -->
+                            <div class="kkt-item" id="bubble-library-entry" style="cursor:pointer;">
+                                <div class="kkt-item-label">气泡库</div>
                                 <div class="kkt-item-control">
-                                    <select id="setting-char-ui-style" style="border:none; background:transparent; text-align:right;">
-                                        <option value="original">原风格</option>
-                                        <option value="sketchbook">作业本风格</option>
-                                        <option value="liquidglass">液态玻璃</option>
+                                    <span id="bubble-library-entry-name" style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;">默认气泡</span>
+                                    <span class="kkt-arrow">›</span>
+                                </div>
+                            </div>
+                            <div class="kkt-item b-only-item">
+                                <div class="kkt-item-label">气泡字体</div>
+                                <div class="kkt-item-control">
+                                    <select id="setting-bubble-font" style="border:none; background:transparent; text-align:right; max-width:150px;">
+                                        <option value="">默认字体</option>
                                     </select>
                                     <span class="kkt-arrow">›</span>
                                 </div>
                             </div>
-                            <div class="kkt-item">
-                                <div class="kkt-item-label">聊天背景</div>
-                                <div class="kkt-item-control">
-                                    <span onclick="document.getElementById('setting-chat-bg-upload').click()" style="cursor:pointer; color:#000;">点击更换</span>
-                                    <span style="margin: 0 8px; color: #eee;">|</span>
-                                    <span id="reset-chat-bg-btn" style="cursor:pointer; color:#999;">恢复默认</span>
-                                </div>
-                                <input type="file" id="setting-chat-bg-upload" accept="image/*" style="display:none;">
-                            </div>
-                            <div class="kkt-item b-only-item" id="setting-chat-bg-blur-item">
-                                <div class="kkt-item-label">背景模糊度</div>
-                                <div class="kkt-item-control" style="flex:1; align-items:center; gap:8px; max-width: 62%;">
-                                    <input type="range" id="setting-chat-bg-blur" min="0" max="100" step="1" value="0" style="flex:1; accent-color: #000;">
-                                    <span id="setting-chat-bg-blur-value" style="min-width:38px; text-align:right; font-size:12px; color:#999;">0%</span>
-                                </div>
-                            </div>
-                            <div class="kkt-item b-only-item">
-                                <div class="kkt-item-label">主题颜色</div>
-                                <div class="kkt-item-control">
-                                    <select id="setting-theme-color" style="border:none; background:transparent; text-align:right;"></select>
-                                    <span class="kkt-arrow">›</span>
-                                </div>
+                        </div>
+
+                        <!-- 头像分组：头像框 + 显示模式 + 大小 -->
+                        <div class="kkt-group" style="margin-top:15px;">
+                            <div class="kkt-item" id="setting-avatar-frame-entry" style="cursor:pointer;">
+                                <div class="kkt-item-label">头像框设置</div>
+                                <div class="kkt-item-control"><span class="kkt-arrow">›</span></div>
                             </div>
                             <div class="kkt-item">
                                 <div class="kkt-item-label">头像显示模式</div>
@@ -1012,6 +925,56 @@ const chatSettingsHtml = `
                                     <span class="kkt-arrow">›</span>
                                 </div>
                             </div>
+                            <div class="kkt-item">
+                                <div class="kkt-item-label">头像大小</div>
+                                <div class="kkt-item-control" style="flex:1; align-items:center; gap:8px; max-width: 62%;">
+                                    <input type="range" id="setting-avatar-size" min="24" max="60" step="1" value="36" style="flex:1; accent-color: #000;">
+                                    <span id="setting-avatar-size-value" style="min-width:42px; text-align:right; font-size:calc(12px * var(--app-font-scale, 1)); color:#999;">36px</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 聊天环境分组 -->
+                        <div class="kkt-group">
+                            <div class="kkt-item b-only-item" id="setting-char-ui-style-item">
+                                <div class="kkt-item-label">角色设置风格</div>
+                                <div class="kkt-item-control">
+                                    <select id="setting-char-ui-style" style="border:none; background:transparent; text-align:right;">
+                                        <option value="original">原风格</option>
+                                        <option value="sketchbook">作业本风格</option>
+                                        <option value="liquidglass">液态玻璃</option>
+                                        <option value="night_black">夜间·纯黑</option>
+                                    </select>
+                                    <span class="kkt-arrow" id="char-ui-style-arrow">›</span>
+                                </div>
+                            </div>
+                            <!-- 聊天背景：折叠进「角色设置风格」，点这一行才展开；夜间风格不展开 -->
+                            <div id="chat-bg-fold" class="kkt-fold-body" style="display:none;">
+                            <div class="kkt-item">
+                                <div class="kkt-item-label">聊天背景</div>
+                                <div class="kkt-item-control">
+                                    <span onclick="document.getElementById('setting-chat-bg-upload').click()" style="cursor:pointer; color:#000;">点击更换</span>
+                                    <span style="margin: 0 8px; color: #eee;">|</span>
+                                    <span id="reset-chat-bg-btn" style="cursor:pointer; color:#999;">恢复默认</span>
+                                </div>
+                                <input type="file" id="setting-chat-bg-upload" accept="image/*" style="display:none;">
+                            </div>
+                            <!-- 背景预设：仅夜间风格出现，紧跟在「聊天背景」下面，取「更多」页保存的预设 -->
+                            <div class="kkt-item b-only-item" id="cs-bg-preset-item" style="display:none;">
+                                <div class="kkt-item-label">背景预设</div>
+                                <div class="kkt-item-control">
+                                    <span id="cs-bg-preset-name" style="color:#999;">默认</span>
+                                    <span class="kkt-arrow">›</span>
+                                </div>
+                            </div>
+                            <div class="kkt-item b-only-item" id="setting-chat-bg-blur-item">
+                                <div class="kkt-item-label">背景模糊度</div>
+                                <div class="kkt-item-control" style="flex:1; align-items:center; gap:8px; max-width: 62%;">
+                                    <input type="range" id="setting-chat-bg-blur" min="0" max="100" step="1" value="0" style="flex:1; accent-color: #000;">
+                                    <span id="setting-chat-bg-blur-value" style="min-width:38px; text-align:right; font-size:calc(12px * var(--app-font-scale, 1)); color:#999;">0%</span>
+                                </div>
+                            </div>
+                            </div>
                             <div class="kkt-item b-only-item">
                                 <div class="kkt-item-label">顶部标题布局</div>
                                 <div class="kkt-item-control">
@@ -1022,16 +985,18 @@ const chatSettingsHtml = `
                                     <span class="kkt-arrow">›</span>
                                 </div>
                             </div>
-                            <div class="kkt-item b-only-item">
+                            <div class="kkt-item b-only-item" id="setting-show-timestamp-item">
                                 <div class="kkt-item-label">显示时间戳</div>
                                 <div class="kkt-item-control">
                                     <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                         <input type="checkbox" id="setting-show-timestamp" data-ios-cb-skip>
                                         <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
+                                    <span class="kkt-arrow" id="timestamp-fold-arrow">›</span>
                                 </div>
                             </div>
-                            <div class="kkt-item b-only-item" id="setting-timestamp-style-container">
+                            <!-- 时间戳位置：折叠在「显示时间戳」里，开启开关后点这一行才展开 -->
+                            <div class="kkt-item b-only-item" id="setting-timestamp-style-container" style="display:none;">
                                 <div class="kkt-item-label">时间戳位置</div>
                                 <div class="kkt-item-control">
                                     <select id="setting-timestamp-style" style="border:none; background:transparent; text-align:right;">
@@ -1059,41 +1024,13 @@ const chatSettingsHtml = `
                                     </label>
                                 </div>
                             </div>
-                            <div class="kkt-item b-only-item">
+                            <div class="kkt-item b-only-item" id="setting-bubble-blur-item">
                                 <div class="kkt-item-label">气泡磨砂效果</div>
                                 <div class="kkt-item-control">
                                     <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
                                         <input type="checkbox" id="setting-bubble-blur">
                                         <span class="lgs-track"><span class="lgs-knob"></span></span>
                                     </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 头像框分组 -->
-                        <div class="kkt-group" style="margin-top:15px;">
-                            <div class="kkt-item" id="setting-avatar-frame-entry" style="cursor:pointer;">
-                                <div class="kkt-item-label">头像框设置</div>
-                                <div class="kkt-item-control"><span class="kkt-arrow">›</span></div>
-                            </div>
-                        </div>
-
-                        <!-- 气泡库 -->
-                        <div class="kkt-group" id="bubble-library-group" style="margin-top:15px;">
-                            <div class="kkt-item" id="bubble-library-entry" style="cursor:pointer;">
-                                <div class="kkt-item-label">气泡库</div>
-                                <div class="kkt-item-control">
-                                    <span id="bubble-library-entry-name" style="font-size:12px;color:#999;">默认气泡</span>
-                                    <span class="kkt-arrow">›</span>
-                                </div>
-                            </div>
-                            <div class="kkt-item b-only-item">
-                                <div class="kkt-item-label">气泡字体</div>
-                                <div class="kkt-item-control">
-                                    <select id="setting-bubble-font" style="border:none; background:transparent; text-align:right; max-width:150px;">
-                                        <option value="">默认字体</option>
-                                    </select>
-                                    <span class="kkt-arrow">›</span>
                                 </div>
                             </div>
                         </div>
@@ -1130,27 +1067,38 @@ const chatSettingsHtml = `
         <!-- 头像框设置：全屏液态玻璃页 -->
         <div id="avatar-frame-modal" class="modal-overlay">
             <div class="modal-window">
-                <div class="afm-fs-head">
+                <!-- 主页头：关闭 / 标题 / 保存 / 设置 -->
+                <div class="afm-fs-head" id="afm-head-main">
                     <button type="button" class="afm-fs-icon-btn" id="af-cancel-btn" aria-label="关闭">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
                     </button>
                     <div class="afm-fs-title">头像框设置</div>
                     <div class="afm-fs-head-right">
-                        <div class="afm-edit-bar" id="afm-edit-bar" style="display:none;">
-                            <button type="button" class="afm-fs-mini" id="afm-edit-cancel-btn">取消</button>
-                            <button type="button" class="afm-fs-mini danger" id="afm-edit-confirm-btn">固定</button>
-                        </div>
-                        <div class="afm-lib-manage-bar" id="afm-lib-manage-bar" style="display:none;">
-                            <button type="button" class="afm-fs-mini danger" id="afm-lib-delete-btn">删除选中 (0)</button>
-                            <button type="button" class="afm-fs-mini" id="afm-lib-done-btn">完成</button>
-                        </div>
+                        <button type="button" class="afm-fs-mini danger afm-save-top" id="af-save-btn">保存</button>
                         <button type="button" class="afm-fs-icon-btn" id="afm-menu-btn" aria-label="设置">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         </button>
                     </div>
                 </div>
+                <!-- 全部头像框页头：返回 / 标题 / 上传 删除 编辑位置 -->
+                <div class="afm-fs-head afm-all-head" id="afm-head-all" style="display:none;">
+                    <button type="button" class="afm-fs-icon-btn" id="afm-all-back" aria-label="返回">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+                    </button>
+                    <div class="afm-fs-title">全部头像框<span class="afm-all-count" id="afm-all-count"></span></div>
+                    <div class="afm-fs-head-right">
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-upload-btn" aria-label="上传头像框">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
+                        </button>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-delete-btn" aria-label="删除头像框">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
+                        </button>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-edit-btn" aria-label="编辑头像框位置">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16M9 7l3-3 3 3M9 17l3 3 3-3M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg>
+                        </button>
+                    </div>
+                </div>
                 <div class="afm-menu" id="afm-menu" style="display:none;">
-                    <button type="button" class="afm-menu-item" id="afm-menu-edit"><span>编辑头像框位置</span><span class="afm-menu-check" id="afm-menu-edit-check"></span></button>
                     <div class="afm-menu-label">头像形状</div>
                     <button type="button" class="afm-menu-item" id="afm-shape-circle"><span>圆形</span><span class="afm-menu-check" id="afm-shape-circle-check"></span></button>
                     <button type="button" class="afm-menu-item" id="afm-shape-square"><span>方形</span><span class="afm-menu-check" id="afm-shape-square-check"></span></button>
@@ -1160,36 +1108,39 @@ const chatSettingsHtml = `
                     <button type="button" class="afm-menu-item afm-auto-level" id="afm-auto-mid"><span>中</span><span class="afm-menu-check" id="afm-auto-mid-check"></span></button>
                     <button type="button" class="afm-menu-item afm-auto-level" id="afm-auto-high"><span>高</span><span class="afm-menu-check" id="afm-auto-high-check"></span></button>
                 </div>
-                <div class="afm-fs-side-switch">
-                    <button type="button" id="afm-side-char" class="active">角色</button>
-                    <button type="button" id="afm-side-my">我</button>
-                </div>
-                <div class="afm-fs-preview">
-                    <div class="afm-preview-box avatar-frame-wrap" id="af-char-preview-box">
-                        <img id="af-char-avatar" class="af-avatar" src="" alt="">
+                <div class="afm-fs-stage">
+                    <div class="afm-fs-side-switch">
+                        <button type="button" id="afm-side-char" class="active">角色</button>
+                        <button type="button" id="afm-side-my">我</button>
                     </div>
-                    <div class="afm-preview-box avatar-frame-wrap" id="af-my-preview-box" style="display:none;">
-                        <img id="af-my-avatar" class="af-avatar" src="" alt="">
+                    <div class="afm-fs-preview">
+                        <div class="afm-preview-box avatar-frame-wrap" id="af-char-preview-box">
+                            <img id="af-char-avatar" class="af-avatar" src="" alt="">
+                        </div>
+                        <div class="afm-preview-box avatar-frame-wrap" id="af-my-preview-box" style="display:none;">
+                            <img id="af-my-avatar" class="af-avatar" src="" alt="">
+                        </div>
+                        <div class="afm-fs-preview-name" id="afm-preview-name">角色</div>
                     </div>
-                    <div class="afm-fs-preview-name" id="afm-preview-name">角色</div>
-                </div>
-                <div class="afm-fs-ops">
-                    <button type="button" class="afm-fs-icon-btn" id="afm-remove-btn" aria-label="移除头像框">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
-                    </button>
-                </div>
-                <div class="afm-fs-card afm-fs-sliders">
-                    <div class="af-slider-row"><span>左右</span><input type="range" id="af-dx" min="-40" max="40" step="1" value="0"><span class="af-val" id="af-dx-val">0</span></div>
-                    <div class="af-slider-row"><span>上下</span><input type="range" id="af-dy" min="-40" max="40" step="1" value="0"><span class="af-val" id="af-dy-val">0</span></div>
-                    <div class="af-slider-row"><span>大小</span><input type="range" id="af-scale" min="60" max="180" step="5" value="100"><span class="af-val" id="af-scale-val">100%</span></div>
+                    <div class="afm-fs-ops">
+                        <button type="button" class="afm-fs-icon-btn" id="afm-remove-btn" aria-label="移除头像框">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
+                        </button>
+                    </div>
+                    <div class="afm-fs-card afm-fs-sliders">
+                        <div class="af-slider-row"><span>左右</span><input type="range" class="af-range" id="af-dx" min="-40" max="40" step="1" value="0"><span class="af-val" id="af-dx-val">0</span></div>
+                        <div class="af-slider-row"><span>上下</span><input type="range" class="af-range" id="af-dy" min="-40" max="40" step="1" value="0"><span class="af-val" id="af-dy-val">0</span></div>
+                        <div class="af-slider-row"><span>大小</span><input type="range" class="af-range" id="af-scale" min="60" max="180" step="5" value="100"><span class="af-val" id="af-scale-val">100%</span></div>
+                    </div>
                 </div>
                 <div class="afm-fs-card">
-                    <div class="afm-lib-header">
+                    <div class="afm-lib-header" id="afm-lib-header">
+                        <div class="afm-lib-title" id="afm-lib-title">头像库</div>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-all-btn" aria-label="查看全部头像框">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg>
+                        </button>
                         <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-upload-btn" aria-label="上传">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
-                        </button>
-                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-manage-btn" aria-label="批量删除">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
                         </button>
                     </div>
                     <div class="afm-lib-grid" id="afm-lib-grid"></div>
@@ -1201,10 +1152,18 @@ const chatSettingsHtml = `
                         <div class="afm-lib-grid" id="afm-lib-grid-fixed"></div>
                     </div>
                     <div class="afm-lib-empty" id="afm-lib-empty">还没有头像框</div>
-                    <div class="afm-edit-hint" id="afm-edit-hint" style="display:none;">逐个点进框调位置，改动会自动攒着，最后点一次「固定全部」统一保存</div>
+                    <div class="afm-edit-hint" id="afm-edit-hint" style="display:none;">点一个框就能调位置，改动会先攒着，改完点右下角「固定」统一保存；点「取消」退出编辑</div>
                 </div>
-                <div class="afm-fs-foot">
-                    <button type="button" class="afm-fs-save" id="af-save-btn">保存</button>
+            </div>
+            <!-- 编辑位置 / 批量删除的操作坞：fixed 悬浮在屏幕右下角，页面滚到底也一直在 -->
+            <div class="afm-float-dock" id="afm-float-dock">
+                <div class="afm-edit-bar" id="afm-edit-bar" style="display:none;">
+                    <button type="button" class="afm-fs-mini" id="afm-edit-cancel-btn">取消</button>
+                    <button type="button" class="afm-fs-mini danger" id="afm-edit-confirm-btn">固定</button>
+                </div>
+                <div class="afm-lib-manage-bar" id="afm-lib-manage-bar" style="display:none;">
+                    <button type="button" class="afm-fs-mini danger" id="afm-lib-delete-btn">删除选中 (0)</button>
+                    <button type="button" class="afm-fs-mini" id="afm-lib-done-btn">完成</button>
                 </div>
             </div>
             <input type="file" id="afm-lib-upload" accept="image/*,.webp" multiple style="display:none;">

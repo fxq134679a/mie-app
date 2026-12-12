@@ -10,7 +10,7 @@
     var R = window.LGRuntime;
     if (!R || !R.getGlassRuntime) return;
 
-    var SKIP = '.mpp-seek, .sp-progress';
+    var SKIP = '.mpp-seek, .sp-progress, .af-range, #temperature-slider';
     var TRACK = 32, LENS = { w: 245, h: 120 }, REST = { w: 132, h: 68 };
     var PRESS_LEAD = 22, MARGIN = { x: 80, top: 80, bottom: 220 };
     var trackHeights = { sm: 8, md: 12, lg: 18, xl: 26 };
@@ -97,6 +97,28 @@
 
     var runtime = null, attached = new WeakSet();
 
+    var THUMB_W = 42;   // 与 liquidglass_range.css 里的旋钮宽度一致
+
+    /* 把当前值同步成 --lg-fill（CSS 回退外观用；canvas 接管时也顺手对齐）
+       之前只在 attach 时写一次，拖动/程序改值后 CSS 填充条不跟着走，
+       填充和旋钮就会错位 —— 每台设备都可能有这个「偏移」 */
+    function syncFill(el) {
+        if (!el || el.type !== 'range') return;
+        var mn = parseFloat(el.min), mx = parseFloat(el.max), v = parseFloat(el.value);
+        if (!isFinite(mn)) mn = 0; if (!isFinite(mx)) mx = 100; if (!isFinite(v)) v = mn;
+        var t = mx > mn ? saturate((v - mn) / (mx - mn)) : 0;
+        var w = el.clientWidth || 0;
+        var pct;
+        if (w > THUMB_W) {
+            // 原生旋钮只在「轨道宽 - 旋钮宽」这段里滑动，填充要按旋钮中心算，
+            // 否则起点/终点会各差半个旋钮，看起来就是「条子偏移」
+            pct = ((THUMB_W / 2 + t * (w - THUMB_W)) / w) * 100;
+        } else {
+            pct = t * 100;
+        }
+        el.style.setProperty('--lg-fill', pct.toFixed(2) + '%');
+    }
+
     function attach(input) {
         if (!input || input.tagName !== 'INPUT' || input.type !== 'range') return;
         if (input.matches && input.matches(SKIP)) return;
@@ -110,7 +132,7 @@
         var min = parseFloat(input.min), max = parseFloat(input.max);
         if (!isFinite(min)) min = 0; if (!isFinite(max)) max = 100;
         var iv = parseFloat(input.value); if (!isFinite(iv)) iv = min;
-        input.style.setProperty('--lg-fill', (max > min ? saturate((iv - min) / (max - min)) * 100 : 0).toFixed(2) + '%');
+        syncFill(input);
         var unit = trackHeights.md / TRACK;
         var color = '#000000'; // 用户要求：黑色填充，不用官方蓝
 
@@ -221,20 +243,26 @@
         input.addEventListener('pointerdown', function () { anim.pressed = true; });
         window.addEventListener('pointerup', function () { if (anim.pressed) { anim.pressed = false; } });
         window.addEventListener('pointercancel', function () { anim.pressed = false; });
-        input.addEventListener('input', function () { if (view) view.invalidate(); });
-        input.addEventListener('change', function () { if (view) view.invalidate(); });
+        input.addEventListener('input', function () { syncFill(input); if (view) view.invalidate(); });
+        input.addEventListener('change', function () { syncFill(input); if (view) view.invalidate(); });
         if (view) view.invalidate();
     }
 
     function scan(root) {
         var scope = root && root.querySelectorAll ? root : document;
         var list = scope.querySelectorAll('input[type="range"]');
-        for (var i = 0; i < list.length; i++) attach(list[i]);
-        if (root && root.tagName === 'INPUT') attach(root);
+        for (var i = 0; i < list.length; i++) {
+            syncFill(list[i]);   // 被 SKIP 的滑杆（如 #temperature-slider）也要填充跟着值走
+            attach(list[i]);
+        }
+        if (root && root.tagName === 'INPUT') { syncFill(root); attach(root); }
     }
 
     function init() {
         scan(document);
+        // 任何滑杆（含被跳过的）改值时都刷新填充百分比
+        document.addEventListener('input', function (e) { syncFill(e.target); }, true);
+        document.addEventListener('change', function (e) { syncFill(e.target); }, true);
         if (window.MutationObserver) {
             var mo = new MutationObserver(function (records) {
                 for (var i = 0; i < records.length; i++) {

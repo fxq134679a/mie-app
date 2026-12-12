@@ -29,7 +29,7 @@
     background-color: rgba(255, 255, 255, 0.7);
     backdrop-filter: blur(8px);
     padding: 12px 18px;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     border-radius: 22px;
     outline: none;
     color: var(--text-color, #444);
@@ -99,14 +99,14 @@
 }
 
 .forum-post-card .post-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     margin: 0 0 8px 0;
 }
 
 .forum-post-card .post-summary {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #888;
     margin: 0 0 12px 0;
     border-left: 3px solid var(--primary-color, #ff80ab);
@@ -114,7 +114,7 @@
 }
 
 .forum-post-card .post-content {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #555;
     line-height: 1.75;
     white-space: pre-wrap;
@@ -152,7 +152,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #888;
     margin-bottom: 10px;
     padding-bottom: 8px;
@@ -167,7 +167,7 @@
 }
 
 .forum-share-content .forum-share-title {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     margin: 0 0 5px 0;
@@ -180,7 +180,7 @@
 }
 
 .forum-share-content .forum-share-summary {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #666;
     line-height: 1.5;
     overflow: hidden;
@@ -226,7 +226,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: bold;
     margin-right: 12px;
     flex-shrink: 0;
@@ -238,18 +238,18 @@
 }
 
 .author-name {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
 }
 
 .post-meta-data {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #999;
 }
 
 .post-detail-title {
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     font-weight: 700;
     margin: 0 0 15px 0;
     line-height: 1.4;
@@ -257,7 +257,7 @@
 }
 
 .post-detail-content-body {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1.75;
     color: #333;
     white-space: pre-wrap;
@@ -276,7 +276,7 @@
     align-items: center;
     gap: 6px;
     color: #666;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     cursor: pointer;
     padding: 5px 10px;
     border-radius: 5px;
@@ -302,7 +302,7 @@
 }
 
 .comments-header {
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #333;
     padding-bottom: 10px;
@@ -335,7 +335,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     margin-right: 12px;
     flex-shrink: 0;
 }
@@ -345,20 +345,20 @@
 }
 
 .comment-author-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #555;
 }
 
 .comment-content {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #333;
     margin-top: 4px;
     line-height: 1.6;
 }
 
 .comment-timestamp {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #aaa;
     margin-top: 6px;
 }
@@ -379,7 +379,7 @@
     padding: 10px 15px;
     background: none;
     border: none;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     font-weight: 500;
     color: #888;
     cursor: pointer;
@@ -436,7 +436,7 @@
 }
 
 .binding-list-item label {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: var(--text-color);
     flex-grow: 1;
     cursor: pointer;

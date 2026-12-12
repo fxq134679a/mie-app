@@ -19,6 +19,9 @@ function initDrawingWorkshop() {
     // 初始化模型拉取
     initWorkshopModels();
 
+    // 初始化风格预设（全局）
+    if (typeof initWorkshopStyles === 'function') initWorkshopStyles();
+
     // 初始化生图逻辑
     initWorkshopGeneration();
 

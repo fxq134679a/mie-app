@@ -1,5 +1,32 @@
 ﻿// --- 聊天设置与管理逻辑 ---
 
+// 角色专属提示音的下拉选项：跟随全局 + 预设库列表（当前值是没入过库的自定义 URL 时原样保留）
+function charSoundOptionsHTML(currentUrl) {
+    const list = (window.SoundCenter && window.SoundCenter.presets) ? window.SoundCenter.presets() : [];
+    const idx = (window.SoundCenter && window.SoundCenter.indexOfUrl) ? window.SoundCenter.indexOfUrl(currentUrl) : -1;
+    let html = `<option value=""${!currentUrl ? ' selected' : ''}>跟随全局提示音</option>`;
+    if (currentUrl && idx < 0) {
+        html += `<option value="${String(currentUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" selected>当前自定义音频</option>`;
+    }
+    if (!list.length) {
+        html += '<option value="" disabled>先到「美化 → 消息提示音」上传预设</option>';
+    }
+    list.forEach((p, i) => {
+        const name = String(p.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        html += `<option value="p:${i}"${i === idx ? ' selected' : ''}>${name}</option>`;
+    });
+    return html;
+}
+
+// 把下拉的 p:N 值还原成音频 URL；非预设值原样放行（兼容历史自定义 URL）
+function charSoundResolve(v) {
+    if (!v) return '';
+    if (window.SoundCenter && window.SoundCenter.resolveSelectValue) {
+        return window.SoundCenter.resolveSelectValue(v);
+    }
+    return v;
+}
+
 // ===== 聊天背景模糊度 =====
 
 // 百分比 → 实际 blur 像素（100% = 30px 上限，再高就糊成马赛克了）
@@ -27,6 +54,34 @@ function syncChatBgBlurUI(char) {
     updateChatBgBlurLabel(v);
     const chatRoomScreen = document.getElementById('chat-room-screen');
     if (chatRoomScreen) chatRoomScreen.style.setProperty('--chat-bg-blur', chatBgBlurPx(v) + 'px');
+}
+
+// ===== 头像大小（聊天页角色头像 + 我的头像，圆形/方形共用同一尺寸） =====
+const CHAT_AVATAR_SIZE_MIN = 24;
+const CHAT_AVATAR_SIZE_MAX = 60;
+const CHAT_AVATAR_SIZE_DEFAULT = 36;
+
+function clampChatAvatarSize(v) {
+    const n = parseInt(v, 10);
+    if (!isFinite(n)) return CHAT_AVATAR_SIZE_DEFAULT;
+    return Math.max(CHAT_AVATAR_SIZE_MIN, Math.min(CHAT_AVATAR_SIZE_MAX, n));
+}
+
+// 写全局变量并刷新滑杆右侧的 px 标签（聊天页 .message-avatar 与 A 模式 .a-avatar 都吃这个变量）
+function applyChatAvatarSize(size) {
+    const px = clampChatAvatarSize(size);
+    document.documentElement.style.setProperty('--chat-avatar-size', px + 'px');
+    const label = document.getElementById('setting-avatar-size-value');
+    if (label) label.textContent = px + 'px';
+    return px;
+}
+
+// 打开设置面板时按角色回填头像大小滑杆
+function syncChatAvatarSizeUI(char) {
+    const slider = document.getElementById('setting-avatar-size');
+    const px = clampChatAvatarSize(char && char.avatarSize !== undefined ? char.avatarSize : CHAT_AVATAR_SIZE_DEFAULT);
+    if (slider) slider.value = px;
+    applyChatAvatarSize(px);
 }
 
 // ===== 专属模型：私聊与群聊共用 =====
@@ -145,14 +200,16 @@ function setupChatSettings() {
     }
     bindStickerGroupModal();
 
-    const themeSelect = document.getElementById('setting-theme-color');
-    themeSelect.innerHTML = '';
-    Object.keys(colorThemes).forEach(key => {
-        const option = document.createElement('option');
-        option.value = key;
-        option.textContent = colorThemes[key].name;
-        themeSelect.appendChild(option);
-    });
+    // 主题颜色功能已下线：角色统一白粉主题，旧数据里选过其它主题的一并回落
+    (db.characters || []).forEach(c => { if (c && c.theme !== 'white_pink') c.theme = 'white_pink'; });
+
+    // 头像大小：拖动即时看到聊天页头像变大变小，点「保存」才写进角色
+    const avatarSizeSlider = document.getElementById('setting-avatar-size');
+    if (avatarSizeSlider) {
+        const onAvatarSizeChange = () => { applyChatAvatarSize(avatarSizeSlider.value); };
+        avatarSizeSlider.addEventListener('input', onAvatarSizeChange);
+        avatarSizeSlider.addEventListener('change', onAvatarSizeChange);
+    }
 
     // 角色设置风格：按角色即时切换并持久化
     const uiStyleSelect = document.getElementById('setting-char-ui-style');
@@ -164,6 +221,43 @@ function setupChatSettings() {
                 applySketchbookTheme(e);
                 if (typeof saveData === 'function') saveData();
             }
+        });
+    }
+
+    // 点「角色设置风格」整行展开/收起聊天背景（点下拉本身、或刚操作过下拉都不算）
+    const uiStyleRow = document.getElementById('setting-char-ui-style-item');
+    if (uiStyleRow) {
+        uiStyleRow.addEventListener('click', (ev) => {
+            if (ev.target.closest('#setting-char-ui-style')) return;
+            // 真机上选完下拉会补发一次 click，用时间窗挡掉，避免“选完就展开”
+            if (Date.now() - lastUiStyleSelectTouch < 500) return;
+            toggleChatBgFold();
+        });
+    }
+    if (uiStyleSelect) {
+        const markTouch = () => { lastUiStyleSelectTouch = Date.now(); };
+        uiStyleSelect.addEventListener('pointerdown', markTouch, true);
+        uiStyleSelect.addEventListener('mousedown', markTouch, true);
+        uiStyleSelect.addEventListener('touchstart', markTouch, { capture: true, passive: true });
+        uiStyleSelect.addEventListener('click', (ev) => {
+            lastUiStyleSelectTouch = Date.now();
+            ev.stopPropagation();
+        });
+    }
+
+    // 显示时间戳 → 时间戳位置：只有开着开关时，点这一行才展开/收起
+    const tsRow = document.getElementById('setting-show-timestamp-item');
+    const tsSwitch = document.getElementById('setting-show-timestamp');
+    if (tsRow) {
+        tsRow.addEventListener('click', (ev) => {
+            if (ev.target.closest('.lgs-switch')) return;
+            toggleTimestampFold();
+        });
+    }
+    if (tsSwitch) {
+        tsSwitch.addEventListener('change', () => {
+            syncTimestampFold();
+            if (!tsSwitch.checked) setTimestampFoldOpen(false);
         });
     }
     
@@ -547,16 +641,11 @@ function setupChatSettings() {
 }
 
 function populateCharSoundPresetSelect() {
-    const sel = document.getElementById('char-sound-preset-select');
-    if (!sel) return;
-    const presets = db.soundPresets || [];
-    sel.innerHTML = '<option value="">— 选择预设 —</option>';
-    presets.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p.name;
-        opt.textContent = p.name;
-        sel.appendChild(opt);
-    });
+    // 角色专属提示音改为直接下拉选预设：填充发送/收到两个下拉
+    const sendSel = document.getElementById('char-send-sound-select');
+    const recvSel = document.getElementById('char-receive-sound-select');
+    if (sendSel) sendSel.innerHTML = charSoundOptionsHTML(sendSel._currentUrl || '');
+    if (recvSel) recvSel.innerHTML = charSoundOptionsHTML(recvSel._currentUrl || '');
 }
 
 function initCharSoundSettings() {
@@ -571,81 +660,21 @@ function initCharSoundSettings() {
     document.getElementById('chat-settings-screen')?.addEventListener('click', (e) => {
         const target = e.target;
 
-        if (target.matches('#char-test-send-sound-btn')) {
-            const url = document.getElementById('char-send-sound-url').value;
-            if (url) {
-                try { const a = new Audio(url); a.play().catch(err => showToast('播放失败: ' + err.message)); }
-                catch { showToast('无效的音频地址'); }
-            } else showToast('未设置提示音');
+        if (target.closest('#char-test-send-sound-btn')) {
+            const url = charSoundResolve(document.getElementById('char-send-sound-select')?.value || '');
+            if (url) playSound(url); else showToast('未设置提示音');
         }
-        if (target.matches('#char-test-receive-sound-btn')) {
-            const url = document.getElementById('char-receive-sound-url').value;
-            if (url) {
-                try { const a = new Audio(url); a.play().catch(err => showToast('播放失败: ' + err.message)); }
-                catch { showToast('无效的音频地址'); }
-            } else showToast('未设置提示音');
-        }
-        if (target.matches('#char-reset-send-sound-btn')) {
-            document.getElementById('char-send-sound-url').value = '';
-            showToast('已重置');
-        }
-        if (target.matches('#char-reset-receive-sound-btn')) {
-            document.getElementById('char-receive-sound-url').value = '';
-            showToast('已重置');
-        }
-        if (target.matches('#char-sound-apply-preset-btn')) {
-            const sel = document.getElementById('char-sound-preset-select');
-            const name = sel.value;
-            if (!name) return showToast('请选择一个预设');
-            const presets = db.soundPresets || [];
-            const p = presets.find(x => x.name === name);
-            if (!p) return showToast('未找到该预设');
-            document.getElementById('char-send-sound-url').value = p.sendSound || '';
-            document.getElementById('char-receive-sound-url').value = p.receiveSound || '';
-            showToast('已应用预设');
-        }
-        if (target.matches('#char-sound-save-preset-btn')) {
-            const sendUrl = document.getElementById('char-send-sound-url').value.trim();
-            const receiveUrl = document.getElementById('char-receive-sound-url').value.trim();
-            if (!sendUrl && !receiveUrl) return showToast('提示音配置为空，无法保存');
-            let name = prompt('请输入预设名称（将覆盖同名预设）：');
-            if (!name) return;
-            const presets = db.soundPresets || [];
-            const idx = presets.findIndex(p => p.name === name);
-            const preset = { name, sendSound: sendUrl, receiveSound: receiveUrl };
-            if (idx >= 0) presets[idx] = preset; else presets.push(preset);
-            db.soundPresets = presets;
-            saveData();
-            populateCharSoundPresetSelect();
-            showToast('预设已保存');
-        }
-        if (target.matches('#char-sound-manage-presets-btn')) {
-            openSoundManageModal();
+        if (target.closest('#char-test-receive-sound-btn')) {
+            const url = charSoundResolve(document.getElementById('char-receive-sound-select')?.value || '');
+            if (url) playSound(url); else showToast('未设置提示音');
         }
     });
 
     document.getElementById('chat-settings-screen')?.addEventListener('change', async (e) => {
-        if (e.target.id === 'char-send-sound-upload' || e.target.id === 'char-receive-sound-upload') {
-            const file = e.target.files[0];
-            if (!file) return;
-            if (file.size > 2 * 1024 * 1024) {
-                showToast('文件过大，请限制在 2MB 以内');
-                e.target.value = null;
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = async (evt) => {
-                const base64 = evt.target.result;
-                if (e.target.id === 'char-send-sound-upload') {
-                    document.getElementById('char-send-sound-url').value = base64;
-                } else {
-                    document.getElementById('char-receive-sound-url').value = base64;
-                }
-                showToast('提示音已上传');
-            };
-            reader.readAsDataURL(file);
-            e.target.value = null;
-        }
+        const sel = e.target;
+        if (sel.id !== 'char-send-sound-select' && sel.id !== 'char-receive-sound-select') return;
+        sel._currentUrl = charSoundResolve(sel.value);
+        showToast(sel._currentUrl ? '已选择，保存后生效' : '已设为跟随全局');
     });
 }
 
@@ -723,7 +752,8 @@ function initAvatarFrameSettings() {
     const libSelected = new Set();       // 批量删除选中的 id
     let pendingShape = 50;               // 头像形状圆角：50 圆形 / 0 方形
     let previewToken = 0;                // 异步取框图时的防串位令牌
-    let editMode = false;                // 设置菜单里的「编辑头像框位置」
+    let editMode = false;                // 「全部头像框」页里的「编辑头像框位置」
+    let libExpanded = false;             // 是否在「全部头像框」全屏页
     let editing = null;                  // 正在调位置的库条目 { id, url, dx, dy, scale, wasFixed }
     const pendingEdits = new Map();      // 本次编辑模式内改过的所有条目 id → { dx, dy, scale }
 
@@ -871,17 +901,63 @@ function initAvatarFrameSettings() {
         box.style.setProperty('--frame-scale', (editing ? editing.scale : 100) / 100);
     };
 
-    // 编辑模式的页面形态：藏掉角色/我的切换、移除框按钮和整页保存，网格改两组
+    // 右下角悬浮操作坞：编辑位置时放「取消 / 固定」，批量删除时放「删除选中 / 完成」
+    const syncDock = () => {
+        const dock = document.getElementById('afm-float-dock');
+        if (!dock) return;
+        const show = editMode || libManageMode;
+        dock.style.display = show ? 'flex' : 'none';
+        document.getElementById('afm-edit-bar').style.display = editMode ? 'flex' : 'none';
+        document.getElementById('afm-lib-manage-bar').style.display = (!editMode && libManageMode) ? 'flex' : 'none';
+        const win = document.querySelector('#avatar-frame-modal .modal-window');
+        if (win) win.classList.toggle('afm-dock-open', show);
+    };
+
+    // 两套页头：主页（关闭 / 保存 / 设置）↔「全部头像框」页（返回 / 上传 / 删除 / 编辑位置）
+    const syncHeads = () => {
+        document.getElementById('afm-head-main').style.display = libExpanded ? 'none' : '';
+        document.getElementById('afm-head-all').style.display = libExpanded ? '' : 'none';
+        modal.classList.toggle('afm-all-view', libExpanded);
+        modal.classList.toggle('afm-edit-mode', editMode);
+        modal.classList.toggle('afm-manage-mode', libManageMode);
+    };
+
+    // 主页 ↔ 全部头像框页
+    const setLibExpanded = (on) => {
+        libExpanded = on;
+        closeMenu();
+        if (!on) {
+            if (editMode) { editMode = false; editing = null; pendingEdits.clear(); }
+            if (libManageMode) { libManageMode = false; libSelected.clear(); }
+        }
+        syncHeads();
+        renderLib();
+        syncEditUi();
+        const win = document.querySelector('#avatar-frame-modal .modal-window');
+        if (win) win.scrollTop = 0;
+    };
+
+    // 编辑模式的页面形态：藏掉角色/我的切换、移除框按钮和库头图标，网格改两组
     const syncEditUi = () => {
-        document.getElementById('afm-menu-edit-check').classList.toggle('on', editMode);
         document.getElementById('afm-lib-grid').style.display = editMode ? 'none' : '';
         document.getElementById('afm-lib-sections').style.display = editMode ? '' : 'none';
-        document.getElementById('afm-lib-manage-btn').style.display = editMode ? 'none' : '';
+        document.getElementById('afm-lib-header').style.display = editMode ? 'none' : '';
         document.querySelector('#avatar-frame-modal .afm-fs-ops').style.display = editMode ? 'none' : '';
         document.querySelector('#avatar-frame-modal .afm-fs-side-switch').style.display = editMode ? 'none' : '';
-        document.querySelector('#avatar-frame-modal .afm-fs-foot').style.display = editMode ? 'none' : '';
-        document.getElementById('afm-edit-bar').style.display = editMode ? 'flex' : 'none';
         document.getElementById('afm-edit-hint').style.display = (editMode && !editing) ? '' : 'none';
+
+        // 全部页右上角三个功能：互相让位 + 当前项高亮
+        const editBtn = document.getElementById('afm-all-edit-btn');
+        const delBtn = document.getElementById('afm-all-delete-btn');
+        const upBtn = document.getElementById('afm-all-upload-btn');
+        editBtn.classList.toggle('active', editMode);
+        delBtn.classList.toggle('active', libManageMode);
+        editBtn.style.display = libManageMode ? 'none' : '';
+        delBtn.style.display = editMode ? 'none' : '';
+        upBtn.style.display = (editMode || libManageMode) ? 'none' : '';
+
+        syncHeads();
+        syncDock();
         const fixedCount = pendingEdits.size + (editing && !pendingEdits.has(editing.id) ? 1 : 0);
         const confirmBtn = document.getElementById('afm-edit-confirm-btn');
         confirmBtn.textContent = fixedCount > 1 ? `固定全部 (${fixedCount})`
@@ -889,6 +965,15 @@ function initAvatarFrameSettings() {
             : '固定';
         confirmBtn.disabled = fixedCount === 0;
         if (editMode) document.getElementById('afm-preview-name').textContent = editing ? '调整位置' : '选一个框';
+    };
+
+    // 退出编辑：丢掉这次没固定的改动，回到正常浏览态
+    const leaveEdit = () => {
+        editing = null;
+        pendingEdits.clear();
+        editMode = false;
+        renderLib();
+        showNormalPreview();
     };
 
     const showNormalPreview = () => {
@@ -949,26 +1034,32 @@ function initAvatarFrameSettings() {
     document.getElementById('afm-shape-circle').addEventListener('click', () => setShape(50));
     document.getElementById('afm-shape-square').addEventListener('click', () => setShape(0));
 
-    // 菜单第一项：编辑头像框位置
-    document.getElementById('afm-menu-edit').addEventListener('click', () => {
+    // 全部头像框页右上角：编辑头像框位置（开关）
+    document.getElementById('afm-all-edit-btn').addEventListener('click', () => {
         triggerHapticFeedback('light');
-        closeMenu();
+        if (!libExpanded) return;
+        if (libManageMode) { libManageMode = false; libSelected.clear(); }
         editMode = !editMode;
         editing = null;
         pendingEdits.clear();
-        if (libManageMode) exitManageMode();
         if (editMode) { selectedSide = 'char'; syncSideUi(); applyEditPreview(); syncSliders(); }
         else showNormalPreview();
         renderLib();
     });
 
+    // 返回：编辑/删除模式先退模式，否则回头像框设置主页
+    document.getElementById('afm-all-back').addEventListener('click', () => {
+        triggerHapticFeedback('light');
+        if (editMode) { leaveEdit(); showToast('已退出编辑'); return; }
+        if (libManageMode) { exitManageMode(); return; }
+        setLibExpanded(false);
+    });
+
+    // 取消 = 丢掉这次没固定的改动，直接退出编辑模式
     document.getElementById('afm-edit-cancel-btn').addEventListener('click', () => {
         triggerHapticFeedback('light');
-        editing = null;
-        pendingEdits.clear();
-        renderLib();
-        syncEditUi();
-        document.getElementById('afm-preview-name').textContent = '选一个框';
+        leaveEdit();
+        showToast('已退出编辑');
     });
     document.getElementById('afm-edit-confirm-btn').addEventListener('click', () => {
         // 先把当前正在调的那个也塞进暂存区
@@ -1020,10 +1111,12 @@ function initAvatarFrameSettings() {
         });
         applyShapeUi();
         editMode = false; editing = null; pendingEdits.clear();
+        libExpanded = false;
         closeMenu();
         syncAutoFrameUi();
         selectSide('char');
         exitManageMode();
+        syncHeads();
         syncEditUi();
         renderLib();
         modal.classList.add('visible');
@@ -1059,11 +1152,25 @@ function initAvatarFrameSettings() {
         const emptyLoose = document.getElementById('afm-lib-empty-loose');
         const bar = document.getElementById('afm-lib-manage-bar');
         const lib = loadLib();
+        // 主页只看最近三行（4×3=12 个），全部头像框页/编辑/删除模式才铺开
+        const list = (libExpanded || editMode || libManageMode) ? lib : lib.slice(0, 12);
         Object.values(grids).forEach(g => { g.innerHTML = ''; });
         empty.style.display = lib.length ? 'none' : 'block';
         if (bar) bar.style.display = libManageMode ? 'flex' : 'none';
+        const titleEl = document.getElementById('afm-lib-title');
+        if (titleEl) {
+            titleEl.textContent = (lib.length > 12 && !libExpanded)
+                ? `头像库 · ${Math.min(12, lib.length)}/${lib.length}`
+                : `头像库 · ${lib.length}`;
+        }
+        const allBtn = document.getElementById('afm-lib-all-btn');
+        if (allBtn) allBtn.style.display = (libExpanded || editMode || libManageMode) ? 'none' : '';
+        const upBtn = document.getElementById('afm-lib-upload-btn');
+        if (upBtn) upBtn.style.display = libExpanded ? 'none' : '';
+        const countEl = document.getElementById('afm-all-count');
+        if (countEl) countEl.textContent = lib.length ? ` · ${lib.length}` : '';
         let loose = 0, fixed = 0;
-        for (const item of lib) {
+        for (const item of list) {
             // 素材 URL：旧条目还在用 dataURL，新条目从 IndexedDB 取 Blob URL
             let url = null;
             if (item.src) url = item.src;
@@ -1146,13 +1253,22 @@ function initAvatarFrameSettings() {
         renderLib();
         showToast(ok + ' 张已加入头像库');
     };
-    document.getElementById('afm-lib-upload-btn').addEventListener('click', () => document.getElementById('afm-lib-upload').click());
+    const openUploadPicker = () => document.getElementById('afm-lib-upload').click();
+    document.getElementById('afm-lib-upload-btn').addEventListener('click', openUploadPicker);
+    document.getElementById('afm-all-upload-btn').addEventListener('click', openUploadPicker);
     document.getElementById('afm-lib-upload').addEventListener('change', handleLibUpload);
 
-    // 批量删除（垃圾桶图标进入勾选模式）
-    document.getElementById('afm-lib-manage-btn').addEventListener('click', () => {
+    // 查看全部：进入「全部头像框」全屏页
+    document.getElementById('afm-lib-all-btn').addEventListener('click', () => {
+        triggerHapticFeedback('light');
+        setLibExpanded(true);
+    });
+
+    // 批量删除（全部头像框页右上角垃圾桶进入勾选模式）
+    document.getElementById('afm-all-delete-btn').addEventListener('click', () => {
         triggerHapticFeedback('light');
         if (libManageMode) { exitManageMode(); return; }
+        if (!libExpanded) setLibExpanded(true);
         libManageMode = true;
         libSelected.clear();
         document.getElementById('afm-lib-delete-btn').textContent = '删除选中 (0)';
@@ -1231,11 +1347,11 @@ function renderBoundWorldBooks(type, worldBookIds) {
             const globalFolder = hasGlobalAncestor(wb.id);
             const isGlobalBound = !!globalFolder;
             const card = document.createElement('div');
-            card.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #eee; font-size: 13px; color: #666;';
-            const globalLabel = isGlobalBound ? '<span style="font-size:10px;color:#4CAF50;background:rgba(76,175,80,0.1);border:1px solid #4CAF50;border-radius:8px;padding:1px 5px;margin-right:6px;white-space:nowrap;">全局</span>' : '';
+            card.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #eee; font-size: calc(13px * var(--app-font-scale, 1)); color: #666;';
+            const globalLabel = isGlobalBound ? '<span style="font-size:calc(10px * var(--app-font-scale, 1));color:#4CAF50;background:rgba(76,175,80,0.1);border:1px solid #4CAF50;border-radius:8px;padding:1px 5px;margin-right:6px;white-space:nowrap;">全局</span>' : '';
             card.innerHTML = `
                 <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;">${globalLabel}${wb.name}</span>
-                ${isGlobalBound ? '<span style="font-size:11px;color:#aaa;padding:2px 6px;">自动绑定</span>' : '<button class="bound-wb-unbind-btn" data-id="'+id+'" style="background:none;border:none;color:#999;font-size:12px;padding:2px 6px;cursor:pointer;">解绑</button>'}
+                ${isGlobalBound ? '<span style="font-size:calc(11px * var(--app-font-scale, 1));color:#aaa;padding:2px 6px;">自动绑定</span>' : '<button class="bound-wb-unbind-btn" data-id="'+id+'" style="background:none;border:none;color:#999;font-size:calc(12px * var(--app-font-scale, 1));padding:2px 6px;cursor:pointer;">解绑</button>'}
             `;
             
             const unbindBtn = card.querySelector('.bound-wb-unbind-btn');
@@ -1271,12 +1387,89 @@ function applySketchbookTheme(char) {
     const groupSettings = document.getElementById('group-settings-screen');
     const useSketch = !!char && char.uiStyle === 'sketchbook';
     const useGlass = !!char && char.uiStyle === 'liquidglass';
+    // 夜间风格：一个入口（night_black），三套配色，方便以后加 night_blue / night_amber
+    const nightMap = { night_black: 'black', night_blue: 'blue', night_amber: 'amber' };
+    const nightPalette = char && nightMap[char.uiStyle];
 
     if (chatSettings) {
         chatSettings.classList.toggle('sketchbook-theme', useSketch);
         chatSettings.classList.toggle('liquidglass-theme', useGlass);
+        chatSettings.classList.toggle('night-theme', !!nightPalette);
+        if (nightPalette) chatSettings.setAttribute('data-night', nightPalette);
+        else chatSettings.removeAttribute('data-night');
     }
-    groupSettings && groupSettings.classList.remove('sketchbook-theme', 'liquidglass-theme');
+    groupSettings && groupSettings.classList.remove('sketchbook-theme', 'liquidglass-theme', 'night-theme');
+    groupSettings && groupSettings.removeAttribute('data-night');
+
+    // 「聊天背景」折叠在「角色设置风格」里：夜间风格不可展开
+    syncChatBgFold(char && char.uiStyle);
+
+    // 夜间风格的「背景预设」：非夜间隐藏该行，夜间按角色恢复背景画面
+    if (window.CharSettingsBg) {
+        if (window.CharSettingsBg.updateRow) window.CharSettingsBg.updateRow(char);
+        if (window.CharSettingsBg.apply) window.CharSettingsBg.apply(char);
+    }
+}
+
+// ===== 角色设置风格 → 聊天背景折叠 =====
+const NIGHT_UI_STYLES = ['night_black', 'night_blue', 'night_amber'];
+// 最近一次操作「角色设置风格」下拉的时间（真机会补发 click，靠它区分“点行”和“选选项”）
+let lastUiStyleSelectTouch = 0;
+
+function setChatBgFoldOpen(open) {
+    const body = document.getElementById('chat-bg-fold');
+    const row = document.getElementById('setting-char-ui-style-item');
+    if (!body || !row) return;
+    body.style.display = open ? '' : 'none';
+    row.classList.toggle('is-open', open);
+    row.classList.toggle('fold-closed', !open);
+}
+
+function toggleChatBgFold() {
+    const row = document.getElementById('setting-char-ui-style-item');
+    const body = document.getElementById('chat-bg-fold');
+    if (!row || !body) return;
+    setChatBgFoldOpen(body.style.display === 'none');
+}
+
+// 夜间风格也照样可以展开聊天背景：这里只负责把行恢复成可点状态
+function syncChatBgFold(uiStyle) {
+    const row = document.getElementById('setting-char-ui-style-item');
+    if (!row) return;
+    row.classList.remove('is-disabled');
+}
+
+// ===== 显示时间戳 → 时间戳位置折叠 =====
+function setTimestampFoldOpen(open) {
+    const body = document.getElementById('setting-timestamp-style-container');
+    const row = document.getElementById('setting-show-timestamp-item');
+    const arrow = document.getElementById('timestamp-fold-arrow');
+    if (!body) return;
+    body.style.display = open ? '' : 'none';
+    if (row) row.classList.toggle('is-open', open);
+    if (arrow) arrow.style.transform = open ? 'rotate(90deg)' : '';
+}
+
+function isTimestampOn() {
+    const sw = document.getElementById('setting-show-timestamp');
+    return !!(sw && sw.checked);
+}
+
+function toggleTimestampFold() {
+    if (!isTimestampOn()) return; // 没开「显示时间戳」，点这行不展开
+    const body = document.getElementById('setting-timestamp-style-container');
+    if (!body) return;
+    setTimestampFoldOpen(body.style.display === 'none');
+}
+
+// 开关关掉时自动收起，并把箭头压暗
+function syncTimestampFold() {
+    const row = document.getElementById('setting-show-timestamp-item');
+    if (!row) return;
+    const on = isTimestampOn();
+    row.classList.toggle('is-disabled', !on);
+    row.style.cursor = on ? 'pointer' : 'default';
+    if (!on) setTimestampFoldOpen(false);
 }
 
 // ===== 角色表情包分组：列表显示已选组数 + 独立勾选页 =====
@@ -1377,8 +1570,8 @@ function loadSettingsToSidebar() {
         document.getElementById('setting-my-name').value = e.myName;
         document.getElementById('setting-my-remark-name').value = e.myRemarkName || '';
         document.getElementById('setting-my-persona').value = e.myPersona;
-        document.getElementById('setting-theme-color').value = e.theme || 'white_pink';
         syncChatBgBlurUI(e);
+        syncChatAvatarSizeUI(e);
         const uiStyleSelect = document.getElementById('setting-char-ui-style');
         if (uiStyleSelect) uiStyleSelect.value = e.uiStyle || 'original';
         document.getElementById('setting-max-memory').value = e.maxMemory;
@@ -1455,10 +1648,11 @@ function loadSettingsToSidebar() {
         if (charSoundEnabled && charSoundContainer) {
             charSoundEnabled.checked = e.charSoundEnabled || false;
             charSoundContainer.style.display = e.charSoundEnabled ? 'block' : 'none';
-            document.getElementById('char-send-sound-url').value = e.charSendSound || '';
-            document.getElementById('char-receive-sound-url').value = e.charReceiveSound || '';
+            const charSendSel = document.getElementById('char-send-sound-select');
+            const charRecvSel = document.getElementById('char-receive-sound-select');
+            if (charSendSel) { charSendSel._currentUrl = e.charSendSound || ''; charSendSel.innerHTML = charSoundOptionsHTML(charSendSel._currentUrl); }
+            if (charRecvSel) { charRecvSel._currentUrl = e.charReceiveSound || ''; charRecvSel.innerHTML = charSoundOptionsHTML(charRecvSel._currentUrl); }
             document.getElementById('char-multi-msg-sound-switch').checked = e.charMultiMsgSound || false;
-            populateCharSoundPresetSelect();
         }
 
         // 消息免打扰（后台通知）
@@ -1568,6 +1762,9 @@ function loadSettingsToSidebar() {
         document.getElementById('setting-title-layout').value = e.titleLayout || 'left';
         document.getElementById('setting-show-timestamp').checked = e.showTimestamp || false;
         document.getElementById('setting-timestamp-style').value = e.timestampStyle || 'bubble';
+        // 每次进设置页，时间戳位置都先收起；只有开着时间戳时点那一行才展开
+        setTimestampFoldOpen(false);
+        syncTimestampFold();
         document.getElementById('setting-show-status').checked = e.showStatus !== false;
         document.getElementById('setting-show-status-update-msg').checked = e.showStatusUpdateMsg || false;
 
@@ -1910,8 +2107,10 @@ async function saveSettingsFromSidebar() {
         e.myName = document.getElementById('setting-my-name').value;
         e.myRemarkName = document.getElementById('setting-my-remark-name').value.trim();
         e.myPersona = document.getElementById('setting-my-persona').value;
-        e.theme = document.getElementById('setting-theme-color').value;
+        e.theme = 'white_pink'; // 主题颜色功能已下线，固定白粉
         e.chatBgBlur = parseInt(document.getElementById('setting-chat-bg-blur').value, 10) || 0;
+        const avatarSizeEl = document.getElementById('setting-avatar-size');
+        e.avatarSize = applyChatAvatarSize(avatarSizeEl ? avatarSizeEl.value : e.avatarSize);
         const uiStyleSelectSave = document.getElementById('setting-char-ui-style');
         if (uiStyleSelectSave) e.uiStyle = uiStyleSelectSave.value;
         e.maxMemory = document.getElementById('setting-max-memory').value;
@@ -1960,8 +2159,8 @@ async function saveSettingsFromSidebar() {
         const charSoundEnabled = document.getElementById('setting-char-sound-enabled');
         if (charSoundEnabled) {
             e.charSoundEnabled = charSoundEnabled.checked;
-            e.charSendSound = document.getElementById('char-send-sound-url').value.trim();
-            e.charReceiveSound = document.getElementById('char-receive-sound-url').value.trim();
+            e.charSendSound = charSoundResolve(document.getElementById('char-send-sound-select')?.value || '');
+            e.charReceiveSound = charSoundResolve(document.getElementById('char-receive-sound-select')?.value || '');
             e.charMultiMsgSound = document.getElementById('char-multi-msg-sound-switch').checked;
         }
 
@@ -2207,6 +2406,11 @@ function recalculateChatStatus(chat) {
     
     if (!chat.realName) return; // 简单判断，群聊通常没有单人的 realName 用于状态更新（群聊逻辑不同）
 
+    /* 状态栏开着时，顶栏短状态以最新一张状态栏卡片为准：老的 [名更新状态为：…] 标记不再覆盖它 */
+    if (chat.statusPanel && chat.statusPanel.enabled === true && typeof syncChatStatusShortText === 'function') {
+        if (syncChatStatusShortText(chat)) return;
+    }
+
     const updateStatusRegex = new RegExp(`\\[${chat.realName}更新状态为：(.*?)\\]`);
     let foundStatus = '在线'; // 默认状态
 
@@ -2271,24 +2475,24 @@ function _populateABubblePresetSelect(id) {
    默认样式一律写成 :where(外壳) .xxx —— :where() 不计特异性，所以填进来的美化 CSS
    能盖住这些默认值，优先级关系和真实页面一致 */
 const A_PAGE_PREVIEW_CSS = [
-    '.a-bubble-css-preview-scope{background:transparent;border-radius:10px;padding:6px 8px;overflow:hidden;font-size:13px;color:#111;}',
+    '.a-bubble-css-preview-scope{background:transparent;border-radius:10px;padding:6px 8px;overflow:hidden;font-size:calc(13px * var(--app-font-scale, 1));color:#111;}',
     ':where(.a-bubble-css-preview-scope) .a-header{display:flex;align-items:center;gap:8px;padding:4px 2px 8px;border-bottom:1px solid #f2f2f2;}',
     ':where(.a-bubble-css-preview-scope) .a-iconbtn{width:24px;height:24px;flex:none;border:none;background:transparent;color:#333;display:flex;align-items:center;justify-content:center;}',
     ':where(.a-bubble-css-preview-scope) .a-iconbtn svg{width:15px;height:15px;}',
     ':where(.a-bubble-css-preview-scope) .a-title{flex:1;min-width:0;text-align:center;}',
-    ':where(.a-bubble-css-preview-scope) .a-title h1{margin:0;font-size:14px;font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-    ':where(.a-bubble-css-preview-scope) .a-title .sub{font-size:11px;color:#999;}',
+    ':where(.a-bubble-css-preview-scope) .a-title h1{margin:0;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+    ':where(.a-bubble-css-preview-scope) .a-title .sub{font-size:calc(11px * var(--app-font-scale, 1));color:#999;}',
     ':where(.a-bubble-css-preview-scope) .a-log{padding:8px 2px;display:flex;flex-direction:column;gap:8px;}',
     ':where(.a-bubble-css-preview-scope) .a-row{display:flex;gap:6px;align-items:flex-start;}',
     ':where(.a-bubble-css-preview-scope) .a-row.me{justify-content:flex-end;}',
     ':where(.a-bubble-css-preview-scope) .a-avatar{width:26px;height:26px;flex:none;border-radius:50%;background:#e8e8e8 var(--a-pv-av, none) center/cover no-repeat;}',
     ':where(.a-bubble-css-preview-scope) .a-body{max-width:80%;}',
-    ':where(.a-bubble-css-preview-scope) .a-who{font-size:10px;color:#999;margin:0 0 3px 3px;}',
+    ':where(.a-bubble-css-preview-scope) .a-who{font-size:calc(10px * var(--app-font-scale, 1));color:#999;margin:0 0 3px 3px;}',
     ':where(.a-bubble-css-preview-scope) .a-bubble{display:inline-block;background:#a2d2ff;color:#111;padding:7px 11px;border-radius:14px;}',
     ':where(.a-bubble-css-preview-scope) .a-gu{display:inline-block;background:#f2f2f2;color:#111;padding:7px 11px;border-radius:14px;}',
     ':where(.a-bubble-css-preview-scope) .a-foot{border-top:1px solid #f2f2f2;padding:7px 2px 2px;}',
     ':where(.a-bubble-css-preview-scope) .a-composer{border:1px solid #eee;border-radius:12px;padding:6px 8px;}',
-    ':where(.a-bubble-css-preview-scope) .a-box{display:block;width:100%;border:none;background:transparent;font-size:12px;color:#888;outline:none;}',
+    ':where(.a-bubble-css-preview-scope) .a-box{display:block;width:100%;border:none;background:transparent;font-size:calc(12px * var(--app-font-scale, 1));color:#888;outline:none;}',
     ':where(.a-bubble-css-preview-scope) .a-ctlrow{display:flex;align-items:center;gap:8px;margin-top:5px;}',
     ':where(.a-bubble-css-preview-scope) .a-ctl,:where(.a-bubble-css-preview-scope) .a-send{width:22px;height:22px;border:none;background:transparent;color:#333;display:flex;align-items:center;justify-content:center;}',
     ':where(.a-bubble-css-preview-scope) .a-ctl svg,:where(.a-bubble-css-preview-scope) .a-send svg{width:14px;height:14px;}',
@@ -2384,12 +2588,12 @@ function _openABubblePresetPicker(cfg) {
     }
     const listHtml = presets.map(p =>
         '<div class="abpp-row" data-name="' + p.name.replace(/"/g, '&quot;') + '" style="display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid #f0f0f0;">'
-        + '<div class="abpp-name" style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;color:#333;">' + p.name + '</div>'
-        + '<button type="button" class="abpp-preview-btn mono-btn" style="padding:5px 10px;border-radius:8px;font-size:12px;">查看预览</button>'
-        + '<button type="button" class="abpp-apply-btn mono-btn mono-btn-primary" style="padding:5px 10px;border-radius:8px;font-size:12px;">应用</button>'
+        + '<div class="abpp-name" style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(14px * var(--app-font-scale, 1));color:#333;">' + p.name + '</div>'
+        + '<button type="button" class="abpp-preview-btn mono-btn" style="padding:5px 10px;border-radius:8px;font-size:calc(12px * var(--app-font-scale, 1));">查看预览</button>'
+        + '<button type="button" class="abpp-apply-btn mono-btn mono-btn-primary" style="padding:5px 10px;border-radius:8px;font-size:calc(12px * var(--app-font-scale, 1));">应用</button>'
         + '</div>').join('');
     ov.innerHTML = '<div style="background:#fff;border-radius:16px;width:320px;max-width:88vw;max-height:70vh;display:flex;flex-direction:column;padding:14px;">'
-        + '<div style="text-align:center;font-size:15px;font-weight:600;color:#111;margin-bottom:6px;">选择预设</div>'
+        + '<div style="text-align:center;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#111;margin-bottom:6px;">选择预设</div>'
         + '<div style="flex:1;overflow-y:auto;">' + listHtml + '</div>'
         + '<button type="button" id="abpp-picker-close" class="mono-btn" style="margin-top:10px;width:100%;border-radius:10px;">取消</button>'
         + '</div>';
@@ -2428,8 +2632,8 @@ function _openABubblePresetPreview(name) {
         ov.addEventListener('click', (e) => { if (e.target === ov) ov.style.display = 'none'; });
     }
     ov.innerHTML = '<div style="background:#fff;border-radius:16px;width:340px;max-width:92vw;max-height:82vh;overflow:auto;padding:12px;position:relative;">'
-        + '<button type="button" id="abpp-close" style="position:absolute;top:6px;right:8px;border:none;background:rgba(0,0,0,0.05);border-radius:50%;width:26px;height:26px;font-size:14px;color:#666;cursor:pointer;">✕</button>'
-        + '<div style="text-align:center;font-size:14px;font-weight:600;color:#333;margin:4px 0 10px;">' + name + '</div>'
+        + '<button type="button" id="abpp-close" style="position:absolute;top:6px;right:8px;border:none;background:rgba(0,0,0,0.05);border-radius:50%;width:26px;height:26px;font-size:calc(14px * var(--app-font-scale, 1));color:#666;cursor:pointer;">✕</button>'
+        + '<div style="text-align:center;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;color:#333;margin:4px 0 10px;">' + name + '</div>'
         + '<div class="abpp-preview-box" style="border:1px solid #f0f0f0;border-radius:12px;padding:10px;"></div>'
         + '</div>';
     ov.style.display = 'flex';
@@ -2537,15 +2741,20 @@ function applyStyleTabModeScope() {
     const isAMode = (window.AMode && typeof window.AMode.isEnabled === 'function') ? window.AMode.isEnabled() : (db && db.uiMode === 'a');
     tab.classList.toggle('a-mode-scope', !!isAMode);
 
-    const lib = document.getElementById('bubble-library-group');
+    const libEntry = document.getElementById('bubble-library-entry');
     const abg = document.getElementById('a-bubble-style-group');
     const bGroup = document.getElementById('b-bubble-style-group');
     let fold = document.getElementById('a-bubble-fold');
 
     if (!isAMode) {
-        /* PHONE 模式：把气泡组挪回原位（气泡库在自定义样式组之前），拆掉折叠容器 */
+        /* PHONE 模式：气泡库入口回到「自定义气泡样式」那一块里（气泡字体之前），拆掉折叠容器 */
+        if (libEntry && bGroup && libEntry.parentNode !== bGroup) {
+            const fontSel = document.getElementById('setting-bubble-font');
+            const fontRow = fontSel ? fontSel.closest('.kkt-item') : null;
+            if (fontRow && fontRow.parentNode === bGroup) bGroup.insertBefore(libEntry, fontRow);
+            else bGroup.appendChild(libEntry);
+        }
         if (fold) {
-            if (lib && bGroup && bGroup.parentNode === tab) bGroup.before(lib); else if (lib) tab.appendChild(lib);
             if (abg) tab.appendChild(abg);
             fold.remove();
         }
@@ -2562,7 +2771,8 @@ function applyStyleTabModeScope() {
         else tab.insertBefore(fold, tab.firstChild);
         fold.querySelector('#a-bubble-fold-head').addEventListener('click', () => fold.classList.toggle('open'));
     }
-    if (lib) fold.appendChild(lib);
+    // 「气泡库」入口自带 b-only 的样式组已经被合并进 B 组，A 模式下单独挪进折叠容器
+    if (libEntry) fold.appendChild(libEntry);
     if (abg) fold.appendChild(abg);
 
     /* A 外观组里的「气泡」那一栏：点击行 = 展开/收起（点开关本体仍只切开关） */

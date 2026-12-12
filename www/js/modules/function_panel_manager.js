@@ -31,6 +31,7 @@
         { id: 'call-memo-btn', label: '通话记录', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/></svg>' },
         { id: 'chat-note-btn',      label: '小纸条',   svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H13l7 7v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17V6.5Zm2.2-.4c-.3.3-.5.7-.5 1.1 0 .5.2.9.5 1.2l6.9 6.9c.3.3.7.5 1.2.5.4 0 .8-.2 1.1-.5.6-.6.6-1.6 0-2.3l-6.9-6.9c-.6-.6-1.6-.6-2.3 0Zm1.1 1.5c.4-.4 1-.4 1.3 0l6.8 6.8c.4.4.4 1 0 1.3s-1 .4-1.3 0l-6.8-6.8c-.4-.4-.4-1 0-1.3Z"/></svg>' },
         { id: 'chat-toy-btn',      label: '玩具',   svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm0 1.8a.8.8 0 0 0-.8.8v3.2h11.6V4.6a.8.8 0 0 0-.8-.8H7ZM5.4 9v6.4h13.2V9H5.4Zm1.9 1.2h1.7v4H7.3v-4Zm3.6 0h1.7v4h-1.7v-4Zm3.6 0h1.7v4h-1.7v-4ZM5.4 16.8V19.4a.8.8 0 0 0 .8.8h11.6a.8.8 0 0 0 .8-.8v-2.6H5.4ZM19.6 4h1.5a1 1 0 0 1 1 1v9a1 1 0 0 1-2 0V5h-.5V4Z"/></svg>' },
+        { id: 'chat-pet-btn',      label: '摸',     svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.5 2.6a1.25 1.25 0 0 1 2.5 0V9h1V4.1a1.25 1.25 0 0 1 2.5 0v7.2c0 4.4-2.7 7.6-6.5 7.6-2.7 0-4.5-1.3-5.6-3.5l-2.7-5.2a1.5 1.5 0 0 1 2.5-1.6L7 12.2V5.3a1.25 1.25 0 0 1 2.5 0v4.6h1V2.6Z"/></svg>' },
     ];
 
     const STORAGE_KEY = 'mieFunctionPanelConfig';

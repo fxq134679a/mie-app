@@ -330,14 +330,14 @@ function showStatusPresetCopySheet(jsonText, presetName) {
     const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     overlay.innerHTML =
         '<div style="width:340px;max-width:92vw;max-height:86vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;font-family:-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.25);">'
-        + '<div style="padding:16px 18px 2px;font-size:16px;font-weight:600;color:#111;">导出预设</div>'
-        + '<div style="padding:2px 18px 0;font-size:12px;color:#999;">长按下方内容可全选复制（' + esc(presetName || '') + '）</div>'
+        + '<div style="padding:16px 18px 2px;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">导出预设</div>'
+        + '<div style="padding:2px 18px 0;font-size:calc(12px * var(--app-font-scale, 1));color:#999;">长按下方内容可全选复制（' + esc(presetName || '') + '）</div>'
         + '<div style="flex:1;overflow-y:auto;padding:8px 18px 10px;">'
-        + '<textarea id="sb-export-copy-text" readonly style="width:100%;box-sizing:border-box;height:180px;resize:none;border:0.5px solid #d9d9de;border-radius:8px;padding:10px;font-size:12px;font-family:Menlo,monospace;color:#111;background:#f6f6f8;">' + esc(jsonText) + '</textarea>'
+        + '<textarea id="sb-export-copy-text" readonly style="width:100%;box-sizing:border-box;height:180px;resize:none;border:0.5px solid #d9d9de;border-radius:8px;padding:10px;font-size:calc(12px * var(--app-font-scale, 1));font-family:Menlo,monospace;color:#111;background:#f6f6f8;">' + esc(jsonText) + '</textarea>'
         + '</div>'
         + '<div style="display:flex;border-top:0.5px solid #d9d9de;">'
-        + '<button type="button" id="sb-export-copy-close" style="flex:1;padding:13px 0;background:#fff;border:none;border-right:0.5px solid #d9d9de;font-size:15px;color:#999;">关闭</button>'
-        + '<button type="button" id="sb-export-copy-btn" style="flex:1;padding:13px 0;background:#fff;border:none;font-size:15px;color:#111;font-weight:600;">复制</button>'
+        + '<button type="button" id="sb-export-copy-close" style="flex:1;padding:13px 0;background:#fff;border:none;border-right:0.5px solid #d9d9de;font-size:calc(15px * var(--app-font-scale, 1));color:#999;">关闭</button>'
+        + '<button type="button" id="sb-export-copy-btn" style="flex:1;padding:13px 0;background:#fff;border:none;font-size:calc(15px * var(--app-font-scale, 1));color:#111;font-weight:600;">复制</button>'
         + '</div>'
         + '</div>';
     document.body.appendChild(overlay);

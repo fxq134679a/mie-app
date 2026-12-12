@@ -48,11 +48,11 @@
     gap: 8px;
     flex-shrink: 0;
 }
-.fpm-title { font-size: 16px; font-weight: 700; color: #000; letter-spacing: 0.3px; }
+.fpm-title { font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 700; color: #000; letter-spacing: 0.3px; }
 .fpm-header-right { display: flex; gap: 8px; }
 .fpm-btn {
     border: none;
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
     padding: 8px 14px;
     border-radius: 14px;
@@ -69,7 +69,7 @@
 
 .fpm-tip {
     padding: 0 18px 8px;
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     color: rgba(0, 0, 0, 0.45);
     text-align: center;
     flex-shrink: 0;
@@ -210,7 +210,7 @@
 .fpm-item-icon svg { width: 23px; height: 23px; }
 
 .fpm-item-label {
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
     font-weight: 600;
     color: #1b1f27;
     text-align: center;
@@ -230,7 +230,7 @@
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.07);
     color: rgba(0, 0, 0, 0.6);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 700;
     line-height: 18px;
     text-align: center;
@@ -254,7 +254,7 @@
 .fpm-hidden-section:empty { display: none; }
 
 .fpm-hidden-title {
-    font-size: 11px;
+    font-size: calc(11px * var(--app-font-scale, 1));
     font-weight: 700;
     color: rgba(0, 0, 0, 0.42);
     letter-spacing: 0.5px;
@@ -279,7 +279,7 @@
 }
 .fpm-item.is-hidden .fpm-item-icon { width: 30px; height: 30px; border-radius: 10px; }
 .fpm-item.is-hidden .fpm-item-icon svg { width: 17px; height: 17px; }
-.fpm-item.is-hidden .fpm-item-label { font-size: 10.5px; }
+.fpm-item.is-hidden .fpm-item-label { font-size: calc(10.5px * var(--app-font-scale, 1)); }
 
 .fpm-item-restore {
     position: absolute;
@@ -290,7 +290,7 @@
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.07);
     color: rgba(0, 0, 0, 0.6);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     font-weight: 700;
     line-height: 17px;
     text-align: center;
@@ -306,5 +306,5 @@
     .fpm-item { border-radius: 17px; gap: 6px; padding: 10px 4px; }
     .fpm-item-icon { width: 38px; height: 38px; }
     .fpm-item-icon svg { width: 20px; height: 20px; }
-    .fpm-item-label { font-size: 11px; }
+    .fpm-item-label { font-size: calc(11px * var(--app-font-scale, 1)); }
 }

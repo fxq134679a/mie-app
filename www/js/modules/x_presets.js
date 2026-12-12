@@ -20,7 +20,7 @@
       .preset-management .xp-tool {
         height: 30px; min-width: 30px; padding: 0 8px; border-radius: 15px; cursor: pointer;
         display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-        background: rgba(255,255,255,.08); color: #e7e9ea; border: none; font-size: 13px;
+        background: rgba(255,255,255,.08); color: #e7e9ea; border: none; font-size: calc(13px * var(--app-font-scale, 1));
       }
       .preset-management .xp-tool.on { background: rgba(29,155,240,.18); color: #1d9bf0; }
       #x-presets-list .preset-item {
@@ -46,18 +46,18 @@
       #x-preset-mask.open { display: flex; }
       #x-preset-card {
         width: 100%; max-width: 320px; border-radius: 18px; padding: 18px;
-        background: #16181c; color: #e7e9ea; font-size: 15px;
+        background: #16181c; color: #e7e9ea; font-size: calc(15px * var(--app-font-scale, 1));
         box-shadow: 0 18px 48px rgba(0,0,0,.55);
       }
-      #x-preset-card h4 { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+      #x-preset-card h4 { margin: 0 0 12px; font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 700; }
       #x-preset-card input {
         width: 100%; box-sizing: border-box; border-radius: 10px; padding: 10px 12px;
-        background: #000; color: #e7e9ea; border: 1px solid #2f3336; font-size: 14.5px; outline: none;
+        background: #000; color: #e7e9ea; border: 1px solid #2f3336; font-size: calc(14.5px * var(--app-font-scale, 1)); outline: none;
       }
-      #x-preset-card p { margin: 0; color: #e7e9ea; font-size: 15px; }
+      #x-preset-card p { margin: 0; color: #e7e9ea; font-size: calc(15px * var(--app-font-scale, 1)); }
       #x-preset-card .xp-acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
       #x-preset-card button {
-        border: none; border-radius: 16px; padding: 8px 16px; font-size: 14px; cursor: pointer;
+        border: none; border-radius: 16px; padding: 8px 16px; font-size: calc(14px * var(--app-font-scale, 1)); cursor: pointer;
         background: rgba(255,255,255,.1); color: #e7e9ea;
       }
       #x-preset-card button.go { background: #1d9bf0; color: #fff; font-weight: 700; }

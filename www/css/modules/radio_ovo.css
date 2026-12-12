@@ -428,7 +428,7 @@
 #radio-screen .music-app .sp-player .sp-times {
   position: relative;
   margin-top: 1px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--app-font-scale, 1));
   color: rgba(255, 255, 255, .38);
   font-variant-numeric: tabular-nums;
 }
@@ -461,7 +461,7 @@
   transition: color .3s ease;
 }
 #radio-screen .music-app .sp-player .sp-song-title h1 {
-  font-size: 20px;
+  font-size: calc(20px * var(--app-font-scale, 1));
   font-weight: 400;
   letter-spacing: -.2px;
   margin-bottom: 6px;
@@ -472,7 +472,7 @@
   mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent);
 }
 #radio-screen .music-app .sp-player .sp-song-title p {
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   line-height: 20px;
   color: rgba(255, 255, 255, .5);
 }
@@ -486,7 +486,7 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, .12);
   color: rgba(255, 255, 255, .5);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
   line-height: 1;
   pointer-events: none;
   transition: opacity .3s ease;
@@ -605,7 +605,7 @@
   border-radius: 6px;
   background: rgba(110, 50, 50, .75);
   color: #f3b3ad;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--app-font-scale, 1));
   line-height: 12px;
   text-align: center;
   pointer-events: none;
@@ -625,7 +625,7 @@
   height: 37px;
   padding-bottom: 2px;
   line-height: 35px;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 700;
   color: #fff;
   white-space: nowrap;
@@ -642,7 +642,7 @@
   right: 45px;
   height: 35px;
   line-height: 35px;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -773,7 +773,7 @@
   border: 1.25px solid var(--icon-grey);
   border-radius: 11px;
   color: var(--icon-grey);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   line-height: 18px;
   text-align: center;
   pointer-events: none;
@@ -805,7 +805,7 @@
   border-radius: 8px;
   background: #f0504a;
   color: #fff;
-  font-size: 9px;
+  font-size: calc(9px * var(--app-font-scale, 1));
   line-height: 15px;
   white-space: nowrap;
   pointer-events: none;
@@ -897,7 +897,7 @@
   border-radius: 14px;
   background: rgba(255, 255, 255, .12);
   color: rgba(255, 255, 255, .55);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--app-font-scale, 1));
   line-height: 28px;
   white-space: nowrap;
   pointer-events: none;
@@ -959,7 +959,7 @@
   justify-content: center;
   align-items: flex-start;
   padding-top: 30px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
   line-height: 14px;
   color: #ededed;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.2 13.2A9.2 9.2 0 1 1 10.8 2.9'/%3E%3Cpath d='M9.5 14.2c.2-4.2 3-6.7 8-6.7M14.8 3.2l3.2 4.3-4.1 3.4'/%3E%3C/svg%3E") center 0 / 23px 23px no-repeat;
@@ -999,7 +999,7 @@
 }
 #radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-sheet-heading h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 24px;
   letter-spacing: 0;
@@ -1025,7 +1025,7 @@
   margin: 0;
   height: 24px;
   padding-left: 55px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--app-font-scale, 1));
   line-height: 24px;
   color: #f2f2f2;
   white-space: nowrap;
@@ -1047,7 +1047,7 @@
   padding: 0 8px 0 18px;
   border-radius: 9px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' stroke='white' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M6 2v8M2 6h8'/%3E%3C/svg%3E") 5px center / 9px 9px no-repeat, #e63b36;
-  font-size: 10px;
+  font-size: calc(10px * var(--app-font-scale, 1));
   line-height: 18px;
   color: #fff;
   text-shadow: none;
@@ -1086,7 +1086,7 @@
   position: absolute;
   left: 27px;
   top: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 24px;
   color: rgba(255, 255, 255, .92);
   white-space: nowrap;
@@ -1117,7 +1117,7 @@
   right: 0;
   top: 30px;
   text-align: center;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
   line-height: 14px;
   color: #ededed;
 }
@@ -1135,7 +1135,7 @@
   align-items: flex-start;
   padding-top: 30px;
   box-sizing: border-box;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
   line-height: 14px;
   color: #ededed;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.5 3v13M8 11.8l4.5 4.5 4.5-4.5'/%3E%3Cpath d='M4.3 13.5C3.6 20 7.5 24.5 13 24.5c3.6 0 6.2-1.7 7.5-4.2'/%3E%3Cpath d='M20.5 11.6c.8 1 1.3 2.2 1.5 3.4'/%3E%3Crect x='14.6' y='16.8' width='12.4' height='8.2' rx='4.1' fill='%23fff' stroke='%231c1c1e' stroke-width='1.2'/%3E%3Ctext x='20.8' y='23' font-size='6' font-weight='700' text-anchor='middle' fill='%231c1c1e' stroke='none' font-family='Arial'%3EVIP%3C/text%3E%3C/svg%3E") center 0 / 25px 25px no-repeat;
@@ -1155,7 +1155,7 @@
   justify-content: center;
   align-items: flex-start;
   padding-top: 30px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
   line-height: 14px;
   color: #ededed;
   background:
@@ -1190,7 +1190,7 @@
   padding-left: 55px;
   display: flex;
   align-items: center;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 400;
   color: #f2f2f2;
   white-space: nowrap;
@@ -1213,7 +1213,7 @@
   display: flex;
   align-items: flex-start;
   line-height: 49px;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   color: #f2f2f2;
   white-space: nowrap;
   background:
@@ -1240,7 +1240,7 @@
   display: none;
 }
 #radio-screen:has(#music-player:not([hidden])) .sp-sheet:has(.sp-sheet-heading~p~.sp-option) .sp-option:nth-of-type(n+3)::before {
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   color: #f2f2f2;
   white-space: nowrap;
 }
@@ -1265,7 +1265,7 @@
   padding: 0 8px 0 21px;
   border: 1px solid rgba(255, 255, 255, .2);
   border-radius: 10px;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-font-scale, 1));
   line-height: 18px;
   color: #e0e0e2;
   background: var(--mi-loop) 7px center / 10px 10px no-repeat;
@@ -1276,7 +1276,7 @@
   height: 16px;
   padding: 0 6px 0 19px;
   border-radius: 8px;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--app-font-scale, 1));
   font-weight: 700;
   line-height: 16px;
   color: #d0d0d3;
@@ -1294,7 +1294,7 @@
   box-sizing: border-box;
   padding-left: 55px;
   line-height: 49px;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   color: #f2f2f2;
   background: var(--mi-heart) 21px center / 18px 18px no-repeat;
   pointer-events: none;
@@ -1309,7 +1309,7 @@
   box-sizing: border-box;
   padding: 17px 0 0 55px;
   line-height: 49px;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   color: #f2f2f2;
   background:
     linear-gradient(rgba(255, 255, 255, .05), rgba(255, 255, 255, .05)) 24px 8.5px / calc(100% - 44px) 1px no-repeat,
@@ -1344,7 +1344,7 @@
   top: var(--hpt);
   height: 35px;
   line-height: 35px;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 500;
   color: var(--tab-dim);
   pointer-events: none;
@@ -1358,7 +1358,7 @@
   height: 37px;
   padding-bottom: 2px;
   line-height: 35px;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 400;
   color: var(--music-ink);
   background: linear-gradient(currentColor, currentColor) left bottom / 100% 2px no-repeat;
@@ -1377,7 +1377,7 @@
   top: var(--hpt);
   height: 35px;
   line-height: 35px;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 500;
   letter-spacing: 0;
   white-space: nowrap;
@@ -1417,7 +1417,7 @@
   border-radius: 6px;
   background: rgba(110, 50, 50, .75);
   color: #f3b3ad;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--app-font-scale, 1));
   line-height: 12px;
   text-align: center;
   pointer-events: none;
@@ -1497,7 +1497,7 @@
   display: flex;
   align-items: flex-end;
   padding: 0 10px 28px;
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 20px;
   color: #fff;
@@ -1516,7 +1516,7 @@
   right: 34px;
   bottom: 9px;
   padding: 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 14px;
   color: rgba(255, 255, 255, .58);
@@ -1542,7 +1542,7 @@
   height: 24px;
   margin: 24px 0 21px;
   padding: 0 16px;
-  font-size: 17px;
+  font-size: calc(17px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 24px;
   letter-spacing: 0;
@@ -1551,7 +1551,7 @@
 #radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(1) { font-size: 0; margin: 39px 0 5px; }
 #radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(1)::before {
   content: "推荐歌单";
-  font-size: 17px;
+  font-size: calc(17px * var(--app-font-scale, 1));
   font-weight: 400;
   color: var(--music-ink);
 }
@@ -1568,7 +1568,7 @@
 #radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2) { font-size: 0; margin: 30px 0 9px; }
 #radio-screen .music-app:has(.sp-nav button:first-child[aria-current="page"]) .sp-section-title:nth-of-type(2)::before {
   content: "近期云村热播";
-  font-size: 17px;
+  font-size: calc(17px * var(--app-font-scale, 1));
   font-weight: 500;
   color: var(--music-ink);
 }
@@ -1594,7 +1594,7 @@
   -webkit-line-clamp: 2;
   margin-top: 6px;
   white-space: normal;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 16px;
   color: var(--music-ink);
@@ -1649,7 +1649,7 @@
   grid-row: 1;
   align-self: end;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 22px;
   color: var(--music-ink);
@@ -1661,7 +1661,7 @@
   display: flex;
   align-items: center;
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 20px;
   color: var(--tab-dim);
   white-space: nowrap;
@@ -1676,7 +1676,7 @@
   padding: 0 4px;
   border: 1px solid #b8423a;
   border-radius: 3px;
-  font-size: 9px;
+  font-size: calc(9px * var(--app-font-scale, 1));
   line-height: 12px;
   color: #d9534a;
 }
@@ -1800,7 +1800,7 @@
 }
 #radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-searchbox input {
   color: var(--music-ink);
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   font-weight: 400;
 }
 #radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .sp-searchbox input::placeholder { color: var(--tab-dim); }
@@ -1845,7 +1845,7 @@
   border-radius: 4px;
   background: rgba(255, 255, 255, .92);
   color: #222;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--app-font-scale, 1));
   line-height: 14px;
   pointer-events: none;
 }
@@ -1865,7 +1865,7 @@
   border-radius: 12px;
   background: rgba(0, 0, 0, .38);
   color: #fff;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-font-scale, 1));
 }
 #radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]) .music-empty {
   display: none;
@@ -1987,7 +1987,7 @@
   height: 36px;
   margin: 7px 0 3px;
   padding-right: 120px;
-  font-size: 18px;
+  font-size: calc(18px * var(--app-font-scale, 1));
   font-weight: 600;
   line-height: 36px;
   color: var(--music-ink);
@@ -1998,7 +1998,7 @@
   position: absolute;
   top: 13px;
   right: 21px;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 24px;
   color: var(--music-ink);
 }
@@ -2009,7 +2009,7 @@
   justify-content: center;
   margin: 14px auto 6px;
   padding: 8px 18px;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   color: var(--tab-dim);
 }
 
@@ -2040,7 +2040,7 @@
 #radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track .sp-track-name strong {
   display: block;
   height: 20px;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 20px;
   color: var(--music-ink);
@@ -2054,7 +2054,7 @@
   margin-top: 1px;
   padding-left: 0;
   height: 17px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
   line-height: 17px;
   color: color-mix(in srgb, var(--music-ink) 62%, transparent);
   white-space: nowrap;
@@ -2083,7 +2083,7 @@
   border-radius: 2px;
   background: #f33;
   color: #fff;
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--app-font-scale, 1));
   line-height: 11px;
   text-align: center;
 }
@@ -2096,7 +2096,7 @@
   height: 11px;
   background: var(--tag-hq) 0 0 / 100% 100% no-repeat;
   color: #c9a15a;
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--app-font-scale, 1));
   line-height: 11px;
   text-align: center;
 }
@@ -2109,7 +2109,7 @@
   height: 11px;
   background: var(--tag-imm) 0 0 / 100% 100% no-repeat;
   color: #c9a15a;
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--app-font-scale, 1));
   line-height: 11px;
   text-align: center;
 }
@@ -2122,7 +2122,7 @@
   height: 11px;
   background: var(--tag-hq) 0 0 / 100% 100% no-repeat;
   color: #c9a15a;
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--app-font-scale, 1));
   line-height: 11px;
   text-align: center;
 }
@@ -2138,7 +2138,7 @@
   border-radius: 2px;
   background: rgba(255, 51, 51, .14);
   color: #ff4b4b;
-  font-size: 8px;
+  font-size: calc(8px * var(--app-font-scale, 1));
   line-height: 12.5px;
 }
 #radio-screen .music-app:has(.sp-nav button:nth-child(2)[aria-current="page"]):has(.sp-track) .sp-track:nth-child(2) .sp-track-name::after { content: "黑胶VIP热歌榜第4名›"; }
@@ -2169,7 +2169,7 @@
   border-radius: 2px;
   background: rgba(255, 51, 51, .14);
   color: #ff4b4b;
-  font-size: 8px;
+  font-size: calc(8px * var(--app-font-scale, 1));
   line-height: 12.5px;
 }
 
@@ -2353,7 +2353,7 @@
 #radio-screen .sp-nav button > * { display: none; }
 #radio-screen .sp-nav button::before,
 #radio-screen .sp-nav::after {
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 500;
   color: color-mix(in srgb, var(--music-ink) 50%, transparent);
 }
@@ -2464,14 +2464,14 @@
 #radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song strong {
   display: inline;
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 400;
   color: var(--music-ink);
 }
 #radio-screen:not(:has(#music-player:not([hidden]))) .sp-mini-song small {
   display: inline;
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 400;
   color: var(--tab-dim);
 }
@@ -2589,7 +2589,7 @@
   position: absolute;
   left: -147px;
   top: 65px;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-font-scale, 1));
   line-height: 16px;
   white-space: nowrap;
   color: rgba(255, 255, 255, .45);
@@ -2616,7 +2616,7 @@
   position: absolute;
   left: 16px;
   top: 29.7px;
-  font-size: 15.5px;
+  font-size: calc(15.5px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 24px;
   white-space: nowrap;
@@ -2627,7 +2627,7 @@
   position: absolute;
   left: 120.3px;
   top: 29.7px;
-  font-size: 15.5px;
+  font-size: calc(15.5px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 24px;
   white-space: nowrap;
@@ -2707,7 +2707,7 @@
   width: auto;
   height: auto;
   margin: 0;
-  font-size: 8px;
+  font-size: calc(8px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 10px;
   color: rgba(255, 255, 255, .92);
@@ -2770,7 +2770,7 @@
   flex: 0 1 auto;
   min-width: 0;
   height: auto;
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 20px;
   color: rgba(255, 255, 255, .95);
@@ -2790,7 +2790,7 @@
   height: auto;
   margin: 0 0 0 6px;
   padding: 0;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 20px;
   color: rgba(255, 255, 255, .5);
@@ -2979,7 +2979,7 @@
 #radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-header h1::before {
   content: var(--user-name);
   display: block;
-  font-size: 21px;
+  font-size: calc(21px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 30px;
   white-space: nowrap;
@@ -2993,7 +2993,7 @@
   height: 16.4px;
   margin-left: 6px;
   padding: 0 5px 0 19.5px;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--app-font-scale, 1));
   font-weight: 700;
   line-height: 16.4px;
   white-space: nowrap;
@@ -3030,7 +3030,7 @@
   background: none;
   -webkit-mask: none;
   mask: none;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 23px;
   text-align: center;
   white-space: nowrap;
@@ -3057,7 +3057,7 @@
   transform: translateX(-50%);
   padding-left: 12px;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-font-scale, 1));
   line-height: 20px;
   color: rgba(255, 255, 255, .62);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 11'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.62' stroke-width='1' stroke-linejoin='round'%3E%3Cpath d='M5 .8l4 1.4v3.5c0 2.1-1.6 3.7-4 4.5-2.4-.8-4-2.4-4-4.5V2.2z'/%3E%3Ccircle cx='5' cy='5.2' r='1.5'/%3E%3C/g%3E%3C/svg%3E") 0 center / 9px 10px no-repeat;
@@ -3073,7 +3073,7 @@
   width: 360px;
   text-align: center;
   white-space: pre;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   letter-spacing: .3px;
   line-height: 20px;
   color: rgba(255, 255, 255, .88);
@@ -3088,7 +3088,7 @@
   top: calc(var(--hp) + 325.8px);
   white-space: pre;
   letter-spacing: .22px;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 20px;
   color: rgba(255, 255, 255, .92);
 }
@@ -3102,7 +3102,7 @@
   top: calc(var(--hp) + 391.3px);
   white-space: pre;
   letter-spacing: .12px;
-  font-size: 17px;
+  font-size: calc(17px * var(--app-font-scale, 1));
   line-height: 24px;
   color: transparent;
   -webkit-text-fill-color: transparent;
@@ -3120,7 +3120,7 @@
   left: 32.3px;
   top: calc(var(--hp) + 438.3px);
   white-space: pre;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   line-height: 20px;
   color: transparent;
   -webkit-text-fill-color: transparent;
@@ -3141,7 +3141,7 @@
   width: 360px;
   height: 35px;
   text-align: center;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 35px;
   color: #fff;
   opacity: .72;
@@ -3229,14 +3229,14 @@
   border-radius: 4px;
 }
 #radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row strong {
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 22px;
   color: var(--my-ink);
 }
 #radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row small {
   margin-top: 3.7px;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 16px;
   color: var(--my-dim);
 }
@@ -3264,7 +3264,7 @@
 }
 #radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row:has(> .sp-liked-art):not(:has(> .music-local-art)):not(:has(> .music-recent-art)) strong::before {
   content: var(--my-liked-name);
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   line-height: 22px;
 }
 /* 最近播放 -> 听歌排行 (本地音乐 保持原名) */
@@ -3273,7 +3273,7 @@
 }
 #radio-screen .music-app:has(.sp-nav button:nth-child(3)[aria-current="page"]):has(.sp-header):not(:has(.sp-playlist-top)) .sp-library-row:has(> .music-recent-art) strong::before {
   content: var(--my-recent-name);
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   line-height: 22px;
 }
 
@@ -3404,7 +3404,7 @@
   top: calc(var(--hq) + 84px);
   height: 28px;
   margin: 0;
-  font-size: 20px;
+  font-size: calc(20px * var(--app-font-scale, 1));
   font-weight: 400;
   letter-spacing: 0;
   line-height: 28px;
@@ -3416,7 +3416,7 @@
   position: absolute;
   left: 19.3px;
   top: 28px;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 20px;
   white-space: nowrap;
@@ -3491,7 +3491,7 @@
   position: absolute;
   left: 51px;
   top: .3px;
-  font-size: 15px;
+  font-size: calc(15px * var(--app-font-scale, 1));
   line-height: 20px;
   white-space: nowrap;
   color: var(--music-ink);
@@ -3503,7 +3503,7 @@
   left: 70.3px;
   top: calc(var(--hq) + 282.3px);
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 20px;
   white-space: nowrap;
   color: var(--music-muted);
@@ -3515,7 +3515,7 @@
   right: 20px;
   top: -150px;
   padding-left: 9px;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   line-height: 20px;
   white-space: nowrap;
   color: rgba(255, 255, 255, .88);
@@ -3528,7 +3528,7 @@
   left: calc(20px + var(--pl-cover, 90px) + 14.7px);
   top: -124px;
   padding-right: 16px;
-  font-size: 11px;
+  font-size: calc(11px * var(--app-font-scale, 1));
   line-height: 20px;
   white-space: nowrap;
   color: rgba(255, 255, 255, .55);
@@ -3641,7 +3641,7 @@
 #radio-screen .music-app:has(.sp-playlist-top) .sp-track .sp-track-name strong {
   display: block;
   height: 20px;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--app-font-scale, 1));
   font-weight: 400;
   line-height: 20px;
   color: var(--music-ink);
@@ -3658,7 +3658,7 @@
   height: 17px;
   margin: 0;
   padding-left: 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--app-font-scale, 1));
   line-height: 17px;
   color: color-mix(in srgb, var(--music-ink) 62%, transparent);
   white-space: nowrap;
@@ -3700,7 +3700,7 @@
   height: 11px;
   background: var(--tag-vip-out) 0 0 / 100% 100% no-repeat;
   color: #d6453d;
-  font-size: 8px;
+  font-size: calc(8px * var(--app-font-scale, 1));
   line-height: 11px;
   text-align: center;
 }
@@ -3713,7 +3713,7 @@
   height: 11px;
   background: var(--tag-hq) 0 0 / 100% 100% no-repeat;
   color: #c9a15a;
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--app-font-scale, 1));
   line-height: 11px;
   text-align: center;
 }
@@ -3726,7 +3726,7 @@
   height: 11px;
   background: var(--tag-imm) 0 0 / 100% 100% no-repeat;
   color: #c9a15a;
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--app-font-scale, 1));
   line-height: 11px;
   text-align: center;
 }
@@ -3739,7 +3739,7 @@
   height: 11px;
   background: var(--tag-hq) 0 0 / 100% 100% no-repeat;
   color: #c9a15a;
-  font-size: 7.5px;
+  font-size: calc(7.5px * var(--app-font-scale, 1));
   line-height: 11px;
   text-align: center;
 }
@@ -3827,7 +3827,7 @@
 .music-floating-player button:nth-child(1) span {
   max-width: none;
   margin-left: 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   font-weight: 400;
   color: var(--fp-ink);
   text-overflow: clip;

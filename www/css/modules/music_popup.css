@@ -172,7 +172,7 @@
 
 .mpp-title {
     margin: 0;
-    font-size: 20px;
+    font-size: calc(20px * var(--app-font-scale, 1));
     line-height: 1.4;
     font-weight: 700;
     color: #09090b;
@@ -183,7 +183,7 @@
 
 .mpp-artist {
     margin: 0;
-    font-size: 16px;
+    font-size: calc(16px * var(--app-font-scale, 1));
     line-height: 1.5;
     color: #52525b;
     overflow: hidden;
@@ -206,7 +206,7 @@
 
 .mpp-time {
     display: none;
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale, 1));
     color: #52525b;
     flex: none;
 }
@@ -325,7 +325,7 @@
 
 .rv-popup-toggle-text b {
     display: block;
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale, 1));
     color: #18181b;
 }
 
@@ -333,7 +333,7 @@
     display: block;
     margin-top: 3px;
     font-style: normal;
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #9a9aa2;
     line-height: 1.5;
 }
@@ -382,7 +382,7 @@
 }
 
 .rv-popup-size-label {
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
     color: #3f3f46;
     flex: none;
 }
@@ -422,7 +422,7 @@
 }
 
 .rv-popup-size-val {
-    font-size: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
     color: #6b7280;
     width: 42px;
     text-align: right;
