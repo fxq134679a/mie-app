@@ -338,7 +338,8 @@
     var PRESET_KEY = 'mie_menu_bg_presets';       // [{id,name,kind}]
     var PRESET_MEDIA = 'mie_menu_bg_preset_';     // IndexedDB 里每条预设一个 Blob
     var PRESET_CUR = 'mie_menu_bg_preset_cur';    // 当前正在用的预设 id
-    var pendingPresetFile = null;
+    var presetUploadQueue = [];                   // 待上传：[{file,name,kind,objUrl}]
+    var presetUploadSaving = false;
 
     var ICON_VIDEO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2.2"/><path d="M15.5 11l5-3v8l-5-3z"/></svg>';
 
@@ -424,48 +425,207 @@
         });
     }
 
-    function showNaming(file) {
-        var naming = document.getElementById('mmb-preset-naming');
-        var input = document.getElementById('mmb-preset-name-input');
-        if (input) input.value = (file && file.name ? String(file.name) : '我的背景').replace(/\.[^.]+$/, '');
-        if (naming) naming.hidden = false;
-        if (input) {
-            try { input.focus(); } catch (e) { /* ignore */ }
+    /* ---------- 上传预设弹窗：一次可选多个文件，逐个改名后批量保存 ---------- */
+    function presetFileKind(file) {
+        var t = String(file && file.type || '').toLowerCase();
+        if (t.indexOf('video/') === 0) return 'video';
+        if (t.indexOf('image/') === 0) return 'image';
+        var n = String(file && file.name || '');
+        if (/\.(mp4|webm|mov|m4v|ogv|mkv)$/i.test(n)) return 'video';
+        if (/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(n)) return 'image';
+        return '';
+    }
+
+    function presetNameFromFile(file) {
+        var base = String(file && file.name || '').replace(/\.[^.]+$/, '').trim();
+        return base || '我的背景';
+    }
+
+    function presetSizeText(bytes) {
+        var n = Number(bytes) || 0;
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        return (n / 1024 / 1024).toFixed(1) + ' MB';
+    }
+
+    function releaseUploadUrls() {
+        presetUploadQueue.forEach(function (item) {
+            if (item && item.objUrl) { try { URL.revokeObjectURL(item.objUrl); } catch (e) { /* ignore */ } }
+        });
+    }
+
+    function openPresetUpload(fileList) {
+        var modal = document.getElementById('mmb-preset-upload');
+        var list = document.getElementById('mmb-up-list');
+        if (!modal || !list) return;
+
+        releaseUploadUrls();
+        presetUploadQueue = [];
+        var skipped = 0;
+        Array.prototype.forEach.call(fileList || [], function (file) {
+            if (!file) return;
+            var kind = presetFileKind(file);
+            if (!kind || file.size > VIDEO_MAX) { skipped += 1; return; }
+            presetUploadQueue.push({ file: file, name: presetNameFromFile(file), kind: kind, objUrl: '' });
+        });
+
+        if (!presetUploadQueue.length) {
+            toast(skipped ? '这些文件超过 80MB 或格式不支持' : '没有选到文件');
+            return;
+        }
+
+        modal.classList.add('open');
+        modal.setAttribute('aria-hidden', 'false');
+        var panel = modal.querySelector('.mmb-up__panel');
+        if (panel) panel.classList.toggle('night', readTheme() === 'night');
+
+        renderPresetUpload(skipped);
+        setTimeout(function () {
+            var first = list.querySelector('.mmb-up__input');
+            if (first) { try { first.focus(); first.select(); } catch (e) { /* ignore */ } }
+        }, 80);
+    }
+
+    function closePresetUpload() {
+        var modal = document.getElementById('mmb-preset-upload');
+        if (modal) {
+            modal.classList.remove('open');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+        releaseUploadUrls();
+        presetUploadQueue = [];
+        presetUploadSaving = false;
+        var btn = document.getElementById('mmb-up-save');
+        if (btn) { btn.disabled = false; btn.textContent = '保存'; }
+    }
+
+    function renderPresetUpload(skipped) {
+        var list = document.getElementById('mmb-up-list');
+        var sub = document.getElementById('mmb-up-sub');
+        var errEl = document.getElementById('mmb-up-err');
+        var saveBtn = document.getElementById('mmb-up-save');
+        if (!list) return;
+        list.innerHTML = '';
+
+        presetUploadQueue.forEach(function (item, index) {
+            var row = document.createElement('div');
+            row.className = 'mmb-up__row';
+
+            var thumb = document.createElement('span');
+            thumb.className = 'mmb-up__thumb' + (item.kind === 'video' ? ' is-video' : '');
+            if (item.kind === 'video') {
+                thumb.innerHTML = ICON_VIDEO;
+            } else {
+                if (!item.objUrl) item.objUrl = URL.createObjectURL(item.file);
+                thumb.style.backgroundImage = 'url("' + item.objUrl + '")';
+            }
+            row.appendChild(thumb);
+
+            var col = document.createElement('div');
+            col.className = 'mmb-up__col';
+
+            var input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'mmb-up__input';
+            input.value = item.name;
+            input.maxLength = 24;
+            input.placeholder = '给这个预设起个名字';
+            input.addEventListener('input', function () {
+                item.name = input.value;
+                input.classList.remove('is-invalid');
+            });
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); savePresetUpload(); }
+            });
+            col.appendChild(input);
+
+            var meta = document.createElement('span');
+            meta.className = 'mmb-up__meta';
+            meta.textContent = (item.file.name || '文件') + ' · ' + presetSizeText(item.file.size);
+            col.appendChild(meta);
+
+            row.appendChild(col);
+
+            var del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'mmb-up__del';
+            del.setAttribute('aria-label', '移除这个文件');
+            del.innerHTML = '&times;';
+            del.addEventListener('click', function () {
+                if (item.objUrl) { try { URL.revokeObjectURL(item.objUrl); } catch (e) { /* ignore */ } }
+                presetUploadQueue.splice(index, 1);
+                if (!presetUploadQueue.length) { closePresetUpload(); return; }
+                renderPresetUpload(0);
+            });
+            row.appendChild(del);
+
+            list.appendChild(row);
+        });
+
+        if (sub) sub.textContent = '共 ' + presetUploadQueue.length + ' 个文件 · 可逐个改名';
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = presetUploadQueue.length > 1 ? ('保存 ' + presetUploadQueue.length + ' 个') : '保存';
+        }
+        if (errEl) {
+            errEl.textContent = skipped ? ('已跳过 ' + skipped + ' 个超过 80MB 或格式不支持的文件') : '';
         }
     }
 
-    function hideNaming() {
-        var naming = document.getElementById('mmb-preset-naming');
-        if (naming) naming.hidden = true;
-        pendingPresetFile = null;
-    }
-
-    async function confirmPresetName() {
-        var file = pendingPresetFile;
-        if (!file) { hideNaming(); return; }
-        var input = document.getElementById('mmb-preset-name-input');
-        var name = (input && input.value || '').trim();
-        if (!name) { toast('给这个背景起个名字'); return; }
+    async function savePresetUpload() {
+        if (presetUploadSaving || !presetUploadQueue.length) return;
         if (!window.FrameMediaStore) { toast('当前环境不支持预设存储'); return; }
 
-        var kind = (file.type || '').indexOf('video') === 0 ? 'video' : 'image';
-        var id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-        try {
-            await FrameMediaStore.put(PRESET_MEDIA + id, file);
-        } catch (e) {
-            console.warn('[menu_bg] 预设素材保存失败', e);
-            toast('保存失败，可能是存储空间不足');
+        var errEl = document.getElementById('mmb-up-err');
+        var emptyCount = 0;
+        presetUploadQueue.forEach(function (item) {
+            var v = String(item.name || '').trim();
+            item.name = v;
+            var input = null;
+            if (!v) emptyCount += 1;
+        });
+        if (emptyCount) {
+            if (errEl) errEl.textContent = '还有 ' + emptyCount + ' 个预设没起名字';
+            var rows = document.querySelectorAll('#mmb-up-list .mmb-up__input');
+            for (var k = 0; k < rows.length; k++) {
+                if (!rows[k].value.trim()) rows[k].classList.add('is-invalid');
+            }
             return;
         }
+
+        presetUploadSaving = true;
+        var saveBtn = document.getElementById('mmb-up-save');
+        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '保存中…'; }
+
+        var tasks = presetUploadQueue.slice();
         var list = readPresets();
-        list.push({ id: id, name: name, kind: kind });
-        if (!writePresets(list)) {
-            try { FrameMediaStore.remove(PRESET_MEDIA + id); } catch (e) { /* ignore */ }
-            return;
+        var okCount = 0;
+        var failCount = 0;
+
+        for (var i = 0; i < tasks.length; i++) {
+            var task = tasks[i];
+            var id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + i;
+            try {
+                await FrameMediaStore.put(PRESET_MEDIA + id, task.file);
+                list.push({ id: id, name: task.name, kind: task.kind });
+                okCount += 1;
+            } catch (e) {
+                console.warn('[menu_bg] 预设素材保存失败', e);
+                failCount += 1;
+            }
         }
-        hideNaming();
+
+        var wrote = okCount > 0 ? writePresets(list) : false;
+        var firstName = tasks[0] ? tasks[0].name : '';
+        presetUploadSaving = false;
+        closePresetUpload();
         renderPresets();
-        toast('已保存预设「' + name + '」');
+
+        if (okCount && wrote) {
+            toast(okCount > 1 ? ('已保存 ' + okCount + ' 个预设') : ('已保存预设「' + firstName + '」'));
+        } else if (failCount || !wrote) {
+            toast('保存失败，可能是存储空间不足');
+        }
     }
 
     // 选中预设 = 直接把它当成 Menu 背景
@@ -577,27 +737,27 @@
     function bindPresets() {
         var file = document.getElementById('mmb-preset-file');
         if (file) file.addEventListener('change', function (e) {
-            var f = e.target.files && e.target.files[0];
+            var files = e.target.files ? Array.prototype.slice.call(e.target.files) : [];
             e.target.value = '';
-            if (!f) return;
-            if (f.size > VIDEO_MAX) { toast('文件超过 80MB，请换小一点的'); return; }
-            if (!f.type || (f.type.indexOf('video') !== 0 && f.type.indexOf('image') !== 0)) {
-                toast('只能上传视频或图片');
-                return;
-            }
-            pendingPresetFile = f;
-            showNaming(f);
+            if (!files.length) return;
+            openPresetUpload(files);
         });
 
-        var ok = document.getElementById('mmb-preset-name-ok');
-        if (ok) ok.addEventListener('click', confirmPresetName);
+        var cancel = document.getElementById('mmb-up-cancel');
+        if (cancel) cancel.addEventListener('click', closePresetUpload);
 
-        var cancel = document.getElementById('mmb-preset-name-cancel');
-        if (cancel) cancel.addEventListener('click', hideNaming);
+        var okBtn = document.getElementById('mmb-up-save');
+        if (okBtn) okBtn.addEventListener('click', savePresetUpload);
 
-        var nameInput = document.getElementById('mmb-preset-name-input');
-        if (nameInput) nameInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') { e.preventDefault(); confirmPresetName(); }
+        var upModal = document.getElementById('mmb-preset-upload');
+        if (upModal) upModal.addEventListener('click', function (e) {
+            if (e.target === upModal) closePresetUpload();
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            var m = document.getElementById('mmb-preset-upload');
+            if (m && m.classList.contains('open')) closePresetUpload();
         });
 
         var manageBtn = document.getElementById('mmb-preset-manage-btn');

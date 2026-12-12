@@ -148,6 +148,7 @@
     <link rel="stylesheet" href="css/chat.css?v=20261212pf1">
     <link rel="stylesheet" href="css/settings.css?v=20261212bg3">
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
+    <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
     <link rel="stylesheet" href="css/a_mode.css?v=20261211tm1">
     <link rel="stylesheet" href="css/c_mode.css?v=20261211fs1"> <!-- C 模式：purr 微信风聊天页 -->
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
@@ -219,7 +220,7 @@
     <link rel="stylesheet" href="css/modules/keepsake.css?v=20261211ks1">
     <link rel="stylesheet" href="css/modules/lg_pop.css?v=20261211fs1">
 <link rel="stylesheet" href="css/modules/chat_quick_menu.css?v=20261212qm3">
-<link rel="stylesheet" href="css/modules/pet_stage.css?v=20261212pg4">
+<link rel="stylesheet" href="css/modules/pet_stage.css?v=20261212pg5">
     <link rel="stylesheet" href="css/modules/night_settings.css?v=20261212nt1">
     <link rel="stylesheet" href="css/modules/char_settings_bg.css?v=20261212csb1">
     
@@ -2881,12 +2882,7 @@
                 <button type="button" class="mmb-preset-manage" id="mmb-preset-manage-btn">管理</button>
             </div>
             <div class="mmb-preset-row" id="mmb-preset-row"></div>
-            <div class="mmb-preset-naming" id="mmb-preset-naming" hidden>
-                <input type="text" id="mmb-preset-name-input" class="mmb-preset-name-input" placeholder="给这个背景起个名字" maxlength="24">
-                <button type="button" class="mmb-preset-nameok" id="mmb-preset-name-ok">保存</button>
-                <button type="button" class="mmb-preset-namecancel" id="mmb-preset-name-cancel">取消</button>
-            </div>
-            <input type="file" id="mmb-preset-file" accept="video/*,image/*" style="display: none;">
+            <input type="file" id="mmb-preset-file" accept="video/*,image/*" multiple style="display: none;">
                 </div>
             </details>
 
@@ -3004,6 +3000,22 @@
         <div class="mmb-busy" id="mmb-busy">
             <div class="mmb-spin"></div>
             <p id="mmb-busy-text">正在保存…</p>
+        </div>
+    </div>
+
+    <!-- Menu 背景预设 · 上传（支持一次选多个，弹窗里批量改名） -->
+    <div class="mmb-up" id="mmb-preset-upload" aria-hidden="true">
+        <div class="mmb-up__panel" role="dialog" aria-modal="true" aria-labelledby="mmb-up-title">
+            <div class="mmb-up__head">
+                <div class="mmb-up__title" id="mmb-up-title">上传预设</div>
+                <div class="mmb-up__sub" id="mmb-up-sub">共 0 个文件</div>
+            </div>
+            <div class="mmb-up__list" id="mmb-up-list"></div>
+            <div class="mmb-up__err" id="mmb-up-err"></div>
+            <div class="mmb-up__acts">
+                <button type="button" class="mmb-up__btn" id="mmb-up-cancel">取消</button>
+                <button type="button" class="mmb-up__btn primary" id="mmb-up-save">保存</button>
+            </div>
         </div>
     </div>
 
@@ -6154,7 +6166,7 @@ export default {
 <script src="js/modules/more_menu.js?v=20261211fs1"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261211ks1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261211fs1"></script> <!-- Friends 联系人页背景设置 -->
-<script src="js/modules/menu_bg.js?v=20261212csb1"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
+<script src="js/modules/menu_bg.js?v=20261212pu1"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
 <script src="js/modules/char_settings_bg.js?v=20261212csb1"></script> <!-- 角色设置页夜间背景预设（复用 Menu 预设） -->
 <script src="js/modules/char_profile.js?v=20261211fs1"></script> <!-- 角色档案自动生成 -->
 <script src="js/modules/search.js?v=20261211fs1"></script> <!-- 聊天记录搜索模块 -->
@@ -6195,7 +6207,7 @@ export default {
 <script src="js/modules/couple_widget.js?v=20261211fs1"></script> <!-- 桌面小组件 · 数据快照 -->
 <script src="js/modules/chat_toy.js?v=20261211fs1"></script> <!-- 玩具 · 功能集里的全屏老虎机 -->
 <script src="js/modules/chat_pet.js?v=20261212pt6"></script> <!-- 摸 · 功能集入口 -->
-<script src="js/modules/pet_stage.js?v=20261212pg4"></script> <!-- 摸 · 全屏舞台页 -->
+<script src="js/modules/pet_stage.js?v=20261212pg5"></script> <!-- 摸 · 全屏舞台页 -->
 <script src="js/modules/pov_snap.js?v=20261211fs1"></script> <!-- TA视角截图 · 把对话打印成一张照片 -->
 <script src="js/lib/mie_emotion_blackbox.js?v=20261211fs1"></script> <!-- 情绪黑箱纯函数库（上游 emotion-blackbox，MIT） -->
 <script src="js/modules/chat_blackbox.js?v=20261211fs1"></script> <!-- 情绪黑箱 · 角色自己攒着的不满，按真实时间消退 -->
@@ -6356,6 +6368,7 @@ export default {
   <script src="js/native-bridge.js"></script>
 </body>
 </html>
+
 
 
 

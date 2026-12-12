@@ -1,0 +1,262 @@
+/* ============================================================
+   menu_preset_upload.css — Menu 页「预设背景 · 上传」弹窗
+   支持一次选多个文件，在弹窗里逐个改名后批量保存
+   ============================================================ */
+
+.mmb-up {
+    position: fixed;
+    inset: 0;
+    z-index: 640;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    background: rgba(16, 16, 20, 0.28);
+    -webkit-backdrop-filter: blur(12px) saturate(120%);
+    backdrop-filter: blur(12px) saturate(120%);
+}
+
+.mmb-up.open { display: flex; }
+
+.mmb-up__panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 360px;
+    max-height: 78vh;
+    padding: 20px 15px 14px;
+    border-radius: 26px;
+    border: 1px solid rgba(255, 255, 255, 0.82);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.82) 100%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    box-shadow:
+        0 0 0 1px rgba(0, 0, 0, 0.04),
+        0 22px 55px rgba(0, 0, 0, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    color: #000;
+    animation: mmbUpIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes mmbUpIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.mmb-up__head {
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.mmb-up__title {
+    font-size: calc(17px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #000;
+}
+
+.mmb-up__sub {
+    margin-top: 4px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, 0.45);
+}
+
+.mmb-up__list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.mmb-up__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.04);
+    border: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+.mmb-up__thumb {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #fff;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    color: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+}
+
+.mmb-up__thumb.is-video {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.mmb-up__col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.mmb-up__input {
+    width: 100%;
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.10);
+    background: rgba(255, 255, 255, 0.96);
+    color: #000;
+    font-family: var(--font-family);
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mmb-up__input::placeholder {
+    color: rgba(0, 0, 0, 0.32);
+    font-weight: 500;
+}
+
+.mmb-up__input:focus {
+    border-color: rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
+}
+
+.mmb-up__input.is-invalid {
+    border-color: #d92d20;
+    box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.10);
+}
+
+.mmb-up__meta {
+    padding-left: 2px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, 0.42);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mmb-up__del {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.07);
+    color: rgba(0, 0, 0, 0.55);
+    font-size: calc(17px * var(--app-font-scale, 1));
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mmb-up__del:active { background: rgba(0, 0, 0, 0.14); }
+
+.mmb-up__err {
+    min-height: 16px;
+    margin-top: 8px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.4;
+    color: #b42318;
+    text-align: center;
+}
+
+.mmb-up__acts {
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.mmb-up__btn {
+    flex: 1;
+    height: 44px;
+    border-radius: 16px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: rgba(255, 255, 255, 0.92);
+    color: #000;
+    font-family: var(--font-family);
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease, background 0.18s ease;
+}
+
+.mmb-up__btn.primary {
+    background: #000;
+    color: #fff;
+    border-color: #000;
+    font-weight: 700;
+}
+
+.mmb-up__btn:active { transform: scale(0.975); }
+.mmb-up__btn.primary:active { background: #1c1c1e; }
+.mmb-up__btn:disabled { opacity: 0.5; }
+
+/* ---------- 夜间外观（Menu 页切夜间后打开上传弹窗） ---------- */
+.mmb-up__panel.night {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: linear-gradient(180deg, rgba(40, 40, 45, 0.96) 0%, rgba(24, 24, 28, 0.94) 100%);
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.05),
+        0 22px 55px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    color: #fff;
+}
+
+.mmb-up__panel.night .mmb-up__title { color: #fff; }
+.mmb-up__panel.night .mmb-up__sub { color: rgba(255, 255, 255, 0.5); }
+
+.mmb-up__panel.night .mmb-up__row {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+
+.mmb-up__panel.night .mmb-up__thumb {
+    background-color: rgba(255, 255, 255, 0.10);
+    color: rgba(255, 255, 255, 0.7);
+    box-shadow: none;
+}
+
+.mmb-up__panel.night .mmb-up__input {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.mmb-up__panel.night .mmb-up__input::placeholder { color: rgba(255, 255, 255, 0.35); }
+.mmb-up__panel.night .mmb-up__input:focus { border-color: rgba(255, 255, 255, 0.5); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08); }
+.mmb-up__panel.night .mmb-up__meta { color: rgba(255, 255, 255, 0.45); }
+
+.mmb-up__panel.night .mmb-up__del {
+    background: rgba(255, 255, 255, 0.10);
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.mmb-up__panel.night .mmb-up__btn {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.mmb-up__panel.night .mmb-up__btn.primary {
+    background: #fff;
+    color: #000;
+    border-color: #fff;
+}

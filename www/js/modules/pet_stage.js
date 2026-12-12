@@ -24,6 +24,11 @@
     let gestOv, gestList, gestPad, gestCanvas, gestNameRow, gestNameInput, gestSaveBtn;
     let toolOv, toolListEl, toolCreateRow, toolNameEl, toolPreview, toolFile;
     let railEl, railList, toolLayer;
+    let dotEditId = null;
+    let dotEditPop = null;
+    let pdbPress = null;
+    let lastPdbLongPressAt = 0;
+    let dotOkBtn = null;
     let toolDrag = null;
     let toolPos = { x: 0, y: 0 };
     let pendingToolImg = '';
@@ -161,6 +166,9 @@
             <div class="pdb-scroll">
                 <button type="button" class="pdb-add" id="pdb-add" aria-label="新建圆点">${ICONS.plus}</button>
                 <div class="pdb-list" id="pdb-list"></div>
+            </div>
+            <div class="pdb-edit-pop" id="pdb-edit-pop">
+                <button type="button" class="pdb-edit-btn" id="pdb-edit-btn">编辑</button>
             </div>
         </div>
 
@@ -543,7 +551,6 @@
             '<div class="pet-dot" data-did="' + d.id + '" style="--c:' + d.color + ';--halo:' + hexRgba(d.color, 0.2) + ';--halo-line:' + hexRgba(d.color, 0.34) + ';--hs:' + halo.toFixed(1) + 'px;--ds:' + d.size + 'px;transform:translate(' + (d.x || 0) + 'px,' + (d.y || 0) + 'px)">' +
             '<span class="pd-halo"></span>' +
             '<span class="pd-core"></span>' +
-            '<span class="pd-name">' + esc(d.name) + '</span>' +
             '<button type="button" class="pd-del" data-dot-del="1">删除</button>' +
             '</div>';
     }
@@ -569,6 +576,8 @@
         if (!dotBar) return;
         dotBar.classList.remove('on');
         dotBtn.classList.remove('is-on');
+        closeDotEditPop();
+        clearPdbPress();
         if (dotLayer) dotLayer.innerHTML = '';
     }
 
@@ -814,42 +823,73 @@
         return Math.max(100, Math.min(5000, v));
     }
 
+    /* 预览 = 照片上固定 200px 视野的缩略：圆点直径 : 范围直径 = 100 : 范围%
+       固定视野才能做到所见即所得——调大圆点时预览里的点就真的变大，
+       范围超出视野时就像照片上一样被框边裁掉 */
+    const DOT_VIEW = 200;
     function syncDotPreview() {
         if (!prevCore) return;
         const s = Number(dotSizeEl.value) || 18;
         const r = readRange();
-        const haloRaw = s * r / 100;
-        const k = Math.min(0.52, 148 / haloRaw);
-        const core = Math.max(6, s * k);
-        const halo = Math.min(haloRaw * k, 148);
-        prevCore.style.width = prevCore.style.height = core + 'px';
+        const box = prevCore.parentElement;
+        const cap = box
+            ? Math.max(60, Math.min(box.clientWidth || 220, box.clientHeight || 178) - 24)
+            : 154;
+        const k = cap / DOT_VIEW;
+        const core = Math.max(2, s * k);
+        const halo = s * r / 100 * k;
+        prevCore.style.width = prevCore.style.height = core.toFixed(2) + 'px';
         prevCore.style.background = dotColor;
-        prevHalo.style.width = prevHalo.style.height = halo + 'px';
+        prevHalo.style.width = prevHalo.style.height = halo.toFixed(2) + 'px';
         prevHalo.style.background = hexRgba(dotColor, 0.2);
         prevHalo.style.borderColor = hexRgba(dotColor, 0.34);
         [...dotSwatches.querySelectorAll('.pdot-sw')].forEach(b => b.classList.toggle('is-on', b.dataset.color === dotColor));
     }
 
-    function openDotDialog() {
-        dotColor = '#101014';
-        dotSizeEl.value = '18';
-        dotRangeEl.value = '260';
-        dotNameEl.value = '';
-        dotNameEl.placeholder = '圆点 ' + (S.dots.length + 1);
+    /* 不带 id = 新建；带 id = 编辑这个圆点（名字 / 大小 / 范围 / 颜色） */
+    function openDotDialog(id) {
+        const d = id ? dotById(id) : null;
+        dotEditId = d ? d.id : null;
+        dotColor = d ? d.color : '#101014';
+        dotSizeEl.value = String(d ? d.size : 18);
+        dotRangeEl.value = String(d ? d.range : 260);
+        dotNameEl.value = d ? d.name : '';
+        dotNameEl.placeholder = d ? '圆点' : ('圆点 ' + (S.dots.length + 1));
+        if (dotOkBtn) dotOkBtn.textContent = d ? '保存' : '确定';
         syncDotPreview();
         dotOv.classList.add('on');
-        setTimeout(function () { try { dotNameEl.focus(); } catch (e) {} }, 60);
+        setTimeout(function () { try { dotNameEl.focus(); dotNameEl.select(); } catch (e) {} }, 60);
     }
 
-    function closeDotDialog() { if (dotOv) dotOv.classList.remove('on'); }
+    function closeDotDialog() {
+        if (!dotOv) return;
+        dotOv.classList.remove('on');
+        dotEditId = null;
+        if (dotOkBtn) dotOkBtn.textContent = '确定';
+    }
 
-    function createDot() {
-        const name = (dotNameEl.value || '').trim() || ('圆点 ' + (S.dots.length + 1));
+    function saveDot() {
+        const name = (dotNameEl.value || '').trim();
+        const size = Math.max(8, Math.min(80, Number(dotSizeEl.value) || 18));
+        const range = readRange();
+        if (dotEditId) {
+            const d = dotById(dotEditId);
+            if (!d) { closeDotDialog(); return; }
+            d.name = name || d.name;
+            d.size = size;
+            d.range = range;
+            d.color = dotColor;
+            closeDotDialog();
+            save();
+            renderDotStage();
+            renderDotBar();
+            return;
+        }
         const d = {
             id: newId('dot_'),
-            name: name,
-            size: Number(dotSizeEl.value) || 18,
-            range: readRange(),
+            name: name || ('圆点 ' + (S.dots.length + 1)),
+            size: size,
+            range: range,
             color: dotColor
         };
         S.dots.push(d);
@@ -862,11 +902,33 @@
         if (sc) sc.scrollLeft = sc.scrollWidth;
     }
 
+    /* 底部圆点长按 → 上面冒一个「编辑」钮 */
+    function openDotEditPop(item) {
+        if (!dotEditPop || !item) return;
+        const br = dotBar.getBoundingClientRect();
+        const r = item.getBoundingClientRect();
+        dotEditPop.style.left = Math.round(r.left - br.left + r.width / 2) + 'px';
+        dotEditPop.dataset.did = item.dataset.did;
+        dotEditPop.classList.add('on');
+    }
+
+    function closeDotEditPop() {
+        if (dotEditPop) dotEditPop.classList.remove('on');
+    }
+
+    function clearPdbPress() {
+        if (pdbPress && pdbPress.timer) clearTimeout(pdbPress.timer);
+        pdbPress = null;
+    }
+
     function selectDot(id) {
         S.dotId = id;
+        closeDotEditPop();
         save();
         renderDotStage();
         renderDotBar();
+        const it = dotList && dotList.querySelector('.pdb-item[data-did="' + id + '"]');
+        if (it && it.scrollIntoView) { try { it.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) {} }
     }
 
     /* ── 工具管理（设置里开）＋ 计时中左侧工具栏 ── */
@@ -1219,6 +1281,7 @@
 
     function onStageDown(e) {
         if (libOv.classList.contains('on') || confirmOv.classList.contains('on') || menu.classList.contains('on') || isGestureOpen() || (toolOv && toolOv.classList.contains('on'))) return;
+        closeDotEditPop();
         // 计时中：手指落在圆点范围里就是在摸，识别手势（优先于拖动）
         if (T.running) {
             const hit = hitDot(e.clientX, e.clientY);
@@ -1304,11 +1367,31 @@
         applyItemTransform(drag.el, drag.l);
     }
 
+    /* 点照片上的圆点：下面冒「删除」，同时底部条把这一颗框起来（照片上不写名字了，靠底部条认） */
     function toggleDotTap(el) {
         if (!dotLayer || !el) return;
         const on = !el.classList.contains('is-tapped');
+        const did = el.dataset.did;
         dotLayer.querySelectorAll('.pet-dot').forEach(function (n) { n.classList.remove('is-tapped'); });
         if (on) el.classList.add('is-tapped');
+        if (did && did !== S.dotId) {
+            S.dotId = did;
+            save();
+            renderDotStage();
+            renderDotBar();
+            if (on) {
+                const n = dotLayer.querySelector('.pet-dot[data-did="' + did + '"]');
+                if (n) n.classList.add('is-tapped');
+            }
+        }
+        if (on) {
+            const it = dotList && dotList.querySelector('.pdb-item[data-did="' + did + '"]');
+            if (it) {
+                if (it.scrollIntoView) { try { it.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (err) {} }
+                it.classList.add('is-ping');
+                setTimeout(function () { it.classList.remove('is-ping'); }, 520);
+            }
+        }
     }
 
     function onStageUp() {
@@ -1749,6 +1832,8 @@
         dotRangeEl = screen.querySelector('#pdot-range');
         dotSwatches = screen.querySelector('#pdot-swatches');
         dotNameEl = screen.querySelector('#pdot-name');
+        dotOkBtn = screen.querySelector('#pdot-ok');
+        dotEditPop = screen.querySelector('#pdb-edit-pop');
         bindColor();
 
         screen.querySelector('#pet-back-btn').addEventListener('click', close);
@@ -1861,7 +1946,38 @@
         });
         dotList.addEventListener('click', function (e) {
             const item = e.target.closest('.pdb-item');
-            if (item) selectDot(item.dataset.did);
+            if (!item) return;
+            // 刚长按弹过「编辑」的，别紧接着又切一次
+            if (Date.now() - lastPdbLongPressAt < 700) return;
+            selectDot(item.dataset.did);
+        });
+        /* 长按底部圆点 → 上方冒「编辑」 */
+        dotList.addEventListener('pointerdown', function (e) {
+            const item = e.target.closest('.pdb-item');
+            if (!item) return;
+            clearPdbPress();
+            pdbPress = {
+                el: item, sx: e.clientX, sy: e.clientY,
+                timer: setTimeout(function () {
+                    if (!pdbPress) return;
+                    lastPdbLongPressAt = Date.now();
+                    openDotEditPop(pdbPress.el);
+                    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) {} }
+                    clearPdbPress();
+                }, 460)
+            };
+        });
+        dotList.addEventListener('pointermove', function (e) {
+            if (!pdbPress) return;
+            if (Math.abs(e.clientX - pdbPress.sx) > 8 || Math.abs(e.clientY - pdbPress.sy) > 8) clearPdbPress();
+        });
+        dotList.addEventListener('pointerup', clearPdbPress);
+        dotList.addEventListener('pointercancel', clearPdbPress);
+        dotEditPop.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const id = dotEditPop.dataset.did;
+            closeDotEditPop();
+            if (id) openDotDialog(id);
         });
         dotSizeEl.addEventListener('input', syncDotPreview);
         dotRangeEl.addEventListener('input', syncDotPreview);
@@ -1872,10 +1988,10 @@
             syncDotPreview();
         });
         screen.querySelector('#pdot-cancel').addEventListener('click', closeDotDialog);
-        screen.querySelector('#pdot-ok').addEventListener('click', createDot);
+        screen.querySelector('#pdot-ok').addEventListener('click', saveDot);
         dotOv.addEventListener('click', function (e) { if (e.target === dotOv) closeDotDialog(); });
         dotNameEl.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') { e.preventDefault(); createDot(); }
+            if (e.key === 'Enter') { e.preventDefault(); saveDot(); }
             if (e.key === 'Escape') { e.preventDefault(); closeDotDialog(); }
         });
         screen.querySelector('#plib-done-btn').addEventListener('click', closeLib);
