@@ -305,7 +305,7 @@ function openCharProfile(charId) {
 function renderFriendsRecentRow() {
     const row = document.getElementById('friends-recent-row');
     if (!row) return;
-    const allContacts = db.characters || [];
+    const allContacts = (db.characters || []).filter(c => !c.altOf);
     row.innerHTML = '';
     if (!allContacts.length) {
         const tip = document.createElement('div');
@@ -378,7 +378,7 @@ function renderFriendsList() {
     const list = document.getElementById('friends-list');
     if (!list) return;
 
-    const allContacts = db.characters || [];
+    const allContacts = (db.characters || []).filter(c => !c.altOf);
     const countEl = document.getElementById('friends-recommend-count');
     if (countEl) countEl.textContent = allContacts.length;
 
@@ -452,7 +452,7 @@ function renderContactList() {
     if (dotsEl) dotsEl.innerHTML = '';
     if (avatarRow) avatarRow.innerHTML = '';
 
-    const allContacts = db.characters || [];
+    const allContacts = (db.characters || []).filter(c => !c.altOf);
     if (countEl) countEl.textContent = allContacts.length;
 
     // 最近聊天的角色排第一（时间源与聊天列表一致），没聊过的按名字兜底
@@ -944,6 +944,7 @@ function renderFriendSearchResults(query) {
     }
 
     const matches = (db.characters || []).filter(c => {
+        if (c.altOf) return false;
         const remark = (c.remarkName || '').toLowerCase();
         const real = (c.realName || '').toLowerCase();
         const persona = (c.persona || '').toLowerCase();

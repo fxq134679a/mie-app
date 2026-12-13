@@ -1,0 +1,10 @@
+{
+  "appId": "com.uwu.eduquota",
+  "appName": "额度不足",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "EduQuota",
+    "scrollEnabled": true
+  }
+}

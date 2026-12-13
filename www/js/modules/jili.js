@@ -67,7 +67,49 @@
   function toast(m) {
     if (typeof window.showToast === "function") window.showToast(String(m == null ? "" : m));
   }
-  function save() { try { C.save(S.state); } catch (e) { /* 存储失败忽略 */ } }
+  function save() { try { return C.save(S.state) !== false; } catch (e) { return false; } }
+  /* 写失败就直说，别装成保存成功 */
+  function saveOrWarn(okMsg) {
+    var ok = save();
+    if (!ok) toast("存储空间不足，这次改动可能没完全保存");
+    else if (okMsg) toast(okMsg);
+    return ok;
+  }
+  /* 屏幕居中的确认弹窗：WebView 里原生 confirm 有时直接被吞掉（返回 false），点了像没反应 */
+  function askCenter(title, message, okText) {
+    return new Promise(function (resolve) {
+      var ov = document.createElement("div");
+      ov.setAttribute("data-jl-confirm", "1");
+      ov.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);padding:24px;";
+      var card = document.createElement("div");
+      card.style.cssText = "width:100%;max-width:300px;background:#fff;border-radius:18px;padding:20px 18px 16px;box-shadow:0 20px 50px rgba(0,0,0,0.25);text-align:center;";
+      var t = document.createElement("div");
+      t.textContent = title || "确认";
+      t.style.cssText = "font-size:15px;font-weight:700;color:#111;margin-bottom:8px;";
+      var m = document.createElement("div");
+      m.textContent = message || "";
+      m.style.cssText = "font-size:13px;line-height:1.55;color:#555;margin-bottom:16px;word-break:break-word;";
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:10px;";
+      var no = document.createElement("button");
+      no.type = "button";
+      no.textContent = "取消";
+      no.style.cssText = "flex:1;height:42px;border-radius:12px;border:1px solid #e5e5e7;background:#f7f7f8;color:#333;font-size:14px;font-weight:600;";
+      var yes = document.createElement("button");
+      yes.type = "button";
+      yes.textContent = okText || "确定";
+      yes.style.cssText = "flex:1;height:42px;border-radius:12px;border:none;background:#111;color:#fff;font-size:14px;font-weight:600;";
+      row.appendChild(no); row.appendChild(yes);
+      card.appendChild(t); card.appendChild(m); card.appendChild(row);
+      ov.appendChild(card);
+      document.body.appendChild(ov);
+      var done = false;
+      function finish(v) { if (done) return; done = true; try { ov.remove(); } catch (e) { } resolve(v); }
+      no.addEventListener("click", function () { finish(false); });
+      yes.addEventListener("click", function () { finish(true); });
+      ov.addEventListener("click", function (e) { if (e.target === ov) finish(false); });
+    });
+  }
   function fmtN(n) { return C.formatCount(n); }
   function fmtD(s) { return C.formatDur(s); }
   function ago(t) { return C.relTime(t); }
@@ -1451,7 +1493,7 @@
         if (!f.global && bound.indexOf(String(f.id)) < 0) return;
         var buf = [];
         books.forEach(function (e) {
-          if (e && e.type === "entry" && e.parentId === f.id && e.content) {
+          if (e && e.type === "entry" && e.parentId === f.id && e.content && e.disable !== true && e.enabled !== false) {
             buf.push((e.name ? e.name + ": " : "") + String(e.content).slice(0, 200));
           }
         });
@@ -6200,7 +6242,7 @@
         if (!nmw) { toast("先给主播起个名字"); break; }
         var tw = $(".ws-type.on", dw);
         var fansw = Number($("#jili-ws-fans", dw).value);
-        st.creators.push(C.makeCreator({
+        var nc = C.makeCreator({
           name: nmw,
           type: tw ? tw.getAttribute("data-id") : "virtual",
           area: ($("#jili-ws-area", dw) || {}).value || "chat",
@@ -6212,10 +6254,23 @@
           fans: fansw > 0 ? Math.floor(fansw) : 1000,
           followReply: "",
           visual: { img: !!$(".ws-src.on[data-id='img']", dw), vid: !!$(".ws-src.on[data-id='vid']", dw) }
-        }));
-        save();
-        toast("主播已保存");
+        });
+        st.creators.push(nc);
+        /* 兜底账本：主状态写入失败时靠它把新主播补回来 */
+        try { C.registerAddedCreator(nc); } catch (e) { }
+        var okc = save();
+        toast(okc ? "主播已保存" : "主播已保存（存储空间不足，可能没写到存档）");
         openWorkshop("mine");
+        /* 新主播排在列表最后，之前看不见就被误判成"没保存"：自动滚到它并闪一下 */
+        var dsc = $(".jl-scroll-ws", ovEl("workshop"));
+        if (dsc) dsc.scrollTop = dsc.scrollHeight;
+        var nrow = $('[data-jili-action="openSpace"][data-id="' + esc(nc.id) + '"]', ovEl("workshop"));
+        if (nrow && nrow.parentElement) {
+          var librow = nrow.parentElement;
+          librow.classList.add("jl-row-new");
+          try { librow.scrollIntoView({ block: "center" }); } catch (e) { }
+          setTimeout(function () { librow.classList.remove("jl-row-new"); }, 1800);
+        }
         break;
       }
       case "wsCharUp": {
@@ -6350,15 +6405,25 @@
       case "creatorDelete": {
         var cr2 = creatorOf(id);
         if (!cr2) break;
-        if (window.confirm("删除「" + cr2.name + "」？TA 的视频、动态和私信会一起删掉。")) {
-          st.creators = (st.creators || []).filter(function (x) { return String(x.id) !== String(id); });
-          st.posts = (st.posts || []).filter(function (p) { return String(p.creatorId) !== String(id); });
-          st.dmMessages = (st.dmMessages || []).filter(function (m) { return String(m.threadId || "").indexOf(":" + id) < 0; });
-          st.dms = (st.dms || []).filter(function (t) { return t.creatorId !== id; });
-          st.liveRooms = (st.liveRooms || []).filter(function (r) { return String(r.creatorId) !== String(id); });
-          save(); toast("已删除");
-          openWorkshop();
-        }
+        (function (target, targetId) {
+          askCenter("删除主播", "删除「" + target.name + "」？TA 的视频、动态和私信会一起删掉。", "删除").then(function (yes) {
+            if (!yes) return;
+            var cid = String(targetId);
+            st.creators = (st.creators || []).filter(function (x) { return String(x.id) !== cid; });
+            st.posts = (st.posts || []).filter(function (p) { return String(p.creatorId) !== cid; });
+            st.dmMessages = (st.dmMessages || []).filter(function (m) { return String(m.threadId || "").indexOf(":" + cid) < 0; });
+            st.dms = (st.dms || []).filter(function (t) { return String(t.creatorId) !== cid; });
+            st.liveRooms = (st.liveRooms || []).filter(function (r) { return String(r.creatorId) !== cid; });
+            if (Array.isArray(st.following)) st.following = st.following.filter(function (x) { return String(x) !== cid; });
+            if (Array.isArray(st.charged)) st.charged = st.charged.filter(function (x) { return String(x.creatorId) !== cid; });
+            if (st.followedAt) delete st.followedAt[cid];
+            /* 墓碑 + 手动创建账本：主状态万一没写进去，刷新后也不会复活 */
+            try { C.tombCreator(cid); C.dropAddedCreator(cid); } catch (e) { }
+            save();
+            openWorkshop();
+            toast("已删除");
+          });
+        })(cr2, id);
         break;
       }
       case "followToggle": {

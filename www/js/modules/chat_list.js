@@ -415,7 +415,10 @@ function handleChatListLongPress(chatId, chatType, x, y) {
 function renderChatList() {
     const chatListContainer = document.getElementById('chat-list-container');
     chatListContainer.innerHTML = '';
-    
+
+    /* 被拉黑的角色，过段时间可能开小号来找你 */
+    if (window.MieAlts && window.MieAlts.maybeAutoSpawn()) { /* 新小号已落库，继续渲染 */ }
+
     if (document.getElementById('chat-category-tabs').children.length === 0) {
         renderChatFolders();
     }
@@ -538,10 +541,14 @@ function renderChatList() {
         const li = document.createElement('li');
         li.className = 'list-item chat-item';
         if (chat.isPinned) li.classList.add('pinned');
+        if (chat.type === 'private' && chat.blockedByMe) li.classList.add('blocked');
         li.dataset.id = chat.id;
         li.dataset.type = chat.type;
+        const blockedTagHTML = (chat.type === 'private' && chat.blockedByMe) ? '<span class="chat-blocked-tag">已拉黑</span>'
+            : (chat.type === 'private' && chat.altOf && chat.altSide === 'theirs' && chat.altExposed) ? '<span class="chat-blocked-tag">已识破</span>'
+            : (chat.type === 'private' && chat.altOf && chat.altSide === 'mine') ? '<span class="chat-blocked-tag">分身</span>' : '';
         const avatarClass = chat.type === 'group' ? 'group-avatar' : '';
-        const itemName = chat.type === 'private' ? chat.remarkName : chat.name;
+        const itemName = chat.type === 'private' ? (chat.remarkName || chat.name) : chat.name;
         const pinBadgeHTML = chat.isPinned ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" style="color: #999; margin-left: 4px; flex-shrink: 0;"><path d="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z" /></svg>' : '';
         
         let timeString = '';
@@ -580,6 +587,7 @@ function renderChatList() {
             <div class="item-details">
                 <div class="item-details-row" style="justify-content: flex-start; align-items: center;">
                     <div class="item-name">${itemName}</div>
+                    ${blockedTagHTML}
                     ${pinBadgeHTML}
                 </div>
                 <div class="item-preview-wrapper">

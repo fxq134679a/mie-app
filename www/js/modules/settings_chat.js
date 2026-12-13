@@ -217,9 +217,15 @@ function setupChatSettings() {
         uiStyleSelect.addEventListener('change', () => {
             const e = db.characters.find(e => e.id === currentChatId);
             if (e) {
-                e.uiStyle = uiStyleSelect.value;
+                const v = uiStyleSelect.value;
+                e.uiStyle = v;
+                // 夜间风格同时记成「夜间偏好」，下次主屏切夜间就用它
+                if (isNightUiStyle(v)) e.nightUiStyle = v;
                 applySketchbookTheme(e);
                 if (typeof saveData === 'function') saveData();
+                if (csHomeNight() && !isNightUiStyle(v)) {
+                    showToast('主屏是夜间模式，已记住这个日间风格');
+                }
             }
         });
     }
@@ -466,6 +472,36 @@ function setupChatSettings() {
         });
     }
     
+    // 拉黑好友：只对私聊角色生效，拉黑后 TA 的回复与主动消息都会被拦下
+    const blockCharBtn = document.getElementById('block-char-btn');
+    if (blockCharBtn && !blockCharBtn.dataset.bound) {
+        blockCharBtn.dataset.bound = '1';
+        blockCharBtn.addEventListener('click', async () => {
+            if (currentChatType !== 'private') return;
+            const character = db.characters.find(c => c.id === currentChatId);
+            if (!character) return;
+            if (character.blockedByMe) {
+                if (!confirm(`确定要解除拉黑该好友吗？`)) return;
+                character.blockedByMe = false;
+                delete character.blockedAt;
+                await saveData();
+                loadSettingsToSidebar();
+                renderChatList();
+                showToast('已解除拉黑');
+            } else {
+                if (!confirm(`确定要拉黑该好友吗？`)) return;
+                character.blockedByMe = true;
+                character.blockedAt = Date.now();
+                character.altAutoAt = Date.now(); // 被拉黑后 TA 可能开小号来找你
+                character.unreadCount = 0;
+                await saveData();
+                loadSettingsToSidebar();
+                renderChatList();
+                showToast('已拉黑该好友');
+            }
+        });
+    }
+
     document.getElementById('clear-chat-history-btn').addEventListener('click', async () => {
         const character = db.characters.find(c => c.id === currentChatId);
         if (!character) return;
@@ -580,7 +616,8 @@ function setupChatSettings() {
     featureCards.forEach(card => {
         const checkbox = card.querySelector('input[type="checkbox"]');
         const featureId = card.dataset.feature;
-        
+        if (!checkbox) return; // 无开关的卡片（如「我怀疑你是…」）自行绑定
+
         card.addEventListener('click', (e) => {
             if (e.target.tagName !== 'INPUT' && !e.target.classList.contains('kkt-slider')
                 && !e.target.closest('[data-native-toggle]')
@@ -1382,14 +1419,43 @@ function renderBoundWorldBooks(type, worldBookIds) {
     });
 }
 
+const NIGHT_UI_STYLE_KEYS = ['night_black', 'night_blue', 'night_amber'];
+
+// ===== 主屏日夜 →「角色设置」页跟随 =====
+// 主屏切夜间时角色设置页强制显示夜间风格（不动角色自己存的 uiStyle），
+// 主屏回日间自动恢复成角色原来的风格；夜间模式下设过的背景预设也照旧跟着出来。
+let _csHomeNight = null;
+function csHomeNight() {
+    if (_csHomeNight === null) {
+        try {
+            _csHomeNight = (typeof db !== 'undefined' && db && db.homeScreenMode) ? db.homeScreenMode !== 'day' : false;
+        } catch (e) { _csHomeNight = false; }
+    }
+    return _csHomeNight;
+}
+
+function isNightUiStyle(v) { return NIGHT_UI_STYLE_KEYS.indexOf(v) >= 0; }
+
+function charNightUiStyle(char) {
+    if (char && isNightUiStyle(char.uiStyle)) return char.uiStyle;
+    if (char && isNightUiStyle(char.nightUiStyle)) return char.nightUiStyle;
+    return 'night_black';
+}
+
+function effectiveCharUiStyle(char) {
+    if (csHomeNight()) return charNightUiStyle(char);
+    return (char && char.uiStyle) || 'original';
+}
+
 function applySketchbookTheme(char) {
     const chatSettings = document.getElementById('chat-settings-screen');
     const groupSettings = document.getElementById('group-settings-screen');
-    const useSketch = !!char && char.uiStyle === 'sketchbook';
-    const useGlass = !!char && char.uiStyle === 'liquidglass';
+    const uiStyle = effectiveCharUiStyle(char);
+    const useSketch = uiStyle === 'sketchbook';
+    const useGlass = uiStyle === 'liquidglass';
     // 夜间风格：一个入口（night_black），三套配色，方便以后加 night_blue / night_amber
     const nightMap = { night_black: 'black', night_blue: 'blue', night_amber: 'amber' };
-    const nightPalette = char && nightMap[char.uiStyle];
+    const nightPalette = nightMap[uiStyle];
 
     if (chatSettings) {
         chatSettings.classList.toggle('sketchbook-theme', useSketch);
@@ -1402,7 +1468,7 @@ function applySketchbookTheme(char) {
     groupSettings && groupSettings.removeAttribute('data-night');
 
     // 「聊天背景」折叠在「角色设置风格」里：夜间风格不可展开
-    syncChatBgFold(char && char.uiStyle);
+    syncChatBgFold(uiStyle);
 
     // 夜间风格的「背景预设」：非夜间隐藏该行，夜间按角色恢复背景画面
     if (window.CharSettingsBg) {
@@ -1553,6 +1619,11 @@ function loadSettingsToSidebar() {
     applySketchbookTheme(e);
     const delCharBtn = document.getElementById('delete-character-btn');
     if (delCharBtn) delCharBtn.style.display = (e && document.body.classList.contains('c-mode')) ? '' : 'none';
+    const blockBtn = document.getElementById('block-char-btn');
+    if (blockBtn) {
+        blockBtn.style.display = (e && currentChatType === 'private') ? '' : 'none';
+        blockBtn.textContent = (e && e.blockedByMe) ? '解除拉黑' : '拉黑好友';
+    }
     if (e) {
         document.getElementById('setting-char-avatar-preview').src = e.avatar;
         syncProfileAvatarPreview(document.getElementById('setting-char-avatar-preview'), e);
@@ -1573,7 +1644,7 @@ function loadSettingsToSidebar() {
         syncChatBgBlurUI(e);
         syncChatAvatarSizeUI(e);
         const uiStyleSelect = document.getElementById('setting-char-ui-style');
-        if (uiStyleSelect) uiStyleSelect.value = e.uiStyle || 'original';
+        if (uiStyleSelect) uiStyleSelect.value = effectiveCharUiStyle(e);
         document.getElementById('setting-max-memory').value = e.maxMemory;
         
         document.getElementById('setting-reply-count-enabled').checked = e.replyCountEnabled || false;
@@ -1842,6 +1913,25 @@ function loadSettingsToSidebar() {
         autoReplyCheckbox.dispatchEvent(new Event('change'));
         // 记住原始状态，保存时用来判断「这次是不是刚关掉」
         window.__autoReplyWasOn = !!ar.enabled;
+
+        const allowBlockCb = document.getElementById('setting-allow-block-me');
+        if (allowBlockCb) {
+            allowBlockCb.checked = e.allowBlockMe !== false;
+            allowBlockCb.dispatchEvent(new Event('change'));
+        }
+
+        const suspectCard = document.getElementById('suspect-alt-card');
+        if (suspectCard) {
+            suspectCard.style.display = (e.altSide === 'theirs' && !e.altExposed) ? '' : 'none';
+            const scBtn = suspectCard.querySelector('.feature-card-body');
+            if (scBtn && !scBtn.dataset.bound) {
+                scBtn.dataset.bound = '1';
+                scBtn.style.cursor = 'pointer';
+                scBtn.addEventListener('click', () => {
+                    if (window.MieAltsUI) window.MieAltsUI.openSuspectModal(currentChatId);
+                });
+            }
+        }
 
         const autoAirdropCheckbox = document.getElementById('setting-auto-airdrop-enabled');
         if (autoAirdropCheckbox) {
@@ -2343,6 +2433,16 @@ async function saveSettingsFromSidebar() {
         e.autoReply.enabled = document.getElementById('setting-auto-reply-enabled').checked;
         const autoReplyIntervalInput = parseInt(document.getElementById('setting-auto-reply-interval').value, 10);
         e.autoReply.interval = isNaN(autoReplyIntervalInput) ? 60 : autoReplyIntervalInput;
+
+        const allowBlockSaveCb = document.getElementById('setting-allow-block-me');
+        if (allowBlockSaveCb) {
+            e.allowBlockMe = allowBlockSaveCb.checked;
+            if (!e.allowBlockMe && e.blockedByChar) {
+                e.blockedByChar = false;
+                delete e.blockedByCharAt;
+                delete e.blockedByCharReason;
+            }
+        }
 
         const autoAirdropCheckbox = document.getElementById('setting-auto-airdrop-enabled');
         if (autoAirdropCheckbox) {
@@ -3040,3 +3140,23 @@ function renderStickerEmojiEditor(container, emojis, opts) {
 
     renderAll();
 }
+
+// 供 ui.js 在主屏日夜切换时调用：让当前打开的角色设置页即时换风格 + 同步背景预设
+window.CharSettingsTheme = {
+    isHomeNight: function () { return csHomeNight(); },
+    setHomeNight: function (v) {
+        v = !!v;
+        if (v === csHomeNight()) return;
+        _csHomeNight = v;
+        var ch = null;
+        try {
+            if (typeof db !== 'undefined' && db && Array.isArray(db.characters) && typeof currentChatId !== 'undefined') {
+                ch = db.characters.find(function (c) { return c.id === currentChatId; }) || null;
+            }
+        } catch (e) { ch = null; }
+        if (!ch) return;
+        applySketchbookTheme(ch);
+        var sel = document.getElementById('setting-char-ui-style');
+        if (sel) sel.value = effectiveCharUiStyle(ch);
+    }
+};

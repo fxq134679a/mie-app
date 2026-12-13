@@ -1,0 +1,245 @@
+/* 我的档案页：白底黑字 · iOS 液态玻璃（本页专属，不影响其他页面） */
+#my-profile-screen {
+    background: #ffffff;
+    color: #111111;
+}
+
+#my-profile-screen * {
+    color: #111111;
+    border-color: #e6e6e6;
+}
+
+#my-profile-screen .app-header {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+#my-profile-screen .app-header .title,
+#my-profile-screen .app-header .back-btn,
+#my-profile-screen .app-header .mp-edit-btn {
+    color: #111111;
+}
+
+#my-profile-screen .app-header .mp-edit-btn {
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 999px;
+    padding: 5px 14px;
+}
+
+#my-profile-screen .mp-bg-blur {
+    display: none;
+}
+
+#my-profile-screen .content {
+    background: #ffffff;
+}
+
+/* 顶部身份切换：大号 | 小号 */
+#my-profile-screen .mp-seg {
+    display: flex;
+    gap: 4px;
+    margin: 12px 16px 4px;
+    padding: 3px;
+    background: rgba(120, 120, 128, 0.12);
+    border-radius: 999px;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+#my-profile-screen .mp-seg-btn {
+    flex: 1;
+    padding: 7px 0;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    color: #666666;
+}
+
+#my-profile-screen .mp-seg-btn.active {
+    background: #ffffff;
+    color: #111111;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+/* 头像轮播 */
+#my-profile-screen .mp-carousel-container {
+    margin: 10px 16px 0;
+    padding: 14px;
+    background: rgba(255, 255, 255, 0.6);
+    border-radius: 22px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+}
+
+/* 信息卡 */
+#my-profile-screen .mp-info-container {
+    margin: 12px 16px 16px;
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.6);
+    border-radius: 22px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+}
+
+#my-profile-screen .mp-section-title {
+    color: #111111;
+    font-weight: 700;
+}
+
+#my-profile-screen .mp-transparent-input {
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: 12px;
+    padding: 10px 12px;
+    color: #111111;
+}
+
+#my-profile-screen .mp-transparent-input::placeholder {
+    color: #9a9a9a;
+}
+
+#my-profile-screen .mp-divider {
+    height: 1px;
+    background: #ececec;
+    margin: 14px 0;
+}
+
+#my-profile-screen .mp-tags-container .mp-tag {
+    background: rgba(0, 0, 0, 0.05);
+    color: #111111;
+    border-radius: 999px;
+}
+
+#my-profile-screen .mp-tag-add {
+    background: transparent;
+    border: 1px dashed #b5b5b5;
+    color: #555555;
+    border-radius: 999px;
+}
+
+/* 底部编辑栏 */
+#my-profile-screen .mp-bottom-bar {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+#my-profile-screen .mp-bottom-bar .btn-primary,
+#my-profile-screen .mp-alt-actions .btn-primary {
+    background: #111111;
+    color: #ffffff;
+    border: none;
+    border-radius: 14px;
+}
+
+#my-profile-screen .mp-secondary-btn {
+    background: rgba(0, 0, 0, 0.05);
+    color: #111111;
+    border-radius: 14px;
+}
+
+#my-profile-screen .mp-secondary-btn.mp-secondary-danger,
+#my-profile-screen .mp-alt-actions .btn-danger,
+#my-profile-screen .mp-panel-footer .btn-danger {
+    background: rgba(0, 0, 0, 0.05);
+    color: #111111;
+    border: 1px solid #d9d9d9;
+    border-radius: 14px;
+}
+
+/* 小号面板 */
+#my-profile-screen .mp-alt-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 16px 0;
+}
+
+#my-profile-screen .mp-id-chip {
+    padding: 5px 13px;
+    font-size: 13px;
+    color: #444444;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 999px;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+#my-profile-screen .mp-id-chip.active {
+    background: #111111;
+    color: #ffffff;
+    border-color: #111111;
+}
+
+#my-profile-screen .mp-alt-panel {
+    margin: 12px 16px 16px;
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.6);
+    border-radius: 22px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+}
+
+#my-profile-screen .mp-alt-empty {
+    margin: 14px 2px 4px;
+    font-size: 13px;
+    color: #888888;
+}
+
+#my-profile-screen .mp-alt-status {
+    color: #777777;
+}
+
+/* 弹窗 */
+#my-profile-screen .mp-exclusive-panel,
+#my-profile-screen .mp-char-select-modal .modal-window,
+#my-profile-screen .modal-window {
+    background: rgba(255, 255, 255, 0.88);
+    -webkit-backdrop-filter: saturate(180%) blur(28px);
+    backdrop-filter: saturate(180%) blur(28px);
+    border-radius: 22px;
+    color: #111111;
+}
+
+#my-profile-screen .mp-select-list {
+    color: #111111;
+}
+
+/* 小号弹窗（挂 body 上，不在 #my-profile-screen 里） */
+#alt-pick-modal .modal-window {
+    background: rgba(255, 255, 255, 0.88);
+    -webkit-backdrop-filter: saturate(180%) blur(28px);
+    backdrop-filter: saturate(180%) blur(28px);
+    border-radius: 22px;
+    color: #111111;
+}
+
+#alt-pick-modal .modal-window * {
+    color: #111111;
+}
+
+#alt-pick-modal .btn-primary,
+#my-profile-screen .modal-window .btn-primary {
+    background: #111111;
+    color: #ffffff;
+    border: none;
+    border-radius: 14px;
+}
+
+#alt-pick-modal .btn,
+#my-profile-screen .modal-window .btn {
+    border-radius: 14px;
+}

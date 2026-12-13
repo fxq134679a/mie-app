@@ -927,7 +927,8 @@ window.deletePrivateMsg = function() {
     const group = db.groups.find(g => g.id === currentChatId);
     
     if (group) {
-        group.history = group.history.filter(m => m.id !== editingPrivateMsgId);
+        if (typeof purgeDeletedMessages === 'function') purgeDeletedMessages(group, new Set([editingPrivateMsgId]));
+        else group.history = group.history.filter(m => m.id !== editingPrivateMsgId);
         saveData();
         renderPrivateChatMonitor();
         document.getElementById('private-msg-edit-modal').classList.remove('visible');
@@ -1791,13 +1792,10 @@ function generateGroupSystemPrompt(group, wbResult) {
         prompt += `【世界书 - 背景设定】\n${worldBooksBefore}\n\n`;
     }
 
-    const favoritedJournals = (group.memoryJournals || [])
-        .filter(j => j.isFavorited)
-        .map(j => `标题：${j.title}\n内容：${j.content}`)
-        .join('\n\n---\n\n');
+    const journalMemoryG = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(group) : '';
 
-    if (favoritedJournals) {
-        prompt += `【群聊重要回忆/总结】\n这是你需要记住的群聊往事背景：\n${favoritedJournals}\n\n`;
+    if (journalMemoryG) {
+        prompt += `【群聊重要回忆/总结】\n这是你需要记住的群聊往事背景：\n${journalMemoryG}\n\n`;
     }
 
     prompt += `1. **核心任务**: 你需要同时扮演这个群聊中的 **所有** AI 成员。我会作为唯一的人类用户（“我”，昵称：${group.me.nickname}）与你们互动。\n\n`;
@@ -1948,6 +1946,9 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `   - 你的回复中只能包含第4点列出的合法格式的消息。绝对不能包含任何其他内容，如 \`[场景描述]\`, \`(心理活动)\`, \`*动作*\` 或任何格式之外的解释性文字。\n`;
     prompt += `   - 保持对话的持续性，不要主动结束对话。\n\n`;
     prompt += `\n【最终合规检查】在生成回复前，请务必检查：1) 每个角色的发言是否符合其人设；2) 是否遵守了世界书中的设定；3) 是否严格遵循了用户的要求（如"不要提到某人"等指令必须被遵守）。任何违反以上规则的内容都不可出现在回复中。\n\n`;
+    if (typeof buildImageRulesPromptSection === 'function') {
+        prompt += buildImageRulesPromptSection(null);
+    }
     prompt += `现在，请根据以上设定，开始扮演群聊中的所有角色。`;
     if (group.me && group.me.nickname) {
         prompt = prompt.replace(/\{\{user\}\}/gi, group.me.nickname);

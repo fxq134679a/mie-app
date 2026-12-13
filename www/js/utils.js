@@ -538,15 +538,24 @@ function pickRandomStatusPreset(char) {
     if (!sp || sp.randomEnabled !== true) return null;
     const list = getStatusPresetList();
     if (!list.length) { sp.activePresetId = ''; return null; }
-    let pool = list;
-    if (list.length > 1 && sp.activePresetId) {
-        const others = list.filter(p => p.id !== sp.activePresetId);
-        if (others.length) pool = others;
-    }
+
+    /* 最近用过的几条先排除：预设少的时候「只排除上一条」容易来回横跳，
+       记忆 2~3 条能让连续几轮都不会撞上同一张卡。 */
+    let recent = Array.isArray(sp.recentPresetIds) ? sp.recentPresetIds.filter(Boolean).slice() : [];
+    if (!recent.length && sp.activePresetId) recent = [sp.activePresetId];
+    let pool = list.filter(p => recent.indexOf(p.id) < 0);
+    if (!pool.length) pool = list.filter(p => p.id !== recent[0]);
+    if (!pool.length) pool = list;
+
     const preset = pool[Math.floor(Math.random() * pool.length)];
     sp.activePresetId = preset.id;
-    // 同步写回角色设置里的「选择预设」，让设置页能看出本轮随机到的是哪条预设
     sp.presetId = preset.id;
+    recent.unshift(preset.id);
+    /* 只记上一条：既保证不会连着两轮同一张卡，又不会因为记得太多让顺序变得死板 */
+    sp.recentPresetIds = recent.slice(0, 1);
+    // 落盘：刷新页面、重进聊天后仍记得上一轮用的是哪条
+    if (typeof saveData === 'function') { try { saveData(); } catch (e) { /* ignore */ } }
+    // 同步写回角色设置里的「选择预设」，让设置页能看出本轮随机到的是哪条预设
     if (typeof window !== 'undefined' && typeof window.syncStatusPresetSelectUI === 'function') {
         window.syncStatusPresetSelectUI(char);
     }
@@ -564,12 +573,16 @@ function getStatusConfig(char) {
     if (sp.randomEnabled !== true) return own;
     const list = getStatusPresetList();
     if (!list.length) return own;
-    let preset = list.find(p => p.id === sp.activePresetId);
+    /* 以 presetId 为准（设置页下拉、落盘都用它），activePresetId 只作兼容兜底。
+       两个字段在这里始终写成同一个值，界面显示的名字才不会和实际用的卡对不上。 */
+    let preset = list.find(p => p.id === sp.presetId) || list.find(p => p.id === sp.activePresetId);
     if (!preset) {
-        preset = list[Math.floor(Math.random() * list.length)];
-        sp.activePresetId = preset.id;
-        sp.presetId = preset.id;
+        const recent = Array.isArray(sp.recentPresetIds) ? sp.recentPresetIds : [];
+        const pool = list.filter(p => recent.indexOf(p.id) < 0);
+        preset = (pool.length ? pool : list)[Math.floor(Math.random() * (pool.length ? pool.length : list.length))];
     }
+    sp.activePresetId = preset.id;
+    sp.presetId = preset.id;
     return {
         promptSuffix: preset.promptSuffix || own.promptSuffix,
         regexPattern: preset.regexPattern || own.regexPattern,
@@ -593,6 +606,38 @@ function renderStatusTemplate(template, match) {
     });
 }
 
+/* ── 总结（日记）→ 提示词 ─────────────────────────────
+   以前只有点了收藏的那几篇会进提示词，写进总结里的事经常整篇读不到。
+   现在：收藏的给全文；没收藏的给「标题 + 开头几句」当提要，
+   保证至少知道发生过什么，又不会把上下文撑爆。 */
+function buildJournalMemoryBlock(char, opts) {
+    const list = (char && Array.isArray(char.memoryJournals)) ? char.memoryJournals : [];
+    if (!list.length) return '';
+    const o = opts || {};
+    const recentN = o.recentN || 8;       // 未收藏的最多带几篇提要
+    const briefChars = o.briefChars || 80; // 每篇提要最多几个字
+    const fav = [], brief = [];
+    list.forEach(j => {
+        if (!j) return;
+        const title = String(j.title || '无题').trim() || '无题';
+        const content = String(j.content || '').trim();
+        if (!content && !title) return;
+        if (j.isFavorited) {
+            fav.push('标题：' + title + '\n内容：' + content);
+        } else {
+            const cut = content.length > briefChars ? content.slice(0, briefChars) + '…' : content;
+            brief.push('《' + title + '》' + (cut || '（暂无正文）'));
+        }
+    });
+    let out = fav.join('\n\n---\n\n');
+    if (brief.length) {
+        const picked = brief.slice(-recentN);
+        out += (out ? '\n\n---\n\n' : '') + '（以下是还没标重点的总结提要，只作背景，细节以正篇和聊天记录为准）\n' + picked.join('\n');
+    }
+    return out;
+}
+if (typeof window !== 'undefined') window.buildJournalMemoryBlock = buildJournalMemoryBlock;
+
 /* ── 状态栏卡片 → 顶栏「简短状态」 ─────────────────────────────
    状态栏卡片格式是用户自定义的（JSON / 一行竖线分隔 / 带样式的 HTML 都有人写），
    这里只负责从最新一张卡里尽量抽一个能看的短标签：心情 > 状态/此刻/动作 > 地点+心情。
@@ -613,11 +658,16 @@ function statusPanelPlainText(html) {
 }
 
 const STATUS_SHORT_LABELS = [
-    ['心情', '情绪', '神态', '表情'],
-    ['状态', '此刻', '现在', '当前', '动作', '正在', '姿态', '行为'],
-    ['地点', '位置', '场景', '所在', '去处']
+    ['心情', '情绪', '心里', '心思', '想法', '念头', '感受', '感觉', '心境', '内心', '神态', '表情'],
+    ['状态', '此刻', '现在', '当前', '动作', '正在', '姿态', '行为', '举止'],
+    ['地点', '位置', '场景', '所在', '去处', '环境']
 ];
 const STATUS_SHORT_SKIP = ['好感', '关系', '进度', '时间', '日期', '轮次', '回合', '姓名', '名字', '身高', '体重', '天气'];
+/* 没有「心情：」这种标签时，靠这些词认出"这段是在说他心里怎么想" */
+const STATUS_EMO_WORDS = ['心疼', '心动', '心慌', '心软', '心虚', '心酸', '心累', '安心', '开心', '难过', '生气', '害羞',
+    '紧张', '害怕', '担心', '委屈', '得意', '失落', '期待', '犹豫', '愧疚', '烦躁', '吃醋', '不甘', '满足', '平静',
+    '温柔', '冷淡', '无奈', '疲惫', '困', '累', '饿', '想', '念', '在意', '纠结', '兴奋', '愉快', '低落', '寂寞',
+    '孤独', '感动', '释然', '不安', '焦躁', '雀跃', '怅然', '沉默', '发呆', '走神'];
 
 function _statusSegClean(t) {
     return String(t || '')
@@ -630,6 +680,47 @@ function _statusClamp(t, max) {
     const s = String(t || '').trim();
     const lim = max || 14;
     return s.length <= lim ? s : s.slice(0, lim) + '…';
+}
+
+/* 顶栏那行字不点名：把「他/她」和角色名、用户昵称都换成「某人」，
+   因为顶栏是挂在角色头像旁的第三人称小字，写「心疼他」会让人分不清心疼谁。 */
+function _statusDeperson(t, char) {
+    let s = String(t || '');
+    if (!s) return s;
+    const names = [];
+    if (char) {
+        [char.realName, char.name, char.remarkName, char.myName, char.myRemarkName].forEach(n => {
+            const v = String(n || '').trim();
+            if (v.length >= 2) names.push(v);
+        });
+    }
+    // 长名字先换，避免「小明」把「小明的名字」切成两半
+    names.sort((a, b) => b.length - a.length).forEach(n => {
+        s = s.split(n).join('某人');
+    });
+    // 先护住「其他/他们」这类词，别被误换成「某人」
+    s = s.replace(/其他/g, '\u0001').replace(/他们|她们|它们/g, '\u0002');
+    s = s.replace(/[他她祂它]/g, '某人');
+    s = s.replace(/\u0001/g, '其他').replace(/\u0002/g, '他们');
+    s = s.replace(/某人+/g, '某人');
+    s = s.replace(/^某人/, '');          // 「某人心疼某人」→「心疼某人」
+    s = s.replace(/\s+/g, '');
+    return s;
+}
+/* 把一段状态文本压成"一句话短句"：
+   只要第一句、不要逗号顿号句号引号任何标点、去空格、超长直接截断。
+   例：「他心疼她，却装作没事。」→「他心疼她」 */
+function _statusSentence(t, max) {
+    let s = String(t || '').trim();
+    if (!s) return '';
+    s = s.split(/[。！？!?；;\n\r]+/)[0] || s;
+    const parts = s.split(/[，,、]+/).map(x => x.trim()).filter(Boolean);
+    if (parts.length > 1 && parts[0].length >= 3) s = parts[0];
+    s = s.replace(/[，,、.．·:：；;！!？?…~～\-—_\|\/\\()（）\[\]【】{}｛｝<>《》「」『』"'“”‘’*#@&%+^=`]/g, '');
+    s = s.replace(/\s+/g, '');
+    const lim = max || 12;
+    if (s.length > lim) s = s.slice(0, lim);
+    return s;
 }
 
 // 从角色最新的状态栏卡片里抽一句简短状态（抽不到返回 ''）
@@ -680,21 +771,30 @@ function statusPanelShortLabel(char) {
     const doing = pick(STATUS_SHORT_LABELS[1]);
     const place = pick(STATUS_SHORT_LABELS[2]);
 
-    // 「地点 · 心情」拼起来更像一眼能读的状态，太长就只留一个
-    if (mood && place && mood.length <= 8 && place.length <= 8) return _statusClamp(place + ' · ' + mood);
-    if (mood) return _statusClamp(mood);
-    if (doing) return _statusClamp(doing);
-    if (place) return _statusClamp(place);
+    /* 一句话、不带标点、不点名：心情 > 动作 > 地点，取到第一个能看的就停，不拼接 */
+    const finish = v => {
+        const t = _statusSentence(v);
+        return t ? _statusDeperson(t, char) : '';
+    };
+    const cand = [mood, doing, place];
+    for (let i = 0; i < cand.length; i++) {
+        const out = finish(cand[i]);
+        if (out) return out;
+    }
 
-    // 没有标签：取第一段非进度类、非时间数字的短文本
+    /* 没有标签：先看哪一段在写"心里怎么想"（心疼、在意、走神…），这类最像角色此刻的状态 */
+    const emo = pairs.find(p => p.value.length <= 20 && STATUS_EMO_WORDS.some(w => p.value.indexOf(w) >= 0));
+    if (emo) { const out = finish(emo.value); if (out) return out; }
+
+    // 再兜底：第一段不是数字/进度的短文本
     const fallback = pairs.find(p =>
-        !p.label && p.value.length <= 16 && !isTimeOrNumber(p.value) && !STATUS_SHORT_SKIP.some(w => p.value.indexOf(w) >= 0)
+        !p.label && p.value.length <= 20 && !isTimeOrNumber(p.value) && !STATUS_SHORT_SKIP.some(w => p.value.indexOf(w) >= 0)
     );
-    if (fallback) return _statusClamp(fallback.value);
+    if (fallback) { const out = finish(fallback.value); if (out) return out; }
     const labeled = pairs.find(p =>
-        !isTimeOrNumber(p.value) && !STATUS_SHORT_SKIP.some(w => (p.label || '').indexOf(w) >= 0) && p.value.length <= 16
+        !isTimeOrNumber(p.value) && !STATUS_SHORT_SKIP.some(w => (p.label || '').indexOf(w) >= 0) && p.value.length <= 20
     );
-    return labeled ? _statusClamp(labeled.value) : '';
+    return labeled ? finish(labeled.value) : '';
 }
 
 // 状态栏换了 → 顶栏角色名下面那行短状态跟着换（顺带写回角色 status，列表/重进也一致）

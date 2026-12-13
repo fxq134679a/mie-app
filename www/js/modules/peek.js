@@ -1573,7 +1573,8 @@ function renderPeekScreen() {
         'peek-messages-screen', 'peek-conversation-screen', 'peek-memo-detail-screen',
         'peek-memos-screen', 'peek-cart-screen', 'peek-transfer-station-screen',
         'peek-browser-screen', 'peek-drafts-screen', 'peek-album-screen',
-        'peek-unlock-screen', 'peek-bag-screen', 'peek-steps-screen'
+        'peek-unlock-screen', 'peek-bag-screen', 'peek-steps-screen',
+        'peek-blacklist-screen'
     ];
     const detachedPeekScreens = PEEK_APP_SCREEN_IDS
         .map(id => document.getElementById(id))
@@ -1767,6 +1768,29 @@ function renderPeekChatList(conversations = []) {
     const container = document.getElementById('peek-chat-list-container');
     container.innerHTML = '';
 
+    /* 黑名单入口：TA 把我拉黑时，消息列表顶部多一行 */
+    const peekChar = db.characters.find(c => c.id === currentChatId);
+    if (peekChar && peekChar.blockedByChar) {
+        const row = document.createElement('li');
+        row.className = 'list-item chat-item';
+        row.innerHTML = `
+            <div class="peek-blacklist-entry-icon">🚫</div>
+            <div class="item-details">
+                <div class="item-details-row">
+                    <div class="item-name">黑名单</div>
+                    <div class="im-meta"><span class="im-chevron">›</span></div>
+                </div>
+                <div class="item-preview-wrapper">
+                    <div class="item-preview">1 个联系人</div>
+                </div>
+            </div>`;
+        row.addEventListener('click', () => {
+            renderPeekBlacklist();
+            switchScreen('peek-blacklist-screen');
+        });
+        container.appendChild(row);
+    }
+
     if (!conversations || conversations.length === 0) {
         return;
     }
@@ -1808,6 +1832,43 @@ function renderPeekChatList(conversations = []) {
             showToast('已删除');
         });
     });
+}
+
+function renderPeekBlacklist() {
+    const ul = document.getElementById('peek-blacklist-list');
+    if (!ul) return;
+    const char = db.characters.find(c => c.id === currentChatId);
+    ul.innerHTML = '';
+    if (!char || !char.blockedByChar) {
+        ul.innerHTML = '<li class="list-item" style="justify-content:center;color:#999;font-size:13px;">黑名单是空的</li>';
+        return;
+    }
+    const myName = char.myRemarkName || char.myName || '我';
+    const avatarHtml = char.myAvatar
+        ? `<img src="${char.myAvatar}" class="chat-avatar" alt="">`
+        : `<div class="chat-avatar peek-blacklist-avatar">${String(myName).slice(0, 1)}</div>`;
+    const li = document.createElement('li');
+    li.className = 'list-item chat-item';
+    li.innerHTML = `
+        ${avatarHtml}
+        <div class="item-details">
+            <div class="item-details-row"><div class="item-name">${myName}</div></div>
+            <div class="item-preview-wrapper"><div class="item-preview">${char.blockedByCharReason || ''}</div></div>
+        </div>
+        <button class="peek-unblock-btn" type="button">移出黑名单</button>`;
+    li.querySelector('.peek-unblock-btn').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        char.blockedByChar = false;
+        delete char.blockedByCharAt;
+        char.blockedByCharReason = '';
+        char.blockedByCharJustFreed = true;
+        await saveData();
+        if (typeof renderChatList === 'function') renderChatList();
+        if (typeof renderCharBlockBanner === 'function') renderCharBlockBanner(char);
+        renderPeekBlacklist();
+        showToast('已移出黑名单');
+    });
+    ul.appendChild(li);
 }
 
 function peekMemoDateLabel(d, daysAgo) {

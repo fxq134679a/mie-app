@@ -19,8 +19,14 @@ function initDrawingWorkshop() {
     // 初始化模型拉取
     initWorkshopModels();
 
+    // 右上角「生图 API」入口弹窗
+    initWorkshopApiModal();
+
     // 初始化风格预设（全局）
     if (typeof initWorkshopStyles === 'function') initWorkshopStyles();
+
+    // 初始化生图规则（拼进聊天提示词的那份）
+    if (typeof initWorkshopRules === 'function') initWorkshopRules();
 
     // 初始化生图逻辑
     initWorkshopGeneration();

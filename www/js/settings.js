@@ -355,6 +355,11 @@ function renderBoundWorldBooks(type, worldBookIds) {
 
 function loadSettingsToSidebar() {
     const e = db.characters.find(e => e.id === currentChatId);
+    const blockCharBtn = document.getElementById('block-char-btn');
+    if (blockCharBtn) {
+        blockCharBtn.style.display = (e && currentChatType === 'private') ? '' : 'none';
+        blockCharBtn.textContent = (e && e.blockedByMe) ? '解除拉黑' : '拉黑好友';
+    }
     if (e) {
         document.getElementById('setting-char-avatar-preview').src = e.avatar;
         renderBoundWorldBooks('private', e.worldBookIds || []);

@@ -583,44 +583,66 @@ function setupCustomizeApp() {
 
         // === 字体库 ===
         if (e.target.id === 'lib-font-upload') {
-            const file = e.target.files[0];
-            if (!file) return;
+            const files = Array.from(e.target.files || []);
+            if (!files.length) { e.target.value = ''; return; }
 
             const validTypes = ['font/ttf', 'font/woff', 'font/woff2', 'font/otf'];
             const validExtensions = ['.ttf', '.woff', '.woff2', '.otf'];
-            const fileExt = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
-
-            if (!validTypes.includes(file.type) && !validExtensions.includes(fileExt)) {
-                showToast('不支持的字体格式，请上传 ttf, woff, woff2 或 otf 文件');
-                e.target.value = '';
-                return;
-            }
+            const presets = _getFontPresets();
+            const added = [];
+            const skipped = [];
+            const stamp = Date.now();
+            const total = files.length;
 
             try {
-                showToast('正在处理字体文件...');
-                const presetId = 'font_' + Date.now();
-                const fontFamily = 'CustomFont_' + Date.now();
+                showToast(total > 1 ? `正在处理 ${total} 个字体文件…` : '正在处理字体文件...');
 
-                await dexieDB.customFonts.put(await (window.MieFontStore ? MieFontStore.put(presetId, file) : { id: presetId, file: file, timestamp: Date.now() }));
+                /* 一次可以选多个：逐个处理，谁的格式不认识就跳过谁，别一个坏文件把整批带崩 */
+                for (let i = 0; i < total; i++) {
+                    const file = files[i];
+                    const fileExt = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+                    if (!validTypes.includes(file.type) && !validExtensions.includes(fileExt)) {
+                        skipped.push(file.name);
+                        continue;
+                    }
+                    try {
+                        const presetId = 'font_' + stamp + '_' + i;
+                        const fontFamily = 'CustomFont_' + stamp + '_' + i;
 
-                const presetName = (file.name.replace(/\.[^.]+$/, '') || '').trim() || '自定义字体';
-                const presets = _getFontPresets();
-                const existIdx = presets.findIndex(p => p.name === presetName);
-                const newPreset = { id: presetId, name: presetName, isCustom: true, fontFamily: fontFamily };
-                if (existIdx >= 0) {
-                    // 同名覆盖：旧预设若是本地上传，顺带清掉旧字体文件
-                    const old = presets[existIdx];
-                    if (old.isCustom && old.id) { try { await dexieDB.customFonts.delete(old.id); if (window.MieFontStore) MieFontStore.remove(old.id); } catch (err) { /* 忽略 */ } }
-                    presets[existIdx] = newPreset;
-                } else {
-                    presets.push(newPreset);
+                        await dexieDB.customFonts.put(await (window.MieFontStore ? MieFontStore.put(presetId, file) : { id: presetId, file: file, timestamp: Date.now() }));
+
+                        const presetName = (file.name.replace(/\.[^.]+$/, '') || '').trim() || ('自定义字体' + (total > 1 ? ' ' + (i + 1) : ''));
+                        const newPreset = { id: presetId, name: presetName, isCustom: true, fontFamily: fontFamily };
+                        const existIdx = presets.findIndex(p => p.name === presetName);
+                        if (existIdx >= 0) {
+                            // 同名覆盖：旧预设若是本地上传，顺带清掉旧字体文件
+                            const old = presets[existIdx];
+                            if (old.isCustom && old.id) { try { await dexieDB.customFonts.delete(old.id); if (window.MieFontStore) MieFontStore.remove(old.id); } catch (err) { /* 忽略 */ } }
+                            presets[existIdx] = newPreset;
+                        } else {
+                            presets.push(newPreset);
+                        }
+
+                        await injectCustomFont(newPreset);
+                        added.push(presetName);
+                    } catch (err) {
+                        console.error('字体上传失败:', file && file.name, err);
+                        skipped.push(file ? file.name : '未知文件');
+                    }
                 }
-                _saveFontPresets(presets);
 
-                await injectCustomFont(newPreset);
-                populateFontLibSelects();
+                if (added.length) {
+                    _saveFontPresets(presets);
+                    populateFontLibSelects();
+                }
 
-                showToast('「' + presetName + '」已保存到字体库');
+                if (added.length === 0) {
+                    showToast('字体上传失败，请确认是 ttf / woff / woff2 / otf 文件');
+                } else if (added.length === 1 && skipped.length === 0) {
+                    showToast('「' + added[0] + '」已保存到字体库');
+                } else {
+                    showToast(`已添加 ${added.length} 个字体` + (skipped.length ? `，${skipped.length} 个格式不支持已跳过` : ''));
+                }
             } catch (error) {
                 console.error('字体上传失败:', error);
                 showToast('字体上传失败，请重试');
@@ -1765,7 +1787,7 @@ function renderCustomizeForm() {
             </div>
         </div>
         <!-- 文件选择框放在折叠头之外：放进 header 时，label 转发给 input 的点击会冒泡触发 header 折叠 -->
-        <input type="file" id="lib-font-upload" accept=".ttf,.woff,.woff2,.otf,font/ttf,font/woff,font/woff2,font/otf" style="display:none;">
+        <input type="file" id="lib-font-upload" accept=".ttf,.woff,.woff2,.otf,font/ttf,font/woff,font/woff2,font/otf" multiple style="display:none;">
     </div>
     `;
 
@@ -2492,7 +2514,7 @@ function captureDesktopSnapshot() {
     return {
         icons: deepClone(db.customIcons || {}),
         wallpaper: db.wallpaper || '',
-        homeScreenMode: db.homeScreenMode || 'night',
+        homeScreenMode: db.homeScreenMode || 'day',
         homeArrange: db.homeArrange || 'grid',
         layoutOrder: deepClone(db.homeLayoutOrder || []),
         layoutPages: deepClone(db.homeLayoutPages || [[]]),
@@ -2570,6 +2592,10 @@ async function applyIconPreset(name) {
     // 旧预设只有 icons 字段，缺字段就跳过，保持和以前一样只换图标
     applyDesktopSnapshot(preset.snapshot || { icons: preset.icons });
     await saveData();
+    // 预设里带了日夜模式时，把主屏 class 和 Menu 外观一并对齐
+    if (typeof applyHomeScreenMode === 'function') {
+        try { await applyHomeScreenMode(db.homeScreenMode || 'day'); } catch (e) { /* ignore */ }
+    }
     renderCustomizeForm();
     setupHomeScreen();
     showToast('桌面预设已应用');

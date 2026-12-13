@@ -265,8 +265,9 @@
         '篝火': { file: 'fire', vol: 0.17, main: '篝火' },
         '壁炉': { file: 'fire', vol: 0.17, main: '篝火' },
         '鸟叫': { file: 'birds', vol: 0.14, main: '鸟叫' },
-        '夜声': { file: 'room', vol: 0.16, main: '夜声' },
-        '夜晚': { file: 'room', vol: 0.16, main: '夜声' },
+        /* 夜声不再用打包的内置录音：只播用户自己上传的采样，没传就不垫底 */
+        '夜声': { file: 'room', vol: 0.16, main: '夜声', noBuiltin: true },
+        '夜晚': { file: 'room', vol: 0.16, main: '夜声', noBuiltin: true },
         '被子': { file: 'fabric', vol: 0.2, main: '被子' },
         '被窝': { file: 'fabric', vol: 0.2, main: '被子' }
     };
@@ -406,12 +407,14 @@
         if (!scene || _bed) return;
         const spec = BED_SCENES[scene];
         if (!spec) return;
-        let src = 'audio/ambience/' + spec.file + '.mp3';
+        let src = spec.noBuiltin ? '' : 'audio/ambience/' + spec.file + '.mp3';
         try {
             // 用户自己加的场景采样优先；内置那批合成 wav 不参与，垫底要的是真录音
             const mine = (await listSfx(spec.main)).filter(r => !r.builtIn);
             if (mine.length) src = URL.createObjectURL(mine[Math.floor(Math.random() * mine.length)].blob);
         } catch (e) { /* 没自定义素材就用内置 */ }
+        /* 这个场景没有内置素材、用户也没传：直接不垫底，别去请求一个不存在的文件 */
+        if (!src) return;
         const audio = new Audio(src);
         audio.loop = true;
         audio.volume = 0;
@@ -1018,6 +1021,8 @@
             const sections = [];
             for (const key of Object.keys(SFX_LABELS)) {
                 const isBed = BED_MAIN.includes(key);
+                /* 这个场景还有没有自带的内置录音（夜声已经去掉了） */
+                const hasBuiltin = isBed && !(BED_SCENES[key] && BED_SCENES[key].noBuiltin);
                 /* 垫底场景只认用户自己加的：早期那批内置是程序合成的短音，
                    拿来循环会明显听到接缝，现在走 audio/ambience 的真实录音 */
                 const list = (await listSfx(key)).filter(it => !isBed || !it.builtIn);
@@ -1033,14 +1038,14 @@
                             <b class="mmv-sec-title">${SFX_LABELS[key]}</b>
                             <span class="mmv-sec-count">共 ${list.length} 个</span>
                         </div>
-                        ${rows || `<div class="mmv-empty">${isBed ? '未添加 · 用内置录音' : '暂无音效'}</div>`}
+                        ${rows || `<div class="mmv-empty">${hasBuiltin ? '未添加 · 用内置录音' : '暂无音效'}</div>`}
                         <div class="mmv-tools">
                             <label class="mmv-btn">
                                 ＋ 添加音效
                                 <input type="file" accept="audio/*" multiple data-sfx-add="${key}" style="display:none;">
                             </label>
                             <button type="button" class="mmv-btn" data-sfx-gen="${key}">生成</button>
-                            ${isBed ? `<button type="button" class="mmv-btn" data-bed-try="${BED_SCENES[key].file}">试听内置</button>` : ''}
+                            ${hasBuiltin ? `<button type="button" class="mmv-btn" data-bed-try="${BED_SCENES[key].file}">试听内置</button>` : ''}
                         </div>
                     </div>`);
             }

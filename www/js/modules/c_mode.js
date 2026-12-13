@@ -311,6 +311,7 @@
                         <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
                     </button>
                 </header>
+                <div class="c-block-tip" id="c-block-tip" style="display:none"></div>
                 <div id="c-list"></div>
                 <div id="c-typing">对方正在输入…</div>
                 <footer class="c-foot">
@@ -1629,10 +1630,13 @@
         const p = previewOf(x);
         const nm = displayName(x.chat) || '未命名';
         const un = Number(x.chat.unreadCount) || 0;
+        const blkTag = (x.type === 'private' && x.chat.blockedByMe) ? '<span class="c-lnm-tag">已拉黑</span>'
+            : (x.type === 'private' && x.chat.altOf && x.chat.altSide === 'theirs' && x.chat.altExposed) ? '<span class="c-lnm-tag">已识破</span>'
+            : (x.type === 'private' && x.chat.altOf && x.chat.altSide === 'mine') ? '<span class="c-lnm-tag">分身</span>' : '';
         return '<button class="c-lrow' + (x.chat.isPinned ? ' pin' : '') + '" data-act="open" data-id="' + esc(x.id) + '" data-type="' + x.type + '">' +
             '<span class="c-avw">' + av2(convAvatar(x), nm) +
             (un ? '<span class="c-lbg">' + (un > 99 ? '99+' : un) + '</span>' : '') + '</span>' +
-            '<span class="c-lmid"><span class="c-lnm">' + esc(nm) + '</span><span class="c-lpv">' + wxEm(p.pv) + '</span></span>' +
+            '<span class="c-lmid"><span class="c-lnm">' + esc(nm) + blkTag + '</span><span class="c-lpv">' + wxEm(p.pv) + '</span></span>' +
             '<span class="c-lrt"><span class="c-ltm">' + esc(p.ts ? fmtListTime(p.ts) : '') + '</span></span></button>';
     }
 
@@ -2427,6 +2431,16 @@
         if (!chat) { list.innerHTML = ''; return; }
         if (!chat.history) chat.history = [];
 
+        const blockTip = document.getElementById('c-block-tip');
+        if (blockTip) {
+            if (currentChatType === 'private' && chat.blockedByChar) {
+                blockTip.textContent = '你已被 ' + (displayName(chat) || 'TA') + ' 拉黑，消息 TA 收不到';
+                blockTip.style.display = 'block';
+            } else {
+                blockTip.style.display = 'none';
+            }
+        }
+
         // 打字指示：B 侧正在生成（点了触发按钮 / B 侧自动回复）→ 显示，否则收起
         if (typeof isGenerating !== 'undefined' && isGenerating) showTyping();
         else hideTyping();
@@ -2522,6 +2536,14 @@
             html += body;
             html += readMark;
             html += '</div>';
+            /* 拉黑关系成立后：发出的消息在气泡下方挂一行灰色小字 */
+            if (me && currentChatType === 'private' && (chat.blockedByMe || chat.blockedByChar)
+                && (Number(msg.timestamp) || 0) >= (Number(chat.blockedAt || chat.blockedByCharAt) || 0)) {
+                msg.rejected = true;
+            }
+            if (msg.rejected) {
+                html += '<div class="c-reject">消息已发出，但被对方拒收了</div>';
+            }
         });
         list.innerHTML = html;
         // 多图折叠：把占位容器初始化成 chat-photo-stack；展开状态按消息 id 记住，列表重建后恢复

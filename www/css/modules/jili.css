@@ -929,3 +929,7 @@ body #jili-screen[data-jili-theme="light"] [data-ov="dm"]{--dm-bg:#f4f5f7;--dm-i
 .jl-dm-settings>b{display:block;padding:4px 0 14px;color:var(--jl-ink);font-size:calc(15px * var(--app-font-scale, 1));text-align:center}
 .jl-dm-settings button{height:48px;border:0;border-top:1px solid var(--jl-line);background:none;color:var(--jl-ink);font-size:calc(15px * var(--app-font-scale, 1));cursor:pointer}
 .jl-dm-settings button:active{background:rgba(127,127,127,.1)}
+
+/* 刚保存的新主播：闪一下黑边，让用户一眼看到它在列表末尾 */
+.jl-lib-row.jl-row-new{animation:jlRowNew 1.8s ease-out both;box-shadow:inset 0 0 0 2px rgba(17,17,17,.55)}
+@keyframes jlRowNew{0%{background:#ececef}70%{background:#ececef}100%{background:transparent}}

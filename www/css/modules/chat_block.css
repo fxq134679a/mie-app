@@ -1,0 +1,191 @@
+/* 拉黑：聊天列表标记 + 消息拒收提示（对齐糯叽叽的灰字样式） */
+.chat-blocked-tag {
+    flex: none;
+    margin-left: 6px;
+    padding: 0 4px;
+    font-size: 11px;
+    line-height: 15px;
+    color: #9a9a9a;
+    border: 1px solid #d9d9d9;
+    border-radius: 4px;
+}
+
+.msg-rejected-tip {
+    width: 100%;
+    margin-top: 6px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #9a9a9a;
+}
+
+/* 微信（C）模式 */
+#c-app .c-lnm-tag {
+    margin-left: 5px;
+    padding: 0 3px;
+    font-size: 10px;
+    line-height: 14px;
+    font-weight: 400;
+    color: #9a9a9a;
+    border: 1px solid #d9d9d9;
+    border-radius: 3px;
+    vertical-align: 1px;
+}
+
+#c-app .c-reject {
+    margin: -4px 0 10px;
+    text-align: center;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.4;
+    color: #9a9a9a;
+}
+
+/* TA 拉黑我：聊天顶部一条提示 */
+.char-block-banner {
+    flex: none;
+    padding: 8px 12px;
+    text-align: center;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.4;
+    color: #6f6f6f;
+    background: #efefef;
+}
+
+#c-app .c-block-tip {
+    flex: none;
+    padding: 6px 12px;
+    text-align: center;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.4;
+    color: #8a8a8a;
+    background: #f0f0f0;
+}
+
+/* 偷看手机：消息列表里的黑名单入口 */
+.peek-blacklist-entry-icon {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    border-radius: 10px;
+    background: #f2f2f2;
+    margin-right: 10px;
+}
+
+.peek-unblock-btn {
+    flex: none;
+    margin-left: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: #e05a5a;
+    background: #fff;
+    border: 1px solid #f0c9c9;
+    border-radius: 999px;
+}
+
+.peek-blacklist-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: #8a8a8a;
+    background: #ececec;
+}
+
+/* 拉黑横幅：换个身份找TA */
+.cbb-alt-btn {
+    flex: none;
+    margin-left: 8px;
+    padding: 2px 10px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #5a7de0;
+    background: #fff;
+    border: 1px solid #c9d4f0;
+    border-radius: 999px;
+}
+
+/* 我的档案：身份切换 + 小号设置 */
+.mp-id-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.mp-id-chip {
+    padding: 4px 12px;
+    font-size: 13px;
+    color: #555;
+    background: #f2f2f2;
+    border: 1px solid transparent;
+    border-radius: 999px;
+}
+
+.mp-id-chip.active {
+    color: #111;
+    background: #fff;
+    border-color: #333;
+    font-weight: 600;
+}
+
+.mp-alt-panel {
+    padding: 4px 0 12px;
+}
+
+.mp-alt-avatar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.mp-alt-avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    object-fit: cover;
+    cursor: pointer;
+    background: #eee;
+}
+
+.mp-alt-status {
+    font-size: 12px;
+    color: #999;
+    margin-top: 2px;
+}
+
+.mp-alt-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.mp-alt-actions .btn {
+    flex: 1;
+}
+
+/* 小号弹窗：选角色行 */
+.alt-pick-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 4px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.alt-pick-name {
+    flex: 1;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.alt-pick-actions {
+    display: flex;
+    gap: 6px;
+    flex: none;
+}

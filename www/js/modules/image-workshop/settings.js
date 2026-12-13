@@ -188,6 +188,22 @@ async function fetchGPTModels(apiUrl, apiKey) {
     return (data.data || []).map(m => m.id).filter(Boolean);
 }
 
+// 顶部右上角的生图 API 入口：点开弹窗改地址/密钥/模型（全局一份）
+function initWorkshopApiModal() {
+    const modal = document.getElementById('ws-api-modal');
+    const openBtn = document.getElementById('workshop-api-btn');
+    if (!modal || !openBtn) return;
+    const open = () => { modal.style.display = 'flex'; };
+    const close = () => { modal.style.display = 'none'; };
+    if (!openBtn.dataset.bound) {
+        openBtn.dataset.bound = '1';
+        openBtn.addEventListener('click', open);
+        const closeBtn = modal.querySelector('#ws-api-close');
+        if (closeBtn) closeBtn.addEventListener('click', close);
+        modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    }
+}
+
 function initWorkshopModels() {
     const fetchBtn = document.getElementById('workshop-fetch-models-btn');
     const modelSelect = document.getElementById('workshop-api-model');

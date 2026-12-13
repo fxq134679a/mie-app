@@ -289,6 +289,34 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
 
+                                <!-- 允许 TA 拉黑我 -->
+                                <div class="feature-card" data-feature="allow-block-me">
+                                    <div class="feature-card-header">
+                                        <div class="feature-card-icon">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg>
+                                        </div>
+                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-allow-block-me" data-ios-cb-skip>
+                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
+                                        </label>
+                                    </div>
+                                    <div class="feature-card-body">
+                                        <div class="feature-card-title">允许 TA 拉黑我</div>
+                                    </div>
+                                </div>
+
+                                <!-- 我怀疑你是（小号识破） -->
+                                <div class="feature-card" data-feature="suspect-alt" id="suspect-alt-card" style="display:none">
+                                    <div class="feature-card-header">
+                                        <div class="feature-card-icon">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8a8.5 8.5 0 0 1-7.6 4.7a8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8a8.5 8.5 0 0 1 4.7-7.6a8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                                        </div>
+                                    </div>
+                                    <div class="feature-card-body">
+                                        <div class="feature-card-title">我怀疑你是…</div>
+                                    </div>
+                                </div>
+
                                 <!-- 朋友圈互动 -->
                                 <div data-a-hide class="feature-card" data-feature="moments">
                                     <div class="feature-card-header">
@@ -512,6 +540,7 @@ const chatSettingsHtml = `
                             </div>
                         </div>
 
+                        <button type="button" class="kkt-danger-btn" id="block-char-btn" style="display:none">拉黑好友</button>
                         <button type="button" class="kkt-danger-btn" id="clear-chat-history-btn">清空聊天记录</button>
                         <button type="button" class="kkt-danger-btn" id="delete-character-btn" style="display:none">删除角色</button>
                     </div>

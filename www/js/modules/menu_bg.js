@@ -477,7 +477,7 @@
         modal.classList.add('open');
         modal.setAttribute('aria-hidden', 'false');
         var panel = modal.querySelector('.mmb-up__panel');
-        if (panel) panel.classList.toggle('night', readTheme() === 'night');
+        if (panel) panel.classList.toggle('night', effNight());
 
         renderPresetUpload(skipped);
         setTimeout(function () {
@@ -777,6 +777,13 @@
         try { return localStorage.getItem(THEME_KEY) === 'night' ? 'night' : 'day'; } catch (e) { return 'day'; }
     }
 
+    /* 主屏是否处于夜间：主屏开夜间时 Menu 强制跟夜间，主屏回日间则恢复用户自己选的外观 */
+    var _homeNight = false;
+
+    function effNight() {
+        return _homeNight || readTheme() === 'night';
+    }
+
     function isMenuActive() {
         var s = document.getElementById('more-screen');
         return !!(s && s.classList.contains('active'));
@@ -786,11 +793,11 @@
     function syncNavTheme() {
         var nav = document.getElementById('global-bottom-nav');
         if (!nav) return;
-        nav.classList.toggle('mv-night', readTheme() === 'night' && isMenuActive());
+        nav.classList.toggle('mv-night', effNight() && isMenuActive());
     }
 
     function applyTheme() {
-        var night = readTheme() === 'night';
+        var night = effNight();
         var screen = document.getElementById('more-screen');
         if (screen) screen.classList.toggle('more-night', night);
         var seg = document.getElementById('mmb-theme-seg');
@@ -1372,7 +1379,11 @@
                 var night = btn.getAttribute('data-theme') === 'night';
                 try { localStorage.setItem(THEME_KEY, night ? 'night' : 'day'); } catch (e2) { /* ignore */ }
                 applyTheme();
-                toast(night ? 'Menu 已切换为夜间' : 'Menu 已切换为日间');
+                if (_homeNight && !night) {
+                    toast('主屏是夜间模式，Menu 跟随为夜间');
+                } else {
+                    toast(night ? 'Menu 已切换为夜间' : 'Menu 已切换为日间');
+                }
             });
         }
     }
@@ -1397,7 +1408,15 @@
         onScreenChange: onScreenChange,
         hasBg: function () { return isVideo() || !!readBg(); },
         isVideo: isVideo,
-        isNight: function () { return readTheme() === 'night'; },
+        isNight: function () { return effNight(); },
+        // 主屏日夜切换时由 ui.js 调用：夜间只在主屏为夜间时“压过”用户自己的 Menu 外观，
+        // 主屏回到日间就把 Menu 还原成用户之前选的那套（不改动 THEME_KEY）。
+        setHomeNight: function (v) {
+            v = !!v;
+            if (v === _homeNight) return;
+            _homeNight = v;
+            applyTheme();
+        },
         // 供角色设置页复用：读取这里存下来的预设（视频 / 图片）
         listPresets: readPresets,
         getPreset: function (id) {
@@ -1426,7 +1445,10 @@
         if (ed && ed.classList.contains('open')) layoutStage();
     });
 
-    function init() { bind(); bindCard(); bindPresets(); renderPresets(); watchSettingsScreen(); applyTheme(); apply(); applyCard(); sync(); }
+    function init() {
+        try { _homeNight = (typeof db !== 'undefined' && db && db.homeScreenMode) ? db.homeScreenMode !== 'day' : false; } catch (e) { _homeNight = false; }
+        bind(); bindCard(); bindPresets(); renderPresets(); watchSettingsScreen(); applyTheme(); apply(); applyCard(); sync();
+    }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {

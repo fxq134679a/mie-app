@@ -38,6 +38,7 @@ const chatRoomHtml = `
                 </button>
             </div>
         </header>
+        <div class="char-block-banner" id="char-block-banner" style="display:none;"></div>
         <header class="app-header" id="chat-room-header-select" style="display: none;">
             <button class="action-btn" id="cancel-multi-select-btn">取消</button>
             <div class="title-container">

@@ -92,6 +92,36 @@ function updateWorldBookSelectCount() {
     if (moveBtn) {
         moveBtn.disabled = count === 0;
     }
+    const upBtn = document.getElementById('move-up-world-book-btn');
+    if (upBtn) {
+        upBtn.disabled = count !== 1;
+    }
+}
+
+/** 往前移一格：和同一层、同一类型里前一本换位置（用 wbOrder 记顺序，刷新也不会丢） */
+async function moveSelectedWorldBookUp() {
+    if (selectedWorldBookIds.size !== 1) {
+        showToast('一次只能移一本');
+        return;
+    }
+    const id = [...selectedWorldBookIds][0];
+    const item = db.worldBooks.find(w => w.id === id);
+    if (!item) return;
+    const isSibling = w => w.parentId === item.parentId && w.type === item.type;
+    const shown = wbSortByOrder(db.worldBooks.filter(isSibling));
+    const at = shown.indexOf(item);
+    if (at <= 0) {
+        showToast('已经在最前面了');
+        return;
+    }
+    // 先把这一层的当前显示顺序固化下来，再和前一格对调
+    shown.forEach((w, k) => { w.wbOrder = k; });
+    const prev = shown[at - 1];
+    item.wbOrder = at - 1;
+    prev.wbOrder = at;
+    await saveData();
+    renderWorldBookList();
+    if (typeof triggerHapticFeedback === 'function') { try { triggerHapticFeedback('success'); } catch (e) {} }
 }
 
 // 获取文件夹及其所有子文件夹中的条目ID
@@ -123,9 +153,14 @@ function hasGlobalAncestor(entryId) {
     return null;
 }
 
-// 将全局文件夹的条目绑定到所有角色和群组
+// 判断条目是否被关闭（关闭的条目不参与全局绑定、不会被注入提示词）
+function wbEntryIsOff(item) {
+    return !item || item.enabled === false || item.disable === true;
+}
+
+// 将全局文件夹的条目绑定到所有角色和群组（已关闭的条目跳过）
 async function bindGlobalFolderToAll(folderId) {
-    const entryIds = getFolderEntryIds(folderId);
+    const entryIds = getFolderEntryIds(folderId).filter(id => !wbEntryIsOff(db.worldBooks.find(wb => wb.id === id)));
     if (entryIds.length === 0) return;
     db.characters.forEach(char => {
         if (!char.worldBookIds) char.worldBookIds = [];
@@ -156,6 +191,30 @@ async function unbindGlobalFolderFromAll(folderId) {
             group.worldBookIds = group.worldBookIds.filter(id => !idSet.has(id));
         }
     });
+}
+
+// 同步单个全局条目的绑定：条目被关闭 → 从所有角色/群组解绑；重新开启 → 绑回所有角色/群组
+async function syncGlobalEntryBinding(entryId) {
+    const entry = db.worldBooks.find(wb => wb.id === entryId);
+    if (!entry || !hasGlobalAncestor(entryId)) return;
+    if (wbEntryIsOff(entry)) {
+        const idSet = new Set([entryId]);
+        db.characters.forEach(char => {
+            if (char.worldBookIds) char.worldBookIds = char.worldBookIds.filter(i => !idSet.has(i));
+        });
+        db.groups.forEach(group => {
+            if (group.worldBookIds) group.worldBookIds = group.worldBookIds.filter(i => !idSet.has(i));
+        });
+    } else {
+        db.characters.forEach(char => {
+            if (!char.worldBookIds) char.worldBookIds = [];
+            if (!char.worldBookIds.includes(entryId)) char.worldBookIds.push(entryId);
+        });
+        db.groups.forEach(group => {
+            if (!group.worldBookIds) group.worldBookIds = [];
+            if (!group.worldBookIds.includes(entryId)) group.worldBookIds.push(entryId);
+        });
+    }
 }
 
 /**
@@ -499,6 +558,14 @@ async function applyWorldBookBatch() {
         return;
     }
     const count = wbBatchApply(patch, folderPatch, targetIds);
+    // 批量改了启用状态：全局条目同步解绑/绑回
+    if (patch.disable !== undefined) {
+        for (const item of db.worldBooks) {
+            if (item && item.type === 'entry' && hasGlobalAncestor(item.id)) {
+                await syncGlobalEntryBinding(item.id);
+            }
+        }
+    }
     closeWorldBookBatchModal();
     renderWorldBookList();
     showToast(`已应用设置到 ${count} 个条目`);
@@ -598,6 +665,24 @@ function wbRootFolders() {
     return (db.worldBooks || []).filter(item => item && item.type === 'folder' && !item.parentId);
 }
 
+/**
+ * 按用户排好的顺序（wbOrder）排序。
+ * 库里是按主键存的，刷新后数组顺序会回到主键序，所以显示顺序得靠 wbOrder 记。
+ * 一条都没有 wbOrder 的老数据原样返回，行为不变。
+ */
+function wbSortByOrder(list) {
+    if (!Array.isArray(list) || list.length < 2) return list;
+    if (!list.some(w => w && typeof w.wbOrder === 'number')) return list;
+    const base = new Map();
+    list.forEach((w, i) => { if (w) base.set(w, i); });
+    return list.slice().sort((a, b) => {
+        const ao = (a && typeof a.wbOrder === 'number') ? a.wbOrder : 1e9;
+        const bo = (b && typeof b.wbOrder === 'number') ? b.wbOrder : 1e9;
+        if (ao !== bo) return ao - bo;
+        return (base.get(a) || 0) - (base.get(b) || 0);
+    });
+}
+
 function wbCategoryIdOf(book) {
     if (!book) return WB_CAT_UNCATEGORIZED_ID;
     if (book.global) return WB_CAT_GLOBAL_ID;
@@ -608,7 +693,7 @@ function wbCategoryIdOf(book) {
 /** 展示用分类卡片：全局 → 自定义（按存储顺序）→ 未分类 */
 function wbCategoryCards() {
     const cats = getWbCategories().filter(c => c && c.id);
-    const rootBooks = wbRootFolders();
+    const rootBooks = wbSortByOrder(wbRootFolders());
     const cards = [];
     const globalCat = cats.find(c => c.id === WB_CAT_GLOBAL_ID) || { id: WB_CAT_GLOBAL_ID, name: '全局', builtin: true };
     cards.push({
@@ -2130,7 +2215,7 @@ async function setupWorldBookApp() {
     });
 
     // 点击世界书：先播「掀页」动效，动画到点再进入（不再依赖长按）
-    worldBookListContainer.addEventListener('click', e => {
+    worldBookListContainer.addEventListener('click', async e => {
         // 分类卡片：进入该分类的世界书列表
         const catCard = e.target.closest('.wb-cat-card');
         if (catCard) {
@@ -2163,20 +2248,9 @@ async function setupWorldBookApp() {
         }
 
         if (item.type === 'folder') {
-            const book = itemCard.querySelector('.wb-book');
-            const enter = () => {
-                wbPathStack.push({ id: item.id, name: item.name });
-                renderWorldBookList();
-            };
-            if (book && worldBookListContainer.classList.contains('grid-view')) {
-                // 动效接管：它会在纸页盖住屏幕的那一刻回调 enter，进入的瞬间用户看不出来
-                if (window.WorldBookOpen && WorldBookOpen.play(book, item, enter)) return;
-                // 兜底（省电模式 / 卡片太小）：纯 CSS 翻封面，也得能进去
-                book.classList.add('is-open');
-                setTimeout(enter, 460);
-                return;
-            }
-            enter();
+            // 点封面直接进条目页：入场动画整段去掉，点了就切页
+            wbPathStack.push({ id: item.id, name: item.name });
+            renderWorldBookList();
             return;
         }
 
@@ -2189,6 +2263,8 @@ async function setupWorldBookApp() {
                 target.enabled = turningOn;
                 target.disable = !turningOn;
                 switchEl.classList.toggle('on', turningOn);
+                // 全局条目：关闭即从所有角色/群组解绑，开启则绑回
+                if (hasGlobalAncestor(id)) await syncGlobalEntryBinding(id);
                 saveData().catch(err => console.error('世界书条目开关持久化失败:', err));
             }
             return;
@@ -2222,6 +2298,8 @@ async function setupWorldBookApp() {
 
     document.getElementById('delete-selected-world-books-btn').addEventListener('click', deleteSelectedWorldBooks);
     document.getElementById('move-selected-world-books-btn').addEventListener('click', moveSelectedWorldBooksToTarget);
+    const moveUpBtn = document.getElementById('move-up-world-book-btn');
+    if (moveUpBtn) moveUpBtn.addEventListener('click', () => { moveSelectedWorldBookUp(); });
     document.getElementById('cancel-wb-multi-select-btn').addEventListener('click', exitWorldBookMultiSelectMode);
 
     // 世界书条目页右上角查看图标：眼睛 ↔ 划掉的眼睛，图标即状态（不再整块变黑）
@@ -2349,6 +2427,7 @@ function renderWorldBookList() {
             return item.parentId === currentFolder.id;
         });
     }
+    currentItems = wbSortByOrder(currentItems);
 
     document.getElementById('no-world-books-placeholder').style.display = currentItems.length === 0 ? 'block' : 'none';
     // 搜索无结果时给个明确的提示语

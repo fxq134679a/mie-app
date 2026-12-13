@@ -254,11 +254,14 @@
     color: #4a3b30;
     text-align: center;
     word-break: break-all;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: block;
     width: 100%;
+}
+
+.grid-view .wb-item-name .wb-global-badge {
+    display: block;
+    width: fit-content;
+    margin: 4px auto 0;
 }
 
 .wb-global-badge {

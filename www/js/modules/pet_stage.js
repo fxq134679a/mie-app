@@ -355,13 +355,27 @@
         if (!g.presets.length) g.presets.push({ id: 'ps_default', name: '预设 1' });
     }
 
-    /* 圆点位置按角色、按预设各存一份；没摆过的就是默认 */
+    /* 同一个预设里可以摆很多颗圆点：没摆过的按环形错开，别全叠在中间 */
+    function defaultDotPos(i) {
+        if (!i) return { x: 0, y: 0 };
+        const ring = Math.floor((i - 1) / 6);
+        const ang = ((i - 1) % 6) * 60 * Math.PI / 180 - Math.PI / 2;
+        const r = 104 + ring * 86;
+        return { x: Math.round(Math.cos(ang) * r), y: Math.round(Math.sin(ang) * r) };
+    }
+
     function applyDotPos(pid) {
         const map = (chat && chat.petDotPos && chat.petDotPos[pid]) || {};
-        S.dots.forEach(d => {
+        S.dots.forEach((d, i) => {
             const p = map[d.id];
-            d.x = p ? (Number(p.x) || 0) : 0;
-            d.y = p ? (Number(p.y) || 0) : 0;
+            if (p) {
+                d.x = Number(p.x) || 0;
+                d.y = Number(p.y) || 0;
+            } else {
+                const def = defaultDotPos(i);
+                d.x = def.x;
+                d.y = def.y;
+            }
         });
     }
 
@@ -544,15 +558,16 @@
         if (!dotLayer) return;
         // 圆点只在加号（标记条）打开时才露出来，关掉就收起但位置照存
         if (!isDotBarOpen()) { dotLayer.innerHTML = ''; return; }
-        const d = dotById(S.dotId);
-        if (!d) { dotLayer.innerHTML = ''; return; }
-        const halo = d.size * d.range / 100;
-        dotLayer.innerHTML =
-            '<div class="pet-dot" data-did="' + d.id + '" style="--c:' + d.color + ';--halo:' + hexRgba(d.color, 0.2) + ';--halo-line:' + hexRgba(d.color, 0.34) + ';--hs:' + halo.toFixed(1) + 'px;--ds:' + d.size + 'px;transform:translate(' + (d.x || 0) + 'px,' + (d.y || 0) + 'px)">' +
-            '<span class="pd-halo"></span>' +
-            '<span class="pd-core"></span>' +
-            '<button type="button" class="pd-del" data-dot-del="1">删除</button>' +
-            '</div>';
+        if (!S.dots.length) { dotLayer.innerHTML = ''; return; }
+        // 同一预设里的圆点全部显示，各自独立摆放
+        dotLayer.innerHTML = S.dots.map(d => {
+            const halo = d.size * d.range / 100;
+            return '<div class="pet-dot' + (d.id === S.dotId ? ' is-cur' : '') + '" data-did="' + d.id + '" style="--c:' + d.color + ';--halo:' + hexRgba(d.color, 0.2) + ';--halo-line:' + hexRgba(d.color, 0.34) + ';--hs:' + halo.toFixed(1) + 'px;--ds:' + d.size + 'px;transform:translate(' + (d.x || 0) + 'px,' + (d.y || 0) + 'px)">' +
+                '<span class="pd-halo"></span>' +
+                '<span class="pd-core"></span>' +
+                '<button type="button" class="pd-del" data-dot-del="1">删除</button>' +
+                '</div>';
+        }).join('');
     }
 
     function renderDotBar() {
@@ -584,7 +599,7 @@
     function isDotBarOpen() { return !!dotBar && dotBar.classList.contains('on'); }
 
     /* ── 计时（左上角开始钮） ── */
-    const T = { running: false, startAt: 0, elapsed: 0, tickId: null, hideId: null, showTime: false, records: [] };
+    const T = { running: false, startAt: 0, elapsed: 0, tickId: null, hideId: null, showTime: false, hasRun: false, records: [] };
 
     function fmtSec(sec) {
         const s = Math.max(0, Math.floor(sec));
@@ -605,10 +620,10 @@
         syncSendBtn();
     }
 
-    /* 结束后且有摸的记录：开始钮旁边亮出「发送」 */
+    /* 结束过一次计时：开始钮旁边亮出「发送」 */
     function syncSendBtn() {
         if (!sendBtn) return;
-        const on = !T.running && (T.records || []).length > 0;
+        const on = !T.running && !!T.hasRun;
         sendBtn.classList.toggle('on', on);
         const scr = screen || document.getElementById(SCREEN_ID);
         if (scr) scr.classList.toggle('has-send', on);
@@ -617,7 +632,10 @@
     /* 发送：先把摸页关掉回聊天页，再逐条落提示，最后触发角色回复 */
     function sendRecords() {
         const recs = (T.records || []).slice();
-        if (!recs.length) return;
+        if (!recs.length) {
+            if (typeof showToast === 'function') showToast('这次没有记录到操作');
+            return;
+        }
         const chat0 = chat || chatOf();
         if (!chat0) return;
         if (typeof isGenerating !== 'undefined' && isGenerating) {
@@ -631,7 +649,13 @@
             return ph ? ph.name : '';
         }).filter(Boolean);
 
-        const tips = ['你摸了对方（场景「' + ((p0 && p0.name) || '预设') + '」' + (photoNames.length ? '｜部位：' + photoNames.join('、') : '') + '）'];
+        // 首条把这次碰到的所有圆点部位都列全（去重，按先后顺序）
+        const touchNames = [];
+        recs.forEach(r => { if (r.dot && touchNames.indexOf(r.dot) < 0) touchNames.push(r.dot); });
+
+        const tips = ['你摸了对方（场景「' + ((p0 && p0.name) || '预设') + '」' +
+            (photoNames.length ? '｜部位：' + photoNames.join('、') : '') +
+            (touchNames.length ? '｜碰了：' + touchNames.join('、') : '') + '）'];
         recs.forEach(r => tips.push((r.tool ? '你用' + r.tool + '碰了对方的' : '你摸了对方的') + r.dot + '（' + r.gesture + '·' + (r.deep ? '重' : '轻') + '）'));
 
         close();
@@ -678,6 +702,7 @@
         }
         clearTimeout(T.hideId);
         T.running = true;
+        T.hasRun = true;
         T.startAt = Date.now();
         T.elapsed = 0;
         T.showTime = true;
@@ -692,6 +717,7 @@
         clearInterval(T.tickId); T.tickId = null;
         clearTimeout(T.hideId); T.hideId = null;
         T.running = false; T.elapsed = 0; T.showTime = false; T.startAt = 0;
+        T.hasRun = false;
         T.records = [];
         S.toolId = null;
         toolPos = { x: 0, y: 0 };
@@ -892,6 +918,9 @@
             range: range,
             color: dotColor
         };
+        const def = defaultDotPos(S.dots.length);
+        d.x = def.x;
+        d.y = def.y;
         S.dots.push(d);
         S.dotId = d.id;
         closeDotDialog();
@@ -930,7 +959,6 @@
         const it = dotList && dotList.querySelector('.pdb-item[data-did="' + id + '"]');
         if (it && it.scrollIntoView) { try { it.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) {} }
     }
-
     /* ── 工具管理（设置里开）＋ 计时中左侧工具栏 ── */
     function toolThumbInner(t) {
         return t.img
@@ -1139,21 +1167,28 @@
 
     function gestureByKind(kind) { return gestureStore().find(g => g.kind === kind) || null; }
 
-    /* 当前显示的这枚圆点：碰到中心=重点（敏感），碰到范围圈=轻碰 */
+    /* 当前预设里的圆点全都可摸：落在核心=重点（敏感），落在范围圈=轻碰；多颗重叠时取最近/最实的那颗 */
     function hitDot(x, y) {
-        const d = dotById(S.dotId);
-        if (!d || !dotLayer) return null;
-        const el = dotLayer.querySelector('.pet-dot[data-did="' + d.id + '"]');
-        if (!el) return null;
-        const core = el.querySelector('.pd-core');
-        if (!core) return null;
-        const cr = core.getBoundingClientRect();
-        const ccx = cr.left + cr.width / 2, ccy = cr.top + cr.height / 2;
-        const dist = Math.hypot(x - ccx, y - ccy);
-        if (dist <= cr.width / 2 + 4) return { d: d, deep: true };
-        const hr = d.size * d.range / 200;   // 范围圈半径
-        if (dist <= hr) return { d: d, deep: false };
-        return null;
+        if (!dotLayer) return null;
+        const els = dotLayer.querySelectorAll('.pet-dot');
+        let best = null, bestDeep = false, bestDist = Infinity;
+        els.forEach(function (el) {
+            const d = dotById(el.dataset.did);
+            if (!d) return;
+            const core = el.querySelector('.pd-core');
+            if (!core) return;
+            const cr = core.getBoundingClientRect();
+            const dist = Math.hypot(x - (cr.left + cr.width / 2), y - (cr.top + cr.height / 2));
+            const hr = d.size * d.range / 200;   // 范围圈半径
+            let deep = false, hit = false;
+            if (dist <= cr.width / 2 + 4) { deep = true; hit = true; }
+            else if (dist <= hr) { deep = false; hit = true; }
+            if (!hit) return;
+            if (!best || (deep && !bestDeep) || (deep === bestDeep && dist < bestDist)) {
+                best = d; bestDeep = deep; bestDist = dist;
+            }
+        });
+        return best ? { d: best, deep: bestDeep } : null;
     }
 
     function flashDot(id) {

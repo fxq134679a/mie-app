@@ -151,10 +151,11 @@ function startDebugEdit(messageId) {
         
         newDeleteBtn.addEventListener('click', async () => {
             if (confirm('【调试模式】确定要永久删除这条消息吗？')) {
-                chat.history = chat.history.filter(m => m.id !== messageId);
-                
+                purgeDeletedMessages(chat, new Set([messageId]));
+
                 if (currentChatType === 'private') {
                     recalculateChatStatus(chat);
+                    if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
                 }
 
                 await saveData(); 
@@ -626,13 +627,49 @@ function favoriteSelectedChatMessages() {
     }
 }
 
+/* 删除消息 = 这次对话根本没发生过：
+   1) 从历史里彻底移除；2) 别的消息里引用它的那截也一起去掉；
+   3) 它要是当时那张状态卡的来源，那张卡也撤掉并让顶栏那行字跟着回退。
+   只挪 DOM 不清理这些，AI 下一轮还会从引用/状态卡里读到它。 */
+function purgeDeletedMessages(chat, idSet) {
+    if (!chat || !Array.isArray(chat.history)) return 0;
+    const ids = (idSet instanceof Set) ? idSet : new Set(idSet || []);
+    if (!ids.size) return 0;
+    const removed = chat.history.filter(m => m && ids.has(m.id));
+    chat.history = chat.history.filter(m => !(m && ids.has(m.id)));
+
+    // 引用：被删的那条如果被谁引用过，引用块里是有原文的，必须一起清掉
+    chat.history.forEach(m => {
+        if (m && m.quote && m.quote.messageId && ids.has(m.quote.messageId)) delete m.quote;
+    });
+
+    // 状态卡：删掉的如果是「状态更新」那条，把当时生成的卡也撤掉
+    const sp = chat.statusPanel;
+    if (sp && Array.isArray(sp.history) && sp.history.length) {
+        removed.forEach(msg => {
+            if (!msg || !msg.isStatusUpdate) return;
+            let best = -1, bestGap = Infinity;
+            sp.history.forEach((h, i) => {
+                const gap = Math.abs((h && h.timestamp ? h.timestamp : 0) - (msg.timestamp || 0));
+                if (gap < bestGap) { bestGap = gap; best = i; }
+            });
+            if (best >= 0 && bestGap < 15000) sp.history.splice(best, 1);
+        });
+        const top = sp.history[0] || null;
+        sp.currentStatusHtml = top ? (top.html || '') : '';
+        sp.currentStatusRaw = top ? (top.raw || '') : '';
+    }
+    return removed.length;
+}
+
 async function deleteSingleMessage(messageId) {
     removeContextMenu();
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
     if (!chat) return;
-    chat.history = chat.history.filter(m => m.id !== messageId);
+    purgeDeletedMessages(chat, new Set([messageId]));
     if (currentChatType === 'private') {
         recalculateChatStatus(chat);
+        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
     }
     await saveData();
     currentPage = 1;
@@ -647,10 +684,11 @@ async function deleteSelectedChatMessages() {
     const deletedCount = selectedMessageIds.size;
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
     if (!chat) { showToast('找不到当前聊天，无法删除'); return; }
-    chat.history = chat.history.filter(m => !selectedMessageIds.has(m.id));
+    purgeDeletedMessages(chat, new Set(selectedMessageIds));
 
     if (currentChatType === 'private') {
         recalculateChatStatus(chat);
+        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
     }
 
     await saveData();

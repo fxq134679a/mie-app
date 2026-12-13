@@ -679,6 +679,12 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     if (avatarClass.includes('avatar-invisible')) {
         wrapper.classList.add('avatar-invisible-layout');
     }
+    /* 拉黑关系成立后自己发出的消息都算拒收：我拉黑 TA，或 TA 拉黑我（只对私聊生效） */
+    if (currentChatType === 'private' && chat && message.role === 'user'
+        && (chat.blockedByMe || chat.blockedByChar)
+        && (Number(message.timestamp) || 0) >= (Number(chat.blockedAt || chat.blockedByCharAt) || 0)) {
+        message.rejected = true;
+    }
     const bubbleRow = document.createElement('div');
     bubbleRow.className = 'message-bubble-row';
     let bubbleElement;
@@ -1367,8 +1373,95 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             }
         }
 
+        /* 此时此刻（线下模式）：解析 [线下邀请:…] / [惊喜上门:…] 标记 → 气泡内邀请卡片 */
+        let tmMarker = null;
+        if (!isSent && currentChatType === 'private' && typeof window.MieTmoment !== 'undefined') {
+            try {
+                const _tm = window.MieTmoment.extractMarkers(displayedContent);
+                if (_tm.invite || _tm.surprise) {
+                    tmMarker = _tm;
+                    displayedContent = _tm.clean;
+                }
+            } catch (e) { /* 忽略 */ }
+        }
+
         /* 韩语学习模式下，历史消息/纯文本消息同样拆词（不依赖双语解析） */
         bubbleElement.innerHTML = `<span class="bubble-content">${renderBubbleText(displayedContent, chat.stardustEnabled === false ? null : message.dust)}</span>`;
+
+        if (tmMarker) {
+            try {
+                const inv = window.MieTmoment.ensureInviteForMessage(chat.id, message, tmMarker.surprise || tmMarker.invite, tmMarker.surprise ? 'surprise' : 'invite');
+                const card = document.createElement('div');
+                card.className = 'tm-invite-card';
+                const typeEl = document.createElement('div');
+                typeEl.className = 'tm-invite-type';
+                typeEl.textContent = tmMarker.surprise ? '惊 喜 上 门' : '线 下 邀 请 函';
+                const bodyEl = document.createElement('div');
+                bodyEl.className = 'tm-invite-body';
+                bodyEl.textContent = `「${tmMarker.surprise || tmMarker.invite}」`;
+                card.appendChild(typeEl);
+                card.appendChild(bodyEl);
+                if (tmMarker.surprise) {
+                    if (message.tsurpriseDone) {
+                        const done = document.createElement('div');
+                        done.className = 'tm-invite-done';
+                        done.textContent = '你开了门——';
+                        card.appendChild(done);
+                    } else {
+                        const acts = document.createElement('div');
+                        acts.className = 'tm-invite-actions';
+                        const go = document.createElement('button');
+                        go.type = 'button';
+                        go.className = 'tmiv-yes';
+                        go.textContent = '去开门';
+                        go.addEventListener('click', ev => {
+                            ev.stopPropagation();
+                            message.tsurpriseDone = true;
+                            saveData();
+                            window.MieTmoment.openSurprise(chat.id, tmMarker.surprise);
+                        });
+                        acts.appendChild(go);
+                        card.appendChild(acts);
+                    }
+                } else if (inv.accepted) {
+                    const done = document.createElement('div');
+                    done.className = 'tm-invite-done';
+                    done.textContent = '已接受 · 进入线下剧情';
+                    card.appendChild(done);
+                } else if (inv.ignored) {
+                    const done = document.createElement('div');
+                    done.className = 'tm-invite-done';
+                    done.textContent = '已忽略';
+                    card.appendChild(done);
+                } else {
+                    const acts = document.createElement('div');
+                    acts.className = 'tm-invite-actions';
+                    const yes = document.createElement('button');
+                    yes.type = 'button';
+                    yes.className = 'tmiv-yes';
+                    yes.textContent = '接受';
+                    yes.addEventListener('click', ev => {
+                        ev.stopPropagation();
+                        window.MieTmomentUI.acceptInviteFromChat(inv.id);
+                    });
+                    const no = document.createElement('button');
+                    no.type = 'button';
+                    no.className = 'tmiv-no';
+                    no.textContent = '不了';
+                    no.addEventListener('click', ev => {
+                        ev.stopPropagation();
+                        window.MieTmomentUI.ignoreInviteFromChat(inv.id);
+                        renderMessages();
+                    });
+                    acts.appendChild(yes);
+                    acts.appendChild(no);
+                    card.appendChild(acts);
+                }
+                bubbleElement.appendChild(card);
+            } catch (e) {
+                console.warn('[TM] 邀请卡片渲染失败:', e);
+            }
+        }
         if (!chat.useCustomBubbleCss) {
             bubbleElement.style.backgroundColor = bubbleTheme.bg;
             bubbleElement.style.color = bubbleTheme.text;
@@ -1474,6 +1567,13 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         if (message.stickers && message.stickers.length > 0 && typeof buildStickerRow === 'function') {
             wrapper.appendChild(buildStickerRow(message, chat));
         }
+    }
+    /* 被拉黑后发出的消息：气泡下方一行灰色小字，与糯叽叽一致 */
+    if (message && message.rejected) {
+        const rejectTip = document.createElement('div');
+        rejectTip.className = 'msg-rejected-tip';
+        rejectTip.textContent = '消息已发出，但被对方拒收了';
+        wrapper.appendChild(rejectTip);
     }
     return wrapper;
 }

@@ -116,7 +116,8 @@ function setupMemoryJournalScreen() {
                 createdAt,
                 chatId: currentChatId,
                 chatType: currentChatType,
-                isFavorited: false,
+                /* 手动写的总结就是想让 TA 记住的，默认直接进上下文 */
+                isFavorited: true,
                 manual: true
             });
             await saveData();
@@ -2058,7 +2059,7 @@ async function generateJournal(start, end, includeFavorited = false) {
 
                 // 如果是自定义风格，注入额外要求
                 if (styleSettings.mode === 'custom') {
-                    const customWorldBooks = (styleSettings.customWorldBookIds || []).map(id => db.worldBooks.find(wb => wb.id === id)).filter(Boolean).sort((a, b) => (a.depth || 100) - (b.depth || 100));
+                    const customWorldBooks = (styleSettings.customWorldBookIds || []).map(id => db.worldBooks.find(wb => wb.id === id)).filter(Boolean).filter(wb => wb.disable !== true && wb.enabled !== false).sort((a, b) => (a.depth || 100) - (b.depth || 100));
                     const customStyleContent = customWorldBooks.map(wb => wb.content).join('\n\n');
                     
                     if (customStyleContent) {
@@ -2237,7 +2238,7 @@ async function generateDiary() {
 
         const styleSettings = chat.journalStyleSettings || { mode: 'default' };
         if (styleSettings.mode === 'custom') {
-            const customWorldBooks = (styleSettings.customWorldBookIds || []).map(id => db.worldBooks.find(wb => wb.id === id)).filter(Boolean).sort((a, b) => (a.depth || 100) - (b.depth || 100));
+            const customWorldBooks = (styleSettings.customWorldBookIds || []).map(id => db.worldBooks.find(wb => wb.id === id)).filter(Boolean).filter(wb => wb.disable !== true && wb.enabled !== false).sort((a, b) => (a.depth || 100) - (b.depth || 100));
             const customStyleContent = customWorldBooks.map(wb => wb.content).join('\n\n');
             if (customStyleContent) {
                 prompt += `**日记格式/风格要求**（优先严格遵守）：\n${customStyleContent}\n\n`;

@@ -227,12 +227,18 @@ function renderCommunityFeed() {
     if (!db.communityMoments) db.communityMoments = [];
     const moments = db.communityMoments;
 
-    if (moments.length === 0) {
+    /* 拉黑关系：互相看不到对方的朋友圈动态 */
+    const blockedAuthors = new Set((db.characters || [])
+        .filter(c => c.blockedByMe || c.blockedByChar)
+        .map(c => c.remarkName || c.name));
+    const visibleMoments = moments.filter(m => !(m.author && blockedAuthors.has(m.author)));
+
+    if (visibleMoments.length === 0) {
         feedContainer.innerHTML = '<div style="text-align: center; padding: 50px; color: #999;">暂无动态</div>';
         return;
     }
 
-    const sorted = [...moments].sort((a, b) => b.timestamp - a.timestamp);
+    const sorted = [...visibleMoments].sort((a, b) => b.timestamp - a.timestamp);
     let html = '';
     const _cuName = (getCommunityUserInfo() || {}).name || '';
 

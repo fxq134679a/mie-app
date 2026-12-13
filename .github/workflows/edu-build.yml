@@ -1,0 +1,117 @@
+name: Build Edu IPA (unsigned) - 额度不足
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS runner 标签'
+        required: false
+        default: 'macos-26'
+        type: choice
+        options:
+          - macos-26
+          - macos-15
+          - macos-latest
+  push:
+    branches: [main]
+    paths:
+      - 'apps/edu/www/**'
+      - 'apps/edu/ios/**'
+      - 'apps/edu/capacitor.config.json'
+      - 'apps/edu/package.json'
+      - '.github/workflows/edu-build.yml'
+
+jobs:
+  build:
+    name: xcodebuild (no signing)
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/edu
+
+    steps:
+      - name: 拉代码
+        uses: actions/checkout@v4
+
+      - name: 装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/edu/package-lock.json
+
+      - name: 装依赖
+        run: npm ci
+
+      - name: 同步网页资源到 iOS 工程
+        run: npx cap sync ios
+
+      - name: 校验原生配置
+        run: |
+          set -e
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$P" | grep -q "额度不足" || { echo "::error::Info.plist 显示名不对"; exit 1; }
+          test -f ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png || { echo "::error::缺少 App 图标"; exit 1; }
+          test -f ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme || { echo "::error::缺少共享 scheme"; exit 1; }
+          grep -q "com.uwu.eduquota" ios/App/App.xcodeproj/project.pbxproj || { echo "::error::bundle id 不对"; exit 1; }
+          echo "✔ 配置校验通过"
+
+      - name: 显示工具版本
+        run: |
+          xcodebuild -version
+          swift --version || true
+
+      - name: 编译（不签名）
+        run: |
+          set -e
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            -clonedSourcePackagesDirPath .spm-packages \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build > build.log 2>&1 || true
+          echo "--- 编译错误（error:）---"
+          grep -n "error:" build.log | head -40 || true
+          echo "--- 最后 80 行 ---"
+          tail -n 80 build.log
+          if grep -q "BUILD SUCCEEDED" build.log; then
+            echo "✔ 编译成功"
+          else
+            grep "error:" build.log | head -10 | awk '{print "::error::" $0}' || true
+            echo "::error::xcodebuild 编译失败，错误行见上方 error: 摘要"
+            exit 1
+          fi
+
+      - name: 打成 ipa
+        run: |
+          set -e
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP" ]; then echo "::error::没找到 .app"; exit 1; fi
+          echo "产物目录: $APP"
+          du -sh "$APP"
+          ls "$APP" | head -20
+          rm -rf Payload Edu-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/App.app
+          zip -qry Edu-unsigned.ipa Payload
+          echo "--- ipa 结果 ---"
+          ls -l Edu-unsigned.ipa
+          SIZE=$(stat -f%z Edu-unsigned.ipa)
+          echo "ipa 大小: $SIZE 字节 (约 $((SIZE / 1024 / 1024)) MB)"
+          if [ "$SIZE" -lt 524288 ]; then echo "::error::ipa 小于 0.5MB，构建产物异常"; exit 1; fi
+          echo "IPA_PATH=$PWD/Edu-unsigned.ipa" >> "$GITHUB_ENV"
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: Edu-unsigned-ipa
+          path: apps/edu/Edu-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error

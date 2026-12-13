@@ -8,7 +8,7 @@
         (db.worldBooks || []).forEach(function (book) {
             if (ids.indexOf(book.id) < 0) return;
             (book.entries || []).forEach(function (e) {
-                if (!e || e.active === false) return;
+                if (!e || e.active === false || e.disable === true || e.enabled === false) return;
                 text += (e.name || '') + ':' + (e.content || '') + '\n';
             });
         });

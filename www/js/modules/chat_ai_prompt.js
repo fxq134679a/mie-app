@@ -1,5 +1,39 @@
 /* 语音标记说明：动作音（轻喘/吻）永远可写；环境音（雨声/水声…）是否可写
    取决于角色/全局的环境音开关，关掉时连提示词一起收掉，免得模型写了没素材匹配。 */
+/* 拉黑规则：只在角色真的被反复冒犯时才会输出 [拉黑我:原因] */
+function blockRuleHint(character) {
+    if (character.allowBlockMe === false) return '';
+    const me = character.myName || '对方';
+    return `\n[拉黑]\n只有${me}反复踩你真正不能接受的地方（同一件事你明确拒绝过、TA 还继续，而且你确实生气了），你才可以拉黑 TA：在回复最后单独一行输出 [拉黑我:生气的原因]。拉黑会把 TA 之后的消息全部拒收，是很重的反应，拌嘴、吃醋、普通吵架都不要用。\n`;
+}
+
+/* 小号会话：分「我找TA」和「TA来找我」两种，注入对应的认知提示 */
+function altHint(character) {
+    if (!character || !character.altOf) return '';
+    if (character.altSide === 'mine') {
+        return `\n[小号会话]\n对面这次不是用平时的身份，而是用「${character.myName}」这个陌生身份来找你。你不认识这个人，也不知道TA是谁。请像面对一个陌生网友一样自然地聊天；如果TA的言行让你起疑，可以怀疑，但不要无故点破。\n`;
+    }
+    const owner = (db.characters || []).find(c => c.id === character.altOf);
+    const ownerName = owner ? (owner.realName || owner.name) : '另一个人';
+    const exposed = character.altExposed ? '对方已经识破了你，不用再装，按你真实身份和当下心情回应。' : '绝对不许主动承认、暗示或暴露你的真实身份。';
+    return `\n[小号潜伏]\n你正在用小号「${character.realName}」和${character.myName}聊天。TA不知道你是谁——你的真实身份是${ownerName}。${exposed}\n对外的身份说法：${character.altPersonaHint || '普通网友'}。你容易露出的破绽：${character.altTellSign || '没有特别的破绽'}。聊天风格按上面的小号设定来。\n`;
+}
+
+/* 线下模式联动：自动线下邀请 + 惊喜上门（各自有开关，标记由聊天渲染解析成卡片） */
+function tmomentHint(character) {
+    const S = (typeof db !== 'undefined' && db.tmoment && db.tmoment.settings) || {};
+    if (!S.autoInvite && !S.surprise) return '';
+    const me = (character && character.myName) || '对方';
+    let hint = '\n[线下世界]\n除了微信聊天，你和' + me + '之间也存在真实的线下世界（约会、吃饭、散步、上门拜访……）。\n';
+    if (S.autoInvite) {
+        hint += `当你真心想和${me}线下见面时（想约会、想一起吃饭、想出门走走等），可以在回复的最末尾另起一行输出标记：[线下邀请:你想邀请做的事，20字以内]。对方接受后你们就会进入线下剧情。不要频繁使用，只在情绪和剧情都自然的时候用，大部分回复不要带。\n`;
+    }
+    if (S.surprise) {
+        hint += `如果你非常想念${me}，可以极少次地、毫无预告地直接出现在TA面前给TA惊喜：在回复的最末尾另起一行输出标记：[惊喜上门:你出现在哪里、带来什么，20字以内]。这个标记要非常克制，偶尔一次才有惊喜感。\n`;
+    }
+    return hint;
+}
+
 function voiceMarkerHint(character) {
     const ambOn = !(window.MinimaxVoice && window.MinimaxVoice.ambEnabled && !window.MinimaxVoice.ambEnabled(character && character.id));
     let line = '  - 语音内容里的声音效果标记：需要呼吸声时插入（轻喘）、亲吻声时插入（吻）。标记只是配音提示不是文字，必须根据上下文和当前场景判断：只有聊天确实进入亲吻、爱抚等亲密情节时才插入，日常聊天一律不要用；一条语音最多插1个。\n';
@@ -177,9 +211,9 @@ function generatePrivateSystemPrompt(character, wbResult) {
         }
         prompt += `</参考资料>\n\n`;
 
-        const favoritedJournals = (character.memoryJournals || []).filter(j => j.isFavorited).map(j => `标题：${j.title}\n内容：${j.content}`).join('\n\n---\n\n');
-        if (favoritedJournals) {
-            prompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${favoritedJournals}\n</剧情记忆>\n\n`;
+        const journalMemory = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '';
+        if (journalMemory) {
+            prompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemory}\n</剧情记忆>\n\n`;
         }
 
         // 收藏库·keepsake：标记说明 + 每轮事实（ta 的手）
@@ -204,6 +238,9 @@ function generatePrivateSystemPrompt(character, wbResult) {
         
         prompt += `现在，根据用户的最新发言，继续对话吧。\n`;
         prompt += `️**最后提醒**：在生成回复前，请再次检查：(1) 你的回复是否符合人设？(2) 是否违反了世界书的任何规则？(3) 是否违反了用户的任何要求（如"不要提到某个人"）？如有违反，必须重新生成。\n`;
+        prompt += blockRuleHint(character);
+    prompt += altHint(character);
+    prompt += tmomentHint(character);
         
         if (character.myName) {
             prompt = prompt.replace(/\{\{user\}\}/gi, character.myName);
@@ -260,13 +297,10 @@ function generatePrivateSystemPrompt(character, wbResult) {
     }
 
     prompt += `<memoir>\n`
-        const favoritedJournals = (character.memoryJournals || [])
-        .filter(j => j.isFavorited)
-        .map(j => `标题：${j.title}\n内容：${j.content}`)
-        .join('\n\n---\n\n');
+    const journalMemoryU = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '';
 
-    if (favoritedJournals) {
-        prompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${favoritedJournals}\n\n`;
+    if (journalMemoryU) {
+        prompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemoryU}\n\n`;
     }
     prompt += `</memoir>\n\n`
     // 收藏库·keepsake：标记说明 + 每轮事实（ta 的手）
@@ -478,6 +512,11 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
 
     prompt += `</Chatting Guidelines>\n`
 
+    // 生图规则（绘图工坊里维护）：管角色发不发照片、图片描述怎么写
+    if (typeof buildImageRulesPromptSection === 'function') {
+        prompt += buildImageRulesPromptSection(character);
+    }
+
     prompt += `21. 不要主动终止聊天进程，除非我明确提出。保持你的人设，自然地进行对话。\n`;
     prompt += `22. ️**最后提醒**：在生成回复前，请再次检查：(1) 你的回复是否符合人设？(2) 是否违反了世界书的任何规则？(3) 是否违反了用户的任何要求（如"不要提到某个人"）？如有违反，必须重新生成。\n`;
     
@@ -489,6 +528,10 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
     if (typeof buildChatPresetPromptSection === 'function') {
         prompt += buildChatPresetPromptSection(character);
     }
+
+    prompt += blockRuleHint(character);
+    prompt += altHint(character);
+    prompt += tmomentHint(character);
 
     return prompt;
 }
@@ -556,13 +599,10 @@ function calculateTokenBreakdown(chatId, chatType = 'private') {
         });
     }
 
-    const favoritedJournals = (chat.memoryJournals || [])
-        .filter(j => j.isFavorited)
-        .map(j => `标题：${j.title}\n内容：${j.content}`)
-        .join('\n\n---\n\n');
+    const journalMemoryAll = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
     let memoryText = '';
-    if (favoritedJournals) {
-        memoryText = `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${favoritedJournals}\n\n`;
+    if (journalMemoryAll) {
+        memoryText = `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemoryAll}\n\n`;
     }
 
     // 3. 计算各部分 Token

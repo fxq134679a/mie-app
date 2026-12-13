@@ -80,11 +80,16 @@ function wsApplyCharRecipe(base, bc, opts) {
     const skipAllowed = !(db.workshopSettings && db.workshopSettings.skipCharTagsOnObject === false);
     const skipCharTags = isObject && skipAllowed;
 
-    // 造型：外部指定 > 当前造型；开了「AI 按剧情挑」时，聊天链路会把挑中的名字传进来
+    // 造型：外部指定 > 勾选的那几套里随机一套 > 旧单值；开了「按剧情选」时聊天链路会传具体名字
     let outfit = null;
     if (!skipCharTags) {
         if (o.outfitName) outfit = wsFindOutfitByName(bc, o.outfitName);
-        if (!outfit) outfit = wsFindOutfit(bc, o.outfitId || bc.imgGenOutfitId);
+        if (!outfit) outfit = wsFindOutfit(bc, o.outfitId);
+        if (!outfit) {
+            const ids = (Array.isArray(bc.imgGenOutfitIds) ? bc.imgGenOutfitIds : []).filter(id => wsFindOutfit(bc, id));
+            if (ids.length) outfit = wsFindOutfit(bc, ids[Math.floor(Math.random() * ids.length)]);
+        }
+        if (!outfit) outfit = wsFindOutfit(bc, bc.imgGenOutfitId);
     }
 
     const map = (db.workshopSettings && db.workshopSettings.subjectStyleMap) || {};
@@ -246,11 +251,14 @@ function initWorkshopGeneration() {
 // refCfg：{ mode:'lock'|'style', strength:0.1~1 }，来自角色生图配置的「参考图怎么用 + 锁脸强度」
 async function workshopRefsToVibeSettings(baseSettings, refs, refCfg) {
     const { mode, strength } = wsRefConfig(refCfg);
-    // 锁脸：信息提取拉满，让模型尽量拿走长相；只借画面：压低，少抽身份信息
-    const refInfo = mode === 'lock' ? 1 : WS_REF_EXTRACT;
     const images = [];
+    let anyFace = false;
     for (const ref of (refs || [])) {
         if (!ref.src) continue;
+        // 每张图自己决定用法：锁脸区的一律锁脸，画面区的一律只借画面
+        const refMode = ref.kind === 'scene' ? 'style' : (ref.kind === 'face' ? 'lock' : mode);
+        const infoExtracted = refMode === 'lock' ? 1 : WS_REF_EXTRACT;
+        const refStrength = refMode === 'lock' ? strength : Math.min(strength, WS_REF_EXTRACT);
         let b64 = ref.src;
         if (b64.includes(',')) b64 = b64.split(',')[1];
         if (b64.startsWith('/9j/')) {
@@ -268,8 +276,15 @@ async function workshopRefsToVibeSettings(baseSettings, refs, refCfg) {
             });
         }
         const encoding = b64.replace(/\r?\n|\r|\s/g, '');
-        if (encoding) images.push({ encoding, infoExtracted: refInfo, refStrength: strength });
+        if (encoding) {
+            if (refMode === 'lock') anyFace = true;
+            images.push({ encoding, infoExtracted: infoExtracted, refStrength: refStrength });
+        }
     }
+    // 锁脸：信息提取拉满，让模型尽量拿走长相；只借画面：压低，少抽身份信息
+    const finalMode = anyFace ? 'lock' : 'style';
+    const finalInfo = finalMode === 'lock' ? 1 : WS_REF_EXTRACT;
+    const finalStrength = finalMode === 'lock' ? strength : Math.min(strength, WS_REF_EXTRACT);
     if (!images.length) return { ...baseSettings, refMode: mode, refStrength: strength, vibe: { enabled: false } };
     const activeId = 'ws_char_refs';
     const entry = images.length === 1
@@ -277,9 +292,9 @@ async function workshopRefsToVibeSettings(baseSettings, refs, refCfg) {
         : { id: activeId, type: 'group', images };
     return {
         ...baseSettings,
-        refMode: mode,
-        refStrength: strength,
-        vibe: { enabled: true, activeImageId: activeId, infoExtracted: refInfo, refStrength: strength },
+        refMode: finalMode,
+        refStrength: finalStrength,
+        vibe: { enabled: true, activeImageId: activeId, infoExtracted: finalInfo, refStrength: finalStrength },
         vibeLibrary: [entry]
     };
 }

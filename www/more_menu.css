@@ -695,27 +695,13 @@
     background: linear-gradient(115deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.12) 58%, rgba(255,255,255,0.20) 100%) !important;
     -webkit-backdrop-filter: blur(8px) saturate(140%);
     backdrop-filter: blur(8px) saturate(140%);
-    box-shadow:
-        inset 0 1px 1px rgba(255, 255, 255, 0.60),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.28),
-        0 4px 14px rgba(96, 125, 170, 0.12) !important;
+    box-shadow: 0 4px 14px rgba(96, 125, 170, 0.12) !important;
+    /* 去掉胶囊四周的白色描边（用户要求） */
+    border: 0 !important;
+    outline: 0 !important;
 }
 #chat-list-screen.chat-list-variant-v2:not(.chat-list-frosted) #chat-list-container .list-item::before {
-    background: linear-gradient(to bottom, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.07) 20%, rgba(255,255,255,0) 42%);
-}
-
-/* v3 浸色：跟随背景图主色调 */
-#chat-list-screen.chat-list-variant-v3:not(.chat-list-frosted) #chat-list-container .list-item {
-    background: linear-gradient(115deg, rgba(var(--clb-tint-rgb, 186, 208, 224), 0.34) 0%, rgba(255,255,255,0.14) 55%, rgba(var(--clb-tint-rgb, 186, 208, 224), 0.30) 100%) !important;
-    -webkit-backdrop-filter: blur(10px) saturate(2.1);
-    backdrop-filter: blur(10px) saturate(2.1);
-    box-shadow:
-        inset 0 1px 1px rgba(255, 255, 255, 0.62),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.38),
-        0 5px 16px rgba(0, 0, 0, 0.10) !important;
-}
-#chat-list-screen.chat-list-variant-v3:not(.chat-list-frosted) #chat-list-container .list-item::before {
-    background: linear-gradient(to bottom, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.08) 20%, rgba(255,255,255,0) 42%);
+    background: linear-gradient(to bottom, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.04) 20%, rgba(255,255,255,0) 40%);
 }
 
 /* v4 辉光 */
@@ -724,14 +710,13 @@
     -webkit-backdrop-filter: blur(15px) saturate(1.65);
     backdrop-filter: blur(15px) saturate(1.65);
     box-shadow:
-        inset 0 1px 1px rgba(255, 255, 255, 0.90),
-        inset 0 -1px 2px rgba(255, 255, 255, 0.50),
-        inset 0 0 0 1.5px rgba(255, 255, 255, 0.68),
-        0 0 18px rgba(255, 255, 255, 0.35),
-        0 5px 16px rgba(96, 125, 170, 0.13) !important;
+        inset 0 1px 2px rgba(255, 255, 255, 0.34),
+        0 6px 18px rgba(96, 125, 170, 0.14) !important;
+    border: 0 !important;
+    outline: 0 !important;
 }
 #chat-list-screen.chat-list-variant-v4:not(.chat-list-frosted) #chat-list-container .list-item::before {
-    background: linear-gradient(to bottom, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.12) 22%, rgba(255,255,255,0) 48%);
+    background: linear-gradient(to bottom, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.08) 22%, rgba(255,255,255,0) 46%);
 }
 
 /* v5 奶白 */
@@ -739,40 +724,14 @@
     background: linear-gradient(115deg, rgba(255,255,255,0.66) 0%, rgba(255,255,255,0.54) 58%, rgba(255,255,255,0.60) 100%) !important;
     -webkit-backdrop-filter: blur(22px) saturate(1.35);
     backdrop-filter: blur(22px) saturate(1.35);
-    box-shadow:
-        inset 0 1px 1px rgba(255, 255, 255, 0.70),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.45),
-        0 4px 14px rgba(96, 125, 170, 0.11) !important;
+    box-shadow: 0 4px 14px rgba(96, 125, 170, 0.11) !important;
+    border: 0 !important;
+    outline: 0 !important;
 }
 #chat-list-screen.chat-list-variant-v5:not(.chat-list-frosted) #chat-list-container .list-item::before {
-    background: linear-gradient(to bottom, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.09) 20%, rgba(255,255,255,0) 42%);
+    background: linear-gradient(to bottom, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.05) 20%, rgba(255,255,255,0) 40%);
 }
 
-/* --- 预览卡同步液态效果 v2~v5（v1 经典走基础样式，磨砂走 clb-frosted） --- */
-.clb-preview.clb-variant-v2 .clb-mini-item {
-    background: rgba(255,255,255,0.22);
-    -webkit-backdrop-filter: blur(6px) saturate(1.4);
-    backdrop-filter: blur(6px) saturate(1.4);
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35), 0 3px 10px rgba(96,125,170,0.14);
-}
-.clb-preview.clb-variant-v3 .clb-mini-item {
-    background: linear-gradient(115deg, rgba(var(--clb-tint-rgb, 186, 208, 224), 0.38), rgba(var(--clb-tint-rgb, 186, 208, 224), 0.32));
-    -webkit-backdrop-filter: blur(8px) saturate(2.1);
-    backdrop-filter: blur(8px) saturate(2.1);
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45), 0 3px 10px rgba(0,0,0,0.12);
-}
-.clb-preview.clb-variant-v4 .clb-mini-item {
-    background: rgba(255,255,255,0.42);
-    -webkit-backdrop-filter: blur(12px) saturate(1.65);
-    backdrop-filter: blur(12px) saturate(1.65);
-    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.72), 0 0 14px rgba(255,255,255,0.4), 0 3px 10px rgba(96,125,170,0.15);
-}
-.clb-preview.clb-variant-v5 .clb-mini-item {
-    background: rgba(255,255,255,0.62);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.5), 0 3px 10px rgba(96,125,170,0.13);
-}
 /* glass 毛玻璃预览：极透白玻璃 + 白字 */
 .clb-preview.clb-variant-glass .clb-mini-item {
     background: rgba(255,255,255,0.15);
@@ -1167,4 +1126,418 @@
     color: #9a9aa0;
     padding: 14px 2px;
     text-align: center;
+}
+
+/* =========================================================
+   Chats 主题：材质下拉 + 夜间主题（2026-12-13）
+   ========================================================= */
+/* 材质行（跟设置页其它行一致的卡行） */
+#chat-list-bg-screen .clb-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #fff;
+    border: 1px solid #ececec;
+    border-radius: 14px;
+    padding: 11px 14px;
+    margin: 0 0 12px;
+}
+#chat-list-bg-screen .clb-field-label {
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111;
+}
+#chat-list-bg-screen .clb-field-control { flex-shrink: 0; }
+#chat-list-bg-screen .clb-select {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111;
+    text-align: right;
+    padding: 2px 18px 2px 4px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right center;
+    background-size: 10px 6px;
+}
+#chat-list-bg-screen .clb-actions.single {
+    grid-template-columns: 1fr;
+}
+
+/* 选择预设弹窗 */
+.clb-pm {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.32);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+}
+.clb-pm.open { display: flex; }
+.clb-pm__panel {
+    width: 100%;
+    max-height: 74vh;
+    display: flex;
+    flex-direction: column;
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(28px) saturate(1.6);
+    backdrop-filter: blur(28px) saturate(1.6);
+    border-radius: 22px 22px 0 0;
+    border-top: 0.5px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.18);
+    padding: 14px 16px calc(env(safe-area-inset-bottom) + 16px);
+}
+.clb-pm__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 2px 12px;
+}
+.clb-pm__title {
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #111;
+}
+.clb-pm__done {
+    border: none;
+    background: rgba(0, 0, 0, 0.06);
+    color: #111;
+    font: inherit;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+.clb-pm__grid {
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 2px 0 4px;
+}
+.clb-pm__item {
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    text-align: center;
+}
+.clb-pm__thumb {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #f2f2f4 center / cover no-repeat;
+    border: 0.5px solid rgba(0, 0, 0, 0.08);
+}
+.clb-pm__thumb.is-video {
+    background-image: linear-gradient(140deg, #2b303a, #0d1016);
+}
+.clb-pm__item.on .clb-pm__thumb {
+    outline: 2.5px solid #111;
+    outline-offset: 1.5px;
+}
+.clb-pm__play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.clb-pm__name {
+    display: block;
+    margin-top: 6px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: #333;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.clb-pm__empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #9a9aa0;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    padding: 22px 0 26px;
+}
+
+/* 清透 / 辉光 / 奶白：头像也去掉白色描边（用户要求） */
+#chat-list-screen.chat-list-variant-v2 #chat-list-container .chat-avatar,
+#chat-list-screen.chat-list-variant-v2 #chat-list-container .group-avatar,
+#chat-list-screen.chat-list-variant-v4 #chat-list-container .chat-avatar,
+#chat-list-screen.chat-list-variant-v4 #chat-list-container .group-avatar,
+#chat-list-screen.chat-list-variant-v5 #chat-list-container .chat-avatar,
+#chat-list-screen.chat-list-variant-v5 #chat-list-container .group-avatar {
+    border: 0 !important;
+    box-shadow: 0 2px 6px rgba(96, 125, 170, 0.18) !important;
+}
+
+/* ---------- 夜间主题：整页 ---------- */
+#chat-list-screen.chat-list-night-mode {
+    position: relative;
+    background: #0a0a0c !important;
+}
+#chat-list-screen.chat-list-night-mode > .content {
+    position: relative;
+    z-index: 1;
+}
+/* 夜间背景图层（图片 / 视频） */
+.clb-night-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    display: none;
+    pointer-events: none;
+}
+.clb-night-layer.on { display: block; }
+.clb-night-layer video,
+.clb-night-layer img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+}
+/* 有夜间背景时整页压暗：无论背景多亮，都在夜间主题之上（保证黑材质、白字成立） */
+.clb-night-layer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(to bottom,
+        rgba(0, 0, 0, 0.80) 0%,
+        rgba(0, 0, 0, 0.62) 26%,
+        rgba(0, 0, 0, 0.56) 60%,
+        rgba(0, 0, 0, 0.72) 86%,
+        rgba(0, 0, 0, 0.84) 100%);
+}
+/* 夜间：底部悬浮导航也换成黑玻璃 */
+body.clb-night-body #global-bottom-nav {
+    background: linear-gradient(160deg, rgba(30, 30, 34, 0.74), rgba(10, 10, 12, 0.66)) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.10),
+        0 12px 32px -12px rgba(0, 0, 0, 0.62) !important;
+}
+body.clb-night-body #global-bottom-nav .nav-item {
+    color: rgba(255, 255, 255, 0.55) !important;
+}
+body.clb-night-body #global-bottom-nav .nav-item.active {
+    color: #ffffff !important;
+}
+#chat-list-screen.chat-list-night-mode .chat-list-header,
+#chat-list-screen.chat-list-night-mode .chat-category-tabs {
+    background: transparent !important;
+    position: relative;
+    z-index: 2;
+}
+#chat-list-screen.chat-list-night-mode .chat-list-header .title,
+#chat-list-screen.chat-list-night-mode .chat-list-header .action-btn,
+#chat-list-screen.chat-list-night-mode .back-btn,
+#chat-list-screen.chat-list-night-mode .chat-plus-btn {
+    color: #fff !important;
+}
+#chat-list-screen.chat-list-night-mode .chat-plus-btn {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    box-shadow: none !important;
+}
+/* 分类胶囊：夜间玻璃 */
+#chat-list-screen.chat-list-night-mode .tab-item {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: rgba(255, 255, 255, 0.72) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+#chat-list-screen.chat-list-night-mode .tab-item.active {
+    background: rgba(255, 255, 255, 0.92) !important;
+    border-color: rgba(255, 255, 255, 0.92) !important;
+    color: #0a0a0c !important;
+}
+/* 条目文字统一白色 */
+#chat-list-screen.chat-list-night-mode #chat-list-container .list-item .item-name,
+#chat-list-screen.chat-list-night-mode #chat-list-container .list-item .item-preview,
+#chat-list-screen.chat-list-night-mode #chat-list-container .list-item .item-time {
+    color: rgba(255, 255, 255, 0.94) !important;
+}
+#chat-list-screen.chat-list-night-mode #chat-list-container .list-item .item-preview,
+#chat-list-screen.chat-list-night-mode #chat-list-container .list-item .item-time {
+    color: rgba(255, 255, 255, 0.60) !important;
+}
+#chat-list-screen.chat-list-night-mode #chat-list-container .chat-avatar,
+#chat-list-screen.chat-list-night-mode #chat-list-container .group-avatar {
+    border-color: rgba(255, 255, 255, 0.10) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+#chat-list-screen.chat-list-night-mode #chat-list-container .unread-badge {
+    background: #fa5252;
+    color: #fff;
+}
+
+/* 夜间胶囊一律不用 backdrop-filter：iOS 上模糊会溢出圆角，把条目之间的空隙一起糊掉（空隙必须清晰） */
+/* n1 墨黑：深黑纵向渐变，无高光 */
+#chat-list-screen.chat-list-nvariant-n1 #chat-list-container .list-item {
+    background: linear-gradient(170deg, rgba(26, 26, 31, 0.92) 0%, rgba(13, 13, 16, 0.94) 62%, rgba(8, 8, 10, 0.95) 100%) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.38) !important;
+}
+#chat-list-screen.chat-list-nvariant-n1 #chat-list-container .list-item::before {
+    background: none;
+}
+
+/* n2 磨砂：对齐日间磨砂的质感（暗色版）：黑玻璃 rgba(24,26,32,.48) + blur(14px) + 细磨毛颗粒 */
+#chat-list-screen.chat-list-nvariant-n2 #chat-list-container .list-item {
+    background: rgba(24, 26, 32, 0.48) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(120%);
+    backdrop-filter: blur(14px) saturate(120%);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.16) !important;
+}
+#chat-list-screen.chat-list-nvariant-n2 #chat-list-container .list-item::before {
+    background: none;
+}
+#chat-list-screen.chat-list-nvariant-n2 #chat-list-container .list-item::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.09;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+}
+
+/* n3 曜石：黑底里透一点冷紫夜色，无高光 */
+#chat-list-screen.chat-list-nvariant-n3 #chat-list-container .list-item {
+    background: linear-gradient(150deg, rgba(30, 26, 42, 0.90) 0%, rgba(16, 14, 24, 0.92) 48%, rgba(10, 10, 16, 0.94) 100%) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.36),
+        inset 0 0 14px rgba(120, 100, 200, 0.10) !important;
+}
+#chat-list-screen.chat-list-nvariant-n3 #chat-list-container .list-item::before {
+    background: none;
+}
+
+/* n4 纯黑：实心黑，不模糊 */
+#chat-list-screen.chat-list-nvariant-n4 #chat-list-container .list-item {
+    background: #000 !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+}
+#chat-list-screen.chat-list-nvariant-n4 #chat-list-container .list-item::before {
+    background: none;
+}
+
+/* Friends 设置：日间/夜间背景小标题 */
+#chat-list-bg-screen .clb-sub-label {
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #8a8a90;
+    margin: 2px 2px 8px;
+}
+#chat-list-bg-screen .clb-sub-label + .clb-actions { margin-bottom: 14px; }
+
+/* 有自定义背景时（日/夜通用）：内容层透明，让背景图透出来（原白纸方案把内容层锁死白底，背景图一直被盖住） */
+#contacts-screen.contacts-has-bg .content,
+#contacts-screen.contacts-has-bg .friends-section {
+    background: transparent !important;
+    background-image: none !important;
+}
+#contacts-screen.contacts-night-mode .friends-page-title {
+    text-shadow: none !important;
+}
+
+/* ---------- Friends 页夜间主题：主屏切夜间时生效 ---------- */
+#contacts-screen.contacts-night-mode,
+#contacts-screen.contacts-night-mode .content,
+#contacts-screen.contacts-night-mode .friends-section {
+    background: #0a0a0c !important;
+    background-image: none !important;
+}
+#contacts-screen.contacts-night-mode {
+    color: #ffffff;
+}
+#contacts-screen.contacts-night-mode .friends-page-title {
+    color: #ffffff !important;
+}
+#contacts-screen.contacts-night-mode .friends-top-btn {
+    color: rgba(255, 255, 255, 0.92) !important;
+}
+#contacts-screen.contacts-night-mode .fv2-sec-title {
+    color: rgba(255, 255, 255, 0.92) !important;
+}
+#contacts-screen.contacts-night-mode .fv2-sec-meta,
+#contacts-screen.contacts-night-mode .fv2-empty {
+    color: rgba(255, 255, 255, 0.50) !important;
+}
+#contacts-screen.contacts-night-mode .friends-divider {
+    background: rgba(255, 255, 255, 0.12) !important;
+}
+#contacts-screen.contacts-night-mode .fv2-shelf .fv2-card-name {
+    color: #ffffff !important;
+}
+#contacts-screen.contacts-night-mode .fv2-shelf .fv2-card-status {
+    color: rgba(255, 255, 255, 0.50) !important;
+}
+#contacts-screen.contacts-night-mode #friends-list .friends-row::after {
+    background: rgba(255, 255, 255, 0.10);
+}
+#contacts-screen.contacts-night-mode #friends-list .friends-row:active {
+    background: rgba(255, 255, 255, 0.06);
+}
+#contacts-screen.contacts-night-mode #friends-list .friends-row-name {
+    color: #ffffff !important;
+}
+#contacts-screen.contacts-night-mode #friends-list .friends-row-status {
+    color: rgba(255, 255, 255, 0.58) !important;
+}
+#contacts-screen.contacts-night-mode #friends-list .friends-row-time {
+    color: rgba(255, 255, 255, 0.42) !important;
+}
+#contacts-screen.contacts-night-mode .fv2-quote {
+    color: rgba(255, 255, 255, 0.50) !important;
+}
+#contacts-screen.contacts-night-mode .fv2-more {
+    color: rgba(255, 255, 255, 0.85) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.30) !important;
+}
+/* 夜间搜索面板 */
+#contacts-screen.contacts-night-mode .friend-search-overlay {
+    background: rgba(0, 0, 0, 0.55);
+}
+#contacts-screen.contacts-night-mode .friend-search-bar {
+    background: rgba(28, 28, 32, 0.92);
+}
+#contacts-screen.contacts-night-mode .friend-search-bar input {
+    background: transparent;
+    color: #fff;
+}
+#contacts-screen.contacts-night-mode .friend-search-bar input::placeholder {
+    color: rgba(255, 255, 255, 0.45);
+}
+#contacts-screen.contacts-night-mode .friend-search-cancel {
+    color: rgba(255, 255, 255, 0.85);
 }

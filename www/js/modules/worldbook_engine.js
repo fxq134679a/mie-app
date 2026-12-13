@@ -41,12 +41,15 @@ function wbParseSlashRegex(key) {
 
 function wbMatchKey(text, key, opts) {
     if (!text || !key) return false;
-    if (wbIsShortKey(key)) return true;
+    /* 正则键先判：/a/ 这种单字符正则不能被「过短」规则拦掉 */
     const re = wbParseSlashRegex(key);
     if (re) {
         try { return re.test(text); } catch (e) { return true; }
     }
     if (/[\u4e00-\u9fa5]/.test(key)) return text.indexOf(key) !== -1;
+    /* 过短关键词做不了全词边界，退化为不区分大小写的包含匹配；
+       以前是直接无条件命中，结果主键只填一个字时条目每轮必触发 */
+    if (wbIsShortKey(key)) return text.toLowerCase().indexOf(key.toLowerCase()) !== -1;
     const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const flags = (opts && opts.caseSensitive) ? '' : 'i';
     const whole = !(opts && opts.matchWholeWords === false);
@@ -121,6 +124,7 @@ function wbCollectEntries(owner) {
     return ids
         .map(id => db.worldBooks.find(wb => wb && wb.id === id))
         .filter(Boolean)
+        .filter(wb => wb.disable !== true && wb.enabled !== false)
         .map(wbNormalizeEntry)
         .filter(Boolean);
 }
@@ -151,10 +155,18 @@ function wbResolveGroups(matched, rng) {
     const chosen = [];
     Object.keys(groups).forEach(g => {
         const list = groups[g];
-        const override = list.find(e => e.groupOverride);
-        if (override) {
-            pickedIds.add(override.id);
-            chosen.push(override);
+        /* 组内有「覆盖」标记的条目：只在覆盖条目里按权重随机挑一条，普通条目全部让位 */
+        const overrides = list.filter(e => e.groupOverride);
+        if (overrides.length) {
+            const totalOv = overrides.reduce((s, e) => s + e.groupWeight, 0);
+            let r = rng() * totalOv;
+            let pick = overrides[overrides.length - 1];
+            for (let i = 0; i < overrides.length; i++) {
+                r -= overrides[i].groupWeight;
+                if (r <= 0) { pick = overrides[i]; break; }
+            }
+            pickedIds.add(pick.id);
+            chosen.push(pick);
             return;
         }
         const total = list.reduce((s, e) => s + e.groupWeight, 0);
@@ -234,6 +246,14 @@ function wbProcessWorldBooks(rawEntries, messages, opts) {
         const d = Math.max(1, wbToNum(depth, scanDepth));
         return messages.slice(-d).map(wbMsgText).filter(Boolean).join('\n');
     };
+    /* 每条条目可以有自己的「扫描深度」，所以按深度缓存扫描文本，
+       不能所有条目共用一份 —— 否则条目里填的深度等于没填。 */
+    const scanCache = {};
+    const scanTextAt = d => {
+        const k = String(d);
+        if (scanCache[k] === undefined) scanCache[k] = buildScanText(d);
+        return scanCache[k];
+    };
 
     function pass(entriesIn, scanContent, isRecursion) {
         const matched = [];
@@ -247,7 +267,9 @@ function wbProcessWorldBooks(rawEntries, messages, opts) {
             if (!isRecursion && st && st.cooldownUntil != null && ts < st.cooldownUntil) return;
             const stickyActive = !isRecursion && st && st.stickyUntil != null && ts < st.stickyUntil;
             if (!stickyActive && !entry.constant) {
-                if (!wbMatchEntry(entry, scanContent)) return;
+                /* 条目自己写了深度就按它自己的扫；没写才用默认深度 */
+                const text = isRecursion ? scanContent : scanTextAt(entry.scanDepth || scanDepth);
+                if (!wbMatchEntry(entry, text)) return;
                 if (entry.useProbability && entry.probability < 100) {
                     if (!(entry.probability > 0 && 100 * o.rng() < entry.probability)) return;
                 }
@@ -257,7 +279,7 @@ function wbProcessWorldBooks(rawEntries, messages, opts) {
         return matched;
     }
 
-    let matched = pass(entries, buildScanText(scanDepth), false);
+    let matched = pass(entries, scanTextAt(scanDepth), false);
 
     // 递归扫描：已命中内容再触发其他条目
     const rounds = Math.min(10, Math.max(0, wbToNum(o.maxRecursionSteps, 0)));

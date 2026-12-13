@@ -507,22 +507,49 @@
     pointer-events: none;
 }
 
-#home-screen.day-mode .widget-signature:focus {
-     background-color: rgba(255, 255, 255, 0.1);
+/* ── 首页文字配色：夜间=白字，日间=黑字（跟壁纸明暗对应） ── */
+/* 夜间：白字 + 深色描边，压得住深色 / 彩色壁纸 */
+#home-screen:not(.day-mode) .satellite-oval,
+#home-screen:not(.day-mode) .widget-time,
+#home-screen:not(.day-mode) .widget-date,
+#home-screen:not(.day-mode) .widget-battery,
+#home-screen:not(.day-mode) .widget-signature,
+#home-screen:not(.day-mode) .app-icon .app-name {
+    color: #fff;
+    /* 白字加深色「描边」+ 柔和投影，浅色壁纸上也不至于糊成一片 */
+    text-shadow:
+        -1px 0 1px rgba(0, 0, 0, 0.5),
+        1px 0 1px rgba(0, 0, 0, 0.5),
+        0 -1px 1px rgba(0, 0, 0, 0.5),
+        0 1px 1px rgba(0, 0, 0, 0.5),
+        0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
-#home-screen.day-mode .widget-signature:empty::before {
-    color: rgba(255, 255, 255, 0.7);
+#home-screen:not(.day-mode) .widget-signature:focus {
+    background-color: rgba(255, 255, 255, 0.14);
 }
 
+#home-screen:not(.day-mode) .widget-signature:empty::before {
+    color: rgba(255, 255, 255, 0.72);
+}
+
+/* 日间：黑字 + 浅色描边，浅色壁纸上也看得清 */
 #home-screen.day-mode .satellite-oval,
 #home-screen.day-mode .widget-time,
 #home-screen.day-mode .widget-date,
 #home-screen.day-mode .widget-battery,
 #home-screen.day-mode .widget-signature,
 #home-screen.day-mode .app-icon .app-name {
-    color: var(--white-color);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    color: #000;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
+}
+
+#home-screen.day-mode .widget-signature:focus {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+#home-screen.day-mode .widget-signature:empty::before {
+    color: rgba(0, 0, 0, 0.42);
 }
 
 /* App Grid Widget (INS) */
@@ -1625,16 +1652,8 @@ var(--dot-color);
     z-index: 2100;
 }
 
-/* 夜间模式下 APP 名字黑色 */
-#home-screen:not(.day-mode) .app-icon .app-name {
-    color: #000;
-}
-
-/* 日间模式 APP 名字强制白色（--white-color 实为深灰，不能直接用） */
-#home-screen.day-mode .app-icon .app-name {
-    color: #fff;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-}
+/* APP 名字 / 首页 widget 的黑白字配色统一在上面「首页文字配色」那组规则里处理，
+   这里不要再单独写，否则会跟那组规则打架。 */
 
 /* ===== Ins 通知页 ===== */
 .ig-notif-header { min-height: 52px; }

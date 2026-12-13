@@ -794,6 +794,22 @@ function setupChatRoom() {
     document.getElementById('cancel-reply-btn').addEventListener('click', cancelQuoteReply);
 }
 
+function renderCharBlockBanner(chat) {
+    const el = document.getElementById('char-block-banner');
+    if (!el) return;
+    const isPrivate = !!(chat && db.characters && db.characters.some(c => c.id === chat.id));
+    if (isPrivate && chat.blockedByMe) {
+        el.innerHTML = `<span class="cbb-text">你已拉黑 ${chat.remarkName || chat.name}，TA 的消息收不到</span><button type="button" class="cbb-alt-btn" onclick="event.stopPropagation();MieAltsUI.quickMineFromBanner('${chat.id}')">换个身份找好友</button>`;
+        el.style.display = 'flex';
+    } else if (isPrivate && chat.blockedByChar) {
+        el.textContent = `你已被 ${chat.remarkName || chat.name} 拉黑，消息 TA 收不到`;
+        el.style.display = 'block';
+    } else {
+        el.style.display = 'none';
+        el.textContent = '';
+    }
+}
+
 function openChatRoom(chatId, type) {
     const chat = (type === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
@@ -829,7 +845,8 @@ function openChatRoom(chatId, type) {
     if (typeof renderPeekPhoneIcon === 'function') renderPeekPhoneIcon(chat);
     /* 「专属→上翻历史时显示未读」：换会话时重接滚动监听并清掉上一个角色的计数 */
     if (window.UnseenBelow) window.UnseenBelow.attach(messageArea);
-    chatRoomTitle.textContent = (type === 'private') ? chat.remarkName : chat.name;
+    chatRoomTitle.textContent = (type === 'private') ? (chat.remarkName || chat.name) : chat.name;
+    renderCharBlockBanner(chat);
     const subtitle = document.getElementById('chat-room-subtitle');
     if (type === 'private') {
         subtitle.style.display = (chat.showStatus !== false) ? 'flex' : 'none';

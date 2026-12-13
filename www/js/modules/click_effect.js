@@ -12,13 +12,14 @@
 
     var CSS = [
         '#' + LAYER_ID + '{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;overflow:hidden;transform:translateZ(0);will-change:transform;contain:layout style paint;}',
-        '#' + LAYER_ID + ' .mcf{position:absolute;pointer-events:none;will-change:transform,opacity;}',
+        /* 每颗粒子单独提到合成层：切页卡顿、主线程被占住时，动画仍在合成器上继续跑，不会停在半路 */
+        '#' + LAYER_ID + ' .mcf{position:absolute;pointer-events:none;transform:translateZ(0);backface-visibility:hidden;will-change:transform,opacity;}',
         '#' + LAYER_ID + ' .mcf-star{clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);-webkit-clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}',
         '#' + LAYER_ID + ' .mcf-heart{' + maskRule(HEART_PATH) + '}',
         '#' + LAYER_ID + ' .mcf-petal{border-radius:62% 8% 62% 8%;}',
         '#' + LAYER_ID + ' .mcf-ring{border-radius:50%;border-style:solid;box-sizing:border-box;}',
         /* 真实水面涟漪：同心环由宽亮带 + 灰暗槽交替构成，越往外越宽越淡（贴参考图） */
-        '#' + LAYER_ID + ' .mcf-wave{border-radius:50%;background:' + waterBg() + ';filter:blur(1.1px);}',
+        '#' + LAYER_ID + ' .mcf-wave{border-radius:50%;background:' + waterBg() + ';filter:blur(.5px);}',
         '#' + LAYER_ID + ' .mcf-drop{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(255,255,255,.62) 38%,rgba(255,255,255,.20) 62%,rgba(255,255,255,0) 82%);}',
         '#' + LAYER_ID + ' .mcf-droplet{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.98) 0%,rgba(255,255,255,.55) 52%,rgba(255,255,255,0) 82%);}',
         '#' + LAYER_ID + ' .mcf-bubble{border-radius:50%;border:1px solid rgba(255,255,255,.75);background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.9),rgba(255,255,255,.12) 46%,rgba(180,215,255,.22) 72%,rgba(255,255,255,0));}',
@@ -93,6 +94,20 @@
         if (live > MAX_LIVE) return;
         live++;
         root.appendChild(d);
+        /* 每一帧的 transform 末尾补一个 translateZ(0)：让粒子真的落在独立合成层上。
+           合成层的 transform/opacity 动画由合成器线程推进，主线程被切页渲染占住时也不会停在半路。 */
+        var fr = [];
+        for (var i = 0; i < frames.length; i++) {
+            var f = frames[i] || {};
+            if (f.transform && f.transform.indexOf('translateZ(') < 0) {
+                var kf = { transform: f.transform + ' translateZ(0)' };
+                if (typeof f.opacity === 'number') kf.opacity = f.opacity;
+                if (typeof f.offset === 'number') kf.offset = f.offset;
+                fr.push(kf);
+            } else {
+                fr.push(f);
+            }
+        }
         var removed = false;
         var record = { d: d, anim: null };
         var done = function () {
@@ -106,7 +121,7 @@
         // 页面被挂起时动画不会 finish（后台保活场景），兜底定时清理防粒子堆积
         setTimeout(done, (opts.duration || 800) + (opts.delay || 0) + 200);
         if (typeof d.animate !== 'function') return;
-        var anim = d.animate(frames, opts);
+        var anim = d.animate(fr, opts);
         record.anim = anim;
         actives.push(record);
         anim.onfinish = done;
@@ -121,18 +136,32 @@
         actives.length = 0;
         for (var i = 0; i < list.length; i++) {
             var it = list[i];
+            /* 整层在下面会被藏一帧并清空，这里不需要再逐颗 finish()：
+               少一次强制样式重算，切页那一帧的开销能省一点。 */
             try {
-                if (it.anim && it.anim.playState !== 'finished') {
-                    it.anim.onfinish = null;
-                    it.anim.oncancel = null;
-                    it.anim.finish();   /* 直接跳到终态（透明度 0），不让它停在半路 */
-                }
+                if (it.anim) { it.anim.onfinish = null; it.anim.oncancel = null; }
             } catch (e) { /* ignore */ }
             try { if (it.d && it.d.parentNode) it.d.parentNode.removeChild(it.d); } catch (e) { /* ignore */ }
         }
         // 兜底：把 layer 里可能残留的节点也清掉，并重置计数
         var el = document.getElementById(LAYER_ID);
-        if (el) { while (el.firstChild) el.removeChild(el.firstChild); }
+        if (el) {
+            /* 关键：删节点和"切页重排"是同一帧发生的，浏览器可能先把旧的粒子帧画出来，
+               再重排新页面 —— 那一帧就是用户看到的"花瓣定格在图标上"。
+               这里先把整层藏起来，等新页面这一帧渲染完再放开，定格帧就不会出现。 */
+            el.style.visibility = 'hidden';
+            while (el.firstChild) el.removeChild(el.firstChild);
+            var raf = (typeof requestAnimationFrame === 'function') ? requestAnimationFrame : function (fn) { setTimeout(fn, 16); };
+            raf(function () {
+                raf(function () {
+                    if (el && el.parentNode) el.style.visibility = '';
+                });
+            });
+            /* 兜底：页面被切到后台导致 rAF 不跑时，别让整层永久隐身 */
+            setTimeout(function () {
+                if (el && el.parentNode && el.style.visibility === 'hidden') el.style.visibility = '';
+            }, 600);
+        }
         live = 0;
     }
 
@@ -147,7 +176,7 @@
                 d.style.width = size + 'px';
                 d.style.height = size + 'px';
                 d.style.backgroundColor = c;
-                d.style.filter = 'drop-shadow(0 0 4px ' + c + ')';
+                d.style.boxShadow = '0 0 4px ' + c;
                 var a = Math.random() * Math.PI * 2;
                 var r = rnd(24, 58) * s;
                 play(root, d, [
@@ -317,7 +346,7 @@
                 p.style.width = ps + 'px';
                 p.style.height = ps + 'px';
                 p.style.backgroundColor = c;
-                p.style.filter = 'drop-shadow(0 0 5px ' + c + ')';
+                p.style.boxShadow = '0 0 5px ' + c;
                 var a = Math.random() * Math.PI * 2;
                 var r = rnd(16, 40) * s;
                 play(root, p, [
@@ -381,6 +410,27 @@
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'hidden') clearAll();
         });
+        /* 兜底：任何"换页"（含不走 switchScreen 的路径，如进聊天室、返回桌面）
+           都把当时屏幕上的粒子立刻收干净，不让它跟着页面渲染停在半路。
+           只观察各个 .screen 的 class，开销很小。 */
+        try {
+            if (typeof MutationObserver === 'function') {
+                var last = activeScreenId();
+                var mo = new MutationObserver(function () {
+                    var cur = activeScreenId();
+                    if (cur !== last) { last = cur; clearAll(); }
+                });
+                var sc = document.querySelectorAll('.screen');
+                for (var i = 0; i < sc.length; i++) {
+                    mo.observe(sc[i], { attributes: true, attributeFilter: ['class'] });
+                }
+            }
+        } catch (e) { /* ignore */ }
+    }
+
+    function activeScreenId() {
+        var el = document.querySelector('.screen.active');
+        return el ? el.id : '';
     }
 
     window.ClickEffect = {

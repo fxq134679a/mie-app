@@ -117,6 +117,8 @@
         /* iPhone 式底部返回横条（Home Indicator）：点它收回小手机 */
         .mp-home-bar{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);
             width:120px;height:5px;border-radius:3px;background:#101010;opacity:.85;z-index:70;cursor:pointer;}
+        /* 进到聊天页时横条正好压在输入栏底部，会抢走这一小条区域的点击：那里收起改走「点框外」 */
+        #miniphone-modal.mp-hide-home .mp-home-bar{opacity:0;pointer-events:none;}
         .mp-style-row{display:flex;gap:10px;padding:10px 15px;}
         .mp-style-phone{display:flex;align-items:center;justify-content:center;height:48px;}
         .mp-style-btn{flex:1;border:2px solid #e5e5ea;border-radius:14px;background:#fff;padding:10px 4px 7px;
@@ -261,13 +263,15 @@
             e.stopPropagation();
             if (!state.closing) closeMini(true);
         });
-        // 小手机里只保留 CHATS 列表页：点角色不进聊天室（底部输入栏就不会出现），点导航标题也不切屏
-        screenHost.addEventListener('click', (e) => {
-            if (e.target.closest('.chat-item') || e.target.closest('[data-target]')) {
-                e.stopPropagation();
-                e.preventDefault();
-            }
+        /* 点手机框外面（机身壳以外的地方）就收起：手指一按下就收，不用等抬起 */
+        modal.addEventListener('pointerdown', (e) => {
+            if (!state.open || state.closing) return;
+            if (e.target && e.target.closest && e.target.closest('.mp-shell')) return;
+            e.preventDefault();
+            closeMini(true);
         }, true);
+        // 框里的页面就是微信真页面：点会话能进聊天室，发消息/收回复都和主 App 同步
+        // （以前这里把 .chat-item 的点击吞掉了，所以在小手机里点会话没反应）
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && state.open) closeMini(true);
         });
@@ -341,6 +345,7 @@
         // 背景遮罩同步直出：禁用过渡，无任何淡入动画
         modal.style.transition = 'none';
         modal.classList.add('mp-open');
+        modal.classList.remove('mp-hide-home');   // 每次都从列表页开始，底部横条在
         void modal.offsetWidth;
         modal.style.transition = '';
     }
@@ -403,6 +408,11 @@
             if (host && !frame.contains(host) && !host.classList.contains('active')) {
                 host.classList.add('active');
             }
+            // 框内切页时 switchScreen 会把全局底栏重新点亮（z-index 比手机框高，会浮到壳外面），压回去
+            const nav = document.getElementById('global-bottom-nav');
+            if (nav) nav.style.display = 'none';
+            // 聊天页里收掉底部横条（它压在输入栏上）；列表页保留
+            if (modal) modal.classList.toggle('mp-hide-home', targetScreen.id !== 'chat-list-screen');
             return;
         }
         // 切到了框外的主 App 页面 → 小手机自动收起

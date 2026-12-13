@@ -100,9 +100,9 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
         systemPrompt += `</参考资料>\n\n`;
 
-        const favoritedJournals = (chat.memoryJournals || []).filter(j => j.isFavorited).map(j => `标题：${j.title}\n内容：${j.content}`).join('\n\n---\n\n');
-        if (favoritedJournals) {
-            systemPrompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${favoritedJournals}\n</剧情记忆>\n\n`;
+        const journalMemory = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
+        if (journalMemory) {
+            systemPrompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemory}\n</剧情记忆>\n\n`;
         }
         
         // --- 注入最近聊天记录 ---
@@ -178,13 +178,10 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
 
         systemPrompt += `<memoir>\n`
-            const favoritedJournals = (chat.memoryJournals || [])
-            .filter(j => j.isFavorited)
-            .map(j => `标题：${j.title}\n内容：${j.content}`)
-            .join('\n\n---\n\n');
+        const journalMemoryU = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
 
-        if (favoritedJournals) {
-            systemPrompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${favoritedJournals}\n\n`;
+        if (journalMemoryU) {
+            systemPrompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemoryU}\n\n`;
         }
         systemPrompt += `</memoir>\n\n`
 
@@ -569,10 +566,7 @@ async function generateCallSummary(chat, callContext) {
     const worldBooksGuidelines = '';
 
     // 获取回忆日记
-    const favoritedJournals = (chat.memoryJournals || [])
-        .filter(j => j.isFavorited)
-        .map(j => `标题：${j.title}\n内容：${j.content}`)
-        .join('\n\n---\n\n');
+    const journalMemorySum = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
 
     let prompt = `请根据以下背景信息和通话记录，生成一段简短的聊天记录总结。\n\n`;
 
@@ -590,9 +584,9 @@ async function generateCallSummary(chat, callContext) {
     prompt += `用户人设：${chat.myPersona || "无"}\n`;
     prompt += `</user_settings>\n\n`;
 
-    if (favoritedJournals) {
+    if (journalMemorySum) {
         prompt += `<memoir>\n`;
-        prompt += `【共同回忆】\n${favoritedJournals}\n`;
+        prompt += `【共同回忆】\n${journalMemorySum}\n`;
         prompt += `</memoir>\n\n`;
     }
 

@@ -142,6 +142,32 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     const chat = (chatType === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
 
+    /* 已被我拉黑：不生成回复、也不主动发消息 */
+    if (chatType === 'private' && chat.blockedByMe) {
+        if (!isBackground && typeof showToast === 'function') showToast('已拉黑该好友，TA 不会回复');
+        return;
+    }
+
+    /* TA 拉黑了我：没哄够就一直拒收；够久、期间你又说过话，就心软放出来再回 */
+    if (chatType === 'private' && chat.blockedByChar) {
+        const since = Number(chat.blockedByCharAt) || 0;
+        const saidAfter = (chat.history || []).some(m => m.role === 'user' && (Number(m.timestamp) || 0) > since);
+        const soft = (Date.now() - since) >= 90 * 60 * 1000 && saidAfter;
+        if (!soft) {
+            if (!isBackground && typeof showToast === 'function') {
+                showToast((Date.now() - since) < 30 * 60 * 1000 ? 'TA 还在气头上' : 'TA 有点松动了，再多说两句');
+            }
+            return;
+        }
+        chat.blockedByChar = false;
+        delete chat.blockedByCharAt;
+        chat.blockedByCharReason = '';
+        chat.blockedByCharJustFreed = true;
+        if (typeof saveData === 'function') { try { await saveData(); } catch (e) { } }
+        if (typeof renderChatList === 'function') renderChatList();
+        if (typeof renderCharBlockBanner === 'function') renderCharBlockBanner(chat);
+    }
+
     // 时间感知：触发回复时（本轮没有新用户消息，如「获取回复」按钮、A/C 模式催回复、
     // 主动发消息后台唤醒），若距上一条消息已超过 30 分钟，先插入间隔显示条，
     // 并把间隔文本带回去给 system prompt 注入提示，让角色对这段时间做出反应。
@@ -332,6 +358,12 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         // 群聊 @ 提及：被 @ 的消息是用户特意对 TA 说的，注入提示让被点名的角色优先回应
         if (chatType === 'group' && typeof buildMentionPromptHint === 'function') {
             systemPrompt += buildMentionPromptHint(historySlice);
+        }
+
+        /* 刚把 TA 从黑名单放出来：先看完被拒收期间攒下的消息，再决定原不原谅 */
+        if (chat.blockedByCharJustFreed) {
+            systemPrompt += `\n\n[system: 你刚把 TA 从黑名单里放出来。TA 在被拉黑期间发来的消息都攒在下面，先看完再回应；愿不愿意原谅、语气多冷，按你的人设和生气程度来。]`;
+            chat.blockedByCharJustFreed = false;
         }
 
         // 时间感知：触发回复（无新用户消息）时距上次聊天超过 30 分钟 → 注入间隔提示。
@@ -1215,6 +1247,21 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
     if (window.MieKitchen && targetChatType === 'private') {
         fullResponse = window.MieKitchen.onReply(fullResponse, chat, targetChatType);
         window.MieKitchen.countChatMsg && window.MieKitchen.countChatMsg(chat.id);
+    }
+    /* 拉黑我：TA 真的被惹毛时输出 [拉黑我:原因]，摘掉标签并落一条拉黑 */
+    if (fullResponse && targetChatType === 'private' && chat) {
+        const blockMatch = fullResponse.match(/\[拉黑我[:：]\s*([^\[\]]{0,60})\]/);
+        if (blockMatch) {
+            fullResponse = fullResponse.replace(blockMatch[0], '');
+            if (chat.allowBlockMe !== false && !chat.blockedByChar) {
+                chat.blockedByChar = true;
+                chat.blockedByCharAt = Date.now();
+                chat.blockedByCharReason = (blockMatch[1] || '').trim();
+                if (typeof saveData === 'function') { try { await saveData(); } catch (e) { } }
+                if (typeof renderChatList === 'function') renderChatList();
+                if (typeof renderCharBlockBanner === 'function') renderCharBlockBanner(chat);
+            }
+        }
     }
     if (fullResponse) {
         // 0. 统一 <think> 标签为 <thinking>（部分模型输出 <think> 而非 <thinking>）

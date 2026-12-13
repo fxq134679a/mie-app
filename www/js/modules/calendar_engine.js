@@ -23,7 +23,7 @@ async function calGenerateScheduleRange(ownerType, ownerId, rangeStart, days, ch
         ? db.characters.find(c => c.id === ownerId) : null;
     const worldBookText = (char?.worldBookIds || [])
         .map(id => (typeof db !== "undefined" && db.worldBooks ? db.worldBooks.find(wb => wb.id === id) : null))
-        .filter(Boolean).map(wb => wb.content).join("\n");
+        .filter(Boolean).filter(wb => wb.disable !== true && wb.enabled !== false).map(wb => wb.content).join("\n");
     const chatText = calBuildRecentChatText(char);
 
     const scheduleSummary = calBuildRangeScheduleSummary(ownerType, ownerId, rangeDates);

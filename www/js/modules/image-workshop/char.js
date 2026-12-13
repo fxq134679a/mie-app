@@ -33,12 +33,23 @@ function migrateWorkshopBoundChar(bc) {
         changed = true;
     }
     if (!Array.isArray(bc.imgGenRefs)) { bc.imgGenRefs = []; changed = true; }
+    // 参考图拆成两类：face=锁脸、scene=只借画面；老数据按原来的「参考图怎么用」归位
+    bc.imgGenRefs.forEach(r => {
+        if (!r || r.kind === 'face' || r.kind === 'scene') return;
+        r.kind = bc.imgGenRefMode === 'style' ? 'scene' : 'face';
+        changed = true;
+    });
     // 参考图用法（lock=锁脸，style=只借画面）与强度（0.1~1，对应界面 10%~100%）
     if (bc.imgGenRefMode !== 'lock' && bc.imgGenRefMode !== 'style') { bc.imgGenRefMode = 'lock'; changed = true; }
     if (!(Number(bc.imgGenRefStrength) > 0)) { bc.imgGenRefStrength = 0.6; changed = true; }
     // 造型库、当前造型、AI 自动挑造型、默认风格、主体
     if (!Array.isArray(bc.imgGenOutfits)) { bc.imgGenOutfits = []; changed = true; }
     if (typeof bc.imgGenOutfitId !== 'string') { bc.imgGenOutfitId = ''; changed = true; }
+    // 多选造型：imgGenOutfitIds 是选中的那几套（可以多套，出图时随机挑一套）
+    if (!Array.isArray(bc.imgGenOutfitIds)) {
+        bc.imgGenOutfitIds = bc.imgGenOutfitId ? [bc.imgGenOutfitId] : [];
+        changed = true;
+    }
     if (typeof bc.imgGenOutfitAuto !== 'boolean') { bc.imgGenOutfitAuto = false; changed = true; }
     if (typeof bc.imgGenStyleId !== 'string') { bc.imgGenStyleId = ''; changed = true; }
     if (!bc.imgGenSubject) { bc.imgGenSubject = 'person'; changed = true; }
@@ -46,9 +57,13 @@ function migrateWorkshopBoundChar(bc) {
 }
 
 function getWorkshopActiveChar() {
-    if (!db.workshopSettings || !db.workshopSettings.activeCharId) return null;
-    const char = db.characters.find(c => c.id === db.workshopSettings.activeCharId);
-    return char || null;
+    if (!db.workshopSettings) return null;
+    const id = db.workshopSettings.activeCharId;
+    const char = id ? db.characters.find(c => c.id === id) : null;
+    // 记录的角色被删掉时，退回第一个角色，避免整块面板空成「还没有角色」
+    if (char) return char;
+    const first = db.characters.find(c => !c.altOf);
+    return first || null;
 }
 
 function initWorkshopCharManagement() {
@@ -62,14 +77,16 @@ function initWorkshopCharManagement() {
     const renderSelect = () => {
         select.innerHTML = '';
         db.characters.forEach(c => {
+            if (c.altOf) return; // 小号不进绘图工坊
             const opt = document.createElement('option');
             opt.value = c.id;
             opt.textContent = c.remarkName || c.name || c.realName || '角色';
             select.appendChild(opt);
         });
         // 恢复上次选中的角色；没有记录就默认第一个
-        if (!db.workshopSettings.activeCharId || !db.characters.some(c => c.id === db.workshopSettings.activeCharId)) {
-            db.workshopSettings.activeCharId = db.characters.length ? db.characters[0].id : '';
+        if (!db.workshopSettings.activeCharId || !db.characters.some(c => c.id === db.workshopSettings.activeCharId && !c.altOf)) {
+            const first = db.characters.find(c => !c.altOf);
+            db.workshopSettings.activeCharId = first ? first.id : '';
         }
         select.value = db.workshopSettings.activeCharId || '';
     };
@@ -79,6 +96,11 @@ function initWorkshopCharManagement() {
         db.workshopSettings.activeCharId = select.value;
         await saveData();
         renderCharPanel();
+        // 上方「风格预设」下拉和「造型」区块都是跟着当前角色走的，切角色要一起重画
+        if (typeof renderWorkshopStyleSelect === 'function') renderWorkshopStyleSelect();
+        if (typeof renderWorkshopOutfitPanel === 'function') renderWorkshopOutfitPanel();
+        if (typeof renderWorkshopRulesCharSwitch === 'function') renderWorkshopRulesCharSwitch();
+        if (typeof renderWorkshopSubjectPills === 'function') renderWorkshopSubjectPills();
     });
 
     // ── 当前角色的专属配置面板 ──
@@ -89,19 +111,18 @@ function initWorkshopCharManagement() {
             return;
         }
         const bc = ensureWorkshopBoundChar(char.id);
-        const charName = char.remarkName || char.name || char.realName || '角色';
         const ratioVal = bc.imgGenAspectRatio || '';
-        const refMode = bc.imgGenRefMode === 'style' ? 'style' : 'lock';
         const refStrengthPct = Math.round((Number(bc.imgGenRefStrength) || 0.6) * 100);
-        const subjectVal = bc.imgGenSubject || 'person';
-        const stylePresets = (typeof wsStylePresetList === 'function') ? wsStylePresetList() : [];
+        const promptsOpen = !!bc.imgGenPromptsOpen;
+        const ratios = [['', '默认'], ['1:1', '1:1'], ['3:4', '3:4'], ['4:3', '4:3'], ['9:16', '9:16'], ['16:9', '16:9']];
 
         panel.innerHTML = `
             <div class="ws-sec-head ws-fold-head" id="ws-char-fold-head">
-                <div>
-                    <div class="ws-sec-title">${wsEsc(charName)} · 生图配置</div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 12px;">
+                <div class="ws-sec-title">生图配置</div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <select id="ws-char-ratio" class="ws-select" data-no-fold title="画面比例">
+                        ${ratios.map(([v, t]) => `<option value="${v}" ${ratioVal === v ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select>
                     <label class="kkt-switch" data-no-fold>
                         <input type="checkbox" id="ws-char-imggen-toggle" ${bc.imgGenEnabled ? 'checked' : ''}>
                         <span class="kkt-slider"></span>
@@ -110,78 +131,36 @@ function initWorkshopCharManagement() {
                 </div>
             </div>
             <div class="ws-fold" id="ws-char-fold"><div>
-            <div id="ws-char-disabled-hint" style="display: ${bc.imgGenEnabled ? 'none' : 'block'}; margin: 0 16px 10px; font-size: calc(11px * var(--app-font-scale, 1)); color: var(--ws-sub); line-height: 1.5;">开关关着：下面的配置不参与出图（不会影响你查看和修改）。</div>
-            <div id="ws-char-imggen-panel" style="display: block;">
+                <div class="ws-row ws-subhead ${promptsOpen ? 'open' : ''}" id="ws-char-prompt-head">
+                    <div class="ws-label">提示词</div>
+                    <span class="ws-chev ws-chev-sub"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="8" viewBox="0 0 12 8" fill="none"><path d="M1.5 1.5L6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                </div>
+                <div class="ws-simplefold ${promptsOpen ? 'open' : ''}" id="ws-char-prompt-fold"><div style="padding: 0 16px 14px;">
+                    <div class="ws-prompt-caption">正面</div>
+                    <textarea id="ws-char-positive" class="ws-textarea" style="min-height: 70px;">${wsEsc(bc.imgGenPositive || '')}</textarea>
+                    <div class="ws-prompt-caption" style="margin-top: 12px;">负面</div>
+                    <textarea id="ws-char-negative" class="ws-textarea" style="min-height: 54px;">${wsEsc(bc.imgGenNegative || '')}</textarea>
+                </div></div>
+
                 <div class="ws-row" style="flex-direction: column; align-items: stretch;">
-                    <div class="ws-label" style="margin-bottom: 8px;">画面比例</div>
-                    <div class="ws-pill-row" id="ws-char-ratio-row">
-                        ${[['', '默认'], ['1:1', '1:1'], ['3:4', '3:4'], ['4:3', '4:3'], ['9:16', '9:16'], ['16:9', '16:9']]
-                            .map(([v, t]) => `<button type="button" class="ws-pill ws-ratio-pill ${ratioVal === v ? 'on' : ''}" data-v="${v}">${t}</button>`).join('')}
+                    <div class="ws-ref-head">
+                        <div class="ws-label">锁脸参考图</div>
+                        <button type="button" class="ws-link-btn" data-refadd="face">＋ 添加</button>
                     </div>
-                </div>
-                <div class="ws-row" style="flex-direction: column; align-items: stretch; border-top: 1px solid var(--ws-line);">
-                    <div class="ws-label" style="margin-bottom: 8px;">正面提示词</div>
-                    <textarea id="ws-char-positive" class="ws-textarea" placeholder="正面提示词">${wsEsc(bc.imgGenPositive || '')}</textarea>
-                    <div class="ws-label" style="margin: 12px 0 8px;">负面提示词</div>
-                    <textarea id="ws-char-negative" class="ws-textarea" style="min-height: 60px;" placeholder="负面提示词">${wsEsc(bc.imgGenNegative || '')}</textarea>
-                </div>
-                <div class="ws-row" style="flex-direction: column; align-items: stretch; border-top: 1px solid var(--ws-line);">
-                    <div class="ws-subhead" id="ws-char-outfit-head" style="display: flex; justify-content: space-between; align-items: center;">
-                        <div class="ws-label">造型</div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <label style="display: flex; align-items: center; gap: 8px;" data-no-fold>
-                                <span style="font-size: calc(11px * var(--app-font-scale, 1)); color: var(--ws-sub);">AI 按剧情挑</span>
-                                <span class="kkt-switch kkt-switch-small">
-                                    <input type="checkbox" id="ws-char-outfit-auto" ${bc.imgGenOutfitAuto ? 'checked' : ''}>
-                                    <span class="kkt-slider"></span>
-                                </span>
-                            </label>
-                            <span class="ws-chev ws-chev-sub"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="8" viewBox="0 0 12 8" fill="none"><path d="M1.5 1.5L6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-                        </div>
+                    <div class="ws-ref-grid" id="ws-ref-grid-face"></div>
+                    <div class="ws-ref-head" style="margin-top: 16px;">
+                        <div class="ws-label">画面参考图</div>
+                        <button type="button" class="ws-link-btn" data-refadd="scene">＋ 添加</button>
                     </div>
-                    <div class="ws-subfold" id="ws-char-outfit-fold"><div>
-                        <div class="ws-pill-row" id="ws-char-outfit-row" style="margin-top: 10px;"></div>
-                        <div id="ws-char-outfit-editor"></div>
-                        <button type="button" class="ws-btn" id="ws-char-outfit-add" style="margin-top: 10px; align-self: flex-start;">+ 新增造型</button>
-                        <div style="font-size: calc(11px * var(--app-font-scale, 1)); color: var(--ws-sub); line-height: 1.55; margin-top: 8px;">一套造型 = 一个名字 + 一段外观提示词（例：冬装 = white down jacket, scarf, snow boots）。开了「AI 按剧情挑」，聊天里出图会按描述从这些造型里自己选；关着就用当前选中的那套。</div>
-                    </div></div>
-                </div>
-                <div class="ws-row" style="flex-direction: column; align-items: stretch; border-top: 1px solid var(--ws-line);">
-                    <div class="ws-label" style="margin-bottom: 8px;">默认风格</div>
-                    <select id="ws-char-style" class="ws-select">
-                        <option value="">跟随全局默认</option>
-                        ${stylePresets.map(p => `<option value="${p.id}" ${String(bc.imgGenStyleId) === String(p.id) ? 'selected' : ''}>${wsEsc(p.name || '未命名')}</option>`).join('')}
-                    </select>
-                    <div style="font-size: calc(11px * var(--app-font-scale, 1)); color: var(--ws-sub); line-height: 1.55; margin-top: 8px;">风格预设是全局的（在工坊上方「风格预设」里下拉选、点「管理」增删）。留「跟随全局默认」就用上面选的那个；物品／风景出图会自动换成主体映射里指定的那一套。</div>
-                </div>
-                <div class="ws-row" style="flex-direction: column; align-items: stretch; border-top: 1px solid var(--ws-line);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                        <div class="ws-label">参考图</div>
-                        <div style="display: flex; gap: 6px;">
-                            <input type="file" id="ws-char-ref-upload" accept="image/*" multiple style="display: none;">
-                            <button type="button" class="ws-btn" id="ws-char-ref-add-btn">+ 添加</button>
-                            <button type="button" class="ws-btn" id="ws-char-ref-del-btn">删除</button>
-                        </div>
-                    </div>
-                    <div class="ws-ref-grid" id="ws-char-ref-grid"></div>
-                    <div id="ws-char-ref-delbar" style="display: none; margin-top: 8px;">
-                        <button type="button" class="ws-btn ws-btn-dark" id="ws-char-ref-delok-btn">删除选中 (0)</button>
-                    </div>
-                </div>
-                <div class="ws-row" style="flex-direction: column; align-items: stretch; border-top: 1px solid var(--ws-line);">
-                    <div class="ws-label" style="margin-bottom: 8px;">参考图怎么用</div>
-                    <div class="ws-pill-row" id="ws-char-refmode-row">
-                        <button type="button" class="ws-pill ws-refmode-pill ${refMode === 'lock' ? 'on' : ''}" data-v="lock">锁脸</button>
-                        <button type="button" class="ws-pill ws-refmode-pill ${refMode === 'style' ? 'on' : ''}" data-v="style">只借画面</button>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 10px; margin-top: 14px;">
+                    <div class="ws-ref-grid" id="ws-ref-grid-scene"></div>
+                    <div style="display: flex; align-items: center; gap: 10px; margin-top: 16px;">
                         <div class="ws-label" style="white-space: nowrap;">锁脸强度</div>
                         <input type="range" id="ws-char-refstrength" min="10" max="100" step="5" value="${refStrengthPct}" style="flex: 1; accent-color: #111;">
                         <div class="ws-label" id="ws-char-refstrength-val" style="width: 48px; text-align: right;">${refStrengthPct}%</div>
                     </div>
-                    <div style="font-size: calc(11px * var(--app-font-scale, 1)); color: var(--ws-sub); line-height: 1.55; margin-top: 8px;">越高越贴参考图的脸，太高会让姿势、场景、构图被参考图带跑（溶图）。锁脸只有在支持参考图的接口上才生效；「只借画面」时这个值就是画风/构图的贴近程度。</div>
+                    <input type="file" id="ws-ref-upload-face" accept="image/*" multiple style="display: none;">
+                    <input type="file" id="ws-ref-upload-scene" accept="image/*" multiple style="display: none;">
                 </div>
-            </div>
             </div></div>
         `;
 
@@ -199,20 +178,28 @@ function initWorkshopCharManagement() {
                 await saveData();
             });
         }
+
+        // 总开关
         panel.querySelector('#ws-char-imggen-toggle').addEventListener('change', async (e) => {
             bc.imgGenEnabled = e.target.checked;
-            const hint = panel.querySelector('#ws-char-disabled-hint');
-            if (hint) hint.style.display = e.target.checked ? 'none' : 'block';
             await saveData();
         });
 
-        // 比例
-        panel.querySelectorAll('.ws-ratio-pill').forEach(pill => {
-            pill.addEventListener('click', async () => {
-                bc.imgGenAspectRatio = pill.dataset.v;
-                panel.querySelectorAll('.ws-ratio-pill').forEach(p => p.classList.toggle('on', p === pill));
-                await saveData();
-            });
+        // 画面比例（右上角下拉）
+        panel.querySelector('#ws-char-ratio').addEventListener('change', async (e) => {
+            bc.imgGenAspectRatio = e.target.value;
+            await saveData();
+        });
+
+        // 提示词小折叠
+        const promptHead = panel.querySelector('#ws-char-prompt-head');
+        const promptFold = panel.querySelector('#ws-char-prompt-fold');
+        promptHead.addEventListener('click', async () => {
+            const open = !(promptFold && promptFold.classList.contains('open'));
+            if (promptFold) promptFold.classList.toggle('open', open);
+            promptHead.classList.toggle('open', open);
+            bc.imgGenPromptsOpen = open;
+            await saveData();
         });
 
         // 提示词
@@ -225,121 +212,7 @@ function initWorkshopCharManagement() {
             await saveData();
         });
 
-        // ── 造型（外观预设） ──
-        const outfitRow = panel.querySelector('#ws-char-outfit-row');
-        const outfitEditor = panel.querySelector('#ws-char-outfit-editor');
-
-        // 造型折叠
-        const outfitFold = panel.querySelector('#ws-char-outfit-fold');
-        const outfitHead = panel.querySelector('#ws-char-outfit-head');
-        const outfitOpen = !(db.workshopSettings.foldState && db.workshopSettings.foldState.outfit === false);
-        if (outfitFold) outfitFold.classList.toggle('open', outfitOpen);
-        if (outfitHead) outfitHead.classList.toggle('open', outfitOpen);
-        if (outfitHead && outfitFold) {
-            outfitHead.addEventListener('click', async (e) => {
-                if (e.target.closest('[data-no-fold]') || e.target.closest('.kkt-switch')) return;
-                const open = !outfitFold.classList.contains('open');
-                outfitFold.classList.toggle('open', open);
-                outfitHead.classList.toggle('open', open);
-                db.workshopSettings.foldState = { ...(db.workshopSettings.foldState || {}), outfit: open };
-                await saveData();
-            });
-        }
-
-        const renderOutfits = () => {
-            const outs = (typeof wsOutfitList === 'function') ? wsOutfitList(bc) : (bc.imgGenOutfits || []);
-            outfitRow.innerHTML = `<button type="button" class="ws-pill ws-outfit-pill ${!bc.imgGenOutfitId ? 'on' : ''}" data-id="">不换造型</button>` +
-                outs.map(o => `<button type="button" class="ws-pill ws-outfit-pill ${String(bc.imgGenOutfitId) === String(o.id) ? 'on' : ''}" data-id="${o.id}">${wsEsc(o.name || '未命名')}</button>`).join('');
-
-            outfitEditor.innerHTML = outs.length ? outs.map(o => `
-                <div data-oid="${o.id}" style="border: 1px solid var(--ws-line); border-radius: 12px; padding: 10px; margin-top: 10px; background: rgba(255,255,255,0.6);">
-                    <input type="text" class="ws-input ws-outfit-name" data-oid="${o.id}" value="${wsEsc(o.name || '')}" placeholder="造型名字，例：冬装" style="margin-bottom: 6px;">
-                    <textarea class="ws-textarea ws-outfit-prompt" data-oid="${o.id}" placeholder="这套造型的外观提示词，例：white down jacket, red scarf, snow boots" style="min-height: 56px;">${wsEsc(o.prompt || '')}</textarea>
-                    <button type="button" class="ws-btn ws-outfit-del" data-oid="${o.id}" style="margin-top: 6px;">删除这套</button>
-                </div>`).join('') : '';
-
-            outfitRow.querySelectorAll('.ws-outfit-pill').forEach(pill => {
-                pill.addEventListener('click', async () => {
-                    bc.imgGenOutfitId = pill.dataset.id || '';
-                    outfitRow.querySelectorAll('.ws-outfit-pill').forEach(p => p.classList.toggle('on', p === pill));
-                    await saveData();
-                });
-            });
-
-            outfitEditor.querySelectorAll('.ws-outfit-name').forEach(input => {
-                input.addEventListener('change', async () => {
-                    const o = (bc.imgGenOutfits || []).find(x => String(x.id) === String(input.dataset.oid));
-                    if (!o) return;
-                    o.name = input.value.trim();
-                    await saveData();
-                    renderOutfits();
-                });
-            });
-            outfitEditor.querySelectorAll('.ws-outfit-prompt').forEach(ta => {
-                ta.addEventListener('change', async () => {
-                    const o = (bc.imgGenOutfits || []).find(x => String(x.id) === String(ta.dataset.oid));
-                    if (!o) return;
-                    o.prompt = ta.value.trim();
-                    await saveData();
-                });
-            });
-            outfitEditor.querySelectorAll('.ws-outfit-del').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const oid = btn.dataset.oid;
-                    bc.imgGenOutfits = (bc.imgGenOutfits || []).filter(x => String(x.id) !== String(oid));
-                    if (String(bc.imgGenOutfitId) === String(oid)) bc.imgGenOutfitId = '';
-                    await saveData();
-                    renderOutfits();
-                });
-            });
-        };
-
-        renderOutfits();
-
-        panel.querySelector('#ws-char-outfit-add').addEventListener('click', async () => {
-            if (!Array.isArray(bc.imgGenOutfits)) bc.imgGenOutfits = [];
-            const id = 'outfit_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-            bc.imgGenOutfits.push({ id: id, name: '', prompt: '' });
-            if (!bc.imgGenOutfitId) bc.imgGenOutfitId = id;
-            await saveData();
-            renderOutfits();
-        });
-
-        const outfitAuto = panel.querySelector('#ws-char-outfit-auto');
-        if (outfitAuto) {
-            outfitAuto.addEventListener('change', async (e) => {
-                bc.imgGenOutfitAuto = !!e.target.checked;
-                await saveData();
-            });
-        }
-
-        // ── 默认风格 / 主体 ──
-        const styleSelect = panel.querySelector('#ws-char-style');
-        if (styleSelect) {
-            styleSelect.addEventListener('change', async (e) => {
-                bc.imgGenStyleId = e.target.value;
-                await saveData();
-            });
-        }
-
-        panel.querySelectorAll('.ws-subject-pill').forEach(pill => {
-            pill.addEventListener('click', async () => {
-                bc.imgGenSubject = pill.dataset.v || 'person';
-                panel.querySelectorAll('.ws-subject-pill').forEach(p => p.classList.toggle('on', p === pill));
-                await saveData();
-            });
-        });
-
-
-        // ── 参考图用法 + 锁脸强度 ──
-        panel.querySelectorAll('.ws-refmode-pill').forEach(pill => {
-            pill.addEventListener('click', async () => {
-                bc.imgGenRefMode = pill.dataset.v === 'style' ? 'style' : 'lock';
-                panel.querySelectorAll('.ws-refmode-pill').forEach(p => p.classList.toggle('on', p === pill));
-                await saveData();
-            });
-        });
-
+        // 锁脸强度
         const strengthInput = panel.querySelector('#ws-char-refstrength');
         const strengthVal = panel.querySelector('#ws-char-refstrength-val');
         if (strengthInput) {
@@ -354,99 +227,284 @@ function initWorkshopCharManagement() {
             });
         }
 
-        // ── 参考图 ──
-        let deleteMode = false;
-        const delSel = new Set();
-
+        // ── 参考图：锁脸 / 画面 两块 ──
         const getRefs = () => { if (!Array.isArray(bc.imgGenRefs)) bc.imgGenRefs = []; return bc.imgGenRefs; };
-
-        const exitDeleteMode = () => {
-            deleteMode = false;
-            delSel.clear();
-            const bar = panel.querySelector('#ws-char-ref-delbar');
-            if (bar) bar.style.display = 'none';
-            renderRefs();
-        };
+        const kindOf = (r) => (r && r.kind === 'scene' ? 'scene' : 'face');
 
         const renderRefs = () => {
-            const grid = panel.querySelector('#ws-char-ref-grid');
-            if (!grid) return;
-            const refs = getRefs();
-            if (refs.length === 0) {
-                grid.innerHTML = '<div class="ws-empty" style="grid-column: 1 / -1; padding: 14px;">暂无参考图</div>';
-                return;
-            }
-            grid.innerHTML = '';
-            refs.forEach(ref => {
-                const item = document.createElement('div');
-                item.className = 'ws-ref-item' + (deleteMode && delSel.has(ref.id) ? ' del-sel' : '');
-                item.innerHTML = `<img src="${ref.src}" alt=""><div class="ws-ref-mask">${deleteMode && delSel.has(ref.id) ? '✓' : ''}</div>`;
-                if (deleteMode) {
-                    item.addEventListener('click', () => {
-                        if (delSel.has(ref.id)) delSel.delete(ref.id); else delSel.add(ref.id);
-                        renderRefs();
-                    });
+            ['face', 'scene'].forEach(kind => {
+                const grid = panel.querySelector('#ws-ref-grid-' + kind);
+                if (!grid) return;
+                const list = getRefs().filter(r => kindOf(r) === kind && r.src);
+                if (!list.length) {
+                    grid.innerHTML = '<div class="ws-empty" style="grid-column: 1 / -1; padding: 12px;">还没有</div>';
+                    return;
                 }
-                grid.appendChild(item);
+                grid.innerHTML = list.map(r => `
+                    <div class="ws-ref-item" data-rid="${r.id}">
+                        <img src="${r.src}" alt="">
+                        <button type="button" class="ws-ref-x" data-del="${r.id}" aria-label="删除">×</button>
+                    </div>`).join('');
+                grid.querySelectorAll('[data-del]').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        e.stopPropagation();
+                        bc.imgGenRefs = getRefs().filter(r => String(r.id) !== String(btn.dataset.del));
+                        await saveData();
+                        renderRefs();
+                        showToast('已删除这张');
+                    });
+                });
             });
         };
 
-        const addBtn = panel.querySelector('#ws-char-ref-add-btn');
-        const uploadInput = panel.querySelector('#ws-char-ref-upload');
-        addBtn.addEventListener('click', () => uploadInput.click());
-        uploadInput.addEventListener('change', async (e) => {
-            const files = Array.from(e.target.files || []);
-            if (!files.length) return;
-            const refs = getRefs();
-            for (const file of files) {
-                if (file.size > 5 * 1024 * 1024) {
-                    showToast(`${file.name} 超过 5MB，已跳过`);
-                    continue;
-                }
-                try {
-                    const src = await new Promise((resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = () => resolve(reader.result);
-                        reader.onerror = reject;
-                        reader.readAsDataURL(file);
-                    });
-                    refs.push({ id: 'ref_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), src });
-                } catch (err) {
-                    console.error('Failed to read reference image:', err);
-                }
-            }
-            await saveData();
-            renderRefs();
-            e.target.value = null;
-            showToast(`已添加 ${files.length} 张参考图`);
+        const readFile = (file) => new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
         });
 
-        const delBtn = panel.querySelector('#ws-char-ref-del-btn');
-        delBtn.addEventListener('click', () => {
-            if (deleteMode) { exitDeleteMode(); return; }
-            if (getRefs().length === 0) { showToast('暂无参考图'); return; }
-            deleteMode = true;
-            delSel.clear();
-            delBtn.textContent = '取消';
-            const bar = panel.querySelector('#ws-char-ref-delbar');
-            if (bar) bar.style.display = 'block';
-            renderRefs();
-        });
-
-        panel.querySelector('#ws-char-ref-delok-btn').addEventListener('click', async () => {
-            if (delSel.size === 0) { showToast('请先点选要删除的图片'); return; }
-            const n = delSel.size;
-            const refs = getRefs();
-            bc.imgGenRefs = refs.filter(r => !delSel.has(r.id));
-            await saveData();
-            const btn = panel.querySelector('#ws-char-ref-del-btn');
-            if (btn) btn.textContent = '删除';
-            exitDeleteMode();
-            showToast(`已删除 ${n} 张`);
+        panel.querySelectorAll('[data-refadd]').forEach(btn => {
+            const kind = btn.dataset.refadd === 'scene' ? 'scene' : 'face';
+            const input = panel.querySelector('#ws-ref-upload-' + kind);
+            btn.addEventListener('click', () => input && input.click());
+            if (!input) return;
+            input.addEventListener('change', async (e) => {
+                const files = Array.from(e.target.files || []);
+                if (!files.length) return;
+                let added = 0;
+                for (const file of files) {
+                    if (file.size > 5 * 1024 * 1024) {
+                        showToast(`${file.name} 超过 5MB，已跳过`);
+                        continue;
+                    }
+                    try {
+                        const src = await readFile(file);
+                        getRefs().push({ id: 'ref_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), src, kind });
+                        added++;
+                    } catch (err) {
+                        console.error('Failed to read reference image:', err);
+                    }
+                }
+                await saveData();
+                renderRefs();
+                e.target.value = null;
+                if (added) showToast(`已添加 ${added} 张${kind === 'scene' ? '画面' : '锁脸'}参考图`);
+            });
         });
 
         renderRefs();
     };
 
     renderCharPanel();
+    if (typeof renderWorkshopOutfitPanel === 'function') renderWorkshopOutfitPanel();
+}
+// ── 造型（独立区块）：列表选择 + 弹窗编辑 ──
+let wsOutfitEditingId = null;
+
+function wsOutfitContext() {
+    if (typeof getWorkshopActiveChar !== 'function' || typeof ensureWorkshopBoundChar !== 'function') return null;
+    const char = getWorkshopActiveChar();
+    if (!char) return null;
+    return { bc: ensureWorkshopBoundChar(char.id) };
+}
+
+function wsEnsureOutfitModal() {
+    if (document.getElementById('ws-outfit-modal')) return;
+    const host = document.querySelector('.phone-screen') || document.body;
+    const modal = document.createElement('div');
+    modal.id = 'ws-outfit-modal';
+    modal.innerHTML = `
+        <div class="wom-panel" role="dialog" aria-modal="true">
+            <div class="wom-head">
+                <div class="wom-title" id="wom-title">新增造型</div>
+                <button type="button" class="wom-close" id="wom-close" aria-label="关闭">×</button>
+            </div>
+            <div class="wom-body">
+                <label class="wom-label" for="wom-name">名字</label>
+                <input type="text" class="ws-input" id="wom-name" placeholder="例：冬装 / 睡衣 / 制服" autocomplete="off">
+                <label class="wom-label" for="wom-prompt">外观提示词</label>
+                <textarea class="ws-textarea" id="wom-prompt" placeholder="例：white down jacket, red scarf, snow boots"></textarea>
+            </div>
+            <div class="wom-foot">
+                <button type="button" class="wom-del" id="wom-del">删除</button>
+                <button type="button" class="wom-btn" id="wom-cancel">取消</button>
+                <button type="button" class="wom-btn primary" id="wom-save">保存</button>
+            </div>
+        </div>`;
+    host.appendChild(modal);
+
+    modal.querySelector('#wom-close').addEventListener('click', wsCloseOutfitModal);
+    modal.querySelector('#wom-cancel').addEventListener('click', wsCloseOutfitModal);
+    modal.querySelector('#wom-save').addEventListener('click', wsSaveOutfitModal);
+    modal.querySelector('#wom-del').addEventListener('click', wsDeleteOutfitFromModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) wsCloseOutfitModal(); });
+}
+
+function wsOpenOutfitModal(outfitId) {
+    wsEnsureOutfitModal();
+    const modal = document.getElementById('ws-outfit-modal');
+    const ctx = wsOutfitContext();
+    if (!modal || !ctx) return;
+    wsOutfitEditingId = outfitId || null;
+    const o = outfitId ? (ctx.bc.imgGenOutfits || []).find(x => String(x.id) === String(outfitId)) : null;
+    modal.querySelector('#wom-title').textContent = o ? '编辑造型' : '新增造型';
+    modal.querySelector('#wom-name').value = o ? (o.name || '') : '';
+    modal.querySelector('#wom-prompt').value = o ? (o.prompt || '') : '';
+    modal.querySelector('#wom-del').style.display = o ? 'block' : 'none';
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        const input = modal.querySelector('#wom-name');
+        if (input) input.focus();
+    }, 60);
+}
+
+function wsCloseOutfitModal() {
+    const modal = document.getElementById('ws-outfit-modal');
+    if (modal) modal.style.display = 'none';
+    wsOutfitEditingId = null;
+}
+
+async function wsSaveOutfitModal() {
+    const ctx = wsOutfitContext();
+    const modal = document.getElementById('ws-outfit-modal');
+    if (!ctx || !modal) return;
+    const bc = ctx.bc;
+    const name = modal.querySelector('#wom-name').value.trim();
+    const prompt = modal.querySelector('#wom-prompt').value.trim();
+    if (!name && !prompt) {
+        showToast('名字和外观词至少写一样');
+        return;
+    }
+    if (!Array.isArray(bc.imgGenOutfits)) bc.imgGenOutfits = [];
+    if (wsOutfitEditingId) {
+        const o = bc.imgGenOutfits.find(x => String(x.id) === String(wsOutfitEditingId));
+        if (o) {
+            o.name = name || '未命名';
+            o.prompt = prompt;
+        }
+    } else {
+        const id = 'outfit_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        bc.imgGenOutfits.push({ id: id, name: name || '未命名', prompt: prompt });
+        if (!Array.isArray(bc.imgGenOutfitIds)) bc.imgGenOutfitIds = [];
+        if (!bc.imgGenOutfitIds.length) bc.imgGenOutfitIds.push(id);
+        bc.imgGenOutfitId = bc.imgGenOutfitIds[0] || '';
+    }
+    await saveData();
+    wsCloseOutfitModal();
+    renderWorkshopOutfitPanel();
+}
+
+async function wsDeleteOutfitFromModal() {
+    const ctx = wsOutfitContext();
+    if (!ctx || !wsOutfitEditingId) return;
+    if (!confirm('删掉这套造型？')) return;
+    const bc = ctx.bc;
+    bc.imgGenOutfits = (bc.imgGenOutfits || []).filter(x => String(x.id) !== String(wsOutfitEditingId));
+    bc.imgGenOutfitIds = (Array.isArray(bc.imgGenOutfitIds) ? bc.imgGenOutfitIds : []).filter(x => String(x) !== String(wsOutfitEditingId));
+    bc.imgGenOutfitId = bc.imgGenOutfitIds[0] || '';
+    await saveData();
+    wsCloseOutfitModal();
+    renderWorkshopOutfitPanel();
+}
+
+function renderWorkshopOutfitPanel() {
+    const box = document.getElementById('workshop-outfit-panel');
+    if (!box) return;
+    const char = (typeof getWorkshopActiveChar === 'function') ? getWorkshopActiveChar() : null;
+    if (!char) {
+        box.innerHTML = '<div class="ws-empty" style="margin: 14px 16px;">还没有角色</div>';
+        return;
+    }
+    const bc = ensureWorkshopBoundChar(char.id);
+
+    box.innerHTML = `
+        <div class="ws-outfit-pad">
+            <div class="ws-outfit-list ${bc.imgGenOutfitAuto ? 'is-locked' : ''}" id="ws-outfit-list"></div>
+            <div class="ws-outfit-foot">
+                <button type="button" class="ws-link-btn" id="ws-outfit-add">＋ 新增造型</button>
+                <label class="ws-outfit-auto" data-no-fold>
+                    <span>按剧情选</span>
+                    <span class="kkt-switch kkt-switch-small">
+                        <input type="checkbox" id="ws-outfit-auto" ${bc.imgGenOutfitAuto ? 'checked' : ''}>
+                        <span class="kkt-slider"></span>
+                    </span>
+                </label>
+            </div>
+        </div>`;
+
+    const list = box.querySelector('#ws-outfit-list');
+
+    const selIds = () => {
+        if (!Array.isArray(bc.imgGenOutfitIds)) bc.imgGenOutfitIds = [];
+        return bc.imgGenOutfitIds;
+    };
+
+    const renderList = () => {
+        const outs = (typeof wsOutfitList === 'function') ? wsOutfitList(bc) : (bc.imgGenOutfits || []);
+        const ids = selIds().map(String);
+        const noneOn = ids.length === 0;
+
+        const rowHTML = (id, name, sub, on) => `
+            <div class="ws-outfit-item ${on ? 'on' : ''}" data-id="${id}">
+                <span class="ws-outfit-dot"></span>
+                <div class="ws-outfit-text">
+                    <div class="ws-outfit-name-text">${wsEsc(name)}</div>
+                    ${sub ? `<div class="ws-outfit-sub">${wsEsc(sub)}</div>` : ''}
+                </div>
+                ${id ? `<button type="button" class="ws-outfit-edit" data-edit="${id}" aria-label="编辑">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>` : ''}
+            </div>`;
+
+        list.innerHTML = rowHTML('', '不换造型', '只用角色的正面提示词', noneOn) +
+            outs.map(o => {
+                const p = String(o.prompt || '').trim();
+                const sub = p ? (p.length > 34 ? p.slice(0, 34) + '…' : p) : '还没填外观词';
+                return rowHTML(o.id, o.name || '未命名', sub, ids.includes(String(o.id)));
+            }).join('');
+
+        list.querySelectorAll('.ws-outfit-item').forEach(item => {
+            item.addEventListener('click', async (e) => {
+                if (e.target.closest('[data-edit]')) return;
+                if (bc.imgGenOutfitAuto) {
+                    showToast('现在是「按剧情选」，关掉才能自己挑');
+                    return;
+                }
+                const id = item.dataset.id || '';
+                const arr = selIds();
+                if (!id) {
+                    bc.imgGenOutfitIds = [];
+                } else {
+                    const idx = arr.findIndex(x => String(x) === String(id));
+                    if (idx >= 0) arr.splice(idx, 1);
+                    else arr.push(id);
+                }
+                // 单值字段留一份，兼容旧逻辑
+                bc.imgGenOutfitId = (bc.imgGenOutfitIds && bc.imgGenOutfitIds[0]) || '';
+                await saveData();
+                renderList();
+            });
+        });
+
+        list.querySelectorAll('[data-edit]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                wsOpenOutfitModal(btn.dataset.edit);
+            });
+        });
+    };
+
+    renderList();
+
+    box.querySelector('#ws-outfit-add').addEventListener('click', () => wsOpenOutfitModal(null));
+
+    const auto = box.querySelector('#ws-outfit-auto');
+    if (auto) {
+        auto.addEventListener('change', async (e) => {
+            bc.imgGenOutfitAuto = !!e.target.checked;
+            await saveData();
+            list.classList.toggle('is-locked', bc.imgGenOutfitAuto);
+        });
+    }
 }

@@ -31,6 +31,11 @@
      * ============================================================= */
 
     var STORAGE_KEY = "ai_phone_jili_state_v1";
+    /* 兜底小账本（体积只有几百字节，主状态因存储空间不足写失败时也能写进去）：
+     * TOMB_KEY 记「已经删掉的主播 id」，加载时按墓碑再剔一遍，删掉的主播不会复活；
+     * ADD_KEY 记「用户手动捏出来的主播」，主状态丢了也能补回列表。 */
+    var TOMB_KEY = "ai_phone_jili_tomb_v1";
+    var ADD_KEY = "ai_phone_jili_added_v1";
 
     /** 经验等级阈值（levelOf: 1..6） */
     var LEVELS = [0, 50, 200, 600, 1500, 4000];
@@ -795,6 +800,78 @@
         return state;
     }
 
+    /* =============================================================
+     * 兜底小账本：墓碑（删过的主播）/ 手动捏出来的主播
+     * ============================================================= */
+
+    function _readJson(key, dft) {
+        try {
+            var raw = localStorage.getItem(key);
+            if (!raw) return dft;
+            var v = JSON.parse(raw);
+            return v == null ? dft : v;
+        } catch (e) { return dft; }
+    }
+    function _writeJson(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+    }
+    function tombIds() {
+        var a = _readJson(TOMB_KEY, []);
+        if (!Array.isArray(a)) return [];
+        return a.map(String);
+    }
+    function tombCreator(id) {
+        var v = String(id || "");
+        if (!v) return;
+        var a = tombIds();
+        if (a.indexOf(v) < 0) a.push(v);
+        if (a.length > 300) a = a.slice(-300);
+        _writeJson(TOMB_KEY, a);
+    }
+    function clearTomb(id) {
+        var v = String(id || "");
+        _writeJson(TOMB_KEY, tombIds().filter(function (x) { return x !== v; }));
+    }
+    function addedList() {
+        var a = _readJson(ADD_KEY, []);
+        return Array.isArray(a) ? a : [];
+    }
+    function registerAddedCreator(cr) {
+        if (!cr || !cr.id) return;
+        var a = addedList().filter(function (x) { return String(x.id) !== String(cr.id); });
+        a.push(cr);
+        if (a.length > 100) a = a.slice(-100);
+        _writeJson(ADD_KEY, a);
+    }
+    function dropAddedCreator(id) {
+        var v = String(id || "");
+        _writeJson(ADD_KEY, addedList().filter(function (x) { return String(x.id) !== v; }));
+    }
+
+    /* 写进去再读回来对长度：localStorage 写失败（配额满）时 setItem 会静默失败，不校验会以为存成功 */
+    function _writeVerified(key, obj) {
+        try {
+            var payload = JSON.stringify(obj);
+            if (!payload) return false;
+            localStorage.setItem(key, payload);
+            var back = localStorage.getItem(key);
+            return !!back && back.length === payload.length;
+        } catch (e) { return false; }
+    }
+
+    /* 配额告急时的瘦身重试：只砍可再生的流水（通知/收件箱/粉丝来信/早的私信） */
+    function _slimState(s) {
+        var out = {};
+        Object.keys(s || {}).forEach(function (k) {
+            if (k.charAt(0) !== "_") out[k] = s[k];
+        });
+        if (Array.isArray(out.notices)) out.notices = out.notices.slice(0, 20);
+        if (Array.isArray(out.inbox)) out.inbox = out.inbox.slice(0, 20);
+        if (Array.isArray(out.fanMail)) out.fanMail = out.fanMail.slice(0, 20);
+        if (Array.isArray(out.dmMessages) && out.dmMessages.length > 200) out.dmMessages = out.dmMessages.slice(-200);
+        return out;
+    }
+
     function load() {
         try {
             var raw = localStorage.getItem(STORAGE_KEY);
@@ -844,6 +921,36 @@
                     if (p.id === SEED_COVER_V2[i][0] && p.coverText === SEED_COVER_V2[i][1]) { p.coverText = SEED_COVER_V2[i][2]; break; }
                 }
             });
+            /* —— 兜底修复 ——
+             * ① 墓碑：删过的主播即使主状态没写成功（配额满），这里再剔一次，刷新后不会复活；
+             * ② 手动捏出来的主播：主状态丢了也要补回来。 */
+            var tombs = tombIds();
+            if (tombs.length) {
+                state.creators = (state.creators || []).filter(function (c) { return tombs.indexOf(String(c.id)) < 0; });
+                state.posts = (state.posts || []).filter(function (p) { return tombs.indexOf(String(p.creatorId)) < 0; });
+                state.dmMessages = (state.dmMessages || []).filter(function (m) {
+                    var tid = String(m.threadId || "");
+                    return !tombs.some(function (t2) { return tid.indexOf(":" + t2) >= 0; });
+                });
+                state.dms = (state.dms || []).filter(function (d) { return tombs.indexOf(String(d.creatorId)) < 0; });
+                state.liveRooms = (state.liveRooms || []).filter(function (r) { return tombs.indexOf(String(r.creatorId)) < 0; });
+                if (Array.isArray(state.following)) state.following = state.following.filter(function (x) { return tombs.indexOf(String(x)) < 0; });
+                if (Array.isArray(state.charged)) state.charged = state.charged.filter(function (x) { return tombs.indexOf(String(x.creatorId)) < 0; });
+                if (state.followedAt) tombs.forEach(function (tid) { delete state.followedAt[tid]; });
+            }
+            var adds = addedList();
+            if (adds.length) {
+                var haveIds = {};
+                (state.creators || []).forEach(function (c) { haveIds[String(c.id)] = 1; });
+                adds.forEach(function (c) {
+                    if (!c || !c.id) return;
+                    var cid = String(c.id);
+                    if (haveIds[cid] || tombs.indexOf(cid) >= 0) return;
+                    state.creators.push(c);
+                    haveIds[cid] = 1;
+                });
+            }
+
             _preludeState = state;
             return state;
         } catch (e) {
@@ -852,14 +959,24 @@
     }
 
     function save(state) {
-        _preludeState = state || _preludeState;
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) { /* 存储满等异常静默 */ }
+        var s = state || _preludeState;
+        if (!s) return false;
+        _preludeState = s;
+        var ok = _writeVerified(STORAGE_KEY, s);
+        if (!ok) ok = _writeVerified(STORAGE_KEY, _slimState(s)); // 配额满时降级瘦身后再写一次
+        window.__jiliSaveFail = !ok;
+        if (!ok) {
+            try { window.dispatchEvent(new CustomEvent("jili-save-fail")); } catch (e) { }
+        }
+        return ok;
     }
 
     function reset() {
-        try { localStorage.removeItem(STORAGE_KEY); } catch (e) { }
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(TOMB_KEY);
+            localStorage.removeItem(ADD_KEY);
+        } catch (e) { }
         return createDefaultJiliState();
     }
 
@@ -2422,6 +2539,10 @@
         save: save,
         markState: _markPreludeState,
         reset: reset,
+        tombCreator: tombCreator,
+        clearTomb: clearTomb,
+        registerAddedCreator: registerAddedCreator,
+        dropAddedCreator: dropAddedCreator,
         createDefaultJiliState: createDefaultJiliState,
         levelOf: levelOf,
         formatCount: formatCount,

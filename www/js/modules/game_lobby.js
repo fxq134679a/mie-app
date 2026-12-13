@@ -96,7 +96,7 @@
 }
 #${SCREEN_ID} .st-row:active { background: linear-gradient(90deg, rgba(58,96,126,.78) 0%, rgba(30,43,58,.78) 100%); }
 #${SCREEN_ID} .st-thumb {
-    width: 88px; flex: none; position: relative; overflow: hidden;
+    width: 120px; flex: none; position: relative; overflow: hidden;
     display: flex; align-items: center; justify-content: center;
 }
 #${SCREEN_ID} .st-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -120,11 +120,6 @@
 }
 #${SCREEN_ID} .st-price { color: #ffffff; font-size: calc(12.5px * var(--app-font-scale, 1)); font-weight: 600; white-space: nowrap; }
 #${SCREEN_ID} .st-price.free { color: #8f98a0; font-weight: 400; }
-#${SCREEN_ID} .st-del {
-    position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 3px;
-    border: none; background: rgba(0,0,0,.30); color: rgba(199,213,224,.65); font-size: 12px; line-height: 1;
-    display: flex; align-items: center; justify-content: center; cursor: pointer;
-}
 #${SCREEN_ID} .gl-empty {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 8px; padding: 30px 16px 10px; text-align: center; color: #8f98a0;
@@ -177,6 +172,14 @@
     background: #2a475e; color: #c7d5e0;
 }
 #${SCREEN_ID} .gl-btn.main { background: linear-gradient(90deg, #4c6b22, #a4d007); color: #fff; }
+#${SCREEN_ID} .gl-btn.danger { background: #7d2a2a; color: #ffe3e3; }
+#${SCREEN_ID} .gl-overlay.center { align-items: center; padding: 0 16px; box-sizing: border-box; }
+#${SCREEN_ID} .gl-sheet.gl-card {
+    width: 100%; max-width: 290px; border-radius: 10px; padding: 20px 18px 16px;
+    border-top: none; box-shadow: 0 12px 40px rgba(0,0,0,.55);
+}
+#${SCREEN_ID} .gl-sheet.gl-card h3 { text-align: center; font-size: 15px; }
+#${SCREEN_ID} .gl-sheet.gl-card .gl-sub { text-align: center; margin-bottom: 6px; }
 
 /* 入库表单 */
 #${SCREEN_ID} .st-form { display: flex; flex-direction: column; gap: 11px; }
@@ -312,7 +315,6 @@
                     <div class="st-date">${dateLine(g.createdAt)}</div>
                 </div>
                 <div class="st-pricebox">${pr ? '<span class="st-price' + (pr.free ? ' free' : '') + '">' + esc(pr.text) + '</span>' : ''}</div>
-                <button class="st-del" data-del="${esc(g.id)}" title="删除">×</button>
             </div>`;
         }).join('');
     }
@@ -554,6 +556,112 @@
             if (e.target === ov) ov.remove();
         });
     }
+    // ---------- 长按编辑 ----------
+    /** 屏幕居中的「确认删除」小卡片 */
+    function confirmDeleteGame(game, onDone) {
+        const ov = document.createElement('div');
+        ov.className = 'gl-overlay center';
+        ov.innerHTML = `
+            <div class="gl-sheet gl-card">
+                <h3>删除「${esc(game.name)}」？</h3>
+                <div class="gl-sub">存档也会一起清掉</div>
+                <div class="gl-row2">
+                    <button class="gl-btn" data-act="cancel">取消</button>
+                    <button class="gl-btn danger" data-act="yes">删除</button>
+                </div>
+            </div>`;
+        (document.getElementById(SCREEN_ID) || document.body).appendChild(ov);
+        ov.addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-act]');
+            if (!btn) {
+                if (e.target === ov) ov.remove();
+                return;
+            }
+            const act = btn.getAttribute('data-act');
+            ov.remove();
+            if (act !== 'yes') return;
+            db.customGames = games().filter(x => x.id !== game.id);
+            if (db.gameSaves) delete db.gameSaves[game.id];
+            saveData();
+            render();
+            toast('已删除');
+            if (typeof onDone === 'function') onDone();
+        });
+    }
+
+    /** 长按库里的游戏：改名字 / 换图片 / 改标签 / 改价格 / 删除 */
+    function openGameEditModal(game) {
+        let cover = game.image || '';
+        const ov = document.createElement('div');
+        ov.className = 'gl-overlay';
+        ov.innerHTML = `
+            <div class="gl-sheet">
+                <h3>编辑游戏</h3>
+                <div class="gl-sub">留空的地方就不显示</div>
+                <div class="st-form">
+                    <div>
+                        <label class="st-label">游戏名字</label>
+                        <input class="st-input" id="ge-name" maxlength="40" value="${esc(game.name || '')}">
+                    </div>
+                    <div>
+                        <label class="st-label">游戏图片</label>
+                        <div class="st-coverpick" id="ge-cover">${cover
+                            ? '<img src="' + esc(cover) + '"><span class="st-cpTxt">点一下换一张</span>'
+                            : '<span class="st-cpTxt">＋ 选择图片</span>'}</div>
+                    </div>
+                    <div>
+                        <label class="st-label">游戏标签</label>
+                        <input class="st-input" id="ge-tags" maxlength="60" placeholder="例如：推理, 互动小说, 短篇" value="${esc(game.tags || '')}">
+                    </div>
+                    <div>
+                        <label class="st-label">价格</label>
+                        <input class="st-input" id="ge-price" maxlength="16" placeholder="例如 24.75；留空不显示，填 0 显示免费" value="${esc(game.price == null ? '' : game.price)}">
+                    </div>
+                </div>
+                <div class="gl-row2">
+                    <button class="gl-btn danger" data-act="del">删除</button>
+                    <button class="gl-btn" data-act="cancel">取消</button>
+                    <button class="gl-btn main" data-act="ok">保存</button>
+                </div>
+            </div>`;
+        (document.getElementById(SCREEN_ID) || document.body).appendChild(ov);
+
+        const coverEl = ov.querySelector('#ge-cover');
+        coverEl.addEventListener('click', function () {
+            chooseImage(function (url) {
+                cover = url;
+                coverEl.innerHTML = '<img src="' + url + '"><span class="st-cpTxt">点一下换一张</span>';
+            });
+        });
+
+        ov.addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-act]');
+            if (!btn) {
+                if (e.target === ov) ov.remove();
+                return;
+            }
+            const act = btn.getAttribute('data-act');
+            if (act === 'del') {
+                confirmDeleteGame(game, function () { ov.remove(); });
+                return;
+            }
+            if (act === 'ok') {
+                const g = games().filter(x => x.id === game.id)[0];
+                if (g) {
+                    const nm = (ov.querySelector('#ge-name').value || '').trim();
+                    if (nm) g.name = nm.slice(0, 40);
+                    g.image = cover;
+                    g.tags = (ov.querySelector('#ge-tags').value || '').trim();
+                    g.price = (ov.querySelector('#ge-price').value || '').trim();
+                    saveData();
+                    render();
+                    toast('已保存');
+                }
+            }
+            ov.remove();
+        });
+    }
+
     // ---------- 邀请好友 ----------
     function openPicker(game) {
         const all = (db.characters || []).slice();
@@ -812,21 +920,33 @@
         document.querySelectorAll('#' + SCREEN_ID + ' .st-tab').forEach(b => {
             b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
         });
-        document.getElementById('gl-grid').addEventListener('click', function (e) {
-            const del = e.target.closest('[data-del]');
-            if (del) {
-                const id = del.getAttribute('data-del');
-                const g = games().filter(x => x.id === id)[0];
+        // 长按游戏：弹出编辑（改名 / 换图 / 改标签 / 改价格 / 删除）
+        const glGrid = document.getElementById('gl-grid');
+        let lpTimer = null, lpId = null, lpFired = false, lpX = 0, lpY = 0;
+        glGrid.addEventListener('pointerdown', function (e) {
+            const row = e.target.closest('[data-gid]');
+            if (!row) return;
+            lpId = row.getAttribute('data-gid');
+            lpX = e.clientX; lpY = e.clientY;
+            clearTimeout(lpTimer);
+            lpTimer = setTimeout(function () {
+                const g = games().filter(x => x.id === lpId)[0];
                 if (!g) return;
-                if (confirm('删除「' + g.name + '」？存档也会一起清掉。')) {
-                    db.customGames = games().filter(x => x.id !== id);
-                    if (db.gameSaves) delete db.gameSaves[id];
-                    saveData();
-                    render();
-                    toast('已删除');
-                }
-                return;
-            }
+                lpFired = true;
+                setTimeout(function () { lpFired = false; }, 900);
+                try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
+                openGameEditModal(g);
+            }, 520);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) {
+            glGrid.addEventListener(t, function () { clearTimeout(lpTimer); });
+        });
+        glGrid.addEventListener('pointermove', function (e) {
+            if (Math.abs(e.clientX - lpX) > 8 || Math.abs(e.clientY - lpY) > 8) clearTimeout(lpTimer);
+        });
+
+        glGrid.addEventListener('click', function (e) {
+            if (lpFired) { lpFired = false; return; }
             const card = e.target.closest('[data-gid]');
             if (card) {
                 const g = games().filter(x => x.id === card.getAttribute('data-gid'))[0];

@@ -2477,12 +2477,16 @@ textarea.mp-transparent-input {
    ========================================================= */
 
 /* 页面底色：压掉主题背景与联系人页自定义背景 */
-#contacts-screen,
+/* 白纸方案底色（有自定义背景时让位，背景图由 contacts_bg.js 铺在页面上） */
+#contacts-screen:not(.contacts-has-bg),
 #contacts-screen .content,
 #contacts-screen .friends-section {
     background: #fff !important;
     background-image: none !important;
     color: #0a0a0a;
+}
+#contacts-screen:not(.contacts-has-bg) {
+    background-image: none !important;
 }
 #contacts-screen .friends-section {
     padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important;
