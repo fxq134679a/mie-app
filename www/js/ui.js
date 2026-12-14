@@ -3725,6 +3725,11 @@ const switchScreen = (targetId) => {
     if (targetId === 'world-book-screen') {
         if (typeof renderWorldBookList === 'function') renderWorldBookList();
     }
+
+    // 此时此刻：从主页图标进来时也必须把内容画出来（否则是一张空壳白屏）
+    if (targetId === 'tmoment-screen' && window.MieTmoment && typeof window.MieTmoment.mount === 'function') {
+        try { window.MieTmoment.mount(); } catch (e) { /* 渲染失败不影响切屏 */ }
+    }
 };
 
 // 返回上一个页面（左滑手势调用）
@@ -4337,12 +4342,10 @@ function isAClaudeUI() {
 
 // 更新气泡样式
 function updateCustomBubbleStyle(chatId, css, enabled) {
-    // A（Claude）模式不注入 PHONE 的自定义 CSS：两个模式的整页美化各管各的页面
-    if (isAClaudeUI()) return;
     // 同步应用气泡库主题（进聊天室等所有走这里都会带上）
     if (typeof applyBubbleThemeForChat === 'function' && chatId) applyBubbleThemeForChat(chatId);
     const STYLE_TAG_CLASS = 'dynamic-chat-style-tag';
-    const existingStyles = document.querySelectorAll(`.${STYLE_TAG_CLASS}, style[id^="custom-bubble-style-for-"]`);
+    const existingStyles = document.querySelectorAll(`.${STYLE_TAG_CLASS}, style[id^="custom-bubble-style-for-"], style[id^="bubble-font-for-"]`);
     existingStyles.forEach(el => el.remove());
 
     // 获取 chat 对象以支持模板变量
@@ -4351,12 +4354,30 @@ function updateCustomBubbleStyle(chatId, css, enabled) {
         chat = db.characters.find(c => c.id === chatId) || db.groups.find(g => g.id === chatId);
     }
 
-    /* 气泡字体：chat.bubbleFont 存字体库预设名（美化 APP 字体库），空 = 默认字体 */
-    const fontCss = (chat && chat.bubbleFont && typeof getPresetFontFamily === 'function')
-        ? `.message-bubble { font-family: ${getPresetFontFamily(chat.bubbleFont)} !important; }`
+    /* 气泡字体：chat.bubbleFont 存字体库预设名（美化 APP 字体库），空 = 默认字体。
+       注意：全局字体规则是「html body * { font-family:… !important }」，会给气泡里
+       每个子元素单独指定字体；只在 .message-bubble 上写 font-family 会被子元素的
+       自身声明盖掉（继承打不过声明），看起来就是「设置了没生效」。
+       所以这里必须连气泡内所有文字节点一起指定，选择器特异性(0,1,0)高于(0,0,2)。 */
+    const bubbleFontFamily = (chat && chat.bubbleFont && typeof getPresetFontFamily === 'function')
+        ? getPresetFontFamily(chat.bubbleFont)
         : '';
+    if (bubbleFontFamily) {
+        const FONT_SCOPE = '.message-bubble, #a-app .a-bubble, #a-app .a-gu';
+        const FONT_CHILD = '.message-bubble *:where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp)), ' +
+            '#a-app .a-bubble *:where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp)), ' +
+            '#a-app .a-gu *:where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp))';
+        const fontEl = document.createElement('style');
+        fontEl.id = `bubble-font-for-${chatId}`;
+        fontEl.className = STYLE_TAG_CLASS;
+        fontEl.textContent = `${FONT_SCOPE} { font-family: ${bubbleFontFamily} !important; }\n${FONT_CHILD} { font-family: ${bubbleFontFamily} !important; }`;
+        document.head.appendChild(fontEl);
+    }
 
-    if (!fontCss && (!enabled || !css)) return;
+    // A（Claude）模式不注入 PHONE 的自定义 CSS：两个模式的整页美化各管各的页面（字体已单独注入）
+    if (isAClaudeUI()) return;
+
+    if (!enabled || !css) return;
 
     // 处理模板变量 ({{char_avatar}}, {{user_avatar}} 等)
     // processTemplate 定义在 js/utils.js 中
@@ -4366,7 +4387,7 @@ function updateCustomBubbleStyle(chatId, css, enabled) {
     styleElement.id = `custom-bubble-style-for-${chatId}`;
     styleElement.className = STYLE_TAG_CLASS;
 
-    styleElement.textContent = [processedCss, fontCss].filter(Boolean).join('\n');
+    styleElement.textContent = processedCss;
 
     document.head.appendChild(styleElement);
 }

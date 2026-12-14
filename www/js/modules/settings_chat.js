@@ -2467,6 +2467,11 @@ async function saveSettingsFromSidebar() {
         await saveData();
         console.log('[保存设置] 保存成功');
 
+        /* 气泡字体/自定义气泡 CSS：保存后立刻重注入，不用退出聊天室再进才生效 */
+        if (typeof updateCustomBubbleStyle === 'function' && currentChatId) {
+            try { updateCustomBubbleStyle(currentChatId, e.customBubbleCss, e.useCustomBubbleCss); } catch (err) { console.warn('气泡样式即时应用失败', err); }
+        }
+
 
         // 主动发消息：通知队列同步
         var _autoReplyOn = !!(e.autoReply && e.autoReply.enabled);

@@ -1248,7 +1248,7 @@
     }
 
     /* zk12：只合成不播放——海绵音乐克隆素材用（按角色的引擎/音色返回音频 Blob） */
-    async function synthBytes(text, characterId) {
+    async function synthBytes(text, characterId, opts) {
         if (resolveEngine(characterId) === 'elevenlabs') {
             const cfg = load();
             if (!cfg.elApiKey) throw new Error('请先在设置中配置 ElevenLabs API Key');
@@ -1267,7 +1267,7 @@
         }
         const cfg = load();
         if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
-        const voiceId = resolveVoiceId(characterId);
+        const voiceId = (opts && opts.voiceId) ? opts.voiceId : resolveVoiceId(characterId);
         if (!voiceId) throw new Error('未设置音色ID');
         const model = cfg.voiceModel || 'speech-01-turbo';
         const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
@@ -1282,7 +1282,7 @@
                 model: model,
                 text: text,
                 stream: false,
-                voice_setting: { voice_id: voiceId, speed: 1.0, vol: 1.0, pitch: 0 },
+                voice_setting: { voice_id: voiceId, speed: (opts && opts.speed) ? opts.speed : 1.0, vol: 1.0, pitch: 0 },
                 audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'wav', channel: 1 }
             })
         });

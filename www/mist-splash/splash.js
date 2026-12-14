@@ -2,6 +2,7 @@
     const root=document.getElementById('mist-living-water'),screen=root.querySelector('.alw-screen'),canvas=root.querySelector('canvas'),photo=root.querySelector('img');
     const slide=root.querySelector('.alw-slide');
     const postNative=action=>{window.webkit?.messageHandlers?.mistSplash?.postMessage(action)};
+    const postParent=type=>{try{window.parent.postMessage({type:type},'*')}catch(_){}};
     const viewport=screen.getBoundingClientRect();
     const W=390,H=Math.round(W*viewport.height/viewport.width),S=Math.min(2,window.devicePixelRatio||2),NX=130,NY=Math.round(NX*H/W),COUNT=NX*NY;
     const aspect=H/W;
@@ -197,6 +198,7 @@
       slideState.entered=true;entered=true;active=null;last=null;
       root.dataset.enterRequested='true';
       postNative('enter');
+      postParent('mie-mist-enter');
       window.dispatchEvent(new CustomEvent('mist:enter'));
     }
     function slideDown(e){
@@ -290,7 +292,7 @@
     window.mistSplashStop=()=>{stopped=true;cancelAnimationFrame(raf);releaseRenderer()};
     let resizeTimer;
     window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{const r=screen.getBoundingClientRect();if(!entered&&(Math.abs(r.width-viewport.width)>1||Math.abs(r.height-viewport.height)>1))location.reload()},150)});
-    const failed=()=>postNative('failed');
+    const failed=()=>{postNative('failed');postParent('mie-mist-failed')};
     let attempts=0;
     const tryStart=()=>{
       attempts++;
@@ -313,6 +315,6 @@
       const go=()=>tryStart();
       if(document.fonts)Promise.all([document.fonts.load('300 11px "Mist Serif"'),document.fonts.load('400 35px "Mist Script"')]).then(go).catch(go);else go()
     };
-    photo.addEventListener('error',failed,{once:true});
+    photo.addEventListener('error',()=>{failed()},{once:true});
     if(photo.complete&&photo.naturalWidth)ready();else photo.addEventListener('load',ready,{once:true});
   })();

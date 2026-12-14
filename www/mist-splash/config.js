@@ -21,6 +21,11 @@
     if (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,/i.test(bg)) {
         var img = document.querySelector('.alw-photo');
         if (img) img.src = bg;
+    } else if (window.MistSplashPhotoData) {
+        // 无自定义背景时用内嵌 data URI 的默认照片：file:// 下本地文件会污染 canvas，
+        // 导致 splash.js 读像素失败、开屏提前退场留白屏；data: 图片不污染
+        var img = document.querySelector('.alw-photo');
+        if (img) img.src = window.MistSplashPhotoData;
     }
 
     // --- 擦开后显示的文字：空行分段 ---

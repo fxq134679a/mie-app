@@ -215,7 +215,9 @@
     <link rel="stylesheet" href="css/modules/chat_note.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_block.css?v=20261213alt1">
         <link rel="stylesheet" href="css/modules/my_profile.css?v=20261213alt2">
-    <link rel="stylesheet" href="css/modules/tmoment.css?v=20261213tm4">
+    <link rel="stylesheet" href="css/modules/tmoment.css?v=20261214tm28">
+    <link rel="stylesheet" href="css/modules/tmoment_nuo.css?v=20261214tm28">
+    <link rel="stylesheet" href="css/modules/tmoment_extra.css?v=20261214tm28">
     <link rel="stylesheet" href="css/modules/chat_toy.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/pov_snap.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/maple-crab.css?v=20261211fs1">
@@ -346,7 +348,7 @@
         frame.title = '开屏动画';
         frame.scrolling = 'no';
         frame.tabIndex = -1;
-        frame.src = 'mist-splash/index.html?v=7';
+        frame.src = 'mist-splash/index.html?v=9';
 
         overlay.appendChild(frame);
         document.body.appendChild(overlay);
@@ -418,8 +420,9 @@
 
     // 开屏页里点 ENTER 可提前结束
     window.addEventListener('message', function (e) {
-        if (current && e.source === current.frame.contentWindow && e.data && e.data.type === 'mie-mist-enter') {
-            dismiss();
+        if (current && e.source === current.frame.contentWindow && e.data) {
+            if (e.data.type === 'mie-mist-enter') dismiss();
+            else if (e.data.type === 'mie-mist-failed') { dismiss(true); }
         }
     });
 
@@ -5714,7 +5717,7 @@
 <script src="js/modules/have_you_eaten.js?v=20261211fs1"></script>
 <script src="js/modules/douyin_bridge.js?v=20261213wb1"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
-<script src="js/ui.js?v=20261213wb1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261214bf1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
 <script src="js/modules/chat_list.js?v=20261213block1"></script>
 <script src="js/modules/bubble_arrival.js?v=20261211fs1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
@@ -5754,10 +5757,10 @@
 <script src="js/modules/chat_settings_html.js?v=20261213alt1"></script> <!-- 聊天设置HTML注入 -->
 <script src="js/modules/group_settings_html.js?v=20261211fs1"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261213alt4"></script> <!-- 我的档案HTML注入 -->
-<script src="js/modules/tmoment_html.js?v=20261213tm4"></script> <!-- 此时此刻（线下模式） -->
+<script src="js/modules/tmoment_html.js?v=20261214tm28"></script> <!-- 此时此刻（线下模式） -->
 <script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261211fs1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261213alt1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261214bf1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_app.js?v=20261211fs1"></script> <!-- 记忆 App：角色记忆档案夹 -->
 <script src="js/modules/clawd_temperature.js?v=20261211fs1"></script> <!-- 角色专属温度（clawd 滑块） -->
@@ -6395,6 +6398,7 @@ export default {
   <script src="js/native-bridge.js"></script>
 </body>
 </html>
+
 
 
 
