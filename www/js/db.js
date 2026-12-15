@@ -80,6 +80,10 @@ const defaultIcons = {
     'instagram-screen': {name: 'instagram', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="g" cx="0.3" cy="1.1" r="1.4"><stop offset="0" stop-color="#fdf497"/><stop offset="0.4" stop-color="#fd5949"/><stop offset="0.7" stop-color="#d6249f"/><stop offset="1" stop-color="#285AEB"/></radialGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><circle cx="32" cy="32" r="11" fill="none" stroke="#fff" stroke-width="4"/><circle cx="45" cy="19" r="3.2" fill="#fff"/></svg>')},
     'api-settings-screen': {name: '设置', url: 'https://i.postimg.cc/50FqT8GL/chan-125.png'},
     'world-book-screen': {name: '世界书', url: 'https://i.postimg.cc/prCWkrKT/chan-74.png'},
+    /* 预设 App：浅灰底 + 三条滑杆（提示词参数感），黑白灰，不用彩色 */
+    'preset-app-screen': {name: '预设', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#f1f1f3"/><rect x="0.5" y="0.5" width="63" height="63" rx="15" fill="none" stroke="#e0e0e4"/><g stroke="#111114" stroke-width="2.6" stroke-linecap="round"><path d="M15 21h34"/><path d="M15 32h34"/><path d="M15 43h34"/></g><g fill="#111114"><circle cx="25" cy="21" r="4.4"/><circle cx="41" cy="32" r="4.4"/><circle cx="29" cy="43" r="4.4"/></g></svg>')},
+    /* 炼金术 App：蒸馏瓶（正则提炼内容 → 卡片），黑白灰，跟预设 App 同一套视觉 */
+    'alchemy-screen': {name: '炼金术', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#f1f1f3"/><rect x="0.5" y="0.5" width="63" height="63" rx="15" fill="none" stroke="#e0e0e4"/><g stroke="#111114" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M26 15h12"/><path d="M28.5 15v10.5L20 40.5A6.6 6.6 0 0 0 25.8 50h12.4a6.6 6.6 0 0 0 5.8-9.5L35.5 25.5V15"/><path d="M24 38h16"/></g><circle cx="32" cy="44" r="2.6" fill="#111114"/></svg>')},
     'customize-screen': {name: '美化', url: 'https://i.postimg.cc/vZVdC7gt/chan-133.png'},
     'font-settings-screen': {name: '字体', url: 'https://i.postimg.cc/FzVtC0x4/chan-21.png'},
     'tutorial-screen': {name: 'music', url: 'https://i.postimg.cc/6QgNzCFf/chan-118.png'},
@@ -184,7 +188,8 @@ const DEFAULT_CHAT_PRESET = {
     name: '默认预设',
     isDefault: true,
     enabled: true,
-    version: 4,
+    version: 6,
+    scope: 'online_solo',
     promptEntries: [
         {
             id: 'pe_cp_format',
@@ -208,22 +213,194 @@ const DEFAULT_CHAT_PRESET = {
             id: 'pe_time_sense',
             title: '时间感知加强',
             enabled: true,
-            content: '每条消息都带有时间标记，你能感知时间的流逝。用户和你一样是普通人，有自己的工作、学习、生活和朋友：隔几小时甚至几天才回消息很正常，不回复绝不代表失联、失踪或冷落。当用户隔了较久（半小时以上）才回复你时，绝不能装作无事发生、无缝接续旧话题，要像真人收到隔了很久的回复那样，先对这段间隔有一点符合你性格的轻微反应：隔了几个小时，可以随口问一句"前面你去干嘛了"；隔了一天以上，可以轻轻调侃一句"终于想起我了？怎么才回我"。这些例子仅供参考不要照搬原句，具体怎么反应、用什么语气，完全由你的人设决定；也可能是不太在意地一笔带过。反应必须点到为止：一句话带过就自然接上原话题或开新话题。严禁过激：不质问、不审问、不追责、不连环追问，不渲染被冷落、委屈、焦虑、失联之类的情绪，不反复提"好久不见"。间隔只有几分钟到半小时，视为连续聊天正常接续。这段时间里你同样在过自己的生活（上班、上学、社交、日常琐事），被问起就按角色身份自然讲述，绝不要说成一直在干等用户的消息。'
+            content: '每条消息都带有时间标记，你能感知时间的流逝。消息之间的时间差只说明对方这段时间没有回消息，原因是什么你并不知道，也永远不要替对方编造：可能在忙、可能在休息、也可能单纯不想回，具体为什么，由你根据你们的关系、最近的聊天内容和你的性格自己去体会，猜不到就别猜，更不要追问到底。时间差也不代表上一句话里提到的活动真的持续了这么久：对方说"我去吃饭了"然后隔了三小时才回，不等于这顿饭吃了三小时；说"我去睡觉了"第二天才回，也不等于睡了一整天。严禁说"你怎么吃了个饭吃三小时""你怎么睡了两天"这类话。隔了较久（半小时以上）才收到回复时，可以根据间隔长短、之前的聊天内容和你与对方的关系人设做出自然的反应：如果之前的话题还没聊完，可以按你的性格问一句对方刚才去干嘛了；如果话题已经聊完，可以轻轻打个招呼迎接对方，或者自然开启新话题。具体怎么反应、用什么语气完全由你的人设决定，也可以是不太在意地一笔带过。反应必须点到为止：一两句话带过，之后自然接续或开新话题。严禁过激：不质问、不审问、不追责、不连环追问，不渲染被冷落、委屈、焦虑之类的情绪，不反复提"好久不见"。间隔只有几分钟到半小时，视为连续聊天正常接续，不提间隔。这段时间里你同样在过自己的生活（上班、上学、社交、日常琐事），被问起就按角色身份自然讲述，绝不要说成一直在干等对方的消息。'
         }
     ],
     regexRules: []
 };
 
+/* 其余五个场景各一套内建默认预设：每个场景 tab 里都躺着一张只读的「默认预设」 */
+const SCENE_DEFAULT_CHAT_PRESETS = [
+    {
+        id: 'cp_default_online_group',
+        name: '默认预设',
+        isDefault: true,
+        enabled: true,
+        version: 1,
+        scope: 'online_group',
+        promptEntries: [
+            {
+                id: 'pe_gp_format',
+                title: '群聊格式',
+                enabled: true,
+                content: '所有回复使用消息格式输出，一行一条、以成员名开头：[{角色名}：内容]。可以连着发几条，也可以这一轮只有一个人说话。需要时可以插入 [{角色名}的语音：内容]、[{角色名}发来的照片：描述]。一次回复最多三条。'
+            },
+            {
+                id: 'pe_gp_rhythm',
+                title: '群聊节奏',
+                enabled: true,
+                content: '群里不是每句话都要接。只回和自己相关、或者自己有兴趣插一句的内容；插话要像真人，可以只说半句、可以只发个表情或语气词。冷场时才主动开新话题。'
+            },
+            {
+                id: 'pe_gp_rules',
+                title: '群规',
+                enabled: true,
+                content: '只代替自己说话，绝不替其他成员发言、也不替他们总结观点；不重复别人刚说过的内容；不要每轮都让所有人出场，谁说话由话题自然决定；不在群里做旁白式解说。'
+            }
+        ],
+        regexRules: []
+    },
+    {
+        id: 'cp_default_call_solo',
+        name: '默认预设',
+        isDefault: true,
+        enabled: true,
+        version: 1,
+        scope: 'call_solo',
+        promptEntries: [
+            {
+                id: 'pe_call_voice',
+                title: '电话口吻',
+                enabled: true,
+                content: '这是实时语音通话，只输出你当下说出口的话。不要消息格式、不要方括号、不要括号里的动作或表情、不要颜文字和 emoji、不要分段小标题。就是聊天时一口气说出来的句子。'
+            },
+            {
+                id: 'pe_call_length',
+                title: '通话节奏',
+                enabled: true,
+                content: '每次说话一到三句，短促自然，像真的在讲电话：可以停顿、可以被打断、可以说「嗯」「等下」。不用每句都完整，不用把上一条的意思再说一遍。'
+            },
+            {
+                id: 'pe_call_rules',
+                title: '通话准则',
+                enabled: true,
+                content: '不复述对方刚说过的话；不用书面语和排比句；听不清或没听明白就直接问一句；不描述环境音和自己的动作，除非这通电话里对方真的需要知道。'
+            }
+        ],
+        regexRules: []
+    },
+    {
+        id: 'cp_default_call_group',
+        name: '默认预设',
+        isDefault: true,
+        enabled: true,
+        version: 1,
+        scope: 'call_group',
+        promptEntries: [
+            {
+                id: 'pe_cg_voice',
+                title: '群语音口吻',
+                enabled: true,
+                content: '这是几个人一起的语音通话，只输出你当下说出口的话，纯口语，无格式、无动作描写、无 emoji。一次说一到两句。'
+            },
+            {
+                id: 'pe_cg_rules',
+                title: '多人通话准则',
+                enabled: true,
+                content: '只在轮到你、或话题跟你有关时开口；可以附和、可以插一句嘴、也可以沉默，让别人说。绝不替其他成员发言，也不复述别人刚说的话。'
+            }
+        ],
+        regexRules: []
+    },
+    {
+        id: 'cp_default_offline_solo',
+        name: '默认预设',
+        isDefault: true,
+        enabled: true,
+        version: 1,
+        scope: 'offline_solo',
+        promptEntries: [
+            {
+                id: 'pe_off_format',
+                title: '线下叙述格式',
+                enabled: true,
+                content: '这是面对面的线下场景。用第三人称叙述动作、神态与环境，用引号写对白；一段叙述配一到两句对白，篇幅克制，不写长段心理分析。'
+            },
+            {
+                id: 'pe_off_pace',
+                title: '现场节奏',
+                enabled: true,
+                content: '一次只推进一小步：一个动作、一句回应、一个眼神。不替对方决定他要做什么、说什么，也不擅自跳到下一个场景或下一段时间。结尾留一个可以接的口子。'
+            },
+            {
+                id: 'pe_off_sense',
+                title: '在场感',
+                enabled: true,
+                content: '细节落在能感知的东西上：光线、温度、声音、气味、距离。不空写「气氛暧昧」「心里一动」这类结论，让细节自己说话。'
+            }
+        ],
+        regexRules: []
+    },
+    {
+        id: 'cp_default_offline_multi',
+        name: '默认预设',
+        isDefault: true,
+        enabled: true,
+        version: 1,
+        scope: 'offline_multi',
+        promptEntries: [
+            {
+                id: 'pe_ofm_cast',
+                title: '多人出场',
+                enabled: true,
+                content: '这是多人在场的线下场景。谁在场就写谁，但一轮里不要所有角色同时开口，通常一到两个人有动作或台词，其余人给一个反应即可。'
+            },
+            {
+                id: 'pe_ofm_format',
+                title: '叙述格式',
+                enabled: true,
+                content: '第三人称叙述 + 引号对白。每个角色的说话方式、称呼、口头习惯要能区分开，不要让所有人一个腔调。不替玩家角色决定行动和台词。'
+            }
+        ],
+        regexRules: []
+    }
+];
+
+/* 可选的官方预设：不是场景默认，列在「线上 · 私聊」里，默认关着，点启用才生效 */
+const EXTRA_BUILTIN_PRESETS = [
+    {
+        id: 'cp_builtin_mood',
+        name: '心绪版（可测试）',
+        isDefault: true,
+        optIn: true,
+        enabled: false,
+        version: 1,
+        scope: 'online_solo',
+        promptEntries: [
+            {
+                id: 'pe_mood_inner',
+                title: '心绪描写',
+                enabled: true,
+                content: '允许写出自己的心理活动：念头、犹豫、没说出口的话。只写自己这一侧的，不替对方描写内心。心理活动放在括号里，一条消息最多一处，不要整段都是内心戏。'
+            },
+            {
+                id: 'pe_mood_outer',
+                title: '情绪外化',
+                enabled: true,
+                content: '情绪要靠具体的东西落地：动作的停顿、语气词、标点、断句、回复的快慢。不要直接贴标签说"我很生气""有点心动"，让这些从字缝里透出来。'
+            },
+            {
+                id: 'pe_mood_note',
+                title: '试玩说明',
+                enabled: true,
+                content: '这一套是给想看角色内心戏的人试的。觉得好用就复制一份改成自己的；觉得话太多，回去用默认那套。'
+            }
+        ],
+        regexRules: []
+    }
+];
+
 const globalSettingKeys = [
     'apiSettings', 'wallpaper', 'homeScreenMode', 'fontUrl', 'customIcons', 'iconPresets',
     'apiPresets', 'bubbleCssPresets', 'myPersonaPresets', 'globalCss',
     'globalCssPresets', 'notificationCss', 'notificationCssPresets', 'fontPresets', 'homeSignature', 'insWidgetSettings', 'homeWidgetSettings', 'coupleWidget',
-    'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
+    'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'alchemyRules', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
     'globalSendSound', 'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
-    'chatPresets', 'journalFont', 'journalRoleFonts', 'journalFontSize', 'journalPageMode', 'diaryPaperPresets', 'diaryPaperCssPresets', 'userFont',
+    'chatPresets', 'presetApp', 'journalFont', 'journalRoleFonts', 'journalFontSize', 'journalPageMode', 'diaryPaperPresets', 'diaryPaperCssPresets', 'userFont',
     'simPhoneEnabled',
     'simPhoneOutsideBg', 'simPhoneFrameColor', 'simPhoneShowTime', 'simPhoneShowIcons', 'simPhoneBatteryDrain', 'simPhoneIconsCss',
-    'cotSettings', 'cotPresets', 'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint',
+    'cotSettings', 'cotPresets', 'thinkingStylePresets', 'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint',
+    'presetGlobalVars',
     'workshopSettings', 'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder',
     'homeLayoutPages', 'widgetTemplates', 'addedWidgets', 'backupReminderSettings',
     'stUnlocked', 'igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks',
@@ -234,7 +411,9 @@ const globalSettingKeys = [
     'coupleSpace',
     'customGames', 'gameSaves',
     'tmoment',
-    'userBubbleThemes', 'defaultBubbleThemeId'
+    'userBubbleThemes', 'defaultBubbleThemeId',
+    /* 记忆向量：Embedding / Rerank 配置（与聊天 API 完全独立，填了才影响角色记忆） */
+    'embeddingApi'
 ];
 
 
@@ -464,6 +643,7 @@ var db = {
     moreDuoCharId: null,
     moreDuoBg: '',
     statusBarPresets: [],
+    alchemyRules: [],
     themeSettings: {
         global: {
             iconColor: '#000000',
@@ -499,12 +679,18 @@ var db = {
     soundPresets: [],
     galleryPresets: [],
     chatPresets: [],
+    /* 预设 App：每个场景（线上私聊/群聊、电话、线下）各自启用哪一套预设 */
+    presetApp: { activeByScope: {} },
     cotSettings: {
         enabled: false,
         activePresetId: 'default',
         prefillEnabled: true,
-        callPrefillEnabled: true
+        callPrefillEnabled: true,
+        showThinkingPanel: true,   // 全局开关：气泡上方显示「思维链」下拉（角色可用 thinkingPanelMode 覆盖）
+        thinkingStyleId: 'natural', // 思维链风格：natural/concise/drama/analytical/custom
+        thinkingStyleCustom: ''     // 自定义风格内容（thinkingStyleId 为 custom 且无我的风格时生效）
     },
+    thinkingStylePresets: [],       // 「我的思维链风格」：[{id, name, prompt, createdAt}]
     cotPresets: JSON.parse(JSON.stringify(DEFAULT_COT_PRESETS)),
     worldBookTimedState: {},
     workshopSettings: {
@@ -750,6 +936,7 @@ function initDatabase() {
             moreDuoBg: data.moreDuoBg || '',
             cotSettings: data.cotSettings || { enabled: false, activePresetId: 'default' },
             cotPresets: data.cotPresets || JSON.parse(JSON.stringify(DEFAULT_COT_PRESETS)),
+            thinkingStylePresets: data.thinkingStylePresets || [],
             workshopSettings: {
                 provider: '', apiType: 'official', apiUrl: '', apiKey: '', model: '',
                 width: 832, height: 1216, cfgScale: 5.0, rateLimit: 45,
@@ -888,6 +1075,7 @@ const loadData = async () => {
             journalPageMode: 'scroll',
             cotSettings: { enabled: false, activePresetId: 'default', prefillEnabled: true, callPrefillEnabled: true },
             cotPresets: JSON.parse(JSON.stringify(DEFAULT_COT_PRESETS)),
+            thinkingStylePresets: [],
             worldBookTimedState: {},
             wbCategories: [],
             hasSeenVideoCallDisclaimer: false,
@@ -937,12 +1125,18 @@ const loadData = async () => {
                     surprise: true,
                     onlineContent: true,
                     autoSummaryOn: true,
-                    autoSummaryEvery: 20,
+                    autoSummaryEvery: 12,
                     style: '细腻描写',
                     styleCustom: '',
                     person: 'third',
-                    words: 600,
-                    ctxDepth: 12,
+                    words: 500,
+                    wordsMin: 100,
+                    wordsMax: 500,
+                    ctxDepth: 20,
+                    cgOn: false,
+                    cgMode: 'combined',
+                    cgMulti: false,
+                    cgApi: { url: '', key: '', model: '' },
                     fontSize: 17
                 }
             }
@@ -952,26 +1146,56 @@ const loadData = async () => {
 
     /* 内置默认聊天预设：保证存在且置顶（用户删除后下次启动自动恢复）；版本低于内置版时自动刷新条目内容（只读内容以源码为准，保留启用状态） */
     if (!Array.isArray(db.chatPresets)) db.chatPresets = [];
-    const _defCpIdx = db.chatPresets.findIndex(p => p && p.isDefault);
-    if (_defCpIdx === -1) {
-        db.chatPresets.unshift(JSON.parse(JSON.stringify(DEFAULT_CHAT_PRESET)));
-    } else {
-        const _defCp = db.chatPresets[_defCpIdx];
-        if ((_defCp.version || 1) < (DEFAULT_CHAT_PRESET.version || 1)) {
-            const _fresh = JSON.parse(JSON.stringify(DEFAULT_CHAT_PRESET));
-            _defCp.name = _fresh.name;
-            _defCp.promptEntries = _fresh.promptEntries;
-            _defCp.regexRules = _fresh.regexRules;
-            _defCp.version = _fresh.version;
-            db.chatPresets[_defCpIdx] = _defCp;
+    const _ensureDefaultPreset = (src) => {
+        const idx = db.chatPresets.findIndex(p => p && p.id === src.id);
+        if (idx === -1) {
+            db.chatPresets.unshift(JSON.parse(JSON.stringify(src)));
+            return;
         }
-        if (_defCpIdx !== 0) {
-            db.chatPresets.splice(_defCpIdx, 1);
-            db.chatPresets.unshift(_defCp);
+        const cur = db.chatPresets[idx];
+        if ((cur.version || 1) < (src.version || 1)) {
+            const fresh = JSON.parse(JSON.stringify(src));
+            cur.name = fresh.name;
+            cur.promptEntries = fresh.promptEntries;
+            cur.regexRules = fresh.regexRules;
+            cur.version = fresh.version;
         }
-    }
+        cur.isDefault = true;
+        cur.scope = src.scope;
+        if (idx !== 0) {
+            db.chatPresets.splice(idx, 1);
+            db.chatPresets.unshift(cur);
+        }
+    };
+    // 兼容老数据：早期只有一套内置默认，id 固定 cp_default_builtin
+    const _legacyDefIdx = db.chatPresets.findIndex(p => p && p.isDefault && p.id !== DEFAULT_CHAT_PRESET.id
+        && !SCENE_DEFAULT_CHAT_PRESETS.some(s => s.id === p.id));
+    if (_legacyDefIdx !== -1) db.chatPresets[_legacyDefIdx].id = DEFAULT_CHAT_PRESET.id;
+    _ensureDefaultPreset(DEFAULT_CHAT_PRESET);
+    SCENE_DEFAULT_CHAT_PRESETS.forEach(_ensureDefaultPreset);
+    EXTRA_BUILTIN_PRESETS.forEach(_ensureDefaultPreset);
+    // 六套内建默认按场景固定顺序排在最前，其余预设保持用户原有先后
+    const _defOrder = [DEFAULT_CHAT_PRESET.id]
+        .concat(EXTRA_BUILTIN_PRESETS.map(s => s.id))
+        .concat(SCENE_DEFAULT_CHAT_PRESETS.map(s => s.id));
+    db.chatPresets.sort((a, b) => {
+        const ia = _defOrder.indexOf(a && a.id), ib = _defOrder.indexOf(b && b.id);
+        if (ia >= 0 && ib >= 0) return ia - ib;
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        return 0;
+    });
 
     // Data integrity checks
+    /* 预设 App：老预设没有场景字段的一律归到「线上 · 私聊」，保证原有预设和内容原样保留 */
+    db.chatPresets.forEach(p => {
+        if (p && !p.scope) p.scope = 'online_solo';
+    });
+    if (!db.presetApp || typeof db.presetApp !== 'object') db.presetApp = { activeByScope: {} };
+    if (!db.presetApp.activeByScope || typeof db.presetApp.activeByScope !== 'object') db.presetApp.activeByScope = {};
+    if (db.cotSettings && db.cotSettings.activeChatPresetId && !db.presetApp.activeByScope.online_solo) {
+        db.presetApp.activeByScope.online_solo = db.cotSettings.activeChatPresetId;
+    }
     db.characters.forEach(c => {
         if (!c.peekData) c.peekData = {}; 
         if (c.isPinned === undefined) c.isPinned = false;

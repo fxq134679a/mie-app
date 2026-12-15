@@ -1,0 +1,459 @@
+/* ===== 炼金术 App（正则 / HTML 模板） =====
+   视觉口径跟「预设」App 一致：白底、黑字、灰阶、圆角卡片 + 胶囊按钮，不用彩色。 */
+
+html body #alchemy-screen,
+#alchemy-screen {
+    background: #ffffff;
+    color: #111114;
+}
+
+.al-view {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+}
+
+/* ---------- 顶栏 ---------- */
+.al-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px 6px;
+    background: #ffffff;
+    flex-shrink: 0;
+}
+
+.al-back,
+.al-add,
+.al-icon-btn {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 50%;
+    background: #ffffff;
+    color: #111114;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    -webkit-appearance: none;
+    appearance: none;
+    transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.al-back { font-size: 19px; line-height: 1; padding-bottom: 2px; }
+.al-add { font-size: 20px; line-height: 1; }
+.al-icon-btn { font-size: calc(12px * var(--app-font-scale, 1)); color: #55555c; }
+
+.al-back:active,
+.al-add:active,
+.al-icon-btn:active {
+    transform: scale(0.94);
+    background: #f4f4f6;
+}
+
+.al-title {
+    flex: 1;
+    text-align: center;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111114;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 编辑页顶栏：名字直接当输入框 */
+.al-ed-name {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: #f5f5f7;
+    color: #111114;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.al-ed-name:focus {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.16);
+    outline: none;
+}
+
+.al-ed-done {
+    height: 32px;
+    padding: 0 14px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 999px;
+    background: #17171a;
+    color: #ffffff;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.al-ed-done:active { opacity: 0.85; }
+
+/* ---------- 分类胶囊 ---------- */
+.al-cats {
+    display: flex;
+    gap: 6px;
+    padding: 6px 14px 8px;
+    overflow-x: auto;
+    flex-shrink: 0;
+    scrollbar-width: none;
+}
+
+.al-cats::-webkit-scrollbar { display: none; }
+
+.al-chip {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 999px;
+    background: #ffffff;
+    color: #55555c;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.al-chip.is-on {
+    background: #17171a;
+    border-color: #17171a;
+    color: #ffffff;
+}
+
+/* ---------- 列表 ---------- */
+.al-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 14px calc(28px + env(safe-area-inset-bottom));
+}
+
+.al-hint {
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.6;
+    color: #9a9aa0;
+    padding: 2px 2px 12px;
+}
+
+.al-hint code {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: #f3f3f5;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: #6b6b72;
+}
+
+.al-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.al-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 14px;
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.065);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: transform 0.16s ease, opacity 0.16s ease;
+}
+
+.al-card:active { transform: scale(0.995); }
+.al-card.is-off { opacity: 0.55; }
+
+.al-card-main {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: none;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.al-card-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111114;
+    line-height: 1.35;
+}
+
+.al-card-name-text {
+    min-width: 0;
+    max-width: 62%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.al-tag {
+    flex-shrink: 0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    background: #f6f6f8;
+    color: #7a7a80;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+.al-tag.is-on {
+    background: #17171a;
+    border-color: #17171a;
+    color: #ffffff;
+}
+
+.al-card-meta {
+    margin-top: 5px;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    color: #9a9aa0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* iOS 风格开关 */
+.al-switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 44px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: #e4e4e8;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: background 0.2s ease;
+}
+
+.al-switch i {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.al-switch.is-on { background: #17171a; }
+.al-switch.is-on i { transform: translateX(18px); }
+
+.al-empty {
+    padding: 46px 16px;
+    text-align: center;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.8;
+    color: #a0a0a6;
+}
+
+/* ---------- 编辑页 ---------- */
+.al-ed-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 14px 0;
+}
+
+.al-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.al-field > label {
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #8a8a90;
+    letter-spacing: 0.01em;
+}
+
+.al-field input[type="text"],
+.al-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(0, 0, 0, 0.07);
+    border-radius: 11px;
+    background: #f5f5f7;
+    color: #111114;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    line-height: 1.55;
+    -webkit-appearance: none;
+    appearance: none;
+    resize: vertical;
+}
+
+.al-field input[type="text"]:focus,
+.al-field textarea:focus {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.18);
+    outline: none;
+}
+
+.al-mono {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace !important;
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
+}
+
+.al-template { min-height: 150px; }
+
+.al-row {
+    display: flex;
+    gap: 10px;
+}
+
+.al-sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 18px 2px 8px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111114;
+}
+
+.al-sec-hint {
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    font-weight: 400;
+    color: #a0a0a6;
+}
+
+.al-seg {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    margin-bottom: 12px;
+    background: #f4f4f6;
+    border-radius: 11px;
+}
+
+.al-seg-opt {
+    flex: 1;
+    height: 30px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #6f6f75;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+.al-seg-opt.is-on {
+    background: #ffffff;
+    color: #111114;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09);
+}
+
+.al-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 0;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #33333a;
+}
+
+.al-ed-actions {
+    display: flex;
+    gap: 10px;
+    margin: 4px 0 12px;
+}
+
+.al-btn {
+    height: 34px;
+    padding: 0 16px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 999px;
+    background: #ffffff;
+    color: #111114;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.al-btn:active { transform: scale(0.97); }
+
+.al-preview {
+    border: 1px dashed rgba(0, 0, 0, 0.12);
+    border-radius: 14px;
+    padding: 10px;
+    background: #fafafa;
+    overflow: hidden;
+}
+
+.al-preview-label {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: #9a9aa0;
+    margin-bottom: 8px;
+}
+
+.al-preview-empty {
+    display: block;
+    padding: 18px 8px;
+    text-align: center;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #a8a8ae;
+}
+
+.al-pre {
+    margin: 0;
+    max-height: 260px;
+    overflow: auto;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.6;
+    color: #33333a;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* 聊天里的炼金术卡片气泡 */
+.message-bubble.html-bubble iframe {
+    display: block;
+}

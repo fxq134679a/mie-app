@@ -1,0 +1,240 @@
+/* ============================================================
+   预设 App · iOS 液态玻璃皮肤（白底 / 黑字 / 无彩色）
+   只作用于 #preset-app-screen.pg-glass，不改动其他页面
+   Card  = 浅灰白玻璃 + 大圆角 + 双层柔影
+   Input = 白玻璃 + 1px 黑/10 + 12px 圆角
+   Btn   = 白玻璃胶囊
+   ============================================================ */
+
+html body #preset-app-screen.pg-glass {
+    --pg-ink: #111114;
+    --pg-soft: rgba(17, 17, 20, .56);
+    --pg-faint: rgba(17, 17, 20, .34);
+    --pg-card: rgba(248, 248, 250, .94);
+    --pg-hair: rgba(255, 255, 255, .72);
+    --pg-shadow: 0 8px 24px rgba(20, 26, 38, .07), 0 1px 3px rgba(20, 26, 38, .05);
+    --pg-btn-shadow: inset 0 1px .6px rgba(255, 255, 255, .62), 0 2px 6px rgba(20, 26, 38, .07);
+    background: #ffffff !important;
+    color: var(--pg-ink);
+}
+
+/* ---------- 顶栏 ---------- */
+html body #preset-app-screen.pg-glass .pa-header {
+    background: rgba(255, 255, 255, .85) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
+    border-bottom: 1px solid rgba(0, 0, 0, .05);
+    padding-bottom: 10px;
+}
+html body #preset-app-screen.pg-glass .pa-title {
+    color: var(--pg-ink) !important;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+html body #preset-app-screen.pg-glass .pa-back,
+html body #preset-app-screen.pg-glass .pa-add {
+    width: 38px;
+    height: 38px;
+    background: rgba(255, 255, 255, .6) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    backdrop-filter: blur(12px) saturate(180%);
+    border: 1px solid var(--pg-hair) !important;
+    box-shadow: var(--pg-btn-shadow) !important;
+    color: var(--pg-ink) !important;
+}
+html body #preset-app-screen.pg-glass .pa-back:active,
+html body #preset-app-screen.pg-glass .pa-add:active { transform: scale(.93); }
+
+/* ---------- 顶部渠道 Tab：玻璃轨道 + 白色滑块 ---------- */
+html body #preset-app-screen.pg-glass .pa-tabs {
+    background: rgba(0, 0, 0, .05) !important;
+    border-radius: 999px !important;
+    padding: 4px !important;
+}
+html body #preset-app-screen.pg-glass .pa-tab {
+    border-radius: 999px !important;
+    color: var(--pg-soft) !important;
+    font-weight: 600;
+}
+html body #preset-app-screen.pg-glass .pa-tab.is-on {
+    background: #fff !important;
+    color: var(--pg-ink) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 4px 10px rgba(0, 0, 0, .05) !important;
+}
+
+/* ---------- 场景胶囊 ---------- */
+html body #preset-app-screen.pg-glass .pa-chip {
+    background: rgba(255, 255, 255, .7) !important;
+    border: 1px solid rgba(0, 0, 0, .08) !important;
+    color: var(--pg-soft) !important;
+    box-shadow: inset 0 1px .6px rgba(255, 255, 255, .7);
+}
+html body #preset-app-screen.pg-glass .pa-chip.is-on {
+    background: var(--pg-ink) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+}
+
+/* ---------- 搜索框 ---------- */
+html body #preset-app-screen.pg-glass .pa-search-input {
+    background: rgba(255, 255, 255, .7) !important;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 0, 0, .1) !important;
+    border-radius: 12px !important;
+    color: var(--pg-ink) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+}
+html body #preset-app-screen.pg-glass .pa-search-input:focus {
+    border-color: rgba(17, 17, 20, .5) !important;
+    box-shadow: 0 0 0 2px rgba(17, 17, 20, .1) !important;
+}
+html body #preset-app-screen.pg-glass .pa-search-input::placeholder { color: var(--pg-faint); }
+
+/* ---------- 列表卡片 ---------- */
+html body #preset-app-screen.pg-glass .pa-card {
+    background: var(--pg-card) !important;
+    border: 1px solid rgba(0, 0, 0, .055) !important;
+    border-radius: 22px !important;
+    box-shadow: var(--pg-shadow) !important;
+}
+html body #preset-app-screen.pg-glass .pa-card:active { transform: scale(.985); }
+html body #preset-app-screen.pg-glass .pa-card-name { color: var(--pg-ink) !important; }
+html body #preset-app-screen.pg-glass .pa-card-meta,
+html body #preset-app-screen.pg-glass .pa-hint,
+html body #preset-app-screen.pg-glass .pa-sec-hint,
+html body #preset-app-screen.pg-glass .pa-empty { color: var(--pg-soft) !important; }
+
+/* 徽标 / 标签 */
+html body #preset-app-screen.pg-glass .pa-tag {
+    background: rgba(0, 0, 0, .06) !important;
+    border-color: transparent !important;
+    color: var(--pg-soft) !important;
+}
+html body #preset-app-screen.pg-glass .pa-tag.is-on {
+    background: var(--pg-ink) !important;
+    color: #fff !important;
+}
+
+/* ---------- 按钮 ---------- */
+html body #preset-app-screen.pg-glass .pa-btn,
+html body #preset-app-screen.pg-glass .pa-dialog-btn,
+html body #preset-app-screen.pg-glass .pa-foot-btn {
+    background: rgba(255, 255, 255, .92) !important;
+    border: 1px solid rgba(0, 0, 0, .12) !important;
+    border-radius: 999px !important;
+    color: var(--pg-ink) !important;
+    box-shadow: inset 0 1px .6px rgba(255, 255, 255, .7), 0 2px 6px rgba(20, 26, 38, .08) !important;
+    font-weight: 600;
+}
+html body #preset-app-screen.pg-glass .pa-more {
+    background: rgba(0, 0, 0, .05) !important;
+    border: 1px solid rgba(0, 0, 0, .08) !important;
+    border-radius: 999px !important;
+    color: var(--pg-ink) !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-size: 15px;
+    letter-spacing: .5px;
+}
+html body #preset-app-screen.pg-glass .pa-btn.is-on,
+html body #preset-app-screen.pg-glass .pa-dialog-btn.is-primary,
+html body #preset-app-screen.pg-glass .pa-foot-btn.is-primary {
+    background: var(--pg-ink) !important;
+    color: #fff !important;
+    border-color: transparent !important;
+}
+html body #preset-app-screen.pg-glass .pa-btn:active,
+html body #preset-app-screen.pg-glass .pa-more:active,
+html body #preset-app-screen.pg-glass .pa-dialog-btn:active,
+html body #preset-app-screen.pg-glass .pa-foot-btn:active { transform: scale(.95); }
+/* 危险操作也不出现红色，统一灰阶 */
+html body #preset-app-screen.pg-glass .pa-sheet-item.is-danger { color: var(--pg-ink) !important; }
+
+/* ---------- 编辑器：分段卡片 / 条目卡 ---------- */
+html body #preset-app-screen.pg-glass .pa-block,
+html body #preset-app-screen.pg-glass .pa-rule {
+    background: var(--pg-card) !important;
+    border: 1px solid rgba(0, 0, 0, .055) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 4px 14px rgba(20, 26, 38, .055) !important;
+}
+html body #preset-app-screen.pg-glass .pa-block.is-sel {
+    background: rgba(255, 255, 255, .92) !important;
+    border-color: rgba(17, 17, 20, .28) !important;
+}
+html body #preset-app-screen.pg-glass .pa-block.is-off,
+html body #preset-app-screen.pg-glass .pa-rule.is-off {
+    background: rgba(250, 250, 252, .8) !important;
+    box-shadow: none !important;
+}
+html body #preset-app-screen.pg-glass .pa-block-title,
+html body #preset-app-screen.pg-glass .pa-rule-code,
+html body #preset-app-screen.pg-glass .pa-sec-head,
+html body #preset-app-screen.pg-glass .pa-group-name { color: var(--pg-ink) !important; }
+html body #preset-app-screen.pg-glass .pa-block-preview { color: var(--pg-soft) !important; }
+html body #preset-app-screen.pg-glass .pa-block.is-off .pa-block-title,
+html body #preset-app-screen.pg-glass .pa-block.is-off .pa-block-preview,
+html body #preset-app-screen.pg-glass .pa-rule.is-off .pa-rule-code { color: var(--pg-faint) !important; }
+
+/* 勾选 / 开关 */
+html body #preset-app-screen.pg-glass .pa-check {
+    background: rgba(255, 255, 255, .8) !important;
+    border: 1.5px solid rgba(0, 0, 0, .2) !important;
+}
+html body #preset-app-screen.pg-glass .pa-check.is-on {
+    background: var(--pg-ink) !important;
+    border-color: var(--pg-ink) !important;
+}
+html body #preset-app-screen.pg-glass .pa-switch {
+    background: rgba(0, 0, 0, .12) !important;
+    border: 1px solid rgba(255, 255, 255, .6);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08);
+}
+html body #preset-app-screen.pg-glass .pa-switch i {
+    background: #fff !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .2), inset 0 1px 0 #fff !important;
+}
+html body #preset-app-screen.pg-glass .pa-switch.is-on {
+    background: var(--pg-ink) !important;
+    border-color: transparent;
+}
+
+/* 编辑输入框 */
+html body #preset-app-screen.pg-glass .pa-edit-in,
+html body #preset-app-screen.pg-glass .pa-edit-body,
+html body #preset-app-screen.pg-glass .pa-dialog-input {
+    background: rgba(255, 255, 255, .78) !important;
+    border: 1px solid rgba(0, 0, 0, .1) !important;
+    border-radius: 12px !important;
+    color: var(--pg-ink) !important;
+}
+html body #preset-app-screen.pg-glass .pa-edit-in:focus,
+html body #preset-app-screen.pg-glass .pa-edit-body:focus,
+html body #preset-app-screen.pg-glass .pa-dialog-input:focus {
+    border-color: rgba(17, 17, 20, .5) !important;
+    box-shadow: 0 0 0 2px rgba(17, 17, 20, .1) !important;
+}
+
+/* ---------- 弹层：白玻璃面板 ---------- */
+html body #preset-app-screen.pg-glass .pa-mask,
+html body #preset-app-screen.pg-glass .pa-dialog-mask,
+html body #preset-app-screen.pg-glass .pa-mask-center {
+    background: rgba(17, 17, 20, .26) !important;
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+}
+html body #preset-app-screen.pg-glass .pa-sheet,
+html body #preset-app-screen.pg-glass .pa-dialog,
+html body #preset-app-screen.pg-glass .pa-edit-win,
+html body #preset-app-screen.pg-glass .pa-bind-win {
+    background: rgba(255, 255, 255, .92) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, .7) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 24px 60px rgba(20, 26, 38, .18) !important;
+}
+html body #preset-app-screen.pg-glass .pa-sheet-item { color: var(--pg-ink) !important; }
+html body #preset-app-screen.pg-glass .pa-sheet-cancel { color: var(--pg-soft) !important; }

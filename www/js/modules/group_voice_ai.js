@@ -72,6 +72,10 @@
         var base = (typeof generateGroupSystemPrompt === 'function')
             ? generateGroupSystemPrompt(group, null)
             : ('你在群聊「' + (group ? group.name : '') + '」里角色扮演。');
+        // 群电话有自己的预设（call_group），和文字群聊分开
+        if (typeof buildChatPresetPromptSection === 'function') {
+            base += buildChatPresetPromptSection(group, 'call_group');
+        }
         return base + '\n\n【群语音通话】现在是在语音通话里。请只输出一位成员说的一句话，格式严格为：[成员名的消息：说话内容]。成员名必须是群里存在的成员。';
     }
 

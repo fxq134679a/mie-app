@@ -161,6 +161,10 @@
         }
         // 群聊里成员查不到时，用 [xx的消息：] 包装里的名字兜底
         if (!name && wrapName && chat && chat.members) name = wrapName;
+        // 炼金术：纯文本正则（显示前）
+        if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+            try { text = window.Alchemy.applyText(text, 'display', 'ai', chat); } catch (e) { /* 忽略 */ }
+        }
         return { who: 'ai', text, name };
     }
 
@@ -814,10 +818,6 @@
         if (!chat || !Array.isArray(chat.history)) return;
         if (index <= 0 || index >= chat.history.length) return;
         chat.history.splice(index);
-        if (window.ChatBlackbox && typeof window.ChatBlackbox.dropAfter === 'function') {
-            const prev = chat.history[chat.history.length - 1];
-            window.ChatBlackbox.dropAfter(chat, prev && prev.timestamp);
-        }
         if (currentChatType === 'private' && typeof recalculateChatStatus === 'function') recalculateChatStatus(chat);
         if (typeof saveData === 'function') await saveData();
         aSyncDirty = true;

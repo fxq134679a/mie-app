@@ -19,6 +19,18 @@ const init = async () => {
         const archivesMigrated = ensureAllChatArchives();
         if (archivesMigrated) await saveData();
     }
+    // 记忆核心：补齐四层骨架（mode/fragments/facts/self），把已有总结切成原文碎片；只处理差异
+    if (window.MemoryCore) {
+        try {
+            const memStats = window.MemoryCore.boot();
+            if (memStats && memStats.changed) await saveData();
+            if (memStats && (memStats.added || memStats.updated || memStats.removed)) {
+                console.log('[MemoryCore] 记忆骨架已同步', memStats);
+            }
+        } catch (e) {
+            console.warn('[MemoryCore] 初始化失败', e);
+        }
+    }
     // 清理历史遗留的小功能提示消息（拉头像/弹飞/河豚/哒哒哒）
     if (typeof fidgetPurgeLegacyMessages === 'function' && fidgetPurgeLegacyMessages()) {
         await saveData();

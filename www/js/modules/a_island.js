@@ -56,6 +56,10 @@
     C.fake.crabSize = Math.min(64, Math.max(16, Math.round(+C.fake.crabSize)));
     if (typeof C.fake.sprite !== 'string' || !/^data:image\//.test(C.fake.sprite)) C.fake.sprite = '';
     let root = null, cycleTimer = null;
+    /* 真机：真灵动岛是否真的挂上了。true = 顶部只留 126×45 的小块（真岛在黑盖里）；
+       false = 实时活动没起来，退回网页胶囊，保证看得见也点得开 */
+    let nativeMode = REAL_ISLAND;
+    let lastNativeErr = '';
 
     function save() { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) { /* ignore */ } }
     function cur() {
@@ -72,30 +76,35 @@
         if (!it || !REAL_ISLAND) return Promise.resolve(false);
         const shortKey = NATIVE_KEY[it.k] || it.k.replace(/^il:/, '');
         const accent = NATIVE_ACCENT[shortKey] || 0x7FD1E8;
+        /* 原生状态表 CRAB_STATES_2 的键是中文名（在钓鱼/惦记你身体…），必须传中文，
+           传 fish/care 会查不到、岛上渲染成透明（历史 bug） */
+        const activityKey = it.n;
+        const fail = (e) => {
+            lastNativeErr = String((e && e.message) || e || '未知原因');
+            return false;
+        };
 
         if (CAP_PLUGIN) {
             return window.Capacitor.Plugins.CrabIsland.start({
-                key: shortKey, title: it.n, detail: it.d || '', accent: accent
-            }).then(() => true).catch((e) => {
-                C.on = false; save();
-                if (typeof showToast === 'function') showToast('灵动岛开不了：' + (e && e.message || e));
-                return false;
-            });
+                key: activityKey, title: it.n, detail: it.d || '', accent: accent
+            }).then(() => { lastNativeErr = ''; return true; }).catch(fail);
         }
         /* OctoNative 壳：islandStart(title=状态表中文键, detail, accent) */
         try {
             return Promise.resolve(window.OctoNative.islandStart({
-                key: shortKey, title: it.n, detail: it.d || '', accent: accent
-            })).then((ok) => ok !== false).catch((e) => {
-                C.on = false; save();
-                if (typeof showToast === 'function') showToast('灵动岛开不了：' + (e && e.message || e));
-                return false;
-            });
+                key: activityKey, title: it.n, detail: it.d || '', accent: accent
+            })).then((ok) => { if (ok === false) return fail('壳返回失败'); lastNativeErr = ''; return true; }).catch(fail);
         } catch (e) {
-            C.on = false; save();
-            if (typeof showToast === 'function') showToast('灵动岛开不了：' + (e && e.message || e));
-            return Promise.resolve(false);
+            return Promise.resolve(fail(e));
         }
+    }
+
+    /* 实时活动没起来：拆掉 ai-native，退回带蟹和状态文字的网页胶囊 */
+    function applyFallback() {
+        nativeMode = false;
+        if (root) root.classList.remove('ai-native');
+        render();
+        apply();
     }
     function nativeStop() {
         if (CAP_PLUGIN) return window.Capacitor.Plugins.CrabIsland.stop().catch(() => {});
@@ -202,15 +211,20 @@
             + '<div class="ai-foot"><button type="button" class="ai-close">收起</button></div>'
             + '</div>';
         document.body.appendChild(root);
-        /* 真机上有真的灵动岛，网页胶囊会跟它叠在一起，藏掉；这里只留挑蟹的卡片 */
-        if (REAL_ISLAND) root.classList.add('ai-native');
+        /* 真机上有真灵动岛时，胶囊只留 126×45 的黑块当入口；真岛没起来则保留完整胶囊 */
+        if (REAL_ISLAND && nativeMode) root.classList.add('ai-native');
 
         root.querySelector('.ai-pill').addEventListener('click', open);
         root.querySelector('.ai-close').addEventListener('click', close);
         root.querySelectorAll('.ai-th').forEach((th) => {
             th.addEventListener('click', () => {
                 C.idx = +th.dataset.i; save(); render(); markThumbs();
-                if (REAL_ISLAND && C.on) nativeStart();
+                if (REAL_ISLAND && C.on) {
+                    nativeStart().then((ok) => {
+                        nativeMode = !!ok;
+                        if (!ok) applyFallback();
+                    });
+                }
             });
         });
         document.addEventListener('click', (e) => {
@@ -251,11 +265,17 @@
         const it = cur();
         if (!it) return;
         const zl = root.querySelector('.ai-zl'), zr = root.querySelector('.ai-zr');
-        if (zl && zr) {
-            zl.innerHTML = ''; zr.innerHTML = '';
-            (C.fake.crabSide === 'left' ? zl : zr).appendChild(crabEl(it));
-            if (C.fake.textOn) {
-                (C.fake.textSide === 'left' ? zl : zr).appendChild(txtEl());
+        const gap = root.querySelector('.ai-gap');
+        if (zl && zr && gap) {
+            zl.innerHTML = ''; zr.innerHTML = ''; gap.innerHTML = '';
+            if (REAL_ISLAND && nativeMode) {
+                /* 真岛模式：只在 126px 黑段里放小蟹，两翼不伸出去（免得和真岛内容打架） */
+                gap.appendChild(crabEl(it));
+            } else {
+                (C.fake.crabSide === 'left' ? zl : zr).appendChild(crabEl(it));
+                if (C.fake.textOn) {
+                    (C.fake.textSide === 'left' ? zl : zr).appendChild(txtEl());
+                }
             }
             fitExt();
         }
@@ -316,23 +336,35 @@
         save();
         if (REAL_ISLAND) {
             if (C.on) {
-                build();                      // 建卡片（挑蟹用），真机上有 ai-native 样式藏胶囊
-                nativeStart().then((ok) => { if (ok) { try { open(); } catch (e) {} } });
+                build();
+                /* 真实时活动成功：顶部留 126×45 的小块（点它开挑蟹卡）；失败：退回网页胶囊 */
+                nativeStart().then((ok) => {
+                    nativeMode = !!ok;
+                    if (ok) {
+                        if (root) root.classList.add('ai-native');
+                        try { open(); } catch (e) {}
+                        if (typeof showToast === 'function') showToast('已挂到 iPhone 灵动岛');
+                    } else {
+                        applyFallback();
+                        if (typeof showToast === 'function') {
+                            showToast('真灵动岛没挂上（' + lastNativeErr + '），先用网页胶囊');
+                        }
+                    }
+                });
             } else {
                 nativeStop();
                 close();
                 apply();
+                if (typeof showToast === 'function') showToast('灵动岛已收起');
             }
-        } else {
-            /* 没有真灵动岛桥：刘海假岛（盖在真灵动岛/刘海上的网页胶囊，以假乱真） */
-            if (C.on) { build(); apply(); }
-            else { close(); apply(); }
+            return;
         }
+        /* 没有真灵动岛桥：刘海假岛（盖在真灵动岛/刘海上的网页胶囊，以假乱真） */
+        if (C.on) { build(); apply(); }
+        else { close(); apply(); }
         if (typeof showToast === 'function') {
-            showToast(C.on ? (REAL_ISLAND ? '已挂到 iPhone 灵动岛'
-                            : (IN_SHELL || IS_IOS) ? '刘海假岛已开启，盖在你的灵动岛上'
-                            : '灵动岛已开启（桌面模拟）')
-                          : (REAL_ISLAND ? '灵动岛已收起' : '灵动岛已关闭'));
+            showToast(C.on ? ((IN_SHELL || IS_IOS) ? '刘海假岛已开启，盖在你的灵动岛上' : '灵动岛已开启（桌面模拟）')
+                           : '灵动岛已关闭');
         }
     }
 
@@ -417,12 +449,25 @@
     else bootSync();
     if (REAL_ISLAND) {
         /* 真机开机：开关是开着的就把上次的蟹重新放回灵动岛 */
-        const bootNative = () => { if (C.on) nativeStart(); };
+        const bootNative = () => {
+            if (!C.on) return;
+            build();                          /* 先建 126×45 的入口块 */
+            nativeStart().then((ok) => {
+                nativeMode = !!ok;
+                if (ok) { if (root) root.classList.add('ai-native'); render(); }
+                else applyFallback();
+            });
+        };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootNative);
         else bootNative();
         /* 常驻保障：切后台时刷新 Live Activity（系统有时会收回灵动岛；开着就补挂，用户关了绝不强开） */
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden && C.on) { try { nativeStart(); } catch (e) {} }
+            if (document.hidden && C.on) {
+                nativeStart().then((ok) => {
+                    nativeMode = !!ok;
+                    if (!ok) applyFallback();
+                });
+            }
         });
     } else {
         /* 没真灵动岛：刘海假岛 / 桌面模拟，开机时开关是开着就直接挂上 */
@@ -430,3 +475,4 @@
         else if (C.on) document.addEventListener('DOMContentLoaded', build);
     }
 })();
+

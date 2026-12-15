@@ -1549,12 +1549,7 @@
         overlay.hidden = false;
         overlay.querySelector('.mailbox-trash-status').textContent = '';
         overlay.querySelector('.mailbox-trash-close').focus({ preventScroll: true });
-        if (!reduced.matches) {
-            overlay.querySelector('.mailbox-trash-sheet').animate(
-                [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }],
-                { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }
-            );
-        }
+        // 废纸篓面板直接显示，不再做从下往上的滑入动画
     }
 
     function closeTrash() {

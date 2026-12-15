@@ -1,0 +1,477 @@
+/* ============================================================
+   陌生人与小号 · 白底玻璃皮肤（与思维链设置页同一套配方）
+   作用域：#alt-center-screen
+   ============================================================ */
+
+html body #alt-center-screen {
+    --alt-ink: #111114;
+    --alt-soft: rgba(17, 17, 20, .56);
+    --alt-faint: rgba(17, 17, 20, .34);
+    --alt-card: rgba(248, 248, 250, .94);
+    --alt-hair: rgba(255, 255, 255, .72);
+    background: #ffffff !important;
+    color: var(--alt-ink);
+}
+
+html body #alt-center-screen .content {
+    background: #ffffff !important;
+    padding: 14px 16px 40px;
+    overflow-y: auto;
+}
+
+/* ---------- 顶栏 ---------- */
+html body #alt-center-screen .app-header {
+    background: rgba(255, 255, 255, .85) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
+    border-bottom: 1px solid rgba(0, 0, 0, .05) !important;
+    box-shadow: none !important;
+}
+html body #alt-center-screen .app-header .title {
+    color: var(--alt-ink) !important;
+    font-weight: 700;
+}
+html body #alt-center-screen .app-header .back-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .6);
+    border: 1px solid var(--alt-hair);
+    box-shadow: inset 0 1px .6px rgba(255, 255, 255, .62), 0 2px 6px rgba(20, 26, 38, .07);
+    color: var(--alt-ink);
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+}
+
+/* ---------- 小标题 ---------- */
+.alt-sec-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: var(--alt-ink);
+    padding: 6px 6px 10px;
+}
+.alt-sec-title.sub {
+    color: var(--alt-soft);
+    font-weight: 600;
+    padding-top: 18px;
+}
+.alt-count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--alt-ink);
+    color: #fff;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+    font-weight: 700;
+}
+
+/* ---------- 申请卡 ---------- */
+.alt-req-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 14px;
+    margin-bottom: 10px;
+    background: var(--alt-card);
+    border: 1px solid rgba(0, 0, 0, .055);
+    border-radius: 20px;
+    box-shadow: 0 8px 24px rgba(20, 26, 38, .07), 0 1px 3px rgba(20, 26, 38, .05);
+}
+.alt-req-av {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: rgba(0, 0, 0, .06);
+}
+/* 还没认出来是谁的时候也能先给 TA 挑个头像 */
+.alt-req-avwrap {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    flex: none;
+}
+.alt-req-avwrap.editable { cursor: pointer; }
+.alt-req-avedit {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #111114;
+    color: #fff;
+    font-size: 9px;
+    line-height: 17px;
+    text-align: center;
+    border: 1.5px solid #fff;
+    pointer-events: none;
+}
+.alt-req-main { flex: 1; min-width: 0; }
+.alt-req-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 650;
+    color: var(--alt-ink);
+}
+.alt-req-badge {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--alt-ink);
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.6;
+}
+/* 大号的验证消息：不是小号，标一下让用户分得清 */
+.alt-req-tag {
+    flex: none;
+    padding: 0 5px;
+    border-radius: 4px;
+    border: 1px solid #d9d9d9;
+    color: #9a9a9a;
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 15px;
+}
+.alt-req-msg {
+    margin-top: 4px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: var(--alt-soft);
+    line-height: 1.45;
+    word-break: break-word;
+}
+.alt-req-meta {
+    margin-top: 5px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: var(--alt-faint);
+}
+.alt-req-acts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.alt-req-btn {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, .12);
+    background: rgba(255, 255, 255, .92);
+    color: var(--alt-ink);
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    box-shadow: 0 2px 6px rgba(20, 26, 38, .07);
+    white-space: nowrap;
+}
+.alt-req-btn.ok {
+    background: var(--alt-ink);
+    color: #fff;
+    border-color: transparent;
+}
+.alt-req-btn:active { transform: scale(.95); }
+
+/* 已忽略行 */
+.alt-ign-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    background: rgba(250, 250, 252, .9);
+    border: 1px solid rgba(0, 0, 0, .05);
+    border-radius: 16px;
+}
+.alt-ign-av { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0; opacity: .8; }
+.alt-ign-main { flex: 1; min-width: 0; }
+.alt-ign-name { font-size: calc(13px * var(--app-font-scale, 1)); color: var(--alt-soft); font-weight: 600; }
+.alt-ign-meta { font-size: calc(11px * var(--app-font-scale, 1)); color: var(--alt-faint); margin-top: 2px; }
+
+.alt-empty {
+    padding: 26px 16px;
+    text-align: center;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.7;
+    color: var(--alt-soft);
+    background: var(--alt-card);
+    border: 1px solid rgba(0, 0, 0, .055);
+    border-radius: 20px;
+    box-shadow: 0 8px 24px rgba(20, 26, 38, .06);
+}
+
+/* ---------- 分组卡片 ---------- */
+html body #alt-center-screen .kkt-group {
+    background: var(--alt-card) !important;
+    border: 1px solid rgba(0, 0, 0, .055) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 8px 24px rgba(20, 26, 38, .07), 0 1px 3px rgba(20, 26, 38, .05) !important;
+    overflow: hidden;
+    margin-bottom: 14px;
+}
+html body #alt-center-screen .kkt-item {
+    border-bottom-color: rgba(0, 0, 0, .055) !important;
+    background: transparent;
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+html body #alt-center-screen .kkt-item:last-child { border-bottom-color: transparent !important; }
+html body #alt-center-screen .kkt-item:active { background: rgba(255, 255, 255, .5); }
+html body #alt-center-screen .kkt-item-label {
+    color: var(--alt-ink) !important;
+    font-weight: 600;
+}
+html body #alt-center-screen .kkt-item-control { color: var(--alt-soft) !important; }
+
+.alt-hint {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: var(--alt-faint);
+    line-height: 1.5;
+    margin-top: 3px;
+}
+
+/* 折叠 */
+.alt-fold-head { cursor: pointer; }
+.alt-fold-head .kkt-item-control { display: flex; align-items: center; gap: 8px; font-size: calc(12px * var(--app-font-scale, 1)); }
+.alt-caret {
+    display: inline-block;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--alt-faint);
+    transform: rotate(90deg);
+    transition: transform .2s ease;
+}
+.alt-fold.is-open .alt-caret { transform: rotate(-90deg); }
+.alt-fold-body .kkt-item:first-child { border-top: 1px solid rgba(0, 0, 0, .055); }
+
+/* 开关：墨黑 */
+html body #alt-center-screen .kkt-slider {
+    background: rgba(0, 0, 0, .12) !important;
+    border: 1px solid rgba(255, 255, 255, .6);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08);
+    border-radius: 999px;
+}
+html body #alt-center-screen .kkt-slider:before {
+    background: #fff !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .2), inset 0 1px 0 #fff;
+}
+html body #alt-center-screen input:checked + .kkt-slider {
+    background: var(--alt-ink) !important;
+    border-color: transparent;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18);
+}
+
+/* 数字输入 */
+.alt-num {
+    width: 58px;
+    height: 32px;
+    text-align: center;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, .1);
+    background: rgba(255, 255, 255, .8);
+    color: var(--alt-ink);
+    font-size: calc(13px * var(--app-font-scale, 1));
+    -webkit-appearance: none;
+    appearance: none;
+    outline: none;
+}
+.alt-num:focus {
+    border-color: rgba(17, 17, 20, .5);
+    box-shadow: 0 0 0 2px rgba(17, 17, 20, .1);
+}
+
+/* 档案统计 */
+.alt-stats {
+    display: flex;
+    padding: 16px 6px;
+}
+.alt-stat {
+    flex: 1;
+    text-align: center;
+    position: relative;
+}
+.alt-stat + .alt-stat::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 10%;
+    height: 80%;
+    width: 1px;
+    background: rgba(0, 0, 0, .06);
+}
+.alt-stat b {
+    display: block;
+    font-size: calc(21px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: var(--alt-ink);
+    line-height: 1.2;
+}
+.alt-stat i {
+    display: block;
+    margin-top: 2px;
+    font-style: normal;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: var(--alt-soft);
+}
+
+.alt-foot-hint {
+    padding: 8px 8px 0;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: var(--alt-faint);
+    line-height: 1.6;
+    text-align: center;
+}
+/* ---------- 聊天列表顶部「新的朋友」入口 ---------- */
+.alt-entry-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 12px 14px;
+    margin: 0 0 8px;
+    background: rgba(248, 248, 250, .94);
+    border: 1px solid rgba(0, 0, 0, .055);
+    border-radius: 18px;
+    box-shadow: 0 6px 18px rgba(20, 26, 38, .06);
+    cursor: pointer;
+}
+.alt-entry-row:active { transform: scale(.99); }
+.alt-entry-av {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: rgba(0, 0, 0, .06);
+    flex-shrink: 0;
+}
+.alt-entry-main { flex: 1; min-width: 0; }
+.alt-entry-name {
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 650;
+    color: #111114;
+}
+.alt-entry-sub {
+    margin-top: 2px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: rgba(17, 17, 20, .56);
+}
+.alt-entry-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #111114;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+/* ============================================================
+   好友申请全屏页 + 聊天列表右上角图标
+   ============================================================ */
+html body #alt-requests-screen { background: #ffffff !important; color: #111114; }
+html body #alt-requests-screen .content {
+    background: #ffffff !important;
+    padding: 14px 16px 40px;
+    overflow-y: auto;
+}
+html body #alt-requests-screen .app-header {
+    background: rgba(255, 255, 255, .85) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
+    border-bottom: 1px solid rgba(0, 0, 0, .05) !important;
+    box-shadow: none !important;
+}
+html body #alt-requests-screen .app-header .title { color: #111114 !important; font-weight: 700; }
+html body #alt-requests-screen .app-header .back-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .6);
+    border: 1px solid rgba(255, 255, 255, .72);
+    box-shadow: inset 0 1px .6px rgba(255, 255, 255, .62), 0 2px 6px rgba(20, 26, 38, .07);
+    color: #111114;
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+}
+html body #alt-requests-screen .alt-empty { white-space: pre-line; }
+
+/* 聊天列表右上角：好友申请图标 + 黑点 */
+.alt-req-entry-btn { position: relative; overflow: visible !important; }
+.alt-req-entry-btn svg { display: block; }
+.alt-req-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    z-index: 9;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: #111114;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 0 0 2px #fff;
+    pointer-events: none;
+}html body #alt-requests-screen {
+    --alt-ink: #111114;
+    --alt-soft: rgba(17, 17, 20, .56);
+    --alt-faint: rgba(17, 17, 20, .34);
+    --alt-card: rgba(248, 248, 250, .94);
+    --alt-hair: rgba(255, 255, 255, .72);
+}
+html body #alt-requests-screen .alt-req-btn {
+    background: rgba(255, 255, 255, .92);
+    color: #111114;
+    border: 1px solid rgba(0, 0, 0, .12);
+}
+html body #alt-requests-screen .alt-req-btn.ok {
+    background: #111114 !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+html body #alt-requests-screen .alt-req-card {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid rgba(17, 17, 20, .08);
+    box-shadow: none;
+    padding: 16px 2px;
+    margin: 0;
+}
+html body #alt-requests-screen .alt-req-card:last-child { border-bottom: 0; }
+html body #alt-requests-screen .alt-req-acts {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+html body #alt-requests-screen .alt-ign-row {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid rgba(17, 17, 20, .08);
+    box-shadow: none;
+    padding: 14px 2px;
+    margin: 0;
+}
+html body #alt-requests-screen .alt-req-name { color: #111114; font-weight: 700; }
+html body #alt-requests-screen .alt-req-msg { color: rgba(17, 17, 20, .62); }
+html body #alt-requests-screen .alt-req-meta { color: rgba(17, 17, 20, .38); }
+html body #alt-requests-screen .alt-req-hint { color: rgba(17, 17, 20, .42); }

@@ -4,6 +4,55 @@ let wbViewMode = 'grid'; // 'grid' 或 'list'
 let wbPathStack = [{ id: null, name: '世界书' }];
 let wbEntryViewMode = false; // 世界书条目页的「查看模式」：默认点条目进编辑页，开了查看才把内容摊成卡片
 let wbSearchQuery = ''; // 世界书搜索关键字（按名字过滤当前层级）
+// 书架排序：'default' 按手动顺序（wbOrder），'recent' 按最近更新时间倒序
+let wbSortMode = 'default';
+let wbBookTab = 'entries';       // 书内页签：'entries' 词条 / 'settings' 设定
+let wbBookTabFolderId = null;    // 这个页签状态属于哪本书，换书就拨回「词条」
+// 书架筛选：'all' 全部 / 'global' 只看全局书 / 'char' 按角色分组
+let wbShelfFilter = 'all';
+let wbAllExpanded = false;        // 书内多选时「全部展开」：条目行直接摊开全文
+let wbVisibleSelectableIds = [];  // 当前列表里能勾选的项（「全选 / 全不选」按它来）
+let wbOnlyOwnersDraft = [];       // 编辑条目时「仅限角色 / 群」草稿（格式 'char:id' / 'group:id'）
+
+function restoreWbShelfFilter() {
+    let saved = '';
+    try { saved = localStorage.getItem('mie_wb_shelf_filter') || ''; } catch (e) {}
+    wbShelfFilter = (saved === 'global' || saved === 'char') ? saved : 'all';
+}
+
+function wbSyncShelfFilterUI() {
+    const bar = document.getElementById('wb-shelf-filters');
+    const currentFolder = wbPathStack[wbPathStack.length - 1];
+    const atRoot = currentFolder && currentFolder.id === null;
+    const inCatPage = atRoot && wbViewMode === 'cat' && !!wbCurrentCategoryId;
+    // 只有书架首页（非搜索、非分类详情、非书内）才有这个筛选行
+    const show = atRoot && !inCatPage && !wbSearchQuery.trim();
+    if (bar) {
+        bar.style.display = show ? 'flex' : 'none';
+        bar.querySelectorAll('.wb-shelf-chip').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.wbflt === wbShelfFilter);
+        });
+    }
+}
+
+function restoreWbSortMode() {
+    let saved = '';
+    try { saved = localStorage.getItem('mie_wb_sort_mode') || ''; } catch (e) {}
+    wbSortMode = saved === 'recent' ? 'recent' : 'default';
+}
+
+function applyWbSort(list) {
+    if (!Array.isArray(list) || list.length < 2) return list;
+    if (wbSortMode !== 'recent') return wbSortByOrder(list);
+    const base = new Map();
+    list.forEach((w, i) => { if (w) base.set(w, i); });
+    return list.slice().sort((a, b) => {
+        const at = (a && a.updatedAt) || 0;
+        const bt = (b && b.updatedAt) || 0;
+        if (at !== bt) return bt - at;
+        return (base.get(a) || 0) - (base.get(b) || 0);
+    });
+}
 
 /** 查看模式：眼睛图标换成划掉的眼睛，按钮本身保持液态玻璃，避免整块变黑 */
 function syncWbEntryModeIcon() {
@@ -42,13 +91,14 @@ function restoreWbViewMode() {
 function enterWorldBookMultiSelectMode(initialId) {
     if (isWorldBookMultiSelectMode) return;
     isWorldBookMultiSelectMode = true;
+    wbAllExpanded = false;
 
     document.getElementById('wb-fab').style.display = 'none';
     document.getElementById('world-book-view-toggle-btn').style.display = 'none';
     document.getElementById('cancel-wb-multi-select-btn').style.display = 'inline-block';
     document.getElementById('world-book-screen').classList.add('wb-multi-select');
     document.getElementById('world-book-multi-select-bar').style.display = 'flex';
-    document.querySelector('#world-book-screen .content').style.paddingBottom = '70px';
+    document.querySelector('#world-book-screen .content').style.paddingBottom = '96px';
 
     selectedWorldBookIds.clear();
     if (initialId) {
@@ -61,6 +111,7 @@ function enterWorldBookMultiSelectMode(initialId) {
 
 function exitWorldBookMultiSelectMode() {
     isWorldBookMultiSelectMode = false;
+    wbAllExpanded = false;
 
     document.getElementById('wb-fab').style.display = '';
     document.getElementById('world-book-view-toggle-btn').style.display = 'inline-block';
@@ -85,17 +136,54 @@ function toggleWorldBookSelection(bookId) {
 
 function updateWorldBookSelectCount() {
     const count = selectedWorldBookIds.size;
-    document.getElementById('world-book-select-count').textContent = `已选择 ${count} 项`;
-    document.getElementById('delete-selected-world-books-btn').disabled = count === 0;
+    const countEl = document.getElementById('world-book-select-count');
+    if (countEl) countEl.textContent = `已选择 ${count} 项`;
+    const delBtn = document.getElementById('delete-selected-world-books-btn');
+    if (delBtn) delBtn.disabled = count === 0;
     
     const moveBtn = document.getElementById('move-selected-world-books-btn');
     if (moveBtn) {
         moveBtn.disabled = count === 0;
     }
+    const copyBtn = document.getElementById('copy-selected-world-books-btn');
+    if (copyBtn) {
+        copyBtn.disabled = count === 0;
+    }
     const upBtn = document.getElementById('move-up-world-book-btn');
     if (upBtn) {
         upBtn.disabled = count !== 1;
     }
+    // 「全选 / 全不选」按钮文字跟着当前层是否全选上走
+    const selAllBtn = document.getElementById('wb-select-all-btn');
+    if (selAllBtn) {
+        const ids = wbVisibleSelectableIds || [];
+        const allOn = ids.length > 0 && ids.every(id => selectedWorldBookIds.has(id));
+        selAllBtn.textContent = allOn ? '全不选' : '全选';
+        selAllBtn.classList.toggle('is-on', allOn);
+    }
+    const expBtn = document.getElementById('wb-expand-all-btn');
+    if (expBtn) expBtn.textContent = wbAllExpanded ? '全部收起' : '全部展开';
+}
+
+/** 多选底栏「全选 / 全不选」：只作用于当前屏幕看得见的这一层 */
+function wbToggleSelectAllVisible() {
+    const ids = (wbVisibleSelectableIds || []).filter(id => db.worldBooks.some(wb => wb && wb.id === id));
+    if (!ids.length) {
+        showToast('这一层没有可选的项');
+        return;
+    }
+    const allOn = ids.every(id => selectedWorldBookIds.has(id));
+    if (allOn) ids.forEach(id => selectedWorldBookIds.delete(id));
+    else ids.forEach(id => selectedWorldBookIds.add(id));
+    updateWorldBookSelectCount();
+    renderWorldBookList();
+    if (typeof triggerHapticFeedback === 'function') { try { triggerHapticFeedback('success'); } catch (e) {} }
+}
+
+/** 多选底栏「全部展开 / 全部收起」：书内条目行直接摊开全文 */
+function wbToggleExpandAllEntries() {
+    wbAllExpanded = !wbAllExpanded;
+    renderWorldBookList();
 }
 
 /** 往前移一格：和同一层、同一类型里前一本换位置（用 wbOrder 记顺序，刷新也不会丢） */
@@ -254,6 +342,57 @@ function wbAskConfirm(title, message, okText) {
     });
 }
 
+/**
+ * 一列选项的单选弹窗（书级设置用：适用模式 / 优先级 等）
+ * @param {string} title 标题
+ * @param {Array<{value:string,label:string}>} options 选项
+ * @param {string} current 当前值
+ * @returns {Promise<string|null>} 选中值，取消返回 null
+ */
+function wbAskChoice(title, options, current) {
+    return new Promise(resolve => {
+        const overlay = document.createElement('div');
+        overlay.className = 'wb-prompt-overlay';
+        overlay.innerHTML = `
+            <div class="wb-prompt-card">
+                <div class="wb-prompt-title"></div>
+                <div class="wb-choice-list"></div>
+                <div class="wb-prompt-actions">
+                    <button type="button" class="wb-prompt-btn wb-prompt-cancel">取消</button>
+                </div>
+            </div>
+        `;
+        overlay.querySelector('.wb-prompt-title').textContent = title || '选择';
+        const list = overlay.querySelector('.wb-choice-list');
+        (options || []).forEach(opt => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'wb-choice-item' + (opt.value === current ? ' is-on' : '');
+            btn.dataset.value = opt.value;
+            btn.textContent = opt.label;
+            list.appendChild(btn);
+        });
+        document.body.appendChild(overlay);
+
+        let done = false;
+        const finish = value => {
+            if (done) return;
+            done = true;
+            overlay.remove();
+            resolve(value);
+        };
+        list.addEventListener('click', e => {
+            const btn = e.target.closest('.wb-choice-item');
+            if (!btn) return;
+            finish(btn.dataset.value);
+        });
+        overlay.querySelector('.wb-prompt-cancel').addEventListener('click', () => finish(null));
+        overlay.addEventListener('click', e => {
+            if (e.target === overlay) finish(null);
+        });
+    });
+}
+
 // 空世界书自动删除：递归清掉没有任何条目/子世界书的空文件夹
 function purgeEmptyWorldBooks() {
     let removed = 0;
@@ -401,7 +540,25 @@ async function migrateWorldBookModelV2() {
     }
 }
 
-// 三态 select：'' 不修改 / 'on' / 'off'
+// V3 模型迁移：只补新字段，不动任何已有数据。
+// 新增：条目类型（wbType）、更新时间（updatedAt）；优先级新增 'fixed' 档（旧值原样保留）。
+async function migrateWorldBookModelV3() {
+    let migrated = 0;
+    db.worldBooks.forEach(item => {
+        if (!item || item._wbV3) return;
+        if (item.type === 'entry') {
+            if (!item.wbType) item.wbType = (item.entryType === 'jailbreak') ? 'jailbreak' : 'normal';
+        }
+        // 老数据没有更新时间：给 0，不参与「最近更新」排序，不会被顶到前面
+        if (typeof item.updatedAt !== 'number') item.updatedAt = 0;
+        item._wbV3 = true;
+        migrated++;
+    });
+    if (migrated > 0) {
+        await saveData();
+        console.log(`[世界书] V3 模型迁移完成：${migrated} 个条目/文件夹（仅补字段）`);
+    }
+}
 function wbTriState(val) {
     if (val === 'on' || val === 'off') return val;
     return '';
@@ -438,7 +595,7 @@ function openWorldBookBatchModal() {
     ['wb-batch-priority', 'wb-batch-position', 'wb-batch-role', 'wb-batch-constant', 'wb-batch-prob-toggle',
      'wb-batch-case', 'wb-batch-whole-words', 'wb-batch-group-override', 'wb-batch-exclude-recursion',
      'wb-batch-prevent-recursion', 'wb-batch-delay-until-recursion', 'wb-batch-enabled',
-     'wb-batch-folder-recursion'].forEach(id => {
+     'wb-batch-channel', 'wb-batch-chat-scope', 'wb-batch-folder-recursion'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
@@ -485,9 +642,13 @@ async function applyWorldBookBatch() {
 
     const patch = {};
     const priority = val('wb-batch-priority');
-    if (priority === 'high' || priority === 'medium' || priority === 'low') patch.priority = priority;
+    if (priority === 'fixed' || priority === 'high' || priority === 'medium' || priority === 'low') patch.priority = priority;
     const position = val('wb-batch-position');
     if (position === '0' || position === '4') patch.position = parseInt(position, 10);
+    const channel = val('wb-batch-channel');
+    if (channel === 'all' || channel === 'online' || channel === 'offline') patch.channel = channel;
+    const chatScope = val('wb-batch-chat-scope');
+    if (chatScope === 'all' || chatScope === 'private' || chatScope === 'group') patch.chatScope = chatScope;
     const role = val('wb-batch-role');
     if (role === '0' || role === '1' || role === '2') patch.role = parseInt(role, 10);
     const depth = numOrUndef('wb-batch-depth');
@@ -683,6 +844,93 @@ function wbSortByOrder(list) {
     });
 }
 
+/** 条目被改过：给它的父文件夹（含更上层）都刷一下更新时间，书架按最近更新排序才准 */
+function wbTouchBookChain(parentId) {
+    let pid = parentId;
+    let guard = 0;
+    const now = Date.now();
+    while (pid && guard++ < 30) {
+        const folder = db.worldBooks.find(w => w && w.id === pid);
+        if (!folder) break;
+        folder.updatedAt = now;
+        pid = folder.parentId;
+    }
+}
+
+/** 递归取一本书下面的全部条目（含多层文件夹） */
+function wbCollectEntriesDeep(folderId) {
+    const out = [];
+    const walk = (pid) => {
+        db.worldBooks.filter(w => w && w.parentId === pid).forEach(child => {
+            if (child.type === 'entry') out.push(child);
+            else if (child.type === 'folder') walk(child.id);
+        });
+    };
+    walk(folderId);
+    return out;
+}
+
+/** 导出一本书（含子条目）为酒馆 world info 格式 JSON，导回我们或酒馆都能读 */
+function wbExportCurrentBook() {
+    const current = wbPathStack[wbPathStack.length - 1] || {};
+    if (!current.id) { showToast('先进到一本世界书里再导出'); return; }
+    const folder = db.worldBooks.find(w => w && w.id === current.id);
+    if (!folder) { showToast('这本世界书不存在了'); return; }
+    const entries = wbCollectEntriesDeep(folder.id);
+    if (!entries.length) { showToast('这本世界书还没有条目'); return; }
+    const data = { name: folder.name || '世界书', entries: {} };
+    entries.forEach((it, i) => {
+        data.entries[String(i)] = {
+            uid: i,
+            comment: it.name || '',
+            key: (typeof wbSplitKeys === 'function' ? wbSplitKeys(it.keys) : String(it.keys || '').split(/[,，、\n]/).filter(Boolean)),
+            keysecondary: (typeof wbSplitKeys === 'function' ? wbSplitKeys(it.keysSecondary) : String(it.keysSecondary || '').split(/[,，、\n]/).filter(Boolean)),
+            content: it.content || '',
+            constant: !!it.constant,
+            selective: !!it.selective,
+            selectiveLogic: it.selectiveLogic || 0,
+            order: it.order == null ? 100 : it.order,
+            position: it.position || 0,
+            depth: it.depth == null ? 4 : it.depth,
+            role: it.role || 0,
+            disable: it.enabled === false || it.disable === true,
+            useProbability: !!it.useProbability,
+            probability: it.probability == null ? 100 : it.probability,
+            group: it.group || '',
+            groupWeight: it.groupWeight == null ? 100 : it.groupWeight,
+            groupOverride: !!it.groupOverride,
+            sticky: it.sticky || 0,
+            cooldown: it.cooldown || 0,
+            delay: it.delay || 0,
+            excludeRecursion: !!it.excludeRecursion,
+            preventRecursion: !!it.preventRecursion,
+            delayUntilRecursion: !!it.delayUntilRecursion,
+            scanDepth: (it.scanDepth === '' || it.scanDepth == null) ? null : it.scanDepth,
+            caseSensitive: !!it.caseSensitive,
+            matchWholeWords: it.matchWholeWords !== false,
+            priority: it.priority || 'medium',
+            wbType: it.wbType || 'normal'
+        };
+    });
+    const json = JSON.stringify(data, null, 2);
+    const fileName = (folder.name || '世界书').replace(/[\\/:*?"<>|]/g, '_') + '.json';
+    try {
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast(`已导出 ${entries.length} 个条目`);
+    } catch (err) {
+        console.error('世界书导出失败:', err);
+        showToast('导出失败，请重试');
+    }
+}
+
 function wbCategoryIdOf(book) {
     if (!book) return WB_CAT_UNCATEGORIZED_ID;
     if (book.global) return WB_CAT_GLOBAL_ID;
@@ -731,9 +979,25 @@ async function createWbCategory(name) {
 }
 
 async function renameWbCategory(id, name) {
-    const cat = getWbCategories().find(c => c.id === id);
+    const cats = getWbCategories();
+    const cat = cats.find(c => c.id === id);
     if (!cat) return false;
-    cat.name = name;
+    const trimmed = String(name || '').trim();
+    if (!trimmed) return false;
+    // 改成已有的分类名 = 合并：这个分类下的书全搬到那一类，本分类消失
+    const sameName = cats.find(c => c.id !== id && c.name === trimmed);
+    if (sameName) {
+        (db.worldBooks || []).forEach(item => {
+            if (item && item.wbCategoryId === id) item.wbCategoryId = sameName.id;
+        });
+        const idx = cats.indexOf(cat);
+        if (idx >= 0) cats.splice(idx, 1);
+        await saveData();
+        if (typeof wbCurrentCategoryId !== 'undefined' && wbCurrentCategoryId === id) wbCurrentCategoryId = sameName.id;
+        showToast(`已合并到「${trimmed}」`);
+        return true;
+    }
+    cat.name = trimmed;
     await saveData();
     return true;
 }
@@ -845,7 +1109,7 @@ function buildWbCatBookRow(item, idx) {
  * 通用分类弹窗（液态玻璃）：列表 + 可选的每行操作按钮 + 底部按钮组
  * rows() 每次渲染重新取数，便于点击后就地刷新
  */
-function wbOpenCatSheet({ title, hint, rows, emptyText, onRow, onAct, doneText, extraActions }) {
+function wbOpenCatSheet({ title, hint, rows, emptyText, onRow, onAct, doneText, extraActions, multi, onMulti, multiText }) {
     return new Promise(resolve => {
         const overlay = document.createElement('div');
         overlay.className = 'wb-prompt-overlay';
@@ -860,19 +1124,39 @@ function wbOpenCatSheet({ title, hint, rows, emptyText, onRow, onAct, doneText, 
 
         const listBox = overlay.querySelector('.wb-cat-sheet-list');
         const actionsBox = overlay.querySelector('.wb-prompt-actions');
+        const picked = new Set();   // 多选模式：勾了哪些书
         const render = () => {
             const list = rows();
             listBox.innerHTML = list.length
                 ? list.map(row => `
-                    <div class="wb-cat-sheet-row" data-id="${wbEscape(row.id)}">
+                    <div class="wb-cat-sheet-row${multi && picked.has(row.id) ? ' is-picked' : ''}" data-id="${wbEscape(row.id)}">
                         <span class="wb-cat-sheet-main">${wbEscape(row.main)}</span>
                         ${row.sub ? `<span class="wb-cat-sheet-sub">${wbEscape(row.sub)}</span>` : ''}
                         ${onAct ? `<button type="button" class="wb-cat-sheet-act" data-act="1">移到…</button>` : ''}
+                        ${multi ? `<span class="wb-cat-sheet-tick">✓</span>` : ''}
                     </div>`).join('')
                 : `<div class="wb-cat-sheet-empty">${wbEscape(emptyText || '暂无内容')}</div>`;
         };
         const renderActions = () => {
             actionsBox.innerHTML = '';
+            // 多选模式：底部主按钮显示「移入 (n)」
+            if (multi && onMulti) {
+                const bulk = document.createElement('button');
+                bulk.type = 'button';
+                bulk.className = 'wb-prompt-btn wb-prompt-ok';
+                bulk.textContent = (multiText || '移入') + ' (' + picked.size + ')';
+                bulk.disabled = picked.size === 0;
+                bulk.addEventListener('click', async e => {
+                    e.stopPropagation();
+                    if (!picked.size) return;
+                    await onMulti(Array.from(picked));
+                    if (!overlay.isConnected) return;
+                    picked.clear();
+                    render();
+                    renderActions();
+                });
+                actionsBox.appendChild(bulk);
+            }
             (extraActions || []).forEach(act => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
@@ -909,6 +1193,14 @@ function wbOpenCatSheet({ title, hint, rows, emptyText, onRow, onAct, doneText, 
             const id = rowEl.dataset.id;
             if (e.target.closest('.wb-cat-sheet-act')) {
                 if (onAct) Promise.resolve(onAct(id)).then(nextId => { if (nextId) render(); });
+                return;
+            }
+            if (multi) {
+                // 只改这一行的样子，不整块重渲染：列表不会跳、滚动位置不丢
+                const wasPicked = picked.has(id);
+                if (wasPicked) picked.delete(id); else picked.add(id);
+                rowEl.classList.toggle('is-picked', !wasPicked);
+                renderActions();
                 return;
             }
             if (onRow) Promise.resolve(onRow(id)).then(value => { if (value !== undefined) finish(value); else render(); });
@@ -1094,18 +1386,21 @@ function wbOpenMoveIntoCategory(catId) {
     const target = catId === WB_CAT_UNCATEGORIZED_ID ? null : catId;
     return wbOpenCatSheet({
         title: '移入' + wbCategoryNameOf(catId),
-        hint: '选择要放进这个分类的世界书',
+        hint: '点一本书勾上，可多选，最后按底部「移入」',
         emptyText: '没有其他世界书可以移入',
         rows: () => wbRootFolders()
             .filter(b => !b.global && (b.wbCategoryId || null) !== target)
             .map(b => ({ id: b.id, main: b.name, sub: wbCategoryNameOf(wbCategoryIdOf(b)) })),
-        onRow: async bookId => {
-            const ok = await assignWbCategory(bookId, catId);
-            if (ok) {
-                showToast('已移入' + wbCategoryNameOf(catId));
-                renderWorldBookList();
+        multi: true,
+        multiText: '移入',
+        onMulti: async ids => {
+            let moved = 0;
+            for (const bookId of ids) {
+                const ok = await assignWbCategory(bookId, catId);
+                if (ok) moved++;
             }
-            return undefined;
+            showToast(moved ? `已移入 ${moved} 本` : '没有可移入的世界书');
+            renderWorldBookList();
         },
         doneText: '完成'
     });
@@ -1165,7 +1460,7 @@ function wbOpenCategoryEditor(catId) {
  * @param {Array<{id:string,name:string}>} folders 候选世界书列表
  * @returns {Promise<string|null>} 选中的世界书 id，取消返回 null
  */
-function wbAskMoveTarget(folders) {
+function wbAskMoveTarget(folders, title) {
     return new Promise(resolve => {
         const overlay = document.createElement('div');
         overlay.className = 'wb-prompt-overlay';
@@ -1174,7 +1469,7 @@ function wbAskMoveTarget(folders) {
         `).join('');
         overlay.innerHTML = `
             <div class="wb-prompt-card wb-move-card">
-                <div class="wb-prompt-title">移动到</div>
+                <div class="wb-prompt-title">${wbEscape(title || '移动到')}</div>
                 <div class="wb-move-list">${listHtml}</div>
                 <div class="wb-prompt-actions">
                     <button type="button" class="wb-prompt-btn wb-prompt-cancel">取消</button>
@@ -1249,6 +1544,103 @@ async function moveSelectedWorldBooksToTarget() {
     } else {
         showToast(`已成功移动 ${count} 个项目`);
     }
+    exitWorldBookMultiSelectMode();
+    renderWorldBookList();
+}
+
+/** 纯复制逻辑：把 ids 指向的条目/子书复制到 targetId 那本书的最后面，返回复制出来的对象（不存盘、不提示） */
+function wbCopyItemsToFolder(ids, targetId) {
+    const target = db.worldBooks.find(wb => wb && wb.id === targetId && wb.type === 'folder');
+    if (!target) return [];
+    const selectedSet = new Set(ids || []);
+    const hasSelectedAncestor = item => {
+        let pid = item.parentId;
+        let guard = 0;
+        while (pid && guard++ < 30) {
+            if (selectedSet.has(pid)) return true;
+            const parent = db.worldBooks.find(wb => wb && wb.id === pid);
+            pid = parent ? parent.parentId : null;
+        }
+        return false;
+    };
+
+    const stamp = Date.now();
+    let seq = 0;
+    let maxOrder = -1;
+    db.worldBooks.forEach(wb => {
+        if (wb && wb.parentId === targetId && Number.isFinite(wb.wbOrder) && wb.wbOrder > maxOrder) maxOrder = wb.wbOrder;
+    });
+    const nextOrder = () => maxOrder + 1 + (seq++);
+
+    const copies = [];
+    const cloneItem = (src, parentId) => {
+        const copy = JSON.parse(JSON.stringify(src));
+        copy.id = (src.type === 'folder' ? 'wb_f_' : 'wb_') + stamp + '_' + (seq + '_' + Math.random().toString(36).slice(2, 6));
+        copy.parentId = parentId;
+        copy.wbOrder = nextOrder();
+        copy.updatedAt = Date.now();
+        // 复制出来的子书不自动带「全局」，分类也不跟着搬（免得一复制就绑到所有角色）
+        delete copy.global;
+        delete copy.wbCategoryId;
+        db.worldBooks.push(copy);
+        copies.push(copy);
+        if (src.type === 'folder') {
+            db.worldBooks.filter(w => w && w.parentId === src.id).forEach(child => cloneItem(child, copy.id));
+        }
+    };
+
+    Array.from(selectedSet).forEach(id => {
+        const item = db.worldBooks.find(wb => wb && wb.id === id);
+        if (!item || hasSelectedAncestor(item)) return;
+        cloneItem(item, targetId);
+    });
+
+    // 放进全局世界书里的副本：跟新建条目一样，自动绑到所有角色和群组（停用的跳过）
+    const targetIsGlobal = target.global === true || !!hasGlobalAncestor(targetId);
+    if (targetIsGlobal) {
+        copies.filter(c => c.type === 'entry').forEach(c => {
+            if (wbEntryIsOff(c)) return;
+            db.characters.forEach(char => {
+                if (!char.worldBookIds) char.worldBookIds = [];
+                if (!char.worldBookIds.includes(c.id)) char.worldBookIds.push(c.id);
+            });
+            db.groups.forEach(group => {
+                if (!group.worldBookIds) group.worldBookIds = [];
+                if (!group.worldBookIds.includes(c.id)) group.worldBookIds.push(c.id);
+            });
+        });
+    }
+    return copies;
+}
+
+/** 把选中的条目 / 子书复制一份，加到目标世界书的最后面；本来的不动（单条也能用：多选里只勾一条） */
+async function copySelectedWorldBooksToTarget() {
+    const count = selectedWorldBookIds.size;
+    if (count === 0) return;
+    const candidates = db.worldBooks.filter(wb => wb && wb.type === 'folder');
+    if (candidates.length === 0) {
+        showToast('还没有可以放进去的世界书');
+        return;
+    }
+    const targetId = await wbAskMoveTarget(candidates, '复制到（点一本要放到它最后面的世界书）');
+    if (!targetId) return;
+    const target = db.worldBooks.find(wb => wb && wb.id === targetId && wb.type === 'folder');
+    if (!target) {
+        showToast('找不到目标世界书');
+        return;
+    }
+
+    const copies = wbCopyItemsToFolder(Array.from(selectedWorldBookIds), targetId);
+    if (!copies.length) {
+        showToast('没有可复制的项目');
+        return;
+    }
+
+    if (typeof wbTouchBookChain === 'function') wbTouchBookChain(targetId);
+    await saveData();
+    const entryCount = copies.filter(c => c.type === 'entry').length;
+    const folderCount = copies.filter(c => c.type === 'folder').length;
+    showToast(`已复制 ${entryCount} 个条目${folderCount ? `（含 ${folderCount} 本子书）` : ''}到「${target.name || '未命名世界书'}」`);
     exitWorldBookMultiSelectMode();
     renderWorldBookList();
 }
@@ -1339,6 +1731,10 @@ function wbAskFolderEdit(folder) {
                     <input type="checkbox" class="wb-edit-global-cb">
                     <span>全局世界书</span>
                 </label>
+                <label class="wb-edit-global-row">
+                    <input type="checkbox" class="wb-edit-enabled-cb">
+                    <span>启用这本书</span>
+                </label>
                 <div class="wb-edit-cover-row">
                     <div class="wb-edit-cover-preview"></div>
                     <div class="wb-edit-cover-actions">
@@ -1355,10 +1751,12 @@ function wbAskFolderEdit(folder) {
         `;
         const input = overlay.querySelector('.wb-prompt-input');
         const globalCb = overlay.querySelector('.wb-edit-global-cb');
+        const enabledCb = overlay.querySelector('.wb-edit-enabled-cb');
         const preview = overlay.querySelector('.wb-edit-cover-preview');
         const fileInput = overlay.querySelector('.wb-edit-cover-file');
         input.value = folder.name || '';
         globalCb.checked = !!folder.global;
+        if (enabledCb) enabledCb.checked = folder.enabled !== false;
 
         let coverData = folder.cover || null;
         let coverChanged = false;
@@ -1378,7 +1776,7 @@ function wbAskFolderEdit(folder) {
         const submit = () => {
             const name = input.value.trim();
             if (!name) { showToast('名称不能为空'); return; }
-            finish({ name, global: !!globalCb.checked, cover: coverData, coverChanged });
+            finish({ name, global: !!globalCb.checked, enabled: enabledCb ? !!enabledCb.checked : true, cover: coverData, coverChanged });
         };
         overlay.querySelector('.wb-prompt-cancel').addEventListener('click', () => finish(null));
         overlay.querySelector('.wb-prompt-ok').addEventListener('click', submit);
@@ -1887,7 +2285,9 @@ async function setupWorldBookApp() {
     await migrateWorldBookPositions();
     await migrateWorldBookCategories();
     await migrateWorldBookModelV2();
+    await migrateWorldBookModelV3();
     await ensureWorldBookCategories();
+    restoreWbSortMode();
     const addWorldBookBtn = document.getElementById('add-world-book-btn');
     const viewToggleBtn = document.getElementById('world-book-view-toggle-btn');
     const backBtn = document.getElementById('world-book-back-btn');
@@ -1924,6 +2324,22 @@ async function setupWorldBookApp() {
         clearTimeout(wbViewAnimTimer);
         wbViewAnimTimer = setTimeout(() => wbScreen.classList.remove('wb-animating'), 550);
     });
+
+    // 书架筛选：全部 / 全局 / 角色
+    restoreWbShelfFilter();
+    const shelfFilterBar = document.getElementById('wb-shelf-filters');
+    if (shelfFilterBar) {
+        shelfFilterBar.addEventListener('click', (e) => {
+            const chip = e.target.closest('.wb-shelf-chip');
+            if (!chip) return;
+            e.stopPropagation();
+            const next = chip.dataset.wbflt;
+            if (next !== 'global' && next !== 'char') wbShelfFilter = 'all';
+            else wbShelfFilter = next;
+            try { localStorage.setItem('mie_wb_shelf_filter', wbShelfFilter); } catch (err) {}
+            renderWorldBookList();
+        });
+    }
 
     // 返回逻辑
     backBtn.addEventListener('click', (e) => {
@@ -2036,6 +2452,32 @@ async function setupWorldBookApp() {
         await wbOpenCategoryEditor(wbCurrentCategoryId);
     });
 
+    // 排序切换：默认顺序 ↔ 最近更新
+    const sortRecentItem = document.getElementById('wb-menu-sort-recent');
+    if (sortRecentItem) {
+        const syncSortLabel = () => {
+            sortRecentItem.textContent = wbSortMode === 'recent' ? '恢复默认顺序' : '按最近更新排序';
+        };
+        syncSortLabel();
+        sortRecentItem.addEventListener('click', (e) => {
+            e.stopPropagation();
+            wbSortMode = wbSortMode === 'recent' ? 'default' : 'recent';
+            try { localStorage.setItem('mie_wb_sort_mode', wbSortMode); } catch (err) {}
+            syncSortLabel();
+            newMenu.style.display = 'none';
+            renderWorldBookList();
+            showToast(wbSortMode === 'recent' ? '已按最近更新排序' : '已恢复默认顺序');
+        });
+    }
+
+    // 导出当前这层世界书（含全部子条目）为酒馆格式 JSON
+    const exportJsonItem = document.getElementById('wb-menu-export-json');
+    if (exportJsonItem) exportJsonItem.addEventListener('click', (e) => {
+        e.stopPropagation();
+        newMenu.style.display = 'none';
+        wbExportCurrentBook();
+    });
+
     // 新建条目
     document.getElementById('wb-menu-new-entry').addEventListener('click', () => {
         currentEditingWorldBookId = null;
@@ -2049,6 +2491,19 @@ async function setupWorldBookApp() {
         document.getElementById('world-book-prob-toggle').checked = false;
         document.getElementById('world-book-probability').value = '100';
         document.getElementById('world-book-priority').value = 'medium';
+        document.getElementById('world-book-wbtype').value = 'normal';
+        const chSel = document.getElementById('world-book-channel');
+        if (chSel) chSel.value = 'all';
+        const csSel = document.getElementById('world-book-chat-scope');
+        if (csSel) csSel.value = 'all';
+        // 这本书设过「全书优先级」的话，新条目就按书的来
+        const wbCurFolder = wbPathStack[wbPathStack.length - 1];
+        if (wbCurFolder && wbCurFolder.id) {
+            const wbCurFolderReal = db.worldBooks.find(wb => wb && wb.id === wbCurFolder.id);
+            if (wbCurFolderReal && wbCurFolderReal.priority) {
+                document.getElementById('world-book-priority').value = wbCurFolderReal.priority;
+            }
+        }
         document.querySelector('input[name="world-book-position"][value="0"]').checked = true;
         document.getElementById('world-book-depth').value = '4';
         document.getElementById('world-book-role').value = '0';
@@ -2065,6 +2520,8 @@ async function setupWorldBookApp() {
         document.getElementById('world-book-exclude-recursion').checked = false;
         document.getElementById('world-book-prevent-recursion').checked = false;
         document.getElementById('world-book-delay-until-recursion').checked = false;
+        wbOnlyOwnersDraft = [];
+        wbSyncOnlyOwnersButton();
         wbToggleEntryFormSections();
         switchScreen('edit-world-book-screen');
     });
@@ -2105,6 +2562,7 @@ async function setupWorldBookApp() {
             }
             folder.name = result.name;
             folder.global = result.global;
+            folder.enabled = result.enabled !== false;
             if (result.global) folder.wbCategoryId = WB_CAT_GLOBAL_ID;
             else if (folder.wbCategoryId === WB_CAT_GLOBAL_ID) folder.wbCategoryId = null;
             if (result.coverChanged) {
@@ -2137,6 +2595,15 @@ async function setupWorldBookApp() {
         const useProbability = document.getElementById('world-book-prob-toggle').checked;
         const probability = Math.min(100, Math.max(0, parseInt(document.getElementById('world-book-probability').value, 10) || 0));
         const priority = document.getElementById('world-book-priority').value;
+        const wbTypeEl = document.getElementById('world-book-wbtype');
+        const wbType = wbTypeEl ? wbTypeEl.value : 'normal';
+        const entryType = wbType === 'jailbreak' ? 'jailbreak' : 'normal';
+        const channelEl = document.getElementById('world-book-channel');
+        const channelRaw = channelEl ? channelEl.value : 'all';
+        const channel = (channelRaw === 'online' || channelRaw === 'offline') ? channelRaw : 'all';
+        const chatScopeEl = document.getElementById('world-book-chat-scope');
+        const chatScopeRaw = chatScopeEl ? chatScopeEl.value : 'all';
+        const chatScope = (chatScopeRaw === 'private' || chatScopeRaw === 'group') ? chatScopeRaw : 'all';
         const positionRadio = document.querySelector('input[name="world-book-position"]:checked');
         const position = positionRadio ? parseInt(positionRadio.value, 10) : 0;
         const depth = Math.max(0, parseInt(document.getElementById('world-book-depth').value, 10) || 4);
@@ -2156,6 +2623,7 @@ async function setupWorldBookApp() {
         const excludeRecursion = document.getElementById('world-book-exclude-recursion').checked;
         const preventRecursion = document.getElementById('world-book-prevent-recursion').checked;
         const delayUntilRecursion = document.getElementById('world-book-delay-until-recursion').checked;
+        const onlyOwners = Array.isArray(wbOnlyOwnersDraft) ? wbOnlyOwnersDraft.slice() : [];
         const currentFolderId = wbPathStack[wbPathStack.length - 1].id;
 
         if (!name || !content) return showToast('名称和内容不能为空');
@@ -2168,12 +2636,16 @@ async function setupWorldBookApp() {
                     constant, useProbability, probability, priority, position, depth,
                     role, order, scanDepth, caseSensitive, matchWholeWords, group,
                     groupWeight, groupOverride, sticky, cooldown, delay,
-                    excludeRecursion, preventRecursion, delayUntilRecursion
+                    excludeRecursion, preventRecursion, delayUntilRecursion,
+                    wbType, entryType, channel, chatScope, updatedAt: Date.now()
                 });
+                if (onlyOwners.length) book.onlyOwners = onlyOwners;
+                else delete book.onlyOwners;
+                wbTouchBookChain(book.parentId);
             }
         } else {
             const newId = `wb_${Date.now()}`;
-            db.worldBooks.push({
+            const newEntry = {
                 id: newId,
                 parentId: currentFolderId,
                 type: 'entry',
@@ -2185,9 +2657,16 @@ async function setupWorldBookApp() {
                 role, order, scanDepth, caseSensitive, matchWholeWords, group,
                 groupWeight, groupOverride, sticky, cooldown, delay,
                 excludeRecursion, preventRecursion, delayUntilRecursion,
-                entryType: 'normal',
+                entryType,
+                wbType,
+                channel,
+                chatScope,
+                updatedAt: Date.now(),
                 _wbV2: true
-            });
+            };
+            if (onlyOwners.length) newEntry.onlyOwners = onlyOwners;
+            db.worldBooks.push(newEntry);
+            wbTouchBookChain(currentFolderId);
             // 如果父文件夹是全局文件夹，自动绑定到所有角色和群组
             const parentFolder = db.worldBooks.find(wb => wb.id === currentFolderId);
             if (parentFolder && parentFolder.global) {
@@ -2297,10 +2776,90 @@ async function setupWorldBookApp() {
     worldBookListContainer.addEventListener('touchcancel', () => { clearTimeout(wbLongPressTimer); });
 
     document.getElementById('delete-selected-world-books-btn').addEventListener('click', deleteSelectedWorldBooks);
+
+    // 书内页签：词条 / 设定
+    const wbTabsEl = document.getElementById('wb-book-tabs');
+    if (wbTabsEl) {
+        wbTabsEl.addEventListener('click', (e) => {
+            const btn = e.target.closest('.wb-book-tab');
+            if (!btn) return;
+            const next = btn.dataset.wbtab === 'settings' ? 'settings' : 'entries';
+            if (next === wbBookTab) return;
+            wbBookTab = next;
+            renderWorldBookList();
+        });
+    }
+
+    // 书内「设定」页的行
+    worldBookListContainer.addEventListener('click', async (e) => {
+        const row = e.target.closest('.wb-setting-row');
+        if (!row) return;
+        const topFolder = wbPathStack[wbPathStack.length - 1] || {};
+        const folder = db.worldBooks.find(w => w && w.id === topFolder.id);
+        await wbHandleSettingRow(row.dataset.act, folder);
+    });
+
+    // 长按左侧把手拖动排序（只在多选模式下出把手）
+    wbSetupDragSort(worldBookListContainer);
+
+    // 条目内容三件套：导入文件 / 展开编辑 / 清空
+    const wbContentFile = document.getElementById('wb-content-file');
+    const wbContentImport = document.getElementById('wb-content-import');
+    if (wbContentImport && wbContentFile) {
+        wbContentImport.addEventListener('click', () => wbContentFile.click());
+        wbContentFile.addEventListener('change', async () => {
+            const file = wbContentFile.files && wbContentFile.files[0];
+            wbContentFile.value = '';
+            if (!file) return;
+            let text = '';
+            try { text = await wbReadTextFile(file); }
+            catch (err) { showToast('文件读取失败'); return; }
+            if (!text.trim()) { showToast('这个文件是空的'); return; }
+            if (worldBookContentInput.value.trim()) {
+                const ok = await wbAskConfirm('导入文件', '这条已经有内容了，用文件内容替换掉？', '替换');
+                if (!ok) return;
+            }
+            worldBookContentInput.value = text;
+            showToast('已导入 ' + (file.name || '文件'));
+        });
+    }
+    const wbContentExpand = document.getElementById('wb-content-expand');
+    if (wbContentExpand) wbContentExpand.addEventListener('click', wbOpenExpandEditor);
+    const wbContentClear = document.getElementById('wb-content-clear');
+    if (wbContentClear) {
+        wbContentClear.addEventListener('click', async () => {
+            if (!worldBookContentInput.value.trim()) { showToast('内容已经是空的'); return; }
+            const ok = await wbAskConfirm('清空内容', '这条的内容会全部清掉，确定吗？', '清空');
+            if (!ok) return;
+            worldBookContentInput.value = '';
+            showToast('已清空');
+        });
+    }
+    const wbExpandDone = document.getElementById('wb-expand-done');
+    if (wbExpandDone) wbExpandDone.addEventListener('click', () => wbCloseExpandEditor(true));
+    const wbExpandCancel = document.getElementById('wb-expand-cancel');
+    if (wbExpandCancel) wbExpandCancel.addEventListener('click', () => wbCloseExpandEditor(false));
     document.getElementById('move-selected-world-books-btn').addEventListener('click', moveSelectedWorldBooksToTarget);
+    const copySelectedBtn = document.getElementById('copy-selected-world-books-btn');
+    if (copySelectedBtn) copySelectedBtn.addEventListener('click', copySelectedWorldBooksToTarget);
     const moveUpBtn = document.getElementById('move-up-world-book-btn');
     if (moveUpBtn) moveUpBtn.addEventListener('click', () => { moveSelectedWorldBookUp(); });
     document.getElementById('cancel-wb-multi-select-btn').addEventListener('click', exitWorldBookMultiSelectMode);
+    const selectAllBtn = document.getElementById('wb-select-all-btn');
+    if (selectAllBtn) selectAllBtn.addEventListener('click', wbToggleSelectAllVisible);
+    const expandAllBtnEl = document.getElementById('wb-expand-all-btn');
+    if (expandAllBtnEl) expandAllBtnEl.addEventListener('click', wbToggleExpandAllEntries);
+    const multiSelectMenuItem = document.getElementById('wb-menu-multi-select');
+    if (multiSelectMenuItem) {
+        multiSelectMenuItem.addEventListener('click', (e) => {
+            e.stopPropagation();
+            newMenu.style.display = 'none';
+            enterWorldBookMultiSelectMode();
+        });
+    }
+    // 编辑条目页：选「仅限角色 / 群」
+    const onlyOwnersBtn = document.getElementById('world-book-only-owners-btn');
+    if (onlyOwnersBtn) onlyOwnersBtn.addEventListener('click', wbOpenOnlyOwnersPicker);
 
     // 世界书条目页右上角查看图标：眼睛 ↔ 划掉的眼睛，图标即状态（不再整块变黑）
     const entryViewModeBtn = document.getElementById('wb-entry-viewmode-btn');
@@ -2334,6 +2893,64 @@ async function setupWorldBookApp() {
 
 }
 
+/** 沿着 parentId 往上找到这本书的顶层世界书 */
+function wbRootFolderOf(item) {
+    let cur = item;
+    let guard = 0;
+    while (cur && cur.parentId && guard++ < 30) {
+        cur = db.worldBooks.find(w => w && w.id === cur.parentId) || null;
+    }
+    return (cur && cur.type === 'folder') ? cur : null;
+}
+
+/** 「角色」筛选：按角色分组，每组列出它绑定了哪些世界书 */
+function renderWbCharShelf(container) {
+    container.innerHTML = '';
+    container.className = 'wb-char-view';
+
+    const owners = []
+        .concat((db.characters || []).map(c => ({ owner: c, kind: 'char' })))
+        .concat((db.groups || []).map(g => ({ owner: g, kind: 'group' })));
+
+    const groups = [];
+    owners.forEach(({ owner, kind }) => {
+        const ids = Array.isArray(owner.worldBookIds) ? owner.worldBookIds : [];
+        if (!ids.length) return;
+        const books = [];
+        const seen = new Set();
+        ids.forEach(id => {
+            const item = db.worldBooks.find(w => w && w.id === id);
+            if (!item) return;
+            const root = wbRootFolderOf(item);
+            if (!root || seen.has(root.id)) return;
+            seen.add(root.id);
+            books.push(root);
+        });
+        if (books.length) groups.push({ owner, kind, books });
+    });
+
+    if (!groups.length) {
+        container.innerHTML = '<div class="wb-char-empty">还没有角色绑定世界书</div>';
+        return;
+    }
+
+    groups.forEach(({ owner, kind, books }) => {
+        const head = document.createElement('div');
+        head.className = 'wb-shelf-group';
+        const tag = document.createElement('span');
+        tag.className = 'wb-shelf-group-tag';
+        tag.textContent = kind === 'group' ? '群组' : '角色';
+        head.appendChild(tag);
+        head.appendChild(document.createTextNode(`${owner.name || '未命名'} · ${books.length} 本`));
+        container.appendChild(head);
+
+        const box = document.createElement('div');
+        box.className = 'wb-cat-books-view';
+        books.forEach((item, idx) => box.appendChild(buildWbCatBookRow(item, idx)));
+        container.appendChild(box);
+    });
+}
+
 function renderWorldBookList() {
     const container = document.getElementById('world-book-list-container');
     // grid 视图才有书本卡片，提前把 context 和 shader 备好，别等到用户真点下去
@@ -2350,7 +2967,38 @@ function renderWorldBookList() {
         ? (inCatPage ? wbCategoryNameOf(wbCurrentCategoryId) : '世界书')
         : currentFolder.name;
 
+    // 书架筛选行（全部 / 全局 / 角色）
+    wbSyncShelfFilterUI();
+
+    // 书内页签（词条 / 设定）：只在进到一本世界书里出现；换一本书自动回到「词条」
+    const tabsEl = document.getElementById('wb-book-tabs');
+    const showTabs = !atRoot && !inCatPage;
+    if (showTabs) {
+        if (wbBookTabFolderId !== currentFolder.id) {
+            wbBookTabFolderId = currentFolder.id;
+            wbBookTab = 'entries';
+        }
+    } else {
+        wbBookTabFolderId = null;
+        wbBookTab = 'entries';
+    }
+    if (tabsEl) {
+        tabsEl.style.display = showTabs ? 'flex' : 'none';
+        tabsEl.querySelectorAll('.wb-book-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.wbtab === wbBookTab);
+        });
+    }
+    // 设定页是「这本书的设置」页：右下角新建和右上角看条目都先收起来
+    const onSettingsTab = showTabs && wbBookTab === 'settings';
+    const wbFabEl = document.getElementById('wb-fab');
+    if (wbFabEl) wbFabEl.style.display = onSettingsTab ? 'none' : '';
+
     // 新建菜单：第一页只能新建世界书，进入世界书之后才能新建条目/批量设置
+    wbVisibleSelectableIds = [];
+    const multiSelectMenuItem = document.getElementById('wb-menu-multi-select');
+    if (multiSelectMenuItem) multiSelectMenuItem.style.display = (onSettingsTab || atCatGrid || (atRoot && !wbSearchQuery.trim() && wbShelfFilter === 'char')) ? 'none' : 'block';
+    const expandAllBtn = document.getElementById('wb-expand-all-btn');
+    if (expandAllBtn) expandAllBtn.style.display = atRoot ? 'none' : '';
     const newBookItem = document.getElementById('wb-menu-new-folder');
     const newEntryItem = document.getElementById('wb-menu-new-entry');
     const importTxtItem = document.getElementById('wb-menu-import-txt');
@@ -2367,6 +3015,10 @@ function renderWorldBookList() {
     if (manageCatsItem) manageCatsItem.style.display = atCatGrid ? 'block' : 'none';
     if (moveIntoCatItem) moveIntoCatItem.style.display = (inCatPage && !catIsGlobal) ? 'block' : 'none';
     if (editCatItem) editCatItem.style.display = (inCatPage && !catIsGlobal && wbCurrentCategoryId !== WB_CAT_UNCATEGORIZED_ID) ? 'block' : 'none';
+    const exportJsonMenuItem = document.getElementById('wb-menu-export-json');
+    if (exportJsonMenuItem) exportJsonMenuItem.style.display = atRoot ? 'none' : 'block';
+    const sortRecentMenuItem = document.getElementById('wb-menu-sort-recent');
+    if (sortRecentMenuItem) sortRecentMenuItem.style.display = atRoot ? 'block' : 'none';
 
     // 排列方式切换、搜索图标只在世界书首页可用
     const viewToggleBtn = document.getElementById('world-book-view-toggle-btn');
@@ -2377,7 +3029,7 @@ function renderWorldBookList() {
     // 进入世界书条目页：右上角显示查看图标（默认点条目直接进编辑页，开了查看才弹卡片）；回到根目录退出查看模式
     const entryViewModeBtn = document.getElementById('wb-entry-viewmode-btn');
     if (entryViewModeBtn) {
-        entryViewModeBtn.style.display = atRoot ? 'none' : 'flex';
+        entryViewModeBtn.style.display = (atRoot || onSettingsTab) ? 'none' : 'flex';
         if (atRoot) {
             setWbEntryViewMode(false);
         }
@@ -2412,6 +3064,18 @@ function renderWorldBookList() {
         container.className = 'wb-cat-view';
         container.innerHTML = '';
         renderWbCategoryCards(container);
+        updateWorldBookSelectCount();
+        return;
+    }
+    // 书内「设定」页：这本书自己的设置，不显示条目
+    if (showTabs && wbBookTab === 'settings') {
+        document.getElementById('no-world-books-placeholder').style.display = 'none';
+        container.className = 'wb-rows-view';
+        container.innerHTML = '';
+        // 栈里存的是 {id, name} 轻对象，开关/封面这些得读库里的真身
+        const folderReal = db.worldBooks.find(w => w && w.id === currentFolder.id) || currentFolder;
+        renderWbBookSettings(container, folderReal);
+        updateWorldBookSelectCount();
         return;
     }
     if (inCatPage) {
@@ -2427,13 +3091,28 @@ function renderWorldBookList() {
             return item.parentId === currentFolder.id;
         });
     }
-    currentItems = wbSortByOrder(currentItems);
+    currentItems = applyWbSort(currentItems);
+
+    // 书架筛选：全局 / 角色（只在书架首页、没在搜索时生效）
+    if (atRoot && !q) {
+        if (wbShelfFilter === 'global') {
+            currentItems = currentItems.filter(item => item.global === true);
+        } else if (wbShelfFilter === 'char') {
+            document.getElementById('no-world-books-placeholder').style.display = 'none';
+            renderWbCharShelf(container);
+            wbVisibleSelectableIds = [];
+            updateWorldBookSelectCount();
+            return;
+        }
+    }
 
     document.getElementById('no-world-books-placeholder').style.display = currentItems.length === 0 ? 'block' : 'none';
     // 搜索无结果时给个明确的提示语
     const phEl = document.getElementById('no-world-books-placeholder');
     phEl.innerHTML = inCatPage
         ? '<p>这个分类下还没有世界书</p><p>点击右下角的“+”新建世界书，或把别处的世界书移进来</p>'
+        : (atRoot && wbShelfFilter === 'global')
+        ? '<p>还没有设为全局的世界书</p><p>进一本书的「设定」，把「全局世界书」打开</p>'
         : q
         ? '<p>没有找到与「' + wbEscape(wbSearchQuery.trim()) + '」匹配的世界书或条目</p>'
         : '<p>你的世界一片混沌...</p>';
@@ -2443,6 +3122,8 @@ function renderWorldBookList() {
     if (!atRoot) {
         container.className = 'wb-rows-view' + (wbEntryViewMode ? ' wb-view-mode' : '');
         currentItems.forEach(item => container.appendChild(buildWorldBookRow(item)));
+        wbVisibleSelectableIds = currentItems.map(x => x && x.id).filter(Boolean);
+        updateWorldBookSelectCount();
         return;
     }
 
@@ -2450,6 +3131,8 @@ function renderWorldBookList() {
     if (inCatPage) {
         container.className = 'wb-cat-books-view';
         currentItems.forEach((item, idx) => container.appendChild(buildWbCatBookRow(item, idx)));
+        wbVisibleSelectableIds = currentItems.map(x => x && x.id).filter(Boolean);
+        updateWorldBookSelectCount();
         return;
     }
 
@@ -2494,6 +3177,8 @@ function renderWorldBookList() {
         
         container.appendChild(card);
     });
+    wbVisibleSelectableIds = currentItems.map(x => x && x.id).filter(Boolean);
+    updateWorldBookSelectCount();
 }
 
 /** 世界书内部的一条条目（横排：点一下进去编辑，开了查看模式则把内容摊成一张卡片） */
@@ -2514,12 +3199,21 @@ function buildWorldBookRow(item) {
             </div>
             <span class="wb-entry-arrow">›</span>
         `;
+        wbAttachDragHandle(row);
         return row;
     }
 
-    const preview = String(item.content || '').replace(/\s+/g, ' ').trim();
+    const rawContent = String(item.content || '');
+    const preview = rawContent.replace(/\s+/g, ' ').trim();
+    // 多选时点了「全部展开」：条目行直接摊开全文
+    const expanded = wbAllExpanded && isWorldBookMultiSelectMode;
+    if (expanded) row.classList.add('is-expanded');
     // 全局世界书里的条目：右侧是启用/停用开关；其他世界书条目右侧不放按钮（编辑统一走点条目）
     const inGlobal = !!hasGlobalAncestor(item.id);
+    const onlyOwners = Array.isArray(item.onlyOwners) ? item.onlyOwners : [];
+    const onlyTag = onlyOwners.length
+        ? `<span class="wb-entry-cat wb-entry-only-tag" title="只对这些角色/群生效：${wbEscape(onlyOwners.map(wbOwnerDisplayName).join('、'))}">仅限 ${onlyOwners.length}</span>`
+        : '';
     const sideControl = inGlobal ? `
         <button type="button" class="wb-entry-switch${item.enabled === false || item.disable === true ? '' : ' on'}" aria-label="启用条目"><span class="wb-entry-switch-knob"></span></button>
     ` : '';
@@ -2528,13 +3222,27 @@ function buildWorldBookRow(item) {
             <div class="wb-entry-title">
                 <span class="wb-entry-name">${wbEscape(item.name)}</span>
                 ${item.category ? `<span class="wb-entry-cat">${wbEscape(item.category)}</span>` : ''}
+                ${onlyTag}
             </div>
-            <div class="wb-entry-preview">${wbEscape(preview)}</div>
+            <div class="wb-entry-preview${expanded ? ' wb-entry-preview-full' : ''}">${expanded ? (wbEscape(rawContent.trim()) || '（这条还没有内容）') : wbEscape(preview)}</div>
         </div>
         ${sideControl}
         <span class="wb-entry-arrow">›</span>
     `;
+    wbAttachDragHandle(row);
     return row;
+}
+
+/** 多选模式下给每一行前面塞一个拖动把手（平时不出现，免得干扰点开条目） */
+function wbAttachDragHandle(row) {
+    if (!isWorldBookMultiSelectMode) return;
+    row.insertAdjacentHTML('afterbegin', `
+        <span class="wb-drag-handle" aria-label="按住拖动排序">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M5 9h14M5 15h14"></path>
+            </svg>
+        </span>
+    `);
 }
 
 /* ---------- 查看模式：条目内容摊成一张大卡片 ---------- */
@@ -2601,6 +3309,97 @@ function wbToggleEntryFormSections() {
     if (probGroup) probGroup.style.display = (probToggle && probToggle.checked) ? 'block' : 'none';
 }
 
+/* ---------- 条目级「仅限角色 / 群」 ---------- */
+
+/** 'char:13' → 角色名；找不到人时给个能看懂的占位 */
+function wbOwnerDisplayName(key) {
+    const s = String(key || '');
+    const cut = s.indexOf(':');
+    const kind = cut >= 0 ? s.slice(0, cut) : 'char';
+    const id = cut >= 0 ? s.slice(cut + 1) : s;
+    const list = kind === 'group' ? (db.groups || []) : (db.characters || []);
+    const found = list.find(o => o && String(o.id) === id);
+    return found ? (found.name || '未命名') : ('已删除的' + (kind === 'group' ? '群' : '角色'));
+}
+
+/** 把当前草稿写到编辑页的那个按钮上 */
+function wbSyncOnlyOwnersButton() {
+    const btn = document.getElementById('world-book-only-owners-btn');
+    if (!btn) return;
+    const ids = wbOnlyOwnersDraft || [];
+    if (!ids.length) {
+        btn.textContent = '全体角色和群（不限制）';
+        btn.classList.remove('has-value');
+        return;
+    }
+    const names = ids.slice(0, 3).map(wbOwnerDisplayName);
+    btn.textContent = '仅限：' + names.join('、') + (ids.length > 3 ? ` 等 ${ids.length} 个` : '');
+    btn.classList.add('has-value');
+}
+
+/** 选「仅限谁」：勾角色 / 群，可多选；一个都不勾＝不限制 */
+function wbOpenOnlyOwnersPicker() {
+    const owners = [];
+    (db.characters || []).forEach(c => {
+        if (c && c.id !== undefined && c.id !== null) owners.push({ key: 'char:' + c.id, name: c.name || '未命名角色', tag: '角色' });
+    });
+    (db.groups || []).forEach(g => {
+        if (g && g.id !== undefined && g.id !== null) owners.push({ key: 'group:' + g.id, name: g.name || '未命名群', tag: '群' });
+    });
+    if (!owners.length) {
+        showToast('还没有角色和群');
+        return;
+    }
+    const overlay = document.createElement('div');
+    overlay.className = 'wb-prompt-overlay';
+    overlay.innerHTML = `
+        <div class="wb-prompt-card wb-owner-pick-card" role="dialog" aria-label="仅限角色和群">
+            <div class="wb-prompt-title">仅限角色 / 群</div>
+            <div class="wb-owner-pick-hint">勾上谁，这条就只给谁用；一个都不勾＝全体角色和群都能用。</div>
+            <div class="wb-owner-pick-list">
+                ${owners.map(o => `
+                    <label class="wb-owner-pick-row">
+                        <input type="checkbox" value="${wbEscape(o.key)}">
+                        <span class="wb-owner-pick-name">${wbEscape(o.name)}</span>
+                        <span class="wb-owner-pick-tag">${o.tag}</span>
+                    </label>
+                `).join('')}
+            </div>
+            <div class="wb-owner-pick-quick">
+                <button type="button" class="wb-owner-pick-clear">清空勾选（恢复不限制）</button>
+            </div>
+            <div class="wb-prompt-actions">
+                <button type="button" class="wb-prompt-btn wb-prompt-cancel">取消</button>
+                <button type="button" class="wb-prompt-btn wb-prompt-ok">确定</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const boxes = Array.from(overlay.querySelectorAll('.wb-owner-pick-row input'));
+    const draftSet = new Set(wbOnlyOwnersDraft || []);
+    boxes.forEach(b => { b.checked = draftSet.has(b.value); });
+
+    let done = false;
+    const finish = (apply) => {
+        if (done) return;
+        done = true;
+        if (apply) {
+            wbOnlyOwnersDraft = boxes.filter(b => b.checked).map(b => b.value);
+            wbSyncOnlyOwnersButton();
+        }
+        overlay.remove();
+    };
+    overlay.querySelector('.wb-owner-pick-clear').addEventListener('click', () => {
+        boxes.forEach(b => { b.checked = false; });
+    });
+    overlay.querySelector('.wb-prompt-cancel').addEventListener('click', () => finish(false));
+    overlay.querySelector('.wb-prompt-ok').addEventListener('click', () => finish(true));
+    overlay.addEventListener('click', e => {
+        if (e.target === overlay) finish(false);
+    });
+}
+
 /** 打开条目的编辑页 */
 function openWorldBookEditor(item) {
     currentEditingWorldBookId = item.id;
@@ -2618,6 +3417,22 @@ function openWorldBookEditor(item) {
     document.getElementById('world-book-prob-toggle').checked = !!item.useProbability;
     document.getElementById('world-book-probability').value = item.probability !== undefined ? item.probability : 100;
     document.getElementById('world-book-priority').value = item.priority || 'medium';
+    const wbTypeSelect = document.getElementById('world-book-wbtype');
+    if (wbTypeSelect) {
+        const t = item.wbType || (item.entryType === 'jailbreak' ? 'jailbreak' : 'normal');
+        wbTypeSelect.value = t;
+        if (!wbTypeSelect.value) wbTypeSelect.value = 'normal';
+    }
+    const wbChannelSelect = document.getElementById('world-book-channel');
+    if (wbChannelSelect) {
+        const ch = (item.channel === 'online' || item.channel === 'offline') ? item.channel : 'all';
+        wbChannelSelect.value = ch;
+    }
+    const wbChatScopeSelect = document.getElementById('world-book-chat-scope');
+    if (wbChatScopeSelect) {
+        const cs = (item.chatScope === 'private' || item.chatScope === 'group') ? item.chatScope : 'all';
+        wbChatScopeSelect.value = cs;
+    }
 
     // 位置：0 系统提示词区 / 4 插入聊天记录
     const posNum = (typeof wbToNum === 'function') ? wbToNum(item.position, 0) : (parseInt(item.position, 10) || 0);
@@ -2640,6 +3455,9 @@ function openWorldBookEditor(item) {
     document.getElementById('world-book-exclude-recursion').checked = !!item.excludeRecursion;
     document.getElementById('world-book-prevent-recursion').checked = !!item.preventRecursion;
     document.getElementById('world-book-delay-until-recursion').checked = !!item.delayUntilRecursion;
+
+    wbOnlyOwnersDraft = Array.isArray(item.onlyOwners) ? item.onlyOwners.slice() : [];
+    wbSyncOnlyOwnersButton();
 
     if (typeof wbToggleEntryFormSections === 'function') wbToggleEntryFormSections();
 
@@ -2900,3 +3718,613 @@ document.addEventListener('DOMContentLoaded', () => {
         cancelBtn.addEventListener('click', closeWorldBookSelector);
     }
 });
+
+/* ============================================================
+   第三次改造：书内「设定」页 / 内容三件套（导入·展开·清空）/ 长按拖动排序
+   ============================================================ */
+
+/** 书内「设定」页：这本书自己的设置，一行一项，样式沿用条目行 */
+function renderWbBookSettings(container, folder) {
+    const entryCount = wbCollectEntriesDeep(folder.id).length;
+    const coverText = folder.cover ? '自定义' : '默认';
+    const globalOn = !!folder.global;
+    const enabledOn = folder.enabled !== false;
+    // 浓缩过的条目留着原文，才给「撤销上一次浓缩」这一行
+    const condensedCount = wbCollectEntriesDeep(folder.id).filter(e => typeof e._wbPrev === 'string').length;
+    // 书级四项：适用模式 / 备注 / 全书优先级 / 递归扫描
+    const modeText = folder.channel === 'online' ? '仅线上' : (folder.channel === 'offline' ? '仅线下' : '全部');
+    const noteText = String(folder.note || '').trim();
+    const noteShort = noteText
+        ? (noteText.length > 12 ? noteText.slice(0, 12) + '…' : noteText)
+        : '未填写';
+    const bookPriority = folder.priority === 'fixed' ? '最高'
+        : folder.priority === 'high' ? '高'
+        : folder.priority === 'low' ? '低'
+        : folder.priority === 'medium' ? '中'
+        : '未设置';
+    const recursionOn = folder.recursion === true;
+    const recursionSteps = (folder.maxRecursionSteps === undefined || folder.maxRecursionSteps === null)
+        ? 3 : folder.maxRecursionSteps;
+
+    container.innerHTML = `
+        <div class="wb-setting-row" data-act="name">
+            <span class="wb-setting-label">名称</span>
+            <span class="wb-setting-value">${wbEscape(folder.name || '')}</span>
+        </div>
+        <div class="wb-setting-row" data-act="cover">
+            <span class="wb-setting-label">封面</span>
+            <span class="wb-setting-value">${coverText}</span>
+        </div>
+        <div class="wb-setting-row" data-act="note">
+            <span class="wb-setting-label">备注</span>
+            <span class="wb-setting-value">${wbEscape(noteShort)}</span>
+        </div>
+        <div class="wb-setting-row" data-act="global">
+            <span class="wb-setting-label">全局世界书</span>
+            <span class="wb-setting-switch${globalOn ? ' on' : ''}" role="switch" aria-checked="${globalOn}"></span>
+        </div>
+        <div class="wb-setting-row" data-act="enabled">
+            <span class="wb-setting-label">启用这本书</span>
+            <span class="wb-setting-switch${enabledOn ? ' on' : ''}" role="switch" aria-checked="${enabledOn}"></span>
+        </div>
+        <div class="wb-setting-row" data-act="mode">
+            <span class="wb-setting-label">适用模式</span>
+            <span class="wb-setting-value">${modeText}</span>
+        </div>
+        <div class="wb-setting-row" data-act="priority">
+            <span class="wb-setting-label">全书优先级</span>
+            <span class="wb-setting-value">${bookPriority}</span>
+        </div>
+        <div class="wb-setting-row" data-act="recursion">
+            <span class="wb-setting-label">递归扫描</span>
+            <span class="wb-setting-switch${recursionOn ? ' on' : ''}" role="switch" aria-checked="${recursionOn}"></span>
+        </div>
+        <div class="wb-setting-row" data-act="recursion-steps">
+            <span class="wb-setting-label">最大递归轮数</span>
+            <span class="wb-setting-value">${recursionSteps} 轮</span>
+        </div>
+        <div class="wb-setting-row" data-act="export">
+            <span class="wb-setting-label">导出世界书 JSON</span>
+            <span class="wb-setting-value">${entryCount} 个条目</span>
+        </div>
+        <div class="wb-setting-row" data-act="report">
+            <span class="wb-setting-label">注入明细</span>
+            <span class="wb-setting-value">看字数与 token</span>
+        </div>
+        <div class="wb-setting-row" data-act="condense">
+            <span class="wb-setting-label">AI 浓缩整理</span>
+            <span class="wb-setting-value">把长条目写短</span>
+        </div>
+        ${condensedCount ? `
+        <div class="wb-setting-row" data-act="undo-condense">
+            <span class="wb-setting-label">撤销上一次浓缩</span>
+            <span class="wb-setting-value">${condensedCount} 条可还原</span>
+        </div>` : ''}
+        <div class="wb-setting-row is-danger" data-act="delete">
+            <span class="wb-setting-label">删除这本书</span>
+            <span class="wb-setting-value">含 ${entryCount} 个条目</span>
+        </div>
+    `;
+}
+
+/** 删掉一本书连它下面所有层级的条目（角色/群组那边也一起解绑） */
+async function wbDeleteFolderDeep(folderId) {
+    const allIds = new Set([folderId]);
+    const walk = (pid) => {
+        db.worldBooks.forEach(item => {
+            if (item && item.parentId === pid) {
+                allIds.add(item.id);
+                if (item.type === 'folder') walk(item.id);
+            }
+        });
+    };
+    walk(folderId);
+
+    const finalIds = Array.from(allIds);
+    try { await dexieDB.worldBooks.bulkDelete(finalIds); } catch (e) { console.error('世界书删除失败:', e); }
+    db.worldBooks = db.worldBooks.filter(w => !allIds.has(w.id));
+    (db.characters || []).forEach(c => {
+        if (c.worldBookIds) c.worldBookIds = c.worldBookIds.filter(id => !allIds.has(id));
+    });
+    (db.groups || []).forEach(g => {
+        if (g.worldBookIds) g.worldBookIds = g.worldBookIds.filter(id => !allIds.has(id));
+    });
+    await saveData();
+
+    wbPathStack = wbPathStack.filter(p => p.id === null || db.worldBooks.some(w => w.id === p.id));
+    if (!wbPathStack.length) wbPathStack = [{ id: null, name: '世界书' }];
+    return finalIds.length;
+}
+
+/** 书内「设定」页的行点击 */
+async function wbHandleSettingRow(act, folder) {
+    if (!folder || !folder.id) return;
+
+    if (act === 'name') {
+        const next = await wbAskName('修改名称', '请输入世界书名称', folder.name || '');
+        if (next === null || next === undefined) return;
+        const name = String(next).trim();
+        if (!name) return;
+        folder.name = name;
+        folder.updatedAt = Date.now();
+        await saveData();
+        const top = wbPathStack[wbPathStack.length - 1];
+        if (top && top.id === folder.id) top.name = name;
+        renderWorldBookList();
+        showToast('名称已保存');
+        return;
+    }
+
+    if (act === 'cover') {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.addEventListener('change', async () => {
+            const file = input.files && input.files[0];
+            if (!file) return;
+            try {
+                const dataUrl = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+                folder.cover = dataUrl;
+                folder.updatedAt = Date.now();
+                await saveData();
+                renderWorldBookList();
+                showToast('封面已保存');
+            } catch (err) {
+                showToast('封面读取失败');
+            }
+        });
+        input.click();
+        return;
+    }
+
+    if (act === 'global') {
+        const turningOn = !folder.global;
+        folder.global = turningOn;
+        if (!folder.global) folder.global = undefined;
+        await saveData();
+        if (turningOn) await bindGlobalFolderToAll(folder.id);
+        else await unbindGlobalFolderFromAll(folder.id);
+        renderWorldBookList();
+        showToast(turningOn ? '已设为全局世界书' : '已取消全局');
+        return;
+    }
+
+    if (act === 'enabled') {
+        folder.enabled = folder.enabled === false ? true : false;
+        folder.updatedAt = Date.now();
+        await saveData();
+        renderWorldBookList();
+        showToast(folder.enabled === false ? '这本书已停用' : '这本书已启用');
+        return;
+    }
+
+    if (act === 'note') {
+        const next = await wbAskName('备注', '只给自己看的备忘，不会发给 AI', folder.note || '');
+        if (next === null || next === undefined) return;
+        folder.note = String(next).trim();
+        folder.updatedAt = Date.now();
+        await saveData();
+        renderWorldBookList();
+        showToast('备注已保存');
+        return;
+    }
+
+    if (act === 'mode') {
+        const cur = (folder.channel === 'online' || folder.channel === 'offline') ? folder.channel : 'all';
+        const picked = await wbAskChoice('适用模式', [
+            { value: 'all', label: '全部（线上 + 线下）' },
+            { value: 'online', label: '仅线上聊天' },
+            { value: 'offline', label: '仅线下面对面' }
+        ], cur);
+        if (picked === null) return;
+        folder.channel = picked === 'online' || picked === 'offline' ? picked : 'all';
+        folder.updatedAt = Date.now();
+        await saveData();
+        renderWorldBookList();
+        showToast(folder.channel === 'all' ? '全书适用线上与线下' : (folder.channel === 'online' ? '这本书只在线上生效' : '这本书只在线下生效'));
+        return;
+    }
+
+    if (act === 'priority') {
+        const picked = await wbAskChoice('全书优先级', [
+            { value: 'fixed', label: '最高' },
+            { value: 'high', label: '高' },
+            { value: 'medium', label: '中' },
+            { value: 'low', label: '低' }
+        ], folder.priority || 'medium');
+        if (picked === null) return;
+        const list = wbCollectEntriesDeep(folder.id);
+        list.forEach(e => { e.priority = picked; });
+        folder.priority = picked;
+        folder.updatedAt = Date.now();
+        await saveData();
+        renderWorldBookList();
+        showToast(`已把 ${list.length} 条设为「${picked === 'fixed' ? '最高' : picked === 'high' ? '高' : picked === 'low' ? '低' : '中'}」`);
+        return;
+    }
+
+    if (act === 'recursion') {
+        folder.recursion = folder.recursion === true ? false : true;
+        if (folder.maxRecursionSteps === undefined || folder.maxRecursionSteps === null) folder.maxRecursionSteps = 3;
+        folder.updatedAt = Date.now();
+        await saveData();
+        renderWorldBookList();
+        showToast(folder.recursion ? '已开启递归扫描' : '已关闭递归扫描');
+        return;
+    }
+
+    if (act === 'recursion-steps') {
+        const cur = (folder.maxRecursionSteps === undefined || folder.maxRecursionSteps === null) ? 3 : folder.maxRecursionSteps;
+        const next = await wbAskName('最大递归轮数', '1 到 10，默认 3', String(cur));
+        if (next === null || next === undefined) return;
+        const n = parseInt(String(next).trim(), 10);
+        if (!Number.isFinite(n)) { showToast('请输入数字'); return; }
+        folder.maxRecursionSteps = Math.min(10, Math.max(1, n));
+        if (folder.recursion !== true) {
+            folder.recursion = true;
+            showToast(`已设为 ${folder.maxRecursionSteps} 轮，并开启递归扫描`);
+        } else {
+            showToast(`最大递归 ${folder.maxRecursionSteps} 轮`);
+        }
+        folder.updatedAt = Date.now();
+        await saveData();
+        renderWorldBookList();
+        return;
+    }
+
+    if (act === 'export') {
+        wbExportCurrentBook();
+        return;
+    }
+
+    if (act === 'report') {
+        wbOpenTokenReport(folder.id);
+        return;
+    }
+
+    if (act === 'condense') {
+        wbOpenCondensePanel(folder.id);
+        return;
+    }
+
+    if (act === 'undo-condense') {
+        await wbUndoCondense(folder.id);
+        return;
+    }
+
+    if (act === 'delete') {
+        const count = wbCollectEntriesDeep(folder.id).length;
+        const ok = await wbAskConfirm('删除世界书', `确定要删除「${folder.name}」吗？里面的 ${count} 个条目会一起删掉，不可恢复。`, '删除');
+        if (!ok) return;
+        const removed = await wbDeleteFolderDeep(folder.id);
+        exitWorldBookMultiSelectMode();
+        renderWorldBookList();
+        showToast(`已删除 ${removed} 项`);
+    }
+}
+
+/* ---------- 条目内容三件套：导入文件 / 展开编辑 / 清空 ---------- */
+
+/** 把文件读成文本（txt/md 直接读，json 也当文本塞进去，不解析） */
+function wbReadTextFile(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('read failed'));
+        reader.readAsText(file);
+    });
+}
+
+/** 全屏展开编辑当前条目内容 */
+function wbOpenExpandEditor() {
+    const src = document.getElementById('world-book-content');
+    const ov = document.getElementById('wb-expand-overlay');
+    const ta = document.getElementById('wb-expand-textarea');
+    const title = document.getElementById('wb-expand-title');
+    if (!src || !ov || !ta) return;
+    const nameInput = document.getElementById('world-book-name');
+    if (title) title.textContent = (nameInput && nameInput.value.trim()) || '编辑内容';
+    ta.value = src.value;
+    wbExpandOrigin = src.value;
+    ov.classList.add('show');
+    setTimeout(() => ta.focus(), 30);
+}
+
+function wbCloseExpandEditor(apply) {
+    const src = document.getElementById('world-book-content');
+    const ov = document.getElementById('wb-expand-overlay');
+    const ta = document.getElementById('wb-expand-textarea');
+    if (!ov) return;
+    if (apply && src && ta) src.value = ta.value;
+    if (!apply && src && ta) src.value = wbExpandOrigin;
+    ov.classList.remove('show');
+}
+
+let wbExpandOrigin = '';
+
+/* ---------- 长按拖动排序（多选模式下按住左侧把手） ---------- */
+
+function wbSetupDragSort(container) {
+    let dragRow = null;
+    let activePointer = null;
+
+    const rowsOf = () => Array.from(container.querySelectorAll('.wb-item-card'));
+
+    const finishDrag = async () => {
+        if (!dragRow) return;
+        const row = dragRow;
+        dragRow = null;
+        activePointer = null;
+        row.classList.remove('is-dragging');
+        container.classList.remove('is-sorting');
+
+        const ids = rowsOf().map(el => el.dataset.id).filter(Boolean);
+        ids.forEach((id, i) => {
+            const item = db.worldBooks.find(w => w && w.id === id);
+            if (item) item.wbOrder = i;
+        });
+        // 手排过顺序了：把「按最近更新排序」拨回默认，否则松手看见的还是老样子
+        if (wbSortMode === 'recent') {
+            wbSortMode = 'default';
+            try { localStorage.setItem('mie_wb_sort_mode', 'default'); } catch (e) {}
+            const mi = document.getElementById('wb-menu-sort-recent');
+            if (mi) mi.textContent = '按最近更新排序';
+        }
+        try { await saveData(); } catch (e) { console.error('世界书排序保存失败:', e); }
+        showToast('顺序已保存');
+    };
+
+    container.addEventListener('pointerdown', (e) => {
+        const handle = e.target.closest('.wb-drag-handle');
+        if (!handle) return;
+        const row = handle.closest('.wb-item-card');
+        if (!row) return;
+        dragRow = row;
+        activePointer = e.pointerId;
+        row.classList.add('is-dragging');
+        container.classList.add('is-sorting');
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+
+    container.addEventListener('pointermove', (e) => {
+        if (!dragRow || activePointer !== e.pointerId) return;
+        e.preventDefault();
+        const y = e.clientY;
+        const rows = rowsOf().filter(el => el !== dragRow);
+        let next = null;
+        for (const el of rows) {
+            const r = el.getBoundingClientRect();
+            if (y < r.top + r.height / 2) { next = el; break; }
+        }
+        if (next) {
+            if (dragRow.nextElementSibling !== next) container.insertBefore(dragRow, next);
+        } else {
+            const last = rows[rows.length - 1];
+            if (last && dragRow !== last && dragRow.nextElementSibling !== last.nextElementSibling) {
+                container.appendChild(dragRow);
+            }
+        }
+    });
+
+    container.addEventListener('pointerup', (e) => {
+        if (!dragRow || activePointer !== e.pointerId) return;
+        finishDrag();
+    });
+
+    container.addEventListener('pointercancel', () => {
+        if (!dragRow) return;
+        const row = dragRow;
+        dragRow = null;
+        activePointer = null;
+        row.classList.remove('is-dragging');
+        container.classList.remove('is-sorting');
+    });
+}
+
+/* ---------- 注入明细：这本书到底吃多少 token ---------- */
+
+/** 粗估 token：中文按 1.5 token/字，其它按 0.35，只用来横向比较哪条太肥 */
+function wbEstimateTokens(text) {
+    const s = String(text || '');
+    let cjk = 0, other = 0;
+    for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        const isCjk = (c >= 0x4e00 && c <= 0x9fff) || (c >= 0x3040 && c <= 0x30ff) || (c >= 0xac00 && c <= 0xd7af) || (c >= 0x3400 && c <= 0x4dbf);
+        if (isCjk) cjk++; else other++;
+    }
+    return Math.round(cjk * 1.5 + other * 0.35);
+}
+
+function wbBuildTokenReport(folderId) {
+    const entries = wbCollectEntriesDeep(folderId);
+    const rows = entries.map(entry => {
+        const text = String(entry.content || '');
+        let kind = 'key';
+        if (wbToNum(entry.position, 0) === 4) kind = 'depth';
+        else if (entry.constant) kind = 'const';
+        return {
+            id: entry.id,
+            name: entry.name || '未命名',
+            chars: text.length,
+            tokens: wbEstimateTokens(text),
+            kind
+        };
+    });
+    rows.sort((a, b) => (b.tokens - a.tokens) || (b.chars - a.chars));
+    const sum = arr => arr.reduce((n, r) => n + r.tokens, 0);
+    return {
+        rows,
+        total: sum(rows),
+        chars: rows.reduce((n, r) => n + r.chars, 0),
+        constTokens: sum(rows.filter(r => r.kind === 'const')),
+        keyTokens: sum(rows.filter(r => r.kind === 'key')),
+        depthTokens: sum(rows.filter(r => r.kind === 'depth'))
+    };
+}
+
+function wbOpenTokenReport(folderId) {
+    const report = wbBuildTokenReport(folderId);
+    const kindName = { const: '常驻', key: '关键词', depth: '深度' };
+    const fmt = n => Number(n || 0).toLocaleString('zh-CN');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'wb-prompt-overlay';
+    overlay.innerHTML = `
+        <div class="wb-report-card">
+            <div class="wb-report-head">
+                <div class="wb-report-title">注入明细</div>
+                <button type="button" class="wb-report-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="wb-report-sum">
+                <div class="wb-report-stat"><b>${fmt(report.rows.length)}</b><span>条目</span></div>
+                <div class="wb-report-stat"><b>${fmt(report.chars)}</b><span>字数</span></div>
+                <div class="wb-report-stat"><b>≈${fmt(report.total)}</b><span>tokens</span></div>
+            </div>
+            <div class="wb-report-split">常驻 ${fmt(report.constTokens)} · 关键词 ${fmt(report.keyTokens)} · 深度 ${fmt(report.depthTokens)}</div>
+            <div class="wb-report-list">
+                ${report.rows.length ? report.rows.map(r => `
+                    <div class="wb-report-row">
+                        <span class="wb-report-name">${wbEscape(r.name)}</span>
+                        <span class="wb-report-kind">${kindName[r.kind] || '关键词'}</span>
+                        <span class="wb-report-num">${fmt(r.chars)} 字 · ${fmt(r.tokens)}</span>
+                    </div>
+                `).join('') : '<div class="wb-report-row"><span class="wb-report-name">这本书还没有条目</span></div>'}
+            </div>
+            <div class="wb-report-note">按最坏情况算：关键词条目命中才算数，所以实际每轮只会用其中一部分；常驻那部分是每轮固定消耗。估算是中文 1.5 token/字、其他 0.35，跟真实计费会有偏差。</div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.querySelector('.wb-report-close').addEventListener('click', close);
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+}
+
+/* ---------- AI 浓缩整理 ---------- */
+
+async function wbCallAIText(system, user) {
+    const api = (typeof db !== 'undefined' && db.apiSettings) || {};
+    if (!api.url || !api.key || !api.model) throw new Error('还没配置 API');
+    if (typeof buildChatApiRequest !== 'function' || typeof fetchAiResponse !== 'function') {
+        throw new Error('这个版本没有可用的 AI 接口');
+    }
+    const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
+    const { endpoint, headers, requestBody } = buildChatApiRequest(api, messages, { temperature: 0.4 });
+    const text = await fetchAiResponse({ ...api, streamEnabled: false }, requestBody, headers, endpoint, false);
+    return String(text || '').trim();
+}
+
+/** 把一条内容交给 AI 压短；返回压过的正文（失败抛错） */
+function wbCondenseOneText(source) {
+    const sys = '你是世界书编辑。把用户给的设定条目压短，保留全部专有名词、人名、地名、数字、时间线和因果关系等硬设定，删掉重复修辞与废话。只输出压缩后的正文，不要解释、不要加标题、不要用代码块。';
+    const user = `把下面这条设定压缩到原来的一半左右，保留全部关键信息：\n\n${source}`;
+    return wbCallAIText(sys, user).then(text => {
+        let out = String(text || '').trim();
+        out = out.replace(/^```[a-zA-Z]*\n?/, '').replace(/\n?```$/, '').trim();
+        return out;
+    });
+}
+
+/** 浓缩面板：勾条目 → 逐条压 → 原文留底可撤销 */
+function wbOpenCondensePanel(folderId) {
+    const all = wbCollectEntriesDeep(folderId).filter(e => String(e.content || '').trim());
+    // HTML 条目里是标签和脚本，交给 AI 压容易压坏，直接不列出来
+    const entries = all.filter(e => (e.wbType || 'normal') !== 'html');
+    const skipped = all.length - entries.length;
+    if (!entries.length) { showToast(skipped ? '这本书只有 HTML 条目，不参与浓缩' : '这本书还没有带内容的条目'); return; }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'wb-prompt-overlay';
+    overlay.innerHTML = `
+        <div class="wb-report-card">
+            <div class="wb-report-head">
+                <div class="wb-report-title">AI 浓缩整理</div>
+                <button type="button" class="wb-report-close" aria-label="关闭">✕</button>
+            </div>
+            <div class="wb-report-note" style="margin:0 0 8px;">勾选要压的条目，AI 会把内容写短，原文留底，事后能撤销。${skipped ? `HTML 条目 ${skipped} 条不参与，免得压坏代码。` : ''}</div>
+            <div class="wb-report-list">
+                ${entries.map(e => `
+                    <label class="wb-condense-row">
+                        <input type="checkbox" class="wb-condense-cb" data-id="${wbEscape(e.id)}" checked>
+                        <span class="wb-condense-main">${wbEscape(e.name || '未命名')}</span>
+                        <span class="wb-condense-num">${String(e.content || '').length} 字</span>
+                    </label>
+                `).join('')}
+            </div>
+            <div class="wb-prompt-actions" style="margin-top:12px;">
+                <button type="button" class="wb-prompt-btn wb-prompt-cancel">取消</button>
+                <button type="button" class="wb-prompt-btn wb-prompt-ok">开始浓缩</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.querySelector('.wb-report-close').addEventListener('click', close);
+    overlay.querySelector('.wb-prompt-cancel').addEventListener('click', close);
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+
+    const okBtn = overlay.querySelector('.wb-prompt-ok');
+    okBtn.addEventListener('click', async () => {
+        const ids = Array.from(overlay.querySelectorAll('.wb-condense-cb'))
+            .filter(cb => cb.checked)
+            .map(cb => cb.dataset.id);
+        const picked = ids.map(id => db.worldBooks.find(w => w && w.id === id)).filter(Boolean);
+        if (!picked.length) { showToast('先勾几条要压的'); return; }
+
+        const api = (typeof db !== 'undefined' && db.apiSettings) || {};
+        if (!api.url || !api.key || !api.model) { showToast('还没配置 API，先去设置里填'); return; }
+
+        okBtn.disabled = true;
+        const cancelBtn = overlay.querySelector('.wb-prompt-cancel');
+        cancelBtn.disabled = true;
+        let doneCount = 0;
+        for (let i = 0; i < picked.length; i++) {
+            const entry = picked[i];
+            okBtn.textContent = `浓缩中 ${i + 1}/${picked.length}`;
+            const src = String(entry.content || '').trim();
+            try {
+                const out = await wbCondenseOneText(src);
+                if (out && out.length < src.length) {
+                    entry._wbPrev = src;
+                    entry.content = out;
+                    entry.updatedAt = Date.now();
+                    doneCount++;
+                }
+            } catch (err) {
+                showToast((err && err.message ? err.message : '调用失败') + `，已停下（成功 ${doneCount} 条）`);
+                break;
+            }
+        }
+        if (doneCount) {
+            wbTouchBookChain(folderId);
+            await saveData();
+            showToast(`已浓缩 ${doneCount} 条，可在设定页撤销`);
+        } else if (!doneCount) {
+            showToast('没有条目被改动');
+        }
+        close();
+        renderWorldBookList();
+    });
+}
+
+/** 撤销上一次浓缩：把留有原文的条目还原 */
+async function wbUndoCondense(folderId) {
+    const entries = wbCollectEntriesDeep(folderId).filter(e => typeof e._wbPrev === 'string');
+    if (!entries.length) { showToast('没有可撤销的浓缩'); return; }
+    const ok = await wbAskConfirm('撤销浓缩', `把 ${entries.length} 条还原成浓缩前的原文？`, '撤销');
+    if (!ok) return;
+    entries.forEach(e => {
+        e.content = e._wbPrev;
+        delete e._wbPrev;
+        e.updatedAt = Date.now();
+    });
+    wbTouchBookChain(folderId);
+    await saveData();
+    renderWorldBookList();
+    showToast(`已还原 ${entries.length} 条`);
+}

@@ -12,7 +12,7 @@
     function buildPrompt(char) {
         return '你是角色档案撰写助手。请根据下面给定的角色设定，为该角色生成一份角色档案。'
             + '严格按照如下 JSON 格式输出，不要输出任何多余文字、不要使用 markdown 代码块：\n'
-            + '{"personality":"性格描述，20~40字，多个特质用顿号分隔","likes":"喜好，若干项用顿号分隔","quote":"一句类似个性签名的文案，12~30字，像社交主页上展示的个性签名（不是TA说过的话），贴合角色的性格与气质，不要自带引号","background":"人设背景概括，60~90字，概括角色的出身、经历与当前处境，简洁凝练"}\n\n'
+            + '{"personality":"性格描述，16~24字，多个特质用顿号分隔","likes":"喜好，2~3项，用顿号分隔，总长不超过18字","quote":"一句个性签名，12~26字，像社交主页上展示的签名（不是TA说过的话），贴合角色性格与气质，不要自带引号","background":"人设背景，60~72字，一段连贯的叙述，写清出身、经历与当前处境，要具体有画面感，不要罗列关键词"}\n\n'
             + '角色姓名：' + (char.realName || '未知') + '\n'
             + '角色昵称：' + (char.remarkName || '') + '\n'
             + '角色人设：' + (char.persona || '（未提供，请合理虚构一份与名字气质相符的设定）');
@@ -40,9 +40,9 @@
         var p = char.profile;
         var personaEmpty = !(char.persona && char.persona.trim());
         var fields = [
-            { id: 'pc2-personality', val: p && p.personality, fallback: personaEmpty ? '暂无人设，先在聊天设置里填写人设吧' : '尚未生成，确认后自动生成' },
-            { id: 'pc2-likes', val: p && p.likes, fallback: personaEmpty ? '暂无人设，先在聊天设置里填写人设吧' : '尚未生成，确认后自动生成' },
-            { id: 'pc2-background', val: p && p.background, fallback: personaEmpty ? '暂无人设，先在聊天设置里填写人设吧' : '尚未生成，确认后自动生成' }
+            { id: 'pc2-personality', val: p && p.personality, fallback: '' },
+            { id: 'pc2-likes', val: p && p.likes, fallback: '' },
+            { id: 'pc2-background', val: p && p.background, fallback: '' }
         ];
         fields.forEach(function (f) {
             var el = document.getElementById(f.id);
@@ -63,13 +63,27 @@
                 quoteEl.textContent = q;
                 quoteEl.classList.remove('is-loading');
             } else {
-                quoteEl.textContent = personaEmpty ? '暂无人设，先在聊天设置里填写人设吧' : '尚未生成，确认后自动生成';
-                quoteEl.classList.add('is-loading');
+                quoteEl.textContent = '';
+                quoteEl.classList.remove('is-loading');
             }
         }
 
         var regenBtn = document.getElementById('pc-regen-btn');
         if (regenBtn) regenBtn.disabled = !!(_generating[char.id] || personaEmpty);
+
+        syncScrollFade(modal);
+    }
+
+    /* 卡片高度固定，内容超了就在里面滚：滚到底部时把底部白雾收掉 */
+    function syncScrollFade(modal) {
+        var sc = modal.querySelector('.pc2-scroll');
+        if (!sc) return;
+        if (!sc.dataset.fadeBound) {
+            sc.dataset.fadeBound = '1';
+            sc.addEventListener('scroll', function () { syncScrollFade(modal); }, { passive: true });
+        }
+        var more = sc.scrollHeight - sc.scrollTop - sc.clientHeight > 4;
+        modal.querySelector('.pc2-window').classList.toggle('pc2-more', more);
     }
 
     // 调 API 生成（只发送姓名与人设文本；生成结果仅存本地供查看）
@@ -273,3 +287,4 @@
         openEditor: openEditor
     };
 })();
+

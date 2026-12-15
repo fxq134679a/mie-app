@@ -38,6 +38,66 @@ const DEFAULT_CALL_COT_ITEMS_TT = [
 
 let currentCotMode = 'chat'; // 'chat' or 'call'
 
+// --- 思维链风格内置预设（对齐糯叽机：内建一套默认风格 + 自定义，角色可专属覆盖） ---
+const MIE_THINKING_STYLES = {
+    natural: {
+        label: '默认',
+        prompt: '【思维链风格 · 默认】在 <thinking> 里写第一人称的内心独白，意识流、口语化，4~8 行短句：\n· 身体与感官——此刻你在哪、手在碰什么、一个鲜活的感官细节（光、声音、温度、气味）；\n· 心里的那一下——对方这句话让你情绪在哪里起了波澜、说不出口的那半句是什么；\n· 闪念——一瞬间的记忆、私密的念头、和嘴上想说的相反的念头；\n· 定调——接下来这条回复用什么语气、什么节奏、把距离拉近还是拉开。\n允许矛盾的、没想完的半句话。'
+    },
+    concise: {
+        label: '极简',
+        prompt: '【思维链风格 · 极简】在 <thinking> 里只写 1~3 行：一行抓住对方这句话里最要紧的点，一行决定回应策略（接什么、避什么），最多补一行情绪。不展开、不铺陈。'
+    },
+    drama: {
+        label: '内心剧场',
+        prompt: '【思维链风格 · 内心剧场】在 <thinking> 里写夸张鲜活的内心 OS，像弹幕一样热闹：吐槽、震惊、疯狂脑补、自我拉扯都可以，允许语气词和省略号，3~6 行。但注意：内心戏只在 <thinking> 里演，正文回复保持正常。'
+    },
+    analytical: {
+        label: '理性分析',
+        prompt: '【思维链风格 · 理性分析】在 <thinking> 里分点冷静分析：\n1. 局势——当前关系状态、这轮对话的目标；\n2. 对方——这句话的真实意图、情绪、潜台词；\n3. 策略——可选的回应方向与各自后果；\n4. 决定——选定回复方案与语气。\n条理清晰，每点 1~2 行。'
+    },
+    custom: {
+        label: '自定义',
+        prompt: '' // 使用 db.cotSettings.thinkingStyleCustom
+    }
+};
+
+// 解析某角色应使用的思维链风格提示词（角色专属 thinkingStyleId 覆盖全局）
+window.getThinkingStylePrompt = function (chat) {
+    const cs = db.cotSettings || {};
+    // 角色专属优先；没选或选了"跟随"就用全局
+    let styleId = (chat && chat.thinkingStyleId) ? chat.thinkingStyleId : '';
+    if (!styleId || styleId === 'follow') styleId = cs.thinkingStyleId || 'natural';
+
+    // ① 内建风格
+    const builtin = MIE_THINKING_STYLES[styleId];
+    if (builtin && styleId !== 'custom') {
+        return builtin.prompt ? builtin.prompt.trim() : '';
+    }
+
+    // ② 我的风格（预设中心里自建的）
+    const mine = (db.thinkingStylePresets || []).find(p => p.id === styleId);
+    if (mine && String(mine.prompt || '').trim()) return String(mine.prompt).trim();
+
+    // ③ 自定义：角色自己写的优先，留空回退全局自定义，都没写就用默认风格
+    const charCustom = String((chat && chat.thinkingStyleCustom) || '').trim();
+    const globalCustom = String(cs.thinkingStyleCustom || '').trim();
+    return charCustom || globalCustom || MIE_THINKING_STYLES.natural.prompt;
+};
+
+// 构建「思维链风格」下拉选项：内建 + 我的风格 + 自定义（供全局与角色专属共用）
+window.buildStyleOptionsHTML = function (withFollow) {
+    const head = withFollow ? '<option value="">跟随全局</option>' : '';
+    const builtin = Object.keys(MIE_THINKING_STYLES)
+        .filter(id => id !== 'custom')
+        .map(id => `<option value="${id}">${MIE_THINKING_STYLES[id].label}</option>`).join('');
+    const mine = (db.thinkingStylePresets || [])
+        .map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    return head + builtin + mine + '<option value="custom">自定义</option>';
+};
+window.MIE_THINKING_STYLES = MIE_THINKING_STYLES;
+
+
 // 初始化 CoT 设置
 function initCotSettings() {
     // 绑定入口按钮事件 (在更多菜单中)
@@ -167,6 +227,17 @@ function initCotSettings() {
             db.cotSettings.humanRunEnabled = e.target.checked;
             await saveData();
             showToast(e.target.checked ? '角色活人运转已启用' : '角色活人运转已禁用');
+        });
+    }
+
+    // 绑定「显示思维链面板」全局开关（只控制显示，不影响是否保存思考）
+    const showPanelSwitch = document.getElementById('cot-show-panel-switch');
+    if (showPanelSwitch) {
+        showPanelSwitch.addEventListener('change', async (e) => {
+            if (!db.cotSettings) db.cotSettings = { enabled: false, activePresetId: 'default' };
+            db.cotSettings.showThinkingPanel = e.target.checked;
+            await saveData();
+            showToast(e.target.checked ? '思维链面板已显示' : '思维链面板已隐藏');
         });
     }
 
@@ -464,6 +535,12 @@ function loadCotSettings() {
     const humanRunSwitch = document.getElementById('cot-human-run-switch');
     if (humanRunSwitch) {
         humanRunSwitch.checked = (db.cotSettings.humanRunEnabled !== undefined) ? db.cotSettings.humanRunEnabled : false;
+    }
+
+    // 加载「显示思维链面板」全局开关（默认开）
+    const showPanelSwitch = document.getElementById('cot-show-panel-switch');
+    if (showPanelSwitch) {
+        showPanelSwitch.checked = db.cotSettings.showThinkingPanel !== false;
     }
 
     renderCotPresetSelect();
@@ -1115,5 +1192,332 @@ async function importCotPreset(e) {
     }
 }
 
+// ==================== 思维链预设中心（列表页） ====================
+// 照糯叽机：预设 / 风格都以「卡片列表」呈现，点开卡片看内容，可编辑、新建、导入导出
+
+let cotCenterRight = 'preset'; // 'preset' | 'style'
+let cotCenterEditCtx = null;   // 当前编辑上下文
+
+function cotCenterMarkActive(activeId) {
+    return activeId ? '<span class="cot-card-badge on">使用中</span>' : '';
+}
+
+// 渲染「思维链预设」卡片列表
+function renderCotPresetCenter() {
+    const box = document.getElementById('cot-preset-cards');
+    if (!box) return;
+    const presets = db.cotPresets || [];
+    const activeId = db.cotSettings && db.cotSettings.activePresetId;
+
+    if (!presets.length) {
+        box.innerHTML = '<div class="cot-card-empty">还没有思维链预设，点下面的「新建预设」或「导入预设」。</div>';
+        return;
+    }
+
+    box.innerHTML = presets.map(p => {
+        const items = Array.isArray(p.items) ? p.items : [];
+        const itemRows = items.map((it, i) => `
+            <div class="cot-item-row">
+                <div class="cot-item-head">
+                    <span class="cot-item-name">${i + 1}. ${escapeCotHtml(it.name || '未命名')}${it.enabled === false ? '<span class="cot-item-off">（已关）</span>' : ''}</span>
+                    <button class="cot-mini-btn" data-act="edit-item" data-preset="${p.id}" data-item="${it.id}">编辑</button>
+                </div>
+                <div class="cot-item-text">${escapeCotHtml(String(it.content || '').slice(0, 160))}${String(it.content || '').length > 160 ? '…' : ''}</div>
+            </div>`).join('');
+
+        return `
+        <div class="cot-card" data-preset="${p.id}">
+            <div class="cot-card-head" data-act="toggle">
+                <div class="cot-card-titlewrap">
+                    <div class="cot-card-title">${escapeCotHtml(p.name || '未命名预设')}${p.id === activeId ? '<span class="cot-card-badge on">使用中</span>' : ''}</div>
+                    <div class="cot-card-meta">${items.length} 个条目</div>
+                </div>
+                <span class="cot-card-caret">›</span>
+            </div>
+            <div class="cot-card-body">
+                ${itemRows || '<div class="cot-card-empty">这个预设还没有条目</div>'}
+                <div class="cot-card-actions">
+                    <button class="cot-mini-btn primary" data-act="use-preset" data-preset="${p.id}">设为当前</button>
+                    <button class="cot-mini-btn" data-act="rename-preset" data-preset="${p.id}">重命名</button>
+                    <button class="cot-mini-btn" data-act="export-preset" data-preset="${p.id}">导出</button>
+                    <button class="cot-mini-btn danger" data-act="del-preset" data-preset="${p.id}">删除</button>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// 思维链风格已下线（合并进预设），保留空函数避免旧调用报错
+function renderCotStyleCenter() { }
+
+function escapeCotHtml(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// 打开编辑弹窗（模式：'item' 预设条目 / 'renamePreset' 预设改名 / 'style' 我的风格 / 'custom' 手写自定义）
+function openCotCenterEdit(mode, opts) {
+    opts = opts || {};
+    const modal = document.getElementById('cot-center-edit-modal');
+    if (!modal) return;
+    cotCenterEditCtx = { mode, ...opts };
+    const title = document.getElementById('cot-center-edit-title');
+    const nameInput = document.getElementById('cot-center-edit-name');
+    const contentInput = document.getElementById('cot-center-edit-content');
+    const contentLabel = document.getElementById('cot-center-edit-content-label');
+    const nameGroup = nameInput.closest('.form-group');
+    const contentGroup = contentInput.closest('.form-group');
+
+    if (mode === 'renamePreset') {
+        title.textContent = '重命名预设';
+        nameGroup.style.display = '';
+        contentGroup.style.display = 'none';
+        nameInput.value = opts.name || '';
+    } else if (mode === 'item') {
+        title.textContent = '编辑思维链条目';
+        nameGroup.style.display = '';
+        contentGroup.style.display = '';
+        contentLabel.textContent = '条目内容';
+        nameInput.value = opts.name || '';
+        contentInput.value = opts.content || '';
+    } else if (mode === 'style') {
+        title.textContent = opts.isNew ? '新建我的风格' : '编辑我的风格';
+        nameGroup.style.display = '';
+        contentGroup.style.display = '';
+        contentLabel.textContent = '风格内容（会拼到思维链提示词后面）';
+        nameInput.value = opts.name || '';
+        contentInput.value = opts.content || '';
+    } else if (mode === 'custom') {
+        title.textContent = '自定义风格内容';
+        nameGroup.style.display = 'none';
+        contentGroup.style.display = '';
+        contentLabel.textContent = '风格内容（会拼到思维链提示词后面）';
+        contentInput.value = opts.content || '';
+    }
+    modal.classList.add('visible');
+}
+
+// 绑定预设中心的所有交互（只绑一次）
+function initCotPresetCenter() {
+    const screen = document.getElementById('cot-presets-screen');
+    if (!screen) return;
+
+    // Tab 已合并成单页（只有预设），这里直接渲染列表
+    renderCotPresetCenter();
+
+    // 卡片区域事件委托
+    screen.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        const card = btn.closest('.cot-card');
+        const presetId = btn.dataset.preset || (card && card.dataset.preset);
+
+        // 展开/收起卡片
+        if (act === 'toggle') {
+            const c = btn.closest('.cot-card');
+            if (!c) return;
+            c.classList.toggle('open');
+            return;
+        }
+
+        // —— 预设相关 ——
+        if (act === 'use-preset') {
+            if (currentCotMode === 'call') db.cotSettings.activeCallPresetId = presetId;
+            else db.cotSettings.activePresetId = presetId;
+            await saveData(); renderCotPresetCenter(); renderCotPresetSelect && renderCotPresetSelect();
+            showToast('已设为当前预设');
+            return;
+        }
+        if (act === 'rename-preset') {
+            const p = (db.cotPresets || []).find(x => x.id === presetId);
+            if (p) openCotCenterEdit('renamePreset', { presetId, name: p.name });
+            return;
+        }
+        if (act === 'edit-item') {
+            const p = (db.cotPresets || []).find(x => x.id === presetId);
+            const it = p && (p.items || []).find(x => x.id === btn.dataset.item);
+            if (it) openCotCenterEdit('item', { presetId, itemId: it.id, name: it.name, content: it.content });
+            return;
+        }
+        if (act === 'export-preset') {
+            const p = (db.cotPresets || []).find(x => x.id === presetId);
+            if (!p) return;
+            const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${p.name || '思维链预设'}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+            showToast('已导出');
+            return;
+        }
+        if (act === 'del-preset') {
+            const p = (db.cotPresets || []).find(x => x.id === presetId);
+            if (!p) return;
+            if (!confirm(`确定删除预设「${p.name}」？`)) return;
+            db.cotPresets = db.cotPresets.filter(x => x.id !== presetId);
+            if (db.cotSettings.activePresetId === presetId && db.cotPresets[0]) {
+                db.cotSettings.activePresetId = db.cotPresets[0].id;
+            }
+            await saveData(); renderCotPresetCenter(); renderCotPresetSelect && renderCotPresetSelect();
+            showToast('已删除');
+            return;
+        }
+
+        // —— 风格相关 ——
+        if (act === 'use-style') {
+            db.cotSettings.thinkingStyleId = btn.dataset.style;
+            await saveData(); renderCotStyleCenter(); loadCotSettings && loadCotSettings();
+            showToast('思维链风格已切换');
+            return;
+        }
+        if (act === 'copy-style') {
+            const s = MIE_THINKING_STYLES[btn.dataset.style];
+            if (!s) return;
+            openCotCenterEdit('style', { isNew: true, name: `${s.label} 副本`, content: s.prompt });
+            return;
+        }
+        if (act === 'edit-style') {
+            const p = (db.thinkingStylePresets || []).find(x => x.id === btn.dataset.style);
+            if (p) openCotCenterEdit('style', { styleId: p.id, name: p.name, content: p.prompt });
+            return;
+        }
+        if (act === 'del-style') {
+            const p = (db.thinkingStylePresets || []).find(x => x.id === btn.dataset.style);
+            if (!p) return;
+            if (!confirm(`确定删除风格「${p.name}」？`)) return;
+            db.thinkingStylePresets = db.thinkingStylePresets.filter(x => x.id !== p.id);
+            if (db.cotSettings.thinkingStyleId === p.id) db.cotSettings.thinkingStyleId = 'natural';
+            await saveData(); renderCotStyleCenter(); loadCotSettings && loadCotSettings();
+            showToast('已删除');
+            return;
+        }
+        if (act === 'edit-custom') {
+            openCotCenterEdit('custom', { content: db.cotSettings.thinkingStyleCustom || '' });
+            return;
+        }
+    });
+
+    // 新建预设
+    const newPresetBtn = document.getElementById('cot-center-new-preset');
+    if (newPresetBtn) {
+        newPresetBtn.addEventListener('click', async () => {
+            const name = prompt('新预设的名字：', `我的思维链 ${(db.cotPresets || []).length + 1}`);
+            if (name === null) return;
+            const preset = {
+                id: `cot_preset_${Date.now()}`,
+                name: (name || '未命名预设').trim(),
+                items: [
+                    { id: `cot_item_${Date.now()}_1`, name: '引子', content: '[System Directive]:\n你必须严格遵守 [incipere] 协议。在回复前，请先进入 <thinking> 标签进行深度推演。', enabled: true, locked: false },
+                    { id: `cot_item_${Date.now()}_2`, name: '尾声', content: '每轮输出前，必须先严格按照<thinking>…</thinking>内的步骤进行逐条思考。\n\n格式：\n<thinking>\n...思考过程...\n</thinking>', enabled: true, locked: false }
+                ]
+            };
+            if (!db.cotPresets) db.cotPresets = [];
+            db.cotPresets.push(preset);
+            await saveData(); renderCotPresetCenter(); renderCotPresetSelect && renderCotPresetSelect();
+            showToast('预设已创建，点开卡片可以编辑条目');
+        });
+    }
+
+    // 导入预设
+    const importBtn = document.getElementById('cot-center-import-preset');
+    const importFile = document.getElementById('cot-center-import-file');
+    if (importBtn && importFile) {
+        importBtn.addEventListener('click', () => importFile.click());
+        importFile.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const preset = JSON.parse(text);
+                if (!preset.items || !Array.isArray(preset.items)) throw new Error('格式错误：缺少 items 数组');
+                preset.id = `cot_preset_${Date.now()}`;
+                preset.name = (preset.name || '导入预设') + ' (导入)';
+                // 条目 id 重排，避免与已有预设冲突
+                preset.items = preset.items.map((it, i) => ({ ...it, id: `cot_item_${Date.now()}_${i}` }));
+                if (!db.cotPresets) db.cotPresets = [];
+                db.cotPresets.push(preset);
+                await saveData(); renderCotPresetCenter(); renderCotPresetSelect && renderCotPresetSelect();
+                showToast('预设导入成功');
+            } catch (err) {
+                console.error(err);
+                showToast('导入失败：' + err.message);
+            } finally {
+                e.target.value = '';
+            }
+        });
+    }
+
+    // 编辑弹窗保存
+    const editForm = document.getElementById('cot-center-edit-form');
+    if (editForm) {
+        editForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const ctx = cotCenterEditCtx;
+            if (!ctx) return;
+            const name = (document.getElementById('cot-center-edit-name').value || '').trim();
+            const content = document.getElementById('cot-center-edit-content').value || '';
+
+            if (ctx.mode === 'renamePreset') {
+                const p = (db.cotPresets || []).find(x => x.id === ctx.presetId);
+                if (p && name) p.name = name;
+            } else if (ctx.mode === 'item') {
+                const p = (db.cotPresets || []).find(x => x.id === ctx.presetId);
+                const it = p && (p.items || []).find(x => x.id === ctx.itemId);
+                if (it) { it.name = name || it.name; it.content = content; }
+            } else if (ctx.mode === 'style') {
+                if (ctx.styleId) {
+                    const p = (db.thinkingStylePresets || []).find(x => x.id === ctx.styleId);
+                    if (p) { p.name = name || p.name; p.prompt = content; }
+                } else {
+                    if (!db.thinkingStylePresets) db.thinkingStylePresets = [];
+                    const np = { id: `sty_${Date.now()}`, name: name || '我的风格', prompt: content, createdAt: Date.now() };
+                    db.thinkingStylePresets.push(np);
+                    db.cotSettings.thinkingStyleId = np.id; // 新建后直接启用
+                }
+            } else if (ctx.mode === 'custom') {
+                db.cotSettings.thinkingStyleCustom = content;
+                db.cotSettings.thinkingStyleId = 'custom';
+            }
+
+            await saveData();
+            document.getElementById('cot-center-edit-modal').classList.remove('visible');
+            cotCenterEditCtx = null;
+            renderCotPresetCenter();
+            renderCotStyleCenter();
+            loadCotSettings && loadCotSettings();
+            showToast('已保存');
+        });
+    }
+    const cancelBtn = document.getElementById('cot-center-edit-cancel');
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+            document.getElementById('cot-center-edit-modal').classList.remove('visible');
+            cotCenterEditCtx = null;
+        });
+    }
+
+    // CoT 设置页的「预设与风格管理」入口
+    const entryRow = document.getElementById('cot-open-center-row');
+    if (entryRow) {
+        entryRow.addEventListener('click', () => {
+            renderCotPresetCenter();
+            renderCotStyleCenter();
+            switchScreen('cot-presets-screen');
+        });
+    }
+}
+
 // 暴露给全局
 window.initCotSettings = initCotSettings;
+window.renderCotPresetCenter = renderCotPresetCenter;
+window.renderCotStyleCenter = renderCotStyleCenter;
+
+// 脚本加载完即绑定（DOM 已就绪）
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { initCotPresetCenter(); });
+} else {
+    initCotPresetCenter();
+}

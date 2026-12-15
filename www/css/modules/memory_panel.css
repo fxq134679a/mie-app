@@ -1,0 +1,238 @@
+/* 记忆维护面板（步骤四）
+   白底卡片 + 胶囊页签，跟 App 现有设置页/弹窗保持一致；不改任何既有样式。 */
+#mem-panel.modal-overlay {
+    position: fixed; inset: 0; z-index: 12000;
+    background: rgba(0, 0, 0, .32);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px;
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+#mem-panel.visible { display: flex; }
+
+#mem-panel .mem-panel-window {
+    width: 100%; max-width: 430px; max-height: 84vh;
+    display: flex; flex-direction: column;
+    background: #fff; border-radius: 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .18);
+    overflow: hidden;
+}
+
+#mem-panel .mem-panel-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px 16px 10px;
+}
+#mem-panel .mem-panel-title {
+    flex: 1;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 700; color: #1c1c1e;
+    font-family: "Songti SC", "Noto Serif SC", "SimSun", serif;
+}
+#mem-panel .mem-panel-close {
+    flex: 0 0 auto; width: 28px; height: 28px;
+    border: none; border-radius: 50%; background: rgba(0, 0, 0, .05);
+    color: #777; font-size: calc(12px * var(--app-font-scale, 1));
+    cursor: pointer; padding: 0;
+}
+
+#mem-panel .mem-panel-tabs {
+    display: flex; gap: 6px; padding: 0 16px 10px;
+    overflow-x: auto; scrollbar-width: none;
+}
+#mem-panel .mem-panel-tabs::-webkit-scrollbar { display: none; }
+#mem-panel .mem-panel-tabs button {
+    flex: 0 0 auto; border: none; border-radius: 14px;
+    padding: 6px 12px; background: rgba(0, 0, 0, .05); color: #666;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-family: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#mem-panel .mem-panel-tabs button.is-on { background: #111; color: #fff; }
+
+#mem-panel .mem-panel-body {
+    flex: 1; overflow-y: auto; padding: 4px 16px 18px;
+    -webkit-overflow-scrolling: touch;
+}
+
+#mem-panel .mem-note {
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.65; color: #8d8d92; margin: 6px 0 12px;
+}
+#mem-panel .mem-note-sub {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: #a8a8ad; margin: 8px 0;
+}
+
+#mem-panel .mem-add { display: flex; gap: 8px; margin-bottom: 10px; }
+#mem-panel .mem-add input {
+    flex: 1; min-width: 0;
+    padding: 9px 12px; border-radius: 14px;
+    border: 1px solid rgba(0, 0, 0, .06); background: rgba(0, 0, 0, .03);
+    font-size: calc(13px * var(--app-font-scale, 1)); color: #333;
+    outline: none; font-family: inherit;
+}
+#mem-panel .mem-add input:focus { background: #fff; border-color: var(--primary-color, #a5c1d6); }
+#mem-panel .mem-add button, #mem-panel .mem-row-actions button, #mem-panel .mem-item-btns button {
+    border: none; border-radius: 14px; padding: 8px 12px;
+    background: rgba(0, 0, 0, .06); color: #444;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-family: inherit; cursor: pointer; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+#mem-panel .mem-add button:active, #mem-panel .mem-row-actions button:active, #mem-panel .mem-item-btns button:active { opacity: .6; }
+#mem-panel .mem-item-btns button.danger { color: #b4453f; }
+
+#mem-panel .mem-row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 12px; }
+
+#mem-panel .mem-switch {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: calc(11.5px * var(--app-font-scale, 1)); color: #8d8d92;
+}
+#mem-panel .mem-switch input { width: 14px; height: 14px; }
+
+#mem-panel .mem-list { display: flex; flex-direction: column; gap: 8px; }
+#mem-panel .mem-item {
+    display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-start;
+    padding: 10px 12px; border-radius: 14px;
+    background: rgba(0, 0, 0, .03);
+}
+#mem-panel .mem-item.is-dim { opacity: .55; }
+#mem-panel .mem-item-main { flex: 1 1 100%; min-width: 0; }
+#mem-panel .mem-item-text {
+    font-size: calc(13px * var(--app-font-scale, 1)); color: #2b2b2e;
+    line-height: 1.55; word-break: break-word;
+}
+#mem-panel .mem-item-sub {
+    margin-top: 4px; font-size: calc(10.5px * var(--app-font-scale, 1)); color: #a0a0a6;
+}
+#mem-panel .mem-item-btns { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; justify-content: flex-end; }
+#mem-panel .mem-item-btns button { padding: 5px 9px; font-size: calc(11px * var(--app-font-scale, 1)); }
+
+#mem-panel .mem-tag {
+    display: inline-block; margin-right: 5px; padding: 1px 6px;
+    border-radius: 8px; font-size: calc(10px * var(--app-font-scale, 1));
+    vertical-align: 1px;
+}
+#mem-panel .mem-tag.pin { background: #111; color: #fff; }
+#mem-panel .mem-tag.off { background: rgba(180, 69, 63, .12); color: #b4453f; }
+#mem-panel .mem-tag.edit { background: rgba(201, 138, 45, .14); color: #a9722a; }
+#mem-panel .mem-tag.up { background: rgba(60, 130, 90, .14); color: #2f7a55; }
+#mem-panel .mem-tag.low { background: rgba(120, 120, 130, .12); color: #6f6f7a; }
+#mem-panel .mem-tag.when { background: rgba(90, 110, 150, .12); color: #5a6e96; }
+
+/* 碎片修补：只在点「修」时出现的多行输入，不改列表本身样式 */
+#mem-panel .mem-frag-edit {
+    width: 100%; box-sizing: border-box; margin-top: 8px;
+    padding: 9px 11px; border-radius: 12px; border: 1px solid rgba(0,0,0,.08);
+    background: rgba(255,255,255,.75); color: #2c2c30; font-family: inherit;
+    font-size: calc(12px * var(--app-font-scale, 1)); line-height: 1.6;
+    resize: vertical; min-height: 90px;
+}
+
+#mem-panel .mem-field { margin-bottom: 10px; }
+#mem-panel .mem-field label {
+    display: block; margin-bottom: 5px;
+    font-size: calc(12px * var(--app-font-scale, 1)); color: #6b6b70;
+}
+#mem-panel .mem-field textarea {
+    width: 100%; box-sizing: border-box;
+    padding: 10px 12px; border-radius: 14px;
+    border: 1px solid rgba(0, 0, 0, .06); background: rgba(0, 0, 0, .03);
+    font-size: calc(13px * var(--app-font-scale, 1)); line-height: 1.6; color: #333;
+    font-family: inherit; resize: vertical; outline: none;
+}
+#mem-panel .mem-field textarea:focus { background: #fff; border-color: var(--primary-color, #a5c1d6); }
+
+#mem-panel .mem-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 8px; margin: 6px 0 12px;
+}
+#mem-panel .mem-grid > div {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 10px 6px; border-radius: 14px; background: rgba(0, 0, 0, .03);
+}
+#mem-panel .mem-grid b { font-size: calc(15px * var(--app-font-scale, 1)); color: #1c1c1e; }
+#mem-panel .mem-grid span { font-size: calc(10.5px * var(--app-font-scale, 1)); color: #a0a0a6; }
+
+#mem-panel .mem-issue {
+    padding: 10px 12px; border-radius: 14px;
+    font-size: calc(12px * var(--app-font-scale, 1)); line-height: 1.6;
+    background: rgba(0, 0, 0, .03); color: #4a4a4f;
+}
+#mem-panel .mem-issue.warn { background: rgba(190, 120, 40, .10); color: #8a5a1c; }
+
+#mem-panel .mem-empty {
+    padding: 26px 10px; text-align: center;
+    color: #b8b8bc; font-size: calc(12px * var(--app-font-scale, 1));
+}
+
+/* 事实：多选 / 行内编辑 */
+#mem-panel .mem-check { flex: 0 0 auto; display: flex; align-items: center; padding-top: 2px; }
+#mem-panel .mem-check input { width: 15px; height: 15px; accent-color: #111; }
+#mem-panel .mem-item.is-editing { flex-wrap: wrap; align-items: center; }
+#mem-panel .mem-edit-input {
+    flex: 1 1 100%; min-width: 0;
+    padding: 9px 12px; border-radius: 14px;
+    border: 1px solid var(--primary-color, #a5c1d6); background: #fff;
+    font-size: calc(13px * var(--app-font-scale, 1)); color: #333;
+    font-family: inherit; outline: none;
+}
+#mem-panel .mem-item.is-editing .mem-item-btns { flex-direction: row; width: 100%; justify-content: flex-end; margin-top: 6px; }
+
+/* 自我认知：版本胶囊 + 历史回看 */
+#mem-panel .mem-vers {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    margin: 2px 0 12px;
+}
+#mem-panel .mem-ver-chip {
+    border: none; border-radius: 12px; padding: 4px 10px;
+    background: rgba(0, 0, 0, .05); color: #666;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    font-family: inherit; cursor: pointer;
+}
+#mem-panel .mem-ver-chip.is-on { background: #111; color: #fff; }
+#mem-panel .mem-vers-tip { font-size: calc(10.5px * var(--app-font-scale, 1)); color: #b0b0b5; }
+#mem-panel .mem-field textarea[readonly] { background: rgba(0, 0, 0, .02); color: #6b6b70; }
+#mem-panel .mem-num-input,
+#mem-panel .mem-switch input.mem-num-input {
+    width: 52px !important; height: 26px !important;
+    margin: 0 3px; padding: 0 6px; border-radius: 9px;
+    border: 1px solid rgba(0, 0, 0, .08); background: #fff;
+    font-size: calc(11px * var(--app-font-scale, 1)); color: #333;
+    font-family: inherit; outline: none; text-align: center;
+    box-sizing: border-box;
+}
+#mem-panel .mem-select {
+    height: 26px; margin-left: 4px; padding: 0 6px; border-radius: 9px;
+    border: 1px solid rgba(0, 0, 0, .08); background: #fff; color: #333;
+    font-family: inherit; font-size: calc(11px * var(--app-font-scale, 1)); outline: none;
+}
+/* 事实页：罐子筛选 chips + 可点的罐子标签（只在记忆面板里生效） */
+#mem-panel .mem-chips {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    padding: 2px 0 10px;
+}
+#mem-panel .mem-chips::-webkit-scrollbar { display: none; }
+#mem-panel .mem-chip {
+    flex: 0 0 auto; border: none; border-radius: 12px; padding: 5px 10px;
+    background: rgba(0, 0, 0, .05); color: #666; font-family: inherit;
+    font-size: calc(11px * var(--app-font-scale, 1)); cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#mem-panel .mem-chip.is-on { background: #111; color: #fff; }
+#mem-panel .mem-tag.cat {
+    border: none; cursor: pointer; font-family: inherit;
+    background: rgba(90, 110, 150, .12); color: #5a6e96;
+}
+
+/* 回顾页：勾选圈 + 让标题和圈同排（只作用于回顾页新增的块） */
+#mem-panel .mem-item.has-check { align-items: center; }
+#mem-panel .mem-item.has-check .mem-item-main { flex: 1 1 auto; }
+#mem-panel .mem-pick {
+    flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%;
+    border: 1.5px solid #c9c9cf; background: transparent; color: #fff;
+    font-size: 11px; line-height: 1; padding: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+}
+#mem-panel .mem-pick.is-on { background: #111; border-color: #111; }
+#mem-panel .mem-item-text .mem-tag { margin-right: 4px; }

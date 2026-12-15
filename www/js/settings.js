@@ -366,7 +366,7 @@ function loadSettingsToSidebar() {
         const nameDisplay = document.getElementById('setting-char-name-display');
         if(nameDisplay) nameDisplay.textContent = e.remarkName;
         document.getElementById('setting-char-realname').value = e.realName || '';
-        document.getElementById('setting-char-remark').value = e.remarkName;
+        document.getElementById('setting-char-remark').value = e.remarkName || '';
         document.getElementById('setting-char-persona').value = e.persona;
         
         const stickerGroupsContainer = document.getElementById('setting-char-sticker-groups-container');

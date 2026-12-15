@@ -83,7 +83,7 @@
 
         <div class="pet-top-right">
             <button type="button" class="pet-send-btn" id="pet-send-btn">发送</button>
-            <button type="button" class="pet-top-btn" id="pet-timer-btn" aria-label="开始"><span class="ptb-ico">${ICONS.timer}</span><span class="ptb-time" id="pet-timer-time">0:00</span></button>
+            <button type="button" class="pet-top-btn" id="pet-timer-btn" aria-label="开始"><span class="ptb-time" id="pet-timer-time">开始</span></button>
             <button type="button" class="pet-top-btn" id="pet-dot-btn" aria-label="圆点">${ICONS.plus}</button>
             <button type="button" class="pet-top-btn" id="pet-move-btn" aria-label="移动">${ICONS.move}</button>
             <button type="button" class="pet-top-btn" id="pet-settings-btn" aria-label="设置">${ICONS.gear}</button>
@@ -318,11 +318,31 @@
         if (!Array.isArray(g.presets)) g.presets = [];
         if (!Array.isArray(g.dots)) g.dots = [];
         if (!Array.isArray(g.tools)) g.tools = [];
+        seedTools(g);
         return g;
     }
 
     /* ── 工具：定义全局共用（名字 + 图片），最多 6 个 ── */
     const MAX_TOOLS = 6;
+
+
+    /* 默认道具：手 / 鞭子 / 羽毛 / 捏 / 舔。图片留空就用内置线条图标，可以在工具管理里换图 */
+    const DEFAULT_TOOLS = [
+        { id: 'tl_hand', name: '手', kind: 'hand', img: '' },
+        { id: 'tl_whip', name: '鞭子', kind: 'whip', img: '' },
+        { id: 'tl_feather', name: '羽毛', kind: 'feather', img: '' },
+        { id: 'tl_pinch', name: '捏', kind: 'pinch', img: '' },
+        { id: 'tl_lick', name: '舔', kind: 'lick', img: '' }
+    ];
+
+    function seedTools(g) {
+        if (db.petToolsSeeded) return;
+        db.petToolsSeeded = true;
+        if (!Array.isArray(g.tools) || !g.tools.length) {
+            g.tools = DEFAULT_TOOLS.map(t => ({ id: t.id, name: t.name, kind: t.kind, img: '' }));
+        }
+        if (typeof saveData === 'function') { try { saveData(); } catch (e) {} }
+    }
 
     function toolStore() {
         const g = globalStore();
@@ -612,11 +632,9 @@
 
     function paintTimer() {
         if (!timerBtn) return;
-        const showTime = T.running || (T.showTime && T.elapsed > 0);
         timerBtn.classList.toggle('is-on', T.running);
-        timerBtn.classList.toggle('is-timing', !!showTime);
         timerBtn.setAttribute('aria-label', T.running ? '结束' : '开始');
-        if (showTime && timerTimeEl) timerTimeEl.textContent = fmtSec(timerSeconds());
+        if (timerTimeEl) timerTimeEl.textContent = T.running ? '结束' : '开始';
         syncSendBtn();
     }
 
@@ -680,37 +698,31 @@
         if (typeof getAiReply === 'function') getAiReply(chat0.id, isGroup ? 'group' : 'private');
     }
 
+    /* 开始 / 结束：只切状态，不计时、不刷秒 */
     function toggleTimer() {
         if (T.running) {
-            clearInterval(T.tickId); T.tickId = null;
-            T.elapsed = Math.max(0, Math.floor((Date.now() - T.startAt) / 1000));
             T.running = false;
-            T.showTime = true;
+            T.hasRun = true;
+            T.elapsed = 0;
+            T.showTime = false;
             S.toolId = null;
             toolPos = { x: 0, y: 0 };
+            if (window.PetFx) PetFx.release();
             syncToolRail();
             renderToolStage();
             paintTimer();
-            clearTimeout(T.hideId);
-            // 结束后把总时长留在按钮上 3 秒，再收回成图标
-            T.hideId = setTimeout(function () {
-                if (T.running) return;
-                T.showTime = false;
-                paintTimer();
-            }, 3000);
             return;
         }
-        clearTimeout(T.hideId);
         T.running = true;
-        T.hasRun = true;
-        T.startAt = Date.now();
+        T.hasRun = false;
+        T.startAt = 0;
         T.elapsed = 0;
-        T.showTime = true;
+        T.showTime = false;
         T.records = [];
+        if (window.PetFx) { PetFx.attach(stage); PetFx.clearTrail(); }
         syncToolRail();
         paintTimer();
-        clearInterval(T.tickId);
-        T.tickId = setInterval(paintTimer, 250);
+        if (typeof triggerHapticFeedback === 'function') { try { triggerHapticFeedback('light'); } catch (e) {} }
     }
 
     function resetTimer() {
@@ -960,10 +972,24 @@
         if (it && it.scrollIntoView) { try { it.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) {} }
     }
     /* ── 工具管理（设置里开）＋ 计时中左侧工具栏 ── */
+    /* 内置道具图标（没有上传图片时用） */
+    const TOOL_ICONS = {
+        hand: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#2c2c31" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 27V14.5a2.6 2.6 0 0 1 5.2 0V24"/><path d="M23.7 24V11.6a2.6 2.6 0 0 1 5.2 0V24"/><path d="M28.9 24.5V15.5a2.6 2.6 0 0 1 5.2 0V27c0 8-4.6 13.4-11.6 13.4-5 0-7.4-2.4-9.6-6.8l-2.8-5.4a2.4 2.4 0 0 1 4-2.4l2.6 3.2"/></svg>',
+        whip: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#2c2c31" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39c5-1 8-4 10.4-8.4C22 25 25 20 30 17"/><path d="M7.5 40.5 11 38"/><path d="M31 16c2.6-2.2 5.6-2 7.6.4"/></svg>',
+        feather: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#2c2c31" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M35 12c-9 1.6-15 7-17 17 9-1.6 15-7 17-17Z"/><path d="M17 30 33 13"/><path d="M20 25h6M23 21h5"/></svg>',
+        pinch: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#2c2c31" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 29V18a2.4 2.4 0 0 1 4.8 0v7"/><path d="M19.8 24v-8a2.4 2.4 0 0 1 4.8 0v9"/><path d="M24.6 26v-6a2.4 2.4 0 0 1 4.8 0v12c0 6-3.6 10-9 10-3.8 0-5.8-1.8-7.4-5"/></svg>',
+        lick: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#2c2c31" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 13c0-2.6 2.4-4.4 5-3.6 2.4.8 4 3 4 6v7c0 6.4-3.8 10.6-8.8 10.6S10 28.8 10 22v-4"/><path d="M24 22c1.6 0 2.8 1.2 2.8 2.8"/></svg>'
+    };
+
+    function toolIconUrl(kind) {
+        const s = TOOL_ICONS[kind];
+        return s ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s) : '';
+    }
+
     function toolThumbInner(t) {
-        return t.img
-            ? '<img src="' + esc(t.img) + '" alt="">'
-            : '<span class="ptl-fb">' + esc((t.name || '工').slice(0, 1)) + '</span>';
+        if (t.img) return '<img src="' + esc(t.img) + '" alt="">';
+        if (TOOL_ICONS[t.kind]) return '<img class="ptl-ico" src="' + toolIconUrl(t.kind) + '" alt="">';
+        return '<span class="ptl-fb">' + esc((t.name || '工').slice(0, 1)) + '</span>';
     }
 
     function renderToolManage() {
@@ -1293,14 +1319,30 @@
         return null;
     }
 
+    /* 当前手里拿的道具类型（自建工具默认算「手」） */
+    function toolKind() {
+        const t = S.toolId ? toolById(S.toolId) : null;
+        return (t && t.kind) || 'hand';
+    }
+
     function recordRec() {
         if (!rec) return;
         const g = classifyRec(rec);
+        const kind = toolKind();
         if (g) {
             const t = S.toolId ? toolById(S.toolId) : null;
             T.records.push({ dotId: rec.d.id, dot: rec.d.name, gestureId: g.id, gesture: g.name, deep: !!rec.deep, toolId: t ? t.id : '', tool: t ? t.name : '', at: Date.now() });
             flashDot(rec.d.id);
+            if (window.PetFx) {
+                /* 鞭子：顺着挥动方向留一道红痕；捏：泛一小片红 */
+                if (kind === 'whip' && rec.path.length > 1) {
+                    PetFx.welt(rec.path.map(p => ({ x: rec.lx + p[0], y: rec.ly + p[1] })), rec.deep);
+                }
+                if (kind === 'pinch') PetFx.blush(rec.lx, rec.ly, rec.deep ? 74 : 54);
+                PetFx.hit(kind, rec.deep);
+            }
         }
+        if (window.PetFx) PetFx.release();
         rec = null;
     }
 
@@ -1321,7 +1363,9 @@
         if (T.running) {
             const hit = hitDot(e.clientX, e.clientY);
             if (hit) {
-                rec = { d: hit.d, deep: hit.deep, cx: e.clientX, cy: e.clientY, t0: Date.now(), path: [] };
+                const sr = stage ? stage.getBoundingClientRect() : { left: 0, top: 0 };
+                rec = { d: hit.d, deep: hit.deep, cx: e.clientX, cy: e.clientY, lx: e.clientX - sr.left, ly: e.clientY - sr.top, t0: Date.now(), path: [] };
+                if (window.PetFx) PetFx.press(rec.lx, rec.ly, hit.deep, toolKind());
                 e.preventDefault();
                 return;
             }
@@ -1376,6 +1420,7 @@
             const p = [e.clientX - rec.cx, e.clientY - rec.cy];
             const last = rec.path[rec.path.length - 1];
             if (!last || Math.abs(p[0] - last[0]) > 2 || Math.abs(p[1] - last[1]) > 2) rec.path.push(p);
+            if (window.PetFx) PetFx.move(rec.lx + p[0], rec.ly + p[1], rec.deep);
             e.preventDefault();
             return;
         }
@@ -2256,8 +2301,10 @@
         renderDotStage();
         renderDotBar();
         applyBg();
+        if (window.PetFx) { PetFx.attach(stage); PetFx.clearTrail(); }
         if (typeof switchScreen === 'function') switchScreen(SCREEN_ID);
     }
+
 
     function close() {
         closeLib();

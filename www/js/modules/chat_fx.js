@@ -64,6 +64,28 @@ function chatFxGetRule(id) {
     return CHAT_FX_RULES.find(r => r.id === id) || null;
 }
 
+// ---- 触发词自定义（全局，localStorage） ----
+
+const CHAT_FX_WORD_KEY = 'mieChatFxWords';
+
+function chatFxWordOverrides() {
+    try { return JSON.parse(localStorage.getItem(CHAT_FX_WORD_KEY)) || {}; } catch (e) { return {}; }
+}
+
+function chatFxWordsFor(rule) {
+    const ov = chatFxWordOverrides()[rule.id];
+    return (ov && ov.length) ? ov : rule.zh;
+}
+
+function chatFxPhrasesFor(rule) {
+    const ov = chatFxWordOverrides()[rule.id];
+    return (ov && ov.length) ? ov.join(' / ') : rule.phrases;
+}
+
+function chatFxSaveWords(ov) {
+    localStorage.setItem(CHAT_FX_WORD_KEY, JSON.stringify(ov));
+}
+
 function chatFxArt(art, size) {
     const palette = (CHAT_FX_COLORS[art] || [['#ff8fb1', '#ff3d6e']]);
     const [c1, c2 = c1] = palette[Math.floor(Math.random() * palette.length)];
@@ -77,7 +99,7 @@ function detectChatFx(text, disabled) {
     const lower = text.toLowerCase();
     for (const rule of CHAT_FX_RULES) {
         if (off.has(rule.id)) continue;
-        if (rule.zh.some(k => lower.includes(k.toLowerCase()))) return rule.id;
+        if (chatFxWordsFor(rule).some(k => lower.includes(k.toLowerCase()))) return rule.id;
         if (rule.en.some(re => re.test(text))) return rule.id;
     }
     return null;
@@ -284,7 +306,7 @@ function chatFxBuildPromptSection(chat) {
     const lines = [
         '[聊天关键词特效 — 本聊天已开启]',
         '当消息或表情包含义里出现这些词（你和对方说的都算），聊天界面会播放一段对应的小特效：',
-        ...rules.map(r => '- ' + r.phrases + ' → ' + r.name + '（' + r.desc + '）'),
+        ...rules.map(r => '- ' + chatFxPhrasesFor(r) + ' → ' + r.name + '（' + r.desc + '）'),
         '这是聊天 App 自带的趣味玩法，类似大家熟悉的表情特效。你能察觉到这些特效，可以在合适的时机自己说出这些话触发特效，也可以就特效自然地互动。'
     ];
     const lastUser = (chat.history || []).filter(m => m.role === 'user').map(m => chatFxTextOf(m)).pop();
@@ -301,6 +323,7 @@ function chatFxBuildPromptSection(chat) {
 function chatFxRenderSettings(char) {
     const list = document.getElementById('chatfx-rules-list');
     if (!list || !char) return;
+    window.__chatfxCharForRender = char;
     const enabledEl = document.getElementById('setting-chatfx-enabled');
     const awareEl = document.getElementById('setting-chatfx-char-aware');
     if (enabledEl) enabledEl.checked = char.chatFxEnabled !== false;
@@ -313,7 +336,7 @@ function chatFxRenderSettings(char) {
         row.innerHTML = `
             <div class="chatfx-rule-info">
                 <div class="chatfx-rule-name">${rule.name}</div>
-                <div class="chatfx-rule-words">${rule.phrases}</div>
+                <div class="chatfx-rule-words" data-chatfx-edit="${rule.id}" style="cursor:pointer;">${chatFxPhrasesFor(rule)}</div>
             </div>
             <div class="chatfx-rule-ops">
                 <button type="button" class="chatfx-preview-btn" title="预览">▶</button>
@@ -322,6 +345,7 @@ function chatFxRenderSettings(char) {
         row.querySelector('.chatfx-preview-btn').addEventListener('click', () => {
             playChatFx(rule.id, 'chat-settings-screen');
         });
+        row.querySelector('[data-chatfx-edit]').addEventListener('click', () => startChatFxEdit(row, rule));
         row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
             const on = e.target.checked;
             const cur = new Set(char.chatFxDisabled || []);
@@ -333,6 +357,32 @@ function chatFxRenderSettings(char) {
         });
         list.appendChild(row);
     });
+}
+
+function startChatFxEdit(row, rule) {
+    if (row.querySelector('.chatfx-word-input')) return;
+    const wordsEl = row.querySelector('[data-chatfx-edit]');
+    if (!wordsEl) return;
+    const current = chatFxWordsFor(rule);
+    const editor = document.createElement('div');
+    editor.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0;';
+    editor.innerHTML = '<input class="chatfx-word-input" style="flex:1; min-width:0; border:1px solid #ddd; border-radius:8px; padding:6px 10px; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; background:#fff;" value="' + current.join('，') + '">' +
+        '<button type="button" class="chatfx-word-save" style="border:none; background:rgba(0,0,0,0.07); color:#666; font-size:calc(12px * var(--app-font-scale, 1)); padding:5px 12px; border-radius:999px; cursor:pointer; flex-shrink:0;">保存</button>';
+    wordsEl.replaceWith(editor);
+    const input = editor.querySelector('input');
+    input.focus();
+    input.select();
+    const commit = () => {
+        const parsed = input.value.split(/[,，、\s]+/).map(s => s.trim()).filter(Boolean);
+        const ov = chatFxWordOverrides();
+        if (parsed.length) ov[rule.id] = parsed; else delete ov[rule.id];
+        chatFxSaveWords(ov);
+        chatFxRenderSettings(window.__chatfxCharForRender || null);
+        if (typeof saveData === 'function') saveData();
+    };
+    editor.querySelector('.chatfx-word-save').addEventListener('click', commit);
+    input.addEventListener('keydown', ev => { if (ev.key === 'Enter') commit(); });
+    input.addEventListener('blur', () => setTimeout(() => { if (document.body.contains(input)) commit(); }, 120));
 }
 
 function chatFxSaveSettings(char) {

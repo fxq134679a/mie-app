@@ -92,7 +92,7 @@ async function calculateStorageSize() {
     const settingsKeys = [
         'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 
         'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders', 
-        'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'globalSendSound', 
+        'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'alchemyRules', 'globalSendSound', 
         'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets', 
         'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint', 'workshopSettings', 
         'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder', 'homeLayoutPages', 
@@ -425,53 +425,51 @@ async function handleExport() {
             }
         }
 
-        const jsonString = JSON.stringify(exportData);
-        const dataBlob = new Blob([jsonString]);
+        // 大备份内存优化：组装对象和巨型 JSON 字符串用完立刻释放，
+        // 否则 WKWebView 里峰值内存翻倍，数据一多页面直接被杀（表现为强制刷新）
+        if (exportText) exportText.textContent = '正在打包...';
+        await new Promise(r => setTimeout(r, 30));   // 让 UI 先刷新再进入重计算
+        let jsonString = JSON.stringify(exportData);
+        exportData = null;
+        let dataBlob = new Blob([jsonString]);
+        jsonString = null;
 
+        // 先压缩（失败降级为未压缩），压缩阶段结束后统一释放原始包，再走保存
+        let finalBlob = dataBlob;
+        let fileName = `UwU_Backup_${new Date().toISOString().slice(0,10)}.ee`;
+        let compressed = true;
         try {
+            if (exportText) exportText.textContent = '正在压缩...';
+            await new Promise(r => setTimeout(r, 30));
             const compressionStream = new CompressionStream('gzip');
             const compressedStream = dataBlob.stream().pipeThrough(compressionStream);
-            const compressedBlob = await new Response(compressedStream, { headers: { 'Content-Type': 'application/octet-stream' } }).blob();
-
-            const fileName = `UwU_Backup_${new Date().toISOString().slice(0,10)}.ee`;
-            let nativeSaved = false;
-            if (window.OctoNative && typeof window.OctoNative.saveBackup === 'function') {
-                nativeSaved = await window.OctoNative.saveBackup(fileName, compressedBlob);
-            }
-            if (!nativeSaved) {
-                const url = URL.createObjectURL(compressedBlob);
-                const downloadAnchorNode = document.createElement('a');
-                downloadAnchorNode.setAttribute("href", url);
-                downloadAnchorNode.setAttribute("download", fileName);
-                document.body.appendChild(downloadAnchorNode);
-                downloadAnchorNode.click();
-                downloadAnchorNode.remove();
-                URL.revokeObjectURL(url);
-                showToast('导出成功');
-            } else {
-                showToast('导出成功，在分享面板里选「存储到文件」即可存到手机');
-            }
+            finalBlob = await new Response(compressedStream, { headers: { 'Content-Type': 'application/octet-stream' } }).blob();
         } catch (compressError) {
-            console.warn('压缩导出失败，尝试降级为未压缩导出:', compressError);
-            // 降级为未压缩的 JSON 导出
-            const jsonName = `UwU_Backup_${new Date().toISOString().slice(0,10)}.json`;
-            let nativeSaved2 = false;
-            if (window.OctoNative && typeof window.OctoNative.saveBackup === 'function') {
-                nativeSaved2 = await window.OctoNative.saveBackup(jsonName, dataBlob);
-            }
-            if (!nativeSaved2) {
-                const url = URL.createObjectURL(dataBlob);
-                const downloadAnchorNode = document.createElement('a');
-                downloadAnchorNode.setAttribute("href", url);
-                downloadAnchorNode.setAttribute("download", jsonName);
-                document.body.appendChild(downloadAnchorNode);
-                downloadAnchorNode.click();
-                downloadAnchorNode.remove();
-                URL.revokeObjectURL(url);
-                showToast('导出成功 (未压缩)');
-            } else {
-                showToast('导出成功，在分享面板里选「存储到文件」即可存到手机');
-            }
+            console.warn('压缩导出失败，降级为未压缩导出:', compressError);
+            compressed = false;
+            finalBlob = dataBlob;
+            fileName = `UwU_Backup_${new Date().toISOString().slice(0,10)}.json`;
+        }
+        dataBlob = null;   // 压缩（或降级）已定，原始包尽快释放
+
+        if (exportText) exportText.textContent = '正在保存...';
+        await new Promise(r => setTimeout(r, 30));
+        let nativeSaved = false;
+        if (window.OctoNative && typeof window.OctoNative.saveBackup === 'function') {
+            nativeSaved = await window.OctoNative.saveBackup(fileName, finalBlob);
+        }
+        if (!nativeSaved) {
+            const url = URL.createObjectURL(finalBlob);
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", url);
+            downloadAnchorNode.setAttribute("download", fileName);
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+            URL.revokeObjectURL(url);
+            showToast(compressed ? '导出成功' : '导出成功 (未压缩)');
+        } else {
+            showToast('导出成功，在分享面板里选「存储到文件」即可存到手机');
         }
     } catch (error) {
         console.error('导出失败:', error);
@@ -522,7 +520,7 @@ window.readBackupFile = readBackupFile;
 const IMPORT_SETTINGS_KEYS = [
     'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode',
     'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders',
-    'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'globalSendSound',
+    'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'alchemyRules', 'globalSendSound',
     'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
     'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint', 'workshopSettings',
     'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder', 'homeLayoutPages',

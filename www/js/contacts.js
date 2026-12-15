@@ -1051,30 +1051,19 @@ function openProfileCard(charId) {
     modal.dataset.charId = charId;
 
     document.getElementById('pc-avatar').src = char.avatar;
-    // 姓名：我们给他的备注名 → 下面一行是 @真名
+    // 姓名：我们给他的备注名，没有就显示真名
     document.getElementById('pc-name').textContent = char.remarkName || char.realName || '未命名';
-    const remarkEl = document.getElementById('pc-remark');
-    if (remarkEl) remarkEl.textContent = '';
-    const realEl = document.getElementById('pc-realname');
-    if (realEl) realEl.textContent = char.realName ? `@${char.realName}` : '';
 
-    // 状态行：角色状态 / 签名首行
-    const statusEl = document.getElementById('pc-hero-status');
-    if (statusEl) {
-        const span = statusEl.querySelector('span');
-        if (span) span.textContent = char.status || '在线';
-        statusEl.style.display = (char.status || '').trim() ? 'flex' : 'none';
-    }
-
-    // 档案编号：按角色在名单里的顺序
+    // 档案编号：按角色在名单里的顺序（右上角 SYS.REQ.xx + 底部 NO.xx）
     const idx = (db.characters || []).findIndex(c => c.id === charId);
+    const seq = String(idx >= 0 ? idx + 1 : 1).padStart(2, '0');
     const fileNo = document.getElementById('pc-file-no');
-    if (fileNo) fileNo.textContent = 'No.' + String(idx >= 0 ? idx + 1 : 1).padStart(2, '0');
+    if (fileNo) fileNo.textContent = 'SYS.REQ.' + seq;
 
     const footDate = document.getElementById('pc-foot-date');
     if (footDate) {
         const d = new Date();
-        footDate.textContent = d.getFullYear() + ' · ' + String(d.getMonth() + 1).padStart(2, '0');
+        footDate.textContent = 'NO.' + seq + ' · ' + d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0');
     }
 
     // 背景层：角色头像超强模糊作为磨砂底色
@@ -1168,10 +1157,11 @@ function setupMyProfileScreen() {
 
     currentPersonaIndex = 0; // 重置到第一个
     // 每次打开默认回到只读浏览模式（若上次停留在编辑状态则自动退出）
-    if (myProfileEditing) toggleMyProfileEdit(true);
-    else setMyProfileReadonly(true);
-    const mpEditBtnEl = document.getElementById('mp-edit-btn');
-    if (mpEditBtnEl) mpEditBtnEl.textContent = '编辑';
+    /* 档案页不再有「编辑」按钮：进来就是可编辑状态，改动后点底部「保存」 */
+    myProfileEditing = true;
+    const _mpScreenEl = document.getElementById('my-profile-screen');
+    if (_mpScreenEl) _mpScreenEl.classList.add('editing');
+    setMyProfileReadonly(false);
     renderPersonaCarousel();
     
     // 初始化时更新一下视觉效果 (需要等待DOM渲染)
@@ -1230,18 +1220,7 @@ function renderPersonaCarousel() {
         indicators.appendChild(dot);
     });
 
-    // 添加“新建”卡片（仅编辑模式下允许新建）
-    const addItem = document.createElement('div');
-    addItem.className = 'mp-carousel-item';
-    addItem.innerHTML = `<div class="mp-add-card">+</div>`;
-    addItem.onclick = () => {
-        if (!myProfileEditing) {
-            showToast('点击右上角「编辑」后可新建档案');
-            return;
-        }
-        createNewPersona();
-    };
-    carousel.appendChild(addItem);
+    // 新建档案入口已移到页面右上角的「＋」，轮播里只保留头像
 
     // 监听滚动实现 Cover Flow 效果
     let isScrolling = false;
@@ -1381,36 +1360,34 @@ function updateBgBlur(url) {
 
 function renderBindingTags(preset) {
     const container = document.getElementById('mp-tags-container');
-    const addBtn = document.getElementById('mp-add-binding-btn');
-    container.innerHTML = ''; 
-    
-    if (preset.bindings) {
-        Object.keys(preset.bindings).forEach(charId => {
-            const char = db.characters.find(c => c.id === charId);
-            if (!char) return; 
+    if (!container) return;
+    container.innerHTML = '';
 
-            const binding = preset.bindings[charId];
-            const hasExtra = binding.extraPersona && binding.extraPersona.trim().length > 0;
-            
-            const tag = document.createElement('div');
-            tag.className = `mp-tag ${hasExtra ? 'has-extra' : ''}`;
-            tag.innerHTML = `
-                <img src="${char.avatar}" class="mp-tag-avatar">
-                <span>${char.remarkName}</span>
-            `;
-            tag.onclick = () => {
-                if (!myProfileEditing) {
-                    showToast('点击右上角「编辑」后可修改专属设定');
-                    return;
-                }
-                openExclusivePanel(charId);
-            };
-            
-            container.appendChild(tag);
-        });
-    }
-    
-    container.appendChild(addBtn);
+    const ids = new Set(Object.keys(preset.bindings || {}));
+    // 自动补上「角色眼中的你」就是这个档案的角色
+    (db.characters || []).forEach(c => {
+        if (c.altOf) return;
+        if (ids.has(c.id)) return;
+        if (c.myName && preset.name && c.myName === preset.name) ids.add(c.id);
+    });
+
+    ids.forEach(charId => {
+        const char = db.characters.find(c => c.id === charId);
+        if (!char) return;
+
+        const binding = (preset.bindings || {})[charId] || {};
+        const hasExtra = binding.extraPersona && binding.extraPersona.trim().length > 0;
+
+        const tag = document.createElement('div');
+        tag.className = `mp-tag ${hasExtra ? 'has-extra' : ''}`;
+        tag.innerHTML = `
+            <img src="${char.avatar || 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg'}" class="mp-tag-avatar">
+            <span>${char.remarkName || char.name || ''}</span>
+        `;
+        tag.onclick = () => openExclusivePanel(charId);
+
+        container.appendChild(tag);
+    });
 }
 
 function createNewPersona() {

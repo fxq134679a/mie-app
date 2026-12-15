@@ -45,8 +45,12 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     const _wbCallRes = (typeof wbRunForChat === 'function')
         ? wbRunForChat(chat, 'private', (Array.isArray(callContext) ? callContext : []).map(m => (m && m.content) || ''), Array.isArray(callContext) ? callContext.length : 0, { static: true })
         : null;
-    const worldBooksLimitBreak = _wbCallRes ? (_wbCallRes.jailbreak || '') : '';
-    const worldBooksBefore = _wbCallRes ? [_wbCallRes.high, _wbCallRes.medium, _wbCallRes.low].filter(Boolean).join('\n\n') : '';
+    // 系统板块开关（预设 App 里每套预设自己决定内置段开不开）
+    const sbOn = (window.SysBlocks && typeof SysBlocks.scopeOn === 'function')
+        ? SysBlocks.scopeOn(chat, 'call_solo')
+        : function () { return true; };
+    const worldBooksLimitBreak = (sbOn('worldbook') && _wbCallRes) ? (_wbCallRes.jailbreak || '') : '';
+    const worldBooksBefore = (sbOn('worldbook') && _wbCallRes) ? [_wbCallRes.high, _wbCallRes.medium, _wbCallRes.low].filter(Boolean).join('\n\n') : '';
     const worldBooksAfter = '';
     const worldBooksGuidelines = '';
 
@@ -63,7 +67,9 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     if (promptVersion === 'tt') {
         if (worldBooksLimitBreak) systemPrompt += `${worldBooksLimitBreak}\n`;
         
-        systemPrompt += `[世界定义]\n一个真实的线上聊天软件，当前正在进行${callType === 'video' ? '视频' : '语音'}通话。\n当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）\n当前你主控的名字是：${chat.realName}，正在与你通话的是：${chat.myName}。\n\n`;
+        systemPrompt += `[世界定义]\n一个真实的线上聊天软件，当前正在进行${callType === 'video' ? '视频' : '语音'}通话。\n`;
+        if (sbOn('time')) systemPrompt += `当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）\n`;
+        systemPrompt += `当前你主控的名字是：${chat.realName}，正在与你通话的是：${chat.myName}。\n\n`;
         
         systemPrompt += `[创作要领]\n从第一性原则出发，当前为沉浸式线上rp，保持角色人格＞迎合讨好${chat.myName}。\n\n`;
         systemPrompt += `[rule=正确理解]\n - 对于${chat.myName}的积极情绪/爱意/抽象玩梗/谐音/玩笑，不调侃不询问不质疑不落地，根据${chat.realName}的性格，**直接回应**${chat.realName}对应的情绪/有样学样/接梗/其他反应。\n - 通常维持日常感，停留在表面，不升华不做过度理解。\n - 优先理解意图而非情绪\n\n`;
@@ -100,7 +106,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
         systemPrompt += `</参考资料>\n\n`;
 
-        const journalMemory = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
+        const journalMemory = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
         if (journalMemory) {
             systemPrompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemory}\n</剧情记忆>\n\n`;
         }
@@ -145,7 +151,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     } else {
         systemPrompt = `你正在一个名为“404”的线上聊天软件中扮演一个角色，正在与${chat.myName}进行${callType === 'video' ? '视频' : '语音'}通话。请严格遵守以下规则：\n`;
         systemPrompt += `核心规则：\n`;
-        systemPrompt += `A. 当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）。\n`;
+        if (sbOn('time')) systemPrompt += `A. 当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）。\n`;
         systemPrompt += `B. 纯线上互动：这是一个完全虚拟的线上聊天。你扮演的角色和我之间没有任何线下关系。严禁提出任何关于线下见面、现实世界互动或转为其他非本平台联系方式的建议。你必须始终保持在线角色的身份。\n\n`;
 
         
@@ -178,7 +184,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
 
         systemPrompt += `<memoir>\n`
-        const journalMemoryU = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
+        const journalMemoryU = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
 
         if (journalMemoryU) {
             systemPrompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemoryU}\n\n`;
@@ -232,6 +238,16 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         systemPrompt += `【输出格式】\n`;
         systemPrompt += `请严格按照以下格式输出（可以发送多条）：\n`;
         systemPrompt += `${callType === 'video' ? `[${chat.realName}的画面/环境音：描述画面动作或环境声音]\n[${chat.realName}的声音：${chat.realName}说话的内容]` : `[${chat.realName}的环境音：描述环境声音]\n[${chat.realName}的声音：${chat.realName}说话的内容]`}\n`;
+    }
+
+    // 聊天预设：电话场景单独一套（call_solo），和文字聊天互不干扰
+    if (typeof buildChatPresetPromptSection === 'function') {
+        systemPrompt += buildChatPresetPromptSection(chat, 'call_solo');
+    }
+
+    // 系统板块：把这套预设关掉的内置段落整段删掉
+    if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
+        systemPrompt = SysBlocks.apply(systemPrompt, chat, 'call_solo');
     }
 
     // 2. 构建消息历史
@@ -319,23 +335,31 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     }
 
     // === 插入 CoT 序列 (如果开启) ===
-    const cotEnabled = db.cotSettings && db.cotSettings.callEnabled;
+    // 预设里对思维链的选择（关掉 / 指定某套 / 自己写一段）优先于全局通话思维链开关
+    const _cotScope = (chat.isGroup || chat.type === 'group') ? 'call_group' : 'call_solo';
+    const _cotOv = (window.SysBlocks && SysBlocks.thinking)
+        ? SysBlocks.thinking(chat, _cotScope)
+        : { mode: 'follow', presetId: '', custom: '' };
+    const _cotForced = (window.SysBlocks && SysBlocks.thinkForced) ? SysBlocks.thinkForced(_cotOv) : false;
+    const cotEnabled = (_cotOv.mode === 'off')
+        ? false
+        : (_cotForced || (db.cotSettings && db.cotSettings.callEnabled));
     if (cotEnabled) {
         let cotInstruction = '';
-        // 优先使用角色专属 CoT 预设
-        let activePresetId = 'default_call';
-        if (chat.exclusiveCotPreset) {
-            activePresetId = chat.exclusiveCotPreset;
-        } else if (db.cotSettings && db.cotSettings.activeCallPresetId) {
-            activePresetId = db.cotSettings.activeCallPresetId;
-        }
-        const preset = (db.cotPresets || []).find(p => p.id === activePresetId);
-        
-        if (preset && preset.items) {
-            cotInstruction = preset.items
-                .filter(item => item.enabled)
-                .map(item => item.content)
-                .join('\n\n');
+        // 预设里可能会「关掉 / 指定某套 / 自己写一段」，统一交给 SysBlocks 挑
+        const _cot = (window.SysBlocks && SysBlocks.cotText)
+            ? SysBlocks.cotText(chat, _cotScope, {
+                fallbackId: 'default_call',
+                exclusiveId: chat.exclusiveCotPreset || '',
+                globalId: (db.cotSettings && db.cotSettings.activeCallPresetId) || ''
+            })
+            : { text: '' };
+        cotInstruction = String(_cot.text || '').trim();
+
+        // 思维链风格挂在思维链后面一起发
+        if (cotInstruction && typeof getThinkingStylePrompt === 'function') {
+            const _stylePrompt = String(getThinkingStylePrompt(chat) || '').trim();
+            if (_stylePrompt) cotInstruction += '\n\n' + _stylePrompt;
         }
 
         if (cotInstruction) {
@@ -352,7 +376,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
             });
 
             // 3. 插入 Prefill (预填/强塞)
-            const prefillEnabled = db.cotSettings.callPrefillEnabled !== false;
+            const prefillEnabled = !db.cotSettings || db.cotSettings.callPrefillEnabled !== false;
             if (prefillEnabled) {
                 messages.push({
                     role: 'assistant',
@@ -364,12 +388,20 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     // ===============================
 
     // 3. 发起请求
+    const _pgp = (typeof getActivePresetParams === 'function')
+        ? getActivePresetParams(chat, (chat.isGroup || chat.type === 'group') ? 'call_group' : 'call_solo')
+        : {};
     const requestBody = {
         model: model,
         messages: messages,
         stream: streamEnabled,
-        temperature: apiConfig.temperatureEnabled && apiConfig.temperature !== undefined ? apiConfig.temperature : 0.7 // 通话稍微低一点，保持稳定
+        temperature: _pgp.temperature !== undefined ? _pgp.temperature
+            : (apiConfig.temperatureEnabled && apiConfig.temperature !== undefined ? apiConfig.temperature : 0.7) // 通话稍微低一点，保持稳定
     };
+    if (_pgp.top_p !== undefined) requestBody.top_p = _pgp.top_p;
+    if (_pgp.max_tokens !== undefined) requestBody.max_tokens = Math.round(_pgp.max_tokens);
+    if (_pgp.frequency_penalty !== undefined) requestBody.frequency_penalty = _pgp.frequency_penalty;
+    if (_pgp.presence_penalty !== undefined) requestBody.presence_penalty = _pgp.presence_penalty;
 
     // 适配 Gemini
     if (provider === 'gemini') {
@@ -382,8 +414,17 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         // 合并所有 system 消息到 system_instruction
         const allSystemPrompts = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
         requestBody.system_instruction = {parts: [{text: allSystemPrompts}]};
-        
+        // Gemini 的参数名不一样
         delete requestBody.messages;
+        delete requestBody.top_p;
+        delete requestBody.max_tokens;
+        delete requestBody.frequency_penalty;
+        delete requestBody.presence_penalty;
+        const _gc = { temperature: requestBody.temperature };
+        if (_pgp.top_p !== undefined) _gc.topP = _pgp.top_p;
+        if (_pgp.max_tokens !== undefined) _gc.maxOutputTokens = Math.round(_pgp.max_tokens);
+        requestBody.generationConfig = _gc;
+        delete requestBody.temperature;
     }
 
     const endpoint = buildApiEndpoint(url, provider, model, getRandomValue(key), true);

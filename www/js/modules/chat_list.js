@@ -416,9 +416,16 @@ function renderChatList() {
     const chatListContainer = document.getElementById('chat-list-container');
     chatListContainer.innerHTML = '';
 
-    /* 被拉黑的角色，过段时间可能开小号来找你 */
-    if (window.MieAlts && window.MieAlts.maybeAutoSpawn()) { /* 新小号已落库，继续渲染 */ }
+    /* 被拉黑的角色，过段时间可能开小号来找你（现在会先落一条好友申请） */
+    if (window.MieAlts && window.MieAlts.maybeAutoSpawn()) { /* 申请已落库，继续渲染 */ }
+    /* 另一条路：拉黑满 30 分钟后，进页面就按现实时间补一次「门外动作」判定
+       （用大号发验证消息 / 开小号 / 什么都不做，由角色自己按人设决定） */
+    if (window.MieBlockOutreach && typeof window.MieBlockOutreach.maybeDue === 'function') {
+        try { (db.characters || []).filter(c => c && c.blockedByMe).forEach(c => window.MieBlockOutreach.maybeDue(c)); } catch (err) { }
+    }
 
+    /* 右上角好友申请图标上的红点 */
+    if (window.MieAltsCenter) { try { window.MieAltsCenter.refreshBadge(); } catch (err) { } }
     if (document.getElementById('chat-category-tabs').children.length === 0) {
         renderChatFolders();
     }

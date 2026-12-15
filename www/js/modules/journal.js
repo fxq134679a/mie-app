@@ -2,6 +2,11 @@
 
 let generatingChatId = null;
 
+/* ---- 总结页搜索（步骤二）：只筛「总结」，日记视图不放搜索条 ---- */
+let jrQuery = '';
+let jrRange = 'all';
+let jrSearchChatId = null;
+
 /* ---- 数据分家：总结（memoryJournals）和日记（roleDiaries）是两个独立功能 ----
    · 总结：客观总结聊天内容，每轮生成、会被角色读取注入上下文 → chat.memoryJournals
    · 日记：角色以自己的口吻写给用户看的，不进入 AI 上下文 → chat.roleDiaries
@@ -38,6 +43,193 @@ function journalProgress(chat, total) {
     return { done: Math.min(done, total), next: Math.min(next, total + 1) };
 }
 window.JournalProgress = journalProgress;
+
+/* ================= 总结的「标记」：重要度 / 情绪 / 主题 / 关键词 =================
+   只给总结详情页加一块小区域，卡片和列表外观一律不动。
+   星级点一下直接存（再点同一颗＝清掉）；情绪/主题/关键词走「标记」里的小表单。 */
+let jdTagEdit = false;
+const jdEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function jdChatNow() {
+    try {
+        if (typeof currentChatType !== 'undefined' && currentChatType === 'group') {
+            return (typeof db !== 'undefined' ? db.groups || [] : []).find(g => g.id === currentChatId) || null;
+        }
+        return (typeof db !== 'undefined' ? db.characters || [] : []).find(c => c.id === currentChatId) || null;
+    } catch (e) { return null; }
+}
+
+function jdJournalNow() {
+    const chat = jdChatNow();
+    if (!chat || !Array.isArray(chat.memoryJournals)) return null;
+    return chat.memoryJournals.find(j => j && j.id === currentJournalDetailId) || null;
+}
+
+function jdRenderTags(journal) {
+    const el = document.getElementById('journal-detail-tags');
+    if (!el) return;
+    if (!journal) { el.innerHTML = ''; return; }
+    const m = (window.MemoryCore && window.MemoryCore.journalMetaOf)
+        ? window.MemoryCore.journalMetaOf(journal)
+        : { imp: 0, emo: '', topics: [], kw: [] };
+    const stars = [1, 2, 3, 4, 5].map(n =>
+        `<button type="button" class="jd-star ${n <= m.imp ? 'on' : ''}" data-jd-star="${n}" aria-label="${n} 星">${n <= m.imp ? '★' : '☆'}</button>`
+    ).join('');
+    const chips = [];
+    if (m.emo) chips.push(`<span class="jd-chip emo">${jdEsc(m.emo)}</span>`);
+    m.topics.forEach(t => chips.push(`<span class="jd-chip topic">#${jdEsc(t)}</span>`));
+    m.kw.forEach(t => chips.push(`<span class="jd-chip kw">${jdEsc(t)}</span>`));
+
+    let html = `<div class="jd-tags-row"><span class="jd-tags-label">重要</span><span class="jd-stars">${stars}</span>${m.imp ? `<span class="jd-imp">${m.imp}/5</span>` : ''}</div>`;
+    if (jdTagEdit) {
+        html += `<div class="jd-tags-edit">
+            <label>情绪<input id="jd-emo" type="text" maxlength="12" placeholder="开心 / 低落 / 紧张" value="${jdEsc(m.emo)}"></label>
+            <label>主题<input id="jd-topics" type="text" maxlength="120" placeholder="旅行，搬家，约定（逗号分隔）" value="${jdEsc(m.topics.join('，'))}"></label>
+            <label>关键词<input id="jd-kw" type="text" maxlength="160" placeholder="机场，草莓大福（逗号分隔）" value="${jdEsc(m.kw.join('，'))}"></label>
+            <div class="jd-tags-btns"><button type="button" data-jd="save">保存</button><button type="button" data-jd="cancel">取消</button></div>
+        </div>`;
+    } else {
+        html += `<div class="jd-tags-row jd-chips">${chips.join('') || '<span class="jd-chips-empty">还没标情绪和主题</span>'}<button type="button" class="jd-tags-editbtn" data-jd="edit">标记</button></div>`;
+    }
+    el.innerHTML = html;
+}
+
+/* 生成总结时，让 AI 顺手给这段记忆打个标记（星级/情绪/主题/关键词）。
+   模型不吐 <meta> 也不算错，就当没标，用户手点补上。 */
+function jdParseMetaBlock(text) {
+    const raw = String(text || '');
+    const m = raw.match(/<meta>([\s\S]*?)<\/meta>/i);
+    if (!m) return null;
+    let o = null;
+    const body = m[1].trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    try { o = JSON.parse(body); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') {
+        // 容错：模型偶尔写成一坨 key:value（不带引号、不带大括号）
+        const pick = re => { const x = body.match(re); return x ? x[1] : ''; };
+        o = {
+            imp: parseInt(pick(/["']?imp(?:ortance)?["']?\s*[:：]\s*(\d)/), 10) || 0,
+            emo: pick(/["']?emo(?:tion)?["']?\s*[:：]\s*["']?([^"'\n,}\]]{1,12})/),
+            topics: (body.match(/["']?topics?["']?\s*[:：]\s*\[([^\]]*)\]/) || [, ''])[1].split(/[,，]/).map(s => s.replace(/["'\s]/g, '')).filter(Boolean),
+            keywords: (body.match(/["']?key(?:words?)?["']?\s*[:：]\s*\[([^\]]*)\]/) || [, ''])[1].split(/[,，]/).map(s => s.replace(/["'\s]/g, '')).filter(Boolean),
+            threads: (body.match(/["']?(?:threads|openThreads)["']?\s*[:：]\s*\[([^\]]*)\]/) || [, ''])[1].split(/[,，]/).map(s => s.replace(/["'\s]/g, '')).filter(Boolean)
+        };
+    }
+    const imp = Math.max(0, Math.min(5, Number(o.imp || o.importance) || 0));
+    const emo = String(o.emo || o.emotion || '').trim().slice(0, 12);
+    const mood = String(o.mood || o.heart || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const arr = v => (Array.isArray(v) ? v : String(v || '').split(/[,，、]/))
+        .map(s => String(s || '').trim()).filter(Boolean).slice(0, 12);
+    const topics = arr(o.topics);
+    const kw = arr(o.keywords || o.kw);
+    const threads = arr(o.threads || o.openThreads).map(s => s.slice(0, 120)).slice(0, 4);
+    /* 时间线：谁·何时·发生了什么；约定：答应过、还没兑现的事。模型不写就空着 */
+    const objList = v => (Array.isArray(v) ? v : []).map(x => {
+        if (typeof x === 'string') return { text: x.slice(0, 120) };
+        if (!x || typeof x !== 'object') return null;
+        return x;
+    }).filter(Boolean).slice(0, 6);
+    const timeline = objList(o.timeline || o.events).map(x => ({
+        when: String(x.when || x.time || x.at || '').trim().slice(0, 24),
+        who: String(x.who || x.by || '').trim().slice(0, 12),
+        what: String(x.what || x.text || x.event || '').trim().slice(0, 100)
+    })).filter(x => x.what).slice(0, 4);
+    const promises = objList(o.promises || o.deals).map(x => ({
+        text: String(x.text || x.what || '').trim().slice(0, 80),
+        who: String(x.who || '').trim().slice(0, 12),
+        due: String(x.due || x.when || x.time || '').trim().slice(0, 24)
+    })).filter(x => x.text).slice(0, 3);
+    if (!imp && !emo && !topics.length && !kw.length && !threads.length && !timeline.length && !promises.length && !mood) return null;
+    return { imp: imp, emo: emo, topics: topics, kw: kw, threads: threads, timeline: timeline, promises: promises, mood: mood };
+}
+
+async function jdSaveTags() {
+    const chat = jdChatNow();
+    const journal = jdJournalNow();
+    if (!chat || !journal || !window.MemoryCore || !window.MemoryCore.setJournalMeta) return;
+    const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+    window.MemoryCore.setJournalMeta(chat, journal.id, {
+        emo: val('jd-emo'),
+        topics: val('jd-topics'),
+        kw: val('jd-kw')
+    });
+    try { await saveData(); } catch (e) { }
+    jdTagEdit = false;
+    jdRenderTags(journal);
+    if (typeof showToast === 'function') showToast('标记已保存');
+}
+
+    /* ============ 分层总结：把几篇小总结压成一篇「阶段回顾」 ============
+       不改外观：入口在记忆维护面板的「回顾」页签，合成结果仍是普通总结对象，
+       多了 level / childIds / period 三个字段，小总结上多一个 parentId。 */
+    function bigPeriodLabel(kind) {
+        const map = { month: '本月', quarter: '本季度', year: '今年', days30: '最近 30 天', all: '全部' };
+        return map[kind] || '这段时期';
+    }
+
+    async function generateBigJournal(chat, childIds, opt) {
+        const o = opt || {};
+        if (!chat) return { ok: false, err: '没找到角色' };
+        const core = window.MemoryCore;
+        const ids = (childIds || []).filter(Boolean);
+        if (ids.length < 2) return { ok: false, err: '至少选两篇才能合成大总结' };
+        const kids = (chat.memoryJournals || [])
+            .filter(j => j && ids.indexOf(j.id) >= 0)
+            .sort((a, b) => ((a.range && a.range.start) || 0) - ((b.range && b.range.start) || 0));
+        if (kids.length < 2) return { ok: false, err: '选中的总结太少' };
+
+        const name = chat.realName || chat.name || 'TA';
+        const combined = kids.map(j => `【${j.title || '无题'}】\n${j.content || ''}`).join('\n\n---\n\n');
+        let prompt = `你在整理「我」和「${name}」的长期记忆档案。下面是一段时期里分开写的 ${kids.length} 篇总结，请把它们压成一篇「阶段回顾」。\n\n`;
+        prompt += `【要求】\n`;
+        prompt += `1. 按时间顺序讲这段时期发生了什么，关系怎么变化的；不要逐篇复述，也不要重复同一件事。\n`;
+        prompt += `2. 保留关键约定、称呼、纪念日、重要的人和没做完的事。\n`;
+        prompt += `3. 分 3~6 段，每段 2~4 句，总长 300~600 字；第三人称，冷静克制。\n`;
+        prompt += `4. 不升华、不评价、不抒情，只写发生了什么和变化。\n\n`;
+        prompt += `输出用 XML 标签包裹：\n<title>概括这段时期的标题，例如「2025 年春·从陌生到习惯彼此」</title>\n<content>正文</content>\n`;
+        prompt += `<meta>{"imp":3,"emo":"平静","mood":"翻完这些天，心里踏实了点。","topics":["旅行"],"keywords":["机场","行李"],"threads":["说好一起看海，还没成行"],"timeline":[{"when":"5月1日","who":"一起","what":"第一次去看海"}],"promises":[{"text":"说好一起看海","who":"TA答应我","due":"这个夏天"}]}</meta>\n`;
+        prompt += `（timeline 是这段里明确发生的事，谁·何时·什么，0-4 条；promises 是明确答应过、还没兑现的约定，写清谁答应谁、说好的时间，0-2 条；mood 是角色此刻心里的感受，一两句第一人称，会拿去更新「此刻的心情」；没有就写空数组。）\n\n`;
+        prompt += `待整理的总结如下：\n\n${combined}`;
+
+        try {
+            const apiConfig = resolveAuxiliaryApiConfig('journal');
+            let { url, key, model } = apiConfig;
+            if (!url || !key || !model) throw new Error('API设置不完整。');
+            if (url.endsWith('/')) url = url.slice(0, -1);
+            const { requestBody, endpoint, headers } = buildChatApiRequest(apiConfig, [{ role: 'user', content: prompt }], { temperature: 0.6 });
+            if (typeof showToast === 'function') showToast('正在合成阶段回顾…');
+            const raw = await fetchAiResponse(apiConfig, requestBody, headers, endpoint);
+            const tm = raw.match(/<title>([\s\S]*?)<\/title>/i);
+            const cm = raw.match(/<content>([\s\S]*?)<\/content>/i);
+            const meta = jdParseMetaBlock(raw);
+            const threads = (meta && Array.isArray(meta.threads)) ? meta.threads : [];
+            const range = {
+                start: Math.min.apply(null, kids.map(j => (j.range && j.range.start) || 0)),
+                end: Math.max.apply(null, kids.map(j => (j.range && j.range.end) || 0))
+            };
+            const metaCore = meta ? { imp: meta.imp, emo: meta.emo, topics: meta.topics, kw: meta.kw } : null;
+            const kid = core.makeBigJournal(chat, {
+                title: tm ? tm[1].trim() : '阶段回顾',
+                content: cm ? cm[1].trim() : '',
+                childIds: kids.map(j => j.id),
+                level: 1,
+                kind: o.kind || 'custom',
+                period: { kind: o.kind || 'custom', label: bigPeriodLabel(o.kind), from: range.start, to: range.end },
+                start: range.start,
+                end: range.end,
+                meta: metaCore,
+                chatId: currentChatId,
+                chatType: currentChatType
+            });
+            if (meta && core.ingestMeta) core.ingestMeta(chat, meta, kid.id);
+            if (window.MemoryCore && typeof jrMemorySync === 'function') jrMemorySync(chat);
+            await saveData();
+            return { ok: true, journal: kid, count: kids.length };
+        } catch (e) {
+            if (typeof showApiError === 'function') showApiError(e);
+            return { ok: false, err: String((e && e.message) || e) };
+        }
+    }
+    window.generateBigJournal = generateBigJournal;
 
 function setupMemoryJournalScreen() {
     const generateNewJournalBtn = document.getElementById('generate-new-journal-btn');
@@ -120,6 +312,7 @@ function setupMemoryJournalScreen() {
                 isFavorited: true,
                 manual: true
             });
+            if (window.MemoryCore) jrMemorySync(chat);
             await saveData();
 
             manualJournalModal.classList.remove('visible');
@@ -177,6 +370,7 @@ function setupMemoryJournalScreen() {
                 if (!chat) return;
 
                 chat.memoryJournals = (chat.memoryJournals || []).filter(j => !selectedJournalIds.has(j.id));
+                if (window.MemoryCore) jrMemorySync(chat);
                 await saveData();
                 toggleMultiSelectMode(false);
                 renderJournalList();
@@ -270,7 +464,9 @@ function setupMemoryJournalScreen() {
 
         summaryPrompt += `你的输出必须使用XML标签包裹，包含以下两个部分：\n`;
         summaryPrompt += `<title>一个概括性的标题，例如“1月上旬·关于旅行的筹备与出发”</title>\n`;
-        summaryPrompt += `<content>合并后的正文内容</content>\n\n`;
+        summaryPrompt += `<content>合并后的正文内容</content>\n`;
+    summaryPrompt += `<meta>{"imp":3,"emo":"平静","mood":"把这些天理了一遍，有点想她。","topics":["旅行"],"keywords":["机场","行李"],"threads":["她说过想去看海，还没去"],"timeline":[{"when":"5月1日","who":"一起","what":"讨论去旅行"}],"promises":[{"text":"说好一起去看海","who":"TA答应我","due":"这个夏天"}]}</meta>\n`;
+        summaryPrompt += `（timeline 是明确发生的事，谁·何时·什么，0-4 条；promises 是明确答应过、还没兑现的约定，写清谁答应谁、说好的时间，0-2 条；mood 是角色此刻心里的感受，一两句第一人称，会拿去更新「此刻的心情」；没有就写空数组。）\n\n`;
 
         summaryPrompt += `请严格按照上述XML标签格式输出，不要输出任何其他多余的文字。\n\n`;
         summaryPrompt += `待合并的日记内容如下：\n\n${combinedContent}`;
@@ -323,6 +519,8 @@ function setupMemoryJournalScreen() {
 
             const parsedTitle = titleMatch ? titleMatch[1].trim() : "合并总结";
             const parsedContent = contentMatch ? contentMatch[1].trim() : "内容为空。";
+            const parsedMeta = jdParseMetaBlock(rawContent);
+            const parsedThreads = (parsedMeta && Array.isArray(parsedMeta.threads)) ? parsedMeta.threads : [];
 
             const newJournal = {
                 id: `journal_${Date.now()}`,
@@ -336,15 +534,27 @@ function setupMemoryJournalScreen() {
                 chatType: currentChatType,
                 isFavorited: false
             };
+            if (parsedMeta) {
+                const mj = Object.assign({}, parsedMeta);
+                delete mj.threads; delete mj.timeline; delete mj.promises; delete mj.mood;
+                Object.assign(newJournal, mj);
+            }
 
             if (!chat.memoryJournals) {
                 chat.memoryJournals = [];
             }
             chat.memoryJournals.push(newJournal);
+            if (parsedMeta && window.MemoryCore && window.MemoryCore.ingestMeta) window.MemoryCore.ingestMeta(chat, parsedMeta, newJournal.id);
+            if (window.MemoryCore && typeof window.MemoryCore.noteSummaryMood === 'function') window.MemoryCore.noteSummaryMood(chat, parsedMeta ? parsedMeta.mood : '');
+            if (window.MemoryCore) jrMemorySync(chat);
             await saveData();
 
             renderJournalList();
             showToast('总结合并完成！');
+
+            if (window.MemoryPanel && typeof window.MemoryPanel.maybeAutoReview === 'function') {
+                try { window.MemoryPanel.maybeAutoReview(chat); } catch (e) { }
+            }
 
         } catch (error) {
             const card = document.getElementById('journal-generating-card');
@@ -356,11 +566,10 @@ function setupMemoryJournalScreen() {
         }
     }
 
+
     bindWorldBookBtn.addEventListener('click', () => {
         const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
         if (!chat) return;
-
-        // 仅私聊支持新风格设置
         if (currentChatType === 'private') {
             // 智能迁移
             const migrationMsg = migrateJournalSettings(chat);
@@ -620,6 +829,7 @@ function setupMemoryJournalScreen() {
         if (target.closest('.delete-journal-btn')) {
             if (confirm('确定要删除这篇总结吗？')) {
                 chat.memoryJournals = chat.memoryJournals.filter(j => j.id !== journalId);
+                if (window.MemoryCore) jrMemorySync(chat);
                 await saveData();
                 renderJournalList();
                 showToast('总结已删除');
@@ -652,10 +862,12 @@ function setupMemoryJournalScreen() {
         editDetailBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.13,5.12L18.88,8.87M3,17.25V21H6.75L17.81,9.94L14.06,6.19L3,17.25Z" /></svg>`;
 
         titleEl.textContent = journal.title;
-        document.getElementById('journal-detail-meta').textContent = journal.manual
+        document.getElementById('journal-detail-meta').textContent = (journal.manual || !journal.range)
             ? `创建于 ${formattedDate}`
             : `创建于 ${formattedDate} | 消息范围: ${journal.range.start}-${journal.range.end}`;
         document.getElementById('journal-detail-content').textContent = journal.content;
+        jdTagEdit = false;
+        jdRenderTags(journal);
 
         switchScreen('memory-journal-detail-screen');
     });
@@ -699,6 +911,30 @@ function setupMemoryJournalScreen() {
         window.addEventListener('pointerup', up);
         window.addEventListener('pointercancel', cancelPress);
     });
+
+    /* 总结标记：星星点了就存；情绪/主题/关键词走小表单 */
+    const jdTagsEl = document.getElementById('journal-detail-tags');
+    if (jdTagsEl) {
+        jdTagsEl.addEventListener('click', async (ev) => {
+            const star = ev.target.closest('[data-jd-star]');
+            if (star) {
+                const chat = jdChatNow(), journal = jdJournalNow();
+                if (!chat || !journal || !window.MemoryCore) return;
+                const n = parseInt(star.dataset.jdStar, 10) || 0;
+                const cur = window.MemoryCore.journalMetaOf(journal).imp;
+                window.MemoryCore.setJournalMeta(chat, journal.id, { imp: n === cur ? 0 : n });  // 再点同一颗＝清掉
+                try { await saveData(); } catch (e) { }
+                jdRenderTags(journal);
+                return;
+            }
+            const act = ev.target.closest('[data-jd]');
+            if (!act) return;
+            const op = act.dataset.jd;
+            if (op === 'edit') { jdTagEdit = true; jdRenderTags(jdJournalNow()); }
+            else if (op === 'cancel') { jdTagEdit = false; jdRenderTags(jdJournalNow()); }
+            else if (op === 'save') { await jdSaveTags(); }
+        });
+    }
 
     editDetailBtn.addEventListener('click', async () => {
         if (!currentJournalDetailId) return;
@@ -763,6 +999,123 @@ function shadeColor(hex, pct) {
 }
 const JOURNAL_WAX_ICON = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.2-4.6-9.5-9C.8 8.6 2.7 5 6.2 5c2.1 0 3.4 1.1 4.3 2.4l1.5 2 1.5-2C14.4 6.1 15.7 5 17.8 5c3.5 0 5.4 3.6 3.7 7-2.3 4.4-9.5 9-9.5 9z"/></svg>';
 
+/* ---------- 总结检索（步骤二）：关键词 + 时间 + 收藏，命中「当时的原话」也认 ---------- */
+function jrHasQuery() {
+    return !!(String(jrQuery || '').trim() || (jrRange && jrRange !== 'all'));
+}
+
+function jrMatchJournals(chat, journals) {
+    const list = Array.isArray(journals) ? journals : [];
+    const kw = String(jrQuery || '').trim();
+    const range = jrRange || 'all';
+    const now = Date.now();
+    const days = /^\d+$/.test(range) ? parseInt(range, 10) : 0;
+
+    let pool = list.slice();
+    if (days > 0) pool = pool.filter(j => Number(j.createdAt || 0) >= now - days * 86400000);
+    if (range === 'fav') pool = pool.filter(j => j.isFavorited);
+
+    const hits = new Map();          // jid → 原话摘要
+    if (!kw) return { list: pool, hits, total: list.length };
+
+    // 先按碎片（真实原话）命中，再叠加标题/正文命中
+    const fragHit = new Map();
+    try {
+        if (window.MemoryCore && chat) {
+            (window.MemoryCore.search(chat, kw) || []).forEach(h => {
+                if (h && h.frag && h.frag.jid) fragHit.set(h.frag.jid, h.snippet || '');
+            });
+        }
+    } catch (e) { /* 检索失败不影响列表 */ }
+
+    const terms = kw.split(/[\s,，、]+/).filter(Boolean);
+    const out = pool.filter(j => {
+        const t = String(j.title || '');
+        const c = String(j.content || '');
+        const own = terms.some(x => t.indexOf(x) >= 0 || c.indexOf(x) >= 0);
+        const hasFrag = fragHit.has(j.id);
+        if (hasFrag) hits.set(j.id, fragHit.get(j.id));
+        return own || hasFrag;
+    });
+    return { list: out, hits, total: list.length, fragCount: fragHit.size };
+}
+
+function jrShowSearch(show) {
+    const bar = document.getElementById('jr-search');
+    if (!bar) return;
+    bar.style.display = show ? '' : 'none';
+    if (!show) {
+        jrQuery = '';
+        jrRange = 'all';
+        const input = document.getElementById('jr-search-input');
+        if (input) input.value = '';
+        const clear = document.getElementById('jr-search-clear');
+        if (clear) clear.classList.remove('show');
+        bar.querySelectorAll('.jr-chip').forEach(b => b.classList.toggle('is-on', b.dataset.jrRange === 'all'));
+        const meta = document.getElementById('jr-search-meta');
+        if (meta) meta.textContent = '';
+    }
+}
+
+function jrUpdateMeta(res) {
+    const meta = document.getElementById('jr-search-meta');
+    if (!meta) return;
+    if (!jrHasQuery()) { meta.textContent = ''; return; }
+    const n = res.list.length;
+    const f = res.fragCount || 0;
+    meta.innerHTML = n
+        ? ('命中 <b>' + n + '</b> 篇' + (f ? ' · 其中 <b>' + f + '</b> 篇翻到了当时的原话' : ''))
+        : '没有匹配的总结，换个词试试';
+}
+
+function jrBindSearch() {
+    const bar = document.getElementById('jr-search');
+    const input = document.getElementById('jr-search-input');
+    if (!bar || !input || bar.dataset.bound === '1') return;
+    bar.dataset.bound = '1';
+    let timer = null;
+    const fire = () => { if (typeof renderJournalList === 'function') renderJournalList(); };
+    input.addEventListener('input', () => {
+        jrQuery = input.value || '';
+        const clear = document.getElementById('jr-search-clear');
+        if (clear) clear.classList.toggle('show', !!jrQuery);
+        clearTimeout(timer);
+        timer = setTimeout(fire, 180);
+    });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    const clearBtn = document.getElementById('jr-search-clear');
+    if (clearBtn) clearBtn.addEventListener('click', () => {
+        input.value = '';
+        jrQuery = '';
+        clearBtn.classList.remove('show');
+        fire();
+        input.focus();
+    });
+    bar.querySelectorAll('.jr-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+            jrRange = btn.dataset.jrRange || 'all';
+            bar.querySelectorAll('.jr-chip').forEach(b => b.classList.toggle('is-on', b === btn));
+            fire();
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', jrBindSearch);
+if (document.readyState !== 'loading') jrBindSearch();
+
+/* 总结有变动 → 同步碎片；开了向量记忆的角色，顺手把新增内容在后台补算向量（不阻塞界面） */
+function jrMemorySync(chat) {
+    if (!chat || !window.MemoryCore) return;
+    try { window.MemoryCore.syncChat(chat); } catch (e) { }
+    try {
+        if (window.MemoryCore.getMode(chat) === 'traditional') return;
+        if (typeof window.MemoryCore.embCfg !== 'function' || !window.MemoryCore.embCfg()) return;
+        window.MemoryCore.vectorizeChat(chat)
+            .then(() => { if (typeof saveData === 'function') saveData(); })
+            .catch(() => { });
+    } catch (e) { }
+}
+
 function renderJournalList() {
     const container = document.getElementById('journal-list-container');
     const placeholder = document.getElementById('no-journals-placeholder');
@@ -772,6 +1125,22 @@ function renderJournalList() {
     if (odLastChatId !== currentChatId) {
         odLastChatId = currentChatId;
         odCurrentMonth = null;
+    }
+
+    // 换角色/换群：搜索条件跟着清空，别把上一个角色的搜索带过来
+    const _chatKey = String(currentChatId) + '|' + String(currentChatType);
+    if (jrSearchChatId !== _chatKey) {
+        jrSearchChatId = _chatKey;
+        jrQuery = '';
+        jrRange = 'all';
+        const _si = document.getElementById('jr-search-input');
+        if (_si) _si.value = '';
+        const _sc = document.getElementById('jr-search-clear');
+        if (_sc) _sc.classList.remove('show');
+        const _sb = document.getElementById('jr-search');
+        if (_sb) _sb.querySelectorAll('.jr-chip').forEach(b => b.classList.toggle('is-on', b.dataset.jrRange === 'all'));
+        const _sm = document.getElementById('jr-search-meta');
+        if (_sm) _sm.textContent = '';
     }
 
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
@@ -798,7 +1167,11 @@ function renderJournalList() {
         if (placeholder) {
             placeholder.innerHTML = '<p>还没有总结哦~</p>';
         }
-        renderJournalCards(container, journals, placeholder, false);
+        jrShowSearch(true);
+        const resG = jrMatchJournals(chat, journals);
+        jrUpdateMeta(resG);
+        if (placeholder && jrHasQuery() && !resG.list.length) placeholder.innerHTML = '<p>没找到相关总结</p>';
+        renderJournalCards(container, resG.list, placeholder, resG.hits);
         return;
     }
 
@@ -807,6 +1180,7 @@ function renderJournalList() {
     // ② 从聊天功能栏「日记」进来 → 这个角色的 Our Diaries 书架 + 右上角笔（写日记/设置）
     // ③ 从日记 App 进来 → Our Diaries 书架（浅蓝灰底，右上角按钮整组隐藏）
     if (odDiaryView && !odFromDiaryApp) {
+        jrShowSearch(false);
         const screenElD = document.getElementById('memory-journal-screen');
         if (screenElD) screenElD.classList.toggle('od-mode', true);
         const actionGroupD = document.querySelector('#memory-journal-screen .action-btn-group');
@@ -850,11 +1224,16 @@ function renderJournalList() {
         if (placeholder) {
             placeholder.innerHTML = '<p>还没有总结哦~</p>';
         }
-        renderJournalCards(container, journals, placeholder);
+        jrShowSearch(true);
+        const resP = jrMatchJournals(chat, journals);
+        jrUpdateMeta(resP);
+        if (placeholder && jrHasQuery() && !resP.list.length) placeholder.innerHTML = '<p>没找到相关总结</p>';
+        renderJournalCards(container, resP.list, placeholder, resP.hits);
         return;
     }
 
     // Our Diaries 书架（日记 App 入口）：隐藏顶栏标题，换浅蓝灰底；右上角按钮整组隐藏
+    jrShowSearch(false);
     const screenEl = document.getElementById('memory-journal-screen');
     if (screenEl) screenEl.classList.toggle('od-mode', true);
     const actionGroup = document.querySelector('#memory-journal-screen .action-btn-group');
@@ -976,7 +1355,7 @@ function renderDiaryBookshelf(container, chat, journals) {
 }
 
 /* 平铺卡片列表（群聊「智能总结」/ 多选模式共用） */
-function renderJournalCards(container, journals, placeholder) {
+function renderJournalCards(container, journals, placeholder, hits) {
     let isShowingLoading = false;
     // 恢复生成状态卡片
     if (typeof isGenerating !== 'undefined' && isGenerating && generatingChatId === currentChatId) {
@@ -991,14 +1370,19 @@ function renderJournalCards(container, journals, placeholder) {
         isShowingLoading = true;
     }
 
-    if ((!journals || journals.length === 0) && !isShowingLoading) {
+    // 只渲染「聊天区间总结」；线下「此时此刻」写进来的条目没有 range，留给记忆 App 的全域搜索看
+    const list = [...(journals || [])].filter(j => j && j.range);
+
+    if ((!list.length) && !isShowingLoading) {
         if (placeholder) placeholder.style.display = 'block';
         return;
     }
     if (placeholder) placeholder.style.display = 'none';
 
-    const sortedJournals = [...journals].sort((a, b) => a.createdAt - b.createdAt);
-    sortedJournals.forEach(j => container.appendChild(buildJournalCard(j)));
+    const sortedJournals = list.sort((a, b) => a.createdAt - b.createdAt);
+    sortedJournals.forEach(j => container.appendChild(buildJournalCard(j, {
+        hit: (hits && hits.get) ? hits.get(j.id) : ''
+    })));
 }
 
 function renderDiaryMonthView(container, journals) {
@@ -1832,7 +2216,7 @@ function buildJournalCard(journal, opts = {}) {
         </div>
         <div class="journal-card-footer" style="justify-content: space-between; height: auto; opacity: 1; margin-top: 10px;">
             <span class="journal-card-date">${formattedDate}</span>
-            <span class="journal-card-range">范围: ${journal.range.start}-${journal.range.end}</span>
+            <span class="journal-card-range">范围: ${(journal.range && journal.range.start != null) ? (journal.range.start + '-' + journal.range.end) : '—'}</span>
         </div>
     `;
 
@@ -1848,6 +2232,15 @@ function buildJournalCard(journal, opts = {}) {
     card.insertAdjacentHTML('beforeend',
         '<div class="journal-paper-tex"></div>'
         + '<div class="journal-wax">' + JOURNAL_WAX_ICON + '</div>');
+
+    // 搜索命中「当时的原话」：在卡片里贴一小段原文（只加不改，样式沿用纸卡墨色）
+    if (opts && opts.hit) {
+        card.classList.add('jr-hit');
+        const note = document.createElement('div');
+        note.className = 'jr-hit-note';
+        note.innerHTML = '<b>原话</b>' + String(opts.hit).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        card.appendChild(note);
+    }
     return card;
 }
 
@@ -2016,6 +2409,9 @@ async function generateJournal(start, end, includeFavorited = false) {
 你的输出必须使用XML标签包裹，包含以下两个部分：
 <title>格式为“日期范围·核心事件”，例如“1月20日-1月22日·关于旅行计划的讨论”</title>
 <content>总结正文</content>
+<meta>{"imp":3,"emo":"平静","mood":"把这些天记下来，心里有点暖。","topics":["旅行"],"keywords":["机场","行李"],"threads":["她说过想去看海，还没去"],"timeline":[{"when":"5月1日","who":"一起","what":"讨论去旅行"}],"promises":[{"text":"说好一起去看海","who":"TA答应我","due":"这个夏天"}]}</meta>
+
+关于 <meta>：imp 是这段记忆的重要度（1 最低 ~ 5 最高，日常闲聊给 1-2，重要约定/秘密/转折给 4-5）；emo 是两个字的当时情绪；topics 2-3 个大致主题；keywords 3-6 个以后可能被提起的具体词（人名、地点、物品、约定）。threads 是这段里出现、但还没答案的事（0-2 条：没兑现的约定、没说完的话、想问没问出口的），没有就写空数组。timeline 是这段里明确发生的事（0-4 条，写清 时间/谁/做了什么）；promises 是明确答应过、还没兑现的约定（0-2 条，写清 内容/谁答应谁/说好什么时候）；没有就写空数组。mood 是 TA 此刻心里的感受（一两句第一人称，用来更新「此刻的心情」）；拿不准就省略这一整行。
 
 请严格按照上述XML标签格式输出，不要输出任何其他多余的文字。
 
@@ -2067,7 +2463,7 @@ async function generateJournal(start, end, includeFavorited = false) {
                     }
                 }
 
-                summaryPrompt += `请基于以上所有背景信息，总结以下聊天记录。你的输出必须使用XML标签包裹，包含 <title>年月日·一个简洁的标题</title> 和 <content>完整的日记正文</content> 两个部分，请严格按照XML标签格式输出，不要输出任何其他多余的文字。聊天记录如下：\n\n---\n${(() => {
+                summaryPrompt += `请基于以上所有背景信息，总结以下聊天记录。你的输出必须使用XML标签包裹，包含 <title>年月日·一个简洁的标题</title>、<content>完整的日记正文</content> 和 <meta>{"imp":3,"emo":"平静","topics":["旅行"],"keywords":["机场","行李"],"threads":["她说过想去看海，还没去"],"timeline":[{"when":"5月1日","who":"一起","what":"讨论去旅行"}],"promises":[{"text":"说好一起去看海","who":"TA答应我","due":"这个夏天"}]}</meta> 三个部分，请严格按照XML标签格式输出，不要输出任何其他多余的文字。\n关于 <meta>：imp 是这段记忆的重要度（1 最低 ~ 5 最高，日常闲聊给 1-2，重要约定/秘密/转折给 4-5）；emo 是两个字的当时情绪；topics 2-3 个大致主题；keywords 3-6 个以后可能被提起的具体词（人名、地点、物品、约定）。threads 是这段里出现、但还没答案的事（0-2 条：没兑现的约定、没说完的话、想问没问出口的），没有就写空数组。timeline 是这段里明确发生的事（0-4 条，写清 时间/谁/做了什么）；promises 是明确答应过、还没兑现的约定（0-2 条，写清 内容/谁答应谁/说好什么时候）；没有就写空数组。拿不准就省略这一整行。聊天记录如下：\n\n---\n${(() => {
                 let lastTime = 0;
                 return messagesToSummarize.map(m => {
                     let prefix = '';
@@ -2110,6 +2506,8 @@ async function generateJournal(start, end, includeFavorited = false) {
 
         const parsedTitle = titleMatch ? titleMatch[1].trim() : "无标题日记";
         const parsedContent = contentMatch ? contentMatch[1].trim() : "内容为空。";
+        const parsedMeta = jdParseMetaBlock(rawContent);
+        const parsedThreads = (parsedMeta && Array.isArray(parsedMeta.threads)) ? parsedMeta.threads : [];
 
         const newJournal = {
             id: `journal_${Date.now()}`,
@@ -2123,12 +2521,36 @@ async function generateJournal(start, end, includeFavorited = false) {
             chatType: currentChatType,
             isFavorited: false 
         };
+        if (parsedMeta) { const mj = Object.assign({}, parsedMeta); delete mj.threads; delete mj.timeline; delete mj.promises; delete mj.mood; Object.assign(newJournal, mj); }
 
         if (!chat.memoryJournals) {
             chat.memoryJournals = [];
         }
         chat.memoryJournals.push(newJournal);
+        if (parsedMeta && window.MemoryCore && window.MemoryCore.ingestMeta) window.MemoryCore.ingestMeta(chat, parsedMeta, newJournal.id);
+        if (currentChatType !== 'group' && window.MemoryCore && typeof window.MemoryCore.noteSummaryMood === 'function') window.MemoryCore.noteSummaryMood(chat, parsedMeta ? parsedMeta.mood : '');
+        if (window.MemoryCore) jrMemorySync(chat);
         await saveData();
+
+        // 开了「生成总结后自动提炼」：后台抽一次长期事实（失败静默，不影响总结）
+        if (window.MemoryPanel && chat.memoryMeta && chat.memoryMeta.autoDistill) {
+            try { window.MemoryPanel.distillFacts(chat, [newJournal], { silent: true }); } catch (e) { }
+        }
+
+        // 开了「累积够记忆后自动更新长期理解」：攒够 N 篇才重建一次（失败静默）
+        if (window.MemoryPanel && typeof window.MemoryPanel.maybeAutoSelf === 'function') {
+            try { window.MemoryPanel.maybeAutoSelf(chat); } catch (e) { }
+        }
+
+        // 开了「自动做梦」：攒够 N 篇在后台整理一次（失败静默）
+        if (window.MemoryPanel && typeof window.MemoryPanel.maybeDream === 'function') {
+            try { window.MemoryPanel.maybeDream(chat); } catch (e) { }
+        }
+
+        // 开了「每周/每月自动回顾」：这段时间攒够篇数就合成一篇阶段回顾（失败静默）
+        if (window.MemoryPanel && typeof window.MemoryPanel.maybeAutoReview === 'function') {
+            try { window.MemoryPanel.maybeAutoReview(chat); } catch (e) { }
+        }
 
         // 小厨房：AI 写日记赚买菜券（每天限 1 张，设置里可关）
         if (currentChatType === 'private' && window.MieKitchen) {
@@ -2408,3 +2830,37 @@ function startAutoJournalScheduler() {
     setInterval(runAutoJournalCheck, 30 * 60 * 1000);       // 之后每 30 分钟检查
 }
 window.OdAutoJournal = { start: startAutoJournalScheduler, check: runAutoJournalCheck };
+
+
+/* ================= 自动总结（按条数 / 按天 / 每 12 小时） =================
+   只对当前打开的角色生效（generateJournal 认 currentChatId）。
+   待总结 = 还没被任何一篇总结覆盖的新消息；到点了就复用「生成总结」整条流程，外观不动。 */
+let autoSumBusy = false;
+async function runAutoSummaryCheck() {
+    try {
+        if (autoSumBusy) return false;
+        if (typeof isGenerating !== 'undefined' && isGenerating) return false;
+        if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return false;
+        if (typeof db === 'undefined' || !db || !Array.isArray(db.characters)) return false;
+        const chat = db.characters.find(c => c.id === currentChatId);
+        if (!chat) return false;
+        const mc = window.MemoryCore;
+        if (!mc || typeof mc.autoSumDue !== 'function') return false;
+        let cfg = null;
+        try { cfg = (typeof resolveAuxiliaryApiConfig === 'function') ? resolveAuxiliaryApiConfig('journal') : null; } catch (e) { cfg = null; }
+        if (!cfg || !cfg.url || !cfg.key || !cfg.model) return false;
+        const due = mc.autoSumDue(chat);
+        if (!due.due || due.pending < 2) return false;
+        autoSumBusy = true;
+        try {
+            if (typeof showToast === 'function') showToast('自动总结：正在整理 ' + due.pending + ' 条新消息…');
+            await generateJournal(due.start, due.end, false);
+            mc.setAutoSumCfg(chat, { lastAt: Date.now() });
+            try { if (typeof saveData === 'function') await saveData(); } catch (e) { }
+            return true;
+        } finally { autoSumBusy = false; }
+    } catch (e) { autoSumBusy = false; return false; }
+}
+window.AutoSummary = { check: runAutoSummaryCheck };
+setTimeout(runAutoSummaryCheck, 15000);
+setInterval(runAutoSummaryCheck, 3 * 60 * 1000);

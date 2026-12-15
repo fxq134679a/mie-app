@@ -865,8 +865,10 @@
 /* —— 顶部文字 Tab（选中＝黑字＋下黑条） —— */
 .sm4-tabs {
     display: flex;
-    gap: 26px;
-    padding: 6px 2px 0;
+    align-items: flex-end;
+    justify-content: space-between;   /* 表情包靠左、颜文字靠右 */
+    gap: 12px;
+    padding: 6px 4px 0;
     border-bottom: 1px solid rgba(0, 0, 0, 0.05);
 }
 
@@ -903,6 +905,55 @@
 }
 
 .sm4-tab.on::after { transform: scaleX(1); }
+
+/* —— 顶栏正中的黑胶囊切换（表情包 / 颜文字） —— */
+#sticker-manager-screen .app-header .sm4-seg {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: #f2f2f5;
+    z-index: 2;
+}
+
+.sm4-seg-b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 13px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    font-family: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #8a8a90;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+/* 顶栏右边两个按钮收紧一点，给中间的切换控件留出呼吸感 */
+#sticker-manager-screen .app-header .placeholder .sm-head-btn {
+    padding: 5px 10px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+}
+
+.sm4-seg-b.on {
+    background: #111;
+    color: #fff;
+    box-shadow: 0 6px 14px -10px rgba(0, 0, 0, 0.85);
+}
+
+@media (max-width: 360px) {
+    .sm4-seg-b { padding: 5px 11px; font-size: calc(12px * var(--app-font-scale, 1)); }
+}
 
 /* —— 分组：文字 + 下划线，无按钮壳 —— */
 .sm4-chips {
@@ -962,9 +1013,10 @@
 /* —— 表情网格：每格等宽等高，图统一铺满方块 —— */
 .sm4-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));  /* minmax(0,1fr)：列宽只按容器分，不被长名字撑开 */
     gap: 16px 10px;
     padding: 12px 0 6px;
+    width: 100%;
 }
 
 .sm4-cell {
@@ -977,6 +1029,8 @@
     background: none;
     cursor: pointer;
     position: relative;
+    min-width: 0;
+    width: 100%;
 }
 
 .sm4-pic {
@@ -1002,7 +1056,9 @@
 }
 
 .sm4-nm {
-    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+    text-align: center;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -1604,4 +1660,47 @@
     .sm4-act i, .sm4-act svg { width: 13px; height: 13px; }
     .sm4-gn { font-size: calc(12.5px * var(--app-font-scale, 1)); }
     .sm4-ico { padding: 4px 6px; }
+}
+
+/* =========================================================
+   页面不许左右滑 + 分组行自己滚 + 坏图占位
+   ========================================================= */
+#sticker-manager-screen,
+#sticker-manager-body {
+    overflow-x: hidden;
+    max-width: 100%;
+}
+
+.sm4-chips {
+    display: flex;
+    flex-wrap: nowrap;        /* 分类永远只占一行，多了就横向滑 */
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0 18px;
+}
+
+.sm4-chips::-webkit-scrollbar { display: none; }
+
+.sm4-chip { flex: 0 0 auto; }
+
+/* 顶栏标题去掉后，让返回键和右侧按钮各就各位 */
+#sticker-manager-screen .app-header .title:empty { display: none; }
+
+/* 图片加载失败：不留 alt 大字，只留一个淡淡的占位 */
+.sm4-pic img { font-size: 0; }
+.sm4-pic.sm4-noimg::after {
+    content: '图片失效';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    color: #b6b6bc;
 }

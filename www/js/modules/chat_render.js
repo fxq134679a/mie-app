@@ -252,6 +252,47 @@ function loadMoreMessages() {
     renderMessages(true, false);
 }
 
+// === 思维链面板：判断当前会话是否显示（角色 thinkingPanelMode 覆盖全局 showThinkingPanel，默认开） ===
+function isThinkingPanelVisible(chat) {
+    const globalOn = !(db.cotSettings && db.cotSettings.showThinkingPanel === false);
+    const mode = (chat && chat.thinkingPanelMode) || 'follow';
+    if (mode === 'on') return true;
+    if (mode === 'off') return false;
+    return globalOn;
+}
+
+// === 思维链面板：把一条思考消息渲染成 AI 气泡上方的「思维链」下拉条（默认收起，点开看内容） ===
+function createThinkingPanelElement(message) {
+    let text = String(message.reasoning || message.content || '');
+    text = text.replace(/<think>[\s\S]*?<\/think>/gi, (m) => m.replace(/<\/?think>/gi, ''))
+               .replace(/^<thinking>/i, '').replace(/<\/thinking>$/i, '')
+               .replace(/<thinking>/i, '').replace(/<\/thinking>/i, '')
+               .trim();
+    if (!text) return null;
+
+    const wrapper = document.createElement('div');
+    wrapper.dataset.id = message.id;
+    wrapper.className = 'message-wrapper cot-panel-row';
+    if (message.isContextDisabled) wrapper.classList.add('context-disabled');
+
+    const panel = document.createElement('details');
+    panel.className = 'cot-think-panel';
+    panel.innerHTML = `<summary><span class="cot-think-label">思维链</span><span class="cot-think-caret">▸</span></summary>`;
+    const body = document.createElement('div');
+    body.className = 'cot-think-body';
+    body.textContent = text;
+    panel.appendChild(body);
+
+    // 展开时小箭头转向
+    panel.addEventListener('toggle', () => {
+        const caret = panel.querySelector('.cot-think-caret');
+        if (caret) caret.textContent = panel.open ? '▾' : '▸';
+    });
+
+    wrapper.appendChild(panel);
+    return wrapper;
+}
+
 function createMessageBubbleElement(message, isContinuous = false) {
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
     // 这里需要把 isThinking 从 message 里解构出来
@@ -275,8 +316,13 @@ function createMessageBubbleElement(message, isContinuous = false) {
         }
     }
 
-    // 拦截：如果是状态更新或思考过程，且没开调试模式，直接不渲染
-    if ((isStatusUpdate || isThinking) && !isDebugMode) return null;
+    // 思考消息：思维链面板开着 → 渲染成可展开的「思维链」条；关着 → 不渲染（调试模式仍走下方原逻辑）
+    if (isThinking && !isDebugMode) {
+        if (!isThinkingPanelVisible(chat)) return null;
+        return createThinkingPanelElement(message);
+    }
+    // 拦截：如果是状态更新，且没开调试模式，直接不渲染
+    if (isStatusUpdate && !isDebugMode) return null;
 
     // ... 后续代码不变 ...
 
@@ -679,14 +725,61 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     if (avatarClass.includes('avatar-invisible')) {
         wrapper.classList.add('avatar-invisible-layout');
     }
-    /* 拉黑关系成立后自己发出的消息都算拒收：我拉黑 TA，或 TA 拉黑我（只对私聊生效） */
+    /* 拒收状态只在我「被 TA 拉黑」时成立：我发出去的消息送不到
+       （我拉黑 TA 时我自己照常能发，不带拒收标记；TA 那边的话由 chat_ai 落 rejected） */
     if (currentChatType === 'private' && chat && message.role === 'user'
-        && (chat.blockedByMe || chat.blockedByChar)
-        && (Number(message.timestamp) || 0) >= (Number(chat.blockedAt || chat.blockedByCharAt) || 0)) {
+        && chat.blockedByChar
+        && (Number(message.timestamp) || 0) >= (Number(chat.blockedByCharAt) || 0)) {
         message.rejected = true;
     }
     const bubbleRow = document.createElement('div');
     bubbleRow.className = 'message-bubble-row';
+    /* 我发出的线下邀请函：整封卡片居中显示，等 TA 回复；TA 答应后出现「欣然赴约」 */
+    if (message.tmInvite) {
+        const inv = message.tmInvite;
+        wrapper.className = 'message-wrapper tm-letter-row';
+        const card = document.createElement('div');
+        card.className = 'tm-letter';
+        const who = (chat.realName || chat.name || 'TA');
+        card.innerHTML = `<div class="tm-letter-paper">
+            <div class="tm-letter-brand">Invitation</div>
+            <div class="tm-letter-sub">· 永恒之约 ·</div>
+            <div class="tm-letter-invite">诚邀您赴约</div>
+            <div class="tm-letter-with">与 ${DOMPurify.sanitize(who, { ALLOWED_TAGS: [] })} 的邂逅</div>
+        </div>`;
+        if (inv.outline) {
+            const o = document.createElement('div');
+            o.className = 'tm-letter-meta';
+            o.textContent = '大纲 · ' + inv.outline;
+            card.appendChild(o);
+        }
+        if (inv.opening) {
+            const p = document.createElement('div');
+            p.className = 'tm-letter-meta';
+            p.textContent = '开场白 · ' + inv.opening;
+            card.appendChild(p);
+        }
+        const foot = document.createElement('div');
+        foot.className = 'tm-letter-foot';
+        if (inv.accepted) {
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.className = 'tm-letter-go';
+            go.textContent = '✦ 欣然赴约 ✦ →';
+            go.addEventListener('click', ev => {
+                ev.stopPropagation();
+                if (window.MieTmoment && window.MieTmoment.acceptInviteCard) window.MieTmoment.acceptInviteCard(message.id);
+            });
+            foot.appendChild(go);
+        } else if (inv.declined) {
+            foot.textContent = '这次没能赴约';
+        } else {
+            foot.textContent = '等待回复中...';
+        }
+        card.appendChild(foot);
+        wrapper.appendChild(card);
+        return wrapper;
+    }
     let bubbleElement;
     const urlRegex = /^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/[a-z]+;base64,)/i;
     
@@ -1319,12 +1412,20 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             bubbleElement.appendChild(chip);
             userText = touchMatch[4].trim();
         }
+        /* 炼金术：纯文本正则（显示前）。文本清理只影响显示，历史里还是原文 */
+        if (userText && window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+            try { userText = window.Alchemy.applyText(userText, 'display', isSent ? 'user' : 'ai', chat); }
+            catch (e) { /* 忽略单条 */ }
+        }
         /* 韩语学习模式下，对 AI 回复也拆词；有星尘区间时按区间分段 */
         if (userText) {
             const contentEl = document.createElement('span');
             contentEl.className = 'bubble-content';
             contentEl.innerHTML = renderBubbleText(userText, chat.stardustEnabled === false ? null : message.dust);
             bubbleElement.appendChild(contentEl);
+            if (window.MieEmoText) {
+                try { window.MieEmoText.apply(contentEl, chat); } catch (e) { /* 忽略 */ }
+            }
         }
         if (!chat.useCustomBubbleCss) {
             bubbleElement.style.backgroundColor = bubbleTheme.bg;
@@ -1333,10 +1434,27 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     } else if (message && Array.isArray(message.parts) && message.parts[0].type === 'html') {
         bubbleElement = document.createElement('div');
         bubbleElement.className = `message-bubble ${isSent ? 'sent' : 'received'} html-bubble`;
-        const htmlContent = message.parts[0].text;
+        let htmlContent = message.parts[0].text;
+        /* 炼金术：命中规则就把 <标记> 块换成模板渲染出来的卡片（关掉开关立刻回到原样，不动历史） */
+        let alchemyHit = null;
+        if (window.Alchemy && typeof window.Alchemy.renderBlock === 'function') {
+            try { alchemyHit = window.Alchemy.renderBlock(htmlContent, chat, isSent ? 'user' : 'ai'); }
+            catch (e) { console.warn('[炼金术] 渲染失败', e); }
+        }
+        if (alchemyHit && alchemyHit.html) htmlContent = alchemyHit.html;
         if (htmlContent.includes('<!DOCTYPE html>') || htmlContent.includes('<html')) {
             const processedHtml = processTemplate(htmlContent, chat);
-            bubbleElement.innerHTML = `<iframe srcdoc="${processedHtml.replace(/"/g, '"')}" style="width: 100%; min-width: 250px; height: 350px; border: none; background: white; border-radius: 10px;"></iframe>`;
+            if (alchemyHit) {
+                /* 模板正文里全是引号，走 srcdoc 属性会被截断：改成直接写属性，高度由模板脚本报回来再撑开 */
+                const frame = document.createElement('iframe');
+                frame.style.cssText = `width: 100%; min-width: 250px; height: ${alchemyHit.height || 420}px; border: none; background: white; border-radius: 10px;`;
+                frame.setAttribute('data-alchemy-id', alchemyHit.id);
+                frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms');
+                frame.srcdoc = processedHtml;
+                bubbleElement.appendChild(frame);
+            } else {
+                bubbleElement.innerHTML = `<iframe srcdoc="${processedHtml.replace(/"/g, '"')}" style="width: 100%; min-width: 250px; height: 350px; border: none; background: white; border-radius: 10px;"></iframe>`;
+            }
         } else {
             const processedHtml = processTemplate(htmlContent, chat);
             bubbleElement.innerHTML = DOMPurify.sanitize(processedHtml, { ADD_TAGS: ['style'], ADD_ATTR: ['style'] });
@@ -1350,6 +1468,12 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             displayedContent = plainTextMatch[1].trim();
         }
         displayedContent = displayedContent.replace(/\[发送时间:.*?\]/g, '').trim();
+
+        /* 炼金术：纯文本正则（显示前）——清理类规则只影响显示，历史里还是原文 */
+        if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+            try { displayedContent = window.Alchemy.applyText(displayedContent, 'display', isSent ? 'user' : 'ai', chat); }
+            catch (e) { /* 忽略单条 */ }
+        }
 
         const statusCfg = (typeof getStatusConfig === 'function') ? getStatusConfig(chat) : (chat.statusPanel || {});
         // 随机状态可能来自不同预设，优先用这条消息自己记录的正则隐藏状态码
@@ -1387,6 +1511,10 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
 
         /* 韩语学习模式下，历史消息/纯文本消息同样拆词（不依赖双语解析） */
         bubbleElement.innerHTML = `<span class="bubble-content">${renderBubbleText(displayedContent, chat.stardustEnabled === false ? null : message.dust)}</span>`;
+
+        if (window.MieEmoText) {
+            try { window.MieEmoText.apply(bubbleElement.querySelector('.bubble-content'), chat); } catch (e) { /* 忽略 */ }
+        }
 
         if (tmMarker) {
             try {
@@ -1568,11 +1696,21 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             wrapper.appendChild(buildStickerRow(message, chat));
         }
     }
-    /* 被拉黑后发出的消息：气泡下方一行灰色小字，与糯叽叽一致 */
+    /* 拒收：气泡旁边一个红 !，下面一行灰字（对齐糯叽叽）
+       - 我发的：TA 拉黑了我 → 挂在气泡左侧
+       - TA 发的：我拉黑了 TA → 挂在气泡右侧 */
     if (message && message.rejected) {
+        const isMine = message.role === 'user';
+        const bang = document.createElement('span');
+        bang.className = 'msg-rejected-bang ' + (isMine ? 'on-sent' : 'on-received');
+        bang.textContent = '!';
+        if (bubbleRow) bubbleRow.appendChild(bang);
         const rejectTip = document.createElement('div');
         rejectTip.className = 'msg-rejected-tip';
-        rejectTip.textContent = '消息已发出，但被对方拒收了';
+        const whoName = (chat && (chat.remarkName || chat.name)) || 'TA';
+        rejectTip.textContent = isMine
+            ? '消息已发出，但被对方拒收了'
+            : `你已把 ${whoName} 拉黑，这条消息被拒收`;
         wrapper.appendChild(rejectTip);
     }
     return wrapper;
@@ -1884,7 +2022,11 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     momentsRegexSource
                 ].join('|'));
             }
-            if (!invisibleRegex.test(message.content)) {
+            // 状态栏卡片 / 思考过程这类「聊天里看不见」的消息：不算未读，也不弹顶栏通知。
+            // （顶栏通知只放角色真正说出口的话，别把状态栏内容糊上去）
+            const hiddenNotice = !!(message && (message.isStatusUpdate === true || message.isThinking === true));
+
+            if (!hiddenNotice && !invisibleRegex.test(message.content)) {
                 senderChat.unreadCount = (senderChat.unreadCount || 0) + 1;
                 saveData();
                 renderChatList();
@@ -1949,16 +2091,38 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 else if (message.parts && message.parts.some(p => p.type === 'html')) previewText = '[互动]';
             }
             
+            // ── 通知正文清洗：状态栏卡片 / 系统标记 / 思考过程都不能进顶栏通知 ──
+            // 状态栏卡片是角色自己配的格式（JSON、竖线分隔、HTML 都有），消息正文里还留着原文，
+            // 直接用就会把「心情：…｜地点：…」这类内容糊到通知栏上。
+            let notifyText = String(previewText || '');
+            if (senderChat && senderChat.statusPanel && senderChat.statusPanel.enabled &&
+                typeof holdStatusBlocks === 'function') {
+                try {
+                    const held = holdStatusBlocks(senderChat, notifyText);
+                    if (held.blocks.length) notifyText = held.text;
+                } catch (e) { /* 正则写坏了就按原样继续，不能影响收消息 */ }
+            }
+            notifyText = notifyText
+                .replace(/\[system:[^\]]*\]/g, ' ')
+                .replace(/\[system-display:[^\]]*\]/g, ' ')
+                .replace(/<thinking>[\s\S]*?<\/thinking>/gi, ' ')
+                .replace(/<\/?think[^>]*>/gi, ' ')
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
             // 通知静音中的会话：只累计未读，不弹这个角色的顶栏通知
             // 时间感知间隔条（距离上次聊天…）：纯视觉展示，不弹顶栏通知
-            if (!(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId)) &&
+            // 状态栏 / 思考过程、剥完不剩字的：也不弹，顶栏只显示角色真正说的话
+            if (!hiddenNotice && notifyText &&
+                !(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId)) &&
                 !/^\[system-display:距离上次聊天/.test(previewText || '')) {
                 showToast({
                     avatar: senderAvatar,
                     name: senderName,
                     chatId: targetChatId,
                     chatType: targetChatType,
-                    message: previewText.substring(0, 50)
+                    message: notifyText.substring(0, 50)
                 });
             }
         }

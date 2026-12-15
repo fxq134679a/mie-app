@@ -1749,7 +1749,7 @@
 
 #pet-tool-overlay .ptl-list {
     flex: none;
-    max-height: 240px;
+    max-height: 336px;
     overflow-y: auto;
     margin-bottom: 12px;
     border-radius: 14px;
@@ -2084,4 +2084,154 @@
 
 #pet-screen .pet-dot.is-cur.is-tapped .pd-core {
     box-shadow: 0 0 0 2px #fff, 0 0 0 5px rgba(23, 23, 27, 0.55), 0 2px 8px rgba(0, 0, 0, 0.24);
+}
+
+/* ── 摸的手感：局部凹陷 / 鼓起 / 捏红 / 鞭痕 ── */
+#pet-screen .pet-fx {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+}
+
+#pet-screen .pet-trail {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* 摸过留下的印子：照「触摸」功能那层淡褐指痕，走一路留一路，自己淡掉 */
+#pet-screen .pet-trace-wrap {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    filter: blur(6px);
+}
+
+#pet-screen .pet-trace {
+    position: absolute;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 46%, rgba(176, 110, 90, 0.26) 0%, rgba(180, 116, 96, 0.17) 55%, rgba(182, 120, 100, 0.06) 80%, rgba(182, 120, 100, 0) 100%);
+    animation: petTraceFade 3.8s linear forwards;
+    will-change: opacity;
+}
+
+@keyframes petTraceFade {
+    0% { opacity: var(--ta, 1); }
+    55% { opacity: calc(var(--ta, 1) * 0.86); }
+    100% { opacity: 0; }
+}
+
+/* 手指按上去：照片被顶起来的一块鼓包（只有放大，没有边、没有影子） */
+#pet-screen .pet-dent {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    will-change: transform, opacity;
+    transition: opacity 0.18s ease-out;
+}
+
+/* 圆内重画的照片：整体放大，边缘用径向遮罩化开，不留圆边 */
+#pet-screen .pet-dent .dent-copy {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    filter: blur(0.2px) saturate(1.02);
+    -webkit-mask-image: radial-gradient(circle, #000 0%, #000 36%, rgba(0, 0, 0, 0.78) 56%, rgba(0, 0, 0, 0.3) 76%, rgba(0, 0, 0, 0) 93%);
+    mask-image: radial-gradient(circle, #000 0%, #000 36%, rgba(0, 0, 0, 0.78) 56%, rgba(0, 0, 0, 0.3) 76%, rgba(0, 0, 0, 0) 93%);
+}
+
+/* 只有一点点明暗，让它像被顶起来而不是贴了块膜 */
+#pet-screen .pet-dent::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 58%),
+        radial-gradient(circle at 50% 80%, rgba(116, 84, 68, 0.16) 0%, rgba(116, 84, 68, 0) 62%);
+    -webkit-mask-image: radial-gradient(circle, #000 0%, #000 36%, rgba(0, 0, 0, 0.78) 56%, rgba(0, 0, 0, 0.3) 76%, rgba(0, 0, 0, 0) 93%);
+    mask-image: radial-gradient(circle, #000 0%, #000 36%, rgba(0, 0, 0, 0.78) 56%, rgba(0, 0, 0, 0.3) 76%, rgba(0, 0, 0, 0) 93%);
+}
+#pet-screen .pet-blush {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(236, 92, 118, 0.44), rgba(236, 92, 118, 0.20) 54%, rgba(236, 92, 118, 0) 72%);
+    filter: blur(6px);
+    opacity: 0;
+    transform: translate(var(--bx, 0px), var(--by, 0px)) translate(-50%, -50%) scale(1);
+    animation: petBlushIn 2.8s ease-out forwards;
+}
+
+@keyframes petBlushIn {
+    0% { opacity: 0; transform: translate(var(--bx, 0px), var(--by, 0px)) translate(-50%, -50%) scale(0.6); }
+    16% { opacity: 1; transform: translate(var(--bx, 0px), var(--by, 0px)) translate(-50%, -50%) scale(1); }
+    62% { opacity: 0.72; transform: translate(var(--bx, 0px), var(--by, 0px)) translate(-50%, -50%) scale(1.04); }
+    100% { opacity: 0; transform: translate(var(--bx, 0px), var(--by, 0px)) translate(-50%, -50%) scale(1.12); }
+}
+
+/* 开始 / 结束：胶囊文字按钮，不再显示秒数 */
+#pet-screen #pet-timer-btn {
+    position: static;
+    width: auto;
+    min-width: 62px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 20px;
+    font-family: inherit;
+}
+
+#pet-screen #pet-timer-btn .ptb-ico { display: none; }
+
+#pet-screen #pet-timer-btn .ptb-time {
+    display: block;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    font-variant-numeric: normal;
+    line-height: 1;
+    color: #2c2c31;
+}
+
+#pet-screen #pet-timer-btn.is-on {
+    background: #17171b;
+    border-color: rgba(23, 23, 27, 0.9);
+}
+
+#pet-screen #pet-timer-btn.is-on .ptb-time { color: #fff; }
+
+/* 内置道具线条图标：留白显示，不裁切 */
+#pet-screen .ptr-item img.ptl-ico,
+#pet-tool-overlay .ptl-thumb img.ptl-ico,
+#pet-screen .pet-tool img.ptl-ico,
+#pet-tool-overlay .ptl-preview img.ptl-ico {
+    object-fit: contain;
+    padding: 3px;
+    box-sizing: border-box;
+    background: transparent;
+}
+
+/* 触感层：和聊天页「触摸」功能同一个触摸面（TouchSurface），照片在下面透出来 */
+#pet-screen .pet-touch-canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    display: block;
+    touch-action: none;
+    --warm: #e9a58f;
+    filter: contrast(1.35) saturate(1.25);
 }

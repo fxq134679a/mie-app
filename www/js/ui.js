@@ -3659,6 +3659,16 @@ const switchScreen = (targetId) => {
     if (targetId === 'mailbox-screen' && window.Mailbox) {
         try { window.Mailbox.render(); } catch (e) { /* 渲染失败不影响切屏 */ }
     }
+
+    // 预设 App：每次进来按当前数据重绘（场景、预设卡、启用态）
+    if (targetId === 'preset-app-screen' && window.PresetApp) {
+        try { window.PresetApp.render(); } catch (e) { /* 渲染失败不影响切屏 */ }
+    }
+
+    // 炼金术：进来按当前规则重绘列表
+    if (targetId === 'alchemy-screen' && window.Alchemy) {
+        try { window.Alchemy.render(); } catch (e) { /* 渲染失败不影响切屏 */ }
+    }
     
     // 关闭所有覆盖层和侧边栏
     const overlays = document.querySelectorAll('.modal-overlay, .action-sheet-overlay, .settings-sidebar');
@@ -4604,6 +4614,10 @@ function setupHomeScreen() {
         'app-douyin': `<div class="grid-item-1x1" data-id="app-douyin"><a href="#" class="app-icon" data-target="douyin-screen"><img src="${getIcon('douyin-screen')}" alt="抖音" class="icon-img"><span class="app-name">抖音</span></a></div>`,
         'app-api': `<div class="grid-item-1x1" data-id="app-api"><a href="#" class="app-icon" data-target="instagram-screen"><img src="${getIcon('instagram-screen')}" alt="instagram" class="icon-img"><span class="app-name">instagram</span></a></div>`,
                 'app-worldbook': `<div class="grid-item-1x1" data-id="app-worldbook"><a href="#" class="app-icon" data-target="world-book-screen"><img src="${getIcon('world-book-screen')}" alt="World Book" class="icon-img"><span class="app-name">${defaultIcons['world-book-screen'].name}</span></a></div>`,
+        /* 预设 App：提示词预设独立页（从聊天设置里抽出来） */
+        'app-preset': `<div class="grid-item-1x1" data-id="app-preset"><a href="#" class="app-icon" data-target="preset-app-screen"><img src="${getIcon('preset-app-screen')}" alt="预设" class="icon-img"><span class="app-name">预设</span></a></div>`,
+        /* 炼金术 App：正则 / HTML 模板（把 AI 输出的标记块渲染成卡片） */
+        'app-alchemy': `<div class="grid-item-1x1" data-id="app-alchemy"><a href="#" class="app-icon" data-target="alchemy-screen"><img src="${getIcon('alchemy-screen')}" alt="炼金术" class="icon-img"><span class="app-name">炼金术</span></a></div>`,
         'app-customize': `<div class="grid-item-1x1" data-id="app-customize"><a href="#" class="app-icon" data-target="customize-screen"><img src="${getIcon('customize-screen')}" alt="Customize" class="icon-img"><span class="app-name">${defaultIcons['customize-screen'].name}</span></a></div>`,
         'app-tutorial': `<div class="grid-item-1x1" data-id="app-tutorial"><a href="#" class="app-icon" data-target="mailbox-screen"><img src="${getIcon('mailbox-screen')}" alt="信箱" class="icon-img"><span class="app-name">${defaultIcons['mailbox-screen'].name}</span></a></div>`,
         'app-console': `<div class="grid-item-1x1" data-id="app-console"><a href="#" class="app-icon" data-target="console-screen"><img src="${getIcon('console-screen')}" alt="Console" class="icon-img"><span class="app-name">${defaultIcons['console-screen'].name}</span></a></div>`,
@@ -4698,6 +4712,39 @@ function setupHomeScreen() {
         if (!placed) {
             if (!db.homeLayoutPages[0]) db.homeLayoutPages[0] = [];
             db.homeLayoutPages[0].push('app-engawa');
+        }
+        saveData();
+    }
+
+    // 预设 App：插到「世界书」右边（同为提示词类），只执行一次，之后存于 homeLayoutPages
+    if (allItems['app-preset'] && !db.homeLayoutPages.flat().includes('app-preset')) {
+        let placed = false;
+        for (let p = 0; p < db.homeLayoutPages.length && !placed; p++) {
+            const idx = db.homeLayoutPages[p].indexOf('app-worldbook');
+            if (idx >= 0) {
+                db.homeLayoutPages[p].splice(idx + 1, 0, 'app-preset');
+                placed = true;
+            }
+        }
+        if (!placed) {
+            if (!db.homeLayoutPages[0]) db.homeLayoutPages[0] = [];
+            db.homeLayoutPages[0].push('app-preset');
+        }
+        saveData();
+    }
+
+    if (allItems['app-alchemy'] && !db.homeLayoutPages.flat().includes('app-alchemy')) {
+        let placed = false;
+        for (let p = 0; p < db.homeLayoutPages.length && !placed; p++) {
+            const idx = db.homeLayoutPages[p].indexOf('app-preset');
+            if (idx >= 0) {
+                db.homeLayoutPages[p].splice(idx + 1, 0, 'app-alchemy');
+                placed = true;
+            }
+        }
+        if (!placed) {
+            if (!db.homeLayoutPages[0]) db.homeLayoutPages[0] = [];
+            db.homeLayoutPages[0].push('app-alchemy');
         }
         saveData();
     }

@@ -93,9 +93,16 @@ function wbNormalizeEntry(e) {
         selectiveLogic: wbToNum(e.selectiveLogic, 0),
         constant: !!e.constant,
         entryType: e.entryType === 'jailbreak' ? 'jailbreak' : 'normal',
-        priority: (e.priority === 'high' || e.priority === 'low') ? e.priority : 'medium',
+        wbType: (function (t) {
+            const ok = ['normal', 'html', 'jailbreak', 'world', 'relation', 'storyline', 'location', 'imagegen'];
+            if (ok.indexOf(t) >= 0) return t;
+            return (e.entryType === 'jailbreak') ? 'jailbreak' : 'normal';
+        })(e.wbType),
+        priority: (e.priority === 'high' || e.priority === 'low' || e.priority === 'fixed') ? e.priority : 'medium',
         disable: e.disable === true || e.enabled === false,
         chatScope: e.chatScope === 'private' || e.chatScope === 'group' ? e.chatScope : 'all',
+        /* 通道：线上＝微信/群聊，线下＝「此时此刻」那个面对面的界面 */
+        channel: (e.channel === 'online' || e.channel === 'offline') ? e.channel : 'all',
         scanDepth: (e.scanDepth == null || e.scanDepth === '') ? null : Math.max(1, wbToNum(e.scanDepth, 1)),
         caseSensitive: !!e.caseSensitive,
         matchWholeWords: e.matchWholeWords !== false,
@@ -113,20 +120,85 @@ function wbNormalizeEntry(e) {
         delay: Math.max(0, wbToNum(e.delay, 0)),
         excludeRecursion: !!e.excludeRecursion,
         preventRecursion: !!e.preventRecursion,
-        delayUntilRecursion: !!e.delayUntilRecursion
+        delayUntilRecursion: !!e.delayUntilRecursion,
+        // 仅限角色 / 群：空数组＝不限制；有值＝只给这些角色/群用（格式 'char:角色id' / 'group:群id'）
+        onlyOwners: Array.isArray(e.onlyOwners) ? e.onlyOwners.map(String).filter(Boolean) : []
     };
+}
+
+/** 这个聊天对象是谁：'char:角色id' 或 'group:群id'；认不出来返回 '' */
+function wbOwnerKeyOf(owner) {
+    if (!owner || typeof db === 'undefined') return '';
+    const chars = Array.isArray(db.characters) ? db.characters : [];
+    const groups = Array.isArray(db.groups) ? db.groups : [];
+    // 优先看是不是库里同一个对象（聊天里传进来的通常就是角色/群本体）
+    if (groups.indexOf(owner) >= 0) return 'group:' + owner.id;
+    if (chars.indexOf(owner) >= 0) return 'char:' + owner.id;
+    const oid = owner.id;
+    if (oid === undefined || oid === null || oid === '') return '';
+    const inChars = chars.some(c => c && c.id === oid);
+    const inGroups = groups.some(g => g && g.id === oid);
+    if (inGroups && !inChars) return 'group:' + oid;
+    if (inChars) return 'char:' + oid;
+    if (owner.isGroup === true) return 'group:' + oid;
+    return inGroups ? 'group:' + oid : '';
+}
+
+/** 条目是否允许给这个聊天对象用（没设仅限＝谁都行；认不出对象也不拦） */
+function wbEntryAllowedForOwner(entry, ownerKey) {
+    if (!entry) return false;
+    const only = Array.isArray(entry.onlyOwners) ? entry.onlyOwners.filter(Boolean) : [];
+    if (!only.length) return true;
+    if (!ownerKey) return true;
+    return only.indexOf(ownerKey) >= 0;
+}
+
+// 条目所在的某一层文件夹被整本关掉时，条目也不该再被读
+function wbAncestorDisabled(item) {
+    if (!item || typeof db === 'undefined' || !Array.isArray(db.worldBooks)) return false;
+    let pid = item.parentId;
+    let guard = 0;
+    while (pid && guard++ < 30) {
+        const folder = db.worldBooks.find(w => w && w.id === pid);
+        if (!folder) break;
+        if (folder.enabled === false || folder.disable === true) return true;
+        pid = folder.parentId;
+    }
+    return false;
+}
+
+// 条目往上找，最近一层设了「适用模式」的世界书说了算（书级覆盖条目级）
+function wbFolderChannelFor(item) {
+    if (!item || typeof db === 'undefined' || !Array.isArray(db.worldBooks)) return '';
+    let pid = item.parentId;
+    let guard = 0;
+    while (pid && guard++ < 30) {
+        const folder = db.worldBooks.find(w => w && w.id === pid);
+        if (!folder) break;
+        if (folder.channel === 'online' || folder.channel === 'offline') return folder.channel;
+        pid = folder.parentId;
+    }
+    return '';
 }
 
 // 收集某个角色/群组绑定的条目（含全局文件夹条目，绑定 ID 已在 worldBookIds 里）
 function wbCollectEntries(owner) {
     const ids = owner && Array.isArray(owner.worldBookIds) ? owner.worldBookIds : [];
     if (!ids.length || typeof db === 'undefined' || !Array.isArray(db.worldBooks)) return [];
+    const ownerKey = wbOwnerKeyOf(owner);
     return ids
         .map(id => db.worldBooks.find(wb => wb && wb.id === id))
         .filter(Boolean)
         .filter(wb => wb.disable !== true && wb.enabled !== false)
-        .map(wbNormalizeEntry)
-        .filter(Boolean);
+        .filter(wb => !wbAncestorDisabled(wb))
+        .map(wb => {
+            const entry = wbNormalizeEntry(wb);
+            if (!entry) return null;
+            const bookChannel = wbFolderChannelFor(wb);
+            if (bookChannel) entry.channel = bookChannel;
+            return entry;
+        })
+        .filter(e => e && wbEntryAllowedForOwner(e, ownerKey));
 }
 
 // 消息 → 扫描文本
@@ -189,6 +261,7 @@ function wbResolveGroups(matched, rng) {
 function wbRenderBlock(entries, key, blockLimit, maxEntryChars) {
     if (!entries.length) return '';
     const prefixes = {
+        fixed: '> **[ABSOLUTE]** 以下条目为绝对规则，优先级高于一切，任何情况下都不得违背：',
         jailbreak: '',
         high: '> **[MUST FOLLOW]** 以下条目为必须遵守的高优先级设定：',
         medium: '> **[CONTEXT]** 以下为相关背景、世界观与指引：',
@@ -220,13 +293,14 @@ function wbRenderBlock(entries, key, blockLimit, maxEntryChars) {
  * 世界书主流程（对应酒馆 processWorldBook）
  * @param {Array} rawEntries 原始条目
  * @param {Array} messages 扫描用消息（对象 {content, parts} 或纯文本）
- * @param {Object} opts {scanDepth, chatType('private'|'group'|'all'), messageCount, timedState, maxRecursionSteps, maxEntryChars, blockCharLimits, rng}
+ * @param {Object} opts {scanDepth, chatType('private'|'group'|'all'), channel('online'|'offline'|''), messageCount, timedState, maxRecursionSteps, maxEntryChars, blockCharLimits, rng}
  * @returns {jailbreak, high, medium, low, depthEntries, matchedCount, timed}
  */
 function wbProcessWorldBooks(rawEntries, messages, opts) {
     const o = Object.assign({
         scanDepth: 5,
         chatType: 'all',
+        channel: '',
         messageCount: 0,
         timedState: null,
         maxRecursionSteps: 0,
@@ -234,8 +308,9 @@ function wbProcessWorldBooks(rawEntries, messages, opts) {
         blockCharLimits: null,
         rng: Math.random
     }, opts || {});
-    const limits = Object.assign({ jailbreak: 0, high: 0, medium: 0, low: 0 }, o.blockCharLimits || {});
-    const empty = { jailbreak: '', high: '', medium: '', low: '', depthEntries: [], matchedCount: 0, timed: [] };
+    const limits = Object.assign({ fixed: 0, jailbreak: 0, high: 0, medium: 0, low: 0 }, o.blockCharLimits || {});
+    if (!limits.fixed) limits.fixed = limits.jailbreak;   // 没单独给「最高」留额度就沿用破限的
+    const empty = { fixed: '', jailbreak: '', high: '', medium: '', low: '', depthEntries: [], matchedCount: 0, timed: [] };
     const entries = (rawEntries || []).map(wbNormalizeEntry).filter(Boolean);
     if (entries.length === 0) return empty;
 
@@ -260,6 +335,7 @@ function wbProcessWorldBooks(rawEntries, messages, opts) {
         entriesIn.forEach(entry => {
             if (entry.disable) return;
             if (o.chatType !== 'all' && entry.chatScope !== 'all' && entry.chatScope !== o.chatType) return;
+            if (o.channel && entry.channel !== 'all' && entry.channel !== o.channel) return;
             if (isRecursion && entry.excludeRecursion) return;
             if (!isRecursion && entry.delayUntilRecursion) return;
             if (!isRecursion && entry.delay > 0 && ts < entry.delay) return;
@@ -300,12 +376,14 @@ function wbProcessWorldBooks(rawEntries, messages, opts) {
 
     // 分块：破限 / 高 / 中 / 低，聊天深度条目单独走
     const rank = { high: 3, medium: 2, low: 1 };
-    const buckets = { jailbreak: [], high: [], medium: [], low: [] };
+    const buckets = { fixed: [], jailbreak: [], high: [], medium: [], low: [] };
     const depthEntries = [];
     matched.forEach((e, seq) => {
         if (e.position === 4) {
             depthEntries.push({ depth: e.depth, role: e.role, content: e.content, order: e.order, seq: seq });
-        } else if (e.entryType === 'jailbreak') {
+        } else if (e.priority === 'fixed') {
+            buckets.fixed.push({ entry: e, seq: seq });
+        } else if (e.entryType === 'jailbreak' || e.wbType === 'jailbreak') {
             buckets.jailbreak.push({ entry: e, seq: seq });
         } else if (rank[e.priority] === 3) {
             buckets.high.push({ entry: e, seq: seq });
@@ -322,8 +400,11 @@ function wbProcessWorldBooks(rawEntries, messages, opts) {
 
     const blockText = key => wbRenderBlock(buckets[key].map(x => x.entry), key, limits[key], o.maxEntryChars);
 
+    /* 「最高」优先级的条目单独成块，拼在最前面：prompt 那边照旧只读 jailbreak 一个字段 */
+    const fixedText = blockText('fixed');
     return {
-        jailbreak: blockText('jailbreak'),
+        fixed: fixedText,
+        jailbreak: fixedText + (fixedText ? '\n' : '') + blockText('jailbreak'),
         high: blockText('high'),
         medium: blockText('medium'),
         low: blockText('low'),
@@ -381,6 +462,7 @@ function wbRunForChat(owner, chatType, messages, messageCount, opts) {
     const result = wbProcessWorldBooks(entries, messages || [], {
         scanDepth: 5,
         chatType: (chatType === 'private' || chatType === 'group') ? chatType : 'all',
+        channel: o.channel || 'online',
         messageCount: messageCount || 0,
         timedState: state,
         maxRecursionSteps: wbMaxRecursionForEntries(owner && owner.worldBookIds

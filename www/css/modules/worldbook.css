@@ -949,6 +949,27 @@
     color: #000;
 }
 
+/* 注入位置（系统提示词区 / 插入聊天记录）：不要胶囊外框，只留圆点和文字 */
+#edit-world-book-screen .form-group.radio-group:has(input[name="world-book-position"]) {
+    gap: 22px;
+}
+#edit-world-book-screen .form-group.radio-group label:has(input[name="world-book-position"]),
+#edit-world-book-screen .form-group.radio-group label:has(input[name="world-book-position"]:checked) {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: #000;
+    line-height: 1;
+    box-shadow: none;
+}
+
 /* 该页所有 iOS 勾选框统一黑白（覆盖全局蓝色主题） */
 #edit-world-book-screen .ios-checkbox {
     --checkbox-color: #000;
@@ -1060,14 +1081,12 @@
     margin: 0 8px 0 0;
 }
 
-.wb-edit-global-cb + .checkbox-wrapper .checkbox-bg {
-    background: #fff;
-    border-color: #000;
-}
-
-.wb-edit-global-cb:checked + .checkbox-wrapper .checkbox-bg {
-    background: #000;
-    border-color: #000;
+/* 勾选框统一黑框白勾（跟「全局世界书」那只一致，不用系统蓝） */
+.ios-checkbox:has(> input.wb-edit-global-cb),
+.ios-checkbox:has(> input.wb-edit-enabled-cb) {
+    --checkbox-color: #000;
+    --checkbox-bg: #e5e5ea;
+    --checkbox-border: #000;
 }
 
 /* 编辑世界书弹窗：封面上传 */
@@ -2627,6 +2646,31 @@
     background: rgba(0, 0, 0, .06);
 }
 
+/* 多选移入：勾上的行加粗黑框，右侧出现黑圆白勾 */
+.wb-cat-sheet-row.is-picked {
+    border-color: #000;
+    background-color: rgba(255, 255, 255, .98);
+    box-shadow: inset 0 0 0 1px #000, 0 4px 12px rgba(0, 0, 0, .08);
+}
+.wb-cat-sheet-row.is-picked .wb-cat-sheet-main { font-weight: 700; }
+.wb-cat-sheet-tick {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #000;
+    color: #fff;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    font-weight: 700;
+    line-height: 1;
+    opacity: 0;
+    transform: scale(.7);
+    transition: opacity .12s ease, transform .12s ease;
+}
+.wb-cat-sheet-row.is-picked .wb-cat-sheet-tick { opacity: 1; transform: scale(1); }
+
 .wb-cat-sheet-empty {
     padding: 24px 10px;
     text-align: center;
@@ -2911,4 +2955,715 @@
     .wb-entry-card-overlay {
         transition-duration: .01s;
     }
+}
+
+/* ---------- 条目内容：标题右边的小工具（导入文件 / 展开 / 清空） ---------- */
+.wb-field-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.wb-field-head > label {
+    margin: 0;
+}
+
+/* label 现在包在工具条里，不再是 .form-group 的直接子元素，样式得自己接上 */
+#edit-world-book-screen .form-group .wb-field-head > label {
+    color: #000;
+    font-weight: 600;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    letter-spacing: .3px;
+}
+
+.wb-field-tools {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex: none;
+}
+
+.wb-field-tool {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: rgba(0, 0, 0, .42);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wb-field-tool:active {
+    color: #000;
+}
+
+/* ---------- 内容展开编辑：整屏白底大字 ---------- */
+.wb-expand-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 320;
+    display: none;
+    flex-direction: column;
+    background: #fff;
+}
+
+.wb-expand-overlay.show {
+    display: flex;
+}
+
+.wb-expand-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: max(14px, env(safe-area-inset-top)) 18px 12px;
+    border-bottom: 1px solid rgba(0, 0, 0, .06);
+}
+
+.wb-expand-title {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #000;
+}
+
+.wb-expand-cancel,
+.wb-expand-done {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wb-expand-cancel {
+    color: rgba(0, 0, 0, .45);
+}
+
+.wb-expand-done {
+    color: #000;
+}
+
+.wb-expand-textarea {
+    flex: 1;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 16px 18px calc(24px + env(safe-area-inset-bottom));
+    border: 0;
+    outline: none;
+    resize: none;
+    background: #fff;
+    color: #000;
+    font-family: inherit;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    line-height: 1.75;
+    -webkit-appearance: none;
+}
+
+/* ---------- 书内页签：词条 / 设定 ---------- */
+.wb-book-tabs {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 2px 4px 10px;
+}
+
+.wb-book-tab {
+    position: relative;
+    padding: 0 0 6px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: rgba(0, 0, 0, .38);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wb-book-tab.active {
+    color: #000;
+    font-weight: 700;
+}
+
+.wb-book-tab.active::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: #000;
+}
+
+/* ---------- 书内「设定」页：一行一项 ---------- */
+.wb-setting-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 15px 16px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(0, 0, 0, .07);
+    border-radius: 16px;
+    background: #fff;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wb-setting-row:active {
+    background: rgba(0, 0, 0, .03);
+}
+
+.wb-setting-label {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #000;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-setting-value {
+    flex: none;
+    max-width: 52%;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, .42);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-setting-row.is-danger .wb-setting-label {
+    color: #d64545;
+}
+
+/* 开关：照条目页那只黑白小开关的样子 */
+.wb-setting-switch {
+    flex: none;
+    position: relative;
+    width: 40px;
+    height: 24px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .12);
+    transition: background-color .18s ease;
+}
+
+.wb-setting-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .22);
+    transition: transform .18s ease;
+}
+
+.wb-setting-switch.on {
+    background: #000;
+}
+
+.wb-setting-switch.on::after {
+    transform: translateX(16px);
+}
+
+/* ---------- 长按拖动排序：把手 ---------- */
+.wb-drag-handle {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 30px;
+    align-self: center;
+    margin-right: 2px;
+    color: rgba(0, 0, 0, .28);
+    cursor: grab;
+    touch-action: none;
+}
+
+/* 条目行是网格布局，插了把手就多一列，得把列宽补上，不然文字会被挤到右边 */
+.wb-rows-view .wb-entry-row:has(.wb-drag-handle) {
+    grid-template-columns: auto 1fr auto auto;
+}
+
+.wb-rows-view .wb-entry-row.is-folder-row:has(.wb-drag-handle) {
+    grid-template-columns: auto 1fr auto;
+}
+
+.wb-entry-row.is-dragging {
+    opacity: .96;
+    transform: scale(1.015);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .14);
+    z-index: 5;
+}
+
+.wb-rows-view.is-sorting .wb-entry-row {
+    transition: transform .16s ease;
+}
+
+/* ---------- 第四次：注入明细 / AI 浓缩整理 ---------- */
+.wb-report-card {
+    width: 90%;
+    max-width: 420px;
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: 18px 16px 14px;
+    border-radius: 22px;
+    background: #fff;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .20);
+}
+
+.wb-report-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.wb-report-title {
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #000;
+}
+
+.wb-report-close {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .05);
+    color: rgba(0, 0, 0, .55);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.wb-report-sum {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.wb-report-stat {
+    flex: 1;
+    padding: 10px 6px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, .035);
+    text-align: center;
+}
+
+.wb-report-stat b {
+    display: block;
+    font-size: calc(17px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #000;
+}
+
+.wb-report-stat span {
+    display: block;
+    margin-top: 2px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, .42);
+}
+
+.wb-report-split {
+    margin-bottom: 10px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, .5);
+    text-align: center;
+}
+
+.wb-report-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.wb-report-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 9px 2px;
+    border-bottom: 1px solid rgba(0, 0, 0, .05);
+}
+
+.wb-report-row:last-child {
+    border-bottom: 0;
+}
+
+.wb-report-name {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #000;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-report-kind {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .06);
+    font-size: calc(10px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, .55);
+}
+
+.wb-report-num {
+    flex: none;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, .42);
+    font-variant-numeric: tabular-nums;
+}
+
+.wb-report-note {
+    margin-top: 10px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    line-height: 1.5;
+    color: rgba(0, 0, 0, .4);
+}
+
+/* 浓缩：勾选行 */
+.wb-condense-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 2px;
+    border-bottom: 1px solid rgba(0, 0, 0, .05);
+    cursor: pointer;
+}
+
+.wb-condense-row:last-child {
+    border-bottom: 0;
+}
+
+.ios-checkbox:has(> input.wb-condense-cb) {
+    --checkbox-color: #000;
+    --checkbox-bg: #e5e5ea;
+    --checkbox-border: #000;
+}
+
+.wb-condense-main {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #000;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-condense-num {
+    flex: none;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: rgba(0, 0, 0, .42);
+    font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================
+   书架筛选（全部 / 全局 / 角色）+ 角色分组 + 单选弹窗
+   ========================================================= */
+
+.wb-shelf-filters {
+    display: flex;
+    gap: 8px;
+    padding: 2px 0 10px;
+    box-sizing: border-box;
+}
+
+.wb-shelf-chip {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid rgba(0, 0, 0, .14);
+    background: #fff;
+    color: #777;
+    font-family: inherit;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color .16s ease, color .16s ease;
+}
+
+.wb-shelf-chip.active {
+    border: 1.5px solid #000;
+    color: #000;
+    font-weight: 700;
+}
+
+.wb-char-view {
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 28px;
+    box-sizing: border-box;
+    animation: wbRise .3s ease both;
+}
+
+.wb-shelf-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 14px 0 8px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #000;
+}
+
+.wb-char-view .wb-shelf-group:first-child {
+    margin-top: 2px;
+}
+
+.wb-shelf-group-tag {
+    flex: none;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #777;
+    border: 1px solid rgba(0, 0, 0, .14);
+    border-radius: 5px;
+    padding: 1px 5px;
+    line-height: 1.6;
+}
+
+.wb-char-empty {
+    padding: 70px 20px;
+    text-align: center;
+    color: #999;
+    font-size: calc(13px * var(--app-font-scale, 1));
+}
+
+/* 一列选项的单选弹窗（书级设置用） */
+.wb-choice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0 16px;
+    max-height: 52vh;
+    overflow-y: auto;
+}
+
+.wb-choice-item {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+    font-family: inherit;
+    border: 1px solid rgba(0, 0, 0, .12);
+    background: #fff;
+    color: #333;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    padding: 12px 14px;
+    border-radius: 12px;
+    cursor: pointer;
+}
+
+.wb-choice-item.is-on {
+    border-color: #000;
+    color: #000;
+    font-weight: 700;
+}
+
+.wb-choice-item:active {
+    background: rgba(0, 0, 0, .04);
+}
+/* ===== 世界书任务一：多选整理（全选 / 全部展开收起） ===== */
+
+/* 多选底栏改成两行：上行计数 + 全选/展开，下行 往前移/移动/删除 */
+#world-book-multi-select-bar {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 10px 16px;
+}
+
+.wb-ms-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wb-ms-quick {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wb-ms-mini {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(160, 130, 104, .35);
+    background: rgba(255, 255, 255, .8);
+    color: #6b5544;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wb-ms-mini.is-on {
+    background: #f6e3d3;
+    border-color: #e8899f;
+    color: #8d4f61;
+}
+
+.wb-ms-mini:active {
+    transform: scale(.96);
+}
+
+.wb-ms-acts {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* 全部展开：条目行直接摊开全文，标题与内容顶上对齐 */
+.wb-entry-row.is-expanded {
+    align-items: flex-start;
+}
+
+.wb-entry-row.is-expanded .wb-entry-main {
+    flex: 1;
+}
+
+.wb-entry-preview.wb-entry-preview-full {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.65;
+    color: #6f5d4d;
+}
+/* ===== 世界书任务三：条目级「仅限角色 / 群」 ===== */
+
+.wb-owner-pick-btn {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid #e8d9c7;
+    background: #fffaf3;
+    color: #6b5544;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-owner-pick-btn.has-value {
+    border-color: #e8899f;
+    background: #fff1f4;
+    color: #8d4f61;
+    font-weight: 600;
+}
+
+.wb-owner-pick-hint {
+    margin-top: 4px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #a8917b;
+    line-height: 1.5;
+}
+
+.wb-prompt-card.wb-owner-pick-card {
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.wb-owner-pick-card .wb-owner-pick-hint {
+    text-align: left;
+    margin: 2px 0 8px;
+}
+
+.wb-owner-pick-list {
+    flex: 1;
+    max-height: 46vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+    text-align: left;
+}
+
+.wb-owner-pick-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background: #fffaf3;
+    border: 1px solid rgba(232, 217, 199, .7);
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #4a3b30;
+    cursor: pointer;
+}
+
+.wb-owner-pick-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-owner-pick-tag {
+    flex: none;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    color: #a8917b;
+    background: #fdf3e8;
+    border-radius: 6px;
+    padding: 1px 6px;
+}
+
+.wb-owner-pick-quick {
+    text-align: center;
+    margin-bottom: 6px;
+}
+
+.wb-owner-pick-clear {
+    border: 0;
+    background: none;
+    color: #8d735d;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 4px 8px;
+}
+
+/* 条目行上的「仅限 N」小标签 */
+.wb-entry-cat.wb-entry-only-tag {
+    background: #ffe9ee;
+    color: #a4556b;
 }

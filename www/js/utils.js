@@ -607,34 +607,123 @@ function renderStatusTemplate(template, match) {
 }
 
 /* ── 总结（日记）→ 提示词 ─────────────────────────────
-   以前只有点了收藏的那几篇会进提示词，写进总结里的事经常整篇读不到。
-   现在：收藏的给全文；没收藏的给「标题 + 开头几句」当提要，
-   保证至少知道发生过什么，又不会把上下文撑爆。 */
+   三层结构，按预算装：
+   ① 相关原文：拿这次说的话去检索碎片，命中的「当时原话」优先塞（步骤二新增）
+   ② 收藏：标了重点的给全文
+   ③ 近期提要：剩下预算给最近 N 篇的标题 + 开头几句（兜底，保证知道发生过什么） */
 function buildJournalMemoryBlock(char, opts) {
     const list = (char && Array.isArray(char.memoryJournals)) ? char.memoryJournals : [];
     if (!list.length) return '';
     const o = opts || {};
-    const recentN = o.recentN || 8;       // 未收藏的最多带几篇提要
+    let recentN = o.recentN || 8;       // 未收藏的最多带几篇提要
+    // 此时此刻的「线上记忆注入深度」：0/空＝全部，N＝只带最近 N 篇
+    try {
+        const tmSet = (typeof db !== 'undefined' && db.tmoment && db.tmoment.settings) || null;
+        const depth = tmSet ? parseInt(tmSet.memInjectDepth, 10) : 0;
+        if (Number.isFinite(depth) && depth > 0) recentN = depth;
+        else if (depth === 0 && tmSet && tmSet.memInjectDepth !== undefined) recentN = 999;
+    } catch (e) { }
     const briefChars = o.briefChars || 80; // 每篇提要最多几个字
+    const maxChars = o.maxChars || 2600;   // 整块记忆的字符上限
+
+    // ① 相关原文（检索当前话题）
+    let relevant = [];
+    let recallQuery = '';
+    try {
+        const q = String(o.query || '').trim() ||
+            ((window.MemoryCore && window.MemoryCore.lastUserText) ? window.MemoryCore.lastUserText(char, 120) : '');
+        recallQuery = q;
+        if (q && window.MemoryCore && typeof window.MemoryCore.retrieve === 'function') {
+            // 条数交给 MemoryCore 的「每次带 N 条」决定，这里只在调用方明确指定时才覆盖
+            const ro = { perChars: o.perChars || 220, budget: o.retrieveBudget || 900 };
+            if (o.maxHits) ro.maxHits = o.maxHits;
+            relevant = window.MemoryCore.retrieve(char, q, ro);
+        }
+    } catch (e) { /* 检索失败就退回纯提要，不影响聊天 */ }
+    const relIds = new Set(relevant.map(r => r.jid));
+
+    // ② 收藏全文 + ③ 近期提要
     const fav = [], brief = [];
+    const idSet = new Set(list.filter(Boolean).map(j => j.id));
     list.forEach(j => {
         if (!j) return;
         const title = String(j.title || '无题').trim() || '无题';
         const content = String(j.content || '').trim();
         if (!content && !title) return;
+        /* 子总结的父级大总结也在的话，提要里只留大总结，免得同一段讲两遍 */
+        if (j.parentId && idSet.has(j.parentId)) return;
         if (j.isFavorited) {
             fav.push('标题：' + title + '\n内容：' + content);
-        } else {
+        } else if (!relIds.has(j.id)) {
             const cut = content.length > briefChars ? content.slice(0, briefChars) + '…' : content;
             brief.push('《' + title + '》' + (cut || '（暂无正文）'));
         }
     });
-    let out = fav.join('\n\n---\n\n');
-    if (brief.length) {
-        const picked = brief.slice(-recentN);
-        out += (out ? '\n\n---\n\n' : '') + '（以下是还没标重点的总结提要，只作背景，细节以正篇和聊天记录为准）\n' + picked.join('\n');
+
+    let out = '';
+    // ⓿ 长期事实 + 角色自我认知：最稳的一层，先占位
+    let head = '';
+    try {
+        if (char && window.MemoryCore) {
+            if (typeof window.MemoryCore.factsForPrompt === 'function') {
+                const facts = window.MemoryCore.factsForPrompt(char, { max: o.factMax || 10, minConf: o.factMinConf || 0.3 });
+                if (facts.length) {
+                    head += '【长期记忆（事实，别记错）】\n' +
+                        facts.map(f => '- ' + String(f.text || '').trim() + (f.pinned ? '（重点）' : '')).join('\n') + '\n\n';
+                }
+            }
+            if (typeof window.MemoryCore.selfBlock === 'function') {
+                const sb = window.MemoryCore.selfBlock(char);
+                if (sb) head += sb + '\n\n';
+            }
+            // 从前：聊天之前/之外一起经历过的事，按故事时间排（先讲底子）
+            if (typeof window.MemoryCore.bygonesBlock === 'function') {
+                const bb = window.MemoryCore.bygonesBlock(char, o.bygoneMax || 6);
+                if (bb) head += bb + '\n\n';
+            }
+            // 挂念：TA 还惦记着的事。注入了就算「提过」，同一天只计一次
+            if (typeof window.MemoryCore.followupsForPrompt === 'function') {
+                const fu = window.MemoryCore.followupsForPrompt(char, o.followMax || 4);
+                if (fu.length) {
+                    head += window.MemoryCore.followupsBlock(char, o.followMax || 4) + '\n\n';
+                    try { window.MemoryCore.noteFollowupMentioned(char, fu.map(x => x.id)); } catch (e2) { }
+                }
+            }
+            // 约定：还没兑现的约定，提醒角色别忘（只在有未兑现的时候才出现）
+            if (typeof window.MemoryCore.promisesBlock === 'function') {
+                const pb = window.MemoryCore.promisesBlock(char, o.promiseMax || 4);
+                if (pb) head += pb + '\n\n';
+            }
+        }
+    } catch (e) { /* 没有事实层也不影响 */ }
+    if (relevant.length) {
+        out = '【和这次话题相关的记忆（当时的原话摘录）】\n' +
+            relevant.map(r => '《' + r.title + '》' + (r.tag || '') + (r.start > 0 ? ('〔第 ' + r.start + '-' + r.end + ' 条〕') : '') + '\n' + r.text).join('\n\n');
     }
-    return out;
+    if (fav.length) {
+        out += (out ? '\n\n' : '') + '【重点总结（已标重点，给全文）】\n' + fav.join('\n\n---\n\n');
+    }
+    if (brief.length) {
+        let picked = brief.slice(-recentN);
+        const headText = head + out;
+        const headAll = headText ? headText + '\n\n' : '';
+        // 预算不够就从头砍提要（越早的越先丢）
+        let body = '（以下是要点提要，只作背景，细节以正篇和聊天记录为准）\n' + picked.join('\n');
+        while (headAll && (headAll.length + body.length) > maxChars && picked.length > 1) {
+            picked = picked.slice(1);
+            body = '（以下是要点提要，只作背景，细节以正篇和聊天记录为准）\n' + picked.join('\n');
+        }
+        if (!headAll || headAll.length + body.length <= maxChars) out = (out ? out + '\n\n' : '') + body;
+    }
+    const result = (head + out).trim();
+    try {
+        const lr = char && char.memoryMeta && char.memoryMeta.lastRecall;
+        if (lr && lr.query === recallQuery) {
+            lr.block = { chars: result.length, relevant: relevant.length, fav: fav.length, brief: brief.length, hasHead: !!head, at: Date.now() };
+        }
+    } catch (e) { }
+    if (result.length > maxChars * 1.6) return result.slice(0, Math.floor(maxChars * 1.6)) + '…';
+    return result;
 }
 if (typeof window !== 'undefined') window.buildJournalMemoryBlock = buildJournalMemoryBlock;
 

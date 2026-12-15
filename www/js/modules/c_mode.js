@@ -219,6 +219,10 @@
             if (mem) name = mem.groupNickname || mem.name || '';
         }
         if (!name && wrapName && chat && chat.members) name = wrapName;
+        // 炼金术：纯文本正则（显示前）
+        if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+            try { text = window.Alchemy.applyText(text, 'display', 'ai', chat); } catch (e) { /* 忽略 */ }
+        }
         return { who: 'ai', text, name };
     }
 

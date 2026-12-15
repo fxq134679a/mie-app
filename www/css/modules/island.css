@@ -155,8 +155,29 @@
     to { opacity: 1; transform: scale(1); }
 }
 
-/* 真机（Capacitor/iOS）下有真的灵动岛：藏掉网页胶囊，只留挑蟹卡片 */
-#a-island.ai-native .ai-pill { display: none; }
+/* 真机（Capacitor/iOS）真岛挂上了：胶囊只留 126×45 的黑块，正好盖住真岛，
+   点它可以打开挑蟹卡片；两翼和状态文字不出现，避免和岛里的实时内容打架 */
+#a-island.ai-native .ai-zone { display: none; }
+#a-island.ai-native .ai-pill {
+    width: var(--ai-gap, 126px);
+    height: 45px;
+    justify-content: center;
+    border-radius: 23px;
+}
+#a-island.ai-native .ai-gap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    flex: 1 1 auto;
+}
+#a-island.ai-native .ai-crab {
+    width: calc(var(--ai-crab-size, 38px) * 0.68);
+    height: calc(var(--ai-crab-size, 38px) * 0.68);
+    flex: 0 0 auto;
+}
+/* 卡片避开顶部挖孔，内容不从刘海底下开始 */
+#a-island.ai-native .ai-card { margin-top: 44px; }
 
 /* ---------- 刘海假岛设置面板（设置页内） ---------- */
 .island-cfg {

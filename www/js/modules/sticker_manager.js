@@ -136,7 +136,33 @@
             selBtn.textContent = selectMode ? '完成' : '选择';
             selBtn.classList.toggle('on', selectMode);
         }
+        mountSeg();
         mountPop();
+    }
+
+    // 顶栏正中的黑胶囊切换（表情包 / 颜文字）
+    function mountSeg() {
+        const scr = screenEl();
+        if (!scr) return;
+        const header = scr.querySelector('.app-header');
+        if (!header) return;
+        let seg = header.querySelector('.sm4-seg');
+        if (!seg) {
+            seg = document.createElement('div');
+            seg.className = 'sm4-seg';
+            seg.innerHTML = `
+                <button type="button" class="sm4-seg-b" data-act="tab" data-t="emoji">表情包</button>
+                <button type="button" class="sm4-seg-b" data-act="tab" data-t="kao">颜文字</button>`;
+            header.appendChild(seg);
+            seg.addEventListener('click', (e) => {
+                const node = e.target.closest('[data-act]');
+                if (!node) return;
+                e.preventDefault();
+                e.stopPropagation();
+                act(node.dataset.act, node);
+            });
+        }
+        seg.querySelectorAll('.sm4-seg-b').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     }
 
     // 「管理」正下方的小浮层
@@ -207,22 +233,19 @@
         const el = body();
         if (!el) return;
         el.innerHTML = `
-            ${tabsHTML()}
             ${tab === 'emoji' ? emojiPaneHTML() : kaoPaneHTML()}
             <div class="sm4-pad"></div>`;
         const title = document.getElementById(TITLE_ID);
-        if (title) title.textContent = '表情包';
+        /* 顶部不再重复写「表情包」三个字，只留下面的两个 Tab */
+        if (title) { title.textContent = ''; title.style.display = 'none'; }
         mountHeader();
         syncDock();
         drawSheet();
     }
 
     function tabsHTML() {
-        return `
-        <div class="sm4-tabs">
-            <button class="sm4-tab ${tab === 'emoji' ? 'on' : ''}" data-act="tab" data-t="emoji">表情包</button>
-            <button class="sm4-tab ${tab === 'kao' ? 'on' : ''}" data-act="tab" data-t="kao">颜文字</button>
-        </div>`;
+        /* 切换已经挪到顶栏的分段控件里，这里不再输出第二排 Tab */
+        return '';
     }
 
     // 分组：文字 + 下划线，不套按钮壳
@@ -254,7 +277,8 @@
         list.forEach(s => {
             const on = selectMode && picked.has(s.id);
             h += `<button class="sm4-cell ${on ? 'on' : ''}" data-act="cell" data-id="${esc(s.id)}">
-                <span class="sm4-pic"><img src="${esc(s.data)}" alt="${esc(s.name)}" loading="lazy"></span>
+                <span class="sm4-pic"><img src="${esc(s.data || s.url || '')}" alt="" loading="lazy"
+                    onerror="this.style.display='none';this.parentNode.classList.add('sm4-noimg')"></span>
                 <span class="sm4-nm">${esc(s.name)}</span>
             </button>`;
         });
@@ -353,7 +377,7 @@
             if (!list.length) rows = '<p class="sm4-tip">这里还没有表情</p>';
             list.forEach(s => {
                 rows += `<div class="sm4-li">
-                    <span class="sm4-lpic"><img src="${esc(s.data)}" alt=""></span>
+                    <span class="sm4-lpic"><img src="${esc(s.data || s.url || '')}" alt="" onerror="this.style.display='none'"></span>
                     <span class="sm4-ln"><b>${esc(s.name)}</b><em>${esc(s.group || '未分组')}</em></span>
                     <span class="sm4-lops">
                         <button class="sm4-ico" data-act="one-rename" data-id="${esc(s.id)}">改名</button>

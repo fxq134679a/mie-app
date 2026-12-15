@@ -4311,3 +4311,158 @@
     font-size: calc(14px * var(--app-font-scale, 1)); line-height: 1.5; max-width: 230px;
     word-break: break-word; white-space: pre-wrap;
 }
+
+/* ========== 思维链面板（对齐糯叽机：AI 气泡上方「思维链」下拉条） ========== */
+.message-wrapper.cot-panel-row {
+    display: flex;
+    justify-content: flex-start;
+    padding: 2px 12px;
+}
+.message-wrapper.cot-panel-row .cot-think-panel {
+    max-width: 82%;
+    font-family: inherit;
+}
+.message-wrapper.cot-panel-row .cot-think-panel summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    list-style: none;
+    padding: 4px 12px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.045);
+    color: #8a8f98;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    user-select: none;
+    -webkit-user-select: none;
+}
+.message-wrapper.cot-panel-row .cot-think-panel summary::-webkit-details-marker { display: none; }
+.message-wrapper.cot-panel-row .cot-think-caret {
+    font-size: calc(10px * var(--app-font-scale, 1));
+    color: #b0b4bc;
+}
+.message-wrapper.cot-panel-row .cot-think-body {
+    margin-top: 6px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.035);
+    color: #6b7078;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.7;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    max-height: 260px;
+    overflow-y: auto;
+}
+/* 暗色模式跟随主题 */
+.dark-mode .message-wrapper.cot-panel-row .cot-think-panel summary {
+    background: rgba(255, 255, 255, 0.08);
+    color: #9aa0a8;
+}
+.dark-mode .message-wrapper.cot-panel-row .cot-think-body {
+    background: rgba(255, 255, 255, 0.06);
+    color: #a7acb4;
+}
+
+/* ========== 思维链预设中心（卡片列表页） ========== */
+.cot-card-list { display: flex; flex-direction: column; gap: 10px; }
+.cot-card {
+    background: rgba(255,255,255,.92);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+}
+.cot-card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 13px 14px; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.cot-card-titlewrap { min-width: 0; flex: 1; }
+.cot-card-title {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600; color: #2b2b2f;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.cot-card-meta {
+    margin-top: 3px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #9aa0a8;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cot-card-caret {
+    color: #c0c4cc; font-size: calc(15px * var(--app-font-scale, 1));
+    transition: transform .18s ease; flex-shrink: 0;
+}
+.cot-card.open .cot-card-caret { transform: rotate(90deg); }
+.cot-card-body { display: none; padding: 0 14px 13px; }
+.cot-card.open .cot-card-body { display: block; }
+.cot-card-badge {
+    font-size: calc(10px * var(--app-font-scale, 1));
+    padding: 1px 6px; border-radius: 6px;
+    background: rgba(0,0,0,.06); color: #8a8f98; font-weight: 500;
+}
+.cot-card-badge.on { background: rgba(52,199,89,.14); color: #248a3d; }
+.cot-card-badge.mine { background: rgba(0,122,255,.12); color: #0066d6; }
+.cot-card-empty {
+    padding: 16px; text-align: center;
+    font-size: calc(13px * var(--app-font-scale, 1)); color: #9aa0a8;
+}
+.cot-item-row {
+    padding: 9px 0; border-top: 1px solid rgba(0,0,0,.045);
+}
+.cot-item-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.cot-item-name {
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600; color: #4a4d55;
+}
+.cot-item-off { color: #c0c4cc; font-weight: 400; margin-left: 4px; }
+.cot-item-text {
+    margin-top: 4px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.65; color: #7d828a;
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 160px; overflow: auto;
+}
+.cot-mini-btn {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    padding: 4px 9px; border-radius: 8px;
+    border: 1px solid rgba(0,0,0,.1); background: #fff; color: #5a5f67;
+    cursor: pointer; white-space: nowrap; font-family: inherit;
+}
+.cot-mini-btn.primary { border-color: rgba(0,122,255,.35); color: #0066d6; background: rgba(0,122,255,.06); }
+.cot-mini-btn.danger { border-color: rgba(255,59,48,.3); color: #d93025; background: rgba(255,59,48,.05); }
+.cot-card-actions {
+    display: flex; gap: 7px; flex-wrap: wrap; margin-top: 11px;
+    padding-top: 11px; border-top: 1px solid rgba(0,0,0,.045);
+}
+/* 暗色 */
+.dark-mode .cot-card { background: rgba(28,28,30,.9); }
+.dark-mode .cot-card-title { color: #e8e8ea; }
+.dark-mode .cot-item-name { color: #c8ccd2; }
+.dark-mode .cot-item-text { color: #979ca4; }
+.dark-mode .cot-mini-btn { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.12); color: #c8ccd2; }
+
+/* ===== 角色专属「思维链风格」编辑弹窗 ===== */
+#role-thinking-style-modal .modal-window {
+    background: #ffffff;
+    color: #222222;
+    border-radius: 16px;
+    box-shadow: 0 10px 44px rgba(0, 0, 0, 0.18);
+    width: 90%;
+    max-width: 380px;
+}
+#role-thinking-style-modal.rt-dark .modal-window {
+    background: #1c1c1e;
+    color: #f2f2f2;
+    box-shadow: 0 10px 44px rgba(0, 0, 0, 0.55);
+}
+#role-thinking-style-modal.rt-dark #role-thinking-style-text {
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+}
+#role-thinking-style-modal.rt-dark #role-thinking-style-save {
+    background: #f2f2f2 !important;
+    color: #111 !important;
+}

@@ -19,6 +19,30 @@
     color: #9a9a9a;
 }
 
+/* 拒收的红色感叹号：气泡外侧 20px 圆点 */
+.msg-rejected-bang {
+    flex: none;
+    align-self: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ff3b30;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    user-select: none;
+}
+
+.message-wrapper.sent .msg-rejected-bang.on-sent {
+    margin-right: 6px;
+}
+
+.message-wrapper.received .msg-rejected-bang.on-received {
+    margin-left: 6px;
+}
+
 /* 微信（C）模式 */
 #c-app .c-lnm-tag {
     margin-left: 5px;

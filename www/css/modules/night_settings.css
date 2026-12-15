@@ -337,6 +337,10 @@
     color: var(--nt-ink-faint) !important;
 }
 
+#chat-settings-screen.night-theme .exclusive-settings-body .exclusive-sub-section + .exclusive-sub-section {
+    border-top-color: var(--nt-divider) !important;
+}
+
 #chat-settings-screen.night-theme .kkt-editor-title {
     color: var(--nt-ink) !important;
 }
@@ -351,6 +355,13 @@
 
 #chat-settings-screen.night-theme .chatfx-rule-words {
     color: var(--nt-ink-faint) !important;
+}
+
+/* 专属温度 / 拉取按钮 */
+#chat-settings-screen.night-theme .exclusive-api-fetch {
+    background: var(--nt-card-hover) !important;
+    border-color: var(--nt-divider) !important;
+    color: var(--nt-ink) !important;
 }
 
 /* 老式 kkt 开关（专属页仍在使用） */

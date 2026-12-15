@@ -243,3 +243,636 @@
 #my-profile-screen .modal-window .btn {
     border-radius: 14px;
 }
+
+/* ===== 档案页：右上角按钮（＋新建小号 / 齿轮）===== */
+#my-profile-screen .app-header .mp-hd-new {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, .08);
+    background: rgba(255, 255, 255, .75);
+    color: #111114;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(20, 26, 38, .06);
+}
+#my-profile-screen .app-header .mp-hd-new:active { transform: scale(.95); }
+#my-profile-screen .app-header .mp-hd-gear {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, .08);
+    background: rgba(255, 255, 255, .75);
+    color: #111114;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: 0 2px 6px rgba(20, 26, 38, .06);
+}
+#my-profile-screen .app-header .mp-hd-gear:active { transform: scale(.92); }
+
+/* ===== 头像轮播最后那个「＋」新建卡 ===== */
+#my-profile-screen .mp-add-card {
+    width: 88px;
+    height: 88px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 22px;
+    border: 2px dashed rgba(17, 17, 20, .42);
+    background: #ffffff;
+    color: #111114;
+    font-size: 24px;
+    font-weight: 300;
+    line-height: 1;
+    padding-bottom: 3px;
+    box-shadow: 0 2px 8px rgba(20, 26, 38, .06);
+    transition: transform .16s ease, border-color .16s ease;
+}
+#my-profile-screen .mp-add-card:active {
+    transform: scale(.94);
+    border-color: rgba(17, 17, 20, .6);
+}
+/* 小号视图：隐藏大号专属区块（!important 防止被内联重置） */
+#my-profile-screen .mp-hide-on-alt { display: none !important; }html body #my-profile-screen .mp-bottom-bar.mp-hide-on-alt,
+html body #my-profile-screen .mp-carousel-container.mp-hide-on-alt { display: none !important; }
+/* 小号模式：内容区不再撑满，小号面板紧跟分段条并自身滚动 */
+#my-profile-screen.mp-alt-mode.active { display: flex; flex-direction: column; }
+#my-profile-screen.mp-alt-mode .content { flex: 0 0 auto; }
+#my-profile-screen.mp-alt-mode .mp-alt-panel { flex: 1 1 auto; overflow-y: auto; padding-bottom: 30px; }
+/* 我的档案右上角「＋」：新建人设档案 */
+#my-profile-screen .app-header .mp-hd-add {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, .08);
+    background: rgba(255, 255, 255, .75);
+    color: #111114;
+    font-size: 19px;
+    font-weight: 400;
+    line-height: 1;
+    padding: 0 0 2px;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(20, 26, 38, .06);
+}
+#my-profile-screen .app-header .mp-hd-add:active { transform: scale(.92); }
+/* ===== 小号列表：分组 + 行式 ===== */
+#my-profile-screen .mp-alt-group {
+    margin: 16px 0 6px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: rgba(17, 17, 20, .45);
+}
+#my-profile-screen .mp-alt-group:first-child { margin-top: 2px; }
+#my-profile-screen .mp-alt-row {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 10px;
+    margin-bottom: 2px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    text-align: left;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    transition: background .15s ease;
+}
+#my-profile-screen .mp-alt-row.active {
+    background: rgba(17, 17, 20, .06);
+}
+#my-profile-screen .mp-alt-row-av {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: rgba(0, 0, 0, .06);
+}
+#my-profile-screen .mp-alt-row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+#my-profile-screen .mp-alt-row-name {
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 650;
+    color: #111114;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#my-profile-screen .mp-alt-row-sub {
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: rgba(17, 17, 20, .45);
+}
+#my-profile-screen .mp-alt-row-tag {
+    flex-shrink: 0;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111114;
+    background: rgba(17, 17, 20, .07);
+}
+#my-profile-screen .mp-alt-row-tag.is-exposed {
+    color: rgba(17, 17, 20, .5);
+    background: transparent;
+    border: 1px solid rgba(17, 17, 20, .14);
+}
+/* 小号详情面板：与列表分开 */
+#my-profile-screen .mp-alt-panel {
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(17, 17, 20, .07);
+}
+/* ===== 小号页：纯白底 ===== */
+#my-profile-screen.mp-alt-mode { background: #ffffff !important; }
+#my-profile-screen.mp-alt-mode .content { background: #ffffff !important; }
+#my-profile-screen.mp-alt-mode .mp-alt-panel { background: #ffffff; }
+
+/* ===== 大号页底部：保存 / 删除 左右排列 ===== */
+#my-profile-screen .mp-bottom-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+#my-profile-screen .mp-bottom-bar .mp-save-btn {
+    flex: 1 1 auto;
+    margin: 0;
+}
+#my-profile-screen .mp-bottom-bar .mp-secondary-actions {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 10px;
+    margin: 0;
+}
+#my-profile-screen .mp-bottom-bar .mp-secondary-btn {
+    height: 44px;
+    padding: 0 16px;
+    white-space: nowrap;
+}
+
+/* ===== 右上角：切换器 + 纯加号 ===== */
+#my-profile-screen .app-header .mp-hd-new {
+    width: 34px;
+    height: 34px;
+    padding: 0 0 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 19px;
+    font-weight: 400;
+}
+#my-profile-screen .app-header .mp-hd-scope {
+    height: 30px;
+    padding: 0 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, .08);
+    background: rgba(255, 255, 255, .75);
+    color: #111114;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(20, 26, 38, .06);
+}
+#my-profile-screen .app-header .mp-hd-scope:active { transform: scale(.95); }
+#my-profile-screen .mp-hd-scope-caret { font-size: 9px; opacity: .5; }
+
+/* 切换下拉 */
+.mp-scope-menu {
+    position: fixed;
+    z-index: 10060;
+    min-width: 128px;
+    padding: 6px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .96);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 12px 34px rgba(20, 26, 38, .16), 0 1px 3px rgba(20, 26, 38, .08);
+}
+.mp-scope-menu .mp-scope-item {
+    width: 100%;
+    display: block;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: #111114;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    text-align: left;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+}
+.mp-scope-menu .mp-scope-item.active {
+    background: rgba(17, 17, 20, .07);
+    font-weight: 650;
+}
+.mp-alt-group-empty {
+    padding: 10px 10px 14px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: rgba(17, 17, 20, .38);
+}
+/* 小号面板：由 .mp-alt-mode 控制显隐 */
+#my-profile-screen .mp-alt-panel { display: none; }
+#my-profile-screen.mp-alt-mode.active .mp-alt-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    overflow-y: auto;
+}
+/* 小号模式：去掉顶部光晕 */
+#my-profile-screen.mp-alt-mode::before { background-image: none !important; }
+/* 底部：保存 / 删除 强制定左右排列 */
+html body #my-profile-screen .mp-bottom-bar,
+html body #my-profile-screen .mp-bottom-bar.mp-edit-only,
+html body #my-profile-screen.editing .mp-bottom-bar.mp-edit-only {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+html body #my-profile-screen .mp-bottom-bar .mp-secondary-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 10px !important;
+    flex: 0 0 auto !important;
+}
+html body #my-profile-screen .mp-bottom-bar .mp-save-btn {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    margin: 0 !important;
+}
+html body #my-profile-screen .mp-bottom-bar .mp-secondary-btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 46px !important;
+    padding: 0 18px !important;
+    margin: 0 !important;
+    white-space: nowrap;
+}
+/* 底部：保存 / 删除 收小、居中 */
+html body #my-profile-screen .mp-bottom-bar {
+    justify-content: center !important;
+    gap: 10px !important;
+    padding-bottom: 18px !important;
+}
+html body #my-profile-screen .mp-bottom-bar .mp-save-btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 40px !important;
+    padding: 0 30px !important;
+    font-size: 14px !important;
+    border-radius: 20px !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+}
+html body #my-profile-screen .mp-bottom-bar .mp-secondary-btn {
+    height: 40px !important;
+    padding: 0 22px !important;
+    font-size: 14px !important;
+    border-radius: 20px !important;
+}
+/* ===== 小号详情弹窗（点列表某一行弹出） ===== */
+html body #my-profile-screen #mp-alt-panel.mp-alt-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: 0 !important;
+    padding: 26px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: rgba(17, 17, 20, .16) !important;
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    box-shadow: none !important;
+    z-index: 1400;
+    display: none !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-direction: row !important;
+    overflow: visible !important;
+}
+html body #my-profile-screen #mp-alt-panel.mp-alt-sheet.visible,
+html body #my-profile-screen.mp-alt-mode.active #mp-alt-panel.mp-alt-sheet.visible {
+    display: flex !important;
+}
+html body #my-profile-screen .mp-alt-sheet-card {
+    width: 100%;
+    max-width: 322px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px 20px 18px;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, .95);
+    border: 1px solid rgba(17, 17, 20, .08);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 0 18px 48px rgba(17, 17, 20, .16), inset 0 1px 0 rgba(255, 255, 255, .9);
+    color: #111114;
+}
+.mp-alt-sheet-head { display: flex; align-items: center; gap: 14px; }
+.mp-alt-avatar-wrap { flex: 0 0 auto; }
+html body #my-profile-screen #mp-alt-avatar-img {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    background: #f2f2f4;
+    border: 1px solid rgba(17, 17, 20, .08);
+}
+html body #my-profile-screen #mp-alt-avatar-img.editable { cursor: pointer; }
+.mp-alt-sheet-title { min-width: 0; }
+.mp-alt-sheet-name {
+    font-size: calc(17px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #111114;
+}
+html body #my-profile-screen .mp-alt-status {
+    margin-top: 4px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.5;
+    color: rgba(17, 17, 20, .5);
+}
+html body #my-profile-screen .mp-alt-readonly-name {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111114;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(17, 17, 20, .045);
+}
+html body #my-profile-screen #mp-alt-panel .mp-input-group { margin: 0; }
+html body #my-profile-screen #mp-alt-panel .mp-input-group input {
+    width: 100%;
+    height: 44px;
+    border-radius: 14px;
+    background: rgba(17, 17, 20, .045);
+    border: 1px solid rgba(17, 17, 20, .06);
+    padding: 0 14px;
+    color: #111114;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+}
+.mp-alt-sheet-actions { display: flex; gap: 10px; margin-top: 2px; }
+.mp-alt-sheet-actions .btn {
+    flex: 1 1 0;
+    height: 44px;
+    border-radius: 16px;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    box-shadow: none;
+}
+.mp-alt-sheet-actions .btn-primary { background: #111114; color: #ffffff; }
+.mp-alt-sheet-actions .btn-danger { background: rgba(17, 17, 20, .06); color: #111114; }
+/* 弹窗按钮文字强制可见 + 遮罩更轻 */
+html body #my-profile-screen #mp-alt-panel.mp-alt-sheet { background: rgba(17, 17, 20, .10) !important; }
+html body #my-profile-screen .mp-alt-sheet-actions .btn-primary,
+html body #my-profile-screen .mp-alt-sheet-actions .btn-primary span { color: #ffffff !important; }
+html body #my-profile-screen .mp-alt-sheet-actions .btn-danger,
+html body #my-profile-screen .mp-alt-sheet-actions .btn-danger span { color: #111114 !important; }
+/* 怀疑弹窗：确保一定可见（避免动画未播放时停在透明） */
+#alt-pick-modal.visible { opacity: 1 !important; animation: none !important; }
+#alt-pick-modal.visible .modal-window { animation: none !important; opacity: 1 !important; }
+/* ===== 和角色小号聊天：聊天设置改成一条竖向列表 + 折叠 ===== */
+#chat-settings-screen.cs-alt-mode .feature-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+}
+#chat-settings-screen.cs-alt-mode .feature-card {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold {
+    border-radius: 14px;
+    background: rgba(17, 17, 20, .035);
+    margin: 8px 0 0;
+    overflow: hidden;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111114;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold > summary::-webkit-details-marker { display: none; }
+#chat-settings-screen.cs-alt-mode details.cs-fold > summary .cs-fold-caret {
+    font-size: 15px;
+    color: rgba(17, 17, 20, .35);
+    transition: transform .2s;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold[open] > summary .cs-fold-caret { transform: rotate(90deg); }
+#chat-settings-screen.cs-alt-mode details.cs-fold > .kkt-item {
+    padding: 0 16px 14px;
+    border: 0;
+    background: transparent;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold > .kkt-item > .kkt-item-label { display: none; }
+#chat-settings-screen.cs-alt-mode details.cs-fold > .kkt-item > .kkt-item-control {
+    justify-content: flex-start;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold > summary .cs-fold-val {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: rgba(17, 17, 20, .45);
+    font-weight: 500;
+    font-size: calc(13px * var(--app-font-scale, 1));
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold > summary .cs-fold-val i {
+    font-style: normal;
+    color: rgba(17, 17, 20, .55);
+    font-variant-numeric: tabular-nums;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold > .kkt-item > .kkt-item-control { width: 100% !important; }
+#chat-settings-screen.cs-alt-mode details.cs-fold > .kkt-item > .kkt-item-control input[type="number"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    text-align: left !important;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+    background: rgba(255, 255, 255, .75) !important;
+    border: 1px solid rgba(17, 17, 20, .08) !important;
+    color: #111114 !important;
+    box-sizing: border-box;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold > .kkt-item > .kkt-item-control select {
+    width: 100% !important;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    padding: 10px 12px !important;
+    border-radius: 12px !important;
+    background: rgba(255, 255, 255, .75) !important;
+    color: #111114 !important;
+}
+/* ===== 小号聊天设置：整页重排成横向列表（左文字 / 右控件，一行一条） ===== */
+#chat-settings-screen.cs-alt-mode .settings-tab-content,
+#chat-settings-screen.cs-alt-mode .settings-tab-content.active { padding: 0 12px 24px !important; }
+#chat-settings-screen.cs-alt-mode .settings-tab-content .kkt-group,
+#chat-settings-screen.cs-alt-mode .settings-tab-content .feature-control-center {
+    background: #ffffff;
+    border-radius: 16px;
+    margin: 12px 0 0 !important;
+    padding: 0 14px !important;
+    overflow: hidden;
+    border: 1px solid rgba(17, 17, 20, .05);
+}
+#chat-settings-screen.cs-alt-mode .settings-tab-content .kkt-item {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px;
+    min-height: 50px;
+    padding: 12px 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    border-bottom: 1px solid rgba(17, 17, 20, .06) !important;
+}
+#chat-settings-screen.cs-alt-mode .settings-tab-content .kkt-group > *:last-child,
+#chat-settings-screen.cs-alt-mode .settings-tab-content .kkt-group > .kkt-item:last-child { border-bottom: 0 !important; }
+#chat-settings-screen.cs-alt-mode .kkt-item-label {
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    color: #111114 !important;
+    margin: 0 !important;
+}
+#chat-settings-screen.cs-alt-mode .kkt-item-control { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; margin-left: auto; }
+#chat-settings-screen.cs-alt-mode .kkt-arrow { display: none; }
+
+/* 功能卡片 → 一行一条 */
+#chat-settings-screen.cs-alt-mode .feature-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+}
+#chat-settings-screen.cs-alt-mode .feature-card {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 50px;
+    margin: 0 !important;
+    padding: 12px 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-bottom: 1px solid rgba(17, 17, 20, .06) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+#chat-settings-screen.cs-alt-mode .feature-grid > .feature-card:last-child { border-bottom: 0 !important; }
+#chat-settings-screen.cs-alt-mode .feature-card-header {
+    order: 2;
+    margin: 0 0 0 auto !important;
+    padding: 0 !important;
+    display: flex;
+    align-items: center;
+}
+#chat-settings-screen.cs-alt-mode .feature-card-icon { display: none !important; }
+#chat-settings-screen.cs-alt-mode .feature-card-body { order: 1; flex: 1 1 auto; text-align: left !important; }
+#chat-settings-screen.cs-alt-mode .feature-card-title {
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    color: #111114 !important;
+}
+#chat-settings-screen.cs-alt-mode .feature-card[data-feature="suspect-alt"] .feature-card-body::after {
+    content: '›';
+    float: right;
+    color: rgba(17, 17, 20, .3);
+    font-size: 16px;
+}
+/* 小号聊天里不该出现的行（纯 CSS，避免被后续脚本重置） */
+#chat-settings-screen.cs-alt-mode #cs-row-korean,
+#chat-settings-screen.cs-alt-mode #cs-row-realname,
+#chat-settings-screen.cs-alt-mode #cs-row-charpersona,
+#chat-settings-screen.cs-alt-mode #cs-group-worldbook,
+#chat-settings-screen.cs-alt-mode #cs-group-mine,
+#chat-settings-screen.cs-alt-mode #island-settings-group,
+#chat-settings-screen.cs-alt-mode [data-feature="allow-block-me"],
+#chat-settings-screen.cs-alt-mode [data-feature="moments"],
+#chat-settings-screen.cs-alt-mode [data-feature="shop"],
+#chat-settings-screen.cs-alt-mode [data-feature="call"],
+#chat-settings-screen.cs-alt-mode [data-feature="food"],
+#chat-settings-screen.cs-alt-mode [data-feature="gallery"],
+#chat-settings-screen.cs-alt-mode [data-feature="auto-image-gen"],
+#chat-settings-screen.cs-alt-mode #block-char-btn {
+    display: none !important;
+}
+/* 折叠行与普通行视觉统一（透明底 + 细线） */
+#chat-settings-screen.cs-alt-mode details.cs-fold {
+    background: transparent !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border-bottom: 1px solid rgba(17, 17, 20, .06) !important;
+}
+#chat-settings-screen.cs-alt-mode details.cs-fold > summary { padding: 12px 0 !important; }
+#chat-settings-screen.cs-alt-mode details.cs-fold > .kkt-item {
+    padding: 0 0 12px !important;
+    border-bottom: 0 !important;
+}
+#chat-settings-screen.cs-alt-mode .kkt-group > details.cs-fold:last-child { border-bottom: 0 !important; }
+/* ===== 小号聊天设置：整体改成「设置 App」式的长列表（去掉四个 tab） ===== */
+#chat-settings-screen.cs-alt-mode .settings-tabs { display: none !important; }
+#chat-settings-screen.cs-alt-mode .kkt-profile-section { display: none !important; }
+#chat-settings-screen.cs-alt-mode .settings-tab-content { display: block !important; }
+#chat-settings-screen.cs-alt-mode .settings-tab-content > .cs-alt-sec {
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #8a8a8e;
+    font-weight: 600;
+    margin: 26px 4px 8px;
+    letter-spacing: .2px;
+    display: block;
+}
+#chat-settings-screen.cs-alt-mode .settings-tab-content > .cs-alt-sec:first-child { margin-top: 2px; }
+#chat-settings-screen.cs-alt-mode .settings-tab-content > .kkt-group:first-of-type { margin-top: 0 !important; }
+#chat-settings-screen.cs-alt-mode .settings-tab-content { margin-bottom: 0 !important; }
+/* 段落顺序：角色 → 聊天 → 外观 → 高级 */
+#chat-settings-screen.cs-alt-mode #chat-settings-form { display: flex; flex-direction: column; }
+#chat-settings-screen.cs-alt-mode #setting-tab-basic { order: 1; }
+#chat-settings-screen.cs-alt-mode #setting-tab-func { order: 2; }
+#chat-settings-screen.cs-alt-mode #setting-tab-style { order: 3; }
+#chat-settings-screen.cs-alt-mode #setting-tab-exclusive { order: 4; }
+/* 角色头像行（data-a-only）在小号设置里也要显示 */
+#chat-settings-screen.cs-alt-mode #setting-tab-basic .kkt-item[data-a-only] { display: flex !important; }

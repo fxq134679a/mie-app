@@ -7,16 +7,32 @@ function blockRuleHint(character) {
     return `\n[拉黑]\n只有${me}反复踩你真正不能接受的地方（同一件事你明确拒绝过、TA 还继续，而且你确实生气了），你才可以拉黑 TA：在回复最后单独一行输出 [拉黑我:生气的原因]。拉黑会把 TA 之后的消息全部拒收，是很重的反应，拌嘴、吃醋、普通吵架都不要用。\n`;
 }
 
-/* 小号会话：分「我找TA」和「TA来找我」两种，注入对应的认知提示 */
+/* 小号会话：分「我找TA」「TA来找我」「本尊视角」三种，注入对应的认知提示 */
 function altHint(character) {
-    if (!character || !character.altOf) return '';
+    if (!character) return '';
+    const all = (typeof db !== 'undefined' && db.characters) ? db.characters : [];
+
+    /* 本尊聊天：让 TA 知道自己名下还挂着哪些没被认出来的小号 */
+    if (!character.altOf) {
+        const alive = all.filter(c => c && c.altOf === character.id && c.altSide === 'theirs' && !c.altExposed);
+        if (!alive.length) return '';
+        const names = alive.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、');
+        return `\n[你名下的小号]\n你正用${names}接近${character.myName}，TA 还不知道那是你。这里是你的本尊账号：绝对不要提起、暗示、试探这些小号（不要问「有没有陌生人加你」），也不要在本尊这边流露出只有小号才知道的事。本尊和小号是两套人格，用词、标点、回消息的节奏都不一样。\n`;
+    }
+
     if (character.altSide === 'mine') {
         return `\n[小号会话]\n对面这次不是用平时的身份，而是用「${character.myName}」这个陌生身份来找你。你不认识这个人，也不知道TA是谁。请像面对一个陌生网友一样自然地聊天；如果TA的言行让你起疑，可以怀疑，但不要无故点破。\n`;
     }
-    const owner = (db.characters || []).find(c => c.id === character.altOf);
+    const owner = all.find(c => c.id === character.altOf);
     const ownerName = owner ? (owner.realName || owner.name) : '另一个人';
     const exposed = character.altExposed ? '对方已经识破了你，不用再装，按你真实身份和当下心情回应。' : '绝对不许主动承认、暗示或暴露你的真实身份。';
-    return `\n[小号潜伏]\n你正在用小号「${character.realName}」和${character.myName}聊天。TA不知道你是谁——你的真实身份是${ownerName}。${exposed}\n对外的身份说法：${character.altPersonaHint || '普通网友'}。你容易露出的破绽：${character.altTellSign || '没有特别的破绽'}。聊天风格按上面的小号设定来。\n`;
+    let h = `\n[小号潜伏]\n你正在用小号「${character.realName}」和${character.myName}聊天。TA不知道你是谁——你的真实身份是${ownerName}。${exposed}\n对外的身份说法：${character.altPersonaHint || '普通网友'}。\n`;
+    const siblings = all.filter(c => c && c.altOf === character.altOf && c.id !== character.id && c.altSide === 'theirs');
+    if (siblings.length) {
+        h += `你还用${siblings.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、')}找过同一个人，那都是同一个你在演的别的身份：不要提起这些名字，也不要把那边的事当成这个号知道的。\n`;
+    }
+    h += `你身上有个不起眼的小习惯：${character.altTellSign || '没有特别的破绽'}。它只是背景，不是每句话都要演——整段聊天里偶尔露一次就够，多数时候完全不必体现，同一个细节不要反复出现，重复多了就等于在告诉对方你是谁。永远不要说出指向你真实身份的东西（住哪、做什么、跟谁认识、和对方有过什么共同经历），也不要自相矛盾到让人当场起疑。被追问时轻松带过去，别急着解释。\n`;
+    return h;
 }
 
 /* 线下模式联动：自动线下邀请 + 惊喜上门（各自有开关，标记由聊天渲染解析成卡片） */
@@ -32,6 +48,24 @@ function tmomentHint(character) {
         hint += `如果你非常想念${me}，可以极少次地、毫无预告地直接出现在TA面前给TA惊喜：在回复的最末尾另起一行输出标记：[惊喜上门:你出现在哪里、带来什么，20字以内]。这个标记要非常克制，偶尔一次才有惊喜感。\n`;
     }
     return hint;
+}
+
+/* 我发出的邀请函还等着回应：让角色先聊几句，最后表态 */
+function tmInvitePendingHint(character) {
+    if (!character || !Array.isArray(character.history)) return '';
+    let inv = null;
+    for (let i = character.history.length - 1; i >= 0; i--) {
+        const m = character.history[i];
+        if (m && m.tmInvite && !m.tmInvite.accepted && !m.tmInvite.declined) { inv = m.tmInvite; break; }
+        if (m && m.role === 'assistant' && !m.tmInvite && m.content) break;
+    }
+    if (!inv) return '';
+    const me = character.myName || '对方';
+    let h = '\n[线下邀请函]\n' + me + '刚在聊天里给你发了一封线下邀请函。\n';
+    if (inv.outline) h += '大纲（这次见面的场景）：' + inv.outline + '\n';
+    if (inv.opening) h += '开场白（见面时TA想说的第一句话）：' + inv.opening + '\n';
+    h += '像真人聊天一样回 2-3 条短消息（先意外或确认，再表态），不要一次说完。愿意去就在最后一条消息末尾另起一行只输出 [赴约接受]；不愿意就输出 [赴约婉拒]。这两个标记不会显示给对方看。\n';
+    return h;
 }
 
 function voiceMarkerHint(character) {
@@ -53,10 +87,14 @@ function voiceMarkerHint(character) {
 function generatePrivateSystemPrompt(character, wbResult) {
     // 世界书：酒馆式引擎（关键词/范围/优先级分块）。无历史消息的调用（如商城上下文）只注入常驻条目。
     const wb = wbResult || ((typeof wbRunForChat === 'function') ? wbRunForChat(character, 'private', [], 0, { static: true }) : { jailbreak: '', high: '', medium: '', low: '', depthEntries: [] });
-    const worldBooksLimitBreak = wb.jailbreak || '';
-    const wbHigh = wb.high || '';
-    const wbMedium = wb.medium || '';
-    const wbLow = wb.low || '';
+    // 系统板块开关：预设 App 里每套预设自己决定内置段开不开（没装这个模块就全开）
+    const sbOn = (window.SysBlocks && typeof SysBlocks.scopeOn === 'function')
+        ? SysBlocks.scopeOn(character, 'online_solo')
+        : function () { return true; };
+    const worldBooksLimitBreak = sbOn('worldbook') ? (wb.jailbreak || '') : '';
+    const wbHigh = sbOn('worldbook') ? (wb.high || '') : '';
+    const wbMedium = sbOn('worldbook') ? (wb.medium || '') : '';
+    const wbLow = sbOn('worldbook') ? (wb.low || '') : '';
     const now = new Date();
     const currentTime = `${now.getFullYear()}年${pad(now.getMonth() + 1)}月${pad(now.getDate())}日 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
     
@@ -84,7 +122,9 @@ function generatePrivateSystemPrompt(character, wbResult) {
 
         if (worldBooksLimitBreak) prompt += `【世界书 - 最高优先级】\n${worldBooksLimitBreak}\n\n`;
         
-        prompt += `[世界定义]\n一个真实的线上聊天软件。\n当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）\n当前你主控的名字是：${character.realName}，正在与你聊天的是：${character.myName}。\n\n`;
+        prompt += `[世界定义]\n一个真实的线上聊天软件。\n`;
+        if (sbOn('time')) prompt += `当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）\n`;
+        prompt += `当前你主控的名字是：${character.realName}，正在与你聊天的是：${character.myName}。\n\n`;
         
         prompt += `[创作要领]\n从第一性原则出发，当前为沉浸式线上rp，保持角色人格＞迎合讨好${character.myName}。\n\n`;
         prompt += `[rule=正确理解]\n - 对于${character.myName}的积极情绪/爱意/抽象玩梗/谐音/玩笑，不调侃不询问不质疑不落地，根据${character.realName}的性格，**直接回应**${character.realName}对应的情绪/有样学样/接梗/其他反应。\n - 通常维持日常感，停留在表面，不升华不做过度理解。\n - 优先理解意图而非情绪\n\n`;
@@ -129,7 +169,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         prompt += `11.5开屏语: [${character.realName}更新开屏语：新的开屏语内容]（一句话，不显示为聊天消息）\n`;
         prompt += `12.转发聊天记录: <${character.realName}转发的聊天记录>a:xxx\\nb:xxx\\n...</${character.realName}转发的聊天记录>\n  - 当${character.realName}想要分享八卦/趣事/吃瓜/分享和朋友的搞笑聊天记录/生活时，试试转发聊天记录给${character.myName}吧。\n`;
         
-        if (character.momentsEnabled !== false) {
+        if (character.momentsEnabled !== false && sbOn('moments')) {
             prompt += `13.朋友圈动态: [${character.realName}发布了一条动态：xxx] 或 [${character.realName}发布了一条带图动态：图片画面描述|动态文字内容]\n`;
             prompt += `  - 私密动态（只有${character.myName}一个人看得到）: [${character.realName}发布了一条私密动态：xxx] 或 [${character.realName}发布了一条私密带图动态：图片画面描述|动态文字内容]\n`;
             prompt += `  - 评论互动：模拟${character.realName}或${character.realName}的其他好友在动态下的评论或回复。格式：[{评论者姓名}评论了{被评论者姓名}的动态“{动态内容缩略}”：xxx] 或 [{回复者姓名}回复了{被回复者姓名}在动态“{动态内容缩略}”下的评论：xxx]。\n  - 更新签名：更新你的朋友圈个性签名。格式：[${character.realName}更新了个性签名：xxx]。\n`;
@@ -190,7 +230,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         const spLimit = (character.statusPanel && character.statusPanel.historyLimit !== undefined) ? character.statusPanel.historyLimit : 3;
         // 随机状态开启时，本轮状态用随机挑中的「状态预设」来生成
         const ttStatusCfg = getStatusConfig(character);
-        if (character.statusPanel && character.statusPanel.enabled && ttStatusCfg.promptSuffix && spLimit > 0) {
+        if (character.statusPanel && character.statusPanel.enabled && sbOn('status') && ttStatusCfg.promptSuffix && spLimit > 0) {
             prompt += `<状态栏格式>\n额外输出要求：${ttStatusCfg.promptSuffix}\n`;
             // 状态生成频率：historyLimit 同时作为「每 x 条回复最多更新 1 次」的节奏（与 chat_ai.js 解析端一致）
             prompt += `状态栏不要每次回复都更新：连着发几条气泡算一次回复，每 ${spLimit} 次回复最多更新一次，只有状态真的发生了变化（去做别的事、心情明显变了、场景切换）才输出；和上次状态差不多就别输出。`;
@@ -211,13 +251,13 @@ function generatePrivateSystemPrompt(character, wbResult) {
         }
         prompt += `</参考资料>\n\n`;
 
-        const journalMemory = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '';
+        const journalMemory = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '';
         if (journalMemory) {
             prompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemory}\n</剧情记忆>\n\n`;
         }
 
         // 收藏库·keepsake：标记说明 + 每轮事实（ta 的手）
-        if (window.Keepsake) {
+        if (window.Keepsake && sbOn('keepsake')) {
             const ksBlock = window.Keepsake.buildPromptBlock(character);
             if (ksBlock) prompt += ksBlock + '\n\n';
         }
@@ -225,7 +265,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         prompt += `【动态插入: 聊天记录】\n\n`;
         
         prompt += `[准则]\n为了模拟线上聊天的真实感，你需要做出以下调整，完善对话的沉浸感。\n---准则开始---\n`;
-        if (character.momentsEnabled !== false) {
+        if (character.momentsEnabled !== false && sbOn('moments')) {
             prompt += `<朋友圈互动须知>\n【真实朋友圈】\n鼓励进行朋友圈的动态发布与互动\n - ${character.realName}拥有自己的社交圈和真实生活运转，发布动态无需理由，可以是碎碎念/胡言乱语/抽象/想发就发/和上下文无关/指桑骂槐/展示生活痕迹/生活中的小确幸/文艺抒情/心得体会/小作文等等...\n - 可以只发布/回复朋友圈而不回复{{user}}消息，比如和{{user}}吵架/闹别扭/阴阳怪气/吃醋之类的情景，可以由此自由衍生\n - 和<状态栏格式>可以同时存在，先后输出\n - 若有明确的社交圈，则鼓励模拟${character.realName}的社交圈角色进行评论区的互动\n</朋友圈互动须知>\n`;
         }
         prompt += `[丰富剧情]\n在普通人的生活里，生活中的点点琐碎和细节构成了平凡又丰富多彩的真实生活。\n维持${character.realName}的真实生活运转。\n\n`;
@@ -241,9 +281,14 @@ function generatePrivateSystemPrompt(character, wbResult) {
         prompt += blockRuleHint(character);
     prompt += altHint(character);
     prompt += tmomentHint(character);
+    prompt += tmInvitePendingHint(character);
         
         if (character.myName) {
             prompt = prompt.replace(/\{\{user\}\}/gi, character.myName);
+        }
+        // 系统板块：把这套预设关掉的内置段落整段删掉
+        if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
+            prompt = SysBlocks.apply(prompt, character, 'online_solo');
         }
         return prompt;
     }
@@ -251,7 +296,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
     // UwU 版本提示词 (默认)
     prompt = `你正在一个名为“404”的线上聊天软件中扮演一个角色。请严格遵守以下规则：\n`;
     prompt += `核心规则：\n`;
-    prompt += `A. 当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）。\n`;
+    if (sbOn('time')) prompt += `A. 当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）。\n`;
     prompt += `B. 纯线上互动：这是一个完全虚拟的线上聊天。你扮演的角色和我之间没有任何线下关系。严禁提出任何关于线下见面、现实世界互动或转为其他非本平台联系方式的建议。你必须始终保持在线角色的身份。\n\n`;
 
     
@@ -297,14 +342,14 @@ function generatePrivateSystemPrompt(character, wbResult) {
     }
 
     prompt += `<memoir>\n`
-    const journalMemoryU = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '';
+    const journalMemoryU = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '';
 
     if (journalMemoryU) {
         prompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemoryU}\n\n`;
     }
     prompt += `</memoir>\n\n`
     // 收藏库·keepsake：标记说明 + 每轮事实（ta 的手）
-    if (window.Keepsake) {
+    if (window.Keepsake && sbOn('keepsake')) {
         const ksBlock = window.Keepsake.buildPromptBlock(character);
         if (ksBlock) prompt += ksBlock + '\n\n';
     }
@@ -349,7 +394,7 @@ b) 不接受换头像: 正常聊天回应即可（可以害羞、撒娇拒绝、
 12.5 ✨重要✨ 写信：当聊天里聊到值得慢慢说、当面反而说不出口的事情，或者${character.myName}说想收到你的信时，你可以给TA写一封信。格式为：<letter>{信件正文}</letter>。信会单独出现在TA手机的信箱APP里，不显示为聊天消息。正文用你自己的口吻，150-400字，可以换行，里面不要出现任何方括号或尖括号标记。写完可以在聊天里用一句话提醒TA去看信，但不要在聊天里复述信件内容。不要频繁使用，没有特别想说的就不写。
 12.6 ✨重要✨ 写日记：你有一本自己的日记本，什么时候记一篇由你自己决定，不需要${character.myName}开口。格式为：<journal title="{几个字的标题}">{日记正文}</journal>。它会收进你的日记本（在聊天功能集「日记」或日记APP里能翻到），聊天里只显示一句“TA写了一篇日记”。第一人称写下你今天经历了什么、心里怎么想，120-300字，可以换行，正文里不要出现方括号或其他尖括号标记。日子平淡没什么可记的就别硬写，同一件事不要重复记。
 `;
-    if (character.momentsEnabled !== false) {
+    if (character.momentsEnabled !== false && sbOn('moments')) {
         prompt += `13. ✨重要✨ 朋友圈互动：你可以使用朋友圈功能，丰富角色形象、模拟角色社交圈。\n
         <朋友圈互动须知>
         【真实朋友圈】
@@ -467,7 +512,7 @@ w) 写信: <letter>{信件正文}</letter>（单独放进对方的信箱APP，�
     outputFormats += `\nx) 给我发红包: [hb:{金额}:{一句留言}]，如 [hb:5.20:想你了]。红包是偶尔想让对方开心的小心意，不要经常发，金额别超过 200，不要在其他消息文字里重复提金额。`;
     outputFormats += `\nz) 唱歌指令(此条不显示): [${character.realName}想唱：歌名] 或 [${character.realName}想唱：歌名|歌手名]。点歌/唱歌需求只能用这个指令完成，系统会用海绵音乐录好后发歌曲卡片，严禁用语音消息念歌词冒充唱歌。`;
     outputFormats += `\ny) 写日记: <journal title="{短标题}">{日记正文}</journal>（收进你自己的日记本，聊天里只显示一句提示）`;
-    if (character.momentsEnabled !== false) {
+    if (character.momentsEnabled !== false && sbOn('moments')) {
         outputFormats += `
 s) 发布动态：分享生活、心情、见闻。格式：[${character.realName}发布了一条动态：xxx]
 t) 发布带图动态：[${character.realName}发布了一条带图动态：图片画面描述|动态文字内容]
@@ -484,6 +529,9 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
     if (character.statusPanel && character.statusPanel.enabled && statusCfg.promptSuffix) {
         prompt += `<状态栏格式>\n16. 额外输出要求：${statusCfg.promptSuffix}\n`;
         prompt += `状态栏中「关系」「好感度」等进度类字段必须如实反映当前聊天的真实进展：人设里写的恋爱/亲密关系属于长期剧情走向，不是当前状态；若当前还处于刚认识/朋友阶段，状态栏必须照实写当前阶段，不许提前套用人设里的恋爱状态。\n`;
+        if (character.altOf && character.altSide === 'theirs' && !character.altExposed) {
+            prompt += `你正在用一个小号身份和对方聊天，状态栏里禁止出现你的真实姓名、大号名字、「我是谁」「真实身份」这类字段或线索，也不能透露你和某个已知角色的关系；状态栏只写这个小号此刻在这段关系里的状态。\n`;
+        }
         prompt += `</状态栏格式>`;
     }
     prompt += `<output_formats>\n`
@@ -524,14 +572,40 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
         prompt = prompt.replace(/\{\{user\}\}/gi, character.myName);
     }
 
-    // 聊天预设：追加启用的提示词条目（支持 {角色名} {用户名} 变量）
+    // 聊天预设：按板块自己选的注入位置分三处塞（支持 {角色名} {用户名} 变量）
+    // 深度注入 = 尽量塞到角色设定那一段后面，让它像背景设定而不是临时规则
     if (typeof buildChatPresetPromptSection === 'function') {
-        prompt += buildChatPresetPromptSection(character);
+        const deepTxt = buildChatPresetPromptSection(character, 'online_solo', 'deep');
+        if (deepTxt) {
+            const anchors = ['</角色设定>', '【用户人设】', '<Chatting Guidelines>'];
+            let placed = false;
+            for (let i = 0; i < anchors.length && !placed; i++) {
+                const at = prompt.indexOf(anchors[i]);
+                if (at >= 0) {
+                    const cut = at + anchors[i].length;
+                    prompt = prompt.slice(0, cut) + deepTxt + prompt.slice(cut);
+                    placed = true;
+                }
+            }
+            if (!placed) prompt += deepTxt;
+        }
+        prompt += buildChatPresetPromptSection(character, 'online_solo', 'after_context');
     }
 
     prompt += blockRuleHint(character);
     prompt += altHint(character);
     prompt += tmomentHint(character);
+    prompt += tmInvitePendingHint(character);
+
+    // 尾部锁定：整段提示词的最后，模型最后看到的内容
+    if (typeof buildChatPresetPromptSection === 'function') {
+        prompt += buildChatPresetPromptSection(character, 'online_solo', 'tail');
+    }
+
+    // 系统板块：把这套预设关掉的内置段落整段删掉（放在最后，前面拼好的东西一起过一遍）
+    if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
+        prompt = SysBlocks.apply(prompt, character, 'online_solo');
+    }
 
     return prompt;
 }

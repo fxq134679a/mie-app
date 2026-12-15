@@ -802,8 +802,8 @@ function renderCharBlockBanner(chat) {
         el.innerHTML = `<span class="cbb-text">你已拉黑 ${chat.remarkName || chat.name}，TA 的消息收不到</span><button type="button" class="cbb-alt-btn" onclick="event.stopPropagation();MieAltsUI.quickMineFromBanner('${chat.id}')">换个身份找好友</button>`;
         el.style.display = 'flex';
     } else if (isPrivate && chat.blockedByChar) {
-        el.textContent = `你已被 ${chat.remarkName || chat.name} 拉黑，消息 TA 收不到`;
-        el.style.display = 'block';
+        el.innerHTML = `<span class="cbb-text">你已被 ${chat.remarkName || chat.name} 拉黑，消息 TA 收不到</span><button type="button" class="cbb-alt-btn" onclick="event.stopPropagation();getAiReply('${chat.id}','private')">求 TA 原谅</button>`;
+        el.style.display = 'flex';
     } else {
         el.style.display = 'none';
         el.textContent = '';
@@ -992,6 +992,9 @@ function openChatRoom(chatId, type) {
     updateCustomBubbleStyle(chatId, chat.customBubbleCss, chat.useCustomBubbleCss);
     renderMessages(false, true);
     switchScreen('chat-room-screen');
+
+    // 液态玻璃进度条：进房同步该角色的进度（条保持隐藏，右缘左滑唤出）
+    if (window.GlassBar) { try { window.GlassBar.sync(chat); } catch (e) { /* 忽略 */ } }
 
     // 小厨房做饭卡浮层：进聊天室时刷新（有在烧的锅且开关开启才显示）
     if (window.MieKitchen) { try { window.MieKitchen.dockRefresh(); } catch (e) { /* 忽略 */ } }
@@ -1204,6 +1207,10 @@ async function sendMessage() {
         hideMentionPicker();
     }
     chat.history.push(message);
+    // 向量记忆预热：先把这句话嵌好、把最相关的旧事排好，拼提示词时直接读缓存（不阻塞发送）
+    if (window.MemoryCore && typeof window.MemoryCore.warmRecall === 'function') {
+        try { window.MemoryCore.warmRecall(chat, text); } catch (e) { /* 预热失败不影响发送 */ }
+    }
     addMessageBubble(message, currentChatId, currentChatType);
     triggerHapticFeedback('success');
 

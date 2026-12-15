@@ -1776,7 +1776,11 @@ function sendRenameNotification(group, newName) {
 function generateGroupSystemPrompt(group, wbResult) {
     // 世界书：酒馆式引擎（关键词/范围/优先级分块）。破限块置顶，之后按高/中/低分块。
     const wb = wbResult || ((typeof wbRunForChat === 'function') ? wbRunForChat(group, 'group', [], 0, { static: true }) : { jailbreak: '', high: '', medium: '', low: '', depthEntries: [] });
-    const worldBooksBefore = [wb.jailbreak, wb.high, wb.medium, wb.low].filter(Boolean).join('\n\n');
+    // 系统板块开关（预设 App 里每套预设自己决定内置段开不开）
+    const sbOn = (window.SysBlocks && typeof SysBlocks.scopeOn === 'function')
+        ? SysBlocks.scopeOn(group, 'online_group')
+        : function () { return true; };
+    const worldBooksBefore = sbOn('worldbook') ? [wb.jailbreak, wb.high, wb.medium, wb.low].filter(Boolean).join('\n\n') : '';
     const worldBooksAfter = '';
     const worldBooksGuidelines = '';
 
@@ -1792,7 +1796,7 @@ function generateGroupSystemPrompt(group, wbResult) {
         prompt += `【世界书 - 背景设定】\n${worldBooksBefore}\n\n`;
     }
 
-    const journalMemoryG = (typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(group) : '';
+    const journalMemoryG = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(group) : '';
 
     if (journalMemoryG) {
         prompt += `【群聊重要回忆/总结】\n这是你需要记住的群聊往事背景：\n${journalMemoryG}\n\n`;
@@ -1946,12 +1950,20 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `   - 你的回复中只能包含第4点列出的合法格式的消息。绝对不能包含任何其他内容，如 \`[场景描述]\`, \`(心理活动)\`, \`*动作*\` 或任何格式之外的解释性文字。\n`;
     prompt += `   - 保持对话的持续性，不要主动结束对话。\n\n`;
     prompt += `\n【最终合规检查】在生成回复前，请务必检查：1) 每个角色的发言是否符合其人设；2) 是否遵守了世界书中的设定；3) 是否严格遵循了用户的要求（如"不要提到某人"等指令必须被遵守）。任何违反以上规则的内容都不可出现在回复中。\n\n`;
+    if (typeof buildChatPresetPromptSection === 'function') {
+        prompt += buildChatPresetPromptSection(group, 'online_group');
+    }
     if (typeof buildImageRulesPromptSection === 'function') {
         prompt += buildImageRulesPromptSection(null);
     }
     prompt += `现在，请根据以上设定，开始扮演群聊中的所有角色。`;
     if (group.me && group.me.nickname) {
         prompt = prompt.replace(/\{\{user\}\}/gi, group.me.nickname);
+    }
+
+    // 系统板块：把这套预设关掉的内置段落整段删掉
+    if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
+        prompt = SysBlocks.apply(prompt, group, 'online_group');
     }
 
     return prompt;

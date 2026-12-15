@@ -567,9 +567,12 @@ function _collectRegexRules() {
 
 /* ===== 应用层（供提示词 / 消息处理调用） ===== */
 
-function getBuiltinDefaultChatPreset() {
+function getBuiltinDefaultChatPreset(scope) {
     const presets = _getChatPresets();
-    return presets.find(p => p && p.isDefault) || null;
+    const sc = scope || 'online_solo';
+    const hit = presets.find(p => p && p.isDefault && !p.optIn && (p.scope || 'online_solo') === sc);
+    if (hit) return hit;
+    return presets.find(p => p && p.isDefault && !p.optIn) || null;
 }
 
 /* 时间感知加强开关 = 默认预设启用 + 「时间感知加强」条目启用（兼容旧的全局开关字段） */
@@ -583,58 +586,209 @@ function isTimePerceptionEnabled() {
 }
 window.isTimePerceptionEnabled = isTimePerceptionEnabled;
 
-/* 组装本轮生效的预设列表：默认预设（启用时）始终参与，角色专属/全局激活预设叠加（去重） */
-function _collectActiveChatPresets(character) {
+/* 组装本轮生效的预设列表：默认预设（启用时）始终参与，角色专属/全局激活预设叠加（去重）
+   scope：线上私聊 / 群聊 / 电话 / 线下，各自一套，互不干扰 */
+function _collectActiveChatPresets(character, scope) {
+    const sc = scope || 'online_solo';
     const collected = [];
-    const def = getBuiltinDefaultChatPreset();
-    if (def && def.enabled !== false) collected.push(def);
-    const active = getActiveChatPreset(character);
+    // 本场景所有内置预设：默认那套一直参与；心绪版这类可选的，点启用才叠加
+    _getChatPresets().forEach(p => {
+        if (!p || !p.isDefault) return;
+        if ((p.scope || 'online_solo') !== sc) return;
+        if (p.enabled === false) return;
+        collected.push(p);
+    });
+    const active = getActiveChatPreset(character, sc);
     if (active && active.enabled !== false && !collected.includes(active)) collected.push(active);
     return collected;
 }
 
-function getActiveChatPreset(character) {
+/* 角色（有 members 的是群）——统一取「这个对象绑到某场景的预设 id」 */
+function _isGroupLike(obj) {
+    return !!obj && Array.isArray(obj.members);
+}
+
+function _boundPresetId(obj, scope) {
+    if (!obj) return '';
+    const map = obj.exclusiveChatPresetByScope || {};
+    if (map[scope]) return map[scope];
+    // 兼容旧字段：只当线上私聊用
+    if (scope === 'online_solo' && obj.exclusiveChatPreset) return obj.exclusiveChatPreset;
+    return '';
+}
+
+/* 给对象绑定/解绑某场景的预设 */
+function setExclusiveChatPreset(obj, scope, presetId) {
+    if (!obj) return;
+    obj.exclusiveChatPresetByScope = obj.exclusiveChatPresetByScope || {};
+    if (presetId) obj.exclusiveChatPresetByScope[scope] = presetId;
+    else delete obj.exclusiveChatPresetByScope[scope];
+    if (scope === 'online_solo') {
+        if (presetId) obj.exclusiveChatPreset = presetId;
+        else delete obj.exclusiveChatPreset;
+    }
+    saveData();
+}
+window.setExclusiveChatPreset = setExclusiveChatPreset;
+
+/* 某个对象对某预设的板块覆盖：{ presetId: { blockId: false } }，没记录=跟随预设 */
+function getPresetBlockOverride(obj, presetId) {
+    if (!obj || !obj.presetBlockOverrides) return {};
+    return obj.presetBlockOverrides[presetId] || {};
+}
+
+function setPresetBlockOverride(obj, presetId, blockId, enabled) {
+    if (!obj) return;
+    obj.presetBlockOverrides = obj.presetBlockOverrides || {};
+    const map = obj.presetBlockOverrides[presetId] || (obj.presetBlockOverrides[presetId] = {});
+    if (enabled === null || typeof enabled === 'undefined') delete map[blockId];
+    else map[blockId] = enabled;
+    if (!Object.keys(map).length) delete obj.presetBlockOverrides[presetId];
+    saveData();
+}
+window.getPresetBlockOverride = getPresetBlockOverride;
+window.setPresetBlockOverride = setPresetBlockOverride;
+
+function getActiveChatPreset(character, scope) {
+    const sc = scope || 'online_solo';
     const presets = _getChatPresets();
     if (!presets.length) return null;
     let preset = null;
-    if (character && character.exclusiveChatPreset) {
-        preset = presets.find(p => p.id === character.exclusiveChatPreset);
+    // 1. 角色 / 群 专属绑定（只认同一场景的预设，避免把私聊预设套到电话上）
+    const boundId = _boundPresetId(character, sc);
+    if (boundId) {
+        const bound = presets.find(p => p.id === boundId);
+        if (bound && (bound.scope || 'online_solo') === sc) preset = bound;
     }
-    if (!preset && db.cotSettings && db.cotSettings.activeChatPresetId) {
+    // 2. 预设 App 里「启用」的那一套（每个场景各自一个）
+    if (!preset && db.presetApp && db.presetApp.activeByScope) {
+        const id = db.presetApp.activeByScope[sc];
+        if (id) preset = presets.find(p => p.id === id);
+    }
+    // 3. 旧字段兜底（只对线上私聊）
+    if (!preset && sc === 'online_solo' && db.cotSettings && db.cotSettings.activeChatPresetId) {
         preset = presets.find(p => p.id === db.cotSettings.activeChatPresetId);
     }
     if (!preset) return null;
+    if (preset.isDefault) return null;   // 内置的走上面的统一收集，不占激活位
+    if ((preset.scope || 'online_solo') !== sc) return null;
     return preset.enabled === false ? null : preset;
 }
 
-function buildChatPresetPromptSection(character) {
-    const presets = _collectActiveChatPresets(character);
+/* 板块的注入位置：
+   after_context = 上下文之后（默认，跟在系统规则后面）
+   deep          = 深度注入（更靠前，混在角色设定/背景里）
+   tail          = 尾部锁定（整段提示词的最末尾，模型最后看到）
+   只有线上私聊真的把三处拆开，其他场景结构不同，统一按全部注入。 */
+const PRESET_POSITIONS = {
+    after_context: '上下文之后',
+    deep: '深度注入',
+    tail: '尾部锁定'
+};
+window.PRESET_POSITIONS = PRESET_POSITIONS;
+
+function _presetEntryPosition(e) {
+    const p = e && e.position;
+    return (p === 'deep' || p === 'tail') ? p : 'after_context';
+}
+
+function _presetEntryRole(e) {
+    const r = e && e.role;
+    return (r === 'user' || r === 'assistant') ? r : 'system';
+}
+
+/* 预设级生成参数：填了就用预设自己的，留空（undefined）就跟随全局 */
+const PRESET_GEN_PARAMS = {
+    temperature: { name: '温度', min: 0, max: 2, step: 0.1, digits: 1, hint: '越低越稳，越高越发散' },
+    top_p: { name: 'Top P', min: 0, max: 1, step: 0.05, digits: 2, hint: '采样范围，一般不动' },
+    max_tokens: { name: '最大 Tokens', min: 0, max: 8192, step: 64, digits: 0, hint: '回复被截断时再调大' },
+    frequency_penalty: { name: '频率惩罚', min: -2, max: 2, step: 0.1, digits: 1, hint: '压低重复用词' },
+    presence_penalty: { name: '存在惩罚', min: -2, max: 2, step: 0.1, digits: 1, hint: '鼓励说新话题' }
+};
+window.PRESET_GEN_PARAMS = PRESET_GEN_PARAMS;
+
+// 当前生效的预设里填了的参数（多套叠加，后面的覆盖前面的）
+function getActivePresetParams(character, presetScope) {
+    const presets = _collectActiveChatPresets(character, presetScope);
+    const out = {};
+    presets.forEach(p => {
+        const params = p && p.params;
+        if (!params || typeof params !== 'object') return;
+        Object.keys(params).forEach(k => {
+            if (PRESET_GEN_PARAMS[k] && Number.isFinite(Number(params[k]))) out[k] = Number(params[k]);
+        });
+    });
+    return out;
+}
+
+/* 酒馆宏：{{setvar::名::值}} 存变量（由上往下生效），{{getvar::名}} 读出来。
+   同时支持 {{char}} / {{user}} 和旧的 {角色名} / {用户名}。 */
+function _presetRenderContent(text, charName, userName, vars) {
+    let out = String(text == null ? '' : text);
+    out = out.replace(/\{\{\s*setvar\s*::\s*([^:}]+?)\s*::\s*([\s\S]*?)\}\}/g, (m, k, v) => {
+        vars[k.trim()] = v;
+        return '';
+    });
+    out = out.replace(/\{\{\s*getvar\s*::\s*([^}]+?)\s*\}\}/g, (m, k) => {
+        const v = vars[k.trim()];
+        return v === undefined ? '' : v;
+    });
+    out = out
+        .replace(/\{\{\s*char\s*\}\}/gi, charName)
+        .replace(/\{\{\s*user\s*\}\}/gi, userName)
+        .replace(/\{角色名\}/g, charName)
+        .replace(/\{用户名\}/g, userName);
+    return out;
+}
+
+function buildChatPresetPromptSection(character, presetScope, position) {
+    const presets = _collectActiveChatPresets(character, presetScope);
     if (!presets.length) return '';
-    const charName = (character && (character.realName || character.name)) || '角色';
-    const userName = (character && character.myName) || '用户';
+    const isGroup = _isGroupLike(character);
+    const charName = isGroup
+        ? ((character && character.name) || '大家')
+        : ((character && (character.realName || character.name)) || '角色');
+    const userName = isGroup
+        ? ((character && character.me && character.me.nickname) || '用户')
+        : ((character && character.myName) || '用户');
+    const vars = (window.PresetTriggers && typeof window.PresetTriggers.initialVars === 'function')
+        ? window.PresetTriggers.initialVars(character)
+        : {};   // 宏变量：先装触发器写进去的（全局 + 本聊天），再由上往下累计 setvar
     let section = '';
     presets.forEach(preset => {
+        // 线下专属「文风」：跟自己写的板块一样参与注入，只在整段的前半部分出现一次
+        if ((!position || position === 'after_context') && preset.styleText && String(preset.styleText).trim()) {
+            section += '\n【文风】\n' + String(preset.styleText).trim() + '\n';
+        }
+        // 角色/群可以单独关掉这套预设里的某几个板块
+        const ov = getPresetBlockOverride(character, preset.id);
         const entries = (preset.promptEntries || [])
-            .filter(e => e.enabled !== false && (e.content || '').trim());
+            .filter(e => e.enabled !== false && ov[e.id] !== false && (e.content || '').trim())
+            .filter(e => !position || _presetEntryPosition(e) === position);
         if (!entries.length) return;
-        section += '\n\n【聊天预设' + (preset.isDefault ? ' · 默认' : '') + '】\n';
+        section += '\n\n【聊天预设' + (preset.isDefault ? ' · 默认' : '') + (position && position !== 'after_context' ? ' · ' + PRESET_POSITIONS[position] : '') + '】\n';
         entries.forEach(e => {
-            let content = e.content
-                .replace(/\{角色名\}/g, charName)
-                .replace(/\{用户名\}/g, userName);
+            // setvar 先算进变量表，同一块里后面的 getvar 才读得到
+            let content = _presetRenderContent(e.content, charName, userName, vars);
+            const role = _presetEntryRole(e);
             if (e.title && e.title.trim()) {
                 section += `\n<${e.title.trim()}>\n${content}\n</${e.title.trim()}>\n`;
             } else {
                 section += `\n${content}\n`;
+            }
+            if (role !== 'system') {
+                // 用非 system 身份发的板块，补一行标注，让模型知道这段是谁说的
+                section += `\n（以上一段以 ${role === 'user' ? '我' : '角色'} 的口吻发出）\n`;
             }
         });
     });
     return section;
 }
 
-function applyChatPresetRegex(text, character, scope) {
+function applyChatPresetRegex(text, character, scope, presetScope) {
     if (!text || typeof text !== 'string') return text;
-    const presets = _collectActiveChatPresets(character);
+    const sc = presetScope || (_isGroupLike(character) ? 'online_group' : 'online_solo');
+    const presets = _collectActiveChatPresets(character, sc);
     if (!presets.length) return text;
     let result = text;
     presets.forEach(preset => {
@@ -658,7 +812,14 @@ function applyChatPresetRegex(text, character, scope) {
 
 function setupChatPresetFeatures() {
     const manageBtn = document.getElementById('chat-presets-manage-btn');
-    if (manageBtn) manageBtn.addEventListener('click', openChatPresetsModal);
+    if (manageBtn) manageBtn.addEventListener('click', function () {
+        // 已抽成独立 App：这里直接跳过去，旧弹窗只作为兜底保留
+        if (window.PresetApp && document.getElementById('preset-app-screen')) {
+            window.PresetApp.open();
+            return;
+        }
+        openChatPresetsModal();
+    });
 
     const closeBtn = document.getElementById('chat-presets-close-btn');
     if (closeBtn) closeBtn.addEventListener('click', function () {

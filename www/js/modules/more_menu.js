@@ -23,6 +23,8 @@ function initMoreMenu() {
     function runMenuAction(action) {
         if (action === 'status-bar') {
             openStatusBarManager();
+        } else if (action === 'alchemy') {
+            if (window.Alchemy) window.Alchemy.open();
         } else if (action === 'calendar') {
             window._calReturnScreen = 'more-screen';
             switchScreen('calendar-screen');
@@ -40,6 +42,9 @@ function initMoreMenu() {
             if (window.MieChatListBg) window.MieChatListBg.open();
         } else if (action === 'cot-settings') {
             switchScreen('cot-settings-screen');
+        } else if (action === 'alt-center') {
+            switchScreen('alt-center-screen');
+            if (window.MieAltsCenter) window.MieAltsCenter.render();
         } else if (action === 'function-panel-manager') {
             if (window.MieFunctionPanelManager) window.MieFunctionPanelManager.open();
         } else if (action === 'sticker-manager') {

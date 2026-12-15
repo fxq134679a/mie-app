@@ -2157,9 +2157,9 @@ body.dark-mode .odpc-save { color: #eef1f7; }
 }
 #memory-journal-screen:not(.od-mode) .app-header .back-btn { color: #111; }
 
-/* 页面果冻入场 */
+/* 页面入场：直接显示，不做果冻弹跳（用户要求去掉进入总结页时的弹一下） */
 #memory-journal-screen:not(.od-mode) main.content {
-    animation: liquidJellyIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: none;
 }
 
 /* 卡片：白玻璃圆角，去掉信封纸纹/封盖折角/蜡封 */
@@ -2197,7 +2197,7 @@ body.dark-mode .odpc-save { color: #eef1f7; }
 /* ---------- 详情页：白玻璃信纸 ---------- */
 #memory-journal-detail-screen .content {
     background: #f2f2f4 !important;
-    animation: liquidJellyIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: none;
 }
 #memory-journal-detail-screen .app-header {
     background: rgba(255, 255, 255, 0.78);
@@ -2412,4 +2412,152 @@ body.dark-mode .odpc-save { color: #eef1f7; }
     max-width: 100%;
     display: block;
     font-size: calc(14px * var(--app-font-scale, 1));
+}
+
+/* ============ 总结检索条（步骤二）============
+   沿用 App 现有语言：圆角浅底输入框 + 胶囊筛选 + 纸卡墨色，不改既有卡片结构 */
+.jr-search { padding: 10px 15px 4px; }
+.jr-search .jr-search-box { position: relative; display: flex; align-items: center; }
+.jr-search .jr-search-box > svg { position: absolute; left: 12px; color: #9a9a9f; pointer-events: none; }
+#jr-search-input {
+    width: 100%;
+    padding: 10px 34px 10px 36px;
+    border-radius: 20px;
+    border: 1px solid rgba(0, 0, 0, .05);
+    background: rgba(0, 0, 0, .03);
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    color: #333;
+    outline: none;
+    transition: background .25s, border-color .25s, box-shadow .25s;
+    font-family: "Songti SC", "Noto Serif SC", "SimSun", "Times New Roman", serif;
+    -webkit-appearance: none;
+}
+#jr-search-input:focus {
+    background: #fff;
+    border-color: var(--primary-color, #a5c1d6);
+    box-shadow: 0 0 0 3px rgba(165, 193, 214, .1);
+}
+#jr-search-input::-webkit-search-cancel-button,
+#jr-search-input::-webkit-search-decoration { display: none; }
+.jr-search .jr-search-clear {
+    position: absolute; right: 8px;
+    width: 22px; height: 22px; padding: 0;
+    display: none; align-items: center; justify-content: center;
+    border: none; border-radius: 50%;
+    background: rgba(0, 0, 0, .06); color: #777;
+    font-size: calc(10px * var(--app-font-scale, 1)); line-height: 1;
+    cursor: pointer;
+}
+.jr-search .jr-search-clear.show { display: flex; }
+.jr-search .jr-search-bar {
+    display: flex; gap: 6px; margin-top: 8px;
+    overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.jr-search .jr-search-bar::-webkit-scrollbar { display: none; }
+.jr-search .jr-chip {
+    flex: 0 0 auto;
+    padding: 5px 11px;
+    border: none; border-radius: 14px;
+    background: rgba(0, 0, 0, .045); color: #666;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    font-family: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .2s, color .2s;
+}
+.jr-search .jr-chip.is-on { background: #111; color: #fff; }
+.jr-search .jr-search-meta {
+    margin-top: 7px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: #a0a0a6;
+}
+.jr-search .jr-search-meta b { color: #666; font-weight: 600; }
+
+/* 命中原话：卡片里追加的一小段原文 */
+.journal-card.jr-hit { box-shadow: 0 0 0 2px rgba(143, 53, 69, .26), 0 8px 20px -10px rgba(90, 70, 45, .35), 0 2px 6px -2px rgba(90, 70, 45, .18); }
+.jr-hit-note {
+    position: relative; z-index: 2;
+    margin-top: 9px; padding-top: 8px;
+    border-top: 1px dashed rgba(107, 74, 54, .22);
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.6; color: var(--j-ink);
+    opacity: .85;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.jr-hit-note b { font-weight: 700; margin-right: 5px; opacity: .9; }
+
+/* ============ 记忆方式（步骤三）：放在总结设置弹窗里，沿用胶囊 + 小字说明 ============ */
+.jr-memmode { margin: 12px 0 6px; padding: 12px 13px; border-radius: 14px; background: rgba(0, 0, 0, .03); }
+.jr-memmode-title { font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; color: #333; margin-bottom: 9px; }
+.jr-memmode-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.jr-mode-chip {
+    border: none; border-radius: 14px; padding: 6px 12px;
+    background: rgba(0, 0, 0, .05); color: #666;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-family: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .2s, color .2s;
+}
+.jr-mode-chip.is-on { background: #111; color: #fff; }
+.jr-memmode-status { margin-top: 9px; font-size: calc(11px * var(--app-font-scale, 1)); line-height: 1.65; color: #8d8d92; }
+.jr-memmode-actions { display: flex; gap: 8px; margin-top: 10px; }
+.jr-memmode-actions button {
+    border: none; border-radius: 14px; padding: 7px 12px;
+    background: rgba(0, 0, 0, .05); color: #444;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-family: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.jr-memmode-actions button:active { opacity: .6; }
+
+/* ---------- 总结详情 · 记忆标记（星级 / 情绪 / 主题 / 关键词）----------
+   只在详情页正文下面多一块，不碰卡片、列表和信纸本身的样式。 */
+#journal-detail-tags { margin-top: 18px; }
+#journal-detail-tags:empty { display: none; }
+.jd-tags-row {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+    font-size: calc(12px * var(--app-font-scale, 1)); color: #9a8b7a;
+    margin-top: 8px;
+}
+.jd-tags-label { letter-spacing: 1px; opacity: .8; }
+.jd-stars { display: inline-flex; gap: 2px; }
+.jd-star {
+    background: none; border: 0; padding: 0 1px; line-height: 1;
+    font-size: calc(17px * var(--app-font-scale, 1)); color: #cbbba6;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.jd-star.on { color: #c98a2d; }
+.jd-star:active { transform: scale(.9); }
+.jd-imp { color: #c0ae95; letter-spacing: .5px; }
+.jd-chips { gap: 6px; }
+.jd-chip {
+    display: inline-block; padding: 2px 8px; border-radius: 10px;
+    background: rgba(160, 140, 112, .12); color: #7d6a55;
+    font-size: calc(11px * var(--app-font-scale, 1)); line-height: 1.6;
+}
+.jd-chip.emo { background: rgba(201, 138, 45, .14); color: #a9722a; }
+.jd-chip.kw { background: rgba(120, 120, 130, .10); color: #7b7b86; }
+.jd-chips-empty { color: #bfb2a1; font-size: calc(11px * var(--app-font-scale, 1)); }
+.jd-tags-editbtn {
+    margin-left: auto; background: none; border: 1px solid rgba(160,140,112,.35);
+    border-radius: 10px; padding: 2px 10px; color: #8b7761; cursor: pointer;
+    font-size: calc(11px * var(--app-font-scale, 1)); font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+}
+.jd-tags-edit { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.jd-tags-edit label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: calc(12px * var(--app-font-scale, 1)); color: #9a8b7a;
+}
+.jd-tags-edit input {
+    flex: 1; min-width: 0; padding: 6px 9px; border-radius: 8px;
+    border: 1px solid rgba(160, 140, 112, .3); background: rgba(255,255,255,.55);
+    font-size: calc(13px * var(--app-font-scale, 1)); color: #5c4a38; font-family: inherit;
+}
+.jd-tags-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.jd-tags-btns button {
+    padding: 4px 14px; border-radius: 9px; border: 1px solid rgba(160,140,112,.35);
+    background: rgba(201,138,45,.12); color: #8b6a34; cursor: pointer;
+    font-size: calc(12px * var(--app-font-scale, 1)); font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
 }

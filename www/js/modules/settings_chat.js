@@ -1,4 +1,4 @@
-﻿// --- 聊天设置与管理逻辑 ---
+// --- 聊天设置与管理逻辑 ---
 
 // 角色专属提示音的下拉选项：跟随全局 + 预设库列表（当前值是没入过库的自定义 URL 时原样保留）
 function charSoundOptionsHTML(currentUrl) {
@@ -329,6 +329,29 @@ function setupChatSettings() {
     document.getElementById('setting-exclusive-reply').addEventListener('toggle', () => {
         window.ClawdTemp?.mount();
     });
+    const exclusiveTempSection = document.getElementById('setting-exclusive-temp');
+    if (exclusiveTempSection) {
+        exclusiveTempSection.addEventListener('toggle', () => {
+            window.ClawdTemp?.mount();
+        });
+    }
+    // 折叠标题右侧的开关：只切开关，不连带展开/收起
+    document.querySelectorAll('#setting-tab-exclusive .exclusive-sub-section > summary, #setting-tab-exclusive .exclusive-settings-section > summary').forEach((sum) => {
+        if (sum.dataset.foldBound) return;
+        sum.dataset.foldBound = '1';
+        const sw = sum.querySelector('.kkt-switch');
+        if (sw) {
+            sw.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                ev.preventDefault();
+                const input = sw.querySelector('input');
+                if (input) {
+                    input.checked = !input.checked;
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+        }
+    });
     
     const useCustomCssCheckbox = document.getElementById('setting-use-custom-css'),
         customCssTextarea = document.getElementById('setting-custom-bubble-css'),
@@ -484,19 +507,30 @@ function setupChatSettings() {
                 if (!confirm(`确定要解除拉黑该好友吗？`)) return;
                 character.blockedByMe = false;
                 delete character.blockedAt;
+                /* 让 TA 知道门重新开了：下次生成时注入「刚被放出来」的提示 */
+                character.blockReleasedAt = Date.now();
+                character.blockReleasedJustFreed = true;
+                character.blockOutreachDone = false;
                 await saveData();
                 loadSettingsToSidebar();
                 renderChatList();
+                if (typeof renderCharBlockBanner === 'function') renderCharBlockBanner(character);
                 showToast('已解除拉黑');
             } else {
                 if (!confirm(`确定要拉黑该好友吗？`)) return;
                 character.blockedByMe = true;
                 character.blockedAt = Date.now();
                 character.altAutoAt = Date.now(); // 被拉黑后 TA 可能开小号来找你
+                /* 每个拉黑周期只判定一次「门外动作」：大号验证 / 小号 / 不做 */
+                character.blockOutreachDone = false;
+                character.blockOutreachAt = 0;
+                character.blockOutreachAction = '';
+                character.blockOutreachNextAt = 0;
                 character.unreadCount = 0;
                 await saveData();
                 loadSettingsToSidebar();
                 renderChatList();
+                if (typeof renderCharBlockBanner === 'function') renderCharBlockBanner(character);
                 showToast('已拉黑该好友');
             }
         });
@@ -784,6 +818,17 @@ function initAvatarFrameSettings() {
     const loadLib = () => { try { return JSON.parse(localStorage.getItem(LIB_KEY) || '[]'); } catch (e) { return []; } };
     const saveLib = (lib) => { try { localStorage.setItem(LIB_KEY, JSON.stringify(lib)); } catch (e) { showToast('头像库存储空间不足'); } };
 
+    /* ── 头像框分类：分类表存一份，每个库条目上挂 cat 字段 ── */
+    const CAT_KEY = 'afm_frame_cats';
+    const loadCats = () => { try { const a = JSON.parse(localStorage.getItem(CAT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+    const saveCats = (list) => { try { localStorage.setItem(CAT_KEY, JSON.stringify(list)); } catch (e) {} };
+    let libCatId = '';                   // 当前筛选的分类，'' = 全部
+    let catAssignMode = false;            // 管理分类：只显示未分类的框，选中后移到分类
+    const catSel = new Set();             // 管理分类里选中的框 id
+    let catGroupEdit = false;             // 分类面板的「管理分类组」：显示改名 / 删除
+    let catPickForMove = false;           // 面板处于「挑一个分类来放选中的框」状态
+    const catOf = (item) => (item && item.cat) || '';
+
     let selectedSide = 'char';           // 当前编辑侧
     let libManageMode = false;           // 头像库批量删除模式
     const libSelected = new Set();       // 批量删除选中的 id
@@ -942,10 +987,12 @@ function initAvatarFrameSettings() {
     const syncDock = () => {
         const dock = document.getElementById('afm-float-dock');
         if (!dock) return;
-        const show = editMode || libManageMode;
+        const show = editMode || libManageMode || catAssignMode;
         dock.style.display = show ? 'flex' : 'none';
         document.getElementById('afm-edit-bar').style.display = editMode ? 'flex' : 'none';
         document.getElementById('afm-lib-manage-bar').style.display = (!editMode && libManageMode) ? 'flex' : 'none';
+        const assignBar = document.getElementById('afm-cat-assign-bar');
+        if (assignBar) assignBar.style.display = (!editMode && catAssignMode) ? 'flex' : 'none';
         const win = document.querySelector('#avatar-frame-modal .modal-window');
         if (win) win.classList.toggle('afm-dock-open', show);
     };
@@ -963,9 +1010,22 @@ function initAvatarFrameSettings() {
     const setLibExpanded = (on) => {
         libExpanded = on;
         closeMenu();
+        if (on) {
+            openPageGroups.clear();   // 每次进来都是全折叠，方便一眼扫页码
+            libCatId = '';
+            catAssignMode = false;
+            catSel.clear();
+            catGroupEdit = false;
+            catPickForMove = false;
+            closeCatSheet();
+        }
         if (!on) {
             if (editMode) { editMode = false; editing = null; pendingEdits.clear(); }
             if (libManageMode) { libManageMode = false; libSelected.clear(); }
+            if (catAssignMode) { catAssignMode = false; catSel.clear(); }
+            catGroupEdit = false;
+            catPickForMove = false;
+            closeCatSheet();
         }
         syncHeads();
         renderLib();
@@ -976,22 +1036,42 @@ function initAvatarFrameSettings() {
 
     // 编辑模式的页面形态：藏掉角色/我的切换、移除框按钮和库头图标，网格改两组
     const syncEditUi = () => {
-        document.getElementById('afm-lib-grid').style.display = editMode ? 'none' : '';
+        // 全部头像框页（浏览态）＝纯框墙：只留分组网格，预览台和库头都收起
+        const allPagesView = libExpanded && !editMode && !libManageMode;
+        const catViewOnUi = libCatView && !libExpanded && !editMode && !libManageMode;
+        document.getElementById('afm-lib-grid').style.display = (editMode || catViewOnUi) ? 'none' : '';
+        const catGroupsUi = document.getElementById('afm-lib-catgroups');
+        if (catGroupsUi) catGroupsUi.style.display = catViewOnUi ? 'flex' : 'none';
+        const pagesEl = document.getElementById('afm-lib-pages');
+        if (pagesEl) pagesEl.style.display = 'none';
+        // 「按分类看」图标：只在头像库主页出现，开着时高亮
+        const catViewBtnUi = document.getElementById('afm-lib-catview-btn');
+        if (catViewBtnUi) {
+            catViewBtnUi.style.display = (libExpanded || editMode || libManageMode) ? 'none' : '';
+            catViewBtnUi.classList.toggle('active', !!catViewOnUi);
+        }
         document.getElementById('afm-lib-sections').style.display = editMode ? '' : 'none';
-        document.getElementById('afm-lib-header').style.display = editMode ? 'none' : '';
+        document.getElementById('afm-lib-header').style.display = (editMode || libExpanded) ? 'none' : '';
         document.querySelector('#avatar-frame-modal .afm-fs-ops').style.display = editMode ? 'none' : '';
         document.querySelector('#avatar-frame-modal .afm-fs-side-switch').style.display = editMode ? 'none' : '';
+        const stageEl = document.querySelector('#avatar-frame-modal .afm-fs-stage');
+        if (stageEl) stageEl.style.display = (libExpanded && !editMode) ? 'none' : '';
+        // 全部框页不再分页：页码跳转行一律隐藏
+        const jumpEl = document.getElementById('afm-page-jump');
+        if (jumpEl) jumpEl.style.display = 'none';
         document.getElementById('afm-edit-hint').style.display = (editMode && !editing) ? '' : 'none';
 
-        // 全部页右上角三个功能：互相让位 + 当前项高亮
+        // 全部页右上角：只留「分类」；上传 / 删除 / 编辑位置三个图标这一页不再显示
         const editBtn = document.getElementById('afm-all-edit-btn');
         const delBtn = document.getElementById('afm-all-delete-btn');
         const upBtn = document.getElementById('afm-all-upload-btn');
-        editBtn.classList.toggle('active', editMode);
-        delBtn.classList.toggle('active', libManageMode);
-        editBtn.style.display = libManageMode ? 'none' : '';
-        delBtn.style.display = editMode ? 'none' : '';
-        upBtn.style.display = (editMode || libManageMode) ? 'none' : '';
+        if (editBtn) { editBtn.classList.remove('active'); editBtn.style.display = 'none'; }
+        if (delBtn) { delBtn.classList.remove('active'); delBtn.style.display = 'none'; }
+        if (upBtn) upBtn.style.display = 'none';
+        // 分类条：只在「全部头像框」页出现
+        const catBar = document.getElementById('afm-cat-bar');
+        if (catBar) catBar.style.display = (libExpanded && !editMode && !libManageMode && !catAssignMode) ? '' : 'none';
+        if (libExpanded && !editMode && !libManageMode && !catAssignMode) renderCatBar();
 
         syncHeads();
         syncDock();
@@ -1084,13 +1164,69 @@ function initAvatarFrameSettings() {
         renderLib();
     });
 
-    // 返回：编辑/删除模式先退模式，否则回头像框设置主页
+    // 返回：管理/分类模式先退模式，否则回头像框设置主页
     document.getElementById('afm-all-back').addEventListener('click', () => {
         triggerHapticFeedback('light');
+        if (catAssignMode) { exitAssignMode(); return; }
         if (editMode) { leaveEdit(); showToast('已退出编辑'); return; }
         if (libManageMode) { exitManageMode(); return; }
         setLibExpanded(false);
     });
+
+    /* ── 分类面板的交互 ── */
+    const createCatFromInput = () => {
+        const inp = document.getElementById('afm-cat-name-input');
+        if (!inp) return;
+        const v = String(inp.value || '').trim();
+        if (!v) { showToast('先写个分类名字'); return; }
+        const cats = loadCats();
+        if (cats.some(c => c.name === v)) { showToast('已经有同名分类'); return; }
+        cats.push({ id: 'cat_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5), name: v });
+        saveCats(cats);
+        inp.value = '';
+        renderCatList();
+        renderCatBar();
+        showToast('已创建「' + v + '」');
+    };
+    const catOpenBtn = document.getElementById('afm-all-cat-btn');
+    if (catOpenBtn) catOpenBtn.addEventListener('click', () => { triggerHapticFeedback('light'); openCatSheet(''); });
+    const catCloseBtn = document.getElementById('afm-cat-close');
+    if (catCloseBtn) catCloseBtn.addEventListener('click', () => closeCatSheet());
+    const catCreateBtn = document.getElementById('afm-cat-create-btn');
+    if (catCreateBtn) catCreateBtn.addEventListener('click', createCatFromInput);
+    const catNameInput = document.getElementById('afm-cat-name-input');
+    if (catNameInput) catNameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); createCatFromInput(); } });
+    const catManageFrames = document.getElementById('afm-cat-manage-frames');
+    if (catManageFrames) catManageFrames.addEventListener('click', () => {
+        closeCatSheet();
+        libManageMode = true;
+        libSelected.clear();
+        catAssignMode = false;
+        editMode = false;
+        libCatId = '';
+        const db2 = document.getElementById('afm-lib-delete-btn');
+        if (db2) db2.textContent = '删除选中 (0)';
+        renderLib();
+        syncEditUi();
+    });
+    const catManageAssign = document.getElementById('afm-cat-manage-assign');
+    if (catManageAssign) catManageAssign.addEventListener('click', () => enterAssignMode());
+    const catManageGroups = document.getElementById('afm-cat-manage-groups');
+    if (catManageGroups) catManageGroups.addEventListener('click', () => {
+        catGroupEdit = !catGroupEdit;
+        const newRow = document.querySelector('#afm-cat-sheet .afm-cat-new');
+        if (newRow) newRow.style.display = catGroupEdit ? 'none' : '';
+        renderCatList();
+        showToast(catGroupEdit ? '可以改名或删除了' : '已退出分类组管理');
+    });
+    const catAssignBtn = document.getElementById('afm-cat-assign-btn');
+    if (catAssignBtn) catAssignBtn.addEventListener('click', () => {
+        if (!catSel.size) { showToast('先点头像框选一个'); return; }
+        if (!loadCats().length) { showToast('还没有分类，先创建一个'); return; }
+        openCatSheet('move');
+    });
+    const catAssignDone = document.getElementById('afm-cat-assign-done');
+    if (catAssignDone) catAssignDone.addEventListener('click', () => exitAssignMode());
 
     // 取消 = 丢掉这次没固定的改动，直接退出编辑模式
     document.getElementById('afm-edit-cancel-btn').addEventListener('click', () => {
@@ -1178,6 +1314,25 @@ function initAvatarFrameSettings() {
     // 普通模式：平铺，点一下套到当前侧，位置直接用这个框调好的那一套
     // 编辑模式：分「未固定 / 已固定」两组，点一下选中它来调位置
     let libRenderToken = 0;   // 防并发重复渲染（打开时会连续触发两次 renderLib）
+    const LIB_PAGE_SIZE = 12;  // 主页每页 4×3 个；全部头像框页也按这个数分组
+    let libPage = 0;           // 主页当前页（0 起）
+    let libCatView = false;    // 主页切成「按分类看」：分页网格换成分类分组
+    const openCatGrp = new Set();  // 分类分组里被手动折叠的分类 id
+    const openPageGroups = new Set();  // 全部框页里手动展开的页号（默认全折叠，方便快速翻到某一页）
+
+    // 全部框页里的「第 N 页」折叠开关
+    function togglePageGroup(pageNo, forceOpen) {
+        const wrap = document.getElementById('afm-lib-pages');
+        if (!wrap) return;
+        const group = wrap.querySelector('.afm-page-group[data-page="' + pageNo + '"]');
+        if (!group) return;
+        const grid = group.querySelector('.afm-page-grid');
+        const next = (typeof forceOpen === 'boolean') ? forceOpen : !group.classList.contains('is-open');
+        group.classList.toggle('is-open', next);
+        if (grid) grid.style.display = next ? 'grid' : 'none';
+        if (next) openPageGroups.add(pageNo); else openPageGroups.delete(pageNo);
+        if (typeof forceOpen !== 'boolean') triggerHapticFeedback('light');
+    }
     const renderLib = async () => {
         const token = ++libRenderToken;
         const grids = {
@@ -1185,21 +1340,58 @@ function initAvatarFrameSettings() {
             loose: document.getElementById('afm-lib-grid-loose'),
             fixed: document.getElementById('afm-lib-grid-fixed')
         };
+        const pagesWrap = document.getElementById('afm-lib-pages');
         const empty = document.getElementById('afm-lib-empty');
         const emptyLoose = document.getElementById('afm-lib-empty-loose');
         const bar = document.getElementById('afm-lib-manage-bar');
-        const lib = loadLib();
-        // 主页只看最近三行（4×3=12 个），全部头像框页/编辑/删除模式才铺开
-        const list = (libExpanded || editMode || libManageMode) ? lib : lib.slice(0, 12);
+        const libAll = loadLib();
+        // 分类筛选：管理分类时只看没归类的；点了某个分类只看那一类
+        const lib = catAssignMode
+            ? libAll.filter(it => !catOf(it))
+            : (libManageMode ? libAll : (libCatId ? libAll.filter(it => catOf(it) === libCatId) : libAll));
+        // 全部头像框页（浏览态）：按 12 个一组，每组前面标「第 N 页」
+        const allPages = libExpanded && !editMode && !libManageMode;
+        // 主页「按分类看」：分页网格换成分类分组（每组标题 + 该类的框）
+        const catViewOn = libCatView && !libExpanded && !editMode && !libManageMode;
+        const totalPages = Math.max(1, Math.ceil(lib.length / LIB_PAGE_SIZE));
+        if (libPage > totalPages - 1) libPage = totalPages - 1;
+        if (libPage < 0) libPage = 0;
+        // 主页只渲染当前页；编辑 / 删除 / 全部页 / 分类视图才铺开
+        const pageList = lib.slice(libPage * LIB_PAGE_SIZE, libPage * LIB_PAGE_SIZE + LIB_PAGE_SIZE);
+        const list = (allPages || editMode || libManageMode || catViewOn) ? lib : pageList;
         Object.values(grids).forEach(g => { g.innerHTML = ''; });
+        if (pagesWrap) pagesWrap.innerHTML = '';
+        const catGroupsEl = document.getElementById('afm-lib-catgroups');
+        if (catGroupsEl) catGroupsEl.innerHTML = '';
         empty.style.display = lib.length ? 'none' : 'block';
-        if (bar) bar.style.display = libManageMode ? 'flex' : 'none';
-        const titleEl = document.getElementById('afm-lib-title');
-        if (titleEl) {
-            titleEl.textContent = (lib.length > 12 && !libExpanded)
-                ? `头像库 · ${Math.min(12, lib.length)}/${lib.length}`
-                : `头像库 · ${lib.length}`;
+        if (empty) {
+            const showEmpty = !lib.length;
+            empty.style.display = showEmpty ? 'block' : 'none';
+            if (showEmpty && libExpanded) {
+                empty.textContent = catAssignMode ? '没有未分类的头像框了' : (libCatId ? '这个分类还没有头像框' : '还没有头像框');
+            }
         }
+        if (bar) bar.style.display = libManageMode ? 'flex' : 'none';
+        // 网格 / 分组墙 / 分页条三者的显隐
+        // 全部页不分页：一个网格平铺到底（分类筛选后同样平铺）
+        grids.flat.style.display = (editMode || catViewOn) ? 'none' : '';
+        if (pagesWrap) pagesWrap.style.display = 'none';
+        if (catGroupsEl) catGroupsEl.style.display = catViewOn ? 'flex' : 'none';
+        const pager = document.getElementById('afm-lib-pager');
+        const pagerOn = !libExpanded && !editMode && !libManageMode && !catViewOn && lib.length > 0;
+        if (pager) {
+            pager.style.display = pagerOn ? 'flex' : 'none';
+            const inp = document.getElementById('afm-page-input');
+            const tot = document.getElementById('afm-page-total');
+            if (inp) { inp.value = libPage + 1; inp.max = totalPages; }
+            if (tot) tot.textContent = '/ ' + totalPages;
+            const prev = document.getElementById('afm-page-prev');
+            const next = document.getElementById('afm-page-next');
+            if (prev) prev.disabled = libPage <= 0;
+            if (next) next.disabled = libPage >= totalPages - 1;
+        }
+        const titleEl = document.getElementById('afm-lib-title');
+        if (titleEl) titleEl.textContent = lib.length ? `头像库 · ${lib.length}` : '头像库';
         const allBtn = document.getElementById('afm-lib-all-btn');
         if (allBtn) allBtn.style.display = (libExpanded || editMode || libManageMode) ? 'none' : '';
         const upBtn = document.getElementById('afm-lib-upload-btn');
@@ -1207,7 +1399,74 @@ function initAvatarFrameSettings() {
         const countEl = document.getElementById('afm-all-count');
         if (countEl) countEl.textContent = lib.length ? ` · ${lib.length}` : '';
         let loose = 0, fixed = 0;
-        for (const item of list) {
+        // 主页分类视图：按分类建组（有分类的组 + 未分类组），组标题可点开折叠
+        const catGrpMap = new Map();
+        if (catViewOn && catGroupsEl) {
+            const cats = loadCats();
+            const mkGrp = (key, name) => {
+                const grp = document.createElement('div');
+                grp.className = 'afm-cat-grp';
+                grp.dataset.key = key;
+                const head = document.createElement('button');
+                head.type = 'button';
+                head.className = 'afm-cat-grp-head';
+                head.innerHTML = '<span class="afm-cat-grp-title">' + name + '</span>'
+                    + '<span class="afm-cat-grp-count">0</span>'
+                    + '<span class="afm-cat-grp-caret">›</span>';
+                const g = document.createElement('div');
+                g.className = 'afm-lib-grid';
+                const isOpen = !openCatGrp.has(key);
+                grp.classList.toggle('is-open', isOpen);
+                g.style.display = isOpen ? '' : 'none';
+                head.addEventListener('click', () => {
+                    const open = !grp.classList.contains('is-open');
+                    grp.classList.toggle('is-open', open);
+                    g.style.display = open ? '' : 'none';
+                    if (open) openCatGrp.delete(key); else openCatGrp.add(key);
+                    triggerHapticFeedback('light');
+                });
+                grp.appendChild(head);
+                grp.appendChild(g);
+                catGroupsEl.appendChild(grp);
+                return { grp, grid: g, countEl: head.querySelector('.afm-cat-grp-count'), n: 0 };
+            };
+            if (!cats.length) {
+                const hint = document.createElement('div');
+                hint.className = 'afm-cat-grp-hint';
+                hint.textContent = '还没有分类，去「全部头像框」里创建';
+                catGroupsEl.appendChild(hint);
+            }
+            cats.forEach(c => catGrpMap.set(c.id, mkGrp(c.id, c.name)));
+            catGrpMap.set('', mkGrp('', '未分类'));
+        }
+        // 全部框页的分组：每 12 个一组，组默认折叠，点标题才展开
+        const appendToPageGroup = (wrap, idx, cell) => {
+            const pageNo = Math.floor(idx / LIB_PAGE_SIZE) + 1;
+            let group = wrap.querySelector('.afm-page-group[data-page="' + pageNo + '"]');
+            if (!group) {
+                const inGroup = Math.min(LIB_PAGE_SIZE, lib.length - (pageNo - 1) * LIB_PAGE_SIZE);
+                const isOpen = openPageGroups.has(pageNo) || catAssignMode || libManageMode || !!libCatId;
+                group = document.createElement('div');
+                group.className = 'afm-page-group' + (isOpen ? ' is-open' : '');
+                group.dataset.page = pageNo;
+                const head = document.createElement('button');
+                head.type = 'button';
+                head.className = 'afm-page-head';
+                head.innerHTML = '<span class="afm-page-num">第 ' + pageNo + ' 页</span>'
+                    + '<span class="afm-page-count">' + inGroup + ' 个</span>'
+                    + '<span class="afm-page-caret">›</span>';
+                head.addEventListener('click', () => togglePageGroup(pageNo));
+                const g = document.createElement('div');
+                g.className = 'afm-page-grid';
+                g.style.display = isOpen ? 'grid' : 'none';
+                group.appendChild(head);
+                group.appendChild(g);
+                wrap.appendChild(group);
+            }
+            group.querySelector('.afm-page-grid').appendChild(cell);
+        };
+        for (let li = 0; li < list.length; li++) {
+            const item = list[li];
             // 素材 URL：旧条目还在用 dataURL，新条目从 IndexedDB 取 Blob URL
             let url = null;
             if (item.src) url = item.src;
@@ -1216,7 +1475,7 @@ function initAvatarFrameSettings() {
             if (token !== libRenderToken) return;   // 已被更新的渲染接管，丢弃这次，防止格子翻倍
             const isFixedItemHere = isFixedItem(item);
             const isCurrent = !libManageMode && !editMode && (pending[selectedSide].libId === item.id || (item.src && pending[selectedSide].src === item.src) || pending[selectedSide].mediaId === item.id);
-            const isPicked = libManageMode && libSelected.has(item.id);
+            const isPicked = (libManageMode && libSelected.has(item.id)) || (catAssignMode && catSel.has(item.id));
             const isEditing = editMode && !!editing && editing.id === item.id;
             const cell = document.createElement('div');
             cell.className = 'afm-lib-cell' + (isCurrent || isPicked || isEditing ? ' selected' : '') + (editMode && pendingEdits.has(item.id) ? ' adjusted' : '');
@@ -1225,6 +1484,13 @@ function initAvatarFrameSettings() {
             img.src = url;
             cell.appendChild(img);
             cell.addEventListener('click', async () => {
+                if (catAssignMode) {
+                    catSel.has(item.id) ? catSel.delete(item.id) : catSel.add(item.id);
+                    cell.classList.toggle('selected', catSel.has(item.id));
+                    const ab = document.getElementById('afm-cat-assign-btn');
+                    if (ab) ab.textContent = `移到分类 (${catSel.size})`;
+                    return;
+                }
                 if (libManageMode) {
                     libSelected.has(item.id) ? libSelected.delete(item.id) : libSelected.add(item.id);
                     cell.classList.toggle('selected', libSelected.has(item.id));
@@ -1251,10 +1517,22 @@ function initAvatarFrameSettings() {
                     showToast('套用失败，请重试');
                 }
             });
-            if (editMode) {
+            if (catViewOn) {
+                const key = catOf(item) || '';
+                const grp = catGrpMap.get(key) || catGrpMap.get('');
+                if (grp) {
+                    grp.grid.appendChild(cell);
+                    grp.n++;
+                    grp.countEl.textContent = grp.n;
+                }
+            } else if (editMode) {
                 grids[isFixedItemHere ? 'fixed' : 'loose'].appendChild(cell);
                 isFixedItemHere ? fixed++ : loose++;
             } else grids.flat.appendChild(cell);
+        }
+        if (catViewOn) {
+            // 空分类组收起（不占一屏空白），未分类空了也隐藏
+            catGrpMap.forEach(g => { if (!g.n) g.grp.style.display = 'none'; });
         }
         if (emptyLoose) emptyLoose.style.display = (editMode && !loose && fixed) ? '' : 'none';
         syncEditUi();
@@ -1264,6 +1542,171 @@ function initAvatarFrameSettings() {
         libManageMode = false;
         libSelected.clear();
         renderLib();
+    };
+
+    /* ── 分类：条 / 面板 / 归类 ── */
+    // 顶部分类条：全部 + 每个自建分类（带数量）
+    const renderCatBar = () => {
+        const bar = document.getElementById('afm-cat-bar');
+        if (!bar) return;
+        const cats = loadCats();
+        const lib = loadLib();
+        bar.innerHTML = '';
+        const mk = (id, name, count) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'afm-cat-chip' + ((libCatId || '') === id ? ' is-on' : '');
+            b.dataset.cat = id;
+            b.textContent = name + (count !== null ? ' ' + count : '');
+            b.addEventListener('click', () => {
+                triggerHapticFeedback('light');
+                libCatId = id;
+                openPageGroups.clear();
+                renderLib();
+                syncEditUi();
+            });
+            return b;
+        };
+        bar.appendChild(mk('', '全部', lib.length));
+        cats.forEach(c => bar.appendChild(mk(c.id, c.name, lib.filter(it => catOf(it) === c.id).length)));
+    };
+
+    const closeCatSheet = () => {
+        const sh = document.getElementById('afm-cat-sheet');
+        if (sh) sh.style.display = 'none';
+        catGroupEdit = false;
+        catPickForMove = false;
+    };
+
+    // 分类面板：mode = ''（选分类）| 'move'（挑一个分类用来放选中的框）
+    const openCatSheet = (mode) => {
+        const sh = document.getElementById('afm-cat-sheet');
+        if (!sh) return;
+        catPickForMove = mode === 'move';
+        catGroupEdit = false;
+        sh.style.display = 'flex';
+        const title = document.getElementById('afm-cat-card-title');
+        if (title) title.textContent = catPickForMove ? '移到哪个分类' : '分类';
+        const hint = document.getElementById('afm-cat-hint');
+        if (hint) hint.style.display = catPickForMove ? '' : 'none';
+        const actions = document.getElementById('afm-cat-actions');
+        if (actions) actions.style.display = catPickForMove ? 'none' : '';
+        const newRow = sh.querySelector('.afm-cat-new');
+        if (newRow) newRow.style.display = (catPickForMove || catGroupEdit) ? 'none' : '';
+        renderCatList();
+    };
+
+    // 面板里的分类列表
+    const renderCatList = () => {
+        const list = document.getElementById('afm-cat-list');
+        if (!list) return;
+        const cats = loadCats();
+        const lib = loadLib();
+        list.innerHTML = '';
+        if (!cats.length) {
+            const e = document.createElement('div');
+            e.className = 'afm-cat-empty';
+            e.textContent = '还没有分类，先在上面起个名字创建';
+            list.appendChild(e);
+            return;
+        }
+        cats.forEach(c => {
+            const n = lib.filter(it => catOf(it) === c.id).length;
+            const row = document.createElement('div');
+            row.className = 'afm-cat-row';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'afm-cat-item';
+            btn.innerHTML = '<span class="afm-cat-name">' + c.name + '</span><span class="afm-cat-num">' + n + '</span>';
+            btn.addEventListener('click', () => {
+                triggerHapticFeedback('light');
+                if (catPickForMove) {
+                    // 把选中的框放进这个分类
+                    if (!catSel.size) { showToast('先选头像框'); return; }
+                    const all = loadLib();
+                    let moved = 0;
+                    all.forEach(it => { if (catSel.has(it.id)) { it.cat = c.id; moved++; } });
+                    saveLib(all);
+                    catSel.clear();
+                    const ab = document.getElementById('afm-cat-assign-btn');
+                    if (ab) ab.textContent = '移到分类 (0)';
+                    closeCatSheet();
+                    renderLib();
+                    syncEditUi();
+                    showToast('已移到「' + c.name + '」');
+                    return;
+                }
+                libCatId = c.id;
+                openPageGroups.clear();
+                closeCatSheet();
+                renderLib();
+                syncEditUi();
+            });
+            row.appendChild(btn);
+            if (catGroupEdit) {
+                const ren = document.createElement('button');
+                ren.type = 'button';
+                ren.className = 'afm-cat-mini';
+                ren.textContent = '改名';
+                ren.addEventListener('click', () => {
+                    const name = window.prompt('新的分类名字', c.name);
+                    if (name === null) return;
+                    const v = String(name).trim();
+                    if (!v) { showToast('名字不能为空'); return; }
+                    const all = loadCats();
+                    const t = all.find(x => x.id === c.id);
+                    if (t) t.name = v;
+                    saveCats(all);
+                    renderCatList();
+                    renderCatBar();
+                    showToast('已改名');
+                });
+                const del = document.createElement('button');
+                del.type = 'button';
+                del.className = 'afm-cat-mini danger';
+                del.textContent = '删除';
+                del.addEventListener('click', () => {
+                    const all = loadCats().filter(x => x.id !== c.id);
+                    saveCats(all);
+                    const lib2 = loadLib();
+                    lib2.forEach(it => { if (catOf(it) === c.id) it.cat = ''; });
+                    saveLib(lib2);
+                    if (libCatId === c.id) libCatId = '';
+                    renderCatList();
+                    renderCatBar();
+                    renderLib();
+                    syncEditUi();
+                    showToast('已删除分类，框回到未分类');
+                });
+                row.appendChild(ren);
+                row.appendChild(del);
+            }
+            list.appendChild(row);
+        });
+    };
+
+    const enterAssignMode = () => {
+        libManageMode = false;
+        libSelected.clear();
+        editMode = false;
+        catAssignMode = true;
+        catSel.clear();
+        catPickForMove = false;
+        closeCatSheet();
+        const ab = document.getElementById('afm-cat-assign-btn');
+        if (ab) ab.textContent = '移到分类 (0)';
+        renderLib();
+        syncEditUi();
+        showToast('点框选中，再点「移到分类」');
+    };
+
+    const exitAssignMode = () => {
+        catAssignMode = false;
+        catSel.clear();
+        catPickForMove = false;
+        closeCatSheet();
+        renderLib();
+        syncEditUi();
     };
 
     // 批量上传（可多选，原文件进 IndexedDB，索引进 localStorage，不再撑爆 5MB 配额）
@@ -1295,10 +1738,54 @@ function initAvatarFrameSettings() {
     document.getElementById('afm-all-upload-btn').addEventListener('click', openUploadPicker);
     document.getElementById('afm-lib-upload').addEventListener('change', handleLibUpload);
 
+    // 主页翻页：左右按钮 + 直接输入页码跳转
+    const gotoLibPage = (p) => {
+        const total = Math.max(1, Math.ceil(loadLib().length / LIB_PAGE_SIZE));
+        let next = Math.round(Number(p));
+        if (!isFinite(next)) next = libPage + 1;
+        next = Math.max(1, Math.min(total, next));
+        if (next - 1 === libPage) { renderLib(); return; }
+        libPage = next - 1;
+        triggerHapticFeedback('light');
+        renderLib();
+    };
+    document.getElementById('afm-page-prev').addEventListener('click', () => gotoLibPage(libPage));
+    document.getElementById('afm-page-next').addEventListener('click', () => gotoLibPage(libPage + 2));
+    const pageInput = document.getElementById('afm-page-input');
+    pageInput.addEventListener('change', () => gotoLibPage(pageInput.value));
+    pageInput.addEventListener('blur', () => gotoLibPage(pageInput.value));
+    pageInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); pageInput.blur(); } });
+
+    // 全部框页：输入页码 → 展开那一组并滚过去
+    const jumpInput = document.getElementById('afm-pages-jump-input');
+    const doJumpToGroup = () => {
+        const total = Math.max(1, Math.ceil(loadLib().length / LIB_PAGE_SIZE));
+        let p = Math.round(Number(jumpInput.value));
+        if (!isFinite(p)) p = 1;
+        p = Math.max(1, Math.min(total, p));
+        jumpInput.value = p;
+        togglePageGroup(p, true);
+        const g = document.querySelector('#afm-lib-pages .afm-page-group[data-page="' + p + '"]');
+        if (g) g.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        triggerHapticFeedback('light');
+    };
+    document.getElementById('afm-pages-jump-btn').addEventListener('click', doJumpToGroup);
+    jumpInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); jumpInput.blur(); doJumpToGroup(); } });
+    jumpInput.addEventListener('change', doJumpToGroup);
+
     // 查看全部：进入「全部头像框」全屏页
     document.getElementById('afm-lib-all-btn').addEventListener('click', () => {
         triggerHapticFeedback('light');
         setLibExpanded(true);
+    });
+    // 按分类看：主页分页网格 ↔ 分类分组
+    const catViewBtn = document.getElementById('afm-lib-catview-btn');
+    if (catViewBtn) catViewBtn.addEventListener('click', () => {
+        triggerHapticFeedback('light');
+        libCatView = !libCatView;
+        catViewBtn.classList.toggle('active', libCatView);
+        renderLib();
+        syncEditUi();
     });
 
     // 批量删除（全部头像框页右上角垃圾桶进入勾选模式）
@@ -1631,7 +2118,7 @@ function loadSettingsToSidebar() {
         const nameDisplay = document.getElementById('setting-char-name-display');
         if(nameDisplay) nameDisplay.textContent = e.remarkName;
         document.getElementById('setting-char-realname').value = e.realName || '';
-        document.getElementById('setting-char-remark').value = e.remarkName;
+        document.getElementById('setting-char-remark').value = e.remarkName || '';
         document.getElementById('setting-char-persona').value = e.persona;
         
         // 表情包：列表项右侧显示已选组数（勾选在独立页面完成）
@@ -1679,6 +2166,9 @@ function loadSettingsToSidebar() {
             renderExclusiveModelSelect('private', e.exclusiveModel || '');
         }
 
+        // 专属温度开关状态
+        window.ClawdTemp?.paintStatus();
+
         // 专属提示词版本
         const exclusivePromptVersionSelect = document.getElementById('setting-exclusive-prompt-version');
         if (exclusivePromptVersionSelect) {
@@ -1690,27 +2180,47 @@ function loadSettingsToSidebar() {
         if (exclusiveChatPresetSelect) {
             exclusiveChatPresetSelect.innerHTML = '<option value="">跟随全局</option>';
             (db.chatPresets || []).forEach(p => {
+                // 只列线上私聊那一套（其他场景的预设绑到角色身上没有意义）
+                if ((p.scope || 'online_solo') !== 'online_solo') return;
                 const opt = document.createElement('option');
                 opt.value = p.id;
                 opt.textContent = p.name;
                 exclusiveChatPresetSelect.appendChild(opt);
             });
-            exclusiveChatPresetSelect.value = e.exclusiveChatPreset || '';
+            exclusiveChatPresetSelect.value = (e.exclusiveChatPresetByScope && e.exclusiveChatPresetByScope.online_solo) || e.exclusiveChatPreset || '';
         }
 
-        // 专属思维链预设
+        // 专属思维链预设（这里选的就是「更多 → 思维链」里存下的那些预设）
         const exclusiveCotPresetSelect = document.getElementById('setting-exclusive-cot-preset');
         if (exclusiveCotPresetSelect) {
             exclusiveCotPresetSelect.innerHTML = '<option value="">跟随全局</option>';
-            if (db.cotPresets && db.cotPresets.length > 0) {
-                db.cotPresets.forEach(p => {
-                    const opt = document.createElement('option');
-                    opt.value = p.id;
-                    opt.textContent = p.name;
-                    exclusiveCotPresetSelect.appendChild(opt);
+            (db.cotPresets || []).forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = p.name;
+                exclusiveCotPresetSelect.appendChild(opt);
+            });
+            const manageOpt = document.createElement('option');
+            manageOpt.value = '__manage__';
+            manageOpt.textContent = '＋ 管理 / 新建预设…';
+            exclusiveCotPresetSelect.appendChild(manageOpt);
+            exclusiveCotPresetSelect.value = e.exclusiveCotPreset || '';
+            // 选到「管理」就跳到预设列表，不改变当前角色选择
+            if (!exclusiveCotPresetSelect._cotManageBound) {
+                exclusiveCotPresetSelect._cotManageBound = true;
+                exclusiveCotPresetSelect.addEventListener('change', () => {
+                    if (exclusiveCotPresetSelect.value !== '__manage__') return;
+                    exclusiveCotPresetSelect.value = e.exclusiveCotPreset || '';
+                    if (window.renderCotPresetCenter) window.renderCotPresetCenter();
+                    if (typeof switchScreen === 'function') switchScreen('cot-presets-screen');
                 });
             }
-            exclusiveCotPresetSelect.value = e.exclusiveCotPreset || '';
+        }
+
+        // 专属「显示思维链」面板开关（跟随全局/显示/隐藏，全局默认开）
+        const thinkPanelSelect = document.getElementById('setting-exclusive-thinking-panel');
+        if (thinkPanelSelect) {
+            thinkPanelSelect.value = e.thinkingPanelMode || 'follow';
         }
 
         // 专属提示音
@@ -1861,13 +2371,19 @@ function loadSettingsToSidebar() {
 
         const stardustCheckbox = document.getElementById('setting-stardust-enabled');
         if (stardustCheckbox) stardustCheckbox.checked = e.stardustEnabled !== false;
+        const emotextCheckbox = document.getElementById('setting-emotext-enabled');
+        if (emotextCheckbox) emotextCheckbox.checked = e.emotextEnabled !== false;
+        // 不明液体：开关 + 提示词回填（随保存按钮写回）
+        const liquidCheckbox = document.getElementById('setting-liquid-enabled');
+        if (liquidCheckbox) liquidCheckbox.checked = e.liquidBarEnabled === true;
+        const liquidPromptInput = document.getElementById('setting-liquid-prompt');
+        if (liquidPromptInput) liquidPromptInput.value = e.liquidPrompt || '';
+        if (window.MieEmoText && typeof window.MieEmoText.renderSettings === 'function') {
+            window.__emotextChatForRender = e;
+            window.MieEmoText.renderSettings(e);
+        }
         const snapCheckbox = document.getElementById('setting-snap-enabled');
         if (snapCheckbox) snapCheckbox.checked = e.snapEnabled !== false;
-
-        const blackboxCheckbox = document.getElementById('setting-blackbox-enabled');
-        if (blackboxCheckbox) blackboxCheckbox.checked = e.blackboxEnabled !== false;
-        const blackboxLevels = document.getElementById('setting-blackbox-levels');
-        if (blackboxLevels) blackboxLevels.value = (e.blackbox && e.blackbox.levels) || '';
 
         const stickerReactionCheckbox = document.getElementById('setting-sticker-reaction-enabled');
         if (stickerReactionCheckbox) stickerReactionCheckbox.checked = e.stickerReactionEnabled !== false;
@@ -1875,15 +2391,22 @@ function loadSettingsToSidebar() {
         // 关键词特效：总开关 / 14 种单独开关 / 角色感知 回填
         if (window.ChatFx && typeof window.ChatFx.renderSettings === 'function') window.ChatFx.renderSettings(e);
 
-        // 表情编辑器：角色（按角色限制 TA 贴的）+ 长按气泡胶囊表情（我的，默认显示长按时会出现的表情）
+        // 表情编辑器：角色（按角色限制 TA 贴的）+ 用户的表情（我长按气泡时能贴的那些）
+        // 两块都带含义（给 AI 判断用），页面上不显示描述词，进管理态长按 emoji 才能改
         renderStickerEmojiEditor(document.getElementById('sticker-ai-emoji-list'), Array.isArray(e.stickerEmojis) ? e.stickerEmojis : [], {
+            title: '角色表情',
+            withMeaning: true,
+            hideMeaning: true,
             onChange: (list) => { e.stickerEmojis = list; if (typeof saveData === 'function') saveData(); }
         });
         const pickerDefaults = (e.reactionPickerSet) ? []
             : ((typeof db !== 'undefined' && Array.isArray(db.reactionPickerEmojis) && db.reactionPickerEmojis.length)
-                ? db.reactionPickerEmojis.filter(x => typeof x === 'string' && x.trim())
+                ? db.reactionPickerEmojis
                 : (typeof CS_REACTION_EMOJIS !== 'undefined' ? CS_REACTION_EMOJIS.slice() : []));
         renderStickerEmojiEditor(document.getElementById('sticker-picker-emoji-list'), Array.isArray(e.reactionPickerEmojis) ? e.reactionPickerEmojis : [], {
+            title: '用户的表情',
+            withMeaning: true,
+            hideMeaning: true,
             defaults: pickerDefaults,
             onChange: (list) => { e.reactionPickerEmojis = list; e.reactionPickerSet = true; if (typeof saveData === 'function') saveData(); }
         });
@@ -1932,6 +2455,83 @@ function loadSettingsToSidebar() {
                 });
             }
         }
+
+        /* 和角色开的小号聊天：TA 就是角色本人，人设 / 真名 / 世界书 / 我这边的一整套都不该在这里改 */
+        const setupAltSimpleLayout = (on) => {
+            const scr = document.getElementById('chat-settings-screen');
+            if (!scr) return;
+            scr.classList.toggle('cs-alt-mode', !!on);
+            if (!on) return;
+            /* 去掉四个 tab，整页改成设置 App 式的一列分组列表 */
+            [['setting-tab-basic', '角色'], ['setting-tab-func', '聊天'],
+             ['setting-tab-style', '外观'], ['setting-tab-exclusive', '高级']]
+                .forEach(([boxId, secName]) => {
+                    const box = document.getElementById(boxId);
+                    if (!box) return;
+                    let title = null;
+                    for (const ch of box.children) {
+                        if (ch.classList && ch.classList.contains('cs-alt-sec')) { title = ch; break; }
+                    }
+                    if (!title) {
+                        title = document.createElement('div');
+                        title.className = 'cs-alt-sec';
+                        box.insertBefore(title, box.firstElementChild);
+                    }
+                    title.textContent = secName;
+                });
+            const tab = document.getElementById('setting-tab-func');
+            if (!tab) return;
+            tab.querySelectorAll('.kkt-group .kkt-item').forEach(item => {
+                if (item.closest('details.cs-fold')) return;
+                if (item.id === 'setting-reply-count-container') return;
+                if (item.id === 'cs-row-korean') return;
+                if (item.style.display === 'none') return;
+                const label = item.querySelector('.kkt-item-label');
+                const title = label ? label.textContent.trim() : '';
+                if (!title) return;
+                /* 带开关的项保持一行直接可点，只有要输入 / 选择的值才折叠 */
+                if (item.querySelector('input[type="checkbox"]')) return;
+                const field = item.querySelector('input[type="number"], select');
+                let valText = '';
+                if (field) {
+                    valText = field.tagName === 'SELECT'
+                        ? ((field.selectedOptions && field.selectedOptions[0]) ? field.selectedOptions[0].textContent : '')
+                        : (field.value || '');
+                }
+                const d = document.createElement('details');
+                d.className = 'cs-fold';
+                const sum = document.createElement('summary');
+                sum.innerHTML = '<span>' + title + '</span><span class="cs-fold-val">' + (valText ? '<i>' + valText + '</i>' : '') + '<span class="cs-fold-caret">›</span></span>';
+                item.parentNode.insertBefore(d, item);
+                d.appendChild(sum);
+                d.appendChild(item);
+            });
+        };
+
+        const applyAltChatMode = () => {
+            const curId = (typeof currentChatId !== 'undefined') ? currentChatId : '';
+            const c = (typeof db !== 'undefined' && db.characters)
+                ? (db.characters.find(x => x && x.id === curId) || null)
+                : null;
+            const on = !!(c && c.altSide === 'theirs');
+            const altToggle = (el) => {
+                if (!el) return;
+                if (on) { el.style.display = 'none'; el.dataset.altHidden = '1'; }
+                else if (el.dataset.altHidden === '1') { el.style.display = ''; delete el.dataset.altHidden; }
+            };
+            setupAltSimpleLayout(on);
+            ['cs-row-realname', 'cs-row-charpersona', 'cs-group-worldbook', 'cs-group-mine', 'island-settings-group', 'cs-row-korean']
+                .forEach(id => altToggle(document.getElementById(id)));
+            ['allow-block-me', 'moments', 'shop', 'call', 'food', 'gallery', 'auto-image-gen']
+                .forEach(k => altToggle(document.querySelector('#chat-settings-screen [data-feature="' + k + '"]')));
+            const blockBtn = document.getElementById('block-char-btn');
+            if (blockBtn) {
+                if (on) { blockBtn.style.setProperty('display', 'none', 'important'); blockBtn.dataset.altHidden = '1'; }
+                else if (blockBtn.dataset.altHidden === '1') { blockBtn.style.setProperty('display', 'none'); delete blockBtn.dataset.altHidden; }
+            }
+        };
+        applyAltChatMode();
+        setTimeout(() => applyAltChatMode(), 260);
 
         const autoAirdropCheckbox = document.getElementById('setting-auto-airdrop-enabled');
         if (autoAirdropCheckbox) {
@@ -2227,21 +2827,26 @@ async function saveSettingsFromSidebar() {
 
         const exclusiveChatPresetSelect = document.getElementById('setting-exclusive-chat-preset');
         if (exclusiveChatPresetSelect) {
-            e.exclusiveChatPreset = exclusiveChatPresetSelect.value;
+            if (typeof setExclusiveChatPreset === 'function') setExclusiveChatPreset(e, 'online_solo', exclusiveChatPresetSelect.value);
+            else e.exclusiveChatPreset = exclusiveChatPresetSelect.value;
         }
 
         const exclusiveCotPresetSelect = document.getElementById('setting-exclusive-cot-preset');
         if (exclusiveCotPresetSelect) {
-            e.exclusiveCotPreset = exclusiveCotPresetSelect.value;
+            const _v = exclusiveCotPresetSelect.value;
+            e.exclusiveCotPreset = (_v === '__manage__') ? (e.exclusiveCotPreset || '') : _v;
         }
 
-        // 专属温度（Clawd 滑块）
+        // 专属「显示思维链」
+        const thinkPanelSave = document.getElementById('setting-exclusive-thinking-panel');
+        if (thinkPanelSave) e.thinkingPanelMode = thinkPanelSave.value || 'follow';
+
+        // 专属温度：开关决定是否用角色自己的温度；滑块值只在开启时写入
+        const charTempSwitch = document.getElementById('char-temp-enabled');
         const tempState = (window.ClawdTemp && window.ClawdTemp.getState) ? window.ClawdTemp.getState() : null;
-        if (tempState) {
-            if (tempState.value === 'auto') {
-                e.charTempEnabled = false;
-            } else {
-                e.charTempEnabled = true;
+        if (charTempSwitch) {
+            e.charTempEnabled = charTempSwitch.checked;
+            if (charTempSwitch.checked && tempState && Number.isFinite(Number(tempState.temp))) {
                 e.charTemperature = tempState.temp;
             }
         }
@@ -2407,16 +3012,16 @@ async function saveSettingsFromSidebar() {
 
         const stardustCheckbox = document.getElementById('setting-stardust-enabled');
         if (stardustCheckbox) e.stardustEnabled = stardustCheckbox.checked;
+        const emotextCheckboxSave = document.getElementById('setting-emotext-enabled');
+        if (emotextCheckboxSave) e.emotextEnabled = emotextCheckboxSave.checked;
+        // 不明液体：开关 + 提示词写回
+        const liquidCheckboxSave = document.getElementById('setting-liquid-enabled');
+        if (liquidCheckboxSave) e.liquidBarEnabled = liquidCheckboxSave.checked;
+        const liquidPromptSave = document.getElementById('setting-liquid-prompt');
+        if (liquidPromptSave) e.liquidPrompt = liquidPromptSave.value.trim();
+        if (window.MieEmoText && typeof window.MieEmoText.saveSettings === 'function') window.MieEmoText.saveSettings(e);
         const snapCheckbox = document.getElementById('setting-snap-enabled');
         if (snapCheckbox) e.snapEnabled = snapCheckbox.checked;
-
-        const blackboxCheckbox = document.getElementById('setting-blackbox-enabled');
-        if (blackboxCheckbox) e.blackboxEnabled = blackboxCheckbox.checked;
-        const blackboxLevels = document.getElementById('setting-blackbox-levels');
-        if (blackboxLevels) {
-            if (!e.blackbox || typeof e.blackbox !== 'object') e.blackbox = { events: [], lastErrors: [], levels: '' };
-            e.blackbox.levels = blackboxLevels.value;
-        }
 
         const stickerReactionCheckbox = document.getElementById('setting-sticker-reaction-enabled');
         if (stickerReactionCheckbox) e.stickerReactionEnabled = stickerReactionCheckbox.checked;
@@ -3020,127 +3625,308 @@ function _stickerSegmentFirst(text) {
     return t.slice(0, 8);
 }
 
-/* zk11f：贴表情编辑器
-   - 去掉快捷 emoji 按钮区，只留手动输入添加
-   - opts.defaults：列表为空时先显示默认表情（如长按气泡的默认胶囊表情），
-     用户一动手编辑（删/加）就把当前显示的整套落库保存 */
+/* 贴表情编辑器 v3（tk7）
+   - 折叠形态：一行标题 + 「＋ 添加」+ 管理图标，默认收起；点开才看已加的表情库
+   - 添加/编辑走弹窗：上面填含义，下面填 emoji
+   - 点管理图标进入多选：点表情选中，底部「删除」批量删，点「完成」退出
+   - opts.defaults：列表为空时先显示默认表情，一动手就落库
+   - opts.withMeaning：每枚表情带一句「它代表什么」，供 AI 判断什么时候贴 */
+function seeBuildModal(init, withMeaning, onOk) {
+    const mask = document.createElement('div');
+    mask.className = 'see-modal-mask';
+
+    const box = document.createElement('div');
+    box.className = 'see-modal';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+
+    const title = document.createElement('div');
+    title.className = 'see-modal-title';
+    title.textContent = (init && init.e) ? '编辑表情' : '添加表情';
+    box.appendChild(title);
+
+    const mkField = (label, placeholder, value) => {
+        const f = document.createElement('label');
+        f.className = 'see-modal-field';
+        const sp = document.createElement('span');
+        sp.textContent = label;
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.placeholder = placeholder;
+        inp.value = value || '';
+        f.appendChild(sp);
+        f.appendChild(inp);
+        box.appendChild(f);
+        return inp;
+    };
+
+    // 按用户要求的顺序：上面填含义，下面填 emoji
+    const meanInput = withMeaning ? mkField('含义', '例如：喜欢、亲近、害羞', init && init.m) : null;
+    const emoInput = mkField('emoji', '输入或粘贴一个 emoji', init && init.e);
+
+    const actions = document.createElement('div');
+    actions.className = 'see-modal-actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'see-modal-btn plain';
+    cancel.textContent = '取消';
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'see-modal-btn primary';
+    ok.textContent = '确定';
+    actions.appendChild(cancel);
+    actions.appendChild(ok);
+    box.appendChild(actions);
+    mask.appendChild(box);
+
+    const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+    const close = () => { mask.remove(); document.removeEventListener('keydown', onKey); };
+    cancel.addEventListener('click', close);
+    mask.addEventListener('click', (ev) => { if (ev.target === mask) close(); });
+    ok.addEventListener('click', () => {
+        const e = _stickerSegmentFirst(emoInput.value);
+        if (!e) { showToast('先填一个 emoji'); return; }
+        close();
+        onOk({ e: e, m: meanInput ? meanInput.value.trim() : '' });
+    });
+    emoInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ok.click(); } });
+    if (meanInput) meanInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); emoInput.focus(); } });
+
+    document.body.appendChild(mask);
+    document.addEventListener('keydown', onKey);
+    setTimeout(() => { try { (meanInput || emoInput).focus(); } catch (err) { /* 忽略 */ } }, 30);
+}
+
+const SEE_PLUS_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5.4v13.2"/><path d="M5.4 12h13.2"/></svg>';
+const SEE_MANAGE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.8" y="3.8" width="16.4" height="16.4" rx="5.2"/><path d="M8.6 12.3l2.5 2.5 4.4-4.6"/></svg>';
+
 function renderStickerEmojiEditor(container, emojis, opts) {
     if (!container) return;
     opts = opts || {};
-    let list = (emojis || []).filter(e => typeof e === 'string' && e && e.trim()).slice();
-    /* 当前展示的列表：自己设过用自己没？没设过用默认打底 */
-    const shown = () => list.length ? list : (opts.defaults || []);
-    /* 用户动手编辑的那一刻，把打底的默认表情物化成自己的列表 */
-    const materialize = () => { if (!list.length && (opts.defaults || []).length) list = opts.defaults.slice(); };
-    const save = () => { if (opts.onChange) opts.onChange(list.slice()); };
-
-    function rebuildListFromDom() {
-        list = [...container.querySelectorAll('.see-chip')].map(c => c.__emoji);
-    }
-
-    function attachDrag(chip) {
-        let sx = 0, sy = 0, holdTimer = null, dragging = false;
-        chip.addEventListener('touchstart', (ev) => {
-            const t = ev.touches[0];
-            sx = t.clientX; sy = t.clientY;
-            holdTimer = setTimeout(() => {
-                dragging = true;
-                chip.classList.add('see-dragging');
-                if (navigator.vibrate) { try { navigator.vibrate(10); } catch (err) {} }
-            }, 280);
-        }, { passive: true });
-        chip.addEventListener('touchmove', (ev) => {
-            const t = ev.touches[0];
-            if (!dragging) {
-                if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) clearTimeout(holdTimer);
-                return;
-            }
-            ev.preventDefault();
-            chip.style.transform = `translate(${t.clientX - sx}px, ${t.clientY - sy}px) scale(1.18)`;
-            const under = document.elementFromPoint(t.clientX, t.clientY);
-            const target = under && under.closest ? under.closest('.see-chip') : null;
-            if (target && target !== chip && container.contains(target)) {
-                const chips = [...container.querySelectorAll('.see-chip')];
-                const fromIdx = chips.indexOf(chip);
-                const toIdx = chips.indexOf(target);
-                if (fromIdx < toIdx) target.parentNode.insertBefore(chip, target.nextSibling);
-                else target.parentNode.insertBefore(chip, target);
-            }
-        }, { passive: false });
-        const finish = () => {
-            clearTimeout(holdTimer);
-            if (dragging) {
-                dragging = false;
-                chip.classList.remove('see-dragging');
-                chip.style.transform = '';
-                rebuildListFromDom();
-                save();
-            }
-        };
-        chip.addEventListener('touchend', finish);
-        chip.addEventListener('touchcancel', finish);
-    }
-
-    function buildAddRow() {
-        const row = document.createElement('div');
-        row.className = 'see-add-row';
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'see-add-input';
-        input.placeholder = '输入 emoji 添加';
-        const addBtn = document.createElement('button');
-        addBtn.type = 'button';
-        addBtn.className = 'see-add-btn';
-        addBtn.textContent = '添加';
-        const tryAdd = () => {
-            const emoji = _stickerSegmentFirst(input.value);
-            if (!emoji) return;
-            materialize();
-            if (shown().includes(emoji)) { showToast('已经在列表里啦'); return; }
-            list.push(emoji);
-            save();
-            renderAll();
-        };
-        addBtn.addEventListener('click', tryAdd);
-        input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); tryAdd(); } });
-        row.appendChild(input);
-        row.appendChild(addBtn);
-        return row;
-    }
+    const withMeaning = !!opts.withMeaning;
+    const hideMeaning = !!opts.hideMeaning; // 含义存在数据里给 AI 用，但页面上不显示小字
+    const titleText = opts.title || '表情';
+    const norm = (arr) => (arr || []).map(x => {
+        if (typeof x === 'string') return { e: x.trim(), m: '' };
+        if (x && typeof x === 'object') return { e: String(x.e || '').trim(), m: String(x.m || '').trim() };
+        return null;
+    }).filter(x => x && x.e);
+    let list = norm(emojis);
+    let touched = false; // 用户动过手（加/删/改）之后就不再拿默认值兜底，删光了就真的空
+    const shown = () => ((list.length || touched) ? list : norm(opts.defaults));
+    const materialize = () => { if (!list.length && (opts.defaults || []).length) list = norm(opts.defaults); };
+    const save = () => {
+        touched = true;
+        if (!opts.onChange) return;
+        opts.onChange(withMeaning ? list.map(x => ({ e: x.e, m: x.m || '' })) : list.map(x => x.e));
+    };
+    let unfolded = false;
+    let managing = false;
+    const selected = [];
 
     function renderAll() {
         container.innerHTML = '';
-        const wrap = document.createElement('div');
-        wrap.className = 'see-chips';
         const base = shown();
-        base.forEach((emoji) => {
-            const chip = document.createElement('span');
-            chip.className = 'see-chip';
-            chip.__emoji = emoji;
-            const t = document.createElement('i');
-            t.textContent = emoji;
-            chip.appendChild(t);
-            const x = document.createElement('b');
-            x.textContent = '×';
-            x.addEventListener('click', (ev) => {
+        if (!base.length) { managing = false; selected.length = 0; }
+
+        const fold = document.createElement('div');
+        fold.className = 'see-fold' + (unfolded ? ' is-open' : '') + (managing ? ' is-managing' : '');
+
+        const head = document.createElement('div');
+        head.className = 'see-fold-head';
+        const t = document.createElement('span');
+        t.className = 'see-fold-title';
+        t.textContent = titleText;
+        const cnt = document.createElement('span');
+        cnt.className = 'see-fold-count';
+        cnt.textContent = base.length ? (base.length + ' 个') : '未添加';
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'see-fold-add see-glass-icon';
+        addBtn.innerHTML = SEE_PLUS_ICON;
+        addBtn.setAttribute('aria-label', '添加表情');
+        addBtn.title = '添加表情';
+        head.appendChild(t);
+        head.appendChild(cnt);
+        head.appendChild(addBtn);
+
+        if (base.length) {
+            const manageBtn = document.createElement('button');
+            manageBtn.type = 'button';
+            manageBtn.className = 'see-fold-manage see-glass-icon' + (managing ? ' is-on' : '');
+            manageBtn.innerHTML = SEE_MANAGE_ICON;
+            manageBtn.setAttribute('aria-label', managing ? '退出管理' : '管理表情');
+            manageBtn.title = managing ? '退出管理' : '管理表情';
+            manageBtn.addEventListener('click', (ev) => {
                 ev.stopPropagation();
-                materialize();
-                list = list.filter(e => e !== emoji);
-                save();
+                managing = !managing;
+                selected.length = 0;
+                if (managing) unfolded = true;
                 renderAll();
             });
-            chip.appendChild(x);
-            attachDrag(chip);
+            head.appendChild(manageBtn);
+        }
+
+        const caret = document.createElement('span');
+        caret.className = 'see-fold-caret';
+        caret.textContent = '›';
+        head.appendChild(caret);
+
+        head.addEventListener('click', (ev) => {
+            if (ev.target.closest('.see-fold-add') || ev.target.closest('.see-fold-manage')) return;
+            unfolded = !unfolded;
+            renderAll();
+        });
+        addBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            seeBuildModal(null, withMeaning, (item) => {
+                materialize();
+                if (shown().some(x => x.e === item.e)) { showToast('这个 emoji 已经在库里啦'); unfolded = true; renderAll(); return; }
+                list.push(item);
+                save();
+                unfolded = true;
+                renderAll();
+            });
+        });
+
+        const body = document.createElement('div');
+        body.className = 'see-fold-body';
+        const wrap = document.createElement('div');
+        wrap.className = 'see-chips';
+        base.forEach((item) => {
+            const isOn = managing && selected.indexOf(item.e) >= 0;
+            const chip = document.createElement('span');
+            chip.className = 'see-chip'
+                + (withMeaning && !hideMeaning ? ' has-mean' : '')
+                + (managing ? ' is-manage' : '')
+                + (isOn ? ' is-selected' : '');
+
+            const i = document.createElement('i');
+            i.textContent = item.e;
+            chip.appendChild(i);
+            if (withMeaning && !hideMeaning) {
+                const ml = document.createElement('em');
+                ml.className = 'see-chip-mean';
+                ml.textContent = item.m || '写含义';
+                chip.appendChild(ml);
+            }
+
+            // 长按弹「编辑表情」：只在管理态，正常态长按不弹
+            let pressTimer = null;
+            let longPressed = false;
+            const openEditor = () => {
+                longPressed = true;
+                materialize();
+                seeBuildModal(item, withMeaning, (next) => {
+                    const hit = list.find(v => v.e === item.e);
+                    if (!hit) return;
+                    if (next.e !== item.e && list.some(v => v.e === next.e)) { showToast('这个 emoji 已经在库里啦'); return; }
+                    hit.e = next.e;
+                    if (withMeaning) hit.m = next.m;
+                    save();
+                    renderAll();
+                });
+            };
+            const startPress = () => {
+                if (!managing || !withMeaning) return;
+                longPressed = false;
+                if (pressTimer) clearTimeout(pressTimer);
+                pressTimer = setTimeout(() => { pressTimer = null; openEditor(); }, 480);
+            };
+            const cancelPress = () => {
+                if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+            };
+            if (managing && withMeaning) {
+                chip.addEventListener('touchstart', startPress, { passive: true });
+                chip.addEventListener('touchend', cancelPress);
+                chip.addEventListener('touchmove', cancelPress);
+                chip.addEventListener('touchcancel', cancelPress);
+                chip.addEventListener('mousedown', startPress);
+                chip.addEventListener('mouseup', cancelPress);
+                chip.addEventListener('mouseleave', cancelPress);
+            }
+
+            if (managing) {
+                const ck = document.createElement('span');
+                ck.className = 'see-chip-check';
+                ck.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 6.5"/></svg>';
+                chip.appendChild(ck);
+                chip.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    if (longPressed) { longPressed = false; return; }
+                    const at = selected.indexOf(item.e);
+                    if (at >= 0) selected.splice(at, 1); else selected.push(item.e);
+                    renderAll();
+                });
+            } else {
+                const x = document.createElement('b');
+                x.textContent = '×';
+                x.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    materialize();
+                    list = list.filter(v => v.e !== item.e);
+                    save();
+                    renderAll();
+                });
+                chip.appendChild(x);
+            }
             wrap.appendChild(chip);
         });
         if (base.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'see-empty';
-            empty.textContent = '(空)';
+            empty.textContent = '还没有添加，点右上角「＋ 添加」';
             wrap.appendChild(empty);
         }
-        container.appendChild(wrap);
-        container.appendChild(buildAddRow());
+        body.appendChild(wrap);
+
+        if (managing) {
+            const bar = document.createElement('div');
+            bar.className = 'see-manage-bar';
+
+            const info = document.createElement('span');
+            info.className = 'see-manage-info';
+            info.textContent = selected.length ? ('已选 ' + selected.length + ' 个') : '点表情选中';
+
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'see-manage-del see-glass-btn' + (selected.length ? '' : ' is-off');
+            del.textContent = '删除';
+            del.disabled = !selected.length;
+            del.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                if (!selected.length) return;
+                const n = selected.length;
+                const okDel = (typeof window.confirm === 'function')
+                    ? window.confirm(`确定删除选中的 ${n} 个表情吗？`) : true;
+                if (!okDel) return;
+                materialize();
+                list = list.filter(v => selected.indexOf(v.e) < 0);
+                selected.length = 0;
+                save();
+                renderAll();
+            });
+
+            const done = document.createElement('button');
+            done.type = 'button';
+            done.className = 'see-manage-done';
+            done.textContent = '完成';
+            done.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                managing = false;
+                selected.length = 0;
+                renderAll();
+            });
+
+            bar.appendChild(info);
+            bar.appendChild(del);
+            bar.appendChild(done);
+            body.appendChild(bar);
+        }
+
+        fold.appendChild(head);
+        fold.appendChild(body);
+        container.appendChild(fold);
     }
 
     renderAll();

@@ -39,6 +39,8 @@
         let t = String(text || '');
         t = t.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '');
         t = t.replace(/<think>[\s\S]*?<\/think>/gi, '');
+        t = t.replace(/\[system:[^\]]*\]/g, ' ');
+        t = t.replace(/\[system-display:[^\]]*\]/g, ' ');
         t = t.replace(/\[.*?的消息[：:]([\s\S]*?)\]/g, '$1');
         t = t.replace(/\[hb:[^\]]*\]/g, '[红包]');
         t = t.replace(/\[(?:图片|照片|语音|视频|表情)[^\]]*\]/g, (m) => m.slice(1, -1));
@@ -55,17 +57,29 @@
         return (chat.remarkName || chat.realName || chat.name || '新消息').trim();
     }
 
-    /* 取该聊天最后一条 AI 消息做预览 */
+    /* 取该聊天最后一条 AI 消息做预览
+       —— 状态栏卡片 / 思考过程 / 撤回 / 系统标记在聊天里是看不见的，
+          通知里只能显示角色真正说出口的话，这类消息一律跳过往前找 */
     function lastAiText(chat) {
         const h = chat && Array.isArray(chat.history) ? chat.history : [];
         for (let i = h.length - 1; i >= 0; i--) {
-            if (h[i] && h[i].role === 'assistant' && h[i].content) {
-                if (h[i].isPovSnap) return '对方发了一张图片';
-                let c = h[i].content;
-                const g = c.match(/\[.*?的消息[：:]([\s\S]*?)\]/);
-                if (g) c = g[1];
-                return previewOf(c);
+            const msg = h[i];
+            if (!msg || msg.role !== 'assistant' || !msg.content) continue;
+            if (msg.isStatusUpdate || msg.isThinking || msg.isWithdrawn) continue;
+            if (msg.isPovSnap) return '对方发了一张图片';
+            let c = msg.content;
+            // 状态栏卡片是角色自定义格式，正文里还留着原文，先整块摘掉
+            if (chat && chat.statusPanel && chat.statusPanel.enabled &&
+                typeof window.holdStatusBlocks === 'function') {
+                try {
+                    const held = window.holdStatusBlocks(chat, c);
+                    if (held.blocks.length) c = held.text;
+                } catch (e) { /* 正则写坏了就按原样继续 */ }
             }
+            const g = c.match(/\[.*?的消息[：:]([\s\S]*?)\]/);
+            if (g) c = g[1];
+            const out = previewOf(c);
+            if (out) return out;   // 剥完是空的（纯状态卡片 / 纯标记）→ 继续找上一条能看的
         }
         return '';
     }

@@ -499,13 +499,158 @@ input:checked + .kkt-slider:before {
     padding: 0 12px 8px;
 }
 
-#setting-tab-exclusive #setting-blackbox-levels {
-    box-sizing: border-box;
+/* 专属 tab 内的二级折叠（专属温度等） */
+.exclusive-settings-body .exclusive-sub-section {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
 }
 
-#setting-tab-exclusive .kkt-item:has(> #setting-blackbox-levels) {
-    flex-direction: column;
-    align-items: stretch;
+.exclusive-settings-body .exclusive-sub-section > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 50px;
+    padding: 13px 16px;
+    box-sizing: border-box;
+    list-style: none;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: var(--text-color);
+    cursor: pointer;
+}
+
+.exclusive-settings-body .exclusive-sub-section > summary::-webkit-details-marker {
+    display: none;
+}
+
+.exclusive-settings-body .exclusive-sub-section > summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+}
+
+.exclusive-settings-body .exclusive-sub-section[open] > summary::after {
+    transform: rotate(45deg);
+}
+
+.exclusive-sub-body {
+    padding-bottom: 10px;
+}
+
+/* 折叠行标题：与 .kkt-item-label 同字号同字重 */
+.exclusive-settings-body .exclusive-sub-section > summary .exclusive-sub-label {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 400;
+    color: inherit;
+}
+
+/* 折叠行：箭头绝对定位到最右，标题右侧的开关与下方列表行的开关右对齐 */
+.exclusive-settings-body .exclusive-sub-section > summary {
+    position: relative;
+    padding-right: 36px;
+}
+
+.exclusive-settings-body .exclusive-sub-section > summary::after {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    margin-top: -4px;
+}
+
+.exclusive-settings-body .exclusive-sub-section > summary > .kkt-switch {
+    margin-right: 0;
+}
+
+/* 带开关的折叠行：不画箭头，开关与普通行右对齐 */
+.exclusive-settings-body .exclusive-sub-section > summary.no-fold-arrow {
+    padding-right: 16px;
+}
+
+.exclusive-settings-body .exclusive-sub-section > summary.no-fold-arrow::after {
+    display: none;
+}
+
+/* 相邻折叠行之间保留分割线 */
+.exclusive-settings-body .exclusive-sub-section + .exclusive-sub-section {
+    border-top: 1px solid #f0f0f0;
+}
+
+#setting-tab-exclusive .exclusive-sub-body > .kkt-item {
+    border-bottom: none;
+}
+
+/* API 预设 / 模型：选中项文字为黑色 */
+.exclusive-api-select {
+    border: none;
+    background: transparent;
+    text-align: right;
+    direction: rtl;
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 15px;
+    color: #0a0a0a;
+    font-weight: 500;
+    font-size: calc(14px * var(--app-font-scale, 1));
+}
+
+.exclusive-api-select option {
+    color: #0a0a0a;
+    background: #fff;
+}
+
+/* 拉取按钮：小号 */
+.exclusive-api-fetch {
+    flex: none;
+    width: auto;
+    margin: 0;
+    padding: 3px 10px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.5;
+    font-weight: 500;
+    color: #0a0a0a;
+    background: #f5f5f5;
+    border: 1px solid #e8e8e8;
+    border-radius: 12px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.exclusive-api-fetch:active {
+    background: #ececec;
+}
+
+/* 温度开关关闭时：滑块不隐藏，改成灰色不可拖，配上面一行说明（隐藏会让人以为没加载出来） */
+#char-temp-clawd.is-off {
+    opacity: .4;
+    pointer-events: none;
+    -webkit-filter: grayscale(1);
+    filter: grayscale(1);
+}
+
+.char-temp-hint {
+    display: none;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.5;
+    color: #8e8e93;
+    padding: 8px 2px 0;
+}
+
+.char-temp-hint.is-on {
+    display: block;
+}
+
+/* 组件自带的「跟随全局温度」工具栏隐藏（改用上面的开关） */
+#char-temp-clawd .clawd-effort-toolbar {
+    display: none !important;
 }
 
 /* 群成员编辑弹窗 */
@@ -2345,28 +2490,32 @@ input:checked + .kkt-slider:before {
     position: relative;
     display: inline-flex;
     align-items: center;
-    background: #fff;
-    border: 1.5px solid #000;
-    border-radius: 14px;
-    padding: 4px 22px 4px 9px;
-    font-size: calc(19px * var(--app-font-scale, 1));
+    background: rgba(255, 255, 255, .92);
+    border: 1px solid rgba(0, 0, 0, .07);
+    border-radius: 13px;
+    padding: 4px 18px 4px 8px;
+    font-size: calc(18px * var(--app-font-scale, 1));
     line-height: 1;
+    box-shadow: 0 1px 4px rgba(20, 26, 38, .05);
     touch-action: pan-x pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     transition: transform 0.15s;
 }
 
 .see-chip b {
     position: absolute;
     top: -5px;
-    right: -3px;
-    width: 16px;
-    height: 16px;
+    right: -4px;
+    width: 15px;
+    height: 15px;
     border-radius: 50%;
     background: #000;
     color: #fff;
-    font-size: calc(11px * var(--app-font-scale, 1));
+    font-size: calc(10px * var(--app-font-scale, 1));
     font-weight: normal;
-    line-height: 16px;
+    line-height: 15px;
     text-align: center;
     cursor: pointer;
 }
@@ -2376,6 +2525,66 @@ input:checked + .kkt-slider:before {
     z-index: 50;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
     transition: none;
+}
+
+/* 带含义的表情 chip：emoji 下面跟一行小字说明它代表什么 */
+.see-chip.has-mean {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 5px 22px 5px 9px;
+}
+
+.see-chip .see-chip-mean {
+    font-style: normal;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    line-height: 1.3;
+    color: #8a8a8a;
+    max-width: 92px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.see-chip.see-chip-editing {
+    border-color: #000;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, .08);
+}
+
+/* 含义输入行 */
+.see-mean-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 0 8px;
+}
+
+.see-mean-emo {
+    font-size: calc(18px * var(--app-font-scale, 1));
+    line-height: 1;
+}
+
+.see-mean-label {
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #555;
+    flex: none;
+}
+
+.see-mean-input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #000;
+    background: #fff;
+    border: 1px solid #d8d8d8;
+    border-radius: 9px;
+    outline: none;
+}
+
+.see-mean-input:focus {
+    border-color: #000;
 }
 
 .see-empty {
@@ -2421,6 +2630,297 @@ input:checked + .kkt-slider:before {
 #sticker-fold .kkt-item { display: block; }
 #sticker-fold .kkt-editor-title { padding: 14px 16px 4px; margin-bottom: 0; }
 #setting-sticker-row:active { background-color: #f5f5f5; }
+
+/* ===== tk4：表情库折叠行 + 添加弹窗 ===== */
+.see-fold { padding: 2px 0; }
+
+.see-fold-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.see-fold-title {
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 500;
+    color: #000;
+    letter-spacing: .2px;
+}
+
+.see-fold-count {
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #9a9a9a;
+    flex: none;
+}
+
+.see-fold-add {
+    margin-left: auto;
+    flex: none;
+}
+
+/* ---- iOS 液态玻璃按钮（照 liquid-glass 官方 .lg-btn 配方：85% 白 + 3px frost + 双层内高光 + 胶囊） ---- */
+.see-glass-btn,
+.see-glass-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, .62);
+    border-radius: 999px;
+    background:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg,
+            rgba(255, 255, 255, .62) 0%,
+            rgba(255, 255, 255, .26) 46%,
+            rgba(255, 255, 255, .44) 100%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    color: #17171a;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .45),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, .55),
+        0 2px 4px rgba(20, 26, 38, .05),
+        0 6px 16px rgba(20, 26, 38, .10);
+    transition:
+        transform .16s cubic-bezier(.3, .8, .3, 1),
+        box-shadow .28s ease,
+        background .28s ease,
+        filter .28s ease;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.see-glass-btn:active,
+.see-glass-icon:active {
+    transform: scale(.965);
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, .08),
+        inset 0 -1px 1px rgba(255, 255, 255, .35),
+        0 2px 6px rgba(20, 26, 38, .10);
+}
+
+.see-glass-icon {
+    flex: none;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    max-height: 32px;
+    padding: 0;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.see-glass-icon.is-on {
+    background: #17171a;
+    border-color: rgba(0, 0, 0, .5);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 2px 6px rgba(0, 0, 0, .18);
+}
+
+.see-fold-manage { margin-right: 2px; }
+.see-fold-manage svg { display: block; }
+.see-fold-add svg { display: block; }
+
+.see-fold-head .see-fold-add + .see-fold-manage { margin-left: 0; }
+
+/* ---- 管理态：点表情多选（去掉黑描边，选中只看右上角勾选圈） ---- */
+.see-fold.is-managing .see-chip {
+    border-color: rgba(0, 0, 0, .07);
+    background: rgba(255, 255, 255, .72);
+}
+
+.see-chip.is-manage {
+    padding-right: 12px;
+    cursor: pointer;
+}
+
+.see-chip.is-manage.has-mean { padding-right: 12px; }
+
+.see-fold.is-managing .see-chip.is-selected {
+    border-color: rgba(0, 0, 0, .07);
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(20, 26, 38, .07);
+}
+
+.see-chip-check {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .97);
+    border: 1px solid #d2d2d2;
+    color: transparent;
+    box-shadow: 0 1px 3px rgba(20, 26, 38, .10);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .16s ease, border-color .16s ease;
+}
+
+.see-chip.is-selected .see-chip-check {
+    background: #17171a;
+    border-color: #17171a;
+    color: #fff;
+}
+
+.see-manage-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0 2px;
+}
+
+.see-manage-info {
+    margin-right: auto;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #8a8a8a;
+}
+
+.see-manage-del {
+    height: 32px;
+    padding: 0 18px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+}
+
+.see-manage-del.is-off {
+    opacity: .4;
+    pointer-events: none;
+}
+
+.see-manage-done {
+    flex: none;
+    height: 32px;
+    padding: 0 8px;
+    border: none;
+    background: transparent;
+    color: #17171a;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.see-fold-caret {
+    flex: none;
+    width: 14px;
+    text-align: center;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    color: #b0b0b0;
+    transform: rotate(90deg);
+    transition: transform .22s ease;
+}
+
+.see-fold.is-open .see-fold-caret { transform: rotate(-90deg); }
+
+.see-fold-body { display: none; padding: 2px 0 10px; }
+.see-fold.is-open .see-fold-body { display: block; }
+
+/* 添加 / 编辑表情弹窗 */
+.see-modal-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 10060;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(255, 255, 255, .42);
+    -webkit-backdrop-filter: blur(16px) saturate(130%);
+    backdrop-filter: blur(16px) saturate(130%);
+}
+
+.see-modal {
+    width: 100%;
+    max-width: 320px;
+    padding: 20px 18px 16px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, .96);
+    border: 1px solid rgba(255, 255, 255, .9);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .9);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    animation: seeModalIn .22s cubic-bezier(.2, .8, .3, 1);
+}
+
+@keyframes seeModalIn {
+    from { opacity: 0; transform: translateY(10px) scale(.97); }
+    to { opacity: 1; transform: none; }
+}
+
+.see-modal-title {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 500;
+    color: #000;
+    margin-bottom: 14px;
+}
+
+.see-modal-field {
+    display: block;
+    margin-bottom: 11px;
+}
+
+.see-modal-field span {
+    display: block;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #8a8a8a;
+    margin-bottom: 5px;
+}
+
+.see-modal-field input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    color: #000;
+    background: #fff;
+    border: 1px solid #dcdcdc;
+    border-radius: 12px;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.see-modal-field input:focus { border-color: #000; }
+
+.see-modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.see-modal-btn {
+    flex: 1;
+    height: 40px;
+    border-radius: 12px;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1px solid #000;
+}
+
+.see-modal-btn.plain { background: #fff; color: #000; }
+.see-modal-btn.plain:active { background: #f2f2f2; }
+.see-modal-btn.primary { background: #000; color: #fff; border-color: #000; }
+.see-modal-btn.primary:active { background: #222; }
+
 .kkt-editor-title {
     font-weight: bold;
     font-size: calc(13px * var(--app-font-scale, 1));

@@ -1,0 +1,29 @@
+/* 主屏日间模式：Chats 页文字统一深色
+   —— 修「毛玻璃（glass）」材质在白底日间下白字看不清的问题：
+      日间毛玻璃条目是浅白玻璃，原来沿用夜间白字，结果名字 / 预览 / 时间全白。
+      夜间（.chat-list-night-mode）不受影响，保持原来的白字。 */
+html body #chat-list-screen:not(.chat-list-night-mode) #chat-list-container .list-item .item-name,
+html body #chat-list-screen:not(.chat-list-night-mode) #chat-list-container .list-item .stardust-redacted,
+html body #chat-list-screen:not(.chat-list-night-mode) #chat-list-container .list-item .redacted-mask,
+html body #chat-list-screen:not(.chat-list-night-mode) .chat-list-header .title,
+html body #chat-list-screen:not(.chat-list-night-mode) .chat-blocked-tag {
+    color: #111114 !important;
+}
+
+/* 预览与时间也用深色，只降一点不透明度做层次（别再回到灰白） */
+html body #chat-list-screen:not(.chat-list-night-mode) #chat-list-container .list-item .item-preview {
+    color: #111114 !important;
+    opacity: .72;
+}
+
+html body #chat-list-screen:not(.chat-list-night-mode) #chat-list-container .list-item .item-time {
+    color: #111114 !important;
+    opacity: .5;
+}
+
+/* 悬停 / 按下时不要被白色覆盖回去 */
+html body #chat-list-screen:not(.chat-list-night-mode) #chat-list-container .list-item:active .item-name,
+html body #chat-list-screen:not(.chat-list-night-mode) #chat-list-container .list-item:active .item-preview,
+html body #chat-list-screen:not(.chat-list-night-mode) #chat-list-container .list-item:active .item-time {
+    color: #111114 !important;
+}

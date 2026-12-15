@@ -1,0 +1,262 @@
+/* ============================================================
+   思维链设置页 · iOS 液态玻璃（纯白底 / 黑字 / 无彩色）
+   配方取自 liquidglass.onemorethink.dev 官方组件（CSS 静态外观）：
+   Card  = bg-white/85 + blur(3px) + saturate(150%) + 双层柔影 + 28px 圆角
+   Input = bg-white/70 + 1px black/10 + blur(12px) + 12px 圆角
+   Switch= pill 轨道 + 白玻璃旋钮
+   强调色统一为墨黑 #111114，不出现黄/蓝/红
+   作用范围：#cot-settings-screen / #cot-presets-screen 上的 .lg-glass
+   ============================================================ */
+
+#cot-settings-screen.lg-glass,
+#cot-presets-screen.lg-glass {
+    --lg-ink: #111114;
+    --lg-ink-soft: rgba(17, 17, 20, .56);
+    --lg-ink-faint: rgba(17, 17, 20, .34);
+    --lg-card-tint: rgba(248, 248, 250, .94);
+    --lg-card-blur: 3px;
+    --lg-hairline: rgba(255, 255, 255, .72);
+    --lg-accent: #111114;
+    --lg-card-shadow:
+        0 16.5px 36px rgba(0, 0, 0, .08),
+        0 26.4px 55.9px rgba(0, 0, 0, .08);
+    background: #ffffff !important;
+    color: var(--lg-ink);
+}
+
+/* ---------- 页面底 ---------- */
+#cot-settings-screen.lg-glass .content,
+#cot-presets-screen.lg-glass .content {
+    background: #ffffff !important;
+    color: var(--lg-ink);
+}
+
+/* ---------- 顶栏：白玻璃条 ---------- */
+#cot-settings-screen.lg-glass .app-header,
+#cot-presets-screen.lg-glass .app-header {
+    background: rgba(255, 255, 255, .85) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
+    border-bottom: 1px solid rgba(0, 0, 0, .05) !important;
+    box-shadow: none !important;
+}
+#cot-settings-screen.lg-glass .app-header .title,
+#cot-presets-screen.lg-glass .app-header .title {
+    color: var(--lg-ink) !important;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+#cot-settings-screen.lg-glass .app-header .back-btn,
+#cot-presets-screen.lg-glass .app-header .back-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .6);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    backdrop-filter: blur(12px) saturate(180%);
+    border: 1px solid var(--lg-hairline);
+    box-shadow: inset 0 1px .6px rgba(255, 255, 255, .62), 0 6px 16px rgba(20, 26, 38, .1), 0 2px 4px rgba(20, 26, 38, .05);
+    color: var(--lg-ink);
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+}
+#cot-settings-screen.lg-glass .app-header .back-btn:active,
+#cot-presets-screen.lg-glass .app-header .back-btn:active { transform: scale(.94); }
+
+/* ---------- Tab：玻璃轨道 + 白色滑块 ---------- */
+#cot-settings-screen.lg-glass .settings-tabs,
+#cot-presets-screen.lg-glass .settings-tabs {
+    background: rgba(0, 0, 0, .05) !important;
+    border: 0 !important;
+    border-radius: 999px;
+    box-shadow: none !important;
+    padding: 4px;
+}
+#cot-settings-screen.lg-glass .settings-tab-item,
+#cot-presets-screen.lg-glass .settings-tab-item {
+    color: var(--lg-ink-soft) !important;
+    border-radius: 999px;
+    font-weight: 600;
+    transition: color .2s ease;
+    background: transparent !important;
+}
+#cot-settings-screen.lg-glass .settings-tab-item.active,
+#cot-presets-screen.lg-glass .settings-tab-item.active {
+    color: var(--lg-ink) !important;
+    background: #fff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 4px 10px rgba(0, 0, 0, .05);
+}
+
+/* ---------- 分组卡片：官方 GlassCard ---------- */
+#cot-settings-screen.lg-glass .kkt-group,
+#cot-presets-screen.lg-glass .kkt-group {
+    background: var(--lg-card-tint) !important;
+    /* 底色是纯色，模糊采样反而在圆角处留亮边，这里只保留半透明与光影 */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid rgba(0, 0, 0, .055) !important;
+    border-radius: 24px !important;
+    box-shadow:
+        0 8px 24px rgba(20, 26, 38, .07),
+        0 1px 3px rgba(20, 26, 38, .05) !important;
+    background-clip: padding-box;
+    overflow: hidden;
+}
+#cot-settings-screen.lg-glass .kkt-item,
+#cot-presets-screen.lg-glass .kkt-item {
+    border-bottom-color: rgba(0, 0, 0, .055) !important;
+    background: transparent;
+}
+#cot-settings-screen.lg-glass .kkt-item:last-child,
+#cot-presets-screen.lg-glass .kkt-item:last-child { border-bottom-color: transparent !important; }
+#cot-settings-screen.lg-glass .kkt-item:active,
+#cot-presets-screen.lg-glass .kkt-item:active { background: rgba(255, 255, 255, .5); }
+
+#cot-settings-screen.lg-glass .kkt-item-label,
+#cot-settings-screen.lg-glass .kkt-item-title,
+#cot-presets-screen.lg-glass .kkt-item-label,
+#cot-presets-screen.lg-glass .kkt-item-title {
+    color: var(--lg-ink) !important;
+    font-weight: 600;
+}
+#cot-settings-screen.lg-glass .kkt-item-subtitle,
+#cot-settings-screen.lg-glass .kkt-item-control,
+#cot-settings-screen.lg-glass .kkt-arrow,
+#cot-presets-screen.lg-glass .kkt-item-subtitle,
+#cot-presets-screen.lg-glass .kkt-item-control,
+#cot-presets-screen.lg-glass .kkt-arrow {
+    color: var(--lg-ink-soft) !important;
+}
+
+/* ---------- 输入控件：官方 GlassInput ---------- */
+#cot-settings-screen.lg-glass input[type="text"],
+#cot-settings-screen.lg-glass input[type="number"],
+#cot-settings-screen.lg-glass textarea,
+#cot-settings-screen.lg-glass select,
+#cot-presets-screen.lg-glass input[type="text"],
+#cot-presets-screen.lg-glass textarea,
+#cot-presets-screen.lg-glass select {
+    background: rgba(255, 255, 255, .7) !important;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 0, 0, .1) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04) !important;
+    color: var(--lg-ink) !important;
+}
+#cot-settings-screen.lg-glass input:focus,
+#cot-settings-screen.lg-glass textarea:focus,
+#cot-settings-screen.lg-glass select:focus,
+#cot-presets-screen.lg-glass input:focus,
+#cot-presets-screen.lg-glass textarea:focus,
+#cot-presets-screen.lg-glass select:focus {
+    border-color: rgba(17, 17, 20, .55) !important;
+    box-shadow: 0 0 0 2px rgba(17, 17, 20, .12) !important;
+    outline: none;
+}
+#cot-settings-screen.lg-glass input::placeholder,
+#cot-settings-screen.lg-glass textarea::placeholder { color: var(--lg-ink-faint); }
+
+/* ---------- 开关：pill 轨道 + 白玻璃旋钮（选中＝墨黑） ---------- */
+#cot-settings-screen.lg-glass .kkt-slider,
+#cot-presets-screen.lg-glass .kkt-slider {
+    background: rgba(0, 0, 0, .12) !important;
+    border: 1px solid rgba(255, 255, 255, .6);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08);
+    border-radius: 999px;
+}
+#cot-settings-screen.lg-glass .kkt-slider:before,
+#cot-presets-screen.lg-glass .kkt-slider:before {
+    background: #fff !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .2), inset 0 1px 0 #fff;
+}
+#cot-settings-screen.lg-glass input:checked + .kkt-slider,
+#cot-presets-screen.lg-glass input:checked + .kkt-slider {
+    background: var(--lg-accent) !important;
+    border-color: transparent;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18);
+}
+
+/* ---------- 按钮：白玻璃胶囊 / 主按钮墨黑 ---------- */
+#cot-settings-screen.lg-glass .btn,
+#cot-presets-screen.lg-glass .btn {
+    background: rgba(255, 255, 255, .6) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    backdrop-filter: blur(12px) saturate(180%);
+    border: 1px solid var(--lg-hairline) !important;
+    border-radius: 999px !important;
+    box-shadow: inset 0 1px .6px rgba(255, 255, 255, .62), 0 2px 6px rgba(20, 26, 38, .07) !important;
+    color: var(--lg-ink) !important;
+    font-weight: 600;
+}
+#cot-settings-screen.lg-glass .btn:active,
+#cot-presets-screen.lg-glass .btn:active { transform: scale(.96); }
+/* 重置 / 删除这类：不再用红色，一并墨黑描边 */
+#cot-settings-screen.lg-glass .btn.danger,
+#cot-settings-screen.lg-glass .btn.btn-danger,
+#cot-presets-screen.lg-glass .btn.danger,
+#cot-presets-screen.lg-glass .btn.btn-danger {
+    background: rgba(255, 255, 255, .6) !important;
+    color: var(--lg-ink) !important;
+    border: 1px solid var(--lg-hairline) !important;
+}
+#cot-settings-screen.lg-glass .btn.btn-primary,
+#cot-presets-screen.lg-glass .btn.btn-primary {
+    background: var(--lg-accent) !important;
+    color: #fff !important;
+    border-color: transparent !important;
+}
+
+/* ---------- 文案与提示：全部去色 ---------- */
+#cot-settings-screen.lg-glass [style*="color:#999"],
+#cot-settings-screen.lg-glass [style*="color: #999"],
+#cot-presets-screen.lg-glass [style*="color:#999"],
+#cot-presets-screen.lg-glass [style*="color: #999"] {
+    color: var(--lg-ink-soft) !important;
+}
+
+/* ---------- 预设列表卡片（沿用玻璃 Card） ---------- */
+#cot-presets-screen.lg-glass .cot-card {
+    background: var(--lg-card-tint);
+    -webkit-backdrop-filter: blur(var(--lg-card-blur)) saturate(150%);
+    backdrop-filter: blur(var(--lg-card-blur)) saturate(150%);
+    border: 1px solid transparent;
+    border-radius: 24px;
+    box-shadow: var(--lg-card-shadow);
+    color: var(--lg-ink);
+}
+#cot-presets-screen.lg-glass .cot-card-title { color: var(--lg-ink); font-weight: 650; }
+#cot-presets-screen.lg-glass .cot-card-badge {
+    background: rgba(0, 0, 0, .06) !important;
+    color: var(--lg-ink-soft) !important;
+    border-radius: 999px;
+}
+#cot-presets-screen.lg-glass .cot-card-badge.on {
+    background: var(--lg-accent) !important;
+    color: #fff !important;
+}
+#cot-presets-screen.lg-glass .cot-card-badge.mine {
+    background: rgba(0, 0, 0, .08) !important;
+    color: var(--lg-ink) !important;
+}
+#cot-presets-screen.lg-glass .cot-card-caret,
+#cot-presets-screen.lg-glass .cot-item-text,
+#cot-presets-screen.lg-glass .cot-item-name { color: var(--lg-ink-soft); }
+#cot-presets-screen.lg-glass .cot-mini-btn {
+    background: rgba(255, 255, 255, .7) !important;
+    border: 1px solid rgba(0, 0, 0, .1) !important;
+    color: var(--lg-ink) !important;
+    border-radius: 999px;
+}
+#cot-presets-screen.lg-glass .cot-mini-btn.primary {
+    background: var(--lg-accent) !important;
+    color: #fff !important;
+    border-color: transparent !important;
+}
+#cot-presets-screen.lg-glass .cot-mini-btn.danger {
+    background: rgba(255, 255, 255, .7) !important;
+    color: var(--lg-ink) !important;
+    border-color: rgba(0, 0, 0, .1) !important;
+}
+#cot-presets-screen.lg-glass .cot-item-row { border-bottom-color: rgba(0, 0, 0, .06); }

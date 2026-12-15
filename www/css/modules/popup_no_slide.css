@@ -1,0 +1,80 @@
+/* ============================================================================
+   弹窗 / 弹出面板：去掉「从下往上」的入场动画，直接显示在页面上
+   用户要求（2026-12-16）：总结页右下角「+」→「记忆维护」弹窗原来是 slideUp，
+   其他地方的弹窗凡是从下往上滑入的一律同样处理。
+   只关入场/滑入动画，弹窗内部自身的动效（加载转圈、按钮按压等）不受影响。
+   ============================================================================ */
+
+/* ---------- 1. 通用弹窗骨架（含 记忆维护 #mem-panel，所有 .modal-overlay / .modal-window） ---------- */
+.modal-overlay,
+.modal-window {
+    animation: none !important;
+}
+
+/* ---------- 2. 各功能自己的弹窗入场动画（液态玻璃 / 果冻 / 上滑） ---------- */
+#avatar-frame-modal .modal-window,
+#add-char-modal .modal-window,
+#create-group-modal .modal-window,
+#ig-char-settings-modal .modal-window,
+#import-confirm-modal .modal-window,
+#st-unlock-modal .modal-window,
+.action-sheet,
+.action-sheet-overlay,
+#send-voice-modal .voice-input-wrapper,
+#send-pv-modal .modal-window,
+#time-skip-modal .modal-window,
+#send-transfer-modal .modal-window,
+#send-transfer-modal .tf-page,
+#peek-photo-modal .flip-scene,
+.calendar-edit-modal,
+.calendar-theme-modal,
+.calendar-days-modal,
+.calendar-confirm-dialog,
+.dict-card,
+.card-draw-panel,
+.csb-sheet__panel,
+.cn-sheet,
+.fpm-panel,
+.ks-save-modal,
+.mmb-up__panel,
+.shelf-upload-sheet,
+.reader-settings,
+.pa-sheet,
+.ovo-stage .sp-sheet,
+.fav-modal,
+.pay-detail-page,
+.tm-picker-card,
+.tm-mobile-sheet,
+.wallet-sheet,
+.wb-prompt-card,
+.xhs-detail-sheet,
+.xhs-form-sheet,
+.xhs-confirm-sheet,
+.xhs-publish-sheet,
+.xhs-profile-edit-sheet,
+.see-modal,
+#icon-settings-modal .icg-window,
+#icon-presets-modal .icg-window,
+.vocab-dict-modal,
+.mmb-pm__panel {
+    animation: none !important;
+}
+
+/* ---------- 3. 靠 transition 从屏幕下方滑上来的抽屉 / 底部面板：去掉过渡，直接到位 ---------- */
+#capture-result-modal .capture-drawer,
+#c-app .c-sheet,
+#c-app .c-sheet-in,
+.cps-sheet-card,
+#engawa-screen .eg-sheet,
+.od-paper-sheet,
+.ks-sheet,
+.scope-modal-content,
+.vc-type-sheet,
+.bottom-sheet-window,
+.bta-sheet,
+.wb-entry-card,
+.paypwd-sheet,
+.ig-cmt-sheet,
+#send-voice-modal .voice-settings-popup {
+    transition: none !important;
+}

@@ -597,24 +597,52 @@
   }
 
   // 备份导出：写进缓存目录后拉起系统分享面板（可选「存储到文件」/隔空投送/发给自己）
-  // blob 走 base64 进原生层；App 环境（WKWebView）里 a[download] 是死的，只有这条路能落盘
+  // blob 分块转 base64、分块落盘：整包 readAsDataURL 会一次性生成一个和备份
+  // 差不多大 ×1.33 的巨型 JS 字符串，数据一多 WKWebView 直接内存爆掉（页面闪退刷新）。
+  // App 环境（WKWebView）里 a[download] 是死的，只有这条路能落盘。
   function saveBackup(name, blob) {
     var FS = Cap.Plugins && Cap.Plugins.Filesystem;
     var SH = Cap.Plugins && Cap.Plugins.Share;
     if (!FS || !SH || !blob) return Promise.resolve(false);
-    return new Promise(function (resolve) {
-      var fr = new FileReader();
-      fr.onerror = function () { resolve(false); };
-      fr.onload = function () {
-        var b64 = String(fr.result).split(',')[1] || '';
-        FS.writeFile({ path: name, data: b64, directory: 'CACHE' })
-          .then(function (res) { return SH.share({ title: name, url: res.uri }); })
-          .then(function () { return FS.deleteFile({ path: name, directory: 'CACHE' }).catch(function () {}); })
-          .then(function () { resolve(true); })
-          .catch(function (e) { console.warn('[桥] 备份导出失败', e); resolve(false); });
-      };
-      fr.readAsDataURL(blob);
-    });
+    var CHUNK = 4 * 1024 * 1024;   // 每块 4MB 原始数据 → 约 5.4MB base64 字符串
+    var uri = null;
+
+    function abToB64(buf) {
+      var bytes = new Uint8Array(buf);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(bin);
+    }
+
+    function writeChunk(off) {
+      if (off >= blob.size) return Promise.resolve();
+      var end = Math.min(off + CHUNK, blob.size);
+      return blob.slice(off, end).arrayBuffer().then(function (buf) {
+        var b64 = abToB64(buf);
+        buf = null;
+        if (off === 0) {
+          return FS.writeFile({ path: name, data: b64, directory: 'CACHE' })
+            .then(function (res) { uri = res && res.uri; });
+        }
+        return FS.appendFile({ path: name, data: b64, directory: 'CACHE' });
+      }).then(function () {
+        return writeChunk(end);
+      });
+    }
+
+    return writeChunk(0)
+      .then(function () { return SH.share({ title: name, url: uri }); })
+      .then(function () { return true; })
+      .catch(function (e) {
+        console.warn('[桥] 备份导出失败', e);
+        return FS.deleteFile({ path: name, directory: 'CACHE' }).catch(function () {}).then(function () { return false; });
+      })
+      .then(function (ok) {
+        // 分享面板关闭后清理缓存文件；失败分支已经删过，重复删无害
+        return FS.deleteFile({ path: name, directory: 'CACHE' }).catch(function () {}).then(function () { return ok; });
+      });
   }
 
   // 桌面图标未读角标：走 HaimianBridge 原生插件（applicationIconBadgeNumber）。

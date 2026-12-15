@@ -335,6 +335,12 @@ async function createCharacterFromData(data, avatar) {
         realName: charData.name || '未命名',
         remarkName: charData.name || '未命名',
         persona: charData.description || charData.persona || '',
+        /* 角色卡里带的开场白（第一条主开场白 + alternate_greetings），线下「此时此刻」读它当其他开场白 */
+        tmCardGreetings: (() => {
+            const src = (charData.data && (charData.data.first_mes || charData.data.alternate_greetings)) ? charData.data : charData;
+            const list = [src.first_mes].concat(Array.isArray(src.alternate_greetings) ? src.alternate_greetings : []);
+            return list.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
+        })(),
         avatar: avatar || 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==',
         myName: 'user',
         myRemarkName: '',

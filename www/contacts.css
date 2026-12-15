@@ -2778,6 +2778,25 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
 }
 #profile-card-modal .pc2-bg-deco { display: none !important; }
 
+/* 档案卡固定高度：跟「还没生成档案」时一样高（约 388px），
+   生成后不管内容多长都只在卡片内部滚动，弹窗不再被撑长 */
+#profile-card-modal .modal-window.pc2-window {
+    height: 388px;
+    max-height: none;
+    box-sizing: border-box;
+}
+#profile-card-modal .pc2-scroll {
+    flex: 1 1 auto;
+    min-height: 0;          /* 让 flex 子项真的能滚，而不是把卡片顶高 */
+}
+#profile-card-modal .pc2-foot { margin-top: 10px; padding: 8px 0 14px; }
+
+/* 内容超出时底部渐隐，提示还能往下滑；滑到底自动恢复清楚 */
+#profile-card-modal .pc2-window.pc2-more .pc2-scroll {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), rgba(0, 0, 0, 0) 100%);
+}
+
 #profile-card-modal .pc2-topbar {
     padding: 0;
     align-items: flex-start;
@@ -2925,3 +2944,291 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
     text-transform: uppercase;
     color: #b0b0b0;
 }
+
+/* =========================================================
+   角色档案 · v3 立体纸卡（D 版：名字左上 / 照片右上 / 简历区）
+   固定 322 x 388，三层白纸 + 微倾斜 + 金属回形针
+   ========================================================= */
+#profile-card-modal .pc2-stage {
+    position: relative;
+    width: 322px;
+    max-width: 88%;
+    height: 388px;
+    display: block;
+}
+#profile-card-modal .pc2-sheet {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border: 0;
+}
+#profile-card-modal .pc2-sheet-a {
+    border-radius: 22px;
+    background: #fdfdff;
+    transform: translate(15px, 17px) rotate(1.9deg);
+    box-shadow: 0 1px 1px rgba(30, 40, 60, .06), 0 12px 26px rgba(30, 40, 60, .10), inset 0 0 0 1px rgba(20, 30, 50, .055);
+}
+#profile-card-modal .pc2-sheet-b {
+    border-radius: 23px;
+    background: #fdfdff;
+    transform: translate(8px, 9px) rotate(.9deg);
+    box-shadow: 0 2px 3px rgba(30, 40, 60, .07), 0 10px 20px rgba(30, 40, 60, .10), inset 0 0 0 1px rgba(20, 30, 50, .05);
+}
+#profile-card-modal .modal-window.pc2-window {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: none;
+    height: 388px;
+    max-height: none;
+    box-sizing: border-box;
+    padding: 13px 16px 12px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 24px;
+    background: linear-gradient(168deg, #ffffff 0%, #fdfdff 58%, #f8f9fb 100%);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transform: rotate(-1.2deg) translateY(-2px);
+    box-shadow: 0 3px 6px rgba(30, 40, 60, .16), 0 18px 34px rgba(30, 40, 60, .18), 0 46px 72px rgba(30, 40, 60, .16);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+#profile-card-modal .pc2-window::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    pointer-events: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(20, 30, 50, .045);
+}
+#profile-card-modal .pc2-lines {
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, transparent 0 21px, rgba(20, 30, 50, .03) 21px 22px);
+}
+#profile-card-modal .pc2-clip {
+    position: absolute;
+    left: 7px;
+    top: -11px;
+    z-index: 6;
+    pointer-events: none;
+    transform: rotate(-4deg);
+}
+#profile-card-modal .pc2-stars { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+#profile-card-modal .pc2-stars i { position: absolute; display: block; filter: drop-shadow(0 1.5px 2px rgba(35, 50, 75, .20)); }
+
+/* 顶栏：点 + 短线 + SYS.REQ.xx，最右是关闭 */
+#profile-card-modal .pc2-topbar {
+    position: relative;
+    z-index: 3;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    height: 20px;
+    padding: 0;
+}
+#profile-card-modal .pc2-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 auto;
+    flex-direction: row;
+}
+#profile-card-modal .pc2-tdot { width: 5px; height: 5px; border-radius: 50%; background: #b9bec6; }
+#profile-card-modal .pc2-tln { width: 26px; height: 1.5px; background: #d3d7dd; }
+#profile-card-modal .pc2-file-no {
+    font-family: Consolas, "SF Mono", monospace;
+    font-style: normal;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    letter-spacing: .12em;
+    color: #9aa0a8;
+    font-weight: 600;
+}
+#profile-card-modal .pc2-close {
+    width: 22px;
+    height: 22px;
+    border: 1px solid rgba(0, 0, 0, .10);
+    border-radius: 50%;
+    background: transparent;
+    color: #9aa0a8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    flex: 0 0 auto;
+}
+#profile-card-modal .pc2-close svg { width: 11px; height: 11px; }
+
+/* 滚动区 */
+#profile-card-modal .pc2-scroll {
+    position: relative;
+    z-index: 2;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 8px;
+    padding: 0;
+    border-radius: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+#profile-card-modal .pc2-window.pc2-more .pc2-scroll {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 26px), rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 26px), rgba(0, 0, 0, 0) 100%);
+}
+
+/* 名字 / 签名 在左，照片在右 */
+#profile-card-modal .pc2-hero {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 0;
+    margin: 0;
+    border-bottom: 0;
+}
+#profile-card-modal .pc2-hero-txt {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: 7px;
+}
+#profile-card-modal .pc2-lb {
+    display: block;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
+    font-weight: 800;
+    letter-spacing: .08em;
+    color: #8d939c;
+    padding-left: 7px;
+    border-left: 2px solid #c7ccd3;
+    line-height: 1.1;
+    text-transform: none;
+}
+#profile-card-modal .pc2-hero-name {
+    font-size: calc(21px * var(--app-font-scale, 1));
+    font-weight: 800;
+    color: #101419;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    margin: 7px 0 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#profile-card-modal .pc2-quote {
+    margin: 7px 0 0;
+    padding: 0;
+    border-left: 0;
+    font-family: inherit;
+    font-style: normal;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.6;
+    color: #2a2f37;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+#profile-card-modal .pc2-quote.is-loading { color: #a8aeb7; }
+#profile-card-modal .pc2-hero-avatar-wrap {
+    position: relative;
+    flex: 0 0 auto;
+    width: 90px;
+    height: 124px;
+    padding: 4px;
+    border: 1.5px solid #c3c9d2;
+    border-radius: 5px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(20, 30, 50, .05);
+    transform: none;
+}
+#profile-card-modal .pc2-hero-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 2px;
+    object-fit: cover;
+    background: #f2f3f6;
+    border: 0;
+    display: block;
+}
+
+/* 简历区 */
+#profile-card-modal .pc2-per {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 12px;
+}
+#profile-card-modal .pc2-per .pc2-lb { margin-bottom: 7px; }
+#profile-card-modal .pc2-box {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 11px;
+    background: #fbfbfc;
+    border: 1px solid #e9ebef;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 3px rgba(20, 30, 50, .045);
+}
+#profile-card-modal .pc2-row {
+    display: flex;
+    gap: 6px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.55;
+    color: #2a2f37;
+}
+#profile-card-modal .pc2-row b {
+    flex: 0 0 auto;
+    color: #9aa0a8;
+    font-weight: 700;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    letter-spacing: .03em;
+    padding-top: 2px;
+}
+#profile-card-modal .pc2-row .pc2-value {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+    font-weight: 400;
+}
+#profile-card-modal .pc2-row.one .pc2-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#profile-card-modal .pc2-row.bio .pc2-value {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+#profile-card-modal .pc2-value.is-loading { color: #a8aeb7; }
+
+/* 底部 */
+#profile-card-modal .pc2-foot {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+}
+#profile-card-modal .pc2-foot span {
+    font-family: Consolas, "SF Mono", monospace;
+    font-size: calc(8.5px * var(--app-font-scale, 1));
+    letter-spacing: .14em;
+    text-transform: none;
+    color: #c5cad1;
+    font-weight: 700;
+}
+

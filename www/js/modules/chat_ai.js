@@ -142,26 +142,59 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     const chat = (chatType === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
 
-    /* 已被我拉黑：不生成回复、也不主动发消息 */
-    if (chatType === 'private' && chat.blockedByMe) {
-        if (!isBackground && typeof showToast === 'function') showToast('已拉黑该好友，TA 不会回复');
-        return;
-    }
+    /* 已被我拉黑：TA 仍然会说，但这些话一句都到不了我这边
+       —— 不 return，照常生成，生成完统一标成「被拒收」（见函数末尾的收尾段） */
+    if (chatType === 'private' && chat.blockedByMe && !chat.blockedAt) chat.blockedAt = Date.now();
 
-    /* TA 拉黑了我：没哄够就一直拒收；够久、期间你又说过话，就心软放出来再回 */
+    /* TA 拉黑了我：按 AI 键不是求回复，是把话送到 TA 面前，让 TA 决定放不放人 */
     if (chatType === 'private' && chat.blockedByChar) {
         const since = Number(chat.blockedByCharAt) || 0;
         const saidAfter = (chat.history || []).some(m => m.role === 'user' && (Number(m.timestamp) || 0) > since);
-        const soft = (Date.now() - since) >= 90 * 60 * 1000 && saidAfter;
-        if (!soft) {
-            if (!isBackground && typeof showToast === 'function') {
-                showToast((Date.now() - since) < 30 * 60 * 1000 ? 'TA 还在气头上' : 'TA 有点松动了，再多说两句');
-            }
+        if (!saidAfter) {
+            if (!isBackground && typeof showToast === 'function') showToast('先发几句话再让 TA 看吧');
             return;
         }
+
+        /* 两次求原谅之间要隔一会儿，免得连点 */
+        const PLEAD_CD = 30 * 60 * 1000;
+        const lastPlead = Number(chat.blockedPleadAt) || 0;
+        if (lastPlead && Date.now() - lastPlead < PLEAD_CD) {
+            const waitMin = Math.max(1, Math.ceil((PLEAD_CD - (Date.now() - lastPlead)) / 60000));
+            if (!isBackground && typeof showToast === 'function') showToast(`TA 现在不想碰手机，约 ${waitMin} 分钟后再试试`);
+            return;
+        }
+
+        let verdict = null;
+        if (window.MieBlockOutreach && typeof window.MieBlockOutreach.plead === 'function') {
+            try { verdict = await window.MieBlockOutreach.plead(chat); } catch (e) { verdict = null; }
+        }
+        chat.blockedPleadAt = Date.now();
+
+        if (verdict) {
+            if (!verdict.forgive) {
+                if (typeof saveData === 'function') { try { await saveData(); } catch (e) { } }
+                if (!isBackground && typeof showToast === 'function') {
+                    const line = verdict.line ? `「${verdict.line}」\n` : '';
+                    showToast(line + 'TA 看完了……还是没有解除拉黑');
+                }
+                return;
+            }
+            if (!isBackground && typeof showToast === 'function') showToast('TA 把你从黑名单里放出来了');
+        } else {
+            /* 没配 API 或判定失败：退回原来的时间规则（满 90 分钟又说过话就心软） */
+            const soft = (Date.now() - since) >= 90 * 60 * 1000;
+            if (!soft) {
+                if (!isBackground && typeof showToast === 'function') {
+                    showToast((Date.now() - since) < 30 * 60 * 1000 ? 'TA 还在气头上' : 'TA 有点松动了，再多说两句');
+                }
+                return;
+            }
+        }
+
         chat.blockedByChar = false;
         delete chat.blockedByCharAt;
         chat.blockedByCharReason = '';
+        chat.blockedByCharPleadAt = 0;
         chat.blockedByCharJustFreed = true;
         if (typeof saveData === 'function') { try { await saveData(); } catch (e) { } }
         if (typeof renderChatList === 'function') renderChatList();
@@ -338,6 +371,37 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             wbSpliceDepthEntries(historySlice, wbResult.depthEntries);
         }
 
+        /* 预设 App「触发器规则」：送出消息前 —— 条件成立就改变量 / 注入提示词 */
+        if (chat && Array.isArray(chat.pendingTriggerInject) && chat.pendingTriggerInject.length) {
+            systemPrompt += '\n\n' + chat.pendingTriggerInject.join('\n\n');
+            delete chat.pendingTriggerInject;
+        }
+        if (window.PresetTriggers) {
+            try {
+                let lastUserText = '';
+                for (let i = historySlice.length - 1; i >= 0; i--) {
+                    if (historySlice[i] && historySlice[i].role === 'user') {
+                        const c = historySlice[i].content;
+                        lastUserText = typeof c === 'string' ? c : (Array.isArray(c) ? c.map(x => (x && x.text) || '').join(' ') : '');
+                        break;
+                    }
+                }
+                const _trig = window.PresetTriggers.fire(
+                    chat, chat, chatType === 'group' ? 'online_group' : 'online_solo', 'beforeSend',
+                    { userMessage: lastUserText, messageCount: (chat.history || []).length, aiReply: '' }
+                );
+                if (_trig) {
+                    if (_trig.systemInjections.length) {
+                        systemPrompt += '\n\n' + _trig.systemInjections.join('\n\n');
+                    }
+                    if (_trig.depthInserts.length) {
+                        window.PresetTriggers.spliceDepth(historySlice, _trig.depthInserts);
+                    }
+                    console.log('[触发器] 送出前命中:', _trig.fired.join(', '));
+                }
+            } catch (e) { console.warn('[触发器] 送出前执行失败', e); }
+        }
+
         // 识图模型：仅当本轮最后一条 user 消息确实带图（或换头像意图回挖附了图）时才切视觉模型。
         // 不能只看 historySlice 里有没有任何图片——历史里残留的旧图片会导致不必要的模型切换。
         const visionModelName = (db.apiSettings && typeof db.apiSettings.visionModel === 'string') ? db.apiSettings.visionModel.trim() : '';
@@ -366,13 +430,28 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             chat.blockedByCharJustFreed = false;
         }
 
+        /* 我拉黑了 TA：TA 知道自己被拉黑，也知道自己说什么都送不到 */
+        if (chatType === 'private' && chat.blockedByMe) {
+            const since = Number(chat.blockedAt) || 0;
+            const mins = since ? Math.max(1, Math.round((Date.now() - since) / 60000)) : 0;
+            const elapsedText = mins >= 1440 ? `${Math.floor(mins / 1440)} 天`
+                : mins >= 60 ? `${Math.floor(mins / 60)} 个多小时` : `${mins} 分钟`;
+            systemPrompt += `\n\n[system: 你已经知道对方把你拉黑了${since ? `（大概 ${elapsedText}前）` : ''}，从那以后你说的话一句都到不了她那里，全被挡在外面。现在你不是在正常聊天，而是在黑名单外面说话。按你的人设发 1~3 句短话：可以质问、可以嘴硬、可以服软、可以赌气、也可以只留一句就停。不要解释这是模拟，不要提「拒收」「系统」「黑名单机制」这类词，不要写旁白。]`;
+        }
+
+        /* 我刚把 TA 从黑名单里放出来（我拉黑 TA 的方向） */
+        if (chatType === 'private' && chat.blockReleasedJustFreed) {
+            systemPrompt += `\n\n[system: 对方刚刚把你从黑名单里放出来了。你在被拉黑期间说过的那些话，她一句都没收到。现在这扇门重新开了——按你的人设反应：可能还在气头上、可能装作没事、可能先试探她是不是真的放你出来了。不要提「系统」「解除拉黑」这类词，用你平时说话的方式表达。]`;
+            chat.blockReleasedJustFreed = false;
+        }
+
         // 时间感知：触发回复（无新用户消息）时距上次聊天超过 30 分钟 → 注入间隔提示。
         // 话题没聊完可以按人设追问/调侃为什么这么久没回；聊完了就自然开新话题，一切以人设为准。
         if (triggerTimesenseGap) {
             const nowDateObj = new Date();
             const nowTimeStr = `${pad(nowDateObj.getMonth() + 1)}-${pad(nowDateObj.getDate())} ${pad(nowDateObj.getHours())}:${pad(nowDateObj.getMinutes())}`;
             const who = (chatType === 'private') ? '对方' : '大家';
-            systemPrompt += `\n\n[system: 当前真实时间是 ${nowTimeStr}。注意：距离上一条消息已经过去 ${triggerTimesenseGap}，这段时间${who}一直没有说话——现在是你主动来找${(chatType === 'private') ? 'TA' : '大家'}聊天。请根据你的人设自然处理这段间隔：如果之前的话题还没聊完，可以按你的性格追问或调侃${who}为什么这么久没回；如果话题已经自然结束，就正常开启你现在想聊的话题。不要生硬地复述时间，也不要跳出人设。]`;
+            systemPrompt += `\n\n[system: 当前真实时间是 ${nowTimeStr}。注意：距离上一条消息已经过去 ${triggerTimesenseGap}，这段时间${who}一直没有说话——现在是你主动来找${(chatType === 'private') ? 'TA' : '大家'}聊天。这段时间${who}没回消息的原因你并不知道，不要替${who}编造，也不要把之前提到的活动说成持续了这么久。请根据你的人设自然处理这段间隔：如果之前的话题还没聊完，可以按你的性格追问或调侃${who}为什么这么久没回；如果话题已经自然结束，就正常开启你现在想聊的话题。不要生硬地复述时间，也不要跳出人设。]`;
         }
 
         // 检查系统提示词中是否包含聊天记录占位符
@@ -403,13 +482,14 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             systemPrompt += window.PovSnap.buildPromptSection(chatType, chat.snapEnabled);
         }
 
-        if (window.ChatBlackbox && typeof window.ChatBlackbox.buildPromptSection === 'function') {
-            systemPrompt += window.ChatBlackbox.buildPromptSection(chatType, chat);
-        }
-
         // 关键词特效：开启「角色也知道」时，把 14 种特效的触发词写进提示词
         if (window.ChatFx && typeof window.ChatFx.buildPromptSection === 'function' && chatType === 'private') {
             systemPrompt += window.ChatFx.buildPromptSection(chat);
+        }
+
+        // 不明液体：开关打开且写了提示词时，注入进度机制（AI 输出【不明液体:数值】驱动进度条）
+        if (window.GlassBar && typeof window.GlassBar.buildPromptSection === 'function' && chatType === 'private') {
+            systemPrompt += window.GlassBar.buildPromptSection(chat);
         }
 
         // 小厨房状态注入（启用过厨房的私聊角色才有）
@@ -420,6 +500,14 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         // 情侣空间邀请：只在「这个角色手上有未处理的邀请」时才注入
         if (window.CoupleSpace && typeof window.CoupleSpace.buildPromptSection === 'function') {
             systemPrompt += window.CoupleSpace.buildPromptSection(chatType, chat);
+        }
+
+        // 炼金术：规则的提示词通道（常驻 / 触发词命中时才注入）
+        if (window.Alchemy && typeof window.Alchemy.buildPromptSection === 'function') {
+            try {
+                const alchemySection = window.Alchemy.buildPromptSection(chat, chatType, historySlice);
+                if (alchemySection) systemPrompt += alchemySection;
+            } catch (e) { console.warn('[炼金术] 提示词注入失败', e); }
         }
 
         if (provider === 'gemini') {
@@ -440,7 +528,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                    prefix = `[system: ${timeStr}]`;
                    
                    if (typeof isTimePerceptionEnabled === 'function' && isTimePerceptionEnabled() && timeDiff > 30 * 60 * 1000 && lastMsgTimeForAI !== 0) {
-                       prefix += `\n[system: 距离上次互动已过去 ${formatTimeGap(timeDiff)}。请先对这段间隔做出符合你性格的轻微反应（如随口一问或轻轻调侃，点到为止），再自然接续或开启新话题。]`;
+                       prefix += `\n[system: 距离上次互动已过去 ${formatTimeGap(timeDiff)}。这段时间对方没回消息的原因你并不知道，不要替对方编造，也不要把上一句提到的活动说成持续了这么久，严禁说"你怎么吃/睡了这么久"这类话。若之前话题没聊完，可按人设问一句对方刚才去干嘛了；若已聊完，轻轻迎接或自然开新话题。反应点到为止，一两句即可。]`;
                    }
                    
                    prefix += '\n';
@@ -449,7 +537,14 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 lastMsgTimeForAI = currentMsgTime;
 
                 let parts;
-                const applyUserRegex = (text) => (msg.role === 'user' && typeof applyChatPresetRegex === 'function') ? applyChatPresetRegex(text, chat, 'user') : text;
+                const applyUserRegex = (text) => {
+                    let t = text;
+                    if (msg.role === 'user' && typeof applyChatPresetRegex === 'function') t = applyChatPresetRegex(t, chat, 'user');
+                    if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+                        try { t = window.Alchemy.applyText(t, 'prompt', 'user', chat); } catch (e) { /* 忽略 */ }
+                    }
+                    return t;
+                };
                 if (msg.parts && msg.parts.length > 0) {
                     parts = msg.parts.map(p => {
                         if (p.type === 'text' || p.type === 'html') {
@@ -562,12 +657,19 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 }
             }
 
+            const _pgp = (typeof getActivePresetParams === 'function')
+                ? getActivePresetParams(chat, (chat.isGroup || chat.type === 'group') ? 'online_group' : 'online_solo')
+                : {};
+            const _genConfig = {
+                temperature: _pgp.temperature !== undefined ? _pgp.temperature
+                    : (apiConfig.temperatureEnabled && apiConfig.temperature !== undefined ? apiConfig.temperature : 1.0)
+            };
+            if (_pgp.top_p !== undefined) _genConfig.topP = _pgp.top_p;
+            if (_pgp.max_tokens !== undefined) _genConfig.maxOutputTokens = Math.round(_pgp.max_tokens);
             requestBody = {
                 contents: contents,
                 system_instruction: {parts: [{text: systemPrompt}]},
-                generationConfig: {
-                    temperature: apiConfig.temperatureEnabled && apiConfig.temperature !== undefined ? apiConfig.temperature : 1.0
-                }
+                generationConfig: _genConfig
             };
         } else {
             const messages = [{role: 'system', content: systemPrompt}];
@@ -617,7 +719,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                    const timeStr = `${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())} ${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
                    prefix = `[system: ${timeStr}]`;
                    if (typeof isTimePerceptionEnabled === 'function' && isTimePerceptionEnabled() && currentMsgTime - lastMsgTimeForAI > 30 * 60 * 1000 && lastMsgTimeForAI !== 0) {
-                       prefix += `\n[system: 距离上次互动已过去 ${formatTimeGap(currentMsgTime - lastMsgTimeForAI)}。请先对这段间隔做出符合你性格的轻微反应（如随口一问或轻轻调侃，点到为止），再自然接续或开启新话题。]`;
+                       prefix += `\n[system: 距离上次互动已过去 ${formatTimeGap(currentMsgTime - lastMsgTimeForAI)}。这段时间对方没回消息的原因你并不知道，不要替对方编造，也不要把上一句提到的活动说成持续了这么久，严禁说"你怎么吃/睡了这么久"这类话。若之前话题没聊完，可按人设问一句对方刚才去干嘛了；若已聊完，轻轻迎接或自然开新话题。反应点到为止，一两句即可。]`;
                    }
                    prefix += '\n';
                    lastTimeMarkerForAI = currentMsgTime;
@@ -635,7 +737,14 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                    pushOrMergeMessage('user', content);
 
                } else {
-                   const applyUserRegex = (text) => (msg.role === 'user' && typeof applyChatPresetRegex === 'function') ? applyChatPresetRegex(text, chat, 'user') : text;
+                   const applyUserRegex = (text) => {
+                    let t = text;
+                    if (msg.role === 'user' && typeof applyChatPresetRegex === 'function') t = applyChatPresetRegex(t, chat, 'user');
+                    if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+                        try { t = window.Alchemy.applyText(t, 'prompt', 'user', chat); } catch (e) { /* 忽略 */ }
+                    }
+                    return t;
+                };
                    if (msg.parts && msg.parts.length > 0) {
                        let prefixAdded = false;
 
@@ -756,24 +865,42 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             }
 
             // 2. 插入 CoT 序列（无论前台后台，只要开启就插入）
-            const cotEnabled = db.cotSettings && db.cotSettings.enabled;
+            // 【关键】「显示思维链」打开时也要真的让 AI 思考，否则永远没有内容可显示，开关等于死的。
+            const _thinkingPanelWanted = (function () {
+                try {
+                    const _m = (chat && chat.thinkingPanelMode) || 'follow';
+                    if (_m === 'on') return true;
+                    if (_m === 'off') return false;
+                    return !(db.cotSettings && db.cotSettings.showThinkingPanel === false);
+                } catch (_e) { return false; }
+            })();
+            const _cotScope = (chat.isGroup || chat.type === 'group') ? 'online_group' : 'online_solo';
+            const _cotOv = (window.SysBlocks && SysBlocks.thinking)
+                ? SysBlocks.thinking(chat, _cotScope)
+                : { mode: 'follow', presetId: '', custom: '' };
+            const _cotForced = (window.SysBlocks && SysBlocks.thinkForced) ? SysBlocks.thinkForced(_cotOv) : false;
+            const cotEnabled = (chat && chat.thinkingPanelMode === 'off')
+                ? false
+                : (_cotOv.mode === 'off'
+                    ? false
+                    : (_cotForced || (db.cotSettings && db.cotSettings.enabled) || _thinkingPanelWanted));
             
             if (cotEnabled) {
                 let cotInstruction = '';
-                // 优先使用角色专属 CoT 预设
-                let activePresetId = 'default';
-                if (chat.exclusiveCotPreset) {
-                    activePresetId = chat.exclusiveCotPreset;
-                } else if (db.cotSettings && db.cotSettings.activePresetId) {
-                    activePresetId = db.cotSettings.activePresetId;
-                }
-                const preset = (db.cotPresets || []).find(p => p.id === activePresetId);
-                
-                if (preset && preset.items) {
-                    cotInstruction = preset.items
-                        .filter(item => item.enabled)
-                        .map(item => item.content)
-                        .join('\n\n');
+                // 预设里可能会「关掉 / 指定某套 / 自己写一段」，统一交给 SysBlocks 挑
+                const _cot = (window.SysBlocks && SysBlocks.cotText)
+                    ? SysBlocks.cotText(chat, _cotScope, {
+                        fallbackId: 'default',
+                        exclusiveId: chat.exclusiveCotPreset || '',
+                        globalId: (db.cotSettings && db.cotSettings.activePresetId) || ''
+                    })
+                    : { text: '' };
+                cotInstruction = String(_cot.text || '').trim();
+
+                // 思维链风格（默认 / 极简 / 内心剧场 / 理性分析 / 自己写的）挂在思维链后面一起发
+                if (cotInstruction && typeof getThinkingStylePrompt === 'function') {
+                    const _stylePrompt = String(getThinkingStylePrompt(chat) || '').trim();
+                    if (_stylePrompt) cotInstruction += '\n\n' + _stylePrompt;
                 }
 
                 if (cotInstruction) {
@@ -787,19 +914,27 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                     pushOrMergeMessage('user', '[incipere]');
 
                     // 3. 插入 Prefill (预填/强塞)
-                    const prefillEnabled = db.cotSettings.prefillEnabled !== false;
+                    const prefillEnabled = !db.cotSettings || db.cotSettings.prefillEnabled !== false;
                     if (prefillEnabled) {
                         pushOrMergeMessage('assistant', '<thinking>');
                     }
                 }
             }
 
+            const _pgp2 = (typeof getActivePresetParams === 'function')
+                ? getActivePresetParams(chat, (chat.isGroup || chat.type === 'group') ? 'online_group' : 'online_solo')
+                : {};
             requestBody = {
                 model: model, 
                 messages: messages, 
                 stream: streamEnabled,
-                temperature: apiConfig.temperatureEnabled && apiConfig.temperature !== undefined ? apiConfig.temperature : 1.0
+                temperature: _pgp2.temperature !== undefined ? _pgp2.temperature
+                    : (apiConfig.temperatureEnabled && apiConfig.temperature !== undefined ? apiConfig.temperature : 1.0)
             };
+            if (_pgp2.top_p !== undefined) requestBody.top_p = _pgp2.top_p;
+            if (_pgp2.max_tokens !== undefined) requestBody.max_tokens = Math.round(_pgp2.max_tokens);
+            if (_pgp2.frequency_penalty !== undefined) requestBody.frequency_penalty = _pgp2.frequency_penalty;
+            if (_pgp2.presence_penalty !== undefined) requestBody.presence_penalty = _pgp2.presence_penalty;
         }
         
         // 格式化打印日志
@@ -877,10 +1012,21 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             }
 
             let fullResponse = "";
+            let nativeReasoning = "";
             if (provider === 'gemini') {
-                fullResponse = result.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                // gemini：思考段（part.thought）与正文段分开收集
+                const _parts = result.candidates?.[0]?.content?.parts || [];
+                _parts.forEach(p => {
+                    if (p.thought && typeof p.text === 'string') nativeReasoning += p.text;
+                    else if (typeof p.text === 'string') fullResponse += p.text;
+                });
+                if (!_parts.length) fullResponse = result.candidates?.[0]?.content?.parts?.[0]?.text || "";
             } else {
-                fullResponse = result.choices[0].message.content;
+                const _msg = (result.choices || [])[0]?.message || {};
+                fullResponse = _msg.content || "";
+                // === 【原生思维链】非流式同样接住思考字段 ===
+                const _r = _msg.reasoning_content || _msg.reasoning || "";
+                if (typeof _r === 'string') nativeReasoning = _r;
             }
             
             // === 【补丁：把被吃掉的开头补回来】 ===
@@ -895,7 +1041,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             // ===================================
             
             
-            await handleAiReplyContent(fullResponse, chat, chatId, chatType, isBackground);
+            await handleAiReplyContent(fullResponse, chat, chatId, chatType, isBackground, nativeReasoning);
         }
 
     } catch (error) {
@@ -913,7 +1059,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
 
 async function processStream(response, chat, apiType, targetChatId, targetChatType, isBackground = false) {
     const reader = response.body.getReader(), decoder = new TextDecoder();
-    let fullResponse = "", accumulatedChunk = "";
+    let fullResponse = "", fullReasoning = "", accumulatedChunk = "";
     for (; ;) {
         const {done, value} = await reader.read();
         if (done) break;
@@ -926,8 +1072,14 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
                     const data = part.substring(6);
                     if (data.trim() !== "[DONE]") {
                         try {
-                            fullResponse += JSON.parse(data).choices[0].delta?.content || "";
-                        } catch (e) { 
+                            const _choice = (JSON.parse(data).choices || [])[0] || {};
+                            const _delta = _choice.delta || {};
+                            fullResponse += _delta.content || "";
+                            // === 【原生思维链】兼容各家中转站的思考字段名 ===
+                            // OpenAI 兼容: reasoning_content / reasoning；部分思考流: thinking_delta
+                            const _rDelta = _delta.reasoning_content || _delta.reasoning || _delta.thinking_delta || "";
+                            if (typeof _rDelta === 'string') fullReasoning += _rDelta;
+                        } catch (e) {
                         }
                     }
                 }
@@ -937,7 +1089,17 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
     if (apiType === "gemini") {
         try {
             const parsedStream = JSON.parse(accumulatedChunk);
-            fullResponse = parsedStream.map(item => item.candidates?.[0]?.content?.parts?.[0]?.text || "").join('');
+            // gemini 思考内容在 part.thought 标记的段落里，正文和思考分开攒
+            let _textOut = "", _thoughtOut = "";
+            (Array.isArray(parsedStream) ? parsedStream : []).forEach(item => {
+                const _parts = item.candidates?.[0]?.content?.parts || [];
+                _parts.forEach(p => {
+                    if (p.thought && typeof p.text === 'string') _thoughtOut += p.text;
+                    else if (typeof p.text === 'string') _textOut += p.text;
+                });
+            });
+            fullResponse = _textOut;
+            fullReasoning = _thoughtOut;
         } catch (e) {
             console.error("Error parsing Gemini stream:", e, "Chunk:", accumulatedChunk);
             if (!isBackground) showToast("解析Gemini响应失败");
@@ -957,7 +1119,7 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
     }
 
     // ===================
-    await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground);
+    await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning);
 }
 
 // 提取 markdown 格式的思维链（**标题** 段落 模式），返回 { thinking, response } 或 null
@@ -1235,10 +1397,39 @@ function csStatusAllowed(char, history) {
     return everHadStatus ? csStatusReplyRoundsSince(history) >= limit : true;
 }
 
-async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground = false) {
+// 思维链消息最多保留最近 50 条，超出部分裁掉（chat_ai 内多处以同样逻辑清理，统一收口）
+function pruneThinkingMsgs(chat) {
+    const maxThinkingMsgs = 50;
+    let count = 0;
+    const idsToRemove = new Set();
+    for (let i = chat.history.length - 1; i >= 0; i--) {
+        if (chat.history[i].isThinking) {
+            count++;
+            if (count > maxThinkingMsgs) idsToRemove.add(chat.history[i].id);
+        }
+    }
+    if (idsToRemove.size > 0) chat.history = chat.history.filter(m => !idsToRemove.has(m.id));
+}
+
+async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground = false, nativeReasoning = "") {
     const rawResponse = fullResponse;
-    // 情绪黑箱：在拆条、上屏、朗读、落历史之前摘掉 <blackbox> 标签并把这一笔记进账。rawResponse 留原样方便调试。
-    if (window.ChatBlackbox) fullResponse = window.ChatBlackbox.onReply(fullResponse, chat, targetChatType);
+
+    /* 预设 App「触发器规则」：角色回复后 —— 改变量；要注入的提示词留到下一次请求 */
+    if (window.PresetTriggers && chat) {
+        try {
+            const _t = window.PresetTriggers.fire(
+                chat, chat, targetChatType === 'group' ? 'online_group' : 'online_solo', 'afterReply',
+                { aiReply: String(rawResponse || ''), userMessage: '', messageCount: (chat.history || []).length }
+            );
+            if (_t) {
+                if (_t.systemInjections.length) {
+                    chat.pendingTriggerInject = (chat.pendingTriggerInject || []).concat(_t.systemInjections);
+                    if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+                }
+                console.log('[触发器] 回复后命中:', _t.fired.join(', '));
+            }
+        } catch (e) { console.warn('[触发器] 回复后执行失败', e); }
+    }
     // 情侣空间邀请：识别 <couple-accept> / <couple-decline>，定关系并摘掉标签
     if (window.CoupleSpace && typeof window.CoupleSpace.onReply === 'function' && targetChatType === 'private') {
         fullResponse = window.CoupleSpace.onReply(fullResponse, chat, targetChatType);
@@ -1247,6 +1438,22 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
     if (window.MieKitchen && targetChatType === 'private') {
         fullResponse = window.MieKitchen.onReply(fullResponse, chat, targetChatType);
         window.MieKitchen.countChatMsg && window.MieKitchen.countChatMsg(chat.id);
+    }
+    // 不明液体：解析【不明液体:数值】驱动进度条，标记从展示文本剔除
+    if (window.GlassBar && typeof window.GlassBar.onReply === 'function' && targetChatType === 'private') {
+        fullResponse = window.GlassBar.onReply(fullResponse, chat);
+    }
+    /* 线下邀请函：TA 答应用 [赴约接受]，拒绝用 [赴约婉拒]；摘掉标记并更新卡片状态 */
+    if (fullResponse && targetChatType === 'private' && chat) {
+        const accRe = /\[赴约接受\]/;
+        const decRe = /\[赴约婉拒\]/;
+        if (accRe.test(fullResponse) || decRe.test(fullResponse)) {
+            const accepted = accRe.test(fullResponse);
+            fullResponse = fullResponse.replace(accRe, '').replace(decRe, '');
+            if (window.MieTmoment && window.MieTmoment.markInviteReply) {
+                window.MieTmoment.markInviteReply(chat.id, accepted);
+            }
+        }
     }
     /* 拉黑我：TA 真的被惹毛时输出 [拉黑我:原因]，摘掉标签并落一条拉黑 */
     if (fullResponse && targetChatType === 'private' && chat) {
@@ -1263,6 +1470,36 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             }
         }
     }
+    // === 【原生思维链】推理模型经 API 直接返回的思考流（reasoning_content / gemini thought）===
+    // 优先级高于 <thinking> 标签：有原生思考时，正文里残留的思考标签视为重复内容直接剔除
+    const nativeReasonText = String(nativeReasoning || '').trim();
+    if (nativeReasonText && chat && Array.isArray(chat.history)) {
+        fullResponse = String(fullResponse || '')
+            .replace(/<think>[\s\S]*?<\/think>/gi, '')
+            .replace(/<thinking>[\s\S]*?<\/thinking>/gi, '');
+        const nativeThinkingMsg = {
+            id: `msg_${Date.now()}_${Math.random()}`,
+            role: 'assistant',
+            content: `<thinking>\n${nativeReasonText}\n</thinking>`,
+            reasoning: nativeReasonText, // 原文另存一份，渲染面板优先用它
+            timestamp: Date.now(),
+            isThinking: true,
+            isContextDisabled: true
+        };
+        chat.history.push(nativeThinkingMsg);
+        pruneThinkingMsgs(chat);
+        addMessageBubble(nativeThinkingMsg, targetChatId, targetChatType);
+    }
+
+    // === 【兜底】推理模型只输出了原生思考、没有正文：提示而不是无声无息 ===
+    if (nativeReasonText && !String(fullResponse || '').trim()) {
+        try { await saveData(); } catch (e) { }
+        if (typeof renderChatList === 'function') renderChatList();
+        console.warn('【思维链兜底】AI 只输出了原生思考（reasoning）但没有正文，已保留思维链并跳过本次回复。');
+        if (!isBackground) showToast('这次只收到思考过程，没有正文回复（可重试或换个模型）');
+        return;
+    }
+
     if (fullResponse) {
         // 0. 统一 <think> 标签为 <thinking>（部分模型输出 <think> 而非 <thinking>）
         fullResponse = fullResponse.replace(/<think>([\s\S]*?)<\/think>/g, '<thinking>$1</thinking>');
@@ -1344,6 +1581,15 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
 
             addMessageBubble(thinkingMsg, targetChatId, targetChatType);
             fullResponse = mdThinkingResult.response;
+        }
+
+        // === 【兜底】模型只输出了思考、没有正文：给出提示，避免无声无息 ===
+        if (!fullResponse || !fullResponse.trim()) {
+            try { await saveData(); } catch (e) { }
+            if (typeof renderChatList === 'function') renderChatList();
+            console.warn('【思维链兜底】AI 只输出了思考过程但没有正文，已保留思维链消息并跳过本次回复。');
+            if (!isBackground) showToast('这次只收到思考过程，没有正文回复（可重试或换个模型）');
+            return;
         }
 
         // --- 收藏库·keepsake：识别 AI 回复里的 ⟪封存⟫⟪泡⟫⟪前情⟫ 标记，替 ta 落库并擦掉标记 ---
@@ -1534,6 +1780,12 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         // 聊天预设正则（作用于AI回复）
         if (typeof applyChatPresetRegex === 'function') {
             fullResponse = applyChatPresetRegex(fullResponse, chat, 'ai');
+        }
+
+        // 炼金术正则（可作用于AI回复入库前；显示期还会再跑一遍，这里只处理勾了「发 AI 前」的）
+        if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
+            try { fullResponse = window.Alchemy.applyText(fullResponse, 'prompt', 'ai', chat); }
+            catch (e) { console.warn('[炼金术] 回复处理失败', e); }
         }
 
         // --- 红包结算逻辑 ---
@@ -2197,11 +2449,33 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             }
         }
 
+        /* 我拉黑 TA 期间：TA 说出口的每一句都收不到，统一下「被拒收」标记。
+           标记落盘保存，后面就算解除拉黑也保留（那些话当时确实没送到）。 */
+        if (targetChatType === 'private' && chat.blockedByMe) {
+            const since = Number(chat.blockedAt) || 0;
+            let marked = 0;
+            (chat.history || []).forEach(m => {
+                if (m && m.role === 'assistant' && !m.rejected && (Number(m.timestamp) || 0) >= since) {
+                    m.rejected = true;
+                    m.rejectedByMe = true;
+                    marked++;
+                }
+            });
+            if (marked && currentChatId === chat.id && typeof renderMessages === 'function') {
+                try { renderMessages(false, true); } catch (e) { /* 渲染失败不影响落盘 */ }
+            }
+            /* 同一轮里让 TA 决定：大号发验证消息 / 开小号 / 什么都不做 */
+            if (window.MieBlockOutreach && typeof window.MieBlockOutreach.onTriggerBlocked === 'function') {
+                try { window.MieBlockOutreach.onTriggerBlocked(chat); } catch (e) { }
+            }
+        }
+
         await saveData();
         renderChatList();
 
         // 后台/隐藏期间产生的 AI 消息 → 交给通知中心（免打扰/去重/三路投递在里面处理）
-        if ((isBackground || document.hidden) && window.MieNotify && typeof window.MieNotify.message === 'function') {
+        // 拉黑期间 TA 的话是「被拒收」的，不该再推通知打扰用户
+        if ((isBackground || document.hidden) && !chat.blockedByMe && window.MieNotify && typeof window.MieNotify.message === 'function') {
             try { window.MieNotify.message(chat, targetChatType); } catch (e) { console.error('notify failed:', e); }
         }
 
@@ -2233,9 +2507,6 @@ async function handleRegenerate() {
 
     const originalLength = chat.history.length;
     chat.history.splice(lastUserMessageIndex + 1);
-    if (window.ChatBlackbox) {
-        window.ChatBlackbox.dropAfter(chat, chat.history[lastUserMessageIndex] && chat.history[lastUserMessageIndex].timestamp);
-    }
 
     if (chat.history.length === originalLength) {
         showToast('未找到AI的回复，无法重新生成。');

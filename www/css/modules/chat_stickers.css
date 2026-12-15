@@ -17,6 +17,7 @@
 .bg-sticker {
     position: absolute;
     pointer-events: auto;
+    cursor: pointer;
     opacity: 0.9;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
     user-select: none;

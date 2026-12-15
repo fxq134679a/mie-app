@@ -47,7 +47,7 @@ const chatSettingsHtml = `
                                     <span class="kkt-arrow">›</span>
                                 </div>
                             </div>
-                            <div class="kkt-item">
+                            <div class="kkt-item" id="cs-row-realname">
                                 <div class="kkt-item-label">角色真名</div>
                                 <div class="kkt-item-control">
                                     <input type="text" id="setting-char-realname" autocomplete="off" style="text-align:right; border:none; background:transparent;" placeholder="点击修改">
@@ -59,7 +59,7 @@ const chatSettingsHtml = `
                                     <input type="text" id="setting-char-remark" autocomplete="off" style="text-align:right; border:none; background:transparent;" placeholder="点击修改">
                                 </div>
                             </div>
-                            <div class="kkt-item" style="flex-direction:column; align-items:flex-start;">
+                            <div class="kkt-item" id="cs-row-charpersona" style="flex-direction:column; align-items:flex-start;">
                                 <div class="kkt-item-label" style="margin-bottom:8px;">角色人设</div>
                                 <textarea id="setting-char-persona" class="ios-glass-input" style="width:100%; min-height:80px; padding:12px 14px; border-radius:16px; background:rgba(255,255,255,.72); -webkit-backdrop-filter:blur(16px) saturate(1.7); backdrop-filter:blur(16px) saturate(1.7); border:1px solid rgba(255,255,255,.85); box-shadow:0 6px 18px rgba(28,28,30,.08), 0 1px 3px rgba(28,28,30,.05), inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6); font-size:calc(14px * var(--app-font-scale, 1)); color:#1c1c1e; outline:none; box-sizing:border-box; resize:vertical;" placeholder="详细描述角色的性格..."></textarea>
                             </div>
@@ -73,7 +73,7 @@ const chatSettingsHtml = `
                         </div>
 
                         <!-- 关联世界书 -->
-                        <div class="kkt-group" style="margin-top:15px;">
+                        <div class="kkt-group" id="cs-group-worldbook" style="margin-top:15px;">
                             <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding-bottom: 0;">
                                 <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px;">
                                     <div class="kkt-item-label">关联世界书</div>
@@ -94,7 +94,7 @@ const chatSettingsHtml = `
                         </div>
 
                         <!-- 我的信息分组 -->
-                        <div class="kkt-group" style="margin-top:15px;">
+                        <div class="kkt-group" id="cs-group-mine" style="margin-top:15px;">
                             <div class="kkt-item">
                                 <div class="kkt-item-label">我的头像</div>
                                 <div class="kkt-item-control" onclick="document.getElementById('setting-my-avatar-upload').click()">
@@ -194,7 +194,7 @@ const chatSettingsHtml = `
                                     </label>
                                 </div>
                             </div>
-                            <div class="kkt-item">
+                            <div class="kkt-item" id="cs-row-korean">
                                 <div class="kkt-item-label">韩语学习模式</div>
                                 <div class="kkt-item-control">
                                     <label class="fc-origami" data-ios-cb-skip>
@@ -550,51 +550,53 @@ const chatSettingsHtml = `
                         <details id="setting-exclusive-reply" class="kkt-group exclusive-settings-section">
                             <summary>模型与回复设置</summary>
                             <div class="exclusive-settings-body">
-                                <!-- 专属模型 -->
-                                <div class="kkt-group" data-a-hide>
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">使用专属模型</div>
-                                        <div class="kkt-item-control">
-                                            <label class="kkt-switch">
-                                                <input type="checkbox" id="setting-exclusive-api-enabled">
-                                                <span class="kkt-slider"></span>
-                                            </label>
+                                <!-- 模型 -->
+                                <details id="setting-exclusive-model" class="kkt-group exclusive-sub-section" data-a-hide>
+                                    <summary>
+                                        <span class="exclusive-sub-label">模型</span>
+                                        <label class="kkt-switch" data-fold-ignore>
+                                            <input type="checkbox" id="setting-exclusive-api-enabled">
+                                            <span class="kkt-slider"></span>
+                                        </label>
+                                    </summary>
+                                    <div class="exclusive-sub-body">
+                                        <div class="kkt-item" id="setting-exclusive-api-container" style="display: none;">
+                                            <div class="kkt-item-label">API 预设</div>
+                                            <div class="kkt-item-control">
+                                                <select id="setting-exclusive-api-preset-select" class="exclusive-api-select">
+                                                    <option value="">请选择预设</option>
+                                                </select>
+                                                <span class="kkt-arrow">›</span>
+                                            </div>
+                                        </div>
+                                        <div class="kkt-item" id="setting-exclusive-api-model-row" style="display: none; border-bottom: none;">
+                                            <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+                                                <select id="setting-exclusive-api-model" class="exclusive-api-select" style="min-width:0; flex:1; font-size:calc(14px * var(--app-font-scale, 1));">
+                                                    <option value="">请先拉取模型</option>
+                                                </select>
+                                                <button type="button" class="exclusive-api-fetch" id="setting-exclusive-api-fetch-btn">拉取</button>
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="kkt-item" id="setting-exclusive-api-container" style="display: none;">
-                                        <div class="kkt-item-label">选择 API 预设</div>
-                                        <div class="kkt-item-control">
-                                            <select id="setting-exclusive-api-preset-select" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px;">
-                                                <option value="">请选择预设</option>
-                                            </select>
-                                            <span class="kkt-arrow">›</span>
-                                        </div>
-                                    </div>
-                                    <div class="kkt-item" id="setting-exclusive-api-model-row" style="display: none; border-bottom: none;">
-                                        <div class="kkt-item-label" style="flex:none; white-space:nowrap;">专属模型</div>
-                                        <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
-                                            <select id="setting-exclusive-api-model" style="min-width:0; flex:1; border:none; background:transparent; text-align:right; font-size:calc(14px * var(--app-font-scale, 1)); appearance:none; -webkit-appearance:none;">
-                                                <option value="">请先拉取模型</option>
-                                            </select>
-                                            <button type="button" class="btn btn-secondary" id="setting-exclusive-api-fetch-btn" style="width:auto; margin:0; padding:6px 12px; flex:none;">拉取</button>
-                                        </div>
-                                    </div>
-                                </div>
-                                <!-- 专属温度 -->
-                                <div class="kkt-group" style="margin-top: 15px;">
-                                    <div class="kkt-item" style="flex-direction: column; align-items: stretch; border-bottom: none; padding-bottom: 0;">
-                                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                                            <div class="kkt-item-label">专属温度</div>
-                                            <div id="char-temp-badge" style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999;">跟随全局</div>
-                                        </div>
-                                        <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; line-height: 1.5; padding: 4px 0;">越往右思维越活跃，越往左越严谨</div>
+                                </details>
+                                <!-- 温度 -->
+                                <details id="setting-exclusive-temp" class="kkt-group exclusive-sub-section">
+                                    <summary>
+                                        <span class="exclusive-sub-label">温度</span>
+                                        <label class="kkt-switch" data-fold-ignore>
+                                            <input type="checkbox" id="char-temp-enabled">
+                                            <span class="kkt-slider"></span>
+                                        </label>
+                                    </summary>
+                                    <div class="exclusive-sub-body">
+                                        <div id="char-temp-hint" class="char-temp-hint">未开启，当前跟随全局温度</div>
                                         <div id="char-temp-clawd"></div>
                                     </div>
-                                </div>
+                                </details>
                                 <!-- 专属提示词与思维链 -->
                                 <div class="kkt-group" style="margin-top: 15px;">
                                     <div class="kkt-item">
-                                        <div class="kkt-item-label">专属提示词版本</div>
+                                        <div class="kkt-item-label">提示词版本</div>
                                         <div class="kkt-item-control">
                                             <select id="setting-exclusive-prompt-version" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px;">
                                                 <option value="">跟随全局</option>
@@ -605,7 +607,7 @@ const chatSettingsHtml = `
                                         </div>
                                     </div>
                                     <div class="kkt-item">
-                                        <div class="kkt-item-label">专属聊天预设</div>
+                                        <div class="kkt-item-label">聊天预设</div>
                                         <div class="kkt-item-control">
                                             <select id="setting-exclusive-chat-preset" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
                                                 <option value="">跟随全局</option>
@@ -614,7 +616,7 @@ const chatSettingsHtml = `
                                         </div>
                                     </div>
                                     <div class="kkt-item">
-                                        <div class="kkt-item-label">专属思维链预设</div>
+                                        <div class="kkt-item-label">思维链预设</div>
                                         <div class="kkt-item-control">
                                             <select id="setting-exclusive-cot-preset" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
                                                 <option value="">跟随全局</option>
@@ -622,7 +624,18 @@ const chatSettingsHtml = `
                                             <span class="kkt-arrow">›</span>
                                         </div>
                                     </div>
-                                </div>
+                                    <div class="kkt-item">
+                                        <div class="kkt-item-label">显示思维链</div>
+                                        <div class="kkt-item-control">
+                                            <select id="setting-exclusive-thinking-panel" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px;">
+                                                <option value="follow">跟随全局</option>
+                                                <option value="on">打开</option>
+                                                <option value="off">关闭</option>
+                                            </select>
+                                            <span class="kkt-arrow">›</span>
+                                        </div>
+                                    </div>
+                                    </div>
                             </div>
                         </details>
 
@@ -790,17 +803,8 @@ const chatSettingsHtml = `
                                         </div>
                                     </div>
                                 </div>
-                                <!-- 聊天特效 -->
+                                <!-- 聊天互动 -->
                                 <div class="kkt-group" style="margin-top: 15px;">
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">墨水</div>
-                                        <div class="kkt-item-control">
-                                            <label class="kkt-switch">
-                                                <input type="checkbox" id="setting-stardust-enabled">
-                                                <span class="kkt-slider"></span>
-                                            </label>
-                                        </div>
-                                    </div>
                                     <div data-a-hide class="kkt-item">
                                         <div class="kkt-item-label">打印聊天记录</div>
                                         <div class="kkt-item-control">
@@ -821,11 +825,9 @@ const chatSettingsHtml = `
                                     </div>
                                     <div data-a-hide id="sticker-fold">
                                         <div class="kkt-item">
-                                            <div class="kkt-editor-title">角色</div>
                                             <div id="sticker-ai-emoji-list"></div>
                                         </div>
                                         <div class="kkt-item" style="border-bottom: none;">
-                                            <div class="kkt-editor-title">长按气泡的胶囊表情</div>
                                             <div id="sticker-picker-emoji-list"></div>
                                         </div>
                                     </div>
@@ -833,57 +835,78 @@ const chatSettingsHtml = `
                             </div>
                         </details>
 
-                        <details id="setting-exclusive-chatfx" class="kkt-group exclusive-settings-section">
-                            <summary>关键词特效</summary>
+                        <details id="setting-exclusive-fx" class="kkt-group exclusive-settings-section">
+                            <summary>聊天特效</summary>
                             <div class="exclusive-settings-body">
                                 <div class="kkt-group" style="margin-top: 15px;">
                                     <div class="kkt-item">
-                                        <div class="kkt-item-label">关键词特效</div>
+                                        <div class="kkt-item-label">墨水</div>
                                         <div class="kkt-item-control">
                                             <label class="kkt-switch">
-                                                <input type="checkbox" id="setting-chatfx-enabled" checked>
+                                                <input type="checkbox" id="setting-stardust-enabled">
                                                 <span class="kkt-slider"></span>
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">角色也知道这些特效</div>
-                                        <div class="kkt-item-control">
-                                            <label class="kkt-switch">
-                                                <input type="checkbox" id="setting-chatfx-char-aware" checked>
+                                    <details id="setting-emotext-fold" class="exclusive-sub-section">
+                                        <summary class="no-fold-arrow">
+                                            <span class="exclusive-sub-label">情绪文字</span>
+                                            <label class="kkt-switch" data-fold-ignore>
+                                                <input type="checkbox" id="setting-emotext-enabled" checked>
                                                 <span class="kkt-slider"></span>
                                             </label>
+                                        </summary>
+                                        <div class="exclusive-sub-body">
+                                            <div class="kkt-item" style="flex-direction: column; align-items: stretch; border-bottom: none; padding-left:0; padding-right:0;">
+                                                <div class="kkt-editor-title" style="margin:0 16px 4px;">特效列表</div>
+                                                <div id="emotext-rules-list" style="width: 100%;"></div>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="kkt-item" style="flex-direction: column; align-items: stretch; border-bottom: none;">
-                                        <div class="kkt-editor-title" style="margin-bottom: 4px;">特效列表（14 种）</div>
-                                        <div id="chatfx-rules-list" style="width: 100%;"></div>
-                                    </div>
+                                    </details>
                                 </div>
+                                <details id="setting-chatfx-fold" class="kkt-group exclusive-sub-section">
+                                    <summary>关键词特效</summary>
+                                    <div class="exclusive-sub-body">
+                                        <div class="kkt-group" style="margin-top: 0;">
+                                            <div class="kkt-item">
+                                                <div class="kkt-item-label">关键词特效</div>
+                                                <div class="kkt-item-control">
+                                                    <label class="kkt-switch">
+                                                        <input type="checkbox" id="setting-chatfx-enabled" checked>
+                                                        <span class="kkt-slider"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div class="kkt-item">
+                                                <div class="kkt-item-label">角色也知道这些特效</div>
+                                                <div class="kkt-item-control">
+                                                    <label class="kkt-switch">
+                                                        <input type="checkbox" id="setting-chatfx-char-aware" checked>
+                                                        <span class="kkt-slider"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div class="kkt-item" style="flex-direction: column; align-items: stretch; border-bottom: none;">
+                                                <div class="kkt-editor-title" style="margin-bottom: 4px;">特效列表（14 种）</div>
+                                                <div id="chatfx-rules-list" style="width: 100%;"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </details>
                             </div>
                         </details>
 
-                        <details id="setting-exclusive-blackbox" class="kkt-group exclusive-settings-section">
-                            <summary>情绪黑箱设置</summary>
+                        <details id="setting-liquid-fold" class="kkt-group exclusive-settings-section">
+                            <summary>
+                                <span style="margin-right:auto;">不明液体</span>
+                                <label class="kkt-switch" data-fold-ignore>
+                                    <input type="checkbox" id="setting-liquid-enabled">
+                                    <span class="kkt-slider"></span>
+                                </label>
+                            </summary>
                             <div class="exclusive-settings-body">
-                                <!-- 情绪黑箱 -->
-                                <div class="kkt-group" style="margin-top: 15px;">
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">情绪黑箱</div>
-                                        <div class="kkt-item-control">
-                                            <label class="kkt-switch">
-                                                <input type="checkbox" id="setting-blackbox-enabled">
-                                                <span class="kkt-slider"></span>
-                                            </label>
-                                        </div>
-                                    </div>
-                                    <div class="kkt-item">
-                                        <div style="font-weight: bold; font-size: calc(12px * var(--app-font-scale, 1)); color: #666; margin-bottom: 6px;">TA 给自己定的反应</div>
-                                        <textarea id="setting-blackbox-levels" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px; min-height:90px; font-size:calc(12px * var(--app-font-scale, 1));"></textarea>
-                                    </div>
-                                    <div class="kkt-item" style="border-bottom: none;">
-                                        <button type="button" id="setting-blackbox-clear" class="btn btn-small" style="padding:5px 12px;font-size:calc(12px * var(--app-font-scale, 1));">清掉这本账</button>
-                                    </div>
+                                <div class="kkt-item" style="flex-direction: column; align-items: stretch; border-bottom: none;">
+                                    <textarea id="setting-liquid-prompt" rows="5" placeholder="..." style="width:100%; box-sizing:border-box; min-height:110px; border:1px solid #eee; border-radius:16px; padding:12px 14px; font-size:calc(13px * var(--app-font-scale, 1)); line-height:1.6; color:#1c1c1e; background:rgba(255,255,255,.72); outline:none; resize:vertical;"></textarea>
                                 </div>
                             </div>
                         </details>
@@ -1093,6 +1116,8 @@ const chatSettingsHtml = `
             </div>
         </main>
 
+        
+
         <!-- 头像框设置：全屏液态玻璃页 -->
         <div id="avatar-frame-modal" class="modal-overlay">
             <div class="modal-window">
@@ -1116,15 +1141,38 @@ const chatSettingsHtml = `
                     </button>
                     <div class="afm-fs-title">全部头像框<span class="afm-all-count" id="afm-all-count"></span></div>
                     <div class="afm-fs-head-right">
-                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-upload-btn" aria-label="上传头像框">
+                        <button type="button" class="afm-fs-icon-btn afm-cat-open-btn" id="afm-all-cat-btn" aria-label="分类">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h3.2a2 2 0 0 1 1.5.7l1 1.2a2 2 0 0 0 1.5.7h3.8A2.5 2.5 0 0 1 20 10.1V17a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17z"/></svg>
+                        </button>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-upload-btn" style="display:none;" aria-label="上传头像框">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
                         </button>
-                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-delete-btn" aria-label="删除头像框">
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-delete-btn" style="display:none;" aria-label="删除头像框">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-12"/></svg>
                         </button>
-                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-edit-btn" aria-label="编辑头像框位置">
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-all-edit-btn" style="display:none;" aria-label="编辑头像框位置">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16M9 7l3-3 3 3M9 17l3 3 3-3M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg>
                         </button>
+                    </div>
+                </div>
+                <!-- 分类条：全部 + 自建分类 -->
+                <div class="afm-cat-bar" id="afm-cat-bar" style="display:none;"></div>
+                <!-- 分类面板：新建 / 选分类 / 管理入口 -->
+                <div class="afm-cat-sheet" id="afm-cat-sheet" style="display:none;">
+                    <div class="afm-cat-card">
+                        <div class="afm-cat-card-title" id="afm-cat-card-title">分类</div>
+                        <div class="afm-cat-new">
+                            <input type="text" id="afm-cat-name-input" placeholder="分类名字" autocomplete="off">
+                            <button type="button" id="afm-cat-create-btn">创建</button>
+                        </div>
+                        <div class="afm-cat-list" id="afm-cat-list"></div>
+                        <div class="afm-cat-hint" id="afm-cat-hint" style="display:none;">点一个分类，把选中的头像框放进去</div>
+                        <div class="afm-cat-actions" id="afm-cat-actions">
+                            <button type="button" id="afm-cat-manage-frames">管理头像框</button>
+                            <button type="button" id="afm-cat-manage-assign">管理分类</button>
+                            <button type="button" id="afm-cat-manage-groups">管理分类组</button>
+                        </div>
+                        <button type="button" class="afm-cat-close" id="afm-cat-close">关闭</button>
                     </div>
                 </div>
                 <div class="afm-menu" id="afm-menu" style="display:none;">
@@ -1165,6 +1213,9 @@ const chatSettingsHtml = `
                 <div class="afm-fs-card">
                     <div class="afm-lib-header" id="afm-lib-header">
                         <div class="afm-lib-title" id="afm-lib-title">头像库</div>
+                        <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-catview-btn" aria-label="按分类查看">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 6.4A1.6 1.6 0 0 1 5.6 4.8h4.2l1.6 2h7A1.6 1.6 0 0 1 20 8.4v9.2a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 17.6z"/><path d="M4 9.6h16"/></svg>
+                        </button>
                         <button type="button" class="afm-fs-icon-btn afm-fs-icon-sm" id="afm-lib-all-btn" aria-label="查看全部头像框">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg>
                         </button>
@@ -1173,6 +1224,14 @@ const chatSettingsHtml = `
                         </button>
                     </div>
                     <div class="afm-lib-grid" id="afm-lib-grid"></div>
+                    <div class="afm-lib-catgroups" id="afm-lib-catgroups" style="display:none;"></div>
+                    <div class="afm-page-jump" id="afm-page-jump" style="display:none;">
+                        <span>跳到第</span>
+                        <input type="number" id="afm-pages-jump-input" class="afm-pager-input" min="1" value="1" inputmode="numeric" aria-label="跳到第几页">
+                        <span>页</span>
+                        <button type="button" class="afm-pages-jump-btn" id="afm-pages-jump-btn">跳转</button>
+                    </div>
+                    <div class="afm-lib-pages" id="afm-lib-pages" style="display:none;"></div>
                     <div class="afm-lib-sections" id="afm-lib-sections" style="display:none;">
                         <div class="afm-lib-sec-title">未固定</div>
                         <div class="afm-lib-grid" id="afm-lib-grid-loose"></div>
@@ -1181,6 +1240,19 @@ const chatSettingsHtml = `
                         <div class="afm-lib-grid" id="afm-lib-grid-fixed"></div>
                     </div>
                     <div class="afm-lib-empty" id="afm-lib-empty">还没有头像框</div>
+                    <div class="afm-pager" id="afm-lib-pager" style="display:none;">
+                        <button type="button" class="afm-pager-btn" id="afm-page-prev" aria-label="上一页">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+                        </button>
+                        <div class="afm-pager-mid">
+                            <input type="number" id="afm-page-input" class="afm-pager-input" min="1" value="1" inputmode="numeric" aria-label="跳到第几页">
+                            <span class="afm-pager-total" id="afm-page-total">/ 1</span>
+                            <span class="afm-pager-unit">页</span>
+                        </div>
+                        <button type="button" class="afm-pager-btn" id="afm-page-next" aria-label="下一页">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                    </div>
                     <div class="afm-edit-hint" id="afm-edit-hint" style="display:none;">点一个框就能调位置，改动会先攒着，改完点右下角「固定」统一保存；点「取消」退出编辑</div>
                 </div>
             </div>
@@ -1193,6 +1265,10 @@ const chatSettingsHtml = `
                 <div class="afm-lib-manage-bar" id="afm-lib-manage-bar" style="display:none;">
                     <button type="button" class="afm-fs-mini danger" id="afm-lib-delete-btn">删除选中 (0)</button>
                     <button type="button" class="afm-fs-mini" id="afm-lib-done-btn">完成</button>
+                </div>
+                <div class="afm-lib-manage-bar" id="afm-cat-assign-bar" style="display:none;">
+                    <button type="button" class="afm-fs-mini" id="afm-cat-assign-btn">移到分类 (0)</button>
+                    <button type="button" class="afm-fs-mini" id="afm-cat-assign-done">完成</button>
                 </div>
             </div>
             <input type="file" id="afm-lib-upload" accept="image/*,.webp" multiple style="display:none;">

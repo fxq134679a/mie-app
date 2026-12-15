@@ -1030,10 +1030,13 @@ async function triggerManualBackup() {
     try {
         showToast('正在准备导出数据...');
 
-        const fullBackupData = await createFullBackupData();
+        let fullBackupData = await createFullBackupData();
 
-        const jsonString = JSON.stringify(fullBackupData);
-        const dataBlob = new Blob([jsonString]);
+        // 内存优化：巨型 JSON 字符串转成 Blob 后立刻释放，避免 WKWebView 峰值内存翻倍
+        let jsonString = JSON.stringify(fullBackupData);
+        let dataBlob = new Blob([jsonString]);
+        jsonString = null;
+        fullBackupData = null;
 
         const compressionStream = new CompressionStream('gzip');
         const compressedStream = dataBlob.stream().pipeThrough(compressionStream);

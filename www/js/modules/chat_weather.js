@@ -1547,19 +1547,6 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         pushBubbles: pushBubbles
     };
 
-    // TA 每写完一轮黑箱，画面跟着换一档
-    function hookBlackbox() {
-        const BB = window.ChatBlackbox;
-        if (!BB || BB.__weatherHook || typeof BB.onReply !== 'function') return;
-        BB.__weatherHook = true;
-        const orig = BB.onReply;
-        BB.onReply = function () {
-            const out = orig.apply(this, arguments);
-            setTimeout(sync, 0);
-            return out;
-        };
-    }
-
     // 切走的时候别白算：量矩形的轮询停掉；切回来重新排一档，断网期间攒下的变化也补上
     function bindWake() {
         document.addEventListener('visibilitychange', () => {
@@ -1576,7 +1563,6 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
     function boot() {
         watch();
         bindWake();
-        hookBlackbox();
         loadRealCache();
         startRealTimer();
         ensureStyle();

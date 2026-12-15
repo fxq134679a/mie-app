@@ -36,8 +36,33 @@ function csStickerHostOf(row) {
 
 // 用户长按气泡/贴背景时的表情面板列表：角色自带 reactionPickerEmojis 优先，
 // 其次全局自定义 db.reactionPickerEmojis，都没有则用默认
+// 兼容两种写法：['❤️'] 与 [{e:'❤️', m:'喜欢、亲近'}]
+function csEmojiList(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr.map(x => {
+        if (typeof x === 'string') return x.trim();
+        if (x && typeof x === 'object') return String(x.e || '').trim();
+        return '';
+    }).filter(Boolean);
+}
+
+// 表情 → 含义（用户自己贴的那些表情的意思，供角色理解）
+function csEmojiMeaningMap(arr) {
+    const map = {};
+    if (!Array.isArray(arr)) return map;
+    arr.forEach(x => {
+        if (typeof x === 'string') {
+            if (x.trim() && !(x.trim() in map)) map[x.trim()] = '';
+        } else if (x && x.e) {
+            const k = String(x.e).trim();
+            if (k) map[k] = String(x.m || '').trim();
+        }
+    });
+    return map;
+}
+
 function csGetPickerEmojis() {
-    const clean = (arr) => Array.isArray(arr) ? arr.filter(e => typeof e === 'string' && e.trim()) : [];
+    const clean = csEmojiList;
     let own = [];
     try {
         const chat = csGetCurrentChat();
@@ -226,6 +251,8 @@ function csToggleTrashBadge(chip, message, emoji) {
     badge.addEventListener('click', (ev) => {
         ev.stopPropagation();
         csCloseTrashBadge();
+        const ok = (typeof window.confirm === 'function') ? window.confirm(`确定删除这枚 ${emoji} 表情吗？`) : true;
+        if (!ok) return;
         csRemoveMyReaction(message, emoji);
     });
     document.body.appendChild(badge);
@@ -610,8 +637,18 @@ function csCloseReactionBar() {
     }
 }
 
+// 比较 emoji 时忽略变体选择符（AI 可能输出 ❤ 而清单里是 ❤️）
+function csSameEmoji(a, b) {
+    const n = s => String(s || '').replace(/[\uFE0F\u200D]/g, '').trim();
+    return n(a) === n(b) && n(a) !== '';
+}
+
 // AI 使用：[贴表情:emoji] / [贴表情:成员名:emoji]
 function csApplyAiReaction(chat, chatType, reactorName, emoji) {
+    // 硬校验：私聊没添加过贴纸 → 不许贴；加过 → 只能用清单里的。群聊没有白名单，不卡
+    const wl = csStickerWhitelist(chat);
+    if (!wl.length && chatType !== 'group') return false;
+    if (wl.length && !wl.some(x => csSameEmoji(x.e, emoji))) return false;
     let reactorKey = 'assistant';
     if (chatType === 'group') {
         const member = (chat.members || []).find(m => m.realName === reactorName || m.groupNickname === reactorName);
@@ -669,6 +706,7 @@ function csBuildBgStickerEl(chat, s) {
     el.style.transform = `translate(-50%, -50%) rotate(${s.rot || 0}deg)`;
     // 长按/右键移除
     const tryRemove = (x, y) => {
+        el.__suppressClickAt = Date.now();
         createContextMenu([
             { label: '移除这枚贴纸', action: async () => {
                 chat.bgStickers = (chat.bgStickers || []).filter(i => i.id !== s.id);
@@ -683,6 +721,13 @@ function csBuildBgStickerEl(chat, s) {
         ev.stopPropagation();
         tryRemove(ev.clientX, ev.clientY);
     });
+    // 单击：正下方浮出垃圾桶，点垃圾桶再确认删除
+    el.addEventListener('click', (ev) => {
+        if (el.__suppressClickAt && Date.now() - el.__suppressClickAt < 600) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        csToggleBgTrashBadge(el, chat, s);
+    });
     let pressTimer = null;
     el.addEventListener('touchstart', (ev) => {
         const t = ev.touches[0];
@@ -691,6 +736,44 @@ function csBuildBgStickerEl(chat, s) {
     el.addEventListener('touchend', () => clearTimeout(pressTimer));
     el.addEventListener('touchmove', () => clearTimeout(pressTimer));
     return el;
+}
+
+/* 点背景贴纸 → 正下方浮出垃圾桶（全局唯一）；点垃圾桶 → 询问 → 确认后删掉这枚贴纸 */
+function csToggleBgTrashBadge(el, chat, s) {
+    const open = csActiveTrash && csActiveTrash.__bgEl === el;
+    csCloseTrashBadge();
+    if (open) return;
+
+    const badge = document.createElement('button');
+    badge.type = 'button';
+    badge.className = 'cs-tapback-trash cs-bg-trash';
+    badge.innerHTML = CS_TRASH_SVG;
+    badge.setAttribute('aria-label', '删除这枚贴纸');
+    badge.__bgEl = el;
+    badge.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        csCloseTrashBadge();
+        if (!confirm(`确定删除这枚 ${s.e} 贴纸吗？`)) return;
+        chat.bgStickers = (chat.bgStickers || []).filter(i => i.id !== s.id);
+        try { await saveData(); } catch (e) { /* 忽略 */ }
+        csRenderBgStickers();
+    });
+    document.body.appendChild(badge);
+
+    // 用户要求：垃圾桶出现在贴纸下方
+    const r = el.getBoundingClientRect();
+    const bw = badge.offsetWidth, bh = badge.offsetHeight;
+    let left = r.left + r.width / 2 - bw / 2;
+    left = Math.max(6, Math.min(left, window.innerWidth - bw - 6));
+    let top = r.bottom + 8;
+    if (top + bh > window.innerHeight - 8) top = Math.max(8, r.top - bh - 8);
+    badge.style.left = left + 'px';
+    badge.style.top = top + 'px';
+    csActiveTrash = badge;
+
+    setTimeout(() => {
+        document.addEventListener('click', csCloseTrashBadge, { once: true });
+    }, 0);
 }
 
 async function csAddBgSticker(chat, emoji, byKey, xPct, yPct) {
@@ -729,6 +812,9 @@ function csOpenBgStickerPicker(x, y) {
 
 // AI 使用：[贴背景:emoji] / [贴背景:成员名:emoji]
 function csApplyAiBgSticker(chat, chatType, reactorName, emoji, targetChatId, targetChatType) {
+    const wlBg = csStickerWhitelist(chat);
+    if (!wlBg.length && chatType !== 'group') return false;
+    if (wlBg.length && !wlBg.some(x => csSameEmoji(x.e, emoji))) return false;
     let reactorKey = 'assistant';
     let displayName = chat.remarkName || chat.realName || '对方';
     if (chatType === 'group') {
@@ -755,37 +841,77 @@ function csApplyAiBgSticker(chat, chatType, reactorName, emoji, targetChatId, ta
 
 /* ===================== AI 提示词 ===================== */
 
-function buildStickerPromptSection(chat, chatType) {
-    let s = '\n[表情互动]\n你可以在回复中使用以下特殊标记（不会显示为聊天消息，单独成行）：\n';
-    if (chatType === 'group') {
-        s += '- [贴表情:你的群昵称:emoji]：给其他人的最新消息贴表情回应，如 [贴表情:';
-        const firstMember = (chat.members && chat.members[0]) ? (chat.members[0].groupNickname || chat.members[0].realName) : '昵称';
-        s += `${firstMember}:❤️]\n`;
-        s += `- [贴背景:你的群昵称:emoji]：往聊天背景贴一枚emoji，如 [贴背景:${firstMember}:🦊]\n`;
-    } else {
-        s += '- [贴表情:emoji]：给我的最新消息贴上表情回应，如 [贴表情:❤️]\n';
-        s += '- [贴背景:emoji]：往聊天背景贴一枚emoji，如 [贴背景:🦊]\n';
+// 角色可贴表情白名单：兼容 ['❤️'] 与 [{e:'❤️', m:'喜欢、亲近'}] 两种写法
+function csStickerWhitelist(chat) {
+    const raw = chat && chat.stickerEmojis;
+    if (!Array.isArray(raw)) return [];
+    return raw.map(x => {
+        if (typeof x === 'string') return { e: x.trim(), m: '' };
+        if (x && typeof x === 'object') return { e: String(x.e || '').trim(), m: String(x.m || '').trim() };
+        return { e: '', m: '' };
+    }).filter(x => x.e);
+}
+
+// 最近的表情互动：用户贴的要让角色明确知道（含"是谁贴给谁" + 这个表情在用户库里是什么意思）
+function csStickerEventsText(chat, chatType) {
+    const events = (chat.stickerEvents || []).slice(-6);
+    if (!events.length) return '';
+    const whoName = (k) => (k === 'user_me' ? '用户' : csDisplayNameOfSender(chat, chatType, k));
+    const userMean = csEmojiMeaningMap(chat.reactionPickerEmojis);
+    const withMean = (emoji, whoKey) => {
+        if (whoKey !== 'user_me') return emoji;
+        const m = userMean[emoji];
+        return m ? `${emoji}（这个表情用户自己写的意思是：${m}）` : emoji;
+    };
+    let s = '最近的表情互动（这里能看出用户刚刚贴了什么，别当成没发生过）：\n';
+    let userTouched = false;
+    events.forEach(ev => {
+        if (ev.whoKey === 'user_me') userTouched = true;
+        if (ev.type === 'bg') {
+            s += `（${whoName(ev.whoKey)}在聊天背景贴了一个 ${withMean(ev.emoji, ev.whoKey)}）\n`;
+        } else {
+            s += `（${whoName(ev.whoKey)}给${whoName(ev.targetKey)}的「${ev.excerpt || '消息'}」消息贴了 ${withMean(ev.emoji, ev.whoKey)}）\n`;
+        }
+    });
+    if (userTouched) {
+        s += '用户贴过表情了：那是 TA 此刻的情绪，你顺着这个情绪接话就行；想回一个同款情绪的表情也可以，但不必每轮都回。\n';
     }
-    s += '每次回复最多用其中一个，只在情绪自然契合时偶尔使用，不要频繁使用。\n';
-    // 角色可贴表情白名单：设置后只能从列表里选
-    const aiEmojis = Array.isArray(chat.stickerEmojis) ? chat.stickerEmojis.filter(e => typeof e === 'string' && e.trim()) : [];
-    if (aiEmojis.length > 0) {
-        s += `注意：你贴表情时只能从这些表情中选择：${aiEmojis.join(' ')} ，不要使用列表以外的表情。\n`;
+    return s;
+}
+
+function buildStickerPromptSection(chat, chatType) {
+    const list = csStickerWhitelist(chat);
+    const firstMember = (chat.members && chat.members[0]) ? (chat.members[0].groupNickname || chat.members[0].realName) : '昵称';
+
+    // 私聊：没添加过贴纸 → 明确禁止，避免角色凭空乱贴；群聊没有白名单入口，维持通用模式
+    if (!list.length && chatType !== 'group') {
+        let s = '\n[表情互动]\n当前没有可用的贴纸，这一轮不要使用 [贴表情] 和 [贴背景] 标记。\n';
+        s += csStickerEventsText(chat, chatType);
+        return s;
     }
 
-    const events = (chat.stickerEvents || []).slice(-6);
-    if (events.length > 0) {
-        s += '最近的表情互动：\n';
-        events.forEach(ev => {
-            const who = csDisplayNameOfSender(chat, chatType, ev.whoKey);
-            if (ev.type === 'bg') {
-                s += `（${who}给聊天背景贴了一个${ev.emoji}）\n`;
-            } else {
-                const target = csDisplayNameOfSender(chat, chatType, ev.targetKey);
-                s += `（${who}给${target}的「${ev.excerpt || '消息'}」消息贴了${ev.emoji}）\n`;
-            }
-        });
+    let s = '\n[表情互动]\n你可以在回复里使用下面两个特殊标记（单独成行，不会显示成聊天文字）：\n';
+    if (chatType === 'group') {
+        s += `- [贴表情:你的群昵称:emoji]：给别人的最新消息贴表情回应，如 [贴表情:${firstMember}:❤️]\n`;
+        s += `- [贴背景:你的群昵称:emoji]：往聊天背景贴一枚 emoji，如 [贴背景:${firstMember}:🦊]\n`;
+    } else {
+        s += '- [贴表情:emoji]：给我的最新消息贴上表情回应，如 [贴表情:❤️]\n';
+        s += '- [贴背景:emoji]：往聊天背景贴一枚 emoji，如 [贴背景:🦊]\n';
     }
+    s += '什么时候可以贴，按这几条判断：\n';
+    s += '- 先看这一轮的情绪、语气或场景，和你手上某个表情的意思对不对得上；对不上就什么都不贴。\n';
+    s += '- 只有情绪到位的时候才贴：逗趣、心动、撒娇、无奈、调侃、安慰这类有明确情绪色彩的时刻。\n';
+    s += '- 普通寒暄、陈述事实、连续追问、正经解释的时候不贴；不要为了用而用。\n';
+    s += '- 一条回复最多用一个标记；最近两轮已经出现过的表情不要连着再用。\n';
+    if (list.length) {
+        s += '- 只能用下面清单里的表情，清单之外的一律不要用，也不要用文字描述来代替。\n';
+        s += '可选表情（emoji：它代表的意思）：\n';
+        list.forEach(x => { s += `- ${x.e}${x.m ? '：' + x.m : ''}\n`; });
+    } else {
+        s += '- 用常见、含义清楚的情绪表情，比如 ❤️ 喜欢、😊 开心、🥺 委屈、😅 无奈；拿不准就不用。\n';
+    }
+
+    s += csStickerEventsText(chat, chatType);
     return s;
 }
 
