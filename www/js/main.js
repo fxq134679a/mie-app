@@ -14,7 +14,9 @@ if ('serviceWorker' in navigator) {
 }
 
 const init = async () => {
+    try { window.__mieBootStage = 'init: 加载数据中(loadData)'; } catch (e) { }
     await loadData();
+    try { window.__mieBootStage = 'init: 数据已加载，迁移归档/记忆骨架'; } catch (e) { }
     if (typeof ensureAllChatArchives === 'function') {
         const archivesMigrated = ensureAllChatArchives();
         if (archivesMigrated) await saveData();
@@ -97,7 +99,9 @@ const init = async () => {
     setInterval(checkBackupReminder, 3600000); // 每小时检查一次
 
     // 应用全局设置
+    try { window.__mieBootStage = 'init: 加载自定义字体中'; } catch (e) { }
     await loadAllCustomFonts();
+    try { window.__mieBootStage = 'init: 应用字体/主题，初始化各模块'; } catch (e) { }
     if (typeof applyJournalFont === 'function') applyJournalFont();
     
     if (db.fontUrl && db.fontUrl.startsWith('CustomFont_')) {
@@ -261,7 +265,9 @@ const removeLoading = () => {
 setTimeout(removeLoading, 6000);
 
 document.addEventListener('DOMContentLoaded', () => {
+    try { window.__mieBootStage = 'DOM就绪，准备初始化数据库'; } catch (e) { }
     try { initDatabase(); } catch (e) { console.error('[initDatabase] 失败:', e); }
+    try { window.__mieBootStage = '数据库已初始化，开始 init()'; } catch (e) { }
     init().then(() => {
         window.__mieBooted = true;
         try {
@@ -287,6 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.KeepAliveManager.init(Boolean(db.apiSettings && db.apiSettings.keepAliveEnabled));
             }
         } catch (e) { console.error('[KeepAlive] 初始化失败:', e); }
+        try { window.__mieBootStage = '启动完成'; } catch (e) { }
         removeLoading();
     }).catch(err => {
         console.error('[init] 失败:', err);

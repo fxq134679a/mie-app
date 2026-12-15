@@ -62,21 +62,38 @@
         }, true);
 
         setTimeout(function () {
+            if (window.__mieBooted) return;   // 已正常启动，不再糊诊断
             var el = document.getElementById('app-loading');
-            if (!el) return;
+            if (!el) {
+                // loading 占位已移除：诊断浮层必须自建，否则启动卡住就是纯白空白页无任何提示
+                el = document.createElement('div');
+                el.id = 'app-loading';
+                el.style.cssText = 'position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2147483647;';
+                document.body.appendChild(el);
+            }
             var missing = [];
             if (typeof Dexie === 'undefined') missing.push('Dexie');
             if (typeof DOMPurify === 'undefined') missing.push('DOMPurify');
             if (typeof CryptoJS === 'undefined') missing.push('CryptoJS');
             var lines = [];
             if (missing.length) lines.push('关键库未加载: ' + missing.join('\u3001'));
-            if (errors.length) lines.push(errors.slice(0, 2).join('<br>'));
+            if (errors.length) lines.push(errors.slice(0, 4).join('<br>'));
+            try {
+                var saved = localStorage.getItem('mie_boot_error');
+                if (saved) lines.push('上次启动报错: ' + saved.slice(0, 400));
+            } catch (e2) { }
 
             function render(extra) {
+                var stage = '未知';
+                try { stage = window.__mieBootStage || '未开始（脚本未执行到启动标记）'; } catch (e0) { }
+                var bodyKids = 0, screens = 0;
+                try { bodyKids = document.body ? document.body.children.length : 0; screens = document.querySelectorAll('.screen').length; } catch (e1) { }
                 el.style.opacity = '1';
                 el.innerHTML = '<div style="max-width:290px;text-align:center;font-size:calc(13px * var(--app-font-scale, 1));color:#c98a9a;line-height:1.8;">'
                     + '启动超时，页面没能跑起来'
                     + (extra ? '<div style="margin-top:8px;font-size:calc(11px * var(--app-font-scale, 1));color:#e07a7a;word-break:break-all;">' + extra + '</div>' : '')
+                    + '<div style="margin-top:8px;font-size:calc(11px * var(--app-font-scale, 1));color:#555;word-break:break-all;">启动阶段: ' + String(stage).replace(/</g, '&lt;') + '</div>'
+                    + '<div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;">DOM: body ' + bodyKids + ' 个子节点 / ' + screens + ' 个 screen</div>'
                     + (lines.length ? '<div style="margin-top:8px;font-size:calc(11px * var(--app-font-scale, 1));color:#aaa;word-break:break-all;">' + lines.join('<br>') + '</div>' : '')
                     + '<div style="margin-top:14px;"><button onclick="location.reload()" style="padding:8px 20px;border:0;border-radius:999px;background:#ff8fab;color:#fff;font-size:calc(13px * var(--app-font-scale, 1));">重新加载</button></div>'
                     + '</div>';
@@ -92,7 +109,7 @@
                     });
                 }).catch(function () { });
             } catch (err) { }
-        }, 10000);
+        }, 12000);
     })();
     </script>
     <meta name="apple-mobile-web-app-capable" content="yes">
