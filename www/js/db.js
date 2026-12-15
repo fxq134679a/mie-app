@@ -1018,6 +1018,51 @@ const saveData = async () => {
 };
 
 const loadData = async () => {
+    // ==== iOS WKWebView 自愈：IndexedDB 连接可能被系统杀掉 ====
+    // 症状（真机诊断证实）：DatabaseClosedError "Connection to Indexed Database server
+    // lost"，且 Dexie 的读取 Promise 永远不 resolve → 启动卡死白屏。
+    // 三层自愈：1) 带超时竞速；2) 失败后重开连接重试；3) 三次仍失败 → 降级 LSDB
+    // （localStorage 模式）保证 App 至少能打开。降级不删旧库：IDB 恢复后数据还在。
+    const attemptRead = () => Promise.race([
+        Promise.resolve().then(() => loadDataOnce()),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('__mieIDBTimeout: IndexedDB 读取超时(8s)')), 8000))
+    ]);
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            return await attemptRead(); // 成功 → loadDataOnce 内部完成全部赋值
+        } catch (e) {
+            const msg = String(e && (e.message || e.name || e));
+            console.warn('[db] loadData 第' + attempt + '次尝试失败:', msg);
+            // 断开旧连接再重开（Dexie 连接丢失后 open 重连）
+            try { if (dexieDB && dexieDB.close) dexieDB.close(); } catch (_e) { }
+            if (attempt < 3) {
+                if (dexieDB && dexieDB.open) {
+                    try { await Promise.race([dexieDB.open(), new Promise((_, rej) => setTimeout(() => rej(new Error('open 超时')), 4000))]); } catch (_e) { }
+                }
+            } else {
+                // 三次都失败 → 降级 LSDB（localStorage），不删旧 IDB 库
+                if (typeof window.MieLSDB !== 'undefined') {
+                    console.warn('[db] IndexedDB 连接丢失，降级为 localStorage 存储（LSDB）');
+                    dexieDB = window.MieLSDB.create(MIE_LSDB_SCHEMA);
+                    window.__mieStorageMode = 'localStorage-fallback';
+                    window.__mieIdbLost = true;
+                    try {
+                        localStorage.setItem('mie_boot_error', JSON.stringify({
+                            t: Date.now(),
+                            msg: 'IndexedDB 连接丢失，已降级 localStorage 模式（旧数据保留在原库中）',
+                            detail: msg.slice(0, 300)
+                        }));
+                    } catch (_e) { }
+                    return await loadDataOnce(); // LSDB 同步读，无需竞速
+                }
+                throw e;
+            }
+        }
+    }
+};
+
+const loadDataOnce = async () => {
     const [characters, groups, worldBooks, myStickers, settingsArray] = await Promise.all([
         dexieDB.characters.toArray(),
         dexieDB.groups.toArray(),
