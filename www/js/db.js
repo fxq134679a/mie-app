@@ -973,7 +973,40 @@ async function _ensureDbOpen() {
     try { open = dexieDB.isOpen(); } catch (e) { open = false; }
     if (open) return;
     try { dexieDB.close(); } catch (e) { /* 已关则忽略 */ }
-    await dexieDB.open();
+    // 带超时：IDB 服务器进程死亡时 Dexie 的 open() 会永远挂起，绝不能跟着挂
+    await Promise.race([
+        dexieDB.open(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('IDB 重连超时(6s)')), 6000))
+    ]);
+}
+
+// ==== iOS 大写入分块保护（防导入压死 IDB） ====
+// 真机实证（2026-12-16）：一次事务 bulkPut 全部数据（~80MB）会把 WebKit 的 IDB
+// 服务器进程撑死（Connection lost）→ 连接永久失效 → 白屏死局。
+// 解法：按 JSON 体量切成 ~1.5MB 的小块，每块独立事务写入，块间让出事件循环。
+function _mieChunkBySize(rows, maxBytes) {
+    maxBytes = maxBytes || (1536 * 1024);
+    const chunks = [];
+    let cur = [], sz = 0;
+    for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        let rsz = 0;
+        try { rsz = JSON.stringify(r).length; } catch (e) { rsz = 1024 * 1024; }
+        if (cur.length && sz + rsz > maxBytes) { chunks.push(cur); cur = []; sz = 0; }
+        cur.push(r); sz += rsz;
+    }
+    if (cur.length) chunks.push(cur);
+    return chunks;
+}
+
+async function _miePutChunked(table, rows) {
+    if (!Array.isArray(rows) || rows.length === 0) return;
+    const chunks = _mieChunkBySize(rows);
+    for (const c of chunks) {
+        // Dexie 的 bulkPut 自带隐式事务：每块一个独立小事务
+        await table.bulkPut(c);
+        await new Promise(r => setTimeout(r, 0));   // 让出主线程，UI 不卡
+    }
 }
 
 const saveData = async () => {
@@ -981,11 +1014,12 @@ const saveData = async () => {
     if (typeof syncAllActiveArchives === 'function') {
         syncAllActiveArchives();
     }
-    const doWrite = () => dexieDB.transaction('rw', dexieDB.tables, async () => {
-        await dexieDB.characters.bulkPut(db.characters);
-        await dexieDB.groups.bulkPut(db.groups);
-        await dexieDB.worldBooks.bulkPut(db.worldBooks);
-        await dexieDB.myStickers.bulkPut(db.myStickers);
+    const doWrite = async () => {
+        // 分块写入：不再用一个跨全表的巨型事务（iOS 上会压死 IDB 服务器）
+        await _miePutChunked(dexieDB.characters, db.characters);
+        await _miePutChunked(dexieDB.groups, db.groups);
+        await _miePutChunked(dexieDB.worldBooks, db.worldBooks);
+        await _miePutChunked(dexieDB.myStickers, db.myStickers);
 
         const settingsPromises = globalSettingKeys.map(key => {
             if (db[key] !== undefined) {
@@ -994,7 +1028,7 @@ const saveData = async () => {
             return null;
         }).filter(p => p);
         await Promise.all(settingsPromises);
-    });
+    };
     let lastErr = null;
     for (let attempt = 0; attempt < 3; attempt++) {
         try {

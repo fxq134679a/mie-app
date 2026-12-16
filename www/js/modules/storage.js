@@ -819,7 +819,13 @@ async function executeImportMerge(mods, sel) {
             for (const name of names) {
                 const rows = mods.dexie[name];
                 if (!Array.isArray(rows) || rows.length === 0 || !dexieDB[name]) continue;
-                try { await dexieDB[name].bulkPut(JSON.parse(JSON.stringify(rows))); n += rows.length; }
+                // 分块写入：iOS 上一个巨型事务会把 IDB 服务器压死（白屏根因）
+                try {
+                    const cloned = JSON.parse(JSON.stringify(rows));
+                    if (typeof _miePutChunked === 'function') { await _miePutChunked(dexieDB[name], cloned); }
+                    else { await dexieDB[name].bulkPut(cloned); }
+                    n += rows.length;
+                }
                 catch (e) { console.error('[备份] 还原表失败:', name, e); }
             }
             return n;
