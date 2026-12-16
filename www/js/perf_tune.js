@@ -10,6 +10,9 @@
 
     var MAX_BLUR = 10; // px，超过此值的 blur 一律压到 10
 
+    // CSS 变量型 blur（正则匹配不到字面量）：直接把变量值封顶
+    try { document.documentElement.style.setProperty('--menu-card-blur', MAX_BLUR + 'px'); } catch (e) {}
+
     function tuneStyle(style) {
         var props = ['backdropFilter', 'webkitBackdropFilter'];
         for (var i = 0; i < props.length; i++) {

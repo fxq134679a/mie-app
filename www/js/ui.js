@@ -5177,17 +5177,29 @@ function setupHomeScreen() {
     homeScreen.querySelectorAll('.delete-widget-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
             e.stopPropagation();
+            e.preventDefault();
             const instanceId = btn.getAttribute('data-id');
-            if (confirm('确定要删除这个小组件吗？')) {
-                db.addedWidgets = db.addedWidgets.filter(w => w.id !== instanceId);
-                // 从分页数据中删除
-                if (db.homeLayoutPages) {
-                    db.homeLayoutPages = db.homeLayoutPages.map(page => page.filter(id => id !== instanceId));
-                }
-                db.homeLayoutOrder = db.homeLayoutOrder.filter(id => id !== instanceId);
-                await saveData();
-                setupHomeScreen();
+            const msg = '确定要删除这个小组件吗？';
+            // 用页面内确认弹窗替代原生 confirm：部分 WebView 会吞掉原生 confirm，点了「确定」也没反应
+            const ok = (typeof wbAskConfirm === 'function')
+                ? await wbAskConfirm('删除小组件', msg, '确定')
+                : confirm(msg);
+            if (!ok) return;
+            db.addedWidgets = (db.addedWidgets || []).filter(w => w.id !== instanceId);
+            // 从分页数据中删除
+            if (Array.isArray(db.homeLayoutPages)) {
+                db.homeLayoutPages = db.homeLayoutPages.map(page => page.filter(id => id !== instanceId));
+                db.homeLayoutPages = db.homeLayoutPages.filter(page => page.length > 0);
+                if (db.homeLayoutPages.length === 0) db.homeLayoutPages = [[]];
             }
+            if (Array.isArray(db.homeLayoutOrder)) {
+                db.homeLayoutOrder = db.homeLayoutOrder.filter(id => id !== instanceId);
+            }
+            try { await saveData(); } catch (err) { console.error('删除小组件保存失败:', err); }
+            const wasEdit = isHomeEditMode;
+            setupHomeScreen();
+            // 删除后保持编辑模式（否则 isHomeEditMode 仍是 true 但编辑界面已消失，点图标会被误拦）
+            if (wasEdit) enterHomeEditMode();
         });
     });
 

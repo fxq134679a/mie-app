@@ -350,8 +350,10 @@ async function initBuiltInWidgets() {
     
     let changed = false;
     
-    // 注入提取的内置组件到“我的组件”
+    // 注入提取的内置组件到“我的组件”（用户删掉的内置组件不再自动塞回来）
+    const deletedBuiltins = Array.isArray(db.deletedBuiltinWidgets) ? db.deletedBuiltinWidgets : [];
     extractedBuiltInTemplates.forEach(tpl => {
+        if (deletedBuiltins.includes(tpl.id)) return;
         if (!db.widgetTemplates.find(t => t.id === tpl.id)) {
             db.widgetTemplates.push(JSON.parse(JSON.stringify(tpl)));
             changed = true;
@@ -812,7 +814,11 @@ function renderWidgetList(container, templates, isModal = false, isTemplateLibra
                     activateCard(card);
                     return;
                 }
-                if (confirm(`要删除模板 "${template.name}" 吗？\n已添加到主屏幕的该组件也会失效。`)) {
+                const delMsg = `要删除模板 "${template.name}" 吗？\n已添加到主屏幕的该组件也会失效。`;
+                const ok = (typeof wbAskConfirm === 'function')
+                    ? await wbAskConfirm('删除模板', delMsg, '确定')
+                    : confirm(delMsg);
+                if (ok) {
                     await deleteWidgets([template.id]);
                 }
             };
@@ -959,17 +965,37 @@ function exportWidgets(templates) {
 
 // 删除小组件
 async function deleteWidgets(ids) {
-    db.widgetTemplates = db.widgetTemplates.filter(t => !ids.includes(t.id));
-    // 清理已添加的实例
-    if (db.addedWidgets) {
+    ids = Array.isArray(ids) ? ids : [];
+    if (!ids.length) return;
+    // 内置组件删掉后要记住，否则 initBuiltInWidgets 下次渲染又把它加回来（看起来像「删了没反应」）
+    if (!Array.isArray(db.deletedBuiltinWidgets)) db.deletedBuiltinWidgets = [];
+    (db.widgetTemplates || []).forEach(t => {
+        if (ids.includes(t.id) && extractedBuiltInTemplates.some(b => b.id === t.id) && !db.deletedBuiltinWidgets.includes(t.id)) {
+            db.deletedBuiltinWidgets.push(t.id);
+        }
+    });
+    db.widgetTemplates = (db.widgetTemplates || []).filter(t => !ids.includes(t.id));
+    // 清理已添加的实例（记下实例 id，分页/顺序里也要一起清干净）
+    const removedInstanceIds = [];
+    if (Array.isArray(db.addedWidgets)) {
+        removedInstanceIds.push(...db.addedWidgets.filter(w => ids.includes(w.templateId)).map(w => w.id));
         db.addedWidgets = db.addedWidgets.filter(w => !ids.includes(w.templateId));
     }
+    // 清理分页布局里的实例 id
+    if (Array.isArray(db.homeLayoutPages) && removedInstanceIds.length) {
+        db.homeLayoutPages = db.homeLayoutPages
+            .map(page => page.filter(id => !removedInstanceIds.includes(id)))
+            .filter(page => page.length > 0);
+        if (db.homeLayoutPages.length === 0) db.homeLayoutPages = [[]];
+    }
     // 清理布局顺序
-    if (db.homeLayoutOrder) {
-        const validInstanceIds = db.addedWidgets ? db.addedWidgets.map(w => w.id) : [];
-        db.homeLayoutOrder = db.homeLayoutOrder.filter(id => 
-            !id.startsWith('custom-widget-') || validInstanceIds.includes(id)
-        );
+    if (Array.isArray(db.homeLayoutOrder)) {
+        const validInstanceIds = new Set((db.addedWidgets || []).map(w => w.id));
+        db.homeLayoutOrder = db.homeLayoutOrder.filter(id => {
+            if (removedInstanceIds.includes(id)) return false;
+            if (id.startsWith('custom-widget-')) return validInstanceIds.has(id);
+            return true;
+        });
     }
     await saveData();
     renderWidgetMarket();
@@ -1081,7 +1107,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cancelMultiSelectBtn.style.display = 'block';
             multiSelectBar.style.display = 'flex';
             
-            document.querySelectorAll('#widget-market-list .widget-market-card').forEach(card => {
+            document.querySelectorAll('#widget-market-screen .widget-market-card').forEach(card => {
                 card.classList.add('multi-select-mode');
             });
             updateWidgetMultiSelectBar();
@@ -1096,7 +1122,7 @@ document.addEventListener('DOMContentLoaded', () => {
             multiSelectBtn.style.display = 'block';
             multiSelectBar.style.display = 'none';
             
-            document.querySelectorAll('#widget-market-list .widget-market-card').forEach(card => {
+            document.querySelectorAll('#widget-market-screen .widget-market-card').forEach(card => {
                 card.classList.remove('multi-select-mode', 'selected');
             });
         });
@@ -1114,7 +1140,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (batchDeleteBtn) {
         batchDeleteBtn.addEventListener('click', async () => {
             if (selectedWidgets.size === 0) return showToast('请先选择小组件');
-            if (confirm(`确定要删除选中的 ${selectedWidgets.size} 个小组件吗？`)) {
+            const ok = (typeof wbAskConfirm === 'function')
+                ? await wbAskConfirm('删除小组件', `确定要删除选中的 ${selectedWidgets.size} 个小组件吗？`, '确定')
+                : confirm(`确定要删除选中的 ${selectedWidgets.size} 个小组件吗？`);
+            if (ok) {
                 await deleteWidgets(Array.from(selectedWidgets));
                 cancelMultiSelectBtn.click();
             }

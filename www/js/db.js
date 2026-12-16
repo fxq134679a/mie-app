@@ -402,7 +402,7 @@ const globalSettingKeys = [
     'cotSettings', 'cotPresets', 'thinkingStylePresets', 'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint',
     'presetGlobalVars',
     'workshopSettings', 'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder',
-    'homeLayoutPages', 'widgetTemplates', 'addedWidgets', 'backupReminderSettings',
+    'homeLayoutPages', 'widgetTemplates', 'addedWidgets', 'deletedBuiltinWidgets', 'backupReminderSettings',
     'stUnlocked', 'igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks',
     'xAvatarSettings', 'igFollowState', 'igNotifications', 'uiMode', 'aModeLook', 'aModeGlass', 'aModeBubble', 'aModeSendColor',
     'mailboxLetters', 'wallet', 'cardPools', 'cardDrawPrefs',
@@ -717,6 +717,7 @@ var db = {
     workshopPromptPresets: [],
     widgetTemplates: [],
     addedWidgets: [],
+    deletedBuiltinWidgets: [],
     backupReminderSettings: {
         enabled: true,
         interval: 3,
@@ -1263,6 +1264,7 @@ const loadDataOnce = async () => {
             workshopPromptPresets: [],
             homeLayoutOrder: ['widget-top', 'widget-ins', 'app-chat', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-reader', 'widget-heart', 'app-placeholder'],
             homeLayoutPages: null,
+            deletedBuiltinWidgets: [],
             /* 情侣空间（CoupleSpace）：charId=绑定的角色，since=纪念日，points=爱心点 */
             coupleSpace: { charId: '', since: '', points: 0, skin: 'a', layout: 'L4' },
             backupReminderSettings: { enabled: true, interval: 3, lastReminderTime: 0 },
