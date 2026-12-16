@@ -3211,13 +3211,14 @@ ${foot}`;
         }
     };
 
-    document.addEventListener('DOMContentLoaded', () => {
+    function bootPresetApp() {
         bindOnce();
         try { migrate(); } catch (e) { console.warn('[PresetApp] 迁移失败', e); }
-    });
-
-    // 脚本在 body 末尾加载，DOM 已就绪时直接绑定
-    if (document.readyState !== 'loading') {
-        bindOnce();
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootPresetApp);
+    } else {
+        // 脚本改为按需懒加载：页面已就绪时直接初始化
+        bootPresetApp();
     }
 })();

@@ -3536,6 +3536,26 @@ const switchScreen = (targetId) => {
     window.__lastSwitchTarget = targetId;
     window.__lastSwitchAt = nowT;
 
+    // 按 APP 懒加载：脚本 / 样式 / 大块数据没就绪时先加载，加载完再进入页面
+    if (window.MieLazyApps && window.MieLazyApps.hasScreen(targetId) && !window.MieLazyApps.isLoaded(targetId)) {
+        if (window.__mieLazyPendingScreen === targetId) return;
+        window.__mieLazyPendingScreen = targetId;
+        if (typeof showToast === 'function') showToast('正在打开…', 800);
+        window.MieLazyApps.ensure(targetId).then((ok) => {
+            if (window.__mieLazyPendingScreen !== targetId) return;
+            window.__mieLazyPendingScreen = null;
+            if (!ok) {
+                if (typeof showToast === 'function') showToast('加载失败，请重试');
+                return;
+            }
+            window.__lastSwitchTarget = null;
+            window.__lastSwitchAt = 0;
+            switchScreen(targetId);
+        });
+        return;
+    }
+    window.__mieLazyPendingScreen = null;
+
     // pp.js 已改为启动后懒加载：X 模块没就绪时先把请求挂起，加载完自动进入，
     // 不能继续往下走——否则会把所有 screen 的 active 摘掉导致全屏熄灭
     if (targetId === 'x-social-screen' && !document.getElementById('x-social-screen')) {
@@ -3609,6 +3629,9 @@ const switchScreen = (targetId) => {
     document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
     const targetScreen = document.getElementById(targetId);
     if (targetScreen) targetScreen.classList.add('active');
+
+    // 自定义气泡日夜主题：聊天页按当前角色/群聊的固定设置，离开聊天页回到主屏模式
+    try { applyEffectiveDarkMode(); } catch (e) { /* 忽略 */ }
 
     // 常驻小手机：小手机开着时，modal 背后的宿主 App 页面不能被切屏逻辑熄掉
     try { window.MiniPhone && window.MiniPhone.rehostActive && window.MiniPhone.rehostActive(targetScreen); } catch (e) { /* 未开启小手机时是空操作 */ }
@@ -4350,6 +4373,128 @@ function isAClaudeUI() {
     return !!(typeof db !== 'undefined' && db && db.uiMode === 'a');
 }
 
+/* ===== 自定义气泡：日夜主题（自动跟随主屏 / 固定日间或夜间） ===== */
+function getChatBubbleDarkOverride(chat, customActive) {
+    // 返回 true=固定夜间，false=固定日间，null=自动跟随主屏
+    if (!chat) return null;
+    const active = (typeof customActive === 'boolean') ? customActive : !!(chat.useCustomBubbleCss && chat.customBubbleCss);
+    if (!active) return null;
+    if (chat.bubbleDayNightAuto !== false) return null;
+    return chat.bubbleDayNightFixed === 'night';
+}
+
+// 给定当前聊天的气泡设置，刷新 body.dark-mode（只影响用 body.dark-mode 写的日夜 CSS）
+function applyChatBubbleDarkMode(chat, enabled, css) {
+    let dark = !!(typeof db !== 'undefined' && db && db.homeScreenMode && db.homeScreenMode !== 'day');
+    if (chat && !isAClaudeUI()) {
+        const active = (typeof enabled === 'boolean' ? enabled : !!chat.useCustomBubbleCss)
+            && (typeof css === 'string' ? !!css.trim() : !!chat.customBubbleCss);
+        const override = getChatBubbleDarkOverride(chat, active);
+        if (override !== null) dark = override;
+    }
+    document.body.classList.toggle('dark-mode', dark);
+}
+
+// 按当前激活的页面刷新日夜：在聊天页看当前聊天的固定设置，其余页面跟随主屏
+function applyEffectiveDarkMode() {
+    let chat = null;
+    try {
+        const chatScreen = document.getElementById('chat-room-screen');
+        if (chatScreen && chatScreen.classList.contains('active') && typeof currentChatId !== 'undefined' && currentChatId) {
+            chat = (db.characters || []).find(c => c.id === currentChatId)
+                || (db.groups || []).find(g => g.id === currentChatId) || null;
+        }
+    } catch (err) { /* 忽略 */ }
+    if (chat) applyChatBubbleDarkMode(chat);
+    else document.body.classList.toggle('dark-mode', !!(typeof db !== 'undefined' && db && db.homeScreenMode && db.homeScreenMode !== 'day'));
+}
+window.applyEffectiveDarkMode = applyEffectiveDarkMode;
+
+// 设置页「自动切换日夜主题」控件 id 映射（private / group）
+function getBubbleDnControlIds(kind) {
+    if (kind === 'group') return {
+        autoId: 'setting-group-bubble-dn-auto',
+        rowId: 'group-bubble-dn-auto-row',
+        panelId: 'group-bubble-dn-fixed-panel',
+        arrowId: 'group-bubble-dn-arrow'
+    };
+    return {
+        autoId: 'setting-bubble-dn-auto',
+        rowId: 'bubble-dn-auto-row',
+        panelId: 'bubble-dn-fixed-panel',
+        arrowId: 'bubble-dn-arrow'
+    };
+}
+function _styleBubbleDnPanel(panel, mode) {
+    if (!panel) return;
+    panel.dataset.fixedMode = mode === 'night' ? 'night' : 'day';
+    panel.querySelectorAll('.bubble-dn-opt').forEach(btn => {
+        const on = btn.dataset.mode === panel.dataset.fixedMode;
+        btn.style.background = on ? '#fff' : 'transparent';
+        btn.style.color = on ? '#111' : '#777';
+        btn.style.boxShadow = on ? '0 1px 3px rgba(0,0,0,0.1)' : 'none';
+    });
+}
+function syncBubbleDnUI(kind, auto, fixed, panelOpen) {
+    const ids = getBubbleDnControlIds(kind);
+    const autoEl = document.getElementById(ids.autoId);
+    const panel = document.getElementById(ids.panelId);
+    const arrow = document.getElementById(ids.arrowId);
+    if (autoEl) autoEl.checked = typeof auto === 'boolean' ? auto : true;
+    _styleBubbleDnPanel(panel, fixed === 'night' ? 'night' : 'day');
+    const isAuto = !autoEl || autoEl.checked;
+    if (panel) {
+        if (typeof panelOpen === 'boolean') panel.style.display = (panelOpen && !isAuto) ? 'block' : 'none';
+        else if (isAuto) panel.style.display = 'none';
+    }
+    if (arrow) {
+        arrow.style.visibility = isAuto ? 'hidden' : 'visible';
+        arrow.style.transform = (panel && panel.style.display !== 'none') ? 'rotate(90deg)' : 'rotate(0deg)';
+    }
+}
+function getBubbleDnFixedMode(kind) {
+    const ids = getBubbleDnControlIds(kind);
+    const panel = document.getElementById(ids.panelId);
+    return (panel && panel.dataset.fixedMode === 'night') ? 'night' : 'day';
+}
+function getBubbleDnPreviewDark(kind) {
+    const ids = getBubbleDnControlIds(kind);
+    const autoEl = document.getElementById(ids.autoId);
+    if (!autoEl) return null;
+    if (autoEl.checked) return null; // 自动：跟随主屏
+    return getBubbleDnFixedMode(kind) === 'night';
+}
+function bindBubbleDnControls(kind, onPreviewRefresh) {
+    const ids = getBubbleDnControlIds(kind);
+    const autoEl = document.getElementById(ids.autoId);
+    const row = document.getElementById(ids.rowId);
+    const panel = document.getElementById(ids.panelId);
+    if (!autoEl || autoEl.dataset.dnBound) return;
+    autoEl.dataset.dnBound = '1';
+    autoEl.addEventListener('change', () => {
+        const isAuto = autoEl.checked;
+        syncBubbleDnUI(kind, isAuto, getBubbleDnFixedMode(kind), !isAuto);
+        if (typeof onPreviewRefresh === 'function') onPreviewRefresh();
+    });
+    if (row) {
+        row.addEventListener('click', (ev) => {
+            if (ev.target.closest('label, input, .lgs-switch, .mono-switch')) return;
+            if (autoEl.checked) return;
+            const openNow = panel && panel.style.display !== 'none';
+            syncBubbleDnUI(kind, false, getBubbleDnFixedMode(kind), !openNow);
+        });
+    }
+    if (panel) {
+        panel.querySelectorAll('.bubble-dn-opt').forEach(btn => {
+            btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                syncBubbleDnUI(kind, false, btn.dataset.mode === 'night' ? 'night' : 'day', true);
+                if (typeof onPreviewRefresh === 'function') onPreviewRefresh();
+            });
+        });
+    }
+}
+
 // 更新气泡样式
 function updateCustomBubbleStyle(chatId, css, enabled) {
     // 同步应用气泡库主题（进聊天室等所有走这里都会带上）
@@ -4363,6 +4508,9 @@ function updateCustomBubbleStyle(chatId, css, enabled) {
     if (typeof db !== 'undefined') {
         chat = db.characters.find(c => c.id === chatId) || db.groups.find(g => g.id === chatId);
     }
+
+    // 自定义气泡的日夜主题：自动跟随主屏，或按本角色/群聊的设置固定日间/夜间
+    applyChatBubbleDarkMode(chat, enabled, css);
 
     /* 气泡字体：chat.bubbleFont 存字体库预设名（美化 APP 字体库），空 = 默认字体。
        注意：全局字体规则是「html body * { font-family:… !important }」，会给气泡里
@@ -4402,7 +4550,7 @@ function updateCustomBubbleStyle(chatId, css, enabled) {
     document.head.appendChild(styleElement);
 }
 
-function updateBubbleCssPreview(previewContainer, css, useDefault, theme) {
+function updateBubbleCssPreview(previewContainer, css, useDefault, theme, darkOverride) {
     previewContainer.innerHTML = '';
 
     const sentBubble = document.createElement('div');
@@ -4462,7 +4610,7 @@ function updateBubbleCssPreview(previewContainer, css, useDefault, theme) {
         </style><style>${safeCss}</style><style>
             /* 用户 CSS 之后兜底：预览里除气泡外的一切保持外层预览容器的原底色，不做任何背景替换 */
             html,body,#chat-room-screen{background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;}
-        </style></head><body>
+        </style></head><body${((typeof darkOverride === 'boolean') ? darkOverride : (typeof db !== 'undefined' && db && db.homeScreenMode && db.homeScreenMode !== 'day')) ? ' class="dark-mode"' : ''}>
         <div id="chat-room-screen">
             <div class="message-bubble-row received-row">
                 <div class="message-bubble received">这是对方气泡。</div>
@@ -5507,8 +5655,12 @@ function initHomeSortables() {
                 // 同时更新旧的扁平化 order 以保持兼容性
                 db.homeLayoutOrder = newPages.flat();
 
+                // 桌面顺序立即单独落盘（不等 700ms 防抖 + 全库大写入，避免挪完马上刷新/关 App 又弹回原位）
+                if (typeof persistGlobalKeysNow === 'function') {
+                    await persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder']);
+                }
                 if (typeof saveData === 'function') {
-                    await saveData();
+                    saveData();
                 }
                 
                 // 重新渲染以应用溢出处理逻辑
@@ -5619,7 +5771,12 @@ async function persistHomeLayoutAfterClickMove() {
 
     db.homeLayoutPages = newPages;
     db.homeLayoutOrder = newPages.flat();
-    if (typeof saveData === 'function') await saveData();
+    if (typeof persistGlobalKeysNow === 'function') {
+        await persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder']);
+    }
+    if (typeof saveData === 'function') {
+        saveData();
+    }
 
     const wasEdit = isHomeEditMode;
     setupHomeScreen();
@@ -5738,6 +5895,9 @@ function applyWallpaper(url) {
 
 async function applyHomeScreenMode(mode) {
     const xScreen = document.getElementById('x-social-screen');
+    db.homeScreenMode = mode;
+    // 自定义气泡等美化 CSS 的日夜规则（body.dark-mode）跟随主屏日/夜切换（聊天页若固定了日/夜则按固定值）
+    applyEffectiveDarkMode();
     if (mode === 'day') {
         homeScreen.classList.add('day-mode');
         if (xScreen) xScreen.classList.add('day-mode');
@@ -5745,7 +5905,6 @@ async function applyHomeScreenMode(mode) {
         homeScreen.classList.remove('day-mode');
         if (xScreen) xScreen.classList.remove('day-mode');
     }
-    db.homeScreenMode = mode;
     // 微信「更多」页的 Menu 外观：主屏夜间时跟随夜间，主屏回日间即恢复用户自己选的外观
     try {
         if (window.MieMenuBg && MieMenuBg.setHomeNight) MieMenuBg.setHomeNight(mode !== 'day');
@@ -5820,48 +5979,113 @@ function closeDayNightPop() {
     if (_dnPopOutside) { document.removeEventListener('pointerdown', _dnPopOutside, true); _dnPopOutside = null; }
 }
 
+/* ===== 自定义字体按需加载 =====
+   以前启动时会把字体库里所有上传字体一次性读盘 + 注册 FontFace，字体一多就拖慢启动、常驻内存。
+   现在只记录「用到哪个加载哪个」：全局字体、日记/纸条/用户字体、气泡字体等真正被选中的字体
+   在首次被引用时（getPresetFontFamily / ChatNote.fontFamilyFor / applyGlobalFont / 管理预览）才加载。 */
+const _customFontLoaded = new Set();      // 已注入 document.fonts 的 fontFamily
+const _customFontLoading = new Map();     // fontFamily -> 加载中的 Promise（同一字体并发只读一次）
+
+function _findCustomFontPreset(presetOrFamily) {
+    if (!presetOrFamily || !Array.isArray(db.fontPresets)) return null;
+    if (typeof presetOrFamily === 'object') {
+        return (presetOrFamily.isCustom && presetOrFamily.fontFamily && presetOrFamily.id) ? presetOrFamily : null;
+    }
+    const key = String(presetOrFamily);
+    const byFamily = db.fontPresets.find(p => p && p.isCustom && p.fontFamily === key);
+    if (byFamily) return byFamily;
+    return db.fontPresets.find(p => p && p.isCustom && p.id === key) || null;
+}
+
+function ensureCustomFontLoaded(presetOrFamily) {
+    const preset = _findCustomFontPreset(presetOrFamily);
+    if (!preset) return Promise.resolve(false);
+    const family = preset.fontFamily;
+    if (_customFontLoaded.has(family)) return Promise.resolve(true);
+    if (_customFontLoading.has(family)) return _customFontLoading.get(family);
+    const task = (async () => {
+        try {
+            if (!dexieDB || !dexieDB.customFonts) return false;
+            const fontData = await dexieDB.customFonts.get(preset.id);
+            if (!fontData) return false;
+            let arrayBuffer = null;
+            if (fontData.fsPath && window.MieFontStore) {
+                // 原生文件仓记录（IPA 模式）：Documents/mie_font_<id>.bin
+                try { arrayBuffer = await MieFontStore.read(fontData.fsPath); } catch (e) { console.warn('原生字体读取失败:', e); }
+            } else if (fontData.file && typeof fontData.file.arrayBuffer === 'function') {
+                arrayBuffer = await fontData.file.arrayBuffer();
+            }
+            if (!arrayBuffer) return false;
+            const fontFace = new FontFace(family, arrayBuffer);
+            const loadedFace = await fontFace.load();
+            document.fonts.add(loadedFace);
+            _customFontLoaded.add(family);
+            console.log(`Custom font ${family} loaded on demand.`);
+            return true;
+        } catch (error) {
+            console.error(`Failed to load custom font ${family}:`, error);
+            return false;
+        } finally {
+            _customFontLoading.delete(family);   // 失败后下次还能重试
+        }
+    })();
+    _customFontLoading.set(family, task);
+    return task;
+}
+
+// 删除/覆盖字体时清掉已加载的字形，避免旧字体残留
+function forgetCustomFont(family) {
+    if (!family) return;
+    _customFontLoaded.delete(family);
+    _customFontLoading.delete(family);
+    try {
+        document.fonts.forEach(font => {
+            if (font.family === family || font.family === `"${family}"` || font.family === `'${family}'`) {
+                document.fonts.delete(font);
+            }
+        });
+    } catch (e) { /* 忽略 */ }
+}
+
 async function injectCustomFont(preset) {
     if (!preset || !preset.isCustom || !preset.fontFamily || !preset.id) return;
-    try {
-        const fontData = await dexieDB.customFonts.get(preset.id);
-        if (!fontData) return;
-        let arrayBuffer = null;
-        if (fontData.fsPath && window.MieFontStore) {
-            // 原生文件仓记录（IPA 模式）：Documents/mie_font_<id>.bin
-            try { arrayBuffer = await MieFontStore.read(fontData.fsPath); } catch (e) { console.warn('原生字体读取失败:', e); }
-        } else if (fontData.file && typeof fontData.file.arrayBuffer === 'function') {
-            arrayBuffer = await fontData.file.arrayBuffer();
-        }
-        if (!arrayBuffer) return;
-        const fontFace = new FontFace(preset.fontFamily, arrayBuffer);
-        const loadedFace = await fontFace.load();
-        document.fonts.add(loadedFace);
-        console.log(`Custom font ${preset.fontFamily} injected successfully.`);
-    } catch (error) {
-        console.error(`Failed to inject custom font ${preset.fontFamily}:`, error);
-    }
+    // 上传/手动调用时立即加载这一款；启动时不再调用全部字体
+    _customFontLoaded.delete(preset.fontFamily);
+    return ensureCustomFontLoaded(preset);
 }
 
 async function loadAllCustomFonts() {
     if (!db.fontPresets) return;
+    // 保留旧函数：显式需要时把字体库全部加载（管理预览等场景用；启动流程不再走这里）
     const customPresets = db.fontPresets.filter(p => p.isCustom);
     for (const preset of customPresets) {
-        await injectCustomFont(preset);
+        await ensureCustomFontLoaded(preset);
     }
 }
 
-/* 字体库预设 → CSS font-family。URL 预设会惰性注入 @font-face（family 名用字体名）。 */
+// 启动时只预加载当前正在用的全局自定义字体，其余字体等用到再加载
+async function preloadBootCustomFonts() {
+    if (!db || !db.fontUrl) return;
+    if (String(db.fontUrl).startsWith('CustomFont_')) {
+        await ensureCustomFontLoaded(db.fontUrl);
+    }
+}
+
+/* 字体库预设 → CSS font-family。本地上传字体按需加载（不阻塞启动）；URL 预设惰性注入 @font-face（family 名用字体名）。 */
 function getPresetFontFamily(name) {
     if (!name || !db.fontPresets) return '';
     const p = db.fontPresets.find(x => x.name === name);
     if (!p) return '';
-    if (p.isCustom && p.fontFamily) return `"${p.fontFamily}", serif`;
+    if (p.isCustom && p.fontFamily) {
+        try { ensureCustomFontLoaded(p); } catch (e) { /* 忽略 */ }
+        return `"${p.fontFamily}", serif`;
+    }
     if (p.url) {
         const styleId = 'url-font-face-' + name.replace(/[^a-zA-Z0-9\u4e00-\u9fa5_-]/g, '_');
         if (!document.getElementById(styleId)) {
             const st = document.createElement('style');
             st.id = styleId;
-            st.textContent = `@font-face { font-family: "${name}"; src: url("${p.url}"); }`;
+            st.textContent = `@font-face { font-family: "${name}"; src: url("${p.url}"); font-display: swap; }`;
             document.head.appendChild(st);
         }
         return `"${name}", serif`;
@@ -5912,6 +6136,8 @@ function applyGlobalFont(fontValue, isCustom = false) {
     if (fontValue) {
         if (isCustom) {
             family = `'${fontValue}', ${GLOBAL_FONT_FALLBACK}`;
+            // 全局字体选的是本地上传字体：按需单独加载这一款，不再等整个字体库
+            try { if (typeof ensureCustomFontLoaded === 'function') ensureCustomFontLoaded(fontValue); } catch (e) { /* 忽略 */ }
         } else {
             face = `@font-face { font-family: 'CustomGlobalFont'; src: url('${fontValue}'); font-display: swap; }`;
             family = `'CustomGlobalFont', ${GLOBAL_FONT_FALLBACK}`;

@@ -705,6 +705,40 @@ const chatSettingsHtml = `
                             </div>
                         </details>
 
+                        <details data-a-hide id="setting-exclusive-hb" class="kkt-group exclusive-settings-section">
+                            <summary>红包样式</summary>
+                            <div class="exclusive-settings-body">
+                                <div class="kkt-group" style="margin-top: 15px;">
+                                    <div class="kkt-item">
+                                        <div class="kkt-item-label">好友红包样式</div>
+                                        <div class="kkt-item-control">
+                                            <select id="setting-hb-style-friend" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
+                                                <option value="classic">经典红金</option>
+                                                <option value="dragon">鎏金龙纹</option>
+                                                <option value="guochao">国潮祥云</option>
+                                                <option value="night">暗夜黑金</option>
+                                                <option value="cute">软萌奶油</option>
+                                                                                            </select>
+                                            <span class="kkt-arrow">›</span>
+                                        </div>
+                                    </div>
+                                    <div class="kkt-item" style="border-bottom: none;">
+                                        <div class="kkt-item-label">用户红包样式</div>
+                                        <div class="kkt-item-control">
+                                            <select id="setting-hb-style-user" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
+                                                <option value="classic">经典红金</option>
+                                                <option value="dragon">鎏金龙纹</option>
+                                                <option value="guochao">国潮祥云</option>
+                                                <option value="night">暗夜黑金</option>
+                                                <option value="cute">软萌奶油</option>
+                                                                                            </select>
+                                            <span class="kkt-arrow">›</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
                         <details data-a-hide id="setting-exclusive-sound" class="kkt-group exclusive-settings-section">
                             <summary>消息提示音设置</summary>
                             <div class="exclusive-settings-body">
@@ -938,6 +972,23 @@ const chatSettingsHtml = `
                                      <button type="button" id="export-preset-btn" class="mono-btn">导出</button>
                                      <button type="button" id="import-preset-btn" class="mono-btn">导入</button>
                                      <button type="button" id="reset-custom-bubble-css-btn" class="mono-btn">重置</button>
+                                 </div>
+                                 <!-- 日夜主题：自动跟随主屏 / 关闭后固定日间或夜间 -->
+                                 <div id="bubble-dn-auto-row" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 4px; margin-top:10px; border-top:0.5px solid rgba(0,0,0,0.06); cursor:pointer;">
+                                     <div class="kkt-item-label">自动切换日夜主题</div>
+                                     <div class="kkt-item-control">
+                                         <span id="bubble-dn-arrow" style="display:inline-block; margin-right:6px; font-size:calc(16px * var(--app-font-scale, 1)); color:#bbb; transition:transform .2s ease; visibility:hidden;">›</span>
+                                         <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                             <input type="checkbox" class="ms-input" id="setting-bubble-dn-auto" checked>
+                                             <span class="lgs-track"><span class="lgs-knob"></span></span>
+                                         </label>
+                                     </div>
+                                 </div>
+                                 <div id="bubble-dn-fixed-panel" data-fixed-mode="day" style="display:none; padding:2px 0 6px;">
+                                     <div style="display:flex; gap:2px; padding:2px; background:rgba(0,0,0,0.05); border-radius:10px;">
+                                         <button type="button" class="bubble-dn-opt" data-mode="day" style="flex:1; height:32px; border:none; border-radius:8px; background:#fff; font:inherit; font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#111; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.1);">日间</button>
+                                         <button type="button" class="bubble-dn-opt" data-mode="night" style="flex:1; height:32px; border:none; border-radius:8px; background:transparent; font:inherit; font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#777; cursor:pointer;">夜间</button>
+                                     </div>
                                  </div>
                             </div>
                             <!-- 气泡库 + 气泡字体：与「自定义气泡样式」同一区块 -->

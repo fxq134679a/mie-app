@@ -599,17 +599,127 @@ function renderTutorialContent() {
     }
 }
 
+// 备份用：字体文件 <-> base64
+function _tutBlobToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => {
+            const s = String(r.result || '');
+            const idx = s.indexOf(',');
+            resolve(idx >= 0 ? s.slice(idx + 1) : s);
+        };
+        r.onerror = () => reject(r.error || new Error('readAsDataURL failed'));
+        r.readAsDataURL(file);
+    });
+}
+function _tutBufToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+}
+
 // 创建完整的备份数据
 async function createFullBackupData() {
+    // 备份必须完整：世界书/表情包按需加载的表先确保读入，不然导出的备份会缺这两块
+    if (typeof window.mieEnsureTablesLoaded === 'function') {
+        try { await window.mieEnsureTablesLoaded(['worldBooks', 'myStickers']); } catch (e) { }
+    }
     const backupData = JSON.parse(JSON.stringify(db));
     backupData._exportVersion = '3.0'; 
     backupData._exportTimestamp = Date.now();
+    // 把上传的字体文件本体也带进备份（dexie.customFonts：原生读盘 / 浏览器读 Blob → base64）
+    try {
+        if (dexieDB && dexieDB.customFonts) {
+            const fonts = await dexieDB.customFonts.toArray();
+            const exportedFonts = [];
+            for (const f of fonts) {
+                if (!f || !f.id) continue;
+                let b64 = null;
+                let size = f.size || (f.file && f.file.size) || 0;
+                try {
+                    if (f.fsPath && window.MieFontStore) {
+                        const buf = await window.MieFontStore.read(f.fsPath);
+                        if (buf) b64 = _tutBufToBase64(buf);
+                    } else if (f.file instanceof Blob) {
+                        b64 = await _tutBlobToBase64(f.file);
+                        size = size || f.file.size || 0;
+                    }
+                } catch (e) {
+                    console.warn('[备份] 字体文件读取失败:', f.id, e);
+                }
+                if (b64) exportedFonts.push({ id: f.id, name: f.name, size: size, timestamp: f.timestamp || Date.now(), data: b64 });
+            }
+            if (exportedFonts.length) {
+                backupData.dexie = Object.assign({}, backupData.dexie || {}, { customFonts: exportedFonts });
+            }
+        }
+    } catch (e) {
+        console.warn('[备份] 读取字体文件失败:', e);
+    }
+    // 头像框：素材（IndexedDB uwu_frame_media）+ 头像框库索引/分类/自动换框配置
+    try {
+        if (window.FrameMediaStore && typeof window.FrameMediaStore.exportAll === 'function') {
+            backupData.avatarFrames = await window.FrameMediaStore.exportAll();
+        }
+    } catch (e) {
+        console.warn('[备份] 读取头像框失败:', e);
+    }
+    // 补充数据：日历/推特/吃了么/通话录音/语音音效/IG 本地相册/页面背景/情侣空间/叽哩叽哩
+    try {
+        if (window.MieBackupExtras && typeof window.MieBackupExtras.exportAll === 'function') {
+            backupData.appExtras = await window.MieBackupExtras.exportAll();
+        }
+    } catch (e) {
+        console.warn('[备份] 读取补充数据失败:', e);
+    }
     return backupData;
+}
+
+// 导入备份时还原字体文件
+async function restoreCustomFontsFromBackup(backupFonts) {
+    if (!Array.isArray(backupFonts) || !dexieDB || !dexieDB.customFonts) return 0;
+    let n = 0;
+    try { await dexieDB.customFonts.clear(); } catch (e) { /* 忽略 */ }
+    for (const row of backupFonts) {
+        if (!row || !row.id) continue;
+        const rec = { id: row.id, name: row.name, size: row.size, timestamp: row.timestamp || Date.now() };
+        if (row.data) {
+            let restored = false;
+            try {
+                const FS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+                if (FS) {
+                    const path = 'mie_font_' + row.id + '.bin';
+                    await FS.writeFile({ path: path, data: row.data, directory: 'Documents', encoding: 'base64' });
+                    rec.fsPath = path;
+                    restored = true;
+                }
+            } catch (e) { console.warn('[备份] 字体写盘失败，回退 Blob:', e); }
+            if (!restored) {
+                try {
+                    const bin = atob(row.data);
+                    const bytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    rec.file = new Blob([bytes]);
+                } catch (e) { console.warn('[备份] 字体 base64 解码失败:', row.id, e); }
+            }
+        } else if (row.fsPath) {
+            rec.fsPath = row.fsPath;
+        }
+        try { await dexieDB.customFonts.put(rec); n++; } catch (e) { console.warn('[备份] 字体记录写入失败:', row.id, e); }
+    }
+    return n;
 }
 
 // 导入备份数据
 async function importBackupData(data) {
     const startTime = Date.now();
+    // 按需加载的表先读入，保证备份里没有这两块时也能正确清空旧数据，且导入后不会被延迟加载覆盖
+    if (typeof window.mieEnsureTablesLoaded === 'function') {
+        try { await window.mieEnsureTablesLoaded(['worldBooks', 'myStickers']); } catch (e) { }
+    }
     try {
         await Promise.all([
             dexieDB.characters.clear(),
@@ -686,6 +796,37 @@ async function importBackupData(data) {
                 db[key] = convertedData[key];
             }
         });
+
+        // 还原备份里带的上传字体文件（dexie.customFonts，兼容顶层 customFonts）
+        try {
+            const backupFonts = (convertedData.dexie && Array.isArray(convertedData.dexie.customFonts))
+                ? convertedData.dexie.customFonts
+                : (Array.isArray(convertedData.customFonts) ? convertedData.customFonts : null);
+            if (backupFonts) await restoreCustomFontsFromBackup(backupFonts);
+        } catch (e) {
+            console.warn('[备份] 字体文件还原失败:', e);
+        }
+
+        // 还原头像框素材 + 头像框库索引/分类/自动换框配置
+        try {
+            if (convertedData.avatarFrames && window.FrameMediaStore && typeof window.FrameMediaStore.restoreAll === 'function') {
+                await window.FrameMediaStore.restoreAll(convertedData.avatarFrames, { replace: true });
+            }
+        } catch (e) {
+            console.warn('[备份] 头像框还原失败:', e);
+        }
+
+        // 还原补充数据（独立 IndexedDB / localStorage）
+        try {
+            if (convertedData.appExtras && window.MieBackupExtras && typeof window.MieBackupExtras.restoreAll === 'function') {
+                await window.MieBackupExtras.restoreAll(convertedData.appExtras, {
+                    replace: true,
+                    mediaPack: convertedData.avatarFrames
+                });
+            }
+        } catch (e) {
+            console.warn('[备份] 补充数据还原失败:', e);
+        }
         
         if (!db.insWidgetSettings) db.insWidgetSettings = { avatar1: 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg', bubble1: 'love u.', avatar2: 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg', bubble2: 'miss u.' };
         if (!db.homeWidgetSettings) db.homeWidgetSettings = JSON.parse(JSON.stringify(defaultWidgetSettings));

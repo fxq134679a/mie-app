@@ -380,7 +380,7 @@ function setupChatSettings() {
         if (char) {
             const themeKey = char.theme || 'white_pink';
             const theme = colorThemes[themeKey];
-            updateBubbleCssPreview(privatePreviewBox, customCssTextarea.value, !e.target.checked, theme);
+            updateBubbleCssPreview(privatePreviewBox, customCssTextarea.value, !e.target.checked, theme, getBubbleDnPreviewDark('private'));
         }
     });
     
@@ -389,7 +389,7 @@ function setupChatSettings() {
         if (char && useCustomCssCheckbox.checked) {
             const themeKey = char.theme || 'white_pink';
             const theme = colorThemes[themeKey];
-            updateBubbleCssPreview(privatePreviewBox, e.target.value, false, theme);
+            updateBubbleCssPreview(privatePreviewBox, e.target.value, false, theme, getBubbleDnPreviewDark('private'));
         }
     });
     
@@ -411,6 +411,16 @@ function setupChatSettings() {
             showToast('样式已重置为默认（气泡库选择已清空）');
         }
     });
+
+    // 自动切换日夜主题：关闭后点该行折叠/展开「固定日间 / 夜间」
+    if (typeof bindBubbleDnControls === 'function') {
+        bindBubbleDnControls('private', () => {
+            const char = db.characters.find(c => c.id === currentChatId);
+            if (!char) return;
+            const theme = colorThemes[char.theme || 'white_pink'];
+            updateBubbleCssPreview(privatePreviewBox, customCssTextarea.value, !useCustomCssCheckbox.checked, theme, getBubbleDnPreviewDark('private'));
+        });
+    }
     
     document.getElementById('setting-char-avatar-upload').addEventListener('change', async (e) => {
         const file = e.target.files[0];
@@ -2261,6 +2271,12 @@ function loadSettingsToSidebar() {
         const phoneStyleSel = document.getElementById('setting-char-phone-style');
         if (phoneStyleSel) phoneStyleSel.value = e.phoneStyle || 'emu';
 
+        // 红包样式（专属：好友=对方角色发来的 / 用户=自己发出的）
+        const hbFriendSel = document.getElementById('setting-hb-style-friend');
+        if (hbFriendSel) hbFriendSel.value = e.hbStyleFriend || 'classic';
+        const hbUserSel = document.getElementById('setting-hb-style-user');
+        if (hbUserSel) hbUserSel.value = e.hbStyleUser || 'classic';
+
         // 气泡进场动画 + 上翻历史时的下方未读
         const arrivalSel = document.getElementById('setting-bubble-arrival-mode');
         if (arrivalSel) arrivalSel.value = e.bubbleArrivalMode || 'classic';
@@ -2577,12 +2593,15 @@ function loadSettingsToSidebar() {
                 `<option value="${p.name.replace(/"/g, '&quot;')}">${p.name}</option>`).join('');
             bubbleFontSel.value = presets.some(p => p.name === e.bubbleFont) ? e.bubbleFont : '';
             if (e.bubbleFont) {
-                const p = presets.find(x => x.name === e.bubbleFont);
-                try { bubbleFontSel.style.fontFamily = (p && p.isCustom && p.fontFamily) ? `"${p.fontFamily}"` : `"${e.bubbleFont}"`; } catch (err) { /* 忽略 */ }
+                // 选中了字体库里的字体：按需加载并预览（本地上传字体不再启动时全量加载）
+                const fam = (typeof getPresetFontFamily === 'function') ? getPresetFontFamily(e.bubbleFont) : '';
+                try { bubbleFontSel.style.fontFamily = fam || ''; } catch (err) { /* 忽略 */ }
             } else { bubbleFontSel.style.fontFamily = ''; }
         }
         const theme = colorThemes[e.theme || 'white_pink'];
-        updateBubbleCssPreview(privatePreviewBox, e.customBubbleCss, !e.useCustomBubbleCss, theme);
+        // 回显「自动切换日夜主题」开关与固定日/夜（默认自动、日间）
+        if (typeof syncBubbleDnUI === 'function') syncBubbleDnUI('private', e.bubbleDayNightAuto !== false, e.bubbleDayNightFixed || 'day', false);
+        updateBubbleCssPreview(privatePreviewBox, e.customBubbleCss, !e.useCustomBubbleCss, theme, (typeof getBubbleDnPreviewDark === 'function' ? getBubbleDnPreviewDark('private') : null));
         populateBubblePresetSelect('bubble-preset-select');
         if (typeof setupABubbleStyleUI === 'function') setupABubbleStyleUI('private');
         if (typeof setupBubbleLibraryUI === 'function') setupBubbleLibraryUI('private');
@@ -2892,6 +2911,18 @@ async function saveSettingsFromSidebar() {
             }
         }
 
+        // 红包样式（专属：好友=对方角色发来的 / 用户=自己发出的）
+        const hbFriendSave = document.getElementById('setting-hb-style-friend');
+        if (hbFriendSave) {
+            e.hbStyleFriend = hbFriendSave.value || 'classic';
+            db.hbStyleFriendGlobal = e.hbStyleFriend;
+        }
+        const hbUserSave = document.getElementById('setting-hb-style-user');
+        if (hbUserSave) {
+            e.hbStyleUser = hbUserSave.value || 'classic';
+            db.hbStyleUserGlobal = e.hbStyleUser;
+        }
+
         // 气泡进场动画 + 上翻历史时的下方未读
         const arrivalSave = document.getElementById('setting-bubble-arrival-mode');
         if (arrivalSave) e.bubbleArrivalMode = arrivalSave.value || 'classic';
@@ -2929,6 +2960,10 @@ async function saveSettingsFromSidebar() {
 
         e.useCustomBubbleCss = document.getElementById('setting-use-custom-css').checked;
         e.customBubbleCss = document.getElementById('setting-custom-bubble-css').value;
+        // 气泡日夜主题：自动切换开关 + 关闭时固定的日/夜
+        const bubbleDnAutoEl = document.getElementById('setting-bubble-dn-auto');
+        e.bubbleDayNightAuto = bubbleDnAutoEl ? bubbleDnAutoEl.checked : true;
+        e.bubbleDayNightFixed = (typeof getBubbleDnFixedMode === 'function') ? getBubbleDnFixedMode('private') : 'day';
         /* 气泡字体：存字体库预设名（美化 APP 字体库），空 = 默认 */
         const bubbleFontSelSave = document.getElementById('setting-bubble-font');
         e.bubbleFont = bubbleFontSelSave ? bubbleFontSelSave.value : (e.bubbleFont || '');

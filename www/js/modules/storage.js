@@ -33,6 +33,9 @@ function stringifySize(obj) {
 }
 
 async function calculateStorageSize() {
+    if (typeof window.mieEnsureTablesLoaded === 'function') {
+        try { await window.mieEnsureTablesLoaded(['worldBooks', 'myStickers']); } catch (e) { }
+    }
     let sizes = {
         chats: 0,
         contacts: 0,
@@ -365,10 +368,13 @@ const IMPORT_HANDLED_KEYS = new Set([
     'themeSettings', 'themePresets', 'fontUrl', 'fontPresets', 'xAvatarSettings',
     // 非数据键
     '_exportVersion', '__chunks__', 'version', 'timestamp', 'modules', 'dexie',
-    'type', 'format', 'appVersion', 'exportedKeys'
+    'avatarFrames', 'appExtras', 'type', 'format', 'appVersion', 'exportedKeys'
 ]);
 
 async function handleExport() {
+    if (typeof window.mieEnsureTablesLoaded === 'function') {
+        try { await window.mieEnsureTablesLoaded(['worldBooks', 'myStickers']); } catch (e) { }
+    }
     const exportBtn = document.getElementById('storage-export-btn');
     const exportText = document.getElementById('storage-export-text');
     exportBtn.disabled = true;
@@ -377,7 +383,7 @@ async function handleExport() {
     try {
         if (!db || !db.characters) await loadData();
 
-        const exportData = {
+        let exportData = {
             version: appVersion,
             timestamp: new Date().toISOString(),
             format: 'full',
@@ -424,6 +430,19 @@ async function handleExport() {
                 }
             }
         }
+
+        // 3) 头像框：素材本体（IndexedDB uwu_frame_media）+ 头像框库索引/分类/自动换框配置
+        try {
+            if (window.FrameMediaStore && typeof window.FrameMediaStore.exportAll === 'function') {
+                exportData.modules.avatarFrames = await window.FrameMediaStore.exportAll();
+            }
+        } catch (e) { console.warn('[备份] 导出头像框失败:', e); }
+        // 4) 补充数据：日历、推特、吃了么、通话录音、语音音效、IG 本地相册、页面背景、情侣空间、叽哩叽哩
+        try {
+            if (window.MieBackupExtras && typeof window.MieBackupExtras.exportAll === 'function') {
+                exportData.modules.appExtras = await window.MieBackupExtras.exportAll();
+            }
+        } catch (e) { console.warn('[备份] 导出补充数据失败:', e); }
 
         // 大备份内存优化：组装对象和巨型 JSON 字符串用完立刻释放，
         // 否则 WKWebView 里峰值内存翻倍，数据一多页面直接被杀（表现为强制刷新）
@@ -574,6 +593,23 @@ function detectImportItems(mods) {
         .filter(c => Array.isArray(c.gallery) && c.gallery.length > 0).length;
     const dexie = mods.dexie || {};
     const dCount = names => names.reduce((n, t) => n + (Array.isArray(dexie[t]) ? dexie[t].length : 0), 0);
+    const af = mods.avatarFrames || {};
+    const afMediaCount = Array.isArray(af.media) ? af.media.length : 0;
+    let afLibCount = 0;
+    try { const arr = JSON.parse(af.lib || '[]'); afLibCount = Array.isArray(arr) ? arr.length : 0; } catch (e) { }
+    const avatarFrameCount = Math.max(afMediaCount, afLibCount);
+    const ex = mods.appExtras || {};
+    const exCount = (key) => (window.MieBackupExtras && typeof window.MieBackupExtras.countSection === 'function')
+        ? window.MieBackupExtras.countSection(key, ex[key]) : 0;
+    const calCount = exCount('calendar');
+    const xDbCount = exCount('xApp');
+    const eatenCount = exCount('haveYouEaten');
+    const callAudioCount = exCount('callAudio');
+    const voiceCount = exCount('voice');
+    const igLocalCount = exCount('instagram');
+    const bgCount = exCount('pageBackgrounds');
+    const coupleCount = exCount('coupleWidget');
+    const jiliCount = exCount('jili');
     // 备份里未被专门逻辑处理的 db 键（新模块数据、钱包/信箱/社区等）走通用导入
     const genericKeyCount = Object.keys(mods).filter(k => !IMPORT_HANDLED_KEYS.has(k) && k !== 'dexie').length;
     return [
@@ -584,17 +620,28 @@ function detectImportItems(mods) {
         { key: 'wallpapers', icon: '🎨', name: '壁纸与外观', count: len('myStickers') + len('themePresets') + len('bubbleCssPresets'), unit: '项', detected: len('myStickers') > 0 || len('themePresets') > 0 || len('bubbleCssPresets') > 0 || has('wallpaper') },
         { key: 'fonts', icon: '🔤', name: '字体', count: len('fontPresets') || (has('fontUrl') ? 1 : 0), unit: '项', detected: len('fontPresets') > 0 || has('fontUrl') },
         { key: 'fontfiles', icon: '🔠', name: '字体文件', count: dCount(['customFonts']), unit: '个', detected: dCount(['customFonts']) > 0 },
+        { key: 'avatarFrames', icon: '🖼️', name: '头像框与媒体素材', count: avatarFrameCount, unit: '个', detected: avatarFrameCount > 0 },
         { key: 'settings', icon: '⚙️', name: '设置与其他数据', count: IMPORT_SETTINGS_KEYS.filter(has).length + genericKeyCount, unit: '项', detected: IMPORT_SETTINGS_KEYS.some(has) || genericKeyCount > 0 },
         { key: 'genimages', icon: '🖼️', name: '生图缓存与照片', count: dCount(['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps']), unit: '条', detected: dCount(['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps']) > 0 },
         { key: 'reader', icon: '📚', name: '阅读器数据', count: dCount(['reader_books', 'reader_chapters', 'reader_comments', 'cove_chapter_cache', 'cove_analysis_cache']), unit: '条', detected: dCount(['reader_books', 'reader_chapters', 'reader_comments', 'cove_chapter_cache', 'cove_analysis_cache']) > 0 },
         { key: 'keepsakes', icon: '🫧', name: '收藏库', count: dCount(['keepsakes']), unit: '段', detected: dCount(['keepsakes']) > 0 },
-        { key: 'xApp', icon: '🐦', name: '推特APP', count: has('xAvatarSettings') ? 1 : 0, unit: '项', detected: has('xAvatarSettings') },
-        { key: 'instagram', icon: '📸', name: 'Instagram', count: IMPORT_IG_KEYS.filter(has).length, unit: '项', detected: IMPORT_IG_KEYS.some(has) }
+        { key: 'xApp', icon: '🐦', name: '推特APP', count: (has('xAvatarSettings') ? 1 : 0) + xDbCount, unit: '项', detected: has('xAvatarSettings') || xDbCount > 0 },
+        { key: 'instagram', icon: '📸', name: 'Instagram', count: IMPORT_IG_KEYS.filter(has).length + igLocalCount, unit: '项', detected: IMPORT_IG_KEYS.some(has) || igLocalCount > 0 },
+        { key: 'calendar', icon: '📅', name: '日历APP', count: calCount, unit: '项', detected: calCount > 0 },
+        { key: 'haveYouEaten', icon: '🍽️', name: '吃了么', count: eatenCount, unit: '条', detected: eatenCount > 0 },
+        { key: 'callAudio', icon: '📞', name: '通话语音录音', count: callAudioCount, unit: '条', detected: callAudioCount > 0 },
+        { key: 'voice', icon: '🔊', name: '语音接口与音效', count: voiceCount, unit: '项', detected: voiceCount > 0 },
+        { key: 'pageBackgrounds', icon: '🌄', name: '页面背景与美化设置', count: bgCount, unit: '项', detected: bgCount > 0 },
+        { key: 'coupleWidget', icon: '💞', name: '情侣空间', count: coupleCount, unit: '项', detected: coupleCount > 0 },
+        { key: 'jili', icon: '📺', name: '叽哩叽哩', count: jiliCount, unit: '项', detected: jiliCount > 0 }
     ];
 }
 
 // 按勾选执行合并（模块隔离：单个失败不影响其他，最后统一汇报 + 落盘校验）
 async function executeImportMerge(mods, sel) {
+    if (typeof window.mieEnsureTablesLoaded === 'function') {
+        try { await window.mieEnsureTablesLoaded(['worldBooks', 'myStickers']); } catch (e) { }
+    }
     const importReport = { ok: [], fail: [] };
     const runModule = (name, fn) => {
         try {
@@ -882,6 +929,44 @@ async function executeImportMerge(mods, sel) {
         }
     }
 
+    // 10.5 头像框：素材 + 头像框库索引/分类/自动换框配置（与本机按 id 合并，不删本机已有框）
+    if (sel.avatarFrames && mods.avatarFrames) {
+        try {
+            const frameN = window.FrameMediaStore && typeof window.FrameMediaStore.restoreAll === 'function'
+                ? await window.FrameMediaStore.restoreAll(mods.avatarFrames, { replace: false }) : 0;
+            if (frameN > 0) importReport.ok.push('头像框(' + frameN + '个)');
+        } catch (err) {
+            importReport.fail.push('头像框：' + (err && err.message ? err.message.slice(0, 40) : '未知错误'));
+        }
+    }
+
+    // 10.6 补充数据：日历/推特独立库/吃了么/通话录音/语音音效/IG 本地相册/页面背景/情侣空间/叽哩叽哩
+    {
+        const ex = mods.appExtras || {};
+        const restoreExtra = async (selKey, exKey, label) => {
+            if (!sel[selKey] || !ex[exKey]) return;
+            if (!window.MieBackupExtras || typeof window.MieBackupExtras.restoreSection !== 'function') return;
+            try {
+                const n = await window.MieBackupExtras.restoreSection(exKey, ex[exKey], {
+                    replace: false,
+                    mediaPack: mods.avatarFrames
+                });
+                if (n > 0) importReport.ok.push(label + '(' + n + '项)');
+            } catch (err) {
+                importReport.fail.push(label + '：' + (err && err.message ? err.message.slice(0, 40) : '未知错误'));
+            }
+        };
+        await restoreExtra('calendar', 'calendar', '日历');
+        await restoreExtra('xApp', 'xApp', '推特独立数据');
+        await restoreExtra('haveYouEaten', 'haveYouEaten', '吃了么');
+        await restoreExtra('callAudio', 'callAudio', '通话录音');
+        await restoreExtra('voice', 'voice', '语音与音效');
+        await restoreExtra('instagram', 'instagram', 'Instagram本地相册');
+        await restoreExtra('pageBackgrounds', 'pageBackgrounds', '页面背景');
+        await restoreExtra('coupleWidget', 'coupleWidget', '情侣空间');
+        await restoreExtra('jili', 'jili', '叽哩叽哩');
+    }
+
     // 落盘 + 校验（无论哪个模块失败都保证执行）
     // 外来备份（转换格式）的动态提示：还原到动态页并从聊天记录清理
     try { if (typeof migrateForeignMomentPrompts === 'function') migrateForeignMomentPrompts(); } catch (e) { console.error('[备份] 动态提示迁移失败:', e); }
@@ -1034,6 +1119,9 @@ async function downloadSoloBackup(jsonString, fileName) {
 }
 
 async function handleWorldBookExport() {
+    if (typeof window.mieEnsureTablesLoaded === 'function') {
+        try { await window.mieEnsureTablesLoaded(['worldBooks']); } catch (e) { }
+    }
     const btn = document.getElementById('wb-solo-export-btn');
     btn.disabled = true;
     try {
@@ -1041,7 +1129,8 @@ async function handleWorldBookExport() {
             type: 'worldbook-backup',
             version: appVersion,
             timestamp: new Date().toISOString(),
-            worldBooks: db.worldBooks || []
+            worldBooks: db.worldBooks || [],
+            wbCategories: db.wbCategories || []
         };
         await downloadSoloBackup(JSON.stringify(payload), `WorldBook_Backup_${new Date().toISOString().slice(0,10)}.ee`);
         showToast(`世界书导出成功（${(db.worldBooks || []).length} 个条目/文件夹）`);
@@ -1054,6 +1143,9 @@ async function handleWorldBookExport() {
 }
 
 async function handleWorldBookImport(event) {
+    if (typeof window.mieEnsureTablesLoaded === 'function') {
+        try { await window.mieEnsureTablesLoaded(['worldBooks']); } catch (e) { }
+    }
     const input = event.target;
     if (!input.files || input.files.length === 0) return;
     const btn = document.getElementById('wb-solo-import-btn');
@@ -1067,6 +1159,34 @@ async function handleWorldBookImport(event) {
             : (data.modules && Array.isArray(data.modules.worldBooks)) ? data.modules.worldBooks
             : null;
         if (!list) throw new Error('文件里没有世界书数据');
+
+        // “全部覆盖”开关：清空世界书 App 里现有的全部世界书和条目，替换成备份里的内容
+        const overwriteToggle = document.getElementById('wb-solo-overwrite-toggle');
+        const overwriteAll = !!(overwriteToggle && overwriteToggle.checked);
+        if (overwriteAll) {
+            const okOverwrite = (typeof window.confirm === 'function')
+                ? window.confirm('确定要全部覆盖世界书吗？\n\n现在世界书 App 里的所有世界书、文件夹和条目都会被清空，然后替换成你上传的备份内容。')
+                : true;
+            if (!okOverwrite) {
+                btn.disabled = false;
+                input.value = '';
+                return;
+            }
+            const cleanList = list.filter(wb => wb && wb.id);
+            db.worldBooks = JSON.parse(JSON.stringify(cleanList));
+            // 新备份带分类就一起整包替换；老备份没有分类时保留本机分类，避免把分类弄没
+            const importedCats = Array.isArray(data.wbCategories) ? data.wbCategories
+                : (data.modules && Array.isArray(data.modules.wbCategories)) ? data.modules.wbCategories
+                : null;
+            if (importedCats) db.wbCategories = JSON.parse(JSON.stringify(importedCats));
+            if (typeof migrateWorldBookCategories === 'function') {
+                try { await migrateWorldBookCategories(); } catch (e) { console.error('[世界书导入] 结构归一化失败:', e); }
+            }
+            await saveData();
+            showToast(`世界书已全部覆盖：共 ${db.worldBooks.length} 个世界书/条目`);
+            setTimeout(() => { window.location.reload(); }, 1600);
+            return;
+        }
 
         if (!Array.isArray(db.worldBooks)) db.worldBooks = [];
         let added = 0, skipped = 0, renamed = 0, overwritten = 0;

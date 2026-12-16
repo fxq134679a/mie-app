@@ -6,10 +6,12 @@ const CHAT_ARCHIVE_META_KEYS = new Set([
 ]);
 
 function cloneArchiveValue(value) {
+    // db 现在套了 Proxy 做增量保存脏标记，Proxy 本身不能被 structuredClone 克隆，先解包成原始数据
+    const raw = (typeof window.mieToRaw === 'function') ? window.mieToRaw(value) : value;
     if (typeof structuredClone === 'function') {
-        return structuredClone(value);
+        try { return structuredClone(raw); } catch (e) { }
     }
-    return JSON.parse(JSON.stringify(value));
+    return JSON.parse(JSON.stringify(raw));
 }
 
 function createArchiveId() {
@@ -95,9 +97,18 @@ function syncChatActiveArchive(chat, touch = false) {
 }
 
 function syncAllActiveArchives() {
-    [...(db.characters || []), ...(db.groups || [])].forEach(chat => {
-        const touch = chat.id === currentChatId;
-        syncChatActiveArchive(chat, touch);
+    // 只同步真正改动过的聊天：以前每次保存都把所有人的完整聊天深拷贝一遍，既卡又把所有记录都标成"脏"
+    const lists = [['characters', db.characters], ['groups', db.groups]];
+    lists.forEach(([tableKey, list]) => {
+        [...(list || [])].forEach(chat => {
+            if (!chat) return;
+            const needsInit = !Array.isArray(chat.archives) || chat.archives.length === 0
+                || !chat.archives.some(item => item.id === chat.activeArchiveId);
+            if (!needsInit && typeof window.mieIsRecordDirty === 'function'
+                && !window.mieIsRecordDirty(tableKey, chat.id)) return;
+            const touch = chat.id === currentChatId;
+            syncChatActiveArchive(chat, touch);
+        });
     });
 }
 

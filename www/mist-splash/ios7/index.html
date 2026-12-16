@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#f7f7f7">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>iOS 7 Lock Screen</title>
+  <link rel="stylesheet" href="ios7.css?v=1">
+  <script src="../photo_data.js?v=1" defer></script>
+  <script src="../../libs/lz-string.js?v=1" defer></script>
+  <script src="ios7.js?v=1" defer></script>
+</head>
+<body>
+
+<!-- ============================================================
+     iOS 7 by atne
+     Lock Screen · Control Center · Notification Center
+     ============================================================ -->
+
+<div class="ios-device">
+
+  <div class="ios-camera"></div>
+  <div class="ios-earpiece"></div>
+
+  <div class="ios-screen">
+
+    <!-- 01. Interaction States -->
+
+    <input class="nc-state" type="checkbox" id="nc-open">
+    <input class="nc-state" type="radio" name="nc-tab" id="nc-today" checked>
+    <input class="nc-state" type="radio" name="nc-tab" id="nc-all">
+    <input class="nc-state" type="radio" name="nc-tab" id="nc-missed">
+
+    <input class="cc-state" type="checkbox" id="cc-open">
+    <input class="cc-state" type="checkbox" id="cc-wall">
+    <input class="cc-state" type="checkbox" id="cc-dark">
+
+    <input class="cc-state" type="radio" name="cc-brightness" id="cc-b1">
+    <input class="cc-state" type="radio" name="cc-brightness" id="cc-b2">
+    <input class="cc-state" type="radio" name="cc-brightness" id="cc-b3">
+    <input class="cc-state" type="radio" name="cc-brightness" id="cc-b4" checked>
+
+<!-- Camera States -->
+
+<input class="cam-state" type="checkbox" id="cam-open">
+<input class="cam-state" type="checkbox" id="cam-front">
+
+<input class="cam-state" type="radio" name="cam-mode" id="cam-photo" checked>
+<input class="cam-state" type="radio" name="cam-mode" id="cam-square">
+
+<input class="cam-state" type="radio" name="cam-capture" id="cam-shot-back">
+<input class="cam-state" type="radio" name="cam-capture" id="cam-shot-front">
+
+
+    <!-- ======================================================
+         02. LOCK SCREEN
+         ====================================================== -->
+
+    <div class="ios-wallpaper"></div>
+
+    <!-- Status Bar -->
+
+    <div class="ios-status">
+
+      <div class="ios-status-left">
+        <div class="ios-signal">
+          <i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <span>docomo</span>
+        <span class="ios-wifi"></span>
+      </div>
+
+      <div class="ios-status-right">
+        <span>{{battery}}%</span>
+        <div class="ios-battery">
+          <div class="ios-battery-fill"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Notification Center Trigger -->
+
+    <label class="ios-top-grabber nc-trigger"
+           for="nc-open"
+           aria-label="Open Notification Center">
+    </label>
+
+    <!-- Clock & Date -->
+
+    <div class="ios-clock" lang="en">
+      <div class="ios-time">{{hh}}:{{mm}}</div>
+      <div class="ios-date"><span class="ios-date-word">{{weekdayEn}}</span>, <span class="ios-date-word">{{monthEn}}</span> {{day}}</div>
+    </div>
+
+    <!-- Unlock -->
+
+    <button class="ios-unlock" data-action="chat" lang="en">
+      <span class="ios-unlock-arrow"></span>
+      <span class="ios-unlock-text">slide to unlock</span>
+    </button>
+
+    <!-- Camera -->
+
+    <label class="ios-lock-camera"
+       for="cam-open"
+       aria-label="Open Camera">
+  <div class="ios-camera-icon"></div>
+</label>
+
+    <!-- Control Center Trigger -->
+
+    <label class="ios-bottom-grabber cc-trigger"
+           for="cc-open"
+           aria-label="Open Control Center">
+    </label>
+
+
+    <!-- ======================================================
+         03. CONTROL CENTER
+         ====================================================== -->
+
+    <label class="cc-dismiss" for="cc-open"></label>
+
+    <div class="cc-panel">
+
+      <!-- Close Handle -->
+
+      <label class="cc-handle"
+             for="cc-open"
+             aria-label="Close Control Center">
+        <span></span>
+      </label>
+
+      <!-- System Toggles -->
+
+      <div class="cc-toggles">
+
+        <span class="cc-toggle cc-static">
+          <span class="cc-icon cc-plane"></span>
+        </span>
+
+        <span class="cc-toggle cc-static cc-on">
+          <span class="cc-icon cc-wifi"></span>
+        </span>
+
+        <label class="cc-toggle" for="cc-wall" title="Wallpaper">
+          <span class="cc-icon cc-bluetooth"></span>
+        </label>
+
+        <label class="cc-toggle" for="cc-dark" title="Appearance">
+  <span class="cc-icon cc-moon"></span>
+</label>
+
+        <span class="cc-toggle cc-static">
+          <span class="cc-icon cc-lock"></span>
+        </span>
+
+      </div>
+
+      <!-- Brightness -->
+
+      <div class="cc-brightness">
+
+        <span class="cc-icon cc-sun cc-sun-small"></span>
+
+        <div class="cc-brightness-slider">
+
+          <div class="cc-brightness-track">
+            <div class="cc-brightness-fill"></div>
+          </div>
+
+          <div class="cc-brightness-options">
+            <label for="cc-b1" title="40%"></label>
+            <label for="cc-b2" title="65%"></label>
+            <label for="cc-b3" title="85%"></label>
+            <label for="cc-b4" title="100%"></label>
+          </div>
+
+        </div>
+
+        <span class="cc-icon cc-sun"></span>
+
+      </div>
+
+      <!-- Voice Player -->
+
+      <div class="cc-player">
+
+        <div class="cc-player-line">{{line}}</div>
+
+        <div class="cc-player-artist">
+          {{charName}} — Voice Message
+        </div>
+
+        <div class="cc-player-controls">
+
+          <span class="cc-track-button" aria-hidden="true">
+            <span class="cc-icon cc-previous"></span>
+          </span>
+
+          <button class="cc-play"
+                  data-action="talk"
+                  aria-label="Play next voice message">
+            <span class="cc-icon cc-play-icon"></span>
+          </button>
+
+          <span class="cc-track-button" aria-hidden="true">
+            <span class="cc-icon cc-next"></span>
+          </span>
+
+        </div>
+
+        <div class="cc-volume" aria-hidden="true">
+
+          <span class="cc-icon cc-volume-low"></span>
+
+          <div class="cc-volume-track">
+            <div class="cc-volume-fill"></div>
+          </div>
+
+          <span class="cc-icon cc-volume-high"></span>
+
+        </div>
+
+      </div>
+
+      <!-- AirDrop -->
+
+      <button class="cc-airdrop" data-action="chat">
+        <span class="cc-icon cc-airdrop-icon"></span>
+        <span>AirDrop: {{charName}}</span>
+      </button>
+
+      <!-- Quick Apps -->
+
+      <div class="cc-shortcuts">
+
+        <button class="cc-app" data-app="1">
+          <span class="cc-app-icon">
+            <span class="cc-icon cc-message"></span>
+          </span>
+          <span class="cc-app-name">{{app1}}</span>
+        </button>
+
+        <button class="cc-app" data-app="2">
+          <span class="cc-app-icon">
+            <span class="cc-icon cc-timer"></span>
+          </span>
+          <span class="cc-app-name">{{app2}}</span>
+        </button>
+
+        <button class="cc-app" data-app="3">
+          <span class="cc-app-icon">
+            <span class="cc-icon cc-book"></span>
+          </span>
+          <span class="cc-app-name">{{app3}}</span>
+        </button>
+
+        <button class="cc-app" data-app="4">
+          <span class="cc-app-icon">
+            <span class="cc-icon cc-camera"></span>
+          </span>
+          <span class="cc-app-name">{{app4}}</span>
+        </button>
+
+      </div>
+
+    </div>
+
+
+    <!-- ======================================================
+         04. NOTIFICATION CENTER
+         ====================================================== -->
+
+    <div class="nc-panel">
+
+      <!-- Status Bar -->
+
+      <div class="ios-status nc-status">
+
+        <div class="ios-status-left">
+          <div class="ios-signal">
+            <i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <span>docomo</span>
+          <span class="ios-wifi"></span>
+        </div>
+
+        <div class="nc-status-time">{{hh}}:{{mm}}</div>
+
+        <div class="ios-status-right">
+          <span>{{battery}}%</span>
+          <div class="ios-battery">
+            <div class="ios-battery-fill"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Segmented Control -->
+
+      <div class="nc-tabs">
+        <label for="nc-today">Today</label>
+        <label for="nc-all">All</label>
+        <label for="nc-missed">Missed</label>
+      </div>
+
+      <div class="nc-content">
+
+        <!-- ==================== TODAY ==================== -->
+
+        <div class="nc-page nc-today">
+
+          <!-- Date & Weather -->
+
+          <div class="nc-summary">
+
+            <div class="nc-date"><span class="nc-date-word">{{weekdayEn}}</span>, <span class="nc-date-word">{{monthEn}}</span> {{day}}</div>
+
+            <div class="nc-weather-greeting">
+              {{greet}}
+            </div>
+
+            <div class="nc-weather-widget">
+
+              <span class="nc-weather-symbol"></span>
+
+              <div class="nc-temperature">
+                {{temp}}
+              </div>
+
+              <div class="nc-weather-detail">
+                <span>{{weather}}</span>
+                <small>Currently</small>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- Calendar Header -->
+
+          <div class="nc-section-header">
+
+            <div class="nc-app-icon nc-calendar-icon">
+              <span>{{weekdayEn}}</span>
+              <strong>{{day}}</strong>
+            </div>
+
+            <span>Calendar</span>
+
+          </div>
+
+          <!-- Calendar Content -->
+
+          <div class="nc-calendar">
+
+            <div class="nc-calendar-event">
+
+              <span class="nc-calendar-time">all-day</span>
+
+              <div class="nc-event">
+                <div class="nc-event-title">
+                  {{days}} days together
+                </div>
+                <div class="nc-event-subtitle">
+                  {{charName}}
+                </div>
+              </div>
+
+            </div>
+
+            <div class="nc-calendar-grid">
+
+              <div class="nc-hour">
+                <span>8 PM</span><i></i>
+              </div>
+
+              <div class="nc-hour">
+                <span>9 PM</span><i></i>
+              </div>
+
+              <div class="nc-hour">
+                <span>10 PM</span><i></i>
+              </div>
+
+              <div class="nc-hour">
+                <span>11 PM</span><i></i>
+              </div>
+
+              <div class="nc-hour">
+                <span>12 AM</span><i></i>
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- ===================== ALL ===================== -->
+
+        <div class="nc-page nc-all">
+
+          <!-- Messages -->
+
+          <div class="nc-section-header">
+            <div class="nc-app-icon nc-messages-icon"></div>
+            <span>Messages</span>
+            <span class="nc-section-cross">×</span>
+          </div>
+
+          <div class="nc-message" data-action="chat">
+
+            <div class="nc-message-meta">
+              <strong>{{charName}}</strong>
+              <span>iMessage</span>
+            </div>
+
+            <div class="nc-message-text">
+              {{line}}
+            </div>
+
+          </div>
+
+          <!-- Mail -->
+
+          <div class="nc-section-header">
+            <div class="nc-app-icon nc-mail-icon"></div>
+            <span>Mail</span>
+            <span class="nc-section-cross">×</span>
+          </div>
+
+          <div class="nc-mail-preview">
+
+            <div class="nc-mail-sender">{{charName}}</div>
+
+            <div class="nc-mail-subject">{{title}}</div>
+
+            <div class="nc-mail-body">{{subtitle}}</div>
+
+          </div>
+
+          <!-- Phone -->
+
+          <div class="nc-section-header">
+            <div class="nc-app-icon nc-phone-icon"></div>
+            <span>Phone</span>
+            <span class="nc-section-cross">×</span>
+          </div>
+
+          <div class="nc-empty-row">
+            No Recent Calls
+          </div>
+
+        </div>
+
+        <!-- ==================== MISSED =================== -->
+
+        <div class="nc-page nc-missed">
+
+          <div class="nc-empty">
+            No Missed Notifications
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Close Handle -->
+
+      <label class="nc-close"
+             for="nc-open"
+             aria-label="Close Notification Center">
+        <span></span>
+      </label>
+
+    </div>
+
+<!-- ======================================================
+     05. CAMERA
+     ====================================================== -->
+
+<div class="cam-panel">
+
+  <!-- Top Controls -->
+
+  <div class="cam-toolbar">
+
+    <div class="cam-flash-option">
+      <span class="cam-icon cam-icon-flash"></span>
+      <span>Auto</span>
+    </div>
+
+    <div class="cam-hdr">
+      HDR Off
+    </div>
+
+    <label class="cam-switch"
+           for="cam-front"
+           aria-label="Switch Camera">
+      <span class="cam-icon cam-icon-switch"></span>
+    </label>
+
+  </div>
+
+
+  <!-- Viewfinder -->
+
+  <div class="cam-viewfinder">
+
+    <div class="cam-frame">
+
+      <div class="cam-image cam-image-back"></div>
+      <div class="cam-image cam-image-front"></div>
+
+    </div>
+
+  </div>
+
+
+  <!-- Camera Modes -->
+
+  <div class="cam-modes">
+
+    <span class="cam-mode cam-mode-static">
+      VIDEO
+    </span>
+
+    <label class="cam-mode" for="cam-photo">
+      PHOTO
+    </label>
+
+    <label class="cam-mode" for="cam-square">
+      SQUARE
+    </label>
+
+  </div>
+
+
+  <!-- Bottom Controls -->
+
+  <div class="cam-bottom">
+
+    <!-- Photo Thumbnail -->
+
+    <div class="cam-thumbnail">
+      <div class="cam-thumb-back"></div>
+      <div class="cam-thumb-front"></div>
+    </div>
+
+
+    <!-- Shutter -->
+
+    <div class="cam-shutter-wrap">
+
+      <label class="cam-shutter cam-shutter-back"
+             for="cam-shot-back"
+             aria-label="Take Photo">
+        <span></span>
+      </label>
+
+      <label class="cam-shutter cam-shutter-front"
+             for="cam-shot-front"
+             aria-label="Take Photo">
+        <span></span>
+      </label>
+
+    </div>
+
+
+    <!-- Filters -->
+
+    <div class="cam-filters">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+
+  </div>
+
+
+  <!-- Shutter Flash -->
+
+  <div class="cam-flash-effect"></div>
+
+</div>
+
+  </div>
+
+<label class="ios-home"
+       for="cam-open"
+       aria-label="Return to Lock Screen">
+</label>
+
+</div>
+
+</body>
+</html>

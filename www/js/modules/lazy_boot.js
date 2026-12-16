@@ -33,7 +33,12 @@
     function loadPp() {
         if (ppLoaded) return Promise.resolve(true);
         if (ppLoading) return ppLoading;
-        ppLoading = inject('js/modules/pp.js?v=20261208lz1').then(ok => {
+        ppLoading = (async function () {
+            // X 的配套脚本（x_bridge 等）也改为按需加载：加载 pp.js 前先确保它们就绪
+            if (window.MieLazyApps && typeof window.MieLazyApps.ensureGroup === 'function') {
+                try { await window.MieLazyApps.ensureGroup('xmods'); } catch (e) { }
+            }
+            const ok = await inject('js/modules/pp.js?v=20261208lz1');
             ppLoading = null;
             if (ok) {
                 ppLoaded = true;
@@ -50,7 +55,7 @@
                 }
             }
             return ok;
-        });
+        })();
         return ppLoading;
     }
 
@@ -74,7 +79,23 @@
         }, 250);
     }
 
-    window.MieLazy = {
+    /* docx 解析库：原来用 defer 从外网 CDN 加载，网络慢会卡住整个启动；改为真正要用时再加载 */
+let mammothPromise = null;
+window.ensureMammothLoaded = function () {
+    if (typeof mammoth !== 'undefined') return Promise.resolve(true);
+    if (mammothPromise) return mammothPromise;
+    mammothPromise = new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'https://unpkg.com/mammoth@1.4.21/mammoth.browser.min.js';
+        s.async = true;
+        s.onload = () => resolve(typeof mammoth !== 'undefined');
+        s.onerror = () => { window.__mammothFail = true; mammothPromise = null; resolve(false); };
+        (document.body || document.head).appendChild(s);
+    });
+    return mammothPromise;
+};
+
+window.MieLazy = {
         load: loadPp,
         isReady: () => ppLoaded,
         /** switchScreen 守卫用：pp 未就绪时记录待打开请求并触发加载 */

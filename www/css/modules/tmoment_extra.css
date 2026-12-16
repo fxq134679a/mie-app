@@ -1294,3 +1294,8 @@
 #tm-settings-fs .tm-ap-font { color: #4b4b4d; }
 #tm-settings-fs .tm-ap-title { color: #17171a; }
 #tm-settings-fs .tm-ap-hint { color: #8e8e93; }
+
+/* 此时此刻原版皮肤兼容：套用原版格式自定义 CSS（.tc-header / .tc-meta-* 那套）时切到原版头部结构，平时仍用新版 tc-head */
+#tmoment-screen .tm-legacy-head { display: none; }
+#tmoment-screen.tm-legacy-head .tm-para-char > .tc-head { display: none !important; }
+#tmoment-screen.tm-legacy-head .tm-para-char > .tm-legacy-head { display: block; }

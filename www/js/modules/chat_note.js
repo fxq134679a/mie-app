@@ -82,7 +82,14 @@
         if (!value || value === 'default') return '';
         if (FONT_STACKS[value]) return FONT_STACKS[value];
         const preset = customFontPresets().find(function (p) { return p.id === value || p.name === value; });
-        return preset ? '"' + preset.fontFamily + '"' : '';
+        if (preset) {
+            // 纸条选中的是本地上传字体时，按需加载这一款（不再启动时全量加载）
+            if (typeof ensureCustomFontLoaded === 'function') {
+                try { ensureCustomFontLoaded(preset); } catch (e) { /* 忽略 */ }
+            }
+            return '"' + preset.fontFamily + '"';
+        }
+        return '';
     }
 
     function getMyFont() {

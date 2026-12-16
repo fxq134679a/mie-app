@@ -138,6 +138,10 @@ function stardustExtractFromItem(item, allowDust = true) {
 // AI 交互逻辑
 async function getAiReply(chatId, chatType, isBackground = false) {
     if (isGenerating && !isBackground) return; 
+    // 世界书和表情包改为按需加载：生成回复前确保已读入（后台自动回复也会走这里）
+    if (typeof window.mieEnsureTablesLoaded === 'function') {
+        try { await window.mieEnsureTablesLoaded(['worldBooks', 'myStickers']); } catch (e) { }
+    } 
     
     const chat = (chatType === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
@@ -454,9 +458,15 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             systemPrompt += `\n\n[system: 当前真实时间是 ${nowTimeStr}。注意：距离上一条消息已经过去 ${triggerTimesenseGap}，这段时间${who}一直没有说话——现在是你主动来找${(chatType === 'private') ? 'TA' : '大家'}聊天。这段时间${who}没回消息的原因你并不知道，不要替${who}编造，也不要把之前提到的活动说成持续了这么久。请根据你的人设自然处理这段间隔：如果之前的话题还没聊完，可以按你的性格追问或调侃${who}为什么这么久没回；如果话题已经自然结束，就正常开启你现在想聊的话题。不要生硬地复述时间，也不要跳出人设。]`;
         }
 
-        // 检查系统提示词中是否包含聊天记录占位符
+        // 系统提示词中是否包含聊天记录占位符（红包待领取提示需要在最终请求前注入，见下）
         const hasHistoryPlaceholder = systemPrompt.includes('【动态插入: 聊天记录】');
         
+        // 待领取红包：告知角色（提示词里不出现金额；领取后由隐藏指令带出金额）
+        if (chatType === 'private' && window.Hongbao && typeof window.Hongbao.buildPendingPrompt === 'function') {
+            const hbPending = window.Hongbao.buildPendingPrompt(chat);
+            if (hbPending) systemPrompt += hbPending;
+        }
+
         if (!hasHistoryPlaceholder) {
             // 如果没有占位符（如默认的 UwU 版本），则将提示语加在末尾
             systemPrompt += "\n\n以下为当前聊天记录：\n";
@@ -1890,7 +1900,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
 
             // --- AI 红包：[hb:金额:留言]（私聊）→ 转成 B 的红包消息对象（A/B/C 统一渲染与钱包结算） ---
             const hbMatch = targetChatType === 'private'
-                ? item.content.match(/\[hb[:：]\s*(\d+(?:\.\d{1,2})?)[:：]\s*([^\[\]]{0,40}?)\]/)
+                ? item.content.match(/\[(?:hb|红包)[:：]\s*(\d+(?:\.\d{1,2})?)\s*元?\s*[:：]\s*([^\[\]]{0,40}?)\]/i)
                 : null;
             if (hbMatch) {
                 const hbAmount = Math.min(parseFloat(hbMatch[1]) || 0, 200);
@@ -1901,6 +1911,8 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                         id: `msg_${Date.now()}_${Math.random()}`,
                         role: 'assistant',
                         type: 'red-packet',
+                        hbPrivate: true,
+                        hbDirection: 'received',
                         content: `[${chat.remarkName || chat.name || 'TA'}发出了一个拼手气红包：${hbAmount}元；个数：1个；留言：${hbNote}]`,
                         totalAmount: hbAmount,
                         count: 1,

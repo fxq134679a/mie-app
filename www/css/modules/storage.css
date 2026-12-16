@@ -332,6 +332,60 @@
   gap: 10px;
   flex-shrink: 0;
 }
+/* 世界书：导入时“全部覆盖”开关 */
+.storage-overwrite-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.storage-overwrite-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.storage-overwrite-track {
+  position: relative;
+  width: 36px;
+  height: 21px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #e3e3e8;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: background 0.2s ease;
+}
+.storage-overwrite-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  transition: transform 0.2s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.storage-overwrite-switch input:checked + .storage-overwrite-track {
+  background: #ff3b30;
+}
+.storage-overwrite-switch input:checked + .storage-overwrite-track .storage-overwrite-thumb {
+  transform: translateX(15px);
+}
+.storage-overwrite-label {
+  font-size: 0.75rem;
+  color: #8e8e93;
+  line-height: 1.2;
+}
+.storage-overwrite-switch input:checked ~ .storage-overwrite-label {
+  color: #ff3b30;
+  font-weight: 600;
+}
+
 /* 果冻小胶囊按钮 */
 .storage-solo-btns .storage-action-btn {
   width: auto;

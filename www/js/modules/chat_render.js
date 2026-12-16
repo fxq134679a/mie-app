@@ -150,7 +150,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         if (chat.showStatusUpdateMsg) {
             // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
             invisibleRegex = new RegExp([
-                /\[.*?(?:接收|退回).*?的转账\]/.source,
+                /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
                 /\[.*?邀请.*?加入了群聊\]/.source,
@@ -168,7 +168,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         } else {
             // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
             invisibleRegex = new RegExp([
-                /\[.*?(?:接收|退回).*?的转账\]/.source,
+                /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                 /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
@@ -261,7 +261,7 @@ function isThinkingPanelVisible(chat) {
     return globalOn;
 }
 
-// === 思维链面板：把一条思考消息渲染成 AI 气泡上方的「思维链」下拉条（默认收起，点开看内容） ===
+// === 思维链面板：把一条思考消息渲染成 AI 气泡上方「Thinking」液态玻璃胶囊（默认收起，点开看内容） ===
 function createThinkingPanelElement(message) {
     let text = String(message.reasoning || message.content || '');
     text = text.replace(/<think>[\s\S]*?<\/think>/gi, (m) => m.replace(/<\/?think>/gi, ''))
@@ -277,17 +277,11 @@ function createThinkingPanelElement(message) {
 
     const panel = document.createElement('details');
     panel.className = 'cot-think-panel';
-    panel.innerHTML = `<summary><span class="cot-think-label">思维链</span><span class="cot-think-caret">▸</span></summary>`;
+    panel.innerHTML = `<summary><span class="cot-think-caret" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4 2.9 L8.9 6 L4 9.1 Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="cot-think-label">Thinking</span></summary>`;
     const body = document.createElement('div');
     body.className = 'cot-think-body';
     body.textContent = text;
     panel.appendChild(body);
-
-    // 展开时小箭头转向
-    panel.addEventListener('toggle', () => {
-        const caret = panel.querySelector('.cot-think-caret');
-        if (caret) caret.textContent = panel.open ? '▾' : '▸';
-    });
 
     wrapper.appendChild(panel);
     return wrapper;
@@ -601,7 +595,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     if (chat.showStatusUpdateMsg) {
         // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
         invisibleRegex = new RegExp([
-            /\[.*?(?:接收|退回).*?的转账\]/.source,
+            /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
             /\[.*?更换了头像\]/.source,
             /\[.*?已接收礼物\]/.source,
             /\[system:.*?\]/.source,
@@ -619,7 +613,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     } else {
         // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
         invisibleRegex = new RegExp([
-            /\[.*?(?:接收|退回).*?的转账\]/.source,
+            /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
             /\[.*?更换了头像\]/.source,
             /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
             /\[.*?已接收礼物\]/.source,
@@ -884,8 +878,62 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         }
     } else if (redPacketMatch || message.type === 'red-packet') {
         const senderName = redPacketMatch ? redPacketMatch[1] : (isSent ? '你' : '用户');
-        const remark = message.remark || (redPacketMatch ? redPacketMatch[3] : '恭喜发财，大吉大利');
-        
+        const regexRemark = redPacketMatch ? redPacketMatch[3] : '';
+        const remark = message.remark || regexRemark || '恭喜发财，大吉大利';
+
+        // 私聊红包（用户发出 / 角色发来）：走红包样式 + 竖版红包卡片
+        if (window.Hongbao && (currentChatType === 'private' || message.hbPrivate)) {
+            bubbleElement = window.Hongbao.buildPrivateCard(message, chat, { isSent, remark });
+        } else if (window.Hongbao) {
+            // 群聊红包：沿用拼手气领取逻辑，套上好友 / 用户红包样式
+            bubbleElement = window.Hongbao.buildGroupCard(message, chat, { isSent, senderName, remark });
+            bubbleElement.style.cursor = 'pointer';
+            bubbleElement.addEventListener('click', async () => {
+                if (!message.isRevealed) {
+                    if (message.distributions && message.distributions['user_me']) {
+                        if (typeof showRedPacketDetails === 'function') {
+                            showRedPacketDetails(message, chat);
+                        }
+                        return;
+                    }
+                    if (message.pool && message.pool.length > 0) {
+                        const randomIndex = Math.floor(Math.random() * message.pool.length);
+                        const grabbedAmount = message.pool.splice(randomIndex, 1)[0];
+                        if (!message.distributions) message.distributions = {};
+                        message.distributions['user_me'] = grabbedAmount;
+
+                        if (!isSent && grabbedAmount > 0 && window.Wallet) {
+                            Wallet.income(grabbedAmount, {
+                                type: 'redpacket_in',
+                                title: '收到群红包',
+                                subtitle: `来自 ${senderName} 的拼手气红包`
+                            });
+                        }
+
+                        if (message.pool.length === 0) {
+                            message.isRevealed = true;
+                        }
+
+                        await saveData();
+
+                        if (typeof showRedPacketDetails === 'function') {
+                            showRedPacketDetails(message, chat);
+                        }
+                    } else {
+                        showToast('手慢了，红包派完了');
+                        message.isRevealed = true;
+                        await saveData();
+                        if (typeof showRedPacketDetails === 'function') {
+                            showRedPacketDetails(message, chat);
+                        }
+                    }
+                } else {
+                    if (typeof showRedPacketDetails === 'function') {
+                        showRedPacketDetails(message, chat);
+                    }
+                }
+            });
+        } else {
         bubbleElement = document.createElement('div');
         bubbleElement.className = 'red-packet-card';
         bubbleElement.innerHTML = `
@@ -955,6 +1003,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
                 }
             }
         });
+        }
     } else if (forwardedChatMatch) {
         const chatContent = forwardedChatMatch[1].trim();
         // 截取前两行作为预览
@@ -1994,7 +2043,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     /\[system:.*?\]/.source,
                     /\[system-display:.*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
-                    /\[.*?(?:接收|退回).*?的转账\]/.source,
+                    /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
                     /\[.*?拒绝了.*?的代付请求\]/.source,
                     /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
@@ -2011,7 +2060,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     /\[system-display:.*?\]/.source,
                     /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
-                    /\[.*?(?:接收|退回).*?的转账\]/.source,
+                    /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
                     /\[.*?拒绝了.*?的代付请求\]/.source,
                     /\[.*?拒绝了.*?的(?:视频|语音)通话\]/.source,
@@ -2204,6 +2253,27 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             return;
         }
 
+        // 角色领取用户红包（隐藏指令）：[角色名领取了用户名 的红包] / [角色名领取了红包]
+        const _hbEscRe = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const hbClaimActionRegex = new RegExp(`\\[${_hbEscRe(character.realName)}领取了?(?:${_hbEscRe(character.myName)}的)?红包(?:[：:]\\s*[\\d.]+\\s*元)?\\]`);
+        if (message.role === 'assistant' && hbClaimActionRegex.test(String(message.content || '')) && window.Hongbao) {
+            const amt = window.Hongbao.claimByAssistant(message, character);
+            if (amt != null) {
+                message.content = `[${character.realName}领取了${character.myName}的红包：${Number(amt).toFixed(2)}元]`;
+                if (Array.isArray(message.parts)) message.parts = [{ type: 'text', text: message.content }];
+                try {
+                    const claimedPkt = [...character.history].reverse().find(m => m && m.type === 'red-packet' && m.hbDirection === 'sent' && m.hbClaimed);
+                    if (claimedPkt && messageArea) {
+                        const w = messageArea.querySelector(`.message-wrapper[data-id="${claimedPkt.id}"]`);
+                        const oldPkt = w && w.querySelector('.hb-pkt');
+                        if (oldPkt) oldPkt.replaceWith(window.Hongbao.buildPrivateCard(claimedPkt, character, { isSent: true }));
+                    }
+                } catch (e) { console.warn('[红包] 刷新卡片失败', e); }
+                try { const _p = saveData(); if (_p && _p.catch) _p.catch(() => {}); } catch (e) {}
+            }
+            return;
+        }
+
         // 处理 用户 同意/拒绝 AI 的请求 (虽然按钮点击已经更新了状态，但这里处理指令消息本身的显示逻辑)
         if (message.content.match(userPayAgreedRegex) || message.content.match(userPayRejectedRegex)) {
             // 这条指令消息本身不需要特殊处理，它只是作为聊天记录存在
@@ -2263,7 +2333,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             if (character.showStatusUpdateMsg) {
                 // 修改：正则末尾增加了 |<thinking>[\s\S]*?<\/thinking>
                 invisibleRegex = new RegExp([
-                    /\[.*?(?:接收|退回).*?的转账\]/.source,
+                    /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
                     /\[.*?拒绝了.*?的代付请求\]/.source,
@@ -2281,7 +2351,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             } else {
                 // 修改：正则末尾增加了 |<thinking>[\s\S]*?<\/thinking>
                 invisibleRegex = new RegExp([
-                    /\[.*?(?:接收|退回).*?的转账\]/.source,
+                    /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                     /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
@@ -2374,7 +2444,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
         if (group.showStatusUpdateMsg) {
             // 修改：正则末尾增加了 |<thinking>[\s\S]*?<\/thinking>
             invisibleRegex = new RegExp([
-                /\[.*?(?:接收|退回).*?的转账\]/.source,
+                /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
                 /\[.*?邀请.*?加入了群聊\]/.source,
@@ -2390,7 +2460,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
         } else {
             // 修改：正则末尾增加了 |<thinking>[\s\S]*?<\/thinking>
             invisibleRegex = new RegExp([
-                /\[.*?(?:接收|退回).*?的转账\]/.source,
+                /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                 /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,

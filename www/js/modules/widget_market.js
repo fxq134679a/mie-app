@@ -1209,54 +1209,83 @@ document.addEventListener('DOMContentLoaded', () => {
     const importInput = document.getElementById('widget-import-input');
 
     if (importInput) {
-        importInput.addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
+        importInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
 
-            const reader = new FileReader();
-            reader.onload = async (event) => {
+            const readText = (file) => new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => resolve(ev.target.result);
+                reader.onerror = () => reject(new Error('文件读取失败'));
+                reader.readAsText(file);
+            });
+
+            let imported = 0;
+            let overwritten = 0;
+            let skipped = 0;
+            const failedNames = [];
+            let changed = false;
+
+            if (!db.widgetTemplates) db.widgetTemplates = [];
+
+            for (const file of files) {
                 try {
-                    const template = JSON.parse(event.target.result);
-                    
+                    const text = await readText(file);
+                    const template = JSON.parse(text);
+
                     // 简单验证
-                    if (!template.id || !template.name || !template.html || !template.css) {
+                    if (!template || !template.id || !template.name || !template.html || !template.css) {
                         throw new Error('无效的小组件格式');
                     }
-                    
+
                     // 兼容旧版本没有 js 字段的情况
                     if (template.js === undefined) {
                         template.js = '';
                     }
 
-                    if (!db.widgetTemplates) db.widgetTemplates = [];
-                    
                     // 检查是否已存在
                     const existingIndex = db.widgetTemplates.findIndex(t => t.id === template.id);
                     if (existingIndex >= 0) {
-                        if (confirm('已存在同名模板，是否覆盖？')) {
+                        if (confirm('已存在同名模板「' + template.name + '」，是否覆盖？')) {
                             db.widgetTemplates[existingIndex] = template;
+                            overwritten++;
+                            changed = true;
                         } else {
-                            return;
+                            skipped++;
                         }
                     } else {
                         db.widgetTemplates.push(template);
+                        imported++;
+                        changed = true;
                     }
-
-                    await saveData();
-                    showToast('导入成功');
-                    renderWidgetMarket();
-
-                    // 注入全局 CSS：走统一入口，必须把 {{id}} 换成真实模板 ID，
-                    // 否则 `#{{id}} .x` 是非法选择器，整段组件样式失效（裸样式下 checkbox 会露出来）
-                    injectWidgetTemplateStyles();
-
                 } catch (error) {
-                    console.error(error);
-                    showToast('导入失败：' + error.message);
+                    console.error('[小组件导入]', file.name, error);
+                    failedNames.push(file.name);
                 }
-                importInput.value = ''; // 清空 input
-            };
-            reader.readAsText(file);
+            }
+
+            if (changed) {
+                await saveData();
+                renderWidgetMarket();
+                // 注入全局 CSS：走统一入口，必须把 {{id}} 换成真实模板 ID，
+                // 否则 `#{{id}} .x` 是非法选择器，整段组件样式失效（裸样式下 checkbox 会露出来）
+                injectWidgetTemplateStyles();
+            }
+
+            if (files.length === 1) {
+                if (imported === 1 || overwritten === 1) showToast('导入成功');
+                else if (skipped === 1) { /* 用户取消覆盖 */ }
+                else showToast('导入失败：' + (failedNames[0] || '格式错误'));
+            } else {
+                const parts = [];
+                const okCount = imported + overwritten;
+                if (okCount) parts.push('成功 ' + okCount + ' 个' + (overwritten ? '（覆盖 ' + overwritten + ' 个）' : ''));
+                if (skipped) parts.push('跳过 ' + skipped + ' 个');
+                if (failedNames.length) parts.push('失败 ' + failedNames.length + ' 个');
+                showToast(parts.length ? ('导入完成：' + parts.join('，')) : '没有可导入的文件');
+            }
+
+            importInput.value = ''; // 清空 input，便于再次选择同一批文件
         });
     }
 });

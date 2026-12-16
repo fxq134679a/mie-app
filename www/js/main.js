@@ -99,8 +99,8 @@ const init = async () => {
     setInterval(checkBackupReminder, 3600000); // 每小时检查一次
 
     // 应用全局设置
-    try { window.__mieBootStage = 'init: 加载自定义字体中'; } catch (e) { }
-    await loadAllCustomFonts();
+    try { window.__mieBootStage = 'init: 加载当前自定义字体中'; } catch (e) { }
+    await preloadBootCustomFonts();
     try { window.__mieBootStage = 'init: 应用字体/主题，初始化各模块'; } catch (e) { }
     if (typeof applyJournalFont === 'function') applyJournalFont();
     
@@ -149,13 +149,13 @@ const init = async () => {
     try { setupCommunityModule(); } catch(e) { console.error("setupCommunityModule failed:", e); }
     
     // 错误处理包裹的模块初始化
-    try { setupWorldBookApp(); } catch(e) { console.error("setupWorldBookApp failed:", e); }
+    // 世界书改为按需懒加载：setupWorldBookApp 在进入世界书/相关设置时才执行（见 lazy_apps.js）
     try { setupGroupChatSystem(); } catch(e) { console.error("setupGroupChatSystem failed:", e); }
     try { setupCustomizeApp(); } catch(e) { console.error("setupCustomizeApp failed:", e); }
     try { setupTutorialApp(); } catch(e) { console.error("setupTutorialApp failed:", e); }
     
     // try { checkForUpdates(); } catch(e) { console.error("checkForUpdates failed:", e); }
-    try { setupPeekFeature(); } catch(e) { console.error("setupPeekFeature failed:", e); }
+    // 偷看手机 peek.js 改为按需懒加载：setupPeekFeature 在进入聊天/偷看页面时才执行（见 lazy_apps.js）
     try { setupMemoryJournalScreen(); } catch(e) { console.error("setupMemoryJournalScreen failed:", e); }
     try { setupDeleteHistoryChunk(); } catch(e) { console.error("setupDeleteHistoryChunk failed:", e); }
     try { setupStorageAnalysisScreen(); } catch(e) { console.error("setupStorageAnalysisScreen failed:", e); }
@@ -176,12 +176,7 @@ const init = async () => {
     if (window.CoupleWidget) { try { window.CoupleWidget.boot(); } catch(e) { console.error("CoupleWidget.boot failed:", e); } }
     if (window.TongyePrewarm) { try { window.TongyePrewarm(); } catch(e) { console.error("TongyePrewarm failed:", e); } }
 
-    // 全局事件绑定
-    const delWBBtn = document.getElementById('delete-selected-world-books-btn');
-    if(delWBBtn) delWBBtn.addEventListener('click', deleteSelectedWorldBooks);
-    
-    const cancelWBBtn = document.getElementById('cancel-wb-multi-select-btn');
-    if(cancelWBBtn) cancelWBBtn.addEventListener('click', exitWorldBookMultiSelectMode);
+    // 世界书多选删除按钮的绑定随 worldbook.js 懒加载一起初始化（setupWorldBookApp 内已绑定）
     
     if(window.GitHubMgr) {
         window.GitHubMgr.init();

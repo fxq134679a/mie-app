@@ -132,7 +132,7 @@ async function applyPresetToCurrentChat(presetName) {
 
         if (previewBox) {
             const themeKey = (currentChatType === 'private' ? db.characters.find(c => c.id === currentChatId).theme : db.groups.find(g => g.id === currentChatId).theme) || 'white_pink';
-            updateBubbleCssPreview(previewBox, preset.css, false, colorThemes[themeKey]);
+            updateBubbleCssPreview(previewBox, preset.css, false, colorThemes[themeKey], (typeof getBubbleDnPreviewDark === 'function' ? getBubbleDnPreviewDark(currentChatType === 'group' ? 'group' : 'private') : null));
         }
         showToast('预设已应用到当前聊天并保存');
         await saveData();
@@ -262,9 +262,13 @@ function openBubblePresetPicker() {
     host.style.cssText = 'position:fixed;inset:0;z-index:10060;display:none;pointer-events:none;margin:0;padding:0;border:0;background:transparent;';
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
 
-    const rowsHtml = presets.map((p, idx) => {
+    // 名称前缀相同的预设排在一起（按中文拼音/数字自然排序；不影响预设原数组顺序）
+    const _bppCollator = new Intl.Collator('zh-Hans-CN', { numeric: true, sensitivity: 'base' });
+    const ordered = presets.map((p, idx) => ({ p, idx })).sort((a, b) =>
+        _bppCollator.compare(String(a.p.name || ''), String(b.p.name || '')) || (a.idx - b.idx));
+    const rowsHtml = ordered.map(({ p, idx }) => {
         const name = _bppEsc(p.name);
-        return '<div class="bpp-card" data-idx="' + idx + '" data-nm="' + String(p.name || '').toLowerCase().replace(/"/g, '&quot;') + '">'
+        return '<div class="bpp-card" data-idx="' + idx + '" data-name="' + name + '" data-nm="' + String(p.name || '').toLowerCase().replace(/"/g, '&quot;') + '">'
             + '<div class="bpp-name">' + name + '</div>'
             + '<div class="bpp-act">'
             + '<button type="button" class="bpp-eye" data-name="' + name + '" title="查看预览图" aria-label="查看预览图">' + BPP_EYE_SVG + '</button>'
@@ -272,6 +276,15 @@ function openBubblePresetPicker() {
             + '</div>'
             + '</div>';
     }).join('');
+
+    // 顶部分栏：全部 + 管理页里创建的分类
+    const cats = _getBubblePresetCategories();
+    const tabsHtml = cats.length
+        ? '<div class="bpp-tabs">'
+            + '<button type="button" class="bpp-tab on" data-cid="">全部</button>'
+            + cats.map(c => '<button type="button" class="bpp-tab" data-cid="' + _bppEsc(c.id) + '">' + _bppEsc(c.name) + '</button>').join('')
+            + '</div>'
+        : '';
 
     root.innerHTML = [
         '<style>',
@@ -288,6 +301,10 @@ function openBubblePresetPicker() {
         '.bpp-cancel{flex:none;display:none;border:none;background:transparent;font:inherit;font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#0a84ff;cursor:pointer;padding:0 2px;}',
         '.bpp-head.searching .bpp-title,.bpp-head.searching .bpp-search{display:none;}',
         '.bpp-head.searching .bpp-searchwrap,.bpp-head.searching .bpp-cancel{display:flex;}',
+        '.bpp-tabs{flex:none;display:flex;gap:8px;padding:10px 16px 2px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}',
+        '.bpp-tabs::-webkit-scrollbar{display:none;}',
+        '.bpp-tab{flex:none;height:30px;padding:0 14px;border:none;border-radius:15px;background:rgba(0,0,0,.05);font:inherit;font-size:calc(13px * var(--app-font-scale, 1));font-weight:600;color:#333;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;}',
+        '.bpp-tab.on{background:#111;color:#fff;}',
         '.bpp-list{flex:1;overflow-y:auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start;}',
         '.bpp-card{display:flex;flex-direction:column;gap:11px;padding:12px;border-radius:16px;background:rgba(255,255,255,.92);border:.5px solid rgba(0,0,0,.07);box-shadow:0 8px 20px rgba(20,22,30,.07),inset 0 1px 0 rgba(255,255,255,.9);}',
         '.bpp-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;letter-spacing:.2px;color:#111;line-height:1.3;}',
@@ -310,6 +327,7 @@ function openBubblePresetPicker() {
         '<div class="bpp-searchwrap"><svg viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="6.6"/><path d="M15.6 15.6 21 21"/></svg><input type="text" placeholder="搜索预设名称" /></div>',
         '<button type="button" class="bpp-cancel">取消</button>',
         '</div>',
+        tabsHtml,
         '<div class="bpp-list">' + rowsHtml + '<div class="bpp-none">没有找到这个预设</div></div>',
         '</div>'
     ].join('');
@@ -324,18 +342,32 @@ function openBubblePresetPicker() {
     const sCancel = root.querySelector('.bpp-cancel');
     const sNone = root.querySelector('.bpp-none');
     const cards = Array.prototype.slice.call(root.querySelectorAll('.bpp-card'));
+    let activeCid = '';
     const filterCards = () => {
         const kw = sInput.value.trim().toLowerCase();
+        const cat = activeCid ? cats.find(c => c.id === activeCid) : null;
+        const allowed = cat ? (Array.isArray(cat.presets) ? cat.presets : []) : null;
         let hit = 0;
         cards.forEach(c => {
-            const ok = !kw || String(c.dataset.nm || '').indexOf(kw) >= 0;
+            const okCat = !allowed || allowed.indexOf(c.dataset.name || '') >= 0;
+            const okKw = !kw || String(c.dataset.nm || '').indexOf(kw) >= 0;
+            const ok = okCat && okKw;
             c.style.display = ok ? '' : 'none';
             if (ok) hit++;
         });
+        sNone.textContent = kw ? '没有找到这个预设' : '暂无预设';
         sNone.style.display = hit ? 'none' : 'block';
         const list = root.querySelector('.bpp-list');
         if (list) list.scrollTop = 0;
     };
+    // 顶部分类切换
+    root.querySelectorAll('.bpp-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            activeCid = tab.dataset.cid || '';
+            root.querySelectorAll('.bpp-tab').forEach(t => t.classList.toggle('on', t === tab));
+            filterCards();
+        });
+    });
     sBtn.addEventListener('click', () => {
         head.classList.add('searching');
         sInput.value = '';
@@ -371,8 +403,175 @@ function openBubblePresetPicker() {
     host.style.display = 'block';
 }
 
-// 管理聊天预设：全屏页面（所有预设 + 上传预览图 / 重命名 / 删除）
+// 管理聊天预设：全屏页面（所有预设 + 上传预览图 / 重命名 / 删除 + 分类筛选）
 let _bpfsTargetIdx = -1;
+let _bpfsActiveCat = '';
+let _bpfsCatMgrId = '';
+
+/* ===== 气泡预设分类 ===== */
+function _getBubblePresetCategories() {
+    if (!Array.isArray(db.bubblePresetCategories)) db.bubblePresetCategories = [];
+    return db.bubblePresetCategories;
+}
+function _saveBubblePresetCategories(arr) {
+    db.bubblePresetCategories = arr || [];
+    saveData();
+}
+
+// 同步右上角分类选择栏（标签 + 下拉列表）
+function _bpfsUpdateCatUi() {
+    const cats = _getBubblePresetCategories();
+    if (_bpfsActiveCat && !cats.some(c => c.id === _bpfsActiveCat)) _bpfsActiveCat = '';
+    const label = document.getElementById('bpfs-cat-label');
+    if (label) {
+        const cur = cats.find(c => c.id === _bpfsActiveCat);
+        label.textContent = cur ? cur.name : '全部';
+    }
+    _bpfsRenderCatMenu();
+}
+
+function _bpfsRenderCatMenu() {
+    const menu = document.getElementById('bpfs-cat-menu');
+    if (!menu) return;
+    const cats = _getBubblePresetCategories();
+    if (_bpfsActiveCat && !cats.some(c => c.id === _bpfsActiveCat)) _bpfsActiveCat = '';
+    const itemCss = 'display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:9px 10px;border:none;border-radius:8px;background:transparent;font:inherit;font-size:calc(13.5px * var(--app-font-scale, 1));text-align:left;cursor:pointer;color:#111;';
+    const mk = (id, name) => '<button type="button" class="bpfs-cat-item" data-id="' + id + '" style="' + itemCss + (id === _bpfsActiveCat ? 'background:rgba(0,0,0,0.05);font-weight:600;' : '') + '">'
+        + '<span style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">' + _bppEsc(name) + '</span>'
+        + (id === _bpfsActiveCat ? '<span style="flex:none;width:13px;height:13px;display:flex;align-items:center;justify-content:center;color:#111;">' + BPFS_ICONS.check + '</span>' : '')
+        + '</button>';
+    menu.innerHTML = mk('', '全部') + cats.map(c => mk(c.id, c.name)).join('');
+    menu.querySelectorAll('.bpfs-cat-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            _bpfsActiveCat = btn.dataset.id || '';
+            menu.style.display = 'none';
+            _bpfsUpdateCatUi();
+            _renderBpfsList();
+            const list = document.getElementById('bpfs-list');
+            if (list) list.scrollTop = 0;
+        });
+    });
+}
+
+/* 分类弹窗：分类列表（添加 / 管理 / 重命名 / 删除）+ 勾选预设 */
+function _openBpfsCatModal() {
+    let ov = document.getElementById('bpfs-cat-modal');
+    if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'bpfs-cat-modal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,0.35);display:none;align-items:center;justify-content:center;padding:0 24px;';
+        ov.innerHTML = '<div style="width:100%;max-width:340px;max-height:76vh;background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,0.18);">'
+            + '<div id="bpfs-cm-head" style="flex:none;display:flex;align-items:center;gap:8px;padding:14px 12px 10px 18px;"></div>'
+            + '<div id="bpfs-cm-body" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px 8px;"></div>'
+            + '</div>';
+        document.body.appendChild(ov);
+        ov.addEventListener('click', (e) => { if (e.target === ov) ov.style.display = 'none'; });
+    }
+    _bpfsCatMgrId = '';
+    _bpfsRenderCatModal();
+    ov.style.display = 'flex';
+}
+
+function _bpfsRenderCatModal() {
+    const head = document.getElementById('bpfs-cm-head');
+    const body = document.getElementById('bpfs-cm-body');
+    if (!head || !body) return;
+    const cats = _getBubblePresetCategories();
+    const fsScale = 'font-size:calc(15px * var(--app-font-scale, 1));';
+
+    if (_bpfsCatMgrId) {
+        const cat = cats.find(c => c.id === _bpfsCatMgrId);
+        if (!cat) { _bpfsCatMgrId = ''; return _bpfsRenderCatModal(); }
+        head.innerHTML = '<button type="button" id="bpfs-cm-back" style="flex:none;width:28px;height:28px;border:none;background:rgba(0,0,0,0.05);border-radius:50%;font-size:calc(20px * var(--app-font-scale, 1));line-height:1;color:#333;cursor:pointer;padding:0 0 2px 0;display:flex;align-items:center;justify-content:center;">‹</button>'
+            + '<div style="flex:1;min-width:0;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">' + _bppEsc(cat.name) + '</div>'
+            + '<div style="flex:none;width:28px;"></div>';
+        head.querySelector('#bpfs-cm-back').addEventListener('click', () => { _bpfsCatMgrId = ''; _bpfsRenderCatModal(); });
+        const presets = _getBubblePresets();
+        if (!presets.length) {
+            body.innerHTML = '<div style="padding:26px 0;text-align:center;color:rgba(0,0,0,0.4);font-size:calc(13px * var(--app-font-scale, 1));">暂无预设</div>';
+            return;
+        }
+        body.innerHTML = presets.map(p => {
+            const on = cat.presets.indexOf(p.name) >= 0;
+            return '<div class="bpfs-cm-pick" data-name="' + _bppEsc(p.name) + '" style="display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:0.5px solid rgba(0,0,0,0.06);cursor:pointer;-webkit-tap-highlight-color:transparent;">'
+                + '<div style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + fsScale + 'font-weight:500;color:#111;">' + _bppEsc(p.name) + '</div>'
+                + '<span class="bpfs-cm-check" style="flex:none;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;' + (on ? 'background:#111;color:#fff;' : 'border:1.5px solid rgba(0,0,0,0.22);') + '">' + (on ? BPFS_ICONS.check : '') + '</span>'
+                + '</div>';
+        }).join('');
+        body.querySelectorAll('.bpfs-cm-pick').forEach(row => {
+            row.addEventListener('click', () => {
+                const c = _getBubblePresetCategories().find(x => x.id === _bpfsCatMgrId);
+                if (!c) return;
+                if (!Array.isArray(c.presets)) c.presets = [];
+                const i = c.presets.indexOf(row.dataset.name);
+                if (i >= 0) c.presets.splice(i, 1); else c.presets.push(row.dataset.name);
+                _saveBubblePresetCategories(_getBubblePresetCategories());
+                _bpfsRenderCatModal();
+                _bpfsUpdateCatUi();
+                _renderBpfsList();
+            });
+        });
+        return;
+    }
+
+    head.innerHTML = '<div style="flex:1;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">分类</div>'
+        + '<button type="button" id="bpfs-cm-add" title="添加" style="flex:none;width:28px;height:28px;border:none;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:#333;">' + BPFS_ICONS.plus + '</button>';
+    head.querySelector('#bpfs-cm-add').addEventListener('click', () => {
+        _bpfsPrompt('新建分类', '', (name) => {
+            const arr = _getBubblePresetCategories();
+            if (arr.some(c => c.name === name)) { showToast('已有同名分类'); return; }
+            arr.push({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, presets: [] });
+            _saveBubblePresetCategories(arr);
+            _bpfsRenderCatModal();
+            _bpfsUpdateCatUi();
+        });
+    });
+    if (!cats.length) {
+        body.innerHTML = '<div style="padding:26px 0;text-align:center;color:rgba(0,0,0,0.4);font-size:calc(13px * var(--app-font-scale, 1));">暂无分类</div>';
+        return;
+    }
+    const mgrCss = 'flex:none;height:28px;padding:0 10px;border:none;border-radius:9px;background:rgba(0,0,0,0.05);font:inherit;font-size:calc(12.5px * var(--app-font-scale, 1));font-weight:600;color:#111;cursor:pointer;';
+    body.innerHTML = cats.map(c =>
+        '<div class="bpfs-cm-cat" data-id="' + c.id + '" style="display:flex;align-items:center;gap:6px;padding:10px 2px;border-bottom:0.5px solid rgba(0,0,0,0.06);">'
+        + '<div class="bpfs-cm-catname" style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + fsScale + 'font-weight:500;color:#111;cursor:pointer;">' + _bppEsc(c.name) + '</div>'
+        + '<button type="button" class="bpfs-cm-mgr" style="' + mgrCss + '">管理</button>'
+        + '<button type="button" class="bpfs-cm-ren" title="重命名" style="' + BPFS_ICON_BTN_CSS + '">' + BPFS_ICONS.rename + '</button>'
+        + '<button type="button" class="bpfs-cm-del" title="删除" style="' + BPFS_ICON_BTN_CSS + 'color:#e53935;background:rgba(229,57,53,0.08);">' + BPFS_ICONS.del + '</button>'
+        + '</div>'
+    ).join('');
+    body.querySelectorAll('.bpfs-cm-cat').forEach(row => {
+        const id = row.dataset.id;
+        const enter = () => { _bpfsCatMgrId = id; _bpfsRenderCatModal(); };
+        row.querySelector('.bpfs-cm-catname').addEventListener('click', enter);
+        row.querySelector('.bpfs-cm-mgr').addEventListener('click', enter);
+        row.querySelector('.bpfs-cm-ren').addEventListener('click', () => {
+            const c0 = _getBubblePresetCategories().find(x => x.id === id);
+            if (!c0) return;
+            _bpfsPrompt('重命名', c0.name, (name) => {
+                const arr = _getBubblePresetCategories();
+                if (arr.some(x => x.id !== id && x.name === name)) { showToast('已有同名分类'); return; }
+                const c = arr.find(x => x.id === id);
+                if (!c) return;
+                c.name = name;
+                _saveBubblePresetCategories(arr);
+                _bpfsRenderCatModal();
+                _bpfsUpdateCatUi();
+            });
+        });
+        row.querySelector('.bpfs-cm-del').addEventListener('click', () => {
+            const c0 = _getBubblePresetCategories().find(x => x.id === id);
+            if (!c0) return;
+            _bpfsConfirm('确定删除分类「' + c0.name + '」吗？', () => {
+                _saveBubblePresetCategories(_getBubblePresetCategories().filter(x => x.id !== id));
+                if (_bpfsActiveCat === id) _bpfsActiveCat = '';
+                _bpfsRenderCatModal();
+                _bpfsUpdateCatUi();
+                _renderBpfsList();
+            });
+        });
+    });
+}
+
 function openManagePresetsModal() {
     let ov = document.getElementById('bubble-presets-fullscreen');
     if (!ov) {
@@ -380,14 +579,40 @@ function openManagePresetsModal() {
         ov.id = 'bubble-presets-fullscreen';
         // z-index 要高于气泡库（10000）和加号菜单（10015），否则会被气泡库整个盖住
         ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:#f2f3f7;display:none;flex-direction:column;';
-        ov.innerHTML = '<div style="flex:none;display:flex;align-items:center;padding:56px 14px 14px;background:#fff;border-bottom:0.5px solid rgba(0,0,0,0.08);">'
-            + '<button type="button" id="bpfs-back" style="border:none;background:none;font-size:calc(26px * var(--app-font-scale, 1));line-height:1;color:#333;padding:0 8px;cursor:pointer;">‹</button>'
-            + '<div style="flex:1;text-align:center;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;margin-right:42px;">管理聊天预设</div>'
+        ov.innerHTML = '<div style="flex:none;padding:56px 14px 14px;background:#fff;border-bottom:0.5px solid rgba(0,0,0,0.08);">'
+            + '<div style="position:relative;display:flex;align-items:center;height:34px;">'
+            + '<button type="button" id="bpfs-back" style="flex:none;border:none;background:none;font-size:calc(26px * var(--app-font-scale, 1));line-height:1;color:#333;padding:0 8px 2px 2px;cursor:pointer;height:34px;display:flex;align-items:center;">‹</button>'
+            + '<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">管理聊天预设</div>'
+            + '<div class="bpfs-cat-wrap" style="margin-left:auto;position:relative;display:flex;align-items:center;gap:6px;">'
+            + '<button type="button" id="bpfs-cat-btn" title="分类" aria-label="分类" style="width:30px;height:30px;flex:none;border:none;border-radius:50%;background:rgba(0,0,0,0.05);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:#333;">' + BPFS_ICONS.tag + '</button>'
+            + '<button type="button" id="bpfs-cat-select" style="height:30px;max-width:104px;border:none;border-radius:15px;background:rgba(0,0,0,0.05);display:flex;align-items:center;gap:3px;padding:0 8px 0 11px;cursor:pointer;color:#111;font:inherit;-webkit-tap-highlight-color:transparent;">'
+            + '<span id="bpfs-cat-label" style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(13px * var(--app-font-scale, 1));font-weight:600;">全部</span>'
+            + '<span style="flex:none;width:11px;height:11px;display:flex;align-items:center;justify-content:center;color:#666;">' + BPFS_CHEVRON_SVG + '</span>'
+            + '</button>'
+            + '<div id="bpfs-cat-menu" style="display:none;position:absolute;top:calc(100% + 6px);right:0;min-width:132px;max-width:200px;max-height:260px;overflow-y:auto;background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.16);padding:5px;z-index:10;"></div>'
+            + '</div>'
+            + '</div>'
             + '</div>'
             + '<div id="bpfs-list" style="flex:1;overflow-y:auto;padding:14px;"></div>'
             + '<input type="file" id="bpfs-file" accept="image/*" style="display:none">';
         document.body.appendChild(ov);
         ov.querySelector('#bpfs-back').addEventListener('click', () => { ov.style.display = 'none'; });
+        const catMenu = ov.querySelector('#bpfs-cat-menu');
+        const catSelBtn = ov.querySelector('#bpfs-cat-select');
+        catSelBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const show = catMenu.style.display === 'none';
+            if (show) _bpfsRenderCatMenu();
+            catMenu.style.display = show ? 'block' : 'none';
+        });
+        ov.addEventListener('click', (e) => {
+            if (catMenu.style.display === 'none') return;
+            if (!catMenu.contains(e.target) && !catSelBtn.contains(e.target)) catMenu.style.display = 'none';
+        });
+        ov.querySelector('#bpfs-cat-btn').addEventListener('click', () => {
+            catMenu.style.display = 'none';
+            _openBpfsCatModal();
+        });
         ov.querySelector('#bpfs-file').addEventListener('change', async (e) => {
             const file = e.target.files && e.target.files[0];
             if (!file || _bpfsTargetIdx < 0) return;
@@ -411,6 +636,8 @@ function openManagePresetsModal() {
     }
     // 旧节点也强制提到气泡库之上，避免之前创建过的节点沿用低层级
     ov.style.zIndex = '10050';
+    _bpfsActiveCat = '';
+    _bpfsUpdateCatUi();
     _renderBpfsList();
     ov.style.display = 'flex';
 }
@@ -448,8 +675,49 @@ const BPFS_ICONS = {
     view: '<svg ' + BPFS_ICON_SVG_ATTR + '><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
     upload: '<svg ' + BPFS_ICON_SVG_ATTR + '><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
     rename: '<svg ' + BPFS_ICON_SVG_ATTR + '><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>',
-    del: '<svg ' + BPFS_ICON_SVG_ATTR + '><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
+    del: '<svg ' + BPFS_ICON_SVG_ATTR + '><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    plus: '<svg ' + BPFS_ICON_SVG_ATTR + '><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    tag: '<svg ' + BPFS_ICON_SVG_ATTR + '><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;display:block;"><polyline points="20 6 9 17 4 12"/></svg>'
 };
+const BPFS_CHEVRON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px;display:block;"><polyline points="6 9 12 15 18 9"/></svg>';
+
+/* 应用内输入弹窗（新建/重命名分类，风格与确认弹窗一致） */
+function _bpfsPrompt(title, initial, onOk) {
+    let ov = document.getElementById('bpfs-prompt');
+    if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'bpfs-prompt';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:10075;background:rgba(0,0,0,0.35);display:none;align-items:center;justify-content:center;padding:0 34px;';
+        ov.innerHTML = '<div style="width:100%;max-width:300px;background:#fff;border-radius:16px;overflow:hidden;">'
+            + '<div id="bpfs-prompt-title" style="padding:18px 18px 10px;text-align:center;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#111;"></div>'
+            + '<div style="padding:0 18px 16px;"><input type="text" id="bpfs-prompt-input" maxlength="24" autocomplete="off" style="width:100%;box-sizing:border-box;border:none;border-radius:10px;background:rgba(0,0,0,0.05);padding:11px 12px;font:inherit;font-size:calc(14px * var(--app-font-scale, 1));color:#111;outline:none;"></div>'
+            + '<div style="display:flex;border-top:0.5px solid rgba(0,0,0,0.08);">'
+            + '<button type="button" id="bpfs-prompt-cancel" style="flex:1;padding:13px 0;border:none;background:#fff;font-size:calc(15px * var(--app-font-scale, 1));color:#666;cursor:pointer;">取消</button>'
+            + '<button type="button" id="bpfs-prompt-ok" style="flex:1;padding:13px 0;border:none;border-left:0.5px solid rgba(0,0,0,0.08);background:#fff;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#111;cursor:pointer;">确定</button>'
+            + '</div></div>';
+        document.body.appendChild(ov);
+    }
+    const titleEl = ov.querySelector('#bpfs-prompt-title');
+    const inp = ov.querySelector('#bpfs-prompt-input');
+    const okBtn = ov.querySelector('#bpfs-prompt-ok');
+    const cancelBtn = ov.querySelector('#bpfs-prompt-cancel');
+    titleEl.textContent = title;
+    inp.value = initial || '';
+    const close = () => { ov.style.display = 'none'; };
+    const submit = () => {
+        const name = inp.value.trim();
+        if (!name) { inp.focus(); return; }
+        close();
+        if (typeof onOk === 'function') onOk(name);
+    };
+    okBtn.onclick = submit;
+    cancelBtn.onclick = close;
+    ov.onclick = (e) => { if (e.target === ov) close(); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
+    ov.style.display = 'flex';
+    setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 50);
+}
 
 function _renderBpfsList() {
     const list = document.getElementById('bpfs-list');
@@ -460,7 +728,15 @@ function _renderBpfsList() {
         list.innerHTML = '<p style="color:#888;margin:20px 0;text-align:center;">暂无预设<br><span style="font-size:calc(12px * var(--app-font-scale, 1));">在聊天设置页自定义气泡 CSS 后点「存」即可保存</span></p>';
         return;
     }
+    let activeCat = null;
+    if (_bpfsActiveCat) {
+        activeCat = _getBubblePresetCategories().find(c => c.id === _bpfsActiveCat) || null;
+        if (!activeCat) { _bpfsActiveCat = ''; _bpfsUpdateCatUi(); }
+    }
+    let shown = 0;
     presets.forEach((p, idx) => {
+        if (activeCat && activeCat.presets.indexOf(p.name) < 0) return;
+        shown++;
         const card = document.createElement('div');
         card.style.cssText = 'background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,0.05);';
         card.innerHTML = '<div style="display:flex;align-items:center;gap:8px;">'
@@ -476,20 +752,35 @@ function _renderBpfsList() {
         });
         card.querySelector('.bpfs-view-btn').addEventListener('click', () => openBubblePresetPreview(p.name));
         card.querySelector('.bpfs-rename-btn').addEventListener('click', () => {
-            const newName = prompt('输入新名称：', p.name);
-            if (!newName) return;
-            const all = _getBubblePresets();
-            all[idx].name = newName;
-            _saveBubblePresets(all);
-            populateBubblePresetSelect('bubble-preset-select');
-            populateBubblePresetSelect('group-bubble-preset-select');
-            _renderBpfsList();
+            _bpfsPrompt('重命名', p.name, (newName) => {
+                const oldName = p.name;
+                const all = _getBubblePresets();
+                if (!all[idx]) return;
+                all[idx].name = newName;
+                _saveBubblePresets(all);
+                // 分类里记录的预设名同步改名
+                const cats = _getBubblePresetCategories();
+                cats.forEach(c => {
+                    if (!Array.isArray(c.presets)) c.presets = [];
+                    const i = c.presets.indexOf(oldName);
+                    if (i >= 0) c.presets[i] = newName;
+                });
+                _saveBubblePresetCategories(cats);
+                populateBubblePresetSelect('bubble-preset-select');
+                populateBubblePresetSelect('group-bubble-preset-select');
+                _renderBpfsList();
+            });
         });
         card.querySelector('.bpfs-del-btn').addEventListener('click', () => {
             _bpfsConfirm('确定删除预设「' + p.name + '」吗？', () => {
+                const delName = p.name;
                 const all = _getBubblePresets();
                 all.splice(idx, 1);
                 _saveBubblePresets(all);
+                // 从所有分类里移除该预设
+                const cats = _getBubblePresetCategories();
+                cats.forEach(c => { if (Array.isArray(c.presets)) c.presets = c.presets.filter(n => n !== delName); });
+                _saveBubblePresetCategories(cats);
                 populateBubblePresetSelect('bubble-preset-select');
                 populateBubblePresetSelect('group-bubble-preset-select');
                 _renderBpfsList();
@@ -498,6 +789,9 @@ function _renderBpfsList() {
         });
         list.appendChild(card);
     });
+    if (!shown) {
+        list.innerHTML = '<p style="color:#888;margin:20px 0;text-align:center;font-size:calc(13px * var(--app-font-scale, 1));">暂无预设</p>';
+    }
 }
 
 function _getMyPersonaPresets() {
@@ -740,7 +1034,13 @@ function openFontManageModal() {
         nameDiv.style.textOverflow = 'ellipsis';
         nameDiv.textContent = p.name;
         if (p.isCustom && p.fontFamily) {
-            nameDiv.style.fontFamily = p.fontFamily;
+            // 管理页预览：本地上传字体按需加载这一款（只在这里/真正用到时才加载）
+            if (typeof ensureCustomFontLoaded === 'function') { try { ensureCustomFontLoaded(p); } catch (e) { /* 忽略 */ } }
+            nameDiv.style.fontFamily = `"${p.fontFamily}", serif`;
+        } else if (p.url) {
+            // 链接字体同样用字体本身预览名字
+            const fam = (typeof getPresetFontFamily === 'function') ? getPresetFontFamily(p.name) : `"${p.name}", serif`;
+            if (fam) nameDiv.style.fontFamily = fam;
         }
         row.appendChild(nameDiv);
 
@@ -782,7 +1082,8 @@ function openFontManageModal() {
                 try {
                     await dexieDB.customFonts.delete(deletedPreset.id);
                     if (window.MieFontStore) { try { MieFontStore.remove(deletedPreset.id); } catch (e) { } }
-                    document.fonts.forEach(font => {
+                    if (typeof forgetCustomFont === 'function') forgetCustomFont(deletedPreset.fontFamily);
+                    else document.fonts.forEach(font => {
                         if (font.family === deletedPreset.fontFamily) {
                             document.fonts.delete(font);
                         }
@@ -790,6 +1091,11 @@ function openFontManageModal() {
                 } catch (e) {
                     console.error('Failed to delete custom font from DB:', e);
                 }
+            } else if (deletedPreset && deletedPreset.url) {
+                try {
+                    const st = document.getElementById('url-font-face-' + String(deletedPreset.name || '').replace(/[^a-zA-Z0-9\u4e00-\u9fa5_-]/g, '_'));
+                    if (st) st.remove();
+                } catch (e) { /* 忽略 */ }
             }
             
             openFontManageModal();
@@ -944,105 +1250,79 @@ function setupPresetFeatures() {
     if (groupImportBubbleBtn) groupImportBubbleBtn.addEventListener('click', () => bubbleImportInput.click());
 
     if (bubbleImportInput) {
+        // 支持一次选多个文件：逐个解析，预设名取文件名（不含扩展名），同名覆盖
         bubbleImportInput.addEventListener('change', async (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            
-            const fileName = file.name;
-            const fileExt = fileName.split('.').pop().toLowerCase();
-            const presetName = fileName.substring(0, fileName.lastIndexOf('.'));
-
-            const processImportData = (data) => {
-                try {
-                    const presets = _getBubblePresets();
-                    const idx = presets.findIndex(p => p.name === data.name);
-                    if (idx >= 0) {
-                        if (confirm(`已存在名为 "${data.name}" 的预设，是否覆盖？`)) {
-                            presets[idx] = data;
-                        } else {
-                            return;
-                        }
-                    } else {
-                        presets.push(data);
-                    }
-                    
-                    _saveBubblePresets(presets);
-                    populateBubblePresetSelect('bubble-preset-select'); 
-                    populateBubblePresetSelect('group-bubble-preset-select');
-                    showToast('预设导入成功');
-                } catch(err) {
-                    showToast('导入失败：' + err.message);
-                } finally {
-                    bubbleImportInput.value = '';
-                }
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+            const presets = _getBubblePresets();
+            const readText = (file) => new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(String(r.result || ''));
+                r.onerror = () => reject(r.error || new Error('读取失败'));
+                r.readAsText(file);
+            });
+            const readBuf = (file) => new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(r.result);
+                r.onerror = () => reject(r.error || new Error('读取失败'));
+                r.readAsArrayBuffer(file);
+            });
+            const putPreset = (data) => {
+                const idx = presets.findIndex(p => p.name === data.name);
+                if (idx >= 0) presets[idx] = data; else presets.push(data);
             };
-
-            if (fileExt === 'json') {
-                const reader = new FileReader();
-                reader.onload = function() {
-                    try {
-                        const data = JSON.parse(reader.result);
-                        if (!data.name || typeof data.css === 'undefined') {
-                            throw new Error('无效的预设文件格式');
+            let okCount = 0, failCount = 0;
+            for (const file of files) {
+                const fileName = file.name || '';
+                const dot = fileName.lastIndexOf('.');
+                const fileExt = dot >= 0 ? fileName.slice(dot + 1).toLowerCase() : '';
+                const presetName = dot >= 0 ? fileName.substring(0, dot) : fileName;
+                try {
+                    if (fileExt === 'json') {
+                        const data = JSON.parse(await readText(file));
+                        if (!data || typeof data.css === 'undefined') throw new Error('无效的预设文件格式');
+                        data.name = presetName;
+                        putPreset(data);
+                        okCount++;
+                    } else if (fileExt === 'txt' || fileExt === 'css') {
+                        const text = await readText(file);
+                        // 简单检测是否乱码 (包含大量不可见字符或替换字符)
+                        if (/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/.test(text) && text.length > 10) throw new Error('检测到乱码');
+                        putPreset({ name: presetName, css: text });
+                        okCount++;
+                    } else if (fileExt === 'docx') {
+                        if (typeof mammoth === 'undefined' && typeof window.ensureMammothLoaded === 'function') {
+                            await window.ensureMammothLoaded();
                         }
-                        processImportData(data);
-                    } catch(err) {
-                        showToast('导入失败：' + err.message);
-                        bubbleImportInput.value = '';
+                        if (typeof mammoth === 'undefined') throw new Error('缺少文档解析库');
+                        const arrayBuffer = await readBuf(file);
+                        const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+                        putPreset({ name: presetName, css: result.value });
+                        okCount++;
+                    } else if (fileExt === 'doc') {
+                        // 尝试强行读取旧版 doc
+                        const text = await readText(file);
+                        if (/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/.test(text)) throw new Error('doc 乱码');
+                        putPreset({ name: presetName, css: text });
+                        okCount++;
+                    } else {
+                        throw new Error('不支持的格式');
                     }
-                };
-                reader.readAsText(file);
-            } else if (fileExt === 'txt') {
-                const reader = new FileReader();
-                reader.onload = function() {
-                    const text = reader.result;
-                    // 简单检测是否乱码 (包含大量不可见字符或替换字符)
-                    if (/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/.test(text) && text.length > 10) {
-                        showToast('检测到乱码，请确保文件编码为 UTF-8');
-                        bubbleImportInput.value = '';
-                        return;
-                    }
-                    processImportData({ name: presetName, css: text });
-                };
-                reader.readAsText(file);
-            } else if (fileExt === 'docx') {
-                if (typeof mammoth === 'undefined') {
-                    showToast('缺少文档解析库，无法读取 docx');
-                    bubbleImportInput.value = '';
-                    return;
+                } catch (err) {
+                    failCount++;
                 }
-                const reader = new FileReader();
-                reader.onload = function(event) {
-                    const arrayBuffer = event.target.result;
-                    mammoth.extractRawText({arrayBuffer: arrayBuffer})
-                        .then(function(result) {
-                            const text = result.value;
-                            processImportData({ name: presetName, css: text });
-                        })
-                        .catch(function(err) {
-                            showToast('docx 解析失败：' + err.message);
-                            bubbleImportInput.value = '';
-                        });
-                };
-                reader.readAsArrayBuffer(file);
-            } else if (fileExt === 'doc') {
-                // 尝试强行读取旧版 doc
-                const reader = new FileReader();
-                reader.onload = function() {
-                    const text = reader.result;
-                    // 强行读取二进制文件通常会产生大量乱码
-                    if (/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/.test(text)) {
-                        alert('检测到 .doc 文件包含乱码。旧版 .doc 为二进制格式，无法直接提取文本。请将其另存为 .docx 或 .txt 后再导入。');
-                        bubbleImportInput.value = '';
-                        return;
-                    }
-                    processImportData({ name: presetName, css: text });
-                };
-                reader.readAsText(file);
-            } else {
-                showToast('不支持的文件格式');
-                bubbleImportInput.value = '';
             }
+            if (okCount > 0) {
+                _saveBubblePresets(presets);
+                populateBubblePresetSelect('bubble-preset-select');
+                populateBubblePresetSelect('group-bubble-preset-select');
+                if (typeof _bpfsUpdateCatUi === 'function') _bpfsUpdateCatUi();
+                if (typeof _renderBpfsList === 'function') _renderBpfsList();
+            }
+            e.target.value = '';
+            if (failCount === 0) showToast(okCount > 1 ? `已导入 ${okCount} 个预设` : '预设导入成功');
+            else if (okCount === 0) showToast('导入失败');
+            else showToast(`已导入 ${okCount} 个，${failCount} 个失败`);
         });
     }
 

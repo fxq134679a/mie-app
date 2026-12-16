@@ -45,6 +45,11 @@ function injectStorageHTML() {
                 <div class="storage-solo-row">
                     <div class="storage-solo-info">
                         <span class="storage-solo-name">📖 世界书</span>
+                        <label class="storage-overwrite-switch" for="wb-solo-overwrite-toggle">
+                            <input type="checkbox" id="wb-solo-overwrite-toggle">
+                            <span class="storage-overwrite-track"><span class="storage-overwrite-thumb"></span></span>
+                            <span class="storage-overwrite-label">全部覆盖</span>
+                        </label>
                     </div>
                     <div class="storage-solo-btns">
                         <button class="storage-action-btn storage-export-btn" id="wb-solo-export-btn">导出</button>

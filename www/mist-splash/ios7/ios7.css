@@ -1,0 +1,2958 @@
+
+/*⁣​⁠‌​⁠‍‌‌‌​⁠​​⁠‍‍‌⁠‍​⁠‍⁠​‌‌‌​‍⁠⁠‍⁠⁠‍‌⁠​‌⁠‌​‍⁠​⁠‍​​‌‍‍‌⁠⁠‍⁠⁠‌‍​​‌​⁣ ============================================================
+   iOS 7 by atne
+   Lock Screen · Control Center · Notification Center
+   ============================================================ */
+
+
+/* —————— ♥︎ Custom ♥︎ —————— */
+
+:root {
+  /* 顶部距离 */
+  --lock-top-adjust: 18px;
+}
+
+
+/* ============================================================
+   01. FOUNDATION
+   ============================================================ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #f7f7f7;
+}
+
+.ios-device {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+
+  background: #f7f7f7;
+  color: #ffffff;
+
+  font-family:
+    "Helvetica Neue",
+    "Hiragino Kaku Gothic ProN",
+    "Hiragino Sans",
+    "PingFang SC",
+    sans-serif;
+
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ios-device *,
+.ios-device *::before,
+.ios-device *::after {
+  box-sizing: border-box;
+}
+
+
+/* ============================================================
+   02. DEVICE
+   ============================================================ */
+
+/* ---------- Front Camera ---------- */
+
+.ios-camera {
+  position: absolute;
+  z-index: 5;
+  left: calc(50% - 64px);
+
+  top: calc(
+    var(--safe-top, env(safe-area-inset-top, 0px))
+    + var(--lock-top-adjust)
+    + 24px
+  );
+
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle at 38% 34%,
+    #52628a 0%,
+    #263456 16%,
+    #11182c 34%,
+    #07080d 62%,
+    #18181c 100%
+  );
+
+  box-shadow:
+    inset 0 0 2px rgba(255,255,255,.24),
+    0 0 0 1px rgba(0,0,0,.12),
+    0 1px 1px rgba(0,0,0,.12),
+    58px -20px 0 -2px #171719;
+}
+
+
+/* ---------- Earpiece ---------- */
+
+.ios-earpiece {
+  position: absolute;
+  z-index: 5;
+  left: calc(50% - 32px);
+
+  top: calc(
+    var(--safe-top, env(safe-area-inset-top, 0px))
+    + var(--lock-top-adjust)
+    + 27px
+  );
+
+  width: 64px;
+  height: 6px;
+  border-radius: 999px;
+
+  background: linear-gradient(
+    180deg,
+    #3b3b40 0%,
+    #111114 38%,
+    #08080a 58%,
+    #252529 100%
+  );
+
+  box-shadow:
+    inset 0 1.5px 2px rgba(0,0,0,.8),
+    inset 0 -1px 1px rgba(255,255,255,.16),
+    0 1px 1px rgba(0,0,0,.14);
+}
+
+
+/* ---------- Display Rim ---------- */
+
+.ios-screen {
+  position: absolute;
+
+  top: calc(
+    var(--safe-top, env(safe-area-inset-top, 0px))
+    + var(--lock-top-adjust)
+    + 58px
+  );
+
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  left: 15px;
+  right: 15px;
+
+  border: 2px solid #242427;
+  background: #777984;
+
+  overflow: hidden;
+  isolation: isolate;
+}
+
+
+/* ---------- Home Button ---------- */
+
+.ios-home {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 2px);
+
+  width: 56px;
+  height: 56px;
+
+  transform: translateX(-50%);
+  border-radius: 50%;
+
+  background:
+    radial-gradient(
+      130% 105% at 50% 118%,
+      rgba(255,255,255,.95) 0%,
+      rgba(255,255,255,0) 58%
+    ),
+    linear-gradient(
+      180deg,
+      #e3e3ea 0%,
+      #f1f1f5 52%,
+      #fbfbfd 100%
+    );
+
+  box-shadow:
+    inset 0 1.5px 2px rgba(0,0,0,.1),
+    inset 0 -1.5px 1px rgba(255,255,255,.95),
+    0 0 0 1px rgba(0,0,0,.13),
+    0 0 0 2px rgba(255,255,255,.85),
+    0 0 0 3px rgba(0,0,0,.05),
+    0 3px 8px rgba(0,0,0,.07);
+}
+
+.ios-home::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+
+  width: 20px;
+  height: 20px;
+
+  transform: translate(-50%,-50%);
+
+  border: 1.8px solid #b3b3bc;
+  border-radius: 5.5px;
+
+  box-shadow: 0 1px 0 rgba(255,255,255,.9);
+}
+
+
+/* ============================================================
+   03. WALLPAPER
+   ============================================================ */
+
+.ios-wallpaper {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(0,0,0,.12) 0%,
+      transparent 35%,
+      transparent 65%,
+      rgba(0,0,0,.10) 100%
+    ),
+    url("../mist.webp"),
+    linear-gradient(
+      145deg,
+      #555e74,
+      #9b9eb1 48%,
+      #aaa1b2 72%,
+      #747788
+    );
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  filter: brightness(1);
+  transition: filter .2s ease;
+}
+
+
+/* ============================================================
+   04. STATUS BAR
+   ============================================================ */
+
+.ios-status {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+
+  height: 20px;
+  padding: 0 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  font-family: "Helvetica Neue", sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+
+  color: #ffffff;
+}
+
+.ios-status-left,
+.ios-status-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+
+/* ---------- Signal ---------- */
+
+.ios-signal {
+  display: flex;
+  align-items: center;
+  gap: 1.5px;
+}
+
+.ios-signal i {
+  display: block;
+
+  width: 5.8px;
+  height: 5.8px;
+
+  border: .8px solid currentColor;
+  border-radius: 50%;
+}
+
+.ios-signal i:nth-child(-n+3) {
+  background: currentColor;
+}
+
+
+/* ---------- Wi-Fi ---------- */
+
+.ios-wifi {
+  display: inline-block;
+  flex-shrink: 0;
+
+  width: 13px;
+  height: 12px;
+  margin-left: 1px;
+
+  background: currentColor;
+
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18'%3E%3Cpath d='M0 5.5A15 15 0 0 1 20 5.5L17.6 8.1A11.5 11.5 0 0 0 2.4 8.1ZM4.5 10.2A8.5 8.5 0 0 1 15.5 10.2L13 13A4.7 4.7 0 0 0 7 13ZM8 15A3 3 0 0 1 12 15L10 18Z' fill='black'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+
+/* ---------- Battery ---------- */
+
+.ios-battery {
+  position: relative;
+
+  width: 22px;
+  height: 10px;
+
+  margin-right: 3px;
+  padding: 1.4px;
+
+  border: .8px solid rgba(255,255,255,.65);
+  border-radius: 2.5px;
+}
+
+.ios-battery::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 50%;
+
+  width: 1.8px;
+  height: 4px;
+
+  transform: translateY(-50%);
+
+  border-radius: 0 1px 1px 0;
+  background: rgba(255,255,255,.65);
+}
+
+.ios-battery-fill {
+  height: 100%;
+  width: calc(var(--tp-battery,100) * 1%);
+  max-width: 100%;
+
+  border-radius: .8px;
+  background: currentColor;
+}
+
+
+/* ============================================================
+   05. CENTER TRIGGERS
+   ============================================================ */
+
+.ios-top-grabber.nc-trigger,
+.ios-bottom-grabber.cc-trigger {
+  position: absolute;
+  z-index: 6;
+
+  left: 50%;
+  width: 90px;
+
+  transform: translateX(-50%);
+
+  background: transparent;
+  cursor: pointer;
+}
+
+.nc-trigger {
+  top: 0;
+  height: 30px;
+}
+
+.cc-trigger {
+  bottom: 0;
+  height: 24px;
+}
+
+.nc-trigger::after,
+.cc-trigger::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+
+  width: 32px;
+  height: 3.5px;
+
+  transform: translateX(-50%);
+
+  border-radius: 999px;
+  background: rgba(255,255,255,.45);
+}
+
+.nc-trigger::after {
+  top: 13px;
+}
+
+.cc-trigger::after {
+  bottom: 9px;
+}
+
+
+/* ============================================================
+   06. LOCK SCREEN CLOCK
+   ============================================================ */
+
+.ios-clock {
+  position: absolute;
+  top: clamp(38px,7.5%,54px);
+  left: 0;
+  right: 0;
+
+  text-align: center;
+  color: #ffffff;
+}
+
+
+/* ---------- Time ---------- */
+
+.ios-time {
+  font-family:
+    "HelveticaNeue-UltraLight",
+    "Helvetica Neue",
+    sans-serif;
+
+  font-size: clamp(76px,23vw,110px) !important;
+  font-weight: 100;
+
+  font-variant-numeric: normal;
+  font-feature-settings: normal;
+
+  letter-spacing: -4px;
+  line-height: 1.04;
+  white-space: nowrap;
+
+  -webkit-font-smoothing: antialiased;
+  text-shadow: none;
+}
+
+.ios-time * {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+  letter-spacing: inherit !important;
+}
+
+
+/* ---------- Date ---------- */
+
+.ios-date {
+  margin-top: 2px;
+
+  font-family:
+    "HelveticaNeue-Light",
+    "Helvetica Neue",
+    sans-serif;
+
+  font-size: clamp(18px,5vw,22px);
+  font-weight: 300;
+
+  letter-spacing: -.3px;
+  line-height: 1.3;
+  white-space: nowrap;
+
+  -webkit-font-smoothing: antialiased;
+  text-shadow: none;
+}
+
+
+
+/* ---------- Date Capitalization ---------- */
+
+.ios-date,
+.nc-date {
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+}
+
+.ios-date-word,
+.nc-date-word,
+.ios-date-word *,
+.nc-date-word * {
+  display: inline-block !important;
+  text-transform: lowercase !important;
+  font-variant-caps: normal !important;
+}
+
+.ios-date-word::first-letter,
+.nc-date-word::first-letter,
+.ios-date-word *::first-letter,
+.nc-date-word *::first-letter {
+  text-transform: uppercase !important;
+}
+
+/* ============================================================
+   07. SLIDE TO UNLOCK
+   ============================================================ */
+
+.ios-unlock {
+  position: absolute;
+  bottom: 9%;
+  left: 0;
+  right: 0;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+
+  width: 100%;
+  padding: 14px 0;
+  margin: 0;
+
+  border: none;
+  border-radius: 0;
+  background: transparent;
+
+  font-family:
+    "HelveticaNeue-Light",
+    "Helvetica Neue",
+    sans-serif;
+
+  font-size: clamp(14px,5.5vw,20px);
+  font-weight: 300;
+
+  letter-spacing: -.4px;
+  line-height: 1.5;
+
+  text-transform: lowercase !important;
+  color: #ffffff;
+
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.ios-unlock-arrow {
+  display: block;
+  flex-shrink: 0;
+
+  width: 10px;
+  height: 10px;
+
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+
+  transform: rotate(45deg);
+  opacity: .7;
+}
+
+.ios-unlock-text {
+  color: rgba(255,255,255,.85);
+  text-transform: lowercase !important;
+}
+
+
+/* ---------- Right-to-Left Highlight ---------- */
+
+@supports (-webkit-background-clip: text) {
+
+  .tp-fx .ios-unlock-text {
+    background-image: linear-gradient(
+      90deg,
+      rgba(255,255,255,.55) 30%,
+      rgba(255,255,255,.75) 42%,
+      #ffffff 50%,
+      rgba(255,255,255,.75) 58%,
+      rgba(255,255,255,.55) 70%
+    );
+
+    background-size: 250% 100%;
+
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+
+    animation: ios-unlock-shine-left
+      3.4s ease-in-out infinite;
+  }
+}
+
+@keyframes ios-unlock-shine-left {
+  0% {
+    background-position: -65% center;
+  }
+
+  75%,
+  100% {
+    background-position: 100% center;
+  }
+}
+
+.ios-unlock:active {
+  opacity: .65;
+}
+
+
+/* ============================================================
+   08. LOCK SCREEN CAMERA
+   ============================================================ */
+
+.ios-lock-camera {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+
+  width: 28px;
+  height: 25px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  opacity: .72;
+}
+
+.ios-camera-icon {
+  position: relative;
+
+  width: 24px;
+  height: 16px;
+
+  border-radius: 2.5px;
+  background: currentColor;
+}
+
+.ios-camera-icon::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 7px;
+
+  width: 10px;
+  height: 5px;
+
+  border-radius: 1.5px 1.5px 0 0;
+  background: currentColor;
+}
+
+.ios-camera-icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+
+  width: 9px;
+  height: 9px;
+
+  transform: translate(-50%,-50%);
+
+  border-radius: 50%;
+  border: 2px solid rgba(70,70,80,.65);
+}
+
+
+/* ============================================================
+   09. INTERACTION STATES
+   ============================================================ */
+
+.cc-state,
+.nc-state {
+  position: absolute !important;
+
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+
+  opacity: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+
+  clip-path: inset(50%);
+}
+
+#cc-open:checked ~ .nc-trigger,
+#nc-open:checked ~ .cc-trigger {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+
+/* ============================================================
+   10. CONTROL CENTER
+   ============================================================ */
+
+/* ---------- Dismiss Overlay ---------- */
+
+.cc-dismiss {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+
+  background: rgba(0,0,0,.06);
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    opacity .28s ease,
+    visibility 0s linear .28s;
+}
+
+#cc-open:checked ~ .cc-dismiss {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+
+  transition-delay: 0s;
+}
+
+
+/* ---------- Glass Panel ---------- */
+
+.cc-panel {
+  position: absolute;
+  z-index: 12;
+
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  max-height: 90%;
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  background: rgba(225,229,231,.76);
+
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+
+  border-top: .5px solid rgba(255,255,255,.65);
+
+  box-shadow:
+    0 -2px 12px rgba(0,0,0,.08),
+    inset 0 1px 0 rgba(255,255,255,.2);
+
+  font-family: "Helvetica Neue", Helvetica, sans-serif;
+  color: #42494e;
+
+  transform: translateY(105%);
+
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    transform .34s cubic-bezier(.22,.8,.25,1),
+    visibility 0s linear .34s;
+
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.cc-panel::-webkit-scrollbar {
+  display: none;
+}
+
+#cc-open:checked ~ .cc-panel {
+  transform: translateY(0);
+
+  visibility: visible;
+  pointer-events: auto;
+
+  transition-delay: 0s;
+}
+
+.cc-panel button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  background: transparent;
+  color: inherit;
+  font: inherit;
+
+  appearance: none;
+  -webkit-appearance: none;
+
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cc-panel label,
+.nc-panel label {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+
+/* ---------- Close Handle ---------- */
+
+.cc-handle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 100%;
+  height: 25px;
+}
+
+.cc-handle span {
+  display: block;
+
+  width: 13px;
+  height: 13px;
+
+  border-right: 1.8px solid rgba(50,58,64,.58);
+  border-bottom: 1.8px solid rgba(50,58,64,.58);
+
+  transform: translateY(-3px) rotate(45deg);
+}
+
+
+/* ---------- System Toggles ---------- */
+
+.cc-toggles {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+
+  padding: 6px 17px 15px;
+
+  border-bottom: .5px solid rgba(50,58,64,.20);
+}
+
+.cc-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 47px;
+  height: 47px;
+  aspect-ratio: 1;
+
+  border: .8px solid rgba(50,58,64,.58);
+  border-radius: 50%;
+
+  color: #42494e;
+
+  transition:
+    background .18s ease,
+    color .18s ease,
+    border-color .18s ease;
+}
+
+.cc-panel .cc-toggle .cc-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.cc-toggle.cc-static {
+  cursor: default;
+}
+
+.cc-toggle.cc-on {
+  background: rgba(255,255,255,.95);
+  border-color: transparent;
+  color: #353a3e;
+}
+
+#cc-wall:checked ~ .cc-panel .cc-toggle[for="cc-wall"] {
+  background: rgba(255,255,255,.94);
+  border-color: rgba(255,255,255,.94);
+  color: #353a3e;
+}
+
+
+/* ============================================================
+   11. BRIGHTNESS
+   ============================================================ */
+
+.cc-brightness {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 12px 19px;
+
+  border-bottom: .5px solid rgba(50,58,64,.20);
+}
+
+.cc-brightness > .cc-icon {
+  width: 22px;
+  height: 22px;
+
+  flex-shrink: 0;
+  color: rgba(50,58,64,.58);
+}
+
+.cc-brightness > .cc-sun-small {
+  width: 14px;
+  height: 14px;
+}
+
+.cc-brightness-slider {
+  position: relative;
+
+  flex: 1;
+  height: 30px;
+  min-width: 0;
+}
+
+.cc-brightness-track {
+  position: absolute;
+
+  left: 10px;
+  right: 10px;
+  top: 50%;
+
+  height: 2px;
+
+  transform: translateY(-50%);
+
+  border-radius: 999px;
+  background: rgba(60,70,75,.25);
+}
+
+.cc-brightness-fill {
+  position: relative;
+
+  width: 100%;
+  height: 100%;
+
+  background: rgba(255,255,255,.95);
+  border-radius: 999px;
+
+  transition: width .2s ease;
+}
+
+.cc-brightness-fill::after {
+  content: "";
+  position: absolute;
+
+  right: 0;
+  top: 50%;
+
+  width: 24px;
+  height: 24px;
+
+  transform: translate(50%,-50%);
+
+  background: #fafafa;
+  border-radius: 50%;
+
+  box-shadow:
+    0 1px 3px rgba(0,0,0,.20),
+    0 0 0 .5px rgba(0,0,0,.05);
+}
+
+.cc-brightness-options {
+  position: absolute;
+  inset: 0;
+
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+}
+
+.cc-brightness-options label {
+  display: block;
+  height: 100%;
+}
+
+
+/* ---------- Brightness States ---------- */
+
+#cc-b1:checked ~ .cc-panel .cc-brightness-fill {
+  width: 12%;
+}
+
+#cc-b2:checked ~ .cc-panel .cc-brightness-fill {
+  width: 40%;
+}
+
+#cc-b3:checked ~ .cc-panel .cc-brightness-fill {
+  width: 70%;
+}
+
+#cc-b4:checked ~ .cc-panel .cc-brightness-fill {
+  width: 100%;
+}
+
+#cc-b1:checked ~ .ios-wallpaper {
+  filter: brightness(.40);
+}
+
+#cc-b2:checked ~ .ios-wallpaper {
+  filter: brightness(.65);
+}
+
+#cc-b3:checked ~ .ios-wallpaper {
+  filter: brightness(.85);
+}
+
+#cc-b4:checked ~ .ios-wallpaper {
+  filter: brightness(1);
+}
+
+
+/* ---------- Alternate Wallpaper ---------- */
+
+#cc-wall:checked ~ .ios-wallpaper {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(0,0,0,.12),
+      transparent 35%,
+      transparent 65%,
+      rgba(0,0,0,.10)
+    ),
+    url("../mist.webp"),
+    url("../mist.webp");
+}
+
+
+/* ============================================================
+   12. VOICE PLAYER
+   ============================================================ */
+
+.cc-player {
+  padding: 17px 19px 14px;
+
+  text-align: center;
+
+  border-bottom: .5px solid rgba(50,58,64,.20);
+}
+
+.cc-player-line {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -.2px;
+
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.cc-player-artist {
+  margin-top: 3px;
+
+  font-size: 12px;
+  font-weight: 300;
+
+  color: rgba(50,58,64,.58);
+}
+
+
+/* ---------- Playback Controls ---------- */
+
+.cc-player-controls {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  align-items: center;
+  justify-items: center;
+
+  width: 76%;
+  max-width: 250px;
+
+  margin: 9px auto 4px;
+}
+
+.cc-track-button,
+.cc-panel .cc-play {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 48px;
+  height: 44px;
+}
+
+.cc-track-button {
+  cursor: default;
+}
+
+.cc-track-button .cc-icon {
+  width: 26px;
+  height: 24px;
+}
+
+.cc-play .cc-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.cc-play:active {
+  opacity: .5;
+}
+
+
+/* ---------- Volume ---------- */
+
+.cc-volume {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+
+  height: 32px;
+  padding: 0 1px;
+}
+
+.cc-volume .cc-icon {
+  width: 20px;
+  height: 20px;
+
+  color: rgba(50,58,64,.58);
+}
+
+.cc-volume .cc-volume-low {
+  width: 15px;
+  height: 15px;
+}
+
+.cc-volume-track {
+  position: relative;
+
+  flex: 1;
+  height: 2px;
+
+  border-radius: 999px;
+  background: rgba(60,70,75,.25);
+}
+
+.cc-volume-fill {
+  position: relative;
+
+  width: 65%;
+  height: 100%;
+
+  border-radius: 999px;
+  background: rgba(255,255,255,.95);
+}
+
+.cc-volume-fill::after {
+  content: "";
+  position: absolute;
+
+  right: 0;
+  top: 50%;
+
+  width: 20px;
+  height: 20px;
+
+  transform: translate(50%,-50%);
+
+  border-radius: 50%;
+  background: #fafafa;
+
+  box-shadow:
+    0 1px 3px rgba(0,0,0,.18),
+    0 0 0 .5px rgba(0,0,0,.05);
+}
+
+
+/* ============================================================
+   13. AIRDROP & QUICK APPS
+   ============================================================ */
+
+/* ---------- AirDrop ---------- */
+
+.cc-panel .cc-airdrop {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+
+  width: 100%;
+  min-height: 47px;
+
+  padding: 10px 14px;
+
+  border-bottom: .5px solid rgba(50,58,64,.20);
+
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.cc-airdrop .cc-airdrop-icon {
+  width: 22px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.cc-airdrop:active {
+  background: rgba(255,255,255,.18);
+}
+
+
+/* ---------- Quick Apps ---------- */
+
+.cc-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 8px;
+
+  padding: 17px 12px 20px;
+}
+
+.cc-panel .cc-app {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.cc-app-icon {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 46px;
+  height: 46px;
+
+  border: 1px solid rgba(50,58,64,.58);
+  border-radius: 9px;
+
+  transition: background .15s ease;
+}
+
+.cc-app-icon .cc-icon {
+  width: 25px;
+  height: 25px;
+}
+
+.cc-app-name {
+  display: block;
+  width: 100%;
+
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
+
+  color: rgba(50,58,64,.58);
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-app:active .cc-app-icon {
+  background: rgba(255,255,255,.75);
+}
+
+
+/* ============================================================
+   14. CONTROL CENTER ICONS
+   ============================================================ */
+
+.cc-icon {
+  display: block;
+
+  width: 24px;
+  height: 24px;
+
+  flex-shrink: 0;
+
+  background-color: currentColor;
+
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+
+/* ---------- Airplane ---------- */
+
+.cc-plane {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 47 47'%3E%3Cpath fill-rule='evenodd' d='M31.9595 21.9118C32.8324 21.9118 33.5 22.6 33.5 23.5C33.5 24.4 32.8324 25.0882 31.9595 25.0882H26.8658L20.6351 32.5H19.0946L22.4495 25.0882H17.4807L15.5135 27.7353H15V19.2647H15.5135L17.4807 21.9118H22.4495L19.0946 14.5H20.6351L26.8658 21.9118H31.9595Z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- Wi-Fi ---------- */
+
+.cc-wifi {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 47 47'%3E%3Cpath fill-rule='evenodd' d='M23.4922 18.2883C27.0485 18.2883 30.2895 19.5983 32.7746 21.7465L34.5 19.8415C31.5568 17.2865 27.7128 15.5 23.4922 15.5C19.278 15.5 15.4396 17.2811 12.5 19.828L14.2218 21.7356C16.705 19.5938 19.9405 18.2883 23.4922 18.2883ZM23.4922 23.7871C25.6236 23.7871 27.5708 24.561 29.0726 25.8358L30.8979 23.8196C28.9113 22.1145 26.3273 21.0006 23.4922 21.0006C20.6626 21.0006 18.0804 22.1118 16.0957 23.8115L17.9182 25.8304C19.4192 24.5583 21.3636 23.7871 23.4922 23.7871ZM27.2464 27.8519C26.2302 27.0084 24.9217 26.4244 23.4913 26.4244C22.0637 26.4244 20.757 27.0075 19.7408 27.8474L23.4913 32L27.2464 27.8519Z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- Bluetooth ---------- */
+
+.cc-bluetooth {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 47 47'%3E%3Cpath fill-rule='evenodd' d='M24.5844 30.5575V24.8096L27.3236 27.8214L24.5844 30.5575ZM27.4494 19.2136L24.5844 22.1234V16.6107L27.4494 19.2136ZM25.2726 23.5175L29.5237 19.2136L23.1809 13H23.0311V21.6421L18.7258 17.085L17.5 18.3779L22.6802 23.5175L17.5 28.6564L18.7258 29.9492L23.0311 25.3922V34.0335H23.3052L29.5855 27.8043L25.2726 23.5175Z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- Do Not Disturb ---------- */
+
+.cc-moon {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 47 47'%3E%3Cpath fill-rule='evenodd' d='M31.8542 26.8541C30.5243 30.1635 27.285 32.4999 23.5 32.4999C18.5294 32.4999 14.5 28.4705 14.5 23.4999C14.5 19.715 16.8365 16.4757 20.1458 15.1458C19.7292 16.1823 19.5 17.3144 19.5 18.4999C19.5 23.4705 23.5294 27.4999 28.5 27.4999C29.6856 27.4999 30.8176 27.2707 31.8542 26.8541V26.8541Z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- Rotation Lock ---------- */
+
+.cc-lock {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 47 47'%3E%3Cpath d='M33.9883 23C33.7273 17.4332 29.1314 13 23.5 13C17.701 13 13 17.701 13 23.5C13 29.299 17.701 34 23.5 34C26.5635 34 29.3205 32.6881 31.2399 30.5954L30.2635 29.4378C28.6141 31.3151 26.1954 32.5 23.5 32.5C18.5294 32.5 14.5 28.4706 14.5 23.5C14.5 18.5294 18.5294 14.5 23.5 14.5C28.3028 14.5 32.2269 18.262 32.4863 23H30.2574L33 27.7426L35.7426 23H33.9883V23Z'/%3E%3Cpath fill-rule='evenodd' d='M20 23H21V20.9974C21 19.6181 22.1221 18.5 23.5 18.5C24.8807 18.5 26 19.6228 26 20.9974V23H27V28H20V23ZM25 20.9974V23.0026H22V20.9974C22 20.1718 22.673 19.5 23.5 19.5C24.3267 19.5 25 20.1734 25 20.9974Z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- Brightness ---------- */
+
+.cc-sun {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg stroke='black' stroke-width='1.6' stroke-linecap='round' fill='none'%3E%3Ccircle cx='12' cy='12' r='4.5'/%3E%3Cpath d='M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+
+/* ---------- Playback ---------- */
+
+.cc-previous {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 24'%3E%3Cpath d='M14 3L1 12L14 21V3ZM27 3L14 12L27 21V3Z'/%3E%3C/svg%3E");
+}
+
+.cc-next {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 24'%3E%3Cpath d='M1 3L14 12L1 21V3ZM14 3L27 12L14 21V3Z'/%3E%3C/svg%3E");
+}
+
+.cc-play-icon {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M7 2L25 14L7 26Z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- Volume ---------- */
+
+.cc-volume-low {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h4l6-5v16l-6-5H3Z'/%3E%3Cpath d='M16 8q5 4 0 8' stroke='black' stroke-width='1.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+}
+
+.cc-volume-high {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 9h4l6-5v16l-6-5H1Z'/%3E%3Cpath d='M14 8q5 4 0 8M17 4q9 8 0 16' stroke='black' stroke-width='1.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- AirDrop ---------- */
+
+.cc-airdrop-icon {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 20'%3E%3Cpath fill-rule='evenodd' d='M0 10.6803C0 4.7813 4.81311 0 10.7502 0C16.6874 0 21.5 4.7813 21.5 10.6803C21.5 14.6862 19.2769 18.1724 15.9929 20L15.4894 19.1431C18.4774 17.4874 20.5005 14.3201 20.5005 10.6803C20.5005 5.33022 16.1349 0.993517 10.7502 0.993517C5.36512 0.993517 1.00002 5.33072 1.00002 10.6803C1.00002 14.2023 2.89757 17.2753 5.72613 18.9712L5.18562 19.8058C2.08055 17.933 0 14.5525 0 10.6803ZM10.7498 5.96061C13.3733 5.96061 15.4999 8.07382 15.4999 10.6798C15.4999 12.4895 14.4743 14.0593 12.9693 14.8511L12.4648 13.9907C13.6723 13.3722 14.4998 12.1234 14.4998 10.6798C14.4998 8.62224 12.8203 6.95412 10.7498 6.95412C8.6782 6.95412 6.99966 8.62224 6.99966 10.6798C6.99966 12.0981 7.79718 13.331 8.97121 13.9604L8.4297 14.796C6.98016 13.9882 5.99914 12.4488 5.99914 10.6798C5.99914 8.07332 8.12619 5.96061 10.7498 5.96061ZM10.7498 7.94814C12.2688 7.94814 13.4998 9.17116 13.4998 10.6798C13.4998 11.7573 12.8673 12.6798 11.9558 13.1244L11.4538 12.2694C12.0693 12.0002 12.4998 11.3907 12.4998 10.6798C12.4998 9.72008 11.7163 8.94116 10.7498 8.94116C9.78323 8.94116 8.99971 9.72008 8.99971 10.6798C8.99971 11.3971 9.43722 12.0121 10.0612 12.2779L9.52072 13.1119C8.6222 12.6624 7.99969 11.7473 7.99969 10.6798C7.99969 9.17116 9.23071 7.94814 10.7498 7.94814ZM10.7502 11.4254C11.1645 11.4254 11.5003 11.0918 11.5003 10.6803C11.5003 10.2688 11.1645 9.93517 10.7502 9.93517C10.336 9.93517 10.0002 10.2688 10.0002 10.6803C10.0002 11.0918 10.336 11.4254 10.7502 11.4254ZM17.5004 10.6798C17.5004 6.97648 14.4783 3.97407 10.7502 3.97407C7.02216 3.97407 4.00009 6.97648 4.00009 10.6798C4.00009 13.1497 5.34812 15.3017 7.34867 16.4661L7.88968 15.631C6.16464 14.6449 5.00012 12.7995 5.00012 10.6798C5.00012 7.5249 7.57468 4.96709 10.7507 4.96709C13.9263 4.96709 16.5009 7.5249 16.5009 10.6798C16.5009 12.8551 15.2764 14.7458 13.4753 15.711L13.9793 16.5699C16.0769 15.4323 17.5004 13.2217 17.5004 10.6798ZM1.99955 10.6933C1.99955 5.8921 5.91664 2 10.7498 2C15.5824 2 19.5 5.8926 19.5 10.6933C19.5 13.9674 17.6769 16.8153 14.9863 18.2991L14.4828 17.4412C16.8769 16.1313 18.5004 13.6018 18.5004 10.6938C18.5004 6.44202 15.0303 2.99451 10.7502 2.99451C6.46965 2.99451 2.99957 6.44152 2.99957 10.6938C2.99957 13.5139 4.53111 15.9733 6.80766 17.3146L6.26665 18.1491C3.71409 16.6305 1.99955 13.8646 1.99955 10.6933Z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- Quick Apps ---------- */
+
+.cc-message {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M12 3C5.8 3 1 6.7 1 11.3c0 2.9 1.9 5.4 4.8 6.9L4 22l6-2.6c.7.1 1.3.2 2 .2 6.2 0 11-3.7 11-8.3S18.2 3 12 3z'/%3E%3C/svg%3E");
+}
+
+.cc-timer {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='12' cy='13' r='8.5'/%3E%3Cpath d='M9 1h6m-3 0v3m6 2 2-2M12 8v5l3 2'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.cc-book {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-2-1-6-2-10 1zm0 0v16' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.cc-camera {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' fill-rule='evenodd' d='M2 6h5l2-3h6l2 3h5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm10 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zm0 1.7a3.8 3.8 0 1 1 0 7.6 3.8 3.8 0 0 1 0-7.6z'/%3E%3C/svg%3E");
+}
+
+
+/* ============================================================
+   15. NOTIFICATION CENTER
+   ============================================================ */
+
+/* ---------- Glass Panel ---------- */
+
+.nc-panel {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+
+  background: rgba(25,29,33,.77);
+
+  -webkit-backdrop-filter: blur(26px) saturate(125%);
+  backdrop-filter: blur(26px) saturate(125%);
+
+  font-family:
+    "Helvetica Neue",
+    "Hiragino Sans",
+    Helvetica,
+    sans-serif;
+
+  font-size: 15px;
+  font-weight: 300;
+  line-height: 1.5;
+
+  color: #ffffff;
+
+  transform: translateY(-102%);
+
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    transform .36s cubic-bezier(.22,.8,.25,1),
+    visibility 0s linear .36s;
+}
+
+#nc-open:checked ~ .nc-panel {
+  transform: translateY(0);
+
+  visibility: visible;
+  pointer-events: auto;
+
+  transition-delay: 0s;
+}
+
+
+/* ---------- Status Bar ---------- */
+
+.nc-panel .nc-status {
+  position: relative;
+
+  top: auto;
+  left: auto;
+  right: auto;
+
+  flex-shrink: 0;
+
+  height: 30px;
+  padding: 0 12px;
+
+  font-size: 12px;
+  font-weight: 400;
+
+  color: #ffffff;
+}
+
+.nc-status-time {
+  position: absolute;
+
+  left: 50%;
+  top: 50%;
+
+  transform: translate(-50%,-50%);
+
+  font-size: 12px;
+  font-weight: 500;
+
+  white-space: nowrap;
+}
+
+
+/* ---------- Segmented Control ---------- */
+
+.nc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+
+  flex-shrink: 0;
+
+  margin: 3px 15px 14px;
+  height: 29px;
+
+  border: .8px solid rgba(255,255,255,.66);
+  border-radius: 5px;
+
+  overflow: hidden;
+}
+
+.nc-tabs label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 0;
+
+  font-family: "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+
+  color: #ffffff;
+
+  border-right: .8px solid rgba(255,255,255,.55);
+
+  transition:
+    background .18s ease,
+    color .18s ease;
+}
+
+.nc-tabs label:last-child {
+  border-right: 0;
+}
+
+#nc-today:checked ~ .nc-panel .nc-tabs label[for="nc-today"],
+#nc-all:checked ~ .nc-panel .nc-tabs label[for="nc-all"],
+#nc-missed:checked ~ .nc-panel .nc-tabs label[for="nc-missed"] {
+  background: rgba(235,235,237,.84);
+  color: #303236;
+}
+
+
+/* ---------- Content & Tabs ---------- */
+
+.nc-content {
+  position: relative;
+
+  flex: 1;
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+.nc-page {
+  display: none;
+
+  width: 100%;
+  height: 100%;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+
+  padding-bottom: 15px;
+}
+
+.nc-page::-webkit-scrollbar {
+  display: none;
+}
+
+#nc-today:checked ~ .nc-panel .nc-today,
+#nc-all:checked ~ .nc-panel .nc-all,
+#nc-missed:checked ~ .nc-panel .nc-missed {
+  display: block;
+}
+
+
+/* ============================================================
+   16. TODAY VIEW
+   ============================================================ */
+
+/* ---------- Date ---------- */
+
+.nc-summary {
+  padding: 3px 15px 18px;
+}
+
+.nc-date {
+  margin-bottom: 8px;
+
+  font-family:
+    "HelveticaNeue-Light",
+    "Helvetica Neue",
+    sans-serif;
+
+  font-size: 24px;
+  font-weight: 300;
+
+  line-height: 1.2;
+  letter-spacing: -.6px;
+}
+
+
+/* ---------- Weather ---------- */
+
+.nc-weather-greeting {
+  margin-top: 8px;
+
+  font-size: 15px;
+  font-weight: 300;
+  line-height: 1.5;
+
+  color: rgba(255,255,255,.76);
+}
+
+.nc-weather-widget {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  min-height: 58px;
+  margin-top: 9px;
+}
+
+.nc-weather-symbol {
+  display: block;
+  flex-shrink: 0;
+
+  width: 46px;
+  height: 38px;
+
+  background: rgba(255,255,255,.93);
+
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48'%3E%3Cpath d='M15 39C7 39 3 32 5 25C6 19 12 15 18 16C20 7 29 3 37 6C45 8 48 15 48 21C56 20 61 25 61 31C61 36 57 39 51 39Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.nc-temperature {
+  font-family:
+    "HelveticaNeue-UltraLight",
+    "Helvetica Neue",
+    sans-serif;
+
+  font-size: 37px;
+  font-weight: 100;
+
+  letter-spacing: -1.5px;
+  line-height: 1;
+}
+
+.nc-temperature * {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+}
+
+.nc-weather-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+
+  margin-left: auto;
+
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.4;
+
+  color: rgba(255,255,255,.76);
+}
+
+.nc-weather-detail small {
+  margin-top: 2px;
+
+  font-size: 10px;
+
+  color: rgba(255,255,255,.48);
+}
+
+
+/* ---------- Section Header ---------- */
+
+.nc-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  min-height: 32px;
+  padding: 4px 15px;
+
+  background: rgba(255,255,255,.07);
+
+  border-top: .5px solid rgba(255,255,255,.18);
+  border-bottom: .5px solid rgba(255,255,255,.18);
+
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.3;
+
+  color: #ffffff;
+}
+
+
+/* ---------- Calendar ---------- */
+
+.nc-calendar {
+  padding: 12px 15px 16px;
+}
+
+.nc-calendar-event {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-bottom: 12px;
+}
+
+.nc-calendar-time {
+  flex-shrink: 0;
+  width: 42px;
+
+  font-size: 10px;
+  font-weight: 400;
+  text-align: right;
+
+  color: rgba(255,255,255,.48);
+}
+
+.nc-event {
+  flex: 1;
+  min-width: 0;
+
+  padding: 5px 8px 5px 10px;
+
+  border-left: 2px solid #a2bbd5;
+  background: rgba(255,255,255,.07);
+
+  overflow: hidden;
+}
+
+.nc-event-title {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.nc-event-subtitle {
+  margin-top: 2px;
+
+  font-size: 11px;
+  line-height: 1.3;
+
+  color: rgba(255,255,255,.76);
+}
+
+
+/* ---------- Calendar Timeline ---------- */
+
+.nc-calendar-grid {
+  position: relative;
+}
+
+.nc-hour {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  height: 33px;
+}
+
+.nc-hour span {
+  flex-shrink: 0;
+  width: 42px;
+
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1;
+
+  text-align: right;
+
+  color: rgba(255,255,255,.48);
+}
+
+.nc-hour i {
+  flex: 1;
+
+  height: .5px;
+  margin-top: 5px;
+
+  background: rgba(255,255,255,.18);
+}
+
+.nc-hour:last-child {
+  height: 12px;
+}
+
+
+/* ============================================================
+   17. ALL & MISSED
+   ============================================================ */
+
+/* ---------- Dismiss Decoration ---------- */
+
+.nc-section-cross {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin-left: auto;
+
+  width: 20px;
+  height: 20px;
+
+  font-size: 19px;
+  font-weight: 300;
+  line-height: 1;
+
+  color: rgba(255,255,255,.48);
+
+  cursor: default;
+}
+
+
+/* ---------- Messages ---------- */
+
+.nc-message {
+  padding: 12px 15px 15px;
+
+  border-bottom: .5px solid rgba(255,255,255,.18);
+
+  cursor: pointer;
+}
+
+.nc-message:active {
+  background: rgba(255,255,255,.08);
+}
+
+.nc-message-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+
+  margin-bottom: 3px;
+}
+
+.nc-message-meta strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.nc-message-meta > span {
+  font-size: 11px;
+  color: rgba(255,255,255,.48);
+}
+
+.nc-message-text {
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.45;
+
+  color: rgba(255,255,255,.76);
+
+  overflow-wrap: anywhere;
+
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+
+  overflow: hidden;
+}
+
+
+/* ---------- Mail ---------- */
+
+.nc-mail-preview {
+  padding: 11px 15px 15px;
+
+  border-bottom: .5px solid rgba(255,255,255,.18);
+
+  font-family:
+    "Helvetica Neue",
+    "Hiragino Sans",
+    "PingFang SC",
+    sans-serif;
+
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.nc-mail-sender {
+  margin-bottom: 2px;
+
+  font-size: 15px;
+  font-weight: 500;
+
+  color: #ffffff;
+}
+
+.nc-mail-subject {
+  margin-bottom: 3px;
+
+  font-size: 14px;
+  font-weight: 400;
+
+  color: #ffffff;
+}
+
+.nc-mail-body {
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.5;
+
+  color: rgba(255,255,255,.76);
+
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+
+  overflow: hidden;
+}
+
+
+/* ---------- Empty App Rows ---------- */
+
+.nc-empty-row {
+  padding: 13px 15px 16px;
+
+  font-size: 13px;
+  font-weight: 300;
+
+  color: rgba(255,255,255,.48);
+}
+
+
+/* ---------- Missed ---------- */
+
+.nc-missed {
+  position: relative;
+}
+
+.nc-empty {
+  position: absolute;
+
+  top: 43%;
+  left: 0;
+  right: 0;
+
+  transform: translateY(-50%);
+
+  padding: 0 15px;
+
+  font-family:
+    "HelveticaNeue-Light",
+    "Helvetica Neue",
+    sans-serif;
+
+  font-size: 17px;
+  font-weight: 300;
+
+  letter-spacing: -.3px;
+  line-height: 1.4;
+
+  text-align: center;
+
+  color: rgba(255,255,255,.76);
+}
+
+
+/* ============================================================
+   18. NOTIFICATION APP ICONS
+   ============================================================ */
+
+.nc-app-icon {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 22px;
+  height: 22px;
+
+  padding: 0;
+
+  border-radius: 4.8px;
+  overflow: hidden;
+
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  box-shadow: none;
+}
+
+
+/* ---------- Calendar ---------- */
+
+.nc-calendar-icon {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+
+  background: #ffffff;
+  color: #171719;
+
+  font-family: "Helvetica Neue", sans-serif;
+}
+
+.nc-calendar-icon span {
+  display: block;
+
+  width: 100%;
+  max-width: 20px;
+
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.nc-calendar-icon span,
+.nc-calendar-icon span * {
+  font-size: 4px !important;
+  font-weight: 400 !important;
+
+  line-height: 1.2;
+
+  color: #ff0000;
+  text-transform: lowercase !important;
+}
+
+.nc-calendar-icon span::first-letter {
+  text-transform: uppercase !important;
+}
+
+.nc-calendar-icon strong,
+.nc-calendar-icon strong * {
+  font-family:
+    "HelveticaNeue-UltraLight",
+    "Helvetica Neue",
+    sans-serif !important;
+
+  font-size: 16px !important;
+  font-weight: 100 !important;
+
+  letter-spacing: -.5px;
+  line-height: 1;
+
+  color: #000000;
+}
+
+
+/* ---------- Messages ---------- */
+
+.nc-messages-icon {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cpath fill='white' d='M52 29.25C52 39.3292 42.1503 47.5 30 47.5C28.5307 47.5 27.095 47.3805 25.7063 47.1526C24.4829 47.0341 23.7564 47.1474 22.5024 47.5353C22.0388 47.6787 21.4971 47.9684 20.8762 48.3003C19.4854 49.044 17.6975 50 15.5 50C15.4586 50 15.5978 49.8622 15.8361 49.6262C16.625 48.845 18.5 46.9883 18.5 45.5V44.8112C12.2009 41.6009 8 35.8324 8 29.25C8 19.1708 17.8497 11 30 11C42.1503 11 52 19.1708 52 29.25Z'/%3E%3C/svg%3E"),
+    linear-gradient(180deg,#67ff81,#01b41f);
+}
+
+
+/* ---------- Mail ---------- */
+
+.nc-mail-icon {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cpath fill='white' fill-rule='evenodd' d='M49.2591 42.9662C49.1768 42.9882 49.0903 43 49.0013 43H10.9987C10.9096 43 10.8231 42.9883 10.7408 42.9663L22.5882 31.1252L25.1038 33.7023C27.8061 36.4707 32.1937 36.4709 34.8962 33.7023L37.4118 31.1252L49.2591 42.9662ZM50 41.7018V18.2135C50 18.0937 49.9789 17.9787 49.9402 17.8722C49.8811 18.009 38.1102 30.1106 38.1102 30.1106L49.9661 41.9603C49.9882 41.8778 50 41.7912 50 41.7018ZM10 41.8016V18.3133C10 18.1935 10.0212 18.0787 10.06 17.9722C10.119 18.1089 21.8898 30.2105 21.8898 30.2105L10.0338 42.0602C10.0118 41.9777 10 41.891 10 41.8016ZM49.3074 17.019L34.1804 32.5036C31.8704 34.8701 28.1295 34.8699 25.8196 32.5036C25.8196 32.5036 15.7365 22.1821 10.695 17.0214C10.6493 16.9747 49.3074 17.019 49.3074 17.019Z'/%3E%3C/svg%3E"),
+    linear-gradient(180deg,#1e51ee,#19e6ff);
+}
+
+
+/* ---------- Phone ---------- */
+
+.nc-phone-icon {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cpath fill='white' d='M13.7817 26.1784C11.5585 22.1496 10.7109 18.9017 10.7109 16.7079C10.7109 14.5142 11.2502 13.885 11.7974 13.3767C12.3445 12.8684 14.812 11.3479 15.2324 11.0643C15.6528 10.7808 17.2573 10.2297 18.2636 11.6765C19.2698 13.1233 21.1647 16.0281 22.4711 17.9579C24.5211 20.6912 22.8879 21.8911 22.3604 22.6103C21.3896 23.9337 20.8307 24.2601 20.8307 25.8851C20.8307 27.5101 25.3743 32.1267 26.4607 33.2642C27.5389 34.3931 32.0661 38.36 33.469 38.5721C34.8817 38.7857 36.7729 37.2908 37.175 36.9117C39.2206 35.342 40.3752 36.532 41.3175 37.0493C42.2597 37.5666 46.5168 40.2181 47.836 41.1118C49.0776 42.0056 49 43.3868 49 43.3868C49 43.3868 48.1167 45.9643 46.1288 47.9368C45.64 48.4218 44.8095 48.993 42.7143 48.993C40.619 48.993 38.3804 48.6105 33.0601 45.686C28.7068 43.293 24.5569 39.5457 22.384 37.352C20.1336 35.1583 16.3213 30.7804 13.7817 26.1784Z'/%3E%3C/svg%3E"),
+    linear-gradient(180deg,#67ff81,#01b41f);
+}
+
+
+/* ============================================================
+   19. NOTIFICATION CENTER CLOSE HANDLE
+   ============================================================ */
+
+.nc-close {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 100%;
+  height: 30px;
+
+  background: transparent;
+}
+
+.nc-close span {
+  display: block;
+
+  width: 12px;
+  height: 12px;
+
+  border-top: 1.8px solid rgba(255,255,255,.65);
+  border-left: 1.8px solid rgba(255,255,255,.65);
+
+  transform: translateY(3px) rotate(45deg);
+}
+
+.nc-close:active span {
+  opacity: .5;
+}
+
+
+/* ============================================================
+   20. RESPONSIVE ADAPTATION
+   ============================================================ */
+
+@media (max-width: 360px) {
+
+  .cc-toggle {
+    width: 38px;
+    height: 38px;
+  }
+
+  .cc-toggles {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+@media (max-width: 350px) {
+
+  .nc-tabs {
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+
+  .nc-summary,
+  .nc-section-header,
+  .nc-calendar,
+  .nc-message,
+  .nc-mail-preview,
+  .nc-empty-row {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .nc-date {
+    font-size: 22px;
+  }
+
+  .nc-weather-greeting {
+    font-size: 14px;
+  }
+
+  .nc-calendar {
+    padding-top: 9px;
+    padding-bottom: 12px;
+  }
+
+  .nc-status-time {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 340px) {
+
+  .cc-app-icon {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+
+/* ============================================================
+   21. MOTION
+   ============================================================ */
+
+.tp-paused .ios-device *,
+.tp-paused .ios-device *::before,
+.tp-paused .ios-device *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .tp-fx .ios-unlock-text {
+    animation: none !important;
+    background-image: none !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+
+  .cc-panel,
+  .cc-dismiss,
+  .cc-toggle,
+  .cc-brightness-fill,
+  .cc-app-icon,
+  .nc-panel,
+  .nc-tabs label,
+  .ios-wallpaper {
+    transition: none !important;
+  }
+}
+
+
+/* ============================================================
+   22. BLACK & SLATE
+   ============================================================ */
+
+/* ---------- Black Device ---------- */
+
+.ios-device:has(#cc-dark:checked) {
+  background: #111;
+}
+
+
+/* ---------- Display Rim ---------- */
+
+.ios-device:has(#cc-dark:checked) .ios-screen {
+  border-color: #fff;
+}
+
+
+/* ---------- Front Camera ---------- */
+
+.ios-device:has(#cc-dark:checked) .ios-camera {
+  box-shadow:
+    inset 0 0 2px rgba(255,255,255,.16),
+    0 0 0 1px rgba(0,0,0,.55),
+    0 1px 1px rgba(255,255,255,.05),
+    58px -20px 0 -2px #101012;
+}
+
+
+/* ---------- Earpiece ---------- */
+
+.ios-device:has(#cc-dark:checked) .ios-earpiece {
+  background: linear-gradient(
+    180deg,
+    #26262a 0%,
+    #08080a 38%,
+    #050507 58%,
+    #19191c 100%
+  );
+
+  box-shadow:
+    inset 0 1.5px 2px rgba(0,0,0,.9),
+    inset 0 -1px 1px rgba(255,255,255,.08),
+    0 1px 0 rgba(255,255,255,.05);
+}
+
+
+/* ---------- Black Home Button ---------- */
+
+.ios-device:has(#cc-dark:checked) .ios-home {
+  background:
+    radial-gradient(
+      130% 105% at 50% 118%,
+      rgba(255,255,255,.06) 0%,
+      transparent 58%
+    ),
+    linear-gradient(
+      180deg,
+      #101012 0%,
+      #1a1a1d 52%,
+      #242427 100%
+    );
+
+  box-shadow:
+    inset 0 1.5px 2px rgba(0,0,0,.65),
+    inset 0 -1px 1px rgba(255,255,255,.06),
+    0 0 0 1px #09090b,
+    0 0 0 2px rgba(255,255,255,.035),
+    0 3px 8px rgba(0,0,0,.2);
+}
+
+.ios-device:has(#cc-dark:checked) .ios-home::after {
+  border-color: #929297;
+
+  box-shadow:
+    0 1px 0 rgba(0,0,0,.7);
+}
+
+
+/* ---------- Appearance Toggle ---------- */
+
+#cc-dark:checked ~ .cc-panel .cc-toggle[for="cc-dark"] {
+  background: rgba(255,255,255,.94);
+  border-color: rgba(255,255,255,.94);
+  color: #353a3e;
+}
+
+
+/* ---------- Appearance Transition ---------- */
+
+.ios-device {
+  transition: background-color .3s ease;
+}
+
+.ios-screen {
+  transition: border-color .3s ease;
+}
+
+.ios-home::after {
+  transition: border-color .3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-device,
+  .ios-screen,
+  .ios-home::after {
+    transition: none !important;
+  }
+}
+
+
+/* ============================================================
+   23. CAMERA
+   ============================================================ */
+
+/* ---------- Interaction States ---------- */
+
+.cam-state {
+  position: absolute !important;
+
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+
+  opacity: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+
+  clip-path: inset(50%);
+}
+
+.ios-lock-camera {
+  cursor: pointer;
+}
+
+.ios-lock-camera:active {
+  opacity: .4;
+}
+
+
+/* ---------- Camera Panel ---------- */
+
+.cam-panel {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+  isolation: isolate;
+
+  background: #080809;
+  color: #ffffff;
+
+  font-family:
+    "Helvetica Neue",
+    "Hiragino Sans",
+    sans-serif;
+
+  transform: translateY(105%);
+
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    transform .36s cubic-bezier(.22,.8,.25,1),
+    visibility 0s linear .36s;
+}
+
+#cam-open:checked ~ .cam-panel {
+  transform: translateY(0);
+
+  visibility: visible;
+  pointer-events: auto;
+
+  transition-delay: 0s;
+}
+
+#cam-open:checked ~ .nc-trigger,
+#cam-open:checked ~ .cc-trigger,
+#cc-open:checked ~ .ios-lock-camera,
+#nc-open:checked ~ .ios-lock-camera {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cam-panel label {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+
+/* ============================================================
+   24. CAMERA TOOLBAR
+   ============================================================ */
+
+.cam-toolbar {
+  position: relative;
+  z-index: 2;
+
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  height: 38px;
+  padding: 0 10px;
+
+  background: #080809;
+
+  font-family: "Helvetica Neue", sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+
+  letter-spacing: 1.3px;
+  line-height: 1;
+
+  color: #f5f5f5;
+}
+
+
+/* ---------- Flash ---------- */
+
+.cam-flash-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+
+  justify-self: start;
+
+  height: 34px;
+}
+
+.cam-flash-option span:last-child {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 1.3px;
+}
+
+
+/* ---------- HDR ---------- */
+
+.cam-hdr {
+  justify-self: center;
+
+  font-size: 11px;
+  font-weight: 400;
+
+  letter-spacing: 1.3px;
+  white-space: nowrap;
+}
+
+
+/* ---------- Camera Switch ---------- */
+
+.cam-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  justify-self: end;
+
+  width: 36px;
+  height: 34px;
+}
+
+.cam-switch:active {
+  opacity: .45;
+}
+
+
+/* ============================================================
+   25. CAMERA VIEWFINDER
+   ============================================================ */
+
+.cam-viewfinder {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  flex: 1 1 0;
+  min-height: 0;
+
+  container-type: size;
+
+  overflow: hidden;
+  background: #080809;
+}
+
+
+/* ---------- Photo Frame ---------- */
+
+.cam-frame {
+  position: relative;
+
+  width: 100%;
+  width: min(100%, 75cqh);
+
+  height: auto;
+  max-height: 100%;
+
+  aspect-ratio: 3 / 4;
+
+  overflow: hidden;
+  isolation: isolate;
+
+  background: #171719;
+}
+
+
+/* ---------- Image Sources ---------- */
+
+.cam-image {
+  position: absolute;
+  inset: 0;
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  transition: opacity .2s ease;
+}
+
+.cam-image-back {
+  background-image: url("../mist.webp");
+
+  opacity: 1;
+}
+
+.cam-image-front {
+  background-image:
+    url("../mist.webp"),
+    url("../mist.webp");
+
+  opacity: 0;
+}
+
+
+/* ---------- Switch Camera ---------- */
+
+#cam-front:checked ~ .cam-panel .cam-image-back {
+  opacity: 0;
+}
+
+#cam-front:checked ~ .cam-panel .cam-image-front {
+  opacity: 1;
+}
+
+
+/* ---------- Square Mode ---------- */
+
+#cam-square:checked ~ .cam-panel .cam-frame {
+  width: 100%;
+  width: min(100%, 100cqh);
+
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
+
+/* ============================================================
+   26. CAMERA MODES
+   ============================================================ */
+
+.cam-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  width: 100%;
+  max-width: 270px;
+
+  min-height: 36px;
+
+  margin: 0 auto;
+  padding: 5px 10px 0;
+
+  background: #080809;
+}
+
+.cam-mode {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 24px;
+
+  font-family: "Helvetica Neue", sans-serif;
+
+  font-size: 11px;
+  font-weight: 400;
+
+  letter-spacing: 1.3px;
+  line-height: 1;
+
+  color: rgba(255,255,255,.88);
+
+  transition: color .18s ease;
+}
+
+.cam-mode-static {
+  color: rgba(255,255,255,.7);
+  cursor: default;
+}
+
+
+/* ---------- Selected Mode ---------- */
+
+#cam-photo:checked ~ .cam-panel .cam-mode[for="cam-photo"],
+#cam-square:checked ~ .cam-panel .cam-mode[for="cam-square"] {
+  color: #ffcc00;
+}
+
+
+/* ---------- Mode Indicator ---------- */
+
+#cam-photo:checked ~ .cam-panel .cam-mode[for="cam-photo"]::before,
+#cam-square:checked ~ .cam-panel .cam-mode[for="cam-square"]::before {
+  content: "";
+
+  position: absolute;
+  top: -2px;
+  left: 50%;
+
+  width: 4px;
+  height: 4px;
+
+  transform: translateX(-50%);
+
+  border-radius: 50%;
+  background: #ffcc00;
+}
+
+
+/* ============================================================
+   27. CAMERA BOTTOM CONTROLS
+   ============================================================ */
+
+.cam-bottom {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  min-height: 85px;
+  padding: 3px 18px 13px;
+
+  background: #080809;
+}
+
+
+/* ---------- Thumbnail ---------- */
+
+.cam-thumbnail {
+  position: relative;
+
+  justify-self: start;
+
+  width: 38px;
+  height: 38px;
+
+  border: .7px solid rgba(255,255,255,.35);
+  border-radius: 2px;
+
+  overflow: hidden;
+
+  background: #19191c;
+}
+
+.cam-thumb-back,
+.cam-thumb-front {
+  position: absolute;
+  inset: 0;
+
+  opacity: 0;
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.cam-thumb-back {
+  background-image: url("../mist.webp");
+}
+
+.cam-thumb-front {
+  background-image:
+    url("../mist.webp"),
+    url("../mist.webp");
+}
+
+
+/* ---------- Captured Preview ---------- */
+
+#cam-shot-back:checked ~ .cam-panel .cam-thumb-back {
+  opacity: 1;
+}
+
+#cam-shot-front:checked ~ .cam-panel .cam-thumb-front {
+  opacity: 1;
+}
+
+
+/* ---------- Shutter ---------- */
+
+.cam-shutter-wrap {
+  position: relative;
+
+  width: 66px;
+  height: 66px;
+}
+
+.cam-shutter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 66px;
+  height: 66px;
+
+  padding: 2px;
+
+  border: 4px solid #ffffff;
+  border-radius: 50%;
+
+  background: transparent;
+}
+
+.cam-shutter > span {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  border-radius: 50%;
+  background: #ffffff;
+
+  transition:
+    background .12s ease,
+    transform .12s ease;
+}
+
+.cam-shutter:active > span {
+  background: #bdbdc2;
+  transform: scale(.93);
+}
+
+
+/* ---------- Shutter Source ---------- */
+
+.cam-shutter-front {
+  display: none;
+}
+
+#cam-front:checked ~ .cam-panel .cam-shutter-back {
+  display: none;
+}
+
+#cam-front:checked ~ .cam-panel .cam-shutter-front {
+  display: flex;
+}
+
+
+/* ---------- Filters ---------- */
+
+.cam-filters {
+  position: relative;
+
+  justify-self: end;
+
+  width: 28px;
+  height: 28px;
+
+  margin-right: 3px;
+
+  isolation: isolate;
+}
+
+.cam-filters span {
+  position: absolute;
+
+  display: block;
+
+  width: 16px;
+  height: 16px;
+
+  border: none;
+  border-radius: 50%;
+}
+
+.cam-filters span:nth-child(1) {
+  z-index: 1;
+
+  top: 1px;
+  left: 6px;
+
+  background: rgba(255,255,255,.48);
+}
+
+.cam-filters span:nth-child(2) {
+  z-index: 2;
+
+  top: 11px;
+  left: 0;
+
+  background: rgba(255,255,255,.30);
+}
+
+.cam-filters span:nth-child(3) {
+  z-index: 3;
+
+  top: 11px;
+  right: 0;
+
+  background: rgba(255,255,255,.80);
+}
+
+
+/* ============================================================
+   28. CAMERA ICONS
+   ============================================================ */
+
+.cam-icon {
+  display: block;
+  flex-shrink: 0;
+
+  background: currentColor;
+
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+
+
+/* ---------- Flash Icon ---------- */
+
+.cam-icon-flash {
+  width: 10px;
+  height: 17px;
+
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 26'%3E%3Cpath d='M11 0L1 15H7L4 26L15 10H9L11 0Z'/%3E%3C/svg%3E");
+}
+
+
+/* ---------- Switch Camera Icon ---------- */
+
+.cam-icon-switch {
+  width: 25px;
+  height: 20px;
+
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 23'%3E%3Cg fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5H8L10 2H18L20 5H25Q27 5 27 7V19Q27 21 25 21H3Q1 21 1 19V7Q1 5 3 5Z'/%3E%3Cpath d='M8.5 11A5.6 5.6 0 0 1 19 10M19.5 13A5.6 5.6 0 0 1 9 14'/%3E%3Cpath d='M16 10H19V7M12 14H9V17'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+
+/* ============================================================
+   29. SHUTTER EFFECT
+   ============================================================ */
+
+.cam-flash-effect {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+
+  background: #ffffff;
+
+  opacity: 0;
+  pointer-events: none;
+
+  transition: opacity .24s ease-out;
+}
+
+.cam-panel:has(.cam-shutter:active) .cam-flash-effect {
+  opacity: .92;
+  transition: none;
+}
+
+
+/* ============================================================
+   30. PHYSICAL HOME BUTTON
+   ============================================================ */
+
+.ios-home {
+  pointer-events: none;
+}
+
+.ios-device:has(#cam-open:checked) .ios-home {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ios-device:has(#cam-open:checked) .ios-home:active {
+  transform: translateX(-50%) scale(.96);
+  filter: brightness(.93);
+}
+
+
+/* ============================================================
+   31. CAMERA RESPONSIVE
+   ============================================================ */
+
+@media (max-width: 350px) {
+
+  .cam-toolbar {
+    height: 35px;
+    padding: 0 8px;
+  }
+
+  .cam-modes {
+    max-width: 240px;
+    min-height: 32px;
+  }
+
+  .cam-mode {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+
+  .cam-bottom {
+    min-height: 76px;
+    padding: 3px 15px 10px;
+  }
+
+  .cam-shutter-wrap,
+  .cam-shutter {
+    width: 59px;
+    height: 59px;
+  }
+
+  .cam-thumbnail {
+    width: 34px;
+    height: 34px;
+  }
+
+  .cam-filters {
+    transform: scale(.9);
+    transform-origin: right center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .cam-panel,
+  .cam-image,
+  .cam-mode,
+  .cam-shutter > span,
+  .cam-flash-effect {
+    transition: none !important;
+  }
+
+  .cam-panel:has(.cam-shutter:active) .cam-flash-effect {
+    opacity: 0;
+  }
+}
+
+
+/* —————— ♥︎ iOS 7 by atne ♥︎ —————— */
+
+

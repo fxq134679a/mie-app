@@ -818,6 +818,12 @@ function setupChatPresetFeatures() {
             window.PresetApp.open();
             return;
         }
+        if (window.MieLazyApps && document.getElementById('preset-app-screen')) {
+            window.MieLazyApps.ensure('preset-app-screen').then(function (ok) {
+                if (ok && window.PresetApp) window.PresetApp.open();
+            });
+            return;
+        }
         openChatPresetsModal();
     });
 

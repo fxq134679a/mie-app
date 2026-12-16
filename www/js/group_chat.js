@@ -104,7 +104,7 @@ function setupGroupChatSystem() {
     });
 
     const groupAutoSaveChanges = [
-        'setting-group-theme-color', 'setting-group-use-custom-css', 'setting-group-show-timestamp',
+        'setting-group-theme-color', 'setting-group-use-custom-css', 'setting-group-bubble-dn-auto', 'setting-group-show-timestamp',
         'setting-group-show-notice', 'setting-group-allow-gossip', 'setting-group-avatar-radius',
         'setting-group-bilingual-mode', 'setting-group-bilingual-style', 'setting-group-exclusive-api-enabled',
         'setting-group-exclusive-api-preset-select', 'setting-group-exclusive-api-model',
@@ -143,7 +143,7 @@ function setupGroupChatSystem() {
             const group = db.groups.find(g => g.id === currentChatId);
             if (group) {
                 const theme = colorThemes[group.theme || 'white_pink'];
-                updateBubbleCssPreview(groupPreviewBox, groupCustomCssTextarea.value, !e.target.checked, theme);
+                updateBubbleCssPreview(groupPreviewBox, groupCustomCssTextarea.value, !e.target.checked, theme, (typeof getBubbleDnPreviewDark === 'function' ? getBubbleDnPreviewDark('group') : null));
             }
         });
     }
@@ -152,8 +152,18 @@ function setupGroupChatSystem() {
             const group = db.groups.find(g => g.id === currentChatId);
             if (group && useGroupCustomCssCheckbox.checked) {
                 const theme = colorThemes[group.theme || 'white_pink'];
-                updateBubbleCssPreview(groupPreviewBox, e.target.value, false, theme);
+                updateBubbleCssPreview(groupPreviewBox, e.target.value, false, theme, (typeof getBubbleDnPreviewDark === 'function' ? getBubbleDnPreviewDark('group') : null));
             }
+        });
+    }
+    // 自动切换日夜主题：关闭后点该行折叠/展开「固定日间 / 夜间」
+    if (typeof bindBubbleDnControls === 'function') {
+        bindBubbleDnControls('group', () => {
+            const group = db.groups.find(g => g.id === currentChatId);
+            if (typeof markGroupSettingsDirty === 'function') markGroupSettingsDirty();
+            if (!group) return;
+            const theme = colorThemes[group.theme || 'white_pink'];
+            updateBubbleCssPreview(groupPreviewBox, groupCustomCssTextarea.value, !useGroupCustomCssCheckbox.checked, theme, (typeof getBubbleDnPreviewDark === 'function' ? getBubbleDnPreviewDark('group') : null));
         });
     }
     if (resetGroupCustomCssBtn) {
@@ -1168,7 +1178,9 @@ function loadGroupSettingsToSidebar() {
     }
 
     const theme = colorThemes[group.theme || 'white_pink'];
-    updateBubbleCssPreview(groupPreviewBox, group.customBubbleCss, !group.useCustomBubbleCss, theme);
+    // 回显「自动切换日夜主题」开关与固定日/夜（默认自动、日间）
+    if (typeof syncBubbleDnUI === 'function') syncBubbleDnUI('group', group.bubbleDayNightAuto !== false, group.bubbleDayNightFixed || 'day', false);
+    updateBubbleCssPreview(groupPreviewBox, group.customBubbleCss, !group.useCustomBubbleCss, theme, (typeof getBubbleDnPreviewDark === 'function' ? getBubbleDnPreviewDark('group') : null));
     populateBubblePresetSelect('group-bubble-preset-select');
     if (typeof setupABubbleStyleUI === 'function') setupABubbleStyleUI('group');
     if (typeof setupBubbleLibraryUI === 'function') setupBubbleLibraryUI('group');
@@ -1622,6 +1634,10 @@ async function saveGroupSettingsFromSidebar(showToastFlag = true) {
 
     group.useCustomBubbleCss = document.getElementById('setting-group-use-custom-css').checked;
     group.customBubbleCss = document.getElementById('setting-group-custom-bubble-css').value;
+    // 气泡日夜主题：自动切换开关 + 关闭时固定的日/夜
+    const groupDnAutoEl = document.getElementById('setting-group-bubble-dn-auto');
+    group.bubbleDayNightAuto = groupDnAutoEl ? groupDnAutoEl.checked : true;
+    group.bubbleDayNightFixed = (typeof getBubbleDnFixedMode === 'function') ? getBubbleDnFixedMode('group') : 'day';
     /* 气泡库主题：由全屏气泡库选择器直接写入 group.bubbleThemeId，此处不再从 DOM 读取；
        互斥：开着自定义气泡样式的模式不套气泡库 */
     const gModes = (typeof chatBubbleThemeModes === 'function') ? chatBubbleThemeModes(group) : { b: true, a: true };

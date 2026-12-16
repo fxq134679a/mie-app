@@ -3757,13 +3757,6 @@
     getListenTogetherContext: getListenTogetherContext
   };
 
-  document.addEventListener("DOMContentLoaded", function () {
-    var screen = document.getElementById("radio-screen");
-    if (screen && screen.classList.contains("active")) {
-      init();
-    }
-  });
-
   var observer = new MutationObserver(function () {
     var screen = document.getElementById("radio-screen");
     if (screen && screen.classList.contains("active") && playlists.length === 0) {
@@ -3771,11 +3764,20 @@
     }
   });
 
-  document.addEventListener("DOMContentLoaded", function () {
+  function bindRadioScreenDom() {
     var screen = document.getElementById("radio-screen");
+    if (screen && screen.classList.contains("active") && playlists.length === 0) {
+      init();
+    }
     if (screen) {
       observer.observe(screen, { attributes: true, attributeFilter: ["class"] });
     }
-  });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindRadioScreenDom);
+  } else {
+    // 按需懒加载：页面已就绪时直接绑定
+    bindRadioScreenDom();
+  }
 
 })();

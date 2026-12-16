@@ -323,6 +323,9 @@ function parseCharJson(file) {
 }
 
 async function createCharacterFromData(data, avatar) {
+    if (typeof window.mieEnsureTableLoaded === 'function') {
+        try { await window.mieEnsureTableLoaded('worldBooks'); } catch (e) { }
+    }
     const charData = data.data || data;
 
     if (!charData || !charData.name) {

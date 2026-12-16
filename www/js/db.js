@@ -392,7 +392,7 @@ const EXTRA_BUILTIN_PRESETS = [
 
 const globalSettingKeys = [
     'apiSettings', 'wallpaper', 'homeScreenMode', 'fontUrl', 'customIcons', 'iconPresets',
-    'apiPresets', 'bubbleCssPresets', 'myPersonaPresets', 'globalCss',
+    'apiPresets', 'bubbleCssPresets', 'bubblePresetCategories', 'myPersonaPresets', 'globalCss',
     'globalCssPresets', 'notificationCss', 'notificationCssPresets', 'fontPresets', 'homeSignature', 'insWidgetSettings', 'homeWidgetSettings', 'coupleWidget',
     'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'alchemyRules', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
     'globalSendSound', 'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
@@ -622,6 +622,7 @@ var db = {
     iconPresets: [],
     apiPresets: [],
     bubbleCssPresets: [],
+    bubblePresetCategories: [],
     myPersonaPresets: [],
     fontPresets: [],
     globalCss: '',
@@ -732,6 +733,176 @@ var db = {
     }
 };
 
+/* ===== 增量保存：给 db 套一层深度 Proxy，只记录"哪块真的被改了" =====
+   以前每次 saveData 都会把 characters / groups / worldBooks / myStickers 和全部设置重写一遍，
+   数据几十 MB 时每次保存都会卡一下。现在只保存改动过的记录 / 设置项。
+   数据本体仍是普通对象（raw），Proxy 只是读取时套的一层壳，保存时取回 raw 交给 IndexedDB。 */
+const MIE_TABLE_KEYS = ['characters', 'groups', 'worldBooks', 'myStickers'];
+const _mieRawOf = new WeakMap();
+const _mieProxyOf = new WeakMap();
+const _mieGlobalKeySet = new Set(globalSettingKeys);
+let _mieDirtyKeys = new Set();
+let _mieDirtyTables = new Set();
+let _mieDirtyRecords = new Map();
+let _mieTrackPaused = false;
+// 启动提速：世界书和表情包表体积大、主屏用不到，启动时先不读，点进相关页面/真正用到时再加载
+const _mieLoadedTables = { characters: true, groups: true, worldBooks: false, myStickers: false };
+const _mieTableLoadPromises = {};
+
+function _mieIsTrackable(v) {
+    if (!v || typeof v !== 'object') return false;
+    if (Array.isArray(v)) return true;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+}
+function _mieMarkDirty(meta) {
+    if (!meta || _mieTrackPaused) return;
+    if (meta.isTableRoot) { _mieDirtyTables.add(meta.key); return; }
+    if (meta.key && MIE_TABLE_KEYS.includes(meta.key)) {
+        if (meta.recordId !== undefined && meta.recordId !== null) {
+            let s = _mieDirtyRecords.get(meta.key);
+            if (!s) { s = new Set(); _mieDirtyRecords.set(meta.key, s); }
+            s.add(meta.recordId);
+        } else {
+            _mieDirtyTables.add(meta.key);
+        }
+        return;
+    }
+    if (meta.key && _mieGlobalKeySet.has(meta.key)) _mieDirtyKeys.add(meta.key);
+}
+function _mieReactive(value, meta) {
+    if (!_mieIsTrackable(value)) return value;
+    const cached = _mieProxyOf.get(value);
+    if (cached) return cached;
+    const p = new Proxy(value, {
+        get(target, prop) {
+            if (prop === '__mieRaw') return target;
+            const v = Reflect.get(target, prop, target);
+            if (typeof v === 'function' || prop === 'constructor' || typeof prop === 'symbol') return v;
+            if (!_mieIsTrackable(v)) return v;
+            let childMeta = meta;
+            if (meta && meta.isTableRoot) {
+                const id = (v && typeof v === 'object' && !Array.isArray(v)) ? v.id : undefined;
+                childMeta = { key: meta.key, recordId: id };
+            }
+            return _mieReactive(v, childMeta);
+        },
+        set(target, prop, val) {
+            const rawVal = (val && typeof val === 'object' && _mieRawOf.has(val)) ? _mieRawOf.get(val) : val;
+            const ok = Reflect.set(target, prop, rawVal, target);
+            _mieMarkDirty(meta);
+            return ok;
+        },
+        deleteProperty(target, prop) {
+            const ok = Reflect.deleteProperty(target, prop);
+            _mieMarkDirty(meta);
+            return ok;
+        },
+        defineProperty(target, prop, desc) {
+            const ok = Reflect.defineProperty(target, prop, desc);
+            _mieMarkDirty(meta);
+            return ok;
+        }
+    });
+    _mieRawOf.set(p, value);
+    _mieProxyOf.set(value, p);
+    return p;
+}
+function _mieWrapDb(raw) {
+    return new Proxy(raw, {
+        get(target, prop) {
+            const v = Reflect.get(target, prop, target);
+            if (typeof prop === 'symbol' || typeof v === 'function') return v;
+            if (!_mieIsTrackable(v)) return v;
+            if (MIE_TABLE_KEYS.includes(prop)) return _mieReactive(v, { key: prop, isTableRoot: true });
+            if (_mieGlobalKeySet.has(prop)) return _mieReactive(v, { key: prop });
+            return v;
+        },
+        set(target, prop, val) {
+            const rawVal = (val && typeof val === 'object' && _mieRawOf.has(val)) ? _mieRawOf.get(val) : val;
+            const ok = Reflect.set(target, prop, rawVal, target);
+            if (!_mieTrackPaused && typeof prop === 'string') {
+                if (MIE_TABLE_KEYS.includes(prop)) _mieDirtyTables.add(prop);
+                else if (_mieGlobalKeySet.has(prop)) _mieDirtyKeys.add(prop);
+            }
+            return ok;
+        },
+        deleteProperty(target, prop) {
+            const ok = Reflect.deleteProperty(target, prop);
+            if (!_mieTrackPaused && typeof prop === 'string') {
+                if (MIE_TABLE_KEYS.includes(prop)) _mieDirtyTables.add(prop);
+                else if (_mieGlobalKeySet.has(prop)) _mieDirtyKeys.add(prop);
+            }
+            return ok;
+        }
+    });
+}
+db = _mieWrapDb(db);
+window.mieToRaw = function (v) { return (v && typeof v === 'object' && _mieRawOf.has(v)) ? _mieRawOf.get(v) : v; };
+window.mieIsRecordDirty = function (tableKey, recordId) {
+    if (_mieDirtyTables.has(tableKey)) return true;
+    const s = _mieDirtyRecords.get(tableKey);
+    return !!(s && s.has(recordId));
+};
+window.mieIsTableLoaded = function (tableKey) {
+    if (!(tableKey in _mieLoadedTables)) return true;
+    return !!_mieLoadedTables[tableKey];
+};
+window.mieEnsureTableLoaded = function (tableKey) {
+    if (!MIE_TABLE_KEYS.includes(tableKey)) return Promise.resolve(true);
+    if (_mieLoadedTables[tableKey]) return Promise.resolve(true);
+    if (_mieTableLoadPromises[tableKey]) return _mieTableLoadPromises[tableKey];
+    _mieTableLoadPromises[tableKey] = (async () => {
+        try {
+            if (!dexieDB || !dexieDB[tableKey]) return false;
+            let rows = await dexieDB[tableKey].toArray();
+            if (!Array.isArray(rows)) rows = [];
+            if (tableKey === 'worldBooks') {
+                rows.forEach(item => { if (item && !item.type) item.type = 'entry'; });
+            }
+            const prevPaused = _mieTrackPaused;
+            _mieTrackPaused = true;
+            try { db[tableKey] = rows; } finally { _mieTrackPaused = prevPaused; }
+            _mieLoadedTables[tableKey] = true;
+            return true;
+        } catch (e) {
+            console.warn('[db] 延迟加载数据表失败:', tableKey, e);
+            return false;
+        } finally {
+            delete _mieTableLoadPromises[tableKey];
+        }
+    })();
+    return _mieTableLoadPromises[tableKey];
+};
+window.mieEnsureTablesLoaded = async function (keys) {
+    if (!Array.isArray(keys) || !keys.length) return true;
+    const results = await Promise.all(keys.map(k => window.mieEnsureTableLoaded(k)));
+    return results.every(Boolean);
+};
+function _mieRawValue(v) { return (v && typeof v === 'object' && _mieRawOf.has(v)) ? _mieRawOf.get(v) : v; }
+function _mieTakeDirtySnapshot() {
+    const snap = { keys: Array.from(_mieDirtyKeys), tables: Array.from(_mieDirtyTables), records: new Map() };
+    _mieDirtyRecords.forEach((s, k) => { if (s && s.size) snap.records.set(k, Array.from(s)); });
+    _mieDirtyKeys.clear();
+    _mieDirtyTables.clear();
+    _mieDirtyRecords.clear();
+    return snap;
+}
+function _mieRestoreDirtySnapshot(snap) {
+    if (!snap) return;
+    snap.keys.forEach(k => _mieDirtyKeys.add(k));
+    snap.tables.forEach(k => _mieDirtyTables.add(k));
+    snap.records.forEach((ids, k) => {
+        let s = _mieDirtyRecords.get(k);
+        if (!s) { s = new Set(); _mieDirtyRecords.set(k, s); }
+        ids.forEach(id => s.add(id));
+    });
+}
+function _mieClearDirtyState() {
+    _mieDirtyKeys.clear();
+    _mieDirtyTables.clear();
+    _mieDirtyRecords.clear();
+}
 
 var currentChatId = null;
 var currentChatType = null;
@@ -924,6 +1095,7 @@ function initDatabase() {
                 customIcons: data.customIcons || {},
                 apiPresets: data.apiPresets || [],
                 bubbleCssPresets: data.bubbleCssPresets || [],
+                bubblePresetCategories: data.bubblePresetCategories || [],
                 myPersonaPresets: data.myPersonaPresets || [],
                 globalCss: data.globalCss || '',
                 globalCssPresets: data.globalCssPresets || [],
@@ -1042,6 +1214,33 @@ const saveData = () => {
     });
 };
 
+// 立即落盘指定的全局设置项（不经过 700ms 防抖、不等全库大写入）。
+// 用于桌面图标顺序这类「小但改了马上就想看到生效」的数据：挪完图标立刻刷新/关 App 也不会丢。
+async function persistGlobalKeysNow(keys) {
+    if (!dexieDB || !Array.isArray(keys) || !keys.length) return;
+    try {
+        let open = false;
+        try { open = dexieDB.isOpen ? dexieDB.isOpen() : true; } catch (e) { open = false; }
+        if (!open && typeof _ensureDbOpen === 'function') {
+            try { await _ensureDbOpen(); } catch (e) { }
+        }
+        const jobs = [];
+        keys.forEach(key => {
+            if (db[key] !== undefined) {
+                const rawVal = _mieRawValue(db[key]);
+                if (rawVal !== undefined) {
+                    jobs.push(dexieDB.globalSettings.put({ key: key, value: rawVal }));
+                    _mieDirtyKeys.delete(key);
+                }
+            }
+        });
+        await Promise.all(jobs);
+    } catch (e) {
+        console.warn('[db] persistGlobalKeysNow 失败:', e);
+    }
+}
+window.persistGlobalKeysNow = persistGlobalKeysNow;
+
 // App 退后台/关闭前强制落盘，防止防抖窗口内的变更丢失
 window.addEventListener('pagehide', () => {
     if (_mieSaveResolvers.length || _mieSaving) { clearTimeout(_mieSaveTimer); _mieFlushSave(); }
@@ -1057,20 +1256,38 @@ const saveDataBase = async () => {
     if (typeof syncAllActiveArchives === 'function') {
         syncAllActiveArchives();
     }
+    // 只处理这里之后仍处于"脏"状态的数据；写入期间产生的新改动会留在下一轮
+    const snap = _mieTakeDirtySnapshot();
+    if (!snap.keys.length && !snap.tables.length && !snap.records.size) return;
     const doWrite = async () => {
         // 分块写入：不再用一个跨全表的巨型事务（iOS 上会压死 IDB 服务器）
-        await _miePutChunked(dexieDB.characters, db.characters);
-        await _miePutChunked(dexieDB.groups, db.groups);
-        await _miePutChunked(dexieDB.worldBooks, db.worldBooks);
-        await _miePutChunked(dexieDB.myStickers, db.myStickers);
-
-        const settingsPromises = globalSettingKeys.map(key => {
-            if (db[key] !== undefined) {
-                return dexieDB.globalSettings.put({ key: key, value: db[key] });
+        // 4 张数据表：整表删改（换数组/增删条目）才全表写；只改某条记录时只写那一条
+        for (const tkey of MIE_TABLE_KEYS) {
+            const table = dexieDB[tkey];
+            if (!table) continue;
+            const rawArr = _mieRawValue(db[tkey]);
+            if (!Array.isArray(rawArr)) continue;
+            if (snap.tables.includes(tkey)) {
+                await _miePutChunked(table, rawArr);
+            } else {
+                const ids = snap.records.get(tkey);
+                if (ids && ids.length) {
+                    const idSet = new Set(ids);
+                    const rows = rawArr.filter(it => it && idSet.has(it.id));
+                    if (rows.length) await _miePutChunked(table, rows);
+                }
             }
-            return null;
-        }).filter(p => p);
-        await Promise.all(settingsPromises);
+        }
+        if (snap.keys.length) {
+            const settingsPromises = snap.keys.map(key => {
+                if (db[key] !== undefined) {
+                    const rawVal = _mieRawValue(db[key]);
+                    if (rawVal !== undefined) return dexieDB.globalSettings.put({ key: key, value: rawVal });
+                }
+                return null;
+            }).filter(p => p);
+            await Promise.all(settingsPromises);
+        }
     };
     let lastErr = null;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -1089,8 +1306,8 @@ const saveDataBase = async () => {
             try { await _ensureDbOpen(); } catch (re) { lastErr = re; }
         }
     }
-    // 三次重连重试都失败：不再向调用方抛错（避免打断聊天/报红），内存里的数据还在，
-    // 下一次任意 saveData 调用会自动再写
+    // 三次重连重试都失败：把脏标记放回去，等下一次保存再写；不再向调用方抛错（避免打断聊天/报红）
+    _mieRestoreDirtySnapshot(snap);
     console.warn('saveData 重连重试后仍失败，等待下次保存:', lastErr);
 };
 
@@ -1193,25 +1410,21 @@ const loadData = async () => {
 };
 
 const loadDataOnce = async () => {
-    const [characters, groups, worldBooks, myStickers, settingsArray] = await Promise.all([
+    _mieTrackPaused = true;
+    try {
+    const [characters, groups, settingsArray] = await Promise.all([
         dexieDB.characters.toArray(),
         dexieDB.groups.toArray(),
-        dexieDB.worldBooks.toArray(),
-        dexieDB.myStickers.toArray(),
         dexieDB.globalSettings.toArray()
     ]);
 
     db.characters = characters;
     db.groups = groups;
-    db.worldBooks = worldBooks;
-    db.myStickers = myStickers;
-
-    // 兼容旧数据：为没有 type 的世界书条目默认设置为 'entry'
-    db.worldBooks.forEach(item => {
-        if (!item.type) {
-            item.type = 'entry';
-        }
-    });
+    // 大表启动不读：先占位，进入世界书/聊天/表情包/备份等用到时再由 mieEnsureTableLoaded 读入
+    db.worldBooks = [];
+    db.myStickers = [];
+    _mieLoadedTables.worldBooks = false;
+    _mieLoadedTables.myStickers = false;
 
     const settings = settingsArray.reduce((acc, { key, value }) => {
         acc[key] = value;
@@ -1229,6 +1442,7 @@ const loadDataOnce = async () => {
             iconPresets: [],
             apiPresets: [],
             bubbleCssPresets: [],
+            bubblePresetCategories: [],
             myPersonaPresets: [],
             fontPresets: [],
             globalCss: '',
@@ -1442,6 +1656,10 @@ const loadDataOnce = async () => {
         });
         localStorage.removeItem('gemini-chat-app-db');
         await loadData();
+    }
+    } finally {
+        _mieTrackPaused = false;
+        _mieClearDirtyState();
     }
 };
 

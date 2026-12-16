@@ -615,8 +615,9 @@
 
     function avatarHtml(c, cls, avOverride) {
         const av = avOverride || (c && (c.avatar || c.avatarUrl));
-        if (av) return `<img class="${cls}" src="${esc(av)}" alt="">`;
-        return `<div class="${cls} tm-header-avatar-fallback">${D.person}</div>`;
+        // tm-avatar-clip：兼容「此时此刻」原版皮肤里给头像加圆角/裁切的写法
+        if (av) return `<img class="${cls} tm-avatar-clip" src="${esc(av)}" alt="">`;
+        return `<div class="${cls} tm-avatar-clip tm-header-avatar-fallback">${D.person}</div>`;
     }
 
     function screenEl() { return document.getElementById('tmoment-screen'); }
@@ -911,7 +912,7 @@
         <div class="tm-compose">
             <div class="tm-dir-row" id="tm-dir-row" style="display:none"></div>
             <div class="tm-compose-toolbar">
-                <button class="tm-round-btn" id="tm-regen-btn" title="重写上一段">${D.regen}</button>
+                <button class="tm-round-btn tm-regen-btn" id="tm-regen-btn" title="重写上一段">${D.regen}</button>
                 <button class="tm-round-btn" id="tm-tts-btn" title="朗读上一段">${D.speak}</button>
                 <button class="tm-round-btn" id="tm-play-btn" title="继续剧情">${D.play}</button>
                 <button class="tm-round-btn" id="tm-plus-btn" title="更多">${D.plus}</button>
@@ -1439,7 +1440,7 @@
     /* 「对话」行 → 灰底圆角引用块；*动作* → 斜体；其余 → 冬雪正文；hls → 划线高亮；pc → 自然段段评 */
     function bodyHtml(text, p) {
         const hls = p && p.hls;
-        const mk = s => markHls(s, hls).replace(/\*\*([^*\n]+)\*\*/g, '<strong class="tm-strong">$1</strong>');
+        const mk = s => markHls(s, hls).replace(/\*\*([^*\n]+)\*\*/g, '<strong class="tm-strong tm-bold">$1</strong>');
         const pcs = p && p.pc;
         const segPc = (a, b) => {
             if (!pcs) return '';
@@ -1531,7 +1532,30 @@
         const pz = n => String(n).padStart(2, '0');
         const dstr = `${dd.getFullYear()}/${pz(dd.getMonth() + 1)}/${pz(dd.getDate())}`;
         const tstr = `${pz(dd.getHours())}:${pz(dd.getMinutes())}`;
+        // 「此时此刻」原版皮肤（.tc-header / .tc-meta-* 那套结构）的挂载点：默认隐藏，
+        // 套用原版格式自定义 CSS 时由 #tmoment-screen.tm-legacy-head 切到这套结构显示
+        const legacyHead = `<div class="tc-header tm-legacy-head">
+            <div class="tc-header-main">
+                <div class="tc-avatar-area">
+                    <div class="tc-avatar-frame">${avatarHtml(c, 'tc-avatar-img')}</div>
+                    <div class="tc-avatar-badge">${esc(name)}</div>
+                </div>
+                <div class="tc-meta-area">
+                    <div class="tc-meta-title">${esc(name)}</div>
+                    ${sub ? `<div class="tc-meta-subtitle">${esc(sub)}</div>` : ''}
+                    <div class="tc-meta-stats">
+                        <span class="tc-stat" data-label="date">${dstr}</span>
+                        <span class="tc-stat" data-label="time">${tstr}</span>
+                        <span class="tc-stat" data-label="words">${wc}</span>
+                        <span class="tc-stat" data-label="page">${pi >= 0 ? pi + 1 : 1}</span>
+                        ${p.fav ? '<span class="tc-stat tc-tag-fav">★ 已收藏</span>' : ''}
+                    </div>
+                </div>
+            </div>
+            <div class="tc-divider">· · ·</div>
+        </div>`;
         return `<div class="tm-para tm-para-char" data-pid="${p.id}">
+            ${legacyHead}
             <div class="tc-head">
                 <div class="tc-av-col">
                     <div class="tc-av-box">${avatarHtml(c, 'tc-av-img')}</div>
@@ -2153,12 +2177,30 @@
         };
         inp.click();
     }
+    // ---------- 自定义 CSS 兼容处理 ----------
+    // 原版「此时此刻」的主题 CSS 写的是 #this-moment-screen；本页根节点是 #tmoment-screen，套用时把选择器对上
+    function normalizeTmCss(code) {
+        return String(code || '').replace(/#this-moment-screen\b/gi, '#tmoment-screen');
+    }
+    // 原版格式的主题 CSS 会用到 .tc-header / .tc-meta-* / .tc-stat / .tc-divider / .tc-avatar-* 这套头部结构
+    function cssUsesLegacySkin(code) {
+        return /\.tc-(?:header|avatar|meta|stat|divider)(?![a-z0-9-])/i.test(String(code || ''));
+    }
+    // 预设名 = 文件名（去掉扩展名）
+    function cssPresetNameOfFile(fileName) {
+        const base = String(fileName || '').split(/[\\/]/).pop() || '';
+        const dot = base.lastIndexOf('.');
+        const n = (dot > 0 ? base.slice(0, dot) : base).trim();
+        return n || ('未命名预设 ' + ((SET().cssPresets || []).length + 1));
+    }
     function applyCustomCss() {
         let st = document.getElementById('tm-custom-css');
         if (!st) { st = document.createElement('style'); st.id = 'tm-custom-css'; document.head.appendChild(st); }
-        let code = (SET().cssOn !== false) ? (SET().cssCode || '') : '';
-        code = code.replace(/<\/style/gi, '');
+        const raw = (SET().cssOn !== false) ? (SET().cssCode || '') : '';
+        const code = normalizeTmCss(raw).replace(/<\/style/gi, '');
         st.textContent = code;
+        const rootEl = screenEl();
+        if (rootEl) rootEl.classList.toggle('tm-legacy-head', !!code.trim() && cssUsesLegacySkin(raw));
         if (!code) return;
         clearTimeout(applyCustomCss._t);
         applyCustomCss._t = setTimeout(() => {
@@ -2248,25 +2290,103 @@
         } catch (e) { return ''; }
     }
 
+    // 读取待导入的 CSS / TXT / DOCX：原样保留文本（注释里的不可见字符也不动）
+    function readCssTextForImport(file) {
+        return new Promise(resolve => {
+            if (!file) { resolve({ code: null, reason: '未选择文件' }); return; }
+            if (file.size > 100 * 1024) { resolve({ code: null, reason: '文件过大（上限 100KB）' }); return; }
+            const isDocx = /\.docx$/i.test(file.name || '');
+            const fr = new FileReader();
+            fr.onerror = () => resolve({ code: null, reason: '读取失败' });
+            fr.onload = () => {
+                if (isDocx) {
+                    const txt = docxToText(fr.result);
+                    resolve(txt ? { code: txt } : { code: null, reason: '无法解析 .docx 文件' });
+                    return;
+                }
+                const buf = fr.result;
+                let txt = '';
+                try { txt = new TextDecoder('utf-8').decode(buf); } catch (e) { txt = String(buf || ''); }
+                // UTF-8 解出乱码时再试 GB18030（有些 Windows 上存的 CSS 是 GBK）
+                if (txt.indexOf('\uFFFD') >= 0) {
+                    try {
+                        const gb = new TextDecoder('gb18030').decode(buf);
+                        if (gb.indexOf('\uFFFD') < 0) txt = gb;
+                    } catch (e) { /* 忽略，保留 UTF-8 结果 */ }
+                }
+                if (txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);
+                resolve({ code: txt });
+            };
+            fr.readAsArrayBuffer(file);
+        });
+    }
+
+    // 批量导入 CSS：可一次选多个文件，每个文件存成一个预设（预设名 = 文件名去掉扩展名）
+    // 同名预设直接覆盖更新；全部导入完后自动启用最后一个
+    function importCssFiles(fileList, done) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        Promise.all(files.map(file => readCssTextForImport(file).then(r => Object.assign({
+            file, name: cssPresetNameOfFile(file && file.name)
+        }, r)))).then(results => {
+            const ps = SET().cssPresets || [];
+            const okNames = [], fails = [];
+            let last = null;
+            results.forEach(r => {
+                const fname = (r.file && r.file.name) || '文件';
+                if (r.code == null) { fails.push(fname + '：' + (r.reason || '读取失败')); return; }
+                if (!r.code.trim()) { fails.push(fname + '：内容为空'); return; }
+                const preset = { name: r.name, code: r.code };
+                const k = ps.findIndex(p => p && p.name === r.name);
+                if (k >= 0) ps[k] = preset; else ps.push(preset);
+                okNames.push(r.name);
+                last = preset;
+            });
+            if (last) {
+                setS('cssPresets', ps);
+                setS('cssCode', last.code);
+                setS('cssOn', true);
+                applyCustomCss();
+            }
+            if (typeof done === 'function') done({ ok: okNames, fail: fails, last });
+            if (typeof toast === 'function') {
+                if (okNames.length && !fails.length) {
+                    toast(okNames.length > 1
+                        ? ('已导入 ' + okNames.length + ' 个预设，已启用：' + last.name)
+                        : ('已导入预设：' + okNames[0]));
+                } else if (okNames.length) {
+                    toast('已导入 ' + okNames.length + ' 个，' + fails.length + ' 个失败');
+                } else {
+                    toast('导入失败：' + (fails[0] || '文件无法读取'));
+                }
+            }
+        });
+    }
+
     function readCssFileAny(file, cb) {
-        if (!file) return;
-        if (file.size > 100 * 1024) { if (typeof toast === 'function') toast('文件过大（上限 100KB）'); return; }
-        const isDocx = /\.docx$/i.test(file.name || '');
-        const fr = new FileReader();
-        fr.onerror = () => { if (typeof toast === 'function') toast('读取失败，换个文件试试'); };
-        fr.onload = () => {
-            if (!isDocx) { cb(String(fr.result || '')); return; }
-            const txt = docxToText(fr.result);
-            if (!txt) { if (typeof toast === 'function') toast('无法解析 .docx 文件'); return; }
-            cb(txt);
-        };
-        if (isDocx) fr.readAsArrayBuffer(file); else fr.readAsText(file);
+        readCssTextForImport(file).then(r => {
+            if (r.code == null) { if (typeof toast === 'function') toast(r.reason || '读取失败，换个文件试试'); return; }
+            cb(r.code);
+        });
     }
 
     // 预览：iframe 里装一套迷你「此时此刻」，套的正是上面草稿里的 CSS
     function buildCssPreviewDoc(draft) {
         const th = SET().theme || 'classic';
-        const code = String(draft || '').replace(/<\/style/gi, '<\\/style');
+        const legacy = cssUsesLegacySkin(draft);
+        const code = normalizeTmCss(draft).replace(/<\/style/gi, '<\\/style');
+        const charHead = legacy
+            ? `<div class="tc-header tm-legacy-head">
+        <div class="tc-header-main">
+          <div class="tc-avatar-area"><div class="tc-avatar-frame"><span class="tc-avatar-img tm-avatar-clip"></span></div><div class="tc-avatar-badge">角色</div></div>
+          <div class="tc-meta-area"><div class="tc-meta-title">角色</div><div class="tc-meta-subtitle">你的角色</div>
+            <div class="tc-meta-stats"><span class="tc-stat" data-label="date">2026/12/15</span><span class="tc-stat" data-label="time">20:30</span><span class="tc-stat" data-label="words">27</span><span class="tc-stat" data-label="page">1</span></div>
+          </div>
+        </div>
+        <div class="tc-divider">· · ·</div>
+      </div>`
+            : `<div class="tc-head"><div class="tc-av-col"><div class="tc-av-box"><span class="tc-av-img"></span></div><div class="tc-av-name">角色</div></div>
+        <div class="tc-right"><div class="tc-name">角色</div><div class="tc-tags"><span class="tc-tag">#1</span><span class="tc-tag">27</span><span class="tc-tag">2026/12/15</span></div></div></div>`;
         return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="css/modules/tmoment.css">
 <link rel="stylesheet" href="css/modules/tmoment_nuo.css">
@@ -2274,12 +2394,12 @@
 <style>html,body{margin:0;padding:0;height:100%;}#tmoment-screen{display:flex;position:relative;height:auto;min-height:100vh;overflow:visible;}</style>
 <style>${code}</style>
 </head><body>
-<div id="tmoment-screen" class="active theme-${th}">
+<div id="tmoment-screen" class="active theme-${th}${legacy ? ' tm-legacy-head' : ''}">
   <div class="tm-bg-container"><div class="tm-bg-image"></div><div class="tm-bg-overlay"></div></div>
   <header class="tm-header">
     <button class="tm-btn-icon">‹</button>
     <div class="tm-header-center">
-      <button class="tm-top-drop-btn"><span class="tm-header-avatar-wrap"><span class="tm-header-avatar tm-header-avatar-fallback"></span></span><span class="tm-header-name">角色</span></button>
+      <button class="tm-top-drop-btn"><span class="tm-header-avatar-wrap"><span class="tm-header-avatar tm-avatar-clip tm-header-avatar-fallback"></span></span><span class="tm-header-name">角色</span></button>
       <span class="tm-top-vs">×</span>
       <button class="tm-top-drop-btn"><span class="tm-header-name">我</span></button>
     </div>
@@ -2287,11 +2407,10 @@
   </header>
   <div class="tm-story">
     <div class="tm-para tm-para-char">
-      <div class="tc-head"><div class="tc-av-col"><div class="tc-av-box"><span class="tc-av-img"></span></div><div class="tc-av-name">角色</div></div>
-        <div class="tc-right"><div class="tc-name">角色</div><div class="tc-tags"><span class="tc-tag">#1</span><span class="tc-tag">27</span><span class="tc-tag">2026/12/15</span></div></div></div>
-      <div class="tm-body tm-body-char"><div class="tm-para-block"><p>「我看着窗外的风景，思绪飘向了远方。」</p></div></div>
+      ${charHead}
+      <div class="tm-body tm-body-char"><div class="tm-quote-block"><p>「我看着窗外的风景，思绪飘向了远方。」</p></div><div class="tm-para-block"><p>你的<strong class="tm-strong tm-bold">加粗文字</strong>会像这样呈现。</p></div></div>
     </div>
-    <div class="tm-para tm-para-user"><div class="tm-body"><div class="tm-para-block"><p>你的文字会像这样呈现。</p></div></div></div>
+    <div class="tm-para tm-para-user"><div class="tm-body tm-body-user"><div class="tm-para-block"><p>你的文字会像这样呈现。</p></div></div></div>
   </div>
   <div class="tm-compose"><div class="tm-compose-row"><textarea class="tm-input" placeholder="输入你的故事..."></textarea><button class="tm-send-btn">发送</button></div></div>
 </div>
@@ -5025,7 +5144,7 @@
                             <button type="button" class="tm-bubble-btn" id="tm-css-save">存为预设</button>
                             <button type="button" class="tm-bubble-btn" id="tm-css-manage">管理</button>
                             <button type="button" class="tm-bubble-btn" id="tm-css-export">导出</button>
-                            <label class="tm-bubble-btn" for="tm-css-file-a">导入<input type="file" id="tm-css-file-a" accept=".css,.txt,.docx,text/css,text/plain" hidden></label>
+                            <label class="tm-bubble-btn" for="tm-css-file-a" title="可一次选择多个文件，每个文件存为一个以文件名命名的预设">导入<input type="file" id="tm-css-file-a" accept=".css,.txt,.docx,text/css,text/plain,text/*" multiple hidden></label>
                             <button type="button" class="tm-bubble-btn" id="tm-css-reset">重置</button>
                         </div>
                         </div>
@@ -5155,14 +5274,10 @@
                     };
                     const fa = body.querySelector('#tm-css-file-a');
                     if (fa) fa.onchange = e => {
-                        const f = e.target.files && e.target.files[0];
+                        const fs = Array.from(e.target.files || []);
                         e.target.value = '';
-                        readCssFileAny(f, txt => {
-                            setS('cssCode', txt); setS('cssOn', true); applyCustomCss();
-                            const m = body.querySelector('#tm-css-meta');
-                            if (m) m.textContent = txt.length + ' 字符 · 已启用';
-                            toast('已导入 ' + (f ? f.name : 'CSS'));
-                        });
+                        if (!fs.length) return;
+                        importCssFiles(fs, () => { openSub('appearance'); });
                     };
                     body.querySelector('#tm-sw-page').onchange = e => { setS('pageMode', e.target.checked); pageIdx = 0; renderStory(); openSub('appearance'); };
                     body.querySelector('#tm-sw-jump').onchange = e => { setS('jumpNav', e.target.checked); updateJumpNavVis(); };
@@ -5246,7 +5361,7 @@
                             <label class="tm-css-import" for="tm-css-file-b">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 15.2V3.6M7.6 8L12 3.6l4.4 4.4"/><path d="M4.2 14.6v4.2A2.2 2.2 0 0 0 6.4 21h11.2a2.2 2.2 0 0 0 2.2-2.2v-4.2"/></svg>
                                 <span>导入</span>
-                                <input type="file" id="tm-css-file-b" accept=".css,.txt,.docx,text/css,text/plain" hidden>
+                                <input type="file" id="tm-css-file-b" accept=".css,.txt,.docx,text/css,text/plain,text/*" multiple hidden>
                             </label>
                             <button class="tm-css-mini" id="tm-css-export">导出</button>
                         </div>
@@ -5292,14 +5407,10 @@
                     ta.oninput = sync;
                     const fb = body.querySelector('#tm-css-file-b');
                     if (fb) fb.onchange = e => {
-                        const f = e.target.files && e.target.files[0];
+                        const fs = Array.from(e.target.files || []);
                         e.target.value = '';
-                        if (!f) return;
-                        readCssFileAny(f, txt => {
-                            ta.value = txt;
-                            sync();
-                            toast('已导入，点「套用」生效');
-                        });
+                        if (!fs.length) return;
+                        importCssFiles(fs, () => { openSub('css'); });
                     };
                     const expBtn = body.querySelector('#tm-css-export');
                     if (expBtn) expBtn.onclick = () => {

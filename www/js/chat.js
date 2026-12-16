@@ -404,7 +404,12 @@ function setupChatRoom() {
     if (redPacketBtn) {
         redPacketBtn.addEventListener('click', () => {
             if (currentChatType !== 'group') {
-                showToast('红包功能仅限群聊使用');
+                if (window.Hongbao && typeof window.Hongbao.openSendPage === 'function') {
+                    window.Hongbao.openSendPage();
+                    showPanel('none');
+                } else {
+                    showToast('红包模块未加载');
+                }
                 return;
             }
             document.getElementById('send-red-packet-form').reset();

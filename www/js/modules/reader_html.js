@@ -9,9 +9,16 @@ const readerHtml = `
 `;
 
 // 将 HTML 注入到 phone-screen 中
-document.addEventListener('DOMContentLoaded', () => {
+function injectReaderHtml() {
+    if (document.getElementById('reader-bookshelf-screen')) return;
     const phoneScreen = document.querySelector('.phone-screen');
     if (phoneScreen) {
         phoneScreen.insertAdjacentHTML('beforeend', readerHtml);
     }
-});
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', injectReaderHtml);
+} else {
+    // 按需懒加载：页面已就绪时直接注入
+    injectReaderHtml();
+}

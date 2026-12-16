@@ -53,6 +53,9 @@
     // --- 手写标题 ---
     window.MistSplashTitle = typeof cfg.title === 'string' ? cfg.title : defaultTitle;
 
+    // --- 水波纹特效（美化 → 开屏动画 开关） ---
+    window.MistSplashRipple = cfg && cfg.rippleOn === true;
+
     // --- 擦开底色（划开后显现文字的那层背景颜色） ---
     var reveal = cfg && typeof cfg.revealColor === 'string' ? cfg.revealColor.trim() : '';
     if (/^#[0-9a-fA-F]{6}$/.test(reveal)) window.MistSplashRevealColor = reveal.toUpperCase();

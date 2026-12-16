@@ -95,7 +95,7 @@
         catch (err) { console.warn('[表情包] bulkDelete 失败，改用整表重建:', err); }
         try {
             await dexieDB.myStickers.clear();
-            if (db.myStickers.length) await dexieDB.myStickers.bulkPut(db.myStickers);
+            if (db.myStickers.length) await dexieDB.myStickers.bulkPut(window.mieToRaw ? window.mieToRaw(db.myStickers) : db.myStickers);
         } catch (err) { console.warn('[表情包] 整表重建失败:', err); }
     }
 
@@ -1176,6 +1176,9 @@
     window.MieStickerManager = {
         async open() {
             if (!document.getElementById(BODY_ID)) return;
+            if (typeof window.mieEnsureTableLoaded === 'function') {
+                try { await window.mieEnsureTableLoaded('myStickers'); } catch (e) { }
+            }
             init();
             tab = 'emoji';
             selectMode = false;

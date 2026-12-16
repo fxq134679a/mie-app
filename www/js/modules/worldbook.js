@@ -10,6 +10,7 @@ let wbBookTab = 'entries';       // 书内页签：'entries' 词条 / 'settings'
 let wbBookTabFolderId = null;    // 这个页签状态属于哪本书，换书就拨回「词条」
 // 书架筛选：'all' 全部 / 'global' 只看全局书 / 'char' 按角色分组
 let wbShelfFilter = 'all';
+let wbShelfMenuOpen = false;      // 顶部筛选下拉菜单是否展开
 let wbAllExpanded = false;        // 书内多选时「全部展开」：条目行直接摊开全文
 let wbVisibleSelectableIds = [];  // 当前列表里能勾选的项（「全选 / 全不选」按它来）
 let wbOnlyOwnersDraft = [];       // 编辑条目时「仅限角色 / 群」草稿（格式 'char:id' / 'group:id'）
@@ -27,10 +28,23 @@ function wbSyncShelfFilterUI() {
     const inCatPage = atRoot && wbViewMode === 'cat' && !!wbCurrentCategoryId;
     // 只有书架首页（非搜索、非分类详情、非书内）才有这个筛选行
     const show = atRoot && !inCatPage && !wbSearchQuery.trim();
+    if (!show) wbShelfMenuOpen = false;
+    const labels = { all: '全部', global: '全局', char: '角色' };
     if (bar) {
         bar.style.display = show ? 'flex' : 'none';
+        const drop = document.getElementById('wb-shelf-dropdown');
+        const trigger = document.getElementById('wb-shelf-trigger');
+        const triggerLabel = document.getElementById('wb-shelf-trigger-label');
+        const menu = document.getElementById('wb-shelf-menu');
+        const open = show && wbShelfMenuOpen;
+        if (drop) drop.classList.toggle('open', open);
+        if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (triggerLabel) triggerLabel.textContent = labels[wbShelfFilter] || '全部';
+        if (menu) menu.style.display = open ? 'flex' : 'none';
         bar.querySelectorAll('.wb-shelf-chip').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.wbflt === wbShelfFilter);
+            const active = btn.dataset.wbflt === wbShelfFilter;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
         });
     }
 }
@@ -2330,14 +2344,37 @@ async function setupWorldBookApp() {
     const shelfFilterBar = document.getElementById('wb-shelf-filters');
     if (shelfFilterBar) {
         shelfFilterBar.addEventListener('click', (e) => {
+            const trigger = e.target.closest('#wb-shelf-trigger');
+            if (trigger) {
+                e.stopPropagation();
+                wbShelfMenuOpen = !wbShelfMenuOpen;
+                wbSyncShelfFilterUI();
+                return;
+            }
             const chip = e.target.closest('.wb-shelf-chip');
             if (!chip) return;
             e.stopPropagation();
             const next = chip.dataset.wbflt;
             if (next !== 'global' && next !== 'char') wbShelfFilter = 'all';
             else wbShelfFilter = next;
+            wbShelfMenuOpen = false;
             try { localStorage.setItem('mie_wb_shelf_filter', wbShelfFilter); } catch (err) {}
             renderWorldBookList();
+        });
+        // 点下拉菜单外面任意位置收起
+        document.addEventListener('click', (e) => {
+            if (!wbShelfMenuOpen) return;
+            const drop = document.getElementById('wb-shelf-dropdown');
+            if (drop && drop.contains(e.target)) return;
+            wbShelfMenuOpen = false;
+            wbSyncShelfFilterUI();
+        });
+        // 其他脚本触发页面切换时也强制收起
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && wbShelfMenuOpen) {
+                wbShelfMenuOpen = false;
+                wbSyncShelfFilterUI();
+            }
         });
     }
 
@@ -3702,7 +3739,7 @@ function renderWorldBookSelectorList() {
 }
 
 // 绑定选择器事件
-document.addEventListener('DOMContentLoaded', () => {
+function bindWbSelectorDom() {
     const backBtn = document.getElementById('wb-selector-back-folder-btn');
     if (backBtn) {
         backBtn.addEventListener('click', () => {
@@ -3717,7 +3754,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cancelBtn) {
         cancelBtn.addEventListener('click', closeWorldBookSelector);
     }
-});
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindWbSelectorDom);
+else bindWbSelectorDom();
 
 /* ============================================================
    第三次改造：书内「设定」页 / 内容三件套（导入·展开·清空）/ 长按拖动排序

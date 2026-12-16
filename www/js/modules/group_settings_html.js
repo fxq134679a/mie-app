@@ -344,6 +344,24 @@ const groupSettingsHtml = `
                                  <button type="button" id="group-import-preset-btn" class="mono-btn">导入</button>
                                  <button type="button" id="reset-group-custom-bubble-css-btn" class="mono-btn">重置</button>
                              </div>
+                             <!-- 日夜主题：自动跟随主屏 / 关闭后固定日间或夜间 -->
+                             <div id="group-bubble-dn-auto-row" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 4px; margin-top:10px; border-top:0.5px solid rgba(0,0,0,0.06); cursor:pointer;">
+                                 <div class="kkt-item-label">自动切换日夜主题</div>
+                                 <div class="kkt-item-control">
+                                     <span id="group-bubble-dn-arrow" style="display:inline-block; margin-right:6px; font-size:calc(16px * var(--app-font-scale, 1)); color:#bbb; transition:transform .2s ease; visibility:hidden;">›</span>
+                                     <label class="mono-switch" data-ios-cb-skip data-native-toggle>
+                                         <input type="checkbox" class="ms-input" id="setting-group-bubble-dn-auto" checked>
+                                         <span class="mono-track"></span>
+                                         <span class="mono-knob"></span>
+                                     </label>
+                                 </div>
+                             </div>
+                             <div id="group-bubble-dn-fixed-panel" data-fixed-mode="day" style="display:none; padding:2px 0 6px;">
+                                 <div style="display:flex; gap:2px; padding:2px; background:rgba(0,0,0,0.05); border-radius:10px;">
+                                     <button type="button" class="bubble-dn-opt" data-mode="day" style="flex:1; height:32px; border:none; border-radius:8px; background:#fff; font:inherit; font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#111; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.1);">日间</button>
+                                     <button type="button" class="bubble-dn-opt" data-mode="night" style="flex:1; height:32px; border:none; border-radius:8px; background:transparent; font:inherit; font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#777; cursor:pointer;">夜间</button>
+                                 </div>
+                             </div>
                         </div>
                     </div>
 
