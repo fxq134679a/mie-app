@@ -38,9 +38,9 @@
 
     /* ---------- ① 设置 · API 里的 Embedding 分组 ---------- */
     const EMB_HTML = `
-<div class="kkt-group" id="emb-group" style="margin-top:16px;">
-    <div class="kkt-item" style="cursor:pointer;user-select:none;-webkit-user-select:none;" id="emb-head">
-        <div class="kkt-item-content">
+<div class="kkt-group kkt-collapsible" id="emb-group" style="margin-top:16px;" data-collapse-key="embedding">
+    <div class="kkt-collapse-head" id="emb-head" data-collapse-toggle="embedding">
+        <div class="kkt-item-content" style="flex:1;min-width:0;padding-right:12px;">
             <div class="kkt-item-title">向量记忆 · Embedding API</div>
             <div class="kkt-item-subtitle">只给角色记忆做语义检索，与聊天 API 完全独立</div>
         </div>
@@ -49,8 +49,10 @@
                 <input type="checkbox" id="emb-enabled">
                 <span class="kkt-slider"></span>
             </label>
+            <span class="kkt-collapse-arrow">›</span>
         </div>
     </div>
+    <div class="kkt-collapse-body">
     <div class="kkt-item">
         <div class="kkt-item-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z" opacity="0"></path><path d="M12 3v18M3 12h18"></path><circle cx="12" cy="12" r="9"></circle></svg>
@@ -116,6 +118,7 @@
         <div class="kkt-item-control" style="flex:1;max-width:52%;">
             <input type="text" id="emb-rerank-model" autocomplete="off" placeholder="jina-reranker-v2-base-multilingual" style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
         </div>
+    </div>
     </div>
 </div>`;
 

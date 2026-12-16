@@ -161,7 +161,7 @@
     </style>
     <!-- CSS Split: Base & Layout -->
     <link rel="stylesheet" href="css/base.css?v=20261215cat3">
-    <link rel="stylesheet" href="css/layout.css?v=20261213dn1">
+    <link rel="stylesheet" href="css/layout.css?v=20261216nameshadow1">
 
     <!-- CSS Split: Core Features -->
     <link rel="stylesheet" href="css/chat.css?v=20261215cot26">
@@ -5905,7 +5905,8 @@
 </script>
 <script src="js/font_store.js?v=20261211fs1"></script>       <!-- 字体原生文件仓：customFonts 大文件存 Documents，LSDB 只存引用 -->
 <script src="js/lsdb.js?v=20261211fs1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
-<script src="js/db.js?v=20261216idb2"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/perf_tune.js?v=20261216perf1"></script>
+<script src="js/db.js?v=20261216idb3"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261216wb3"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <!-- MDX 词典引擎（韩语学习模式） -->
@@ -5991,7 +5992,7 @@
 <script src="js/modules/settings_chat.js?v=20261218alt13"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
-<script src="js/modules/memory_vector_ui.js?v=20261215vec1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
+<script src="js/modules/memory_vector_ui.js?v=20261216fold1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
 <script src="js/modules/memory_panel.js?v=20261216b10"></script> <!-- 记忆维护面板：事实 / 自我 / 档案室 / 诊断 -->
 <script src="js/modules/memory_app.js?v=20261215mp4"></script> <!-- 记忆 App：角色记忆档案夹 -->
 <script src="js/modules/clawd_temperature.js?v=20261215t101"></script> <!-- 角色专属温度（clawd 滑块） -->
@@ -6405,7 +6406,7 @@ export default {
 <script src="js/modules/keep_alive.js?v=20261211fs1"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
 <script src="js/modules/settings_background.js?v=20261212bg3"></script> <!-- 设置App「后台与保活」折叠组 -->
 <script src="js/modules/cloud_keepalive.js?v=20261211fs1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
-<script src="js/modules/settings_api.js?v=20261211fs1"></script> <!-- API 设置与预设 -->
+<script src="js/modules/settings_api.js?v=20261216fold1"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261215pd4"></script> <!-- 聊天预设 -->
     <script src="js/modules/sys_blocks.js?v=20261216ct1"></script> <!-- 系统板块库：内置提示词段落按预设开关 -->
     <script src="js/modules/preset_credit.js?v=20261216cr1"></script> <!-- 预设署名 / 底子来源 / 作者锁 -->
@@ -6562,7 +6563,7 @@ export default {
 <script src="js/modules/a_pages.js?v=20261211fs1"></script> <!-- A 模式：独立设置页 -->
     <script src="js/modules/couple_space.js?v=20261211fs1"></script> <!-- 情侣空间：页面 + 11 个入口 -->
     <script src="js/modules/couple_invite_card.js?v=20261211fs1"></script> <!-- 情侣空间：聊天邀请卡（三态） -->
-<script src="js/main.js?v=20261216idb2"></script>
+<script src="js/main.js?v=20261216idb3"></script>
 <script src="js/modules/loading_animations.js?v=20261211fs1"></script> <!-- 全局加载动画接管器 -->
 <script src="js/modules/lazy_boot.js?v=20261211fs1"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->

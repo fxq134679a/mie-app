@@ -1009,7 +1009,49 @@ async function _miePutChunked(table, rows) {
     }
 }
 
-const saveData = async () => {
+// ==== 性能优化：saveData 防抖（合并 700ms 内的连续调用为一次全量写入） ====
+// 659 个调用点 + 全量分块写 83MB，不防抖的话每条消息都会拖死手机
+let _mieSaveTimer = null;
+let _mieSaveResolvers = [];
+let _mieSaving = false;
+
+const _mieFlushSave = async () => {
+    clearTimeout(_mieSaveTimer);
+    _mieSaveTimer = null;
+    if (_mieSaving || !_mieSaveResolvers.length) return;
+    _mieSaving = true;
+    const resolvers = _mieSaveResolvers;
+    _mieSaveResolvers = [];
+    try {
+        await saveDataBase();
+    } catch (e) {
+        console.warn('[perf] 防抖保存失败:', e);
+    }
+    _mieSaving = false;
+    resolvers.forEach(r => { try { r(); } catch (e2) {} });
+    // 写入期间又有新变更 → 补一轮
+    if (_mieSaveResolvers.length) _mieFlushSave();
+};
+
+const saveData = () => {
+    clearTimeout(_mieSaveTimer);
+    return new Promise(resolve => {
+        _mieSaveResolvers.push(resolve);
+        _mieSaveTimer = setTimeout(_mieFlushSave, 700);
+    });
+};
+
+// App 退后台/关闭前强制落盘，防止防抖窗口内的变更丢失
+window.addEventListener('pagehide', () => {
+    if (_mieSaveResolvers.length || _mieSaving) { clearTimeout(_mieSaveTimer); _mieFlushSave(); }
+});
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && (_mieSaveResolvers.length || _mieSaving)) {
+        clearTimeout(_mieSaveTimer); _mieFlushSave();
+    }
+});
+// ==== 防抖结束 ====
+const saveDataBase = async () => {
     if (!dexieDB) return;
     if (typeof syncAllActiveArchives === 'function') {
         syncAllActiveArchives();

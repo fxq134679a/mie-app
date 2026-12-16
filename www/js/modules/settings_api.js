@@ -1063,6 +1063,8 @@ function importApiPresets() {
         screen.addEventListener('click', (e) => {
             const head = e.target.closest('.kkt-collapse-head');
             if (!head) return;
+            // 标题栏里的开关/按钮等控件：只操作控件，不触发展开/折叠
+            if (e.target.closest('.kkt-switch, input, button, select, textarea, a')) return;
             const group = head.closest('.kkt-collapsible');
             if (!group || !group.dataset.collapseKey) return;
             const willOpen = group.classList.contains('collapsed');
