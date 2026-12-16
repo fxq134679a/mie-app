@@ -10,8 +10,9 @@
 
     var MAX_BLUR = 10; // px，超过此值的 blur 一律压到 10
 
-    // CSS 变量型 blur（正则匹配不到字面量）：直接把变量值封顶
-    try { document.documentElement.style.setProperty('--menu-card-blur', MAX_BLUR + 'px'); } catch (e) {}
+    // 豁免名单：这些页面/组件的液态玻璃保持原样，不压缩（用户指定 Chats 页与更多页不动）
+    // chat.css=Chats 页全部玻璃；more.css + more-menu-v3.css=更多页（含菜单卡片 --menu-card-blur）
+    var SKIP_HREF = /chat\.css|more\.css|more-menu-v3\.css/;
 
     function tuneStyle(style) {
         var props = ['backdropFilter', 'webkitBackdropFilter'];
@@ -40,11 +41,21 @@
     }
 
     var _t = null;
+    function sheetSkipped(sheet) {
+        // <link> 引入的样式表按文件名豁免；<style> 内联无 href，不豁免
+        var node = sheet.ownerNode;
+        if (node && node.tagName === 'LINK' && node.href && SKIP_HREF.test(node.href)) return true;
+        if (sheet.href && SKIP_HREF.test(sheet.href)) return true;
+        return false;
+    }
     function run() {
         clearTimeout(_t);
         _t = setTimeout(function () {
             for (var i = 0; i < document.styleSheets.length; i++) {
-                try { walk(document.styleSheets[i].cssRules); } catch (e) {}
+                try {
+                    if (sheetSkipped(document.styleSheets[i])) continue;
+                    walk(document.styleSheets[i].cssRules);
+                } catch (e) {}
             }
         }, 150);
     }
