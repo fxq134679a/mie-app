@@ -254,6 +254,7 @@ async function checkAutoReply() {
 let _loadingRemoved = false;
 const removeLoading = () => {
     if (_loadingRemoved) return;
+    if (window.__mieBootErrorShown) return;   // 启动报错浮层正在显示，不能把它删掉
     _loadingRemoved = true;
     const el = document.getElementById('app-loading');
     if (el) {
@@ -261,8 +262,29 @@ const removeLoading = () => {
         setTimeout(() => el.remove(), 380);
     }
 };
-// 超时兜底：哪怕 init 永远卡住（某个脚本异步没 resolve），6 秒后也强制移除 loading
-setTimeout(removeLoading, 6000);
+// 超时兜底：只有启动已经完成才清 loading —— 没完成时 #app-loading 可能是
+// 12 秒看门狗/启动报错浮层，删了用户就只剩纯白屏
+setTimeout(() => { if (window.__mieBooted) removeLoading(); }, 6000);
+
+// IndexedDB 连接异常、降级 LSDB 临时模式时的提示条（数据在原库里没删，重启手机可恢复）
+function showIdbLostBanner() {
+    try {
+        if (document.getElementById('mieIdbLostBanner')) return;
+        const el = document.createElement('div');
+        el.id = 'mieIdbLostBanner';
+        el.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top, 0px) + 10px);z-index:2147483646;background:#b45309;color:#fff;padding:10px 14px;border-radius:12px;font:500 13px/1.6 -apple-system,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.28);';
+        el.innerHTML = '⚠️ 数据库连接异常，已用临时模式打开（你的聊天数据没有被删除）。<br>请直接点「重试」；若还不行，彻底划掉 App 或重启手机后再打开即可恢复。'
+            + '<div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end;">'
+            + '<button id="mieIdbLostRetry" style="border:0;border-radius:999px;padding:5px 14px;background:#fff;color:#b45309;font:600 13px -apple-system,system-ui,sans-serif;">重试</button>'
+            + '<button id="mieIdbLostClose" style="border:0;border-radius:999px;padding:5px 14px;background:rgba(255,255,255,.22);color:#fff;font:600 13px -apple-system,system-ui,sans-serif;">知道了</button>'
+            + '</div>';
+        document.body.appendChild(el);
+        const retry = document.getElementById('mieIdbLostRetry');
+        if (retry) retry.onclick = () => { try { if (typeof _mieIdbClearReload === 'function') _mieIdbClearReload(); } catch (e) { } location.reload(); };
+        const close = document.getElementById('mieIdbLostClose');
+        if (close) close.onclick = () => el.remove();
+    } catch (e) { }
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     try { window.__mieBootStage = 'DOM就绪，准备初始化数据库'; } catch (e) { }
@@ -294,12 +316,15 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } catch (e) { console.error('[KeepAlive] 初始化失败:', e); }
         try { window.__mieBootStage = '启动完成'; } catch (e) { }
+        window.__mieBootErrorShown = false;   // 已经启动成功：之前残留的报错/超时浮层一律清掉
         removeLoading();
+        if (window.__mieIdbLost) showIdbLostBanner();
     }).catch(err => {
         console.error('[init] 失败:', err);
         try {
             if (window.mieShowBootError) window.mieShowBootError('init 失败', (err && (err.stack || err.message)) || String(err));
         } catch (e2) { /* ignore */ }
+        // 注意：这里不能 removeLoading()，否则会把刚显示的报错浮层删掉、只剩白屏
         removeLoading();
     });
 });

@@ -1017,48 +1017,101 @@ const saveData = async () => {
     console.warn('saveData 重连重试后仍失败，等待下次保存:', lastErr);
 };
 
-const loadData = async () => {
-    // ==== iOS WKWebView 自愈：IndexedDB 连接可能被系统杀掉 ====
-    // 症状（真机诊断证实）：DatabaseClosedError "Connection to Indexed Database server
-    // lost"，且 Dexie 的读取 Promise 永远不 resolve → 启动卡死白屏。
-    // 三层自愈：1) 带超时竞速；2) 失败后重开连接重试；3) 三次仍失败 → 降级 LSDB
-    // （localStorage 模式）保证 App 至少能打开。降级不删旧库：IDB 恢复后数据还在。
-    const attemptRead = () => Promise.race([
-        Promise.resolve().then(() => loadDataOnce()),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('__mieIDBTimeout: IndexedDB 读取超时(8s)')), 8000))
-    ]);
+/* ===== iOS WKWebView IndexedDB 自愈 =====
+   真机诊断（2026-12-16）：启动卡在 loadData、booted=0、homeHTML=0；
+   localStorage 里有 DatabaseClosedError: "Connection to Indexed Database server lost"。
+   这是 WebKit 已知缺陷（bug 273827 / 309386）：网络进程崩溃后，当前页面缓存的
+   IDB 连接代理永远失效 —— 同页面里 close()/open() 都救不回来（Dexie 的请求会永远
+   挂起，所以必须用超时竞速兜住）。只有重新加载页面（换新文档、连新进程）才有机会恢复。
+   策略：
+     1) 先给 IDB 做一次短超时活体探测（ping）；正常（毫秒级）才读数据；
+     2) 探测失败 / 读取挂起 / 报连接丢失 →
+          a. 本会话还没重载过：sessionStorage 记一次数并 location.reload()（数据原样回来）；
+          b. 重载后仍失败（或不能重载）→ 降级 LSDB（localStorage）让 App 至少能打开，
+             不删旧 IDB 库；界面上会提示用户「数据还在，重启手机后可恢复」。
+*/
+const MIE_IDB_PING_TIMEOUT = 2500;
+const MIE_IDB_READ_TIMEOUT = 6000;
+const MIE_IDB_RELOAD_KEY = 'mie_idb_boot_reload';
 
-    for (let attempt = 1; attempt <= 3; attempt++) {
+// sessionStorage 不可用时返回 -1：不敢重载（防止无限刷新死循环）
+function _mieIdbReloadCount() {
+    try { return parseInt(sessionStorage.getItem(MIE_IDB_RELOAD_KEY) || '0', 10) || 0; } catch (e) { return -1; }
+}
+function _mieIdbSetReload(n) { try { sessionStorage.setItem(MIE_IDB_RELOAD_KEY, String(n)); } catch (e) { } }
+function _mieIdbClearReload() { try { sessionStorage.removeItem(MIE_IDB_RELOAD_KEY); } catch (e) { } }
+
+// 活体探测：能 open 成功 = 连接还活着；超时 / 报错 = 连接已死
+function _mieIdbPing(ms) {
+    return new Promise(resolve => {
+        let done = false;
+        const finish = ok => { if (!done) { done = true; resolve(ok); } };
         try {
-            return await attemptRead(); // 成功 → loadDataOnce 内部完成全部赋值
-        } catch (e) {
-            const msg = String(e && (e.message || e.name || e));
-            console.warn('[db] loadData 第' + attempt + '次尝试失败:', msg);
-            // 断开旧连接再重开（Dexie 连接丢失后 open 重连）
-            try { if (dexieDB && dexieDB.close) dexieDB.close(); } catch (_e) { }
-            if (attempt < 3) {
-                if (dexieDB && dexieDB.open) {
-                    try { await Promise.race([dexieDB.open(), new Promise((_, rej) => setTimeout(() => rej(new Error('open 超时')), 4000))]); } catch (_e) { }
-                }
-            } else {
-                // 三次都失败 → 降级 LSDB（localStorage），不删旧 IDB 库
-                if (typeof window.MieLSDB !== 'undefined') {
-                    console.warn('[db] IndexedDB 连接丢失，降级为 localStorage 存储（LSDB）');
-                    dexieDB = window.MieLSDB.create(MIE_LSDB_SCHEMA);
-                    window.__mieStorageMode = 'localStorage-fallback';
-                    window.__mieIdbLost = true;
-                    try {
-                        localStorage.setItem('mie_boot_error', JSON.stringify({
-                            t: Date.now(),
-                            msg: 'IndexedDB 连接丢失，已降级 localStorage 模式（旧数据保留在原库中）',
-                            detail: msg.slice(0, 300)
-                        }));
-                    } catch (_e) { }
-                    return await loadDataOnce(); // LSDB 同步读，无需竞速
-                }
-                throw e;
-            }
+            const req = window.indexedDB.open('__mie_probe__');
+            req.onerror = () => finish(false);
+            req.onblocked = () => finish(false);
+            req.onsuccess = () => { try { req.result.close(); } catch (e) { } finish(true); };
+            setTimeout(() => finish(false), ms);
+        } catch (e) { finish(false); }
+    });
+}
+
+// 降级到 LSDB（localStorage）：只换内存里的 dexieDB 引用，不碰、不删原 IDB 库
+function _mieIdbFallbackToLSDB(reason) {
+    if (typeof window.MieLSDB === 'undefined') return false;
+    console.warn('[db] IndexedDB 不可用，降级 localStorage（LSDB）模式:', reason);
+    // 注意：这里不调用旧 dexieDB.close() —— 同页面挂起的 Dexie 请求在 close 时会 reject 成
+    // DatabaseClosedError（unhandledrejection 会盖掉界面），直接换引用让旧实例自生自灭
+    dexieDB = window.MieLSDB.create(MIE_LSDB_SCHEMA);
+    window.__mieStorageMode = 'localStorage-fallback';
+    window.__mieIdbLost = true;
+    try {
+        localStorage.setItem('mie_boot_error', JSON.stringify({
+            t: Date.now(),
+            msg: 'IndexedDB 连接丢失，已临时降级 localStorage 模式（原数据库未删除，重启手机后可恢复）',
+            detail: String(reason || '').slice(0, 300)
+        }));
+    } catch (e) { }
+    return true;
+}
+
+const loadData = async () => {
+    const reloaded = _mieIdbReloadCount();
+
+    const giveUpOrReload = async (reason) => {
+        // 1) 本会话还没重载过 → 重载页面试一次（换新文档才能连上新 IDB 进程）
+        if (reloaded === 0) {
+            _mieIdbSetReload(1);
+            console.warn('[db] IndexedDB 连接异常，尝试重新加载页面恢复:', reason);
+            try { location.reload(); } catch (e) { }
+            // 页面真在重载时这行不会返回；返回说明重载没发生，继续走降级
+            await new Promise(r => setTimeout(r, 8000));
         }
+        // 2) 重载后仍不行 → 降级 LSDB，让 App 能打开
+        if (_mieIdbFallbackToLSDB(reason)) return await loadDataOnce();
+        throw new Error('IndexedDB 不可用: ' + reason);
+    };
+
+    // 第一步：活体探测（正常应 <50ms；连接已死时会挂到超时）
+    try { window.__mieBootStage = 'init: 检测 IndexedDB 连接'; } catch (e) { }
+    const alive = await _mieIdbPing(MIE_IDB_PING_TIMEOUT);
+    if (!alive) return await giveUpOrReload('IDB ping 超时（连接已失去响应）');
+
+    // 第二步：带超时竞速读取（防 Dexie 请求永远不 resolve）
+    try { window.__mieBootStage = 'init: 加载数据中(loadData)'; } catch (e) { }
+    const readPromise = Promise.resolve().then(() => loadDataOnce());
+    readPromise.catch(() => { });   // 被竞速放弃后不要冒成 unhandledrejection（否则会盖掉启动提示浮层）
+    try {
+        await Promise.race([
+            readPromise,
+            new Promise((_, rej) => setTimeout(() => rej(new Error('IDB 读取超时(' + (MIE_IDB_READ_TIMEOUT / 1000) + 's)')), MIE_IDB_READ_TIMEOUT))
+        ]);
+        _mieIdbClearReload();   // 成功：清掉重载计数
+        return;
+    } catch (e) {
+        const msg = String(e && (e.message || e.name || e));
+        console.warn('[db] loadData 失败:', msg);
+        return await giveUpOrReload(msg);
     }
 };
 
