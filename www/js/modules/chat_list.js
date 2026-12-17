@@ -132,6 +132,10 @@ function setupChatListScreen() {
         window._searchReturnScreen = 'chat-list-screen';
         if (window.SearchSystem) window.SearchSystem.open();
     });
+    // 全局 CSS 美化兼容：CHATS 页搜索框（默认隐藏，仅由对应全局 CSS 显示）→ 复用 FRIENDS 页「搜索好友」面板
+    document.getElementById('chat-list-search-entry')?.addEventListener('click', () => {
+        if (typeof openFriendSearch === 'function') openFriendSearch();
+    });
     
     cardInput.addEventListener('change', (e) => {
         const file = e.target.files[0];

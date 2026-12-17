@@ -13,12 +13,14 @@
     const isEnabled = () => {
         if (urlModeOverride) return urlModeOverride === 'a';
         if (typeof db === 'undefined' || !db) return false;
-        if (db.uiMode === 'a') return true;
-        // IndexedDB 偶发丢写入兜底：每次切换模式都同步写了 localStorage 记号，db 里丢了就用它恢复
+        // localStorage 镜像最优先：切换时同步写镜像，IDB 保存失败/挂起时以镜像为准
         try {
-            if (!db.uiMode && localStorage.getItem('mie_ui_mode') === 'a') { db.uiMode = 'a'; return true; }
+            const m = localStorage.getItem('mie_ui_mode');
+            if (m === 'a') { db.uiMode = 'a'; return true; }
+            if (m === 'mie' || m === 'c') return false;
+            if (m === null && db.uiMode === 'a') return true;
         } catch (e) { /* ignore */ }
-        return false;
+        return db.uiMode === 'a';
     };
 
     function mirrorMode(mode) {
@@ -29,11 +31,12 @@
         if (typeof db === 'undefined' || !db) return;
         db.uiMode = isEnabled() ? 'mie' : 'a';
         mirrorMode(db.uiMode);
-        try {
-            await saveData();
-        } catch (e) {
-            console.error('[AMode] saveData failed:', e);
-        }
+        // 保存最多等 1.5 秒（手机上 IDB 大写入可能挂起）：镜像已同步写好，
+        // 就算保存失败/超时也照样刷新，reload 后靠镜像恢复模式
+        await Promise.race([
+            saveData().catch(function (e) { console.error('[AMode] saveData failed:', e); }),
+            new Promise(function (r) { setTimeout(r, 1500); })
+        ]);
         if (typeof showToast === 'function') {
             showToast(isEnabled() ? '已切换到 A 模式，即将刷新' : '已切换到原生模式，即将刷新');
         }

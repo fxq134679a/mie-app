@@ -165,7 +165,9 @@
 
 /* 针对不同尺寸的网格跨度 */
 .widget-market-card[data-size="4x2"],
-.widget-market-card[data-size="4x4"] {
+.widget-market-card[data-size="4x4"],
+.widget-market-card[data-size="4x1"],
+.widget-market-card[data-size="4x6"] {
     grid-column: span 2;
 }
 

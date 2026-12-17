@@ -1369,6 +1369,101 @@ function setupPresetFeatures() {
     });
 }
 
+function _getGlobalCssThemePresetName(mode) {
+    const key = mode === 'night' ? 'globalCssNightPreset' : 'globalCssDayPreset';
+    return (typeof db !== 'undefined' && db && typeof db[key] === 'string') ? db[key] : '';
+}
+
+function refreshGlobalCssThemeButtons() {
+    [['night', 'global-css-night-preset-btn'], ['day', 'global-css-day-preset-btn']].forEach(([mode, id]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const name = _getGlobalCssThemePresetName(mode);
+        const on = !!name;
+        btn.style.background = on ? '#111' : 'transparent';
+        btn.style.color = on ? '#fff' : '#111';
+        btn.style.borderColor = on ? '#111' : 'transparent';
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const label = mode === 'night' ? '夜间自动预设' : '日间自动预设';
+        btn.title = on ? label + '：' + name + '（点击更换）' : '选择' + label;
+        btn.setAttribute('aria-label', btn.title);
+    });
+}
+
+function closeGlobalCssThemePresetPicker() {
+    const picker = document.getElementById('global-css-theme-picker');
+    if (!picker) return;
+    picker.style.display = 'none';
+    picker.dataset.mode = '';
+}
+
+function _renderGlobalCssThemePresetPicker(mode) {
+    const picker = document.getElementById('global-css-theme-picker');
+    if (!picker) return;
+    const isNight = mode === 'night';
+    const key = isNight ? 'globalCssNightPreset' : 'globalCssDayPreset';
+    const current = _getGlobalCssThemePresetName(mode);
+    const presets = Array.isArray(db.globalCssPresets) ? db.globalCssPresets : [];
+
+    picker.innerHTML = '';
+    picker.dataset.mode = mode;
+
+    const title = document.createElement('div');
+    title.textContent = (isNight ? '夜间' : '日间') + '自动预设（切换' + (isNight ? '夜间' : '日间') + '时自动套用）';
+    title.style.cssText = 'padding:4px 8px 6px; font-size:calc(11px * var(--app-font-scale, 1)); color:#666;';
+    picker.appendChild(title);
+
+    const makeRow = (name, text) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; box-sizing:border-box; padding:8px 8px; border:none; border-radius:8px; background:' + (current === name ? '#111' : 'transparent') + '; color:' + (current === name ? '#fff' : '#111') + '; font-size:calc(13px * var(--app-font-scale, 1)); text-align:left; cursor:pointer; box-shadow:none;';
+        const label = document.createElement('span');
+        label.style.cssText = 'flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
+        label.textContent = text;
+        row.appendChild(label);
+        if (current === name) {
+            const tick = document.createElement('span');
+            tick.textContent = '✓';
+            tick.style.cssText = 'flex-shrink:0; font-size:calc(12px * var(--app-font-scale, 1));';
+            row.appendChild(tick);
+        }
+        row.onclick = () => {
+            db[key] = name;
+            saveData();
+            if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss();
+            refreshGlobalCssThemeButtons();
+            closeGlobalCssThemePresetPicker();
+            showToast(name ? ((isNight ? '夜间' : '日间') + '预设已设为「' + name + '」') : ('已取消' + (isNight ? '夜间' : '日间') + '预设'));
+        };
+        picker.appendChild(row);
+    };
+
+    makeRow('', '不使用预设（跟随上方全局 CSS）');
+
+    if (!presets.length) {
+        const empty = document.createElement('p');
+        empty.textContent = '暂无预设，请先在下方「保存为预设」';
+        empty.style.cssText = 'margin:6px 8px; font-size:calc(12px * var(--app-font-scale, 1)); color:#666;';
+        picker.appendChild(empty);
+    } else {
+        presets.forEach(p => {
+            if (p && p.name) makeRow(p.name, p.name);
+        });
+    }
+}
+
+function openGlobalCssThemePresetPicker(mode) {
+    const picker = document.getElementById('global-css-theme-picker');
+    if (!picker) return;
+    refreshGlobalCssThemeButtons();
+    if (picker.style.display !== 'none' && picker.dataset.mode === mode) {
+        closeGlobalCssThemePresetPicker();
+        return;
+    }
+    _renderGlobalCssThemePresetPicker(mode);
+    picker.style.display = 'block';
+}
+
 function populateGlobalCssPresetSelect() {
     const select = document.getElementById('global-css-preset-select');
     if (!select) return;
@@ -1387,51 +1482,63 @@ function openGlobalCssManageModal() {
     if (!modal || !list) return;
     list.innerHTML = '';
     const presets = db.globalCssPresets || [];
-    if (!presets.length) list.innerHTML = '<p style="color:#888;margin:6px 0;">暂无预设</p>';
-    
+    if (!presets.length) list.innerHTML = '<p style="color:#666;margin:6px 0;font-size:calc(13px * var(--app-font-scale, 1));">暂无预设</p>';
+
     presets.forEach((p, idx) => {
         const row = document.createElement('div');
         row.style.display = 'flex';
         row.style.justifyContent = 'space-between';
         row.style.alignItems = 'center';
-        row.style.padding = '8px 0';
+        row.style.padding = '10px 0';
         row.style.borderBottom = '1px solid #f0f0f0';
-        
+
         const nameDiv = document.createElement('div');
         nameDiv.style.flex = '1';
         nameDiv.style.whiteSpace = 'nowrap';
         nameDiv.style.overflow = 'hidden';
         nameDiv.style.textOverflow = 'ellipsis';
+        nameDiv.style.color = '#111';
+        nameDiv.style.fontSize = 'calc(13px * var(--app-font-scale, 1))';
+        nameDiv.style.paddingRight = '8px';
         nameDiv.textContent = p.name;
         row.appendChild(nameDiv);
 
         const btnWrap = document.createElement('div');
         btnWrap.style.display = 'flex';
         btnWrap.style.gap = '6px';
+        btnWrap.style.flexShrink = '0';
 
         const renameBtn = document.createElement('button');
-        renameBtn.className = 'btn';
-        renameBtn.style.padding = '6px 8px';
+        renameBtn.type = 'button';
+        renameBtn.style.cssText = 'padding:6px 12px;border-radius:10px;font-size:calc(12px * var(--app-font-scale, 1));background:#fff;color:#111;border:1px solid #e5e5e5;box-shadow:none;cursor:pointer;';
         renameBtn.textContent = '重命名';
         renameBtn.onclick = function() {
             const newName = prompt('输入新名称：', p.name);
             if (!newName || newName === p.name) return;
+            if (db.globalCssDayPreset === p.name) db.globalCssDayPreset = newName;
+            if (db.globalCssNightPreset === p.name) db.globalCssNightPreset = newName;
             db.globalCssPresets[idx].name = newName;
             saveData();
             openGlobalCssManageModal();
             populateGlobalCssPresetSelect();
+            if (typeof refreshGlobalCssThemeButtons === 'function') refreshGlobalCssThemeButtons();
+            if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss();
         };
 
         const delBtn = document.createElement('button');
-        delBtn.className = 'btn btn-danger';
-        delBtn.style.padding = '6px 8px';
+        delBtn.type = 'button';
+        delBtn.style.cssText = 'padding:6px 12px;border-radius:10px;font-size:calc(12px * var(--app-font-scale, 1));background:#fff;color:#111;border:1px solid #e5e5e5;box-shadow:none;cursor:pointer;';
         delBtn.textContent = '删除';
         delBtn.onclick = function() {
             if (!confirm('确定删除预设 "' + p.name + '" ?')) return;
+            if (db.globalCssDayPreset === p.name) db.globalCssDayPreset = '';
+            if (db.globalCssNightPreset === p.name) db.globalCssNightPreset = '';
             db.globalCssPresets.splice(idx, 1);
             saveData();
             openGlobalCssManageModal();
             populateGlobalCssPresetSelect();
+            if (typeof refreshGlobalCssThemeButtons === 'function') refreshGlobalCssThemeButtons();
+            if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss();
         };
 
         btnWrap.appendChild(renameBtn);

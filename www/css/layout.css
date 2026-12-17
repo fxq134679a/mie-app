@@ -305,6 +305,31 @@
     align-items: center;
 }
 
+/* 竖版 / 超长尺寸（配合导入的小组件） */
+.grid-item-2x1 {
+    grid-column: span 1;
+    grid-row: span 2;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.grid-item-4x2 {
+    grid-column: span 2;
+    grid-row: span 4;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.grid-item-6x4 {
+    grid-column: span 4;
+    grid-row: span 6;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
 /* Edit Mode Animation */
 @keyframes jiggle {
     0% { transform: rotate(-1deg); }

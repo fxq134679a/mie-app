@@ -30,12 +30,16 @@
     }
 
     // 把背景应用到联系人（Friends）页：夜间用夜间背景，日间用日间背景
+    // 全局 CSS 美化生效时（body.has-global-css）页面背景完全交给用户 CSS，自带的图片/夜间主题不出现
     function apply() {
         var screen = document.getElementById('contacts-screen');
         if (!screen) return;
+        var gcss = !!(document.body && document.body.classList.contains('has-global-css'));
         var night = isHomeNight();
-        screen.classList.toggle('contacts-night-mode', night);
-        var url = readBg(night ? NIGHT_KEY : DAY_KEY);
+        screen.classList.toggle('contacts-night-mode', night && !gcss);
+        // 好友搜索面板现在挂在 .phone-screen 下（FRIENDS / CHATS 共用），夜间样式改由 body 上的同名 class 继承
+        if (document.body) document.body.classList.toggle('contacts-night-mode', night && !gcss);
+        var url = gcss ? '' : readBg(night ? NIGHT_KEY : DAY_KEY);
         if (url) {
             screen.style.backgroundImage = cssUrl(url);
             screen.style.backgroundSize = 'cover';

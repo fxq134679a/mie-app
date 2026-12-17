@@ -1421,7 +1421,7 @@ textarea.mp-transparent-input {
    ========================================================= */
 
 .friend-search-overlay {
-    position: absolute;
+    position: fixed; /* 面板挂在 .phone-screen 下（FRIENDS / CHATS 共用），不再局限于 contacts-screen 内 */
     inset: 0;
     z-index: 60;
     display: flex;

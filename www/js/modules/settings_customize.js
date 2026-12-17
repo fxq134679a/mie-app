@@ -330,6 +330,19 @@ function setupCustomizeApp() {
     document.body.addEventListener('click', async (e) => {
         const target = e.target;
 
+        // 全局 CSS 美化标题右侧：月亮（夜间预设）/ 太阳（日间预设）选择器
+        if (!target.closest('#global-css-theme-picker') && !target.closest('#global-css-night-preset-btn') && !target.closest('#global-css-day-preset-btn')) {
+            if (typeof closeGlobalCssThemePresetPicker === 'function') closeGlobalCssThemePresetPicker();
+        }
+        if (target.closest('#global-css-night-preset-btn')) {
+            if (typeof openGlobalCssThemePresetPicker === 'function') openGlobalCssThemePresetPicker('night');
+            return;
+        }
+        if (target.closest('#global-css-day-preset-btn')) {
+            if (typeof openGlobalCssThemePresetPicker === 'function') openGlobalCssThemePresetPicker('day');
+            return;
+        }
+
         const header = target.closest('.collapsible-header');
         if (header) {
             const section = header.closest('.collapsible-section');
@@ -361,7 +374,7 @@ function setupCustomizeApp() {
             const textarea = document.getElementById('global-beautification-css');
             const newCss = textarea.value;
             db.globalCss = newCss;
-            applyGlobalCss(newCss);
+            if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss(); else applyGlobalCss(newCss);
             await saveData();
             showToast('全局样式已应用');
         }
@@ -371,7 +384,7 @@ function setupCustomizeApp() {
             const textarea = document.getElementById('global-beautification-css');
             if (textarea) textarea.value = '';
             db.globalCss = '';
-            applyGlobalCss('');
+            if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss(); else applyGlobalCss('');
             await saveData();
             showToast('全局样式已重置');
         }
@@ -385,7 +398,7 @@ function setupCustomizeApp() {
                 const textarea = document.getElementById('global-beautification-css');
                 textarea.value = preset.css;
                 db.globalCss = preset.css;
-                applyGlobalCss(preset.css);
+                if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss(); else applyGlobalCss(preset.css);
                 saveData();
                 showToast('全局CSS预设已应用');
             }
@@ -406,6 +419,8 @@ function setupCustomizeApp() {
             }
             saveData();
             populateGlobalCssPresetSelect();
+            if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss();
+            if (typeof refreshGlobalCssThemeButtons === 'function') refreshGlobalCssThemeButtons();
             showToast('全局CSS预设已保存');
         }
         

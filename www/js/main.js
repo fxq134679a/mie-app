@@ -110,7 +110,7 @@ const init = async () => {
         applyGlobalFont(db.fontUrl, false);
     }
     
-    applyGlobalCss(db.globalCss);
+    if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss(); else applyGlobalCss(db.globalCss);
     if (typeof applyNotificationCss === 'function') applyNotificationCss(db.notificationCss || '', false);
     applyFontSize(db.fontSizeScale || 1.0);
     if (typeof applyThemeSettings === 'function') applyThemeSettings();

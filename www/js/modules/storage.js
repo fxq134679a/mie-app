@@ -93,7 +93,7 @@ async function calculateStorageSize() {
 
     // 6. settings
     const settingsKeys = [
-        'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 
+        'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 'cModeTheme', 
         'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders', 
         'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'alchemyRules', 'globalSendSound', 
         'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets', 
@@ -363,7 +363,7 @@ const BACKUP_DEXIE_TABLES = [
 const IMPORT_HANDLED_KEYS = new Set([
     'characters', 'groups', 'worldBooks', 'wbCategories',
     'myPersonaPresets', 'homeSignature', 'activePersonaId',
-    'wallpaper', 'bubbleCssPresets', 'globalCss', 'globalCssPresets',
+    'wallpaper', 'bubbleCssPresets', 'globalCss', 'globalCssPresets', 'globalCssDayPreset', 'globalCssNightPreset',
     'notificationCss', 'notificationCssPresets', 'myStickers', 'moreProfileCardBg',
     'themeSettings', 'themePresets', 'fontUrl', 'fontPresets', 'xAvatarSettings',
     // 非数据键
@@ -537,7 +537,7 @@ window.readBackupFile = readBackupFile;
 // （不覆盖删除现有数据：角色/群聊按 ID 合并并保留聊天记录与相册）
 // ============================================================
 const IMPORT_SETTINGS_KEYS = [
-    'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode',
+    'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 'cModeTheme',
     'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders',
     'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'alchemyRules', 'globalSendSound',
     'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
@@ -802,6 +802,8 @@ async function executeImportMerge(mods, sel) {
             if (mods.bubbleCssPresets) db.bubbleCssPresets = mods.bubbleCssPresets;
             if (mods.globalCss !== undefined) db.globalCss = mods.globalCss;
             if (mods.globalCssPresets) db.globalCssPresets = mods.globalCssPresets;
+            if (mods.globalCssDayPreset !== undefined) db.globalCssDayPreset = mods.globalCssDayPreset || '';
+            if (mods.globalCssNightPreset !== undefined) db.globalCssNightPreset = mods.globalCssNightPreset || '';
             if (mods.notificationCss !== undefined) db.notificationCss = mods.notificationCss;
             if (mods.notificationCssPresets) db.notificationCssPresets = mods.notificationCssPresets;
             if (mods.myStickers) db.myStickers = mods.myStickers;

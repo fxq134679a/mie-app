@@ -992,7 +992,29 @@ function focusFriendCard(charId) {
 
     const cards = Array.from(stack.querySelectorAll('.friend-card'));
     const index = cards.findIndex(card => card.dataset.charId === charId);
-    if (index === -1) return;
+    if (index === -1) {
+        /* 新版「人像书架」没有旧卡片栈：从 CHATS 搜索框进来时先切到 FRIENDS 页，再打开该好友资料卡。
+           注意 switchScreen 是异步的（可能要走懒加载，且末尾会「关闭所有覆盖层」清掉 modal 的 visible），
+           所以要等 contacts-screen 真正 active 之后再弹资料卡，否则刚弹出就被切屏逻辑顺手关掉 */
+        const contactsScreen = document.getElementById('contacts-screen');
+        const openCard = () => { if (typeof openProfileCard === 'function') openProfileCard(charId); };
+        if (contactsScreen && !contactsScreen.classList.contains('active') && typeof switchScreen === 'function') {
+            try { switchScreen('contacts-screen'); } catch (e) { /* ignore */ }
+            let tries = 0;
+            const timer = setInterval(() => {
+                tries++;
+                if (contactsScreen.classList.contains('active')) {
+                    clearInterval(timer);
+                    setTimeout(openCard, 80);
+                } else if (tries >= 80) {
+                    clearInterval(timer);
+                }
+            }, 50);
+            return;
+        }
+        openCard();
+        return;
+    }
 
     focusStackCard(stack, avatarRow, dotsEl, index);
 

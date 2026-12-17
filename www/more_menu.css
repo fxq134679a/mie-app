@@ -1524,20 +1524,25 @@ body.clb-night-body #global-bottom-nav .nav-item.active {
     color: rgba(255, 255, 255, 0.85) !important;
     border-bottom-color: rgba(255, 255, 255, 0.30) !important;
 }
-/* 夜间搜索面板 */
-#contacts-screen.contacts-night-mode .friend-search-overlay {
+/* 夜间搜索面板（面板现在挂在 .phone-screen 下，同时靠 body.contacts-night-mode 继承夜间样式） */
+#contacts-screen.contacts-night-mode .friend-search-overlay,
+body.contacts-night-mode .friend-search-overlay {
     background: rgba(0, 0, 0, 0.55);
 }
-#contacts-screen.contacts-night-mode .friend-search-bar {
+#contacts-screen.contacts-night-mode .friend-search-bar,
+body.contacts-night-mode .friend-search-bar {
     background: rgba(28, 28, 32, 0.92);
 }
-#contacts-screen.contacts-night-mode .friend-search-bar input {
+#contacts-screen.contacts-night-mode .friend-search-bar input,
+body.contacts-night-mode .friend-search-bar input {
     background: transparent;
     color: #fff;
 }
-#contacts-screen.contacts-night-mode .friend-search-bar input::placeholder {
+#contacts-screen.contacts-night-mode .friend-search-bar input::placeholder,
+body.contacts-night-mode .friend-search-bar input::placeholder {
     color: rgba(255, 255, 255, 0.45);
 }
-#contacts-screen.contacts-night-mode .friend-search-cancel {
+#contacts-screen.contacts-night-mode .friend-search-cancel,
+body.contacts-night-mode .friend-search-cancel {
     color: rgba(255, 255, 255, 0.85);
 }

@@ -1,0 +1,2631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>High-End Text Video App</title>
+<script src="localforage.min.js"></script>
+<style>
+    :root {
+        --bg-dark: #0a0a0a;
+        --bg-panel: rgba(20, 20, 20, 0.9);
+        --text-main: #ffffff;
+        --text-muted: rgba(255, 255, 255, 0.65);
+        --accent: #d4b8b1;
+        --glass-border: rgba(255, 255, 255, 0.1);
+        --theme-red: #fe2c55; 
+    }
+
+    /* 彻底隐藏所有滚动条滑块 */
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; scrollbar-width: none !important; }
+    *::-webkit-scrollbar { display: none !important; }
+    
+    body { background-color: #000; width: 100%; height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--text-main); overflow: hidden; }
+
+    .device { width: 100%; height: 100%; background: var(--bg-dark); position: relative; overflow: hidden; display: flex; flex-direction: column; box-shadow: none; }
+
+    /* 层级系统 */
+    .view-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); display: flex; flex-direction: column; background: var(--bg-dark); z-index: 10; transform: translateX(20px); }
+    .view-layer.active { opacity: 1; pointer-events: auto; transform: translateX(0); z-index: 20; }
+    .view-layer.base { z-index: 10; transform: translateX(0); }
+    
+    #view-search { z-index: 30; }
+    #view-search-feed { z-index: 40; }
+    #view-edit-profile { z-index: 250; }
+    #view-chat { z-index: 270; } /* 提升聊天页层级，盖住底部导航栏 */
+    #view-user-profile { z-index: 260; } 
+    .full-video-viewer { z-index: 300; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; transform: translateY(100%); transition: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); display: flex; flex-direction: column; }
+    .full-video-viewer.open { transform: translateY(0); }
+    .overlay { z-index: 400; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); opacity: 0; pointer-events: none; transition: opacity 0.3s; backdrop-filter: blur(3px); }
+    .overlay.show { opacity: 1; pointer-events: auto; }
+    .sheet { z-index: 410; position: absolute; bottom: 0; left: 0; width: 100%; background: var(--bg-panel); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); border-radius: 20px 20px 0 0; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); display: flex; flex-direction: column; max-height: 85%; box-shadow: 0 -5px 25px rgba(0,0,0,0.6); border-top: 1px solid rgba(255,255,255,0.1); }
+    .sheet.open { transform: translateY(0); }
+    .gen-banner, .toast { z-index: 1000; }
+
+    /* 顶部导航 */
+    .top-nav { position: absolute; top: calc(15px + env(safe-area-inset-top, 30px)); width: 100%; display: flex; justify-content: center; gap: 20px; z-index: 100; font-size: 17px; font-weight: 700; text-shadow: 0 2px 8px rgba(0,0,0,0.5); pointer-events: none; letter-spacing: 1px; }    .top-nav span { position: relative; pointer-events: auto; cursor: pointer; color: var(--text-muted); transition: 0.2s;}
+    .top-nav span.active { color: var(--text-main); }
+    .top-nav span.active::after { content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 14px; height: 3px; background: var(--text-main); border-radius: 2px; box-shadow: 0 0 4px rgba(255,255,255,0.5); }
+    .btn-search { position: absolute; right: 20px; top: calc(15px + env(safe-area-inset-top, 30px)); width: 24px; height: 24px; z-index: 100; cursor: pointer; pointer-events: auto; }    .btn-search svg { width: 100%; height: 100%; stroke: #fff; stroke-width: 2; fill: none; }
+
+    /* 视频流 - 修复了重叠Bug */
+    .video-feed { width: 100%; height: calc(100% - 60px); padding-bottom: 0; overflow-y: scroll; scroll-snap-type: y mandatory; background: #000; }
+    .full-video-viewer .video-feed { height: 100%; } /* 独立播放器无底部栏，全高 */
+    .video-item { width: 100%; height: 100%; scroll-snap-align: start; position: relative; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+
+    .bg-grad { position: absolute; width: 100%; height: 100%; z-index: 0; }
+    .bg-style-1 { background-color: #ffb7b2; background-image: radial-gradient(rgba(255,255,255,0.35) 2px, transparent 2px); background-size: 24px 24px; }
+    .bg-style-2 { background-color: #a1c4fd; background-image: linear-gradient(rgba(255,255,255,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.25) 1px, transparent 1px); background-size: 20px 20px; }
+    .bg-style-3 { background: radial-gradient(circle at 50% 50%, #f6d365 0%, #fda085 100%); }
+    .bg-style-4 { background: linear-gradient(135deg, #2b1055 0%, #7597de 100%); }
+    .bg-style-5 { background: repeating-radial-gradient(circle at 0 0, #fdfbfb 0, #ebedee 20px); }
+
+    .deco-stars { position: absolute; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+    .deco-stars::before, .deco-stars::after { content: '✦'; position: absolute; color: rgba(255,255,255,0.3); filter: blur(0.5px); }
+    .deco-stars::before { top: 20%; left: 15%; font-size: 30px; animation: twinkle 4s infinite alternate; }
+    .deco-stars::after { bottom: 30%; right: 20%; font-size: 45px; animation: twinkle 3s infinite alternate-reverse; }
+    @keyframes twinkle { 0% { opacity: 0.3; transform: scale(0.9); } 100% { opacity: 0.8; transform: scale(1.15); } }
+
+    .text-player-container { width: 88%; min-height: 250px; padding: 40px 30px; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); text-align: center; display: flex; align-items: center; justify-content: center; box-shadow: 0 20px 40px rgba(0,0,0,0.4); z-index: 2; position: relative; transition: transform 0.3s, opacity 0.3s; }
+    .text-line { font-size: 18px; line-height: 1.6; font-weight: 500; letter-spacing: 1px; opacity: 0; transition: opacity 0.6s ease, transform 0.6s ease; transform: translateY(15px) scale(0.95); position: absolute; width: 85%; text-shadow: 0 2px 5px rgba(0,0,0,0.8); }
+    .text-line.show { opacity: 1; transform: translateY(0) scale(1); }
+
+    .interact-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 5; cursor: pointer; }
+    .pause-indicator { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.5); width: 70px; height: 70px; background: rgba(0,0,0,0.4); border-radius: 50%; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); }
+    .pause-indicator svg { width: 34px; height: 34px; fill: rgba(255,255,255,0.9); margin-left: 4px; }
+    .video-item.paused .pause-indicator { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .video-item.paused .text-player-container { opacity: 0.6; transform: scale(0.98); }
+
+    .float-heart { position: absolute; width: 90px; height: 90px; pointer-events: none; z-index: 100; animation: floatUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; transform: translate(-50%, -50%); }
+    .float-heart svg { width: 100%; height: 100%; fill: var(--theme-red); filter: drop-shadow(0 5px 15px rgba(254,44,85,0.6)); }
+    @keyframes floatUp { 0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1.2) rotate(15deg); } 100% { transform: translate(-50%, -150%) scale(1) rotate(-10deg); opacity: 0; } }
+
+    .interaction-bar { position: absolute; right: 12px; bottom: 100px; display: flex; flex-direction: column; gap: 20px; align-items: center; z-index: 10; }
+    .action-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; z-index: 15; }
+    .icon-wrap { width: 44px; height: 44px; display: flex; justify-content: center; align-items: center; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4)); transition: transform 0.2s; }
+    .action-btn:active .icon-wrap { transform: scale(0.8); }
+    .icon-wrap svg { width: 36px; height: 36px; fill: rgba(255,255,255,0.95); transition: fill 0.3s; }
+    .action-text { font-size: 13px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+    .action-btn.liked .icon-wrap svg { fill: var(--theme-red); animation: pop 0.4s cubic-bezier(0.17, 0.89, 0.32, 1.28); }
+    @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+    .avatar-box { position: relative; margin-bottom: 15px; cursor: pointer; z-index: 15; }
+    .avatar-img { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #fff; background-size: cover; background-position: center; background-color: #333; box-shadow: 0 2px 8px rgba(0,0,0,0.5); flex-shrink: 0;}    .btn-follow-add { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 22px; height: 22px; background: var(--theme-red); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 16px; font-weight: bold; border: 2px solid var(--bg-dark); transition: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); color: #fff; }
+    .btn-follow-add.hidden { transform: translateX(-50%) scale(0); opacity: 0; pointer-events: none; }
+
+    .info-area { position: absolute; left: 15px; bottom: 25px; width: calc(100% - 80px); z-index: 10; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+    .info-author { font-size: 17px; font-weight: 700; margin-bottom: 8px; cursor: pointer; display: inline-block; z-index: 15; position: relative;}
+    .info-desc { font-size: 15px; line-height: 1.5; margin-bottom: 8px; font-weight: 400; opacity: 0.95; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .info-tags { color: #fce28b; font-size: 14.5px; font-weight: 600; margin-bottom: 12px; cursor: pointer; display: inline-block; z-index: 15; position: relative;}
+    .info-tags span { display: inline-block; margin-right: 6px; transition: 0.2s;}
+    .info-tags span:active { opacity: 0.6; transform: scale(0.95); }
+
+    .music-bar { display: flex; align-items: center; gap: 8px; font-size: 13px; opacity: 0.9; background: rgba(0,0,0,0.4); padding: 5px 12px; border-radius: 12px; display: inline-flex; backdrop-filter: blur(4px); }
+    .music-bar svg { width: 14px; height: 14px; fill: #fff; animation: spin 4s linear infinite; }
+    .music-scroll { overflow: hidden; white-space: nowrap; width: 140px; mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); }
+    .music-scroll span { display: inline-block; animation: scrollLeft 6s linear infinite; }
+    @keyframes scrollLeft { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    /* 底部主导航 - 全新结构 */
+    .main-tab { width: 100%; height: 75px; background: rgba(0, 0, 0, 0.95); display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px; padding-bottom: 25px; position: absolute; bottom: 0; z-index: 200; border-top: 1px solid rgba(255,255,255,0.05); }    .tab-btn { font-size: 15px; color: var(--text-muted); font-weight: 500; cursor: pointer; transition: 0.2s; flex: 1; text-align: center; height: 100%; display: flex; align-items: center; justify-content: center; letter-spacing: 1px; }
+    .tab-btn.active { color: var(--text-main); font-weight: 700; }
+    .create-btn { width: 45px; height: 32px; background: transparent; position: relative; display: flex; justify-content: center; align-items: center; margin: 0 10px; cursor: pointer; }
+    .create-btn::before { content:''; position:absolute; width: 80%; height: 100%; background: #25F4EE; border-radius: 8px; left: 2px; }
+    .create-btn::after { content:''; position:absolute; width: 80%; height: 100%; background: #FE2C55; border-radius: 8px; right: 2px; }
+    .create-btn-inner { position: absolute; width: 80%; height: 100%; background: #fff; border-radius: 8px; z-index: 2; display: flex; justify-content: center; align-items: center; color: #000; font-size: 22px; font-weight: bold; }
+
+    .page-header { height: calc(75px + env(safe-area-inset-top, 30px)); display: flex; align-items: center; justify-content: space-between; padding: calc(25px + env(safe-area-inset-top, 30px)) 15px 0 15px; background: var(--bg-dark); z-index: 50; flex-shrink: 0; position: absolute; width: 100%; top: 0;}    .btn-back svg { width: 26px; height: 26px; fill: #fff; }
+    .page-title { font-size: 17px; font-weight: 700; flex: 1; text-align: center; letter-spacing: 1px; }
+    .header-right { width: 60px; display:flex; justify-content:flex-end; align-items:center; cursor: pointer; }
+    .page-content { flex: 1; overflow-y: auto; background: var(--bg-dark); position: relative; padding-top: calc(75px + env(safe-area-inset-top, 30px)); height: 100%; }    .list-item { display: flex; align-items: center; gap: 15px; padding: 15px 20px; cursor: pointer; transition: background 0.2s; }
+    .list-item:active { background: rgba(255,255,255,0.05); }
+    .item-avatar { width: 56px; height: 56px; border-radius: 50%; background-size: cover; background-position: center; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.1); }
+    .item-info { flex: 1; overflow: hidden; }
+    .item-name { font-size: 16px; font-weight: 500; margin-bottom: 6px; letter-spacing: 0.5px; }
+    .item-desc { font-size: 13.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 聊天页 - 修复了气泡靠右问题 */
+    .chat-container { display: flex; flex-direction: column; height: 100%; padding-top: calc(75px + env(safe-area-inset-top, 30px)); }    .msg-time { text-align:center; font-size:12px; color:rgba(255,255,255,0.3); margin: 10px 0; }
+    .chat-history { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+    .msg-bubble-wrap { display: flex; width: 100%; gap: 12px; align-items:flex-start; }
+    .msg-bubble-wrap.left { justify-content: flex-start; flex-direction:row; }
+    .msg-bubble-wrap.right { justify-content: flex-end; flex-direction:row; } /* 修正这里：靠右且头像在右边 */
+    .chat-avatar-s { width: 40px; height: 40px; border-radius: 50%; background-size: cover; background-position: center; flex-shrink: 0; cursor:pointer; border: 1px solid rgba(255,255,255,0.1); }
+    .chat-bubble { max-width: 72%; padding: 12px 16px; border-radius: 20px; font-size: 15px; line-height: 1.5; word-wrap: break-word; letter-spacing: 0.5px; position:relative;}
+    .left .chat-bubble { background: #262626; border-top-left-radius: 4px; }
+    .right .chat-bubble { background: var(--theme-red); color: #fff; border-top-right-radius: 4px; }
+
+    .chat-video-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px; margin-top: 8px; display: flex; gap: 12px; align-items: center; cursor: pointer; width: 240px; backdrop-filter: blur(10px); }
+    .cv-cover { width: 45px; height: 60px; background: linear-gradient(135deg, #2b1055, #7597de); border-radius: 8px; display: flex; justify-content: center; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+    .cv-cover svg { width: 22px; height: 22px; fill: rgba(255,255,255,0.8); }
+    .cv-info { flex: 1; }
+    .cv-title { font-size: 13px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #fff; line-height: 1.4; }
+
+    .chat-input-bar { min-height: 65px; background: #181818; border-top: 1px solid var(--glass-border); display: flex; align-items: center; padding: 10px 15px; gap: 12px; flex-shrink: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 10;}
+    .chat-input { flex: 1; height: 40px; background: rgba(255,255,255,0.1); border: none; border-radius: 20px; padding: 0 16px; color: #fff; font-size: 15px; outline: none; transition: 0.2s; }
+    .chat-input:focus { background: rgba(255,255,255,0.15); }
+    .chat-send { color: #fff; font-weight: bold; font-size: 14px; padding: 10px 18px; cursor: pointer; background: var(--theme-red); border-radius: 20px; transition: 0.2s;}
+    .chat-send:active { transform: scale(0.95); }
+
+    /* 个人主页：头像浮在背景图上，名字在右，白色卡片从头像下方开始 */
+    .profile-hero { width: 100%; height: 220px; position: absolute; top: 0; left: 0; z-index: 0; background-size: cover; background-position: center; filter: brightness(0.62); }
+    .profile-hero::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 70px; background: linear-gradient(to top, var(--bg-dark), transparent); }
+    .p-hero-head { position: absolute; top: calc(122px + env(safe-area-inset-top, 30px)); left: 20px; right: 20px; z-index: 5; display: flex; align-items: flex-end; gap: 14px; }
+    .p-avatar { width: 92px; height: 92px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.9); background-size: cover; background-position: center; background-color: #222; flex-shrink: 0; box-shadow: 0 3px 12px rgba(0,0,0,0.4); }
+    .p-hero-meta { padding-bottom: 8px; min-width: 0; }
+    .p-name { font-size: 21px; font-weight: 700; letter-spacing: 1px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.6); margin-bottom: 6px; }
+    .p-id { font-size: 12px; color: rgba(255,255,255,0.85); text-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+    .profile-glass-card { position: relative; z-index: 1; margin-top: 220px; background: rgba(20, 20, 20, 0.97); border-radius: 16px 16px 0 0; padding: 20px; min-height: calc(100vh - 220px); padding-bottom: 80px;}
+    .p-stats-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 18px; }
+    .p-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .btn-pro { padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; text-align: center; transition: 0.2s; }
+    .btn-pro.outline { border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); }
+    .btn-pro.solid { background: var(--theme-red); color: #fff; border-color: transparent;}
+    .p-bio { font-size: 14px; line-height: 1.6; color: rgba(255,255,255,0.9); margin-bottom: 16px; white-space: pre-wrap; font-weight: 400; }
+    .p-stats { display: flex; gap: 22px; }
+    .p-stat { display: flex; align-items: flex-end; gap: 4px; cursor: pointer;}
+    .p-stat-val { font-size: 16px; font-weight: 700; }
+    .p-stat-lbl { font-size: 13px; color: var(--text-muted); margin-bottom: 1px;}
+    .p-tabs { display: flex; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 2px;}
+    .p-tab { flex: 1; text-align: center; padding: 12px 0; font-size: 15px; color: var(--text-muted); cursor: pointer; position: relative; font-weight: 500; transition: 0.2s; }
+    .p-tab.active { color: var(--text-main); font-weight: 700; }
+    .p-tab.active::after { content: ''; position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%); width: 40px; height: 2px; background: var(--text-main); }
+    .works-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; }
+    .work-item { aspect-ratio: 3/4; background: #222; display: flex; justify-content: center; align-items: center; overflow: hidden; position: relative; cursor: pointer; }
+    .work-item::before { content: ''; position: absolute; width: 100%; height: 100%; background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8)); }
+    .work-desc-preview { position: absolute; bottom: 25px; left: 8px; right: 8px; font-size: 12px; color: rgba(255,255,255,0.9); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+
+    /* 个人页右上角菜单 */
+    .pm-wrap { position: absolute; top: calc(20px + env(safe-area-inset-top, 30px)); right: 18px; z-index: 60; }
+    .pm-btn { width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .pm-btn svg { width: 20px; height: 20px; stroke: #fff; stroke-width: 2; fill: none; stroke-linecap: round; }
+    .pm-menu { position: absolute; top: 42px; right: 0; min-width: 128px; background: rgba(30,30,30,0.97); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 5px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); opacity: 0; pointer-events: none; transform: translateY(-6px); transition: 0.18s; }
+    .pm-menu.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .pm-item { padding: 11px 14px; font-size: 14px; color: #fff; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+    .pm-item:active { background: rgba(255,255,255,0.1); }
+
+    .sheet-header { height: 50px; display: flex; justify-content: center; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); position: relative; flex-shrink: 0; }
+    .sheet-title { font-size: 14px; font-weight: 700; }
+    .btn-close { position: absolute; right: 15px; width: 24px; height: 24px; background: rgba(255,255,255,0.1); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 12px; cursor: pointer; color: #fff; }
+
+    .comment-area { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 20px; }
+    .c-node { display: flex; flex-direction: column; gap: 12px; }
+    .c-main { display: flex; gap: 12px; }
+    .c-avatar { width: 36px; height: 36px; border-radius: 50%; background-size: cover; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.1); cursor: pointer; }
+    .c-body { flex: 1; }
+    .c-name { font-size: 13px; color: var(--text-muted); margin-bottom: 4px; font-weight: 500; }
+    .c-text { font-size: 14.5px; line-height: 1.5; margin-bottom: 6px; font-weight: 400; }
+    .c-meta { display: flex; gap: 12px; font-size: 12px; color: rgba(255,255,255,0.4); }
+    .c-action { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 35px; cursor: pointer; }
+    .c-action svg { width: 18px; height: 18px; fill: var(--text-muted); transition: 0.2s; }
+    .c-action.liked svg { fill: var(--theme-red); animation: pop 0.3s; }
+    .c-action.liked span { color: var(--theme-red); }
+    .c-action span { font-size: 12px; color: var(--text-muted); }
+
+    .c-input-box { padding: 10px 15px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255,255,255,0.05); background: var(--bg-panel); display: flex; gap: 10px; flex-shrink: 0; align-items: center;}
+    .c-input-box input { flex: 1; height: 40px; background: rgba(255,255,255,0.1); border: none; border-radius: 20px; padding: 0 18px; color: #fff; font-size: 14.5px; outline: none; }
+
+    /* 分享面板 */
+    .share-friends-row { display: flex; overflow-x: auto; padding: 20px 15px; gap: 15px; }
+    .sf-item { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; min-width: 60px;}
+    .sf-avatar { width: 50px; height: 50px; border-radius: 50%; background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0;}    .sf-name { font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60px; text-align: center; }
+    .share-actions-row { display: flex; overflow-x: auto; padding: 15px; gap: 20px; border-top: 1px solid rgba(255,255,255,0.05); }
+    .sa-item { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; min-width: 50px;}
+    .sa-icon { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; justify-content: center; align-items: center; }
+    .sa-icon svg { width: 24px; height: 24px; fill: #fff; }
+    .sa-name { font-size: 12px; color: var(--text-muted); }
+
+    .user-list-area { flex: 1; overflow-y: auto; padding: 0; }
+    .ul-item { display: flex; align-items: center; justify-content:space-between; padding: 15px 20px; border-bottom: 1px solid rgba(255,255,255,0.02); }
+    .ul-left { display:flex; align-items:center; gap:12px; cursor:pointer;}
+   .ul-avatar { width:46px; height:46px; border-radius:50%; background-size:cover; background-position: center; border:1px solid rgba(255,255,255,0.1); flex-shrink: 0;}    .ul-name { font-size:15px; font-weight:500; }
+    .ul-btn { padding: 6px 18px; border-radius: 4px; font-size:13px; font-weight:500; cursor:pointer; border:1px solid rgba(255,255,255,0.2); transition:0.2s;}
+    .ul-btn.following { background: transparent; color:var(--text-muted); }
+    .ul-btn.follow { background: var(--theme-red); color:#fff; border-color:var(--theme-red); }
+    .ul-btn.disabled { background: transparent; color:var(--text-muted); pointer-events:none; border-color:transparent;}
+
+    .search-bar-wrap { padding: calc(15px + env(safe-area-inset-top, 30px)) 20px 10px 20px; display:flex; gap:10px; align-items:center; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .search-input-box { flex:1; height:36px; background:rgba(255,255,255,0.12); border-radius:4px; display:flex; align-items:center; padding:0 12px; gap:8px;}
+    .search-input-box input { flex:1; background:transparent; border:none; color:#fff; font-size:15px; outline:none; }
+    .search-btn { font-size:15px; font-weight:500; color: var(--theme-red); cursor:pointer; }
+    .search-words { padding: 20px; }
+    .sw-header { display:flex; justify-content:space-between; font-size:14px; color:var(--text-muted); margin-bottom:15px; font-weight: 500;}
+    .sw-tags { display:flex; flex-wrap:wrap; gap:10px; }
+    .sw-tag { padding:8px 14px; background:rgba(255,255,255,0.08); border-radius:4px; font-size:14px; cursor:pointer; transition: 0.2s; }
+    .sw-tag:active { background: rgba(255,255,255,0.15); }
+
+/* 编辑资料新样式 */
+    #view-edit-profile { background: #ffffff !important; color: #333; height: 100%; display: flex; flex-direction: column; }
+    .ep-bg-preview { width: 100%; height: 200px; background-size: cover; background-position: center; position: relative; flex-shrink: 0; }
+    .ep-back-btn { position: absolute; top: calc(15px + env(safe-area-inset-top, 30px)); left: 15px; width: 32px; height: 32px; border-radius: 50%; background: rgba(0,0,0,0.4); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; z-index: 10; cursor: pointer; }
+    .ep-back-btn svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; }
+    .ep-change-bg-btn { position: absolute; top: calc(15px + env(safe-area-inset-top, 30px)); right: 15px; height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(0,0,0,0.4); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; z-index: 10; cursor: pointer; color: #fff; font-size: 13px; gap: 4px; }
+    .ep-change-bg-btn svg { width: 16px; height: 16px; fill: #fff; }
+
+    .ep-white-panel { background: #fff; border-radius: 16px 16px 0 0; margin-top: -20px; position: relative; padding: 20px; flex: 1; z-index: 5; }
+    .ep-avatar-wrap { width: 104px; height: 104px; border-radius: 50%; border: 4px solid #fff; position: absolute; top: -52px; left: 50%; transform: translateX(-50%); overflow: hidden; background: #333; cursor: pointer; box-shadow: 0 2px 15px rgba(0,0,0,0.15); }
+    .ep-avatar-img { width: 100%; height: 100%; background-size: cover; background-position: center; }
+    .ep-avatar-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: flex; flex-direction: column; justify-content: center; align-items: center; color: #fff; gap: 4px; }
+    .ep-avatar-overlay svg { width: 28px; height: 28px; stroke: #fff; fill: none; stroke-width: 1.5; }
+    .ep-avatar-overlay span { font-size: 11px; transform: scale(0.9); }
+
+    .ep-progress-wrap { position: absolute; top: 15px; right: 20px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .ep-progress-bg { width: 80px; height: 6px; border-radius: 3px; background: #ffeef2; overflow: hidden; }
+    .ep-progress-bar { height: 100%; background: linear-gradient(to right, #9b51e0, #3498db); width: 0%; transition: 0.3s; }
+    .ep-progress-text-row { display: flex; gap: 4px; align-items: center; }
+    .ep-progress-lbl { font-size: 11px; color: #999; }
+    .ep-progress-val { font-size: 11px; color: #999; font-weight: normal; }
+
+    .ep-rows { margin-top: 50px; display: flex; flex-direction: column; }
+    .ep-row { display: flex; align-items: center; padding: 16px 0; border-bottom: 1px solid #f5f5f5; cursor: pointer; }
+    .ep-row:active { opacity: 0.7; }
+    .ep-row-label { width: 80px; font-size: 15px; color: #999; }
+    .ep-row-val { flex: 1; font-size: 15px; color: #333; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ep-row-val.empty { color: #ccc; }
+    .ep-row-arrow { width: 16px; height: 16px; stroke: #ccc; fill: none; stroke-width: 2; margin-left: 5px; }
+
+    .ep-toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); color: #fff; padding: 12px 24px; border-radius: 30px; font-size: 14px; z-index: 10000; opacity: 0; pointer-events: none; transition: 0.3s; white-space: nowrap; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+    .ep-toast.show { opacity: 1; }
+
+    .picker-sheet { position: absolute; bottom: 0; left: 0; width: 100%; background: #fff; border-radius: 16px 16px 0 0; transform: translateY(100%); transition: 0.3s; z-index: 410; display: flex; flex-direction: column; color: #333; }
+    .picker-sheet.open { transform: translateY(0); }
+    .picker-header { display: flex; justify-content: space-between; padding: 15px 20px; font-size: 15px; border-bottom: 1px solid #eee; }
+    .picker-cancel { color: #999; cursor: pointer; }
+    .picker-confirm { color: var(--theme-red); font-weight: bold; cursor: pointer; }
+    .picker-body { display: flex; height: 200px; position: relative; overflow: hidden; }
+    .picker-highlight { position: absolute; top: 50%; left: 0; width: 100%; height: 40px; transform: translateY(-50%); border-top: 1px solid #eee; border-bottom: 1px solid #eee; pointer-events: none; }
+    .picker-col { flex: 1; height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; padding: 80px 0; scrollbar-width: none; }
+    .picker-col::-webkit-scrollbar { display: none; }
+    .picker-item { height: 40px; display: flex; justify-content: center; align-items: center; scroll-snap-align: center; font-size: 16px; color: #ccc; transition: 0.2s; }
+    
+    .ep-gender-item { padding: 16px; text-align: center; font-size: 16px; color: #333; border-bottom: 1px solid #f5f5f5; cursor: pointer; }
+    .ep-gender-item:active { background: #f9f9f9; }
+
+    .gen-banner { position: absolute; top: 25px; left: 50%; transform: translateX(-50%) translateY(-100px); background: rgba(255,255,255,0.95); color: #000; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; transition: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); box-shadow: 0 5px 15px rgba(0,0,0,0.3); pointer-events: none;}
+    .gen-banner.show { transform: translateX(-50%) translateY(0); }
+    .loader-ring { width: 14px; height: 14px; border: 2px solid rgba(0,0,0,0.1); border-top-color: #000; border-radius: 50%; animation: spin 1s linear infinite; }
+    .toast { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9); background: rgba(0,0,0,0.85); padding: 14px 28px; border-radius: 8px; font-size: 15px; color: #fff; opacity: 0; pointer-events: none; transition: 0.2s; font-weight: 500; letter-spacing: 1px; text-align:center;}
+    .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .dy-confirm-mask { position: absolute; inset: 0; z-index: 1200; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+    .dy-confirm-mask.show { display: flex; }
+    .dy-confirm-box { width: 78%; max-width: 300px; background: #1e1e1e; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 22px 18px 16px; text-align: center; color: #fff; box-shadow: 0 12px 35px rgba(0,0,0,.5); }
+    .dy-confirm-title { font-size: 16px; font-weight: 700; }
+    .dy-confirm-btns { display: flex; gap: 10px; margin-top: 18px; }
+    .dy-confirm-btn { flex: 1; height: 40px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .dy-confirm-btn.cancel { background: rgba(255,255,255,.1); color: #fff; }
+    .dy-confirm-btn.ok { background: var(--theme-red); color: #fff; }
+    .badge { position: absolute; background: #fe2c55; color: #fff; font-size: 10px; font-weight: bold; border-radius: 10px; padding: 0 4px; min-width: 16px; height: 16px; display: flex; justify-content: center; align-items: center; border: 1px solid var(--bg-dark); z-index: 10; pointer-events: none; }
+    .badge.nav { top: 6px; right: 18%; }
+    .badge.msg-item { position: relative; margin-left: auto; margin-right: 5px; }
+
+    /* ================= 新增：发布作品与草稿箱样式 ================= */
+    #view-publish { z-index: 500; background: #fff; color: #333; }
+    .pub-header { display: flex; align-items: center; justify-content: space-between; padding: calc(15px + env(safe-area-inset-top, 30px)) 15px 15px 15px; }
+    .pub-cancel { font-size: 24px; cursor: pointer; color: #333; width: 30px; }
+    .pub-img-preview { width: 100%; height: 280px; background-size: cover; background-position: center; background-color: #f0f0f0; margin-bottom: 20px; }
+    .pub-input-area { padding: 0 20px; display: flex; flex-direction: column; gap: 15px; }
+    .pub-title-input { border: none; font-size: 20px; font-weight: bold; color: #333; outline: none; background: transparent; width: 100%; }
+    .pub-title-input::placeholder { color: #ccc; font-weight: normal; }
+    .pub-desc-input { border: none; font-size: 15px; color: #333; outline: none; resize: none; background: transparent; width: 100%; min-height: 80px; }
+    .pub-desc-input::placeholder { color: #d0d0d0; }
+    
+    .pub-tags-row { display: flex; gap: 10px; margin-top: 10px; }
+    .pub-tag-box { flex: 1; background: #f5f5f5; border-radius: 8px; padding: 10px; font-size: 14px; color: #333; display: flex; align-items: center; cursor: pointer; }
+    .pub-loc-box { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #666; margin-top: 5px; cursor: pointer; }
+    
+    .pub-bottom-bar { position: absolute; bottom: 0; left: 0; width: 100%; padding: 15px 20px calc(15px + env(safe-area-inset-bottom, 20px)); display: flex; gap: 15px; background: #fff; border-top: 1px solid #f0f0f0; }
+    .pub-btn { flex: 1; border-radius: 6px; padding: 12px 0; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    .pub-btn-draft { background: #f0f0f0; color: #333; }
+    .pub-btn-send { background: #fe2c55; color: #fff; }
+    
+    .draft-sheet { z-index: 510; }
+    .draft-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; overflow-y: auto; flex: 1; padding-bottom: env(safe-area-inset-bottom, 20px); }
+
+    .c-reply-wrap { margin-left: 48px; margin-top: 8px; border-left: 2px solid rgba(255,255,255,0.05); padding-left: 12px; }
+    .c-reply-item { display: flex; gap: 8px; margin-bottom: 10px; }
+    .c-reply-avatar { width: 24px; height: 24px; border-radius: 50%; background-size: cover; flex-shrink: 0; }
+    .c-expand-btn { font-size: 12px; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; gap: 4px; }
+    .c-expand-btn::before { content:''; width: 16px; height: 1px; background: rgba(255,255,255,0.2); }
+
+    .work-item.has-img::before { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="device">
+    <!-- 首页视图 -->
+    <div class="view-layer base active" id="view-home">
+        <div class="top-nav">
+            <div class="btn-back" style="position: absolute; left: 15px; top: 0; width: 24px; height: 24px; z-index: 100; cursor: pointer; pointer-events: auto;" onclick="if(window.parent && window.parent.postMessage) window.parent.postMessage({type:'mie-douyin-home'},'*')">
+                <svg viewBox="0 0 24 24" style="stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </div>
+            <span id="nav-top-nearby" onclick="switchHomeTab('nearby', this)">附近</span>
+            <span class="active" id="nav-top-rec" onclick="switchHomeTab('rec', this)">推荐</span>
+        </div>
+        <div class="btn-search" onclick="openSearch()">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <!-- 推荐流 -->
+        <div class="video-feed" id="main-feed" onscroll="handleFeedScroll(this, 'rec')"></div>
+        <!-- 附近流 -->
+        <div class="video-feed" id="nearby-feed" style="display:none;" onscroll="handleFeedScroll(this, 'nearby')"></div>
+    </div>
+
+    <!-- 独立的关注视图层 -->
+    <div class="view-layer base" id="view-follow">
+        <div class="top-nav" style="justify-content: center; pointer-events: none;">
+            <span class="active" style="color: var(--text-main); font-size: 18px; pointer-events: none;">关注</span>
+        </div>
+        <div class="video-feed" id="follow-feed" onscroll="handleFeedScroll(this, 'fol')"></div>
+    </div>
+
+    <div class="view-layer" id="view-search-feed">
+        <div class="page-header" style="background: transparent;">
+            <div class="btn-back" onclick="$('view-search-feed').classList.remove('active')"><svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></div>
+            <div class="page-title" id="search-feed-title" style="text-shadow: 0 1px 3px rgba(0,0,0,0.8);">搜索结果</div>
+            <div class="header-right"></div>
+        </div>
+        <div class="video-feed" id="search-feed" onscroll="handleFeedScroll(this, 'search')"></div>
+    </div>
+
+    <!-- 消息视图 -->
+    <div class="view-layer base" id="view-messages">
+        <div class="page-header">
+            <div class="header-right"></div>
+<div class="page-title"><span style="position:relative;">消息<div class="badge" id="title-badge-msg" style="display:none; position:absolute; top:-8px; right:-22px;">0</div></span></div>
+            <div class="header-right" onclick="openQQImport()">
+                <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#fff"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            </div>
+        </div>
+        <div class="page-content" id="msg-list-container"></div>
+    </div>
+
+    <!-- 聊天页 -->
+    <div class="view-layer" id="view-chat">
+        <div class="page-header" style="background: var(--bg-panel); backdrop-filter: blur(20px);">
+            <div class="btn-back" onclick="closeChat()"><svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></div>
+            <div class="page-title" id="chat-title">聊天</div>
+            <div class="header-right">
+                <div style="width:30px; height:30px; border-radius:50%; background-size:cover; background-position:center; flex-shrink:0; border:1px solid rgba(255,255,255,0.2);" id="chat-avatar" onclick="openUserProfile(STATE.currentChatUser)"></div>
+            </div>
+        </div>
+        <div class="chat-container">
+            <div class="chat-history" id="chat-history-container"></div>
+            <div class="chat-input-bar">
+            <input type="text" class="chat-input" id="chat-input" placeholder="发消息..." onkeydown="if(event.key==='Enter') sendChatMsg()" oninput="delayChatTimer()">
+                <div class="chat-send" onclick="sendChatMsg()">发送</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 我的 主页视图 -->
+    <div class="view-layer base" id="view-profile">
+        <div class="pm-wrap">
+            <div class="pm-btn" onclick="toggleProfileMenu(event)"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></div>
+            <div class="pm-menu" id="profile-menu">
+                <div class="pm-item" onclick="openInitSheet()">初始化</div>
+            </div>
+        </div>
+        <div class="page-content" id="my-profile-container" style="padding-top:0;"></div>
+    </div>
+
+    <!-- 他人主页 -->
+    <div class="view-layer" id="view-user-profile">
+        <div class="page-header" style="background: transparent; border: none; z-index: 100;">
+            <div class="btn-back" onclick="closeUserProfile()"><svg viewBox="0 0 24 24" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></div>
+            <div class="header-right" id="npc-publish-btn" style="color:#fff; font-size:14px; margin-right:15px; font-weight:bold; text-shadow:0 1px 2px #000; display:none;" onclick="triggerNPCPublish()">发作品</div>
+        </div>
+        <div class="page-content" id="user-profile-container" style="padding-top:0;"></div>
+    </div>
+
+    <!-- 搜索页面 -->
+    <div class="view-layer" id="view-search">
+        <div class="page-header" style="position:relative; height: auto; padding: 10px 0; display: block;">
+            <div class="search-bar-wrap">
+                <div class="btn-back" onclick="$('view-search').classList.remove('active')" style="width: 30px;"><svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></div>
+                <div class="search-input-box">
+                    <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:#999;fill:none;stroke-width:2;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="searchInput" placeholder="搜索你想看的..." onkeydown="if(event.key==='Enter') doSearch()">
+                </div>
+                <div class="search-btn" onclick="doSearch()">搜索</div>
+            </div>
+        </div>
+        <div id="searchHistoryArea" style="padding: 10px 20px 0 20px;"></div>
+        <div class="search-words">
+            <div class="sw-header">
+                <span>猜你想搜</span>
+                <span style="cursor:pointer; color: #fff;" onclick="refreshSearchWords()"><svg style="width:14px;height:14px;fill:#fff;vertical-align:middle;margin-right:2px;" viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg> 换一换</span>
+            </div>
+            <div class="sw-tags" id="searchTags"></div>
+        </div>
+    </div>
+
+    <!-- 编辑资料页面重构 -->
+    <div class="view-layer" id="view-edit-profile">
+        <div class="ep-bg-preview" id="ep-bg-preview">
+            <div class="ep-back-btn" onclick="$('view-edit-profile').classList.remove('active')">
+                <svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg>
+            </div>
+            <div class="ep-change-bg-btn" onclick="$('epBgInput').click()">
+                <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                更换封面
+            </div>
+        </div>
+        
+        <div class="ep-white-panel">
+            <div class="ep-avatar-wrap" onclick="$('epAvatarInput').click()">
+                <div class="ep-avatar-img" id="ep-avatar-preview"></div>
+                <div class="ep-avatar-overlay">
+                    <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                    <span>更换头像</span>
+                </div>
+            </div>
+            
+            <div class="ep-progress-wrap">
+                <div class="ep-progress-bg"><div class="ep-progress-bar" id="ep-progress-bar"></div></div>
+                <div class="ep-progress-text-row">
+                    <span class="ep-progress-lbl">资料完成度</span>
+                    <span class="ep-progress-val" id="ep-progress-text">0%</span>
+                </div>
+            </div>
+            
+            <div class="ep-rows">
+                <div class="ep-row" onclick="editEpField('name')">
+                    <div class="ep-row-label">名字</div>
+                    <div class="ep-row-val" id="ep-val-name"></div>
+                    <svg class="ep-row-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                <div class="ep-row" onclick="editEpField('desc')">
+                    <div class="ep-row-label">简介</div>
+                    <div class="ep-row-val empty" id="ep-val-desc">介绍喜好、个性</div>
+                    <svg class="ep-row-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                <div class="ep-row" onclick="openEpGender()">
+                    <div class="ep-row-label">性别</div>
+                    <div class="ep-row-val empty" id="ep-val-gender">选择性别，表达自我</div>
+                    <svg class="ep-row-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                <div class="ep-row" onclick="openEpPicker('birthday')">
+                    <div class="ep-row-label">生日</div>
+                    <div class="ep-row-val empty" id="ep-val-birthday">生日当天会收到抖音的祝福</div>
+                    <svg class="ep-row-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+                <div class="ep-row" onclick="openEpPicker('location')">
+                    <div class="ep-row-label">所在地</div>
+                    <div class="ep-row-val empty" id="ep-val-location">填写地区，发现同乡</div>
+                    <svg class="ep-row-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <input type="file" id="epAvatarInput" accept="image/*" style="display:none" onchange="handleEpFile(this, 'avatar')">
+    <input type="file" id="epBgInput" accept="image/*" style="display:none" onchange="handleEpFile(this, 'bg')">
+    
+    <div class="ep-toast" id="ep-toast">名字不能为空</div>
+    
+    <div class="overlay" id="ep-overlay" style="z-index: 405;" onclick="closeEpSheets()"></div>
+    <div class="sheet" id="ep-gender-sheet" style="height:auto; min-height:0; z-index: 410; background:#fff; color:#333;">
+        <div class="ep-gender-item" onclick="setEpGender('男')">男</div>
+        <div class="ep-gender-item" onclick="setEpGender('女')">女</div>
+        <div class="ep-gender-item" onclick="setEpGender('不展示')">不展示</div>
+        <div class="ep-gender-item" style="color:#999;" onclick="closeEpSheets()">取消</div>
+    </div>
+    
+    <div class="picker-sheet" id="ep-picker-sheet">
+        <div class="picker-header">
+            <div class="picker-cancel" onclick="closeEpSheets()">取消</div>
+            <div class="picker-confirm" onclick="confirmEpPicker()">确定</div>
+        </div>
+        <div class="picker-body" id="picker-body-box">
+            <div class="picker-highlight"></div>
+        </div>
+    </div>
+
+    <div class="picker-sheet" id="ep-text-sheet" style="height: auto; min-height: 25%; z-index: 410;">
+        <div class="picker-header">
+            <div class="picker-cancel" onclick="closeEpSheets()">取消</div>
+            <div class="picker-confirm" onclick="confirmEpText()">保存</div>
+        </div>
+        <div style="padding: 20px 20px 40px 20px;">
+            <input type="text" id="ep-text-input" style="width: 100%; height: 40px; border: none; border-bottom: 1px solid #ccc; font-size: 16px; outline: none; color: #333;" placeholder="请输入...">
+        </div>
+    </div>
+
+    <!-- 底部主导航重构 -->
+    <div class="main-tab">
+        <div class="tab-btn active" onclick="switchMainTab('home', this)">首页</div>
+        <div class="tab-btn" onclick="switchMainTab('follow', this)">关注</div>
+        <div class="create-btn" onclick="$('pub-file-input').click()"><div class="create-btn-inner">+</div></div>
+        <div class="tab-btn" onclick="switchMainTab('messages', this)" style="position:relative;">消息<div class="badge nav" id="nav-badge-msg" style="display:none;">0</div></div>
+        <div class="tab-btn" onclick="switchMainTab('profile', this)">我</div>
+    </div>
+
+    <!-- ================= 新增：发布作品界面 ================= -->
+    <input type="file" id="pub-file-input" accept="image/*" style="display:none" onchange="handlePublishFileSelect(this)">
+    <div class="view-layer" id="view-publish">
+        <div class="pub-header">
+            <div class="pub-cancel" onclick="closePublishView()">×</div>
+        </div>
+        <div class="pub-img-preview" id="pub-img-preview"></div>
+        
+        <div class="pub-input-area">
+            <input type="text" class="pub-title-input" id="pub-title" placeholder="添加标题">
+            <textarea class="pub-desc-input" id="pub-desc" placeholder="添加作品描述..."></textarea>
+            
+            <div class="pub-tags-row">
+                <div class="pub-tag-box" onclick="appendPubText('pub-desc', '#')"># 话题</div>
+                <div class="pub-tag-box" onclick="openPubAtSheet()">@ 朋友</div>
+            </div>
+        </div>
+        
+        <div class="pub-bottom-bar">
+            <div class="pub-btn pub-btn-draft" onclick="saveToDraft()">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11.172a2 2 0 0 1 1.414.586l2.828 2.828A2 2 0 0 1 21 7.828V19a2 2 0 0 1-2 2z"></path><path d="M15 21v-8H9v8"></path><path d="M9 3v4h4"></path></svg>
+                存草稿
+            </div>
+            <div class="pub-btn pub-btn-send" onclick="publishVideo()">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                发作品
+            </div>
+        </div>
+    </div>
+
+    <!-- @朋友 弹窗 -->
+    <div class="sheet" id="sheet-pub-at" style="height: 60%; z-index: 510;">
+        <div class="sheet-header"><span class="sheet-title">@朋友</span><div class="btn-close" onclick="$('sheet-pub-at').classList.remove('open'); $('overlay').classList.remove('show');">✕</div></div>
+        <div class="user-list-area" id="pub-at-list"></div>
+    </div>
+
+    <!-- 草稿箱 弹窗 -->
+    <div class="sheet draft-sheet" id="sheet-drafts" style="height: 85%;">
+        <div class="sheet-header"><span class="sheet-title">草稿箱</span><div class="btn-close" onclick="$('sheet-drafts').classList.remove('open'); $('overlay').classList.remove('show');">✕</div></div>
+        <div class="draft-grid" id="draft-grid-container"></div>
+    </div>
+
+    <!-- 独立视频播放器 -->
+    <div class="full-video-viewer" id="standalone-viewer">
+        <div class="page-header" style="position:absolute; width:100%; background:transparent; border:none; z-index:50;">
+            <div class="btn-back" onclick="closeStandaloneVideo()"><svg style="filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5));" viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></div>
+        </div>
+        <div class="video-feed" id="standalone-feed" style="height:100%; padding-bottom: 0;"></div>
+    </div>
+
+    <div class="overlay" id="overlay" onclick="closeSheets()"></div>
+
+    <div class="sheet" id="sheet-following" style="height: 75%;">
+        <div class="sheet-header">
+            <span class="sheet-title">我的关注</span>
+            <div class="btn-close" onclick="closeSheets()">✕</div>
+        </div>
+        <div class="user-list-area" id="following-list-container"></div>
+    </div>
+
+    <div class="sheet" id="sheet-import-qq" style="height: 75%;">
+        <div class="sheet-header">
+            <span class="sheet-title">邀请 QQ 好友</span>
+            <div class="btn-close" onclick="closeSheets()">✕</div>
+        </div>
+        <div class="user-list-area" id="qq-list-container"></div>
+    </div>
+
+    <div class="sheet" id="sheet-comments" style="height: 75%;">
+        <div class="sheet-header">
+            <span class="sheet-title" id="comment-title">评论</span>
+            <div class="btn-close" onclick="closeSheets()">✕</div>
+        </div>
+        <div class="comment-area" id="comment-list-container"></div>
+        <div class="c-input-box">
+            <input type="text" id="comment-input" placeholder="留下你的神评论..." onkeydown="if(event.key==='Enter') sendComment()">
+            <div class="chat-send" style="border-radius:20px; padding: 10px 18px;" onclick="sendComment()">发送</div>
+        </div>
+    </div>
+
+    <!-- 高端分享面板 -->
+    <div class="sheet" id="sheet-share" style="height: auto; min-height: 40%; background: rgba(30,30,30,0.95);">
+        <div class="sheet-header" style="border-bottom: none;">
+            <span class="sheet-title">分享给朋友</span>
+            <div class="btn-close" onclick="closeSheets()">✕</div>
+        </div>
+        <div class="share-friends-row" id="share-friends-list"></div>
+        <div class="share-actions-row" id="share-actions-row"></div>
+    </div>
+
+    <div class="gen-banner" id="genBanner"><div class="loader-ring" id="genLoader"></div><span id="genText">正在加载精彩内容...</span></div>
+    <div class="sheet" id="sheet-report" style="height: auto; min-height: 40%; background: rgba(30,30,30,0.95);">
+        <div class="sheet-header" style="border-bottom: none;">
+            <span class="sheet-title">举报该视频</span>
+            <div class="btn-close" onclick="closeSheets()">✕</div>
+        </div>
+        <div style="padding: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: env(safe-area-inset-bottom, 20px);">
+            <div style="padding: 12px; background: rgba(255,255,255,0.08); border-radius: 8px; text-align: center; font-size: 14px; cursor: pointer;" onclick="submitReport('色情低俗')">色情低俗</div>
+            <div style="padding: 12px; background: rgba(255,255,255,0.08); border-radius: 8px; text-align: center; font-size: 14px; cursor: pointer;" onclick="submitReport('暴力血腥')">暴力血腥</div>
+            <div style="padding: 12px; background: rgba(255,255,255,0.08); border-radius: 8px; text-align: center; font-size: 14px; cursor: pointer;" onclick="submitReport('欺诈广告')">欺诈广告</div>
+            <div style="padding: 12px; background: rgba(255,255,255,0.08); border-radius: 8px; text-align: center; font-size: 14px; cursor: pointer;" onclick="submitReport('引战谩骂')">引战谩骂</div>
+            <div style="padding: 12px; background: rgba(255,255,255,0.08); border-radius: 8px; text-align: center; font-size: 14px; cursor: pointer;" onclick="submitReport('时政不实')">时政不实</div>
+            <div style="padding: 12px; background: rgba(255,255,255,0.08); border-radius: 8px; text-align: center; font-size: 14px; cursor: pointer;" onclick="submitReport('不良导向')">不良导向</div>
+        </div>
+    </div>
+    <div class="sheet" id="sheet-init" style="height: auto; min-height: 30%; background: rgba(30,30,30,0.95);">
+        <div class="sheet-header" style="border-bottom: none;">
+            <span class="sheet-title">初始化系统</span>
+            <div class="btn-close" onclick="closeSheets()">✕</div>
+        </div>
+        <div style="padding: 15px; display: flex; flex-direction: column; gap: 15px; padding-bottom: env(safe-area-inset-bottom, 20px);">
+            <div style="padding: 15px; background: rgba(255,255,255,0.08); border-radius: 8px; text-align: center; font-size: 14px; cursor: pointer; color: #fff;" onclick="performInit('npc')">仅初始化 NPC<br><span style="font-size:12px; color:var(--text-muted);">(清空视频、聊天等记录，保留角色数据)</span></div>
+            <div style="padding: 15px; background: rgba(255,255,255,0.08); border-radius: 8px; text-align: center; font-size: 14px; cursor: pointer; color: var(--theme-red);" onclick="performInit('all')">初始化全部数据<br><span style="font-size:12px; color:var(--theme-red); opacity:0.8;">(清空所有数据，跟刚进入一样)</span></div>
+        </div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="dy-confirm-mask" id="dy-confirm-mask">
+        <div class="dy-confirm-box">
+            <div class="dy-confirm-title">确定刷新？</div>
+            <div class="dy-confirm-btns">
+                <div class="dy-confirm-btn cancel" onclick="closeAskRefresh(false)">取消</div>
+                <div class="dy-confirm-btn ok" onclick="closeAskRefresh(true)">确定</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function $(id) { return document.getElementById(id); }
+function fmtNum(n) { return n >= 10000 ? (n/10000).toFixed(1)+'w' : n; }
+function showToast(msg) {
+    const t = $('toast'); t.innerText = msg; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+}
+let dyConfirmYes = null, dyConfirmNo = null, dyConfirmPending = false;
+function askRefresh(yes, no) {
+    const mask = $('dy-confirm-mask');
+    if (!mask || dyConfirmPending) return;
+    dyConfirmPending = true;
+    dyConfirmYes = typeof yes === 'function' ? yes : null;
+    dyConfirmNo = typeof no === 'function' ? no : null;
+    mask.classList.add('show');
+}
+function closeAskRefresh(ok) {
+    const mask = $('dy-confirm-mask');
+    if (!mask || !dyConfirmPending) return;
+    mask.classList.remove('show');
+    dyConfirmPending = false;
+    const yes = dyConfirmYes, no = dyConfirmNo;
+    dyConfirmYes = null; dyConfirmNo = null;
+    if (ok && yes) yes();
+    else if (!ok && no) no();
+}
+function showGenBanner(msg) {
+    $('genText').innerText = msg;
+    $('genLoader').style.display = 'block';
+    $('genBanner').classList.add('show');
+}
+function hideGenBanner(msg = "完成") {
+    $('genText').innerText = msg;
+    $('genLoader').style.display = 'none';
+    setTimeout(() => $('genBanner').classList.remove('show'), 1500);
+}
+
+// 统一常量
+const NPC_AVATAR = "https://files.catbox.moe/egfvnl.jpeg";
+const SVG_HEART = `<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+const SVG_MSG = `<svg viewBox="0 0 24 24"><path d="M21 11.11c0-4.97-4.03-9-9-9s-9 4.03-9 9 4.03 9 9 9c1.64 0 3.17-.44 4.51-1.19l3.96 1.06-1.06-3.96c.75-1.34 1.19-2.87 1.19-4.51zm-9 7.21c-4.02 0-7.29-3.26-7.29-7.29S7.98 3.82 12 3.82s7.29 3.26 7.29 7.29-3.27 7.29-7.29 7.29z"/><circle cx="8" cy="11.11" r="1"/><circle cx="12" cy="11.11" r="1"/><circle cx="16" cy="11.11" r="1"/></svg>`;
+const SVG_SHARE = `<svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>`;
+const SVG_PLAY = `<path d="M8 5v14l11-7z"/>`;
+
+// 分享菜单高定图标
+const SVG_LINK = `<svg viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>`;
+const SVG_DOWN = `<svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>`;
+const SVG_FAV = `<svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`;
+const SVG_FAV_OUTLINE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
+const SVG_WARN = `<svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>`;
+
+// 全局变量
+window.profileActiveTab = 'works';
+window.currentProfileUser = null;
+window.lastInteractedVidId = null;
+let highestZ = 300;
+
+let STATE = {
+    me: { id: 'me', name: '我', avatar: NPC_AVATAR, bg: NPC_AVATAR, desc: '生活更新中...', ip: '未知', likes: 0, follows: 1, fans: 0 },
+    users: { 'u3': { id: 'u3', name: '白茶', avatar: NPC_AVATAR, bg: NPC_AVATAR, desc: '摄影 / 生活 / 随笔\n贩卖人间的温柔。', ip: '浙江', likes: '45.1w', follows: 5, fans: '10.5w', isQQ: false } },
+    follows: { 'u3': true },
+    videos: [], 
+    comments: {},
+    chats: {},
+    currentChatUser: null,
+    videoPlayers: {},
+    qqChars: [],
+    worldBooks: [],
+    apiConfig: null
+};
+
+const INIT_VIDEOS = [
+    { id: 'v1', authorId: 'u3', desc: '半夜三点，我家的猫突然对着空无一人的墙角疯狂磕头。', tags: '#细思极恐 #萌宠 #灵异日常', music: '悬疑低频心跳声', bgClass: 'bg-style-5', feedContext: 'rec',
+      lines: ["（画面起幅：昏暗的客厅，只有一点微弱的路灯光洒进来）", "起初我以为它在玩飞虫。", "但它突然停下，身体弓起，喉咙里发出极低的呼噜声。", "“咪咪，你在干嘛？”", "（我试图凑近，它却突然像疯了一样，双爪前扑，疯狂对着墙角做‘磕头’的动作）", "我顺着它的视线看过去——", "墙角什么都没有。", "（画面突然闪烁，一行血红的字浮现：）", "可我的手机人脸识别，却在那一刻，在墙角处对焦出了一个框。"],
+      likes: 456200, comments: 12432, isLiked: false, isFavorited: false },
+    { id: 'v2', authorId: 'u3', desc: '论把东北男友惹毛后，他能有多离谱。', tags: '#搞笑日常 #情侣搞笑 #东北男友', music: '东北大秧歌狂欢曲', bgClass: 'bg-style-1', feedContext: 'rec',
+      lines: ["昨天因为他打游戏不理我，我一气之下把他的游戏手柄藏进了米缸里。", "今天早上我醒来，发现床头柜上放着一张字条：", "“战争开始了，女人。”", "我冷笑，心想你能拿我怎么样？", "直到我走进卫生间准备洗漱——", "（镜头猛地推向洗手台）", "我那支价值八百块的贵妇洗面奶，被他挤成了一个完美的冰淇淋形状，端端正正地拉在马桶刷上！", "（伴随着崩溃的尖叫，画面震动）", "“王铁柱！！！你给我死出来！！！”"],
+      likes: 893400, comments: 23145, isLiked: false, isFavorited: false },
+    { id: 'v3', authorId: 'u3', desc: '今天也是被生活治愈的一天呀，买到了最后一份草莓大福。', tags: '#治愈系 #日常vlog #美食打卡', music: '日系轻快吉他曲', bgClass: 'bg-style-3', feedContext: 'rec',
+      lines: ["（阳光透过树叶的缝隙，斑驳地洒在街道上）", "下班路过街角那家总是排长队的面包店。", "本来只是抱着试试看的心态走进去。", "“老板，还有草莓大福吗？”", "老板笑着从柜台最里面端出一个精致的小盒子：", "“你运气真好，刚好剩下最后一个。”", "（镜头特写：软糯白胖的大福，顶着一颗鲜红欲滴的草莓）", "一口咬下去，绵密的红豆沙和清甜的草莓汁在口腔里爆开。", "瞬间觉得，今天被甲方痛骂的委屈，好像也没那么难过了。"],
+      likes: 345000, comments: 5621, isLiked: false, isFavorited: false }
+];
+
+const INIT_COMMENTS = [
+    { name: "法外狂徒张三", text: "第一个视频我看的时候刚好我家狗也对着墙角叫，我人麻了兄弟们！！！" },
+    { name: "搞笑女没有爱情", text: "马桶刷上的洗面奶哈哈哈哈哈哈，这男的不要可以捐给有需要的人（比如我）" },
+    { name: "甜妹拯救世界", text: "草莓大福看着也太好吃了吧！呜呜呜我也想吃！求店名！" }
+];
+
+async function initDBLocal() {
+    return new Promise((resolve) => {
+        const req = indexedDB.open('QQ_DB_2026', 1);
+        req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if(!db.objectStoreNames.contains('keyval')) db.createObjectStore('keyval');
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+    });
+}
+async function getDB(key) {
+    const db = await initDBLocal();
+    return new Promise(res => {
+        const tx = db.transaction('keyval', 'readonly');
+        const req = tx.objectStore('keyval').get(key);
+        req.onsuccess = () => res(req.result);
+    });
+}
+async function setDB(key, val) {
+    const db = await initDBLocal();
+    return new Promise(res => {
+        const tx = db.transaction('keyval', 'readwrite');
+        tx.objectStore('keyval').put(val, key);
+        tx.oncomplete = () => res();
+    });
+}
+
+function applyMiePayload(p) {
+    if(!p) return;
+    if(p.api) STATE.apiConfig = p.api;
+    if(Array.isArray(p.chars)) {
+        STATE.qqChars = p.chars.map(c => ({ id: c.id, persona: c.persona || '', userPersona: p.myPersona || '' }));
+        p.chars.forEach(c => {
+            const uid = 'wx_' + c.id;
+            const isNew = !STATE.users[uid];
+            STATE.users[uid] = {
+                id: uid, name: c.name || '好友', avatar: c.avatar || NPC_AVATAR, bg: c.bg || c.avatar || NPC_AVATAR,
+                desc: c.persona || '来自微信的好友', ip: c.ip || '未知', likes: c.likes || 0, follows: c.follows || 0, fans: c.fans || 0,
+                isQQ: true, qqId: c.id, wbText: c.wbText || ''
+            };
+            if (isNew && STATE.follows[uid] === undefined) STATE.follows[uid] = true;
+        });
+    }
+    if(p.me) {
+        STATE.me.name = p.me.name || STATE.me.name;
+        STATE.me.avatar = p.me.avatar || STATE.me.avatar;
+        STATE.me.bg = p.me.bg || STATE.me.bg;
+        STATE.me.desc = p.me.desc || STATE.me.desc;
+    }
+}
+window.addEventListener('message', function(e) {
+    if(!e.data || e.data.type !== 'mie-douyin-init') return;
+    window.__mieDouyinPayload = e.data.payload || null;
+    applyMiePayload(window.__mieDouyinPayload);
+    if(window.__dyBooted) {
+        const recVids = STATE.videos.filter(v => v.feedContext === 'rec' || !v.feedContext);
+        renderFeed('main-feed', recVids, 'rec');
+        if($('view-profile').classList.contains('active')) $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    }
+});
+
+window.onload = async () => {
+    let rawDrafts = await getDB('douyin_drafts');
+    STATE.drafts = rawDrafts ? (typeof rawDrafts === 'string' ? JSON.parse(rawDrafts) : rawDrafts) : [];
+
+    let localData = await localforage.getItem('douyin_data_v3');
+    if(localData) {
+        STATE = { ...STATE, ...localData };
+    } else {
+        STATE.videos = [...INIT_VIDEOS];
+        STATE.videos.forEach(v => { 
+            STATE.comments[v.id] = [];
+            INIT_COMMENTS.forEach((c, i) => {
+                let cid = 'c_init_' + v.id + i;
+                let uid = 'u_init_' + i;
+                if(!STATE.users[uid]) STATE.users[uid] = { id: uid, name: c.name, avatar: NPC_AVATAR, bg: NPC_AVATAR };
+                STATE.comments[v.id].push({ id: cid, authorId: uid, text: c.text, time: '刚刚', likes: Math.floor(Math.random()*1000), isLiked: false });
+            });
+        });
+    }
+
+    applyMiePayload(window.__mieDouyinPayload);
+    let recVids = STATE.videos.filter(v=>v.feedContext==='rec' || !v.feedContext);
+    renderFeed('main-feed', recVids, 'rec');
+    if (recVids.length === 0) askRefresh(() => generateMoreVideos('rec'));
+    refreshSearchWords();
+
+    // 生日祝福逻辑
+    if(STATE.me.birthday) {
+        const now = new Date();
+        const bMonth = STATE.me.birthday.split('-')[1];
+        const bDay = STATE.me.birthday.split('-')[2];
+        const tMonth = String(now.getMonth()+1).padStart(2,'0');
+        const tDay = String(now.getDate()).padStart(2,'0');
+        if(bMonth === tMonth && bDay === tDay) {
+            const todayStr = `${now.getFullYear()}-${tMonth}-${tDay}`;
+            if(STATE.me.lastBirthdayWished !== todayStr) {
+                STATE.me.lastBirthdayWished = todayStr;
+                let helperId = 'douyin_helper';
+                if(!STATE.users[helperId]) STATE.users[helperId] = { id: helperId, name: '抖音小助手', avatar: 'https://files.catbox.moe/egfvnl.jpeg', isQQ: false };
+                if(!STATE.chats[helperId]) STATE.chats[helperId] = [];
+                STATE.chats[helperId].push({ sender: helperId, text: `✨生日快乐！✨\n在特别的日子里，抖音小助手祝你生日快乐，愿你每天都能在抖音发现美好记录生活！`, ts: Date.now() });
+                saveState();
+            }
+        }
+    }
+    updateUnreadBadges();
+    window.__dyBooted = true;
+};
+
+// 新增：防抖计时器
+let saveStateTimer = null;
+
+// 把原来的 saveState 变成外壳，手停下 1.5 秒后才执行真正的保存
+function saveState() {
+    if(saveStateTimer) clearTimeout(saveStateTimer);
+    saveStateTimer = setTimeout(() => {
+        actualSaveState();
+    }, 1500);
+}
+
+// 把你原本的 function saveState() 改名叫 actualSaveState
+function actualSaveState() {
+    // 内存清理逻辑：只保留最近20个，以及收藏的和具有连带关系的内容
+    let keepIds = new Set();
+    
+    // 1. 保留收藏和点赞（喜欢栏）
+    STATE.videos.filter(v => v.isFavorited || v.isLiked).forEach(v => keepIds.add(v.id));
+
+    // 1.5 保留已关注作者的视频 (智能防爆：每个关注的作者最多保留其最新的20个视频)
+    let followedGroups = {};
+    STATE.videos.forEach(v => {
+        if (STATE.follows[v.authorId]) {
+            if (!followedGroups[v.authorId]) followedGroups[v.authorId] = [];
+            followedGroups[v.authorId].push(v);
+        }
+    });
+    Object.values(followedGroups).forEach(list => {
+        // 取该作者的最后20个（即最新的20个）保留，多余的老视频依然会被清理
+        list.slice(-20).forEach(v => keepIds.add(v.id));
+    });
+    
+    // 2. 保留最新20个推荐
+    STATE.videos.filter(v => v.feedContext === 'rec').slice(-20).forEach(v => keepIds.add(v.id));
+
+    // 保留最新20个附近
+    STATE.videos.filter(v => v.feedContext === 'nearby').slice(-20).forEach(v => keepIds.add(v.id));
+    
+    // 3. 保留最新20个关注
+    STATE.videos.filter(v => v.feedContext === 'fol').slice(-20).forEach(v => keepIds.add(v.id));
+    
+    // 4. 第一层过滤：保留所有通过API单独生成的（非主页流且没有连带限制的）
+    STATE.videos.forEach(v => {
+        if(v.feedContext !== 'rec' && v.feedContext !== 'fol' && !v.triggerVid) {
+            if (v.feedContext === 'search') {
+                // 如果是搜索产生的视频，只有其对应的搜索词还在历史记录里才保留
+                if (STATE.searchHistory && STATE.searchHistory.includes(v.searchKeyword)) {
+                    keepIds.add(v.id);
+                }
+            } else {
+                keepIds.add(v.id);
+            }
+        }
+    });
+    
+    // 5. 第二层过滤：连带清理。如果它是基于某个视频生成的（比如点击tag），只有那个源头视频没被删，它才保留
+    let added = true;
+    while(added) {
+        added = false;
+        STATE.videos.forEach(v => {
+            if(!keepIds.has(v.id) && v.triggerVid && keepIds.has(v.triggerVid)) {
+                keepIds.add(v.id);
+                added = true; // 可能有级联关系，继续检查
+            }
+        });
+    }
+    
+    // 💥 终极限额拦截器（发誓不影响其他逻辑，仅针对指定的三处进行超额截杀）
+    let limits = { search: {}, tag: {}, npc: {} };
+
+    // 第一遍扫描：把准备保留的视频分类归档
+    STATE.videos.forEach(v => {
+        if (!keepIds.has(v.id)) return; // 没入选的本就会被删，跳过
+        if (v.isFavorited || v.isLiked) return; // 收藏和点赞的拥有绝对免死金牌，不计入淘汰名单
+
+        // 1. 搜关键词：按搜索词分组
+        if (v.feedContext === 'search' && v.searchKeyword) {
+            if (!limits.search[v.searchKeyword]) limits.search[v.searchKeyword] = [];
+            limits.search[v.searchKeyword].push(v);
+        } 
+        // 2. Tag：按它关联的源头视频分组（保证连带逻辑依旧完美运作）
+        else if (v.feedContext === 'tag' && v.triggerVid) {
+            if (!limits.tag[v.triggerVid]) limits.tag[v.triggerVid] = [];
+            limits.tag[v.triggerVid].push(v);
+        }
+        // 3. 未关注的NPC主页：按作者分组
+        else if ((v.feedContext === 'profile' || v.feedContext === 'npc_publish') && !STATE.follows[v.authorId]) {
+            if (!limits.npc[v.authorId]) limits.npc[v.authorId] = [];
+            limits.npc[v.authorId].push(v);
+        }
+    });
+
+    // 第二遍扫描：执行截杀，只留最新20个，多出来的老视频从保留名单中踢出
+    Object.values(limits.search).forEach(list => {
+        if (list.length > 20) list.slice(0, list.length - 20).forEach(v => keepIds.delete(v.id));
+    });
+    Object.values(limits.tag).forEach(list => {
+        if (list.length > 20) list.slice(0, list.length - 20).forEach(v => keepIds.delete(v.id));
+    });
+    Object.values(limits.npc).forEach(list => {
+        if (list.length > 20) list.slice(0, list.length - 20).forEach(v => keepIds.delete(v.id));
+    });
+    
+    STATE.videos = STATE.videos.filter(v => keepIds.has(v.id));
+    for(let vid in STATE.comments) {
+        if(!keepIds.has(vid)) delete STATE.comments[vid];
+    }
+
+    // --- 插入开始：同步清理屏幕上的老旧视频卡片和动画定时器 ---
+    document.querySelectorAll('.video-item').forEach(el => {
+        // el.id 格式例如 vw_rec_v12345，我们提取最后一段的真实 ID
+        const vid = el.id.split('_').slice(2).join('_');
+        
+        // 如果这个视频已经不在保留名单里了，就从屏幕上彻底抹杀
+        if (vid && !keepIds.has(vid)) {
+            const pid = el.dataset.playerId;
+            el.remove(); // 拔除 HTML 节点
+            if (pid && STATE.videoPlayers[pid]) {
+                clearInterval(STATE.videoPlayers[pid].timer); // 掐断动画定时器
+                delete STATE.videoPlayers[pid];
+            }
+        }
+    });
+
+    const s = { users: STATE.users, follows: STATE.follows, videos: STATE.videos, comments: STATE.comments, chats: STATE.chats, searchHistory: STATE.searchHistory, me: STATE.me };
+    localforage.setItem('douyin_data_v3', s);
+}
+
+function dyApiReq(messages) {
+    const cfg = STATE.apiConfig || {};
+    const url = String(cfg.url || '').trim().replace(/\/+$/, '');
+    if (cfg.provider === 'gemini') {
+        let systemText = '', contents = [];
+        messages.forEach(m => {
+            if (m.role === 'system') { systemText += String(m.content || '') + '\n\n'; return; }
+            let parts = [];
+            if (typeof m.content === 'string') parts = [{ text: m.content }];
+            else if (Array.isArray(m.content)) m.content.forEach(x => {
+                if (x.type === 'image_url') {
+                    const raw = String((x.image_url && x.image_url.url) || '');
+                    const mm = /^data:image\/(\w+);base64,/.exec(raw);
+                    parts.push({ inline_data: { mime_type: 'image/' + (mm ? mm[1] : 'jpeg'), data: mm ? raw.slice(mm[0].length) : raw.replace(/^data:image\/\w+;base64,/, '') } });
+                } else parts.push({ text: x.text || '' });
+            });
+            contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts: parts });
+        });
+        const body = { contents };
+        if (systemText.trim()) body.system_instruction = { parts: [{ text: systemText.trim() }] };
+        body.generationConfig = { temperature: 0.85 };
+        return { url: `${url}/v1beta/models/${cfg.model}:generateContent?key=${cfg.key}`, headers: { 'Content-Type': 'application/json' }, body: body };
+    }
+    const endpoint = url.endsWith('/v1/chat/completions') ? url : (url.endsWith('/v1') ? url + '/chat/completions' : url + '/v1/chat/completions');
+    return { url: endpoint, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` }, body: { model: cfg.model, messages: messages, temperature: 0.85 } };
+}
+function dyApiText(data) {
+    if (data && data.choices && data.choices[0] && data.choices[0].message) return data.choices[0].message.content || '';
+    if (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) {
+        return (data.candidates[0].content.parts || []).map(p => p.text || '').join('');
+    }
+    return '';
+}
+
+async function callAI(prompt, sysMsg = "你是一个专业的高端短视频内容生成引擎。你必须且只能返回合法的、严格的 JSON 格式数据，严禁附带任何 Markdown 标记、额外解释。") {
+    if(!STATE.apiConfig || !STATE.apiConfig.url || !STATE.apiConfig.key) return null;
+    const req = dyApiReq([{role: "system", content: sysMsg}, {role: "user", content: prompt}]);
+    try {
+        const res = await fetch(req.url, { method: 'POST', headers: req.headers, body: JSON.stringify(req.body) });
+        if(res.ok) {
+            const data = await res.json();
+            let text = dyApiText(data).replace(/```json/gi, '').replace(/```/g, '').trim();
+            let start = text.indexOf('['); let end = text.lastIndexOf(']');
+            let startObj = text.indexOf('{'); let endObj = text.lastIndexOf('}');
+            if(start !== -1 && end !== -1 && (startObj === -1 || start < startObj)) return JSON.parse(text.substring(start, end+1));
+            if(startObj !== -1 && endObj !== -1) return JSON.parse(text.substring(startObj, endObj+1));
+        }
+    } catch(e) {}
+    return null;
+}
+
+function getCharPrompt(uid, includeWB = true) {
+    const u = STATE.users[uid];
+    if(!u) return "";
+    let p = `名字：${u.name}。个人简介：${u.desc}\n`;
+    if(u.isQQ) {
+        // 动态去取最新的 QQ 设置
+        const qqChar = STATE.qqChars.find(c => c.id === u.qqId);
+        if(qqChar) {
+            p += `原设定(人设)：${qqChar.persona || ''}\n`;
+            p += `你眼中用户的设定：${qqChar.userPersona || '无'}\n`;
+            if (qqChar.userNickName) p += `你对用户的称呼：${qqChar.userNickName}\n`;
+        }
+        if(includeWB && u.wbText) p += `世界观背景：${u.wbText}\n`;
+    }
+    return p;
+}
+
+let isGenerating = false;
+async function handleFeedScroll(el, context) {
+    if(isGenerating || dyConfirmPending) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) {
+        let kw = null;
+        if (context === 'search' || context === 'tag') kw = $('search-feed-title').innerText;
+        askRefresh(() => generateMoreVideos(context, kw), () => { el.scrollTop = Math.max(0, el.scrollTop - 120); });
+    }
+}
+
+async function generateMoreVideos(context, keyword = null) {
+    if(isGenerating) return;
+    isGenerating = true;
+    showGenBanner("正在加载精彩内容...");
+
+    let prompt = "";
+    if(context === 'search' || context === 'tag') {
+        prompt = `请围绕关键词“${keyword}”生成5个画面感极强、极具吸引力的抖音文字视频。视频内容要生动有趣，不要敷衍。每个视频需虚拟一个作者名和符合主题的简介。`;
+    } else if (context === 'nearby') {
+        let loc = STATE.me.location || '同城';
+        prompt = `随机生成5个极具张力、趣味性十足的抖音文字视频。背景设定在“${loc}”附近，体现同城生活、探店、本地见闻等。每个视频需虚拟一个作者名和简介。内容描述要生动接地气。`;
+    } else if (context === 'fol') {
+        let fList = Object.keys(STATE.follows).filter(id => STATE.follows[id]);
+        if(fList.length === 0) fList = ['u3'];
+        let picks = [];
+        for(let i=0; i<5; i++) picks.push(fList[Math.floor(Math.random()*fList.length)]);
+        window._tempFolPicks = picks;
+        let pTxt = picks.map((id, index) => `[视频${index+1} 创作者信息] ` + getCharPrompt(id, false)).join("\n");
+        prompt = `我需要你为以下5位创作者，每人生成1个极其符合其人设的抖音文字视频。
+【绝对铁律：严禁OOC】视频内容必须与其简介/人设完全吻合！
+创作者列表：\n${pTxt}\n请保证作者名字(authorName)与上方列表完全一致。`;
+    } else {
+        prompt = `随机生成5个极具张力、趣味性十足(悬疑/搞笑/治愈/高甜/反转等)的抖音文字视频。每个视频需虚拟一个作者名和简介。内容描述要非常生动有趣。`;
+    }
+
+    prompt += `\n返回纯粹的 JSON 数组：
+[{"authorName": "名字", "authorDesc": "简介", "desc": "标题", "tags": "#标签1 #标签2", "music": "音乐名", "lines": ["画面1", "对白2"], "comments": [{"name":"网友A", "text":"热评"}]}]`;
+
+    let data = await callAI(prompt);
+    if(data && Array.isArray(data) && data.length > 0) {
+        data.forEach((v, vIdx) => {
+            let authorId = null;
+            if(context === 'fol') {
+                // 【修改这里】：不依赖AI返回的名字，直接按之前分配好的顺序强行绑定正确的ID，绝对不会再认错人
+                authorId = window._tempFolPicks[vIdx % window._tempFolPicks.length];
+            } else {
+                let u = Object.values(STATE.users).find(x => x.name === v.authorName);
+                if(!u) {
+                    authorId = 'u_' + Date.now() + Math.floor(Math.random()*1000);
+                    STATE.users[authorId] = { id: authorId, name: v.authorName, avatar: NPC_AVATAR, bg: NPC_AVATAR, desc: v.authorDesc, ip: '未知', likes: '1w', follows: 10, fans: '2w', isQQ: false };
+                } else authorId = u.id;
+            }
+
+            let vid = 'v_' + Date.now() + vIdx;
+            let nv = {
+                id: vid, authorId: authorId, desc: v.desc, tags: v.tags, music: v.music, bgClass: `bg-style-${Math.floor(Math.random()*5)+1}`,
+                lines: v.lines, likes: Math.floor(Math.random()*100000) + 1000, comments: (v.comments||[]).length, isLiked: false,
+                isFavorited: false, feedContext: context, triggerVid: window.lastInteractedVidId, searchKeyword: (context === 'search' ? keyword : null)
+            };
+            STATE.videos.push(nv);
+            
+            STATE.comments[vid] = [];
+            (v.comments||[]).forEach((c, i) => {
+                let cid = 'u_c_' + Date.now() + i;
+                if(!STATE.users[cid]) STATE.users[cid] = { id: cid, name: c.name, avatar: NPC_AVATAR, bg: NPC_AVATAR, isQQ: false };
+                STATE.comments[vid].push({ id: 'c_'+Date.now()+i, authorId: cid, text: c.text, time: '刚刚', likes: Math.floor(Math.random()*500), isLiked: false });
+            });
+
+            if(context === 'rec') appendVideoHTML('main-feed', nv, 'rec');
+            else if (context === 'nearby') appendVideoHTML('nearby-feed', nv, 'nearby');
+            else if (context === 'fol') appendVideoHTML('follow-feed', nv, 'fol');
+            else if (context === 'search' || context === 'tag') appendVideoHTML('search-feed', nv, 'search');
+        });
+        saveState();
+        hideGenBanner("加载完成");
+    } else hideGenBanner("生成似乎遇到了点阻碍，请重试");
+    isGenerating = false;
+}
+
+function switchMainTab(tabId, btnEl) {
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    if(btnEl) btnEl.classList.add('active');
+    document.querySelectorAll('.view-layer.base').forEach(el => el.classList.remove('active'));
+
+    $('view-search-feed').classList.remove('active');
+    $('view-user-profile').classList.remove('active');
+    $('standalone-viewer').classList.remove('open');
+    
+    if(tabId === 'home') {
+        $('view-home').classList.add('active');
+        $('nav-top-nearby').classList.remove('active');
+        $('nav-top-rec').classList.add('active');
+        $('main-feed').style.display = 'block'; $('nearby-feed').style.display = 'none';
+    } else if (tabId === 'follow') {
+        $('view-follow').classList.add('active');
+        // 确保只获取上下文中属于关注流的，或者已关注的
+        let folVids = STATE.videos.filter(v => v.feedContext === 'fol' || STATE.follows[v.authorId]);
+        renderFeed('follow-feed', folVids, 'fol');
+        if(folVids.length < 2) askRefresh(() => generateMoreVideos('fol'));
+    } else if(tabId === 'messages') {
+        $('view-messages').classList.add('active');
+        renderMessages();
+    } else if(tabId === 'profile') {
+        $('view-profile').classList.add('active');
+        $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    }
+}
+
+function switchHomeTab(type, el) {
+    $('nav-top-nearby').classList.remove('active');
+    $('nav-top-rec').classList.remove('active');
+    el.classList.add('active');
+    
+    $('main-feed').style.display = 'none';
+    $('nearby-feed').style.display = 'none';
+    
+    if (type === 'rec') {
+        $('main-feed').style.display = 'block';
+    } else {
+        $('nearby-feed').style.display = 'block';
+        let nearbyVids = STATE.videos.filter(v => v.feedContext === 'nearby');
+        renderFeed('nearby-feed', nearbyVids, 'nearby');
+        if(nearbyVids.length < 2) askRefresh(() => generateMoreVideos('nearby'));
+    }
+}
+
+function renderFeed(containerId, vids, context) {
+    const container = $(containerId);
+    if(vids.length === 0) {
+        container.innerHTML = `<div style="display:flex;justify-content:center;align-items:center;height:100%;color:var(--text-muted);cursor:pointer;" onclick="askRefresh(function(){generateMoreVideos('${context}')})">空空如也，点击加载精彩内容</div>`;
+        return;
+    }
+    container.innerHTML = vids.map(v => createVideoHTML(v, context)).join('');
+    vids.forEach(v => initVideoPlayer(v.id, v.lines, `tc_${context}_${v.id}`));
+}
+
+function appendVideoHTML(containerId, v, context) {
+    const div = document.createElement('div');
+    div.innerHTML = createVideoHTML(v, context);
+    $(containerId).appendChild(div.firstElementChild);
+    initVideoPlayer(v.id, v.lines, `tc_${context}_${v.id}`);
+}
+
+function createVideoHTML(v, context) {
+    const author = STATE.users[v.authorId] || STATE.me;
+    const isFollow = STATE.follows[v.authorId];
+    const addBtnCls = (isFollow || v.authorId === 'me') ? 'hidden' : '';
+    let tagsHtml = (v.tags||'').split(' ').filter(t=>t).map(t => `<span onclick="event.stopPropagation(); window.lastInteractedVidId='${v.id}'; doSearch('${t}', 'tag')">${t}</span>`).join('');
+
+    let bgLayerHtml = '';
+    let textPlayerStyle = '';
+    // 如果有真实图片，渲染真实图片并隐藏中间的大字框
+    if (v.imageUrl) {
+        // 使用 contain 保证不裁切，加上黑色底背
+        bgLayerHtml = `<div class="bg-grad" style="background-image:url('${v.imageUrl}'); background-size:contain; background-repeat:no-repeat; background-position:center; background-color:#000;"></div>`;
+        textPlayerStyle = 'display: none !important;';
+    } else {
+        bgLayerHtml = `<div class="bg-grad ${v.bgClass}"></div><div class="deco-stars"></div>`;
+    }
+
+    return `
+    <div class="video-item" id="vw_${context}_${v.id}">
+        ${bgLayerHtml}
+        <div class="interact-layer" onclick="handleVideoTap(event, '${v.id}', this.parentElement)"></div>
+        <div class="pause-indicator"><svg viewBox="0 0 24 24">${SVG_PLAY}</svg></div>
+        <div class="text-player-container" id="tc_${context}_${v.id}" style="${textPlayerStyle}"></div>
+
+        <div class="interaction-bar">
+            <div class="avatar-box" onclick="window.lastInteractedVidId='${v.id}'; openUserProfile('${v.authorId}')">
+                <div class="avatar-img" style="background-image:url('${author.avatar}')"></div>
+                <div class="btn-follow-add ${addBtnCls}" id="addbtn_${context}_${v.authorId}" onclick="event.stopPropagation(); toggleFollow('${v.authorId}')">+</div>
+            </div>
+            <div class="action-btn ${v.isLiked?'liked':''}" id="likebtn_${context}_${v.id}" onclick="toggleVideoLike('${v.id}')">
+                <div class="icon-wrap">${SVG_HEART}</div>
+                <span class="action-text" id="likecnt_${v.id}">${fmtNum(v.likes)}</span>
+            </div>
+            <div class="action-btn" onclick="openComments('${v.id}')">
+                <div class="icon-wrap">${SVG_MSG}</div>
+                <span class="action-text" id="commentcnt_${v.id}">${fmtNum(v.comments)}</span>
+            </div>
+            <div class="action-btn" onclick="toggleFavorite('${v.id}')">
+                <div class="icon-wrap" id="favbtn_icon_${v.id}">
+                  ${v.isFavorited ? SVG_FAV.replace('<svg', '<svg style="fill:#fce28b; stroke:none;"') : SVG_FAV_OUTLINE}
+                </div>
+                <span class="action-text" id="favtext_${v.id}">${v.isFavorited ? '已收藏' : '收藏'}</span>
+            </div>
+            <div class="action-btn" onclick="openShare('${v.id}')">
+                <div class="icon-wrap">${SVG_SHARE}</div>
+                <span class="action-text">分享</span>
+            </div>
+        </div>
+
+        <div class="info-area">
+            <div class="info-author" onclick="window.lastInteractedVidId='${v.id}'; openUserProfile('${v.authorId}')">@${author.name}</div>
+            <div class="info-desc">${v.desc}</div>
+            <div class="info-tags">${tagsHtml}</div>
+            <br>
+            <div class="music-bar">
+                <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                <div class="music-scroll"><span>${v.music || '原声 - 未知'}</span></div>
+            </div>
+        </div>
+    </div>`;
+}
+
+// --- 插入开始：全局视野监控器（判断视频是否在屏幕中间） ---
+window.videoObserver = window.videoObserver || new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+        const pid = entry.target.dataset.playerId;
+        if (pid && STATE.videoPlayers[pid]) {
+            // isIntersecting 为 true 代表进入了屏幕，false 代表离开了屏幕
+            STATE.videoPlayers[pid].isVisible = entry.isIntersecting; 
+        }
+    });
+}, { threshold: 0.5 }); // threshold: 0.5 表示露出 50% 才算看见
+// --- 插入结束 ---
+
+function initVideoPlayer(vidId, lines, containerId) {
+    if(STATE.videoPlayers[containerId]) clearInterval(STATE.videoPlayers[containerId].timer);
+    const container = $(containerId);
+    if(!container || !lines || lines.length===0) return;
+    container.innerHTML = `<div class="text-line show">${lines[0]}</div>`;
+    let index = 0, isPaused = false;
+    const timer = setInterval(() => {
+        if(isPaused || (STATE.videoPlayers[containerId] && !STATE.videoPlayers[containerId].isVisible)) return;
+        index = (index + 1) % lines.length;
+        container.innerHTML = `<div class="text-line">${lines[index]}</div>`;
+        setTimeout(() => { if(container.firstElementChild) container.firstElementChild.classList.add('show'); }, 50);
+    }, 3000); 
+    STATE.videoPlayers[containerId] = { 
+        timer, 
+        isVisible: true, // 新增状态
+        togglePause: function(w) { isPaused = !isPaused; w.classList.toggle('paused', isPaused); } 
+    };
+    
+    // 新增：找到这个视频最外层的框，打上标签，并让摄像头盯着它
+    const wrapper = container.closest('.video-item');
+    if (wrapper) {
+        wrapper.dataset.vid = vidId; 
+        wrapper.dataset.playerId = containerId;
+        window.videoObserver.observe(wrapper); 
+    }
+}
+
+let lastTaps = {}, tapTimers = {};
+function handleVideoTap(e, vidId, wrapperEl) {
+    const now = Date.now(), last = lastTaps[vidId] || 0;
+    if(now - last < 300) {
+        clearTimeout(tapTimers[vidId]);
+        const rect = wrapperEl.getBoundingClientRect();
+        const heart = document.createElement('div');
+        heart.className = 'float-heart';
+        heart.style.left = (e.clientX - rect.left) + 'px'; heart.style.top = (e.clientY - rect.top) + 'px';
+        heart.innerHTML = SVG_HEART;
+        wrapperEl.appendChild(heart);
+        setTimeout(() => heart.remove(), 800);
+        const v = STATE.videos.find(x => x.id === vidId);
+        if(!v.isLiked) toggleVideoLike(vidId);
+    } else {
+        const pid = wrapperEl.dataset.playerId;
+        tapTimers[vidId] = setTimeout(() => { if(STATE.videoPlayers[pid]) STATE.videoPlayers[pid].togglePause(wrapperEl); }, 300);
+    }
+    lastTaps[vidId] = now;
+}
+
+function toggleVideoLike(vidId) {
+    const v = STATE.videos.find(x => x.id === vidId);
+    v.isLiked = !v.isLiked; v.likes += v.isLiked ? 1 : -1;
+    document.querySelectorAll(`[id^="likebtn_"][id$="_${vidId}"]`).forEach(el => el.classList.toggle('liked', v.isLiked));
+    document.querySelectorAll(`[id="likecnt_${vidId}"]`).forEach(el => el.innerText = fmtNum(v.likes));
+    if(window.profileActiveTab === 'likes' && $('view-profile') && $('view-profile').classList.contains('active')) {
+        $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    }
+    saveState();
+}
+
+function toggleFavorite(vidId) {
+    const v = STATE.videos.find(x => x.id === vidId);
+    if(v) {
+        v.isFavorited = !v.isFavorited;
+        saveState();
+        showToast(v.isFavorited ? '已收藏' : '已取消收藏');
+        document.querySelectorAll(`[id="favbtn_icon_${vidId}"]`).forEach(el => {
+            el.innerHTML = v.isFavorited ? SVG_FAV : SVG_FAV_OUTLINE;
+let svg = el.querySelector('svg');
+if (svg) {
+    svg.style.fill = v.isFavorited ? '#fce28b' : '';
+    svg.style.stroke = v.isFavorited ? 'none' : 'currentColor';
+}
+        });
+        document.querySelectorAll(`[id="favtext_${vidId}"]`).forEach(el => el.innerText = v.isFavorited ? '已收藏' : '收藏');
+        if(window.profileActiveTab === 'favs' && $('view-profile').classList.contains('active')) {
+            $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+        }
+    }
+}
+
+function toggleFollow(uid) {
+    if (STATE.follows[uid]) delete STATE.follows[uid];
+    else STATE.follows[uid] = true;
+    
+    const isF = !!STATE.follows[uid];
+    document.querySelectorAll(`[id^="addbtn_"][id$="_${uid}"]`).forEach(el => el.classList.toggle('hidden', isF));
+    const btn = $(`upro-follow-btn-${uid}`);
+    if(btn) { btn.innerText = isF ? '已关注' : '关注'; btn.className = isF ? 'btn-pro outline' : 'btn-pro solid'; }
+    if($('sheet-following').classList.contains('open')) renderFollowing();
+    if($('view-profile').classList.contains('active')) $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    saveState();
+}
+
+// 个人主页重构
+async function openUserProfile(uid) {
+    if(!uid || uid === 'me') { switchMainTab('profile', document.querySelectorAll('.tab-btn')[4]); return; }
+    let user = STATE.users[uid];
+    if(!user) return;
+
+    window.currentProfileUser = uid;
+    $('npc-publish-btn').style.display = 'block'; // 显示NPC发作品按钮
+    $('user-profile-container').innerHTML = renderProfile(user, false);
+    $('view-user-profile').style.zIndex = ++highestZ;
+    $('view-user-profile').classList.add('active');
+
+    let works = STATE.videos.filter(v => v.authorId === uid);
+    if(works.length === 0) {
+        askRefresh(async () => {
+        showGenBanner("正在生成TA的主页内容...");
+        let prompt = `你正在生成一个抖音作者的主页内容。请【严禁OOC】为：\n${getCharPrompt(uid, true)}\n生成：
+1. 一段极度符合其人设的个性签名。
+2. 4-5个他发布的抖音文字视频。
+必须返回纯 JSON：{"desc": "签名", "videos": [{"desc":"标题", "tags":"#标签", "music":"音乐", "lines":["画面1","对话"], "comments":[{"name":"网友","text":"评论"}]}]}`;
+        let data = await callAI(prompt);
+        if(data && data.videos) {
+            user.desc = data.desc || user.desc;
+            data.videos.forEach(v => {
+                let vid = 'v_' + Date.now() + Math.floor(Math.random()*1000);
+                let nv = { id: vid, authorId: uid, desc: v.desc, tags: v.tags, music: v.music, bgClass: `bg-style-${Math.floor(Math.random()*5)+1}`, lines: v.lines, likes: Math.floor(Math.random()*50000)+1000, comments: (v.comments||[]).length, isLiked: false, feedContext: 'profile', triggerVid: window.lastInteractedVidId };
+                STATE.videos.unshift(nv);
+                STATE.comments[vid] = [];
+                (v.comments||[]).forEach((c, i) => {
+                    let cid = 'u_c_' + Date.now() + i;
+                    if(!STATE.users[cid]) STATE.users[cid] = { id: cid, name: c.name, avatar: NPC_AVATAR, bg: NPC_AVATAR, isQQ: false };
+                    STATE.comments[vid].push({ id: 'c_'+Date.now()+i, authorId: cid, text: c.text, time: '刚刚', likes: Math.floor(Math.random()*50), isLiked: false });
+                });
+            });
+            $('user-profile-container').innerHTML = renderProfile(user, false);
+            saveState();
+            hideGenBanner("生成完成");
+        } else hideGenBanner("生成失败");
+        });
+    }
+}
+
+function closeUserProfile() { $('view-user-profile').classList.remove('active'); window.currentProfileUser = null; }
+
+function switchProfileTab(uid, tab, isMe) {
+    window.profileActiveTab = tab;
+    if(isMe) $('my-profile-container').innerHTML = renderProfile(STATE.users[uid] || STATE.me, true);
+    else $('user-profile-container').innerHTML = renderProfile(STATE.users[uid], false);
+}
+
+function renderProfile(user, isMe) {
+    // 动态计算用户自己的获赞总量
+    if (user.id === 'me') {
+        user.likes = STATE.videos.filter(v => v.authorId === 'me').reduce((sum, v) => sum + (v.likes || 0), 0);
+    }
+    let activeTab = window.profileActiveTab || 'works';
+    if (!isMe) activeTab = 'works';
+    const works = STATE.videos.filter(v => v.authorId === user.id);
+    const favs = STATE.videos.filter(v => v.isFavorited);
+    const liked = STATE.videos.filter(v => v.isLiked);
+    
+    let displayVids = activeTab === 'works' ? works : (activeTab === 'favs' ? favs : liked);
+    
+    // --- 新增：草稿箱入口逻辑 ---
+    let draftEntranceHtml = '';
+    // 如果是看自己的主页，且在“作品”栏下，且草稿箱里有东西，就渲染一个草稿箱格子
+    if (isMe && activeTab === 'works' && STATE.drafts && STATE.drafts.length > 0) {
+        draftEntranceHtml = `
+        <div class="work-item" style="background:#333;" onclick="openDraftsSheet()">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:5px;color:#fff;">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                <span style="font-size:12px;font-weight:bold;">草稿箱 (${STATE.drafts.length})</span>
+            </div>
+        </div>`;
+    }
+
+    // 把草稿箱的格子，拼接到原本的视频网格最前面
+    const worksHtml = draftEntranceHtml + displayVids.map(v => {
+        // 【新增】：确保有播放量，且一定大于点赞量
+        if (!v.plays) v.plays = v.likes * (Math.floor(Math.random() * 8) + 3) + Math.floor(Math.random() * 1000);
+        
+        // 【新增】：如果有用户上传的真实图片，作为封面；如果没图，则套用其自带的彩色渐变背景
+        let bgStyle = v.imageUrl ? `background-image:url('${v.imageUrl}'); background-size:cover; background-position:center;` : '';
+        let bgClassExtra = v.imageUrl ? '' : (v.bgClass || 'bg-style-1');
+        
+        let hasImgClass = v.imageUrl ? 'has-img' : '';
+        let descHtml = v.imageUrl ? '' : `<div class="work-desc-preview">${v.desc}</div>`;
+        
+        return `
+        <div class="work-item ${bgClassExtra} ${hasImgClass}" style="${bgStyle}" onclick="openStandaloneVideo('${v.id}')">
+            ${descHtml}
+            <div style="position:absolute; bottom:6px; left:8px; font-size:11px; color:#fff; font-weight:bold; z-index:10; text-shadow: 0 1px 2px #000;">
+                <svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:none;stroke:#fff;stroke-width:2;vertical-align:bottom;margin-right:2px;"><path d="M8 5v14l11-7z"/></svg>${fmtNum(v.plays)}
+            </div>
+        </div>
+        `;
+    }).join('');
+
+    let followCount = isMe ? Object.keys(STATE.follows).filter(k=>STATE.follows[k]).length : user.follows;
+    let actionHtml = isMe ? `<div class="btn-pro outline" onclick="openFollowing()">关注列表</div><div class="btn-pro outline" onclick="openEditProfile()">编辑资料</div>` : `<div class="btn-pro ${STATE.follows[user.id]?'outline':'solid'}" id="upro-follow-btn-${user.id}" onclick="toggleFollow('${user.id}')">${STATE.follows[user.id]?'已关注':'关注'}</div><div class="btn-pro outline" onclick="openChat('${user.id}')">私信</div>`;
+
+    return `
+        <div class="profile-hero" style="background-image:url('${user.bg}')"></div>
+        <div class="p-hero-head">
+            <div class="p-avatar" style="background-image:url('${user.avatar}')"></div>
+            <div class="p-hero-meta">
+                <div class="p-name">${user.name}</div>
+                <div class="p-id"><span>抖音号: mie_${user.id}</span></div>
+            </div>
+        </div>
+        <div class="profile-glass-card">
+            <div class="p-stats-row">
+                <div class="p-stats">
+                    <div class="p-stat"><span class="p-stat-val">${user.likes || '0'}</span><span class="p-stat-lbl">获赞</span></div>
+                    <div class="p-stat" ${isMe ? 'onclick="openFollowing()"' : ''}><span class="p-stat-val">${followCount}</span><span class="p-stat-lbl">关注</span></div>
+                    <div class="p-stat" ${isMe ? 'onclick="openEditFans()"' : ''}><span class="p-stat-val">${user.fans || '0'}</span><span class="p-stat-lbl">粉丝</span></div>
+                </div>
+                <div class="p-actions">${actionHtml}</div>
+            </div>
+            <div class="p-bio">${user.desc}</div>
+            <div class="p-tabs">
+                <div class="p-tab ${activeTab==='works'?'active':''}" onclick="switchProfileTab('${user.id}', 'works', ${isMe})">作品 ${works.length}</div>
+                ${isMe ? `<div class="p-tab ${activeTab==='favs'?'active':''}" onclick="switchProfileTab('${user.id}', 'favs', true)">收藏 ${favs.length}</div>` : ''}
+                ${isMe ? `<div class="p-tab ${activeTab==='likes'?'active':''}" onclick="switchProfileTab('${user.id}', 'likes', true)">喜欢 ${liked.length}</div>` : ''}
+            </div>
+            <div class="works-grid">${worksHtml || '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted);">暂无内容</div>'}</div>
+        </div>`;
+}
+
+// NPC发作品按钮
+async function triggerNPCPublish() {
+    let uid = window.currentProfileUser;
+    if(!uid || uid === 'me') return;
+    let u = STATE.users[uid];
+    
+    showGenBanner(`正在让 ${u.name} 创作新作品...`);
+    let prompt = `请【严禁OOC】为角色生成5个他最新发布的抖音文字视频。完美契合其人设！\n角色信息：\n${getCharPrompt(uid, true)}\n返回纯 JSON 数组：[{"desc":"标题", "tags":"#标签", "music":"音乐", "lines":["画面","对白"], "comments":[{"name":"网友","text":"评论"}]}]`;
+    
+    let data = await callAI(prompt);
+    if(data && Array.isArray(data)) {
+        data.forEach(v => {
+            let vid = 'v_' + Date.now() + Math.floor(Math.random()*1000);
+            let nv = { id: vid, authorId: uid, desc: v.desc, tags: v.tags, music: v.music, bgClass: `bg-style-${Math.floor(Math.random()*5)+1}`, lines: v.lines, likes: Math.floor(Math.random()*50000)+1000, comments: (v.comments||[]).length, isLiked: false, feedContext: 'npc_publish' };
+            STATE.videos.unshift(nv);
+            STATE.comments[vid] = [];
+            (v.comments||[]).forEach((c, i) => {
+                let cid = 'u_c_' + Date.now() + i;
+                if(!STATE.users[cid]) STATE.users[cid] = { id: cid, name: c.name, avatar: NPC_AVATAR, bg: NPC_AVATAR, isQQ: false };
+                STATE.comments[vid].push({ id: 'c_'+Date.now()+i, authorId: cid, text: c.text, time: '刚刚', likes: Math.floor(Math.random()*50), isLiked: false });
+            });
+        });
+        $('user-profile-container').innerHTML = renderProfile(u, false);
+        saveState();
+        hideGenBanner("发布成功");
+    } else hideGenBanner("发布失败");
+}
+
+function showEpToast(msg) {
+    const t = $('ep-toast');
+    t.innerText = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function updateEpUI() {
+    $('ep-bg-preview').style.backgroundImage = `url('${STATE.me.bg}')`;
+    $('ep-avatar-preview').style.backgroundImage = `url('${STATE.me.avatar}')`;
+    
+    $('ep-val-name').innerText = STATE.me.name || '';
+    
+    if(STATE.me.desc && STATE.me.desc !== '生活更新中...') { $('ep-val-desc').innerText = STATE.me.desc; $('ep-val-desc').classList.remove('empty'); }
+    else { $('ep-val-desc').innerText = '介绍喜好、个性'; $('ep-val-desc').classList.add('empty'); }
+    
+    if(STATE.me.gender) { $('ep-val-gender').innerText = STATE.me.gender; $('ep-val-gender').classList.remove('empty'); }
+    else { $('ep-val-gender').innerText = '选择性别，表达自我'; $('ep-val-gender').classList.add('empty'); }
+    
+    if(STATE.me.birthday) { $('ep-val-birthday').innerText = STATE.me.birthday; $('ep-val-birthday').classList.remove('empty'); }
+    else { $('ep-val-birthday').innerText = '生日当天会收到抖音的祝福'; $('ep-val-birthday').classList.add('empty'); }
+    
+    if(STATE.me.location) { $('ep-val-location').innerText = STATE.me.location; $('ep-val-location').classList.remove('empty'); }
+    else { $('ep-val-location').innerText = '填写地区，发现同乡'; $('ep-val-location').classList.add('empty'); }
+
+    let filled = 1; // name必有
+    if(STATE.me.desc && STATE.me.desc !== '生活更新中...') filled++;
+    if(STATE.me.gender) filled++;
+    if(STATE.me.birthday) filled++;
+    if(STATE.me.location) filled++;
+    if(STATE.me.avatar && STATE.me.avatar !== NPC_AVATAR) filled++;
+    if(STATE.me.bg && STATE.me.bg !== NPC_AVATAR) filled++;
+    
+    let pct = Math.round((filled / 7) * 100);
+    $('ep-progress-bar').style.width = pct + '%';
+    $('ep-progress-text').innerText = pct + '%';
+    
+    $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    saveState();
+}
+
+function openEditProfile() {
+    updateEpUI();
+    $('view-edit-profile').classList.add('active');
+}
+
+let currentEpTextField = '';
+function editEpField(field) {
+    currentEpTextField = field;
+    $('ep-text-input').value = field==='name' ? STATE.me.name : (STATE.me.desc==='生活更新中...'?'':STATE.me.desc);
+    $('ep-text-input').placeholder = field==='name' ? '请输入名字' : '请输入简介';
+    $('ep-overlay').classList.add('show');
+    $('ep-text-sheet').classList.add('open');
+    setTimeout(() => $('ep-text-input').focus(), 300);
+}
+
+function confirmEpText() {
+    let val = $('ep-text-input').value;
+    if(currentEpTextField === 'name') {
+        if(!val.trim()) return showEpToast("名字不能为空");
+        STATE.me.name = val.trim();
+    } else if(currentEpTextField === 'fans') { // 增加对粉丝的判断处理
+        STATE.me.fans = val.trim() || '0';
+        if($('view-profile').classList.contains('active')) $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+        saveState();
+    } else {
+        STATE.me.desc = val.trim() || '生活更新中...';
+    }
+    updateEpUI();
+    closeEpSheets();
+}
+
+function openEditFans() {
+    currentEpTextField = 'fans';
+    $('ep-text-input').value = STATE.me.fans || '0';
+    $('ep-text-input').placeholder = '请输入粉丝数 (如: 10.5w)';
+    $('ep-overlay').classList.add('show');
+    $('ep-text-sheet').classList.add('open');
+    setTimeout(() => $('ep-text-input').focus(), 300);
+}
+
+function handleEpFile(input, type) {
+    const file = input.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas'); 
+            let w = img.width, h = img.height, max = type === 'bg' ? 1000 : 300;
+            if(w > h && w > max) { h *= max/w; w = max; } else if(h > w && h > max) { w *= max/h; h = max; }
+            canvas.width = w; canvas.height = h; 
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+            if(type === 'avatar') STATE.me.avatar = dataUrl;
+            else STATE.me.bg = dataUrl;
+            updateEpUI();
+        }; 
+        img.src = e.target.result;
+    }; 
+    reader.readAsDataURL(file); 
+    input.value = '';
+}
+
+function openEpGender() {
+    $('ep-overlay').classList.add('show');
+    $('ep-gender-sheet').classList.add('open');
+}
+function setEpGender(v) {
+    STATE.me.gender = v;
+    updateEpUI();
+    closeEpSheets();
+}
+
+let epPickerType = '';
+const locData = {
+    "中国": ["北京", "上海", "天津", "重庆", "广东", "浙江", "江苏", "山东", "四川", "河南", "湖北", "湖南", "河北", "安徽", "福建", "江西", "海南", "山西", "辽宁", "陕西", "吉林", "黑龙江", "云南", "贵州", "甘肃", "青海", "台湾", "内蒙古", "广西", "西藏", "宁夏", "新疆", "香港", "澳门"],
+    "美国": ["加利福尼亚", "纽约", "德克萨斯", "华盛顿", "佛罗里达", "夏威夷", "阿拉斯加", "马萨诸塞", "芝加哥"],
+    "日本": ["东京", "大阪", "京都", "北海道", "冲绳", "神奈川", "福冈", "千叶", "爱知"],
+    "韩国": ["首尔", "釜山", "济州岛", "仁川", "大邱"],
+    "英国": ["英格兰", "苏格兰", "威尔士", "北爱尔兰", "伦敦", "曼彻斯特"],
+    "法国": ["巴黎", "普罗旺斯", "马赛", "里昂"],
+    "德国": ["柏林", "慕尼黑", "法兰克福", "汉堡"],
+    "意大利": ["罗马", "米兰", "威尼斯", "佛罗伦萨", "西西里"],
+    "俄罗斯": ["莫斯科", "圣彼得堡", "西伯利亚", "海参崴"],
+    "加拿大": ["多伦多", "温哥华", "渥太华", "魁北克", "蒙特利尔"],
+    "澳大利亚": ["悉尼", "墨尔本", "布里斯班", "珀斯", "黄金海岸"],
+    "新西兰": ["奥克兰", "惠灵顿", "皇后镇", "基督城"],
+    "冰岛": ["雷克雅未克", "维克", "阿克雷里", "全境"],
+    "瑞士": ["苏黎世", "日内瓦", "伯尔尼", "卢塞恩"],
+    "瑞典": ["斯德哥尔摩", "哥德堡"],
+    "挪威": ["奥斯陆", "卑尔根", "特罗姆瑟"],
+    "芬兰": ["赫尔辛基", "拉普兰"],
+    "丹麦": ["哥本哈根", "奥胡斯"],
+    "荷兰": ["阿姆斯特丹", "鹿特丹", "海牙"],
+    "西班牙": ["马德里", "巴塞罗那", "塞维利亚"],
+    "葡萄牙": ["里斯本", "波尔图"],
+    "希腊": ["雅典", "圣托里尼", "米克诺斯"],
+    "新加坡": ["新加坡市", "樟宜", "圣淘沙"],
+    "泰国": ["曼谷", "普吉", "清迈", "苏梅岛"],
+    "马来西亚": ["吉隆坡", "槟城", "沙巴", "马六甲"],
+    "越南": ["河内", "胡志明市", "芽庄", "岘港"],
+    "印度尼西亚": ["雅加达", "巴厘岛", "万隆"],
+    "菲律宾": ["马尼拉", "宿务", "长滩岛"],
+    "印度": ["新德里", "孟买", "班加罗尔"],
+    "阿联酋": ["迪拜", "阿布扎比"],
+    "土耳其": ["伊斯坦布尔", "安卡拉", "卡帕多奇亚"],
+    "埃及": ["开罗", "亚历山大", "卢克索"],
+    "南非": ["开普敦", "约翰内斯堡", "比勒陀利亚"],
+    "巴西": ["里约热内卢", "圣保罗", "巴西利亚"],
+    "阿根廷": ["布宜诺斯艾利斯", "乌斯怀亚", "门多萨"],
+    "墨西哥": ["墨西哥城", "坎昆"],
+    "神秘地带": ["火星", "月球", "M78星云", "霍格沃茨", "阿斯加德", "哥谭市", "夜之城", "比奇堡", "艾泽拉斯", "瓦坎达", "亚特兰蒂斯", "赛博坦"]
+};
+
+function createPicker(colId, dataArray, defaultVal) {
+    const col = document.createElement('div');
+    col.className = 'picker-col';
+    col.id = colId;
+    dataArray.forEach(v => {
+        const div = document.createElement('div');
+        div.className = 'picker-item'; div.innerText = v; div.dataset.val = v;
+        col.appendChild(div);
+    });
+    col.onscroll = () => {
+        const items = col.querySelectorAll('.picker-item');
+        let minDiff = Infinity; let activeEl = null;
+        const center = col.scrollTop + col.clientHeight / 2;
+        items.forEach(item => {
+            const itemCenter = item.offsetTop + item.offsetHeight / 2;
+            const diff = Math.abs(center - itemCenter);
+            item.style.color = '#ccc';
+            if (diff < minDiff) { minDiff = diff; activeEl = item; }
+        });
+        if(activeEl) activeEl.style.color = '#333';
+    };
+    $('picker-body-box').appendChild(col);
+    
+    setTimeout(() => {
+        const target = Array.from(col.children).find(c => c.dataset.val == defaultVal) || col.children[0];
+        if (target) col.scrollTop = target.offsetTop - 80;
+        col.onscroll();
+    }, 10);
+    return col;
+}
+
+function getPickerVal(col) {
+    let minDiff = Infinity; let val = '';
+    const center = col.scrollTop + col.clientHeight / 2;
+    col.querySelectorAll('.picker-item').forEach(item => {
+        const itemCenter = item.offsetTop + item.offsetHeight / 2;
+        const diff = Math.abs(center - itemCenter);
+        if (diff < minDiff) { minDiff = diff; val = item.dataset.val; }
+    });
+    return val;
+}
+
+function openEpPicker(type) {
+    epPickerType = type;
+    const box = $('picker-body-box');
+    box.innerHTML = '<div class="picker-highlight"></div>';
+    
+    if(type === 'birthday') {
+        const years = []; for(let i=1950; i<=2026; i++) years.push(i+'年');
+        const months = []; for(let i=1; i<=12; i++) months.push(i+'月');
+        const days = []; for(let i=1; i<=31; i++) days.push(i+'日');
+        
+        let dY = '2000年', dM = '1月', dD = '1日';
+        if(STATE.me.birthday) {
+            let pts = STATE.me.birthday.split('-');
+            dY = pts[0]+'年'; dM = parseInt(pts[1])+'月'; dD = parseInt(pts[2])+'日';
+        }
+        createPicker('pick-y', years, dY);
+        createPicker('pick-m', months, dM);
+        createPicker('pick-d', days, dD);
+    } else {
+        const countries = Object.keys(locData);
+        let dC = '中国', dP = '北京';
+        if(STATE.me.location) {
+            let pts = STATE.me.location.split(' ');
+            if(pts.length > 0) dC = pts[0];
+            if(pts.length > 1) dP = pts[1];
+        }
+        const colC = createPicker('pick-c', countries, dC);
+        const colP = createPicker('pick-p', locData[dC] || [], dP);
+        
+        colC.addEventListener('scroll', () => {
+            clearTimeout(colC.scrollTimer);
+            colC.scrollTimer = setTimeout(() => {
+                const c = getPickerVal(colC);
+                if(locData[c]) {
+                    const oldP = getPickerVal(colP);
+                    colP.innerHTML = '';
+                    locData[c].forEach(v => {
+                        const div = document.createElement('div');
+                        div.className = 'picker-item'; div.innerText = v; div.dataset.val = v;
+                        colP.appendChild(div);
+                    });
+                    setTimeout(() => { colP.scrollTop = 0; colP.onscroll(); }, 10);
+                }
+            }, 100);
+        });
+    }
+    
+    $('ep-overlay').classList.add('show');
+    $('ep-picker-sheet').classList.add('open');
+}
+
+function confirmEpPicker() {
+    if(epPickerType === 'birthday') {
+        let y = getPickerVal($('pick-y')).replace('年','');
+        let m = getPickerVal($('pick-m')).replace('月','').padStart(2,'0');
+        let d = getPickerVal($('pick-d')).replace('日','').padStart(2,'0');
+        STATE.me.birthday = `${y}-${m}-${d}`;
+    } else {
+        let c = getPickerVal($('pick-c'));
+        let p = getPickerVal($('pick-p'));
+        STATE.me.location = `${c} ${p}`;
+        STATE.me.ip = p || c;
+    }
+    updateEpUI();
+    closeEpSheets();
+}
+
+function closeEpSheets() {
+    $('ep-overlay').classList.remove('show');
+    $('ep-gender-sheet').classList.remove('open');
+    $('ep-picker-sheet').classList.remove('open');
+    $('ep-text-sheet').classList.remove('open');
+}
+
+function openFollowing() { renderFollowing(); $('overlay').classList.add('show'); $('sheet-following').classList.add('open'); }
+function renderFollowing() {
+    const list = Object.keys(STATE.follows).filter(k => STATE.follows[k]).map(k => STATE.users[k]).filter(u=>u);
+    $('following-list-container').innerHTML = list.map(u => `
+        <div class="ul-item"><div class="ul-left" onclick="openUserProfile('${u.id}'); closeSheets();"><div class="ul-avatar" style="background-image:url('${u.avatar}')"></div><div class="ul-name">${u.name}</div></div><div class="ul-btn following" onclick="toggleFollow('${u.id}')">已关注</div></div>
+    `).join('') || '<div style="text-align:center;padding:20px;color:var(--text-muted)">你还没有关注任何人</div>';
+}
+
+function renderSearchHistory() {
+    const area = $('searchHistoryArea');
+    if(!area) return;
+    if(!STATE.searchHistory || STATE.searchHistory.length === 0) {
+        area.innerHTML = ''; return;
+    }
+    area.innerHTML = `
+        <div class="sw-header" style="margin-bottom: 15px;">
+            <span>历史搜索</span>
+            <span style="cursor:pointer; color: var(--text-muted);" onclick="clearSearchHistory()">
+                <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:currentColor;vertical-align:middle;margin-right:2px;"><path d="M15 4V3H9v1H4v2h1v13c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V6h1V4h-5zm2 15H7V6h10v13z"/><path d="M9 8h2v9H9zm4 0h2v9h-2z"/></svg>清空
+            </span>
+        </div>
+        <div class="sw-tags">
+            ${STATE.searchHistory.map(w => `<div class="sw-tag" style="border-radius:15px; background:rgba(255,255,255,0.12);" onclick="doSearch('${w}', 'search')">${w}</div>`).join('')}
+        </div>
+    `;
+}
+function clearSearchHistory() {
+    STATE.searchHistory = [];
+    saveState(); // 触发清理逻辑，将失去锚点的历史视频全部超度
+    renderSearchHistory();
+}
+function openSearch() { $('view-search').classList.add('active'); $('searchInput').value = ''; renderSearchHistory(); }
+function refreshSearchWords() {
+    const words = ["无限流剧本", "规则怪谈", "深夜放毒", "奇幻设定", "爆笑名场面", "反转结局", "唯美风景", "废土生存", "猫咪日常"];
+    $('searchTags').innerHTML = words.sort(()=>0.5-Math.random()).slice(0, 6).map(w => `<div class="sw-tag" onclick="doSearch('${w}', 'search')">${w}</div>`).join('');
+}
+function doSearch(kw, ctx = 'search') {
+    let q = kw || $('searchInput').value.trim();
+    if(!q) return;
+
+    if(ctx === 'search') {
+        if(!STATE.searchHistory) STATE.searchHistory = [];
+        STATE.searchHistory = STATE.searchHistory.filter(item => item !== q); // 去重
+        STATE.searchHistory.unshift(q); // 插到最前面
+        if(STATE.searchHistory.length > 5) STATE.searchHistory.pop(); // 最多留5个
+        renderSearchHistory();
+        saveState();
+    }
+
+    $('view-search').classList.remove('active');
+    $('view-search-feed').classList.add('active');
+    $('search-feed-title').innerText = q;
+    $('search-feed').innerHTML = '';
+    
+    // 精准调出该历史词条原本的视频
+    let existing = STATE.videos.filter(v => v.feedContext === 'search' && v.searchKeyword === q);
+    if(existing.length === 0) existing = STATE.videos.filter(v => (v.tags && v.tags.includes(q)) || v.desc.includes(q));
+    
+    if (existing.length >= 3) {
+        renderFeed('search-feed', existing, ctx);
+    } else {
+        askRefresh(() => generateMoreVideos(ctx, q));
+    }
+}
+
+function openStandaloneVideo(vidId) {
+    const v = STATE.videos.find(x => x.id === vidId);
+    if(v) { 
+        $('standalone-feed').innerHTML = createVideoHTML(v, 'standalone'); 
+        initVideoPlayer(v.id, v.lines, `tc_standalone_${v.id}`); 
+        highestZ += 10;
+        $('standalone-viewer').style.zIndex = highestZ;
+        $('standalone-viewer').classList.add('open'); 
+    }
+}
+function closeStandaloneVideo() { $('standalone-viewer').classList.remove('open'); $('standalone-feed').innerHTML = ''; }
+
+let currentShareVid = null;
+function openShare(vid) {
+    currentShareVid = vid;
+    const v = STATE.videos.find(x => x.id === vid);
+    const list = Object.keys(STATE.follows).filter(k => STATE.follows[k]).map(k => STATE.users[k]).filter(u=>u);
+    $('share-friends-list').innerHTML = list.map(u => `<div class="sf-item" onclick="shareToUser('${u.id}')"><div class="sf-avatar" style="background-image:url('${u.avatar}')"></div><div class="sf-name">${u.name}</div></div>`).join('') || '<div style="color:var(--text-muted);font-size:12px;padding-top:15px;">暂无互关好友可分享</div>';
+    
+    // 加载高定图标分享动作栏
+    $('share-actions-row').innerHTML = `
+        <div class="sa-item" onclick="showToast('已复制链接'); closeSheets();"><div class="sa-icon">${SVG_LINK}</div><div class="sa-name">复制链接</div></div>
+        <div class="sa-item" onclick="showToast('视频已保存'); closeSheets();"><div class="sa-icon">${SVG_DOWN}</div><div class="sa-name">保存本地</div></div>
+        ${v.authorId === 'me' 
+            ? `<div class="sa-item" onclick="deleteMyVideo('${vid}')"><div class="sa-icon">${SVG_WARN}</div><div class="sa-name" style="color:#fe2c55;">删除</div></div>` 
+            : `<div class="sa-item" onclick="openReportPanel()"><div class="sa-icon">${SVG_WARN}</div><div class="sa-name">举报</div></div>`
+        }
+    `;
+    $('overlay').classList.add('show'); $('sheet-share').classList.add('open');
+}
+
+async function shareToUser(uid) {
+    if(STATE.users[uid]) STATE.users[uid]._isReplying = false;
+    if(!STATE.chats[uid]) STATE.chats[uid] = [];
+    STATE.chats[uid].push({ sender: 'me', type: 'share', vid: currentShareVid, ts: Date.now() });
+    saveState(); closeSheets(); showToast("已发送");
+    if(STATE.currentChatUser === uid) renderChatHistory();
+    
+    // 延迟 5 秒再触发 AI 回复，防止状态死锁，并符合你发消息的机制
+    if(chatReplyTimers[uid]) clearTimeout(chatReplyTimers[uid]);
+    chatReplyTimers[uid] = setTimeout(() => {
+        triggerAIReply(uid);
+    }, 5000);
+}
+
+let currentCommentVid = null;
+function openComments(vidId) { currentCommentVid = vidId; renderComments(); $('overlay').classList.add('show'); $('sheet-comments').classList.add('open'); }
+function renderComments() {
+    const list = STATE.comments[currentCommentVid] || [];
+    $('comment-title').innerText = `${list.length} 条评论`;
+
+    // 【新增】：分离主评论和子评论
+    let mainComments = list.filter(c => !c.parentCid);
+    let replies = list.filter(c => c.parentCid);
+
+    $('comment-list-container').innerHTML = mainComments.map(c => {
+        const u = STATE.users[c.authorId] || STATE.me;
+        
+        // 【新增】：处理盖楼逻辑
+        let childReplies = replies.filter(r => r.parentCid === c.id);
+        let repliesHtml = '';
+        if (childReplies.length > 0) {
+            let repliesListHtml = childReplies.map(r => {
+                const ru = STATE.users[r.authorId] || STATE.me;
+                const targetU = STATE.users[r.replyToUid] || STATE.me;
+                // 如果是回复子评论，显示回复给谁
+                let replyPrefix = r.replyToUid && r.replyToUid !== c.authorId ? `回复 <span style="color:var(--text-muted)">@${targetU.name}</span> : ` : '';
+                
+                return `<div class="c-reply-item" onclick="window.currentReplyToUid='${r.authorId}'; window.currentParentCid='${c.id}'; $('comment-input').placeholder='回复 @${ru.name}'; $('comment-input').focus();">
+                    <div class="c-reply-avatar" style="background-image:url('${ru.avatar}')"></div>
+                    <div class="c-body"><div class="c-name" style="font-size:12px;">${ru.name}</div><div class="c-text" style="font-size:13px;">${replyPrefix}${r.text}</div></div>
+                </div>`;
+            }).join('');
+            
+            // 取消暂时省略功能，全部无保留放出
+            repliesHtml = `<div class="c-reply-wrap">${repliesListHtml}</div>`;
+        }
+
+        return `<div class="c-node">
+            <div class="c-main">
+                <div class="c-avatar" style="background-image:url('${u.avatar}')" onclick="openUserProfile('${u.id}'); closeSheets();"></div>
+                <div class="c-body" onclick="window.currentReplyToUid='${c.authorId}'; window.currentParentCid='${c.id}'; $('comment-input').placeholder='回复 @${u.name}'; $('comment-input').focus();">
+                    <div class="c-name">${u.name} ${c.authorId === STATE.videos.find(v=>v.id===currentCommentVid).authorId ? '<span style="color:var(--theme-red);font-size:10px;">作者</span>' : ''}</div>
+                    <div class="c-text">${c.text}</div>
+                    <div class="c-meta"><span>${c.time}</span></div>
+                </div>
+                <div class="c-action ${c.isLiked?'liked':''}" onclick="toggleCommentLike('${c.id}')">${SVG_HEART}<span>${c.likes?fmtNum(c.likes):'赞'}</span></div>
+            </div>
+            ${repliesHtml}
+        </div>`;
+    }).join('') || '<div style="text-align:center;color:var(--text-muted);margin-top:40px;">留下你的神评论</div>';
+    setTimeout(()=>{ $('comment-list-container').scrollTop = $('comment-list-container').scrollHeight; }, 10);
+}
+function toggleCommentLike(cid) {
+    const c = (STATE.comments[currentCommentVid]||[]).find(x => x.id === cid);
+    if(c) { c.isLiked = !c.isLiked; c.likes += c.isLiked?1:-1; renderComments(); saveState(); }
+}
+
+async function sendComment() {
+    const txt = $('comment-input').value.trim();
+    if(!txt || !currentCommentVid) return;
+    $('comment-input').value = '';
+    
+    // 【新增】捕获盖楼参数
+    const replyTargetId = window.currentReplyToUid || null;
+    const parentCid = window.currentParentCid || null;
+    window.currentReplyToUid = null;
+    window.currentParentCid = null;
+    $('comment-input').placeholder = "留下你的神评论...";
+
+    const newCommentId = 'c_'+Date.now();
+    STATE.comments[currentCommentVid].push({ 
+        id: newCommentId, 
+        authorId: 'me', 
+        text: txt, 
+        time: '刚刚', 
+        likes: 0, 
+        isLiked: false,
+        parentCid: parentCid,       // 记录它属于哪个主楼
+        replyToUid: replyTargetId   // 记录它具体回复谁
+    });
+    
+    // 【同步更新主界面的数字】
+    const v = STATE.videos.find(x => x.id === currentCommentVid);
+    v.comments = STATE.comments[currentCommentVid].length;
+    document.querySelectorAll(`[id="commentcnt_${v.id}"]`).forEach(el => el.innerText = fmtNum(v.comments));
+    
+    renderComments();
+    showGenBanner("正在生成互动评论...");
+    const author = STATE.users[v.authorId];
+    
+    let prompt = "";
+    if (v.authorId === 'me') {
+        let targetText = "某网友";
+        let targetContent = "";
+        if (replyTargetId) {
+            targetText = STATE.users[replyTargetId]?.name || "网友";
+            let cmt = STATE.comments[currentCommentVid].find(c => c.authorId === replyTargetId);
+            if(cmt) targetContent = cmt.text;
+        }
+        prompt = `用户在自己发布的作品(标题:"${v.desc}")下，回复了评论区的 ${targetText} (Ta说:"${targetContent}")。用户的回复是：“${txt}”。\n` +
+                 (v.imageUrl ? `【注意：用户发布的视频是一张真实图片（已随请求附带），请仔细观察画面内容作为互动参考。】\n` : ``) +
+                 `请生成 3 条围绕这次对话的后续评论。
+要求：
+1. 这 3 条评论必须全部是针对【用户的回复】进行“盖楼”回应，绝对不是无视对话对作品发表孤立评论！
+2. 必须有 1 条是 ${targetText} 本人看到用户回复后的反击或互动！(name必须是 "${targetText}")
+3. 其他 2 条是其他吃瓜网友看到你们的对话后，对【用户的回复】的跟帖起哄或评论。
+返回JSON格式:{"newComments": [{"name":"${targetText}", "text":"互动内容"}, {"name":"吃瓜网友A", "text":"跟帖"}, {"name":"吃瓜网友B", "text":"跟帖"}]}`;
+    } else {
+        let targetText = "某网友";
+        let targetContent = "";
+        if (replyTargetId) {
+            targetText = STATE.users[replyTargetId]?.name || "网友";
+            let cmt = STATE.comments[currentCommentVid].find(c => c.authorId === replyTargetId);
+            if(cmt) targetContent = cmt.text;
+            prompt = `用户刚在抖音视频(标题:"${v.desc}")下，回复了评论区的 ${targetText} (Ta说:"${targetContent}")。用户的回复是：“${txt}”。\n`;
+        } else {
+            prompt = `用户刚对抖音视频(标题:"${v.desc}")发表了评论：“${txt}”。\n`;
+        }
+        prompt += (v.imageUrl ? `【注意：原视频是一张真实图片（已随请求附带），请仔细观察画面内容作为互动参考。】\n` : ``) +
+                  `请生成 3 条网友看到用户发言后的跟帖/回复。
+要求：
+1. 这 3 条评论必须全部是针对【用户的这句评论】进行“盖楼”回复，绝对不能是脱离对话对原视频的盲目评论！
+2. 网友可以赞同、反驳或搞笑调侃用户的发言。
+返回JSON格式:{"newComments": [{"name":"网友A", "text":"盖楼回复"}, {"name":"网友B", "text":"盖楼回复"}, {"name":"网友C", "text":"盖楼回复"}]}`;
+    }
+
+    try {
+        // 【新增修复】：规范评论区的 Vision 格式，加上 System 强调识别画面
+        let apiMessages = [];
+        let sysMsg = "你是一个专业的抖音评论模拟引擎。请仔细观察图片画面内容，结合用户回复，代入角色人设生成极其符合语境的盖楼互动。";
+        if (v.imageUrl) {
+            apiMessages = [
+                { role: "system", content: sysMsg },
+                {
+                    role: "user",
+                    content: [
+                        { type: "text", text: prompt },
+                        { type: "image_url", image_url: { url: v.imageUrl } }
+                    ]
+                }
+            ];
+        } else {
+            apiMessages = [
+                { role: "system", content: sysMsg },
+                { role: "user", content: prompt }
+            ];
+        }
+
+        const dyReq = dyApiReq(apiMessages);
+        const res = await fetch(dyReq.url, { method: 'POST', headers: dyReq.headers, body: JSON.stringify(dyReq.body) });
+
+        if (res.ok) {
+            const json = await res.json();
+            let text = dyApiText(json).replace(/```json/gi, '').replace(/```/g, '').trim();
+            let startObj = text.indexOf('{'); let endObj = text.lastIndexOf('}');
+            let data = JSON.parse(text.substring(startObj, endObj+1));
+
+            let toAdd = [];
+            // 合并所有类型，全部判定为对用户的回复，强行在用户那层楼“盖楼”
+            const combinedComments = [ ...(data.newComments || []), ...(data.replies || []) ];
+            
+            combinedComments.forEach((c, i) => {
+                let uid = 'u_cn_' + Date.now() + i;
+                let existU = Object.values(STATE.users).find(x => x.name === c.name);
+                if (existU) uid = existU.id;
+                else if (!STATE.users[uid]) STATE.users[uid] = { id: uid, name: c.name, avatar: NPC_AVATAR, bg: NPC_AVATAR, isQQ: false };
+                
+                toAdd.push({ 
+                    id: 'c_n_' + Date.now() + i, 
+                    authorId: uid, 
+                    text: c.text, 
+                    time: '刚刚', 
+                    likes: Math.floor(Math.random()*50), 
+                    isLiked: false,
+                    parentCid: parentCid || newCommentId, // 无论如何都强制盖在这个被触发的楼主下面
+                    replyToUid: 'me'
+                });
+            });
+            
+            STATE.comments[currentCommentVid] = [...STATE.comments[currentCommentVid], ...toAdd];
+            v.comments = STATE.comments[currentCommentVid].length;
+            document.querySelectorAll(`[id="commentcnt_${v.id}"]`).forEach(el => el.innerText = fmtNum(v.comments));
+            
+            if($('sheet-comments').classList.contains('open') && currentCommentVid === v.id) renderComments();
+            saveState(); hideGenBanner("评论区更新完成");
+        } else {
+            throw new Error("API Failed");
+        }
+    } catch(e) {
+        console.error(e);
+        hideGenBanner("生成失败");
+    }
+}
+
+function closeSheets() { $('overlay').classList.remove('show'); document.querySelectorAll('.sheet').forEach(el => el.classList.remove('open')); }
+
+function renderMessages() {
+    let chatList = Object.keys(STATE.chats).map(uid => ({uid, msgs: STATE.chats[uid]})).filter(c=>c.msgs.length>0);
+    chatList.sort((a,b) => b.msgs[b.msgs.length-1].ts - a.msgs[a.msgs.length-1].ts);
+    $('msg-list-container').innerHTML = chatList.map(c => {
+        const u = STATE.users[c.uid]; const last = c.msgs[c.msgs.length-1]; if(!u) return '';
+        let showText = last.type === 'share' ? '[视频分享]' : last.text;
+        let unreadHtml = (u.unread > 0) ? `<div class="badge msg-item">${u.unread > 99 ? '99' : u.unread}</div>` : '';
+        return `<div class="list-item" onclick="openChat('${c.uid}')"><div class="item-avatar" style="background-image:url('${u.avatar}')" onclick="event.stopPropagation(); openUserProfile('${c.uid}')"></div><div class="item-info"><div class="item-name">${u.name}</div><div class="item-desc">${showText}</div></div>${unreadHtml}</div>`;
+    }).join('') || '<div style="padding:40px;text-align:center;color:var(--text-muted);">暂无消息记录</div>';
+}
+
+function openChat(uid) { 
+    STATE.currentChatUser = uid; 
+    if(STATE.users[uid]) { STATE.users[uid].unread = 0; updateUnreadBadges(); saveState(); }
+    if(!window.chatVisibleCounts) window.chatVisibleCounts = {};
+    window.chatVisibleCounts[uid] = 50;
+    $('chat-title').innerText = STATE.users[uid].name; 
+    $('chat-avatar').style.backgroundImage = `url('${STATE.users[uid].avatar}')`; 
+    renderChatHistory(); 
+    $('view-chat').style.zIndex = ++highestZ; 
+    $('view-chat').classList.add('active'); 
+    document.querySelector('.chat-input-bar').style.display = (uid === 'douyin_helper') ? 'none' : 'flex';
+}
+function closeChat() { $('view-chat').classList.remove('active'); STATE.currentChatUser = null; renderMessages(); }
+
+function loadMoreChat() {
+    window.chatVisibleCounts[STATE.currentChatUser] += 50;
+    renderChatHistory(true);
+}
+
+function renderChatHistory(maintainScroll = false) {
+    const allMsgs = STATE.chats[STATE.currentChatUser] || [];
+    let limit = window.chatVisibleCounts[STATE.currentChatUser] || 50;
+    const startIdx = Math.max(0, allMsgs.length - limit);
+    const displayMsgs = allMsgs.slice(startIdx);
+    
+    let html = '';
+    if(startIdx > 0) {
+        html += `<div style="text-align:center; padding:10px; color:var(--text-muted); font-size:12px; cursor:pointer;" onclick="loadMoreChat()">点击加载更多历史消息...</div>`;
+    }
+    
+    let lastTime = 0;
+    html += displayMsgs.map(m => {
+        let timeHtml = '';
+        if(m.ts - lastTime > 30*60*1000) { let d = new Date(m.ts); timeHtml = `<div class="msg-time">${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</div>`; lastTime = m.ts; }
+        const isMe = m.sender === 'me'; const u = isMe ? STATE.me : STATE.users[m.sender];
+        let contentHtml = '';
+        if(m.type === 'share') {
+            let sv = STATE.videos.find(x=>x.id===m.vid);
+            contentHtml = sv ? `<div class="chat-video-card" onclick="openStandaloneVideo('${sv.id}')"><div class="cv-cover"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><div class="cv-info"><div class="cv-title">${sv.desc}</div><div style="font-size:11px; color:rgba(255,255,255,0.4); margin-top:4px;">@${(STATE.users[sv.authorId]||STATE.me).name}</div></div></div>` : `<div class="chat-bubble">[该视频已失效]</div>`;
+        } else contentHtml = `<div class="chat-bubble">${m.text}</div>`;
+        return `${timeHtml}<div class="msg-bubble-wrap ${isMe ? 'right' : 'left'}">${!isMe ? `<div class="chat-avatar-s" style="background-image:url('${u.avatar}')" onclick="openUserProfile('${u.id}')"></div>` : ''}${contentHtml}${isMe ? `<div class="chat-avatar-s" style="background-image:url('${u.avatar}')"></div>` : ''}</div>`;
+    }).join('');
+    
+    const c = $('chat-history-container'); 
+    const oldScrollHeight = c.scrollHeight;
+    c.innerHTML = html;
+    
+    if (maintainScroll) {
+        setTimeout(() => { c.scrollTop = c.scrollHeight - oldScrollHeight; }, 10);
+    } else {
+        setTimeout(() => { c.scrollTop = c.scrollHeight; }, 10);
+    }
+}
+
+let chatReplyTimers = {}; // 新增：用于存储回复计时器
+
+// 新增功能：当用户正在输入时，延长AI的回复倒计时，防止用户打字慢被打断
+function delayChatTimer() {
+    const uid = STATE.currentChatUser;
+    if (!uid) return;
+    
+    // 只有在对方正在准备回消息（即倒计时已经启动）的情况下，才去顺延时间
+    if (chatReplyTimers[uid]) {
+        clearTimeout(chatReplyTimers[uid]);
+        chatReplyTimers[uid] = setTimeout(() => {
+            triggerAIReply(uid);
+        }, 10000); // 只要检测到你在打字，就重新再给你10秒钟时间
+    }
+}
+
+async function sendChatMsg() {
+    const input = $('chat-input'), txt = input.value.trim(), uid = STATE.currentChatUser;
+    if(!txt || !uid) return;
+    if(STATE.users[uid]) STATE.users[uid]._isReplying = false;
+    if(!STATE.chats[uid]) STATE.chats[uid] = [];
+    STATE.chats[uid].push({ sender: 'me', text: txt, ts: Date.now() });
+    input.value = ''; renderChatHistory(); saveState(); 
+    
+    // 延迟 10s 触发 AI 回复，防止用户连发时被打断或重复调 API
+    if(chatReplyTimers[uid]) clearTimeout(chatReplyTimers[uid]);
+    chatReplyTimers[uid] = setTimeout(() => {
+        triggerAIReply(uid);
+    }, 10000);
+}
+
+async function triggerAIReply(uid) {
+    if(STATE.users[uid]._isReplying) return;
+    STATE.users[uid]._isReplying = true; showGenBanner(`正在等待 ${STATE.users[uid].name} 回复...`);
+    
+    // 获取抖音 200 条，如果是分享视频，附带视频内容提示给AI
+    let chatContext = (STATE.chats[uid] || []).slice(-200).map(m => {
+        if (m.type === 'share') {
+            const sv = STATE.videos.find(x => x.id === m.vid);
+            let vidDesc = '[该视频已失效]';
+            if (sv) {
+                let isMyVideo = sv.authorId === 'me' ? '我自己(用户)发布的' : '别人发布的';
+                vidDesc = `[这是一个${isMyVideo}视频，标题与文案: "${sv.desc}", 标签: ${sv.tags || '无'}]`;
+            }
+            return `${m.sender==='me'?'我':STATE.users[uid].name}分享了视频 ${vidDesc}`;
+        } else {
+            return `${m.sender==='me'?'我':STATE.users[uid].name}: ${m.text}`;
+        }
+    }).join('\n');
+
+    // 获取 QQ 50 条
+    let qqHistoryText = '';
+    const u = STATE.users[uid];
+    if(u && u.isQQ) {
+        const qqChar = STATE.qqChars.find(c => c.id === u.qqId);
+        if(qqChar && qqChar.history) {
+            qqHistoryText = "【辅助参考】你们在 QQ 的最近 50 条历史记录：\n" + qqChar.history.slice(-50).map(m => {
+                let text = m.content;
+                if (m.msgType && m.msgType !== 'text') text = `[${m.msgType}卡片]`;
+                return `${m.role==='user'?'我':u.name}: ${text}`;
+            }).join('\n');
+        }
+    }
+
+    // 获取当前时间
+    const now = new Date();
+    const timeStr = now.toLocaleString("zh-CN", { hour12: false });
+    
+    let prompt = `你正在抖音APP里和用户私信聊天。\n当前真实时间：${timeStr}\n\n人设与关系信息：\n${getCharPrompt(uid, true)}\n\n${qqHistoryText}\n\n近期在抖音的私信记录：\n${chatContext}\n\n必须返回JSON数组：["短句1", "短句2"]。严禁一次性发一堆消息像个小作文，必须拆分多段发送，以口语化短讯息为主！`;
+    
+    // 智能提取：如果最近的一条消息是带有真实图片的分享，附带给AI看图
+    let lastShareImg = null;
+    const chatList = STATE.chats[uid] || [];
+    const lastMsg = chatList[chatList.length - 1];
+    if (lastMsg && lastMsg.type === 'share') {
+        const sv = STATE.videos.find(x => x.id === lastMsg.vid);
+        if (sv && sv.imageUrl) lastShareImg = sv.imageUrl;
+    }
+
+    let replyArr = null;
+    if (lastShareImg) {
+        // 如果有图片，启动 Vision 识图请求
+        prompt += `\n【注意】用户刚刚分享的视频包含一张真实图片（已附带在请求中），请务必仔细观察画面内容作为聊天的话题切入点！`;
+        try {
+            const dyReq = dyApiReq([
+                { role: "system", content: "你是一个专业的抖音私信聊天模拟引擎。请仔细观察图片画面内容，并结合角色人设生成极其符合语境的回复。" },
+                { role: "user", content: [
+                    { type: "text", text: prompt },
+                    { type: "image_url", image_url: { url: lastShareImg } }
+                ]}
+            ]);
+            const res = await fetch(dyReq.url, { method: 'POST', headers: dyReq.headers, body: JSON.stringify(dyReq.body) });
+            if (res.ok) {
+                const data = await res.json();
+                let text = dyApiText(data).replace(/```json/gi, '').replace(/```/g, '').trim();
+                let start = text.indexOf('['); let end = text.lastIndexOf(']');
+                if (start !== -1 && end !== -1) replyArr = JSON.parse(text.substring(start, end+1));
+            }
+        } catch(e) { console.error("识图回复失败", e); }
+    } else {
+        // 普通文本回复
+        replyArr = await callAI(prompt);
+    }
+    if(replyArr && Array.isArray(replyArr)) {
+        for(let reply of replyArr) {
+            STATE.chats[uid].push({ sender: uid, text: typeof reply!=='string'?JSON.stringify(reply):reply, ts: Date.now() });
+            
+            if (STATE.currentChatUser === uid) {
+                // 如果当前就在跟ta聊天，直接渲染
+                renderChatHistory(); 
+            } else {
+                // 如果不在聊天界面，则安全地增加未读数
+                if (STATE.users[uid]) {
+                    STATE.users[uid].unread = (STATE.users[uid].unread || 0) + 1;
+                }
+                // 安全调用更新角标函数（防止函数未加载完成报错）
+                if (typeof updateUnreadBadges === 'function') {
+                    updateUnreadBadges();
+                }
+            }
+            
+            saveState();
+            await new Promise(r => setTimeout(r, 1000));
+        }
+        hideGenBanner();
+    } else hideGenBanner("对方似乎断网了");
+    STATE.users[uid]._isReplying = false;
+}
+
+function openQQImport() {
+    if(!STATE.qqChars || STATE.qqChars.length === 0) return showToast("QQ 里没有找到角色数据");
+    $('qq-list-container').innerHTML = STATE.qqChars.map(c => `<div class="ul-item"><div class="ul-left"><div class="ul-avatar" style="background-image:url('${c.avatar||NPC_AVATAR}')"></div><div class="ul-name">${c.name}</div></div>${Object.values(STATE.users).find(u => u.isQQ && u.qqId === c.id) ? `<div class="ul-btn disabled">已导入</div>` : `<div class="ul-btn follow" onclick="importQQChar('${c.id}')">导入</div>`}</div>`).join('');
+    $('overlay').classList.add('show'); $('sheet-import-qq').classList.add('open');
+}
+
+async function importQQChar(qid) {
+    let q = STATE.qqChars.find(x => x.id === qid); if(!q) return;
+    let wbText = "";
+    if(q.worldBookIds && STATE.worldBooks) STATE.worldBooks.forEach(b => { if(q.worldBookIds.includes(b.id)) (b.entries||[]).forEach(e => { if(e.active) wbText += `${e.name}:${e.content}\n`; }); });
+    let nid = 'qq_' + qid;
+    STATE.users[nid] = { id: nid, name: q.name, avatar: q.avatar||NPC_AVATAR, bg: q.chatBg||NPC_AVATAR, desc: '来自QQ的好友', ip: '未知', likes: 0, follows: 0, fans: 0, isQQ: true, qqId: q.id, qqPersona: q.persona||'', wbText: wbText };
+    STATE.follows[nid] = true; saveState(); openQQImport(); showToast(`已邀请 ${q.name} 加入`);
+}
+
+function toggleProfileMenu(e) {
+    if(e) e.stopPropagation();
+    const m = $('profile-menu');
+    if(m) m.classList.toggle('show');
+}
+document.addEventListener('click', function(e) {
+    const m = $('profile-menu');
+    if(m && m.classList.contains('show') && !e.target.closest('.pm-wrap')) m.classList.remove('show');
+});
+
+function openInitSheet() {
+    const m = $('profile-menu');
+    if(m) m.classList.remove('show');
+    $('overlay').classList.add('show'); 
+    $('sheet-init').classList.add('open');
+}
+
+function performInit(type) {
+    if(type === 'all') {
+        localforage.removeItem('douyin_data_v3').then(()=>location.reload());
+    } else {
+        STATE.videos = [];
+        STATE.comments = {};
+        STATE.chats = {};
+        actualSaveState();
+        location.reload();
+    }
+}
+
+function openReportPanel() {
+    $('sheet-share').classList.remove('open');
+    $('sheet-report').classList.add('open');
+}
+function submitReport(reason) {
+    closeSheets();
+    let vid = currentShareVid;
+    let vIndex = STATE.videos.findIndex(x => x.id === vid);
+    if(vIndex > -1) {
+        STATE.videos.splice(vIndex, 1);
+        document.querySelectorAll(`[id$="_${vid}"]`).forEach(el => { if(el.classList.contains('video-item')) el.remove(); });
+    }
+    let helperId = 'douyin_helper';
+    if(!STATE.users[helperId]) {
+        STATE.users[helperId] = { id: helperId, name: '抖音小助手', avatar: 'https://files.catbox.moe/egfvnl.jpeg', isQQ: false };
+    }
+    if(!STATE.chats[helperId]) STATE.chats[helperId] = [];
+    STATE.chats[helperId].push({ sender: helperId, text: `感谢您的举报！经核实，您举报的视频确实存在【${reason}】违规情况，我们已对其进行下架处理，共同维护良好社区环境。`, ts: Date.now() });
+    saveState();
+    showToast("举报成功，视频已秒下架");
+}
+
+function updateUnreadBadges() {
+    let total = 0;
+    Object.keys(STATE.chats).forEach(uid => {
+        if(STATE.users[uid] && STATE.users[uid].unread) total += STATE.users[uid].unread;
+    });
+    let disp = total > 99 ? '99' : total;
+    const navB = $('nav-badge-msg');
+    const titleB = $('title-badge-msg');
+    if(total > 0) {
+        if(navB) { navB.style.display = 'flex'; navB.innerText = disp; }
+        if(titleB) { titleB.style.display = 'flex'; titleB.innerText = disp; }
+    } else {
+        if(navB) navB.style.display = 'none';
+        if(titleB) titleB.style.display = 'none';
+    }
+    if($('view-messages').classList.contains('active')) renderMessages();
+}
+
+/* ================= 全新：发布与草稿核心逻辑 ================= */
+let currentPubBase64 = null;
+
+function handlePublishFileSelect(input) {
+    const file = input.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas'); 
+            let w = img.width, h = img.height, max = 1080;
+            if(w > h && w > max) { h *= max/w; w = max; } else if(h > w && h > max) { w *= max/h; h = max; }
+            canvas.width = w; canvas.height = h; 
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            currentPubBase64 = canvas.toDataURL('image/jpeg', 0.8);
+            
+            $('pub-img-preview').style.backgroundImage = `url('${currentPubBase64}')`;
+            $('pub-title').value = '';
+            $('pub-desc').value = '';
+            $('view-publish').classList.add('active');
+        }; 
+        img.src = e.target.result;
+    }; 
+    reader.readAsDataURL(file); 
+    input.value = '';
+}
+
+function closePublishView() {
+    $('view-publish').classList.remove('active');
+    currentPubBase64 = null;
+}
+
+function appendPubText(id, text) {
+    const el = $(id);
+    el.value = el.value + ' ' + text;
+    el.focus();
+}
+
+function openPubAtSheet() {
+    const list = Object.keys(STATE.follows).filter(k => STATE.follows[k]).map(k => STATE.users[k]).filter(u=>u);
+    $('pub-at-list').innerHTML = list.map(u => `
+        <div class="ul-item" onclick="appendPubText('pub-desc', '@${u.name} '); $('sheet-pub-at').classList.remove('open'); $('overlay').classList.remove('show');">
+            <div class="ul-left">
+                <div class="ul-avatar" style="background-image:url('${u.avatar}')"></div>
+                <div class="ul-name">${u.name}</div>
+            </div>
+        </div>
+    `).join('') || '<div style="text-align:center;padding:20px;color:#999;">暂无互关好友</div>';
+    
+    $('overlay').classList.add('show');
+    $('sheet-pub-at').classList.add('open');
+}
+
+async function saveToDraft() {
+    const title = $('pub-title').value.trim();
+    const desc = $('pub-desc').value.trim();
+    if(!currentPubBase64) return;
+    
+    STATE.drafts.unshift({
+        id: 'd_' + Date.now(),
+        title: title,
+        desc: desc,
+        img: currentPubBase64,
+        time: Date.now()
+    });
+    await setDB('douyin_drafts', JSON.stringify(STATE.drafts));
+    showToast('已存入草稿箱');
+    closePublishView();
+    if($('view-profile').classList.contains('active')) {
+        $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    }
+}
+
+function openDraftsSheet() {
+    $('draft-grid-container').innerHTML = STATE.drafts.map(d => `
+        <div class="work-item" style="background-image:url('${d.img}'); background-size:cover; background-position:center;" onclick="loadDraft('${d.id}')">
+            <div class="work-desc-preview" style="font-weight:bold;">${d.title || '无标题草稿'}</div>
+            <div style="position:absolute; top:5px; right:5px; background:rgba(0,0,0,0.6); color:#fff; border-radius:50%; width:20px; height:20px; display:flex; justify-content:center; align-items:center; font-size:12px;" onclick="event.stopPropagation(); deleteDraft('${d.id}')">×</div>
+        </div>
+    `).join('');
+    $('overlay').classList.add('show');
+    $('sheet-drafts').classList.add('open');
+}
+
+async function deleteDraft(did) {
+    if(!confirm('确定删除该草稿吗？')) return;
+    STATE.drafts = STATE.drafts.filter(d => d.id !== did);
+    await setDB('douyin_drafts', JSON.stringify(STATE.drafts));
+    openDraftsSheet(); // refresh
+    if(STATE.drafts.length === 0) {
+        $('sheet-drafts').classList.remove('open'); $('overlay').classList.remove('show');
+        $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    }
+}
+
+function loadDraft(did) {
+    const d = STATE.drafts.find(x => x.id === did);
+    if(!d) return;
+    currentPubBase64 = d.img;
+    $('pub-img-preview').style.backgroundImage = `url('${currentPubBase64}')`;
+    $('pub-title').value = d.title || '';
+    $('pub-desc').value = d.desc || '';
+    $('sheet-drafts').classList.remove('open'); $('overlay').classList.remove('show');
+    $('view-publish').classList.add('active');
+    
+    // 从草稿删除
+    STATE.drafts = STATE.drafts.filter(x => x.id !== did);
+    setDB('douyin_drafts', JSON.stringify(STATE.drafts));
+}
+
+// 删除自己发出的视频
+function deleteMyVideo(vid) {
+    if(!confirm('确认删除这个作品吗？不可恢复哦。')) return;
+    closeSheets();
+    STATE.videos = STATE.videos.filter(v => v.id !== vid);
+    delete STATE.comments[vid];
+    saveState();
+    showToast('作品已删除');
+    if($('view-profile').classList.contains('active')) {
+        $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    }
+}
+
+// 核心：发布并生成API评论
+async function publishVideo() {
+    const title = $('pub-title').value.trim();
+    const desc = $('pub-desc').value.trim();
+    
+    if(!title && !desc && !currentPubBase64) return showToast('多少写点什么或配张图吧~');
+    
+    // 【核心修复】：必须先存下来！因为 closePublishView 会瞬间把 currentPubBase64 清除为 null
+    const savedImgB64 = currentPubBase64; 
+    
+    closePublishView();
+    showGenBanner("作品发布中，正在呼唤好友来围观...");
+    
+    let vid = 'v_me_' + Date.now();
+    let nv = {
+        id: vid,
+        authorId: 'me',
+        desc: `${title ? `【${title}】` : ''}${desc}`,
+        tags: '',
+        music: '原声 - 我',
+        bgClass: 'bg-style-1',
+        lines: [title || "分享瞬间", desc || "生活碎片"], 
+        likes: Math.floor(Math.random() * 5000) + 100,
+        plays: Math.floor(Math.random() * 50000) + 10000,
+        comments: 0,
+        isLiked: false,
+        feedContext: 'profile',
+        imageUrl: savedImgB64 // 【使用提前保存的图片】
+    };
+    
+    STATE.videos.unshift(nv);
+    STATE.comments[vid] = [];
+    
+    const atMatches = desc.match(/@(\S+)/g) || [];
+    const atNames = atMatches.map(n => n.replace('@', ''));
+    let friends = Object.keys(STATE.follows).filter(k => STATE.follows[k]).map(k => STATE.users[k]).filter(u=>u);
+    let fPrompt = friends.map(u => getCharPrompt(u.id, true)).join('\n---\n');
+    
+    // 构建提示词
+    let promptText = `用户(名字:${STATE.me.name})刚刚在抖音发布了一个作品。\n`;
+    promptText += `【标题】：${title}\n【描述与@】：${desc}\n`;
+    if (savedImgB64) promptText += `【注意】：用户发了一张真实图片（已随请求附带），请务必仔细观察画面（如果是美食就夸好吃，如果是风景就夸好看等），言之有物地评论！\n`;
+    
+    promptText += `
+你在扮演用户的关注列表里的朋友们，请生成 5 到 8 条评论。
+【核心规则】：
+1. 必须从中随机抽取几个好友进行评论，必须完全符合各自的人设。
+2. 注意！用户在描述里@了以下名字：[${atNames.join(', ')}]。被@的人必须出现在评论中，并做出强烈反应！
+3. 其余评论由路人吃瓜网友(随便编名字)补充。
+4. 返回纯JSON数组格式：
+[
+  {"name": "评论者名字", "text": "评论内容", "isFriend": true/false, "uid": "如果是好友请填TA的名字，路人填空"}
+]
+【好友人设库参考】：
+${fPrompt}`;
+
+    try {
+        // 【新增修复】：规范 Vision 格式，添加 System 人设增强模型对图片的理解力
+        let apiMessages = [];
+        let sysMsg = "你是一个专业的抖音评论模拟引擎。请仔细观察图片画面内容，并结合角色人设生成符合情境的评论，拒绝空洞的打招呼。";
+        if (savedImgB64) {
+            apiMessages = [
+                { role: "system", content: sysMsg },
+                {
+                    role: "user",
+                    content: [
+                        { type: "text", text: promptText },
+                        { type: "image_url", image_url: { url: savedImgB64 } }
+                    ]
+                }
+            ];
+        } else {
+            apiMessages = [
+                { role: "system", content: sysMsg },
+                { role: "user", content: promptText }
+            ];
+        }
+
+        const dyReq = dyApiReq(apiMessages);
+        const res = await fetch(dyReq.url, { method: 'POST', headers: dyReq.headers, body: JSON.stringify(dyReq.body) });
+
+        if(res.ok) {
+            const json = await res.json();
+            let text = dyApiText(json).replace(/```json/gi, '').replace(/```/g, '').trim();
+            let start = text.indexOf('['); let end = text.lastIndexOf(']');
+            let data = JSON.parse(text.substring(start, end+1));
+            
+            data.forEach((c, i) => {
+                let authorUid = 'u_cn_' + Date.now() + i;
+                if (c.isFriend && c.uid) {
+                    let matchFriend = friends.find(f => f.name === c.uid || f.name === c.name);
+                    if(matchFriend) authorUid = matchFriend.id;
+                }
+                if(!STATE.users[authorUid]) STATE.users[authorUid] = { id: authorUid, name: c.name, avatar: NPC_AVATAR, bg: NPC_AVATAR, isQQ: false };
+                
+                STATE.comments[vid].push({
+                    id: 'c_n_' + Date.now() + i,
+                    authorId: authorUid,
+                    text: c.text,
+                    time: '刚刚',
+                    likes: Math.floor(Math.random() * 500),
+                    isLiked: false
+                });
+            });
+            nv.comments = STATE.comments[vid].length;
+            saveState();
+            hideGenBanner("发布成功！");
+            if($('view-profile').classList.contains('active')) $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+            // 同步刷新主页如果是自己
+            const feedCard = document.getElementById(`vw_profile_${vid}`);
+            if(feedCard) feedCard.querySelector(`#commentcnt_${vid}`).innerText = fmtNum(nv.comments);
+        } else {
+            throw new Error("API Failed");
+        }
+    } catch(e) {
+        console.error(e);
+        hideGenBanner("发布成功 (网络拥挤，首波评论加载失败)");
+        saveState();
+    }
+}
+</script>
+</body>
+</html>

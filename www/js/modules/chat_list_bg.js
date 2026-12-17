@@ -276,8 +276,9 @@
         // iOS 直绑（非交互元素委托 click 不派发）
         entry.addEventListener('click', function () {
             var ta = document.getElementById('global-beautification-css');
-            if (ta) ta.value = db.globalCss || '';
             if (typeof populateGlobalCssPresetSelect === 'function') populateGlobalCssPresetSelect();
+            if (typeof refreshGlobalCssThemeButtons === 'function') refreshGlobalCssThemeButtons();
+            if (typeof closeGlobalCssThemePresetPicker === 'function') closeGlobalCssThemePresetPicker();
             var modal = document.getElementById('global-css-modal');
             if (modal) modal.classList.add('visible');
         });
@@ -290,7 +291,8 @@
                 var ta = document.getElementById('global-beautification-css');
                 if (ta) ta.value = '';
                 db.globalCss = '';
-                if (typeof applyGlobalCss === 'function') applyGlobalCss('');
+                if (typeof applyEffectiveGlobalCss === 'function') applyEffectiveGlobalCss();
+                else if (typeof applyGlobalCss === 'function') applyGlobalCss('');
                 if (typeof saveData === 'function') saveData();
                 if (typeof toast === 'function') toast('全局样式已重置');
                 else if (typeof showToast === 'function') showToast('全局样式已重置');

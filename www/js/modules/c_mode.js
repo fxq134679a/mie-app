@@ -17,12 +17,15 @@
     const isEnabled = () => {
         if (urlModeOverride) return true;
         if (typeof db === 'undefined' || !db) return false;
-        if (db.uiMode === 'c') return true;
-        // IndexedDB 偶发丢写入兜底：每次切换模式都同步写了 localStorage 记号，db 里丢了就用它恢复
+        // localStorage 镜像最优先：每次切换模式都同步写镜像，而 IDB 保存是异步的，
+        // 手机上保存失败/挂起时 db.uiMode 会停留在旧值（表现为"切换没反应"），以镜像为准
         try {
-            if (!db.uiMode && localStorage.getItem('mie_ui_mode') === 'c') { db.uiMode = 'c'; return true; }
+            const m = localStorage.getItem('mie_ui_mode');
+            if (m === 'c') { db.uiMode = 'c'; return true; }
+            if (m === 'mie' || m === 'a') return false;
+            if (m === null && db.uiMode === 'c') return true;
         } catch (e) { /* ignore */ }
-        return false;
+        return db.uiMode === 'c';
     };
 
     function mirrorMode(mode) {
@@ -35,7 +38,12 @@
         if (mode !== 'mie' && mode !== 'a' && mode !== 'c') return;
         db.uiMode = mode;
         mirrorMode(mode);
-        try { await saveData(); } catch (e) { console.error('[CMode] saveData failed:', e); }
+        // 保存最多等 1.5 秒（手机上 IDB 大写入可能挂起）：镜像已同步写好，
+        // 就算保存失败/超时也照样刷新，reload 后靠镜像恢复模式，不会白切
+        await Promise.race([
+            saveData().catch(function (e) { console.error('[CMode] saveData failed:', e); }),
+            new Promise(function (r) { setTimeout(r, 1500); })
+        ]);
         if (typeof showToast === 'function') {
             showToast(mode === 'mie' ? '已切换到原生模式，即将刷新' : ('已切换到 ' + mode.toUpperCase() + ' 模式，即将刷新'));
         }
@@ -254,6 +262,25 @@
         try { return Number(localStorage.getItem('mie_c_mo_seen') || 0) || 0; } catch (e) { return 0; }
     })();
 
+    // ==================== WeChat(C)模式自己的日间 / 夜间开关 ====================
+    // 只读写 db.cModeTheme，和主屏的 homeScreenMode、body.dark-mode 完全分开，互不影响。
+    // 日间＝现在这套白色样式；夜间暂时不加任何样式，只挂 data-c-theme="night"，留着后面写夜间 CSS。
+    const cTheme = () => (typeof db !== 'undefined' && db && db.cModeTheme === 'night') ? 'night' : 'day';
+    function applyCTheme() {
+        const app = document.getElementById('c-app');
+        if (app) app.dataset.cTheme = cTheme();
+    }
+    function setCTheme(v) {
+        if (typeof db === 'undefined' || !db) return;
+        db.cModeTheme = v === 'night' ? 'night' : 'day';
+        applyCTheme();
+        try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
+        try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['cModeTheme']); } catch (e) { /* ignore */ }
+        document.querySelectorAll('#c-themeseg [data-act="c-theme"]').forEach(b => {
+            b.classList.toggle('on', b.dataset.v === db.cModeTheme);
+        });
+    }
+
     // ==================== 图标（微信线稿风） ====================
     const IC = {
         // 微信底栏三件套：语音（喇叭+声波）/ 键盘 / 笑脸，都装在圆圈里
@@ -271,8 +298,8 @@
         close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
         dots3: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>',
         dots3h: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5.6" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.4" cy="12" r="1.9"/></svg>',
-        star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.8 14.4 8.9 20 9.6 16 13.4 17 19 12 16.3 7 19 8 13.4 4 9.6 9.6 8.9Z"/></svg>',
-        plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"><circle cx="12" cy="12" r="9.33"/><path d="M12 7.58v8.84M7.58 12h8.84"/></svg>',
+        star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+        plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7.5v9M7.5 12h9"></path></svg>',
         // 加号菜单两项（微信实心白图标：聊天气泡 / 人形+号）
         menuGroup: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 4.4c-4.53 0-8.2 3.02-8.2 6.75 0 2.06 1.13 3.9 2.9 5.14l-.72 3.06c-.09.36.3.64.6.44l3.4-1.72c.63.14 1.3.21 2.02.21 4.53 0 8.2-3.02 8.2-6.75S16.53 4.4 12 4.4Z"/></svg>',
         menuFriend: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="10" cy="7.9" r="3.5"/><path d="M3.4 18.9c.55-3.3 3.3-5.4 6.6-5.4 1.8 0 3.4.6 4.6 1.6v3.8H4.3c-.5 0-.95-.36-.9-.9Z"/><path d="M18.2 11.6c.28 0 .5.22.5.5v1.5h1.5c.28 0 .5.22.5.5v.8c0 .28-.22.5-.5.5h-1.5v1.5c0 .28-.22.5-.5.5h-.8c-.28 0-.5-.22-.5-.5v-1.5h-1.5c-.28 0-.5-.22-.5-.5v-.8c0-.28.22-.5.5-.5h1.5v-1.5c0-.28.22-.5.5-.5h.8Z"/></svg>',
@@ -295,6 +322,8 @@
         iCall: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12a8.4 8.4 0 1 0 8.4-8.4"/><path d="M12 7.2V12l3.2 1.9"/><path d="M3.6 4.4v3.8h3.8"/></svg>',
         iBub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 11.8a8.4 8.4 0 0 1-8.4 8.4 8.5 8.5 0 0 1-3.6-.8L4.2 21l1.7-4.2a8.4 8.4 0 0 1-1.3-4.5 8.4 8.4 0 1 1 15.8-.5Z"/></svg>',
         iSwap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 9.2h11.2M12.2 5.8l3.4 3.4-3.4 3.4"/><path d="M19.6 14.8H8.4M11.8 11.4 8.4 14.8l3.4 3.4"/></svg>',
+        iSet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
+        friendAdd: '<i class="c-friendadd-mask"></i>',
         // 朋友圈那颗是八色风车，颜色是从用户截图里逐瓣取的，所以不走 currentColor
         iMo: '<svg viewBox="0 0 24 24" stroke="none"><path fill="#E1514F" d="M12 12L5.31 4.57A10 10 0 0 1 11.65 2.01Z"/><path fill="#6C5AD8" d="M12 12L12.52 2.01A10 10 0 0 1 18.82 4.69Z"/><path fill="#3D7CC9" d="M12 12L19.43 5.31A10 10 0 0 1 21.99 11.65Z"/><path fill="#1AA0DC" d="M12 12L21.99 12.52A10 10 0 0 1 19.31 18.82Z"/><path fill="#1CB580" d="M12 12L18.69 19.43A10 10 0 0 1 12.35 21.99Z"/><path fill="#8FCC0B" d="M12 12L11.48 21.99A10 10 0 0 1 5.18 19.31Z"/><path fill="#F0C318" d="M12 12L4.57 18.69A10 10 0 0 1 2.01 12.35Z"/><path fill="#E9A83F" d="M12 12L2.01 11.48A10 10 0 0 1 4.69 5.18Z"/></svg>'
     };
@@ -364,10 +393,10 @@
                 </header>
                 <div id="c-home-body"></div>
                 <nav class="c-tabbar">
-                    <button class="c-tab on" data-tab="chats">${IC.tabChats}<span>微信</span><i class="c-bd" id="c-dot-chats"></i></button>
-                    <button class="c-tab" data-tab="contacts">${IC.tabContacts}<span>通讯录</span></button>
-                    <button class="c-tab" data-tab="discover">${IC.tabDiscover}<span>发现</span><i class="c-bd" id="c-dot-mo"></i></button>
-                    <button class="c-tab" data-tab="me">${IC.tabMe}<span>我</span></button>
+                    <button class="c-tab on" data-tab="chats"><span class="c-tab-bg"></span><span class="c-tab-label">微信</span><i class="c-bd" id="c-dot-chats"></i></button>
+                    <button class="c-tab" data-tab="contacts"><span class="c-tab-bg"></span><span class="c-tab-label">通讯录</span></button>
+                    <button class="c-tab" data-tab="discover"><span class="c-tab-bg"></span><span class="c-tab-label">发现</span><i class="c-bd" id="c-dot-mo"></i></button>
+                    <button class="c-tab" data-tab="me"><span class="c-tab-bg"></span><span class="c-tab-label">我</span></button>
                 </nav>
             </section>
             <section class="c-page" id="c-page">
@@ -387,6 +416,7 @@
             </div>
         `;
         document.body.appendChild(app);
+        applyCTheme();
 
         // --- 聊天页顶栏 ---
         document.getElementById('c-back').addEventListener('click', openCHome);
@@ -396,6 +426,7 @@
         // --- 主页：底栏 + 顶栏加号 + 列表点击（事件委托，重绘后仍有效） ---
         document.querySelectorAll('#c-hv .c-tab').forEach(btn => btn.addEventListener('click', () => setCTab(btn.dataset.tab)));
         document.getElementById('c-addbtn').addEventListener('click', (e) => {
+            if (cTab === 'contacts') { openCAddFriend(); return; }
             openCMenu(e.currentTarget, [
                 { t: '发起群聊', ic: IC.menuGroup, f: openCGroupCreate },
                 { t: '添加朋友', ic: IC.menuFriend, f: openCAddFriend }
@@ -403,6 +434,38 @@
         });
         const homeBody = app.querySelector('#c-home-body');
         homeBody.addEventListener('click', onHomeClick);
+
+        // --- 通讯录右侧字母索引：点按 / 按住拖动，列表跟到对应分组 ---
+        let cIdxDrag = false;
+        const cIdxMark = (it) => {
+            homeBody.querySelectorAll('.c-cidx-i.on').forEach(x => { if (x !== it) x.classList.remove('on'); });
+            if (it) it.classList.add('on');
+        };
+        const cIdxGo = (it) => {
+            if (!it) return;
+            cIdxMark(it);
+            jumpCIdx(it.dataset.k);
+        };
+        homeBody.addEventListener('pointerdown', (e) => {
+            const it = e.target.closest && e.target.closest('.c-cidx-i');
+            if (!it) return;
+            cIdxDrag = true;
+            try { homeBody.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+            e.preventDefault();
+            cIdxGo(it);
+        });
+        homeBody.addEventListener('pointermove', (e) => {
+            if (!cIdxDrag) return;
+            e.preventDefault();
+            const el = document.elementFromPoint(e.clientX, e.clientY);
+            const it = el && el.closest ? el.closest('.c-cidx-i') : null;
+            if (it) cIdxGo(it);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => homeBody.addEventListener(ev, () => {
+            if (!cIdxDrag) return;
+            cIdxDrag = false;
+            cIdxMark(null);
+        }));
         // 长按某一条聊天＝弹置顶/删除；手机端长按别选中文字、别弹系统菜单
         homeBody.addEventListener('pointerdown', lpDown);
         homeBody.addEventListener('pointermove', lpMove);
@@ -410,7 +473,12 @@
         homeBody.addEventListener('pointercancel', lpOff);
         homeBody.addEventListener('contextmenu', (e) => e.preventDefault());
         homeBody.addEventListener('input', (e) => {
-            if (e.target && e.target.id === 'c-q') { homeQuery = e.target.value; renderCHome(true); }
+            if (e.target && e.target.id === 'c-q') {
+                homeQuery = e.target.value;
+                const sb = e.target.closest('.c-search');
+                if (sb) sb.classList.toggle('has-val', !!homeQuery);
+                renderCHome(true);
+            }
         });
         // 朋友圈整页放在子页面里，行内的赞/评论/看大图也走同一套委托
         document.getElementById('c-page-body').addEventListener('click', onHomeClick);
@@ -1652,8 +1720,13 @@
     }
 
     function searchHtml() {
-        return '<div class="c-search"><span class="c-sic">' + IC.search + '</span>' +
-            '<input id="c-q" placeholder="搜索" autocomplete="off" value="' + esc(homeQuery) + '"></div>';
+        return '<div class="c-search-wrap"><div class="c-search' + (homeQuery ? ' has-val' : '') + '"><span class="c-sic">' + IC.search + '</span>' +
+            '<input id="c-q" placeholder="搜索" autocomplete="off" value="' + esc(homeQuery) + '"></div></div>';
+    }
+
+    // 仿 iOS 微信主题顶部的「iPad 微信已登录」装饰条（只在微信会话列表这一栏显示）
+    function decorHtml() {
+        return '<div class="c-decor-top" aria-hidden="true"><i class="c-decor-ipad"></i><span>iPad 微信已登录</span></div>';
     }
 
     function emptyHtml() {
@@ -1748,6 +1821,8 @@
     function cOpenChatSettings() {
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) { cToast('先回到一个聊天里'); return; }
+        // 单聊（角色）：WeChat 模式自己的「聊天详情」页（仿 iOS 微信）
+        if (currentChatType === 'private') { openCChatDetail(); return; }
         const isGroup = currentChatType === 'group';
         const scr = isGroup ? 'group-settings-screen' : 'chat-settings-screen';
         const open = () => {
@@ -1755,9 +1830,12 @@
             else if (typeof loadSettingsToSidebar === 'function') loadSettingsToSidebar();
             switchScreen(scr);
         };
+        // 借来的设置页关掉、或者从设置里继续进到别的 B 页面时，只要还没回到当前聊天，就继续算「借用中」
         const closed = () => {
             const el = document.getElementById(scr);
-            return !el || !el.classList.contains('active');
+            if (el && el.classList.contains('active')) return false;
+            const act = document.querySelector('.screen.active');
+            return !act || act.id === 'chat-room-screen' || act.id === 'home-screen';
         };
         cBorrow(open, closed, 'chats', scr, () => {
             // 设置页里把角色删掉了 → 那条聊天已经不存在，退回微信栏
@@ -1768,17 +1846,574 @@
         });
     }
 
+    // ==================== 聊天详情（WeChat 模式 · 单聊角色） ====================
+    function cdSwitchRow(key, label, on) {
+        return '<button type="button" class="c-cd-row c-cd-swrow" data-act="cd-toggle" data-k="' + key + '">' +
+            '<span class="c-cd-lb">' + esc(label) + '</span>' +
+            '<span class="c-cd-sw' + (on ? ' on' : '') + '"></span></button>';
+    }
+
+    function openCChatDetail() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) { closeCPage(); return; }
+        const nm = displayName(chat) || '未命名';
+        const html = '<div class="c-cd">' +
+            '<div class="c-cd-members">' +
+            '<button type="button" class="c-cd-mem" data-act="cd-profile"><span class="c-cd-av">' + av2(chat.avatar, nm) + '</span>' +
+            '<span class="c-cd-nm">' + esc(nm) + '</span></button>' +
+            '<button type="button" class="c-cd-mem c-cd-add" data-act="cd-add" title="添加成员"><span class="c-cd-plus"></span></button>' +
+            '</div>' +
+            '<div class="c-cd-grp"><button type="button" class="c-cd-row" data-act="cd-search">' +
+            '<span class="c-cd-lb">查找聊天内容</span><span class="c-cd-chev">' + IC.chev + '</span></button></div>' +
+            '<div class="c-cd-grp">' +
+            cdSwitchRow('muted', '消息免打扰', !!chat.muted) +
+            cdSwitchRow('pinned', '置顶聊天', !!chat.isPinned) +
+            cdSwitchRow('remind', '提醒', !!chat.cRemind) +
+            '</div>' +
+            '<div class="c-cd-grp"><button type="button" class="c-cd-row" data-act="cd-bg">' +
+            '<span class="c-cd-lb">设置当前聊天背景</span><span class="c-cd-chev">' + IC.chev + '</span></button></div>' +
+            '<div class="c-cd-grp"><button type="button" class="c-cd-row" data-act="cd-clear">' +
+            '<span class="c-cd-lb">清空聊天记录</span></button></div>' +
+            '<div class="c-cd-grp"><button type="button" class="c-cd-row" data-act="cd-complain">' +
+            '<span class="c-cd-lb">投诉</span><span class="c-cd-chev">' + IC.chev + '</span></button></div>' +
+            '</div>';
+        openCPage({ title: '聊天详情', back: true, chatDetail: true, html: html });
+    }
+
+    // ---------- 角色资料卡（聊天详情点角色头像进入，仿 iOS 微信朋友资料页） ----------
+    const C_REGIONS = [
+        '福建 三明', '福建 厦门', '福建 福州', '广东 广州', '广东 深圳', '浙江 杭州',
+        '江苏 南京', '上海 上海', '北京 北京', '四川 成都', '湖北 武汉', '湖南 长沙',
+        '山东 青岛', '陕西 西安', '重庆 重庆', '云南 昆明', '安徽 合肥', '河南 郑州'
+    ];
+
+    function cdpEnsureInfo(chat) {
+        let changed = false;
+        if (!chat.cWxid) {
+            const letters = 'abcdefghijklmnopqrstuvwxyz';
+            const pool = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            let s = '';
+            for (let i = 0; i < 14; i++) s += pool[Math.floor(Math.random() * pool.length)];
+            s = letters[Math.floor(Math.random() * 26)] + letters[Math.floor(Math.random() * 26)] + s.slice(2);
+            chat.cWxid = 'wxid_' + s;
+            changed = true;
+        }
+        if (!chat.cRegion) {
+            chat.cRegion = C_REGIONS[Math.floor(Math.random() * C_REGIONS.length)];
+            changed = true;
+        }
+        if (changed) saveData().catch(() => { });
+    }
+
+    function openCChatProfile() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) { closeCPage(); return; }
+        cdpEnsureInfo(chat);
+        const nm = displayName(chat) || '未命名';
+        const nick = chat.realName || chat.name || chat.remarkName || '未命名';
+        const wxid = chat.cWxid || '';
+        const region = chat.cRegion || '';
+        const tagNames = (db.communityGroups || [])
+            .filter(g => g && Array.isArray(g.charIds) && g.charIds.indexOf(chat.id) >= 0)
+            .map(g => String(g.name || '').trim())
+            .filter(Boolean);
+        const tagText = tagNames.join('、');
+        const dots = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+        const sexIco = '<svg class="c-cdp-sex" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7.4" r="4"/><path d="M4.4 21c.6-4.7 3.6-7.3 7.6-7.3s7 2.6 7.6 7.3z"/></svg>';
+        const chatIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 11.6c0 4-3.6 7.1-8 7.1-1 0-2-.2-2.9-.5L4.4 20l1.2-3.6C4.6 15 4 13.4 4 11.6 4 7.6 7.6 4.5 12 4.5s8 3.1 8 7.1z"/></svg>';
+        const callIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><rect x="2.6" y="6.4" width="12.6" height="11.2" rx="3"/><path d="M15.2 10.4 21.2 7.3v9.4l-6-3.1z"/></svg>';
+        const html = '<div class="c-cdp">' +
+            '<div class="c-cdp-top">' +
+            '<span class="c-cdp-av">' + av2(chat.avatar, nm) + '</span>' +
+            '<div class="c-cdp-info">' +
+            '<div class="c-cdp-nm"><span class="c-cdp-nmtx">' + esc(nm) + '</span>' + sexIco + '</div>' +
+            '<div class="c-cdp-lines">' +
+            '<div class="c-cdp-line">昵称：' + esc(nick) + '</div>' +
+            '<div class="c-cdp-line">微信号：' + esc(wxid) + '</div>' +
+            '<div class="c-cdp-line">地区：' + esc(region) + '</div>' +
+            '</div></div></div>' +
+            '<div class="c-cdp-sec">' +
+            '<div class="c-cdp-row c-cdp-friend"><span class="c-cdp-lb">朋友资料</span><span class="c-cdp-chev">' + IC.chev + '</span></div>' +
+            '<div class="c-cdp-row c-cdp-tagrow"><span class="c-cdp-taglb">标签</span><span class="c-cdp-tagv">' + esc(tagText) + '</span></div>' +
+            '</div>' +
+            '<div class="c-cdp-sec">' +
+            '<div class="c-cdp-row c-cdp-mom"><span class="c-cdp-lb">朋友圈</span><span class="c-cdp-momlist"></span><span class="c-cdp-chev">' + IC.chev + '</span></div>' +
+            '</div>' +
+            '<div class="c-cdp-actions">' +
+            '<button type="button" class="c-cdp-act" data-act="cdp-msg"><span class="c-cdp-actic">' + chatIco + '</span>发消息</button>' +
+            '<button type="button" class="c-cdp-act" data-act="cdp-call"><span class="c-cdp-actic">' + callIco + '</span>音视频通话</button>' +
+            '</div>' +
+            '</div>';
+        openCPage({
+            title: '', back: true, profile: true, okIcon: dots, okDark: true, html: html,
+            onBack: openCChatDetail,
+            onOk: openCRoleSettings
+        });
+    }
+
+    // 资料卡右上角「···」→ WeChat 模式自己的角色设置页（仿 iOS 微信「设置」页，复杂项折叠收纳）
+    function rsSwitchRow(label, key, on) {
+        return '<button type="button" class="c-rs-row" data-act="rs-toggle" data-k="' + key + '">' +
+            '<span class="c-rs-lb">' + esc(label) + '</span>' +
+            '<span class="c-cd-sw' + (on ? ' on' : '') + '"></span></button>';
+    }
+
+    function cRoleSettingsHtml(chat) {
+        const sw = (label, key) => rsSwitchRow(label, key, !!chat[key]);
+        const nav = (label, act) => '<button type="button" class="c-rs-row" data-act="' + act + '">' +
+            '<span class="c-rs-lb">' + esc(label) + '</span><span class="c-rs-chev">' + IC.chev + '</span></button>';
+        const foldRow = (k, label) => '<button type="button" class="c-rs-row c-rs-foldrow" data-act="rs-fold" data-k="' + k + '">' +
+            '<span class="c-rs-lb">' + esc(label) + '</span><span class="c-rs-chev">' + IC.chev + '</span></button>';
+
+        const profileFold = '<div class="c-rs-foldbody">' +
+            '<label class="c-rs-frow"><span class="c-rs-flb">角色真名</span>' +
+            '<input class="c-rs-finp" data-rs-input="realName" value="' + esc(chat.realName || '') + '"></label>' +
+            '<label class="c-rs-frow"><span class="c-rs-flb">我的名字</span>' +
+            '<input class="c-rs-finp" data-rs-input="myName" value="' + esc(chat.myName || '') + '"></label>' +
+            '<label class="c-rs-frow c-rs-fcol"><span class="c-rs-flb">角色人设</span>' +
+            '<textarea class="c-rs-fta" data-rs-input="persona" rows="4">' + esc(chat.persona || '') + '</textarea></label>' +
+            '<label class="c-rs-frow"><span class="c-rs-flb">最大记忆条数</span>' +
+            '<input class="c-rs-finp" type="number" min="1" max="9999" data-rs-input="maxMemory" value="' + esc(chat.maxMemory || 100) + '"></label>' +
+            '</div>';
+
+        const chatFold = '<div class="c-rs-foldbody">' +
+            sw('消息免打扰', 'muted') +
+            sw('置顶聊天', 'isPinned') +
+            sw('提醒', 'cRemind') +
+            sw('双语模式', 'bilingualModeEnabled') +
+            sw('韩语模式', 'koreanModeEnabled') +
+            '</div>';
+
+        const am = chat.avatarMode || 'full';
+        const asz = (chat.avatarSize !== undefined && chat.avatarSize !== null && chat.avatarSize !== '') ? chat.avatarSize : 36;
+        const displayFold = '<div class="c-rs-foldbody">' +
+            '<label class="c-rs-frow"><span class="c-rs-flb">头像显示模式</span>' +
+            '<select class="c-rs-fsel" data-rs-select="avatarMode">' +
+            ['full:全部显示', 'merge:气泡合并', 'kkt:KKT模式', 'hidden:隐藏头像'].map(o => {
+                const p = o.split(':');
+                return '<option value="' + p[0] + '"' + (am === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
+            }).join('') +
+            '</select></label>' +
+            '<label class="c-rs-frow"><span class="c-rs-flb">头像大小</span>' +
+            '<input class="c-rs-frange" type="range" min="24" max="60" step="1" data-rs-input="avatarSize" value="' + esc(asz) + '">' +
+            '<span class="c-rs-fval" id="c-rs-avsize-val">' + esc(asz) + 'px</span></label>' +
+            '</div>';
+
+        return '<div class="c-rs">' +
+            '<div class="c-rs-grp">' + nav('编辑备注', 'rs-remark') + nav('设置权限', 'rs-perm') + '</div>' +
+            '<div class="c-rs-grp">' + nav('把他推荐给朋友', 'rs-recommend') + '</div>' +
+            '<div class="c-rs-grp">' + sw('设为星标朋友', 'cStarred') + sw('加入黑名单', 'blockedByMe') + '</div>' +
+            '<div class="c-rs-grp c-rs-foldgrp" data-fold="profile">' + foldRow('profile', '角色资料') + profileFold + '</div>' +
+            '<div class="c-rs-grp c-rs-foldgrp" data-fold="chat">' + foldRow('chat', '聊天设置') + chatFold + '</div>' +
+            '<div class="c-rs-grp c-rs-foldgrp" data-fold="display">' + foldRow('display', '显示与美化') + displayFold + '</div>' +
+            '<div class="c-rs-grp">' + nav('投诉', 'rs-complain') + '</div>' +
+            '<div class="c-rs-grp"><button type="button" class="c-rs-row c-rs-danger" data-act="rs-delete">删除联系人</button></div>' +
+            '</div>';
+    }
+
+    function openCRoleSettings() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) { cToast('先回到一个聊天里'); return; }
+        openCPage({
+            title: '设置', back: true, chatDetail: true, roleSettings: true, onBack: openCChatProfile,
+            html: cRoleSettingsHtml(chat),
+            onOpen: (body) => {
+                body.querySelectorAll('[data-rs-input]').forEach(inp => {
+                    const key = inp.dataset.rsInput;
+                    const save = () => {
+                        const c = chatOf(currentChatId, currentChatType);
+                        if (!c) return;
+                        let v = inp.value;
+                        if (key === 'maxMemory' || key === 'avatarSize') {
+                            v = parseInt(v, 10);
+                            if (!isFinite(v)) return;
+                        }
+                        c[key] = v;
+                        if (key === 'avatarSize') {
+                            const lab = document.getElementById('c-rs-avsize-val');
+                            if (lab) lab.textContent = v + 'px';
+                        }
+                        saveData().catch(() => { });
+                        if (key === 'realName' || key === 'myName') { renderCHome(true); updateCHeader(); }
+                    };
+                    inp.addEventListener('change', save);
+                    if (inp.type === 'range') inp.addEventListener('input', save);
+                });
+                body.querySelectorAll('[data-rs-select]').forEach(sel => {
+                    sel.addEventListener('change', () => {
+                        const c = chatOf(currentChatId, currentChatType);
+                        if (!c) return;
+                        c[sel.dataset.rsSelect] = sel.value;
+                        saveData().catch(() => { });
+                    });
+                });
+            }
+        });
+    }
+
+    function rsToggleFold(el) {
+        const grp = el && el.closest('.c-rs-foldgrp');
+        if (!grp) return;
+        grp.classList.toggle('open');
+    }
+
+    function rsToggleSwitch(el) {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        const k = el.dataset.k;
+        if (!k) return;
+        chat[k] = !chat[k];
+        const sw = el.querySelector('.c-cd-sw');
+        if (sw) sw.classList.toggle('on', !!chat[k]);
+        if (k === 'isPinned') renderCHome(true);
+        saveData().catch(() => { });
+        if (k === 'blockedByMe') cToast(chat[k] ? '已加入黑名单' : '已移出黑名单');
+    }
+
+    function openCRemarkEditor() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        openCPage({
+            title: '编辑备注', back: true, chatDetail: true, onBack: openCRoleSettings, okText: '完成',
+            html: '<div class="c-rs-edit"><input id="c-rs-remark-in" type="text" placeholder="填写备注名" value="' + esc(chat.remarkName || '') + '" autocomplete="off"></div>',
+            onOpen: (body) => { const inp = body.querySelector('#c-rs-remark-in'); if (inp) setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) { } }, 80); },
+            onOk: (body) => {
+                const inp = body.querySelector('#c-rs-remark-in');
+                const v = inp ? inp.value.trim() : '';
+                if (!v) { cToast('备注不能为空'); return; }
+                const c = chatOf(currentChatId, currentChatType);
+                if (!c) return;
+                c.remarkName = v;
+                saveData().catch(() => { });
+                renderCHome(true); updateCHeader();
+                openCRoleSettings();
+            }
+        });
+    }
+
+    function openCRolePermPage() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        const row = (label, k) => '<button type="button" class="c-cd-row c-cd-swrow" data-act="rs-perm-toggle" data-k="' + k + '">' +
+            '<span class="c-cd-lb">' + esc(label) + '</span><span class="c-cd-sw' + (chat[k] ? ' on' : '') + '"></span></button>';
+        openCPage({
+            title: '设置权限', back: true, chatDetail: true, onBack: openCRoleSettings,
+            html: '<div class="c-rs"><div class="c-cd-grp">' +
+                row('不让他看我', 'cPermHideMe') + row('不看他', 'cPermHideThem') +
+                '</div><div class="c-rs-hint">仅作用于 WeChat 模式下的朋友圈与动态展示，不影响聊天。</div></div>'
+        });
+    }
+
+    function rsRecommendFriend(el) {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        const nm = displayName(chat) || 'TA';
+        const text = '推荐联系人：' + nm;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => cToast('推荐信息已复制，发给朋友吧')).catch(() => cToast(text));
+        } else cToast(text);
+    }
+
+    function rsOpenComplain() {
+        openCPage({
+            title: '投诉', back: true, chatDetail: true, onBack: openCRoleSettings,
+            html: '<div class="c-none">暂无投诉记录</div>'
+        });
+    }
+
+    async function rsDeleteContact() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        const nm = displayName(chat) || 'TA';
+        if (!confirm('确定要删除联系人「' + nm + '」吗？\n他的聊天记录、总结、记忆会一起消失，找不回来。')) return;
+        try { if (window.dexieDB && dexieDB.characters) await dexieDB.characters.delete(chat.id); } catch (e) { /* ignore */ }
+        db.characters = (db.characters || []).filter(c => c.id !== chat.id);
+        try { await saveData(); } catch (e) { /* ignore */ }
+        if (typeof renderChatList === 'function') renderChatList();
+        if (window.MieBadgeSync) window.MieBadgeSync.update();
+        closeCPage();
+        cToast('联系人已删除');
+        openCHome();
+        setCTab('chats');
+    }
+
+    function cdpBackToChat() {
+        closeCPage();
+        if (cPage === 'chat') {
+            applyCChatBg();
+            scheduleSync(true);
+        }
+    }
+
+    function cdpStartVoiceCall() {
+        closeCPage();
+        setTimeout(() => {
+            if (window.VideoCallModule && typeof window.VideoCallModule.startCall === 'function') {
+                try { window.VideoCallModule.startCall('voice'); }
+                catch (e) { console.error('[CMode] voice call failed:', e); cToast('语音通话启动失败'); }
+            } else {
+                cToast('通话模块还没加载好');
+            }
+        }, 40);
+    }
+
+    function cdToggle(key) {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        if (key === 'muted') chat.muted = !chat.muted;
+        else if (key === 'pinned') chat.isPinned = !chat.isPinned;
+        else if (key === 'remind') chat.cRemind = !chat.cRemind;
+        const on = key === 'muted' ? !!chat.muted : key === 'pinned' ? !!chat.isPinned : !!chat.cRemind;
+        const row = document.querySelector('#c-page-body .c-cd-swrow[data-k="' + key + '"] .c-cd-sw');
+        if (row) row.classList.toggle('on', on);
+        if (key === 'pinned') renderCHome(true);
+        saveData().catch(() => { });
+    }
+
+    // 聊天内容搜索页
+    function openCChatSearch() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        openCPage({
+            title: '查找聊天内容', back: true, onBack: openCChatDetail,
+            html: '<div class="c-cds">' +
+                '<div class="c-cds-bar"><div class="c-search c-cds-in"><span class="c-sic">' + IC.search + '</span>' +
+                '<input id="c-cds-q" placeholder="搜索聊天内容" autocomplete="off"></div></div>' +
+                '<div class="c-cds-res" id="c-cds-res"></div></div>',
+            onOpen: (body) => {
+                const inp = body.querySelector('#c-cds-q');
+                const res = body.querySelector('#c-cds-res');
+                const draw = () => {
+                    const q = (inp.value || '').trim().toLowerCase();
+                    if (!q) { res.innerHTML = '<div class="c-cds-hint">输入关键词查找聊天记录</div>'; return; }
+                    const hits = (chat.history || []).slice().reverse().filter(m => {
+                        const info = displayOf(m, chat);
+                        const tx = ((info && info.text) || '') + ' ' + (m && m.content || '');
+                        return String(tx).toLowerCase().indexOf(q) >= 0;
+                    });
+                    if (!hits.length) { res.innerHTML = '<div class="c-cds-hint">没有找到相关聊天记录</div>'; return; }
+                    res.innerHTML = hits.map(m => {
+                        const info = displayOf(m, chat) || {};
+                        let tx = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : '[消息]');
+                        const who = info.who === 'me' ? '我' : (info.who === 'sys' ? '' : (displayName(chat) || 'TA'));
+                        return '<button type="button" class="c-cdres" data-act="cd-jump" data-mid="' + esc(m.id) + '">' +
+                            '<span class="c-cdres-hd"><span>' + esc(who) + '</span><span>' + esc(fmtListTime(m.timestamp || 0)) + '</span></span>' +
+                            '<span class="c-cdres-tx">' + esc(String(tx).slice(0, 120)) + '</span></button>';
+                    }).join('');
+                };
+                inp.addEventListener('input', draw);
+                draw();
+                setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 80);
+            }
+        });
+    }
+
+    function cdJumpMsg(mid) {
+        closeCPage();
+        setTimeout(() => {
+            const row = document.querySelector('#c-list .c-row[data-mid="' + String(mid).replace(/"/g, '\\"') + '"]');
+            if (!row) { cToast('这条消息已经不在当前聊天里了'); return; }
+            try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { row.scrollIntoView(); }
+            row.classList.add('c-hit');
+            setTimeout(() => row.classList.remove('c-hit'), 1200);
+        }, 60);
+    }
+
+    function cdClearHistory() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        if (!(chat.history || []).length) { cToast('聊天记录已经是空的'); return; }
+        const nm = displayName(chat) || 'TA';
+        if (!confirm('清空与「' + nm + '」的聊天记录？\n角色本身、总结和记忆都会留着。')) return;
+        chat.history = [];
+        chat.unreadCount = 0;
+        if (window.MieBadgeSync) window.MieBadgeSync.update();
+        if (currentChatId === chat.id) readIds.clear();
+        saveData().then(() => { scheduleSync(true); cToast('聊天记录已清空'); }).catch(() => { scheduleSync(true); cToast('聊天记录已清空'); });
+        renderCHome(true);
+        closeCPage();
+    }
+
+    // ---------- WeChat 模式专属聊天背景（每个角色单独存，不影响其他模式） ----------
+    let cBgInput = null;
+    function applyCChatBg() {
+        const cv = document.getElementById('c-cv');
+        if (!cv) return;
+        const chat = (cPage === 'chat') ? chatOf(currentChatId, currentChatType) : null;
+        const bg = chat && chat.cChatBg;
+        if (bg) cv.style.backgroundImage = 'url("' + String(bg).replace(/"/g, '') + '")';
+        else cv.style.backgroundImage = '';
+        cv.classList.toggle('has-cbg', !!bg);
+    }
+
+    function openCChatBgPage() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        const bg = chat.cChatBg || '';
+        const nm = displayName(chat) || 'TA';
+        openCPage({
+            title: '设置当前聊天背景', back: true, chatDetail: true, onBack: openCChatDetail,
+            html: '<div class="c-cdbg">' +
+                '<div class="c-cdbg-prev' + (bg ? ' has' : '') + '"' + (bg ? ' style="background-image:url(&quot;' + esc(bg) + '&quot;)"' : '') + '>' +
+                (bg ? '' : '<span>当前使用默认背景</span>') + '</div>' +
+                '<div class="c-cdbg-btns">' +
+                '<button type="button" class="c-cdbg-btn" data-act="cd-bgpick">从相册选择图片</button>' +
+                '<button type="button" class="c-cdbg-btn c-cdbg-clear" data-act="cd-bgclear"' + (bg ? '' : ' disabled') + '>恢复默认背景</button>' +
+                '</div>' +
+                '<div class="c-cdbg-tip">只作用于 WeChat 模式下和「' + esc(nm) + '」的聊天，不会影响其他模式的聊天背景</div>' +
+                '</div>'
+        });
+    }
+
+    function pickCChatBg() {
+        if (cBgInput) { try { cBgInput.remove(); } catch (e) { /* ignore */ } cBgInput = null; }
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+        document.body.appendChild(inp);
+        cBgInput = inp;
+        inp.addEventListener('change', async () => {
+            const f = inp.files && inp.files[0];
+            if (!f) { try { inp.remove(); } catch (e) { /* ignore */ } cBgInput = null; return; }
+            const chat = chatOf(currentChatId, currentChatType);
+            if (!chat) { try { inp.remove(); } catch (e) { /* ignore */ } cBgInput = null; return; }
+            try {
+                const url = (typeof compressImage === 'function')
+                    ? await compressImage(f, { quality: 0.82, maxWidth: 1600, maxHeight: 1600 })
+                    : await new Promise((res, rej) => {
+                        const fr = new FileReader();
+                        fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(f);
+                    });
+                chat.cChatBg = url;
+                await saveData();
+                applyCChatBg();
+                openCChatBgPage();
+                cToast('聊天背景已设置');
+            } catch (e) {
+                console.error('[CMode] chat bg failed:', e);
+                cToast('背景图片没设置成功');
+            }
+            try { inp.remove(); } catch (e) { /* ignore */ }
+            cBgInput = null;
+        });
+        inp.click();
+    }
+
+    function clearCChatBg() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat || !chat.cChatBg) return;
+        delete chat.cChatBg;
+        saveData().catch(() => { });
+        applyCChatBg();
+        openCChatBgPage();
+        cToast('已恢复默认背景');
+    }
+
+    // ==================== 通讯录：仿参考图（功能入口 + 拼音首字母分组 + 右侧索引） ====================
+    const C_PY_BOUND = ['阿', '八', '嚓', '哒', '妸', '发', '旮', '哈', '讥', '咔', '垃', '妈', '拏', '噢', '妑', '七', '呥', '仨', '它', '屲', '夕', '丫', '匝'];
+    const C_PY_LETTERS = 'ABCDEFGHJKLMNOPQRSTWXYZ';
+    const C_PY_CACHE = {};
+    const C_INDEX_ALL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat('#');
+    const C_FEATS = [
+        { k: 'newfriends', t: '新的朋友', img: 'newfriends.png' },
+        { k: 'onlychat', t: '仅聊天的朋友', img: 'onlychat.png' },
+        { k: 'groups', t: '群聊', img: 'groups.png' },
+        { k: 'tags', t: '标签', img: 'tags.png' },
+        { k: 'official', t: '公众号', img: 'official.png' },
+        { k: 'service', t: '服务号', img: 'service.png' },
+        { k: 'wecom', t: '企业微信联系人', img: 'wecom.png' }
+    ];
+
+    function pinyinInitial(name) {
+        const s = String(name || '').trim();
+        const ch = s.charAt(0);
+        if (!ch) return '#';
+        if (/[A-Za-z]/.test(ch)) return ch.toUpperCase();
+        if (C_PY_CACHE[ch]) return C_PY_CACHE[ch];
+        let r = '#';
+        const cp = ch.codePointAt(0);
+        if (cp >= 0x3400 && cp <= 0x9fff) {
+            try {
+                let idx = -1;
+                for (let i = 0; i < C_PY_BOUND.length; i++) {
+                    if (ch.localeCompare(C_PY_BOUND[i], 'zh-CN') >= 0) idx = i; else break;
+                }
+                if (idx >= 0) r = C_PY_LETTERS.charAt(idx);
+            } catch (e) { /* ignore */ }
+        }
+        C_PY_CACHE[ch] = r;
+        return r;
+    }
+
+    function cFeatHtml() {
+        return '<div class="c-cfeat">' + C_FEATS.map(f =>
+            '<button class="c-cfeat-row" data-act="cfeat" data-k="' + f.k + '">' +
+            '<span class="c-cfeat-ic"><img src="assets/contacts-icons/' + f.img + '?v=20261218a" alt=""></span>' +
+            '<span class="c-cfeat-nm">' + esc(f.t) + '</span></button>'
+        ).join('') + '</div>';
+    }
+
+    function cContactRow(x) {
+        const nm = displayName(x.chat) || '未命名';
+        return '<button class="c-crow2 c-crow-ct" data-act="open" data-id="' + esc(x.id) + '" data-type="' + x.type + '">' +
+            av2(convAvatar(x), nm, 'xs') + '<span class="c-cnm">' + esc(nm) + '</span></button>';
+    }
+
+    function cIdxHtml() {
+        let h = '<div class="c-cidx" id="c-cidx">';
+        h += '<span class="c-cidx-i c-cidx-search" data-k="search">' + IC.search + '</span>';
+        C_INDEX_ALL.forEach(k => { h += '<span class="c-cidx-i" data-k="' + k + '">' + k + '</span>'; });
+        h += '</div>';
+        return h;
+    }
+
+    function jumpCIdx(k) {
+        const host = document.getElementById('c-hl');
+        if (!host) return;
+        if (k === 'search') { host.scrollTop = 0; return; }
+        const el = host.querySelector('.c-csec[data-k="' + k + '"]');
+        if (!el) return;
+        const cutEl = document.querySelector('#c-home-body > .c-search-wrap');
+        const cut = cutEl ? cutEl.getBoundingClientRect().bottom - host.getBoundingClientRect().top : 90;
+        const top = el.getBoundingClientRect().top - host.getBoundingClientRect().top + host.scrollTop;
+        host.scrollTop = Math.max(0, top - cut);
+    }
+
+    function cFeatGo(key) {
+        if (key === 'newfriends') { openCAddFriend(); return; }
+        if (key === 'groups') {
+            const gs = convList().filter(x => x.type === 'group');
+            openCPage({
+                title: '群聊', back: true,
+                html: gs.length ? '<div class="c-cgrp-list">' + gs.map(cContactRow).join('') + '</div>' : '<div class="c-none">还没有群聊</div>'
+            });
+            return;
+        }
+        const f = C_FEATS.find(x => x.k === key);
+        openCPage({ title: f ? f.t : '', back: true, html: '<div class="c-none">暂无内容</div>' });
+    }
+
     function contactsHtml() {
         const all = convList();
-        if (!all.length) return emptyHtml();
         const q = homeQuery.trim().toLowerCase();
         const keep = x => !q || matchQ(x, q);
         const chars = all.filter(x => x.type === 'private' && keep(x));
-        const grps = all.filter(x => x.type === 'group' && keep(x));
-        let html = '<div class="c-lbl">联系人 ' + chars.length + '</div>';
-        html += chars.length ? chars.map(contactRow).join('') : '<div class="c-none sm">还没有角色</div>';
-        html += '<div class="c-lbl">群聊 ' + grps.length + '</div>';
-        html += grps.length ? grps.map(contactRow).join('') : '<div class="c-none sm">还没有群聊</div>';
+        if (q) {
+            if (!chars.length) return '<div class="c-none">没有找到相关联系人</div>';
+            chars.sort((a, b) => (displayName(a.chat) || '').localeCompare(displayName(b.chat) || '', 'zh-CN'));
+            return '<div class="c-clist">' + chars.map(cContactRow).join('') + '</div>';
+        }
+        let html = cFeatHtml();
+        if (!chars.length) return html + '<div class="c-none sm">还没有角色</div>';
+        const groups = {};
+        chars.forEach(x => {
+            const k = pinyinInitial(displayName(x.chat) || '');
+            (groups[k] || (groups[k] = [])).push(x);
+        });
+        const order = C_PY_LETTERS.split('').concat('#');
+        html += '<div class="c-clist">' + order.filter(k => groups[k] && groups[k].length).map(k => {
+            groups[k].sort((a, b) => (displayName(a.chat) || '').localeCompare(displayName(b.chat) || '', 'zh-CN'));
+            return '<div class="c-csec" data-k="' + k + '">' + k + '</div>' + groups[k].map(cContactRow).join('');
+        }).join('') + '</div>';
         return html;
     }
 
@@ -1891,11 +2526,24 @@
         const r = borrowRestore;
         borrowRestore = null;
         if (r) {
-            try { r(); } catch (e) { console.error('[CMode] 借用返回失败:', e); }
+            try { r(); } catch (e) { console.error('[CMode] 借用返回失败:', e); openCHome(); }
             return;
         }
         openCHome();
         setCTab(borrowBack);
+    }
+
+    // C 模式自己的设置页：目前只有「日间 / 夜间」开关，只作用于微信界面
+    function cSettingsHtml() {
+        const cur = cTheme();
+        return '<div class="c-grp">' +
+            '<div class="c-cell c-themerow">' +
+            '<div class="c-cnm3"><div class="c-themet">主题模式</div>' +
+            '<div class="c-themenote">只作用于微信界面</div></div>' +
+            '<div class="c-themeseg" id="c-themeseg" role="group" aria-label="主题模式">' +
+            '<button type="button" data-act="c-theme" data-v="day" class="' + (cur === 'day' ? 'on' : '') + '">日间</button>' +
+            '<button type="button" data-act="c-theme" data-v="night" class="' + (cur === 'night' ? 'on' : '') + '">夜间</button>' +
+            '</div></div></div>';
     }
 
     function meHtml() {
@@ -1923,6 +2571,9 @@
         html += '<div class="c-grp">' +
             '<button class="c-cell" data-act="mode2"><span class="c-cico n">' + IC.iSwap + '</span>' +
             '<span class="c-cnm3">切换界面</span><span class="c-cval">wechat</span>' +
+            '<span class="c-chev">' + IC.chev + '</span></button>' +
+            '<button class="c-cell" data-act="csettings"><span class="c-cico n">' + IC.iSet + '</span>' +
+            '<span class="c-cnm3">设置</span>' +
             '<span class="c-chev">' + IC.chev + '</span></button></div>';
         html += '<div class="c-mver">微信风界面参考开源项目 purr（MIT License）</div>';
         return html;
@@ -2093,7 +2744,7 @@
         const me = myInfo();
         const list = (db.communityMoments || []).slice().sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         const style = db.wallpaper ? ' style="background-image:url(&quot;' + esc(db.wallpaper) + '&quot;)"' : '';
-        let html = '<div class="c-cover"' + style + '><span class="c-own">' + esc(me.name) + av2(me.avatar, me.name, 'xl') + '</span></div>';
+        let html = '<div class="c-cover"' + style + '><span class="c-cover-name">' + esc(me.name) + '</span><span class="c-cover-avatar">' + av2(me.avatar, me.name, 'xl') + '</span></div>';
         if (!list.length) {
             html += '<div class="c-none"><div class="c-none-t">朋友圈还空着</div></div>';
         } else {
@@ -2113,13 +2764,17 @@
         html += '<div class="c-moftr"><span class="c-motm">' + esc(moTime(m.timestamp)) + '</span>' +
             (m.visibility === 'private' ? '<span class="c-movis">' + (m.authorType === 'character' ? '仅你可见' : '仅自己可见') + '</span>' : '') +
             '<button class="c-moact" data-act="mk" data-id="' + esc(m.id) + '" title="更多">' + IC.dots3h + '</button></div>';
-        if (likes.length) {
-            html += '<div class="c-molk">' + IC.heart + '<span>' +
-                esc(likes.map(l => (typeof l === 'string' ? l : (l && l.name) || 'TA')).join('、')) + '</span></div>';
-        }
-        if (cmts.length) {
-            html += '<div class="c-mocm">' + cmts.map(c => '<div>' + esc(c.author || 'TA') +
-                (c.replyTo ? ' 回复 ' + esc(c.replyTo) : '') + '：' + esc(c.content) + '</div>').join('') + '</div>';
+        if (likes.length || cmts.length) {
+            html += '<div class="c-moeng">';
+            if (likes.length) {
+                html += '<div class="c-molk">' + IC.heart + '<span>' +
+                    esc(likes.map(l => (typeof l === 'string' ? l : (l && l.name) || 'TA')).join('、')) + '</span></div>';
+            }
+            if (cmts.length) {
+                html += '<div class="c-mocm">' + cmts.map(c => '<div><span class="c-mocna">' + esc(c.author || 'TA') +
+                    (c.replyTo ? ' 回复 ' + esc(c.replyTo) : '') + '</span>：<span class="c-moctx">' + esc(c.content) + '</span></div>').join('') + '</div>';
+            }
+            html += '</div>';
         }
         html += '</div></div>';
         return html;
@@ -2303,17 +2958,22 @@
         if (star) star.style.display = cTab === 'chats' ? '' : 'none';
         const add = document.getElementById('c-addbtn');
         if (!add) return;
-        const role = cTab === 'chats' ? 'add' : 'none';
+        const role = cTab === 'chats' ? 'add' : (cTab === 'contacts' ? 'friend' : 'none');
         add.style.display = role === 'none' ? 'none' : '';
         if (role === 'add') {
             add.innerHTML = IC.plus;
             add.title = '添加';
+        } else if (role === 'friend') {
+            add.innerHTML = IC.friendAdd;
+            add.title = '添加朋友';
         }
     }
 
     function renderCHome(force) {
         const body = document.getElementById('c-home-body');
         if (!body) return;
+        const hv = document.getElementById('c-hv');
+        if (hv) hv.dataset.tab = cTab;
         document.querySelectorAll('#c-hv .c-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === cTab));
         const title = document.getElementById('c-home-title');
         if (title) title.textContent = C_TAB_TITLE[cTab] || '微信';
@@ -2321,7 +2981,8 @@
         const searchable = (cTab === 'chats' || cTab === 'contacts');
         if (homeTabBuilt !== cTab) {
             homeTabBuilt = cTab;
-            body.innerHTML = (searchable ? searchHtml() : '') + '<div class="c-scroll tab-' + cTab + '" id="c-hl"></div>';
+            body.dataset.tab = cTab;
+            body.innerHTML = (searchable ? searchHtml() : '') + (cTab === 'chats' ? decorHtml() : '') + '<div class="c-scroll tab-' + cTab + '" id="c-hl"></div>' + (cTab === 'contacts' ? cIdxHtml() : '');
         }
         const host = document.getElementById('c-hl');
         if (!host) return;
@@ -2361,11 +3022,37 @@
         try {
             if (act === 'open') openCChat(el.dataset.id, el.dataset.type);
             else if (act === 'mode2') modeMenu(el);
+            else if (act === 'csettings') openCPage({ title: '设置', html: cSettingsHtml() });
+            else if (act === 'c-theme') setCTheme(el.dataset.v);
             else if (act === 'moments') openCMoments();
             else if (act === 'app') cOpenApp(el.dataset.id, el.dataset.target);
             else if (act === 'go') meGo(el.dataset.go);
             else if (act === 'mk') momentMenu(el, el.dataset.id);
             else if (act === 'zoom') openZoom(el.getAttribute('src'));
+            else if (act === 'cfeat') cFeatGo(el.dataset.k);
+            else if (act === 'cd-toggle') cdToggle(el.dataset.k);
+            else if (act === 'cd-search') openCChatSearch();
+            else if (act === 'cd-bg') openCChatBgPage();
+            else if (act === 'cd-clear') cdClearHistory();
+            else if (act === 'cd-complain') openCPage({ title: '投诉', back: true, chatDetail: true, onBack: openCChatDetail, html: '<div class="c-none">暂无投诉记录</div>' });
+            else if (act === 'cd-add') openCGroupCreate();
+            else if (act === 'cd-bgpick') pickCChatBg();
+            else if (act === 'cd-bgclear') clearCChatBg();
+            else if (act === 'cd-jump') cdJumpMsg(el.dataset.mid);
+            else if (act === 'cd-profile') openCChatProfile();
+            else if (act === 'cdp-msg') cdpBackToChat();
+            else if (act === 'cdp-call') cdpStartVoiceCall();
+            else if (act === 'rs-fold') rsToggleFold(el);
+            else if (act === 'rs-toggle') rsToggleSwitch(el);
+            else if (act === 'rs-remark') openCRemarkEditor();
+            else if (act === 'rs-perm') openCRolePermPage();
+            else if (act === 'rs-perm-toggle') {
+                const c = chatOf(currentChatId, currentChatType);
+                if (c && el.dataset.k) { c[el.dataset.k] = !c[el.dataset.k]; const sw = el.querySelector('.c-cd-sw'); if (sw) sw.classList.toggle('on', !!c[el.dataset.k]); saveData().catch(() => { }); }
+            }
+            else if (act === 'rs-recommend') rsRecommendFriend(el);
+            else if (act === 'rs-complain') rsOpenComplain();
+            else if (act === 'rs-delete') rsDeleteContact();
         } catch (err) { console.error('[CMode] home action failed:', err); }
     }
 
@@ -2394,6 +3081,10 @@
         body.innerHTML = o.html || '';
         const page = document.getElementById('c-page');
         page.classList.toggle('plain', !!o.plain);
+        page.classList.toggle('c-mopage', !!o.moPage);
+        page.classList.toggle('c-chatdetail', !!o.chatDetail);
+        page.classList.toggle('c-cdprofile', !!o.profile);
+        page.classList.toggle('c-rolesettings', !!o.roleSettings);
         page.classList.add('on');
         if (typeof o.onOpen === 'function') {
             try { o.onOpen(body); } catch (e) { console.error('[CMode] page open failed:', e); }
@@ -2420,6 +3111,7 @@
         closeCPage();
         updateCHeader();
         showCPage('chat');
+        applyCChatBg();
         scheduleSync(true);
     }
 
@@ -2762,9 +3454,10 @@
     // ==================== 覆盖层可见性：跟随 chat-room-screen ====================
     function appVisible() {
         if (borrowTimer) return false;          // 正看着 B 那边借来的页面
-        if (cPage === 'home') return true;      // 主页只在 C 里出现，与 B 的屏幕无关
-        const room = document.getElementById('chat-room-screen');
-        return !!(room && room.classList.contains('active'));
+        // C 模式里 C 自己就是整个界面外壳：只要启用着 C，就始终由 C 盖在 B 上面，
+        // 不再跟随 B 的 chat-room-screen 是否 active（B 被别的操作切到别的 screen 时，以前会露出 phone 页面）
+        if (!isEnabled()) return false;
+        return true;
     }
     function updateOverlay() {
         const app = document.getElementById('c-app');
@@ -2778,6 +3471,7 @@
         app.classList.toggle('on', on);
         document.body.classList.toggle('c-chat-on', on);
         if (on) {
+            applyCTheme();
             if (cPage === 'home') renderCHome();
             else scheduleSync();
             updateCHeader();
@@ -2839,6 +3533,8 @@
 
     window.CMode = {
         isEnabled, setMode, init, openCHome, showCPage, setCTab, cTrigger,
+        get cTheme() { return cTheme(); },
+        setCTheme,
         get currentChatId() { return currentChatId; },
         // null = C 界面没开，未读归 B 管；true/false = 用户此刻是否正盯着这个对话
         isViewingChat(id) {

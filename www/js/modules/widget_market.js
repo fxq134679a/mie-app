@@ -538,7 +538,12 @@ function renderWidgetGallery(container, templates, isTemplateLibrary = false) {
         { id: '1x1', name: '1x1' },
         { id: '2x2', name: '2x2' },
         { id: '4x2', name: '4x2' },
-        { id: '4x4', name: '4x4' }
+        { id: '4x4', name: '4x4' },
+        { id: '4x1', name: '4x1' },
+        { id: '2x1', name: '2x1' },
+        { id: '1x2', name: '1x2' },
+        { id: '2x4', name: '2x4' },
+        { id: '4x6', name: '4x6' }
     ];
     
     sizes.forEach(size => {
@@ -572,7 +577,7 @@ function renderWidgetGallery(container, templates, isTemplateLibrary = false) {
 
     // 4. 按尺寸分组渲染 (仅在 "全部" 模式下显示分组标题)
     if (currentWidgetSizeFilter === 'all') {
-        const sizeGroups = ['1x1', '2x2', '4x2', '4x4'];
+        const sizeGroups = ['1x1', '2x2', '4x2', '4x4', '4x1', '2x1', '1x2', '2x4', '4x6'];
         sizeGroups.forEach((size, index) => {
             const groupTemplates = filteredTemplates.filter(t => t.size === size);
             if (groupTemplates.length > 0) {
@@ -644,6 +649,21 @@ function renderWidgetList(container, templates, isModal = false, isTemplateLibra
             baseWidth = 340; baseHeight = 160;
         } else if (template.size === '4x4') {
             baseWidth = 340; baseHeight = 340;
+        } else if (template.size === '4x1') {
+            aspectRatio = '4 / 1';
+            baseWidth = 340; baseHeight = 85;
+        } else if (template.size === '2x1') {
+            aspectRatio = '2 / 1';
+            baseWidth = 160; baseHeight = 80;
+        } else if (template.size === '1x2') {
+            aspectRatio = '1 / 2';
+            baseWidth = 80; baseHeight = 160;
+        } else if (template.size === '2x4') {
+            aspectRatio = '1 / 2';
+            baseWidth = 160; baseHeight = 320;
+        } else if (template.size === '4x6') {
+            aspectRatio = '2 / 3';
+            baseWidth = 340; baseHeight = 510;
         }
         
         previewCanvas.style.aspectRatio = aspectRatio;

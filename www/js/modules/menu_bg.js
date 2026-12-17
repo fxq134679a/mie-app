@@ -151,6 +151,15 @@
 
         applyTheme();
         screen.style.backgroundImage = '';
+        if (hasUserGlobalCss()) {
+            // 用户全局 CSS 接管 Menu 页：不放背景图/视频，也不加 more-has-bg/more-has-video
+            pauseBgVideo();
+            screen.classList.remove('more-has-bg', 'more-has-video');
+            if (layer) layer.style.display = 'none';
+            if (vid) vid.style.display = 'none';
+            if (img) { img.style.display = 'none'; img.removeAttribute('src'); }
+            return;
+        }
 
         var kind = readKind();
         if (kind === 'video' && window.FrameMediaStore) {
@@ -784,6 +793,11 @@
         return _homeNight || readTheme() === 'night';
     }
 
+    // 全局 CSS 美化生效时（body.has-global-css），Menu 页自带背景图/视频/夜间外观让位给用户 CSS
+    function hasUserGlobalCss() {
+        return !!(document.body && document.body.classList.contains('has-global-css'));
+    }
+
     function isMenuActive() {
         var s = document.getElementById('more-screen');
         return !!(s && s.classList.contains('active'));
@@ -799,7 +813,7 @@
     function applyTheme() {
         var night = effNight();
         var screen = document.getElementById('more-screen');
-        if (screen) screen.classList.toggle('more-night', night);
+        if (screen) screen.classList.toggle('more-night', night && !hasUserGlobalCss());
         var seg = document.getElementById('mmb-theme-seg');
         if (seg) {
             var btns = seg.querySelectorAll('button');

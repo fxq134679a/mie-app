@@ -4821,9 +4821,10 @@ function setupHomeScreen() {
                     widgetScripts.push({ id: instance.id, code: jsCode });
                 }
                 
-                // 转换尺寸类名 (4x2 对应 grid-item-2x4)
+                // 转换尺寸类名（template.size 是「宽x高」，grid-item 类名是「行x列」）
                 let sizeClass = `grid-item-${template.size}`;
-                if (template.size === '4x2') sizeClass = 'grid-item-2x4';
+                const __sizeClassMap = { '4x2': 'grid-item-2x4', '4x1': 'grid-item-1x4', '2x1': 'grid-item-1x2', '1x2': 'grid-item-2x1', '2x4': 'grid-item-4x2', '4x6': 'grid-item-6x4' };
+                if (__sizeClassMap[template.size]) sizeClass = __sizeClassMap[template.size];
                 
                 allItems[instance.id] = `
                     <div class="${sizeClass}" data-id="${instance.id}">
@@ -5898,6 +5899,8 @@ async function applyHomeScreenMode(mode) {
     db.homeScreenMode = mode;
     // 自定义气泡等美化 CSS 的日夜规则（body.dark-mode）跟随主屏日/夜切换（聊天页若固定了日/夜则按固定值）
     applyEffectiveDarkMode();
+    // 全局 CSS 美化：按日/夜自动套用对应的预设（未选择则回退到全局 CSS 输入框内容）
+    try { applyEffectiveGlobalCss(); } catch (e) { /* ignore */ }
     if (mode === 'day') {
         homeScreen.classList.add('day-mode');
         if (xScreen) xScreen.classList.add('day-mode');
@@ -6161,7 +6164,47 @@ function applyGlobalFont(fontValue, isCustom = false) {
 
 // 全局 CSS 美化：用户代码必须盖过主题/页面自带样式（含 !important 与内联样式）
 // ① 所有声明自动升级 !important（@keyframes 内除外，加了会失效）
-// ② style 元素永远保持在整个文档所有 style/link 之后（后到者胜），MutationObserver 守护位置
+// ② 用户 CSS 整体包进独立 cascade layer（见 wrapGlobalCssInUserLayer），
+//    layer 内的 !important 优先级高于一切未分层的 !important，
+//    夜间主题 body.clb-night-body #global-bottom-nav / #global-bottom-nav.mv-night 这类
+//    高特异性自带样式也压不过用户写的底栏/胶囊/图标代码
+// ③ 选择器别名映射：底栏（.tabbar / #tab-bar / .tab-item 等）→ #global-bottom-nav / .nav-item；
+//    页面根节点（.contacts-screen / .friends-screen / .more-screen / .menu-screen 等）→ #contacts-screen / #more-screen
+// ④ style 元素永远保持在整个文档所有 style/link 之后（后到者胜），MutationObserver 守护位置
+
+// 页面根节点别名：主题 CSS 常按页面名写成 .more-screen / .menu-screen / .friends-screen 之类，
+// 实际 DOM 是 id="more-screen" / id="contacts-screen"，这里在选择器层面映射过去，
+// 让排版、布局、字号、颜色等整页样式都能对得上节点。
+const GLOBAL_PAGE_ALIASES = [
+    [/(?<![\w-])[.#](?:contacts-screen|friends-screen|contacts-page|friends-page-root)(?![\w-])/gi, '#contacts-screen'],
+    [/(?<![\w-])[.#](?:more-screen|menu-screen|more-menu-screen|more-page)(?![\w-])/gi, '#more-screen'],
+    [/(?<![\w-])[.#](?:chats-screen|chats-page|chat-list-page)(?![\w-])/gi, '#chat-list-screen']
+];
+// 微信 App 底部导航的真实结构：#global-bottom-nav.bottom-nav > .nav-item（svg / img.nav-icon-img / .nav-badge）
+// 用户从别处抄来的主题常写成 .tabbar / #tab-bar / .tab-item 之类，这里只在「选择器」层面做映射
+const GLOBAL_NAV_ROOT_ALIASES = [
+    /(?<![\w-])#(?:bottom-?nav|bottom-?nav-?bar|bottom-?bar|bottom-?tabs?|bottom-?tab(?:-?bar)?|tab-?bar|tabbar|wechat-?tab-?bar|wx-?tab-?bar)(?![\w-])/gi,
+    /(?<![\w-])\.(?:bottom-?nav-?bar|bottom-?bar|bottom-?tabs?|bottom-?tab(?:-?bar)?|tab-?bar|tabbar|nav-?bar|bottom-?navigation|wechat-?tab-?bar|wechat-?tabbar|wx-?tab-?bar|wx-?tabbar)(?![\w-])/gi
+];
+function rewriteBottomNavAliases(prelude) {
+    if (!prelude) return prelude;
+    let sel = prelude;
+    // 页面根节点别名（对所有选择器都做）
+    GLOBAL_PAGE_ALIASES.forEach(pair => { pair[0].lastIndex = 0; sel = sel.replace(pair[0], pair[1]); });
+    // 底栏别名
+    const hasAlias = GLOBAL_NAV_ROOT_ALIASES.some(re => { re.lastIndex = 0; return re.test(sel); });
+    if (!hasAlias && !/(?:\.bottom-nav|#global-bottom-nav)(?![\w-])/.test(sel)) return sel;
+    if (hasAlias) {
+        GLOBAL_NAV_ROOT_ALIASES.forEach(re => { re.lastIndex = 0; sel = sel.replace(re, '#global-bottom-nav'); });
+    }
+    sel = sel
+        .replace(/(?<![\w-])\.(?:tab-?icon-?img|tab-?bar-?icon-?img)(?![\w-])/gi, '.nav-icon-img')
+        .replace(/(?<![\w-])\.(?:nav-?btn|tab-?bar-?item|tab-?bar-?btn|tab-?item|tab-?btn|bottom-?nav-?item)(?![\w-])/gi, '.nav-item')
+        .replace(/(?<![\w-])\.(?:tab-?icon|tab-?bar-?icon)(?![\w-])/gi, '.nav-item')
+        .replace(/(?<![\w-])\.(?:tab-?badge|tab-?bar-?badge)(?![\w-])/gi, '.nav-badge');
+    return sel;
+}
+
 function elevateGlobalCssDeclarations(css) {
     if (!css || !css.trim()) return '';
     let out = '';
@@ -6192,7 +6235,9 @@ function elevateGlobalCssDeclarations(css) {
             continue;
         }
         if (ch === '{') {
-            kfStack.push(/@keyframes/i.test(buf) || (kfStack.length && kfStack[kfStack.length - 1]));
+            const inKf = /@keyframes/i.test(buf) || (kfStack.length && kfStack[kfStack.length - 1]);
+            kfStack.push(inKf);
+            if (!inKf && !/^\s*@/.test(buf)) buf = rewriteBottomNavAliases(buf);
             depth++;
             out += buf + ch;
             buf = '';
@@ -6222,6 +6267,65 @@ function elevateGlobalCssDeclarations(css) {
 }
 
 let _globalCssPosObserver = null;
+// 把用户 CSS 包进独立 cascade layer：层内 !important 的优先级高于所有「未分层 !important」
+// （与选择器特异性、写入顺序无关），这样夜间底栏等自带 !important 规则不再盖掉用户样式。
+// 开头的 @charset / @import / @namespace 必须留在最外层，否则会失效。
+function wrapGlobalCssInUserLayer(css) {
+    const src = css || '';
+    if (!src.trim()) return '';
+    let head = '';
+    let rest = src;
+    const leadRe = /^\s*@(?:charset|import|namespace)\b[^;{}]*;/i;
+    let m;
+    while ((m = leadRe.exec(rest))) {
+        head += m[0].trim() + '\n';
+        rest = rest.slice(m[0].length);
+    }
+    if (!rest.trim()) return head;
+    return head + '@layer mie-globalcss-user {\n' + rest + '\n}\n';
+}
+
+// 自定义 CSS 生效时，FRIENDS（#contacts-screen）和 MENU（#more-screen）不再画自带的页面背景
+// （白底、联系人/菜单页上传的背景图、Menu 背景视频、夜间渐变、顶部白雾/磨砂条），
+// 统一交给用户 CSS 决定；用户 CSS 在 @layer 里，写了 background 照样能盖过这里的 transparent。
+// 用双 #id 提特异性，确保压过 contacts.css / more_menu.css / more-menu-v3.css 里带 .contacts-night-mode / .more-night 的 !important 规则。
+const GLOBAL_CSS_OWNED_PAGES_RESET = `
+/* [全局 CSS 生效] FRIENDS / MENU 自带页面背景让位给自定义 CSS */
+#contacts-screen#contacts-screen,
+#contacts-screen#contacts-screen .content,
+#contacts-screen#contacts-screen .friends-section {
+    background: transparent !important;
+    background-image: none !important;
+}
+#more-screen#more-screen,
+#more-screen#more-screen .app-header,
+#more-screen#more-screen .content.mv-content {
+    background: transparent !important;
+    background-image: none !important;
+}
+#more-screen#more-screen .app-header.mv-head {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-bottom-color: transparent !important;
+}
+#more-screen#more-screen #more-bg-layer,
+#more-screen#more-screen .mv-bg-layer {
+    display: none !important;
+}
+#more-screen#more-screen.more-has-bg::before,
+#more-screen#more-screen.more-has-video::before {
+    display: none !important;
+}
+`;
+
+// FRIENDS / MENU 的页面背景由脚本状态决定（.contacts-has-bg / .more-has-bg / 夜间模式），
+// 开关全局 CSS 后让它们按 body.has-global-css 重新计算一次
+function refreshGlobalCssOwnedPages() {
+    try { if (window.MieContactsBg && typeof MieContactsBg.apply === 'function') MieContactsBg.apply(); } catch (e) { /* ignore */ }
+    try { if (window.MieMenuBg && typeof MieMenuBg.apply === 'function') MieMenuBg.apply(); } catch (e) { /* ignore */ }
+}
+
 function ensureGlobalCssStyleLast(styleElement) {
     if (!styleElement || !styleElement.parentNode) return;
     const all = Array.prototype.slice.call(document.querySelectorAll('style, link[rel="stylesheet"]'));
@@ -6234,6 +6338,8 @@ function ensureGlobalCssStyleLast(styleElement) {
 
 function applyGlobalCss(css) {
     const styleId = 'global-css-style';
+    const rawCss = css || '';
+    const active = !!rawCss.trim();
     let styleElement = document.getElementById(styleId);
 
     if (!styleElement) {
@@ -6248,8 +6354,33 @@ function applyGlobalCss(css) {
         }
     }
 
-    styleElement.innerHTML = elevateGlobalCssDeclarations(css || '');
+    // 标记 body：FRIENDS / MENU 的背景脚本据此让位给自定义 CSS
+    if (document.body) document.body.classList.toggle('has-global-css', active);
+
+    styleElement.innerHTML = active
+        ? GLOBAL_CSS_OWNED_PAGES_RESET + '\n' + wrapGlobalCssInUserLayer(elevateGlobalCssDeclarations(rawCss))
+        : '';
     ensureGlobalCssStyleLast(styleElement);
+    refreshGlobalCssOwnedPages();
+}
+
+// 全局 CSS 美化：按当前日/夜模式选择生效的样式。
+// 优先用对应模式（日间/夜间）选中的预设；没有选中或预设已不存在时，回退到输入框里的全局 CSS。
+function resolveEffectiveGlobalCss() {
+    if (typeof db === 'undefined' || !db) return '';
+    var mode = db.homeScreenMode === 'day' ? 'day' : 'night';
+    var key = mode === 'night' ? 'globalCssNightPreset' : 'globalCssDayPreset';
+    var name = db[key] ? String(db[key]) : '';
+    if (name) {
+        var presets = Array.isArray(db.globalCssPresets) ? db.globalCssPresets : [];
+        var preset = presets.find(function (p) { return p && p.name === name; });
+        if (preset && typeof preset.css === 'string') return preset.css;
+    }
+    return typeof db.globalCss === 'string' ? db.globalCss : '';
+}
+
+function applyEffectiveGlobalCss() {
+    applyGlobalCss(resolveEffectiveGlobalCss());
 }
 
 function applyFontSize(scale) {
