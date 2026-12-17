@@ -878,8 +878,15 @@
     font-variant-numeric: tabular-nums;
 }
 .mmb-range {
+    display: block;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     margin: 0;
+    padding: 0;
+    position: relative;
+    left: 0;
 }
 
 /* ===== Menu 背景预设：上传 / 命名 / 选择 / 管理 ===== */

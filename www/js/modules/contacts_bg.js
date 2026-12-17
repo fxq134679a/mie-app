@@ -34,7 +34,8 @@
     function apply() {
         var screen = document.getElementById('contacts-screen');
         if (!screen) return;
-        var gcss = !!(document.body && document.body.classList.contains('has-global-css'));
+        // 页面预设开启时（body.has-page-preset）自带背景交由页面预设接管，不再给全局 CSS 让位
+        var gcss = !!(document.body && document.body.classList.contains('has-global-css') && !document.body.classList.contains('has-page-preset'));
         var night = isHomeNight();
         screen.classList.toggle('contacts-night-mode', night && !gcss);
         // 好友搜索面板现在挂在 .phone-screen 下（FRIENDS / CHATS 共用），夜间样式改由 body 上的同名 class 继承

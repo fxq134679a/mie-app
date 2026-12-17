@@ -10,7 +10,7 @@
     var R = window.LGRuntime;
     if (!R || !R.getGlassRuntime) return;
 
-    var SKIP = '.mpp-seek, .sp-progress, .af-range, #temperature-slider';
+    var SKIP = '.mpp-seek, .sp-progress, .af-range, #temperature-slider, .mmb-range';
     var TRACK = 32, LENS = { w: 245, h: 120 }, REST = { w: 132, h: 68 };
     var PRESS_LEAD = 22, MARGIN = { x: 80, top: 80, bottom: 220 };
     var trackHeights = { sm: 8, md: 12, lg: 18, xl: 26 };
@@ -31,7 +31,9 @@
             '[data-lgr-host]{position:relative;display:inline-flex;align-items:center;-webkit-tap-highlight-color:transparent;touch-action:pan-y;}' +
             '[data-lgr-host]>canvas{position:absolute;left:0;top:0;pointer-events:none;}' +
             '[data-lgr-host]>input[type=range]{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}' +
-            '[data-lgr-host][data-lgr-fallback]>input[type=range]{opacity:1;}';
+            '[data-lgr-host][data-lgr-fallback]{display:block;}' +
+            '[data-lgr-host][data-lgr-fallback]>canvas{display:none;}' +
+            '[data-lgr-host][data-lgr-fallback]>input[type=range]{position:relative;left:auto;top:auto;width:100%;height:24px;opacity:1;}';
         document.head.appendChild(css);
     }
 

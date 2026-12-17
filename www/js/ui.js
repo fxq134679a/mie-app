@@ -3936,6 +3936,15 @@ window.goBackScreen = goBackScreen;
 })();
 
 function renderMoreScreen() {
+    /* QQ 空间玻璃主题：更多页背景跟随动态页的 db.wallpaper */
+    try {
+        const moreScreenEl = document.getElementById('more-screen');
+        if (moreScreenEl) {
+            const qqWallpaper = db.wallpaper || 'https://i.postimg.cc/W4Z9R9x4/ins-1.jpg';
+            moreScreenEl.style.setProperty('--qq-menu-bg', 'url("' + String(qqWallpaper).replace(/"/g, '%22') + '")', 'important');
+        }
+    } catch (e) {}
+
     let myName = 'User Name';
     let myAvatar = 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg';
 
@@ -5925,6 +5934,10 @@ async function applyHomeScreenMode(mode) {
         if (window.MieContactsBg && MieContactsBg.refreshForHomeMode) MieContactsBg.refreshForHomeMode();
     } catch (e) { /* ignore */ }
     await saveData();
+    // 页面预设：开启时按主屏日/夜整套套用对应预设
+    try {
+        if (window.PagePresets && PagePresets.onHomeModeChange) await PagePresets.onHomeModeChange(mode);
+    } catch (e) { /* ignore */ }
 }
 
 // ===== 日夜模式悬浮开关（无背景，浮在底栏图标上方） =====
@@ -6270,9 +6283,11 @@ let _globalCssPosObserver = null;
 // 把用户 CSS 包进独立 cascade layer：层内 !important 的优先级高于所有「未分层 !important」
 // （与选择器特异性、写入顺序无关），这样夜间底栏等自带 !important 规则不再盖掉用户样式。
 // 开头的 @charset / @import / @namespace 必须留在最外层，否则会失效。
-function wrapGlobalCssInUserLayer(css) {
+// 「页面预设」背景层 mie-page-preset 排在 mie-globalcss-user 前面：!important 时排在前面的层更优先，
+// 所以页面预设里上传的页面背景能压过全局 CSS 预设里的页面背景；其余样式仍按全局 CSS 生效。
+function wrapGlobalCssInUserLayer(css, extraBeforeLayer) {
     const src = css || '';
-    if (!src.trim()) return '';
+    const extra = extraBeforeLayer || '';
     let head = '';
     let rest = src;
     const leadRe = /^\s*@(?:charset|import|namespace)\b[^;{}]*;/i;
@@ -6281,8 +6296,38 @@ function wrapGlobalCssInUserLayer(css) {
         head += m[0].trim() + '\n';
         rest = rest.slice(m[0].length);
     }
-    if (!rest.trim()) return head;
-    return head + '@layer mie-globalcss-user {\n' + rest + '\n}\n';
+    if (!rest.trim()) return head + '@layer mie-page-preset, mie-globalcss-user;\n' + extra;
+    return head + '@layer mie-page-preset, mie-globalcss-user;\n' + extra + '@layer mie-globalcss-user {\n' + rest + '\n}\n';
+}
+
+// 页面预设：给 FRIENDS / CHATS / MENU 的预设背景单独建一层（优先级高于全局 CSS 层），
+// 这样页面预设里上传了背景图时，即使全局 CSS 预设里也画了页面背景，仍以页面预设上传的为准；
+// 没上传的页面不加规则，继续由全局 CSS / 默认样式决定。传空对象即清空。
+function applyPagePresetBackgrounds(cfg) {
+    cfg = cfg || {};
+    const urlCss = (u) => 'url("' + String(u || '').replace(/["\\\r\n]/g, '') + '")';
+    const hasAny = !!(cfg.contactsBg || cfg.chatsBg || cfg.menuBg);
+    let el = document.getElementById('page-preset-bg-style');
+    if (!hasAny) { if (el && el.parentNode) el.parentNode.removeChild(el); return; }
+    if (!el) {
+        el = document.createElement('style');
+        el.id = 'page-preset-bg-style';
+        (document.body || document.head).appendChild(el);
+    }
+    let css = '@layer mie-page-preset {\n';
+    if (cfg.contactsBg) {
+        css += '#contacts-screen#contacts-screen { background: ' + urlCss(cfg.contactsBg) + ' center center / cover no-repeat !important; }\n';
+        css += '#contacts-screen#contacts-screen .content, #contacts-screen#contacts-screen .friends-section, #contacts-screen#contacts-screen .app-header { background: transparent !important; background-image: none !important; }\n';
+    }
+    if (cfg.chatsBg) {
+        css += '#chat-list-screen#chat-list-screen { background-image: ' + urlCss(cfg.chatsBg) + ' !important; background-size: cover !important; background-position: center center !important; background-repeat: no-repeat !important; }\n';
+    }
+    if (cfg.menuBg) {
+        css += '#more-screen#more-screen { background: ' + urlCss(cfg.menuBg) + ' center center / cover no-repeat !important; }\n';
+        css += '#more-screen#more-screen .content.mv-content, #more-screen#more-screen .app-header { background: transparent !important; background-image: none !important; }\n';
+    }
+    css += '}\n';
+    el.textContent = css;
 }
 
 // 自定义 CSS 生效时，FRIENDS（#contacts-screen）和 MENU（#more-screen）不再画自带的页面背景
@@ -6358,7 +6403,7 @@ function applyGlobalCss(css) {
     if (document.body) document.body.classList.toggle('has-global-css', active);
 
     styleElement.innerHTML = active
-        ? GLOBAL_CSS_OWNED_PAGES_RESET + '\n' + wrapGlobalCssInUserLayer(elevateGlobalCssDeclarations(rawCss))
+        ? wrapGlobalCssInUserLayer(elevateGlobalCssDeclarations(rawCss), GLOBAL_CSS_OWNED_PAGES_RESET)
         : '';
     ensureGlobalCssStyleLast(styleElement);
     refreshGlobalCssOwnedPages();

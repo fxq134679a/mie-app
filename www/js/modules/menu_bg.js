@@ -795,7 +795,8 @@
 
     // 全局 CSS 美化生效时（body.has-global-css），Menu 页自带背景图/视频/夜间外观让位给用户 CSS
     function hasUserGlobalCss() {
-        return !!(document.body && document.body.classList.contains('has-global-css'));
+        // 页面预设开启时（body.has-page-preset）Menu 外观由页面预设接管，不再给全局 CSS 让位
+        return !!(document.body && document.body.classList.contains('has-global-css') && !document.body.classList.contains('has-page-preset'));
     }
 
     function isMenuActive() {
@@ -1418,6 +1419,8 @@
 
     window.MieMenuBg = {
         apply: apply,
+        applyCard: applyCard,
+        applyTheme: applyTheme,
         sync: sync,
         onScreenChange: onScreenChange,
         hasBg: function () { return isVideo() || !!readBg(); },

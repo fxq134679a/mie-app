@@ -3984,5 +3984,19 @@ window.CharSettingsTheme = {
         applySketchbookTheme(ch);
         var sel = document.getElementById('setting-char-ui-style');
         if (sel) sel.value = effectiveCharUiStyle(ch);
+    },
+    // 页面预设套用 / 恢复后强制刷新当前角色设置页（重读主屏夜间缓存，不因值没变而跳过）
+    applyCurrent: function () {
+        try { _csHomeNight = (typeof db !== 'undefined' && db && db.homeScreenMode) ? db.homeScreenMode !== 'day' : false; } catch (e) { _csHomeNight = false; }
+        var ch = null;
+        try {
+            if (typeof db !== 'undefined' && db && Array.isArray(db.characters) && typeof currentChatId !== 'undefined') {
+                ch = db.characters.find(function (c) { return c.id === currentChatId; }) || null;
+            }
+        } catch (e) { ch = null; }
+        if (!ch) return;
+        applySketchbookTheme(ch);
+        var sel = document.getElementById('setting-char-ui-style');
+        if (sel) sel.value = effectiveCharUiStyle(ch);
     }
 };

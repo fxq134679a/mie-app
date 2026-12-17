@@ -211,6 +211,78 @@ function formatCommunityTime(timestamp) {
     return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
+/* 洋桔梗主题：动态页可点击编辑的个性签名。
+   默认隐藏（由主题 CSS 显示），保存在 db.communitySettings.profileBio，不影响其它主题布局。 */
+const COMMUNITY_DEFAULT_PROFILE_BIO = '女孩不要流泪';
+function renderCommunityProfileBio(userInfoEl) {
+    if (!userInfoEl) return;
+    let bioEl = document.getElementById('community-profile-bio');
+    if (!bioEl) {
+        bioEl = document.createElement('span');
+        bioEl.id = 'community-profile-bio';
+        bioEl.className = 'community-profile-bio';
+        bioEl.setAttribute('role', 'button');
+        bioEl.setAttribute('tabindex', '0');
+        bioEl.setAttribute('title', '点击修改签名');
+        bioEl.style.display = 'none';
+        userInfoEl.appendChild(bioEl);
+
+        const getSavedBio = () => {
+            const v = db.communitySettings && db.communitySettings.profileBio;
+            return (typeof v === 'string' && v.trim()) ? v : COMMUNITY_DEFAULT_PROFILE_BIO;
+        };
+        const finishEdit = (save) => {
+            if (!bioEl.isContentEditable) return;
+            bioEl.contentEditable = 'false';
+            bioEl.classList.remove('editing');
+            const next = (bioEl.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+            if (save && next) {
+                if (!db.communitySettings) db.communitySettings = {};
+                db.communitySettings.profileBio = next;
+                try { if (typeof saveData === 'function') saveData(); } catch (e) { }
+                bioEl.textContent = next;
+            } else {
+                bioEl.textContent = getSavedBio();
+            }
+        };
+        const startEdit = () => {
+            if (bioEl.isContentEditable) return;
+            bioEl.textContent = getSavedBio();
+            bioEl.contentEditable = 'true';
+            bioEl.classList.add('editing');
+            try {
+                bioEl.focus();
+                const range = document.createRange();
+                range.selectNodeContents(bioEl);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+            } catch (e) { }
+        };
+        bioEl.addEventListener('click', (e) => {
+            if (!bioEl.isContentEditable) {
+                e.stopPropagation();
+                startEdit();
+            }
+        });
+        bioEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); finishEdit(true); bioEl.blur(); }
+            else if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); bioEl.blur(); }
+        });
+        bioEl.addEventListener('blur', () => finishEdit(true));
+        bioEl.addEventListener('paste', (e) => {
+            if (!bioEl.isContentEditable) return;
+            e.preventDefault();
+            const text = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\s+/g, ' ').slice(0, 40);
+            document.execCommand('insertText', false, text);
+        });
+    }
+    if (!bioEl.isContentEditable) {
+        const saved = db.communitySettings && db.communitySettings.profileBio;
+        bioEl.textContent = (typeof saved === 'string' && saved.trim()) ? saved : COMMUNITY_DEFAULT_PROFILE_BIO;
+    }
+}
+
 function renderCommunityFeed() {
     const feedContainer = document.getElementById('community-feed-container');
     if (!feedContainer) return;
@@ -232,6 +304,13 @@ function renderCommunityFeed() {
         .filter(c => c.blockedByMe || c.blockedByChar)
         .map(c => c.remarkName || c.name));
     const visibleMoments = moments.filter(m => !(m.author && blockedAuthors.has(m.author)));
+
+    /* QQ 空间主题：资料栏的「总量 N」跟随真实可见动态数 */
+    const communityUserInfoEl = document.querySelector('.community-user-info');
+    if (communityUserInfoEl) {
+        communityUserInfoEl.setAttribute('data-qz-count', String(visibleMoments.length));
+        renderCommunityProfileBio(communityUserInfoEl);
+    }
 
     if (visibleMoments.length === 0) {
         feedContainer.innerHTML = '<div style="text-align: center; padding: 50px; color: #999;">暂无动态</div>';

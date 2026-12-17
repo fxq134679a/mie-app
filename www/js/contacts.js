@@ -295,6 +295,37 @@ function charDisplayName(char) {
     return (char && (char.remarkName || char.realName || char.name)) || '未命名';
 }
 
+// QQ 联系人主题下：按姓名首字取拼音分组字母（A–Z），非字母开头归到 #
+const QQC_PINYIN_BOUNDS = [['A','阿'],['B','芭'],['C','擦'],['D','搭'],['E','蛾'],['F','发'],['G','噶'],['H','哈'],['J','击'],['K','喀'],['L','拉'],['M','妈'],['N','拿'],['O','哦'],['P','啪'],['Q','期'],['R','然'],['S','撒'],['T','塌'],['W','挖'],['X','昔'],['Y','压'],['Z','匝']];
+let _qqcPinyinCollator = null;
+function qqcGroupLetter(name) {
+    const ch = Array.from(String(name || '').trim())[0] || '';
+    if (/[A-Za-z]/.test(ch)) return ch.toUpperCase();
+    if (!/[\u4e00-\u9fff]/.test(ch)) return '#';
+    try {
+        if (!_qqcPinyinCollator) _qqcPinyinCollator = new Intl.Collator('zh-CN-u-co-pinyin');
+        let letter = '#';
+        for (const [key, bound] of QQC_PINYIN_BOUNDS) {
+            if (_qqcPinyinCollator.compare(ch, bound) >= 0) letter = key;
+            else break;
+        }
+        return letter;
+    } catch (e) {
+        return '#';
+    }
+}
+
+// QQ 联系人主题开关：由 QQ消息列表 日/夜 CSS 在 #contacts-screen 上挂 --qqc-contact-theme:1
+function isQqcContactsTheme() {
+    const screen = document.getElementById('contacts-screen');
+    if (!screen) return false;
+    try {
+        return getComputedStyle(screen).getPropertyValue('--qqc-contact-theme').trim() === '1';
+    } catch (e) {
+        return false;
+    }
+}
+
 // 点击角色 → 弹出档案（手动改档案的选择模式下走档案编辑器）
 function openCharProfile(charId) {
     if (profilePickMode) { handleProfilePick(charId); return; }
@@ -383,13 +414,29 @@ function renderFriendsList() {
     if (countEl) countEl.textContent = allContacts.length;
 
     const sortedContacts = sortContactsByRecent(allContacts);
-    const visible = friendsListExpanded ? sortedContacts : sortedContacts.slice(0, FRIENDS_LIST_PREVIEW);
+    const qqcTheme = isQqcContactsTheme();
+    const visible = (qqcTheme || friendsListExpanded) ? sortedContacts : sortedContacts.slice(0, FRIENDS_LIST_PREVIEW);
+    const qqcSeenLetters = new Set();
 
     list.innerHTML = '';
-    visible.forEach((char) => {
+    visible.forEach((char, idx) => {
         const li = document.createElement('li');
         li.className = 'friends-row';
         li.dataset.charId = char.id;
+        if (qqcTheme) {
+            // 第 1 位归「特别关心」，其余按拼音首字母分组（同组只在第一位显示字母）
+            let group = '';
+            if (idx === 0) {
+                group = '特别关心';
+            } else {
+                const letter = qqcGroupLetter(charDisplayName(char));
+                if (!qqcSeenLetters.has(letter)) {
+                    qqcSeenLetters.add(letter);
+                    group = letter;
+                }
+            }
+            li.dataset.qqcGroup = group;
+        }
         li.setAttribute('role', 'button');
         li.setAttribute('tabindex', '0');
         li.setAttribute('aria-label', '查看 ' + charDisplayName(char) + ' 的档案');
@@ -417,11 +464,11 @@ function renderFriendsList() {
         list.appendChild(li);
     });
 
-    // 底部「查看全部 / 收起」：角色超过预览条数时才出现
+    // 底部「查看全部 / 收起」：角色超过预览条数时才出现（QQ 联系人主题直接全部显示，不需要展开按钮）
     const moreBtn = document.getElementById('friends-more-btn');
     if (moreBtn) {
         const rest = sortedContacts.length - FRIENDS_LIST_PREVIEW;
-        if (rest <= 0) {
+        if (rest <= 0 || qqcTheme) {
             moreBtn.style.display = 'none';
         } else {
             moreBtn.style.display = 'block';

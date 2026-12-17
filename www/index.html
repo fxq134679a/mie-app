@@ -243,7 +243,7 @@
     
     <!-- Other Styles -->
     <link rel="stylesheet" href="contacts.css?v=20261215c14">
-    <link rel="stylesheet" href="more_menu.css?v=20261213fn3">
+    <link rel="stylesheet" href="more_menu.css?v=20261218fn4">
     <link rel="stylesheet" href="more-menu-v3.css?v=20261211mbp1">
     <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261211fs1">
     <!-- 预览验证用：uwu Bubble 全局主题（验证完可删这一行） -->
@@ -2872,7 +2872,261 @@
         <main class="content" id="sticker-manager-body"></main>
     </div>
 
-    <div id="chat-list-bg-screen" class="screen">
+    <!-- 页面预设：全屏列表页 -->
+<div id="page-preset-screen" class="screen">
+    
+<style>
+/* 页面预设 · 液态玻璃（白底黑字、柔和无黑框） */
+#page-preset-screen {
+    color: #111;
+    background:
+        radial-gradient(120% 55% at 8% 0%, rgba(226, 232, 240, .55) 0%, rgba(255, 255, 255, 0) 60%),
+        radial-gradient(110% 50% at 100% 100%, rgba(226, 232, 240, .50) 0%, rgba(255, 255, 255, 0) 62%),
+        #ffffff !important;
+    --pp-ease: cubic-bezier(.22, 1, .36, 1);
+}
+#page-preset-screen .app-header {
+    background: rgba(255, 255, 255, .72) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid rgba(20, 26, 38, .05);
+    color: #111 !important;
+}
+#page-preset-screen .app-header .title,
+#page-preset-screen .app-header .back-btn,
+#page-preset-screen .app-header .action-btn { color: #111 !important; }
+#page-preset-screen .content { background: transparent !important; }
+#page-preset-screen .pp-glass-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .88), rgba(255, 255, 255, .64)) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, .92) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 10px 30px rgba(20, 26, 38, .07), 0 2px 6px rgba(20, 26, 38, .04), inset 0 1px 0 rgba(255, 255, 255, .95) !important;
+}
+#page-preset-screen .pp-tabs {
+    display: flex; gap: 4px; padding: 4px;
+    background: rgba(240, 242, 245, .62) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 999px !important;
+    box-shadow: inset 0 1px 2px rgba(20, 26, 38, .05), 0 4px 14px rgba(20, 26, 38, .04);
+    margin-bottom: 12px;
+}
+#page-preset-screen .pp-tab {
+    flex: 1; padding: 9px 0; border: none !important; border-radius: 999px;
+    background: transparent !important; color: #111 !important;
+    font-size: calc(13.5px * var(--app-font-scale, 1)); font-weight: 400; cursor: pointer;
+    transition: background .28s var(--pp-ease), box-shadow .28s var(--pp-ease), font-weight .2s;
+    outline: none;
+}
+#page-preset-screen .pp-tab.active {
+    background: rgba(255, 255, 255, .96) !important;
+    box-shadow: 0 4px 12px rgba(20, 26, 38, .10), 0 1px 2px rgba(20, 26, 38, .06), inset 0 1px 0 #fff;
+    font-weight: 600;
+}
+#page-preset-screen select,
+#page-preset-screen .pp-field {
+    background: rgba(255, 255, 255, .72) !important;
+    border: 1px solid rgba(20, 26, 38, .07) !important;
+    border-radius: 12px !important;
+    color: #111 !important;
+    box-shadow: inset 0 1px 2px rgba(20, 26, 38, .04), 0 1px 0 rgba(255, 255, 255, .8);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+#page-preset-screen .pp-bg-cell {
+    background-color: rgba(255, 255, 255, .58) !important;
+    border: 1px dashed rgba(20, 26, 38, .16) !important;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 5px 14px rgba(20, 26, 38, .05);
+    transition: transform .28s var(--pp-ease), box-shadow .28s var(--pp-ease);
+}
+#page-preset-screen .pp-bg-cell:active {
+    transform: scale(.97);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 2px 8px rgba(20, 26, 38, .06);
+}
+#page-preset-screen .pp-btn {
+    background: rgba(255, 255, 255, .74) !important;
+    border: 1px solid rgba(20, 26, 38, .08) !important;
+    border-radius: 999px !important;
+    color: #111 !important;
+    box-shadow: 0 4px 14px rgba(20, 26, 38, .06), inset 0 1px 0 rgba(255, 255, 255, .95);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition: transform .28s var(--pp-ease), box-shadow .28s var(--pp-ease);
+}
+#page-preset-screen .pp-btn:active { transform: scale(.97); }
+#page-preset-screen .pp-picker-sheet {
+    background: rgba(255, 255, 255, .84) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border-top: 1px solid rgba(255, 255, 255, .95);
+    box-shadow: 0 -12px 40px rgba(20, 26, 38, .14);
+}
+#page-preset-screen .pp-list-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 16px; margin-bottom: 10px; cursor: pointer;
+    transition: transform .28s var(--pp-ease), box-shadow .28s var(--pp-ease);
+}
+#page-preset-screen .pp-list-card:active { transform: scale(.985); }
+#page-preset-screen input[type="range"] { accent-color: #111 !important; }
+#page-preset-screen input[type="checkbox"] {
+    -webkit-appearance: none; appearance: none;
+    border: 1.5px solid rgba(20, 26, 38, .20) !important;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, .78) !important;
+    box-shadow: inset 0 1px 2px rgba(20, 26, 38, .05), 0 1px 0 rgba(255, 255, 255, .9);
+    position: relative; cursor: pointer; padding: 0;
+}
+#page-preset-screen input[type="checkbox"]:checked {
+    background: #111 !important; border-color: #111 !important;
+}
+#page-preset-screen input[type="checkbox"]:checked::after {
+    content: ''; position: absolute; left: 50%; top: 46%;
+    width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+</style>
+
+    <header class="app-header">
+        <button class="back-btn" data-target="chat-list-bg-screen">‹</button>
+        <div class="title-container"><h1 class="title">页面预设</h1></div>
+        <button class="action-btn" id="pp-add-btn" title="新建主题" style="font-size:28px; line-height:1; font-weight:300; width:auto; min-width:44px; padding:0 4px;">＋</button>
+    </header>
+    <main class="content" style="padding: 16px 16px 120px; overflow-y:auto;">
+        <div class="pp-glass-card" style="padding:14px 15px; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <div>
+                    <div style="font-size:calc(15px * var(--app-font-scale, 1)); font-weight:600; color:#111;">启用页面预设</div>
+                </div>
+                <input type="checkbox" id="pp-enable-switch" data-ios-cb-skip style="width:22px; height:22px; accent-color:#111; flex-shrink:0;">
+            </div>
+            <div id="pp-mode-selects" style="display:none; margin-top:14px; border-top:1px solid rgba(20,26,38,.06); padding-top:12px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">主题预设</span>
+                    <select id="pp-theme-select" style="flex:1; padding:8px 10px; font-size:13px; min-width:0;"></select>
+                </div>
+            </div>
+        </div>
+        <div style="font-size:12px; color:#111; margin:2px 4px 8px;">我的主题（点击可修改）</div>
+        <div id="pp-list"></div>
+    </main>
+
+    <!-- 主题编辑（全屏覆盖层） -->
+    <div id="pp-editor" style="position:absolute; inset:0; z-index:60; background:radial-gradient(120% 55% at 8% 0%, rgba(226,232,240,.55) 0%, rgba(255,255,255,0) 60%), radial-gradient(110% 50% at 100% 100%, rgba(226,232,240,.50) 0%, rgba(255,255,255,0) 62%), #ffffff; display:none; flex-direction:column;">
+        <header class="app-header">
+            <button type="button" id="pp-editor-back" class="back-btn">‹</button>
+            <div class="title-container"><h1 class="title" id="pp-editor-title">新建主题</h1></div>
+            <button type="button" id="pp-editor-save" class="action-btn" style="font-size:15px; font-weight:600; white-space:nowrap; width:auto; min-width:44px; padding:0 4px;">保存</button>
+        </header>
+        <div style="flex:1; overflow-y:auto; padding:14px 14px 60px;">
+            <!-- 浅色 / 深色主题切换条 -->
+            <div class="pp-tabs">
+                <button type="button" id="pp-tab-light" class="pp-tab active">浅色主题</button>
+                <button type="button" id="pp-tab-dark" class="pp-tab">深色主题</button>
+            </div>
+
+            <div class="pp-glass-card" style="padding:14px 15px; margin-bottom:12px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;; margin-bottom:0;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">主题名称</span>
+                    <input type="text" id="pp-name-input" class="pp-field" placeholder="输入主题名称" maxlength="30" style="flex:1; padding:8px 10px; font-size:13px; min-width:0;">
+                </div>
+            </div>
+
+            <div class="pp-glass-card" style="padding:14px 15px; margin-bottom:12px;">
+                <div style="font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#111; margin-bottom:10px;">页面背景（点击方块选择）</div>
+                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
+                    <div style="text-align:center;"><div id="pp-bg-contacts" data-slot="contacts" class="pp-bg-cell" style="height:104px; border-radius:18px; background-position:center; background-size:cover; background-repeat:no-repeat; display:flex; align-items:center; justify-content:center; color:#111; font-size:20px; font-weight:300; cursor:pointer; box-sizing:border-box;">＋</div><div style="font-size:calc(11.5px * var(--app-font-scale, 1)); color:#111; margin-top:6px;">FRIENDS 背景</div></div>
+                    <div style="text-align:center;"><div id="pp-bg-chats" data-slot="chats" class="pp-bg-cell" style="height:104px; border-radius:18px; background-position:center; background-size:cover; background-repeat:no-repeat; display:flex; align-items:center; justify-content:center; color:#111; font-size:20px; font-weight:300; cursor:pointer; box-sizing:border-box;">＋</div><div style="font-size:calc(11.5px * var(--app-font-scale, 1)); color:#111; margin-top:6px;">CHATS 背景</div></div>
+                    <div style="text-align:center;"><div id="pp-bg-menu" data-slot="menu" class="pp-bg-cell" style="height:104px; border-radius:18px; background-position:center; background-size:cover; background-repeat:no-repeat; display:flex; align-items:center; justify-content:center; color:#111; font-size:20px; font-weight:300; cursor:pointer; box-sizing:border-box;">＋</div><div style="font-size:calc(11.5px * var(--app-font-scale, 1)); color:#111; margin-top:6px;">MENU 背景</div></div>
+                </div>
+            </div>
+
+            <div class="pp-glass-card" style="padding:14px 15px; margin-bottom:12px;">
+                <div style="font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#111; margin-bottom:10px;">CHATS 页面</div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;; margin-bottom:0;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">页面风格</span>
+                    <select id="pp-chats-variant" style="flex:1; padding:8px 10px; font-size:13px; min-width:0;"></select>
+                </div>
+            </div>
+
+            <div class="pp-glass-card" style="padding:14px 15px; margin-bottom:12px;">
+                <div style="font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#111; margin-bottom:10px;">角色设置页</div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">角色设置风格</span>
+                    <select id="pp-char-style" style="flex:1; padding:8px 10px; font-size:13px; min-width:0;"></select>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;; margin-bottom:0;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">页面背景预设</span>
+                    <select id="pp-char-bg-preset" style="flex:1; padding:8px 10px; font-size:13px; min-width:0;"></select>
+                </div>
+                <div style="font-size:11px; color:#111; margin-top:6px; line-height:1.5;">背景预设仅在夜间风格下显示，取自「更多 → 设置 → Menu 预设」。</div>
+            </div>
+
+            <div class="pp-glass-card" style="padding:14px 15px; margin-bottom:12px;">
+                <div style="font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#111; margin-bottom:10px;">更多（Menu）页面</div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">页面外观</span>
+                    <select id="pp-menu-theme" style="flex:1; padding:8px 10px; font-size:13px; min-width:0;">
+                        <option value="day">日间</option>
+                        <option value="night">夜间</option>
+                    </select>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">卡片磨砂</span>
+                    <input type="checkbox" id="pp-menu-frost" data-ios-cb-skip checked style="width:20px; height:20px; accent-color:#111;">
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">卡片模糊 <span id="pp-menu-blur-val" style="color:#111;">18px</span></span>
+                    <input type="range" id="pp-menu-blur" min="0" max="40" step="1" value="18" style="flex:1; accent-color:#111;">
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;; margin-bottom:0;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">卡片通透度 <span id="pp-menu-alpha-val" style="color:#111;">50%</span></span>
+                    <input type="range" id="pp-menu-alpha" min="25" max="95" step="1" value="50" style="flex:1; accent-color:#111;">
+                </div>
+            </div>
+
+            <div class="pp-glass-card" style="padding:14px 15px; margin-bottom:12px;">
+                <div style="font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; color:#111; margin-bottom:10px;">全局 CSS 美化</div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">启用全局 CSS 预设</span>
+                    <input type="checkbox" id="pp-globalcss-use" data-ios-cb-skip style="width:20px; height:20px; accent-color:#111;">
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;; margin-bottom:0;">
+                    <span style="font-size:calc(13px * var(--app-font-scale, 1)); color:#111; flex-shrink:0;">使用的预设</span>
+                    <select id="pp-globalcss-preset" style="flex:1; padding:8px 10px; font-size:13px; min-width:0;"></select>
+                </div>
+                <div style="font-size:11px; color:#111; margin-top:6px; line-height:1.5;">开启后只替换当前这一套主题（浅色 / 深色）的全局 CSS 预设绑定；主题里上传的 FRIENDS / CHATS / MENU 背景会优先于全局 CSS 的页面背景。</div>
+            </div>
+
+            <button type="button" id="pp-editor-delete" class="pp-btn" style="display:none; width:100%; padding:12px; font-size:14px; font-weight:600; cursor:pointer;">删除此主题</button>
+        </div>
+
+        <!-- 背景选择器 -->
+        <div id="pp-picker" style="position:absolute; inset:0; z-index:70; background:rgba(20,26,38,.22); display:none; align-items:flex-end;">
+            <div class="pp-picker-sheet" style="width:100%; max-height:75%; border-radius:26px 26px 0 0; display:flex; flex-direction:column; overflow:hidden;">
+                <div style="padding:14px 16px; border-bottom:1px solid rgba(20,26,38,.06); display:flex; justify-content:space-between; align-items:center;">
+                    <div id="pp-picker-title" style="font-size:15px; font-weight:600; color:#111;">选择背景</div>
+                    <button type="button" id="pp-picker-close" style="border:none; background:none; color:#111; font-size:14px; cursor:pointer;">取消</button>
+                </div>
+                <div style="padding:12px 16px 20px; overflow-y:auto;">
+                    <div style="display:flex; gap:10px; margin-bottom:12px;">
+                        <button type="button" id="pp-picker-upload" class="pp-btn" style="flex:1; padding:10px; font-size:13px; cursor:pointer;">上传新图片</button>
+                        <button type="button" id="pp-picker-clear" class="pp-btn" style="padding:10px 14px; font-size:13px; cursor:pointer;">清除背景</button>
+                    </div>
+                    <div style="font-size:12px; color:#111; margin:2px 0 8px;">从已有预设选择</div>
+                    <div id="pp-picker-list" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;"></div>
+                </div>
+            </div>
+        </div>
+        <input type="file" id="pp-file-input" accept="image/*" style="display:none;">
+    </div>
+</div>
+
+<div id="chat-list-bg-screen" class="screen">
         <header class="app-header">
             <button class="back-btn" data-target="more-screen">‹</button>
             <div class="title-container"><h1 class="title">设置</h1></div>
@@ -2884,6 +3138,17 @@
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; background:#fff; border:1px solid #eee; border-radius:14px; padding:14px 16px; box-shadow:0 2px 10px rgba(0,0,0,0.04);">
                     <div style="min-width:0;">
                         <div style="font-size:calc(15px * var(--app-font-scale, 1)); font-weight:600; color:#1c1c1e;">全局 CSS 美化</div>
+                    </div>
+                    <span style="font-size:calc(20px * var(--app-font-scale, 1)); color:#ccc; flex-shrink:0;">›</span>
+                </div>
+            </div>
+
+            <!-- 页面预设入口 -->
+            <div id="clb-page-preset-entry" style="margin: 0 0 16px 0; cursor: pointer;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; background:#fff; border:1px solid #eee; border-radius:14px; padding:14px 16px; box-shadow:0 2px 10px rgba(0,0,0,0.04);">
+                    <div style="min-width:0;">
+                        <div style="font-size:calc(15px * var(--app-font-scale, 1)); font-weight:600; color:#1c1c1e;">页面预设</div>
+                        <div style="font-size:calc(11.5px * var(--app-font-scale, 1)); color:#999; margin-top:3px;">浅色 / 深色主题整套外观，一键切换</div>
                     </div>
                     <span style="font-size:calc(20px * var(--app-font-scale, 1)); color:#ccc; flex-shrink:0;">›</span>
                 </div>
@@ -5983,7 +6248,7 @@
 <script src="js/modules/have_you_eaten.js?v=20261211fs1"></script>
 <script src="js/modules/douyin_bridge.js?v=20261213wb1"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
-<script src="js/ui.js?v=20261217gcss3"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261217pp1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
 <script src="js/modules/chat_list.js?v=20261218hb1"></script>
 <script src="js/modules/bubble_arrival.js?v=20261211fs1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
@@ -6031,7 +6296,7 @@
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261211fs1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261218hb3"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261218pp1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261216fold1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -6470,8 +6735,8 @@ export default {
 <script src="js/modules/tutorial.js?v=20261218bak2"></script>  <!-- 教程、更新日志、GitHub备份 -->
 <script src="js/modules/more_menu.js?v=20261216alt1"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261217gct1"></script> <!-- 聊天列表背景设置 -->
-<script src="js/modules/contacts_bg.js?v=20261217gcss2"></script> <!-- Friends 联系人页背景设置 -->
-<script src="js/modules/menu_bg.js?v=20261217gcss2"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
+<script src="js/modules/contacts_bg.js?v=20261217pp1"></script> <!-- Friends 联系人页背景设置 -->
+<script src="js/modules/menu_bg.js?v=20261217pp1"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
 <script src="js/modules/char_settings_bg.js?v=20261212csb1"></script> <!-- 角色设置页夜间背景预设（复用 Menu 预设） -->
 <script src="js/modules/char_profile.js?v=20261215cp4"></script> <!-- 角色档案自动生成 -->
 <script src="js/modules/search.js?v=20261211fs1"></script> <!-- 聊天记录搜索模块 -->
@@ -6554,7 +6819,8 @@ export default {
     <script src="js/modules/couple_space.js?v=20261211fs1"></script> <!-- 情侣空间：页面 + 11 个入口 -->
     <script src="js/modules/couple_invite_card.js?v=20261211fs1"></script> <!-- 情侣空间：聊天邀请卡（三态） -->
 <script src="js/modules/lazy_apps.js?v=20261217opt3"></script>
-<script src="js/main.js?v=20261217gct1"></script>
+<script src="js/modules/page_presets.js?v=20261218pp5"></script>
+    <script src="js/main.js?v=20261217gct1"></script>
 <script src="js/modules/loading_animations.js?v=20261211fs1"></script> <!-- 全局加载动画接管器 -->
 <script src="js/modules/lazy_boot.js?v=20261217opt3"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->
@@ -6592,7 +6858,7 @@ export default {
 <script src="js/lib/glass-a.js?v=20261211fs1"></script><!-- A 模式：输入条 = GlassInput 字段玻璃，发送键 = GlassButton -->
 <!-- 原版 GlassSearch 移植：搜索字段 + 图层水滴 + 结果长在下巴里 -->
 <script src="js/lib/liquid-glass-runtime.js?v=20261211fs1"></script>
-<script src="js/lib/liquidglass-range.js?v=20261212fx1"></script>
+<script src="js/lib/liquidglass-range.js?v=20261218fx2"></script>
 <script>
 (function () {
     function initGlassButtons(root) {
