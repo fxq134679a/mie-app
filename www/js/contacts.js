@@ -475,6 +475,34 @@ function renderFriendsList() {
             moreBtn.textContent = friendsListExpanded ? '收起' : '展开';
         }
     }
+
+    // 底部角色名单：一位角色一行，排列样式与 Recent 列表完全一致
+    const quoteEl = document.querySelector('#contacts-screen .fv2-quote');
+    if (quoteEl) {
+        quoteEl.innerHTML = '';
+        sortedContacts.forEach((char) => {
+            const row = document.createElement('div');
+            row.className = 'friends-row';
+            row.dataset.charId = char.id;
+            row.setAttribute('role', 'button');
+            row.setAttribute('tabindex', '0');
+            row.setAttribute('aria-label', '查看 ' + charDisplayName(char) + ' 的档案');
+            const lastTs = (Array.isArray(char.history) && char.history.length)
+                ? char.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0;
+            row.innerHTML = `
+                <img class="friends-row-avatar" src="${escapeContactHtml(char.avatar || '')}" alt="" draggable="false">
+                <span class="friends-row-main">
+                    <span class="friends-row-name">${escapeContactHtml(charDisplayName(char))}</span>
+                    <span class="friends-row-status">${escapeContactHtml(charStatusText(char))}</span>
+                </span>
+                <span class="friends-row-time">${escapeContactHtml(recentChatTimeLabel(lastTs))}</span>
+            `;
+            const open = () => openCharProfile(char.id);
+            row.addEventListener('click', open);
+            row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+            quoteEl.appendChild(row);
+        });
+    }
 }
 
 // ================= Tinder 风格好友卡片 =================

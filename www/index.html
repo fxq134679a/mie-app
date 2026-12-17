@@ -562,15 +562,15 @@
                 <!-- 分组标题 -->
                 <div class="fv2-sec-head">
                     <span class="fv2-sec-title">Recent</span>
-                    <span class="fv2-sec-meta">按最近联系排序</span>
+                    <span class="fv2-sec-meta"></span>
                 </div>
                 <div class="friends-divider" id="friends-divider"></div>
 
                 <!-- 最近联系人列表：小头像 + 名字 + 状态 + 时间 -->
                 <ul id="friends-list" class="friends-list" aria-label="角色列表"></ul>
 
-                <!-- 收尾引言 + 全部角色 -->
-                <div class="fv2-quote">“有些人不必每天说话，也一直在。”</div>
+                <!-- 收尾角色名单（一行一位角色）+ 全部角色 -->
+                <div class="fv2-quote" aria-label="角色名单"></div>
                 <button type="button" class="fv2-more" id="friends-more-btn">展开</button>
 
                 <!-- 旧版结构：保留 DOM/JS，仅隐藏，方便回退 -->
@@ -6250,7 +6250,7 @@
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
 <script src="js/ui.js?v=20261217pp1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261218hb1"></script>
+<script src="js/modules/chat_list.js?v=20261218hb2"></script>
 <script src="js/modules/bubble_arrival.js?v=20261211fs1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
 <script src="js/modules/character_import.js?v=20261217opt3"></script>
 <script src="js/modules/frame_media.js?v=20261218bak2"></script>
@@ -6263,7 +6263,7 @@
 <script src="js/modules/chat_ai_call.js?v=20261216ct1"></script>
     <script src="js/lib/kitchenette-card.js?v=20261211fs1"></script>
     <script src="js/modules/kitchen.js?v=20261211fs1"></script>
-    <script src="js/modules/chat_ai.js?v=20261218hb1"></script>
+    <script src="js/modules/chat_ai.js?v=20261218hb2"></script>
 <script src="js/modules/chat_features.js?v=20261211fs1"></script>
 <script src="js/modules/chat_ops.js?v=20261218hb1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
@@ -6272,7 +6272,7 @@
 <script src="js/modules/group_voice_ai.js?v=20261211fs1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
 <script src="js/modules/hongbao.js?v=20261218hb7"></script>
 <script src="js/chat.js?v=20261218hb1"></script>
-<script src="js/alts.js?v=20261218sp3"></script>
+<script src="js/alts.js?v=20261218sp4"></script>
     <script src="js/modules/block_outreach.js?v=20261215blk5"></script>
 <script src="js/modules/alts_center.js?v=20261218cj1"></script> <!-- 陌生人与小号：总控页 -->
 <script src="js/group_chat.js?v=20261218bdn1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->

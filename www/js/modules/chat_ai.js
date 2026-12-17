@@ -136,6 +136,15 @@ function stardustExtractFromItem(item, allowDust = true) {
 }
 
 // AI 交互逻辑
+/* 小号来加人只在和角色实际聊天、收到回复之后，针对当前角色单独判定 */
+function notifyAltChatActivity(chat, chatType) {
+    if (chatType !== 'private' || !chat || chat.altOf) return;
+    if (!window.MieAlts || typeof window.MieAlts.maybeAutoSpawn !== 'function') return;
+    setTimeout(function () {
+        try { window.MieAlts.maybeAutoSpawn(chat.id); } catch (e) { }
+    }, 800);
+}
+
 async function getAiReply(chatId, chatType, isBackground = false) {
     if (isGenerating && !isBackground) return; 
     // 世界书和表情包改为按需加载：生成回复前确保已读入（后台自动回复也会走这里）
@@ -1052,6 +1061,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             
             
             await handleAiReplyContent(fullResponse, chat, chatId, chatType, isBackground, nativeReasoning);
+            notifyAltChatActivity(chat, chatType);
         }
 
     } catch (error) {
@@ -1130,6 +1140,7 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
 
     // ===================
     await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning);
+    notifyAltChatActivity(chat, targetChatType);
 }
 
 // 提取 markdown 格式的思维链（**标题** 段落 模式），返回 { thinking, response } 或 null

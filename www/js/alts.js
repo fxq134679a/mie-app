@@ -81,6 +81,15 @@
     /* ===== 申请 ===== */
     function requests() {
         if (!Array.isArray(db.altRequests)) db.altRequests = [];
+        /* 清理旧版本在启动/渲染列表时批量塞进来的自动申请（未带 fromChat、也非手动/聊天判定） */
+        const before = db.altRequests.length;
+        if (before) {
+            const kept = db.altRequests.filter(r => !(r && r.status === 'pending' && !r.fromChat && r.reason !== 'manual' && r.reason !== 'contentJudge'));
+            if (kept.length !== before) {
+                db.altRequests = kept;
+                if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+            }
+        }
         return db.altRequests;
     }
     function isExpired(r) {
@@ -143,7 +152,8 @@
             intro: opts.intro || pickOne(INTROS),
             selfRevealDays: Number(opts.selfRevealDays != null ? opts.selfRevealDays : cfg.selfRevealDays) || 0,
             status: 'pending',
-            createdAt: now
+            createdAt: now,
+            fromChat: !!opts.fromChat
         };
         requests().push(req);
         if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
@@ -386,7 +396,8 @@
             const req = createAltRequest(chat.id, {
                 reason: 'contentJudge',
                 name: String(d.name || '').trim() || undefined,
-                intro: String(d.intro || '').trim() || undefined
+                intro: String(d.intro || '').trim() || undefined,
+                fromChat: true
             });
             if (!req) return false;
             req.judgeWhy = String(d.why || '').trim();
@@ -453,17 +464,20 @@
 
     /* 角色自己开小号来加你：命中就落一条好友申请（不是直接建聊天）
        同一本尊已有待处理申请 / 已到上限 / 还在冷却，就都不动 */
-    function maybeAutoSpawn() {
+    function maybeAutoSpawn(charId) {
         const cfg = config();
         if (!cfg.enabled) return false;
         /* 先处理「潜伏到期自己收场」 */
         (db.characters || [])
             .filter(c => c && c.altSide === 'theirs' && !c.altExposed && Number(c.altSelfRevealDays) > 0)
             .forEach(c => maybeSelfReveal(c));
+        /* 只有明确传入「正在聊天的角色」才判定，绝不默认扫描全部角色 */
+        if (!charId) return false;
         const max = Math.max(1, Number(cfg.maxAttempts) || 3);
         const cooldown = 30 * 60 * 1000;
         let spawned = false;
         for (const char of realChars()) {
+            if (char.id !== charId) continue;
             /* 被我拉黑的走「门外动作」判定（大号验证 / 小号 / 不做，由模型按人设决定），
                这里不再随机生成，免得两个机制抢同一个门 */
             if (char.blockedByMe) continue;
@@ -473,7 +487,7 @@
             const reason = pickReason(char);
             if (!reason) continue;
             char.altLastTryAt = Date.now();
-            const req = createAltRequest(char.id, { reason: reason });
+            const req = createAltRequest(char.id, { reason: reason, fromChat: true });
             if (req) spawned = true;
         }
         if (spawned) {

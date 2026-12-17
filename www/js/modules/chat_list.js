@@ -420,8 +420,8 @@ function renderChatList() {
     const chatListContainer = document.getElementById('chat-list-container');
     chatListContainer.innerHTML = '';
 
-    /* 被拉黑的角色，过段时间可能开小号来找你（现在会先落一条好友申请） */
-    if (window.MieAlts && window.MieAlts.maybeAutoSpawn()) { /* 申请已落库，继续渲染 */ }
+    /* 小号来加人的判定只在和角色实际聊天时触发（见 chat_ai.js），
+       不在聊天列表渲染/启动时批量生成，避免一打开就冒出一堆陌生人 */
     /* 另一条路：拉黑满 30 分钟后，进页面就按现实时间补一次「门外动作」判定
        （用大号发验证消息 / 开小号 / 什么都不做，由角色自己按人设决定） */
     if (window.MieBlockOutreach && typeof window.MieBlockOutreach.maybeDue === 'function') {
