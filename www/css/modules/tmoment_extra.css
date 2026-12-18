@@ -20,19 +20,23 @@
 }
 #tm-settings-fs .tm-field-input:focus { outline: none; border-color: #3291FF; }
 
-/* 思维链下拉（正文段落内） */
-.tm-para .tm-think { margin: 10px 0 0; font-size: 12px; color: #8a8f98; }
-.tm-para .tm-think summary {
-  display: inline-block; cursor: pointer; list-style: none;
-  padding: 3px 10px; border-radius: 8px;
-  background: rgba(0, 0, 0, .04);
+/* 思维链下拉（DOM 对齐 nuojiji：.tm-thinking > .tm-thinking-toggle + .tm-thinking-body） */
+.tm-para .tm-thinking { margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: inherit; }
+.tm-para .tm-thinking-toggle {
+  appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; gap: 4px;
+  padding: 0; margin: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: inherit; line-height: 1.4;
 }
-.tm-para .tm-think summary::-webkit-details-marker { display: none; }
-.tm-para .tm-think-body {
-  margin-top: 6px; padding: 9px 11px; border-radius: 10px;
-  background: rgba(0, 0, 0, .035);
-  white-space: pre-wrap; line-height: 1.7; font-size: 12px;
-  max-height: 240px; overflow: auto;
+.tm-para .tm-thinking-caret { font-size: 10px; line-height: 1; display: inline-block; transition: transform .2s; }
+.tm-para .tm-thinking-toggle[aria-expanded="true"] .tm-thinking-caret { transform: rotate(180deg); }
+.tm-para .tm-thinking-body { white-space: pre-wrap; line-height: 1.7; font-size: 13px; }
+/* 默认皮肤下的思维链样貌；套用自定义主题时交给主题 CSS 控制 */
+#tmoment-screen:not(.tm-custom-on) .tm-para .tm-thinking { color: #8a8f98; font-size: 12px; }
+#tmoment-screen:not(.tm-custom-on) .tm-para .tm-thinking-toggle { padding: 3px 10px; border-radius: 8px; background: rgba(0, 0, 0, .04); }
+#tmoment-screen:not(.tm-custom-on) .tm-para .tm-thinking-label::before { content: "思维链"; }
+#tmoment-screen:not(.tm-custom-on) .tm-para .tm-thinking-body {
+  margin-top: 6px; padding: 9px 11px; border-radius: 10px; background: rgba(0, 0, 0, .035);
+  font-size: 12px; max-height: 240px; overflow: auto;
 }
 
 /* ========== 顶栏角色 / 身份 展开面板（照糯叽叽：单人多人口径 + 搜索 + 列表） ========== */
@@ -184,38 +188,39 @@
 /* 关键词加粗 */
 #tmoment-screen .tm-strong { font-weight: 700; color: #23272d; }
 
-/* 建议回应：右侧胶囊 + 输入框上方两张卡 */
-#tmoment-screen .tm-sugg-btn {
+/* 建议回应：右侧胶囊 + 输入框上方卡片（类名对齐 nuojiji：tm-suggestions-* / tm-suggestion-*） */
+#tmoment-screen .tm-suggestions-btn {
   margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
   height: 34px; padding: 0 14px; border-radius: 12px;
   background: #fff; border: 1px solid rgba(0, 0, 0, .10);
   color: #4b525c; font-size: 13px; font-family: inherit; cursor: pointer;
   flex-shrink: 0;
 }
-#tmoment-screen .tm-sugg-btn svg { transition: transform .2s; color: #8a9099; }
-#tmoment-screen .tm-sugg-btn.open { background: #f4f5f7; }
-#tmoment-screen .tm-sugg-btn.open svg { transform: rotate(180deg); }
-#tmoment-screen .tm-sugg-panel {
+#tmoment-screen .tm-suggestions-btn svg { transition: transform .2s; color: #8a9099; }
+#tmoment-screen .tm-suggestions-btn.open { background: #f4f5f7; }
+#tmoment-screen .tm-suggestions-btn.open svg { transform: rotate(180deg); }
+#tmoment-screen .tm-suggestions-panel {
   display: none; flex-direction: column; gap: 10px;
   margin: 0 2px 10px; animation: tmPaneIn .18s ease-out;
 }
-#tmoment-screen .tm-sugg-card {
+#tmoment-screen .tm-suggestion-item {
   background: #fff; border: 1px solid rgba(0, 0, 0, .07);
   border-radius: 14px; padding: 11px 13px 13px;
   box-shadow: 0 4px 14px rgba(120, 130, 145, .07);
   cursor: pointer; transition: background .16s;
 }
-#tmoment-screen .tm-sugg-card:active { background: #fafafb; }
-#tmoment-screen .tm-sugg-card.busy { opacity: .55; }
-#tmoment-screen .tm-sugg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
-#tmoment-screen .tm-sugg-label { font-size: 11.5px; color: #9aa0a8; }
-#tmoment-screen .tm-sugg-tools { display: flex; align-items: center; gap: 10px; }
-#tmoment-screen .tm-sugg-tool {
+#tmoment-screen .tm-suggestion-item:active { background: #fafafb; }
+#tmoment-screen .tm-suggestion-item.busy { opacity: .55; }
+#tmoment-screen .tm-suggestion-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+#tmoment-screen .tm-suggestion-direction { font-size: 11.5px; color: #9aa0a8; }
+#tmoment-screen .tm-suggestion-actions { display: flex; align-items: center; gap: 10px; }
+#tmoment-screen .tm-suggestion-reroll {
   background: none; border: none; padding: 2px; cursor: pointer;
-  color: #b3b8c0; display: flex;
+  color: #b3b8c0; display: flex; opacity: 1;
 }
-#tmoment-screen .tm-sugg-tool svg { width: 13px; height: 13px; }
-#tmoment-screen .tm-sugg-text {
+#tmoment-screen .tm-suggestion-reroll svg { width: 13px; height: 13px; }
+#tmoment-screen .tm-suggestion-text-btn { display: block; width: 100%; padding: 0; margin: 0; background: none; border: none; text-align: left; cursor: pointer; font-family: inherit; }
+#tmoment-screen .tm-suggestion-text {
   font-size: 13.5px; line-height: 1.75; color: #3f4650;
   white-space: pre-wrap; word-break: break-word;
 }
@@ -1297,5 +1302,29 @@
 
 /* 此时此刻原版皮肤兼容：套用原版格式自定义 CSS（.tc-header / .tc-meta-* 那套）时切到原版头部结构，平时仍用新版 tc-head */
 #tmoment-screen .tm-legacy-head { display: none; }
+#tmoment-screen .tm-legacy-head .tc-header-deco-top { display: none; }
 #tmoment-screen.tm-legacy-head .tm-para-char > .tc-head { display: none !important; }
 #tmoment-screen.tm-legacy-head .tm-para-char > .tm-legacy-head { display: block; }
+#tmoment-screen.tm-legacy-head .tm-para-user > .tm-legacy-head { display: block; }
+
+/* 自定义 CSS 开启时：App 自带样式让位给主题（避免直接写在 <p> 上的颜色/字号压过主题父级继承） */
+#tmoment-screen.tm-custom-on .tm-body-char .tm-para-block > p:not(.tm-action):not(.tm-bold),
+#tmoment-screen.tm-custom-on .tm-body-char .tm-strong,
+#tmoment-screen.tm-custom-on .tm-body-char .tm-quote-block > p,
+#tmoment-screen.tm-custom-on .tm-body-user p {
+  color: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  font-family: inherit !important;
+  font-weight: inherit !important;
+  font-style: inherit !important;
+}
+
+/* 分页面板（默认皮肤）：头部一行 + 新建按钮网格 + 搜索框，结构对齐 nuojiji 但保留廊的布局 */
+#tmoment-screen .tm-session-browser-header { flex-wrap: wrap; align-items: center; flex-shrink: 0; }
+#tmoment-screen .tm-drawer-grid { flex: 1 0 100%; width: 100%; box-sizing: border-box; }
+#tmoment-screen .tm-drawer-grid button { margin: 0; flex: none; min-width: 0; white-space: nowrap; padding: 15px 8px; font-size: 14px; }
+#tmoment-screen .tm-page-search { flex: 1 0 100%; box-sizing: border-box; }
+
+/* 更多菜单打开时：避免主题把工具栏设为 nowrap/横向滚动后把面板挤成窄长条 */
+#tmoment-screen .tm-compose-toolbar.tm-has-panel { flex-wrap: wrap !important; overflow-x: visible !important; }

@@ -893,7 +893,7 @@
                 <span class="tm-top-vs">×</span>
                 <button class="tm-top-drop-btn tm-top-drop-btn-user" id="tm-user-drop">
                     <span class="tm-header-name" id="tm-top-user-name">我</span>
-                    <span class="tm-user-icon-square" id="tm-top-user-avatar">${D.person}</span>
+                    <span class="tm-user-icon-square tm-header-avatar" id="tm-top-user-avatar">${D.person}</span>
                 </button>
             </div>
             <div class="tm-header-right">
@@ -913,23 +913,13 @@
             <div class="tm-dir-row" id="tm-dir-row" style="display:none"></div>
             <div class="tm-compose-toolbar">
                 <button class="tm-round-btn tm-regen-btn" id="tm-regen-btn" title="重写上一段">${D.regen}</button>
-                <button class="tm-round-btn" id="tm-tts-btn" title="朗读上一段">${D.speak}</button>
-                <button class="tm-round-btn" id="tm-play-btn" title="继续剧情">${D.play}</button>
-                <button class="tm-round-btn" id="tm-plus-btn" title="更多">${D.plus}</button>
-                <button class="tm-sugg-btn" id="tm-sugg-btn" style="display:none">建议回应 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
-            </div>
-            <div class="tm-compose-menu-panel" id="tm-panel" style="display:none">
-                <button class="tm-compose-menu-item" data-act="photo"><span class="tm-compose-menu-icon">${D.image}</span><span class="tm-compose-menu-label">给TA看图</span></button>
-                <button class="tm-compose-menu-item" data-act="peekphone"><span class="tm-compose-menu-icon">${D.phone}</span><span class="tm-compose-menu-label">看看你手机</span></button>
-                <button class="tm-compose-menu-item" data-act="handphone"><span class="tm-compose-menu-icon">${D.hand}</span><span class="tm-compose-menu-label">把手机递给TA</span></button>
-                <button class="tm-compose-menu-item" data-act="ttsall"><span class="tm-compose-menu-icon">${D.speak}</span><span class="tm-compose-menu-label">全部播放</span></button>
-                <button class="tm-compose-menu-item" data-act="noise"><span class="tm-compose-menu-icon">${D.mute}</span><span class="tm-compose-menu-label">白噪音</span></button>
-                <button class="tm-compose-menu-item" data-act="jumptime"><span class="tm-compose-menu-icon">${D.clock}</span><span class="tm-compose-menu-label">跳转时间</span></button>
-                <button class="tm-compose-menu-item" data-act="takenow"><span class="tm-compose-menu-icon">${D.camera}</span><span class="tm-compose-menu-label">照下此时此刻</span></button>
+                <button class="tm-round-btn tm-regen-btn" id="tm-play-btn" title="继续剧情">${D.play}</button>
+                <button class="tm-round-btn tm-regen-btn" id="tm-plus-btn" title="更多" aria-expanded="false">${D.plus}</button>
+                <button class="tm-suggestions-btn" id="tm-sugg-btn" style="display:none">建议回应 <svg class="tm-suggestions-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
             </div>
             <div class="tm-photo-tray" id="tm-photo-tray" style="display:none"></div>
             <input type="file" id="tm-photo-file" accept="image/*" multiple style="display:none">
-            <div class="tm-sugg-panel" id="tm-sugg-panel" style="display:none"></div>
+            <div class="tm-suggestions-panel" id="tm-sugg-panel" style="display:none"></div>
             <div class="tm-compose-row">
                 <textarea class="tm-input" id="tm-input" rows="1"></textarea>
                 <button class="tm-send-btn" id="tm-send-btn">${D.send}</button>
@@ -978,21 +968,9 @@
         });
         $('tm-regen-btn').addEventListener('click', () => regenerateLast());
         $('tm-play-btn').addEventListener('click', () => continueStory());
-        const ttsBtn = $('tm-tts-btn');
-        if (ttsBtn) ttsBtn.addEventListener('click', () => togglePlay());
         const suggBtn = document.getElementById('tm-sugg-btn');
         if (suggBtn) suggBtn.addEventListener('click', toggleSuggPanel);
-        $('tm-plus-btn').addEventListener('click', () => {
-            const p = $('tm-panel');
-            const show = p.style.display === 'none';
-            p.style.display = show ? 'grid' : 'none';
-            $('tm-plus-btn').classList.toggle('active', show);
-        });
-        $('tm-panel').addEventListener('click', e => {
-            const item = e.target.closest('[data-act]');
-            if (!item) return;
-            panelAct(item.dataset.act);
-        });
+        $('tm-plus-btn').addEventListener('click', () => toggleComposePanel());
         $('tm-photo-file').addEventListener('change', e => {
             const files = [...e.target.files].slice(0, 4);
             const tray = $('tm-photo-tray');
@@ -1256,7 +1234,7 @@
         }
     }
     function setPlayIcon(state) {
-        const b = document.getElementById('tm-tts-btn');
+        const b = document.getElementById('tm-tts-btn') || document.getElementById('tm-tts-icon');
         if (!b) return;
         if (state === 'busy') { b.innerHTML = D.spin; b.classList.add('busy'); }
         else if (state) { b.innerHTML = D.stop; b.classList.remove('busy'); }
@@ -1269,6 +1247,7 @@
         if (act === 'noise') { toggleNoise(document.querySelector('[data-act="noise"]')); return; }
         if (act === 'photo') { document.getElementById('tm-photo-file').click(); return; }
         if (act === 'jumptime') { openJumpModal(); return; }
+        if (act === 'tts') { closePanel(); togglePlay(); return; }
         if (act === 'ttsall') {
             if (SET().ttsOn === false) { toast('语音生成已关闭，可在故事设定里打开'); return; }
             closePanel();
@@ -1290,11 +1269,43 @@
         closePanel();
     }
 
+    // 更多菜单面板：照 nuojiji 做法——关闭时 DOM 里不存在，点 + 才挂载（原版主题用 display:grid!important 也不会常开）
+    function composePanelHtml() {
+        return `<button class="tm-compose-menu-item" data-act="photo"><span class="tm-compose-menu-icon">${D.image}</span><span class="tm-compose-menu-label">给TA看图</span></button>
+            <button class="tm-compose-menu-item" data-act="peekphone"><span class="tm-compose-menu-icon">${D.phone}</span><span class="tm-compose-menu-label">看看你手机</span></button>
+            <button class="tm-compose-menu-item" data-act="handphone"><span class="tm-compose-menu-icon">${D.hand}</span><span class="tm-compose-menu-label">把手机递给TA</span></button>
+            <button class="tm-compose-menu-item" data-act="tts"><span class="tm-compose-menu-icon" id="tm-tts-icon">${D.speak}</span><span class="tm-compose-menu-label">朗读上一段</span></button>
+            <button class="tm-compose-menu-item" data-act="ttsall"><span class="tm-compose-menu-icon">${D.speak}</span><span class="tm-compose-menu-label">全部播放</span></button>
+            <button class="tm-compose-menu-item" data-act="noise"><span class="tm-compose-menu-icon">${D.mute}</span><span class="tm-compose-menu-label">白噪音</span></button>
+            <button class="tm-compose-menu-item" data-act="jumptime"><span class="tm-compose-menu-icon">${D.clock}</span><span class="tm-compose-menu-label">跳转时间</span></button>
+            <button class="tm-compose-menu-item" data-act="takenow"><span class="tm-compose-menu-icon">${D.camera}</span><span class="tm-compose-menu-label">照下此时此刻</span></button>`;
+    }
+    function openPanel() {
+        const bar = document.querySelector('#tmoment-screen .tm-compose-toolbar');
+        const plus = document.getElementById('tm-plus-btn');
+        if (!bar || !plus || document.getElementById('tm-panel')) return;
+        const p = document.createElement('div');
+        p.className = 'tm-compose-menu-panel';
+        p.id = 'tm-panel';
+        p.innerHTML = composePanelHtml();
+        p.addEventListener('click', e => {
+            const item = e.target.closest('[data-act]');
+            if (!item) return;
+            panelAct(item.dataset.act);
+        });
+        bar.appendChild(p); bar.classList.add('tm-has-panel');
+        plus.classList.add('active');
+        plus.setAttribute('aria-expanded', 'true');
+    }
     function closePanel() {
         const p = document.getElementById('tm-panel');
-        if (p) p.style.display = 'none';
+        if (p) p.remove(); document.querySelectorAll('#tmoment-screen .tm-compose-toolbar.tm-has-panel').forEach(x => x.classList.remove('tm-has-panel'));
         const b = document.getElementById('tm-plus-btn');
-        if (b) b.classList.remove('active');
+        if (b) { b.classList.remove('active'); b.setAttribute('aria-expanded', 'false'); }
+    }
+    function toggleComposePanel() {
+        if (document.getElementById('tm-panel')) closePanel();
+        else openPanel();
     }
 
     function directiveAct(sc, text, hint) {
@@ -1510,8 +1521,24 @@
                     <div class="tm-translation-toggle"><span class="tm-translation-label">翻译</span><span class="tm-translation-arrow">▾</span></div>
                     <div class="tm-translation-body" style="display:none">${p.translation.map(t => `<p>${esc(t)}</p>`).join('')}</div>
                 </div>` : '';
+            // nuojiji 原版用户侧头部（.tc-header-user）：默认隐藏，套用原版格式主题时随 .tm-legacy-head 显示
+            const meU = meInfo(curScene());
+            const legacyUserHead = `<div class="tc-header-user tm-legacy-head">
+                <div class="tc-avatar-area-user">
+                    <div class="tc-avatar-frame-user">${meU.avatar ? `<img class="tc-avatar-img-user" src="${esc(meU.avatar)}" alt="">` : ''}</div>
+                    <div class="tc-avatar-badge-user">${esc(meU.name || '我')}</div>
+                </div>
+                <div class="tc-meta-area-user">
+                    <div class="tc-meta-title-user">${esc(meU.name || '我')}</div>
+                    <div class="tc-meta-subtitle-user"></div>
+                    <div class="tc-meta-stats-user"></div>
+                    <div class="tc-meta-extra-user"></div>
+                </div>
+                <div class="tc-avatar-overlay-user"></div>
+                <div class="tc-divider-user">· · ·</div>
+            </div>`;
             return `<div class="tm-para tm-para-user" data-pid="${p.id}">
-                ${chip}<div class="tm-body tm-body-user"><p>${esc(p.text)}</p></div>${trs}
+                ${legacyUserHead}${chip}<div class="tm-body tm-body-user"><p>${esc(p.text)}</p></div>${trs}
             </div>`;
         }
         const c = p.charId ? getChar(p.charId) : null;
@@ -1534,7 +1561,7 @@
         const tstr = `${pz(dd.getHours())}:${pz(dd.getMinutes())}`;
         // 「此时此刻」原版皮肤（.tc-header / .tc-meta-* 那套结构）的挂载点：默认隐藏，
         // 套用原版格式自定义 CSS 时由 #tmoment-screen.tm-legacy-head 切到这套结构显示
-        const legacyHead = `<div class="tc-header tm-legacy-head">
+        const legacyHead = `<div class="tc-header tm-legacy-head"><div class="tc-header-deco-top"></div>
             <div class="tc-header-main">
                 <div class="tc-avatar-area">
                     <div class="tc-avatar-frame">${avatarHtml(c, 'tc-avatar-img')}</div>
@@ -1576,7 +1603,10 @@
             <div class="tm-body tm-body-char">${bodyHtml(p.text, p)}</div>
             ${greetSwiperHtml(p)}
             ${cgHtml(p)}
-            ${p.think ? `<details class="tm-think"><summary>思维链</summary><div class="tm-think-body">${esc(p.think)}</div></details>` : ''}
+            ${p.think ? `<div class="tm-thinking tm-thinking-wrapper">
+                <button type="button" class="tm-thinking-toggle" aria-expanded="false"><span class="tm-thinking-icon"></span><span class="tm-thinking-label"></span><span class="tm-thinking-caret">▾</span></button>
+                <div class="tm-thinking-body tm-thinking-content tm-thinking-panel" style="display:none">${esc(p.think)}</div>
+            </div>` : ''}
         </div>`;
     }
 
@@ -1662,8 +1692,23 @@
                 if (e.target.closest('.tm-greeting-swiper')) return;
                 if (e.target.closest('.tm-pc-chip, .tm-pc-like')) return;
                 if (e.target.closest('.tm-translation-section')) return;
+                if (e.target.closest('.tm-thinking')) return;
                 e.stopPropagation();
                 openParaMenu(el.dataset.pid, e.clientX, e.clientY);
+            });
+        });
+        // nuojiji 思维链折叠：整块 tm-thinking 可点，切 aria-expanded 控制显示
+        box.querySelectorAll('.tm-thinking').forEach(w => {
+            w.addEventListener('click', e => {
+                e.stopPropagation();
+                const tg = w.querySelector('.tm-thinking-toggle');
+                const bd = w.querySelector('.tm-thinking-body');
+                if (!tg || !bd) return;
+                const open = tg.getAttribute('aria-expanded') === 'true';
+                tg.setAttribute('aria-expanded', open ? 'false' : 'true');
+                tg.classList.toggle('open', !open);
+                tg.classList.toggle('active', !open); w.classList.toggle('is-open', !open);
+                bd.style.display = open ? 'none' : 'block';
             });
         });
         box.querySelectorAll('.tm-translation-toggle').forEach(tg => {
@@ -2200,7 +2245,11 @@
         const code = normalizeTmCss(raw).replace(/<\/style/gi, '');
         st.textContent = code;
         const rootEl = screenEl();
-        if (rootEl) rootEl.classList.toggle('tm-legacy-head', !!code.trim() && cssUsesLegacySkin(raw));
+        if (rootEl) {
+            const on = !!code.trim();
+            rootEl.classList.toggle('tm-custom-on', on);
+            rootEl.classList.toggle('tm-legacy-head', on && cssUsesLegacySkin(raw));
+        }
         if (!code) return;
         clearTimeout(applyCustomCss._t);
         applyCustomCss._t = setTimeout(() => {
@@ -2797,30 +2846,32 @@
         const loading = items.some(x => x.status === 'loading');
         btn.style.display = (suggOn() && p) ? 'inline-flex' : 'none';
         btn.classList.toggle('open', suggOpen);
+        btn.classList.toggle('active', suggOpen);
         btn.innerHTML = (loading || suggBusy)
             ? '生成中…'
-            : `建议回应 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>`;
+            : `建议回应 <svg class="tm-suggestions-chevron${suggOpen ? ' flipped' : ''}" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>`;
         if (!suggOpen || !items.length) { panel.style.display = 'none'; panel.innerHTML = ''; return; }
         panel.style.display = 'flex';
-        panel.innerHTML = items.map((it, k) => `<div class="tm-sugg-card${it.status === 'loading' ? ' busy' : ''}" data-k="${k}">
-            <div class="tm-sugg-head">
-                <span class="tm-sugg-label">${esc(it.label)}</span>
-                <span class="tm-sugg-tools">
-                    <button class="tm-sugg-tool" data-a="edit" data-k="${k}" title="填入输入框编辑后再发送">${D.pen}</button>
-                    <button class="tm-sugg-tool" data-a="re" data-k="${k}" title="重新生成此回应">${D.regen}</button>
+        panel.innerHTML = items.map((it, k) => `<div class="tm-suggestion-item${it.status === 'loading' ? ' busy' : ''}" data-k="${k}">
+            <div class="tm-suggestion-header">
+                <span class="tm-suggestion-direction">${esc(it.label)}</span>
+                <span class="tm-suggestion-actions">
+                    <button class="tm-suggestion-reroll tm-suggestion-edit" data-a="edit" data-k="${k}" title="填入输入框编辑后再发送">${D.pen}</button>
+                    <button class="tm-suggestion-reroll" data-a="re" data-k="${k}" title="重新生成此回应">${D.regen}</button>
                 </span>
             </div>
-            <div class="tm-sugg-text">${it.status === 'loading' ? '生成中…' : esc(it.text)}</div>
+            <button class="tm-suggestion-text-btn" data-a="use" data-k="${k}"><span class="tm-suggestion-text">${it.status === 'loading' ? '生成中…' : esc(it.text)}</span></button>
         </div>`).join('');
         panel.onclick = async e => {
-            const a = e.target.closest('.tm-sugg-tool');
+            const a = e.target.closest('[data-a]');
             if (a) {
                 e.stopPropagation();
                 if (a.dataset.a === 'edit') useSugg(+a.dataset.k);
                 else if (a.dataset.a === 're') await refreshSugg(+a.dataset.k);
+                else if (a.dataset.a === 'use') useSugg(+a.dataset.k);
                 return;
             }
-            const card = e.target.closest('.tm-sugg-card');
+            const card = e.target.closest('.tm-suggestion-item');
             if (card) useSugg(+card.dataset.k);
         };
     }
@@ -3576,23 +3627,22 @@
         if (!body) return;
         const st = drawerState;
         const tools = `
-            <button class="tm-btn-icon" id="tm-pd-star" title="划线收藏" style="${st.view === 'favs' ? 'opacity:1;color:#e6a000' : ''}"><svg width="18" height="18" viewBox="0 0 24 24" fill="${st.view === 'favs' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6-5.4-2.9L6.6 19.7l1.1-6L3.2 9.4l6.1-.8z"/></svg></button>
-            <button class="tm-btn-icon" id="tm-pd-search" title="搜索" style="${st.showSearch ? 'opacity:1' : ''}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
-            <button class="tm-btn-icon" id="tm-pd-cal" title="跳到日期"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button>
-            <button class="tm-btn-icon" id="tm-drawer-close">${D.close}</button>`;
+            <span class="tm-pager-guard" hidden></span><button class="tm-btn-icon" id="tm-pd-star" title="划线收藏" style="${st.view === 'favs' ? 'opacity:1;color:#e6a000' : ''}"><svg width="18" height="18" viewBox="0 0 24 24" fill="${st.view === 'favs' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6-5.4-2.9L6.6 19.7l1.1-6L3.2 9.4l6.1-.8z"/></svg></button>
+            <button class="tm-btn-icon" id="tm-pd-cal" title="跳到日期" aria-label="日期"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button>
+            <button class="tm-btn-icon tm-session-close-btn" id="tm-drawer-close" title="返回" aria-label="返回">${D.close}</button>`;
         body.innerHTML = `
             <div class="tm-session-browser-header">
                 <span class="tm-session-browser-title">分页记录</span>
                 <span class="tm-pager-tools">${tools}</span>
+                ${st.view === 'favs' ? '' : `<div class="tm-drawer-grid">
+                    <button id="tm-pd-new" title="新建分页" class="tm-session-new-btn">${D.plus} 新建分页</button>
+                    <button id="tm-pd-observe" title="旁观分页" class="tm-session-observe-btn">${D.moon} 旁观分页</button>
+                    <button id="tm-pd-story" title="剧情分页" class="tm-session-story-btn">${D.leaf} 剧情分页</button>
+                    <button id="tm-pd-manage" title="管理分页" class="tm-session-manage-btn">${D.sliders.replace('width="20" height="20"', 'width="16" height="16"')} 管理</button>
+                </div>
+                <input class="tm-page-search tm-session-search-input" id="tm-pd-search-input" placeholder="搜分页名或正文…" value="${esc(st.search)}">`}
             </div>
             ${st.view === 'favs' ? `<div class="tm-fav-list" id="tm-fav-list"></div>` : `
-            <div class="tm-drawer-grid">
-                <button id="tm-pd-new">${D.plus} 新建分页</button>
-                <button id="tm-pd-observe">${D.moon} 旁观分页</button>
-                <button id="tm-pd-story">${D.leaf} 剧情分页</button>
-                <button id="tm-pd-manage">${D.sliders.replace('width="20" height="20"', 'width="16" height="16"')} 管理</button>
-            </div>
-            ${st.showSearch ? `<input class="tm-page-search" id="tm-pd-search-input" placeholder="搜分页名或正文…" value="${esc(st.search)}">` : ''}
             <div class="tm-drawer-list" id="tm-page-list"></div>
             ${st.manage ? `<div class="tm-manage-bar">
                 <button class="tm-btn plain" id="tm-pd-cancel">取消</button>
