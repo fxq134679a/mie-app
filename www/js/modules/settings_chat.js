@@ -268,13 +268,25 @@ function setupChatSettings() {
     }
     
     document.getElementById('chat-settings-btn').addEventListener('click', () => {
-        if (currentChatType === 'private') {
-            loadSettingsToSidebar();
-            switchScreen('chat-settings-screen');
-        } else if (currentChatType === 'group') {
-            loadGroupSettingsToSidebar();
+        /* iOS 上若加载设置数据时抛错（老数据缺字段/个别元素缺失），必须先保证能切进设置页，
+           再兜底加载；错误写进诊断 stage，方便手机端定位 */
+        if (currentChatType === 'group') {
+            try {
+                if (typeof loadGroupSettingsToSidebar === 'function') loadGroupSettingsToSidebar();
+            } catch (err) {
+                try { window.__mieBootStage = 'groupSettings load error: ' + (err && err.message); } catch (e2) { }
+                console.error('groupSettings load failed:', err);
+            }
             switchScreen('group-settings-screen');
+            return;
         }
+        try {
+            loadSettingsToSidebar();
+        } catch (err) {
+            try { window.__mieBootStage = 'charSettings load error: ' + (err && err.message); } catch (e2) { }
+            console.error('charSettings load failed:', err);
+        }
+        switchScreen('chat-settings-screen');
     });
 
     const moreSettingsBtn = document.getElementById('more-settings-btn');
