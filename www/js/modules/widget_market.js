@@ -1017,6 +1017,10 @@ async function deleteWidgets(ids) {
             return true;
         });
     }
+    // 关键数据立即落盘（不走防抖）：删完马上杀 App 也不丢，防止重启后组件复活
+    if (typeof persistGlobalKeysNow === 'function') {
+        try { await persistGlobalKeysNow(['widgetTemplates', 'addedWidgets', 'homeLayoutPages', 'homeLayoutOrder', 'deletedBuiltinWidgets']); } catch (err) { }
+    }
     await saveData();
     renderWidgetMarket();
     setupHomeScreen();

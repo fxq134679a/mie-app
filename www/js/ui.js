@@ -1,5 +1,36 @@
 // --- 界面交互逻辑 (js/ui.js) ---
 
+/* wbAskConfirm 全局兜底：世界书模块是懒加载的，启动后 window.wbAskConfirm 不存在，
+   消费方（小组件删除等）会退回原生 confirm——iOS WKWebView 对原生 confirm 的实现
+   不完全可靠（可能吞掉弹窗/返回 false）。这里提前挂一个同款页面内弹窗，
+   类名复用 worldbook.css 的样式；worldbook.js 懒加载后同名函数会自然覆盖它。 */
+if (typeof window.wbAskConfirm !== 'function') {
+    window.wbAskConfirm = function (title, message, okText) {
+        return new Promise(resolve => {
+            const overlay = document.createElement('div');
+            overlay.className = 'wb-prompt-overlay';
+            overlay.innerHTML = `
+                <div class="wb-prompt-card">
+                    <div class="wb-prompt-title"></div>
+                    <div class="wb-prompt-msg"></div>
+                    <div class="wb-prompt-actions">
+                        <button type="button" class="wb-prompt-btn wb-prompt-cancel">取消</button>
+                        <button type="button" class="wb-prompt-btn wb-prompt-ok">${String(okText || '确定').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))}</button>
+                    </div>
+                </div>
+            `;
+            overlay.querySelector('.wb-prompt-title').textContent = title || '确认';
+            overlay.querySelector('.wb-prompt-msg').textContent = message || '';
+            document.body.appendChild(overlay);
+            let done = false;
+            const finish = value => { if (done) return; done = true; overlay.remove(); resolve(value); };
+            overlay.querySelector('.wb-prompt-cancel').addEventListener('click', () => finish(false));
+            overlay.querySelector('.wb-prompt-ok').addEventListener('click', () => finish(true));
+            overlay.addEventListener('click', e => { if (e.target === overlay) finish(false); });
+        });
+    };
+}
+
 // DOM 元素缓存 (将在脚本加载时初始化)
 const homeScreen = document.getElementById('home-screen');
 let chatRoomScreen = document.getElementById('chat-room-screen');
@@ -5352,6 +5383,11 @@ function setupHomeScreen() {
             }
             if (Array.isArray(db.homeLayoutOrder)) {
                 db.homeLayoutOrder = db.homeLayoutOrder.filter(id => id !== instanceId);
+            }
+            // 关键数据立即落盘（不走 700ms 防抖、不等全库大写入）：
+            // 手机上全库分块写要数秒，删完马上杀 App 会静默丢 → 重启后组件「复活」
+            if (typeof persistGlobalKeysNow === 'function') {
+                try { await persistGlobalKeysNow(['addedWidgets', 'homeLayoutPages', 'homeLayoutOrder']); } catch (err) { }
             }
             try { await saveData(); } catch (err) { console.error('删除小组件保存失败:', err); }
             const wasEdit = isHomeEditMode;
