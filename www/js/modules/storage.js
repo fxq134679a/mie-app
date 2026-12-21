@@ -1120,6 +1120,29 @@ async function downloadSoloBackup(jsonString, fileName) {
     }
 }
 
+// 单独备份导出：给每个条目补齐全部设置字段的默认值（原值优先），保证备份里“所有条目设置”都明确带上
+function wbSoloExportNormalize(item) {
+    if (!item || item.type === 'folder') return item;
+    const defaults = {
+        category: '', keys: '', keysSecondary: '', selectiveLogic: 0, constant: false,
+        useProbability: false, probability: 100, priority: 'medium', position: 0, depth: 4, role: 0,
+        order: 100, scanDepth: '', caseSensitive: false, matchWholeWords: true,
+        group: '', groupWeight: 100, groupOverride: false, sticky: 0, cooldown: 0, delay: 0,
+        excludeRecursion: false, preventRecursion: false, delayUntilRecursion: false,
+        disable: false, wbType: (item.entryType === 'jailbreak' ? 'jailbreak' : 'normal'),
+        entryType: (item.wbType === 'jailbreak' || item.entryType === 'jailbreak') ? 'jailbreak' : 'normal',
+        channel: 'all', chatScope: 'all', onlyOwners: [],
+        updatedAt: (typeof item.updatedAt === 'number' ? item.updatedAt : 0),
+        _wbV2: true, _wbV3: true
+    };
+    const out = Object.assign({}, item);
+    Object.keys(defaults).forEach(k => {
+        if (out[k] === undefined || out[k] === null) out[k] = defaults[k];
+    });
+    if (!Array.isArray(out.onlyOwners)) out.onlyOwners = [];
+    return out;
+}
+
 async function handleWorldBookExport() {
     if (typeof window.mieEnsureTablesLoaded === 'function') {
         try { await window.mieEnsureTablesLoaded(['worldBooks']); } catch (e) { }
@@ -1131,7 +1154,7 @@ async function handleWorldBookExport() {
             type: 'worldbook-backup',
             version: appVersion,
             timestamp: new Date().toISOString(),
-            worldBooks: db.worldBooks || [],
+            worldBooks: (db.worldBooks || []).map(item => wbSoloExportNormalize(item)),
             wbCategories: db.wbCategories || []
         };
         await downloadSoloBackup(JSON.stringify(payload), `WorldBook_Backup_${new Date().toISOString().slice(0,10)}.ee`);

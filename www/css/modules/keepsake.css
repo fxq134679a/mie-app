@@ -125,6 +125,12 @@
     border-radius: 22px;
     box-shadow: 0 18px 44px rgba(20, 22, 30, .17), 0 2px 8px rgba(20, 22, 30, .06), inset 0 1px 0 rgba(255, 255, 255, .92);
 }
+/* 展开过程中直接保持最终磨砂质感：不要先变透明、落定后再闪成磨砂 */
+#keepsake-screen .lg-pop.is-opening .ks-char-menu.lg-pop__panel {
+    opacity: 1 !important;
+    -webkit-backdrop-filter: blur(26px) saturate(1.9) !important;
+    backdrop-filter: blur(26px) saturate(1.9) !important;
+}
 .ks-char-menu.lg-pop__panel .ks-char-list { padding: 2px 0; }
 
 /* 空收藏库提示 */

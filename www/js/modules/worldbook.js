@@ -884,16 +884,13 @@ function wbCollectEntriesDeep(folderId) {
     return out;
 }
 
-/** 导出一本书（含子条目）为酒馆 world info 格式 JSON，导回我们或酒馆都能读 */
-function wbExportCurrentBook() {
-    const current = wbPathStack[wbPathStack.length - 1] || {};
-    if (!current.id) { showToast('先进到一本世界书里再导出'); return; }
-    const folder = db.worldBooks.find(w => w && w.id === current.id);
-    if (!folder) { showToast('这本世界书不存在了'); return; }
+/** 组装「当前这本书」的导出数据：酒馆 world info 通用字段 + _mie 扩展（全部 MIE 条目/书籍设置） */
+function wbBuildBookExportData(folder) {
     const entries = wbCollectEntriesDeep(folder.id);
-    if (!entries.length) { showToast('这本世界书还没有条目'); return; }
     const data = { name: folder.name || '世界书', entries: {} };
+    const wbTypeOk = ['normal', 'html', 'jailbreak', 'world', 'relation', 'storyline', 'location', 'imagegen'];
     entries.forEach((it, i) => {
+        const wbType = wbTypeOk.indexOf(it.wbType) >= 0 ? it.wbType : ((it.entryType === 'jailbreak') ? 'jailbreak' : 'normal');
         data.entries[String(i)] = {
             uid: i,
             comment: it.name || '',
@@ -923,9 +920,48 @@ function wbExportCurrentBook() {
             caseSensitive: !!it.caseSensitive,
             matchWholeWords: it.matchWholeWords !== false,
             priority: it.priority || 'medium',
-            wbType: it.wbType || 'normal'
+            wbType: wbType,
+            /* 以下为 MIE 专属设置（酒馆会忽略这些多出来的字段，导回 MIE 时原样恢复） */
+            entryType: (wbType === 'jailbreak' || it.entryType === 'jailbreak') ? 'jailbreak' : 'normal',
+            channel: (it.channel === 'online' || it.channel === 'offline') ? it.channel : 'all',
+            chatScope: (it.chatScope === 'private' || it.chatScope === 'group') ? it.chatScope : 'all',
+            onlyOwners: Array.isArray(it.onlyOwners) ? it.onlyOwners.map(String).filter(Boolean) : [],
+            category: it.category || '',
+            enabled: !(it.enabled === false || it.disable === true),
+            /* 原始关键词字符串：保留用户写的分隔符（中/英文逗号、顿号），导回 MIE 时原样恢复 */
+            keysRaw: it.keys || '',
+            keysSecondaryRaw: it.keysSecondary || ''
         };
     });
+    /* 书级设置：只给 MIE 自己导回用 */
+    data._mie = {
+        format: 'mie-worldbook',
+        version: (typeof appVersion !== 'undefined' ? appVersion : ''),
+        exportedAt: new Date().toISOString(),
+        book: {
+            name: folder.name || '世界书',
+            cover: folder.cover || '',
+            note: folder.note || '',
+            enabled: folder.enabled !== false,
+            global: folder.global === true,
+            channel: (folder.channel === 'online' || folder.channel === 'offline') ? folder.channel : 'all',
+            priority: (folder.priority === 'fixed' || folder.priority === 'high' || folder.priority === 'low' || folder.priority === 'medium') ? folder.priority : '',
+            recursion: folder.recursion === true,
+            maxRecursionSteps: (folder.maxRecursionSteps === undefined || folder.maxRecursionSteps === null) ? 3 : folder.maxRecursionSteps
+        }
+    };
+    return data;
+}
+
+/** 导出一本书（含子条目）为酒馆 world info 格式 JSON，导回我们或酒馆都能读 */
+function wbExportCurrentBook() {
+    const current = wbPathStack[wbPathStack.length - 1] || {};
+    if (!current.id) { showToast('先进到一本世界书里再导出'); return; }
+    const folder = db.worldBooks.find(w => w && w.id === current.id);
+    if (!folder) { showToast('这本世界书不存在了'); return; }
+    const entries = wbCollectEntriesDeep(folder.id);
+    if (!entries.length) { showToast('这本世界书还没有条目'); return; }
+    const data = wbBuildBookExportData(folder);
     const json = JSON.stringify(data, null, 2);
     const fileName = (folder.name || '世界书').replace(/[\\/:*?"<>|]/g, '_') + '.json';
     try {
@@ -1729,102 +1765,6 @@ function wbAskName(title, placeholder, defaultValue) {
     });
 }
 
-/**
- * 编辑当前世界书：改名 + 全局开关 + 封面上传
- * @returns {Promise<{name: string, global: boolean, cover: string|null, coverChanged: boolean}|null>}
- */
-function wbAskFolderEdit(folder) {
-    return new Promise(resolve => {
-        const overlay = document.createElement('div');
-        overlay.className = 'wb-prompt-overlay';
-        overlay.innerHTML = `
-            <div class="wb-prompt-card">
-                <div class="wb-prompt-title">编辑世界书</div>
-                <input class="wb-prompt-input" type="text">
-                <label class="wb-edit-global-row">
-                    <input type="checkbox" class="wb-edit-global-cb">
-                    <span>全局世界书</span>
-                </label>
-                <label class="wb-edit-global-row">
-                    <input type="checkbox" class="wb-edit-enabled-cb">
-                    <span>启用这本书</span>
-                </label>
-                <div class="wb-edit-cover-row">
-                    <div class="wb-edit-cover-preview"></div>
-                    <div class="wb-edit-cover-actions">
-                        <button type="button" class="wb-edit-cover-btn">上传封面</button>
-                        <button type="button" class="wb-edit-cover-reset">恢复默认</button>
-                    </div>
-                    <input type="file" class="wb-edit-cover-file" accept="image/*" hidden>
-                </div>
-                <div class="wb-prompt-actions">
-                    <button type="button" class="wb-prompt-btn wb-prompt-cancel">取消</button>
-                    <button type="button" class="wb-prompt-btn wb-prompt-ok">保存</button>
-                </div>
-            </div>
-        `;
-        const input = overlay.querySelector('.wb-prompt-input');
-        const globalCb = overlay.querySelector('.wb-edit-global-cb');
-        const enabledCb = overlay.querySelector('.wb-edit-enabled-cb');
-        const preview = overlay.querySelector('.wb-edit-cover-preview');
-        const fileInput = overlay.querySelector('.wb-edit-cover-file');
-        input.value = folder.name || '';
-        globalCb.checked = !!folder.global;
-        if (enabledCb) enabledCb.checked = folder.enabled !== false;
-
-        let coverData = folder.cover || null;
-        let coverChanged = false;
-        const refreshPreview = () => {
-            preview.style.backgroundImage = coverData ? `url("${coverData}")` : '';
-        };
-        refreshPreview();
-        document.body.appendChild(overlay);
-
-        let done = false;
-        const finish = value => {
-            if (done) return;
-            done = true;
-            overlay.remove();
-            resolve(value);
-        };
-        const submit = () => {
-            const name = input.value.trim();
-            if (!name) { showToast('名称不能为空'); return; }
-            finish({ name, global: !!globalCb.checked, enabled: enabledCb ? !!enabledCb.checked : true, cover: coverData, coverChanged });
-        };
-        overlay.querySelector('.wb-prompt-cancel').addEventListener('click', () => finish(null));
-        overlay.querySelector('.wb-prompt-ok').addEventListener('click', submit);
-        overlay.addEventListener('click', e => {
-            if (e.target === overlay) finish(null);
-        });
-        input.addEventListener('keydown', e => {
-            if (e.key === 'Enter') { e.preventDefault(); submit(); }
-            else if (e.key === 'Escape') finish(null);
-        });
-        overlay.querySelector('.wb-edit-cover-btn').addEventListener('click', () => fileInput.click());
-        overlay.querySelector('.wb-edit-cover-reset').addEventListener('click', () => {
-            coverData = null;
-            coverChanged = true;
-            refreshPreview();
-        });
-        fileInput.addEventListener('change', async () => {
-            const file = fileInput.files && fileInput.files[0];
-            if (!file) return;
-            try {
-                const dataUrl = await compressImage(file, { quality: 0.7, maxWidth: 512, maxHeight: 512 });
-                coverData = dataUrl;
-                coverChanged = true;
-                refreshPreview();
-                showToast('封面已选择，保存后生效');
-            } catch (err) {
-                console.error('封面图片处理失败:', err);
-                showToast('封面图片处理失败');
-            }
-        });
-        setTimeout(() => { input.focus(); input.select(); }, 60);
-    });
-}
-
 function openWorldBookTxtImportModal() {
     const folders = (db.worldBooks || []).filter(item => item && item.type === 'folder' && item.id);
     const folderMap = new Map(folders.map(folder => [folder.id, folder]));
@@ -2087,27 +2027,46 @@ function wbParseWorldBookJson(data) {
         const content = typeof item.content === 'string' ? item.content : String(item.entry == null ? '' : item.entry);
         if (!content.trim()) return;
 
-        const keys = toStr(item.key !== undefined && item.key !== null ? item.key : item.keys).trim();
-        const keysSecondary = toStr(item.keysecondary !== undefined && item.keysecondary !== null ? item.keysecondary : item.keysSecondary).trim();
+        const keysSrc = (typeof item.keysRaw === 'string' && item.keysRaw.trim() !== '')
+            ? item.keysRaw
+            : toStr(item.key !== undefined && item.key !== null ? item.key : item.keys);
+        const keysSrcSecondary = (typeof item.keysSecondaryRaw === 'string' && item.keysSecondaryRaw.trim() !== '')
+            ? item.keysSecondaryRaw
+            : toStr(item.keysecondary !== undefined && item.keysecondary !== null ? item.keysecondary : item.keysSecondary);
+        const keys = keysSrc.trim();
+        const keysSecondary = keysSrcSecondary.trim();
         const title = wbCleanImportName(item.comment || item.name)
             || wbCleanImportName(keys).slice(0, 24)
             || `条目 ${index + 1}`;
 
         // 没有关键词的条目在项目里等于永不触发，按项目自身迁移规则转常驻
         const constant = wbImportFlag(item.constant, false) || (!keys && !keysSecondary);
+        const wbTypeOk = ['normal', 'html', 'jailbreak', 'world', 'relation', 'storyline', 'location', 'imagegen'];
+        const fallbackType = (item.entryType === 'jailbreak' || item.priority === 'limit_break' || item.wbType === 'jailbreak') ? 'jailbreak' : 'normal';
+        const wbType = wbTypeOk.indexOf(item.wbType) >= 0 ? item.wbType : fallbackType;
+        const entryType = (wbType === 'jailbreak' || item.entryType === 'jailbreak') ? 'jailbreak' : 'normal';
+        const priorityRaw = item.priority;
+        const priority = (priorityRaw === 'fixed' || priorityRaw === 'high' || priorityRaw === 'low') ? priorityRaw : 'medium';
+        const channelRaw = item.channel;
+        const channel = (channelRaw === 'online' || channelRaw === 'offline') ? channelRaw : 'all';
+        const chatScopeRaw = item.chatScope;
+        const chatScope = (chatScopeRaw === 'private' || chatScopeRaw === 'group') ? chatScopeRaw : 'all';
+        const onlyOwners = Array.isArray(item.onlyOwners) ? item.onlyOwners.map(String).filter(Boolean) : [];
+        const category = item.category == null ? '' : String(item.category);
+        const disabled = wbImportFlag(item.disable, false) || item.enabled === false;
 
         entries.push({
             type: 'entry',
             name: title,
             content,
-            category: '',
+            category,
             keys,
             keysSecondary,
             selectiveLogic: wbImportNum(item.selectiveLogic, 0),
             constant,
             useProbability: wbImportFlag(item.useProbability, false),
             probability: wbImportNum(item.probability, 100),
-            priority: (item.priority === 'high' || item.priority === 'low') ? item.priority : 'medium',
+            priority,
             position: wbImportNum(item.position, 0) === 4 ? 4 : 0,
             depth: wbImportNum(item.depth, 4),
             role: wbImportNum(item.role, 0),
@@ -2124,10 +2083,15 @@ function wbParseWorldBookJson(data) {
             excludeRecursion: wbImportFlag(item.excludeRecursion, false),
             preventRecursion: wbImportFlag(item.preventRecursion, false),
             delayUntilRecursion: wbImportFlag(item.delayUntilRecursion, false),
-            disable: wbImportFlag(item.disable, false),
-            entryType: 'normal',
-            chatScope: 'all',
-            _wbV2: true
+            disable: disabled,
+            wbType,
+            entryType,
+            channel,
+            chatScope,
+            onlyOwners,
+            updatedAt: Date.now(),
+            _wbV2: true,
+            _wbV3: true
         });
     });
 
@@ -2168,6 +2132,7 @@ function openWorldBookJsonImportModal() {
 
     let selectedFile = null;
     let parsedEntries = null;
+    let parsedMeta = null;
     let importing = false;
 
     const setError = message => { errorEl.textContent = message || ''; };
@@ -2188,6 +2153,7 @@ function openWorldBookJsonImportModal() {
         if (!file) return;
         selectedFile = null;
         parsedEntries = null;
+        parsedMeta = null;
         summaryEl.style.display = 'none';
         setError('');
 
@@ -2204,6 +2170,7 @@ function openWorldBookJsonImportModal() {
             const raw = await file.text();
             const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
             parsedEntries = wbParseWorldBookJson(data);
+            parsedMeta = (data && data._mie && typeof data._mie === 'object') ? data._mie : null;
             selectedFile = file;
             fileNameEl.textContent = `${file.name} · ${size}`;
 
@@ -2246,6 +2213,23 @@ function openWorldBookJsonImportModal() {
 
             const folderId = `wb_f_${Date.now()}`;
             const folder = { id: folderId, parentId, type: 'folder', name: bookName, _wbV2: true };
+            // MIE 导出的文件带书级设置（_mie.book）：封面、备注、启用、全局、适用模式、全书优先级、递归扫描原样恢复
+            const mieBook = (parsedMeta && parsedMeta.book && typeof parsedMeta.book === 'object') ? parsedMeta.book : null;
+            if (mieBook) {
+                if (typeof mieBook.cover === 'string' && mieBook.cover) folder.cover = mieBook.cover;
+                if (mieBook.note) folder.note = String(mieBook.note);
+                if (mieBook.enabled === false) folder.enabled = false;
+                if (mieBook.global === true) folder.global = true;
+                if (mieBook.channel === 'online' || mieBook.channel === 'offline') folder.channel = mieBook.channel;
+                if (mieBook.priority === 'fixed' || mieBook.priority === 'high' || mieBook.priority === 'medium' || mieBook.priority === 'low') folder.priority = mieBook.priority;
+                if (mieBook.recursion === true) folder.recursion = true;
+                if (mieBook.maxRecursionSteps !== undefined && mieBook.maxRecursionSteps !== null) {
+                    const steps = parseInt(mieBook.maxRecursionSteps, 10);
+                    if (Number.isFinite(steps)) folder.maxRecursionSteps = Math.min(10, Math.max(1, steps));
+                }
+                folder.updatedAt = Date.now();
+                folder._wbV3 = true;
+            }
             if (parentId === null && wbViewMode === 'cat' && wbCurrentCategoryId && wbCurrentCategoryId !== WB_CAT_UNCATEGORIZED_ID) {
                 folder.wbCategoryId = wbCurrentCategoryId;
             }
@@ -2258,6 +2242,11 @@ function openWorldBookJsonImportModal() {
                     parentId: folderId
                 }));
             });
+
+            // 备份里的书是「全局世界书」：导入后把它的启用条目绑定到所有角色和群组
+            if (folder.global === true && typeof bindGlobalFolderToAll === 'function') {
+                try { await bindGlobalFolderToAll(folderId); } catch (e) { console.warn('[世界书导入] 全局绑定失败:', e); }
+            }
 
             let persisted = true;
             try {
@@ -2575,41 +2564,6 @@ async function setupWorldBookApp() {
             e.stopPropagation();
             newMenu.style.display = 'none';
             openWorldBookJsonImportModal();
-        });
-    }
-
-    // 编辑当前世界书：改名 / 设为全局
-    const editFolderItem = document.getElementById('wb-menu-edit-folder');
-    if (editFolderItem) {
-        editFolderItem.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            newMenu.style.display = 'none';
-            const currentFolder = wbPathStack[wbPathStack.length - 1];
-            if (!currentFolder || !currentFolder.id) return;
-            const folder = db.worldBooks.find(wb => wb.id === currentFolder.id && wb.type === 'folder');
-            if (!folder) return;
-
-            const result = await wbAskFolderEdit(folder);
-            if (!result) return;
-
-            const wasGlobal = !!folder.global;
-            if (wasGlobal !== result.global) {
-                if (result.global) await bindGlobalFolderToAll(folder.id);
-                else await unbindGlobalFolderFromAll(folder.id);
-            }
-            folder.name = result.name;
-            folder.global = result.global;
-            folder.enabled = result.enabled !== false;
-            if (result.global) folder.wbCategoryId = WB_CAT_GLOBAL_ID;
-            else if (folder.wbCategoryId === WB_CAT_GLOBAL_ID) folder.wbCategoryId = null;
-            if (result.coverChanged) {
-                if (result.cover) folder.cover = result.cover;
-                else delete folder.cover;
-            }
-            currentFolder.name = result.name;
-            await saveData();
-            renderWorldBookList();
-            showToast('世界书已更新');
         });
     }
 
@@ -3040,13 +2994,11 @@ function renderWorldBookList() {
     const newEntryItem = document.getElementById('wb-menu-new-entry');
     const importTxtItem = document.getElementById('wb-menu-import-txt');
     const batchAdvMenuItem = document.getElementById('wb-menu-batch-adv');
-    const editFolderMenuItem = document.getElementById('wb-menu-edit-folder');
     const manageCatsItem = document.getElementById('wb-menu-manage-cats');
     const moveIntoCatItem = document.getElementById('wb-menu-move-into-cat');
     const editCatItem = document.getElementById('wb-menu-edit-cat');
     if (newBookItem) newBookItem.style.display = (atRoot && !catIsGlobal) ? 'block' : 'none';
     if (newEntryItem) newEntryItem.style.display = atRoot ? 'none' : 'block';
-    if (editFolderMenuItem) editFolderMenuItem.style.display = atRoot ? 'none' : 'block';
     if (importTxtItem) importTxtItem.style.display = (atRoot && !inCatPage) ? 'block' : 'none';
     if (batchAdvMenuItem) batchAdvMenuItem.style.display = atRoot ? 'none' : 'block';
     if (manageCatsItem) manageCatsItem.style.display = atCatGrid ? 'block' : 'none';

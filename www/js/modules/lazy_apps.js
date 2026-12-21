@@ -66,7 +66,7 @@
             amdGuardCount: 3
         },
         'worldbook': {
-            js: ['js/modules/worldbook.js?v=20261218wb4'],
+            js: ['js/modules/worldbook.js?v=20261221wb1'],
             tables: ['worldBooks'],
             afterLoad: async function () {
                 if (typeof setupWorldBookApp === 'function') {
