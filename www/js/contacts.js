@@ -121,7 +121,25 @@ function setupContactsScreen() {
     if (pcRegenBtn) {
         pcRegenBtn.addEventListener('click', () => {
             const charId = pcRegenBtn.dataset.charId;
-            if (charId && window.MieCharProfile) window.MieCharProfile.regenerate(charId);
+            if (charId && window.MieCharProfile) {
+                if (window.MieCharProfile.askRegenerate) window.MieCharProfile.askRegenerate(charId);
+                else window.MieCharProfile.regenerate(charId);
+            }
+        });
+    }
+    // 角色档案弹窗左上角回形针：点击先确认，再重新生成
+    const pcRegenClip = document.getElementById('pc2-regen-clip');
+    if (pcRegenClip) {
+        pcRegenClip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const modal = document.getElementById('profile-card-modal');
+            const charId = modal && modal.dataset.charId;
+            if (!charId) return;
+            if (window.MieCharProfile && window.MieCharProfile.askRegenerate) {
+                window.MieCharProfile.askRegenerate(charId);
+            } else if (typeof showToast === 'function') {
+                showToast('角色档案功能未就绪');
+            }
         });
     }
 

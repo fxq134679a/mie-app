@@ -511,11 +511,6 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             systemPrompt += window.GlassBar.buildPromptSection(chat);
         }
 
-        // 小厨房状态注入（启用过厨房的私聊角色才有）
-        if (window.MieKitchen && typeof window.MieKitchen.buildPromptSection === 'function') {
-            systemPrompt += window.MieKitchen.buildPromptSection(chat, chatType);
-        }
-
         // 情侣空间邀请：只在「这个角色手上有未处理的邀请」时才注入
         if (window.CoupleSpace && typeof window.CoupleSpace.buildPromptSection === 'function') {
             systemPrompt += window.CoupleSpace.buildPromptSection(chatType, chat);
@@ -1251,7 +1246,6 @@ function createJournalFromChat(character, rawTitle, body) {
     };
     character.roleDiaries.push(entry);
     try { if (typeof saveData === 'function') saveData(); } catch (e) { /* 保存失败也先留在内存 */ }
-    if (window.MieKitchen) { try { window.MieKitchen.rewardDiary(character.id); } catch (e) { /* 忽略 */ } }
     const screen = document.getElementById('memory-journal-screen');
     if (screen && screen.classList.contains('active') && typeof renderJournalList === 'function') renderJournalList();
     return entry;
@@ -1454,11 +1448,6 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
     // 情侣空间邀请：识别 <couple-accept> / <couple-decline>，定关系并摘掉标签
     if (window.CoupleSpace && typeof window.CoupleSpace.onReply === 'function' && targetChatType === 'private') {
         fullResponse = window.CoupleSpace.onReply(fullResponse, chat, targetChatType);
-    }
-    // 小厨房：解析暗号（[买菜][吃][零食][开锅]…），执行并从展示文本剔除，回执下一轮带回
-    if (window.MieKitchen && targetChatType === 'private') {
-        fullResponse = window.MieKitchen.onReply(fullResponse, chat, targetChatType);
-        window.MieKitchen.countChatMsg && window.MieKitchen.countChatMsg(chat.id);
     }
     // 不明液体：解析【不明液体:数值】驱动进度条，标记从展示文本剔除
     if (window.GlassBar && typeof window.GlassBar.onReply === 'function' && targetChatType === 'private') {

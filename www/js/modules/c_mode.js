@@ -2478,7 +2478,7 @@
         borrowArm();
         let ticks = 0;
         borrowTimer = setInterval(() => {
-            // 前 600ms 不收：檐廊这类 APP 是异步打开的，太早查会以为「没开过」
+            // 前 600ms 不收：懒加载 APP 是异步打开的，太早查会以为「没开过」
             if (++ticks > 1500 || !isEnabled() || (ticks >= 3 && borrowArmed && borrowClosed())) endBorrow();
         }, 200);
         watchBorrowClose();
@@ -2495,8 +2495,6 @@
     function watchBorrowClose() {
         if (!window.MutationObserver) return;
         const nodes = Array.prototype.slice.call(document.querySelectorAll('.screen, .modal-overlay, .action-sheet-overlay'));
-        const eng = document.getElementById('engawa-porch-overlay');
-        if (eng) nodes.push(eng);
         // 借的是弹窗这类不属于 .screen 的东西（气泡库），open() 之后才建出来，单独盯住它
         const own = borrowElId ? document.getElementById(borrowElId) : null;
         if (own && nodes.indexOf(own) < 0) nodes.push(own);
@@ -2602,8 +2600,7 @@
         'app-worldbook': ['b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.2C10.3 5.7 7.8 5 4.6 5.2v12.2c3.2-.2 5.7.5 7.4 2 1.7-1.5 4.2-2.2 7.4-2V5.2c-3.2-.2-5.7.5-7.4 2Z"/><path d="M12 7.2v12.2"/></svg>'],
         'app-customize': ['p', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 19.4l1-4L15.9 5.1a2 2 0 0 1 2.8 0l.9.9a2 2 0 0 1 0 2.8L9.3 19.1l-4.7.3Z"/><path d="M14.2 6.8l3 3"/><path d="M4.2 4.2v3.2M2.6 5.8h3.2"/></svg>'],
         'app-tutorial': ['y', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="2.8"/><path d="M4.2 7.4 12 13.2l7.8-5.8"/></svg>'],
-        'app-console': ['t', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4.6" width="17.6" height="14.8" rx="3"/><path d="M7 10.2l2.4 2.2L7 14.6"/><path d="M12.4 14.6h4.4"/></svg>'],
-        'app-widget-market': ['k', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="3.4" width="7.2" height="7.2" rx="2.2"/><rect x="13.4" y="3.4" width="7.2" height="7.2" rx="2.2"/><rect x="3.4" y="13.4" width="7.2" height="7.2" rx="2.2"/><circle cx="17" cy="17" r="3.4"/></svg>'],
+                'app-widget-market': ['k', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="3.4" width="7.2" height="7.2" rx="2.2"/><rect x="13.4" y="3.4" width="7.2" height="7.2" rx="2.2"/><rect x="3.4" y="13.4" width="7.2" height="7.2" rx="2.2"/><circle cx="17" cy="17" r="3.4"/></svg>'],
         'app-reader': ['o', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 6.2a2 2 0 0 1 2-2h11.6v15.6H7.2a2 2 0 0 1-2-2Z"/><path d="M9.2 8.8h6.4M9.2 12.2h6.4"/></svg>'],
         'app-vocab': ['g', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6"/><path d="M7.4 15.4l2.6-6.6 2.6 6.6"/><path d="M8.5 13.2h3"/><path d="M16.6 8.8v6.6"/></svg>'],
         'app-placeholder': ['y', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="3"/><path d="M3.2 10.4h12.4a2.4 2.4 0 0 1 0 4.8H3.2"/><circle cx="15.2" cy="12.8" r=".95" fill="currentColor" stroke="none"/></svg>'],
@@ -2614,11 +2611,9 @@
         'app-xiaohongshu': ['r', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="5"/><path d="M12 16.6l-3.3-3.3a2.35 2.35 0 1 1 3.3-3.3 2.35 2.35 0 1 1 3.3 3.3Z"/></svg>'],
         'app-jili': ['b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="7.6" width="17.2" height="11.8" rx="3.2"/><path d="M7.4 4.6 9.8 7.6M16.6 4.6 14.2 7.6"/><path d="M9.2 11.8v3M14.8 11.8v3"/></svg>'],
         'app-radio': ['r', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 17V6.6l7.4-1.6v10"/><circle cx="8" cy="17.2" r="2.2"/><circle cx="15.4" cy="15.2" r="2.2"/></svg>'],
-        'app-treasure-map': ['t', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 5.4 3.4 7.4v11.2l5.8-2 5.8 2 5.6-2V5.4l-5.6 2Z"/><path d="M9.2 5.4v11.2M15 7.4v11.2"/></svg>'],
         'app-tongye': ['g', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4.4h8.2l3 3v9.4a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2V6.4a2 2 0 0 1 2-2Z"/><path d="M12.6 18.8v.8a2 2 0 0 1-2 2H5.6a2 2 0 0 1-2-2v-9.4a2 2 0 0 1 2-2h1"/></svg>'],
         'app-diary': ['p', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.4" y="4" width="13.6" height="16" rx="2.4"/><path d="M9.6 4v16"/><path d="M12.2 9h5.2M12.2 12.6h5.2"/><path d="M3.6 7.6h2.8M3.6 12h2.8M3.6 16.4h2.8"/></svg>'],
         'app-memory': ['b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 8.6a1.7 1.7 0 0 1 1.7-1.7h3.3l2 2.2h6.1a1.7 1.7 0 0 1 1.7 1.7v7.3a1.7 1.7 0 0 1-1.7 1.7H6.3a1.7 1.7 0 0 1-1.7-1.7Z"/><path d="M12 11.8l1.1 2.1 2.3.35-1.65 1.6.4 2.3-2.15-1.1-2.15 1.1.4-2.3-1.65-1.6 2.3-.35Z"/></svg>'],
-        'app-engawa': ['p', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 11.2 12 5.4l8.6 5.8"/><path d="M5.6 12.6v6.8M18.4 12.6v6.8M4.4 19.6h15.2"/><circle cx="12" cy="15.4" r="2.2"/></svg>'],
         'app-have-you-eaten': ['k', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12.6h16.8c0 4-3.8 6.8-8.4 6.8s-8.4-2.8-8.4-6.8Z"/><path d="M13.4 4.6 19.8 9M16.4 4.2l3.4 2.4"/></svg>'],
     };
     const C_APP_TONES = ['g', 'b', 'o', 't', 'p', 'r', 'y', 'k'];
@@ -2635,7 +2630,7 @@
 
     // 发现页自己的顺序：常用的排前面，工具类排最后；钱包和小组件不在这页出现
     const C_DISC_FRONT = ['app-chat', 'app-api', 'app-worldbook', 'app-x', 'app-shop', 'app-xiaohongshu', 'app-diary', 'app-jili', 'app-have-you-eaten'];
-    const C_DISC_TAIL = ['app-console', 'app-vocab', 'app-knowledge', 'app-treasure-map'];
+    const C_DISC_TAIL = ['app-vocab', 'app-knowledge'];
     const C_DISC_HIDE = ['app-placeholder', 'app-widget-market'];
 
     function discOrder(list) {
@@ -2696,8 +2691,7 @@
     function bBusy() {
         const on = document.querySelectorAll('.screen.active');
         for (const s of on) { if (s.id !== 'home-screen') return true; }
-        const ov = document.getElementById('engawa-porch-overlay');
-        return !!(ov && ov.style.display === 'flex');
+        return false;
     }
 
     function appAnchor(id, target) {

@@ -7,15 +7,6 @@
     'use strict';
 
     var GROUPS = {
-        'engawa': {
-            css: ['css/modules/engawa.css?v=20261211fs1'],
-            js: [
-                'js/data/engawa-artworks.js?v=20261211fs1',
-                'js/data/engawa/engawa_data.js?v=20261211fs1',
-                'js/data/engawa/engawa_history.js?v=20261211fs1',
-                'js/modules/engawa.js?v=20261211fs1'
-            ]
-        },
         'jili': {
             css: ['css/modules/jili.css?v=20261213jl1'],
             js: [
@@ -34,11 +25,11 @@
             js: ['js/modules/tmoment_html.js?v=20261217css1']
         },
         'xhs': {
-            css: ['css/modules/xiaohongshu.css?v=20261211fs1'],
+            css: ['css/modules/xiaohongshu.css?v=20261221xhs19'],
             js: [
-                'js/modules/xiaohongshu_core.js?v=20261211fs1',
-                'js/modules/xiaohongshu_html.js',
-                'js/modules/xiaohongshu.js?v=20261211fs1'
+                'js/modules/xiaohongshu_core.js?v=20261221xhs11',
+                'js/modules/xiaohongshu_html.js?v=20261221xhs8',
+                'js/modules/xiaohongshu.js?v=20261221xhs19'
             ]
         },
         'preset': {
@@ -51,14 +42,11 @@
         },
         'radio': {
             css: [
-                'css/modules/radio.css?v=20261211fs1',
-                'css/modules/radio_ovo_host.css?v=20261211fs1',
-                'css/modules/radio_ovo.css?v=20261211fs1'
+                'css/modules/radio.css?v=20261219noovo'
             ],
             js: [
                 'js/modules/radio_html.js',
-                'js/modules/radio.js?v=20261211fs1',
-                'js/modules/radio_ovo.js?v=20261211fs1'
+                'js/modules/radio.js?v=20261219noovo'
             ]
         },
         'reader': {
@@ -97,7 +85,7 @@
         },
         'xmods': {
             js: [
-                'js/modules/x_bridge.js?v=20261211fs1',
+                'js/modules/x_bridge.js?v=20261221xlogo2',
                 'js/modules/x_timelines.js?v=20261211fs1',
                 'js/modules/x_following.js?v=20261211fs1',
                 'js/modules/x_presets.js?v=20261211fs1',
@@ -113,7 +101,6 @@
 
     // 页面 -> 需要加载的组
     var SCREEN_GROUPS = {
-        'engawa-screen': ['engawa'],
         'jili-screen': ['jili'],
         'xiaohongshu-screen': ['xhs'],
         'preset-app-screen': ['preset'],

@@ -120,8 +120,7 @@ const init = async () => {
     // 初始化各个模块
     // setupGlobalRescueGesture(); // 全局救援手势（已移除：5次快速点击清空弹窗）
     setupHomeScreen();
-    if (typeof renderConsoleLogs === 'function') renderConsoleLogs();
-    setupChatListScreen();
+        setupChatListScreen();
     setupContactsScreen();
     setupBottomNavigation();
     setupAddCharModal();

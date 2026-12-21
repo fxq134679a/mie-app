@@ -4,7 +4,7 @@
 (function () {
     'use strict';
     const LS_KEY = 'mie-food-char';
-    const V = '20261113food5';
+    const V = '20261220food2';
     let currentChar = null;
 
     // 只列出开启了「吃了么记录」的角色
@@ -39,6 +39,7 @@
     cursor: pointer; pointer-events: auto;
 }
 #hye-char-switch.on { display: inline-flex; }
+#hye-char-switch.hye-away { display: none; }   /* iframe 里有顶栏右侧按钮（完成/编辑/清空）时先收起来，别压着它们 */
 #hye-char-switch .hye-av2 {
     flex: none; width: 22px; height: 22px; border-radius: 50%;
     background-size: cover; background-position: center; background-color: var(--maple, #c96f4a);
@@ -85,6 +86,9 @@
 #hye-char-list .hye-nm { flex: 1; min-width: 0; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hye-char-list .hye-cur { font-size: calc(11.5px * var(--app-font-scale, 1)); color: var(--maple, #c96f4a); flex: none; }
 #hye-char-empty { padding: 18px 8px 22px; font-size: calc(13.5px * var(--app-font-scale, 1)); color: var(--sub, #9a938a); text-align: center; line-height: 1.7; }
+#hye-char-list .hye-sep { height: 1px; margin: 5px 8px; background: color-mix(in srgb, var(--ink, #2c2620) 10%, transparent); }
+#hye-char-list .hye-av svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#hye-char-list .hye-style .hye-av { background: linear-gradient(135deg, #f0a274, #c6542b); }
 
 /* 装载失败 / 空态的全屏兜底：不再让页面无声地空着 */
 #hye-fallback {
@@ -168,6 +172,9 @@
         if (!list) return;
         const chars = charList();
         if (empty) empty.hidden = chars.length > 0;
+        const frame = document.getElementById('have-you-eaten-iframe');
+        const canStyle = !!(frame && frame.src && frame.src.indexOf('have-you-eaten/index.html') >= 0);
+        const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
         list.innerHTML = chars.map((c) => {
             const on = currentChar && String(currentChar) === String(c.id) ? ' on' : '';
             return `<button type="button" class="hye-char${on}" data-id="${esc(c.id)}">
@@ -175,9 +182,19 @@
                 <span class="hye-nm">${esc(charName(c))}</span>
                 ${on ? '<span class="hye-cur">当前</span>' : ''}
             </button>`;
-        }).join('');
-        list.querySelectorAll('.hye-char').forEach((btn) => {
+        }).join('') + (canStyle ? `<div class="hye-sep"></div>
+            <button type="button" class="hye-char hye-style" id="hye-style-btn">
+                <span class="hye-av">${GEAR}</span>
+                <span class="hye-nm">皮肤与摆法</span>
+                <span class="hye-cur">去换 ›</span>
+            </button>` : '');
+        list.querySelectorAll('.hye-char[data-id]').forEach((btn) => {
             btn.addEventListener('click', () => { pickChar(btn.dataset.id); });
+        });
+        const sb = list.querySelector('#hye-style-btn');
+        if (sb) sb.addEventListener('click', () => {
+            hideMenu();
+            try { frame.contentWindow.FoodApp.openStyle(); } catch (e) { /* iframe 还没就绪 */ }
         });
     }
 
@@ -230,6 +247,7 @@
         frame.src = `js/lib/have-you-eaten/index.html?char=${encodeURIComponent(currentChar)}&v=${V}`;
         if (switchBtn) {
             const c = charList().find((x) => String(x.id) === currentChar);
+            switchBtn.classList.remove('hye-away');
             switchBtn.classList.add('on');
             switchBtn.innerHTML = `<span class="hye-av2" style="${avatarBg(c)}">${esc(initial(c))}</span><span class="hye-nm2">${esc(charName(c))}</span>`;
         }
@@ -293,5 +311,12 @@
         const frame = document.getElementById('have-you-eaten-iframe');
         if (!frame || event.source !== frame.contentWindow || event.origin !== location.origin) return;
         if (event.data?.type === 'mie-food-home') switchScreen('home-screen');
+        if (event.data?.type === 'mie-food-chrome') {   // 吃了么里顶栏右侧有按钮（完成/编辑/清空）时，把角色药丸先收起来，别压着它们
+            const sw = document.getElementById('hye-char-switch');
+            if (!sw) return;
+            const away = !event.data.pill;
+            sw.classList.toggle('hye-away', away);
+            if (away) hideMenu();
+        }
     });
 })();

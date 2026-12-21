@@ -73,53 +73,8 @@ function initMoreMenu() {
         runMenuAction(item.dataset.action);
     });
 
-    // 绑定状态栏管理界面的按钮事件
-    const addStatusPresetBtn = document.getElementById('add-status-preset-btn');
-    if (addStatusPresetBtn) {
-        addStatusPresetBtn.addEventListener('click', () => {
-            openStatusBarEditor();
-        });
-    }
-
-    const saveStatusPresetBtn = document.getElementById('save-status-preset-btn');
-    if (saveStatusPresetBtn) {
-        saveStatusPresetBtn.addEventListener('click', saveStatusBarPreset);
-    }
-
-    const importStatusPresetBtn = document.getElementById('import-status-preset-btn');
-    if (importStatusPresetBtn) importStatusPresetBtn.addEventListener('click', () => document.getElementById('status-preset-import-input').click());
-
-    const statusPresetImportInput = document.getElementById('status-preset-import-input');
-    if (statusPresetImportInput) statusPresetImportInput.addEventListener('change', importStatusBarPreset);
-
-    // 状态栏预设搜索
-    const searchStatusPresetBtn = document.getElementById('search-status-preset-btn');
-    const searchBar = document.getElementById('status-bar-search-bar');
-    const searchInput = document.getElementById('status-bar-search-input');
-    const searchClearBtn = document.getElementById('status-bar-search-clear');
-    if (searchStatusPresetBtn && searchBar) {
-        searchStatusPresetBtn.addEventListener('click', () => {
-            const willShow = searchBar.style.display === 'none';
-            searchBar.style.display = willShow ? 'flex' : 'none';
-            if (willShow) {
-                setTimeout(() => searchInput && searchInput.focus(), 60);
-            } else {
-                // 收起时清空并恢复完整列表
-                if (searchInput) searchInput.value = '';
-                renderStatusBarManager();
-            }
-        });
-    }
-    if (searchInput) {
-        searchInput.addEventListener('input', renderStatusBarManager);
-    }
-    if (searchClearBtn) {
-        searchClearBtn.addEventListener('click', () => {
-            if (searchInput) searchInput.value = '';
-            renderStatusBarManager();
-            searchInput && searchInput.focus();
-        });
-    }
+    // 绑定状态栏管理界面（导入 / 管理菜单 / 分类 / 批量分配）
+    initStatusBarManagerUI();
 
 // 初始化编辑器预览逻辑
 initStatusBarPreview();
@@ -137,58 +92,614 @@ function escapeHtml(text) {
 }
 
 // --- Status Bar Manager ---
+// 状态栏分类与批量分配状态（仅本次打开页面期间保留）
+let sbManagerFilter = 'all';
+let sbAssignMode = false;
+let sbAssignTargetId = null;
+let sbSelectedPresetIds = new Set();
+let sbEditingCategoryId = null;
+let sbManagerUIReady = false;
+let sbCategoryModalBound = false;
 
-// 打开状态栏管理界面
-function openStatusBarManager() {
+function sbEsc(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+}
+
+function ensureStatusBarTaxonomy() {
+    if (!Array.isArray(db.statusBarCategories)) db.statusBarCategories = [];
+    if (!Array.isArray(db.statusBarPresets)) db.statusBarPresets = [];
+    const valid = new Set(db.statusBarCategories.map(c => c.id));
+    if (sbManagerFilter !== 'all' && !valid.has(sbManagerFilter)) sbManagerFilter = 'all';
+    if (sbAssignTargetId && !valid.has(sbAssignTargetId)) sbAssignTargetId = null;
+    // 清理已经失效的分类引用，避免残留数据导致筛不到
+    db.statusBarPresets.forEach(p => {
+        if (p.categoryId && !valid.has(p.categoryId)) p.categoryId = '';
+    });
+}
+
+function getStatusBarViewData() {
+    const all = db.statusBarPresets || [];
+    const categories = db.statusBarCategories || [];
+    const searchInput = document.getElementById('status-bar-search-input');
+    const keyword = String(searchInput && searchInput.value || '').trim().toLowerCase();
+    const base = sbManagerFilter === 'all' ? all : all.filter(p => p.categoryId === sbManagerFilter);
+    const filtered = keyword ? base.filter(p => String(p.name || '').toLowerCase().includes(keyword)) : base;
+    return { all, categories, keyword, base, filtered };
+}
+
+function setStatusManageDropdown(open) {
+    const dropdown = document.getElementById('status-manage-dropdown');
+    const btn = document.getElementById('status-manage-menu-btn');
+    if (!dropdown) return;
+    dropdown.classList.toggle('open', !!open);
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function toggleStatusSearchBar(force) {
+    const bar = document.getElementById('status-bar-search-bar');
+    const input = document.getElementById('status-bar-search-input');
+    if (!bar) return;
+    const willShow = typeof force === 'boolean' ? force : (bar.style.display === 'none');
+    bar.style.display = willShow ? 'flex' : 'none';
+    if (willShow) {
+        renderStatusBarManager();
+        setTimeout(() => { if (input) input.focus(); }, 60);
+    } else {
+        if (input) input.value = '';
+        renderStatusBarManager();
+    }
+}
+
+// 打开状态栏管理界面（keepState = true 时保留当前筛选/搜索状态，供保存后返回）
+function openStatusBarManager(keepState) {
+    ensureStatusBarTaxonomy();
+    if (!keepState) {
+        sbManagerFilter = 'all';
+        sbAssignMode = false;
+        sbAssignTargetId = null;
+        sbSelectedPresetIds = new Set();
+        sbEditingCategoryId = null;
+        const input = document.getElementById('status-bar-search-input');
+        if (input) input.value = '';
+        const bar = document.getElementById('status-bar-search-bar');
+        if (bar) bar.style.display = 'none';
+    }
+    setStatusManageDropdown(false);
     renderStatusBarManager();
     switchScreen('status-bar-manager-screen');
 }
 
-// 渲染状态栏预设列表（支持按名称搜索过滤）
+// 渲染状态栏预设列表（分类筛选 + 按名称搜索 + 批量勾选模式）
 function renderStatusBarManager() {
     const listContainer = document.getElementById('status-bar-preset-list');
     if (!listContainer) return;
-    listContainer.innerHTML = '';
+    ensureStatusBarTaxonomy();
 
-    const searchInput = document.getElementById('status-bar-search-input');
-    const keyword = (searchInput && searchInput.value || '').trim().toLowerCase();
+    const view = getStatusBarViewData();
+    const all = view.all;
+    const categories = view.categories;
+    const keyword = view.keyword;
+    const filtered = view.filtered;
+    const total = all.length;
 
-    let presets = db.statusBarPresets || [];
-    if (keyword) {
-        presets = presets.filter(p => String(p.name || '').toLowerCase().includes(keyword));
+    // 顶部分类下拉框
+    const filterSelect = document.getElementById('status-bar-category-filter');
+    if (filterSelect) {
+        const sig = categories.map(c => c.id + ':' + c.name).join('|');
+        if (filterSelect.dataset.sbSig !== sig) {
+            let opts = '<option value="all">全部</option>';
+            categories.forEach(c => {
+                opts += '<option value="' + sbEsc(c.id) + '">' + sbEsc(c.name) + '</option>';
+            });
+            filterSelect.innerHTML = opts;
+            filterSelect.dataset.sbSig = sig;
+        }
+        if (sbManagerFilter !== 'all' && !categories.some(c => c.id === sbManagerFilter)) sbManagerFilter = 'all';
+        filterSelect.value = sbManagerFilter;
     }
 
-    if (presets.length === 0) {
-        listContainer.innerHTML = keyword
-            ? '<div class="placeholder-text" style="grid-column: 1/-1;">没有找到名称包含“' + escapeHtml(keyword) + '”的预设</div>'
-            : '<div class="placeholder-text" style="grid-column: 1/-1;">暂无预设</div>';
+    // 数量统计：总数始终显示；搜索/分类时同时显示当前命中数
+    const totalPill = document.getElementById('status-bar-total-count');
+    if (totalPill) {
+        if (keyword) {
+            totalPill.textContent = '找到 ' + filtered.length + ' · 共 ' + total + ' 个';
+        } else if (sbManagerFilter !== 'all') {
+            totalPill.textContent = '本类 ' + filtered.length + ' · 共 ' + total + ' 个';
+        } else {
+            totalPill.textContent = '共 ' + total + ' 个';
+        }
+    }
+    const searchCount = document.getElementById('status-bar-search-count');
+    if (searchCount) {
+        if (keyword) {
+            searchCount.textContent = '找到 ' + filtered.length + ' 个 · 共 ' + total + ' 个';
+        } else if (sbManagerFilter !== 'all') {
+            searchCount.textContent = '本类 ' + filtered.length + ' 个 · 共 ' + total + ' 个';
+        } else {
+            searchCount.textContent = '共 ' + total + ' 个';
+        }
+    }
+
+    // 批量移动工具条
+    const assignBar = document.getElementById('sb-assign-bar');
+    if (assignBar) assignBar.style.display = sbAssignMode ? 'flex' : 'none';
+    if (sbAssignMode) {
+        const validIds = new Set(all.map(p => p.id));
+        Array.from(sbSelectedPresetIds).forEach(id => { if (!validIds.has(id)) sbSelectedPresetIds.delete(id); });
+
+        const targetSelect = document.getElementById('sb-assign-target');
+        if (targetSelect) {
+            const sig = categories.map(c => c.id + ':' + c.name).join('|');
+            if (targetSelect.dataset.sbSig !== sig) {
+                let opts = '<option value="">未分类（移出分类）</option>';
+                categories.forEach(c => {
+                    opts += '<option value="' + sbEsc(c.id) + '">' + sbEsc(c.name) + '</option>';
+                });
+                targetSelect.innerHTML = opts;
+                targetSelect.dataset.sbSig = sig;
+            }
+            if (sbAssignTargetId === null || (sbAssignTargetId !== '' && !categories.some(c => c.id === sbAssignTargetId))) {
+                sbAssignTargetId = categories.length ? categories[0].id : '';
+            }
+            targetSelect.value = sbAssignTargetId;
+            sbAssignTargetId = targetSelect.value;
+        }
+
+        const selCount = document.getElementById('sb-assign-selected-count');
+        if (selCount) selCount.textContent = '已选 ' + sbSelectedPresetIds.size + ' 个';
+        const selectAllBtn = document.getElementById('sb-assign-select-all');
+        if (selectAllBtn) {
+            const allVisibleSelected = filtered.length > 0 && filtered.every(p => sbSelectedPresetIds.has(p.id));
+            selectAllBtn.textContent = allVisibleSelected ? '取消全选当前' : '全选当前';
+        }
+    }
+
+    listContainer.innerHTML = '';
+
+    if (filtered.length === 0) {
+        let emptyText;
+        if (keyword) {
+            emptyText = '没有找到名称包含“' + sbEsc(keyword) + '”的预设';
+        } else if (sbManagerFilter !== 'all') {
+            emptyText = '这个分类里还没有状态栏';
+        } else {
+            emptyText = '暂无预设';
+        }
+        listContainer.innerHTML = '<div class="placeholder-text" style="grid-column: 1/-1;">' + emptyText + '</div>';
         return;
     }
 
-    presets.forEach(preset => {
+    filtered.forEach(preset => {
+        const cat = preset.categoryId ? categories.find(c => c.id === preset.categoryId) : null;
+        const catTag = cat ? '<span class="preset-category-tag">' + sbEsc(cat.name) + '</span>' : '';
         const div = document.createElement('div');
-        div.className = 'preset-card';
-        div.onclick = (e) => {
-            // 如果点击的是按钮，不触发编辑
-            if (e.target.closest('.preset-action-btn')) return;
-            openStatusBarEditor(preset.id);
-        };
-        div.innerHTML = `
-            <div class="preset-info-col">
-                <div class="preset-name">${preset.name}</div>
-                <div class="preset-desc">${preset.promptSuffix || '无 Prompt 后缀'}</div>
-            </div>
-            <div class="preset-actions-col">
-                <button class="preset-action-btn" title="导出" onclick="exportStatusBarPreset('${preset.id}')">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-                </button>
-                <button class="preset-action-btn delete" title="删除" onclick="deleteStatusBarPreset('${preset.id}', event)">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                </button>
-            </div>
-        `;
+
+        if (sbAssignMode) {
+            const selected = sbSelectedPresetIds.has(preset.id);
+            div.className = 'preset-card sb-selectable' + (selected ? ' selected' : '');
+            div.onclick = () => {
+                if (sbSelectedPresetIds.has(preset.id)) sbSelectedPresetIds.delete(preset.id);
+                else sbSelectedPresetIds.add(preset.id);
+                renderStatusBarManager();
+            };
+            div.innerHTML = `
+                <span class="sb-check">${selected ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</span>
+                <div class="preset-info-col">
+                    <div class="preset-name-row">
+                        <div class="preset-name">${sbEsc(preset.name)}</div>
+                        ${catTag}
+                    </div>
+                    <div class="preset-desc">${sbEsc(preset.promptSuffix || '无 Prompt 后缀')}</div>
+                </div>
+            `;
+        } else {
+            div.className = 'preset-card';
+            div.onclick = (e) => {
+                if (e.target.closest('.preset-action-btn')) return;
+                openStatusBarEditor(preset.id);
+            };
+            div.innerHTML = `
+                <div class="preset-info-col">
+                    <div class="preset-name-row">
+                        <div class="preset-name">${sbEsc(preset.name)}</div>
+                        ${catTag}
+                    </div>
+                    <div class="preset-desc">${sbEsc(preset.promptSuffix || '无 Prompt 后缀')}</div>
+                </div>
+                <div class="preset-actions-col">
+                    <button class="preset-action-btn sb-export-btn" title="导出">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                    </button>
+                    <button class="preset-action-btn delete sb-delete-btn" title="删除">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    </button>
+                </div>
+            `;
+            const exportBtn = div.querySelector('.sb-export-btn');
+            const deleteBtn = div.querySelector('.sb-delete-btn');
+            if (exportBtn) exportBtn.addEventListener('click', (e) => { e.stopPropagation(); exportStatusBarPreset(preset.id); });
+            if (deleteBtn) deleteBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteStatusBarPreset(preset.id, e); });
+        }
         listContainer.appendChild(div);
     });
+}
+
+// --- 分类管理弹窗 ---
+function renderStatusCategoryList() {
+    const container = document.getElementById('sb-category-list');
+    if (!container) return;
+    ensureStatusBarTaxonomy();
+    const cats = db.statusBarCategories || [];
+    const presets = db.statusBarPresets || [];
+
+    if (cats.length === 0) {
+        container.innerHTML = '<div class="sb-category-empty">还没有分类，在上方输入名称创建一个吧</div>';
+        return;
+    }
+
+    container.innerHTML = cats.map(cat => {
+        const count = presets.filter(p => p.categoryId === cat.id).length;
+        if (sbEditingCategoryId === cat.id) {
+            return `
+                <div class="sb-category-row" data-id="${sbEsc(cat.id)}">
+                    <input type="text" class="sb-category-edit-input" maxlength="30" value="${sbEsc(cat.name)}">
+                    <div class="sb-category-actions">
+                        <button type="button" data-cat-action="save" class="sb-cat-assign">保存</button>
+                        <button type="button" data-cat-action="cancel">取消</button>
+                    </div>
+                </div>
+            `;
+        }
+        return `
+            <div class="sb-category-row" data-id="${sbEsc(cat.id)}">
+                <div class="sb-category-main">
+                    <span class="sb-category-name">${sbEsc(cat.name)}</span>
+                    <span class="sb-category-count">${count} 个状态栏</span>
+                </div>
+                <div class="sb-category-actions">
+                    <button type="button" data-cat-action="assign" class="sb-cat-assign">分配</button>
+                    <button type="button" data-cat-action="rename">编辑</button>
+                    <button type="button" data-cat-action="delete" class="sb-cat-delete">删除</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    if (sbEditingCategoryId) {
+        const inp = container.querySelector('.sb-category-edit-input');
+        if (inp) { inp.focus(); inp.select(); }
+    }
+}
+
+function openStatusCategoryModal() {
+    ensureStatusBarTaxonomy();
+    sbEditingCategoryId = null;
+    const modal = document.getElementById('sb-category-modal');
+    if (!modal) return;
+    modal.classList.add('visible');
+    modal.setAttribute('aria-hidden', 'false');
+    const input = document.getElementById('sb-new-category-name');
+    if (input) input.value = '';
+    renderStatusCategoryList();
+}
+
+function closeStatusCategoryModal() {
+    const modal = document.getElementById('sb-category-modal');
+    if (modal) {
+        modal.classList.remove('visible');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+    sbEditingCategoryId = null;
+}
+
+async function createStatusCategory() {
+    ensureStatusBarTaxonomy();
+    const input = document.getElementById('sb-new-category-name');
+    if (!input) return;
+    const name = String(input.value || '').trim();
+    if (!name) { if (typeof showToast === 'function') showToast('请输入分类名称'); return; }
+    if (name.length > 30) { if (typeof showToast === 'function') showToast('分类名称最多 30 个字'); return; }
+    if (db.statusBarCategories.some(c => c.name === name)) {
+        if (typeof showToast === 'function') showToast('已有同名分类');
+        return;
+    }
+    const id = 'sbc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    db.statusBarCategories.push({ id, name });
+    input.value = '';
+    renderStatusCategoryList();
+    renderStatusBarManager();
+    if (typeof showToast === 'function') showToast('分类已创建');
+    await saveData();
+}
+
+function findStatusCategoryRow(id) {
+    const container = document.getElementById('sb-category-list');
+    if (!container) return null;
+    return Array.from(container.querySelectorAll('.sb-category-row')).find(r => r.dataset.id === id) || null;
+}
+
+async function saveStatusCategoryRename(id) {
+    ensureStatusBarTaxonomy();
+    const cat = db.statusBarCategories.find(c => c.id === id);
+    if (!cat) return;
+    const row = findStatusCategoryRow(id);
+    const input = row ? row.querySelector('.sb-category-edit-input') : null;
+    const name = String(input ? input.value : '').trim();
+    if (!name) { if (typeof showToast === 'function') showToast('分类名称不能为空'); if (input) input.focus(); return; }
+    if (name.length > 30) { if (typeof showToast === 'function') showToast('分类名称最多 30 个字'); return; }
+    if (db.statusBarCategories.some(c => c.id !== id && c.name === name)) {
+        if (typeof showToast === 'function') showToast('已有同名分类');
+        if (input) input.focus();
+        return;
+    }
+    cat.name = name;
+    sbEditingCategoryId = null;
+    renderStatusCategoryList();
+    renderStatusBarManager();
+    if (typeof showToast === 'function') showToast('分类已重命名');
+    await saveData();
+}
+
+async function deleteStatusCategory(id) {
+    ensureStatusBarTaxonomy();
+    const cat = db.statusBarCategories.find(c => c.id === id);
+    if (!cat) return;
+    const count = (db.statusBarPresets || []).filter(p => p.categoryId === id).length;
+    const msg = count > 0
+        ? `确定删除分类「${cat.name}」吗？\n里面的 ${count} 个状态栏会回到未分类。`
+        : `确定删除分类「${cat.name}」吗？`;
+    if (!confirm(msg)) return;
+
+    db.statusBarCategories = db.statusBarCategories.filter(c => c.id !== id);
+    (db.statusBarPresets || []).forEach(p => { if (p.categoryId === id) p.categoryId = ''; });
+    if (sbManagerFilter === id) sbManagerFilter = 'all';
+    if (sbAssignTargetId === id) sbAssignTargetId = null;
+    if (sbEditingCategoryId === id) sbEditingCategoryId = null;
+    if (sbAssignMode && db.statusBarCategories.length === 0) {
+        sbAssignMode = false;
+        sbSelectedPresetIds = new Set();
+    }
+    renderStatusCategoryList();
+    renderStatusBarManager();
+    if (typeof showToast === 'function') showToast('分类已删除');
+    await saveData();
+}
+
+// --- 批量勾选 -> 移动到分类 ---
+function enterStatusAssignMode(targetCategoryId) {
+    ensureStatusBarTaxonomy();
+    const cats = db.statusBarCategories || [];
+    if (cats.length === 0) {
+        if (typeof showToast === 'function') showToast('请先创建一个分类');
+        return;
+    }
+    closeStatusCategoryModal();
+    setStatusManageDropdown(false);
+    sbAssignMode = true;
+    sbSelectedPresetIds = new Set();
+    // 进入分配模式时总是展示全部状态栏，避免受当前分类筛选影响看不到要移动的项目
+    sbManagerFilter = 'all';
+    if (targetCategoryId !== undefined && targetCategoryId !== null && cats.some(c => c.id === targetCategoryId)) {
+        sbAssignTargetId = targetCategoryId;
+    } else if (sbAssignTargetId && cats.some(c => c.id === sbAssignTargetId)) {
+        // 保留上次目标
+    } else {
+        sbAssignTargetId = cats[0].id;
+    }
+    renderStatusBarManager();
+    const content = document.querySelector('#status-bar-manager-screen .content');
+    if (content) content.scrollTop = 0;
+}
+
+function exitStatusAssignMode() {
+    sbAssignMode = false;
+    sbSelectedPresetIds = new Set();
+    renderStatusBarManager();
+}
+
+function toggleSelectAllVisibleStatusPresets() {
+    const view = getStatusBarViewData();
+    if (!view.filtered.length) return;
+    const allSelected = view.filtered.every(p => sbSelectedPresetIds.has(p.id));
+    if (allSelected) {
+        view.filtered.forEach(p => sbSelectedPresetIds.delete(p.id));
+    } else {
+        view.filtered.forEach(p => sbSelectedPresetIds.add(p.id));
+    }
+    renderStatusBarManager();
+}
+
+async function confirmStatusAssign() {
+    ensureStatusBarTaxonomy();
+    const ids = Array.from(sbSelectedPresetIds);
+    if (!ids.length) {
+        if (typeof showToast === 'function') showToast('请先勾选要移动的状态栏');
+        return;
+    }
+    const targetSelect = document.getElementById('sb-assign-target');
+    const targetId = targetSelect ? targetSelect.value : '';
+    const cat = targetId ? db.statusBarCategories.find(c => c.id === targetId) : null;
+    const validId = cat ? cat.id : '';
+    let moved = 0;
+    (db.statusBarPresets || []).forEach(p => {
+        if (sbSelectedPresetIds.has(p.id)) {
+            p.categoryId = validId;
+            moved++;
+        }
+    });
+    sbAssignMode = false;
+    sbSelectedPresetIds = new Set();
+    sbManagerFilter = validId || 'all';
+    renderStatusBarManager();
+    if (typeof showToast === 'function') {
+        showToast(cat ? `已移动 ${moved} 个到「${cat.name}」` : `已移出 ${moved} 个到未分类`);
+    }
+    await saveData();
+}
+
+// 绑定状态栏管理界面事件（只执行一次）
+function initStatusBarManagerUI() {
+    if (sbManagerUIReady) return;
+    sbManagerUIReady = true;
+
+    const saveStatusPresetBtn = document.getElementById('save-status-preset-btn');
+    if (saveStatusPresetBtn) saveStatusPresetBtn.addEventListener('click', saveStatusBarPreset);
+
+    const importStatusPresetBtn = document.getElementById('import-status-preset-btn');
+    if (importStatusPresetBtn) importStatusPresetBtn.addEventListener('click', () => {
+        const input = document.getElementById('status-preset-import-input');
+        if (input) input.click();
+    });
+    const statusPresetImportInput = document.getElementById('status-preset-import-input');
+    if (statusPresetImportInput) statusPresetImportInput.addEventListener('change', importStatusBarPreset);
+
+    // 右上角管理菜单：搜索 / 管理分类
+    const manageBtn = document.getElementById('status-manage-menu-btn');
+    const dropdown = document.getElementById('status-manage-dropdown');
+    if (manageBtn && dropdown) {
+        manageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setStatusManageDropdown(!dropdown.classList.contains('open'));
+        });
+        document.addEventListener('click', (e) => {
+            if (dropdown.classList.contains('open') && !e.target.closest('.sb-manage-wrap')) {
+                setStatusManageDropdown(false);
+            }
+        });
+    }
+
+    const menuSearchBtn = document.getElementById('sb-menu-search-btn');
+    if (menuSearchBtn) {
+        menuSearchBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setStatusManageDropdown(false);
+            toggleStatusSearchBar();
+        });
+    }
+
+    const menuCategoryBtn = document.getElementById('sb-menu-category-btn');
+    if (menuCategoryBtn) {
+        menuCategoryBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setStatusManageDropdown(false);
+            openStatusCategoryModal();
+        });
+    }
+
+    // 搜索框
+    const searchInput = document.getElementById('status-bar-search-input');
+    if (searchInput) searchInput.addEventListener('input', renderStatusBarManager);
+    const searchClearBtn = document.getElementById('status-bar-search-clear');
+    if (searchClearBtn) {
+        searchClearBtn.addEventListener('click', () => {
+            if (searchInput) searchInput.value = '';
+            renderStatusBarManager();
+            if (searchInput) searchInput.focus();
+        });
+    }
+
+    // 分类筛选下拉框
+    const categoryFilter = document.getElementById('status-bar-category-filter');
+    if (categoryFilter) {
+        categoryFilter.addEventListener('change', () => {
+            sbManagerFilter = categoryFilter.value || 'all';
+            renderStatusBarManager();
+        });
+    }
+
+    // 批量分配工具条
+    const selectAllBtn = document.getElementById('sb-assign-select-all');
+    if (selectAllBtn) selectAllBtn.addEventListener('click', toggleSelectAllVisibleStatusPresets);
+    const assignTarget = document.getElementById('sb-assign-target');
+    if (assignTarget) assignTarget.addEventListener('change', () => { sbAssignTargetId = assignTarget.value; });
+    const assignConfirm = document.getElementById('sb-assign-confirm');
+    if (assignConfirm) assignConfirm.addEventListener('click', confirmStatusAssign);
+    const assignCancel = document.getElementById('sb-assign-cancel');
+    if (assignCancel) assignCancel.addEventListener('click', exitStatusAssignMode);
+
+    // 分类管理弹窗
+    const modal = document.getElementById('sb-category-modal');
+    if (modal && !sbCategoryModalBound) {
+        sbCategoryModalBound = true;
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeStatusCategoryModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (modal.classList.contains('visible')) closeStatusCategoryModal();
+                const dd = document.getElementById('status-manage-dropdown');
+                if (dd && dd.classList.contains('open')) setStatusManageDropdown(false);
+            }
+        });
+    }
+    const modalClose = document.getElementById('sb-category-modal-close');
+    if (modalClose) modalClose.addEventListener('click', closeStatusCategoryModal);
+    const modalDone = document.getElementById('sb-category-modal-done');
+    if (modalDone) modalDone.addEventListener('click', closeStatusCategoryModal);
+    const createBtn = document.getElementById('sb-create-category-btn');
+    if (createBtn) createBtn.addEventListener('click', createStatusCategory);
+    const newCatInput = document.getElementById('sb-new-category-name');
+    if (newCatInput) {
+        newCatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                createStatusCategory();
+            }
+        });
+    }
+    const openAssignFromModal = document.getElementById('sb-open-assign-from-modal');
+    if (openAssignFromModal) {
+        openAssignFromModal.addEventListener('click', () => {
+            ensureStatusBarTaxonomy();
+            if (!db.statusBarCategories.length) {
+                if (typeof showToast === 'function') showToast('请先创建一个分类');
+                return;
+            }
+            const target = (sbManagerFilter !== 'all' && db.statusBarCategories.some(c => c.id === sbManagerFilter))
+                ? sbManagerFilter
+                : db.statusBarCategories[0].id;
+            enterStatusAssignMode(target);
+        });
+    }
+
+    const catList = document.getElementById('sb-category-list');
+    if (catList) {
+        catList.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-cat-action]');
+            if (!btn) return;
+            const row = btn.closest('.sb-category-row');
+            const id = row && row.dataset.id;
+            if (!id) return;
+            const action = btn.dataset.catAction;
+            if (action === 'rename') {
+                sbEditingCategoryId = id;
+                renderStatusCategoryList();
+            } else if (action === 'cancel') {
+                sbEditingCategoryId = null;
+                renderStatusCategoryList();
+            } else if (action === 'save') {
+                saveStatusCategoryRename(id);
+            } else if (action === 'delete') {
+                deleteStatusCategory(id);
+            } else if (action === 'assign') {
+                enterStatusAssignMode(id);
+            }
+        });
+        catList.addEventListener('keydown', (e) => {
+            if (!e.target.classList.contains('sb-category-edit-input')) return;
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const row = e.target.closest('.sb-category-row');
+                if (row && row.dataset.id) saveStatusCategoryRename(row.dataset.id);
+            } else if (e.key === 'Escape') {
+                e.stopPropagation();
+                sbEditingCategoryId = null;
+                renderStatusCategoryList();
+            }
+        });
+    }
 }
 
 // 打开状态栏编辑器（新增或编辑）
@@ -429,10 +940,11 @@ async function saveStatusBarPreset() {
     if (!db.statusBarPresets) db.statusBarPresets = [];
 
     if (id) {
-        // 编辑现有
+        // 编辑现有（保留原有的分类归属）
         const index = db.statusBarPresets.findIndex(p => p.id === id);
         if (index !== -1) {
-            db.statusBarPresets[index] = { id, name, promptSuffix, regexPattern, replacePattern };
+            const prev = db.statusBarPresets[index];
+            db.statusBarPresets[index] = { ...prev, id, name, promptSuffix, regexPattern, replacePattern };
         }
     } else {
         // 新增
@@ -441,14 +953,15 @@ async function saveStatusBarPreset() {
             name,
             promptSuffix,
             regexPattern,
-            replacePattern
+            replacePattern,
+            categoryId: ''
         };
         db.statusBarPresets.push(newPreset);
     }
 
     await saveData();
     showToast('预设已保存');
-    openStatusBarManager(); // 返回列表页
+    openStatusBarManager(true); // 返回列表页并保留当前筛选/搜索状态
 }
 
 // 删除预设
@@ -519,13 +1032,15 @@ async function saveStatusBarPresetFromSettings() {
     if (!db.statusBarPresets) db.statusBarPresets = [];
 
     const existingIndex = db.statusBarPresets.findIndex(p => p.name === name);
+    const prevPreset = existingIndex !== -1 ? db.statusBarPresets[existingIndex] : null;
     
     const newPreset = {
-        id: existingIndex !== -1 ? db.statusBarPresets[existingIndex].id : Date.now().toString(),
+        id: prevPreset ? prevPreset.id : Date.now().toString(),
         name,
         promptSuffix,
         regexPattern,
-        replacePattern
+        replacePattern,
+        categoryId: (prevPreset && prevPreset.categoryId) ? prevPreset.categoryId : ''
     };
 
     if (existingIndex !== -1) {

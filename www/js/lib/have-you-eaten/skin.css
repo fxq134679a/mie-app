@@ -1,0 +1,577 @@
+/* ============================================================
+   吃了么 · 皮肤与摆法（MIE 2026-12-20）
+   叠在 app.js 的 food-ui-css 之后，只认 <html data-fd-style data-fd-layout>
+   皮肤：bento 便当贴纸 · ticket 复古票据 · pixel 像素食堂
+   摆法：flow 顺手流 · bento 便当格 · mag 杂志页 · poster 大字报
+   ============================================================ */
+
+/* ───────── 0. 「皮肤与摆法」设置页零件（跟着皮肤变量走） ───────── */
+.fd-topr{display:flex;align-items:center;gap:6px;flex:none}
+#fdstylebody{padding-top:2px}
+.fd-skins{display:flex;flex-direction:column;gap:10px;margin:2px 0 24px}
+.fd-skin{display:flex;align-items:center;gap:12px;width:100%;min-height:66px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);font-family:inherit;text-align:left;cursor:pointer;box-shadow:var(--shadow);transition:transform .12s var(--e-out),border-color .15s,background-color .15s,box-shadow .15s}
+.fd-skin:active{transform:scale(.985)}
+.fd-skin-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.fd-skin-tx b{font-size:16px;font-weight:700;line-height:1.25}
+.fd-skin-tx small{font-size:12px;line-height:1.45;color:var(--sub)}
+.fd-skin-sw{flex:none;width:54px;height:46px;border-radius:10px;display:grid;grid-template-columns:1fr 1.05fr;grid-template-rows:1fr 1fr;gap:3px;padding:4px;overflow:hidden}
+.fd-skin-sw i{display:block;border-radius:3px}
+.fd-skin-sw[data-sw="bento"]{background:#FFF3D5;border:1.5px solid #4A2E22}
+.fd-skin-sw[data-sw="bento"] i:nth-child(1){background:#E7583F}
+.fd-skin-sw[data-sw="bento"] i:nth-child(2){background:#FFFCF2;border:1.5px solid #4A2E22;grid-row:span 2}
+.fd-skin-sw[data-sw="bento"] i:nth-child(3){background:#FFE99F;border:1.5px solid #4A2E22}
+.fd-skin-sw[data-sw="ticket"]{background:#F4E8D2;border:1.5px solid #3E2B1E;border-radius:4px}
+.fd-skin-sw[data-sw="ticket"] i{border-radius:1px}
+.fd-skin-sw[data-sw="ticket"] i:nth-child(1){background:#C6542B}
+.fd-skin-sw[data-sw="ticket"] i:nth-child(2){background:#F9EFDC;border:1px dashed #3E2B1E;grid-row:span 2}
+.fd-skin-sw[data-sw="ticket"] i:nth-child(3){background:#3E2B1E}
+.fd-skin-sw[data-sw="pixel"]{background:#2E2238;border-radius:0;gap:3px}
+.fd-skin-sw[data-sw="pixel"] i{border-radius:0}
+.fd-skin-sw[data-sw="pixel"] i:nth-child(1){background:#FF9A4D}
+.fd-skin-sw[data-sw="pixel"] i:nth-child(2){background:#FFF2D2;grid-row:span 2}
+.fd-skin-sw[data-sw="pixel"] i:nth-child(3){background:#FF6F91}
+.fd-skin-ck{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;color:transparent;background:transparent}
+.fd-skin-ck svg.i{width:14px;height:14px;stroke-width:2.6}
+.fd-skin.on .fd-skin-ck{background:var(--maple);border-color:var(--maple);color:var(--on-maple)}
+.fd-lays{display:flex;flex-direction:column;gap:8px;margin:2px 0 22px}
+.fd-lay{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:inherit;text-align:left;cursor:pointer;transition:transform .12s var(--e-out),border-color .15s,background-color .15s}
+.fd-lay:active{transform:scale(.985)}
+.fd-lay b{flex:none;min-width:4.4em;font-size:15px;font-weight:700}
+.fd-lay small{flex:1;min-width:0;font-size:12px;line-height:1.45;color:var(--sub)}
+.fd-lay.on{border-color:var(--maple);background:var(--maple-soft)}
+.fd-lay.on b{color:var(--maple)}
+.fd-lookbar{display:flex;gap:10px;margin:4px 0 12px}
+.fd-lookbar .fd-btn,.fd-lookbar .fd-primary{flex:1}
+
+/* ============================================================
+   01 便当贴纸 —— 奶油饭盒、粗描边、手帐小贴纸
+   ============================================================ */
+html[data-fd-style="bento"]{
+  --bg:#FFF3D5;--card:#FFFCF2;--card2:#FFF0C8;
+  --ink:#4A2E22;--sub:#8B6A55;--hint:#C0A385;--line:#4A2E22;
+  --maple:#E7583F;--maple-soft:#FFE1D6;--on-maple:#FFF9EE;
+  --r:18px;--shadow:0 0 0 3px #FFFCF2,4px 5px 0 3px rgba(74,46,34,.22);
+  --fd-font-display:"ZCOOL KuaiLe","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --fd-font-body:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  color-scheme:light;
+}
+html[data-fd-style] body{font-family:var(--fd-font-body)}
+/* 丢出来的菜名：放不下就换行，不拿省略号吃掉（大字报尤其要完整） */
+html[data-fd-style] #fdmain .fd-dice .fd-dname{white-space:normal;overflow:visible;height:auto}
+html[data-fd-style] #fdmain .fd-dice .fd-dname b{display:block;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}
+html[data-fd-style="bento"] .sub.fdp{background-color:#FFF3D5;background-image:linear-gradient(rgba(214,160,84,.17) 1px,transparent 1px),linear-gradient(90deg,rgba(214,160,84,.17) 1px,transparent 1px);background-size:22px 22px}
+html[data-fd-style="bento"] #app{background:#FFF3D5}
+
+/* 顶栏 */
+html[data-fd-style="bento"] .top{padding-bottom:8px}
+html[data-fd-style="bento"] .stamp{font-family:var(--fd-font-display);font-weight:400;font-size:24px;color:#FFF9EC;-webkit-text-stroke:3.5px #3F271D;paint-order:stroke fill;letter-spacing:.06em;transform:rotate(-1.5deg);text-shadow:0 3px 0 rgba(63,39,29,.18);padding:6px 8px}
+html[data-fd-style="bento"] #foodpage>.top>.iconbtn[data-close]{margin-right:58px}
+html[data-fd-style="bento"] .iconbtn{border:2.5px solid var(--ink);border-radius:14px;background:#FFFCF2;box-shadow:0 2px 0 var(--ink);color:var(--ink)}
+html[data-fd-style="bento"] .iconbtn:active{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+html[data-fd-style="bento"] .iconbtn.fd-topbtn{font-family:var(--fd-font-display);font-size:15px;padding:0 10px;letter-spacing:.04em}
+
+/* 顶上三档 */
+html[data-fd-style="bento"] .fd-segbar{padding:2px 16px 12px}
+html[data-fd-style="bento"] .fd-seg{gap:8px;padding:0;background:transparent;border:0;border-radius:0}
+html[data-fd-style="bento"] .fd-seg button{min-height:42px;border:2.5px solid var(--ink);border-radius:999px;background:#FFFCF2;color:var(--ink);font-weight:700;font-size:15.5px;box-shadow:0 2px 0 var(--ink)}
+html[data-fd-style="bento"] .fd-seg button.on{background:var(--maple);color:var(--on-maple);box-shadow:0 2px 0 var(--ink)}
+html[data-fd-style="bento"] .fd-seg.sm{gap:6px;padding:0;background:transparent;border:0;border-radius:0}
+html[data-fd-style="bento"] .fd-seg.sm button{min-height:32px;padding:0 12px;font-size:12.5px;border-width:2px;border-radius:999px;box-shadow:0 1.5px 0 var(--ink);font-weight:700}
+html[data-fd-style="bento"] .fd-seg.sm button.on{background:var(--ink);color:var(--on-maple)}
+
+/* 一节一节 */
+html[data-fd-style="bento"] .fd-sh{gap:8px;margin:0 2px 10px;min-height:42px}
+html[data-fd-style="bento"] .fd-sh h2{font-family:var(--fd-font-display);font-weight:400;font-size:22px;letter-spacing:.03em;display:inline-flex;align-items:center;gap:8px}
+html[data-fd-style="bento"] .fd-sh h2::before{content:"";flex:none;width:10px;height:10px;border-radius:3px;background:var(--maple);transform:rotate(-12deg);box-shadow:0 0 0 2px #FFFCF2,0 0 0 3.5px var(--ink)}
+html[data-fd-style="bento"] .fd-sh .meta{font-weight:600}
+html[data-fd-style="bento"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh{background:#FFFCF2;border:2.5px solid var(--ink);border-radius:14px;padding:6px 12px;box-shadow:0 0 0 3px #FFFCF2,3px 4px 0 3px rgba(74,46,34,.2);margin:2px 0 12px;min-height:0}
+html[data-fd-style="bento"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh>h2{font-size:17px;letter-spacing:.02em;gap:0}
+html[data-fd-style="bento"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh>h2::before{display:none}
+html[data-fd-style="bento"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh>.meta{font-size:11px;font-weight:700}
+html[data-fd-style="bento"] .fd-gh{font-family:var(--fd-font-display);font-weight:400;font-size:16px;letter-spacing:.04em;color:var(--ink)}
+html[data-fd-style="bento"] .fd-link{font-family:var(--fd-font-display);font-weight:400;font-size:14.5px;letter-spacing:.02em}
+html[data-fd-style="bento"] .fd-city{border:2px solid var(--ink);border-radius:999px;background:#FFFCF2;color:var(--ink);font-weight:700;font-size:13px;min-height:32px;box-shadow:0 1.5px 0 var(--ink)}
+
+/* 列表与卡片 */
+html[data-fd-style="bento"] .fd-list{background:transparent;border-radius:0;box-shadow:none;overflow:visible;display:flex;flex-direction:column;gap:8px}
+html[data-fd-style="bento"] .fd-list>.fd-row{background:var(--card);border:2.5px solid var(--ink);border-radius:16px;box-shadow:0 0 0 3px #FFFCF2,3px 4px 0 3px rgba(74,46,34,.2);padding:11px 13px;min-height:58px}
+html[data-fd-style="bento"] .fd-list>.fd-row+.fd-row{border-top:2.5px solid var(--ink)}
+html[data-fd-style="bento"] .fd-list>.fd-row.fd-trow{padding:0 12px 0 0}
+html[data-fd-style="bento"] .fd-row .fd-slot{width:auto;min-width:2.9em;text-align:center;padding:3px 7px;border-radius:7px;background:var(--maple);color:var(--on-maple);font-size:11.5px;font-weight:800;letter-spacing:.05em;transform:rotate(-2deg);box-shadow:1.5px 2px 0 var(--ink);margin-right:2px}
+html[data-fd-style="bento"] .fd-main .t{font-weight:700}
+html[data-fd-style="bento"] .fd-main .s{font-size:12.5px;line-height:1.55}
+html[data-fd-style="bento"] .fd-amt{font-family:var(--fd-font-display);font-size:19px;color:var(--maple)}
+html[data-fd-style="bento"] .fd-tag{border:2px solid var(--ink);border-radius:8px;font-weight:700;font-size:12px;background:#FFFCF2;color:var(--ink);padding:2px 7px}
+html[data-fd-style="bento"] .fd-tag.bad{border:2px solid #B23327;color:#B23327;background:#FFF6EC;font-weight:800;transform:rotate(5deg)}
+html[data-fd-style="bento"] .fd-tag.wave{border:2px dashed var(--maple);color:var(--maple);background:transparent}
+html[data-fd-style="bento"] .fd-vw.good{color:#3E6F2E}
+html[data-fd-style="bento"] .fd-vw.bad{color:#B23327;font-weight:800}
+html[data-fd-style="bento"] .fd-te{border:2.5px solid var(--ink);border-radius:14px;background:var(--card2);box-shadow:0 2px 0 rgba(74,46,34,.5)}
+html[data-fd-style="bento"] .fd-empty{font-weight:500}
+html[data-fd-style="bento"] .fd-banner{background:#FFE1D6;border:2.5px solid var(--ink);border-radius:16px;box-shadow:0 0 0 3px #FFFCF2,3px 4px 0 3px rgba(74,46,34,.2)}
+
+/* 这顿吃什么 */
+html[data-fd-style="bento"] .fd-dice{position:relative;height:auto;min-height:272px;overflow:visible;background:linear-gradient(180deg,#FFF4C4,#FFE99F);border:2.5px solid var(--ink);border-radius:22px;box-shadow:0 0 0 3px #FFFCF2,4px 5px 0 3px rgba(74,46,34,.22);padding:20px 16px 13px}
+html[data-fd-style="bento"] .fd-dice::before{content:"";position:absolute;top:-8px;left:26px;width:62px;height:18px;border-radius:3px;background:repeating-linear-gradient(45deg,#E7583F 0 6px,#FFD9CE 6px 12px);transform:rotate(-4deg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+html[data-fd-style="bento"] .fd-dice::after{content:"";position:absolute;top:-8px;right:30px;width:48px;height:17px;border-radius:3px;background:repeating-linear-gradient(90deg,#B9D89A 0 5px,#EAF4DA 5px 10px);transform:rotate(5deg);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+html[data-fd-style="bento"] .fd-dice .fd-dpick{flex:none}
+html[data-fd-style="bento"] .fd-dice .fd-dname{font-family:var(--fd-font-display);font-size:36px;line-height:1.15;letter-spacing:.02em;color:var(--ink)}
+html[data-fd-style="bento"] .fd-dice .fd-dmeta{color:#80623F;font-weight:600;font-size:13.5px}
+html[data-fd-style="bento"] .fd-dice .fd-dnotes{color:var(--ink);font-size:14px}
+html[data-fd-style="bento"] .fd-dice-hint{color:#80623F;font-weight:500}
+html[data-fd-style="bento"] .fd-dice .fd-wait{background:#FFEFB8}
+html[data-fd-style="bento"] .fd-dice .fd-dfoot .meta{color:#80623F;font-weight:600}
+html[data-fd-style="bento"] .fd-dice .fd-dfoot .fd-link{color:var(--maple);font-weight:700}
+
+/* 按钮 */
+html[data-fd-style="bento"] .fd-btn{min-height:42px;border:2.5px solid var(--ink);border-radius:999px;background:#FFFCF2;color:var(--ink);font-family:var(--fd-font-display);font-weight:400;font-size:15px;letter-spacing:.03em;box-shadow:0 3px 0 var(--ink)}
+html[data-fd-style="bento"] .fd-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+html[data-fd-style="bento"] .fd-dice .fd-dacts .fd-btn{min-height:40px;font-size:14.5px}
+html[data-fd-style="bento"] .fd-dice .fd-dacts .fd-btn[data-dpick]{background:var(--maple);color:var(--on-maple)}
+html[data-fd-style="bento"] .fd-dicebtn{background:#FFFCF2;color:var(--ink)}
+html[data-fd-style="bento"] .fd-primary{border:2.5px solid var(--ink);border-radius:999px;font-family:var(--fd-font-display);font-weight:400;font-size:17px;letter-spacing:.06em;box-shadow:0 3px 0 var(--ink);background:var(--maple);color:var(--on-maple)}
+html[data-fd-style="bento"] .fd-primary:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+html[data-fd-style="bento"] .fd-primary[disabled]{background:var(--card2);color:var(--sub);box-shadow:none;border-color:var(--sub)}
+
+/* 口味小块 / 筛选 chip */
+html[data-fd-style="bento"] .fd-chip{border:2px solid var(--ink);border-radius:12px;background:var(--card2);font-weight:700;font-size:14px;box-shadow:0 2px 0 rgba(74,46,34,.8);padding:6px 10px}
+html[data-fd-style="bento"] .fd-chip small{font-weight:500}
+html[data-fd-style="bento"] .fd-tg-never .fd-chip{background:#FFE9E2;color:#9E2C21}
+html[data-fd-style="bento"] .fd-tg-hate .fd-chip{background:#FFF4D4}
+html[data-fd-style="bento"] .fd-tg-love .fd-chip{background:#E1F0CE;color:#3E6F2E}
+html[data-fd-style="bento"] .fd-tg h3{font-family:var(--fd-font-display);font-weight:400;font-size:15px;letter-spacing:.06em}
+html[data-fd-style="bento"] .chip{border:2px solid var(--ink);background:#FFFCF2;color:var(--ink);font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px;box-shadow:0 2px 0 rgba(74,46,34,.8)}
+html[data-fd-style="bento"] .chip.on,html[data-fd-style="bento"] .chips.chips2 .chip.on{background:var(--maple);border-color:var(--ink);color:var(--on-maple);font-weight:700}
+
+/* 底栏 */
+html[data-fd-style="bento"] .fd-dock{border-top:2px dashed rgba(74,46,34,.3);background:transparent}
+html[data-fd-style="bento"] .fd-search{border:2.5px solid var(--ink);border-radius:999px;background:#FFFCF2;box-shadow:0 0 0 3px #FFFCF2,3px 4px 0 3px rgba(74,46,34,.16)}
+html[data-fd-style="bento"] .fd-dock.col{border-top:0}
+
+/* 记一笔 / 二级页里的零件 */
+html[data-fd-style="bento"] .fd-fh{font-family:var(--fd-font-display);font-weight:400;font-size:20px;letter-spacing:.03em}
+html[data-fd-style="bento"] .fd-fs{font-family:var(--fd-font-display);font-weight:400;font-size:15.5px;letter-spacing:.04em}
+html[data-fd-style="bento"] .fd-head h2{font-family:var(--fd-font-display);font-weight:400;font-size:24px;letter-spacing:.03em}
+html[data-fd-style="bento"] .fd-in{border:2.5px solid var(--ink);border-radius:14px;background:#FFFCF2;font-weight:500}
+html[data-fd-style="bento"] .fd-dish{background:var(--card);border:2.5px solid var(--ink);border-radius:16px;box-shadow:0 0 0 3px #FFFCF2,3px 4px 0 3px rgba(74,46,34,.2)}
+html[data-fd-style="bento"] .fd-dish .fd-in{background:var(--card2);border-width:2px;border-radius:12px}
+html[data-fd-style="bento"] .fd-vbig button{border:2.5px solid var(--ink);border-radius:999px;background:#FFFCF2;font-weight:700}
+html[data-fd-style="bento"] .fd-vbig button.on{background:var(--maple);color:var(--on-maple);border-color:var(--ink)}
+html[data-fd-style="bento"] .fd-sum{border:2.5px solid var(--ink);border-radius:16px;background:#FFFCF2}
+html[data-fd-style="bento"] .fd-del{border:2px solid var(--ink);background:#FFFCF2;font-weight:700}
+html[data-fd-style="bento"] .fd-cur{border:2px dashed var(--ink);border-radius:12px;background:#FFFCF2}
+html[data-fd-style="bento"] .fd-ph{box-shadow:0 0 0 3px #FFFCF2,3px 4px 0 3px rgba(74,46,34,.2)}
+html[data-fd-style="bento"] .fd-undo{border:2.5px solid #FFF9EE;box-shadow:3px 4px 0 rgba(0,0,0,.18)}
+
+/* 设置页零件 */
+html[data-fd-style="bento"] .fd-skin{border:2.5px solid var(--ink);border-radius:18px;box-shadow:0 2px 0 var(--ink);background:#FFFCF2}
+html[data-fd-style="bento"] .fd-skin.on{box-shadow:0 2px 0 var(--ink),0 0 0 3.5px #FFE1D6}
+html[data-fd-style="bento"] .fd-skin-ck{border:2px solid var(--ink)}
+html[data-fd-style="bento"] .fd-skin.on .fd-skin-ck{background:var(--maple);border-color:var(--ink);color:#FFF9EE}
+html[data-fd-style="bento"] .fd-lay{border:2px solid var(--ink);border-radius:14px;background:#FFFCF2;box-shadow:0 2px 0 var(--ink)}
+html[data-fd-style="bento"] .fd-lay.on{background:var(--maple);border-color:var(--ink)}
+html[data-fd-style="bento"] .fd-lay.on b{color:var(--on-maple)}
+html[data-fd-style="bento"] .fd-lay.on small{color:#FFE6DB}
+
+/* ============================================================
+   02 复古票据 —— 旧纸食堂小票、红章、橡皮印
+   ============================================================ */
+html[data-fd-style="ticket"]{
+  --bg:#F4E8D2;--card:#F9EFDC;--card2:#F1E3CA;
+  --ink:#3E2B1E;--sub:#7B5F4B;--hint:#A68C74;--line:rgba(62,43,30,.55);
+  --maple:#C6542B;--maple-soft:#F4DDC7;--on-maple:#FFF7E8;
+  --r:9px;--shadow:none;
+  --fd-font-display:"ZCOOL QingKe HuangYou","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --fd-font-body:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  color-scheme:light;
+}
+html[data-fd-style="ticket"] .sub.fdp{background-color:#F4E8D2;background-image:radial-gradient(rgba(62,43,30,.075) 1px,transparent 1.3px);background-size:5px 5px}
+html[data-fd-style="ticket"] #app{background:#F4E8D2}
+
+/* 顶栏 */
+html[data-fd-style="ticket"] .stamp{font-family:var(--fd-font-display);font-weight:400;font-size:31px;color:var(--maple);letter-spacing:.06em;text-shadow:2px 2px 0 rgba(62,43,30,.18);gap:9px}
+html[data-fd-style="ticket"] #foodpage>.top .stamp::after{content:"今日\A食堂";white-space:pre;flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--maple);box-shadow:inset 0 0 0 2px var(--bg),inset 0 0 0 3.2px var(--maple);color:var(--maple);font-family:var(--fd-font-display);font-size:12px;line-height:1.08;letter-spacing:.04em;display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(8deg);margin-left:2px;text-shadow:none}
+html[data-fd-style="ticket"] .iconbtn{background:var(--card);border:1.5px solid var(--ink);border-radius:6px;box-shadow:0 2px 0 rgba(62,43,30,.55);color:var(--ink)}
+html[data-fd-style="ticket"] .iconbtn:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(62,43,30,.55)}
+html[data-fd-style="ticket"] .iconbtn.fd-topbtn{font-family:var(--fd-font-display);font-size:16px;letter-spacing:.08em;padding:0 9px}
+
+/* 顶上三档 */
+html[data-fd-style="ticket"] .fd-segbar{padding:2px 16px 12px}
+html[data-fd-style="ticket"] .fd-seg{gap:8px;padding:0;background:transparent;border:0;border-radius:0}
+html[data-fd-style="ticket"] .fd-seg button{min-height:40px;border:1.5px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);font-family:var(--fd-font-display);font-size:19px;letter-spacing:.1em;box-shadow:0 2px 0 rgba(62,43,30,.55)}
+html[data-fd-style="ticket"] .fd-seg button.on{background:var(--maple);border-color:var(--ink);color:var(--on-maple);box-shadow:0 2px 0 rgba(62,43,30,.75)}
+html[data-fd-style="ticket"] .fd-seg.sm{gap:6px;padding:0;background:transparent;border:0;border-radius:0}
+html[data-fd-style="ticket"] .fd-seg.sm button{min-height:32px;padding:0 10px;font-size:14px;letter-spacing:.04em;border:1.5px solid var(--ink);border-radius:4px;box-shadow:none;background:transparent}
+html[data-fd-style="ticket"] .fd-seg.sm button.on{background:var(--ink);color:var(--on-maple)}
+
+/* 标题、丝带、日期条 */
+html[data-fd-style="ticket"] .fd-sh{gap:8px}
+html[data-fd-style="ticket"] .fd-sh h2{font-family:var(--fd-font-display);font-weight:400;letter-spacing:.05em;color:var(--ink)}
+html[data-fd-style="ticket"] #fdmain section[data-sec="bie"]>.fd-sh>h2,
+html[data-fd-style="ticket"] #fdmain section[data-sec="dice"]>.fd-sh>h2,
+html[data-fd-style="ticket"] #fdmain section[data-sec="taste"]>.fd-sh>h2,
+html[data-fd-style="ticket"] #fdmain[data-view="taste"]>.fd-sec>.fd-sh>h2{display:inline-flex;align-items:center;padding:2px 13px 3px;background:var(--maple);color:var(--on-maple);font-size:16.5px;letter-spacing:.14em;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);transform:translateX(-2px);box-shadow:none}
+html[data-fd-style="ticket"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh{border:1.5px dashed var(--ink);border-radius:8px;background:var(--card);padding:6px 12px;margin:2px 2px 12px;min-height:0}
+html[data-fd-style="ticket"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh>h2{font-size:23px;letter-spacing:.04em}
+html[data-fd-style="ticket"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh>.meta{font-size:11px;letter-spacing:.06em;font-weight:600}
+html[data-fd-style="ticket"] .fd-gh{font-family:var(--fd-font-display);font-weight:400;font-size:16px;letter-spacing:.12em;color:var(--ink)}
+html[data-fd-style="ticket"] .fd-link{font-family:var(--fd-font-display);font-weight:400;font-size:15px;letter-spacing:.08em;color:var(--maple)}
+html[data-fd-style="ticket"] .fd-city{border:1.5px solid var(--ink);border-radius:4px;background:var(--card);color:var(--ink);font-family:var(--fd-font-display);font-size:15px;letter-spacing:.04em;min-height:32px;padding:0 6px 0 9px}
+html[data-fd-style="ticket"] .fd-empty{color:var(--sub)}
+
+/* 票据行：两侧打孔、虚线撕口 */
+html[data-fd-style="ticket"] .fd-list{background:transparent;border-radius:0;box-shadow:none;overflow:visible;display:flex;flex-direction:column;gap:10px}
+html[data-fd-style="ticket"] .fd-list>.fd-row{background-color:var(--card);background-image:radial-gradient(circle at 0 50%,var(--bg) 6px,transparent 6.5px),radial-gradient(circle at 100% 50%,var(--bg) 6px,transparent 6.5px);border:1.5px solid rgba(62,43,30,.55);border-radius:8px;box-shadow:0 2px 0 rgba(62,43,30,.12);padding:11px 16px;min-height:58px}
+html[data-fd-style="ticket"] .fd-list>.fd-row+.fd-row{border-top:1.5px solid rgba(62,43,30,.55)}
+html[data-fd-style="ticket"] .fd-list>.fd-row.fd-trow{padding:0 12px 0 0}
+html[data-fd-style="ticket"] .fd-row .fd-slot{width:auto;min-width:2.9em;text-align:center;padding:3px 9px;border-radius:4px;background:var(--ink);color:var(--on-maple);font-family:var(--fd-font-display);font-size:13.5px;letter-spacing:.1em}
+html[data-fd-style="ticket"] .fd-main .t{font-family:var(--fd-font-display);font-weight:400;font-size:19.5px;letter-spacing:.03em;line-height:1.3}
+html[data-fd-style="ticket"] .fd-main .s{font-size:12.5px;line-height:1.55;color:var(--sub)}
+html[data-fd-style="ticket"] .fd-amt{font-family:var(--fd-font-display);font-size:20px;color:var(--maple);letter-spacing:.02em}
+html[data-fd-style="ticket"] .fd-tag{border:1.5px solid var(--ink);border-radius:4px;font-size:12.5px;letter-spacing:.06em;padding:2px 7px;background:var(--card);color:var(--ink)}
+html[data-fd-style="ticket"] .fd-tag.bad{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none;border:2px solid var(--ink);border-radius:50%;background:var(--card);color:var(--ink);font-family:var(--fd-font-display);font-weight:400;font-size:13px;letter-spacing:.02em;transform:rotate(-7deg);box-shadow:inset 0 0 0 1.5px var(--card),inset 0 0 0 2.5px var(--ink)}
+html[data-fd-style="ticket"] .fd-tag.wave{border:1.5px dashed var(--maple);color:var(--maple);background:transparent}
+html[data-fd-style="ticket"] .fd-vw.good{color:var(--maple)}
+html[data-fd-style="ticket"] .fd-vw.bad{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-style:wavy;text-underline-offset:3px;text-decoration-thickness:1.2px}
+html[data-fd-style="ticket"] .fd-te{border:1.5px solid rgba(62,43,30,.55);border-radius:8px;background:var(--card2)}
+html[data-fd-style="ticket"] .fd-banner{background:var(--maple-soft);border:1.5px dashed var(--maple);border-radius:8px}
+
+/* 今日推荐票 */
+html[data-fd-style="ticket"] .fd-dice{position:relative;height:auto;min-height:272px;overflow:visible;padding:22px 15px 13px;border-radius:10px;border:1.5px solid rgba(62,43,30,.55);background:var(--card);box-shadow:0 2px 0 rgba(62,43,30,.14)}
+html[data-fd-style="ticket"] .fd-dice::before{content:"今日推荐";position:absolute;top:-11px;left:50%;transform:translateX(-50%) rotate(-1deg);background:var(--maple);color:var(--on-maple);font-family:var(--fd-font-display);font-size:13px;letter-spacing:.22em;padding:3px 13px 3px 15px;border-radius:2px;white-space:nowrap;box-shadow:0 1px 0 rgba(62,43,30,.35)}
+html[data-fd-style="ticket"] .fd-dice .fd-dpick{text-align:center;padding-top:8px}
+html[data-fd-style="ticket"] .fd-dice .fd-dname{justify-content:center;font-family:var(--fd-font-display);font-size:42px;line-height:1.08;color:var(--maple);letter-spacing:.05em;text-shadow:2px 2px 0 rgba(62,43,30,.15)}
+html[data-fd-style="ticket"] .fd-dice .fd-dmeta{display:block;text-align:center;letter-spacing:.14em;font-size:12.5px;color:var(--sub)}
+html[data-fd-style="ticket"] .fd-dice .fd-dnotes{text-align:center;font-size:13px;letter-spacing:.02em;color:var(--sub)}
+html[data-fd-style="ticket"] .fd-dice-hint{text-align:center;color:var(--sub);letter-spacing:.03em}
+html[data-fd-style="ticket"] .fd-dice .fd-wait{background:var(--card2);margin:0 auto}
+html[data-fd-style="ticket"] .fd-dice .fd-dfoot{flex-wrap:wrap;justify-content:center;row-gap:4px}
+html[data-fd-style="ticket"] .fd-dice .fd-dfoot .meta{flex:1 1 100%;letter-spacing:.04em;font-size:12px;text-align:center}
+html[data-fd-style="ticket"] .fd-dice .fd-dfoot .fd-dicebtn{margin:0 auto}
+html[data-fd-style="ticket"] .fd-dice .fd-dacts{gap:10px;justify-content:center}
+
+/* 按钮 */
+html[data-fd-style="ticket"] .fd-btn{border:1.5px solid var(--ink);border-radius:4px;font-family:var(--fd-font-display);font-weight:400;font-size:16px;letter-spacing:.08em;min-height:42px;background:var(--card);color:var(--ink);box-shadow:0 2px 0 rgba(62,43,30,.75)}
+html[data-fd-style="ticket"] .fd-btn:active{transform:translateY(2px);box-shadow:0 0 0 rgba(62,43,30,.75)}
+html[data-fd-style="ticket"] .fd-dice .fd-dacts .fd-btn{min-height:42px;font-size:16px}
+html[data-fd-style="ticket"] .fd-dice .fd-dacts .fd-btn[data-dpick]{background:var(--maple);color:var(--on-maple);border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+html[data-fd-style="ticket"] .fd-dicebtn{background:var(--maple);color:var(--on-maple);border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+html[data-fd-style="ticket"] .fd-primary{border:1.5px solid var(--ink);border-radius:4px;font-family:var(--fd-font-display);font-weight:400;font-size:19px;letter-spacing:.14em;padding:0 15px;background:var(--maple);color:var(--on-maple);box-shadow:0 3px 0 var(--ink)}
+html[data-fd-style="ticket"] .fd-primary:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+html[data-fd-style="ticket"] .fd-primary[disabled]{background:var(--card2);color:var(--sub);box-shadow:none}
+
+/* 口味小块 / 筛选 chip */
+html[data-fd-style="ticket"] .fd-chip{border:1.5px solid var(--ink);border-radius:4px;background:var(--card);font-weight:600;font-size:14px;padding:6px 10px;box-shadow:0 2px 0 rgba(62,43,30,.4);color:var(--ink)}
+html[data-fd-style="ticket"] .fd-tg-never .fd-chip{background:#F3D2C4;color:#8E2F1C;border-color:#8E2F1C}
+html[data-fd-style="ticket"] .fd-tg-hate .fd-chip{background:var(--card);color:var(--ink)}
+html[data-fd-style="ticket"] .fd-tg-love .fd-chip{background:#EAD9A6;color:#5A4413;border-color:#5A4413}
+html[data-fd-style="ticket"] .fd-tg h3{font-family:var(--fd-font-display);font-weight:400;font-size:16px;letter-spacing:.12em;color:var(--sub)}
+html[data-fd-style="ticket"] .chip{border:1.5px solid var(--ink);border-radius:4px;background:var(--card);color:var(--ink);font-weight:600;font-size:13px;padding:6px 12px;box-shadow:0 2px 0 rgba(62,43,30,.4)}
+html[data-fd-style="ticket"] .chip.on,html[data-fd-style="ticket"] .chips.chips2 .chip.on{background:var(--maple);color:var(--on-maple);border-color:var(--ink);box-shadow:0 2px 0 rgba(62,43,30,.75);font-weight:600}
+
+/* 底栏 */
+html[data-fd-style="ticket"] .fd-dock{border-top:1.5px dashed var(--ink);background:transparent}
+html[data-fd-style="ticket"] .fd-dock.col{border-top:0}
+html[data-fd-style="ticket"] .fd-search{border:1.5px solid var(--ink);border-radius:4px;background:var(--card);box-shadow:0 2px 0 rgba(62,43,30,.6);color:var(--sub)}
+html[data-fd-style="ticket"] .fd-search input{color:var(--ink)}
+
+/* 记一笔 / 二级页零件 */
+html[data-fd-style="ticket"] .fd-fh{font-family:var(--fd-font-display);font-weight:400;font-size:21px;letter-spacing:.08em}
+html[data-fd-style="ticket"] .fd-fs{font-family:var(--fd-font-display);font-weight:400;font-size:16px;letter-spacing:.08em}
+html[data-fd-style="ticket"] .fd-head h2{font-family:var(--fd-font-display);font-weight:400;font-size:25px;letter-spacing:.05em}
+html[data-fd-style="ticket"] .fd-in{border:1.5px solid var(--ink);border-radius:4px;background:var(--card2);color:var(--ink)}
+html[data-fd-style="ticket"] .fd-dish{background:var(--card);border:1.5px solid rgba(62,43,30,.55);border-radius:9px;box-shadow:none}
+html[data-fd-style="ticket"] .fd-vbig button{border:1.5px solid var(--ink);border-radius:4px;background:var(--card);font-family:var(--fd-font-display);font-size:17px;letter-spacing:.06em}
+html[data-fd-style="ticket"] .fd-vbig button.on{background:var(--maple);color:var(--on-maple);border-color:var(--ink)}
+html[data-fd-style="ticket"] .fd-sum{border:1.5px solid var(--ink);border-radius:6px;background:var(--card)}
+html[data-fd-style="ticket"] .fd-del{border:1.5px solid var(--ink);background:var(--card);border-radius:4px;font-family:var(--fd-font-display);font-size:15px;letter-spacing:.04em}
+html[data-fd-style="ticket"] .fd-cur{border:1.5px solid var(--ink);border-radius:4px;background:var(--card2)}
+html[data-fd-style="ticket"] .fd-ph{border:1.5px solid var(--ink);border-radius:6px}
+html[data-fd-style="ticket"] .fd-undo{border:1.5px solid var(--on-maple);border-radius:6px;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+
+/* 设置页零件 */
+html[data-fd-style="ticket"] .fd-skin{border:1.5px solid var(--ink);border-radius:8px;box-shadow:none;background:var(--card)}
+html[data-fd-style="ticket"] .fd-skin.on{border-color:var(--maple);box-shadow:0 2px 0 rgba(62,43,30,.4),inset 0 0 0 1px var(--maple)}
+html[data-fd-style="ticket"] .fd-skin-tx b{font-family:var(--fd-font-display);font-weight:400;font-size:21px;letter-spacing:.06em}
+html[data-fd-style="ticket"] .fd-skin-ck{border:1.5px solid var(--ink);border-radius:4px}
+html[data-fd-style="ticket"] .fd-skin.on .fd-skin-ck{background:var(--maple);border-color:var(--ink);color:var(--on-maple)}
+html[data-fd-style="ticket"] .fd-lay{border:1.5px solid var(--ink);border-radius:6px;background:var(--card);box-shadow:0 2px 0 rgba(62,43,30,.4)}
+html[data-fd-style="ticket"] .fd-lay b{font-family:var(--fd-font-display);font-weight:400;font-size:18px;letter-spacing:.06em}
+html[data-fd-style="ticket"] .fd-lay.on{background:var(--ink);border-color:var(--ink)}
+html[data-fd-style="ticket"] .fd-lay.on b{color:var(--on-maple)}
+html[data-fd-style="ticket"] .fd-lay.on small{color:#D9C6AE}
+
+/* ============================================================
+   03 像素食堂 —— 深梅子夜色、奶油卡片、像素块
+   ============================================================ */
+html[data-fd-style="pixel"]{
+  --bg:#2E2238;--card:#FFF2D2;--card2:#F3E2BC;
+  --ink:#FFF3D6;--sub:#C9B4D6;--hint:#9A86AB;--line:rgba(255,243,214,.22);
+  --maple:#FFB066;--maple-soft:#4A3558;--on-maple:#2A1B33;
+  --r:0px;--shadow:none;
+  --fd-font-display:"ZCOOL KuaiLe","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --fd-font-body:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --px-clip:polygon(5px 0,calc(100% - 5px) 0,calc(100% - 5px) 5px,100% 5px,100% calc(100% - 5px),calc(100% - 5px) calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 5px),0 calc(100% - 5px),0 5px,5px 5px);
+  --px-clip-s:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px);
+  color-scheme:light;
+}
+html[data-fd-style="pixel"] .sub.fdp{
+  background-color:#2E2238;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 28' shape-rendering='crispEdges'%3E%3Cpath fill='%234A3B63' d='M12 4h14v4H12zM8 8h30v4H8zM4 12h44v8H4zM8 20h48v4H8zM16 24h34v4H16z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 28' shape-rendering='crispEdges'%3E%3Cpath fill='%233E3050' d='M12 4h14v4H12zM8 8h30v4H8zM4 12h44v8H4zM8 20h48v4H8zM16 24h34v4H16z'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 50%,rgba(255,243,214,.62) 0 1.6px,transparent 2.2px),
+    radial-gradient(circle at 50% 50%,rgba(255,243,214,.52) 0 1.6px,transparent 2.2px),
+    radial-gradient(circle at 50% 50%,rgba(255,243,214,.42) 0 1.6px,transparent 2.2px),
+    radial-gradient(circle at 50% 50%,rgba(255,243,214,.5) 0 1.6px,transparent 2.2px);
+  background-repeat:no-repeat;
+  background-size:88px 38px,62px 27px,5px 5px,4px 4px,4px 4px,3px 3px;
+  background-position:right -14px top 92px,left -12px bottom 130px,left 22px top 116px,right 24px top 150px,left 32px top 250px,right 30px top 320px;
+}
+html[data-fd-style="pixel"] #app{background:#2E2238}
+
+/* 顶栏 */
+html[data-fd-style="pixel"] .stamp{font-family:var(--fd-font-display);font-weight:400;font-size:25px;letter-spacing:.06em;color:#FFF3D6;text-shadow:3px 3px 0 #1E1628;padding:6px 8px}
+html[data-fd-style="pixel"] .iconbtn{background:#FF9A4D;border:3px solid #241A30;border-radius:0;color:#33202E;clip-path:var(--px-clip-s);box-shadow:none;width:44px;height:44px}
+html[data-fd-style="pixel"] .iconbtn.fd-topbtn{width:auto!important;min-width:52px;font-family:var(--fd-font-display);font-size:15px;color:#33202E;letter-spacing:.02em}
+html[data-fd-style="pixel"] .iconbtn:active{transform:translateY(2px)}
+html[data-fd-style="pixel"] .iconbtn svg.i{stroke-width:2.4}
+html[data-fd-style="pixel"] .iconbtn[data-close]{background:#FFE8C2}
+
+/* 顶上三档 */
+html[data-fd-style="pixel"] .fd-segbar{padding:2px 16px 12px}
+html[data-fd-style="pixel"] .fd-seg{gap:7px;padding:0;background:transparent;border:0;border-radius:0}
+html[data-fd-style="pixel"] .fd-seg button{min-height:40px;background:#FFF2D2;color:#3A2B45;border:3px solid #241A30;border-radius:0;font-family:var(--fd-font-display);font-weight:400;font-size:17px;letter-spacing:.04em;clip-path:var(--px-clip);box-shadow:inset 0 -4px 0 rgba(36,26,48,.14)}
+html[data-fd-style="pixel"] .fd-seg button.on{background:#FF9A4D;color:#33202E;box-shadow:inset 0 -4px 0 rgba(120,50,16,.35)}
+html[data-fd-style="pixel"] .fd-seg.sm{gap:6px;padding:0;background:transparent;border:0;border-radius:0}
+html[data-fd-style="pixel"] .fd-seg.sm button{min-height:32px;padding:0 10px;font-size:13px;border-width:2.5px;box-shadow:inset 0 -3px 0 rgba(36,26,48,.14);clip-path:var(--px-clip-s)}
+html[data-fd-style="pixel"] .fd-seg.sm button.on{background:#FF9A4D;color:#33202E}
+
+/* 一节一节 */
+html[data-fd-style="pixel"] .fd-sh{gap:8px}
+html[data-fd-style="pixel"] .fd-sh h2{font-family:var(--fd-font-display);font-weight:400;font-size:21px;letter-spacing:.04em;color:#FFF3D6;text-shadow:2px 2px 0 #1E1628;display:inline-flex;align-items:center;gap:8px}
+html[data-fd-style="pixel"] .fd-sh h2::before{content:"";flex:none;width:10px;height:10px;background:#FF9A4D;box-shadow:2px 2px 0 #1E1628}
+html[data-fd-style="pixel"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh>h2{background:#FFF2D2;color:#3A2B45;border:3px solid #241A30;padding:4px 11px;clip-path:var(--px-clip);font-size:16.5px;text-shadow:none;letter-spacing:.03em;white-space:nowrap;gap:0}
+html[data-fd-style="pixel"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh>h2::before{display:none}
+html[data-fd-style="pixel"] #fdmain[data-view="today"] section[data-sec="today"]>.fd-sh>.meta{color:#C9B4D6;font-size:12px}
+html[data-fd-style="pixel"] .fd-gh{color:#C9B4D6;font-family:var(--fd-font-display);font-weight:400;font-size:16px;letter-spacing:.06em}
+html[data-fd-style="pixel"] .fd-link{color:#FFB27A;font-weight:600}
+html[data-fd-style="pixel"] .fd-city{color:#FFF3D6;border:2px solid rgba(255,242,210,.32);border-radius:0;background:rgba(255,255,255,.06);min-height:32px;font-weight:600}
+html[data-fd-style="pixel"] .fd-empty{color:#C9B4D6}
+
+/* 奶油底表面：内部字色换回深梅子 */
+html[data-fd-style="pixel"] .fd-list,
+html[data-fd-style="pixel"] .fd-dice,
+html[data-fd-style="pixel"] .fd-search,
+html[data-fd-style="pixel"] .fd-btn,
+html[data-fd-style="pixel"] .fd-chip,
+html[data-fd-style="pixel"] .fd-in,
+html[data-fd-style="pixel"] .fd-banner,
+html[data-fd-style="pixel"] .fd-dish,
+html[data-fd-style="pixel"] .fd-te,
+html[data-fd-style="pixel"] .fd-sum,
+html[data-fd-style="pixel"] .fd-cur,
+html[data-fd-style="pixel"] .fd-seg button.on,
+html[data-fd-style="pixel"] .fd-vbig button.on,
+html[data-fd-style="pixel"] .fd-del{
+  --ink:#3A2B45;--sub:#7C6385;--hint:#A08BA8;--line:rgba(58,43,69,.24);
+  --maple:#D96A1E;--maple-soft:#FFE2C2;--on-maple:#FFF7E8;
+  --card:#FFF2D2;--card2:#F3E2BC;
+  color:var(--ink);
+}
+
+/* 行 */
+html[data-fd-style="pixel"] .fd-list{background:transparent;border-radius:0;box-shadow:none;overflow:visible;display:flex;flex-direction:column;gap:10px}
+html[data-fd-style="pixel"] .fd-list>.fd-row{background:#FFF2D2;border:3px solid #241A30;border-radius:0;clip-path:var(--px-clip);box-shadow:inset 0 -5px 0 rgba(36,26,48,.12);padding:12px 12px;min-height:58px;color:#3A2B45}
+html[data-fd-style="pixel"] .fd-list>.fd-row+.fd-row{border-top:3px solid #241A30}
+html[data-fd-style="pixel"] .fd-list>.fd-row.fd-trow{padding:0 8px 0 0}
+html[data-fd-style="pixel"] .fd-row .fd-slot{width:auto;min-width:2.9em;text-align:center;padding:3px 7px;background:#FF9A4D;color:#33202E;border:2px solid #241A30;font-weight:800;font-size:11.5px;letter-spacing:.04em}
+html[data-fd-style="pixel"] .fd-main .t{font-weight:700}
+html[data-fd-style="pixel"] .fd-main .s{font-size:12.5px;line-height:1.55}
+html[data-fd-style="pixel"] .fd-amt{font-family:var(--fd-font-display);font-size:18px;color:#C9561B}
+html[data-fd-style="pixel"] .fd-tag{border:2px solid #241A30;border-radius:0;background:#FFE8C2;color:#3A2B45;font-weight:700;font-size:12px;padding:2px 7px}
+html[data-fd-style="pixel"] .fd-tag.bad{background:#FF6F91;color:#FFF7E8;border:2px solid #241A30;font-weight:800}
+html[data-fd-style="pixel"] .fd-tag.wave{border:2px dashed #D96A1E;color:#C9561B;background:transparent}
+html[data-fd-style="pixel"] .fd-vw.good{color:#2F7040}
+html[data-fd-style="pixel"] .fd-vw.bad{color:#B93B5A;font-weight:800}
+html[data-fd-style="pixel"] .fd-te{background:#F3E2BC;border:3px solid #241A30;border-radius:0;box-shadow:none}
+html[data-fd-style="pixel"] .fd-banner{background:#FFE2C2;border:3px solid #241A30;border-radius:0;clip-path:var(--px-clip);box-shadow:none}
+html[data-fd-style="pixel"] .fd-banner p{color:#3A2B45}
+
+/* 这顿吃什么 */
+html[data-fd-style="pixel"] .fd-dice{position:relative;background:#FFF2D2;border:3px solid #241A30;border-radius:0;clip-path:var(--px-clip);box-shadow:inset 0 -6px 0 rgba(36,26,48,.12);height:auto;min-height:272px;padding:18px 16px 16px;color:#3A2B45}
+html[data-fd-style="pixel"] .fd-dice .fd-dname{font-family:var(--fd-font-display);font-size:36px;line-height:1.12;color:#3A2B45}
+html[data-fd-style="pixel"] .fd-dice .fd-dmeta{color:#7C6385;font-weight:600}
+html[data-fd-style="pixel"] .fd-dice .fd-dnotes{color:#3A2B45}
+html[data-fd-style="pixel"] .fd-dice-hint{color:#7C6385}
+html[data-fd-style="pixel"] .fd-dice .fd-wait{background:#F3E2BC}
+html[data-fd-style="pixel"] .fd-dice .fd-dfoot .meta{color:#7C6385}
+html[data-fd-style="pixel"] .fd-dice .fd-dfoot .fd-link{color:#C9561B;font-weight:700}
+
+/* 按钮 */
+html[data-fd-style="pixel"] .fd-btn{border:3px solid #241A30;border-radius:0;background:#FFE8C2;color:#3A2B45;font-family:var(--fd-font-display);font-weight:400;font-size:15px;min-height:42px;clip-path:var(--px-clip-s);box-shadow:inset 0 -4px 0 rgba(36,26,48,.14)}
+html[data-fd-style="pixel"] .fd-btn:active{transform:translateY(2px);box-shadow:none}
+html[data-fd-style="pixel"] .fd-dice .fd-dacts .fd-btn{min-height:42px}
+html[data-fd-style="pixel"] .fd-dice .fd-dacts .fd-btn[data-dpick]{background:#FF9A4D;color:#33202E;box-shadow:inset 0 -4px 0 rgba(120,50,16,.42)}
+html[data-fd-style="pixel"] .fd-dicebtn{background:#FF9A4D;color:#33202E;box-shadow:inset 0 -4px 0 rgba(120,50,16,.42)}
+html[data-fd-style="pixel"] .fd-primary{border:3px solid #241A30;border-radius:0;font-family:var(--fd-font-display);font-weight:400;font-size:17px;color:#33202E;background:#FF9A4D;box-shadow:inset 0 -4px 0 rgba(120,50,16,.42);clip-path:var(--px-clip-s);letter-spacing:.04em}
+html[data-fd-style="pixel"] .fd-primary:active{transform:translateY(2px);box-shadow:none}
+html[data-fd-style="pixel"] .fd-primary[disabled]{background:#4A3558;color:#B9A6C9;border-color:#241A30;box-shadow:none}
+html[data-fd-style="pixel"] .fd-undo{background:#FFF2D2;color:#3A2B45;border:3px solid #241A30;border-radius:0}
+html[data-fd-style="pixel"] .fd-undo button{color:#3A2B45}
+
+/* 口味小块 / 筛选 chip */
+html[data-fd-style="pixel"] .fd-chip{border:2.5px solid #241A30;border-radius:0;background:#F3E2BC;font-weight:700;font-size:13.5px;padding:6px 9px;clip-path:var(--px-clip-s);box-shadow:none}
+html[data-fd-style="pixel"] .fd-tg-never .fd-chip{background:#FFD2DC;color:#8E2942}
+html[data-fd-style="pixel"] .fd-tg-hate .fd-chip{background:#FFE8BE}
+html[data-fd-style="pixel"] .fd-tg-love .fd-chip{background:#D4EDCC;color:#2E5A34}
+html[data-fd-style="pixel"] .fd-tg h3{font-family:var(--fd-font-display);font-weight:400;font-size:15px;letter-spacing:.06em;color:#C9B4D6}
+html[data-fd-style="pixel"] .fd-tg-never h3{color:#FF9DB4}
+html[data-fd-style="pixel"] .chip{border:2.5px solid #241A30;border-radius:0;background:#FFF2D2;color:#3A2B45;font-weight:700;font-size:13px;padding:6px 11px;clip-path:var(--px-clip-s);box-shadow:none}
+html[data-fd-style="pixel"] .chip.on,html[data-fd-style="pixel"] .chips.chips2 .chip.on{background:#FF9A4D;color:#33202E;border-color:#241A30;font-weight:700}
+
+/* 底栏 */
+html[data-fd-style="pixel"] .fd-dock{border-top:3px solid #3B2C48;background:transparent}
+html[data-fd-style="pixel"] .fd-dock.col{border-top:0}
+html[data-fd-style="pixel"] .fd-search{border:3px solid #241A30;border-radius:0;background:#FFF2D2;clip-path:var(--px-clip-s);box-shadow:none;padding:0 4px 0 12px}
+html[data-fd-style="pixel"] .fd-search input{color:#3A2B45}
+html[data-fd-style="pixel"] .fd-search button{color:#7C6385}
+
+/* 记一笔 / 二级页零件 */
+html[data-fd-style="pixel"] .fd-fh{font-family:var(--fd-font-display);font-weight:400;font-size:20px;color:#FFF3D6;text-shadow:2px 2px 0 #1E1628;letter-spacing:.03em}
+html[data-fd-style="pixel"] .fd-fs{font-family:var(--fd-font-display);font-weight:400;font-size:16px;color:#C9B4D6;letter-spacing:.05em}
+html[data-fd-style="pixel"] .fd-head h2{font-family:var(--fd-font-display);font-weight:400;font-size:24px;color:#FFF3D6;text-shadow:2px 2px 0 #1E1628}
+html[data-fd-style="pixel"] .fd-in{border:2.5px solid #241A30;border-radius:0;background:#F8EBCB;color:#3A2B45}
+html[data-fd-style="pixel"] .fd-dish{background:#FFF2D2;border:3px solid #241A30;border-radius:0;clip-path:var(--px-clip);box-shadow:none;color:#3A2B45}
+html[data-fd-style="pixel"] .fd-vbig button{border:2.5px solid #241A30;border-radius:0;background:#FFF2D2;color:#3A2B45;font-weight:700}
+html[data-fd-style="pixel"] .fd-vbig button.on{background:#FF9A4D;color:#33202E;border-color:#241A30;font-weight:700}
+html[data-fd-style="pixel"] .fd-sum{border:2.5px solid #241A30;border-radius:0;background:#FFF2D2;color:#3A2B45;clip-path:var(--px-clip-s)}
+html[data-fd-style="pixel"] .fd-del{border:2px solid #241A30;border-radius:0;background:#FFE8C2;color:#3A2B45;font-weight:700;clip-path:var(--px-clip-s)}
+html[data-fd-style="pixel"] .fd-cur{border:2.5px solid #241A30;border-radius:0;background:#F8EBCB;color:#3A2B45}
+html[data-fd-style="pixel"] .fd-ph{border:3px solid #241A30;border-radius:0}
+html[data-fd-style="pixel"] .fd-fl>span{color:#7C6385}
+
+/* 设置页零件 */
+html[data-fd-style="pixel"] .fd-skin{border:3px solid #241A30;border-radius:0;background:#FFF2D2;color:#3A2B45;--ink:#3A2B45;--sub:#7C6385;clip-path:var(--px-clip);box-shadow:inset 0 -4px 0 rgba(36,26,48,.12)}
+html[data-fd-style="pixel"] .fd-skin.on{background:#FFE8BE;box-shadow:inset 0 0 0 3px #FF9A4D}
+html[data-fd-style="pixel"] .fd-skin-tx b{font-family:var(--fd-font-display);font-weight:400;font-size:19px;color:#3A2B45}
+html[data-fd-style="pixel"] .fd-skin-ck{border:2px solid #241A30;border-radius:0}
+html[data-fd-style="pixel"] .fd-skin.on .fd-skin-ck{background:#FF9A4D;border-color:#241A30;color:#33202E}
+html[data-fd-style="pixel"] .fd-lay{border:2.5px solid #241A30;border-radius:0;background:#FFF2D2;color:#3A2B45;--sub:#7C6385;clip-path:var(--px-clip-s)}
+html[data-fd-style="pixel"] .fd-lay b{font-family:var(--fd-font-display);font-weight:400;font-size:17px}
+html[data-fd-style="pixel"] .fd-lay.on{background:#FF9A4D;border-color:#241A30}
+html[data-fd-style="pixel"] .fd-lay.on b{color:#33202E}
+html[data-fd-style="pixel"] .fd-lay.on small{color:#33202E}
+
+/* ============================================================
+   4. 四种摆法 —— 只动「今天」这一页（#fdmain[data-view="today"]）
+   ============================================================ */
+
+/* ---------- 便当格：两列格子 ---------- */
+html[data-fd-layout="bento"] #fdmain[data-view="today"]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"banner banner" "today today" "dice dice" "bie taste";gap:10px;align-items:stretch}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec{margin:0;min-width:0}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-banner{grid-area:banner}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]{grid-area:today}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]{grid-area:dice}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]{grid-area:bie}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]{grid-area:taste}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"],
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 11px 13px;box-shadow:var(--shadow)}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh,
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh{min-height:0;margin:0 0 8px;gap:6px;flex-wrap:nowrap}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>h2,
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh>h2{font-size:16px;white-space:nowrap}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>.fd-link,
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh>.fd-link,
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>.fd-city,
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>.meta{display:none}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-empty,
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-empty{font-size:12px;line-height:1.55}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-list{display:flex;flex-direction:column;gap:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-row{background:transparent;border:0;border-radius:0;box-shadow:none;clip-path:none;background-image:none;padding:8px 0;min-height:0;gap:8px}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-row+.fd-row{border-top:1px dashed rgba(120,100,80,.35)}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-row .fd-chev{display:none}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-row .fd-main .t{font-size:13.5px;white-space:normal}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-row .fd-main .s{font-size:11px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-tag.bad{width:auto;height:auto;min-width:0;border-radius:6px;font-size:11px;padding:1px 5px;transform:rotate(4deg);box-shadow:none;font-family:inherit;flex:none}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"] .fd-tg{margin:0 0 8px}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"] .fd-tg:last-child{margin-bottom:0}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"] .fd-tg h3{margin:0 0 5px;font-size:11.5px;letter-spacing:.04em}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"] .fd-cloud{gap:5px}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"] .fd-chip{padding:4px 7px;font-size:11.5px;box-shadow:none;border-radius:8px;gap:3px}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"] .fd-chip small{display:none}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-link{display:none}
+html[data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-tg>.fd-link{font-size:12px;min-height:32px}
+
+/* 便当格在各皮肤里的小脾气 */
+html[data-fd-style="bento"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"],
+html[data-fd-style="bento"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]{border:2.5px solid var(--ink);border-radius:18px;box-shadow:0 0 0 3px #FFFCF2,3px 4px 0 3px rgba(74,46,34,.2)}
+html[data-fd-style="bento"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-chip{border-width:1.5px;border-radius:7px;box-shadow:none}
+html[data-fd-style="ticket"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"],
+html[data-fd-style="ticket"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]{border:1.5px solid rgba(62,43,30,.55);border-radius:8px;box-shadow:0 2px 0 rgba(62,43,30,.12);background-image:radial-gradient(circle at 0 64%,var(--bg) 5px,transparent 5.5px),radial-gradient(circle at 100% 64%,var(--bg) 5px,transparent 5.5px)}
+html[data-fd-style="ticket"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>h2,
+html[data-fd-style="ticket"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh>h2,
+html[data-fd-style="bento"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>h2,
+html[data-fd-style="bento"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh>h2{font-size:14px;letter-spacing:.06em;padding:2px 9px 3px}
+html[data-fd-style="pixel"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"],
+html[data-fd-style="pixel"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]{--tile-bg:#241A30;background:#241A30;border:2px solid rgba(255,242,210,.16);border-radius:0;box-shadow:none}
+html[data-fd-style="pixel"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-sh>h2,
+html[data-fd-style="pixel"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"] .fd-sh>h2{font-size:15px;text-shadow:2px 2px 0 #1E1628}
+html[data-fd-style="pixel"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-row{--ink:#FFF3D6;--sub:#C9B4D6;color:#FFF3D6;background:transparent}
+html[data-fd-style="pixel"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-row+.fd-row{border-top:2px dashed rgba(255,242,210,.16)}
+html[data-fd-style="pixel"][data-fd-layout="bento"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"] .fd-row .fd-main .s{color:#C9B4D6}
+
+/* ---------- 杂志页：先看这一顿，再往下读 ---------- */
+html[data-fd-layout="mag"] #fdmain[data-view="today"]{display:flex;flex-direction:column}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-banner{order:0}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]{order:1}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]{order:2}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]{order:3}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]{order:4}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec{padding-top:16px;border-top:1px solid var(--line);margin:0 0 18px}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]{border-top:0;padding-top:0}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]>.fd-sh::before{content:"TODAY";flex:none;font-family:system-ui,-apple-system,sans-serif;font-size:9px;letter-spacing:.24em;color:var(--maple);font-weight:700;margin-right:2px}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]>.fd-sh>h2{font-size:26px;letter-spacing:.04em}
+html[data-fd-layout="mag"] #fdmain[data-view="today"] .fd-dice{height:auto;min-height:290px}
+html[data-fd-layout="mag"] #fdmain[data-view="today"] .fd-dice .fd-dname{font-size:45px;line-height:1.1}
+html[data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]>.fd-sh>h2{letter-spacing:.03em}
+html[data-fd-layout="mag"] .stamp{letter-spacing:.03em}
+
+/* ---------- 大字报：菜名放到最大，排在最上面 ---------- */
+html[data-fd-layout="poster"] #fdmain[data-view="today"]{display:flex;flex-direction:column}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-banner{order:0}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]{order:1}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]{order:2}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]{order:3}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]{order:4}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]{margin-bottom:26px}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]>.fd-sh{margin-bottom:12px}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]>.fd-sh>h2{font-size:15px;letter-spacing:.1em;text-transform:none}
+html[data-fd-layout="poster"] #fdmain[data-view="today"] .fd-dice{height:auto;min-height:300px;padding-top:20px}
+html[data-fd-layout="poster"] #fdmain[data-view="today"] .fd-dice .fd-dname{font-size:52px;line-height:1.04;letter-spacing:-.01em}
+html[data-fd-layout="poster"] #fdmain[data-view="today"] .fd-dice .fd-dmeta{font-size:13px;letter-spacing:.06em}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]>.fd-sh>h2{font-size:23px;letter-spacing:.02em}
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>h2,
+html[data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh>h2{font-size:23px}
+html[data-fd-layout="poster"] .stamp{letter-spacing:.03em}
+
+/* 摆法 × 皮肤：让大字、标题各自回到皮肤自己的味道 */
+html[data-fd-style="bento"][data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]>.fd-sh>h2,
+html[data-fd-style="bento"][data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>h2,
+html[data-fd-style="bento"][data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh>h2{font-family:var(--fd-font-display);font-weight:400}
+html[data-fd-style="bento"][data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]>.fd-sh>h2{font-size:17px}
+html[data-fd-style="ticket"][data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]>.fd-sh>h2,
+html[data-fd-style="ticket"][data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>h2,
+html[data-fd-style="ticket"][data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh>h2{font-family:var(--fd-font-display);font-size:19px}
+html[data-fd-style="ticket"][data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]>.fd-sh>h2{background:transparent;color:var(--ink);padding:0;clip-path:none;font-size:16px;letter-spacing:.16em}
+html[data-fd-style="pixel"][data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]>.fd-sh>h2,
+html[data-fd-style="pixel"][data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="bie"]>.fd-sh>h2,
+html[data-fd-style="pixel"][data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="taste"]>.fd-sh>h2{font-family:var(--fd-font-display);font-size:23px}
+html[data-fd-style="pixel"][data-fd-layout="poster"] #fdmain[data-view="today"]>.fd-sec[data-sec="dice"]>.fd-sh>h2{font-size:15px;letter-spacing:.1em}
+html[data-fd-style="pixel"][data-fd-layout="mag"] #fdmain[data-view="today"]>.fd-sec[data-sec="today"]>.fd-sh>h2{font-size:16.5px}
+
+/* ---------- 嵌在 MIE 宿主里（html.fd-in-host）----------
+   右上角是宿主盖在 iframe 上的「切换角色」药丸（#hye-char-switch）：齿轮收进药丸菜单里的「皮肤与摆法」；
+   顶栏右侧只在有真按钮时出现（改口味·完成 / 店·编辑 / 一顿·编辑 / 记一笔·清空）—— 那时 app.js 会发消息请宿主把药丸收起来 */
+html.fd-in-host #fdstylebtn{display:none}
+html.fd-in-host[data-fd-style] #foodpage>.top>.iconbtn[data-close]{margin-right:0}

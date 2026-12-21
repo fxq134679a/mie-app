@@ -299,29 +299,45 @@ function updateSplashDurationUI(stayOn) {
 }
 
 
+const DEFAULT_HOME_WALLPAPER = 'https://i.postimg.cc/W4Z9R9x4/ins-1.jpg';
+
+function refreshIconWallpaperUI() {
+    const preview = document.getElementById('wallpaper-preview');
+    if (!preview) return;
+    const url = db.wallpaper || '';
+    preview.style.backgroundImage = url ? `url("${url}")` : '';
+    preview.classList.toggle('is-empty', !url);
+    const state = document.getElementById('wallpaper-state');
+    if (state) state.textContent = (url && url !== DEFAULT_HOME_WALLPAPER) ? '已自定义壁纸' : '默认壁纸';
+}
+
+async function handleWallpaperFile(file) {
+    if (!file) return;
+    try {
+        showToast('正在处理壁纸...');
+        const r = await compressImage(file, {quality: 0.85, maxWidth: 1080, maxHeight: 1920});
+        db.wallpaper = r;
+        applyWallpaper(r);
+        refreshIconWallpaperUI();
+        await saveData();
+        showToast('主屏幕壁纸已更新');
+    } catch (error) {
+        console.error('壁纸处理失败', error);
+        showToast('壁纸压缩失败，请换一张图片重试');
+    }
+}
+
+async function resetHomeWallpaper() {
+    db.wallpaper = DEFAULT_HOME_WALLPAPER;
+    applyWallpaper(DEFAULT_HOME_WALLPAPER);
+    refreshIconWallpaperUI();
+    await saveData();
+    showToast('已恢复默认壁纸');
+}
+
+// 兼容旧调用：壁纸输入框改用全局委托事件，这里只刷新预览
 function setupWallpaperApp() {
-    const e = document.getElementById('wallpaper-upload'), t = document.getElementById('wallpaper-preview');
-    if (t) {
-        t.style.backgroundImage = `url(${db.wallpaper})`;
-        t.textContent = '';
-    }
-    if (e) {
-        e.addEventListener('change', async (a) => {
-            const n = a.target.files[0];
-            if (n) {
-                try {
-                    const r = await compressImage(n, {quality: 0.85, maxWidth: 1080, maxHeight: 1920});
-                    db.wallpaper = r;
-                    applyWallpaper(r);
-                    if (t) t.style.backgroundImage = `url(${r})`;
-                    await saveData();
-                    showToast('壁纸已更新');
-                } catch (error) {
-                    showToast('壁纸压缩失败');
-                }
-            }
-        });
-    }
+    refreshIconWallpaperUI();
 }
 
 function setupCustomizeApp() {
@@ -509,6 +525,17 @@ function setupCustomizeApp() {
 
         if (target.matches('#icon-manage-presets-btn')) {
             openIconManageModal();
+        }
+
+        if (target.closest('#wallpaper-reset-btn')) {
+            await resetHomeWallpaper();
+            return;
+        }
+
+        if (target.closest('.icg-wallpaper-preview') || target.closest('.icg-wallpaper-change')) {
+            const wpInput = document.getElementById('wallpaper-upload');
+            if (wpInput) wpInput.click();
+            return;
         }
 
         // === 开屏动画设置 ===
@@ -843,6 +870,13 @@ function setupCustomizeApp() {
             } finally {
                 e.target.value = '';
             }
+        }
+
+        if (e.target.id === 'wallpaper-upload') {
+            const file = e.target.files && e.target.files[0];
+            if (file) await handleWallpaperFile(file);
+            e.target.value = '';
+            return;
         }
 
         if (e.target.matches('.icon-upload-input')) {
@@ -1703,12 +1737,12 @@ function renderCustomizeForm() {
     const iconOrder = [
         'chat-list-screen', 'instagram-screen', 'x-social-screen',
         'world-book-screen', 'customize-screen', 'mailbox-screen', 'have-you-eaten-screen', 'douyin-screen',
-        'night-mode-btn', 'console-screen', 'storage-analysis-screen', 'widget-market-screen', 'reader-bookshelf-screen', 'vocab-book-screen', 'placeholder-app', 'calendar-screen',
+        'night-mode-btn', 'storage-analysis-screen', 'widget-market-screen', 'reader-bookshelf-screen', 'vocab-book-screen', 'placeholder-app', 'calendar-screen',
         'day-mode-btn', 'knowledge-screen',
         'shop-screen', 'xiaohongshu-screen', 'jili-screen', 'radio-screen',
-        'treasure-map-screen', 'tongye-screen', 'diary-screen',
-        /* 记忆 / 檐廊 / 情侣空间：后加的三个桌面 App，之前漏在清单外，图标改不了 */
-        'memory-screen', 'engawa-screen', 'couple-space-screen'
+        'tongye-screen', 'diary-screen',
+        /* 记忆 / 情侣空间：后加的两个桌面 App，之前漏在清单外，图标改不了 */
+        'memory-screen', 'couple-space-screen'
     ];
     /* 个别 id 的默认名字对不上界面，这里给个更准的显示名 */
     const ICON_LABEL = { 'day-mode-btn': '设置（状态栏）' };
@@ -2414,9 +2448,6 @@ function renderCustomizeForm() {
                     <button type="button" class="action-btn icg-done" onclick="document.getElementById('icon-settings-modal').classList.remove('visible')">完成</button>
                 </header>
                 <div class="icg-body">
-                    <div class="icon-settings-content">
-                        ${iconsContentHTML}
-                    </div>
                     <div class="icg-preset">
                         <div class="icg-preset-title">预设库</div>
                         <div class="icg-select-wrap">
@@ -2428,6 +2459,28 @@ function renderCustomizeForm() {
                             <button type="button" id="icon-save-preset-btn" class="icg-chip">保存</button>
                             <button type="button" id="icon-manage-presets-btn" class="icg-chip">管理</button>
                         </div>
+                    </div>
+                    <div class="icg-wallpaper">
+                        <div class="icg-wallpaper-head">
+                            <div>
+                                <div class="icg-preset-title">主屏幕壁纸</div>
+                                <div class="icg-wallpaper-state" id="wallpaper-state">默认壁纸</div>
+                            </div>
+                        </div>
+                        <div class="icg-wallpaper-row">
+                            <div id="wallpaper-preview" class="icg-wallpaper-preview" role="img" aria-label="当前主屏幕壁纸"></div>
+                            <div class="icg-wallpaper-info">
+                                <div class="icg-wallpaper-tip">点击下方按钮更换主屏幕背景，换完会立即生效；保存预设时会连同当前页的组件一起记住。</div>
+                                <div class="icg-chips icg-wallpaper-actions">
+                                    <button type="button" id="wallpaper-change-btn" class="icg-chip icg-wallpaper-change">更换壁纸</button>
+                                    <button type="button" id="wallpaper-reset-btn" class="icg-chip">恢复默认</button>
+                                </div>
+                                <input type="file" id="wallpaper-upload" accept="image/*" style="display:none;">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="icon-settings-content">
+                        ${iconsContentHTML}
                     </div>
                 </div>
             </div>
@@ -2543,6 +2596,7 @@ function renderCustomizeForm() {
     if (window.SoundCenter) window.SoundCenter.refreshAll();
     else populateSoundPresetSelect();
     populateIconPresetSelect();
+    refreshIconWallpaperUI();
     populateFontLibSelects();
     renderCharSoundList();
     if (typeof populateNotificationCssPresetSelect === 'function') populateNotificationCssPresetSelect();
@@ -2770,82 +2824,189 @@ function deepClone(v) {
     return v === undefined ? v : JSON.parse(JSON.stringify(v));
 }
 
-function captureDesktopSnapshot() {
-    const widgets = deepClone(db.addedWidgets || []);
-    const usedTemplateIds = [...new Set(widgets.map(w => w && w.templateId).filter(Boolean))];
-    const templates = usedTemplateIds
-        .map(id => (db.widgetTemplates || []).find(t => t.id === id))
+function currentHomePageForPreset() {
+    // 如果主屏此刻可见，直接按实际滚动位置算；在美化 App 里主屏 display:none 时退回最近一次记录的页码
+    try {
+        const swiper = document.getElementById('home-screen-swiper');
+        if (swiper && swiper.clientWidth > 0) {
+            return Math.max(0, Math.round(swiper.scrollLeft / swiper.clientWidth));
+        }
+    } catch (e) { /* ignore */ }
+    if (typeof currentPageIndex !== 'undefined' && Number.isFinite(currentPageIndex)) {
+        return Math.max(0, Math.floor(currentPageIndex));
+    }
+    return 0;
+}
+
+function capturePageWidgetSnapshot(pageIndex) {
+    const pages = Array.isArray(db.homeLayoutPages) ? db.homeLayoutPages : [];
+    const idx = Math.max(0, Math.min(pageIndex || 0, Math.max(0, pages.length - 1)));
+    const pageIds = Array.isArray(pages[idx]) ? pages[idx] : [];
+    const widgets = Array.isArray(db.addedWidgets) ? db.addedWidgets : [];
+    const templates = Array.isArray(db.widgetTemplates) ? db.widgetTemplates : [];
+    const pins = (db.homeLayoutPins && typeof db.homeLayoutPins === 'object') ? db.homeLayoutPins : {};
+
+    const pageWidgets = [];
+    const placements = [];
+    pageIds.forEach((id, order) => {
+        const inst = widgets.find(w => w && w.id === id);
+        if (!inst) return;
+        pageWidgets.push(deepClone(inst));
+        const pin = pins[id];
+        placements.push({
+            id,
+            order,
+            pin: (pin && Number.isInteger(pin.r) && Number.isInteger(pin.c)) ? { r: pin.r, c: pin.c } : null
+        });
+    });
+    const usedTemplateIds = [...new Set(pageWidgets.map(w => w && w.templateId).filter(Boolean))];
+    const pageWidgetTemplates = usedTemplateIds
+        .map(tid => templates.find(t => t && t.id === tid))
         .filter(Boolean)
         .map(deepClone);
-
     return {
-        icons: deepClone(db.customIcons || {}),
-        wallpaper: db.wallpaper || '',
-        homeScreenMode: db.homeScreenMode || 'day',
-        homeArrange: db.homeArrange || 'grid',
-        layoutOrder: deepClone(db.homeLayoutOrder || []),
-        layoutPages: deepClone(db.homeLayoutPages || [[]]),
-        widgets,
-        widgetTemplates: templates,
-        homeWidgetSettings: deepClone(db.homeWidgetSettings || {}),
-        insWidgetSettings: deepClone(db.insWidgetSettings || {})
+        pageIndex: idx,
+        pageWidgets,
+        pageWidgetTemplates,
+        pageWidgetPlacements: placements
     };
+}
+
+function applyPageWidgetSnapshot(snap) {
+    const targetPage = Math.max(0, parseInt(snap.pageIndex, 10) || 0);
+    const savedWidgets = Array.isArray(snap.pageWidgets) ? deepClone(snap.pageWidgets) : [];
+    const savedTemplates = Array.isArray(snap.pageWidgetTemplates) ? deepClone(snap.pageWidgetTemplates) : [];
+    const placements = Array.isArray(snap.pageWidgetPlacements) ? deepClone(snap.pageWidgetPlacements) : [];
+
+    if (!Array.isArray(db.homeLayoutPages) || !db.homeLayoutPages.length) db.homeLayoutPages = [[]];
+    while (db.homeLayoutPages.length <= targetPage) db.homeLayoutPages.push([]);
+    if (!Array.isArray(db.addedWidgets)) db.addedWidgets = [];
+    if (!Array.isArray(db.widgetTemplates)) db.widgetTemplates = [];
+    if (!db.homeLayoutPins || typeof db.homeLayoutPins !== 'object') db.homeLayoutPins = {};
+
+    // 组件模板一起恢复：预设保存后模板被删除/改坏也能按当时的样子回来
+    savedTemplates.forEach(tpl => {
+        if (!tpl || !tpl.id) return;
+        const idx = db.widgetTemplates.findIndex(t => t && t.id === tpl.id);
+        if (idx >= 0) db.widgetTemplates[idx] = deepClone(tpl);
+        else db.widgetTemplates.push(deepClone(tpl));
+    });
+
+    const savedById = new Map();
+    savedWidgets.forEach(w => { if (w && w.id) savedById.set(w.id, deepClone(w)); });
+    const savedIds = new Set(savedById.keys());
+
+    // 只处理预设记录的那一页：当前页里多出来的组件移除，其它页面的组件保持不动
+    const knownWidgetIds = new Set(db.addedWidgets.map(w => w && w.id).filter(Boolean));
+    const targetBefore = Array.isArray(db.homeLayoutPages[targetPage]) ? db.homeLayoutPages[targetPage] : [];
+    const removedIds = new Set();
+    targetBefore.forEach(id => {
+        if (savedIds.has(id)) return;
+        if (knownWidgetIds.has(id) || (typeof id === 'string' && id.indexOf('custom-widget-') === 0)) removedIds.add(id);
+    });
+    if (removedIds.size) {
+        db.addedWidgets = db.addedWidgets.filter(w => !removedIds.has(w.id));
+        removedIds.forEach(id => { delete db.homeLayoutPins[id]; });
+    }
+
+    // 把预设里的组件从所有旧页面摘掉（防止原来被挪到别的页后重复），旧实例也先移除再换成预设里的版本
+    if (savedIds.size) {
+        db.homeLayoutPages = db.homeLayoutPages.map(page => (Array.isArray(page) ? page : []).filter(id => !savedIds.has(id)));
+        db.addedWidgets = db.addedWidgets.filter(w => !savedIds.has(w.id));
+        savedById.forEach(w => db.addedWidgets.push(deepClone(w)));
+    }
+    if (!Array.isArray(db.homeLayoutPages[targetPage])) db.homeLayoutPages[targetPage] = [];
+    if (removedIds.size) {
+        db.homeLayoutPages[targetPage] = db.homeLayoutPages[targetPage].filter(id => !removedIds.has(id));
+    }
+
+    // 还原组件在页面里的顺序与钉住的格子
+    const placementMap = new Map();
+    placements.forEach(p => {
+        if (p && p.id && savedIds.has(p.id)) placementMap.set(p.id, p);
+    });
+    savedIds.forEach(id => {
+        const p = placementMap.get(id);
+        if (p && p.pin && Number.isInteger(p.pin.r) && Number.isInteger(p.pin.c)) {
+            db.homeLayoutPins[id] = { r: p.pin.r, c: p.pin.c };
+        } else {
+            delete db.homeLayoutPins[id];
+        }
+    });
+    const orderedIds = [...savedIds].sort((a, b) => {
+        const pa = placementMap.get(a), pb = placementMap.get(b);
+        const oa = pa && Number.isInteger(pa.order) ? pa.order : Number.MAX_SAFE_INTEGER;
+        const ob = pb && Number.isInteger(pb.order) ? pb.order : Number.MAX_SAFE_INTEGER;
+        return oa - ob;
+    });
+    const targetPageIds = db.homeLayoutPages[targetPage] || [];
+    orderedIds.forEach(id => {
+        const p = placementMap.get(id);
+        const order = p && Number.isInteger(p.order) ? p.order : targetPageIds.length;
+        targetPageIds.splice(Math.max(0, Math.min(order, targetPageIds.length)), 0, id);
+    });
+    db.homeLayoutPages[targetPage] = targetPageIds;
+    db.homeLayoutOrder = db.homeLayoutPages.flat();
+    return targetPage;
+}
+
+function captureDesktopSnapshot() {
+    // 预设记录三样：当前全部 App 图标 + 当前主屏幕壁纸 + 当前这一页上的组件（实例/模板/位置）
+    const pageIndex = currentHomePageForPreset();
+    return Object.assign({
+        icons: deepClone(db.customIcons || {}),
+        wallpaper: db.wallpaper || ''
+    }, capturePageWidgetSnapshot(pageIndex));
 }
 
 function applyDesktopSnapshot(snap) {
     if (!snap || typeof snap !== 'object') return false;
-    if (snap.icons) db.customIcons = deepClone(snap.icons);
-    if (snap.wallpaper) db.wallpaper = snap.wallpaper;
-    if (snap.homeScreenMode) db.homeScreenMode = snap.homeScreenMode;
-    if (snap.homeArrange) db.homeArrange = snap.homeArrange;
-
-    if (Array.isArray(snap.widgetTemplates) && snap.widgetTemplates.length) {
-        if (!Array.isArray(db.widgetTemplates)) db.widgetTemplates = [];
-        snap.widgetTemplates.forEach(tpl => {
-            if (!tpl || !tpl.id) return;
-            const idx = db.widgetTemplates.findIndex(t => t && t.id === tpl.id);
-            if (idx >= 0) db.widgetTemplates[idx] = deepClone(tpl);
-            else db.widgetTemplates.push(deepClone(tpl));
-        });
+    // 全部 App 图标：直接替换整张自定义图标表，不需要自定义的 App 回到默认图标
+    db.customIcons = deepClone(snap.icons || {});
+    // 壁纸：新预设带 wallpaper 字段（空壁纸也照样套用）；旧预设没有这个字段时保留当前壁纸
+    if (Object.prototype.hasOwnProperty.call(snap, 'wallpaper')) {
+        db.wallpaper = snap.wallpaper || '';
     }
-    if (Array.isArray(snap.widgets)) db.addedWidgets = deepClone(snap.widgets);
-    if (snap.homeWidgetSettings && Object.keys(snap.homeWidgetSettings).length) db.homeWidgetSettings = deepClone(snap.homeWidgetSettings);
-    if (snap.insWidgetSettings && Object.keys(snap.insWidgetSettings).length) db.insWidgetSettings = deepClone(snap.insWidgetSettings);
-
-    if (Array.isArray(snap.layoutPages) && snap.layoutPages.length) db.homeLayoutPages = deepClone(snap.layoutPages);
-    if (Array.isArray(snap.layoutOrder) && snap.layoutOrder.length) db.homeLayoutOrder = deepClone(snap.layoutOrder);
+    // 组件：只有带 pageWidgets 的新预设才恢复当前页组件，旧预设保持现有组件不动
+    if (Object.prototype.hasOwnProperty.call(snap, 'pageWidgets')) {
+        applyPageWidgetSnapshot(snap);
+    }
     return true;
 }
 
+function presetSnapshot(preset) {
+    if (preset && preset.snapshot && typeof preset.snapshot === 'object') return preset.snapshot;
+    const snap = { icons: (preset && preset.icons) || {} };
+    if (preset && Object.prototype.hasOwnProperty.call(preset, 'wallpaper')) snap.wallpaper = preset.wallpaper;
+    return snap;
+}
+
 function describePreset(preset) {
-    const snap = preset.snapshot;
-    const iconCount = Object.keys((snap && snap.icons) || preset.icons || {}).length;
-    if (!snap) return `${iconCount} 个图标`;
-    const parts = [`${iconCount} 个图标`];
+    const snap = presetSnapshot(preset);
+    const iconCount = Object.keys(snap.icons || {}).length;
+    const parts = [iconCount ? `${iconCount} 个自定义图标` : '全部默认图标'];
     if (snap.wallpaper) parts.push('壁纸');
-    if (snap.homeArrange || snap.homeScreenMode) parts.push('排法');
-    const widgetCount = (snap.widgets || []).length;
-    if (widgetCount) parts.push(`${widgetCount} 个组件`);
-    else if (Array.isArray(snap.layoutPages) && snap.layoutPages.some(p => (p || []).length > 1)) parts.push('位置');
+    if (Array.isArray(snap.pageWidgets) && snap.pageWidgets.length) parts.push(`${snap.pageWidgets.length} 个组件`);
     return parts.join(' · ');
 }
 
 function saveCurrentIconsAsPreset() {
     const snap = captureDesktopSnapshot();
-    if (!Object.keys(snap.icons).length && !snap.wallpaper) return showToast('当前没有自定义图标，无法保存');
+    if (!Object.keys(snap.icons).length && !snap.wallpaper && !(snap.pageWidgets || []).length) return showToast('当前没有可保存的图标、壁纸或组件');
 
     openGlassNameModal({
-        title: '保存桌面预设',
-        hint: '会一并记录壁纸、桌面排法、APP 与组件的位置和组件本体',
+        title: '保存预设',
+        hint: '会保存当前全部 App 图标、主屏幕壁纸，以及当前页的组件和位置，应用时一起切换',
         placeholder: '预设名称',
-        onConfirm: (name) => {
+        onConfirm: async (name) => {
             if (!Array.isArray(db.iconPresets)) db.iconPresets = [];
             const idx = db.iconPresets.findIndex(p => p.name === name);
-            const preset = { name, icons: snap.icons, snapshot: snap };
+            const preset = { name, icons: snap.icons, wallpaper: snap.wallpaper, snapshot: snap };
             if (idx >= 0) db.iconPresets[idx] = preset;
             else db.iconPresets.push(preset);
-            saveData();
+            await saveData();
             populateIconPresetSelect();
+            refreshIconWallpaperUI();
             showToast(describePreset(preset) + ' 已保存');
         }
     });
@@ -2856,16 +3017,24 @@ async function applyIconPreset(name) {
     const preset = presets.find(p => p.name === name);
     if (!preset) return showToast('未找到该预设');
 
-    // 旧预设只有 icons 字段，缺字段就跳过，保持和以前一样只换图标
-    applyDesktopSnapshot(preset.snapshot || { icons: preset.icons });
+    const snap = presetSnapshot(preset);
+    const hasPageWidgets = Object.prototype.hasOwnProperty.call(snap, 'pageWidgets');
+    // 旧预设只有 icons 字段，缺 wallpaper / pageWidgets 字段就保留当前对应状态
+    applyDesktopSnapshot(snap);
+    if (typeof applyWallpaper === 'function') applyWallpaper(db.wallpaper || '');
     await saveData();
-    // 预设里带了日夜模式时，把主屏 class 和 Menu 外观一并对齐
-    if (typeof applyHomeScreenMode === 'function') {
-        try { await applyHomeScreenMode(db.homeScreenMode || 'day'); } catch (e) { /* ignore */ }
-    }
     renderCustomizeForm();
+    // 重渲主屏幕：所有 App 图标、壁纸和当前页组件一起换成预设里保存的状态
     setupHomeScreen();
-    showToast('桌面预设已应用');
+    if (hasPageWidgets) {
+        try {
+            const pageIdx = Math.max(0, parseInt(snap.pageIndex, 10) || 0);
+            if (typeof currentPageIndex !== 'undefined') currentPageIndex = pageIdx;
+            if (typeof restoreHomePageIndex === 'function') restoreHomePageIndex(pageIdx);
+        } catch (e) { /* ignore */ }
+    }
+    refreshIconWallpaperUI();
+    showToast(hasPageWidgets ? '预设已应用，图标、壁纸和当前页组件已切换' : '预设已应用，图标和壁纸已切换');
 }
 
 function openIconManageModal() {
@@ -2876,7 +3045,7 @@ function openIconManageModal() {
     list.innerHTML = '';
     const presets = db.iconPresets || [];
     if (!presets.length) {
-        list.innerHTML = '<div class="icg-empty">还没有桌面预设<br>在「自定义图标」页调好一套后点「保存」即可</div>';
+        list.innerHTML = '<div class="icg-empty">还没有预设<br>在「自定义图标」页调好图标、壁纸和当前页组件后点「保存」即可</div>';
     } else {
         presets.forEach((p, idx) => {
             const row = document.createElement('div');

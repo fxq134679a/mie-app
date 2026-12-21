@@ -90,8 +90,7 @@ const defaultIcons = {
     'mailbox-screen': {name: '信箱', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="mbBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#fbf1e0"/><stop offset="100%" style="stop-color:#e2c9a5"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#mbBg)"/><rect x="11" y="21" width="42" height="30" rx="4" fill="#fffaf1" stroke="#b08a5e" stroke-width="1.8"/><path d="M11 23.5 L32 38 L53 23.5" fill="none" stroke="#b08a5e" stroke-width="1.8" stroke-linejoin="round"/><circle cx="46.5" cy="18.5" r="7" fill="#c05a45"/><circle cx="46.5" cy="18.5" r="4.6" fill="none" stroke="#fff" stroke-width="1.1" opacity="0.75"/></svg>')},
     'day-mode-btn': {name: '白昼模式', url: 'https://i.postimg.cc/Jz0tYqnT/chan-145.png'},
     'night-mode-btn': {name: '夜间模式', url: 'https://i.postimg.cc/htYvkdQK/chan-146.png'},
-    'console-screen': {name: '控制台', url: 'https://i.postimg.cc/sfMwnRvn/ji-lichan-(128).png'},
-    'game-lobby-screen': {name: 'Steam', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="stg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a475e"/><stop offset="1" stop-color="#0f1a26"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#stg)"/><rect x="12.5" y="23.5" width="39" height="20.5" rx="10" fill="none" stroke="#66c0f4" stroke-width="3.4"/><path d="M23.5 29.5v8.5M19.2 33.7h8.6" stroke="#66c0f4" stroke-width="3.2" stroke-linecap="round"/><circle cx="40.5" cy="31.6" r="2.3" fill="#c7d5e0"/><circle cx="45.4" cy="36.6" r="2.3" fill="#c7d5e0"/></svg>')},
+        'game-lobby-screen': {name: 'Steam', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="stg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a475e"/><stop offset="1" stop-color="#0f1a26"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#stg)"/><rect x="12.5" y="23.5" width="39" height="20.5" rx="10" fill="none" stroke="#66c0f4" stroke-width="3.4"/><path d="M23.5 29.5v8.5M19.2 33.7h8.6" stroke="#66c0f4" stroke-width="3.2" stroke-linecap="round"/><circle cx="40.5" cy="31.6" r="2.3" fill="#c7d5e0"/><circle cx="45.4" cy="36.6" r="2.3" fill="#c7d5e0"/></svg>')},
     'storage-analysis-screen': {name: '存储分析', url: 'https://i.postimg.cc/J0F3Lt0T/chan-107.png'},
     'widget-market-screen': {name: '小组件', url: 'https://i.postimg.cc/NG2k67zS/ji-lichan-(138).png'},
     'reader-bookshelf-screen': {name: '阅读器', url: 'https://i.postimg.cc/FHkvm6WG/ji-lichan-(41).png'},
@@ -104,13 +103,10 @@ const defaultIcons = {
     'xiaohongshu-screen': {name: '小红书', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#ff2442"/><text x="32" y="39" text-anchor="middle" font-size="15" font-weight="bold" fill="#fff" font-family="sans-serif" letter-spacing="0.5">小红书</text></svg>')},
     'jili-screen': {name: '叽哩叽哩', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#00aeec"/><rect x="13" y="21" width="38" height="27" rx="7" fill="#fff"/><path d="M23 12 L31 20 M41 12 L33 20" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"/><circle cx="24" cy="34.5" r="3.6" fill="#00aeec"/><circle cx="40" cy="34.5" r="3.6" fill="#00aeec"/><path d="M29 41 Q32 43.5 35 41" stroke="#00aeec" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>')},
     'radio-screen': {name: '网易云音乐', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="radioBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#ff6b9d"/><stop offset="100%" style="stop-color:#ff8fab"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#radioBg)"/><circle cx="32" cy="30" r="12" fill="none" stroke="#fff" stroke-width="3"/><circle cx="32" cy="30" r="4" fill="#fff"/><path d="M22 46 L32 38 L42 46" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>')},
-    'treasure-map-screen': {name: '藏宝地图', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="tmBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#f8e6c4"/><stop offset="100%" style="stop-color:#dfb684"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#tmBg)"/><path d="M13 17 L25 13 L39 18 L51 14 L51 47 L39 51 L25 46 L13 50 Z" fill="#fffaf1" stroke="#c9a06a" stroke-width="1.4" stroke-linejoin="round"/><path d="M25 13 V46 M39 18 V51" stroke="#e2cda9" stroke-width="1.2"/><path d="M17 43 C22 36 27 42 32 37" fill="none" stroke="#a8724a" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3.2 3.2"/><path d="M33.5 30.5 L38.5 35.5 M38.5 30.5 L33.5 35.5" stroke="#c0392b" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="43" r="2.6" fill="#c0392b"/></svg>')},
     'tongye-screen': {name: '同页', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="tyBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#f6ead6"/><stop offset="100%" style="stop-color:#e8cfa8"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#tyBg)"/><rect x="16" y="12" width="32" height="40" rx="4" fill="#fffdf6" stroke="#c9a06a" stroke-width="1.6"/><rect x="26" y="9" width="12" height="7" rx="2" fill="#e8b4b8" transform="rotate(-4 32 12)"/><line x1="22" y1="26" x2="42" y2="26" stroke="#d9c9a8" stroke-width="1.6" stroke-linecap="round"/><line x1="22" y1="32" x2="42" y2="32" stroke="#d9c9a8" stroke-width="1.6" stroke-linecap="round"/><line x1="22" y1="38" x2="36" y2="38" stroke="#d9c9a8" stroke-width="1.6" stroke-linecap="round"/><path d="M38 44 L46 36 L49 39 L41 47 L37 48 Z" fill="#e2a2a6"/><circle cx="24" cy="45" r="3" fill="none" stroke="#c0392b" stroke-width="1.4"/><path d="M24 43.2 V46.8 M22.2 45 H25.8" stroke="#c0392b" stroke-width="1.2" stroke-linecap="round"/></svg>')},
     'diary-screen': {name: '日记', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="drBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#ffd9e2"/><stop offset="100%" style="stop-color:#f7b8cb"/></linearGradient><linearGradient id="drCover" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#a2653f"/><stop offset="100%" style="stop-color:#7c4a2c"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#drBg)"/><rect x="17" y="12" width="30" height="40" rx="5" fill="url(#drCover)"/><rect x="17" y="12" width="30" height="40" rx="5" fill="none" stroke="#5f371f" stroke-width="1.2" stroke-opacity="0.5"/><rect x="13" y="12" width="6" height="40" rx="2.5" fill="#8a5533"/><line x1="19.5" y1="20" x2="19.5" y2="44" stroke="#6b3f24" stroke-width="1" stroke-opacity="0.7"/><text x="33" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="#ffe9d2" font-family="serif">日记</text><line x1="26" y1="36" x2="40" y2="36" stroke="#ffe9d2" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.8"/><line x1="26" y1="40" x2="36" y2="40" stroke="#ffe9d2" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.6"/><rect x="29.5" y="8" width="7" height="9" rx="2.5" fill="#e05c6e"/><path d="M31.2 8 V5.8 a1.8 1.8 0 0 1 3.6 0 V8" fill="none" stroke="#c2495a" stroke-width="1.3"/></svg>')},
     /* 记忆 App：黑底白文件夹 + 金色星星（记忆档案夹） */
     'memory-screen': {name: '记忆', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="memBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3d46"/><stop offset="1" stop-color="#17181d"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#memBg)"/><path d="M14 24 Q14 20 18 20 H26 L30 24 H46 Q50 24 50 28 V44 Q50 48 46 48 H18 Q14 48 14 44 Z" fill="#fff"/><path d="M32 28.5 l2.3 4.6 5 .75 -3.6 3.5 .85 5 -4.55 -2.35 -4.55 2.35 .85 -5 -3.6 -3.5 5 -.75 Z" fill="#f2b23e"/></svg>')},
-    /* 檐廊 App（主屏幕，日记右边）：渐变月+檐廊栏杆图标 */
-    'engawa-screen': {name: '檐廊', url: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM3ZjlkZmYiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNhNThiZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZjlkYjgiLz48L2xpbmVhckdyYWRpZW50PjxtYXNrIGlkPSJtIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjcyIiBjeT0iMjQiIHI9IjE3IiBmaWxsPSIjMDAwIi8+PC9tYXNrPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iNTAiIGN5PSI0MiIgcj0iMjIiIGZpbGw9IiNmZmZmZmYiIG1hc2s9InVybCgjbSkiLz48cmVjdCB4PSIyMiIgeT0iNzAiIHdpZHRoPSI1NiIgaGVpZ2h0PSI3IiByeD0iMy41IiBmaWxsPSIjZmZmZmZmIiBvcGFjaXR5PSIwLjkyIi8+PHJlY3QgeD0iMzAiIHk9Ijc3IiB3aWR0aD0iNSIgaGVpZ2h0PSIxMCIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC43NSIvPjxyZWN0IHg9IjY1IiB5PSI3NyIgd2lkdGg9IjUiIGhlaWdodD0iMTAiIGZpbGw9IiNmZmZmZmYiIG9wYWNpdHk9IjAuNzUiLz48L3N2Zz4='},
     /* 此时此刻 App（线下模式）：暮色纸页 + 书页 + 月亮 */
     'tmoment-screen': {name: '此时此刻', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="tmBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e8d8"/><stop offset="0.55" stop-color="#e9c9b8"/><stop offset="1" stop-color="#b9a3c9"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#tmBg)"/><path d="M15 47 Q24 42 32 47 Q40 52 49 47 L49 22 Q40 17 32 22 Q24 27 15 22 Z" fill="#fffdf8"/><path d="M32 22 V47" stroke="#d8c3ae" stroke-width="1.1"/><path d="M19 27 H28 M19 31 H28 M36 27 H45 M36 31 H45 M19 35 H25 M36 35 H45" stroke="#c9b39a" stroke-width="1.3" stroke-linecap="round"/><path d="M44 14 l3.2 6.6 7.3 1 -5.3 5.1 1.3 7.2 -6.5 -3.4 -6.5 3.4 1.3 -7.2 -5.3 -5.1 7.3 -1 Z" fill="#8f7bb0" opacity="0.9"/></svg>')},
     /* 情侣空间 App（主屏幕）：雾蓝奶白底 + 两枚头像 + 心 */
@@ -394,7 +390,7 @@ const globalSettingKeys = [
     'apiSettings', 'wallpaper', 'homeScreenMode', 'fontUrl', 'customIcons', 'iconPresets',
     'apiPresets', 'bubbleCssPresets', 'bubblePresetCategories', 'myPersonaPresets', 'globalCss',
     'globalCssPresets', 'globalCssDayPreset', 'globalCssNightPreset', 'notificationCss', 'notificationCssPresets', 'fontPresets', 'homeSignature', 'insWidgetSettings', 'homeWidgetSettings', 'coupleWidget',
-    'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'alchemyRules', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
+    'chatFolders', 'fontSizeScale', 'activePersonaId', 'moreProfileCardBg', 'moreDuoCharId', 'moreDuoBg', 'statusBarPresets', 'statusBarCategories', 'alchemyRules', 'themeSettings', 'themePresets', 'savedKeyboardHeight',
     'globalSendSound', 'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
     'chatPresets', 'presetApp', 'journalFont', 'journalRoleFonts', 'journalFontSize', 'journalPageMode', 'diaryPaperPresets', 'diaryPaperCssPresets', 'userFont',
     'simPhoneEnabled',
@@ -402,7 +398,7 @@ const globalSettingKeys = [
     'cotSettings', 'cotPresets', 'thinkingStylePresets', 'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint',
     'presetGlobalVars',
     'workshopSettings', 'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder',
-    'homeLayoutPages', 'widgetTemplates', 'addedWidgets', 'deletedBuiltinWidgets', 'backupReminderSettings',
+    'homeLayoutPages', 'homeLayoutPins', 'widgetTemplates', 'addedWidgets', 'deletedBuiltinWidgets', 'backupReminderSettings',
     'stUnlocked', 'igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks',
     'xAvatarSettings', 'igFollowState', 'igNotifications', 'uiMode', 'cModeTheme', 'aModeLook', 'aModeGlass', 'aModeBubble', 'aModeSendColor',
     'mailboxLetters', 'wallet', 'cardPools', 'cardDrawPrefs',
@@ -647,6 +643,7 @@ var db = {
     moreDuoCharId: null,
     moreDuoBg: '',
     statusBarPresets: [],
+    statusBarCategories: [],
     alchemyRules: [],
     themeSettings: {
         global: {
@@ -883,6 +880,49 @@ window.mieEnsureTablesLoaded = async function (keys) {
     return results.every(Boolean);
 };
 function _mieRawValue(v) { return (v && typeof v === 'object' && _mieRawOf.has(v)) ? _mieRawOf.get(v) : v; }
+// 深拆 Proxy：在 db 数组上做 filter/map/slice 得到的数组会夹带嵌套的 Proxy 壳
+// （例如删小组件后剩下的 db.addedWidgets 元素、删角色后剩下的 db.characters 元素），
+// 直接 put 给 IndexedDB 会抛 DataCloneError → 保存静默失败 → 重启后删掉的东西又回来。
+// 写库前递归换回原始对象；没夹 Proxy 时原样返回，不做多余拷贝。
+function _mieDeepRaw(v, memo) {
+    if (!v || typeof v !== 'object') return v;
+    // 可能是很多层嵌套的 Proxy（_mieReactive 会把已有的 Proxy 壳一层层再包上，
+// 像 weatherFx 每次 prefs() 都会多套一层），顺着映射一路剥到真正的原始对象
+    const hopSeen = new Set();
+    while (_mieRawOf.has(v) && !hopSeen.has(v)) { hopSeen.add(v); v = _mieRawOf.get(v); }
+    const isArr = Array.isArray(v);
+    if (!isArr) {
+        const proto = Object.getPrototypeOf(v);
+        if (proto !== Object.prototype && proto !== null) return v;
+    }
+    if (!memo) memo = new Map();
+    if (memo.has(v)) return memo.get(v);
+    if (isArr) {
+        let changed = false;
+        const out = new Array(v.length);
+        memo.set(v, out);
+        for (let i = 0; i < v.length; i++) {
+            const x = v[i];
+            const rx = (x && typeof x === 'object') ? _mieDeepRaw(x, memo) : x;
+            out[i] = rx;
+            if (rx !== x) changed = true;
+        }
+        if (!changed) { memo.set(v, v); return v; }
+        return out;
+    }
+    let changed = false;
+    const out = {};
+    memo.set(v, out);
+    for (const k in v) {
+        if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+        const x = v[k];
+        const rx = (x && typeof x === 'object') ? _mieDeepRaw(x, memo) : x;
+        out[k] = rx;
+        if (rx !== x) changed = true;
+    }
+    if (!changed) { memo.set(v, v); return v; }
+    return out;
+}
 function _mieTakeDirtySnapshot() {
     const snap = { keys: Array.from(_mieDirtyKeys), tables: Array.from(_mieDirtyTables), records: new Map() };
     _mieDirtyRecords.forEach((s, k) => { if (s && s.size) snap.records.set(k, Array.from(s)); });
@@ -1123,6 +1163,7 @@ function initDatabase() {
             workshopLlmPresets: [],
             workshopPromptPresets: [],
             homeLayoutOrder: ['widget-top', 'widget-ins', 'app-chat', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-reader', 'widget-heart', 'app-placeholder'],
+            homeLayoutPins: {},
             widgetTemplates: [],
             addedWidgets: [],
             wallet: { balance: 0, transactions: [], cardNumber: '6222 0913 2026 1111', cardholder: 'MIE MEMBER', updatedAt: 0 }
@@ -1222,7 +1263,7 @@ const saveData = () => {
 // 立即落盘指定的全局设置项（不经过 700ms 防抖、不等全库大写入）。
 // 用于桌面图标顺序这类「小但改了马上就想看到生效」的数据：挪完图标立刻刷新/关 App 也不会丢。
 async function persistGlobalKeysNow(keys) {
-    if (!dexieDB || !Array.isArray(keys) || !keys.length) return;
+    if (!dexieDB || !Array.isArray(keys) || !keys.length) return true;
     try {
         let open = false;
         try { open = dexieDB.isOpen ? dexieDB.isOpen() : true; } catch (e) { open = false; }
@@ -1230,18 +1271,23 @@ async function persistGlobalKeysNow(keys) {
             try { await _ensureDbOpen(); } catch (e) { }
         }
         const jobs = [];
+        const writtenKeys = [];
         keys.forEach(key => {
             if (db[key] !== undefined) {
-                const rawVal = _mieRawValue(db[key]);
+                const rawVal = _mieDeepRaw(db[key]);
                 if (rawVal !== undefined) {
                     jobs.push(dexieDB.globalSettings.put({ key: key, value: rawVal }));
-                    _mieDirtyKeys.delete(key);
+                    writtenKeys.push(key);
                 }
             }
         });
         await Promise.all(jobs);
+        // 真正写成功后再清脏标记；失败时保留，交给下一次保存重试
+        writtenKeys.forEach(key => _mieDirtyKeys.delete(key));
+        return true;
     } catch (e) {
         console.warn('[db] persistGlobalKeysNow 失败:', e);
+        return false;
     }
 }
 window.persistGlobalKeysNow = persistGlobalKeysNow;
@@ -1270,23 +1316,23 @@ const saveDataBase = async () => {
         for (const tkey of MIE_TABLE_KEYS) {
             const table = dexieDB[tkey];
             if (!table) continue;
+            const whole = snap.tables.includes(tkey);
+            const ids = snap.records.get(tkey);
+            if (!whole && !(ids && ids.length)) continue;
             const rawArr = _mieRawValue(db[tkey]);
             if (!Array.isArray(rawArr)) continue;
-            if (snap.tables.includes(tkey)) {
-                await _miePutChunked(table, rawArr);
+            if (whole) {
+                await _miePutChunked(table, _mieDeepRaw(rawArr));
             } else {
-                const ids = snap.records.get(tkey);
-                if (ids && ids.length) {
-                    const idSet = new Set(ids);
-                    const rows = rawArr.filter(it => it && idSet.has(it.id));
-                    if (rows.length) await _miePutChunked(table, rows);
-                }
+                const idSet = new Set(ids);
+                const rows = rawArr.filter(it => it && idSet.has(it.id)).map(r => _mieDeepRaw(r));
+                if (rows.length) await _miePutChunked(table, rows);
             }
         }
         if (snap.keys.length) {
             const settingsPromises = snap.keys.map(key => {
                 if (db[key] !== undefined) {
-                    const rawVal = _mieRawValue(db[key]);
+                    const rawVal = _mieDeepRaw(db[key]);
                     if (rawVal !== undefined) return dexieDB.globalSettings.put({ key: key, value: rawVal });
                 }
                 return null;
@@ -1306,7 +1352,11 @@ const saveDataBase = async () => {
             const connLost = name === 'DatabaseClosedError'
                 || /Connection to Indexed Database server lost/i.test(msg)
                 || /DatabaseClosedError/i.test(name + ' ' + msg);
-            if (!connLost) throw e;
+            if (!connLost) {
+                // 其它错误（如 DataCloneError）同样把脏标记放回去，别让这次改动凭空消失
+                _mieRestoreDirtySnapshot(snap);
+                throw e;
+            }
             await new Promise(r => setTimeout(r, 300 * (attempt + 1)));
             try { await _ensureDbOpen(); } catch (re) { lastErr = re; }
         }
@@ -1486,6 +1536,7 @@ const loadDataOnce = async () => {
             workshopPromptPresets: [],
             homeLayoutOrder: ['widget-top', 'widget-ins', 'app-chat', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-reader', 'widget-heart', 'app-placeholder'],
             homeLayoutPages: null,
+            homeLayoutPins: {},
             deletedBuiltinWidgets: [],
             /* 情侣空间（CoupleSpace）：charId=绑定的角色，since=纪念日，points=爱心点 */
             coupleSpace: { charId: '', since: '', points: 0, skin: 'a', layout: 'L4' },

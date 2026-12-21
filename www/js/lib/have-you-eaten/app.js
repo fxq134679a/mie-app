@@ -36,7 +36,8 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
     meh: '<path d="M6 12l12 0"/>',
     check: '<path d="M5 12l5 5l10 -10"/>',
     dice: '<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z"/><path d="M8.5 8.5l.01 0"/><path d="M15.5 15.5l.01 0"/><path d="M12 12l.01 0"/><path d="M15.5 8.5l.01 0"/><path d="M8.5 15.5l.01 0"/>',
-    cam: '<path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>'
+    cam: '<path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>',
+    gear: '<path d="M4 7h8"/><path d="M18 7h2"/><circle cx="15" cy="7" r="2.6"/><path d="M4 12h2.2"/><path d="M12.2 12H20"/><circle cx="9" cy="12" r="2.6"/><path d="M4 17h8"/><path d="M18 17h2"/><circle cx="15" cy="17" r="2.6"/>'
   };
 
   function fl(label, input) { return '<label class="fd-fl" style="--fl:' + (label.length * 13 + 26) + 'px"><span>' + label + '</span>' + input + '</label>'; }
@@ -272,8 +273,92 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
   ].join('\n');
   document.head.appendChild(css);
 
+  /* ───────── 皮肤与摆法（MIE 2026-12-20）：样子都在 skin.css，这里只管记住和换 ───────── */
+  var skinLink = document.createElement('link');
+  skinLink.rel = 'stylesheet';
+  skinLink.href = './skin.css?v=20261220food2';
+  document.head.appendChild(skinLink);
+  var SKINS = [
+    { id: 'bento', name: '便当贴纸', note: '奶油饭盒 · 粗描边 · 手帐小贴纸' },
+    { id: 'ticket', name: '复古票据', note: '旧纸食堂小票 · 红章 · 橡皮印' },
+    { id: 'pixel', name: '像素食堂', note: '深梅子夜色 · 奶油卡片 · 像素块' }
+  ];
+  var LAYOUTS = [
+    { id: 'flow', name: '顺手流', note: '照旧：一顿、别点、这顿吃什么、忌口' },
+    { id: 'bento', name: '便当格', note: '两列格子：别点和忌口并排成小格' },
+    { id: 'mag', name: '杂志页', note: '先看这顿吃什么，再往下读' },
+    { id: 'poster', name: '大字报', note: '菜名放到最大，排在最上面' }
+  ];
+  var skin = 'bento', layout = 'flow';
+  function lookName(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].name; return ''; }
+  function lookOk(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return true; return false; }
+  function loadLook() {
+    try {
+      var s = localStorage.getItem('mie-food-skin'), l = localStorage.getItem('mie-food-layout');
+      if (lookOk(SKINS, s)) skin = s;
+      if (lookOk(LAYOUTS, l)) layout = l;
+    } catch (e) {}
+  }
+  function applyLook() {
+    var de = document.documentElement, bg = { bento: '#FFF3D5', ticket: '#F4E8D2', pixel: '#2E2238' }[skin];
+    de.setAttribute('data-fd-style', skin);
+    de.setAttribute('data-fd-layout', layout);
+    try { localStorage.setItem('mie-food-skin', skin); localStorage.setItem('mie-food-layout', layout); } catch (e) {}
+    [].forEach.call(document.querySelectorAll('meta[name="theme-color"]'), function (m) { m.setAttribute('content', bg); });
+    syncLookUI();
+    syncHostChrome();
+  }
+  /* 嵌在 MIE 宿主里时，右上角是宿主盖在 iframe 上的「切换角色」药丸（#hye-char-switch）。
+     我们顶栏右侧有按钮的场合（改口味·完成 / 店·编辑 / 一顿·编辑 / 记一笔·清空）就请宿主把药丸收起来，回到主屏再亮出来；
+     齿轮只在独立打开时出现，宿主里从药丸菜单的「皮肤与摆法」进（skin.css 里 html.fd-in-host 那几条） */
+  function syncHostChrome() {
+    var de = document.documentElement, showPill;
+    try {
+      if (window.parent === window || !window.parent.document.getElementById('hye-char-switch')) { de.classList.remove('fd-in-host'); return; }
+      de.classList.add('fd-in-host');
+      showPill = !((view === 'taste' && tasteEdit && !q) || isOn(shopP) || isOn(mealP) || isOn(form));
+      window.parent.postMessage({ type: 'mie-food-chrome', pill: showPill }, location.origin);
+    } catch (e) { de.classList.remove('fd-in-host'); }
+  }
+  function syncLookUI() {
+    [].forEach.call(document.querySelectorAll('#fdstylebody [data-skin]'), function (b) { var on = b.dataset.skin === skin; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    [].forEach.call(document.querySelectorAll('#fdstylebody [data-lay]'), function (b) { var on = b.dataset.lay === layout; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  }
+  function drawStyle() {
+    return '<section class="fd-sec"><div class="fd-sh"><h2>皮肤</h2><span class="meta">点一下，立刻换</span></div><div class="fd-skins">' +
+      SKINS.map(function (s) {
+        var on = s.id === skin;
+        return '<button class="fd-skin' + (on ? ' on' : '') + '" data-skin="' + s.id + '" aria-pressed="' + on + '">' +
+          '<span class="fd-skin-sw" data-sw="' + s.id + '" aria-hidden="true"><i></i><i></i><i></i></span>' +
+          '<span class="fd-skin-tx"><b>' + s.name + '</b><small>' + s.note + '</small></span>' +
+          '<span class="fd-skin-ck" aria-hidden="true">' + svg('check') + '</span></button>';
+      }).join('') + '</div></section>' +
+      '<section class="fd-sec"><div class="fd-sh"><h2>摆法</h2><span class="meta">「今天」那一页怎么摆</span></div><div class="fd-lays">' +
+      LAYOUTS.map(function (l) {
+        var on = l.id === layout;
+        return '<button class="fd-lay' + (on ? ' on' : '') + '" data-lay="' + l.id + '" aria-pressed="' + on + '"><b>' + l.name + '</b><small>' + l.note + '</small></button>';
+      }).join('') + '</div></section>' +
+      '<div class="fd-lookbar"><button class="fd-btn" data-look-shuffle>随便换一套</button><button class="fd-primary" data-close="foodstyle">就这样</button></div>' +
+      '<p class="fd-empty" style="text-align:center;margin-top:4px">皮肤和摆法会记住，下次打开还是它。点一下照样用，功能一个没少。</p>';
+  }
+  function openStyle() {
+    $('fdstylebody').innerHTML = drawStyle();
+    openSub(styleP);
+    styleP.querySelector('.subwrap').scrollTop = 0;
+    syncLookUI();
+  }
+  function shuffleLook() {
+    var si = 0, li = 0, i;
+    for (i = 0; i < SKINS.length; i++) if (SKINS[i].id === skin) si = i;
+    for (i = 0; i < LAYOUTS.length; i++) if (LAYOUTS[i].id === layout) li = i;
+    skin = SKINS[(si + 1 + Math.floor(Math.random() * (SKINS.length - 1))) % SKINS.length].id;
+    layout = LAYOUTS[(li + 1 + Math.floor(Math.random() * (LAYOUTS.length - 1))) % LAYOUTS.length].id;
+    applyLook();
+    say('换成了「' + lookName(SKINS, skin) + ' · ' + lookName(LAYOUTS, layout) + '」');
+  }
+
   /* ───────── 页 ───────── */
-  var app, page, hist, shopP, mealP, form, citiesP;
+  var app, page, hist, shopP, mealP, form, citiesP, styleP;
   function top(id, title, opts) {
     opts = opts || {};
     var left = opts.noBack ? (opts.spacer ? '<span style="flex:none;width:52px" aria-hidden="true"></span>' : '') :   /* 右边有按钮时左边垫一样宽，标题一直在正中 */ '<button class="iconbtn" data-close="' + id + '" aria-label="' + (opts.closeX ? '关上' : '返回') + '">' + svg(opts.closeX ? 'close' : 'back') + '</button>';
@@ -283,8 +368,9 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
   function build() {
     app = document.getElementById('app');
     if (!app || $('foodpage')) return false;
+    loadLook(); applyLook();
     page = sub('foodpage');
-    page.innerHTML = top('foodpage', TITLE, { noBack: false, spacer: false, right: '<button class="iconbtn fd-topbtn" id="fdtopdone" data-tedit style="visibility:hidden" tabindex="-1" aria-hidden="true">完成</button>' }) +   /* 改口味的「完成」也放在顶上，滚到底也找得到 */
+    page.innerHTML = top('foodpage', TITLE, { noBack: false, spacer: false, right: '<span class="fd-topr"><button class="iconbtn fd-topbtn" id="fdtopdone" data-tedit style="visibility:hidden" tabindex="-1" aria-hidden="true">完成</button><button class="iconbtn" id="fdstylebtn" type="button" aria-label="皮肤与摆法" title="皮肤与摆法">' + svg('gear') + '</button></span>' }) +   /* 改口味的「完成」也放在顶上，滚到底也找得到；旁边是皮肤与摆法的门（MIE 2026-12-20） */
       '<div class="fd-segbar"><div class="fd-seg">' +
       '<button data-v="today">今天</button><button data-v="shops">店</button><button data-v="taste">口味</button></div></div>' +
       '<div class="subwrap"><div id="fdmain"><p class="fd-empty">翻一下…</p></div><div class="fd-live" id="fdlive" aria-live="polite"></div></div>' +
@@ -308,15 +394,18 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
       '<div class="subwrap"><div id="fdmealbody"></div></div>';
     citiesP = sub('foodcities');
     citiesP.innerHTML = top('foodcities', '看哪座城', { closeX: true, right: '<span style="flex:none;width:44px" aria-hidden="true"></span>' }) + '<div class="subwrap"><div id="fdcitybody"></div></div>';
+    styleP = sub('foodstyle');
+    styleP.innerHTML = top('foodstyle', '皮肤与摆法', { closeX: true, right: '<span style="flex:none;width:44px" aria-hidden="true"></span>' }) + '<div class="subwrap"><div id="fdstylebody"></div></div>';
     form = sub('foodnew');
     form.innerHTML = buildForm();
-    var ours = [page, hist, shopP, mealP, citiesP, form];
+    var ours = [page, hist, shopP, mealP, citiesP, styleP, form];
     function syncInert() {   // 关着的、被我们自己另一张盖住的：inert。只改 inert，不碰 class，不会自己叫醒自己
       var kids = [].slice.call(app.children);
       ours.forEach(function (p) {
         var on = p.classList.contains('on');
         p.inert = !on || ours.some(function (o) { return o !== p && o.classList.contains('on') && kids.indexOf(o) > kids.indexOf(p); });
       });
+      syncHostChrome();   // 开/关叠页：请宿主收起或亮回角色药丸
     }
     ours.forEach(function (p) {
       app.appendChild(p);
@@ -564,8 +653,10 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
   /* ───────── 首页 ───────── */
   function render(anim) {
     if (!D) return;
+    syncHostChrome();
     [].forEach.call(page.querySelectorAll('.fd-seg [data-v]'), function (b) { var on = !q && b.dataset.v === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });   // 搜着的时候哪一档都不亮
     var box = $('fdmain');
+    box.dataset.view = q ? 'search' : view;   /* 摆法只认「今天」这一页（skin.css） */
     var did = rebuild(box, q ? drawSearch() : view === 'today' ? drawToday() : view === 'shops' ? drawShops() : drawTaste(), function () { render(false); });
     var editing = view === 'taste' && tasteEdit && !q;
     $('fddock').hidden = editing;
@@ -625,17 +716,17 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
     }
     var todays = D.meals.filter(function (m) { return m.eaten_on >= t; }).sort(function (a, b) { return mealKey(a) < mealKey(b) ? -1 : 1; });
     var wk = D.meals.filter(function (m) { var dd = (new Date(t) - new Date(m.eaten_on)) / 864e5; return dd < 7 && m.slot !== '纯记录'; }).length;
-    h += '<section class="fd-sec"><div class="fd-sh"><h2>' + dayName(t) + '</h2>' +
+    h += '<section class="fd-sec" data-sec="today"><div class="fd-sh"><h2>' + dayName(t) + '</h2>' +
       (wk ? '<span class="meta fd-right">近 7 天 ' + wk + ' 顿</span>' : '') + '</div>' +
       (todays.length ? '<div class="fd-list">' + todays.map(mealRow).join('') + '</div>' : '<p class="fd-empty">今天还没记。</p>') +
       (D.meals.some(function (m) { return m.eaten_on !== t; }) ? '<button class="fd-link" data-fgo="hist">更早 ›</button>' : '') + '</section>';
     var c = curCity(), bl = badList(c);   /* 今天 → 别点 → 这顿吃什么 → 忌口：点外卖前最要紧的先看见 */
     h += '<section class="fd-sec" data-sec="bie"><div class="fd-sh"><h2>别点</h2>' + cityBtn() + (bl.length ? '<button class="fd-link fd-right" data-fgo="badall">全部 ›</button>' : '') + '</div>' +
       (bl.length ? '<div class="fd-list">' + bl.slice(0, 3).map(badRow).join('') + '</div>' : '<p class="fd-empty">' + (c ? esc(c) : '') + '还没踩过雷。吃到难吃的记一笔，下回替你挡。</p>') + '</section>';
-    h += '<section class="fd-sec"><div class="fd-sh"><h2>这顿吃什么</h2><div class="fd-seg sm fd-right">' +
+    h += '<section class="fd-sec" data-sec="dice"><div class="fd-sh"><h2>这顿吃什么</h2><div class="fd-seg sm fd-right">' +
       [['dish', '一道菜'], ['way', '一个方向']].map(function (p) { return '<button class="' + (diceMode === p[0] ? 'on' : '') + '" data-dm="' + p[0] + '" aria-pressed="' + (diceMode === p[0]) + '">' + p[1] + '</button>'; }).join('') +
       '</div></div>' + diceCard() + '</section>';
-    h += '<section class="fd-sec"><div class="fd-sh"><h2>我的忌口</h2><button class="fd-link fd-right" data-fgo="taste">全部口味 ›</button></div>' + tasteCloud(6, ['never', 'hate']) + '</section>';
+    h += '<section class="fd-sec" data-sec="taste"><div class="fd-sh"><h2>我的忌口</h2><button class="fd-link fd-right" data-fgo="taste">全部口味 ›</button></div>' + tasteCloud(6, ['never', 'hate']) + '</section>';
     return h;
   }
   function diceCard() {
@@ -946,6 +1037,10 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
       if (p === page) { page.classList.remove('on'); if (window.navBack) window.navBack(); } else closeSub(p);
       return;
     }
+    if (e.target.closest('#fdstylebtn')) { openStyle(); return; }
+    if ((b = e.target.closest('[data-skin]'))) { if (b.dataset.skin !== skin) { skin = b.dataset.skin; applyLook(); } return; }
+    if ((b = e.target.closest('[data-lay]'))) { if (b.dataset.lay !== layout) { layout = b.dataset.lay; applyLook(); } return; }
+    if (e.target.closest('[data-look-shuffle]')) { shuffleLook(); return; }
     if ((b = e.target.closest('[data-v]'))) {
       if (b.dataset.v === view && !q) { swOf(page).scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); return; }   // 再点一下这一档＝回到顶，不重画
       goView(b.dataset.v); return;
@@ -1100,7 +1195,7 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
   }
   function onEsc(e) {   /* Esc 在整页上听：关最上面那张 / 收起编辑框 / 退出编辑（复查：只在各页里听，焦点不在页里按了没反应） */
     if (e.key !== 'Escape' || !isOn(page)) return;
-    var tops = [form, citiesP, mealP, shopP, hist].filter(isOn).sort(function (a, b) { return [].indexOf.call(app.children, b) - [].indexOf.call(app.children, a); });
+    var tops = [form, citiesP, mealP, shopP, hist, styleP].filter(isOn).sort(function (a, b) { return [].indexOf.call(app.children, b) - [].indexOf.call(app.children, a); });
     if (tops.length) {   // 第七轮：在编辑里按 Esc 先退出编辑
       if (tops[0] === mealP && mealEdit) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); mealEdit = false; renderMeal(); try { $('fdmealedit').focus({ preventScroll: true }); } catch (er) {} return; }
       if (tops[0] === shopP && shopEdit) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); shopEdit = false; renderShop(); try { $('fdshopedit').focus({ preventScroll: true }); } catch (er) {} return; }
@@ -1120,12 +1215,13 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
     else if (t.matches('[data-topen]')) { e.preventDefault(); t.click(); }
   }
   function wire() {
-    [page, hist, shopP, mealP, citiesP].forEach(function (p) {
+    [page, hist, shopP, mealP, citiesP, styleP].forEach(function (p) {
       p.addEventListener('click', onTap);
       p.addEventListener('change', onChange);
       p.addEventListener('keydown', onKey);
     });
     document.addEventListener('keydown', onEsc);
+    window.addEventListener('resize', syncHostChrome);
     $('foodadd').addEventListener('click', function () { openForm(); });
     function setQ(v) {
       var sw = swOf(page), was = q;
@@ -1454,4 +1550,5 @@ window.__foodRequest = request;   // MIE: 测试/调试钩子
   }
   if (document.getElementById('app')) start(); else document.addEventListener('DOMContentLoaded', start);
   window.foodUI = { reload: load };
+  window.FoodApp = { openStyle: openStyle };   /* 宿主（MIE 的 have_you_eaten.js）从角色药丸菜单里叫开「皮肤与摆法」 */
 })();

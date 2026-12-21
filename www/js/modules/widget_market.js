@@ -407,6 +407,18 @@ async function initBuiltInWidgets() {
                 });
                 
                 db.homeLayoutOrder[i] = newInstanceId;
+                // 同步更新分页数据里的旧 id，否则新实例不属于任何一页，刷新后会被当成「未放置」自动塞到首页
+                if (Array.isArray(db.homeLayoutPages)) {
+                    db.homeLayoutPages.forEach(page => {
+                        if (!Array.isArray(page)) return;
+                        const idx = page.indexOf(oldId);
+                        if (idx >= 0) page[idx] = newInstanceId;
+                    });
+                }
+                if (db.homeLayoutPins && db.homeLayoutPins[oldId]) {
+                    db.homeLayoutPins[newInstanceId] = db.homeLayoutPins[oldId];
+                    delete db.homeLayoutPins[oldId];
+                }
                 orderChanged = true;
                 changed = true;
             }
@@ -414,6 +426,9 @@ async function initBuiltInWidgets() {
     }
 
     if (changed) {
+        if (typeof persistGlobalKeysNow === 'function') {
+            try { await persistGlobalKeysNow(['widgetTemplates', 'addedWidgets', 'homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins']); } catch (e) { }
+        }
         await saveData();
     }
 }
@@ -987,6 +1002,13 @@ function exportWidgets(templates) {
 async function deleteWidgets(ids) {
     ids = Array.isArray(ids) ? ids : [];
     if (!ids.length) return;
+    // 备份旧值：写盘失败时还原，避免界面显示删了、刷新又回来
+    const prevTemplates = db.widgetTemplates;
+    const prevAdded = db.addedWidgets;
+    const prevPages = db.homeLayoutPages;
+    const prevOrder = db.homeLayoutOrder;
+    const prevPins = db.homeLayoutPins ? JSON.parse(JSON.stringify(db.homeLayoutPins)) : db.homeLayoutPins;
+    const prevDeletedBuiltin = Array.isArray(db.deletedBuiltinWidgets) ? db.deletedBuiltinWidgets.slice() : db.deletedBuiltinWidgets;
     // 内置组件删掉后要记住，否则 initBuiltInWidgets 下次渲染又把它加回来（看起来像「删了没反应」）
     if (!Array.isArray(db.deletedBuiltinWidgets)) db.deletedBuiltinWidgets = [];
     (db.widgetTemplates || []).forEach(t => {
@@ -1017,9 +1039,24 @@ async function deleteWidgets(ids) {
             return true;
         });
     }
+    // 清理已删实例的钉格位置
+    if (db.homeLayoutPins && typeof db.homeLayoutPins === 'object') {
+        removedInstanceIds.forEach(id => { if (db.homeLayoutPins[id]) delete db.homeLayoutPins[id]; });
+    }
     // 关键数据立即落盘（不走防抖）：删完马上杀 App 也不丢，防止重启后组件复活
+    let persistOk = true;
     if (typeof persistGlobalKeysNow === 'function') {
-        try { await persistGlobalKeysNow(['widgetTemplates', 'addedWidgets', 'homeLayoutPages', 'homeLayoutOrder', 'deletedBuiltinWidgets']); } catch (err) { }
+        try { persistOk = (await persistGlobalKeysNow(['widgetTemplates', 'addedWidgets', 'homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins', 'deletedBuiltinWidgets'])) !== false; } catch (err) { persistOk = false; }
+    }
+    if (!persistOk) {
+        db.widgetTemplates = prevTemplates;
+        db.addedWidgets = prevAdded;
+        db.homeLayoutPages = prevPages;
+        db.homeLayoutOrder = prevOrder;
+        db.homeLayoutPins = prevPins;
+        db.deletedBuiltinWidgets = prevDeletedBuiltin;
+        if (typeof showToast === 'function') showToast('删除失败，请重试');
+        return;
     }
     await saveData();
     renderWidgetMarket();

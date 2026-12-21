@@ -3294,6 +3294,7 @@ input:checked + .kkt-slider:before {
 
 /* ===== 通用「取名字」弹窗：液态玻璃，只有白底与黑字 ===== */
 #glass-name-modal {
+    z-index: 380;
     background: rgba(0, 0, 0, .26) !important;
     -webkit-backdrop-filter: blur(16px) saturate(160%);
     backdrop-filter: blur(16px) saturate(160%);
@@ -4046,7 +4047,7 @@ input:checked + .kkt-slider:before {
 /* ---- 预设库 ---- */
 .icg-preset {
     box-sizing: border-box;
-    margin-top: 6px;
+    margin-top: 0;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -4060,6 +4061,41 @@ input:checked + .kkt-slider:before {
     box-shadow: 0 10px 24px rgba(28, 28, 30, .07), inset 0 1.5px 1px rgba(255, 255, 255, .96);
 }
 .icg-preset-title { font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; color: #000; }
+
+/* ---- 主屏幕壁纸（自定义图标页顶部） ---- */
+.icg-wallpaper {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 20px;
+    background-color: rgba(255, 255, 255, .74);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .66) 100%);
+    -webkit-backdrop-filter: blur(20px) saturate(185%);
+    backdrop-filter: blur(20px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, .94);
+    box-shadow: 0 10px 24px rgba(28, 28, 30, .07), inset 0 1.5px 1px rgba(255, 255, 255, .96);
+}
+.icg-wallpaper-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.icg-wallpaper-state { margin-top: 3px; font-size: calc(11px * var(--app-font-scale, 1)); color: #666; }
+.icg-wallpaper-row { display: flex; align-items: stretch; gap: 12px; }
+.icg-wallpaper-preview {
+    width: 72px;
+    height: 128px;
+    flex: none;
+    border-radius: 14px;
+    background-color: #ececf0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    box-shadow: 0 4px 12px rgba(28, 28, 30, .14), inset 0 0 0 1px rgba(255, 255, 255, .85);
+    cursor: pointer;
+}
+.icg-wallpaper-preview.is-empty { background-image: linear-gradient(145deg, #f4f4f6, #e6e6ea) !important; }
+.icg-wallpaper-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.icg-wallpaper-tip { font-size: calc(12px * var(--app-font-scale, 1)); color: #555; line-height: 1.65; }
+.icg-wallpaper-actions { justify-content: flex-start; }
 
 .icg-select-wrap { position: relative; }
 .icg-preset-select {

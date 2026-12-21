@@ -1269,15 +1269,22 @@
                         z-index: 5 !important;
                     }
 
-                    #x-social-screen .x-logo-center img {
+                    #x-social-screen .x-logo-center img,
+                    #x-social-screen .x-logo-center svg {
                         width: 30px !important;
                         height: 30px !important;
                         display: block !important;
                     }
 
-                    /* 日间模式下顶栏是白底，白色 X 反色成黑 */
-                    #x-social-screen.day-mode .x-logo-center img {
-                        filter: invert(1);
+                    /* X 图标直接用 X 主题文字色（--x-text-primary）着色：
+                       深色主题自动为白色、浅色主题自动为深色，不再依赖 .day-mode 反色。
+                       （全局日间模式与 X 自身主题可能不同步，之前白底/黑底判断错会把图标变成同色消失） */
+                    #x-social-screen .x-logo-center svg,
+                    #x-social-screen .x-logo-center svg path {
+                        fill: var(--x-text-primary, #fff) !important;
+                    }
+                    #x-social-screen .x-logo-center img {
+                        filter: none !important;
                     }
 
                     /* 帖子：头像放大、昵称和正文字体放大（全部页面生效） */
@@ -1335,7 +1342,7 @@
                     if (avatar && !topBar.querySelector('.x-logo-center')) {
                         const xLogoContainer = document.createElement('div');
                         xLogoContainer.className = 'x-logo-center';
-                        xLogoContainer.innerHTML = '<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTE4LjI0NCAyLjI1aDMuMzA4bC03LjIyNyA4LjI2IDguNTAyIDExLjI0SDE2LjE3bC01LjIxNC02LjgxN0w0Ljk5IDIxLjc1SDIuMjVsNy43My04LjgzNUwxLjY3OSAyLjI1SDguMzJsNC43MTMgNi4yMzF6bS0xLjE2MSAxNy41MjFoMS44MzNMNy4wODQgNC4xMjZINS4xMTd6Ii8+PC9zdmc+" alt="X">';
+                        xLogoContainer.innerHTML = '<svg viewBox="0 0 24 24" aria-label="X" style="width:30px;height:30px;display:block;fill:var(--x-text-primary,#fff);"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H2.25l7.73-8.835L1.679 2.25H8.32l4.713 6.231zm-1.161 17.521h1.833L7.084 4.126H5.117z"/></svg>';
                         topBar.appendChild(xLogoContainer);
                     }
 
@@ -2378,7 +2385,7 @@
                 document.head.appendChild(style);
             }
 
-            const __xXLogoSvg = '<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTE4LjI0NCAyLjI1aDMuMzA4bC03LjIyNyA4LjI2IDguNTAyIDExLjI0SDE2LjE3bC01LjIxNC02LjgxN0w0Ljk5IDIxLjc1SDIuMjVsNy43My04LjgzNUwxLjY3OSAyLjI1SDguMzJsNC43MTMgNi4yMzF6bS0xLjE2MSAxNy41MjFoMS44MzNMNy4wODQgNC4xMjZINS4xMTd6Ii8+PC9zdmc+" alt="X">';
+            const __xXLogoSvg = '<svg viewBox="0 0 24 24" aria-label="X" style="width:30px;height:30px;display:block;fill:var(--x-text-primary,#fff);"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H2.25l7.73-8.835L1.679 2.25H8.32l4.713 6.231zm-1.161 17.521h1.833L7.084 4.126H5.117z"/></svg>';
             const __xBellSvg = '<svg viewBox="0 0 24 24"><g><path d="M19.993 9.042C19.48 5.017 16.054 2 11.996 2s-7.49 3.021-7.999 7.051L2.866 18H7.1c.463 2.282 2.481 4 4.9 4s4.437-1.718 4.9-4h4.236l-1.143-8.958zM12 20c-1.306 0-2.417-.835-2.829-2h5.658c-.412 1.165-1.523 2-2.829 2zm-6.866-4l.847-6.698C6.364 6.272 8.941 4 11.996 4s5.627 2.268 6.013 5.302l.847 6.698h-7.722z"></path></g></svg>';
             const __xRefreshSvg = '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-8 8h3a5 5 0 015-5c1.38 0 2.63.56 3.54 1.47L13 11h7V4l-2.35 2.35zM20 13h-3a5 5 0 01-5 5c-1.38 0-2.63-.56-3.54-1.47L11 13H4v7l2.35-2.35A7.958 7.958 0 0012 20c4.42 0 8-3.58 8-8z"></path></svg>';
             const __xPageTitles = { 'x-notifications-page': '通知', 'x-messages-page': '聊天' };

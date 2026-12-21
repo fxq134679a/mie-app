@@ -642,9 +642,6 @@
     // 唱机样式的波形：播放时跳动
     var ttWave = $("#rv-tt-wave");
     if (ttWave) ttWave.classList.toggle("is-playing", !!playerState.playing);
-
-    // OVO 仿网易云皮肤：状态一变立刻同步（radio_ovo.js 自己也会轮询兜底）
-    if (window.RadioOvo) window.RadioOvo.refresh();
   }
 
   function updateProgress() {
@@ -778,7 +775,7 @@
   }
 
   var _searchSeq = 0;
-  /* 只取数据的搜索，OVO 皮肤和旧搜索页共用 */
+  /* 只取数据的搜索，搜索页用 */
   function apiSearch(query, limit) {
     return musicFetch("/api/music/search?q=" + encodeURIComponent(query) + "&limit=" + (limit || 50))
       .then(function (data) {
@@ -1898,26 +1895,9 @@
       song: fontColors[isTT ? "song_t" : "song"]
     };
 
-    var skinMode = (function () { try { return localStorage.getItem("radioSkin") === "legacy" ? "legacy" : "ovo"; } catch (e) { return "ovo"; } })();
-    var ovoSkin = skinMode !== "legacy";
-
     view.innerHTML =
       '<div class="rv-settings-body">' +
         '<div class="rv-settings-section">' +
-          '<div class="rv-settings-title">界面皮肤</div>' +
-          '<div class="rv-style-picker">' +
-            '<button type="button" class="rv-style-opt' + (skinMode === "ovo" ? " is-on" : "") + '" data-radio-skin="ovo">' +
-              '<span class="rv-style-thumb rv-style-thumb-ovo"><i></i><b></b></span>' +
-              '<span class="rv-style-meta"><b>OVO 音乐</b><em>仿网易云 · 默认</em></span>' +
-            '</button>' +
-            '<button type="button" class="rv-style-opt' + (skinMode === "legacy" ? " is-on" : "") + '" data-radio-skin="legacy">' +
-              '<span class="rv-style-thumb rv-style-thumb-legacy"><i></i></span>' +
-              '<span class="rv-style-meta"><b>经典样式</b><em>原来的电台界面</em></span>' +
-            '</button>' +
-          '</div>' +
-          '<div class="rv-settings-hint">换皮肤只改界面，歌单、播放记录、昵称壁纸都共用同一份数据</div>' +
-        '</div>' +
-        (ovoSkin ? "" : '<div class="rv-settings-section">' +
           '<div class="rv-settings-title">首页播放器样式</div>' +
           '<div class="rv-style-picker">' +
             '<button type="button" class="rv-style-opt' + (homeStyle === "vinyl" ? " is-on" : "") + '" data-home-style="vinyl">' +
@@ -1943,7 +1923,7 @@
             '<span class="rv-popup-size-val" id="rv-music-popup-size-val">100%</span>' +
           '</div>' +
           '<div class="rv-settings-hint">收起状态点卡片展开，展开后点旋转的唱片收回；弹窗可长按拖动位置</div>' +
-        '</div>') +
+        '</div>' +
         '<div class="rv-settings-section">' +
           '<div class="rv-settings-title">个人资料</div>' +
           '<div class="rv-profile-row">' +
@@ -1981,9 +1961,9 @@
               '<button class="rv-wallpaper-btn rv-wallpaper-btn-reset" id="rv-wallpaper-reset">恢复默认</button>' +
             '</div>' +
           '</div>' +
-          '<div class="rv-settings-hint">' + (ovoSkin ? "壁纸用作播放页背景和搜索页横幅" : "壁纸只应用到首页（覆盖顶栏与底栏），其它页面保持白色背景") + '</div>' +
+          '<div class="rv-settings-hint">壁纸只应用到首页（覆盖顶栏与底栏），其它页面保持白色背景</div>' +
         '</div>' +
-        (ovoSkin ? "" : '<div class="rv-settings-section">' +
+        '<div class="rv-settings-section">' +
           '<div class="rv-settings-title">字体' + (isTT ? '（唱机样式）' : '（黑胶样式）') + '</div>' +
           '<div class="rv-color-list">' +
             '<div class="rv-color-item">' +
@@ -2016,7 +1996,7 @@
             '</div>' +
           '</div>' +
           '<div class="rv-settings-hint">底栏颜色只在对应标签被选中时显示，未选中的标签统一为灰色；顶栏图标 / 播放键 / 歌曲名立即变色。黑胶和唱机各记一套，切换样式不会互相覆盖</div>' +
-        '</div>') +
+        '</div>' +
       '</div>';
 
     var avatarPreviewEl = $("#rv-profile-avatar-preview", view);
@@ -2167,16 +2147,6 @@
     $$("[data-home-style]", view).forEach(function (btn) {
       btn.onclick = function () {
         setHomeStyle(btn.getAttribute("data-home-style"));
-      };
-    });
-
-    $$("[data-radio-skin]", view).forEach(function (btn) {
-      btn.onclick = function () {
-        var mode = btn.getAttribute("data-radio-skin") === "legacy" ? "legacy" : "ovo";
-        try { localStorage.setItem("radioSkin", mode); } catch (e) {}
-        if (window.RadioOvo) RadioOvo.build();
-        renderSettingsView();
-        toast(mode === "legacy" ? "已切到经典样式" : "已切到 OVO 音乐皮肤");
       };
     });
   }
@@ -3746,7 +3716,7 @@
     togglePlayPause: togglePlayPause,
     savePlaylists: savePlaylists,
     getAudio: getAudio,
-    /* OVO 仿网易云皮肤（radio_ovo.js）用到的数据层 */
+    /* 搜索 / 网易云账号等数据层接口 */
     search: apiSearch,
     netease: neteaseSnapshot,
     neDaily: fetchNeDaily,

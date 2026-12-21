@@ -4774,7 +4774,168 @@ function calculatePagesFromIds(ids, allItemsHtmlMap) {
     return pages;
 }
 
+/* ===== 主屏点击式移动：4x6 网格格子 =====
+   桌面默认是 CSS Grid 自动流式排布（按 DOM 顺序一行行填）。为了让「移动」时点任意空白格子
+   都能把 APP/小组件落到那一格，给被移动的元素记一个「钉住位置」{r,c}（db.homeLayoutPins，
+   按元素 id 记，页由它所在 homeLayoutPages 决定）。渲染时把钉住的格子写成 inline grid-row/column，
+   其余元素仍按原顺序自动避开它流式排布；没钉住时和原来完全一样。 */
+const HOME_GRID_ROWS = 6;
+const HOME_GRID_COLS = 4;
+
+function homeItemSpan(el) {
+    const cls = (el && el.className) || '';
+    const m = String(cls).match(/grid-item-(\d+)x(\d+)/);
+    if (m) return { rows: parseInt(m[1], 10) || 1, cols: parseInt(m[2], 10) || 1 };
+    return { rows: 1, cols: 1 };
+}
+
+function homeGetPins() {
+    return (db.homeLayoutPins && typeof db.homeLayoutPins === 'object') ? db.homeLayoutPins : {};
+}
+
+// 模拟一页在「钉住位置 + 自动流式排布」下的占格情况；与浏览器 CSS Grid 的 auto-placement 规则一致
+function homeSimulatePage(items, pins) {
+    const R = HOME_GRID_ROWS, C = HOME_GRID_COLS;
+    const occ = Array.from({ length: R }, () => Array(C).fill(false));
+    const placed = {};
+    const pinnedIds = new Set();
+    // 1) 先放有明确位置（钉住）的元素（与 CSS Grid 规则一致：定位元素先占格）
+    items.forEach(it => {
+        const p = pins && pins[it.id];
+        if (!p || !Number.isInteger(p.r) || !Number.isInteger(p.c)) return;
+        const rows = it.rows || 1, cols = it.cols || 1;
+        if (p.r < 0 || p.c < 0 || p.r + rows > R || p.c + cols > C) return;
+        for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) if (occ[p.r + i][p.c + j]) return;
+        for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) occ[p.r + i][p.c + j] = true;
+        placed[it.id] = { r: p.r, c: p.c, pinned: true };
+        pinnedIds.add(it.id);
+    });
+    // 2) 剩下的按顺序自动流式排（光标只前进不回退）
+    let curR = 0, curC = 0;
+    items.forEach(it => {
+        if (pinnedIds.has(it.id)) return;
+        const rows = it.rows || 1, cols = it.cols || 1;
+        let r = curR, c = curC, pos = null;
+        while (r < R) {
+            if (c + cols > C) { r++; c = 0; continue; }
+            let fits = r + rows <= R;
+            for (let i = 0; i < rows && fits; i++) {
+                for (let j = 0; j < cols; j++) {
+                    if (occ[r + i][c + j]) { fits = false; break; }
+                }
+            }
+            if (fits) { pos = { r, c }; break; }
+            c++;
+            if (c >= C) { c = 0; r++; }
+        }
+        if (!pos) { placed[it.id] = null; return; }
+        for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) occ[pos.r + i][pos.c + j] = true;
+        placed[it.id] = { r: pos.r, c: pos.c, pinned: false };
+        curC = pos.c + cols;
+        curR = pos.r;
+        if (curC >= C) { curC = 0; curR++; }
+    });
+    return { occ, placed };
+}
+
+function homeGridItems(grid) {
+    return Array.from(grid.children)
+        .filter(el => el.hasAttribute('data-id'))
+        .map(el => { const s = homeItemSpan(el); return { id: el.getAttribute('data-id'), rows: s.rows, cols: s.cols }; });
+}
+
+// 把合法的钉住位置写到元素 inline style（不合法/冲突的忽略，自动流回去）
+function applyHomePinsToGrids() {
+    const pins = homeGetPins();
+    if (!Object.keys(pins).length) return;
+    document.querySelectorAll('.home-grid-layout').forEach(grid => {
+        const els = Array.from(grid.children).filter(el => el.hasAttribute('data-id'));
+        const sim = homeSimulatePage(homeGridItems(grid), pins);
+        els.forEach(el => {
+            const id = el.getAttribute('data-id');
+            const pl = sim.placed[id];
+            const sp = homeItemSpan(el);
+            if (pl && pl.pinned) {
+                el.style.gridRow = `${pl.r + 1} / span ${sp.rows}`;
+                el.style.gridColumn = `${pl.c + 1} / span ${sp.cols}`;
+            } else {
+                el.style.gridRow = '';
+                el.style.gridColumn = '';
+            }
+        });
+    });
+}
+
+function clearHomeMoveSlots() {
+    document.querySelectorAll('.home-grid-layout > .home-move-slot').forEach(el => el.remove());
+}
+
+// 在每一页的空白格子画虚线框（点击即可把选中的 APP/小组件移到那一格）
+function renderHomeMoveSlots() {
+    clearHomeMoveSlots();
+    if (!isHomeEditMode || !homeClickMove) return;
+    const span = homeMoveSelected ? homeItemSpan(homeMoveSelected) : { rows: 1, cols: 1 };
+    const pins = homeGetPins();
+    document.querySelectorAll('.home-grid-layout').forEach((grid, pageIndex) => {
+        const sim = homeSimulatePage(homeGridItems(grid), pins);
+        for (let r = 0; r + span.rows <= HOME_GRID_ROWS; r++) {
+            for (let c = 0; c + span.cols <= HOME_GRID_COLS; c++) {
+                let free = true;
+                for (let i = 0; i < span.rows && free; i++) {
+                    for (let j = 0; j < span.cols; j++) {
+                        if (sim.occ[r + i][c + j]) { free = false; break; }
+                    }
+                }
+                if (!free) continue;
+                const slot = document.createElement('div');
+                slot.className = 'home-move-slot';
+                slot.dataset.row = r;
+                slot.dataset.col = c;
+                slot.dataset.page = pageIndex;
+                slot.style.gridRow = `${r + 1} / span ${span.rows}`;
+                slot.style.gridColumn = `${c + 1} / span ${span.cols}`;
+                grid.appendChild(slot);
+            }
+        }
+    });
+}
+
 function setupHomeScreen() {
+    currentPageIndex = 0;
+    // 一次性清理残留的「爱疯锁屏时间4×2」白色时间组件实例：
+    // 旧包删除时写盘失败（DataCloneError）导致刷新后反复复活；模板本身仍保留在「我的组件」里，需要时可手动重新添加。
+    try {
+        const CLOCK_CLEAN_KEY = 'mie_cleanup_clock_widget_v1';
+        if (!localStorage.getItem(CLOCK_CLEAN_KEY) && Array.isArray(db.addedWidgets) && Array.isArray(db.widgetTemplates)) {
+            const clockTplIds = new Set(db.widgetTemplates.filter(t => t && (t.id === 'mie-0452ae6f' || /爱疯锁屏时间/.test(t.name || ''))).map(t => t.id));
+            const removedIds = clockTplIds.size ? db.addedWidgets.filter(w => w && clockTplIds.has(w.templateId)).map(w => w.id) : [];
+            if (removedIds.length) {
+                db.addedWidgets = db.addedWidgets.filter(w => !removedIds.includes(w.id));
+                if (Array.isArray(db.homeLayoutPages)) {
+                    db.homeLayoutPages = db.homeLayoutPages.map(page => (page || []).filter(id => !removedIds.includes(id))).filter(page => page.length > 0);
+                    if (db.homeLayoutPages.length === 0) db.homeLayoutPages = [[]];
+                }
+                if (Array.isArray(db.homeLayoutOrder)) {
+                    db.homeLayoutOrder = db.homeLayoutOrder.filter(id => !removedIds.includes(id));
+                }
+                if (db.homeLayoutPins && typeof db.homeLayoutPins === 'object') {
+                    removedIds.forEach(id => delete db.homeLayoutPins[id]);
+                }
+                const markDone = () => { try { localStorage.setItem(CLOCK_CLEAN_KEY, '1'); } catch (e) { } };
+                if (typeof persistGlobalKeysNow === 'function' && typeof dexieDB !== 'undefined' && dexieDB) {
+                    persistGlobalKeysNow(['addedWidgets', 'homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins'])
+                        .then(ok => { if (ok !== false) markDone(); })
+                        .catch(() => { });
+                } else {
+                    try { if (typeof saveData === 'function') saveData(); } catch (e) { }
+                    markDone();
+                }
+            } else {
+                try { localStorage.setItem(CLOCK_CLEAN_KEY, '1'); } catch (e) { }
+            }
+        }
+    } catch (e) { console.warn('[home] 清理锁屏时间组件失败:', e); }
+
     const getIcon = (id) => db.customIcons[id] || defaultIcons[id].url;
     // 防叠绑定：homeScreen 元素本身不随重渲更换，setupHomeScreen 每跑一次这里 addEventListener 就叠一层，
     // 一次点击会被处理 N 次（点击式移动下表现为选中即被搬走）。先卸旧再绑新。
@@ -4808,8 +4969,7 @@ function setupHomeScreen() {
         'app-alchemy': `<div class="grid-item-1x1" data-id="app-alchemy"><a href="#" class="app-icon" data-target="alchemy-screen"><img src="${getIcon('alchemy-screen')}" alt="炼金术" class="icon-img"><span class="app-name">炼金术</span></a></div>`,
         'app-customize': `<div class="grid-item-1x1" data-id="app-customize"><a href="#" class="app-icon" data-target="customize-screen"><img src="${getIcon('customize-screen')}" alt="Customize" class="icon-img"><span class="app-name">${defaultIcons['customize-screen'].name}</span></a></div>`,
         'app-tutorial': `<div class="grid-item-1x1" data-id="app-tutorial"><a href="#" class="app-icon" data-target="mailbox-screen"><img src="${getIcon('mailbox-screen')}" alt="信箱" class="icon-img"><span class="app-name">${defaultIcons['mailbox-screen'].name}</span></a></div>`,
-        'app-console': `<div class="grid-item-1x1" data-id="app-console"><a href="#" class="app-icon" data-target="console-screen"><img src="${getIcon('console-screen')}" alt="Console" class="icon-img"><span class="app-name">${defaultIcons['console-screen'].name}</span></a></div>`,
-        'app-games': `<div class="grid-item-1x1" data-id="app-games"><a href="#" class="app-icon" data-target="game-lobby-screen"><img src="${getIcon('game-lobby-screen')}" alt="Steam" class="icon-img"><span class="app-name">${defaultIcons['game-lobby-screen'].name}</span></a></div>`,
+                'app-games': `<div class="grid-item-1x1" data-id="app-games"><a href="#" class="app-icon" data-target="game-lobby-screen"><img src="${getIcon('game-lobby-screen')}" alt="Steam" class="icon-img"><span class="app-name">${defaultIcons['game-lobby-screen'].name}</span></a></div>`,
         'app-widget-market': `<div class="grid-item-1x1" data-id="app-widget-market"><a href="#" class="app-icon" data-target="widget-market-screen"><img src="${getIcon('widget-market-screen')}" alt="小组件" class="icon-img"><span class="app-name">小组件</span></a></div>`,
         'app-reader': `<div class="grid-item-1x1" data-id="app-reader"><a href="#" class="app-icon" data-target="reader-bookshelf-screen"><img src="${getIcon('reader-bookshelf-screen')}" alt="阅读器" class="icon-img"><span class="app-name">${defaultIcons['reader-bookshelf-screen'].name}</span></a></div>`,
         'app-vocab': `<div class="grid-item-1x1" data-id="app-vocab"><a href="#" class="app-icon" data-target="vocab-book-screen"><img src="${getIcon('vocab-book-screen')}" alt="单词本" class="icon-img"><span class="app-name">${defaultIcons['vocab-book-screen'].name}</span></a></div>`,
@@ -4821,13 +4981,10 @@ function setupHomeScreen() {
         'app-xiaohongshu': `<div class="grid-item-1x1" data-id="app-xiaohongshu"><a href="#" class="app-icon" data-target="xiaohongshu-screen"><img src="${getIcon('xiaohongshu-screen')}" alt="小红书" class="icon-img"><span class="app-name">${defaultIcons['xiaohongshu-screen'].name}</span></a></div>`,
         'app-jili': `<div class="grid-item-1x1" data-id="app-jili"><a href="#" class="app-icon" data-target="jili-screen"><img src="${getIcon('jili-screen')}" alt="叽哩叽哩" class="icon-img"><span class="app-name">${defaultIcons['jili-screen'].name}</span></a></div>`,
         'app-radio': `<div class="grid-item-1x1" data-id="app-radio"><a href="#" class="app-icon" data-target="radio-screen"><img src="${getIcon('radio-screen')}" alt="一起听电台" class="icon-img"><span class="app-name">${defaultIcons['radio-screen'].name}</span></a></div>`,
-        'app-treasure-map': `<div class="grid-item-1x1" data-id="app-treasure-map"><a href="#" class="app-icon" data-target="treasure-map-screen"><img src="${getIcon('treasure-map-screen')}" alt="藏宝地图" class="icon-img"><span class="app-name">${defaultIcons['treasure-map-screen'].name}</span></a></div>`,
         'app-tongye': `<div class="grid-item-1x1" data-id="app-tongye"><a href="#" class="app-icon" data-target="tongye-screen"><img src="${getIcon('tongye-screen')}" alt="同页" class="icon-img"><span class="app-name">${defaultIcons['tongye-screen'].name}</span></a></div>`,
         'app-diary': `<div class="grid-item-1x1" data-id="app-diary"><a href="#" class="app-icon" data-target="diary-screen"><img src="${getIcon('diary-screen')}" alt="日记" class="icon-img"><span class="app-name">${defaultIcons['diary-screen'].name}</span></a></div>`,
         'app-memory': `<div class="grid-item-1x1" data-id="app-memory"><a href="#" class="app-icon" data-target="memory-screen"><img src="${getIcon('memory-screen')}" alt="记忆" class="icon-img"><span class="app-name">${defaultIcons['memory-screen'].name}</span></a></div>`,
         'app-tmoment': `<div class="grid-item-1x1" data-id="app-tmoment"><a href="#" class="app-icon" data-target="tmoment-screen"><img src="${getIcon('tmoment-screen')}" alt="此时此刻" class="icon-img"><span class="app-name">${defaultIcons['tmoment-screen'].name}</span></a></div>`,
-        /* 檐廊 App：独立页面（黄昏的檐廊），点击切屏 */
-        'app-engawa': `<div class="grid-item-1x1" data-id="app-engawa"><a href="#" class="app-icon" data-target="engawa-screen"><img src="${getIcon('engawa-screen')}" alt="檐廊" class="icon-img"><span class="app-name">檐廊</span></a></div>`,
         /* 情侣空间 App：点击打开情侣空间页（无独立 screen，走 onclick） */
         'app-couple-space': `<div class="grid-item-1x1" data-id="app-couple-space"><a href="#" class="app-icon" onclick="if(window.CoupleSpace&&CoupleSpace.open){CoupleSpace.open();}return false;"><img src="${getIcon('couple-space-screen')}" alt="情侣空间" class="icon-img"><span class="app-name">情侣空间</span></a></div>`
     };
@@ -4882,27 +5039,70 @@ function setupHomeScreen() {
     
     // 数据结构迁移与初始化
     if (!db.homeLayoutPages) {
-        const order = db.homeLayoutOrder || ['app-chat', 'app-douyin', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-console', 'app-widget-market', 'app-vocab', 'app-calendar', 'app-shop', 'app-xiaohongshu', 'app-jili', 'app-radio', 'app-tongye', 'app-memory', 'app-treasure-map', 'app-have-you-eaten', 'app-placeholder'];
+        const order = db.homeLayoutOrder || ['app-chat', 'app-douyin', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-widget-market', 'app-vocab', 'app-calendar', 'app-shop', 'app-xiaohongshu', 'app-jili', 'app-radio', 'app-tongye', 'app-memory', 'app-have-you-eaten', 'app-placeholder'];
         db.homeLayoutPages = calculatePagesFromIds(order, allItems);
         saveData();
     }
 
     // 检查是否有新添加但未在分页中的项目
-    // 檐廊：插到「日记」App 右边（用户指定位置），只执行一次，之后存于 homeLayoutPages
-    if (allItems['app-engawa'] && !db.homeLayoutPages.flat().includes('app-engawa')) {
-        let placed = false;
-        for (let p = 0; p < db.homeLayoutPages.length && !placed; p++) {
-            const idx = db.homeLayoutPages[p].indexOf('app-diary');
-            if (idx >= 0) {
-                db.homeLayoutPages[p].splice(idx + 1, 0, 'app-engawa');
-                placed = true;
-            }
-        }
-        if (!placed) {
-            if (!db.homeLayoutPages[0]) db.homeLayoutPages[0] = [];
-            db.homeLayoutPages[0].push('app-engawa');
-        }
+    // 清掉旧数据里残留的檐廊 App（app-engawa）位置
+    if (db.homeLayoutPages.some(page => Array.isArray(page) && page.includes('app-engawa'))) {
+        db.homeLayoutPages = db.homeLayoutPages.map(page => (page || []).filter(id => id !== 'app-engawa'));
         saveData();
+    }
+
+    // 清掉旧数据里残留的藏宝地图 App（app-treasure-map）位置、图标和独立服务地址（App 已移除）
+    let cleanedTreasureMap = false;
+    if (Array.isArray(db.homeLayoutPages) && db.homeLayoutPages.some(page => Array.isArray(page) && page.includes('app-treasure-map'))) {
+        db.homeLayoutPages = db.homeLayoutPages.map(page => (page || []).filter(id => id !== 'app-treasure-map'));
+        cleanedTreasureMap = true;
+    }
+    if (Array.isArray(db.homeLayoutOrder) && db.homeLayoutOrder.includes('app-treasure-map')) {
+        db.homeLayoutOrder = db.homeLayoutOrder.filter(id => id !== 'app-treasure-map');
+        cleanedTreasureMap = true;
+    }
+    if (db.homeLayoutPins && typeof db.homeLayoutPins === 'object' && db.homeLayoutPins['app-treasure-map']) {
+        delete db.homeLayoutPins['app-treasure-map'];
+        cleanedTreasureMap = true;
+    }
+    if (db.customIcons && typeof db.customIcons === 'object' && db.customIcons['treasure-map-screen']) {
+        delete db.customIcons['treasure-map-screen'];
+        cleanedTreasureMap = true;
+    }
+    try { localStorage.removeItem('mie_treasure_map_url'); } catch (e) { }
+    if (cleanedTreasureMap) {
+        if (typeof persistGlobalKeysNow === 'function') {
+            persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins', 'customIcons']).catch(() => {});
+        } else {
+            saveData();
+        }
+    }
+
+    // 清掉旧数据里残留的控制台 App（app-console）位置、图标（App 已移除）
+    let cleanedConsoleApp = false;
+    if (Array.isArray(db.homeLayoutPages) && db.homeLayoutPages.some(page => Array.isArray(page) && page.includes('app-console'))) {
+        db.homeLayoutPages = db.homeLayoutPages.map(page => (page || []).filter(id => id !== 'app-console'));
+        cleanedConsoleApp = true;
+    }
+    if (Array.isArray(db.homeLayoutOrder) && db.homeLayoutOrder.includes('app-console')) {
+        db.homeLayoutOrder = db.homeLayoutOrder.filter(id => id !== 'app-console');
+        cleanedConsoleApp = true;
+    }
+    if (db.homeLayoutPins && typeof db.homeLayoutPins === 'object' && db.homeLayoutPins['app-console']) {
+        delete db.homeLayoutPins['app-console'];
+        cleanedConsoleApp = true;
+    }
+    if (db.customIcons && typeof db.customIcons === 'object' && db.customIcons['console-screen']) {
+        delete db.customIcons['console-screen'];
+        cleanedConsoleApp = true;
+    }
+    try { localStorage.removeItem('console_theme'); } catch (e) { }
+    if (cleanedConsoleApp) {
+        if (typeof persistGlobalKeysNow === 'function') {
+            persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins', 'customIcons']).catch(() => {});
+        } else {
+            saveData();
+        }
     }
 
     // 预设 App：插到「世界书」右边（同为提示词类），只执行一次，之后存于 homeLayoutPages
@@ -4938,7 +5138,7 @@ function setupHomeScreen() {
         saveData();
     }
 
-    // 记忆 App：插到「日记」右边（檐廊前面），只执行一次，之后存于 homeLayoutPages
+    // 记忆 App：插到「日记」右边，只执行一次，之后存于 homeLayoutPages
     if (allItems['app-memory'] && !db.homeLayoutPages.flat().includes('app-memory')) {
         let placed = false;
         for (let p = 0; p < db.homeLayoutPages.length && !placed; p++) {
@@ -5113,6 +5313,7 @@ function setupHomeScreen() {
 
     
     homeScreen.innerHTML = homeScreenHTML;
+    applyHomePinsToGrids();
 
     // 执行收集到的小组件 JS 代码
     // 先清理旧的脚本标签
@@ -5308,7 +5509,6 @@ function setupHomeScreen() {
             else if (target === 'api-settings-screen') { switchScreen(target); }
             else if (target === 'knowledge-screen') { switchScreen(target); if (window.renderKnowledge) window.renderKnowledge(); }
             else if (target === 'calendar-screen') { window._calReturnScreen = 'home-screen'; switchScreen(target); }
-            else if (target === 'treasure-map-screen') { switchScreen(target); if (window.TreasureMap) window.TreasureMap.open(); }
             else if (target === 'have-you-eaten-screen') { switchScreen(target); window.FoodApp.open(); }
             else if (target === 'widget-market-screen') {
                 if (typeof renderWidgetMarket === 'function') renderWidgetMarket();
@@ -5374,6 +5574,12 @@ function setupHomeScreen() {
                 ? await wbAskConfirm('删除小组件', msg, '确定')
                 : confirm(msg);
             if (!ok) return;
+            // 备份旧值：写盘失败时要还原，避免界面显示删了、实际刷新又回来
+            const prevAddedWidgets = db.addedWidgets;
+            const prevLayoutPages = db.homeLayoutPages;
+            const prevLayoutOrder = db.homeLayoutOrder;
+            const hadPin = !!(db.homeLayoutPins && typeof db.homeLayoutPins === 'object' && db.homeLayoutPins[instanceId]);
+            const prevPin = hadPin ? db.homeLayoutPins[instanceId] : undefined;
             db.addedWidgets = (db.addedWidgets || []).filter(w => w.id !== instanceId);
             // 从分页数据中删除
             if (Array.isArray(db.homeLayoutPages)) {
@@ -5384,16 +5590,33 @@ function setupHomeScreen() {
             if (Array.isArray(db.homeLayoutOrder)) {
                 db.homeLayoutOrder = db.homeLayoutOrder.filter(id => id !== instanceId);
             }
+            if (!db.homeLayoutPins || typeof db.homeLayoutPins !== 'object') db.homeLayoutPins = {};
+            if (db.homeLayoutPins[instanceId]) delete db.homeLayoutPins[instanceId];
             // 关键数据立即落盘（不走 700ms 防抖、不等全库大写入）：
             // 手机上全库分块写要数秒，删完马上杀 App 会静默丢 → 重启后组件「复活」
+            let persistOk = true;
             if (typeof persistGlobalKeysNow === 'function') {
-                try { await persistGlobalKeysNow(['addedWidgets', 'homeLayoutPages', 'homeLayoutOrder']); } catch (err) { }
+                try { persistOk = (await persistGlobalKeysNow(['addedWidgets', 'homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins'])) !== false; } catch (err) { persistOk = false; }
+            }
+            if (!persistOk) {
+                db.addedWidgets = prevAddedWidgets;
+                db.homeLayoutPages = prevLayoutPages;
+                db.homeLayoutOrder = prevLayoutOrder;
+                if (db.homeLayoutPins && typeof db.homeLayoutPins === 'object') {
+                    if (hadPin) db.homeLayoutPins[instanceId] = prevPin;
+                    else delete db.homeLayoutPins[instanceId];
+                }
+                if (typeof showToast === 'function') showToast('删除失败，请重试');
+                return;
             }
             try { await saveData(); } catch (err) { console.error('删除小组件保存失败:', err); }
             const wasEdit = isHomeEditMode;
+            const keepPageIndex = captureHomePageIndex();
             setupHomeScreen();
             // 删除后保持编辑模式（否则 isHomeEditMode 仍是 true 但编辑界面已消失，点图标会被误拦）
             if (wasEdit) enterHomeEditMode();
+            // 重渲后留在原来那一页（不再跳回第一页）
+            restoreHomePageIndex(keepPageIndex);
         });
     });
 
@@ -5463,6 +5686,14 @@ function setupHomeScreen() {
     hsBind('click', (e) => {
         // 编辑模式下的点击拦截逻辑
         if (isHomeEditMode) {
+            // 点击式移动：点页面上的虚线空白格子 → 把选中的元素移过去
+            const moveSlot = e.target.closest('.home-move-slot');
+            if (moveSlot) {
+                e.preventDefault();
+                e.stopPropagation();
+                handleHomeMoveSlotClick(moveSlot);
+                return;
+            }
             // 检查点击的是否是网格内的小组件或应用图标
             const gridItem = e.target.closest('.home-grid-layout > div');
             if (gridItem) {
@@ -5483,19 +5714,13 @@ function setupHomeScreen() {
                 return;
             }
 
-            // 网格间隙/空白处：
+            // 网格间隙/空白处（虚线格子以外的空白）：提示点虚线格子，不再默默追加到页尾
             if (homeClickMove && homeMoveSelected) {
-                // 点击式移动且已有选中 → 把选中的移到这一页网格末尾（用户明确意图，不受 1.5s 保护窗限制）
                 const grid = e.target.closest('.home-grid-layout');
                 if (grid) {
                     e.preventDefault();
                     e.stopPropagation();
-                    homeMoveSelected.classList.remove('move-selected');
-                    const moving = homeMoveSelected;
-                    homeMoveSelected = null;
-                    grid.appendChild(moving);
-                    persistHomeLayoutAfterClickMove();
-                    if (typeof showToast === 'function') showToast('已移到这一页末尾');
+                    if (typeof showToast === 'function') showToast('点虚线格子选择要移到的位置');
                     return;
                 }
             }
@@ -5608,6 +5833,8 @@ function initHomeSortables() {
             forceFallback: true,
             fallbackOnBody: true,
             scroll: false, // 禁用默认滚动
+            filter: '.home-move-slot', // 空白虚线格子只响应点击，不参与拖拽
+            preventOnFilter: false,
             onStart: function() {
                 if (swiper) swiper.style.scrollSnapType = 'none';
                 
@@ -5629,7 +5856,9 @@ function initHomeSortables() {
                     delayOnTouchOnly: false,
                     forceFallback: true,
                     fallbackOnBody: true,
-                    scroll: false
+                    scroll: false,
+                    filter: '.home-move-slot',
+                    preventOnFilter: false
                 });
                 homeSortables.push(newSortable);
 
@@ -5685,10 +5914,17 @@ function initHomeSortables() {
             },
             onEnd: async function (evt) {
                 lastHomeDragEndTime = Date.now();
+                // 拖到别处松手：这个元素改成按新的 DOM 顺序排，清掉它之前钉住的格子
+                if (evt && evt.item && evt.oldIndex !== evt.newIndex) {
+                    const draggedId = evt.item.getAttribute('data-id');
+                    if (draggedId && db.homeLayoutPins && db.homeLayoutPins[draggedId]) {
+                        delete db.homeLayoutPins[draggedId];
+                    }
+                }
                 // 获取所有页面的新顺序，保存为二维数组实现持久化分页
                 let newPages = [];
                 document.querySelectorAll('.home-grid-layout').forEach(grid => {
-                    const gridOrder = Array.from(grid.children).map(el => el.getAttribute('data-id'));
+                    const gridOrder = Array.from(grid.children).map(el => el.getAttribute('data-id')).filter(Boolean);
                     newPages.push(gridOrder);
                 });
                 
@@ -5700,10 +5936,11 @@ function initHomeSortables() {
                 
                 // 同时更新旧的扁平化 order 以保持兼容性
                 db.homeLayoutOrder = newPages.flat();
+                if (!db.homeLayoutPins || typeof db.homeLayoutPins !== 'object') db.homeLayoutPins = {};
 
                 // 桌面顺序立即单独落盘（不等 700ms 防抖 + 全库大写入，避免挪完马上刷新/关 App 又弹回原位）
                 if (typeof persistGlobalKeysNow === 'function') {
-                    await persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder']);
+                    await persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins']);
                 }
                 if (typeof saveData === 'function') {
                     saveData();
@@ -5711,10 +5948,13 @@ function initHomeSortables() {
                 
                 // 重新渲染以应用溢出处理逻辑
                 const wasEditMode = isHomeEditMode;
+                const keepPageIndex = captureHomePageIndex();
                 setupHomeScreen();
                 if (wasEditMode) {
                     enterHomeEditMode();
                 }
+                // 重渲后留在原来那一页（不再跳回第一页）
+                restoreHomePageIndex(keepPageIndex);
                 if (swiper) swiper.style.scrollSnapType = 'x mandatory';
 
                 // 清理全局监听和定时器
@@ -5760,10 +6000,17 @@ function openHomeMoveMenu() {
 
     const startMove = (mode, label) => {
         close();
-        homeClickMove = mode;               // 进入点击式移动：点选 → 再点目标位置，不用长按拖动
+        homeClickMove = mode;               // 进入点击式移动：点选 → 再点页面上的空白虚线格子
         if (!isHomeEditMode) enterHomeEditMode();
+        renderHomeMoveSlots();              // 一进来就把整页可放的位置画成虚线格子
         if (typeof showToast === 'function') {
-            showToast('点击「' + label + '」选中，再点目标位置即可移动；再点一下它取消选中', 3200);
+            const swiper = document.getElementById('home-screen-swiper');
+            const pageIdx = swiper ? Math.round(swiper.scrollLeft / Math.max(1, swiper.clientWidth)) : 0;
+            const grid = document.querySelectorAll('.home-grid-layout')[pageIdx];
+            const hasSlot = !!(grid && grid.querySelector('.home-move-slot'));
+            showToast(hasSlot
+                ? '先点选要移动的「' + label + '」，再点页面上的虚线格子即可移动'
+                : '这一页已经排满啦，滑到下一页再点虚线格子移动「' + label + '」', 3200);
         }
     };
     modal.querySelector('#home-move-apps-btn').addEventListener('click', () => startMove('apps', 'APP 图标'));
@@ -5786,6 +6033,10 @@ function handleHomeClickMove(gridItem) {
         }
         homeMoveSelected = gridItem;
         gridItem.classList.add('move-selected');
+        renderHomeMoveSlots();   // 选中后按它的尺寸刷新虚线格子（如 2x2 小组件）
+        if (typeof showToast === 'function' && !gridItem.parentElement.querySelector('.home-move-slot')) {
+            showToast('这一页没有空格子啦，滑到下一页点虚线格子');
+        }
         if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('light');
         return;
     }
@@ -5794,16 +6045,52 @@ function handleHomeClickMove(gridItem) {
     if (homeMoveSelected === gridItem) {
         gridItem.classList.remove('move-selected');
         homeMoveSelected = null;
+        renderHomeMoveSlots();
         return;
     }
 
     // 点的是别的元素 → 移到它前面（跨页也可以），然后持久化
+    // 这是按顺序插入，清掉被移动元素之前钉住的格子，让它按新顺序自动排
     homeMoveSelected.classList.remove('move-selected');
     const moving = homeMoveSelected;
     homeMoveSelected = null;
+    const movedId = moving.getAttribute('data-id');
+    if (movedId && db.homeLayoutPins && db.homeLayoutPins[movedId]) {
+        delete db.homeLayoutPins[movedId];
+        moving.style.gridRow = '';
+        moving.style.gridColumn = '';
+    }
     gridItem.parentElement.insertBefore(moving, gridItem);
     persistHomeLayoutAfterClickMove();
     if (typeof showToast === 'function') showToast('已移动');
+}
+
+// 点击虚线格子：把选中的网格元素钉到这个格子（r/c 从 0 开始）
+function handleHomeMoveSlotClick(slot) {
+    if (!homeClickMove) return;
+    if (!homeMoveSelected) {
+        if (typeof showToast === 'function') {
+            showToast(homeClickMove === 'apps' ? '先点选要移动的 APP 图标，再点虚线格子' : '先点选要移动的小组件，再点虚线格子');
+        }
+        return;
+    }
+    const moving = homeMoveSelected;
+    const id = moving.getAttribute('data-id');
+    const r = parseInt(slot.dataset.row, 10);
+    const c = parseInt(slot.dataset.col, 10);
+    const targetGrid = slot.parentElement;
+    if (!id || !targetGrid || isNaN(r) || isNaN(c)) return;
+
+    moving.classList.remove('move-selected');
+    homeMoveSelected = null;
+
+    if (!db.homeLayoutPins || typeof db.homeLayoutPins !== 'object') db.homeLayoutPins = {};
+    db.homeLayoutPins[id] = { r, c };
+    // 跨页移动：先把元素挪到目标页（具体格子由上面的钉住位置决定，不靠 DOM 顺序）
+    if (moving.parentElement !== targetGrid) targetGrid.appendChild(moving);
+    if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('light');
+    if (typeof showToast === 'function') showToast('已移动到这一格');
+    persistHomeLayoutAfterClickMove();
 }
 
 // 点击式移动后的持久化（与拖拽 onEnd 同一套：收集分页 → 存库 → 重渲 → 回到编辑模式）
@@ -5817,16 +6104,26 @@ async function persistHomeLayoutAfterClickMove() {
 
     db.homeLayoutPages = newPages;
     db.homeLayoutOrder = newPages.flat();
+    if (!db.homeLayoutPins || typeof db.homeLayoutPins !== 'object') db.homeLayoutPins = {};
     if (typeof persistGlobalKeysNow === 'function') {
-        await persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder']);
+        await persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins']);
     }
     if (typeof saveData === 'function') {
         saveData();
     }
 
     const wasEdit = isHomeEditMode;
+    const oldSwiper = document.getElementById('home-screen-swiper');
+    const keepScrollLeft = oldSwiper ? oldSwiper.scrollLeft : 0;
     setupHomeScreen();
     if (wasEdit) enterHomeEditMode();
+    // 重渲后留在用户刚才看的那一页（不然点完目标格子会跳回第一页）
+    const newSwiper = document.getElementById('home-screen-swiper');
+    if (newSwiper) {
+        newSwiper.scrollLeft = keepScrollLeft;
+        updatePageIndicator(Math.round(keepScrollLeft / Math.max(1, newSwiper.clientWidth)));
+    }
+    renderHomeMoveSlots();
 }
 
 function enterHomeEditMode() {
@@ -5867,10 +6164,14 @@ function enterHomeEditMode() {
         dockNormal.style.display = 'none';
         dockEdit.style.display = 'flex';
     }
+
+    // 如果正处在「移动」模式，编辑界面出来后把空白虚线格子也画上
+    renderHomeMoveSlots();
 }
 
 function exitHomeEditMode() {
     isHomeEditMode = false;
+    clearHomeMoveSlots();
     // 清理点击式移动状态
     if (homeMoveSelected) {
         homeMoveSelected.classList.remove('move-selected');
@@ -5929,10 +6230,34 @@ function updateClock() {
 }
 
 function updatePageIndicator(index) {
+    const safeIdx = Math.max(0, parseInt(index, 10) || 0);
+    currentPageIndex = safeIdx;
     const dots = document.querySelectorAll('.page-indicator .dot');
     dots.forEach((dot, i) => {
-        dot.classList.toggle('active', i === index);
+        dot.classList.toggle('active', i === safeIdx);
     });
+}
+
+// 记录/恢复主屏当前页：setupHomeScreen() 重建 DOM 后 scrollLeft 会归零，编辑模式下删除/拖动重渲后用它留在原页
+function captureHomePageIndex() {
+    const swiper = document.getElementById('home-screen-swiper');
+    if (!swiper || !swiper.clientWidth) return 0;
+    return Math.max(0, Math.round(swiper.scrollLeft / swiper.clientWidth));
+}
+
+function restoreHomePageIndex(pageIndex) {
+    const apply = () => {
+        const swiper = document.getElementById('home-screen-swiper');
+        if (!swiper) return;
+        const pageCount = swiper.querySelectorAll('.home-screen-page').length || swiper.children.length || 1;
+        const idx = Math.max(0, Math.min(Number.isFinite(pageIndex) ? pageIndex : 0, pageCount - 1));
+        const pageWidth = swiper.clientWidth || window.innerWidth || 1;
+        swiper.scrollLeft = idx * pageWidth;
+        updatePageIndicator(idx);
+    };
+    apply();
+    // WebView 刚 innerHTML 完有时首帧宽度还没稳定，再补一帧
+    requestAnimationFrame(apply);
 }
 
 function applyWallpaper(url) {

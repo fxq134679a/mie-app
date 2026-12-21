@@ -101,7 +101,7 @@
 
             render('');
             try {
-                fetch('js/main.js?v=20261217gct1', { cache: 'no-store' }).then(function (r) {
+                fetch('js/main.js?v=20261220tm4', { cache: 'no-store' }).then(function (r) {
                     return r.text().then(function (t) {
                         if (!r.ok || /^\s*</.test(t)) {
                             render('部署不完整：js/ 等子目录没有上传成功（服务器返回的是 HTML）');
@@ -160,11 +160,11 @@
     </style>
     <!-- CSS Split: Base & Layout -->
     <link rel="stylesheet" href="css/base.css?v=20261215cat3">
-    <link rel="stylesheet" href="css/layout.css?v=20261217wsize1">
+    <link rel="stylesheet" href="css/layout.css?v=20261219ms1">
 
     <!-- CSS Split: Core Features -->
     <link rel="stylesheet" href="css/chat.css?v=20261218cot33">
-    <link rel="stylesheet" href="css/settings.css?v=20261215tm3">
+    <link rel="stylesheet" href="css/settings.css?v=20261220tm2">
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
     <link rel="stylesheet" href="css/a_mode.css?v=20261211tm1">
@@ -178,7 +178,6 @@
     <link rel="stylesheet" href="css/modules/worldbook.css?v=20261218wb4">
     <link rel="stylesheet" href="css/modules/journal.css?v=20261216a2">
     <link rel="stylesheet" href="css/modules/memory_panel.css?v=20261216b5">
-    <link rel="stylesheet" href="css/modules/kitchen.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_archives.css">
     <link rel="stylesheet" href="css/modules/steps.css">
     <link rel="stylesheet" href="css/modules/more.css?v=20261211mbg1">
@@ -212,15 +211,13 @@
     <link rel="stylesheet" href="css/modules/liquidglass_range.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/storage.css?v=20261218wb1">
     <link rel="stylesheet" href="css/workshop.css">
-    <link rel="stylesheet" href="css/modules/console.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/island.css?v=20261214is1">
+        <link rel="stylesheet" href="css/modules/island.css?v=20261214is1">
     <link rel="stylesheet" href="css/modules/community.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/function_panel_manager.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sticker_manager.css?v=20261214sm8">
     <link rel="stylesheet" href="css/modules/calendar.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/music_popup.css?v=20261211fs1">
     <link rel="stylesheet" href="js/lib/clawd-thinking/src/clawd-thinking.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/treasure_map.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/tongye.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/blister_dropdown.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/glass_tab_menu.css?v=20261211fs1">
@@ -242,8 +239,8 @@
     <link rel="stylesheet" href="css/modules/char_settings_bg.css?v=20261212csb1">
     
     <!-- Other Styles -->
-    <link rel="stylesheet" href="contacts.css?v=20261215c14">
-    <link rel="stylesheet" href="more_menu.css?v=20261218fn4">
+    <link rel="stylesheet" href="contacts.css?v=20261220cp2">
+    <link rel="stylesheet" href="more_menu.css?v=20261220sb1">
     <link rel="stylesheet" href="more-menu-v3.css?v=20261211mbp1">
     <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261211fs1">
     <!-- 预览验证用：uwu Bubble 全局主题（验证完可删这一行） -->
@@ -2513,7 +2510,7 @@
         <main class="content" id="ig-char-profile-body" style="background:#fff;"></main>
     </div>
     <div id="wallpaper-screen" class="screen">
-        <header class="app-header"><button class="back-btn" data-target="home-screen">‹</button><div class="title-container"><h1 class="title">壁纸</h1></div><div class="placeholder"></div></header><main class="content"><p style="text-align:center;color:#999;padding:60px 20px;">壁纸设置已移动到「美化」App</p></main>
+        <header class="app-header"><button class="back-btn" data-target="home-screen">‹</button><div class="title-container"><h1 class="title">壁纸</h1></div><div class="placeholder"></div></header><main class="content"><p style="text-align:center;color:#999;padding:60px 20px;">壁纸设置已移动到「美化」App →「自定义图标」</p></main>
     </div>
     <div id="widget-market-screen" class="screen">
         <header class="app-header">
@@ -3635,19 +3632,51 @@
             <button class="back-btn" data-target="more-screen">‹</button>
             <div class="title-container"><h1 class="title">状态栏管理</h1></div>
             <div class="action-btn-group">
-                <button class="action-btn" id="search-status-preset-btn" title="搜索预设">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-                </button>
                 <button class="action-btn" id="import-status-preset-btn" title="导入预设">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
                 </button>
-                <button class="action-btn" id="add-status-preset-btn" title="添加预设">+</button>
+                <div class="sb-manage-wrap">
+                    <button class="action-btn" id="status-manage-menu-btn" title="管理" aria-label="管理" aria-haspopup="true" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="currentColor" stroke="none"/></svg>
+                    </button>
+                    <div id="status-manage-dropdown" class="sb-manage-dropdown" role="menu" aria-label="状态栏管理菜单">
+                        <button type="button" class="sb-dropdown-item" id="sb-menu-search-btn" role="menuitem">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+                            <span>搜索</span>
+                        </button>
+                        <button type="button" class="sb-dropdown-item" id="sb-menu-category-btn" role="menuitem">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/></svg>
+                            <span>管理分类</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </header>
+        <div class="sb-top-tools">
+            <div class="sb-category-filter-wrap">
+                <svg class="sb-category-filter-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                <select id="status-bar-category-filter" aria-label="按分类筛选状态栏"></select>
+                <svg class="sb-category-filter-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <span id="status-bar-total-count" class="sb-count-pill">共 0 个</span>
+        </div>
         <div id="status-bar-search-bar" style="display: none;">
             <svg class="sb-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
             <input type="text" id="status-bar-search-input" placeholder="搜索预设名称...">
+            <span id="status-bar-search-count" class="sb-search-count">共 0 个</span>
             <button type="button" id="status-bar-search-clear" title="清空">×</button>
+        </div>
+        <div id="sb-assign-bar" class="sb-assign-bar" style="display: none;">
+            <div class="sb-assign-row">
+                <span class="sb-assign-title" id="sb-assign-title">勾选要移动的状态栏</span>
+                <span class="sb-assign-count" id="sb-assign-selected-count">已选 0 个</span>
+            </div>
+            <div class="sb-assign-row sb-assign-row-controls">
+                <button type="button" class="sb-mini-btn" id="sb-assign-select-all">全选当前</button>
+                <select id="sb-assign-target" class="sb-assign-target" aria-label="目标分类"></select>
+                <button type="button" class="sb-mini-btn primary" id="sb-assign-confirm">移入</button>
+                <button type="button" class="sb-mini-btn" id="sb-assign-cancel">取消</button>
+            </div>
         </div>
         <main class="content" style="padding: 15px;">
             <div id="status-bar-preset-list" class="preset-grid">
@@ -3655,6 +3684,25 @@
             </div>
             <input type="file" id="status-preset-import-input" accept=".json" style="display: none;">
         </main>
+    </div>
+
+    <!-- 状态栏分类管理弹窗 -->
+    <div id="sb-category-modal" class="sb-modal-overlay" aria-hidden="true">
+        <div class="sb-modal-window" role="dialog" aria-modal="true" aria-labelledby="sb-category-modal-title">
+            <div class="sb-modal-header">
+                <h3 id="sb-category-modal-title">管理分类</h3>
+                <button type="button" class="sb-modal-close" id="sb-category-modal-close" aria-label="关闭">×</button>
+            </div>
+            <div class="sb-category-create">
+                <input type="text" id="sb-new-category-name" maxlength="30" autocomplete="off" placeholder="输入新分类名称…">
+                <button type="button" id="sb-create-category-btn">创建</button>
+            </div>
+            <div id="sb-category-list" class="sb-category-list"></div>
+            <div class="sb-modal-footer">
+                <button type="button" class="sb-modal-btn secondary" id="sb-open-assign-from-modal">去分配状态栏</button>
+                <button type="button" class="sb-modal-btn primary" id="sb-category-modal-done">完成</button>
+            </div>
+        </div>
     </div>
 
     <div id="status-bar-editor-screen" class="screen">
@@ -3761,47 +3809,7 @@
         <header class="app-header"><button class="back-btn" data-target="home-screen">‹</button><div class="title-container"><h1 class="title">知识库</h1></div><div class="placeholder"></div></header><main class="content" id="knowledge-content-area" style="padding: 16px;"></main>
     </div>
 
-    <div id="console-screen" class="screen">
-        <div class="edge-console-container">
-            <!-- Edge 风格标签栏 -->
-            <div class="edge-tab-bar">
-                <div class="edge-tab active">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
-                    开发者控制台
-                </div>
-                <div class="edge-window-controls">
-                    <button class="edge-control-btn close-btn back-btn" data-target="home-screen">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                    </button>
-                </div>
-            </div>
-            
-            <!-- Edge 风格工具栏 -->
-            <div class="edge-toolbar">
-                <div class="edge-toolbar-left">
-                    <div class="console-filters">
-                        <button class="console-filter-btn active" data-filter="all">全部</button>
-                        <button class="console-filter-btn" data-filter="log">日志</button>
-                        <button class="console-filter-btn" data-filter="error">报错</button>
-                    </div>
-                </div>
-                <div class="edge-toolbar-right">
-                    <button class="edge-action-btn" id="console-theme-btn" title="切换主题">
-                        <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                        <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-                    </button>
-                    <button class="edge-action-btn" id="console-clear-btn" title="清空日志">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                        <span class="edge-btn-text">清空</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- 日志内容区 -->
-            <div id="console-log-container"></div>
-        </div>
-    </div>
-    <div id="toast-notification" class="toast">
+        <div id="toast-notification" class="toast">
         <div class="notif-card">
             <img class="toast-avatar" src="" alt="avatar">
             <div class="toast-content">
@@ -3858,6 +3866,7 @@
                         <div class="pc2-hero-txt">
                             <div class="pc2-lb">NAME / 名字</div>
                             <div class="pc2-hero-name" id="pc-name">Character Name</div>
+                            <div class="pc2-nickname" id="pc2-nickname" aria-label="网名"></div>
                             <div class="pc2-lb">NOTE / 签名</div>
                             <div class="pc2-quote" id="pc2-quote"></div>
                         </div>
@@ -3882,9 +3891,11 @@
                     <svg width="20" height="14" viewBox="0 0 22 16" fill="none" style="opacity:.4"><path d="M1 8.5l4 4L14 1.5" stroke="#8d939c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M8 8.5l4 4L21 1.5" stroke="#8d939c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                 </div>
             </div>
-            <svg class="pc2-clip" width="26" height="68" viewBox="0 0 26 68" aria-hidden="true">
-                <path d="M6 20V52a7 7 0 0 0 14 0V12a4 4 0 0 0-8 0v34" stroke="#b4bbc5" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
+            <button type="button" class="pc2-clip" id="pc2-regen-clip" aria-label="重新生成角色档案" title="重新生成角色档案">
+                <svg width="26" height="68" viewBox="0 0 26 68" aria-hidden="true">
+                    <path d="M6 20V52a7 7 0 0 0 14 0V12a4 4 0 0 0-8 0v34" stroke="#b4bbc5" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+            </button>
         </div>
     </div>
 
@@ -6026,107 +6037,8 @@
     </div>
 
 
-    <!-- 檐廊：engawa（诗、画、天文图、论文、历史今天、书架、爱好角） -->
-    <div id="engawa-screen" class="screen">
-        <div class="eg-bg" aria-hidden="true">
-            <div class="eg-bg-sky"></div>
-            <div class="eg-bg-stars"></div>
-            <div class="eg-bg-eave"></div>
-            <svg class="eg-bg-hills" viewBox="0 0 390 200" preserveAspectRatio="none">
-                <path d="M0 128 L58 104 L112 126 L176 92 L244 122 L306 96 L352 118 L390 106 L390 200 L0 200 Z" fill="#15121b" opacity="0.55"/>
-                <path d="M0 156 L72 136 L144 160 L214 130 L286 158 L338 138 L390 154 L390 200 L0 200 Z" fill="#0c0a11" opacity="0.92"/>
-            </svg>
-            <div class="eg-bg-lamp"></div>
-        </div>
-        <div class="eg-veil" aria-hidden="true"></div>
-
-        <header class="eg-head">
-            <button class="eg-icon-btn eg-back" data-target="home-screen" aria-label="返回主屏幕">‹</button>
-            <div class="eg-brand"><span>檐廊</span><i>engawa</i></div>
-            <button class="eg-icon-btn" id="eg-more-btn" aria-label="这是什么地方">⋯</button>
-        </header>
-
-        <main class="eg-scroll" id="eg-scroll">
-            <div class="eg-page" id="eg-page"></div>
-        </main>
-
-        <nav class="eg-dock">
-            <div class="eg-dock-inner">
-                <button class="eg-tab on" data-tab="porch">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 10 3.6a7 7 0 0 0 10.5 10.9z"/></svg>
-                    檐廊
-                </button>
-                <button class="eg-tab" data-tab="shelf">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 4.5h4.4v15H4zM9.8 4.5h4.4v15H9.8zM15.6 5.4l4.1-1 2.3 14.2-4.1 1z"/></svg>
-                    书架
-                </button>
-                <button class="eg-tab" data-tab="hobby">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-7 4.5-12 14-12 0 8-5 12-11 12H5z"/><path d="M5 19c2-4 5-6 9-7"/></svg>
-                    爱好
-                </button>
-                <button class="eg-tab" data-tab="me">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.6 20c1.2-4 4-6 7.4-6s6.2 2 7.4 6"/></svg>
-                    我的
-                </button>
-            </div>
-        </nav>
-
-        <!-- 阅读器 -->
-        <div class="eg-reader" id="eg-reader">
-            <div class="eg-reader-head">
-                <button class="eg-icon-btn eg-reader-back" aria-label="回到檐廊">‹</button>
-                <div class="eg-reader-title" id="eg-reader-title">檐廊</div>
-            </div>
-            <div class="eg-reader-body" id="eg-reader-body"></div>
-            <div class="eg-reader-foot">
-                <button class="eg-btn" data-act="reader-send">把这段拿给 TA 看</button>
-            </div>
-        </div>
-
-        <!-- 抽屉：某一架 / 一幅画 -->
-        <div class="eg-sheet-mask" id="eg-sheet-mask">
-            <div class="eg-sheet">
-                <div class="eg-sheet-grip"></div>
-                <div class="eg-sheet-title" id="eg-sheet-title"></div>
-                <div class="eg-sheet-sub" id="eg-sheet-sub"></div>
-                <div class="eg-sheet-body" id="eg-sheet-body"></div>
-            </div>
-        </div>
-
-        <!-- 图片放大 -->
-        <div class="eg-lightbox" id="eg-lightbox">
-            <img id="eg-lightbox-img" alt="">
-            <div class="eg-lightbox-cap" id="eg-lightbox-cap"></div>
-        </div>
-    </div>
 
 
-    <!-- 藏宝地图屏幕：整屏 iframe，内容来自独立服务 hidden-letters（默认 8800） -->
-    <div id="treasure-map-screen" class="screen">
-        <header class="app-header">
-            <button class="back-btn" data-target="home-screen">‹</button>
-            <div class="title-container"><h1 class="title">藏宝地图</h1></div>
-            <div class="tm-head-actions">
-                <button class="action-btn" id="treasure-map-mobile" title="在手机上打开" aria-label="在手机上打开">
-                    <svg viewBox="0 0 24 24" width="18" height="18"><rect x="5" y="2" width="14" height="20" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="18" x2="12" y2="18.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                </button>
-                <button class="action-btn" id="treasure-map-hide" title="藏东西" aria-label="藏东西">藏</button>
-                <button class="action-btn" id="treasure-map-refresh" title="重新加载" aria-label="重新加载">
-                    <svg viewBox="0 0 24 24"><polyline points="21 3 21 9 15 9"></polyline><path d="M20.5 14a8.5 8.5 0 1 1-2.2-8.9L21 9"></path></svg>
-                </button>
-            </div>
-        </header>
-        <main class="content tm-content">
-            <div id="treasure-map-stage">
-                <div id="treasure-map-status">
-                    <div class="tm-spinner"></div>
-                    <p class="tm-status-title">正在打开藏宝地图…</p>
-                </div>
-            </div>
-        </main>
-    </div>
-
-    <!-- 藏宝地图：手机上打开 弹窗 -->
     <div id="toy-screen" class="screen">
         <header class="app-header" id="toy-header">
             <button class="back-btn" data-target="chat-room-screen">‹</button>
@@ -6140,7 +6052,6 @@
         </main>
     </div>
 
-    <!-- 藏宝地图：手机上打开 弹窗 -->
     <div id="have-you-eaten-screen" class="screen">
         <iframe id="have-you-eaten-iframe" title="吃了么" src="about:blank" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
     </div>
@@ -6150,28 +6061,7 @@
         <iframe id="douyin-iframe" title="抖音" src="about:blank" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
     </div>
 
-    <div id="tm-mobile-modal" class="tm-mobile-modal" style="display:none">
-        <div class="tm-mobile-backdrop"></div>
-        <div class="tm-mobile-sheet">
-            <button class="tm-mobile-close" id="tm-mobile-close">&times;</button>
-            <h3>在手机上打开</h3>
-            <p class="tm-mobile-hint">用 Safari 扫描下面的二维码，打开后可以「添加到主屏幕」当 APP 用。</p>
-            <div class="tm-mobile-qr">
-                <img id="tm-mobile-qr-img" src="" alt="QR Code" />
-            </div>
-            <div class="tm-mobile-url-row">
-                <input id="tm-mobile-url-input" type="text" readonly />
-                <button id="tm-mobile-copy-btn" class="tm-mobile-copy">复制</button>
-            </div>
-            <div class="tm-mobile-steps">
-                <p><b>前提：</b>手机和电脑要在同一个 WiFi 下，或者已经配好 HTTPS 隧道。</p>
-                <p><b>添加到主屏幕：</b>Safari 打开后 → 点分享按钮 → 添加到主屏幕。</p>
-                <p><b>定位上报：</b>打开后允许定位权限，走到藏东西的地方会自动提醒。</p>
-            </div>
-        </div>
-    </div>
-
-<!--
+    <!--
   === JS文件索引说明 ===
   未来修改代码时，请参考以下注释找到对应的文件：
 -->
@@ -6212,7 +6102,7 @@
 <script src="js/lsdb.js?v=20261211fs1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
 <script src="js/perf_tune.js?v=20261216perf3"></script>
 <script src="js/perf_pause.js?v=20261217opt1"></script>
-<script src="js/db.js?v=20261217gct1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/db.js?v=20261220tm4"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261216wb3"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <!-- MDX 词典引擎（韩语学习模式） -->
@@ -6245,10 +6135,10 @@
 <script src="js/lib/crumple_paper.js?v=20261211fs1"></script>
 <script src="js/lib/maple-crab/crab-art.js?v=20261211fs1"></script>
 <script src="js/lib/maple-crab/maple-crab.js?v=20261211fs1"></script>
-<script src="js/modules/have_you_eaten.js?v=20261211fs1"></script>
-<script src="js/modules/douyin_bridge.js?v=20261213wb1"></script> <!-- 抖音 App：微信角色/API 桥接 -->
+<script src="js/modules/have_you_eaten.js?v=20261220fs2"></script>
+<script src="js/modules/douyin_bridge.js?v=20261221tm58"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
-<script src="js/ui.js?v=20261218ui1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261220tm4"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
 <script src="js/modules/chat_list.js?v=20261218hb2"></script>
 <script src="js/modules/shuizhi_notes.js?v=20261218sz1"></script> <!-- 水枝主题增强：顶部四图点击上传 + 最近聊天角色头像 -->
@@ -6260,10 +6150,8 @@
 <script src="js/modules/chat_archives.js?v=20261217opt3"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261212style2"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
-<script src="js/modules/chat_ai_prompt.js?v=20261216sb2"></script>
+<script src="js/modules/chat_ai_prompt.js?v=20261220dy1"></script>
 <script src="js/modules/chat_ai_call.js?v=20261216ct1"></script>
-    <script src="js/lib/kitchenette-card.js?v=20261211fs1"></script>
-    <script src="js/modules/kitchen.js?v=20261211fs1"></script>
     <script src="js/modules/chat_ai.js?v=20261218hb2"></script>
 <script src="js/modules/chat_features.js?v=20261211fs1"></script>
 <script src="js/modules/chat_ops.js?v=20261218hb1"></script>
@@ -6279,7 +6167,7 @@
 <script src="js/group_chat.js?v=20261218bdn1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261211fs1"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261211imp1"></script> <!-- 气泡库 -->
-<script src="js/contacts.js?v=20261216alt4"></script> <!-- 联系人：好友列表、名片 -->
+<script src="js/contacts.js?v=20261220cp1"></script> <!-- 联系人：好友列表、名片 -->
 <script src="js/modules/chat_room_html.js?v=20261213block2"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261211fs1"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261215tm3"></script> <!-- 表情回应与背景贴纸 -->
@@ -6722,7 +6610,7 @@ export default {
 <script src="js/modules/alchemy.js?v=20261215al1"></script> <!-- 炼金术：正则 / HTML 模板（炼金术） -->
 <script src="js/modules/settings_presets.js?v=20261217gct1"></script> <!-- 预设管理 -->
 <script src="js/modules/click_effect.js?v=20261213fs2"></script> <!-- 全局点击特效：8 种样式，美化 App 下拉选择 -->
-<script src="js/modules/settings_customize.js?v=20261217gct1"></script> <!-- 个性化与外观设置 -->
+<script src="js/modules/settings_customize.js?v=20261220tm4"></script> <!-- 个性化与外观设置 -->
 <script src="js/modules/notification_skin.js?v=20261211fs1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
@@ -6730,16 +6618,16 @@ export default {
 <script type="module" src="js/modules/worldbook_open.js?v=20261212po1"></script> <!-- 世界书：点卡片进入时的掀页动效 -->
 <script src="js/modules/journal.js?v=20261216b5"></script>   <!-- 回忆日记生成 -->
 <script src="js/modules/storage_html.js?v=20261218wb1"></script> <!-- 存储空间HTML注入 -->
-<script src="js/modules/storage.js?v=20261217gct1"></script>   <!-- 存储空间分析图表 -->
+<script src="js/modules/storage.js?v=20261220sb1"></script>   <!-- 存储空间分析图表 -->
 <script src="js/modules/widgets.js"></script>   <!-- 桌面小组件设置 -->
-<script src="js/modules/widget_market.js?v=20261218wm1"></script> <!-- 小组件市场 -->
+<script src="js/modules/widget_market.js?v=20261220wc1"></script> <!-- 小组件市场 -->
 <script src="js/modules/tutorial.js?v=20261218bak2"></script>  <!-- 教程、更新日志、GitHub备份 -->
-<script src="js/modules/more_menu.js?v=20261216alt1"></script> <!-- 更多菜单与状态栏管理 -->
+<script src="js/modules/more_menu.js?v=20261220sb1"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261217gct1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261217pp1"></script> <!-- Friends 联系人页背景设置 -->
 <script src="js/modules/menu_bg.js?v=20261217pp1"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
 <script src="js/modules/char_settings_bg.js?v=20261212csb1"></script> <!-- 角色设置页夜间背景预设（复用 Menu 预设） -->
-<script src="js/modules/char_profile.js?v=20261215cp4"></script> <!-- 角色档案自动生成 -->
+<script src="js/modules/char_profile.js?v=20261220cp1"></script> <!-- 角色档案自动生成 -->
 <script src="js/modules/search.js?v=20261211fs1"></script> <!-- 聊天记录搜索模块 -->
 <script src="js/modules/search_glass.js?v=20261211fs1"></script> <!-- 搜索页：iOS 液态玻璃 + 日夜背景 -->
 <script src="js/modules/battery_interaction.js?v=20261211fs1"></script> <!-- 电量交互模块 -->
@@ -6759,7 +6647,6 @@ export default {
 <script src="js/modules/calendar_auto_notes.js?v=20261211fs1"></script> <!-- 聊天自动记事 -->
 <script src="js/modules/music_popup.js?v=20261211fs1"></script> <!-- 音乐弹窗（uiverse pretty-panther-5） -->
 <script type="module" src="js/modules/radio_player3d.js?v=20261211fs1"></script> <!-- 一起听：3D 转轮播放器桥接 -->
-<script src="js/modules/treasure_map.js?v=20261211fs1"></script> <!-- 藏宝地图接入（iframe 外壳） -->
 <script src="js/modules/tongye.js?v=20261211fs1"></script> <!-- 同页：手帐日记本（角色选择 + iframe） -->
 <script src="js/modules/diary_app.js?v=20261211fs1"></script> <!-- 日记 App：主屏日记入口（复用回忆日记） -->
 <script src="js/modules/blister_dropdown.js?v=20261211fs1"></script>
@@ -6787,7 +6674,6 @@ export default {
 <script src="js/modules/image-workshop/styles.js?v=20261212per4"></script>
 <script src="js/modules/image-workshop/rules.js?v=20261213clean1"></script>
 <script src="js/workshop.js?v=20261213api2"></script> <!-- 绘图工坊模块 -->
-<script src="js/modules/console.js?v=20261211fs1"></script> <!-- 控制台模块 -->
 <script src="js/modules/community.js?v=20261213block2"></script> <!-- 社区模块 -->
 <script src="js/modules/function_panel_manager.js?v=20261212pt1"></script> <!-- 管理功能集 -->
 <script src="js/modules/sticker_manager.js?v=20261217opt3"></script> <!-- 表情包管理页 -->
@@ -6806,22 +6692,22 @@ export default {
 
 <!-- [4. 程序入口] -->
 
-<script src="js/modules/knowledge.js?v=20261213clean1"></script> <!-- 知识库 APP：教程渲染 -->
+<script src="js/modules/knowledge.js?v=20261220tm1"></script> <!-- 知识库 APP：教程渲染 -->
 <script src="pet/clawd-pool.js"></script> <!-- 捉宠：职业四帧 ClawdPool（蟹蟹日历同人） -->
 <script src="pet/operit/pixel.js"></script> <!-- 捉宠：operit-clawd 像素雪碧图 -->
 <script src="js/modules/a_maple.js?v=20261211fs1"></script> <!-- A 模式：枫枝螃蟹（组件在 js/lib/maple-crab） -->
-<script src="js/modules/a_mode.js?v=20261217am1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261220tm4"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
-<script src="js/modules/c_mode.js?v=20261217cm1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/c_mode.js?v=20261220tm4"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261211fs1"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/a_petx.js?v=20261211fs1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261214is1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
 <script src="js/modules/a_pages.js?v=20261211fs1"></script> <!-- A 模式：独立设置页 -->
     <script src="js/modules/couple_space.js?v=20261211fs1"></script> <!-- 情侣空间：页面 + 11 个入口 -->
     <script src="js/modules/couple_invite_card.js?v=20261211fs1"></script> <!-- 情侣空间：聊天邀请卡（三态） -->
-<script src="js/modules/lazy_apps.js?v=20261217opt3"></script>
+<script src="js/modules/lazy_apps.js?v=20261221xlogo1"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>
-    <script src="js/main.js?v=20261217gct1"></script>
+    <script src="js/main.js?v=20261220tm4"></script>
 <script src="js/modules/loading_animations.js?v=20261211fs1"></script> <!-- 全局加载动画接管器 -->
 <script src="js/modules/lazy_boot.js?v=20261217opt3"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->

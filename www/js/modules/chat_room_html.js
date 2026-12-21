@@ -67,7 +67,6 @@ const chatRoomHtml = `
         </div>
 
         <div class="chat-input-wrapper">
-            <div id="kitchen-card-dock" hidden></div>
             <!-- 群聊 @ 提及选择面板：输入 @ 时浮在输入栏上方 -->
             <div id="mention-picker" hidden></div>
             <div id="reply-preview-bar">
@@ -188,12 +187,6 @@ const chatRoomHtml = `
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18,2A2,2 0 0,1 20,4V16A2,2 0 0,1 18,18H6A2,2 0 0,1 4,16V4A2,2 0 0,1 6,2H18M18,4H6V16H18V4M16,13H8V11H16M16,9H8V7H16Z"/></svg>
                         </div>
                         <span class="expansion-item-name">日记</span>
-                    </div>
-                    <div class="expansion-item" id="kitchen-btn">
-                        <div class="expansion-item-icon">
-                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h2v5a2 2 0 1 1-2 0V2zm8 0c2.2 0 4 1.8 4 4v3h-2v9a3 3 0 1 1-2-2.83V2h2zM4 11h8v2a4 4 0 0 1-4 4v5H6v-5a4 4 0 0 1-4-4v-2h2z"/></svg>
-                        </div>
-                        <span class="expansion-item-name">小厨房</span>
                     </div>
                     <div class="expansion-item" id="delete-history-btn">
                         <div class="expansion-item-icon">

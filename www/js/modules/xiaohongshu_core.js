@@ -99,9 +99,11 @@ const DEFAULT_XIAOHONGSHU_NPC_FEED_PROMPT = [
     "内容可以是生活分享、吐槽、求助、种草、城市日常、情绪记录、教程、穿搭、美食、学习、工作、旅行等。",
     "如果上下文给出用户关注的账号，可以适当提高这些账号再次出现的概率，但不要每次都出现。",
     "如果上下文给出 [用户IP属地]，#附近笔记 需要围绕该属地或同城/附近城市生成本地生活、同城吐槽、附近求助、城市日常等内容。",
-    "每条笔记要包含点赞数、收藏数、评论数和 3 到 8 条评论；输出的评论只是评论区样例，不代表全部评论。",
+    "每条笔记要包含点赞数、收藏数、评论数和默认 5 到 6 条评论（其中可以有 1 到 2 条楼中楼回复，最多不超过 8 条）；输出的评论只是评论区样例，不代表全部评论。",
+    "每条评论还要有 [评论N点赞] 数字：根据这条笔记的点赞数给每条评论分配点赞数（热评、有趣或抖机灵的评论高一些，普通评论低一些，要有高低差、不要全部一样；单条评论点赞不要超过笔记点赞数）。",
     "如需楼中楼，使用 [评论N回复对象]评论M，其中 M 必须是前面已经出现过的评论编号。",
     "楼中楼示例：评论2回复评论1时，必须写 [评论2回复对象]评论1，不要写昵称、评论ID或其他文字。",
+    "封面要求：每条图文笔记（#首页笔记、#附近笔记）都要有 [封面类型] 和 [封面标题]。[封面类型] 只能填「图片」或「文字」，所有图文笔记里两种类型都要有、尽量各占一半；「图片」表示用实拍氛围图/场景图做封面，「文字」表示纯色或彩色背景上直接印大字标题；[封面标题] 写 6～14 字吸睛、有网感、有反差或情绪张力的大字标题（文字封面会直接印在封面上，图片封面作为图注），不要 emoji。",
     "",
     "活人感要求：",
     "- 笔记以碎片化、去精致化的日常分享为主，标题正文口语化、可用网络黑话/表情/不完整句，不煽情、不装逼、不写小作文；多种形式并存（吐槽、疑问、求助、种草、踩雷、晒图、碎碎念等）。",
@@ -114,16 +116,23 @@ const DEFAULT_XIAOHONGSHU_NPC_FEED_PROMPT = [
     "[作者]昵称",
     "[标题]标题",
     "[正文]正文",
+    "[封面类型]图片/文字",
+    "[封面标题]6～14字吸睛封面大字标题",
     "[配图]用一句话描述配图文字内容（不要 emoji，直接写文字）",
     "[点赞]数字",
     "[收藏]数字",
     "[评论数]数字",
     "[标签]标签1、标签2",
     "[评论1作者]昵称",
+    "[评论1点赞]数字",
     "[评论1内容]评论内容",
     "[评论2作者]昵称",
-    "[评论2回复对象]评论1",
-    "[评论2内容]回复评论1的楼中楼内容",
+    "[评论2点赞]数字",
+    "[评论2内容]评论内容",
+    "[评论3作者]昵称",
+    "[评论3回复对象]评论1",
+    "[评论3点赞]数字",
+    "[评论3内容]回复评论1的楼中楼内容",
     "",
     "#视频笔记1",
     "[作者]昵称",
@@ -136,24 +145,30 @@ const DEFAULT_XIAOHONGSHU_NPC_FEED_PROMPT = [
     "[评论数]数字",
     "[标签]标签1、标签2",
     "[评论1作者]昵称",
+    "[评论1点赞]数字",
     "[评论1内容]评论内容",
     "[评论2作者]昵称",
     "[评论2回复对象]评论1",
+    "[评论2点赞]数字",
     "[评论2内容]回复评论1的楼中楼内容",
     "",
     "#附近笔记1",
     "[作者]昵称",
     "[标题]标题",
     "[正文]同城/附近相关正文",
+    "[封面类型]图片/文字",
+    "[封面标题]6～14字吸睛封面大字标题",
     "[配图]用一句话描述配图文字内容（不要 emoji，直接写文字）",
     "[点赞]数字",
     "[收藏]数字",
     "[评论数]数字",
     "[标签]标签1、标签2",
     "[评论1作者]昵称",
+    "[评论1点赞]数字",
     "[评论1内容]评论内容",
     "[评论2作者]昵称",
     "[评论2回复对象]评论1",
+    "[评论2点赞]数字",
     "[评论2内容]回复评论1的楼中楼内容",
 ].join("\n");
 
@@ -166,6 +181,7 @@ const DEFAULT_XIAOHONGSHU_NPC_USER_POST_REACTION_PROMPT = [
     "The post author must never appear as a generated commenter, replier, liker, saver, follower, or private-message sender.",
     "Do not use the user's nickname, Xiaohongshu ID, profile name, configured persona name, or wording such as \"楼主\", \"本人\", or \"我自己\" to imply the user is interacting with their own note.",
     "绝对禁止以{{user}}身份评论、回复。",
+    "评论条数按下方【本次互动要求】生成（默认 3 到 15 条路人主评论），每条评论都要给出点赞数：点赞数根据这条笔记的点赞数合理分配（热度低时个位数，热度高时几十到几百），单条评论点赞数不要超过笔记总点赞数。",
     "评论可以包含楼中楼；如需楼中楼，使用 [评论N回复对象]评论M。",
     "楼中楼示例：评论2回复评论1时，必须写 [评论2回复对象]评论1，不要写昵称、评论ID或其他文字。",
     "",
@@ -189,9 +205,11 @@ const DEFAULT_XIAOHONGSHU_NPC_USER_POST_REACTION_PROMPT = [
     "[关注用户2]昵称",
     "",
     "[评论1作者]昵称",
+    "[评论1点赞]数字",
     "[评论1内容]评论内容",
     "[评论2作者]昵称",
     "[评论2回复对象]评论1",
+    "[评论2点赞]数字",
     "[评论2内容]楼中楼回复内容",
     "",
     "#私信1",
@@ -227,7 +245,8 @@ const DEFAULT_XIAOHONGSHU_NPC_COMMENT_REPLY_PROMPT = [
 
 const DEFAULT_XIAOHONGSHU_NPC_MORE_COMMENTS_PROMPT = [
     "你正在模拟小红书陌生网友继续参与一条笔记的评论区讨论。",
-    "根据笔记标题、正文、TAG、图片内容、互动数据和已有评论，生成 4 到 8 条新的自然评论。",
+    "根据笔记标题、正文、TAG、图片内容、互动数据和已有评论，默认生成 5 到 6 条新的自然评论（最多不超过 8 条）。",
+    "每条新评论都要有 [评论N点赞] 数字：根据这条笔记的点赞数给评论分配点赞数（热评高一些，普通评论低一些，要有高低差、不要全部一样；单条评论点赞不要超过笔记点赞数）。",
     "这些评论可以是普通评论，也可以是楼中楼回复；需要像真实小红书评论区，不要像机器人总结。",
     "绝对禁止以{{user}}身份评论、回复。",
     "如果回复本次新生成的前面评论，使用 [评论N回复对象]评论M，其中 M 必须是前面已经出现过的本次评论编号。",
@@ -243,12 +262,15 @@ const DEFAULT_XIAOHONGSHU_NPC_MORE_COMMENTS_PROMPT = [
     "输出格式：",
     "#更多评论",
     "[评论1作者]昵称",
+    "[评论1点赞]数字",
     "[评论1内容]评论内容",
     "[评论2作者]昵称",
     "[评论2回复对象]评论1",
+    "[评论2点赞]数字",
     "[评论2内容]回复评论1的楼中楼内容",
     "[评论3作者]昵称",
     "[评论3回复评论ID]从上下文复制的真实评论ID",
+    "[评论3点赞]数字",
     "[评论3内容]回复已有评论的楼中楼内容",
 ].join("\n");
 
@@ -268,6 +290,7 @@ const DEFAULT_XIAOHONGSHU_NPC_DM_REPLY_PROMPT = [
 ].join("\n");
 
 const DEFAULT_XIAOHONGSHU_SETTINGS = {
+    theme: "light",
     bilingualTranslationEnabled: true,
     collapseBilingualTranslation: true,
     bilingualTranslationPrompt: DEFAULT_XIAOHONGSHU_BILINGUAL_PROMPT,
@@ -279,6 +302,11 @@ const DEFAULT_XIAOHONGSHU_SETTINGS = {
     npcDmReplyPrompt: DEFAULT_XIAOHONGSHU_NPC_DM_REPLY_PROMPT,
     participantCharacterIds: [],
     sendToCharacterProbability: 60,
+    fame: { persona: "", likesMin: "", likesMax: "", commentMin: "3", commentMax: "15" },
+    preferencePrompt: "",
+    discoverFeedCount: 6,
+    videoFeedCount: 6,
+    dislikedNotes: [],
 };
 
 // ============================================================
@@ -429,12 +457,85 @@ function normalizeXiaohongshuProfile(raw) {
         handle: cleanText(record.handle, 40) || defaults.handle,
         ipLocation: cleanText(record.ipLocation ?? record.ip_location, 40) || defaults.ipLocation,
         signature: cleanMultiline(record.signature ?? record.bio, 160) || defaults.signature,
+        avatar: (typeof record.avatar === "string" && (record.avatar.startsWith("data:image/") || record.avatar.startsWith("https://") || record.avatar.startsWith("http://"))) ? record.avatar : "",
         gender: !gender || gender === LEGACY_DEFAULT_GENDER ? defaults.gender : gender,
         followingCount: numberOr(record.followingCount ?? record.following_count, defaults.followingCount),
         followerCount: numberOr(record.followerCount ?? record.follower_count, defaults.followerCount),
         likedAndSavedCount: numberOr(record.likedAndSavedCount ?? record.liked_and_saved_count, defaults.likedAndSavedCount),
         coverImageAssetId: cleanText(record.coverImageAssetId ?? record.cover_image_asset_id, 160) || defaults.coverImageAssetId,
     };
+}
+
+// 账号热度（类似抖音「知名度」）：博主身份 + 点赞区间 + 路人评论条数区间；收藏数按点赞数自动派生、始终少于点赞数。
+function normalizeXiaohongshuFame(raw) {
+    const record = raw && typeof raw === "object" ? raw : {};
+    const metricText = (value, max) => {
+        if (value === "" || value == null) return "";
+        const number = Math.round(Number(value));
+        if (!Number.isFinite(number) || number < 0) return "";
+        return String(Math.min(max, number));
+    };
+    // 兼容旧字段 likes / comments（旧版平均点赞 / 平均评论），迁移成区间的最小=最大
+    let likesMinRaw = record.likesMin;
+    let likesMaxRaw = record.likesMax;
+    if ((likesMinRaw == null || likesMinRaw === "") && (likesMaxRaw == null || likesMaxRaw === "") && record.likes != null && record.likes !== "") {
+        likesMinRaw = record.likes;
+        likesMaxRaw = record.likes;
+    }
+    let commentMinRaw = record.commentMin;
+    let commentMaxRaw = record.commentMax;
+    if ((commentMinRaw == null || commentMinRaw === "") && (commentMaxRaw == null || commentMaxRaw === "") && record.comments != null && record.comments !== "") {
+        commentMinRaw = record.comments;
+        commentMaxRaw = record.comments;
+    }
+    const commentMin = metricText(commentMinRaw, 30) || "3";
+    const commentMax = metricText(commentMaxRaw, 30) || "15";
+    return {
+        persona: cleanText(record.persona, 60),
+        likesMin: metricText(likesMinRaw, 999999),
+        likesMax: metricText(likesMaxRaw, 999999),
+        commentMin: commentMin === "0" ? "1" : commentMin,
+        commentMax: commentMax === "0" ? "1" : commentMax,
+    };
+}
+
+// 每次刷新生成条数：发现页 / 视频页各自设置，默认 6 条，允许 1~20 条
+function normalizeXiaohongshuFeedCount(value, fallback = 6) {
+    if (value === "" || value == null) return fallback;
+    const number = Math.round(Number(value));
+    if (!Number.isFinite(number)) return fallback;
+    return Math.max(1, Math.min(20, number));
+}
+
+// 长按「不感兴趣」的帖子列表（存到偏好设置里，以后生成避开同类内容）
+function normalizeXiaohongshuDislikedNotes(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const list = [];
+    for (const item of raw) {
+        const record = item && typeof item === "object" ? item : {};
+        const title = cleanText(record.title, 120);
+        const summary = cleanMultiline(record.summary, 400);
+        if (!title && !summary) continue;
+        const key = (title + "|" + summary.slice(0, 80)).toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const tags = Array.isArray(record.tags)
+            ? Array.from(new Set(record.tags.map(tag => cleanText(tag, 30)).filter(Boolean))).slice(0, 8)
+            : [];
+        list.push({
+            id: cleanText(record.id, 120) || makeId("xhs_dislike"),
+            noteId: cleanText(record.noteId, 160),
+            title: title || summary.slice(0, 60),
+            summary,
+            tags,
+            authorName: cleanText(record.authorName, 60),
+            type: record.type === "video" ? "video" : "post",
+            createdAt: cleanText(record.createdAt, 40) || new Date().toISOString(),
+        });
+        if (list.length >= 30) break;
+    }
+    return list;
 }
 
 function normalizeXiaohongshuSettings(raw) {
@@ -444,18 +545,29 @@ function normalizeXiaohongshuSettings(raw) {
         : [];
     const probability = numberOr(record.sendToCharacterProbability, DEFAULT_XIAOHONGSHU_SETTINGS.sendToCharacterProbability);
     const npcFeedPrompt = cleanMultiline(record.npcFeedPrompt, 8000);
+    const npcMoreCommentsPrompt = cleanMultiline(record.npcMoreCommentsPrompt, 8000);
     return {
+        theme: record.theme === "dark" ? "dark" : "light",
         bilingualTranslationEnabled: record.bilingualTranslationEnabled !== false,
         collapseBilingualTranslation: record.collapseBilingualTranslation !== false,
         bilingualTranslationPrompt: cleanMultiline(record.bilingualTranslationPrompt, 8000) || DEFAULT_XIAOHONGSHU_SETTINGS.bilingualTranslationPrompt,
         npcIdentityGuardPrompt: cleanMultiline(record.npcIdentityGuardPrompt, 8000) || DEFAULT_XIAOHONGSHU_SETTINGS.npcIdentityGuardPrompt,
-        npcFeedPrompt: npcFeedPrompt && npcFeedPrompt.includes("#附近笔记") ? npcFeedPrompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcFeedPrompt,
-        npcUserPostReactionPrompt: cleanMultiline(record.npcUserPostReactionPrompt, 8000) || DEFAULT_XIAOHONGSHU_SETTINGS.npcUserPostReactionPrompt,
+        // 旧版默认提示词（不含评论点赞 / 封面字段）自动升级到新版默认：默认 5~6 条评论且每条带点赞数；图文笔记区分图片封面 / 文字封面
+        npcFeedPrompt: npcFeedPrompt && npcFeedPrompt.includes("#附近笔记") && npcFeedPrompt.includes("[评论1点赞]") && npcFeedPrompt.includes("[封面类型]") ? npcFeedPrompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcFeedPrompt,
+        npcUserPostReactionPrompt: (function () {
+            var prompt = cleanMultiline(record.npcUserPostReactionPrompt, 8000);
+            return prompt && prompt.includes("[评论1点赞]") ? prompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcUserPostReactionPrompt;
+        })(),
         npcCommentReplyPrompt: cleanMultiline(record.npcCommentReplyPrompt, 8000) || DEFAULT_XIAOHONGSHU_SETTINGS.npcCommentReplyPrompt,
-        npcMoreCommentsPrompt: cleanMultiline(record.npcMoreCommentsPrompt, 8000) || DEFAULT_XIAOHONGSHU_SETTINGS.npcMoreCommentsPrompt,
+        npcMoreCommentsPrompt: npcMoreCommentsPrompt && npcMoreCommentsPrompt.includes("[评论1点赞]") ? npcMoreCommentsPrompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcMoreCommentsPrompt,
         npcDmReplyPrompt: cleanMultiline(record.npcDmReplyPrompt, 8000) || DEFAULT_XIAOHONGSHU_SETTINGS.npcDmReplyPrompt,
         participantCharacterIds: Array.from(new Set(participantCharacterIds)),
         sendToCharacterProbability: Math.max(0, Math.min(100, probability)),
+        fame: normalizeXiaohongshuFame(record.fame),
+        preferencePrompt: cleanMultiline(record.preferencePrompt, 2000),
+        discoverFeedCount: normalizeXiaohongshuFeedCount(record.discoverFeedCount, 6),
+        videoFeedCount: normalizeXiaohongshuFeedCount(record.videoFeedCount, 6),
+        dislikedNotes: normalizeXiaohongshuDislikedNotes(record.dislikedNotes),
     };
 }
 
@@ -535,6 +647,92 @@ function normalizeXiaohongshuComment(raw, fallbackNoteId = "") {
     };
 }
 
+function normalizeXiaohongshuNoteImageFilter(value) {
+    const allowed = ["none", "warm", "mono", "vintage", "fresh", "cool"];
+    const text = String(value || "").trim();
+    return allowed.includes(text) ? text : "none";
+}
+
+function normalizeXiaohongshuNoteCrop(value) {
+    const allowed = ["original", "1:1", "3:4", "4:3", "4:5"];
+    const text = String(value || "").trim();
+    return allowed.includes(text) ? text : "original";
+}
+
+function normalizeXiaohongshuMentions(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const list = [];
+    for (const item of raw) {
+        const record = item && typeof item === "object" ? item : {};
+        const id = cleanText(record.id, 120);
+        const name = cleanText(record.name, 40);
+        if (!name && !id) continue;
+        const key = id || name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push({ id, name: name || id });
+        if (list.length >= 8) break;
+    }
+    return list;
+}
+
+function normalizeXiaohongshuNoteImageFilter(value) {
+    const allowed = ["none", "warm", "mono", "vintage", "fresh", "cool"];
+    const text = String(value || "").trim();
+    return allowed.includes(text) ? text : "none";
+}
+
+function normalizeXiaohongshuNoteCrop(value) {
+    const allowed = ["original", "1:1", "3:4", "4:3", "4:5"];
+    const text = String(value || "").trim();
+    return allowed.includes(text) ? text : "original";
+}
+
+function normalizeXiaohongshuMentions(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const list = [];
+    for (const item of raw) {
+        const record = item && typeof item === "object" ? item : {};
+        const id = cleanText(record.id, 120);
+        const name = cleanText(record.name, 40);
+        if (!name && !id) continue;
+        const key = id || name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push({ id, name: name || id });
+        if (list.length >= 8) break;
+    }
+    return list;
+}
+
+// 文字封面配色：纯色/彩色底 + 大字标题封面使用
+const XHS_COVER_PALETTE_KEYS = ["tomato", "butter", "mint", "sky", "lilac", "peach", "ink", "cream"];
+function normalizeXiaohongshuCoverPalette(value, fallback = "") {
+    const key = cleanText(value, 20).toLowerCase();
+    return XHS_COVER_PALETTE_KEYS.includes(key) ? key : fallback;
+}
+
+function normalizeXiaohongshuNoteImages(raw) {
+    if (!Array.isArray(raw)) return undefined;
+    const images = raw.map((item) => {
+        if (!item || typeof item !== "object") return null;
+        const dataUrl = typeof item.dataUrl === "string" && /^data:image\//i.test(item.dataUrl) ? item.dataUrl : undefined;
+        const description = cleanMultiline(item.description, 500) || undefined;
+        if (!dataUrl && !description) return null;
+        return {
+            dataUrl,
+            description,
+            width: optionalPositiveNumber(item.width),
+            height: optionalPositiveNumber(item.height),
+            filter: normalizeXiaohongshuNoteImageFilter(item.filter),
+            crop: normalizeXiaohongshuNoteCrop(item.crop),
+        };
+    }).filter(Boolean).slice(0, 9);
+    return images.length ? images : undefined;
+}
+
 function normalizeXiaohongshuNote(raw) {
     if (!raw || typeof raw !== "object") return null;
     const record = raw;
@@ -547,10 +745,16 @@ function normalizeXiaohongshuNote(raw) {
         ? record.comments.map(comment => normalizeXiaohongshuComment(comment, id)).filter(comment => Boolean(comment))
         : [];
     const createdAt = typeof record.createdAt === "string" ? record.createdAt : new Date().toISOString();
+    const normalizedImages = normalizeXiaohongshuNoteImages(record.images);
+    const firstNormalizedImage = (normalizedImages || [])[0] || {};
+    const rawVideoDataUrl = record.videoDataUrl ?? record.video_data_url;
+    const videoDataUrl = typeof rawVideoDataUrl === "string" && /^data:video\//i.test(rawVideoDataUrl) ? rawVideoDataUrl : undefined;
     return {
         id,
         type: record.type === "video" ? "video" : "post",
-        feedScope: record.feedScope === "nearby" || record.feed_scope === "nearby" ? "nearby" : "discover",
+        feedScope: record.feedScope === "nearby" || record.feed_scope === "nearby"
+            ? "nearby"
+            : (record.feedScope === "follow" || record.feed_scope === "follow" ? "follow" : "discover"),
         source: record.source === "user" || record.source === "character" ? record.source : "npc",
         authorId: cleanText(record.authorId ?? record.author_id, 120) || makeXiaohongshuNpcId(authorName || "小红书用户"),
         authorName: authorName || "小红书用户",
@@ -559,6 +763,10 @@ function normalizeXiaohongshuNote(raw) {
         videoDescription: cleanMultiline(record.videoDescription ?? record.video_description, 500) || undefined,
         coverIcon: cleanText(record.coverIcon ?? record.cover_icon, 8) || "✦",
         tone: record.tone === "mist" || record.tone === "blush" || record.tone === "graphite" || record.tone === "card-a" || record.tone === "card-b" || record.tone === "card-c" || record.tone === "card-d" ? record.tone : "ivory",
+        coverType: record.coverType === "image" || record.coverType === "text" ? record.coverType : undefined,
+        coverTitle: cleanText(record.coverTitle ?? record.cover_title, 28) || undefined,
+        coverPalette: normalizeXiaohongshuCoverPalette(record.coverPalette ?? record.cover_palette) || undefined,
+        libraryImageId: cleanText(record.libraryImageId ?? record.library_image_id, 120) || undefined,
         tags: normalizeTags(record.tags),
         likeCount: numberOr(record.likeCount ?? record.like_count, 0),
         saveCount: numberOr(record.saveCount ?? record.save_count, 0),
@@ -568,13 +776,23 @@ function normalizeXiaohongshuNote(raw) {
         recentLikeNames: normalizeNameList(record.recentLikeNames ?? record.recent_like_names),
         recentSaveNames: normalizeNameList(record.recentSaveNames ?? record.recent_save_names),
         comments,
+        images: normalizedImages,
         imageAssetId: cleanText(record.imageAssetId ?? record.image_asset_id, 160) || undefined,
-        imageDataUrl: typeof record.imageDataUrl === "string" && record.imageDataUrl ? record.imageDataUrl : undefined,
-        imageDescription: cleanMultiline(record.imageDescription ?? record.image_description, 500) || undefined,
-        imageWidth: optionalPositiveNumber(record.imageWidth ?? record.image_width),
-        imageHeight: optionalPositiveNumber(record.imageHeight ?? record.image_height),
+        imageDataUrl: typeof record.imageDataUrl === "string" && record.imageDataUrl
+            ? record.imageDataUrl
+            : (firstNormalizedImage || {}).dataUrl,
+        imageDescription: cleanMultiline(record.imageDescription ?? record.image_description, 500)
+            || (firstNormalizedImage || {}).description
+            || undefined,
+        imageWidth: optionalPositiveNumber(record.imageWidth ?? record.image_width) || (firstNormalizedImage || {}).width,
+        imageHeight: optionalPositiveNumber(record.imageHeight ?? record.image_height) || (firstNormalizedImage || {}).height,
         imageCompressedAt: typeof record.imageCompressedAt === "string" ? record.imageCompressedAt : undefined,
         imageCleanedAt: typeof record.imageCleanedAt === "string" ? record.imageCleanedAt : undefined,
+        imageFilter: normalizeXiaohongshuNoteImageFilter(record.imageFilter ?? (firstNormalizedImage || {}).filter),
+        imageCrop: normalizeXiaohongshuNoteCrop(record.imageCrop ?? (firstNormalizedImage || {}).crop),
+        location: cleanText(record.location ?? record.poi ?? record.place, 60) || undefined,
+        mentions: normalizeXiaohongshuMentions(record.mentions ?? record.mentionedCharacters ?? record.mentioned_characters),
+        videoDataUrl,
         createdAt,
         updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : createdAt,
     };
@@ -610,12 +828,45 @@ function normalizeNotification(raw) {
     };
 }
 
+function normalizeXiaohongshuPublishDraft(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const record = raw;
+    const images = normalizeXiaohongshuNoteImages(record.images) || [];
+    const rawVideo = record.videoDataUrl;
+    const videoDataUrl = typeof rawVideo === "string" && /^data:video\//i.test(rawVideo) ? rawVideo : undefined;
+    const title = cleanText(record.title, 80);
+    const body = cleanMultiline(record.body, 3000);
+    const hasContent = title || body || images.length || videoDataUrl || cleanText(record.location, 60) || normalizeXiaohongshuMentions(record.mentions).length || cleanMultiline(record.videoDescription, 500);
+    if (!hasContent) return null;
+    return {
+        id: cleanText(record.id, 120) || makeId("xhs_draft"),
+        type: record.type === "video" ? "video" : "post",
+        title,
+        body,
+        tagInput: cleanText(record.tagInput ?? (Array.isArray(record.tags) ? record.tags.join(" ") : record.tags), 200),
+        images,
+        videoDataUrl,
+        videoName: cleanText(record.videoName, 120) || undefined,
+        videoDescription: cleanMultiline(record.videoDescription, 500) || "",
+        location: cleanText(record.location, 60) || undefined,
+        mentions: normalizeXiaohongshuMentions(record.mentions),
+        createdAt: typeof record.createdAt === "string" ? record.createdAt : new Date().toISOString(),
+    };
+}
+
+function normalizeXiaohongshuPublishDrafts(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map(normalizeXiaohongshuPublishDraft).filter(Boolean).slice(0, 20);
+}
+
 function createDefaultXiaohongshuState() {
     return {
         profile: getDefaultXiaohongshuProfile(),
         settings: { ...DEFAULT_XIAOHONGSHU_SETTINGS, participantCharacterIds: [] },
         notes: [],
         feedHiddenNoteIds: [],
+        publishDrafts: [],
+        recentViewedNoteIds: [],
         notifications: [],
         userInteractions: normalizeXiaohongshuUserInteractions(null),
         socialGraph: normalizeXiaohongshuSocialGraph(null),
@@ -655,6 +906,8 @@ function loadXiaohongshuState() {
             settings: normalizeXiaohongshuSettings(parsed.settings),
             notes,
             feedHiddenNoteIds: normalizeIdList(parsed.feedHiddenNoteIds ?? parsed.feed_hidden_note_ids),
+            publishDrafts: normalizeXiaohongshuPublishDrafts(parsed.publishDrafts ?? parsed.publish_drafts),
+            recentViewedNoteIds: normalizeIdList(parsed.recentViewedNoteIds ?? parsed.recent_viewed_note_ids).slice(0, 30),
             notifications,
             userInteractions,
             socialGraph: normalizeXiaohongshuSocialGraph(parsed.socialGraph ?? parsed.social_graph),
@@ -678,16 +931,32 @@ function resetXiaohongshuState() {
 
 function createUserXiaohongshuNote(input, profile) {
     const now = new Date().toISOString();
-    const hasImage = Boolean(input.image && (input.image.assetId || input.image.dataUrl));
+    const rawImages = Array.isArray(input.images) && input.images.length
+        ? input.images
+        : (input.image ? [input.image] : []);
+    const images = normalizeXiaohongshuNoteImages(rawImages) || [];
+    const first = images[0] || {};
+    const legacyImage = input.image && typeof input.image === "object" ? input.image : {};
+    const firstDataUrl = first.dataUrl || (typeof legacyImage.dataUrl === "string" && legacyImage.dataUrl ? legacyImage.dataUrl : undefined);
+    const firstDesc = first.description || cleanMultiline(legacyImage.description, 500) || undefined;
+    const hasImage = Boolean(firstDataUrl || firstDesc || legacyImage.assetId);
+    const isVideo = input.type === "video";
+    const rawVideo = input.videoDataUrl;
+    const videoDataUrl = typeof rawVideo === "string" && /^data:video\//i.test(rawVideo) ? rawVideo : undefined;
+    const location = cleanText(input.location, 60) || undefined;
+    const mentions = normalizeXiaohongshuMentions(input.mentions);
+    const imageFilter = normalizeXiaohongshuNoteImageFilter(first.filter);
+    const imageCrop = normalizeXiaohongshuNoteCrop(first.crop);
     return {
         id: makeId("xhs_user_note"),
-        type: "post",
+        type: isVideo ? "video" : "post",
         source: "user",
         authorId: "user",
         authorName: profile.nickname || "我",
-        title: cleanText(input.title, 80) || cleanMultiline(input.body, 120).slice(0, 24) || "新的笔记",
+        title: cleanText(input.title, 80) || cleanMultiline(input.body, 120).slice(0, 24) || (isVideo ? "新的视频" : "新的笔记"),
         body: cleanMultiline(input.body, 3000),
-        coverIcon: hasImage ? "▧" : "✎",
+        coverIcon: isVideo ? "▶" : (firstDataUrl ? "▧" : "✎"),
+        videoDescription: isVideo ? (cleanMultiline(input.videoDescription, 500) || undefined) : undefined,
         tone: "ivory",
         tags: normalizeTags(input.tags),
         likeCount: 0,
@@ -698,11 +967,17 @@ function createUserXiaohongshuNote(input, profile) {
         recentLikeNames: [],
         recentSaveNames: [],
         comments: [],
-        imageAssetId: input.image ? input.image.assetId : undefined,
-        imageDataUrl: input.image && typeof input.image.dataUrl === "string" && input.image.dataUrl ? input.image.dataUrl : undefined,
-        imageDescription: cleanMultiline(input.image ? input.image.description : "", 500) || undefined,
-        imageWidth: optionalPositiveNumber(input.image ? input.image.width : undefined),
-        imageHeight: optionalPositiveNumber(input.image ? input.image.height : undefined),
+        images: images.length ? images : undefined,
+        imageAssetId: legacyImage.assetId,
+        imageDataUrl: firstDataUrl,
+        imageDescription: firstDesc,
+        imageWidth: optionalPositiveNumber(first.width || legacyImage.width),
+        imageHeight: optionalPositiveNumber(first.height || legacyImage.height),
+        imageFilter,
+        imageCrop,
+        location,
+        mentions,
+        videoDataUrl,
         createdAt: now,
         updatedAt: now,
     };
@@ -718,7 +993,7 @@ function makeXiaohongshuComment(input) {
         text: cleanMultiline(input.text, 600),
         replyTo: cleanText(input.replyTo, 80) || undefined,
         replyToCommentId: cleanText(input.replyToCommentId, 180) || undefined,
-        likeCount: 0,
+        likeCount: Math.max(0, numberOr(input.likeCount, 0)),
         dislikeCount: 0,
         liked: false,
         disliked: false,
@@ -747,7 +1022,11 @@ function addNames(existing, names) {
 
 function resolveCharacterXiaohongshuDisplayName(character) {
     if (!character) return "";
-    return String(character.xiaohongshuName || character.remarkName || character.realName || character.name || "").trim();
+    // 小红书昵称与微信 APP「角色档案」里的网名保持一致
+    const profileNickname = character.profile && typeof character.profile === "object"
+        ? String(character.profile.nickname || "").replace(/^[\s@＠]+|[\s]+$/g, "")
+        : "";
+    return String(profileNickname || character.xiaohongshuName || character.remarkName || character.realName || character.name || "").trim();
 }
 
 // ============================================================
@@ -828,8 +1107,9 @@ function xhsEventNoteTitle(note) {
 }
 
 function xhsEventImageText(note) {
-    if (note.imageDescription && note.imageDescription.trim()) return cleanEventText(note.imageDescription, 160);
-    if (note.imageDataUrl || note.imageAssetId) return "真实图片";
+    const desc = getXiaohongshuNoteImageDescription(note);
+    if (desc) return cleanEventText(desc, 160);
+    if (xhsHasNoteImage(note)) return "真实图片";
     if (note.videoDescription && note.videoDescription.trim()) return cleanEventText(note.videoDescription, 160);
     return "无";
 }
@@ -1198,6 +1478,7 @@ function parseBlockComments(fields, noteId, source = "npc") {
             text,
             replyTo: replyNumber ? undefined : (replyTarget || undefined),
             replyToCommentId: replyNumber ? `${noteId}_comment_${replyNumber}` : undefined,
+            likeCount: parseMetricField(fields, [`评论${number}点赞`, `评论${number}点赞数`, `评论${number}赞`], 0),
             unread: source === "npc",
         }));
     }
@@ -1310,6 +1591,11 @@ function parseNoteBlock(block, type, index, source = "npc", authorId = "npc", fe
     if (!title && !body) return null;
     const comments = parseBlockComments(block.fields, noteId, source);
     const authorName = cleanText(block.fields["作者"] ?? block.fields["落款"], 60) || "小红书用户";
+    const rawCoverType = cleanText(block.fields["封面类型"] ?? block.fields["封面"] ?? block.fields["封面形式"], 20);
+    const coverType = /图片|照片|实拍|配图|image/i.test(rawCoverType)
+        ? "image"
+        : (/文字|纯色|标题|大字|text/i.test(rawCoverType) ? "text" : undefined);
+    const coverTitle = cleanText(block.fields["封面标题"] ?? block.fields["封面大字"], 28) || undefined;
     return {
         id: noteId,
         type,
@@ -1322,6 +1608,12 @@ function parseNoteBlock(block, type, index, source = "npc", authorId = "npc", fe
         videoDescription: cleanMultiline(block.fields["视频描述"] ?? block.fields["画面描述"], 500) || undefined,
         coverIcon: cleanText(block.fields["图标"], 8) || (type === "video" ? "▶" : "✦"),
         tone: ["ivory", "mist", "blush", "graphite", "card-a", "card-b", "card-c", "card-d"][index % 8],
+        coverType: type === "post" ? coverType : undefined,
+        coverTitle: type === "post" ? coverTitle : undefined,
+        coverPalette: type === "post"
+            ? normalizeXiaohongshuCoverPalette(block.fields["封面配色"] ?? block.fields["封面色"], XHS_COVER_PALETTE_KEYS[index % XHS_COVER_PALETTE_KEYS.length])
+            : undefined,
+        libraryImageId: undefined,
         tags: parseTags(block.fields["标签"] ?? block.fields["TAG"]),
         likeCount: parseMetricField(block.fields, ["点赞", "点赞数", "赞"]),
         saveCount: parseMetricField(block.fields, ["收藏", "收藏数"]),
@@ -1337,21 +1629,29 @@ function parseNoteBlock(block, type, index, source = "npc", authorId = "npc", fe
     };
 }
 
-function parseXiaohongshuNpcFeed(raw) {
+function parseXiaohongshuNpcFeed(raw, options = {}) {
+    const clampLimit = (value, fallback) => {
+        if (value == null) return fallback;
+        const number = Math.round(Number(value));
+        return Number.isFinite(number) ? Math.max(0, Math.min(20, number)) : fallback;
+    };
+    const homeLimit = clampLimit(options.homeLimit, 6);
+    const videoLimit = clampLimit(options.videoLimit, 6);
+    const nearbyLimit = clampLimit(options.nearbyLimit, 4);
     const blocks = parseBlocks(raw);
     const nearbyNotes = blocks
         .filter(block => /附近笔记|同城笔记|附近/.test(block.title) && !/视频/.test(block.title))
-        .slice(0, 4)
+        .slice(0, nearbyLimit)
         .map((block, index) => parseNoteBlock(block, "post", index + 12, "npc", "npc", "nearby"))
         .filter(note => Boolean(note));
     const homeNotes = blocks
         .filter(block => /首页笔记|图文笔记|笔记/.test(block.title) && !/视频|附近|同城/.test(block.title))
-        .slice(0, 6)
+        .slice(0, homeLimit)
         .map((block, index) => parseNoteBlock(block, "post", index, "npc"))
         .filter(note => Boolean(note));
     const videoNotes = blocks
         .filter(block => /视频/.test(block.title))
-        .slice(0, 6)
+        .slice(0, videoLimit)
         .map((block, index) => parseNoteBlock(block, "video", index + homeNotes.length, "npc"))
         .filter(note => Boolean(note));
     return { homeNotes, videoNotes, nearbyNotes };
@@ -1366,6 +1666,7 @@ function parseXiaohongshuNpcReaction(raw, noteId) {
         text: comment.text,
         replyTo: comment.replyTo,
         replyToCommentId: comment.replyToCommentId,
+        likeCount: comment.likeCount || 0,
     }));
     const directMessages = blocks
         .filter(block => /私信|消息/.test(block.title))
@@ -1471,6 +1772,7 @@ function parseXiaohongshuNpcMoreComments(raw) {
         comments.push({
             authorName,
             text,
+            likeCount: parseMetricField(fields, [`评论${number}点赞`, `评论${number}点赞数`, `评论${number}赞`], 0),
             replyTo: !replyNumber && replyTarget ? replyTarget : undefined,
             replyToCommentId: !isEmptyReplyId
                 ? replyId
@@ -1512,11 +1814,26 @@ function parseXiaohongshuCharacterActivity(raw, allowedNoteIds) {
     const postBlock = blocks.find(block => /发帖|笔记|视频/.test(block.title) && !/评论/.test(block.title));
     const rawPostType = cleanText(postBlock ? (postBlock.fields["类型"] ?? postBlock.fields["格式"] ?? postBlock.title) : "", 40).toLowerCase();
     const postType = /视频|video/.test(rawPostType) ? "video" : "post";
+    const rawPostCoverType = cleanText(postBlock ? (postBlock.fields["封面类型"] ?? postBlock.fields["封面"] ?? postBlock.fields["封面形式"]) : "", 20);
+    const postCoverType = postType !== "post"
+        ? undefined
+        : (/图片|照片|实拍|配图|image/i.test(rawPostCoverType)
+            ? "image"
+            : (/文字|纯色|标题|大字|text/i.test(rawPostCoverType) ? "text" : undefined));
+    const postCoverTitle = postType === "post"
+        ? (cleanText(postBlock ? (postBlock.fields["封面标题"] ?? postBlock.fields["封面大字"]) : "", 28) || undefined)
+        : undefined;
+    const postCoverPalette = postType === "post"
+        ? (normalizeXiaohongshuCoverPalette(postBlock ? (postBlock.fields["封面配色"] ?? postBlock.fields["封面色"]) : "") || undefined)
+        : undefined;
     const post = postBlock
         ? {
             type: postType,
             title: cleanText(postBlock.fields["标题"], 80),
             body: cleanMultiline(postBlock.fields["正文"] ?? postBlock.fields["内容"], 3000),
+            coverType: postCoverType,
+            coverTitle: postCoverTitle,
+            coverPalette: postCoverPalette,
             coverIcon: cleanText(postBlock.fields["图标"], 8) || (postType === "video" ? "▶" : "✦"),
             tags: parseTags(postBlock.fields["标签"] ?? postBlock.fields["TAG"]),
             likeCount: parseMetricField(postBlock.fields, ["点赞", "点赞数", "赞"]),
@@ -1532,13 +1849,172 @@ function parseXiaohongshuCharacterActivity(raw, allowedNoteIds) {
                 .map((comment) => ({
                     authorName: comment.authorName,
                     text: comment.text,
+                    likeCount: comment.likeCount || 0,
                     replyTo: comment.replyTo,
                     replyToCommentId: comment.replyToCommentId,
                 }))
-                .slice(0, 8),
+                .slice(0, 12),
         }
         : undefined;
     return { comments, post: post && (post.title || post.body) ? post : undefined };
+}
+
+// 关注页：角色自己发的帖子（单个 #发帖 块，评论同样带点赞数）
+function parseXiaohongshuCharacterFollowPost(raw) {
+    const parsed = parseXiaohongshuCharacterActivity(raw, []);
+    return parsed.post || null;
+}
+
+// ── 角色帖子热度：点赞数按「角色人设 + 内容是否热点」决定 ─────────────
+// 大明星/顶流 → 几万到几十万赞；普通人的普通日常 → 几个到几十个赞；
+// 但普通人发的内容如果特别有爆点/热点，也可能突然爆火拿到几千甚至几万赞。
+const XHS_CHARACTER_HEAT_TIERS = {
+    superstar: { label: "顶流 / 大明星", min: 80000, max: 380000 },
+    celebrity: { label: "明星 / 公众人物", min: 8000, max: 90000 },
+    influencer: { label: "网红 / 博主", min: 600, max: 12000 },
+    ordinary: { label: "普通人", min: 2, max: 80 },
+};
+const XHS_HEAT_STRONG_WORDS = /热搜|全网|爆火|刷爆|刷屏|炸了|震惊|离谱|大瓜|惊天|反转|曝光|揭秘|封神|神级|挑战|上热门|爆款|涨粉|破防|泪目|社死|逆袭|免费|白嫖|攻略|避雷|踩雷|真相|大结局|必看/;
+const XHS_HEAT_MEDIUM_WORDS = /翻车|笑死|救命|谁懂|家人们|绝了|太绝|封神|第一次|最后|反差|治愈|崩溃|对比|实测|测评|合集|清单|同款|打卡|教程|干货|裸辞|副业|减肥|考研|上岸|独居|留学|vlog|摆摊|探店|翻包|穿搭|改造|挑战/gi;
+
+function xhsHashString(text) {
+    const source = String(text || "");
+    let hash = 2166136261;
+    for (let index = 0; index < source.length; index += 1) {
+        hash ^= source.charCodeAt(index);
+        hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+}
+
+function xhsSeededRandom(seedText) {
+    let state = xhsHashString(seedText) || 1;
+    return () => {
+        state ^= state << 13; state >>>= 0;
+        state ^= state >>> 17;
+        state ^= state << 5; state >>>= 0;
+        return state / 4294967296;
+    };
+}
+
+function getXiaohongshuCharacterPersonaText(character) {
+    if (!character) return "";
+    const profile = character.profile && typeof character.profile === "object" ? character.profile : {};
+    return [
+        character.realName, character.name, character.persona, character.remarkName,
+        profile.nickname, profile.personality, profile.background, profile.quote, profile.likes, profile.gender,
+    ].map(value => String(value || "")).join(" ").toLowerCase();
+}
+
+function getXiaohongshuCharacterHeatTier(character) {
+    const text = getXiaohongshuCharacterPersonaText(character);
+    if (/顶流|一线明星|超一线|超级明星|国际巨星|巨星|天王|天后|影帝|影后|顶级流量|当红炸子鸡|国民偶像|顶流爱豆/.test(text)) return "superstar";
+    if (/大明星|明星|偶像|爱豆|演员|歌手|艺人|男团|女团|乐队|模特|运动员|冠军|知名|百万粉丝|千万粉丝|百万粉|千万粉|公众人物|大v|大咖|红毯|出道|专辑|演唱会|影视|电视剧|电影主演|综艺常驻/.test(text)) return "celebrity";
+    if (/网红|博主|博主|up主|主播|达人|kol|自媒体|小有名气|粉丝(?:很多|不少|上万|过万|几十万)|探店博主|生活博主|vlogger|开箱/.test(text)) return "influencer";
+    return "ordinary";
+}
+
+function getXiaohongshuContentVirality(post) {
+    const text = [post && post.title, post && post.body, Array.isArray(post && post.tags) ? post.tags.join(" ") : ""].filter(Boolean).join(" ");
+    const strongHit = XHS_HEAT_STRONG_WORDS.test(text);
+    const mediumMatches = text.match(XHS_HEAT_MEDIUM_WORDS) || [];
+    const mediumHits = new Set(mediumMatches.map(word => String(word).toLowerCase())).size;
+    return { strongHit, mediumHits, score: (strongHit ? 2 : 0) + mediumHits };
+}
+
+function estimateXiaohongshuCharacterPostHeat(character, post, extraSeed = "") {
+    const tier = getXiaohongshuCharacterHeatTier(character);
+    const tierDef = XHS_CHARACTER_HEAT_TIERS[tier] || XHS_CHARACTER_HEAT_TIERS.ordinary;
+    const virality = getXiaohongshuContentVirality(post);
+    const seedBase = `${character ? character.id : ""}|${post ? post.title : ""}|${post ? post.body : ""}|${extraSeed}`;
+    const random = xhsSeededRandom(seedBase);
+    let rangeMin = tierDef.min;
+    let rangeMax = tierDef.max;
+    let viral = false;
+    let reason = tierDef.label;
+    if (tier === "superstar") {
+        if (virality.score >= 2) { rangeMin = Math.round(tierDef.min * 1.6); rangeMax = tierDef.max; }
+        reason += virality.score >= 2 ? " · 内容有爆点" : " · 日常内容也有高基础热度";
+    } else if (tier === "celebrity") {
+        if (virality.strongHit || virality.mediumHits >= 2) { rangeMin = Math.round(tierDef.min * 4); rangeMax = Math.round(tierDef.max * 1.6); reason += " · 内容出圈"; }
+    } else if (tier === "influencer") {
+        if (virality.strongHit || virality.mediumHits >= 2) { rangeMin = Math.round(tierDef.min * 6); rangeMax = Math.round(tierDef.max * 4); reason += " · 内容有热点"; }
+    } else {
+        // 普通人：普通日常只有几个到几十个赞；内容有爆点则进入「爆款抽奖」
+        const viralChance = virality.strongHit ? 0.42 : (virality.mediumHits >= 2 ? 0.3 : (virality.mediumHits === 1 ? 0.12 : 0));
+        const roll = random();
+        if (viralChance > 0 && roll < viralChance) {
+            viral = true;
+            rangeMin = virality.strongHit ? 3000 : 1200;
+            rangeMax = virality.strongHit ? 60000 : 18000;
+            reason += " · 内容突然爆火";
+        } else if (virality.mediumHits >= 2) {
+            rangeMin = 120; rangeMax = 900; reason += " · 内容有点热度";
+        } else if (virality.mediumHits === 1) {
+            rangeMin = 30; rangeMax = 220; reason += " · 内容小有热度";
+        }
+    }
+    // 区间内取一个值：偏向区间偏低位置，少数落在高位，更接近真实分布
+    const skewRoll = random();
+    const factor = Math.pow(skewRoll, tier === "ordinary" ? 1.8 : 1.35);
+    const likes = Math.max(0, Math.round(rangeMin + factor * (rangeMax - rangeMin)));
+    const saveRatio = 0.04 + random() * 0.12;
+    return {
+        tier,
+        tierLabel: tierDef.label,
+        viral,
+        reason,
+        viralityScore: virality.score,
+        rangeMin,
+        rangeMax,
+        likes,
+        saveCount: Math.max(0, Math.round(likes * saveRatio)),
+    };
+}
+
+function applyXiaohongshuCharacterPostHeat(post, character, extraSeed = "") {
+    if (!post) return post;
+    const heat = estimateXiaohongshuCharacterPostHeat(character, post, extraSeed);
+    const oldLikes = Math.max(0, Number(post.likeCount) || 0);
+    const newLikes = heat.likes;
+    const random = xhsSeededRandom(`${character ? character.id : ""}|${post.title || ""}|comments`);
+    // 评论点赞：所有评论的点赞加起来约占笔记点赞的 2%～8%（高赞帖热评能有几千赞，低赞帖基本是 0～几个）
+    let likePool = Math.round(newLikes * (0.02 + random() * 0.06));
+    likePool = Math.max(0, Math.min(likePool, Math.round(newLikes * 0.25)));
+    const rawComments = Array.isArray(post.comments) ? post.comments : [];
+    const weights = rawComments.map((comment, index) => {
+        const base = Math.max(0, Number(comment.likeCount) || 0);
+        const fresh = Math.round(newLikes * (0.02 + random() * 0.12) / (index + 1));
+        const weight = oldLikes > 0 ? base + 0.5 : fresh + 1;
+        return oldLikes > 0 ? weight / (1 + index * 0.12) : weight / (index + 1);
+    });
+    const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+    let remaining = likePool;
+    const comments = rawComments.map((comment, index) => {
+        let like = 0;
+        if (likePool > 0 && totalWeight > 0) {
+            like = index === rawComments.length - 1 ? remaining : Math.min(remaining, Math.round(likePool * (weights[index] / totalWeight)));
+            like = Math.max(0, like);
+            remaining = Math.max(0, remaining - like);
+        }
+        return { ...comment, likeCount: Math.min(like, likePool) };
+    });
+    const oldSaves = Math.max(0, Number(post.saveCount) || 0);
+    const scale = oldLikes > 0 ? newLikes / oldLikes : 0;
+    let saveCount = oldLikes > 0 ? Math.round(oldSaves * scale) : heat.saveCount;
+    saveCount = Math.max(0, Math.min(saveCount, Math.round(newLikes * 0.45)));
+    const parsedCommentCount = Math.max(0, Number(post.commentCount) || 0);
+    const commentCount = Math.max(comments.length, Math.min(parsedCommentCount || comments.length, Math.max(comments.length, Math.round(newLikes * 0.4) + 6)));
+    return {
+        ...post,
+        likeCount: newLikes,
+        saveCount,
+        commentCount,
+        comments,
+        heatTier: heat.tier,
+        heatReason: heat.reason,
+        heatViral: heat.viral,
+    };
 }
 
 function parseXiaohongshuCharacterReaction(raw) {
@@ -1583,6 +2059,79 @@ function formatNpcFeedUserContext(userIpLocation) {
     return [
         "用户资料上下文：",
         `[用户IP属地]${ipLocation}`,
+    ].join("\n");
+}
+
+// 「设置 → 偏好设置」：用户填写的偏好提示词 + 长按「不感兴趣」的帖子。
+// 首页「发现」推荐帖子和「视频」页视频都按它来生成（附近页不受影响）：
+// 约 70% 内容按偏好生成，约 30% 生成其他各种类型的内容保持丰富多样；不感兴趣的帖子禁止再生成同类。
+function getXiaohongshuPreferencePrompt(settings) {
+    return cleanMultiline(settings && settings.preferencePrompt, 2000);
+}
+
+function formatXiaohongshuDislikedNoteLine(item, index) {
+    const parts = [`${index + 1}. 《${cleanText(item && item.title, 120)}》`];
+    const authorName = cleanText(item && item.authorName, 60);
+    const summary = cleanMultiline(item && item.summary, 400);
+    const tags = Array.isArray(item && item.tags) ? item.tags.map(tag => cleanText(tag, 30)).filter(Boolean).slice(0, 8) : [];
+    if (authorName) parts.push(`作者：${authorName}`);
+    if (tags.length > 0) parts.push(`标签：${tags.join("、")}`);
+    if (summary) parts.push(`内容：${summary.slice(0, 160)}`);
+    return parts.join(" ");
+}
+
+function formatXiaohongshuPreferencePromptBlock(settings, scope) {
+    if (scope === "nearby") return "";
+    const preference = getXiaohongshuPreferencePrompt(settings);
+    const disliked = normalizeXiaohongshuDislikedNotes(settings && settings.dislikedNotes);
+    const blocks = [];
+    if (preference) {
+        blocks.push([
+            "<user_preference>",
+            "【用户偏好设置（重要）】用户在小红书「设置 → 偏好设置」里填写了以下内容偏好。推荐页（发现）生成的帖子和视频页生成的视频都要按这个偏好来生成：",
+            preference,
+            "【内容比例要求】大部分内容（约 70%）必须围绕上面的用户偏好来生成（题材、风格、氛围、关键词、场景、出镜对象等尽量贴合）；剩下的小部分（约 30%）随机生成其他各种类型的内容（生活分享、吐槽、求助、种草、城市日常、美食、旅行、学习、工作、搞笑等，类型和风格尽量多样分散，不要全是偏好内容，也不要反复重复同一类）；偏好与默认题材冲突时，优先满足用户偏好。",
+            "</user_preference>",
+        ].join("\n"));
+    }
+    if (disliked.length > 0) {
+        blocks.push([
+            "<disliked_notes>",
+            "【不感兴趣（禁止生成）】用户长按以下帖子/视频并选择了「不感兴趣」。以后生成推荐帖子和视频时，绝对不要生成与这些内容相似的帖子：相同的题材、主题、关键词、相似的标题/正文风格、同类作者口吻都不要出现，请避开这些内容方向：",
+            ...disliked.map(formatXiaohongshuDislikedNoteLine),
+            "</disliked_notes>",
+        ].join("\n"));
+    }
+    return blocks.join("\n\n");
+}
+
+// 每次刷新生成条数：把设置里的「发现页 / 视频页条数」写进 NPC 信息流提示词，并在解析时按条数截取
+function buildXiaohongshuNpcFeedScopeRewrite(basePrompt, settings, scope) {
+    const homeCount = normalizeXiaohongshuFeedCount(settings && settings.discoverFeedCount, 6);
+    const videoCount = normalizeXiaohongshuFeedCount(settings && settings.videoFeedCount, 6);
+    const parts = [];
+    if (!scope || scope === "discover") parts.push(`${homeCount} 条 #首页笔记`);
+    if (!scope || scope === "video") parts.push(`${videoCount} 条 #视频笔记`);
+    if (!scope || scope === "nearby") parts.push("4 条 #附近笔记");
+    if (parts.length === 0) return basePrompt;
+    const line = `请输出 ${parts.join("、")}，每条都要像真实小红书陌生网友内容。`;
+    if (/请输出\s*\d+\s*条\s*#首页笔记[^\n]*/.test(basePrompt)) return basePrompt.replace(/请输出\s*\d+\s*条\s*#首页笔记[^\n]*/, line);
+    return basePrompt;
+}
+
+function buildXiaohongshuNpcFeedCountBlock(settings, scope) {
+    const homeCount = normalizeXiaohongshuFeedCount(settings && settings.discoverFeedCount, 6);
+    const videoCount = normalizeXiaohongshuFeedCount(settings && settings.videoFeedCount, 6);
+    const lines = [];
+    if (!scope || scope === "discover") lines.push(`- #首页笔记 ${homeCount} 条（编号 #首页笔记1 到 #首页笔记${homeCount}）`);
+    if (!scope || scope === "video") lines.push(`- #视频笔记 ${videoCount} 条（编号 #视频笔记1 到 #视频笔记${videoCount}）`);
+    if (!scope || scope === "nearby") lines.push("- #附近笔记 4 条（编号 #附近笔记1 到 #附近笔记4）");
+    if (lines.length === 0) return "";
+    return [
+        "<feed_count>",
+        "【本次生成数量（必须严格遵守，覆盖提示词中写死的旧数量）】本次只输出以下列出的类型和条数，条数不要多也不要少；未列出的类型不要输出（即使下方格式示例里有其他类型，也只按列出的类型输出）：",
+        ...lines,
+        "</feed_count>",
     ].join("\n");
 }
 
@@ -1649,13 +2198,81 @@ function resolveGlobalApiConfig() {
 // ── 视觉输入支持 ──────────────────────────────────────────────
 
 function xhsHasNoteImage(note) {
-    return Boolean(note && (note.imageDataUrl || note.imageAssetId));
+    return Boolean(note && (note.imageDataUrl || note.imageAssetId || (Array.isArray(note.images) && note.images.some(img => img && img.dataUrl))));
+}
+
+// 笔记的全部图片（兼容旧版单图字段）：返回 [{ dataUrl, description, width, height }]
+function getXiaohongshuNoteImages(note) {
+    if (!note) return [];
+    if (Array.isArray(note.images) && note.images.length) {
+        const list = note.images.filter(img => img && (img.dataUrl || img.description));
+        if (list.length) return list;
+    }
+    if (note.imageDataUrl || note.imageDescription) {
+        return [{
+            dataUrl: note.imageDataUrl,
+            description: note.imageDescription,
+            width: note.imageWidth,
+            height: note.imageHeight,
+        }];
+    }
+    return [];
+}
+
+// 图片描述（用户填的、不显示在图片上的描述；多图时带上"图N："）
+function getXiaohongshuNoteImageDescription(note) {
+    const images = getXiaohongshuNoteImages(note);
+    const descriptions = images
+        .map((img, index) => {
+            const desc = cleanMultiline(img.description, 500);
+            if (!desc) return "";
+            return images.length > 1 ? `图${index + 1}：${desc}` : desc;
+        })
+        .filter(Boolean);
+    return descriptions.join("；");
+}
+
+function formatXiaohongshuNoteImageContext(note) {
+    const images = getXiaohongshuNoteImages(note);
+    if (!images.length) return "";
+    const lines = [];
+    const realImageCount = images.filter(img => img.dataUrl).length;
+    if (images.length > 1) lines.push(`[图片数量]${images.length} 张`);
+    const description = getXiaohongshuNoteImageDescription(note);
+    if (description) lines.push(`[图片内容]${description}`);
+    else if (realImageCount > 0) lines.push("[图片内容]有真实图片（用户未填写图片描述）");
+    else if (images.length > 0) lines.push("[图片内容]无");
+    return lines.join("\n");
+}
+
+// 全部笔记图片 dataURL（视觉模型多图输入，最多取前 4 张）
+async function resolveNoteImageDataUrls(note) {
+    if (!note) return [];
+    const images = getXiaohongshuNoteImages(note);
+    const urls = [];
+    for (const img of images) {
+        if (img.dataUrl) urls.push(img.dataUrl);
+        else if (img.dataUrl === undefined && img.description !== undefined && !note.images) {
+            const resolved = await resolveNoteImageDataUrl(note);
+            if (resolved) urls.push(resolved);
+        }
+        if (urls.length >= 4) break;
+    }
+    if (!urls.length) {
+        const fallback = await resolveNoteImageDataUrl(note);
+        if (fallback) urls.push(fallback);
+    }
+    return urls.slice(0, 4);
 }
 
 // mie 的笔记图片直接是 dataURL（note.imageDataUrl），无需 IndexedDB 查询。
 async function resolveNoteImageDataUrl(note) {
     if (!note) return null;
     if (typeof note.imageDataUrl === "string" && note.imageDataUrl) return note.imageDataUrl;
+    if (Array.isArray(note.images)) {
+        const first = note.images.find(img => img && typeof img.dataUrl === "string" && img.dataUrl);
+        if (first) return first.dataUrl;
+    }
     return null;
 }
 
@@ -1821,6 +2438,19 @@ async function xhsSendWithOptionalVisionFallback(apiConfig, systemPrompt, userPr
 
 // ── 上下文格式化 ─────────────────────────────────────────────
 
+function formatXiaohongshuNoteExtraContextLines(note) {
+    const lines = [];
+    if (!note) return lines;
+    if (note.location) lines.push(`[定位]${note.location}`);
+    const mentions = Array.isArray(note.mentions) ? note.mentions.filter(item => item && (item.name || item.id)) : [];
+    if (mentions.length) lines.push(`[提及角色]${mentions.map(item => item.name || item.id).join("、")}`);
+    if (note.type === "video") {
+        if (note.videoDataUrl) lines.push("[视频]已上传真实视频文件");
+        else if (note.videoDescription) lines.push(`[视频内容]${note.videoDescription}`);
+    }
+    return lines;
+}
+
 function formatXiaohongshuFeedContext(notes) {
     if (notes.length === 0) return "暂无小红书笔记。";
     return notes
@@ -1841,7 +2471,8 @@ function formatXiaohongshuFeedContext(notes) {
                 `[作者]${note.authorName}`,
                 `[标题]${note.title}`,
                 `[正文]${note.body}`,
-                note.imageDescription ? `[图片内容]${note.imageDescription}` : xhsHasNoteImage(note) ? "[图片内容]有真实图片" : "",
+                ...formatXiaohongshuNoteExtraContextLines(note),
+                formatXiaohongshuNoteImageContext(note) || (xhsHasNoteImage(note) ? "[图片内容]有真实图片" : ""),
                 `[TAG]${note.tags.join("、") || "无"}`,
                 `[点赞]${note.likeCount}`,
                 `[收藏]${note.saveCount}`,
@@ -1876,7 +2507,8 @@ function formatXiaohongshuCommentContext(note, userComment, targetComment) {
         `[作者]${note.authorName}`,
         `[标题]${note.title}`,
         `[正文]${note.body}`,
-        note.imageDescription ? `[图片内容]${note.imageDescription}` : xhsHasNoteImage(note) ? "[图片内容]有真实图片" : "",
+        ...formatXiaohongshuNoteExtraContextLines(note),
+        formatXiaohongshuNoteImageContext(note) || (xhsHasNoteImage(note) ? "[图片内容]有真实图片" : ""),
         `[TAG]${note.tags.join("、") || "无"}`,
         `[点赞]${note.likeCount}`,
         `[收藏]${note.saveCount}`,
@@ -1914,7 +2546,7 @@ function formatXiaohongshuNoteCommentContext(note) {
         `[标题]${note.title}`,
         `[正文]${note.body}`,
         note.videoDescription ? `[视频内容]${note.videoDescription}` : "",
-        note.imageDescription ? `[图片内容]${note.imageDescription}` : xhsHasNoteImage(note) ? "[图片内容]有真实图片" : "",
+        formatXiaohongshuNoteImageContext(note) || (xhsHasNoteImage(note) ? "[图片内容]有真实图片" : ""),
         `[TAG]${note.tags.join("、") || "无"}`,
         `[点赞]${note.likeCount}`,
         `[收藏]${note.saveCount}`,
@@ -1981,46 +2613,166 @@ async function resolveCharacterAssemblerInput(characterId, appTags, context, set
 
 // ── NPC 生成函数 ─────────────────────────────────────────────
 
-async function generateXiaohongshuNpcFeed(settings, followedAccounts = [], userIpLocation = "", userXiaohongshuName = "") {
+async function generateXiaohongshuNpcFeed(settings, followedAccounts = [], userIpLocation = "", userXiaohongshuName = "", options = {}) {
     const apiConfig = resolveGlobalApiConfig();
     if (!apiConfig) throw new Error("未配置全局默认 API。");
+    const scope = options && options.scope;
+    const rawFeedPrompt = settings.npcFeedPrompt.trim() || DEFAULT_XIAOHONGSHU_NPC_FEED_PROMPT;
+    const feedPrompt = buildXiaohongshuNpcFeedScopeRewrite(rawFeedPrompt, settings, scope);
     const prompt = [
         buildXiaohongshuNpcPrompt(
             settings,
-            settings.npcFeedPrompt.trim() || DEFAULT_XIAOHONGSHU_NPC_FEED_PROMPT,
+            feedPrompt,
             { userXiaohongshuName },
         ),
         formatNpcFeedUserContext(userIpLocation),
         formatFollowedAccountsForPrompt(followedAccounts),
+        formatXiaohongshuPreferencePromptBlock(settings, scope),
+        buildXiaohongshuNpcFeedCountBlock(settings, scope),
     ].filter(Boolean).join("\n\n");
     const raw = await xhsSendLlmRequest(apiConfig, "", prompt, null);
-    const parsed = parseWithDebug(raw, parseXiaohongshuNpcFeed, "无法解析小红书内容");
+    const homeLimit = scope && scope !== "discover" ? 0 : normalizeXiaohongshuFeedCount(settings.discoverFeedCount, 6);
+    const videoLimit = scope && scope !== "video" ? 0 : normalizeXiaohongshuFeedCount(settings.videoFeedCount, 6);
+    const nearbyLimit = scope && scope !== "nearby" ? 0 : 4;
+    const parsed = parseWithDebug(raw, text => parseXiaohongshuNpcFeed(text, { homeLimit, videoLimit, nearbyLimit }), "无法解析小红书内容");
     const notes = [...parsed.homeNotes, ...parsed.videoNotes, ...parsed.nearbyNotes];
     if (notes.length === 0) throw new XiaohongshuGenerationError("没有解析到小红书笔记。", raw);
     return notes;
+}
+
+function pickXiaohongshuRandomInt(min, max, random = Math.random) {
+    const low = Math.ceil(Math.min(min, max));
+    const high = Math.floor(Math.max(min, max));
+    if (!Number.isFinite(low) || !Number.isFinite(high)) return 0;
+    if (high <= low) return low;
+    const roll = Math.max(0, Math.min(0.999999, Number(typeof random === "function" ? random() : Math.random())));
+    return low + Math.floor(roll * (high - low + 1));
+}
+
+function getXiaohongshuFamePlan(settings, random = Math.random) {
+    const fame = normalizeXiaohongshuFame(settings && settings.fame);
+    const hasLikesMin = fame.likesMin !== "";
+    const hasLikesMax = fame.likesMax !== "";
+    const likesSet = hasLikesMin || hasLikesMax;
+    const likesMinValue = hasLikesMin ? Number(fame.likesMin) : Number(fame.likesMax);
+    const likesMaxValue = hasLikesMax ? Number(fame.likesMax) : Number(fame.likesMin);
+    const likesMin = likesSet ? Math.min(likesMinValue, likesMaxValue) : 0;
+    const likesMax = likesSet ? Math.max(likesMinValue, likesMaxValue) : 0;
+    const targetLikes = likesSet ? pickXiaohongshuRandomInt(likesMin, likesMax, random) : 0;
+    const commentMinValue = Number(fame.commentMin) || 3;
+    const commentMaxValue = Number(fame.commentMax) || 15;
+    const commentMin = Math.max(1, Math.min(commentMinValue, commentMaxValue));
+    const commentMax = Math.max(1, Math.max(commentMinValue, commentMaxValue));
+    const targetComments = pickXiaohongshuRandomInt(commentMin, commentMax, random);
+    return {
+        persona: fame.persona,
+        likesSet,
+        likesMin,
+        likesMax,
+        targetLikes,
+        commentsSet: true,
+        commentMin,
+        commentMax,
+        targetComments,
+    };
+}
+
+function formatXiaohongshuFamePromptBlock(plan) {
+    if (!plan) return "";
+    const lines = ["<account_fame>"];
+    lines.push(`【用户博主身份】${plan.persona || "普通用户（未设置）"}`);
+    const requirements = [];
+    if (plan.likesSet) {
+        requirements.push(`本次笔记总点赞数输出为 ${plan.targetLikes}（在设置区间 ${plan.likesMin}~${plan.likesMax} 内随机）`);
+    } else {
+        requirements.push("本次笔记总点赞数由你根据用户博主身份和内容热度合理生成");
+    }
+    requirements.push("本次笔记总收藏数由你根据总点赞数生成，收藏数必须比总点赞数少（约为总点赞数的 30%~70%，不能大于或等于总点赞数）");
+    requirements.push(`生成 ${plan.targetComments} 条路人主评论（不含楼中楼，设置区间 ${plan.commentMin}~${plan.commentMax}）`);
+    requirements.push("每条评论都要给出点赞数，评论点赞数根据本次总点赞数合理分配（热度低时个位数，热度高时几十到几百），单条评论点赞数不要超过总点赞数");
+    requirements.push("以上评论条数和收藏规则以本条要求为准，覆盖提示词里旧的默认评论条数");
+    lines.push(`【本次互动要求】${requirements.join("；")}。`);
+    lines.push("</account_fame>");
+    return lines.join("\n");
+}
+
+function trimXiaohongshuReactionComments(comments, maxMain) {
+    if (!Array.isArray(comments)) return [];
+    if (!(maxMain >= 0)) return comments;
+    if (maxMain === 0) return [];
+    let mainCount = 0;
+    const keptIndexes = new Set();
+    const result = [];
+    comments.forEach((comment, index) => {
+        const isReply = Boolean(comment && comment.replyToCommentId);
+        if (!isReply) {
+            mainCount += 1;
+            if (mainCount > maxMain) return;
+            keptIndexes.add(index + 1);
+            result.push(comment);
+        } else {
+            const replyNumber = Number(String(comment.replyToCommentId || "").replace(/^.*_comment_/, ""));
+            if (keptIndexes.has(replyNumber) || (mainCount > 0 && mainCount <= maxMain)) result.push(comment);
+        }
+    });
+    return result;
+}
+
+function deriveXiaohongshuSavesFromLikes(likeCount, random = Math.random) {
+    const likes = Math.max(0, Math.round(Number(likeCount) || 0));
+    if (likes <= 0) return 0;
+    // 收藏数根据点赞数派生：约为点赞数的 30%~70%，并且必须比点赞数少
+    const roll = Math.max(0, Math.min(0.999999, Number(typeof random === "function" ? random() : Math.random())));
+    const ratio = 0.3 + roll * 0.4;
+    return Math.max(0, Math.min(likes - 1, Math.round(likes * ratio)));
+}
+
+function applyXiaohongshuFameToReaction(reaction, plan, note, random = Math.random) {
+    if (!reaction || !plan) return reaction;
+    const next = { ...reaction };
+    if (plan.likesSet) next.likeCount = plan.targetLikes;
+    next.likeCount = Math.max(0, Math.round(Number(next.likeCount) || 0));
+    next.saveCount = deriveXiaohongshuSavesFromLikes(next.likeCount, random);
+    if (plan.commentsSet) next.comments = trimXiaohongshuReactionComments(next.comments, plan.targetComments);
+    const cap = next.likeCount > 0 ? next.likeCount : 0;
+    next.comments = (next.comments || []).map((comment, index) => {
+        const max = cap > 0 ? Math.max(1, cap - index) : 0;
+        return { ...comment, likeCount: cap > 0 ? Math.max(0, Math.min(cap, Math.min(comment.likeCount || 0, max))) : 0 };
+    });
+    return next;
 }
 
 async function generateXiaohongshuNpcReactionForUserPost(note, settings) {
     const apiConfig = resolveGlobalApiConfig();
     if (!apiConfig) throw new Error("未配置全局默认 API。");
     const userNames = getUserXiaohongshuNamesFromNote(note);
+    // 路人评论不能冒用角色小红书昵称：角色评论由角色互动单独生成
+    const characterNames = getXiaohongshuCharacterList().map(character => [
+        resolveCharacterXiaohongshuDisplayName(character),
+        character && character.realName,
+        character && character.name,
+    ]).flat().map(name => String(name || "").trim()).filter(Boolean);
+    const reservedNames = Array.from(new Set([...userNames, ...characterNames]));
+    const famePlan = getXiaohongshuFamePlan(settings);
     const context = [
         buildXiaohongshuNpcPrompt(
             settings,
             settings.npcUserPostReactionPrompt.trim() || DEFAULT_XIAOHONGSHU_NPC_USER_POST_REACTION_PROMPT,
-            { userXiaohongshuName: userNames[0], extraReservedNames: userNames },
+            { userXiaohongshuName: userNames[0], extraReservedNames: reservedNames },
         ),
         "",
+        formatXiaohongshuFamePromptBlock(famePlan),
         "<user_xiaohongshu_post>",
         formatXiaohongshuUserPostContext(note),
         "</user_xiaohongshu_post>",
-        xhsHasNoteImage(note) && !note.imageDescription ? "该笔记有真实图片；如果你无法看到图片，请只根据标题、正文、TAG 与已有评论生成互动。" : "",
+        xhsHasNoteImage(note) && !getXiaohongshuNoteImageDescription(note) ? "该笔记有真实图片；如果你无法看到图片，请只根据标题、正文、TAG 与已有评论生成互动。" : "",
     ].filter(Boolean).join("\n");
     const wantVision = apiConfig.enableImageRecognition !== false;
-    const imageDataUrl = wantVision ? await resolveNoteImageDataUrl(note) : null;
-    const imageParts = imageDataUrl ? [makeXiaohongshuImagePart(imageDataUrl)] : null;
+    const imageDataUrls = wantVision ? await resolveNoteImageDataUrls(note) : [];
+    const imageParts = imageDataUrls.length ? imageDataUrls.map(makeXiaohongshuImagePart) : null;
     const raw = await xhsSendWithOptionalVisionFallback(apiConfig, "", context, imageParts);
-    return parseWithDebug(raw, output => parseXiaohongshuNpcReaction(output, note.id), "无法解析小红书互动内容");
+    const parsed = parseWithDebug(raw, output => parseXiaohongshuNpcReaction(output, note.id), "无法解析小红书互动内容");
+    return applyXiaohongshuFameToReaction(parsed, famePlan, note);
 }
 
 async function generateXiaohongshuNpcReplyToUserComment(note, userComment, settings, targetComment) {
@@ -2095,7 +2847,7 @@ async function generateXiaohongshuNpcDmReply(input) {
 
 // ── 角色生成函数 ─────────────────────────────────────────────
 
-async function generateXiaohongshuCharacterActivity(characterId, notes, settings) {
+async function generateXiaohongshuCharacterActivity(characterId, notes, settings, scope) {
     const userNames = getUserXiaohongshuNamesFromNotes(notes);
     const context = userNames.length > 0
         ? prependXiaohongshuUserIdentityHint(
@@ -2104,11 +2856,173 @@ async function generateXiaohongshuCharacterActivity(characterId, notes, settings
         )
         : formatXiaohongshuFeedContext(notes);
     const resolved = await resolveCharacterAssemblerInput(characterId, ["xiaohongshu", "activity"], {
-        feedContext: context,
+        feedContext: [
+            context,
+            "（补充要求）如果本次要发帖：点赞数要符合角色人设与内容热度——大明星 / 顶流 / 知名公众人物几万到几十万赞；普通人的普通日常几个到几十个赞；普通人内容特别有爆点、特别容易火时也可能爆火拿到几千到几万赞。如果本次发的是图文帖子，必须给出 [封面类型]（只能填「图片」或「文字」）和 [封面标题]（6～14 字吸睛、有网感或反差感的大字标题），文字封面会直接印在纯色封面上。",
+            formatXiaohongshuPreferencePromptBlock(settings, scope),
+        ].filter(Boolean).join("\n\n"),
     }, settings);
     if (!resolved || !resolved.apiConfig) return null;
     const raw = await xhsSendWithOptionalVisionFallback(resolved.apiConfig, resolved.systemPrompt, resolved.userPrompt, null);
     return parseWithDebug(raw, output => parseXiaohongshuCharacterActivity(output, notes.map(note => note.id)), "无法解析小红书角色互动内容");
+}
+
+// 关注页生成：只给「已关注 / 互相关注」的微信角色生成 TA 自己发的小红书笔记。
+// 作者名（小红书昵称）= 角色档案里的网名；评论同样带点赞数，默认 5~6 条。
+async function generateXiaohongshuCharacterFollowPost(characterId, existingNotes, settings) {
+    const character = getXiaohongshuCharacterList().find(item => item && item.id === characterId);
+    if (!character) return null;
+    const apiConfig = resolveGlobalApiConfig();
+    if (!apiConfig) throw new Error("未配置全局默认 API。");
+    const displayName = resolveCharacterXiaohongshuDisplayName(character);
+    const personaText = cleanMultiline(character.persona, 6000) || "无";
+    const profile = character.profile && typeof character.profile === "object" ? character.profile : {};
+    const profileLines = [
+        profile.personality ? `性格：${profile.personality}` : "",
+        profile.likes ? `喜好：${profile.likes}` : "",
+        profile.quote ? `个性签名：${profile.quote}` : "",
+        profile.background ? `背景：${profile.background}` : "",
+    ].filter(Boolean).join("\n");
+    const systemPrompt = [
+        `你正在以小红书用户「${displayName}」的身份发一篇新的小红书笔记（角色名：${character.realName || character.name || displayName}）。请完全以该角色的口吻、性格和人设完成本次小红书任务。`,
+        `角色设定（人设）：${personaText}`,
+        profileLines ? `角色档案：\n${profileLines}` : "",
+        buildXiaohongshuBilingualInstruction(settings),
+    ].filter(Boolean).join("\n\n");
+    const recentTitles = (Array.isArray(existingNotes) ? existingNotes : [])
+        .slice(0, 6)
+        .map(note => cleanText(note && note.title, 40))
+        .filter(Boolean);
+    const userPrompt = [
+        `请以「${displayName}」的身份，在小红书发 1 篇新的原创笔记：像真实小红书用户发的日常分享，口语化、有生活感，结合角色性格和喜好，不要像作文或广告，也不要照抄别人的标题。`,
+        recentTitles.length > 0 ? `（平台最近的热门笔记标题，仅供参考风格，不要重复：${recentTitles.join(" / ")}）` : "",
+        "",
+        "要求：",
+        "- 笔记要有：标题、正文、配图文字描述、封面类型、封面标题、点赞数、收藏数、评论数、标签。",
+        "- 封面：图文笔记必须给出 [封面类型]（只能填「图片」或「文字」）和 [封面标题]；[封面类型] 为「图片」时表示用实拍氛围图/场景图做封面，为「文字」时表示纯色或彩色背景上直接印大字标题；[封面标题] 写 6～14 字吸睛、有网感、有反差或情绪张力的标题，不要 emoji。",
+        "- 点赞数要符合角色的人设身份和这篇内容的热度：如果人设是大明星 / 顶流 / 知名公众人物，点赞数应该很高（几万到几十万）；如果只是普通人的普通日常内容，通常只有几个到几十个赞；但如果普通人发的内容特别有爆点、特别容易火（离谱、反转、干货、强共鸣、蹭上热点等），也可能突然爆火拿到几千甚至几万赞。收藏数一般约为点赞数的 5%～15%。",
+        "- 评论区默认 5 到 6 条网友评论（其中可以有 1 到 2 条楼中楼回复，最多不超过 8 条）；网友评论不能是作者本人。",
+        "- 每条评论都要有 [评论N点赞] 数字：根据这篇笔记的点赞数给每条评论分配点赞数，热评高一些、普通评论低一些，要有高低差、不要全部一样，单条评论点赞不要超过笔记点赞数。",
+        "- 评论区像真实小红书评论区，多种性格并存（夸、问、调侃、抬杠、蹲后续等），不要一边倒。",
+        "",
+        "输出格式（必须严格遵守，每个字段单独占一行，不要输出任何解释或 Markdown 代码块）：",
+        "#发帖",
+        "[类型]图文",
+        "[标题]标题",
+        "[正文]正文",
+        "[封面类型]图片/文字",
+        "[封面标题]6～14字吸睛封面大字标题",
+        "[配图]用一句话描述配图文字内容（不要 emoji，直接写文字）",
+        "[点赞]数字",
+        "[收藏]数字",
+        "[评论数]数字",
+        "[标签]标签1、标签2",
+        "[评论1作者]昵称",
+        "[评论1点赞]数字",
+        "[评论1内容]评论内容",
+        "[评论2作者]昵称",
+        "[评论2点赞]数字",
+        "[评论2内容]评论内容",
+        "[评论3作者]昵称",
+        "[评论3回复对象]评论1",
+        "[评论3点赞]数字",
+        "[评论3内容]回复评论1的楼中楼内容",
+    ].filter(Boolean).join("\n");
+    const raw = await xhsSendLlmRequest(apiConfig, systemPrompt, userPrompt, null);
+    return parseWithDebug(raw, parseXiaohongshuCharacterFollowPost, "无法解析小红书角色笔记");
+}
+
+// 角色是否来给用户新笔记评论：不是每次发帖都会评论，根据帖子内容（点名/人设兴趣重合）与角色关系（关注/互关）决定概率
+const XHS_CHARACTER_COMMENT_STOP_BIGRAMS = new Set([
+    "一个", "这个", "那个", "什么", "自己", "我们", "他们", "可以", "就是", "没有", "不是",
+    "时候", "喜欢", "觉得", "但是", "因为", "所以", "如果", "还有", "已经", "非常", "比较",
+    "或者", "然后", "而且", "不会", "不能", "知道", "感觉", "事情", "东西", "生活", "日常",
+    "世界", "大家", "朋友", "有点", "一些", "这样", "那样", "真的", "其实", "应该", "可能",
+    "需要", "一直", "只是", "别人", "自己", "起来", "出来", "看到", "发现", "今天", "明天",
+    "昨天", "每天", "每次", "工作", "学习", "时间", "地方", "样子", "方面", "关于", "以及",
+]);
+
+function getXiaohongshuCharacterCommentSourceText(note) {
+    if (!note) return "";
+    const imageDesc = typeof getXiaohongshuNoteImageDescription === "function" ? getXiaohongshuNoteImageDescription(note) : "";
+    return [
+        note.title,
+        note.body,
+        Array.isArray(note.tags) ? note.tags.join(" ") : "",
+        imageDesc,
+    ].filter(Boolean).join(" ").toLowerCase();
+}
+
+function scoreXiaohongshuCharacterCommentChance(character, note, relationship = {}) {
+    if (!character || !note) return 0;
+    const postSource = getXiaohongshuCharacterCommentSourceText(note).trim();
+    if (!postSource) return 0;
+    const rel = relationship && typeof relationship === "object" ? relationship : {};
+    let score = 0.25; // 基础概率：不是每篇帖子都会来评论
+
+    // 帖子正文/标题/标签/图片描述里点名了角色 → 很可能会来评论
+    const displayName = typeof resolveCharacterXiaohongshuDisplayName === "function"
+        ? resolveCharacterXiaohongshuDisplayName(character)
+        : "";
+    const profile = character.profile && typeof character.profile === "object" ? character.profile : {};
+    const names = Array.from(new Set([
+        displayName,
+        character.xiaohongshuName,
+        character.realName,
+        character.name,
+        character.remarkName,
+        profile.nickname,
+    ].map(name => String(name || "").trim().toLowerCase()).filter(name => name.length >= 2)));
+    if (names.some(name => postSource.includes(name))) score += 0.45;
+
+    // 发布时明确 @ 了该角色 → 必定优先来评论
+    const mentionList = Array.isArray(note.mentions) ? note.mentions : [];
+    if (mentionList.some(item => item && ((item.id && item.id === character.id) || (item.name && names.includes(String(item.name).trim().toLowerCase()))))) {
+        score += 0.5;
+    }
+
+    // 内容相关度：角色人设/兴趣与帖子内容有重合 → 更可能来评论
+    const interestText = [
+        profile.likes,
+        profile.personality,
+        profile.background,
+        profile.quote,
+        character.persona,
+        character.realName,
+        character.name,
+        character.remarkName,
+        profile.nickname,
+    ].filter(Boolean).join(" ").toLowerCase();
+    let hits = 0;
+    if (interestText) {
+        const matched = new Set();
+        const tokens = interestText.split(/[^\u4e00-\u9fa5a-zA-Z0-9]+/).filter(token => token.length >= 2);
+        for (const token of tokens) {
+            if (token.length <= 8 && postSource.includes(token)) matched.add(`t:${token}`);
+            for (let i = 0; i + 1 < token.length && matched.size < 160; i += 1) {
+                const bigram = token.slice(i, i + 2);
+                if (XHS_CHARACTER_COMMENT_STOP_BIGRAMS.has(bigram)) continue;
+                if (postSource.includes(bigram)) matched.add(`b:${bigram}`);
+            }
+        }
+        hits = matched.size;
+    }
+    score += Math.min(0.40, hits * 0.05);
+
+    // 关系：关注 / 互关的角色更可能来评论
+    if (rel.userFollowsCharacter) score += 0.10;
+    if (rel.characterFollowsUser) score += 0.12;
+    if (rel.userFollowsCharacter && rel.characterFollowsUser) score += 0.08;
+
+    return Math.max(0.05, Math.min(0.95, score));
+}
+
+function shouldXiaohongshuCharacterCommentOnUserPost(character, note, probabilityPercent, relationship = {}, random = Math.random) {
+    const percent = Math.max(0, Math.min(100, Number(probabilityPercent) || 0));
+    if (!(percent > 0)) return false;
+    const chance = scoreXiaohongshuCharacterCommentChance(character, note, relationship) * (percent / 100);
+    const roll = Number(typeof random === "function" ? random() : Math.random());
+    return roll < chance;
 }
 
 async function generateXiaohongshuCharacterReactionToUserPost(characterId, note, settings) {
@@ -2121,11 +3035,12 @@ async function generateXiaohongshuCharacterReactionToUserPost(characterId, note,
     }, settings);
     if (!resolved || !resolved.apiConfig) return null;
     const wantVision = resolved.apiConfig.enableImageRecognition !== false;
-    const imageDataUrl = wantVision ? await resolveNoteImageDataUrl(note) : null;
-    const imageParts = imageDataUrl ? [makeXiaohongshuImagePart(imageDataUrl)] : null;
-    const userPrompt = imageDataUrl
-        ? `${resolved.userPrompt}\n\n这是当前小红书笔记配图。请结合上方的小红书上下文判断如何评论。`
-        : resolved.userPrompt;
+    const imageDataUrls = wantVision ? await resolveNoteImageDataUrls(note) : [];
+    const imageParts = imageDataUrls.length ? imageDataUrls.map(makeXiaohongshuImagePart) : null;
+    const imageNote = imageDataUrls.length
+        ? `\n\n这是当前小红书笔记的配图（共 ${imageDataUrls.length} 张）。请结合图片、图片描述和帖子的标题/正文/TAG判断如何评论。`
+        : "";
+    const userPrompt = resolved.userPrompt + imageNote;
     const raw = await xhsSendWithOptionalVisionFallback(resolved.apiConfig, resolved.systemPrompt, userPrompt, imageParts);
     return parseWithDebug(raw, parseXiaohongshuCharacterReaction, "无法解析小红书角色互动内容");
 }
@@ -2262,6 +3177,7 @@ function applyNpcReaction(note, reaction) {
                     text: comment.text,
                     replyTo: comment.replyTo,
                     replyToCommentId,
+                    likeCount: comment.likeCount || 0,
                     unread: true,
                 }),
                 id: `${note.id}_comment_${baseCommentIndex + index + 1}`,
@@ -2434,6 +3350,7 @@ function applyNpcMoreComments(note, reaction) {
                     authorId: makeXiaohongshuNpcId(comment.authorName),
                     authorName: comment.authorName,
                     text: comment.text,
+                    likeCount: comment.likeCount,
                     replyTo: comment.replyTo,
                     replyToCommentId: generatedReplyIndex
                         ? `${note.id}_comment_${baseCommentIndex + Number(generatedReplyIndex)}`
@@ -2646,4 +3563,198 @@ function applyCharacterMentionReply(note, character, reaction, replyToCommentId)
         }) : null,
     ].filter(item => Boolean(item)) : [];
     return { note: updated, notifications: [...notifications, ...threadNotifications], mainComment: comment, threadComments };
+}
+
+// ============================================================
+// 第 8 项：微信「动态」同组角色互动（只有被分到同一个群组的角色才会互相互动）
+// ============================================================
+function getXiaohongshuSameGroupCharIds(characterId) {
+    const ids = new Set();
+    if (!characterId) return ids;
+    const groups = (typeof db !== "undefined" && Array.isArray(db.communityGroups)) ? db.communityGroups : [];
+    groups.forEach((group) => {
+        const members = Array.isArray(group && group.charIds) ? group.charIds : [];
+        if (members.includes(characterId)) members.forEach(id => ids.add(id));
+    });
+    // 只保留真实存在、且不是自己的角色
+    const validIds = new Set(getXiaohongshuCharacterList().map(character => character && character.id).filter(Boolean));
+    ids.delete(characterId);
+    return Array.from(ids).filter(id => validIds.has(id));
+}
+
+function getXiaohongshuSameGroupCharacters(characterOrId) {
+    const characterId = characterOrId && typeof characterOrId === "object" ? characterOrId.id : characterOrId;
+    const ids = getXiaohongshuSameGroupCharIds(characterId);
+    if (!ids.length) return [];
+    const map = new Map(getXiaohongshuCharacterList().map(character => [character && character.id, character]));
+    return ids.map(id => map.get(id)).filter(Boolean);
+}
+
+function getXiaohongshuCharacterById(characterId) {
+    return getXiaohongshuCharacterList().find(character => character && character.id === characterId) || null;
+}
+
+function buildXiaohongshuSameGroupPrompt(note, author, candidates, options) {
+    const opts = options || {};
+    const nameOf = (character) => resolveCharacterXiaohongshuDisplayName(character) || character.realName || character.name || "角色";
+    const candidateLines = candidates.map((character) => {
+        const display = nameOf(character);
+        const persona = (typeof getXiaohongshuCharacterPersonaText === "function" ? getXiaohongshuCharacterPersonaText(character) : (character.persona || "")).replace(/\s+/g, " ").slice(0, 220);
+        return `- [角色ID]${character.id} [角色名]${display}${persona ? ` [人设]${persona}` : ""}`;
+    });
+    const commentLines = note.comments.slice(-14).map((comment, index) => `[评论${index + 1}] [评论ID]${comment.id} [作者]${comment.authorName}${comment.replyToCommentId || comment.replyTo ? ` 回复${comment.replyTo || "他人"}` : ""}：${comment.text}`);
+    const system = [
+        "你是小红书社区里的一组角色，正在浏览同一微信「动态」分组中好友发布的笔记。",
+        `笔记作者是「${nameOf(author)}」。只有下面列出的同组角色可以互动，不要生成任何其他人的内容。`,
+        "请根据每位角色的人设，以及和作者的关系、笔记内容，决定谁点赞/收藏、谁评论或回复已有评论。",
+        "不是每个角色都会互动，选择 1~3 位最合适的角色即可；每条评论简短自然，符合角色口吻，不要复读别人的话，不要冒用作者。",
+        "只输出一个 JSON 对象，不要解释，不要 Markdown 代码块。格式：",
+        '{"interactions":[{"characterId":"角色ID","liked":true,"saved":false,"comments":[{"text":"评论内容","replyToCommentId":"要回复的评论ID，不回复则留空"}]}]}',
+        "可选角色：",
+        ...candidateLines,
+        opts.extraInstruction || "",
+    ].filter(Boolean).join("\n");
+    const user = [
+        "<xiaohongshu_note>",
+        formatXiaohongshuFeedContext([note]),
+        "</xiaohongshu_note>",
+        "<existing_comments>",
+        commentLines.length ? commentLines.join("\n") : "暂无评论",
+        "</existing_comments>",
+    ].join("\n");
+    return { system, user };
+}
+
+function parseXiaohongshuSameGroupInteractions(raw, note, candidates) {
+    const candidateMap = new Map();
+    (candidates || []).forEach((character) => {
+        if (!character) return;
+        const name = resolveCharacterXiaohongshuDisplayName(character) || character.realName || character.name || "";
+        candidateMap.set(String(character.id), character);
+        if (name) candidateMap.set("name:" + name.trim().toLowerCase(), character);
+        if (character.realName) candidateMap.set("name:" + String(character.realName).trim().toLowerCase(), character);
+        if (character.name) candidateMap.set("name:" + String(character.name).trim().toLowerCase(), character);
+    });
+    const existingCommentIds = new Set((note && Array.isArray(note.comments) ? note.comments : []).map(comment => comment.id));
+    const text = String(raw || "").trim();
+    let data = null;
+    try {
+        data = JSON.parse(text);
+    } catch (error) {
+        const start = text.indexOf("{");
+        const end = text.lastIndexOf("}");
+        if (start >= 0 && end > start) {
+            try { data = JSON.parse(text.slice(start, end + 1)); } catch (inner) { data = null; }
+        }
+    }
+    if (!data || typeof data !== "object") return { interactions: [] };
+    const list = Array.isArray(data.interactions) ? data.interactions : (Array.isArray(data.characters) ? data.characters : []);
+    const seen = new Set();
+    const usedComments = new Set();
+    const interactions = [];
+    for (const item of list) {
+        if (!item || typeof item !== "object" || interactions.length >= 4) continue;
+        const rawId = String(item.characterId || item.character_id || item.id || "").trim();
+        const rawName = String(item.characterName || item.character_name || item.name || "").trim().toLowerCase();
+        const character = candidateMap.get(rawId) || (rawName ? candidateMap.get("name:" + rawName) : null);
+        if (!character || seen.has(character.id)) continue;
+        const comments = [];
+        const rawComments = Array.isArray(item.comments) ? item.comments : (item.comment ? [{ text: item.comment, replyToCommentId: item.replyToCommentId }] : []);
+        for (const rawComment of rawComments) {
+            if (comments.length >= 2) break;
+            const commentText = typeof rawComment === "string" ? rawComment : (rawComment && (rawComment.text || rawComment.content)) || "";
+            const cleaned = cleanMultiline(commentText, 240);
+            if (!cleaned || usedComments.has(character.id + "|" + cleaned)) continue;
+            let replyToCommentId = rawComment && typeof rawComment === "object" ? String(rawComment.replyToCommentId || rawComment.reply_to_comment_id || "").trim() : "";
+            if (replyToCommentId && !existingCommentIds.has(replyToCommentId)) replyToCommentId = "";
+            comments.push({ text: cleaned, replyToCommentId: replyToCommentId || undefined });
+            usedComments.add(character.id + "|" + cleaned);
+        }
+        const liked = item.liked === true || item.like === true;
+        const saved = item.saved === true || item.save === true || item.collected === true;
+        if (!liked && !saved && !comments.length) continue;
+        seen.add(character.id);
+        interactions.push({ characterId: character.id, characterName: resolveCharacterXiaohongshuDisplayName(character) || character.name, liked, saved, comments });
+    }
+    return { interactions };
+}
+
+function applyXiaohongshuSameGroupInteractions(note, parsed, candidates) {
+    if (!note || !parsed || !Array.isArray(parsed.interactions) || !parsed.interactions.length) {
+        return { note, addedComments: [], notifications: [] };
+    }
+    const allowed = new Map((candidates || []).filter(Boolean).map(character => [character.id, character]));
+    const nameOf = (character) => resolveCharacterXiaohongshuDisplayName(character) || character.realName || character.name || "角色";
+    const updated = { ...note, comments: Array.isArray(note.comments) ? note.comments.slice() : [], recentLikeNames: Array.isArray(note.recentLikeNames) ? note.recentLikeNames.slice() : [], recentSaveNames: Array.isArray(note.recentSaveNames) ? note.recentSaveNames.slice() : [] };
+    const addedComments = [];
+    const notifications = [];
+    for (const interaction of parsed.interactions) {
+        const character = allowed.get(interaction.characterId);
+        if (!character || character.id === note.authorId) continue;
+        const displayName = nameOf(character);
+        if (interaction.liked && !updated.recentLikeNames.includes(displayName)) {
+            updated.recentLikeNames.push(displayName);
+            updated.likeCount = Math.max(0, Number(updated.likeCount) || 0) + 1;
+        }
+        if (interaction.saved && !updated.recentSaveNames.includes(displayName)) {
+            const nextSave = Math.max(0, Number(updated.saveCount) || 0) + 1;
+            if (nextSave <= Math.max(1, Number(updated.likeCount) || 0)) {
+                updated.recentSaveNames.push(displayName);
+                updated.saveCount = nextSave;
+            }
+        }
+        for (const item of (interaction.comments || [])) {
+            const text = cleanMultiline(item && item.text, 240);
+            if (!text) continue;
+            const target = item.replyToCommentId ? updated.comments.find(comment => comment.id === item.replyToCommentId) : null;
+            const replyTo = target ? target.authorName : undefined;
+            const comment = makeXiaohongshuComment({
+                noteId: updated.id,
+                authorType: "character",
+                authorId: character.id,
+                authorName: displayName,
+                text,
+                replyTo,
+                replyToCommentId: target ? target.id : undefined,
+            });
+            updated.comments.push(comment);
+            updated.commentCount = Math.max(Number(updated.commentCount) || 0, updated.comments.length);
+            addedComments.push(comment);
+            if (note.source === "character" || note.source === "user") {
+                notifications.push(makeXiaohongshuNotification({
+                    type: (target && target.authorType === "user") || note.source === "user" ? "comment" : "like",
+                    noteId: updated.id,
+                    actorName: displayName,
+                    text: text,
+                    thumbnailText: updated.title,
+                    unread: true,
+                }));
+            }
+        }
+    }
+    updated.commentCount = Math.max(Number(updated.commentCount) || 0, updated.comments.length);
+    updated.updatedAt = new Date().toISOString();
+    return { note: updated, addedComments, notifications };
+}
+
+async function generateXiaohongshuSameGroupInteractions(note, authorId, options) {
+    const opts = options || {};
+    if (!note || !authorId) return { interactions: [] };
+    const author = typeof authorId === "object" ? authorId : getXiaohongshuCharacterById(authorId);
+    if (!author) return { interactions: [] };
+    const candidates = getXiaohongshuSameGroupCharacters(author.id);
+    if (!candidates.length) return { interactions: [] };
+    let prompt;
+    if (opts.replyToUserComment) {
+        const replyCtx = "<user_comment>\n" + formatXiaohongshuCommentContext(note, opts.replyToUserComment, opts.targetComment) + "\n</user_comment>";
+        const built = buildXiaohongshuSameGroupPrompt(note, author, candidates, { extraInstruction: "这次是作者的好友看到了用户的新评论，可以选择 1~2 位同组角色回复用户评论或楼中楼评论；只回复确实与角色人设相关的评论，不要每条都回。" });
+        prompt = { system: built.system, user: built.user + "\n" + replyCtx };
+    } else {
+        prompt = buildXiaohongshuSameGroupPrompt(note, author, candidates, { extraInstruction: opts.extraInstruction || "" });
+    }
+    const apiConfig = resolveGlobalApiConfig();
+    if (!apiConfig) return { interactions: [] };
+    const content = await xhsSendWithOptionalVisionFallback(apiConfig, prompt.system, prompt.user, null);
+    const parsed = parseXiaohongshuSameGroupInteractions(content, note, candidates);
+    return parsed;
 }

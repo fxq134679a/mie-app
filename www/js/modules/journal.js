@@ -2552,11 +2552,6 @@ async function generateJournal(start, end, includeFavorited = false) {
             try { window.MemoryPanel.maybeAutoReview(chat); } catch (e) { }
         }
 
-        // 小厨房：AI 写日记赚买菜券（每天限 1 张，设置里可关）
-        if (currentChatType === 'private' && window.MieKitchen) {
-            try { window.MieKitchen.rewardDiary(currentChatId); } catch (e) { /* 忽略 */ }
-        }
-
         renderJournalList();
         showToast('新总结已生成！');
 
@@ -2717,11 +2712,6 @@ async function generateDiary() {
             sourceDays: picked.map(d => d.day)
         });
         await saveData();
-
-        // 小厨房：AI 写日记赚买菜券（每天限 1 张，设置里可关）
-        if (window.MieKitchen) {
-            try { window.MieKitchen.rewardDiary(currentChatId); } catch (e) { /* 忽略 */ }
-        }
 
         renderJournalList();
         showToast('日记写好啦！');

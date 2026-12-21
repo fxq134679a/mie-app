@@ -3,7 +3,7 @@
     'use strict';
 
     var _generating = {}; // charId -> Promise，防并发
-    var PROFILE_VERSION = 2; // 档案提示词版本（仅作记录，档案生成一次后不再自动重新生成）
+    var PROFILE_VERSION = 3; // 档案提示词版本（v3 增加「网名」）
 
     function charById(charId) {
         return (db.characters || []).find(function (c) { return c.id === charId; });
@@ -12,7 +12,7 @@
     function buildPrompt(char) {
         return '你是角色档案撰写助手。请根据下面给定的角色设定，为该角色生成一份角色档案。'
             + '严格按照如下 JSON 格式输出，不要输出任何多余文字、不要使用 markdown 代码块：\n'
-            + '{"personality":"性格描述，16~24字，多个特质用顿号分隔","likes":"喜好，2~3项，用顿号分隔，总长不超过18字","quote":"一句个性签名，12~26字，像社交主页上展示的签名（不是TA说过的话），贴合角色性格与气质，不要自带引号","background":"人设背景，60~72字，一段连贯的叙述，写清出身、经历与当前处境，要具体有画面感，不要罗列关键词"}\n\n'
+            + '{"nickname":"网名，2~10个字，像社交平台昵称，贴合角色性格气质，不带@，不要直接照抄角色姓名或备注名","personality":"性格描述，16~24字，多个特质用顿号分隔","likes":"喜好，2~3项，用顿号分隔，总长不超过18字","quote":"一句个性签名，12~26字，像社交主页上展示的签名（不是TA说过的话），贴合角色性格与气质，不要自带引号","background":"人设背景，60~72字，一段连贯的叙述，写清出身、经历与当前处境，要具体有画面感，不要罗列关键词"}\n\n'
             + '角色姓名：' + (char.realName || '未知') + '\n'
             + '角色昵称：' + (char.remarkName || '') + '\n'
             + '角色人设：' + (char.persona || '（未提供，请合理虚构一份与名字气质相符的设定）');
@@ -25,6 +25,7 @@
         if (start < 0 || end <= start) throw new Error('返回内容不是有效 JSON');
         var obj = JSON.parse(text.slice(start, end + 1));
         return {
+            nickname: String(obj.nickname || '').replace(/^[\s@＠]+/, '').trim(),
             personality: String(obj.personality || '').trim(),
             likes: String(obj.likes || '').trim(),
             quote: String(obj.quote || '').trim(),
@@ -68,8 +69,24 @@
             }
         }
 
+        var nickEl = document.getElementById('pc2-nickname');
+        if (nickEl) {
+            var nick = p && p.nickname ? String(p.nickname).replace(/^[\s@＠]+|[\s]+$/g, '') : '';
+            nickEl.textContent = nick ? ('@' + nick) : '@未设置';
+            nickEl.classList.toggle('is-empty', !nick);
+        }
+
         var regenBtn = document.getElementById('pc-regen-btn');
         if (regenBtn) regenBtn.disabled = !!(_generating[char.id] || personaEmpty);
+
+        var regenClip = document.getElementById('pc2-regen-clip');
+        if (regenClip) {
+            var busy = !!_generating[char.id];
+            regenClip.disabled = busy;
+            regenClip.classList.toggle('is-busy', busy);
+            regenClip.setAttribute('aria-busy', busy ? 'true' : 'false');
+            regenClip.title = busy ? '正在重新生成角色档案…' : '重新生成角色档案';
+        }
 
         syncScrollFade(modal);
     }
@@ -92,6 +109,7 @@
         var char = charById(charId);
         if (!char) throw new Error('角色不存在');
         if (_generating[charId]) return _generating[charId];
+        var hadProfile = !!(char.profile && (char.profile.nickname || char.profile.personality || char.profile.likes || char.profile.quote || char.profile.background));
 
         var task = (async function () {
             if (typeof resolveAuxiliaryApiConfig !== 'function' || typeof buildChatApiRequest !== 'function' || typeof fetchAiResponse !== 'function') {
@@ -116,7 +134,7 @@
             if (typeof saveData === 'function') await saveData();
 
             paintModal(char);
-            if (typeof showToast === 'function') showToast('角色档案已生成');
+            if (typeof showToast === 'function') showToast(hadProfile ? '角色档案已重新生成' : '角色档案已生成');
             try { window.dispatchEvent(new CustomEvent('char-profile-updated', { detail: { charId: charId } })); } catch (e) { /* ignore */ }
             return profile;
         })();
@@ -126,8 +144,11 @@
             return await task;
         } finally {
             delete _generating[charId];
-            var regenBtn = document.getElementById('pc-regen-btn');
-            if (regenBtn) regenBtn.disabled = false;
+            var modal = document.getElementById('profile-card-modal');
+            if (modal && modal.classList.contains('visible') && modal.dataset.charId === charId) {
+                var cur = charById(charId);
+                if (cur) paintModal(cur);
+            }
         }
     }
 
@@ -188,13 +209,69 @@
         askGenerateConfirm(char);
     }
 
+    // 点击弹窗左上角回形针：先确认是否重新生成，确认后才重新读取人设并生成
+    function askRegenerate(charId) {
+        var char = charById(charId);
+        if (!char) return;
+        if (_generating[charId]) {
+            if (typeof showToast === 'function') showToast('角色档案正在生成中…');
+            return;
+        }
+        if (!(char.persona && char.persona.trim())) {
+            if (typeof showToast === 'function') showToast('该角色还没有填写人设，无法生成角色档案');
+            return;
+        }
+        var existed = document.getElementById('cp-regen-confirm');
+        if (existed) existed.remove();
+
+        var displayName = char.realName || char.remarkName || '该角色';
+        var overlay = document.createElement('div');
+        overlay.id = 'cp-regen-confirm';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10010;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);';
+
+        var card = document.createElement('div');
+        card.style.cssText = 'width:280px;max-width:82vw;background:#fff;border-radius:16px;overflow:hidden;text-align:center;font-family:-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.25);';
+        card.innerHTML =
+            '<div style="padding:20px 18px 6px;">'
+            + '<div id="cp-regen-title" style="font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">重新生成角色档案？</div>'
+            + '<div style="margin-top:8px;font-size:calc(13px * var(--app-font-scale, 1));color:#666;line-height:1.5;">'
+            + '将根据「' + esc(displayName) + '」当前的人设重新生成角色档案，原来的内容会被新档案覆盖。'
+            + '</div>'
+            + '</div>'
+            + '<div style="display:flex;border-top:0.5px solid #d9d9de;margin-top:14px;">'
+            + '<button type="button" id="cp-regen-cancel" style="flex:1;padding:13px 0;background:#fff;border:none;border-right:0.5px solid #d9d9de;font-size:calc(15px * var(--app-font-scale, 1));color:#007aff;">取消</button>'
+            + '<button type="button" id="cp-regen-ok" style="flex:1;padding:13px 0;background:#fff;border:none;font-size:calc(15px * var(--app-font-scale, 1));color:#ff3b30;font-weight:600;">重新生成</button>'
+            + '</div>';
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+
+        var done = false;
+        var close = function () {
+            if (done) return;
+            done = true;
+            overlay.remove();
+        };
+        overlay.querySelector('#cp-regen-cancel').addEventListener('click', close);
+        overlay.querySelector('#cp-regen-ok').addEventListener('click', function () {
+            close();
+            regenerate(char.id);
+        });
+        overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    }
+
     function regenerate(charId) {
         var char = charById(charId);
         if (!char) return;
-        if (_generating[charId]) return;
-        var regenBtn = document.getElementById('pc-regen-btn');
-        if (regenBtn) regenBtn.disabled = true;
+        if (_generating[charId]) {
+            if (typeof showToast === 'function') showToast('角色档案正在生成中…');
+            return;
+        }
+        if (!(char.persona && char.persona.trim())) {
+            if (typeof showToast === 'function') showToast('该角色还没有填写人设，无法生成角色档案');
+            return;
+        }
         paintModal(char);
+        if (typeof showToast === 'function') showToast('角色档案重新生成中…');
         generate(charId).catch(function (err) {
             console.warn('[char_profile] 重新生成失败', err);
             if (typeof showToast === 'function') showToast(err.message || '生成失败');
@@ -230,6 +307,7 @@
         var p = char.profile || {};
         // 语录展示时套了「」引号，编辑框里显示去掉引号的原文
         var cleanQuote = String(p.quote || '').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '');
+        var cleanNick = String(p.nickname || '').replace(/^[\s@＠]+|[\s]+$/g, '');
 
         var overlay = document.createElement('div');
         overlay.id = 'cp-edit-modal';
@@ -240,6 +318,7 @@
             + '<div style="padding:16px 18px 2px;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">编辑角色档案</div>'
             + '<div style="padding:2px 18px 0;font-size:calc(12px * var(--app-font-scale, 1));color:#999;">修改「' + esc(char.realName || char.remarkName || '该角色') + '」的档案内容，保存后立即生效</div>'
             + '<div style="flex:1;overflow-y:auto;padding:6px 18px 10px;">'
+            + editorField('网名', 'cp-edit-nickname', cleanNick)
             + editorField('性格', 'cp-edit-personality', p.personality)
             + editorField('喜好', 'cp-edit-likes', p.likes)
             + editorField('个性签名', 'cp-edit-quote', cleanQuote)
@@ -261,6 +340,7 @@
                 return el ? String(el.value || '').trim() : '';
             };
             var profile = char.profile || {};
+            profile.nickname = get('cp-edit-nickname').replace(/^[\s@＠]+/, '');
             profile.personality = get('cp-edit-personality');
             profile.likes = get('cp-edit-likes');
             profile.quote = get('cp-edit-quote');
@@ -283,6 +363,7 @@
         generate: generate,
         ensureProfile: ensureProfile,
         regenerate: regenerate,
+        askRegenerate: askRegenerate,
         paintModal: paintModal,
         openEditor: openEditor
     };

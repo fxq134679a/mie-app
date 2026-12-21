@@ -95,10 +95,10 @@ async function calculateStorageSize() {
     const settingsKeys = [
         'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 'cModeTheme', 
         'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders', 
-        'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'alchemyRules', 'globalSendSound', 
+        'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'statusBarCategories', 'alchemyRules', 'globalSendSound', 
         'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets', 
         'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint', 'workshopSettings', 
-        'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder', 'homeLayoutPages', 
+        'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder', 'homeLayoutPages', 'homeLayoutPins', 
         'widgetTemplates', 'addedWidgets', 'backupReminderSettings', 'stUnlocked'
     ];
     settingsKeys.forEach(key => {
@@ -539,10 +539,10 @@ window.readBackupFile = readBackupFile;
 const IMPORT_SETTINGS_KEYS = [
     'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 'cModeTheme',
     'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders',
-    'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'alchemyRules', 'globalSendSound',
+    'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'statusBarCategories', 'alchemyRules', 'globalSendSound',
     'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets',
     'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint', 'workshopSettings',
-    'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder', 'homeLayoutPages',
+    'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder', 'homeLayoutPages', 'homeLayoutPins',
     'widgetTemplates', 'addedWidgets', 'backupReminderSettings', 'stUnlocked',
     'peekIconPresets'
 ];

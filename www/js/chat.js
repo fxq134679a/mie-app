@@ -318,16 +318,6 @@ function setupChatRoom() {
             switchScreen('memory-journal-screen');
             showPanel('none');
         });
-
-        // 小厨房（每个角色一间独立厨房）
-        const kitchenBtn = document.getElementById('kitchen-btn');
-        if (kitchenBtn) {
-            kitchenBtn.addEventListener('click', () => {
-                if (currentChatType !== 'private') { showToast('小厨房目前只支持私聊角色'); showPanel('none'); return; }
-                if (window.MieKitchen) window.MieKitchen.open(currentChatId);
-                showPanel('none');
-            });
-        }
     }
 
     /* 功能栏「日记」：打开这个角色的 Our Diaries 书架 */
@@ -1000,9 +990,6 @@ function openChatRoom(chatId, type) {
 
     // 液态玻璃进度条：进房同步该角色的进度（条保持隐藏，右缘左滑唤出）
     if (window.GlassBar) { try { window.GlassBar.sync(chat); } catch (e) { /* 忽略 */ } }
-
-    // 小厨房做饭卡浮层：进聊天室时刷新（有在烧的锅且开关开启才显示）
-    if (window.MieKitchen) { try { window.MieKitchen.dockRefresh(); } catch (e) { /* 忽略 */ } }
 
     //  Attach fidget effects for private chats
     if (type === 'private' && typeof fidgetAttach === 'function') {

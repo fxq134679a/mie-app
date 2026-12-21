@@ -15,7 +15,8 @@
    generateXiaohongshuNpcFeed, generateXiaohongshuNpcReactionForUserPost,
    generateXiaohongshuNpcReplyToUserComment, generateXiaohongshuNpcMoreComments,
    generateXiaohongshuNpcDmReply, generateXiaohongshuCharacterActivity,
-   generateXiaohongshuCharacterReactionToUserPost,
+   generateXiaohongshuCharacterFollowPost,
+   generateXiaohongshuCharacterReactionToUserPost, shouldXiaohongshuCharacterCommentOnUserPost,
    generateXiaohongshuCharacterReplyToUserComment,
    generateXiaohongshuCharacterMentionReply,
    applyNpcReaction, applyNpcCommentReply, applyNpcMoreComments,
@@ -53,10 +54,14 @@
     ];
     var XHS_DM_EMOJIS = ["😊", "😂", "🥺", "😭", "😳", "👍", "❤️", "✨", "🌸", "🍵", "🥰", "🤔", "😎", "🙌", "💌", "🫶"];
     var XHS_MAX_IMAGE_HEIGHT_RATIO = 4 / 3;
-    var XHS_TEXT_IMAGE_HEIGHT_RATIO = 1.18;
+    var XHS_MAX_PUBLISH_IMAGES = 9;
+    var XHS_TEXT_IMAGE_HEIGHT_RATIO = 4 / 3;
     var XHS_VIDEO_IMAGE_HEIGHT_RATIO = XHS_TEXT_IMAGE_HEIGHT_RATIO;
     var XHS_COVER_LOCAL_KEY = "xhs_cover_local";
     var XHS_COVER_STORAGE_KEY = "ai_phone_xiaohongshu_cover_v1";
+    var XHS_IMAGE_LIBRARY_KEY = "ai_phone_xiaohongshu_image_library_v1";
+    var XHS_IMAGE_LIBRARY_MAX = 12;
+    var XHS_TITLE_COVER_PALETTES = ["tomato", "butter", "mint", "sky", "lilac", "peach", "ink", "cream"];
 
     // ============================================================
     // 小工具
@@ -153,10 +158,11 @@
     function textImageFrameStyle() { return aspectStyle(XHS_TEXT_IMAGE_HEIGHT_RATIO); }
     function videoImageFrameStyle() { return aspectStyle(XHS_VIDEO_IMAGE_HEIGHT_RATIO); }
     function iconImageFrameStyle(note) {
+        // 卡片封面更高：一屏（2 列）只完整显示约 2 行 = 4 篇帖子，其余需要往下滑（对齐真实小红书）
         var variant = getNoteCardVariant(note);
-        if (variant === "compact") return aspectStyle("0.9");
-        if (variant === "regular") return aspectStyle(XHS_TEXT_IMAGE_HEIGHT_RATIO);
-        return aspectStyle("1.3333");
+        if (variant === "compact") return aspectStyle("1.3");
+        if (variant === "regular") return aspectStyle("1.42");
+        return aspectStyle("1.6");
     }
     function getImageFrameStyleAttr(width, height) {
         if (!width || !height || width <= 0 || height <= 0) return defaultImageFrameStyle();
@@ -287,7 +293,7 @@
     // ============================================================
     var ICON_PATHS = {
         heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
-        bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+        bookmark: '<path d="M12 2.8l2.74 5.55 6.13.89-4.43 4.32 1.05 6.1L12 16.78l-5.49 2.88 1.05-6.1-4.43-4.32 6.13-.89z"/>',
         comment: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
         send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
         smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>',
@@ -298,10 +304,14 @@
         more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
         chevronDown: '<path d="M6 9l6 6 6-6"/>',
         chevronLeft: '<path d="M15 18l-6-6 6-6"/>',
+        chevronRight: '<path d="M9 18l6-6-6-6"/>',
         trash: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
         imagePlus: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/><path d="M18.5 2.5v4M16.5 4.5h4"/>',
         plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
-        pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>'
+        pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+        globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 3.6 9 13.5 13.5 0 0 1-3.6 9 13.5 13.5 0 0 1-3.6-9A13.5 13.5 0 0 1 12 3z"/>',
+        moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+        users: '<path d="M16 20v-1.6a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20"/><circle cx="9" cy="7" r="3.2"/><path d="M22 20v-1.6a4 4 0 0 0-3-3.8"/><path d="M16.5 4.1a3.2 3.2 0 0 1 0 5.8"/>'
     };
     function icon(name, size, strokeWidth, filled) {
         return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="'
@@ -333,6 +343,8 @@
         selectedNoteId: null,
         busy: "idle",
         imageMap: {},
+        imageLibrary: [],
+        imageViewerIndex: null,
         bilingualExpanded: false,
         messagePanel: null,
         selectedDmThreadId: null,
@@ -360,10 +372,19 @@
         profileOpen: false,
         deleteTarget: null,
         pendingFeedAction: null,
-        draft: { title: "", body: "", tags: [], image: {} },
+        pendingGenerate: null,
+        noteMenuNoteId: null,
+        suppressNoteOpenUntil: 0,
+        draft: { type: "post", title: "", body: "", tags: [], image: {}, images: [], videoDataUrl: "", videoName: "", videoDescription: "", location: "", mentionIds: [], activeDraftId: null },
+        publishDraftsOpen: false,
+        profilePanel: null,
+        characterProfileId: null,
+        characterProfileScrollTop: 0,
+        characterProfileBackPanel: null,
         tagInput: "",
         settingsDraft: null,
         expandedPrompts: {},
+        expandedSettingGroups: {},
         profileDraft: null,
         mainScrollTop: 0
     };
@@ -381,10 +402,53 @@
         return new Set(S.state.socialGraph.following.map(accountKey));
     }
     function byCreatedDesc(a, b) { return b.createdAt.localeCompare(a.createdAt); }
+    // 关注页只显示「已关注 / 互相关注」的微信角色发的帖子（和抖音一样，关注了才会在关注页看到）
+    function followedCharacterIds() {
+        var ids = new Set();
+        S.state.socialGraph.following.forEach(function (account) {
+            if (account && account.type === "character" && account.id) ids.add(account.id);
+        });
+        return ids;
+    }
+    function characterFollowerIds() {
+        var ids = new Set();
+        S.state.socialGraph.followers.forEach(function (account) {
+            if (account && account.type === "character" && account.id) ids.add(account.id);
+        });
+        return ids;
+    }
+    function refreshXhsCharacters() {
+        if (typeof getXiaohongshuCharacterList !== "function") return S.characters || [];
+        var latest = getXiaohongshuCharacterList();
+        if (Array.isArray(latest)) S.characters = latest;
+        return S.characters || [];
+    }
+    function findCharacterById(characterId) {
+        if (!characterId) return null;
+        refreshXhsCharacters();
+        return (S.characters || []).find(function (character) { return character && character.id === characterId; }) || null;
+    }
+    function formatXiaohongshuFameSummary(fame) {
+        var f = normalizeXiaohongshuFame(fame);
+        var parts = [];
+        if (f.likesMin !== "" || f.likesMax !== "") {
+            var likesMin = f.likesMin !== "" ? f.likesMin : f.likesMax;
+            var likesMax = f.likesMax !== "" ? f.likesMax : f.likesMin;
+            parts.push("赞 " + Math.min(Number(likesMin), Number(likesMax)) + "~" + Math.max(Number(likesMin), Number(likesMax)));
+        }
+        parts.push("评 " + Math.min(Number(f.commentMin), Number(f.commentMax)) + "~" + Math.max(Number(f.commentMin), Number(f.commentMax)));
+        if (parts.length === 1 && !f.persona) parts = [];
+        return parts.length ? parts.join(" · ") : "未设置";
+    }
+    function updateXiaohongshuFameSummaryFromDraft() {
+        if (!S.settingsDraft) return;
+        var summaryEl = document.querySelector('#xhs-settings-page .xhs-settings-group[data-group="account"] .xhs-settings-group-summary');
+        if (summaryEl) summaryEl.textContent = formatXiaohongshuFameSummary(S.settingsDraft.fame);
+    }
     function discoverNotes() {
         var hidden = hiddenFeedNoteIds();
         return S.state.notes.filter(function (note) {
-            return note.type === "post" && note.feedScope !== "nearby" && !hidden.has(note.id);
+            return note.type === "post" && note.feedScope !== "nearby" && note.feedScope !== "follow" && !hidden.has(note.id);
         }).sort(byCreatedDesc);
     }
     function nearbyNotes() {
@@ -395,26 +459,83 @@
     }
     function followedNotes() {
         var hidden = hiddenFeedNoteIds();
-        var keys = followedAccountKeys();
+        var followedIds = followedCharacterIds();
         return S.state.notes.filter(function (note) {
-            if (note.source === "user" || hidden.has(note.id)) return false;
-            // 已关注账号的帖子
-            if (keys.has(noteAuthorKey(note))) return true;
-            // 角色发的帖子也显示在关注页
-            if (note.source === "character") return true;
-            return false;
+            if (note.source !== "character" || hidden.has(note.id)) return false;
+            if (note.feedScope === "nearby") return false;
+            // 关注页只有我们微信 APP 里创建的角色的帖子，且必须是已关注 / 互相关注的角色
+            return followedIds.has(note.authorId);
         }).sort(byCreatedDesc);
     }
     function videoNotes() {
         var hidden = hiddenFeedNoteIds();
         return S.state.notes.filter(function (note) {
-            return note.type === "video" && !hidden.has(note.id);
+            return note.type === "video" && note.feedScope !== "follow" && !hidden.has(note.id);
         }).sort(byCreatedDesc);
     }
     function activeHomeNotes() {
         if (S.homeFeedTab === "follow") return followedNotes();
         if (S.homeFeedTab === "video") return videoNotes();
         return discoverNotes();
+    }
+    // 信息流容量上限：和抖音一样，每个信息流最多保留 20 条；已满 20 条时再次刷新会先确认，确认后旧内容清空，
+    // 只有我点赞 / 收藏过的帖子继续保留在状态里（在「我的 → 赞过 / 收藏」里仍能看到），其余从首页消失。
+    var XHS_FEED_MAX_ITEMS = 20;
+    function parseFeedScope(tabId) {
+        if (tabId === "discover" || tabId === "video" || tabId === "follow") return tabId;
+        if (S.selectedTab === "video") return "nearby";
+        if (S.selectedTab === "home") {
+            if (S.homeFeedTab === "follow" || S.homeFeedTab === "video") return S.homeFeedTab;
+        }
+        return "discover";
+    }
+    function feedNotesByScope(scope) {
+        if (scope === "follow") return followedNotes();
+        if (scope === "video") return videoNotes();
+        if (scope === "nearby") return nearbyNotes();
+        return discoverNotes();
+    }
+    function feedScopeLabel(scope) {
+        if (scope === "follow") return "关注";
+        if (scope === "video") return "视频";
+        if (scope === "nearby") return "附近";
+        return "发现";
+    }
+    function isFeedScopeFull(scope) {
+        return feedNotesByScope(scope).length >= XHS_FEED_MAX_ITEMS;
+    }
+    function isNoteLikedOrSavedByUser(note) {
+        if (!note) return false;
+        var interactions = S.state.userInteractions || {};
+        return Boolean(note.liked || note.saved
+            || (interactions.likedNoteIds || []).indexOf(note.id) >= 0
+            || (interactions.savedNoteIds || []).indexOf(note.id) >= 0);
+    }
+    function clearFeedScopeForRefresh(scope) {
+        var oldNotes = feedNotesByScope(scope);
+        if (oldNotes.length === 0) return 0;
+        var oldIds = oldNotes.map(function (note) { return note.id; });
+        var oldIdSet = new Set(oldIds);
+        var keptCount = 0;
+        var remainingNotes = S.state.notes.filter(function (note) {
+            if (!oldIdSet.has(note.id)) return true;
+            // 我自己发布的笔记永远保留在「我的 → 笔记」里，不随信息流清空而删除
+            if (note.source === "user") return true;
+            if (isNoteLikedOrSavedByUser(note)) {
+                keptCount += 1;
+                return true;
+            }
+            return false;
+        });
+        persist(Object.assign({}, S.state, {
+            notes: remainingNotes,
+            feedHiddenNoteIds: Array.from(new Set(S.state.feedHiddenNoteIds.concat(oldIds)))
+        }));
+        if (S.selectedNoteId && oldIdSet.has(S.selectedNoteId)) {
+            S.selectedNoteId = null;
+            S.videoCommentsOpen = false;
+        }
+        return keptCount;
     }
     function activeVideoNoteIndex() {
         var notes = videoNotes();
@@ -442,6 +563,21 @@
         var idSet = new Set(ids);
         return S.state.notes.filter(function (note) { return idSet.has(note.id); })
             .sort(function (a, b) { return b.updatedAt.localeCompare(a.updatedAt); });
+    }
+    function myCommentEntries() {
+        var list = [];
+        S.state.notes.forEach(function (note) {
+            (note.comments || []).forEach(function (comment) {
+                if (comment.authorType === "user") list.push({ note: note, comment: comment });
+            });
+        });
+        list.sort(function (a, b) { return String(b.comment.createdAt || "").localeCompare(String(a.comment.createdAt || "")); });
+        return list;
+    }
+    function profileHistoryNotes() {
+        var ids = Array.isArray(S.state.recentViewedNoteIds) ? S.state.recentViewedNoteIds : [];
+        var map = new Map(S.state.notes.map(function (note) { return [note.id, note]; }));
+        return ids.map(function (id) { return map.get(id); }).filter(Boolean);
     }
     function dmNotifications() {
         return S.state.notifications.filter(function (item) { return item.type === "dm"; });
@@ -565,7 +701,7 @@
         if (actorName === S.state.profile.nickname) return "";
         return pickDefaultAvatar("notice:" + (actorName || seed));
     }
-    function userAvatar() { return ""; }
+    function userAvatar() { return (S.state.profile && S.state.profile.avatar) || ""; }
     function followedMentionCharacters() {
         var characterById = new Map(S.characters.map(function (character) { return [character.id, character]; }));
         return S.state.socialGraph.following
@@ -689,10 +825,104 @@
     }
 
     // ============================================================
+    // 角色帖子存档（角色主页专用，关注页刷新清空后仍保留）
+    // ============================================================
+    var XHS_CHARACTER_POST_ARCHIVE_KEY = "ai_phone_xiaohongshu_character_posts_v1";
+    var XHS_CHARACTER_POST_ARCHIVE_MAX = 80;
+    function loadCharacterPostArchive() {
+        try {
+            var raw = window.localStorage.getItem(XHS_CHARACTER_POST_ARCHIVE_KEY);
+            if (!raw) return {};
+            var parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+            var archive = {};
+            Object.keys(parsed).forEach(function (characterId) {
+                if (!characterId || !Array.isArray(parsed[characterId])) return;
+                var list = [];
+                parsed[characterId].forEach(function (item) {
+                    try {
+                        var note = normalizeXiaohongshuNote(item);
+                        if (note && note.source === "character" && note.authorId === characterId) list.push(note);
+                    } catch (error) { /* 跳过损坏的存档笔记 */ }
+                });
+                archive[characterId] = list.sort(byCreatedDesc).slice(0, XHS_CHARACTER_POST_ARCHIVE_MAX);
+            });
+            return archive;
+        } catch (error) {
+            return {};
+        }
+    }
+    function saveCharacterPostArchive(archive) {
+        try {
+            window.localStorage.setItem(XHS_CHARACTER_POST_ARCHIVE_KEY, JSON.stringify(archive || {}));
+        } catch (error) { /* 存储不可用时忽略 */ }
+    }
+    function upsertCharacterPostArchive(notes) {
+        var list = (Array.isArray(notes) ? notes : []).filter(function (note) {
+            return note && note.source === "character" && note.authorId && note.id;
+        });
+        if (!list.length) return;
+        var archive = loadCharacterPostArchive();
+        var changed = false;
+        list.forEach(function (note) {
+            var characterId = String(note.authorId);
+            var posts = Array.isArray(archive[characterId]) ? archive[characterId] : [];
+            var index = posts.findIndex(function (item) { return item.id === note.id; });
+            if (index >= 0) {
+                if (JSON.stringify(posts[index]) === JSON.stringify(note)) return;
+                posts[index] = note;
+                changed = true;
+            } else {
+                posts.unshift(note);
+                changed = true;
+            }
+            posts.sort(byCreatedDesc);
+            archive[characterId] = posts.slice(0, XHS_CHARACTER_POST_ARCHIVE_MAX);
+        });
+        if (changed) saveCharacterPostArchive(archive);
+    }
+    function syncCharacterPostArchiveFromState() {
+        if (!S.state || !Array.isArray(S.state.notes)) return;
+        upsertCharacterPostArchive(S.state.notes);
+    }
+    function getArchivedCharacterNotes(characterId) {
+        if (!characterId) return [];
+        var archive = loadCharacterPostArchive();
+        var archived = Array.isArray(archive[characterId]) ? archive[characterId] : [];
+        var merged = new Map();
+        archived.forEach(function (note) {
+            if (note && note.id) merged.set(note.id, note);
+        });
+        if (S.state && Array.isArray(S.state.notes)) {
+            S.state.notes.forEach(function (note) {
+                if (note && note.id && note.source === "character" && note.authorId === characterId) {
+                    merged.set(note.id, note);
+                }
+            });
+        }
+        return Array.from(merged.values()).sort(byCreatedDesc);
+    }
+    function ensureNoteFromCharacterArchive(noteId) {
+        if (!noteId || findNote(noteId)) return;
+        var archive = loadCharacterPostArchive();
+        var found = null;
+        Object.keys(archive).some(function (characterId) {
+            found = (archive[characterId] || []).find(function (note) { return note.id === noteId; }) || null;
+            return Boolean(found);
+        });
+        if (!found) return;
+        persist(Object.assign({}, S.state, {
+            notes: [found].concat(S.state.notes),
+            feedHiddenNoteIds: Array.from(new Set((S.state.feedHiddenNoteIds || []).concat([found.id])))
+        }));
+    }
+
+    // ============================================================
     // 状态持久化
     // ============================================================
     function persist(next) {
         S.state = saveXiaohongshuState(next);
+        syncCharacterPostArchiveFromState();
         return S.state;
     }
     function addFollowersToState(current, accounts, note) {
@@ -767,25 +997,166 @@
             else window.localStorage.removeItem(XHS_COVER_STORAGE_KEY);
         } catch (error) { /* 存储不可用时忽略 */ }
     }
+    // 图片库：用户在「设置 → 图片库」上传的图片，独立存 localStorage，生成帖子时随机用作封面
+    function normalizeImageLibraryList(raw) {
+        if (!Array.isArray(raw)) return [];
+        return raw.map(function (item) {
+            if (!item || typeof item !== "object") return null;
+            var dataUrl = typeof item.dataUrl === "string" && /^data:image\//i.test(item.dataUrl) ? item.dataUrl : "";
+            if (!dataUrl) return null;
+            return {
+                id: String(item.id || "").trim() || ("xhs_lib_" + Math.random().toString(36).slice(2, 9)),
+                dataUrl: dataUrl,
+                width: Number(item.width) > 0 ? Number(item.width) : 0,
+                height: Number(item.height) > 0 ? Number(item.height) : 0,
+                createdAt: Number(item.createdAt) || Date.now()
+            };
+        }).filter(Boolean).slice(0, XHS_IMAGE_LIBRARY_MAX);
+    }
+    function loadImageLibrary() {
+        try {
+            var raw = window.localStorage.getItem(XHS_IMAGE_LIBRARY_KEY);
+            if (!raw) return [];
+            return normalizeImageLibraryList(JSON.parse(raw));
+        } catch (error) {
+            return [];
+        }
+    }
+    function persistImageLibrary(candidate) {
+        try {
+            window.localStorage.setItem(XHS_IMAGE_LIBRARY_KEY, JSON.stringify(candidate));
+            S.imageLibrary = candidate;
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+    function getImageLibraryItem(id) {
+        if (!id) return null;
+        return (S.imageLibrary || []).find(function (item) { return item && item.id === id && item.dataUrl; }) || null;
+    }
+    function normalizeCoverPaletteKey(value) {
+        var key = String(value || "").trim().toLowerCase();
+        return XHS_TITLE_COVER_PALETTES.indexOf(key) >= 0 ? key : "";
+    }
 
     // ============================================================
     // 渲染：组件
     // ============================================================
+    function imageEffectClass(filter, crop) {
+        var f = normalizeXiaohongshuNoteImageFilter(filter);
+        var c = normalizeXiaohongshuNoteCrop(crop);
+        return "xhs-img-filter-" + f + (c !== "original" ? " xhs-img-crop-" + c.replace(":", "-") : "");
+    }
+    function xhsStringHash(text) {
+        var source = String(text || "");
+        var hash = 0;
+        for (var index = 0; index < source.length; index += 1) {
+            hash = ((hash << 5) - hash + source.charCodeAt(index)) | 0;
+        }
+        return Math.abs(hash);
+    }
+    function renderTitleCoverInner(note) {
+        var title = String(note && (note.coverTitle || note.title) || "").trim() || "今日分享";
+        var palette = normalizeCoverPaletteKey(note && note.coverPalette)
+            || XHS_TITLE_COVER_PALETTES[xhsStringHash(title + (note && note.id || "")) % XHS_TITLE_COVER_PALETTES.length];
+        return '<div class="cp-xhs-cover xhs-note-title-cover xhs-title-cover--' + palette + '">'
+            + '<span class="xhs-title-cover-quote" aria-hidden="true">“</span>'
+            + '<strong class="xhs-title-cover-text">' + esc(title) + '</strong>'
+            + '<span class="xhs-title-cover-spark" aria-hidden="true">✦</span>'
+            + '</div>';
+    }
+    function getNoteImageEntries(note) {
+        if (!note || note.type === "video") return [];
+        var entries = [];
+        if (Array.isArray(note.images)) {
+            note.images.forEach(function (img) {
+                if (img && img.dataUrl) {
+                    entries.push({
+                        dataUrl: img.dataUrl,
+                        description: img.description || "",
+                        width: img.width || note.imageWidth,
+                        height: img.height || note.imageHeight,
+                        filter: img.filter,
+                        crop: img.crop
+                    });
+                }
+            });
+        }
+        if (!entries.length) {
+            var libraryItem = getImageLibraryItem(note.libraryImageId);
+            if (libraryItem) {
+                entries.push({
+                    dataUrl: libraryItem.dataUrl,
+                    description: note.imageDescription || "",
+                    width: libraryItem.width,
+                    height: libraryItem.height,
+                    filter: "none",
+                    crop: "original"
+                });
+            }
+        }
+        if (!entries.length) {
+            var legacyUrl = S.imageMap[noteImageKey(note)] || "";
+            if (legacyUrl) {
+                entries.push({
+                    dataUrl: legacyUrl,
+                    description: note.imageDescription || "",
+                    width: note.imageWidth,
+                    height: note.imageHeight,
+                    filter: note.imageFilter,
+                    crop: note.imageCrop
+                });
+            }
+        }
+        return entries;
+    }
     function renderNoteImageInner(note, options) {
         options = options || {};
+        var clickable = Boolean(options.detail);
+        var entries = getNoteImageEntries(note);
+        if (note.type !== "video" && entries.length > 1 && !options.coverOnly) {
+            return '<div class="xhs-note-images-carousel" data-count="' + entries.length + '">'
+                + '<div class="xhs-note-images-scroll">'
+                + entries.map(function (img, index) {
+                    var tapAttrs = clickable ? ' data-action="detail-image-open" data-image-index="' + index + '" role="button" tabindex="0" aria-label="查看图片描述"' : "";
+                    return '<div class="xhs-note-images-slide' + (clickable ? " is-tappable" : "") + '"' + tapAttrs + '><img src="' + esc(img.dataUrl) + '" alt="图' + (index + 1) + '" class="' + imageEffectClass(img.filter, img.crop) + '" /></div>';
+                }).join("")
+                + '</div>'
+                + '<span class="xhs-note-images-counter">1/' + entries.length + '</span>'
+                + '<div class="xhs-note-images-dots">' + entries.map(function (_, index) {
+                    return '<i class="' + (index === 0 ? "is-active" : "") + '"></i>';
+                }).join("") + '</div>'
+                + '</div>';
+        }
+        if (note.type !== "video" && entries.length > 0) {
+            var firstImage = entries[0];
+            var badge = entries.length > 1 ? '<span class="xhs-note-images-badge">' + entries.length + ' 图</span>' : "";
+            var frameAttrs = clickable ? ' data-action="detail-image-open" data-image-index="0" role="button" tabindex="0" aria-label="查看图片描述"' : "";
+            return '<div class="xhs-note-real-image-frame' + (clickable ? " is-tappable" : "") + '" style="position:relative"' + frameAttrs + getImageFrameStyleAttr(firstImage.width || note.imageWidth, firstImage.height || note.imageHeight) + '>'
+                + '<img src="' + esc(firstImage.dataUrl) + '" alt="" class="xhs-note-real-image ' + imageEffectClass(firstImage.filter, firstImage.crop) + '" />' + badge + '</div>';
+        }
         var dataUrl = S.imageMap[noteImageKey(note)] || "";
         if (note.type === "video") {
+            if (note.videoDataUrl) {
+                return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoImageFrameStyle() + '>'
+                    + '<video class="xhs-video-real-video" src="' + esc(note.videoDataUrl) + '" muted playsinline preload="metadata"></video></div>';
+            }
             if (dataUrl) {
                 return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoImageFrameStyle() + '>'
-                    + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-video-real-image" /></div>';
+                    + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-video-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" /></div>';
             }
             var desc = note.videoDescription || note.imageDescription || "";
             return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoImageFrameStyle() + '><span>'
                 + (desc ? bilingualHtml(desc, "light") : esc(note.coverIcon)) + '</span></div>';
         }
+        // 生成帖子的两类封面：文字封面（纯色/彩色底 + 吸睛大字标题）/ 图片封面（图库图片，缺失时回退文字封面）
+        if (note.coverType === "text" || note.coverType === "image") {
+            return renderTitleCoverInner(note);
+        }
         if (dataUrl) {
             return '<div class="xhs-note-real-image-frame"' + getImageFrameStyleAttr(note.imageWidth, note.imageHeight) + '>'
-                + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-note-real-image" /></div>';
+                + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-note-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" /></div>';
         }
         if (note.imageDescription && note.imageDescription.trim() && !options.hideTextImageDescription) {
             return '<div class="cp-xhs-cover cp-xhs-cover--' + esc(note.tone) + ' xhs-note-text-image"' + textImageFrameStyle() + '><span>'
@@ -794,11 +1165,27 @@
         return '<div class="cp-xhs-cover cp-xhs-cover--' + esc(note.tone) + '"' + iconImageFrameStyle(note) + '>'
             + '<span class="cp-xhs-cover-icon">' + esc(note.coverIcon) + '</span></div>';
     }
+    function renderDetailImageViewer(note) {
+        if (S.imageViewerIndex == null) return "";
+        var entries = getNoteImageEntries(note);
+        var index = Math.max(0, Math.min(entries.length - 1, Number(S.imageViewerIndex) || 0));
+        var entry = entries[index];
+        if (!entry) return "";
+        var description = String(entry.description || "").trim();
+        return '<div class="xhs-image-viewer" data-action="image-viewer-close">'
+            + '<div class="xhs-image-viewer-card" data-action="image-viewer-keep">'
+            + '<div class="xhs-image-viewer-stage"><img src="' + esc(entry.dataUrl) + '" alt="图' + (index + 1) + '" /></div>'
+            + '<div class="xhs-image-viewer-caption">'
+            + '<div class="xhs-image-viewer-meta"><span>' + (index + 1) + ' / ' + entries.length + '</span><span>图片描述</span></div>'
+            + '<p>' + esc(description || "暂无图片描述") + '</p>'
+            + '<button type="button" class="xhs-image-viewer-close" data-action="image-viewer-close">关闭</button>'
+            + '</div></div></div>';
+    }
     function renderNoteCard(note, options) {
         options = options || {};
         var variant = getNoteCardVariant(note);
         return '<button type="button" class="cp-xhs-note-card cp-xhs-note-card--' + variant + '" data-action="open-note" data-note-id="' + esc(note.id) + '">'
-            + renderNoteImageInner(note, options)
+            + renderNoteImageInner(note, Object.assign({ coverOnly: true }, options))
             + '<div class="cp-xhs-note-body">'
             + '<strong>' + bilingualHtml(note.title, "xiaohongshu") + '</strong>'
             + '<p>' + bilingualHtml(note.body, "xiaohongshu") + '</p>'
@@ -823,7 +1210,7 @@
             return notes.map(function (note) {
                 return renderNoteCard(note, {
                     hideTextImageDescription: options.hideCharacterTextImages
-                        && note.source === "character" && note.type === "post"
+                        && note.source === "character" && note.type === "post" && note.feedScope !== "follow"
                 });
             }).join("");
         };
@@ -968,6 +1355,17 @@
         var visible = S.selectedTab !== "profile" && !S.selectedNoteId && !S.selectedDmThreadId;
         appbar.style.display = visible ? "" : "none";
         if (!visible) return;
+        // 首页左上角不再显示返回按钮：改为显示与图片一致的气泡图标（装饰，不可点），双击页面左上角返回主屏幕
+        var backBtn = appbar.querySelector(".cp-float-back");
+        var hideBack = S.selectedTab === "home";
+        if (backBtn) {
+            backBtn.style.display = hideBack ? "none" : "";
+            backBtn.setAttribute("aria-hidden", hideBack ? "true" : "false");
+            if (hideBack) backBtn.setAttribute("tabindex", "-1");
+            else backBtn.removeAttribute("tabindex");
+        }
+        var homeBubble = appbar.querySelector(".cp-xhs-home-bubble");
+        if (homeBubble) homeBubble.style.display = hideBack ? "" : "none";
         var titlesHtml = "";
         if (isMessageSubpage()) {
             titlesHtml = '<div class="cp-xhs-header-title is-active">' + esc(selectedMessagePanelTitle()) + '</div>';
@@ -982,15 +1380,8 @@
         }
         titles.innerHTML = titlesHtml;
         if (actions) {
-            if (isMessageSubpage()) {
-                actions.style.display = "none";
-            } else {
-                actions.style.display = "";
-                var refreshBtn = actions.querySelector('[data-action="feed-refresh"]');
-                var clearBtn = actions.querySelector('[data-action="feed-clear"]');
-                if (refreshBtn) refreshBtn.disabled = S.busy !== "idle";
-                if (clearBtn) clearBtn.disabled = S.busy !== "idle" || S.state.notes.length === 0;
-            }
+            // 右上角只保留搜索放大镜图标（与图片布局一致），仅在首页顶栏显示
+            actions.style.display = (!isMessageSubpage() && S.selectedTab === "home") ? "" : "none";
         }
     }
     function renderTabbar() {
@@ -1040,8 +1431,10 @@
         var showCaptionControls = !preview && note.id === (selectedNote() || {}).id;
         var dataUrl = S.imageMap[noteImageKey(note)] || "";
         var frameInner = "";
-        if (dataUrl) {
-            frameInner = '<img class="xhs-video-real-image" src="' + esc(dataUrl) + '" alt="" />';
+        if (note.videoDataUrl) {
+            frameInner = '<video class="xhs-video-real-video" src="' + esc(note.videoDataUrl) + '" controls playsinline preload="metadata"></video>';
+        } else if (dataUrl) {
+            frameInner = '<img class="xhs-video-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" src="' + esc(dataUrl) + '" alt="" />';
         } else if ((note.videoDescription || "").trim() || (note.imageDescription || "").trim()) {
             frameInner = '<div class="cp-xhs-video-frame-text">'
                 + bilingualHtml(note.videoDescription || note.imageDescription || "", "light") + '</div>';
@@ -1207,17 +1600,21 @@
             + '<button type="button" class="cp-xhs-detail-share" aria-label="分享" data-action="detail-share" data-note-id="' + esc(note.id) + '">' + icon("share", 25, 2) + '</button>'
             + '</div>'
             + '<article class="cp-xhs-note-detail xhs-note-detail-page">'
-            + '<div class="xhs-note-detail-media">' + renderNoteImageInner(note, {}) + '</div>'
+            + '<div class="xhs-note-detail-media">' + renderNoteImageInner(note, { detail: true }) + '</div>'
             + '<div class="cp-xhs-note-detail-card">'
             + '<h3>' + bilingualHtml(note.title, "xiaohongshu") + '</h3>'
             + '<p class="cp-xhs-note-detail-body">' + bilingualHtml(note.body, "xiaohongshu") + '</p>'
+            + (note.mentions && note.mentions.length
+                ? '<div class="xhs-note-detail-mentions">' + note.mentions.map(function (m) { return '<span>@' + esc(m.name || m.id) + '</span>'; }).join("") + '</div>'
+                : "")
+            + (note.location
+                ? '<div class="xhs-note-detail-location"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>' + esc(note.location) + '</span></div>'
+                : "")
             + (note.tags.length
                 ? '<div class="cp-xhs-note-detail-tags">' + note.tags.map(function (tag) { return '<em>#' + esc(tag) + '</em>'; }).join("") + '</div>'
                 : "")
             + '<div class="xhs-note-detail-meta-row">'
             + '<div class="cp-xhs-note-detail-time">' + esc(formatTime(note.createdAt)) + '</div>'
-            + '<button type="button" class="xhs-delete-note-btn" data-action="delete-note" data-note-id="' + esc(note.id) + '" aria-label="删除帖子">'
-            + icon("trash", 14, 2.1) + '删除</button>'
             + '</div></div>'
             + '<div class="cp-xhs-comment-section xhs-detail-comment-section">'
             + '<div class="cp-xhs-comment-count">共 ' + formatCount(note.commentCount) + ' 条评论</div>'
@@ -1249,7 +1646,22 @@
                     + '</div>'
                 : "")
             + '</div>';
+        html += renderDetailImageViewer(note);
         container.innerHTML = html;
+        bindDetailImageCarousel(container);
+    }
+    function bindDetailImageCarousel(container) {
+        var track = container.querySelector(".xhs-note-images-scroll");
+        if (!track) return;
+        var counter = container.querySelector(".xhs-note-images-counter");
+        var dots = Array.prototype.slice.call(container.querySelectorAll(".xhs-note-images-dots i"));
+        var total = dots.length || track.children.length;
+        track.addEventListener("scroll", function () {
+            var width = track.clientWidth || 1;
+            var index = Math.max(0, Math.min(total - 1, Math.round(track.scrollLeft / width)));
+            if (counter) counter.textContent = (index + 1) + "/" + total;
+            dots.forEach(function (dot, i) { dot.classList.toggle("is-active", i === index); });
+        }, { passive: true });
     }
 
     // ============================================================
@@ -1409,8 +1821,8 @@
             + '</div>'
             + '<div class="cp-xhs-profile-actions">'
             + '<div class="cp-xhs-profile-stats">'
-            + '<div><strong>' + formatCount(stats.followingCount) + '</strong><span>关注</span></div>'
-            + '<div><strong>' + formatCount(stats.followerCount) + '</strong><span>粉丝</span></div>'
+            + '<button type="button" data-action="profile-list-open" data-list="following"><strong>' + formatCount(stats.followingCount) + '</strong><span>关注</span></button>'
+            + '<button type="button" data-action="profile-list-open" data-list="followers"><strong>' + formatCount(stats.followerCount) + '</strong><span>粉丝</span></button>'
             + '<div><strong>' + formatCount(stats.likedAndSavedCount) + '</strong><span>获赞与收藏</span></div>'
             + '</div>'
             + '<button type="button" class="cp-xhs-profile-edit" data-action="profile-edit-open">编辑资料</button>'
@@ -1419,7 +1831,7 @@
             + '<div class="cp-xhs-profile-tools">'
             + '<div><strong>创作灵感</strong><span>学创作找灵感</span></div>'
             + '<div><strong>RED 创作大赛</strong><span>为新生代好作品助力</span></div>'
-            + '<div><strong>浏览记录</strong><span>看过的笔记</span></div>'
+            + '<button type="button" data-action="profile-list-open" data-list="history"><strong>浏览记录</strong><span>看过的笔记</span></button>'
             + '</div></div>'
             + '<div class="cp-xhs-profile-content">'
             + '<div class="cp-xhs-profile-tabs">'
@@ -1428,41 +1840,356 @@
             }).join("")
             + icon("search", 20, 1.55)
             + '</div>'
-            + renderWaterfall(splitColumns(profileNotes()), {})
+            + (S.profileTab === "comments" ? renderMyCommentsPane() : renderWaterfall(splitColumns(profileNotes()), {}))
             + '</div>';
         pane.innerHTML = html;
+    }
+    function renderMyCommentsPane() {
+        var entries = myCommentEntries();
+        if (!entries.length) return '<div class="cp-xhs-status"><p>暂无评论</p></div>';
+        return '<div class="xhs-my-comment-list">' + entries.map(function (entry) {
+            var note = entry.note;
+            var comment = entry.comment;
+            return '<button type="button" class="xhs-my-comment-item" data-action="open-note" data-note-id="' + esc(note.id) + '">'
+                + '<div class="xhs-my-comment-quote"><span>' + esc(note.authorName) + '</span>：' + esc(note.title) + '</div>'
+                + '<div class="xhs-my-comment-text">' + (comment.replyTo ? '<em>回复 ' + esc(comment.replyTo) + '：</em>' : '') + esc(comment.text) + '</div>'
+                + '<time>' + esc(formatTime(comment.createdAt)) + '</time>'
+                + '</button>';
+        }).join("") + '</div>';
+    }
+    function renderProfileListSheet() {
+        var sheet = el("xhs-profile-list-sheet");
+        if (!sheet) return;
+        var list = S.profilePanel;
+        if (!list) {
+            sheet.classList.remove("is-fullscreen");
+            sheet.innerHTML = "";
+            return;
+        }
+        var title = list === "following" ? "关注" : list === "followers" ? "粉丝" : "浏览记录";
+        var isFullPage = list === "following" || list === "followers";
+        sheet.classList.toggle("is-fullscreen", isFullPage);
+        var body = "";
+        var headerHtml = "";
+        if (isFullPage) {
+            refreshXhsCharacters();
+            var accounts = list === "following" ? S.state.socialGraph.following : S.state.socialGraph.followers;
+            body = accounts.length ? '<div class="xhs-profile-people-list">' + accounts.map(function (account) {
+                var isCharacter = account.type === "character";
+                var character = isCharacter ? findCharacterById(account.id) : null;
+                var displayName = character ? (resolveCharacterXiaohongshuDisplayName(character) || account.name) : account.name;
+                var avatar = isCharacter ? (getNoteAvatar({ source: "character", authorId: account.id, authorName: displayName, id: account.id }) || "") : "";
+                var inner = avatarHtml("xhs-profile-people-avatar", avatar, displayName)
+                    + '<div class="xhs-profile-people-info"><strong>' + esc(displayName) + '</strong><span>' + (isCharacter ? "角色" : "路人") + '</span></div>';
+                if (character) {
+                    return '<button type="button" class="xhs-profile-people-item is-clickable" data-action="character-profile-open" data-character-id="' + esc(account.id) + '">'
+                        + inner
+                        + '<span class="xhs-profile-people-arrow" aria-hidden="true">' + icon("chevronRight", 17, 2) + '</span>'
+                        + '</button>';
+                }
+                return '<div class="xhs-profile-people-item">' + inner + '</div>';
+            }).join("") + '</div>' : '<div class="xhs-profile-list-empty">暂无' + title + '</div>';
+            body = '<div class="xhs-profile-list-scroll">' + body + '</div>';
+            headerHtml = '<header class="xhs-profile-list-header">'
+                + '<button type="button" class="xhs-profile-list-back" data-action="profile-list-close" aria-label="返回">' + icon("chevronLeft", 24, 2.2) + '</button>'
+                + '<strong>' + title + '</strong>'
+                + '<span class="xhs-profile-list-total">' + accounts.length + '</span>'
+                + '</header>';
+        } else {
+            var notes = profileHistoryNotes();
+            body = notes.length ? '<div class="xhs-profile-history-list">' + notes.map(function (note) {
+                return '<button type="button" class="xhs-profile-history-item" data-action="open-note" data-note-id="' + esc(note.id) + '">'
+                    + '<div class="xhs-profile-history-thumb">' + renderNoteImageInner(note, { coverOnly: true, hideTextImageDescription: true }) + '</div>'
+                    + '<div class="xhs-profile-history-info"><strong>' + esc(note.title) + '</strong><span>' + esc(note.authorName) + ' · ' + esc(formatTime(note.createdAt)) + '</span></div>'
+                    + '</button>';
+            }).join("") + '</div>' : '<div class="xhs-profile-list-empty">暂无浏览记录</div>';
+            headerHtml = '<header class="xhs-profile-list-header"><strong>' + title + '</strong>'
+                + '<button type="button" class="xhs-sheet-close-btn" data-action="profile-list-close" aria-label="关闭">×</button></header>';
+        }
+        sheet.innerHTML = headerHtml + '<div class="xhs-profile-list-body">' + body + '</div>';
+    }
+
+    // ============================================================
+    // 角色个人主页（资料取自微信角色档案，帖子来自独立存档）
+    // ============================================================
+    function characterProfileText(value) {
+        if (Array.isArray(value)) {
+            return value.map(function (item) { return String(item || "").trim(); }).filter(Boolean).join("、");
+        }
+        return String(value || "").trim();
+    }
+    function getCharacterXhsHandle(character, displayName) {
+        var seed = xhsStringHash(String(character.id || "") + "|" + String(displayName || ""));
+        return String(100000000 + (seed % 899999999));
+    }
+    function seededCharacterStat(character, displayName, key, min, max) {
+        var seed = xhsStringHash(String(character.id || "") + "|" + String(displayName || "") + "|" + key);
+        return min + (seed % (max - min + 1));
+    }
+    function getCharacterProfileStats(character, displayName, posts) {
+        var tier = typeof getXiaohongshuCharacterHeatTier === "function"
+            ? getXiaohongshuCharacterHeatTier(character)
+            : "ordinary";
+        var ranges = {
+            superstar: { followers: [680000, 2680000], following: [12, 96] },
+            celebrity: { followers: [120000, 760000], following: [24, 180] },
+            influencer: { followers: [12000, 86000], following: [42, 320] },
+            ordinary: { followers: [86, 680], following: [36, 280] }
+        };
+        var range = ranges[tier] || ranges.ordinary;
+        var likedAndSaved = (posts || []).reduce(function (total, note) {
+            return total + (Number(note.likeCount) || 0) + (Number(note.saveCount) || 0);
+        }, 0);
+        return {
+            followers: seededCharacterStat(character, displayName, "followers", range.followers[0], range.followers[1]),
+            following: seededCharacterStat(character, displayName, "following", range.following[0], range.following[1]),
+            likedAndSaved: likedAndSaved
+        };
+    }
+    function syncCharacterTopbarVisibility(page) {
+        if (!page) return;
+        var bar = page.querySelector(".xhs-char-topbar");
+        if (bar) bar.classList.toggle("is-visible", page.scrollTop > 140);
+    }
+    function renderCharacterProfilePage() {
+        var page = el("xhs-character-page");
+        if (!page) return;
+        var character = S.characterProfileId ? findCharacterById(S.characterProfileId) : null;
+        var shouldShow = Boolean(character) && !S.selectedNoteId && !S.selectedDmThreadId;
+        if (!shouldShow) {
+            if (page.style.display !== "none" && page.innerHTML) {
+                S.characterProfileScrollTop = page.scrollTop || 0;
+            }
+            page.style.display = "none";
+            page.innerHTML = "";
+            return;
+        }
+        var savedScroll = page.style.display !== "none" ? (page.scrollTop || 0) : (S.characterProfileScrollTop || 0);
+        var profile = character.profile || {};
+        var displayName = resolveCharacterXiaohongshuDisplayName(character)
+            || characterProfileText(character.name || character.remarkName || character.realName) || "角色";
+        var roleName = characterProfileText(character.name || character.remarkName || character.realName) || displayName;
+        var quote = characterProfileText(profile.quote) || "这个人很神秘，什么都没有留下。";
+        var avatar = getNoteAvatar({ source: "character", authorId: character.id, authorName: displayName, id: character.id });
+        var posts = getArchivedCharacterNotes(character.id);
+        var stats = getCharacterProfileStats(character, displayName, posts);
+        var isFollowing = S.state.socialGraph.following.some(function (account) {
+            return account && account.type === "character" && account.id === character.id;
+        });
+        var isMutual = isFollowing && characterFollowerIds().has(character.id);
+        var followLabel = isMutual ? "互相关注" : (isFollowing ? "已关注" : "关注");
+        var coverTones = ["rose", "amber", "violet", "teal"];
+        var coverTone = coverTones[xhsStringHash(String(character.id || "") + "|" + displayName) % coverTones.length];
+        var coverStyle = character.avatar
+            ? ' style="background-image:linear-gradient(180deg, rgba(18,18,24,0.42) 0%, rgba(18,18,24,0.72) 58%, rgba(15,16,20,0.92) 100%), url(' + esc(character.avatar) + ')"'
+            : "";
+        var postsHtml = posts.length
+            ? renderWaterfall(splitColumns(posts), {})
+            : '<div class="xhs-char-empty">还没有发布笔记</div>';
+        var html = '<div class="xhs-char-topbar">'
+            + '<button type="button" data-action="character-profile-back" aria-label="返回">' + icon("chevronLeft", 22, 2.2) + '</button>'
+            + '<strong>' + esc(displayName) + '</strong>'
+            + '</div>'
+            + '<div class="xhs-char-hero" data-tone="' + coverTone + '">'
+            + '<div class="xhs-char-cover xhs-char-tone-' + coverTone + '"' + coverStyle + '></div>'
+            + '<div class="xhs-char-main">'
+            + '<div class="xhs-char-avatar-wrap">'
+            + avatarHtml("xhs-char-avatar", avatar, displayName)
+            + '</div>'
+            + '<div class="xhs-char-meta">'
+            + '<h3 class="xhs-char-name">' + esc(displayName) + '</h3>'
+            + '<span class="xhs-char-role">角色昵称：' + esc(roleName) + '</span>'
+            + '<span class="xhs-char-handle">小红书号：' + esc(getCharacterXhsHandle(character, displayName)) + '</span>'
+            + '</div></div>'
+            + '<div class="xhs-char-bio">'
+            + '<p class="xhs-char-quote">' + esc(quote) + '</p>'
+            + '</div>'
+            + '<div class="xhs-char-actions">'
+            + '<div class="xhs-char-stats">'
+            + '<div><strong>' + formatCount(stats.following) + '</strong><span>关注</span></div>'
+            + '<div><strong>' + formatCount(stats.followers) + '</strong><span>粉丝</span></div>'
+            + '<div><strong>' + formatCount(stats.likedAndSaved) + '</strong><span>获赞与收藏</span></div>'
+            + '</div>'
+            + '<button type="button" class="xhs-char-follow-btn' + (isFollowing ? " is-following" : "") + '" data-action="character-profile-follow" data-character-id="' + esc(character.id) + '">' + followLabel + '</button>'
+            + '</div>'
+            + '</div>'
+            + '<div class="xhs-char-content">'
+            + '<div class="xhs-char-tabs"><span>笔记</span><em>' + posts.length + '</em></div>'
+            + postsHtml
+            + '</div>';
+        page.style.display = "block";
+        page.innerHTML = html;
+        page.scrollTop = savedScroll;
+        S.characterProfileScrollTop = savedScroll;
+        syncCharacterTopbarVisibility(page);
+    }
+    function openCharacterProfile(characterId) {
+        var character = findCharacterById(characterId);
+        if (!character) {
+            notice("角色不存在或已被删除");
+            return;
+        }
+        S.characterProfileBackPanel = S.profilePanel || S.characterProfileBackPanel || null;
+        S.profilePanel = null;
+        S.characterProfileId = character.id;
+        S.characterProfileScrollTop = 0;
+        refresh();
+        var page = el("xhs-character-page");
+        if (page) {
+            page.scrollTop = 0;
+            syncCharacterTopbarVisibility(page);
+        }
+    }
+    function closeCharacterProfile() {
+        if (!S.characterProfileId) return;
+        S.characterProfileId = null;
+        S.characterProfileScrollTop = 0;
+        var backPanel = S.characterProfileBackPanel;
+        S.characterProfileBackPanel = null;
+        if (backPanel) S.profilePanel = backPanel;
+        refresh();
+    }
+    function toggleCharacterProfileFollow(characterId) {
+        var character = findCharacterById(characterId);
+        if (!character) return;
+        var following = S.state.socialGraph.following.slice();
+        var key = accountKey({ type: "character", id: character.id });
+        var index = following.findIndex(function (account) { return accountKey(account) === key; });
+        var wasFollowing = index >= 0;
+        if (wasFollowing) following.splice(index, 1);
+        else following.unshift(makeCharacterAccount(character));
+        persist(Object.assign({}, S.state, {
+            socialGraph: Object.assign({}, S.state.socialGraph, { following: following }),
+            profile: Object.assign({}, S.state.profile, {
+                followingCount: following.length,
+                followerCount: S.state.socialGraph.followers.length
+            })
+        }));
+        notice(wasFollowing ? "已取消关注" : "已关注");
+        refreshAfterStateChange();
     }
 
     // ============================================================
     // 渲染：弹层（发布 / 设置 / 编辑资料 / 确认）
     // ============================================================
+    var XHS_IMAGE_FILTER_OPTIONS = [
+        { id: "none", label: "原图" }, { id: "warm", label: "暖调" }, { id: "mono", label: "黑白" },
+        { id: "vintage", label: "复古" }, { id: "fresh", label: "清新" }, { id: "cool", label: "冷调" }
+    ];
+    var XHS_IMAGE_CROP_OPTIONS = [
+        { id: "original", label: "原图" }, { id: "1:1", label: "1:1" }, { id: "3:4", label: "3:4" }, { id: "4:3", label: "4:3" }, { id: "4:5", label: "4:5" }
+    ];
+    function draftTagSuggestions(draft) {
+        var source = ((draft.title || "") + " " + (draft.body || "")).trim();
+        var existing = S.tagInput.split(/[,，、#\s]+/).filter(Boolean);
+        var pool = ["日常", "分享", "记录", "美食", "旅行", "穿搭", "拍照", "周末", "治愈", "探店", "好物", "心情", "风景", "OOTD"];
+        source.split(/[,，。！？!?、#\s\n]+/).forEach(function (part) {
+            var cleaned = part.replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, "");
+            if (cleaned.length >= 2 && cleaned.length <= 8) pool.unshift(cleaned);
+            else if (cleaned.length > 8) {
+                for (var i = 0; i + 4 <= Math.min(cleaned.length, 16); i += 4) pool.unshift(cleaned.slice(i, i + 4));
+            }
+        });
+        var out = [];
+        pool.forEach(function (tag) {
+            if (!tag || existing.indexOf(tag) >= 0 || out.indexOf(tag) >= 0) return;
+            out.push(tag);
+        });
+        return out.slice(0, 6);
+    }
     function renderPublishSheet() {
         var sheet = el("xhs-publish-sheet");
         if (!sheet) return;
+        var drafts = Array.isArray(S.state.publishDrafts) ? S.state.publishDrafts : [];
+        if (S.publishDraftsOpen) {
+            sheet.innerHTML = '<header><strong>草稿箱</strong>'
+                + '<div class="xhs-publish-header-actions">'
+                + '<button type="button" class="xhs-publish-draft-back" data-action="publish-drafts-close">返回编辑</button>'
+                + '<button type="button" class="xhs-sheet-close-btn" data-action="publish-close" aria-label="关闭">×</button></div></header>'
+                + '<div class="xhs-publish-drafts-list">'
+                + (drafts.length ? drafts.map(function (draft) {
+                    var summary = (draft.title || draft.body || "").trim().slice(0, 26) || "未命名草稿";
+                    return '<div class="xhs-publish-draft-item" data-draft-id="' + esc(draft.id) + '">'
+                        + '<div class="xhs-publish-draft-info"><strong>' + esc(summary) + '</strong>'
+                        + '<span>' + (draft.type === "video" ? "视频" : "图文") + (draft.images && draft.images.length ? " · " + draft.images.length + " 图" : "") + ' · ' + esc(formatTime(draft.createdAt)) + '</span></div>'
+                        + '<div class="xhs-publish-draft-actions">'
+                        + '<button type="button" data-action="publish-draft-load" data-id="' + esc(draft.id) + '">继续编辑</button>'
+                        + '<button type="button" data-action="publish-draft-delete" data-id="' + esc(draft.id) + '">删除</button>'
+                        + '</div></div>';
+                }).join("") : '<div class="xhs-publish-drafts-empty">暂无草稿</div>')
+                + '</div>';
+            return;
+        }
+        var type = S.draft.type === "video" ? "video" : "post";
+        var images = Array.isArray(S.draft.images) ? S.draft.images : [];
         var image = S.draft.image || {};
         var left = "";
-        if (image.dataUrl === undefined && image.description === undefined) {
-            left = '<div class="xhs-image-upload-area"><div class="xhs-publish-placeholder">'
-                + icon("imagePlus", 42, 1.5)
+        if (type === "video") {
+            left = '<div class="xhs-publish-video-area">'
+                + (S.draft.videoDataUrl
+                    ? '<video class="xhs-publish-video-preview" src="' + esc(S.draft.videoDataUrl) + '" controls playsinline></video>'
+                    : '<div class="xhs-publish-video-placeholder">' + icon("imagePlus", 42, 1.5) + '<span>上传视频</span><small>本地保存，最多 1.5MB</small></div>')
                 + '<div class="xhs-placeholder-actions">'
-                + '<button type="button" data-action="publish-pick-image">上传图片</button>'
-                + '<button type="button" data-action="publish-image-desc">描述图片</button>'
-                + '</div></div></div>';
+                + '<button type="button" data-action="publish-pick-video">' + (S.draft.videoDataUrl ? "更换视频" : "选择视频") + '</button>'
+                + (S.draft.videoDataUrl ? '<button type="button" data-action="publish-remove-video">移除</button>' : "")
+                + '</div>'
+                + '<textarea class="xhs-publish-video-desc" data-field="draft-video-desc" rows="3" maxlength="300" placeholder="描述视频内容（角色和路人会读取，不显示在画面上）">' + esc(S.draft.videoDescription || "") + '</textarea>'
+                + '</div>';
+        } else if (images.length > 0) {
+            left = '<div class="xhs-publish-images">'
+                + images.map(function (item, index) {
+                    var filter = normalizeXiaohongshuNoteImageFilter(item.filter);
+                    var crop = normalizeXiaohongshuNoteCrop(item.crop);
+                    var filterLabel = (XHS_IMAGE_FILTER_OPTIONS.find(function (o) { return o.id === filter; }) || {}).label || "原图";
+                    var cropLabel = (XHS_IMAGE_CROP_OPTIONS.find(function (o) { return o.id === crop; }) || {}).label || "原图";
+                    return '<div class="xhs-publish-image-row" data-index="' + index + '">'
+                        + '<div class="xhs-publish-image-thumb"><img src="' + esc(item.dataUrl) + '" alt="" class="' + imageEffectClass(filter, crop) + '" />'
+                        + '<button type="button" class="xhs-publish-image-remove" data-action="publish-remove-image" data-index="' + index + '" aria-label="移除图片">×</button></div>'
+                        + '<div class="xhs-publish-image-tools">'
+                        + '<button type="button" class="xhs-publish-chip" data-action="publish-image-filter" data-index="' + index + '">滤镜 · ' + esc(filterLabel) + '</button>'
+                        + '<button type="button" class="xhs-publish-chip" data-action="publish-image-crop" data-index="' + index + '">比例 · ' + esc(cropLabel) + '</button>'
+                        + '</div>'
+                        + '<textarea class="xhs-publish-image-desc" data-field="draft-image-desc" data-index="' + index + '" rows="3" maxlength="300" placeholder="描述这张图（不显示在图片上，角色和路人能读到）">' + esc(item.description || "") + '</textarea>'
+                        + '</div>';
+                }).join("")
+                + '</div>'
+                + '<button type="button" class="xhs-publish-add-image-btn" data-action="publish-pick-image"'
+                + (images.length >= XHS_MAX_PUBLISH_IMAGES ? " disabled" : "") + '>'
+                + (images.length >= XHS_MAX_PUBLISH_IMAGES ? "已达 " + XHS_MAX_PUBLISH_IMAGES + " 张上限" : "继续添加图片（" + images.length + "/" + XHS_MAX_PUBLISH_IMAGES + "）") + '</button>';
         } else if (image.dataUrl) {
-            left = '<div class="xhs-image-upload-area is-image-preview"' + getImageFrameStyleAttr(image.width, image.height) + ' data-action="publish-pick-image">'
+            left = '<div class="xhs-image-upload-area is-image-preview" data-action="publish-pick-image">'
                 + '<img src="' + esc(image.dataUrl) + '" alt="Preview" class="xhs-publish-preview-img" /></div>'
                 + '<button type="button" class="xhs-upload-change-btn" data-action="publish-cancel-image">取消并重新选择</button>';
-        } else {
+        } else if (image.description !== undefined) {
             left = '<div class="xhs-image-upload-area is-text-mode"><div class="xhs-text-image-preview">'
                 + esc(image.description && image.description.trim() ? image.description : "在此区域下方输入描述\n即可生成文字图片")
                 + '</div></div>'
                 + '<div class="xhs-publish-field"><label>文字图片内容</label>'
                 + '<textarea data-field="draft-image-desc" placeholder="输入文字描述...">' + esc(image.description || "") + '</textarea></div>'
                 + '<button type="button" class="xhs-upload-change-btn" data-action="publish-cancel-image">取消并重新选择</button>';
+        } else {
+            left = '<div class="xhs-image-upload-area"><div class="xhs-publish-placeholder">'
+                + icon("imagePlus", 42, 1.5)
+                + '<span>上传图片</span>'
+                + '<small>可多选，最多 ' + XHS_MAX_PUBLISH_IMAGES + ' 张</small>'
+                + '<div class="xhs-placeholder-actions">'
+                + '<button type="button" data-action="publish-pick-image">上传图片</button>'
+                + '<button type="button" data-action="publish-image-desc">描述图片</button>'
+                + '</div></div></div>';
         }
+        var suggestions = draftTagSuggestions(S.draft);
+        var selectedMentions = Array.isArray(S.draft.mentionIds) ? S.draft.mentionIds : [];
+        var mentionCharacters = (S.characters || []).slice(0, 24);
         var canSubmit = S.busy === "idle" && (S.draft.title.trim() || S.draft.body.trim());
         sheet.innerHTML = '<header><strong>发布新笔记</strong>'
-            + '<button type="button" class="xhs-sheet-close-btn" data-action="publish-close" aria-label="关闭">×</button></header>'
+            + '<div class="xhs-publish-header-actions">'
+            + '<button type="button" class="xhs-publish-draft-btn" data-action="publish-save-draft">存草稿</button>'
+            + '<button type="button" class="xhs-publish-draft-btn" data-action="publish-drafts-open">草稿箱' + (drafts.length ? '(' + drafts.length + ')' : '') + '</button>'
+            + '<button type="button" class="xhs-sheet-close-btn" data-action="publish-close" aria-label="关闭">×</button></div></header>'
+            + '<div class="xhs-publish-type-tabs">'
+            + '<button type="button" class="' + (type === "post" ? "is-active" : "") + '" data-action="publish-type" data-type="post">图文</button>'
+            + '<button type="button" class="' + (type === "video" ? "is-active" : "") + '" data-action="publish-type" data-type="video">视频</button>'
+            + '</div>'
             + '<div class="xhs-publish-content">'
             + '<div class="xhs-publish-left">' + left + '</div>'
             + '<div class="xhs-publish-right">'
@@ -1470,17 +2197,87 @@
             + '<textarea class="xhs-publish-body-input" data-field="draft-body" placeholder="添加正文，和大家分享你的见闻...">' + esc(S.draft.body) + '</textarea>'
             + '<div class="xhs-publish-tag-input"><span>#</span>'
             + '<input data-field="draft-tags" value="' + esc(S.tagInput) + '" placeholder="添加标签，用空格或逗号分隔" /></div>'
+            + (suggestions.length ? '<div class="xhs-publish-suggestions">' + suggestions.map(function (tag) {
+                return '<button type="button" class="xhs-publish-suggestion" data-action="publish-add-tag" data-tag="' + esc(tag) + '">#' + esc(tag) + '</button>';
+            }).join("") + '</div>' : "")
+            + '<div class="xhs-publish-location-row">'
+            + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>'
+            + '<input data-field="draft-location" maxlength="30" placeholder="添加地点" value="' + esc(S.draft.location || "") + '" /></div>'
+            + (mentionCharacters.length ? '<div class="xhs-publish-mentions"><span class="xhs-publish-mentions-label">@ 提及角色</span>'
+                + '<div class="xhs-publish-mention-chips">' + mentionCharacters.map(function (character) {
+                    var name = resolveCharacterXiaohongshuDisplayName(character) || character.name || "角色";
+                    var active = selectedMentions.indexOf(character.id) >= 0;
+                    return '<button type="button" class="' + (active ? "is-active" : "") + '" data-action="publish-toggle-mention" data-id="' + esc(character.id) + '">@' + esc(name) + '</button>';
+                }).join("") + '</div></div>' : "")
             + '<div class="xhs-publish-actions">'
             + '<button type="button" class="xhs-publish-submit-btn" data-action="publish-submit"' + (canSubmit ? "" : " disabled") + '>'
             + (S.busy === "publish" ? '<span class="cp-spin"></span>' : icon("send", 18, 2))
-            + '发布笔记</button>'
+            + (type === "video" ? '发布视频' : '发布笔记') + '</button>'
             + '</div></div></div>';
     }
-    function renderSettingsSheet() {
-        var sheet = el("xhs-settings-sheet");
-        if (!sheet) return;
+    // 日间 / 夜间主题：把 xhs-theme-dark 挂到 #xiaohongshu-screen 上，整页与所有弹层一起切换
+    function applyXhsTheme(theme) {
+        var screen = el("xiaohongshu-screen");
+        if (!screen) return;
+        var isDark = theme === "dark";
+        screen.classList.toggle("xhs-theme-dark", isDark);
+        screen.classList.toggle("xhs-theme-light", !isDark);
+        screen.setAttribute("data-xhs-theme", isDark ? "dark" : "light");
+    }
+    // 设置：全屏整页（从「我的」右上角 ··· 进入）。同一类设置收进一张分组卡，点标题折叠 / 展开。
+    var SETTINGS_GROUP_DEFS = [
+        { id: "account", title: "账号热度", icon: "sparkles" },
+        { id: "preference", title: "偏好设置", icon: "sparkles" },
+        { id: "feedcount", title: "生成数量", icon: "pencil" },
+        { id: "follow", title: "关注角色", icon: "users" },
+        { id: "interaction", title: "角色互动", icon: "sparkles" },
+        { id: "translation", title: "双语翻译", icon: "globe" },
+        { id: "participants", title: "参与角色", icon: "users" },
+        { id: "prompts", title: "提示词", icon: "pencil" }
+    ];
+    function renderSettingsLibraryCardHtml() {
+        var items = Array.isArray(S.imageLibrary) ? S.imageLibrary : [];
+        var count = items.length;
+        var thumbs = items.map(function (item) {
+            return '<div class="xhs-settings-library-item">'
+                + '<img src="' + esc(item.dataUrl) + '" alt="" />'
+                + '<button type="button" class="xhs-settings-library-remove" data-action="settings-library-remove" data-id="' + esc(item.id) + '" aria-label="删除图片">×</button>'
+                + '</div>';
+        }).join("");
+        return '<div class="xhs-settings-library-card">'
+            + '<div class="xhs-settings-library-head">'
+            + '<span class="xhs-settings-theme-icon">' + icon("imagePlus", 18, 1.8) + '</span>'
+            + '<strong class="xhs-settings-library-title">图片库</strong>'
+            + '<span class="xhs-settings-library-count">' + count + '/' + XHS_IMAGE_LIBRARY_MAX + '</span>'
+            + '<button type="button" class="xhs-settings-library-upload" data-action="settings-library-pick">上传图片</button>'
+            + '</div>'
+            + '<div class="xhs-settings-library-grid' + (count === 0 ? " is-empty" : "") + '">'
+            + (count > 0 ? thumbs : '<div class="xhs-settings-library-empty">暂无图片</div>')
+            + '</div></div>';
+    }
+    function renderSettingsPage() {
+        var page = el("xhs-settings-page");
+        if (!page) return;
         var draft = S.settingsDraft;
-        if (!draft) { sheet.innerHTML = ""; return; }
+        if (!S.settingsOpen || !draft) {
+            page.style.display = "none";
+            page.innerHTML = "";
+            return;
+        }
+        var prevScroll = 0;
+        var prevScroller = el("xhs-settings-scroll");
+        if (page.style.display !== "none" && prevScroller) prevScroll = prevScroller.scrollTop;
+
+        var currentTheme = draft.theme === "dark" ? "dark" : "light";
+        var themeCardHtml = '<div class="xhs-settings-theme-card">'
+            + '<span class="xhs-settings-theme-icon">' + icon(currentTheme === "dark" ? "moon" : "sparkles", 18, 1.8) + '</span>'
+            + '<strong class="xhs-settings-theme-title">主题模式</strong>'
+            + '<div class="xhs-settings-theme-switch" role="group" aria-label="主题模式">'
+            + '<button type="button" class="' + (currentTheme === "light" ? "is-active" : "") + '" data-action="settings-theme" data-theme="light" aria-pressed="' + (currentTheme === "light" ? "true" : "false") + '">日间</button>'
+            + '<button type="button" class="' + (currentTheme === "dark" ? "is-active" : "") + '" data-action="settings-theme" data-theme="dark" aria-pressed="' + (currentTheme === "dark" ? "true" : "false") + '">夜间</button>'
+            + '</div></div>';
+        var libraryCardHtml = renderSettingsLibraryCardHtml();
+
         var prompts = [
             { key: "npcIdentityGuardPrompt", label: "NPC身份保护", value: draft.npcIdentityGuardPrompt != null ? draft.npcIdentityGuardPrompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcIdentityGuardPrompt },
             { key: "npcFeedPrompt", label: "帖子生成", value: draft.npcFeedPrompt },
@@ -1490,49 +2287,187 @@
             { key: "npcDmReplyPrompt", label: "回复私信", value: draft.npcDmReplyPrompt != null ? draft.npcDmReplyPrompt : "" },
             { key: "bilingualTranslationPrompt", label: "双语翻译", value: draft.bilingualTranslationPrompt || DEFAULT_XIAOHONGSHU_SETTINGS.bilingualTranslationPrompt }
         ];
-        var toggleRow = function (title, sub, checked, key) {
-            return '<div class="xhs-settings-toggle-row"><div><strong>' + title + '</strong><span>' + sub + '</span></div>'
-                + '<button type="button" class="xhs-toggle ' + (checked ? "is-checked" : "") + '" data-action="settings-toggle" data-key="' + key + '" aria-label="' + title + '"></button></div>';
+        var toggleRow = function (title, checked, key) {
+            return '<div class="xhs-settings-toggle-row"><strong>' + title + '</strong>'
+                + '<button type="button" class="xhs-toggle ' + (checked ? "is-checked" : "") + '" data-action="settings-toggle" data-key="' + key + '" aria-label="' + title + '" aria-pressed="' + (checked ? "true" : "false") + '"></button></div>';
         };
         var participants = S.characters.length === 0
             ? '<span class="xhs-settings-edit-participants-empty">暂无角色</span>'
             : S.characters.map(function (character) {
                 var selected = draft.participantCharacterIds.indexOf(character.id) >= 0;
-                return '<button type="button" class="' + (selected ? "is-selected" : "") + '" data-action="settings-participant" data-id="' + esc(character.id) + '">'
+                return '<button type="button" class="' + (selected ? "is-selected" : "") + '" data-action="settings-participant" data-id="' + esc(character.id) + '" aria-pressed="' + (selected ? "true" : "false") + '">'
                     + '<span>' + (character.avatar ? '<img src="' + esc(character.avatar) + '" alt="" />' : esc((character.name || "?").slice(0, 1))) + '</span>'
                     + '<em>' + esc(character.name) + '</em></button>';
             }).join("");
-        sheet.innerHTML = '<header class="xhs-profile-edit-header"><strong>小红书设置</strong>'
-            + '<button type="button" class="xhs-sheet-close-btn" data-action="settings-close" aria-label="关闭">×</button></header>'
-            + '<div class="xhs-profile-edit-body">'
-            + '<div class="xhs-profile-edit-field">'
-            + '<span class="xhs-profile-edit-section-title">INTERACTION <em>角色互动概率</em></span>'
-            + '<input class="xhs-profile-edit-pill" type="number" min="0" max="100" data-field="settings-probability" value="' + esc(draft.sendToCharacterProbability) + '" placeholder="发给角色的概率 (0–100)" />'
+        var probabilityValue = draft.sendToCharacterProbability;
+        var probabilityShown = (probabilityValue === "" || probabilityValue == null) ? 0 : probabilityValue;
+        var bilingualOn = draft.bilingualTranslationEnabled !== false;
+        var collapseOn = draft.collapseBilingualTranslation !== false;
+        var selectedCount = draft.participantCharacterIds.length;
+        // 「关注角色」：和抖音一样，可以在这里关注角色；关注 / 互相关注的角色才会出现在首页「关注」页
+        var followedChars = [];
+        var otherChars = [];
+        var followerIds = characterFollowerIds();
+        var followingIds = followedCharacterIds();
+        S.characters.forEach(function (character) {
+            if (followerIds.has(character.id)) followedChars.push(character);
+            else otherChars.push(character);
+        });
+        var followRow = function (character) {
+            var displayName = resolveCharacterXiaohongshuDisplayName(character);
+            var isFollowing = followingIds.has(character.id);
+            var isFollower = followerIds.has(character.id);
+            var label = isFollowing ? (isFollower ? "互相关注" : "已关注") : (isFollower ? "回关" : "关注");
+            var stateClass = isFollowing ? (isFollower ? " is-mutual" : " is-following") : (isFollower ? " is-fans" : "");
+            var charName = (character.realName || character.name || "").trim();
+            var sub = charName && charName !== displayName ? "@" + charName : "微信角色";
+            return '<div class="xhs-settings-follow-row" data-character-id="' + esc(character.id) + '">'
+                + '<span class="xhs-settings-follow-avatar">' + (character.avatar ? '<img src="' + esc(character.avatar) + '" alt="" />' : esc((displayName || "?").slice(0, 1))) + '</span>'
+                + '<span class="xhs-settings-follow-titles"><strong>' + esc(displayName) + '</strong><em>' + esc(sub) + '</em></span>'
+                + '<button type="button" class="xhs-settings-follow-btn' + stateClass + '" data-action="settings-follow-toggle" data-id="' + esc(character.id) + '" aria-pressed="' + (isFollowing ? "true" : "false") + '">' + label + '</button>'
+                + '</div>';
+        };
+        var followBody = S.characters.length === 0
+            ? '<span class="xhs-settings-edit-participants-empty">暂无角色</span>'
+            : (followedChars.length > 0 ? '<div class="xhs-settings-follow-label">粉丝</div>' + followedChars.map(followRow).join("") : "")
+                + (otherChars.length > 0 ? (followedChars.length > 0 ? '<div class="xhs-settings-follow-label">其他角色</div>' : "") + otherChars.map(followRow).join("") : "");
+        var followedCharacterCount = S.characters.filter(function (character) { return followingIds.has(character.id); }).length;
+
+        // 「账号热度」：博主身份 + 点赞区间 + 路人评论条数区间（收藏数按点赞数自动派生）
+        var fame = normalizeXiaohongshuFame(draft.fame);
+        var fameNumberInput = function (id, field, label, value, max) {
+            return '<div class="xhs-settings-fame-cell">'
+                + '<label class="xhs-settings-field-label" for="' + id + '">' + label + '</label>'
+                + '<input id="' + id + '" class="xhs-profile-edit-pill xhs-settings-number-input xhs-settings-fame-input" type="number" min="0" max="' + max + '" step="1" inputmode="numeric" data-field="' + field + '" value="' + esc(value === "" ? "" : value) + '" />'
+                + '</div>';
+        };
+        var fameBody = '<div class="xhs-settings-fame">'
+            + '<div class="xhs-settings-field">'
+            + '<label class="xhs-settings-field-label" for="xhs-settings-fame-persona">我是什么样的博主</label>'
+            + '<input id="xhs-settings-fame-persona" class="xhs-profile-edit-pill xhs-settings-fame-input" type="text" maxlength="60" data-field="settings-fame-persona" value="' + esc(fame.persona) + '" />'
             + '</div>'
-            + '<div class="xhs-profile-edit-field">'
-            + '<span class="xhs-profile-edit-section-title">TRANSLATION <em>双语翻译</em></span>'
-            + '<div class="xhs-settings-toggle-list">'
-            + toggleRow("双语翻译", "角色内容", draft.bilingualTranslationEnabled !== false, "bilingualTranslationEnabled")
-            + toggleRow("折叠翻译", "默认收起", draft.collapseBilingualTranslation !== false, "collapseBilingualTranslation")
-            + '</div></div>'
-            + '<div class="xhs-profile-edit-field">'
-            + '<span class="xhs-profile-edit-section-title">PARTICIPANTS <em>参与角色</em></span>'
-            + '<div class="xhs-settings-edit-participants">' + participants + '</div></div>'
-            + '<div class="xhs-profile-edit-field">'
-            + '<span class="xhs-profile-edit-section-title">PROMPTS <em>提示词</em></span>'
-            + prompts.map(function (prompt) {
-                var isOpen = Boolean(S.expandedPrompts[prompt.key]);
-                return '<div class="xhs-settings-edit-prompt' + (isOpen ? " is-open" : "") + '">'
-                    + '<button type="button" class="xhs-settings-edit-prompt-head" data-action="settings-prompt-toggle" data-key="' + prompt.key + '">'
-                    + '<span>' + esc(prompt.label) + '</span>' + icon("chevronDown", 15, 2) + '</button>'
-                    + (isOpen ? '<textarea class="xhs-profile-edit-pill xhs-settings-edit-prompt-textarea" data-prompt-key="' + prompt.key + '">' + esc(prompt.value) + '</textarea>' : "")
-                    + '</div>';
-            }).join("")
-            + '</div></div>'
-            + '<footer class="xhs-profile-edit-footer">'
-            + '<button type="button" class="xhs-profile-edit-footer-cancel" data-action="settings-reset">恢复默认</button>'
-            + '<button type="button" class="xhs-profile-edit-footer-save" data-action="settings-save">保存设置</button>'
+            + '<div class="xhs-settings-fame-grid xhs-settings-fame-grid-2">'
+            + fameNumberInput("xhs-settings-fame-likes-min", "settings-fame-likes-min", "点赞最少", fame.likesMin, 999999)
+            + fameNumberInput("xhs-settings-fame-likes-max", "settings-fame-likes-max", "点赞最多", fame.likesMax, 999999)
+            + fameNumberInput("xhs-settings-fame-comments-min", "settings-fame-comments-min", "路人评论最少", fame.commentMin, 30)
+            + fameNumberInput("xhs-settings-fame-comments-max", "settings-fame-comments-max", "路人评论最多", fame.commentMax, 30)
+            + '</div>'
+            + '</div>';
+
+        var preferenceText = draft.preferencePrompt != null ? String(draft.preferencePrompt) : "";
+        var dislikedNotes = normalizeXiaohongshuDislikedNotes(draft.dislikedNotes);
+        var dislikedHtml = '<div class="xhs-settings-disliked">'
+            + '<div class="xhs-settings-field-label">不感兴趣</div>'
+            + (dislikedNotes.length
+                ? '<div class="xhs-settings-disliked-list">' + dislikedNotes.map(function (item) {
+                    return '<div class="xhs-settings-disliked-row" data-dislike-id="' + esc(item.id) + '">'
+                        + '<span class="xhs-settings-disliked-text"><strong>' + esc(item.title) + '</strong>'
+                        + (item.summary ? '<em>' + esc(item.summary.slice(0, 42)) + '</em>' : '') + '</span>'
+                        + '<button type="button" class="xhs-settings-disliked-remove" data-action="preference-dislike-remove" data-id="' + esc(item.id) + '" aria-label="移除">×</button>'
+                        + '</div>';
+                }).join("") + '</div>'
+                : '<div class="xhs-settings-disliked-empty">暂无</div>')
+            + '</div>';
+        var preferenceBody = '<div class="xhs-settings-field">'
+            + '<label class="xhs-settings-field-label" for="xhs-settings-preference-prompt">偏好提示词</label>'
+            + '<textarea id="xhs-settings-preference-prompt" class="xhs-profile-edit-pill xhs-settings-preference-textarea" rows="4" maxlength="2000" data-field="settings-preference-prompt">' + esc(preferenceText) + '</textarea>'
+            + dislikedHtml
+            + '</div>';
+
+        // 「生成数量」：发现页 / 视频页每次刷新生成几条（默认 6 条，可设 1~20 条）
+        var discoverCount = normalizeXiaohongshuFeedCount(draft.discoverFeedCount, 6);
+        var videoCount = normalizeXiaohongshuFeedCount(draft.videoFeedCount, 6);
+        var feedCountInput = function (id, field, label, value) {
+            return '<div class="xhs-settings-fame-cell">'
+                + '<label class="xhs-settings-field-label" for="' + id + '">' + label + '</label>'
+                + '<div class="xhs-settings-count-row">'
+                + '<input id="' + id + '" class="xhs-profile-edit-pill xhs-settings-number-input xhs-settings-fame-input" type="number" min="1" max="20" step="1" inputmode="numeric" data-field="' + field + '" value="' + esc(String(value)) + '" />'
+                + '<span class="xhs-settings-number-unit">条</span>'
+                + '</div></div>';
+        };
+        var feedCountBody = '<div class="xhs-settings-fame-grid xhs-settings-feedcount-grid">'
+            + feedCountInput("xhs-settings-discover-count", "settings-discover-count", "发现页每次刷新", discoverCount)
+            + feedCountInput("xhs-settings-video-count", "settings-video-count", "视频页每次刷新", videoCount)
+            + '</div>';
+
+        var bodies = {
+            account: fameBody,
+            preference: preferenceBody,
+            feedcount: feedCountBody,
+            follow: '<div class="xhs-settings-follow-list">' + followBody + '</div>',
+            interaction: '<div class="xhs-settings-field">'
+                + '<label class="xhs-settings-field-label" for="xhs-settings-probability">发给角色的概率</label>'
+                + '<div class="xhs-settings-number-row">'
+                + '<input id="xhs-settings-probability" class="xhs-profile-edit-pill xhs-settings-number-input" type="number" min="0" max="100" inputmode="numeric" data-field="settings-probability" value="' + esc(probabilityValue) + '" />'
+                + '<span class="xhs-settings-number-unit">%</span>'
+                + '</div>'
+                + '</div>',
+            translation: '<div class="xhs-settings-toggle-list">'
+                + toggleRow("双语翻译", bilingualOn, "bilingualTranslationEnabled")
+                + toggleRow("折叠翻译", collapseOn, "collapseBilingualTranslation")
+                + '</div>',
+            participants: '<div class="xhs-settings-edit-participants">' + participants + '</div>',
+            prompts: '<div class="xhs-settings-prompt-list">'
+                + prompts.map(function (prompt) {
+                    var isOpen = Boolean(S.expandedPrompts[prompt.key]);
+                    return '<div class="xhs-settings-edit-prompt' + (isOpen ? " is-open" : "") + '">'
+                        + '<button type="button" class="xhs-settings-edit-prompt-head" data-action="settings-prompt-toggle" data-key="' + prompt.key + '" aria-expanded="' + (isOpen ? "true" : "false") + '">'
+                        + '<span>' + esc(prompt.label) + '</span>' + icon("chevronDown", 15, 2) + '</button>'
+                        + (isOpen ? '<textarea class="xhs-profile-edit-pill xhs-settings-edit-prompt-textarea" data-prompt-key="' + prompt.key + '">' + esc(prompt.value) + '</textarea>' : "")
+                        + '</div>';
+                }).join("")
+                + '</div>'
+        };
+        var fameSummaryParts = [];
+        if (fame.likesMin !== "" || fame.likesMax !== "") {
+            var summaryLikesMin = fame.likesMin !== "" ? fame.likesMin : fame.likesMax;
+            var summaryLikesMax = fame.likesMax !== "" ? fame.likesMax : fame.likesMin;
+            fameSummaryParts.push("赞 " + Math.min(Number(summaryLikesMin), Number(summaryLikesMax)) + "~" + Math.max(Number(summaryLikesMin), Number(summaryLikesMax)));
+        }
+        fameSummaryParts.push("评 " + Math.min(Number(fame.commentMin), Number(fame.commentMax)) + "~" + Math.max(Number(fame.commentMin), Number(fame.commentMax)));
+        if (fameSummaryParts.length === 1 && !fame.persona) fameSummaryParts = [];
+        var preferenceSummary = preferenceText.trim()
+            ? (preferenceText.trim().length > 12 ? preferenceText.trim().slice(0, 12) + "…" : preferenceText.trim())
+            : (dislikedNotes.length > 0 ? "不感兴趣 " + dislikedNotes.length : "未设置");
+        var summaries = {
+            account: formatXiaohongshuFameSummary(fame),
+            preference: preferenceSummary,
+            feedcount: "发现 " + discoverCount + " · 视频 " + videoCount,
+            follow: followedCharacterCount > 0 ? "已关注 " + followedCharacterCount + " 位" : "未关注",
+            interaction: probabilityShown + "%",
+            translation: bilingualOn ? (collapseOn ? "已开启 · 默认折叠" : "已开启 · 默认展开") : "已关闭",
+            participants: selectedCount > 0 ? "已选 " + selectedCount + " 位" : "未选择",
+            prompts: prompts.length + " 项"
+        };
+        var groupsHtml = SETTINGS_GROUP_DEFS.map(function (group) {
+            var isOpen = Boolean(S.expandedSettingGroups[group.id]);
+            return '<section class="xhs-settings-group' + (isOpen ? " is-open" : "") + '" data-group="' + group.id + '">'
+                + '<button type="button" class="xhs-settings-group-head" data-action="settings-group-toggle" data-group="' + group.id + '" aria-expanded="' + (isOpen ? "true" : "false") + '">'
+                + '<span class="xhs-settings-group-icon">' + icon(group.icon, 18, 1.8) + '</span>'
+                + '<span class="xhs-settings-group-titles"><strong>' + esc(group.title) + '</strong></span>'
+                + '<span class="xhs-settings-group-summary">' + esc(summaries[group.id]) + '</span>'
+                + '<span class="xhs-settings-group-chevron">' + icon("chevronDown", 16, 2.2) + '</span>'
+                + '</button>'
+                + '<div class="xhs-settings-group-collapse"' + (isOpen ? "" : " inert") + '><div class="xhs-settings-group-body">' + bodies[group.id] + '</div></div>'
+                + '</section>';
+        }).join("");
+        page.innerHTML = '<header class="xhs-settings-nav">'
+            + '<button type="button" class="xhs-settings-back" data-action="settings-close" aria-label="返回">' + icon("chevronLeft", 26, 2.2) + '</button>'
+            + '<strong>设置</strong>'
+            + '<span class="xhs-settings-nav-spacer" aria-hidden="true"></span>'
+            + '</header>'
+            + '<div class="xhs-settings-scroll" id="xhs-settings-scroll">'
+            + themeCardHtml
+            + libraryCardHtml
+            + groupsHtml
+            + '</div>'
+            + '<footer class="xhs-settings-footer">'
+            + '<button type="button" class="xhs-settings-footer-btn xhs-settings-footer-reset" data-action="settings-reset">恢复默认</button>'
+            + '<button type="button" class="xhs-settings-footer-btn xhs-settings-footer-save" data-action="settings-save">保存设置</button>'
             + '</footer>';
+        page.style.display = "flex";
+        var nextScroller = el("xhs-settings-scroll");
+        if (nextScroller && prevScroll > 0) nextScroller.scrollTop = prevScroll;
     }
     function renderProfileSheet() {
         var sheet = el("xhs-profile-sheet");
@@ -1543,6 +2478,11 @@
         sheet.innerHTML = '<header class="xhs-profile-edit-header"><strong>编辑资料</strong>'
             + '<button type="button" class="xhs-sheet-close-btn" data-action="profile-close" aria-label="关闭">×</button></header>'
             + '<div class="xhs-profile-edit-body">'
+            + '<div class="xhs-profile-edit-avatar-row">'
+            + avatarHtml("xhs-profile-edit-avatar", draft.avatar || "", draft.nickname)
+            + '<button type="button" class="xhs-profile-edit-avatar-btn" data-action="profile-pick-avatar">更换头像</button>'
+            + (draft.avatar ? '<button type="button" class="xhs-profile-edit-avatar-clear" data-action="profile-clear-avatar">恢复默认</button>' : "")
+            + '</div>'
             + '<div class="xhs-profile-edit-row-2">'
             + '<div class="xhs-profile-edit-field"><span class="xhs-profile-edit-section-title">NICKNAME <em>昵称</em></span>'
             + '<input class="xhs-profile-edit-pill" data-field="profile-nickname" value="' + esc(draft.nickname) + '" placeholder="给自己起个名字" /></div>'
@@ -1570,10 +2510,10 @@
         var sheet = el("xhs-confirm-sheet");
         if (!sheet) return;
         var html = "";
+        // 弹窗右上角不再有关闭「×」按钮：只用底部「取消 / 确定」两个按钮（点遮罩空白处也可取消）
         if (S.deleteTarget) {
             var isNote = S.deleteTarget.type === "note";
-            html = '<header><strong>' + (isNote ? "删除这篇笔记？" : "删除这条评论？") + '</strong>'
-                + '<button type="button" class="xhs-sheet-close-btn" data-action="confirm-close" aria-label="关闭">×</button></header>'
+            html = '<header><strong>' + (isNote ? "删除这篇笔记？" : "删除这条评论？") + '</strong></header>'
                 + '<p>' + (isNote
                     ? '将删除《' + esc(S.deleteTarget.title) + '》，相关评论、消息和短期记忆事件也会一并清理。'
                     : '将删除 ' + esc(S.deleteTarget.comment.authorName) + ' 在《' + esc(S.deleteTarget.noteTitle) + '》下的评论，相关短期记忆事件也会一并清理。')
@@ -1584,33 +2524,48 @@
                 + '<button type="button" class="xhs-confirm-delete-btn" data-action="confirm-delete">确认删除</button>'
                 + '</div>';
         } else if (S.pendingFeedAction) {
-            var isRefresh = S.pendingFeedAction === "refresh";
-            html = '<header><strong>' + (isRefresh ? "新增一批小红书内容？" : "清空首页、附近和视频内容？") + '</strong>'
-                + '<button type="button" class="xhs-sheet-close-btn" data-action="confirm-close" aria-label="关闭">×</button></header>'
-                + '<p>' + (isRefresh
-                    ? "将生成一批新的首页与视频内容，已有内容会保留，旧内容不会回传给本次生成链路。"
-                    : "将清空首页推荐、附近和视频页当前可见内容；消息、私信、用户主页和互动记录会保留。")
-                + '</p>'
+            html = '<header><strong>清空首页、附近和视频内容？</strong></header>'
+                + '<p>是否确定？</p>'
                 + '<div class="xhs-confirm-actions">'
                 + '<button type="button" data-action="confirm-close">取消</button>'
-                + '<button type="button" class="' + (isRefresh ? "xhs-confirm-primary-btn" : "xhs-confirm-delete-btn") + '" data-action="confirm-feed">'
-                + (isRefresh ? "确认新增" : "确认清空") + '</button>'
+                + '<button type="button" class="xhs-confirm-delete-btn" data-action="confirm-feed">确定</button>'
+                + '</div>';
+        } else if (S.pendingGenerate) {
+            var confirmContent = getGenerateConfirmContent(S.pendingGenerate);
+            // 生成确认弹窗：默认只有居中的标题 + 取消 / 确定；信息流已满 20 条时额外显示一行「已满 20 条」提示
+            html = '<header><strong>' + esc(confirmContent.title) + '</strong></header>'
+                + (confirmContent.detail ? '<p class="xhs-confirm-detail">' + esc(confirmContent.detail) + '</p>' : "")
+                + '<div class="xhs-confirm-actions">'
+                + '<button type="button" data-action="confirm-close">取消</button>'
+                + '<button type="button" class="xhs-confirm-primary-btn" data-action="confirm-generate">' + esc(confirmContent.confirmLabel) + '</button>'
+                + '</div>';
+        } else if (S.noteMenuNoteId) {
+            var menuNote = findNote(S.noteMenuNoteId);
+            html = '<header><strong>这篇笔记</strong></header>'
+                + (menuNote ? '<p class="xhs-note-menu-title">《' + esc(menuNote.title || "未命名笔记") + '》</p>' : "")
+                + '<div class="xhs-confirm-actions">'
+                + '<button type="button" data-action="confirm-close">取消</button>'
+                + '<button type="button" class="xhs-confirm-delete-btn" data-action="note-dislike">不感兴趣</button>'
                 + '</div>';
         }
+        sheet.classList.toggle("is-generate-confirm", !S.deleteTarget && !S.pendingFeedAction && !S.noteMenuNoteId && Boolean(S.pendingGenerate));
         sheet.innerHTML = html;
     }
     function renderModals() {
         var publishModal = el("xhs-modal-publish");
         if (publishModal) publishModal.style.display = S.composeOpen ? "" : "none";
-        var settingsModal = el("xhs-modal-settings");
-        if (settingsModal) settingsModal.style.display = S.settingsOpen ? "" : "none";
         var profileModal = el("xhs-modal-profile");
         if (profileModal) profileModal.style.display = S.profileOpen ? "" : "none";
         var confirmModal = el("xhs-modal-confirm");
-        if (confirmModal) confirmModal.style.display = (S.deleteTarget || S.pendingFeedAction) ? "" : "none";
+        if (confirmModal) confirmModal.style.display = (S.deleteTarget || S.pendingFeedAction || S.pendingGenerate || S.noteMenuNoteId) ? "" : "none";
         if (S.composeOpen) renderPublishSheet();
-        if (S.settingsOpen) renderSettingsSheet();
         if (S.profileOpen) renderProfileSheet();
+        var listModal = el("xhs-modal-list");
+        if (listModal) {
+            listModal.style.display = S.profilePanel ? "" : "none";
+            listModal.classList.toggle("is-fullscreen", S.profilePanel === "following" || S.profilePanel === "followers");
+        }
+        if (S.profilePanel) renderProfileListSheet();
         renderConfirmSheet();
     }
 
@@ -1655,13 +2610,17 @@
         });
     }
     function refresh() {
+        applyXhsTheme(S.settingsOpen && S.settingsDraft ? S.settingsDraft.theme : (S.state && S.state.settings ? S.state.settings.theme : "light"));
         renderAppbar();
         renderBusy();
         renderScreens();
         renderTabbar();
+        renderSettingsPage();
         renderModals();
+        renderCharacterProfilePage();
     }
     function refreshAfterStateChange() {
+        syncCharacterPostArchiveFromState();
         ensureImages();
         refresh();
     }
@@ -1698,12 +2657,65 @@
     // ============================================================
     // 交互：内容流
     // ============================================================
+    function sanitizeGeneratedCoverTitle(value) {
+        return String(value || "").replace(/[「」『』【】\[\]#*_~`]/g, "").replace(/\s+/g, " ").trim().slice(0, 18);
+    }
+    function makeGeneratedCoverTitle(note) {
+        var title = sanitizeGeneratedCoverTitle(note && note.coverTitle);
+        if (title) return title;
+        var fallback = sanitizeGeneratedCoverTitle(note && note.title);
+        if (fallback) return fallback.slice(0, 14);
+        return "今日分享";
+    }
+    // 给生成出来的图文帖子分配封面：文字封面（纯色底 + 吸睛大字标题）或图片封面（随机取图库图片）
+    function decorateGeneratedNotes(notes) {
+        var list = (Array.isArray(notes) ? notes : []).filter(Boolean);
+        var posts = list.filter(function (note) {
+            return note && note.type === "post" && !(Array.isArray(note.images) && note.images.length > 0);
+        });
+        if (!posts.length) return notes;
+        var library = (S.imageLibrary || []).filter(function (item) { return item && item.id && item.dataUrl; });
+        posts.forEach(function (note) {
+            var wanted = note.coverType === "image" ? "image" : (note.coverType === "text" ? "text" : (Math.random() < 0.5 ? "image" : "text"));
+            note.coverType = library.length ? wanted : "text";
+            note.libraryImageId = "";
+            note.coverTitle = makeGeneratedCoverTitle(note);
+            note.coverPalette = normalizeCoverPaletteKey(note.coverPalette)
+                || XHS_TITLE_COVER_PALETTES[xhsStringHash(String(note.title || "") + String(note.id || "")) % XHS_TITLE_COVER_PALETTES.length];
+        });
+        // 一次生成多篇时保证两种封面都有：有的帖子用图库图片，有的不用
+        if (library.length && posts.length >= 2) {
+            var imageNotes = posts.filter(function (note) { return note.coverType === "image"; });
+            if (imageNotes.length === 0) {
+                posts[Math.floor(Math.random() * posts.length)].coverType = "image";
+            } else if (imageNotes.length === posts.length) {
+                posts[Math.floor(Math.random() * posts.length)].coverType = "text";
+            }
+        }
+        var pool = library.slice();
+        for (var i = pool.length - 1; i > 0; i -= 1) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+        }
+        var poolIndex = 0;
+        posts.forEach(function (note) {
+            if (note.coverType === "image" && pool.length > 0) {
+                note.libraryImageId = pool[poolIndex % pool.length].id;
+                poolIndex += 1;
+            } else {
+                note.coverType = "text";
+                note.libraryImageId = "";
+            }
+        });
+        return notes;
+    }
     async function generateNpcFeedState(baseState, activeSettings, scope) {
         var generated = await generateXiaohongshuNpcFeed(
             activeSettings,
             baseState.socialGraph.following.filter(function (account) { return account.type === "npc"; }),
             baseState.profile.ipLocation,
-            baseState.profile.nickname
+            baseState.profile.nickname,
+            { scope: scope }
         );
         if (generated.length === 0) throw new Error("没有解析到小红书笔记。");
         if (scope) {
@@ -1714,6 +2726,7 @@
                 return true;
             });
         }
+        decorateGeneratedNotes(generated);
         return {
             generated: generated,
             state: saveXiaohongshuState(Object.assign({}, baseState, {
@@ -1721,7 +2734,48 @@
             }))
         };
     }
-    async function generateCharacterActivityState(baseState, activeSettings) {
+    // 关注页发帖：用角色自己发的 #发帖 内容创建笔记（作者 = 角色，小红书昵称 = 角色档案网名）
+    function createCharacterFollowPost(character, post) {
+        var note = createCharacterPost(character, { post: post });
+        if (!note) return null;
+        note.feedScope = "follow";
+        return note;
+    }
+    // 关注页刷新：只给「已关注 / 互相关注」的角色生成 TA 们自己的帖子
+    async function generateFollowCharacterPostsState(baseState, activeSettings) {
+        var followedIds = [];
+        baseState.socialGraph.following.forEach(function (account) {
+            if (account && account.type === "character" && account.id && followedIds.indexOf(account.id) < 0) followedIds.push(account.id);
+        });
+        if (followedIds.length === 0) throw new Error("还没有关注角色，请到「我的 → 设置 → 关注角色」里关注角色。");
+        var created = [];
+        var lastError = null;
+        for (var index = 0; index < followedIds.length; index += 1) {
+            var characterId = followedIds[index];
+            var character = S.characters.find(function (item) { return item.id === characterId; });
+            if (!character) continue;
+            try {
+                var post = await generateXiaohongshuCharacterFollowPost(characterId, baseState.notes.slice(0, 12), activeSettings);
+                var note = post ? createCharacterFollowPost(character, post) : null;
+                if (note) {
+                    note = await enrichCharacterPostWithSameGroup(note, character);
+                    created.push(note);
+                }
+            } catch (err) {
+                lastError = err;
+                console.warn("[Xiaohongshu] Character follow post failed:", character && character.name, err);
+            }
+        }
+        if (created.length === 0) throw lastError || new Error("没有生成到关注角色的笔记。");
+        decorateGeneratedNotes(created);
+        return {
+            generated: created,
+            state: saveXiaohongshuState(Object.assign({}, baseState, {
+                notes: created.concat(baseState.notes)
+            }))
+        };
+    }
+    async function generateCharacterActivityState(baseState, activeSettings, scope) {
         var ids = activeSettings.participantCharacterIds;
         var current = baseState;
         if (ids.length === 0) return current;
@@ -1734,7 +2788,7 @@
             var character = participants[index];
             var activity = null;
             try {
-                activity = await generateXiaohongshuCharacterActivity(character.id, current.notes.slice(0, 30), activeSettings);
+                activity = await generateXiaohongshuCharacterActivity(character.id, current.notes.slice(0, 30), activeSettings, scope);
             } catch (err) {
                 if (!firstError) firstError = err;
                 console.warn("[Xiaohongshu] Character activity failed:", character.name, err);
@@ -1744,7 +2798,13 @@
             successCount += 1;
             var collectedNotifications = [];
             var updatedNotes = current.notes.map(function (note) {
-                var related = activity.comments.filter(function (comment) { return comment.noteId === note.id; });
+                var related = activity.comments.filter(function (comment) {
+                    if (comment.noteId !== note.id) return false;
+                    // 微信「动态」同组限制：只有和帖子作者在同一群组的角色，才能去评论该角色的帖子
+                    if (note.source === "character" && note.authorId !== character.id
+                        && getXiaohongshuSameGroupCharIds(note.authorId).indexOf(character.id) < 0) return false;
+                    return true;
+                });
                 if (related.length === 0) return note;
                 var nextNote = note;
                 related.forEach(function (parsed) {
@@ -1773,6 +2833,7 @@
             });
             var characterPost = createCharacterPost(character, activity);
             if (characterPost) {
+                characterPost = await enrichCharacterPostWithSameGroup(characterPost, character);
                 recordXiaohongshuPostEvent({
                     characterId: character.id,
                     characterName: character.name,
@@ -1804,47 +2865,103 @@
         var now = new Date().toISOString();
         var displayName = resolveCharacterXiaohongshuDisplayName(character);
         var noteId = "xhs_char_note_" + character.id + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
-        var comments = activity.post.comments
+        // 点赞数按角色人设（大明星 / 普通人）+ 内容是否有爆点来定，而不是照搬模型随便给的数字
+        var post = applyXiaohongshuCharacterPostHeat(activity.post, character, noteId);
+        // 角色之间只有被分到微信「动态」同一个群组的角色才能互动：非同一群组的其他角色评论一律丢弃
+        var sameGroupCandidates = getXiaohongshuSameGroupCharacters(character.id);
+        var sameGroupByName = new Map();
+        sameGroupCandidates.forEach(function (candidate) {
+            [resolveCharacterXiaohongshuDisplayName(candidate), candidate.realName, candidate.name].forEach(function (name) {
+                var key = String(name || "").trim().toLowerCase();
+                if (key) sameGroupByName.set(key, candidate);
+            });
+        });
+        var otherCharacterNames = new Set();
+        (S.characters || []).forEach(function (other) {
+            if (!other || other.id === character.id) return;
+            [resolveCharacterXiaohongshuDisplayName(other), other.realName, other.name].forEach(function (name) {
+                var key = String(name || "").trim().toLowerCase();
+                if (key && !sameGroupByName.has(key)) otherCharacterNames.add(key);
+            });
+        });
+        var comments = post.comments
             .filter(function (comment) { return comment.text; })
-            .map(function (comment, commentIndex) {
-                var parsedReplyIndex = (/^.*_comment_(\d+)$/.exec(comment.replyToCommentId || "") || [])[1];
+            .map(function (comment) {
                 var isCharacterAuthor = isCharacterXiaohongshuAuthor(comment.authorName, character, displayName);
+                var lowerName = String(comment.authorName || "").trim().toLowerCase();
+                var groupCommenter = !isCharacterAuthor ? sameGroupByName.get(lowerName) : null;
+                if (!isCharacterAuthor && !groupCommenter && otherCharacterNames.has(lowerName)) return null;
+                var isCharacterRole = isCharacterAuthor || Boolean(groupCommenter);
+                var commenterId = isCharacterAuthor ? character.id : (groupCommenter ? groupCommenter.id : makeXiaohongshuNpcId(comment.authorName));
+                var commenterName = isCharacterAuthor ? displayName : (groupCommenter ? (resolveCharacterXiaohongshuDisplayName(groupCommenter) || groupCommenter.name || comment.authorName) : comment.authorName);
+                var parsedReplyIndex = (/^.*_comment_(\d+)$/.exec(comment.replyToCommentId || "") || [])[1];
+                return {
+                    parsedReplyIndex: parsedReplyIndex,
+                    isCharacterRole: isCharacterRole,
+                    commenterId: commenterId,
+                    commenterName: commenterName,
+                    comment: comment
+                };
+            })
+            .filter(Boolean)
+            .map(function (entry, commentIndex) {
+                var comment = entry.comment;
                 var made = makeXiaohongshuComment({
                     noteId: noteId,
-                    authorType: isCharacterAuthor ? "character" : "npc",
-                    authorId: isCharacterAuthor ? character.id : makeXiaohongshuNpcId(comment.authorName),
-                    authorName: isCharacterAuthor ? displayName : comment.authorName,
+                    authorType: entry.isCharacterRole ? "character" : "npc",
+                    authorId: entry.commenterId,
+                    authorName: entry.commenterName,
                     text: comment.text,
+                    likeCount: comment.likeCount || 0,
                     replyTo: comment.replyTo,
-                    replyToCommentId: parsedReplyIndex ? noteId + "_comment_" + Number(parsedReplyIndex) : comment.replyToCommentId
+                    replyToCommentId: entry.parsedReplyIndex ? noteId + "_comment_" + Number(entry.parsedReplyIndex) : comment.replyToCommentId
                 });
                 made.id = noteId + "_comment_" + (commentIndex + 1);
                 return made;
             });
-        return {
+        var note = {
             id: noteId,
-            type: activity.post.type,
+            type: post.type,
             source: "character",
             authorId: character.id,
             authorName: displayName,
-            title: activity.post.title || activity.post.body.slice(0, 24) || "新的笔记",
-            body: activity.post.body,
-            videoDescription: activity.post.videoDescription,
-            coverIcon: activity.post.coverIcon || (activity.post.type === "video" ? "▶" : "✦"),
+            title: post.title || post.body.slice(0, 24) || "新的笔记",
+            body: post.body,
+            videoDescription: post.videoDescription,
+            coverType: post.type === "post" ? post.coverType : undefined,
+            coverTitle: post.type === "post" ? post.coverTitle : undefined,
+            coverPalette: post.type === "post" ? post.coverPalette : undefined,
+            coverIcon: post.coverIcon || (post.type === "video" ? "▶" : "✦"),
             tone: "blush",
-            tags: activity.post.tags,
-            likeCount: activity.post.likeCount,
-            saveCount: activity.post.saveCount,
-            commentCount: activity.post.commentCount,
+            tags: post.tags,
+            likeCount: post.likeCount,
+            saveCount: post.saveCount,
+            commentCount: post.commentCount,
             liked: false,
             saved: false,
-            recentLikeNames: activity.post.recentLikeNames,
-            recentSaveNames: activity.post.recentSaveNames,
+            recentLikeNames: post.recentLikeNames,
+            recentSaveNames: post.recentSaveNames,
             comments: comments,
-            imageDescription: activity.post.type === "post" ? activity.post.imageDescription : undefined,
+            imageDescription: post.type === "post" ? post.imageDescription : undefined,
             createdAt: now,
             updatedAt: now
         };
+        decorateGeneratedNotes([note]);
+        upsertCharacterPostArchive([note]);
+        return note;
+    }
+    async function enrichCharacterPostWithSameGroup(note, character) {
+        if (!note || !character) return note;
+        var candidates = getXiaohongshuSameGroupCharacters(character.id);
+        if (!candidates.length) return note;
+        try {
+            var parsed = await generateXiaohongshuSameGroupInteractions(note, character.id);
+            var applied = applyXiaohongshuSameGroupInteractions(note, parsed, candidates);
+            return applied.note || note;
+        } catch (err) {
+            console.warn("[Xiaohongshu] Same-group interaction failed:", character.name, err);
+            return note;
+        }
     }
     function recordCharacterThreadCommentEvents(character, sourceNote, appliedNote, threadComments) {
         (threadComments || []).forEach(function (comment) {
@@ -1878,12 +2995,11 @@
                 scope = "nearby";
             }
             if (scope === "follow") {
-                if (activeSettings.participantCharacterIds.length > 0) {
-                    setBusy("character-activity");
-                    var withCharacters = await generateCharacterActivityState(S.state, activeSettings);
-                    S.state = withCharacters;
-                    refreshAfterStateChange();
-                }
+                // 关注页只生成「已关注 / 互相关注」的角色自己的帖子
+                setBusy("character-activity");
+                var followResult = await generateFollowCharacterPostsState(S.state, activeSettings);
+                S.state = followResult.state;
+                refreshAfterStateChange();
                 notice("关注内容已生成");
             } else {
                 setBusy("npc-feed");
@@ -1892,7 +3008,7 @@
                 refreshAfterStateChange();
                 if (activeSettings.participantCharacterIds.length > 0) {
                     setBusy("character-activity");
-                    var withCharacters = await generateCharacterActivityState(S.state, activeSettings);
+                    var withCharacters = await generateCharacterActivityState(S.state, activeSettings, scope);
                     S.state = withCharacters;
                     refreshAfterStateChange();
                 }
@@ -1925,6 +3041,11 @@
     }
     function requestFeedAction(action) {
         if (S.busy !== "idle") return;
+        // 刷新会触发生成：走统一的「生成前确认」弹窗
+        if (action === "refresh") {
+            requestGenerateConfirm({ kind: "refresh" });
+            return;
+        }
         S.pendingFeedAction = action;
         refresh();
     }
@@ -1933,20 +3054,156 @@
         var action = S.pendingFeedAction;
         S.pendingFeedAction = null;
         refresh();
-        if (action === "refresh") {
+        if (action === "clear") handleClearAllContent();
+    }
+
+    // ============================================================
+    // 交互：生成前确认 —— 任何会触发生成的操作，都先弹窗问「是否确定」，点确定后才开始生成
+    // ============================================================
+    function requestGenerateConfirm(pending) {
+        if (S.busy !== "idle" || !pending) return;
+        S.pendingGenerate = pending;
+        refresh();
+    }
+    function requestCommentConfirm() {
+        if (!selectedNote()) return;
+        var text = S.commentDraft.trim();
+        if (!text) return;
+        requestGenerateConfirm({ kind: "comment" });
+    }
+    function requestPublishConfirm() {
+        if (!S.draft.title.trim() && !S.draft.body.trim()) return;
+        requestGenerateConfirm({ kind: "publish" });
+    }
+    function homeFeedTabLabel(tabId) {
+        var tab = HOME_FEED_TABS.find(function (item) { return item.id === tabId; });
+        return tab ? tab.label : "发现";
+    }
+    function describeGenerateScope(tabId) {
+        if (tabId) return homeFeedTabLabel(tabId);
+        if (S.selectedTab === "video") return "附近";
+        if (S.selectedTab === "home") return homeFeedTabLabel(S.homeFeedTab);
+        return "小红书";
+    }
+    // 所有生成前确认弹窗保持同一套极简样式：标题 + 「是否确定？」 + 取消 / 确定（无其他提示词、无引用块、无右上角 ×）
+    function getGenerateConfirmContent(pending) {
+        var confirmText = "是否确定？";
+        if (pending.kind === "feed" || pending.kind === "refresh") {
+            var scope = parseFeedScope(pending.tab);
+            if (isFeedScopeFull(scope)) {
+                return {
+                    title: "是否确定刷新？",
+                    desc: confirmText,
+                    detail: feedScopeLabel(scope) + "已满 20 条，刷新后之前的 20 条会消失，只保留你点赞和收藏的帖子",
+                    confirmLabel: "确定"
+                };
+            }
+            return { title: "刷新" + describeGenerateScope(pending.tab) + "内容？", desc: confirmText, confirmLabel: "确定" };
+        }
+        if (pending.kind === "more-comments") {
+            return { title: "加载更多评论？", desc: confirmText, confirmLabel: "确定" };
+        }
+        if (pending.kind === "dm-reply") {
+            return { title: "生成私信回复？", desc: confirmText, confirmLabel: "确定" };
+        }
+        if (pending.kind === "comment") {
+            return { title: "发送评论并生成回复？", desc: confirmText, confirmLabel: "确定" };
+        }
+        if (pending.kind === "publish") {
+            return { title: "发布笔记并生成互动？", desc: confirmText, confirmLabel: "确定" };
+        }
+        return { title: "确定生成？", desc: confirmText, confirmLabel: "确定" };
+    }
+    async function handleConfirmGenerate() {
+        var pending = S.pendingGenerate;
+        if (!pending) return;
+        S.pendingGenerate = null;
+        // 点击顶栏「关注 / 发现 / 视频」触发：确认后先切到对应标签页，再刷新该页内容
+        if ((pending.kind === "feed" || pending.kind === "refresh") && pending.tab) S.homeFeedTab = pending.tab;
+        if (pending.kind === "feed" || pending.kind === "refresh") {
+            // 已满 20 条：确认刷新后旧内容消失，仅保留我点赞 / 收藏过的帖子（在「我的 → 赞过 / 收藏」继续可见）
+            var scope = parseFeedScope(pending.tab);
+            if (isFeedScopeFull(scope)) {
+                var keptCount = clearFeedScopeForRefresh(scope);
+                notice(keptCount > 0 ? "已清空旧内容，保留了你点赞和收藏的 " + keptCount + " 条" : "已清空旧的 20 条内容");
+            }
+            refresh();
             await handleGenerateHomeContent();
-        } else {
-            handleClearAllContent();
+            return;
+        }
+        refresh();
+        if (pending.kind === "more-comments") {
+            var note = findNote(pending.noteId);
+            if (note) await handleLoadMoreComments(note);
+            return;
+        }
+        if (pending.kind === "dm-reply") {
+            var thread = dmThreads().find(function (item) { return item.id === pending.threadId; });
+            if (thread) await handleGenerateDmReply(thread);
+            return;
+        }
+        if (pending.kind === "comment") {
+            await submitUserComment();
+            return;
+        }
+        if (pending.kind === "publish") {
+            await handlePublish();
         }
     }
 
     // ============================================================
     // 交互：笔记 / 评论 / 关注
     // ============================================================
+    function openNoteMenu(noteId) {
+        var note = findNote(noteId);
+        if (!note) return;
+        S.deleteTarget = null;
+        S.pendingFeedAction = null;
+        S.pendingGenerate = null;
+        S.noteMenuNoteId = noteId;
+        renderModals();
+    }
+    function handleNoteDislike() {
+        var note = findNote(S.noteMenuNoteId);
+        S.noteMenuNoteId = null;
+        if (!note) {
+            renderModals();
+            return;
+        }
+        var dislikeRecord = {
+            id: "xhs_dislike_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            noteId: note.id,
+            title: String(note.title || "").trim() || String(note.body || "").replace(/\s+/g, " ").trim().slice(0, 40) || "未命名笔记",
+            summary: String(note.body || "").replace(/\s+/g, " ").trim().slice(0, 200),
+            tags: Array.isArray(note.tags) ? note.tags.slice(0, 8) : [],
+            authorName: note.authorName || "",
+            type: note.type === "video" ? "video" : "post",
+            createdAt: new Date().toISOString()
+        };
+        var existing = normalizeXiaohongshuDislikedNotes(S.state.settings && S.state.settings.dislikedNotes);
+        var duplicate = existing.some(function (item) {
+            return item.noteId === dislikeRecord.noteId
+                || (item.title === dislikeRecord.title && item.summary.slice(0, 40) === dislikeRecord.summary.slice(0, 40));
+        });
+        if (!duplicate) existing = [dislikeRecord].concat(existing).slice(0, 30);
+        var hiddenIds = Array.from(new Set((S.state.feedHiddenNoteIds || []).concat([note.id])));
+        persist(Object.assign({}, S.state, {
+            feedHiddenNoteIds: hiddenIds,
+            settings: Object.assign({}, S.state.settings, { dislikedNotes: existing })
+        }));
+        if (S.selectedNoteId === note.id) {
+            S.selectedNoteId = null;
+            S.videoCommentsOpen = false;
+        }
+        refreshAfterStateChange();
+        notice("已记录到偏好设置 · 不感兴趣");
+    }
     function openNote(noteId) {
         var main = el("xhs-screen-main");
         S.mainScrollTop = main ? main.scrollTop : S.mainScrollTop;
+        ensureNoteFromCharacterArchive(noteId);
         S.selectedNoteId = noteId;
+        S.imageViewerIndex = null;
         S.commentDraft = "";
         S.replyTarget = null;
         S.commentComposerFocused = false;
@@ -1960,12 +3217,20 @@
         S.videoCaptionCanExpand = false;
         S.collapsedVideoCaption = "";
         S.captionMeasured = false;
+        if (S.profilePanel) { S.profilePanel = null; renderModals(); }
+        if (S.selectedTab === "profile" && S.profileTab === "comments") { /* 保留评论页，返回时仍在我的评论 */ }
+        var recentViewed = Array.isArray(S.state.recentViewedNoteIds) ? S.state.recentViewedNoteIds : [];
+        var nextViewed = [noteId].concat(recentViewed.filter(function (id) { return id !== noteId; })).slice(0, 30);
+        if (nextViewed.join("|") !== recentViewed.join("|")) {
+            S.state = saveXiaohongshuState(Object.assign({}, S.state, { recentViewedNoteIds: nextViewed }));
+        }
         refresh();
         var detail = el("xhs-screen-detail");
         if (detail) detail.scrollTop = 0;
     }
     function closeNote() {
         S.selectedNoteId = null;
+        S.imageViewerIndex = null;
         S.videoCommentsOpen = false;
         S.commentDraft = "";
         S.replyTarget = null;
@@ -2169,6 +3434,30 @@
                     handleGenerationError(err, "暂时无法生成评论回复");
                 }
             }
+            // 角色帖子下：微信「动态」同组的其他角色也可以来回复 / 楼中楼互动
+            if (latestNote.source === "character" && latestNote.authorId) {
+                var sameGroupReplyCandidates = getXiaohongshuSameGroupCharacters(latestNote.authorId);
+                if (sameGroupReplyCandidates.length) {
+                    try {
+                        var sameGroupParsed = await generateXiaohongshuSameGroupInteractions(latestNote, latestNote.authorId, {
+                            replyToUserComment: userComment,
+                            targetComment: target
+                        });
+                        var sameGroupApplied = applyXiaohongshuSameGroupInteractions(latestNote, sameGroupParsed, sameGroupReplyCandidates);
+                        if (sameGroupApplied.addedComments && sameGroupApplied.addedComments.length) {
+                            current = saveXiaohongshuState(Object.assign({}, current, {
+                                notes: current.notes.map(function (item) { return item.id === latestNote.id ? sameGroupApplied.note : item; }),
+                                notifications: (sameGroupApplied.notifications || []).concat(current.notifications)
+                            }));
+                            S.state = current;
+                            latestNote = sameGroupApplied.note;
+                            refreshAfterStateChange();
+                        }
+                    } catch (sameGroupErr) {
+                        console.warn("[Xiaohongshu] Same-group reply failed:", sameGroupErr);
+                    }
+                }
+            }
             var npcReply = await generateXiaohongshuNpcReplyToUserComment(latestNote, userComment, current.settings, target);
             var npcApplied = applyNpcCommentReply(latestNote, npcReply, userComment.id);
             current = saveXiaohongshuState(Object.assign({}, current, {
@@ -2277,7 +3566,7 @@
         refresh();
     }
     function handleShareNote(note) {
-        var description = (note.type === "video" ? note.videoDescription || note.imageDescription : note.imageDescription) || "";
+        var description = (note.type === "video" ? note.videoDescription || note.imageDescription : getXiaohongshuNoteImageDescription(note) || note.imageDescription) || "";
         var share = {
             type: "xiaohongshu_note",
             authorName: note.authorName,
@@ -2297,48 +3586,161 @@
     // ============================================================
     // 交互：发布
     // ============================================================
-    async function handleImageChange(file) {
-        if (!file) return;
-        var image = new Image();
-        var objectUrl = URL.createObjectURL(file);
-        image.onload = function () {
-            var canvas = document.createElement("canvas");
-            var maxSize = 960;
-            var sourceWidth = image.width;
-            var sourceHeight = image.height;
-            var sourceX = 0;
-            var sourceY = 0;
-            if (sourceHeight / sourceWidth > XHS_MAX_IMAGE_HEIGHT_RATIO) {
-                sourceHeight = Math.round(sourceWidth * XHS_MAX_IMAGE_HEIGHT_RATIO);
-                sourceY = Math.round((image.height - sourceHeight) / 2);
-            }
-            var width = sourceWidth;
-            var height = sourceHeight;
-            if (width > maxSize || height > maxSize) {
-                if (width > height) {
-                    height = Math.round(height / width * maxSize);
-                    width = maxSize;
-                } else {
-                    width = Math.round(width / height * maxSize);
-                    height = maxSize;
+    function readImageFileToDraftImage(file) {
+        return new Promise(function (resolve) {
+            if (!file) return resolve(null);
+            var image = new Image();
+            var objectUrl = URL.createObjectURL(file);
+            image.onload = function () {
+                var canvas = document.createElement("canvas");
+                var maxSize = 960;
+                var sourceWidth = image.width;
+                var sourceHeight = image.height;
+                var sourceX = 0;
+                var sourceY = 0;
+                if (sourceHeight / sourceWidth > XHS_MAX_IMAGE_HEIGHT_RATIO) {
+                    sourceHeight = Math.round(sourceWidth * XHS_MAX_IMAGE_HEIGHT_RATIO);
+                    sourceY = Math.round((image.height - sourceHeight) / 2);
                 }
-            }
-            canvas.width = width;
-            canvas.height = height;
-            var context = canvas.getContext("2d");
-            if (!context) {
+                var width = sourceWidth;
+                var height = sourceHeight;
+                if (width > maxSize || height > maxSize) {
+                    if (width > height) {
+                        height = Math.round(height / width * maxSize);
+                        width = maxSize;
+                    } else {
+                        width = Math.round(width / height * maxSize);
+                        height = maxSize;
+                    }
+                }
+                canvas.width = width;
+                canvas.height = height;
+                var context = canvas.getContext("2d");
+                if (!context) {
+                    URL.revokeObjectURL(objectUrl);
+                    return resolve(null);
+                }
+                context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
+                // mie 不用 IndexedDB：直接以 dataURL 存进草稿，最终写入 note.images。
+                var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
                 URL.revokeObjectURL(objectUrl);
-                return;
-            }
-            context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
-            // mie 不用 IndexedDB：直接以 dataURL 存进草稿，最终写入 note.imageDataUrl。
-            var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-            URL.revokeObjectURL(objectUrl);
-            S.draft.image = { dataUrl: dataUrl, width: canvas.width, height: canvas.height };
+                resolve({ dataUrl: dataUrl, width: canvas.width, height: canvas.height, description: "", filter: "none", crop: "original" });
+            };
+            image.onerror = function () { URL.revokeObjectURL(objectUrl); resolve(null); };
+            image.src = objectUrl;
+        });
+    }
+    async function handleLibraryImagesChange(files) {
+        var list = Array.prototype.slice.call(files || []).filter(Boolean);
+        if (!list.length) return;
+        var current = Array.isArray(S.imageLibrary) ? S.imageLibrary.slice() : [];
+        var remaining = XHS_IMAGE_LIBRARY_MAX - current.length;
+        if (remaining <= 0) {
+            notice("图片库最多 " + XHS_IMAGE_LIBRARY_MAX + " 张图片");
+            return;
+        }
+        var overflow = list.length > remaining;
+        list = list.slice(0, remaining);
+        var added = [];
+        for (var index = 0; index < list.length; index += 1) {
+            var item = await readImageFileToDraftImage(list[index]);
+            if (!item) continue;
+            added.push({
+                id: "xhs_lib_" + Date.now() + "_" + index + "_" + Math.random().toString(36).slice(2, 7),
+                dataUrl: item.dataUrl,
+                width: item.width,
+                height: item.height,
+                createdAt: Date.now()
+            });
+        }
+        if (!added.length) {
+            notice("图片读取失败");
+            return;
+        }
+        if (!persistImageLibrary(current.concat(added))) {
+            notice("存储空间不足，请先删除部分图片");
+            return;
+        }
+        notice(overflow
+            ? "已添加 " + added.length + " 张，图片库最多 " + XHS_IMAGE_LIBRARY_MAX + " 张"
+            : "已添加 " + added.length + " 张图片");
+        if (S.settingsOpen) renderSettingsPage();
+    }
+    function handleLibraryImageRemove(id) {
+        var current = Array.isArray(S.imageLibrary) ? S.imageLibrary.slice() : [];
+        var next = current.filter(function (item) { return item && item.id !== id; });
+        if (next.length === current.length) return;
+        persistImageLibrary(next);
+        if (S.settingsOpen) renderSettingsPage();
+    }
+    async function handleImageChange(files) {
+        var list = Array.prototype.slice.call(files || []).filter(function (file) { return Boolean(file); });
+        if (!list.length) return;
+        var images = Array.isArray(S.draft.images) ? S.draft.images.slice() : [];
+        var remaining = XHS_MAX_PUBLISH_IMAGES - images.length;
+        if (remaining <= 0) {
+            notice("最多上传 " + XHS_MAX_PUBLISH_IMAGES + " 张图片");
+            return;
+        }
+        var overflow = list.length > remaining;
+        list = list.slice(0, remaining);
+        for (var index = 0; index < list.length; index += 1) {
+            var item = await readImageFileToDraftImage(list[index]);
+            if (item) images.push(item);
+        }
+        S.draft.images = images;
+        if (images.length > 0) S.draft.image = {};
+        renderModals();
+        if (overflow) notice("最多上传 " + XHS_MAX_PUBLISH_IMAGES + " 张图片");
+    }
+    async function handleVideoChange(file) {
+        if (!file) return;
+        var maxBytes = 1.5 * 1024 * 1024;
+        if (file.size && file.size > maxBytes) {
+            notice("视频超过 1.5MB，无法本地保存");
+            return;
+        }
+        var dataUrl = await new Promise(function (resolve) {
+            var reader = new FileReader();
+            reader.onload = function () { resolve(typeof reader.result === "string" ? reader.result : ""); };
+            reader.onerror = function () { resolve(""); };
+            reader.readAsDataURL(file);
+        });
+        if (!dataUrl || !/^data:video\//i.test(dataUrl)) {
+            notice("无法读取该视频");
+            return;
+        }
+        S.draft.videoDataUrl = dataUrl;
+        S.draft.videoName = file.name || "视频";
+        renderModals();
+    }
+    async function handleAvatarChange(file) {
+        if (!file) return;
+        var dataUrl = await new Promise(function (resolve) {
+            var image = new Image();
+            var objectUrl = URL.createObjectURL(file);
+            image.onload = function () {
+                var size = 320;
+                var canvas = document.createElement("canvas");
+                canvas.width = size;
+                canvas.height = size;
+                var context = canvas.getContext("2d");
+                if (!context) { URL.revokeObjectURL(objectUrl); return resolve(""); }
+                var side = Math.min(image.width, image.height);
+                var sx = Math.round((image.width - side) / 2);
+                var sy = Math.round((image.height - side) / 2);
+                context.drawImage(image, sx, sy, side, side, 0, 0, size, size);
+                URL.revokeObjectURL(objectUrl);
+                resolve(canvas.toDataURL("image/jpeg", 0.85));
+            };
+            image.onerror = function () { URL.revokeObjectURL(objectUrl); resolve(""); };
+            image.src = objectUrl;
+        });
+        if (!dataUrl) { notice("无法读取该图片"); return; }
+        if (S.profileDraft) {
+            S.profileDraft.avatar = dataUrl;
             renderModals();
-        };
-        image.onerror = function () { URL.revokeObjectURL(objectUrl); };
-        image.src = objectUrl;
+        }
     }
     async function handleProfileCoverChange(file) {
         if (!file) return;
@@ -2373,21 +3775,102 @@
         image.onerror = function () { URL.revokeObjectURL(objectUrl); };
         image.src = objectUrl;
     }
+    function resetComposeDraft() {
+        S.draft = { type: "post", title: "", body: "", tags: [], image: {}, images: [], videoDataUrl: "", videoName: "", videoDescription: "", location: "", mentionIds: [], activeDraftId: null };
+        S.tagInput = "";
+        S.publishDraftsOpen = false;
+    }
+    function composeMentionsFromIds(ids) {
+        return (ids || []).map(function (id) {
+            var character = S.characters.find(function (item) { return item.id === id; });
+            if (!character) return null;
+            return { id: character.id, name: resolveCharacterXiaohongshuDisplayName(character) || character.name || "角色" };
+        }).filter(Boolean);
+    }
+    function composeDraftHasContent() {
+        return Boolean((S.draft.title || "").trim() || (S.draft.body || "").trim() || (S.draft.images && S.draft.images.length)
+            || S.draft.videoDataUrl || (S.draft.videoDescription || "").trim() || (S.draft.location || "").trim()
+            || (S.draft.mentionIds && S.draft.mentionIds.length));
+    }
+    function handleSaveDraft() {
+        if (!composeDraftHasContent()) { notice("草稿为空"); return; }
+        var snapshot = {
+            id: S.draft.activeDraftId || ("xhs_draft_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
+            type: S.draft.type === "video" ? "video" : "post",
+            title: (S.draft.title || "").trim(),
+            body: S.draft.body || "",
+            tagInput: S.tagInput || "",
+            images: Array.isArray(S.draft.images) ? S.draft.images : [],
+            videoDataUrl: S.draft.videoDataUrl || undefined,
+            videoName: S.draft.videoName || undefined,
+            videoDescription: S.draft.videoDescription || "",
+            location: (S.draft.location || "").trim() || undefined,
+            mentions: composeMentionsFromIds(S.draft.mentionIds),
+            createdAt: new Date().toISOString()
+        };
+        var others = (S.state.publishDrafts || []).filter(function (item) { return item.id !== snapshot.id; });
+        persist(Object.assign({}, S.state, { publishDrafts: normalizeXiaohongshuPublishDrafts([snapshot].concat(others)) }));
+        resetComposeDraft();
+        S.composeOpen = false;
+        renderModals();
+        notice("已保存到草稿箱");
+    }
+    function handleLoadDraft(draftId) {
+        var draft = (S.state.publishDrafts || []).find(function (item) { return item.id === draftId; });
+        if (!draft) return;
+        resetComposeDraft();
+        S.draft = {
+            type: draft.type === "video" ? "video" : "post",
+            title: draft.title || "",
+            body: draft.body || "",
+            tags: [],
+            image: {},
+            images: Array.isArray(draft.images) ? draft.images.map(function (img) { return Object.assign({}, img, { filter: normalizeXiaohongshuNoteImageFilter(img.filter), crop: normalizeXiaohongshuNoteCrop(img.crop) }); }) : [],
+            videoDataUrl: draft.videoDataUrl || "",
+            videoName: draft.videoName || "",
+            videoDescription: draft.videoDescription || "",
+            location: draft.location || "",
+            mentionIds: (draft.mentions || []).map(function (m) { return m.id; }).filter(Boolean),
+            activeDraftId: draft.id
+        };
+        S.tagInput = draft.tagInput || "";
+        S.publishDraftsOpen = false;
+        renderModals();
+    }
+    function handleDeleteDraft(draftId) {
+        persist(Object.assign({}, S.state, {
+            publishDrafts: (S.state.publishDrafts || []).filter(function (item) { return item.id !== draftId; })
+        }));
+        if (S.draft.activeDraftId === draftId) S.draft.activeDraftId = null;
+        renderModals();
+    }
     async function handlePublish() {
         if (S.busy !== "idle" || (!S.draft.title.trim() && !S.draft.body.trim())) return;
         setBusy("publish");
         try {
+            var publishType = S.draft.type === "video" ? "video" : "post";
+            var mentionList = composeMentionsFromIds(S.draft.mentionIds);
             var userNote = createUserXiaohongshuNote(
-                { title: S.draft.title, body: S.draft.body, tags: S.tagInput.split(/[,，、#\s]+/).filter(Boolean), image: S.draft.image },
+                {
+                    title: S.draft.title, body: S.draft.body,
+                    tags: S.tagInput.split(/[,，、#\s]+/).filter(Boolean),
+                    image: S.draft.image,
+                    images: publishType === "video" ? [] : S.draft.images,
+                    type: publishType,
+                    videoDataUrl: publishType === "video" ? S.draft.videoDataUrl : undefined,
+                    videoDescription: publishType === "video" ? S.draft.videoDescription : undefined,
+                    location: S.draft.location,
+                    mentions: mentionList
+                },
                 S.state.profile
             );
             var current = saveXiaohongshuState(Object.assign({}, S.state, {
-                notes: [userNote].concat(S.state.notes)
+                notes: [userNote].concat(S.state.notes),
+                publishDrafts: S.draft.activeDraftId ? (S.state.publishDrafts || []).filter(function (item) { return item.id !== S.draft.activeDraftId; }) : (S.state.publishDrafts || [])
             }));
             S.state = current;
             S.composeOpen = false;
-            S.draft = { title: "", body: "", tags: [], image: {} };
-            S.tagInput = "";
+            resetComposeDraft();
             refreshAfterStateChange();
 
             setBusy("npc-reaction");
@@ -2404,15 +3887,27 @@
             refreshAfterStateChange();
 
             setBusy("character-reaction");
-            for (var index = 0; index < current.settings.participantCharacterIds.length; index += 1) {
-                var characterId = current.settings.participantCharacterIds[index];
-                if (Math.random() * 100 > current.settings.sendToCharacterProbability) continue;
+            // 候选角色：参与角色 + 关注的角色；不是每次发帖所有角色都会评论，按帖子内容和角色关系决定
+            var candidateCharacterIds = Array.from(new Set(
+                current.settings.participantCharacterIds.concat(Array.from(followedCharacterIds()))
+            ));
+            var maxCharacterComments = 2;
+            var addedCharacterComments = 0;
+            for (var index = 0; index < candidateCharacterIds.length && addedCharacterComments < maxCharacterComments; index += 1) {
+                var characterId = candidateCharacterIds[index];
                 var character = S.characters.find(function (item) { return item.id === characterId; });
                 if (!character) continue;
                 var latestNote = current.notes.find(function (note) { return note.id === userNote.id; }) || userNote;
+                var characterFollowsUser = characterFollowerIds().has(character.id);
+                var userFollowsCharacter = followedCharacterIds().has(character.id);
+                if (!shouldXiaohongshuCharacterCommentOnUserPost(character, latestNote, current.settings.sendToCharacterProbability, {
+                    characterFollowsUser: characterFollowsUser,
+                    userFollowsCharacter: userFollowsCharacter
+                })) continue;
                 var reaction = await generateXiaohongshuCharacterReactionToUserPost(characterId, latestNote, current.settings);
                 if (!reaction || !reaction.comment.trim()) continue;
                 var applied = applyCharacterReaction(latestNote, character, reaction);
+                addedCharacterComments += 1;
                 var addedComment = findAddedCharacterComment(latestNote, applied.note, character);
                 var nextAfterCharacter = Object.assign({}, current, {
                     notes: current.notes.map(function (note) { return note.id === latestNote.id ? applied.note : note; }),
@@ -2591,29 +4086,40 @@
     // ============================================================
     function openCompose() {
         S.composeOpen = true;
+        S.publishDraftsOpen = false;
         renderModals();
     }
     function closeCompose() {
         S.composeOpen = false;
+        S.publishDraftsOpen = false;
         renderModals();
     }
     function openSettings() {
         S.settingsDraft = JSON.parse(JSON.stringify(S.state.settings));
         S.expandedPrompts = {};
+        S.expandedSettingGroups = {};
         S.settingsOpen = true;
-        renderModals();
+        applyXhsTheme(S.settingsDraft.theme);
+        renderSettingsPage();
     }
     function closeSettings() {
         S.settingsOpen = false;
         S.settingsDraft = null;
-        renderModals();
+        applyXhsTheme(S.state.settings.theme);
+        renderSettingsPage();
     }
     function handleSaveSettings() {
         var draft = S.settingsDraft;
         persist(Object.assign({}, S.state, {
             settings: Object.assign({}, draft, {
+                theme: draft.theme === "dark" ? "dark" : "light",
                 bilingualTranslationPrompt: (draft.bilingualTranslationPrompt || "").trim() || DEFAULT_XIAOHONGSHU_SETTINGS.bilingualTranslationPrompt,
-                sendToCharacterProbability: Math.max(0, Math.min(100, Number(draft.sendToCharacterProbability) || 0))
+                sendToCharacterProbability: Math.max(0, Math.min(100, Number(draft.sendToCharacterProbability) || 0)),
+                fame: normalizeXiaohongshuFame(draft.fame),
+                preferencePrompt: String(draft.preferencePrompt || "").trim().slice(0, 2000),
+                discoverFeedCount: normalizeXiaohongshuFeedCount(draft.discoverFeedCount, 6),
+                videoFeedCount: normalizeXiaohongshuFeedCount(draft.videoFeedCount, 6),
+                dislikedNotes: normalizeXiaohongshuDislikedNotes(draft.dislikedNotes)
             })
         }));
         S.bilingualExpanded = !S.state.settings.collapseBilingualTranslation;
@@ -2639,10 +4145,13 @@
             })
         }));
         closeProfileEdit();
+        refresh();
     }
     function closeConfirm() {
         S.deleteTarget = null;
         S.pendingFeedAction = null;
+        S.pendingGenerate = null;
+        S.noteMenuNoteId = null;
         renderModals();
     }
 
@@ -2782,6 +4291,15 @@
             closeNote();
             return true;
         }
+        if (S.characterProfileId) {
+            closeCharacterProfile();
+            return true;
+        }
+        if (S.profilePanel) {
+            S.profilePanel = null;
+            renderModals();
+            return true;
+        }
         if (S.messagePanel) {
             S.messagePanel = null;
             refresh();
@@ -2794,12 +4312,12 @@
     // 事件绑定
     // ============================================================
     var ACTIONS = {
-        "feed-refresh": function () { requestFeedAction("refresh"); },
-        "feed-clear": function () { requestFeedAction("clear"); },
+        "topbar-search": function () { notice("搜索功能暂未开放"); },
         "home-feed-tab": function (target) {
-            S.homeFeedTab = target.getAttribute("data-tab");
-            renderAppbar();
-            renderScreens();
+            // 点击顶栏「关注 / 发现 / 视频」文字：先弹确认框，点确定后切换并刷新该页内容
+            var tab = target.getAttribute("data-tab");
+            if (S.selectedTab !== "home" || S.busy !== "idle") return;
+            requestGenerateConfirm({ kind: "refresh", tab: tab });
         },
         "tab": function (target) {
             var tab = target.getAttribute("data-tab");
@@ -2820,15 +4338,76 @@
             if (input) input.click();
         },
         "publish-image-desc": function () {
+            if (Array.isArray(S.draft.images) && S.draft.images.length > 0) return;
             S.draft.image = { description: "" };
             renderModals();
         },
         "publish-cancel-image": function () {
             S.draft.image = {};
+            if (Array.isArray(S.draft.images) && S.draft.images.length > 0) S.draft.images = [];
             renderModals();
         },
-        "publish-submit": function () { handlePublish(); },
-        "empty-generate": function () { handleGenerateHomeContent(); },
+        "publish-remove-image": function (target) {
+            var index = Number(target.getAttribute("data-index"));
+            if (!Array.isArray(S.draft.images) || !(index >= 0 && index < S.draft.images.length)) return;
+            S.draft.images.splice(index, 1);
+            renderModals();
+        },
+        "publish-type": function (target) {
+            var nextType = target.getAttribute("data-type") === "video" ? "video" : "post";
+            if (S.draft.type === nextType) return;
+            S.draft.type = nextType;
+            renderModals();
+        },
+        "publish-pick-video": function () {
+            var input = el("xhs-publish-video-input");
+            if (input) input.click();
+        },
+        "publish-remove-video": function () {
+            S.draft.videoDataUrl = "";
+            S.draft.videoName = "";
+            renderModals();
+        },
+        "publish-image-filter": function (target) {
+            var index = Number(target.getAttribute("data-index"));
+            if (!Array.isArray(S.draft.images) || !S.draft.images[index]) return;
+            var current = normalizeXiaohongshuNoteImageFilter(S.draft.images[index].filter);
+            var pos = XHS_IMAGE_FILTER_OPTIONS.findIndex(function (o) { return o.id === current; });
+            S.draft.images[index].filter = XHS_IMAGE_FILTER_OPTIONS[(pos + 1) % XHS_IMAGE_FILTER_OPTIONS.length].id;
+            renderModals();
+        },
+        "publish-image-crop": function (target) {
+            var index = Number(target.getAttribute("data-index"));
+            if (!Array.isArray(S.draft.images) || !S.draft.images[index]) return;
+            var current = normalizeXiaohongshuNoteCrop(S.draft.images[index].crop);
+            var pos = XHS_IMAGE_CROP_OPTIONS.findIndex(function (o) { return o.id === current; });
+            S.draft.images[index].crop = XHS_IMAGE_CROP_OPTIONS[(pos + 1) % XHS_IMAGE_CROP_OPTIONS.length].id;
+            renderModals();
+        },
+        "publish-add-tag": function (target) {
+            var tag = String(target.getAttribute("data-tag") || "").trim();
+            if (!tag) return;
+            var existing = S.tagInput.split(/[,，、#\s]+/).filter(Boolean);
+            if (existing.indexOf(tag) < 0) existing.push(tag);
+            S.tagInput = existing.join(" ");
+            renderModals();
+        },
+        "publish-toggle-mention": function (target) {
+            var id = target.getAttribute("data-id");
+            if (!id) return;
+            var ids = Array.isArray(S.draft.mentionIds) ? S.draft.mentionIds.slice() : [];
+            var pos = ids.indexOf(id);
+            if (pos >= 0) ids.splice(pos, 1); else ids.push(id);
+            S.draft.mentionIds = ids;
+            renderModals();
+        },
+        "publish-save-draft": function () { handleSaveDraft(); },
+        "publish-drafts-open": function () { S.publishDraftsOpen = true; renderModals(); },
+        "publish-drafts-close": function () { S.publishDraftsOpen = false; renderModals(); },
+        "publish-draft-load": function (target) { handleLoadDraft(target.getAttribute("data-id")); },
+        "publish-draft-delete": function (target) { handleDeleteDraft(target.getAttribute("data-id")); },
+        "publish-submit": function () { requestPublishConfirm(); },
+        "empty-generate": function () { requestGenerateConfirm({ kind: "feed" }); },
         "open-note": function (target) { openNote(target.getAttribute("data-note-id")); },
         "overview-open": function (target) { handleOpenMessagePanel(target.getAttribute("data-panel")); },
         "dm-open": function (target) {
@@ -2846,7 +4425,7 @@
         },
         "dm-generate": function () {
             var thread = selectedDmThread();
-            if (thread) handleGenerateDmReply(thread);
+            if (thread) requestGenerateConfirm({ kind: "dm-reply", threadId: thread.id });
         },
         "dm-send": function () {
             var thread = selectedDmThread();
@@ -2870,6 +4449,16 @@
             renderVideoDetail();
         },
         "detail-back": function () { closeNote(); },
+        "detail-image-open": function (target) {
+            S.imageViewerIndex = Math.max(0, Number(target.getAttribute("data-image-index")) || 0);
+            renderDetailPage();
+        },
+        "image-viewer-close": function () {
+            if (S.imageViewerIndex == null) return;
+            S.imageViewerIndex = null;
+            renderDetailPage();
+        },
+        "image-viewer-keep": function () { /* 点击弹层内容不关闭 */ },
         "detail-share": function (target) {
             var note = findNote(target.getAttribute("data-note-id"));
             if (note) handleShareNote(note);
@@ -2917,10 +4506,10 @@
             var comment = note.comments.find(function (item) { return item.id === target.getAttribute("data-comment-id"); });
             if (comment) handleVoteComment(comment, target.getAttribute("data-vote") === "dislike" ? "dislike" : "like");
         },
-        "comment-send": function () { submitUserComment(); },
+        "comment-send": function () { requestCommentConfirm(); },
         "load-more-comments": function (target) {
             var note = findNote(target.getAttribute("data-note-id"));
-            if (note) handleLoadMoreComments(note);
+            if (note) requestGenerateConfirm({ kind: "more-comments", noteId: note.id });
         },
         "toolbar-panel": function (target) {
             var panel = target.getAttribute("data-panel");
@@ -2933,7 +4522,7 @@
             }
             renderScreens();
         },
-        "toolbar-send": function () { submitUserComment(); },
+        "toolbar-send": function () { requestCommentConfirm(); },
         "mention-pick": function (target) {
             var displayName = target.getAttribute("data-name") || "";
             var mention = "@" + displayName;
@@ -2962,11 +4551,40 @@
         },
         "settings-open": function () { openSettings(); },
         "settings-close": function () { closeSettings(); },
+        "settings-group-toggle": function (target) {
+            // 折叠 / 展开一组设置：只切 class 更新 aria，不重绘，保留展开收起动画和滚动位置
+            var groupId = target.getAttribute("data-group");
+            var groupEl = target.closest ? target.closest(".xhs-settings-group") : null;
+            var isOpen = !S.expandedSettingGroups[groupId];
+            S.expandedSettingGroups[groupId] = isOpen;
+            target.setAttribute("aria-expanded", isOpen ? "true" : "false");
+            if (groupEl) {
+                groupEl.classList.toggle("is-open", isOpen);
+                var collapseEl = groupEl.querySelector(".xhs-settings-group-collapse");
+                if (collapseEl) collapseEl.inert = !isOpen;
+            }
+        },
         "settings-toggle": function (target) {
             var key = target.getAttribute("data-key");
             if (!S.settingsDraft) return;
             S.settingsDraft[key] = !S.settingsDraft[key];
-            renderModals();
+            renderSettingsPage();
+        },
+        "settings-theme": function (target) {
+            if (!S.settingsDraft) return;
+            var theme = target.getAttribute("data-theme") === "dark" ? "dark" : "light";
+            S.settingsDraft.theme = theme;
+            applyXhsTheme(theme);
+            renderSettingsPage();
+        },
+        "settings-library-pick": function () {
+            var input = el("xhs-library-file-input");
+            if (!input) return;
+            input.value = "";
+            input.click();
+        },
+        "settings-library-remove": function (target) {
+            handleLibraryImageRemove(target.getAttribute("data-id"));
         },
         "settings-participant": function (target) {
             var id = target.getAttribute("data-id");
@@ -2975,29 +4593,75 @@
             S.settingsDraft.participantCharacterIds = list.indexOf(id) >= 0
                 ? list.filter(function (item) { return item !== id; })
                 : list.concat([id]);
-            renderModals();
+            renderSettingsPage();
+        },
+        "settings-follow-toggle": function (target) {
+            var id = target.getAttribute("data-id");
+            if (!id) return;
+            var character = S.characters.find(function (item) { return item.id === id; });
+            if (!character) return;
+            var following = S.state.socialGraph.following.slice();
+            var key = accountKey({ type: "character", id: id });
+            var index = following.findIndex(function (item) { return accountKey(item) === key; });
+            if (index >= 0) following.splice(index, 1);
+            else following.unshift(makeCharacterAccount(character));
+            persist(Object.assign({}, S.state, {
+                socialGraph: Object.assign({}, S.state.socialGraph, { following: following }),
+                profile: Object.assign({}, S.state.profile, {
+                    followingCount: following.length,
+                    followerCount: S.state.socialGraph.followers.length
+                })
+            }));
+            renderSettingsPage();
         },
         "settings-prompt-toggle": function (target) {
             var key = target.getAttribute("data-key");
             S.expandedPrompts[key] = !S.expandedPrompts[key];
-            renderModals();
+            renderSettingsPage();
         },
         "settings-reset": function () {
             S.settingsDraft = JSON.parse(JSON.stringify(DEFAULT_XIAOHONGSHU_SETTINGS));
-            renderModals();
+            S.expandedPrompts = {};
+            applyXhsTheme(S.settingsDraft.theme);
+            renderSettingsPage();
         },
         "settings-save": function () { handleSaveSettings(); },
+        "preference-dislike-remove": function (target) {
+            if (!S.settingsDraft) return;
+            var id = target.getAttribute("data-id");
+            S.settingsDraft.dislikedNotes = normalizeXiaohongshuDislikedNotes(S.settingsDraft.dislikedNotes).filter(function (item) { return item.id !== id; });
+            renderSettingsPage();
+        },
         "profile-edit-open": function () { openProfileEdit(); },
         "profile-close": function () { closeProfileEdit(); },
+        "profile-pick-avatar": function () {
+            var input = el("xhs-avatar-file-input");
+            if (input) input.click();
+        },
+        "profile-clear-avatar": function () {
+            if (!S.profileDraft) return;
+            S.profileDraft.avatar = "";
+            renderModals();
+        },
         "profile-gender": function (target) {
             if (!S.profileDraft) return;
             S.profileDraft.gender = target.getAttribute("data-gender");
             renderModals();
         },
         "profile-save": function () { handleSaveProfile(); },
+        "profile-list-open": function (target) {
+            S.profilePanel = target.getAttribute("data-list") || "following";
+            renderModals();
+        },
+        "profile-list-close": function () { S.profilePanel = null; renderModals(); },
+        "character-profile-open": function (target) { openCharacterProfile(target.getAttribute("data-character-id")); },
+        "character-profile-back": function () { closeCharacterProfile(); },
+        "character-profile-follow": function (target) { toggleCharacterProfileFollow(target.getAttribute("data-character-id")); },
         "confirm-close": function () { closeConfirm(); },
         "confirm-delete": function () { handleConfirmDelete(); },
+        "confirm-generate": function () { handleConfirmGenerate(); },
         "confirm-feed": function () { handleConfirmFeedAction(); },
+        "note-dislike": function () { handleNoteDislike(); },
         "bilingual-toggle": function () {
             S.bilingualExpanded = !S.bilingualExpanded;
             refresh();
@@ -3015,12 +4679,47 @@
             }
         });
     }
+    // 首页左上角双击 → 返回主屏幕（替代原来的左上角返回按钮）
+    var homeCornerLastTapAt = 0;
+    var HOME_CORNER_DOUBLE_TAP_MS = 420;
+    function isHomeCornerDoubleTapZone(screen, event) {
+        if (S.selectedTab !== "home" || S.selectedNoteId || S.settingsOpen || S.composeOpen || S.profileOpen) return false;
+        if (S.deleteTarget || S.pendingFeedAction || S.pendingGenerate) return false;
+        // 只认真实指针/触摸点击（键盘回车、脚本 el.click() 的 detail=0 / 坐标 0,0 不算）
+        if (!(event.detail > 0)) return false;
+        var target = event.target;
+        if (target && target.closest && target.closest("button, a, input, textarea, select, [data-action], [data-tab]")) return false;
+        var appbar = el("xhs-appbar");
+        if (!appbar || appbar.style.display === "none") return false;
+        var rect = appbar.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        // 原来返回键所在的页面左上角（约 84px 宽 × 顶栏高），其余位置不响应
+        return event.clientX >= rect.left && event.clientX <= rect.left + 84
+            && event.clientY >= rect.top && event.clientY <= rect.bottom;
+    }
+    function leaveToHomeScreen() {
+        if (typeof switchScreen === "function") switchScreen("home-screen");
+    }
     function bindEvents() {
         var screen = el("xiaohongshu-screen");
         if (!screen || screen.dataset.xhsBound === "1") return;
         screen.dataset.xhsBound = "1";
 
         screen.addEventListener("click", function (event) {
+            // 首页：双击页面左上角返回主屏幕
+            if (isHomeCornerDoubleTapZone(screen, event)) {
+                var cornerNow = Date.now();
+                if (homeCornerLastTapAt && cornerNow - homeCornerLastTapAt <= HOME_CORNER_DOUBLE_TAP_MS) {
+                    homeCornerLastTapAt = 0;
+                    event.stopPropagation();
+                    event.preventDefault();
+                    leaveToHomeScreen();
+                    return;
+                }
+                homeCornerLastTapAt = cornerNow;
+                return;
+            }
+            homeCornerLastTapAt = 0;
             var backBtn = event.target.closest ? event.target.closest(".back-btn") : null;
             if (backBtn && backBtn.getAttribute("data-target") === "home-screen") {
                 // 子页面打开时执行内部返回并拦截冒泡；否则放行给 main.js 回桌面。
@@ -3033,6 +4732,12 @@
             var actionEl = event.target.closest ? event.target.closest("[data-action]") : null;
             if (actionEl) {
                 var action = actionEl.getAttribute("data-action");
+                if (action === "open-note" && S.suppressNoteOpenUntil && Date.now() < S.suppressNoteOpenUntil) {
+                    // 长按弹出「不感兴趣」菜单后松手，不再触发进详情
+                    event.stopPropagation();
+                    event.preventDefault();
+                    return;
+                }
                 var handler = ACTIONS[action];
                 if (handler) {
                     event.stopPropagation();
@@ -3041,11 +4746,67 @@
                 }
             }
             if (event.target.classList && event.target.classList.contains("xhs-modal-backdrop")) {
-                if (S.deleteTarget || S.pendingFeedAction) closeConfirm();
+                if (S.deleteTarget || S.pendingFeedAction || S.pendingGenerate || S.noteMenuNoteId) closeConfirm();
                 else if (S.composeOpen) closeCompose();
-                else if (S.settingsOpen) closeSettings();
                 else if (S.profileOpen) closeProfileEdit();
+                else if (S.profilePanel) { S.profilePanel = null; renderModals(); }
             }
+        });
+
+        // 首页信息流卡片长按 → 弹出「不感兴趣」菜单（发现 / 视频页的帖子卡片）
+        var noteLongPress = { timer: null, noteId: null, startX: 0, startY: 0, card: null };
+        var cancelNoteLongPress = function () {
+            if (noteLongPress.timer !== null) {
+                window.clearTimeout(noteLongPress.timer);
+                noteLongPress.timer = null;
+            }
+            noteLongPress.noteId = null;
+            if (noteLongPress.card) {
+                noteLongPress.card.classList.remove("is-long-pressing");
+                noteLongPress.card = null;
+            }
+        };
+        var findLongPressCard = function (target) {
+            if (!target || !target.closest) return null;
+            var card = target.closest(".cp-xhs-note-card[data-note-id]");
+            if (!card || !card.closest("#xhs-pane-home")) return null;
+            return card;
+        };
+        screen.addEventListener("pointerdown", function (event) {
+            if (event.pointerType === "mouse" && event.button !== 0) return;
+            var card = findLongPressCard(event.target);
+            if (!card) return;
+            if (S.busy !== "idle" || S.settingsOpen || S.composeOpen || S.noteMenuNoteId) return;
+            cancelNoteLongPress();
+            noteLongPress.noteId = card.getAttribute("data-note-id");
+            noteLongPress.startX = event.clientX || 0;
+            noteLongPress.startY = event.clientY || 0;
+            noteLongPress.card = card;
+            noteLongPress.timer = window.setTimeout(function () {
+                noteLongPress.timer = null;
+                var noteId = noteLongPress.noteId;
+                if (!noteId) return;
+                var pressedCard = noteLongPress.card;
+                if (pressedCard) pressedCard.classList.add("is-long-pressing");
+                S.suppressNoteOpenUntil = Date.now() + 800;
+                if (navigator && typeof navigator.vibrate === "function") {
+                    try { navigator.vibrate(12); } catch (err) { }
+                }
+                openNoteMenu(noteId);
+                window.setTimeout(function () {
+                    if (pressedCard) pressedCard.classList.remove("is-long-pressing");
+                    if (noteLongPress.card === pressedCard) noteLongPress.card = null;
+                }, 400);
+            }, 520);
+        }, { passive: true });
+        screen.addEventListener("pointermove", function (event) {
+            if (noteLongPress.timer === null) return;
+            if (Math.abs((event.clientX || 0) - noteLongPress.startX) > 12 || Math.abs((event.clientY || 0) - noteLongPress.startY) > 12) cancelNoteLongPress();
+        }, { passive: true });
+        screen.addEventListener("pointerup", function () { cancelNoteLongPress(); }, { passive: true });
+        screen.addEventListener("pointercancel", function () { cancelNoteLongPress(); }, { passive: true });
+        screen.addEventListener("contextmenu", function (event) {
+            if (findLongPressCard(event.target)) event.preventDefault();
         });
 
         screen.addEventListener("input", function (event) {
@@ -3070,8 +4831,19 @@
                 case "draft-tags":
                     S.tagInput = target.value;
                     break;
+                case "draft-video-desc":
+                    S.draft.videoDescription = target.value;
+                    break;
+                case "draft-location":
+                    S.draft.location = target.value;
+                    break;
                 case "draft-image-desc":
-                    if (S.draft.image) S.draft.image.description = target.value;
+                    if (target.hasAttribute("data-index") && Array.isArray(S.draft.images)) {
+                        var imageIndex = Number(target.getAttribute("data-index"));
+                        if (S.draft.images[imageIndex]) S.draft.images[imageIndex].description = target.value;
+                    } else if (S.draft.image) {
+                        S.draft.image.description = target.value;
+                    }
                     break;
                 case "dm-draft":
                     S.dmDraft = target.value;
@@ -3082,6 +4854,48 @@
                     break;
                 case "settings-probability":
                     if (S.settingsDraft) S.settingsDraft.sendToCharacterProbability = Number(target.value);
+                    break;
+                case "settings-preference-prompt":
+                    if (S.settingsDraft) S.settingsDraft.preferencePrompt = target.value;
+                    var prefGroupSummary = document.querySelector('.xhs-settings-group[data-group="preference"] .xhs-settings-group-summary');
+                    if (prefGroupSummary) {
+                        var prefTrimmed = String(target.value || "").trim();
+                        var prefDislikedCount = normalizeXiaohongshuDislikedNotes(S.settingsDraft && S.settingsDraft.dislikedNotes).length;
+                        prefGroupSummary.textContent = prefTrimmed
+                            ? (prefTrimmed.length > 12 ? prefTrimmed.slice(0, 12) + "…" : prefTrimmed)
+                            : (prefDislikedCount > 0 ? "不感兴趣 " + prefDislikedCount : "未设置");
+                    }
+                    break;
+                case "settings-discover-count":
+                case "settings-video-count":
+                    if (S.settingsDraft) {
+                        if (field === "settings-discover-count") S.settingsDraft.discoverFeedCount = target.value;
+                        else S.settingsDraft.videoFeedCount = target.value;
+                        var countGroupSummary = document.querySelector('.xhs-settings-group[data-group="feedcount"] .xhs-settings-group-summary');
+                        if (countGroupSummary) {
+                            countGroupSummary.textContent = "发现 " + normalizeXiaohongshuFeedCount(S.settingsDraft.discoverFeedCount, 6) + " · 视频 " + normalizeXiaohongshuFeedCount(S.settingsDraft.videoFeedCount, 6);
+                        }
+                    }
+                    break;
+                case "settings-fame-persona":
+                    if (S.settingsDraft) {
+                        S.settingsDraft.fame = normalizeXiaohongshuFame(Object.assign({}, S.settingsDraft.fame, { persona: target.value }));
+                        updateXiaohongshuFameSummaryFromDraft();
+                    }
+                    break;
+                case "settings-fame-likes-min":
+                case "settings-fame-likes-max":
+                case "settings-fame-comments-min":
+                case "settings-fame-comments-max":
+                    if (S.settingsDraft) {
+                        var famePatch = {};
+                        if (field === "settings-fame-likes-min") famePatch.likesMin = target.value;
+                        else if (field === "settings-fame-likes-max") famePatch.likesMax = target.value;
+                        else if (field === "settings-fame-comments-min") famePatch.commentMin = target.value;
+                        else famePatch.commentMax = target.value;
+                        S.settingsDraft.fame = normalizeXiaohongshuFame(Object.assign({}, S.settingsDraft.fame, famePatch));
+                        updateXiaohongshuFameSummaryFromDraft();
+                    }
                     break;
                 case "profile-nickname":
                     if (S.profileDraft) S.profileDraft.nickname = target.value;
@@ -3149,9 +4963,18 @@
         var publishInput = el("xhs-publish-file-input");
         if (publishInput) {
             publishInput.addEventListener("change", function (event) {
-                var file = event.target.files && event.target.files[0];
+                var files = Array.prototype.slice.call(event.target.files || []);
                 event.target.value = "";
-                handleImageChange(file);
+                handleImageChange(files);
+            });
+        }
+        // 图片库选择
+        var libraryInput = el("xhs-library-file-input");
+        if (libraryInput) {
+            libraryInput.addEventListener("change", function (event) {
+                var files = Array.prototype.slice.call(event.target.files || []);
+                event.target.value = "";
+                handleLibraryImagesChange(files);
             });
         }
         // 主页封面选择
@@ -3162,6 +4985,31 @@
                 event.target.value = "";
                 handleProfileCoverChange(file);
             });
+        }
+        // 发布视频选择
+        var videoInput = el("xhs-publish-video-input");
+        if (videoInput) {
+            videoInput.addEventListener("change", function (event) {
+                var file = event.target.files && event.target.files[0];
+                event.target.value = "";
+                handleVideoChange(file);
+            });
+        }
+        // 头像选择
+        var avatarInput = el("xhs-avatar-file-input");
+        if (avatarInput) {
+            avatarInput.addEventListener("change", function (event) {
+                var file = event.target.files && event.target.files[0];
+                event.target.value = "";
+                handleAvatarChange(file);
+            });
+        }
+        // 角色主页滚动时顶部栏渐显
+        var characterPage = el("xhs-character-page");
+        if (characterPage) {
+            characterPage.addEventListener("scroll", function () {
+                syncCharacterTopbarVisibility(characterPage);
+            }, { passive: true });
         }
     }
     function updateDetailSendVisibility() {
@@ -3181,6 +5029,8 @@
     function reloadState() {
         S.state = loadXiaohongshuState();
         S.characters = getXiaohongshuCharacterList();
+        S.imageLibrary = loadImageLibrary();
+        syncCharacterPostArchiveFromState();
         var coverKey = S.state.profile.coverImageAssetId;
         if (coverKey && !S.imageMap[coverKey]) {
             var stored = loadCoverFromStorage();
@@ -3205,6 +5055,10 @@
         openNote: function (noteId) { openNote(noteId); },
         showTab: function (tab) {
             S.selectedTab = tab;
+            refresh();
+        },
+        showHomeFeedTab: function (tab) {
+            S.homeFeedTab = tab;
             refresh();
         },
         busy: function () { return S.busy; }

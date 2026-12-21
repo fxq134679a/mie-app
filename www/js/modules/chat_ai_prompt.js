@@ -256,6 +256,10 @@ function generatePrivateSystemPrompt(character, wbResult) {
             prompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemory}\n</剧情记忆>\n\n`;
         }
 
+        // 同一角色最近在抖音私信里的经历（双向同步，供微信这边自然接话）
+        const douyinCrossBlock = (typeof window.buildDouyinChannelPromptBlock === 'function') ? window.buildDouyinChannelPromptBlock(character) : '';
+        if (douyinCrossBlock) prompt += douyinCrossBlock;
+
         // 收藏库·keepsake：标记说明 + 每轮事实（ta 的手）
         if (window.Keepsake && sbOn('keepsake')) {
             const ksBlock = window.Keepsake.buildPromptBlock(character);
@@ -348,6 +352,9 @@ function generatePrivateSystemPrompt(character, wbResult) {
         prompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemoryU}\n\n`;
     }
     prompt += `</memoir>\n\n`
+    // 同一角色最近在抖音私信里的经历（双向同步，供微信这边自然接话）
+    const douyinCrossBlockU = (typeof window.buildDouyinChannelPromptBlock === 'function') ? window.buildDouyinChannelPromptBlock(character) : '';
+    if (douyinCrossBlockU) prompt += douyinCrossBlockU;
     // 收藏库·keepsake：标记说明 + 每轮事实（ta 的手）
     if (window.Keepsake && sbOn('keepsake')) {
         const ksBlock = window.Keepsake.buildPromptBlock(character);
