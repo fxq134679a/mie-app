@@ -1175,6 +1175,13 @@ async function handleWorldBookImport(event) {
                 return;
             }
             const cleanList = list.filter(wb => wb && wb.id);
+            // 覆盖前先把底层 worldBooks 表清空：saveData 的整表写入只做 bulkPut（按 id 覆盖/新增），
+            // 不会删除新列表里没有的旧记录；不清的话刷新后旧世界书会从 IndexedDB / LSDB 里“复活”
+            try {
+                if (typeof dexieDB !== 'undefined' && dexieDB && dexieDB.worldBooks && typeof dexieDB.worldBooks.clear === 'function') {
+                    await dexieDB.worldBooks.clear();
+                }
+            } catch (e) { console.warn('[世界书导入] 清空旧世界书表失败:', e); }
             db.worldBooks = JSON.parse(JSON.stringify(cleanList));
             // 新备份带分类就一起整包替换；老备份没有分类时保留本机分类，避免把分类弄没
             const importedCats = Array.isArray(data.wbCategories) ? data.wbCategories
@@ -1184,6 +1191,25 @@ async function handleWorldBookImport(event) {
             if (typeof migrateWorldBookCategories === 'function') {
                 try { await migrateWorldBookCategories(); } catch (e) { console.error('[世界书导入] 结构归一化失败:', e); }
             }
+            // 清理角色/群组里指向已不存在条目的旧绑定；全局世界书（global 文件夹）里启用的条目
+            // 按设计应自动绑定到所有角色和群组（覆盖导入换掉了旧条目 id），这里重新绑定一次
+            try {
+                const liveIds = new Set(db.worldBooks.map(item => item && item.id));
+                const pruneOwner = (owner) => {
+                    if (!owner || !Array.isArray(owner.worldBookIds)) return;
+                    const next = owner.worldBookIds.filter(id => liveIds.has(id));
+                    if (next.length !== owner.worldBookIds.length) owner.worldBookIds = next;
+                };
+                if (Array.isArray(db.characters)) db.characters.forEach(pruneOwner);
+                if (Array.isArray(db.groups)) db.groups.forEach(pruneOwner);
+                if (typeof bindGlobalFolderToAll === 'function') {
+                    for (const folder of db.worldBooks) {
+                        if (folder && folder.type === 'folder' && folder.global === true) {
+                            await bindGlobalFolderToAll(folder.id);
+                        }
+                    }
+                }
+            } catch (e) { console.error('[世界书导入] 重建角色/群组世界书绑定失败:', e); }
             await saveData();
             showToast(`世界书已全部覆盖：共 ${db.worldBooks.length} 个世界书/条目`);
             setTimeout(() => { window.location.reload(); }, 1600);
