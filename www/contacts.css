@@ -2488,8 +2488,33 @@ textarea.mp-transparent-input {
 #contacts-screen:not(.contacts-has-bg) {
     background-image: none !important;
 }
+/* 固定页面宽度：页面本身不横向滚动，只有顶部人像书架可以横向滑动 */
+#contacts-screen {
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+}
+#contacts-screen .content {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden !important;
+    touch-action: pan-y;
+    overscroll-behavior-x: none;
+}
 #contacts-screen .friends-section {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: clip;
     padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+}
+#contacts-screen .friends-recent-row.fv2-shelf {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
 }
 
 /* 标题行：Friends + 右上角图标同一行、垂直居中 */
@@ -2607,17 +2632,26 @@ textarea.mp-transparent-input {
     background: rgba(0, 0, 0, 0.09) !important;
 }
 
-/* 最近联系人列表 */
+/* 联系人列表 */
 #contacts-screen #friends-list {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     margin: 0;
     padding: 2px 0 0 0 !important;
     list-style: none;
+    overflow-x: hidden;
 }
 #contacts-screen #friends-list .friends-row {
     display: flex;
     align-items: center;
     gap: 13px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     min-height: 0;
+    box-sizing: border-box;
+    overflow: hidden;
     padding: 10px 22px;
     position: relative;
     background: transparent;
@@ -2640,6 +2674,7 @@ textarea.mp-transparent-input {
     width: 40px;
     height: 40px;
     flex: 0 0 40px;
+    display: block;
     border-radius: 50%;
     object-fit: cover;
     background: #f2f2f2;
@@ -2673,10 +2708,14 @@ textarea.mp-transparent-input {
 }
 #contacts-screen #friends-list .friends-row-time {
     flex: 0 0 auto;
+    max-width: 35%;
     padding-left: 10px;
     font-size: calc(9.5px * var(--app-font-scale, 1));
     color: #b0b0b0;
     letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* 收尾引言 + 查看全部 */

@@ -3794,6 +3794,16 @@ const switchScreen = (targetId) => {
     if (targetId === 'tmoment-screen' && window.MieTmoment && typeof window.MieTmoment.mount === 'function') {
         try { window.MieTmoment.mount(); } catch (e) { /* 渲染失败不影响切屏 */ }
     }
+
+    // App Store：每次进入重绘已安装列表；微应用运行页按待打开的应用装载 HTML
+    if (targetId === 'app-store-screen' && window.MieAppStore && typeof window.MieAppStore.render === 'function') {
+        try { window.MieAppStore.render(); } catch (e) { console.warn('[AppStore] 渲染失败:', e); }
+    }
+    if (targetId === 'microapp-runner-screen' && window.MieAppStore && typeof window.MieAppStore.onRunnerShown === 'function') {
+        try { window.MieAppStore.onRunnerShown(); } catch (e) { console.warn('[AppStore] 打开微应用失败:', e); }
+    } else if (targetId !== 'microapp-runner-screen' && window.MieAppStore && typeof window.MieAppStore.onRunnerHidden === 'function') {
+        try { window.MieAppStore.onRunnerHidden(); } catch (e) { /* 忽略 */ }
+    }
 };
 
 // 返回上一个页面（左滑手势调用）
@@ -4977,6 +4987,8 @@ function setupHomeScreen() {
         'app-x': `<div class="grid-item-1x1" data-id="app-x"><a href="#" class="app-icon" data-target="x-social-screen"><img src="${getIcon('x-social-screen')}" alt="X" class="icon-img"><span class="app-name">推特</span></a></div>`,
         'app-knowledge': `<div class="grid-item-1x1" data-id="app-knowledge"><a href="#" class="app-icon" data-target="knowledge-screen"><img src="${getIcon('knowledge-screen')}" alt="知识库" class="icon-img"><span class="app-name">知识库</span></a></div>`,
         'app-calendar': `<div class="grid-item-1x1" data-id="app-calendar"><a href="#" class="app-icon" data-target="calendar-screen"><img src="${getIcon('calendar-screen')}" alt="日历" class="icon-img"><span class="app-name">${defaultIcons['calendar-screen'].name}</span></a></div>`,
+        /* App Store：导入/管理/运行糯叽机格式微应用（动态安装的微应用也由 MieAppStore 追加到 allItems） */
+        'app-store': `<div class="grid-item-1x1" data-id="app-store"><a href="#" class="app-icon" data-target="app-store-screen"><img src="${getIcon('app-store-screen')}" alt="App Store" class="icon-img"><span class="app-name">${defaultIcons['app-store-screen'].name}</span></a></div>`,
         'app-shop': `<div class="grid-item-1x1" data-id="app-shop"><a href="#" class="app-icon" data-target="shop-screen" onclick="openShopScreen(); return false;"><img src="${getIcon('shop-screen')}" alt="商城" class="icon-img"><span class="app-name">${defaultIcons['shop-screen'].name}</span></a></div>`,
         'app-xiaohongshu': `<div class="grid-item-1x1" data-id="app-xiaohongshu"><a href="#" class="app-icon" data-target="xiaohongshu-screen"><img src="${getIcon('xiaohongshu-screen')}" alt="小红书" class="icon-img"><span class="app-name">${defaultIcons['xiaohongshu-screen'].name}</span></a></div>`,
         'app-jili': `<div class="grid-item-1x1" data-id="app-jili"><a href="#" class="app-icon" data-target="jili-screen"><img src="${getIcon('jili-screen')}" alt="叽哩叽哩" class="icon-img"><span class="app-name">${defaultIcons['jili-screen'].name}</span></a></div>`,
@@ -5033,6 +5045,14 @@ function setupHomeScreen() {
             }
         });
     }
+
+    // App Store 安装的微应用：动态挂进主屏（每个已安装应用一个图标）
+    try {
+        if (window.MieAppStore && typeof window.MieAppStore.getHomeItems === 'function') {
+            const microItems = window.MieAppStore.getHomeItems() || {};
+            Object.keys(microItems).forEach(id => { if (!allItems[id]) allItems[id] = microItems[id]; });
+        }
+    } catch (e) { console.warn('[home] 加载微应用图标失败:', e); }
 
     // 确保所有项目都在 allItems 中，并处理新添加的项目
     const allItemIds = Object.keys(allItems);
@@ -5504,6 +5524,12 @@ function setupHomeScreen() {
             e.preventDefault();
             if (isHomeEditMode) return; // 编辑模式下禁止点击
             const target = icon.getAttribute('data-target');
+            const microId = icon.getAttribute('data-microapp-id');
+            if (microId && window.MieAppStore && typeof window.MieAppStore.openFromIcon === 'function') {
+                e.stopPropagation();
+                window.MieAppStore.openFromIcon(microId);
+                return;
+            }
             if (target === 'world-book-screen') renderWorldBookList();
             else if (target === 'customize-screen') renderCustomizeForm();
             else if (target === 'api-settings-screen') { switchScreen(target); }

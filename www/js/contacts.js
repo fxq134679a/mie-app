@@ -48,19 +48,6 @@ function setupContactsScreen() {
     setupFriendSearch();
     setupProfilePickMode();
 
-    // 「查看全部 / 收起」按钮
-    const friendsMoreBtn = document.getElementById('friends-more-btn');
-    if (friendsMoreBtn && !friendsMoreBtn._bound) {
-        friendsMoreBtn._bound = true;
-        friendsMoreBtn.addEventListener('click', () => {
-            friendsListExpanded = !friendsListExpanded;
-            renderFriendsList();
-            if (friendsListExpanded) {
-                requestAnimationFrame(() => friendsMoreBtn.scrollIntoView({ block: 'end' }));
-            }
-        });
-    }
-
     // 绑定我的名片点击事件 -> 已移动到 Menu 页的「收藏」入口
     const myProfileSection = document.getElementById('my-profile-section');
     if (myProfileSection) {
@@ -419,10 +406,7 @@ function setupFriendsBanner() {
     });
 }
 
-// 渲染「最近联系人」纯列表：小头像 + 名字 / 状态 + 时间，点击弹出档案
-let friendsListExpanded = false;
-const FRIENDS_LIST_PREVIEW = 6;
-
+// 渲染角色列表：小头像 + 名字 / 状态 + 时间，点击弹出档案
 function renderFriendsList() {
     const list = document.getElementById('friends-list');
     if (!list) return;
@@ -433,11 +417,10 @@ function renderFriendsList() {
 
     const sortedContacts = sortContactsByRecent(allContacts);
     const qqcTheme = isQqcContactsTheme();
-    const visible = (qqcTheme || friendsListExpanded) ? sortedContacts : sortedContacts.slice(0, FRIENDS_LIST_PREVIEW);
     const qqcSeenLetters = new Set();
 
     list.innerHTML = '';
-    visible.forEach((char, idx) => {
+    sortedContacts.forEach((char, idx) => {
         const li = document.createElement('li');
         li.className = 'friends-row';
         li.dataset.charId = char.id;
@@ -481,46 +464,6 @@ function renderFriendsList() {
 
         list.appendChild(li);
     });
-
-    // 底部「查看全部 / 收起」：角色超过预览条数时才出现（QQ 联系人主题直接全部显示，不需要展开按钮）
-    const moreBtn = document.getElementById('friends-more-btn');
-    if (moreBtn) {
-        const rest = sortedContacts.length - FRIENDS_LIST_PREVIEW;
-        if (rest <= 0 || qqcTheme) {
-            moreBtn.style.display = 'none';
-        } else {
-            moreBtn.style.display = 'block';
-            moreBtn.textContent = friendsListExpanded ? '收起' : '展开';
-        }
-    }
-
-    // 底部角色名单：一位角色一行，排列样式与 Recent 列表完全一致
-    const quoteEl = document.querySelector('#contacts-screen .fv2-quote');
-    if (quoteEl) {
-        quoteEl.innerHTML = '';
-        sortedContacts.forEach((char) => {
-            const row = document.createElement('div');
-            row.className = 'friends-row';
-            row.dataset.charId = char.id;
-            row.setAttribute('role', 'button');
-            row.setAttribute('tabindex', '0');
-            row.setAttribute('aria-label', '查看 ' + charDisplayName(char) + ' 的档案');
-            const lastTs = (Array.isArray(char.history) && char.history.length)
-                ? char.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0;
-            row.innerHTML = `
-                <img class="friends-row-avatar" src="${escapeContactHtml(char.avatar || '')}" alt="" draggable="false">
-                <span class="friends-row-main">
-                    <span class="friends-row-name">${escapeContactHtml(charDisplayName(char))}</span>
-                    <span class="friends-row-status">${escapeContactHtml(charStatusText(char))}</span>
-                </span>
-                <span class="friends-row-time">${escapeContactHtml(recentChatTimeLabel(lastTs))}</span>
-            `;
-            const open = () => openCharProfile(char.id);
-            row.addEventListener('click', open);
-            row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-            quoteEl.appendChild(row);
-        });
-    }
 }
 
 // ================= Tinder 风格好友卡片 =================

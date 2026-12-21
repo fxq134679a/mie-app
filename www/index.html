@@ -239,9 +239,11 @@
     <link rel="stylesheet" href="css/modules/char_settings_bg.css?v=20261212csb1">
     
     <!-- Other Styles -->
-    <link rel="stylesheet" href="contacts.css?v=20261220cp2">
+    <link rel="stylesheet" href="contacts.css?v=20261221fr1">
     <link rel="stylesheet" href="more_menu.css?v=20261220sb1">
     <link rel="stylesheet" href="more-menu-v3.css?v=20261211mbp1">
+    <link rel="stylesheet" href="css/liquid-glass.css?v=20261221lg1"> <!-- iOS 液态玻璃材质（App Store 页面使用） -->
+    <link rel="stylesheet" href="css/modules/app_store.css?v=20261221as9"> <!-- App Store：iOS 风格微应用商店与运行容器 -->
     <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261211fs1">
     <!-- 预览验证用：uwu Bubble 全局主题（验证完可删这一行） -->
     <link rel="stylesheet" href="assets/uwu-bubble.css?v=20261211fs1">
@@ -563,12 +565,8 @@
                 </div>
                 <div class="friends-divider" id="friends-divider"></div>
 
-                <!-- 最近联系人列表：小头像 + 名字 + 状态 + 时间 -->
+                <!-- 角色列表：全部角色，小头像 + 名字 + 状态 + 时间 -->
                 <ul id="friends-list" class="friends-list" aria-label="角色列表"></ul>
-
-                <!-- 收尾角色名单（一行一位角色）+ 全部角色 -->
-                <div class="fv2-quote" aria-label="角色名单"></div>
-                <button type="button" class="fv2-more" id="friends-more-btn">展开</button>
 
                 <!-- 旧版结构：保留 DOM/JS，仅隐藏，方便回退 -->
                 <div class="friends-banner" id="friends-banner" role="button" tabindex="0" aria-label="更换横幅图片">
@@ -6167,7 +6165,7 @@
 <script src="js/group_chat.js?v=20261218bdn1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261211fs1"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261211imp1"></script> <!-- 气泡库 -->
-<script src="js/contacts.js?v=20261220cp1"></script> <!-- 联系人：好友列表、名片 -->
+<script src="js/contacts.js?v=20261221fr1"></script> <!-- 联系人：好友列表、名片 -->
 <script src="js/modules/chat_room_html.js?v=20261213block2"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261211fs1"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261215tm3"></script> <!-- 表情回应与背景贴纸 -->
@@ -6705,6 +6703,7 @@ export default {
 <script src="js/modules/a_pages.js?v=20261211fs1"></script> <!-- A 模式：独立设置页 -->
     <script src="js/modules/couple_space.js?v=20261211fs1"></script> <!-- 情侣空间：页面 + 11 个入口 -->
     <script src="js/modules/couple_invite_card.js?v=20261211fs1"></script> <!-- 情侣空间：聊天邀请卡（三态） -->
+<script src="js/modules/app_store.js?v=20261221as9"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
 <script src="js/modules/lazy_apps.js?v=20261221xlogo1"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>
     <script src="js/main.js?v=20261220tm4"></script>

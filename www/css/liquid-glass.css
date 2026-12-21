@@ -1,0 +1,874 @@
+/* ==========================================================================
+   Liquid Glass UI · plain-CSS kit
+   配方来自 liquidglass.onemorethink.dev 官方组件（WebGL2 玻璃的 CSS 静态外观）
+   —— 不透明度 / 模糊 / 描边 / 投影 / 尺寸 / 动效均按官方取值，
+      只把 WebGL 的实时折射换成「多层高光 + 毛玻璃」的静态近似。
+   规则：改颜色只动 token，几何数值（尺寸、圆角、阴影配方）不要改。
+   ========================================================================== */
+
+:root {
+  /* ---- 墨色 ---- */
+  --lg-ink: #17171a;
+  --lg-ink-2: rgba(23, 23, 26, .56);
+  --lg-ink-3: rgba(23, 23, 26, .38);
+
+  /* ---- 玻璃 ---- */
+  --lg-card-tint: rgba(255, 255, 255, .85);   /* 官方 Card: 浅色页 85% 白 */
+  --lg-card-blur: 3px;                        /* 官方 Card: 3px frost */
+  --lg-sat: 150%;
+  --lg-hairline: rgba(255, 255, 255, .62);
+  --lg-shadow:
+    0 16.5px 36px rgba(20, 26, 38, .08),
+    0 26.4px 55.9px rgba(20, 26, 38, .08);
+  --lg-shadow-lift:
+    0 2px 4px rgba(20, 26, 38, .05),
+    0 6px 16px rgba(20, 26, 38, .10);
+
+  /* ---- 强调色（开关/滑杆/实心按钮）---- */
+  --lg-accent: #3291FF;      /* 官方默认蓝；要黑白皮就换 #111114 */
+  --lg-accent-ink: #ffffff;
+
+  /* ---- 形状 ---- */
+  --lg-radius-card: 28px;
+  --lg-radius-input: 12px;
+  --lg-radius-pill: 999px;
+
+  /* ---- 动效 ---- */
+  --lg-ease: cubic-bezier(.3, .8, .3, 1);
+  --lg-ease-back: cubic-bezier(.34, 1.56, .64, 1);
+  --lg-dur: .28s;
+  --lg-dur-fast: .16s;
+
+  /* ---- 字体 ---- */
+  --lg-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Helvetica Neue", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* 深色页（贴在深色底上时给 .lg-dark 根节点） */
+.lg-dark {
+  --lg-ink: #f6f6f7;
+  --lg-ink-2: rgba(246, 246, 247, .62);
+  --lg-ink-3: rgba(246, 246, 247, .4);
+  --lg-card-tint: rgba(40, 40, 40, .62);
+  --lg-hairline: rgba(255, 255, 255, .45);
+  --lg-shadow:
+    0 16.5px 36px rgba(0, 0, 0, .34),
+    0 26.4px 55.9px rgba(0, 0, 0, .30);
+}
+
+.lg-ui,
+.lg-ui * { box-sizing: border-box; }
+
+.lg-ui {
+  font-family: var(--lg-font);
+  color: var(--lg-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   1. Button
+   React: <GlassButton material size icon tint pull>
+   尺寸高度官方 32 / 40 / 48 / 64 px（sm / md / lg / xl）
+   ========================================================================== */
+
+.lg-btn {
+  --lg-btn-h: 40px;
+  --lg-btn-px: 18px;
+  --lg-btn-fs: 14px;
+  --lg-tint: #0a84ff;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--lg-btn-h);
+  padding: 0 var(--lg-btn-px);
+  border: 1px solid var(--lg-hairline);
+  border-radius: var(--lg-radius-pill);
+  background:
+    radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg,
+      rgba(255, 255, 255, .62) 0%,
+      rgba(255, 255, 255, .26) 46%,
+      rgba(255, 255, 255, .44) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  color: var(--lg-ink);
+  font: 600 var(--lg-btn-fs) / 1 var(--lg-font);
+  letter-spacing: .01em;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .95),
+    inset 0 -1px 1px rgba(255, 255, 255, .45),
+    inset 0 -14px 24px -12px rgba(255, 255, 255, .55),
+    var(--lg-shadow-lift);
+  transition:
+    transform var(--lg-dur-fast) var(--lg-ease),
+    box-shadow var(--lg-dur) ease,
+    background var(--lg-dur) ease,
+    filter var(--lg-dur) ease;
+}
+
+.lg-btn:hover { transform: translateY(-1px); filter: brightness(1.03); }
+.lg-btn:active {
+  transform: scale(.965);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, .08),
+    inset 0 -1px 1px rgba(255, 255, 255, .35),
+    0 2px 6px rgba(20, 26, 38, .10);
+}
+.lg-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--lg-accent) 70%, transparent);
+  outline-offset: 3px;
+}
+.lg-btn:disabled,
+.lg-btn[aria-disabled="true"] {
+  opacity: .4;
+  pointer-events: none;
+}
+
+/* 尺寸 */
+.lg-btn--sm { --lg-btn-h: 32px; --lg-btn-px: 14px; --lg-btn-fs: 13px; }
+.lg-btn--lg { --lg-btn-h: 48px; --lg-btn-px: 24px; --lg-btn-fs: 15px; }
+.lg-btn--xl { --lg-btn-h: 64px; --lg-btn-px: 32px; --lg-btn-fs: 17px; }
+
+/* 着色玻璃（tinted）：用自身背景色参与玻璃 */
+.lg-btn--tinted {
+  color: var(--lg-accent-ink);
+  border-color: rgba(255, 255, 255, .34);
+  background:
+    radial-gradient(130% 86% at 50% -26%, rgba(255, 255, 255, .62), rgba(255, 255, 255, 0) 56%),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--lg-tint) 76%, #fff 24%) 0%,
+      var(--lg-tint) 54%,
+      color-mix(in srgb, var(--lg-tint) 84%, #000 16%) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .55),
+    inset 0 -1px 2px rgba(0, 0, 0, .18),
+    0 8px 22px color-mix(in srgb, var(--lg-tint) 30%, transparent);
+}
+.lg-btn--tinted:active {
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, .22),
+    inset 0 -1px 2px rgba(0, 0, 0, .18),
+    0 2px 6px rgba(0, 0, 0, .14);
+}
+
+/* 图标按钮（只放图标时给 aria-label） */
+.lg-btn--icon { --lg-btn-px: 0; width: var(--lg-btn-h); }
+.lg-btn > svg { width: 1.15em; height: 1.15em; flex: none; }
+
+/* Button Group：多个按钮共用一块玻璃 */
+.lg-btn-group {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 4px;
+  gap: 4px;
+  border-radius: var(--lg-radius-pill);
+  border: 1px solid var(--lg-hairline);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .58), rgba(255, 255, 255, .26));
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    var(--lg-shadow-lift);
+}
+.lg-btn-group > .lg-btn {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.lg-btn-group > .lg-btn.is-active {
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 4px 10px rgba(0, 0, 0, .05);
+}
+
+/* ==========================================================================
+   2. Card —— 85% 白 + 3px frost + 双层柔影，浅色页无描边
+   ========================================================================== */
+
+.lg-card {
+  position: relative;
+  border-radius: var(--lg-radius-card);
+  padding: 20px;
+  background: var(--lg-card-tint);
+  -webkit-backdrop-filter: blur(var(--lg-card-blur)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-card-blur)) saturate(var(--lg-sat));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .72),
+    var(--lg-shadow);
+  color: var(--lg-ink);
+}
+.lg-card--flat { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 8px 24px rgba(20, 26, 38, .06); }
+.lg-card--clear {
+  background: rgba(255, 255, 255, .38);
+  -webkit-backdrop-filter: blur(0px) saturate(140%);
+  backdrop-filter: blur(0px) saturate(140%);
+}
+
+/* 卡内标题/副标题 */
+.lg-card__title { font-size: 15px; font-weight: 650; }
+.lg-card__sub { margin-top: 2px; font-size: 12.5px; color: var(--lg-ink-2); }
+
+/* ==========================================================================
+   3. Tabs —— 轨道 black/5，选中滑块是白色玻璃透镜（横向滑过去）
+   ========================================================================== */
+
+.lg-tabs {
+  position: relative;
+  display: inline-flex;
+  padding: 4px;
+  gap: 2px;
+  border-radius: var(--lg-radius-pill);
+  background: rgba(0, 0, 0, .05);
+  isolation: isolate;
+}
+.lg-tabs--sm { --lg-tab-h: 28px; --lg-tab-fs: 12.5px; }
+.lg-tabs--md { --lg-tab-h: 32px; --lg-tab-fs: 13.5px; }
+.lg-tabs--lg { --lg-tab-h: 40px; --lg-tab-fs: 14.5px; }
+
+.lg-tabs__lens {
+  position: absolute;
+  z-index: 0;
+  border-radius: var(--lg-radius-pill);
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, .08),
+    0 4px 10px rgba(0, 0, 0, .05),
+    inset 0 1px 0 rgba(255, 255, 255, .9);
+  transition:
+    left var(--lg-dur) var(--lg-ease),
+    width var(--lg-dur) var(--lg-ease),
+    transform var(--lg-dur) var(--lg-ease);
+  will-change: left, width;
+}
+.lg-tabs__item {
+  position: relative;
+  z-index: 1;
+  height: var(--lg-tab-h);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--lg-radius-pill);
+  background: transparent;
+  color: var(--lg-ink-2);
+  font: 600 var(--lg-tab-fs) / 1 var(--lg-font);
+  cursor: pointer;
+  transition: color var(--lg-dur-fast) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-tabs__item[aria-selected="true"],
+.lg-tabs__item.is-active { color: var(--lg-ink); }
+.lg-tabs__item:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--lg-accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   4. Switch —— 与官方 1:1：纯色轨道 + 横向胶囊旋钮 + 越轨时 1.55× 玻璃透镜
+   官方数值（高度制 60）：轨道 137×60、旋钮 81×51、内边距 4.5、行程 47、透镜 1.55×。
+   按真实渲染量到（md = 28px）：轨道 63.9×28、旋钮 37×23.2、内边距 2.4。
+   三个最容易做错的地方：
+   ① 轨道是**纯色块**，没有渐层、描边、内阴影；开启色按旋钮位置淡入（官方 fillOpacity = pos）。
+   ② 旋钮是**横向胶囊**（宽 ≈ 1.595 × 高），不是圆球。
+   ③ 按住/越轨时旋钮鼓成 **1.55 倍透明透镜**，比轨道还高，把轨道颜色折出来。
+   ========================================================================== */
+
+.lg-switch {
+  --sw-h: 28px;
+  --sw-w: calc(var(--sw-h) * 2.28);
+  --sw-pad: calc(var(--sw-h) * .0857);
+  --sw-kh: calc(var(--sw-h) - 2 * var(--sw-pad));
+  --sw-kw: calc(var(--sw-kh) * 1.595);
+  --sw-travel: calc(var(--sw-w) - var(--sw-kw) - 2 * var(--sw-pad));
+  --sw-on: var(--lg-accent);
+  --sw-off: #c6c5c9;
+  --sw-lens: 1.55;
+  /* 由 liquid-glass.js 的逐帧弹簧写入；--sw-pos 0~1（可轻微过冲），--sw-press 0~1（按压程度） */
+  --sw-pos: 0;
+  --sw-fill: 0;
+  --sw-press: 0;
+  --sw-p: clamp(0, var(--sw-press), 1.15);
+  --sw-pc: clamp(0, var(--sw-press), 1);
+
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: var(--sw-w);
+  height: var(--sw-h);
+  border-radius: var(--lg-radius-pill);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  touch-action: pan-y;
+}
+.lg-switch--sm { --sw-h: 22px; }
+.lg-switch--lg { --sw-h: 36px; }
+
+/* 没有 JS 时的兜底 */
+.lg-switch:has(input:checked) { --sw-pos: 1; --sw-fill: 1; }
+
+.lg-switch > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  z-index: 2;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* 轨道：纯色，开启色的占比跟着 -sw-fill（= saturate(pos)）走；没有 transition，位移由弹簧逐帧写 */
+.lg-switch__track {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: color-mix(in srgb, var(--sw-on) calc(var(--sw-fill) * 100%), var(--sw-off));
+}
+
+/* 旋钮：中心定位，位移与缩放全走 transform（合成层动画，逐帧更新不掉帧） */
+.lg-switch__knob {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--sw-pad) + var(--sw-kw) / 2);
+  width: var(--sw-kw);
+  height: var(--sw-kh);
+  border-radius: var(--lg-radius-pill);
+  background: rgba(255, 255, 255, .16);
+  transform: translate(-50%, -50%)
+    translateX(calc(var(--sw-travel) * var(--sw-pos)))
+    scale(calc(1 + (var(--sw-lens) - 1) * var(--sw-p)));
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+/* 静止态磨砂白胶囊（frostCenter #fff / frostEdge #e9ebef），按压时淡出露出玻璃 */
+.lg-switch__knob::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg,
+    #f4f5f8 0%,
+    #fbfcfd 16%,
+    #ffffff 34%,
+    #ffffff 72%,
+    #fdfdfe 88%,
+    #f9fafc 100%);
+  opacity: calc(1 - var(--sw-pc));
+  box-shadow: 0 0 0 .4px rgba(24, 30, 42, .05);
+}
+/* 透镜高光/阴影单独一层，只翻 opacity（不逐帧重画阴影） */
+.lg-switch__knob::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: calc(var(--sw-pc) * 1.25);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, .88),
+    inset 0 0 0 1px rgba(255, 255, 255, .34),
+    inset 0 -12px 16px rgba(108, 118, 138, .24),
+    inset 0 0 20px rgba(120, 132, 152, .15),
+    0 10px 22px rgba(16, 20, 28, .20),
+    0 2px 6px rgba(16, 20, 28, .14);
+}
+
+/* 带文字的两行样式：标题 + 说明 */
+.lg-switch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.lg-switch-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-family: var(--lg-font);
+  cursor: pointer;
+}
+.lg-switch-row__label { font-size: 13px; font-weight: 550; color: var(--lg-ink); }
+.lg-switch-row__desc { font-size: 12px; color: var(--lg-ink-2); }
+
+/* ==========================================================================
+   5. Checkbox —— 恒为玻璃，勾选时勾线在透明盖下画出来
+   ========================================================================== */
+
+.lg-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font: 13.5px/1.2 var(--lg-font);
+  color: var(--lg-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.lg-check > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.lg-check__box {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .66), rgba(255, 255, 255, .3));
+  border: 1px solid rgba(255, 255, 255, .7);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 1px 2px rgba(20, 26, 38, .08),
+    0 4px 10px rgba(20, 26, 38, .06);
+  transition: background var(--lg-dur) ease, box-shadow var(--lg-dur) ease;
+}
+.lg-check__box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 60%),
+    var(--lg-accent);
+  opacity: 0;
+  transition: opacity var(--lg-dur-fast) ease;
+}
+.lg-check__box > svg {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  margin: auto;
+  width: 13px;
+  height: 13px;
+  stroke: var(--lg-accent-ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset var(--lg-dur) var(--lg-ease);
+}
+.lg-check > input:checked + .lg-check__box::after { opacity: 1; }
+.lg-check > input:checked + .lg-check__box > svg { stroke-dashoffset: 0; }
+.lg-check:active .lg-check__box { transform: scale(.94); }
+.lg-check > input:focus-visible + .lg-check__box {
+  outline: 2px solid color-mix(in srgb, var(--lg-accent) 60%, transparent);
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   6. Slider —— 玻璃轨道 + 白玻璃球，拖动时球展开成宽透镜
+   ========================================================================== */
+
+.lg-slider {
+  --fill: 40%;
+  --lg-slider-accent: var(--lg-accent);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.lg-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: var(--lg-radius-pill);
+  background-color: rgba(0, 0, 0, .12);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0)),
+    linear-gradient(90deg, var(--lg-slider-accent), var(--lg-slider-accent));
+  background-size: 100% 100%, var(--fill) 100%;
+  background-repeat: no-repeat, no-repeat;
+  border: 1px solid rgba(255, 255, 255, .6);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .1), inset 0 -1px 1px rgba(255, 255, 255, .5);
+}
+.lg-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #fff 0%, #fbfbfc 58%, #e7e9ee 100%);
+  border: 1px solid rgba(255, 255, 255, .85);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, .14),
+    0 3px 10px rgba(0, 0, 0, .14),
+    inset 0 1px 0 #fff;
+  transition: transform var(--lg-dur) var(--lg-ease-back);
+}
+.lg-slider:active::-webkit-slider-thumb,
+.lg-slider.is-dragging::-webkit-slider-thumb { transform: scale(1.25); }
+.lg-slider::-moz-range-track {
+  height: 8px;
+  border-radius: var(--lg-radius-pill);
+  background: rgba(0, 0, 0, .12);
+  border: 1px solid rgba(255, 255, 255, .6);
+}
+.lg-slider::-moz-range-progress {
+  height: 8px;
+  border-radius: var(--lg-radius-pill);
+  background: var(--lg-slider-accent);
+}
+.lg-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #fff 0%, #fbfbfc 58%, #e7e9ee 100%);
+  border: 1px solid rgba(255, 255, 255, .85);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 3px 10px rgba(0, 0, 0, .14);
+}
+.lg-slider:focus-visible { outline: none; }
+
+/* ==========================================================================
+   7. Input / Search —— 70% 白 + black/10 描边，聚焦是强调色光晕
+   ========================================================================== */
+
+.lg-input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 0, 0, .10);
+  border-radius: var(--lg-radius-input);
+  background: rgba(255, 255, 255, .7);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+  color: var(--lg-ink);
+  font: 14px/1.4 var(--lg-font);
+  outline: none;
+  transition: border-color var(--lg-dur-fast) ease, box-shadow var(--lg-dur-fast) ease;
+}
+.lg-input::placeholder { color: var(--lg-ink-3); }
+.lg-input:focus {
+  border-color: color-mix(in srgb, var(--lg-accent) 60%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lg-accent) 22%, transparent);
+}
+.lg-textarea { height: auto; min-height: 96px; padding: 12px 14px; resize: vertical; }
+
+.lg-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--lg-radius-pill);
+  border: 1px solid rgba(255, 255, 255, .6);
+  background: rgba(255, 255, 255, .58);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), var(--lg-shadow-lift);
+}
+.lg-search > svg { width: 17px; height: 17px; flex: none; color: var(--lg-ink-2); }
+.lg-search > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lg-ink);
+  font: 14px/1 var(--lg-font);
+  outline: none;
+}
+
+/* 分段选择（Day/Week/Month 那种）就是 .lg-tabs */
+
+/* ==========================================================================
+   8. Badge —— 小胶囊，文字压在玻璃上
+   ========================================================================== */
+
+.lg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--lg-radius-pill);
+  border: 1px solid rgba(255, 255, 255, .6);
+  background: rgba(255, 255, 255, .6);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85);
+  color: var(--lg-ink);
+  font: 600 12px/1 var(--lg-font);
+  letter-spacing: .01em;
+}
+.lg-badge--accent { color: var(--lg-accent-ink); background: var(--lg-accent); border-color: rgba(255, 255, 255, .3); }
+.lg-badge__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
+
+/* ==========================================================================
+   9. Dialog / Sheet —— 遮罩变暗 + 玻璃面板升起
+   ========================================================================== */
+
+.lg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(18, 18, 20, .28);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
+  backdrop-filter: blur(8px) saturate(120%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--lg-dur) ease;
+}
+.lg-overlay.is-open { opacity: 1; pointer-events: auto; }
+
+.lg-dialog {
+  width: min(400px, 100%);
+  padding: 24px;
+  border-radius: var(--lg-radius-card);
+  background: rgba(255, 255, 255, .88);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 24px 60px rgba(0, 0, 0, .18),
+    0 8px 20px rgba(0, 0, 0, .08);
+  color: var(--lg-ink);
+  transform: translateY(14px) scale(.97);
+  opacity: 0;
+  transition: transform var(--lg-dur) var(--lg-ease-back), opacity var(--lg-dur-fast) ease;
+}
+.lg-overlay.is-open .lg-dialog { transform: none; opacity: 1; }
+.lg-dialog__title { margin: 0 0 6px; font-size: 17px; font-weight: 650; }
+.lg-dialog__body { margin: 0; font-size: 13.5px; color: var(--lg-ink-2); line-height: 1.55; }
+.lg-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+/* ==========================================================================
+   10. Toast —— 底部玻璃胶囊
+   ========================================================================== */
+
+.lg-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--lg-radius-pill);
+  background: rgba(255, 255, 255, .82);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, .7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 10px 26px rgba(20, 26, 38, .16);
+  color: var(--lg-ink);
+  font: 600 13px/1 var(--lg-font);
+  transform: translate(-50%, 14px) scale(.96);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--lg-dur) var(--lg-ease-back), opacity var(--lg-dur-fast) ease;
+}
+.lg-toast.is-open { transform: translate(-50%, 0); opacity: 1; }
+
+/* ==========================================================================
+   11. Accordion —— 玻璃胶囊点开后展开成卡片
+   ========================================================================== */
+
+.lg-acc { display: flex; flex-direction: column; gap: 8px; }
+.lg-acc__item {
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .58);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), 0 4px 14px rgba(20, 26, 38, .06);
+  overflow: hidden;
+  transition: border-radius var(--lg-dur) ease, background var(--lg-dur) ease, box-shadow var(--lg-dur) ease;
+}
+.lg-acc__item.is-open {
+  border-radius: var(--lg-radius-card);
+  background: rgba(255, 255, 255, .82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), var(--lg-shadow);
+}
+.lg-acc__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--lg-ink);
+  font: 600 14px/1.2 var(--lg-font);
+  text-align: left;
+  cursor: pointer;
+}
+.lg-acc__chev {
+  width: 16px;
+  height: 16px;
+  color: var(--lg-ink-2);
+  transition: transform var(--lg-dur) var(--lg-ease);
+}
+.lg-acc__item.is-open .lg-acc__chev { transform: rotate(90deg); }
+.lg-acc__body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height var(--lg-dur) var(--lg-ease), padding var(--lg-dur) ease;
+  padding: 0 18px;
+}
+.lg-acc__item.is-open .lg-acc__body { max-height: 320px; padding-bottom: 16px; }
+.lg-acc__body p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--lg-ink-2); }
+
+/* ==========================================================================
+   12. Menu / Select —— 悬在页面上的小玻璃面
+   ========================================================================== */
+
+.lg-menu {
+  min-width: 180px;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .86);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, .66);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 16px 40px rgba(20, 26, 38, .16);
+}
+.lg-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--lg-ink);
+  font: 500 13.5px/1.2 var(--lg-font);
+  text-align: left;
+  cursor: pointer;
+}
+.lg-menu__item:hover { background: rgba(0, 0, 0, .05); }
+.lg-menu__item[aria-checked="true"]::after { content: "✓"; font-weight: 700; }
+
+.lg-select {
+  position: relative;
+  display: inline-block;
+}
+.lg-select__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 160px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--lg-radius-pill);
+  border: 1px solid rgba(255, 255, 255, .62);
+  background: rgba(255, 255, 255, .6);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), var(--lg-shadow-lift);
+  color: var(--lg-ink);
+  font: 600 13.5px/1 var(--lg-font);
+  cursor: pointer;
+}
+.lg-select__menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  opacity: 0;
+  transform: translateY(-6px) scale(.98);
+  pointer-events: none;
+  transition: opacity var(--lg-dur-fast) ease, transform var(--lg-dur) var(--lg-ease-back);
+}
+.lg-select.is-open .lg-select__menu { opacity: 1; transform: none; pointer-events: auto; }
+
+/* ==========================================================================
+   13. Slide to confirm —— 玻璃拇指拖到尽头才确认
+   ========================================================================== */
+
+.lg-slide {
+  position: relative;
+  height: 56px;
+  border-radius: var(--lg-radius-pill);
+  background: rgba(255, 255, 255, .42);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.lg-slide__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 13.5px/1 var(--lg-font);
+  color: var(--lg-ink-2);
+}
+.lg-slide__thumb {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #fff 0%, #fbfbfc 60%, #e3e6ec 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .16), 0 6px 16px rgba(0, 0, 0, .12);
+  cursor: grab;
+  transition: transform var(--lg-dur) var(--lg-ease-back);
+}
+.lg-slide__thumb::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -5px 0 0 -7px;
+  border-top: 2px solid var(--lg-ink-3);
+  border-right: 2px solid var(--lg-ink-3);
+  transform: rotate(45deg);
+}
+.lg-slide.is-done .lg-slide__thumb { transform: scale(1.06); }
+.lg-slide.is-done .lg-slide__label { color: var(--lg-accent); }
+
+/* ==========================================================================
+   14. 通用工具
+   ========================================================================== */
+
+.lg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lg-stack { display: flex; flex-direction: column; gap: 12px; }
+.lg-muted { color: var(--lg-ink-2); }
+.lg-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* 减少动效：只保留极短的过渡，不做位移/放大 */
+@media (prefers-reduced-motion: reduce) {
+  .lg-ui *,
+  .lg-ui *::before,
+  .lg-ui *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+  .lg-switch.is-moving .lg-switch__knob,
+  .lg-switch:active .lg-switch__knob { transform: none; }
+}
