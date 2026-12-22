@@ -11,15 +11,19 @@
     const CAST_FADE = 340;     // 淡出时长（需与 chat_magic.css 里 .mg-cast 的 transition 对上）
 
     // ── 图标（全部 SVG，不用 emoji）──
-    // 魔法棒：自己画的细致版（斜向杖身 + 高光 + 杖头束环 + 四角星 + 小星点）
-    const WAND_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
-        '<path d="M4.5 19.5L14.7 9.3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>' +
-        '<path d="M5.6 20.2L15.3 10.5" stroke="#fff" stroke-opacity=".5" stroke-width=".75" stroke-linecap="round"/>' +
-        '<circle cx="15.4" cy="8.6" r="1.7" fill="currentColor"/>' +
-        '<circle cx="15.9" cy="8.1" r=".6" fill="#fff" fill-opacity=".85"/>' +
-        '<path d="M18.2 1.2C18.7 4.3 19.9 5.5 23 6C19.9 6.5 18.7 7.7 18.2 10.8C17.7 7.7 16.5 6.5 13.4 6C16.5 5.5 17.7 4.3 18.2 1.2Z" fill="currentColor"/>' +
-        '<path d="M21.3 11.2C21.45 12 21.7 12.3 22.6 12.5C21.7 12.7 21.45 13 21.3 13.8C21.15 13 20.9 12.7 20 12.5C20.9 12.3 21.15 12 21.3 11.2Z" fill="currentColor" fill-opacity=".85"/>' +
-        '<path d="M12.3 3.2C12.45 4 12.7 4.3 13.6 4.5C12.7 4.7 12.45 5 12.3 5.8C12.15 5 11.9 4.7 11 4.5C11.9 4.3 12.15 4 12.3 3.2Z" fill="currentColor" fill-opacity=".72"/>' +
+    // 魔法棒：细长收尖的杖身 + 握把圆头 + 白色束环 + 大四角星（内嵌白色星芯）+ 两颗小星 + 火星点
+    const WAND_SVG = '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
+        '<path d="M5.3 26.5L19.7 11.7L20.8 12.7L7.5 28.7Z" fill="currentColor"/>' +
+        '<circle cx="6.4" cy="27.6" r="1.55" fill="currentColor"/>' +
+        '<circle cx="20.2" cy="12.2" r=".85" fill="currentColor"/>' +
+        '<path d="M6.9 26.9L18.6 14.4" stroke="#fff" stroke-opacity=".5" stroke-width=".7" stroke-linecap="round"/>' +
+        '<path d="M17.2 13.7L18.9 15.4" stroke="#fff" stroke-opacity=".78" stroke-width=".9" stroke-linecap="round"/>' +
+        '<path d="M23.8 2.2Q24.7 6.9 29.4 7.8Q24.7 8.7 23.8 13.4Q22.9 8.7 18.2 7.8Q22.9 6.9 23.8 2.2Z" fill="currentColor"/>' +
+        '<path d="M23.8 5.4Q24.2 7.4 26.2 7.8Q24.2 8.2 23.8 10.2Q23.4 8.2 21.4 7.8Q23.4 7.4 23.8 5.4Z" fill="#fff" fill-opacity=".45"/>' +
+        '<path d="M15.2 3.2Q15.6 4.9 17.3 5.3Q15.6 5.7 15.2 7.4Q14.8 5.7 13.1 5.3Q14.8 4.9 15.2 3.2Z" fill="currentColor" fill-opacity=".88"/>' +
+        '<path d="M27.4 14.2Q27.7 15.5 29 15.8Q27.7 16.1 27.4 17.4Q27.1 16.1 25.8 15.8Q27.1 15.55 27.4 14.2Z" fill="currentColor" fill-opacity=".7"/>' +
+        '<circle cx="20.4" cy="1.9" r=".55" fill="currentColor" fill-opacity=".75"/>' +
+        '<circle cx="11.2" cy="11.8" r=".5" fill="currentColor" fill-opacity=".6"/>' +
         '</svg>';
     const THOUGHT_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5,19A1.5,1.5 0 0,1 5,20.5A1.5,1.5 0 0,1 3.5,22A1.5,1.5 0 0,1 2,20.5A1.5,1.5 0 0,1 3.5,19M8.5,16A2.5,2.5 0 0,1 11,18.5A2.5,2.5 0 0,1 8.5,21A2.5,2.5 0 0,1 6,18.5A2.5,2.5 0 0,1 8.5,16M14.5,15C13.31,15 12.23,14.5 11.5,13.65C10.77,14.5 9.69,15 8.5,15C6.54,15 4.91,13.59 4.57,11.74C3.07,11.16 2,9.7 2,8A4,4 0 0,1 6,4C6.26,4 6.5,4.03 6.77,4.07C7.5,3.41 8.45,3 9.5,3C10.69,3 11.77,3.5 12.5,4.35C13.23,3.5 14.31,3 15.5,3C17.46,3 19.09,4.41 19.43,6.26C20.93,6.84 22,8.3 22,10A4,4 0 0,1 18,14L17.23,13.93C16.5,14.59 15.55,15 14.5,15Z"/></svg>';
     const BRUSH_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.71,4.63L19.37,3.29C19,2.9 18.35,2.9 17.96,3.29L9,12.25L11.75,15L20.71,6.04C21.1,5.65 21.1,5 20.71,4.63M7,14A3,3 0 0,0 4,17C4,18.31 2.84,19 2,19C2.92,20.22 4.5,21 6,21A4,4 0 0,0 10,17A3,3 0 0,0 7,14Z"/></svg>';
@@ -311,6 +315,8 @@
 
     /* ── 选魔法 = 施法界面：背景模糊，几个会动的魔法光点，手指在屏幕上滑动就有一根魔法棒跟着，点到光点就施法 ── */
     const ORB_POS = [[26, 24], [73, 22], [50, 47], [24, 68], [75, 68]];
+    // 萤火虫粒子：相对中心 (dx, dy, 直径 px)，中间一颗大的，周围 14 小粒散开
+    const FIREFLIES = [[-36, -30, 8], [-20, 36, 6], [28, -38, 9], [42, -10, 5], [-44, 10, 6], [12, 32, 7], [-8, -46, 5], [48, 28, 4], [-34, -48, 4], [36, 44, 4], [-52, 36, 4], [4, 50, 5], [22, 12, 3], [-18, -12, 4]];
     function bindPicker(u) {
         // 绑定在 document 捕获阶段，且每次按当前 DOM 取节点（防止界面重建后引用过期）
         if (bindPicker._bound) return;
@@ -382,12 +388,14 @@
         ui.orbs.innerHTML = SPELLS.map(function (sp, i) {
             const p = ORB_POS[i % ORB_POS.length];
             const dur = (5.2 + i * 0.85).toFixed(2), del = (-(i * 1.35)).toFixed(2);
-            return '<button type="button" class="mg-orb mg-clay" data-spell="' + esc(sp.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;--dur:' + dur + 's;--del:' + del + 's;">' +
-                '<i class="mg-clay-b c1" style="--cd:' + (2.6 + i * 0.23).toFixed(2) + 's;--cl:' + (-(i * 0.4)).toFixed(2) + 's"></i>' +
-                '<i class="mg-clay-b c2" style="--cd:' + (3.1 + i * 0.19).toFixed(2) + 's;--cl:' + (-(0.6 + i * 0.3)).toFixed(2) + 's"></i>' +
-                '<i class="mg-clay-b c3" style="--cd:' + (2.8 + i * 0.31).toFixed(2) + 's;--cl:' + (-(1.1 + i * 0.2)).toFixed(2) + 's"></i>' +
-                '<i class="mg-clay-b c4" style="--cd:' + (3.4 + i * 0.17).toFixed(2) + 's;--cl:' + (-(0.3 + i * 0.5)).toFixed(2) + 's"></i>' +
-                '<i class="mg-clay-b c5" style="--cd:' + (2.9 + i * 0.27).toFixed(2) + 's;--cl:' + (-(1.5 + i * 0.15)).toFixed(2) + 's"></i>' +
+            const flies = FIREFLIES.map(function (f, k) {
+                const dx = (((k * 7 + i * 3) % 11) - 5) * 1.8;
+                const dy = (((k * 5 + i * 5) % 11) - 5) * 1.8;
+                return '<i class="mg-fly" style="left:calc(50% + ' + f[0] + 'px);top:calc(50% + ' + f[1] + 'px);--sz:' + f[2] + 'px;--dx:' + dx.toFixed(1) + 'px;--dy:' + dy.toFixed(1) + 'px;--d:' + (2.6 + ((k * 0.37 + i * 0.21) % 2)).toFixed(2) + 's;--l:' + (-((k * 0.43 + i * 0.17) % 2.8)).toFixed(2) + 's;--gd:' + (1.3 + ((k * 0.29 + i * 0.13) % 1.3)).toFixed(2) + 's;--gl:' + (-((k * 0.61 + i * 0.11) % 1.9)).toFixed(2) + 's"></i>';
+            }).join('');
+            return '<button type="button" class="mg-orb mg-flies" data-spell="' + esc(sp.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;--dur:' + dur + 's;--del:' + del + 's;">' +
+                flies +
+                '<i class="mg-fly-big"></i>' +
             '</button>';
         }).join('');
         ui.pickWand.classList.remove('on');

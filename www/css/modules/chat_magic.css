@@ -177,12 +177,12 @@
 .mg-pick.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .26s ease, visibility 0s; }
 .mg-pick-orbs { position: absolute; inset: 0; }
 
-/* 会浮动的腻子魔法：一团主腻子 + 几粒小腻子，轻轻上下浮动 */
+/* 会浮动的萤火虫粒子：每个魔法一团会飘的萤火虫（中间一颗大的 + 周围一粒粒小的，一闪一闪轻轻浮动） */
 .mg-orb {
     position: absolute;
-    width: 112px;
-    height: 112px;
-    margin: -56px 0 0 -56px;
+    width: 140px;
+    height: 140px;
+    margin: -70px 0 0 -70px;
     padding: 0;
     border: none;
     background: none;
@@ -194,37 +194,61 @@
     will-change: transform;
     transition: filter .18s ease;
 }
-.mg-orb[data-spell="fanhua"] { --orb: #7b4dff; --orb-g: rgba(140, 96, 255, .6); }
-.mg-orb[data-spell="gufeng"] { --orb: #2c9a74; --orb-g: rgba(60, 190, 140, .55); }
-.mg-orb[data-spell="zuijiu"] { --orb: #e06e2c; --orb-g: rgba(255, 140, 70, .55); }
-.mg-orb[data-spell="shiyi"]  { --orb: #3f78e0; --orb-g: rgba(90, 150, 255, .55); }
-.mg-orb[data-spell="bianda"] { --orb: #e0529a; --orb-g: rgba(255, 110, 180, .55); }
-.mg-clay-b {
+.mg-orb[data-spell="fanhua"] { --orb: #8b5cff; --orb-hi: #d9c8ff; --orb-g: rgba(140, 96, 255, .55); }
+.mg-orb[data-spell="gufeng"] { --orb: #2fd195; --orb-hi: #c3ffe6; --orb-g: rgba(60, 210, 150, .5); }
+.mg-orb[data-spell="zuijiu"] { --orb: #ff8a3c; --orb-hi: #ffe0bf; --orb-g: rgba(255, 140, 70, .5); }
+.mg-orb[data-spell="shiyi"]  { --orb: #4f8cff; --orb-hi: #cfe2ff; --orb-g: rgba(90, 150, 255, .5); }
+.mg-orb[data-spell="bianda"] { --orb: #ff5fa8; --orb-hi: #ffd0e6; --orb-g: rgba(255, 110, 180, .5); }
+.mg-fly {
     position: absolute;
-    display: block;
-    border-radius: 58% 42% 54% 46% / 46% 58% 42% 54%;
-    background:
-        radial-gradient(circle at 36% 30%, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, .08) 24%, rgba(255, 255, 255, 0) 50%),
-        radial-gradient(circle at 68% 80%, rgba(0, 0, 0, .20) 0%, rgba(0, 0, 0, 0) 58%),
-        var(--orb, #7b4dff);
+    width: var(--sz, 6px);
+    height: var(--sz, 6px);
+    margin: calc(var(--sz, 6px) / -2) 0 0 calc(var(--sz, 6px) / -2);
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, var(--orb-hi, #e4d8ff) 36%, var(--orb, #8b5cff) 66%, rgba(0, 0, 0, 0) 100%);
     box-shadow:
-        inset -3px -5px 8px rgba(0, 0, 0, .16),
-        inset 3px 4px 7px rgba(255, 255, 255, .18),
-        0 5px 10px rgba(10, 6, 30, .22),
-        0 0 16px var(--orb-g, rgba(123, 77, 255, .5));
-    animation: mgClayBob var(--cd, 3s) ease-in-out var(--cl, 0s) infinite alternate;
-    will-change: transform;
+        0 0 calc(var(--sz, 6px) * 1.1) var(--orb, #8b5cff),
+        0 0 calc(var(--sz, 6px) * 2.8) var(--orb-g, rgba(140, 96, 255, .55));
+    opacity: .8;
+    animation:
+        mgFlyMove var(--d, 3s) ease-in-out var(--l, 0s) infinite alternate,
+        mgFlyGlow var(--gd, 1.6s) ease-in-out var(--gl, 0s) infinite alternate;
+    will-change: transform, opacity;
     pointer-events: none;
 }
-.mg-clay-b.c1 { left: 24px; top: 26px; width: 60px; height: 56px; rotate: -9deg; border-radius: 60% 40% 52% 48% / 45% 60% 40% 55%; z-index: 2; }
-.mg-clay-b.c2 { left: 78px; top: 9px; width: 23px; height: 21px; rotate: 14deg; border-radius: 52% 48% 58% 42% / 44% 56% 44% 56%; z-index: 1; }
-.mg-clay-b.c3 { left: 7px; top: 62px; width: 19px; height: 18px; rotate: -18deg; border-radius: 45% 55% 50% 50% / 58% 42% 58% 42%; z-index: 1; }
-.mg-clay-b.c4 { left: 85px; top: 72px; width: 14px; height: 13px; rotate: 22deg; border-radius: 50% 50% 44% 56% / 54% 46% 54% 46%; z-index: 1; }
-.mg-clay-b.c5 { left: 41px; top: 6px; width: 11px; height: 10px; rotate: -8deg; border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; z-index: 1; }
-@keyframes mgClayBob {
-    0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
-    50%  { transform: translate(2px, -4px) rotate(6deg) scale(1.03); }
-    100% { transform: translate(-2px, 3px) rotate(-5deg) scale(.97); }
+/* 中间那颗大的萤火虫 */
+.mg-fly-big {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 38%, #fff 0%, var(--orb-hi, #e4d8ff) 30%, var(--orb, #8b5cff) 62%, rgba(0, 0, 0, 0) 84%);
+    box-shadow:
+        inset 0 0 5px rgba(255, 255, 255, .85),
+        0 0 12px var(--orb, #8b5cff),
+        0 0 30px var(--orb, #8b5cff),
+        0 0 60px var(--orb-g, rgba(140, 96, 255, .55));
+    animation: mgFlyBig 3.1s ease-in-out infinite alternate;
+    will-change: transform, filter;
+    pointer-events: none;
+}
+@keyframes mgFlyMove {
+    0%   { transform: translate(0, 0) scale(.88); }
+    50%  { transform: translate(calc(var(--dx, 6px) * .55), calc(var(--dy, 4px) * .55)) scale(1.06); }
+    100% { transform: translate(var(--dx, 6px), var(--dy, 4px)) scale(.92); }
+}
+@keyframes mgFlyGlow {
+    0%   { opacity: .22; }
+    45%  { opacity: 1; }
+    100% { opacity: .38; }
+}
+@keyframes mgFlyBig {
+    0%   { transform: translate(0, 0) scale(.94); filter: brightness(.92); }
+    50%  { transform: translate(2px, -5px) scale(1.06); filter: brightness(1.12); }
+    100% { transform: translate(-2px, 3px) scale(.97); filter: brightness(.96); }
 }
 @keyframes mgOrbDrift {
     0%   { transform: translate(0, 0) scale(1); }
@@ -233,14 +257,13 @@
     75%  { transform: translate(12px, 10px) scale(1.03); }
     100% { transform: translate(-14px, -8px) scale(1); }
 }
-.mg-orb.hot { filter: brightness(1.16); }
-.mg-orb.hot .mg-clay-b.c1 {
+.mg-orb.hot { filter: brightness(1.18) saturate(1.15); }
+.mg-orb.hot .mg-fly-big {
     box-shadow:
-        inset -3px -5px 8px rgba(0, 0, 0, .14),
-        inset 3px 4px 8px rgba(255, 255, 255, .3),
-        0 6px 12px rgba(10, 6, 30, .22),
-        0 0 34px var(--orb-g, rgba(123, 77, 255, .8)),
-        0 0 70px var(--orb-g, rgba(123, 77, 255, .55));
+        inset 0 0 6px rgba(255, 255, 255, .95),
+        0 0 18px var(--orb, #8b5cff),
+        0 0 44px var(--orb, #8b5cff),
+        0 0 90px var(--orb-g, rgba(140, 96, 255, .7));
 }
 
 /* 跟着手指滑动的魔法棒 */
@@ -538,7 +561,7 @@
     height: 178px;
     color: #fff;
     filter: drop-shadow(0 0 16px rgba(255, 255, 255, .9)) drop-shadow(0 0 30px var(--cast-name-glow));
-    transform-origin: 22% 80%;            /* 绕握把处转动，像手握着魔法棒 */
+    transform-origin: 22% 86%;            /* 绕握把处转动，像手握着魔法棒 */
     box-sizing: border-box;
 }
 .mg-cast-wand svg { width: 100%; height: 100%; display: block; }
