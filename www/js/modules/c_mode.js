@@ -120,6 +120,8 @@
             return { who: 'sys', text: msg.role === 'user' ? '你撤回了一条消息' : (nm ? nm + '撤回了一条消息' : '对方撤回了一条消息') };
         }
         let m;
+        // 小小魔法：魔法卡（谁对谁施了魔法）→ 渲染成魔法卡，不走普通气泡
+        if (msg.isMagicCard && msg.magicCard) return { who: msg.role === 'user' ? 'me' : 'ai', text: '', magic: msg.magicCard };
         if ((m = raw.match(/\[system-display:([\s\S]+?)\]/))) return { who: 'sys', text: m[1].trim() };
         // 通话记录 → 不在聊天页显示（角色通过历史记录仍知道通话内容/时长；详情看通话记录页）
         if ((m = raw.match(/\[(视频|语音)通话记录[：:](.*?)[；;](.*?)[；;](.*?)\]/)))
@@ -345,6 +347,7 @@
                     </button>
                 </header>
                 <div class="c-block-tip" id="c-block-tip" style="display:none"></div>
+                <div class="mg-pill" id="mg-pill-c" style="display:none"></div>
                 <div id="c-list"></div>
                 <div id="c-typing">对方正在输入…</div>
                 <footer class="c-foot">
@@ -1500,7 +1503,7 @@
         'red-packet-btn': () => cMoneySheet('redpacket'),
         'voice-message-btn': () => setVoiceMode(true),
         'song-btn': () => cSongRequest(),
-        'chat-game-btn': () => {}   // 游戏：先占位，点了暂时什么都不做
+        'chat-game-btn': () => { if (window.ChatMagic && typeof window.ChatMagic.openGames === 'function') window.ChatMagic.openGames(); }   // 游戏：打开顶部游戏抽屉（小小魔法）
     };
     const C_FN_ICON = {
         'red-packet-btn': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.2 3h13.6A2.2 2.2 0 0 1 21 5.2v13.6A2.2 2.2 0 0 1 18.8 21H5.2A2.2 2.2 0 0 1 3 18.8V5.2A2.2 2.2 0 0 1 5.2 3Zm6.8 3.4a4.9 4.9 0 0 1 4.4 2.8c-1.2.8-2.7 1.2-4.4 1.2s-3.2-.4-4.4-1.2A4.9 4.9 0 0 1 12 6.4Z"/><path fill="#fff" d="M10.7 13h2.6v1.5h2v1.7h-2v2.6h-2.6v-2.6h-2v-1.7h2Z"/></svg>'
@@ -1686,11 +1689,11 @@
         let info = null;
         for (let i = h.length - 1; i >= 0 && i > h.length - 8; i--) {
             const it = displayOf(h[i], x.chat);
-            if (it.who !== 'hide' && (it.text || it.imgs || it.stk || it.pk || it.tr || it.voice || it.song)) { info = it; break; }
+            if (it.who !== 'hide' && (it.text || it.imgs || it.stk || it.pk || it.tr || it.voice || it.song || it.magic)) { info = it; break; }
         }
         const ts = h[h.length - 1].timestamp || 0;
         if (!info) return { pv: x.type === 'group' ? '[' + (displayName(x.chat) || '群聊') + '] [消息]' : '[消息]', ts };
-        const t = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : '[消息]');
+        const t = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : '[消息]');
         const pre = info.who === 'sys' ? '' : (info.who === 'me' ? '我：' : (info.name ? info.name + '：' : ''));
         const grp = x.type === 'group' ? '[' + (displayName(x.chat) || '群聊') + '] ' : '';
         return { pv: grp + pre + t, ts };
@@ -2198,7 +2201,7 @@
                     if (!hits.length) { res.innerHTML = '<div class="c-cds-hint">没有找到相关聊天记录</div>'; return; }
                     res.innerHTML = hits.map(m => {
                         const info = displayOf(m, chat) || {};
-                        let tx = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : '[消息]');
+                        let tx = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : '[消息]');
                         const who = info.who === 'me' ? '我' : (info.who === 'sys' ? '' : (displayName(chat) || 'TA'));
                         return '<button type="button" class="c-cdres" data-act="cd-jump" data-mid="' + esc(m.id) + '">' +
                             '<span class="c-cdres-hd"><span>' + esc(who) + '</span><span>' + esc(fmtListTime(m.timestamp || 0)) + '</span></span>' +
@@ -3150,7 +3153,7 @@
         let html = '', lastT = 0;
         chat.history.forEach((msg) => {
             const info = displayOf(msg, chat);
-            if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch)) return;
+            if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch && !info.magic)) return;
             if (msg.timestamp - lastT > 5 * 60 * 1000 ||
                 new Date(msg.timestamp).toDateString() !== new Date(lastT).toDateString()) {
                 html += '<div class="c-time">' + esc(fmtTime(msg.timestamp)) + '</div>';
@@ -3179,7 +3182,7 @@
                 ? ((currentChatType === 'private') ? ((chat.myRemarkName || chat.myName) || '我') : ((chat.me && chat.me.nickname) || '我'))
                 : (displayName(chat) || '?');
             // 已读回执（purr：我发的普通消息在对方读过之后显示「已读」；红包不显示）
-            const readMark = (me && !info.pk && !info.tr && readIds.has(msg.id)) ? '<span class="c-read">已读</span>' : '';
+            const readMark = (me && !info.pk && !info.tr && !info.magic && readIds.has(msg.id)) ? '<span class="c-read">已读</span>' : '';
 
             html += '<div class="c-row' + (me ? ' me' : '') + '" data-mid="' + esc(msg.id) + '">';
             html += '<div class="c-av' + (me ? ' me' : '') + '">' + (avUrl
@@ -3187,7 +3190,9 @@
                 : esc(avName.charAt(0))) + '</div>';
             let body = '<div class="c-body">';
             if (!me && info.name) body += '<div class="c-who">' + esc(info.name) + '</div>';
-            if (info.pk) {
+            if (info.magic) {
+                body += '<div class="c-mgcard"><div class="mg-card">' + (window.ChatMagic && typeof window.ChatMagic.cardInnerHtml === 'function' ? window.ChatMagic.cardInnerHtml(info.magic) : esc(info.magic.name || '')) + '</div></div>';
+            } else if (info.pk) {
                 body += '<div class="c-pk' + (info.pk.opened ? ' opened' : '') + '" data-mid="' + esc(msg.id) + '"><div class="t"><div class="ic"></div><div>' + esc(info.pk.note) + (info.pk.opened ? '<br><small>已领取</small>' : '') + '</div></div><div class="b">红包</div></div>';
             } else if (info.tr) {
                 const st = !me ? '待你收款'

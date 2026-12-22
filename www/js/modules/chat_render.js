@@ -820,7 +820,9 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     const textMatch = content.match(textRegex);
     const redPacketMatch = content.match(redPacketRegex);
     
-    if (message && message.isPovSnap && message.povSnap && window.PovSnap) {
+    if (message && message.isMagicCard && message.magicCard && window.ChatMagic) {
+        bubbleElement = window.ChatMagic.buildCard(message);
+    } else if (message && message.isPovSnap && message.povSnap && window.PovSnap) {
         bubbleElement = window.PovSnap.buildCard(message);
     } else if (message && message.isNote && message.note) {
         const st = (window.CrumplePaper && window.CrumplePaper.styles[message.note.style]) || {};
@@ -1656,7 +1658,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     // Append Time Stamp to Bubble (if style is bubble)
     // 注意：小票气泡 (receipt-bubble) 内部自带时间，不需要外部时间戳
     // 红包 (red-packet-card) 也不需要外部时间戳
-    if (bubbleElement && timestampStyle === 'bubble' && !bubbleElement.classList.contains('receipt-bubble') && !bubbleElement.classList.contains('red-packet-card')) {
+    if (bubbleElement && timestampStyle === 'bubble' && !bubbleElement.classList.contains('receipt-bubble') && !bubbleElement.classList.contains('red-packet-card') && !bubbleElement.classList.contains('mg-card')) {
         bubbleElement.appendChild(timeSpan);
     }
     

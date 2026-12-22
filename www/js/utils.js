@@ -1166,6 +1166,19 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
         });
     }
 
+    // 小小魔法：魔法卡（谁对谁施了什么魔法）换成文字给模型看
+    if (window.ChatMagic && typeof window.ChatMagic.describeCardForAI === 'function') {
+        filteredHistory.forEach(msg => {
+            if (!msg.isMagicCard || !msg.magicCard) return;
+            const desc = window.ChatMagic.describeCardForAI(msg);
+            if (!desc) return;
+            msg.content = desc;
+            if (msg.parts && Array.isArray(msg.parts)) {
+                msg.parts = [{ type: 'text', text: desc }];
+            }
+        });
+    }
+
     // 2. 双语模式格式标准化
     if (chat.bilingualModeEnabled) {
         filteredHistory.forEach(msg => {

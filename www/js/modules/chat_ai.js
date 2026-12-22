@@ -524,6 +524,14 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             } catch (e) { console.warn('[炼金术] 提示词注入失败', e); }
         }
 
+        // 小小魔法（游戏 → 小小魔法）：有效果时改写本轮回复的说话方式
+        if (window.ChatMagic && typeof window.ChatMagic.buildPromptSection === 'function' && chatType === 'private') {
+            try {
+                const magicSection = window.ChatMagic.buildPromptSection(chat, chatType);
+                if (magicSection) systemPrompt += magicSection;
+            } catch (e) { console.warn('[小小魔法] 提示词注入失败', e); }
+        }
+
         if (provider === 'gemini') {
             let lastMsgTimeForAI = 0;
             let lastTimeMarkerForAI = 0;
@@ -2484,6 +2492,11 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
 
         await saveData();
         renderChatList();
+
+        // 小小魔法：角色每回复一次算一轮，扣 1 轮；扣完自动失效并提示
+        if (targetChatType === 'private' && window.ChatMagic && typeof window.ChatMagic.onReply === 'function') {
+            try { window.ChatMagic.onReply(chat, targetChatType); } catch (e) { console.warn('[小小魔法] 轮次扣减失败', e); }
+        }
 
         // 微信聊天联动：角色回复完后，按聊天内容小概率/被明确要求去发一条 Instagram 帖子或快拍（异步，不阻塞聊天）
         if (targetChatType === 'private' && !chat.blockedByMe && typeof window.igMaybeTriggerFromChat === 'function') {
