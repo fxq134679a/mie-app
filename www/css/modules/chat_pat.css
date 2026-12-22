@@ -60,3 +60,169 @@
 }
 #c-app .c-pat-em-panel.on { display: block; }
 #c-app[data-c-theme="night"] .c-pat-em-panel { background: #1f1f1f; }
+
+/* ==================== 拍一拍后缀里的 炸弹 / 便便 整屏特效（仿微信） ==================== */
+#c-app .c-patfx {
+    position: absolute;
+    inset: 0;
+    z-index: 6000;
+    pointer-events: none;
+    overflow: hidden;
+}
+#c-app .c-patfx.bomb { animation: pf-fadeout-bomb 1.75s linear both; }
+#c-app .c-patfx.poop { animation: pf-fadeout-poop 1.9s linear both; }
+@keyframes pf-fadeout-bomb { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pf-fadeout-poop { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 聊天列表震动 */
+#c-app #c-list.pf-shake { animation: pf-shake .5s linear .32s both; }
+@keyframes pf-shake {
+    0% { transform: translate(0, 0) rotate(0); }
+    12% { transform: translate(-5px, 3px) rotate(-.6deg); }
+    24% { transform: translate(5px, -4px) rotate(.6deg); }
+    36% { transform: translate(-4px, -3px) rotate(-.4deg); }
+    48% { transform: translate(4px, 3px) rotate(.4deg); }
+    62% { transform: translate(-3px, 1px) rotate(-.2deg); }
+    78% { transform: translate(2px, -1px) rotate(.15deg); }
+    100% { transform: translate(0, 0) rotate(0); }
+}
+
+/* ---------- 炸弹 ---------- */
+#c-app .pf-flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 246, 210, .96) 0%, rgba(255, 190, 70, .8) 34%, rgba(255, 128, 40, .32) 58%, rgba(255, 110, 30, 0) 78%);
+    opacity: 0;
+    animation: pf-flash .62s ease-out .36s both;
+}
+@keyframes pf-flash {
+    0% { opacity: 0; }
+    10% { opacity: 1; }
+    40% { opacity: .55; }
+    100% { opacity: 0; }
+}
+#c-app .pf-bomb {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 112px;
+    height: 112px;
+    margin: -56px 0 0 -56px;
+    transform-origin: 50% 50%;
+    animation: pf-bomblife .76s ease-out both;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .28));
+}
+#c-app .pf-bomb img { width: 100%; height: 100%; display: block; }
+@keyframes pf-bomblife {
+    0% { transform: scale(.15) rotate(-16deg); opacity: 0; }
+    24% { transform: scale(1.16) rotate(5deg); opacity: 1; }
+    36% { transform: scale(.96) rotate(-4deg); }
+    47% { transform: scale(1.07) rotate(2deg); }
+    53% { transform: scale(1.06) rotate(0); opacity: 1; }
+    76% { transform: scale(2.35) rotate(0); opacity: 0; }
+    100% { transform: scale(2.35) rotate(0); opacity: 0; }
+}
+#c-app .pf-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 120px;
+    height: 120px;
+    margin: -60px 0 0 -60px;
+    border-radius: 50%;
+    border: 6px solid rgba(255, 194, 74, .96);
+    box-shadow: 0 0 26px rgba(255, 150, 40, .85), inset 0 0 18px rgba(255, 226, 140, .65);
+    opacity: 0;
+    transform: scale(.12);
+    animation: pf-ring .62s cubic-bezier(.1, .7, .3, 1) .37s both;
+}
+#c-app .pf-ring.r2 {
+    border-width: 3px;
+    border-color: rgba(255, 240, 190, .92);
+    animation-duration: .8s;
+    animation-delay: .43s;
+}
+@keyframes pf-ring {
+    0% { opacity: 1; transform: scale(.15); }
+    62% { opacity: .8; }
+    100% { opacity: 0; transform: scale(5.4); }
+}
+#c-app .pf-spark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff8da 0%, #ffb43c 52%, rgba(255, 110, 30, 0) 100%);
+    opacity: 0;
+    animation: pf-spark .62s ease-out .37s both;
+}
+@keyframes pf-spark {
+    0% { opacity: 1; transform: rotate(var(--a)) translateX(10px) scale(1.25); }
+    78% { opacity: .92; }
+    100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) scale(.2); }
+}
+#c-app .pf-smoke {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(118, 118, 124, .5), rgba(118, 118, 124, 0) 70%);
+    opacity: 0;
+    animation: pf-smoke .95s ease-out .4s both;
+}
+@keyframes pf-smoke {
+    0% { opacity: .85; transform: rotate(var(--a)) translateX(18px) scale(.5); }
+    100% { opacity: 0; transform: rotate(var(--a)) translateX(126px) scale(2.2); }
+}
+
+/* ---------- 便便砸屏幕 ---------- */
+#c-app .pf-poop {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 104px;
+    height: 104px;
+    margin: -52px 0 0 -52px;
+    transform-origin: 50% 100%;
+    filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .25));
+    animation: pf-poopdrop 1.18s linear both;
+}
+#c-app .pf-poop img { width: 100%; height: 100%; display: block; }
+@keyframes pf-poopdrop {
+    0% { transform: translateY(-64vh) scale(.5) rotate(-12deg); opacity: 0; }
+    8% { opacity: 1; }
+    44% { transform: translateY(0) scale(1.5) rotate(-4deg); opacity: 1; }
+    50% { transform: translateY(2px) scale(1.66, .76) rotate(0); opacity: 1; }
+    60% { transform: translateY(0) scale(1.42, 1.02) rotate(0); opacity: 1; }
+    84% { transform: translateY(0) scale(1.42) rotate(0); opacity: 1; }
+    100% { transform: translateY(2px) scale(1.36) rotate(0); opacity: 0; }
+}
+#c-app .pf-splat {
+    position: absolute;
+    inset: 0;
+}
+#c-app .pf-blob {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: var(--s);
+    height: calc(var(--s) * .86);
+    margin: calc(var(--s) * -.43) 0 0 calc(var(--s) * -.5);
+    background: radial-gradient(circle at 35% 30%, #b57a40, #7a4a1e 72%);
+    border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%;
+    opacity: 0;
+    animation: pf-blob .82s cubic-bezier(.15, .8, .3, 1) .5s both;
+}
+#c-app .pf-blob:nth-child(2n) { border-radius: 58% 42% 44% 56% / 46% 58% 42% 54%; }
+#c-app .pf-blob:nth-child(3n) { background: radial-gradient(circle at 40% 32%, #c58a4c, #85501f 74%); }
+@keyframes pf-blob {
+    0% { opacity: 1; transform: translate(0, 0) scale(.1); }
+    52% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1); }
+    100% { opacity: 0; transform: translate(calc(var(--x) * 1.16), calc(var(--y) * 1.16 + 8px)) scale(.9); }
+}

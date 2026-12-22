@@ -3323,6 +3323,10 @@
     function openCChat(id, type) {
         currentChatId = id;          // 全局变量（db.js 顶层 var），sendMessage 等都读它
         currentChatType = type;
+        const _c0 = chatOf(id, type);
+        if (_c0 && window.ChatPat && typeof window.ChatPat.markSeen === 'function') {
+            try { window.ChatPat.markSeen(_c0); } catch (e) { /* ignore */ }
+        }
         if (typeof openChatRoom === 'function') {
             openChatRoom(id, type);  // 让 B 切到聊天室 → C 覆盖层自动显示
         }
@@ -3385,6 +3389,9 @@
             /* 拍一拍：居中灰字一行（我拍了拍TA / TA拍了拍我），后缀里的 [微笑] 微信表情渲染成图 */
             if (info.pat) {
                 html += '<div class="c-pat"><span class="c-pat-t">' + wxEm(info.text) + '</span></div>';
+                if (window.ChatPat && typeof window.ChatPat.onRender === 'function') {
+                    try { window.ChatPat.onRender(msg); } catch (e) { /* ignore */ }
+                }
                 return;
             }
 
@@ -3698,6 +3705,10 @@
                     if (document.body.classList.contains('c-mode')) {
                         currentChatId = chatId;
                         currentChatType = type;
+                        const _c1 = chatOf(chatId, type);
+                        if (_c1 && window.ChatPat && typeof window.ChatPat.markSeen === 'function') {
+                            try { window.ChatPat.markSeen(_c1); } catch (e) { /* ignore */ }
+                        }
                         updateCHeader();
                         closeSheets();   // 换会话先收起底部面板
                         scheduleSync(true);

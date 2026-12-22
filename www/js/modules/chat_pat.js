@@ -86,11 +86,88 @@
         return !item.content;
     }
 
+    // ===== 拍一拍后缀里的「炸弹 / 便便」表情：整屏特效（仿微信） =====
+    const fxSeen = new Set();
+    function fxKind(suffix) {
+        const s = String(suffix == null ? '' : suffix);
+        if (/\[炸弹\]|💣/.test(s)) return 'bomb';
+        if (/\[便便\]|\[大便\]|💩/.test(s)) return 'poop';
+        return '';
+    }
+    function emojiFile(name, fallback) {
+        try {
+            if (window.WxEmoji && Array.isArray(window.WxEmoji.EMOJIS)) {
+                const e = window.WxEmoji.EMOJIS.find(x => x.n === name);
+                if (e && e.f) return e.f;
+            }
+        } catch (e) { /* ignore */ }
+        return fallback;
+    }
+    function markSeen(chat) {
+        if (!chat || !Array.isArray(chat.history)) return;
+        chat.history.forEach(m => { if (m && m.pat && m.id) fxSeen.add(m.id); });
+    }
+    // 渲染到某条拍一拍消息时调用：没播过的才播（每条消息只播一次）
+    function onRender(msg) {
+        if (!msg || !msg.pat || !msg.id || fxSeen.has(msg.id)) return;
+        fxSeen.add(msg.id);
+        const kind = fxKind(msg.pat.suffix);
+        if (!kind) return;
+        setTimeout(function () { playFx(kind); }, 30);
+    }
+    function playFx(kind) {
+        const host = document.getElementById('c-app');
+        if (!host) return;
+        host.querySelectorAll('.c-patfx').forEach(n => n.remove());
+        const box = document.createElement('div');
+        box.className = 'c-patfx ' + kind;
+        if (kind === 'bomb') {
+            let sparks = '';
+            for (let i = 0; i < 16; i++) {
+                const a = i * 22.5 + (i % 2 ? 9 : -7);
+                const d = 118 + (i % 3) * 36;
+                sparks += '<i class="pf-spark" style="--a:' + a + 'deg;--d:' + d + 'px"></i>';
+            }
+            let smoke = '';
+            for (let i = 0; i < 6; i++) smoke += '<i class="pf-smoke" style="--a:' + (i * 60 + 20) + 'deg"></i>';
+            box.innerHTML = '<div class="pf-flash"></div><div class="pf-ring"></div><div class="pf-ring r2"></div>' +
+                '<div class="pf-bomb"><img src="' + emojiFile('炸弹', 'assets/wxemoji/104.png') + '" alt=""></div>' +
+                sparks + smoke;
+            // 整个聊天列表跟着震一下
+            const list = document.getElementById('c-list');
+            if (list) {
+                list.classList.remove('pf-shake');
+                void list.offsetWidth;
+                list.classList.add('pf-shake');
+                setTimeout(function () { list.classList.remove('pf-shake'); }, 950);
+            }
+        } else {
+            const blobs = [[-54, -4, 26], [46, 0, 30], [0, -22, 36], [-26, 22, 24], [28, 24, 22], [-76, 24, 17], [74, 22, 17], [6, 40, 19], [-40, -30, 15], [50, -30, 15]];
+            let splat = '';
+            blobs.forEach(b => { splat += '<i class="pf-blob" style="--x:' + b[0] + 'px;--y:' + b[1] + 'px;--s:' + b[2] + 'px"></i>'; });
+            box.innerHTML = '<div class="pf-splat">' + splat + '</div>' +
+                '<div class="pf-poop"><img src="' + emojiFile('便便', 'assets/wxemoji/105.png') + '" alt=""></div>';
+            const list = document.getElementById('c-list');
+            if (list) {
+                list.classList.remove('pf-shake');
+                void list.offsetWidth;
+                list.classList.add('pf-shake');
+                setTimeout(function () { list.classList.remove('pf-shake'); }, 950);
+            }
+        }
+        host.appendChild(box);
+        setTimeout(function () { try { box.remove(); } catch (e) { /* ignore */ } }, kind === 'bomb' ? 1750 : 1900);
+    }
+
     window.ChatPat = {
         isOn: isOn,
         lineText: lineText,
         patByMe: patByMe,
         buildPromptSection: buildPromptSection,
-        onReplyItem: onReplyItem
+        onReplyItem: onReplyItem,
+        markSeen: markSeen,
+        onRender: onRender,
+        fxKind: fxKind,
+        playFx: playFx
     };
 })();
