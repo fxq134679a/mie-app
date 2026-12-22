@@ -1,7 +1,9 @@
 /* --- 小小魔法（css/modules/chat_magic.css）
-   聊天页「魔法」抽屉 + 魔法卡（卡牌样式）+ 漂浮魔法棒按钮（点开看剩余轮数 / 解除魔法）+ 每个魔法专属的施法动画 + 灰字提示 --- */
+   聊天页「魔法」→ 施法界面（背景模糊 + 会动的魔法光点 + 滑屏跟随的魔法棒）
+   + 该魔法对应颜色的魔法棒图标消息 + iOS 液态玻璃魔法棒按钮（点开看剩余轮数 / 解除魔法）
+   + 每个魔法专属的施法动画 + 灰字提示 --- */
 
-/* ==================== 漂浮魔法棒按钮 + 点开小面板（剩余 N 轮 / 解除魔法） ==================== */
+/* ==================== iOS 液态玻璃 · 漂浮魔法棒按钮（透明紫） ==================== */
 .mg-fab {
     position: fixed;
     right: 14px;
@@ -10,199 +12,319 @@
     display: none;                       /* JS 有生效魔法时内联 display:flex */
     align-items: center;
     justify-content: center;
-    width: 42px;
-    height: 42px;
+    width: 46px;
+    height: 46px;
     padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: linear-gradient(145deg, #8a6bff 0%, #6a45e0 100%);
+    border: 1px solid rgba(255, 255, 255, .58);
+    border-radius: 999px;
+    background:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .78), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg,
+            rgba(168, 143, 255, .52) 0%,
+            rgba(124, 96, 246, .30) 46%,
+            rgba(152, 126, 255, .44) 100%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
     color: #fff;
-    box-shadow: 0 6px 16px rgba(96, 64, 220, .38), inset 0 0 0 1.5px rgba(255, 255, 255, .35);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     box-sizing: border-box;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .85),
+        inset 0 -1px 1px rgba(255, 255, 255, .40),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, .55),
+        0 2px 4px rgba(20, 26, 38, .06),
+        0 6px 16px rgba(64, 40, 170, .22);
+    transition: transform .16s cubic-bezier(.3, .8, .3, 1), box-shadow .28s ease, filter .28s ease;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
 }
-.mg-fab svg { width: 22px; height: 22px; display: block; }
-.mg-fab::after {                         /* 呼吸小光圈 */
-    content: "";
-    position: absolute;
-    inset: -4px;
-    border-radius: 50%;
-    border: 1.5px solid rgba(138, 107, 255, .5);
-    animation: mgFabPulse 2.2s ease-out infinite;
-    pointer-events: none;
+.mg-fab svg {
+    width: 23px;
+    height: 23px;
+    display: block;
+    filter: drop-shadow(0 0 6px rgba(255, 255, 255, .85));
 }
-@keyframes mgFabPulse {
-    0%   { transform: scale(.86); opacity: .85; }
-    100% { transform: scale(1.38); opacity: 0; }
-}
+.mg-fab:active { transform: scale(.94); filter: brightness(1.05); }
 .mg-fab.on {
-    background: linear-gradient(145deg, #9a7dff 0%, #7b55f0 100%);
-    box-shadow: 0 8px 20px rgba(96, 64, 220, .45), inset 0 0 0 1.5px rgba(255, 255, 255, .45);
+    background:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .88), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg,
+            rgba(176, 152, 255, .64) 0%,
+            rgba(132, 104, 250, .42) 46%,
+            rgba(160, 134, 255, .56) 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .9),
+        inset 0 -1px 1px rgba(255, 255, 255, .45),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, .6),
+        0 2px 4px rgba(20, 26, 38, .06),
+        0 8px 22px rgba(64, 40, 170, .28);
 }
 
+/* ==================== iOS 液态玻璃 · 点开的小面板（剩余 N 轮 / 解除魔法） ==================== */
 .mg-pop {
     position: fixed;
     right: 12px;
-    top: calc(env(safe-area-inset-top, 0px) + 112px);
+    top: calc(env(safe-area-inset-top, 0px) + 116px);
     z-index: 5210;
-    width: 196px;
-    padding: 13px 14px;
-    border-radius: 18px;
-    background: #fff;
-    box-shadow: 0 12px 30px rgba(30, 16, 70, .22), 0 0 0 1px rgba(120, 90, 230, .10);
+    width: 198px;
+    padding: 14px 15px;
+    border-radius: 28px;
+    border: 1px solid rgba(255, 255, 255, .55);
+    background:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .70), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg,
+            rgba(166, 141, 255, .50) 0%,
+            rgba(118, 90, 244, .32) 46%,
+            rgba(148, 122, 255, .46) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .88),
+        inset 0 -1px 1px rgba(255, 255, 255, .40),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, .50),
+        0 16.5px 36px rgba(24, 12, 72, .20),
+        0 26.4px 55.9px rgba(24, 12, 72, .18);
     box-sizing: border-box;
-    color: #1c1c1e;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
     opacity: 0;
-    transform: translateY(-8px) scale(.96);
+    transform: translateY(-8px) scale(.94);
     transform-origin: 100% 0%;
     pointer-events: none;
-    transition: opacity .18s ease, transform .18s ease;
+    transition: opacity .2s cubic-bezier(.3, .8, .3, 1), transform .28s cubic-bezier(.34, 1.56, .64, 1);
 }
 .mg-pop.on { opacity: 1; transform: none; pointer-events: auto; }
-.mg-pop-hd { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.mg-pop-hd { display: flex; align-items: center; gap: 9px; font-size: 15px; }
 .mg-pop-ic {
     flex: none;
-    width: 30px;
-    height: 30px;
-    border-radius: 10px;
-    background: #f3efff;
-    color: #6c48dd;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .55);
+    background: rgba(255, 255, 255, .26);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 2px 6px rgba(30, 16, 90, .16);
+    color: #fff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
 }
 .mg-pop-ic svg { width: 18px; height: 18px; display: block; }
-.mg-pop-hd b { font-weight: 700; font-size: 15px; }
-.mg-pop-rem { display: flex; align-items: baseline; gap: 4px; margin: 10px 0 12px; font-size: 13px; color: #6b6976; }
-.mg-pop-rem b { font-size: 24px; font-weight: 800; color: #3a238f; line-height: 1; margin: 0 1px; }
+.mg-pop-hd b { font-weight: 700; font-size: 15px; text-shadow: 0 1px 6px rgba(30, 16, 90, .35); }
+.mg-pop-rem { display: flex; align-items: baseline; gap: 4px; margin: 10px 0 12px; font-size: 13px; color: rgba(255, 255, 255, .86); }
+.mg-pop-rem b { font-size: 26px; font-weight: 800; color: #fff; line-height: 1; margin: 0 1px; text-shadow: 0 0 14px rgba(255, 255, 255, .6), 0 1px 4px rgba(30, 16, 90, .35); }
 .mg-pop-x {
     width: 100%;
-    border: none;
+    border: 1px solid rgba(255, 255, 255, .55);
     border-radius: 999px;
     padding: 10px 0;
-    background: #1f1f1f;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, .18) 50%, rgba(255, 255, 255, .28) 100%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    backdrop-filter: blur(12px) saturate(160%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 -1px 1px rgba(255, 255, 255, .35), 0 2px 6px rgba(30, 16, 90, .16);
     color: #fff;
     font-size: 14px;
     font-weight: 600;
     font-family: inherit;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    text-shadow: 0 1px 4px rgba(30, 16, 90, .35);
 }
-.mg-pop-x:active { opacity: .78; }
+.mg-pop-x:active { transform: scale(.97); }
 
-/* ==================== 魔法卡（纯图案卡牌，不带任何文字；主题色跟着 .mg-card--<spellId>） ==================== */
+/* ==================== 魔法消息：不是卡片，就是该魔法对应颜色的魔法棒图标（没有任何文字） ==================== */
 .mg-card {
-    --mg-a: #7b4dff;              /* 主题色（边框 / 图标 / 星饰） */
-    --mg-bg1: #fbf8ff;            /* 卡面渐变起 */
-    --mg-bg2: #e0cfff;            /* 卡面渐变止 */
-    --mg-glow: rgba(123, 77, 255, .35);
+    --mg-a: #7b4dff;
+    --mg-glow: rgba(123, 77, 255, .6);
     position: relative;
-    width: 112px;
-    aspect-ratio: 5 / 7;
-    flex: none;
-    overflow: hidden;
-    border-radius: 13px;
-    box-sizing: border-box;
-    background:
-        repeating-linear-gradient(45deg, rgba(255, 255, 255, .32) 0 6px, rgba(255, 255, 255, 0) 6px 12px),
-        radial-gradient(130% 90% at 16% 0%, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, 0) 60%),
-        linear-gradient(158deg, var(--mg-bg1) 0%, var(--mg-bg2) 100%);
-    box-shadow: 0 8px 18px rgba(50, 30, 120, .20), 0 0 0 1.5px var(--mg-a), inset 0 0 0 1.5px rgba(255, 255, 255, .7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    padding: 2px;
+    background: none;
+    border: none;
+    box-shadow: none;
     font-size: 0;
     line-height: 0;
+    flex: none;
 }
-/* 卡面内框 */
-.mg-card::before {
-    content: "";
-    position: absolute;
-    inset: 6px;
-    border-radius: 8px;
-    border: 1px solid var(--mg-a);
-    opacity: .42;
-    pointer-events: none;
-    z-index: 2;
-}
-/* 右上角高光 */
-.mg-card::after {
-    content: "";
-    position: absolute;
-    right: -34px;
-    top: -40px;
-    width: 110px;
-    height: 110px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 68%);
-    pointer-events: none;
-}
-/* 每个魔法的卡面配色 */
-.mg-card--fanhua { --mg-a: #7b4dff; --mg-bg1: #fbf8ff; --mg-bg2: #e0cfff; --mg-glow: rgba(123, 77, 255, .38); }
-.mg-card--gufeng { --mg-a: #2c8a68; --mg-bg1: #f6fcf4; --mg-bg2: #cdeacf; --mg-glow: rgba(44, 138, 104, .34); }
-.mg-card--zuijiu { --mg-a: #d2632a; --mg-bg1: #fff9f2; --mg-bg2: #ffd2a8; --mg-glow: rgba(210, 99, 42, .34); }
-.mg-card--shiyi  { --mg-a: #3c6fd6; --mg-bg1: #f5f9ff; --mg-bg2: #c8dcff; --mg-glow: rgba(60, 111, 214, .34); }
-.mg-card--bianda { --mg-a: #d94b8e; --mg-bg1: #fff6fb; --mg-bg2: #ffcbe0; --mg-glow: rgba(217, 75, 142, .34); }
+.mg-card--fanhua { --mg-a: #7b4dff; --mg-glow: rgba(123, 77, 255, .6); }
+.mg-card--gufeng { --mg-a: #2c9a74; --mg-glow: rgba(44, 154, 116, .55); }
+.mg-card--zuijiu { --mg-a: #e06e2c; --mg-glow: rgba(224, 110, 44, .55); }
+.mg-card--shiyi  { --mg-a: #3f78e0; --mg-glow: rgba(63, 120, 224, .55); }
+.mg-card--bianda { --mg-a: #e0529a; --mg-glow: rgba(224, 82, 154, .55); }
 
-.mg-card-in {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.mg-card-orn {
-    position: absolute;
-    width: 10px;
-    height: 10px;
-    color: var(--mg-a);
-    opacity: .7;
-    pointer-events: none;
-}
-.mg-card-orn svg { width: 100%; height: 100%; display: block; }
-.mg-card-orn-tl { left: 11px; top: 11px; }
-.mg-card-orn-br { right: 11px; bottom: 11px; transform: rotate(180deg); }
-/* 左上 / 右下角的小图标角标（像扑克牌的角标） */
-.mg-card-pip {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    color: var(--mg-a);
-    opacity: .85;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.mg-card-pip svg { width: 100%; height: 100%; display: block; }
-.mg-card-pip-tl { left: 12px; top: 26px; }
-.mg-card-pip-br { right: 12px; bottom: 26px; transform: rotate(180deg); }
-
-.mg-card-emblem {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(circle at 34% 28%, #ffffff 0%, rgba(255, 255, 255, .55) 100%);
-    box-shadow: 0 5px 12px var(--mg-glow), 0 0 0 1.5px var(--mg-a), inset 0 0 0 2px rgba(255, 255, 255, .9);
-}
-.mg-card-badge {
-    width: 28px;
-    height: 28px;
+.mg-mgc-ic {
+    width: 64px;
+    height: 64px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--mg-a);
+    filter: drop-shadow(0 0 12px var(--mg-glow)) drop-shadow(0 3px 6px rgba(30, 20, 70, .22));
+    animation: mgWandFloat 2.8s ease-in-out infinite;
 }
-.mg-card-badge svg { width: 100%; height: 100%; display: block; }
+.mg-mgc-ic svg { width: 100%; height: 100%; display: block; }
+@keyframes mgWandFloat {
+    0%, 100% { transform: translateY(0) rotate(-6deg); }
+    50%      { transform: translateY(-5px) rotate(6deg); }
+}
 .mg-card .message-time { display: none !important; }
 
-/* C 模式（微信风）：卡片放在 .c-body 里，去掉微信气泡该有的一切 */
+/* C 模式（微信风）：直接靠右，不带任何气泡 */
 #c-app .c-mgcard { align-items: flex-end; }
-#c-app .c-mgcard .mg-card { width: 112px; }
+#c-app .c-mgcard .mg-card { width: auto; }
+
+/* ==================== 选魔法 = 施法界面：背景模糊 + 会动的魔法光点 + 跟着手指的魔法棒 ==================== */
+.mg-pick {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, rgba(120, 86, 255, .34), rgba(14, 9, 34, .62) 62%, rgba(8, 5, 22, .78));
+    -webkit-backdrop-filter: blur(16px) saturate(130%);
+    backdrop-filter: blur(16px) saturate(130%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .26s ease, visibility 0s linear .26s;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+.mg-pick.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .26s ease, visibility 0s; }
+.mg-pick-orbs { position: absolute; inset: 0; }
+
+/* 会动的魔法光点 */
+.mg-orb {
+    position: absolute;
+    width: 86px;
+    height: 86px;
+    margin: -43px 0 0 -43px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .32) 22%, var(--orb, #7b4dff) 62%, rgba(0, 0, 0, .28) 100%);
+    box-shadow:
+        0 0 20px var(--orb-g, rgba(123, 77, 255, .75)),
+        0 0 48px var(--orb-g, rgba(123, 77, 255, .55)),
+        inset 0 2px 6px rgba(255, 255, 255, .6),
+        inset 0 -8px 16px rgba(0, 0, 0, .25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    font-family: inherit;
+    color: #fff;
+    animation: mgOrbDrift var(--dur, 6s) ease-in-out var(--del, 0s) infinite alternate;
+    will-change: transform;
+    transition: filter .18s ease, box-shadow .18s ease;
+}
+.mg-orb[data-spell="fanhua"] { --orb: #7b4dff; --orb-g: rgba(140, 96, 255, .78); }
+.mg-orb[data-spell="gufeng"] { --orb: #2c9a74; --orb-g: rgba(60, 190, 140, .72); }
+.mg-orb[data-spell="zuijiu"] { --orb: #e06e2c; --orb-g: rgba(255, 140, 70, .74); }
+.mg-orb[data-spell="shiyi"]  { --orb: #3f78e0; --orb-g: rgba(90, 150, 255, .76); }
+.mg-orb[data-spell="bianda"] { --orb: #e0529a; --orb-g: rgba(255, 110, 180, .74); }
+.mg-orb::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, .5);
+    animation: mgOrbRing 2.6s ease-out var(--del, 0s) infinite;
+    pointer-events: none;
+}
+@keyframes mgOrbDrift {
+    0%   { transform: translate(0, 0) scale(1); }
+    25%  { transform: translate(18px, -14px) scale(1.06); }
+    50%  { transform: translate(-10px, 12px) scale(.96); }
+    75%  { transform: translate(12px, 10px) scale(1.04); }
+    100% { transform: translate(-14px, -8px) scale(1); }
+}
+@keyframes mgOrbRing {
+    0%   { transform: scale(.86); opacity: .85; }
+    100% { transform: scale(1.45); opacity: 0; }
+}
+.mg-orb.hot {
+    filter: brightness(1.28);
+    box-shadow:
+        0 0 30px var(--orb-g, rgba(123, 77, 255, .9)),
+        0 0 72px var(--orb-g, rgba(123, 77, 255, .75)),
+        inset 0 2px 8px rgba(255, 255, 255, .8),
+        inset 0 -8px 16px rgba(0, 0, 0, .22);
+}
+.mg-orb-ic {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .28));
+    pointer-events: none;
+}
+.mg-orb-ic svg { width: 100%; height: 100%; display: block; }
+
+/* 跟着手指滑动的魔法棒 */
+.mg-pick-wand {
+    position: fixed;
+    left: -999px;
+    top: -999px;
+    width: 92px;
+    height: 92px;
+    z-index: 3;
+    color: #fff;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -84%) rotate(-18deg);
+    filter: drop-shadow(0 0 14px rgba(210, 190, 255, .95)) drop-shadow(0 0 30px rgba(150, 110, 255, .8));
+    transition: opacity .18s ease;
+}
+.mg-pick-wand.on { opacity: 1; }
+.mg-pick-wand svg { width: 100%; height: 100%; display: block; }
+
+/* 魔法棒拖尾的小星屑 */
+.mg-pick-trail {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, rgba(206, 188, 255, .9) 45%, rgba(150, 110, 255, 0) 75%);
+    pointer-events: none;
+    animation: mgTrail .62s ease-out forwards;
+}
+@keyframes mgTrail {
+    0%   { opacity: .95; transform: scale(1); }
+    100% { opacity: 0; transform: translateY(-12px) scale(.2); }
+}
+
+/* 关闭按钮（玻璃圆钮） */
+.mg-pick-x {
+    position: absolute;
+    right: 14px;
+    top: calc(env(safe-area-inset-top, 0px) + 14px);
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .5);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .18);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    backdrop-filter: blur(12px) saturate(160%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 6px 16px rgba(20, 10, 60, .25);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 4;
+    -webkit-tap-highlight-color: transparent;
+}
+.mg-pick-x svg { width: 18px; height: 18px; display: block; }
+.mg-pick-x:active { transform: scale(.94); }
 
 /* ==================== 灰字提示（效果已消失 / 已解除） ==================== */
 .mg-notice {
@@ -411,7 +533,7 @@
     --wave: .72s;                 /* 先挥魔法棒：专属特效统一晚 --wave 秒再开始 */
     position: fixed;
     inset: 0;
-    z-index: 7000;
+    z-index: 13000;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -444,6 +566,32 @@
     box-sizing: border-box;
 }
 .mg-cast-wand svg { width: 100%; height: 100%; display: block; }
+/* 挥完魔法棒后光棒淡出，换成该魔法的专属特效图标 */
+.mg-cast.on .mg-cast-wand { animation: mgWandWave .68s ease-in-out forwards, mgWandOut .3s ease .56s forwards; }
+@keyframes mgWandOut {
+    0%   { opacity: 1; transform: rotate(0deg) scale(1.02); }
+    100% { opacity: 0; transform: rotate(14deg) scale(.66); }
+}
+.mg-cast-icon {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 168px;
+    height: 168px;
+    margin: -84px 0 0 -84px;
+    z-index: 2;
+    color: #fff;
+    filter: drop-shadow(0 0 26px var(--cast-name-glow)) drop-shadow(0 0 8px rgba(255, 255, 255, .92));
+    opacity: 0;
+    transform-origin: 50% 50%;
+    box-sizing: border-box;
+}
+.mg-cast-icon svg { width: 100%; height: 100%; display: block; }
+.mg-cast.on .mg-cast-icon { animation: mgIconIn .34s cubic-bezier(.2, 1.3, .4, 1) .56s both; }
+@keyframes mgIconIn {
+    0%   { opacity: 0; transform: scale(.3); }
+    100% { opacity: 1; transform: scale(1.02); }
+}
 
 /* ① 先挥魔法棒：所有魔法共用（出现 → 左右挥两下 → 定格），之后才轮到各魔法的专属特效 */
 @keyframes mgWandWave {
@@ -551,10 +699,10 @@
     background: radial-gradient(circle at 50% 44%, rgba(255, 110, 190, .46), rgba(78, 22, 86, .80) 58%, rgba(22, 8, 30, .92));
 }
 .mg-cast.sp-fanhua .mg-cast-wand {
-    color: #fff;
+    color: #ffd4f4;
     filter: drop-shadow(0 0 24px rgba(255, 220, 250, .95)) drop-shadow(0 0 10px rgba(255, 110, 200, .9));
 }
-.mg-cast.on.sp-fanhua .mg-cast-wand { animation: mgWandWave .68s ease-in-out forwards, mgCastFlip 1.05s cubic-bezier(.3, .1, .3, 1) .62s forwards; }
+.mg-cast.on.sp-fanhua .mg-cast-icon { animation: mgIconIn .34s cubic-bezier(.2, 1.3, .4, 1) .56s both, mgCastFlip 1.05s cubic-bezier(.3, .1, .3, 1) .62s forwards; }
 @keyframes mgCastFlip {
     0%   { transform: rotate(0deg) scale(1.02) scaleX(1); opacity: 1; }
     20%  { transform: rotate(-10deg) scale(1.1) scaleX(1); }
@@ -578,11 +726,11 @@
     background: radial-gradient(circle at 50% 44%, rgba(96, 200, 160, .42), rgba(14, 52, 42, .82) 58%, rgba(6, 22, 18, .93));
 }
 .mg-cast.sp-gufeng .mg-cast-wand {
-    color: #f4ffe9;
+    color: #c8f5dc;
     filter: drop-shadow(0 0 24px rgba(220, 255, 220, .95)) drop-shadow(0 0 10px rgba(140, 230, 180, .9));
     transform-origin: 50% 50%;
 }
-.mg-cast.on.sp-gufeng .mg-cast-wand { animation: mgWandWave .68s ease-in-out forwards, mgCastFeather 1.1s cubic-bezier(.25, .55, .3, 1) .62s forwards; }
+.mg-cast.on.sp-gufeng .mg-cast-icon { animation: mgIconIn .34s cubic-bezier(.2, 1.3, .4, 1) .56s both, mgCastFeather 1.1s cubic-bezier(.25, .55, .3, 1) .62s forwards; }
 @keyframes mgCastFeather {
     0%   { transform: translate(0, 0) rotate(0deg) scale(1.02); opacity: 1; }
     30%  { transform: translate(-44px, -30px) rotate(-20deg) scale(1.12); }
@@ -617,11 +765,11 @@
     background: radial-gradient(circle at 50% 44%, rgba(255, 156, 84, .46), rgba(92, 28, 18, .84) 58%, rgba(28, 8, 6, .94));
 }
 .mg-cast.sp-zuijiu .mg-cast-wand {
-    color: #fff3e2;
+    color: #ffd0a0;
     filter: drop-shadow(0 0 24px rgba(255, 220, 170, .95)) drop-shadow(0 0 10px rgba(255, 140, 70, .9));
     transform-origin: 50% 72%;
 }
-.mg-cast.on.sp-zuijiu .mg-cast-wand { animation: mgWandWave .68s ease-in-out forwards, mgCastWobble 1.1s ease-in-out .62s forwards; }
+.mg-cast.on.sp-zuijiu .mg-cast-icon { animation: mgIconIn .34s cubic-bezier(.2, 1.3, .4, 1) .56s both, mgCastWobble 1.1s ease-in-out .62s forwards; }
 @keyframes mgCastWobble {
     0%   { transform: scale(1.02) rotate(0deg); opacity: 1; }
     18%  { transform: scale(1.08) rotate(16deg); }
@@ -659,10 +807,10 @@
     background: radial-gradient(circle at 50% 44%, rgba(128, 186, 255, .46), rgba(16, 30, 78, .84) 58%, rgba(6, 10, 30, .94));
 }
 .mg-cast.sp-shiyi .mg-cast-wand {
-    color: #eaf3ff;
+    color: #b9d4ff;
     filter: drop-shadow(0 0 24px rgba(200, 230, 255, .95)) drop-shadow(0 0 10px rgba(110, 170, 255, .9));
 }
-.mg-cast.on.sp-shiyi .mg-cast-wand { animation: mgWandWave .68s ease-in-out forwards, mgCastDaze 1.1s cubic-bezier(.3, .1, .3, 1) .62s forwards; }
+.mg-cast.on.sp-shiyi .mg-cast-icon { animation: mgIconIn .34s cubic-bezier(.2, 1.3, .4, 1) .56s both, mgCastDaze 1.1s cubic-bezier(.3, .1, .3, 1) .62s forwards; }
 @keyframes mgCastDaze {
     0%   { transform: scale(1.02) rotate(0deg); opacity: 1; }
     30%  { transform: scale(1.1) rotate(-18deg); }
@@ -698,10 +846,10 @@
     background: radial-gradient(circle at 50% 44%, rgba(255, 170, 210, .5), rgba(104, 34, 86, .82) 58%, rgba(34, 10, 30, .93));
 }
 .mg-cast.sp-bianda .mg-cast-wand {
-    color: #fff0f7;
+    color: #ffc2e0;
     filter: drop-shadow(0 0 24px rgba(255, 225, 240, .95)) drop-shadow(0 0 10px rgba(255, 110, 180, .9));
 }
-.mg-cast.on.sp-bianda .mg-cast-wand { animation: mgWandWave .68s ease-in-out forwards, mgCastShrink 1.1s cubic-bezier(.2, 1.25, .4, 1) .62s forwards; }
+.mg-cast.on.sp-bianda .mg-cast-icon { animation: mgIconIn .34s cubic-bezier(.2, 1.3, .4, 1) .56s both, mgCastShrink 1.1s cubic-bezier(.2, 1.25, .4, 1) .62s forwards; }
 @keyframes mgCastShrink {
     0%   { transform: scale(1.02) rotate(0deg); opacity: 1; }
     28%  { transform: scale(.78) rotate(-8deg); }
