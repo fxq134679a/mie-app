@@ -1,0 +1,20 @@
+/* 拍一拍（仅 WECHAT / C 模式）：双击角色头像后居中显示的灰字行 */
+#c-app .c-pat {
+    text-align: center;
+    color: #999;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    margin: 9px 0;
+}
+#c-app .c-pat-t {
+    display: inline-block;
+    padding: 2px 8px;
+    animation: c-pat-pop .32s ease both;
+}
+@keyframes c-pat-pop {
+    0% { opacity: 0; transform: scale(.86); }
+    60% { transform: scale(1.05); }
+    100% { opacity: 1; transform: scale(1); }
+}
+#c-app[data-c-theme="night"] .c-pat {
+    color: #8e8e93;
+}

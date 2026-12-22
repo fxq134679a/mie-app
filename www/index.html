@@ -101,7 +101,7 @@
 
             render('');
             try {
-                fetch('js/main.js?v=20261220tm4', { cache: 'no-store' }).then(function (r) {
+                fetch('js/main.js?v=20261223jj1', { cache: 'no-store' }).then(function (r) {
                     return r.text().then(function (t) {
                         if (!r.ok || /^\s*</.test(t)) {
                             render('部署不完整：js/ 等子目录没有上传成功（服务器返回的是 HTML）');
@@ -168,11 +168,12 @@
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
     <link rel="stylesheet" href="css/a_mode.css?v=20261211tm1">
-    <link rel="stylesheet" href="css/c_mode.css?v=20261218wx16"> <!-- C 模式：purr 微信风聊天页 -->
+    <link rel="stylesheet" href="css/c_mode.css?v=20261223pat1"> <!-- C 模式：purr 微信风聊天页 -->
+<link rel="stylesheet" href="css/modules/chat_pat.css?v=20261223pat1"> <!-- 拍一拍（仅 WECHAT 模式） -->
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
     <!-- CSS Split: Modules -->
-    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261223cp26"> <!-- 情侣空间 · 仅保留邀请绑定 -->
+    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261223cp27"> <!-- 情侣空间 · 仅保留邀请绑定 -->
     <link rel="stylesheet" href="css/modules/moments.css">
     <link rel="stylesheet" href="css/modules/search.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/worldbook.css?v=20261218wb4">
@@ -6083,7 +6084,7 @@
 <script src="js/lsdb.js?v=20261211fs1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
 <script src="js/perf_tune.js?v=20261216perf3"></script>
 <script src="js/perf_pause.js?v=20261217opt1"></script>
-<script src="js/db.js?v=20261220tm4"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/db.js?v=20261223jj1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261216wb3"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <!-- MDX 词典引擎（韩语学习模式） -->
@@ -6131,9 +6132,10 @@
 <script src="js/modules/chat_archives.js?v=20261217opt3"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261212style2"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
+    <script src="js/modules/jjwxc_emoji.js?v=20261223jj1"></script> <!-- 默认「晋江表情」分组素材表 + 首次安装 -->
 <script src="js/modules/chat_ai_prompt.js?v=20261220dy1"></script>
 <script src="js/modules/chat_ai_call.js?v=20261216ct1"></script>
-    <script src="js/modules/chat_ai.js?v=20261223mg1"></script>
+    <script src="js/modules/chat_ai.js?v=20261223pat1"></script>
 <script src="js/modules/chat_features.js?v=20261223cards1"></script>
 <script src="js/modules/chat_ops.js?v=20261218hb1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
@@ -6680,19 +6682,20 @@ export default {
 <script src="js/modules/a_maple.js?v=20261211fs1"></script> <!-- A 模式：枫枝螃蟹（组件在 js/lib/maple-crab） -->
 <script src="js/modules/a_mode.js?v=20261220tm4"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
-<script src="js/modules/c_mode.js?v=20261223mg2"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/chat_pat.js?v=20261223pat1"></script> <!-- 拍一拍（仅 WECHAT 模式）：双击角色头像 -->
+<script src="js/modules/c_mode.js?v=20261223pat1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261211fs1"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/a_petx.js?v=20261211fs1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261214is1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
 <script src="js/modules/a_pages.js?v=20261211fs1"></script> <!-- A 模式：独立设置页 -->
-    <script src="js/modules/couple_space.js?v=20261223cp26"></script> <!-- 情侣空间：邀请绑定 + 情侣券 -->
+    <script src="js/modules/couple_space.js?v=20261223cp27"></script> <!-- 情侣空间：邀请绑定 + 情侣券 -->
     <script src="js/modules/couple_invite_card.js?v=20261222cp8"></script> <!-- 情侣空间：聊天邀请卡（待回应·已拒绝·已开通·已解绑） -->
     <script src="js/modules/couple_coupon_card.js?v=20261223cp16"></script> <!-- 情侣空间：聊天 H5 情侣券卡 -->
     <script src="js/modules/couple_anniv_hint.js?v=20261223ah1"></script> <!-- 情侣空间：聊天里识别纪念日并提示加入 -->
 <script src="js/modules/app_store.js?v=20261221as9"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
 <script src="js/modules/lazy_apps.js?v=20261221wb1"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>
-    <script src="js/main.js?v=20261220tm4"></script>
+    <script src="js/main.js?v=20261223jj1"></script>
 <script src="js/modules/loading_animations.js?v=20261211fs1"></script> <!-- 全局加载动画接管器 -->
 <script src="js/modules/lazy_boot.js?v=20261217opt3"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->

@@ -73,6 +73,26 @@
         return (window.WxEmoji && window.WxEmoji.count()) ? window.WxEmoji.render(t) : esc(t);
     };
 
+    // 文本里的 [表情包：名字] 短码也换成真图（支持「文字 + 表情 + 文字」混排）
+    function cRichText(s) {
+        const t = String(s == null ? '' : s);
+        const re = /\[表情包[：:]([^\[\]]+?)\]/g;
+        let out = '', last = 0, m;
+        while ((m = re.exec(t))) {
+            out += wxEm(t.slice(last, m.index));
+            const name = m[1].trim();
+            const st = (db.myStickers || []).find(x => x.name === name);
+            if (st && (st.data || st.url)) {
+                out += '<img class="c-stk-em" src="' + esc(st.data || st.url) + '" alt="[表情包：' + esc(name) + ']">';
+            } else {
+                out += wxEm(m[0]);
+            }
+            last = re.lastIndex;
+        }
+        out += wxEm(t.slice(last));
+        return out;
+    }
+
     function fmtTime(ts) {
         const d = new Date(ts), n = new Date();
         const hm = d.toTimeString().slice(0, 5);
@@ -122,6 +142,12 @@
         let m;
         // 小小魔法：魔法卡（谁对谁施了魔法）→ 渲染成魔法卡，不走普通气泡
         if (msg.isMagicCard && msg.magicCard) return { who: msg.role === 'user' ? 'me' : 'ai', text: '', magic: msg.magicCard };
+        // 拍一拍（仅 WECHAT 模式）：我拍了拍TA / TA拍了拍我
+        if (msg.pat && msg.pat.by) {
+            const pnm = displayName(chat) || 'TA';
+            const psfx = String(msg.pat.suffix == null ? '' : msg.pat.suffix);
+            return { who: 'pat', text: msg.pat.by === 'me' ? ('我拍了拍' + pnm + psfx) : (pnm + '拍了拍我' + psfx), pat: { by: msg.pat.by } };
+        }
         if ((m = raw.match(/\[system-display:([\s\S]+?)\]/))) return { who: 'sys', text: m[1].trim() };
         // 通话记录 → 不在聊天页显示（角色通过历史记录仍知道通话内容/时长；详情看通话记录页）
         if ((m = raw.match(/\[(视频|语音)通话记录[：:](.*?)[；;](.*?)[；;](.*?)\]/)))
@@ -184,9 +210,9 @@
                 voice: { duration: calculateVoiceDuration(window.MinimaxVoice ? window.MinimaxVoice.stripMarkers(t) : t), transcript: t }
             };
         }
-        // 表情包：消息自带 stickerData（B 的 sendSticker 会带），否则按名字解析 myStickers
-        if ((m = raw.match(/\[(?:.+?)发送的表情包[：:]([\s\S]+?)\]/i)) ||
-            (m = raw.match(/\[(?:.*?的)?表情包[：:]([\s\S]+?)\]/i))) {
+        // 表情包：整条只有表情包时才算单独表情；文字里混排的 [表情包：名字] 留给 cRichText 渲染
+        if ((m = raw.match(/^\s*\[(?:.+?)发送的表情包[：:]([\s\S]+?)\]\s*$/i)) ||
+            (m = raw.match(/^\s*\[(?:.*?的)?表情包[：:]([\s\S]+?)\]\s*$/i))) {
             const val = m[1].trim();
             const who = msg.role === 'user' ? 'me' : 'ai';
             if (IMG_URL_RE.test(val)) return { who, stk: val };
@@ -353,7 +379,7 @@
                 <footer class="c-foot">
                     <button class="c-btn" id="c-voice" title="语音">${IC.wave}</button>
                     <div class="c-inpwrap">
-                        <textarea id="c-inp" rows="1" placeholder=""></textarea>
+                        <div id="c-inp" contenteditable="true" role="textbox" aria-label="输入消息" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
                         <div class="c-hold" id="c-hold">按住 说话</div>
                         <button class="c-mic" id="c-mic" title="语音输入">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10.1" y="6.9" width="3.8" height="7.6" rx="1.9"/><path d="M7.5 12.7a4.5 4.5 0 0 0 9 0"/><path d="M12 17.2v2.6"/></svg>
@@ -518,6 +544,14 @@
             box.style.height = '40px';
             box.style.height = Math.min(120, box.scrollHeight) + 'px';
         });
+        // 记住输入框里的光标位置（点表情面板后光标丢了也能插回原处）
+        document.addEventListener('selectionchange', () => {
+            const b = document.getElementById('c-inp');
+            const sel = window.getSelection();
+            if (!b || !sel || !sel.rangeCount) return;
+            const r = sel.getRangeAt(0);
+            if (b.contains(r.commonAncestorContainer)) cInpRange = r.cloneRange();
+        });
         // 点输入框＝收回底部面板（微信：键盘顶掉面板）
         box.addEventListener('pointerdown', closeSheets);
         // iOS 键盘弹出后把消息列表滚到底：壳容器已随 --app-vh 收缩，这里在键盘动画
@@ -539,6 +573,21 @@
         // 点自己这侧的头像＝催 TA 回一句（原来放在右上角菜单里的「让 TA 回复」）
         app.querySelector('#c-list').addEventListener('click', (e) => {
             if (e.target.closest('.c-av.me')) cTrigger();
+        });
+        // 拍一拍（仅 WECHAT 模式）：双击角色头像 → 我拍了拍 TA
+        let cPatLast = { mid: '', t: 0 };
+        app.querySelector('#c-list').addEventListener('click', (e) => {
+            const av = e.target.closest('.c-av');
+            if (!av || av.classList.contains('me')) return;
+            const row = av.closest('.c-row');
+            if (!row) return;
+            const now = Date.now();
+            if (cPatLast.mid === row.dataset.mid && now - cPatLast.t <= 420) {
+                cPatLast = { mid: '', t: 0 };
+                doCPat();
+            } else {
+                cPatLast = { mid: row.dataset.mid, t: now };
+            }
         });
         app.querySelector('#c-list').addEventListener('click', (e) => {
             const vb = e.target.closest('.c-bub.voice');
@@ -981,11 +1030,9 @@
             if (!SR) { cToast('这个浏览器不能转文字'); return; }
             if (!txt) { cToast('没听清你说了什么'); return; }
             setVoiceMode(false);
-            const box = document.getElementById('c-inp');
-            const old = (box.value || '').trim();
-            box.value = old ? old + ' ' + txt : txt;
-            box.dispatchEvent(new Event('input', { bubbles: true }));
-            box.focus();
+            const old = cInpText().trim();
+            cInpSetText(old ? old + ' ' + txt : txt);
+            cInpFocusEnd();
             return;
         }
         if (typeof sendMyRawVoiceMessage !== 'function') { cToast('这里暂时发不了语音'); return; }
@@ -996,8 +1043,7 @@
     function toggleDictation() {
         if (dict) { stopDictation(); return; }
         if (!SR) { cToast('这个浏览器不支持语音转文字'); return; }
-        const box = document.getElementById('c-inp');
-        dict = { base: box.value || '', final: '', recog: null, keep: false };
+        dict = { base: cInpText(), final: '', recog: null, keep: false };
         try {
             const r = new SR();
             r.lang = localStorage.getItem('voice_lang') || 'zh-CN';
@@ -1010,8 +1056,7 @@
                     if (ev.results[i].isFinal) fin += t; else inter += t;
                 }
                 dict.final += fin;
-                box.value = dict.base + dict.final + inter;
-                box.dispatchEvent(new Event('input', { bubbles: true }));
+                cInpSetText(dict.base + dict.final + inter);
             };
             r.onerror = (ev) => {
                 if (ev && ev.error === 'not-allowed') { cToast('麦克风权限被拒绝：请到 iOS 设置 → 隐私与安全性 → 麦克风，允许「章鱼喷墨机」'); stopDictation(); }
@@ -1269,8 +1314,7 @@
     }
 
     function syncSendBtn() {
-        const box = document.getElementById('c-inp');
-        const has = box.value.trim();
+        const has = cInpText().trim();
         document.getElementById('c-send').style.display = has ? 'block' : 'none';
         document.getElementById('c-imgbtn').style.display = has ? 'none' : 'flex';
         const mic = document.getElementById('c-mic');
@@ -1393,7 +1437,15 @@
         body.innerHTML = html;
         body.querySelectorAll('.c-em-grid img').forEach(img => img.addEventListener('click', () => {
             const s = cells[+img.dataset.i];
-            if (s) cSendSticker(s);
+            if (!s) return;
+            const box = document.getElementById('c-inp');
+            // 输入框里有字 → 把表情插到光标处（和微信表情一样，能和文字一起发）；输入框空 → 单发
+            if (box && cInpText().trim()) {
+                emInsertSticker(s);
+                s.lastUsedTime = Date.now();
+            } else {
+                cSendSticker(s);
+            }
         }));
     }
     const WX_REC_MAX = 8;
@@ -1452,21 +1504,133 @@
         }));
         body.querySelectorAll('.c-em-kao-item').forEach(b => b.addEventListener('click', () => emInsertText(b.textContent)));
     }
-    function emInsertText(t) {
-        const box = document.getElementById('c-inp');
-        if (!box || !t) return;
-        const v = box.value || '';
-        const s = box.selectionStart == null ? v.length : box.selectionStart;
-        const e = box.selectionEnd == null ? v.length : box.selectionEnd;
-        box.value = v.slice(0, s) + t + v.slice(e);
-        box.selectionStart = box.selectionEnd = s + t.length;
+    // ==================== 输入框（contenteditable：文字里可内嵌表情图片） ====================
+    let cInpRange = null;
+    function cInpEl() { return document.getElementById('c-inp'); }
+    function cInpText() {
+        const box = cInpEl();
+        if (!box) return '';
+        let out = '';
+        const walk = (node) => {
+            (node.childNodes || []).forEach(n => {
+                if (n.nodeType === 3) { out += n.nodeValue || ''; return; }
+                if (n.nodeType !== 1) return;
+                if (n.tagName === 'IMG') {
+                    if (n.dataset && n.dataset.name) out += '[表情包：' + n.dataset.name + ']';
+                    return;
+                }
+                if (n.tagName === 'BR') { out += '\n'; return; }
+                if (n.tagName === 'DIV' || n.tagName === 'P') {
+                    if (out && !/\n$/.test(out)) out += '\n';
+                    walk(n);
+                    return;
+                }
+                walk(n);
+            });
+        };
+        walk(box);
+        return out.replace(/\u200b/g, '');
+    }
+    function cInpSetText(s) {
+        const box = cInpEl();
+        if (!box) return;
+        const t = String(s == null ? '' : s);
+        box.innerHTML = '';
+        cInpRange = null;
+        const re = /\[表情包[：:]([^\[\]]+?)\]/g;
+        let last = 0, m;
+        const stickers = (typeof db !== 'undefined' && db && db.myStickers) || [];
+        while ((m = re.exec(t))) {
+            if (m.index > last) box.appendChild(document.createTextNode(t.slice(last, m.index)));
+            const name = m[1].trim();
+            const st = stickers.find(x => x.name === name);
+            if (st && (st.data || st.url)) {
+                const img = document.createElement('img');
+                img.className = 'c-inp-stk';
+                img.dataset.name = name;
+                img.src = st.data || st.url;
+                img.alt = '[表情包：' + name + ']';
+                box.appendChild(img);
+            } else {
+                box.appendChild(document.createTextNode(m[0]));
+            }
+            last = re.lastIndex;
+        }
+        if (last < t.length) box.appendChild(document.createTextNode(t.slice(last)));
         box.dispatchEvent(new Event('input', { bubbles: true }));
     }
+    function cInpClear() {
+        const box = cInpEl();
+        if (box) box.innerHTML = '';
+        cInpRange = null;
+    }
+    function cInpFocusEnd() {
+        const box = cInpEl();
+        if (!box) return;
+        box.focus();
+        const r = document.createRange();
+        r.selectNodeContents(box);
+        r.collapse(false);
+        const sel = window.getSelection();
+        if (sel) { sel.removeAllRanges(); sel.addRange(r); }
+        cInpRange = r.cloneRange();
+    }
+    function cInpInsertNode(node) {
+        const box = cInpEl();
+        if (!box || !node) return;
+        let range = null;
+        const sel = window.getSelection && window.getSelection();
+        if (sel && sel.rangeCount) {
+            const r = sel.getRangeAt(0);
+            if (box.contains(r.startContainer)) range = r.cloneRange();
+        }
+        if (!range && cInpRange && box.contains(cInpRange.startContainer)) range = cInpRange.cloneRange();
+        if (!range) {
+            range = document.createRange();
+            range.selectNodeContents(box);
+            range.collapse(false);
+        }
+        range.deleteContents();
+        range.insertNode(node);
+        range.setStartAfter(node);
+        range.collapse(true);
+        if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+        cInpRange = range.cloneRange();
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function emInsertText(t) {
+        if (!t) return;
+        cInpInsertNode(document.createTextNode(t));
+    }
+    function emInsertSticker(s) {
+        const box = cInpEl();
+        if (!box || !s) return;
+        const img = document.createElement('img');
+        img.className = 'c-inp-stk';
+        img.dataset.name = s.name || '';
+        img.src = s.data || s.url || '';
+        img.alt = '[表情包：' + (s.name || '') + ']';
+        cInpInsertNode(img);
+    }
     function emBackspace() {
-        const box = document.getElementById('c-inp');
-        if (!box || !box.value) return;
-        box.value = Array.from(box.value).slice(0, -1).join('');
-        box.selectionStart = box.selectionEnd = box.value.length;
+        const box = cInpEl();
+        if (!box || !box.firstChild) return;
+        let node = box.lastChild;
+        // 跳过编辑器自动留下的空文本节点 / <br>
+        while (node && ((node.nodeType === 3 && !node.nodeValue) || (node.nodeType === 1 && node.tagName === 'BR'))) {
+            const prev = node.previousSibling;
+            if (node.nodeType === 3) node.remove();
+            node = prev;
+        }
+        if (!node) return;
+        if (node.nodeType === 1) {
+            node.remove();
+        } else if (node.nodeType === 3) {
+            const arr = Array.from(node.nodeValue || '');
+            arr.pop();
+            if (arr.length) node.nodeValue = arr.join('');
+            else node.remove();
+        }
         box.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
@@ -1503,7 +1667,7 @@
         'red-packet-btn': () => cMoneySheet('redpacket'),
         'voice-message-btn': () => setVoiceMode(true),
         'song-btn': () => cSongRequest(),
-        'chat-game-btn': () => { if (window.ChatMagic && typeof window.ChatMagic.openGames === 'function') window.ChatMagic.openGames(); }   // 游戏：打开顶部游戏抽屉（小小魔法）
+        'chat-game-btn': () => { if (window.ChatMagic && typeof window.ChatMagic.openGames === 'function') window.ChatMagic.openGames(); }   // 魔法：打开顶部魔法抽屉（小小魔法）
     };
     const C_FN_ICON = {
         'red-packet-btn': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.2 3h13.6A2.2 2.2 0 0 1 21 5.2v13.6A2.2 2.2 0 0 1 18.8 21H5.2A2.2 2.2 0 0 1 3 18.8V5.2A2.2 2.2 0 0 1 5.2 3Zm6.8 3.4a4.9 4.9 0 0 1 4.4 2.8c-1.2.8-2.7 1.2-4.4 1.2s-3.2-.4-4.4-1.2A4.9 4.9 0 0 1 12 6.4Z"/><path fill="#fff" d="M10.7 13h2.6v1.5h2v1.7h-2v2.6h-2.6v-2.6h-2v-1.7h2Z"/></svg>'
@@ -1693,7 +1857,8 @@
         }
         const ts = h[h.length - 1].timestamp || 0;
         if (!info) return { pv: x.type === 'group' ? '[' + (displayName(x.chat) || '群聊') + '] [消息]' : '[消息]', ts };
-        const t = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : '[消息]');
+        const t = (info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : '[消息]'))
+            .replace(/\[表情包[：:][^\[\]]+?\]/g, '[表情包]');
         const pre = info.who === 'sys' ? '' : (info.who === 'me' ? '我：' : (info.name ? info.name + '：' : ''));
         const grp = x.type === 'group' ? '[' + (displayName(x.chat) || '群聊') + '] ' : '';
         return { pv: grp + pre + t, ts };
@@ -1989,6 +2154,8 @@
             sw('提醒', 'cRemind') +
             sw('双语模式', 'bilingualModeEnabled') +
             sw('韩语模式', 'koreanModeEnabled') +
+            '<label class="c-rs-frow"><span class="c-rs-flb">拍一拍后缀</span>' +
+            '<input class="c-rs-finp" data-rs-input="myPatSuffix" maxlength="16" value="' + esc(chat.myPatSuffix || '') + '"></label>' +
             '</div>';
 
         const am = chat.avatarMode || 'full';
@@ -2201,7 +2368,7 @@
                     if (!hits.length) { res.innerHTML = '<div class="c-cds-hint">没有找到相关聊天记录</div>'; return; }
                     res.innerHTML = hits.map(m => {
                         const info = displayOf(m, chat) || {};
-                        let tx = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : '[消息]');
+                        let tx = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : '[消息]');
                         const who = info.who === 'me' ? '我' : (info.who === 'sys' ? '' : (displayName(chat) || 'TA'));
                         return '<button type="button" class="c-cdres" data-act="cd-jump" data-mid="' + esc(m.id) + '">' +
                             '<span class="c-cdres-hd"><span>' + esc(who) + '</span><span>' + esc(fmtListTime(m.timestamp || 0)) + '</span></span>' +
@@ -3165,6 +3332,12 @@
                 return;
             }
 
+            /* 拍一拍：居中灰字一行（我拍了拍TA / TA拍了拍我） */
+            if (info.pat) {
+                html += '<div class="c-pat"><span class="c-pat-t">' + esc(info.text) + '</span></div>';
+                return;
+            }
+
             /* 触感空间：纯触摸消息（没附带文字）在聊天流中间显示一小行译文 */
             if (info.touch && !info.text) {
                 html += '<div class="c-touchline"><i class="tl-ic">👆</i>' +
@@ -3226,10 +3399,10 @@
                 body += '<div class="c-bub touch' + (me ? ' me' : '') + '">' +
                     '<span class="ts-chip" data-ts-detail="' + esc(info.touch.detail) + '">👆 ' + info.touch.strokes +
                     '<i>' + info.touch.span + 's</i></span>';
-                if (info.text) body += '<div class="ts-rest">' + wxEm(info.text) + '</div>';
+                if (info.text) body += '<div class="ts-rest">' + cRichText(info.text) + '</div>';
                 body += '</div>';
             } else {
-                body += '<div class="c-bub">' + wxEm(info.text) + '</div>';
+                body += '<div class="c-bub">' + cRichText(info.text) + '</div>';
             }
             body += '</div>';
             html += body;
@@ -3308,7 +3481,7 @@
     // ==================== 发送（走 B 的 sendMessage） ====================
     function cSend() {
         const box = document.getElementById('c-inp');
-        const text = (box.value || '').trim();
+        const text = cInpText().trim();
         // 触感空间：攒着的触摸译文排在正文前面（只有触摸没打字也允许发）
         const touch = (window.TouchSpaceMIE && window.TouchSpaceMIE.takeForSending()) || '';
         if (!text && !touch) return;
@@ -3319,7 +3492,7 @@
             if (typeof showToast === 'function') showToast('对方正在回复，等一下再发');
             return;
         }
-        box.value = '';
+        cInpClear();
         box.style.height = '40px';
         syncSendBtn();
         unhideConv(chatOf(currentChatId, currentChatType));
@@ -3332,6 +3505,37 @@
     }
 
     // ==================== 触发回复（手动：与 B 的「获取回复」按钮同一链路） ====================
+    // 拍一拍：双击角色头像触发（仅 WECHAT 模式）
+    function doCPat() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        if (window.ChatPat && typeof window.ChatPat.patByMe === 'function') {
+            window.ChatPat.patByMe(chat);
+        } else {
+            const pnm = displayName(chat) || 'TA';
+            const psfx = String(chat.patSuffix || '');
+            if (!Array.isArray(chat.history)) chat.history = [];
+            chat.history.push({
+                id: 'msg_' + Date.now() + '_' + Math.random(),
+                role: 'user',
+                content: '[system-display:我拍了拍' + pnm + psfx + ']',
+                timestamp: Date.now(),
+                isContextDisabled: true,
+                pat: { by: 'me', suffix: psfx }
+            });
+            chat.pendingTriggerInject = (chat.pendingTriggerInject || []).concat('【拍一拍】对方刚刚拍了拍你。');
+            try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
+        }
+        scheduleSync(true);
+        setTimeout(function () {
+            try { const l = document.getElementById('c-list'); if (l) l.scrollTop = l.scrollHeight; } catch (e) { /* ignore */ }
+        }, 60);
+        if (typeof getAiReply === 'function' && !(typeof isGenerating !== 'undefined' && isGenerating)) {
+            showTyping();
+            try { getAiReply(currentChatId, currentChatType, false); } catch (e) { hideTyping(); }
+        }
+    }
+
     function cTrigger() {
         if (typeof getAiReply !== 'function') return;
         if (typeof isGenerating !== 'undefined' && isGenerating) return;

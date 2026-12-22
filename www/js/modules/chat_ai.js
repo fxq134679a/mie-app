@@ -532,6 +532,14 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             } catch (e) { console.warn('[小小魔法] 提示词注入失败', e); }
         }
 
+        // 拍一拍（仅 WECHAT 模式）：角色可以回拍、可以改自己拍一拍后缀
+        if (window.ChatPat && typeof window.ChatPat.buildPromptSection === 'function' && chatType === 'private') {
+            try {
+                const patSection = window.ChatPat.buildPromptSection(chat, chatType);
+                if (patSection) systemPrompt += patSection;
+            } catch (e) { console.warn('[拍一拍] 提示词注入失败', e); }
+        }
+
         if (provider === 'gemini') {
             let lastMsgTimeForAI = 0;
             let lastTimeMarkerForAI = 0;
@@ -1849,6 +1857,12 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         let firstMessageProcessed = false;
 
         for (const item of messages) {
+            // 拍一拍（仅 WECHAT 模式）：[拍一拍后缀:xxx] 改自己被拍后缀；[拍一拍] 回拍对方
+            if (targetChatType === 'private' && window.ChatPat && typeof window.ChatPat.onReplyItem === 'function') {
+                try {
+                    if (window.ChatPat.onReplyItem(item, chat, targetChatId, targetChatType)) continue;
+                } catch (e) { console.warn('[拍一拍] 解析失败', e); }
+            }
             // 自动剔除不存在的表情包
             const stickerRegex = /\[(?:.*?的)?表情包：(.+?)\]/i;
             const stickerMatch = item.content.match(stickerRegex);
