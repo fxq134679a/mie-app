@@ -3,50 +3,43 @@
    + 该魔法魔法棒颜色的魔法棒消息 + 魔法棒颜色的悬浮按钮（点开看剩余轮数 / 解除魔法）
    + 每个魔法专属的施法动画（魔法棒轻点屏幕 → 出特效）+ 灰字提示 --- */
 
-/* ==================== 漂浮魔法棒按钮（当前魔法魔法棒的颜色） ==================== */
+/* ==================== 漂浮魔法棒（不是圆按钮，就是一根魔法棒浮在页面上；颜色是该魔法的浅色） ==================== */
 .mg-fab {
     --mg-a: #7b4dff;
     --mg-d: #5a2ce0;
-    --mg-glow: rgba(123, 77, 255, .55);
+    --mg-l: #a58bff;
+    --mg-glow: rgba(123, 77, 255, .45);
     position: fixed;
-    right: 14px;
-    top: calc(env(safe-area-inset-top, 0px) + 62px);
+    right: 8px;
+    top: calc(env(safe-area-inset-top, 0px) + 54px);
     z-index: 5200;
     display: none;                       /* JS 有生效魔法时内联 display:flex */
     align-items: center;
     justify-content: center;
-    width: 46px;
-    height: 46px;
+    width: 62px;
+    height: 62px;
     padding: 0;
-    border: 1.5px solid rgba(255, 255, 255, .86);
-    border-radius: 999px;
-    background:
-        radial-gradient(120% 120% at 30% 16%, rgba(255, 255, 255, .36) 0%, rgba(255, 255, 255, 0) 48%),
-        linear-gradient(180deg, var(--mg-a) 0%, var(--mg-d) 100%);
-    color: #fff;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--mg-l, #a58bff);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     box-sizing: border-box;
-    box-shadow:
-        inset 0 -3px 6px rgba(0, 0, 0, .16),
-        0 4px 10px rgba(20, 14, 50, .14),
-        0 8px 22px var(--mg-glow);
-    transition: transform .16s cubic-bezier(.3, .8, .3, 1), box-shadow .28s ease, filter .28s ease;
+    box-shadow: none;
+    transition: transform .16s cubic-bezier(.3, .8, .3, 1), filter .28s ease;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
 }
 .mg-fab svg {
-    width: 24px;
-    height: 24px;
+    width: 56px;
+    height: 56px;
     display: block;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .22));
+    filter: drop-shadow(0 0 6px var(--mg-glow)) drop-shadow(0 2px 3px rgba(30, 20, 70, .16));
+    animation: mgWandFloat 2.8s ease-in-out infinite;
 }
-.mg-fab:active { transform: scale(.94); filter: brightness(1.06); }
+.mg-fab:active { transform: scale(.9); filter: brightness(1.06); }
 .mg-fab.on {
-    filter: brightness(1.07);
-    box-shadow:
-        inset 0 -3px 6px rgba(0, 0, 0, .16),
-        0 4px 10px rgba(20, 14, 50, .14),
-        0 8px 26px var(--mg-glow);
+    filter: brightness(1.08);
 }
 
 /* ==================== 魔法棒颜色的弹窗（剩余 N 轮 / 解除魔法） ==================== */
@@ -129,11 +122,11 @@
     line-height: 0;
     flex: none;
 }
-.mg-card--fanhua { --mg-a: #7b4dff; --mg-glow: rgba(123, 77, 255, .6); }
-.mg-card--gufeng { --mg-a: #2c9a74; --mg-glow: rgba(44, 154, 116, .55); }
-.mg-card--zuijiu { --mg-a: #e06e2c; --mg-glow: rgba(224, 110, 44, .55); }
-.mg-card--shiyi  { --mg-a: #3f78e0; --mg-glow: rgba(63, 120, 224, .55); }
-.mg-card--bianda { --mg-a: #e0529a; --mg-glow: rgba(224, 82, 154, .55); }
+.mg-card--fanhua { --mg-a: #7b4dff; --mg-l: #a58bff; --mg-glow: rgba(123, 77, 255, .45); }
+.mg-card--gufeng { --mg-a: #2c9a74; --mg-l: #6cc7a8; --mg-glow: rgba(44, 154, 116, .42); }
+.mg-card--zuijiu { --mg-a: #e06e2c; --mg-l: #f3a678; --mg-glow: rgba(224, 110, 44, .42); }
+.mg-card--shiyi  { --mg-a: #3f78e0; --mg-l: #8db2f7; --mg-glow: rgba(63, 120, 224, .42); }
+.mg-card--bianda { --mg-a: #e0529a; --mg-l: #f396c3; --mg-glow: rgba(224, 82, 154, .42); }
 
 .mg-mgc-ic {
     width: 64px;
@@ -141,8 +134,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--mg-a);
-    filter: drop-shadow(0 0 12px var(--mg-glow)) drop-shadow(0 3px 6px rgba(30, 20, 70, .22));
+    color: var(--mg-l, var(--mg-a));
+    filter: drop-shadow(0 0 8px var(--mg-glow)) drop-shadow(0 2px 4px rgba(30, 20, 70, .12));
     animation: mgWandFloat 2.8s ease-in-out infinite;
 }
 .mg-mgc-ic svg { width: 100%; height: 100%; display: block; }
@@ -216,23 +209,22 @@
     will-change: transform, opacity;
     pointer-events: none;
 }
-/* 中间那颗大的萤火虫 */
+/* 中间那颗稍微大一点点的萤火虫（只比周围大一圈，微微跳动） */
 .mg-fly-big {
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 22px;
-    height: 22px;
-    margin: -11px 0 0 -11px;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
     border-radius: 50%;
-    background: radial-gradient(circle at 42% 38%, #fff 0%, var(--orb-hi, #e4d8ff) 30%, var(--orb, #8b5cff) 62%, rgba(0, 0, 0, 0) 84%);
+    background: radial-gradient(circle at 42% 38%, #fff 0%, var(--orb-hi, #e4d8ff) 40%, var(--orb, #8b5cff) 72%, rgba(0, 0, 0, 0) 100%);
     box-shadow:
-        inset 0 0 5px rgba(255, 255, 255, .85),
-        0 0 12px var(--orb, #8b5cff),
-        0 0 30px var(--orb, #8b5cff),
-        0 0 60px var(--orb-g, rgba(140, 96, 255, .55));
-    animation: mgFlyBig 3.1s ease-in-out infinite alternate;
-    will-change: transform, filter;
+        inset 0 0 3px rgba(255, 255, 255, .85),
+        0 0 7px var(--orb, #8b5cff),
+        0 0 18px var(--orb-g, rgba(140, 96, 255, .55));
+    animation: mgFlyBig 2.4s ease-in-out infinite alternate;
+    will-change: transform, filter, opacity;
     pointer-events: none;
 }
 @keyframes mgFlyMove {
@@ -246,9 +238,10 @@
     100% { opacity: .38; }
 }
 @keyframes mgFlyBig {
-    0%   { transform: translate(0, 0) scale(.94); filter: brightness(.92); }
-    50%  { transform: translate(2px, -5px) scale(1.06); filter: brightness(1.12); }
-    100% { transform: translate(-2px, 3px) scale(.97); filter: brightness(.96); }
+    0%   { transform: translate(0, 0) scale(.93); opacity: .72; filter: brightness(.95); }
+    38%  { transform: translate(1.5px, -3px) scale(1.08); opacity: 1; filter: brightness(1.14); }
+    62%  { transform: translate(-1px, -1px) scale(.98); opacity: .82; filter: brightness(1.02); }
+    100% { transform: translate(-1.5px, 2.5px) scale(1.04); opacity: .92; filter: brightness(1.06); }
 }
 @keyframes mgOrbDrift {
     0%   { transform: translate(0, 0) scale(1); }
@@ -260,10 +253,10 @@
 .mg-orb.hot { filter: brightness(1.18) saturate(1.15); }
 .mg-orb.hot .mg-fly-big {
     box-shadow:
-        inset 0 0 6px rgba(255, 255, 255, .95),
-        0 0 18px var(--orb, #8b5cff),
-        0 0 44px var(--orb, #8b5cff),
-        0 0 90px var(--orb-g, rgba(140, 96, 255, .7));
+        inset 0 0 4px rgba(255, 255, 255, .95),
+        0 0 10px var(--orb, #8b5cff),
+        0 0 24px var(--orb, #8b5cff),
+        0 0 44px var(--orb-g, rgba(140, 96, 255, .7));
 }
 
 /* 跟着手指滑动的魔法棒 */
