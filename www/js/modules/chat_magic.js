@@ -11,13 +11,21 @@
     const CAST_FADE = 340;     // 淡出时长（需与 chat_magic.css 里 .mg-cast 的 transition 对上）
 
     // ── 图标（全部 SVG，不用 emoji）──
-    const WAND_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 9C16.12 9 15 7.88 15 6.5S16.12 4 17.5 4 20 5.12 20 6.5 18.88 9 17.5 9M14.43 8.15L2 20.59L3.41 22L15.85 9.57C15.25 9.24 14.76 8.75 14.43 8.15M13 5L13.63 3.63L15 3L13.63 2.37L13 1L12.38 2.37L11 3L12.38 3.63L13 5M21 5L21.63 3.63L23 3L21.63 2.37L21 1L20.38 2.37L19 3L20.38 3.63L21 5M21 9L20.38 10.37L19 11L20.38 11.63L21 13L21.63 11.63L23 11L21.63 10.37L21 9Z"/></svg>';
-    const SWAP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1C16.69 1 20.5 5.93 20.5 12C20.5 18.08 16.69 23 12 23C7.31 23 3.5 18.08 3.5 12C3.5 5.93 7.31 1 12 1M12 3C8.41 3 5.5 7.03 5.5 12C5.5 16.97 8.41 21 12 21C15.59 21 18.5 16.97 18.5 12C18.5 7.03 15.59 3 12 3M8.29 10.28L11.53 7.03L12.59 8.09L9.35 11.34L8.29 10.28M8.7 14.61L14.36 8.95L15.42 10L9.76 15.67L8.7 14.61Z"/></svg>';
-    const FEATHER_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z"/></svg>';
+    // 魔法棒：自己画的细致版（斜向杖身 + 高光 + 杖头束环 + 四角星 + 小星点）
+    const WAND_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+        '<path d="M4.5 19.5L14.7 9.3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<path d="M5.6 20.2L15.3 10.5" stroke="#fff" stroke-opacity=".5" stroke-width=".75" stroke-linecap="round"/>' +
+        '<circle cx="15.4" cy="8.6" r="1.7" fill="currentColor"/>' +
+        '<circle cx="15.9" cy="8.1" r=".6" fill="#fff" fill-opacity=".85"/>' +
+        '<path d="M18.2 1.2C18.7 4.3 19.9 5.5 23 6C19.9 6.5 18.7 7.7 18.2 10.8C17.7 7.7 16.5 6.5 13.4 6C16.5 5.5 17.7 4.3 18.2 1.2Z" fill="currentColor"/>' +
+        '<path d="M21.3 11.2C21.45 12 21.7 12.3 22.6 12.5C21.7 12.7 21.45 13 21.3 13.8C21.15 13 20.9 12.7 20 12.5C20.9 12.3 21.15 12 21.3 11.2Z" fill="currentColor" fill-opacity=".85"/>' +
+        '<path d="M12.3 3.2C12.45 4 12.7 4.3 13.6 4.5C12.7 4.7 12.45 5 12.3 5.8C12.15 5 11.9 4.7 11 4.5C11.9 4.3 12.15 4 12.3 3.2Z" fill="currentColor" fill-opacity=".72"/>' +
+        '</svg>';
+    const THOUGHT_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.5,19A1.5,1.5 0 0,1 5,20.5A1.5,1.5 0 0,1 3.5,22A1.5,1.5 0 0,1 2,20.5A1.5,1.5 0 0,1 3.5,19M8.5,16A2.5,2.5 0 0,1 11,18.5A2.5,2.5 0 0,1 8.5,21A2.5,2.5 0 0,1 6,18.5A2.5,2.5 0 0,1 8.5,16M14.5,15C13.31,15 12.23,14.5 11.5,13.65C10.77,14.5 9.69,15 8.5,15C6.54,15 4.91,13.59 4.57,11.74C3.07,11.16 2,9.7 2,8A4,4 0 0,1 6,4C6.26,4 6.5,4.03 6.77,4.07C7.5,3.41 8.45,3 9.5,3C10.69,3 11.77,3.5 12.5,4.35C13.23,3.5 14.31,3 15.5,3C17.46,3 19.09,4.41 19.43,6.26C20.93,6.84 22,8.3 22,10A4,4 0 0,1 18,14L17.23,13.93C16.5,14.59 15.55,15 14.5,15Z"/></svg>';
+    const BRUSH_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.71,4.63L19.37,3.29C19,2.9 18.35,2.9 17.96,3.29L9,12.25L11.75,15L20.71,6.04C21.1,5.65 21.1,5 20.71,4.63M7,14A3,3 0 0,0 4,17C4,18.31 2.84,19 2,19C2.92,20.22 4.5,21 6,21A4,4 0 0,0 10,17A3,3 0 0,0 7,14Z"/></svg>';
     const WINE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.5 3C7.56 3 5.85 4.24 5.23 6.08C3.36 6.44 2 8.09 2 10C2 12.21 3.79 14 6 14V22H17V20H20C20.55 20 21 19.55 21 19V11C21 10.45 20.55 10 20 10H18V8C18 5.79 16.21 4 14 4H12.32C11.5 3.35 10.53 3 9.5 3M9.5 5C10.29 5 11.03 5.37 11.5 6H14C15.11 6 16 6.9 16 8H12C10 8 9.32 9.13 8.5 10.63C7.68 12.13 6 12 6 12C4.89 12 4 11.11 4 10C4 8.9 4.89 8 6 8H7V7.5C7 6.12 8.12 5 9.5 5M17 12H19V18H17Z"/></svg>';
-    const BABY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,2A3,3 0 0,1 15,5A3,3 0 0,1 12,8A3,3 0 0,1 9,5A3,3 0 0,1 12,2M11,22H8V16H6V9H18V16H16V22H13V18H11V22Z"/></svg>';
+    const CHILD_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,2A3,3 0 0,1 15,5A3,3 0 0,1 12,8A3,3 0 0,1 9,5A3,3 0 0,1 12,2M12,9C13.63,9 15.12,9.35 16.5,10.05C17.84,10.76 18.5,11.61 18.5,12.61V18.38C18.5,19.5 17.64,20.44 15.89,21.19V19C15.89,18.05 15.03,17.38 13.31,16.97C12.75,16.84 12.31,16.78 12,16.78C11.13,16.78 10.3,16.95 9.54,17.3C8.77,17.64 8.31,18.08 8.16,18.61C9.5,19.14 10.78,19.41 12,19.41L13,19.31V21.94L12,22C10.63,22 9.33,21.72 8.11,21.19C6.36,20.44 5.5,19.5 5.5,18.38V12.61C5.5,11.61 6.16,10.76 7.5,10.05C8.88,9.35 10.38,9 12,9M12,11A2,2 0 0,0 10,13A2,2 0 0,0 12,15A2,2 0 0,0 14,13A2,2 0 0,0 12,11Z"/></svg>';
     const HEADQ_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.33,12.91C21.42,14.46 20.71,15.95 19.44,16.86L20.21,18.35C20.44,18.8 20.47,19.33 20.27,19.8C20.08,20.27 19.69,20.64 19.21,20.8L18.42,21.05C18.25,21.11 18.06,21.14 17.88,21.14C17.37,21.14 16.89,20.91 16.56,20.5L14.44,18C13.55,17.85 12.71,17.47 12,16.9C11.5,17.05 11,17.13 10.5,17.13C9.62,17.13 8.74,16.86 8,16.34C7.47,16.5 6.93,16.57 6.38,16.56C5.59,16.57 4.81,16.41 4.08,16.11C2.65,15.47 1.7,14.07 1.65,12.5C1.57,11.78 1.69,11.05 2,10.39C1.71,9.64 1.68,8.82 1.93,8.06C2.3,7.11 3,6.32 3.87,5.82C4.45,4.13 6.08,3 7.87,3.12C9.47,1.62 11.92,1.46 13.7,2.75C14.12,2.64 14.56,2.58 15,2.58C16.36,2.55 17.65,3.15 18.5,4.22C20.54,4.75 22,6.57 22.08,8.69C22.13,9.8 21.83,10.89 21.22,11.82C21.29,12.18 21.33,12.54 21.33,12.91Z"/></svg>';
-    const STAR4_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1L9,9L1,12L9,15L12,23L15,15L23,12L15,9L12,1Z"/></svg>';
     const CHEV_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="14.6 5 7.6 12 14.6 19"/></svg>';
     const CLOSE_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 
@@ -28,7 +36,8 @@
             name: '反话魔法',
             desc: '只能说反话，真心藏在反话里',
             turns: 5,
-            icon: SWAP_SVG,
+            color: '#7b4dff', deep: '#5a2ce0', glow: 'rgba(123, 77, 255, .55)',
+            icon: THOUGHT_SVG,
             prompt: function (me, ta) {
                 return '这一轮你说的每一句话都是反话：字面上说出来的意思，和你真正想表达的意思正好相反（比如心里很在意，嘴上却说“谁想理你”“才不想你”）。真心要藏在反话里，让' + me + '能从你的反话里读出你真实的在意和情绪。每一句都要反着说，不要直接说真心话，也不要自己点破“我在说反话”。';
             }
@@ -38,7 +47,8 @@
             name: '古风魔法',
             desc: '说话变成雅致的古风腔调',
             turns: 5,
-            icon: FEATHER_SVG,
+            color: '#2c9a74', deep: '#1a7456', glow: 'rgba(44, 154, 116, .5)',
+            icon: BRUSH_SVG,
             prompt: function (me, ta) {
                 return '这一轮你说话变成雅致、讲究的古风腔调：用“在下”“姑娘/公子”“莫要”“方才”“何曾”这类措辞，语序和用词都文雅一点，可以带点书卷气和诗意；但意思仍要贴合你们的关系和当下情境，不要写成让人看不懂的纯文言。';
             }
@@ -48,6 +58,7 @@
             name: '喝醉魔法',
             desc: '喝得醉醺醺，心里话藏不住',
             turns: 5,
+            color: '#e06e2c', deep: '#b8511a', glow: 'rgba(224, 110, 44, .5)',
             icon: WINE_SVG,
             prompt: function (me, ta) {
                 return '这一轮你喝醉了：是真的喝多了那种醉醺醺的状态——脑子晕乎乎的、反应慢半拍，情绪被放大，平时憋在心里的话、藏着的小心思、不好意思承认的在意和喜欢，这会儿全忍不住说出来。你会说心里话、掏心窝子，也会撒娇耍赖、黏人，或者突然委屈、突然傻笑，想到什么就说什么。语气就是醉后那种松松散散、直白又上头的感觉，不用刻意装大舌头或口齿不清。不要解释自己在演喝醉，自然像个喝多了的人。';
@@ -58,6 +69,7 @@
             name: '失忆魔法',
             desc: '忘了和你的过往，像陌生人一样重新认识',
             turns: 5,
+            color: '#3f78e0', deep: '#2a57b8', glow: 'rgba(63, 120, 224, .5)',
             icon: HEADQ_SVG,
             prompt: function (me, ta) {
                 return '这一轮你失去了和' + me + '有关的所有记忆：不记得' + me + '是谁、你们是什么关系、一起经历过什么。你说话客气、疏离又带着困惑，会问“请问你是哪位”“我们认识吗”，但对' + me + '又莫名有一点说不清的熟悉感和好感。不要假装记得，也不要提“魔法”“失忆设定”这些字眼。';
@@ -68,7 +80,8 @@
             name: '变小魔法',
             desc: '变成小时候的自己，说话想事都像小孩',
             turns: 5,
-            icon: BABY_SVG,
+            color: '#e0529a', deep: '#bd327c', glow: 'rgba(224, 82, 154, .5)',
+            icon: CHILD_SVG,
             prompt: function (me, ta) {
                 return '这一轮你变成了小时候的自己——不是身体缩小，而是变回了小时候的' + ta + '：你的想法、说话方式、情绪反应全回到童年，用小孩子的话和口吻说话（句子短、用词简单、直来直去），会好奇、会较真、会闹小脾气，也会因为一点小事开心得不得了；对' + me + '的认识和态度也都是小孩子视角下的，还不太懂大人那些复杂的关系和心事。不要提“魔法”，也不要解释自己变回了小时候，自然就是小时候的你在说话。';
             }
@@ -107,12 +120,10 @@
         return chat.myName || '我';
     }
 
-    /* ── 魔法消息：不是卡片，就是该魔法对应颜色的魔法棒（图标），没有任何文字 ── */
+    /* ── 魔法消息：不是卡片、也不是特效图标，就是该魔法对应颜色的魔法棒（没有任何文字） ── */
     function cardInnerHtml(m) {
         m = m || {};
-        const sp = spellOf(m.spellId);
-        const ic = (sp && sp.icon) || WAND_SVG;
-        return '<span class="mg-mgc-ic">' + ic + '</span>';
+        return '<span class="mg-mgc-ic">' + WAND_SVG + '</span>';
     }
 
     /* B 模式气泡：chat_render.js 的分支里调用 */
@@ -125,9 +136,22 @@
     }
 
     function popHtml(sp, n) {
-        return '<div class="mg-pop-hd"><span class="mg-pop-ic">' + sp.icon + '</span><b>' + esc(sp.name) + '</b></div>' +
+        return '<div class="mg-pop-hd"><span class="mg-pop-ic">' + WAND_SVG + '</span><b>' + esc(sp.name) + '</b></div>' +
             '<div class="mg-pop-rem"><span>剩余</span><b>' + n + '</b><span>轮</span></div>' +
             '<button type="button" class="mg-pop-x">解除魔法</button>';
+    }
+
+    /* 把魔法的主色 / 深色 / 光晕写到魔法棒按钮和弹窗上（都是各魔法魔法棒的颜色） */
+    function paintWand(el, sp) {
+        if (!el) return;
+        if (sp) {
+            el.style.setProperty('--mg-a', sp.color || '#7b4dff');
+            el.style.setProperty('--mg-d', sp.deep || '#5426d8');
+            el.style.setProperty('--mg-glow', sp.glow || 'rgba(123, 77, 255, .5)');
+            el.setAttribute('data-spell', sp.id);
+        } else {
+            el.removeAttribute('data-spell');
+        }
     }
 
     /* ── 漂浮魔法棒按钮（#mg-fab）+ 点开的小面板（剩余 N 轮 / 解除魔法）── */
@@ -149,6 +173,8 @@
         });
         if (sp) {
             ui.fab.style.display = 'flex';
+            paintWand(ui.fab, sp);
+            paintWand(ui.pop, sp);
             ui.pop.innerHTML = popHtml(sp, rem);
         } else {
             ui.fab.style.display = 'none';
@@ -200,11 +226,11 @@
             '</div>' +
             '<div class="mg-cast" id="mg-cast" aria-hidden="true">' +
                 '<div class="mg-cast-rings"><i></i><i></i><i></i></div>' +
+                '<i class="mg-cast-tap" id="mg-cast-tap"></i>' +
                 '<div class="mg-cast-wand" id="mg-cast-wand">' + WAND_SVG + '</div>' +
                 '<div class="mg-cast-icon" id="mg-cast-icon"></div>' +
                 '<div class="mg-cast-sparks" id="mg-cast-sparks"></div>' +
                 '<div class="mg-cast-name" id="mg-cast-name"></div>' +
-                '<div class="mg-cast-sub" id="mg-cast-sub"></div>' +
             '</div>' +
             '<div class="mg-notice" id="mg-notice"></div>' +
             '<button type="button" class="mg-fab" id="mg-fab" aria-label="魔法"></button>' +
@@ -228,7 +254,6 @@
             castIcon: root.querySelector('#mg-cast-icon'),
             castSparks: root.querySelector('#mg-cast-sparks'),
             castName: root.querySelector('#mg-cast-name'),
-            castSub: root.querySelector('#mg-cast-sub'),
             fab: root.querySelector('#mg-fab'),
             pop: root.querySelector('#mg-pop'),
             pick: root.querySelector('#mg-pick'),
@@ -357,8 +382,12 @@
         ui.orbs.innerHTML = SPELLS.map(function (sp, i) {
             const p = ORB_POS[i % ORB_POS.length];
             const dur = (5.2 + i * 0.85).toFixed(2), del = (-(i * 1.35)).toFixed(2);
-            return '<button type="button" class="mg-orb" data-spell="' + esc(sp.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;--dur:' + dur + 's;--del:' + del + 's;">' +
-                '<span class="mg-orb-ic">' + sp.icon + '</span>' +
+            return '<button type="button" class="mg-orb mg-clay" data-spell="' + esc(sp.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;--dur:' + dur + 's;--del:' + del + 's;">' +
+                '<i class="mg-clay-b c1" style="--cd:' + (2.6 + i * 0.23).toFixed(2) + 's;--cl:' + (-(i * 0.4)).toFixed(2) + 's"></i>' +
+                '<i class="mg-clay-b c2" style="--cd:' + (3.1 + i * 0.19).toFixed(2) + 's;--cl:' + (-(0.6 + i * 0.3)).toFixed(2) + 's"></i>' +
+                '<i class="mg-clay-b c3" style="--cd:' + (2.8 + i * 0.31).toFixed(2) + 's;--cl:' + (-(1.1 + i * 0.2)).toFixed(2) + 's"></i>' +
+                '<i class="mg-clay-b c4" style="--cd:' + (3.4 + i * 0.17).toFixed(2) + 's;--cl:' + (-(0.3 + i * 0.5)).toFixed(2) + 's"></i>' +
+                '<i class="mg-clay-b c5" style="--cd:' + (2.9 + i * 0.27).toFixed(2) + 's;--cl:' + (-(1.5 + i * 0.15)).toFixed(2) + 's"></i>' +
             '</button>';
         }).join('');
         ui.pickWand.classList.remove('on');
@@ -489,7 +518,6 @@
         ui.castWand.innerHTML = WAND_SVG;
         ui.castIcon.innerHTML = sp.icon || WAND_SVG;
         ui.castName.textContent = sp.name;
-        ui.castSub.textContent = '对 ' + charNameOf(chat) + ' 施法中…';
         ui.cast.className = 'mg-cast sp-' + sp.id;
         void ui.cast.offsetWidth;      // 强制重排，让动画每次都从头放
         ui.cast.classList.add('on');
