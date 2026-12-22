@@ -2154,8 +2154,11 @@
             sw('提醒', 'cRemind') +
             sw('双语模式', 'bilingualModeEnabled') +
             sw('韩语模式', 'koreanModeEnabled') +
-            '<label class="c-rs-frow"><span class="c-rs-flb">拍一拍后缀</span>' +
-            '<input class="c-rs-finp" data-rs-input="myPatSuffix" maxlength="16" value="' + esc(chat.myPatSuffix || '') + '"></label>' +
+            '<div class="c-rs-frow"><span class="c-rs-flb">拍一拍后缀</span>' +
+            '<input class="c-rs-finp" data-rs-input="myPatSuffix" maxlength="40" value="' + esc(chat.myPatSuffix || '') + '">' +
+            '<button type="button" class="c-pat-em-btn" data-act="pat-em" title="表情">' + IC.smile + '</button></div>' +
+            '<div class="c-pat-pv" id="c-pat-pv"></div>' +
+            '<div class="c-pat-em-panel" id="c-pat-em-panel"></div>' +
             '</div>';
 
         const am = chat.avatarMode || 'full';
@@ -2202,6 +2205,9 @@
                             v = parseInt(v, 10);
                             if (!isFinite(v)) return;
                         }
+                        if (key === 'myPatSuffix') {
+                            v = String(v == null ? '' : v).replace(/[\r\n]/g, '').trim().slice(0, 40);
+                        }
                         c[key] = v;
                         if (key === 'avatarSize') {
                             const lab = document.getElementById('c-rs-avsize-val');
@@ -2213,6 +2219,50 @@
                     inp.addEventListener('change', save);
                     if (inp.type === 'range') inp.addEventListener('input', save);
                 });
+                // 拍一拍后缀：微信表情选择 + 效果预览（表情以 [微笑] 短码存，显示时换真图）
+                (function () {
+                    const patInp = body.querySelector('[data-rs-input="myPatSuffix"]');
+                    const patBtn = body.querySelector('.c-pat-em-btn');
+                    const patPanel = body.querySelector('#c-pat-em-panel');
+                    const patPv = body.querySelector('#c-pat-pv');
+                    if (!patInp) return;
+                    const wx = (window.WxEmoji && window.WxEmoji.count && window.WxEmoji.count()) ? window.WxEmoji : null;
+                    const drawPv = () => {
+                        if (!patPv) return;
+                        const c = chatOf(currentChatId, currentChatType);
+                        const line = (displayName(c) || 'TA') + '拍了拍我' + patInp.value;
+                        patPv.innerHTML = wx ? wx.render(line) : esc(line);
+                    };
+                    if (wx && patPanel) {
+                        patPanel.innerHTML = '<div class="c-em-sec">表情</div><div class="c-em-grid wx">' +
+                            wx.EMOJIS.map((e, i) => '<img src="' + esc(e.f) + '" alt="[' + esc(e.n) + ']" title="[' + esc(e.n) + ']" data-pi="' + i + '">').join('') +
+                            '</div>';
+                        patPanel.querySelectorAll('img').forEach(img => img.addEventListener('click', () => {
+                            const e = wx.EMOJIS[+img.dataset.pi];
+                            if (!e) return;
+                            const code = '[' + e.n + ']';
+                            const v = patInp.value;
+                            const s = patInp.selectionStart == null ? v.length : patInp.selectionStart;
+                            const en = patInp.selectionEnd == null ? s : patInp.selectionEnd;
+                            if ((v.length - (en - s) + code.length) > 40) return;
+                            patInp.value = v.slice(0, s) + code + v.slice(en);
+                            const pos = s + code.length;
+                            try { patInp.setSelectionRange(pos, pos); } catch (err) { /* ignore */ }
+                            patInp.dispatchEvent(new Event('change', { bubbles: true }));
+                            drawPv();
+                        }));
+                    } else if (patBtn && !wx) {
+                        patBtn.style.display = 'none';
+                    }
+                    if (patBtn && patPanel) {
+                        patBtn.addEventListener('click', () => {
+                            const on = patPanel.classList.toggle('on');
+                            patBtn.classList.toggle('on', on);
+                        });
+                    }
+                    patInp.addEventListener('input', drawPv);
+                    drawPv();
+                })();
                 body.querySelectorAll('[data-rs-select]').forEach(sel => {
                     sel.addEventListener('change', () => {
                         const c = chatOf(currentChatId, currentChatType);
@@ -3332,9 +3382,9 @@
                 return;
             }
 
-            /* 拍一拍：居中灰字一行（我拍了拍TA / TA拍了拍我） */
+            /* 拍一拍：居中灰字一行（我拍了拍TA / TA拍了拍我），后缀里的 [微笑] 微信表情渲染成图 */
             if (info.pat) {
-                html += '<div class="c-pat"><span class="c-pat-t">' + esc(info.text) + '</span></div>';
+                html += '<div class="c-pat"><span class="c-pat-t">' + wxEm(info.text) + '</span></div>';
                 return;
             }
 

@@ -15,7 +15,7 @@
         return (chat && (chat.remarkName || chat.name || chat.realName)) || 'TA';
     }
     function cleanSuffix(s) {
-        return String(s == null ? '' : s).replace(/[\[\]\r\n]/g, '').trim().slice(0, MAX_LEN);
+        return String(s == null ? '' : s).replace(/[\r\n]/g, '').trim().slice(0, 40);
     }
     function taSuffix(chat) { return cleanSuffix(chat && chat.patSuffix); }
     function mySuffix(chat) { return cleanSuffix(chat && chat.myPatSuffix); }

@@ -18,3 +18,45 @@
 #c-app[data-c-theme="night"] .c-pat {
     color: #8e8e93;
 }
+/* 拍一拍后缀里的微信表情（[微笑] 短码渲染成的图） */
+#c-app .c-pat .wx-em {
+    width: 1.45em;
+    height: 1.45em;
+    vertical-align: -0.36em;
+}
+/* 角色设置 → 聊天设置 → 拍一拍后缀：表情按钮 / 预览 / 表情面板 */
+#c-app .c-pat-em-btn {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #576b95;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#c-app .c-pat-em-btn svg { width: 23px; height: 23px; }
+#c-app .c-pat-em-btn.on { opacity: .5; }
+#c-app .c-pat-pv {
+    padding: 2px 16px 10px;
+    text-align: center;
+    color: #999;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.5;
+}
+#c-app .c-pat-pv:empty { display: none; }
+#c-app .c-pat-em-panel {
+    display: none;
+    margin: 0 12px 12px;
+    padding: 10px 10px 4px;
+    max-height: 196px;
+    overflow-y: auto;
+    background: #f7f7f7;
+    border-radius: 10px;
+}
+#c-app .c-pat-em-panel.on { display: block; }
+#c-app[data-c-theme="night"] .c-pat-em-panel { background: #1f1f1f; }
