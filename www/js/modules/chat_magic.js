@@ -7,7 +7,7 @@
 (function () {
     'use strict';
 
-    const CAST_HOLD = 1760;    // 施法动画主体时长（ms）
+    const CAST_HOLD = 2450;    // 施法动画主体时长（ms）：先挥魔法棒，再出该魔法的专属特效
     const CAST_FADE = 340;     // 淡出时长（需与 chat_magic.css 里 .mg-cast 的 transition 对上）
 
     // ── 图标（全部 SVG，不用 emoji）──
@@ -46,11 +46,11 @@
         {
             id: 'zuijiu',
             name: '喝醉魔法',
-            desc: '喝得晕乎乎，说话大舌头又上头',
+            desc: '喝得醉醺醺，心里话藏不住',
             turns: 5,
             icon: WINE_SVG,
             prompt: function (me, ta) {
-                return '这一轮你喝醉了：脑子晕乎乎的，说话有点大舌头、口齿不清，句子断断续续还会重复（比如把同一个词说两遍），时不时打个酒嗝，看什么都晃来晃去。醉意让你的情绪被放大——比平时更直接、更黏人、更爱说心里话，也会撒娇耍赖。不要解释自己在演喝醉，自然像个醉醺醺的人。';
+                return '这一轮你喝醉了：是真的喝多了那种醉醺醺的状态——脑子晕乎乎的、反应慢半拍，情绪被放大，平时憋在心里的话、藏着的小心思、不好意思承认的在意和喜欢，这会儿全忍不住说出来。你会说心里话、掏心窝子，也会撒娇耍赖、黏人，或者突然委屈、突然傻笑，想到什么就说什么。语气就是醉后那种松松散散、直白又上头的感觉，不用刻意装大舌头或口齿不清。不要解释自己在演喝醉，自然像个喝多了的人。';
             }
         },
         {
@@ -66,11 +66,11 @@
         {
             id: 'bianda',
             name: '变小魔法',
-            desc: '身体缩小成小小一只，看什么都变大了',
+            desc: '变成小时候的自己，说话想事都像小孩',
             turns: 5,
             icon: BABY_SVG,
             prompt: function (me, ta) {
-                return '这一轮你突然变小了，只有巴掌那么高：看' + me + '像看巨人一样，要仰着头说话；声音奶声奶气，语气像小孩子，容易委屈、爱撒娇，要抱抱、要举高高；走路晃晃悠悠，看到什么都觉得又大又新奇。不要提“魔法”，就当自己真的变小了。';
+                return '这一轮你变成了小时候的自己——不是身体缩小，而是变回了小时候的' + ta + '：你的想法、说话方式、情绪反应全回到童年，用小孩子的话和口吻说话（句子短、用词简单、直来直去），会好奇、会较真、会闹小脾气，也会因为一点小事开心得不得了；对' + me + '的认识和态度也都是小孩子视角下的，还不太懂大人那些复杂的关系和心事。不要提“魔法”，也不要解释自己变回了小时候，自然就是小时候的你在说话。';
             }
         }
     ];
@@ -115,13 +115,9 @@
         return '<div class="mg-card-in">' +
                 '<span class="mg-card-orn mg-card-orn-tl">' + STAR4_SVG + '</span>' +
                 '<span class="mg-card-orn mg-card-orn-br">' + STAR4_SVG + '</span>' +
-                '<div class="mg-card-top"><i>' + STAR4_SVG + '</i><span>魔法卡</span><i>' + STAR4_SVG + '</i></div>' +
-                '<div class="mg-card-emblem"><span class="mg-card-badge">' + ic + '</span></div>' +
-                '<div class="mg-card-name">' + esc(m.name || '') + '</div>' +
-                '<div class="mg-card-sep"><em></em><i>' + STAR4_SVG + '</i><em></em></div>' +
-                '<div class="mg-card-desc">' + esc(m.desc || '') + '</div>' +
-                '<div class="mg-card-ft"><span class="mg-card-turns">持续 ' + esc(m.turns || 0) + ' 轮</span></div>' +
-                '<div class="mg-card-by">你施加了魔法</div>' +
+                '<span class="mg-card-pip mg-card-pip-tl">' + ic + '</span>' +
+                '<span class="mg-card-pip mg-card-pip-br">' + ic + '</span>' +
+                '<span class="mg-card-emblem"><span class="mg-card-badge">' + ic + '</span></span>' +
             '</div>';
     }
 
@@ -134,30 +130,45 @@
         return el;
     }
 
-    function pillHtml(sp, n) {
-        return '<span class="mg-pill-ic">' + sp.icon + '</span>' +
-            '<span class="mg-pill-tx"><b>' + esc(sp.name) + '</b><i> · 剩余 ' + n + ' 轮</i></span>' +
-            '<button type="button" class="mg-pill-x">解除魔法</button>';
+    function popHtml(sp, n) {
+        return '<div class="mg-pop-hd"><span class="mg-pop-ic">' + sp.icon + '</span><b>' + esc(sp.name) + '</b></div>' +
+            '<div class="mg-pop-rem"><span>剩余</span><b>' + n + '</b><span>轮</span></div>' +
+            '<button type="button" class="mg-pop-x">解除魔法</button>';
     }
 
-    /* ── 顶部胶囊：两个模式各一个节点（#mg-pill-b / #mg-pill-c），谁开着显示谁 ── */
+    /* ── 漂浮魔法棒按钮（#mg-fab）+ 点开的小面板（剩余 N 轮 / 解除魔法）── */
     let lastPillSig = null;
     function refreshPill(force) {
-        const pillB = document.getElementById('mg-pill-b');
-        const pillC = document.getElementById('mg-pill-c');
-        if (!pillB && !pillC) return;
+        ensureUi();
+        if (!ui) return;
         const chat = curChat();
         const am = chat && chat.activeMagic;
         const sp = am ? spellOf(am.spellId) : null;
         const rem = (am && Number(am.remaining)) || 0;
-        const sig = (sp ? sp.id : '') + '|' + (sp ? rem : 0) + '|' + (pillB ? 'b' : '') + (pillC ? 'c' : '');
+        const sig = (sp ? sp.id : '') + '|' + (sp ? rem : 0);
         if (!force && sig === lastPillSig) return;
         lastPillSig = sig;
-        [pillB, pillC].forEach(function (el) {
-            if (!el) return;
-            if (sp) { el.innerHTML = pillHtml(sp, rem); el.style.display = 'flex'; }
-            else { el.innerHTML = ''; el.style.display = 'none'; }
+        // 旧胶囊节点（B/C 模板里还留着）不再使用
+        ['mg-pill-b', 'mg-pill-c'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) { el.innerHTML = ''; el.style.display = 'none'; }
         });
+        if (sp) {
+            ui.fab.style.display = 'flex';
+            ui.pop.innerHTML = popHtml(sp, rem);
+        } else {
+            ui.fab.style.display = 'none';
+            ui.fab.classList.remove('on');
+            ui.pop.classList.remove('on');
+            ui.pop.innerHTML = '';
+        }
+    }
+
+    function togglePop(open) {
+        if (!ui || ui.fab.style.display === 'none') return;
+        const on = open === undefined ? !ui.pop.classList.contains('on') : !!open;
+        ui.pop.classList.toggle('on', on);
+        ui.fab.classList.toggle('on', on);
     }
 
     /* ── 中间那行灰字提示（「XX」的效果已消失 / 已解除）── */
@@ -198,7 +209,9 @@
                 '<div class="mg-cast-name" id="mg-cast-name"></div>' +
                 '<div class="mg-cast-sub" id="mg-cast-sub"></div>' +
             '</div>' +
-            '<div class="mg-notice" id="mg-notice"></div>';
+            '<div class="mg-notice" id="mg-notice"></div>' +
+            '<button type="button" class="mg-fab" id="mg-fab" aria-label="魔法"></button>' +
+            '<div class="mg-pop" id="mg-pop"></div>';
         document.body.appendChild(root);
 
         ui = {
@@ -212,8 +225,11 @@
             castWand: root.querySelector('#mg-cast-wand'),
             castSparks: root.querySelector('#mg-cast-sparks'),
             castName: root.querySelector('#mg-cast-name'),
-            castSub: root.querySelector('#mg-cast-sub')
+            castSub: root.querySelector('#mg-cast-sub'),
+            fab: root.querySelector('#mg-fab'),
+            pop: root.querySelector('#mg-pop')
         };
+        ui.fab.innerHTML = WAND_SVG;
 
         ui.mask.addEventListener('click', closeDrawer);
         ui.close.addEventListener('click', closeDrawer);
@@ -224,14 +240,7 @@
             const g = t.closest('.mg-game[data-game]');
             if (g) { onTapGame(g.dataset.game); return; }
             const sp = t.closest('.mg-spell[data-spell]');
-            if (sp) {
-                pickedSpell = sp.dataset.spell;
-                ui.body.querySelectorAll('.mg-spell').forEach(function (x) { x.classList.toggle('on', x === sp); });
-                const ok = ui.body.querySelector('#mg-ok');
-                if (ok) ok.disabled = false;
-                return;
-            }
-            if (t.closest('#mg-ok')) { onTapOk(); return; }
+            if (sp) { onTapSpell(sp.dataset.spell); return; }
         });
         return ui;
     }
@@ -252,23 +261,18 @@
                 '</div>';
         } else {
             ui.title.textContent = '小小魔法';
-            let html = '<div class="mg-spells">' + SPELLS.map(function (sp) {
-                return '<button type="button" class="mg-spell' + (pickedSpell === sp.id ? ' on' : '') + '" data-spell="' + esc(sp.id) + '">' +
+            ui.body.innerHTML = '<div class="mg-spells">' + SPELLS.map(function (sp) {
+                return '<button type="button" class="mg-spell" data-spell="' + esc(sp.id) + '">' +
                     '<span class="mg-spell-ic">' + sp.icon + '</span>' +
-                    '<span class="mg-spell-tx"><span class="mg-spell-nm">' + esc(sp.name) + '</span>' +
-                    '<span class="mg-spell-ds">' + esc(sp.desc) + '</span></span>' +
-                    '<span class="mg-spell-rd"></span>' +
+                    '<span class="mg-spell-nm">' + esc(sp.name) + '</span>' +
                 '</button>';
             }).join('') + '</div>';
-            html += '<div class="mg-pick-foot">' +
-                '<button type="button" class="mg-ok" id="mg-ok"' + (pickedSpell ? '' : ' disabled') + '>确定</button>' +
-            '</div>';
-            ui.body.innerHTML = html;
         }
     }
 
     function openGames() {
         ensureUi();
+        togglePop(false);
         pickedSpell = null;
         renderView('games');
         document.body.classList.add('mg-open');
@@ -295,8 +299,8 @@
         renderView('magic');
     }
 
-    function onTapOk() {
-        const sp = spellOf(pickedSpell);
+    function onTapSpell(spellId) {
+        const sp = spellOf(spellId);
         if (!sp) return;
         const chat = curChat();
         if (!chat) { toast('先进入一个私聊再用魔法'); return; }
@@ -325,7 +329,7 @@
                 s.style.setProperty('--a', (dir + rnd(-13, 13)).toFixed(1) + 'deg');
                 s.style.setProperty('--d', Math.round(rnd(150, 300)) + 'px');
                 s.style.setProperty('--s', rnd(0.5, 1.3).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.3, 0.7).toFixed(2) + 's');
+                s.style.setProperty('--dl', rnd(0.05, 0.4).toFixed(2) + 's');
                 box.appendChild(s);
             }
         } else if (sp.id === 'gufeng') {     // 古风：花瓣从上往下飘落
@@ -335,7 +339,7 @@
                 s.style.setProperty('--sw', Math.round(rnd(-90, 90)) + 'px');
                 s.style.setProperty('--s', rnd(0.55, 1.15).toFixed(2));
                 s.style.setProperty('--r', Math.round(rnd(-50, 50)) + 'deg');
-                s.style.setProperty('--dl', rnd(0.05, 0.7).toFixed(2) + 's');
+                s.style.setProperty('--dl', rnd(0.05, 0.35).toFixed(2) + 's');
                 box.appendChild(s);
             }
         } else if (sp.id === 'zuijiu') {     // 喝醉：酒泡往上冒
@@ -345,7 +349,7 @@
                 s.style.setProperty('--sw', Math.round(rnd(-40, 40)) + 'px');
                 s.style.setProperty('--d', Math.round(rnd(160, 270)) + 'px');
                 s.style.setProperty('--s', rnd(0.6, 1.7).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.1, 0.7).toFixed(2) + 's');
+                s.style.setProperty('--dl', rnd(0.05, 0.35).toFixed(2) + 's');
                 box.appendChild(s);
             }
         } else if (sp.id === 'shiyi') {      // 失忆：旋涡打转的冷色碎光
@@ -354,7 +358,7 @@
                 s.style.setProperty('--a', Math.round((360 / 20) * i + rnd(-6, 6)) + 'deg');
                 s.style.setProperty('--d', Math.round(rnd(115, 195)) + 'px');
                 s.style.setProperty('--s', rnd(0.5, 1.0).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.15, 0.6).toFixed(2) + 's');
+                s.style.setProperty('--dl', rnd(0.05, 0.3).toFixed(2) + 's');
                 box.appendChild(s);
             }
         } else if (sp.id === 'bianda') {     // 变小：星点向中心收拢
@@ -363,7 +367,7 @@
                 s.style.setProperty('--a', Math.round((360 / 20) * i + rnd(-7, 7)) + 'deg');
                 s.style.setProperty('--d', Math.round(rnd(170, 285)) + 'px');
                 s.style.setProperty('--s', rnd(0.6, 1.25).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.1, 0.5).toFixed(2) + 's');
+                s.style.setProperty('--dl', rnd(0.05, 0.3).toFixed(2) + 's');
                 box.appendChild(s);
             }
         } else {                             // 兜底：四周炸开
@@ -372,7 +376,7 @@
                 s.style.setProperty('--a', Math.round((360 / 22) * i + rnd(-8, 8)) + 'deg');
                 s.style.setProperty('--d', Math.round(rnd(118, 250)) + 'px');
                 s.style.setProperty('--s', rnd(0.5, 1.15).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.42, 0.9).toFixed(2) + 's');
+                s.style.setProperty('--dl', rnd(0.05, 0.4).toFixed(2) + 's');
                 box.appendChild(s);
             }
         }
@@ -482,6 +486,17 @@
             cancelActive();
             return;
         }
+        if (t.closest('#mg-fab')) {
+            e.preventDefault();
+            togglePop();
+            return;
+        }
+        if (t.closest('.mg-pop-x')) {
+            e.preventDefault();
+            cancelActive();
+            return;
+        }
+        if (!t.closest('#mg-pop')) togglePop(false);
     });
 
     // 定时轻量刷新：切会话 / 离开聊天页 / 存档恢复后胶囊都能跟上（没有变化就什么都不做）
