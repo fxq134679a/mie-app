@@ -2335,16 +2335,17 @@ function loadSettingsToSidebar() {
                 const ch = (typeof db !== 'undefined' && db.characters || []).find(c => c.id === currentChatId);
                 if (!ch) return;
                 ch.peekBtnHidden = !peekBtnEnabledEl.checked;
-                try { await saveData(); } catch (err) { console.error('[查手机开关] 保存失败', err); }
+                // 先立即刷新聊天页图标：saveData 有 700ms 防抖 + 全库写入，等它落到界面会明显慢半拍
                 if (currentChatType === 'private' && typeof renderPeekPhoneIcon === 'function') {
                     renderPeekPhoneIcon(ch);
                 }
-                // 关开关但自定义 CSS 已接管手机样式时，图标不会被隐藏（CSS 手机必须显示）
-                if (!peekBtnEnabledEl.checked && typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(ch)) {
-                    showToast('自定义CSS已接管手机样式，图标保持显示');
+                // 自定义 CSS 接管了查手机位置：内置手机图标始终隐藏，位置显示的是自定义样式
+                if (typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(ch)) {
+                    showToast('该位置由自定义CSS接管，内置图标已隐藏');
                 } else {
                     showToast(peekBtnEnabledEl.checked ? '已显示查手机图标' : '已隐藏查手机图标');
                 }
+                try { await saveData(); } catch (err) { console.error('[查手机开关] 保存失败', err); }
             };
         }
 
@@ -3154,6 +3155,10 @@ async function saveSettingsFromSidebar() {
         /* 气泡字体/自定义气泡 CSS：保存后立刻重注入，不用退出聊天室再进才生效 */
         if (typeof updateCustomBubbleStyle === 'function' && currentChatId) {
             try { updateCustomBubbleStyle(currentChatId, e.customBubbleCss, e.useCustomBubbleCss); } catch (err) { console.warn('气泡样式即时应用失败', err); }
+        }
+        /* 自定义气泡 CSS 可能改了 peek 选择器 → 重算查手机图标显隐（自定义接管隐藏内置图形 ↔ 普通开关） */
+        if (currentChatType === 'private' && typeof applyPeekBtnVisibility === 'function') {
+            try { applyPeekBtnVisibility(e); } catch (err) { }
         }
 
 

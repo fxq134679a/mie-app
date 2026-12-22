@@ -951,20 +951,24 @@ function openChatRoom(chatId, type) {
     const peekBtn = document.getElementById('peek-btn');
     if (peekBtn) {
         if (type === 'private') {
-            // 角色设置里可关闭「显示查手机图标」→ 只隐视觉，位置和点击保留
-            // 但自定义气泡 CSS 写了 peek 相关选择器时不隐（用户自己画的样式不能被清除规则抹掉）
-            const hidden = !!(chat && chat.peekBtnHidden) && !(typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(chat));
+            // 角色设置里可关闭「显示查手机图标」；自定义气泡 CSS 写了 peek 时由 applyPeekBtnVisibility 统一处理
             peekBtn.style.display = 'flex';   // 清掉群聊分支遗留的 display:none
-            peekBtn.classList.toggle('mie-peek-hidden', hidden);
-            // inline !important：主题里有更高特异性的 opacity:1 !important，普通赋值压不过
-            peekBtn.style.setProperty('opacity', hidden ? '0' : '1', 'important');
-            peekBtn.style.setProperty('pointer-events', 'auto', 'important');
+            if (typeof applyPeekBtnVisibility === 'function') {
+                applyPeekBtnVisibility(chat);
+            } else {
+                // 兜底（脚本加载顺序异常时）：保持旧逻辑
+                const hidden = !!(chat && chat.peekBtnHidden) && !(typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(chat));
+                peekBtn.classList.toggle('mie-peek-hidden', hidden);
+                peekBtn.style.setProperty('opacity', hidden ? '0' : '1', 'important');
+                peekBtn.style.setProperty('pointer-events', 'auto', 'important');
+            }
             peekBtn.classList.remove('has-unread');
             const badge = document.getElementById('gossip-badge');
             if (badge) badge.style.display = 'none';
         } else {
-            // 群聊：清掉私聊遗留的隐身态，否则群聊八卦入口会跟着看不见
+            // 群聊：清掉私聊遗留的隐身态/自定义接管态，否则群聊八卦入口会跟着看不见
             peekBtn.classList.remove('mie-peek-hidden');
+            peekBtn.classList.remove('mie-peek-css-takeover');
             peekBtn.style.setProperty('opacity', '1', 'important');
             if (chat.allowGossip) {
                 peekBtn.style.display = 'flex';

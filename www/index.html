@@ -163,7 +163,7 @@
     <link rel="stylesheet" href="css/layout.css?v=20261221ig3">
 
     <!-- CSS Split: Core Features -->
-    <link rel="stylesheet" href="css/chat.css?v=20261218cot33">
+    <link rel="stylesheet" href="css/chat.css?v=20261222peek1">
     <link rel="stylesheet" href="css/settings.css?v=20261220tm2">
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
@@ -172,7 +172,7 @@
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
     <!-- CSS Split: Modules -->
-    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261222bind1"> <!-- 情侣空间 · 仅保留邀请绑定 -->
+    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261222cp1"> <!-- 情侣空间 · 仅保留邀请绑定 -->
     <link rel="stylesheet" href="css/modules/moments.css">
     <link rel="stylesheet" href="css/modules/search.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/worldbook.css?v=20261218wb4">
@@ -6047,7 +6047,7 @@
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261216b4"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261222peek1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -6140,7 +6140,7 @@
 <script src="js/modules/group_voice_call.js?v=20261211fs1"></script> <!-- 群语音通话：骨架与生命周期 -->
 <script src="js/modules/group_voice_ai.js?v=20261211fs1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
 <script src="js/modules/hongbao.js?v=20261218hb7"></script>
-<script src="js/chat.js?v=20261218hb1"></script>
+<script src="js/chat.js?v=20261222peek1"></script>
 <script src="js/alts.js?v=20261218sp4"></script>
     <script src="js/modules/block_outreach.js?v=20261215blk5"></script>
 <script src="js/modules/alts_center.js?v=20261218cj1"></script> <!-- 陌生人与小号：总控页 -->
@@ -6148,7 +6148,7 @@
 <script src="assets/baobao-icons/icons.js?v=20261211fs1"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261211imp1"></script> <!-- 气泡库 -->
 <script src="js/contacts.js?v=20261221fr1"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261213block2"></script> <!-- 聊天室HTML注入 -->
+<script src="js/modules/chat_room_html.js?v=20261222peek1"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261211fs1"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261215tm3"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261211fs1"></script> <!-- 弹弹乐：拖拽头像 -->
@@ -6165,7 +6165,7 @@
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261211fs1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261222fix1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261222peek1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261216fold1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -6683,8 +6683,9 @@ export default {
 <script src="js/modules/a_petx.js?v=20261211fs1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261214is1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
 <script src="js/modules/a_pages.js?v=20261211fs1"></script> <!-- A 模式：独立设置页 -->
-    <script src="js/modules/couple_space.js?v=20261222bind1"></script> <!-- 情侣空间：邀请绑定 -->
-    <script src="js/modules/couple_invite_card.js?v=20261222bind1"></script> <!-- 情侣空间：聊天邀请卡（待回应·已拒绝·已开通·已解绑） -->
+    <script src="js/modules/couple_space.js?v=20261222cp1"></script> <!-- 情侣空间：邀请绑定 + 情侣券 -->
+    <script src="js/modules/couple_invite_card.js?v=20261222cp1"></script> <!-- 情侣空间：聊天邀请卡（待回应·已拒绝·已开通·已解绑） -->
+    <script src="js/modules/couple_coupon_card.js?v=20261222cp1"></script> <!-- 情侣空间：聊天 H5 情侣券卡 -->
 <script src="js/modules/app_store.js?v=20261221as9"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
 <script src="js/modules/lazy_apps.js?v=20261221wb1"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>

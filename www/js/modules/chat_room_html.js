@@ -384,17 +384,38 @@ function peekPhoneInner(style) {
     return peekPhoneInnerEmu();
 }
 
+/* 右上角查手机图标显隐唯一入口（openChatRoom / 设置开关 / 手机样式切换共用）
+   规则：
+   1) 自定义气泡 CSS 写了 peek 相关选择器（chatCustomCssCoversPeek）→ 这个位置归自定义 CSS 管：
+      壳子 #peek-btn 原样留着（不加 mie-peek-hidden 清除规则、opacity 保持 1），只加
+      mie-peek-css-takeover 把内置手机图形藏掉 —— 开关开着也一样，内置查手机图标必须被
+      该位置的自定义样式覆盖/隐藏；开关关掉时用户 CSS 画的东西照常显示、不能消失。
+   2) 没有自定义 CSS 接管 → 开关关掉套 mie-peek-hidden（视觉隐藏、点击保留）；开着正常显示。 */
+function applyPeekBtnVisibility(chat) {
+    const peekBtn = document.getElementById('peek-btn');
+    if (!peekBtn) return;
+    const covers = !!(chat && typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(chat));
+    if (covers) {
+        peekBtn.classList.remove('mie-peek-hidden');
+        peekBtn.classList.add('mie-peek-css-takeover');
+        peekBtn.style.setProperty('opacity', '1', 'important');
+        peekBtn.style.setProperty('pointer-events', 'auto', 'important');
+        return;
+    }
+    peekBtn.classList.remove('mie-peek-css-takeover');
+    const hidden = !!(chat && chat.peekBtnHidden);
+    peekBtn.classList.toggle('mie-peek-hidden', hidden);
+    // 用 inline !important，才能压过主题里更高特异性的 opacity:1 !important
+    peekBtn.style.setProperty('opacity', hidden ? '0' : '1', 'important');
+    peekBtn.style.setProperty('pointer-events', 'auto', 'important');   // 透明时也保持可点
+}
+
 /* 进入聊天室时按角色设置替换右上角手机图标（openChatRoom 调用） */
 function renderPeekPhoneIcon(chat) {
     const peekBtn = document.getElementById('peek-btn');
     // 显隐先处理，且不依赖手机图标节点是否存在（换主题时节点可能被替换掉）
     if (peekBtn && chat && currentChatType === 'private') {
-        // 自定义气泡 CSS 写了 peek 相关选择器时不隐（用户自己画的样式不能被清除规则抹掉）
-        const hidden = !!chat.peekBtnHidden && !(typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(chat));
-        peekBtn.classList.toggle('mie-peek-hidden', hidden);
-        // 用 inline !important，才能压过主题里更高特异性的 opacity:1 !important
-        peekBtn.style.setProperty('opacity', hidden ? '0' : '1', 'important');
-        peekBtn.style.setProperty('pointer-events', 'auto', 'important');   // 透明时也保持可点
+        applyPeekBtnVisibility(chat);
     }
     const holder = peekBtn && peekBtn.querySelector('.mie-peek-phone');
     if (!holder) return;
@@ -405,4 +426,5 @@ function renderPeekPhoneIcon(chat) {
 
 if (typeof window !== 'undefined') {
     window.renderPeekPhoneIcon = renderPeekPhoneIcon;
+    window.applyPeekBtnVisibility = applyPeekBtnVisibility;
 }

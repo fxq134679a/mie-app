@@ -489,9 +489,9 @@ function formatTimeGap(milliseconds) {
 }
 
 /* 该角色的自定义气泡 CSS 是否写了查手机图标（peek）相关的选择器。
-   是的话，「显示查手机图标」开关不再套 mie-peek-hidden 的视觉清除规则：
-   用户 CSS 会自动接管/覆盖原本的手机图标（原位置样式被 CSS 覆盖，CSS 手机必须显示），
-   无需手动去关开关，关了也不会把用户自己写的手机样式抹掉。 */
+   是的话，右上角这个位置归自定义 CSS 管（见 applyPeekBtnVisibility）：
+   壳子 #peek-btn 原样留给用户 CSS（不套 mie-peek-hidden 清除规则，开关关掉也不会抹掉用户写的样式），
+   内置手机图形加 mie-peek-css-takeover 隐藏 —— 开关开着时也必须被该位置的自定义样式覆盖掉。 */
 function chatCustomCssCoversPeek(chat) {
     if (!chat) return false;
     let css = '';

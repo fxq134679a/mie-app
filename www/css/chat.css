@@ -424,6 +424,14 @@
     pointer-events: auto !important;
 }
 
+/* 自定义气泡 CSS 接管了查手机图标位置（chatCustomCssCoversPeek）：壳子 #peek-btn 原样留给用户 CSS 画，
+   只把内置手机图形藏掉 —— 开关开着时也必须被该位置的自定义样式覆盖/隐藏；开关关掉时用户 CSS 照常显示 */
+#chat-room-header-default .action-btn-group #peek-btn.mie-peek-css-takeover > .mie-peek-phone,
+#chat-room-header-default .action-btn-group #peek-btn.mie-peek-css-takeover > .nav-badge {
+    display: none !important;
+    opacity: 0 !important;
+}
+
 #chat-room-header-default .action-btn svg,
 #chat-room-header-default .back-btn svg {
     stroke: var(--func-icon-color) !important;
