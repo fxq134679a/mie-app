@@ -1025,6 +1025,9 @@
     display: block;
     background: #fafafa;
 }
+.ig-post-media {
+    position: relative;
+}
 .ig-post-actions {
     display: flex;
     align-items: center;

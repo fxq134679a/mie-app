@@ -270,7 +270,7 @@ function setupChatSettings() {
     document.getElementById('chat-settings-btn').addEventListener('click', () => {
         /* iOS 上若加载设置数据时抛错（老数据缺字段/个别元素缺失），必须先保证能切进设置页，
            再兜底加载；错误写进诊断 stage，方便手机端定位 */
-        if (currentChatType === 'group') {
+        const goGroupSettings = () => {
             try {
                 if (typeof loadGroupSettingsToSidebar === 'function') loadGroupSettingsToSidebar();
             } catch (err) {
@@ -278,15 +278,27 @@ function setupChatSettings() {
                 console.error('groupSettings load failed:', err);
             }
             switchScreen('group-settings-screen');
+        };
+        const goCharSettings = () => {
+            try {
+                loadSettingsToSidebar();
+            } catch (err) {
+                try { window.__mieBootStage = 'charSettings load error: ' + (err && err.message); } catch (e2) { }
+                console.error('charSettings load failed:', err);
+            }
+            switchScreen('chat-settings-screen');
+        };
+        const isGroup = currentChatType === 'group';
+        const targetScreen = isGroup ? 'group-settings-screen' : 'chat-settings-screen';
+        const go = isGroup ? goGroupSettings : goCharSettings;
+        /* 设置页依赖的世界书等模块是懒加载的：先等它加载完再读设置数据。
+           否则第一次点「聊天设置」时世界书脚本还没就绪，loadSettingsToSidebar 读完世界书就会中途报错，
+           角色人设/真名等输入框全是空的（只有「已绑定世界书 (N)」那行有值）。 */
+        if (window.MieLazyApps && window.MieLazyApps.hasScreen(targetScreen) && !window.MieLazyApps.isLoaded(targetScreen)) {
+            window.MieLazyApps.ensure(targetScreen).then(go, go);
             return;
         }
-        try {
-            loadSettingsToSidebar();
-        } catch (err) {
-            try { window.__mieBootStage = 'charSettings load error: ' + (err && err.message); } catch (e2) { }
-            console.error('charSettings load failed:', err);
-        }
-        switchScreen('chat-settings-screen');
+        go();
     });
 
     const moreSettingsBtn = document.getElementById('more-settings-btn');
@@ -1850,6 +1862,26 @@ function initAvatarFrameSettings() {
     });
 }
 
+// 世界书脚本（worldbook.js）是按需懒加载的：刚启动/刚导完备份后第一次进「聊天设置」时它可能还没加载完，
+// 直接调 hasGlobalAncestor 会 ReferenceError，把 loadSettingsToSidebar 后半段整段打断
+// （表现：除「已绑定世界书 (N)」之外，角色人设/真名/我的人设等全是空的）。
+// 没加载时用同一套逻辑兜底：沿着 parentId 往上找有没有 global 文件夹。
+function _wbHasGlobalAncestorSafe(entryId) {
+    if (typeof hasGlobalAncestor === 'function') return hasGlobalAncestor(entryId);
+    const books = (typeof db !== 'undefined' && db && db.worldBooks) || [];
+    const entry = books.find(w => w.id === entryId);
+    if (!entry || !entry.parentId) return null;
+    let pid = entry.parentId;
+    let guard = 0;
+    while (pid && guard++ < 200) {
+        const folder = books.find(w => w.id === pid);
+        if (!folder) break;
+        if (folder.global) return folder;
+        pid = folder.parentId;
+    }
+    return null;
+}
+
 function renderBoundWorldBooks(type, worldBookIds) {
     const wrapperId = type === 'private' ? 'private-bound-worldbooks-wrapper' : 'group-bound-worldbooks-wrapper';
     const toggleId = type === 'private' ? 'private-bound-worldbooks-toggle' : 'group-bound-worldbooks-toggle';
@@ -1890,7 +1922,7 @@ function renderBoundWorldBooks(type, worldBookIds) {
     worldBookIds.forEach(id => {
         const wb = db.worldBooks.find(b => b.id === id);
         if (wb) {
-            const globalFolder = hasGlobalAncestor(wb.id);
+            const globalFolder = _wbHasGlobalAncestorSafe(wb.id);
             const isGlobalBound = !!globalFolder;
             const card = document.createElement('div');
             card.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #eee; font-size: calc(13px * var(--app-font-scale, 1)); color: #666;';

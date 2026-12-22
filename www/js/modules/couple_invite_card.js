@@ -1,9 +1,9 @@
-/* 情侣空间 · 聊天内邀请卡（v2 · 居中排版）
-   把 sendInvite() 推进 history 的那条纯文字邀请（msg.coupleInvite = true）
+/* 情侣空间 · 聊天内邀请卡（v3 · 信纸目录 · 中性灰褐）
+   把 sendInvite() 推进 history 的那条邀请（msg.coupleInvite = true）
    换成一张 HTML 卡片，并按状态切换：
-     pending  待回应  —— 双头像 + 一句话 + 时间 / 等 TA 回应
-     accepted 已开启  —— 双头像 + 第 N 天 + 起始日 + 「进入空间」
-     declined 没答应  —— 灰度 + 「这次没有答应」+ 「再问一次」
+     pending  待回应  —— 双头像 + 「邀请你开通情侣空间」+ 时间 · 待回应
+     accepted 已开通  —— 双头像 + 「已开通情侣空间」+ 进入空间入口
+     declined 已拒绝  —— 灰度头像 + 「对方已拒绝」+「再问一次」
    暴露：window.CoupleInviteCard = { paint, html, days }
 */
 (function () {
@@ -53,10 +53,6 @@
         var total = d + (carry > 0 ? carry : 0);
         return total > 0 ? total : 0;
     }
-    function sinceLabel() {
-        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(store().since || ''));
-        return m ? (m[1] + '.' + m[2] + '.' + m[3]) : '';
-    }
     function timeLabel(ts) {
         var d = new Date(Number(ts) || Date.now());
         var p = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -69,16 +65,29 @@
     function faces(c) {
         return '<div class="civ-faces">' + faceHtml(myFace(c), myName()) + faceHtml(c && c.avatar, nameOf(c)) + '</div>';
     }
-    function meta(left, right) {
+    function meta(left, right, withSt) {
         var mid = right ? '<i>·</i>' : '';
-        return '<div class="civ-meta"><span>' + esc(left) + '</span>' + mid + (right ? '<span>' + esc(right) + '</span>' : '') + '</div>';
+        return '<div class="civ-meta"><span>' + esc(left) + '</span>' + mid +
+            (right ? '<span' + (withSt ? ' class="st"' : '') + '>' + esc(right) + '</span>' : '') + '</div>';
+    }
+    function top() {
+        return '<div class="civ-top"><span class="civ-eyebrow">Couple Space</span><span class="civ-kao">&gt;ㅅ&lt;</span></div>' +
+            '<div class="civ-rule"><span>✧</span></div>';
     }
 
     function stateOf(msg, c) {
         var cs = store();
+        if (msg && msg.coupleStatus === 'unbound') return 'unbound';
+        if (cs.charId && c && cs.charId === c.id) return 'accepted';
+        if (msg && msg.coupleStatus === 'declined') return 'declined';
+        if (msg && msg.coupleStatus === 'accepted') return 'accepted';
+        if (msg && msg.coupleStatus === 'pending') return 'pending';
         var inv = cs.invite || {};
-        if (inv.status === 'declined') return 'declined';
-        if (inv.status === 'accepted' || (cs.charId && cs.charId === (c && c.id))) return 'accepted';
+        if (msg && inv.msgId && inv.msgId === msg.id) {
+            if (inv.status === 'declined') return 'declined';
+            if (inv.status === 'accepted') return 'accepted';
+            return 'pending';
+        }
         return 'pending';
     }
 
@@ -88,25 +97,36 @@
 
         if (st === 'accepted') {
             return '<div class="civ-card" data-state="accepted" data-civ-open="1">' +
-                '<div class="civ-eyebrow">情侣空间 · 已绑定</div>' +
+                top() +
                 faces(c) +
-                '<div class="civ-title">你们已绑定情侣空间</div>' +
+                '<div class="civ-title">已开通情侣空间</div>' +
+                meta(when, '已绑定', true) +
+                '<span class="civ-go">进入空间</span>' +
+                '</div>';
+        }
+        if (st === 'unbound') {
+            return '<div class="civ-card" data-state="unbound">' +
+                top() +
+                faces(c) +
+                '<div class="civ-title">已解除绑定</div>' +
+                meta(when, '已解绑', true) +
+                '<button class="civ-btn ghost" data-civ-retry="1">重新邀请</button>' +
                 '</div>';
         }
         if (st === 'declined') {
             return '<div class="civ-card" data-state="declined">' +
-                '<div class="civ-eyebrow">情侣空间 · 未绑定</div>' +
+                top() +
                 faces(c) +
-                '<div class="civ-title">这次没有答应</div>' +
-                meta(when, '已结束') +
+                '<div class="civ-title">对方已拒绝</div>' +
+                meta(when, '已回应', true) +
                 '<button class="civ-btn ghost" data-civ-retry="1">再问一次</button>' +
                 '</div>';
         }
-        return '<div class="civ-card" data-state="pending" data-civ-open="1">' +
-            '<div class="civ-eyebrow">情侣空间 · 邀请</div>' +
+        return '<div class="civ-card" data-state="pending">' +
+            top() +
             faces(c) +
-            '<div class="civ-title">邀请' + esc(nameOf(c)) + '开通情侣空间</div>' +
-            meta(when, '') +
+            '<div class="civ-title">邀请你开通情侣空间</div>' +
+            meta(when, '待回应', true) +
             '</div>';
     }
 
@@ -125,6 +145,10 @@
     function paint() {
         var area = document.getElementById('message-area');
         if (!area) return;
+        if (!area.__civObserved) {
+            area.__civObserved = true;
+            try { new MutationObserver(function () { paint(); }).observe(area, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
+        }
         var c = chatOf();
         if (!c || !Array.isArray(c.history)) return;
         var map = {}, has = false;
@@ -136,14 +160,7 @@
             var m = map[w.getAttribute('data-id')];
             if (!m) continue;
             var st = stateOf(m, c);
-            if (w.dataset.civState === st) continue;
-            /* 绑定成功：整条邀请（卡片 + 头像）都撤掉，只留一句居中的系统提示 */
-            if (st === 'accepted') {
-                w.dataset.civState = st;
-                w.classList.add('civ-bound-wrap');
-                w.innerHTML = '<div class="civ-bound-line"><span class="dot"></span>你们已绑定情侣空间</div>';
-                continue;
-            }
+            if (w.dataset.civState === st && w.querySelector('.civ-card')) continue;
             var b = w.querySelector('.message-bubble');
             if (!b) continue;
             w.dataset.civState = st;
@@ -155,11 +172,6 @@
     }
 
     function start() {
-        var area = document.getElementById('message-area');
-        if (area && !area.__civObserved) {
-            area.__civObserved = true;
-            new MutationObserver(function () { paint(); }).observe(area, { childList: true, subtree: true });
-        }
         paint();
     }
 

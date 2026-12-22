@@ -589,7 +589,11 @@ function igStoryLoad(userIndex, storyIndex) {
     if (replyBar) replyBar.style.display = isMe ? 'none' : '';
     ov.querySelector('#ig-story-time').textContent = igStoryAgo(s.timestamp);
     ov.querySelector('#ig-story-media').src = igStoryMedia(s);
-    ov.querySelector('#ig-story-caption').textContent = s.caption || '';
+    const capEl = ov.querySelector('#ig-story-caption');
+    if (capEl) {
+        capEl.textContent = s.caption || '';
+        capEl.style.display = '';
+    }
     ov.querySelector('#ig-story-progress').innerHTML = st.stories.map((_, i) =>
         `<div class="ig-story-seg" data-idx="${i}"><i style="width:${i < st.index ? 100 : 0}%"></i></div>`
     ).join('');
@@ -607,7 +611,7 @@ function igStoryMedia(s) {
     const posts = (db.igCharPosts && db.igCharPosts[s.charId]) || [];
     const post = posts.find(p => p && p.id === s.imgRef);
     if (post && post.img) return post.img;
-    return igMakeTextImage(s.caption || 'NO PHOTO');
+    return igMakeTextImage(s.caption || 'NO PHOTO', 1080, 1920);
 }
 
 function igStoryAgo(ts) {
@@ -917,7 +921,9 @@ function igOpenPostDetail(postId) {
                 <div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;margin-top:1px;">${igFormatTime(post.timestamp || Date.now())}</div>
             </div>
         </div>
-        <img src="${post.img}" style="width:100%;display:block;background:#000;" alt="帖子图片">
+        <div class="ig-post-media">
+            <img src="${post.img}" style="width:100%;display:block;background:#000;" alt="帖子图片">
+        </div>
         <div style="padding:12px 14px 4px;font-size:calc(13.5px * var(--app-font-scale, 1));color:#1a1a1a;line-height:1.5;">${post.desc ? `<span style="font-weight:600;margin-right:6px;">${igEscapeHtml(info.handle)}</span>${igEscapeHtml(post.desc)}` : '<span style="color:#999;">（无文案）</span>'}</div>
         <div style="padding:12px 14px;border-bottom:1px solid #f0f0f0;margin-top:6px;font-size:calc(12.5px * var(--app-font-scale, 1));color:#666;">评论 ${total}</div>
         <div>${cmtsHtml || '<div style="text-align:center;color:#999;font-size:calc(13px * var(--app-font-scale, 1));padding:30px 20px;">还没有评论</div>'}</div>`;
@@ -1059,7 +1065,6 @@ function igOpenCommentSettings() {
     document.getElementById('ig-cs-stranger-enabled').checked = s.strangerEnabled;
     document.getElementById('ig-cs-stranger-min').value = s.strangerMin;
     document.getElementById('ig-cs-stranger-max').value = s.strangerMax;
-    document.getElementById('ig-cs-stranger-prompt').value = s.strangerPrompt;
     igRenderAutoPostList();
     igRenderAutoStoryList();
     igRenderAutoReplyList();
@@ -1088,7 +1093,6 @@ function igBindCommentSettings() {
         s.strangerEnabled = document.getElementById('ig-cs-stranger-enabled').checked;
         s.strangerMin = Math.max(0, parseInt(document.getElementById('ig-cs-stranger-min').value, 10) || 0);
         s.strangerMax = Math.max(s.strangerMin, parseInt(document.getElementById('ig-cs-stranger-max').value, 10) || 0);
-        s.strangerPrompt = document.getElementById('ig-cs-stranger-prompt').value.trim();
         saveData().then(() => {
             // 从关到开：回填所有还没生成过角色评论的旧帖
             if (!charEnabledBefore && s.charEnabled) igBackfillCharComments();
@@ -1134,6 +1138,8 @@ function igRenderAutoPostList() {
             const cid = t.dataset.apToggle;
             if (!s[cid]) s[cid] = {};
             s[cid].enabled = t.checked;
+            // 开关切换后重新按现实时间起算，避免关掉再开时把关闭期间的旧计划一口气补出来
+            if (typeof igGetAutoPostPlan === 'function') delete igGetAutoPostPlan()[cid];
             if (typeof saveData === 'function') saveData();
             if (t.checked && typeof igScheduleCharTimers === 'function') igScheduleCharTimers(cid);
             igRenderAutoPostList();
@@ -1368,12 +1374,13 @@ let igApDetailCharId = null;
 // 每角色设置默认值（首次打开时初始化）
 function igGetCharPostSetting(charId) {
     const all = igGetPostSettings();
-    if (!all[charId]) all[charId] = { enabled: false, startHour: 9, endHour: 23, minPerDay: 1, maxPerDay: 3, useGallery: true };
+    if (!all[charId]) all[charId] = { enabled: false, startHour: 9, endHour: 23, minPerDay: 1, maxPerDay: 3, postCycleDays: 1, useGallery: true };
     const s = all[charId];
     if (s.startHour === undefined) s.startHour = 9;
     if (s.endHour === undefined) s.endHour = 23;
     if (s.minPerDay === undefined) s.minPerDay = 1;
     if (s.maxPerDay === undefined) s.maxPerDay = 3;
+    if (s.postCycleDays === undefined) s.postCycleDays = 1;
     if (s.useGallery === undefined) s.useGallery = true;
     if (s.fanPrompt === undefined) s.fanPrompt = '';
     if (s.imgGen === undefined) s.imgGen = false;
@@ -1395,11 +1402,11 @@ function igOpenAutoPostDetail(charId) {
     const s = igGetCharPostSetting(charId);
     document.getElementById('ig-apd-start').value = s.startHour;
     document.getElementById('ig-apd-end').value = s.endHour;
+    document.getElementById('ig-apd-cycle-days').value = s.postCycleDays;
     document.getElementById('ig-apd-min').value = s.minPerDay;
     document.getElementById('ig-apd-max').value = s.maxPerDay;
     document.getElementById('ig-apd-use-gallery').checked = s.useGallery;
     document.getElementById('ig-apd-gallery-count').textContent = `共 ${(db.igCharGalleries?.[charId] || []).length} 张图片`;
-    document.getElementById('ig-apd-fan-prompt').value = s.fanPrompt || '';
     switchScreen('ig-ap-detail-screen');
 }
 
@@ -1421,17 +1428,22 @@ function igBindAutoPostDetail() {
         if (!igApDetailCharId) return;
         const startHour = parseInt(document.getElementById('ig-apd-start').value, 10);
         const endHour = parseInt(document.getElementById('ig-apd-end').value, 10);
+        const postCycleDays = parseInt(document.getElementById('ig-apd-cycle-days').value, 10);
         const minPerDay = parseInt(document.getElementById('ig-apd-min').value, 10);
         const maxPerDay = parseInt(document.getElementById('ig-apd-max').value, 10);
         const useGallery = document.getElementById('ig-apd-use-gallery').checked;
         if (isNaN(startHour) || isNaN(endHour) || startHour < 0 || endHour < 0 || startHour > 23 || endHour > 23) { showToast('时间段需在 0~23 点之间'); return; }
         if (startHour > endHour) { showToast('开始时间需早于结束时间'); return; }
-        if (isNaN(minPerDay) || isNaN(maxPerDay) || minPerDay < 0 || maxPerDay < 0 || minPerDay > maxPerDay) { showToast('每日条数需满足 最少 ≤ 最多'); return; }
+        if (isNaN(postCycleDays) || postCycleDays < 1 || postCycleDays > 365) { showToast('周期天数需在 1~365 之间'); return; }
+        if (isNaN(minPerDay) || isNaN(maxPerDay) || minPerDay < 0 || maxPerDay < 0 || minPerDay > maxPerDay) { showToast('每周期条数需满足 最少 ≤ 最多'); return; }
         const s = igGetCharPostSetting(igApDetailCharId);
         s.startHour = startHour; s.endHour = endHour;
+        s.postCycleDays = postCycleDays;
         s.minPerDay = minPerDay; s.maxPerDay = maxPerDay;
         s.useGallery = useGallery;
-        s.fanPrompt = document.getElementById('ig-apd-fan-prompt').value.trim();
+        // 改了周期或条数就重新按现实时间排一次计划
+        delete igGetAutoPostPlan()[igApDetailCharId];
+        if (s.enabled && typeof igScheduleCharTimers === 'function') igScheduleCharTimers(igApDetailCharId);
         saveData().then(() => {
             showToast('发帖设置已保存');
             igRenderAutoPostList();
@@ -1443,8 +1455,9 @@ function igBindAutoPostDetail() {
 }
 
 // ===== 任务4：角色主动发帖引擎 =====
-// 每天按北京时间（UTC+8）为每个开启的角色规划 minPerDay~maxPerDay 个发帖时刻（在设定时间段内随机）
-// 计划持久化 db.igAutoPostPlan[charId] = { date:'Y-M-D', items:[{at,done}] }，刷新后补发到期时点、重挂未来定时器
+// 每个开启的角色按现实时间循环：每 postCycleDays 天为一轮，在设定时间段内随机排 minPerDay~maxPerDay 个发帖时刻。
+// 计划持久化 db.igAutoPostPlan[charId] = { cycleStart, items:[{at,done}] }；
+// App 被划掉没运行时也在按真实时间走，下次打开会把错过的最近一轮按原计划时刻补出来（最多 maxPerDay 条），不会靠后台计时。
 
 function igBeijingNow() {
     return new Date(Date.now() + 8 * 3600000 + new Date().getTimezoneOffset() * 60000);
@@ -1455,69 +1468,152 @@ function igGetAutoPostPlan() {
     return db.igAutoPostPlan;
 }
 
-const igScheduledKeys = new Set(); // 内存防重复挂定时器：`${charId}|${at}`
+const igScheduledKeys = new Set(); // 内存防重复挂定时器：`post|${charId}|${at}`
 
+function igPostCycleMs(s) {
+    const days = Math.max(1, Math.min(365, parseInt(s.postCycleDays, 10) || 1));
+    return days * 86400000;
+}
+
+// 把北京时间某天某小时转成真实时间戳
+function igBeijingEpoch(y, m, d, h, min, sec) {
+    return Date.UTC(y, m, d, h, min, sec || 0) - 8 * 3600000;
+}
+
+function igNextBeijingWindowStart(now, startHour) {
+    const b = new Date(now + 8 * 3600000);
+    return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate() + 1, startHour, 0, 0) - 8 * 3600000;
+}
+
+// 为一轮（cycleStart ~ cycleStart+cycleMs）生成随机发帖时刻：只落在每天 startHour~endHour 内
+// 返回 null 表示这一轮已经没有可用的时间段（比如只设 1 天且今天的时间段已经过了）
+function igPostSlots(cycleStart, cycleMs, s, minAt) {
+    const days = Math.max(1, Math.round(cycleMs / 86400000));
+    const minN = Math.max(0, parseInt(s.minPerDay, 10) || 0);
+    const maxN = Math.max(minN, parseInt(s.maxPerDay, 10) || minN);
+    const n = minN + Math.floor(Math.random() * (maxN - minN + 1));
+    if (n <= 0) return [];
+    const startHour = Math.min(23, Math.max(0, parseInt(s.startHour, 10) || 0));
+    const endHour = Math.min(23, Math.max(startHour, parseInt(s.endHour, 10) || startHour));
+    const b = new Date(cycleStart + 8 * 3600000);
+    const y0 = b.getUTCFullYear(), m0 = b.getUTCMonth(), d0 = b.getUTCDate();
+    const floor = Math.max(cycleStart + 60000, Number(minAt) || 0);
+    const ranges = [];
+    for (let i = 0; i < days; i++) {
+        const ref = new Date(Date.UTC(y0, m0, d0 + i));
+        const ws = igBeijingEpoch(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), startHour, 0, 0);
+        const we = igBeijingEpoch(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), endHour, 59, 59);
+        const a = Math.max(ws, floor);
+        const z = Math.min(we, cycleStart + cycleMs - 1000);
+        if (z > a) ranges.push([a, z]);
+    }
+    if (!ranges.length) return null;
+    const total = ranges.reduce((sum, r) => sum + (r[1] - r[0]), 0);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+        let pick = Math.random() * total;
+        let at = ranges[0][0];
+        for (const r of ranges) {
+            const len = r[1] - r[0];
+            if (pick < len) { at = r[0] + Math.floor(pick); break; }
+            pick -= len;
+            at = r[0];
+        }
+        out.push(at);
+    }
+    out.sort((x, y) => x - y);
+    return out;
+}
+
+// 确保当前角色有一份符合现实时间的发帖计划；返回 { plan, missed }，missed 是 App 没开期间错过、需要补发的计划时刻
 function igEnsurePlan(charId) {
     const s = igGetCharPostSetting(charId);
+    const cycleMs = igPostCycleMs(s);
+    const maxN = Math.max(0, parseInt(s.maxPerDay, 10) || 0);
     const plans = igGetAutoPostPlan();
-    const bj = igBeijingNow();
-    const today = `${bj.getFullYear()}-${bj.getMonth() + 1}-${bj.getDate()}`;
+    const now = Date.now();
     let plan = plans[charId];
-    if (!plan || plan.date !== today) {
-        // 北京时间当日 0 点对应的真实时间戳
-        const midnightEpoch = Date.now() - (bj.getHours() * 3600000 + bj.getMinutes() * 60000 + bj.getSeconds() * 1000 + bj.getMilliseconds());
-        const n = s.minPerDay + Math.floor(Math.random() * (s.maxPerDay - s.minPerDay + 1));
-        const times = [];
-        for (let i = 0; i < n; i++) {
-            const h = s.startHour + Math.floor(Math.random() * (s.endHour - s.startHour + 1));
-            times.push(midnightEpoch + h * 3600000 + igRandInt(0, 3599) * 1000);
+    if (!plan || !plan.cycleStart) {
+        // 旧版按天计划或首次启用：按当前现实时间重新起一轮
+        let cycleStart = now;
+        let slots = igPostSlots(cycleStart, cycleMs, s, now + 60000);
+        if (slots === null) {
+            // 今天的时间段已经过去，顺延到明天的时间段开始第一轮
+            cycleStart = igNextBeijingWindowStart(now, s.startHour);
+            slots = igPostSlots(cycleStart, cycleMs, s, 0) || [];
         }
-        times.sort((a, b) => a - b);
-        plan = plans[charId] = { date: today, items: times.map(at => ({ at, done: false })) };
+        plan = plans[charId] = { cycleStart, items: slots.map(at => ({ at, done: false })) };
+        saveData();
+        return { plan, missed: [] };
+    }
+    const missed = [];
+    let advanced = 0;
+    while (now >= plan.cycleStart + cycleMs && advanced < 400) {
+        (plan.items || []).forEach(it => { if (!it.done && it.at <= now) missed.push(it.at); });
+        plan.cycleStart += cycleMs;
+        const currentCycle = plan.cycleStart + cycleMs > now;
+        const slots = igPostSlots(plan.cycleStart, cycleMs, s, currentCycle ? now + 60000 : 0) || [];
+        plan.items = slots.map(at => ({ at, done: false }));
+        advanced++;
+    }
+    if (advanced > 0) {
+        // 跨了很多轮时只补最近一轮里错过的，最多 maxN 条，避免一下子刷屏
+        if (missed.length > maxN) missed.splice(0, missed.length - maxN);
         saveData();
     }
-    return plan;
+    return { plan, missed };
 }
 
 function igScheduleCharTimers(charId) {
-    const plan = igEnsurePlan(charId);
+    const s = igGetCharPostSetting(charId);
+    if (!s.enabled) return;
+    const res = igEnsurePlan(charId);
+    const plan = res.plan;
+    const now = Date.now();
+    if (res.missed.length) {
+        // 现实时间里已经错过的时刻：下次打开时尽快补发，保留原计划时刻
+        plan.items.forEach(it => { if (it.at <= now) it.done = true; });
+        res.missed.forEach((at, i) => {
+            const delay = igRandInt(0, 5000) + i * 1200;
+            setTimeout(() => {
+                if (!igGetCharPostSetting(charId).enabled) return;
+                igCharAutoPost(charId, { scheduledAt: at });
+            }, delay);
+        });
+        saveData();
+        return;
+    }
     plan.items.forEach(it => {
         if (it.done) return;
-        const key = `${charId}|${it.at}`;
+        if (it.at <= now) { it.done = true; setTimeout(() => { if (igGetCharPostSetting(charId).enabled) igCharAutoPost(charId, { scheduledAt: it.at }); }, igRandInt(0, 5000)); return; }
+        const key = `post|${charId}|${it.at}`;
         if (igScheduledKeys.has(key)) return;
         igScheduledKeys.add(key);
-        const delay = it.at - Date.now();
-        if (delay <= 0) {
-            // 错过的时点（刷新补偿）：立即补发
-            it.done = true;
-            setTimeout(() => igCharAutoPost(charId), igRandInt(0, 5000));
-        } else {
-            setTimeout(() => {
-                // 到点时校验计划未被重排（跨天会重新规划）
-                const cur = igGetAutoPostPlan()[charId];
-                const item = cur && cur.items.find(x => x.at === it.at && !x.done);
-                if (!item) return;
-                item.done = true;
-                saveData();
-                igCharAutoPost(charId);
-            }, delay);
-        }
+        setTimeout(() => {
+            if (!igGetCharPostSetting(charId).enabled) return;
+            const cur = igGetAutoPostPlan()[charId];
+            const item = cur && (cur.items || []).find(x => x.at === it.at && !x.done);
+            if (!item) return;
+            item.done = true;
+            saveData();
+            igCharAutoPost(charId, { scheduledAt: it.at });
+        }, Math.max(0, it.at - Date.now()));
     });
     saveData();
 }
 
-// 引擎启动：为所有开启的角色挂定时器；每5分钟巡检跨天重排与漏网补发
+// 引擎启动：为所有开启的角色挂定时器；每分钟巡检一次，并在页面回到前台时立刻按现实时间校准/补发
 function igInitAutoPostEngine() {
-    const settings = igGetPostSettings();
-    Object.keys(settings).forEach(cid => {
-        if (settings[cid].enabled) igScheduleCharTimers(cid);
-    });
-    setInterval(() => {
-        const st = igGetPostSettings();
-        Object.keys(st).forEach(cid => {
-            if (st[cid].enabled) igScheduleCharTimers(cid);
+    const run = () => {
+        const settings = igGetPostSettings();
+        Object.keys(settings).forEach(cid => {
+            if (settings[cid].enabled) igScheduleCharTimers(cid);
         });
-    }, 5 * 60000);
+    };
+    run();
+    setInterval(run, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+    window.addEventListener('focus', run);
 }
 
 // ===== 主动快拍引擎：每 N 天随机 M 条；按真实时间推进，App 没开期间的周期下次打开补发 =====
@@ -1591,21 +1687,24 @@ function igScheduleCharStoryTimers(charId) {
 }
 
 function igInitAutoStoryEngine() {
-    const st = igGetPostSettings();
-    Object.keys(st).forEach(cid => { if (st[cid].storyEnabled) igScheduleCharStoryTimers(cid); });
-    setInterval(() => {
+    const run = () => {
         const cur = igGetPostSettings();
         Object.keys(cur).forEach(cid => { if (cur[cid].storyEnabled) igScheduleCharStoryTimers(cid); });
-    }, 5 * 60000);
+    };
+    run();
+    setInterval(run, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+    window.addEventListener('focus', run);
 }
 
 // 一次 LLM 调用生成一批快拍文案；timestamp 用计划时刻（补发时落在过去），有效期从生成时刻起算
-async function igGenAutoStories(charId, timestamps) {
+async function igGenAutoStories(charId, timestamps, opts) {
+    opts = opts || {};
     const c = (db.characters || []).find(x => x.id === charId);
-    if (!c || !timestamps.length) return;
+    if (!c || !timestamps.length) return false;
     const apiConfig = resolveAuxiliaryApiConfig('instagram');
     const { url, key, model, provider } = apiConfig || {};
-    if (!url || !model) return;
+    if (!url || !model) return false;
 
     let activePersona = null;
     if (db.activePersonaId) activePersona = (db.myPersonaPresets || []).find(p => p.id === db.activePersonaId);
@@ -1626,10 +1725,11 @@ ${wbs ? `相关设定：${wbs.slice(0, 300)}` : ''}
 ${history ? `你最近的生活/聊天记录：\n${history}` : ''}
 ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
 【你的热度】${heatDesc}
+${opts.chatHint ? `【本次补充情境】${String(opts.chatHint).slice(0, 300)}` : ''}
 
 【要求】
 1. 生成 ${timestamps.length} 条快拍，每条像真实生活随手拍，面向平台大众
-2. 每条含 caption（20字以内）和 imageDesc（15字以内）
+2. 每条含 caption（20字以内，快拍上的文字）和 imageDesc（配图画面描述：要具体描写一张图长什么样，包括主体/场景/动作、环境细节、光线、色调、构图和画风，40~90字；只写画面本身，不要出现文字、字幕、水印、拼图）
 3. 只输出 JSON：{"stories":[{"caption":"...","imageDesc":"..."}]}，不要任何解释`;
 
     let requestBody, endpoint, headers;
@@ -1663,7 +1763,7 @@ ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
         for (let i = 0; i < timestamps.length; i++) {
             const it = items[i] || items[items.length - 1] || {};
             const caption = String(it.caption || '').slice(0, 100);
-            const imageDesc = String(it.imageDesc || '').slice(0, 60);
+            let imageDesc = String(it.imageDesc || '').slice(0, 240);
             let img = null;
             if (s.storyImgGen && typeof generateImageFromTags === 'function') {
                 try {
@@ -1674,14 +1774,14 @@ ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
                 }
             }
             if (!img && s.useGallery) {
-                const gallery = (db.igCharGalleries && db.igCharGalleries[charId] || []).filter(g => !g.used);
+                // 没开生图（或生图失败）时，从角色图库里随机选一张当背景图，把快拍文字直接写在背景图上；可重复使用
+                const gallery = (db.igCharGalleries && db.igCharGalleries[charId]) || [];
                 if (gallery.length) {
                     const pick = gallery[igRandInt(0, gallery.length - 1)];
-                    pick.used = true;
-                    img = pick.img;
+                    img = await igMakeBgTextImage(pick.img, caption || imageDesc || '日常随手分享', 1080, 1920);
                 }
             }
-            if (!img) img = igMakeTextImage(imageDesc || caption || 'NO PHOTO');
+            if (!img) img = igMakeTextImage(caption || imageDesc || 'NO PHOTO', 1080, 1920);
             list[charId].unshift({
                 id: 'cs_' + timestamps[i] + '_' + i,
                 charId,
@@ -1696,11 +1796,132 @@ ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
         }
         saveData();
         if (typeof renderInstagramStories === 'function') renderInstagramStories();
+        return true;
     } catch (err) {
         console.warn('[ig] 主动快拍生成失败', err);
         showToast('快拍生成失败');
+        return false;
     }
 }
+
+// ===== 微信聊天联动：角色回复后，小概率会顺手发一条 Ins；对方在聊天里明确叫它去发 Ins 时也会发 =====
+const IG_CHAT_POST_CHANCE = 0.035;
+const IG_CHAT_STORY_CHANCE = 0.03;
+const IG_CHAT_RANDOM_COOLDOWN_MS = 30 * 60 * 1000;
+
+function igChatPlainText(content) {
+    return String(content || '')
+        .replace(/<think(?:ing)?[\s\S]*?<\/think(?:ing)?>/gi, '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/^\[[^\]\n]{1,30}?的消息[:：]\s*([\s\S]*)\]$/, '$1')
+        .trim();
+}
+
+function igGetChatShareState() {
+    if (!db.igChatShareState) db.igChatShareState = {};
+    return db.igChatShareState;
+}
+
+// 识别“叫角色去发 Ins / 快拍”的明确请求；同时排除“别发 / 不要发”这类否定句
+function igDetectInsRequest(text) {
+    let raw = String(text || '').replace(/<[^>]+>/g, '').replace(/\s+/g, '').toLowerCase();
+    if (!raw) return { requested: false, negated: false, kind: '' };
+    const negProbe = raw.replace(/要不要|能不能|可不可以|会不会|能不能够/g, '');
+    const negated = /(别|不要|不用|不许|不准|不想|先别|暂时别|别去|不要去)(?:去)?(?:发|更|更新|晒|po|post|上传|分享|快拍|帖子)/i.test(negProbe)
+        || /(发|更|更新|晒|po|post|快拍|帖子).{0,4}(算了|不用了|不要了)/i.test(negProbe);
+    if (negated) return { requested: false, negated: true, kind: '' };
+    const hasIns = /(instagram|insta|\bins\b|\big\b)/i.test(raw)
+        || /(?:发|更|更新|晒|拍|po|post|上传|分享|营业).{0,6}(?:ins|ig)/i.test(raw)
+        || /(?:ins|ig).{0,6}(?:发|更|更新|晒|拍|po|post|上传|分享|营业)/i.test(raw);
+    const hasVerb = /(发|更|更新|晒|po|post|上传|分享|营业|来一?[条个张]|整一?[条个张]|拍)/i.test(raw);
+    const explicitStory = /(快拍|story|stories)/i.test(raw) && hasVerb;
+    const explicitIns = hasIns && hasVerb;
+    if (!explicitIns && !explicitStory) return { requested: false, negated: false, kind: '' };
+    let kind = '';
+    if (/(快拍|story|stories)/i.test(raw)) kind = 'story';
+    else if (/(帖|帖子|post|动态|照片|图)/i.test(raw)) kind = 'post';
+    else kind = 'any';
+    return { requested: true, negated: false, kind };
+}
+
+async function igTriggerChatShare(charId, opts) {
+    opts = opts || {};
+    const s = igGetCharPostSetting(charId);
+    const c = (db.characters || []).find(x => x.id === charId);
+    if (!c) return false;
+    if (opts.kind === 'story') {
+        if (!s.storyEnabled) return false;
+        return await igGenAutoStories(charId, [Date.now()], { chatHint: opts.chatHint || '' });
+    }
+    if (!s.enabled) return false;
+    return await igCharAutoPost(charId, { chatHint: opts.chatHint || '', noAutoStory: true });
+}
+
+// 在微信私聊里，角色回复完后调用；返回 { kind, explicit } 或 null（测试也可直接调用）
+function igMaybeTriggerFromChat(chat) {
+    if (!chat || !chat.id) return null;
+    const hist = Array.isArray(chat.history) ? chat.history : [];
+    let lastUserIdx = -1;
+    for (let i = hist.length - 1; i >= 0; i--) {
+        if (hist[i] && hist[i].role === 'user' && !hist[i].isThinking) { lastUserIdx = i; break; }
+    }
+    if (lastUserIdx < 0) return null;
+    const userMsg = hist[lastUserIdx];
+    const replies = hist.slice(lastUserIdx + 1).filter(m => m && m.role === 'assistant' && !m.isThinking && !m.isStatusUpdate);
+    if (!replies.length) return null;
+    const userText = igChatPlainText(userMsg.content);
+    const replyText = replies.map(m => igChatPlainText(m.content)).filter(Boolean).join(' ');
+    if (!userText) return null;
+    // 同一轮用户消息只判断一次，避免“重新生成/重复保存”触发两次
+    const dedupeKey = String(userMsg.id || `${userMsg.timestamp || ''}|${userText.slice(0, 60)}`);
+    if (chat._igLastChatShareKey === dedupeKey) return null;
+    chat._igLastChatShareKey = dedupeKey;
+
+    const s = igGetCharPostSetting(chat.id);
+    if (!s.enabled && !s.storyEnabled) return null;
+
+    const req = igDetectInsRequest(userText);
+    if (req.negated) return null;
+    let kind = '';
+    let explicit = false;
+    let chatHint = '';
+    if (req.requested) {
+        explicit = true;
+        if (req.kind === 'story') {
+            if (s.storyEnabled) kind = 'story';
+        } else if (req.kind === 'post') {
+            if (s.enabled) kind = 'post';
+        } else if (s.enabled) {
+            kind = 'post';
+        } else if (s.storyEnabled) {
+            kind = 'story';
+        }
+        if (!kind) return null;
+        chatHint = `对方刚在微信聊天里明确让你去发 Instagram${kind === 'story' ? '快拍' : '帖子'}，原话是：“${userText.slice(0, 120)}”。请按要求发一条${kind === 'story' ? '快拍' : '帖子'}，结合角色人设、你们的关系和最近聊天内容自然发挥。`;
+    } else {
+        const state = igGetChatShareState();
+        const lastAt = Number(state[chat.id] && state[chat.id].lastRandomAt) || 0;
+        if (Date.now() - lastAt < IG_CHAT_RANDOM_COOLDOWN_MS) return null;
+        const roll = Math.random();
+        const postP = s.enabled ? IG_CHAT_POST_CHANCE : 0;
+        const storyP = s.storyEnabled ? IG_CHAT_STORY_CHANCE : 0;
+        if (roll < postP) kind = 'post';
+        else if (roll < postP + storyP) kind = 'story';
+        if (!kind) return null;
+        state[chat.id] = { lastRandomAt: Date.now() };
+        saveData();
+        chatHint = `你刚和对方在微信聊完天（对方说：“${userText.slice(0, 80)}”，你刚回复：“${replyText.slice(0, 80)}”），突然想把此刻的心情或生活分享到 Instagram。请让这条${kind === 'story' ? '快拍' : '帖子'}自然呼应刚才聊到的话题或情绪，结合你的性格、你们的关系和最近聊天内容来写，不要直接暴露私聊隐私。`;
+    }
+
+    const delay = explicit ? igRandInt(600, 2000) : igRandInt(1500, 4500);
+    setTimeout(() => {
+        igTriggerChatShare(chat.id, { kind, chatHint, explicit }).catch(e => console.warn('[ig] 聊天触发生成失败', e));
+    }, delay);
+    return { kind, explicit };
+}
+
+window.igMaybeTriggerFromChat = igMaybeTriggerFromChat;
+window.igTriggerChatShare = igTriggerChatShare;
 
 // 爱心催更：首页右上角爱心 → 选角色 → 立即生成发布一条帖子（不受时间段限制，同样遵守图库规则与热度等级）
 function igBindHeartBoost() {
@@ -1783,37 +2004,94 @@ function igGenerateCharCounts(charId) {
     return { likes, reposts, comments, recommends };
 }
 
-// 黑底白字文字图（1080x1080，自动换行居中）
-function igMakeTextImage(text) {
-    const size = 1080;
-    const canvas = document.createElement('canvas');
-    canvas.width = size; canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, size, size);
+// 在画布中央写白字（自动换行、带阴影），供文字图/背景图共用
+function igPaintCardText(ctx, w, h, text) {
+    const str = String(text || '').trim() || '分享日常';
+    ctx.save();
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fontSize = text.length > 40 ? 56 : text.length > 16 ? 72 : 96;
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 4;
+    const fontSize = str.length > 60 ? 46 : str.length > 36 ? 58 : str.length > 16 ? 74 : 92;
     ctx.font = `bold ${fontSize}px sans-serif`;
-    const maxW = size - 160;
+    const maxW = w - 150;
     const lines = [];
     let line = '';
-    for (const ch of text) {
-        if (ctx.measureText(line + ch).width > maxW) { lines.push(line); line = ch; }
+    for (const ch of str) {
+        if (ch === '\n') { lines.push(line); line = ''; continue; }
+        if (line && ctx.measureText(line + ch).width > maxW) { lines.push(line); line = ch; }
         else line += ch;
     }
     if (line) lines.push(line);
-    const lh = fontSize * 1.4;
-    const startY = size / 2 - (lines.length - 1) * lh / 2;
-    lines.forEach((l, i) => ctx.fillText(l, size / 2, startY + i * lh));
+    const lh = fontSize * 1.42;
+    const startY = h / 2 - (lines.length - 1) * lh / 2;
+    lines.forEach((l, i) => ctx.fillText(l, w / 2, startY + i * lh));
+    ctx.restore();
+}
+
+// 黑底白字文字图（默认 1080x1080；快拍可传竖版 1080x1920）
+function igMakeTextImage(text, w, h) {
+    w = w || 1080; h = h || 1080;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    igPaintCardText(ctx, w, h, text);
     return canvas.toDataURL('image/jpeg', 0.85);
 }
 
+// 图库背景图 + 文字：把帖子/快拍内容直接写在背景图上（背景铺满居中裁剪，加暗色蒙层保证白字清晰）
+function igMakeBgTextImage(bgSrc, text, w, h) {
+    w = w || 1080; h = h || 1080;
+    return new Promise(resolve => {
+        let done = false;
+        const finish = (canvas) => {
+            if (done) return;
+            done = true;
+            try { resolve(canvas.toDataURL('image/jpeg', 0.86)); }
+            catch (e) { resolve(igMakeTextImage(text, w, h)); }
+        };
+        const img = new Image();
+        img.onload = () => {
+            if (done) return;
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) { done = true; resolve(igMakeTextImage(text, w, h)); return; }
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, w, h);
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+                const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+                ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+                const grad = ctx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, 'rgba(0,0,0,0.18)');
+                grad.addColorStop(0.5, 'rgba(0,0,0,0.26)');
+                grad.addColorStop(1, 'rgba(0,0,0,0.52)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+            }
+            igPaintCardText(ctx, w, h, text);
+            finish(canvas);
+        };
+        img.onerror = () => {
+            if (done) return;
+            done = true;
+            resolve(igMakeTextImage(text, w, h));
+        };
+        img.src = bgSrc;
+    });
+}
+
 // 角色主动发一次帖：AI 生成面向大众的文案+配图描述 → 选图库图或黑底文字图 → 落库
-async function igCharAutoPost(charId) {
+// opts: { scheduledAt: 原计划时刻（补发时落在过去）, chatHint: 聊天触发时的补充情境, noAutoStory: 聊天触发时不额外随机发快拍 }
+async function igCharAutoPost(charId, opts) {
+    opts = opts || {};
     const c = (db.characters || []).find(x => x.id === charId);
-    if (!c) return;
+    if (!c) return false;
     const s = igGetCharPostSetting(charId);
     const apiConfig = resolveAuxiliaryApiConfig('instagram');
     const { url, key, model, provider } = apiConfig || {};
@@ -1839,11 +2117,12 @@ ${wbs ? `相关设定：${wbs.slice(0, 300)}` : ''}
 ${history ? `你最近的生活/聊天记录：\n${history}` : ''}
 ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
 【你的热度】${heatDesc}
+${opts.chatHint ? `【本次补充情境】${String(opts.chatHint).slice(0, 300)}` : ''}
 
 【要求】
 1. 发一条面向平台大众的帖子（不是对特定人说话），内容符合人设、像真实生活分享
 2. caption：帖子文案（可带 emoji 和 #标签，20字以内）
-3. imageDesc：配图画面描述（15字以内，如"夕阳下的海边咖啡店"）
+3. imageDesc：配图画面描述——要具体描写这张图的样子，像给画师或摄影师的画面说明：主体是谁或什么、在做什么、周围环境和细节、光线、色调、构图、画风，40~90字；只写画面本身，不要出现文字、字幕、水印，也不要用“一张……的图片”这种笼统说法
 4. 只输出 JSON：{"caption":"...","imageDesc":"..."}，不要任何解释`;
 
     let requestBody, endpoint, headers;
@@ -1870,10 +2149,10 @@ ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
         const m = content.match(/\{[\s\S]*\}/);
         const obj = JSON.parse(m ? m[0] : content);
         const caption = String(obj.caption || '').slice(0, 100);
-        const imageDesc = String(obj.imageDesc || '').slice(0, 60);
+        let imageDesc = String(obj.imageDesc || '').slice(0, 240);
 
         // 配图：开启发帖生图 → 调绘图工坊生图 API（角色提示词/参考图取自工坊配置）；
-        // 未开启、未配置或生成失败 → 回退图库图/黑底文字图
+        // 没开生图、未配置或生成失败 → 从 INS 图库随机选一张当背景图，把帖子内容直接写在背景图上（可重复使用）；图库为空再用黑底文字图
         let img = null;
         if (s.imgGen && typeof generateImageFromTags === 'function') {
             try {
@@ -1886,13 +2165,12 @@ ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
             }
         }
         if (!img) {
-            const gallery = (db.igCharGalleries && db.igCharGalleries[charId] || []).filter(g => !g.used);
-            if (s.useGallery && gallery.length && Math.random() >= 0.2) {
+            const gallery = (db.igCharGalleries && db.igCharGalleries[charId]) || [];
+            if (s.useGallery && gallery.length) {
                 const pick = gallery[igRandInt(0, gallery.length - 1)];
-                pick.used = true;
-                img = pick.img;
+                img = await igMakeBgTextImage(pick.img, caption || imageDesc || '分享日常');
             } else {
-                img = igMakeTextImage(imageDesc || caption || 'NO PHOTO');
+                img = igMakeTextImage(caption || imageDesc || 'NO PHOTO');
             }
         }
 
@@ -1903,15 +2181,15 @@ ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
             desc: caption,
             imageDesc,
             counts: igGenerateCharCounts(charId),
-            timestamp: Date.now(),
+            timestamp: Number(opts.scheduledAt) || Date.now(),
             comments: []
         };
         if (!db.igCharPosts) db.igCharPosts = {};
         if (!Array.isArray(db.igCharPosts[charId])) db.igCharPosts[charId] = [];
         db.igCharPosts[charId].unshift(post);
 
-        // 每次发帖有 50% 概率同步发一条快拍，24 小时后自动过期（主动快拍开启时让位，避免重复）
-        if (!s.storyEnabled && Math.random() < 0.5) {
+        // 每次发帖有 50% 概率同步发一条快拍，24 小时后自动过期（主动快拍开启或聊天指定发帖时让位，避免重复）
+        if (!opts.noAutoStory && !s.storyEnabled && Math.random() < 0.5) {
             const now = Date.now();
             const story = {
                 id: 'cs_' + now + '_' + Math.floor(Math.random() * 1000),
@@ -1938,6 +2216,7 @@ ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
 
         saveData();
         if (typeof renderInstagramStories === 'function') renderInstagramStories();
+        if (typeof renderInstagramPosts === 'function') { try { renderInstagramPosts(); } catch (e) { /* 不在 Ins 页时忽略 */ } }
         showToast(`${igCharDisplayName(c)} 发布了新帖子`);
         // 自动生成评论区（5~10条路人，异步）
         igGenerateCharPostComments(charId, post);
@@ -1949,7 +2228,7 @@ ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
 }
 
 // ===== 任务2：角色专属 INS 图库 =====
-// db.igCharGalleries[charId] = [{id, img(base64 480px方图), desc, used}]，随 globalSettingKeys 持久化
+// db.igCharGalleries[charId] = [{id, img(base64 480px方图)}]：角色发帖/快拍没开生图时，从图库随机选一张当背景图，把内容写在背景上（可重复用）
 let igGalCharId = null;   // 当前图库角色
 let igGalManage = false;  // 是否管理模式
 const igGalSelected = new Set();
@@ -1982,30 +2261,20 @@ function igRenderGalleryPage() {
 
     let html = '';
     if (!igGalManage) {
-        html += `<div class="ig-gal-upload" id="ig-gal-upload-tile"><span>上传图片</span><i>可多选</i></div>`;
+        html += `<div class="ig-gal-upload" id="ig-gal-upload-tile"></div>`;
     }
     html += items.map((it, i) => `
         <div class="ig-gal-cell ${igGalSelected.has(it.id) ? 'selected' : ''}" data-gidx="${i}">
             <div class="ig-gal-imgwrap">
                 <img src="${it.img}">
-                ${it.used ? '<div class="ig-gal-used">✓</div>' : ''}
                 ${igGalManage ? `<div class="ig-gal-check">${igGalSelected.has(it.id) ? '✓' : ''}</div>` : ''}
             </div>
-            ${igGalManage ? '' : `<textarea class="ig-gal-desc" rows="2" data-gdesc="${i}" placeholder="描述词（角色据此选图）">${igEscapeHtml(it.desc || '')}</textarea>`}
         </div>`).join('');
     grid.innerHTML = html;
 
     // 上传入口
     grid.querySelector('#ig-gal-upload-tile')?.addEventListener('click', () => {
         document.getElementById('ig-gal-input').click();
-    });
-    // 描述词编辑（change 时保存，避免每键都写库）
-    grid.querySelectorAll('[data-gdesc]').forEach(ta => {
-        ta.addEventListener('change', () => {
-            const items2 = igGetGallery(igGalCharId);
-            const idx = parseInt(ta.dataset.gdesc, 10);
-            if (items2[idx]) { items2[idx].desc = ta.value.trim(); saveData(); }
-        });
     });
     // 管理模式下点格子切换选中
     if (igGalManage) {
@@ -2067,7 +2336,7 @@ function igBindGalleryPage() {
                     const canvas = document.createElement('canvas');
                     canvas.width = out; canvas.height = out;
                     canvas.getContext('2d').drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, out, out);
-                    items.unshift({ id: 'g_' + Date.now() + '_' + Math.floor(Math.random() * 1000), img: canvas.toDataURL('image/jpeg', 0.8), desc: '', used: false });
+                    items.unshift({ id: 'g_' + Date.now() + '_' + Math.floor(Math.random() * 1000), img: canvas.toDataURL('image/jpeg', 0.8) });
                     if (++done === files.length) {
                         saveData();
                         ev.target.value = '';
@@ -2371,7 +2640,9 @@ function renderInstagramPosts() {
                 <span class="ig-post-name">${igEscapeHtml(post._author.name)}</span>
                 <button class="ig-post-dots" title="更多">•••</button>
             </div>
+            <div class="ig-post-media">
             <img src="${post.img}" class="ig-post-img" alt="帖子图片">
+        </div>
             <div class="ig-post-actions">
                 <div class="ig-post-actions-left">
                     <button class="ig-post-icon ig-post-like">${IG_ICONS.heart}</button>

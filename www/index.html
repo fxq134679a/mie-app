@@ -160,7 +160,7 @@
     </style>
     <!-- CSS Split: Base & Layout -->
     <link rel="stylesheet" href="css/base.css?v=20261215cat3">
-    <link rel="stylesheet" href="css/layout.css?v=20261219ms1">
+    <link rel="stylesheet" href="css/layout.css?v=20261221ig3">
 
     <!-- CSS Split: Core Features -->
     <link rel="stylesheet" href="css/chat.css?v=20261218cot33">
@@ -172,7 +172,7 @@
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
     <!-- CSS Split: Modules -->
-    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261211fs1"> <!-- 情侣空间 · 雾蓝奶白 -->
+    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261222bind1"> <!-- 情侣空间 · 仅保留邀请绑定 -->
     <link rel="stylesheet" href="css/modules/moments.css">
     <link rel="stylesheet" href="css/modules/search.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/worldbook.css?v=20261218wb4">
@@ -231,7 +231,7 @@
     <link rel="stylesheet" href="css/modules/pov_snap.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/maple-crab.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/a_maple.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/keepsake.css?v=20261221ks4">
+    <link rel="stylesheet" href="css/modules/keepsake.css?v=20261221ks6">
     <link rel="stylesheet" href="css/modules/lg_pop.css?v=20261211fs1">
 <link rel="stylesheet" href="css/modules/chat_quick_menu.css?v=20261212qm3">
 <link rel="stylesheet" href="css/modules/pet_stage.css?v=20261215phe">
@@ -2137,7 +2137,6 @@
                 <div class="ig-cs-row">
                     <div>
                         <div class="ig-cs-label">角色评论帖子</div>
-                        <div class="ig-cs-sub">好友角色会在帖子下评论</div>
                     </div>
                     <label class="ig-switch"><input type="checkbox" id="ig-cs-char-enabled"><span class="track"></span></label>
                 </div>
@@ -2162,7 +2161,6 @@
                 <div class="ig-cs-row">
                     <div>
                         <div class="ig-cs-label">路人评论</div>
-                        <div class="ig-cs-sub">陌生路人也会来评论</div>
                     </div>
                     <label class="ig-switch"><input type="checkbox" id="ig-cs-stranger-enabled"><span class="track"></span></label>
                 </div>
@@ -2174,11 +2172,6 @@
                         <input type="number" id="ig-cs-stranger-max" min="0" class="ig-cs-input">
                     </div>
                 </div>
-            </div>
-            <div class="ig-cs-group" style="padding:14px 16px;">
-                <div class="ig-cs-label">路人评论提示词</div>
-                <div class="ig-cs-sub">昵称类型、评论语气、用语等</div>
-                <textarea id="ig-cs-stranger-prompt" rows="5" class="ig-cs-textarea" placeholder="例：路人是普通的 Instagram 用户，昵称随机（英文或拼音），评论语气多为夸赞，偶尔刻薄，用简短口语……"></textarea>
             </div>
                 </div>
             </details>
@@ -2193,13 +2186,6 @@
             <details class="ig-cs-fold">
                 <summary>发帖生图</summary>
                 <div class="ig-cs-fold-body">
-            <div class="ig-cs-group">
-                <div class="ig-cs-row" style="border-bottom:none;">
-                    <div>
-                        <div class="ig-cs-sub">开启的角色发帖配图将调用绘图工坊生图 API 生成（提示词与参考图取自微信·绘图工坊中该角色的设置）</div>
-                    </div>
-                </div>
-            </div>
             <div class="ig-cs-group" style="padding:6px 16px;margin-bottom:0;">
                 <div id="ig-ig-char-list"></div>
             </div>
@@ -2235,8 +2221,8 @@
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
             <button id="ig-gal-back" class="ig-back-btn">‹</button>
             <div class="title-container"><h1 class="title" id="ig-gal-title" style="font-size:calc(17px * var(--app-font-scale, 1));">INS 图库</h1></div>
-            <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;">
-                <button id="ig-gal-manage" style="margin:0;padding:6px 14px;font-size:calc(13px * var(--app-font-scale, 1));border-radius:16px;border:1px solid rgba(225,48,108,0.25);background:rgba(225,48,108,0.08);backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);color:#e1306c;font-weight:600;cursor:pointer;">管理</button>
+            <div class="placeholder" style="display:flex;justify-content:flex-end;align-items:center;padding-right:14px;width:auto;min-width:80px;flex:none;">
+                <button id="ig-gal-manage" style="margin:0;padding:6px 14px;font-size:calc(13px * var(--app-font-scale, 1));border-radius:16px;border:1px solid #e5e5ea;background:#fff;color:#1a1a1a;font-weight:600;cursor:pointer;white-space:nowrap;flex:none;">管理</button>
             </div>
         </header>
         <main class="content" id="ig-gal-body" style="background:#fff;padding:14px 14px 90px;">
@@ -2246,22 +2232,17 @@
                 #ig-gallery-screen .ig-gal-imgwrap { position:relative; width:100%; padding-top:100%; border-radius:12px; overflow:hidden; background:#f2f3f5; }
                 #ig-gallery-screen .ig-gal-imgwrap img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
                 #ig-gallery-screen .ig-gal-used { position:absolute; right:6px; bottom:6px; width:20px; height:20px; border-radius:50%; background:rgba(225,48,108,0.92); color:#fff; font-size:calc(12px * var(--app-font-scale, 1)); display:flex; align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(0,0,0,0.25); }
-                #ig-gallery-screen .ig-gal-desc { width:100%; margin-top:5px; padding:6px 8px; border:none; background:#f2f3f5; border-radius:8px; font-size:calc(11px * var(--app-font-scale, 1)); box-sizing:border-box; outline:none; color:#1a1a1a; font-family:inherit; resize:none; }
-                #ig-gallery-screen .ig-gal-desc:focus { box-shadow:0 0 0 2px rgba(225,48,108,0.3); }
                 #ig-gallery-screen .ig-gal-check { position:absolute; left:6px; top:6px; width:20px; height:20px; border-radius:50%; border:2px solid #fff; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; font-size:calc(12px * var(--app-font-scale, 1)); color:#fff; }
                 #ig-gallery-screen .ig-gal-cell.selected .ig-gal-check { background:#e1306c; }
-                #ig-gallery-screen .ig-gal-upload { position:relative; width:100%; padding-top:100%; border:2px dashed #d8d8de; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:#a8a8b0; font-size:calc(12px * var(--app-font-scale, 1)); cursor:pointer; box-sizing:border-box; }
+                #ig-gallery-screen .ig-gal-upload { position:relative; width:100%; padding-top:100%; border:2px dashed #d8d8de; border-radius:12px; cursor:pointer; box-sizing:border-box; }
                 #ig-gallery-screen .ig-gal-upload:active { transform:scale(0.97); }
-                #ig-gallery-screen .ig-gal-upload span { position:absolute; top:50%; left:50%; transform:translate(-50%,-30%); }
-                #ig-gallery-screen .ig-gal-upload i { position:absolute; top:50%; left:50%; transform:translate(-50%, 40%); font-style:normal; }
-                #ig-gallery-screen .ig-gal-upload::before { content:'＋'; position:absolute; top:50%; left:50%; transform:translate(-50%,-90%); font-size:calc(26px * var(--app-font-scale, 1)); color:#c5c5cc; }
+                #ig-gallery-screen .ig-gal-upload::before { content:'＋'; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:calc(34px * var(--app-font-scale, 1)); color:#c5c5cc; line-height:1; }
                 #ig-gal-actionbar { position:absolute; left:0; right:0; bottom:0; display:none; align-items:center; gap:10px; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); background:rgba(255,255,255,0.92); backdrop-filter:blur(12px); border-top:1px solid rgba(142,142,142,0.12); }
                 #ig-gal-actionbar.visible { display:flex; }
                 #ig-gal-delete { flex:1; padding:11px 0; border:none; border-radius:14px; background:linear-gradient(135deg,#f5598a,#e1306c); color:#fff; font-size:calc(14px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; }
                 #ig-gal-cancel { padding:11px 18px; border:none; border-radius:14px; background:#f2f3f5; color:#1a1a1a; font-size:calc(14px * var(--app-font-scale, 1)); cursor:pointer; }
             </style>
             <div class="ig-gal-grid" id="ig-gal-grid"></div>
-            <div style="font-size:calc(11.5px * var(--app-font-scale, 1));color:#b8b8c0;margin:12px 4px 0;line-height:1.6;">给每张图片写上描述词，角色发帖时会根据描述词调用图片。带 ✓ 的图片已被发过，不会重复使用。</div>
             <div id="ig-gal-actionbar">
                 <button id="ig-gal-cancel">取消</button>
                 <button id="ig-gal-delete">删除所选 (0)</button>
@@ -2298,7 +2279,6 @@
                 <div class="ig-cs-row">
                     <div>
                         <div class="ig-cs-label">发帖时间段</div>
-                        <div class="ig-cs-sub">按北京时间（24小时制），每天只在此区间发帖</div>
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;">
                         <input type="number" id="ig-apd-start" min="0" max="23" class="ig-cs-input">
@@ -2309,8 +2289,16 @@
                 </div>
                 <div class="ig-cs-row">
                     <div>
-                        <div class="ig-cs-label">每日条数</div>
-                        <div class="ig-cs-sub">每天在最少~最多之间随机发帖</div>
+                        <div class="ig-cs-label">发帖周期</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <input type="number" id="ig-apd-cycle-days" min="1" max="365" class="ig-cs-input">
+                        <span style="color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));">天</span>
+                    </div>
+                </div>
+                <div class="ig-cs-row">
+                    <div>
+                        <div class="ig-cs-label">每周期条数</div>
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;">
                         <input type="number" id="ig-apd-min" min="0" max="20" class="ig-cs-input">
@@ -2337,15 +2325,7 @@
                     <span style="color:#c5c5cc;font-size:calc(20px * var(--app-font-scale, 1));">›</span>
                 </div>
             </div>
-            <div class="ig-cs-group" style="padding:14px 16px;">
-                <div style="margin-bottom:8px;">
-                    <div class="ig-cs-label">评论区路人提示词</div>
-                    <div class="ig-cs-sub">设定该角色帖子评论区里路人的身份、语气和互动方式，留空则使用默认设定</div>
-                </div>
-                <textarea id="ig-apd-fan-prompt" placeholder="例如：角色是公众人物，路人是狂热粉丝、黑粉和吃瓜群众，会互相争论、玩梗、刷话题标签…" style="width:100%;min-height:88px;border:none;background:#fff;border-radius:12px;padding:10px 12px;font-size:calc(13px * var(--app-font-scale, 1));color:#1a1a1a;outline:none;font-family:inherit;line-height:1.5;resize:vertical;"></textarea>
-            </div>
-            <div style="font-size:calc(11.5px * var(--app-font-scale, 1));color:#b8b8c0;margin:0 4px;line-height:1.6;">发帖内容面向 Ins 平台大众，结合角色人设、世界书与聊天记忆生成；互动数据按角色的热度等级生成。</div>
-        </main>
+            </main>
     </div>
     <div id="ig-as-detail-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
@@ -2361,11 +2341,14 @@
                 #ig-as-detail-screen .ig-cs-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:1px solid rgba(142,142,142,0.1); }
                 #ig-as-detail-screen .ig-cs-row:last-child { border-bottom:none; }
                 #ig-as-detail-screen .ig-cs-label { font-size:calc(14.5px * var(--app-font-scale, 1)); font-weight:500; color:#1a1a1a; }
+                #ig-as-detail-screen .ig-cs-sub { font-size:calc(11.5px * var(--app-font-scale, 1)); color:#b0b0b8; margin-top:2px; line-height:1.45; }
                 #ig-as-detail-screen .ig-cs-input { width:64px; padding:7px 4px; border:none; background:#fff; border-radius:10px; text-align:center; font-size:calc(13.5px * var(--app-font-scale, 1)); color:#1a1a1a; outline:none; font-family:inherit; }
             </style>
             <div class="ig-cs-group">
                 <div class="ig-cs-row">
-                    <div class="ig-cs-label">周期天数</div>
+                    <div>
+                        <div class="ig-cs-label">周期天数</div>
+                    </div>
                     <div style="display:flex;align-items:center;gap:6px;">
                         <input type="number" id="ig-asd-days" min="1" max="365" class="ig-cs-input">
                         <span style="color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));">天</span>
@@ -2847,7 +2830,7 @@
         </div>
     </div>
 
-    <!-- 收藏封面：给每个角色选一张收藏夹里露出来的方形图 -->
+    <!-- 收藏封面：给每个角色选一张收藏夹里显示的封面图 -->
     <div id="ks-cover-screen" class="screen">
         <header class="app-header">
             <button class="back-btn" data-target="chat-list-bg-screen">‹</button>
@@ -6132,10 +6115,10 @@
 <script src="js/lib/crumple_paper.js?v=20261211fs1"></script>
 <script src="js/lib/maple-crab/crab-art.js?v=20261211fs1"></script>
 <script src="js/lib/maple-crab/maple-crab.js?v=20261211fs1"></script>
-<script src="js/modules/have_you_eaten.js?v=20261220fs2"></script>
+<script src="js/modules/have_you_eaten.js?v=20261221food1"></script>
 <script src="js/modules/douyin_bridge.js?v=20261221tm58"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
-<script src="js/ui.js?v=20261220tm4"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
+<script src="js/ui.js?v=20261221ig5"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面禁右滑返回） -->
 <!-- Chat Modules -->
 <script src="js/modules/chat_list.js?v=20261218hb2"></script>
 <script src="js/modules/shuizhi_notes.js?v=20261218sz1"></script> <!-- 水枝主题增强：顶部四图点击上传 + 最近聊天角色头像 -->
@@ -6149,11 +6132,11 @@
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
 <script src="js/modules/chat_ai_prompt.js?v=20261220dy1"></script>
 <script src="js/modules/chat_ai_call.js?v=20261216ct1"></script>
-    <script src="js/modules/chat_ai.js?v=20261218hb2"></script>
+    <script src="js/modules/chat_ai.js?v=20261221ig1"></script>
 <script src="js/modules/chat_features.js?v=20261211fs1"></script>
 <script src="js/modules/chat_ops.js?v=20261218hb1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
-<script src="js/modules/keepsake.js?v=20261211ks1"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
+<script src="js/modules/keepsake.js?v=20261221ks6"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
 <script src="js/modules/group_voice_call.js?v=20261211fs1"></script> <!-- 群语音通话：骨架与生命周期 -->
 <script src="js/modules/group_voice_ai.js?v=20261211fs1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
 <script src="js/modules/hongbao.js?v=20261218hb7"></script>
@@ -6182,7 +6165,7 @@
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261211fs1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261218pp2"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261222fix1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261216fold1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -6700,8 +6683,8 @@ export default {
 <script src="js/modules/a_petx.js?v=20261211fs1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261214is1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
 <script src="js/modules/a_pages.js?v=20261211fs1"></script> <!-- A 模式：独立设置页 -->
-    <script src="js/modules/couple_space.js?v=20261211fs1"></script> <!-- 情侣空间：页面 + 11 个入口 -->
-    <script src="js/modules/couple_invite_card.js?v=20261211fs1"></script> <!-- 情侣空间：聊天邀请卡（三态） -->
+    <script src="js/modules/couple_space.js?v=20261222bind1"></script> <!-- 情侣空间：邀请绑定 -->
+    <script src="js/modules/couple_invite_card.js?v=20261222bind1"></script> <!-- 情侣空间：聊天邀请卡（待回应·已拒绝·已开通·已解绑） -->
 <script src="js/modules/app_store.js?v=20261221as9"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
 <script src="js/modules/lazy_apps.js?v=20261221wb1"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>

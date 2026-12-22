@@ -2485,6 +2485,11 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         await saveData();
         renderChatList();
 
+        // 微信聊天联动：角色回复完后，按聊天内容小概率/被明确要求去发一条 Instagram 帖子或快拍（异步，不阻塞聊天）
+        if (targetChatType === 'private' && !chat.blockedByMe && typeof window.igMaybeTriggerFromChat === 'function') {
+            try { window.igMaybeTriggerFromChat(chat); } catch (e) { console.warn('[ig] 聊天触发 Ins 失败', e); }
+        }
+
         // 后台/隐藏期间产生的 AI 消息 → 交给通知中心（免打扰/去重/三路投递在里面处理）
         // 拉黑期间 TA 的话是「被拒收」的，不该再推通知打扰用户
         if ((isBackground || document.hidden) && !chat.blockedByMe && window.MieNotify && typeof window.MieNotify.message === 'function') {

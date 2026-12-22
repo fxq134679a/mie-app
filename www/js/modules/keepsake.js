@@ -579,11 +579,13 @@
         (db.characters || []).forEach(c => list.push({
             id: c.id, kind: 'char', name: c.remarkName || c.realName || c.name || '未命名角色',
             n: K.items.filter(x => x.charId === c.id).length, cover: c.ksCover || c.avatar || '',
+            custom: !!c.ksCover,
             ts: lastChatTs(c)
         }));
         (db.groups || []).forEach(g => list.push({
             id: g.id, kind: 'group', name: g.name || '未命名群聊',
             n: K.items.filter(x => x.charId === g.id).length, cover: g.ksCover || '',
+            custom: !!g.ksCover,
             ts: lastChatTs(g)
         }));
         // 最近聊过的角色排前面；都没聊过就按收藏条数，再按名字
@@ -612,7 +614,7 @@
         const list = charEntries().filter(e => e.n > 0 || e.cover);
         box.innerHTML = list.map(e => `
             <div class="ks-cell" data-cid="${esc(e.id)}">
-                <div class="ks-cover">${coverOf(e)}${e.n ? `<i class="num ks-mono">${e.n}</i>` : ''}</div>
+                <div class="ks-cover${e.custom ? ' is-custom' : ''}">${coverOf(e)}${e.n ? `<i class="num ks-mono">${e.n}</i>` : ''}</div>
                 <div class="nm">${esc(e.name)}</div>
             </div>`).join('') || `<div class="ks-grid-empty">还没有收藏夹<small>在聊天里长按一条消息，选「存泡泡」，这里就会出现 ta 的收藏夹</small></div>`;
         box.onclick = ev => {
@@ -913,6 +915,9 @@
         c.width = Math.max(1, Math.round(img.width * s));
         c.height = Math.max(1, Math.round(img.height * s));
         const g = c.getContext('2d');
+        // 透明底 PNG 先铺白底，避免转 JPEG 后透明区域变黑框
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, c.width, c.height);
         g.drawImage(img, 0, 0, c.width, c.height);
         return c.toDataURL('image/jpeg', .84);
     }
@@ -923,44 +928,78 @@
 
         const applyCover = (id, file) => {
             coverMsg('正在处理这张图…', 'good');
-            const fr = new FileReader();
-            fr.onload = () => {
+            const finishWithFile = (sourceUrl, revoke) => {
                 const img = new Image();
                 img.onload = () => {
+                    if (revoke) { try { revoke(); } catch (e) {} }
                     const ch = (db.characters || []).find(x => x.id === id) || (db.groups || []).find(x => x.id === id);
                     if (!ch) { coverMsg('找不到这个角色，刷新一下再试', 'bad'); return; }
                     let url = '';
                     try { url = coverFromImage(img, 640); } catch (e) { url = ''; }
                     if (!url) { try { url = coverFromImage(img, 420); } catch (e) { url = ''; } }
-                    if (!url) { coverMsg('这张图太大，换一张小点的试试', 'bad'); return; }
+                    if (!url) { try { url = coverFromImage(img, 320); } catch (e) { url = ''; } }
+                    if (!url) { coverMsg('这张图处理失败，换一张 JPG / PNG 试试', 'bad'); return; }
                     ch.ksCover = url;
-                    const done = () => { refreshAfterCover(); notify('封面已换好'); };
-                    let r = null;
-                    try { if (typeof saveData === 'function') r = saveData(); } catch (e) { r = null; }
-                    if (r && typeof r.then === 'function') r.then(done, done); else done();
+                    // 先把页面刷新出来，再后台落盘：避免保存较慢时看起来“点了没变化”
+                    refreshAfterCover();
+                    notify('封面已换好');
+                    try {
+                        const r = typeof saveData === 'function' ? saveData() : null;
+                        if (r && typeof r.then === 'function') r.catch(() => {});
+                    } catch (e) { /* 页面已立即更新，落盘失败交给下次保存 */ }
                 };
-                img.onerror = () => coverMsg('这张图读不出来（HEIC 或文件损坏？），换一张 JPG / PNG 试试', 'bad');
-                img.src = fr.result;
+                img.onerror = () => {
+                    if (revoke) { try { revoke(); } catch (e) {} }
+                    coverMsg('这张图读不出来（HEIC 或文件损坏？），换一张 JPG / PNG 试试', 'bad');
+                };
+                img.src = sourceUrl;
             };
+            if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                let objectUrl = '';
+                try { objectUrl = URL.createObjectURL(file); } catch (e) { objectUrl = ''; }
+                if (objectUrl) {
+                    finishWithFile(objectUrl, () => URL.revokeObjectURL(objectUrl));
+                    return;
+                }
+            }
+            const fr = new FileReader();
+            fr.onload = () => finishWithFile(fr.result, null);
             fr.onerror = () => coverMsg('这张图读不出来，换一张试试', 'bad');
             fr.readAsDataURL(file);
         };
 
+        // 文件选择器挂到 body 上并复用同一个 input：iOS WebView 里临时脱离 DOM 的 input 有时不触发 change
+        let pickInput = document.getElementById('ks-cover-file-input');
+        if (pickInput) pickInput.remove();
+        pickInput = document.createElement('input');
+        pickInput.id = 'ks-cover-file-input';
+        pickInput.type = 'file';
+        pickInput.accept = 'image/*';
+        pickInput.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+        document.body.appendChild(pickInput);
+        pickInput.addEventListener('change', () => {
+            const f = pickInput.files && pickInput.files[0];
+            const id = pickInput.dataset.pickId || '';
+            try { pickInput.value = ''; } catch (e) {}
+            pickInput.dataset.pickId = '';
+            if (f && id) applyCover(id, f);
+        });
+        pickInput.addEventListener('cancel', () => {
+            try { pickInput.value = ''; } catch (e) {}
+            pickInput.dataset.pickId = '';
+        });
+
         const pick = id => {
-            const inp = document.createElement('input');
-            inp.type = 'file';
-            inp.accept = 'image/*';
-            inp.onchange = () => {
-                const f = inp.files && inp.files[0];
-                if (!f) return;
-                applyCover(id, f);
-            };
-            inp.click();
+            pickInput.dataset.pickId = id || '';
+            try { pickInput.value = ''; } catch (e) {}
+            pickInput.click();
         };
 
         const rows = charEntries().map(e => `
             <div class="kvc-row">
-                <div class="kvc-thumb">${coverOf(e)}</div>
+                <div class="kvc-thumb-slot">
+                    <div class="kvc-thumb${e.custom ? ' is-custom' : ''}">${coverOf(e)}</div>
+                </div>
                 <div class="kvc-main">
                     <div class="kvc-name">${esc(e.name)}</div>
                     <div class="kvc-sub ks-mono">${e.n} 颗收藏${e.kind === 'group' ? ' · 群聊' : ''}</div>
@@ -979,10 +1018,12 @@
                 const ch = (db.characters || []).find(x => x.id === c.dataset.clear) || (db.groups || []).find(x => x.id === c.dataset.clear);
                 if (ch) {
                     delete ch.ksCover;
-                    const done = () => { refreshAfterCover(); notify('已回到头像'); };
-                    let r = null;
-                    try { if (typeof saveData === 'function') r = saveData(); } catch (e) { r = null; }
-                    if (r && typeof r.then === 'function') r.then(done, done); else done();
+                    refreshAfterCover();
+                    notify('已回到头像');
+                    try {
+                        const r = typeof saveData === 'function' ? saveData() : null;
+                        if (r && typeof r.then === 'function') r.catch(() => {});
+                    } catch (e) { /* 页面已立即更新 */ }
                 }
             }
         };

@@ -1,16 +1,16 @@
 // 吃了么 · 宿主模块：角色选择 + iframe 装载 + 返回主屏
 // 每个创建的角色都有自己独立的美食账本（数据按角色隔离，见 local-book.js）
-// 角色需在「角色设置 → 吃了么记录」开启后才会出现在这里
+// 右上角角色切换列出全部角色
 (function () {
     'use strict';
     const LS_KEY = 'mie-food-char';
     const V = '20261220food2';
     let currentChar = null;
 
-    // 只列出开启了「吃了么记录」的角色
+    // 列出全部角色（不再按「吃了么记录」开关过滤；没开过的角色也有自己的空账本）
     function charList() {
         const all = (typeof db !== 'undefined' && db.characters) || [];
-        return all.filter((c) => c && c.foodRecordEnabled);
+        return all.filter((c) => c && c.id != null);
     }
     function charName(c) {
         return (c && (c.remarkName || c.realName)) || '角色';
@@ -134,7 +134,7 @@
 <button type="button" id="hye-char-switch" aria-label="切换角色"></button>
 <div id="hye-char-menu">
     <div id="hye-char-list"></div>
-    <div id="hye-char-empty" hidden>还没有开启「吃了么记录」的角色<br>先去角色设置里打开吧</div>
+    <div id="hye-char-empty" hidden>还没有角色</div>
 </div>
 <div id="hye-fallback" hidden>
     <div class="hye-fb-card">
@@ -276,7 +276,7 @@
                 });
             }
             const chars = charList();
-            // 当前角色被关掉了「吃了么记录」→ 作废重选
+            // 当前角色已被删除 → 作废重选
             if (currentChar && !chars.some((c) => String(c.id) === String(currentChar))) {
                 currentChar = null;
                 try { localStorage.removeItem(LS_KEY); } catch (e) { /* 忽略 */ }
@@ -302,7 +302,7 @@
             } else {
                 // 没有可用角色：按钮不亮，屏幕上直接给可见引导（不能只藏在收起的菜单里）
                 if (switchBtn) switchBtn.classList.remove('on');
-                showFallback('还没有开启「吃了么记录」的角色<br>先去 角色设置 → 功能 里打开吧', false);
+                showFallback('还没有角色<br>先去通讯录创建一个吧', false);
             }
         }
     };
