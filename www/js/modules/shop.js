@@ -1080,8 +1080,10 @@ function confirmPurchase() {
     const totalPrice = shopState.cart.reduce((sum, i) => sum + (parseShopPrice(i.item.price) * i.quantity), 0);
 
     // 钱包余额校验（代付请求不扣自己的钱）
+    // 还没选卡之前先按三张卡合计粗查；真正扣款按支付弹层里选中的那张卡（见 Wallet.spend）
     if (deliveryType !== 'pay-for-me' && totalPrice > 0 && window.Wallet) {
-        if (!Wallet.canAfford(totalPrice)) {
+        const canPayAny = typeof Wallet.canAffordAny === 'function' ? Wallet.canAffordAny(totalPrice) : Wallet.canAfford(totalPrice);
+        if (!canPayAny) {
             showToast(`钱包余额不足，还差 ¥${(totalPrice - Wallet.balance()).toFixed(2)}`);
             return;
         }

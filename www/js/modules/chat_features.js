@@ -1028,17 +1028,11 @@ function setupWalletSystem() {
         const amount = transferAmountInput.value;
         const remark = transferRemarkInput.value.trim();
         if (!(amount > 0)) { showToast('请输入有效的金额'); return; }
-        // 支付密码弹窗（默认密码 134679）
-        const chat = db.characters.find(c => c.id === currentChatId);
-        const name = (chat && chat.name) || '对方';
+        // 支付密码弹窗（默认密码 134679）—— 不要「我转账给谁」那一行，subtitle 传空字符串
         showPayPassword({
             amount,
-            title: '微信转账',
-            fromLabel: 'FROM',
-            fromValue: '余额',
-            toLabel: 'TO',
-            toValue: `转账给 ${name}`,
-            item: remark || '转账',
+            title: '转账',
+            subtitle: '',
             onSuccess: () => sendMyTransfer(amount, remark)
         });
     });
@@ -1111,15 +1105,17 @@ function sendMyTransfer(amount, remark) {
 
     const totalCost = Math.round(value * (transferRecipients.length || 1) * 100) / 100;
     if (window.Wallet) {
+        // 支付弹层里点哪张卡就扣哪张卡的钱（没选就是主卡）；Wallet.canAfford / payBalance 看的就是这张付款卡
         if (!Wallet.canAfford(totalCost)) {
-            showToast(`钱包余额不足，还差 ¥${(totalCost - Wallet.balance()).toFixed(2)}`);
+            showToast(`钱包余额不足，还差 ¥${Math.max(0, totalCost - Wallet.payBalance()).toFixed(2)}`);
             return;
         }
-        Wallet.spend(totalCost, {
+        const paid = Wallet.spend(totalCost, {
             type: 'transfer_out',
             title: currentChatType === 'group' ? '群聊转账' : `转账给${chat.realName || '角色'}`,
             subtitle: remark ? `备注：${remark}` : `共 ${transferRecipients.length || 1} 人`
         });
+        if (!paid) { showToast('钱包余额不足'); return; }
     }
 
     document.getElementById('send-transfer-modal').classList.remove('visible');

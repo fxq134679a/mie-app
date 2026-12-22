@@ -469,12 +469,18 @@
             if (!(value > 0)) { if (typeof showToast === 'function') showToast('请输入有效的金额'); amountInput.focus(); return; }
             const remark = (remarkInput.value || '').trim() || DEFAULT_REMARK;
             const toName = chat.remarkName || chat.name || 'TA';
-            if (window.Wallet && !Wallet.canAfford(value)) {
+            const canPayAny = (window.Wallet && typeof Wallet.canAffordAny === 'function') ? Wallet.canAffordAny(value) : (window.Wallet && Wallet.canAfford(value));
+            if (window.Wallet && !canPayAny) {
                 if (typeof showToast === 'function') showToast(`钱包余额不足，还差 ¥${(value - Wallet.balance()).toFixed(2)}`);
                 return;
             }
             const pay = () => sendUserRedPacket(chat, value, remark);
-            openHbPaySheet(value, pay);
+            // 发红包也走带钱包的支付密码弹层：点钱包扇开 → 点哪张卡就用哪张卡的钱（没有 showPayPassword 时退回极简密码层）
+            if (typeof showPayPassword === 'function') {
+                showPayPassword({ amount: value, title: '红包', subtitle: '', onSuccess: pay });
+            } else {
+                openHbPaySheet(value, pay);
+            }
         });
         setTimeout(() => amountInput.focus(), 120);
     }

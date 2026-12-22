@@ -59,11 +59,29 @@
 .wallet-header {
     position: relative;
     z-index: 2;
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
+    column-gap: 8px;
     flex-shrink: 0;
     padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px 8px;
+}
+
+.wallet-header .wallet-back-btn {
+    justify-self: start;
+}
+
+.wallet-header .wallet-brand {
+    justify-self: center;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.wallet-header-actions {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .wallet-back-btn,
@@ -833,6 +851,7 @@
     perspective: 900px;
     transition:
         transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+        bottom 0.55s cubic-bezier(0.34, 1.56, 0.64, 1),
         z-index 0s;
     animation: uwSlideIntoPocket 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
@@ -854,6 +873,22 @@
     bottom: 40px;
     z-index: 30;
     animation-delay: 0.3s;
+}
+
+/* 槽位（主卡 → 副卡）：JS 给每张卡打 data-slot，主卡永远在最前面（bottom 最小、z 最高） */
+.uw-card[data-slot="front"] {
+    bottom: 40px;
+    z-index: 30;
+}
+
+.uw-card[data-slot="mid"] {
+    bottom: 65px;
+    z-index: 20;
+}
+
+.uw-card[data-slot="back"] {
+    bottom: 90px;
+    z-index: 10;
 }
 
 /* Pocket */
@@ -959,6 +994,19 @@
     transform: translateY(-10px);
 }
 
+/* 槽位版扇开（uw-slotted：JS 排好 data-slot 后只认槽位，主卡换了位置也跟着换） */
+.uw-wallet.uw-slotted:hover .uw-card[data-slot="back"] {
+    transform: translateY(-75px) rotate(-3deg);
+}
+
+.uw-wallet.uw-slotted:hover .uw-card[data-slot="mid"] {
+    transform: translateY(-45px) rotate(2deg);
+}
+
+.uw-wallet.uw-slotted:hover .uw-card[data-slot="front"] {
+    transform: translateY(-10px);
+}
+
 /* indi card hover */
 .uw-card:hover {
     z-index: 100 !important;
@@ -974,6 +1022,19 @@
 }
 
 .uw-wallet:hover .uw-card.paypal:hover {
+    transform: translateY(-60px) scale(1.05) rotate(0);
+}
+
+/* 槽位版的单卡悬停放大 */
+.uw-wallet.uw-slotted:hover .uw-card[data-slot="back"]:hover {
+    transform: translateY(-60px) scale(1.05) rotate(0);
+}
+
+.uw-wallet.uw-slotted:hover .uw-card[data-slot="mid"]:hover {
+    transform: translateY(-70px) scale(1.05) rotate(0);
+}
+
+.uw-wallet.uw-slotted:hover .uw-card[data-slot="front"]:hover {
     transform: translateY(-60px) scale(1.05) rotate(0);
 }
 
@@ -1014,6 +1075,19 @@
 }
 
 .uw-wallet.uw-open .uw-card.paypal {
+    transform: translateY(-10px);
+}
+
+/* 槽位版的点按扇开（uw-open） */
+.uw-wallet.uw-slotted.uw-open .uw-card[data-slot="back"] {
+    transform: translateY(-75px) rotate(-3deg);
+}
+
+.uw-wallet.uw-slotted.uw-open .uw-card[data-slot="mid"] {
+    transform: translateY(-45px) rotate(2deg);
+}
+
+.uw-wallet.uw-slotted.uw-open .uw-card[data-slot="front"] {
     transform: translateY(-10px);
 }
 
@@ -1318,6 +1392,34 @@
     color: rgba(16, 52, 96, 0.45);
 }
 
+/* --- 自定义卡色（wallet.js 把渐变/墨色写进内联 --uw-* 变量，这里用 var() 盖掉原厂色） --- */
+.uw-card.uw-custom .uw-fc-tilt {
+    background: var(--uw-grad);
+    border-color: var(--uw-border);
+    box-shadow: var(--uw-shadow);
+}
+
+.uw-card.uw-custom .uw-fc-tilt::after {
+    opacity: var(--uw-noise, 0.12);
+}
+
+.uw-card.uw-custom .uw-fc-front .embossed {
+    color: var(--uw-ink);
+    text-shadow: var(--uw-emboss);
+}
+
+.uw-card.uw-custom .uw-fc-type {
+    color: var(--uw-type);
+}
+
+.uw-card.uw-custom .uw-fc-label {
+    color: var(--uw-label);
+}
+
+.uw-card.uw-custom .uw-fc-nfc {
+    color: var(--uw-nfc);
+}
+
 /* ============================================================
    全屏交易明细页
    ============================================================ */
@@ -1368,4 +1470,1172 @@
     margin-top: 14px;
     background: #fff; border-radius: 14px;
     overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.04);
+}
+
+/* ============================================================
+   多卡钱包：我的卡片 / 卡间转账 / 卡片换色（2026-12-23）
+   ============================================================ */
+
+/* 明细里每笔交易前的小卡名标签 */
+.wallet-record-card {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.055);
+    color: #7c7c84;
+    font-size: calc(9px * var(--app-font-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    vertical-align: 1px;
+}
+
+/* --- 我的卡片面板 --- */
+.wallet-cards-panel {
+    position: relative;
+    z-index: 2;
+    margin: 14px 10px 0;
+    padding: 16px 16px 8px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 20px 45px -26px rgba(31, 41, 55, 0.4), inset 0 1px 0 rgba(255, 255, 255, 1);
+    backdrop-filter: blur(26px) saturate(180%);
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+}
+
+.wallet-cards-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px 4px;
+}
+
+.wallet-cards-title {
+    margin: 0;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #1c1c1e;
+}
+
+.wallet-cards-hint {
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    color: #a0a0a8;
+    font-weight: 500;
+}
+
+.wallet-card-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.wcard-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.wcard-row:last-child {
+    border-bottom: none;
+}
+
+.wcard-swatch {
+    flex: none;
+    width: 38px;
+    height: 26px;
+    border-radius: 8px;
+    box-shadow: 0 3px 8px -3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.wcard-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.wcard-name-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wcard-name {
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #1c1c1e;
+}
+
+.wcard-role {
+    flex: none;
+    font-size: calc(9px * var(--app-font-scale, 1));
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 1.5px 6px;
+    border-radius: 999px;
+}
+
+.wcard-role.main {
+    background: #1c1c1e;
+    color: #ffffff;
+}
+
+.wcard-role.sub {
+    background: rgba(0, 0, 0, 0.06);
+    color: #7c7c84;
+}
+
+.wcard-sub {
+    margin-top: 2px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    color: #a0a0a8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wcard-balance {
+    flex: none;
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #1c1c1e;
+    font-variant-numeric: tabular-nums;
+}
+
+.wcard-tools {
+    display: flex;
+    gap: 6px;
+    margin-top: 7px;
+}
+
+.wcard-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, 0.07);
+    background: rgba(255, 255, 255, 0.8);
+    color: #5a5a62;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wcard-tool:active {
+    transform: scale(0.95);
+    background: #efeff3;
+}
+
+.wcard-tool-main {
+    background: #1c1c1e;
+    border-color: #1c1c1e;
+    color: #ffffff;
+}
+
+.wcard-tool-main:active {
+    background: #333336;
+}
+
+.wcard-tool-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* --- 卡间转账弹层 --- */
+.wct-label {
+    margin: 16px 2px 8px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #6e6e76;
+    letter-spacing: 0.02em;
+}
+
+.wct-opts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.wct-opt {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 8px;
+    border-radius: 14px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    background: rgba(255, 255, 255, 0.72);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wct-opt:active {
+    transform: scale(0.97);
+}
+
+.wct-opt.active {
+    border-color: #1c1c1e;
+    background: #ffffff;
+    box-shadow: 0 10px 22px -14px rgba(0, 0, 0, 0.4);
+}
+
+.wct-opt.is-disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.wct-opt-top {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.wct-dot {
+    flex: none;
+    width: 14px;
+    height: 10px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.wct-opt-name {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #1c1c1e;
+    letter-spacing: 0.02em;
+}
+
+.wct-opt-bal {
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    color: #8e8e93;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.wct-arrow {
+    display: flex;
+    justify-content: center;
+    margin: 8px 0 0;
+    color: #c0c0c8;
+}
+
+.wct-arrow svg {
+    width: 16px;
+    height: 16px;
+}
+
+.wct-amount-row {
+    margin-top: 14px;
+}
+
+.wct-all {
+    flex: none;
+    border: none;
+    background: rgba(0, 0, 0, 0.05);
+    color: #5a5a62;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.wct-all:active {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.wct-hint {
+    margin: 8px 2px 0;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: #9a9aa2;
+}
+
+.wct-hint b {
+    color: #1c1c1e;
+    font-weight: 700;
+}
+
+/* --- 卡片换色弹层 --- */
+.wcc-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    margin: 18px 0 14px;
+}
+
+.wcc-swatch {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wcc-swatch:active {
+    transform: scale(0.92);
+}
+
+.wcc-swatch-inner {
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 2px 4px 8px -3px rgba(0, 0, 0, 0.3);
+}
+
+.wcc-swatch.active::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid #1c1c1e;
+}
+
+.wcc-custom {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 52px;
+    padding: 0 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.wcc-custom-dot {
+    flex: none;
+    width: 28px;
+    height: 20px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 1px 2px 5px -2px rgba(0, 0, 0, 0.3);
+}
+
+.wcc-custom-label {
+    flex: 1;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 650;
+    color: #1c1c1e;
+}
+
+.wcc-custom-hex {
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #8e8e93;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+}
+
+.wcc-custom input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+}
+
+.wcc-reset {
+    margin-top: 12px;
+}
+/* ============================================================
+   提现弹层 / 钱包设置弹层（2026-12-23 二次改版）
+   ============================================================ */
+
+/* 提现选项里的主卡：不可选，但别淡到看不清 */
+.wct-opt.is-main {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.wct-opt.is-main:active {
+    transform: none;
+}
+
+/* 设置弹层里的卡片列表：去掉原来浮在首页上的大卡片外壳 */
+.wallet-cards-in-sheet {
+    margin: 12px 0 2px;
+    padding: 4px 14px 6px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 14px 30px -22px rgba(31, 41, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.wallet-settings-sheet {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.wallet-settings-sheet .wallet-sheet-confirm {
+    margin-top: 16px;
+}
+
+/* ============================================================
+   真实金属光泽（2026-12-23 采用 gradients.sh《Metallic gradients in CSS》的 chrome 配方）
+   原理：亮「天空」→ 49%/50% 一条几乎重合的硬地平线暗带 → 下方「地面」反光；
+   来源：https://gradients.sh/blog/metallic-gradient-css
+   ============================================================ */
+.uw-card .uw-fc-tilt::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.06) 26%,
+        rgba(255, 255, 255, 0) 44%,
+        rgba(0, 0, 0, 0) 56%,
+        rgba(0, 0, 0, 0.08) 100%
+    );
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+        inset 1.5px 0 0 rgba(255, 255, 255, 0.28),
+        inset -1px 0 0 rgba(0, 0, 0, 0.12),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.32);
+}
+
+/* Stripe —— 铬银：银亮天空 / 浅灰硬地平线 / 银白地面反光 */
+.uw-card.stripe .uw-fc-tilt {
+    background: linear-gradient(
+        175deg,
+        #fdfdfe 0%,
+        #eef1f5 26%,
+        #c9ced6 42%,
+        #9ba3ae 49%,
+        #868e9a 50%,
+        #b4bbc5 62%,
+        #dfe3e8 80%,
+        #f6f8fa 90%,
+        #a6adb7 100%
+    );
+    border-color: rgba(255, 255, 255, 0.5);
+    box-shadow: 0 14px 30px rgba(88, 96, 112, 0.42);
+}
+
+/* WISE —— 黑钛黑铬：深灰天空 / 纯黑硬地平线 / 银灰地面反光 */
+.uw-card.wise .uw-fc-tilt {
+    background: linear-gradient(
+        175deg,
+        #4e5056 0%,
+        #26282c 30%,
+        #141518 46%,
+        #08080a 49%,
+        #000000 50%,
+        #1c1d20 60%,
+        #3d3f44 78%,
+        #5c5f66 88%,
+        #1a1b1e 100%
+    );
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* PayPal —— 蓝铬：冰蓝天空 / 深蓝硬地平线 / 浅蓝地面反光 */
+.uw-card.paypal .uw-fc-tilt {
+    background: linear-gradient(
+        175deg,
+        #f2f9ff 0%,
+        #d3e8fb 26%,
+        #9ec8ec 42%,
+        #6a9fd4 49%,
+        #568ac2 50%,
+        #84b5e2 62%,
+        #cde5fa 80%,
+        #ecf6ff 90%,
+        #93bfe6 100%
+    );
+    border-color: rgba(255, 255, 255, 0.48);
+}
+
+/* 自定义颜色优先级拉回来（盖过上面三张原厂铬面） */
+.uw-card.uw-custom .uw-fc-tilt {
+    background: var(--uw-grad);
+    border-color: var(--uw-border);
+    box-shadow: var(--uw-shadow);
+}
+/* ============================================================
+   卡片放大预览：扇开后点某张卡 → 克隆该卡放大到屏幕中央（轻点任意位置收起）
+   ============================================================ */
+.wallet-card-preview {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    background: rgba(26, 15, 24, 0.56);
+    -webkit-backdrop-filter: blur(16px) saturate(1.15);
+    backdrop-filter: blur(16px) saturate(1.15);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.26s ease, visibility 0s linear 0.26s;
+}
+
+.wallet-card-preview.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 0.26s ease;
+}
+
+.wcp-stage {
+    width: 260px;
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 900px;
+}
+
+.wallet-card-preview .uw-card.wcp-card {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    width: 260px;
+    height: 140px;
+    flex: none;
+    z-index: 1;
+    animation: none !important;
+    cursor: pointer;
+    transform: scale(0.74) translateY(30px) rotate(-4deg);
+    opacity: 0;
+    transition:
+        transform 0.5s cubic-bezier(0.22, 1.45, 0.36, 1),
+        opacity 0.3s ease;
+}
+
+.wallet-card-preview.visible .uw-card.wcp-card {
+    transform: scale(1.34) translateY(0) rotate(0deg);
+    opacity: 1;
+}
+
+.wallet-card-preview .uw-card.wcp-card .uw-fc-tilt {
+    box-shadow:
+        0 30px 60px rgba(0, 0, 0, 0.5),
+        0 10px 22px rgba(0, 0, 0, 0.35);
+}
+
+.wcp-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.32s ease 0.06s, transform 0.32s ease 0.06s;
+}
+
+.wallet-card-preview.visible .wcp-meta {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.wcp-name {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.wcp-balance {
+    font-size: 24px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+.wcp-tip {
+    position: absolute;
+    bottom: 46px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.6);
+}
+/* ============================================================
+   卡面内部排版收紧：260×140 完整放下 logo / 芯片 / 卡号 / 持卡人 / 有效期
+   （放大预览时整张卡都能看清，不再被底边裁掉）
+   ============================================================ */
+.uw-fc-front {
+    padding: 13px 16px 12px;
+}
+
+.uw-fc-logo {
+    width: 32px;
+}
+
+.uw-fc-nfc {
+    width: 14px;
+    height: 14px;
+}
+
+.uw-fc-chiprow {
+    margin-top: 0;
+    align-items: center;
+}
+
+.uw-fc-chip {
+    width: 32px;
+    height: 24px;
+    border-radius: 4px;
+}
+
+.uw-fc-type {
+    font-size: calc(8px * var(--app-font-scale, 1));
+}
+
+.uw-fc-numbers {
+    margin-top: 0;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    letter-spacing: 0.05em;
+    line-height: 1.2;
+}
+
+.uw-fc-footer {
+    line-height: 1.15;
+}
+
+.uw-fc-col {
+    gap: 1px;
+}
+
+.uw-fc-label {
+    font-size: calc(6px * var(--app-font-scale, 1));
+}
+
+.uw-fc-value {
+    font-size: calc(10px * var(--app-font-scale, 1));
+}
+
+/* 铬银/蓝铬上把蚀刻字压深一点，地平线暗带压过去也读得清 */
+.uw-card.stripe .uw-fc-front .embossed {
+    color: #2f333a;
+}
+
+.uw-card.stripe .uw-fc-type { color: rgba(20, 24, 30, 0.55); }
+.uw-card.stripe .uw-fc-label { color: rgba(20, 24, 30, 0.55); }
+.uw-card.stripe .uw-fc-nfc { color: rgba(20, 24, 30, 0.6); }
+
+.uw-card.paypal .uw-fc-front .embossed {
+    color: #0e3a6d;
+}
+
+.uw-card.paypal .uw-fc-type { color: rgba(10, 44, 82, 0.62); }
+.uw-card.paypal .uw-fc-label { color: rgba(10, 44, 82, 0.6); }
+.uw-card.paypal .uw-fc-nfc { color: rgba(10, 44, 82, 0.6); }
+/* 自定义颜色卡也叠一层「天空 → 硬地平线 → 地面反光」，换色后同样是金属质感 */
+.uw-card.uw-custom .uw-fc-tilt::before {
+    background: linear-gradient(
+        175deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.12) 30%,
+        rgba(255, 255, 255, 0) 46%,
+        rgba(0, 0, 0, 0) 48%,
+        rgba(0, 0, 0, 0.22) 49%,
+        rgba(0, 0, 0, 0.3) 50%,
+        rgba(0, 0, 0, 0.04) 61%,
+        rgba(255, 255, 255, 0.18) 80%,
+        rgba(255, 255, 255, 0) 92%,
+        rgba(0, 0, 0, 0.12) 100%
+    );
+}
+/* ============================================================
+   会流动的金属光泽（2026-12-23 v2）：
+   底光改成柔和过渡的铬面「天空—地平线—地面」，上面叠一层会慢慢游走的高光：
+   两团柔和镜面高光（radial）+ 一道斜向柔光（linear），用 background-position 沿 13s 关键帧
+   在卡面上来回漂移，像真实金属在缓慢转动时反光跟着动（参考 gradients.sh 的 sheen 与
+   effect-labs 的 animated chrome：background-size 200% + 多段色标 + 位移动画）。
+   ============================================================ */
+
+/* 底光：把地平线暗带拉宽、过渡放软，不再是一条生硬的线 */
+.uw-card.stripe .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #feffff 0%,
+        #f1f3f6 22%,
+        #d8dce2 40%,
+        #b8bfc8 47%,
+        #939ba6 50.5%,
+        #7f8793 53%,
+        #a2aab4 60%,
+        #d2d7dd 75%,
+        #f2f4f6 87%,
+        #b9c0c9 100%
+    );
+}
+
+.uw-card.wise .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #56585e 0%,
+        #2f3135 26%,
+        #1b1c1f 42%,
+        #101113 48%,
+        #070709 52%,
+        #1a1b1e 58%,
+        #393b40 75%,
+        #5b5e65 87%,
+        #232427 100%
+    );
+}
+
+.uw-card.paypal .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #f5fbff 0%,
+        #d9ecfc 22%,
+        #b4d4ef 40%,
+        #93bde3 47%,
+        #6fa3d7 51%,
+        #5f92c9 54%,
+        #84b1de 61%,
+        #c2def6 76%,
+        #eaf5fe 88%,
+        #9fc5e9 100%
+    );
+}
+
+/* 会动的镜面高光层 */
+.uw-card .uw-fc-tilt::before {
+    background-image:
+        radial-gradient(42% 62% at 50% 50%, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.2) 40%, rgba(255, 255, 255, 0) 72%),
+        radial-gradient(36% 52% at 50% 50%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 70%),
+        linear-gradient(108deg, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0.46) 48%, rgba(255, 255, 255, 0.1) 54%, rgba(255, 255, 255, 0) 68%);
+    background-size: 190% 190%, 210% 210%, 280% 280%;
+    background-repeat: no-repeat;
+    background-position: 12% 18%, 88% 82%, -40% 30%;
+    mix-blend-mode: overlay;
+    animation: uwMetalLight 13s ease-in-out infinite alternate;
+    will-change: background-position;
+}
+
+@keyframes uwMetalLight {
+    0% {
+        background-position: 12% 18%, 88% 82%, -40% 30%;
+    }
+    25% {
+        background-position: 30% 8%, 66% 90%, 10% -10%;
+    }
+    50% {
+        background-position: 62% 24%, 38% 68%, 75% 25%;
+    }
+    75% {
+        background-position: 84% 48%, 16% 44%, 135% 55%;
+    }
+    100% {
+        background-position: 58% 80%, 42% 20%, 185% 40%;
+    }
+}
+
+/* 自定义颜色的卡：保留一条柔化的地平线反光 + 同一套会游走的镜面高光 */
+.uw-card.uw-custom .uw-fc-tilt::before {
+    background-image:
+        radial-gradient(42% 62% at 50% 50%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.16) 40%, rgba(255, 255, 255, 0) 72%),
+        radial-gradient(36% 52% at 50% 50%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 70%),
+        linear-gradient(108deg, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0.4) 48%, rgba(255, 255, 255, 0.08) 54%, rgba(255, 255, 255, 0) 68%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.05) 34%, rgba(0, 0, 0, 0.24) 50%, rgba(0, 0, 0, 0.04) 60%, rgba(255, 255, 255, 0.16) 82%, rgba(0, 0, 0, 0.1) 100%);
+    background-size: 190% 190%, 210% 210%, 280% 280%, 100% 100%;
+    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+    background-position: 12% 18%, 88% 82%, -40% 30%, 0 0;
+    animation: uwMetalLight4 13s ease-in-out infinite alternate;
+}
+
+@keyframes uwMetalLight4 {
+    0% {
+        background-position: 12% 18%, 88% 82%, -40% 30%, 0 0;
+    }
+    25% {
+        background-position: 30% 8%, 66% 90%, 10% -10%, 0 0;
+    }
+    50% {
+        background-position: 62% 24%, 38% 68%, 75% 25%, 0 0;
+    }
+    75% {
+        background-position: 84% 48%, 16% 44%, 135% 55%, 0 0;
+    }
+    100% {
+        background-position: 58% 80%, 42% 20%, 185% 40%, 0 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .uw-card .uw-fc-tilt::before,
+    .uw-card.uw-custom .uw-fc-tilt::before {
+        animation: none;
+    }
+}
+/* —— v3：把游走高光调得更明显 ——
+   亮斑（白）+ 暗影（黑）+ 斜向柔光带，三者用正常混合叠在铬面上，
+   9s 一来一回地滑过卡面：亮处跟着动，暗处反向让位，像光在转、金属表面在反光。 */
+.uw-card .uw-fc-tilt::before {
+    background-image:
+        radial-gradient(46% 66% at 50% 50%, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.24) 38%, rgba(255, 255, 255, 0) 70%),
+        radial-gradient(50% 70% at 50% 50%, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.16) 42%, rgba(0, 0, 0, 0) 72%),
+        linear-gradient(112deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.5) 44%, rgba(255, 255, 255, 0.08) 52%, rgba(0, 0, 0, 0.24) 58%, rgba(0, 0, 0, 0) 72%);
+    background-size: 170% 170%, 170% 170%, 280% 280%;
+    background-repeat: no-repeat;
+    background-position: 8% 12%, 92% 88%, -40% 30%;
+    mix-blend-mode: normal;
+    animation: uwMetalLight 9s ease-in-out infinite alternate;
+}
+
+@keyframes uwMetalLight {
+    0% {
+        background-position: 8% 12%, 92% 88%, -40% 30%;
+    }
+    30% {
+        background-position: 38% 6%, 62% 94%, 30% -15%;
+    }
+    60% {
+        background-position: 80% 38%, 20% 60%, 110% 45%;
+    }
+    100% {
+        background-position: 52% 90%, 46% 12%, 190% 35%;
+    }
+}
+
+.uw-card.uw-custom .uw-fc-tilt::before {
+    background-image:
+        radial-gradient(46% 66% at 50% 50%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.18) 38%, rgba(255, 255, 255, 0) 70%),
+        radial-gradient(50% 70% at 50% 50%, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0.12) 42%, rgba(0, 0, 0, 0) 72%),
+        linear-gradient(112deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.42) 44%, rgba(255, 255, 255, 0.06) 52%, rgba(0, 0, 0, 0.18) 58%, rgba(0, 0, 0, 0) 72%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.05) 34%, rgba(0, 0, 0, 0.24) 50%, rgba(0, 0, 0, 0.04) 60%, rgba(255, 255, 255, 0.16) 82%, rgba(0, 0, 0, 0.1) 100%);
+    background-size: 170% 170%, 170% 170%, 280% 280%, 100% 100%;
+    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+    background-position: 8% 12%, 92% 88%, -40% 30%, 0 0;
+    animation: uwMetalLight4 9s ease-in-out infinite alternate;
+}
+
+@keyframes uwMetalLight4 {
+    0% {
+        background-position: 8% 12%, 92% 88%, -40% 30%, 0 0;
+    }
+    30% {
+        background-position: 38% 6%, 62% 94%, 30% -15%, 0 0;
+    }
+    60% {
+        background-position: 80% 38%, 20% 60%, 110% 45%, 0 0;
+    }
+    100% {
+        background-position: 52% 90%, 46% 12%, 190% 35%, 0 0;
+    }
+}
+/* —— v4：把「圆形光斑」换成斜向软光带（多段明暗，260% 底图位移动画）——
+   像光在抛光金属上斜着滑过：一条宽亮带 + 一条暗带 + 远端回光，10s 来回扫一次，
+   再叠一团缓慢漂移的柔光晕，不再是正圆聚光斑。 */
+.uw-card .uw-fc-tilt::before {
+    background-image:
+        linear-gradient(
+            112deg,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 255, 255, 0.4) 14%,
+            rgba(255, 255, 255, 0.62) 24%,
+            rgba(255, 255, 255, 0.1) 38%,
+            rgba(0, 0, 0, 0) 48%,
+            rgba(0, 0, 0, 0.3) 58%,
+            rgba(0, 0, 0, 0.06) 70%,
+            rgba(255, 255, 255, 0.34) 84%,
+            rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(64% 92% at 50% 50%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 70%);
+    background-size: 250% 250%, 150% 150%;
+    background-repeat: no-repeat;
+    background-position: -35% 35%, 150% 110%;
+    mix-blend-mode: normal;
+    animation: uwMetalLight 10s ease-in-out infinite alternate;
+}
+
+@keyframes uwMetalLight {
+    0% {
+        background-position: -35% 35%, 150% 110%;
+    }
+    50% {
+        background-position: 50% 50%, 50% 50%;
+    }
+    100% {
+        background-position: 135% 65%, -30% -10%;
+    }
+}
+
+.uw-card.uw-custom .uw-fc-tilt::before {
+    background-image:
+        linear-gradient(
+            112deg,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 255, 255, 0.34) 14%,
+            rgba(255, 255, 255, 0.5) 24%,
+            rgba(255, 255, 255, 0.08) 38%,
+            rgba(0, 0, 0, 0) 48%,
+            rgba(0, 0, 0, 0.24) 58%,
+            rgba(0, 0, 0, 0.04) 70%,
+            rgba(255, 255, 255, 0.28) 84%,
+            rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(64% 92% at 50% 50%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 70%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.04) 34%, rgba(0, 0, 0, 0.22) 50%, rgba(0, 0, 0, 0.03) 60%, rgba(255, 255, 255, 0.14) 82%, rgba(0, 0, 0, 0.1) 100%);
+    background-size: 250% 250%, 150% 150%, 100% 100%;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    background-position: -35% 35%, 150% 110%, 0 0;
+    animation: uwMetalLight4 10s ease-in-out infinite alternate;
+}
+
+@keyframes uwMetalLight4 {
+    0% {
+        background-position: -35% 35%, 150% 110%, 0 0;
+    }
+    50% {
+        background-position: 50% 50%, 50% 50%, 0 0;
+    }
+    100% {
+        background-position: 135% 65%, -30% -10%, 0 0;
+    }
+}
+/* —— v5：真正的「斜向柔光在铬面上滑过」——
+   问题：背景图缩放位移会在卡面内露出渐变图边界（出现一条硬边）。
+   改法：::before 复位成纯倒角镶边；::after 做成一张 220% 大的「光带片」盖在卡面上，
+   里面画多段明暗软光带 + 柔光晕，靠 transform translate3d 来回平移，父级 overflow:hidden 裁切，
+   全程无边界硬线，10s 一次一来一回。 */
+.uw-card .uw-fc-tilt::before {
+    inset: 0;
+    background-image: none !important;
+    background-color: transparent;
+    animation: none !important;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+        inset 1.5px 0 0 rgba(255, 255, 255, 0.28),
+        inset -1px 0 0 rgba(0, 0, 0, 0.12),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.32);
+}
+
+/* 自定义颜色卡的地平线反光改挂在卡底（var(--uw-grad) 下面再叠一层） */
+.uw-card.uw-custom .uw-fc-tilt {
+    background-image:
+        var(--uw-grad),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 34%, rgba(0, 0, 0, 0.26) 50%, rgba(0, 0, 0, 0.04) 61%, rgba(255, 255, 255, 0.16) 82%, rgba(0, 0, 0, 0.1) 100%);
+}
+
+/* 会滑动的光带片 */
+.uw-card .uw-fc-tilt::after {
+    content: "";
+    position: absolute;
+    inset: -60%;
+    z-index: 2;
+    border-radius: 0;
+    opacity: 1;
+    pointer-events: none;
+    background-image:
+        radial-gradient(30% 42% at 30% 30%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 70%),
+        linear-gradient(
+            112deg,
+            rgba(255, 255, 255, 0) 14%,
+            rgba(255, 255, 255, 0.34) 24%,
+            rgba(255, 255, 255, 0.66) 33%,
+            rgba(255, 255, 255, 0.16) 44%,
+            rgba(255, 255, 255, 0) 50%,
+            rgba(0, 0, 0, 0.3) 60%,
+            rgba(0, 0, 0, 0.08) 70%,
+            rgba(255, 255, 255, 0.28) 82%,
+            rgba(255, 255, 255, 0) 92%
+        );
+    background-repeat: no-repeat;
+    background-size: 100% 100%, 100% 100%;
+    transform: translate3d(-16%, -9%, 0);
+    animation: uwSheenDrift 10s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+.uw-card.stripe .uw-fc-tilt::after,
+.uw-card.wise .uw-fc-tilt::after,
+.uw-card.paypal .uw-fc-tilt::after,
+.uw-card.uw-custom .uw-fc-tilt::after {
+    opacity: 1;
+}
+
+@keyframes uwSheenDrift {
+    0% {
+        transform: translate3d(-16%, -9%, 0);
+    }
+    50% {
+        transform: translate3d(0%, 0%, 0);
+    }
+    100% {
+        transform: translate3d(16%, 9%, 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .uw-card .uw-fc-tilt::after {
+        animation: none;
+        transform: translate3d(0, 0, 0);
+    }
+}
+/* —— v6：去掉椭圆光晕（它的弧线在卡面上像一道折痕），只保留斜向软光带 —— */
+.uw-card .uw-fc-tilt::after {
+    background-image: linear-gradient(
+        112deg,
+        rgba(255, 255, 255, 0) 8%,
+        rgba(255, 255, 255, 0.28) 19%,
+        rgba(255, 255, 255, 0.55) 29%,
+        rgba(255, 255, 255, 0.14) 41%,
+        rgba(255, 255, 255, 0) 50%,
+        rgba(0, 0, 0, 0.28) 59%,
+        rgba(0, 0, 0, 0.06) 69%,
+        rgba(255, 255, 255, 0.24) 81%,
+        rgba(255, 255, 255, 0) 92%
+    );
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
+/* 去掉 logo 的 drop-shadow filter：这个 filter 会让卡面在缩放/3D 合成时出现一条像折痕的拼接缝 */
+.uw-fc-logo {
+    filter: none;
+}
+/* —— v7：光带方向对齐卡面地平线（158deg 近乎横向），不再和底光交叉成折角；对比略收柔 —— */
+.uw-card .uw-fc-tilt::after {
+    background-image: linear-gradient(
+        158deg,
+        rgba(255, 255, 255, 0) 6%,
+        rgba(255, 255, 255, 0.24) 17%,
+        rgba(255, 255, 255, 0.46) 27%,
+        rgba(255, 255, 255, 0.12) 39%,
+        rgba(255, 255, 255, 0) 49%,
+        rgba(0, 0, 0, 0.2) 58%,
+        rgba(0, 0, 0, 0.05) 68%,
+        rgba(255, 255, 255, 0.22) 80%,
+        rgba(255, 255, 255, 0) 92%
+    );
+}
+/* —— v8：整体减淡（用户反馈颜色太重）——
+   1) 底光提亮：银卡地平线抬到浅银灰，黑卡抬成石墨灰，蓝卡改成浅冰蓝；
+   2) 流动光带高光/暗带alpha砍半，只留柔和的明暗浮动。 */
+.uw-card.stripe .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #ffffff 0%,
+        #f6f8fa 22%,
+        #e4e8ed 40%,
+        #d0d6dd 47%,
+        #bcc4cd 50.5%,
+        #c7cdd5 53%,
+        #dce0e5 60%,
+        #eef1f4 75%,
+        #fafbfc 87%,
+        #d4d9df 100%
+    );
+}
+
+.uw-card.wise .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #63656b 0%,
+        #414347 26%,
+        #313337 42%,
+        #26282b 48%,
+        #1f2124 52%,
+        #2a2c2f 58%,
+        #45474c 75%,
+        #65686e 87%,
+        #2e3034 100%
+    );
+}
+
+.uw-card.paypal .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #f9fdff 0%,
+        #e7f4fe 22%,
+        #cde4f9 40%,
+        #b5d4f1 47%,
+        #a1c7eb 51%,
+        #96bee6 54%,
+        #aed1ef 61%,
+        #d8ebfb 76%,
+        #f1f9ff 88%,
+        #bbd8f2 100%
+    );
+}
+
+.uw-card .uw-fc-tilt::after {
+    background-image: linear-gradient(
+        158deg,
+        rgba(255, 255, 255, 0) 6%,
+        rgba(255, 255, 255, 0.16) 17%,
+        rgba(255, 255, 255, 0.3) 27%,
+        rgba(255, 255, 255, 0.08) 39%,
+        rgba(255, 255, 255, 0) 49%,
+        rgba(0, 0, 0, 0.1) 58%,
+        rgba(0, 0, 0, 0.02) 68%,
+        rgba(255, 255, 255, 0.14) 80%,
+        rgba(255, 255, 255, 0) 92%
+    );
+}
+/* —— v9：黑卡再提亮一档成「石墨钛灰」，自定义色卡的地平线反光也减淡 —— */
+.uw-card.wise .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #6b6d73 0%,
+        #4a4c51 26%,
+        #383a3f 42%,
+        #2c2e32 48%,
+        #25272b 52%,
+        #313337 58%,
+        #4c4e54 75%,
+        #6a6d73 87%,
+        #35373c 100%
+    );
+}
+
+.uw-card.uw-custom .uw-fc-tilt {
+    background-image:
+        var(--uw-grad),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.03) 34%, rgba(0, 0, 0, 0.12) 50%, rgba(0, 0, 0, 0.02) 61%, rgba(255, 255, 255, 0.1) 82%, rgba(0, 0, 0, 0.05) 100%);
+}
+/* —— v10：真实金属光泽（WebGL2 液体金属着色器，移植自开源 SmoothUI liquid-metal） —— */
+.uw-metal-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: inherit;
+}
+.uw-card.uw-metal-live .uw-fc-tilt {
+    background: #cfd3d8;
+}
+.uw-card.uw-metal-live .uw-fc-tilt::after {
+    display: none;
+}
+.uw-card.uw-metal-live .uw-fc-front {
+    position: relative;
+    z-index: 1;
 }

@@ -78,7 +78,7 @@
     function stateOf(msg, c) {
         var cs = store();
         if (msg && msg.coupleStatus === 'unbound') return 'unbound';
-        if (cs.charId && c && cs.charId === c.id) return 'accepted';
+        if (c && c.id && ((cs.spaces && cs.spaces[c.id]) || (cs.charId && cs.charId === c.id))) return 'accepted';
         if (msg && msg.coupleStatus === 'declined') return 'declined';
         if (msg && msg.coupleStatus === 'accepted') return 'accepted';
         if (msg && msg.coupleStatus === 'pending') return 'pending';
@@ -137,7 +137,7 @@
             var t = ev.target;
             if (t && t.closest && t.closest('[data-civ-retry], [data-civ-open]')) {
                 ev.stopPropagation();
-                if (window.CoupleSpace && CoupleSpace.open) CoupleSpace.open();
+                if (window.CoupleSpace && CoupleSpace.open) CoupleSpace.open(bubble.getAttribute('data-civ-char') || '');
             }
         });
     }
@@ -165,6 +165,7 @@
             if (!b) continue;
             w.dataset.civState = st;
             b.dataset.civState = st;
+            b.dataset.civChar = c.id || '';
             b.classList.add('civ-bubble');
             b.innerHTML = html(m, c);
             bindTap(b);

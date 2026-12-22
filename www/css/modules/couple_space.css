@@ -692,3 +692,3930 @@
     line-height: 1;
 }
 .civ-go::after { content: "›"; font-size: 14px; line-height: 1; margin-top: -1px; color: #b7a9a0; }
+/* ============================================================
+   情侣券 · 已绑定页入口 / 券包 / DIY / 聊天 H5 券卡
+   中性信纸色，无粉色；六种票券形状
+   ============================================================ */
+.cps-features {
+    width: 100%;
+    max-width: 332px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.cps-feature {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px;
+    margin: 0;
+    background: #fffdfc;
+    border: 1px solid #e9e3dd;
+    border-radius: 18px;
+    box-shadow: 0 8px 22px rgba(92, 75, 81, .05);
+    cursor: pointer;
+    text-align: left;
+    color: #5c4b51;
+    font-family: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-feature:active { background: #faf7f4; }
+.cps-feature-ico {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 12px;
+    background: #f4f1ee;
+    display: grid;
+    place-items: center;
+    color: #8f8077;
+}
+.cps-feature-ico svg { width: 21px; height: 21px; }
+.cps-feature-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cps-feature-tx b { font-size: calc(14px * var(--app-font-scale, 1)); font-weight: 600; letter-spacing: .04em; color: #4f4046; }
+.cps-feature-tx span { font-size: calc(11px * var(--app-font-scale, 1)); color: #9c8c82; letter-spacing: .03em; }
+.cps-feature-arrow { flex: none; color: #b7a9a0; display: grid; place-items: center; }
+.cps-feature-arrow svg { width: 16px; height: 16px; }
+
+/* ---------- 子页面容器 ---------- */
+.cps-sub {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    background: #faf9f7;
+    color: #5c4b51;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform .28s cubic-bezier(.22, .8, .28, 1), visibility .28s;
+}
+.cps-sub.on { transform: none; visibility: visible; }
+.cps-subhead {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 6px;
+}
+.cps-subtitle {
+    flex: 1;
+    text-align: center;
+    font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+    font-size: calc(20px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .08em;
+    color: #4f4046;
+}
+.cps-subact {
+    flex: none;
+    min-width: 64px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid #e6dfd9;
+    border-radius: 999px;
+    background: #fffdfc;
+    color: #5c4b51;
+    font-family: inherit;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 500;
+    letter-spacing: .04em;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-subact-ghost { border-color: transparent; background: transparent; pointer-events: none; }
+
+/* ---------- 券包 ---------- */
+.cps-cps-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 16px calc(28px + env(safe-area-inset-bottom));
+}
+.cps-tabs {
+    display: flex;
+    gap: 5px;
+    padding: 4px;
+    margin: 6px 0 16px;
+    border-radius: 14px;
+    background: #f1ede9;
+}
+.cps-tab {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: #9c8c82;
+    font-family: inherit;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    letter-spacing: .03em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    white-space: nowrap;
+}
+.cps-tab i { font-style: normal; font-size: calc(10px * var(--app-font-scale, 1)); opacity: .75; }
+.cps-tab.on { background: #fffdfc; color: #4f4046; font-weight: 600; box-shadow: 0 2px 8px rgba(92, 75, 81, .08); }
+.cps-coupon-list { display: flex; flex-direction: column; gap: 14px; }
+.cps-coupon { width: 100%; position: relative; filter: drop-shadow(0 8px 16px rgba(92, 75, 81, .07)); }
+.cps-coupon.is-used .cpc { opacity: .8; filter: grayscale(.5); }
+.cps-cp-empty {
+    margin: 60px 0 0;
+    text-align: center;
+    font-family: "Songti SC", "STSong", Georgia, serif;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    letter-spacing: .08em;
+    color: #b7a9a0;
+}
+
+/* ---------- 券面基础 ---------- */
+.cpc {
+    position: relative;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 15px 16px 14px;
+    border: 1px solid #e3dcd6;
+    border-radius: 18px;
+    background: #fffdfc;
+    color: #5c4b51;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    line-height: 1.45;
+    overflow: hidden;
+}
+.cpc *, .cpc *::before, .cpc *::after { box-sizing: border-box; }
+.cpc-img {
+    position: absolute;
+    z-index: 1;
+    max-width: none;
+    height: auto;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    border-radius: 5px;
+}
+.cpc.is-edit .cpc-img { pointer-events: auto; cursor: grab; touch-action: none; outline: 1.5px dashed #9c8c82; outline-offset: 3px; }
+.cpc.is-edit .cpc-body, .cpc.is-edit .cpc-bot, .cpc.is-edit .cpc-mark { pointer-events: none; }
+.cpc-body { position: relative; z-index: 2; }
+.cpc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cpc-kicker {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
+    letter-spacing: .08em;
+    line-height: 1;
+    color: #9c8c82;
+}
+.cpc-no {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
+    line-height: 1;
+    color: #b7a9a0;
+}
+.cpc-title {
+    margin-top: 8px;
+    font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+    font-size: calc(24px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .08em;
+    line-height: 1.15;
+    color: #4f4046;
+}
+.cpc-desc {
+    margin-top: 7px;
+    max-width: 214px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.65;
+    letter-spacing: .02em;
+    color: #8f8077;
+}
+.cpc-bot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding-right: 58px;
+    min-height: 28px;
+}
+.cpc-from {
+    min-width: 0;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    letter-spacing: .03em;
+    color: #a29690;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cpc-mark {
+    position: absolute;
+    z-index: 2;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1.5px solid #b7a9a0;
+    color: #9c8c82;
+    display: grid;
+    place-items: center;
+    font-family: "Songti SC", "STSong", serif;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1;
+    background: rgba(255, 253, 252, .72);
+}
+.cpc-act {
+    position: absolute;
+    z-index: 4;
+    right: 14px;
+    bottom: 12px;
+    height: 30px;
+    min-width: 54px;
+    padding: 0 12px;
+    margin: 0;
+    border-radius: 999px;
+    border: 1px solid #d6cec8;
+    background: #fffdfc;
+    color: #5c4b51;
+    font-family: inherit;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    letter-spacing: .05em;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cpc-act:active { transform: scale(.96); background: #f6f3ef; }
+.cpc-state {
+    position: absolute;
+    z-index: 4;
+    right: 14px;
+    bottom: 14px;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    color: #b7a9a0;
+    letter-spacing: .04em;
+    white-space: nowrap;
+}
+.cpc-notches { display: none; }
+.cpc-notch {
+    display: none;
+    position: absolute;
+    z-index: 6;
+    right: 69px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #faf9f7;
+    border: 1px solid #e3dcd6;
+}
+.cpc-usedstamp {
+    position: absolute;
+    z-index: 7;
+    right: 16px;
+    bottom: 14px;
+    padding: 2px 7px;
+    border: 1.5px solid #9c8c82;
+    border-radius: 4px;
+    color: #8f8077;
+    font-family: "Songti SC", "STSong", serif;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    letter-spacing: .08em;
+    line-height: 1.35;
+    transform: rotate(-9deg);
+    background: rgba(255, 253, 252, .82);
+}
+.cpc-usedstamp-refused { border-color: #b7a9a0; color: #9c8c82; }
+.cpc.is-declined { opacity: .8; }
+
+/* ---------- 样式 1：票根 ---------- */
+.cpc-stub { padding-right: 94px; border-radius: 18px; }
+.cpc-stub::before {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    bottom: 0;
+    right: 78px;
+    border-left: 1px dashed #d3cbc4;
+}
+.cpc-stub .cpc-notch { display: block; }
+.cpc-notch-t { top: -9px; }
+.cpc-notch-b { bottom: -9px; }
+.cpc-stub .cpc-mark { right: 18px; top: 24px; }
+.cpc-stub .cpc-act { right: 11px; bottom: 12px; min-width: 56px; padding: 0 8px; font-size: calc(10.5px * var(--app-font-scale, 1)); }
+.cpc-stub .cpc-state { right: 12px; bottom: 15px; font-size: calc(9.5px * var(--app-font-scale, 1)); }
+.cpc-stub .cpc-usedstamp { right: 10px; bottom: 12px; }
+.cpc-stub .cpc-desc { max-width: 190px; }
+
+/* ---------- 样式 2：印章 ---------- */
+.cpc-seal {
+    padding: 15px 16px 14px 112px;
+    border-radius: 9px;
+    background: #fffdfc;
+}
+.cpc-seal::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 92px;
+    background: #f3efeb;
+    border-right: 1px dashed #d9d3cd;
+}
+.cpc-seal .cpc-mark {
+    left: 22px;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin-top: -24px;
+    font-size: 22px;
+    border-color: #b7a9a0;
+    background: #fffdfc;
+}
+.cpc-seal .cpc-title { font-size: calc(22px * var(--app-font-scale, 1)); }
+.cpc-seal .cpc-desc { max-width: 200px; }
+
+/* ---------- 样式 3：邮票 ---------- */
+.cpc-stamp {
+    padding: 17px 16px 16px;
+    border-radius: 3px;
+    border: 3px dotted #cfc6bf;
+    background: #fffefc;
+}
+.cpc-stamp::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 6px;
+    border: 1px solid #ece6e0;
+    pointer-events: none;
+}
+.cpc-stamp .cpc-body { padding-right: 48px; }
+.cpc-stamp .cpc-top { padding-right: 44px; }
+.cpc-stamp .cpc-title { font-size: calc(26px * var(--app-font-scale, 1)); letter-spacing: .12em; }
+.cpc-stamp .cpc-mark { right: 22px; top: 48px; width: 40px; height: 40px; font-size: 18px; }
+.cpc-stamp .cpc-bot { margin-top: 15px; }
+
+/* ---------- 样式 4：缎带 ---------- */
+.cpc-tag {
+    padding: 16px 18px 48px;
+    border: none;
+    border-radius: 14px 14px 0 0;
+    background: #ece5de;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 32px), 0 100%);
+}
+.cpc-tag .cpc-top { padding-right: 42px; }
+.cpc-tag .cpc-title { text-align: center; font-size: calc(23px * var(--app-font-scale, 1)); }
+.cpc-tag .cpc-desc { margin-left: auto; margin-right: auto; text-align: center; max-width: 232px; }
+.cpc-tag .cpc-mark { right: 18px; top: 18px; width: 36px; height: 36px; font-size: 17px; background: rgba(243, 239, 234, .8); }
+.cpc-tag .cpc-bot { margin-top: 10px; padding-right: 58px; }
+.cpc-tag .cpc-act { bottom: 20px; }
+.cpc-tag .cpc-state { bottom: 22px; }
+.cpc-tag .cpc-usedstamp { bottom: 20px; }
+
+/* ---------- 样式 5：撕纸 ---------- */
+.cpc-torn {
+    padding: 15px 16px 27px;
+    border: none;
+    border-radius: 7px 7px 0 0;
+    background: #fffdfc;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), 93.75% 100%, 87.5% calc(100% - 6px), 81.25% 100%, 75% calc(100% - 6px), 68.75% 100%, 62.5% calc(100% - 6px), 56.25% 100%, 50% calc(100% - 6px), 43.75% 100%, 37.5% calc(100% - 6px), 31.25% 100%, 25% calc(100% - 6px), 18.75% 100%, 12.5% calc(100% - 6px), 6.25% 100%, 0 calc(100% - 6px));
+}
+.cpc-torn .cpc-mark { right: 18px; top: 18px; width: 38px; height: 38px; font-size: 18px; }
+.cpc-torn .cpc-desc { max-width: 220px; }
+.cpc-torn .cpc-bot { margin-top: 12px; }
+.cpc-torn .cpc-act { bottom: 20px; }
+.cpc-torn .cpc-state { bottom: 22px; }
+.cpc-torn .cpc-usedstamp { bottom: 20px; }
+
+/* ---------- 样式 6：胶囊 ---------- */
+.cpc-pill {
+    padding: 15px 88px 15px 82px;
+    min-height: 112px;
+    border-radius: 999px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.cpc-pill .cpc-mark { left: 20px; top: 50%; width: 44px; height: 44px; margin-top: -22px; }
+.cpc-pill .cpc-title { margin-top: 5px; font-size: calc(22px * var(--app-font-scale, 1)); }
+.cpc-pill .cpc-desc { margin-top: 4px; max-width: 190px; font-size: calc(10.5px * var(--app-font-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpc-pill .cpc-bot { position: static; margin-top: 8px; padding-right: 0; min-height: 0; }
+.cpc-pill .cpc-act, .cpc-pill .cpc-state { top: 50%; bottom: auto; right: 16px; transform: translateY(-50%); }
+.cpc-pill .cpc-act:active { transform: translateY(-50%) scale(.96); }
+.cpc-pill .cpc-usedstamp { top: 50%; bottom: auto; right: 16px; transform: translateY(-50%) rotate(-9deg); }
+
+/* ---------- 弹层（兑现确认） ---------- */
+.cps-modalwrap {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: calc(22px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    color: #5c4b51;
+}
+.cps-modalwrap.on { display: flex; }
+.cps-modal-bg {
+    position: absolute;
+    inset: 0;
+    background: rgba(60, 52, 48, .18);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+}
+.cps-modalwrap .cpsi-modal {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 332px;
+    padding: 17px 0 15px;
+    border-radius: 26px;
+    border: 1px solid rgba(255, 255, 255, .82);
+    background: rgba(255, 255, 255, .94);
+    -webkit-backdrop-filter: blur(26px) saturate(1.3);
+    backdrop-filter: blur(26px) saturate(1.3);
+    box-shadow: 0 20px 54px rgba(60, 52, 48, .17), 0 2px 8px rgba(60, 52, 48, .05);
+}
+.cps-cmodal-t {
+    margin: 16px 20px 0;
+    text-align: center;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 500;
+    letter-spacing: .03em;
+    color: #4f4046;
+}
+.cps-cmodal-d {
+    margin: 7px 24px 0;
+    text-align: center;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.65;
+    color: #9c8c82;
+}
+.cps-cmodal-inp {
+    display: block;
+    width: calc(100% - 40px);
+    height: 40px;
+    margin: 14px 20px 0;
+    padding: 0 12px;
+    border: 1px solid #e6dfd9;
+    border-radius: 12px;
+    background: #faf8f5;
+    color: #4f4046;
+    font-family: inherit;
+    font-size: 12.5px;
+    outline: none;
+    box-sizing: border-box;
+}
+.cps-cmodal-inp::placeholder { color: #c2b7ae; }
+.cps-cmodal .cpsi-acts { margin-top: 16px; }
+
+/* ---------- DIY 做券 ---------- */
+.cps-diy-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 16px calc(26px + env(safe-area-inset-bottom));
+}
+.cps-diy-preview {
+    padding: 8px 0 18px;
+    filter: drop-shadow(0 10px 22px rgba(92, 75, 81, .10));
+}
+.cps-diy-sec {
+    margin: 14px 2px 8px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    letter-spacing: .1em;
+    color: #9c8c82;
+}
+.cps-tplrow { display: flex; flex-wrap: wrap; gap: 7px; }
+.cps-chip {
+    height: 30px;
+    padding: 0 11px;
+    margin: 0;
+    border: 1px solid #e6dfd9;
+    border-radius: 999px;
+    background: #fffdfc;
+    color: #8f8077;
+    font-family: inherit;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    letter-spacing: .02em;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-chip.on { background: #f1ede9; border-color: #d6cec8; color: #4f4046; }
+.cps-form { display: flex; flex-direction: column; gap: 10px; }
+.cps-field2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    min-height: 44px;
+    border: 1px solid #e6dfd9;
+    border-radius: 14px;
+    background: #fffdfc;
+}
+.cps-field2 > span {
+    flex: none;
+    width: 34px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #9c8c82;
+    letter-spacing: .05em;
+}
+.cps-field2 input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    border: 0;
+    background: transparent;
+    color: #4f4046;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+}
+.cps-field2 input::placeholder { color: #c2b7ae; }
+.cps-field-half { width: 150px; }
+.cps-stylerow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cps-stylebtn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 8px;
+    margin: 0;
+    border: 1px solid #e6dfd9;
+    border-radius: 12px;
+    background: #fffdfc;
+    color: #9c8c82;
+    font-family: inherit;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-stylebtn.on { border-color: #b7a9a0; color: #4f4046; background: #f7f4f1; font-weight: 600; }
+.cps-swatch { width: 20px; height: 16px; flex: none; display: block; border: 1px solid #cfc6bf; background: #fffdfc; }
+.cps-swatch-stub { border-radius: 4px 1px 1px 4px; border-right: 3px dashed #cfc6bf; }
+.cps-swatch-seal { background: linear-gradient(90deg, #e9e3dd 0 36%, #fffdfc 36% 100%); }
+.cps-swatch-stamp { border: 2px dotted #cfc6bf; border-radius: 1px; }
+.cps-swatch-tag { clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%); border: none; background: #e9e3dd; }
+.cps-swatch-torn { border: none; background: #e9e3dd; clip-path: polygon(0 0, 100% 0, 100% 75%, 85% 100%, 70% 75%, 55% 100%, 40% 75%, 25% 100%, 10% 75%, 0 100%); }
+.cps-swatch-pill { border-radius: 999px; background: #e9e3dd; }
+.cps-file { display: none; }
+.cps-uploadrow { display: flex; gap: 8px; }
+.cps-uploadbtn {
+    flex: 1;
+    height: 40px;
+    margin: 0;
+    border: 1px dashed #d6cec8;
+    border-radius: 12px;
+    background: #fffdfc;
+    color: #5c4b51;
+    font-family: inherit;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    letter-spacing: .04em;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-uploadbtn.ghost { flex: 0 0 72px; color: #9c8c82; border-style: solid; border-color: #e6dfd9; }
+.cps-scalerow { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 0 4px; color: #9c8c82; font-size: 11.5px; }
+.cps-scalerow span { flex: none; white-space: nowrap; }
+.cps-sub .cps-diy-scroll .cps-scalerow > span[data-lgr-host] { flex: 1 1 0; width: auto !important; min-width: 0; }
+.cps-sub .cps-diy-scroll .cps-scalerow input[type="range"] { flex: 1 1 0; width: auto; min-width: 0; display: block; }
+.cps-scalerow i { flex: none; font-style: normal; width: 38px; text-align: right; color: #a29690; }
+.cps-diy-foot { margin-top: 18px; }
+.cps-diy-send {
+    width: 100%;
+    height: 48px;
+    margin: 0;
+    border: 1px solid #e2d9d2;
+    border-radius: 16px;
+    background: #fffdfc;
+    color: #4f4046;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    box-shadow: 0 8px 20px rgba(92, 75, 81, .08);
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-diy-send:disabled { color: #c2b7ae; background: #f5f2ef; box-shadow: none; cursor: default; }
+
+/* ---------- 聊天内 H5 券卡 ---------- */
+.cpc-bubble {
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+}
+.cpc-bubble::before,
+.cpc-bubble::after,
+.cpc-bubble .bubble-arrow,
+.cpc-bubble .bubble-tail { display: none !important; }
+.cpc-bubble .cpc { width: 252px; }
+.cpc-bubble .cpc-desc { max-width: 178px; }
+.cpc-bubble .cpc-body { padding-right: 0; }
+.cpc-bubble .cpc-stamp .cpc-body { padding-right: 40px; }
+.cpc-bubble .cpc-stamp .cpc-desc { max-width: 140px; }
+.cpc-bubble .cpc-pill { padding-left: 76px; padding-right: 82px; }
+.cpc-bubble .cpc-pill .cpc-desc { max-width: 140px; }
+.cpc-bubble .cpc-stub { padding-right: 86px; }
+.cpc-bubble .cpc-stub .cpc-desc { max-width: 140px; }
+
+/* 券面有 DIY 图片时：文字下加一层磨砂纸底，保证可读 */
+.cpc:has(.cpc-img) .cpc-body::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -5px -8px -3px;
+    border-radius: 10px;
+    background: rgba(255, 253, 252, .8);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    pointer-events: none;
+}
+.cpc:has(.cpc-img) .cpc-state {
+    padding: 2px 7px;
+    border-radius: 7px;
+    background: rgba(255, 253, 252, .86);
+}
+
+/* ============================================================
+   2026.12.22 cozy 手账风 · 软白 / 淡粉 / 淡紫 / 洞洞板
+   情侣空间首页 + 情侣券 8 种券形统一视觉
+   ============================================================ */
+#cps-root {
+    background: #efeff1;
+    color: #403b49;
+}
+
+/* ---------- 顶栏：悬浮磨砂胶囊 ---------- */
+#cps-root .cps-head {
+    flex: none;
+    position: relative;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 52px;
+    margin: calc(10px + env(safe-area-inset-top)) 12px 0;
+    padding: 0 8px;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, .72);
+    -webkit-backdrop-filter: blur(22px) saturate(1.45);
+    backdrop-filter: blur(22px) saturate(1.45);
+    border: 1px solid rgba(255, 255, 255, .86);
+    box-shadow: 0 6px 20px rgba(98, 86, 118, .07), inset 0 1px 0 rgba(255, 255, 255, .92);
+}
+#cps-root .cps-head .cps-title {
+    font-family: inherit;
+    font-size: calc(18px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #3f3a47;
+}
+#cps-root .cps-head .cps-ibtn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    color: #4d4757;
+}
+#cps-root .cps-head .cps-ibtn:active { background: rgba(238, 236, 244, .82); }
+#cps-root .cps-head .cps-ibtn svg { width: 20px; height: 20px; }
+
+/* ---------- 首页滚动区 ---------- */
+#cps-root .cps-scroll {
+    padding: 12px 12px calc(96px + env(safe-area-inset-bottom));
+}
+#cps-root .cps-bind {
+    flex: 1;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 0;
+}
+.cps-bind-inner {
+    width: 100%;
+    max-width: none;
+    align-items: stretch;
+    gap: 12px;
+}
+
+/* ---------- 主视觉：洞洞板 + 拍立得 + 纪念日日历 ---------- */
+.cps-board {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    flex: none;
+    border-radius: 24px;
+    overflow: hidden;
+    background-color: #fcfbfd;
+    background-image: radial-gradient(#dfdce6 1.35px, transparent 1.55px);
+    background-size: 19px 19px;
+    background-position: 7px 7px;
+    border: 1px solid rgba(255, 255, 255, .94);
+    box-shadow: 0 8px 24px rgba(98, 86, 118, .07), inset 0 0 0 1px rgba(230, 226, 237, .38);
+    animation: cpsiPop .32s cubic-bezier(.22, .85, .3, 1) both;
+}
+.cps-bunny {
+    position: absolute;
+    left: 2px;
+    top: 0;
+    width: 120px;
+    height: 150px;
+    z-index: 3;
+    pointer-events: none;
+    filter: drop-shadow(0 8px 10px rgba(107, 95, 125, .10));
+}
+.cps-moon {
+    position: absolute;
+    right: 8px;
+    top: 2px;
+    width: 112px;
+    height: 120px;
+    z-index: 2;
+    pointer-events: none;
+    filter: drop-shadow(0 8px 10px rgba(107, 95, 125, .10));
+}
+.cps-vase {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    width: 150px;
+    height: 80px;
+    z-index: 5;
+    pointer-events: none;
+}
+.cps-polaroid {
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    top: 36px;
+    width: 154px;
+    margin-left: -77px;
+    padding: 9px 9px 11px;
+    background: #ffffff;
+    border-radius: 4px;
+    box-shadow: 0 7px 18px rgba(98, 86, 118, .13), 0 1px 2px rgba(98, 86, 118, .06);
+    transform: rotate(-1.8deg);
+    text-align: center;
+}
+.cps-polaroid::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    top: -6px;
+    width: 52px;
+    height: 14px;
+    margin-left: -26px;
+    background: rgba(244, 231, 237, .86);
+    transform: rotate(2deg);
+    border-left: 1px dashed rgba(214, 190, 202, .5);
+    border-right: 1px dashed rgba(214, 190, 202, .5);
+}
+.cps-clip {
+    position: absolute;
+    z-index: 5;
+    top: -20px;
+    right: 22px;
+    width: 20px;
+    height: 38px;
+    transform: rotate(8deg);
+    filter: drop-shadow(0 1px 1px rgba(98, 86, 118, .10));
+}
+.cps-polaroid .cps-faces {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+}
+.cps-polaroid .cps-face {
+    width: 58px;
+    height: 58px;
+    padding: 0;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: #eee9f5;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 2px 7px rgba(98, 86, 118, .13);
+    color: #8f889c;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 20px;
+}
+.cps-polaroid .cps-face.me { position: relative; z-index: 2; transform: rotate(-4deg); }
+.cps-polaroid .cps-face.ta { margin-left: -10px; transform: rotate(4deg); }
+.cps-polaroid .cps-face img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.cps-polaroid .cps-face .ph { font-size: 20px; color: #8f889c; }
+.cps-youme {
+    margin-top: 9px;
+    font-family: "Avenir Next", "Trebuchet MS", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .01em;
+    line-height: 1.2;
+    color: #494353;
+}
+.cps-cal {
+    position: absolute;
+    z-index: 6;
+    right: 14px;
+    bottom: 18px;
+    width: 126px;
+    padding: 20px 8px 10px;
+    border-radius: 6px;
+    background: #f8e4ec;
+    color: #423c4a;
+    text-align: center;
+    transform: rotate(2.6deg);
+    box-shadow: 0 8px 18px rgba(148, 109, 127, .16), inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+.cps-cal::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 0;
+    height: 7px;
+    background: rgba(255, 255, 255, .32);
+    border-radius: 6px 6px 0 0;
+}
+.cps-cal-ring {
+    position: absolute;
+    top: -8px;
+    width: 8px;
+    height: 20px;
+    border-radius: 5px;
+    border: 2px solid #cfc8db;
+    background: rgba(255, 255, 255, .55);
+    box-shadow: 0 1px 2px rgba(98, 86, 118, .08);
+}
+.cps-cal-ring.l { left: 25px; }
+.cps-cal-ring.r { right: 25px; }
+.cps-cal-en {
+    display: block;
+    font-size: calc(8px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .16em;
+    line-height: 1;
+    color: #8c8399;
+}
+.cps-cal-num {
+    display: block;
+    margin-top: 5px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: calc(40px * var(--app-font-scale, 1));
+    font-weight: 700;
+    line-height: .98;
+    letter-spacing: -.03em;
+    color: #3d3847;
+}
+.cps-cal-sub {
+    display: block;
+    margin-top: 3px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    line-height: 1.1;
+    color: #6e667b;
+}
+.cps-cal-heart { display: block; width: 14px; height: 14px; margin: 6px auto 0; }
+
+/* ---------- 五项分栏 ---------- */
+.cps-dock {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    width: 100%;
+    padding: 10px 4px 9px;
+    background: #fffdfd;
+    border-radius: 22px;
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 6px 20px rgba(99, 87, 117, .06);
+}
+.cps-dock-tab {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 0 7px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: #8f8999;
+    font-family: inherit;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    letter-spacing: .01em;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    white-space: nowrap;
+}
+.cps-dock-ico {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #6d6779;
+    transition: background .18s ease, color .18s ease;
+}
+.cps-dock-ico svg { width: 22px; height: 22px; }
+.cps-dock-tab.on { color: #3f3a47; font-weight: 600; }
+.cps-dock-tab.on .cps-dock-ico { background: #f4e6ec; color: #403b49; }
+.cps-dock-tab.on::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 14px;
+    height: 2px;
+    margin-left: -7px;
+    border-radius: 2px;
+    background: #d9aebe;
+}
+
+/* ---------- 内容区卡片 ---------- */
+.cps-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    padding: 2px 0 4px;
+}
+.cps-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 24px;
+    padding: 2px 4px 0;
+}
+.cps-sec-head h2 {
+    margin: 0;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #3f3a47;
+}
+.cps-link {
+    margin: 0;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    color: #8d8798;
+    font-family: inherit;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-pcard {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 14px;
+    margin: 0;
+    border: 1px solid rgba(255, 255, 255, .94);
+    border-radius: 20px;
+    background: #fffdfd;
+    box-shadow: 0 6px 18px rgba(99, 87, 117, .055), 0 1px 2px rgba(99, 87, 117, .03);
+    color: #403b49;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .16s ease, background .16s ease;
+}
+button.cps-pcard:active { transform: scale(.985); background: #fbf9fc; }
+.cps-pcard.is-static { cursor: default; }
+.cps-pcard-ico {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #4b4556;
+}
+.cps-pcard-ico.pink { background: #f5e4eb; }
+.cps-pcard-ico.lav { background: #ece8f5; }
+.cps-pcard-ico svg { width: 21px; height: 21px; }
+.cps-pcard-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cps-pcard-tx b {
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: .01em;
+    color: #3d3846;
+}
+.cps-pcard-tx span {
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.35;
+    color: #938d9f;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cps-pill {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    min-width: 52px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .74);
+    border: 1px solid rgba(255, 255, 255, .96);
+    box-shadow: 0 3px 10px rgba(110, 96, 128, .10), inset 0 1px 0 #ffffff;
+    color: #4a4456;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .02em;
+    white-space: nowrap;
+}
+.cps-pill.dark {
+    min-width: 34px;
+    width: 34px;
+    padding: 0;
+    background: #403b49;
+    border-color: #403b49;
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(64, 59, 73, .18);
+}
+.cps-pill.dark svg { width: 16px; height: 16px; }
+.cps-panel-coupon {
+    position: relative;
+    width: 100%;
+    cursor: pointer;
+    filter: drop-shadow(0 8px 18px rgba(102, 90, 122, .08));
+}
+.cps-quiz-card { min-height: 78px; padding: 15px 16px; }
+.cps-quiz-art {
+    flex: none;
+    width: 46px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #f2eff5;
+    color: #7a7388;
+    box-shadow: inset 0 1px 2px rgba(98, 86, 118, .06);
+}
+.cps-quiz-art.q { justify-content: flex-end; padding-right: 7px; }
+.cps-quiz-art.q i {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #fffdfd;
+    font-family: Georgia, serif;
+    font-style: normal;
+    font-weight: 700;
+    font-size: 13px;
+    color: #6e677c;
+    box-shadow: 0 2px 5px rgba(98, 86, 118, .10);
+}
+.cps-quiz-art.ck { justify-content: flex-start; padding-left: 5px; }
+.cps-quiz-art.ck i {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #fffdfd;
+    color: #6e677c;
+    box-shadow: 0 2px 5px rgba(98, 86, 118, .10);
+}
+.cps-quiz-art.ck i + i { margin-left: -8px; }
+.cps-quiz-art.ck svg { width: 13px; height: 13px; }
+.cps-mood-card { min-height: 72px; }
+.cps-mood-card .cps-pcard-ico svg { width: 23px; height: 23px; }
+.cps-wish-add { padding: 8px 8px 8px 14px; gap: 8px; cursor: default; }
+.cps-wish-add input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    border: 0;
+    background: transparent;
+    outline: none;
+    color: #3f3a47;
+    font-family: inherit;
+    font-size: 13px;
+}
+.cps-wish-add input::placeholder { color: #b0aab9; }
+.cps-wish-list { display: flex; flex-direction: column; gap: 8px; }
+.cps-wish {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 12px 14px;
+    background: #fffdfd;
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 16px;
+    box-shadow: 0 4px 14px rgba(99, 87, 117, .045);
+}
+.cps-wish-check {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0;
+    border: 1.5px solid #d7d2e0;
+    border-radius: 50%;
+    background: #ffffff;
+    color: transparent;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-wish-check svg { width: 12px; height: 12px; }
+.cps-wish.is-done .cps-wish-check { background: #e9dcf0; border-color: #e2d1ea; color: #5a4a6a; }
+.cps-wish-tx { flex: 1; min-width: 0; font-size: calc(13px * var(--app-font-scale, 1)); line-height: 1.35; color: #444050; }
+.cps-wish.is-done .cps-wish-tx { color: #a49eae; text-decoration: line-through; }
+.cps-anniv-hero, .cps-anniv-next { cursor: default; }
+.cps-anniv-days { flex: none; font-size: calc(11.5px * var(--app-font-scale, 1)); color: #938d9f; }
+.cps-anniv-days b {
+    margin-right: 2px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 23px;
+    font-weight: 700;
+    color: #3e3948;
+}
+#cps-root .cps-unbind {
+    align-self: center;
+    margin: 2px 0 4px;
+    padding: 8px 18px;
+    color: #a39dad;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    letter-spacing: .05em;
+}
+
+/* ---------- 底部玻璃导航 ---------- */
+.cps-tabbar {
+    position: absolute;
+    z-index: 20;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 4px 10px;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, .76);
+    -webkit-backdrop-filter: blur(24px) saturate(1.45);
+    backdrop-filter: blur(24px) saturate(1.45);
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 10px 28px rgba(98, 86, 118, .10), inset 0 1px 0 #ffffff;
+}
+.cps-tabbar-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin: 0;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: #9a94a4;
+    font-family: inherit;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    letter-spacing: .02em;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-tabbar-ico { width: 26px; height: 26px; display: grid; place-items: center; }
+.cps-tabbar-ico svg { width: 21px; height: 21px; }
+.cps-tabbar-btn.on { color: #403b49; font-weight: 600; }
+#cps-root.cps-gate .cps-tabbar { display: none; }
+
+/* ---------- 子页面（券包 / DIY）：统一软白玻璃 ---------- */
+.cps-sub { background: #efeff1; color: #403b49; }
+.cps-sub .cps-subhead {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 52px;
+    margin: calc(10px + env(safe-area-inset-top)) 12px 0;
+    padding: 0 8px;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, .72);
+    -webkit-backdrop-filter: blur(22px) saturate(1.45);
+    backdrop-filter: blur(22px) saturate(1.45);
+    border: 1px solid rgba(255, 255, 255, .86);
+    box-shadow: 0 6px 20px rgba(98, 86, 118, .07), inset 0 1px 0 rgba(255, 255, 255, .92);
+}
+.cps-sub .cps-subtitle {
+    font-family: inherit;
+    font-size: calc(18px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #3f3a47;
+}
+.cps-sub .cps-ibtn {
+    width: 36px;
+    height: 36px;
+    background: transparent;
+    box-shadow: none;
+    color: #4d4757;
+}
+.cps-sub .cps-ibtn:active { background: rgba(238, 236, 244, .82); }
+.cps-sub .cps-subact {
+    height: 32px;
+    padding: 0 13px;
+    border: 1px solid rgba(255, 255, 255, .96);
+    background: rgba(255, 255, 255, .74);
+    box-shadow: 0 3px 10px rgba(110, 96, 128, .10), inset 0 1px 0 #ffffff;
+    color: #453f52;
+    font-weight: 600;
+}
+.cps-sub .cps-subact-ghost {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    pointer-events: none;
+}
+.cps-cps-scroll, .cps-diy-scroll { padding: 12px 12px calc(28px + env(safe-area-inset-bottom)); }
+.cps-tabs {
+    gap: 4px;
+    padding: 4px;
+    margin: 0 0 14px;
+    border-radius: 16px;
+    background: #e6e3ec;
+}
+.cps-tab {
+    height: 38px;
+    border-radius: 12px;
+    color: #8f899c;
+    font-size: calc(12px * var(--app-font-scale, 1));
+}
+.cps-tab.on {
+    background: #fffdfd;
+    color: #3f3a47;
+    box-shadow: 0 3px 10px rgba(98, 86, 118, .09);
+}
+.cps-coupon-list { gap: 14px; }
+.cps-coupon { filter: drop-shadow(0 7px 16px rgba(102, 89, 120, .10)); }
+.cps-coupon.is-used .cpc { opacity: .82; filter: grayscale(.35); }
+.cps-cp-empty { color: #a7a0b2; font-family: inherit; }
+.cps-panel-coupon .cpc, .cps-coupon .cpc, .cps-diy-preview .cpc { box-shadow: none; }
+
+/* ---------- 券面基础：软白洞洞纸 + 淡粉/淡紫 ---------- */
+.cpc {
+    padding: 16px 17px 15px;
+    border: 1px solid #f0edf3;
+    border-radius: 22px;
+    background-color: #fffdfd;
+    background-image: radial-gradient(#ece8f1 1px, transparent 1.15px);
+    background-size: 14px 14px;
+    background-position: 4px 4px;
+    color: #403b49;
+    box-shadow: 0 8px 22px rgba(99, 86, 117, .08), 0 1px 2px rgba(99, 86, 117, .04), inset 0 1px 0 #ffffff;
+    overflow: hidden;
+}
+.cpc-kicker {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
+    letter-spacing: .06em;
+    color: #a49caf;
+}
+.cpc-no {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: calc(9.5px * var(--app-font-scale, 1));
+    color: #b3acbd;
+}
+.cpc-title {
+    margin-top: 8px;
+    font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+    font-size: calc(24px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .06em;
+    line-height: 1.15;
+    color: #3c3647;
+}
+.cpc-desc {
+    margin-top: 7px;
+    max-width: 214px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    line-height: 1.65;
+    letter-spacing: .015em;
+    color: #8c8599;
+}
+.cpc-from {
+    font-size: calc(10px * var(--app-font-scale, 1));
+    letter-spacing: .03em;
+    color: #a29cab;
+}
+.cpc-mark {
+    width: 42px;
+    height: 42px;
+    border: 1px solid #eadfea;
+    border-radius: 50%;
+    background: rgba(250, 238, 243, .92);
+    color: #8a6d7e;
+    font-family: Georgia, "Songti SC", "STSong", serif;
+    font-size: 19px;
+    font-weight: 600;
+    box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(150, 119, 137, .08);
+}
+.cpc-act {
+    height: 30px;
+    min-width: 54px;
+    padding: 0 13px;
+    border: 1px solid rgba(255, 255, 255, .96);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .76);
+    color: #494255;
+    font-weight: 600;
+    letter-spacing: .04em;
+    box-shadow: 0 3px 9px rgba(110, 96, 128, .10), inset 0 1px 0 #ffffff;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+.cpc-act:active { transform: scale(.96); background: #ffffff; }
+.cpc-state { color: #9a93a5; font-size: calc(10px * var(--app-font-scale, 1)); }
+.cpc-notch {
+    background: #efeff1;
+    border: 1px solid #f0edf3;
+}
+.cpc-usedstamp {
+    border: 1.5px solid #cf9bae;
+    border-radius: 6px;
+    background: rgba(255, 250, 251, .9);
+    color: #b0768c;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+}
+.cpc-usedstamp-refused { border-color: #b9b3c6; color: #8e879c; }
+.cpc.is-declined { opacity: .8; }
+
+/* 样式 1：票根（淡紫虚线存根） */
+.cpc-stub {
+    padding-right: 94px;
+    border-radius: 20px;
+    background-color: #fffdfd;
+}
+.cpc-stub::before {
+    right: 78px;
+    border-left: 1.5px dashed #e3ddec;
+}
+.cpc-stub .cpc-notch { background: #efeff1; border-color: #f0edf3; }
+.cpc-stub .cpc-mark { right: 18px; top: 24px; background: rgba(244, 232, 238, .94); border-color: #eed8e1; color: #a9788b; }
+.cpc-stub .cpc-act { right: 11px; bottom: 12px; min-width: 56px; padding: 0 8px; font-size: calc(10.5px * var(--app-font-scale, 1)); }
+.cpc-stub .cpc-state { right: 12px; bottom: 15px; font-size: calc(9.5px * var(--app-font-scale, 1)); }
+.cpc-stub .cpc-usedstamp { right: 10px; bottom: 12px; }
+.cpc-stub .cpc-desc { max-width: 190px; }
+
+/* 样式 2：印章（淡紫侧栏 + 圆章） */
+.cpc-seal {
+    padding: 15px 16px 14px 112px;
+    border-radius: 18px;
+    background-color: #fffdfd;
+    background-image: radial-gradient(#ece8f1 1px, transparent 1.15px);
+    background-size: 14px 14px;
+}
+.cpc-seal::before {
+    width: 92px;
+    background: #efeaf6;
+    border-right: 1.5px dashed #ddd6e9;
+}
+.cpc-seal .cpc-mark {
+    left: 22px;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin-top: -24px;
+    font-size: 22px;
+    border-color: #e2d9ee;
+    background: #fffdfd;
+    color: #7c6c8e;
+    box-shadow: inset 0 1px 0 #ffffff, 0 3px 8px rgba(124, 108, 142, .10);
+}
+.cpc-seal .cpc-title { font-size: calc(22px * var(--app-font-scale, 1)); }
+.cpc-seal .cpc-desc { max-width: 200px; }
+
+/* 样式 3：邮票（淡紫齿孔 + 淡粉印章） */
+.cpc-stamp {
+    padding: 17px 16px 16px;
+    border-radius: 12px;
+    border: 3px dotted #d9d1e6;
+    background-color: #fffdfd;
+    background-image: radial-gradient(#f0ecf5 1px, transparent 1.15px);
+    background-size: 14px 14px;
+}
+.cpc-stamp::before { inset: 6px; border: 1px solid #f0ebf5; border-radius: 6px; }
+.cpc-stamp .cpc-body { padding-right: 48px; }
+.cpc-stamp .cpc-top { padding-right: 44px; }
+.cpc-stamp .cpc-title { font-size: calc(26px * var(--app-font-scale, 1)); letter-spacing: .1em; }
+.cpc-stamp .cpc-mark {
+    right: 22px;
+    top: 48px;
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+    background: #f8e9ef;
+    border-color: #efd8e2;
+    color: #ae7a8f;
+}
+.cpc-stamp .cpc-bot { margin-top: 15px; }
+
+/* 样式 4：缎带（淡紫手账旗） */
+.cpc-tag {
+    padding: 16px 18px 48px;
+    border: none;
+    border-radius: 18px 18px 0 0;
+    background-color: #ece7f5;
+    background-image: radial-gradient(rgba(255, 255, 255, .72) 1px, transparent 1.15px);
+    background-size: 14px 14px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 32px), 0 100%);
+}
+.cpc-tag .cpc-top { padding-right: 42px; }
+.cpc-tag .cpc-title { text-align: center; font-size: calc(23px * var(--app-font-scale, 1)); color: #3f394a; }
+.cpc-tag .cpc-desc { margin-left: auto; margin-right: auto; text-align: center; max-width: 232px; color: #837b91; }
+.cpc-tag .cpc-mark {
+    right: 18px;
+    top: 18px;
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+    background: rgba(255, 253, 253, .82);
+    border-color: #e2d9ee;
+    color: #7c6c8e;
+}
+.cpc-tag .cpc-bot { margin-top: 10px; padding-right: 58px; }
+.cpc-tag .cpc-act { bottom: 20px; }
+.cpc-tag .cpc-state { bottom: 22px; }
+.cpc-tag .cpc-usedstamp { bottom: 20px; }
+
+/* 样式 5：撕纸（淡紫胶带 + 粉印章） */
+.cpc-torn {
+    padding: 15px 16px 27px;
+    border: none;
+    border-radius: 14px 14px 0 0;
+    background-color: #fffdfd;
+    background-image: radial-gradient(#ece8f1 1px, transparent 1.15px);
+    background-size: 14px 14px;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), 93.75% 100%, 87.5% calc(100% - 6px), 81.25% 100%, 75% calc(100% - 6px), 68.75% 100%, 62.5% calc(100% - 6px), 56.25% 100%, 50% calc(100% - 6px), 43.75% 100%, 37.5% calc(100% - 6px), 31.25% 100%, 25% calc(100% - 6px), 18.75% 100%, 12.5% calc(100% - 6px), 6.25% 100%, 0 calc(100% - 6px));
+}
+.cpc-torn::before {
+    content: "";
+    position: absolute;
+    left: 20px;
+    top: 6px;
+    width: 44px;
+    height: 13px;
+    background: rgba(232, 223, 245, .92);
+    transform: rotate(-4deg);
+    border-left: 1px dashed rgba(255, 255, 255, .8);
+    border-right: 1px dashed rgba(255, 255, 255, .8);
+}
+.cpc-torn .cpc-top { padding-left: 48px; padding-right: 46px; }
+.cpc-torn .cpc-mark {
+    right: 18px;
+    top: 18px;
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+    background: #f8e9ef;
+    border-color: #efd8e2;
+    color: #ae7a8f;
+}
+.cpc-torn .cpc-desc { max-width: 220px; }
+.cpc-torn .cpc-bot { margin-top: 12px; }
+.cpc-torn .cpc-act { bottom: 20px; }
+.cpc-torn .cpc-state { bottom: 22px; }
+.cpc-torn .cpc-usedstamp { bottom: 20px; }
+
+/* 样式 6：胶囊（淡粉圆章 + 玻璃按钮） */
+.cpc-pill {
+    padding: 15px 88px 15px 82px;
+    min-height: 112px;
+    border-radius: 999px;
+    background-color: #fffdfd;
+    background-image: radial-gradient(#ece8f1 1px, transparent 1.15px);
+    background-size: 14px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.cpc-pill .cpc-mark {
+    left: 20px;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    background: #f7e5ec;
+    border-color: #efd6e0;
+    color: #ac778c;
+}
+.cpc-pill .cpc-title { margin-top: 5px; font-size: calc(22px * var(--app-font-scale, 1)); }
+.cpc-pill .cpc-desc { margin-top: 4px; max-width: 190px; font-size: calc(10.5px * var(--app-font-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpc-pill .cpc-bot { position: static; margin-top: 8px; padding-right: 0; min-height: 0; }
+.cpc-pill .cpc-act, .cpc-pill .cpc-state { top: 50%; bottom: auto; right: 16px; transform: translateY(-50%); }
+.cpc-pill .cpc-act:active { transform: translateY(-50%) scale(.96); }
+.cpc-pill .cpc-usedstamp { top: 50%; bottom: auto; right: 16px; transform: translateY(-50%) rotate(-9deg); }
+
+/* 样式 7：便签（淡粉日历纸 + 双环） */
+.cpc-note {
+    padding: 34px 20px 46px;
+    border-radius: 18px;
+    border: 1px solid #f3e2ea;
+    background-color: #f9e8ee;
+    background-image: radial-gradient(rgba(255, 255, 255, .72) 1px, transparent 1.15px);
+    background-size: 13px 13px;
+    text-align: center;
+}
+.cpc-note::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 14px;
+    border-top: 1px dashed rgba(206, 170, 187, .58);
+}
+.cpc-note .cpc-notch {
+    display: block;
+    width: 8px;
+    height: 20px;
+    border-radius: 5px;
+    border: 2px solid #c9bfd8;
+    background: rgba(255, 255, 255, .58);
+    right: auto;
+}
+.cpc-note .cpc-notch-t { left: 24px; top: 4px; }
+.cpc-note .cpc-notch-b { left: 56px; top: 4px; bottom: auto; }
+.cpc-note .cpc-top { justify-content: center; gap: 10px; padding-right: 34px; }
+.cpc-note .cpc-title {
+    font-family: Georgia, "Songti SC", "STSong", serif;
+    font-size: calc(27px * var(--app-font-scale, 1));
+    letter-spacing: .06em;
+    color: #3e3848;
+}
+.cpc-note .cpc-desc {
+    max-width: 230px;
+    margin-left: auto;
+    margin-right: auto;
+    color: #806e7e;
+}
+.cpc-note .cpc-mark {
+    right: 14px;
+    top: 14px;
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+    background: rgba(255, 255, 255, .76);
+    border-color: #eed3df;
+    color: #b57f95;
+}
+.cpc-note .cpc-bot { margin-top: 12px; padding-right: 58px; padding-left: 2px; }
+.cpc-note .cpc-act { bottom: 14px; right: 14px; }
+.cpc-note .cpc-state { bottom: 17px; right: 14px; }
+.cpc-note .cpc-usedstamp { bottom: 14px; right: 14px; }
+
+/* 样式 8：拍立得（白边相纸 + 淡紫胶带） */
+.cpc-polaroid {
+    padding: 16px 14px 46px;
+    border-radius: 6px 6px 12px 12px;
+    border: 1px solid #f1edf2;
+    background-color: #ffffff;
+    background-image: none;
+}
+.cpc-polaroid::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 1px;
+    width: 52px;
+    height: 15px;
+    margin-left: -26px;
+    background: rgba(232, 223, 244, .92);
+    transform: rotate(-2deg);
+    border-left: 1px dashed rgba(255, 255, 255, .8);
+    border-right: 1px dashed rgba(255, 255, 255, .8);
+}
+.cpc-polaroid .cpc-top { padding: 0 4px; }
+.cpc-polaroid .cpc-title {
+    font-family: "Avenir Next", "Trebuchet MS", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-weight: 600;
+    font-size: calc(23px * var(--app-font-scale, 1));
+    letter-spacing: .01em;
+    color: #403a4b;
+}
+.cpc-polaroid .cpc-desc { max-width: 220px; color: #8a8398; }
+.cpc-polaroid .cpc-mark {
+    right: 16px;
+    top: 30px;
+    width: 38px;
+    height: 38px;
+    background: #f7e8ee;
+    border-color: #efd7e1;
+    color: #ad768d;
+}
+.cpc-polaroid .cpc-bot { margin-top: 12px; padding-right: 58px; }
+.cpc-polaroid .cpc-act { bottom: 13px; right: 14px; }
+.cpc-polaroid .cpc-state { bottom: 16px; right: 14px; }
+.cpc-polaroid .cpc-usedstamp { bottom: 13px; right: 14px; }
+
+/* ---------- 弹层：兑现确认 / 问答 / 心情 ---------- */
+.cps-modalwrap { color: #403b49; }
+.cps-modal-bg { background: rgba(63, 55, 78, .16); }
+.cps-modalwrap .cpsi-modal {
+    border-radius: 26px;
+    border: 1px solid rgba(255, 255, 255, .88);
+    background: rgba(255, 253, 253, .95);
+    box-shadow: 0 20px 54px rgba(60, 52, 78, .16), 0 2px 8px rgba(60, 52, 78, .05);
+}
+.cps-modalwrap .cpsi-acts { border-top: 1px dashed #eee9f3; }
+.cps-modalwrap .cpsi-btn.ghost { color: #918a9e; }
+.cps-modalwrap .cpsi-btn.primary { border: 1px solid rgba(255, 255, 255, .96); background: #403b49; color: #ffffff; box-shadow: 0 6px 16px rgba(64, 59, 73, .18); }
+.cps-modalwrap .cpsi-btn.primary:disabled { background: #dcd7e4; border-color: #dcd7e4; color: #ffffff; box-shadow: none; }
+.cps-cmodal-t { color: #3f3a47; }
+.cps-cmodal-d { color: #8e879c; }
+.cps-cmodal-inp {
+    border: 1px solid #ebe6f0;
+    border-radius: 14px;
+    background: #f8f6fa;
+    color: #403b49;
+}
+.cps-cmodal-inp::placeholder { color: #b4adbf; }
+.cps-mini { padding: 22px 20px 16px; }
+.cps-mini-en {
+    padding-top: 4px;
+    text-align: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: 10px;
+    letter-spacing: .18em;
+    color: #a59db2;
+}
+.cps-mini-t {
+    margin: 8px 0 16px;
+    text-align: center;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .01em;
+    color: #3f3a47;
+}
+.cps-opts { display: flex; flex-direction: column; gap: 9px; }
+.cps-opt {
+    height: 44px;
+    margin: 0;
+    border: 1px solid #ebe6f0;
+    border-radius: 14px;
+    background: #faf8fc;
+    color: #494255;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-opt:active { background: #f1ecf5; }
+.cps-moodgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.cps-moodopt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    padding: 8px 2px 7px;
+    border: 1px solid #ebe6f0;
+    border-radius: 14px;
+    background: #faf8fc;
+    color: #6d667b;
+    font-family: inherit;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cps-moodopt-ico {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #f3e6ec;
+    color: #5d5369;
+}
+.cps-moodopt-ico svg { width: 22px; height: 22px; }
+.cps-mini .cpsi-acts { margin-top: 14px; }
+
+/* ---------- DIY 表单统一配色 ---------- */
+.cps-diy-sec { color: #9a93a5; letter-spacing: .1em; }
+.cps-chip {
+    border: 1px solid #ebe6f0;
+    background: #fffdfd;
+    color: #8d8699;
+}
+.cps-chip.on { background: #f3e6ec; border-color: #ecd6e0; color: #463f52; font-weight: 600; }
+.cps-field2 {
+    border: 1px solid #ebe6f0;
+    border-radius: 14px;
+    background: #fffdfd;
+}
+.cps-field2 > span { color: #9a93a5; }
+.cps-field2 input { color: #3f3a47; }
+.cps-field2 input::placeholder { color: #b8b1c2; }
+.cps-stylerow { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cps-stylebtn {
+    height: 42px;
+    padding: 0 7px;
+    gap: 5px;
+    border: 1px solid #ebe6f0;
+    border-radius: 13px;
+    background: #fffdfd;
+    color: #8d8699;
+    font-size: calc(11px * var(--app-font-scale, 1));
+}
+.cps-stylebtn.on { border-color: #dccbe6; background: #f5edf6; color: #443d50; font-weight: 600; }
+.cps-swatch { width: 19px; height: 15px; border-color: #d8cfe3; background: #fffdfd; }
+.cps-swatch-stub { border-radius: 4px 1px 1px 4px; border-right: 3px dashed #d8cfe3; }
+.cps-swatch-seal { background: linear-gradient(90deg, #ebe6f4 0 38%, #fffdfd 38% 100%); }
+.cps-swatch-stamp { border: 2px dotted #d8cfe3; border-radius: 2px; }
+.cps-swatch-tag { clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%); border: none; background: #e9e3f3; }
+.cps-swatch-torn { border: none; background: #f5e6ed; clip-path: polygon(0 0, 100% 0, 100% 75%, 85% 100%, 70% 75%, 55% 100%, 40% 75%, 25% 100%, 10% 75%, 0 100%); }
+.cps-swatch-pill { border-radius: 999px; background: #f5e6ed; }
+.cps-swatch-note { border: none; border-radius: 2px; background: #f8e4ec; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .7); }
+.cps-swatch-polaroid { border: 1px solid #ebe6f0; border-bottom: 4px solid #ece8f4; border-radius: 1px; background: #ffffff; }
+.cps-uploadbtn {
+    border: 1px dashed #d9d1e5;
+    border-radius: 14px;
+    background: #fffdfd;
+    color: #4a4456;
+}
+.cps-uploadbtn.ghost { border-style: solid; border-color: #ebe6f0; color: #918a9e; }
+.cps-scalerow { color: #918a9e; }
+.cps-scalerow i { color: #a39cab; }
+.cps-diy-send {
+    border: 1px solid rgba(255, 255, 255, .96);
+    border-radius: 16px;
+    background: #403b49;
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(64, 59, 73, .17);
+}
+.cps-diy-send:disabled { background: #ded9e5; border-color: #ded9e5; color: #ffffff; box-shadow: none; }
+
+/* ---------- 聊天 H5 券卡适配 ---------- */
+.cpc-bubble .cpc-note { padding-left: 16px; padding-right: 16px; }
+.cpc-bubble .cpc-note .cpc-desc { max-width: 174px; }
+.cpc-bubble .cpc-polaroid { padding-left: 12px; padding-right: 12px; }
+.cpc-bubble .cpc-polaroid .cpc-desc { max-width: 176px; }
+.cpc-bubble .cpc-notch { background: #f2f1f5; }
+.cpc:has(.cpc-img) .cpc-body::before { background: rgba(255, 253, 253, .82); }
+.cpc:has(.cpc-img) .cpc-state { background: rgba(255, 253, 253, .9); }
+.cps-mini .cps-mini-t + .cps-opts { margin-top: 2px; }
+
+/* ============================================================
+   cozy2：首页极简（只留拍立得纸条 + 纪念日纸条；空缺分栏）
+   ============================================================ */
+#cps-root .cps-board {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    height: auto;
+    min-height: 196px;
+    padding: 26px 18px 22px;
+    background-color: #fcfbfd !important;
+    background-image: radial-gradient(#dfdce6 1.35px, transparent 1.55px) !important;
+    background-size: 19px 19px !important;
+    background-position: 7px 7px !important;
+    border-radius: 24px;
+    overflow: hidden;
+}
+#cps-root .cps-polaroid {
+    position: relative;
+    left: auto;
+    top: auto;
+    margin: 0;
+    z-index: 2;
+    width: 144px;
+    flex: none;
+    padding: 10px 10px 12px;
+    border-radius: 5px;
+    background: #ffffff;
+    box-shadow: 0 7px 18px rgba(88, 76, 110, .14), 0 2px 3px rgba(88, 76, 110, .08);
+    transform: rotate(-2.6deg);
+}
+#cps-root .cps-polaroid::before,
+#cps-root .cps-clip,
+#cps-root .cps-cal-heart { display: none !important; }
+#cps-root .cps-cal {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: 0;
+    z-index: 3;
+    width: 124px;
+    flex: none;
+    padding: 20px 8px 11px;
+    border-radius: 6px;
+    background: #f8e4ec;
+    transform: rotate(2.4deg);
+    box-shadow: 0 7px 18px rgba(148, 109, 127, .17), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+#cps-root .cps-dock-gap {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    pointer-events: none;
+}
+#cps-root .cps-tabbar-gap {
+    display: block;
+    flex: 1 1 0;
+    pointer-events: none;
+}
+
+/* ============================================================
+   cozy2：情侣券重制（8 种不同配色与材质，立体券面，去掉圆章）
+   ============================================================ */
+.cpc-mark { display: none !important; }
+.cps-coupon-list { gap: 20px; }
+.cps-coupon, .cps-panel-coupon { filter: none !important; }
+.cps-coupon.is-used .cpc { opacity: .86; filter: saturate(.62) grayscale(.12); }
+
+.cpc {
+    --cpc-ink: #403b49;
+    --cpc-desc: #776b84;
+    --cpc-soft: #9a8ea8;
+    --cpc-edge: #d6cde3;
+    --cpc-btn: #f3edf9;
+    --cpc-btn-edge: #c3b5d8;
+    --cpc-shadow: 0 7px 0 var(--cpc-edge), 0 17px 26px rgba(78, 61, 100, .20), inset 0 2px 0 rgba(255, 255, 255, .88), inset 0 -2px 0 rgba(80, 58, 108, .08);
+    position: relative;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 3px;
+    padding: 16px 17px 14px;
+    border: 1.5px solid rgba(255, 255, 255, .78);
+    border-radius: 22px;
+    background-color: #fff;
+    background-image: linear-gradient(160deg, #fff 0%, #f4effa 100%);
+    color: var(--cpc-ink);
+    box-shadow: var(--cpc-shadow);
+    overflow: hidden;
+}
+.cps-panel-coupon .cpc, .cps-coupon .cpc, .cps-diy-preview .cpc { box-shadow: var(--cpc-shadow) !important; }
+.cpc .cpc-kicker { color: var(--cpc-soft); font-weight: 700; letter-spacing: .10em; }
+.cpc .cpc-no { color: var(--cpc-soft); font-weight: 600; }
+.cpc .cpc-title {
+    color: var(--cpc-ink);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .72), 0 2px 3px rgba(70, 50, 92, .08);
+}
+.cpc .cpc-desc { color: var(--cpc-desc); font-weight: 500; }
+.cpc .cpc-from { color: var(--cpc-soft); }
+.cpc .cpc-state { color: var(--cpc-soft); }
+.cpc .cpc-act {
+    height: 31px;
+    min-width: 56px;
+    padding: 0 13px;
+    border: 1px solid rgba(255, 255, 255, .94);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffffff 0%, var(--cpc-btn) 100%);
+    color: var(--cpc-ink);
+    font-weight: 700;
+    box-shadow: 0 3px 0 var(--cpc-btn-edge), 0 6px 11px rgba(66, 47, 90, .16), inset 0 1px 0 #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+.cpc .cpc-act:active {
+    transform: translateY(2px);
+    background: linear-gradient(180deg, #ffffff 0%, var(--cpc-btn) 100%);
+    box-shadow: 0 1px 0 var(--cpc-btn-edge), 0 3px 6px rgba(66, 47, 90, .14), inset 0 1px 0 #ffffff;
+}
+.cpc-pill .cpc-act:active { transform: translateY(calc(-50% + 2px)); }
+.cpc .cpc-usedstamp {
+    border: 1.5px solid rgba(255, 255, 255, .85);
+    border-radius: 8px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8eaf0 100%);
+    color: #ad6d88;
+    box-shadow: 0 2px 0 rgba(186, 122, 149, .45), 0 5px 10px rgba(120, 70, 95, .14), inset 0 1px 0 #ffffff;
+    font-weight: 700;
+}
+.cpc .cpc-usedstamp-refused { color: #857c96; box-shadow: 0 2px 0 rgba(143, 132, 163, .4), 0 5px 10px rgba(80, 70, 100, .12); }
+
+.cpc .cpc-deco {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-image: var(--cpc-deco);
+    mask-image: var(--cpc-deco);
+    filter: drop-shadow(0 3px 2px rgba(88, 58, 86, .28)) drop-shadow(0 1px 0 rgba(255, 255, 255, .55));
+}
+
+/* 1. 票根 · 草莓奶霜 */
+.cpc-stub {
+    --cpc-ink: #66243d;
+    --cpc-desc: #8d4c64;
+    --cpc-soft: #b4758c;
+    --cpc-edge: #e79fb8;
+    --cpc-btn: #ffe7f0;
+    --cpc-btn-edge: #dfa1b8;
+    --cpc-deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 28.5S3.5 21 3.5 12.2A7 7 0 0 1 16 7.3a7 7 0 0 1 12.5 4.9C28.5 21 16 28.5 16 28.5z'/%3E%3C/svg%3E");
+    padding: 17px 96px 16px 18px;
+    border-radius: 22px;
+    background-image: radial-gradient(rgba(255, 255, 255, .5) 1.1px, transparent 1.3px), linear-gradient(145deg, #ffe8f0 0%, #ffcddd 48%, #ffb8ce 100%);
+    background-size: 14px 14px, 100% 100%;
+    background-position: 4px 4px, 0 0;
+    box-shadow: var(--cpc-shadow);
+}
+.cpc-stub::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    top: 10px;
+    bottom: 10px;
+    right: 78px;
+    border-left: 2px dashed rgba(190, 104, 136, .48);
+}
+.cpc-stub .cpc-notch {
+    display: block;
+    width: 16px;
+    height: 16px;
+    background: #efeff1;
+    border-color: rgba(221, 155, 181, .55);
+    box-shadow: inset 0 2px 3px rgba(118, 58, 84, .22);
+}
+.cpc-stub .cpc-deco {
+    right: 25px;
+    top: 24px;
+    width: 28px;
+    height: 28px;
+    background: linear-gradient(145deg, #ffffff 0%, #ff8db1 42%, #d6497d 100%);
+}
+.cpc-stub .cpc-act { right: 11px; bottom: 13px; min-width: 56px; padding: 0 8px; font-size: calc(10.5px * var(--app-font-scale, 1)); }
+.cpc-stub .cpc-state, .cpc-stub .cpc-usedstamp { right: 11px; bottom: 12px; }
+
+/* 2. 卡包 · 香芋奶紫（左侧立体厚卡包，无圆章） */
+.cpc-seal {
+    --cpc-ink: #39285f;
+    --cpc-desc: #6c5b93;
+    --cpc-soft: #9482b8;
+    --cpc-edge: #a48cdb;
+    --cpc-btn: #ebe2ff;
+    --cpc-btn-edge: #b7a1e0;
+    --cpc-deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6.2 11.6L12.3 4h7.4l6.1 7.6L16 28.4z'/%3E%3C/svg%3E");
+    padding: 16px 17px 15px 116px;
+    border-radius: 20px;
+    background-image: radial-gradient(rgba(255, 255, 255, .78) 1.1px, transparent 1.3px), linear-gradient(150deg, #fcfaff 0%, #f0e8ff 54%, #e2d3ff 100%);
+    background-size: 14px 14px, 100% 100%;
+    background-position: 4px 4px, 0 0;
+    box-shadow: var(--cpc-shadow);
+}
+.cpc-seal::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 94px;
+    background: linear-gradient(155deg, #dccdff 0%, #bda7f3 55%, #a58be4 100%);
+    border-right: 0;
+    box-shadow: inset -4px 0 7px rgba(90, 60, 155, .18), inset 3px 3px 0 rgba(255, 255, 255, .55), inset -1px -2px 0 rgba(80, 52, 140, .16);
+}
+.cpc-seal::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    left: 12px;
+    top: 12px;
+    bottom: 12px;
+    width: 70px;
+    border: 1.5px dashed rgba(255, 255, 255, .62);
+    border-radius: 14px;
+    pointer-events: none;
+}
+.cpc-seal .cpc-deco {
+    left: 27px;
+    top: 50%;
+    width: 40px;
+    height: 40px;
+    margin-top: -20px;
+    background: linear-gradient(145deg, #ffffff 0%, #d0bdff 40%, #7d5fc9 100%);
+}
+.cpc-seal .cpc-title { font-size: calc(22px * var(--app-font-scale, 1)); }
+
+/* 3. 邮票 · 薄荷冰蓝 */
+.cpc-stamp {
+    --cpc-ink: #15475d;
+    --cpc-desc: #3d7087;
+    --cpc-soft: #6c99ae;
+    --cpc-edge: #86bfd7;
+    --cpc-btn: #e2f5fe;
+    --cpc-btn-edge: #9bcee1;
+    --cpc-deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2.8l4 8.4 9.2 1.1-6.8 6.3 1.8 9.1L16 23.1l-8.2 4.6 1.8-9.1L2.8 12.3 12 11.2z'/%3E%3C/svg%3E");
+    padding: 18px 17px 16px;
+    border-radius: 14px;
+    border: 3px dotted #ffffff;
+    background-image: radial-gradient(rgba(255, 255, 255, .72) 1.1px, transparent 1.3px), linear-gradient(150deg, #f5fdff 0%, #ddf2fb 55%, #c4e8f6 100%);
+    background-size: 13px 13px, 100% 100%;
+    background-position: 4px 4px, 0 0;
+    box-shadow: 0 7px 0 var(--cpc-edge), 0 17px 26px rgba(54, 106, 132, .22), inset 0 2px 0 rgba(255, 255, 255, .9), inset 0 0 0 1.5px rgba(120, 185, 211, .30);
+}
+.cpc-stamp::before {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border: 1.5px solid rgba(255, 255, 255, .86);
+    border-radius: 8px;
+    pointer-events: none;
+}
+.cpc-stamp .cpc-deco {
+    right: 20px;
+    top: 48px;
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(145deg, #fffbe2 0%, #ffdc7f 45%, #e6a52e 100%);
+}
+.cpc-stamp .cpc-top { padding-right: 44px; }
+.cpc-stamp .cpc-body { padding-right: 48px; }
+.cpc-stamp .cpc-title { font-size: calc(26px * var(--app-font-scale, 1)); letter-spacing: .1em; }
+.cpc-stamp .cpc-bot { margin-top: 15px; }
+
+/* 4. 缎带 · 蜜桃汽水 */
+.cpc-tag {
+    --cpc-ink: #682f1c;
+    --cpc-desc: #8e5238;
+    --cpc-soft: #b3765b;
+    --cpc-btn: #fff0e4;
+    --cpc-btn-edge: #e2aa8b;
+    --cpc-deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 28.5S3.5 21 3.5 12.2A7 7 0 0 1 16 7.3a7 7 0 0 1 12.5 4.9C28.5 21 16 28.5 16 28.5z'/%3E%3C/svg%3E");
+    padding: 17px 19px 50px;
+    border: none;
+    border-radius: 20px 20px 0 0;
+    background-image: radial-gradient(rgba(255, 255, 255, .55) 1.1px, transparent 1.3px), linear-gradient(160deg, #ffe9d6 0%, #ffcda9 52%, #ffb78a 100%);
+    background-size: 14px 14px, 100% 100%;
+    background-position: 4px 4px, 0 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 30px), 0 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .38);
+}
+.cpc-tag::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 7px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent);
+    pointer-events: none;
+}
+.cpc-tag .cpc-top { padding-right: 42px; }
+.cpc-tag .cpc-title { text-align: center; color: var(--cpc-ink); }
+.cpc-tag .cpc-desc { text-align: center; color: var(--cpc-desc); }
+.cpc-tag .cpc-deco {
+    right: 18px;
+    top: 18px;
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(145deg, #fff8ef 0%, #ff9a68 45%, #dc5c2d 100%);
+}
+.cpc-tag .cpc-bot { margin-top: 10px; padding-right: 58px; }
+.cpc-tag .cpc-act { bottom: 20px; }
+.cpc-tag .cpc-state, .cpc-tag .cpc-usedstamp { bottom: 20px; }
+
+/* 5. 撕纸 · 葡萄汽水 */
+.cpc-torn {
+    --cpc-ink: #332255;
+    --cpc-desc: #5e4b8b;
+    --cpc-soft: #8876b0;
+    --cpc-btn: #f0e9ff;
+    --cpc-btn-edge: #b5a2dd;
+    --cpc-deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M9.4 24.5h13.4a6.1 6.1 0 0 0 1.2-12.1 8.7 8.7 0 0 0-16.5-1.4 6.6 6.6 0 0 0 1.9 13.5z'/%3E%3C/svg%3E");
+    padding: 17px 18px 30px;
+    border: none;
+    border-radius: 18px 18px 0 0;
+    background-image: radial-gradient(rgba(255, 255, 255, .52) 1.1px, transparent 1.3px), linear-gradient(160deg, #f1e9ff 0%, #dacaff 50%, #c4acff 100%);
+    background-size: 14px 14px, 100% 100%;
+    background-position: 4px 4px, 0 0;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), 93.75% 100%, 87.5% calc(100% - 6px), 81.25% 100%, 75% calc(100% - 6px), 68.75% 100%, 62.5% calc(100% - 6px), 56.25% 100%, 50% calc(100% - 6px), 43.75% 100%, 37.5% calc(100% - 6px), 31.25% 100%, 25% calc(100% - 6px), 18.75% 100%, 12.5% calc(100% - 6px), 6.25% 100%, 0 calc(100% - 6px));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .36);
+}
+.cpc-torn::before {
+    content: "";
+    position: absolute;
+    z-index: 4;
+    left: 22px;
+    top: 8px;
+    width: 46px;
+    height: 14px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(224, 209, 255, .94));
+    transform: rotate(-4deg);
+    border-left: 1px dashed rgba(255, 255, 255, .9);
+    border-right: 1px dashed rgba(255, 255, 255, .9);
+    box-shadow: 0 2px 4px rgba(82, 58, 132, .22);
+}
+.cpc-torn .cpc-top { padding-left: 50px; padding-right: 46px; }
+.cpc-torn .cpc-deco {
+    right: 18px;
+    top: 18px;
+    width: 34px;
+    height: 34px;
+    background: linear-gradient(145deg, #ffffff 0%, #cdb9ff 45%, #7c5ec8 100%);
+}
+.cpc-torn .cpc-bot { margin-top: 12px; }
+.cpc-torn .cpc-act { bottom: 20px; }
+.cpc-torn .cpc-state, .cpc-torn .cpc-usedstamp { bottom: 20px; }
+
+/* 6. 胶囊 · 青提奶绿（高光立体胶囊） */
+.cpc-pill {
+    --cpc-ink: #124e38;
+    --cpc-desc: #2e6f56;
+    --cpc-soft: #5d9981;
+    --cpc-edge: #6dc2a0;
+    --cpc-btn: #e4fff2;
+    --cpc-btn-edge: #8acdb2;
+    --cpc-deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 28.5S3.5 21 3.5 12.2A7 7 0 0 1 16 7.3a7 7 0 0 1 12.5 4.9C28.5 21 16 28.5 16 28.5z'/%3E%3C/svg%3E");
+    padding: 15px 90px 15px 82px;
+    min-height: 114px;
+    border-radius: 999px;
+    background-image: radial-gradient(rgba(255, 255, 255, .55) 1.1px, transparent 1.3px), linear-gradient(150deg, #eafff4 0%, #bdf1d7 46%, #8de0bd 100%);
+    background-size: 13px 13px, 100% 100%;
+    background-position: 4px 4px, 0 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-shadow: 0 7px 0 var(--cpc-edge), 0 18px 28px rgba(40, 108, 85, .24), inset 0 3px 0 rgba(255, 255, 255, .92), inset 0 -5px 9px rgba(36, 118, 88, .16);
+}
+.cpc-pill::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: 62px;
+    top: 11px;
+    width: 126px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .88), rgba(255, 255, 255, 0));
+    transform: rotate(-4deg);
+    pointer-events: none;
+}
+.cpc-pill .cpc-deco {
+    left: 26px;
+    top: 50%;
+    width: 40px;
+    height: 40px;
+    margin-top: -20px;
+    background: linear-gradient(145deg, #ffffff 0%, #80e0b8 40%, #2b9971 100%);
+}
+.cpc-pill .cpc-title { margin-top: 5px; font-size: calc(22px * var(--app-font-scale, 1)); }
+.cpc-pill .cpc-desc { margin-top: 4px; max-width: 188px; font-size: calc(10.5px * var(--app-font-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpc-pill .cpc-bot { position: static; margin-top: 8px; padding-right: 0; min-height: 0; }
+.cpc-pill .cpc-act, .cpc-pill .cpc-state { top: 50%; bottom: auto; right: 16px; transform: translateY(-50%); }
+.cpc-pill .cpc-usedstamp { top: 50%; bottom: auto; right: 16px; transform: translateY(-50%) rotate(-9deg); }
+
+/* 7. 便签 · 黄油奶黄（金属双环 + 立体便签） */
+.cpc-note {
+    --cpc-ink: #59410f;
+    --cpc-desc: #836622;
+    --cpc-soft: #ad9042;
+    --cpc-edge: #e0bf6b;
+    --cpc-btn: #fff8e0;
+    --cpc-btn-edge: #dfc376;
+    --cpc-deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 28.5S3.5 21 3.5 12.2A7 7 0 0 1 16 7.3a7 7 0 0 1 12.5 4.9C28.5 21 16 28.5 16 28.5z'/%3E%3C/svg%3E");
+    padding: 36px 20px 48px;
+    border-radius: 16px 16px 20px 20px;
+    border: 1.5px solid rgba(255, 255, 255, .82);
+    background-color: #ffe9a6;
+    background-image: radial-gradient(rgba(255, 255, 255, .68) 1.1px, transparent 1.3px), linear-gradient(160deg, #fff9de 0%, #ffeba9 55%, #ffe087 100%);
+    background-size: 13px 13px, 100% 100%;
+    background-position: 4px 4px, 0 0;
+    text-align: center;
+    box-shadow: 0 7px 0 var(--cpc-edge), 0 17px 26px rgba(128, 98, 34, .22), inset 0 2px 0 rgba(255, 255, 255, .88), inset 0 -3px 6px rgba(166, 126, 36, .10);
+}
+.cpc-note::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 22px;
+    border-top: 1.5px dashed rgba(170, 134, 56, .46);
+}
+.cpc-note::after {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 16px;
+    background: linear-gradient(180deg, #fff3c4 0%, #ffe184 100%);
+    box-shadow: 0 2px 4px rgba(150, 110, 30, .18);
+    pointer-events: none;
+}
+.cpc-note .cpc-notch {
+    display: block;
+    width: 8px;
+    height: 20px;
+    border-radius: 5px;
+    border: 2px solid #b8953d;
+    background: linear-gradient(180deg, #ffffff 0%, #edd189 100%);
+    box-shadow: 0 2px 3px rgba(120, 88, 20, .22);
+    right: auto;
+}
+.cpc-note .cpc-notch-t { left: 24px; top: 4px; }
+.cpc-note .cpc-notch-b { left: 56px; top: 4px; bottom: auto; }
+.cpc-note .cpc-top { justify-content: center; gap: 10px; padding-right: 34px; }
+.cpc-note .cpc-title { font-family: Georgia, "Songti SC", "STSong", serif; font-size: calc(27px * var(--app-font-scale, 1)); letter-spacing: .06em; color: var(--cpc-ink); }
+.cpc-note .cpc-desc { max-width: 230px; margin-left: auto; margin-right: auto; color: var(--cpc-desc); }
+.cpc-note .cpc-deco {
+    right: 15px;
+    top: 24px;
+    width: 30px;
+    height: 30px;
+    background: linear-gradient(145deg, #ffffff 0%, #ffc45e 45%, #dd8a1e 100%);
+}
+.cpc-note .cpc-bot { margin-top: 12px; padding-right: 58px; padding-left: 2px; }
+.cpc-note .cpc-act { bottom: 14px; right: 14px; }
+.cpc-note .cpc-state, .cpc-note .cpc-usedstamp { bottom: 14px; right: 14px; }
+
+/* 8. 拍立得 · 海盐奶白（立体相纸 + 蓝色胶带） */
+.cpc-polaroid {
+    --cpc-ink: #27495f;
+    --cpc-desc: #4d6e85;
+    --cpc-soft: #7c9aad;
+    --cpc-edge: #b3d3e7;
+    --cpc-btn: #e7f5ff;
+    --cpc-btn-edge: #a2cbe2;
+    --cpc-deco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6.2 11.6L12.3 4h7.4l6.1 7.6L16 28.4z'/%3E%3C/svg%3E");
+    padding: 17px 14px 47px;
+    border-radius: 8px 8px 14px 14px;
+    border: 1.5px solid #ffffff;
+    background-color: #ffffff;
+    background-image: linear-gradient(180deg, #ffffff 0%, #fbfdff 55%, #ecf7ff 100%);
+    box-shadow: 0 8px 0 var(--cpc-edge), 0 19px 28px rgba(60, 102, 128, .23), inset 0 0 0 1px rgba(154, 202, 228, .35), inset 0 2px 0 #ffffff;
+}
+.cpc-polaroid::before {
+    content: "";
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    top: 0;
+    width: 56px;
+    height: 16px;
+    margin-left: -28px;
+    background: linear-gradient(180deg, rgba(207, 238, 255, .96), rgba(146, 204, 237, .94));
+    transform: rotate(-2deg);
+    border-left: 1px dashed rgba(255, 255, 255, .9);
+    border-right: 1px dashed rgba(255, 255, 255, .9);
+    box-shadow: 0 2px 4px rgba(75, 126, 158, .24);
+}
+.cpc-polaroid .cpc-body {
+    padding: 10px 10px 8px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #e9f6ff 0%, #f7fdff 100%);
+    box-shadow: inset 0 0 0 1px rgba(175, 212, 233, .45), 0 1px 0 #ffffff;
+}
+.cpc-polaroid .cpc-top { padding: 0 2px; }
+.cpc-polaroid .cpc-title { font-family: "Avenir Next", "Trebuchet MS", "PingFang SC", "Microsoft YaHei", sans-serif; font-weight: 700; color: var(--cpc-ink); }
+.cpc-polaroid .cpc-desc { color: var(--cpc-desc); }
+.cpc-polaroid .cpc-deco {
+    right: 18px;
+    top: 32px;
+    width: 30px;
+    height: 30px;
+    background: linear-gradient(145deg, #ffffff 0%, #9fd9ff 42%, #3f8fc4 100%);
+}
+.cpc-polaroid .cpc-bot { margin-top: 12px; padding-right: 58px; }
+.cpc-polaroid .cpc-act { bottom: 14px; right: 14px; }
+.cpc-polaroid .cpc-state, .cpc-polaroid .cpc-usedstamp { bottom: 14px; right: 14px; }
+
+/* 撕纸 / 缎带被裁切，3D 厚度放到外层 */
+.cps-coupon:has(.cpc-tag), .cps-panel-coupon:has(.cpc-tag), .cpc-bubble:has(.cpc-tag), .cps-diy-preview:has(.cpc-tag) {
+    filter: drop-shadow(0 6px 0 #dd9877) drop-shadow(0 15px 16px rgba(140, 82, 52, .22)) !important;
+}
+.cps-coupon:has(.cpc-torn), .cps-panel-coupon:has(.cpc-torn), .cpc-bubble:has(.cpc-torn), .cps-diy-preview:has(.cpc-torn) {
+    filter: drop-shadow(0 6px 0 #9b82d7) drop-shadow(0 15px 18px rgba(78, 52, 126, .24)) !important;
+}
+
+/* DIY 样式小色块同步新配色 */
+.cps-swatch { border-color: rgba(255, 255, 255, .9); box-shadow: 0 2px 0 rgba(90, 70, 110, .18); }
+.cps-swatch-stub { background: linear-gradient(135deg, #ffe9f1, #ffb9cf); border-right: 3px dashed rgba(190, 104, 136, .55); }
+.cps-swatch-seal { background: linear-gradient(90deg, #b9a3f0 0 38%, #f1e9ff 38% 100%); }
+.cps-swatch-stamp { background: #daf1fb; border: 2px dotted #ffffff; border-radius: 3px; }
+.cps-swatch-tag { background: linear-gradient(160deg, #ffe6d2, #ffb78a); }
+.cps-swatch-torn { background: linear-gradient(160deg, #e9dcff, #c4acff); }
+.cps-swatch-pill { background: linear-gradient(150deg, #d9ffed, #8de0bd); }
+.cps-swatch-note { background: linear-gradient(160deg, #fff7d6, #ffe37f); }
+.cps-swatch-polaroid { background: linear-gradient(180deg, #ffffff 0 55%, #bfdef0 55% 100%); border-radius: 2px; }
+
+/* 聊天 H5 券卡也跟随立体厚度 */
+.cps-coupon-list .cpc, .cpc-bubble .cpc { margin-bottom: 3px; }
+/* cozy2：顶部主卡布局调整（主卡框放大，头像纸条居中，纪念日缩小到右下角） */
+#cps-root .cps-board {
+    display: block;
+    position: relative;
+    height: 300px;
+    min-height: 300px;
+    padding: 0;
+}
+#cps-root .cps-polaroid {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: 0;
+    width: 150px;
+    z-index: 4;
+    transform: translate(-50%, -50%) rotate(-2.4deg);
+}
+#cps-root .cps-cal {
+    position: absolute;
+    left: auto;
+    right: 16px;
+    bottom: 14px;
+    margin: 0;
+    z-index: 5;
+    width: 100px;
+    padding: 15px 6px 8px;
+    transform: rotate(2.4deg);
+}
+#cps-root .cps-cal-ring {
+    top: -6px;
+    width: 6px;
+    height: 15px;
+    border-width: 1.5px;
+}
+#cps-root .cps-cal-ring.l { left: 18px; }
+#cps-root .cps-cal-ring.r { right: 18px; }
+#cps-root .cps-cal-en { font-size: calc(7px * var(--app-font-scale, 1)); letter-spacing: .12em; }
+#cps-root .cps-cal-num { margin-top: 3px; font-size: calc(31px * var(--app-font-scale, 1)); }
+#cps-root .cps-cal-sub { margin-top: 2px; font-size: calc(8.5px * var(--app-font-scale, 1)); }
+/* cozy2：券面去掉爱心 / 星星 / 云朵 / 菱形等装饰图标，内容铺开 */
+.cpc-deco { display: none !important; }
+.cpc-stamp .cpc-top { padding-right: 0; }
+.cpc-stamp .cpc-body { padding-right: 0; }
+.cpc-tag .cpc-top { padding-right: 0; }
+.cpc-torn .cpc-top { padding-right: 0; }
+.cpc-note .cpc-top { padding-right: 0; }
+.cpc-pill { padding-left: 40px; padding-right: 92px; }
+/* cozy2：券面底部统一重排（来源与「兑现」同一行，按钮样式统一） */
+.cpc .cpc-bot {
+    padding-right: 0;
+    min-height: 32px;
+    gap: 10px;
+}
+.cpc .cpc-from { flex: 1 1 auto; }
+.cpc .cpc-act {
+    position: static;
+    flex: none;
+    height: 32px;
+    min-width: 58px;
+    padding: 0 15px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    letter-spacing: .14em;
+    line-height: 1;
+}
+.cpc:has(.cpc-state) .cpc-bot, .cpc:has(.cpc-usedstamp) .cpc-bot { padding-right: 66px; }
+.cpc-stub .cpc-act, .cpc-stub .cpc-state { position: absolute; top: auto; right: 11px; bottom: 13px; }
+.cpc-stub .cpc-usedstamp { position: absolute; top: auto; right: 11px; bottom: 12px; }
+.cpc-pill .cpc-act, .cpc-pill .cpc-state { position: absolute; top: 50%; right: 16px; bottom: auto; transform: translateY(-50%); }
+.cpc-pill .cpc-act:active { transform: translateY(calc(-50% + 2px)); }
+.cpc-pill .cpc-usedstamp { position: absolute; top: 50%; right: 16px; bottom: auto; transform: translateY(-50%) rotate(-9deg); }
+/* cozy2：头像纸条顶部加回回形针 */
+#cps-root .cps-clip {
+    display: block !important;
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    top: -23px;
+    width: 21px;
+    height: 40px;
+    margin-left: -6px;
+    transform: rotate(8deg);
+    filter: drop-shadow(0 1px 2px rgba(88, 76, 110, .18));
+    pointer-events: none;
+    overflow: visible;
+}
+#cps-root .cps-polaroid { overflow: visible; }
+/* cozy2：头像纸条与回形针整体上移 */
+#cps-root .cps-polaroid {
+    top: 34px;
+    transform: translateX(-50%) rotate(-2.4deg);
+}
+/* 券面去掉「谁送给谁」后，底部按钮右对齐 */
+.cpc .cpc-bot {
+    justify-content: flex-end;
+    padding-right: 0 !important;
+}
+.cpc .cpc-from { display: none !important; }
+
+/* ============================================================
+   cozy2：情侣空间页面黑白化（顶部主卡区域保持原样）
+   ============================================================ */
+#cps-root .cps-dock-tab { color: #8d8a93; }
+#cps-root .cps-dock-tab.on { color: #141317; }
+#cps-root .cps-dock-ico { color: #55525b; }
+#cps-root .cps-dock-tab.on .cps-dock-ico { background: #1a191e; color: #ffffff; }
+#cps-root .cps-dock-tab.on::after { background: #1a191e !important; }
+#cps-root .cps-sec-head h2 { color: #17161a; }
+#cps-root .cps-link { color: #636069; }
+#cps-root .cps-pcard {
+    background: #ffffff;
+    border-color: #e8e7ea;
+    box-shadow: 0 6px 18px rgba(18, 17, 22, .06), 0 1px 2px rgba(18, 17, 22, .03);
+    color: #17161a;
+}
+#cps-root button.cps-pcard:active { background: #f4f4f5; }
+#cps-root .cps-pcard-ico,
+#cps-root .cps-pcard-ico.pink,
+#cps-root .cps-pcard-ico.lav { background: #f0eff1; color: #17161a; }
+#cps-root .cps-pcard-tx b { color: #17161a; }
+#cps-root .cps-pcard-tx span { color: #77747d; }
+#cps-root .cps-pill {
+    background: #18171c;
+    border-color: #18171c;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(18, 17, 22, .16);
+}
+#cps-root .cps-unbind { color: #77747d; }
+#cps-root .cps-anniv-days { color: #77747d; }
+#cps-root .cps-anniv-days b { color: #17161a; }
+#cps-root .cps-panel-coupon { display: none !important; }
+#cps-root .cps-tabbar-btn { color: #96939b; }
+#cps-root .cps-tabbar-btn.on { color: #141317; }
+
+/* 券包 / DIY 子页面黑白化 */
+#cps-root .cps-sub { background: #f4f4f5; color: #17161a; }
+#cps-root .cps-sub .cps-subhead {
+    border: 1px solid #e8e7ea;
+    background: rgba(255, 255, 255, .86);
+    box-shadow: 0 6px 18px rgba(18, 17, 22, .06), inset 0 1px 0 #ffffff;
+}
+#cps-root .cps-sub .cps-subtitle { color: #17161a; }
+#cps-root .cps-sub .cps-ibtn { background: transparent; color: #17161a; }
+#cps-root .cps-sub .cps-ibtn:active { background: #e8e8ea; }
+#cps-root .cps-sub .cps-subact {
+    background: #17161a;
+    border-color: #17161a;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(18, 17, 22, .18);
+}
+#cps-root .cps-sub .cps-subact-ghost {
+    background: transparent !important;
+    border-color: transparent !important;
+    color: transparent !important;
+    box-shadow: none !important;
+}
+#cps-root .cps-tabs { background: #e7e7e9; }
+#cps-root .cps-tab { color: #77747d; }
+#cps-root .cps-tab.on { background: #ffffff; color: #17161a; box-shadow: 0 2px 8px rgba(18, 17, 22, .10); }
+#cps-root .cps-cp-empty { color: #88858e; }
+#cps-root .cps-diy-sec { color: #77747d; }
+#cps-root .cps-chip { border-color: #e1e0e4; background: #ffffff; color: #636069; }
+#cps-root .cps-chip.on { border-color: #17161a; background: #17161a; color: #ffffff; font-weight: 600; }
+#cps-root .cps-stylebtn { border-color: #e1e0e4; background: #ffffff; color: #636069; box-shadow: 0 2px 6px rgba(18, 17, 22, .04); }
+#cps-root .cps-stylebtn.on { border-color: #17161a; background: #17161a; color: #ffffff; font-weight: 600; box-shadow: 0 4px 10px rgba(18, 17, 22, .18); }
+#cps-root .cps-swatch { filter: grayscale(1) contrast(.95); border-color: #d4d3d8; box-shadow: none; }
+#cps-root .cps-field2 { background: #ffffff; border-color: #e8e7ea; }
+#cps-root .cps-field2 > span { color: #77747d; }
+#cps-root .cps-field2 input { color: #17161a; }
+#cps-root .cps-field2 input::placeholder { color: #a5a2ab; }
+#cps-root .cps-uploadbtn { background: #ffffff; border-color: #d4d3d8; color: #17161a; }
+#cps-root .cps-uploadbtn.ghost { background: #f4f4f5; border-color: #e1e0e4; color: #5f5c65; }
+#cps-root .cps-scalerow { color: #5f5c65; }
+#cps-root .cps-scalerow i { color: #77747d; }
+#cps-root .cps-diy-send { background: #17161a; border-color: #17161a; color: #ffffff; box-shadow: 0 8px 20px rgba(18, 17, 22, .22); }
+#cps-root .cps-diy-send:disabled { background: #d9d8dd; border-color: #d9d8dd; color: #ffffff; box-shadow: none; }
+
+/* 弹层黑白化 */
+#cps-root .cps-modalwrap { color: #17161a; }
+#cps-root .cps-modal-bg { background: rgba(18, 17, 22, .20); }
+#cps-root .cps-modalwrap .cpsi-modal { border-color: #e8e7ea; background: #ffffff; box-shadow: 0 20px 54px rgba(18, 17, 22, .18), 0 2px 8px rgba(18, 17, 22, .05); }
+#cps-root .cps-modalwrap .cpsi-acts { border-top-color: #e7e6e9; }
+#cps-root .cps-modalwrap .cpsi-btn.ghost { color: #5f5c65; }
+#cps-root .cps-modalwrap .cpsi-btn.primary { background: #17161a; border-color: #17161a; color: #ffffff; box-shadow: 0 6px 16px rgba(18, 17, 22, .20); }
+#cps-root .cps-modalwrap .cpsi-btn.primary:disabled { background: #d9d8dd; border-color: #d9d8dd; color: #ffffff; box-shadow: none; }
+#cps-root .cps-cmodal-t { color: #17161a; }
+#cps-root .cps-cmodal-d { color: #77747d; }
+#cps-root .cps-cmodal-inp { border-color: #e1e0e4; background: #f6f6f7; color: #17161a; }
+/* ============================================================
+   cozy3：设置页（切换 / 邀请好友开通 / 解除绑定）
+   ============================================================ */
+#cps-root .cps-set-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 14px calc(34px + env(safe-area-inset-bottom));
+}
+#cps-root .cps-set-label {
+    margin: 6px 6px 9px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    letter-spacing: .08em;
+    color: #7d7a84;
+}
+#cps-root .cps-set-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+#cps-root .cps-set-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid #e8e7ea;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 6px 18px rgba(18, 17, 22, .05), 0 1px 2px rgba(18, 17, 22, .03);
+    color: #17161a;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#cps-root .cps-set-item.on { border-color: #17161a; box-shadow: 0 0 0 1px #17161a inset, 0 6px 18px rgba(18, 17, 22, .06); }
+#cps-root .cps-set-avatar {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: #f0eff1;
+    color: #17161a;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+}
+#cps-root .cps-set-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#cps-root .cps-set-name {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(14.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #17161a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#cps-root .cps-set-cur {
+    flex: none;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #17161a;
+    color: #ffffff;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    letter-spacing: .04em;
+}
+#cps-root .cps-set-radio {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid #c7c6ca;
+}
+#cps-root .cps-set-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin: 0 0 10px;
+    padding: 13px 14px;
+    border: 1px solid #e8e7ea;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 6px 18px rgba(18, 17, 22, .05), 0 1px 2px rgba(18, 17, 22, .03);
+    color: #17161a;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#cps-root .cps-set-row:active { background: #f4f4f5; }
+#cps-root .cps-set-ico {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: #f0eff1;
+    color: #17161a;
+}
+#cps-root .cps-set-ico svg { width: 20px; height: 20px; }
+#cps-root .cps-set-rowtx {
+    flex: 1;
+    min-width: 0;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: #17161a;
+}
+#cps-root .cps-set-row > svg { flex: none; width: 16px; height: 16px; color: #96939b; }
+/* 设置页内的邀请 / 解绑弹层统一黑白 */
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-modal {
+    background: rgba(255, 255, 255, .92);
+    border-color: #e8e7ea;
+    box-shadow: 0 22px 54px rgba(18, 17, 22, .20), 0 2px 8px rgba(18, 17, 22, .05), inset 0 1px 0 #ffffff;
+}
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-sec-t { color: #17161a; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-kao { background: #f0eff1; color: #5f5c65; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-rule { color: #b9b8be; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-rule::before { border-top-color: #e1e0e4; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-pick { color: #17161a; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-pick:not(:last-child)::after { border-bottom-color: #ecebf0; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-pick.on,
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-pick.waiting { background: #f2f2f4; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-pick:active { background: #ececef; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-idx,
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-mark,
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-face .ph { color: #8d8a93; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-face { border-color: #dedde2; color: #8d8a93; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-nm { color: #17161a; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-nm::before { color: #96939b; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-tag { border-color: #e1e0e4; background: #f2f2f4; color: #77747d; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-radio { border-color: #c7c6ca; background: #ffffff; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-pick.on .cpsi-radio { border-color: #17161a; background: #17161a; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-empty { color: #77747d; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-acts { border-top-color: #e7e6e9; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-btn.ghost { color: #5f5c65; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-btn.primary { border-color: #17161a; background: #17161a; color: #ffffff; box-shadow: 0 6px 16px rgba(18, 17, 22, .20); }
+#cps-root:not(.cps-gate) .cps-invitewrap .cpsi-btn.primary:disabled { border-color: #d9d8dd; background: #d9d8dd; color: #ffffff; box-shadow: none; }
+#cps-root:not(.cps-gate) .cps-invitewrap .cps-confirm-t { color: #17161a; }
+/* cozy4：顶部纪念日纸条细化（在一起第 N 天 + 开通日期，1~4 位数字自适应） */
+#cps-root .cps-cal {
+    width: 104px;
+    padding: 15px 6px 9px;
+}
+#cps-root .cps-cal-en { color: #8c8399; }
+#cps-root .cps-cal-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 2px;
+    margin-top: 4px;
+    line-height: 1;
+}
+#cps-root .cps-cal-pre {
+    font-size: calc(8.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #6e667b;
+    line-height: 1;
+}
+#cps-root .cps-cal-unit {
+    font-size: calc(9px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #5b5368;
+    line-height: 1;
+}
+#cps-root .cps-cal-num {
+    display: inline-block;
+    margin-top: 0;
+    font-size: calc(30px * var(--app-font-scale, 1));
+    line-height: .95;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+}
+#cps-root .cps-cal-d1 .cps-cal-num { font-size: calc(34px * var(--app-font-scale, 1)); }
+#cps-root .cps-cal-d2 .cps-cal-num { font-size: calc(31px * var(--app-font-scale, 1)); }
+#cps-root .cps-cal-d3 .cps-cal-num { font-size: calc(25px * var(--app-font-scale, 1)); }
+#cps-root .cps-cal-d4 .cps-cal-num { font-size: calc(21px * var(--app-font-scale, 1)); }
+#cps-root .cps-cal-sub {
+    margin-top: 4px;
+    font-family: "PingFang SC", "Microsoft YaHei", Georgia, serif;
+    font-style: normal;
+    font-size: calc(7.5px * var(--app-font-scale, 1));
+    line-height: 1.2;
+    letter-spacing: .02em;
+    color: #84798f;
+    white-space: nowrap;
+}
+/* ============================================================
+   cozy5：顶部两张纸条新固定方式
+   头像便签 = 银色回形针居中（极简白卡）
+   纪念日纸条 = 单颗黑色图钉（粉色便签 + 右下折角）
+   ============================================================ */
+#cps-root .cps-polaroid {
+    padding: 11px 9px 12px;
+    border: 1px solid #e3e1e7;
+    border-radius: 4px;
+    background: #ffffff;
+    transform: translateX(-50%) rotate(-1.8deg);
+    box-shadow: 0 7px 17px rgba(80, 75, 95, .14);
+}
+#cps-root .cps-clip {
+    top: -22px;
+    left: 50%;
+    width: 22px;
+    height: 42px;
+    margin-left: -11px;
+    transform: rotate(4deg);
+    filter: drop-shadow(0 1px 1px rgba(60, 55, 70, .18));
+}
+#cps-root .cps-youme {
+    margin-top: 8px;
+    font-family: "Courier New", "PingFang SC", monospace;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #3d3a43;
+    letter-spacing: .06em;
+}
+#cps-root .cps-cal {
+    width: 104px;
+    padding: 19px 6px 9px;
+    border-radius: 3px;
+    background: #f8e4ec;
+    transform: rotate(-2deg);
+    box-shadow: 0 7px 17px rgba(148, 109, 127, .19), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+#cps-root .cps-cal::before { display: none; }
+#cps-root .cps-cal::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 20px;
+    height: 20px;
+    clip-path: path('M 20 0 L 20 15.6 Q 20 20 15.6 20 L 0 20 Z');
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, .88) 50.9%, rgba(255, 255, 255, 0) 53.6%),
+        radial-gradient(75% 75% at 88% 88%, rgba(255, 255, 255, .38) 0%, rgba(255, 255, 255, 0) 46%),
+        linear-gradient(135deg, #fffafc 0%, #fff3f8 40%, #fbe4ee 56%, #f1cadb 74%, #dea7bd 92%, #cf91ab 100%);
+    filter: drop-shadow(-2px -2px 2px rgba(112, 56, 82, .44));
+    pointer-events: none;
+}
+#cps-root .cps-cal-pin {
+    position: absolute;
+    z-index: 7;
+    top: -8px;
+    left: 50%;
+    width: 16px;
+    height: 16px;
+    margin-left: -8px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #ffffff 0 8%, #7a7880 16%, #28262c 44%, #0b0b0d 100%);
+    box-shadow: 0 3px 3px rgba(0, 0, 0, .32), 0 0 0 1px rgba(0, 0, 0, .22);
+}
+#cps-root .cps-cal-pin::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 1.5px;
+    height: 5px;
+    margin-left: -.75px;
+    background: #8a8890;
+}
+
+/* ============================================================
+   cozy7：兑换券页内联（去掉「情侣券」标题 / 全部 / 入口卡，功能直接铺到首页）
+   ============================================================ */
+#cps-root .cps-inline-cps { width: 100%; }
+#cps-root .cps-inline-bar {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    margin: 4px 0 16px;
+}
+#cps-root .cps-inline-bar .cps-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+#cps-root .cps-inline-diy {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: #17161a;
+    color: #ffffff;
+    font-family: inherit;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(18, 17, 22, .18);
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#cps-root .cps-inline-diy svg { width: 19px; height: 19px; }
+#cps-root .cps-inline-diy:active { transform: translateY(1px); opacity: .9; }
+
+/* ============================================================
+   cozy8：券包内联三分列小券
+   ============================================================ */
+#cps-root .cps-inline-cps .cps-coupon-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 8px;
+    align-items: stretch;
+    padding-bottom: 4px;
+}
+#cps-root .cps-inline-cps .cps-coupon {
+    width: 100%;
+    min-width: 0;
+    height: 92px;
+}
+#cps-root .cps-inline-cps .cpc {
+    width: 100%;
+    height: 90px;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 10px 7px 8px;
+    border-radius: 15px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: center;
+    overflow: hidden;
+    box-shadow: 0 4px 0 var(--cpc-edge), 0 8px 12px rgba(78, 61, 100, .16), inset 0 1.5px 0 rgba(255, 255, 255, .86) !important;
+}
+#cps-root .cps-inline-cps .cpc .cpc-body {
+    position: relative;
+    z-index: 2;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 6px 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+#cps-root .cps-inline-cps .cpc .cpc-top {
+    position: absolute;
+    top: 0;
+    left: auto;
+    right: 2px;
+    padding: 0 !important;
+    display: block;
+}
+#cps-root .cps-inline-cps .cpc .cpc-kicker { display: none !important; }
+#cps-root .cps-inline-cps .cpc .cpc-no {
+    font-size: 7px;
+    line-height: 1;
+    letter-spacing: .04em;
+    opacity: .78;
+}
+#cps-root .cps-inline-cps .cpc .cpc-title {
+    margin: 0;
+    max-width: 100%;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    line-height: 1.2;
+    letter-spacing: .02em;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+}
+#cps-root .cps-inline-cps .cpc .cpc-desc { display: none !important; }
+#cps-root .cps-inline-cps .cpc .cpc-bot {
+    position: relative;
+    z-index: 3;
+    margin: 4px 0 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center !important;
+    gap: 0;
+}
+#cps-root .cps-inline-cps .cpc .cpc-act {
+    position: static !important;
+    flex: none;
+    height: 26px !important;
+    min-width: 50px !important;
+    padding: 0 10px !important;
+    border-radius: 999px;
+    font-size: calc(10px * var(--app-font-scale, 1)) !important;
+    letter-spacing: .06em !important;
+    line-height: 1;
+    box-shadow: 0 2px 0 var(--cpc-btn-edge), 0 3px 6px rgba(66, 47, 90, .14), inset 0 1px 0 #ffffff !important;
+}
+#cps-root .cps-inline-cps .cpc .cpc-act:active {
+    transform: translateY(1px) !important;
+    box-shadow: 0 1px 0 var(--cpc-btn-edge), 0 2px 4px rgba(66, 47, 90, .12) !important;
+}
+#cps-root .cps-inline-cps .cpc .cpc-state {
+    position: static !important;
+    transform: none !important;
+    font-size: calc(9.5px * var(--app-font-scale, 1)) !important;
+    line-height: 1;
+    white-space: nowrap;
+}
+#cps-root .cps-inline-cps .cpc .cpc-usedstamp {
+    position: absolute !important;
+    left: 50% !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: 8px !important;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 5px;
+    font-size: calc(9px * var(--app-font-scale, 1));
+    letter-spacing: .04em;
+    line-height: 18px;
+    white-space: nowrap;
+    transform: translateX(-50%) rotate(-4deg) !important;
+}
+#cps-root .cps-inline-cps .cpc .cpc-notch { display: none !important; }
+
+/* 1 票根 */
+#cps-root .cps-inline-cps .cpc-stub {
+    padding: 10px 7px 8px;
+    border-radius: 14px;
+}
+#cps-root .cps-inline-cps .cpc-stub::before { display: none; }
+
+/* 2 卡包 */
+#cps-root .cps-inline-cps .cpc-seal {
+    padding: 10px 7px 8px 26px;
+    border-radius: 14px;
+    background-size: 11px 11px, 100% 100%;
+}
+#cps-root .cps-inline-cps .cpc-seal::before {
+    width: 20px;
+    box-shadow: inset -2px 0 4px rgba(90, 60, 155, .18), inset 2px 2px 0 rgba(255, 255, 255, .55);
+}
+#cps-root .cps-inline-cps .cpc-seal::after { display: none; }
+
+/* 3 邮票 */
+#cps-root .cps-inline-cps .cpc-stamp {
+    padding: 10px 7px 8px;
+    border: 2px dotted #ffffff;
+    border-radius: 12px;
+    background-size: 11px 11px, 100% 100%;
+    box-shadow: 0 4px 0 var(--cpc-edge), 0 8px 12px rgba(54, 106, 132, .20), inset 0 1.5px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(120, 185, 211, .30) !important;
+}
+#cps-root .cps-inline-cps .cpc-stamp::before {
+    inset: 4px;
+    border-width: 1px;
+    border-radius: 7px;
+}
+
+/* 4 缎带 */
+#cps-root .cps-inline-cps .cpc-tag {
+    padding: 10px 7px 11px;
+    border-radius: 14px 14px 0 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 10px), 0 100%);
+    box-shadow: none !important;
+}
+#cps-root .cps-inline-cps .cpc-tag::before { left: 10px; right: 10px; top: 5px; height: 1.5px; }
+#cps-root .cps-inline-cps .cps-coupon:has(.cpc-tag) {
+    filter: drop-shadow(0 3px 0 #dd9877) drop-shadow(0 7px 8px rgba(140, 82, 52, .20)) !important;
+}
+
+/* 5 撕纸 */
+#cps-root .cps-inline-cps .cpc-torn {
+    padding: 10px 7px 11px;
+    border-radius: 14px 14px 0 0;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4px), 90% 100%, 80% calc(100% - 4px), 70% 100%, 60% calc(100% - 4px), 50% 100%, 40% calc(100% - 4px), 30% 100%, 20% calc(100% - 4px), 10% 100%, 0 calc(100% - 4px));
+    box-shadow: none !important;
+}
+#cps-root .cps-inline-cps .cpc-torn::before { display: none; }
+#cps-root .cps-inline-cps .cps-coupon:has(.cpc-torn) {
+    filter: drop-shadow(0 3px 0 #9b82d7) drop-shadow(0 7px 9px rgba(78, 52, 126, .20)) !important;
+}
+
+/* 6 胶囊 */
+#cps-root .cps-inline-cps .cpc-pill {
+    padding: 10px 7px 8px;
+    min-height: 0;
+    height: 90px;
+    border-radius: 999px;
+    justify-content: space-between;
+    box-shadow: 0 4px 0 var(--cpc-edge), 0 8px 12px rgba(40, 108, 85, .20), inset 0 2px 0 rgba(255, 255, 255, .92), inset 0 -3px 6px rgba(36, 118, 88, .16) !important;
+}
+#cps-root .cps-inline-cps .cpc-pill::before {
+    left: 50%;
+    top: 6px;
+    width: 40px;
+    height: 7px;
+    margin-left: -20px;
+    transform: rotate(-4deg);
+}
+#cps-root .cps-inline-cps .cpc-pill .cpc-top { display: none; }
+
+/* 7 便签 */
+#cps-root .cps-inline-cps .cpc-note {
+    padding: 17px 7px 8px;
+    border-radius: 12px 12px 14px 14px;
+    background-size: 11px 11px, 100% 100%;
+    box-shadow: 0 4px 0 var(--cpc-edge), 0 8px 12px rgba(128, 98, 34, .18), inset 0 1.5px 0 rgba(255, 255, 255, .88), inset 0 -2px 4px rgba(166, 126, 36, .10) !important;
+}
+#cps-root .cps-inline-cps .cpc-note::before { top: 11px; border-top-width: 1px; }
+#cps-root .cps-inline-cps .cpc-note::after { height: 9px; box-shadow: 0 1px 2px rgba(150, 110, 30, .16); }
+#cps-root .cps-inline-cps .cpc-note .cpc-top { display: none; }
+#cps-root .cps-inline-cps .cpc-note .cpc-notch {
+    display: block !important;
+    width: 5px;
+    height: 9px;
+    border-width: 1.2px;
+    border-radius: 3px;
+    box-shadow: 0 1px 1.5px rgba(120, 88, 20, .22);
+}
+#cps-root .cps-inline-cps .cpc-note .cpc-notch-t { left: 49px; top: 2px; }
+#cps-root .cps-inline-cps .cpc-note .cpc-notch-b { left: 61px; top: 2px; }
+
+/* 8 拍立得 */
+#cps-root .cps-inline-cps .cpc-polaroid {
+    padding: 13px 7px 8px;
+    border: 1px solid #ffffff;
+    border-radius: 7px 7px 11px 11px;
+    box-shadow: 0 4px 0 var(--cpc-edge), 0 8px 12px rgba(60, 102, 128, .20), inset 0 0 0 1px rgba(154, 202, 228, .35), inset 0 1.5px 0 #ffffff !important;
+}
+#cps-root .cps-inline-cps .cpc-polaroid::before {
+    top: 0;
+    width: 34px;
+    height: 7px;
+    margin-left: -17px;
+    box-shadow: 0 1px 2px rgba(75, 126, 158, .24);
+}
+#cps-root .cps-inline-cps .cpc-polaroid .cpc-body {
+    padding: 6px 3px 3px;
+    border-radius: 3px;
+}
+#cps-root .cps-inline-cps .cpc-polaroid .cpc-top { top: 2px; right: 2px; }
+
+/* ============================================================
+   cozy9：删掉所有券面样式 —— 上传图片直接做封面 + 下方手写券名
+   ============================================================ */
+.cpc.cpc-photo {
+    position: relative;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #17161a;
+    font-family: inherit;
+    line-height: 1.3;
+    text-align: left;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    box-shadow: none !important;
+}
+.cpc.cpc-photo::before,
+.cpc.cpc-photo::after { display: none !important; content: none !important; }
+.cpc-photo .cpc-cover {
+    position: relative;
+    flex: none;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-radius: 13px;
+    overflow: hidden;
+    background: transparent;
+    box-shadow: none;
+}
+.cpc-photo .cpc-cover img,
+.cpc-photo .cpc-img {
+    position: static !important;
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: contain;
+    transform: none !important;
+    border-radius: 0 !important;
+    outline: 0 !important;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.cpc-photo .cpc-cover-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    color: #aaa7b0;
+    background: #ecebee;
+}
+.cpc-photo .cpc-cover-empty svg { width: 28px; height: 28px; }
+.cpc-photo .cpc-name {
+    margin-top: 8px;
+    padding: 0 2px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: .01em;
+    color: #17161a;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cps-coupon-list.cps-list-out .cpc-photo .cpc-name { text-align: center; }
+.cpc-photo .cpc-bot {
+    position: relative;
+    z-index: 1;
+    margin: 6px 0 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start !important;
+    gap: 0;
+}
+.cpc-photo .cpc-act {
+    position: static !important;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px !important;
+    min-width: 0 !important;
+    padding: 0 14px !important;
+    margin: 0;
+    border: 1px solid rgba(255, 255, 255, .62) !important;
+    border-radius: 999px;
+    background:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg,
+            rgba(255, 255, 255, .62) 0%,
+            rgba(255, 255, 255, .26) 46%,
+            rgba(255, 255, 255, .44) 100%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    color: #17171a !important;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: calc(11px * var(--app-font-scale, 1)) !important;
+    font-weight: 600;
+    letter-spacing: .01em !important;
+    line-height: 1;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .45),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, .55),
+        0 2px 4px rgba(20, 26, 38, .05),
+        0 6px 16px rgba(20, 26, 38, .10) !important;
+    transform: none !important;
+    transition: transform .16s cubic-bezier(.3, .8, .3, 1), box-shadow .28s ease, background .28s ease, filter .28s ease;
+    cursor: pointer;
+    user-select: none;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cpc-photo .cpc-act:active {
+    transform: scale(.965) !important;
+    opacity: 1 !important;
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, .08),
+        inset 0 -1px 1px rgba(255, 255, 255, .35),
+        0 2px 6px rgba(20, 26, 38, .10) !important;
+}
+@media (hover: hover) {
+    .cpc-photo .cpc-act:hover { transform: translateY(-1px) !important; filter: brightness(1.03); }
+}
+.cpc-photo .cpc-state {
+    position: static !important;
+    transform: none !important;
+    margin: 0;
+    padding: 0;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    line-height: 1.3;
+    letter-spacing: .02em;
+    color: #77747d;
+    white-space: nowrap;
+}
+
+/* 首页内联券包：三列，图片直接显示，无外框 */
+#cps-root .cps-inline-cps .cps-coupon-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 17px 9px;
+    align-items: start;
+    padding-bottom: 6px;
+}
+#cps-root .cps-inline-cps .cps-coupon {
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    filter: none !important;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+#cps-root .cps-inline-cps .cps-coupon.is-used .cpc.cpc-photo,
+#cps-root .cps-inline-cps .cpc.cpc-photo {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    text-align: left;
+    overflow: visible;
+}
+#cps-root .cps-inline-cps .cps-coupon.is-used .cpc-photo .cpc-cover img { opacity: .72; }
+#cps-root .cps-inline-cps .cpc-photo .cpc-cover { aspect-ratio: auto; height: auto; border-radius: 13px; }
+#cps-root .cps-inline-cps .cpc-photo .cpc-name { margin-top: 8px; font-size: calc(12.5px * var(--app-font-scale, 1)); }
+#cps-root .cps-inline-cps .cps-coupon-list.cps-list-out .cpc-photo .cpc-name { text-align: center; }
+#cps-root .cps-inline-cps .cpc-photo .cpc-bot { margin-top: 6px !important; justify-content: flex-start !important; }
+#cps-root .cps-inline-cps .cpc-photo .cpc-act { height: 32px !important; min-width: 0 !important; padding: 0 14px !important; }
+#cps-root .cps-inline-cps .cps-cp-empty { grid-column: 1 / -1; }
+
+/* DIY：预览图无框，名称在下面 */
+.cps-diy-preview {
+    padding: 6px 0 16px;
+    filter: none !important;
+}
+.cps-diy-preview .cpc.cpc-photo {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none !important;
+}
+.cps-diy-preview .cpc-photo .cpc-cover {
+    aspect-ratio: auto;
+    height: auto;
+    border-radius: 14px;
+}
+.cps-diy-preview .cpc-photo .cpc-name {
+    margin-top: 10px;
+    padding: 0 2px;
+    font-size: calc(15px * var(--app-font-scale, 1));
+}
+.cps-diy-preview .cpc-photo .cpc-cover-empty svg { width: 34px; height: 34px; }
+
+/* 聊天 H5 券卡：图片直接显示 + 下方券名 */
+.cpc-bubble .cpc.cpc-photo {
+    width: 252px;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none !important;
+}
+.cpc-bubble .cpc-photo .cpc-cover {
+    aspect-ratio: auto;
+    height: auto;
+    border-radius: 14px;
+}
+.cpc-bubble .cpc-photo .cpc-name {
+    margin-top: 9px;
+    padding: 0 2px;
+    font-size: calc(14px * var(--app-font-scale, 1));
+}
+.cpc-bubble .cpc-photo .cpc-bot { margin-top: 5px !important; }
+
+/* ============================================================
+   cozy10：券有效期 + 已上传图片预设
+   ============================================================ */
+.cpc-photo .cpc-meta {
+    margin-top: 4px;
+    padding: 0 2px;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    line-height: 1.3;
+    letter-spacing: .02em;
+    color: #8d8993;
+    text-align: left;
+}
+.cpc.cpc-photo.is-expired .cpc-img {
+    opacity: .36;
+    filter: grayscale(1);
+}
+.cpc.cpc-photo.is-expired .cpc-name { color: #9d99a3; }
+.cpc-photo .cpc-state.cpc-expired {
+    color: #9d99a3;
+    font-weight: 600;
+}
+#cps-root .cps-diy-valid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 4px;
+}
+#cps-root .cps-vpill {
+    height: 36px;
+    padding: 0 15px;
+    border: 1px solid #e4e2e7;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #716d77;
+    font-family: inherit;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#cps-root .cps-vpill.on {
+    border-color: #17161a;
+    background: #17161a;
+    color: #ffffff;
+}
+#cps-root .cps-diy-custom {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #5f5b65;
+}
+#cps-root .cps-diy-custom input {
+    width: 92px;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid #e4e2e7;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #17161a;
+    font-family: inherit;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    outline: 0;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
+}
+#cps-root .cps-preset-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 10px;
+    margin-bottom: 4px;
+}
+#cps-root .cps-preset {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #17161a;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#cps-root .cps-preset-img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: transparent;
+}
+#cps-root .cps-preset-img img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
+#cps-root .cps-preset.on .cps-preset-img {
+    box-shadow: 0 0 0 2px #17161a;
+}
+#cps-root .cps-preset-name {
+    display: block;
+    margin-top: 5px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1.3;
+    color: #33313a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 聊天券卡只显示封面图，不显示券名文字 */
+.cpc-bubble .cpc-photo .cpc-name { display: none !important; }
+
+/* 收到的券：默认占位封面；长按券卡弹出设置后可更换图片 */
+.cpc-photo .cpc-bot { gap: 6px; flex-wrap: wrap; }
+.cpc-photo .cpc-cover-empty { background: #f1f0f3; color: #9b97a2; }
+
+/* 券设置弹层：液态玻璃按钮 */
+.cps-cset-acts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+}
+.cps-glass-act {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 40px;
+    padding: 0 18px;
+    border: 1px solid rgba(255, 255, 255, .62);
+    border-radius: 999px;
+    background:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg,
+            rgba(255, 255, 255, .62) 0%,
+            rgba(255, 255, 255, .26) 46%,
+            rgba(255, 255, 255, .44) 100%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    color: #17171a;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: .01em;
+    line-height: 1;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .45),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, .55),
+        0 2px 4px rgba(20, 26, 38, .05),
+        0 6px 16px rgba(20, 26, 38, .10);
+    cursor: pointer;
+    user-select: none;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .16s cubic-bezier(.3, .8, .3, 1), box-shadow .28s ease, background .28s ease, filter .28s ease;
+}
+.cps-glass-act:active {
+    transform: scale(.965);
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, .08),
+        inset 0 -1px 1px rgba(255, 255, 255, .35),
+        0 2px 6px rgba(20, 26, 38, .10);
+}
+.cps-glass-act-ghost { color: #6f6c76; }
+
+#cps-root .cps-inline-cps .cpc.cpc-photo .cpc-act {
+    height: 32px !important;
+    min-width: 0 !important;
+    padding: 0 14px !important;
+    font-size: calc(11px * var(--app-font-scale, 1)) !important;
+    letter-spacing: .01em !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .45),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, .55),
+        0 2px 4px rgba(20, 26, 38, .05),
+        0 6px 16px rgba(20, 26, 38, .10) !important;
+}
+#cps-root .cps-inline-cps .cpc.cpc-photo .cpc-act:active {
+    transform: scale(.965) !important;
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, .08),
+        inset 0 -1px 1px rgba(255, 255, 255, .35),
+        0 2px 6px rgba(20, 26, 38, .10) !important;
+}
+
+/* 券包网格：不管原图比例如何，每张券的封面区域统一为同尺寸方框，图片等比缩小居中不裁剪 */
+#cps-root .cps-inline-cps .cps-coupon-list .cpc-photo .cpc-cover {
+    aspect-ratio: 1 / 1;
+    height: auto;
+}
+#cps-root .cps-inline-cps .cps-coupon-list .cpc-photo .cpc-cover img,
+#cps-root .cps-inline-cps .cps-coupon-list .cpc-photo .cpc-img {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+}
+
+/* ============================================================
+   纪念日页面：在一起纪念卡 + 百天里程碑 + 微信记录统计 + 自定义纪念日清单
+   ============================================================ */
+#cps-root .cps-anniv-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 10px 0 4px;
+}
+#cps-root .cps-anniv-stat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px 12px;
+    border: 1px solid #e8e7ea;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 6px 18px rgba(18, 17, 22, .06), 0 1px 2px rgba(18, 17, 22, .03);
+}
+#cps-root .cps-anniv-stat-ico {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: #f4f4f5;
+    color: #17161a;
+}
+#cps-root .cps-anniv-stat-ico svg { width: 18px; height: 18px; }
+#cps-root .cps-anniv-stat-tx {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+#cps-root .cps-anniv-stat-tx i {
+    font-style: normal;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    line-height: 1.1;
+    color: #8b8891;
+    white-space: nowrap;
+}
+#cps-root .cps-anniv-stat-tx b {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: calc(22px * var(--app-font-scale, 1));
+    line-height: 1;
+    color: #17161a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#cps-root .cps-anniv-stat-tx em {
+    margin-left: 1px;
+    font-style: normal;
+    font-family: inherit;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    color: #77747d;
+}
+#cps-root .cps-anniv-head { margin-top: 6px; }
+#cps-root .cps-anniv-plus {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: #17161a;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(18, 17, 22, .18);
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#cps-root .cps-anniv-plus svg { width: 18px; height: 18px; }
+#cps-root .cps-anniv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+}
+#cps-root .cps-anniv-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 12px 12px 13px;
+    border: 1px solid #e8e7ea;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 6px 18px rgba(18, 17, 22, .06), 0 1px 2px rgba(18, 17, 22, .03);
+    color: #17161a;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .16s ease, background .16s ease;
+}
+#cps-root .cps-anniv-row:active { transform: scale(.99); background: #fbfbfc; }
+#cps-root .cps-anniv-date {
+    width: 44px;
+    height: 48px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    border-radius: 14px;
+    background: #f4f4f5;
+}
+#cps-root .cps-anniv-date i { font-style: normal; font-size: 10px; color: #77747d; }
+#cps-root .cps-anniv-date b {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 20px;
+    line-height: 1;
+    color: #17161a;
+}
+#cps-root .cps-anniv-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+#cps-root .cps-anniv-main b {
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1.25;
+    color: #17161a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#cps-root .cps-anniv-main span {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    line-height: 1.3;
+    color: #8b8891;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#cps-root .cps-anniv-when {
+    flex: none;
+    min-width: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+#cps-root .cps-anniv-when b {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 21px;
+    line-height: 1;
+    color: #17161a;
+}
+#cps-root .cps-anniv-when i { font-style: normal; font-size: 10px; color: #77747d; }
+#cps-root .cps-anniv-when.is-today b { font-size: 16px; }
+#cps-root .cps-anniv-when.is-past b { color: #96939b; }
+#cps-root .cps-anniv-go {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: #b5b2bb;
+}
+#cps-root .cps-anniv-go svg { width: 12px; height: 12px; }
+#cps-root .cps-anniv-empty {
+    padding: 24px 14px;
+    border: 1px dashed #dedce3;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .6);
+    text-align: center;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #96939b;
+}
+
+/* 纪念日新增 / 编辑弹层 */
+.cps-anniv-form { padding: 0 20px 16px; }
+.cps-anniv-field {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.cps-anniv-field label {
+    padding-left: 2px;
+    text-align: left;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #77747d;
+}
+.cps-anniv-form .cps-anniv-inp {
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid #e1e0e4;
+    border-radius: 14px;
+    background: #f6f6f7;
+    color: #17161a;
+    font-family: inherit;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    box-sizing: border-box;
+    outline: none;
+}
+.cps-anniv-form .cps-anniv-inp:focus { border-color: #17161a; background: #ffffff; }
+.cps-anniv-repeat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 46px;
+    margin-top: 12px;
+    padding: 0 12px;
+    border: 1px solid #e8e7ea;
+    border-radius: 14px;
+    background: #f6f6f7;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #17161a;
+}
+.cps-anniv-repeat { position: relative; }
+.cps-anniv-repeat input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.cps-anniv-repeat .cps-anniv-switch {
+    position: relative;
+    display: block;
+    width: 42px;
+    height: 24px;
+    flex: none;
+    border-radius: 999px;
+    background: #d8d6dd;
+    transition: background .2s ease;
+}
+.cps-anniv-repeat .cps-anniv-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(18, 17, 22, .22);
+    transition: transform .2s ease;
+}
+.cps-anniv-repeat input:checked + .cps-anniv-switch { background: #17161a; }
+.cps-anniv-repeat input:checked + .cps-anniv-switch::after { transform: translateX(18px); }
+.cps-anniv-modal .cpsi-acts { margin-top: 16px; }
+.cps-anniv-del {
+    display: block;
+    margin: 12px auto 0;
+    padding: 6px 10px;
+    border: 0;
+    background: transparent;
+    color: #8a8790;
+    font-family: inherit;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    cursor: pointer;
+}
+
+/* 聊天里识别到「第一次见面 / 第一次旅行」等纪念日时，在消息下方给一个加入提示 */
+#message-area .cps-anniv-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: min(286px, calc(100vw - 74px));
+    margin-top: 7px;
+    padding: 7px 7px 7px 9px;
+    border: 1px solid #e6e4ea;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .9);
+    box-shadow: 0 5px 16px rgba(18, 17, 22, .07), 0 1px 2px rgba(18, 17, 22, .03);
+    box-sizing: border-box;
+    color: #17161a;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", system-ui, sans-serif;
+    line-height: 1.2;
+}
+#message-area .cps-anniv-hint-ico {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: #f3f2f5;
+    color: #17161a;
+}
+#message-area .cps-anniv-hint-ico svg { width: 15px; height: 15px; }
+#message-area .cps-anniv-hint-tx {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+}
+#message-area .cps-anniv-hint-tx b {
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #17161a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#message-area .cps-anniv-hint-tx i {
+    font-style: normal;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    color: #8b8891;
+    white-space: nowrap;
+}
+#message-area .cps-anniv-hint-add {
+    flex: none;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: #17161a;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#message-area .cps-anniv-hint-add:active { transform: scale(.97); }
+#message-area .cps-anniv-hint-x {
+    width: 20px;
+    height: 24px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #a09da6;
+    font-family: inherit;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}

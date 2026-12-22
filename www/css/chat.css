@@ -4089,12 +4089,17 @@
     100% { transform: scale(1) translateY(0); opacity: 1; }
 }
 
-/* ===== 转账页（全屏 iOS 液态玻璃·白底黑字） ===== */
+/* ===== 转账页（全屏 iOS 液态玻璃·白底黑字，转账按钮黑底白字） ===== */
 #send-transfer-modal.transfer-fullscreen {
     background: #f2f2f4;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     padding: 0;
+    /* .modal-overlay 默认 align-items:center 会把整页内容垂直居中，
+       导致「转账给 TA」那一块浮在屏幕中间（太靠下）。
+       这里改成 stretch，让 tf-page 撑满整屏、内容从屏幕顶部开始排。 */
+    align-items: stretch;
+    justify-content: center;
 }
 
 #send-transfer-modal.transfer-fullscreen.visible {
@@ -4107,6 +4112,8 @@
     flex-direction: column;
     width: 100%;
     max-width: 560px;
+    height: 100%;
+    min-height: 0;
     margin: 0 auto;
     background: #f2f2f4;
     overflow: hidden;
@@ -4117,7 +4124,8 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    padding: 4px 18px 0;
+    /* 顶部留出状态栏 / 灵动岛安全区，并整体再往下挪一点（6px → 20px） */
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 18px 0;
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -4282,7 +4290,7 @@
     grid-row: 2 / 5;
     border: none;
     border-radius: 16px;
-    background: linear-gradient(180deg, #4cd964, #34c759);
+    background: #111111;
     color: #fff;
     font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 600;

@@ -13,8 +13,9 @@
     'use strict';
 
     var ROOT_ID = 'cps-root';
-    var VERSION = '2026.12.22-bind-only';
-    var state = { root: null };
+    var VERSION = '2026.12.23-cozy10';
+    var state = { root: null, diy: null, dayKey: '', visBound: false, coverCid: '' };
+    var dayTimer = null;
 
     var esc = function (s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -28,28 +29,134 @@
     }
     var IC = {
         back: svg('<path d="M15 18l-6-6 6-6"/>'),
-        heart: svg('<path d="M12 20s-7-4.4-7-9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 7 3.6C19 15.6 12 20 12 20z"/>')
+        arrow: svg('<path d="M9 5l7 7-7 7"/>'),
+        heart: svg('<path d="M12 20s-7-4.4-7-9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 7 3.6C19 15.6 12 20 12 20z"/>'),
+        ticket: svg('<path d="M3.5 8.5a2 2 0 0 0 0 7v3h17v-3a2 2 0 0 1 0-7v-3h-17z"/><path d="M9.5 6.5v11" stroke-dasharray="1.8 2.4"/>'),
+        quiz: svg('<path d="M4.2 6.4A2.4 2.4 0 0 1 6.6 4h6a2.4 2.4 0 0 1 2.4 2.4v4.2a2.4 2.4 0 0 1-2.4 2.4H9.3L5.6 15.2v-2.2h-.2a2.4 2.4 0 0 1-1.2-2.4z"/><path d="M8.7 7.3a1.6 1.6 0 1 1 2.5 1.4c-.7.4-1 .8-1 1.4"/><circle cx="10.15" cy="11.7" r=".45" fill="currentColor" stroke="none"/><path d="M15.6 9.6h1.8a2.6 2.6 0 0 1 2.6 2.6v3.4a2.6 2.6 0 0 1-2.6 2.6h-.5v1.6l-2.2-1.6"/>'),
+        mood: svg('<circle cx="12" cy="12" r="8.2"/><circle cx="9" cy="10" r=".8" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r=".8" fill="currentColor" stroke="none"/><path d="M8.6 14.3a4 4 0 0 0 6.8 0"/>'),
+        wish: svg('<rect x="5" y="4.5" width="14" height="16" rx="2.4"/><path d="M9 3.5h6v2.8H9z"/><path d="M8.5 10.5h.01M11.5 10.5h4M8.5 14h.01M11.5 14h4"/>'),
+        anniv: svg('<rect x="3.8" y="5.5" width="16.4" height="14.5" rx="2.6"/><path d="M7.8 3.5v4M16.2 3.5v4M3.8 9.8h16.4"/><path d="M12 17.1s-3.1-1.9-3.1-4a1.9 1.9 0 0 1 3.1-1.4 1.9 1.9 0 0 1 3.1 1.4c0 2.1-3.1 4-3.1 4z"/>'),
+        star: svg('<path d="M12 3.5l2.5 5.4 5.9.7-4.4 4 1.2 5.8-5.2-3-5.2 3 1.2-5.8-4.4-4 5.9-.7z"/>'),
+        book: svg('<path d="M5 5.2A1.7 1.7 0 0 1 6.7 3.5H9v16H6.7A1.7 1.7 0 0 1 5 17.8zM9 4.5h4v15H9zM13 5h4.3v14H13z"/><path d="M6.5 7.5h1M6.5 10.5h1M14.5 7.5h1.5M14.5 10.5h1.5"/>'),
+        history: svg('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 8.8"/><path d="M4.3 4.6v4.3h4.3M12 8v4.4l2.9 1.7"/>'),
+        plus: svg('<path d="M12 5v14M5 12h14"/>'),
+        check: svg('<path d="M5 12.5l4.2 4.2L19 6.8"/>'),
+        gear: svg('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1.04-1.46 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.09a1.6 1.6 0 0 0 1.46-1.04 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32h.01A1.6 1.6 0 0 0 9.8 3.09V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77v.01a1.6 1.6 0 0 0 1.47.97H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.47.97z"/>'),
+        userPlus: svg('<circle cx="9.2" cy="8" r="3.3"/><path d="M3.2 19.2c.5-3.1 2.8-5 6-5 1.3 0 2.5.3 3.5.9"/><path d="M18.5 9.2v6M15.5 12.2h6"/>'),
+        unlink: svg('<path d="M10 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7L11.4 6.4"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.2-1.2"/>'),
+        image: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="8.5" cy="9.5" r="1.4"/><path d="M4.5 17l5-5 4 4 2-2 4 4"/>'),
+        phone: svg('<path d="M5.2 4.2h3l1.4 3.5-1.8 1.3a11.5 11.5 0 0 0 5.2 5.2l1.3-1.8 3.5 1.4v3a1.6 1.6 0 0 1-1.8 1.6C9.2 17.8 6.2 14.8 4.5 6A1.6 1.6 0 0 1 5.2 4.2z"/>'),
+        chat: svg('<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v5A2.5 2.5 0 0 1 16.5 14H11l-4 3v-3H7.5A2.5 2.5 0 0 1 5 11.5z"/><path d="M9 8h6M9 10.6h4"/>')
     };
 
     /* ---------------- 数据 ---------------- */
     function listChars() {
         try { return Array.isArray(db.characters) ? db.characters : []; } catch (e) { return []; }
     }
+    function ensureSpaces(cs) {
+        if (!cs.spaces || typeof cs.spaces !== 'object' || Array.isArray(cs.spaces)) cs.spaces = {};
+        var initialSince = cs.since || inviteSinceKey(cs);
+        if (cs.charId && !cs.spaces[cs.charId]) {
+            cs.spaces[cs.charId] = {
+                charId: cs.charId,
+                since: initialSince,
+                coupons: Array.isArray(cs.coupons) ? cs.coupons : null,
+                couponDemoV2: !!cs.couponDemoV2,
+                couponPresets: Array.isArray(cs.couponPresets) ? cs.couponPresets : null,
+                anniversaries: Array.isArray(cs.anniversaries) ? cs.anniversaries : null
+            };
+            if (!cs.since) cs.since = initialSince;
+        } else if (cs.charId && cs.spaces[cs.charId]) {
+            var sp = cs.spaces[cs.charId];
+            if (!Array.isArray(cs.coupons) && Array.isArray(sp.coupons)) cs.coupons = sp.coupons;
+            if (!Array.isArray(cs.couponPresets) && Array.isArray(sp.couponPresets)) cs.couponPresets = sp.couponPresets;
+            if (!Array.isArray(cs.anniversaries) && Array.isArray(sp.anniversaries)) cs.anniversaries = sp.anniversaries;
+            if (!cs.since && sp.since) cs.since = sp.since;
+            if (!sp.since) { sp.since = cs.since || initialSince; cs.since = sp.since; }
+            if (!sp.charId) sp.charId = cs.charId;
+        }
+        return cs.spaces;
+    }
+    function syncActive(cs) {
+        var spaces = ensureSpaces(cs);
+        if (!cs.charId) return spaces;
+        var prev = spaces[cs.charId] || {};
+        var since = cs.since || prev.since || inviteSinceKey(cs);
+        spaces[cs.charId] = {
+            charId: cs.charId,
+            since: since,
+            coupons: Array.isArray(cs.coupons) ? cs.coupons : null,
+            couponDemoV2: !!cs.couponDemoV2,
+            couponPresets: Array.isArray(cs.couponPresets) ? cs.couponPresets : null,
+            anniversaries: Array.isArray(cs.anniversaries) ? cs.anniversaries : null
+        };
+        cs.since = since;
+        return spaces;
+    }
     function cdata() {
         try {
             if (!db.coupleSpace || typeof db.coupleSpace !== 'object') {
-                db.coupleSpace = { charId: '', since: '', invite: null, inviteStyle: 'pulse' };
+                db.coupleSpace = { charId: '', since: '', invite: null, inviteStyle: 'pulse', spaces: {} };
             }
             var cs = db.coupleSpace;
             if (typeof cs.charId !== 'string') cs.charId = '';
             if (typeof cs.since !== 'string') cs.since = '';
             if (!cs.invite || typeof cs.invite !== 'object') cs.invite = null;
+            if (cs.coupons === undefined) cs.coupons = null;
+            if (typeof cs.couponDemoV2 !== 'boolean') cs.couponDemoV2 = !!cs.couponDemoV2;
+            if (cs.couponPresets === undefined) cs.couponPresets = null;
+            if (cs.anniversaries === undefined) cs.anniversaries = null;
+            ensureSpaces(cs);
             return cs;
-        } catch (e) { return { charId: '', since: '', invite: null }; }
+        } catch (e) { return { charId: '', since: '', invite: null, spaces: {} }; }
     }
     function store() { return cdata(); }
     function persist() {
-        try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
+        try {
+            var cs = cdata();
+            syncActive(cs);
+            if (typeof saveData === 'function') saveData();
+        } catch (e) { /* ignore */ }
+    }
+    function listBound() {
+        var cs = cdata();
+        var spaces = cs.spaces || {};
+        return listChars().filter(function (c) { return c && c.id && spaces[c.id]; });
+    }
+    function loadSpaceToActive(cs, id) {
+        var sp = cs.spaces && cs.spaces[id];
+        if (!sp) return false;
+        cs.charId = id;
+        cs.since = sp.since || dayKey();
+        cs.coupons = Array.isArray(sp.coupons) ? sp.coupons : null;
+        cs.couponDemoV2 = !!sp.couponDemoV2;
+        cs.couponPresets = Array.isArray(sp.couponPresets) ? sp.couponPresets : null;
+        cs.anniversaries = Array.isArray(sp.anniversaries) ? sp.anniversaries : null;
+        sp.since = cs.since;
+        return true;
+    }
+    function switchSpace(id) {
+        var cs = cdata();
+        if (!id || !cs.spaces || !cs.spaces[id] || !charById(id)) return false;
+        syncActive(cs);
+        if (!loadSpaceToActive(cs, id)) return false;
+        pageTab = 'coupons';
+        syncActive(cs);
+        persist();
+        closeModal();
+        hideInvite();
+        closeSub(true);
+        var root = state.root || document.getElementById(ROOT_ID);
+        if (root) {
+            state.root = root;
+            root.classList.remove('cps-gate');
+            renderBound();
+            var sc = root.querySelector('[data-scroll]');
+            if (sc) sc.scrollTop = 0;
+        }
+        try { if (window.CoupleInviteCard) window.CoupleInviteCard.paint(); } catch (e) { /* ignore */ }
+        try { if (window.CoupleCouponCard) window.CoupleCouponCard.paint(); } catch (e) { /* ignore */ }
+        return true;
     }
     function charById(id) {
         if (!id) return null;
@@ -83,13 +190,60 @@
     }
     function pad2(n) { return n < 10 ? '0' + n : String(n); }
     function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+    function inviteSinceKey(cs) {
+        if (cs && cs.invite && cs.invite.doneAt) {
+            var d = new Date(cs.invite.doneAt);
+            if (!isNaN(d.getTime())) return dayKey(d);
+        }
+        return dayKey();
+    }
+    function sinceText(raw) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw || '').trim());
+        return m ? m[1] + '.' + m[2] + '.' + m[3] : '';
+    }
+    /* 从开通情侣空间当天算第 1 天；用 UTC 日期避免夏令时导致少一天 */
     function daysCount() {
         var raw = store().since || '';
-        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw));
-        if (!m) return 0;
-        var base = new Date(+m[1], +m[2] - 1, +m[3]).getTime();
-        var d = Math.floor((Date.now() - base) / 86400000) + 1;
-        return d > 0 ? d : 0;
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw).trim());
+        if (!m) return 1;
+        var base = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+        var now = new Date();
+        var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        var d = Math.floor((today - base) / 86400000) + 1;
+        return d > 0 ? d : 1;
+    }
+    function refreshDays() {
+        var root = state.root || document.getElementById(ROOT_ID);
+        if (!root || !root.classList.contains('in') || root.classList.contains('cps-gate')) return;
+        var cs = store();
+        if (!cs.charId || !charById(cs.charId)) return;
+        var sc = root.querySelector('[data-scroll]');
+        var top = sc ? sc.scrollTop : 0;
+        renderBound();
+        if (sc) sc.scrollTop = top;
+    }
+    function scheduleDayRefresh() {
+        clearTimeout(dayTimer);
+        var now = new Date();
+        var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
+        var wait = Math.max(1000, next.getTime() - now.getTime());
+        dayTimer = setTimeout(function () {
+            if (state.dayKey && state.dayKey !== dayKey()) refreshDays();
+            scheduleDayRefresh();
+        }, wait);
+    }
+    function ensureDayWatch() {
+        scheduleDayRefresh();
+        if (state.visBound) return;
+        state.visBound = true;
+        try {
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible' && state.dayKey && state.dayKey !== dayKey()) refreshDays();
+            });
+            window.addEventListener('focus', function () {
+                if (state.dayKey && state.dayKey !== dayKey()) refreshDays();
+            });
+        } catch (e) { /* ignore */ }
     }
 
     /* ---------------- 提示 ---------------- */
@@ -122,11 +276,313 @@
             '</header>' +
             '<div class="cps-scroll" data-scroll>' +
             '<div class="cps-bind" data-bind></div>' +
-            '</div>';
+            '</div>' +
+            '<nav class="cps-tabbar" data-tabbar aria-label="情侣空间导航">' +
+            '<button class="cps-tabbar-btn" data-act="bottom-tab" data-tab="home"><span class="cps-tabbar-ico">' + IC.star + '</span><span>首页</span></button>' +
+            '<span class="cps-tabbar-gap" aria-hidden="true"></span>' +
+            '<button class="cps-tabbar-btn" data-act="bottom-tab" data-tab="settings"><span class="cps-tabbar-ico">' + IC.gear + '</span><span>设置</span></button>' +
+            '</nav>' +
+            '<div class="cps-sub" data-sub></div>' +
+            '<div class="cps-modalwrap" data-cps-modal></div>';
         document.body.appendChild(root);
         state.root = root;
         root.addEventListener('click', onTap);
+        root.addEventListener('pointerdown', onRootPressDown);
+        root.addEventListener('pointermove', onRootPressMove);
+        root.addEventListener('pointerup', onRootPressUp);
+        root.addEventListener('pointercancel', onRootPressUp);
+        root.addEventListener('contextmenu', onRootContext);
+        root.addEventListener('input', onRootInput);
+        root.addEventListener('change', onRootChange);
         return root;
+    }
+
+    function onRootInput(e) {
+        var t = e.target;
+        if (!t || !state.diy) return;
+        var f = t.getAttribute && t.getAttribute('data-diy-field');
+        if (f === 'title') {
+            state.diy.title = String(t.value || '');
+            updateDiyPreview();
+        }
+        if (f === 'customDays') {
+            state.diy.customDays = String(t.value || '').slice(0, 4);
+            var n = parseInt(state.diy.customDays, 10);
+            if (n > 0) state.diy.validDays = Math.min(3650, n);
+            updateDiyPreview();
+        }
+    }
+    function onRootChange(e) {
+        var t = e.target;
+        if (t && t.matches && t.matches('[data-diy-file]') && t.files && t.files[0] && state.diy) {
+            var file = t.files[0];
+            compressImage(file, 900, function (data) {
+                if (!state.diy) return;
+                state.diy.image = data;
+                renderDiy();
+            });
+            return;
+        }
+        if (t && t.matches && t.matches('[data-coupon-file]') && t.files && t.files[0] && state.coverCid) {
+            var cf = t.files[0], cid = state.coverCid;
+            compressImage(cf, 900, function (data) {
+                var cp = couponById(cid);
+                if (!cp) return;
+                cp.image = data;
+                cp.defaultFace = false;
+                persist();
+                renderPanel();
+                toast('封面已更新');
+                try { if (window.CoupleCouponCard) window.CoupleCouponCard.paint(); } catch (err) { /* ignore */ }
+            });
+        }
+    }
+
+    var pressTimer = 0, pressCard = null, pressX = 0, pressY = 0, pressFired = false;
+    var suppressClickUntil = 0;
+    function clearPressTimer() {
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = 0; }
+    }
+    function onRootPressDown(e) {
+        var t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('[data-act]')) return;
+        var card = t.closest('.cps-coupon[data-cid]');
+        if (!card) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        clearPressTimer();
+        pressCard = card;
+        pressX = e.clientX || 0;
+        pressY = e.clientY || 0;
+        pressFired = false;
+        pressTimer = setTimeout(function () {
+            pressTimer = 0;
+            pressFired = true;
+            suppressClickUntil = Date.now() + 500;
+            if (pressCard) {
+                try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { /* ignore */ }
+                openCouponSettings(pressCard.getAttribute('data-cid') || '');
+            }
+        }, 520);
+    }
+    function onRootPressMove(e) {
+        if (!pressCard) return;
+        var dx = (e.clientX || 0) - pressX, dy = (e.clientY || 0) - pressY;
+        if (dx * dx + dy * dy > 144) { clearPressTimer(); pressCard = null; }
+    }
+    function onRootPressUp() {
+        clearPressTimer();
+        pressCard = null;
+    }
+    function onRootContext(e) {
+        var t = e.target;
+        if (t && t.closest && t.closest('.cps-coupon[data-cid]')) e.preventDefault();
+    }
+
+    /* ---------------- 首页：软白洞洞板 + 拍立得 + 纪念日 + 手账风分栏 ---------------- */
+    var pageTab = 'coupons';
+    var subMode = '';
+    var DOCK_SLOTS = [
+        { k: 'coupons', t: '兑换券', ico: IC.ticket },
+        null,
+        null,
+        null,
+        { k: 'anniv', t: '纪念日', ico: IC.anniv }
+    ];
+
+    function nextMilestone(day) {
+        if (day <= 0) return { days: 100, left: 100 };
+        var base = Math.ceil(day / 100) * 100;
+        if (base === day) base += 100;
+        return { days: base, left: base - day };
+    }
+
+    /* ---------------- 纪念日清单 ---------------- */
+    function annivParse(raw) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw || '').trim());
+        if (!m) return null;
+        var y = +m[1], mo = +m[2] - 1, d = +m[3];
+        var ts = Date.UTC(y, mo, d);
+        var chk = new Date(ts);
+        if (chk.getUTCFullYear() !== y || chk.getUTCMonth() !== mo || chk.getUTCDate() !== d) return null;
+        return { y: y, m: mo, d: d, ts: ts };
+    }
+    function annivTodayUtc() {
+        var now = new Date();
+        return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+    function annivInfo(item) {
+        var p = annivParse(item && item.date);
+        if (!p) return null;
+        var today = annivTodayUtc();
+        var now = new Date();
+        var repeat = item.repeat !== false;
+        var targetTs, days, passed = false, targetYear = p.y;
+        if (repeat) {
+            targetYear = now.getFullYear();
+            targetTs = Date.UTC(targetYear, p.m, p.d);
+            if (targetTs < today) { targetYear += 1; targetTs = Date.UTC(targetYear, p.m, p.d); }
+            days = Math.round((targetTs - today) / 86400000);
+        } else {
+            var diff = Math.round((p.ts - today) / 86400000);
+            if (diff >= 0) { days = diff; targetTs = p.ts; }
+            else { passed = true; days = -diff; targetTs = p.ts; }
+        }
+        return {
+            y: p.y, m: p.m, d: p.d, repeat: repeat,
+            passed: passed, days: days, isToday: !passed && days === 0,
+            targetYear: targetYear, targetTs: targetTs
+        };
+    }
+    function annivYmd(ts) {
+        var dt = new Date(ts);
+        return dt.getUTCFullYear() + '.' + pad2(dt.getUTCMonth() + 1) + '.' + pad2(dt.getUTCDate());
+    }
+    function annivFmtNum(n) {
+        return String(Math.max(0, n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+    function annivRecordStats(c) {
+        var calls = 0, msgs = 0;
+        if (c) {
+            if (Array.isArray(c.callHistory)) {
+                c.callHistory.forEach(function (r) { if (r && typeof r === 'object') calls++; });
+            }
+            if (Array.isArray(c.history)) {
+                c.history.forEach(function (m) {
+                    if (!m || (m.role !== 'user' && m.role !== 'assistant')) return;
+                    if (m.callRecordId) return;
+                    var text = String(m.content == null ? '' : m.content).trim();
+                    if (!text && Array.isArray(m.parts)) {
+                        text = m.parts.map(function (p) {
+                            return p && p.type === 'text' ? String(p.text || '') : '';
+                        }).join('').trim();
+                    }
+                    if (!text) return;
+                    if (/^\[(?:视频通话记录|语音通话记录)[：:]/.test(text)) return;
+                    msgs++;
+                });
+            }
+        }
+        return { calls: calls, msgs: msgs };
+    }
+    function annivPanelHtml(cs, c) {
+        var day = daysCount();
+        var nx = nextMilestone(day);
+        var since = sinceText(cs.since);
+        var rec = annivRecordStats(c);
+        var list = Array.isArray(cs.anniversaries) ? cs.anniversaries : [];
+        var rows = list.map(function (it) {
+            var info = annivInfo(it);
+            return info ? { it: it, info: info } : null;
+        }).filter(Boolean).sort(function (a, b) {
+            if (a.info.passed !== b.info.passed) return a.info.passed ? 1 : -1;
+            return a.info.days - b.info.days;
+        });
+        var rowsHtml = rows.length ? rows.map(function (r) {
+            var it = r.it, info = r.info;
+            var sub;
+            if (info.repeat) sub = '每年 ' + (info.m + 1) + '月' + info.d + '日 · 下次 ' + annivYmd(info.targetTs);
+            else if (info.passed) sub = info.y + '.' + pad2(info.m + 1) + '.' + pad2(info.d) + ' · 已经 ' + info.days + ' 天';
+            else sub = info.y + '.' + pad2(info.m + 1) + '.' + pad2(info.d);
+            var when = info.isToday
+                ? '<b>今天</b><i>纪念日</i>'
+                : '<b>' + info.days + '</b><i>' + (info.passed ? '天前' : '天后') + '</i>';
+            return '<button class="cps-anniv-row" data-act="anniv-edit" data-id="' + esc(it.id || '') + '">' +
+                '<span class="cps-anniv-date"><i>' + (info.m + 1) + '月</i><b>' + pad2(info.d) + '</b></span>' +
+                '<span class="cps-anniv-main"><b>' + esc(it.title || '纪念日') + '</b><span>' + esc(sub) + '</span></span>' +
+                '<span class="cps-anniv-when' + (info.isToday ? ' is-today' : '') + (info.passed ? ' is-past' : '') + '">' + when + '</span>' +
+                '<span class="cps-anniv-go" aria-hidden="true">' + IC.arrow + '</span>' +
+                '</button>';
+        }).join('') : '<div class="cps-anniv-empty">还没有纪念日</div>';
+
+        return '<div class="cps-sec-head"><h2>纪念日</h2></div>' +
+            '<div class="cps-pcard cps-anniv-hero">' +
+            '<span class="cps-pcard-ico pink">' + IC.anniv + '</span>' +
+            '<span class="cps-pcard-tx"><b>在一起</b><span>' + esc(since ? since + ' 起' : '从今天开始') + '</span></span>' +
+            '<span class="cps-anniv-days"><b>' + day + '</b> 天</span></div>' +
+            '<div class="cps-pcard cps-anniv-next">' +
+            '<span class="cps-pcard-ico lav">' + IC.star + '</span>' +
+            '<span class="cps-pcard-tx"><b>' + nx.days + ' 天纪念日</b><span>还有 ' + nx.left + ' 天</span></span></div>' +
+            '<div class="cps-anniv-stats">' +
+            '<div class="cps-anniv-stat" data-stat="calls">' +
+            '<span class="cps-anniv-stat-ico">' + IC.phone + '</span>' +
+            '<span class="cps-anniv-stat-tx"><i>打过电话</i><b>' + annivFmtNum(rec.calls) + '<em> 次</em></b></span>' +
+            '</div>' +
+            '<div class="cps-anniv-stat" data-stat="messages">' +
+            '<span class="cps-anniv-stat-ico">' + IC.chat + '</span>' +
+            '<span class="cps-anniv-stat-tx"><i>说过的话</i><b>' + annivFmtNum(rec.msgs) + '<em> 句</em></b></span>' +
+            '</div>' +
+            '</div>' +
+            '<div class="cps-sec-head cps-anniv-head"><h2>我们的纪念日</h2>' +
+            '<button class="cps-anniv-plus" data-act="anniv-add" aria-label="添加纪念日">' + IC.plus + '</button></div>' +
+            '<div class="cps-anniv-list">' + rowsHtml + '</div>';
+    }
+
+    function couponPanelHtml(c, cs) {
+        ensureCoupons(cs, c);
+        var list = Array.isArray(cs.coupons) ? cs.coupons : [];
+        var countIn = list.filter(function (x) { return x.from === 'ta' && (x.status === 'accepted' || x.status === 'unused'); }).length;
+        var countOut = list.filter(function (x) { return x.from === 'me'; }).length;
+        var countUsed = list.filter(function (x) { return x.status === 'used' || x.status === 'done'; }).length;
+        var arr = list.filter(function (x) {
+            if (couponTab === 'in') return x.from === 'ta' && (x.status === 'accepted' || x.status === 'unused');
+            if (couponTab === 'out') return x.from === 'me';
+            return x.status === 'used' || x.status === 'done';
+        }).sort(function (a, b) { return (b.usedAt || b.createdAt || 0) - (a.usedAt || a.createdAt || 0); });
+        list.forEach(function (x, i) { if (x && !x.no) x.no = i + 1; });
+
+        var tabs = [
+            { k: 'in', t: '收到的', n: countIn },
+            { k: 'out', t: '送出的', n: countOut },
+            { k: 'used', t: '已兑现', n: countUsed }
+        ].map(function (t) {
+            return '<button class="cps-tab' + (couponTab === t.k ? ' on' : '') + '" data-act="coupon-tab" data-tab="' + t.k + '">' +
+                '<span>' + t.t + '</span><i>' + t.n + '</i></button>';
+        }).join('');
+
+        var cards = arr.map(function (cp) {
+            return '<div class="cps-coupon cps-coupon-photo' + (cp.status === 'used' || cp.status === 'done' ? ' is-used' : '') + '" data-cid="' + esc(cp.id) + '">' +
+                couponFace(cp, { ctx: couponTab === 'in' ? 'in' : (couponTab === 'out' ? 'out' : '') }) +
+                '</div>';
+        }).join('');
+        var emptyText = couponTab === 'in' ? '还没有可兑现的券' : (couponTab === 'out' ? '还没有送出的券' : '还没有兑现过的券');
+        var body = cards || ('<div class="cps-cp-empty">' + emptyText + '</div>');
+
+        return '<div class="cps-inline-cps">' +
+            '<input type="file" accept="image/*" class="cps-file" data-coupon-file>' +
+            '<div class="cps-inline-bar">' +
+            '<div class="cps-tabs" role="tablist">' + tabs + '</div>' +
+            '<button class="cps-inline-diy" data-act="coupon-diy" aria-label="做一张券">' + IC.plus + '</button>' +
+            '</div>' +
+            '<div class="cps-coupon-list cps-list-' + esc(couponTab) + '">' + body + '</div>' +
+            '</div>';
+    }
+
+    function panelHtml(c, cs) {
+        if (pageTab === 'anniv') return annivPanelHtml(cs, c);
+        return couponPanelHtml(c, cs);
+    }
+
+    function syncChrome() {
+        var root = state.root;
+        if (!root) return;
+        Array.prototype.forEach.call(root.querySelectorAll('.cps-dock-tab'), function (b) {
+            var on = b.getAttribute('data-tab') === pageTab;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        var map = { home: pageTab === 'coupons' && subMode !== 'settings', settings: subMode === 'settings' };
+        Array.prototype.forEach.call(root.querySelectorAll('.cps-tabbar-btn'), function (b) {
+            b.classList.toggle('on', !!map[b.getAttribute('data-tab')]);
+        });
+    }
+    function renderPanel() {
+        var panel = state.root && state.root.querySelector('[data-panel]');
+        var c = findChar();
+        if (!panel || !c) return;
+        var cs = store();
+        panel.innerHTML = panelHtml(c, cs);
+        syncChrome();
     }
 
     function renderBound() {
@@ -135,37 +591,619 @@
         var c = findChar();
         if (!c) { box.innerHTML = ''; return; }
         var cs = store();
+        ensureCoupons(cs, c);
         var myFace = (c && c.myAvatar) || (persona() && persona().avatar) || '';
         var day = daysCount();
-        var since = cs.since ? String(cs.since).replace(/-/g, '.') : '';
+        var dock = DOCK_SLOTS.map(function (t) {
+            if (!t) return '<span class="cps-dock-gap" aria-hidden="true"></span>';
+            return '<button class="cps-dock-tab' + (pageTab === t.k ? ' on' : '') + '" role="tab" aria-selected="' + (pageTab === t.k ? 'true' : 'false') + '" data-act="page-tab" data-tab="' + t.k + '">' +
+                '<span class="cps-dock-ico">' + t.ico + '</span><span class="cps-dock-tx">' + t.t + '</span></button>';
+        }).join('');
         box.innerHTML =
             '<div class="cps-bind-inner">' +
-            '<div class="cps-paper">' +
-            '<div class="cps-paper-top">' +
-            '<span class="cps-script">Couple Space</span>' +
-            '<span class="cps-kao" aria-hidden="true">&gt;ㅅ&lt;</span>' +
-            '</div>' +
-            '<div class="cps-rule" aria-hidden="true"><span>✧</span></div>' +
+            '<section class="cps-board" aria-label="情侣空间">' +
+            '<div class="cps-polaroid">' +
+            '<svg class="cps-clip" viewBox="0 0 24 46" aria-hidden="true"><path d="M15.5 10v22a5 5 0 0 1-10 0V9a3.6 3.6 0 0 1 7.2 0v22a2 2 0 0 1-4 0V12" fill="none" stroke="#8e8c95" stroke-width="1.9" stroke-linecap="round"/></svg>' +
             '<div class="cps-faces">' +
-            '<div class="cps-person">' +
             '<div class="cps-face me">' + (myFace ? '<img src="' + esc(myFace) + '" alt="">' : '<span class="ph">' + esc(meName().slice(0, 1) || '我') + '</span>') + '</div>' +
-            '<span class="cps-pname">' + esc(meName()) + '</span>' +
-            '</div>' +
-            '<span class="cps-heart" aria-hidden="true">' + IC.heart + '</span>' +
-            '<div class="cps-person">' +
             '<div class="cps-face ta">' + avHtml(c) + '</div>' +
-            '<span class="cps-pname">' + esc(nameOf(c) || 'TA') + '</span>' +
             '</div>' +
+            '<div class="cps-youme">You &amp; Me.</div>' +
             '</div>' +
-            '<div class="cps-status"><i></i>已绑定</div>' +
-            '<div class="cps-days"><b class="num">' + day + '</b><span class="unit">天</span></div>' +
-            '<div class="cps-days-en">DAYS TOGETHER</div>' +
-            (since ? '<div class="cps-since">从 ' + esc(since) + ' 算起</div>' : '') +
+            '<div class="cps-cal cps-cal-d' + String(day).length + '">' +
+            '<span class="cps-cal-pin" aria-hidden="true"></span>' +
+            '<span class="cps-cal-en">在一起</span>' +
+            '<span class="cps-cal-line"><span class="cps-cal-pre">第</span><b class="cps-cal-num">' + day + '</b><span class="cps-cal-unit">天</span></span>' +
+            '<span class="cps-cal-sub">' + esc(sinceText(cs.since) || '从今天开始') + '</span>' +
             '</div>' +
-            '<button class="cps-unbind" data-act="unbind">解除绑定</button>' +
+            '</section>' +
+            '<div class="cps-dock" role="tablist">' + dock + '</div>' +
+            '<div class="cps-panel" data-panel>' + panelHtml(c, cs) + '</div>' +
             '</div>';
         state.root.dataset.charName = nameOf(c) || '';
         state.root.dataset.since = cs.since || '';
+        state.dayKey = dayKey();
+        state.root.dataset.days = String(day);
+        ensureDayWatch();
+        syncChrome();
+    }
+    /* ============================================================
+       情侣券：图片封面 + 手写券名（无券面样式）+ DIY + 聊天 H5 券卡
+       ============================================================ */
+    var couponTab = 'in';
+    var COUPON_MAX_PRESETS = 12;
+    function ensurePresets(cs) {
+        var changed = false;
+        if (!Array.isArray(cs.couponPresets)) { cs.couponPresets = []; changed = true; }
+        var seen = {};
+        var before = cs.couponPresets.length;
+        cs.couponPresets = cs.couponPresets.filter(function (p) {
+            if (!p || !p.image || seen[p.image]) return false;
+            seen[p.image] = 1;
+            return true;
+        });
+        if (cs.couponPresets.length !== before) changed = true;
+        var list = Array.isArray(cs.coupons) ? cs.coupons : [];
+        for (var i = 0; i < list.length && cs.couponPresets.length < COUPON_MAX_PRESETS; i++) {
+            var cp = list[i];
+            if (cp && cp.image && !seen[cp.image]) {
+                cs.couponPresets.push({
+                    id: 'cpp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+                    title: cp.title || '券名',
+                    image: cp.image,
+                    createdAt: cp.createdAt || Date.now()
+                });
+                seen[cp.image] = 1;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+    function ensureCoupons(cs, c) {
+        var changed = false;
+        if (!Array.isArray(cs.coupons)) {
+            cs.coupons = [];
+            cs.couponDemoV2 = true;
+            changed = true;
+        } else {
+            var before = cs.coupons.length;
+            cs.coupons = cs.coupons.filter(function (x) { return x && !/^cp_s\d+$/.test(String(x.id || '')); });
+            if (cs.coupons.length !== before) changed = true;
+            if (!cs.couponDemoV2) { cs.couponDemoV2 = true; changed = true; }
+        }
+        cs.coupons.forEach(function (cp) { if (cp && !cp.charId && c) cp.charId = c.id; });
+        if (ensurePresets(cs)) changed = true;
+        if (changed) persist();
+    }
+    function couponById(id) {
+        var list = store().coupons;
+        if (!Array.isArray(list)) return null;
+        for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
+        return null;
+    }
+    function couponAvailCount(cs) {
+        if (!Array.isArray(cs.coupons)) return 0;
+        return cs.coupons.filter(function (cp) { return cp && cp.from === 'ta' && (cp.status === 'accepted' || cp.status === 'unused') && !isCouponExpired(cp); }).length;
+    }
+    function validDaysOf(cp) {
+        var n = Math.floor(Number(cp && cp.validDays));
+        if (!isFinite(n) || n <= 0) return 0;
+        return Math.min(3650, n);
+    }
+    function couponValidText(days) {
+        var n = validDaysOf({ validDays: days });
+        return n ? n + ' 天' : '永久';
+    }
+    function couponExpiresAt(cp) {
+        if (!cp) return 0;
+        var fixed = Number(cp.expiresAt) || 0;
+        if (fixed > 0) return fixed;
+        var n = validDaysOf(cp);
+        if (!n) return 0;
+        return (Number(cp.createdAt) || Date.now()) + n * 86400000;
+    }
+    function isCouponExpired(cp) {
+        if (!cp) return false;
+        if (cp.status === 'used' || cp.status === 'done') return false;
+        if (cp.status === 'expired') return true;
+        var exp = couponExpiresAt(cp);
+        return !!exp && Date.now() >= exp;
+    }
+    function shortDate(ts) {
+        var d = new Date(Number(ts) || Date.now());
+        return (d.getMonth() + 1) + '.' + pad2(d.getDate());
+    }
+    function couponStateLabel(cp) {
+        if (!cp) return '';
+        if (cp.status === 'used' || cp.status === 'done') return '已兑现';
+        if (isCouponExpired(cp)) return '已过期';
+        if (cp.status === 'pending') return '';
+        if (cp.status === 'accepted' || cp.status === 'unused') return '已收下';
+        if (cp.status === 'declined') return '没收下';
+        return '';
+    }
+    function couponAction(cp, ctx) {
+        if (ctx === 'in') {
+            if (isCouponExpired(cp)) return '<span class="cpc-state cpc-expired">已过期</span>';
+            return '<button class="cpc-act" data-act="coupon-use" data-cid="' + esc(cp.id) + '">兑现</button>';
+        }
+        var label = couponStateLabel(cp);
+        if (!label && ctx === 'chat' && cp && !cp.status) label = '已收下';
+        return label ? '<span class="cpc-state' + (label === '已过期' ? ' cpc-expired' : '') + '">' + esc(label) + '</span>' : '';
+    }
+    function couponFace(cp, opt) {
+        opt = opt || {};
+        var used = cp && (cp.status === 'used' || cp.status === 'done');
+        var expired = isCouponExpired(cp);
+        var img = (cp && cp.image)
+            ? '<img class="cpc-img" src="' + esc(cp.image) + '" alt="" draggable="false">'
+            : '<span class="cpc-cover-empty" aria-hidden="true">' + IC.ticket + '</span>';
+        var action = opt.action != null ? opt.action : couponAction(cp, opt.ctx || '');
+        if (opt.ctx === 'chat' && opt.action == null) action = '';
+        var meta = opt.meta ? '<div class="cpc-meta">' + esc(opt.meta) + '</div>' : '';
+        var showName = !(opt.hideName || opt.ctx === 'chat');
+        return '<div class="cpc cpc-photo' + (used ? ' is-used' : '') + (expired ? ' is-expired' : '') + (cp && cp.status === 'declined' ? ' is-declined' : '') + '"' + (cp && cp.id ? ' data-cpc="' + esc(cp.id) + '"' : '') + '>' +
+            '<div class="cpc-cover">' + img + '</div>' +
+            (showName ? '<div class="cpc-name">' + esc((cp && cp.title) || '情侣券') + '</div>' : '') + meta +
+            (action ? '<div class="cpc-bot">' + action + '</div>' : '') +
+            '</div>';
+    }
+
+    function closeSub(now) {
+        var sub = state.root && state.root.querySelector('[data-sub]');
+        if (!sub) return;
+        var wasSettings = subMode === 'settings';
+        subMode = '';
+        sub.classList.remove('on');
+        if (wasSettings) syncChrome();
+        if (now) { sub.innerHTML = ''; return; }
+        setTimeout(function () { if (sub && !sub.classList.contains('on')) sub.innerHTML = ''; }, 300);
+    }
+
+    /* ---------------- 设置：切换 / 邀请好友开通 / 解除绑定 ---------------- */
+    function renderSettings() {
+        var sub = state.root && state.root.querySelector('[data-sub]');
+        if (!sub) return;
+        subMode = 'settings';
+        var cs = store();
+        var bound = listBound();
+        var items = bound.map(function (x) {
+            var on = x.id === cs.charId;
+            return '<button class="cps-set-item' + (on ? ' on' : '') + '" data-act="switch-space" data-id="' + esc(x.id) + '">' +
+                '<span class="cps-set-avatar">' + avHtml(x) + '</span>' +
+                '<span class="cps-set-name">' + esc(nameOf(x) || '未命名') + '</span>' +
+                (on ? '<span class="cps-set-cur">当前</span>' : '<span class="cps-set-radio" aria-hidden="true"></span>') +
+                '</button>';
+        }).join('');
+        sub.innerHTML =
+            '<header class="cps-subhead">' +
+            '<button class="cps-ibtn" data-act="sub-back" aria-label="返回">' + IC.back + '</button>' +
+            '<div class="cps-subtitle">设置</div>' +
+            '<span class="cps-subact cps-subact-ghost" aria-hidden="true"></span>' +
+            '</header>' +
+            '<div class="cps-set-scroll">' +
+            '<div class="cps-set-label">切换</div>' +
+            '<div class="cps-set-list">' + items + '</div>' +
+            '<button class="cps-set-row" data-act="invite-open">' +
+            '<span class="cps-set-ico">' + IC.userPlus + '</span><span class="cps-set-rowtx">邀请好友开通</span>' + IC.arrow +
+            '</button>' +
+            '<button class="cps-set-row cps-set-danger" data-act="unbind">' +
+            '<span class="cps-set-ico">' + IC.unlink + '</span><span class="cps-set-rowtx">解除绑定</span>' + IC.arrow +
+            '</button>' +
+            '</div>';
+        syncChrome();
+    }
+    function openSettings() {
+        var sub = state.root && state.root.querySelector('[data-sub]');
+        if (!sub) return;
+        renderSettings();
+        requestAnimationFrame(function () { requestAnimationFrame(function () { sub.classList.add('on'); }); });
+    }
+    function openModal(html) {
+        var m = state.root && state.root.querySelector('[data-cps-modal]');
+        if (!m) return;
+        m.innerHTML = '<div class="cps-modal-bg" data-act="modal-close"></div>' + html;
+        m.classList.add('on');
+    }
+    function closeModal() {
+        var m = state.root && state.root.querySelector('[data-cps-modal]');
+        if (!m) return;
+        m.classList.remove('on');
+        m.innerHTML = '';
+    }
+
+    function openCouponSettings(id) {
+        var cp = couponById(id);
+        if (!cp) return;
+        openModal('<div class="cpsi-modal cps-cmodal cps-cset" role="dialog" aria-modal="true">' +
+            '<div class="cpsi-mtop"><h1 class="cpsi-sec-t">Settings</h1><span class="cpsi-kao" aria-hidden="true">' + esc(cp.title || '情侣券') + '</span></div>' +
+            '<div class="cpsi-rule" aria-hidden="true"><span>✧</span></div>' +
+            '<p class="cps-cmodal-t">券设置</p>' +
+            '<div class="cps-cset-acts">' +
+            '<button class="cps-glass-act" data-act="coupon-cover" data-cid="' + esc(cp.id) + '">更换图片</button>' +
+            '<button class="cps-glass-act cps-glass-act-ghost" data-act="modal-close">取消</button>' +
+            '</div>' +
+            '</div>');
+    }
+    function openAnnivModal(id) {
+        var cs = store();
+        var list = Array.isArray(cs.anniversaries) ? cs.anniversaries : [];
+        var item = id ? list.filter(function (x) { return x && x.id === id; })[0] : null;
+        var date = item ? String(item.date || '') : dayKey();
+        var repeat = item ? item.repeat !== false : true;
+        openModal('<div class="cpsi-modal cps-cmodal cps-anniv-modal" role="dialog" aria-modal="true">' +
+            '<div class="cpsi-mtop"><h1 class="cpsi-sec-t">Anniversary</h1><span class="cpsi-kao" aria-hidden="true">' + (item ? '编辑' : '新增') + '</span></div>' +
+            '<div class="cpsi-rule" aria-hidden="true"><span>✧</span></div>' +
+            '<div class="cps-anniv-form">' +
+            '<div class="cps-anniv-field"><label>名称</label>' +
+            '<input class="cps-cmodal-inp cps-anniv-inp" data-anniv-title maxlength="12" placeholder="比如：生日、第一次见面" value="' + esc(item ? item.title || '' : '') + '"></div>' +
+            '<div class="cps-anniv-field"><label>日期</label>' +
+            '<input class="cps-cmodal-inp cps-anniv-inp cps-anniv-dateinp" type="date" data-anniv-date value="' + esc(date) + '"></div>' +
+            '<label class="cps-anniv-repeat"><span>每年重复</span><input type="checkbox" data-anniv-repeat' + (repeat ? ' checked' : '') + '><i class="cps-anniv-switch" aria-hidden="true"></i></label>' +
+            '<div class="cpsi-acts">' +
+            '<button class="cpsi-btn" data-act="modal-close">取消</button>' +
+            '<button class="cpsi-btn primary" data-act="anniv-save" data-id="' + esc(item ? item.id : '') + '">保存</button>' +
+            '</div>' +
+            (item ? '<button class="cps-anniv-del" data-act="anniv-delete" data-id="' + esc(item.id) + '">删除纪念日</button>' : '') +
+            '</div>' +
+            '</div>');
+    }
+    function saveAnniv(id) {
+        var root = state.root;
+        if (!root) return;
+        var titleEl = root.querySelector('[data-anniv-title]');
+        var dateEl = root.querySelector('[data-anniv-date]');
+        var repeatEl = root.querySelector('[data-anniv-repeat]');
+        var title = String(titleEl ? titleEl.value : '').trim().slice(0, 12);
+        var date = String(dateEl ? dateEl.value : '').trim();
+        if (!title) { toast('写个纪念日名称'); if (titleEl) titleEl.focus(); return; }
+        if (!annivParse(date)) { toast('选一下日期'); if (dateEl) dateEl.focus(); return; }
+        var repeat = !!(repeatEl && repeatEl.checked);
+        var cs = store();
+        if (!Array.isArray(cs.anniversaries)) cs.anniversaries = [];
+        if (id) {
+            var hit = false;
+            cs.anniversaries.forEach(function (it) {
+                if (it && it.id === id) { it.title = title; it.date = date; it.repeat = repeat; hit = true; }
+            });
+            if (!hit) return;
+        } else {
+            cs.anniversaries.push({
+                id: 'anniv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                title: title, date: date, repeat: repeat, createdAt: Date.now()
+            });
+        }
+        persist();
+        closeModal();
+        renderPanel();
+        toast(id ? '纪念日已更新' : '纪念日已添加');
+    }
+    function deleteAnniv(id) {
+        var cs = store();
+        if (!Array.isArray(cs.anniversaries)) return;
+        cs.anniversaries = cs.anniversaries.filter(function (it) { return !it || it.id !== id; });
+        persist();
+        closeModal();
+        renderPanel();
+        toast('纪念日已删除');
+    }
+    function addAnnivFromChat(title, ts, charId) {
+        var t = String(title || '').trim().slice(0, 12);
+        if (!t) return null;
+        var cs = cdata();
+        var spaces = ensureSpaces(cs);
+        var cid = String(charId || cs.charId || '');
+        var sp = cid && spaces && spaces[cid];
+        if (!sp) return null;
+        var list = Array.isArray(sp.anniversaries) ? sp.anniversaries
+            : ((cs.charId === cid && Array.isArray(cs.anniversaries)) ? cs.anniversaries : []);
+        var hit = list.filter(function (it) { return it && it.title === t; })[0];
+        if (hit) return hit;
+        var n = Number(ts || 0);
+        if (n > 0 && n < 1e12) n *= 1000;
+        var d = n ? new Date(n) : new Date();
+        if (isNaN(d.getTime())) d = new Date();
+        var item = {
+            id: 'anniv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            title: t, date: dayKey(d), repeat: false, createdAt: Date.now()
+        };
+        list.push(item);
+        sp.anniversaries = list;
+        if (cs.charId === cid) cs.anniversaries = list;
+        persist();
+        if (state.root && state.root.classList.contains('in') && pageTab === 'anniv' && cs.charId === cid) {
+            try { renderPanel(); } catch (e) { /* ignore */ }
+        }
+        return item;
+    }
+    function openUseModal(id) {
+        var cp = couponById(id);
+        if (!cp) return;
+        if (isCouponExpired(cp)) { toast('这张券已经过期了'); renderPanel(); return; }
+        var c = findChar();
+        var nm = esc(nameOf(c) || 'TA');
+        openModal('<div class="cpsi-modal cps-cmodal" role="dialog" aria-modal="true">' +
+            '<div class="cpsi-mtop"><h1 class="cpsi-sec-t">Redeem</h1><span class="cpsi-kao" aria-hidden="true">' + esc(cp.title) + '</span></div>' +
+            '<div class="cpsi-rule" aria-hidden="true"><span>✧</span></div>' +
+            '<p class="cps-cmodal-t">兑现这张券？</p>' +
+            '<input class="cps-cmodal-inp" data-use-note maxlength="60" placeholder="想对 ' + nm + ' 说（选填）">' +
+            '<div class="cpsi-acts">' +
+            '<button class="cpsi-btn ghost" data-act="modal-close">取消</button>' +
+            '<button class="cpsi-btn primary" data-act="coupon-use-confirm" data-cid="' + esc(cp.id) + '">确认兑现</button>' +
+            '</div>' +
+            '</div>');
+    }
+    function confirmUse(id) {
+        var cp = couponById(id);
+        if (!cp) return;
+        if (isCouponExpired(cp)) { toast('这张券已经过期了'); closeModal(); renderPanel(); return; }
+        var inp = state.root && state.root.querySelector('[data-use-note]');
+        cp.status = 'used';
+        cp.usedAt = Date.now();
+        cp.usedNote = inp ? String(inp.value || '').trim() : '';
+        persist();
+        closeModal();
+        couponTab = 'used';
+        renderPanel();
+        toast('已兑现');
+        try { if (window.CoupleCouponCard) window.CoupleCouponCard.paint(); } catch (e) { /* ignore */ }
+    }
+
+    function compressImage(file, maxSide, cb) {
+        var reader = new FileReader();
+        reader.onload = function () {
+            var img = new Image();
+            img.onload = function () {
+                try {
+                    var raw = String(reader.result || '');
+                    var keepAlpha = /^data:image\/(png|webp|gif|svg\+xml)/i.test(raw) || /png|webp|gif|svg/i.test(String(file.type || ''));
+                    if (keepAlpha && raw.length < 260000) { cb(raw); return; }
+                    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+                    var s = Math.min(1, maxSide / Math.max(w, h));
+                    var cv = document.createElement('canvas');
+                    cv.width = Math.max(1, Math.round(w * s));
+                    cv.height = Math.max(1, Math.round(h * s));
+                    var ctx = cv.getContext('2d');
+                    if (!keepAlpha) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, cv.width, cv.height);
+                    }
+                    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+                    if (keepAlpha) {
+                        var out = cv.toDataURL('image/webp', 0.86);
+                        if (out.indexOf('data:image/webp') !== 0) out = cv.toDataURL('image/png');
+                        cb(out);
+                    } else {
+                        cb(cv.toDataURL('image/jpeg', 0.82));
+                    }
+                } catch (err) { cb(String(reader.result || '')); }
+            };
+            img.onerror = function () { toast('图片读不出来'); };
+            img.src = String(reader.result || '');
+        };
+        reader.onerror = function () { toast('图片读不出来'); };
+        reader.readAsDataURL(file);
+    }
+
+    function openDiy() {
+        state.diy = { title: '', image: '', validDays: 0, customOpen: false, customDays: '3' };
+        renderDiy();
+    }
+    function diyPreviewCp() {
+        var d = state.diy || {};
+        var title = String(d.title || '').trim();
+        return { id: '', title: title || '券名', from: 'me', status: 'accepted', image: d.image || '', validDays: validDaysOf(d) };
+    }
+    function presetRowsHtml(d) {
+        var list = Array.isArray(store().couponPresets) ? store().couponPresets : [];
+        if (!list.length) return '';
+        return '<div class="cps-diy-sec">预设</div>' +
+            '<div class="cps-preset-row">' +
+            list.map(function (p) {
+                var on = p.image === d.image ? ' on' : '';
+                return '<button class="cps-preset' + on + '" data-act="diy-preset" data-id="' + esc(p.id) + '" aria-label="使用预设 ' + esc(p.title || '券名') + '">' +
+                    '<span class="cps-preset-img"><img src="' + esc(p.image) + '" alt="" draggable="false"></span>' +
+                    '<span class="cps-preset-name">' + esc(p.title || '券名') + '</span>' +
+                    '</button>';
+            }).join('') +
+            '</div>';
+    }
+    function renderDiy() {
+        var sub = state.root && state.root.querySelector('[data-sub]');
+        if (!sub || !state.diy) return;
+        subMode = 'diy';
+        var d = state.diy;
+        var c = findChar();
+        var nm = esc(nameOf(c) || 'TA');
+        var daysVal = validDaysOf(d);
+        var isCustom = !!d.customOpen || (daysVal !== 0 && daysVal !== 1 && daysVal !== 7);
+        var customVal = isCustom ? String(d.customDays || '') : String(daysVal || 3);
+        var vp = function (key, label) {
+            var on = key === 'custom' ? isCustom : (!isCustom && daysVal === Number(key));
+            return '<button class="cps-vpill' + (on ? ' on' : '') + '" data-act="diy-valid" data-days="' + key + '">' + label + '</button>';
+        };
+        sub.innerHTML =
+            '<header class="cps-subhead">' +
+            '<button class="cps-ibtn" data-act="sub-back" aria-label="返回">' + IC.back + '</button>' +
+            '<div class="cps-subtitle">做一张券</div>' +
+            '<span class="cps-subact cps-subact-ghost" aria-hidden="true"></span>' +
+            '</header>' +
+            '<div class="cps-diy-scroll">' +
+            '<div class="cps-diy-preview" data-diy-preview>' + couponFace(diyPreviewCp(), { action: '', meta: '有效期 · ' + couponValidText(daysVal) }) + '</div>' +
+            presetRowsHtml(d) +
+            '<div class="cps-diy-sec">图片</div>' +
+            '<div class="cps-uploadrow">' +
+            '<input type="file" accept="image/*" class="cps-file" data-diy-file>' +
+            '<button class="cps-uploadbtn" data-act="diy-upload">' + (d.image ? '换一张' : '上传图片') + '</button>' +
+            (d.image ? '<button class="cps-uploadbtn ghost" data-act="diy-img-remove">移除</button>' : '') +
+            '</div>' +
+            '<div class="cps-diy-sec">券名</div>' +
+            '<div class="cps-form">' +
+            '<label class="cps-field2"><span>券名</span><input data-diy-field="title" maxlength="8" value="' + esc(d.title) + '" placeholder="给这张券起个名字"></label>' +
+            '</div>' +
+            '<div class="cps-diy-sec">有效期</div>' +
+            '<div class="cps-diy-valid">' +
+            vp('0', '永久') + vp('1', '1 天') + vp('7', '7 天') + vp('custom', '自定义') +
+            '</div>' +
+            (isCustom ? '<div class="cps-diy-custom"><input type="number" inputmode="numeric" min="1" max="3650" data-diy-field="customDays" value="' + esc(customVal) + '" placeholder="天数"><span>天</span></div>' : '') +
+            '<div class="cps-diy-foot"><button class="cps-diy-send" data-act="diy-send"' + (String(d.title || '').trim() && d.image ? '' : ' disabled') + '>送给 ' + nm + '</button></div>' +
+            '</div>';
+    }
+    function updateDiyPreview() {
+        var sub = state.root && state.root.querySelector('[data-sub]');
+        if (!sub || !state.diy) return;
+        var prev = sub.querySelector('[data-diy-preview]');
+        if (prev) prev.innerHTML = couponFace(diyPreviewCp(), { action: '', meta: '有效期 · ' + couponValidText(validDaysOf(state.diy)) });
+        var send = sub.querySelector('[data-act="diy-send"]');
+        if (send) send.disabled = !(String(state.diy.title || '').trim() && state.diy.image);
+    }
+    function saveDiy() {
+        var d = state.diy;
+        if (!d) return;
+        var title = String(d.title || '').trim().slice(0, 8);
+        if (!d.image) { toast('先上传一张图片'); return; }
+        if (!title) { toast('先写个券名'); return; }
+        var days = 0;
+        if (d.customOpen) {
+            var cd = parseInt(String(d.customDays || ''), 10);
+            if (!(cd > 0)) { toast('先填有效期天数'); return; }
+            days = Math.min(3650, cd);
+        } else {
+            days = validDaysOf(d);
+        }
+        var c = findChar();
+        if (!c) { toast('还没有绑定'); return; }
+        var cs = store();
+        ensureCoupons(cs, c);
+        var now = Date.now();
+        var cp = {
+            id: 'cp_' + now.toString(36) + Math.random().toString(36).slice(2, 5),
+            charId: c.id,
+            title: title,
+            from: 'me',
+            status: 'pending',
+            createdAt: now,
+            validDays: days,
+            expiresAt: days ? now + days * 86400000 : 0,
+            image: d.image || ''
+        };
+        cs.coupons.unshift(cp);
+        if (!Array.isArray(cs.couponPresets)) cs.couponPresets = [];
+        cs.couponPresets = cs.couponPresets.filter(function (p) { return p && p.image !== cp.image; });
+        cs.couponPresets.unshift({
+            id: 'cpp_' + now.toString(36) + Math.random().toString(36).slice(2, 5),
+            title: title,
+            image: cp.image,
+            createdAt: now
+        });
+        if (cs.couponPresets.length > COUPON_MAX_PRESETS) cs.couponPresets.length = COUPON_MAX_PRESETS;
+        couponTab = 'out';
+        persist();
+        closeModal();
+        sendCouponToChat(cp, c);
+    }
+    function sendCouponToChat(cp, c) {
+        if (!Array.isArray(c.history)) c.history = [];
+        var content = '[' + meName() + '送了一张情侣券：' + cp.title + ']';
+        var msg = {
+            id: 'msg_' + Date.now(),
+            role: 'user',
+            content: content,
+            parts: [{ type: 'text', text: content }],
+            timestamp: Date.now(),
+            couponCard: true,
+            couponId: cp.id,
+            couponFrom: 'me'
+        };
+        c.history.push(msg);
+        persist();
+        try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { /* ignore */ }
+        toast('券已经送给 ' + (nameOf(c) || 'TA') + ' 了');
+        setTimeout(function () {
+            close();
+            try { window.currentChatId = c.id; window.currentChatType = 'private'; } catch (e) { /* ignore */ }
+            try {
+                if (typeof window.updateCustomBubbleStyle === 'function') {
+                    window.updateCustomBubbleStyle(c.id, c.customBubbleCss, c.useCustomBubbleCss);
+                }
+            } catch (e) { /* ignore */ }
+            if (!document.getElementById('message-area') && typeof window.injectChatRoomHtml === 'function') {
+                try { window.injectChatRoomHtml(); } catch (e) { /* ignore */ }
+            }
+            if (typeof window.openChatRoom === 'function') window.openChatRoom(c.id, 'private');
+            setTimeout(function () { try { if (window.CoupleCouponCard) window.CoupleCouponCard.paint(); } catch (e) { /* ignore */ } }, 90);
+            setTimeout(function () { try { if (window.CoupleCouponCard) window.CoupleCouponCard.paint(); } catch (e) { /* ignore */ } }, 420);
+        }, 340);
+    }
+
+    /* 角色送券：券名从聊天内容里取（优先「」引号或 xx券），默认封面留空，可在情侣空间里换图 */
+    function couponTitleFromChat(text) {
+        var s = String(text || '').replace(/<[^>]*>/g, '').replace(/\[[^\]]*\]/g, ' ').trim();
+        if (!s) return '情侣券';
+        var m = /[「『“"]([^」』”"]{1,8})[」』”"]/.exec(s);
+        if (m && /券/.test(m[1])) return m[1].trim().slice(0, 8);
+        var m2 = /([\u4e00-\u9fa5A-Za-z0-9]{1,6}券)/.exec(s);
+        if (m2) return m2[1].slice(0, 8);
+        if (m) return m[1].trim().slice(0, 8);
+        var first = s.split(/[，。！？,.!?\n；;~～]/).map(function (x) { return x.trim(); }).filter(Boolean)[0] || '';
+        first = first.replace(/^(那|就|今天|明天|乖|宝贝|宝宝|好呀|好的)[，,、\s]*/, '');
+        return (first || '情侣券').slice(0, 8);
+    }
+    function receiveCoupon(charId, chatText, opts) {
+        opts = opts || {};
+        var c = charById(charId);
+        if (!c) return null;
+        var cs = store();
+        if (!cs.spaces || !cs.spaces[charId]) return null;
+        if (cs.charId !== charId) {
+            syncActive(cs);
+            loadSpaceToActive(cs, charId);
+        }
+        ensureCoupons(cs, c);
+        var raw = String(chatText || '').replace(/<[^>]*>/g, '').trim();
+        var title = String(opts.title || '').trim().slice(0, 8) || couponTitleFromChat(raw);
+        var days = validDaysOf({ validDays: opts.validDays });
+        var now = Date.now();
+        var cp = {
+            id: 'cp_' + now.toString(36) + Math.random().toString(36).slice(2, 5),
+            charId: charId,
+            title: title,
+            from: 'ta',
+            status: 'accepted',
+            createdAt: now,
+            validDays: days,
+            expiresAt: days ? now + days * 86400000 : 0,
+            image: opts.image || '',
+            sourceText: raw.slice(0, 160),
+            defaultFace: !opts.image
+        };
+        cs.coupons.unshift(cp);
+        var content = '[' + (nameOf(c) || 'TA') + '送了一张情侣券：' + title + ']';
+        var msg = {
+            id: 'msg_' + now + '_' + Math.random().toString(36).slice(2, 5),
+            role: 'assistant',
+            content: content,
+            parts: [{ type: 'text', text: content }],
+            timestamp: now,
+            couponCard: true,
+            couponId: cp.id,
+            couponFrom: 'ta',
+            coupleCharId: charId
+        };
+        if (!Array.isArray(c.history)) c.history = [];
+        c.history.push(msg);
+        persist();
+        try {
+            if (window.currentChatId === charId && typeof window.addMessageBubble === 'function') {
+                window.addMessageBubble(msg, charId, 'private');
+            }
+        } catch (e) { /* ignore */ }
+        if (state.root && state.root.classList.contains('in')) {
+            try { renderPanel(); } catch (e) { /* ignore */ }
+        }
+        try { if (window.CoupleCouponCard) { window.CoupleCouponCard.paint(); setTimeout(function () { try { window.CoupleCouponCard.paint(); } catch (e) { /* ignore */ } }, 160); } } catch (e) { /* ignore */ }
+        try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { /* ignore */ }
+        return { coupon: cp, message: msg };
     }
 
     /* ---------------- 邀请弹窗（未绑定） ---------------- */
@@ -188,6 +1226,9 @@
         if (!wrap) return;
         var all = listChars();
         var inv = inviteOf();
+        var isGate = !!(state.root && state.root.classList.contains('cps-gate'));
+        var boundMap = store().spaces || {};
+        var pool = all.filter(function (x) { return x && !boundMap[x.id]; });
         var pending = inv && inv.status === 'pending' ? inv : null;
         var declined = inv && inv.status === 'declined' ? inv : null;
         wrap.setAttribute('data-style', inviteStyle());
@@ -198,9 +1239,9 @@
         var acts = '';
         var waiting = pending && inviteMode !== 'pick';
 
-        if (!all.length) {
-            body = '<p class="cpsi-empty">还没有角色</p>';
-            acts = '<div class="cpsi-acts"><button class="cpsi-btn primary" data-act="close">知道了</button></div>';
+        if (!all.length || (!waiting && !pool.length)) {
+            body = '<p class="cpsi-empty">' + (!all.length ? '还没有角色' : '没有可邀请的好友') + '</p>';
+            acts = '<div class="cpsi-acts"><button class="cpsi-btn primary" data-act="' + (isGate ? 'close' : 'invite-cancel') + '">' + (isGate ? '知道了' : '关闭') + '</button></div>';
         } else if (waiting) {
             var pc = charById(pending.charId) || all[0];
             body = '<div class="cpsi-list"><div class="cpsi-pick waiting">' +
@@ -214,9 +1255,9 @@
                 '<button class="cpsi-btn primary" data-act="invite-gochat">去聊天里面看看</button>' +
                 '</div>';
         } else {
-            var sel = inviteSel && charById(inviteSel) ? inviteSel : '';
+            var sel = inviteSel && charById(inviteSel) && !boundMap[inviteSel] ? inviteSel : '';
             inviteSel = sel;
-            var rows = all.map(function (x, i) {
+            var rows = pool.map(function (x, i) {
                 var on = x.id === sel;
                 var tried = declined && declined.charId === x.id;
                 return '<button class="cpsi-pick' + (on ? ' on' : '') + '" data-act="pick-char" data-id="' + esc(x.id) + '">' +
@@ -229,7 +1270,7 @@
             }).join('');
             body = '<div class="cpsi-list">' + rows + '</div>';
             acts = '<div class="cpsi-acts">' +
-                '<button class="cpsi-btn ghost" data-act="close">取消</button>' +
+                '<button class="cpsi-btn ghost" data-act="invite-cancel">取消</button>' +
                 '<button class="cpsi-btn primary" data-act="invite-confirm"' + (sel ? '' : ' disabled') + '>确定</button>' +
                 '</div>';
         }
@@ -264,10 +1305,48 @@
 
     /* ---------------- 交互 ---------------- */
     function onTap(e) {
+        if (Date.now() < suppressClickUntil) {
+            var hit = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+            var hitAct = hit ? hit.getAttribute('data-act') : '';
+            suppressClickUntil = 0;
+            if (hitAct !== 'coupon-cover') {
+                if (e && e.preventDefault) e.preventDefault();
+                if (e && e.stopPropagation) e.stopPropagation();
+                return;
+            }
+        }
         var el = e.target.closest('[data-act]');
         if (!el || !state.root || !state.root.contains(el)) return;
         var act = el.getAttribute('data-act');
         if (act === 'close') { close(); return; }
+        if (act === 'page-tab') {
+            pageTab = el.getAttribute('data-tab') || 'coupons';
+            renderPanel();
+            return;
+        }
+        if (act === 'bottom-tab') {
+            var bt = el.getAttribute('data-tab');
+            if (bt === 'settings') { openSettings(); return; }
+            closeSub(true);
+            pageTab = 'coupons';
+            renderPanel();
+            syncChrome();
+            var scb = state.root.querySelector('[data-scroll]');
+            if (scb) scb.scrollTop = 0;
+            return;
+        }
+        if (act === 'invite-open') {
+            inviteMode = 'pick';
+            inviteSel = '';
+            renderInvite();
+            return;
+        }
+        if (act === 'invite-cancel') {
+            if (state.root && state.root.classList.contains('cps-gate')) close();
+            else hideInvite();
+            return;
+        }
+        if (act === 'switch-space') { switchSpace(el.getAttribute('data-id') || ''); return; }
         if (act === 'pick-char') { inviteSel = el.getAttribute('data-id') || ''; renderInvite(); return; }
         if (act === 'invite-pick' || act === 'invite-again') { inviteMode = 'pick'; renderInvite(); return; }
         if (act === 'invite-confirm') { if (inviteSel) sendInvite(inviteSel); return; }
@@ -282,41 +1361,156 @@
         if (act === 'unbind') { renderConfirm(); return; }
         if (act === 'confirm-cancel') { hideInvite(); return; }
         if (act === 'confirm-unbind') { unbind(); return; }
+        if (act === 'sub-back') { closeSub(); return; }
+        if (act === 'modal-close') { closeModal(); return; }
+        if (act === 'coupon-tab') { couponTab = el.getAttribute('data-tab') || 'in'; renderPanel(); return; }
+        if (act === 'anniv-add') { openAnnivModal(''); return; }
+        if (act === 'anniv-edit') { openAnnivModal(el.getAttribute('data-id') || ''); return; }
+        if (act === 'anniv-save') { saveAnniv(el.getAttribute('data-id') || ''); return; }
+        if (act === 'anniv-delete') { deleteAnniv(el.getAttribute('data-id') || ''); return; }
+        if (act === 'coupon-use') { openUseModal(el.getAttribute('data-cid')); return; }
+        if (act === 'coupon-use-confirm') { confirmUse(el.getAttribute('data-cid')); return; }
+        if (act === 'coupon-cover') {
+            closeModal();
+            state.coverCid = el.getAttribute('data-cid') || '';
+            var cfi = state.root && state.root.querySelector('[data-coupon-file]');
+            if (cfi) { cfi.value = ''; cfi.click(); }
+            return;
+        }
+        if (act === 'coupon-diy') {
+            openDiy();
+            var sub0 = state.root && state.root.querySelector('[data-sub]');
+            if (sub0) sub0.classList.add('on');
+            return;
+        }
+        if (act === 'diy-upload') {
+            var fi = state.root && state.root.querySelector('[data-diy-file]');
+            if (fi) fi.click();
+            return;
+        }
+        if (act === 'diy-img-remove') {
+            if (state.diy) {
+                state.diy.image = '';
+                renderDiy();
+            }
+            return;
+        }
+        if (act === 'diy-preset') {
+            if (!state.diy) return;
+            var pid = el.getAttribute('data-id') || '';
+            var presets = Array.isArray(store().couponPresets) ? store().couponPresets : [];
+            for (var pi = 0; pi < presets.length; pi++) {
+                if (presets[pi] && presets[pi].id === pid) {
+                    state.diy.image = presets[pi].image || '';
+                    state.diy.title = presets[pi].title || '';
+                    renderDiy();
+                    break;
+                }
+            }
+            return;
+        }
+        if (act === 'diy-valid') {
+            if (!state.diy) return;
+            var vd = el.getAttribute('data-days') || '0';
+            if (vd === 'custom') {
+                state.diy.customOpen = true;
+                var cn = parseInt(String(state.diy.customDays || ''), 10);
+                if (!(cn > 0)) { state.diy.customDays = '3'; cn = 3; }
+                state.diy.validDays = Math.min(3650, cn);
+            } else {
+                state.diy.customOpen = false;
+                state.diy.validDays = validDaysOf({ validDays: parseInt(vd, 10) });
+            }
+            renderDiy();
+            return;
+        }
+        if (act === 'diy-send') { saveDiy(); return; }
     }
 
     function unbind() {
         var cs = cdata();
         var oldId = cs.charId;
+        if (!oldId) return;
+        syncActive(cs);
+        delete cs.spaces[oldId];
         cs.charId = '';
         cs.since = '';
-        cs.invite = null;
+        cs.coupons = null;
+        cs.couponDemoV2 = false;
+        cs.couponPresets = null;
+        cs.anniversaries = null;
+        cs.invite = cs.invite && cs.invite.charId === oldId ? null : cs.invite;
+        pageTab = 'coupons';
+        closeModal();
+        hideInvite();
         try {
-            listChars().forEach(function (c) {
-                if (!c || !Array.isArray(c.history)) return;
-                c.history.forEach(function (m) {
+            var oldChar = charById(oldId);
+            if (oldChar && Array.isArray(oldChar.history)) {
+                oldChar.history.forEach(function (m) {
                     if (m && m.coupleInvite && (m.coupleStatus === 'accepted' || m.coupleStatus === 'pending')) m.coupleStatus = 'unbound';
                 });
-            });
+            }
         } catch (e) { /* ignore */ }
         inviteMode = '';
         inviteSel = '';
-        persist();
-        hideInvite();
-        if (state.root) state.root.classList.add('cps-gate');
-        renderInvite();
+        var rest = listBound();
+        var root = state.root || document.getElementById(ROOT_ID);
+        if (rest.length) {
+            loadSpaceToActive(cs, rest[0].id);
+            persist();
+            closeSub(true);
+            if (root) {
+                state.root = root;
+                root.classList.remove('cps-gate');
+                renderBound();
+                var sc = root.querySelector('[data-scroll]');
+                if (sc) sc.scrollTop = 0;
+            }
+        } else {
+            cs.charId = '';
+            cs.since = '';
+            cs.coupons = null;
+            cs.couponDemoV2 = false;
+            cs.couponPresets = null;
+            persist();
+            closeSub(true);
+            if (root) {
+                state.root = root;
+                root.classList.add('cps-gate');
+                renderInvite();
+            }
+        }
         try { if (window.CoupleInviteCard) window.CoupleInviteCard.paint(); } catch (e) { /* ignore */ }
+        try { if (window.CoupleCouponCard) window.CoupleCouponCard.paint(); } catch (e) { /* ignore */ }
         try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { /* ignore */ }
         toast('已解除绑定');
     }
 
-    function open() {
+    function open(charId) {
         var root = document.getElementById(ROOT_ID);
         if (!root) root = build();
         state.root = root;
         document.body.style.overflow = 'hidden';
+        closeModal();
+        closeSub(true);
         requestAnimationFrame(function () {
             requestAnimationFrame(function () { root.classList.add('in'); });
         });
+        var cs = store();
+        if (charId && cs.spaces && cs.spaces[charId] && cs.charId !== charId) {
+            syncActive(cs);
+            loadSpaceToActive(cs, charId);
+            pageTab = 'coupons';
+            persist();
+        }
+        if (!String(store().charId || '')) {
+            var bs = listBound();
+            if (bs.length) {
+                syncActive(cs);
+                loadSpaceToActive(cs, bs[0].id);
+                persist();
+            }
+        }
         if (!String(store().charId || '')) {
             root.classList.add('cps-gate');
             inviteMode = '';
@@ -327,6 +1521,7 @@
         }
         root.classList.remove('cps-gate');
         hideInvite();
+        pageTab = 'coupons';
         renderBound();
         var sc = root.querySelector('[data-scroll]');
         if (sc) sc.scrollTop = 0;
@@ -335,6 +1530,7 @@
     function close() {
         var root = document.getElementById(ROOT_ID);
         if (!root) return;
+        subMode = '';
         root.classList.remove('in');
         document.body.style.overflow = '';
         setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, 300);
@@ -345,6 +1541,7 @@
         var c = charById(id);
         if (!c) { toast('找不到这个角色'); return; }
         var cs = cdata();
+        if (cs.spaces && cs.spaces[id]) { toast('已经开通了'); return; }
         if (!Array.isArray(c.history)) c.history = [];
         var txt = '我想请你和我一起开一间情侣空间，就我们两个人。你愿意吗？';
         var content = '[' + meName() + '的消息：' + txt + ']';
@@ -408,25 +1605,50 @@
     /* 回复解析：拿到标签就把绑定定下来，并把标签从正文里摘掉 */
     function onReply(text, chat, chatType) {
         if (!text || chatType !== 'private' || !chat) return text;
+        var outText = String(text);
+        var cm = outText.match(/<couple-coupon>([\s\S]*?)<\/couple-coupon>/i) || outText.match(/\[情侣券(?:[:：]([^\[\]]{1,24}))?\]/);
+        if (cm) {
+            var couponBody = String(cm[1] || '').trim();
+            outText = outText.replace(cm[0], '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+            var couponSrc = couponBody || outText;
+            var couponChatId = chat.id;
+            setTimeout(function () {
+                try { receiveCoupon(couponChatId, couponSrc || String(text), {}); } catch (e) { /* ignore */ }
+            }, 180);
+        }
         var cs = cdata();
         var inv = cs.invite;
-        if (!inv || inv.status !== 'pending' || inv.charId !== chat.id) return text;
-        var yes = /<couple-accept\s*\/?>/i.test(text);
-        var no = /<couple-decline\s*\/?>/i.test(text);
-        if (!yes && !no) return text;
-        var clean = String(text).replace(/<\/?couple-(?:accept|decline)\s*\/?>/gi, '')
+        if (!inv || inv.status !== 'pending' || inv.charId !== chat.id) return outText;
+        var yes = /<couple-accept\s*\/?>/i.test(outText);
+        var no = /<couple-decline\s*\/?>/i.test(outText);
+        if (!yes && !no) return outText;
+        var clean = String(outText).replace(/<\/?couple-(?:accept|decline)\s*\/?>/gi, '')
             .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
         if (yes && !no) {
             inv.status = 'accepted';
             inv.doneAt = Date.now();
+            syncActive(cs);
+            var sp = cs.spaces && cs.spaces[chat.id];
+            if (!sp) {
+                sp = { charId: chat.id, since: dayKey(), coupons: null, couponDemoV2: false, couponPresets: null, anniversaries: null };
+                if (!cs.spaces || typeof cs.spaces !== 'object') cs.spaces = {};
+                cs.spaces[chat.id] = sp;
+            }
+            if (!sp.since) sp.since = dayKey();
             cs.charId = chat.id;
-            cs.since = dayKey();
+            cs.since = sp.since;
+            cs.coupons = Array.isArray(sp.coupons) ? sp.coupons : null;
+            cs.couponDemoV2 = !!sp.couponDemoV2;
+            cs.couponPresets = Array.isArray(sp.couponPresets) ? sp.couponPresets : null;
+            pageTab = 'coupons';
+            syncActive(cs);
             if (Array.isArray(chat.history)) chat.history.forEach(function (m) { if (m && m.id === inv.msgId) m.coupleStatus = 'accepted'; });
             persist();
             try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { /* ignore */ }
             if (state.root && state.root.classList.contains('in')) {
                 state.root.classList.remove('cps-gate');
                 hideInvite();
+                closeSub(true);
                 renderBound();
             } else {
                 setTimeout(function () {
@@ -457,17 +1679,31 @@
             var rt = document.getElementById(ROOT_ID);
             if (!rt) return;
             state.root = rt;
+            var cs = store();
+            if (!String(cs.charId || '')) {
+                var bs = listBound();
+                if (bs.length) { syncActive(cs); loadSpaceToActive(cs, bs[0].id); persist(); }
+            }
             if (!String(store().charId || '')) { rt.classList.add('cps-gate'); renderInvite(); }
             else { rt.classList.remove('cps-gate'); renderBound(); }
         },
         bindChar: function (charId) {
             var cs = cdata();
-            cs.charId = String(charId || '');
-            if (cs.charId && !cs.since) cs.since = dayKey();
+            var nextId = String(charId || '');
+            if (!nextId) return;
+            if (!cs.spaces[nextId]) {
+                cs.spaces[nextId] = { charId: nextId, since: dayKey(), coupons: null, couponDemoV2: false, couponPresets: null };
+            }
+            syncActive(cs);
+            loadSpaceToActive(cs, nextId);
+            pageTab = 'coupons';
+            syncActive(cs);
             persist();
             var rt0 = document.getElementById(ROOT_ID);
-            if (rt0) { rt0.classList.remove('cps-gate'); hideInvite(); renderBound(); }
+            if (rt0) { state.root = rt0; rt0.classList.remove('cps-gate'); hideInvite(); renderBound(); }
         },
+        switchSpace: switchSpace,
+        boundChars: function () { return listBound().map(function (c) { return c.id; }); },
         buildPromptSection: buildPromptSection,
         onReply: onReply,
         sendInvite: sendInvite,
@@ -482,6 +1718,10 @@
             if (wrap && wrap.classList.contains('on')) renderInvite();
             return style;
         },
+        couponCardHtml: function (cp) { return couponFace(cp, { ctx: 'chat' }); },
+        receiveCoupon: receiveCoupon,
+        couponTitleFromChat: couponTitleFromChat,
+        addAnnivFromChat: addAnnivFromChat,
         version: VERSION
     };
 })();

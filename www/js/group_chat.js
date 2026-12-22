@@ -469,44 +469,59 @@ function setupRedPacketSystem() {
             const group = db.groups.find(g => g.id === currentChatId);
             if (!group) return;
 
-            if (window.Wallet) {
-                if (!Wallet.canAfford(amount)) {
-                    return showToast(`钱包余额不足，还差 ¥${(amount - Wallet.balance()).toFixed(2)}`);
+            const doSend = async () => {
+                if (window.Wallet) {
+                    // 支付弹层里选了哪张卡就扣哪张卡（没选就是主卡）
+                    if (!Wallet.canAfford(amount)) {
+                        return showToast(`钱包余额不足，还差 ¥${Math.max(0, amount - Wallet.payBalance()).toFixed(2)}`);
+                    }
+                    const paid = Wallet.spend(amount, {
+                        type: 'redpacket_out',
+                        title: '群聊红包',
+                        subtitle: `${count} 个 · ${remark}`
+                    });
+                    if (!paid) return showToast('钱包余额不足');
                 }
-                Wallet.spend(amount, {
-                    type: 'redpacket_out',
-                    title: '群聊红包',
-                    subtitle: `${count} 个 · ${remark}`
-                });
-            }
 
-            // 生成金额池
-            const pool = distributeRedPacket(amount, count);
+                // 生成金额池
+                const pool = distributeRedPacket(amount, count);
 
-            const messageContent = `[${group.me.nickname}发出了一个拼手气红包：${amount}元；个数：${count}个；留言：${remark}]`;
-            const message = {
-                id: `msg_${Date.now()}`,
-                role: 'user',
-                type: 'red-packet',
-                content: messageContent,
-                totalAmount: amount,
-                count: count,
-                remark: remark,
-                pool: pool, // 剩余的金额池
-                distributions: {}, // 已分配的记录 { memberId: amount }
-                isRevealed: false,
-                timestamp: Date.now(),
-                senderId: 'user_me'
+                const messageContent = `[${group.me.nickname}发出了一个拼手气红包：${amount}元；个数：${count}个；留言：${remark}]`;
+                const message = {
+                    id: `msg_${Date.now()}`,
+                    role: 'user',
+                    type: 'red-packet',
+                    content: messageContent,
+                    totalAmount: amount,
+                    count: count,
+                    remark: remark,
+                    pool: pool, // 剩余的金额池
+                    distributions: {}, // 已分配的记录 { memberId: amount }
+                    isRevealed: false,
+                    timestamp: Date.now(),
+                    senderId: 'user_me'
+                };
+
+                group.history.push(message);
+                if (typeof addMessageBubble === 'function') {
+                    addMessageBubble(message, group.id, 'group');
+                }
+                
+                await saveData();
+                sendRedPacketModal.classList.remove('visible');
+                showToast('红包已发出');
             };
 
-            group.history.push(message);
-            if (typeof addMessageBubble === 'function') {
-                addMessageBubble(message, group.id, 'group');
+            // 群红包也弹支付密码（带钱包，点卡选付款卡）
+            if (window.Wallet && typeof showPayPassword === 'function') {
+                const canPayAny = typeof Wallet.canAffordAny === 'function' ? Wallet.canAffordAny(amount) : Wallet.canAfford(amount);
+                if (!canPayAny) {
+                    return showToast(`钱包余额不足，还差 ¥${(amount - Wallet.balance()).toFixed(2)}`);
+                }
+                showPayPassword({ amount, title: '群聊红包', subtitle: '', onSuccess: doSend });
+            } else {
+                doSend();
             }
-            
-            await saveData();
-            sendRedPacketModal.classList.remove('visible');
-            showToast('红包已发出');
         });
     }
 }

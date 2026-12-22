@@ -7,13 +7,18 @@ document.addEventListener('DOMContentLoaded', () => {
     </div>
 
     <header class="wallet-header">
-        <button class="wallet-header-icon" id="wallet-detail-btn" aria-label="明细">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12a1 1 0 0 1 1 1v19l-3-2-4 2-4-2-3 2V3a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
-        </button>
         <button class="wallet-back-btn" id="wallet-back-btn" aria-label="返回">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
         </button>
         <h1 class="wallet-brand">WALLET</h1>
+        <div class="wallet-header-actions">
+            <button class="wallet-header-icon" id="wallet-detail-btn" aria-label="明细">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12a1 1 0 0 1 1 1v19l-3-2-4 2-4-2-3 2V3a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+            </button>
+            <button class="wallet-header-icon" id="wallet-settings-btn" aria-label="设置">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+        </div>
     </header>
 
     <main class="wallet-scroll">
@@ -21,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="uw-wallet" id="uw-wallet">
                 <div class="uw-wallet-back"></div>
 
-                <div class="uw-card stripe">
+                <div class="uw-card stripe" data-card="stripe">
                     <div class="uw-tr tr-1"></div><div class="uw-tr tr-2"></div><div class="uw-tr tr-3"></div>
                     <div class="uw-tr tr-4"></div><div class="uw-tr tr-5"></div><div class="uw-tr tr-6"></div>
                     <div class="uw-tr tr-7"></div><div class="uw-tr tr-8"></div><div class="uw-tr tr-9"></div>
@@ -66,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </div>
 
-                <div class="uw-card wise">
+                <div class="uw-card wise" data-card="wise">
                     <div class="uw-tr tr-1"></div><div class="uw-tr tr-2"></div><div class="uw-tr tr-3"></div>
                     <div class="uw-tr tr-4"></div><div class="uw-tr tr-5"></div><div class="uw-tr tr-6"></div>
                     <div class="uw-tr tr-7"></div><div class="uw-tr tr-8"></div><div class="uw-tr tr-9"></div>
@@ -111,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </div>
 
-                <div class="uw-card paypal">
+                <div class="uw-card paypal" data-card="paypal">
                     <div class="uw-tr tr-1"></div><div class="uw-tr tr-2"></div><div class="uw-tr tr-3"></div>
                     <div class="uw-tr tr-4"></div><div class="uw-tr tr-5"></div><div class="uw-tr tr-6"></div>
                     <div class="uw-tr tr-7"></div><div class="uw-tr tr-8"></div><div class="uw-tr tr-9"></div>
@@ -222,6 +227,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
                     充值
                 </button>
+                <button class="wallet-action-ghost" id="wallet-withdraw-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.4" y="5.6" width="11.2" height="12.8" rx="2.8"/><path d="M2.4 9.7h11.2"/><path d="M14.4 12h6.9"/><path d="M18.3 8.9 21.4 12l-3.1 3.1"/></svg>
+                    提现
+                </button>
             </div>
         </section>
     </main>
@@ -250,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="wallet-sheet">
             <div class="wallet-sheet-handle"></div>
             <h2 class="wallet-sheet-title">充值</h2>
-            <p class="wallet-sheet-sub">选择金额，立即到账</p>
+            <p class="wallet-sheet-sub" id="wallet-recharge-sub">选择金额，立即到账</p>
 
             <div class="wallet-amount-grid" id="wallet-amount-grid">
                 <button class="wallet-amount-chip active" data-amount="50"><span>¥</span>50</button>
@@ -270,7 +279,71 @@ document.addEventListener('DOMContentLoaded', () => {
             <button class="wallet-sheet-cancel" id="wallet-recharge-cancel">取消</button>
         </div>
     </div>
-    `;
+
+    <!-- 提现弹层 -->
+    <div class="wallet-sheet-overlay" id="wallet-withdraw-modal">
+        <div class="wallet-sheet">
+            <div class="wallet-sheet-handle"></div>
+            <h2 class="wallet-sheet-title">提现</h2>
+            <p class="wallet-sheet-sub" id="wcd-sub">从主卡提现，选一张卡收进去</p>
+
+            <div class="wct-label">提现到这张卡</div>
+            <div class="wct-opts" id="wcd-to"></div>
+
+            <div class="wallet-custom-row wct-amount-row">
+                <span class="wallet-custom-symbol">¥</span>
+                <input id="wcd-amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="提现金额">
+                <button class="wct-all" id="wcd-all" type="button">全部</button>
+            </div>
+            <div class="wct-hint" id="wcd-hint"></div>
+
+            <button class="wallet-sheet-confirm" id="wcd-confirm" type="button">确认提现</button>
+            <button class="wallet-sheet-cancel" id="wcd-cancel" type="button">取消</button>
+        </div>
+    </div>
+
+    <!-- 钱包设置弹层：主卡 / 副卡 / 换色 -->
+    <div class="wallet-sheet-overlay" id="wallet-settings-modal">
+        <div class="wallet-sheet wallet-settings-sheet">
+            <div class="wallet-sheet-handle"></div>
+            <h2 class="wallet-sheet-title">钱包设置</h2>
+            <p class="wallet-sheet-sub">收款都进主卡 · 主卡排最前 · 每张卡都能换颜色</p>
+            <div class="wallet-cards-panel wallet-cards-in-sheet">
+                <div class="wallet-card-list" id="wallet-card-list"></div>
+            </div>
+            <button class="wallet-sheet-confirm" id="wset-done" type="button">完成</button>
+        </div>
+    </div>
+
+    <!-- 卡片换色弹层 -->
+    <div class="wallet-sheet-overlay" id="wallet-color-modal">
+        <div class="wallet-sheet">
+            <div class="wallet-sheet-handle"></div>
+            <h2 class="wallet-sheet-title" id="wcc-title">换个颜色</h2>
+            <p class="wallet-sheet-sub">挑一个喜欢的颜色，卡面马上跟着变</p>
+
+            <div class="wcc-grid" id="wcc-grid"></div>
+
+            <label class="wcc-custom">
+                <span class="wcc-custom-dot" id="wcc-custom-dot"></span>
+                <span class="wcc-custom-label">自定义颜色</span>
+                <span class="wcc-custom-hex" id="wcc-custom-hex">原色</span>
+                <input type="color" id="wcc-picker" value="#f4c2d0" aria-label="自定义颜色">
+            </label>
+
+            <button class="wallet-sheet-cancel wcc-reset" id="wcc-reset" type="button">恢复原色</button>
+            <button class="wallet-sheet-confirm" id="wcc-done" type="button">完成</button>
+        </div>
+    </div>
+    <!-- 卡片放大预览层 -->
+    <div class="wallet-card-preview" id="wallet-card-preview" aria-hidden="true">
+        <div class="wcp-stage" id="wcp-stage"></div>
+        <div class="wcp-meta">
+            <div class="wcp-name" id="wcp-name"></div>
+            <div class="wcp-balance" id="wcp-balance"></div>
+        </div>
+        <div class="wcp-tip">轻点任意位置收起</div>
+    </div>    `;
 
     const container = document.getElementById('wallet-screen');
     if (container) {

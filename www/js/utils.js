@@ -1727,6 +1727,7 @@ window.showPayPassword = function (options) {
     const defaults = {
         password: '134679',
         title: '确认付款',
+        subtitle: null, // null = 没传（其他支付会退回 toValue+金额）；空字符串 = 不要副标题那一行
         fromLabel: 'FROM',
         fromValue: '余额',
         toLabel: 'TO',
@@ -1747,8 +1748,12 @@ window.showPayPassword = function (options) {
     if (!cfg.time) cfg.time = `${hh}:${mm}`;
     if (!cfg.item && cfg.title) cfg.item = cfg.title.replace('转账', '转账给 TA').replace('商城支付', '商城购物');
 
-    const fromVal = cfg.fromValue.length > 14 ? cfg.fromValue.slice(0, 14) + '…' : cfg.fromValue;
-    const itemVal = (cfg.item || '').slice(0, 18);
+    // 标题下面那一行（转账页传空字符串 = 不显示；其他支付没传 subtitle 就退回 toValue + 金额）
+    const subtitleHTML = cfg.subtitle !== null ? (cfg.subtitle || '') : ((cfg.amount != null && !isNaN(Number(cfg.amount)) ? `${cfg.toValue || ''} <b>¥${Number(cfg.amount).toFixed(2)}</b>` : (cfg.toValue || '')));
+    // 支付密码的 6 个小动物密码位（KakaoTalk「冬季马克杯猫咪」主题 passcode 图标）
+    // 顺序同主题展示图：蓝帽猫 / 蓝马克杯 / 粉帽猫 / 蓝帽猫 / 粉马克杯 / 粉帽猫
+    // 每个位置两张图：xxx.png = 闭眼未输入，xxx-on.png = 睁眼已输入
+    const pwdAnimals = ['cat-blue', 'mug-blue', 'cat-pink', 'cat-blue', 'mug-pink', 'cat-pink'];
 
     const modal = document.createElement('div');
     modal.className = 'paypwd-modal';
@@ -1757,42 +1762,15 @@ window.showPayPassword = function (options) {
             <div class="paypwd-handle"></div>
             <div class="paypwd-card">
                 <div class="paypwd-card-head">
-                    <div class="paypwd-card-head-left">
-                        <div class="paypwd-eyebrow">PAYMENT</div>
-                        <div class="paypwd-title">${cfg.title}</div>
-                    </div>
+                    <div class="paypwd-title">${cfg.title}</div>
                     <button class="paypwd-close" aria-label="关闭">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
                     </button>
                 </div>
-                <div class="paypwd-route">
-                    <div class="paypwd-route-line">
-                        <div class="paypwd-route-dot paypwd-dot-from"></div>
-                        <div class="paypwd-route-dot paypwd-dot-to"></div>
-                    </div>
-                    <div class="paypwd-route-body">
-                        <div class="paypwd-route-row">
-                            <span class="paypwd-route-label">${cfg.fromLabel}</span>
-                            <span class="paypwd-route-value">${cfg.fromValue}</span>
-                        </div>
-                        <div class="paypwd-route-row">
-                            <span class="paypwd-route-label">${cfg.toLabel}</span>
-                            <span class="paypwd-route-value">${cfg.toValue}</span>
-                        </div>
-                    </div>
-                    <div class="paypwd-total">
-                        <div class="paypwd-total-label">TOTAL</div>
-                        <div class="paypwd-total-num">${cfg.amount != null ? Number(cfg.amount).toFixed(2) : '0.00'}</div>
-                        <div class="paypwd-total-unit">CNY</div>
-                    </div>
-                </div>
-                <div class="paypwd-meta">
-                    <div class="paypwd-meta-col paypwd-meta-item"><div class="paypwd-meta-label">ITEM</div><div class="paypwd-meta-val">${itemVal || '转账给 TA'}</div></div>
-                    <div class="paypwd-meta-col paypwd-meta-date"><div class="paypwd-meta-label">DATE</div><div class="paypwd-meta-val">${cfg.date}</div></div>
-                    <div class="paypwd-meta-col paypwd-meta-time"><div class="paypwd-meta-label">TIME</div><div class="paypwd-meta-val">${cfg.time}</div></div>
-                </div>
+                <div class="paypwd-uw" aria-hidden="true"></div>
+                ${subtitleHTML ? `<div class="paypwd-sub">${subtitleHTML}</div>` : ''}
                 <div class="paypwd-prompt">输入支付密码</div>
-                <div class="paypwd-boxes">${[0,1,2,3,4,5].map(i => `<div class="paypwd-box" data-i="${i}"></div>`).join('')}</div>
+                <div class="paypwd-boxes">${pwdAnimals.map((n, i) => `<div class="paypwd-box" data-i="${i}"><img class="paypwd-pet paypwd-pet-idle" src="assets/paypwd/${n}.png" alt="" draggable="false"><img class="paypwd-pet paypwd-pet-on" src="assets/paypwd/${n}-on.png" alt="" draggable="false"></div>`).join('')}</div>
                 <div class="paypwd-error" id="paypwd-error">密码错误，请重试</div>
             </div>
             <div class="paypwd-keypad">
@@ -1806,10 +1784,32 @@ window.showPayPassword = function (options) {
         </div>`;
     document.body.appendChild(modal);
 
+    // 粉色银行卡：直接把「钱包 APP」里那组卡（银色 / 黑色 / 蓝色三张卡 + 粉色那张 + 虚线 + 余额 / 眼睛）原样克隆过来，
+    // 样式走 wallet.css 原来的 .uw-* 类，效果和钱包里一模一样；点一下也像钱包里那样扇开 / 收起。
+    // 多卡版（2026-12-23）：扇开后点哪张卡，哪张卡就跑到最前面（用它的钱付款），口袋里显示的是这张卡的余额。
+    let picker = null;
+    const errorEl = modal.querySelector('#paypwd-error');
+    (() => {
+        const src = document.querySelector('#wallet-screen .uw-wallet');
+        const host = modal.querySelector('.paypwd-uw');
+        if (!src || !host) return;
+        const clone = src.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+        clone.classList.remove('uw-open');
+        host.appendChild(clone);
+        clone.addEventListener('click', () => { const on = clone.classList.toggle('uw-open'); host.classList.toggle('fan', on); });
+        if (window.Wallet && typeof Wallet.mountPayPicker === 'function') {
+            picker = Wallet.mountPayPicker(clone, host, {
+                amount: cfg.amount,
+                onPick: () => { if (errorEl) errorEl.style.display = 'none'; }
+            });
+        }
+    })();
+
     let input = '';
     let tries = 0;
     const sheet = modal.querySelector('.paypwd-sheet');
-    const errorEl = modal.querySelector('#paypwd-error');
 
     // 下一帧触发 open，让 CSS transition 生效
     requestAnimationFrame(() => sheet.classList.add('paypwd-sheet-open'));
@@ -1825,7 +1825,6 @@ window.showPayPassword = function (options) {
     };
     const render = () => {
         modal.querySelectorAll('.paypwd-box').forEach((b, i) => {
-            b.textContent = input[i] || '';
             b.classList.toggle('filled', !!input[i]);
         });
         if (errorEl) errorEl.style.display = 'none';
@@ -1833,14 +1832,26 @@ window.showPayPassword = function (options) {
     const submit = () => {
         if (input.length < 6) return;
         if (input !== cfg.password) {
-            if (errorEl) errorEl.style.display = 'block';
-            shake();
             input = ''; render();
+            if (errorEl) { errorEl.textContent = '密码错误，请重试'; errorEl.style.display = 'block'; }
+            shake();
             if (++tries >= 3) setTimeout(close, 600);
             return;
         }
+        // 选卡付款：密码对了，再看看选中的那张卡够不够；不够就留在弹层里提示换一张卡
+        const pickedId = picker ? picker.getCardId() : '';
+        const amountNum = Number(cfg.amount);
+        if (pickedId && amountNum > 0 && window.Wallet && typeof Wallet.canAffordWith === 'function' && !Wallet.canAffordWith(amountNum, pickedId)) {
+            if (errorEl) { errorEl.textContent = '这张卡余额不足，换一张卡试试'; errorEl.style.display = 'block'; }
+            shake();
+            return;
+        }
+        if (window.Wallet && pickedId && typeof Wallet.setPendingPayCard === 'function') Wallet.setPendingPayCard(pickedId);
         close();
-        if (typeof cfg.onSuccess === 'function') cfg.onSuccess();
+        if (typeof cfg.onSuccess === 'function') cfg.onSuccess(pickedId);
+        if (window.Wallet && pickedId && typeof Wallet.clearPendingPayCard === 'function') {
+            setTimeout(() => Wallet.clearPendingPayCard(pickedId), 0);
+        }
     };
     modal.querySelectorAll('.paypwd-key').forEach(k => {
         k.addEventListener('click', () => {
@@ -1879,48 +1890,50 @@ window.showPayPassword = function (options) {
 /* 卡片内容（sheet 上半部分，不含键盘） */
 .paypwd-card{padding:6px 22px 0;}
 
-/* 头部 */
-.paypwd-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:4px 0 14px;}
-.paypwd-eyebrow{font-size:calc(11px * var(--app-font-scale, 1));font-weight:700;letter-spacing:2.5px;color:#9a9aa0;margin-bottom:4px;}
+/* 头部：只有「转账」两个字 + 下面一行「谁转账给谁」 */
+.paypwd-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 2px;}
 .paypwd-title{font-size:calc(22px * var(--app-font-scale, 1));font-weight:800;color:#000;letter-spacing:-.4px;}
 .paypwd-close{flex:none;width:34px;height:34px;border:none;background:#f2f2f7;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#6e6e73;transition:background .15s,transform .1s;-webkit-tap-highlight-color:transparent;}
 .paypwd-close:active{background:#e5e5ea;transform:scale(.92)}
 .paypwd-close svg{width:16px;height:16px;}
+.paypwd-sub{font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#8a8a90;line-height:1.5;margin:0 0 12px;letter-spacing:.2px;}
+.paypwd-sub b{color:#000;font-weight:700;}
+.paypwd-sub em{font-style:normal;color:#8a8a90;}
 
-/* ROUTE 路由卡 */
-.paypwd-route{position:relative;background:#f2f2f7;border-radius:16px;padding:16px 18px;margin-bottom:14px;display:flex;align-items:stretch;gap:14px;}
-.paypwd-route-line{position:relative;width:14px;flex:none;display:flex;flex-direction:column;align-items:center;padding-top:3px;}
-.paypwd-route-dot{width:10px;height:10px;border-radius:50%;border:2px solid #000;flex:none;}
-.paypwd-dot-from{background:#000;margin-bottom:24px;margin-top:2px;}
-.paypwd-dot-to{background:#fff;margin-top:2px;}
-.paypwd-route-line::before{content:'';position:absolute;top:14px;bottom:16px;left:50%;width:1.5px;background:#d1d1d6;transform:translateX(-50%);}
-.paypwd-route-body{flex:1;display:flex;flex-direction:column;gap:12px;padding-top:0px;}
-.paypwd-route-row{display:flex;flex-direction:column;gap:2px;}
-.paypwd-route-label{font-size:calc(10px * var(--app-font-scale, 1));font-weight:700;letter-spacing:1.8px;color:#8a8a90;}
-.paypwd-route-value{display:flex;align-items:center;gap:4px;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#000;}
-.paypwd-route-value svg{color:#8a8a90;}
+/* 粉色银行卡：原样克隆钱包 APP 的 .uw-wallet（三张卡 + 粉色口袋卡 + 虚线 + 余额 / 眼睛），样式全走 wallet.css，这里只管摆放 */
+.paypwd-uw{display:flex;justify-content:center;margin:2px auto 6px;}
+.paypwd-uw .uw-wallet{flex:none;}
+.paypwd-uw .uw-wallet::after{display:none;} /* 藏掉钱包页的 "Hover to see Balance" 提示 */
+.paypwd-uw.fan{padding-top:76px;} /* 点开扇开时给卡片往上挪的空间，不遮住「转账」标题 */
+/* 选卡付款：弹层里的钱包只认「点开 → 点卡」，关掉桌面 hover 的 3D 追踪和单卡弹跳，避免抢掉选中的那张卡 */
+.paypwd-uw .uw-tr{pointer-events:none;}
+.paypwd-uw .uw-card{cursor:pointer;}
+.paypwd-uw .uw-card:hover{z-index:auto!important;}
+.paypwd-uw .uw-wallet.uw-slotted:hover .uw-card[data-slot="back"]:hover{transform:translateY(-75px) rotate(-3deg);}
+.paypwd-uw .uw-wallet.uw-slotted:hover .uw-card[data-slot="mid"]:hover{transform:translateY(-45px) rotate(2deg);}
+.paypwd-uw .uw-wallet.uw-slotted:hover .uw-card[data-slot="front"]:hover{transform:translateY(-10px);}
+@media (max-width:350px){.paypwd-uw .uw-wallet{transform:scale(.9);transform-origin:top center;margin-bottom:-23px;}}
 
-/* TOTAL 角标 */
-.paypwd-total{flex:none;background:#000;color:#fff;border-radius:14px;padding:10px 14px;min-width:90px;text-align:center;align-self:center;box-shadow:0 6px 18px rgba(0,0,0,.18);}
-.paypwd-total-label{font-size:calc(10px * var(--app-font-scale, 1));font-weight:700;letter-spacing:2px;color:rgba(255,255,255,.6);}
-.paypwd-total-num{font-size:calc(22px * var(--app-font-scale, 1));font-weight:800;letter-spacing:-.5px;line-height:1.1;margin:2px 0;}
-.paypwd-total-unit{font-size:calc(11px * var(--app-font-scale, 1));color:rgba(255,255,255,.5);letter-spacing:1.5px;}
-
-/* ITEM / DATE / TIME */
-.paypwd-meta{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;padding:10px 4px;margin-bottom:10px;border-top:1px solid #e5e5ea;border-bottom:1px solid #e5e5ea;}
-.paypwd-meta-col{display:flex;flex-direction:column;gap:2px;}
-.paypwd-meta-label{font-size:calc(10px * var(--app-font-scale, 1));font-weight:700;letter-spacing:1.8px;color:#8a8a90;}
-.paypwd-meta-val{font-size:calc(13px * var(--app-font-scale, 1));font-weight:600;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-
-/* 密码输入区 */
-.paypwd-prompt{font-size:calc(13px * var(--app-font-scale, 1));color:#8a8a90;text-align:center;margin:4px 0 10px;}
-.paypwd-boxes{display:flex;justify-content:center;gap:10px;margin-bottom:4px;}
+/* 密码输入区（Kakao 小动物密码位：没输入=闭眼睡觉，输入=睁眼跳出来；原来的灰色方块已删掉） */
+.paypwd-prompt{font-size:calc(13px * var(--app-font-scale, 1));color:#8a8a90;text-align:center;margin:4px 0 8px;}
+.paypwd-boxes{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin:0 0 10px;}
 .paypwd-box{
-    width:46px;height:46px;border-radius:6px;background:#e5e5ea;border:none;
-    display:flex;align-items:center;justify-content:center;font-size:calc(24px * var(--app-font-scale, 1));font-weight:700;color:#000;
-    transition:background .12s;
+    flex:none;width:46px;height:46px;border-radius:0;background:transparent;border:none;
+    display:block;position:relative;pointer-events:none;
 }
-.paypwd-box.filled{background:#fff;box-shadow:0 0 0 1px #000;}
+/* 关键：宽高写死正方形 + 图片只给高度、宽度 auto，按原图 1:1 比例显示，不会再被压扁 */
+.paypwd-pet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;width:auto;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none;user-select:none;transform-origin:50% 92%;}
+.paypwd-pet-idle{opacity:1;}
+.paypwd-pet-on{opacity:0;visibility:hidden;}
+.paypwd-box.filled .paypwd-pet-idle{opacity:0;visibility:hidden;}
+.paypwd-box.filled .paypwd-pet-on{opacity:1;visibility:visible;animation:paypwd-pet-pop .34s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes paypwd-pet-pop{
+    0%{transform:translateY(4px) scale(.86);opacity:.35;}
+    45%{transform:translateY(-6px) scale(1.1) rotate(-4deg);opacity:1;}
+    72%{transform:translateY(1px) scale(.98) rotate(2deg);}
+    100%{transform:translateY(0) scale(1) rotate(0);}
+}
+@media (max-width:350px){.paypwd-box{width:38px;height:38px;}.paypwd-boxes{gap:3px;}}
 .paypwd-error{display:none;font-size:calc(12px * var(--app-font-scale, 1));color:#ff3b30;text-align:center;min-height:16px;margin-bottom:6px;}
 
 /* 键盘（直接连在卡片下面，sheet 内） */
@@ -1932,8 +1945,9 @@ window.showPayPassword = function (options) {
 }
 .paypwd-key:active{transform:scale(.95);background:#e5e5ea;}
 .paypwd-key svg{width:22px;height:22px;color:#000;}
-.paypwd-key-pay{background:#000;color:#fff;font-size:calc(16px * var(--app-font-scale, 1));font-weight:700;letter-spacing:1px;}
-.paypwd-key-pay:active{background:#222;}
+/* 付款按钮：粉嘟嘟的圆头胶囊（跟钱包/小猫一个色系），软阴影 + 高光，按下去像果冻 */
+.paypwd-key-pay{background:linear-gradient(135deg,#fbc9d8 0%,#f4b3c9 55%,#f09cbb 100%);color:#fff;font-size:calc(17px * var(--app-font-scale, 1));font-weight:800;letter-spacing:2px;border-radius:26px;box-shadow:0 10px 18px -10px rgba(228,120,160,.85),inset 0 1px 0 rgba(255,255,255,.7),inset 0 -2px 0 rgba(190,110,140,.28);text-shadow:0 1px 1px rgba(190,90,125,.45);}
+.paypwd-key-pay:active{background:linear-gradient(135deg,#f7bacd,#ea8db0);transform:scale(.95);}
 
 /* shake */
 .paypwd-shake{animation:paypwd-shake .42s cubic-bezier(.36,.07,.19,.97) both;}

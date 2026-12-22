@@ -1087,7 +1087,10 @@
     function cMoneySheet(kind) {
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) { cToast('先打开一个聊天'); return; }
-        const bal = (window.Wallet && Wallet.balance) ? Number(Wallet.balance()) : 0;
+        // 多卡钱包：这里没有选卡入口，按「付款卡」（默认主卡）的余额来提示，跟 Wallet.spend 的扣款口径一致
+        const bal = (window.Wallet && typeof Wallet.payBalance === 'function')
+            ? Number(Wallet.payBalance()) || 0
+            : ((window.Wallet && Wallet.balance) ? Number(Wallet.balance()) || 0 : 0);
 
         if (kind === 'transfer') {
             if (currentChatType === 'group') { cToast('群聊转账要选人，请回原生模式发'); return; }
@@ -1496,7 +1499,8 @@
         'wallet-btn': () => cMoneySheet('transfer'),
         'red-packet-btn': () => cMoneySheet('redpacket'),
         'voice-message-btn': () => setVoiceMode(true),
-        'song-btn': () => cSongRequest()
+        'song-btn': () => cSongRequest(),
+        'chat-game-btn': () => {}   // 游戏：先占位，点了暂时什么都不做
     };
     const C_FN_ICON = {
         'red-packet-btn': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.2 3h13.6A2.2 2.2 0 0 1 21 5.2v13.6A2.2 2.2 0 0 1 18.8 21H5.2A2.2 2.2 0 0 1 3 18.8V5.2A2.2 2.2 0 0 1 5.2 3Zm6.8 3.4a4.9 4.9 0 0 1 4.4 2.8c-1.2.8-2.7 1.2-4.4 1.2s-3.2-.4-4.4-1.2A4.9 4.9 0 0 1 12 6.4Z"/><path fill="#fff" d="M10.7 13h2.6v1.5h2v1.7h-2v2.6h-2.6v-2.6h-2v-1.7h2Z"/></svg>'
