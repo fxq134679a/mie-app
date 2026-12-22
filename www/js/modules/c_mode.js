@@ -3191,7 +3191,7 @@
             let body = '<div class="c-body">';
             if (!me && info.name) body += '<div class="c-who">' + esc(info.name) + '</div>';
             if (info.magic) {
-                body += '<div class="c-mgcard"><div class="mg-card">' + (window.ChatMagic && typeof window.ChatMagic.cardInnerHtml === 'function' ? window.ChatMagic.cardInnerHtml(info.magic) : esc(info.magic.name || '')) + '</div></div>';
+                body += '<div class="c-mgcard"><div class="mg-card mg-card--' + esc(info.magic.spellId || 'none') + '">' + (window.ChatMagic && typeof window.ChatMagic.cardInnerHtml === 'function' ? window.ChatMagic.cardInnerHtml(info.magic) : esc(info.magic.name || '')) + '</div></div>';
             } else if (info.pk) {
                 body += '<div class="c-pk' + (info.pk.opened ? ' opened' : '') + '" data-mid="' + esc(msg.id) + '"><div class="t"><div class="ic"></div><div>' + esc(info.pk.note) + (info.pk.opened ? '<br><small>已领取</small>' : '') + '</div></div><div class="b">红包</div></div>';
             } else if (info.tr) {
