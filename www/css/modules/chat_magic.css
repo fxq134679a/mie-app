@@ -42,28 +42,26 @@
     filter: brightness(1.08);
 }
 
-/* ==================== 魔法棒颜色的弹窗（剩余 N 轮 / 解除魔法） ==================== */
+/* ==================== 极浅底色的弹窗（生效次数 + 解除） ==================== */
 .mg-pop {
     --mg-a: #7b4dff;
     --mg-d: #5a2ce0;
-    --mg-glow: rgba(123, 77, 255, .55);
+    --mg-tint: #f1ecff;
+    --mg-glow: rgba(123, 77, 255, .45);
     position: fixed;
     right: 12px;
-    top: calc(env(safe-area-inset-top, 0px) + 116px);
+    top: calc(env(safe-area-inset-top, 0px) + 112px);
     z-index: 5210;
-    width: 198px;
-    padding: 14px 15px;
+    width: 172px;
+    padding: 14px 15px 14px;
     border-radius: 22px;
-    border: 1.5px solid rgba(255, 255, 255, .6);
-    background:
-        radial-gradient(130% 100% at 24% 0%, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 52%),
-        linear-gradient(180deg, var(--mg-a) 0%, var(--mg-d) 100%);
+    border: 1.5px solid rgba(255, 255, 255, .92);
+    background: linear-gradient(180deg, #ffffff 0%, var(--mg-tint, #f1ecff) 100%);
     box-shadow:
-        inset 0 -6px 14px rgba(0, 0, 0, .14),
-        0 6px 14px rgba(20, 14, 50, .16),
-        0 14px 30px var(--mg-glow);
+        0 6px 16px rgba(20, 14, 50, .10),
+        0 14px 32px var(--mg-glow);
     box-sizing: border-box;
-    color: #fff;
+    color: var(--mg-d, #5a2ce0);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
     opacity: 0;
     transform: translateY(-8px) scale(.94);
@@ -72,38 +70,23 @@
     transition: opacity .2s cubic-bezier(.3, .8, .3, 1), transform .28s cubic-bezier(.34, 1.56, .64, 1);
 }
 .mg-pop.on { opacity: 1; transform: none; pointer-events: auto; }
-.mg-pop-hd { display: flex; align-items: center; gap: 9px; font-size: 15px; }
-.mg-pop-ic {
-    flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, .45);
-    background: rgba(255, 255, 255, .20);
-    color: #fff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-.mg-pop-ic svg { width: 20px; height: 20px; display: block; }
-.mg-pop-hd b { font-weight: 700; font-size: 15px; }
-.mg-pop-rem { display: flex; align-items: baseline; gap: 4px; margin: 10px 0 12px; font-size: 13px; color: rgba(255, 255, 255, .9); }
-.mg-pop-rem b { font-size: 26px; font-weight: 800; color: #fff; line-height: 1; margin: 0 1px; }
+.mg-pop-rem { display: flex; align-items: baseline; gap: 6px; margin: 0 0 12px; font-size: 13px; font-weight: 600; color: rgba(40, 30, 75, .58); }
+.mg-pop-rem b { font-size: 28px; font-weight: 800; color: var(--mg-d, #5a2ce0); line-height: 1; }
 .mg-pop-x {
     width: 100%;
-    border: 1px solid rgba(255, 255, 255, .55);
+    border: none;
     border-radius: 999px;
     padding: 10px 0;
-    background: rgba(255, 255, 255, .20);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38);
+    background: linear-gradient(180deg, var(--mg-a) 0%, var(--mg-d) 100%);
+    box-shadow: 0 4px 12px var(--mg-glow);
     color: #fff;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 700;
     font-family: inherit;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
 }
-.mg-pop-x:active { transform: scale(.97); background: rgba(255, 255, 255, .3); }
+.mg-pop-x:active { transform: scale(.97); filter: brightness(1.06); }
 
 /* ==================== 魔法消息：不是卡片，就是该魔法对应颜色的魔法棒图标（没有任何文字） ==================== */
 .mg-card {
@@ -214,15 +197,15 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 12px;
-    height: 12px;
-    margin: -6px 0 0 -6px;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
     border-radius: 50%;
     background: radial-gradient(circle at 42% 38%, #fff 0%, var(--orb-hi, #e4d8ff) 40%, var(--orb, #8b5cff) 72%, rgba(0, 0, 0, 0) 100%);
     box-shadow:
-        inset 0 0 3px rgba(255, 255, 255, .85),
-        0 0 7px var(--orb, #8b5cff),
-        0 0 18px var(--orb-g, rgba(140, 96, 255, .55));
+        inset 0 0 2px rgba(255, 255, 255, .85),
+        0 0 5px var(--orb, #8b5cff),
+        0 0 12px var(--orb-g, rgba(140, 96, 255, .5));
     animation: mgFlyBig 2.4s ease-in-out infinite alternate;
     will-change: transform, filter, opacity;
     pointer-events: none;
@@ -254,9 +237,9 @@
 .mg-orb.hot .mg-fly-big {
     box-shadow:
         inset 0 0 4px rgba(255, 255, 255, .95),
-        0 0 10px var(--orb, #8b5cff),
-        0 0 24px var(--orb, #8b5cff),
-        0 0 44px var(--orb-g, rgba(140, 96, 255, .7));
+        0 0 7px var(--orb, #8b5cff),
+        0 0 16px var(--orb, #8b5cff),
+        0 0 28px var(--orb-g, rgba(140, 96, 255, .65));
 }
 
 /* 跟着手指滑动的魔法棒 */

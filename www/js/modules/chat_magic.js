@@ -40,7 +40,7 @@
             name: '反话魔法',
             desc: '只能说反话，真心藏在反话里',
             turns: 5,
-            color: '#7b4dff', deep: '#5a2ce0', lite: '#a58bff', glow: 'rgba(123, 77, 255, .45)',
+            color: '#7b4dff', deep: '#5a2ce0', lite: '#a58bff', tint: '#f1ecff', glow: 'rgba(123, 77, 255, .45)',
             icon: THOUGHT_SVG,
             prompt: function (me, ta) {
                 return '这一轮你说的每一句话都是反话：字面上说出来的意思，和你真正想表达的意思正好相反（比如心里很在意，嘴上却说“谁想理你”“才不想你”）。真心要藏在反话里，让' + me + '能从你的反话里读出你真实的在意和情绪。每一句都要反着说，不要直接说真心话，也不要自己点破“我在说反话”。';
@@ -51,7 +51,7 @@
             name: '古风魔法',
             desc: '说话变成雅致的古风腔调',
             turns: 5,
-            color: '#2c9a74', deep: '#1a7456', lite: '#6cc7a8', glow: 'rgba(44, 154, 116, .42)',
+            color: '#2c9a74', deep: '#1a7456', lite: '#6cc7a8', tint: '#e9f7f0', glow: 'rgba(44, 154, 116, .42)',
             icon: BRUSH_SVG,
             prompt: function (me, ta) {
                 return '这一轮你说话变成雅致、讲究的古风腔调：用“在下”“姑娘/公子”“莫要”“方才”“何曾”这类措辞，语序和用词都文雅一点，可以带点书卷气和诗意；但意思仍要贴合你们的关系和当下情境，不要写成让人看不懂的纯文言。';
@@ -62,7 +62,7 @@
             name: '喝醉魔法',
             desc: '喝得醉醺醺，心里话藏不住',
             turns: 5,
-            color: '#e06e2c', deep: '#b8511a', lite: '#f3a678', glow: 'rgba(224, 110, 44, .42)',
+            color: '#e06e2c', deep: '#b8511a', lite: '#f3a678', tint: '#fef0e4', glow: 'rgba(224, 110, 44, .42)',
             icon: WINE_SVG,
             prompt: function (me, ta) {
                 return '这一轮你喝醉了：是真的喝多了那种醉醺醺的状态——脑子晕乎乎的、反应慢半拍，情绪被放大，平时憋在心里的话、藏着的小心思、不好意思承认的在意和喜欢，这会儿全忍不住说出来。你会说心里话、掏心窝子，也会撒娇耍赖、黏人，或者突然委屈、突然傻笑，想到什么就说什么。语气就是醉后那种松松散散、直白又上头的感觉，不用刻意装大舌头或口齿不清。不要解释自己在演喝醉，自然像个喝多了的人。';
@@ -73,7 +73,7 @@
             name: '失忆魔法',
             desc: '忘了和你的过往，像陌生人一样重新认识',
             turns: 5,
-            color: '#3f78e0', deep: '#2a57b8', lite: '#8db2f7', glow: 'rgba(63, 120, 224, .42)',
+            color: '#3f78e0', deep: '#2a57b8', lite: '#8db2f7', tint: '#eaf2fe', glow: 'rgba(63, 120, 224, .42)',
             icon: HEADQ_SVG,
             prompt: function (me, ta) {
                 return '这一轮你失去了和' + me + '有关的所有记忆：不记得' + me + '是谁、你们是什么关系、一起经历过什么。你说话客气、疏离又带着困惑，会问“请问你是哪位”“我们认识吗”，但对' + me + '又莫名有一点说不清的熟悉感和好感。不要假装记得，也不要提“魔法”“失忆设定”这些字眼。';
@@ -84,7 +84,7 @@
             name: '变小魔法',
             desc: '变成小时候的自己，说话想事都像小孩',
             turns: 5,
-            color: '#e0529a', deep: '#bd327c', lite: '#f396c3', glow: 'rgba(224, 82, 154, .42)',
+            color: '#e0529a', deep: '#bd327c', lite: '#f396c3', tint: '#fdecf4', glow: 'rgba(224, 82, 154, .42)',
             icon: CHILD_SVG,
             prompt: function (me, ta) {
                 return '这一轮你变成了小时候的自己——不是身体缩小，而是变回了小时候的' + ta + '：你的想法、说话方式、情绪反应全回到童年，用小孩子的话和口吻说话（句子短、用词简单、直来直去），会好奇、会较真、会闹小脾气，也会因为一点小事开心得不得了；对' + me + '的认识和态度也都是小孩子视角下的，还不太懂大人那些复杂的关系和心事。不要提“魔法”，也不要解释自己变回了小时候，自然就是小时候的你在说话。';
@@ -140,9 +140,8 @@
     }
 
     function popHtml(sp, n) {
-        return '<div class="mg-pop-hd"><span class="mg-pop-ic">' + WAND_SVG + '</span><b>' + esc(sp.name) + '</b></div>' +
-            '<div class="mg-pop-rem"><span>剩余</span><b>' + n + '</b><span>轮</span></div>' +
-            '<button type="button" class="mg-pop-x">解除魔法</button>';
+        return '<div class="mg-pop-rem"><span>生效次数</span><b>' + n + '</b></div>' +
+            '<button type="button" class="mg-pop-x">解除</button>';
     }
 
     /* 把魔法的主色 / 深色 / 光晕写到魔法棒按钮和弹窗上（都是各魔法魔法棒的颜色） */
@@ -153,6 +152,7 @@
             el.style.setProperty('--mg-d', sp.deep || '#5426d8');
             el.style.setProperty('--mg-glow', sp.glow || 'rgba(123, 77, 255, .5)');
             el.style.setProperty('--mg-l', sp.lite || sp.color || '#a58bff');
+            el.style.setProperty('--mg-tint', sp.tint || '#f1ecff');
             el.setAttribute('data-spell', sp.id);
         } else {
             el.removeAttribute('data-spell');
