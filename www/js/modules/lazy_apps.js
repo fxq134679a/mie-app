@@ -36,7 +36,7 @@
             ]
         },
         'preset': {
-            css: ['css/modules/preset_app.css?v=20261225green1'],
+            css: ['css/modules/preset_app.css?v=20261225notch1'],
             js: ['js/modules/preset_app.js?v=20261225green2']
         },
         'mailbox': {
