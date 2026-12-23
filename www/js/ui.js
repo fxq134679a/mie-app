@@ -4108,6 +4108,7 @@ window.goBackScreen = goBackScreen;
         if (active.id === 'pet-screen') return false; // 摸页面固定：拖照片/圆点、左右滑动都不当返回手势
         if (active.id === 'x-social-screen') return false; // X社交页面不触发
         if (active.id === 'world-book-screen') return false; // 世界书页面不触发
+        if (active.id === 'alchemy-screen') return false; // 炼金术页面不触发右滑返回
         if (active.id === 'reader-bookshelf-screen') return false; // 阅读器书架页面不触发
         if (active.id === 'chat-settings-screen') return false; // 聊天（角色）设置页面固定，不触发返回手势
         if (active.id === 'api-settings-screen') return false; // 设置 APP（API 设置）固定，不触发返回手势
