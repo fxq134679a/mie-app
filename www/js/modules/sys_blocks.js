@@ -20,9 +20,15 @@
 (function () {
     'use strict';
 
-    const CAT_ORDER = ['人设', '世界', '时间', '记忆', '格式', '行为'];
+    const CAT_ORDER = ['人设', '世界', '时间', '记忆', '格式', '通话', '行为'];
+
+    /* 老版 10 大类 key：现在拆成了细板块，旧预设里存的粗 key 仍当「父开关」兼容：
+       比如旧预设的 worldbook:false 会让四档世界书都默认关掉；单独再开某档会在预设里写显式 true。
+       这些 key 不再出现在界面列表里，只在读写开关时做兜底。 */
+    const LEGACY_KEYS = { worldbook: 1, memory: 1, guideline: 1 };
 
     /* defaultOn: 库默认开不开
+       legacy: 旧版粗开关 key 列表（当前细板块没显式设置时看它们）
        pairs: 成对标记，[开头, 结尾]，成对删（找不到结尾就不动，宁可不删）
        gate: 'source' 表示这段由提示词构建函数里的 if 直接跳过，这里不做文本处理 */
     const LIB = [
@@ -32,24 +38,39 @@
         { key: 'userPersona', name: '用户人设', cat: '人设', defaultOn: true,
           desc: '你（用户）的人设和硬性要求',
           pairs: [['<用户人设>', '</用户人设>'], ['<user_settings>', '</user_settings>']] },
-        { key: 'worldbook', name: '世界书', cat: '世界', defaultOn: true,
-          desc: '关键词触发的世界设定，四档优先级都在这里', gate: 'source' },
+        { key: 'worldbookJailbreak', name: '世界书 · 最高优先级', cat: '世界', defaultOn: true, legacy: ['worldbook'],
+          desc: '世界书里最高优先级 / 破限档的条目', gate: 'source' },
+        { key: 'worldbookHigh', name: '世界书 · 高优先级', cat: '世界', defaultOn: true, legacy: ['worldbook'],
+          desc: '关键词/常驻触发的高优先级世界书条目', gate: 'source' },
+        { key: 'worldbookMedium', name: '世界书 · 背景设定', cat: '世界', defaultOn: true, legacy: ['worldbook'],
+          desc: '背景设定档的世界书条目', gate: 'source' },
+        { key: 'worldbookLow', name: '世界书 · 补充细节', cat: '世界', defaultOn: true, legacy: ['worldbook'],
+          desc: '低优先级/补充细节档的世界书条目', gate: 'source' },
         { key: 'time', name: '当前时间', cat: '时间', defaultOn: true,
           desc: '现实时间、昼夜与作息提示（关掉等于让 TA 不强调时间）', gate: 'source' },
-        { key: 'memory', name: '共同回忆', cat: '记忆', defaultOn: true,
-          desc: '日记、总结沉淀下来的往事背景', gate: 'source' },
+        { key: 'memoryLong', name: '长期记忆（事实 / 自我认知）', cat: '记忆', defaultOn: true, legacy: ['memory'],
+          desc: 'MemoryCore 里的长期事实和角色自我认知', gate: 'source' },
+        { key: 'bridge', name: '牵绊记忆（从前 / 挂念 / 约定）', cat: '记忆', defaultOn: true, legacy: ['memory'],
+          desc: '从前一起经历过的事、TA 还挂念的事、还没兑现的约定', gate: 'source' },
+        { key: 'memoryRecap', name: '剧情总结（原文 / 重点 / 提要）', cat: '记忆', defaultOn: true, legacy: ['memory'],
+          desc: '日记、总结沉淀下来的往事背景：相关原文、重点总结、近期提要', gate: 'source' },
         { key: 'keepsake', name: '收藏库（ta 的手）', cat: '记忆', defaultOn: true,
           desc: '纪念物和每轮事实提示', gate: 'source' },
         { key: 'format', name: '消息格式 / 指令说明', cat: '格式', defaultOn: true,
           desc: '输出格式清单和各种隐藏指令',
-          pairs: [['<消息格式库>', '</消息格式库>'], ['<logic_rules>', '</logic_rules>']] },
+          pairs: [['<消息格式库>', '</消息格式库>'], ['<logic_rules>', '</logic_rules>'], ['<output_formats>', '</output_formats>']] },
         { key: 'status', name: '状态栏格式', cat: '格式', defaultOn: true,
           desc: '状态栏写法、更新节奏、总结记录', gate: 'source' },
+        { key: 'callRules', name: '通话规则', cat: '通话', defaultOn: true, legacy: ['guideline'],
+          desc: '电话里的实时互动要求、输出格式与通话准则', gate: 'source' },
+        { key: 'callLog', name: '通话前的文字聊天记录', cat: '通话', defaultOn: true,
+          desc: '拨号前最近一段文字聊天作为通话背景（recent_chat_context）', gate: 'source' },
+        { key: 'humanlike', name: '丰富剧情 / 真人节奏', cat: '行为', defaultOn: true, legacy: ['guideline'],
+          desc: '丰富生活细节、模拟真人的聊天节奏和群聊氛围', gate: 'source' },
+        { key: 'discipline', name: '破开套路 / 防复读', cat: '行为', defaultOn: true, legacy: ['guideline'],
+          desc: '避免重复套路、特殊消息不滥用、防复读', gate: 'source' },
         { key: 'moments', name: '朋友圈须知', cat: '行为', defaultOn: true,
-          desc: '发动态、评论、私密动态的规则', gate: 'source' },
-        { key: 'guideline', name: '聊天准则', cat: '行为', defaultOn: true,
-          desc: '丰富剧情、破开套路这类让回复像真人的要求',
-          pairs: [['[准则]', '---准则结束---']] }
+          desc: '发动态、评论、私密动态的规则', gate: 'source' }
     ];
 
     const BY_KEY = {};
@@ -57,23 +78,48 @@
 
     function libOf(key) { return BY_KEY[key] || null; }
 
+    function isKnownKey(key) {
+        return !!(BY_KEY[key] || LEGACY_KEYS[key]);
+    }
+
+    /* 旧预设粗开关里有没有显式关掉（只影响「设回默认开」时要不要保留显式覆盖） */
+    function legacyOff(preset, lib) {
+        if (!preset || !preset.sysBlocks || !lib || !lib.legacy) return false;
+        return lib.legacy.some(lk => preset.sysBlocks[lk] === false);
+    }
+
     /* 这套预设自己的开关值（编辑器用，不看当前聊天对象） */
     function stateOf(preset, key) {
         const lib = libOf(key);
         const def = !lib || lib.defaultOn !== false;
-        if (!preset || !preset.sysBlocks || typeof preset.sysBlocks[key] === 'undefined') return def;
-        return !!preset.sysBlocks[key];
+        if (!preset || !preset.sysBlocks) return def;
+        const map = preset.sysBlocks;
+        if (typeof map[key] !== 'undefined') return !!map[key];
+        if (lib && lib.legacy) {
+            for (let i = 0; i < lib.legacy.length; i++) {
+                const lk = lib.legacy[i];
+                if (typeof map[lk] !== 'undefined') return !!map[lk];
+            }
+        }
+        return def;
     }
 
-    /* 写开关：和库默认一样就把 key 删掉，保持数据干净 */
+    /* 写开关：和库默认一样就把 key 删掉，保持数据干净；
+       但如果旧粗开关是关着的，细板块要显式写 true 才能盖过旧开关 */
     function setState(preset, key, val) {
         if (!preset) return;
         const lib = libOf(key);
         const def = !lib || lib.defaultOn !== false;
         preset.sysBlocks = preset.sysBlocks || {};
-        if (!!val === def) delete preset.sysBlocks[key];
-        else preset.sysBlocks[key] = !!val;
-        if (!Object.keys(preset.sysBlocks).length) delete preset.sysBlocks;
+        const map = preset.sysBlocks;
+        if (!!val === def) {
+            if (legacyOff(preset, lib)) map[key] = !!val;
+            else delete map[key];
+        } else {
+            if (legacyOff(preset, lib)) delete map[key];
+            else map[key] = !!val;
+        }
+        if (!Object.keys(map).length) delete preset.sysBlocks;
     }
 
     /* 某个角色（或群）在当前场景下，这个板块开不开 */
@@ -87,7 +133,14 @@
         } catch (e) { list = []; }
         for (let i = list.length - 1; i >= 0; i--) {
             const map = list[i] && list[i].sysBlocks;
-            if (map && typeof map[key] !== 'undefined') return !!map[key];
+            if (!map) continue;
+            if (typeof map[key] !== 'undefined') return !!map[key];
+            if (lib.legacy) {
+                for (let j = 0; j < lib.legacy.length; j++) {
+                    const lk = lib.legacy[j];
+                    if (typeof map[lk] !== 'undefined') return !!map[lk];
+                }
+            }
         }
         return lib.defaultOn !== false;
     }
@@ -260,6 +313,7 @@
         grouped: grouped,
         stateOf: stateOf,
         setState: setState,
+        isKnownKey: isKnownKey,
         on: on,
         apply: apply,
         /* 思维链：每套预设四选一 */

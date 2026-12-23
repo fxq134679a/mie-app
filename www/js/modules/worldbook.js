@@ -1765,6 +1765,246 @@ function wbAskName(title, placeholder, defaultValue) {
     });
 }
 
+/* ============================================================
+   文本 / 文档导入解析（TXT / Markdown / Word .docx / .doc / RTF）
+   对齐糯叽叽：这些格式都可以导入为世界书条目，解析成纯文本
+   ============================================================ */
+function wbCleanImportedText(text) {
+    return String(text == null ? '' : text)
+        .replace(/^\uFEFF/, '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/\u00a0/g, ' ')
+        .split('\n')
+        .map(line => line.replace(/[ \t]+$/g, ''))
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
+function wbDecodeImportBytes(buffer) {
+    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer || 0);
+    if (!bytes.length) return '';
+    if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+        try { return new TextDecoder('utf-16le').decode(bytes); } catch (e) { /* 继续走默认 */ }
+    }
+    if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+        try { return new TextDecoder('utf-16be').decode(bytes); } catch (e) { /* 继续走默认 */ }
+    }
+    let text = new TextDecoder('utf-8').decode(bytes);
+    const bad = (text.match(/\uFFFD/g) || []).length;
+    if (bad > Math.max(8, text.length * 0.01)) {
+        for (const enc of ['gb18030', 'gbk', 'big5']) {
+            try {
+                const t = new TextDecoder(enc).decode(bytes);
+                const b = (t.match(/\uFFFD/g) || []).length;
+                if (b < bad) { text = t; break; }
+            } catch (e) { /* 浏览器不支持该编码就跳过 */ }
+        }
+    }
+    return text;
+}
+
+function wbDecodeXmlEntities(text) {
+    return String(text || '')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&#x([0-9a-fA-F]+);/g, (m, hex) => {
+            const n = parseInt(hex, 16);
+            return Number.isFinite(n) && n >= 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : '';
+        })
+        .replace(/&#(\d+);/g, (m, dec) => {
+            const n = parseInt(dec, 10);
+            return Number.isFinite(n) && n >= 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : '';
+        })
+        .replace(/&amp;/g, '&');
+}
+
+function wbHtmlImportToText(html) {
+    let s = String(html || '');
+    s = s.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '')
+        .replace(/<\?[\s\S]*?\?>/g, '')
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<![^>]*>/g, '');
+    s = s.replace(/<\/(p|div|h[1-6]|li|tr|blockquote|text:p|w:p)\s*>/gi, '\n')
+        .replace(/<br\s*\/?>/gi, '\n');
+    if (typeof DOMParser !== 'undefined') {
+        try {
+            const doc = new DOMParser().parseFromString(s, 'text/html');
+            if (doc && doc.body) s = doc.body.textContent || '';
+        } catch (e) {
+            s = s.replace(/<\/?[a-zA-Z][\w:.-]*(?:\s[^<>]*)?\/?>/g, '');
+        }
+    } else {
+        s = s.replace(/<\/?[a-zA-Z][\w:.-]*(?:\s[^<>]*)?\/?>/g, '');
+    }
+    return wbCleanImportedText(s);
+}
+
+function wbWordXmlToText(xml) {
+    const source = String(xml || '');
+    const paras = [];
+    const pRe = /<w:p(?=[\s>])[^>]*>([\s\S]*?)<\/w:p>/g;
+    let m;
+    while ((m = pRe.exec(source))) {
+        const inner = m[1]
+            .replace(/<w:instrText[\s\S]*?<\/w:instrText>/g, '')
+            .replace(/<w:delText[\s\S]*?<\/w:delText>/g, '');
+        let line = '';
+        const runRe = /<w:t(?=[\s>])[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/?>|<w:br\b[^>]*\/?>/g;
+        let r;
+        while ((r = runRe.exec(inner))) {
+            if (r[1] !== undefined) line += wbDecodeXmlEntities(r[1]);
+            else if (r[0].startsWith('<w:tab')) line += '\t';
+            else line += '\n';
+        }
+        paras.push(line);
+    }
+    return paras.join('\n');
+}
+
+function wbRtfImportToText(rtf) {
+    let s = String(rtf || '');
+    s = s.replace(/\{\\\*[\s\S]*?\}/g, '');
+    s = s.replace(/\{\\(?:fonttbl|colortbl|stylesheet|info|pgdsctbl)[\s\S]*?\}\s*\}/g, '');
+    s = s.replace(/\{\\(?:fonttbl|colortbl|stylesheet|info)[^{}]*\}/g, '');
+    // \'hh 十六进制字节：中文 RTF 常见 GBK/UTF-8 字节序列，成串解码，读不出来再退回空格
+    s = s.replace(/(?:\\'[0-9a-fA-F]{2})+/g, (seq) => {
+        const bytes = [];
+        seq.replace(/\\'([0-9a-fA-F]{2})/g, (m, hex) => { bytes.push(parseInt(hex, 16)); });
+        const u8 = new Uint8Array(bytes);
+        let out = new TextDecoder('utf-8').decode(u8);
+        if ((out.match(/\uFFFD/g) || []).length) {
+            try {
+                const gbk = new TextDecoder('gb18030').decode(u8);
+                if ((gbk.match(/\uFFFD/g) || []).length <= (out.match(/\uFFFD/g) || []).length) out = gbk;
+            } catch (e) { /* 忽略 */ }
+        }
+        return out.replace(/\uFFFD/g, ' ');
+    });
+    s = s.replace(/\\u(-?\d+)[ \t]?\??/g, (m, d) => {
+        let code = parseInt(d, 10);
+        if (!Number.isFinite(code)) return '';
+        if (code < 0) code += 65536;
+        return String.fromCharCode(code);
+    });
+    s = s.replace(/\\par[d]?\b ?/g, '\n')
+        .replace(/\\line\b ?/g, '\n')
+        .replace(/\\tab\b ?/g, '\t');
+    s = s.replace(/\\[a-zA-Z]+-?\d* ?/g, '');
+    s = s.replace(/\\([\\{}])/g, '$1').replace(/[{}]/g, '');
+    return wbCleanImportedText(s);
+}
+
+// 旧版 .doc（OLE 二进制）：没有现成解析库时，抽取 UTF-16LE 的可读文本段
+function wbDocBinaryToText(buffer) {
+    const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer || 0);
+    const runs = [];
+    let cur = '';
+    const isReadable = code => code === 9 || code === 10 || code === 13
+        || (code >= 0x20 && code <= 0x7E)
+        || (code >= 0x2010 && code <= 0x2027)
+        || (code >= 0x3000 && code <= 0x303F)
+        || (code >= 0x4E00 && code <= 0x9FFF)
+        || (code >= 0xFF00 && code <= 0xFFEF);
+    for (let i = 0; i + 1 < u8.length; i += 2) {
+        const code = u8[i] | (u8[i + 1] << 8);
+        if (isReadable(code)) {
+            cur += String.fromCharCode(code);
+        } else {
+            if (cur.replace(/[\s\r\n\t]/g, '').length >= 6) runs.push(cur);
+            cur = '';
+        }
+    }
+    if (cur.replace(/[\s\r\n\t]/g, '').length >= 6) runs.push(cur);
+    let text = runs.join('\n');
+    const readable = (text.match(/[\u4e00-\u9fffA-Za-z0-9]/g) || []).length;
+    if (readable < 12) {
+        const decoded = wbDecodeImportBytes(u8);
+        const matches = decoded.match(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffefA-Za-z0-9\s.,!?;:'"()\[\]{}\-—–…]{12,}/g) || [];
+        text = matches.join('\n');
+    }
+    return wbCleanImportedText(text);
+}
+
+function wbEnsureJSZipLoaded() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    if (window.__wbJSZipPromise) return window.__wbJSZipPromise;
+    window.__wbJSZipPromise = new Promise(resolve => {
+        const s = document.createElement('script');
+        s.src = 'libs/jszip.min.js';
+        s.async = true;
+        const savedDefine = window.define;
+        window.define = undefined;
+        const restore = () => { if (savedDefine !== undefined && window.define !== savedDefine) window.define = savedDefine; };
+        s.onload = () => { restore(); resolve(window.JSZip || null); };
+        s.onerror = () => { restore(); window.__wbJSZipPromise = null; resolve(null); };
+        (document.body || document.head).appendChild(s);
+    });
+    return window.__wbJSZipPromise;
+}
+
+async function wbDocxImportToText(arrayBuffer) {
+    try {
+        if (typeof mammoth === 'undefined' && typeof window.ensureMammothLoaded === 'function') {
+            await window.ensureMammothLoaded();
+        }
+        if (typeof mammoth !== 'undefined' && mammoth && typeof mammoth.extractRawText === 'function') {
+            const result = await mammoth.extractRawText({ arrayBuffer });
+            const text = wbCleanImportedText(result && result.value);
+            if (text) return text;
+        }
+    } catch (e) {
+        console.warn('mammoth 解析 docx 失败，尝试 ZIP 回退:', e);
+    }
+    const JSZip = await wbEnsureJSZipLoaded();
+    if (!JSZip) throw new Error('Word 文档解析库未加载，请检查网络后重试。');
+    const zip = await JSZip.loadAsync(arrayBuffer);
+    const doc = zip.file('word/document.xml');
+    if (doc) {
+        const xml = await doc.async('string');
+        const text = wbCleanImportedText(wbWordXmlToText(xml));
+        if (text) return text;
+    }
+    const odt = zip.file('content.xml');
+    if (odt) {
+        const xml = await odt.async('string');
+        const text = wbCleanImportedText(wbHtmlImportToText(xml.replace(/<text:p[^>]*>/gi, '\n')));
+        if (text) return text;
+    }
+    throw new Error('没有在文档里读到文字内容。');
+}
+
+async function wbReadImportFileText(file) {
+    const name = String((file && file.name) || '');
+    const ext = (name.match(/\.([^.]+)$/) || [])[1] ? (name.match(/\.([^.]+)$/) || [])[1].toLowerCase() : '';
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    const isZip = u8.length >= 4 && u8[0] === 0x50 && u8[1] === 0x4B;
+    const isOle = u8.length >= 4 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0;
+    if (isZip || ext === 'docx' || ext === 'odt') {
+        return await wbDocxImportToText(buf);
+    }
+    if (isOle || ext === 'doc') {
+        const headBuf = u8.slice(0, Math.min(u8.length, 4096));
+        const head = wbDecodeImportBytes(headBuf);
+        if (/^\s*\{\\rtf/i.test(head)) return wbRtfImportToText(wbDecodeImportBytes(u8));
+        if (/^\s*<(!doctype|html|\?xml|w:worddocument)/i.test(head)) {
+            const raw = wbDecodeImportBytes(u8);
+            return /<w:t(?=[\s>])/i.test(raw) ? wbWordXmlToText(raw) : wbHtmlImportToText(raw);
+        }
+        if (isOle) return wbDocBinaryToText(buf);
+        return wbCleanImportedText(wbDecodeImportBytes(buf));
+    }
+    const raw = wbDecodeImportBytes(buf);
+    if (ext === 'rtf' || /^\s*\{\\rtf/i.test(raw)) return wbRtfImportToText(raw);
+    if (/^\s*<(!doctype|html)/i.test(raw)) return wbHtmlImportToText(raw);
+    if (/<w:t(?=[\s>])/i.test(raw)) return wbWordXmlToText(raw);
+    return wbCleanImportedText(raw.replace(/^\uFEFF/, ''));
+}
+
 function openWorldBookTxtImportModal() {
     const folders = (db.worldBooks || []).filter(item => item && item.type === 'folder' && item.id);
     const folderMap = new Map(folders.map(folder => [folder.id, folder]));
@@ -1782,11 +2022,11 @@ function openWorldBookTxtImportModal() {
     overlay.className = 'wb-prompt-overlay wb-import-overlay';
     overlay.innerHTML = `
         <div class="wb-prompt-card wb-import-card" role="dialog" aria-modal="true" aria-labelledby="wb-import-title">
-            <div class="wb-prompt-title" id="wb-import-title">导入 TXT 条目</div>
+            <div class="wb-prompt-title" id="wb-import-title">导入文本 / 文档条目</div>
             <div class="wb-import-field">
-                <label class="wb-import-label">TXT 文件</label>
-                <button type="button" class="wb-import-file-btn" id="wb-txt-import-pick">选择 TXT 文件</button>
-                <input type="file" id="wb-txt-import-file" accept=".txt,text/plain" hidden>
+                <label class="wb-import-label">TXT / Markdown / Word / RTF 文件</label>
+                <button type="button" class="wb-import-file-btn" id="wb-txt-import-pick">选择文件</button>
+                <input type="file" id="wb-txt-import-file" accept=".txt,.md,.markdown,.doc,.docx,.rtf,text/plain,text/markdown,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf,text/rtf" hidden>
                 <div class="wb-import-file-name" id="wb-txt-import-file-name">尚未选择文件</div>
             </div>
             <div class="wb-import-field">
@@ -1846,12 +2086,15 @@ function openWorldBookTxtImportModal() {
     fileInput.addEventListener('change', () => {
         const file = fileInput.files && fileInput.files[0];
         if (!file) return;
-        const isTxt = /\.txt$/i.test(file.name) || file.type === 'text/plain';
-        if (!isTxt) {
+        const fileNameLower = String(file.name || '').toLowerCase();
+        const supportedExt = /\.(txt|md|markdown|doc|docx|rtf)$/i.test(fileNameLower);
+        const supportedMime = ['text/plain', 'text/markdown', 'text/rtf', 'application/rtf', 'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].indexOf(file.type) >= 0;
+        if (!supportedExt && !supportedMime) {
             selectedFile = null;
             fileInput.value = '';
             fileName.textContent = '尚未选择文件';
-            setError('请选择 TXT 格式的文件。');
+            setError('请选择 TXT / Markdown / Word / RTF 格式的文件。');
             updateConfirmState();
             return;
         }
@@ -1880,13 +2123,13 @@ function openWorldBookTxtImportModal() {
         okBtn.textContent = '导入中…';
         cancelBtn.disabled = true;
         try {
-            const raw = await selectedFile.text();
-            const content = raw.replace(/^\uFEFF/, '').trim();
-            if (!content) throw new Error('TXT 文件内容为空。');
+            const raw = await wbReadImportFileText(selectedFile);
+            const content = wbCleanImportedText(raw);
+            if (!content) throw new Error('文件里没有读到文字内容。');
             const target = folderMap.get(targetSelect.value);
             if (!target) throw new Error('所选世界书不存在，请重新选择。');
 
-            const baseName = selectedFile.name.replace(/\.txt$/i, '').trim() || '导入的条目';
+            const baseName = selectedFile.name.replace(/\.(txt|md|markdown|doc|docx|rtf)$/i, '').trim() || '导入的条目';
             const siblings = db.worldBooks.filter(item => item.parentId === target.id && item.type === 'entry');
             let name = baseName;
             let suffix = 0;
@@ -1947,7 +2190,7 @@ function openWorldBookTxtImportModal() {
                 await saveData();
             } catch (error) {
                 persisted = false;
-                console.error('TXT 条目持久化失败:', error);
+                console.error('文本条目持久化失败:', error);
             }
 
             const path = [{ id: null, name: '世界书' }];

@@ -75,6 +75,17 @@
         return db.presetApp.activeByScope;
     }
 
+    // 用户删掉的内置预设 id：记下来，下次启动不再自动恢复
+    function deletedBuiltins() {
+        if (!db.presetApp) db.presetApp = { activeByScope: {} };
+        if (!Array.isArray(db.presetApp.deletedBuiltins)) db.presetApp.deletedBuiltins = [];
+        return db.presetApp.deletedBuiltins;
+    }
+
+    function isSelfPack(p) {
+        return !!(p && p.isDefault && p.contentPack === 'self');
+    }
+
     // 老数据补字段：没有 scope 的一律归到「线上 · 私聊」，这样原来的预设和默认预设原样保留
     function migrate() {
         let changed = false;
@@ -107,7 +118,34 @@
 
     function setActive(p) {
         if (p.isDefault) {
-            p.enabled = p.enabled === false;
+            const turningOn = p.enabled === false;
+            p.enabled = turningOn;
+            const scope = p.scope || 'online_solo';
+            const all = presets();
+            if (isSelfPack(p)) {
+                if (turningOn) {
+                    // 本体恋是一整包规则：启用时替掉默认预设，避免两套规则打架
+                    all.forEach(x => {
+                        if (x && x !== p && x.isDefault && !x.optIn && !isSelfPack(x)
+                            && (x.scope || 'online_solo') === scope && x.enabled !== false) {
+                            x.enabled = false;
+                            p._autoDisabledDefault = x.id;
+                        }
+                    });
+                } else if (p._autoDisabledDefault) {
+                    const d = all.find(x => x && x.id === p._autoDisabledDefault);
+                    if (d && d.isDefault && d.enabled === false) d.enabled = true;
+                    delete p._autoDisabledDefault;
+                }
+            } else if (turningOn && !p.optIn) {
+                // 手动重新打开默认预设时，把同场景的本体恋停掉
+                all.forEach(x => {
+                    if (x && x !== p && isSelfPack(x) && (x.scope || 'online_solo') === scope && x.enabled !== false) {
+                        x.enabled = false;
+                        delete x._autoDisabledDefault;
+                    }
+                });
+            }
             persist();
             return;
         }
@@ -257,6 +295,7 @@
     <div class="pa-card-name"><span class="pa-card-name-text">${esc(p.name || '未命名预设')}</span>${tags.join('')}<button type="button" class="pa-more pa-card-more" data-pa-more="${esc(p.id)}" aria-label="更多">⋯</button></div>
     <div class="pa-card-main" data-pa-open="${esc(p.id)}">
         <div class="pa-card-meta">${meta}</div>
+        ${p.desc ? `<div class="pa-card-desc">${esc(p.desc)}</div>` : ''}
         ${creditLineHtml(p)}
     </div>
     <div class="pa-card-actions">
@@ -264,7 +303,7 @@
         <button type="button" class="pa-btn is-mini" data-pa-edit="${esc(p.id)}">编辑</button>
         <button type="button" class="pa-btn is-mini" data-pa-dupe="${esc(p.id)}">复制</button>
         <button type="button" class="pa-btn is-mini" data-pa-export="${esc(p.id)}">导出</button>
-        ${p.isDefault ? '' : `<button type="button" class="pa-btn is-mini" data-pa-del="${esc(p.id)}">删除</button>`}
+        <button type="button" class="pa-btn is-mini" data-pa-del="${esc(p.id)}">删除</button>
     </div>
 </div>`;
             }).join('') + '</div>';
@@ -394,6 +433,9 @@
         copy.id = 'cp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
         copy.name = p.name + ' (副本)';
         copy.isDefault = false;
+        // 副本是用户自己的普通预设，不带内置包的替代/恢复标记
+        delete copy.contentPack;
+        delete copy._autoDisabledDefault;
         copy.scope = p.scope || activeScope;
         // 另存副本＝署你自己的名；原预设（内置记「官方」）记进底子来源，删不掉
         const C = creditOf(p);
@@ -417,10 +459,23 @@
     }
 
     function deletePreset(p) {
-        if (!confirm('删除预设「' + p.name + '」？删除后无法恢复。')) return;
+        const builtin = !!p.isDefault;
+        const msg = builtin
+            ? '删除内置预设「' + p.name + '」？\n内置预设删掉后不会再自动恢复。'
+            : '删除预设「' + p.name + '」？删除后无法恢复。';
+        if (!confirm(msg)) return;
         const list = presets();
         const i = list.findIndex(x => x.id === p.id);
         if (i >= 0) list.splice(i, 1);
+        if (builtin) {
+            const del = deletedBuiltins();
+            if (del.indexOf(p.id) < 0) del.push(p.id);
+        }
+        // 本体恋启用时如果替掉了默认预设，删掉本体恋后把默认预设恢复回来
+        if (p._autoDisabledDefault) {
+            const d = list.find(x => x && x.id === p._autoDisabledDefault);
+            if (d && d.isDefault && d.enabled === false) d.enabled = true;
+        }
         // 顺手解开所有绑到这个预设的对象，别留悬空 id
         scopeTargets(p.scope || 'online_solo').forEach(t => {
             if (boundIdOf(t.obj, p.scope || 'online_solo') === p.id) setExclusiveChatPreset(t.obj, p.scope || 'online_solo', '');
@@ -467,7 +522,9 @@
         if (p.isDefault) {
             items.push({ label: '编辑板块（只读）', onClick: () => openEditor(p.id) });
             items.push({ label: '另存为副本（可自由改）', onClick: () => duplicatePreset(p) });
-            openSheet('内置预设不可改内容', items);
+            items.push({ label: '导出这套', onClick: () => exportPresets([p]) });
+            items.push({ label: '删除内置预设', danger: true, onClick: () => deletePreset(p) });
+            openSheet('内置预设（内容只读）', items);
             return;
         }
         items.push({ label: '编辑板块', onClick: () => openEditor(p.id) });
@@ -525,6 +582,135 @@
         groupCall: 'call_group', offlineSolo: 'offline_solo', offlineMulti: 'offline_multi'
     };
 
+    function entryDepth(e) {
+        const n = parseInt(e && e.depth, 10);
+        return Number.isFinite(n) ? Math.max(0, Math.min(99, n)) : 4;
+    }
+
+    function ruleMeta(r) {
+        if (typeof window.chatPresetRuleMeta === 'function') return window.chatPresetRuleMeta(r);
+        const x = r || {};
+        const validRole = (x.role === 'user' || x.role === 'ai' || x.role === 'both') ? x.role : '';
+        const hasPhase = x.applyOnPrompt !== undefined || x.applyOnDisplay !== undefined;
+        if (hasPhase) return { applyOnPrompt: x.applyOnPrompt !== false, applyOnDisplay: x.applyOnDisplay !== false, role: validRole || 'both' };
+        if (validRole) return { applyOnPrompt: true, applyOnDisplay: true, role: validRole };
+        if (x.scope === 'ai') return { applyOnPrompt: false, applyOnDisplay: true, role: 'both' };
+        if (x.scope === 'user') return { applyOnPrompt: true, applyOnDisplay: false, role: 'both' };
+        return { applyOnPrompt: true, applyOnDisplay: true, role: 'both' };
+    }
+
+    function ruleDesc(r) {
+        if (typeof window.chatPresetRuleDesc === 'function') return window.chatPresetRuleDesc(r);
+        const m = ruleMeta(r);
+        const phases = [];
+        if (m.applyOnPrompt) phases.push('送 AI 时');
+        if (m.applyOnDisplay) phases.push('显示时');
+        return (phases.length ? phases.join(' + ') : '未启用') + ' · ' + ({ both: '双方', user: '用户', ai: 'AI' }[m.role] || '双方');
+    }
+
+    // 糯叽叽正则 → MIE 统一字段（两个时机开关 + 独立作用对象；缺开关时默认两个时机都开）
+    function nuoRuleToMie(r) {
+        const hasFlags = r && (r.applyOnPrompt !== undefined || r.applyOnDisplay !== undefined);
+        const role = (r && (r.role === 'user' || r.role === 'ai' || r.role === 'both')) ? r.role
+            : ((r && (r.scope === 'user' || r.scope === 'ai' || r.scope === 'both')) ? r.scope : 'both');
+        return {
+            applyOnPrompt: hasFlags ? r.applyOnPrompt !== false : true,
+            applyOnDisplay: hasFlags ? r.applyOnDisplay !== false : true,
+            role: role
+        };
+    }
+
+    /* 糯叽叽原生系统板块 marker（blocks 里 type:'marker'）→ MIE 的系统板块。
+       世界书四档、长期/牵绊/总结记忆、行为小段、通话规则已经拆成独立细板块；
+       其余糯叽叽细 marker（群聊/线下里 MIE 暂时合成一段的）仍按最接近的细板块归并。 */
+    const NUO_MARKER_TO_MIE = {
+        soul: 'persona', innerState: 'persona', relation: 'persona', cast: 'persona', charProfiles: 'persona',
+        participants: 'persona', roster: 'persona', group: 'persona', groupRel: 'persona', outline: 'persona',
+        contacts: 'persona', bond: 'persona', notice: 'persona', activity: 'persona', groupRules: 'persona',
+        socialAlt: 'persona', mentalModel: 'persona',
+        userPersona: 'userPersona', userProfile: 'userPersona', userFacts: 'userPersona',
+        worldbookJailbreak: 'worldbookJailbreak', worldbookHigh: 'worldbookHigh',
+        worldbookMedium: 'worldbookMedium', worldbookLow: 'worldbookLow',
+        memoryLong: 'memoryLong', memoryRecap: 'memoryRecap', recap: 'memoryRecap', groupRecap: 'memoryRecap',
+        memories: 'memoryRecap', memory: 'memoryRecap', episode: 'memoryRecap',
+        bridge: 'bridge', npcBridge: 'bridge',
+        callLog: 'callLog',
+        timeAware: 'time', schedule: 'time', health: 'time',
+        direction: 'format', format: 'format', exec: 'format', style: 'format',
+        functions: 'format', bilingual: 'format', system: 'format', frame: 'format',
+        callTraits: 'callRules', joinRules: 'callRules', execute: 'callRules', beforeSpeak: 'callRules', appData: 'callRules',
+        humanlike: 'humanlike', discipline: 'discipline', behavior: 'discipline',
+        status: 'status', moments: 'moments', keepsake: 'keepsake'
+    };
+
+    /* MIE 的细板块 → 导出时回写为糯叽叽认识的 marker key（关掉某个细板块时，把这些 marker 都标成 disabled） */
+    const MIE_TO_NUO_MARKERS = {
+        worldbookJailbreak: ['worldbookJailbreak'],
+        worldbookHigh: ['worldbookHigh'],
+        worldbookMedium: ['worldbookMedium'],
+        worldbookLow: ['worldbookLow'],
+        persona: ['soul', 'innerState', 'relation', 'socialAlt', 'mentalModel'],
+        userPersona: ['userProfile', 'userPersona'],
+        memoryLong: ['memoryLong'],
+        bridge: ['bridge'],
+        memoryRecap: ['memoryRecap'],
+        time: ['timeAware', 'schedule', 'health'],
+        format: ['format', 'functions', 'style'],
+        callRules: ['callTraits', 'joinRules', 'execute', 'beforeSpeak'],
+        callLog: ['callLog'],
+        humanlike: ['humanlike'],
+        discipline: ['discipline'],
+        status: ['status'],
+        moments: ['moments'],
+        keepsake: ['keepsake']
+    };
+
+    /* 读糯叽叽原生 blocks 里的 marker：
+       - 系统板块 marker 的 enabled:false / removed:true → 对应 MIE 大类关掉
+       - key:'thinking' 的 marker → 读 thinkingPresetId / thinkingCustom（包括 enabled 关掉＝不思考）
+       - key:'prose' 的 marker → 顺手把 proseCustom 收成线下文风 */
+    function applyNuojijiNativeBlocks(p, blocks, opts) {
+        const o = opts || {};
+        const catStates = {};
+        let sawThinking = false;
+        (Array.isArray(blocks) ? blocks : []).forEach(b => {
+            if (!b || b.type !== 'marker' || !b.key) return;
+            const enabled = b.enabled !== false && b.removed !== true;
+            if (b.key === 'thinking') {
+                sawThinking = true;
+                const custom = String(b.thinkingCustom || '').trim();
+                const pid = String(b.thinkingPresetId || '').trim();
+                if (!enabled) p.thinking = { mode: 'off' };
+                else if (custom) p.thinking = { mode: 'custom', custom: custom.slice(0, 20000) };
+                else if (pid) p.thinking = { mode: 'preset', presetId: pid.slice(0, 60), callPresetId: pid.slice(0, 60) };
+                else delete p.thinking;
+                return;
+            }
+            if (b.key === 'prose') {
+                const pc = String(b.proseCustom || '').trim();
+                if (enabled && pc && !o.keepStyleText) p.styleText = pc.slice(0, 20000);
+                return;
+            }
+            const cat = NUO_MARKER_TO_MIE[b.key];
+            if (!cat) return;
+            if (!catStates[cat]) catStates[cat] = [];
+            catStates[cat].push(enabled);
+        });
+        Object.keys(catStates).forEach(cat => {
+            const states = catStates[cat];
+            if (states.every(Boolean)) {
+                if (p.sysBlocks) {
+                    delete p.sysBlocks[cat];
+                    if (!Object.keys(p.sysBlocks).length) delete p.sysBlocks;
+                }
+            } else {
+                p.sysBlocks = p.sysBlocks || {};
+                p.sysBlocks[cat] = false;
+            }
+        });
+        if (!sawThinking) { /* 没有 thinking marker 时保持 follow / 已有设置不动 */ }
+    }
+
     // MIE 预设 → nuojiji 单份预设文件（nuojiji 打开即可导入）
     function serializePreset(p) {
         const blocks = [];
@@ -556,17 +742,51 @@
             }
             n++;
             const b = {
-                id: 'blk' + n, key: 'blk' + n, type: 'custom', role: 'system',
+                id: 'blk' + n, key: 'blk' + n, type: 'custom',
+                role: (e.role === 'user' || e.role === 'assistant') ? e.role : 'system',
                 name: e.title || '', content: e.content || '',
                 enabled: e.enabled !== false,
                 injection: { position: 'relative', depth: 0 }
             };
-            if (e.position === 'deep') { b.injection = { position: 'depth', depth: 4 }; b._mie = { position: 'deep' }; }
+            const d = entryDepth(e);
+            if (e.position === 'deep') { b.injection = { position: 'depth', depth: d }; b._mie = { position: 'deep', depth: d }; }
             if (e.position === 'tail') { b.zone = 'tail'; b._mie = { position: 'tail' }; }
             if (e.note) b.note = String(e.note);
             blocks.push(b);
         });
         closeGroup();
+        // 把 MIE 的系统板块开关 / 思维链回写成糯叽叽原生 marker，导出给糯叽叽也能直接认
+        const pushMarker = (key, enabled, extra) => {
+            blocks.push({
+                id: 'm_' + key + '_' + blocks.length, key: key, type: 'marker', role: 'system',
+                enabled: enabled !== false, injection: { position: 'relative', depth: 0 },
+                ...(extra || {})
+            });
+        };
+        const sbLib = (window.SysBlocks && Array.isArray(window.SysBlocks.LIB)) ? window.SysBlocks.LIB : null;
+        if (sbLib) {
+            sbLib.forEach(b => {
+                let on = true;
+                try { on = window.SysBlocks.stateOf(p, b.key); } catch (e) { on = true; }
+                if (on) return;
+                (MIE_TO_NUO_MARKERS[b.key] || []).forEach(mk => pushMarker(mk, false));
+            });
+        } else {
+            Object.keys(p.sysBlocks || {}).forEach(cat => {
+                if (p.sysBlocks[cat] !== false) return;
+                (MIE_TO_NUO_MARKERS[cat] || [cat]).forEach(mk => pushMarker(mk, false));
+            });
+        }
+        const _thExport = p.thinking && typeof p.thinking === 'object' ? p.thinking : null;
+        if (_thExport && _thExport.mode && _thExport.mode !== 'follow') {
+            const extra = {};
+            if (_thExport.mode === 'custom' && _thExport.custom) extra.thinkingCustom = String(_thExport.custom);
+            if (_thExport.mode === 'preset') {
+                const pid = String(_thExport.presetId || _thExport.callPresetId || '').trim();
+                if (pid) extra.thinkingPresetId = pid;
+            }
+            pushMarker('thinking', _thExport.mode !== 'off', extra);
+        }
         return {
             __nuojijiChatPreset: true,
             name: p.name || '未命名预设',
@@ -574,13 +794,16 @@
             credits: creditOf(p) ? creditOf(p).norm(p.credits) : [],
             mode: NUO_MODE[p.scope] || 'online',
             blocks: blocks,
-            regexRules: (p.regexRules || []).map((r, i) => ({
-                id: 'rx' + i, name: r.name || '', pattern: r.pattern || '', replacement: r.replacement || '',
-                flags: r.flags || 'g',
-                applyOnPrompt: (r.scope || 'both') !== 'ai',
-                applyOnDisplay: (r.scope || 'both') !== 'user',
-                enabled: r.enabled !== false, scene: 'all', role: 'both', order: i
-            })),
+            regexRules: (p.regexRules || []).map((r, i) => {
+                const rm = ruleMeta(r);
+                return {
+                    id: 'rx' + i, name: r.name || '', pattern: r.pattern || '', replacement: r.replacement || '',
+                    flags: r.flags || 'g',
+                    applyOnPrompt: rm.applyOnPrompt,
+                    applyOnDisplay: rm.applyOnDisplay,
+                    enabled: r.enabled !== false, scene: 'all', role: rm.role, order: i
+                };
+            }),
             params: (p.params && typeof p.params === 'object') ? JSON.parse(JSON.stringify(p.params)) : {},
             triggers: JSON.parse(JSON.stringify(p.triggers || [])),
             styleText: p.styleText || '',
@@ -597,10 +820,18 @@
     /* 只收库里认识的 key、值必须是布尔，别把脏数据带进预设 */
     function pickSysBlocks(src) {
         const out = {};
-        const known = {};
-        try { (window.SysBlocks ? SysBlocks.LIB : []).forEach(b => { known[b.key] = 1; }); } catch (e) { /* 忽略 */ }
+        let hasLib = false;
+        try { hasLib = !!(window.SysBlocks && SysBlocks.LIB && SysBlocks.LIB.length); } catch (e) { hasLib = false; }
         Object.keys(src || {}).forEach(k => {
-            if (Object.keys(known).length && !known[k]) return;
+            if (hasLib) {
+                let known = false;
+                try {
+                    known = (typeof SysBlocks.isKnownKey === 'function')
+                        ? SysBlocks.isKnownKey(k)
+                        : SysBlocks.LIB.some(b => b.key === k) || ['worldbook', 'memory', 'guideline'].indexOf(k) >= 0;
+                } catch (e) { known = false; }
+                if (!known) return;
+            }
             if (typeof src[k] === 'boolean') out[k] = src[k];
         });
         return out;
@@ -665,32 +896,52 @@
             };
             const pos = (b._mie && b._mie.position)
                 || (b.zone === 'tail' ? 'tail' : ((b.injection && b.injection.position === 'depth') ? 'deep' : ''));
-            if (pos === 'deep' || pos === 'tail') item.position = pos;
+            if (pos === 'deep') {
+                item.position = 'deep';
+                const rawDepth = (b._mie && b._mie.depth != null) ? b._mie.depth : (b.injection && b.injection.depth);
+                item.depth = entryDepth({ depth: rawDepth });
+            } else if (pos === 'tail') {
+                item.position = 'tail';
+            }
+            if (b.role === 'user' || b.role === 'assistant') item.role = b.role;
             if (b.note) item.note = String(b.note);
             p.promptEntries.push(item);
         });
         (Array.isArray(raw.regexRules) ? raw.regexRules : []).forEach((r, i) => {
             if (!r || (!r.pattern && !r.name)) return;
-            const hasFlags = (r.applyOnPrompt !== undefined || r.applyOnDisplay !== undefined);
-            const onPrompt = hasFlags ? (r.applyOnPrompt !== false) : true;
-            const onDisplay = hasFlags ? (r.applyOnDisplay !== false) : true;
-            let scope = 'both';
-            if (onPrompt && !onDisplay) scope = 'user';
-            else if (!onPrompt && onDisplay) scope = 'ai';
-            else if (!hasFlags) scope = ['ai', 'user', 'both'].indexOf(r.role) >= 0 ? r.role
-                : (['ai', 'user', 'both'].indexOf(r.scope) >= 0 ? r.scope : 'both');
+            const rm = nuoRuleToMie(r);
             p.regexRules.push({
                 id: 'rr_' + stamp + '_' + i,
                 name: String(r.name || ''),
                 pattern: String(r.pattern || ''),
                 flags: (String(r.flags || 'g').replace(/[^gimsuy]/g, '') || 'g'),
                 replacement: String(r.replacement || ''),
-                scope: scope,
+                applyOnPrompt: rm.applyOnPrompt,
+                applyOnDisplay: rm.applyOnDisplay,
+                role: rm.role,
                 enabled: r.enabled !== false
             });
         });
+        // 先读糯叽叽原生 blocks 里的系统板块 marker、thinking marker、prose marker
+        applyNuojijiNativeBlocks(p, raw.blocks);
+        // 自家导出同时写了 _mie 字段：再盖一遍，保证来回导入不丢
         if (raw._mie && raw._mie.sysBlocks && typeof raw._mie.sysBlocks === 'object') {
-            p.sysBlocks = pickSysBlocks(raw._mie.sysBlocks);
+            const rawSb = raw._mie.sysBlocks;
+            // _mie 是自家导出，优先级高于原生 marker：如果它用旧粗 key（worldbook/memory/guideline）
+            // 覆盖开关，先把原生 marker 刚写出来的同一组细板块清掉，避免旧粗开关被细 key 挡住。
+            try {
+                if (window.SysBlocks && Array.isArray(SysBlocks.LIB) && p.sysBlocks) {
+                    Object.keys(rawSb).forEach(lk => {
+                        SysBlocks.LIB.forEach(b => {
+                            if (b.legacy && b.legacy.indexOf(lk) >= 0) delete p.sysBlocks[b.key];
+                        });
+                    });
+                }
+            } catch (e) { /* 忽略 */ }
+            const sb = pickSysBlocks(rawSb);
+            p.sysBlocks = Object.assign({}, p.sysBlocks || {}, sb);
+            Object.keys(p.sysBlocks).forEach(k => { if (p.sysBlocks[k] === true) delete p.sysBlocks[k]; });
+            if (!Object.keys(p.sysBlocks).length) delete p.sysBlocks;
         }
         const _thNuo = pickThinkingSafe(raw._mie && raw._mie.thinking);
         if (_thNuo) p.thinking = _thNuo;
@@ -743,17 +994,24 @@
                 enabled: e.enabled !== false,
                 groupId: e.group ? (gmap[e.group] || '') : ''
             };
-            if (e.position === 'deep' || e.position === 'tail') item.position = e.position;
+            if (e.position === 'deep') { item.position = 'deep'; item.depth = entryDepth(e); }
+            else if (e.position === 'tail') item.position = 'tail';
+            if (e.role === 'user' || e.role === 'assistant') item.role = e.role;
+            if (e.note) item.note = String(e.note);
             p.promptEntries.push(item);
         });
         (obj.regexRules || []).forEach((r, i) => {
             if (!r || !r.pattern) return;
+            const rm = ruleMeta(r);
             p.regexRules.push({
                 id: 'rr_' + stamp + '_' + i,
+                name: String(r.name || ''),
                 pattern: String(r.pattern),
                 flags: String(r.flags || 'g').replace(/[^gimsuy]/g, '') || 'g',
                 replacement: String(r.replacement || ''),
-                scope: ['ai', 'user', 'both'].indexOf(r.scope) >= 0 ? r.scope : 'ai',
+                applyOnPrompt: rm.applyOnPrompt,
+                applyOnDisplay: rm.applyOnDisplay,
+                role: rm.role,
                 enabled: r.enabled !== false
             });
         });
@@ -822,7 +1080,8 @@
                 enabled: e.enabled !== false,
                 injection: { position: 'relative', depth: 0 }
             };
-            if (e.position === 'deep') { b.injection = { position: 'depth', depth: 4 }; b._mie = { position: 'deep' }; }
+            const d = entryDepth(e);
+            if (e.position === 'deep') { b.injection = { position: 'depth', depth: d }; b._mie = { position: 'deep', depth: d }; }
             if (e.position === 'tail') { b.zone = 'tail'; b._mie = { position: 'tail' }; }
             if (e.note) b.note = String(e.note);
             blocks.push(b);
@@ -835,13 +1094,16 @@
             credits: creditOf(p) ? creditOf(p).norm(p.credits) : [],
             sourceLocked: !!p.authorLocked,
             blocks: blocks,
-            regexRules: (p.regexRules || []).filter(r => !ruleIds || ruleIds.indexOf(r.id) >= 0).map((r, i) => ({
-                id: 'rx' + i, name: r.name || '', pattern: r.pattern || '', replacement: r.replacement || '',
-                flags: r.flags || 'g',
-                applyOnPrompt: r.scope !== 'ai',
-                applyOnDisplay: r.scope !== 'user',
-                enabled: r.enabled !== false, scene: 'all', role: 'both', order: i
-            }))
+            regexRules: (p.regexRules || []).filter(r => !ruleIds || ruleIds.indexOf(r.id) >= 0).map((r, i) => {
+                const rm = ruleMeta(r);
+                return {
+                    id: 'rx' + i, name: r.name || '', pattern: r.pattern || '', replacement: r.replacement || '',
+                    flags: r.flags || 'g',
+                    applyOnPrompt: rm.applyOnPrompt,
+                    applyOnDisplay: rm.applyOnDisplay,
+                    enabled: r.enabled !== false, scene: 'all', role: rm.role, order: i
+                };
+            })
         };
     }
 
@@ -863,7 +1125,13 @@
             };
             const pos = (b._mie && b._mie.position)
                 || (b.zone === 'tail' ? 'tail' : ((b.injection && b.injection.position === 'depth') ? 'deep' : ''));
-            if (pos === 'deep' || pos === 'tail') item.position = pos;
+            if (pos === 'deep') {
+                item.position = 'deep';
+                const rawDepth = (b._mie && b._mie.depth != null) ? b._mie.depth : (b.injection && b.injection.depth);
+                item.depth = entryDepth({ depth: rawDepth });
+            } else if (pos === 'tail') {
+                item.position = 'tail';
+            }
             if (b.role === 'user' || b.role === 'assistant') item.role = b.role;
             if (b.note) item.note = String(b.note);
             p.promptEntries.push(item);
@@ -871,24 +1139,26 @@
         });
         (Array.isArray(data.regexRules) ? data.regexRules : []).forEach((r, i) => {
             if (!r || (!r.pattern && !r.name)) return;
-            const hasFlags = (r.applyOnPrompt !== undefined || r.applyOnDisplay !== undefined);
-            const onPrompt = hasFlags ? (r.applyOnPrompt !== false) : true;
-            const onDisplay = hasFlags ? (r.applyOnDisplay !== false) : true;
-            let scope = 'both';
-            if (onPrompt && !onDisplay) scope = 'user';
-            else if (!onPrompt && onDisplay) scope = 'ai';
-            else if (!hasFlags) scope = ['ai', 'user', 'both'].indexOf(r.scope) >= 0 ? r.scope : 'both';
+            const rm = nuoRuleToMie(r);
             p.regexRules.push({
                 id: 'rr_' + stamp + '_' + i,
                 name: String(r.name || ''),
                 pattern: String(r.pattern || ''),
                 flags: (String(r.flags || 'g').replace(/[^gimsuy]/g, '') || 'g'),
                 replacement: String(r.replacement || ''),
-                scope: scope,
+                applyOnPrompt: rm.applyOnPrompt,
+                applyOnDisplay: rm.applyOnDisplay,
+                role: rm.role,
                 enabled: r.enabled !== false
             });
             added++;
         });
+        // parts 里如果带了糯叽叽的系统板块 marker / thinking marker，也一起应用
+        const nativeMarkers = (Array.isArray(data.blocks) ? data.blocks : []).filter(b => b && b.type === 'marker');
+        if (nativeMarkers.length) {
+            applyNuojijiNativeBlocks(p, nativeMarkers, { keepStyleText: true });
+            added += nativeMarkers.length;
+        }
         return added;
     }
 
@@ -1071,15 +1341,26 @@
         // iOS / 安卓的文件选择器按 accept 过滤时可能把它当成未知类型灰掉，选都选不了。
         // 是不是预设这里不看扩展名，读完 JSON 按内容判断。
         input.id = 'pa-import-input';
+        input.multiple = true;
         input.style.display = 'none';
         document.body.appendChild(input);
-        input.addEventListener('change', () => {
-            const file = input.files && input.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => {
+        input.addEventListener('change', async () => {
+            const files = Array.from(input.files || []);
+            if (!files.length) return;
+            const readAsText = file => new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('文件读不出来'));
+                reader.readAsText(file);
+            });
+            let n = 0;
+            let okFiles = 0;
+            const where = [];
+            const fails = [];
+            for (const file of files) {
                 try {
-                    const data = JSON.parse(String(reader.result || '{}').replace(/^\uFEFF/, ''));
+                    const text = await readAsText(file);
+                    const data = JSON.parse(String(text || '{}').replace(/^\uFEFF/, ''));
                     let arr = [];
                     if (Array.isArray(data)) arr = data;
                     else if (data && data.__nuojijiChatPresetParts) throw new Error('这是「板块/正则」分享档，请用整份预设档导入');
@@ -1087,8 +1368,6 @@
                     else if (data && Array.isArray(data.presets)) arr = data.presets;
                     else throw new Error('认不出这个文件，请用「导出」生成的 JSON');
                     if (!arr.length) throw new Error('文件里没有预设');
-                    let n = 0;
-                    const where = [];
                     arr.forEach(raw => {
                         const p = deserializePreset(raw, activeScope);
                         presets().push(p);
@@ -1096,18 +1375,27 @@
                         const sn = (SCOPES[p.scope] || {}).name || '';
                         if (sn && where.indexOf(sn) < 0) where.push(sn);
                     });
-                    persist();
-                    render();
-                    if (window.showToast) {
-                        if (n === 1 && where.length) showToast('已导入 1 套，在「' + where[0] + '」里');
-                        else showToast('导入 ' + n + ' 套预设');
-                    }
+                    okFiles++;
                 } catch (e) {
-                    if (window.showToast) showToast('导入失败：' + e.message);
+                    fails.push((file.name || '未命名文件') + '：' + (e && e.message ? e.message : '导入失败'));
                 }
-                input.value = '';
-            };
-            reader.readAsText(file);
+            }
+            if (n > 0) {
+                persist();
+                render();
+            }
+            if (window.showToast) {
+                if (n === 0) {
+                    showToast('导入失败：' + (fails[0] || '文件里没有预设'));
+                } else if (fails.length) {
+                    showToast('已导入 ' + n + ' 套预设，' + fails.length + ' 个文件失败（' + fails[0] + '）');
+                } else if (n === 1 && okFiles === 1 && where.length) {
+                    showToast('已导入 1 套，在「' + where[0] + '」里');
+                } else {
+                    showToast('导入 ' + n + ' 套预设');
+                }
+            }
+            input.value = '';
         });
         return input;
     }
@@ -1266,6 +1554,10 @@
     function scopeTargets(scope) {
         if (isGroupScope(scope)) {
             return (db.groups || []).map(g => ({ obj: g, name: g.name || '未命名群', sub: (g.members || []).length + ' 人' }));
+        }
+        if (scope === 'offline_multi') {
+            const tms = ((db.tmoment && db.tmoment.scenes) || []).filter(s => s && (s.charIds || []).length > 1 && (s.mode || 'solo') === 'solo');
+            if (tms.length) return tms.map(s => ({ obj: s, name: s.name || '未命名线下场景', sub: '线下多人 · ' + (s.charIds || []).length + ' 人' }));
         }
         return (db.characters || []).map(c => ({
             obj: c,
@@ -2040,12 +2332,18 @@
             : '<button type="button" class="pa-drag" data-drag="' + esc(b.id) + '" aria-label="拖动排序">≡</button>';
         const trash = (multiMode || isSys) ? '' : `<button type="button" class="pa-trash" data-del-block="${esc(b.id)}" aria-label="删除板块"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.2h5V7M6.3 7l.9 12.4h9.6L17.7 7"/><path d="M10.2 10.8v5.6M13.8 10.8v5.6"/></svg></button>`;
         const roleBtn = isSys ? '' : `<button type="button" class="pa-role-btn${role !== 'system' ? ' is-set' : ''}" data-block-role="${esc(b.id)}">${role}</button>`;
+        const posTag = b.position === 'deep'
+            ? `<span class="pa-tag is-pos">深度${entryDepth(b)}</span>`
+            : (b.position === 'tail' ? '<span class="pa-tag is-pos">尾部</span>' : '');
+        const posMeta = b.position === 'deep'
+            ? `插在聊天记录倒数第 ${entryDepth(b)} 条之前`
+            : (b.position === 'tail' ? '放在提示词最末尾' : '按顺序跟在上下文之后');
         return `<div class="pa-block${on ? '' : ' is-off'}${multiMode && sel ? ' is-sel' : ''}" data-block="${esc(b.id)}">
     ${lead}
     <button type="button" class="pa-block-main" data-edit-block="${esc(b.id)}">
-        <span class="pa-block-title">${esc(b.title || '未命名板块')}${b.sys || isSys ? '<span class="pa-tag">系统</span>' : ''}${b.position === 'deep' ? '<span class="pa-tag is-pos">深度</span>' : (b.position === 'tail' ? '<span class="pa-tag is-pos">尾部</span>' : '')}</span>
+        <span class="pa-block-title">${esc(b.title || '未命名板块')}${b.sys || isSys ? '<span class="pa-tag">系统</span>' : ''}${posTag}</span>
         <span class="pa-block-preview">${esc(previewOf(b.content))}</span>
-        <span class="pa-block-meta">${b.position === 'deep' ? '插在对话上下文之前' : (b.position === 'tail' ? '放在提示词最末尾' : '跟在上下文之后')}</span>
+        <span class="pa-block-meta">${posMeta}</span>
         ${b.note ? `<span class="pa-block-note">${esc(b.note)}</span>` : ''}
     </button>
     <div class="pa-block-side">
@@ -2153,8 +2451,11 @@
     </button>`).join('');
         const optHtml = (id, sel, followName, disabled) => {
             const head = `<option value="">跟随全局${followName ? '（' + esc(followName) + '）' : ''}</option>`;
+            const unknown = (sel && !cotList.some(x => x.id === sel))
+                ? `<option value="${esc(sel)}" selected>导入的思维链预设（${esc(sel)}）</option>`
+                : '';
             const items = cotList.map(x => `<option value="${esc(x.id)}"${x.id === sel ? ' selected' : ''}>${esc(x.name || x.id)}</option>`).join('');
-            return `<select class="pa-think-select" id="${id}"${disabled ? ' disabled' : ''}>${head}${items}</select>`;
+            return `<select class="pa-think-select" id="${id}"${disabled ? ' disabled' : ''}>${head}${unknown}${items}</select>`;
         };
         const extra = st.mode === 'preset'
             ? `<div class="pa-think-row"><span>聊天用</span>${optHtml('pa-think-preset', st.presetId, gChat, isSys)}</div>
@@ -2263,9 +2564,9 @@
         const ofGroup = gid => all.filter(e => (e.groupId || '') === gid);
 
         let blocksHtml = '';
-        // 「⇅ 对话上下文」锚点：标出深度注入板块从哪开始（它们会被塞到聊天记录更靠前的位置）
+        // 「⇅ 历史深度」锚点：标出深度注入板块从哪开始（它们按各自深度数字插进聊天记录）
         let ctxMarked = false;
-        const ctxMarker = () => `<div class="pa-ctx-marker"><span class="pa-ctx-line"></span><span class="pa-ctx-text">⇅ 对话上下文</span><span class="pa-ctx-line"></span></div>`;
+        const ctxMarker = () => `<div class="pa-ctx-marker"><span class="pa-ctx-line"></span><span class="pa-ctx-text">⇅ 历史深度注入（插进聊天记录）</span><span class="pa-ctx-line"></span></div>`;
         const rowsHtml = arr => arr.map(b => {
             let pre = '';
             if (!ctxMarked && b.position === 'deep') { ctxMarked = true; pre = ctxMarker(); }
@@ -2304,7 +2605,7 @@
         const rules = p.regexRules || [];
         const rulesHtml = rules.map(r => {
             const on = r.enabled !== false;
-            const scopeText = { ai: 'AI 回复显示前', user: '发送给 AI 前', both: '两者' }[r.scope || 'ai'];
+            const scopeText = ruleDesc(r);
             return `<div class="pa-rule${on ? '' : ' is-off'}" data-rule="${esc(r.id)}">
     <button type="button" class="pa-block-main" data-edit-rule="${esc(r.id)}">
         <span class="pa-rule-code">${r.name ? esc(r.name) + ' · ' : ''}/${esc(r.pattern || '')}/${esc(r.flags || 'g')} → ${esc(r.replacement || '（删除）')}</span>
@@ -2393,11 +2694,16 @@ ${foot}`;
     <div class="pa-pos-row" id="pa-edit-pos">
         <div class="pa-pos-label">注入位置</div>
         <div class="pa-pos-seg" id="pa-pos-seg">
-            <button type="button" class="pa-pos-opt is-on" data-pos="after_context">上下文之后</button>
-            <button type="button" class="pa-pos-opt" data-pos="deep">深度注入</button>
+            <button type="button" class="pa-pos-opt is-on" data-pos="after_context">按顺序</button>
+            <button type="button" class="pa-pos-opt" data-pos="deep">历史深度</button>
             <button type="button" class="pa-pos-opt" data-pos="tail">尾部锁定</button>
         </div>
-        <div class="pa-pos-hint">深度注入＝并入角色设定那一段；尾部锁定＝放在整段提示词最后。</div>
+        <div class="pa-pos-depth" id="pa-pos-depth" style="display:none;">
+            <span>插在倒数第</span>
+            <input type="number" id="pa-edit-depth" min="0" max="99" step="1" value="4">
+            <span>条聊天记录之前</span>
+        </div>
+        <div class="pa-pos-hint" id="pa-pos-hint">按顺序＝跟在上下文之后、按列表顺序；历史深度＝插进聊天记录（0＝最新消息之后，数字越大越靠前）；尾部锁定＝整段提示词最后。</div>
     </div>
     <div class="pa-edit-hint" id="pa-edit-hint">变量：{角色名} {用户名}</div>
     <div class="pa-edit-rules" id="pa-edit-rules" style="display:none;">
@@ -2411,6 +2717,11 @@ ${foot}`;
         <div class="pa-rule-flags">
             <button type="button" class="pa-chk is-on" id="pa-edit-onprompt">送 AI 时</button>
             <button type="button" class="pa-chk is-on" id="pa-edit-ondisplay">显示时</button>
+            <select class="pa-rule-role" id="pa-edit-role" title="作用于">
+                <option value="both">作用于：双方</option>
+                <option value="user">作用于：用户</option>
+                <option value="ai">作用于：AI</option>
+            </select>
         </div>
     </div>
     <div class="pa-edit-actions">
@@ -2443,11 +2754,25 @@ ${foot}`;
         const posRow = win.querySelector('#pa-edit-pos');
         posRow.style.display = readOnly ? 'none' : '';
         let pendingPos = block.position === 'deep' || block.position === 'tail' ? block.position : 'after_context';
+        const depthInput = win.querySelector('#pa-edit-depth');
+        const depthRow = win.querySelector('#pa-pos-depth');
+        const posHint = win.querySelector('#pa-pos-hint');
+        depthInput.value = String(entryDepth(block));
+        const syncDepthRow = () => {
+            depthRow.style.display = pendingPos === 'deep' ? 'flex' : 'none';
+            posHint.textContent = pendingPos === 'deep'
+                ? '插在倒数第 N 条聊天记录之前（0＝最新消息之后，数字越大越靠前）'
+                : (pendingPos === 'tail'
+                    ? '整段系统提示词的最末尾，模型最后看到的内容。'
+                    : '跟在上下文之后，按板块列表的先后顺序注入。');
+        };
+        syncDepthRow();
         win.querySelectorAll('#pa-pos-seg [data-pos]').forEach(btn => {
             btn.classList.toggle('is-on', btn.dataset.pos === pendingPos);
             btn.onclick = () => {
                 pendingPos = btn.dataset.pos;
                 win.querySelectorAll('#pa-pos-seg [data-pos]').forEach(b => b.classList.toggle('is-on', b.dataset.pos === pendingPos));
+                syncDepthRow();
             };
         });
         const titleEl = win.querySelector('#pa-edit-title');
@@ -2463,8 +2788,16 @@ ${foot}`;
                 pushUndo(p);
                 block.title = (titleEl.value || '').trim();
                 block.content = bodyEl.value || '';
-                if (pendingPos && pendingPos !== 'after_context') block.position = pendingPos;
-                else delete block.position;
+                if (pendingPos === 'deep') {
+                    block.position = 'deep';
+                    block.depth = entryDepth({ depth: depthInput.value });
+                } else if (pendingPos === 'tail') {
+                    block.position = 'tail';
+                    delete block.depth;
+                } else {
+                    delete block.position;
+                    delete block.depth;
+                }
                 persist();
             }
             closeBlockWin();
@@ -2486,11 +2819,13 @@ ${foot}`;
         win.querySelector('#pa-edit-pattern').value = rule.pattern || '';
         win.querySelector('#pa-edit-flags').value = rule.flags || 'g';
         win.querySelector('#pa-edit-replace').value = rule.replacement || '';
-        const sc = rule.scope || 'both';
+        const rm = ruleMeta(rule);
         const promptBtn = win.querySelector('#pa-edit-onprompt');
         const displayBtn = win.querySelector('#pa-edit-ondisplay');
-        promptBtn.classList.toggle('is-on', sc !== 'ai');
-        displayBtn.classList.toggle('is-on', sc !== 'user');
+        const roleSel = win.querySelector('#pa-edit-role');
+        promptBtn.classList.toggle('is-on', rm.applyOnPrompt);
+        displayBtn.classList.toggle('is-on', rm.applyOnDisplay);
+        roleSel.value = rm.role;
         promptBtn.onclick = () => promptBtn.classList.toggle('is-on');
         displayBtn.onclick = () => displayBtn.classList.toggle('is-on');
         const okBtn = win.querySelector('#pa-edit-ok');
@@ -2503,9 +2838,10 @@ ${foot}`;
             rule.pattern = win.querySelector('#pa-edit-pattern').value || '';
             rule.flags = (win.querySelector('#pa-edit-flags').value || 'g').replace(/[^gimsuy]/g, '') || 'g';
             rule.replacement = win.querySelector('#pa-edit-replace').value || '';
-            const onPrompt = promptBtn.classList.contains('is-on');
-            const onDisplay = displayBtn.classList.contains('is-on');
-            rule.scope = (onPrompt && onDisplay) ? 'both' : (onPrompt ? 'user' : (onDisplay ? 'ai' : 'both'));
+            rule.applyOnPrompt = promptBtn.classList.contains('is-on');
+            rule.applyOnDisplay = displayBtn.classList.contains('is-on');
+            rule.role = (roleSel.value === 'user' || roleSel.value === 'ai') ? roleSel.value : 'both';
+            delete rule.scope;   // 旧字段不再写，统一用 role + 两个时机开关
             persist();
             closeBlockWin();
             renderEditor();

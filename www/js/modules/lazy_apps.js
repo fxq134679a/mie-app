@@ -18,11 +18,14 @@
         },
         'tmoment': {
             css: [
-                'css/modules/tmoment.css?v=20261216blk6',
-                'css/modules/tmoment_nuo.css?v=20261215tm100',
-                'css/modules/tmoment_extra.css?v=20261217css1'
+                'css/modules/tmoment.css?v=20261224tm101',
+                'css/modules/tmoment_nuo.css?v=20261224tm101',
+                'css/modules/tmoment_extra.css?v=20261225fx7'
             ],
-            js: ['js/modules/tmoment_html.js?v=20261217css1']
+            js: [
+                'js/modules/tmoment_fx.js?v=20261225fx5',
+                'js/modules/tmoment_html.js?v=20261225fx8'
+            ]
         },
         'xhs': {
             css: ['css/modules/xiaohongshu.css?v=20261221xhs19'],
@@ -33,8 +36,8 @@
             ]
         },
         'preset': {
-            css: ['css/modules/preset_app.css?v=20261216ed1'],
-            js: ['js/modules/preset_app.js?v=20261216ed2']
+            css: ['css/modules/preset_app.css?v=20261225green1'],
+            js: ['js/modules/preset_app.js?v=20261225green2']
         },
         'mailbox': {
             css: ['css/modules/mailbox.css?v=20261211fs1'],
@@ -66,7 +69,7 @@
             amdGuardCount: 3
         },
         'worldbook': {
-            js: ['js/modules/worldbook.js?v=20261221wb1'],
+            js: ['js/modules/worldbook.js?v=20261224wbmulti3'],
             tables: ['worldBooks'],
             afterLoad: async function () {
                 if (typeof setupWorldBookApp === 'function') {

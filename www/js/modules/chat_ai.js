@@ -389,6 +389,13 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             wbSpliceDepthEntries(historySlice, wbResult.depthEntries);
         }
 
+        // 聊天预设「历史深度」板块：按各自深度插进聊天记录（只存在于本次请求，不写回存档）
+        if (typeof spliceChatPresetDepthEntries === 'function') {
+            try {
+                spliceChatPresetDepthEntries(historySlice, chat, chatType === 'group' ? 'online_group' : 'online_solo');
+            } catch (e) { console.warn('[聊天预设] 深度注入失败', e); }
+        }
+
         /* 预设 App「触发器规则」：送出消息前 —— 条件成立就改变量 / 注入提示词 */
         if (chat && Array.isArray(chat.pendingTriggerInject) && chat.pendingTriggerInject.length) {
             systemPrompt += '\n\n' + chat.pendingTriggerInject.join('\n\n');
@@ -935,7 +942,13 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             // 1. 如果是后台消息，先插入系统通知（作为任务输入）
             if (isBackground) {
                 pushOrMergeMessage('user', `[系统通知：我已有一段时间没有和你互动了，请以${chat.realName}的身份主动地延续之前的对话或发起新话题，或对时间流逝做出反应。]`);
-            } else if (historySlice.length > 0 && historySlice[historySlice.length - 1].role === 'assistant') {
+            } else if (historySlice.length > 0 && (function () {
+                // 跳过预设深度注入的伪消息，判断真实最后一条是不是角色发的
+                for (let i = historySlice.length - 1; i >= 0; i--) {
+                    if (!historySlice[i]._presetDepthInject) return historySlice[i].role === 'assistant';
+                }
+                return false;
+            })()) {
                 pushOrMergeMessage('user', `[系统通知：我暂未回复，${chat.realName}再次主动发送了消息]`);
             }
 
@@ -2335,8 +2348,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
 
                         char.statusPanel.currentStatusRaw = rawStatus;
                         char.statusPanel.currentStatusHtml = html;
-                        /* 顶栏那行短状态跟着新卡片换（原来只有 [名更新状态为：…] 才会动） */
-                        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(char);
+                        /* 顶栏状态不跟卡片 HTML 走：卡片里是模板标题/预设名，不是角色状态 */
                         
                         item.isStatusUpdate = true;
                         item.statusSnapshot = {

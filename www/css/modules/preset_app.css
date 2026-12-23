@@ -11,7 +11,7 @@ html body #preset-app-screen,
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 14px 6px;
+    padding: calc(10px + max(env(safe-area-inset-top, 0px), 0px)) 14px 6px;
     background: #ffffff;
     flex-shrink: 0;
 }
@@ -219,6 +219,14 @@ html body #preset-app-screen,
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.pa-card-desc {
+    margin-top: 4px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #7b7b83;
+    line-height: 1.5;
+    word-break: break-word;
 }
 
 .pa-card-actions {
@@ -1168,6 +1176,29 @@ html body #preset-app-screen,
     font-weight: 600;
 }
 
+.pa-pos-depth {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 9px;
+    padding: 0 4px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    color: #6f6f77;
+}
+
+.pa-pos-depth input {
+    width: 58px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    background: #ffffff;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #17171a;
+    text-align: center;
+    box-sizing: border-box;
+}
+
 .pa-pos-hint {
     padding: 7px 2px 0;
     font-size: calc(10.5px * var(--app-font-scale, 1));
@@ -1505,8 +1536,20 @@ html body #preset-app-screen,
 /* 正则弹窗：生效时机 */
 .pa-rule-flags {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     margin-top: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.pa-rule-role {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    background: #ffffff;
+    color: #55555c;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
 }
 
 .pa-chk {

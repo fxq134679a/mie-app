@@ -2639,9 +2639,9 @@ function loadSettingsToSidebar() {
                 else if (el.dataset.altHidden === '1') { el.style.display = ''; delete el.dataset.altHidden; }
             };
             setupAltSimpleLayout(on);
-            ['cs-row-realname', 'cs-row-charpersona', 'cs-group-worldbook', 'cs-group-mine', 'island-settings-group', 'cs-row-korean']
+            ['cs-row-realname', 'cs-row-charpersona', 'cs-group-worldbook', 'cs-group-mine', 'island-settings-group', 'cs-row-korean', 'a-delay-reply-settings-container']
                 .forEach(id => altToggle(document.getElementById(id)));
-            ['allow-block-me', 'moments', 'shop', 'call', 'food', 'gallery', 'auto-image-gen']
+            ['allow-block-me', 'moments', 'shop', 'call', 'food', 'gallery', 'auto-image-gen', 'a-delay-reply']
                 .forEach(k => altToggle(document.querySelector('#chat-settings-screen [data-feature="' + k + '"]')));
             const blockBtn = document.getElementById('block-char-btn');
             if (blockBtn) {
@@ -3147,6 +3147,12 @@ async function saveSettingsFromSidebar() {
         e.statusPanel.historyLimit = isNaN(historyLimitInput) ? 3 : historyLimitInput;
         const statusRandomCheckbox = document.getElementById('setting-status-random-enabled');
         if (statusRandomCheckbox) e.statusPanel.randomEnabled = statusRandomCheckbox.checked;
+        /* 角色小号：关闭状态栏后不再显示旧状态；没生成状态时顶部状态栏保持隐藏 */
+        if (e.altOf && e.altSide === 'theirs') {
+            if (!e.statusPanel.enabled) e.status = '';
+            const subEl = document.getElementById('chat-room-subtitle');
+            if (subEl) subEl.style.display = (e.showStatus && String(e.status || '').trim()) ? 'flex' : 'none';
+        }
 
         e.shopInteractionEnabled = document.getElementById('setting-shop-interaction-enabled').checked;
 
@@ -3261,11 +3267,6 @@ function recalculateChatStatus(chat) {
     
     
     if (!chat.realName) return; // 简单判断，群聊通常没有单人的 realName 用于状态更新（群聊逻辑不同）
-
-    /* 状态栏开着时，顶栏短状态以最新一张状态栏卡片为准：老的 [名更新状态为：…] 标记不再覆盖它 */
-    if (chat.statusPanel && chat.statusPanel.enabled === true && typeof syncChatStatusShortText === 'function') {
-        if (syncChatStatusShortText(chat)) return;
-    }
 
     const updateStatusRegex = new RegExp(`\\[${chat.realName}更新状态为：(.*?)\\]`);
     let foundStatus = '在线'; // 默认状态

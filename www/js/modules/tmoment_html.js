@@ -418,6 +418,287 @@
         if (tmLogs.length > 120) tmLogs.shift();
     }
 
+    // ---------- 时间系统（对齐糯叽叽：真实 / 跟随线上 / 关闭 / 自定义 + 跳转时间标签） ----------
+    function tmPad2(n) { return String(n).padStart(2, '0'); }
+    function tmWeekday(ms) { return '周' + '日一二三四五六'[new Date(ms).getDay()]; }
+    function tmPeriodOf(ms) {
+        const h = new Date(ms).getHours();
+        if (h < 5) return '凌晨';
+        if (h < 8) return '早晨';
+        if (h < 11) return '上午';
+        if (h < 13) return '中午';
+        if (h < 17) return '下午';
+        if (h < 19) return '傍晚';
+        if (h < 23) return '晚上';
+        return '深夜';
+    }
+    function tmClockDate(ms) {
+        const d = new Date(ms);
+        if (isNaN(d.getTime())) return '';
+        return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    }
+    function tmClockLabel(ms, withWeek) {
+        const d = new Date(ms);
+        if (isNaN(d.getTime())) return '';
+        const base = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${withWeek === false ? '' : tmWeekday(ms) + ' '}${tmPad2(d.getHours())}:${tmPad2(d.getMinutes())}`;
+        return base.replace(/\s+/g, ' ').trim();
+    }
+    function tmToLocalInput(ms) {
+        const d = new Date(ms);
+        if (isNaN(d.getTime())) return '';
+        return `${d.getFullYear()}-${tmPad2(d.getMonth() + 1)}-${tmPad2(d.getDate())}T${tmPad2(d.getHours())}:${tmPad2(d.getMinutes())}`;
+    }
+    function tmParseLocalInput(v) {
+        if (!v) return NaN;
+        const t = new Date(String(v)).getTime();
+        return Number.isFinite(t) ? t : NaN;
+    }
+    // 当前分页的时间模式。分页自己跳转过时间就用分页时钟，否则跟随全局设置。
+    function tmSceneClock(sc) {
+        const s = SET();
+        const scClock = sc && sc.clock;
+        if (scClock && scClock.mode === 'custom' && Number.isFinite(Number(scClock.anchorVirtualMs))) {
+            return {
+                mode: 'custom', source: 'scene',
+                flow: scClock.flow === 'frozen' ? 'frozen' : 'flow',
+                anchorRealMs: Number.isFinite(Number(scClock.anchorRealMs)) ? Number(scClock.anchorRealMs) : Date.now(),
+                anchorVirtualMs: Number(scClock.anchorVirtualMs)
+            };
+        }
+        if (s.timeMode === 'off') return { mode: 'off' };
+        if (s.timeMode === 'custom') {
+            const vr = Number(s.customAnchorVirtualMs);
+            if (Number.isFinite(vr)) {
+                return {
+                    mode: 'custom', source: 'global',
+                    flow: s.customTimeFlow === 'frozen' ? 'frozen' : 'flow',
+                    anchorRealMs: Number.isFinite(Number(s.customAnchorRealMs)) ? Number(s.customAnchorRealMs) : Date.now(),
+                    anchorVirtualMs: vr
+                };
+            }
+        }
+        if (s.timeMode === 'real') return { mode: 'real' };
+        // follow（默认）：旧版「时间感知关闭 + 故事时间」仍按固定故事时间处理；否则按真实时间。
+        if (s.timeMode !== 'custom' && s.timeAware === false) {
+            return { mode: 'manual', storyTime: String(s.storyTime || '').trim(), storyPeriod: String(s.storyPeriod || '').trim() };
+        }
+        return { mode: 'real' };
+    }
+    function tmClockNowMs(sc, nowMs, clockOverride) {
+        const c = clockOverride || tmSceneClock(sc);
+        const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+        if (!c || c.mode === 'off' || c.mode === 'manual') return null;
+        if (c.mode === 'real') return now;
+        if (c.mode === 'custom') {
+            if (c.flow === 'frozen') return c.anchorVirtualMs;
+            return c.anchorVirtualMs + (now - c.anchorRealMs);
+        }
+        return null;
+    }
+    // 把真实消息时间映射成故事时间（自定义时钟下用于消息头与总结）。
+    function tmStoryMs(sc, realMs, clockOverride) {
+        const c = clockOverride || tmSceneClock(sc);
+        const ts = Number.isFinite(Number(realMs)) ? Number(realMs) : Date.now();
+        if (c && c.mode === 'custom') {
+            if (c.flow === 'frozen') return c.anchorVirtualMs;
+            return c.anchorVirtualMs + (ts - c.anchorRealMs);
+        }
+        return ts;
+    }
+    function tmParaTs(sc, p) {
+        if (p && Number.isFinite(Number(p.storyTs))) return Number(p.storyTs);
+        const ts = p && Number.isFinite(Number(p.ts || p.timestamp)) ? Number(p.ts || p.timestamp) : ((sc && Number.isFinite(Number(sc.createdAt))) ? Number(sc.createdAt) : Date.now());
+        return tmStoryMs(sc, ts);
+    }
+    // 切换/跳转时间前，把已有消息的时间固化下来，避免旧消息跟着新时钟一起变。
+    function tmFreezeSceneTimes(sc, clockOverride) {
+        if (!sc || !Array.isArray(sc.paras)) return;
+        const c = clockOverride || tmSceneClock(sc);
+        sc.paras.forEach(function (p) {
+            if (!p) return;
+            if (!Number.isFinite(Number(p.storyTs))) {
+                const ts = Number.isFinite(Number(p.ts || p.timestamp)) ? Number(p.ts || p.timestamp) : Number(sc.createdAt) || Date.now();
+                p.storyTs = tmStoryMs(sc, ts, c);
+            }
+        });
+    }
+    function tmFreezeAllSceneTimes() {
+        (cfg().scenes || []).forEach(function (sc) { tmFreezeSceneTimes(sc); });
+    }
+    function tmSetCustomTimeFlow(flow) {
+        const s = SET();
+        if ((s.timeMode || 'follow') !== 'custom') { setS('customTimeFlow', flow); return; }
+        const curMs = tmClockNowMs(null);
+        tmFreezeAllSceneTimes();
+        setS('customTimeFlow', flow === 'frozen' ? 'frozen' : 'flow');
+        setS('customAnchorRealMs', Date.now());
+        if (Number.isFinite(curMs)) setS('customAnchorVirtualMs', curMs);
+    }
+    function tmIsCustomClock(sc) { return tmSceneClock(sc).mode === 'custom'; }
+    function tmCurrentClockLabel(sc) {
+        const c = tmSceneClock(sc);
+        if (c.mode === 'manual') {
+            const txt = [c.storyTime, c.storyPeriod].filter(Boolean).join(' ');
+            return txt || '未指定';
+        }
+        const ms = tmClockNowMs(sc);
+        return Number.isFinite(ms) ? tmClockLabel(ms) : '未指定';
+    }
+    function tmJumpPrompt(jump) {
+        if (!jump) return '';
+        const vts = Number(jump.vts);
+        if (!Number.isFinite(vts)) return '';
+        const label = jump.label || tmClockLabel(vts);
+        const back = jump.dir === 'backward';
+        return `[时间跳转] 故事时间${back ? '回到' : '跳转到'} ${label}。请按新的时间自然衔接后续场景与人物状态，不要停留在旧时刻。`;
+    }
+    function tmApplyTimeJump(sc, targetMs, opts) {
+        opts = opts || {};
+        if (!sc || !Number.isFinite(Number(targetMs))) return null;
+        const target = Number(targetMs);
+        const prevClock = tmSceneClock(sc);
+        const prevMs = tmClockNowMs(sc, Date.now(), prevClock);
+        const dir = prevMs !== null && target < prevMs ? 'backward' : (prevMs !== null && target > prevMs ? 'forward' : 'same');
+        tmFreezeSceneTimes(sc, prevClock);
+        const flow = prevClock.mode === 'custom' ? prevClock.flow : 'flow';
+        sc.clock = { mode: 'custom', flow: flow, anchorRealMs: Date.now(), anchorVirtualMs: target, updatedAt: Date.now() };
+        const jump = { vts: target, dir: dir, at: Date.now(), label: tmClockLabel(target) };
+        let last = null;
+        for (let i = (sc.paras || []).length - 1; i >= 0; i--) {
+            const p = sc.paras[i];
+            if (p && !p.excluded) { last = p; break; }
+        }
+        if (!last) last = (sc.paras || [])[sc.paras.length - 1] || null;
+        if (last) last.timeJumpAfter = jump;
+        else sc.pendingTimeJump = jump;
+        sc.updatedAt = Date.now();
+        saveCfg();
+        if (opts.render !== false) renderStory();
+        return jump;
+    }
+    function tmRemoveTimeMark(pid) {
+        const sc = curScene();
+        if (!sc) return;
+        const p = (sc.paras || []).find(function (x) { return x && x.id === pid; });
+        if (p && p.timeJumpAfter) {
+            delete p.timeJumpAfter;
+            saveCfg();
+            renderStory();
+        } else if (sc.pendingTimeJump) {
+            delete sc.pendingTimeJump;
+            saveCfg();
+            renderStory();
+        }
+    }
+
+    // ---------- 专属提示词预设（对齐糯叽叽：绑定「预设」App 的线下预设） ----------
+    function tmPresetScope(sc) { return (sc && (sc.charIds || []).length > 1) ? 'offline_multi' : 'offline_solo'; }
+    function tmPresetTarget(sc, c0) {
+        const scope = tmPresetScope(sc);
+        if (scope === 'offline_multi') {
+            // 线下多人：按场景绑定；没绑定就跟随「预设」App 里全局启用的那套
+            if (sc && sc.exclusiveChatPresetByScope && sc.exclusiveChatPresetByScope.offline_multi) {
+                return { exclusiveChatPresetByScope: sc.exclusiveChatPresetByScope, presetBlockOverrides: sc.presetBlockOverrides || {}, members: [] };
+            }
+            return { exclusiveChatPresetByScope: {}, presetBlockOverrides: (sc && sc.presetBlockOverrides) || {}, members: [] };
+        }
+        return c0;
+    }
+    function tmActiveOfflinePresets(sc, c0) {
+        const scope = tmPresetScope(sc);
+        const target = tmPresetTarget(sc, c0);
+        try {
+            if (typeof _collectActiveChatPresets === 'function') return _collectActiveChatPresets(target, scope) || [];
+        } catch (e) { }
+        const presets = (typeof _getChatPresets === 'function')
+            ? _getChatPresets()
+            : ((typeof db !== 'undefined' && db && Array.isArray(db.chatPresets)) ? db.chatPresets : []);
+        const out = [];
+        presets.forEach(function (p) {
+            if (p && p.isDefault && (p.scope || 'online_solo') === scope && p.enabled !== false) out.push(p);
+        });
+        let activeId = '';
+        const boundMap = target && target.exclusiveChatPresetByScope;
+        if (boundMap && boundMap[scope]) activeId = boundMap[scope];
+        if (!activeId && typeof db !== 'undefined' && db.presetApp && db.presetApp.activeByScope) activeId = db.presetApp.activeByScope[scope] || '';
+        if (activeId && activeId !== '__default__') {
+            const hit = presets.find(function (p) { return p && p.id === activeId && p.enabled !== false && (p.scope || 'online_solo') === scope; });
+            if (hit && out.indexOf(hit) < 0) out.push(hit);
+        }
+        return out;
+    }
+    function tmPresetBlockOverrides(target, presetId) {
+        if (target && target.presetBlockOverrides && target.presetBlockOverrides[presetId]) return target.presetBlockOverrides[presetId];
+        if (typeof getPresetBlockOverride === 'function') {
+            try { return getPresetBlockOverride(target, presetId) || {}; } catch (e) { }
+        }
+        return {};
+    }
+    function tmPresetEntryPos(e) {
+        const p = e && e.position;
+        return (p === 'deep' || p === 'tail') ? p : 'after_context';
+    }
+    function tmPresetEntryDepth(e) {
+        const n = parseInt(e && e.depth, 10);
+        return Number.isFinite(n) ? Math.max(0, Math.min(99, n)) : 4;
+    }
+    function tmPresetRenderVars(text, sc, c0) {
+        const charN = c0 ? charName(c0) : '角色';
+        const userN = meInfo(sc || {}).name || '用户';
+        return String(text == null ? '' : text)
+            .replace(/\{\{\s*char\s*\}\}/gi, charN)
+            .replace(/\{\{\s*user\s*\}\}/gi, userN)
+            .replace(/\{角色名\}/g, charN)
+            .replace(/\{用户名\}/g, userN);
+    }
+    function tmPresetPromptBlock(sc, c0, position) {
+        const pos = position === 'tail' ? 'tail' : 'after_context';
+        const list = tmActiveOfflinePresets(sc, c0);
+        const target = tmPresetTarget(sc, c0);
+        const groups = [];
+        const names = [];
+        list.forEach(function (p) {
+            if (!p || p.enabled === false) return;
+            const ov = tmPresetBlockOverrides(target, p.id) || {};
+            const entries = Array.isArray(p.promptEntries) ? p.promptEntries : [];
+            const picked = [];
+            entries.forEach(function (e) {
+                if (!e || e.enabled === false) return;
+                if (ov && ov[e.id] === false) return;
+                if (tmPresetEntryPos(e) !== pos) return;
+                const txt = String(e.content || '').trim();
+                if (!txt) return;
+                const body = tmPresetRenderVars(txt, sc, c0);
+                picked.push((e.title ? '【' + e.title + '】' : '') + body);
+            });
+            if (!picked.length) return;
+            if (p.name) names.push(p.name);
+            groups.push('《' + (p.name || '未命名预设') + '》\n' + picked.join('\n'));
+        });
+        if (!groups.length) return '';
+        return `\n【专属提示词预设（${names.join(' + ') || '当前启用'}${pos === 'tail' ? ' · 尾部锁定' : ''}）】\n${groups.join('\n\n')}\n`;
+    }
+    /* 线下场景的「历史深度」板块：按深度插进最近剧情段落（buildUserMsg 用） */
+    function tmPresetDepthEntries(sc, c0) {
+        const list = tmActiveOfflinePresets(sc, c0);
+        const target = tmPresetTarget(sc, c0);
+        const out = [];
+        list.forEach(function (p) {
+            if (!p || p.enabled === false) return;
+            const ov = tmPresetBlockOverrides(target, p.id) || {};
+            (Array.isArray(p.promptEntries) ? p.promptEntries : []).forEach(function (e) {
+                if (!e || e.enabled === false || (ov && ov[e.id] === false)) return;
+                if (tmPresetEntryPos(e) !== 'deep') return;
+                const txt = String(e.content || '').trim();
+                if (!txt) return;
+                let body = tmPresetRenderVars(txt, sc, c0);
+                if (e.title && String(e.title).trim()) body = `【${String(e.title).trim()}】${body}`;
+                out.push({ content: body, depth: tmPresetEntryDepth(e) });
+            });
+        });
+        return out;
+    }
+
     function sysPrompt(sc) {
         const s = SET();
         const chars = charsOf(sc);
@@ -429,8 +710,9 @@
         const charN = c0 ? charName(c0) : '角色';
         // 系统板块开关（预设 App 里每套预设自己决定内置段开不开；线下按登场人数算单人 / 多人）
         const sbScope = chars.length > 1 ? 'offline_multi' : 'offline_solo';
+        const presetTarget = tmPresetTarget(sc, c0);
         const sbOn = (window.SysBlocks && typeof SysBlocks.scopeOn === 'function')
-            ? SysBlocks.scopeOn(c0, sbScope)
+            ? SysBlocks.scopeOn(presetTarget, sbScope)
             : function () { return true; };
         // —— 文风（原版四体） ——
         const STYLES = {
@@ -453,6 +735,8 @@
         p += `文风：${styleText}\n`;
         if (person) p += `叙述人称（最高优先级，覆盖上文文风中的人称说法）：${person}\n`;
         p += `本轮正文 ${wMin}~${wMax} 字，直接输出正文，不要任何解释、标题或选项。\n`;
+        const presetPrompt = tmPresetPromptBlock(sc, c0);
+        if (presetPrompt) p += presetPrompt;
         // —— CG 插图 ——
         if (s.cgOn === true) {
             if ((s.cgMode || 'combined') === 'combined') {
@@ -464,17 +748,27 @@
         if (s.scenario || s.plotOutline) p += `当前剧情大纲（场景与长期走向，分多次慢慢推进，不要一次写完）${s.scnAuto === false ? '，不要自行改动大纲' : ''}：${s.scenario || s.plotOutline}\n`;
         if (sc && sc.outline) p += `这次见面的场景设定（邀请函大纲）：${sc.outline}\n`;
         if (s.soloUpgradeMode === 'auto' || s.soloUpgradeMode === 'suggest') p += `如果剧情自然需要另一个角色出场（敲门、叫人、有人突然来访），用一段简短的场景提示把对方带进来。\n`;
-        if (!sbOn('time') || s.timeMode === 'off') p += `不要强调具体日期和时间。\n`;
-        // —— 时间：时间感知 / 故事时钟（照原版 tmStoryClock） ——
-        else if (s.timeAware === false) {
-            const st = String(s.storyTime || '').trim();
-            const sp = String(s.storyPeriod || '').trim();
-            if (st || sp) p += `[CURRENT_STATUS]\n[STORY_TIME:${st || '（未指定）'}${sp ? `【${sp}】` : ''}] 这是故事当前的时间，请按这个时间叙事（季节、昼夜、作息都以此为准），不要用现实时间。\n`;
-            else p += `不要强调具体日期和时间。\n`;
-        } else {
-            const d = new Date();
-            const P = n => String(n).padStart(2, '0');
-            p += `[CURRENT_STATUS]\n现在是真实时间：${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${P(d.getHours())}:${P(d.getMinutes())}（周${'日一二三四五六'[d.getDay()]}），请据此把握季节、昼夜与作息。\n`;
+        if (!sbOn('time')) p += `不要强调具体日期和时间。\n`;
+        else {
+            const clockInfo = tmSceneClock(sc);
+            if (clockInfo.mode === 'off') p += `不要强调具体日期和时间。\n`;
+            // —— 自定义故事时钟（糯叽叽式：可设起点，保留流动 / 完全静止） ——
+            else if (clockInfo.mode === 'custom') {
+                const nowMs = tmClockNowMs(sc);
+                const label = tmClockLabel(nowMs);
+                const period = tmPeriodOf(nowMs);
+                p += `[CURRENT_STATUS]\n[STORY_TIME:${label}（${period}）] 这是故事当前的时间（自定义故事时钟，${clockInfo.flow === 'frozen' ? '时间保持静止' : '时间随现实正常流动'}），请按这个时间叙事（季节、昼夜、作息都以此为准），不要用现实时间。\n`;
+            }
+            else if (clockInfo.mode === 'manual') {
+                const st = clockInfo.storyTime || '';
+                const sp = clockInfo.storyPeriod || '';
+                if (st || sp) p += `[CURRENT_STATUS]\n[STORY_TIME:${st || '（未指定）'}${sp ? `【${sp}】` : ''}] 这是故事当前的时间，请按这个时间叙事（季节、昼夜、作息都以此为准），不要用现实时间。\n`;
+                else p += `不要强调具体日期和时间。\n`;
+            }
+            else {
+                const d = new Date();
+                p += `[CURRENT_STATUS]\n现在是真实时间：${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${tmPad2(d.getHours())}:${tmPad2(d.getMinutes())}（${tmWeekday(d.getTime())}），请据此把握季节、昼夜与作息。\n`;
+            }
         }
         if (s.customPrompt) p += `专属提示词：${s.customPrompt}\n`;
         const cPrompt = c0 && c0.tmPrompt ? String(c0.tmPrompt).trim() : '';
@@ -508,7 +802,8 @@
         if (s.ctxDepth) p += `请结合最近 ${s.ctxDepth} 回的内容保持连贯。\n`;
         if (s.onlineContent !== false) { p += '线下世界里也可以有线上行为（发消息、发朋友圈、写便签、评论）。剧情自然时可以让角色做出这些举动。\n'; } else { p += '只专注散文叙事：不要出现发朋友圈、便签、评论、转发等线上行为。\n'; }
         // —— 世界书真注入（与线上聊天同一引擎，走「线下」通道） ——
-        if (s.worldbookOn !== false && sbOn('worldbook') && typeof wbRunForChat === 'function') {
+        const tmWbOn = sbOn('worldbookJailbreak') || sbOn('worldbookHigh') || sbOn('worldbookMedium') || sbOn('worldbookLow');
+        if (s.worldbookOn !== false && tmWbOn && typeof wbRunForChat === 'function') {
             /* 以前这里 messages 传的是空数组，结果只有常驻条目能进来，关键词条目永远匹配不到。
                现在把最近几段剧情喂进去当扫描文本，关键词/递归才能正常触发。 */
             const recentForWb = (sc && Array.isArray(sc.paras) ? sc.paras : [])
@@ -518,15 +813,22 @@
             chars.slice(0, 3).forEach(c => {
                 try {
                     const wb = wbRunForChat(c, 'private', recentForWb, 0, { static: true, channel: 'offline' });
-                    const txt = (typeof wbBlocksText === 'function') ? wbBlocksText(wb) : [wb && wb.jailbreak, wb && wb.high, wb && wb.medium, wb && wb.low].filter(Boolean).join('\n\n');
+                    // 四档世界书按预设里的细开关逐档拼
+                    const wbParts = [];
+                    if (sbOn('worldbookJailbreak') && wb && wb.jailbreak) wbParts.push(wb.jailbreak);
+                    if (sbOn('worldbookHigh') && wb && wb.high) wbParts.push(wb.high);
+                    if (sbOn('worldbookMedium') && wb && wb.medium) wbParts.push(wb.medium);
+                    if (sbOn('worldbookLow') && wb && wb.low) wbParts.push(wb.low);
+                    const txt = wbParts.filter(Boolean).join('\n\n');
                     if (txt) p += `\n【${charName(c)} 的世界书设定】\n${txt.slice(0, 4000)}\n`;
                 } catch (e) { tmLog('世界书加载失败: ' + e.message, 'warn'); }
             });
         }
-        // —— 剧情总结注入（更早剧情靠总结保持连贯） ——
-        const sums = sceneSummaries(sc);
-        if (sums.length && sbOn('memory')) {
-            p += `\n【剧情总结（这些总结之前的剧情不再重发，凭此保持连贯）】\n${sums.slice(-10).map(x => x.text).join('\n---\n').slice(0, 6000)}\n`;
+        // —— 剧情总结 / 向量记忆注入（更早剧情靠总结或按话题召回保持连贯） ——
+        if (sbOn('memoryRecap')) {
+            const lastU = [...(sc && sc.paras ? sc.paras : [])].reverse().find(x => x && x.role === 'user' && String(x.text || '').trim());
+            const memBlock = tmMemoryPromptBlock(sc, lastU ? String(lastU.text || '').trim() : '');
+            if (memBlock) p += memBlock;
         }
         if (kind === 'observe') p += `这是旁观分页：${userName}只是旁观者，不亲自参与剧情。以旁观视角描写角色们之间的互动，${userName}的输入视为旁白或指示。BAN: 「我」作为叙述者的自称；在叙述中把${userName}称为「你」（对白内的引号除外）。`;
         if (kind === 'story') p += `这是剧情分页：请大胆按剧情推进故事，不必等${userName}逐条指示，${userName}的输入是偶尔的介入。\n`;
@@ -538,14 +840,14 @@
             const who = blockedOnes.map(c => `${charName(c)}${c.blockedByCharReason ? `（拉黑原因：${c.blockedByCharReason}）` : ''}`).join('；');
             p += `\n【关系状态｜当面】${who} 之前在线上把 ${userName} 拉黑了，现在两人在线下当面。TA 还带着这口气：不会因为见了面就自动和好——不想理就当着面冷着、只顾自己的事、话说一半就走，真的要松口才松。不要写「我把你从黑名单里放出来了」这类操作说明，也不要点破黑名单。\n`;
         }
-        // —— 聊天预设（线下场景：一个人登场算单人，多人登场算多人） ——
-        if (typeof buildChatPresetPromptSection === 'function' && c0) {
-            p += buildChatPresetPromptSection(Object.assign({}, c0, { myName: c0.myName || userName }), sbScope);
-        }
+        // —— 聊天预设（线下场景：一个人登场算单人，多人登场算多人）统一由上方 tmPresetPromptBlock 注入，不再重复拼一遍 ——
         // —— 系统板块：把这套预设关掉的内置段落整段删掉 ——
         if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
-            p = SysBlocks.apply(p, c0, sbScope);
+            p = SysBlocks.apply(p, presetTarget, sbScope);
         }
+        // —— 尾部锁定：整段提示词最后 ——
+        const tailPreset = tmPresetPromptBlock(sc, c0, 'tail');
+        if (tailPreset) p += tailPreset;
         return p;
     }
 
@@ -567,12 +869,30 @@
         const depth = parseInt(s.ctxDepth) || 20;
         const sumUntil = sc.sumUntil || 0;
         const lines = [];
+        let pendingJump = null;
         paras.forEach((p, i) => {
             if (p.excluded) return; // 批量排除：整段不再送给 AI
             const inDepth = i >= paras.length - depth;
             if ((i + 1) <= sumUntil && !(s.ctxMustRead && inDepth)) return; // 已总结 → 只靠摘要（必读除外）
+            if (pendingJump) { lines.push(tmJumpPrompt(pendingJump)); pendingJump = null; }
             lines.push(p.role === 'user' ? `[用户行动] ${p.text}${p.hint ? '（' + p.hint + '）' : ''}${p.photoDesc ? '（TA递来的照片内容：' + p.photoDesc + '）' : ''}` : `[上一回] ${p.text}`);
+            if (p.timeJumpAfter) pendingJump = p.timeJumpAfter;
         });
+        if (pendingJump) lines.push(tmJumpPrompt(pendingJump));
+        if (sc && sc.pendingTimeJump) lines.push(tmJumpPrompt(sc.pendingTimeJump));
+        // 聊天预设「历史深度」板块：按各自深度插进最近剧情段落（仅本次请求）
+        const pDeep = tmPresetDepthEntries(sc, charsOf(sc)[0]);
+        if (pDeep.length) {
+            const byDepth = new Map();
+            pDeep.forEach(e => {
+                if (!byDepth.has(e.depth)) byDepth.set(e.depth, []);
+                byDepth.get(e.depth).push(e.content);
+            });
+            Array.from(byDepth.keys()).sort((a, b) => b - a).forEach(d => {
+                const at = Math.max(0, lines.length - d);
+                lines.splice(at, 0, ...byDepth.get(d));
+            });
+        }
         const cur = document.getElementById('tm-input');
         const input = cur ? cur.value.trim() : '';
         if (input) lines.push(`[用户本轮输入] ${input}`);
@@ -893,7 +1213,7 @@
                 <span class="tm-top-vs">×</span>
                 <button class="tm-top-drop-btn tm-top-drop-btn-user" id="tm-user-drop">
                     <span class="tm-header-name" id="tm-top-user-name">我</span>
-                    <span class="tm-user-icon-square tm-header-avatar" id="tm-top-user-avatar">${D.person}</span>
+                    <span class="tm-user-icon-square" id="tm-top-user-avatar">${D.person}</span>
                 </button>
             </div>
             <div class="tm-header-right">
@@ -1316,34 +1636,69 @@
     }
 
     function openJumpModal() {
+        const sc = curScene();
+        if (!sc) { toast('先新建一个分页吧'); return; }
+        const curClock = tmSceneClock(sc);
+        const curMs = tmClockNowMs(sc);
+        const baseMs = Number.isFinite(curMs) ? curMs : Date.now();
+        const curInput = tmToLocalInput(baseMs);
+        const note = curClock.mode === 'custom'
+            ? '跳过/回到某个时间后，当前分页使用自己的自定义时间；故事里会留下一段时间标签。'
+            : '跳转后当前分页会改用自己的自定义时间，不影响线上；故事里会留下一段时间标签，可点标签上的 × 移除。';
         const m = document.createElement('div');
         m.className = 'tm-modal';
         m.innerHTML = `<div class="tm-modal-sheet">
-            <div class="tm-modal-title">跳转时间</div>
-            <div class="tm-field-label">跳过多少时间</div>
+            <div class="tm-modal-title">跳转到时间</div>
+            <div class="tm-sf-note" style="margin-bottom:8px">${esc(note)}</div>
+            <div class="tm-field-label">快速跳转</div>
             <div class="tm-chip-row" id="tm-jump-chips">
-                ${['半小时', '一小时', '一整晚', '到第二天早上'].map(v => `<button class="tm-pick-chip" data-v="${v}">${v}</button>`).join('')}
+                ${['半小时后', '1 小时后', '3 小时后', '一整晚', '到第二天早上'].map(v => `<button type="button" class="tm-pick-chip" data-v="${v}">${v}</button>`).join('')}
             </div>
+            <div class="tm-field-label">准确时间（可回到过去）</div>
+            <input type="datetime-local" class="tm-field-input" id="tm-jump-datetime" value="${esc(curInput)}">
+            <div class="tm-sf-note">之后可随时再点「跳转时间」，含回到过去。当前故事时间：${esc(tmCurrentClockLabel(sc))}</div>
             <div class="tm-modal-actions">
                 <button class="tm-btn plain" data-a="c">取消</button>
                 <button class="tm-btn primary" data-a="ok">跳转</button>
             </div></div>`;
         document.body.appendChild(m);
+        const dtInput = m.querySelector('#tm-jump-datetime');
         let pick = '';
+        const markPick = (btn) => {
+            m.querySelectorAll('.tm-pick-chip').forEach(x => x.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+        };
+        const nextMorning = (ms) => {
+            const d = new Date(ms);
+            d.setDate(d.getDate() + 1);
+            d.setHours(8, 0, 0, 0);
+            return d.getTime();
+        };
         m.querySelector('#tm-jump-chips').addEventListener('click', e => {
             const b = e.target.closest('.tm-pick-chip'); if (!b) return;
             pick = b.dataset.v;
-            m.querySelectorAll('.tm-pick-chip').forEach(x => x.classList.remove('active'));
-            b.classList.add('active');
+            markPick(b);
+            const base = Number.isFinite(tmParseLocalInput(dtInput.value)) ? tmParseLocalInput(dtInput.value) : baseMs;
+            let target = base + 30 * 60000;
+            if (pick === '1 小时后') target = base + 60 * 60000;
+            else if (pick === '3 小时后') target = base + 180 * 60000;
+            else if (pick === '一整晚') target = base + 8 * 60 * 60000;
+            else if (pick === '到第二天早上') target = nextMorning(base);
+            dtInput.value = tmToLocalInput(target);
         });
+        dtInput.addEventListener('input', () => { pick = ''; markPick(null); });
         m.addEventListener('click', e => {
             if (e.target.closest('[data-a="c"]') || e.target === m) { m.remove(); return; }
             if (e.target.closest('[data-a="ok"]')) {
-                if (pick) {
-                    directiveAct(curScene(), `（时间悄悄跳过了——${pick}）`, `时间跳转：${pick}。请描写跳转后两人身在何处、正在做什么。`);
-                    closePanel();
-                }
+                const target = tmParseLocalInput(dtInput.value);
+                if (!Number.isFinite(target)) { toast('请选择要跳转的时间'); return; }
+                const jump = tmApplyTimeJump(sc, target, { render: true });
                 m.remove();
+                closePanel();
+                if (jump) {
+                    toast(`故事时间已${jump.dir === 'backward' ? '回到' : '跳转到'} ${tmClockLabel(target)}`);
+                    setTimeout(() => { continueStory(); }, 60);
+                }
             }
         });
     }
@@ -1554,7 +1909,7 @@
         const sc0 = curScene();
         const pi = sc0 ? (sc0.paras || []).indexOf(p) : -1;
         const wc = (p.text || '').length;
-        const ts = p.ts || p.timestamp || (sc0 && (sc0.createdAt || sc0.updatedAt)) || Date.now();
+        const ts = tmParaTs(sc0, p);
         const dd = new Date(ts);
         const pz = n => String(n).padStart(2, '0');
         const dstr = `${dd.getFullYear()}/${pz(dd.getMonth() + 1)}/${pz(dd.getDate())}`;
@@ -1607,6 +1962,24 @@
                 <button type="button" class="tm-thinking-toggle" aria-expanded="false"><span class="tm-thinking-icon"></span><span class="tm-thinking-label"></span><span class="tm-thinking-caret">▾</span></button>
                 <div class="tm-thinking-body tm-thinking-content tm-thinking-panel" style="display:none">${esc(p.think)}</div>
             </div>` : ''}
+        </div>`;
+    }
+
+    // 时间跳转标签（显示在跳转前最后一条消息下方，和糯叽叽一致，点 × 仅移除标签）
+    function timeJumpHtml(p) {
+        if (!p || !p.timeJumpAfter) return '';
+        const j = p.timeJumpAfter;
+        const vts = Number(j.vts);
+        if (!Number.isFinite(vts)) return '';
+        const label = j.label || tmClockLabel(vts);
+        const prefix = j.dir === 'backward' ? '时间回到' : '时间跳转到';
+        return `<div class="tm-time-jump" data-jump-for="${esc(p.id)}" role="note">
+            <span class="tm-time-jump-line"></span>
+            <span class="tm-time-jump-pill">
+                <span class="tm-time-jump-text">${esc(prefix)} ${esc(label)}</span>
+                <button type="button" class="tm-time-jump-x" data-jump-remove="${esc(p.id)}" aria-label="移除时间标签" title="移除时间标签">✕</button>
+            </span>
+            <span class="tm-time-jump-line"></span>
         </div>`;
     }
 
@@ -1678,7 +2051,7 @@
             box.innerHTML = (winter ? ticketHtml(sc) : '') +
                 (dividerText ? `<div class="tm-char-divider"><span class="tm-char-divider-text">${dividerText}</span></div>` : '') +
                 (hidden > 0 ? `<div class="tm-load-more" id="tm-load-more">滚到底自动加载更早 ${hidden} 层</div>` : '') +
-                list.map(paraHtml).join('') +
+                list.map(p => paraHtml(p) + timeJumpHtml(p)).join('') +
                 (pm ? `<div class="tm-page-bar" id="tm-page-bar"></div>` : '') + loadingHtml;
             if (keepPosition) {
                 // 加载更早的楼层后，保持原来的阅读位置
@@ -1695,6 +2068,13 @@
                 if (e.target.closest('.tm-thinking')) return;
                 e.stopPropagation();
                 openParaMenu(el.dataset.pid, e.clientX, e.clientY);
+            });
+        });
+        box.querySelectorAll('.tm-time-jump-x').forEach(btn => {
+            btn.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                tmRemoveTimeMark(btn.dataset.jumpRemove);
             });
         });
         // nuojiji 思维链折叠：整块 tm-thinking 可点，切 aria-expanded 控制显示
@@ -2097,6 +2477,8 @@
         const ok = TM_THEMES.some(([id]) => id === th) ? th : 'classic';
         if (SET().theme !== ok) { SET().theme = ok; try { saveCfg(); } catch (e) { } }
         r.classList.add('theme-' + ok);
+        // 「经典」主题直接用内置黑底（#tmoment-screen.dark.theme-classic 那套暗色规则）
+        r.classList.toggle('dark', ok === 'classic');
         r.classList.toggle('tm-no-anim', !!SET().noAnim);
         applyCustomCss();
         applyAppearance();
@@ -2105,6 +2487,23 @@
 
     // 画面美化页的展开状态（自定义 CSS 折叠 / 预设面板），重绘后保持
     const tmCssUI = { fold: false };
+    // 设置 → 界面 → 特效：折叠状态（重绘后保持）与选项
+    const tmFxUI = { open: false };
+    const TM_FX_OPTS = [
+        ['rain', '细雨'],
+        ['drops', '水珠'],
+        ['snow', '飘雪'],
+        ['stars', '星星'],
+        ['off', '关闭']
+    ];
+    function tmFxModeOf(v) {
+        const m = String(v || 'off').trim().toLowerCase();
+        return ['rain', 'drops', 'snow', 'stars'].includes(m) ? m : 'off';
+    }
+    function tmFxLabelOf(v) {
+        const m = tmFxModeOf(v);
+        return (TM_FX_OPTS.find(x => x[0] === m) || ['off', '关闭'])[1];
+    }
     // ---------- 线下专属字体 + 背景壁纸（照原版 tm-appearance） ----------
     // 字体只作用于这一屏：选「默认」就跟随美化主题
     const TM_FONTS = [
@@ -2154,6 +2553,8 @@
     function applyAppearance() {
         const root = screenEl(); if (!root) return;
         const s = SET();
+        // 0) 氛围特效（细雨 / 水珠 / 飘雪 / 星星 / 关闭）
+        try { if (window.MieTmomentFx) window.MieTmomentFx.apply(tmFxModeOf(s.tmFx)); } catch (e) { }
 
         // 1) 字体（内置档 / 美化 App 字体库里的导入字体）
         let fs = document.getElementById('tm-own-font-style');
@@ -2247,8 +2648,12 @@
         const rootEl = screenEl();
         if (rootEl) {
             const on = !!code.trim();
+            // 主题下拉选「经典 / 雪国列车」时也是写一段内置 CSS，这不是自定义皮肤，仍按主题本身配色
+            const builtinCss = on && code.trim() === normalizeTmCss(TM_BUILTIN_CSS[SET().theme] || '').trim();
             rootEl.classList.toggle('tm-custom-on', on);
             rootEl.classList.toggle('tm-legacy-head', on && cssUsesLegacySkin(raw));
+            // 经典主题默认黑底；套了自定义 CSS 皮肤时交还给皮肤自己的配色
+            if (rootEl.classList.contains('theme-classic')) rootEl.classList.toggle('dark', !on || builtinCss);
         }
         if (!code) return;
         clearTimeout(applyCustomCss._t);
@@ -2529,7 +2934,7 @@
         const input = document.getElementById('tm-input');
         if (!sc) { toast('先新建一个分页吧'); openDrawer(); return; }
         if (generating) return;
-        if (SET().autoDatePage === 'on' && (sc.paras || []).length) {
+        if (SET().autoDatePage === 'on' && (sc.paras || []).length && tmSceneClock(sc).mode !== 'custom') {
             const lastP = sc.paras[sc.paras.length - 1];
             const d0 = new Date(lastP.ts || sc.createdAt || Date.now());
             if (d0.toDateString() !== new Date().toDateString()) {
@@ -2596,6 +3001,7 @@
         }
 
         try {
+            try { await tmPrepareVector(sc); } catch (e) { tmLog('向量记忆准备失败: ' + e.message, 'warn'); }
             let raw = await callAI(sysPrompt(sc), buildUserMsg(sc));
             let comboSugg = null;
             if (suggOn() && suggMode() === 'combined') {
@@ -2648,6 +3054,7 @@
             }
             if (SET().pageMode) pageIdx = Math.max(0, (sc.paras || []).length - 1);
             await maybeAutoSummary(sc);
+            try { await maybeBigSummary(sc); } catch (e) { tmLog('自动大总结检查失败: ' + e.message, 'warn'); }
         } catch (err) {
             if (err && (err.name === 'AbortError' || /aborted/i.test(err.message || ''))) {
                 toast('已终止生成');
@@ -2938,6 +3345,7 @@
         const old = paras[i];
         const context = paras.slice(Math.max(0, i - 5), i).map(p => (p.role === 'user' ? '[用户行动] ' : '[上一回] ') + p.text).join('\n\n');
         try {
+            try { await tmPrepareVector(sc); } catch (e) { }
             const raw = await callAI(sysPrompt(sc), (context ? context + '\n\n' : '') + '[重写要求] 请重写接下来的一回，换一个写法，保持剧情连贯。');
             const pcRes = parseParaComments(raw);
             const versions = (old.versions && old.versions.length) ? old.versions.slice() : [{ text: old.text, ts: old.ts }];
@@ -2954,22 +3362,254 @@
         return (cfg().memories || []).filter(m => m.sceneId === sc.id && !m.excluded)
             .sort((a, b) => (a.ts || 0) - (b.ts || 0));
     }
-    function dayKeyOf(ts, dayStart) {
-        const d = new Date(ts - (dayStart || 5) * 3600 * 1000);
-        return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    /* 真正应该进入提示词/前情的总结：若小总结（或旧大总结）已经并入一个仍存在的父级大总结，就不重复带 */
+    function activeSceneSummaries(sc) {
+        const list = sceneSummaries(sc);
+        const ids = new Set(list.map(m => m.id));
+        return list.filter(m => !m.merged || !ids.has(m.merged));
     }
+    function tmDayStartHour(s) {
+        const raw = s && s.dayStart;
+        if (raw === undefined || raw === null || raw === '') return 0;
+        const n = parseInt(raw, 10);
+        return Number.isFinite(n) ? Math.max(0, Math.min(23, n)) : 0;
+    }
+    function tmSummaryBucketStart(ts, dayStartHour, periodHours) {
+        const d = new Date(ts);
+        if (isNaN(d.getTime())) return 0;
+        const h = Math.max(0, Math.min(23, parseInt(dayStartHour, 10) || 0));
+        let base = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0, 0, 0).getTime();
+        if (ts < base) base -= 24 * 3600 * 1000;
+        const period = periodHours === 12 ? 12 : 24;
+        if (period === 24) return base;
+        const slot = Math.floor((ts - base) / (12 * 3600 * 1000));
+        return base + Math.max(0, Math.min(1, slot)) * 12 * 3600 * 1000;
+    }
+    function tmSummaryRoundCount(paras, fromIndex, toIndex) {
+        const list = Array.isArray(paras) ? paras : [];
+        const start = Math.max(0, fromIndex || 0);
+        const end = (toIndex === undefined || toIndex === null) ? list.length : Math.min(list.length, toIndex);
+        let rounds = 0, waitingUser = false;
+        for (let i = start; i < end; i++) {
+            const p = list[i];
+            if (!p || p.excluded) continue;
+            if (p.role === 'user') {
+                waitingUser = true;
+            } else if (p.role === 'ai') {
+                if (waitingUser) { rounds++; waitingUser = false; }
+                else rounds++;
+            }
+        }
+        return rounds;
+    }
+    function tmFirstUnsummarizedTs(paras, fromIndex) {
+        const list = Array.isArray(paras) ? paras : [];
+        for (let i = Math.max(0, fromIndex || 0); i < list.length; i++) {
+            const p = list[i];
+            if (!p || p.excluded) continue;
+            const ts = Number(p.ts);
+            if (Number.isFinite(ts) && ts > 0) return ts;
+        }
+        return 0;
+    }
+    function tmSummaryLevelOf(memId, memById, seen) {
+        const m = memById && memById.get(memId);
+        if (!m || m.kind !== 'big') return 0;
+        seen = seen || {};
+        if (seen[memId]) return 1;
+        seen[memId] = 1;
+        let maxChild = 0;
+        memById.forEach(x => {
+            if (x && x.id !== memId && x.merged === memId) {
+                maxChild = Math.max(maxChild, tmSummaryLevelOf(x.id, memById, seen));
+            }
+        });
+        return 1 + maxChild;
+    }
+    /* 把本分页的总结按当前有效状态同步到所有登场角色的线上记忆里：
+       - 多人分页每个角色都能拿到，不再只写第一个角色；
+       - 大总结和它下面的小总结挂上 parentId / childIds / level，线上注入时自动去重；
+       - 修改/删除/拆开总结后重建，不会留下重复旧条目。 */
+    function tmSyncSceneJournals(sc) {
+        if (!sc) return;
+        sc.tmNuoState = tmComputeLongState(sc);
+        if (sc.shareMemory === false) return;
+        const chars = charsOf(sc);
+        if (!chars.length) return;
+        const all = (cfg().memories || []).filter(m => m && m.sceneId === sc.id && !m.excluded && String(m.text || '').trim());
+        const memById = new Map(all.map(m => [m.id, m]));
+        const title = '此时此刻 · ' + (sc.name || dateShort());
+        chars.forEach(c0 => {
+            const ch = getChar(c0.id);
+            if (!ch) return;
+            ch.memoryJournals = Array.isArray(ch.memoryJournals) ? ch.memoryJournals : [];
+            const existing = ch.memoryJournals.filter(j => j && j.tmScene === sc.id);
+            const byMemId = new Map(), byText = new Map();
+            existing.forEach(j => {
+                if (j.tmSummaryId) byMemId.set(j.tmSummaryId, j);
+                const k = String(j.content || '').trim();
+                if (k && !byText.has(k)) byText.set(k, j);
+            });
+            const keepOther = ch.memoryJournals.filter(j => !j || j.tmScene !== sc.id);
+            const built = all.map(m => {
+                const oldJ = byMemId.get(m.id) || byText.get(String(m.text || '').trim()) || null;
+                const j = oldJ ? Object.assign({}, oldJ) : {};
+                const jid = j.id || ('tmj_' + m.id);
+                delete j.parentId;
+                delete j.childIds;
+                j.id = jid;
+                j.title = (j.title && String(j.title).trim()) || title;
+                j.content = String(m.text || '');
+                j.ts = m.ts || j.ts || Date.now();
+                j.createdAt = m.ts || j.createdAt || Date.now();
+                j.tmScene = sc.id;
+                j.tmSummaryId = m.id;
+                j.tmKind = m.kind === 'big' ? 'big' : 'small';
+                j.kw = Array.isArray(m.keywords) ? m.keywords.slice() : (Array.isArray(j.kw) ? j.kw : []);
+                if (m.importance) j.imp = Math.max(1, Math.min(5, parseInt(m.importance, 10) || 0)) || j.imp;
+                if (m.emotion) j.emo = String(m.emotion).slice(0, 20);
+                if (Array.isArray(m.topics) && m.topics.length) j.topics = m.topics.slice(0, 12);
+                if (Array.isArray(m.threads) && m.threads.length) j.tmThreads = m.threads.slice(0, 8);
+                if (m.threadType) j.tmThreadType = String(m.threadType); else delete j.tmThreadType;
+                if (m.pov) j.tmPov = String(m.pov); else delete j.tmPov;
+                if (m.stance) j.tmStance = String(m.stance).slice(0, 400);
+                if (m.relGrowth) j.tmRelGrowth = String(m.relGrowth).slice(0, 400);
+                if (m.selfGrowth) j.tmSelfGrowth = String(m.selfGrowth).slice(0, 400);
+                if (Array.isArray(m.facts) && m.facts.length) j.tmFacts = m.facts.slice(0, 10);
+                if (Array.isArray(m.obsoleteFacts) && m.obsoleteFacts.length) j.tmObsoleteFacts = m.obsoleteFacts.slice(0, 10);
+                if (Array.isArray(m.timeline) && m.timeline.length) j.tmTimeline = m.timeline.slice(0, 12);
+                j.level = m.kind === 'big' ? tmSummaryLevelOf(m.id, memById) : 0;
+                return { j: j, m: m };
+            });
+            const builtByMem = new Map(built.map(x => [x.m.id, x.j]));
+            built.forEach(x => {
+                if (x.m.kind !== 'big') return;
+                const kids = [];
+                all.forEach(k => {
+                    if (k && k.id !== x.m.id && k.merged === x.m.id) {
+                        const kj = builtByMem.get(k.id);
+                        if (kj) kids.push(kj);
+                    }
+                });
+                x.j.childIds = kids.map(kj => kj.id);
+                kids.forEach(kj => { kj.parentId = x.j.id; });
+            });
+            ch.memoryJournals = keepOther.concat(built.map(x => x.j));
+        });
+        if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+    }
+    // ---------- 向量记忆（复用线上 MemoryCore 的总结/原文召回） ----------
+    function tmSceneBook(sc) {
+        const mode = SET().memMode || 'traditional';
+        const book = (sc.memBook && typeof sc.memBook === 'object') ? sc.memBook : (sc.memBook = {});
+        book.id = 'tm_' + sc.id;
+        book.memoryMeta = (book.memoryMeta && typeof book.memoryMeta === 'object') ? book.memoryMeta : {};
+        if (typeof MemoryCore !== 'undefined' && typeof MemoryCore.ensure === 'function') MemoryCore.ensure(book);
+        book.memoryMeta.mode = mode;
+        const paras = (sc.paras || []).filter(p => p && String(p.text || '').trim() && !p.excluded);
+        const userName = meInfo(sc).name || '玩家';
+        const firstChar = charsOf(sc)[0] || null;
+        book.history = paras.map(p => {
+            let nm = '';
+            if (p.role === 'user') nm = userName;
+            else if (p.role === 'system' || p.role === 'narrator') nm = '旁白';
+            else {
+                const ch = p.charId ? getChar(p.charId) : null;
+                nm = (ch && charName(ch)) || p.charName || (firstChar ? charName(firstChar) : 'AI角色');
+            }
+            return {
+                id: p.id, role: p.role === 'user' ? 'user' : 'assistant',
+                senderName: nm, content: String(p.text || ''), timestamp: p.ts || 0
+            };
+        });
+        const sums = activeSceneSummaries(sc);
+        book.memoryJournals = sums.map(m => {
+            const meta = tmMemoryMetaText(m);
+            const j = {
+                id: 'tmj_' + m.id, title: '此时此刻 · ' + (sc.name || dateShort()),
+                content: String(m.text || '') + (meta ? '\n结构化信息：' + meta : ''),
+                ts: m.ts || Date.now(), tmScene: sc.id, tmSummaryId: m.id,
+                tmKind: m.kind === 'big' ? 'big' : 'small',
+                kw: Array.isArray(m.keywords) ? m.keywords.slice() : [],
+                imp: m.importance || 0, emo: m.emotion || '',
+                topics: Array.isArray(m.topics) ? m.topics.slice() : [],
+                level: m.kind === 'big' ? Math.max(1, parseInt(m.level, 10) || 1) : 0
+            };
+            if (m.kind === 'big') {
+                const kids = sums.filter(x => x.merged === m.id || (Array.isArray(m.sources) && m.sources.indexOf(x.id) >= 0)).map(x => 'tmj_' + x.id);
+                if (kids.length) j.childIds = kids;
+            }
+            return j;
+        });
+        if (mode === 'vector') {
+            const frags = [];
+            const CHUNK = 4;
+            for (let s = 1; s <= paras.length; s += CHUNK) {
+                const e = Math.min(paras.length, s + CHUNK - 1);
+                frags.push({ id: 'tmf_' + s + '_' + e, jid: 'tmfrag_' + s + '_' + e, start: s, end: e });
+            }
+            book.memoryMeta.fragments = frags;
+        } else {
+            book.memoryMeta.fragments = [];
+        }
+        return book;
+    }
+    async function tmPrepareVector(sc) {
+        if (!sc || typeof MemoryCore === 'undefined') return;
+        const mode = SET().memMode || 'traditional';
+        if (mode !== 'summary' && mode !== 'vector') return;
+        const book = tmSceneBook(sc);
+        let changed = false;
+        try {
+            const st = MemoryCore.vectorStatus(book);
+            if (st.configured) {
+                const res = await MemoryCore.vectorizeChat(book, { mode: mode });
+                if (res && res.total) changed = true;
+            }
+        } catch (e) { tmLog('向量化失败（仍可用关键词检索）: ' + e.message, 'warn'); }
+        const paras = sc.paras || [];
+        let q = '';
+        for (let i = paras.length - 1; i >= 0; i--) {
+            if (paras[i] && paras[i].role === 'user' && String(paras[i].text || '').trim()) { q = String(paras[i].text || '').trim(); break; }
+        }
+        if (q) { try { await MemoryCore.warmRecall(book, q); } catch (e) { } }
+        if (changed) { try { saveCfg(cfg()); } catch (e) { } }
+    }
+    function tmMemoryPromptBlock(sc, query) {
+        const mode = SET().memMode || 'traditional';
+        if (mode === 'off') return '';
+        const sums = activeSceneSummaries(sc);
+        if ((mode === 'summary' || mode === 'vector') && typeof MemoryCore !== 'undefined') {
+            const book = tmSceneBook(sc);
+            const qs = [];
+            const addQ = q => { const t = String(q || '').trim(); if (t && qs.indexOf(t) < 0 && qs.length < 6) qs.push(t); };
+            if (query) {
+                addQ(query);
+                String(query).split(/[，。！？!?,.；;：:\s\n…~～、]+/).filter(x => x.length >= 2 && x.length <= 14).forEach(addQ);
+                const cleanQ = String(query).replace(/[\s，。！？!?,.；;：:…~～、"'“”‘’「」]/g, '');
+                for (let i = 0; i + 1 < cleanQ.length && qs.length < 6; i += 2) addQ(cleanQ.slice(i, i + 2));
+            }
+            const recentSum = sums.length ? sums[sums.length - 1] : null;
+            if (recentSum && Array.isArray(recentSum.keywords)) recentSum.keywords.slice(0, 4).forEach(addQ);
+            const hits = [], seen = new Set();
+            qs.forEach(q => {
+                let hs = [];
+                try { hs = MemoryCore.retrieve(book, q, { maxHits: 6, budget: 2200, trace: false }) || []; } catch (e) { }
+                hs.forEach(h => { if (h && h.jid && !seen.has(h.jid)) { seen.add(h.jid); hits.push(h); } });
+            });
+            if (hits.length) {
+                return `\n【剧情记忆（按当前话题从${mode === 'vector' ? '原文片段和总结' : '总结'}中召回）】\n`
+                    + hits.slice(0, 6).map(h => (h.tag ? '【' + h.tag + '】' : '') + h.text).join('\n---\n').slice(0, 5000) + '\n';
+            }
+        }
+        if (!sums.length) return '';
+        return `\n【剧情总结（这些总结之前的剧情不再重发，凭此保持连贯）】\n`
+            + sums.slice(-10).map(x => tmMemoryForPrev(x)).join('\n---\n').slice(0, 9000) + '\n';
+    }
+
     function writeBackForScene(sc, events) {
         if (!sc || sc.shareMemory === false) return;
-        const c0 = charsOf(sc)[0];
-        if (!c0) return;
-        const ch = getChar(c0.id);
-        if (!ch) return;
-        ch.memoryJournals = ch.memoryJournals || [];
-        events.forEach(ev => ch.memoryJournals.push({
-            title: '此时此刻 · ' + (sc.name || dateShort()),
-            content: ev.text, ts: Date.now(), tmScene: sc.id
-        }));
-        if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+        tmSyncSceneJournals(sc);
     }
     function tmWithdrawMemory(sceneId) {
         if (typeof db === 'undefined') return;
@@ -3042,52 +3682,1144 @@
         return `约 ${Math.max(60, Math.round(auto / k))} 字`;
     }
 
+    // ---------- 总结输入上下文（对齐糯叽叽：人设 / 世界书 / 用户设定 / 时间 / 前情） ----------
+    async function tmEnsureSummaryWorldBooks() {
+        try {
+            if (typeof window.mieEnsureTablesLoaded === 'function') await window.mieEnsureTablesLoaded(['worldBooks']);
+        } catch (e) { /* 世界书读取失败不影响总结 */ }
+    }
+
+    function tmSummaryWorldBookText(c) {
+        try {
+            var ids = (c && Array.isArray(c.worldBookIds)) ? c.worldBookIds : [];
+            if (!ids.length) return '';
+            var entries = [];
+            if (typeof wbCollectEntries === 'function') entries = wbCollectEntries(c) || [];
+            if (!entries.length) {
+                entries = ids.map(function (id) {
+                    return ((typeof db !== 'undefined' && db.worldBooks) || []).find(function (w) { return w && w.id === id; });
+                }).filter(Boolean).filter(function (w) {
+                    return w.disable !== true && w.enabled !== false && w.type !== 'folder' && String(w.content || '').trim();
+                });
+            }
+            var seen = {}, blocks = [];
+            entries.forEach(function (e) {
+                if (!e || e.disable === true || e.enabled === false) return;
+                var text = String(e.content || '').trim();
+                if (!text) return;
+                var key = String(e.id || '') + '|' + text;
+                if (seen[key]) return;
+                seen[key] = 1;
+                blocks.push((e.name ? ('【' + e.name + '】\n') : '') + text);
+            });
+            return blocks.join('\n\n');
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function tmFmtSummaryDate(ts, withTime) {
+        var d = new Date(ts);
+        if (isNaN(d.getTime())) return '';
+        var p = function (n) { return String(n).padStart(2, '0'); };
+        var out = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+        if (withTime !== false) out += ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+        return out;
+    }
+
+    function tmSummaryTimeText(sc, paras) {
+        var clock = tmSceneClock(sc);
+        if (clock.mode === 'off') {
+            return '【时间规则】\n本剧情不使用具体日期或现实时间。保留原文里的相对时间（如“那天晚上”“第二天”“三天后”）与故事自身的时间顺序，不要编造现实日历日期或钟点。';
+        }
+        if (clock.mode === 'manual') {
+            var st = String(clock.storyTime || '').trim();
+            var sp = String(clock.storyPeriod || '').trim();
+            var t = '【时间规则】\n本剧情使用故事自己的时间线，不使用现实时间。';
+            if (st || sp) t += '故事当前时间：' + (st || '（未指定）') + (sp ? '【' + sp + '】' : '') + '。';
+            t += '保留原文中的相对时间与故事时间，不要换算成现实日期，也不要编造原文没有的日期。';
+            return t;
+        }
+        var list = (paras || []).filter(function (p) { return p && (p.ts || Number.isFinite(Number(p.storyTs))); });
+        if (clock.mode === 'custom') {
+            var curMs = tmClockNowMs(sc);
+            var ct = '【时间规则】\n本剧情使用故事自己的时间线（自定义故事时钟），不使用现实时间。';
+            if (list.length) {
+                var ca = tmFmtSummaryDate(tmParaTs(sc, list[0]), true);
+                var cb = tmFmtSummaryDate(tmParaTs(sc, list[list.length - 1]), true);
+                ct += '本批对话发生的故事时间：' + ca + (cb && cb !== ca ? ' ～ ' + cb : '') + '。';
+            }
+            ct += '故事当前时间：' + tmClockLabel(curMs) + '。';
+            ct += '剧情里提到的“今天/昨天/明天/下周”等相对时间，要结合上面的故事时间换算成明确日期再写进总结（无法确定的保留原词）；具体钟点、星期、日期、期限、约定时间必须忠实保留，不能压缩掉，也不能换算成现实日期。';
+            return ct;
+        }
+        var t2 = '【时间规则】\n时间感知已开启。';
+        if (list.length) {
+            var fa = tmFmtSummaryDate(list[0].ts, true);
+            var fb = tmFmtSummaryDate(list[list.length - 1].ts, true);
+            t2 += '本批对话发生的时间：' + fa + (fb && fb !== fa ? ' ～ ' + fb : '') + '。';
+        }
+        var now = new Date();
+        t2 += '当前现实时间：' + now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + tmPad2(now.getHours()) + ':' + tmPad2(now.getMinutes()) + '（' + tmWeekday(now.getTime()) + '）。';
+        t2 += '剧情里提到的“今天/昨天/明天/下周”等相对时间，要结合对应消息的发生时间换算成明确日期再写进总结（无法确定的保留原词）；具体钟点、星期、日期、期限、约定时间必须忠实保留，不能压缩掉。';
+        return t2;
+    }
+
+    function tmScenePrevMemories(sc, beforeStart) {
+        var valid = sceneSummaries(sc);
+        if (beforeStart && valid.some(function (m) { return Array.isArray(m.range); })) {
+            var prior = valid.filter(function (m) { return !Array.isArray(m.range) || m.range[0] < beforeStart; });
+            if (prior.length) valid = prior;
+        }
+        return valid;
+    }
+    function tmSceneLatestStance(sc, beforeStart) {
+        var list = tmScenePrevMemories(sc, beforeStart), ans = '';
+        list.forEach(function (m) { if (m && m.stance && String(m.stance).trim()) ans = String(m.stance).trim(); });
+        return ans;
+    }
+    function tmNormFactCompare(t) { return String(t || '').replace(/[\s，。,.、；;：:"'「」]/g, '').toLowerCase(); }
+    function tmSceneActiveFacts(sc, beforeStart) {
+        var list = tmScenePrevMemories(sc, beforeStart), active = [], seen = {};
+        var add = function (t) {
+            var k = tmNormFactCompare(t);
+            if (!k || k.length < 2 || seen[k]) return;
+            seen[k] = 1; active.push(String(t).trim());
+        };
+        var remove = function (o) {
+            var ok = tmNormFactCompare(o);
+            if (ok.length < 2) return;
+            for (var i = active.length - 1; i >= 0; i--) {
+                var ak = tmNormFactCompare(active[i]);
+                if (ak.indexOf(ok) >= 0 || ok.indexOf(ak) >= 0) { delete seen[ak]; active.splice(i, 1); }
+            }
+        };
+        list.forEach(function (m) {
+            if (Array.isArray(m.facts)) m.facts.forEach(add);
+            if (Array.isArray(m.obsoleteFacts)) m.obsoleteFacts.forEach(remove);
+        });
+        return active;
+    }
+
+    // ---------- 总结参考输入：未兑现约定台账 / 角色当下情绪状态 ----------
+    var TM_PROMISE_TEXT_RE = /(约定|约好|说好|答应|承诺|保证|发誓|下次|改天|回头|等你|记得|别忘|一起.{0,8}(?:去|看|吃|玩|过)|(?:明天|后天|周末|下周|下个月|寒假|暑假).{0,12}(?:去|来|见面|一起|陪|看|吃|找))/;
+    function tmPromiseIsCandidate(text, cat) {
+        var t = String(text || '').trim();
+        if (t.length < 2) return false;
+        if (TM_PROMISE_TEXT_RE.test(t)) return true;
+        return /bond/i.test(String(cat || '')) && /(约定|约好|说好|答应|承诺|保证|下次|明天|后天|周末|见面|等你|一起)/.test(t);
+    }
+    function tmPromiseSimilar(a, b) {
+        var x = tmNormFactCompare(a), y = tmNormFactCompare(b);
+        if (!x || !y) return false;
+        if (x === y) return true;
+        return x.length >= 6 && y.length >= 6 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0);
+    }
+    function tmPromiseFind(ledger, text) {
+        for (var i = 0; i < (ledger || []).length; i++) if (ledger[i] && tmPromiseSimilar(ledger[i].text, text)) return ledger[i];
+        return null;
+    }
+    function tmNextPromiseKey(ledger) {
+        var mx = 0;
+        (ledger || []).forEach(function (p) {
+            var m = String((p && p.key) || '').match(/^p(\d+)$/i);
+            if (m) mx = Math.max(mx, parseInt(m[1], 10) || 0);
+        });
+        return 'p' + (mx + 1);
+    }
+    function tmClonePromiseLedger(sc) {
+        var arr = Array.isArray(sc && sc.promises) ? sc.promises : [];
+        return arr.filter(function (p) { return p && p.text; }).map(function (p) {
+            return {
+                key: String(p.key || ''), text: String(p.text || ''), status: p.status || 'open',
+                kind: p.kind || 'fact', due: p.due || '', sourceMemoryId: p.sourceMemoryId || '',
+                createdAt: p.createdAt || 0, closedAt: p.closedAt || 0, closedBy: p.closedBy || ''
+            };
+        });
+    }
+    function tmSyncPromiseLedger(sc, beforeStart) {
+        var ledger = tmClonePromiseLedger(sc);
+        var addOpen = function (text, meta) {
+            var t = String(text || '').trim();
+            if (t.length < 2) return null;
+            var hit = tmPromiseFind(ledger, t);
+            if (hit) return hit;
+            var p = {
+                key: tmNextPromiseKey(ledger), text: t.slice(0, 180), status: 'open',
+                kind: meta.kind || 'fact', due: meta.due || '', sourceMemoryId: meta.sourceMemoryId || '',
+                createdAt: meta.createdAt || 0, closedAt: 0, closedBy: ''
+            };
+            ledger.push(p);
+            return p;
+        };
+        var markCancelled = function (obsolete, when) {
+            (ledger || []).forEach(function (p) {
+                if (p && p.status === 'open' && tmPromiseSimilar(p.text, obsolete)) {
+                    p.status = 'cancelled'; p.closedAt = when || Date.now(); p.closedBy = 'obsoleteFact';
+                }
+            });
+        };
+        var factsOn = SET().sumFactsOn !== false;
+        tmScenePrevMemories(sc, beforeStart).forEach(function (m) {
+            if (!m) return;
+            if (factsOn && Array.isArray(m.facts)) {
+                m.facts.forEach(function (f, idx) {
+                    var cat = (m.factCats && m.factCats[idx]) || '';
+                    if (tmPromiseIsCandidate(f, cat)) addOpen(f, { kind: 'fact', sourceMemoryId: m.id || '', createdAt: m.ts || 0 });
+                });
+            }
+            if (Array.isArray(m.obsoleteFacts)) m.obsoleteFacts.forEach(function (o) { markCancelled(o, m.ts || Date.now()); });
+        });
+        return ledger;
+    }
+    function tmParsePromiseClosures(raw) {
+        var s = String(raw || '');
+        var m = s.match(/\[\s*(?:约定核销|約定核銷|promises?)\s*[:：]\s*([^\]]*)\]/i);
+        if (!m) return { closures: [], cleaned: s };
+        var cleaned = s.replace(m[0], '').replace(/\n{3,}/g, '\n\n').trim();
+        var closures = [];
+        String(m[1] || '').split(/[;；,，、\n]+/).forEach(function (seg) {
+            var t = String(seg || '').trim();
+            if (!t || /^(无|無|none|null|n\/a)$/i.test(t)) return;
+            var mm = t.match(/^(p\d+)\s*[=:：\s]\s*(.+)$/i);
+            if (!mm) return;
+            var v = mm[2].trim(), st = '';
+            if (/^(?:kept|done|兑现|兌現|完成|做到|已兑现|已兌現|实现|實現|完成了|兑现了)$/i.test(v)) st = 'kept';
+            else if (/^(?:missed|broken|落空|未兑现|未兌現|没做到|沒做到|爽约|爽約|失约|失約|过期|過期|没兑现|沒兌現)$/i.test(v)) st = 'missed';
+            else if (/^(?:cancel+ed|取消|作废|作廢|改期|取消了)$/i.test(v)) st = 'cancelled';
+            if (st) closures.push({ key: mm[1].toLowerCase(), status: st });
+        });
+        return { closures: closures, cleaned: cleaned || s };
+    }
+    function tmApplyPromiseUpdate(sc, beforeStart, closures, events) {
+        var ledger = tmSyncPromiseLedger(sc, beforeStart);
+        var byKey = {};
+        ledger.forEach(function (p) { if (p && p.key) byKey[String(p.key).toLowerCase()] = p; });
+        (closures || []).forEach(function (c) {
+            var p = byKey[String((c && c.key) || '').toLowerCase()];
+            if (p && p.status === 'open') { p.status = c.status; p.closedAt = Date.now(); p.closedBy = 'closure'; }
+        });
+        var now = Date.now();
+        (events || []).forEach(function (m) {
+            if (!m) return;
+            (m.obsoleteFacts || []).forEach(function (o) {
+                ledger.forEach(function (p) {
+                    if (p && p.status === 'open' && tmPromiseSimilar(p.text, o)) {
+                        p.status = 'cancelled'; p.closedAt = now; p.closedBy = 'obsoleteFact';
+                    }
+                });
+            });
+            (m.facts || []).forEach(function (f, idx) {
+                var cat = (m.factCats && m.factCats[idx]) || '';
+                if (!tmPromiseIsCandidate(f, cat) || tmPromiseFind(ledger, f)) return;
+                ledger.push({
+                    key: tmNextPromiseKey(ledger), text: String(f).trim().slice(0, 180), status: 'open',
+                    kind: 'fact', due: '', sourceMemoryId: m.id || '', createdAt: m.ts || now, closedAt: 0, closedBy: ''
+                });
+            });
+        });
+        if (ledger.length > 80) {
+            var open = ledger.filter(function (p) { return p.status === 'open'; });
+            var closed = ledger.filter(function (p) { return p.status !== 'open'; }).slice(-40);
+            ledger = closed.concat(open);
+        }
+        sc.promises = ledger;
+        return ledger;
+    }
+    function tmSummaryActingBlock(sc, beforeStart) {
+        var list = activeSceneSummaries(sc);
+        if (beforeStart && list.some(function (m) { return Array.isArray(m.range); })) {
+            var prior = list.filter(function (m) { return !Array.isArray(m.range) || m.range[0] < beforeStart; });
+            if (prior.length) list = prior;
+        }
+        if (!list.length) return '';
+        list = list.slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+        var moodM = null;
+        for (var i = list.length - 1; i >= 0; i--) { if (list[i] && list[i].emotion) { moodM = list[i]; break; } }
+        var unresolved = [], seen = {};
+        for (var j = list.length - 1; j >= 0 && j >= list.length - 5; j--) {
+            var m = list[j];
+            if (!m) continue;
+            if (m.threadType && m.threadType !== 'event') continue;
+            (m.threads || []).forEach(function (t) {
+                var k = tmNormFactCompare(t);
+                if (!k || seen[k]) return;
+                seen[k] = 1; unresolved.unshift(String(t).trim());
+            });
+        }
+        unresolved = unresolved.slice(-5);
+        if (!moodM && !unresolved.length) return '';
+        var c0 = charsOf(sc)[0];
+        var who = (sc && Array.isArray(sc.charIds) && sc.charIds.length > 1) ? '在场角色们' : ((c0 && charName(c0)) || '角色');
+        var lines = ['【' + who + '当下情绪状态（只作判断依据，不是本段发生的事件）】'];
+        if (moodM) {
+            var mood = tmEmotionDisplay(moodM.emotion) || '平静';
+            var inten = Math.max(1, Math.min(5, parseInt(moodM.importance, 10) || 3));
+            var cause = String(moodM.text || '').replace(/\s+/g, ' ').replace(/[。！？!?].*$/, '').slice(0, 60);
+            lines.push('- 心情：' + mood + '（强度约 ' + inten + '/5）' + (cause ? ' —— 大致因为：' + cause : ''));
+        }
+        if (unresolved.length) {
+            lines.push('- 还没解决的事：');
+            unresolved.forEach(function (t) { lines.push('  · ' + t.slice(0, 80)); });
+        }
+        lines.push('用法：把这里的情绪和未解决事项当作本段 [属性] 情绪和 [立场] 的判断背景；如果某件事在本段被提起且仍未解决，可以作为 [悬念]；如果本段已经解决，就不要再当作悬念。绝不要把这段情绪状态当成事件写进总结正文。');
+        return '\n\n' + lines.join('\n');
+    }
+    function tmSummaryPromiseBlock(sc, beforeStart) {
+        var ledger = tmSyncPromiseLedger(sc, beforeStart);
+        var open = ledger.filter(function (p) { return p && p.status === 'open'; }).slice(-8);
+        if (!open.length) return '';
+        var lines = ['【还没兑现的约定 / 待解决的事（只用于核对，不要重复记成新事实）】', '<open_promises>'];
+        open.forEach(function (p) { lines.push(p.key + ' | ' + String(p.text || '').slice(0, 90) + (p.due ? ' | ' + p.due : '')); });
+        lines.push('</open_promises>');
+        lines.push('核销规则：在本批所有结构化字段（以及所有事件区块）的最后，单独一行输出 [约定核销: ...]，整批只输出一次。本批明确兑现/落空/取消的约定，按 p1=兑现 / p1=落空 / p1=取消 写，多条用分号分隔；本批没有明确结果、或这些约定本批没有变化，就写 [约定核销: 无]。不能确定的不写或写无；没有结算的约定会继续保留，不要把它们当成本批新发生的事写进正文。');
+        return '\n\n' + lines.join('\n');
+    }
+    function tmCleanGrowthText(t) {
+        var s = String(t || '').trim();
+        if (!s || /^(无|無|none|null|n\/a|没有变化|沒有變化|无变化)$/i.test(s)) return '';
+        return s.replace(/\s+/g, ' ').slice(0, 240);
+    }
+    function tmComputeLongState(sc, beforeStart) {
+        var all = sceneSummaries(sc);
+        if (beforeStart) {
+            var prior = all.filter(function (m) { return !Array.isArray(m.range) || m.range[0] < beforeStart; });
+            if (prior.length) all = prior;
+        }
+        all = all.slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+        var stance = '', relTrail = [], selfTrail = [], seenRel = {}, seenSelf = {};
+        all.forEach(function (m) {
+            if (!m) return;
+            if (m.stance && String(m.stance).trim()) stance = String(m.stance).trim().slice(0, 300);
+            var rg = tmCleanGrowthText(m.relGrowth), rk = tmNormFactCompare(rg);
+            if (rg && rk && !seenRel[rk]) { seenRel[rk] = 1; relTrail.push(rg); }
+            var sg = tmCleanGrowthText(m.selfGrowth), sk = tmNormFactCompare(sg);
+            if (sg && sk && !seenSelf[sk]) { seenSelf[sk] = 1; selfTrail.push(sg); }
+        });
+        relTrail = relTrail.slice(-8);
+        selfTrail = selfTrail.slice(-8);
+        var known = tmSceneActiveFacts(sc, beforeStart).slice(-6);
+        var openPromises = [];
+        if (sc && Array.isArray(sc.promises)) {
+            openPromises = sc.promises.filter(function (p) { return p && p.status === 'open'; }).slice(-5).map(function (p) {
+                return { key: p.key, text: String(p.text || '').slice(0, 120) };
+            });
+        }
+        var bits = [];
+        if (stance) bits.push('对你的长期态度：' + stance.slice(0, 160));
+        if (relTrail.length) bits.push('关系变化轨迹：' + relTrail.slice(-3).join(' → '));
+        if (selfTrail.length) bits.push('角色自身变化：' + selfTrail.slice(-2).join(' → '));
+        if (known.length) bits.push('一直记得的事：' + known.join('；'));
+        if (openPromises.length) bits.push('还没兑现的约定：' + openPromises.map(function (p) { return p.text; }).join('；'));
+        return {
+            stance: stance, relGrowth: relTrail, selfGrowth: selfTrail,
+            keyFacts: known, openPromises: openPromises,
+            portrait: bits.map(function (x) { return String(x || '').replace(/[。；\s]+$/, ''); }).join('。\n').slice(0, 1200),
+            summaryCount: all.length, updatedAt: Date.now()
+        };
+    }
+    function tmSummaryLongBlock(sc, beforeStart) {
+        var st = tmComputeLongState(sc, beforeStart);
+        if (!st.stance && !st.relGrowth.length && !st.selfGrowth.length && !st.portrait) return '';
+        var lines = ['【角色长期状态（由历次总结自动累积，不是本段发生的事件）】'];
+        if (st.stance) lines.push('- 持续立场：' + st.stance);
+        if (st.relGrowth.length) {
+            lines.push('- 关系成长轨迹：');
+            st.relGrowth.slice(-5).forEach(function (x, i) { lines.push('  ' + (i + 1) + '. ' + x); });
+        }
+        if (st.selfGrowth.length) {
+            lines.push('- 自我成长轨迹：');
+            st.selfGrowth.slice(-5).forEach(function (x, i) { lines.push('  ' + (i + 1) + '. ' + x); });
+        }
+        if (st.portrait) lines.push('- 长期画像：' + st.portrait);
+        lines.push('用法：这是之前总结累积出的既有状态，只作衔接参考；本段的 [立场]/[成长-关系]/[成长-自我] 要在这基础上渐进更新，只写真正的新变化；没有变化写无，不要退回旧状态，也不要重复旧成长。');
+        return '\n\n' + lines.join('\n');
+    }
+    function tmCharGenderOf(c) {
+        if (!c) return '';
+        var g = String(c.gender || c.sex || '').trim();
+        if (/女|female|^f$|♀/i.test(g)) return '女';
+        if (/男|male|^m$|♂/i.test(g)) return '男';
+        var text = [c.name, c.realName, c.persona, c.status, c.relationship].filter(Boolean).join(' ');
+        var fw = (text.match(/女生|女性|女孩|少女|姐姐|妹妹|妈妈|女友|老婆|女儿|闺蜜|她/g) || []).length;
+        var mw = (text.match(/男生|男性|男孩|少年|哥哥|弟弟|爸爸|男友|老公|儿子|兄弟|他/g) || []).length;
+        if (fw > mw) return '女';
+        if (mw > fw) return '男';
+        return '';
+    }
+    function tmUserGenderOf(sc, c0) {
+        var g = String((sc && (sc.myGender || sc.userGender)) || (c0 && (c0.myGender || c0.userGender)) || (typeof db !== 'undefined' && (db.userGender || db.myGender || (db.userProfile && db.userProfile.gender) || (db.settings && db.settings.userGender))) || '').trim();
+        if (/女|female|^f$|♀/i.test(g)) return '女';
+        if (/男|male|^m$|♂/i.test(g)) return '男';
+        return '';
+    }
+    function tmPronounHint(name, gender, isUser) {
+        if (gender === '女') return name + '（女）→ 用「她」';
+        if (gender === '男') return name + '（男）→ 用「他」';
+        return name + '（未标明性别）→ 直接用名字' + (isUser ? '或「你」' : '或「TA」') + '，不要臆造性别';
+    }
+    function tmWantsFirstPerson(custom) {
+        var t = String(custom || '').trim();
+        if (!t) return false;
+        if (!/第一人称|第一视角|first[\s-]*(?:person|1st)/i.test(t)) return false;
+        if (/(?:角色|char(?:acter)?|ta|他|她|对方|對方|ai)\s*(?:的|'s)?\s*(?:视角|視角|视角|口吻)?\s*(?:的)?\s*(?:第一人称|第一人稱|first[\s-]*(?:person|1st))/i.test(t)) return false;
+        return true;
+    }
+    function tmSummaryPrevBlock(sc, beforeStart) {
+        var valid = activeSceneSummaries(sc);
+        if (beforeStart && valid.some(function (m) { return Array.isArray(m.range); })) {
+            var prior = valid.filter(function (m) { return !Array.isArray(m.range) || m.range[0] < beforeStart; });
+            if (prior.length) valid = prior;
+        }
+        var count = sceneSummaries(sc).length;
+        var recent = valid.slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); }).slice(-3).reverse();
+        var out = '【前情与总结进度】\n这是本分页的第 ' + (count + 1) + ' 次总结（之前已有 ' + count + ' 条记录）。';
+        if (!recent.length) {
+            out += '\n之前还没有总结记录，请为后续剧情打下准确的记忆基础。';
+        } else {
+            out += '\n最近几条已有总结（只用来衔接前情，不要重复总结它们已经写过的内容，也不要总结总结本身）：\n';
+            var acc = '';
+            recent.forEach(function (m) {
+                var txt = String(m.text || '').trim();
+                if (!txt) return;
+                var seg = '- ' + tmMemoryForPrev(m) + '\n';
+                if (acc.length + seg.length <= 4200) acc += seg;
+            });
+            out += acc ? acc.trimEnd() : '（已有总结较长，本批只写新剧情，不要重复旧内容。）';
+        }
+        var prevStance = tmSceneLatestStance(sc, beforeStart);
+        if (prevStance) {
+            out += '\n角色上一次的【立场】：' + prevStance.slice(0, 300)
+                + '\n（本次的 [立场: ...] 要在这条基础上渐进更新：保留仍然成立的部分，只补充这段剧情真正改变的内容；如果立场没有实质变化，写 [立场: 无]，系统会自动沿用上一次立场。）';
+        }
+        return out;
+    }
+
+    function tmSummaryContext(sc, opts) {
+        opts = opts || {};
+        var chars = charsOf(sc);
+        var c0 = chars[0] || null;
+        var userName = meInfo(sc).name || '用户';
+        var userPersona = String((sc && sc.myPersona) || (c0 && c0.myPersona) || '').trim();
+        if (!userPersona && typeof db !== 'undefined' && Array.isArray(db.myPersonaPresets)) {
+            var hit = db.myPersonaPresets.find(function (p) { return p && p.name === userName; });
+            if (hit) userPersona = String(hit.persona || '').trim();
+        }
+        var names = chars.map(function (c) { return charName(c); }).filter(Boolean);
+        var out = '【身份映射｜绝对不可混淆】\n- 玩家（真实用户）：' + userName + '\n- AI角色：' + (names.length ? names.map(function (n) { return '「' + n + '」'; }).join('、') : '（未指定）') + '\n'
+            + '对话里的「玩家」标签代表真实用户，「AI角色」标签代表角色本人；双方的言行、经历、位置、承诺绝对不能互换或写反。\n\n';
+        var ug = tmUserGenderOf(sc, c0);
+        var proLines = ['- ' + tmPronounHint('玩家「' + userName + '」', ug, true)];
+        chars.slice(0, 4).forEach(function (c) { proLines.push('- ' + tmPronounHint('AI角色「' + (charName(c) || '角色') + '」', tmCharGenderOf(c), false)); });
+        out += '【性别与代词｜严格】\n' + proLines.join('\n') + '\n绝不能互换双方性别或代词；性别未标明时宁可直接写名字，不要猜。\n\n';
+        var charBlock = '';
+        chars.slice(0, 4).forEach(function (c) {
+            var nm = charName(c) || '角色';
+            var lines = ['【角色：' + nm + '】'];
+            if (c.remarkName && c.remarkName !== nm) lines.push('备注名：' + c.remarkName);
+            var cg = tmCharGenderOf(c);
+            if (cg) lines.push('性别：' + cg);
+            lines.push('人设：' + String(c.persona || '（未提供）').trim().slice(0, 2500));
+            if (c.tmPrompt) lines.push('角色专属提示词：' + String(c.tmPrompt).trim().slice(0, 800));
+            if (c.userRelation && String(c.userRelation).trim()) lines.push('玩家对角色：' + String(c.userRelation).trim());
+            if (c.charToUserRelationship && String(c.charToUserRelationship).trim()) lines.push('角色对玩家：' + String(c.charToUserRelationship).trim());
+            else if (c.charToUserRelation && String(c.charToUserRelation).trim()) lines.push('角色对玩家：' + String(c.charToUserRelation).trim());
+            var rel = [];
+            ['relationship', 'relation', 'relationToUser', 'relationshipStage', 'relationStage'].forEach(function (k) {
+                var v = c[k];
+                if (typeof v === 'string' && v.trim() && rel.indexOf(v.trim()) < 0) rel.push(v.trim());
+            });
+            if (rel.length) lines.push('关系设定：' + rel.join('；'));
+            if (c.status && String(c.status).trim()) lines.push('当前状态：' + String(c.status).trim());
+            var wb = tmSummaryWorldBookText(c);
+            if (wb) {
+                lines.push('绑定世界书（必须参考其中的身世、经历、关系、地点与世界观设定，不能与世界书冲突）：\n'
+                    + wb.slice(0, 4500) + (wb.length > 4500 ? '\n……（世界书较长，已截取前面部分）' : ''));
+            }
+            charBlock += lines.join('\n') + '\n\n';
+        });
+        if (charBlock) {
+            if (charBlock.length > 14000) charBlock = charBlock.slice(0, 14000) + '\n……（角色设定与世界书过长，已截取前面部分）\n\n';
+            out += charBlock;
+        }
+        if (userPersona) out += '【用户设定】\n用户「' + userName + '」的人设 / 身份：' + userPersona.slice(0, 2500) + '\n\n';
+        out += tmSummaryTimeText(sc, opts.paras || []);
+        if (!opts.noPrev) {
+            out += '\n\n' + tmSummaryPrevBlock(sc, opts.start);
+            out += tmSummaryLongBlock(sc, opts.start);
+            out += tmSummaryActingBlock(sc, opts.start);
+            out += tmSummaryPromiseBlock(sc, opts.start);
+        }
+        var fo = tmSummaryFieldOpts();
+        if (fo.writeFacts && !opts.noFacts) {
+            var known = tmSceneActiveFacts(sc, opts.start);
+            if (known.length) {
+                out += '\n\n【已经记住的事实（去重依据）】\n'
+                    + known.slice(-40).map(function (x) { return '- ' + x; }).join('\n')
+                    + '\n不要换个说法重复记录上面已有的事实；只有本段剧情明确推翻、取消或改变其中某条时，才把旧的被推翻内容写进 [事实失效]。';
+            }
+        }
+        return out;
+    }
+
+    function tmFormatSummaryDialogue(sc, paras, start) {
+        var chars = charsOf(sc);
+        var first = chars[0] || null;
+        var userName = meInfo(sc).name || '用户';
+        return paras.map(function (p, i) {
+            if (!p) return '';
+            var text = String(p.text || '').trim();
+            if (!text) return '';
+            var n = start + i;
+            if (p.role === 'user') return '[#' + n + '] 玩家「' + userName + '」：' + text;
+            if (p.role === 'system' || p.role === 'narrator') return '[#' + n + '] 旁白：' + text;
+            var c = p.charId ? getChar(p.charId) : null;
+            var nm = (c && charName(c)) || p.charName || (first && charName(first)) || 'AI角色';
+            return '[#' + n + '] AI角色「' + nm + '」：' + text;
+        }).filter(Boolean).join('\n');
+    }
+
+    // ---------- 结构化总结：字段解析 / 格式化 ----------
+    function tmCleanSummaryScalar(v) {
+        var t = Array.isArray(v) ? v.join('；') : String(v == null ? '' : v);
+        t = t.replace(/^[\s\-*•·\d.、)）]+/, '').replace(/\s+/g, ' ').trim();
+        if (/^(无|暂无|没有|无特别|无变化|none|n\/a|na|nil|null|无。|无；|（无）|\(无\))$/i.test(t)) return '';
+        return t;
+    }
+    function tmSummaryList(v, inline) {
+        if (v == null) return [];
+        var arr = Array.isArray(v) ? v : String(v).split(/\r?\n/);
+        var out = [];
+        arr.forEach(function (item) {
+            var raw = item && typeof item === 'object'
+                ? (item.text || item.what || item.content || item.summary || item.desc || '')
+                : item;
+            var t = String(raw == null ? '' : raw).replace(/^[\s\-*•·\d.、)）]+/, '').trim();
+            if (!t || /^(无|暂无|没有|none|n\/a|na|nil|null|（无）|\(无\))$/i.test(t)) return;
+            var pieces = inline ? t.split(/[,，、;；]+/) : [t];
+            pieces.forEach(function (p) {
+                var q = p.replace(/^[\s\-*•·\d.、)）]+/, '').trim();
+                if (q && !/^(无|暂无|没有|none|n\/a|（无）)$/i.test(q) && out.indexOf(q) < 0) out.push(q.slice(0, 300));
+            });
+        });
+        return out.slice(0, 14);
+    }
+    function tmNormImportance(v) {
+        if (Array.isArray(v)) v = v[0];
+        var m = String(v == null ? '' : v).match(/([1-5])|([一二两三四五])/);
+        if (!m) return 0;
+        if (m[1]) return parseInt(m[1], 10);
+        return ({ '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5 })[m[2]] || 0;
+    }
+    function tmNormSummaryFields(src) {
+        src = (src && typeof src === 'object') ? src : {};
+        var pick = function () {
+            for (var i = 0; i < arguments.length; i++) if (src[arguments[i]] !== undefined && src[arguments[i]] !== null) return src[arguments[i]];
+            return undefined;
+        };
+        return {
+            keywords: tmSummaryList(pick('keywords', 'kw', '关键词'), true).slice(0, 10),
+            timeline: tmSummaryList(pick('timeline', '时间线'), false),
+            importance: tmNormImportance(pick('importance', 'imp', '重要度', '重要程度')),
+            emotion: tmCleanSummaryScalar(pick('emotion', 'emo', '情绪', '心情')).slice(0, 80),
+            topics: tmSummaryList(pick('topics', '主题', '标签'), true).slice(0, 10),
+            threads: tmSummaryList(pick('threads', 'openThreads', '悬念', '未解'), false).slice(0, 10),
+            stance: tmCleanSummaryScalar(pick('stance', '立场', '角色立场')).slice(0, 400),
+            relGrowth: tmCleanSummaryScalar(pick('relGrowth', 'relationshipGrowth', 'relationGrowth', '关系成长')).slice(0, 400),
+            selfGrowth: tmCleanSummaryScalar(pick('selfGrowth', 'self_growth', '自我成长')).slice(0, 400),
+            facts: tmSummaryList(pick('facts', 'keyFacts', '关键事实'), false).slice(0, 10),
+            obsoleteFacts: tmSummaryList(pick('obsoleteFacts', 'obsolete_facts', 'invalidFacts', '失效事实'), false).slice(0, 10)
+        };
+    }
+
+    // ---------- 糯叽叽同款结构化字段：方括号标记 / 固定枚举 / 严格校验 ----------
+    var TM_SUM_EMOTIONS = ['neutral', 'happy', 'sad', 'tender', 'excited', 'anxious', 'angry', 'bittersweet', 'vulnerable', 'playful', 'tense', 'peaceful'];
+    var TM_SUM_EMOTION_CN = { neutral: '平静', happy: '开心', sad: '难过', tender: '温柔', excited: '兴奋', anxious: '不安', angry: '生气', bittersweet: '苦甜', vulnerable: '脆弱', playful: '俏皮', tense: '紧张', peaceful: '安宁' };
+    var TM_SUM_TOPICS = ['工作', '感情', '家庭', '友情', '学业', '健康', '情绪', '日常', '计划', '回忆', '冲突', '和好', '成长', '兴趣', '金钱', '旅行', '节日'];
+    var TM_SUM_TOPIC_ALIAS = {
+        '學業': '学业', '計畫': '计划', '計劃': '计划', '回憶': '回忆', '衝突': '冲突', '興趣': '兴趣', '金錢': '金钱', '節日': '节日', '情緒': '情绪',
+        '学习': '学业', '學習': '学业', '工作': '工作', '感情': '感情', '恋爱': '感情', '戀愛': '感情', '爱情': '感情', '愛情': '感情',
+        '家庭': '家庭', '亲情': '家庭', '親情': '家庭', '友情': '友情', '朋友': '友情', '健康': '健康', '日常': '日常', '计划': '计划',
+        '回忆': '回忆', '冲突': '冲突', '和好': '和好', '成长': '成长', '成長': '成长', '兴趣': '兴趣', '金钱': '金钱', '旅行': '旅行', '节日': '节日', '约會': '感情'
+    };
+    function tmSumFocusTopics() {
+        var out = [];
+        String((SET().sumFocusTopics) || '').split(/[,，、;；\n]+/).forEach(function (t) {
+            t = String(t || '').trim().slice(0, 12);
+            if (t && out.indexOf(t) < 0) out.push(t);
+        });
+        return out;
+    }
+    function tmNormTopicList(v, strict) {
+        var raw = Array.isArray(v) ? v.join(',') : String(v == null ? '' : v);
+        var extra = tmSumFocusTopics();
+        var out = [];
+        raw.split(/[,，、;；|｜]+/).forEach(function (item) {
+            var t = String(item || '').replace(/^["'「」《》]+|["'「」《》]+$/g, '').trim();
+            if (!t) return;
+            t = TM_SUM_TOPIC_ALIAS[t] || t;
+            if (TM_SUM_TOPICS.indexOf(t) < 0 && extra.indexOf(t) < 0) {
+                if (strict) return;
+            }
+            if (out.indexOf(t) < 0) out.push(t.slice(0, 12));
+        });
+        return out;
+    }
+    function tmNormEmotionStrict(v) {
+        var t = String(v == null ? '' : v).replace(/^["'「」]+|["'「」]+$/g, '').trim().toLowerCase();
+        return TM_SUM_EMOTIONS.indexOf(t) >= 0 ? t : 'neutral';
+    }
+    function tmEmotionDisplay(v) {
+        var t = String(v == null ? '' : v).trim();
+        return TM_SUM_EMOTION_CN[t.toLowerCase()] || t;
+    }
+    function tmNuoKeyOf(label) {
+        var t = String(label || '').replace(/\s+/g, '');
+        if (/^(事实失效|事實失效|obsolete|obsoletefacts?|expired)$/i.test(t)) return 'obsoleteFacts';
+        if (/^(关键词|關鍵詞|关键字|關鍵字|keywords?)$/i.test(t)) return 'keywords';
+        if (/^(属性|屬性|props?|properties)$/i.test(t)) return 'attributes';
+        if (/^(悬念|懸念|掛念|挂念|follow-?up|thread)$/i.test(t)) return 'thread';
+        if (/^(立场|立場|stance)$/i.test(t)) return 'stance';
+        if (/^(成长[-_：:\s]*(关系|關係|relational|rel)|關係成長|关系成长|成長[-_]?關係)$/i.test(t)) return 'relGrowth';
+        if (/^(成长[-_：:\s]*(自我|self)|自我成長|自我成长|成長[-_]?自我)$/i.test(t)) return 'selfGrowth';
+        if (/^(成长|成長|growth)$/i.test(t)) return 'relGrowth';
+        if (/^(事实|事實|facts?|evidenced?|evidence)$/i.test(t)) return 'facts';
+        if (/^(约定核销|約定核銷|事件范围|事件範圍|事件)$/i.test(t)) return '_ignore';
+        return '';
+    }
+    function tmCleanFactText(t) {
+        return String(t == null ? '' : t).replace(/^\s*[-*•·]\s*/, '').replace(/^\d+\s*[.、)）]\s*/, '').replace(/^["'「」《》]+|["'「」《》]+$/g, '').replace(/\s+/g, ' ').trim();
+    }
+    function tmParseFactList(lines, minLen, maxLen, maxCount) {
+        var out = [], cats = [];
+        (Array.isArray(lines) ? lines : [lines]).join('\n').split(/[\n;；]+/).forEach(function (seg) {
+            var t = String(seg || '').trim();
+            if (!t || /^(无|無|none|null|n\/a|-|—)$/i.test(t)) return;
+            var cat = '';
+            var cm = t.match(/[|｜]\s*cat\s*[:：]\s*(user|bond|people|self|event)\s*$/i);
+            if (cm) { cat = cm[1].toLowerCase(); t = t.slice(0, cm.index); }
+            t = tmCleanFactText(t);
+            if (t.length < minLen || t.length > maxLen) return;
+            if (out.indexOf(t) < 0) { out.push(t); cats.push(cat); }
+        });
+        return { items: out.slice(0, maxCount), cats: cats.slice(0, maxCount) };
+    }
+    function tmParseNuoSummary(raw) {
+        var text0 = String(raw || '').replace(/^\s*```[a-z]*\s*/i, '').replace(/\s*```\s*$/i, '').trim();
+        var timeline = [];
+        text0 = text0.replace(/^[ \t]*\[时间线\][ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*\[\/时间线\][ \t]*$/m, function (_, inner) {
+            String(inner || '').split(/\r?\n/).forEach(function (line) {
+                var t = String(line || '').replace(/^\s*[-*•·]\s*/, '').trim();
+                if (!t) return;
+                var m = t.match(/^#?\s*(\d+)\s*[|｜]\s*(.+?)\s*[|｜]\s*(.+)$/);
+                if (m) timeline.push('#' + m[1] + ' | ' + m[2].trim() + ' | ' + m[3].trim());
+                else timeline.push(t.slice(0, 160));
+            });
+            return '';
+        });
+        var fields = { keywords: [], attributes: [], thread: [], stance: [], relGrowth: [], selfGrowth: [], facts: [], obsoleteFacts: [] };
+        var bodyLines = [];
+        var reLine = /^\s*\[\s*([^\[\]:：\n]{1,24}?)\s*[:：]\s*([^\]]*)\]\s*$/;
+        text0.split(/\r?\n/).forEach(function (line) {
+            var clean = String(line || '').replace(/^\s*[-*•·]\s*/, '').trim();
+            var m = clean.match(reLine);
+            if (m) {
+                var key = tmNuoKeyOf(m[1]);
+                if (key && key !== '_ignore') { fields[key].push(String(m[2] || '').trim()); return; }
+                if (key === '_ignore') return;
+            }
+            if (/^\s*\[\/?\s*(时间线|時間線)\s*\]\s*$/.test(line)) return;
+            bodyLines.push(line);
+        });
+        var body = bodyLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        var kw = [];
+        fields.keywords.join('\n').split(/[,，、;；\n]+/).forEach(function (k) {
+            var t = String(k || '').replace(/^["'「」《》]+|["'「」《》]+$/g, '').trim();
+            if (t.length >= 1 && t.length <= 15 && kw.indexOf(t) < 0) kw.push(t);
+        });
+        kw = kw.slice(0, 10);
+        if (!kw.length) {
+            var lk = String(raw || '').match(/\[(?:关键词|關鍵詞|关键字|關鍵字)\s*[:：]\s*([^\]]+)\]/);
+            if (lk) {
+                lk[1].split(/[,，、;；]+/).forEach(function (k) {
+                    var t = String(k || '').replace(/^["'「」《》]+|["'「」《》]+$/g, '').trim();
+                    if (t.length >= 1 && t.length <= 15 && kw.indexOf(t) < 0) kw.push(t);
+                });
+                kw = kw.slice(0, 10);
+                body = body.replace(lk[0], '').trim();
+            }
+        }
+        var importance = 2, emotion = 'neutral', topics = [];
+        var attrLine = fields.attributes.filter(Boolean).slice(-1)[0] || '';
+        if (attrLine) {
+            var ap = attrLine.split(/[|｜]/).map(function (x) { return String(x || '').trim(); });
+            var iv = parseInt(ap[0], 10);
+            if (Number.isFinite(iv)) importance = Math.max(1, Math.min(5, iv));
+            emotion = tmNormEmotionStrict(ap[1]);
+            topics = tmNormTopicList(ap[2] || '', true).slice(0, 3);
+        }
+        var threadText = '', threadType = '';
+        fields.thread.forEach(function (line) {
+            if (threadText) return;
+            var t = String(line || '').trim();
+            if (!t || /^(无|無|none|null|n\/a|\[\])$/i.test(t)) return;
+            var tm = t.match(/^(事件|感受|event|feeling)\s*[|｜]\s*(.+)$/i);
+            var ty = 'feeling', tx = t;
+            if (tm) { ty = /事件|event/i.test(tm[1]) ? 'event' : 'feeling'; tx = tm[2].trim(); }
+            if (tx.length < 3 || tx.length > 80) return;
+            threadType = ty; threadText = tx;
+        });
+        var stance = '';
+        var stanceRaw = fields.stance.filter(Boolean).slice(-1)[0] || '';
+        stanceRaw = String(stanceRaw || '').replace(/^["'「」]+|["'「」]+$/g, '').trim();
+        if (stanceRaw && !/^(无|無|none|null|n\/a)$/i.test(stanceRaw) && stanceRaw.length <= 300) stance = stanceRaw;
+        var growthOf = function (arr) {
+            var t = String(arr.filter(Boolean).slice(-1)[0] || '').replace(/^["'「」]+|["'「」]+$/g, '').trim();
+            if (!t || /^(无|無|none|null|n\/a|nothing)$/i.test(t) || t.length < 8) return '';
+            return t.slice(0, 400);
+        };
+        var relGrowth = growthOf(fields.relGrowth), selfGrowth = growthOf(fields.selfGrowth);
+        var factRes = tmParseFactList(fields.facts, 2, 30, 4);
+        var obsRes = tmParseFactList(fields.obsoleteFacts, 2, 40, 5);
+        var openThread = threadText ? { type: threadType, text: threadText, status: 'active', shownCount: 0, maxShown: threadType === 'event' ? 2 : 1, createdAt: Date.now() } : null;
+        return {
+            text: body || text0, keywords: kw, timeline: timeline, importance: importance, emotion: emotion, topics: topics,
+            threads: threadText ? [threadText] : [], threadType: threadText ? threadType : '', openThread: openThread,
+            stance: stance, relGrowth: relGrowth, selfGrowth: selfGrowth,
+            facts: factRes.items, factCats: factRes.cats, obsoleteFacts: obsRes.items, _nuoFormat: true
+        };
+    }
+    function tmParseSummaryText(raw) {
+        var t = String(raw || '').replace(/^\s*```[a-z]*\s*/i, '').replace(/\s*```\s*$/i, '').trim();
+        if (/^\s*【\s*(?:总结|小结|时间线|关键词|属性|立场|关系成长|自我成长|关键事实|失效事实)\s*】/m.test(t)) return tmParseTaggedSummary(t);
+        return tmParseNuoSummary(t);
+    }
+    function tmTagKeyOf(label) {
+        var t = String(label || '').replace(/\s+/g, '').replace(/[：:]\s*$/, '');
+        if (/^(总结|小结|正文|剧情总结|总结正文)$/.test(t)) return 'summary';
+        if (/^(时间线|时间轴)$/.test(t)) return 'timeline';
+        if (/^(关键词|关键字)$/.test(t)) return 'keywords';
+        if (/^(属性|状态|元数据)$/.test(t)) return 'attributes';
+        if (/^(立场|角色立场)$/.test(t)) return 'stance';
+        if (/^(关系成长|关系变化|关系进展)$/.test(t)) return 'relGrowth';
+        if (/^(自我成长|角色成长|个人成长)$/.test(t)) return 'selfGrowth';
+        if (/^(关键事实|重要事实|事实)$/.test(t)) return 'facts';
+        if (/^(失效事实|过时事实|作废事实)$/.test(t)) return 'obsoleteFacts';
+        return '';
+    }
+    function tmParseTaggedSummary(raw) {
+        var text0 = String(raw || '').replace(/^\s*```[a-z]*\s*/i, '').replace(/\s*```\s*$/i, '').trim();
+        var lines = text0.split(/\r?\n/);
+        var map = { summary: [], timeline: [], keywords: [], attributes: [], stance: [], relGrowth: [], selfGrowth: [], facts: [], obsoleteFacts: [] };
+        var cur = 'summary', saw = false;
+        var labelRe = /^\s*(?:【\s*([^】]{1,16}?)\s*】|\[\s*([^\]]{1,16}?)\s*\])\s*[:：]?\s*(.*)$/;
+        var plainRe = /^\s*(总结|小结|时间线|时间轴|关键词|关键字|属性|立场|关系成长|自我成长|关键事实|失效事实)\s*[:：]\s*(.*)$/;
+        lines.forEach(function (line) {
+            var probe = line.replace(/^\s*[#>*_\-]+\s*/, '').replace(/\*\*/g, '').trim();
+            var m = probe.match(labelRe);
+            var key = '', rest = '';
+            if (m && (key = tmTagKeyOf(m[1] || m[2] || ''))) rest = m[3] || '';
+            else {
+                var pm = probe.match(plainRe);
+                if (pm && (key = tmTagKeyOf(pm[1]))) rest = pm[2] || '';
+            }
+            if (key) {
+                cur = key; saw = true;
+                if (String(rest).trim()) map[key].push(String(rest).trim());
+                return;
+            }
+            if (/^\s*```/.test(line)) return;
+            map[cur].push(line);
+        });
+        var attrs = {};
+        var attrStr = map.attributes.join(' | ');
+        var attrRe = /(重要度|重要程度|重要性|权重|情绪|心情|主题|标签|悬念|未解|开放线索)\s*[:：]\s*([^|\n；;]+?)(?=\s*(?:\||[；;]|$))/g;
+        var am;
+        while ((am = attrRe.exec(attrStr))) {
+            var ak = am[1], av = am[2].trim();
+            if (/重要度|重要程度|重要性|权重/.test(ak)) attrs.importance = tmNormImportance(av);
+            else if (/情绪|心情/.test(ak)) attrs.emotion = av;
+            else if (/主题|标签/.test(ak)) attrs.topics = av;
+            else if (/悬念|未解|开放线索/.test(ak)) attrs.threads = av;
+        }
+        var kwFromMap = tmSummaryList(map.keywords, true);
+        var textBody = map.summary.join('\n').trim();
+        var legacyKwMatch = null;
+        if (!kwFromMap.length) {
+            var lk = textBody.match(/\[关键词[：:]\s*([^\]]+)\]/);
+            if (!lk) lk = text0.match(/\[关键词[：:]\s*([^\]]+)\]/);
+            if (lk) {
+                legacyKwMatch = lk[0];
+                kwFromMap = tmSummaryList(lk[1], true);
+                if (map.summary.length) textBody = map.summary.join('\n').replace(lk[0], '').trim();
+            }
+        }
+        if (legacyKwMatch && !saw) textBody = textBody.replace(legacyKwMatch, '').trim();
+        if (!textBody) {
+            textBody = text0.replace(legacyKwMatch || '', '').replace(/(^|\n)\s*(?:【[^】]{1,16}】|\[[^\]]{1,16}\])\s*[:：]?\s*/g, '$1').trim();
+        }
+        if (!textBody) textBody = text0;
+        var f = tmNormSummaryFields({
+            keywords: kwFromMap,
+            timeline: map.timeline.join('\n'),
+            importance: attrs.importance,
+            emotion: attrs.emotion || '',
+            topics: attrs.topics || '',
+            threads: attrs.threads || '',
+            stance: map.stance.join('\n'),
+            relGrowth: map.relGrowth.join('\n'),
+            selfGrowth: map.selfGrowth.join('\n'),
+            facts: map.facts.join('\n'),
+            obsoleteFacts: map.obsoleteFacts.join('\n')
+        });
+        f.text = textBody || text0;
+        if (!f.keywords.length) {
+            var lastK = text0.match(/\[关键词[：:]\s*([^\]]+)\]/);
+            if (lastK) f.keywords = tmSummaryList(lastK[1], true).slice(0, 10);
+        }
+        f._legacyFormat = true;
+        return f;
+    }
+    function tmParseEventRange(v, start, end) {
+        var full = [start, end];
+        if (v == null) return full;
+        var a = 0, b = 0;
+        if (Array.isArray(v)) {
+            a = parseInt(v[0], 10); b = parseInt(v[1] != null ? v[1] : v[0], 10);
+        } else if (typeof v === 'object') {
+            return tmParseEventRange(v.range || v.msgRange || v.scope, start, end);
+        } else {
+            var s = String(v).replace(/[#＃条]/g, '');
+            var m = s.match(/(\d+)\s*[-~－—–到至]+\s*(\d+)/);
+            if (m) { a = parseInt(m[1], 10); b = parseInt(m[2], 10); }
+            else { var one = s.match(/\d+/); if (one) { a = parseInt(one[0], 10); b = a; } }
+        }
+        if (!a || !b) return full;
+        if (a > b) { var t = a; a = b; b = t; }
+        if (a >= start && b <= end) return [a, b];
+        var span = end - start + 1;
+        if (a >= 1 && b <= span) return [start + a - 1, start + b - 1];
+        return full;
+    }
+    function tmParseEventSummaries(raw, start, end, maxEvents) {
+        var txt = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
+        var limit = Math.max(1, parseInt(maxEvents, 10) || 5);
+        var one = function (body) {
+            var f = tmParseSummaryText(body != null ? body : raw);
+            f.range = [start, end];
+            return f;
+        };
+        // 1) 兼容旧版 JSON 数组事件格式
+        var arr = null;
+        if (/^\[/.test(txt)) {
+            try {
+                var g = JSON.parse(txt);
+                if (Array.isArray(g) && g.length) arr = g;
+            } catch (e) { arr = null; }
+        }
+        if (arr) {
+            var outJ = [];
+            arr.slice(0, limit).forEach(function (item) {
+                if (typeof item === 'string') item = { text: item };
+                if (!item || typeof item !== 'object') return;
+                var f = tmNormSummaryFields(item);
+                var body = String(item.text || item.summary || item.content || '').trim();
+                if (!body) return;
+                f.text = body;
+                f.range = tmParseEventRange(item.range !== undefined ? item.range : (item.msgRange || item.scope), start, end);
+                outJ.push(f);
+            });
+            if (outJ.length) return outJ;
+        }
+        // 2) 糯叽叽同款：===EVENT=== 分隔块 + 每块 [事件范围: a-b]
+        var blocks = txt.split(/^\s*={2,}\s*EVENT\s*={2,}\s*$/im).map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+        if (blocks.length <= 1) {
+            var cntR = (txt.match(/\[事件(?:范围|範圍)\s*[:：]/g) || []).length;
+            if (cntR > 1) blocks = txt.split(/\n(?=\s*\[事件(?:范围|範圍)\s*[:：])/).map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+        }
+        if (blocks.length <= 1) return [one()];
+        var rangeRe = /^\s*\[事件(?:范围|範圍)\s*[:：]\s*#?(\d+)\s*[-~–—到至]\s*#?(\d+)\s*\]\s*/;
+        var parsed = blocks.map(function (b) {
+            var m = b.match(rangeRe);
+            return { body: m ? b.replace(m[0], '').trim() : b, from: m ? parseInt(m[1], 10) : NaN, to: m ? parseInt(m[2], 10) : NaN };
+        }).filter(function (b) { return b.body; });
+        if (parsed.length <= 1) return [one()];
+        if (parsed.some(function (b) { return !Number.isFinite(b.from) || !Number.isFinite(b.to); })) {
+            tmLog('按事件拆分：有事件块缺少 [事件范围]，退回单条总结', 'warn');
+            return [one()];
+        }
+        parsed.sort(function (a, b) { return a.from - b.from; });
+        var cursor = start, out = [];
+        for (var i = 0; i < parsed.length; i++) {
+            var b = parsed[i], last = i === parsed.length - 1;
+            var from = cursor;
+            var to = Math.max(from, Math.min(end, b.to));
+            if (last) to = end;
+            if (to < from) continue;
+            var item = tmParseSummaryText(b.body);
+            item.range = [from, to];
+            out.push(item);
+            cursor = to + 1;
+            if (cursor > end) break;
+        }
+        if (out.length <= 1) return [one()];
+        if (out.length > limit) {
+            tmLog('按事件拆分：模型拆了 ' + out.length + ' 块，超过上限 ' + limit + '，退回单条总结', 'warn');
+            return [one()];
+        }
+        out[0].range[0] = start;
+        return out;
+    }
+    function tmSummaryFieldOpts() {
+        var s = SET();
+        return {
+            growRel: s.sumGrowRel !== false,
+            selfGrow: s.sumSelfGrow !== false,
+            writeFacts: s.sumFactsOn !== false,
+            focus: tmSumFocusTopics(),
+            eventSplitMax: Math.max(1, Math.min(5, parseInt(s.eventSplitMax, 10) || 5))
+        };
+    }
+    // 与糯叽叽一致的方括号标记输出格式（每个 [xxx: ...] 单独一行、顶格、不要加 emoji/编号）
+    function tmStructuredFormatHint(word, lead, opt) {
+        opt = opt || tmSummaryFieldOpts();
+        var lines = [];
+        if (lead) lines.push(lead);
+        if (opt.eventSplit) {
+            lines.push('按事件拆分输出。每件真正独立、值得长期记住的事输出一个完整区块，按时间先后排列；最多 ' + (opt.eventSplitMax || 5) + ' 块；连续区块之间用单独一行 `===EVENT===` 分隔。大多数批次只有一件事，不要为了拆而拆；同一件事的延续/余波/情绪后续不拆，寒暄和无关紧要的碎话并进相邻事件。每个区块必须以自己的范围行开头。');
+            lines.push('请严格按下面的顺序和标记格式输出；每个 [xxx: ...] 标记必须单独占一行、从行首开始，不要加 emoji、编号或反引号。尖括号/示例文字要替换成真实内容，不要原样照抄。');
+        } else {
+            lines.push('请严格按下面的顺序和标记格式输出；每个 [xxx: ...] 标记必须单独占一行、从行首开始，不要加 emoji、编号或反引号。尖括号/示例文字要替换成真实内容，不要原样照抄。');
+        }
+        lines.push('```');
+        if (opt.eventSplit) lines.push('[事件范围: 起始编号-结束编号]');
+        var wordTxt = String(word || '').replace(/\s+/g, ' ').trim();
+        if (wordTxt && !/^约/.test(wordTxt) && !/^[0-9０-９]/.test(wordTxt)) wordTxt = '约 ' + wordTxt;
+        if (wordTxt && /^[0-9０-９]/.test(wordTxt) && !/字|词/.test(wordTxt)) wordTxt = '约 ' + wordTxt + ' 字';
+        lines.push('<这段剧情的总结正文 — 纯文本，不要包任何括号，不要写日期范围标题，' + (wordTxt || '约 80 字') + '，用与对话相同的语言>');
+        lines.push('');
+        lines.push('[时间线]');
+        lines.push('#N | 谁 | 发生了什么（按时间顺序 1~4 条，N 用上面的 [#N] 绝对编号）');
+        lines.push('[/时间线]');
+        lines.push('[关键词: 词1, 词2, ...（5~8 个，每个 2~6 字）]');
+        lines.push('[属性: importance|emotion|topic1,topic2]');
+        lines.push('[悬念: type|content]  OR  [悬念: 无]');
+        lines.push('[立场: ...]');
+        if (opt.growRel) lines.push('[成长-关系: ...]  OR  [成长-关系: 无]');
+        if (opt.selfGrow) lines.push('[成长-自我: ...]  OR  [成长-自我: 无]');
+        if (opt.writeFacts) {
+            lines.push('[事实: ...]  OR  [事实: 无]');
+            lines.push('[事实失效: ...]  OR  [事实失效: 无]');
+        }
+        lines.push('```');
+        if (opt.eventSplit) {
+            lines.push('范围规则（严格）：范围编号用上面对话 [#N] 的绝对编号，本批是 #起始～#结束；各块范围必须升序、不重叠、合起来刚好盖满整批：第一块从起始编号开始，最后一块到结束编号结束，后一块紧接着前一块；每个区块里的 [关键词]/[属性]/[悬念]/[立场]/[成长]/[事实] 只描述它自己这件事，不概括整批；整批只有一件事就只输出一个区块（范围覆盖整批），这是很常见的正确答案。');
+        }
+        lines.push('字段说明：');
+        lines.push('1) 正文：只写剧情总结正文，不要写「【总结】」「总结：」之类的标签，不要以单独一行日期范围开头；日期要自然融进句子里。');
+        lines.push('2) [时间线]：每行严格用 `#N | 谁 | 发生了什么`，N 是对应消息的绝对编号，谁 写清是「角色名」还是「玩家名」。');
+        lines.push('3) [关键词: ...]：5~8 个，每个 2~6 字，覆盖核心人物/事件/地点；双方特有称呼、口头禅、拟声词、共同暗号/物件保留原词；时间感知开启时要把对话里的具体日期写进关键词。');
+        lines.push('4) [属性: importance|emotion|topic]: importance 是 1~5（1 纯闲聊，2 有具体话题但无关系影响，3 个人分享/情感交流，4 关系变化/重要约定/冲突，5 里程碑；大多数日常是 1~3，不要虚高）；emotion 只能选一个小写英文：' + TM_SUM_EMOTIONS.join(', ') + '；topics 从固定集合里选 1~3 个中文标签（逗号分隔，不要空格）：' + TM_SUM_TOPICS.join(', ') + (opt.focus.length ? '；另外可用用户指定主题：' + opt.focus.join(', ') : '') + '。中文标签统一用简体（如 学业、计划、回忆、冲突、兴趣、金钱、节日）。');
+        lines.push('5) [悬念: type|content]：最多 1 条，默认 [悬念: 无]（大部分剧情都该写「无」）。只有出现具体未解决的问题/未兑现的约定/值得追问的事件时才写；type 只能是「事件」（具体结果要追问）或「感受」（具体未说开的心情），content 3~30 字、第三人称。泛泛的情感余波、想知道对方怎么看/怎么评价这类不要写。');
+        lines.push('6) [立场: ...]：角色在这段剧情结束当下对玩家的内心立场，1~2 句、第一人称（「我」=角色本人）。如果前面已给出上一次立场，要渐进更新：保留仍成立的部分，只补这段剧情真正改变的内容；如果立场没有实质变化就写 [立场: 无]，系统会沿用上一次立场，不要写占位话。群聊多位角色时用 `角色A: 内容 || 角色B: 内容`。');
+        if (opt.growRel) lines.push('7) [成长-关系: ...]：最多 1 条，25~60 字、第一人称（角色口吻），只写角色对玩家露出的一个很小、可观察的「关系层面行为变化」（例如「依然话少，但开始主动回消息」），必须先承认核心性格不变，不能写成人设崩塌或性格大变；大多数剧情写 [成长-关系: 无]。');
+        if (opt.selfGrow) lines.push('8) [成长-自我: ...]：最多 1 条，25~60 字、第一人称；只写角色自己生活/内心柔软表层的小变化（兴趣、日常习惯、近期小压力、小事件），不能涉及玩家，也不能写换工作/搬家/分手/结婚/性格洗白等重大人生或身份改变；没有就写 [成长-自我: 无]。');
+        if (opt.writeFacts) lines.push('9) [事实: ...]：只写这段剧情明确说出的、长期有效且具体的客观事实（生日、工作、家人、过敏、真实经历、技能、偏好、带日期的约定），用分号 `;` 分隔，最多 4 条，每条 ≤20 字且在事实里写明主语（user… / 角色名… / 某人的名字，不能只写「他/她」），每条结尾带类别标签 `|cat:user`（关于玩家）、`|cat:bond`（玩家与角色之间：约定、称呼、纪念日、关系里程碑）、`|cat:people`（玩家或角色身边的家人朋友同事宠物等）、`|cat:self`（角色自己说出或做出、以后要保持一致的细节）、`|cat:event`（某天发生的具体事件，必须带日期）。时间感知开启时凡涉及时间都要写绝对日期，不能写「今天/昨天/明天/下周」；时间感知关闭时不要编造日历日期。不要记录游戏身份/角色扮演假设/临时状态/主观感受/正文里已经写过的一次性小事；没有就写 [事实: 无]。如果提供了「已经记住的事实」，不要换个说法重复写；只有本段剧情明确推翻/取消/改变其中某条时，把旧的被推翻事实写进 [事实失效]。');
+        if (opt.writeFacts) lines.push('10) [事实失效: ...]：只写被这段剧情明确推翻、取消或替代的旧事实，用分号分隔，最多 3 条，每条 ≤40 字；没有就写 [事实失效: 无]。');
+        return lines.join('\n');
+    }
+    function tmStructuredJsonHint() { return ''; }
+    function tmSummarySignature(pov) { return pov ? '（第一人称「我」=玩家；角色用名字或按性别的他/她，绝不混淆）' : '（第三人称：用角色名与玩家名叙述）'; }
+    function tmMemoryMetaText(m) {
+        if (!m || typeof m !== 'object') return '';
+        var parts = [];
+        if (m.importance) parts.push('重要度：' + m.importance + '/5');
+        if (m.emotion) parts.push('情绪：' + tmEmotionDisplay(m.emotion));
+        if (Array.isArray(m.topics) && m.topics.length) parts.push('主题：' + m.topics.join('、'));
+        if (Array.isArray(m.threads) && m.threads.length) parts.push('悬念' + (m.threadType ? '（' + (m.threadType === 'event' ? '事件' : '感受') + '）' : '') + '：' + m.threads.join('；'));
+        if (Array.isArray(m.timeline) && m.timeline.length) parts.push('时间线：' + m.timeline.join('；'));
+        if (m.stance) parts.push('立场：' + m.stance);
+        if (m.relGrowth) parts.push('关系成长：' + m.relGrowth);
+        if (m.selfGrowth) parts.push('自我成长：' + m.selfGrowth);
+        if (Array.isArray(m.facts) && m.facts.length) parts.push('关键事实：' + m.facts.join('；'));
+        if (Array.isArray(m.obsoleteFacts) && m.obsoleteFacts.length) parts.push('失效事实：' + m.obsoleteFacts.join('；'));
+        return parts.join(' | ');
+    }
+    function tmMemoryMetaShort(m) {
+        if (!m || typeof m !== 'object') return '';
+        var bits = [];
+        if (m.importance) bits.push('重要度 ' + m.importance + '/5');
+        if (m.emotion) bits.push('情绪：' + tmEmotionDisplay(m.emotion));
+        if (Array.isArray(m.topics) && m.topics.length) bits.push('主题：' + m.topics.join('、'));
+        if (Array.isArray(m.threads) && m.threads.length) bits.push('悬念：' + m.threads.slice(0, 3).join('、'));
+        if (m.stance) bits.push('立场 ' + String(m.stance).slice(0, 12) + (String(m.stance).length > 12 ? '…' : ''));
+        if (Array.isArray(m.facts) && m.facts.length) bits.push('关键事实 ' + m.facts.length + ' 条');
+        if (Array.isArray(m.obsoleteFacts) && m.obsoleteFacts.length) bits.push('失效事实 ' + m.obsoleteFacts.length + ' 条');
+        if (m.relGrowth) bits.push('关系成长');
+        if (m.selfGrowth) bits.push('自我成长');
+        return bits.join(' · ');
+    }
+    function tmMemoryForPrev(m) {
+        var txt = String(m.text || '').trim();
+        var meta = tmMemoryMetaText(m);
+        var out = (m.kind === 'big' ? '【大总结】' : '【总结】') + txt.slice(0, 650) + (txt.length > 650 ? '……' : '');
+        if (meta) out += '\n  结构化信息：' + meta.slice(0, 700);
+        if (Array.isArray(m.keywords) && m.keywords.length) out += '\n  关键词：' + m.keywords.slice(0, 10).join('、');
+        return out;
+    }
+
+    function tmSummaryDateRangeOf(sc, m) {
+        try {
+            if (Array.isArray(m.range) && sc && Array.isArray(sc.paras) && sc.paras.length) {
+                var a = sc.paras[m.range[0] - 1], b = sc.paras[m.range[1] - 1];
+                var ta = a && a.ts, tb = b && b.ts;
+                if (ta || tb) {
+                    var d1 = tmFmtSummaryDate(ta || tb, false), d2 = tmFmtSummaryDate(tb || ta, false);
+                    return d1 === d2 ? d1 : (d1 + '→' + d2);
+                }
+            }
+            if (m.ts) return tmFmtSummaryDate(m.ts, false);
+        } catch (e) { }
+        return '';
+    }
+    function tmUniqList(arr, cap) {
+        var out = [];
+        (arr || []).forEach(function (x) {
+            var t = String(x == null ? '' : x).trim();
+            if (t && out.indexOf(t) < 0) out.push(t);
+        });
+        return (cap && out.length > cap) ? out.slice(0, cap) : out;
+    }
+    function tmBuildBigSummaryRequest(sc, items) {
+        var s = SET();
+        var extra = String(s.sumPromptText || s.sumPromptGlobal || '').trim();
+        var ctx = tmSummaryContext(sc, { noPrev: true, noFacts: true });
+        var firstPerson = tmWantsFirstPerson(extra);
+        var fo = tmSummaryFieldOpts();
+        var sys = ctx + '\n\n';
+        if (extra) {
+            sys += '【用户自定义总结要求｜最高优先级】\n' + extra + '\n（以上要求优先于下面的默认文风与字数要求；但不能改写身份映射、说话人归属、时间事实与结构化字段格式。）\n\n';
+        }
+        sys += '【大总结任务】\n'
+            + '把下面按时间顺序排列的剧情片段（小总结或更早层级的大总结）重组成一篇更凝练、层级更高的大总结（' + (firstPerson ? '正文用第一人称「我」=玩家，角色用名字或按性别的他/她，绝不混淆' : '第三人称：用角色名与玩家名叙述') + '，正文' + sumWordSpec(items.length * 4).replace(/^约\s*/, '约 ') + '）。\n'
+            + '组织方式：按「线程 / 主题」组织，而不是按日期流水账罗列——先判断哪些片段属于同一条故事线或主题，同一条线索合并到一起、按时间顺序展开，各线程按首次出现的先后排列；其他零散但值得保留的事可以放在最后的简短段落。\n'
+            + '必须保留：关键转折、重要承诺、关系与情感变化、仍然有效的关键事实、未解悬念；删除重复和已被推翻的旧信息，不要只保留最近一段，不要编造未发生的事，不能与世界书或角色人设冲突。\n'
+            + '事件状态保真：每个事件、计划、约定、邀请的状态必须与片段一致——片段没说已经发生的计划/约定/邀请仍然是计划，已取消的仍然取消，假设、梦和玩笑不算真实发生；绝不能把不同日期的事并成同一天。\n'
+            + '时间保真：片段里提到的具体钟点、星期、日期、期限、约定时间要原文保留并绑定到对应事件；不要以单独一行日期范围标题开头，日期要自然融进叙事。\n'
+            + '说话人归属：保留称呼、口头禅、拟声词、共同暗号/物件等原词时写清是谁说的。\n'
+            + '输出语言：正文和 [关键词] 使用与对话相同的语言；中文对话统一用简体中文，禁止输出繁体字；英文对话正文用英文；[属性] 和方括号标记本身保持原样（topics 仍用固定中文标签）。\n'
+            + '输出格式（严格按此顺序；每个 [xxx: ...] 标记必须单独一行、从行首开始，不要加 emoji 或编号；正文纯文本、不要包任何括号）：\n'
+            + '```\n<大总结正文 — 纯文本，用与对话相同的语言>\n\n[关键词: 词1, 词2, ...（5~8 个，每个 2~15 字）]\n[属性: importance|emotion|topic1,topic2]\n```\n'
+            + '大总结只输出正文 + [关键词] + [属性]，不要输出 [时间线]/[悬念]/[立场]/[成长]/[事实] 等其他标记。\n'
+            + '大总结 [属性]：importance 3~5（体现长期变化，里程碑用 5）；emotion 只能选一个小写英文：' + TM_SUM_EMOTIONS.join(', ') + '；topics 从固定集合选 1~3 个中文标签（逗号分隔、不要空格）：' + TM_SUM_TOPICS.join(', ') + (fo.focus.length ? '；另可用用户指定主题：' + fo.focus.join(', ') : '') + '。\n'
+            + '直接按上述格式输出，不要解释，不要输出日历标记。';
+        var body = items.map(function (m, i) {
+            var lv = m.kind === 'big' ? Math.max(1, parseInt(m.level, 10) || 1) : 0;
+            var label = m.kind === 'big' ? ('大总结（第' + lv + '层）') : '小总结';
+            var when = tmSummaryDateRangeOf(sc, m);
+            var head = '【第 ' + (i + 1) + ' 条 · ' + label + (when ? ' · 日期：' + when : '') + (Array.isArray(m.range) ? ' · 原文第 ' + m.range[0] + '-' + m.range[1] + ' 条' : '') + '】';
+            var rich = String(m.text || '').trim();
+            if (Array.isArray(m.topics) && m.topics.length) rich += '\n主题：' + m.topics.join(', ');
+            if (Array.isArray(m.timeline) && m.timeline.length) rich += '\n时间线：' + m.timeline.join('；');
+            if (Array.isArray(m.keywords) && m.keywords.length) rich += '\n关键词：' + m.keywords.join('、');
+            if (m.pov === 'user') rich += '\n视角：第一人称（我=玩家）';
+            var st = tmMemoryMetaText(m);
+            if (st) rich += '\n结构化信息：' + st.slice(0, 700);
+            return head + '\n' + rich;
+        }).join('\n\n');
+        return { sys: sys, body: body };
+    }
+
     async function summarizeRange(sc, start, end) {
         const s = SET();
         const paras = (sc.paras || []).slice(start - 1, end);
         if (!paras.length) { toast('尚无内容可总结'); return 0; }
         const userName = meInfo(sc).name;
         const wordOne = sumWordSpec(paras.length);
-        let sys;
-        if (s.eventSplit) {
-            sys = `你是剧情总结引擎。把下面的线下剧情总结为记忆。先判断这段剧情包含几件独立的事（1~5 件），分别总结，每条 ${sumWordSpec(paras.length, 2)}。输出 JSON 数组：[{"text":"第一件事的总结（第三人称）","keywords":["关键词1","关键词2"]}]。只输出 JSON，不要其他内容。`;
-        } else {
-            sys = `你是剧情总结助手，把下面的剧情压缩成 ${wordOne}的第三人称小结。最后一行输出 [关键词: 词1, 词2]。直接输出，不要解释。`;
-        }
-        sys += `\n输出结束后，最后一行严格按此格式给出剧情成就与恋爱路程（没有就空数组）：\n<<<TM_CALENDAR>>>{"ach":["成就标题"],"love":["恋爱路程事件"]}\nach=这段剧情里值得纪念的剧情成就（如"第一次一起看雪""解开身世之谜"），love=两人关系的关键进展节点（如"第一次告白""确定同居"）。每类最多 3 条，每条 20 字以内。`;
+        await tmEnsureSummaryWorldBooks();
+        sc.promises = tmSyncPromiseLedger(sc, start);
+        const ctx = tmSummaryContext(sc, { paras, start, end });
         const extra = String(s.sumPromptText || s.sumPromptGlobal || '').trim();
-        if (extra) sys += `\n额外要求（优先遵守）：${extra}`;
-        const body = paras.map(p => (p.role === 'user' ? '[用户] ' : '') + (p.text || '')).join('\n');
-        tmLog(`总结范围 ${start}-${end}（${paras.length} 条）`);
-        const calRes = parseCalEntries(await callAI(sys, body));
-        const raw = calRes.body;
+        const firstPerson = tmWantsFirstPerson(extra);
+        const fieldOpts = tmSummaryFieldOpts();
+        const fmtOpts = Object.assign({}, fieldOpts, { eventSplit: !!s.eventSplit });
+        const perspective = firstPerson
+            ? `1. 视角：第一人称，「我」= 玩家「${userName}」；「${(charsOf(sc)[0] && charName(charsOf(sc)[0])) || '角色'}」等 AI 角色用名字或按上面性别的他/她，绝不能把「我」写成角色或互换身份。`
+            : `1. 视角：第三人称，用角色名与玩家名叙述，每一句的主语都要清楚，不要用指向不明的「对方/他/她」。`;
+        let taskLine;
+        if (s.eventSplit) {
+            taskLine = `把下面编号 #${start}～#${end} 的线下剧情总结为记忆，并按事件拆分。先通读这段剧情，判断有几件真正独立、值得长期记住的事（1~${fieldOpts.eventSplitMax} 件），分别总结；只有确实是不同的事才拆分，不要为了拆分而硬拆。\n` + tmStructuredFormatHint(sumWordSpec(paras.length, 2), '', fmtOpts);
+        } else {
+            taskLine = `把下面编号 #${start}～#${end} 的线下剧情压缩成${wordOne}的小结（${firstPerson ? '第一人称「我」= 玩家' : '第三人称'}），并按统一结构提取字段。\n` + tmStructuredFormatHint(wordOne, '', fmtOpts);
+        }
+        let sys = ctx + '\n\n';
+        if (extra) {
+            sys += `【用户自定义总结要求｜最高优先级】\n${extra}\n（以上要求优先于下面的默认文风与字数要求；但不能改写身份映射、说话人归属、时间保真、结构化标记格式和日历标记。）\n\n`;
+        }
+        const focusLine = fieldOpts.focus.length ? '\n- 用户额外关注的主题：' + fieldOpts.focus.join(', ') + '（在 [属性] 的 topics 里可用）。' : '';
+        sys += `【总结任务】\n${taskLine}\n\n【通用硬规则】\n`
+            + perspective + '\n'
+            + `2. 只总结下面编号 #${start}～#${end} 的新剧情；之前的总结已经覆盖前面的消息，绝对不要重复旧总结，也不要总结总结本身；涉及前情时自然承接。\n`
+            + `3. 身份绝对不能混淆：玩家「${userName}」是真实用户，AI 角色是角色本人；对话里的「玩家」「AI角色」标签是唯一可靠依据，双方的言行、经历、位置、承诺不要写反，提到时要写清是谁做的。\n`
+            + `4. 只保留核心信息、关键话题、情绪转折、重要决定、值得纪念的事件；在字数限制内大胆压缩或省略无关紧要的细节，不要流水账。\n`
+            + `5. 保真原声：双方特有的称呼、昵称、口头禅、拟声词（哈哈哈、啵啵啵、嗯嗯等）、共同暗号/玩笑/物件/食物/地点、强调语气（如「老婆老婆老婆」「！！！」）和标记情绪的表情，尽量保留原词并写清是谁说的；压缩的是场景描述和剧情推进，不是双方台词用词。\n`
+            + `6. 时间保真（强制，不能压缩掉）：剧情提到的具体钟点（3点/15:00）、星期（周五）、日期（6月20日/明天/后天/下周）、时长、期限、纪念日，必须原词保留并绑定到对应的约定/计划/事件，绝不能把「周五下午3点打给你」压成「约好联系」。时间感知开启时，把「明天/后天」等相对词按对应消息的发生时间换算成明确日期；无法确定就保留原词。时间感知关闭时保留故事自己的时间表述，绝不编造日历日期/年份/钟点。\n`
+            + `7. 总结必须与世界书和角色人设一致，不能编造没有发生的事或设定冲突的内容。\n`
+            + `8. 结构化字段同样必须来自这段剧情：字段按上面字段说明严格填写；没有的内容写「无」或空，不要编造；已经是「无」的提示词示例不要原样照抄。${focusLine}\n`
+            + `9. 正文绝对不要包任何括号；[关键词]/[属性] 等标记必须顶格单独一行，不要加 emoji、序号、加粗或代码围栏。\n`
+            + `10. 输出语言：正文、[立场]、[悬念 content]、[事实] 使用与对话相同的语言。中文对话统一用简体中文，禁止输出繁体字；英文对话正文用英文，方括号标记本身保持原样。\n`;
+        if (s.eventSplit) {
+            sys += `11. 按事件拆分时：每个区块以 [事件范围: 起始-结束] 开头，范围用对话 [#N] 的绝对编号（本批 #${start}～#${end}）；各块范围升序、不重叠、盖满整批（第一块从 #${start} 开始，最后一块到 #${end} 结束，后一块紧接着前一块）；块之间单独一行 ===EVENT===；每块的属性/关键词/立场等只描述它自己那件事。整批只有一件事时只输出一个区块。\n`;
+        }
+        sys += `\n输出结束后，在所有结构化字段（包括最后的 [事实失效]）之后，最后一行严格按此格式给出剧情成就与恋爱路程（没有就空数组）：\n<<<TM_CALENDAR>>>{"ach":["成就标题"],"love":["恋爱路程事件"]}\nach=这段剧情里值得纪念的剧情成就（如"第一次一起看雪""解开身世之谜"），love=两人关系的关键进展节点（如"第一次告白""确定同居"）。每类最多 3 条，每条 20 字以内。`;
+        const body = tmFormatSummaryDialogue(sc, paras, start);
+        tmLog(`总结范围 ${start}-${end}（${paras.length} 条 · ${firstPerson ? '第一人称' : '第三人称'}）`);
+        const calRes = parseCalEntries(await callAI(sys, body, { temp: 0.3 }));
+        const promiseRes = tmParsePromiseClosures(calRes.body);
+        const raw = promiseRes.cleaned;
         let events = [];
         if (s.eventSplit) {
-            try {
-                const m = raw.match(/\[[\s\S]*\]/);
-                const arr = JSON.parse(m ? m[0] : raw);
-                if (!Array.isArray(arr) || !arr.length) throw new Error('bad');
-                events = arr.slice(0, 5).map(e => ({ text: String(e.text || ''), keywords: Array.isArray(e.keywords) ? e.keywords.map(String) : [] })).filter(e => e.text);
-            } catch (e) {
-                tmLog('事件拆分解析失败，按单条保存', 'warn');
-                events = [{ text: raw, keywords: [] }];
-            }
+            events = tmParseEventSummaries(raw, start, end, fieldOpts.eventSplitMax);
         } else {
-            let kw = [];
-            const km = raw.match(/\[关键词[：:]\s*([^\]]+)\]/);
-            if (km) kw = km[1].split(/[,，、]/).map(x => x.trim()).filter(Boolean);
-            events = [{ text: raw.replace(km ? km[0] : '', '').trim() || raw.trim(), keywords: kw }];
+            const one = tmParseSummaryText(raw);
+            one.range = [start, end];
+            events = [one];
         }
         if (!events.length) { toast('摘要生成失败或无新内容'); return 0; }
+        const prevStance = tmSceneLatestStance(sc, start);
+        if (prevStance) {
+            for (let i = events.length - 1; i >= 0; i--) {
+                if (!events[i].stance && !events[i]._legacyFormat) {
+                    if (i === events.length - 1) events[i].stance = prevStance;
+                    break;
+                }
+                if (events[i].stance) break;
+            }
+        }
+        events.forEach(ev => { if (firstPerson && !ev.pov) ev.pov = 'user'; });
         const c = cfg();
         c.memories = c.memories || [];
-        events.forEach(ev => c.memories.push({
-            id: uid(), sceneId: sc.id, text: ev.text, keywords: ev.keywords || [],
-            ts: Date.now(), range: [start, end], kind: 'small'
-        }));
+        const nowTs = Date.now();
+        events.forEach(ev => {
+            ev.id = uid(); ev.ts = nowTs;
+            c.memories.push({
+                id: ev.id, sceneId: sc.id, text: ev.text, keywords: ev.keywords || [],
+                timeline: ev.timeline || [], importance: ev.importance || 0, emotion: ev.emotion || '',
+                topics: ev.topics || [], threads: ev.threads || [], threadType: ev.threadType || '',
+                openThread: ev.openThread || null, stance: ev.stance || '',
+                relGrowth: ev.relGrowth || '', selfGrowth: ev.selfGrowth || '',
+                facts: ev.facts || [], factCats: ev.factCats || [], obsoleteFacts: ev.obsoleteFacts || [],
+                pov: ev.pov || '',
+                ts: ev.ts, range: ev.range || [start, end], kind: 'small'
+            });
+        });
+        tmApplyPromiseUpdate(sc, start, promiseRes.closures, events);
+        sc.tmNuoState = tmComputeLongState(sc);
+        if (promiseRes.closures.length) tmLog('约定核销：' + promiseRes.closures.map(x => x.key + '=' + x.status).join(' / '));
         sc.sumUntil = Math.max(sc.sumUntil || 0, end);
         sc.lastSumTs = Date.now();
         saveCfg(c);
+        tmLog(`总结字段：重要度 ${events[0].importance} · 情绪 ${events[0].emotion || '-'} · 主题 ${(events[0].topics || []).join('/') || '-'} · 关键词 ${(events[0].keywords || []).length} 个`);
         toast(`已总结 ${paras.length} 条故事${events.length > 1 ? '，拆成 ' + events.length + ' 条记忆' : ''}`);
         if (sc.shareMemory !== false) writeBackForScene(sc, events);
         // 剧情成就 / 恋爱路程 → 日历（与总结同一次生成，不额外花 API）
@@ -3101,50 +4833,118 @@
         return events.length;
     }
 
+    function tmFinalizeBigSummary(sc, picks, raw) {
+        const c = cfg();
+        c.memories = c.memories || [];
+        const cleanRaw = parseCalEntries(raw).body;
+        const parsed = tmParseSummaryText(cleanRaw);
+        const childLevel = picks.reduce((mx, m) => Math.max(mx, m.kind === 'big' ? Math.max(1, parseInt(m.level, 10) || 1) : 0), 0);
+        let rStart = 0, rEnd = 0;
+        picks.forEach(m => {
+            if (!Array.isArray(m.range)) return;
+            if (!rStart || m.range[0] < rStart) rStart = m.range[0];
+            if (m.range[1] > rEnd) rEnd = m.range[1];
+        });
+        let big;
+        if (parsed._legacyFormat) {
+            big = Object.assign({}, parsed, {
+                id: uid(), sceneId: sc.id, text: parsed.text || cleanRaw, ts: Date.now(), kind: 'big',
+                level: childLevel + 1, sources: picks.map(m => m.id)
+            });
+            delete big._legacyFormat;
+        } else {
+            // 糯叽叽同款：大总结只输出正文 + 关键词 + 属性；关键词/主题/时间线/重要度/情绪与子总结聚合
+            const kwAll = [], tpAll = [], tlAll = [];
+            picks.forEach(m => {
+                (m.keywords || []).forEach(x => kwAll.push(x));
+                (m.topics || []).forEach(x => tpAll.push(TM_SUM_TOPIC_ALIAS[x] || x));
+                (m.timeline || []).forEach(x => tlAll.push(x));
+            });
+            const bigTopics = tmUniqList((parsed.topics || []).concat(tpAll), 8);
+            const maxImp = Math.max(3, Math.min(5, picks.reduce((mx, m) => Math.max(mx, parseInt(m.importance, 10) || 0), parseInt(parsed.importance, 10) || 0)));
+            const subEmo = picks.map(m => m.emotion).find(x => x && x !== 'neutral') || '';
+            const bigEmo = (parsed.emotion && parsed.emotion !== 'neutral') ? parsed.emotion : (subEmo || parsed.emotion || 'neutral');
+            const pov = parsed.pov || (picks.map(m => m.pov).find(x => x === 'user') || '');
+            big = Object.assign({}, parsed, {
+                id: uid(), sceneId: sc.id, text: parsed.text || cleanRaw, ts: Date.now(), kind: 'big',
+                level: childLevel + 1, sources: picks.map(m => m.id),
+                keywords: tmUniqList((parsed.keywords || []).concat(kwAll), 16),
+                topics: bigTopics, importance: maxImp, emotion: bigEmo,
+                timeline: tmUniqList(tlAll, 20),
+                threads: [], threadType: '', openThread: null,
+                stance: '', relGrowth: '', selfGrowth: '', facts: [], factCats: [], obsoleteFacts: []
+            });
+            if (pov) big.pov = pov; else delete big.pov;
+            delete big._nuoFormat;
+        }
+        if (rStart && rEnd) big.range = [rStart, rEnd];
+        c.memories.push(big);
+        picks.forEach(m => { m.merged = big.id; });
+        saveCfg(c);
+        sc.shareMemory = sc.shareMemory !== false;
+        if (sc.shareMemory) writeBackForScene(sc, [{ text: big.text }]);
+        return big;
+    }
     async function maybeBigSummary(sc) {
         const s = SET();
         if (!s.bigAuto) return;
+        const basis = s.bigBasis || 'count';
         const every = Math.max(2, parseInt(s.bigEvery) || 5);
         const mem = cfg().memories || [];
-        const smalls = mem.filter(m => m.sceneId === sc.id && m.kind !== 'big' && !m.merged && !m.excluded);
-        if (smalls.length < every) { tmLog('未达标：可合并小总结 ' + smalls.length + '/' + every); return; }
-        tmLog('自动合成大总结（' + smalls.length + ' 条）');
-        const raw = await callAI(`把下面多条剧情小结合并成一条大总结（第三人称，${sumWordSpec(smalls.length * 4)}），保留关键转折、时间线与情感变化。直接输出。`, smalls.map(m => '- ' + m.text).join('\n'));
+        const all = mem.filter(m => m && m.sceneId === sc.id && !m.excluded && String(m.text || '').trim());
+        const idSet = new Set(all.map(m => m.id));
+        /* 可参与二次总结的条目：没有被并入其他现存大总结的顶层总结（包含旧的大总结，所以支持多层递归） */
+        const top = all.filter(m => !m.merged || !idSet.has(m.merged))
+            .sort((a, b) => {
+                const ra = Array.isArray(a.range) ? (a.range[0] || 0) : 0;
+                const rb = Array.isArray(b.range) ? (b.range[0] || 0) : 0;
+                return (ra - rb) || ((a.ts || 0) - (b.ts || 0));
+            });
+        let picks = [];
+        if (basis === 'count') {
+            if (top.length < every) { tmLog('未达二次总结条数：' + top.length + '/' + every); return; }
+            picks = top;
+        } else if (basis === 'day' || basis === '12h') {
+            const period = basis === 'day' ? 24 : 12;
+            const dayStart = tmDayStartHour(s);
+            const nowBucket = tmSummaryBucketStart(Date.now(), dayStart, period);
+            picks = top.filter(m => m.ts && tmSummaryBucketStart(m.ts, dayStart, period) < nowBucket);
+            if (picks.length < 2) { tmLog('未达二次总结时间条件：可合并 ' + picks.length + ' 条'); return; }
+            tmLog('二次总结按' + (basis === 'day' ? '天' : '12小时') + '合并 ' + picks.length + ' 条');
+        } else {
+            return;
+        }
+        tmLog('自动合成大总结（' + picks.length + ' 条）');
+        await tmEnsureSummaryWorldBooks();
+        const req = tmBuildBigSummaryRequest(sc, picks);
+        const raw = String(await callAI(req.sys, req.body, { temp: 0.3 }) || '').trim();
         if (!raw) return;
-        const c = cfg();
-        const big = { id: uid(), sceneId: sc.id, text: raw, ts: Date.now(), kind: 'big', sources: smalls.map(m => m.id) };
-        c.memories.push(big);
-        smalls.forEach(m => { m.merged = big.id; });
-        saveCfg(c);
-        sc.shareMemory = sc.shareMemory !== false;
-        if (sc.shareMemory) writeBackForScene(sc, [{ text: raw }]);
-        tmLog('大总结完成');
+        const big = tmFinalizeBigSummary(sc, picks, raw);
+        tmLog('大总结完成（第' + big.level + '层 · 关键词 ' + (big.keywords || []).length + ' 个 · 主题 ' + (big.topics || []).join('/') + '）');
     }
 
     async function maybeAutoSummary(sc) {
         const s = SET();
         if (!sc || generating) return;
-        if (s.memMode === 'off' || !s.autoSummaryOn) return;
+        if (s.memMode === 'off' || s.autoSummaryOn === false) return;
         const total = (sc.paras || []).length;
         const basis = s.sumBasis || 'count';
         const start = (sc.sumUntil || 0) + 1;
         const end = total;
         try {
             if (basis === 'count') {
-                const every = parseInt(s.autoSummaryEvery) || 12;
-                if (end - (sc.sumUntil || 0) < every) return;
+                const every = Math.max(2, parseInt(s.autoSummaryEvery) || 12);
+                const rounds = tmSummaryRoundCount(sc.paras, sc.sumUntil || 0, total);
+                if (rounds < every) { tmLog('未达自动总结轮数：' + rounds + '/' + every); return; }
                 await summarizeRange(sc, start, end);
-            } else if (basis === '12h') {
-                if (sc.lastSumTs && Date.now() - sc.lastSumTs < 12 * 3600 * 1000) return;
-                if (end < start) return;
-                await summarizeRange(sc, start, end);
-            } else if (basis === 'day') {
-                const dayStart = parseInt(s.dayStart) || 5;
-                const key = dayKeyOf(Date.now(), dayStart);
-                if (sc.lastSumDay === key) return;
-                const prevKey = sc.lastSumDay;
-                sc.lastSumDay = key;
-                if (!prevKey || end < start) return; // 第一天不总结
+            } else if (basis === 'day' || basis === '12h') {
+                const period = basis === 'day' ? 24 : 12;
+                const dayStart = tmDayStartHour(s);
+                const firstTs = tmFirstUnsummarizedTs(sc.paras, sc.sumUntil || 0);
+                if (!firstTs || end < start) return;
+                const firstBucket = tmSummaryBucketStart(firstTs, dayStart, period);
+                const nowBucket = tmSummaryBucketStart(Date.now(), dayStart, period);
+                if (firstBucket >= nowBucket) return;
                 await summarizeRange(sc, start, end);
             }
         } catch (e) {
@@ -3189,16 +4989,25 @@
         m.className = 'tm-modal';
         let manage = false;
         const render = () => {
+            const longSt = tmComputeLongState(sc);
+            const stateHtml = (longSt.stance || longSt.relGrowth.length || longSt.selfGrowth.length)
+                ? `<div class="tm-long-card" style="margin:0 0 8px;padding:8px 10px;border:1px solid #e6e8ec;border-radius:10px;background:#fafafa">
+                    <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:4px">角色长期状态（每次总结后自动更新）</div>
+                    ${longSt.stance ? `<div class="tm-rec-kw">当前立场：${esc(longSt.stance)}</div>` : ''}
+                    ${longSt.relGrowth.length ? `<div class="tm-rec-kw">关系成长：${esc(longSt.relGrowth.slice(-3).join(' → '))}</div>` : ''}
+                    ${longSt.selfGrowth.length ? `<div class="tm-rec-kw">自我成长：${esc(longSt.selfGrowth.slice(-3).join(' → '))}</div>` : ''}
+                </div>` : '';
             const rows = list.map(x => {
                 const mergedTag = x.kind === 'big' ? '<span class="tm-rec-tag big">大总结</span>' : (x.merged ? '<span class="tm-rec-tag">已合併</span>' : '');
+                const metaLine = tmMemoryMetaShort(x);
                 return `<div class="tm-rec-row${recSel.has(x.id) ? ' sel' : ''}${x.merged ? ' merged' : ''}" data-rid="${x.id}">
                     ${manage ? '<span class="tm-page-check"></span>' : ''}
-                    <div class="tm-rec-text">${esc(x.text)}${x.keywords && x.keywords.length ? `<div class="tm-rec-kw">${x.keywords.map(k => '#' + esc(k)).join(' ')}</div>` : ''}</div>
+                    <div class="tm-rec-text">${esc(x.text)}${x.keywords && x.keywords.length ? `<div class="tm-rec-kw">${x.keywords.map(k => '#' + esc(k)).join(' ')}</div>` : ''}${metaLine ? `<div class="tm-rec-kw">${esc(metaLine)}</div>` : ''}${x.timeline && x.timeline.length ? `<div class="tm-rec-kw">时间线：${x.timeline.map(t => esc(t)).join('；')}</div>` : ''}${x.stance ? `<div class="tm-rec-kw">立场：${esc(x.stance)}</div>` : ''}${x.relGrowth ? `<div class="tm-rec-kw">关系成长：${esc(x.relGrowth)}</div>` : ''}${x.selfGrowth ? `<div class="tm-rec-kw">自我成长：${esc(x.selfGrowth)}</div>` : ''}${x.threads && x.threads.length ? `<div class="tm-rec-kw">悬念${x.threadType ? '（' + (x.threadType === 'event' ? '事件' : '感受') + '）' : ''}：${x.threads.map(t => esc(t)).join('；')}</div>` : ''}${x.facts && x.facts.length ? `<div class="tm-rec-kw">关键事实：${x.facts.map(t => esc(t)).join('；')}</div>` : ''}${x.obsoleteFacts && x.obsoleteFacts.length ? `<div class="tm-rec-kw">失效事实：${x.obsoleteFacts.map(t => esc(t)).join('；')}</div>` : ''}</div>
                     <div class="tm-page-meta">${mergedTag} ${x.range ? '第 ' + x.range[0] + '-' + x.range[1] + ' 条 · ' : ''}${dateShort()}</div>
                     ${!manage ? `<div class="tm-rec-actions"><button data-edit="${x.id}">编辑</button><button data-del="${x.id}" class="danger">删除</button></div>` : ''}
                 </div>`;
             }).join('');
-            m.querySelector('.tm-rec-body').innerHTML = rows || '<div class="tm-session-empty">尚无总结记录</div>';
+            m.querySelector('.tm-rec-body').innerHTML = stateHtml + (rows || '<div class="tm-session-empty">尚无总结记录</div>');
             m.querySelector('#tm-rec-title').textContent = '总结记录';
             const cntEl = m.querySelector('#tm-rec-count');
             if (cntEl) cntEl.textContent = `共 ${list.length} 条总结`;
@@ -3226,6 +5035,7 @@
                                     item2.text = em.querySelector('#tm-rec-edit').value.trim();
                                     item2.keywords = em.querySelector('#tm-rec-kw').value.split(/[,，、]/).map(x => x.trim()).filter(Boolean);
                                     saveCfg(c);
+                                    if (sc.shareMemory !== false) writeBackForScene(sc);
                                 }
                                 em.remove(); render();
                             }
@@ -3238,8 +5048,12 @@
                         if (item && item.kind === 'big' && item.sources) {
                             item.sources.forEach(sid => { const sm = c.memories.find(x => x.id === sid); if (sm) delete sm.merged; });
                         }
+                        c.memories.forEach(x => {
+                            if (x && x.kind === 'big' && Array.isArray(x.sources)) x.sources = x.sources.filter(sid => sid !== id);
+                        });
                         c.memories = c.memories.filter(x => x.id !== id);
                         saveCfg(c);
+                        if (sc.shareMemory !== false) writeBackForScene(sc);
                         const idx = list.findIndex(x => x.id === id);
                         if (idx >= 0) list.splice(idx, 1);
                         render();
@@ -3300,28 +5114,49 @@
             if (e.target.closest('#tm-rec-batch-del')) {
                 if (!recSel.size) return;
                 const c = cfg();
+                const delIds = new Set(recSel);
+                c.memories.forEach(x => {
+                    if (!x || x.kind !== 'big' || !Array.isArray(x.sources)) return;
+                    if (delIds.has(x.id)) {
+                        x.sources.forEach(sid => { const sm = c.memories.find(y => y.id === sid); if (sm) delete sm.merged; });
+                    } else {
+                        x.sources = x.sources.filter(sid => !delIds.has(sid));
+                    }
+                });
                 c.memories = c.memories.filter(x => !recSel.has(x.id));
                 saveCfg(c);
+                if (sc.shareMemory !== false) writeBackForScene(sc);
                 recSel.forEach(id => { const i = list.findIndex(x => x.id === id); if (i >= 0) list.splice(i, 1); });
                 recSel.clear(); render(); toast('已删除');
                 return;
             }
             if (e.target.closest('#tm-rec-batch-merge')) {
                 if (recSel.size < 2) { toast('至少需要 2 条总结才能合并'); return; }
-                const selItems = list.filter(x => recSel.has(x.id));
+                const selAll = list.filter(x => recSel.has(x.id));
+                const selIds = new Set(selAll.map(x => x.id));
+                /* 如果同时选了一个大总结和它下面的子总结，只把大总结带到上一层，避免同一个子总结挂两个父级 */
+                const selItems = selAll.filter(x => {
+                    let p = x.merged;
+                    while (p) {
+                        if (selIds.has(p)) return false;
+                        const pm = (cfg().memories || []).find(y => y.id === p);
+                        p = pm && pm.merged;
+                    }
+                    return true;
+                });
+                if (selItems.length < 2) { toast('至少需要 2 条互不包含的总结才能合并'); return; }
                 toast('合并中...');
-                callAI(`把下面几条剧情小结合并成一条总结（第三人称，${sumWordSpec(selItems.length * 4)}），保留关键信息。直接输出。`, selItems.map(x => '- ' + x.text).join('\n')).then(raw => {
+                tmEnsureSummaryWorldBooks().then(() => {
+                    const req = tmBuildBigSummaryRequest(sc, selItems);
+                    return callAI(req.sys, req.body, { temp: 0.3 });
+                }).then(raw => {
+                    raw = String(raw || '').trim();
                     if (!raw) { toast('合併生成為空'); return; }
-                    const c = cfg();
-                    const big = { id: uid(), sceneId: sc.id, text: raw, ts: Date.now(), kind: 'big', sources: selItems.map(x => x.id) };
-                    c.memories.push(big);
-                    selItems.forEach(x => { const it = c.memories.find(y => y.id === x.id); if (it) it.merged = big.id; });
-                    saveCfg(c);
+                    tmFinalizeBigSummary(sc, selItems, raw);
                     recSel.clear();
-                    const old = list.splice(0, list.length, ...sceneSummaries(sc));
+                    list.splice(0, list.length, ...sceneSummaries(sc));
                     render();
                     toast('已合并');
-                    if (sc.shareMemory !== false) writeBackForScene(sc, [{ text: raw }]);
                 }).catch(err => toast('合并失败: ' + err.message));
                 return;
             }
@@ -3518,6 +5353,56 @@
         return best;
     }
 
+    // ---------- 单人分页自动完结 ----------
+    function tmSoloAutoMode() {
+        const v = SET().soloAutoComplete;
+        return (v === 'multi' || v === 'leave') ? v : 'off';
+    }
+    function tmIsCompletableSolo(sc) {
+        if (!sc) return false;
+        const ids = (sc.charIds || []).filter(Boolean);
+        if (ids.length !== 1) return false;
+        if (sc.finished) return false;
+        if (sceneKind(sc) === 'observe' || sceneKind(sc) === 'story') return false;
+        return true;
+    }
+    /* 完结一个单页：先总结还没总结的部分并写进记忆，再标记完结。失败时不阻断切换。 */
+    async function tmCompleteSoloScene(sc, opt) {
+        if (!tmIsCompletableSolo(sc)) return false;
+        opt = opt || {};
+        const total = (sc.paras || []).length;
+        const start = (sc.sumUntil || 0) + 1;
+        if (total >= start && total > 0) {
+            if (opt.toast !== false) toast('正在总结并完结本页…');
+            try { await summarizeRange(sc, start, total); }
+            catch (e) { tmLog('自动完结总结失败: ' + e.message, 'warn'); if (opt.toast !== false) toast('总结失败，仅完结本页：' + e.message); }
+        }
+        sc.finished = true;
+        sc.finishedAt = Date.now();
+        sc.autoCompleted = true;
+        sc.updatedAt = Date.now();
+        saveCfg(cfg());
+        try { if (sc.shareMemory !== false) tmSyncSceneJournals(sc); } catch (e) { }
+        return true;
+    }
+    function tmNewSoloPageAfter(oldScene) {
+        const c = cfg();
+        const ch = getChar(((oldScene && oldScene.charIds) || [])[0]);
+        const nm = (ch && charName(ch)) || (oldScene && oldScene.name) || '新分页';
+        const ns = {
+            id: uid(), name: nm + ' · ' + dateShort(), kind: 'normal', mode: 'solo',
+            charIds: (oldScene.charIds || []).slice(), opening: '', paras: [],
+            myName: oldScene.myName || '', myAvatar: oldScene.myAvatar || '', myPersona: oldScene.myPersona || '',
+            createdAt: Date.now(), updatedAt: Date.now(), shareMemory: true, sumUntil: 0
+        };
+        c.scenes = c.scenes || [];
+        c.scenes.push(ns);
+        c.lastSceneId = ns.id;
+        saveCfg(c);
+        curSceneId = ns.id;
+        return ns;
+    }
+
     function openCharPicker() {
         const cs = (typeof db !== 'undefined' && db.characters ? db.characters : []).filter(c => !c.altOf);
         if (!cs.length) { toast('还没有角色'); return; }
@@ -3534,11 +5419,39 @@
         });
     }
 
-    function applyChars(ids) {
+    async function applyChars(ids) {
         const cs = (ids || []).map(getChar).filter(Boolean);
         const sc = curScene();
         closePicker();
         if (!cs.length) return;
+        const autoMode = tmSoloAutoMode();
+        if (sc && (sc.charIds || []).length === 1 && cs.length > 1 && (autoMode === 'multi' || autoMode === 'leave') && tmIsCompletableSolo(sc) && (sc.paras || []).length) {
+            const done = await tmCompleteSoloScene(sc);
+            if (done) {
+                const c = cfg();
+                const old = sc;
+                const nm = cs.map(charName).join('、') + ' 的线下';
+                const ns = {
+                    id: uid(), name: nm, kind: 'normal', mode: 'solo',
+                    charIds: cs.map(x => x.id), opening: '', paras: [],
+                    myName: old.myName || '', myAvatar: old.myAvatar || '', myPersona: old.myPersona || '',
+                    createdAt: Date.now(), updatedAt: Date.now(), shareMemory: true, sumUntil: 0
+                };
+                c.scenes = c.scenes || [];
+                c.scenes.push(ns);
+                c.lastSceneId = ns.id;
+                saveCfg(c);
+                curSceneId = ns.id;
+                renderTop(); renderStory();
+                toast('已完结上一页，新开多人分页');
+                return;
+            }
+        }
+        if (sc && (sc.charIds || []).length === 1 && cs.length === 1 && sc.charIds[0] !== cs[0].id && autoMode === 'leave' && tmIsCompletableSolo(sc) && (sc.paras || []).length) {
+            await tmCompleteSoloScene(sc);
+            await switchChar(cs[0].id);
+            return;
+        }
         if (sc && (sc.charIds || []).length > 1 && cs.length === 1) {
             const nm = charName(cs[0]);
             if (!confirm(`移除后只剩「${nm}」，要转为和 TA 的单人线下吗？\n（多人剧情不会自动总结，需要的话先去总结页手动总结一次）`)) return;
@@ -3556,14 +5469,24 @@
         toast(cs.length > 1 ? '已切到多人：' + cs.map(charName).join('、') : '已切换到 ' + charName(cs[0]));
     }
 
-    function switchChar(id) {
+    async function switchChar(id) {
         const c = getChar(id);
         if (!c) return;
         closePicker();
+        const cur = curScene();
+        const curIds = cur ? (cur.charIds || []) : [];
+        if (cur && curIds.length === 1 && curIds[0] === id && !cur.finished) {
+            renderTop(); renderStory();
+            toast('已切换到 ' + charName(c));
+            return;
+        }
+        if (cur && curIds.length === 1 && curIds[0] !== id && tmSoloAutoMode() === 'leave' && tmIsCompletableSolo(cur) && (cur.paras || []).length) {
+            await tmCompleteSoloScene(cur);
+        }
         const scenes = (cfg().scenes || []).slice();
-        const solo = scenes.filter(s => (s.charIds || []).length === 1 && s.charIds[0] === id && s.kind !== 'observe')
+        const solo = scenes.filter(s => (s.charIds || []).length === 1 && s.charIds[0] === id && s.kind !== 'observe' && !s.finished)
             .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        const any = scenes.filter(s => (s.charIds || []).includes(id))
+        const any = scenes.filter(s => (s.charIds || []).includes(id) && s.kind !== 'observe' && !s.finished)
             .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         const target = solo[0] || any[0];
         if (target) {
@@ -3704,9 +5627,10 @@
                 ${drawerState.manage ? '<span class="tm-page-check"></span>' : ''}
                 <div class="tm-page-main">
                     <div class="tm-page-name">${chip}${esc(s.name || key)}</div>
-                    <div class="tm-page-meta">${n} 条 · ${esc(key)}</div>
+                    <div class="tm-page-meta">${n} 条 · ${esc(key)}${s.finished ? ' · 已完结' : ''}</div>
                 </div>
                 ${drawerState.manage ? '' : `<div class="tm-page-actions">
+                    <button class="tm-session-action-btn" data-a="fin" title="${s.finished ? '重新打开' : '完结故事（总结未总结部分并存进记忆）'}">${s.finished ? '↺' : '✓'}</button>
                     <button class="tm-session-action-btn" data-a="dl" title="下载">${D.download}</button>
                     <button class="tm-session-action-btn" data-a="ren" title="重命名">${D.pen}</button>
                     <button class="tm-session-action-btn tm-session-delete-btn" data-a="del" title="删除">${D.trash}</button>
@@ -3714,7 +5638,7 @@
             </div>`;
         }).join('');
         list.querySelectorAll('.tm-page-card').forEach(el => {
-            el.addEventListener('click', e => {
+            el.addEventListener('click', async e => {
                 const a = e.target.closest('[data-a]');
                 if (a) {
                     e.stopPropagation();
@@ -3725,11 +5649,25 @@
                     else if (a.dataset.a === 'fin') {
                         const sc = cfg().scenes.find(x => x.id === sid);
                         if (!sc) return;
-                        sc.finished = !sc.finished;
+                        if (sc.finished) {
+                            sc.finished = false;
+                            delete sc.finishedAt;
+                            sc.updatedAt = Date.now();
+                            saveCfg();
+                            renderPageList();
+                            toast('已重新打开这段故事');
+                            return;
+                        }
+                        if (tmIsCompletableSolo(sc)) {
+                            const done = await tmCompleteSoloScene(sc);
+                            if (done) { renderPageList(); toast('已完结：未总结部分已存进记忆'); }
+                            return;
+                        }
+                        sc.finished = true;
                         sc.updatedAt = Date.now();
                         saveCfg();
                         renderPageList();
-                        toast(sc.finished ? '已完结，随时可以回来续写' : '已重新打开这段故事');
+                        toast('已完结，随时可以回来续写');
                     }
                     return;
                 }
@@ -3738,6 +5676,11 @@
                     if (manageSel.has(sid)) manageSel.delete(sid); else manageSel.add(sid);
                     renderDrawer();
                     return;
+                }
+                if (sid === curSceneId) { closeDrawer(); return; }
+                const prev = curScene();
+                if (prev && (prev.paras || []).length && tmSoloAutoMode() === 'leave' && tmIsCompletableSolo(prev)) {
+                    await tmCompleteSoloScene(prev);
                 }
                 curSceneId = sid;
                 closeDrawer();
@@ -4009,6 +5952,7 @@
             if (e.target.closest('[data-a="ok"]')) {
                 c.scenes = c.scenes.filter(s => s.id !== sid);
                 c.memories = (c.memories || []).filter(mo => mo.sceneId !== sid);
+                tmWithdrawMemory(sid);
                 if (curSceneId === sid) ensureActive();
                 saveCfg(c);
                 renderDrawer(); renderStory();
@@ -4115,7 +6059,19 @@
                 sfRow('noise', 'bg-green', '背景白噪音', ICO.music)
             ])}
             ${sfCard('界面', [
-                sfRow('beauty', 'bg-pink', '画面美化', ICO.palette)
+                sfRow('beauty', 'bg-pink', '画面美化', ICO.palette),
+                `<div class="tm-fx-box">
+                    <button type="button" class="tm-sf-row tm-fx-toggle" id="tm-fx-toggle" aria-expanded="${tmFxUI.open ? 'true' : 'false'}">
+                        <span class="tm-sf-ico bg-pink">${ICO.star}</span>
+                        <span class="tm-sf-label">特效</span>
+                        <span class="tm-fx-cur" id="tm-fx-cur">${tmFxLabelOf(s.tmFx)}</span>
+                        <svg class="tm-sf-arrow tm-fx-arrow${tmFxUI.open ? ' open' : ''}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c0c4cc" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+                    </button>
+                    <div class="tm-fx-opts" id="tm-fx-opts" style="display:${tmFxUI.open ? 'flex' : 'none'}">
+                        ${TM_FX_OPTS.map(([id, label]) => `<button type="button" class="tm-pill-btn${tmFxModeOf(s.tmFx) === id ? ' active' : ''}" data-tm-fx="${id}">${label}</button>`).join('')}
+                    </div>
+                </div>`,
+                sfSwitch('tm-sw-splash', '开屏', null, s.splashOn === true)
             ])}
             ${sfCard('其他', [
                 sfRow('pages', 'bg-gray', '分页管理', ICO.page),
@@ -4133,8 +6089,32 @@
         box.querySelector('#tm-sf-preset').onclick = openPresetModal;
         const hintSw = box.querySelector('#tm-sw-hint');
         if (hintSw) hintSw.onchange = e => { setS('hintOn', !!e.target.checked); applyHintVis(); };
+        const splashSw = box.querySelector('#tm-sw-splash');
+        if (splashSw) splashSw.onchange = e => { setS('splashOn', !!e.target.checked); };
         applyHintVis();
-        box.querySelectorAll('.tm-sf-row').forEach(r => { r.onclick = () => openSub(r.dataset.sub); });
+        box.querySelectorAll('.tm-sf-row[data-sub]').forEach(r => { r.onclick = () => openSub(r.dataset.sub); });
+        // 特效：点一下展开选项，再点一下折叠；选中即生效并记住
+        const fxToggle = box.querySelector('#tm-fx-toggle');
+        const fxOpts = box.querySelector('#tm-fx-opts');
+        if (fxToggle && fxOpts) {
+            fxToggle.onclick = () => {
+                tmFxUI.open = !tmFxUI.open;
+                fxOpts.style.display = tmFxUI.open ? 'flex' : 'none';
+                fxToggle.setAttribute('aria-expanded', tmFxUI.open ? 'true' : 'false');
+                const ar = fxToggle.querySelector('.tm-fx-arrow');
+                if (ar) ar.classList.toggle('open', tmFxUI.open);
+            };
+            fxOpts.querySelectorAll('[data-tm-fx]').forEach(b => {
+                b.onclick = () => {
+                    const mode = tmFxModeOf(b.dataset.tmFx);
+                    setS('tmFx', mode);
+                    try { if (window.MieTmomentFx) window.MieTmomentFx.apply(mode); } catch (e) { }
+                    fxOpts.querySelectorAll('[data-tm-fx]').forEach(x => x.classList.toggle('active', x === b));
+                    const cur = box.querySelector('#tm-fx-cur');
+                    if (cur) cur.textContent = tmFxLabelOf(mode);
+                };
+            });
+        }
         screenEl().style.setProperty('--tm-font-scale', ((s.fontSize || 17) / 14).toFixed(3));
     }
     // ---------- 故事设定预设：分组保存 / 分组套用（照原版 tm-preset） ----------
@@ -4142,7 +6122,7 @@
         { id: 'story', label: '剧情与开场', desc: '剧情大纲、AI 自动更新大纲、开场白开关与自定义开场白、故事时钟', fields: ['scenario', 'scnAuto', 'greetingOn', 'greetingText', 'timeAware', 'storyTime', 'storyPeriod'] },
         { id: 'writing', label: '文风与回应', desc: '叙事风格与视角、回应字数、重写版本、读者划线评', fields: ['style', 'stylePresets', 'narrator', 'words', 'wordsMin', 'wordsMax', 'rerollVariants', 'pcOn', 'pcDensity'] },
         { id: 'userOptions', label: 'user 回应选项', desc: '生成 user 回应选择、数量与方向', fields: ['genUserOn', 'genUser', 'genUserMode', 'genCount', 'sugDirs', 'dir', 'dirs'] },
-        { id: 'visual', label: '画面美化', desc: '主题、专属字体、背景壁纸、自定义 CSS、CG 插图', fields: ['theme', 'tmFontId', 'tmWallpaperGlobal', 'tmWallpapers', 'tmWallpaperBlur', 'tmWallpaperVeil', 'cssCode', 'cssOn', 'cssPresets', 'cgOn', 'cgMode', 'cgMulti'] },
+        { id: 'visual', label: '画面美化', desc: '主题、专属字体、背景壁纸、氛围特效、自定义 CSS、CG 插图、开屏', fields: ['theme', 'tmFontId', 'tmWallpaperGlobal', 'tmWallpapers', 'tmWallpaperBlur', 'tmWallpaperVeil', 'tmFx', 'cssCode', 'cssOn', 'cssPresets', 'cgOn', 'cgMode', 'cgMulti', 'splashOn'] },
         { id: 'voice', label: '语音与白噪音', desc: '语音生成开关、自动播放、音色模式、背景噪音', fields: ['ttsOn', 'ttsAuto', 'ttsMode', 'noiseOn', 'noiseType', 'noiseVol'] },
         { id: 'memory', label: '记忆与总结', desc: '记忆方式、上下文深度、自动总结频率、事件切分、总结提示词、自动分页', fields: ['memMode', 'ctxDepth', 'ctxMustRead', 'autoSummaryOn', 'autoSummaryEvery', 'bigAuto', 'eventSplit', 'sumPromptGlobal', 'sumPromptText', 'sumPresets', 'sumWords', 'memInjectDepth', 'onlineContent', 'autoDatePage', 'soloAutoComplete'] },
         { id: 'ai', label: 'AI 与提示词', desc: '专属 API、专属提示词、思维链风格、控制台与思维链显示、世界书', fields: ['api', 'customPrompt', 'coStyle', 'showThinking', 'consoleOn', 'worldbookOn', 'temperature'] },
@@ -4463,12 +6443,16 @@
                 </div>
                 <div class="tm-sf-card">
                     <div class="tm-field-label">故事时钟</div>
-                    ${sfSwitch('tm-sf-timeaware', '时间感知', '开启：AI 以真实当前时间叙事。关闭：用下方的故事时钟', s.timeAware !== false)}
+                    ${s.timeMode === 'custom'
+                        ? `<div class="tm-sf-note">当前时间模式是「自定义」，请在「叙事风格 → 时间模式」里设置时间流速（保留流动 / 完全静止）和起始时间，也可以直接在聊天里点「跳转时间」。</div>`
+                        : s.timeMode === 'off'
+                            ? `<div class="tm-sf-note">当前时间模式是「关闭」，AI 不会强调具体日期和时间。可在「叙事风格 → 时间模式」里切换。</div>`
+                            : `${sfSwitch('tm-sf-timeaware', '时间感知', '开启：AI 以真实当前时间叙事。关闭：用下方的故事时钟', s.timeAware !== false)}
                     ${s.timeAware === false ? `<div class="tm-field-label">故事时间</div>
                     <input class="tm-field-input" id="tm-sf-stime" placeholder="例：14:30 / 凌晨三点" value="${esc(s.storyTime || '')}">
                     <div class="tm-field-label">时段</div>
                     <input class="tm-field-input" id="tm-sf-speriod" placeholder="例：午后 / 深夜" value="${esc(s.storyPeriod || '')}">
-                    <div class="tm-sf-note">时间感知关闭时 AI 会以下方时间叙事</div>` : `<div class="tm-sf-note">当前按现实时间叙事，AI 会知道今天是几号几点。</div>`}
+                    <div class="tm-sf-note">时间感知关闭时 AI 会以下方时间叙事；聊天里跳转时间会自动改用更完整的自定义时钟。</div>` : `<div class="tm-sf-note">当前按现实时间叙事，AI 会知道今天是几号几点；聊天里跳转时间后，当前分页会自动改用自定义故事时钟。</div>`}`}
                 </div>
                 <div class="tm-sf-card">
                     <div class="tm-field-label">📱 小手机</div>
@@ -4501,7 +6485,8 @@
                     body.querySelector('#tm-sf-greet').onchange = e => setS('greetingOn', e.target.checked);
                     body.querySelector('#tm-sf-greet-text').onchange = e => setS('greetingText', e.target.value);
                     body.querySelector('#tm-sf-pc').onchange = e => setS('pcOn', e.target.checked);
-                    body.querySelector('#tm-sf-timeaware').onchange = e => { setS('timeAware', e.target.checked); openSub('scene'); };
+                    const taEl = body.querySelector('#tm-sf-timeaware');
+                    if (taEl) taEl.onchange = e => { setS('timeAware', e.target.checked); openSub('scene'); };
                     body.querySelector('#tm-sf-phone').onchange = e => {
                         phSave({ enabled: e.target.checked });
                         phMount();
@@ -4537,8 +6522,23 @@
                 </div>
                 <div class="tm-sf-card">
                     <div class="tm-field-label">时间模式</div>
-                    ${sfPills('timeMode', [['follow', '跟随线上'], ['real', '真实'], ['off', '关闭']], s.timeMode || 'follow')}
-                    <div class="tm-sf-note">角色如何感知「现在」的时间。跟随线上＝跟线上聊天的时间设定同步，在聊天设定里修改即可两边同步。</div>
+                    ${sfPills('timeMode', [['follow', '跟随线上'], ['real', '真实'], ['off', '关闭'], ['custom', '自定义']], s.timeMode || 'follow')}
+                    <div class="tm-sf-note">${(s.timeMode || 'follow') === 'follow'
+                        ? '跟随同角色「线上聊天」的时间设定；线上没有自定义时间时按现实时间。聊天里跳转时间后，当前分页会改用自己的自定义时间，不影响线上。'
+                        : s.timeMode === 'real'
+                            ? '按现实时间叙事，AI 会知道今天几号几点；聊天里跳转时间后，当前分页会改用自定义故事时钟。'
+                            : s.timeMode === 'off'
+                                ? '不强调具体日期和时间，保留故事里的相对时间。'
+                                : '自定义时间先给故事设一个起点，之后可以点聊天里的「跳转时间」随时跳转（含回到过去）。'}</div>
+                    ${s.timeMode === 'custom' ? `
+                    <div class="tm-field-label" style="margin-top:10px">时间流速</div>
+                    ${sfPills('customTimeFlow', [['flow', '保留流动'], ['frozen', '完全静止']], s.customTimeFlow || 'flow')}
+                    <div class="tm-sf-note">${(s.customTimeFlow || 'flow') === 'frozen'
+                        ? '时间冻结在设定的时刻，只有你手动跳转才改变。'
+                        : '设一个起点，之后时间正常流动（过 10 分钟虚拟时间也走 10 分钟）。'}</div>
+                    <div class="tm-field-label" style="margin-top:10px">起始时间</div>
+                    <input type="datetime-local" class="tm-field-input" id="tm-sf-custom-start" value="${esc(tmToLocalInput(Number.isFinite(Number(s.customAnchorVirtualMs)) ? Number(s.customAnchorVirtualMs) : Date.now()))}">
+                    <div class="tm-sf-note">当前虚拟时间：${esc(tmClockLabel(tmClockNowMs(null)))}。已有消息的时间会自动固化，不会跟着新起点一起变。</div>` : ''}
                 </div>
                 <div class="tm-sf-card">
                     ${sfSwitch('tm-sf-reroll', '重 Roll 版本选择器', '重 Roll 时保留所有版本，可来回比较后确认', s.rerollVariants !== false)}
@@ -4564,6 +6564,16 @@
                     body.querySelectorAll('[data-sp]').forEach(b => {
                         b.onclick = () => { const sp = (SET().stylePresets || [])[+b.dataset.sp]; if (!sp) return; setS('style', sp.style); openSub('style'); };
                     });
+                    const cst = body.querySelector('#tm-sf-custom-start');
+                    if (cst) cst.onchange = e => {
+                        const v = tmParseLocalInput(e.target.value);
+                        if (!Number.isFinite(v)) { toast('请选择有效的起始时间'); return; }
+                        tmFreezeAllSceneTimes();
+                        setS('customAnchorRealMs', Date.now());
+                        setS('customAnchorVirtualMs', v);
+                        openSub('style');
+                        toast('自定义时间起点已更新');
+                    };
                 });
                 break;
             }
@@ -4577,24 +6587,54 @@
                 const cs = (db.characters || []).filter(c => !c.altOf);
                 const curId = s.promptCharId || (curScene() && (curScene().charIds || [])[0]) || (cs[0] || {}).id || '';
                 const cc = cs.find(c => c.id === curId);
+                const pSc = curScene();
+                const pChars = pSc ? charsOf(pSc) : [];
+                const pScope = tmPresetScope(pSc);
+                const pIsMulti = pScope === 'offline_multi';
+                const pTarget = pIsMulti ? pSc : (pChars[0] || null);
+                const pCurBind = (pTarget && pTarget.exclusiveChatPresetByScope && pTarget.exclusiveChatPresetByScope[pScope]) || '';
+                const allChatPresets = (typeof _getChatPresets === 'function') ? _getChatPresets() : ((db && db.chatPresets) || []);
+                const pUserPresets = allChatPresets.filter(x => x && (x.scope || 'online_solo') === pScope && !x.isDefault);
                 html = subHead('专属提示词预设') + `<div class="tm-sf-card">
-                    <div class="tm-sf-grouplabel">全局预设（每次生成都会附加给 AI）</div>
+                    <div class="tm-field-label">专属提示词预设</div>
+                    <select class="tm-field-input" id="tm-sf-preset-bind"${pTarget ? '' : ' disabled'}>
+                        <option value=""${pCurBind ? '' : ' selected'}>跟随全局</option>
+                        <option value="__default__"${pCurBind === '__default__' ? ' selected' : ''}>内置默认</option>
+                        ${pUserPresets.length ? `<optgroup label="我的预设">${pUserPresets.map(x => `<option value="${esc(x.id)}"${pCurBind === x.id ? ' selected' : ''}>${esc(x.name || '未命名预设')}</option>`).join('')}</optgroup>` : ''}
+                    </select>
+                    <div class="tm-sf-note">${!pTarget ? '先打开一个分页再设置。' : (pIsMulti
+                        ? '本场景专用哪套「预设」App 的线下多人预设（不设则跟随全局启用的那套）。'
+                        : '本角色专用哪套「预设」App 的线下单人预设（不设则跟随全局启用的那套）。')}</div>
+                </div>
+                <div class="tm-sf-card">
+                    <div class="tm-sf-grouplabel">全局补充提示词（每次生成都会附加给 AI）</div>
                     ${sfTextarea('tm-sf-prompt', s.customPrompt, '例如：角色说话时带一点口癖；多用天气描写烘托情绪……', 6)}
                 </div>
                 <div class="tm-sf-card">
-                    <div class="tm-sf-grouplabel">角色专属预设（不设则跟随全局）</div>
+                    <div class="tm-sf-grouplabel">角色专属补充提示词（不设则跟随全局）</div>
                     <div class="tm-options-row" id="tm-prompt-chars">${cs.map(c => `<button class="tm-pill-btn${c.id === curId ? ' active' : ''}" data-pc="${esc(c.id)}">${esc(charName(c))}</button>`).join('') || '<span class="tm-sf-note">还没有角色</span>'}</div>
-                    ${cc ? `<div class="tm-field-label" style="margin-top:12px">专属提示词预设</div>
+                    ${cc ? `<div class="tm-field-label" style="margin-top:12px">角色补充提示词</div>
                     <select class="tm-field-input" id="tm-cprompt-mode">
                         <option value="global"${cc.tmPrompt ? '' : ' selected'}>跟随全局</option>
                         <option value="custom"${cc.tmPrompt ? ' selected' : ''}>自定义</option>
                     </select>
                     <div id="tm-cprompt-wrap" style="display:${cc.tmPrompt ? 'block' : 'none'};margin-top:10px">
-                        ${sfTextarea('tm-sf-cprompt', cc.tmPrompt, '只对这个角色生效，留空则用上面的全局预设……', 5)}
+                        ${sfTextarea('tm-sf-cprompt', cc.tmPrompt, '只对这个角色生效，留空则用上面的全局补充……', 5)}
                     </div>
-                    <div class="tm-sf-note">角色专属哪套【预设】App 的线下单人预设（不设则跟随全局启用的那套）</div>` : ''}
+                    <div class="tm-sf-note">只有这个角色额外附加的一段文字，和上面的预设 App 绑定不冲突。</div>` : ''}
                 </div>`;
                 bind.push(() => {
+                    const bindSel = body.querySelector('#tm-sf-preset-bind');
+                    if (bindSel && pTarget) {
+                        bindSel.onchange = e => {
+                            const val = e.target.value;
+                            pTarget.exclusiveChatPresetByScope = pTarget.exclusiveChatPresetByScope || {};
+                            if (val) pTarget.exclusiveChatPresetByScope[pScope] = val;
+                            else delete pTarget.exclusiveChatPresetByScope[pScope];
+                            if (typeof saveData === 'function') saveData();
+                            toast(val ? (val === '__default__' ? '已绑定：内置默认预设' : '已绑定专属提示词预设') : '已跟随全局启用的预设');
+                        };
+                    }
                     body.querySelector('#tm-sf-prompt').onchange = e => setS('customPrompt', e.target.value.trim());
                     body.querySelectorAll('[data-pc]').forEach(b => {
                         b.onclick = () => { setS('promptCharId', b.dataset.pc); openSub('prompt'); };
@@ -4826,14 +6866,14 @@
                         ${pill('summary', '总结向量', 'memMode', mm)}
                         ${pill('vector', '向量记忆', 'memMode', mm)}
                     </div>
-                    <div class="tm-sf-note">${MEM_HINT[mm] || ''}${mm === 'traditional' ? '' : (MEM_HINT[mm] ? '<br>' : '') + '需先在「设置 · API」配好 Embedding API 才生效'}</div>
+                    <div class="tm-sf-note">${MEM_HINT[mm] || ''}${mm === 'traditional' ? '' : (MEM_HINT[mm] ? '<br>' : '') + '配好 Embedding API 后按语义召回；没配或用不了时自动用关键词/最近总结兜底。'}</div>
                 </div>`;
                 bind.push(() => {
                     body.querySelectorAll('.tm-pill-btn[data-set="memMode"]').forEach(b => {
                         b.onclick = () => {
                             const v = b.dataset.v;
                             setS('memMode', v);
-                            if (v !== 'traditional') toast('需先在「设置 · API」配好 Embedding API 才生效');
+                            if (v !== 'traditional') toast('已切换；配好 Embedding API 后语义召回更准');
                             openSub('mem');
                         };
                     });
@@ -4844,21 +6884,31 @@
                 const basis = s.sumBasis || 'count';
                 const bigBasis = s.bigBasis || 'count';
                 html = subHead('对话总结') + `<div class="tm-sf-card">
-                    ${sfSwitch('tm-sf-sum', '自动总结', null, !!s.autoSummaryOn)}
+                    ${sfSwitch('tm-sf-sum', '自动总结', null, s.autoSummaryOn !== false)}
                     <div class="tm-field-label">总结依据</div>
                     ${sfPills('sumBasis', [['count', '按条数'], ['day', '按天'], ['12h', '每12小时']], basis)}
                     <div class="tm-sf-note">按天＝一天过完总结一条；每12小时＝聊得多时更早总结</div>
                     ${basis === 'count' ? `<div class="tm-field-label">每几轮自动总结</div>
-                    <div class="tm-word-row"><input class="tm-field-input" id="tm-sum-every" type="number" min="2" max="100" value="${s.autoSummaryEvery || 12}"><span>轮</span></div>` : ''}
-                    ${sfSwitch('tm-sf-split', '按事件拆分记忆', '开启后 AI 先判断这段剧情有几件独立的事，再分别存成 1~5 条记忆', !!s.eventSplit)}
+                    <div class="tm-word-row"><input class="tm-field-input" id="tm-sum-every" type="number" min="2" max="100" value="${s.autoSummaryEvery || 12}"><span>轮</span></div>` : `<div class="tm-field-label">一天从几点算起</div>
+                    ${sfPills('dayStart', [['0', '0 点'], ['4', '4 点'], ['5', '5 点'], ['6', '6 点']], String(tmDayStartHour(s)))}
+                    <div class="tm-sf-note">设 5 点＝凌晨的剧情仍算前一天，不会被切成两条；每12小时也按这个起点划分。</div>`}
+                    ${sfSwitch('tm-sf-split', '按事件拆分记忆', '开启后 AI 先判断这段剧情有几件独立的事，按糯叽叽同款事件块分别存成 1~5 条记忆，并记录每件事对应的消息范围', !!s.eventSplit)}
+                    <div class="tm-field-label">每次最多拆几件事</div>
+                    ${sfPills('eventSplitMax', [['3', '3 件'], ['5', '5 件']], String(s.eventSplitMax || 5))}
+                    ${sfSwitch('tm-sf-growrel', '记录关系成长', '关闭后总结不再提取 [成长-关系]（角色对玩家的细微行为变化）', s.sumGrowRel !== false)}
+                    ${sfSwitch('tm-sf-growself', '记录自我成长', '关闭后总结不再提取 [成长-自我]（角色自己生活/内心的小变化）', s.sumSelfGrow !== false)}
+                    ${sfSwitch('tm-sf-facts', '记录关键事实', '开启后提取 [事实]/[事实失效]，并在下次总结时自动去重、沿用仍有效的事实', s.sumFactsOn !== false)}
+                    <div class="tm-field-label">额外关注主题</div>
+                    <input class="tm-field-input" id="tm-sum-focus" placeholder="例如：事业、宠物、旅行（用逗号分隔）" value="${esc(s.sumFocusTopics || '')}">
+                    <div class="tm-sf-note">固定主题：工作、感情、家庭、友情、学业、健康、情绪、日常、计划、回忆、冲突、和好、成长、兴趣、金钱、旅行、节日。写在这里的主题会追加给 AI 选用。</div>
                     ${sfSwitch('tm-sf-big', '自动二次总结', '小总结攒够指定数量、或每过完一天，就自动合成大总结', !!s.bigAuto)}
                     ${s.bigAuto ? `<div class="tm-field-label">合并依据</div>
                     ${sfPills('bigBasis', [['count', '按条数'], ['day', '按天'], ['12h', '每12小时']], bigBasis)}
                     <div class="tm-sf-note">按天＝一天过完合成一条；每12小时＝聊得多时更早合成</div>
                     ${bigBasis === 'count' ? `<div class="tm-field-label">每几条小总结合成一次</div>
-                    ${sfPills('bigEvery', [['3', '3 条'], ['5', '5 条'], ['8', '8 条']], s.bigEvery || 5)}` : `<div class="tm-field-label">一天从几点算起</div>
-                    ${sfPills('dayStart', [['0', '0 点'], ['4', '4 点'], ['5', '5 点'], ['6', '6 点']], s.dayStart || 5)}
-                    <div class="tm-sf-note">设 5 点＝凌晨的剧情仍算前一天，不会被切成两条</div>`}` : ''}
+                    ${sfPills('bigEvery', [['3', '3 条'], ['5', '5 条'], ['8', '8 条']], s.bigEvery || 5)}` : (basis === 'count' ? `<div class="tm-field-label">一天从几点算起</div>
+                    ${sfPills('dayStart', [['0', '0 点'], ['4', '4 点'], ['5', '5 点'], ['6', '6 点']], String(tmDayStartHour(s)))}
+                    <div class="tm-sf-note">设 5 点＝凌晨的剧情仍算前一天，不会被切成两条</div>` : `<div class="tm-sf-note">使用上方的「一天从几点算起」。</div>`)}` : ''}
                     <div class="tm-field-label">上次总结到第几条</div>
                     <div class="tm-word-row">
                         <input class="tm-field-input" id="tm-sum-cursor" type="number" min="0" value="${curScene() ? (curScene().sumUntil || 0) : 0}">
@@ -4879,7 +6929,7 @@
                         <button class="tm-pill-btn" id="tm-sum-preset-save">存为预设</button>
                         <button class="tm-pill-btn" id="tm-sum-preset-global">设为全局预设</button>
                     </div>
-                    <div class="tm-sf-note">不影响关键词、日期等格式规则；留空则用默认。</div>
+                    <div class="tm-sf-note">不影响结构化字段、关键词、日期等格式规则；留空则用默认。总结会自动参考角色人设、绑定的世界书、用户设定、时间信息和前情总结，并提取时间线、关键词、重要度、情绪、主题、悬念、立场、成长、关键事实与失效事实。</div>
                     <div class="tm-set-row" id="tm-sum-exclude" style="cursor:pointer">
                         <div class="tm-set-label">批量排除聊天记录
                             <div class="tm-set-hint">整段旧剧情不再送给 AI，可随时还原</div>
@@ -4904,6 +6954,11 @@
                 bind.push(() => {
                     body.querySelector('#tm-sf-sum').onchange = e => setS('autoSummaryOn', e.target.checked);
                     body.querySelector('#tm-sf-split').onchange = e => setS('eventSplit', e.target.checked);
+                    body.querySelector('#tm-sf-growrel').onchange = e => setS('sumGrowRel', e.target.checked);
+                    body.querySelector('#tm-sf-growself').onchange = e => setS('sumSelfGrow', e.target.checked);
+                    body.querySelector('#tm-sf-facts').onchange = e => setS('sumFactsOn', e.target.checked);
+                    const focusInp = body.querySelector('#tm-sum-focus');
+                    if (focusInp) focusInp.onchange = e => setS('sumFocusTopics', e.target.value.trim());
                     body.querySelector('#tm-sf-big').onchange = e => setS('bigAuto', e.target.checked);
                     body.querySelector('#tm-sf-calach').onchange = e => setS('calAchOn', e.target.checked);
                     body.querySelector('#tm-sf-callove').onchange = e => setS('calLoveOn', e.target.checked);
@@ -4914,6 +6969,8 @@
                         if (!e.target.checked) {
                             const n = tmWithdrawMemory(sc.id);
                             if (n) toast('已撤回 ' + n + ' 条写入角色的记忆');
+                        } else {
+                            writeBackForScene(sc);
                         }
                         saveCfg();
                     };
@@ -5666,6 +7723,27 @@
                     const sc0 = curScene();
                     if (sc0 && (sc0.charIds || []).length > 1 && b.dataset.v === 'combined') { toast('多人模式仅支持单独生成'); return; }
                 }
+                if (b.dataset.set === 'timeMode') {
+                    const nextMode = b.dataset.v;
+                    const prevMode = SET().timeMode || 'follow';
+                    if (nextMode !== prevMode) tmFreezeAllSceneTimes();
+                    if (nextMode === 'custom') {
+                        if (!Number.isFinite(Number(SET().customAnchorVirtualMs))) {
+                            setS('customAnchorRealMs', Date.now());
+                            setS('customAnchorVirtualMs', Date.now());
+                        }
+                        if (!Number.isFinite(Number(SET().customAnchorRealMs))) setS('customAnchorRealMs', Date.now());
+                        if (SET().customTimeFlow !== 'flow' && SET().customTimeFlow !== 'frozen') setS('customTimeFlow', 'flow');
+                    }
+                    setS('timeMode', nextMode);
+                    openSub('style');
+                    return;
+                }
+                if (b.dataset.set === 'customTimeFlow') {
+                    tmSetCustomTimeFlow(b.dataset.v);
+                    openSub('style');
+                    return;
+                }
                 const val = (b.dataset.set === 'words' || b.dataset.set === 'autoSummaryEvery') ? parseInt(b.dataset.v) : b.dataset.v;
                 setS(b.dataset.set, val);
                 if (['sumBasis', 'bigAuto', 'bigBasis', 'dayStart', 'bigDayStart', 'bigEvery', 'autoSummaryEvery'].indexOf(b.dataset.set) >= 0) { openSub('summary'); return; }
@@ -5902,6 +7980,42 @@
         }
     }
 
+    // ---------- 开屏（#preloader / #load-spinner 沿用原版酒馆皮肤的选择器，主题 CSS 可直接接管） ----------
+    let splashTimer = null;
+    function hideSplash(instant) {
+        clearTimeout(splashTimer);
+        const el = document.getElementById('preloader');
+        if (!el) return;
+        if (instant) { el.remove(); return; }
+        el.classList.add('tm-splash-out');
+        splashTimer = setTimeout(() => { const cur = document.getElementById('preloader'); if (cur && cur.classList.contains('tm-splash-out')) cur.remove(); }, 300);
+    }
+    function showSplash() {
+        const root = screenEl();
+        if (!root) return;
+        clearTimeout(splashTimer);
+        let el = document.getElementById('preloader');
+        if (!el || !root.contains(el)) {
+            el = document.createElement('div');
+            el.id = 'preloader';
+            el.className = 'tm-splash';
+            el.setAttribute('role', 'dialog');
+            el.setAttribute('aria-label', '开屏');
+            el.innerHTML = `<button id="load-spinner" class="tm-splash-icon" type="button" aria-label="点击进入此时此刻"><span class="tm-splash-ico" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M14 48 Q24 43 32 48 Q40 53 50 48 L50 21 Q40 16 32 21 Q24 26 14 21 Z" fill="#fffdf8" stroke="#e9c9b8" stroke-width="1.5"/><path d="M32 21 V48" stroke="#d8c3ae" stroke-width="1.2"/><path d="M20 27 H28 M20 31 H28 M36 27 H44 M36 31 H44" stroke="#c9b39a" stroke-width="1.6" stroke-linecap="round"/></svg></span></button>`;
+            root.appendChild(el);
+            const sp = el.querySelector('#load-spinner');
+            sp.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); hideSplash(false); });
+        } else {
+            el.classList.remove('tm-splash-out');
+        }
+    }
+    // 从桌面/其它页面切进此时此刻时调用：只有开启开屏且从外部进入才盖开屏
+    function onScreenEnter(prevId) {
+        const fromOutside = !prevId || prevId === 'home-screen';
+        if (fromOutside && SET().splashOn === true) showSplash();
+        else hideSplash(true);
+    }
+
     // ---------- 开关 ----------
     // 只负责把内容画出来，不切屏：switchScreen 进入本屏时的钩子会调用它
     function mount() {
@@ -5919,9 +8033,22 @@
         if (typeof switchScreen === 'function') switchScreen('tmoment-screen');
     }
 
-    function close() {
-        if (curSceneId) { cfg().lastSceneId = curSceneId; saveCfg(); }
-        if (typeof switchScreen === 'function') switchScreen('home-screen');
+    let tmClosing = false;
+    async function close() {
+        if (tmClosing) return;
+        tmClosing = true;
+        try {
+            const sc = curScene();
+            if (sc && (sc.paras || []).length && tmSoloAutoMode() === 'leave' && tmIsCompletableSolo(sc)) {
+                const done = await tmCompleteSoloScene(sc);
+                if (done) {
+                    tmNewSoloPageAfter(sc);
+                    toast('已完结上一页，下次进来是新分页');
+                }
+            }
+            if (curSceneId) { cfg().lastSceneId = curSceneId; saveCfg(); }
+            if (typeof switchScreen === 'function') switchScreen('home-screen');
+        } finally { tmClosing = false; }
     }
 
     function openReader(sceneId) {
@@ -6355,12 +8482,53 @@
         extractMarkers, ensureInviteForMessage, openSurprise, createScene, deleteScene, openReader, renameScene,
         toggleFav: pid => openParaMenu(pid, window.innerWidth / 2, window.innerHeight / 2),
         generateNext, regenerateLast, completeScene: openSettings, closeParaPop,
-        open, close, mount, openInviteModal, acceptInviteCard, markInviteReply, openFavSearch, closeFavSearch,
+        open, close, mount, onScreenEnter, openInviteModal, acceptInviteCard, markInviteReply, openFavSearch, closeFavSearch,
         swipeGreeting, skipGreeting, restoreGreeting, altGreetingsOf, setAltGreetings,
         applyAppearance, pickWallpaperImage,
         docxToText, readCssFileAny, buildCssPreviewDoc,
         debugJudgeBlock: sid => judgeOfflineBlock(cfg().scenes.find(s => s.id === (sid || curSceneId))),
-        debugLoadState: st => { loadState = st; renderStory(); }
+        debugLoadState: st => { loadState = st; renderStory(); },
+        debugAutoSummary: sid => maybeAutoSummary(cfg().scenes.find(s => s.id === (sid || curSceneId))),
+        debugBigSummary: sid => maybeBigSummary(cfg().scenes.find(s => s.id === (sid || curSceneId))),
+        debugParseSummary: raw => tmParseSummaryText(raw),
+        debugParseEvents: (raw, a, b, m) => tmParseEventSummaries(raw, a, b, m || 5),
+        debugParseClosures: raw => tmParsePromiseClosures(raw),
+        debugScenePromises: sid => (cfg().scenes.find(s => s.id === (sid || curSceneId)) || {}).promises || [],
+        debugSceneLongState: sid => { const sc = cfg().scenes.find(s => s.id === (sid || curSceneId)); return sc ? tmComputeLongState(sc) : null; },
+        debugOpenRecords: () => openSummaryRecords(),
+        debugBuildPrompt: sid => sysPrompt(cfg().scenes.find(s => s.id === (sid || curSceneId))),
+        debugSceneClock: sid => tmSceneClock(cfg().scenes.find(s => s.id === (sid || curSceneId))),
+        debugClockNow: sid => tmClockNowMs(cfg().scenes.find(s => s.id === (sid || curSceneId))),
+        debugClockLabel: ms => tmClockLabel(ms),
+        debugApplyTimeJump: (sid, targetMs) => {
+            const sc = cfg().scenes.find(s => s.id === (sid || curSceneId));
+            const j = tmApplyTimeJump(sc, targetMs, { generate: false });
+            renderStory();
+            return j;
+        },
+        debugRemoveTimeMark: pid => tmRemoveTimeMark(pid),
+        debugBuildUserMsg: sid => {
+            const sc = cfg().scenes.find(s => s.id === (sid || curSceneId));
+            return sc ? buildUserMsg(sc) : '';
+        },
+        debugTimeRule: (sid, paras) => {
+            const sc = cfg().scenes.find(s => s.id === (sid || curSceneId));
+            return tmSummaryTimeText(sc, paras || (sc && sc.paras) || []);
+        },
+        debugOpenJumpModal: () => openJumpModal(),
+        debugSyncScene: sid => tmSyncSceneJournals(cfg().scenes.find(s => s.id === (sid || curSceneId))),
+        debugCompleteSolo: sid => tmCompleteSoloScene(cfg().scenes.find(s => s.id === (sid || curSceneId))),
+        debugPrepareVector: sid => tmPrepareVector(cfg().scenes.find(s => s.id === (sid || curSceneId))),
+        debugMemoryBlock: (sid, q) => tmMemoryPromptBlock(cfg().scenes.find(s => s.id === (sid || curSceneId)), q || ''),
+        debugAutoLeave: sid => (async () => {
+            const sc = cfg().scenes.find(s => s.id === (sid || curSceneId));
+            if (!sc || tmSoloAutoMode() !== 'leave' || !tmIsCompletableSolo(sc) || !(sc.paras || []).length) return false;
+            const done = await tmCompleteSoloScene(sc);
+            if (done) tmNewSoloPageAfter(sc);
+            return done;
+        })(),
+        debugApplyChars: ids => applyChars(ids),
+        debugSwitchChar: id => switchChar(id)
     };
     window.MieTmomentUI = {
         acceptInviteFromChat, ignoreInviteFromChat

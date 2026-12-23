@@ -31,13 +31,48 @@ function _newPromptEntry() {
 function _newRegexRule() {
     return {
         id: 'rr_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        name: '',
         pattern: '',
         flags: 'g',
         replacement: '',
-        scope: 'ai', // ai: AI回复显示前 | user: 发送给AI前 | both: 两者
+        applyOnPrompt: true,   // 送 AI 时（拼历史 / 送请求前）
+        applyOnDisplay: true,  // 显示时（气泡渲染前，不改存档）
+        role: 'both',          // both: 双方 | user: 用户 | ai: AI
         enabled: true
     };
 }
+
+/* 正则规则统一语义：applyOnPrompt / applyOnDisplay 两个时机开关 + role 作用对象。
+   兼容旧数据：旧版只有 scope（ai/user/both），界面上的含义是「AI 回复显示前 / 发送给 AI 前 / 两者」，
+   旧代码误把它当角色过滤用了。这里按界面本意迁移：ai → 显示时，user → 送 AI 时，both → 两者都开，
+   作用对象默认「双方」；有显式 applyOnPrompt/applyOnDisplay/role 的新数据直接按字段读。 */
+function chatPresetRuleMeta(rule) {
+    const r = rule || {};
+    const validRole = (r.role === 'user' || r.role === 'ai' || r.role === 'both') ? r.role : '';
+    const hasPhase = r.applyOnPrompt !== undefined || r.applyOnDisplay !== undefined;
+    if (hasPhase) {
+        return {
+            applyOnPrompt: r.applyOnPrompt !== false,
+            applyOnDisplay: r.applyOnDisplay !== false,
+            role: validRole || 'both'
+        };
+    }
+    if (validRole) return { applyOnPrompt: true, applyOnDisplay: true, role: validRole };
+    if (r.scope === 'ai') return { applyOnPrompt: false, applyOnDisplay: true, role: 'both' };
+    if (r.scope === 'user') return { applyOnPrompt: true, applyOnDisplay: false, role: 'both' };
+    return { applyOnPrompt: true, applyOnDisplay: true, role: 'both' };
+}
+window.chatPresetRuleMeta = chatPresetRuleMeta;
+
+function chatPresetRuleDesc(rule) {
+    const m = chatPresetRuleMeta(rule);
+    const phases = [];
+    if (m.applyOnPrompt) phases.push('送 AI 时');
+    if (m.applyOnDisplay) phases.push('显示时');
+    const who = { both: '双方', user: '用户', ai: 'AI' }[m.role] || '双方';
+    return (phases.length ? phases.join(' + ') : '未启用') + ' · ' + who;
+}
+window.chatPresetRuleDesc = chatPresetRuleDesc;
 
 /* ===== 管理列表弹窗 ===== */
 
@@ -327,7 +362,7 @@ function renderChatPresetRegexesReadonly(rules) {
         headRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px;';
         const scopeDiv = document.createElement('div');
         scopeDiv.style.cssText = 'flex:1;font-size:calc(12px * var(--app-font-scale, 1));color:#666;';
-        const scopeText = { ai: 'AI 回复显示前', user: '发送给 AI 前', both: '两者都生效' }[rule.scope || 'ai'] || 'AI 回复显示前';
+        const scopeText = (typeof chatPresetRuleDesc === 'function') ? chatPresetRuleDesc(rule) : '送 AI 时 · 双方';
         scopeDiv.textContent = scopeText + (rule.enabled === false ? ' · 已停用' : '');
         headRow.appendChild(scopeDiv);
         box.appendChild(headRow);
@@ -459,16 +494,33 @@ function renderChatPresetRegexes(rules) {
         enableLabel.appendChild(document.createTextNode('启用'));
         headRow.appendChild(enableLabel);
 
-        const scopeSelect = document.createElement('select');
-        scopeSelect.dataset.regexField = 'scope';
-        scopeSelect.dataset.regexIdx = i;
-        scopeSelect.style.cssText = 'padding:4px 8px;border-radius:8px;border:1px solid #ddd;font-size:calc(12px * var(--app-font-scale, 1));';
-        scopeSelect.innerHTML =
-            '<option value="ai">AI 回复显示前</option>' +
-            '<option value="user">发送给 AI 前</option>' +
-            '<option value="both">两者都生效</option>';
-        scopeSelect.value = rule.scope || 'ai';
-        headRow.appendChild(scopeSelect);
+        const _meta = chatPresetRuleMeta(rule);
+        const mkChk = (field, label, checked) => {
+            const lab = document.createElement('label');
+            lab.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:calc(12px * var(--app-font-scale, 1));color:#666;cursor:pointer;white-space:nowrap;';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = !!checked;
+            cb.dataset.regexField = field;
+            cb.dataset.regexIdx = i;
+            lab.appendChild(cb);
+            lab.appendChild(document.createTextNode(label));
+            return lab;
+        };
+        headRow.appendChild(mkChk('applyOnPrompt', '送 AI 时', _meta.applyOnPrompt));
+        headRow.appendChild(mkChk('applyOnDisplay', '显示时', _meta.applyOnDisplay));
+
+        const roleSelect = document.createElement('select');
+        roleSelect.dataset.regexField = 'role';
+        roleSelect.dataset.regexIdx = i;
+        roleSelect.title = '作用于';
+        roleSelect.style.cssText = 'padding:4px 8px;border-radius:8px;border:1px solid #ddd;font-size:calc(12px * var(--app-font-scale, 1));';
+        roleSelect.innerHTML =
+            '<option value="both">作用于 双方</option>' +
+            '<option value="user">作用于 用户</option>' +
+            '<option value="ai">作用于 AI</option>';
+        roleSelect.value = _meta.role;
+        headRow.appendChild(roleSelect);
 
         headRow.appendChild(document.createElement('div')); // spacer
 
@@ -548,7 +600,9 @@ function _collectRegexRules() {
     for (let i = 0; i < boxes.length; i++) {
         const box = boxes[i];
         const enableCheck = box.querySelector('input[data-regex-field="enabled"]');
-        const scopeSelect = box.querySelector('select[data-regex-field="scope"]');
+        const promptCheck = box.querySelector('input[data-regex-field="applyOnPrompt"]');
+        const displayCheck = box.querySelector('input[data-regex-field="applyOnDisplay"]');
+        const roleSelect = box.querySelector('select[data-regex-field="role"]');
         const patternInput = box.querySelector('input[data-regex-field="pattern"]');
         const flagsInput = box.querySelector('input[data-regex-field="flags"]');
         const replaceInput = box.querySelector('input[data-regex-field="replacement"]');
@@ -558,7 +612,9 @@ function _collectRegexRules() {
             pattern: patternInput.value,
             flags: (flagsInput.value || 'g').replace(/[^gimsuy]/g, ''),
             replacement: replaceInput.value,
-            scope: scopeSelect ? scopeSelect.value : 'ai',
+            applyOnPrompt: promptCheck ? promptCheck.checked : true,
+            applyOnDisplay: displayCheck ? displayCheck.checked : true,
+            role: roleSelect ? roleSelect.value : 'both',
             enabled: enableCheck ? enableCheck.checked : true
         });
     }
@@ -592,10 +648,15 @@ function _collectActiveChatPresets(character, scope) {
     const sc = scope || 'online_solo';
     const collected = [];
     // 本场景所有内置预设：默认那套一直参与；心绪版这类可选的，点启用才叠加
-    _getChatPresets().forEach(p => {
+    const allPresets = _getChatPresets();
+    const selfActive = allPresets.some(p => p && p.isDefault && (p.scope || 'online_solo') === sc
+        && p.contentPack === 'self' && p.enabled !== false);
+    allPresets.forEach(p => {
         if (!p || !p.isDefault) return;
         if ((p.scope || 'online_solo') !== sc) return;
         if (p.enabled === false) return;
+        // 「本体恋」是一整包替代规则：启用时不再叠加默认预设，免得两套聊天规则打架
+        if (selfActive && !p.optIn && p.contentPack !== 'self') return;
         collected.push(p);
     });
     const active = getActiveChatPreset(character, sc);
@@ -656,6 +717,8 @@ function getActiveChatPreset(character, scope) {
     let preset = null;
     // 1. 角色 / 群 专属绑定（只认同一场景的预设，避免把私聊预设套到电话上）
     const boundId = _boundPresetId(character, sc);
+    // '__default__'：显式指定只用内置默认，不跟随全局启用的那套
+    if (boundId === '__default__') return null;
     if (boundId) {
         const bound = presets.find(p => p.id === boundId);
         if (bound && (bound.scope || 'online_solo') === sc) preset = bound;
@@ -675,14 +738,14 @@ function getActiveChatPreset(character, scope) {
     return preset.enabled === false ? null : preset;
 }
 
-/* 板块的注入位置：
-   after_context = 上下文之后（默认，跟在系统规则后面）
-   deep          = 深度注入（更靠前，混在角色设定/背景里）
+/* 板块的注入位置（对齐糯叽叽）：
+   after_context = 按顺序（默认，跟在系统上下文之后，按列表顺序）
+   deep          = 历史深度（插进聊天记录倒数第 N 条之前，N 可填）
    tail          = 尾部锁定（整段提示词的最末尾，模型最后看到）
-   只有线上私聊真的把三处拆开，其他场景结构不同，统一按全部注入。 */
+   线上私聊 / 群聊 / 电话 / 线下都按这三处分开注入。 */
 const PRESET_POSITIONS = {
-    after_context: '上下文之后',
-    deep: '深度注入',
+    after_context: '按顺序',
+    deep: '历史深度',
     tail: '尾部锁定'
 };
 window.PRESET_POSITIONS = PRESET_POSITIONS;
@@ -692,9 +755,33 @@ function _presetEntryPosition(e) {
     return (p === 'deep' || p === 'tail') ? p : 'after_context';
 }
 
+function _presetEntryDepth(e) {
+    const n = parseInt(e && e.depth, 10);
+    return Number.isFinite(n) ? Math.max(0, Math.min(99, n)) : 4;
+}
+window.presetEntryPosition = _presetEntryPosition;
+window.presetEntryDepth = _presetEntryDepth;
+
 function _presetEntryRole(e) {
     const r = e && e.role;
     return (r === 'user' || r === 'assistant') ? r : 'system';
+}
+
+function _presetNames(character) {
+    const isGroup = _isGroupLike(character);
+    const charName = isGroup
+        ? ((character && character.name) || '大家')
+        : ((character && (character.realName || character.name)) || '角色');
+    const userName = isGroup
+        ? ((character && character.me && character.me.nickname) || '用户')
+        : ((character && character.myName) || '用户');
+    return { charName, userName, isGroup };
+}
+
+function _presetVars(character) {
+    return (window.PresetTriggers && typeof window.PresetTriggers.initialVars === 'function')
+        ? window.PresetTriggers.initialVars(character)
+        : {};
 }
 
 /* 预设级生成参数：填了就用预设自己的，留空（undefined）就跟随全局 */
@@ -742,31 +829,27 @@ function _presetRenderContent(text, charName, userName, vars) {
 }
 
 function buildChatPresetPromptSection(character, presetScope, position) {
+    const pos = (position === 'deep' || position === 'tail' || position === 'after_context') ? position : 'after_context';
+    // 历史深度板块走聊天记录，不进系统提示词
+    if (pos === 'deep') return '';
     const presets = _collectActiveChatPresets(character, presetScope);
     if (!presets.length) return '';
-    const isGroup = _isGroupLike(character);
-    const charName = isGroup
-        ? ((character && character.name) || '大家')
-        : ((character && (character.realName || character.name)) || '角色');
-    const userName = isGroup
-        ? ((character && character.me && character.me.nickname) || '用户')
-        : ((character && character.myName) || '用户');
-    const vars = (window.PresetTriggers && typeof window.PresetTriggers.initialVars === 'function')
-        ? window.PresetTriggers.initialVars(character)
-        : {};   // 宏变量：先装触发器写进去的（全局 + 本聊天），再由上往下累计 setvar
+    const { isGroup } = _presetNames(character);
+    const { charName, userName } = _presetNames(character);
+    const vars = _presetVars(character);   // 宏变量：先装触发器写进去的（全局 + 本聊天），再由上往下累计 setvar
     let section = '';
     presets.forEach(preset => {
         // 线下专属「文风」：跟自己写的板块一样参与注入，只在整段的前半部分出现一次
-        if ((!position || position === 'after_context') && preset.styleText && String(preset.styleText).trim()) {
+        if (pos === 'after_context' && preset.styleText && String(preset.styleText).trim()) {
             section += '\n【文风】\n' + String(preset.styleText).trim() + '\n';
         }
         // 角色/群可以单独关掉这套预设里的某几个板块
         const ov = getPresetBlockOverride(character, preset.id);
         const entries = (preset.promptEntries || [])
-            .filter(e => e.enabled !== false && ov[e.id] !== false && (e.content || '').trim())
-            .filter(e => !position || _presetEntryPosition(e) === position);
+            .filter(e => e && e.enabled !== false && ov[e.id] !== false && (e.content || '').trim())
+            .filter(e => _presetEntryPosition(e) === pos);
         if (!entries.length) return;
-        section += '\n\n【聊天预设' + (preset.isDefault ? ' · 默认' : '') + (position && position !== 'after_context' ? ' · ' + PRESET_POSITIONS[position] : '') + '】\n';
+        section += '\n\n【聊天预设' + (preset.isDefault ? ' · 默认' : '') + (pos !== 'after_context' ? ' · ' + PRESET_POSITIONS[pos] : '') + '】\n';
         entries.forEach(e => {
             // setvar 先算进变量表，同一块里后面的 getvar 才读得到
             let content = _presetRenderContent(e.content, charName, userName, vars);
@@ -785,21 +868,84 @@ function buildChatPresetPromptSection(character, presetScope, position) {
     return section;
 }
 
-function applyChatPresetRegex(text, character, scope, presetScope) {
+/* 历史深度板块：返回 { content, depth, role } 列表（depth 0 = 最新消息之后，越大越靠前） */
+function _collectPresetDepthEntries(character, presetScope) {
+    const presets = _collectActiveChatPresets(character, presetScope);
+    if (!presets.length) return [];
+    const { charName, userName } = _presetNames(character);
+    const vars = _presetVars(character);
+    const out = [];
+    presets.forEach(preset => {
+        const ov = getPresetBlockOverride(character, preset.id);
+        (preset.promptEntries || []).forEach(e => {
+            if (!e || e.enabled === false || ov[e.id] === false) return;
+            if (_presetEntryPosition(e) !== 'deep') return;
+            if (!String(e.content || '').trim()) return;
+            let content = _presetRenderContent(e.content, charName, userName, vars).trim();
+            if (!content) return;
+            const role = _presetEntryRole(e);
+            if (e.title && e.title.trim()) content = `<${e.title.trim()}>\n${content}\n</${e.title.trim()}>`;
+            if (role !== 'system') content += `\n（以上一段以 ${role === 'user' ? '我' : '角色'} 的口吻发出）`;
+            out.push({ content, depth: _presetEntryDepth(e), role });
+        });
+    });
+    return out;
+}
+
+/* 把历史深度板块插进聊天记录数组（原地改）：depth=4 -> 插在倒数第 4 条之前 */
+function spliceChatPresetDepthEntries(historySlice, character, presetScope) {
+    if (!Array.isArray(historySlice)) return historySlice;
+    const entries = _collectPresetDepthEntries(character, presetScope);
+    if (!entries.length) return historySlice;
+    const byDepth = new Map();
+    entries.forEach(e => {
+        if (!byDepth.has(e.depth)) byDepth.set(e.depth, []);
+        byDepth.get(e.depth).push(e);
+    });
+    Array.from(byDepth.keys()).sort((a, b) => b - a).forEach(depth => {
+        const group = byDepth.get(depth);
+        const at = Math.max(0, historySlice.length - depth);
+        const neighbor = historySlice[Math.min(at, historySlice.length - 1)] || historySlice[historySlice.length - 1] || null;
+        const ts = (neighbor && neighbor.timestamp) || Date.now();
+        const injects = group.map(e => ({
+            role: e.role === 'user' ? 'user' : (e.role === 'assistant' ? 'assistant' : 'system'),
+            content: e.content,
+            timestamp: ts,
+            _presetDepthInject: true
+        }));
+        historySlice.splice(at, 0, ...injects);
+    });
+    return historySlice;
+}
+window.spliceChatPresetDepthEntries = spliceChatPresetDepthEntries;
+
+/* 预设正则：phase = 'prompt'（送 AI 时）| 'display'（显示时）；target = 'user' | 'ai'（用于 role 过滤） */
+function applyChatPresetRegex(text, character, target, presetScope, phase) {
     if (!text || typeof text !== 'string') return text;
+    const phaseMode = phase === 'display' ? 'display' : 'prompt';
     const sc = presetScope || (_isGroupLike(character) ? 'online_group' : 'online_solo');
     const presets = _collectActiveChatPresets(character, sc);
     if (!presets.length) return text;
+    const { charName, userName } = _presetNames(character);
     let result = text;
     presets.forEach(preset => {
         (preset.regexRules || []).forEach(rule => {
-            if (rule.enabled === false || !rule.pattern) return;
-            const ruleScope = rule.scope || 'ai';
-            if (scope && ruleScope !== 'both' && ruleScope !== scope) return;
+            if (!rule || rule.enabled === false || !rule.pattern) return;
+            const meta = (typeof chatPresetRuleMeta === 'function')
+                ? chatPresetRuleMeta(rule)
+                : { applyOnPrompt: true, applyOnDisplay: true, role: (rule.role || rule.scope || 'both') };
+            if (phaseMode === 'prompt' && !meta.applyOnPrompt) return;
+            if (phaseMode === 'display' && !meta.applyOnDisplay) return;
+            if (target && meta.role !== 'both' && meta.role !== target) return;
             try {
                 const flags = rule.flags || 'g';
                 const re = new RegExp(rule.pattern, flags.includes('g') ? flags : flags + 'g');
-                result = result.replace(re, rule.replacement || '');
+                const repl = String(rule.replacement || '')
+                    .replace(/\{\{\s*char\s*\}\}/gi, charName)
+                    .replace(/\{\{\s*user\s*\}\}/gi, userName)
+                    .replace(/\{角色名\}/g, charName)
+                    .replace(/\{用户名\}/g, userName);
+                result = result.replace(re, repl);
             } catch (e) {
                 console.warn('聊天预设正则无效:', rule.pattern, e.message);
             }
@@ -807,6 +953,7 @@ function applyChatPresetRegex(text, character, scope, presetScope) {
     });
     return result;
 }
+window.applyChatPresetRegex = applyChatPresetRegex;
 
 /* ===== 事件绑定 ===== */
 

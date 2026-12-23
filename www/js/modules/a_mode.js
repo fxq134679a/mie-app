@@ -172,7 +172,12 @@
             };
         }
         if (!text && msg.parts) text = msg.parts.filter(p => p.type === 'text').map(p => p.text).join('');
-        if (msg.role === 'user') return { who: 'me', text };
+        if (msg.role === 'user') {
+            if (typeof applyChatPresetRegex === 'function') {
+                try { text = applyChatPresetRegex(text, chat, 'user', undefined, 'display'); } catch (e) { /* 忽略 */ }
+            }
+            return { who: 'me', text };
+        }
         // 开屏语指令不显示在聊天流里
         text = text.replace(/\[.*?更新开屏语[:：][\s\S]*?\]/g, '').trim();
         // 状态栏卡片指令（角色「状态栏」设置里的正则）不进气泡，内容只在顶栏状态面板里看
@@ -187,6 +192,10 @@
         // 炼金术：纯文本正则（显示前）
         if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
             try { text = window.Alchemy.applyText(text, 'display', 'ai', chat); } catch (e) { /* 忽略 */ }
+        }
+        // 聊天预设正则「显示时」：只改显示，不改存档
+        if (typeof applyChatPresetRegex === 'function') {
+            try { text = applyChatPresetRegex(text, chat, 'ai', undefined, 'display'); } catch (e) { /* 忽略 */ }
         }
         return { who: 'ai', text, name };
     }
@@ -660,7 +669,7 @@
         let lastT = 0;
         let lastKey = null, lastTs = 0;
         chat.history.forEach((msg, index) => {
-            const info = displayOf(msg);
+            const info = displayOf(msg, chat);
             if (info.who === 'hide' || (!info.text && !info.imgs && !info.voice && !info.touch)) return;
             if (msg.timestamp - lastT > 10 * 60 * 1000 ||
                 new Date(msg.timestamp).toDateString() !== new Date(lastT).toDateString()) {

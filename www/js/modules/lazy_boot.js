@@ -79,19 +79,39 @@
         }, 250);
     }
 
-    /* docx 解析库：原来用 defer 从外网 CDN 加载，网络慢会卡住整个启动；改为真正要用时再加载 */
+    /* docx 解析库：优先用本地 libs/mammoth.browser.min.js，没有/加载失败再退回外网 CDN */
 let mammothPromise = null;
 window.ensureMammothLoaded = function () {
     if (typeof mammoth !== 'undefined') return Promise.resolve(true);
     if (mammothPromise) return mammothPromise;
-    mammothPromise = new Promise((resolve) => {
-        const s = document.createElement('script');
-        s.src = 'https://unpkg.com/mammoth@1.4.21/mammoth.browser.min.js';
+    const loadOne = (src) => new Promise((resolve) => {
+        let s = null;
+        try { s = document.createElement('script'); } catch (e) { resolve(false); return; }
+        s.src = src;
         s.async = true;
-        s.onload = () => resolve(typeof mammoth !== 'undefined');
-        s.onerror = () => { window.__mammothFail = true; mammothPromise = null; resolve(false); };
+        // 页面里有 AMD 的 define，UMD 包会注册成 AMD 模块而不挂到 window；加载期间先临时屏蔽
+        const savedDefine = window.define;
+        window.define = undefined;
+        let settled = false;
+        const restore = () => {
+            if (savedDefine !== undefined && window.define !== savedDefine) window.define = savedDefine;
+        };
+        const done = (ok) => {
+            if (settled) return; settled = true; restore();
+            resolve(ok || typeof mammoth !== 'undefined');
+        };
+        s.onload = () => done(typeof mammoth !== 'undefined');
+        s.onerror = () => done(false);
+        setTimeout(() => done(typeof mammoth !== 'undefined'), 6000);
         (document.body || document.head).appendChild(s);
     });
+    mammothPromise = (async () => {
+        if (await loadOne('libs/mammoth.browser.min.js')) return true;
+        if (await loadOne('https://unpkg.com/mammoth@1.4.21/mammoth.browser.min.js')) return true;
+        window.__mammothFail = true;
+        mammothPromise = null;
+        return false;
+    })();
     return mammothPromise;
 };
 

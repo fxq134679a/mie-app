@@ -180,7 +180,7 @@
     flex-basis: 100%; order: 99; display: grid;
     grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
     gap: 6px; padding: 12px; margin-bottom: 8px;
-    border-radius: 12px; background: #ffffffcc; border: 1px dashed rgba(180, 190, 200, .4);
+    border-radius: 0; background: transparent; border: none; box-shadow: none;
     animation: tm-panel-slide-in .2s ease-out;
 }
 @keyframes tm-panel-slide-in { 0% { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
@@ -683,7 +683,41 @@
 .tm-picker-sub{ font-size:11.5px; color:#8b8f98; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tm-picker-check{ width:20px; flex:0 0 auto; color:#3291FF; font-size:14px; font-weight:700; text-align:right; }
 
-/* 顶栏用户头像 */
-#tm-top-user-avatar{ overflow:hidden; padding:0; }
-#tm-top-user-avatar .tm-user-avatar-img{ width:100%; height:100%; object-fit:cover; display:block; border-radius:6px; }
-#tm-top-user-avatar .tm-user-avatar-fb{ display:flex; align-items:center; justify-content:center; width:100%; height:100%; }
+/* 顶栏用户头像：固定 26×26，避免与通用 .tm-header-avatar 的 100% 宽高冲突 */
+#tm-top-user-avatar {
+  width: 26px !important; height: 26px !important;
+  min-width: 26px !important; min-height: 26px !important;
+  max-width: 26px !important; max-height: 26px !important;
+  flex: 0 0 26px !important; box-sizing: border-box;
+  display: inline-flex !important; align-items: center; justify-content: center;
+  overflow: hidden; padding: 0; border-radius: 6px; line-height: 0;
+}
+#tm-top-user-avatar .tm-user-avatar-img {
+  width: 100% !important; height: 100% !important;
+  max-width: 100% !important; max-height: 100% !important;
+  object-fit: cover !important; display: block; border-radius: 6px;
+}
+#tm-top-user-avatar .tm-user-avatar-fb {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%; line-height: 1;
+}
+#tm-top-user-avatar svg { width: 18px; height: 18px; }
+/* ============ 开屏（沿用原版 #preloader / #load-spinner，主题 CSS 可直接接管） ============ */
+#preloader {
+    position: absolute; inset: 0; z-index: 99999;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 42%, #f4efe8 0%, #cfc5b8 100%) center / cover no-repeat;
+    overflow: hidden; cursor: default;
+    opacity: 1; transition: opacity .28s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#preloader.tm-splash-out { opacity: 0; pointer-events: none; }
+#load-spinner {
+    width: 46px; height: 60px; padding: 0; border: 0; margin: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: transparent center / contain no-repeat;
+    cursor: pointer; flex: 0 0 auto;
+    -webkit-tap-highlight-color: transparent;
+}
+#load-spinner .tm-splash-ico { display: flex; width: 100%; height: 100%; }
+#load-spinner .tm-splash-ico svg { display: block; width: 100%; height: 100%; }

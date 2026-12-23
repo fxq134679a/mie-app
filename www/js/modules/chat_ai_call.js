@@ -49,8 +49,12 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     const sbOn = (window.SysBlocks && typeof SysBlocks.scopeOn === 'function')
         ? SysBlocks.scopeOn(chat, 'call_solo')
         : function () { return true; };
-    const worldBooksLimitBreak = (sbOn('worldbook') && _wbCallRes) ? (_wbCallRes.jailbreak || '') : '';
-    const worldBooksBefore = (sbOn('worldbook') && _wbCallRes) ? [_wbCallRes.high, _wbCallRes.medium, _wbCallRes.low].filter(Boolean).join('\n\n') : '';
+    const worldBooksLimitBreak = (sbOn('worldbookJailbreak') && _wbCallRes) ? (_wbCallRes.jailbreak || '') : '';
+    const worldBooksBefore = _wbCallRes ? [
+        sbOn('worldbookHigh') ? _wbCallRes.high : '',
+        sbOn('worldbookMedium') ? _wbCallRes.medium : '',
+        sbOn('worldbookLow') ? _wbCallRes.low : ''
+    ].filter(Boolean).join('\n\n') : '';
     const worldBooksAfter = '';
     const worldBooksGuidelines = '';
 
@@ -106,7 +110,9 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
         systemPrompt += `</参考资料>\n\n`;
 
-        const journalMemory = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
+        const journalMemory = (typeof buildPresetMemoryBlock === 'function')
+            ? buildPresetMemoryBlock(chat, sbOn)
+            : ((sbOn('memoryRecap') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '');
         if (journalMemory) {
             systemPrompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemory}\n</剧情记忆>\n\n`;
         }
@@ -119,7 +125,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
         recentHistory = recentHistory.filter(m => !m.isContextDisabled);
 
-        if (recentHistory.length > 0) {
+        if (recentHistory.length > 0 && sbOn('callLog')) {
             const historyText = recentHistory.map(m => {
                 let content = m.content;
                 if (m.parts && m.parts.length > 0) {
@@ -136,12 +142,14 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         
         systemPrompt += `【动态插入: 通话记录】\n\n`;
         
-        systemPrompt += `[准则]\n为了模拟实时通话的真实感，你需要做出以下调整，完善通话的沉浸感。\n---准则开始---\n`;
-        if (worldBooksGuidelines) systemPrompt += `${worldBooksGuidelines}\n`;
-        systemPrompt += `[实时互动]\n这是实时通话，请保持口语化，模拟真人的说话习惯，语气自然。\n${callType === 'video' ? '你需要同时描述画面/环境音和你的语音内容。' : '你需要描述环境音和你的语音内容。'}\n描述画面/环境音时，请使用描述性语言，第三人称视角，客观平然。\n`;
-        systemPrompt += `---准则结束---\n\n`;
+        if (sbOn('callRules')) {
+            systemPrompt += `[准则]\n为了模拟实时通话的真实感，你需要做出以下调整，完善通话的沉浸感。\n---准则开始---\n`;
+            if (worldBooksGuidelines) systemPrompt += `${worldBooksGuidelines}\n`;
+            systemPrompt += `[实时互动]\n这是实时通话，请保持口语化，模拟真人的说话习惯，语气自然。\n${callType === 'video' ? '你需要同时描述画面/环境音和你的语音内容。' : '你需要描述环境音和你的语音内容。'}\n描述画面/环境音时，请使用描述性语言，第三人称视角，客观平然。\n`;
+            systemPrompt += `---准则结束---\n\n`;
+        }
         
-        systemPrompt += `[对话节奏]\n- 风格：模拟真人通话节奏\n- 数量：可以输出多条消息 \n- 尾声：留给${chat.myName}回应的空间\n\n`;
+        if (sbOn('callRules')) systemPrompt += `[对话节奏]\n- 风格：模拟真人通话节奏\n- 数量：可以输出多条消息 \n- 尾声：留给${chat.myName}回应的空间\n\n`;
         
         systemPrompt += `现在，根据用户的最新发言，继续通话吧。\n`;
         
@@ -184,7 +192,9 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
 
         systemPrompt += `<memoir>\n`
-        const journalMemoryU = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '';
+        const journalMemoryU = (typeof buildPresetMemoryBlock === 'function')
+            ? buildPresetMemoryBlock(chat, sbOn)
+            : ((sbOn('memoryRecap') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '');
 
         if (journalMemoryU) {
             systemPrompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemoryU}\n\n`;
@@ -202,7 +212,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         // 再次过滤掉不应进入上下文的消息
         recentHistory = recentHistory.filter(m => !m.isContextDisabled);
 
-        if (recentHistory.length > 0) {
+        if (recentHistory.length > 0 && sbOn('callLog')) {
             const historyText = recentHistory.map(m => {
                 // 简单清理内容中的特殊标签，避免干扰
                 let content = m.content;
@@ -219,35 +229,42 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
             systemPrompt += `</recent_chat_context>\n\n`;
         }
 
-        systemPrompt += `【重要规则】\n`;
-        systemPrompt += `1. 这是实时通话，请保持口语化，模拟真人的说话习惯，语气自然。\n`;  
-        systemPrompt += `${callType === 'video' ? '你需要同时描述画面/环境音和你的语音内容。' : '你需要描述环境音和你的语音内容。'}\n`;
-        systemPrompt += `2. 描述画面/环境音时，请使用描述性语言，第三人称视角，客观平然。`;
+        if (sbOn('callRules')) {
+            systemPrompt += `【重要规则】\n`;
+            systemPrompt += `1. 这是实时通话，请保持口语化，模拟真人的说话习惯，语气自然。\n`;  
+            systemPrompt += `${callType === 'video' ? '你需要同时描述画面/环境音和你的语音内容。' : '你需要描述环境音和你的语音内容。'}\n`;
+            systemPrompt += `2. 描述画面/环境音时，请使用描述性语言，第三人称视角，客观平然。`;
 
-        if (callContext.some(m => m && m.type === 'sound')) {
-            systemPrompt += `\n3. 【环境音提示说明】\n上下文中出现的[环境音提示：xxx]是${chat.myName}手机自动识别到的TA身边的真实声音（不是TA打字说的话），代表TA的身边正在发生这些事。请把它当作你真实听到的声音，自然地融入回应，不要质疑、不要向TA确认提示本身。`;
+            if (callContext.some(m => m && m.type === 'sound')) {
+                systemPrompt += `\n3. 【环境音提示说明】\n上下文中出现的[环境音提示：xxx]是${chat.myName}手机自动识别到的TA身边的真实声音（不是TA打字说的话），代表TA的身边正在发生这些事。请把它当作你真实听到的声音，自然地融入回应，不要质疑、不要向TA确认提示本身。`;
+            }
+
+            if (chat.bilingualModeEnabled) {
+                systemPrompt += `\n3. 【双语模式】\n`;
+                systemPrompt += `当你的角色的母语为中文以外的语言时，你的**声音消息**回复**必须**严格遵循双语模式下的普通消息格式：[${chat.realName}的声音：{外语原文}「中文翻译」],例如: [${chat.realName}的声音：Of course, I'd love to.「当然，我很乐意。」],中文翻译文本视为系统自翻译，不视为角色的原话;当你的角色想要说中文时，需要根据你的角色设定自行判断对于中文的熟悉程度来造句，并使用普通声音消息的标准格式: [${chat.realName}的声音：{中文消息内容}] 。这条规则的优先级非常高，请务必遵守。格式为：[${chat.realName}的声音：{外语原文}「中文翻译」]。\n`;
+                systemPrompt += `例如：[${chat.realName}的声音：Hello, how are you?「你好，最近怎么样？」]\n`;
+                systemPrompt += `仅有声音消息需要翻译，画面/环境音消息还是以中文输出。`;
+            }
+
+            systemPrompt += `【输出格式】\n`;
+            systemPrompt += `请严格按照以下格式输出（可以发送多条）：\n`;
+            systemPrompt += `${callType === 'video' ? `[${chat.realName}的画面/环境音：描述画面动作或环境声音]\n[${chat.realName}的声音：${chat.realName}说话的内容]` : `[${chat.realName}的环境音：描述环境声音]\n[${chat.realName}的声音：${chat.realName}说话的内容]`}\n`;
         }
-
-        if (chat.bilingualModeEnabled) {
-            systemPrompt += `\n3. 【双语模式】\n`;
-            systemPrompt += `当你的角色的母语为中文以外的语言时，你的**声音消息**回复**必须**严格遵循双语模式下的普通消息格式：[${chat.realName}的声音：{外语原文}「中文翻译」],例如: [${chat.realName}的声音：Of course, I'd love to.「当然，我很乐意。」],中文翻译文本视为系统自翻译，不视为角色的原话;当你的角色想要说中文时，需要根据你的角色设定自行判断对于中文的熟悉程度来造句，并使用普通声音消息的标准格式: [${chat.realName}的声音：{中文消息内容}] 。这条规则的优先级非常高，请务必遵守。格式为：[${chat.realName}的声音：{外语原文}「中文翻译」]。\n`;
-            systemPrompt += `例如：[${chat.realName}的声音：Hello, how are you?「你好，最近怎么样？」]\n`;
-            systemPrompt += `仅有声音消息需要翻译，画面/环境音消息还是以中文输出。`;
-        }
-
-        systemPrompt += `【输出格式】\n`;
-        systemPrompt += `请严格按照以下格式输出（可以发送多条）：\n`;
-        systemPrompt += `${callType === 'video' ? `[${chat.realName}的画面/环境音：描述画面动作或环境声音]\n[${chat.realName}的声音：${chat.realName}说话的内容]` : `[${chat.realName}的环境音：描述环境声音]\n[${chat.realName}的声音：${chat.realName}说话的内容]`}\n`;
     }
 
     // 聊天预设：电话场景单独一套（call_solo），和文字聊天互不干扰
     if (typeof buildChatPresetPromptSection === 'function') {
-        systemPrompt += buildChatPresetPromptSection(chat, 'call_solo');
+        systemPrompt += buildChatPresetPromptSection(chat, 'call_solo', 'after_context');
     }
 
     // 系统板块：把这套预设关掉的内置段落整段删掉
     if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
         systemPrompt = SysBlocks.apply(systemPrompt, chat, 'call_solo');
+    }
+
+    // 尾部锁定：整段提示词最后
+    if (typeof buildChatPresetPromptSection === 'function') {
+        systemPrompt += buildChatPresetPromptSection(chat, 'call_solo', 'tail');
     }
 
     // 2. 构建消息历史
@@ -274,6 +291,11 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
         return { role, content };
     });
+
+    // 聊天预设「历史深度」板块：插进通话上下文（不写回存档）
+    if (typeof spliceChatPresetDepthEntries === 'function') {
+        try { spliceChatPresetDepthEntries(formattedContext, chat, 'call_solo'); } catch (e) { /* 忽略 */ }
+    }
 
     // 找到最后一轮用户消息的起始索引
     let lastUserStartIndex = -1;

@@ -3285,10 +3285,12 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
 }
 #profile-card-modal .pc2-row.one .pc2-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #profile-card-modal .pc2-row.bio .pc2-value {
-    display: -webkit-box;
-    -webkit-line-clamp: 4;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    display: block;
+    -webkit-line-clamp: unset;
+    -webkit-box-orient: initial;
+    overflow: visible;
+    white-space: normal;
+    word-break: break-word;
 }
 #profile-card-modal .pc2-value.is-loading { color: #a8aeb7; }
 

@@ -155,7 +155,6 @@ function startDebugEdit(messageId) {
 
                 if (currentChatType === 'private') {
                     recalculateChatStatus(chat);
-                    if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
                 }
 
                 await saveData(); 
@@ -480,8 +479,6 @@ async function saveMessageEdit() {
                         
                         const html = renderStatusTemplate(statusCfg.replacePattern, match);
                         chat.statusPanel.currentStatusHtml = html;
-                        /* 编辑消息里的状态栏也要同步顶栏短状态 */
-                        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
                         
                         chat.history[messageIndex].isStatusUpdate = true;
                         chat.history[messageIndex].statusSnapshot = {
@@ -669,7 +666,6 @@ async function deleteSingleMessage(messageId) {
     purgeDeletedMessages(chat, new Set([messageId]));
     if (currentChatType === 'private') {
         recalculateChatStatus(chat);
-        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
     }
     await saveData();
     currentPage = 1;
@@ -688,7 +684,6 @@ async function deleteSelectedChatMessages() {
 
     if (currentChatType === 'private') {
         recalculateChatStatus(chat);
-        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
     }
 
     await saveData();

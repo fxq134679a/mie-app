@@ -3,19 +3,60 @@
     'use strict';
 
     var _generating = {}; // charId -> Promise，防并发
-    var PROFILE_VERSION = 3; // 档案提示词版本（v3 增加「网名」）
+    var PROFILE_VERSION = 4; // 档案提示词版本（v4 增加绑定世界书）
 
     function charById(charId) {
         return (db.characters || []).find(function (c) { return c.id === charId; });
     }
 
+    function boundWorldBookText(char) {
+        try {
+            var ids = (char && Array.isArray(char.worldBookIds)) ? char.worldBookIds : [];
+            if (!ids.length) return '';
+            var entries = [];
+            if (typeof wbCollectEntries === 'function') {
+                entries = wbCollectEntries(char) || [];
+            }
+            if (!entries.length) {
+                entries = ids.map(function (id) {
+                    return (db.worldBooks || []).find(function (w) { return w && w.id === id; });
+                }).filter(Boolean).filter(function (w) {
+                    return w.disable !== true && w.enabled !== false && w.type !== 'folder' && String(w.content || '').trim();
+                });
+            }
+            var seen = {}, blocks = [];
+            entries.forEach(function (e) {
+                if (!e || e.disable === true || e.enabled === false) return;
+                var text = String(e.content || '').trim();
+                if (!text) return;
+                var key = String(e.id || '') + '|' + text;
+                if (seen[key]) return;
+                seen[key] = 1;
+                blocks.push((e.name ? ('【' + e.name + '】\n') : '') + text);
+            });
+            var out = blocks.join('\n\n');
+            if (out.length > 16000) out = out.slice(0, 16000) + '\n……（世界书内容较长，已截取前面部分）';
+            return out;
+        } catch (e) {
+            return '';
+        }
+    }
+
     function buildPrompt(char) {
-        return '你是角色档案撰写助手。请根据下面给定的角色设定，为该角色生成一份角色档案。'
+        var wbText = boundWorldBookText(char);
+        var prompt = '你是角色档案撰写助手。请根据下面给定的角色设定，为该角色生成一份角色档案。'
             + '严格按照如下 JSON 格式输出，不要输出任何多余文字、不要使用 markdown 代码块：\n'
             + '{"nickname":"网名，2~10个字，像社交平台昵称，贴合角色性格气质，不带@，不要直接照抄角色姓名或备注名","personality":"性格描述，16~24字，多个特质用顿号分隔","likes":"喜好，2~3项，用顿号分隔，总长不超过18字","quote":"一句个性签名，12~26字，像社交主页上展示的签名（不是TA说过的话），贴合角色性格与气质，不要自带引号","background":"人设背景，60~72字，一段连贯的叙述，写清出身、经历与当前处境，要具体有画面感，不要罗列关键词"}\n\n'
             + '角色姓名：' + (char.realName || '未知') + '\n'
             + '角色昵称：' + (char.remarkName || '') + '\n'
             + '角色人设：' + (char.persona || '（未提供，请合理虚构一份与名字气质相符的设定）');
+        if (wbText) {
+            prompt += '\n\n绑定的世界书（生成档案时必须参考其中的身世、经历、关系、地点与世界观设定，不能和世界书内容冲突）：\n' + wbText;
+        } else {
+            prompt += '\n\n绑定的世界书：（没有绑定世界书，或绑定世界书没有可用内容）';
+        }
+        prompt += '\n\n请综合角色人设与绑定世界书来写这份档案；如果世界书补充了角色的经历或背景，优先采用世界书里的设定。';
+        return prompt;
     }
 
     function parseProfile(raw) {
@@ -115,6 +156,10 @@
             if (typeof resolveAuxiliaryApiConfig !== 'function' || typeof buildChatApiRequest !== 'function' || typeof fetchAiResponse !== 'function') {
                 throw new Error('缺少 API 调用组件');
             }
+            /* 世界书可能是懒加载的，生成前先确保读进来 */
+            if (typeof window.mieEnsureTablesLoaded === 'function') {
+                try { await window.mieEnsureTablesLoaded(['worldBooks']); } catch (e) { /* ignore */ }
+            }
             var apiConfig = resolveAuxiliaryApiConfig('charProfile');
             if (!apiConfig || !apiConfig.url || !apiConfig.key) {
                 throw new Error('未配置 API，请先在 API 设置里填好接口');
@@ -128,6 +173,7 @@
             var raw = await fetchAiResponse(apiConfig, req.requestBody, req.headers, req.endpoint);
             var profile = parseProfile(raw);
             profile.sourcePersona = char.persona || '';
+            profile.sourceWorldBookIds = Array.isArray(char.worldBookIds) ? char.worldBookIds.slice() : [];
             profile.promptVersion = PROFILE_VERSION;
             profile.generatedAt = Date.now();
             char.profile = profile;
@@ -167,7 +213,7 @@
             '<div style="padding:20px 18px 6px;">'
             + '<div id="cp-gen-title" style="font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">生成角色档案？</div>'
             + '<div style="margin-top:8px;font-size:calc(13px * var(--app-font-scale, 1));color:#666;line-height:1.5;">'
-            + '将根据「' + (char.realName || '该角色') + '」的人设用 AI 生成一份仅供自己查看的角色档案。'
+            + '将根据「' + (char.realName || '该角色') + '」的人设和绑定的世界书用 AI 生成一份仅供自己查看的角色档案。'
             + '</div>'
             + '</div>'
             + '<div style="display:flex;border-top:0.5px solid #d9d9de;margin-top:14px;">'
@@ -235,7 +281,7 @@
             '<div style="padding:20px 18px 6px;">'
             + '<div id="cp-regen-title" style="font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">重新生成角色档案？</div>'
             + '<div style="margin-top:8px;font-size:calc(13px * var(--app-font-scale, 1));color:#666;line-height:1.5;">'
-            + '将根据「' + esc(displayName) + '」当前的人设重新生成角色档案，原来的内容会被新档案覆盖。'
+            + '将根据「' + esc(displayName) + '」当前的人设和绑定的世界书重新生成角色档案，原来的内容会被新档案覆盖。'
             + '</div>'
             + '</div>'
             + '<div style="display:flex;border-top:0.5px solid #d9d9de;margin-top:14px;">'

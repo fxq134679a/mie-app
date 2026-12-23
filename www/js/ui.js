@@ -4064,6 +4064,11 @@ const switchScreen = (targetId) => {
     // 此时此刻：从主页图标进来时也必须把内容画出来（否则是一张空壳白屏）
     if (targetId === 'tmoment-screen' && window.MieTmoment && typeof window.MieTmoment.mount === 'function') {
         try { window.MieTmoment.mount(); } catch (e) { /* 渲染失败不影响切屏 */ }
+        try {
+            if (typeof window.MieTmoment.onScreenEnter === 'function') {
+                window.MieTmoment.onScreenEnter(prevScreen ? prevScreen.id : '');
+            }
+        } catch (e) { /* 开屏失败不影响阅读 */ }
     }
 
     // App Store：每次进入重绘已安装列表；微应用运行页按待打开的应用装载 HTML

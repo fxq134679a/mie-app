@@ -433,8 +433,15 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     }
 
     if (bilingualMatch) {
-        const foreignText = bilingualMatch[1].trim();
-        const chineseText = bilingualMatch[2].trim();
+        let foreignText = bilingualMatch[1].trim();
+        let chineseText = bilingualMatch[2].trim();
+        // 预设正则「显示时」：只改显示，不改存档
+        if (typeof applyChatPresetRegex === 'function') {
+            try {
+                foreignText = applyChatPresetRegex(foreignText, chat, 'ai', undefined, 'display');
+                chineseText = applyChatPresetRegex(chineseText, chat, 'ai', undefined, 'display');
+            } catch (e) { /* 忽略单条 */ }
+        }
         const wrapper = document.createElement('div');
         wrapper.dataset.id = id;
         wrapper.className = 'message-wrapper received';
@@ -1470,6 +1477,11 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             bubbleElement.appendChild(chip);
             userText = touchMatch[4].trim();
         }
+        /* 聊天预设正则「显示时」：只改显示，历史里仍保留原文 */
+        if (userText && typeof applyChatPresetRegex === 'function') {
+            try { userText = applyChatPresetRegex(userText, chat, isSent ? 'user' : 'ai', undefined, 'display'); }
+            catch (e) { /* 忽略单条 */ }
+        }
         /* 炼金术：纯文本正则（显示前）。文本清理只影响显示，历史里还是原文 */
         if (userText && window.Alchemy && typeof window.Alchemy.applyText === 'function') {
             try { userText = window.Alchemy.applyText(userText, 'display', isSent ? 'user' : 'ai', chat); }
@@ -1526,6 +1538,12 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             displayedContent = plainTextMatch[1].trim();
         }
         displayedContent = displayedContent.replace(/\[发送时间:.*?\]/g, '').trim();
+
+        /* 聊天预设正则「显示时」：只改显示，历史里仍保留原文 */
+        if (typeof applyChatPresetRegex === 'function') {
+            try { displayedContent = applyChatPresetRegex(displayedContent, chat, isSent ? 'user' : 'ai', undefined, 'display'); }
+            catch (e) { /* 忽略单条 */ }
+        }
 
         /* 炼金术：纯文本正则（显示前）——清理类规则只影响显示，历史里还是原文 */
         if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {

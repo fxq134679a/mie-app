@@ -26,7 +26,8 @@ function altHint(character) {
     const owner = all.find(c => c.id === character.altOf);
     const ownerName = owner ? (owner.realName || owner.name) : '另一个人';
     const exposed = character.altExposed ? '对方已经识破了你，不用再装，按你真实身份和当下心情回应。' : '绝对不许主动承认、暗示或暴露你的真实身份。';
-    let h = `\n[小号潜伏]\n你正在用小号「${character.realName}」和${character.myName}聊天。TA不知道你是谁——你的真实身份是${ownerName}。${exposed}\n对外的身份说法：${character.altPersonaHint || '普通网友'}。\n`;
+    const genderLine = character.altGender ? `你这个小号对外是${character.altGender}性，说话方式、称呼和对外身份都要符合这个性别。` : '';
+    let h = `\n[小号潜伏]\n你正在用小号「${character.realName}」和${character.myName}聊天。TA不知道你是谁——你的真实身份是${ownerName}。${exposed}${genderLine}\n对外的身份说法：${character.altPersonaHint || '普通网友'}。\n`;
     const siblings = all.filter(c => c && c.altOf === character.altOf && c.id !== character.id && c.altSide === 'theirs');
     if (siblings.length) {
         h += `你还用${siblings.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、')}找过同一个人，那都是同一个你在演的别的身份：不要提起这些名字，也不要把那边的事当成这个号知道的。\n`;
@@ -91,10 +92,10 @@ function generatePrivateSystemPrompt(character, wbResult) {
     const sbOn = (window.SysBlocks && typeof SysBlocks.scopeOn === 'function')
         ? SysBlocks.scopeOn(character, 'online_solo')
         : function () { return true; };
-    const worldBooksLimitBreak = sbOn('worldbook') ? (wb.jailbreak || '') : '';
-    const wbHigh = sbOn('worldbook') ? (wb.high || '') : '';
-    const wbMedium = sbOn('worldbook') ? (wb.medium || '') : '';
-    const wbLow = sbOn('worldbook') ? (wb.low || '') : '';
+    const worldBooksLimitBreak = sbOn('worldbookJailbreak') ? (wb.jailbreak || '') : '';
+    const wbHigh = sbOn('worldbookHigh') ? (wb.high || '') : '';
+    const wbMedium = sbOn('worldbookMedium') ? (wb.medium || '') : '';
+    const wbLow = sbOn('worldbookLow') ? (wb.low || '') : '';
     const now = new Date();
     const currentTime = `${now.getFullYear()}年${pad(now.getMonth() + 1)}月${pad(now.getDate())}日 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
     
@@ -251,7 +252,9 @@ function generatePrivateSystemPrompt(character, wbResult) {
         }
         prompt += `</参考资料>\n\n`;
 
-        const journalMemory = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '';
+        const journalMemory = (typeof buildPresetMemoryBlock === 'function')
+            ? buildPresetMemoryBlock(character, sbOn)
+            : ((sbOn('memoryRecap') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '');
         if (journalMemory) {
             prompt += `<剧情记忆>\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemory}\n</剧情记忆>\n\n`;
         }
@@ -268,13 +271,22 @@ function generatePrivateSystemPrompt(character, wbResult) {
 
         prompt += `【动态插入: 聊天记录】\n\n`;
         
-        prompt += `[准则]\n为了模拟线上聊天的真实感，你需要做出以下调整，完善对话的沉浸感。\n---准则开始---\n`;
-        if (character.momentsEnabled !== false && sbOn('moments')) {
-            prompt += `<朋友圈互动须知>\n【真实朋友圈】\n鼓励进行朋友圈的动态发布与互动\n - ${character.realName}拥有自己的社交圈和真实生活运转，发布动态无需理由，可以是碎碎念/胡言乱语/抽象/想发就发/和上下文无关/指桑骂槐/展示生活痕迹/生活中的小确幸/文艺抒情/心得体会/小作文等等...\n - 可以只发布/回复朋友圈而不回复{{user}}消息，比如和{{user}}吵架/闹别扭/阴阳怪气/吃醋之类的情景，可以由此自由衍生\n - 和<状态栏格式>可以同时存在，先后输出\n - 若有明确的社交圈，则鼓励模拟${character.realName}的社交圈角色进行评论区的互动\n</朋友圈互动须知>\n`;
+        const ttShowMomentsGuide = character.momentsEnabled !== false && sbOn('moments');
+        const ttShowHuman = sbOn('humanlike');
+        const ttShowDiscipline = sbOn('discipline');
+        if (ttShowHuman || ttShowDiscipline || ttShowMomentsGuide) {
+            prompt += `[准则]\n为了模拟线上聊天的真实感，你需要做出以下调整，完善对话的沉浸感。\n---准则开始---\n`;
+            if (ttShowMomentsGuide) {
+                prompt += `<朋友圈互动须知>\n【真实朋友圈】\n鼓励进行朋友圈的动态发布与互动\n - ${character.realName}拥有自己的社交圈和真实生活运转，发布动态无需理由，可以是碎碎念/胡言乱语/抽象/想发就发/和上下文无关/指桑骂槐/展示生活痕迹/生活中的小确幸/文艺抒情/心得体会/小作文等等...\n - 可以只发布/回复朋友圈而不回复{{user}}消息，比如和{{user}}吵架/闹别扭/阴阳怪气/吃醋之类的情景，可以由此自由衍生\n - 和<状态栏格式>可以同时存在，先后输出\n - 若有明确的社交圈，则鼓励模拟${character.realName}的社交圈角色进行评论区的互动\n</朋友圈互动须知>\n`;
+            }
+            if (ttShowHuman) {
+                prompt += `[丰富剧情]\n在普通人的生活里，生活中的点点琐碎和细节构成了平凡又丰富多彩的真实生活。\n维持${character.realName}的真实生活运转。\n\n`;
+            }
+            if (ttShowDiscipline) {
+                prompt += `[破开套路]\n本次回复必须与历史记录的最后一轮${character.realName}回复在【消息条数】、【其他消息格式出现位置】做出区别。对于除普通消息以外的消息格式，杜绝出现在同一位置。（如回复五条消息，引用消息一直是第一条这种情况）\n`;
+            }
+            prompt += `---准则结束---\n\n`;
         }
-        prompt += `[丰富剧情]\n在普通人的生活里，生活中的点点琐碎和细节构成了平凡又丰富多彩的真实生活。\n维持${character.realName}的真实生活运转。\n\n`;
-        prompt += `[破开套路]\n本次回复必须与历史记录的最后一轮${character.realName}回复在【消息条数】、【其他消息格式出现位置】做出区别。对于除普通消息以外的消息格式，杜绝出现在同一位置。（如回复五条消息，引用消息一直是第一条这种情况）\n`;
-        prompt += `---准则结束---\n\n`;
         
         const minReply = character.replyCountMin || 1;
         const maxReply = character.replyCountMax || 6;
@@ -346,7 +358,9 @@ function generatePrivateSystemPrompt(character, wbResult) {
     }
 
     prompt += `<memoir>\n`
-    const journalMemoryU = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '';
+    const journalMemoryU = (typeof buildPresetMemoryBlock === 'function')
+        ? buildPresetMemoryBlock(character, sbOn)
+        : ((sbOn('memoryRecap') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '');
 
     if (journalMemoryU) {
         prompt += `【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${journalMemoryU}\n\n`;
@@ -533,7 +547,7 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
        outputFormats += `\n     m) HTML模块: {HTML内容}。这是一种特殊的、用于展示丰富样式的小卡片消息，格式必须为纯HTML+行内CSS，你可以用它来创造更有趣的互动。`;
    }
     const statusCfg = getStatusConfig(character);
-    if (character.statusPanel && character.statusPanel.enabled && statusCfg.promptSuffix) {
+    if (character.statusPanel && character.statusPanel.enabled && sbOn('status') && statusCfg.promptSuffix) {
         prompt += `<状态栏格式>\n16. 额外输出要求：${statusCfg.promptSuffix}\n`;
         prompt += `状态栏中「关系」「好感度」等进度类字段必须如实反映当前聊天的真实进展：人设里写的恋爱/亲密关系属于长期剧情走向，不是当前状态；若当前还处于刚认识/朋友阶段，状态栏必须照实写当前阶段，不许提前套用人设里的恋爱状态。\n`;
         if (character.altOf && character.altSide === 'theirs' && !character.altExposed) {
@@ -554,18 +568,21 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
     let maxReply = parseInt(character.replyCountMax, 10) || 8;
     if (minReply < 1) minReply = 1;
     if (maxReply < minReply) maxReply = minReply;
-    if (character.replyCountEnabled) {
+    if (sbOn('humanlike') || sbOn('discipline')) {
         prompt += `<Chatting Guidelines>\n`
-        prompt += `18. **对话节奏**: 你需要模拟真人的聊天习惯，你可以一次性生成多条短消息。每次回复消息条数**必须**严格限定在**${minReply}-${maxReply}条以内**，**关键规则**：请保持回复长度的**随机性和多样性**。**除非**你的设定偏向活跃或情绪波动大或是特殊情况下，否则**不要**触碰 ${maxReply} 条的上限。\n`;
-    } else {
-        prompt += `<Chatting Guidelines>\n`
-        prompt += `18. **对话节奏**: 你需要模拟真人的聊天习惯，你可以一次性生成多条短消息。每次回复3-8条消息之内，**关键规则**：请保持回复消息数量的**随机性和多样性**。\n`;
+        if (sbOn('humanlike')) {
+            if (character.replyCountEnabled) {
+                prompt += `18. **对话节奏**: 你需要模拟真人的聊天习惯，你可以一次性生成多条短消息。每次回复消息条数**必须**严格限定在**${minReply}-${maxReply}条以内**，**关键规则**：请保持回复长度的**随机性和多样性**。**除非**你的设定偏向活跃或情绪波动大或是特殊情况下，否则**不要**触碰 ${maxReply} 条的上限。\n`;
+            } else {
+                prompt += `18. **对话节奏**: 你需要模拟真人的聊天习惯，你可以一次性生成多条短消息。每次回复3-8条消息之内，**关键规则**：请保持回复消息数量的**随机性和多样性**。\n`;
+            }
+        }
+        if (sbOn('discipline')) {
+            prompt += `19. **特殊消息格式的使用原则**：(1)请把除普通消息外的其他特殊消息视为增强互动的“调味剂”，遵循**自然、主动、多样化触发逻辑。同种消息格式不要重复频繁发送，不同消息格式不要用户不提就一直不发**。\n(2)注意在本回合消息列里，特殊消息插入位置的随机性，每轮必须和上一回合插入位置不同。\n`;
+            prompt += `20. 🌟**防复读对话**🌟：在本轮回复中，你**必须**区别于先前的聊天记录进行句式和词汇的变换，**绝对不要**重复或模仿历史记录中的文本结构，保持自然、随机和多样性。\n`;
+        }
+        prompt += `</Chatting Guidelines>\n`
     }
-    
-    prompt += `19. **特殊消息格式的使用原则**：(1)请把除普通消息外的其他特殊消息视为增强互动的“调味剂”，遵循**自然、主动、多样化触发逻辑。同种消息格式不要重复频繁发送，不同消息格式不要用户不提就一直不发**。\n(2)注意在本回合消息列里，特殊消息插入位置的随机性，每轮必须和上一回合插入位置不同。\n`;
-    prompt += `20. 🌟**防复读对话**🌟：在本轮回复中，你**必须**区别于先前的聊天记录进行句式和词汇的变换，**绝对不要**重复或模仿历史记录中的文本结构，保持自然、随机和多样性。\n`;
-
-    prompt += `</Chatting Guidelines>\n`
 
     // 生图规则（绘图工坊里维护）：管角色发不发照片、图片描述怎么写
     if (typeof buildImageRulesPromptSection === 'function') {
@@ -580,22 +597,8 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
     }
 
     // 聊天预设：按板块自己选的注入位置分三处塞（支持 {角色名} {用户名} 变量）
-    // 深度注入 = 尽量塞到角色设定那一段后面，让它像背景设定而不是临时规则
+    // 按顺序 = 跟在上下文之后；历史深度 = 由 chat_ai.js 插进聊天记录；尾部锁定 = 整段提示词最后
     if (typeof buildChatPresetPromptSection === 'function') {
-        const deepTxt = buildChatPresetPromptSection(character, 'online_solo', 'deep');
-        if (deepTxt) {
-            const anchors = ['</角色设定>', '【用户人设】', '<Chatting Guidelines>'];
-            let placed = false;
-            for (let i = 0; i < anchors.length && !placed; i++) {
-                const at = prompt.indexOf(anchors[i]);
-                if (at >= 0) {
-                    const cut = at + anchors[i].length;
-                    prompt = prompt.slice(0, cut) + deepTxt + prompt.slice(cut);
-                    placed = true;
-                }
-            }
-            if (!placed) prompt += deepTxt;
-        }
         prompt += buildChatPresetPromptSection(character, 'online_solo', 'after_context');
     }
 
@@ -604,14 +607,14 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
     prompt += tmomentHint(character);
     prompt += tmInvitePendingHint(character);
 
-    // 尾部锁定：整段提示词的最后，模型最后看到的内容
-    if (typeof buildChatPresetPromptSection === 'function') {
-        prompt += buildChatPresetPromptSection(character, 'online_solo', 'tail');
-    }
-
     // 系统板块：把这套预设关掉的内置段落整段删掉（放在最后，前面拼好的东西一起过一遍）
     if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
         prompt = SysBlocks.apply(prompt, character, 'online_solo');
+    }
+
+    // 尾部锁定：整段提示词的最后，模型最后看到的内容
+    if (typeof buildChatPresetPromptSection === 'function') {
+        prompt += buildChatPresetPromptSection(character, 'online_solo', 'tail');
     }
 
     return prompt;

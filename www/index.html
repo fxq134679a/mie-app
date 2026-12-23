@@ -197,7 +197,7 @@
     <link rel="stylesheet" href="css/modules/widget_market.css?v=20261218wfull1">
     <link rel="stylesheet" href="css/modules/cot_settings.css">
     <link rel="stylesheet" href="css/modules/cot_glass.css?v=7">
-    <link rel="stylesheet" href="css/modules/preset_glass.css?v=3">
+    <link rel="stylesheet" href="css/modules/preset_glass.css?v=20261225pg1">
     <link rel="stylesheet" href="css/modules/alts_glass.css?v=20261215blk4">
     <link rel="stylesheet" href="css/modules/alchemy.css?v=20261215al1"> <!-- 炼金术 App（正则 / HTML 模板） -->
     <link rel="stylesheet" href="css/modules/video_call.css?v=20261211fs1">
@@ -241,7 +241,7 @@
     <link rel="stylesheet" href="css/modules/char_settings_bg.css?v=20261212csb1">
     
     <!-- Other Styles -->
-    <link rel="stylesheet" href="contacts.css?v=20261221fr1">
+    <link rel="stylesheet" href="contacts.css?v=20261224cp1">
     <link rel="stylesheet" href="more_menu.css?v=20261220sb1">
     <link rel="stylesheet" href="more-menu-v3.css?v=20261211mbp1">
     <link rel="stylesheet" href="css/liquid-glass.css?v=20261221lg1"> <!-- iOS 液态玻璃材质（App Store 页面使用） -->
@@ -853,7 +853,7 @@
                 <div class="menu-item" id="wb-menu-new-folder">新建世界书</div>
                 <div class="menu-item" id="wb-menu-new-entry">新建条目</div>
                 <div class="menu-item" id="wb-menu-multi-select">多选整理</div>
-                                <div class="menu-item" id="wb-menu-import-txt">导入 TXT 条目</div>
+                                <div class="menu-item" id="wb-menu-import-txt">导入文本 / 文档条目</div>
                 <div class="menu-item" id="wb-menu-import-json">导入世界书 JSON</div>
                 <div class="menu-item" id="wb-menu-batch-adv" style="display: none;">整本酒馆进阶</div>
                 <div class="menu-item" id="wb-menu-manage-cats" style="display: none;">管理分类</div>
@@ -1936,7 +1936,7 @@
                                 <button type="button" id="chat-preset-add-regex-btn" class="btn btn-small btn-secondary" style="margin:0;padding:4px 10px;">+ 添加正则</button>
                             </div>
                             <div id="chat-preset-regex-list" style="display:flex;flex-direction:column;gap:10px;"></div>
-                            <div style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;margin-top:6px;">正则在 AI 回复显示前生效（也可作用于发送内容），支持 JavaScript 正则语法。</div>
+                            <div style="font-size:calc(12px * var(--app-font-scale, 1));color:#999;margin-top:6px;">「送 AI 时」在拼历史/送请求前生效，「显示时」只改气泡显示；作用对象可选 双方 / 用户 / AI。</div>
                         </div>
                         <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end;">
                             <button type="button" id="chat-preset-editor-cancel" class="btn btn-secondary" style="width:auto;padding:10px 22px;">取消</button>
@@ -6052,7 +6052,7 @@
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261223bkt1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261224st2"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -6087,7 +6087,7 @@
 <script src="js/lsdb.js?v=20261211fs1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
 <script src="js/perf_tune.js?v=20261216perf3"></script>
 <script src="js/perf_pause.js?v=20261217opt1"></script>
-<script src="js/db.js?v=20261223jj1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/db.js?v=20261224self2"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261216wb3"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <!-- MDX 词典引擎（韩语学习模式） -->
@@ -6131,26 +6131,26 @@
 <script src="js/modules/character_import.js?v=20261217opt3"></script>
 <script src="js/modules/frame_media.js?v=20261218bak2"></script>
     <script src="js/modules/backup_extras.js?v=20261218bak2"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
-<script src="js/modules/chat_render.js?v=20261223bkt1"></script>
+<script src="js/modules/chat_render.js?v=20261224preset1"></script>
 <script src="js/modules/chat_archives.js?v=20261217opt3"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261212style2"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
     <script src="js/modules/jjwxc_emoji.js?v=20261223jj1"></script> <!-- 默认「晋江表情」分组素材表 + 首次安装 -->
-<script src="js/modules/chat_ai_prompt.js?v=20261220dy1"></script>
-<script src="js/modules/chat_ai_call.js?v=20261223cot2"></script>
-    <script src="js/modules/chat_ai.js?v=20261223bkt1"></script>
+<script src="js/modules/chat_ai_prompt.js?v=20261224preset3"></script>
+<script src="js/modules/chat_ai_call.js?v=20261224preset3"></script>
+    <script src="js/modules/chat_ai.js?v=20261224preset1"></script>
 <script src="js/modules/chat_features.js?v=20261223cards1"></script>
-<script src="js/modules/chat_ops.js?v=20261218hb1"></script>
+<script src="js/modules/chat_ops.js?v=20261224st1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
 <script src="js/modules/keepsake.js?v=20261221ks6"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
 <script src="js/modules/group_voice_call.js?v=20261211fs1"></script> <!-- 群语音通话：骨架与生命周期 -->
-<script src="js/modules/group_voice_ai.js?v=20261211fs1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
+<script src="js/modules/group_voice_ai.js?v=20261224preset1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
 <script src="js/modules/hongbao.js?v=20261223cards1"></script>
-<script src="js/chat.js?v=20261222peek1"></script>
-<script src="js/alts.js?v=20261218sp4"></script>
-    <script src="js/modules/block_outreach.js?v=20261215blk5"></script>
+<script src="js/chat.js?v=20261224st1"></script>
+<script src="js/alts.js?v=20261224alt1"></script>
+    <script src="js/modules/block_outreach.js?v=20261224alt1"></script>
 <script src="js/modules/alts_center.js?v=20261218cj1"></script> <!-- 陌生人与小号：总控页 -->
-<script src="js/group_chat.js?v=20261223cards1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
+<script src="js/group_chat.js?v=20261224preset3"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261211fs1"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261211imp1"></script> <!-- 气泡库 -->
 <script src="js/contacts.js?v=20261221fr1"></script> <!-- 联系人：好友列表、名片 -->
@@ -6171,7 +6171,7 @@
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261223cards4"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261223cot2"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261224st1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261216fold1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -6589,8 +6589,8 @@ export default {
 <script src="js/modules/settings_background.js?v=20261212bg3"></script> <!-- 设置App「后台与保活」折叠组 -->
 <script src="js/modules/cloud_keepalive.js?v=20261211fs1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
 <script src="js/modules/settings_api.js?v=20261216fold1"></script> <!-- API 设置与预设 -->
-<script src="js/modules/settings_chat_presets.js?v=20261217opt3"></script> <!-- 聊天预设 -->
-    <script src="js/modules/sys_blocks.js?v=20261223cot2"></script> <!-- 系统板块库：内置提示词段落按预设开关 -->
+<script src="js/modules/settings_chat_presets.js?v=20261224self1"></script> <!-- 聊天预设 -->
+    <script src="js/modules/sys_blocks.js?v=20261224sb1"></script> <!-- 系统板块库：内置提示词段落按预设开关 -->
     <script src="js/modules/preset_credit.js?v=20261216cr1"></script> <!-- 预设署名 / 底子来源 / 作者锁 -->
     <script src="js/modules/preset_triggers.js?v=20261215pd1"></script> <!-- 预设触发器规则 -->
 <script src="js/modules/alchemy.js?v=20261215al1"></script> <!-- 炼金术：正则 / HTML 模板（炼金术） -->
@@ -6613,7 +6613,7 @@ export default {
 <script src="js/modules/contacts_bg.js?v=20261217pp1"></script> <!-- Friends 联系人页背景设置 -->
 <script src="js/modules/menu_bg.js?v=20261217pp1"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
 <script src="js/modules/char_settings_bg.js?v=20261212csb1"></script> <!-- 角色设置页夜间背景预设（复用 Menu 预设） -->
-<script src="js/modules/char_profile.js?v=20261220cp1"></script> <!-- 角色档案自动生成 -->
+<script src="js/modules/char_profile.js?v=20261224cp1"></script> <!-- 角色档案自动生成 -->
 <script src="js/modules/search.js?v=20261211fs1"></script> <!-- 聊天记录搜索模块 -->
 <script src="js/modules/search_glass.js?v=20261211fs1"></script> <!-- 搜索页：iOS 液态玻璃 + 日夜背景 -->
 <script src="js/modules/battery_interaction.js?v=20261211fs1"></script> <!-- 电量交互模块 -->
@@ -6689,7 +6689,7 @@ export default {
 <script src="js/modules/snow_post.js?v=20261223sn1"></script> <!-- A 模式：下雪/雪球/雪人/烟花 + 桌宠设置开关（与小螃蟹互斥） -->
 <script src="js/lib/blue-tears/blue-tears.js?v=20261223bt2"></script> <!-- A 模式侧栏主题：蓝眼泪夜潮背景（xin-chao-Blue-Tears，非商用许可，见 js/lib/blue-tears） -->
 <script src="js/modules/blue_tears_sidebar.js?v=20261223bt3"></script> <!-- A 模式：抽屉「侧栏主题」开关 + 蓝眼泪调节面板 -->
-<script src="js/modules/a_mode.js?v=20261223bkt1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261224preset1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
 <script src="js/modules/chat_pat.js?v=20261223pat3"></script> <!-- 拍一拍（仅 WECHAT 模式）：双击角色头像 -->
 <script src="js/modules/c_mode.js?v=20261223bkt1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
@@ -6702,11 +6702,11 @@ export default {
     <script src="js/modules/couple_coupon_card.js?v=20261223cp16"></script> <!-- 情侣空间：聊天 H5 情侣券卡 -->
     <script src="js/modules/couple_anniv_hint.js?v=20261223ah1"></script> <!-- 情侣空间：聊天里识别纪念日并提示加入 -->
 <script src="js/modules/app_store.js?v=20261221as9"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
-<script src="js/modules/lazy_apps.js?v=20261221wb1"></script>
+<script src="js/modules/lazy_apps.js?v=20261225green2"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>
     <script src="js/main.js?v=20261223jj1"></script>
 <script src="js/modules/loading_animations.js?v=20261211fs1"></script> <!-- 全局加载动画接管器 -->
-<script src="js/modules/lazy_boot.js?v=20261217opt3"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
+<script src="js/modules/lazy_boot.js?v=20261224wb4"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->
 
 <!-- 非关键 CDN：全部 body 末尾 defer+async，不阻塞 DOMContentLoaded 和渲染 -->

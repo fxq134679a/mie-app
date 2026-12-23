@@ -140,10 +140,13 @@ html body #preset-app-screen.pg-glass .pa-more {
 }
 html body #preset-app-screen.pg-glass .pa-btn.is-on,
 html body #preset-app-screen.pg-glass .pa-dialog-btn.is-primary,
-html body #preset-app-screen.pg-glass .pa-foot-btn.is-primary {
-    background: var(--pg-ink) !important;
+html body #preset-app-screen.pg-glass .pa-foot-btn.is-primary,
+html body #preset-app-screen.pg-glass .pa-ed-done,
+html body #preset-app-screen.pg-glass .pa-ed-multi-btn.is-on {
+    background: #000 !important;
     color: #fff !important;
-    border-color: transparent !important;
+    border-color: #000 !important;
+    box-shadow: none !important;
 }
 html body #preset-app-screen.pg-glass .pa-btn:active,
 html body #preset-app-screen.pg-glass .pa-more:active,

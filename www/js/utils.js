@@ -615,6 +615,10 @@ function buildJournalMemoryBlock(char, opts) {
     const list = (char && Array.isArray(char.memoryJournals)) ? char.memoryJournals : [];
     if (!list.length) return '';
     const o = opts || {};
+    const skipLong = !!o.skipLong;       // 关掉「长期记忆（事实 / 自我认知）」
+    const skipBridge = !!o.skipBridge;   // 关掉「牵绊记忆（从前 / 挂念 / 约定）」
+    const skipRecap = !!o.skipRecap;     // 关掉「剧情总结（相关原文 / 重点 / 提要）」
+    if (skipLong && skipBridge && skipRecap) return '';
     let recentN = o.recentN || 8;       // 未收藏的最多带几篇提要
     // 此时此刻的「线上记忆注入深度」：0/空＝全部，N＝只带最近 N 篇
     try {
@@ -629,91 +633,101 @@ function buildJournalMemoryBlock(char, opts) {
     // ① 相关原文（检索当前话题）
     let relevant = [];
     let recallQuery = '';
-    try {
-        const q = String(o.query || '').trim() ||
-            ((window.MemoryCore && window.MemoryCore.lastUserText) ? window.MemoryCore.lastUserText(char, 120) : '');
-        recallQuery = q;
-        if (q && window.MemoryCore && typeof window.MemoryCore.retrieve === 'function') {
-            // 条数交给 MemoryCore 的「每次带 N 条」决定，这里只在调用方明确指定时才覆盖
-            const ro = { perChars: o.perChars || 220, budget: o.retrieveBudget || 900 };
-            if (o.maxHits) ro.maxHits = o.maxHits;
-            relevant = window.MemoryCore.retrieve(char, q, ro);
-        }
-    } catch (e) { /* 检索失败就退回纯提要，不影响聊天 */ }
+    if (!skipRecap) {
+        try {
+            const q = String(o.query || '').trim() ||
+                ((window.MemoryCore && window.MemoryCore.lastUserText) ? window.MemoryCore.lastUserText(char, 120) : '');
+            recallQuery = q;
+            if (q && window.MemoryCore && typeof window.MemoryCore.retrieve === 'function') {
+                // 条数交给 MemoryCore 的「每次带 N 条」决定，这里只在调用方明确指定时才覆盖
+                const ro = { perChars: o.perChars || 220, budget: o.retrieveBudget || 900 };
+                if (o.maxHits) ro.maxHits = o.maxHits;
+                relevant = window.MemoryCore.retrieve(char, q, ro);
+            }
+        } catch (e) { /* 检索失败就退回纯提要，不影响聊天 */ }
+    }
     const relIds = new Set(relevant.map(r => r.jid));
 
     // ② 收藏全文 + ③ 近期提要
     const fav = [], brief = [];
-    const idSet = new Set(list.filter(Boolean).map(j => j.id));
-    list.forEach(j => {
-        if (!j) return;
-        const title = String(j.title || '无题').trim() || '无题';
-        const content = String(j.content || '').trim();
-        if (!content && !title) return;
-        /* 子总结的父级大总结也在的话，提要里只留大总结，免得同一段讲两遍 */
-        if (j.parentId && idSet.has(j.parentId)) return;
-        if (j.isFavorited) {
-            fav.push('标题：' + title + '\n内容：' + content);
-        } else if (!relIds.has(j.id)) {
-            const cut = content.length > briefChars ? content.slice(0, briefChars) + '…' : content;
-            brief.push('《' + title + '》' + (cut || '（暂无正文）'));
-        }
-    });
+    if (!skipRecap) {
+        const idSet = new Set(list.filter(Boolean).map(j => j.id));
+        list.forEach(j => {
+            if (!j) return;
+            const title = String(j.title || '无题').trim() || '无题';
+            const content = String(j.content || '').trim();
+            if (!content && !title) return;
+            /* 子总结的父级大总结也在的话，提要里只留大总结，免得同一段讲两遍 */
+            if (j.parentId && idSet.has(j.parentId)) return;
+            if (j.isFavorited) {
+                fav.push('标题：' + title + '\n内容：' + content);
+            } else if (!relIds.has(j.id)) {
+                const cut = content.length > briefChars ? content.slice(0, briefChars) + '…' : content;
+                brief.push('《' + title + '》' + (cut || '（暂无正文）'));
+            }
+        });
+    }
 
     let out = '';
     // ⓿ 长期事实 + 角色自我认知：最稳的一层，先占位
     let head = '';
     try {
         if (char && window.MemoryCore) {
-            if (typeof window.MemoryCore.factsForPrompt === 'function') {
-                const facts = window.MemoryCore.factsForPrompt(char, { max: o.factMax || 10, minConf: o.factMinConf || 0.3 });
-                if (facts.length) {
-                    head += '【长期记忆（事实，别记错）】\n' +
-                        facts.map(f => '- ' + String(f.text || '').trim() + (f.pinned ? '（重点）' : '')).join('\n') + '\n\n';
+            if (!skipLong) {
+                if (typeof window.MemoryCore.factsForPrompt === 'function') {
+                    const facts = window.MemoryCore.factsForPrompt(char, { max: o.factMax || 10, minConf: o.factMinConf || 0.3 });
+                    if (facts.length) {
+                        head += '【长期记忆（事实，别记错）】\n' +
+                            facts.map(f => '- ' + String(f.text || '').trim() + (f.pinned ? '（重点）' : '')).join('\n') + '\n\n';
+                    }
+                }
+                if (typeof window.MemoryCore.selfBlock === 'function') {
+                    const sb = window.MemoryCore.selfBlock(char);
+                    if (sb) head += sb + '\n\n';
                 }
             }
-            if (typeof window.MemoryCore.selfBlock === 'function') {
-                const sb = window.MemoryCore.selfBlock(char);
-                if (sb) head += sb + '\n\n';
-            }
-            // 从前：聊天之前/之外一起经历过的事，按故事时间排（先讲底子）
-            if (typeof window.MemoryCore.bygonesBlock === 'function') {
-                const bb = window.MemoryCore.bygonesBlock(char, o.bygoneMax || 6);
-                if (bb) head += bb + '\n\n';
-            }
-            // 挂念：TA 还惦记着的事。注入了就算「提过」，同一天只计一次
-            if (typeof window.MemoryCore.followupsForPrompt === 'function') {
-                const fu = window.MemoryCore.followupsForPrompt(char, o.followMax || 4);
-                if (fu.length) {
-                    head += window.MemoryCore.followupsBlock(char, o.followMax || 4) + '\n\n';
-                    try { window.MemoryCore.noteFollowupMentioned(char, fu.map(x => x.id)); } catch (e2) { }
+            if (!skipBridge) {
+                // 从前：聊天之前/之外一起经历过的事，按故事时间排（先讲底子）
+                if (typeof window.MemoryCore.bygonesBlock === 'function') {
+                    const bb = window.MemoryCore.bygonesBlock(char, o.bygoneMax || 6);
+                    if (bb) head += bb + '\n\n';
                 }
-            }
-            // 约定：还没兑现的约定，提醒角色别忘（只在有未兑现的时候才出现）
-            if (typeof window.MemoryCore.promisesBlock === 'function') {
-                const pb = window.MemoryCore.promisesBlock(char, o.promiseMax || 4);
-                if (pb) head += pb + '\n\n';
+                // 挂念：TA 还惦记着的事。注入了就算「提过」，同一天只计一次
+                if (typeof window.MemoryCore.followupsForPrompt === 'function') {
+                    const fu = window.MemoryCore.followupsForPrompt(char, o.followMax || 4);
+                    if (fu.length) {
+                        head += window.MemoryCore.followupsBlock(char, o.followMax || 4) + '\n\n';
+                        try { window.MemoryCore.noteFollowupMentioned(char, fu.map(x => x.id)); } catch (e2) { }
+                    }
+                }
+                // 约定：还没兑现的约定，提醒角色别忘（只在有未兑现的时候才出现）
+                if (typeof window.MemoryCore.promisesBlock === 'function') {
+                    const pb = window.MemoryCore.promisesBlock(char, o.promiseMax || 4);
+                    if (pb) head += pb + '\n\n';
+                }
             }
         }
     } catch (e) { /* 没有事实层也不影响 */ }
-    if (relevant.length) {
-        out = '【和这次话题相关的记忆（当时的原话摘录）】\n' +
-            relevant.map(r => '《' + r.title + '》' + (r.tag || '') + (r.start > 0 ? ('〔第 ' + r.start + '-' + r.end + ' 条〕') : '') + '\n' + r.text).join('\n\n');
-    }
-    if (fav.length) {
-        out += (out ? '\n\n' : '') + '【重点总结（已标重点，给全文）】\n' + fav.join('\n\n---\n\n');
-    }
-    if (brief.length) {
-        let picked = brief.slice(-recentN);
-        const headText = head + out;
-        const headAll = headText ? headText + '\n\n' : '';
-        // 预算不够就从头砍提要（越早的越先丢）
-        let body = '（以下是要点提要，只作背景，细节以正篇和聊天记录为准）\n' + picked.join('\n');
-        while (headAll && (headAll.length + body.length) > maxChars && picked.length > 1) {
-            picked = picked.slice(1);
-            body = '（以下是要点提要，只作背景，细节以正篇和聊天记录为准）\n' + picked.join('\n');
+    if (!skipRecap) {
+        if (relevant.length) {
+            out = '【和这次话题相关的记忆（当时的原话摘录）】\n' +
+                relevant.map(r => '《' + r.title + '》' + (r.tag || '') + (r.start > 0 ? ('〔第 ' + r.start + '-' + r.end + ' 条〕') : '') + '\n' + r.text).join('\n\n');
         }
-        if (!headAll || headAll.length + body.length <= maxChars) out = (out ? out + '\n\n' : '') + body;
+        if (fav.length) {
+            out += (out ? '\n\n' : '') + '【重点总结（已标重点，给全文）】\n' + fav.join('\n\n---\n\n');
+        }
+        if (brief.length) {
+            let picked = brief.slice(-recentN);
+            const headText = head + out;
+            const headAll = headText ? headText + '\n\n' : '';
+            // 预算不够就从头砍提要（越早的越先丢）
+            let body = '（以下是要点提要，只作背景，细节以正篇和聊天记录为准）\n' + picked.join('\n');
+            while (headAll && (headAll.length + body.length) > maxChars && picked.length > 1) {
+                picked = picked.slice(1);
+                body = '（以下是要点提要，只作背景，细节以正篇和聊天记录为准）\n' + picked.join('\n');
+            }
+            if (!headAll || headAll.length + body.length <= maxChars) out = (out ? out + '\n\n' : '') + body;
+        }
     }
     const result = (head + out).trim();
     try {
@@ -725,7 +739,21 @@ function buildJournalMemoryBlock(char, opts) {
     if (result.length > maxChars * 1.6) return result.slice(0, Math.floor(maxChars * 1.6)) + '…';
     return result;
 }
-if (typeof window !== 'undefined') window.buildJournalMemoryBlock = buildJournalMemoryBlock;
+/* 按预设里的系统板块开关（memoryLong / bridge / memoryRecap）拼记忆块。
+   传进来的 sbOn 是 SysBlocks.scopeOn(...) 的小函数；没装 SysBlocks 时调用方传 true 兜底也可。 */
+function buildPresetMemoryBlock(char, sbOn, opts) {
+    const sysOn = (typeof sbOn === 'function') ? sbOn : function () { return true; };
+    const o = Object.assign({}, opts || {});
+    o.skipLong = !sysOn('memoryLong');
+    o.skipBridge = !sysOn('bridge');
+    o.skipRecap = !sysOn('memoryRecap');
+    if (o.skipLong && o.skipBridge && o.skipRecap) return '';
+    return buildJournalMemoryBlock(char, o);
+}
+if (typeof window !== 'undefined') {
+    window.buildJournalMemoryBlock = buildJournalMemoryBlock;
+    window.buildPresetMemoryBlock = buildPresetMemoryBlock;
+}
 
 /* ── 状态栏卡片 → 顶栏「简短状态」 ─────────────────────────────
    状态栏卡片格式是用户自定义的（JSON / 一行竖线分隔 / 带样式的 HTML 都有人写），
@@ -886,19 +914,10 @@ function statusPanelShortLabel(char) {
     return labeled ? finish(labeled.value) : '';
 }
 
-// 状态栏换了 → 顶栏角色名下面那行短状态跟着换（顺带写回角色 status，列表/重进也一致）
-function syncChatStatusShortText(char) {
-    if (!char || !char.statusPanel || char.statusPanel.enabled !== true) return '';
-    const short = statusPanelShortLabel(char);
-    if (!short) return '';
-    char.status = short;
-    const isOpen = (typeof currentChatId !== 'undefined') && currentChatId === char.id;
-    if (isOpen) {
-        const el = document.getElementById('chat-room-status-text');
-        if (el) el.textContent = short;
-        if (typeof applyStatusDotColor === 'function') applyStatusDotColor(char.id);
-    }
-    return short;
+// 已废弃：状态栏卡片是完整的 HTML 模板，静态文本里通常是模板自己的标题（如「微博正文」「iCloud」），
+// 不能拿来反推顶栏状态；顶栏只认聊天记录里的 [角色更新状态为：…] 标记。保留空实现兼容旧调用。
+function syncChatStatusShortText() {
+    return '';
 }
 if (typeof window !== 'undefined') {
     window.statusPanelShortLabel = statusPanelShortLabel;

@@ -1811,7 +1811,12 @@ function generateGroupSystemPrompt(group, wbResult) {
     const sbOn = (window.SysBlocks && typeof SysBlocks.scopeOn === 'function')
         ? SysBlocks.scopeOn(group, 'online_group')
         : function () { return true; };
-    const worldBooksBefore = sbOn('worldbook') ? [wb.jailbreak, wb.high, wb.medium, wb.low].filter(Boolean).join('\n\n') : '';
+    const worldBooksBefore = [
+        sbOn('worldbookJailbreak') ? wb.jailbreak : '',
+        sbOn('worldbookHigh') ? wb.high : '',
+        sbOn('worldbookMedium') ? wb.medium : '',
+        sbOn('worldbookLow') ? wb.low : ''
+    ].filter(Boolean).join('\n\n');
     const worldBooksAfter = '';
     const worldBooksGuidelines = '';
 
@@ -1827,7 +1832,9 @@ function generateGroupSystemPrompt(group, wbResult) {
         prompt += `【世界书 - 背景设定】\n${worldBooksBefore}\n\n`;
     }
 
-    const journalMemoryG = (sbOn('memory') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(group) : '';
+    const journalMemoryG = (typeof buildPresetMemoryBlock === 'function')
+        ? buildPresetMemoryBlock(group, sbOn)
+        : ((sbOn('memoryRecap') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(group) : '');
 
     if (journalMemoryG) {
         prompt += `【群聊重要回忆/总结】\n这是你需要记住的群聊往事背景：\n${journalMemoryG}\n\n`;
@@ -1907,14 +1914,16 @@ function generateGroupSystemPrompt(group, wbResult) {
 
     prompt += `   - **重要**: 群聊不支持AI成员接收/退回转账或接收礼物的特殊指令（即你不能发送[已接收]指令，但可以用语言表达感谢），也不支持更新状态。你只需要通过普通消息来回应我发送的转账或礼物即可。\n\n`;
 
-    prompt += `5. **模拟群聊氛围**: 为了让群聊看起来真实、活跃且混乱，你的每一次回复都必须遵循以下随机性要求：\n`;
-    const numMembers = group.members.length;
-    const minMessages = numMembers * 2;
-    const maxMessages = numMembers * 4;
-    prompt += `   - **消息数量**: 你的回复需要包含 **${minMessages}到${maxMessages}条** 消息 (即平均每个成员回复2-4条)。确保有足够多的互动。\n`;
-    prompt += `   - **发言者与顺序随机**: 随机选择群成员发言，顺序也必须是随机的，不要按固定顺序轮流。\n`;
-    prompt += `   - **内容多样性**: 你的回复应以普通文本消息为主，但可以 **偶尔、选择性地** 让某个成员发送一条特殊消息（表情包、语音、照片/视频），以增加真实感。不要滥用特殊消息。\n`;
-    prompt += `   - **对话连贯性**: 尽管发言是随机的，但对话内容应整体围绕我和其他成员的发言展开，保持一定的逻辑连贯性。\n\n`;
+    if (sbOn('humanlike')) {
+        prompt += `5. **模拟群聊氛围**: 为了让群聊看起来真实、活跃且混乱，你的每一次回复都必须遵循以下随机性要求：\n`;
+        const numMembers = group.members.length;
+        const minMessages = numMembers * 2;
+        const maxMessages = numMembers * 4;
+        prompt += `   - **消息数量**: 你的回复需要包含 **${minMessages}到${maxMessages}条** 消息 (即平均每个成员回复2-4条)。确保有足够多的互动。\n`;
+        prompt += `   - **发言者与顺序随机**: 随机选择群成员发言，顺序也必须是随机的，不要按固定顺序轮流。\n`;
+        prompt += `   - **内容多样性**: 你的回复应以普通文本消息为主，但可以 **偶尔、选择性地** 让某个成员发送一条特殊消息（表情包、语音、照片/视频），以增加真实感。不要滥用特殊消息。\n`;
+        prompt += `   - **对话连贯性**: 尽管发言是随机的，但对话内容应整体围绕我和其他成员的发言展开，保持一定的逻辑连贯性。\n\n`;
+    }
 
     // --- 检查未结算红包 ---
     const unrevealedRedPacket = group.history.find(m => m.type === 'red-packet' && !m.isRevealed);
@@ -1982,7 +1991,7 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `   - 保持对话的持续性，不要主动结束对话。\n\n`;
     prompt += `\n【最终合规检查】在生成回复前，请务必检查：1) 每个角色的发言是否符合其人设；2) 是否遵守了世界书中的设定；3) 是否严格遵循了用户的要求（如"不要提到某人"等指令必须被遵守）。任何违反以上规则的内容都不可出现在回复中。\n\n`;
     if (typeof buildChatPresetPromptSection === 'function') {
-        prompt += buildChatPresetPromptSection(group, 'online_group');
+        prompt += buildChatPresetPromptSection(group, 'online_group', 'after_context');
     }
     if (typeof buildImageRulesPromptSection === 'function') {
         prompt += buildImageRulesPromptSection(null);
@@ -1995,6 +2004,11 @@ function generateGroupSystemPrompt(group, wbResult) {
     // 系统板块：把这套预设关掉的内置段落整段删掉
     if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
         prompt = SysBlocks.apply(prompt, group, 'online_group');
+    }
+
+    // 尾部锁定：整段提示词最后
+    if (typeof buildChatPresetPromptSection === 'function') {
+        prompt += buildChatPresetPromptSection(group, 'online_group', 'tail');
     }
 
     return prompt;

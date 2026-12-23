@@ -844,10 +844,19 @@ function openChatRoom(chatId, type) {
     renderCharBlockBanner(chat);
     const subtitle = document.getElementById('chat-room-subtitle');
     if (type === 'private') {
-        subtitle.style.display = (chat.showStatus !== false) ? 'flex' : 'none';
-        chatRoomStatusText.textContent = chat.status || '在线';
-        /* 状态栏开着的话，进聊天时按最新一张卡重算这行短状态，避免一直停在旧文字上 */
-        if (typeof syncChatStatusShortText === 'function') syncChatStatusShortText(chat);
+        const isAltTheirs = !!(chat.altOf && chat.altSide === 'theirs');
+        const statusText = String(chat.status || '').trim();
+        /* 角色小号默认顶部不显示状态栏（也不显示「在线」）；开启状态栏并生成状态后才显示 */
+        const hideAltEmptyStatus = isAltTheirs && !statusText;
+        subtitle.style.display = (chat.showStatus !== false && !hideAltEmptyStatus) ? 'flex' : 'none';
+        chatRoomStatusText.textContent = isAltTheirs ? statusText : (statusText || '在线');
+        /* 顶栏状态只认 AI 的 [角色更新状态为：…] 标记；
+           不要从状态栏卡片的 HTML 里抓文字（那会抓到模板自己的标题/预设名）。
+           这里按聊天记录重算一次，顺带修复之前被抓成模板名的旧数据。 */
+        if (typeof recalculateChatStatus === 'function' && !isAltTheirs) {
+            recalculateChatStatus(chat);
+            chatRoomStatusText.textContent = String(chat.status || '').trim() || '在线';
+        }
         if (typeof applyStatusDotColor === 'function') applyStatusDotColor(chat.id);
     } else {
         subtitle.style.display = 'none';

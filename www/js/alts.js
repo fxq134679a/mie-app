@@ -8,6 +8,8 @@
  */
 (function () {
     const FAKE_NAMES = ['晚风', '阿澈', '小满', '南屿', '拾一', '茶茶', '青山', '白鹭', '旧巷', '栀栀', '苏苏', '临川'];
+    const MALE_NAMES = ['阿澈', '南屿', '临川', '江野', '陈默', '许然', '阿泽', '林深', '周予', '陆川', '顾北', '程野'];
+    const FEMALE_NAMES = ['晚风', '小满', '栀栀', '茶茶', '苏苏', '阿梨', '鹿鹿', '晚晚', '乔乔', '朝朝', '青禾', '南枝'];
     const TELLS = [
         '打字几乎不带标点，句子全靠空格隔开',
         '一句话拆成三四条短句连着发，不爱写长句',
@@ -70,11 +72,127 @@
     function altCharsOf(ownerId) { return (db.characters || []).filter(c => c.altOf === ownerId); }
     function displayNameOf(c) { return (c && (c.remarkName || c.name)) || '未命名'; }
 
-    function pickFakeName() {
+    function inferGender(owner) {
+        if (!owner) return '男';
+        const explicit = String(owner.gender || owner.sex || '').trim();
+        if (/女|female|^f$/i.test(explicit)) return '女';
+        if (/男|male|^m$/i.test(explicit)) return '男';
+        const text = [owner.name, owner.realName, owner.persona, owner.status, owner.relationship].filter(Boolean).join(' ');
+        const femaleWords = (text.match(/女生|女性|女孩|少女|姐姐|妹妹|妈妈|女友|老婆|女儿|闺蜜|她/g) || []).length;
+        const maleWords = (text.match(/男生|男性|男孩|少年|哥哥|弟弟|爸爸|男友|老公|儿子|兄弟|他/g) || []).length;
+        if (femaleWords > maleWords) return '女';
+        if (maleWords > femaleWords) return '男';
+        /* 人设没有明确性别线索时用稳定哈希二选一，避免每次生成都不一样 */
+        let hash = 0;
+        const key = String(owner.id || '') + String(owner.name || owner.realName || '');
+        for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+        return hash % 2 === 0 ? '女' : '男';
+    }
+    function normalizeGender(v, owner) {
+        const s = String(v == null ? '' : v).trim();
+        if (/女|female|^f$/i.test(s)) return '女';
+        if (/男|male|^m$/i.test(s)) return '男';
+        return inferGender(owner);
+    }
+    function blankStatusPanel() {
+        return {
+            enabled: false, promptSuffix: '', regexPattern: '', replacePattern: '',
+            historyLimit: 3, currentStatusRaw: '', currentStatusHtml: '', history: [], randomEnabled: false
+        };
+    }
+    function xmlEsc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function makeAltAvatar(name, gender) {
+        const isFemale = gender === '女';
+        const bg = isFemale ? '#F6DDE7' : '#DDE8FA';
+        const fg = isFemale ? '#B45B82' : '#4D72B8';
+        const ch = String(name || '?').trim().charAt(0) || '?';
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" rx="30" fill="${bg}"/><text x="64" y="83" font-size="64" font-weight="600" text-anchor="middle" fill="${fg}" font-family="PingFang SC,Microsoft YaHei,sans-serif">${xmlEsc(ch)}</text></svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+    function cleanAltName(raw, owner) {
+        let n = String(raw == null ? '' : raw).trim();
+        n = n.replace(/^(网名|昵称|名字|name)\s*[:：]\s*/i, '');
+        n = n.replace(/^[“”"'「」《》【】\[\]]+|[“”"'「」《》【】\[\]]+$/g, '').trim();
+        n = n.replace(/\s+/g, '');
+        if (!n) return '';
+        if (n.length > 6) n = n.slice(0, 6);
+        const real = [owner && owner.name, owner && owner.realName, owner && owner.remarkName].filter(Boolean).map(x => String(x).trim());
+        if (real.includes(n)) return '';
+        return n;
+    }
+    function pickFakeName(owner, gender) {
+        if (!owner) {
+            const used0 = new Set((db.characters || []).filter(c => c.altSide === 'theirs').map(c => c.name));
+            const free0 = FAKE_NAMES.filter(n => !used0.has(n));
+            const pool0 = free0.length ? free0 : FAKE_NAMES;
+            return pool0[Math.floor(Math.random() * pool0.length)];
+        }
+        const g = normalizeGender(gender, owner);
         const used = new Set((db.characters || []).filter(c => c.altSide === 'theirs').map(c => c.name));
-        const free = FAKE_NAMES.filter(n => !used.has(n));
-        const pool = free.length ? free : FAKE_NAMES;
-        return pool[Math.floor(Math.random() * pool.length)];
+        const base = g === '女' ? FEMALE_NAMES : MALE_NAMES;
+        const free = base.filter(n => !used.has(n));
+        if (free.length) {
+            let hash = 0;
+            const key = String(owner.id || '') + String(owner.name || owner.realName || '') + String(g);
+            for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+            return free[hash % free.length];
+        }
+        return base[Math.floor(Math.random() * base.length)] + String(used.size + 1);
+    }
+    function parseJsonObject(text) {
+        const raw = String(text || '').replace(/```json|```/g, '').trim();
+        const m = raw.match(/\{[\s\S]*\}/);
+        if (!m) return null;
+        try { return JSON.parse(m[0]); } catch (e) { return null; }
+    }
+    function fallbackProfile(owner, reason) {
+        const gender = inferGender(owner);
+        const name = pickFakeName(owner, gender);
+        return {
+            gender, name,
+            hint: gender === '女' ? pickOne(['说自己刚搬来没多久', '说是在附近上班的女生', '说是朋友的朋友介绍来的'])
+                : pickOne(['自称是同城的大学生', '说自己刚搬来没多久', '说是朋友的朋友介绍来的']),
+            intro: pickOne(INTROS),
+            avatar: makeAltAvatar(name, gender)
+        };
+    }
+    async function generateAltProfile(owner, reason) {
+        if (!owner) return null;
+        const fallback = fallbackProfile(owner, reason);
+        if (!apiCfg()) return fallback;
+        try {
+            const who = owner.myName || '她';
+            const ownerName = displayNameOf(owner);
+            const recent = (owner.history || []).slice(-12).map(m => {
+                const raw = typeof m.content === 'string' ? m.content : '';
+                const mm = raw.match(/^\[([^：]{1,20})的消息[：:]([\s\S]*)\]$/);
+                return (m.role === 'user' ? who : ownerName) + '：' + (mm ? mm[2] : raw);
+            }).join('\n');
+            const sys = `你现在不是在聊天，而是在替「${ownerName}」设计一个用来加${who}的小号身份。
+【本尊人设】${owner.persona || '未填写'}
+【本尊与${who}的关系】${owner.relationship || '未说明'}
+【小号加人的动机】${reasonLabel(reason || 'curious')}
+【最近聊天】
+${recent || '（还没有聊天记录）'}
+请完全按本尊的人设来推断：以TA的性格、说话方式、处境和目的，TA如果要开小号去加${who}，会用男生还是女生身份、取什么昵称、对外怎么介绍自己、第一句验证消息说什么。
+要求：
+1. 性别可以是男，也可以是女，但必须符合本尊人设和这个动机；不要默认照搬本尊性别，也不要随机，若男扮女/女扮男要能从人设找到理由。
+2. 昵称 2~5 个字，像真人会取的网名，贴合人设；不要用本尊的真名、小名，也不要叫“小号”“测试”。
+3. 对外身份和验证消息要自然，绝对不能暴露本尊身份。
+只输出 JSON，不要解释：{"gender":"男|女","name":"2~5字昵称","identity":"一句话对外身份","intro":"好友验证消息，不超过30字"}`;
+            const text = await callModel(sys, '按人设设计小号资料，只输出 JSON。');
+            const d = parseJsonObject(text);
+            if (!d) return fallback;
+            const gender = normalizeGender(d.gender, owner);
+            const name = cleanAltName(d.name, owner) || pickFakeName(owner, gender);
+            const hint = String(d.identity || d.hint || '').trim().slice(0, 60) || fallback.hint;
+            const intro = String(d.intro || '').trim().slice(0, 60) || fallback.intro;
+            return { gender, name, hint, intro, avatar: makeAltAvatar(name, gender) };
+        } catch (e) {
+            return fallback;
+        }
     }
     function pickOne(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
@@ -139,17 +257,20 @@
         if (!owner) return null;
         const cfg = config();
         const now = Date.now();
+        const gender = normalizeGender(opts.gender, owner);
+        const name = cleanAltName(opts.name, owner) || pickFakeName(owner, gender);
         const req = {
             id: 'altr_' + now + '_' + Math.floor(Math.random() * 1000),
             ownerId: owner.id,
             ownerName: displayNameOf(owner),
-            name: opts.name || pickFakeName(),
-            avatar: opts.avatar || '',
+            name,
+            gender,
+            avatar: opts.avatar || makeAltAvatar(name, gender),
             reason: opts.reason || 'curious',
-            personaHint: opts.personaHint || pickOne(HINTS),
+            personaHint: String(opts.personaHint || '').trim() || pickOne(HINTS),
             tellSign: opts.tellSign || pickOne(TELLS),
             personaAppend: opts.personaAppend || '',
-            intro: opts.intro || pickOne(INTROS),
+            intro: String(opts.intro || '').trim() || pickOne(INTROS),
             selfRevealDays: Number(opts.selfRevealDays != null ? opts.selfRevealDays : cfg.selfRevealDays) || 0,
             status: 'pending',
             createdAt: now,
@@ -160,6 +281,27 @@
         return req;
     }
 
+    /* 角色自己用小号加人：先按人设生成小号资料（性别 / 昵称 / 对外身份），没有 API 时走人设推断兜底 */
+    async function createAltRequestSmart(ownerId, opts) {
+        opts = opts || {};
+        const owner = (db.characters || []).find(c => c.id === ownerId);
+        if (!owner) return null;
+        let profile = null;
+        if (!opts.name || !opts.gender || !opts.personaHint || !opts.intro || !opts.avatar) {
+            profile = await generateAltProfile(owner, opts.reason || 'curious');
+        }
+        const cfg = config();
+        const max = Math.max(1, Number(cfg.maxAttempts) || 3);
+        if (opts.fromChat && (pendingOf(ownerId).length || usedSlots(ownerId) >= max)) return null;
+        return createAltRequest(ownerId, Object.assign({}, opts, {
+            name: cleanAltName(opts.name, owner) || (profile && profile.name) || undefined,
+            gender: opts.gender || (profile && profile.gender),
+            personaHint: opts.personaHint || (profile && profile.hint),
+            intro: opts.intro || (profile && profile.intro),
+            avatar: opts.avatar || (profile && profile.avatar)
+        }));
+    }
+
     /* 接受申请 → 真正生成一个小号角色，落到聊天列表 */
     function acceptAltRequest(reqId) {
         const req = requests().find(r => r.id === reqId);
@@ -168,6 +310,7 @@
             side: 'theirs',
             fakeName: req.name,
             fakeAvatar: req.avatar,
+            gender: req.gender,
             personaAppend: req.personaAppend,
             hint: req.personaHint,
             tell: req.tellSign,
@@ -220,7 +363,8 @@
         const side = opts.side === 'theirs' ? 'theirs' : 'mine';
         const now = Date.now();
         const ownerName = owner.remarkName || owner.name || owner.realName || '未命名';
-        const fake = opts.fakeName || pickFakeName();
+        const gender = normalizeGender(opts.gender, owner);
+        const fake = cleanAltName(opts.fakeName, owner) || pickFakeName(owner, gender);
         const alt = {
             id: 'alt_' + now + '_' + Math.floor(Math.random() * 1000),
             altOf: owner.id,
@@ -228,9 +372,12 @@
             altCreatedAt: now,
             name: side === 'theirs' ? fake : ownerName,
             realName: side === 'theirs' ? fake : (owner.realName || ownerName),
-            avatar: opts.fakeAvatar || '',
+            avatar: opts.fakeAvatar || (side === 'theirs' ? makeAltAvatar(fake, gender) : ''),
             persona: owner.persona || '',
-            status: owner.status || '',
+            /* 角色小号默认不带本尊状态，也默认不开启状态栏生成；只有我们手动打开状态栏才会开始生成 */
+            status: side === 'theirs' ? '' : (owner.status || ''),
+            statusPanel: blankStatusPanel(),
+            altGender: side === 'theirs' ? gender : '',
             history: [],
             isPinned: false,
             unreadCount: 0,
@@ -310,11 +457,14 @@
         }
 
         const hour = new Date().getHours();
-        if (src.lateNight && (hour >= 23 || hour < 3) && Math.random() < 0.25) return 'lateNight';
+        if (src.lateNight && h.length >= 6 && (hour >= 23 || hour < 3) && Math.random() < 0.18) return 'lateNight';
 
-        if (src.rumor && Math.random() < 0.01) return 'rumor';
+        if (src.rumor && h.length >= 8 && Math.random() < 0.01) return 'rumor';
 
-        if (src.curious && Math.random() < (Number(cfg.curiosityP) || 0.02)) return 'curious';
+        /* 纯好奇不是每聊两句就冒一个：要聊过一阵，且人设本身有好奇/多疑/占有欲/试探倾向 */
+        const personaText = [char.persona, char.relationship, char.status].filter(Boolean).join(' ');
+        const curiousTrait = /好奇|多疑|敏感|占有|控制|不安|试探|秘密|偏执|没安全感|缺爱/.test(personaText);
+        if (src.curious && h.length >= 6 && curiousTrait && Math.random() < (Number(cfg.curiosityP) || 0.02)) return 'curious';
 
         /* 固定条件都没命中时，交给 TA 自己读聊天判断（异步，不阻塞） */
         if (src.contentJudge) scheduleContentJudge(char);
@@ -365,7 +515,9 @@
 上面这些就是你和她最近的聊天，${who} 就是你正在聊的人。
 按你的人设、你们的关系、刚聊过的内容，判断你此刻有没有真的动机换个陌生身份去加她 —— 比如想试探她会不会对别人也这样、想听她说真话、想知道她背着你是什么样、想逗她、或者有句话用现在的身份说不出口。
 没有真动机就别硬凑，宁可 open=false。
-只输出 JSON，不要解释：{"open":true|false,"why":"一句话动机","name":"你用的化名，2~4字，别用本名","intro":"好友验证消息，不超过30字"}]`;
+只输出 JSON，不要解释：{"open":true|false,"why":"一句话动机","gender":"男|女","name":"你用的化名，2~5字，别用本名","identity":"一句话对外身份","intro":"好友验证消息，不超过30字"}]`;
+        sys += `\n【会开小号的情况】主号联系不上她，或再用主号开口会有代价（被拉黑、刚被放出来、关系敌对/决裂、刚吵完架）；被她冷落、很久没联系，TA 拉不下脸先用主号低头，但想试探她还在不在意；有具体的情绪触发（深夜情绪上头、认识满一个阶段、听说了关于她的事）；人设本身占有欲强、多疑、好奇、爱试探，或有一个不能见光的身份。单纯无聊、想找人聊天、没话找话不算动机，open=false。
+【小号身份必须由你的人设决定】性别可以是男，也可以是女，按TA的人设、性格和这个动机来定，不要默认照搬本尊，也不要随机；昵称 2~5 个字，像真人会取的网名，贴合人设，不能用本尊真名/小名，也不要叫“小号”“测试”；对外身份和验证消息要自然，不能暴露本尊身份，可以带一点只有你们俩才懂的破绽。`;
         return sys;
     }
 
@@ -393,10 +545,15 @@
             let d = null;
             try { d = JSON.parse(m[0]); } catch (e) { return false; }
             if (!d || !d.open) return false;
+            const gender = normalizeGender(d.gender, chat);
+            const name = cleanAltName(d.name, chat) || pickFakeName(chat, gender);
             const req = createAltRequest(chat.id, {
                 reason: 'contentJudge',
-                name: String(d.name || '').trim() || undefined,
+                gender,
+                name,
+                personaHint: String(d.identity || d.hint || '').trim() || undefined,
                 intro: String(d.intro || '').trim() || undefined,
+                avatar: makeAltAvatar(name, gender),
                 fromChat: true
             });
             if (!req) return false;
@@ -463,7 +620,9 @@
     }
 
     /* 角色自己开小号来加你：命中就落一条好友申请（不是直接建聊天）
-       同一本尊已有待处理申请 / 已到上限 / 还在冷却，就都不动 */
+       同一本尊已有待处理申请 / 已到上限 / 还在冷却，就都不动。
+       小号资料（性别/昵称/对外身份）由模型按本尊人设生成，避免固定随机名。 */
+    const SPAWNING = new Set();
     function maybeAutoSpawn(charId) {
         const cfg = config();
         if (!cfg.enabled) return false;
@@ -478,6 +637,7 @@
         let spawned = false;
         for (const char of realChars()) {
             if (char.id !== charId) continue;
+            if (SPAWNING.has(char.id)) continue;
             /* 被我拉黑的走「门外动作」判定（大号验证 / 小号 / 不做，由模型按人设决定），
                这里不再随机生成，免得两个机制抢同一个门 */
             if (char.blockedByMe) continue;
@@ -487,12 +647,15 @@
             const reason = pickReason(char);
             if (!reason) continue;
             char.altLastTryAt = Date.now();
-            const req = createAltRequest(char.id, { reason: reason, fromChat: true });
-            if (req) spawned = true;
-        }
-        if (spawned) {
-            if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
-            if (typeof showToast === 'function') showToast('有人想加你');
+            SPAWNING.add(char.id);
+            spawned = true;
+            createAltRequestSmart(char.id, { reason: reason, fromChat: true }).then(req => {
+                if (!req) return;
+                if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+                if (typeof showToast === 'function') showToast('有人想加你');
+                if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { } }
+                if (window.MieAltsCenter && window.MieAltsCenter.refreshBadge) { try { window.MieAltsCenter.refreshBadge(); } catch (e) { } }
+            }).catch(() => { }).finally(() => SPAWNING.delete(char.id));
         }
         return spawned;
     }
@@ -570,7 +733,7 @@
                     <button type="button" class="btn btn-small" data-side="theirs">让他来找我</button>
                 </span>`;
             row.querySelectorAll('button[data-side]').forEach(btn => {
-                btn.addEventListener('click', () => {
+                btn.addEventListener('click', async () => {
                     m.classList.remove('visible');
                     const side = btn.dataset.side;
                     if (side === 'mine') {
@@ -579,7 +742,9 @@
                         const alt = createAltSession(c.id, { side: 'mine', myName: fake.trim() || '新朋友' });
                         finalizeCreate(alt);
                     } else {
-                        const req = createAltRequest(c.id, { reason: 'manual' });
+                        const hasApi = !!(db.apiSettings && db.apiSettings.url && db.apiSettings.key && db.apiSettings.model);
+                        if (hasApi && typeof showToast === 'function') showToast('TA 正在按人设想小号身份…');
+                        const req = await createAltRequestSmart(c.id, { reason: 'manual' });
                         if (!req) return;
                         if (typeof renderChatList === 'function') renderChatList();
                         if (typeof showToast === 'function') showToast(`「${req.name}」想加你好友，去「陌生人与小号」处理`);
@@ -654,6 +819,7 @@
     window.MieAlts = {
         isAltChar, realChars, altCharsOf, ownerOf, displayNameOf,
         createAltSession, giveAltIntro, maybeAutoSpawn, exposeAlt, pickFakeName,
+        createAltRequestSmart, generateAltProfile, inferGender,
         config, patchConfig, requests, pendingRequests, pendingOf, usedSlots,
         createAltRequest, acceptAltRequest, ignoreAltRequest, deleteAltRequest,
         acceptBigAccountPlea, judgeByContent,
