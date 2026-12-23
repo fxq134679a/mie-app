@@ -350,7 +350,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         const _cot = (window.SysBlocks && SysBlocks.cotText)
             ? SysBlocks.cotText(chat, _cotScope, {
                 fallbackId: 'default_call',
-                exclusiveId: chat.exclusiveCotPreset || '',
+                exclusiveId: (chat && chat.thinkingPanelMode === 'on') ? (chat.exclusiveCotPreset || '') : '',
                 globalId: (db.cotSettings && db.cotSettings.activeCallPresetId) || ''
             })
             : { text: '' };

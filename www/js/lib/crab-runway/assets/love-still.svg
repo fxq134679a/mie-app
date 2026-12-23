@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -6 23 23" width="92" height="92" shape-rendering="crispEdges"><style>
+.sw{transform-box:view-box;transform-origin:7.5px 15px;animation:sw 2s infinite ease-in-out}
+.h{opacity:0;transform-box:view-box;animation:up 2.4s infinite ease-out}.h2{animation-delay:.8s}.h3{animation-delay:1.6s}
+@keyframes sw{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes up{0%{opacity:0;transform:translate(0,0) scale(.5)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-9px) scale(1)}}
+
+*{animation:none!important;transition:none!important}
+</style><g class="sw"><g fill="#DE886D"><rect x="3" y="12" width="1" height="3" /><rect x="5" y="12" width="1" height="3" /><rect x="9" y="12" width="1" height="3" /><rect x="11" y="12" width="1" height="3" /></g><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g fill="none" stroke="#000" stroke-width=".7"><polyline points="3.6,9.6 4.5,8.6 5.4,9.6" /><polyline points="9.6,9.6 10.5,8.6 11.4,9.6" /></g><g fill="#F28FB0" opacity=".75"><rect x="2.8" y="10.4" width="2" height="1" /><rect x="10.2" y="10.4" width="2" height="1" /></g>
+<rect x="5.5" y="10.5" width="2" height="2" fill="#000" opacity=".2" /><rect x="5" y="10" width="2" height="2" fill="#DE886D" />
+<rect x="8.5" y="10.5" width="2" height="2" fill="#000" opacity=".2" /><rect x="8" y="10" width="2" height="2" fill="#DE886D" /></g>
+<g fill="#F28FB0"><g class="h" style="--dx:-3px"><g transform="translate(6 7)"><rect x="0" y="0" width="1" height="1" /><rect x="2" y="0" width="1" height="1" /><rect x="-.5" y=".6" width="4" height="1" /><rect x="0" y="1.5" width="3" height="1" /><rect x="1" y="2.4" width="1" height=".8" /></g></g><g class="h h2" style="--dx:2px"><g transform="translate(6 7) scale(.7)"><rect x="0" y="0" width="1" height="1" /><rect x="2" y="0" width="1" height="1" /><rect x="-.5" y=".6" width="4" height="1" /><rect x="0" y="1.5" width="3" height="1" /><rect x="1" y="2.4" width="1" height=".8" /></g></g><g class="h h3" style="--dx:4px"><g transform="translate(6 7) scale(.85)"><rect x="0" y="0" width="1" height="1" /><rect x="2" y="0" width="1" height="1" /><rect x="-.5" y=".6" width="4" height="1" /><rect x="0" y="1.5" width="3" height="1" /><rect x="1" y="2.4" width="1" height=".8" /></g></g></g></svg>

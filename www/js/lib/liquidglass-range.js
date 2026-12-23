@@ -10,7 +10,7 @@
     var R = window.LGRuntime;
     if (!R || !R.getGlassRuntime) return;
 
-    var SKIP = '.mpp-seek, .sp-progress, .af-range, #temperature-slider, .mmb-range';
+    var SKIP = '.mpp-seek, .sp-progress, .af-range, #temperature-slider, .mmb-range, .ad-bt-range';
     var TRACK = 32, LENS = { w: 245, h: 120 }, REST = { w: 132, h: 68 };
     var PRESS_LEAD = 22, MARGIN = { x: 80, top: 80, bottom: 220 };
     var trackHeights = { sm: 8, md: 12, lg: 18, xl: 26 };

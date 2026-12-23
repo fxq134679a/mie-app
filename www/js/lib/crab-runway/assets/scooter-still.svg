@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 29 23" width="116" height="92" shape-rendering="crispEdges">
+<style>
+.ln{opacity:0;transform-box:view-box;animation:ln .5s infinite linear}.l2{animation-delay:.17s}.l3{animation-delay:.34s}
+@keyframes ln{0%{opacity:0;transform:translateX(0)}20%{opacity:.8}100%{opacity:0;transform:translateX(-5px)}}
+.rk{transform-box:view-box;animation:rk .3s infinite ease-in-out}
+.w{transform-box:view-box;animation:w .4s infinite linear}
+.sc{transform-box:view-box;transform-origin:3px 5px;animation:sc .3s infinite ease-in-out}
+@keyframes rk{0%,100%{transform:translateY(0)}50%{transform:translateY(-.5px)}}
+@keyframes w{to{transform:rotate(360deg)}}
+@keyframes sc{0%,100%{transform:rotate(0)}50%{transform:rotate(14deg)}}
+
+*{animation:none!important;transition:none!important}
+</style>
+<rect x="0" y="15" width="19" height="1" fill="#000" opacity=".25" /><g fill="#C9B8DD"><rect class="ln" x="-2" y="5" width="3" height="0.6" /><rect class="ln l2" x="-3" y="9" width="3" height="0.6" /><rect class="ln l3" x="-2" y="13" width="2.5" height="0.6" /></g><g class="rk"><g transform="translate(0 -2.5)"><g fill="#DE886D"><rect x="3" y="12" width="1" height="2" /><rect x="5" y="12" width="1" height="2" /><rect x="9" y="12" width="1" height="2" /><rect x="11" y="12" width="1" height="2" /></g><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g fill="#000"><rect x="5" y="8" width="1" height="2" /><rect x="11" y="8" width="1" height="2" /></g><g transform="rotate(20 2 10)"><rect x="0" y="9" width="2" height="2" fill="#DE886D" /></g><rect x="2" y="4.6" width="11" height="1.6" fill="#F28FB0" /><rect x="3" y="3.4" width="9" height="1.4" fill="#F28FB0" /><rect x="5" y="2.6" width="5" height="1" fill="#F28FB0" /><rect x="11.6" y="5.4" width="2.6" height="0.8" fill="#D96C93" /><g transform="rotate(-4 13 10)"><rect x="13" y="9" width="3" height="2" fill="#DE886D" /></g></g><rect x="1" y="10.6" width="10" height="1.6" fill="#6C5A86" /><rect x="1" y="12" width="11" height="1.6" fill="#8FC7B5" /><rect x="11" y="12.8" width="5" height="1" fill="#8FC7B5" /><polygon points="15,13.6 16.6,13.6 17,6.5 15.6,6.5" fill="#8FC7B5" /><rect x="14.4" y="5.8" width="3" height="1" fill="#3B3546" /><rect x="17" y="7.4" width="1" height="1.3" fill="#FFE08A" /></g><g class="w" style="transform-origin:3px 14px"><rect x="1.5" y="12.5" width="3" height="3" fill="#3B3546" /><rect x="2.5" y="13.5" width="1" height="1" fill="#D8D2E0" /><rect x="2.6" y="12.5" width="0.8" height="1" fill="#8C849C" /></g><g class="w" style="transform-origin:16.5px 14px"><rect x="15.0" y="12.5" width="3" height="3" fill="#3B3546" /><rect x="16.0" y="13.5" width="1" height="1" fill="#D8D2E0" /><rect x="16.1" y="12.5" width="0.8" height="1" fill="#8C849C" /></g>
+</svg>

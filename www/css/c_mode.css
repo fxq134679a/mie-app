@@ -115,6 +115,46 @@ body.c-mode #mist-splash-overlay {
     font-size: calc(12px * var(--app-font-scale, 1));
     margin: 8px 0;
 }
+#c-app .c-thought-row {
+    display: flex;
+    justify-content: center;
+    margin: 6px 0 4px;
+    padding: 0 18px;
+}
+#c-app .c-thought {
+    width: 100%;
+    max-width: 92%;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.035);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    color: #888;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    overflow: hidden;
+}
+#c-app .c-thought summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    user-select: none;
+}
+#c-app .c-thought summary::-webkit-details-marker { display: none; }
+#c-app .c-thought-caret {
+    display: inline-block;
+    font-size: 10px;
+    color: #aaa;
+    transition: transform .18s;
+}
+#c-app .c-thought[open] .c-thought-caret { transform: rotate(90deg); }
+#c-app .c-thought-body {
+    padding: 0 11px 9px 27px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    color: #666;
+    word-break: break-word;
+}
 #c-app .c-row {
     display: flex;
     align-items: flex-start;
@@ -179,6 +219,14 @@ body.c-mode #mist-splash-overlay {
     object-fit: contain;
 }
 #c-app .c-lpv .wx-em { width: 1.5em; height: 1.5em; vertical-align: -0.35em; }
+/* 文字里混排的表情包短码 [表情包：名字] */
+#c-app .c-stk-em {
+    width: 1.45em;
+    height: 1.45em;
+    vertical-align: -0.38em;
+    display: inline-block;
+    object-fit: contain;
+}
 #c-app .c-bub.img {
     padding: 0;
     background: none;
@@ -505,14 +553,31 @@ body.c-mode #mist-splash-overlay {
     min-width: 0;
     resize: none;
     border: none;
-    padding: 9px 2px 9px 10px;
+    padding: 8px 2px 8px 10px;
     font-size: calc(16px * var(--app-font-scale, 1));
+    line-height: 1.5;
     max-height: 120px;
     height: 40px;
+    min-height: 40px;
     font-family: inherit;
     outline: none;
     background: none;
     color: #111;
+    box-sizing: border-box;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    -webkit-user-select: text;
+    user-select: text;
+}
+/* 输入框里直接显示的表情图片（和文字混排，随光标插入） */
+#c-app #c-inp .c-inp-stk {
+    width: 1.5em;
+    height: 1.5em;
+    vertical-align: middle;
+    object-fit: contain;
+    display: inline-block;
+    margin: 0 1px;
 }
 #c-app .c-mic {
     flex: none;
@@ -2496,6 +2561,8 @@ body > .modal-overlay.visible { position: fixed; inset: 0; width: 100%; height: 
 #c-app[data-c-theme="night"] .c-sys,
 #c-app[data-c-theme="night"] .c-who,
 #c-app[data-c-theme="night"] .c-read { color: #888888; }
+#c-app[data-c-theme="night"] .c-thought { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.08); }
+#c-app[data-c-theme="night"] .c-thought-body { color: #a8a8a8; }
 #c-app[data-c-theme="night"] .c-bub { background: #2c2c2c; color: #ffffff; }
 #c-app[data-c-theme="night"] .me .c-bub { background: #3eb575; color: #ffffff; }
 #c-app[data-c-theme="night"] .c-row:not(.me) .c-bub:not(.img):not(.stk):before { border-right-color: #2c2c2c; }

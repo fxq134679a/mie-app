@@ -615,27 +615,28 @@ const chatSettingsHtml = `
                                             <span class="kkt-arrow">›</span>
                                         </div>
                                     </div>
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">思维链预设</div>
-                                        <div class="kkt-item-control">
-                                            <select id="setting-exclusive-cot-preset" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
-                                                <option value="">跟随全局</option>
-                                            </select>
-                                            <span class="kkt-arrow">›</span>
+                                </div>
+                                <!-- 专属思维链：默认关闭、不跟随全局；预设折叠在里面，开启后才可选 -->
+                                <details id="setting-exclusive-cot" class="kkt-group exclusive-sub-section" style="margin-top: 15px;">
+                                    <summary>
+                                        <span class="exclusive-sub-label">思维链</span>
+                                        <label class="kkt-switch" data-fold-ignore>
+                                            <input type="checkbox" id="setting-exclusive-cot-enabled">
+                                            <span class="kkt-slider"></span>
+                                        </label>
+                                    </summary>
+                                    <div class="exclusive-sub-body">
+                                        <div class="kkt-item" id="setting-exclusive-cot-preset-row">
+                                            <div class="kkt-item-label">思维链预设</div>
+                                            <div class="kkt-item-control">
+                                                <select id="setting-exclusive-cot-preset" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;" disabled>
+                                                    <option value="">关闭</option>
+                                                </select>
+                                                <span class="kkt-arrow">›</span>
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">显示思维链</div>
-                                        <div class="kkt-item-control">
-                                            <select id="setting-exclusive-thinking-panel" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px;">
-                                                <option value="follow">跟随全局</option>
-                                                <option value="on">打开</option>
-                                                <option value="off">关闭</option>
-                                            </select>
-                                            <span class="kkt-arrow">›</span>
-                                        </div>
-                                    </div>
-                                    </div>
+                                </details>
                             </div>
                         </details>
 
@@ -940,7 +941,7 @@ const chatSettingsHtml = `
                             </summary>
                             <div class="exclusive-settings-body">
                                 <div class="kkt-item" style="flex-direction: column; align-items: stretch; border-bottom: none;">
-                                    <textarea id="setting-liquid-prompt" rows="5" placeholder="..." style="width:100%; box-sizing:border-box; min-height:110px; border:1px solid #eee; border-radius:16px; padding:12px 14px; font-size:calc(13px * var(--app-font-scale, 1)); line-height:1.6; color:#1c1c1e; background:rgba(255,255,255,.72); outline:none; resize:vertical;"></textarea>
+                                    <textarea id="setting-liquid-prompt" rows="5" placeholder="写清楚什么情况进度上涨、什么情况下降、到 100 代表什么。例如：角色被撩或生气时上涨，被安抚或平静时下降；到 100 代表情绪失控爆发。" style="width:100%; box-sizing:border-box; min-height:110px; border:1px solid #eee; border-radius:16px; padding:12px 14px; font-size:calc(13px * var(--app-font-scale, 1)); line-height:1.6; color:#1c1c1e; background:rgba(255,255,255,.72); outline:none; resize:vertical;"></textarea>
                                 </div>
                             </div>
                         </details>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 27 23" width="108" height="92" shape-rendering="crispEdges">
+<style>
+.b{transform-box:view-box;animation:bob .4s infinite ease-in-out}
+.lo{animation:lo .4s infinite linear}.li{animation:li .4s infinite linear}
+.al{transform-box:view-box;transform-origin:2px 10px;animation:al .4s infinite ease-in-out}
+.ar{transform-box:view-box;transform-origin:13px 10px;animation:ar .4s infinite ease-in-out}
+@keyframes bob{0%,50%,100%{transform:translateY(0)}25%,75%{transform:translateY(-.7px)}}
+@keyframes lo{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.4px)}}
+@keyframes li{0%,100%{transform:translateY(-1.4px)}50%{transform:translateY(0)}}
+@keyframes al{0%,100%{transform:rotate(20deg)}50%{transform:rotate(-12deg)}}
+@keyframes ar{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(20deg)}}
+.l{transform-box:view-box;transform-origin:2px 10px;animation:l .8s infinite ease-in-out}.r{transform-box:view-box;transform-origin:13px 10px;animation:r .8s infinite ease-in-out}
+.h1{opacity:0;transform-box:view-box;animation:h1 1.6s infinite ease-out}
+@keyframes l{0%,100%{transform:rotate(38deg)}50%{transform:rotate(12deg)}}
+@keyframes r{0%,100%{transform:rotate(-38deg)}50%{transform:rotate(-12deg)}}
+@keyframes h1{0%{opacity:0;transform:translate(0,2px)}30%{opacity:1}100%{opacity:0;transform:translate(0,-3px)}}
+
+*{animation:none!important;transition:none!important}
+</style>
+<g class="b"><g fill="#DE886D"><rect class="lo" x="3" y="12" width="1" height="3" /><rect class="li" x="5" y="12" width="1" height="3" /><rect class="li" x="9" y="12" width="1" height="3" /><rect class="lo" x="11" y="12" width="1" height="3" /></g><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g fill="none" stroke="#000" stroke-width=".7"><polyline points="3.6,9.6 4.5,8.6 5.4,9.6" /><polyline points="9.6,9.6 10.5,8.6 11.4,9.6" /></g><g class="l"><rect x="-2.4" y="9" width="4.4" height="2" fill="#DE886D" /></g><g class="r"><rect x="13" y="9" width="4.4" height="2" fill="#DE886D" /></g><g fill="#F5A3B5"><rect x="3" y="10.4" width="1.8" height="0.9" /><rect x="10.2" y="10.4" width="1.8" height="0.9" /></g></g><g fill="#F28FB0" class="h1"><rect x="5.5" y="-1" width="1.5" height="1" /><rect x="8" y="-1" width="1.5" height="1" /><rect x="5" y="0" width="5" height="1.5" /><rect x="6" y="1.5" width="3" height="1" /><rect x="7" y="2.5" width="1" height="1" /></g>
+</svg>

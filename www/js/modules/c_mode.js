@@ -106,8 +106,22 @@
         let t = String(raw == null ? '' : raw);
         t = t.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').replace(/^<thinking>[\s\S]*/i, '');
         t = t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^<think>[\s\S]*/i, '');
+        if (typeof stripThoughtMarkers === 'function') t = stripThoughtMarkers(t);
         t = t.replace(/\[system:.*?\]/g, '');
         return t.trim();
+    }
+
+    // 思维链消息：提取纯思考文本（兼容 reasoning、<thinking> 和 [[THOUGHT:...]]）
+    function thinkingTextOf(msg) {
+        let t = String((msg && (msg.reasoning || msg.content)) || '');
+        if (typeof splitThoughtMarkers === 'function' && /\[\[\s*THOUGHT\s*[:：]/i.test(t)) {
+            const parsed = splitThoughtMarkers(t);
+            if (parsed.thoughts.length) t = parsed.thoughts.join('\n\n');
+        }
+        t = t.replace(/<think>[\s\S]*?<\/think>/gi, (m) => m.replace(/<\/?think>/gi, ''))
+             .replace(/^<thinking>/i, '').replace(/<\/thinking>$/i, '')
+             .replace(/<thinking>/i, '').replace(/<\/thinking>/i, '').trim();
+        return t;
     }
 
     // B 模式不渲染的隐形消息（与 a_mode.js 同一份清单：转账/礼物回执、动态、私聊频道标记等）
@@ -134,6 +148,12 @@
         if (msg.role === 'system') {
             const sm = raw.match(/\[system-display:([\s\S]+?)\]/);
             return { who: 'sys', text: sm ? sm[1].trim() : cleanText(raw) };
+        }
+        // 角色思维链：面板开启时显示为可展开的 Thinking 条（微信模式同样可见）
+        if (msg.isThinking || /^\s*<(?:thinking|think)>/i.test(raw)) {
+            if (!(chat && chat.thinkingPanelMode === 'on')) return { who: 'hide', text: '' };
+            const thoughtText = thinkingTextOf(msg);
+            return thoughtText ? { who: 'thought', text: thoughtText } : { who: 'hide', text: '' };
         }
         if (msg.isWithdrawn) {
             const nm = (chat && (chat.remarkName || chat.name)) || '';
@@ -3386,6 +3406,14 @@
                 return;
             }
 
+            /* 角色思维链：居中折叠条，点开看思考内容 */
+            if (info.who === 'thought') {
+                html += '<div class="c-thought-row" data-mid="' + esc(msg.id) + '">' +
+                    '<details class="c-thought"><summary><span class="c-thought-caret" aria-hidden="true">▸</span><span>Thinking</span></summary>' +
+                    '<div class="c-thought-body">' + esc(info.text) + '</div></details></div>';
+                return;
+            }
+
             /* 拍一拍：居中灰字一行（我拍了拍TA / TA拍了拍我），后缀里的 [微笑] 微信表情渲染成图 */
             if (info.pat) {
                 html += '<div class="c-pat"><span class="c-pat-t">' + wxEm(info.text) + '</span></div>';
@@ -3800,7 +3828,7 @@
     }
 
     window.CMode = {
-        isEnabled, setMode, init, openCHome, showCPage, setCTab, cTrigger,
+        isEnabled, setMode, init, openCHome, showCPage, setCTab, cTrigger, hideTyping,
         get cTheme() { return cTheme(); },
         setCTheme,
         get currentChatId() { return currentChatId; },

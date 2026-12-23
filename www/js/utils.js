@@ -1091,6 +1091,41 @@ function getMixedContent(responseData) {
     return results;
 }
 
+// === 角色方括号内心旁白：[[THOUGHT:...]] ===
+// 解析角色回复，返回 { thoughts: [...], reply: '...' }：
+// 1) 完整的 [[THOUGHT:...]] 按顺序收进 thoughts，正文保留标记前后的内容；
+// 2) 未闭合的标记（模型漏闭合/流式截断）直接把剩余内容丢弃，绝不能泄进正文气泡。
+function splitThoughtMarkers(raw) {
+    const s = String(raw == null ? '' : raw);
+    const thoughts = [];
+    let reply = '';
+    let i = 0;
+    const re = /\[\[\s*THOUGHT\s*[:：]\s*/ig;
+    while (i < s.length) {
+        re.lastIndex = i;
+        const m = re.exec(s);
+        if (!m) { reply += s.slice(i); break; }
+        const start = m.index;
+        reply += s.slice(i, start);
+        const end = s.indexOf(']]', m.index + m[0].length);
+        if (end === -1) break;
+        const inner = s.slice(m.index + m[0].length, end).trim();
+        if (inner) thoughts.push(inner);
+        i = end + 2;
+    }
+    return { thoughts, reply: reply.trim() };
+}
+
+// 只取正文、去掉所有方括号旁白（含未闭合块），用于历史清洗/兜底渲染
+function stripThoughtMarkers(raw) {
+    if (raw == null) return '';
+    return splitThoughtMarkers(raw).reply;
+}
+
+if (typeof window !== 'undefined') {
+    window.MieThought = { split: splitThoughtMarkers, strip: stripThoughtMarkers };
+}
+
 // 过滤聊天记录用于 AI 上下文 (包含状态栏剔除和双语格式化)
 function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
     // 1. 基础过滤：深度克隆并过滤掉被屏蔽上下文的消息
@@ -1099,16 +1134,23 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
         filteredHistory = filteredHistory.filter(m => !m.isContextDisabled);
     }
 
-    // 【三重保险】强制清洗所有消息内容中的 <thinking> 和 <think> 标签块
+    // 【三重保险】强制清洗所有消息内容中的 <thinking> / <think> / [[THOUGHT:...]] 标签块
     // 防止思维链内容意外混入普通消息中
+    const stripAllThought = (text) => {
+        if (!text) return text;
+        let out = String(text).replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').replace(/^<thinking>[\s\S]*/i, '');
+        out = out.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^<think>[\s\S]*/i, '');
+        if (typeof stripThoughtMarkers === 'function') out = stripThoughtMarkers(out);
+        return out;
+    };
     filteredHistory.forEach(msg => {
         if (msg.content && typeof msg.content === 'string') {
-            msg.content = msg.content.replace(/<thinking>[\s\S]*?<\/thinking>/g, '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+            msg.content = stripAllThought(msg.content).trim();
         }
         if (msg.parts && Array.isArray(msg.parts)) {
             msg.parts.forEach(p => {
                 if (p.type === 'text' && p.text) {
-                    p.text = p.text.replace(/<thinking>[\s\S]*?<\/thinking>/g, '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+                    p.text = stripAllThought(p.text).trim();
                 }
             });
         }

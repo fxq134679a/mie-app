@@ -342,7 +342,10 @@
         const rule = (chat.liquidPrompt || '').trim();
         if (!rule) return '';
         const pct = Math.round(Number(chat.glassProgress) || 0);
-        let sec = '\n\n【不明液体 - 进度机制】\n当前进度：' + pct + '%' + (pct >= 100 ? '（已达临界，液体正在抖动蓄力）' : '') + '\n这个进度反映角色当前的情绪/状态强度，随对话起伏上涨或下降，由你根据上面的规则设定。';
+        let sec = '\n\n【不明液体 - 进度机制】\n';
+        sec += '以下是进度条的涨跌规则，你必须把它作为进度上升或下降的唯一依据，并根据它决定本轮进度：\n' + rule + '\n';
+        sec += '\n当前进度：' + pct + '%' + (pct >= 100 ? '（已达临界，液体正在抖动蓄力）' : '');
+        sec += '\n请结合对话内容与上面的规则判断：符合上涨条件就调高进度，符合下降条件就调低进度，都不符合则保持不变。';
         sec += '\n\n输出格式：在你每次回复的最末尾单独输出一行【不明液体:数值】（0-100 的整数，超过 100 表示过载蓄力）。除这个标记外，不要用任何文字描述进度或液体。';
         // 释放回执：一次性，告知角色刚刚发生了爆发（含义按用户写的规则理解）
         if (chat.liquidBurstPending) {
@@ -370,34 +373,45 @@
     function bindGestures(host) {
         if (host.dataset.gpbBound) return;
         host.dataset.gpbBound = '1';
-        let startX = 0, startY = 0, tracking = false, decided = false, shownAtStart = false;
+        const HIDE_TRIGGER = 16; // 收起阈值：进度条贴在右缘，向右可移动空间很小，给短距离判定
+        let startX = 0, startY = 0, minX = 0, tracking = false, edgeStart = false;
 
         host.addEventListener('pointerdown', (e) => {
+            const bar = document.getElementById(BAR_ID);
+            const shown = !!(bar && bar.classList.contains('show'));
             const rect = host.getBoundingClientRect();
-            if (e.clientX < rect.right - EDGE_ZONE) return;
+            const nearEdge = e.clientX >= rect.right - EDGE_ZONE;
+            // 未显示时只能从右缘触发滑入；已显示时屏幕任意位置向右滑都能收起
+            if (!nearEdge && !shown) return;
             startX = e.clientX;
             startY = e.clientY;
+            minX = e.clientX;
             tracking = true;
-            decided = false;
-            const bar = document.getElementById(BAR_ID);
-            shownAtStart = !!(bar && bar.classList.contains('show'));
+            edgeStart = nearEdge;
         }, { passive: true });
 
         host.addEventListener('pointermove', (e) => {
-            if (!tracking || decided) return;
+            if (!tracking) return;
+            const bar = document.getElementById(BAR_ID);
+            if (!bar) return;
             const dx = e.clientX - startX;
-            if (Math.abs(e.clientY - startY) > Math.abs(dx) * 1.6) return; // 竖向滚动优先
-            if (dx < -TRIGGER && !shownAtStart) {
+            const dy = e.clientY - startY;
+            if (Math.abs(dy) > Math.abs(dx) * 1.35) return; // 竖向滚动优先
+            if (e.clientX < minX) minX = e.clientX;         // 记录左滑最远点，支持同一手势反向右滑收起
+            if (bar.classList.contains('show')) {
+                if (e.clientX - minX > HIDE_TRIGGER) {
+                    hide();
+                    tracking = false;
+                }
+            } else if (edgeStart && dx < -TRIGGER) {
                 show();
-                decided = true;
-            } else if (dx > TRIGGER && shownAtStart) {
-                hide();
-                decided = true;
+                minX = e.clientX;
             }
         }, { passive: true });
 
-        host.addEventListener('pointerup', () => { tracking = false; decided = false; }, { passive: true });
-        host.addEventListener('pointercancel', () => { tracking = false; decided = false; }, { passive: true });
+        const end = () => { tracking = false; edgeStart = false; };
+        host.addEventListener('pointerup', end, { passive: true });
+        host.addEventListener('pointercancel', end, { passive: true });
     }
 
     if (typeof window !== 'undefined') {

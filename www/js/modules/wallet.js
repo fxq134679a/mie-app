@@ -1118,9 +1118,9 @@ document.addEventListener('DOMContentLoaded', () => {
     setupWalletApp();
 });
 
-/* ---------- 卡面真实金属：WebGL2 流体金属着色器 ----------
- * 拉丝金属卡面：CC0 拉丝钢贴图（ambientCG Metal009）+ 实时棚灯反光（自写 GLSL）：
- * 用域扭曲条纹高度场模拟金属褶皱，再反射「摄影棚地平线 + 两条条形灯」，高光随褶皱自然流动。
+/* ---------- 卡面金属：WebGL2 光滑卡面着色器 ----------
+ * 光滑金属卡面：无拉丝纹理、无反光带，只有柔和的顶亮底沉渐变 +
+ * 很克制的「追光」：一团大范围柔光跟着手指/鼠标走，没碰时自己慢慢游走。
  * 无 WebGL2 时自动退回原来的 CSS 渐变（.uw-metal-live 不会加上）。
  */
 const METAL_VERT_SRC = `#version 300 es
@@ -1131,51 +1131,33 @@ const METAL_FRAG_SRC = `#version 300 es
 precision highp float;
 uniform vec2 u_res;
 uniform vec2 u_size;
-uniform float u_time;
 uniform vec2 u_pointer;
-uniform float u_amount;
+uniform float u_time;
 uniform int u_finish;
-uniform sampler2D u_tex;
 out vec4 outColor;
 
-float strip(float d, float c, float w){ float x = (d - c) / w; return exp(-x * x); }
-
 vec3 paint(vec2 uv){
-    float t = u_time;
     float aspect = u_size.x / max(u_size.y, 1.0);
     vec2 p = vec2((uv.x - .5) * aspect, uv.y - .5);
 
-    /* 真实拉丝钢贴图（ambientCG Metal009，CC0）：横向细纹，r 通道已灰度化 */
-    float lum = texture(u_tex, vec2(uv.x * .94 + .03, uv.y * 1.02 + .01)).r;
-    float brush = lum - .581;
+    /* 光滑卡面：柔和的顶亮底沉渐变 */
+    float env = mix(1.06, .90, smoothstep(0., 1., uv.y));
+    env *= 1. + .035 * (-p.x);
 
-    /* 棚灯反光带：斜向，缓慢起伏 & 游走；手指位置让它轻轻偏移 */
-    float d = p.x * .60 + p.y * 1.02;
-    d += .030 * sin(p.x * 2.4 + t * .20) + .014 * sin(p.x * 5.0 - p.y * 2.1 - t * .15);
-    d += (u_pointer.x - .5) * .13 + (u_pointer.y - .5) * .06;
+    /* 追光：一团很柔的柔光（无硬边、无光带），亮度克制 */
+    vec2 q = vec2((uv.x - u_pointer.x) * aspect, (uv.y - u_pointer.y) * 1.25);
+    float d = length(q);
+    float spot = smoothstep(.70, .0, d);
+    float core = smoothstep(.26, .0, d);
+    env += spot * .07 + core * .055;
 
-    float c1 = -.08 + .32 * sin(t * .10);
-    float c2 = .20 + .28 * sin(t * .10 + 2.2);
-    float c3 = .44 + .25 * sin(t * .10 + 4.1);
-    float cD = -.50 + .30 * sin(t * .10 + 1.0);
-    float A = strip(d, c1, .40);
-    float B = strip(d, c2, .095);
-    float C = strip(d, c3, .022);
-    float D = strip(d, cD, .20);
-    float R = .30 * A + .28 * B + .30 * C;
+    vec3 base;
+    if (u_finish == 0) base = vec3(.775, .795, .83);
+    else if (u_finish == 2) base = vec3(.675, .82, .935);
+    else if (u_finish == 4) base = vec3(.185, .195, .22);
+    else base = vec3(.78, .78, .80);
 
-    float env = mix(1.015, .92, smoothstep(0., 1., uv.y));
-    env *= 1. + .025 * (-p.x);
-
-    vec3 base; float k; vec3 refl = vec3(.98, .99, 1.);
-    if (u_finish == 0) { base = vec3(.705, .725, .76); k = .22; }
-    else if (u_finish == 2) { base = vec3(.615, .77, .905); k = .20; refl = vec3(.95, .985, 1.); }
-    else if (u_finish == 4) { base = vec3(.165, .175, .20); k = .33; refl = vec3(.92, .94, .98); }
-    else { base = vec3(.78, .78, .80); k = .42; }
-
-    vec3 c = base * env * (1. - .10 * D) + refl * R * k;
-    /* 拉丝纹路直接调制明暗：亮脊反射更亮、暗沟收敛，这是拉丝金属看起来真实的关键 */
-    c *= 1. + brush * 1.15;
+    vec3 c = base * env;
     return c;
 }
 
@@ -1241,15 +1223,11 @@ function metalDraw(job, timeSec) {
     gl.uniform2f(job.uRes, pw, ph);
     gl.uniform2f(job.uSize, w, h);
     gl.uniform1f(job.uTime, timeSec);
-    gl.uniform1f(job.uAmount, job.kind.amount);
     gl.uniform1i(job.uFinish, job.kind.finish);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, job.tex);
-    gl.uniform1i(job.uTex, 0);
-    // 没有指针时，光源中心缓慢游走，光泽自然变化
-    const px = job.hasPointer ? job.pointerX : 0.5 + 0.1 * Math.sin(timeSec * 0.27);
-    const py = job.hasPointer ? job.pointerY : 0.34 + 0.08 * Math.cos(timeSec * 0.21);
-    gl.uniform2f(job.uPointer, px, py);
+    // 追光位置：碰着卡面时跟手指/鼠标走，没碰时自己慢慢游走
+    const px = job.hasPointer ? job.pointerX : 0.5 + 0.30 * Math.sin(timeSec * 0.32);
+    const py = job.hasPointer ? job.pointerY : 0.46 + 0.24 * Math.cos(timeSec * 0.23);
+    gl.uniform2f(job.uPointer, px, 1 - py);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
@@ -1265,64 +1243,6 @@ function metalLoop() {
     metalRafId = requestAnimationFrame(tick);
 }
 
-/* 拉丝钢贴图：img/wallet-metal-brushed.jpg（CC0 ambientCG Metal009），加载失败时用程序化拉丝兜底 */
-const METAL_TEX_URL = 'img/wallet-metal-brushed.jpg';
-let metalTexImage = null;
-let metalTexFailed = false;
-const metalTexWaiters = [];
-
-function metalGetTexture(done) {
-    if (metalTexImage) { done(metalTexImage); return; }
-    if (metalTexFailed) { done(null); return; }
-    metalTexWaiters.push(done);
-    if (metalTexWaiters.length > 1) return;
-    const img = new Image();
-    img.onload = () => {
-        metalTexImage = img;
-        metalTexWaiters.splice(0).forEach((fn) => fn(img));
-    };
-    img.onerror = () => {
-        metalTexFailed = true;
-        metalTexWaiters.splice(0).forEach((fn) => fn(null));
-    };
-    img.src = METAL_TEX_URL;
-}
-
-function metalProceduralTexture() {
-    const cv = document.createElement('canvas');
-    cv.width = 512; cv.height = 512;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return null;
-    ctx.fillStyle = '#949494';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 2600; i++) {
-        const y = Math.random() * 512;
-        const len = 60 + Math.random() * 460;
-        const x = Math.random() * 512 - len / 2;
-        const a = 0.02 + Math.random() * 0.07;
-        ctx.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,' + a + ')' : 'rgba(0,0,0,' + a + ')';
-        ctx.lineWidth = 0.6 + Math.random();
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + len, y);
-        ctx.stroke();
-    }
-    return cv;
-}
-
-function metalUploadTexture(job, source) {
-    if (!source) return;
-    const gl = job.gl;
-    gl.bindTexture(gl.TEXTURE_2D, job.tex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    job.texReady = true;
-}
 function metalInitCard(cardEl) {
     if (!cardEl) return null;
     if (cardEl.classList.contains('uw-custom')) return null;
@@ -1364,26 +1284,13 @@ function metalInitCard(cardEl) {
         uSize: gl.getUniformLocation(program, 'u_size'),
         uTime: gl.getUniformLocation(program, 'u_time'),
         uPointer: gl.getUniformLocation(program, 'u_pointer'),
-        uAmount: gl.getUniformLocation(program, 'u_amount'),
         uFinish: gl.getUniformLocation(program, 'u_finish'),
-        uTex: gl.getUniformLocation(program, 'u_tex'),
-        hasPointer: false, pointerX: 0.5, pointerY: 0.34, dead: false
+        hasPointer: false, pointerX: 0.5, pointerY: 0.46, dead: false
     };
-    job.tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, job.tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([148, 148, 148, 255]));
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    metalGetTexture((img) => {
-        if (job.dead) return;
-        try { metalUploadTexture(job, img || metalProceduralTexture()); } catch (e) { /* 保持占位灰色 */ }
-    });
     canvas.__metalJob = job;
     cardEl.classList.add('uw-metal-live');
 
-    // 手指/鼠标在卡面上滑动时，反光跟着走（手机上不影响点击）
+    // 手指/鼠标在卡面上滑动时，追光跟着走（不影响点击）
     const onMove = (ev) => {
         const r = canvas.getBoundingClientRect();
         if (r.width < 1 || r.height < 1) return;

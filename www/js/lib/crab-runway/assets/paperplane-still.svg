@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-9 -6 35 23" width="140" height="92" shape-rendering="crispEdges">
+<style>
+.ln{opacity:0;transform-box:view-box;animation:ln .5s infinite linear}.l2{animation-delay:.17s}.l3{animation-delay:.34s}
+@keyframes ln{0%{opacity:0;transform:translateX(0)}20%{opacity:.8}100%{opacity:0;transform:translateX(-5px)}}
+.f{transform-box:view-box;transform-origin:8px 12px;animation:f 2s infinite ease-in-out}
+@keyframes f{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-2px) rotate(3deg)}}
+
+*{animation:none!important;transition:none!important}
+</style>
+<rect x="1" y="15.8" width="14" height="0.7" fill="#000" opacity=".18" /><g fill="#B9CBE3"><rect class="ln" x="-4" y="4" width="3.4" height="0.6" /><rect class="ln l2" x="-4" y="8" width="3.4" height="0.6" /><rect class="ln l3" x="-3" y="12" width="3" height="0.6" /></g><g class="f"><g transform="translate(0 -2.6)"><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g fill="none" stroke="#000" stroke-width=".7"><polyline points="3.6,9.6 4.5,8.6 5.4,9.6" /><polyline points="9.6,9.6 10.5,8.6 11.4,9.6" /></g><g transform="rotate(40 2 10)"><rect x="0" y="9" width="2" height="2" fill="#DE886D" /></g><g transform="rotate(-40 13 10)"><rect x="13" y="9" width="2" height="2" fill="#DE886D" /></g></g><g shape-rendering="geometricPrecision"><polygon points="-4,8.6 24,11 3,12.6" fill="#FFFFFF" stroke="#A9BBD6" stroke-width=".5" /><polygon points="3,12.6 24,11 5,15.4" fill="#CBD8EA" stroke="#A9BBD6" stroke-width=".5" /></g></g>
+</svg>

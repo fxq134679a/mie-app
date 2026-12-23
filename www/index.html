@@ -167,13 +167,13 @@
     <link rel="stylesheet" href="css/settings.css?v=20261220tm2">
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
-    <link rel="stylesheet" href="css/a_mode.css?v=20261211tm1">
-    <link rel="stylesheet" href="css/c_mode.css?v=20261223pat1"> <!-- C 模式：purr 微信风聊天页 -->
+    <link rel="stylesheet" href="css/a_mode.css?v=20261223bkt1">
+    <link rel="stylesheet" href="css/c_mode.css?v=20261223bkt1"> <!-- C 模式：purr 微信风聊天页 -->
 <link rel="stylesheet" href="css/modules/chat_pat.css?v=20261223pat3"> <!-- 拍一拍（仅 WECHAT 模式） -->
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
     <!-- CSS Split: Modules -->
-    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261223cp30"> <!-- 情侣空间 · 仅保留邀请绑定 -->
+    <link rel="stylesheet" href="css/modules/couple_space.css?v=20261223cp35"> <!-- 情侣空间 · 仅保留邀请绑定 -->
     <link rel="stylesheet" href="css/modules/moments.css">
     <link rel="stylesheet" href="css/modules/search.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/worldbook.css?v=20261218wb4">
@@ -205,11 +205,11 @@
     <link rel="stylesheet" href="css/modules/call_records.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_stickers.css?v=20261215tk1">
     <link rel="stylesheet" href="css/modules/chat_stardust.css?v=20261215fx4">
-<link rel="stylesheet" href="css/modules/glass_progress.css?v=20261215gp8">
+<link rel="stylesheet" href="css/modules/glass_progress.css?v=20261223gp9">
     <link rel="stylesheet" href="css/modules/chat_fx.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sketchbook_settings.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/liquidglass_settings.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/liquidglass_range.css?v=20261211fs1">
+    <link rel="stylesheet" href="css/modules/liquidglass_range.css?v=20261223bt1">
     <link rel="stylesheet" href="css/modules/storage.css?v=20261218wb1">
     <link rel="stylesheet" href="css/workshop.css">
         <link rel="stylesheet" href="css/modules/island.css?v=20261214is1">
@@ -284,7 +284,7 @@
             durationMs: Math.max(0, Math.min(60000, ms)),
             stayUntilEnter: cfg.stayUntilEnter === true,
             bg: typeof cfg.bg === 'string' ? cfg.bg : '',
-            splashStyle: cfg.splashStyle === 'ios7' ? 'ios7' : 'ripple'
+            splashStyle: cfg.splashStyle === 'ios7' ? 'ios7' : (cfg.splashStyle === 'rain' ? 'rain' : 'ripple')
         };
     }
 
@@ -350,7 +350,8 @@
         // 先把整页染成开屏底色再挂遮罩：页面首次加载时这里发生在首帧绘制前，
         // iOS 采样到的系统条底色就是开屏色，不会在开屏上下露出白边
         var isIos7 = cfg.splashStyle === 'ios7';
-        var splashBg = isIos7 ? '#f7f7f7' : SPLASH_BG;
+        var isRain = cfg.splashStyle === 'rain';
+        var splashBg = isIos7 ? '#f7f7f7' : (isRain ? '#0b141b' : SPLASH_BG);
         var chrome = getPageChrome();
         paintPageChrome(splashBg);
 
@@ -365,7 +366,9 @@
         frame.scrolling = 'no';
         frame.tabIndex = -1;
         frame.style.background = splashBg;
-        frame.src = isIos7 ? 'mist-splash/ios7/index.html?v=1' : 'mist-splash/index.html?v=20';
+        frame.src = isIos7
+            ? 'mist-splash/ios7/index.html?v=1'
+            : (isRain ? 'rain-splash/index.html?v=13' : 'mist-splash/index.html?v=20');
 
         overlay.appendChild(frame);
         document.body.appendChild(overlay);
@@ -6049,7 +6052,7 @@
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261223mg1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261223bkt1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -6106,7 +6109,7 @@
 <!-- sfx_data.js（192KB 默认音效）改为启动后懒加载：见 js/modules/lazy_boot.js?v=20261217opt3，运行时经 window.MIE_SFX_DATA 访问 -->
 <script src="js/modules/binaural_voice.js?v=20261211fs1"></script>
 <script src="js/modules/minimax_voice.js?v=20261213v3"></script>
-<script src="js/modules/haimian.js?v=20261211fs1"></script>
+<script src="js/modules/haimian.js?v=20261223hm1"></script>
 <script src="js/modules/touch_translate.js?v=20261211fs1"></script>
 <script src="js/modules/touch_surface.js?v=20261211fs1"></script>
 <script src="js/modules/touch_space.js?v=20261211fs1"></script>
@@ -6128,14 +6131,14 @@
 <script src="js/modules/character_import.js?v=20261217opt3"></script>
 <script src="js/modules/frame_media.js?v=20261218bak2"></script>
     <script src="js/modules/backup_extras.js?v=20261218bak2"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
-<script src="js/modules/chat_render.js?v=20261223mg1"></script>
+<script src="js/modules/chat_render.js?v=20261223bkt1"></script>
 <script src="js/modules/chat_archives.js?v=20261217opt3"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261212style2"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
     <script src="js/modules/jjwxc_emoji.js?v=20261223jj1"></script> <!-- 默认「晋江表情」分组素材表 + 首次安装 -->
 <script src="js/modules/chat_ai_prompt.js?v=20261220dy1"></script>
-<script src="js/modules/chat_ai_call.js?v=20261216ct1"></script>
-    <script src="js/modules/chat_ai.js?v=20261223pat1"></script>
+<script src="js/modules/chat_ai_call.js?v=20261223cot2"></script>
+    <script src="js/modules/chat_ai.js?v=20261223bkt1"></script>
 <script src="js/modules/chat_features.js?v=20261223cards1"></script>
 <script src="js/modules/chat_ops.js?v=20261218hb1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
@@ -6160,15 +6163,15 @@
 <script src="js/modules/chat_fidget.js?v=20261211fs1"></script> <!-- 趣味互动集成（纯视觉，无提示消息） -->
 <script src="js/modules/chat_stardust.js?v=20261211fs1"></script> <!-- 聊天星尘：雾住的文字 -->
 <script src="js/modules/chat_fx.js?v=20261215fx5"></script>
-<script src="js/modules/glass_progress.js?v=20261215gp8"></script> <!-- 液态玻璃进度条：右缘滑入 --> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
+<script src="js/modules/glass_progress.js?v=20261223gp10"></script> <!-- 液态玻璃进度条：右缘滑入 --> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
 <script src="js/modules/chat_emotext.js?v=20261215fx4"></script> <!-- 情绪文字特效：冷/伤心等情绪词加动画 -->
 <script src="js/modules/auto_frame.js?v=20261211fs1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
-<script src="js/modules/chat_settings_html.js?v=20261218hb4"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/chat_settings_html.js?v=20261223cot2"></script> <!-- 聊天设置HTML注入 -->
 <script src="js/modules/group_settings_html.js?v=20261218bdn1"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261223cards4"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261222peek1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261223cot2"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261216fold1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -6587,7 +6590,7 @@ export default {
 <script src="js/modules/cloud_keepalive.js?v=20261211fs1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
 <script src="js/modules/settings_api.js?v=20261216fold1"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261217opt3"></script> <!-- 聊天预设 -->
-    <script src="js/modules/sys_blocks.js?v=20261216ct1"></script> <!-- 系统板块库：内置提示词段落按预设开关 -->
+    <script src="js/modules/sys_blocks.js?v=20261223cot2"></script> <!-- 系统板块库：内置提示词段落按预设开关 -->
     <script src="js/modules/preset_credit.js?v=20261216cr1"></script> <!-- 预设署名 / 底子来源 / 作者锁 -->
     <script src="js/modules/preset_triggers.js?v=20261215pd1"></script> <!-- 预设触发器规则 -->
 <script src="js/modules/alchemy.js?v=20261215al1"></script> <!-- 炼金术：正则 / HTML 模板（炼金术） -->
@@ -6621,7 +6624,7 @@ export default {
 <script src="js/modules/home_arrange_data.js?v=20261211fs1"></script> <!-- 桌面排法：舞台 markup（lianhuan 平移） -->
 <script src="js/modules/home_arrange.js?v=20261211fs1"></script>      <!-- 桌面排法：接线与映射 -->
 
-<script src="js/modules/cot_settings.js?v=20261215cot23"></script> <!-- 思维链设置模块 -->
+<script src="js/modules/cot_settings.js?v=20261223cot1"></script> <!-- 思维链设置模块 -->
 <script src="js/modules/calendar_utils.js?v=20261211fs1"></script> <!-- 日历工具函数 -->
 <script src="js/modules/calendar_storage.js?v=20261211fs1"></script> <!-- 日历存储层 -->
 <script src="js/modules/calendar_engine.js?v=20261213wb1"></script> <!-- 日历AI引擎 -->
@@ -6680,15 +6683,21 @@ export default {
 <script src="pet/clawd-pool.js"></script> <!-- 捉宠：职业四帧 ClawdPool（蟹蟹日历同人） -->
 <script src="pet/operit/pixel.js"></script> <!-- 捉宠：operit-clawd 像素雪碧图 -->
 <script src="js/modules/a_maple.js?v=20261211fs1"></script> <!-- A 模式：枫枝螃蟹（组件在 js/lib/maple-crab） -->
-<script src="js/modules/a_mode.js?v=20261220tm4"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/lib/crab-runway/crab-runway.js?v=20261223cr1"></script> <!-- A 模式：小螃蟹跑道（Crab Runway 1.4.3，MIT，素材在 js/lib/crab-runway/assets） -->
+<script src="js/modules/crab_runway.js?v=20261223sn1"></script> <!-- A 模式：聊天输入框上方的小螃蟹跑道 + 桌宠设置开关与 44 个动作勾选 -->
+<script src="js/lib/snow-post/snow.js?v=20261223sn1"></script> <!-- A 模式：圣诞雪景（Snow Post / little-toys，MIT，见 js/lib/snow-post） -->
+<script src="js/modules/snow_post.js?v=20261223sn1"></script> <!-- A 模式：下雪/雪球/雪人/烟花 + 桌宠设置开关（与小螃蟹互斥） -->
+<script src="js/lib/blue-tears/blue-tears.js?v=20261223bt2"></script> <!-- A 模式侧栏主题：蓝眼泪夜潮背景（xin-chao-Blue-Tears，非商用许可，见 js/lib/blue-tears） -->
+<script src="js/modules/blue_tears_sidebar.js?v=20261223bt3"></script> <!-- A 模式：抽屉「侧栏主题」开关 + 蓝眼泪调节面板 -->
+<script src="js/modules/a_mode.js?v=20261223bkt1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
 <script src="js/modules/chat_pat.js?v=20261223pat3"></script> <!-- 拍一拍（仅 WECHAT 模式）：双击角色头像 -->
-<script src="js/modules/c_mode.js?v=20261223pat3"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/c_mode.js?v=20261223bkt1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261211fs1"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
-<script src="js/modules/a_petx.js?v=20261211fs1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
+<script src="js/modules/a_petx.js?v=20261223sn1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
 <script src="js/modules/a_island.js?v=20261214is1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
 <script src="js/modules/a_pages.js?v=20261211fs1"></script> <!-- A 模式：独立设置页 -->
-    <script src="js/modules/couple_space.js?v=20261223cp30"></script> <!-- 情侣空间：邀请绑定 + 情侣券 -->
+    <script src="js/modules/couple_space.js?v=20261223cp35"></script> <!-- 情侣空间：邀请绑定 + 情侣券 -->
     <script src="js/modules/couple_invite_card.js?v=20261222cp8"></script> <!-- 情侣空间：聊天邀请卡（待回应·已拒绝·已开通·已解绑） -->
     <script src="js/modules/couple_coupon_card.js?v=20261223cp16"></script> <!-- 情侣空间：聊天 H5 情侣券卡 -->
     <script src="js/modules/couple_anniv_hint.js?v=20261223ah1"></script> <!-- 情侣空间：聊天里识别纪念日并提示加入 -->
@@ -6733,7 +6742,7 @@ export default {
 <script src="js/lib/glass-a.js?v=20261211fs1"></script><!-- A 模式：输入条 = GlassInput 字段玻璃，发送键 = GlassButton -->
 <!-- 原版 GlassSearch 移植：搜索字段 + 图层水滴 + 结果长在下巴里 -->
 <script src="js/lib/liquid-glass-runtime.js?v=20261211fs1"></script>
-<script src="js/lib/liquidglass-range.js?v=20261218fx2"></script>
+<script src="js/lib/liquidglass-range.js?v=20261223bt1"></script>
 <script>
 (function () {
     function initGlassButtons(root) {
@@ -6766,6 +6775,11 @@ export default {
   <script src="js/native-bridge.js"></script>
 </body>
 </html>
+
+
+
+
+
 
 
 

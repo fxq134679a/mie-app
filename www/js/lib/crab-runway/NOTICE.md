@@ -1,0 +1,2 @@
+# Artwork
+The included bottom-runway sprites were created for this project by its original pixel-animation contributor. The artwork and code in this distribution are offered under the included MIT license. No third-party header animations are included. This is an unofficial fan project and is not affiliated with Anthropic; the Clawd character and associated marks belong to their respective owners.

@@ -52,8 +52,22 @@
         let t = String(raw == null ? '' : raw);
         t = t.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').replace(/^<thinking>[\s\S]*/i, '');
         t = t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^<think>[\s\S]*/i, '');
+        if (typeof stripThoughtMarkers === 'function') t = stripThoughtMarkers(t);
         t = t.replace(/\[system:.*?\]/g, '');
         return t.trim();
+    }
+
+    // 思维链消息：提取纯思考文本（兼容 reasoning、<thinking> 和 [[THOUGHT:...]]）
+    function thinkingTextOf(msg) {
+        let t = String((msg && (msg.reasoning || msg.content)) || '');
+        if (typeof splitThoughtMarkers === 'function' && /\[\[\s*THOUGHT\s*[:：]/i.test(t)) {
+            const parsed = splitThoughtMarkers(t);
+            if (parsed.thoughts.length) t = parsed.thoughts.join('\n\n');
+        }
+        t = t.replace(/<think>[\s\S]*?<\/think>/gi, (m) => m.replace(/<\/?think>/gi, ''))
+             .replace(/^<thinking>/i, '').replace(/<\/thinking>$/i, '')
+             .replace(/<thinking>/i, '').replace(/<\/thinking>/i, '').trim();
+        return t;
     }
 
     // B 模式不渲染的隐形消息（转账/礼物回执、动态、开屏语、系统情景通知、私聊频道标记等）
@@ -101,6 +115,12 @@
             return { who: msg.role === 'user' ? 'me' : 'ai', voice: msg.voiceAudio, text: '' };
         }
         if (msg.role === 'system') return { who: 'sys', text: cleanText(raw) };
+        // 角色思维链：面板开启时显示为可展开的 Thinking 条
+        if (msg.isThinking || /^\s*<(?:thinking|think)>/i.test(raw)) {
+            if (!(chat && chat.thinkingPanelMode === 'on')) return { who: 'hide', text: '' };
+            const thoughtText = thinkingTextOf(msg);
+            return thoughtText ? { who: 'thought', text: thoughtText } : { who: 'hide', text: '' };
+        }
         if (msg.isWithdrawn) {
             const nm = (chat && (chat.remarkName || chat.name)) || '';
             return { who: 'sys', text: msg.role === 'user' ? '你撤回了一条消息' : (nm ? nm + '撤回了一条消息' : '对方撤回了一条消息') };
@@ -662,6 +682,22 @@
                 return;
             }
 
+            if (info.who === 'thought') {
+                row.className = 'a-row thought';
+                const panel = document.createElement('details');
+                panel.className = 'a-thought';
+                panel.innerHTML = '<summary><span class="a-thought-caret" aria-hidden="true">▸</span><span>Thinking</span></summary>';
+                const tbody = document.createElement('div');
+                tbody.className = 'a-thought-body';
+                tbody.textContent = info.text;
+                panel.appendChild(tbody);
+                row.appendChild(panel);
+                lastKey = null;
+                lastTs = msg.timestamp;
+                log.appendChild(row);
+                return;
+            }
+
             const isContinuous = lastKey === senderKey && (msg.timestamp - lastTs) < 10 * 60 * 1000;
             lastKey = senderKey;
             lastTs = msg.timestamp;
@@ -843,6 +879,7 @@
     function showTyping() {
         petWasTyping = true;
         try { if (window.APetX && APetX.petSet) APetX.petSet('typing'); } catch (e) { /* ignore */ }
+        try { if (window.CrabRunwayA && CrabRunwayA.setChatState) CrabRunwayA.setChatState('replying'); } catch (e) { /* ignore */ }
         const t = document.getElementById('a-typing');
         if (!t) return;
         t.classList.add('on');
@@ -853,6 +890,7 @@
         const t = document.getElementById('a-typing');
         if (t) t.classList.remove('on');
         clearTimeout(typingTimer);
+        try { if (window.CrabRunwayA && CrabRunwayA.setChatState) CrabRunwayA.setChatState('idle'); } catch (e) { /* ignore */ }
     }
     // 只有当最后一条不再是用户消息（AI 已回复）时才收起"正在输入"
     function hideTypingIfReplied(chat) {
@@ -863,6 +901,7 @@
             if (petWasTyping) {
                 petWasTyping = false;
                 try { if (window.APetX && APetX.petSet) APetX.petSet('done', 3000); } catch (e) { /* ignore */ }
+                try { if (window.CrabRunwayA && CrabRunwayA.setChatState) CrabRunwayA.setChatState('done', String(last && last.content != null ? last.content : '')); } catch (e) { /* ignore */ }
             }
         }
     }
@@ -881,6 +920,7 @@
             box.value = '';
             box.style.height = 'auto';
             messageInput.value = text;
+            try { if (window.CrabRunwayA && CrabRunwayA.onSend) CrabRunwayA.onSend(); } catch (e) { /* ignore */ }
             try {
                 window.sendMessage();
             } catch (e) {
@@ -1087,6 +1127,8 @@
         currentChatId = id;
         currentChatType = type;
         closeAStatus();
+        try { if (window.CrabRunwayA && CrabRunwayA.resetForChat) CrabRunwayA.resetForChat(); } catch (e) { /* ignore */ }
+        try { if (window.SnowPostA && SnowPostA.resetForChat) SnowPostA.resetForChat(); } catch (e) { /* ignore */ }
         if (typeof openChatRoom === 'function') {
             openChatRoom(id, type);   // 会让 chat-room-screen 变 active → 覆盖层自动显示
         }
@@ -1142,6 +1184,7 @@
         overlayOn = on;
         app.classList.toggle('on', on);
         document.body.classList.toggle('a-chat-on', on);
+        try { if (window.SnowPostA && SnowPostA.sync) SnowPostA.sync(); } catch (e) { /* ignore */ }
         if (on) {
             updateAHeader();
             scheduleSync();
@@ -1444,6 +1487,7 @@
         mail: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="2.5 7 12 14 21.5 7"/>',
         grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
         swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+        tear: '<path d="M12 3.2c3.1 3.6 5.6 6.7 5.6 10.1a5.6 5.6 0 0 1-11.2 0c0-3.4 2.5-6.5 5.6-10.1z"/><path d="M9.4 13.6c.2 1.8 1.4 2.9 3.1 3.1"/>',
         chev: '<polyline points="6 9 12 15 18 9"/>'
     };
     const drawerSvg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -1455,7 +1499,7 @@
         wrap.innerHTML = `
             <div class="a-drawer-scrim" id="a-drawer-scrim"></div>
             <nav class="a-drawer" id="a-drawer">
-                <div class="ad-brand">功能</div>
+                <div class="ad-brand"><span>功能</span><button type="button" class="ad-bt-set" id="ad-bt-set" aria-label="调节蓝眼泪"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="10" cy="17" r="2" fill="currentColor" stroke="none"/></svg></button></div>
                 <div class="ad-nav">
                     <div class="ad-apps" id="ad-apps"></div>
                     <button class="ad-item ad-expand" id="ad-expand">
@@ -1466,7 +1510,11 @@
                     <div class="ad-chars" id="ad-chars"></div>
                 </div>
                 <div class="ad-foot">
-                    <button class="ad-item" id="ad-switch">
+                    <button class="ad-item" id="ad-theme" type="button" aria-pressed="false">
+                        ${drawerSvg(DRAWER_ICONS.tear)}
+                        <span>侧栏主题</span>
+                    </button>
+                    <button class="ad-item" id="ad-switch" type="button">
                         ${drawerSvg(DRAWER_ICONS.swap)}
                         <span>切换模式</span>
                     </button>
@@ -1474,6 +1522,7 @@
             </nav>
         `;
         document.body.appendChild(wrap);
+        if (window.BlueTearsSidebar) window.BlueTearsSidebar.attach(wrap);
         renderDrawerApps();
         renderDrawerChars();
         wrap.addEventListener('click', (e) => {
@@ -2006,6 +2055,8 @@
         enterApp();   // 不再弹锁屏（时间页），直接进聊天
         relocatePageModals();
         try { if (window.APetX && APetX.boot) APetX.boot(); } catch (e) { /* ignore */ }
+        try { if (window.CrabRunwayA && CrabRunwayA.boot) CrabRunwayA.boot(); } catch (e) { console.warn('[AMode] 小螃蟹跑道挂载失败', e); }
+        try { if (window.SnowPostA && SnowPostA.boot) SnowPostA.boot(); } catch (e) { console.warn('[AMode] 圣诞雪景挂载失败', e); }
         try { if (window.AMaple && AMaple.boot) AMaple.boot(); } catch (e) { console.warn('[AMode] 螃蟹挂载失败', e); }
         updateOverlay();
     }

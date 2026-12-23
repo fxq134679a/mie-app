@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -9 25 26" width="100" height="104" shape-rendering="crispEdges">
+<style>
+.b{transform-box:view-box;transform-origin:7.5px 15px;animation:b 1.6s infinite}
+.x{transform-box:view-box;animation:x 1.6s infinite}
+.s{transform-box:view-box;transform-origin:7.5px 15.5px;animation:s 1.6s infinite}
+@keyframes b{0%{transform:scale(1.08,.85)}8%{transform:translateY(-5px) scale(.94,1.1)}20%{transform:translateY(0) scale(1.04,.95)}26%,34%,42%,50%{transform:translateX(-.5px)}30%,38%,46%{transform:translateX(.5px)}56%,100%{transform:none}}
+@keyframes x{0%{opacity:0;transform:translateY(2px)}8%,60%{opacity:1;transform:none}75%,100%{opacity:0}}
+@keyframes s{0%,20%,100%{transform:scaleX(1)}8%{transform:scaleX(.65)}}
+</style>
+<g class="s"><rect x="3" y="15" width="9" height="1" fill="#000" opacity=".35" /></g><g class="x" fill="#E8574A"><rect x="5.2" y="-7.5" width="1.4" height="4" /><rect x="5.2" y="-2.7" width="1.4" height="1.4" /><rect x="8.4" y="-7.5" width="1.4" height="4" /><rect x="8.4" y="-2.7" width="1.4" height="1.4" /></g><g class="b"><g fill="#DE886D"><rect x="3" y="12" width="1" height="3" /><rect x="5" y="12" width="1" height="3" /><rect x="9" y="12" width="1" height="3" /><rect x="11" y="12" width="1" height="3" /></g><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g fill="#FFFFFF"><rect x="3" y="7.2" width="3" height="3" /><rect x="9" y="7.2" width="3" height="3" /></g><g fill="#000"><rect x="4" y="8.2" width="1" height="1" /><rect x="10" y="8.2" width="1" height="1" /></g><g transform="rotate(60 2 10)"><rect x="0" y="9" width="2" height="2" fill="#DE886D" /></g><g transform="rotate(-60 13 10)"><rect x="13" y="9" width="2" height="2" fill="#DE886D" /></g></g>
+</svg>

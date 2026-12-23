@@ -13,7 +13,7 @@
     'use strict';
 
     var ROOT_ID = 'cps-root';
-    var VERSION = '2026.12.23-cozy10';
+    var VERSION = '2026.12.23-cozy19';
     var state = { root: null, diy: null, dayKey: '', visBound: false, coverCid: '' };
     var dayTimer = null;
 
@@ -39,6 +39,10 @@
         star: svg('<path d="M12 3.5l2.5 5.4 5.9.7-4.4 4 1.2 5.8-5.2-3-5.2 3 1.2-5.8-4.4-4 5.9-.7z"/>'),
         book: svg('<path d="M5 5.2A1.7 1.7 0 0 1 6.7 3.5H9v16H6.7A1.7 1.7 0 0 1 5 17.8zM9 4.5h4v15H9zM13 5h4.3v14H13z"/><path d="M6.5 7.5h1M6.5 10.5h1M14.5 7.5h1.5M14.5 10.5h1.5"/>'),
         history: svg('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 8.8"/><path d="M4.3 4.6v4.3h4.3M12 8v4.4l2.9 1.7"/>'),
+        route: svg('<circle cx="5.5" cy="18" r="2.1"/><circle cx="18.5" cy="6" r="2.1"/><path d="M7.6 18h3.2a3 3 0 0 0 0-6h2.4a3 3 0 0 0 0-6"/>'),
+        pin: svg('<path d="M12 20.2s6-5.5 6-10.1A6 6 0 1 0 6 10.1c0 4.6 6 10.1 6 10.1z"/><circle cx="12" cy="10" r="2"/>'),
+        unlock: svg('<rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 7.6-1.7"/><circle cx="12" cy="15.5" r="1"/>'),
+        device: svg('<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"/><path d="M10.5 18.5h3"/>'),
         plus: svg('<path d="M12 5v14M5 12h14"/>'),
         check: svg('<path d="M5 12.5l4.2 4.2L19 6.8"/>'),
         gear: svg('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1.04-1.46 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.09a1.6 1.6 0 0 0 1.46-1.04 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32h.01A1.6 1.6 0 0 0 9.8 3.09V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77v.01a1.6 1.6 0 0 0 1.47.97H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.47.97z"/>'),
@@ -46,7 +50,8 @@
         unlink: svg('<path d="M10 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7L11.4 6.4"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1.2-1.2"/>'),
         image: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="8.5" cy="9.5" r="1.4"/><path d="M4.5 17l5-5 4 4 2-2 4 4"/>'),
         phone: svg('<path d="M5.2 4.2h3l1.4 3.5-1.8 1.3a11.5 11.5 0 0 0 5.2 5.2l1.3-1.8 3.5 1.4v3a1.6 1.6 0 0 1-1.8 1.6C9.2 17.8 6.2 14.8 4.5 6A1.6 1.6 0 0 1 5.2 4.2z"/>'),
-        chat: svg('<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v5A2.5 2.5 0 0 1 16.5 14H11l-4 3v-3H7.5A2.5 2.5 0 0 1 5 11.5z"/><path d="M9 8h6M9 10.6h4"/>')
+        chat: svg('<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v5A2.5 2.5 0 0 1 16.5 14H11l-4 3v-3H7.5A2.5 2.5 0 0 1 5 11.5z"/><path d="M9 8h6M9 10.6h4"/>'),
+        list: svg('<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/>')
     };
 
     /* ---------------- 数据 ---------------- */
@@ -280,6 +285,7 @@
             '<nav class="cps-tabbar" data-tabbar aria-label="情侣空间导航">' +
             '<button class="cps-tabbar-btn" data-act="bottom-tab" data-tab="home"><span class="cps-tabbar-ico">' + IC.star + '</span><span>首页</span></button>' +
             '<span class="cps-tabbar-gap" aria-hidden="true"></span>' +
+            '<button class="cps-tabbar-btn" data-act="bottom-tab" data-tab="trips"><span class="cps-tabbar-ico">' + IC.route + '</span><span>行程</span></button>' +
             '<button class="cps-tabbar-btn" data-act="bottom-tab" data-tab="settings"><span class="cps-tabbar-ico">' + IC.gear + '</span><span>设置</span></button>' +
             '</nav>' +
             '<div class="cps-sub" data-sub></div>' +
@@ -571,7 +577,7 @@
             b.classList.toggle('on', on);
             b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        var map = { home: pageTab === 'coupons' && subMode !== 'settings', settings: subMode === 'settings' };
+        var map = { home: pageTab === 'coupons' && subMode !== 'settings' && subMode !== 'trips', trips: subMode === 'trips', settings: subMode === 'settings' };
         Array.prototype.forEach.call(root.querySelectorAll('.cps-tabbar-btn'), function (b) {
             b.classList.toggle('on', !!map[b.getAttribute('data-tab')]);
         });
@@ -749,12 +755,475 @@
             '</div>';
     }
 
+    /* ============================================================
+       行程：角色每天的时间线、移动距离与打开过的 App
+       ============================================================ */
+    var tripOffset = 0;
+    var tripView = 'timeline';
+    function tripHash(str) {
+        var h = 2166136261;
+        for (var i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+    }
+    function tripNum(n) {
+        var s = String(Math.max(0, Math.round(Number(n) || 0)));
+        return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+    function tripClock(mins) {
+        var m = ((Math.round(mins) % 1440) + 1440) % 1440;
+        return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+    }
+    function tripDate(offset) {
+        var d = new Date();
+        d.setHours(12, 0, 0, 0);
+        d.setDate(d.getDate() + offset);
+        return d;
+    }
+    var tripCustomTone = {};
+    var TRIP_GAME_LIST = [
+        { name: '王者荣耀', re: /王者荣耀|打王者|王者局/ },
+        { name: '和平精英', re: /和平精英|吃鸡/ },
+        { name: '蛋仔派对', re: /蛋仔派对|蛋仔/ },
+        { name: '原神', re: /原神/ },
+        { name: '星穹铁道', re: /星穹铁道|崩坏[：:\s]*星穹铁道|星穹/ },
+        { name: '绝区零', re: /绝区零/ },
+        { name: '鸣潮', re: /鸣潮/ },
+        { name: '明日方舟', re: /明日方舟/ },
+        { name: '阴阳师', re: /阴阳师/ },
+        { name: '第五人格', re: /第五人格/ },
+        { name: '光遇', re: /光遇/ },
+        { name: '恋与深空', re: /恋与深空/ },
+        { name: '金铲铲之战', re: /金铲铲|云顶之弈|云顶/ },
+        { name: '英雄联盟', re: /英雄联盟|LOL|lol/ },
+        { name: '无畏契约', re: /无畏契约|瓦罗兰特|valorant/i },
+        { name: '永劫无间', re: /永劫无间/ },
+        { name: '我的世界', re: /我的世界|minecraft/i },
+        { name: '动物森友会', re: /动物森友会|动森/ },
+        { name: '塞尔达传说', re: /塞尔达/ },
+        { name: '魔兽世界', re: /魔兽世界|WOW|wow/ },
+        { name: '守望先锋', re: /守望先锋/ },
+        { name: '炉石传说', re: /炉石传说|炉石/ },
+        { name: 'DOTA2', re: /DOTA2|dota2/ },
+        { name: 'CS2', re: /CS2|CSGO|csgo/i },
+        { name: 'QQ飞车', re: /QQ飞车|qq飞车/ },
+        { name: '植物大战僵尸', re: /植物大战僵尸/ },
+        { name: '开心消消乐', re: /消消乐/ },
+        { name: '欢乐斗地主', re: /斗地主/ },
+        { name: '球球大作战', re: /球球大作战/ },
+        { name: '迷你世界', re: /迷你世界/ },
+        { name: 'Roblox', re: /roblox/i },
+        { name: '胡闹厨房', re: /胡闹厨房/ },
+        { name: '双人成行', re: /双人成行/ }
+    ];
+    var TRIP_APP_NAMES = ['微信', '抖音', '网易云音乐', 'QQ音乐', '酷狗音乐', '汽水音乐', '番茄小说', '微信读书', '起点读书', '晋江文学城', '哔哩哔哩', '小红书', '微博', '支付宝', '钉钉', '企业微信', '飞书', 'Keep', '醒图', '下厨房', '淘宝', '天猫', '京东', '拼多多', '唯品会', '高德地图', '百度地图', '美团', '饿了么', '爱奇艺', '优酷', '芒果TV', '红果短剧', '腾讯视频', '知乎', '豆瓣', '喜马拉雅', '今日头条', '百度贴吧', 'QQ'];
+    function tripWorldBookText(c) {
+        var info = c || {}, out = [];
+        try {
+            if (typeof db !== 'undefined' && db && Array.isArray(db.worldBooks)) {
+                var ids = Array.isArray(info.worldBookIds) ? info.worldBookIds : [];
+                ids.forEach(function (id) {
+                    var wb = db.worldBooks.filter(function (x) { return x && x.id === id; })[0];
+                    if (wb && wb.disable !== true && wb.enabled !== false) out.push((wb.name || '') + ' ' + (wb.content || ''));
+                });
+            }
+            if (Array.isArray(info.worldBooks)) {
+                info.worldBooks.forEach(function (wb) {
+                    if (wb && typeof wb === 'object' && wb.disable !== true && wb.enabled !== false) out.push((wb.name || '') + ' ' + (wb.content || ''));
+                    else if (typeof wb === 'string') out.push(wb);
+                });
+            }
+        } catch (e) {}
+        return out.join(' ');
+    }
+    function tripPersonaProfile(c) {
+        var info = c || {};
+        var parts = [info.persona, info.description, info.personality, info.background, info.bio, info.identity, info.occupation, info.job, info.setting, info.relationship];
+        if (Array.isArray(info.tags)) parts = parts.concat(info.tags);
+        else if (info.tags) parts.push(String(info.tags));
+        var text = parts.filter(Boolean).join(' ');
+        var worldText = tripWorldBookText(info);
+        var allText = (text + ' ' + worldText).trim();
+        var games = [], extras = [], customGames = [], customApps = [];
+        function add(arr, v) { if (v && arr.indexOf(v) < 0) arr.push(v); }
+        TRIP_GAME_LIST.forEach(function (g) { if (g.re.test(allText)) add(games, g.name); });
+        var gaming = /游戏|电竞|手游|端游|主机|steam|开黑|上分/i.test(allText);
+        var music = '', reading = '', bilibili = '', weibo = '', xhs = '', photo = '', food = '', keep = '', shopping = '', video = '', work = '';
+        if (/QQ音乐|qq音乐/.test(allText)) music = 'QQ音乐';
+        else if (/网易云|云村/.test(allText)) music = '网易云音乐';
+        else if (/酷狗/.test(allText)) music = '酷狗音乐';
+        else if (/汽水音乐/.test(allText)) music = '汽水音乐';
+        else if (/音乐|听歌|歌手|乐队|钢琴|吉他|说唱|rap/i.test(allText)) music = '网易云音乐';
+        if (/微信读书/.test(allText)) reading = '微信读书';
+        else if (/起点/.test(allText)) reading = '起点读书';
+        else if (/晋江/.test(allText)) reading = '晋江文学城';
+        else if (/番茄小说|番茄免费小说/.test(allText)) reading = '番茄小说';
+        else if (/小说|看书|读书|书荒|文学/.test(allText)) reading = '番茄小说';
+        if (/哔哩|B站|b站|二次元|动漫|追番|番剧/i.test(allText)) bilibili = '哔哩哔哩';
+        if (/微博|追星|娱乐圈|演员|明星|爱豆|粉丝|吃瓜|热搜/.test(allText)) weibo = '微博';
+        if (/小红书|穿搭|美妆|时尚|拍照|摄影|探店|种草|旅行|旅游|美食/.test(allText)) xhs = '小红书';
+        if (/醒图|修图|摄影|拍照|自拍|设计/.test(allText)) photo = '醒图';
+        if (/下厨房|下厨|做饭|烘焙|菜谱/.test(allText)) food = '下厨房';
+        if (/Keep|keep|健身|跑步|运动|减肥|瑜伽|篮球|足球|游泳|羽毛球/.test(allText)) keep = 'Keep';
+        if (/淘宝/.test(allText)) shopping = '淘宝';
+        else if (/京东/.test(allText)) shopping = '京东';
+        else if (/拼多多/.test(allText)) shopping = '拼多多';
+        else if (/购物|网购|买买买|剁手/.test(allText)) shopping = '淘宝';
+        if (/红果/.test(allText)) video = '红果短剧';
+        else if (/爱奇艺/.test(allText)) video = '爱奇艺';
+        else if (/优酷/.test(allText)) video = '优酷';
+        else if (/芒果/.test(allText)) video = '芒果TV';
+        else if (/短剧/.test(allText)) video = '红果短剧';
+        else if (/追剧|看剧|电视剧|综艺/.test(allText)) video = '爱奇艺';
+        if (/钉钉/.test(allText)) work = '钉钉';
+        else if (/飞书/.test(allText)) work = '飞书';
+        else if (/企业微信/.test(allText)) work = '企业微信';
+        else if (/上班|工作|公司|职场|社畜|白领|文员|程序员|会计|律师|教师|老师|医生|护士|银行|运营|秘书|销售|客服/.test(allText)) work = '钉钉';
+        var pay = /支付宝/.test(allText) ? '支付宝' : '微信';
+        [music, reading, bilibili, weibo, xhs, photo, food, keep, shopping, video].forEach(function (n) { add(extras, n); });
+        if (pay !== '微信') add(extras, pay);
+        function addCustom(kind, raw) {
+            var n = String(raw || '').replace(/\s+/g, '').replace(/^[「《“"【]+|[」》”"】]+$/g, '').slice(0, 10);
+            if (!n || n.length < 2) return;
+            if (TRIP_GAME_LIST.some(function (g) { return g.name === n; }) || TRIP_APP_NAMES.indexOf(n) >= 0) return;
+            if (kind === 'game') { if (games.indexOf(n) < 0 && customGames.indexOf(n) < 0) customGames.push(n); }
+            else if (extras.indexOf(n) < 0 && customApps.indexOf(n) < 0) customApps.push(n);
+        }
+        function scan(src, kind) {
+            var re = new RegExp(src, 'g'), m;
+            while ((m = re.exec(allText))) {
+                if (m[1]) addCustom(kind, m[1]);
+                if (re.lastIndex === m.index) re.lastIndex++;
+            }
+        }
+        ['game', 'app'].forEach(function (kind) {
+            var kw = kind === 'game' ? '(?:游戏|手游|端游|网游|电竞)' : '(?:软件|应用|APP|App|app|平台|系统|小程序|社区)';
+            scan('(?:' + kw + ')[^。！？\\n]{0,14}?[「《“"【]([^」》”"】]{2,12})[」》”"】]', kind);
+            scan('[「《“"【]([^」》”"】]{2,12})[」》”"】](?:这款|这个|这一款)?(?:的)?' + kw, kind);
+            scan('(?:叫|叫做|名为|名叫|叫作)\\s*[「《“"【]?([^\\s，。,.！？!?的」》”"】]{2,12})[」《》”"】]?(?:的)?[^，。！？\\n]{0,8}?' + kw, kind);
+            scan(kw + '(?:名|名称)?[：:]\\s*([^\\s，。,.；;、]{2,12})', kind);
+        });
+        scan('(?:玩|玩过|在玩|沉迷|入坑|开黑)\\s*[「《“"【]([^」》”"】]{2,12})[」》”"】]', 'game');
+        scan('(?:常用|使用|用|打开|刷|登录|下载)\\s*[「《“"【]([^」》”"】]{2,12})[」》”"】]', 'app');
+        customGames.forEach(function (n) { tripCustomTone[n] = 'game'; add(games, n); });
+        customApps.forEach(function (n) { tripCustomTone[n] = 'app'; add(extras, n); });
+        return {
+            text: text, worldText: worldText, allText: allText,
+            games: games, customGames: customGames, customApps: customApps, extras: extras, gaming: gaming,
+            music: music, reading: reading, bilibili: bilibili, weibo: weibo, xhs: xhs, photo: photo, food: food, keep: keep, shopping: shopping, video: video, work: work, pay: pay
+        };
+    }
+    function tripTemplate(seed, weekend, profile) {
+        var p = profile || {};
+        var allGames = (p.games || []).slice();
+        var customGames = p.customGames || [];
+        var realGames = allGames.filter(function (n) { return customGames.indexOf(n) < 0; });
+        if (!allGames.length && p.gaming) realGames = ['王者荣耀', '和平精英', '蛋仔派对', '原神'];
+        var gamePool = realGames.length ? realGames : allGames;
+        var hasGame = gamePool.length > 0;
+        var gamePref = hasGame ? gamePool[seed % gamePool.length] : '';
+        var video = p.video || '', music = p.music || '', reading = p.reading || '', bilibili = p.bilibili || '';
+        var weibo = p.weibo || '', xhs = p.xhs || '', photo = p.photo || '', food = p.food || '', keep = p.keep || '', shopping = p.shopping || '';
+        var work = p.work || '', pay = p.pay || '微信', douyinApp = '抖音', wechatApp = '微信';
+        var extras = (p.extras || []).filter(function (n) { return n && n !== douyinApp && n !== wechatApp; });
+        var extraApp = extras.length ? extras[seed % extras.length] : '';
+        function mergeApps(list) {
+            var out = [], pos = {};
+            (list || []).forEach(function (a) {
+                if (!a || !a[0]) return;
+                if (pos[a[0]] != null) out[pos[a[0]]][1] += a[1];
+                else { pos[a[0]] = out.length; out.push([a[0], a[1]]); }
+            });
+            return out;
+        }
+        var payApps = pay === wechatApp ? [[wechatApp, 4]] : [[pay, 2], [wechatApp, 4]];
+        var shift = (seed % 19) - 9;
+        var canteen = seed % 3 === 0;
+        var eveningDoing, eveningApps;
+        if (hasGame) {
+            eveningDoing = '打几局' + gamePref + '放松';
+            eveningApps = [[gamePref, 35 + (seed % 8)], [wechatApp, 8]];
+        } else if (video) {
+            eveningDoing = weekend ? '窝在沙发追剧' : '追剧放松';
+            eveningApps = [[video, 42 + (seed % 8)], [wechatApp, 8]];
+        } else if (reading) {
+            eveningDoing = '看会儿小说';
+            eveningApps = [[reading, 30 + (seed % 6)], [wechatApp, 6]];
+        } else if (bilibili) {
+            eveningDoing = '刷刷视频';
+            eveningApps = [[bilibili, 28 + (seed % 8)], [wechatApp, 6]];
+        } else {
+            eveningDoing = '窝在沙发刷手机';
+            eveningApps = [[douyinApp, 32 + (seed % 10)], [wechatApp, 7]];
+        }
+        var raw;
+        if (weekend) {
+            raw = [
+                { m: 550, place: '家 · 卧室', doing: '自然醒，赖床刷手机', dist: 0, via: '', apps: mergeApps([[douyinApp, 8], [wechatApp, 4]]) },
+                { m: 580, place: '街角咖啡馆', doing: '喝咖啡，坐着发呆', dist: 620, via: '步行', apps: mergeApps(music ? [[music, 22], [wechatApp, 4]] : (reading ? [[reading, 18], [wechatApp, 4]] : [[douyinApp, 14], [wechatApp, 4]])) },
+                { m: 680, place: '城市公园', doing: '散步拍照，晒晒太阳', dist: 850, via: '步行', apps: mergeApps(xhs ? [[xhs, 12], [wechatApp, 5]] : (photo ? [[photo, 10], [wechatApp, 5]] : [[douyinApp, 10], [wechatApp, 5]])) },
+                { m: 780, place: '商场餐厅', doing: '吃午饭，逛一会儿', dist: 1200, via: '地铁', apps: mergeApps(xhs ? [[xhs, 9], [pay, 3], [wechatApp, 4]] : payApps) },
+                { m: 870, place: '电影院', doing: '看一场下午场电影', dist: 180, via: '步行', apps: mergeApps([[wechatApp, 4]]) },
+                { m: 1030, place: '商场步行街', doing: '随便逛逛，买点小东西', dist: 150, via: '步行', apps: mergeApps(shopping ? [[shopping, 10], [pay, 3], [wechatApp, 4]] : (xhs ? [[xhs, 9], [pay, 3], [wechatApp, 4]] : payApps)) },
+                { m: 1140, place: '回家路上', doing: '打车回家', dist: 1800, via: '打车', apps: mergeApps(music ? [[music, 16], [wechatApp, 5]] : [[douyinApp, 12], [wechatApp, 5]]) },
+                { m: 1200, place: '家 · 客厅', doing: eveningDoing, dist: 0, via: '', apps: mergeApps(eveningApps) },
+                { m: 1350, place: '家 · 卧室', doing: '洗漱睡觉', dist: 0, via: '', apps: mergeApps(music ? [[music, 12]] : [[douyinApp, 6]]) }
+            ];
+        } else {
+            var midday = video || reading || weibo || douyinApp;
+            raw = [
+                { m: 400, place: '家 · 卧室', doing: '醒来，赖床刷会儿手机', dist: 0, via: '', apps: mergeApps([[douyinApp, 5], [wechatApp, 3]]) },
+                { m: 420, place: '小区门口早餐店', doing: '买早餐，边走边吃', dist: 180, via: '步行', apps: mergeApps(payApps) },
+                { m: 440, place: '地铁站', doing: '进站等车', dist: 480, via: '步行', apps: mergeApps([[douyinApp, 7]]) },
+                { m: 455, place: '地铁 2 号线', doing: '通勤路上刷手机', dist: 2800, via: '地铁', apps: mergeApps(music ? [[music, 18], [wechatApp, 6]] : (reading ? [[reading, 14], [wechatApp, 5]] : [[douyinApp, 12], [wechatApp, 4]])) },
+                { m: 485, place: '公司 · 工位', doing: '到公司打卡，开始上午工作', dist: 420, via: '步行', apps: mergeApps(work ? [[work, 8], [wechatApp, 6]] : [[wechatApp, 8], [douyinApp, 4]]) },
+                { m: 725, place: canteen ? '公司食堂' : '公司附近小馆', doing: '吃午饭', dist: 260, via: '步行', apps: mergeApps(xhs ? [[xhs, 7], [pay, 2], [wechatApp, 4]] : payApps) },
+                { m: 770, place: '公司楼下', doing: '散步消食，午休', dist: 220, via: '步行', apps: mergeApps([[midday, 8 + (seed % 4)]]) },
+                { m: 805, place: '公司 · 工位', doing: '下午工作', dist: 220, via: '步行', apps: mergeApps(work ? [[wechatApp, 12], [work, 20]] : [[wechatApp, 12], [douyinApp, 6]]) },
+                { m: 1090, place: '公司楼下', doing: '下班，走去地铁站', dist: 420, via: '步行', apps: mergeApps([[wechatApp, 5]]) },
+                { m: 1110, place: '地铁 2 号线', doing: '坐地铁回家', dist: 2800, via: '地铁', apps: mergeApps(music ? [[music, 20], [weibo || wechatApp, 8]] : (reading ? [[reading, 16], [wechatApp, 5]] : [[douyinApp, 14], [wechatApp, 4]])) },
+                { m: 1145, place: '小区超市', doing: '买菜和水果', dist: 480, via: '步行', apps: mergeApps(payApps) },
+                { m: 1180, place: '家 · 厨房', doing: '做晚饭', dist: 430, via: '步行', apps: mergeApps(food ? [[food, 15], [wechatApp, 4]] : (music ? [[music, 15]] : [[douyinApp, 10], [wechatApp, 3]])) },
+                { m: 1230, place: '家 · 沙发', doing: eveningDoing, dist: 0, via: '', apps: mergeApps(eveningApps) },
+                { m: 1350, place: '家 · 卧室', doing: '洗漱睡觉', dist: 0, via: '', apps: mergeApps(music ? [[music, 12]] : [[douyinApp, 6]]) }
+            ];
+        }
+        if (extraApp) {
+            raw[0].apps = mergeApps(raw[0].apps.concat([[extraApp, 3 + (seed % 5)]]));
+        }
+        var unlockBase = weekend ? [4, 2, 3, 5, 5, 3, 4, 6, 2] : [3, 2, 3, 5, 6, 5, 2, 4, 3, 4, 2, 1, 5, 2];
+        return raw.map(function (x, i) { x.m += shift; x.unlocks = unlockBase[i] || 2; return x; });
+    }    function tripData(offset, c) {
+        var d = tripDate(offset);
+        var key = dayKey(d);
+        var seed = tripHash(String((c && c.id) || '') + '|' + key);
+        var weekend = d.getDay() === 0 || d.getDay() === 6;
+        var now = new Date();
+        var isToday = key === dayKey(now);
+        var nowMins = now.getHours() * 60 + now.getMinutes();
+        var profile = tripPersonaProfile(c);
+        var events = tripTemplate(seed, weekend, profile).map(function (x) {
+            return {
+                time: tripClock(x.m),
+                mins: x.m,
+                place: x.place,
+                doing: x.doing,
+                dist: x.dist,
+                via: x.via,
+                apps: x.apps || [],
+                unlocks: x.unlocks || 0,
+                planned: isToday && x.m > nowMins
+            };
+        });
+        var totalDist = 0;
+        var appCount = 0;
+        var unlockCount = 0;
+        events.forEach(function (e) {
+            totalDist += e.dist;
+            appCount += e.apps.length;
+            unlockCount += e.unlocks;
+        });
+        var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+        var rel = offset === 0 ? '今天' : offset === -1 ? '昨天' : offset === -2 ? '前天' : wd;
+        var relShort = offset === 0 ? '今天' : offset === -1 ? '昨天' : offset === -2 ? '前天' : wd;
+        return {
+            dateText: (d.getMonth() + 1) + '月' + d.getDate() + '日',
+            shortDate: (d.getMonth() + 1) + '.' + d.getDate(),
+            relText: rel === wd ? wd : rel + ' · ' + wd,
+            relShort: relShort,
+            heroTag: (offset === 0 ? '今日' : offset === -1 ? '昨日' : (d.getMonth() + 1) + '月' + d.getDate() + '日') + '行程',
+            events: events,
+            totalDist: totalDist,
+            appCount: appCount,
+            unlockCount: unlockCount
+        };
+    }
+    function tripAppsHtml(apps) {
+        if (!apps || !apps.length) return '';
+        return '<div class="cps-trip-apps">' + apps.map(function (a) {
+            return '<span class="cps-trip-app">' + esc(a[0]) + '<i>' + a[1] + ' 分钟</i></span>';
+        }).join('') + '</div>';
+    }
+    function tripAppTone(name) {
+        var k = String(name || '');
+        if (tripCustomTone[k]) return tripCustomTone[k];
+        if (/微信读书/.test(k)) return 'novel';
+        if (/微信/.test(k)) return 'wechat';
+        if (/抖音/.test(k)) return 'douyin';
+        if (/红果/.test(k)) return 'hongguo';
+        if (/爱奇艺/.test(k)) return 'iqiyi';
+        if (/优酷/.test(k)) return 'youku';
+        if (/芒果/.test(k)) return 'mango';
+        if (/飞书/.test(k)) return 'ding';
+        if (/酷狗|汽水音乐/.test(k)) return 'music';
+        if (/淘宝|天猫|京东|拼多多|唯品会/.test(k)) return 'shopping';
+        if (/三体|观测站|超话/.test(k)) return 'scifi';
+        if (/提瓦特/.test(k)) return 'genshin';
+        if (/峡谷日报/.test(k)) return 'game';
+        if (/星穹列车/.test(k)) return 'starrail';
+        if (/蛋仔乐园/.test(k)) return 'egg';
+        if (/海岛战报/.test(k)) return 'peace';
+        if (/霍格沃茨|魔法/.test(k)) return 'magic';
+        if (/星动力/.test(k)) return 'fandom';
+        if (/小红书/.test(k)) return 'xhs';
+        if (/网易云/.test(k)) return 'music';
+        if (/QQ音乐|qq音乐/.test(k)) return 'qqmusic';
+        if (/哔哩|B站|b站/.test(k)) return 'bilibili';
+        if (/番茄小说/.test(k)) return 'novel';
+        if (/支付宝/.test(k)) return 'alipay';
+        if (/钉钉/.test(k)) return 'ding';
+        if (/Keep|keep/.test(k)) return 'keep';
+        if (/醒图/.test(k)) return 'photo';
+        if (/下厨房/.test(k)) return 'food';
+        if (/王者/.test(k)) return 'game';
+        if (/和平精英|吃鸡/.test(k)) return 'peace';
+        if (/蛋仔/.test(k)) return 'egg';
+        if (/原神/.test(k)) return 'genshin';
+        if (/星穹|崩坏/.test(k)) return 'starrail';
+        if (/金铲铲|云顶/.test(k)) return 'tft';
+        if (/第五人格/.test(k)) return 'mole';
+        if (/光遇/.test(k)) return 'sky';
+        if (/恋与深空/.test(k)) return 'love';
+        if (/英雄联盟|LOL/.test(k)) return 'game';
+        if (/微博/.test(k)) return 'weibo';
+        if (/天气/.test(k)) return 'weather';
+        return 'app';
+    }
+    function tripAppIcon(name) {
+        var tone = tripAppTone(name);
+        var open = '<svg viewBox="0 0 24 24" aria-hidden="true">';
+        if (tone === 'wechat') return open + '<path d="M9.3 4.2C5.9 4.2 3.2 6.4 3.2 9.1c0 1.5.8 2.9 2.1 3.8L4.8 14.6l1.9-1c.8.2 1.7.4 2.6.4.3 0 .6 0 .9-.1-.2-.5-.3-1.1-.3-1.7 0-2.9 2.8-5.2 6.3-5.2.3 0 .6 0 .9.1-.8-1.7-3.6-2.9-6.8-2.9z" fill="currentColor"/><path d="M21.4 12.5c0-2.4-2.4-4.3-5.3-4.3s-5.3 1.9-5.3 4.3 2.4 4.3 5.3 4.3c.7 0 1.4-.1 2-.3l1.6.8-.4-1.4c1.3-.8 2.1-1.9 2.1-3.4z" fill="currentColor"/><circle cx="6.6" cy="8" r="1" fill="#22b35e"/><circle cx="11.2" cy="8" r="1" fill="#22b35e"/><circle cx="14.8" cy="11.8" r=".8" fill="#22b35e"/><circle cx="17.8" cy="11.8" r=".8" fill="#22b35e"/></svg>';
+        if (tone === 'weather') return open + '<circle cx="9" cy="9" r="4.4" fill="#ffd45c"/><path d="M7.8 18.6h8.4a3.4 3.4 0 0 0 .5-6.8 5.3 5.3 0 0 0-10.1-1.4 4.1 4.1 0 0 0 1.2 8.2z" fill="currentColor"/></svg>';
+        if (tone === 'xhs') return open + '<rect x="5.8" y="4.6" width="12.4" height="14.8" rx="2.4" fill="currentColor"/><path d="M12 15.4c-2.3-1.4-3.6-2.5-3.6-4.1 0-1.1.9-1.9 1.9-1.9.7 0 1.3.3 1.7 1 .4-.7 1-1 1.7-1 1 0 1.9.8 1.9 1.9 0 1.6-1.3 2.7-3.6 4.1z" fill="#ff3b4e"/></svg>';
+        if (tone === 'music') return open + '<circle cx="12" cy="12" r="7.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12.7 15.4V8.5l3.7-.9v1.9l-2 .5v5.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11.1" cy="15.4" r="2" fill="currentColor"/></svg>';
+        if (tone === 'ding') return open + '<path d="M4.2 5.4h11.7L14 9.7h4.5l-8.4 9 1.6-5.9H6.5L8.1 7.2H4.2z" fill="currentColor"/></svg>';
+        if (tone === 'alipay') return open + '<path d="M5.8 8.2h12.4M12 5.4v4.4M6.6 12.2h10.8c-.8 3.8-3.7 6.2-7.1 6.2-2.6 0-4.4-1.3-4.4-3.3 0-1.9 1.8-3.1 4.5-3.1 3.1 0 6.1 1.9 8.2 4.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        if (tone === 'weibo') return open + '<path d="M4.4 14.5c0-2.7 3-4.6 5.9-4.6 2.6 0 4.8 1.4 4.8 3.5 0 2.4-2.6 4.4-5.7 4.4-2.9 0-5-1.3-5-3.3z" fill="currentColor"/><circle cx="9.8" cy="14.2" r="1.6" fill="#e64a33"/><path d="M15.3 7.3a4.7 4.7 0 0 1 3.5 4.5M17 4.5a7.5 7.5 0 0 1 4.6 7.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+        if (tone === 'scifi') return open + '<circle cx="12" cy="12" r="4.4" fill="currentColor"/><ellipse cx="12" cy="12" rx="8.2" ry="2.8" fill="none" stroke="currentColor" stroke-width="1.5" transform="rotate(-24 12 12)"/><circle cx="18.6" cy="5.6" r="1" fill="currentColor"/></svg>';
+        if (tone === 'magic') return open + '<path d="M15.6 4.6l1.1 2.8 2.8 1.1-2.8 1.1-1.1 2.8-1.1-2.8-2.8-1.1 2.8-1.1z" fill="currentColor"/><path d="M5 19L13.2 10.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        if (tone === 'fandom') return open + '<path d="M12 18c-4-2.6-6.2-4.5-6.2-7 0-1.8 1.4-3.1 3.1-3.1 1.2 0 2.3.6 3.1 1.7.8-1.1 1.9-1.7 3.1-1.7 1.7 0 3.1 1.3 3.1 3.1 0 2.5-2.2 4.4-6.2 7z" fill="currentColor"/></svg>';
+        if (tone === 'hongguo') return open + '<rect x="4.6" y="6.4" width="14.8" height="11" rx="3" fill="currentColor"/><path d="M10.3 9.4l4.5 2.6-4.5 2.6z" fill="#ff5b2e"/><path d="M15.6 4.8c2 .3 3.5 1.6 4.1 3.4-1.4.2-2.8-.1-3.7-1-.8-.7-1-1.5-.4-2.4z" fill="#7bd46a"/></svg>';
+        if (tone === 'genshin') return open + '<path d="M12 4.2l1.9 5.2 5.2 1.9-5.2 1.9-1.9 5.2-1.9-5.2-5.2-1.9 5.2-1.9z" fill="currentColor"/><circle cx="12" cy="11.3" r="1.9" fill="#3f6fd8"/><circle cx="18.4" cy="5.6" r="1.1" fill="currentColor"/></svg>';
+        if (tone === 'starrail') return open + '<path d="M11 4.2l1.9 5.6 5.6 1.9-5.6 1.9L11 19.2l-1.9-5.6-5.6-1.9 5.6-1.9z" fill="currentColor"/><path d="M18.2 4.8l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor"/></svg>';
+        if (tone === 'peace') return open + '<path d="M4.8 13.2a7.2 7.2 0 0 1 14.4 0v1.5H4.8z" fill="currentColor"/><path d="M7.2 14.7h9.6v2.1a1.1 1.1 0 0 1-1.1 1.1H8.3a1.1 1.1 0 0 1-1.1-1.1z" fill="currentColor"/><rect x="9.2" y="10.5" width="5.6" height="2.2" rx="1.1" fill="#3c6e47"/></svg>';
+        if (tone === 'egg') return open + '<path d="M12 4.8c3 0 5.4 3.3 5.4 6.8 0 3.3-2.2 5.5-5.4 5.5s-5.4-2.2-5.4-4.9S9 4.8 12 4.8z" fill="currentColor"/><circle cx="10.1" cy="11.6" r="1" fill="#ffb12e"/><circle cx="14" cy="11.6" r="1" fill="#ffb12e"/><path d="M14.4 6.7l1.8-1.5.4 2.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+        if (tone === 'tft') return open + '<rect x="8.8" y="4.6" width="6.4" height="6.6" rx="1.5" fill="currentColor"/><path d="M12 11.2v7.2M10 18.4h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+        if (tone === 'mole') return open + '<circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.9" cy="11.4" r="1.1" fill="currentColor"/><circle cx="14.1" cy="11.4" r="1.1" fill="currentColor"/><path d="M9.4 15.2c1.6 1.1 3.6 1.1 5.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+        if (tone === 'sky') return open + '<path d="M4.8 15.6c3.6-5.7 8.3-7.8 14-7.8-.5 4.2-3.6 7.5-8.3 8.6L8.8 19l-.8-2.5z" fill="currentColor"/><circle cx="17.8" cy="5.2" r="1.2" fill="currentColor"/></svg>';
+        if (tone === 'love') return open + '<path d="M12 17.4c-3.4-2.3-5.4-4-5.4-6.2 0-1.7 1.3-3 3-3 1 0 1.9.5 2.4 1.3.5-.8 1.4-1.3 2.4-1.3 1.7 0 3 1.3 3 3 0 2.2-2 3.9-5.4 6.2z" fill="currentColor"/><circle cx="18.2" cy="5.8" r="1.2" fill="currentColor"/></svg>';
+        if (tone === 'bilibili') return open + '<rect x="4.8" y="8" width="14.4" height="9.6" rx="2.4" fill="currentColor"/><path d="M8.2 5.4l2 2.2M15.8 5.4l-2 2.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.2 11.6v2M14.8 11.6v2" stroke="#fb7299" stroke-width="1.5" stroke-linecap="round"/></svg>';
+        if (tone === 'novel') return open + '<path d="M6 5.8h10.2A1.8 1.8 0 0 1 18 7.6v10.6H7.8A1.8 1.8 0 0 1 6 16.4z" fill="currentColor"/><path d="M9 9h6M9 12h4.8" fill="none" stroke="#ff6a3d" stroke-width="1.5" stroke-linecap="round"/></svg>';
+        if (tone === 'qqmusic') return open + '<path d="M13.2 4.8v9.6a2.7 2.7 0 1 1-1.8-2.5V7.2l5.1-1.1v2l-3.3.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.3" cy="14.6" r="2.4" fill="currentColor"/></svg>';
+        if (tone === 'keep') return open + '<path d="M12 4.5c2.8 2.7 4.4 5 4.4 7.4a4.4 4.4 0 0 1-8.8 0c0-1.2.5-2.3 1.4-3.5.4 1 1 1.6 1.7 1.8-.2-2.1.4-4 1.3-5.7z" fill="currentColor"/></svg>';
+        if (tone === 'photo') return open + '<rect x="4.8" y="7" width="14.4" height="11" rx="2.4" fill="currentColor"/><circle cx="12" cy="12.5" r="3" fill="none" stroke="#7d6bf2" stroke-width="1.8"/><rect x="9" y="4.8" width="6" height="3" rx="1.2" fill="currentColor"/></svg>';
+        if (tone === 'food') return open + '<path d="M5 11h14c0 4-2.6 6.4-7 6.4S5 15 5 11z" fill="currentColor"/><path d="M8.5 8.6c.8-1.3 2.3-2 3.5-1.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+        if (tone === 'game') return open + '<path d="M5 8l3.2 2.7L12 5.6l3.8 5.1L19 8l-1.4 9.2H6.4z" fill="currentColor"/><path d="M8.2 15.2h7.6" stroke="#c9973e" stroke-width="1.5" stroke-linecap="round"/></svg>';
+        if (tone === 'iqiyi') return open + '<rect x="4.6" y="6" width="14.8" height="11.4" rx="2.8" fill="currentColor"/><path d="M10.2 9.4l4.5 2.7-4.5 2.7z" fill="#00be06"/></svg>';
+        if (tone === 'youku') return open + '<rect x="4.6" y="6" width="14.8" height="11.4" rx="3.2" fill="currentColor"/><path d="M10.3 9.5l4.4 2.6-4.4 2.6z" fill="#ffffff"/></svg>';
+        if (tone === 'mango') return open + '<rect x="4.6" y="6" width="14.8" height="11.4" rx="3" fill="currentColor"/><path d="M10.2 9.4l4.5 2.7-4.5 2.7z" fill="#ffffff"/></svg>';
+        if (tone === 'shopping') return open + '<path d="M7 8.2h10l1 11H6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 8.2a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';        if (tone === 'douyin') return open + '<path d="M14.1 4.4c.4 2.1 1.8 3.4 3.8 3.6V10c-1.5 0-2.8-.5-3.8-1.3v5.2c0 3.1-2 5.1-4.9 5.1-2.5 0-4.4-1.7-4.4-4.2 0-2.4 2-4.2 4.7-4.2.4 0 .7 0 1 .1v2.6c-.3-.1-.6-.2-1-.2-1.2 0-2.1.8-2.1 1.9 0 1 .8 1.8 1.9 1.8 1.3 0 2.2-.9 2.2-2.4V4.4z" fill="currentColor"/></svg>';
+        return open + '<rect x="5.8" y="5.8" width="5.4" height="5.4" rx="1.4" fill="currentColor"/><rect x="12.8" y="5.8" width="5.4" height="5.4" rx="1.4" fill="currentColor"/><rect x="5.8" y="12.8" width="5.4" height="5.4" rx="1.4" fill="currentColor"/><rect x="12.8" y="12.8" width="5.4" height="5.4" rx="1.4" fill="currentColor"/></svg>';
+    }
+    function tripFeedHtml(events, c) {
+        var nm = esc(nameOf(c) || 'Ta');
+        var prevPlace = '';
+        var items = [];
+        events.forEach(function (e) {
+            items.push({ tone: 'plain', ico: IC.pin, txt: nm + '在' + esc(e.place) });
+            items.push({ tone: 'activity', ico: IC.history, txt: nm + esc(e.doing) });
+            if (e.dist > 0) {
+                var from = String(prevPlace || '上一站').split(' · ')[0];
+                items.push({ tone: 'plain', ico: IC.route, txt: nm + '离开了' + esc(from) + '，' + (e.via ? esc(e.via) + ' ' : '') + tripNum(e.dist) + ' 米' });
+            }
+            if (e.unlocks > 0) {
+                items.push({ tone: 'device', ico: IC.unlock, txt: nm + '解锁了手机 ' + e.unlocks + ' 次' });
+            }
+            (e.apps || []).forEach(function (a) {
+                var tone = tripAppTone(a[0]);
+                items.push({
+                    tone: tone,
+                    ico: tripAppIcon(a[0]),
+                    txt: nm + '打开了' + esc(a[0]) + '，使用时长' + a[1] + '分钟'
+                });
+            });
+            prevPlace = e.place;
+        });
+        return '<div class="cps-trip-feed" data-trip-feed>' + items.map(function (it) {
+            return '<div class="cps-trip-feed-pill">' +
+                '<span class="cps-act-ico tone-' + it.tone + '">' + it.ico + '</span>' +
+                '<span class="cps-act-txt">' + it.txt + '</span>' +
+                '</div>';
+        }).join('') + '</div>';
+    }
+    function renderTrips() {
+        var sub = state.root && state.root.querySelector('[data-sub]');
+        if (!sub) return;
+        var c = findChar();
+        if (!c) return;
+        subMode = 'trips';
+        var data = tripData(tripOffset, c);
+        var rows = data.events.map(function (e) {
+            var move = e.dist > 0
+                ? '<span class="cps-trip-mi">' + IC.route + (e.via ? esc(e.via) + ' ' : '') + tripNum(e.dist) + ' 米</span>'
+                : '<span class="cps-trip-mi is-stay">' + IC.route + '原地停留</span>';
+            return '<div class="cps-trip-row" data-time="' + e.time + '">' +
+                '<div class="cps-trip-time">' + e.time + '</div>' +
+                '<div class="cps-trip-axis" aria-hidden="true"><i></i></div>' +
+                '<div class="cps-trip-body">' +
+                '<div class="cps-trip-head"><b>' + esc(e.doing) + '</b></div>' +
+                '<div class="cps-trip-meta"><span class="cps-trip-mi">' + IC.pin + esc(e.place) + '</span>' + move + '</div>' +
+                tripAppsHtml(e.apps) +
+                '</div>' +
+                '</div>';
+        }).join('');
+        sub.innerHTML =
+            '<header class="cps-subhead cps-trip-tophead">' +
+            '<button class="cps-trip-viewbtn" data-act="trip-style" aria-label="切换显示样式">' +
+            (tripView === 'feed' ? IC.list + '<span>时间线</span>' : IC.chat + '<span>动态</span>') +
+            '</button>' +
+            '<div class="cps-subtitle">行程</div>' +
+            '<div class="cps-trip-switch">' +
+            '<button class="cps-trip-switch-btn" data-act="trip-day" data-delta="-1" aria-label="前一天">' + IC.back + '</button>' +
+            '<div class="cps-trip-switch-date"><b>' + esc(data.relShort) + '</b><i>' + esc(data.shortDate) + '</i></div>' +
+            '<button class="cps-trip-switch-btn" data-act="trip-day" data-delta="1" aria-label="后一天"' + (tripOffset >= 0 ? ' disabled' : '') + '>' + IC.arrow + '</button>' +
+            '</div>' +
+            '</header>' +
+            '<div class="cps-trip-scroll" data-trip-scroll>' +
+            '<div class="cps-trip-bento">' +
+            '<div class="cps-trip-bento-dark">' +
+            '<div class="cps-trip-bento-top"><span>全天移动</span><span>' + esc(data.shortDate) + '</span></div>' +
+            '<div class="cps-trip-bento-num"><b>' + tripNum(data.totalDist) + '</b><em>米</em></div>' +
+            '</div>' +
+            '<div class="cps-trip-bento-side">' +
+            '<div class="cps-trip-bento-tile"><span class="cps-trip-bento-ico">' + IC.unlock + '</span><div><b>' + data.unlockCount + '<em>次</em></b><span>手机解锁</span></div></div>' +
+            '<div class="cps-trip-bento-tile"><span class="cps-trip-bento-ico">' + IC.device + '</span><div><b>' + data.appCount + '<em>次</em></b><span>打开 App</span></div></div>' +
+            '</div>' +
+            '</div>' +
+            '<div class="cps-trip-listhead"><b>' + (tripView === 'feed' ? '动态' : '时间线') + '</b></div>' +
+            (tripView === 'feed' ? tripFeedHtml(data.events, c) : '<div class="cps-trip-list">' + rows + '</div>') +
+            '</div>';
+        var sc = sub.querySelector('[data-trip-scroll]');
+        if (sc) sc.scrollTop = 0;
+        syncChrome();
+    }
+    function openTrips() {
+        var sub = state.root && state.root.querySelector('[data-sub]');
+        if (!sub) return;
+        sub.classList.add('cps-trips');
+        tripOffset = 0;
+        renderTrips();
+        requestAnimationFrame(function () { requestAnimationFrame(function () { sub.classList.add('on'); }); });
+    }
+
     function closeSub(now) {
         var sub = state.root && state.root.querySelector('[data-sub]');
         if (!sub) return;
-        var wasSettings = subMode === 'settings';
+        var wasSettings = subMode !== '';
         subMode = '';
         sub.classList.remove('on');
+        sub.classList.remove('cps-trips');
         if (wasSettings) syncChrome();
         if (now) { sub.innerHTML = ''; return; }
         setTimeout(function () { if (sub && !sub.classList.contains('on')) sub.innerHTML = ''; }, 300);
@@ -764,6 +1233,7 @@
     function renderSettings() {
         var sub = state.root && state.root.querySelector('[data-sub]');
         if (!sub) return;
+        sub.classList.remove('cps-trips');
         subMode = 'settings';
         var cs = store();
         var bound = listBound();
@@ -1327,6 +1797,7 @@
         if (act === 'bottom-tab') {
             var bt = el.getAttribute('data-tab');
             if (bt === 'settings') { openSettings(); return; }
+            if (bt === 'trips') { openTrips(); return; }
             closeSub(true);
             pageTab = 'coupons';
             renderPanel();
@@ -1362,6 +1833,17 @@
         if (act === 'confirm-cancel') { hideInvite(); return; }
         if (act === 'confirm-unbind') { unbind(); return; }
         if (act === 'sub-back') { closeSub(); return; }
+        if (act === 'trip-day') {
+            var delta = Number(el.getAttribute('data-delta')) || 0;
+            tripOffset = Math.min(0, tripOffset + delta);
+            renderTrips();
+            return;
+        }
+        if (act === 'trip-style') {
+            tripView = tripView === 'feed' ? 'timeline' : 'feed';
+            renderTrips();
+            return;
+        }
         if (act === 'modal-close') { closeModal(); return; }
         if (act === 'coupon-tab') { couponTab = el.getAttribute('data-tab') || 'in'; renderPanel(); return; }
         if (act === 'anniv-add') { openAnnivModal(''); return; }

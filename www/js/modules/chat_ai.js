@@ -279,12 +279,14 @@ async function getAiReply(chatId, chatType, isBackground = false) {
 
     if (!isBackground) {
         isGenerating = true;
-        getReplyBtn.disabled = true;
-        regenerateBtn.disabled = true;
+        if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = true;
+        if (typeof regenerateBtn !== 'undefined' && regenerateBtn) regenerateBtn.disabled = true;
         const typingName = chatType === 'private' ? chat.remarkName : chat.name;
-        typingIndicator.textContent = `“${typingName}”正在输入中...`;
-        typingIndicator.style.display = 'block';
-        messageArea.scrollTop = messageArea.scrollHeight;
+        if (typeof typingIndicator !== 'undefined' && typingIndicator) {
+            typingIndicator.textContent = `“${typingName}”正在输入中...`;
+            typingIndicator.style.display = 'block';
+        }
+        if (typeof messageArea !== 'undefined' && messageArea) messageArea.scrollTop = messageArea.scrollHeight;
     }
 
     try {
@@ -366,6 +368,9 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
 
         let systemPrompt, requestBody;
+        let _cotRequestOn = false;      // 本轮请求是否实际开启并注入了 CoT
+        let _cotPrefillUsed = false;    // 是否在请求末尾塞了 assistant:<thinking> 预填
+        let _cotFallbackTried = false;  // 接口拒绝预填/返回空时，是否已经自动去掉预填重试过
         if (chatType === 'private') {
             // 随机状态：本轮先挑一条状态预设，提示词与解析共用
             if (typeof pickRandomStatusPreset === 'function') pickRandomStatusPreset(chat);
@@ -540,6 +545,34 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             } catch (e) { console.warn('[拍一拍] 提示词注入失败', e); }
         }
 
+        // === CoT 统一解析（OpenAI 兼容与 Gemini 两条链路共用同一套开关/文本） ===
+        // 角色设置里的「思维链」默认关闭、不跟随全局：只有角色显式打开（thinkingPanelMode='on'）才请求 CoT。
+        const _roleCotOn = !!(chat && chat.thinkingPanelMode === 'on');
+        const _cotScope = (chat.isGroup || chat.type === 'group') ? 'online_group' : 'online_solo';
+        const cotEnabled = _roleCotOn;
+        let cotInstruction = '';
+        if (cotEnabled) {
+            // 角色专属预设优先；未选/预设失效时回退到当前提示词版本对应的默认思维链（不读全局开关）
+            const _pv = (chat && chat.exclusivePromptVersion) || (db.cotSettings && db.cotSettings.promptVersion) || 'uwu';
+            const _defaultCotId = _pv === 'tt' ? 'default_tt' : 'default_uwu';
+            const _cot = (window.SysBlocks && SysBlocks.cotText)
+                ? SysBlocks.cotText(chat, _cotScope, {
+                    fallbackId: _defaultCotId,
+                    exclusiveId: (chat && chat.exclusiveCotPreset) || '',
+                    globalId: '',
+                    preferExclusive: true
+                })
+                : { text: '' };
+            cotInstruction = String(_cot.text || '').trim();
+
+            // 思维链风格（默认 / 极简 / 内心剧场 / 理性分析 / 自己写的）挂在思维链后面一起发
+            if (cotInstruction && typeof getThinkingStylePrompt === 'function') {
+                const _stylePrompt = String(getThinkingStylePrompt(chat) || '').trim();
+                if (_stylePrompt) cotInstruction += '\n\n' + _stylePrompt;
+            }
+            if (cotInstruction) _cotRequestOn = true;
+        }
+
         if (provider === 'gemini') {
             let lastMsgTimeForAI = 0;
             let lastTimeMarkerForAI = 0;
@@ -684,6 +717,18 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                     contents = lastUserContent;
                 } else {
                     contents = [];
+                }
+            }
+
+            // Gemini 也吃 CoT：追加到 system_instruction，并在末尾补 [incipere] 触发器；
+            // 原生 Gemini 对末尾 model 预填兼容性不一致，这里不塞 assistant/model 预填，靠提示词约束输出 <thinking>。
+            if (cotInstruction) {
+                systemPrompt = String(systemPrompt || '') + '\n\n' + cotInstruction;
+                const _lastGeminiContent = contents[contents.length - 1];
+                if (_lastGeminiContent && _lastGeminiContent.role === 'user' && Array.isArray(_lastGeminiContent.parts)) {
+                    _lastGeminiContent.parts.push({ text: '\n[incipere]' });
+                } else {
+                    contents.push({ role: 'user', parts: [{ text: '[incipere]' }] });
                 }
             }
 
@@ -895,59 +940,31 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             }
 
             // 2. 插入 CoT 序列（无论前台后台，只要开启就插入）
-            // 【关键】「显示思维链」打开时也要真的让 AI 思考，否则永远没有内容可显示，开关等于死的。
-            const _thinkingPanelWanted = (function () {
-                try {
-                    const _m = (chat && chat.thinkingPanelMode) || 'follow';
-                    if (_m === 'on') return true;
-                    if (_m === 'off') return false;
-                    return !(db.cotSettings && db.cotSettings.showThinkingPanel === false);
-                } catch (_e) { return false; }
-            })();
-            const _cotScope = (chat.isGroup || chat.type === 'group') ? 'online_group' : 'online_solo';
-            const _cotOv = (window.SysBlocks && SysBlocks.thinking)
-                ? SysBlocks.thinking(chat, _cotScope)
-                : { mode: 'follow', presetId: '', custom: '' };
-            const _cotForced = (window.SysBlocks && SysBlocks.thinkForced) ? SysBlocks.thinkForced(_cotOv) : false;
-            const cotEnabled = (chat && chat.thinkingPanelMode === 'off')
-                ? false
-                : (_cotOv.mode === 'off'
-                    ? false
-                    : (_cotForced || (db.cotSettings && db.cotSettings.enabled) || _thinkingPanelWanted));
-            
-            if (cotEnabled) {
-                let cotInstruction = '';
-                // 预设里可能会「关掉 / 指定某套 / 自己写一段」，统一交给 SysBlocks 挑
-                const _cot = (window.SysBlocks && SysBlocks.cotText)
-                    ? SysBlocks.cotText(chat, _cotScope, {
-                        fallbackId: 'default',
-                        exclusiveId: chat.exclusiveCotPreset || '',
-                        globalId: (db.cotSettings && db.cotSettings.activePresetId) || ''
-                    })
-                    : { text: '' };
-                cotInstruction = String(_cot.text || '').trim();
-
-                // 思维链风格（默认 / 极简 / 内心剧场 / 理性分析 / 自己写的）挂在思维链后面一起发
-                if (cotInstruction && typeof getThinkingStylePrompt === 'function') {
-                    const _stylePrompt = String(getThinkingStylePrompt(chat) || '').trim();
-                    if (_stylePrompt) cotInstruction += '\n\n' + _stylePrompt;
+            // 【关键】只把指令合并进开头的 system，不再在会话中间塞一条 system；
+            // 触发器 [incipere] 也由 pushOrMergeMessage 合并进最后一条 user。
+            // 这样请求角色始终是标准交替的 system / user / assistant，兼容更多中转站和严格校验的接口。
+            if (cotInstruction) {
+                const _cotSys = messages[0];
+                if (_cotSys && _cotSys.role === 'system') {
+                    if (typeof _cotSys.content === 'string') {
+                        _cotSys.content += '\n\n' + cotInstruction;
+                    } else if (Array.isArray(_cotSys.content)) {
+                        _cotSys.content = _cotSys.content.concat([{ type: 'text', text: '\n\n' + cotInstruction }]);
+                    } else {
+                        _cotSys.content = cotInstruction;
+                    }
+                } else {
+                    messages.unshift({ role: 'system', content: cotInstruction });
                 }
 
-                if (cotInstruction) {
-                    // 1. 插入后置指令
-                    messages.push({
-                        role: 'system', // 或者 'user'
-                        content: cotInstruction
-                    });
+                // 插入触发器（若最后一条也是 user 会自动合并，不产生连续两条 user）
+                pushOrMergeMessage('user', '[incipere]');
 
-                    // 2. 插入触发器
-                    pushOrMergeMessage('user', '[incipere]');
-
-                    // 3. 插入 Prefill (预填/强塞)
-                    const prefillEnabled = !db.cotSettings || db.cotSettings.prefillEnabled !== false;
-                    if (prefillEnabled) {
-                        pushOrMergeMessage('assistant', '<thinking>');
-                    }
+                // 插入 Prefill (预填/强塞)
+                const prefillEnabled = !db.cotSettings || db.cotSettings.prefillEnabled !== false;
+                if (prefillEnabled) {
+                    pushOrMergeMessage('assistant', '<thinking>');
+                    _cotPrefillUsed = true;
                 }
             }
 
@@ -1017,11 +1034,38 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${key}`
         };
-        const response = await fetch(endpoint, {
+        const _fetchOnce = () => fetch(endpoint, {
             method: 'POST',
             headers: headers,
             body: JSON.stringify(requestBody)
         });
+        // 部分接口（严格校验的 OpenAI 兼容中转 / Claude / 推理模型）不接受末尾 assistant 预填：
+        // 去掉我们塞的最后一条 assistant:<thinking>，并把格式要求写回 system 里再重试一次。
+        const _stripCotPrefill = () => {
+            if (requestBody && Array.isArray(requestBody.messages)) {
+                const _last = requestBody.messages[requestBody.messages.length - 1];
+                if (_last && _last.role === 'assistant' && typeof _last.content === 'string' && _last.content.trim() === '<thinking>') {
+                    requestBody.messages.pop();
+                }
+                const _sys = requestBody.messages[0];
+                if (_sys && _sys.role === 'system') {
+                    const _hint = '请先在 <thinking>…</thinking> 中完成思考，再输出正文回复。';
+                    if (typeof _sys.content === 'string') {
+                        if (!_sys.content.includes('</thinking>')) _sys.content += '\n\n' + _hint;
+                    } else if (Array.isArray(_sys.content)) {
+                        _sys.content.push({ type: 'text', text: '\n\n' + _hint });
+                    }
+                }
+            }
+            _cotPrefillUsed = false;
+        };
+        let response = await _fetchOnce();
+        if (!response.ok && _cotPrefillUsed && !_cotFallbackTried && (response.status === 400 || response.status === 422)) {
+            _cotFallbackTried = true;
+            console.warn('[CoT] 接口拒绝了预填格式，去掉 assistant 预填后重试一次:', response.status);
+            _stripCotPrefill();
+            response = await _fetchOnce();
+        }
         if (!response.ok) {
             const error = new Error(`API Error: ${response.status} ${await response.text()}`);
             error.response = response;
@@ -1029,9 +1073,46 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
         
         if (streamEnabled) {
-            await processStream(response, chat, provider, chatId, chatType, isBackground);
+            let _streamRes = await processStream(response, chat, provider, chatId, chatType, isBackground, _cotRequestOn);
+            if (_streamRes && _streamRes.empty && !isBackground) {
+                if (_cotPrefillUsed && !_cotFallbackTried) {
+                    _cotFallbackTried = true;
+                    console.warn('[CoT] 流式返回为空，去掉 assistant 预填后重试一次');
+                    _stripCotPrefill();
+                    const _retryResp = await _fetchOnce();
+                    if (_retryResp.ok) {
+                        _streamRes = await processStream(_retryResp, chat, provider, chatId, chatType, isBackground, _cotRequestOn);
+                    } else {
+                        _streamRes = { empty: true };
+                    }
+                }
+                if (_streamRes && _streamRes.empty && typeof showToast === 'function') {
+                    showToast('AI 返回了空回复，请重试或检查模型/接口');
+                }
+            }
         } else {
             let result;
+            let fullResponse = "";
+            let nativeReasoning = "";
+            const _readNonStreamResult = (r) => {
+                fullResponse = "";
+                nativeReasoning = "";
+                if (provider === 'gemini') {
+                    // gemini：思考段（part.thought）与正文段分开收集
+                    const _parts = r.candidates?.[0]?.content?.parts || [];
+                    _parts.forEach(p => {
+                        if (p.thought && typeof p.text === 'string') nativeReasoning += p.text;
+                        else if (typeof p.text === 'string') fullResponse += p.text;
+                    });
+                    if (!_parts.length) fullResponse = r.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                } else {
+                    const _msg = (r.choices || [])[0]?.message || {};
+                    fullResponse = _msg.content || "";
+                    // === 【原生思维链】非流式同样接住思考字段 ===
+                    const _r = _msg.reasoning_content || _msg.reasoning || "";
+                    if (typeof _r === 'string') nativeReasoning = _r;
+                }
+            };
             try {
                 result = await response.json();
                 console.log('【API完整响应数据】:', result);
@@ -1040,30 +1121,27 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 console.error("Failed to parse JSON:", text);
                 throw new Error(`API返回了非JSON格式数据 (可能是网页HTML)。请检查API地址是否正确。原始内容开头: ${text.substring(0, 50)}...`);
             }
-
-            let fullResponse = "";
-            let nativeReasoning = "";
-            if (provider === 'gemini') {
-                // gemini：思考段（part.thought）与正文段分开收集
-                const _parts = result.candidates?.[0]?.content?.parts || [];
-                _parts.forEach(p => {
-                    if (p.thought && typeof p.text === 'string') nativeReasoning += p.text;
-                    else if (typeof p.text === 'string') fullResponse += p.text;
-                });
-                if (!_parts.length) fullResponse = result.candidates?.[0]?.content?.parts?.[0]?.text || "";
-            } else {
-                const _msg = (result.choices || [])[0]?.message || {};
-                fullResponse = _msg.content || "";
-                // === 【原生思维链】非流式同样接住思考字段 ===
-                const _r = _msg.reasoning_content || _msg.reasoning || "";
-                if (typeof _r === 'string') nativeReasoning = _r;
+            _readNonStreamResult(result);
+            // 200 但正文/思考全空（有些接口被预填卡住直接返回空）→ 去掉预填重试一次
+            if (!String(fullResponse || '').trim() && !String(nativeReasoning || '').trim() && _cotPrefillUsed && !_cotFallbackTried) {
+                _cotFallbackTried = true;
+                console.warn('[CoT] 接口返回空内容，去掉 assistant 预填后重试一次');
+                _stripCotPrefill();
+                const _retryResp = await _fetchOnce();
+                if (_retryResp.ok) {
+                    try {
+                        result = await _retryResp.json();
+                        console.log('【API重试完整响应数据】:', result);
+                        _readNonStreamResult(result);
+                    } catch (e) { console.warn('[CoT] 重试响应解析失败:', e); }
+                }
             }
             
             // === 【补丁：把被吃掉的开头补回来】 ===
-            // 仅在 CoT 开启且检测到闭合标签时补全
-            const cotEnabled = db.cotSettings && db.cotSettings.enabled;
+            // CoT 本轮实际开启（含角色「显示思维链=打开」强制开启）且检测到闭合标签时补全
+            const cotTagActive = _cotRequestOn;
             // 【修改】去掉了 !isBackground，确保后台模式也能正确补全标签
-            if (cotEnabled && fullResponse && !fullResponse.trim().startsWith('<thinking>') && !fullResponse.trim().startsWith('<think>')) {
+            if (cotTagActive && fullResponse && !fullResponse.trim().startsWith('<thinking>') && !fullResponse.trim().startsWith('<think>')) {
                  if (fullResponse.includes('</thinking>') || fullResponse.includes('</think>')) {
                      fullResponse = '<thinking>' + fullResponse;
                  }
@@ -1081,42 +1159,73 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     } finally {
         if (!isBackground) {
             isGenerating = false;
-            getReplyBtn.disabled = false;
-            regenerateBtn.disabled = false;
-            typingIndicator.style.display = 'none';
+            if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = false;
+            if (typeof regenerateBtn !== 'undefined' && regenerateBtn) regenerateBtn.disabled = false;
+            if (typeof typingIndicator !== 'undefined' && typingIndicator) typingIndicator.style.display = 'none';
+            // C（微信）模式的「对方正在输入…」也要收掉，不能出错后一直挂着
+            try {
+                if (window.CMode && typeof window.CMode.hideTyping === 'function') window.CMode.hideTyping();
+            } catch (e) { /* ignore */ }
         }
     }
 }
 
-async function processStream(response, chat, apiType, targetChatId, targetChatType, isBackground = false) {
+async function processStream(response, chat, apiType, targetChatId, targetChatType, isBackground = false, cotRequestOn = false) {
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let fullResponse = "", fullReasoning = "", accumulatedChunk = "";
+    const _consumePayload = (data) => {
+        const trimmed = String(data || '').trim();
+        if (!trimmed || trimmed === '[DONE]') return;
+        let parsed;
+        try { parsed = JSON.parse(trimmed); } catch (e) { return; }
+        if (!parsed) return;
+        const _handleOne = (obj) => {
+            if (!obj || typeof obj !== 'object') return;
+            if (obj.error) {
+                const _em = obj.error.message || obj.error.msg || JSON.stringify(obj.error);
+                const _err = new Error('Stream API Error: ' + _em);
+                throw _err;
+            }
+            // OpenAI / DeepSeek / 中转站流式 & 忽略 stream 直接返回的完整 JSON 都兼容
+            const _choice = (obj.choices || [])[0] || {};
+            const _delta = _choice.delta || _choice.message || {};
+            if (typeof _delta.content === 'string') fullResponse += _delta.content;
+            else if (Array.isArray(_delta.content)) {
+                _delta.content.forEach(part => { if (part && typeof part.text === 'string') fullResponse += part.text; });
+            }
+            // === 【原生思维链】兼容各家中转站的思考字段名 ===
+            // OpenAI 兼容: reasoning_content / reasoning；部分思考流: thinking_delta
+            const _rDelta = _delta.reasoning_content || _delta.reasoning || _delta.thinking_delta || "";
+            if (typeof _rDelta === 'string') fullReasoning += _rDelta;
+            // Anthropic 原生 SSE（部分 Claude 直连中转会走这个格式）
+            if (obj.type === 'content_block_delta' && obj.delta) {
+                if (obj.delta.type === 'text_delta' && typeof obj.delta.text === 'string') fullResponse += obj.delta.text;
+                if (obj.delta.type === 'thinking_delta' && typeof obj.delta.thinking === 'string') fullReasoning += obj.delta.thinking;
+            }
+        };
+        if (Array.isArray(parsed)) parsed.forEach(_handleOne);
+        else _handleOne(parsed);
+    };
+    const _consumeSSEBlock = (block) => {
+        const raw = String(block || '');
+        if (!raw.trim()) return;
+        const dataLines = raw.split(/\r?\n/)
+            .filter(line => /^data:/.test(line))
+            .map(line => line.replace(/^data:\s?/, ''));
+        if (!dataLines.length) return;
+        _consumePayload(dataLines.join('\n'));
+    };
     for (; ;) {
         const {done, value} = await reader.read();
         if (done) break;
         accumulatedChunk += decoder.decode(value, {stream: true});
         if (apiType === "openai" || apiType === "deepseek" || apiType === "claude" || apiType === "newapi") {
-            const parts = accumulatedChunk.split("\n\n");
+            const parts = accumulatedChunk.split(/\r?\n\r?\n/);
             accumulatedChunk = parts.pop();
-            for (const part of parts) {
-                if (part.startsWith("data: ")) {
-                    const data = part.substring(6);
-                    if (data.trim() !== "[DONE]") {
-                        try {
-                            const _choice = (JSON.parse(data).choices || [])[0] || {};
-                            const _delta = _choice.delta || {};
-                            fullResponse += _delta.content || "";
-                            // === 【原生思维链】兼容各家中转站的思考字段名 ===
-                            // OpenAI 兼容: reasoning_content / reasoning；部分思考流: thinking_delta
-                            const _rDelta = _delta.reasoning_content || _delta.reasoning || _delta.thinking_delta || "";
-                            if (typeof _rDelta === 'string') fullReasoning += _rDelta;
-                        } catch (e) {
-                        }
-                    }
-                }
-            }
+            for (const part of parts) _consumeSSEBlock(part);
         }
     }
+    accumulatedChunk += decoder.decode();
     if (apiType === "gemini") {
         try {
             const parsedStream = JSON.parse(accumulatedChunk);
@@ -1134,13 +1243,21 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
         } catch (e) {
             console.error("Error parsing Gemini stream:", e, "Chunk:", accumulatedChunk);
             if (!isBackground) showToast("解析Gemini响应失败");
-            return;
+            return { empty: false, failed: true };
         }
+    } else if (accumulatedChunk.trim()) {
+        // 流结束时最后一块可能没有空行结尾；也可能是中转站无视 stream:true 直接返回了完整 JSON
+        const _tail = accumulatedChunk.trim();
+        if (/^data:/m.test(_tail)) _consumeSSEBlock(_tail);
+        else _consumePayload(_tail);
+    }
+    // 空回复（接口 200 但没有任何正文/思考内容）
+    if (!String(fullResponse || '').trim() && !String(fullReasoning || '').trim()) {
+        return { empty: true };
     }
     // === 【补丁：补全流式输出时丢失的开头标签】 ===
-        // === 【补丁：补全流式输出时丢失的开头标签】 ===
-    // 无论前台后台，只要是CoT开启且被预填吃掉了开头，都要补回来
-    const cotEnabled = db.cotSettings && db.cotSettings.enabled;
+    // 无论前台后台，只要本轮 CoT 开启且被预填吃掉了开头，都要补回来
+    const cotEnabled = !!cotRequestOn;
     // 【修改】去掉了 !isBackground，确保后台模式也能正确补全标签
     if (cotEnabled && fullResponse && !fullResponse.trim().startsWith('<thinking>') && !fullResponse.trim().startsWith('<think>')) {
          // 这里判断：如果内容里有闭合的 </thinking> 或 </think> 但开头没有 <thinking>，说明开头被 Prefill 吃掉了
@@ -1152,6 +1269,7 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
     // ===================
     await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning);
     notifyAltChatActivity(chat, targetChatType);
+    return { empty: false };
 }
 
 // 提取 markdown 格式的思维链（**标题** 段落 模式），返回 { thinking, response } 或 null
@@ -1526,6 +1644,13 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         return;
     }
 
+    // === 【兜底】接口 200 但正文、原生思考全空：明确提示，不再无声无息 ===
+    if (!String(fullResponse || '').trim() && !nativeReasonText) {
+        console.warn('【空回复兜底】AI 返回了空内容（无正文、无思考）');
+        if (!isBackground) showToast('AI 返回了空回复，请重试或检查模型/接口');
+        return;
+    }
+
     if (fullResponse) {
         // 0. 统一 <think> 标签为 <thinking>（部分模型输出 <think> 而非 <thinking>）
         fullResponse = fullResponse.replace(/<think>([\s\S]*?)<\/think>/g, '<thinking>$1</thinking>');
@@ -1575,6 +1700,52 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             
             // 从即将显示的文本中移除思考内容
             fullResponse = fullResponse.substring(lastThinkingIndex + 11);
+        }
+
+        // 2a. 捕获并分离方括号内心旁白 [[THOUGHT:...]]（角色专属思维链）
+        // 支持多个标记、全/半角冒号；未闭合标记按教程丢弃剩余内容，防止思考泄进正文气泡
+        if (typeof splitThoughtMarkers === 'function' && /\[\[\s*THOUGHT\s*[:：]/i.test(fullResponse)) {
+            const thoughtResult = splitThoughtMarkers(fullResponse);
+            if (thoughtResult.thoughts.length) {
+                const thoughtText = thoughtResult.thoughts.join('\n\n').trim();
+                const bracketThinkingMsg = {
+                    id: `msg_${Date.now()}_${Math.random()}`,
+                    role: 'assistant',
+                    content: `<thinking>\n${thoughtText}\n</thinking>`,
+                    reasoning: thoughtText,
+                    timestamp: Date.now(),
+                    isThinking: true,
+                    isContextDisabled: true // 【关键】标记为不进入上下文
+                };
+                chat.history.push(bracketThinkingMsg);
+                pruneThinkingMsgs(chat);
+                addMessageBubble(bracketThinkingMsg, targetChatId, targetChatType);
+            }
+            if (thoughtResult.thoughts.length || thoughtResult.reply.trim() !== String(fullResponse).trim()) {
+                fullResponse = thoughtResult.reply;
+            }
+        }
+
+        // 2a-2. 未闭合的 <thinking>/<think> 兜底：标签到结尾都算思考，绝不把半截思考漏进正文
+        const openThinkMatch = fullResponse.match(/<(?:thinking|think)>/i);
+        if (openThinkMatch) {
+            const openEnd = openThinkMatch.index + openThinkMatch[0].length;
+            const tailThought = fullResponse.slice(openEnd).replace(/<\/(?:thinking|think)>\s*$/i, '').trim();
+            fullResponse = fullResponse.slice(0, openThinkMatch.index).trim();
+            if (tailThought) {
+                const unclosedThinkingMsg = {
+                    id: `msg_${Date.now()}_${Math.random()}`,
+                    role: 'assistant',
+                    content: `<thinking>\n${tailThought}\n</thinking>`,
+                    reasoning: tailThought,
+                    timestamp: Date.now(),
+                    isThinking: true,
+                    isContextDisabled: true
+                };
+                chat.history.push(unclosedThinkingMsg);
+                pruneThinkingMsgs(chat);
+                addMessageBubble(unclosedThinkingMsg, targetChatId, targetChatType);
+            }
         }
 
         // 2b. 捕获并分离 markdown 格式的思维链（Gemini 等模型输出 **标题** 段落 格式）

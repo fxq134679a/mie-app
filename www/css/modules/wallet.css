@@ -2045,6 +2045,7 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
+    margin-top: 28px; /* 放大后的卡向下探出舞台，文案再往下让开一点，不贴卡底 */
     opacity: 0;
     transform: translateY(12px);
     transition: opacity 0.32s ease 0.06s, transform 0.32s ease 0.06s;

@@ -451,17 +451,34 @@ function loadCotSettings() {
         saveData();
     }
 
-    // 确保 activePresetId 存在
-    if (!db.cotSettings.activePresetId) {
-        db.cotSettings.activePresetId = db.cotSettings.promptVersion === 'tt' ? 'default_tt' : 'default_uwu';
-        saveData();
+    // 迁移旧版默认预设 ID，并修复指向已不存在预设的 activePresetId / last*（否则会出现「开了思维链但指令为空」）
+    const _hasCotPresetId = (id) => !!id && Array.isArray(db.cotPresets) && db.cotPresets.some(p => p && p.id === id);
+    const _defaultUwuId = db.cotPresets.some(p => p && p.id === 'default_uwu') ? 'default_uwu' : ((db.cotPresets[0] && db.cotPresets[0].id) || 'default_uwu');
+    const _defaultTtId = db.cotPresets.some(p => p && p.id === 'default_tt') ? 'default_tt' : _defaultUwuId;
+    const _defaultCallUwuId = db.cotPresets.some(p => p && p.id === 'default_call_uwu') ? 'default_call_uwu' : _defaultUwuId;
+    const _defaultCallTtId = db.cotPresets.some(p => p && p.id === 'default_call_tt') ? 'default_call_tt' : _defaultCallUwuId;
+    const _chatDefault = db.cotSettings.promptVersion === 'tt' ? _defaultTtId : _defaultUwuId;
+    const _callDefault = db.cotSettings.promptVersion === 'tt' ? _defaultCallTtId : _defaultCallUwuId;
+    let _cotActiveFixed = false;
+    if (db.cotSettings.activePresetId === 'default') { db.cotSettings.activePresetId = db.cotSettings.promptVersion === 'tt' ? 'default_tt' : 'default_uwu'; _cotActiveFixed = true; }
+    if (db.cotSettings.lastPresetUwU === 'default') { db.cotSettings.lastPresetUwU = 'default_uwu'; _cotActiveFixed = true; }
+    if (db.cotSettings.activeCallPresetId === 'default_call' || db.cotSettings.activeCallPresetId === 'default') {
+        db.cotSettings.activeCallPresetId = 'default_call_uwu'; _cotActiveFixed = true;
     }
-
-    // 确保 activeCallPresetId 存在
-    if (!db.cotSettings.activeCallPresetId) {
-        db.cotSettings.activeCallPresetId = db.cotSettings.promptVersion === 'tt' ? 'default_call_tt' : 'default_call_uwu';
-        saveData();
+    if (db.cotSettings.lastCallPresetUwU === 'default_call' || db.cotSettings.lastCallPresetUwU === 'default') {
+        db.cotSettings.lastCallPresetUwU = 'default_call_uwu'; _cotActiveFixed = true;
     }
+    // 确保 activePresetId 存在且真的能在 db.cotPresets 里找到
+    if (!db.cotSettings.activePresetId || !_hasCotPresetId(db.cotSettings.activePresetId)) {
+        db.cotSettings.activePresetId = _chatDefault;
+        _cotActiveFixed = true;
+    }
+    // 确保 activeCallPresetId 存在且真的能在 db.cotPresets 里找到
+    if (!db.cotSettings.activeCallPresetId || !_hasCotPresetId(db.cotSettings.activeCallPresetId)) {
+        db.cotSettings.activeCallPresetId = _callDefault;
+        _cotActiveFixed = true;
+    }
+    if (_cotActiveFixed) saveData();
 
     if (db.cotSettings.promptVersion === 'tt' && !db.cotSettings.hasSwitchedToTTCall) {
         db.cotSettings.hasSwitchedToTTCall = true;

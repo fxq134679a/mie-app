@@ -115,7 +115,7 @@
         const r = await hmReq(method, url, opts);
         let data = null;
         try { data = JSON.parse(r.text); } catch (e) { throw new Error('接口返回非 JSON（HTTP ' + r.status + '）：' + String(r.text).slice(0, 120)); }
-        return { status: r.status, data: data };
+        return { status: r.status, data: data, text: r.text };
     }
 
     /* ================= WebCrypto：AWS4 签名 + CRC32 ================= */
@@ -281,13 +281,13 @@
         const char = chars.find(c => c.id === characterId);
         const charName = char ? (char.realName || char.remarkName || char.name || '我的AI') : '我的AI';
         const onStep = opts.onStep || (() => {});
-        onStep('用角色嗓音合成台词（15~30秒干声）');
+        onStep('用角色嗓音合成台词（20~30秒干声）');
         const audioBlob = await synthScriptAudio(characterId);
         onStep('转码为单声道 WAV');
         const decoded = await decodeBlob(audioBlob);
         const f32 = await resampleMono(decoded, 32000);
-        if (f32.length / 32000 < 14) throw new Error('台词音频太短（' + (f32.length / 32000).toFixed(1) + 's，需要 15~30s），检查 TTS 语速配置');
-        if (f32.length / 32000 > 32) throw new Error('台词音频太长（' + (f32.length / 32000).toFixed(1) + 's，需要 15~30s），调快 TTS 语速后重试');
+        if (f32.length / 32000 < 20) throw new Error('台词音频太短（' + (f32.length / 32000).toFixed(1) + 's，需要 20~30s），检查 TTS 语速配置');
+        if (f32.length / 32000 > 32) throw new Error('台词音频太长（' + (f32.length / 32000).toFixed(1) + 's，需要 20~30s），调快 TTS 语速后重试');
         const wav = encodeWav(f32, 32000);
         const vid = await uploadToVod(wav, onStep);
         onStep('注册音色');
@@ -307,9 +307,12 @@
             const info = await hmJson('GET', 'https://www.haimian.com/jd/api/v1/generate/voice/info/' + voiceId + '?' + Q, {
                 headers: { Cookie: cfg.cookie }, timeout: 15000
             });
+            if (info.status >= 400 || !info.data || (info.data.status_code && info.data.status_code !== 0)) {
+                throw new Error('查询音色状态失败：' + String(info.text || ('HTTP ' + info.status)).slice(0, 140));
+            }
             const st = info.data && info.data.data && info.data.data.status;
             if (st === 2) { onStep('音色训练完成'); return String(voiceId); }
-            if (st === 3) throw new Error('音色训练失败：检查 TTS 素材（干声？15~30s？台词一字不差？）');
+            if (st === 3) throw new Error('音色训练失败：检查 TTS 素材（干声？20~30s？台词一字不差？）');
             onStep('训练中…(' + (i + 1) + ')');
         }
         throw new Error('音色训练超时');
@@ -337,18 +340,40 @@
             body: JSON.stringify({ share_link: 'https://music.163.com/song?id=' + songId })
         });
         if (!r.data || r.data.status_code !== 0) throw new Error('原曲导入失败：' + String(r.text).slice(0, 160));
-        const importId = r.data.data && r.data.data.item && r.data.data.item.import_id;
-        if (!importId) throw new Error('导入成功但未返回 import_id');
-        return importId;
+        const payload = r.data.data || {};
+        const raw = payload.item || (Array.isArray(payload.source_item) && payload.source_item[0] && payload.source_item[0].item) || {};
+        const itemId = raw.item_id || raw.import_id || payload.import_id;
+        if (!itemId) throw new Error('导入成功但未返回 import_id');
+        return {
+            item_id: itemId,
+            item_type: raw.item_type || 4,
+            vid: raw.vid || '',
+            duration: Number(raw.duration) || 0,
+            title: raw.title || '',
+            source_type: raw.source_type || 6,
+            create_time: Number(raw.create_time) || 0
+        };
     }
-    /* 制作名单过滤正则（不区分大小写，漏一条都会被当成歌词补位） */
-    const CREDIT_RE = /作词|作曲|编曲|监制|企划|混音|母带|录音|吉他|贝斯|键盘|鼓|和声|编排|制作|出品|发行|OP\/?SP|幕后的?音乐|字幕组|^by\b|\bby[:：]/i;
+    /* 只保留带时间戳的演唱句并去掉时间戳；制作名单/元数据行没有时间戳，直接丢弃 */
+    function parseLrc(raw) {
+        const lines = [];
+        String(raw || '').split(/\r?\n/).forEach(function (line) {
+            const m = line.match(/^((?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\])+)\s*(.*)$/);
+            if (!m) return;
+            const txt = m[2].trim();
+            if (!txt) return;
+            const stamps = m[1].match(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g) || [];
+            stamps.forEach(function (st) {
+                const tm = st.match(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/);
+                const sec = Number(tm[1]) * 60 + Number(tm[2]) + parseFloat('0.' + (tm[3] || '0'));
+                lines.push({ t: sec, text: txt });
+            });
+        });
+        lines.sort(function (a, b) { return a.t - b.t; });
+        return lines;
+    }
     function cleanLrc(raw) {
-        return String(raw || '').split(/\r?\n/)
-            .filter(l => !/^\[(ti|ar|al|by|offset|au|re|ve):/i.test(l))
-            .filter(l => !CREDIT_RE.test(l.replace(/^\[[^\]]*\]\s*/, '')))
-            .map(l => l.replace(/ +$/, ''))
-            .join('\n').trim();
+        return parseLrc(raw).map(function (r) { return r.text; }).join('\n').trim();
     }
     async function fetchLrc(songId) {
         const r = await hmJson('GET', 'https://music.163.com/api/song/lyric?id=' + songId + '&lv=1', {
@@ -356,7 +381,8 @@
         });
         const lyric = r.data && r.data.lrc && r.data.lrc.lyric;
         if (!lyric) throw new Error('这首歌拿不到歌词（纯音乐或版权限制），换一首吧');
-        return cleanLrc(lyric);
+        const timed = parseLrc(lyric);
+        return { lyrics: cleanLrc(lyric), timed: timed };
     }
     async function downloadOriginal(songId, onProgress) {
         let url = 'https://music.163.com/song/media/outer/url?id=' + songId + '.mp3';
@@ -425,50 +451,77 @@
             if (s > 1e-8) cs.push(sw / s);
             if (onProgress && (i / HOP) % 40 === 0) onProgress(Math.min(1, (i / HOP) / total));
         }
-        if (!cs.length) return 0;
+        if (!cs.length) return { centroid: 0, duration: dur };
         cs.sort((a, b) => a - b);
-        return cs[Math.floor(cs.length / 2)];
+        return { centroid: cs[Math.floor(cs.length / 2)], duration: dur };
     }
     function intervalName(n) {
-        return { 5: '纯四度', 6: '大三度', 7: '纯五度', 8: '小六度', 9: '小七度', 10: '大七度', 11: '纯八度' }[n] || '';
+        return { 1: '小二度', 2: '大二度', 3: '小三度', 4: '大三度', 5: '纯四度', 6: '三全音', 7: '纯五度', 8: '小六度', 9: '大六度', 10: '小七度', 11: '大七度', 12: '纯八度' }[n] || (n + '个半音');
     }
-    /* 降调决策：n<=1 不降；1~4 死区取 7；>=5 按音程名（教程三条规律） */
-    function decideTranspose(centroid) {
+    /* 跨性别移调：向目标舒适区（男 314Hz / 女 430Hz）靠拢；1~4 半音是模型死区，直接跨过去 */
+    function decideTranspose(centroid, targetGender) {
         if (!centroid || centroid <= 0) return { n: 0 };
-        const n = Math.ceil(12 * Math.log2(centroid / 314));
+        const target = targetGender === 'female' ? 430 : 314;
+        const diff = 12 * Math.log2(centroid / target);
+        let n = Math.ceil(Math.abs(diff));
         if (n <= 1) return { n: 0 };
-        if (n >= 5) return { n: n, interval: intervalName(n) };
-        return { n: 7, interval: '纯五度' };
+        if (n <= 4) n = diff > 0 ? 7 : 5;
+        return { n: n, up: diff < 0, interval: intervalName(n) };
     }
-    function buildPrompt(centroid, origIsFemale, targetGender) {
+    function buildPrompt(centroid, origIsFemale, targetGender, timed) {
         const parts = ['改编翻唱，保持原曲旋律、和弦、段落结构和节奏速度，不重新编曲，不改前后奏和间奏。'];
+        parts.push('时间轴优先：从第一句开始保持参考逐句的咬字速度、字密度、停顿和换气位置，不赶唱、不挤压唱句。前奏、间奏、尾奏沿用参考原有长度，不扩展伴奏，不把歌词提前唱完后用长尾奏填满总时长。');
+        const lines = Array.isArray(timed) ? timed : [];
+        if (lines.length) {
+            const refs = [];
+            lines.forEach(function (r, idx) {
+                if (idx % 10 === 0 || idx === lines.length - 1) refs.push('第' + (idx + 1) + '句约' + Number(r.t).toFixed(1) + '秒');
+            });
+            parts.push('歌词起点参照：' + refs.join('，') + '。这些时间只作演唱定位，不唱出时间或句号编号。严格逐句复唱，不改词、不跳句、不加句。');
+        }
         const origG = origIsFemale ? '女' : '男';
         const tgtG = targetGender === 'female' ? '女' : '男';
-        const same = origG === tgtG;
-        if (!same) {
-            const t = decideTranspose(centroid);
+        if (origG !== tgtG) {
+            const t = decideTranspose(centroid, targetGender);
             if (t.n > 0) {
-                if (tgtG === 'male') {
-                    parts.push('原曲为' + origG + '声演唱，必须将整体调性降低' + t.n + '个半音（' + t.interval + '）至男声舒适音域演唱，不要保持原曲的高音调性，男声自然音域在C2到C4之间，确保人声不偏高不夹嗓，声音出来就是沉稳男声不是' + origG + '声高音。');
+                if (t.up) {
+                    parts.push('原曲为' + origG + '声演唱，必须将整体调性提升' + t.n + '个半音至女声自然音域演唱，不要保持原曲的低音调性，确保人声自然不压嗓不闷，声音出来就是清亮女声不是' + origG + '声低音。');
                 } else {
-                    parts.push('原曲为' + origG + '声演唱，必须将整体调性提升' + t.n + '个半音（' + (t.interval || '纯五度') + '）至女声自然音域演唱，不要保持原曲的低音调性，确保人声自然不压嗓不闷，声音出来就是清亮女声不是' + origG + '声低音。');
+                    parts.push('原曲为' + origG + '声演唱，必须将整体调性降低' + t.n + '个半音至男声舒适音域演唱，不要保持原曲的高音调性，男声自然音域在C2到C4之间，确保人声不偏高不夹嗓，声音出来就是沉稳男声不是' + origG + '声高音。');
                 }
             }
         }
         parts.push(tgtG === 'male'
-            ? '温柔青年男声，音色温暖柔和，气声轻唱贴耳近麦，breathy close-miked，咬字连贯legato，情绪克制细腻，副歌falsetto轻柔过渡不硬顶，混响弱。'
-            : '空灵温柔女声，气声轻唱贴耳近麦，breathy close-miked，咬字连贯legato，副歌自然过渡不硬顶，混响弱。');
+            ? '沉稳青年男声，warm tenor vocal, breathy close-miked, legato, restrained emotion, soft falsetto on chorus, dry vocal, minimal reverb.'
+            : '清亮女声，soft airy female vocal, breathy close-miked, legato, natural chorus transition, dry vocal, minimal reverb.');
         parts.push('前奏间奏尾奏保持纯器乐，不要加入人声哼唱呜声或即兴填充。');
         return parts.join('');
     }
-    async function submitCover(importId, voiceId, prompt, lyrics, title) {
-        const r = await hmJson('POST', 'https://www.haimian.com/jd/api/v1/generate/song_adaptation/create?' + Q, {
-            headers: { Cookie: load().cookie, 'Content-Type': 'application/json' },
+    async function submitCover(sourceItem, voiceId, prompt, lyrics, title) {
+        const c = load();
+        if (!c.cookie) throw new Error('请先在设置里填写海绵音乐 Cookie');
+        if (!sourceItem || !sourceItem.item_id) throw new Error('原曲 item 缺失，先重新导入原曲');
+        const vid = String(voiceId || '').trim();
+        const num = Number(vid);
+        const voiceVal = /^\d+$/.test(vid) && Number.isSafeInteger(num) ? num : vid;
+        const item = { item_id: sourceItem.item_id, item_type: 4 };
+        if (sourceItem.vid) item.vid = sourceItem.vid;
+        if (Number(sourceItem.duration) > 0) item.duration = Number(sourceItem.duration);
+        if (sourceItem.title) item.title = sourceItem.title;
+        if (sourceItem.source_type) item.source_type = sourceItem.source_type;
+        if (sourceItem.create_time) item.create_time = sourceItem.create_time;
+        const r = await hmJson('POST', 'https://www.haimian.com/jd/api/v1/generate/music?' + Q, {
+            headers: { Cookie: c.cookie, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                source_item: [{ item: { item_id: importId, item_type: 4 } }],
-                voice_id: parseInt(voiceId, 10), /* 必须 int，字符串会 111111 */
-                voice_source: 'user_record',
-                prompt: prompt, lyrics: lyrics, batch_size: 1, title: title
+                prompt: prompt,
+                lyrics: lyrics,
+                is_original_prompt: false,
+                voice_id: voiceVal,
+                task_type: 1,
+                source_item: [{ item: item }],
+                biz_type: 7,
+                batch_size: 1,
+                title: title || '翻唱'
             })
         });
         if (!r.data || r.data.status_code !== 0) {
@@ -487,6 +540,9 @@
             const r = await hmJson('GET', 'https://www.haimian.com/jd/api/v1/generate/task/' + taskId + '?' + Q, {
                 headers: { Cookie: load().cookie }, timeout: 15000
             });
+            if (r.status >= 400 || !r.data || (r.data.status_code && r.data.status_code !== 0)) {
+                throw new Error('查询生成任务失败：' + String(r.text || ('HTTP ' + r.status)).slice(0, 140));
+            }
             const d = (r.data && r.data.data) || {};
             let payload = {};
             try { payload = JSON.parse(d.payload || '{}'); } catch (e) {}
@@ -579,20 +635,25 @@
         if (!vid) throw new Error('音色未就绪');
 
         if (songInfo.durationMs > 5 * 60 * 1000) throw new Error('这首歌超过 5 分钟（' + Math.round(songInfo.durationMs / 60000) + '分钟），大概率被静默退回，换一首或选短版本');
-        onStep('导入原曲');
-        const importId = await importByLink(songInfo.id);
         onStep('拉取歌词');
-        const lyrics = await fetchLrc(songInfo.id);
-        if (lyrics.replace(/\[\d+:\d+(\.\d+)?\]/g, '').trim().length < 20) throw new Error('歌词太短，疑似纯音乐，换一首吧');
+        const lyr = await fetchLrc(songInfo.id);
+        const lyrics = lyr.lyrics, timed = lyr.timed;
+        if (lyrics.trim().length < 20) throw new Error('歌词太短，疑似纯音乐，换一首吧');
         onStep('下载原曲分析音域');
         const origBytes = await downloadOriginal(songInfo.id, p => onStep('下载原曲 ' + Math.round(p * 100) + '%'));
         onStep('计算谱重心（约几秒）');
-        const centroid = await spectralCentroid(origBytes, p => onStep('分析音域 ' + Math.round(p * 100) + '%'));
+        const analysis = await spectralCentroid(origBytes, p => onStep('分析音域 ' + Math.round(p * 100) + '%'));
+        const centroid = analysis.centroid || 0;
+        const origDuration = analysis.duration || 0;
+        if (origDuration > 300.5) throw new Error('原曲超过 5 分钟（' + Math.round(origDuration) + '秒），平台不接收，换一首或选短版本');
+        onStep('导入原曲');
+        const sourceItem = await importByLink(songInfo.id);
+        if (origDuration > 0) sourceItem.duration = Math.round(origDuration * 1000) / 1000;
         const gender = voiceGender || (load().voiceGender || {})[env.charId] || 'male';
-        const origFemale = centroid >= 380;
-        const prompt = buildPrompt(centroid, origFemale, gender);
+        const origFemale = centroid >= 366;
+        const prompt = buildPrompt(centroid, origFemale, gender, timed);
         onStep('提交翻唱任务');
-        const taskId = await submitCover(importId, vid, prompt, lyrics, songInfo.name);
+        const taskId = await submitCover(sourceItem, vid, prompt, lyrics, songInfo.name);
         onStep('等待生成（约2~4分钟，可切去干别的）');
         const songVid = await pollTask(taskId, s => onStep('生成中… ' + s.replace('生成中…', '').trim()));
         onStep('下载成品');
@@ -600,7 +661,9 @@
         const resp = await hmReq('GET', url, { needBytes: true, timeout: 300000, onProgress: p => onStep('下载成品 ' + Math.round(p * 100) + '%') });
         if (!resp.bytes || !resp.bytes.length) throw new Error('成品下载失败（文件为空）');
         onStep('入库');
-        const blob = new Blob([resp.bytes], { type: 'audio/wav' });
+        const b = resp.bytes;
+        const isWav = b.length > 4 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46;
+        const blob = new Blob([b], { type: isWav ? 'audio/wav' : 'audio/mpeg' });
         let duration = 0;
         try { duration = Math.round((await decodeBlob(blob)).duration); } catch (e) {}
         const songId = 'song_' + Date.now();

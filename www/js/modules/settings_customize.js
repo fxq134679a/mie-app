@@ -44,8 +44,8 @@ function getMieSplashConfig() {
         // 锁屏时钟（液态玻璃）
         clockOn: cfg.clockOn === true,
         rippleOn: cfg.rippleOn === true,
-        // 开屏样式：ripple（涟漪，默认）/ ios7（iOS 7 锁屏）
-        splashStyle: cfg.splashStyle === 'ios7' ? 'ios7' : 'ripple',
+        // 开屏样式：ripple（涟漪，默认）/ ios7（iOS 7 锁屏）/ rain（雨滴玻璃）
+        splashStyle: cfg.splashStyle === 'ios7' ? 'ios7' : (cfg.splashStyle === 'rain' ? 'rain' : 'ripple'),
         clockColor: (typeof cfg.clockColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.clockColor.trim())) ? cfg.clockColor.trim().toUpperCase() : ''
     };
 }
@@ -70,7 +70,8 @@ function refreshMieSplashBgPreview() {
     const el = document.getElementById('splash-bg-preview');
     if (!el) return;
     const cfg = getMieSplashConfig();
-    el.style.backgroundImage = `url("${cfg.bg || 'mist-splash/mist.webp'}")`;
+    const fallback = cfg.splashStyle === 'rain' ? 'rain-splash/default-bg-thumb.jpg' : 'mist-splash/mist.webp';
+    el.style.backgroundImage = `url("${cfg.bg || fallback}")`;
 }
 
 // === 擦开底色（划开后显现文字的那层背景颜色） ===
@@ -184,10 +185,10 @@ function updateSplashClockGroupUI() {
     if (colorGroup) colorGroup.style.display = cfg.clockOn ? '' : 'none';
 }
 
-// 开屏样式切换：涟漪 / iOS 7
+// 开屏样式切换：涟漪 / iOS 7 / 雨滴玻璃
 function refreshSplashStyleUI() {
     const cfg = getMieSplashConfig();
-    const style = cfg.splashStyle === 'ios7' ? 'ios7' : 'ripple';
+    const style = cfg.splashStyle === 'ios7' ? 'ios7' : (cfg.splashStyle === 'rain' ? 'rain' : 'ripple');
     document.querySelectorAll('#splash-style-seg .splash-style-btn').forEach(btn => {
         const on = btn.dataset.style === style;
         btn.style.background = on ? '#fff' : 'transparent';
@@ -195,12 +196,14 @@ function refreshSplashStyleUI() {
         btn.style.boxShadow = on ? '0 1px 4px rgba(0,0,0,0.16)' : 'none';
     });
     const only = document.getElementById('splash-ripple-only');
-    if (only) only.style.display = style === 'ios7' ? 'none' : '';
+    if (only) only.style.display = style === 'ripple' ? '' : 'none';
     const tip = document.getElementById('splash-duration-tip');
     if (tip) {
         tip.textContent = style === 'ios7'
             ? '到时间后自动淡出；点开屏上的「slide to unlock」可提前进入'
-            : '到时间后自动淡出；点开屏上的 ENTER 可提前结束';
+            : (style === 'rain'
+                ? '到时间后自动淡出；轻触开屏玻璃可提前进入'
+                : '到时间后自动淡出；点开屏上的 ENTER 可提前结束');
     }
 }
 
@@ -541,17 +544,19 @@ function setupCustomizeApp() {
         // === 开屏动画设置 ===
         if (target.closest && target.closest('#splash-style-seg .splash-style-btn')) {
             const btn = target.closest('#splash-style-seg .splash-style-btn');
-            const nextStyle = btn.dataset.style === 'ios7' ? 'ios7' : 'ripple';
+            const rawStyle = btn.dataset.style;
+            const nextStyle = rawStyle === 'ios7' ? 'ios7' : (rawStyle === 'rain' ? 'rain' : 'ripple');
             if (!saveMieSplashConfig({ splashStyle: nextStyle })) return;
             refreshSplashStyleUI();
-            showToast(nextStyle === 'ios7' ? '已切换为 iOS 7 样式' : '已切换为涟漪样式');
+            refreshMieSplashBgPreview();
+            showToast(nextStyle === 'ios7' ? '已切换为 iOS 7 样式' : (nextStyle === 'rain' ? '已切换为雨滴玻璃样式' : '已切换为涟漪样式'));
             return;
         }
 
         if (target.matches('#splash-preview-btn')) {
             // 先把当前文字/滑块/开关写进去，预览才和下次打开一致
             const previewStyle = getMieSplashConfig().splashStyle;
-            if (previewStyle !== 'ios7' && !saveMieSplashTextFromUI(true)) return;
+            if (previewStyle === 'ripple' && !saveMieSplashTextFromUI(true)) return;
             const slider = document.getElementById('splash-duration-slider');
             const toggle = document.getElementById('splash-enabled-toggle');
             const clockToggle = document.getElementById('splash-clock-toggle');
@@ -2213,8 +2218,9 @@ function renderCustomizeForm() {
                 <div class="form-group" style="margin-top: 2px;">
                     <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; display:block; margin-bottom:8px;">样式</label>
                     <div id="splash-style-seg" style="display:flex; gap:4px; background:#f2f2f4; border-radius:11px; padding:3px;">
-                        <button type="button" class="splash-style-btn" data-style="ripple" style="flex:1; border:0; border-radius:8px; padding:8px 0; font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; background:#fff; color:#111; box-shadow:0 1px 4px rgba(0,0,0,0.16); transition:all .15s;">涟漪</button>
-                        <button type="button" class="splash-style-btn" data-style="ios7" style="flex:1; border:0; border-radius:8px; padding:8px 0; font-size:calc(13px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; background:transparent; color:#888; transition:all .15s;">iOS 7</button>
+                        <button type="button" class="splash-style-btn" data-style="ripple" style="flex:1; border:0; border-radius:8px; padding:8px 0; font-size:calc(12px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; background:#fff; color:#111; box-shadow:0 1px 4px rgba(0,0,0,0.16); transition:all .15s;">涟漪</button>
+                        <button type="button" class="splash-style-btn" data-style="ios7" style="flex:1; border:0; border-radius:8px; padding:8px 0; font-size:calc(12px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; background:transparent; color:#888; transition:all .15s;">iOS 7</button>
+                        <button type="button" class="splash-style-btn" data-style="rain" style="flex:1; border:0; border-radius:8px; padding:8px 0; font-size:calc(12px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; background:transparent; color:#888; transition:all .15s;">雨滴玻璃</button>
                     </div>
                 </div>
 

@@ -252,18 +252,18 @@ function loadMoreMessages() {
     renderMessages(true, false);
 }
 
-// === 思维链面板：判断当前会话是否显示（角色 thinkingPanelMode 覆盖全局 showThinkingPanel，默认开） ===
+// === 思维链面板：角色默认关闭、不跟随全局；只有角色打开「思维链」才显示 ===
 function isThinkingPanelVisible(chat) {
-    const globalOn = !(db.cotSettings && db.cotSettings.showThinkingPanel === false);
-    const mode = (chat && chat.thinkingPanelMode) || 'follow';
-    if (mode === 'on') return true;
-    if (mode === 'off') return false;
-    return globalOn;
+    return !!(chat && chat.thinkingPanelMode === 'on');
 }
 
 // === 思维链面板：把一条思考消息渲染成 AI 气泡上方「Thinking」液态玻璃胶囊（默认收起，点开看内容） ===
 function createThinkingPanelElement(message) {
     let text = String(message.reasoning || message.content || '');
+    if (typeof splitThoughtMarkers === 'function' && /\[\[\s*THOUGHT\s*[:：]/i.test(text)) {
+        const parsed = splitThoughtMarkers(text);
+        if (parsed.thoughts.length) text = parsed.thoughts.join('\n\n');
+    }
     text = text.replace(/<think>[\s\S]*?<\/think>/gi, (m) => m.replace(/<\/?think>/gi, ''))
                .replace(/^<thinking>/i, '').replace(/<\/thinking>$/i, '')
                .replace(/<thinking>/i, '').replace(/<\/thinking>/i, '')
@@ -308,6 +308,13 @@ function createMessageBubbleElement(message, isContinuous = false) {
         if (content.trim().startsWith('<thinking>') || content.trim().startsWith('<think>')) {
             isThinking = true;
         }
+    }
+
+    // 方括号内心旁白 [[THOUGHT:...]]：兜底剥离，绝不把标记和思考原样显示到普通气泡
+    if (role === 'assistant' && !isThinking && typeof content === 'string' &&
+        typeof splitThoughtMarkers === 'function' && /\[\[\s*THOUGHT\s*[:：]/i.test(content)) {
+        content = splitThoughtMarkers(content).reply;
+        if (!content || !content.trim()) return null;
     }
 
     // 思考消息：思维链面板开着 → 渲染成可展开的「思维链」条；关着 → 不渲染（调试模式仍走下方原逻辑）

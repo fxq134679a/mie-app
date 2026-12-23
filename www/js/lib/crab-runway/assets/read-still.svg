@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -6 23 23" width="92" height="92" shape-rendering="crispEdges"><style>
+.br{transform-box:view-box;transform-origin:7.5px 13px;animation:br 3.2s infinite ease-in-out}
+.e{transform-box:view-box;transform-origin:7.5px 9px;animation:sc 4s infinite ease-in-out}
+.pg{transform-box:view-box;transform-origin:7.5px 12px;animation:fl 4s infinite ease-in-out}
+@keyframes br{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,.98) translateY(.3px)}}
+@keyframes sc{0%{transform:translate(-1px,.7px)}20%{transform:translate(.8px,.7px)}22%{transform:translate(-1px,1px)}42%{transform:translate(.8px,1px)}44%,80%{transform:translate(-1px,.7px)}86%{transform:translate(-1px,.7px) scaleY(.1)}90%,100%{transform:translate(-1px,.7px)}}
+@keyframes fl{0%,84%{transform:scaleX(1);opacity:0}86%{opacity:1;transform:scaleX(1)}92%{transform:scaleX(-1);opacity:1}94%,100%{opacity:0;transform:scaleX(-1)}}
+
+*{animation:none!important;transition:none!important}
+</style><g class="br"><g fill="#DE886D"><rect x="3" y="12" width="1" height="3" /><rect x="5" y="12" width="1" height="3" /><rect x="9" y="12" width="1" height="3" /><rect x="11" y="12" width="1" height="3" /></g><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g class="e" fill="#000"><rect x="4" y="8" width="1" height="2" /><rect x="10" y="8" width="1" height="2" /></g>
+<rect x="2.5" y="10.5" width="10.5" height="4" fill="#000" opacity=".2" />
+<rect x="2" y="10" width="11" height="4" fill="#9B7BB8" /><rect x="2.5" y="10.3" width="4.8" height="3.3" fill="#FFF8F0" /><rect x="7.7" y="10.3" width="4.8" height="3.3" fill="#FFF8F0" />
+<g fill="#C9B8DD"><rect x="3.2" y="11" width="3.4" height=".4" /><rect x="3.2" y="11.9" width="3" height=".4" /><rect x="3.2" y="12.8" width="3.4" height=".4" /><rect x="8.4" y="11" width="3.4" height=".4" /><rect x="8.4" y="11.9" width="3.4" height=".4" /><rect x="8.4" y="12.8" width="2.6" height=".4" /></g>
+<rect class="pg" x="7.7" y="10.3" width="4.8" height="3.3" fill="#F3E9DD" />
+<rect x="0.5" y="10.5" width="2" height="2" fill="#000" opacity=".2" /><rect x="0.5" y="10" width="2" height="2" fill="#DE886D" />
+<rect x="13" y="10.5" width="2" height="2" fill="#000" opacity=".2" /><rect x="12.5" y="10" width="2" height="2" fill="#DE886D" /></g></svg>

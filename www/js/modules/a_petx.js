@@ -228,7 +228,7 @@
 
     /* ---------- 五、配置 ---------- */
     const DEFAULTS = {
-        on: true, scope: 'chat',
+        on: true, scope: 'chat', crab: true, crabOff: {}, snow: false,
         state: {
             idle: 'idle', typing: 'typing', thinking: 'thinking', replying: 'typing',
             done: 'happy', error: 'error', night: 'doze', away: 'doze',
@@ -251,6 +251,11 @@
         else C.state = Object.assign({}, DEFAULTS.state, C.state);
         if (C.scope !== 'all') C.scope = 'chat';
         C.on = C.on !== false;
+        C.crab = C.crab !== false;
+        C.crabOff = Object.assign({}, (C.crabOff && typeof C.crabOff === 'object' && !Array.isArray(C.crabOff)) ? C.crabOff : {});
+        // 圣诞雪景与输入框上方的小螃蟹互斥：只留一个
+        C.snow = C.snow === true;
+        if (C.snow) C.crab = false;
         return C;
     }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg())); } catch (e) { } }
@@ -399,6 +404,7 @@
     ];
     let tab = 'mood';
     let pickFrom = 'cfg';
+    let crabOpen = false;
 
     function card(item) {
         return '<button class="px-card" data-k="' + item.k + '">'
@@ -506,15 +512,50 @@
         if (!b) return;
         const c = cfg();
         const on = enabled().length;
+        const crabActs = (window.CrabRunwayA && Array.isArray(window.CrabRunwayA.actions)) ? window.CrabRunwayA.actions : [];
+        const crabOn = crabActs.filter((a) => !c.crabOff[a.id]).length;
+        let crabPanel = '';
+        if (crabOpen && crabActs.length) {
+            const cats = [['daily', '日常'], ['mood', '心情'], ['scene', '风景']];
+            let grid = '';
+            cats.forEach(([cat, catName]) => {
+                const list = crabActs.filter((a) => a.cat === cat);
+                if (!list.length) return;
+                grid += '<div class="apx-crab-cat">' + catName + '</div>';
+                list.forEach((a) => {
+                    const checked = !c.crabOff[a.id];
+                    grid += '<button type="button" class="apx-crab-item ' + (checked ? 'on' : '') + '" data-crab-act="' + a.id + '">'
+                        + '<span class="apx-crab-thumb"><img loading="lazy" src="' + a.asset + '" alt=""></span>'
+                        + '<span class="apx-crab-name">' + a.label + '</span>'
+                        + '<span class="apx-crab-box">✓</span></button>';
+                });
+            });
+            crabPanel = '<div class="apx-crab-panel" id="apxCrabPanel">'
+                + '<button class="grow static" id="apxCrabOnRow">小螃蟹显示在输入框上'
+                + '<span class="px-sw ' + (c.crab ? 'on' : '') + '"></span></button>'
+                + '<div class="apx-crab-tools"><span>勾上的动作会轮到 · 已选 ' + crabOn + ' / ' + crabActs.length + '</span>'
+                + '<span class="apx-crab-tools-btns"><button type="button" id="apxCrabAll">全选</button>'
+                + '<button type="button" id="apxCrabDefault">只留默认</button></span></div>'
+                + '<div class="apx-crab-grid">' + grid + '</div>'
+                + '</div>';
+        }
         let h = '<div class="group-label">桌宠</div><div class="group">'
             + '<button class="grow" id="apxOnRow">小克在页面上'
             + '<span class="px-sw ' + (c.on ? 'on' : '') + '"></span></button>'
-            + '<button class="grow static">出现范围<span class="px-seg">'
+            + '<div class="grow static">出现范围<span class="px-seg">'
             + '<button data-scope="chat" class="' + (c.scope === 'chat' ? 'on' : '') + '">只在聊天页</button>'
             + '<button data-scope="all" class="' + (c.scope === 'all' ? 'on' : '') + '">每个页面</button>'
-            + '</span></button>'
+            + '</span></div>'
             + (window.AMaple ? '<button class="grow" id="apxMapleRow">枫枝螃蟹在顶上'
                 + '<span class="px-sw ' + (window.AMaple.isOn() ? 'on' : '') + '"></span></button>' : '')
+            + '<button class="grow apx-snow-row" id="apxSnowRow"><span>圣诞雪景</span>'
+            + '<span class="px-row-val">雪球·雪人·烟花</span>'
+            + '<span class="px-sw ' + (c.snow ? 'on' : '') + '"></span></button>'
+            + '<button class="grow apx-crab-head' + (crabOpen ? ' open' : '') + '" id="apxCrabRow">'
+            + '<span class="apx-crab-title">输入框上方的小螃蟹</span>'
+            + '<span class="px-row-val">' + (c.crab ? (crabActs.length ? '已选 ' + crabOn + '/' + crabActs.length : '已开') : '已关闭') + '</span>'
+            + '<span class="px-row-ic">›</span></button>'
+            + (crabOpen ? crabPanel : '')
             + '</div>';
 
         h += '<div class="group-label">什么状态下演哪一只 · 不选就随机</div><div class="group">';
@@ -541,6 +582,51 @@
         if (mapleRow) mapleRow.addEventListener('click', () => {
             window.AMaple.toggle(); renderCfg();
         });
+        const crabRow = $('apxCrabRow');
+        if (crabRow) crabRow.addEventListener('click', () => {
+            crabOpen = !crabOpen; renderCfg();
+        });
+        const crabOnRow = $('apxCrabOnRow');
+        if (crabOnRow) crabOnRow.addEventListener('click', () => {
+            c.crab = !c.crab;
+            if (c.crab) c.snow = false;   // 与小螃蟹互斥
+            save(); applyOn(); renderCfg();
+        });
+        const snowRow = $('apxSnowRow');
+        if (snowRow) snowRow.addEventListener('click', () => {
+            c.snow = !c.snow;
+            if (c.snow) c.crab = false;   // 与小螃蟹互斥
+            save(); applyOn(); renderCfg();
+        });
+        b.querySelectorAll('[data-crab-act]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.crabAct;
+                if (c.crabOff[id]) {
+                    delete c.crabOff[id];
+                } else {
+                    const left = crabActs.filter((a) => !c.crabOff[a.id]).length;
+                    if (left <= 1) return;
+                    c.crabOff[id] = 1;
+                }
+                save();
+                try { if (window.CrabRunwayA && CrabRunwayA.refreshActions) CrabRunwayA.refreshActions(); } catch (e) { /* ignore */ }
+                renderCfg();
+            });
+        });
+        const crabAll = $('apxCrabAll');
+        if (crabAll) crabAll.addEventListener('click', () => {
+            c.crabOff = {}; save();
+            try { if (window.CrabRunwayA && CrabRunwayA.refreshActions) CrabRunwayA.refreshActions(); } catch (e) { /* ignore */ }
+            renderCfg();
+        });
+        const crabDefault = $('apxCrabDefault');
+        if (crabDefault) crabDefault.addEventListener('click', () => {
+            c.crabOff = {};
+            crabActs.forEach((a) => { if (a.id !== 'dad-kid') c.crabOff[a.id] = 1; });
+            save();
+            try { if (window.CrabRunwayA && CrabRunwayA.refreshActions) CrabRunwayA.refreshActions(); } catch (e) { /* ignore */ }
+            renderCfg();
+        });
         b.querySelectorAll('[data-scope]').forEach((btn) => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -552,9 +638,11 @@
         });
         $('apxEnabledRow').addEventListener('click', () => renderPick('enable'));
         $('apxResetRow').addEventListener('click', () => {
-            C = null;
+            C = null; crabOpen = false;
             try { localStorage.removeItem(KEY); } catch (e) { }
-            cfg(); save(); applyOn(); applyScope(); renderCfg();
+            cfg(); save(); applyOn(); applyScope();
+            try { if (window.CrabRunwayA && CrabRunwayA.refreshActions) CrabRunwayA.refreshActions(); } catch (e) { /* ignore */ }
+            renderCfg();
         });
     }
 
@@ -653,6 +741,8 @@
     /* ---------- 桌宠状态应用（配置存着，桌宠本体后续接） ---------- */
     function applyOn() {
         document.body.classList.toggle('a-petx-off', !cfg().on);
+        try { if (window.CrabRunwayA && window.CrabRunwayA.sync) window.CrabRunwayA.sync(); } catch (e) { /* ignore */ }
+        try { if (window.SnowPostA && window.SnowPostA.sync) window.SnowPostA.sync(); } catch (e) { /* ignore */ }
     }
     function applyScope() {
         if (!petEl) return;

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -6 23 23" width="92" height="92" shape-rendering="crispEdges"><style>
+.tw{transform-box:view-box;transform-origin:7.5px 15px;animation:tw 2.4s infinite ease-in-out}
+.e{transform-box:view-box;transform-origin:7.5px 9px;animation:ey 2.4s infinite ease-in-out}
+.f1{transform-box:view-box;animation:fd .5s infinite alternate}.f2{transform-box:view-box;animation:fd .5s infinite alternate-reverse}
+.bl{animation:bl 2.4s infinite ease-in-out}
+@keyframes tw{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes ey{0%,100%{transform:translate(-1px,.8px) scaleY(.8)}50%{transform:translate(1px,.8px) scaleY(.8)}}
+@keyframes fd{0%{transform:translateY(0)}100%{transform:translateY(-.6px)}}
+@keyframes bl{0%,100%{opacity:.6}50%{opacity:1}}
+</style><g class="tw"><g fill="#DE886D"><rect x="3" y="12" width="1" height="3" /><rect x="5" y="12" width="1" height="3" /><rect x="9" y="12" width="1" height="3" /><rect x="11" y="12" width="1" height="3" /></g><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g class="e" fill="#000"><rect x="4" y="8" width="1" height="2" /><rect x="10" y="8" width="1" height="2" /></g>
+<g class="bl"><g fill="#F28FB0" opacity=".75"><rect x="2.8" y="10.4" width="2" height="1" /><rect x="10.2" y="10.4" width="2" height="1" /></g></g>
+<g class="f1"><rect x="5.5" y="11.5" width="2" height="2" fill="#000" opacity=".2" /><rect x="5" y="11" width="2" height="2" fill="#DE886D" /></g>
+<g class="f2"><rect x="8.5" y="11.5" width="2" height="2" fill="#000" opacity=".2" /><rect x="8" y="11" width="2" height="2" fill="#DE886D" /></g></g></svg>

@@ -213,7 +213,11 @@
        返回 { mode, text, from, id, presetName }；text 为空 = 这一次不插思维链 */
     function cotText(character, scope, opts) {
         const o = opts || {};
-        const t = thinking(character, scope);
+        let t = thinking(character, scope);
+        // 角色聊天设置里明确选了「思维链预设」时，以角色选择为准（不再被聊天预设级设置或全局盖掉）
+        if (o.preferExclusive && o.exclusiveId) {
+            t = { mode: 'preset', presetId: String(o.exclusiveId), custom: '', scope: (t && t.scope) || scope || '', from: (t && t.from) || '' };
+        }
         const all = (typeof db !== 'undefined' && db && Array.isArray(db.cotPresets)) ? db.cotPresets : [];
         if (t.mode === 'off') return { mode: 'off', text: '', from: t.from || '', id: '' };
         if (t.mode === 'custom') {
@@ -222,7 +226,17 @@
         const id = (t.mode === 'preset' && t.presetId)
             ? t.presetId
             : (o.exclusiveId || o.globalId || o.fallbackId || '');
-        const preset = all.find(p => p && p.id === id);
+        let preset = all.find(p => p && p.id === id);
+        // 旧版默认预设 ID（default / default_call）兼容：迁移后找不到时回退到新默认预设
+        if (!preset && (id === 'default' || id === 'default_call' || id === 'default_uwu' || id === 'default_call_uwu')) {
+            preset = all.find(p => p && p.id === 'default_uwu') || all.find(p => p && p.id === 'default')
+                || all.find(p => p && p.id === 'default_call_uwu') || all.find(p => p && p.id === 'default_call');
+        }
+        // 角色/全局选中的预设被删或 ID 失效：兜底用第一套有启用内容的预设，避免「开了思维链但指令为空」
+        if (!preset) {
+            preset = all.find(p => p && Array.isArray(p.items) && p.items.some(it => it && it.enabled && String(it.content || '').trim()))
+                || all.find(p => p && Array.isArray(p.items));
+        }
         if (!preset || !Array.isArray(preset.items)) {
             return { mode: t.mode, text: '', from: t.from || '', id: id, presetName: '' };
         }
@@ -230,7 +244,7 @@
             .filter(item => item && item.enabled)
             .map(item => String(item.content || ''))
             .join('\n\n');
-        return { mode: t.mode, text: text, from: t.from || '', id: id, presetName: preset.name || '' };
+        return { mode: t.mode, text: text, from: t.from || '', id: preset.id, presetName: preset.name || '' };
     }
 
     /* 分组给编辑器用 */

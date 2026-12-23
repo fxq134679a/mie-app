@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -6 23 23" width="92" height="92" shape-rendering="crispEdges"><style>
+.sw{transform-box:view-box;transform-origin:7.5px 15px;animation:sw 1.6s infinite ease-in-out}
+.ar{transform-box:view-box;transform-origin:14px 10px;animation:wv .35s infinite ease-in-out alternate}
+@keyframes sw{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes wv{0%{transform:rotate(5deg)}100%{transform:rotate(38deg)}}
+</style><g class="sw"><g fill="#DE886D"><rect x="3" y="12" width="1" height="3" /><rect x="5" y="12" width="1" height="3" /><rect x="9" y="12" width="1" height="3" /><rect x="11" y="12" width="1" height="3" /></g><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g fill="none" stroke="#000" stroke-width=".7"><polyline points="3.6,9.6 4.5,8.6 5.4,9.6" /><polyline points="9.6,9.6 10.5,8.6 11.4,9.6" /></g><rect x="0" y="9" width="2" height="2" fill="#DE886D" /><g class="ar"><rect x="13" y="6.5" width="2" height="4" fill="#DE886D" /></g></g></svg>

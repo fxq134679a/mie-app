@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -6 34 23" width="136" height="92" shape-rendering="crispEdges">
+<style>
+.b{transform-box:view-box;animation:bob .4s infinite ease-in-out}
+.lo{animation:lo .4s infinite linear}.li{animation:li .4s infinite linear}
+.al{transform-box:view-box;transform-origin:2px 10px;animation:al .4s infinite ease-in-out}
+.ar{transform-box:view-box;transform-origin:13px 10px;animation:ar .4s infinite ease-in-out}
+@keyframes bob{0%,50%,100%{transform:translateY(0)}25%,75%{transform:translateY(-.7px)}}
+@keyframes lo{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.4px)}}
+@keyframes li{0%,100%{transform:translateY(-1.4px)}50%{transform:translateY(0)}}
+@keyframes al{0%,100%{transform:rotate(20deg)}50%{transform:rotate(-12deg)}}
+@keyframes ar{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(20deg)}}
+.j{transform-box:view-box;animation:j .4s infinite ease-in-out}
+.it{transform-box:view-box;animation:j .4s -.15s infinite ease-in-out}
+@keyframes j{0%,100%{transform:translateY(0)}50%{transform:translateY(-.5px)}}
+
+*{animation:none!important;transition:none!important}
+</style>
+<rect x="16" y="15" width="10" height="1" fill="#000" opacity=".25" /><g class="it"><rect x="18" y="3.6" width="2.4" height="4" fill="#8FC7B5" /><rect x="18.5" y="2.6" width="1.4" height="1" fill="#5E9C89" /><rect x="21" y="4.6" width="3" height="3" fill="#F28FB0" /><rect x="24.2" y="2.4" width="1.4" height="5.4" fill="#E6B878" /><rect x="24.2" y="3.6" width="1.4" height="0.5" fill="#B98645" /></g><g class="j"><g fill="#7C8AA5"><rect x="14.6" y="5.6" width="2.4" height="0.9" /><rect x="16.4" y="5.6" width="0.9" height="7" /><rect x="17" y="7" width="10" height="0.9" /><rect x="17" y="9.4" width="9.4" height="0.6" /><rect x="17" y="11.6" width="8.6" height="0.9" /><rect x="19.4" y="7" width="0.6" height="5" /><rect x="22" y="7" width="0.6" height="5" /><rect x="24.8" y="7" width="0.8" height="5" /><rect x="17" y="13.2" width="8.6" height="0.6" /></g></g><rect x="17" y="13.8" width="1.8" height="1.8" fill="#3B3546" /><rect x="23.6" y="13.8" width="1.8" height="1.8" fill="#3B3546" /><g transform="rotate(4 7.5 15)"><g class="b"><g fill="#DE886D"><rect class="lo" x="3" y="12" width="1" height="3" /><rect class="li" x="5" y="12" width="1" height="3" /><rect class="li" x="9" y="12" width="1" height="3" /><rect class="lo" x="11" y="12" width="1" height="3" /></g><rect x="2" y="6" width="11" height="7" fill="#DE886D" /><g fill="#000"><rect x="5" y="8" width="1" height="2" /><rect x="11" y="8" width="1" height="2" /></g><g class="al"><rect x="0" y="9" width="2" height="2" fill="#DE886D" /></g><g transform="rotate(-42 13 10)"><rect x="13" y="9" width="4" height="2" fill="#DE886D" /></g></g></g>
+</svg>

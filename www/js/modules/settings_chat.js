@@ -376,6 +376,33 @@ function setupChatSettings() {
             });
         }
     });
+
+    // 角色专属思维链：开关决定是否可用/是否请求；预设折叠在「思维链」里，只有开启后才能选
+    const roleCotEnabled = document.getElementById('setting-exclusive-cot-enabled');
+    const roleCotPreset = document.getElementById('setting-exclusive-cot-preset');
+    const roleCotFold = document.getElementById('setting-exclusive-cot');
+    if (roleCotEnabled && !roleCotEnabled._roleCotBound) {
+        roleCotEnabled._roleCotBound = '1';
+        roleCotEnabled.addEventListener('change', () => {
+            const on = !!roleCotEnabled.checked;
+            const ch = (db.characters || []).find(c => c.id === currentChatId);
+            const keep = (roleCotPreset && roleCotPreset.dataset.lastPreset) || (ch && ch.exclusiveCotPreset) || '';
+            _paintRoleCotPresetSelect(roleCotPreset, on, keep, ch);
+            if (roleCotFold) roleCotFold.open = on;
+        });
+    }
+    if (roleCotPreset && !roleCotPreset._roleCotBound) {
+        roleCotPreset._roleCotBound = '1';
+        roleCotPreset.addEventListener('change', () => {
+            if (roleCotPreset.value === '__manage__') {
+                roleCotPreset.value = roleCotPreset.dataset.lastPreset || '';
+                if (window.renderCotPresetCenter) window.renderCotPresetCenter();
+                if (typeof switchScreen === 'function') switchScreen('cot-presets-screen');
+                return;
+            }
+            roleCotPreset.dataset.lastPreset = roleCotPreset.value || '';
+        });
+    }
     
     const useCustomCssCheckbox = document.getElementById('setting-use-custom-css'),
         customCssTextarea = document.getElementById('setting-custom-bubble-css'),
@@ -1920,7 +1947,7 @@ function renderBoundWorldBooks(type, worldBookIds) {
     }
 
     worldBookIds.forEach(id => {
-        const wb = db.worldBooks.find(b => b.id === id);
+        const wb = (db.worldBooks || []).find(b => b.id === id);
         if (wb) {
             const globalFolder = _wbHasGlobalAncestorSafe(wb.id);
             const isGlobalBound = !!globalFolder;
@@ -2155,9 +2182,57 @@ function bindStickerGroupModal() {
     document.getElementById('sg-modal-save')?.addEventListener('click', saveStickerGroupModal);
 }
 
+function _pickRoleDefaultCotPreset(char) {
+    const pv = (char && char.exclusivePromptVersion) || (db.cotSettings && db.cotSettings.promptVersion) || 'uwu';
+    const list = (db.cotPresets || []).filter(p => p && p.id);
+    const prefer = pv === 'tt' ? 'default_tt' : 'default_uwu';
+    if (list.some(p => p.id === prefer)) return prefer;
+    const alt = pv === 'tt' ? 'default_uwu' : 'default_tt';
+    if (list.some(p => p.id === alt)) return alt;
+    const firstChat = list.find(p => String(p.id).indexOf('default_call') !== 0);
+    return firstChat ? firstChat.id : (list[0] ? list[0].id : '');
+}
+
+// 角色专属思维链：关闭时只显示「关闭」且不可选；开启时才列出预设并可选择
+function _paintRoleCotPresetSelect(select, enabled, wantedId, char) {
+    if (!select) return '';
+    select.innerHTML = '';
+    if (!enabled) {
+        const offOpt = document.createElement('option');
+        offOpt.value = '';
+        offOpt.textContent = '关闭';
+        select.appendChild(offOpt);
+    }
+    (db.cotPresets || []).forEach(p => {
+        if (!p || !p.id) return;
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name || p.id;
+        select.appendChild(opt);
+    });
+    const manageOpt = document.createElement('option');
+    manageOpt.value = '__manage__';
+    manageOpt.textContent = '＋ 管理 / 新建预设…';
+    select.appendChild(manageOpt);
+    let chosen = '';
+    if (enabled) {
+        const ids = (db.cotPresets || []).map(p => p && p.id);
+        chosen = (wantedId && ids.indexOf(wantedId) >= 0) ? wantedId : _pickRoleDefaultCotPreset(char);
+        select.value = chosen;
+        if (select.value !== chosen) chosen = select.value || '';
+    } else {
+        select.value = '';
+    }
+    select.disabled = !enabled;
+    select.dataset.lastPreset = enabled ? chosen : (wantedId || '');
+    const row = document.getElementById('setting-exclusive-cot-preset-row');
+    if (row) row.style.opacity = enabled ? '' : '0.45';
+    return chosen;
+}
+
 function loadSettingsToSidebar() {
     const e = db.characters.find(e => e.id === currentChatId);
-    applySketchbookTheme(e);
+    try { applySketchbookTheme(e); } catch (err) { console.warn('[设置] 应用主题失败:', err); }
     const delCharBtn = document.getElementById('delete-character-btn');
     if (delCharBtn) delCharBtn.style.display = (e && document.body.classList.contains('c-mode')) ? '' : 'none';
     const blockBtn = document.getElementById('block-char-btn');
@@ -2166,27 +2241,32 @@ function loadSettingsToSidebar() {
         blockBtn.textContent = (e && e.blockedByMe) ? '解除拉黑' : '拉黑好友';
     }
     if (e) {
-        document.getElementById('setting-char-avatar-preview').src = e.avatar;
-        syncProfileAvatarPreview(document.getElementById('setting-char-avatar-preview'), e);
-        renderBoundWorldBooks('private', e.worldBookIds || []);
+        // 先把角色/用户人设等核心文本字段填上：后面世界书等懒加载模块就算出错，
+        // 也不能中断在这里导致人设输入框空着（返回再进几次才恢复/一直空白的根因）
+        const _setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v == null ? '' : v); };
+        _setVal('setting-char-realname', e.realName || '');
+        _setVal('setting-char-remark', e.remarkName || '');
+        _setVal('setting-char-persona', e.persona || '');
+        _setVal('setting-my-name', e.myName || '');
+        _setVal('setting-my-remark-name', e.myRemarkName || '');
+        _setVal('setting-my-persona', e.myPersona || '');
+        _setVal('setting-max-memory', e.maxMemory != null ? e.maxMemory : 100);
         const nameDisplay = document.getElementById('setting-char-name-display');
-        if(nameDisplay) nameDisplay.textContent = e.remarkName;
-        document.getElementById('setting-char-realname').value = e.realName || '';
-        document.getElementById('setting-char-remark').value = e.remarkName || '';
-        document.getElementById('setting-char-persona').value = e.persona;
-        
+        if (nameDisplay) nameDisplay.textContent = e.remarkName || e.name || '';
+        const avPrev = document.getElementById('setting-char-avatar-preview');
+        if (avPrev) {
+            avPrev.src = e.avatar || '';
+            try { syncProfileAvatarPreview(avPrev, e); } catch (err) { console.warn('[设置] 头像预览同步失败:', err); }
+        }
+        const myAvPrev = document.getElementById('setting-my-avatar-preview');
+        if (myAvPrev) myAvPrev.src = e.myAvatar || '';
+        try { renderBoundWorldBooks('private', e.worldBookIds || []); } catch (err) { console.warn('[设置] 关联世界书渲染失败，已跳过:', err); }
         // 表情包：列表项右侧显示已选组数（勾选在独立页面完成）
-        updateStickerGroupCount(e);
-        
-        document.getElementById('setting-my-avatar-preview').src = e.myAvatar;
-        document.getElementById('setting-my-name').value = e.myName;
-        document.getElementById('setting-my-remark-name').value = e.myRemarkName || '';
-        document.getElementById('setting-my-persona').value = e.myPersona;
-        syncChatBgBlurUI(e);
-        syncChatAvatarSizeUI(e);
+        try { updateStickerGroupCount(e); } catch (err) { console.warn('[设置] 表情包分组计数失败:', err); }
+        try { syncChatBgBlurUI(e); } catch (err) { console.warn('[设置] 背景模糊同步失败:', err); }
+        try { syncChatAvatarSizeUI(e); } catch (err) { console.warn('[设置] 头像大小同步失败:', err); }
         const uiStyleSelect = document.getElementById('setting-char-ui-style');
         if (uiStyleSelect) uiStyleSelect.value = effectiveCharUiStyle(e);
-        document.getElementById('setting-max-memory').value = e.maxMemory;
         
         document.getElementById('setting-reply-count-enabled').checked = e.replyCountEnabled || false;
         const replyCountContainer = document.getElementById('setting-reply-count-container');
@@ -2244,37 +2324,15 @@ function loadSettingsToSidebar() {
             exclusiveChatPresetSelect.value = (e.exclusiveChatPresetByScope && e.exclusiveChatPresetByScope.online_solo) || e.exclusiveChatPreset || '';
         }
 
-        // 专属思维链预设（这里选的就是「更多 → 思维链」里存下的那些预设）
+        // 专属思维链：默认关闭、不跟随全局；预设折叠在「思维链」里，开启后才能选
+        const exclusiveCotDetails = document.getElementById('setting-exclusive-cot');
+        const exclusiveCotSwitch = document.getElementById('setting-exclusive-cot-enabled');
         const exclusiveCotPresetSelect = document.getElementById('setting-exclusive-cot-preset');
+        const cotOn = e.thinkingPanelMode === 'on';
+        if (exclusiveCotSwitch) exclusiveCotSwitch.checked = cotOn;
+        if (exclusiveCotDetails) exclusiveCotDetails.open = cotOn;
         if (exclusiveCotPresetSelect) {
-            exclusiveCotPresetSelect.innerHTML = '<option value="">跟随全局</option>';
-            (db.cotPresets || []).forEach(p => {
-                const opt = document.createElement('option');
-                opt.value = p.id;
-                opt.textContent = p.name;
-                exclusiveCotPresetSelect.appendChild(opt);
-            });
-            const manageOpt = document.createElement('option');
-            manageOpt.value = '__manage__';
-            manageOpt.textContent = '＋ 管理 / 新建预设…';
-            exclusiveCotPresetSelect.appendChild(manageOpt);
-            exclusiveCotPresetSelect.value = e.exclusiveCotPreset || '';
-            // 选到「管理」就跳到预设列表，不改变当前角色选择
-            if (!exclusiveCotPresetSelect._cotManageBound) {
-                exclusiveCotPresetSelect._cotManageBound = true;
-                exclusiveCotPresetSelect.addEventListener('change', () => {
-                    if (exclusiveCotPresetSelect.value !== '__manage__') return;
-                    exclusiveCotPresetSelect.value = e.exclusiveCotPreset || '';
-                    if (window.renderCotPresetCenter) window.renderCotPresetCenter();
-                    if (typeof switchScreen === 'function') switchScreen('cot-presets-screen');
-                });
-            }
-        }
-
-        // 专属「显示思维链」面板开关（跟随全局/显示/隐藏，全局默认开）
-        const thinkPanelSelect = document.getElementById('setting-exclusive-thinking-panel');
-        if (thinkPanelSelect) {
-            thinkPanelSelect.value = e.thinkingPanelMode || 'follow';
+            _paintRoleCotPresetSelect(exclusiveCotPresetSelect, cotOn, e.exclusiveCotPreset || '', e);
         }
 
         // 专属提示音
@@ -2895,15 +2953,19 @@ async function saveSettingsFromSidebar() {
             else e.exclusiveChatPreset = exclusiveChatPresetSelect.value;
         }
 
+        const exclusiveCotSwitchSave = document.getElementById('setting-exclusive-cot-enabled');
         const exclusiveCotPresetSelect = document.getElementById('setting-exclusive-cot-preset');
+        const roleCotOnSave = !!(exclusiveCotSwitchSave && exclusiveCotSwitchSave.checked);
+        e.thinkingPanelMode = roleCotOnSave ? 'on' : 'off';
         if (exclusiveCotPresetSelect) {
-            const _v = exclusiveCotPresetSelect.value;
-            e.exclusiveCotPreset = (_v === '__manage__') ? (e.exclusiveCotPreset || '') : _v;
+            if (!roleCotOnSave) {
+                e.exclusiveCotPreset = '';
+            } else {
+                const _v = exclusiveCotPresetSelect.value;
+                const _prev = exclusiveCotPresetSelect.dataset.lastPreset || e.exclusiveCotPreset || '';
+                e.exclusiveCotPreset = (_v && _v !== '__manage__') ? _v : (_prev || _pickRoleDefaultCotPreset(e));
+            }
         }
-
-        // 专属「显示思维链」
-        const thinkPanelSave = document.getElementById('setting-exclusive-thinking-panel');
-        if (thinkPanelSave) e.thinkingPanelMode = thinkPanelSave.value || 'follow';
 
         // 专属温度：开关决定是否用角色自己的温度；滑块值只在开启时写入
         const charTempSwitch = document.getElementById('char-temp-enabled');
