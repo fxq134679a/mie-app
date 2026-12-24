@@ -25,7 +25,8 @@
         '#' + LAYER_ID + ' .mcf-bubble{border-radius:50%;border:1px solid rgba(255,255,255,.75);background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.9),rgba(255,255,255,.12) 46%,rgba(180,215,255,.22) 72%,rgba(255,255,255,0));}',
         '#' + LAYER_ID + ' .mcf-confetti{border-radius:1px;}',
         '#' + LAYER_ID + ' .mcf-glow{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(255,244,214,.55) 32%,rgba(255,255,255,0) 70%);}',
-        '#' + LAYER_ID + ' .mcf-spark{border-radius:50%;}'
+        '#' + LAYER_ID + ' .mcf-spark{border-radius:50%;}',
+        '#' + LAYER_ID + ' .mcf-cspark{position:absolute;display:block;pointer-events:none;}'
     ].join('');
 
     /* 水面涟漪的环纹：宽厚的水波带交错排布（近乎铺满圆面），靠"提亮 + 压暗"的明暗起伏折射底色 */
@@ -355,6 +356,114 @@
                     { transform: 'translate(calc(-50% + ' + (Math.cos(a) * r) + 'px),calc(-50% + ' + (Math.sin(a) * r) + 'px)) scale(0) rotate(180deg)', opacity: 0 }
                 ], { duration: 700, delay: i * 45, easing: 'cubic-bezier(.3,.9,.4,1)' });
             }
+        },
+
+        /* 移植自 ReactBits「Click Spark」(reactbits.dev/animations/click-spark)：
+           点击处 8 条圆头白色短线呈放射星芒向外飞出，边飞边缩短、ease-out 收尾 */
+        clickspark: function (root, x, y, s) {
+            if (live > MAX_LIVE) return;
+            s = s || 1;
+            var size = 14 * s, radius = 30 * s, count = 8, width = 2 * s;
+            var duration = 500, randomness = 0.2;
+            var step = Math.PI * 2 / count;
+            var heading = -Math.PI / 2;
+            var sparks = [];
+            for (var i = 0; i < count; i++) {
+                var jitter = (Math.random() - 0.5) * randomness;
+                sparks.push({
+                    angle: heading + step * i + jitter * step * 0.9,
+                    reach: 1 + (Math.random() - 0.5) * 0.7 * randomness,
+                    scale: 1 + (Math.random() - 0.5) * 0.8 * randomness,
+                    life: 1 + (Math.random() - 0.5) * 0.5 * randomness
+                });
+            }
+            var reach = radius * (1 + 0.35 * randomness) + size * (1 + 0.4 * randomness) + width * 2 + 6;
+            var vw = window.innerWidth || document.documentElement.clientWidth || 360;
+            var vh = window.innerHeight || document.documentElement.clientHeight || 640;
+            var left = Math.max(x - reach, 0), top = Math.max(y - reach, 0);
+            var right = Math.min(x + reach, vw), bottom = Math.min(y + reach, vh);
+            var bw = right - left, bh = bottom - top;
+            if (bw < 1 || bh < 1) return;
+            var ratio = Math.min(window.devicePixelRatio || 1, 2);
+            var cv = document.createElement('canvas');
+            cv.className = 'mcf mcf-cspark';
+            cv.width = Math.ceil(bw * ratio);
+            cv.height = Math.ceil(bh * ratio);
+            cv.style.left = left + 'px';
+            cv.style.top = top + 'px';
+            cv.style.width = bw + 'px';
+            cv.style.height = bh + 'px';
+            root.appendChild(cv);
+            var ctx = cv.getContext('2d');
+            if (!ctx) { if (cv.parentNode) cv.parentNode.removeChild(cv); return; }
+            var nowFn = function () {
+                return (window.performance && typeof performance.now === 'function') ? performance.now() : Date.now();
+            };
+            var start = nowFn();
+            var ease = function (t) { return 1 - Math.pow(1 - t, 3); };
+            var smooth = function (a, b, v) {
+                var t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+                return t * t * (3 - 2 * t);
+            };
+            live += sparks.length;
+            var finished = false;
+            var finish = function () {
+                if (finished) return;
+                finished = true;
+                if (cv.parentNode) cv.parentNode.removeChild(cv);
+                live = Math.max(0, live - sparks.length);
+            };
+            var frame = function () {
+                if (finished) return;
+                if (!cv.parentNode) { finish(); return; }   // clearAll 收走整层了
+                var elapsed = nowFn() - start;
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.clearRect(0, 0, cv.width, cv.height);
+                ctx.setTransform(ratio, 0, 0, ratio, -left * ratio, -top * ratio);
+                ctx.lineCap = 'round';
+                var alive = false;
+                for (var k = 0; k < sparks.length; k++) {
+                    var sp = sparks[k];
+                    var p = elapsed / (duration * sp.life);
+                    if (p >= 1) continue;
+                    alive = true;
+                    var fade = 1 - smooth(0.55, 1, p);
+                    if (fade <= 0) continue;
+                    var e = ease(p);
+                    var dist = radius * sp.reach * e;
+                    var len = Math.max(0.01, size * sp.scale * Math.pow(1 - p, 1.6));
+                    var cos = Math.cos(sp.angle), sin = Math.sin(sp.angle);
+                    var x1 = x + cos * dist, y1 = y + sin * dist;
+                    var x2 = x + cos * (dist + len), y2 = y + sin * (dist + len);
+                    ctx.globalAlpha = fade;
+                    ctx.lineWidth = width * sp.scale;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+                    /* 先垫一层很淡的蓝灰描边：浅色界面上白色星芒也看得清；深色界面上基本看不出 */
+                    ctx.save();
+                    ctx.globalAlpha = fade * 0.46;
+                    ctx.lineWidth = width * sp.scale + 1.5;
+                    ctx.strokeStyle = 'rgba(52, 80, 140, 1)';
+                    ctx.stroke();
+                    ctx.restore();
+                    /* 白色圆头短线本体 + 一点柔光，贴近原版 Click Spark */
+                    ctx.shadowColor = 'rgba(46, 84, 162, .45)';
+                    ctx.shadowBlur = 2.4 * s;
+                    ctx.stroke();
+                }
+                ctx.globalAlpha = 1;
+                ctx.shadowBlur = 0;
+                if (alive) {
+                    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
+                    else setTimeout(frame, 16);
+                } else {
+                    finish();
+                }
+            };
+            setTimeout(finish, duration * 1.25 + 300);   // 后台挂起兜底
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
+            else setTimeout(frame, 16);
         }
     };
 
@@ -366,7 +475,8 @@
         { id: 'bubble', name: '气泡上浮' },
         { id: 'confetti', name: '彩纸飘落' },
         { id: 'sakura', name: '花瓣飞舞' },
-        { id: 'glow', name: '柔光闪现' }
+        { id: 'glow', name: '柔光闪现' },
+        { id: 'clickspark', name: '星芒火花' }
     ];
 
     function state() {
