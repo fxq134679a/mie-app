@@ -438,22 +438,20 @@
                     ctx.globalAlpha = fade;
                     ctx.lineWidth = width * sp.scale;
                     ctx.strokeStyle = '#ffffff';
+                    ctx.lineCap = 'round';
+                    /* 纯白火花本体（与 ReactBits 默认 sparkColor='#fff' 一致）。
+                       只垫一圈很淡的中性灰投影，让白线在浅色界面上也能看清，不改变颜色观感 */
+                    ctx.shadowColor = 'rgba(34, 40, 56, .42)';
+                    ctx.shadowBlur = 3.2 * s;
+                    ctx.shadowOffsetY = 0.5 * s;
                     ctx.beginPath();
-                    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-                    /* 先垫一层很淡的蓝灰描边：浅色界面上白色星芒也看得清；深色界面上基本看不出 */
-                    ctx.save();
-                    ctx.globalAlpha = fade * 0.46;
-                    ctx.lineWidth = width * sp.scale + 1.5;
-                    ctx.strokeStyle = 'rgba(52, 80, 140, 1)';
-                    ctx.stroke();
-                    ctx.restore();
-                    /* 白色圆头短线本体 + 一点柔光，贴近原版 Click Spark */
-                    ctx.shadowColor = 'rgba(46, 84, 162, .45)';
-                    ctx.shadowBlur = 2.4 * s;
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
                     ctx.stroke();
                 }
                 ctx.globalAlpha = 1;
                 ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
                 if (alive) {
                     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
                     else setTimeout(frame, 16);
