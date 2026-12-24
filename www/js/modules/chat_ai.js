@@ -145,6 +145,16 @@ function notifyAltChatActivity(chat, chatType) {
     }, 800);
 }
 
+/* 情侣空间「行程」：和绑定了情侣空间的角色聊完（TA 回复之后）按需生成/续写
+   —— 今天没记录就生成起床到现在；离上次覆盖过了 2 小时以上才续写；其余情况不调 API */
+function notifyCoupleTripChatActivity(chat, chatType) {
+    if (chatType !== 'private' || !chat || chat.altOf || !chat.id) return;
+    if (!window.CoupleSpace || typeof window.CoupleSpace.notifyChatActivity !== 'function') return;
+    setTimeout(function () {
+        try { window.CoupleSpace.notifyChatActivity(chat.id); } catch (e) { }
+    }, 1500);
+}
+
 async function getAiReply(chatId, chatType, isBackground = false) {
     if (isGenerating && !isBackground) return; 
     // 世界书和表情包改为按需加载：生成回复前确保已读入（后台自动回复也会走这里）
@@ -1164,6 +1174,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             
             await handleAiReplyContent(fullResponse, chat, chatId, chatType, isBackground, nativeReasoning);
             notifyAltChatActivity(chat, chatType);
+            notifyCoupleTripChatActivity(chat, chatType);
         }
 
     } catch (error) {
@@ -1282,6 +1293,7 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
     // ===================
     await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning);
     notifyAltChatActivity(chat, targetChatType);
+    notifyCoupleTripChatActivity(chat, targetChatType);
     return { empty: false };
 }
 

@@ -24,7 +24,7 @@
         '用词偶尔太书面，像临时换了副嗓子',
         '被问到认识谁的时候，回答得又快又笼统'
     ];
-    const HINTS = ['自称是同城的大学生', '说自己刚搬来没多久', '说是朋友的朋友介绍来的', '自称在附近上班', '说刷到过你的动态'];
+    const HINTS = ['自称是同城的大学生', '说自己刚搬来没多久', '说是朋友的朋友介绍来的', '自称在附近上班', '说刷到过你的动态', '说是TA以前的同学', '说是TA朋友让加你的'];
     const INTROS = ['你好呀，好像在哪见过你', '在附近看到的，想认识一下', '朋友说你挺有意思的', '打扰一下，可以交个朋友吗'];
     const HOSTILE_WORDS = ['敌对', '仇人', '前任', '决裂', '讨厌', '翻脸', '冷淡', '恶劣'];
     const FIGHT_WORDS = ['滚', '别烦我', '不想理你', '分手', '别再找我', '闭嘴', '受够了', '恶心'];
@@ -120,6 +120,9 @@
         if (n.length > 6) n = n.slice(0, 6);
         const real = [owner && owner.name, owner && owner.realName, owner && owner.remarkName].filter(Boolean).map(x => String(x).trim());
         if (real.includes(n)) return '';
+        /* 别和通讯录里已有的人（含其他小号）撞名 */
+        const taken = (db.characters || []).some(c => c && c.id !== (owner && owner.id) && String(c.name || '').trim() === n);
+        if (taken) return '';
         return n;
     }
     function pickFakeName(owner, gender) {
@@ -170,19 +173,31 @@
                 const mm = raw.match(/^\[([^：]{1,20})的消息[：:]([\s\S]*)\]$/);
                 return (m.role === 'user' ? who : ownerName) + '：' + (mm ? mm[2] : raw);
             }).join('\n');
-            const sys = `你现在不是在聊天，而是在替「${ownerName}」设计一个用来加${who}的小号身份。
+            /* 世界观（世界书）也要给到：小号的网名、对外身份要从人设和那个世界里的设定里长出来 */
+            let wbText = '';
+            try {
+                if (typeof wbRunForChat === 'function') {
+                    const wb = wbRunForChat(owner, 'private', (owner.history || []).slice(-12), (owner.history || []).length);
+                    if (typeof wbBlocksText === 'function') wbText = wbBlocksText(wb) || '';
+                    if (!wbText && wb) wbText = [wb.jailbreak, wb.high, wb.medium, wb.low].filter(Boolean).join('\n\n');
+                }
+            } catch (e) { wbText = ''; }
+            if (wbText.length > 4000) wbText = wbText.slice(0, 4000) + '\n……';
+            const sys = `你现在不是在聊天，而是在替「${ownerName}」想一个用来加${who}的陌生身份。
 【本尊人设】${owner.persona || '未填写'}
 【本尊与${who}的关系】${owner.relationship || '未说明'}
-【小号加人的动机】${reasonLabel(reason || 'curious')}
+【想加${who}的动机】${reasonLabel(reason || 'curious')}
+【世界观设定（世界书）】
+${wbText || '（这个世界暂无额外设定）'}
 【最近聊天】
 ${recent || '（还没有聊天记录）'}
-请完全按本尊的人设来推断：以TA的性格、说话方式、处境和目的，TA如果要开小号去加${who}，会用男生还是女生身份、取什么昵称、对外怎么介绍自己、第一句验证消息说什么。
+请完全按本尊的人设、以及上面的世界观设定来推断：以TA的性格、说话方式、处境、所在的世界和目的，TA如果要瞒着${who}去接近她，会以什么身份出现——可以是 TA 自己换个小号/用化名，也可以是 TA 装作另外一个人（比如 TA 的朋友、同事、同学、家人、邻居、圈里认识的人，或者一个和${who}有交集的陌生人），由 TA 自己决定，哪种最像 TA 会做的就选哪种。
 要求：
-1. 性别可以是男，也可以是女，但必须符合本尊人设和这个动机；不要默认照搬本尊性别，也不要随机，若男扮女/女扮男要能从人设找到理由。
-2. 昵称 2~5 个字，像真人会取的网名，贴合人设；不要用本尊的真名、小名，也不要叫“小号”“测试”。
-3. 对外身份和验证消息要自然，绝对不能暴露本尊身份。
+1. 性别可以是男，也可以是女，必须符合本尊人设、选定的身份和这个动机；不要默认照搬本尊性别，也不要随机，若男扮女/女扮男要能从人设找到理由。
+2. 昵称要由 TA 自己按人设、身份和世界设定现取：2~5 个字，像那个世界里真人会取的名字或网名，可以带世界书里的地名、组织、圈层、身份、称呼、意象或时代感，别用烂大街的通用网名；不要用本尊的真名、小名、别名，也不要叫“小号”“测试”，也不要和${who}通讯录里已有的人重名。
+3. 对外身份和验证消息要自然，符合那个世界的设定；不管是小号还是装作别人，都不能让人看出来背后是${ownerName}本人，装别人的话这个人的身份要站得住脚。
 只输出 JSON，不要解释：{"gender":"男|女","name":"2~5字昵称","identity":"一句话对外身份","intro":"好友验证消息，不超过30字"}`;
-            const text = await callModel(sys, '按人设设计小号资料，只输出 JSON。');
+            const text = await callModel(sys, '按人设设计这个身份的资料，只输出 JSON。');
             const d = parseJsonObject(text);
             if (!d) return fallback;
             const gender = normalizeGender(d.gender, owner);
@@ -514,10 +529,11 @@ ${recent || '（还没有聊天记录）'}
         sys += `\n\n[system: 现在是「要不要换个身份去加她」的自判环节，这段不要写进聊天记录。
 上面这些就是你和她最近的聊天，${who} 就是你正在聊的人。
 按你的人设、你们的关系、刚聊过的内容，判断你此刻有没有真的动机换个陌生身份去加她 —— 比如想试探她会不会对别人也这样、想听她说真话、想知道她背着你是什么样、想逗她、或者有句话用现在的身份说不出口。
+这里说的「换个身份」不只指开小号：也可以是装作另外一个人去加她，比如装作你的朋友、同事、同学、家人、邻居、圈里认识的人，或者一个跟她有交集的陌生人，由你自己按人设决定。
 没有真动机就别硬凑，宁可 open=false。
-只输出 JSON，不要解释：{"open":true|false,"why":"一句话动机","gender":"男|女","name":"你用的化名，2~5字，别用本名","identity":"一句话对外身份","intro":"好友验证消息，不超过30字"}]`;
-        sys += `\n【会开小号的情况】主号联系不上她，或再用主号开口会有代价（被拉黑、刚被放出来、关系敌对/决裂、刚吵完架）；被她冷落、很久没联系，TA 拉不下脸先用主号低头，但想试探她还在不在意；有具体的情绪触发（深夜情绪上头、认识满一个阶段、听说了关于她的事）；人设本身占有欲强、多疑、好奇、爱试探，或有一个不能见光的身份。单纯无聊、想找人聊天、没话找话不算动机，open=false。
-【小号身份必须由你的人设决定】性别可以是男，也可以是女，按TA的人设、性格和这个动机来定，不要默认照搬本尊，也不要随机；昵称 2~5 个字，像真人会取的网名，贴合人设，不能用本尊真名/小名，也不要叫“小号”“测试”；对外身份和验证消息要自然，不能暴露本尊身份，可以带一点只有你们俩才懂的破绽。`;
+只输出 JSON，不要解释：{"open":true|false,"why":"一句话动机","gender":"男|女","name":"你用的名字或网名，2~5字，别用本名","identity":"一句话对外身份","intro":"好友验证消息，不超过30字"}]`;
+        sys += `\n【会这么做的情况】主号联系不上她，或再用主号开口会有代价（被拉黑、刚被放出来、关系敌对/决裂、刚吵完架）；被她冷落、很久没联系，TA 拉不下脸先用主号低头，但想试探她还在不在意；有具体的情绪触发（深夜情绪上头、认识满一个阶段、听说了关于她的事）；人设本身占有欲强、多疑、好奇、爱试探，或有一个不能见光的身份。单纯无聊、想找人聊天、没话找话不算动机，open=false。
+【身份必须由你的人设决定】性别可以是男，也可以是女，按TA的人设、选定的身份和这个动机来定，不要默认照搬本尊，也不要随机；昵称要由你自己按人设、身份和上面的世界观设定现取：2~5 个字，像那个世界里真人会取的名字或网名，可以带世界书里的地名、组织、圈层、身份、称呼、意象或时代感，别用通用网名，也不能用本尊真名/小名/别名，也不要叫“小号”“测试”；对外身份和验证消息要自然，要符合世界观设定；不管是小号还是装作别人，都不能让人看出背后是本尊，装成朋友/熟人的话那个人的身份要站得住脚，可以带一点只有你们俩才懂的破绽。`;
         return sys;
     }
 
@@ -547,24 +563,14 @@ ${recent || '（还没有聊天记录）'}
             if (!d || !d.open) return false;
             const gender = normalizeGender(d.gender, chat);
             const name = cleanAltName(d.name, chat) || pickFakeName(chat, gender);
-            const req = createAltRequest(chat.id, {
-                reason: 'contentJudge',
-                gender,
-                name,
-                personaHint: String(d.identity || d.hint || '').trim() || undefined,
-                intro: String(d.intro || '').trim() || undefined,
-                avatar: makeAltAvatar(name, gender),
-                fromChat: true
+            const identity = String(d.identity || d.hint || '').trim() || pickOne(HINTS);
+            const intro = String(d.intro || '').trim() || pickOne(INTROS);
+            const judgeWhy = String(d.why || '').trim();
+            /* 判定通过 ≠ 马上冒出来：同样排到几小时后的随机时间点再投递 */
+            scheduleAltPlan(chat, 'contentJudge', {
+                precomputed: { gender, name, personaHint: identity, intro, avatar: makeAltAvatar(name, gender) },
+                judgeWhy
             });
-            if (!req) return false;
-            req.judgeWhy = String(d.why || '').trim();
-            if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
-            setTimeout(() => {
-                try {
-                    if (typeof renderChatList === 'function') renderChatList();
-                    if (window.MieAltsCenter && window.MieAltsCenter.refreshBadge) window.MieAltsCenter.refreshBadge();
-                } catch (e) { }
-            }, 80);
             return true;
         } catch (e) {
             return false;
@@ -619,7 +625,119 @@ ${recent || '（还没有聊天记录）'}
         return true;
     }
 
-    /* 角色自己开小号来加你：命中就落一条好友申请（不是直接建聊天）
+    /* ===== 延迟投递：让「小号来加你」和「你刚跟谁聊完」脱钩 =====
+       原来命中后在回复的同 1 秒内就把好友申请塞进列表，一眼就能看出是谁开的小号。
+       现在命中只是排期（挂在角色身上，跨刷新仍在），等一个随机的
+       20 分钟 ~ 5 小时之后才真的送达；到点时如果你还在和这个人聊天，再往后压几分钟。 */
+    const PLAN_MIN_MS = 20 * 60 * 1000;
+    const PLAN_MAX_MS = 5 * 60 * 60 * 1000;
+    /* 从「本该送达的那一刻」算起：App 被划掉/几天没开，回来时照样补发；超过 7 天才作废 */
+    const PLAN_STALE_MS = 7 * 24 * 60 * 60 * 1000;
+
+    function planDelayMs() {
+        /* 偏向慢的一头：多数落在 1.5 ~ 5 小时，少数二十来分钟 */
+        const u = Math.random();
+        const skew = 0.15 + 0.85 * Math.sqrt(u);
+        return Math.round(PLAN_MIN_MS + skew * (PLAN_MAX_MS - PLAN_MIN_MS));
+    }
+
+    function scheduleAltPlan(char, reason, extra) {
+        if (!char || char.altPlan) return false;
+        char.altPlan = Object.assign({
+            reason: reason || 'curious',
+            madeAt: Date.now(),
+            at: Date.now() + planDelayMs()
+        }, extra || {});
+        if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+        return true;
+    }
+
+    /* 到点时再看一眼：当时那个理由现在还成立吗（吵完架、被冷落这类会过时） */
+    function planReasonStillValid(char, reason, plan) {
+        const now = Date.now();
+        const h = char.history || [];
+        if (reason === 'contentJudge' || reason === 'curious' || reason === 'rumor') return true;
+        if (reason === 'blocked') return !!char.blockedByMe;
+        if (reason === 'released') return !!(char.blockReleasedAt && now - char.blockReleasedAt < 7 * 86400000);
+        if (reason === 'hostile') {
+            const rel = [char.relationship, char.status, char.persona].filter(Boolean).join(' ');
+            return HOSTILE_WORDS.some(w => rel.indexOf(w) >= 0);
+        }
+        if (reason === 'fight') {
+            const tail = h.slice(-24);
+            return tail.some(m => {
+                const txt = String(m.content || '') + ' ' + String((m.parts && m.parts[0] && m.parts[0].text) || '');
+                return FIGHT_WORDS.some(w => txt.indexOf(w) >= 0);
+            });
+        }
+        let last = null;
+        for (let i = h.length - 1; i >= 0; i--) { if (h[i] && h[i].timestamp) { last = h[i]; break; } }
+        if (reason === 'ghosted') return !!(last && last.role === 'user' && now - last.timestamp >= (Number(config().ghostedFloorHours) || 8) * 3600000);
+        if (reason === 'longGap') return !!(last && now - last.timestamp >= 7 * 86400000);
+        if (reason === 'anniversary') {
+            const since = char.firstChatAt || char.createdAt || (h[0] && h[0].timestamp) || 0;
+            return !!(since && now - since >= 30 * 86400000);
+        }
+        if (reason === 'lateNight') {
+            /* 按「当初起意」的时刻算，隔夜补发也依然成立 */
+            const ts = (plan && Number(plan.madeAt)) || now;
+            const hour = new Date(ts).getHours();
+            return hour >= 20 || hour < 4;
+        }
+        return true;
+    }
+
+    function deliverPlan(char) {
+        const plan = char && char.altPlan;
+        if (!plan) return false;
+        char.altPlan = null;
+        const cfg = config();
+        if (!cfg.enabled) return false;
+        const src = cfg.sources || {};
+        if (!plan.precomputed && src[plan.reason] === false) return false;
+        if (!planReasonStillValid(char, plan.reason, plan)) return false;
+        /* 被拉黑后门外动作派来的小号（blocked + precomputed）本来就来自被拉黑的人，放行 */
+        if (char.blockedByMe && !(plan.reason === 'blocked' && plan.precomputed)) return false;
+        const max = Math.max(1, Number(cfg.maxAttempts) || 3);
+        if (usedSlots(char.id) >= max) return false;
+        if (pendingOf(char.id).length) return false;
+        if (SPAWNING.has(char.id)) return false;
+        char.altLastTryAt = Date.now();
+        SPAWNING.add(char.id);
+        const opts = { reason: plan.reason, fromChat: true };
+        if (plan.precomputed) Object.assign(opts, plan.precomputed);
+        createAltRequestSmart(char.id, opts).then(req => {
+            if (!req) return;
+            if (plan.judgeWhy) req.judgeWhy = plan.judgeWhy;
+            if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+            if (typeof showToast === 'function') showToast('有人想加你');
+            if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { } }
+            if (window.MieAltsCenter && window.MieAltsCenter.refreshBadge) { try { window.MieAltsCenter.refreshBadge(); } catch (e) { } }
+        }).catch(() => { }).finally(() => { SPAWNING.delete(char.id); if (typeof saveData === 'function') { try { saveData(); } catch (e) { } } });
+        return true;
+    }
+
+    function deliverDuePlans() {
+        const now = Date.now();
+        let any = false;
+        for (const char of realChars()) {
+            if (!char || !char.altPlan) continue;
+            const at = Number(char.altPlan.at) || 0;
+            if (now < at) continue;
+            if (now - at > PLAN_STALE_MS) { char.altPlan = null; continue; }
+            /* 正和本尊聊着，就先压着，过几分钟再说 */
+            if (typeof currentChatId !== 'undefined' && currentChatId === char.id) {
+                char.altPlan.at = now + (4 + Math.floor(Math.random() * 6)) * 60 * 1000;
+                if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+                continue;
+            }
+            if (deliverPlan(char)) any = true;
+            else if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+        }
+        return any;
+    }
+
+    /* 角色自己开小号来加你：命中只是排期，到点才落一条好友申请（不是直接建聊天）
        同一本尊已有待处理申请 / 已到上限 / 还在冷却，就都不动。
        小号资料（性别/昵称/对外身份）由模型按本尊人设生成，避免固定随机名。 */
     const SPAWNING = new Set();
@@ -630,14 +748,17 @@ ${recent || '（还没有聊天记录）'}
         (db.characters || [])
             .filter(c => c && c.altSide === 'theirs' && !c.altExposed && Number(c.altSelfRevealDays) > 0)
             .forEach(c => maybeSelfReveal(c));
+        /* 先看有没有到点的排期 */
+        try { deliverDuePlans(); } catch (e) { }
         /* 只有明确传入「正在聊天的角色」才判定，绝不默认扫描全部角色 */
         if (!charId) return false;
         const max = Math.max(1, Number(cfg.maxAttempts) || 3);
         const cooldown = 30 * 60 * 1000;
-        let spawned = false;
+        let planned = false;
         for (const char of realChars()) {
             if (char.id !== charId) continue;
             if (SPAWNING.has(char.id)) continue;
+            if (char.altPlan) continue;                       // 已经排上了，等它到点
             /* 被我拉黑的走「门外动作」判定（大号验证 / 小号 / 不做，由模型按人设决定），
                这里不再随机生成，免得两个机制抢同一个门 */
             if (char.blockedByMe) continue;
@@ -647,17 +768,10 @@ ${recent || '（还没有聊天记录）'}
             const reason = pickReason(char);
             if (!reason) continue;
             char.altLastTryAt = Date.now();
-            SPAWNING.add(char.id);
-            spawned = true;
-            createAltRequestSmart(char.id, { reason: reason, fromChat: true }).then(req => {
-                if (!req) return;
-                if (typeof saveData === 'function') { try { saveData(); } catch (e) { } }
-                if (typeof showToast === 'function') showToast('有人想加你');
-                if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { } }
-                if (window.MieAltsCenter && window.MieAltsCenter.refreshBadge) { try { window.MieAltsCenter.refreshBadge(); } catch (e) { } }
-            }).catch(() => { }).finally(() => SPAWNING.delete(char.id));
+            scheduleAltPlan(char, reason);
+            planned = true;
         }
-        return spawned;
+        return planned;
     }
 
     /* 识破：当面戳穿。只有猜对了才真的算识破；猜错就当没发生过，对方的反应本身就是线索 */
@@ -823,7 +937,52 @@ ${recent || '（还没有聊天记录）'}
         config, patchConfig, requests, pendingRequests, pendingOf, usedSlots,
         createAltRequest, acceptAltRequest, ignoreAltRequest, deleteAltRequest,
         acceptBigAccountPlea, judgeByContent,
+        deliverDuePlans, scheduleAltPlan,
         stats, reasonLabel, isExpired
     };
+
+    /* 排期到点检查：
+       - 每分钟一次（App 开着时）
+       - 回到前台时立刻一次（手机切后台定时器会被挂起）
+       - 冷启动时补发：App 被划掉/几天没开，排期的时间已经过了，等数据加载完(__mieBooted)就送达 */
+    let _planTicker = null;
+    let _bootChecked = false;
+    function _bootCatchUp() {
+        if (_bootChecked) return;
+        if (typeof db === 'undefined' || !db || !Array.isArray(db.characters) || !db.characters.length) return;
+        if (!window.__mieBooted) return;
+        _bootChecked = true;
+        try { deliverDuePlans(); } catch (e) { }
+    }
+    function startPlanTicker() {
+        if (_planTicker) return;
+        _planTicker = setInterval(function () { try { deliverDuePlans(); } catch (e) { } }, 60 * 1000);
+        /* 启动补发：先等启动完成，再稍缓 3 秒（别卡在开屏/首屏那一刻弹） */
+        let waited = 0;
+        const bootPoll = setInterval(function () {
+            waited += 500;
+            if (window.__mieBooted) {
+                clearInterval(bootPoll);
+                setTimeout(function () {
+                    if (_bootChecked) return;
+                    _bootChecked = true;
+                    try { deliverDuePlans(); } catch (e) { }
+                }, 3000);
+            } else if (waited >= 30000) {
+                clearInterval(bootPoll);
+                _bootChecked = true;
+                try { deliverDuePlans(); } catch (e) { }
+            }
+        }, 500);
+        setTimeout(function () { _bootCatchUp(); }, 5000);
+    }
+    try { startPlanTicker(); } catch (e) { }
+    try {
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) { try { deliverDuePlans(); } catch (e) { } }
+        });
+        window.addEventListener('pageshow', function () { try { deliverDuePlans(); } catch (e) { } });
+        window.addEventListener('focus', function () { try { deliverDuePlans(); } catch (e) { } });
+    } catch (e) { }
 
 })();

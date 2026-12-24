@@ -56,7 +56,7 @@
 ${who} 已经把你拉黑了，已经过去 ${elapsedText(Date.now() - since)}。你发的消息她一句都收不到。
 按你的人设、你们的关系、最近发生的事、你现在的处境，决定你此刻做什么，三选一：
 - "big"：不换身份，就用这个号，在好友申请的验证消息里敲她一下。note 写你真正想对她说的话（1~2 句，像验证消息，不写旁白，不超过 40 字）。
-- "alt"：换个身份去加她。alt.name 是你会用的名字（2~5 字，像个真人，不要用你本名，要按你的人设取）；alt.gender 是你这个小号对外呈现的性别（只能是"男"或"女"，按你的人设决定，不一定是本尊的性别）；alt.identity 是对外身份（一句话）；alt.intro 是那条验证消息（不超过 30 字），可以带一点只有你们之间才懂的线索。
+- "alt"：换个身份去加她——可以是你自己的小号/化名，也可以是装作另外一个人（比如你的朋友、同事、同学、家人、邻居或跟她有交集的陌生人，由你按人设决定）。alt.name 是你会用的名字或网名（2~5 字，要由你自己按人设和上面的世界观/世界书设定现取，可以带世界书里的地名、组织、圈层、身份或意象，别用通用网名，不要用你本名/小名）；alt.gender 是你这个身份对外呈现的性别（只能是"男"或"女"，按你的人设决定，不一定是本尊的性别）；alt.identity 是对外身份（一句话，装成别人就要写清是她的谁）；alt.intro 是那条验证消息（不超过 30 字），可以带一点只有你们之间才懂的线索。
 - "none"：什么都不做。你选择等着她自己把你放出来。
 判断要像这个人：嘴硬的人可能只发一条干巴巴的验证；别扭的人可能换个身份试探；真的伤到的人可能什么都不做。
 只输出 JSON，不要解释：{"action":"big|alt|none","note":"...","alt":{"name":"...","gender":"男|女","identity":"...","intro":"..."}}]`;
@@ -120,12 +120,25 @@ ${who} 已经把你拉黑了，已经过去 ${elapsedText(Date.now() - since)}�
     function deliverAlt(chat, alt) {
         const A = window.MieAlts;
         if (!A) return false;
+        const pre = {
+            precomputed: {
+                reason: 'blocked',
+                name: (alt && alt.name ? String(alt.name).trim().slice(0, 6) : '') || undefined,
+                gender: alt && alt.gender ? String(alt.gender).trim() : undefined,
+                personaHint: (alt && alt.identity ? String(alt.identity).trim().slice(0, 60) : '') || undefined,
+                intro: (alt && alt.intro ? String(alt.intro).trim().slice(0, 40) : '') || undefined
+            }
+        };
+        /* 和「角色自己开小号来加你」一样延迟送达：不在回复那一刻立刻冒出来 */
+        if (typeof A.scheduleAltPlan === 'function') {
+            return !!A.scheduleAltPlan(chat, 'blocked', pre);
+        }
         const req = A.createAltRequest(chat.id, {
             reason: 'blocked',
-            name: (alt && alt.name ? String(alt.name).trim().slice(0, 6) : '') || undefined,
-            gender: alt && alt.gender ? String(alt.gender).trim() : undefined,
-            personaHint: (alt && alt.identity ? String(alt.identity).trim().slice(0, 60) : '') || undefined,
-            intro: (alt && alt.intro ? String(alt.intro).trim().slice(0, 40) : '') || undefined
+            name: pre.precomputed.name,
+            gender: pre.precomputed.gender,
+            personaHint: pre.precomputed.personaHint,
+            intro: pre.precomputed.intro
         });
         return !!req;
     }

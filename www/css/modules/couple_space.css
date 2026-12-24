@@ -5262,3 +5262,64 @@ button.cps-pcard:active { transform: scale(.985); background: #fbf9fc; }
 .cps-act-ico.tone-youku { background: #ff2d55; color: #ffffff; }
 .cps-act-ico.tone-mango { background: #ff7a00; color: #ffffff; }
 .cps-act-ico.tone-shopping { background: #ff5000; color: #ffffff; }
+
+.cps-trip-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 72px 0 88px;
+    color: #8f8b95;
+    font-size: calc(13px * var(--app-font-scale, 1));
+}
+.cps-trip-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(81, 78, 88, .16);
+    border-top-color: #514e58;
+    border-radius: 50%;
+    animation: cps-trip-spin .8s linear infinite;
+}
+@keyframes cps-trip-spin {
+    to { transform: rotate(360deg); }
+}
+/* 设置：行程报备间隔 */
+#cps-root .cps-set-val {
+    flex: none;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #96939b;
+    letter-spacing: .01em;
+}
+#cps-root .cps-tripgap-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+#cps-root .cps-tripgap-modal[data-gap-mode="ask"] .cps-tripgap-hours { display: none; }
+#cps-root .cps-tripgap-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+#cps-root .cps-tripgap-chip {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid #e1e0e4;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #17161a;
+    font-family: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#cps-root .cps-tripgap-chip.on {
+    border-color: #17161a;
+    background: #17161a;
+    color: #ffffff;
+}

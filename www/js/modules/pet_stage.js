@@ -29,7 +29,7 @@
     let pdbPress = null;
     let lastPdbLongPressAt = 0;
     let dotOkBtn = null;
-    let toolDrag = null;
+    let toolPtr = null;
     let toolPos = { x: 0, y: 0 };
     let pendingToolImg = '';
     let pendingToolTid = null;
@@ -701,16 +701,22 @@
     /* 开始 / 结束：只切状态，不计时、不刷秒 */
     function toggleTimer() {
         if (T.running) {
+            // 手指还按在圆点上时点了「结束」：先把这一下记下来再收
+            if (rec) recordRec();
             T.running = false;
             T.hasRun = true;
             T.elapsed = 0;
             T.showTime = false;
             S.toolId = null;
-            toolPos = { x: 0, y: 0 };
+            hideTool();
             if (window.PetFx) PetFx.release();
             syncToolRail();
-            renderToolStage();
             paintTimer();
+            return;
+        }
+        // 上一轮结束了还没发送：别一声不吭把记录清空
+        if (T.hasRun && T.records.length) {
+            if (typeof showToast === 'function') showToast('上一轮还没发送，先点「发送」');
             return;
         }
         T.running = true;
@@ -719,6 +725,7 @@
         T.elapsed = 0;
         T.showTime = false;
         T.records = [];
+        hideTool();
         if (window.PetFx) { PetFx.attach(stage); PetFx.clearTrail(); }
         syncToolRail();
         paintTimer();
@@ -732,9 +739,8 @@
         T.hasRun = false;
         T.records = [];
         S.toolId = null;
-        toolPos = { x: 0, y: 0 };
+        hideTool();
         syncToolRail();
-        renderToolStage();
         paintTimer();
     }
 
@@ -1123,7 +1129,7 @@
         if (!t) return;
         toolStore().splice(ts.indexOf(t), 1);
         if (typeof saveData === 'function') saveData();
-        if (S.toolId === id) { S.toolId = null; toolPos = { x: 0, y: 0 }; renderToolStage(); }
+        if (S.toolId === id) { S.toolId = null; hideTool(); }
         renderToolManage();
         renderToolRail();
     }
@@ -1146,44 +1152,46 @@
     }
 
     function pickTool(id) {
-        if (S.toolId === id) { S.toolId = null; toolPos = { x: 0, y: 0 }; }
-        else { S.toolId = id; toolPos = { x: 0, y: 0 }; }
-        renderToolStage();
+        hideTool();
+        if (S.toolId === id) S.toolId = null;
+        else S.toolId = id;
+        toolPos = { x: 0, y: 0 };
         renderToolRail();
     }
 
-    function renderToolStage() {
+    /* 工具只在「手指按在页面上」的这段时间里显示，跟着指尖走；手一抬就收起 */
+    function hideTool() {
+        toolPtr = null;
+        toolPos = { x: 0, y: 0 };
+        if (toolLayer) toolLayer.innerHTML = '';
+    }
+
+    function showToolAt(lx, ly, pid) {
         if (!toolLayer) return;
         const t = (S.toolId && T.running) ? toolById(S.toolId) : null;
+        if (!t) { hideTool(); return; }
+        const sw = stage ? stage.clientWidth : 0, sh = stage ? stage.clientHeight : 0;
+        const x = Math.max(0, Math.min(sw, lx)), y = Math.max(0, Math.min(sh, ly));
+        toolPos.x = Math.round(x - sw / 2);
+        toolPos.y = Math.round(y - sh / 2);
+        toolPtr = pid;
+        const el = toolLayer.querySelector('.pet-tool');
+        if (el && el.dataset.tid === t.id) {
+            el.style.transform = 'translate(' + toolPos.x + 'px,' + toolPos.y + 'px)';
+            return;
+        }
+        renderToolStage();
+    }
+
+    /* 按着手指时才把工具画出来；没按着（toolPtr === null）一律不显示 */
+    function renderToolStage() {
+        if (!toolLayer) return;
+        const t = (S.toolId && T.running && toolPtr !== null) ? toolById(S.toolId) : null;
         if (!t) { toolLayer.innerHTML = ''; return; }
         toolLayer.innerHTML =
             '<div class="pet-tool" data-tid="' + esc(t.id) + '" style="transform:translate(' + toolPos.x + 'px,' + toolPos.y + 'px)">' +
             toolThumbInner(t) +
             '</div>';
-    }
-
-    function onToolDown(e) {
-        const el = e.target.closest && e.target.closest('.pet-tool');
-        if (!el) return;
-        e.stopPropagation();
-        e.preventDefault();
-        toolDrag = { sx: e.clientX, sy: e.clientY, ox: toolPos.x, oy: toolPos.y, el: el };
-        try { el.setPointerCapture(e.pointerId); } catch (err) {}
-    }
-
-    function onToolMove(e) {
-        if (!toolDrag) return;
-        e.stopPropagation();
-        e.preventDefault();
-        toolPos.x = toolDrag.ox + (e.clientX - toolDrag.sx);
-        toolPos.y = toolDrag.oy + (e.clientY - toolDrag.sy);
-        toolDrag.el.style.transform = 'translate(' + toolPos.x + 'px,' + toolPos.y + 'px)';
-    }
-
-    function onToolUp(e) {
-        if (!toolDrag) return;
-        e.stopPropagation();
-        toolDrag = null;
     }
 
 
@@ -1193,21 +1201,21 @@
 
     function gestureByKind(kind) { return gestureStore().find(g => g.kind === kind) || null; }
 
-    /* 当前预设里的圆点全都可摸：落在核心=重点（敏感），落在范围圈=轻碰；多颗重叠时取最近/最实的那颗 */
+    /* 当前预设里的圆点全都可摸：落在核心=重点（敏感），落在范围圈=轻碰；多颗重叠时取最近/最实的那颗
+       按数据坐标算，不依赖圆点 DOM 在不在（圆点条收起时也照样能摸到） */
     function hitDot(x, y) {
-        if (!dotLayer) return null;
-        const els = dotLayer.querySelectorAll('.pet-dot');
+        if (!stage) return null;
+        const sr = stage.getBoundingClientRect();
+        if (!sr.width || !sr.height) return null;
+        const cx0 = sr.left + sr.width / 2, cy0 = sr.top + sr.height * 0.44;   // .pet-dot 的 left:50% / top:44%
         let best = null, bestDeep = false, bestDist = Infinity;
-        els.forEach(function (el) {
-            const d = dotById(el.dataset.did);
+        S.dots.forEach(function (d) {
             if (!d) return;
-            const core = el.querySelector('.pd-core');
-            if (!core) return;
-            const cr = core.getBoundingClientRect();
-            const dist = Math.hypot(x - (cr.left + cr.width / 2), y - (cr.top + cr.height / 2));
-            const hr = d.size * d.range / 200;   // 范围圈半径
+            const dist = Math.hypot(x - (cx0 + (d.x || 0)), y - (cy0 + (d.y || 0)));
+            const coreR = (Number(d.size) || 18) / 2;
+            const hr = (Number(d.size) || 18) * (Number(d.range) || 260) / 200;   // 范围圈半径
             let deep = false, hit = false;
-            if (dist <= cr.width / 2 + 4) { deep = true; hit = true; }
+            if (dist <= coreR + 4) { deep = true; hit = true; }
             else if (dist <= hr) { deep = false; hit = true; }
             if (!hit) return;
             if (!best || (deep && !bestDeep) || (deep === bestDeep && dist < bestDist)) {
@@ -1293,22 +1301,25 @@
         return Math.abs(sweep) >= 4.5;
     }
 
+    /* 没形成滑动/画圈的「点一下」：轻点、连点或长按 */
+    function tapLikeGesture(rec0, dur) {
+        if (dur >= 600) return gestureByKind('hold');
+        const now = Date.now();
+        if (lastTap && lastTap.did === rec0.d.id && now - lastTap.t < 700) {
+            lastTap = { did: rec0.d.id, t: now };
+            return gestureByKind('multitap');
+        }
+        lastTap = { did: rec0.d.id, t: now };
+        return gestureByKind('tap');
+    }
+
     function classifyRec(rec0) {
         const dur = Date.now() - rec0.t0;
         const pts = rec0.path;
         const dx = pts.length ? pts[pts.length - 1][0] : 0;
         const dy = pts.length ? pts[pts.length - 1][1] : 0;
         const moved = pathLen(pts);
-        if (pts.length < 2 || moved < 10) {
-            if (dur >= 600) return gestureByKind('hold');
-            const now = Date.now();
-            if (lastTap && lastTap.did === rec0.d.id && now - lastTap.t < 700) {
-                lastTap = { did: rec0.d.id, t: now };
-                return gestureByKind('multitap');
-            }
-            lastTap = { did: rec0.d.id, t: now };
-            return gestureByKind('tap');
-        }
+        if (pts.length < 2 || moved < 10) return tapLikeGesture(rec0, dur);
         const custom = matchStroke(pts);
         if (custom) return custom;
         if (isCircle(pts)) return gestureByKind('circle');
@@ -1316,6 +1327,8 @@
         if (adx >= 26 && adx >= ady * 1.4) return gestureByKind('swipeH');
         if (ady >= 26 && ady >= adx * 1.4) return gestureByKind('swipeV');
         if (dur >= 600 && moved < 16) return gestureByKind('hold');
+        // 不到滑动手槛（<26px）的小幅抖动，按轻点/长按算，别把这次操作无声吞掉
+        if (moved < 26) return tapLikeGesture(rec0, dur);
         return null;
     }
 
@@ -1361,11 +1374,23 @@
         closeDotEditPop();
         // 计时中：手指落在圆点范围里就是在摸，识别手势（优先于拖动）
         if (T.running) {
+            // 已经有一根手指在摸了：别的手指一律不管，免得把这次记录冲掉
+            if (rec) return;
+            const sr = stage ? stage.getBoundingClientRect() : { left: 0, top: 0 };
+            const lx = e.clientX - sr.left, ly = e.clientY - sr.top;
             const hit = hitDot(e.clientX, e.clientY);
+            // 选了工具：工具只在手指按在页面上的这段时间里跟着指尖显示
+            if (S.toolId) showToolAt(lx, ly, e.pointerId);
             if (hit) {
-                const sr = stage ? stage.getBoundingClientRect() : { left: 0, top: 0 };
-                rec = { d: hit.d, deep: hit.deep, cx: e.clientX, cy: e.clientY, lx: e.clientX - sr.left, ly: e.clientY - sr.top, t0: Date.now(), path: [] };
+                rec = { d: hit.d, deep: hit.deep, cx: e.clientX, cy: e.clientY, lx: lx, ly: ly, t0: Date.now(), path: [], pid: e.pointerId };
+                try { stage.setPointerCapture(e.pointerId); } catch (err) {}
                 if (window.PetFx) PetFx.press(rec.lx, rec.ly, hit.deep, toolKind());
+                e.preventDefault();
+                return;
+            }
+            if (S.toolId) {
+                // 没落在圆点上但手里拿着工具：工具照样跟手，抬手就收（不产生记录）
+                try { stage.setPointerCapture(e.pointerId); } catch (err) {}
                 e.preventDefault();
                 return;
             }
@@ -1417,10 +1442,20 @@
 
     function onStageMove(e) {
         if (rec) {
+            // 只认一开始按下去的那根手指，别的手指滑动不算进这次记录
+            if (rec.pid !== undefined && e.pointerId !== rec.pid) return;
             const p = [e.clientX - rec.cx, e.clientY - rec.cy];
             const last = rec.path[rec.path.length - 1];
             if (!last || Math.abs(p[0] - last[0]) > 2 || Math.abs(p[1] - last[1]) > 2) rec.path.push(p);
+            if (S.toolId) showToolAt(rec.lx + p[0], rec.ly + p[1], rec.pid);
             if (window.PetFx) PetFx.move(rec.lx + p[0], rec.ly + p[1], rec.deep);
+            e.preventDefault();
+            return;
+        }
+        if (toolPtr !== null && (e.pointerId === undefined || e.pointerId === toolPtr)) {
+            // 没落在圆点上：工具跟着这根手指走
+            const sr = stage.getBoundingClientRect();
+            showToolAt(e.clientX - sr.left, e.clientY - sr.top, toolPtr);
             e.preventDefault();
             return;
         }
@@ -1474,9 +1509,20 @@
         }
     }
 
-    function onStageUp() {
+    function onStageUp(e) {
         if (rec) {
+            // 别的手指抬起来不算这次结束
+            if (e && rec.pid !== undefined && e.pointerId !== undefined && e.pointerId !== rec.pid) return;
             recordRec();
+            hideTool();
+            return;
+        }
+        if (toolPtr !== null) {
+            if (!e || e.pointerId === undefined || e.pointerId === toolPtr) {
+                hideTool();
+                if (e && e.preventDefault) e.preventDefault();
+                return;
+            }
             return;
         }
         // 圆点上只是点了一下（没长按、没滑走）：露出下面那个删除小钮
@@ -1798,6 +1844,13 @@
     }
 
     function doConfirm() {
+        if (confirmKind === 'exit') {
+            confirmKind = 'photo';
+            confirmPid = null;
+            confirmOv.classList.remove('on');
+            close();
+            return;
+        }
         if (confirmKind === 'preset') {
             const id = (confirmPid || [])[0];
             confirmPid = null;
@@ -1916,7 +1969,7 @@
         dotEditPop = screen.querySelector('#pdb-edit-pop');
         bindColor();
 
-        screen.querySelector('#pet-back-btn').addEventListener('click', close);
+        screen.querySelector('#pet-back-btn').addEventListener('click', requestClose);
         chip.addEventListener('click', function (e) {
             e.stopPropagation();
             if (chipName.querySelector('input')) return;
@@ -1994,17 +2047,13 @@
         });
         toolOv.addEventListener('click', function (e) { if (e.target === toolOv) closeToolManage(); });
 
-        /* 计时中左侧工具栏 + 工具上屏拖动 */
+        /* 计时中左侧工具栏（工具本身跟着手指走，这里只负责点选） */
         railEl.addEventListener('click', function (e) {
             e.stopPropagation();
             const item = e.target.closest('.ptr-item');
             if (item) { pickTool(item.dataset.tid); return; }
             if (e.target.closest('#ptr-toggle')) railEl.classList.toggle('is-open');
         });
-        toolLayer.addEventListener('pointerdown', onToolDown);
-        toolLayer.addEventListener('pointermove', onToolMove);
-        toolLayer.addEventListener('pointerup', onToolUp);
-        toolLayer.addEventListener('pointercancel', onToolUp);
         toolLayer.addEventListener('click', function (e) { e.stopPropagation(); });
 
         /* 圆点：右上「+」开底部标记条；条最左「+」新建 */
@@ -2165,7 +2214,15 @@
         stage.addEventListener('pointerdown', onStageDown);
         stage.addEventListener('pointermove', onStageMove);
         stage.addEventListener('pointerup', onStageUp);
-        stage.addEventListener('pointercancel', function () { drag = null; rec = null; });
+        stage.addEventListener('pointercancel', function (e) {
+            // 系统把这一下打断了（来电/通知等）：已经摸到的照样记下来，别白白丢掉
+            if (rec) {
+                if (rec.pid === undefined || e.pointerId === undefined || e.pointerId === rec.pid) { recordRec(); hideTool(); }
+                return;
+            }
+            drag = null;
+            if (toolPtr !== null && (e.pointerId === undefined || e.pointerId === toolPtr)) hideTool();
+        });
         dotLayer.addEventListener('click', function (e) {
             const btn = e.target.closest && e.target.closest('.pd-del');
             if (!btn) return;
@@ -2305,6 +2362,18 @@
         if (typeof switchScreen === 'function') switchScreen(SCREEN_ID);
     }
 
+
+    /* 返回键：这轮操作还没发送时先确认一下，别误触就直接清空 */
+    function requestClose() {
+        if (T.records.length) {
+            confirmKind = 'exit';
+            confirmPid = null;
+            confirmText.textContent = '这轮操作还没发送，确定退出？';
+            confirmOv.classList.add('on');
+            return;
+        }
+        close();
+    }
 
     function close() {
         closeLib();

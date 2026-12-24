@@ -1375,8 +1375,8 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
 
 function resolveAuxiliaryApiConfig(featureKey, fallbackConfig = null) {
     const primaryConfig = fallbackConfig || (db.apiSettings || {});
-    // 副 API 服务范围：微信底部「总结」（journal）+ Friends 页角色档案生成（charProfile），其他功能一律走主 API
-    if (featureKey !== 'journal' && featureKey !== 'charProfile') return primaryConfig;
+    // 副 API 服务范围：微信底部「总结」（journal）+ Friends 页角色档案生成（charProfile）+ 情侣空间行程生成（coupleTrip），其他功能一律走主 API
+    if (featureKey !== 'journal' && featureKey !== 'charProfile' && featureKey !== 'coupleTrip') return primaryConfig;
     const secondary = db.apiSettings && db.apiSettings.secondary;
     const shouldUseSecondary = secondary
         && secondary.enabled

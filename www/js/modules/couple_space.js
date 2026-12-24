@@ -111,6 +111,9 @@
             if (typeof cs.couponDemoV2 !== 'boolean') cs.couponDemoV2 = !!cs.couponDemoV2;
             if (cs.couponPresets === undefined) cs.couponPresets = null;
             if (cs.anniversaries === undefined) cs.anniversaries = null;
+            if (typeof cs.tripGapHours !== 'number' || !isFinite(cs.tripGapHours) || cs.tripGapHours <= 0) cs.tripGapHours = 2;
+            if (cs.tripGapMode !== 'ask' && cs.tripGapMode !== 'auto') cs.tripGapMode = 'auto';
+            if (!cs.tripCache || typeof cs.tripCache !== 'object' || Array.isArray(cs.tripCache)) cs.tripCache = {};
             ensureSpaces(cs);
             return cs;
         } catch (e) { return { charId: '', since: '', invite: null, spaces: {} }; }
@@ -760,6 +763,8 @@
        ============================================================ */
     var tripOffset = 0;
     var tripView = 'timeline';
+    var tripPending = {};
+    var tripFailed = {};
     function tripHash(str) {
         var h = 2166136261;
         for (var i = 0; i < str.length; i++) {
@@ -995,7 +1000,345 @@
         }
         var unlockBase = weekend ? [4, 2, 3, 5, 5, 3, 4, 6, 2] : [3, 2, 3, 5, 6, 5, 2, 4, 3, 4, 2, 1, 5, 2];
         return raw.map(function (x, i) { x.m += shift; x.unlocks = unlockBase[i] || 2; return x; });
-    }    function tripData(offset, c) {
+    }
+    function tripDateLabels(offset) {
+        var d = tripDate(offset);
+        var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+        var rel = offset === 0 ? '今天' : offset === -1 ? '昨天' : offset === -2 ? '前天' : wd;
+        return {
+            dateText: (d.getMonth() + 1) + '月' + d.getDate() + '日',
+            shortDate: (d.getMonth() + 1) + '.' + d.getDate(),
+            relText: rel === wd ? wd : rel + ' · ' + wd,
+            relShort: rel,
+            heroTag: (offset === 0 ? '今日' : offset === -1 ? '昨日' : (d.getMonth() + 1) + '月' + d.getDate() + '日') + '行程'
+        };
+    }
+    function tripRouteOn() {
+        try {
+            var a = db.apiSettings || {};
+            /* 主 API 配了就能用；如果副 API 勾了「情侣空间行程生成」且填了配置，就走副 API */
+            if (a.url && a.key && a.model) return true;
+            var sec = a.secondary;
+            return !!(sec && sec.enabled && sec.routes && sec.routes.coupleTrip && sec.url && sec.key && sec.model);
+        } catch (e) { return false; }
+    }
+    function tripSecondaryConfig() {
+        if (!tripRouteOn() || typeof resolveAuxiliaryApiConfig !== 'function') return null;
+        try {
+            var cfg = resolveAuxiliaryApiConfig('coupleTrip');
+            if (!cfg || !cfg.url || !cfg.key || !cfg.model) return null;
+            return cfg;
+        } catch (e) { return null; }
+    }
+    function tripCacheSig(cfg) {
+        return String((cfg && cfg.url) || '') + '|' + String((cfg && cfg.model) || '');
+    }
+    function tripCacheGet(cid, key, sig) {
+        try {
+            var root = cdata().tripCache || {};
+            var map = root[cid];
+            var item = map && map[key];
+            if (!item || !Array.isArray(item.events) || !item.events.length) return null;
+            if (sig && item.sig && item.sig !== sig) return null;
+            /* 兼容旧缓存：老版本生成的是整天行程，没有 coveredUntil */
+            if (typeof item.coveredUntil !== 'number') item.coveredUntil = 1440;
+            if (typeof item.wholeDay !== 'boolean') item.wholeDay = item.coveredUntil >= 1440;
+            if (typeof item.updatedAt !== 'number') item.updatedAt = Number(item.generatedAt) || 0;
+            return item;
+        } catch (e) { return null; }
+    }
+    function tripCacheSave(cid, key, data) {
+        var cs = cdata();
+        if (!cs.tripCache || typeof cs.tripCache !== 'object' || Array.isArray(cs.tripCache)) cs.tripCache = {};
+        if (!cs.tripCache[cid] || typeof cs.tripCache[cid] !== 'object' || Array.isArray(cs.tripCache[cid])) cs.tripCache[cid] = {};
+        var map = cs.tripCache[cid];
+        var prev = map[key];
+        var now = Date.now();
+        map[key] = {
+            generatedAt: (prev && prev.generatedAt) || now,
+            updatedAt: now,
+            sig: data.sig || '',
+            events: data.events || [],
+            coveredUntil: typeof data.coveredUntil === 'number' ? data.coveredUntil : 1440,
+            wholeDay: !!data.wholeDay
+        };
+        var keys = Object.keys(map);
+        if (keys.length > 21) {
+            keys.sort(function (a, b) { return (map[a].updatedAt || 0) - (map[b].updatedAt || 0); });
+            keys.slice(0, keys.length - 21).forEach(function (k) { delete map[k]; });
+        }
+        persist();
+    }
+    /* 什么时候该为某天生成行程：
+       - 这天还没有任何记录 → 今天只生成「从起床到现在」，过去的日期生成整天
+       - 今天已有记录，但距上次覆盖到的时刻已经过了「报备间隔」分钟以上 → 续写中间那段
+       报备间隔可在 情侣空间 → 设置 里改（默认 2 小时，0.5~24） */
+    var TRIP_FAIL_COOLDOWN_MS = 10 * 60 * 1000;
+    var TRIP_MAX_FAILS_PER_DAY = 2;
+    function tripGapHours() {
+        var v = 0;
+        try { v = Number(cdata().tripGapHours); } catch (e) { v = 2; }
+        if (!isFinite(v) || v <= 0) v = 2;
+        return Math.max(0.5, Math.min(24, Math.round(v * 2) / 2));
+    }
+    function tripGapMinutes() { return Math.round(tripGapHours() * 60); }
+    function tripGapMode() {
+        try { return cdata().tripGapMode === 'ask' ? 'ask' : 'auto'; } catch (e) { return 'auto'; }
+    }
+    function tripGapLabel() {
+        if (tripGapMode() === 'ask') return '主动问才更新';
+        var h = tripGapHours();
+        return '每 ' + (Math.round(h * 10) / 10) + ' 小时';
+    }
+    function tripPlanTodo(item, isToday, nowMins) {
+        if (!item) {
+            return isToday
+                ? { wholeDay: false, fromMins: 0, toMins: Math.max(1, Math.min(1439, nowMins)) }
+                : { wholeDay: true, fromMins: 0, toMins: 1440 };
+        }
+        if (!isToday) return null;
+        var covered = Number(item.coveredUntil) || 0;
+        if (covered >= 1440) return null;
+        if (nowMins - covered < tripGapMinutes()) return null;
+        return { wholeDay: false, fromMins: covered, toMins: Math.min(1439, nowMins) };
+    }
+    function tripCanRetry(failKey) {
+        var s = tripFailed[failKey];
+        if (!s) return true;
+        if ((s.count || 0) >= TRIP_MAX_FAILS_PER_DAY) return false;
+        return Date.now() - (s.at || 0) >= TRIP_FAIL_COOLDOWN_MS;
+    }
+    function tripMarkFail(failKey) {
+        var s = tripFailed[failKey] || { count: 0, at: 0 };
+        s.count = (s.count || 0) + 1;
+        s.at = Date.now();
+        tripFailed[failKey] = s;
+    }
+    function tripMergeEvents(base, fresh, fromMins, toMins, wholeDay) {
+        var out = [];
+        (base || []).forEach(function (e) {
+            if (!e) return;
+            if (!wholeDay && fromMins > 0 && e.m > fromMins) return;
+            out.push(e);
+        });
+        (fresh || []).forEach(function (e) {
+            if (!e) return;
+            if (e.m > toMins) return;                                    // 还没到的时间不要
+            if (!wholeDay && fromMins > 0 && e.m <= fromMins) return;   // 已有记录之前的不要（防重复）
+            out.push(e);
+        });
+        out.sort(function (a, b) { return a.m - b.m; });
+        var seen = {}, fin = [];
+        out.forEach(function (e) {
+            var k = e.m + '|' + (e.place || '');
+            if (seen[k]) return;
+            seen[k] = 1;
+            fin.push(e);
+        });
+        return fin.slice(0, 40);
+    }
+    function tripVisibleEvents(item, isToday, nowMins) {
+        if (!item || !Array.isArray(item.events)) return null;
+        if (!isToday) return item.events;
+        return item.events.filter(function (e) { return e && e.m <= nowMins; });
+    }
+    function tripClipText(v, max) {
+        return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max || 40);
+    }
+    function tripNumLike(v) {
+        if (typeof v === 'number') return isFinite(v) ? v : 0;
+        var m = String(v == null ? '' : v).match(/-?\d+(?:\.\d+)?/);
+        return m ? Number(m[0]) : 0;
+    }
+    function tripParseClock(v) {
+        if (typeof v === 'number' && isFinite(v)) {
+            var n = Math.round(v);
+            return n >= 0 && n < 1440 ? n : -1;
+        }
+        var s = String(v == null ? '' : v).trim();
+        if (!s) return -1;
+        var m = /(\d{1,2})\s*(?:[:：]|点)\s*(\d{1,2})?/.exec(s);
+        if (m) {
+            var h = parseInt(m[1], 10);
+            var mm = m[2] != null ? parseInt(m[2], 10) : (/点半/.test(s) ? 30 : 0);
+            if (h >= 0 && h < 24 && mm >= 0 && mm < 60) return h * 60 + mm;
+        }
+        m = /^(\d{3,4})$/.exec(s);
+        if (m) {
+            var v4 = parseInt(m[1], 10);
+            var hh = Math.floor(v4 / 100), mi = v4 % 100;
+            if (hh >= 0 && hh < 24 && mi >= 0 && mi < 60) return hh * 60 + mi;
+        }
+        return -1;
+    }
+    function tripExtractJson(raw) {
+        var text = String(raw == null ? '' : raw).replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        var candidates = [text];
+        var oi = text.indexOf('{'), oj = text.lastIndexOf('}');
+        if (oi >= 0 && oj > oi) candidates.push(text.slice(oi, oj + 1));
+        var ai = text.indexOf('['), aj = text.lastIndexOf(']');
+        if (ai >= 0 && aj > ai) candidates.push(text.slice(ai, aj + 1));
+        for (var i = 0; i < candidates.length; i++) {
+            var s = candidates[i];
+            try { return JSON.parse(s); } catch (e) {}
+            try { return JSON.parse(s.replace(/,\s*([}\]])/g, '$1')); } catch (e2) {}
+        }
+        return null;
+    }
+    function tripNormalizeAiApps(v) {
+        if (!v) return [];
+        var list = Array.isArray(v) ? v : [v];
+        var out = [], pos = {};
+        list.forEach(function (a) {
+            var name = '', mins = 0;
+            if (Array.isArray(a)) {
+                name = a[0];
+                mins = tripNumLike(a[1]);
+            } else if (a && typeof a === 'object') {
+                name = a.name || a.app || a.appName || a.title || a.label || '';
+                var rawMin = a.minutes;
+                if (rawMin == null) rawMin = a.mins;
+                if (rawMin == null) rawMin = a.min;
+                if (rawMin == null) rawMin = a.duration;
+                if (rawMin == null) rawMin = a.time;
+                mins = tripNumLike(rawMin);
+            } else if (typeof a === 'string') {
+                var mm = /^(.+?)[\s:：\-]*(\d+)\s*(?:分钟|分|min)?$/i.exec(a.trim());
+                if (mm) { name = mm[1]; mins = parseInt(mm[2], 10); }
+                else { name = a; mins = 5; }
+            }
+            name = tripClipText(String(name == null ? '' : name).replace(/^["'「【]+|["'」】]+$/g, ''), 16);
+            if (!name) return;
+            mins = Math.max(1, Math.min(180, Math.round(mins || 5)));
+            if (pos[name] != null) out[pos[name]][1] += mins;
+            else { pos[name] = out.length; out.push([name, mins]); }
+        });
+        return out.slice(0, 6);
+    }
+    function tripParseAiEvents(raw) {
+        var parsed = tripExtractJson(raw);
+        var list = null;
+        if (Array.isArray(parsed)) list = parsed;
+        else if (parsed && typeof parsed === 'object') {
+            list = parsed.events || parsed.timeline || parsed.itinerary || parsed.items || parsed.list || parsed.data || null;
+            if (!list && (parsed.place || parsed.doing || parsed.activity || parsed.location)) list = [parsed];
+        }
+        if (!Array.isArray(list)) return [];
+        var out = [];
+        list.forEach(function (x) {
+            if (!x || typeof x !== 'object') return;
+            var rawTime = x.time != null ? x.time : (x.startTime != null ? x.startTime : (x.m != null ? x.m : x.mins));
+            var mins = tripParseClock(rawTime);
+            if (mins < 0) mins = Math.min(1410, 420 + out.length * 55);
+            var place = tripClipText(x.place || x.location || x.where || x.address || '', 28);
+            var doing = tripClipText(x.doing || x.activity || x.content || x.title || x.what || '', 44);
+            if (!place && !doing) return;
+            if (!place) place = '外出';
+            if (!doing) doing = '日常活动';
+            var rawDist = x.dist != null ? x.dist : (x.distance != null ? x.distance : x.move);
+            var dist = Math.max(0, Math.min(200000, Math.round(tripNumLike(rawDist))));
+            var via = tripClipText(x.via || x.transport || x.traffic || '', 10);
+            if (dist > 0 && !via) via = '步行';
+            var apps = tripNormalizeAiApps(x.apps != null ? x.apps : (x.app != null ? x.app : x.usedApps));
+            var rawUnlock = x.unlocks != null ? x.unlocks : (x.unlock != null ? x.unlock : x.unlockCount);
+            var unlocks = (rawUnlock === undefined || rawUnlock === null || rawUnlock === '')
+                ? (2 + (out.length % 3))
+                : Math.max(0, Math.min(30, Math.round(tripNumLike(rawUnlock))));
+            out.push({ m: mins, place: place, doing: doing, dist: dist, via: via, apps: apps, unlocks: unlocks });
+        });
+        out.sort(function (a, b) { return a.m - b.m; });
+        return out.slice(0, 24);
+    }
+    function tripPersonaText(c) {
+        var info = c || {};
+        var parts = [info.persona, info.description, info.personality, info.background, info.bio, info.identity, info.occupation, info.job, info.setting, info.relationship];
+        if (Array.isArray(info.tags)) parts = parts.concat(info.tags);
+        else if (info.tags) parts.push(String(info.tags));
+        return parts.filter(Boolean).join('\n').slice(0, 3500);
+    }
+    function tripBuildMessages(offset, c, opts) {
+        opts = opts || {};
+        var d = tripDate(offset);
+        var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+        var weekend = d.getDay() === 0 || d.getDay() === 6;
+        var dateLabel = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd + (weekend ? '（周末）' : '（工作日）');
+        var charName = nameOf(c) || '角色';
+        var profile = tripPersonaProfile(c);
+        var pref = [];
+        if (profile.games && profile.games.length) pref.push('常玩：' + profile.games.join('、'));
+        if (profile.extras && profile.extras.length) pref.push('常用：' + profile.extras.join('、'));
+        if (profile.work) pref.push('工作沟通：' + profile.work);
+        if (profile.pay) pref.push('支付：' + profile.pay);
+        var personaText = tripPersonaText(c);
+        var worldText = tripWorldBookText(c);
+        var now = new Date();
+        var nowMins = now.getHours() * 60 + now.getMinutes();
+        var mode = opts.mode === 'today' ? 'today' : 'day';
+        var toMins = mode === 'today' ? Math.max(1, Math.min(1439, Number(opts.toMins != null ? opts.toMins : nowMins))) : 1440;
+        var fromMins = mode === 'today' ? Math.max(0, Math.min(toMins, Number(opts.fromMins) || 0)) : 0;
+        var toText = tripClock(toMins);
+        var sys = '你只输出 JSON，不输出任何解释、前后缀或 Markdown 代码块。';
+        var user = '请为角色「' + charName + '」生成 ' + dateLabel + ' 这一天的情侣空间手机行程。\n' +
+            (personaText ? '\n角色设定：\n' + personaText + '\n' : '') +
+            (worldText ? '\n世界书设定（必须遵守）：\n' + worldText.slice(0, 3000) + '\n' : '') +
+            (pref.length ? '\n角色偏好：' + pref.join('；') + '\n' : '');
+        if (mode === 'today') {
+            if (fromMins > 0) {
+                var prev = (opts.prevEvents || []).slice(-8).map(function (x) {
+                    return tripClock(x.m) + ' ' + (x.place || '') + ' · ' + (x.doing || '');
+                }).join('\n');
+                user += '\n【今天还没过完】现在是 ' + toText + '。\n' +
+                    '今天已经记录到 ' + tripClock(fromMins) + ' 的行程（已经发生，不要重复、不要改写）：\n' + (prev || '（无）') + '\n' +
+                    '请接着往下写：只生成 ' + tripClock(fromMins) + ' 之后 到 ' + toText + ' 之间 新发生的行程（2~6 条），第一条的时间要晚于 ' + tripClock(fromMins) + '，最后一条不要晚于 ' + toText + '。' +
+                    'dist 是相对上一条地点的移动距离；第一条的 dist 是相对「' + tripClock(fromMins) + ' 所在的上一个地点」的移动距离，没动就填 0。\n';
+            } else {
+                user += '\n【今天还没过完】现在是 ' + toText + '。只生成从早上起床（约 07:00~09:00）到现在 ' + toText + ' 之间已经发生的行程，绝对不要写 ' + toText + ' 之后的时间点（还没发生）。' +
+                    '如果现在还很早（00:00~06:00），就只生成 1 条（还在睡 / 刚醒）。\n';
+            }
+        } else {
+            user += '\n请生成完整一天从起床到睡前的行程。\n';
+        }
+        if (opts.askText) {
+            user += '\n【对方刚在聊天里问你】「' + String(opts.askText).replace(/\s+/g, ' ').slice(0, 200) + '」\n' +
+                '对方问的就是这一天的行程。请让这一天的安排跟对方问到的内容对得上（提到的人、地点、事要能在行程里体现），但要像真实的一天，别全都围着那句话转；不要写任何解释或旁白。\n';
+        }
+        user += '\n输出严格 JSON，格式如下：\n' +
+            '{"events":[{"time":"07:10","place":"家 · 卧室","doing":"自然醒，赖床刷手机","dist":0,"via":"","apps":[["微信",4]],"unlocks":2}]}\n' +
+            '\n要求：\n' +
+            '1. events 按时间升序排列；' + (mode === 'today' ? '条数按上面说的，覆盖起床到指定的结束时间。' : '8~14 条，覆盖从早上起床到晚上睡前的完整一天，包含起床、通勤/外出、吃饭、工作或周末活动、回家、睡前等日常。') + '\n' +
+            '2. time 使用 24 小时制 HH:MM。\n' +
+            '3. place 写具体地点，如「家 · 卧室」「公司 · 工位」「街角咖啡馆」「地铁 2 号线」。\n' +
+            '4. doing 用一句简短自然的中文描述在该地点的活动，不超过 24 个字。\n' +
+            '5. dist 是相对上一条地点的移动距离（整数米，原地停留为 0）；via 填「步行」「地铁」「公交」「打车」「骑行」「开车」或原地留空。\n' +
+            '6. apps 是该时段使用的手机 App 及分钟数，最多 4 个，格式 [["App名",分钟数]]；使用真实常见的中文 App 或游戏名，贴合角色的人设与偏好；没有就填 []。\n' +
+            '7. unlocks 是该时段手机解锁次数，1~8 的整数。\n' +
+            '8. 只输出合法 JSON，不要输出任何说明文字。';
+        return [
+            { role: 'system', content: sys },
+            { role: 'user', content: user }
+        ];
+    }
+    function tripFetchAiEvents(c, offset, cfg, opts) {
+        return new Promise(function (resolve, reject) {
+            try {
+                if (typeof buildChatApiRequest !== 'function' || typeof fetchAiResponse !== 'function') {
+                    reject(new Error('缺少 API 调用组件'));
+                    return;
+                }
+                var req = buildChatApiRequest(cfg, tripBuildMessages(offset, c, opts), { temperature: 0.85 });
+                Promise.resolve(fetchAiResponse(cfg, req.requestBody, req.headers, req.endpoint)).then(function (raw) {
+                    var events = tripParseAiEvents(raw);
+                    if (!events.length) {
+                        reject(new Error('行程生成结果无法解析'));
+                        return;
+                    }
+                    resolve(events);
+                }).catch(reject);
+            } catch (err) { reject(err); }
+        });
+    }
+    function tripData(offset, c, aiEvents) {
         var d = tripDate(offset);
         var key = dayKey(d);
         var seed = tripHash(String((c && c.id) || '') + '|' + key);
@@ -1004,16 +1347,18 @@
         var isToday = key === dayKey(now);
         var nowMins = now.getHours() * 60 + now.getMinutes();
         var profile = tripPersonaProfile(c);
-        var events = tripTemplate(seed, weekend, profile).map(function (x) {
+        var useAi = Array.isArray(aiEvents) && aiEvents.length > 0;
+        var rawEvents = useAi ? aiEvents : tripTemplate(seed, weekend, profile);
+        var events = rawEvents.map(function (x) {
             return {
                 time: tripClock(x.m),
                 mins: x.m,
-                place: x.place,
-                doing: x.doing,
-                dist: x.dist,
-                via: x.via,
-                apps: x.apps || [],
-                unlocks: x.unlocks || 0,
+                place: x.place || '',
+                doing: x.doing || '',
+                dist: Math.max(0, Math.round(Number(x.dist) || 0)),
+                via: x.via || '',
+                apps: Array.isArray(x.apps) ? x.apps : [],
+                unlocks: Math.max(0, Math.round(Number(x.unlocks) || 0)),
                 planned: isToday && x.m > nowMins
             };
         });
@@ -1025,19 +1370,18 @@
             appCount += e.apps.length;
             unlockCount += e.unlocks;
         });
-        var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
-        var rel = offset === 0 ? '今天' : offset === -1 ? '昨天' : offset === -2 ? '前天' : wd;
-        var relShort = offset === 0 ? '今天' : offset === -1 ? '昨天' : offset === -2 ? '前天' : wd;
+        var labels = tripDateLabels(offset);
         return {
-            dateText: (d.getMonth() + 1) + '月' + d.getDate() + '日',
-            shortDate: (d.getMonth() + 1) + '.' + d.getDate(),
-            relText: rel === wd ? wd : rel + ' · ' + wd,
-            relShort: relShort,
-            heroTag: (offset === 0 ? '今日' : offset === -1 ? '昨日' : (d.getMonth() + 1) + '月' + d.getDate() + '日') + '行程',
+            dateText: labels.dateText,
+            shortDate: labels.shortDate,
+            relText: labels.relText,
+            relShort: labels.relShort,
+            heroTag: labels.heroTag,
             events: events,
             totalDist: totalDist,
             appCount: appCount,
-            unlockCount: unlockCount
+            unlockCount: unlockCount,
+            source: useAi ? 'api' : 'local'
         };
     }
     function tripAppsHtml(apps) {
@@ -1157,13 +1501,126 @@
                 '</div>';
         }).join('') + '</div>';
     }
+    function tripHeaderHtml(data) {
+        return '<header class="cps-subhead cps-trip-tophead">' +
+            '<button class="cps-trip-viewbtn" data-act="trip-style" aria-label="切换显示样式">' +
+            (tripView === 'feed' ? IC.list + '<span>时间线</span>' : IC.chat + '<span>动态</span>') +
+            '</button>' +
+            '<div class="cps-subtitle">行程</div>' +
+            '<div class="cps-trip-switch">' +
+            '<button class="cps-trip-switch-btn" data-act="trip-day" data-delta="-1" aria-label="前一天">' + IC.back + '</button>' +
+            '<div class="cps-trip-switch-date"><b>' + esc(data.relShort) + '</b><i>' + esc(data.shortDate) + '</i></div>' +
+            '<button class="cps-trip-switch-btn" data-act="trip-day" data-delta="1" aria-label="后一天"' + (tripOffset >= 0 ? ' disabled' : '') + '>' + IC.arrow + '</button>' +
+            '</div>' +
+            '</header>';
+    }
+    function tripLoadingHtml(data) {
+        return tripHeaderHtml(data) +
+            '<div class="cps-trip-scroll" data-trip-scroll>' +
+            '<div class="cps-trip-loading"><span class="cps-trip-spinner" aria-hidden="true"></span><span>生成中…</span></div>' +
+            '</div>';
+    }
+    function tripIsCurrentView(cid, key) {
+        if (!state.root || !state.root.classList.contains('in') || subMode !== 'trips') return false;
+        var cur = findChar();
+        if (!cur || cur.id !== cid) return false;
+        return dayKey(tripDate(tripOffset)) === key;
+    }
+    /* 真正发一次请求；成功就合并进当天记录，失败按天记冷却（不反复烧 API 次数）
+       opts.silent = true 时失败不弹提示（后台续写/聊天触发时不打扰） */
+    function tripKickGenerate(c, offset, cfg, todo, opts) {
+        opts = opts || {};
+        var cid = c.id;
+        var key = dayKey(tripDate(offset));
+        var sig = tripCacheSig(cfg);
+        var reqId = cid + '|' + key + '|' + sig;
+        if (tripPending[reqId]) return false;
+        tripPending[reqId] = true;
+        var failKey = cid + '|' + key;
+        var prevItem = tripCacheGet(cid, key, sig);
+        tripFetchAiEvents(c, offset, cfg, {
+            mode: todo.wholeDay ? 'day' : 'today',
+            fromMins: todo.fromMins,
+            toMins: todo.toMins,
+            prevEvents: (prevItem && prevItem.events) || [],
+            askText: opts.askText || ''
+        }).then(function (events) {
+            delete tripPending[reqId];
+            delete tripFailed[failKey];
+            var base = (prevItem && prevItem.events) || [];
+            var merged = tripMergeEvents(base, events, todo.fromMins, todo.toMins, todo.wholeDay);
+            if (!merged.length) throw new Error('行程合并后为空');
+            tripCacheSave(cid, key, {
+                sig: sig,
+                events: merged,
+                coveredUntil: todo.wholeDay ? 1440 : todo.toMins,
+                wholeDay: !!todo.wholeDay
+            });
+            if (tripIsCurrentView(cid, key)) renderTrips();
+        }).catch(function (err) {
+            if (tripPending[reqId]) delete tripPending[reqId];
+            tripMarkFail(failKey);
+            console.warn('情侣空间行程生成失败', err);
+            if (!opts.silent) { try { toast('行程生成失败，已显示本地行程'); } catch (e) {} }
+            if (tripIsCurrentView(cid, key)) renderTrips();
+        });
+        return true;
+    }
+    function tripNowMins() { var n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
     function renderTrips() {
         var sub = state.root && state.root.querySelector('[data-sub]');
         if (!sub) return;
         var c = findChar();
         if (!c) return;
         subMode = 'trips';
-        var data = tripData(tripOffset, c);
+        var offset = tripOffset;
+        var key = dayKey(tripDate(offset));
+        var routeOn = tripRouteOn();
+        var cfg = routeOn ? tripSecondaryConfig() : null;
+        var aiEvents = null;
+        if (routeOn && cfg) {
+            var sig = tripCacheSig(cfg);
+            var item = tripCacheGet(c.id, key, sig);
+            var isToday = offset === 0;
+            var nowMins = tripNowMins();
+            if (isToday && tripGapMode() !== 'ask') {
+                var todo = tripPlanTodo(item, true, nowMins);
+                if (todo && tripCanRetry(c.id + '|' + key)) {
+                    var started = tripKickGenerate(c, offset, cfg, todo, { silent: !!item });
+                    if (!item && started) {
+                        sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
+                        syncChrome();
+                        return;
+                    }
+                    if (!item && !started) {
+                        /* 聊天那边刚触发过、还在生成：等它完成后自己重绘 */
+                        if (tripPending[c.id + '|' + key + '|' + sig]) {
+                            sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
+                            syncChrome();
+                            return;
+                        }
+                    }
+                }
+                aiEvents = item ? tripVisibleEvents(item, true, nowMins) : null;
+            } else if (isToday) {
+                /* 主动模式：打开行程页不自动调 API，只在聊天里问过才生成 */
+                if (!item && tripPending[c.id + '|' + key + '|' + sig]) {
+                    sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
+                    syncChrome();
+                    return;
+                }
+                aiEvents = item ? tripVisibleEvents(item, true, nowMins) : null;
+            } else {
+                /* 过去的日子不自动调 API：只有聊天里问到过、生成好了的才有记录；正在生成就转圈等它 */
+                if (!item && tripPending[c.id + '|' + key + '|' + sig]) {
+                    sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
+                    syncChrome();
+                    return;
+                }
+                aiEvents = item ? item.events : null;
+            }
+        }
+        var data = tripData(offset, c, aiEvents);
         var rows = data.events.map(function (e) {
             var move = e.dist > 0
                 ? '<span class="cps-trip-mi">' + IC.route + (e.via ? esc(e.via) + ' ' : '') + tripNum(e.dist) + ' 米</span>'
@@ -1178,18 +1635,7 @@
                 '</div>' +
                 '</div>';
         }).join('');
-        sub.innerHTML =
-            '<header class="cps-subhead cps-trip-tophead">' +
-            '<button class="cps-trip-viewbtn" data-act="trip-style" aria-label="切换显示样式">' +
-            (tripView === 'feed' ? IC.list + '<span>时间线</span>' : IC.chat + '<span>动态</span>') +
-            '</button>' +
-            '<div class="cps-subtitle">行程</div>' +
-            '<div class="cps-trip-switch">' +
-            '<button class="cps-trip-switch-btn" data-act="trip-day" data-delta="-1" aria-label="前一天">' + IC.back + '</button>' +
-            '<div class="cps-trip-switch-date"><b>' + esc(data.relShort) + '</b><i>' + esc(data.shortDate) + '</i></div>' +
-            '<button class="cps-trip-switch-btn" data-act="trip-day" data-delta="1" aria-label="后一天"' + (tripOffset >= 0 ? ' disabled' : '') + '>' + IC.arrow + '</button>' +
-            '</div>' +
-            '</header>' +
+        sub.innerHTML = tripHeaderHtml(data) +
             '<div class="cps-trip-scroll" data-trip-scroll>' +
             '<div class="cps-trip-bento">' +
             '<div class="cps-trip-bento-dark">' +
@@ -1254,6 +1700,10 @@
             '<div class="cps-set-scroll">' +
             '<div class="cps-set-label">切换</div>' +
             '<div class="cps-set-list">' + items + '</div>' +
+            '<button class="cps-set-row" data-act="trip-gap-open">' +
+            '<span class="cps-set-ico">' + IC.history + '</span><span class="cps-set-rowtx">行程报备</span>' +
+            '<span class="cps-set-val">' + esc(tripGapLabel()) + '</span>' + IC.arrow +
+            '</button>' +
             '<button class="cps-set-row" data-act="invite-open">' +
             '<span class="cps-set-ico">' + IC.userPlus + '</span><span class="cps-set-rowtx">邀请好友开通</span>' + IC.arrow +
             '</button>' +
@@ -1268,6 +1718,54 @@
         if (!sub) return;
         renderSettings();
         requestAnimationFrame(function () { requestAnimationFrame(function () { sub.classList.add('on'); }); });
+    }
+    function openTripGapModal() {
+        var cur = tripGapHours();
+        var mode = tripGapMode();
+        var picks = [1, 2, 3, 4, 6, 8, 12].map(function (h) {
+            return '<button class="cps-tripgap-chip' + (Math.abs(h - cur) < 0.01 ? ' on' : '') + '" data-act="trip-gap-pick" data-h="' + h + '">' + h + ' 小时</button>';
+        }).join('');
+        openModal('<div class="cpsi-modal cps-cmodal cps-tripgap-modal" data-gap-mode="' + mode + '" role="dialog" aria-modal="true">' +
+            '<div class="cpsi-mtop"><h1 class="cpsi-sec-t">Report</h1><span class="cpsi-kao" aria-hidden="true">行程报备</span></div>' +
+            '<div class="cpsi-rule" aria-hidden="true"><span>✧</span></div>' +
+            '<div class="cps-anniv-form">' +
+            '<div class="cps-tripgap-modes">' +
+            '<button class="cps-tripgap-chip' + (mode === 'auto' ? ' on' : '') + '" data-act="trip-gap-mode" data-mode="auto">定时更新</button>' +
+            '<button class="cps-tripgap-chip' + (mode === 'ask' ? ' on' : '') + '" data-act="trip-gap-mode" data-mode="ask">我主动问才更新</button>' +
+            '</div>' +
+            '<div class="cps-tripgap-hours">' +
+            '<div class="cps-anniv-field"><label>间隔（小时）</label>' +
+            '<input class="cps-cmodal-inp cps-anniv-inp" type="number" inputmode="decimal" data-trip-gap-input min="0.5" max="24" step="0.5" value="' + esc(String(Math.round(cur * 10) / 10)) + '"></div>' +
+            '<div class="cps-tripgap-chips">' + picks + '</div>' +
+            '</div>' +
+            '<div class="cpsi-acts">' +
+            '<button class="cpsi-btn" data-act="modal-close">取消</button>' +
+            '<button class="cpsi-btn primary" data-act="trip-gap-save">保存</button>' +
+            '</div>' +
+            '</div>' +
+            '</div>');
+    }
+    function saveTripGap() {
+        var root = state.root;
+        if (!root) { closeModal(); return; }
+        var box = root.querySelector('.cps-tripgap-modal');
+        var mode = box && box.getAttribute('data-gap-mode') === 'ask' ? 'ask' : 'auto';
+        var cs = cdata();
+        if (mode === 'ask') {
+            cs.tripGapMode = 'ask';
+        } else {
+            var inp = root.querySelector('[data-trip-gap-input]');
+            var raw = inp ? String(inp.value || '').trim() : '';
+            var v = Number(raw);
+            if (!isFinite(v) || v <= 0) { toast('0.5 ~ 24 小时'); return; }
+            v = Math.max(0.5, Math.min(24, Math.round(v * 2) / 2));
+            cs.tripGapMode = 'auto';
+            cs.tripGapHours = v;
+        }
+        persist();
+        closeModal();
+        renderSettings();
+        toast('已保存');
     }
     function openModal(html) {
         var m = state.root && state.root.querySelector('[data-cps-modal]');
@@ -1830,6 +2328,29 @@
             return;
         }
         if (act === 'unbind') { renderConfirm(); return; }
+        if (act === 'trip-gap-open') { openTripGapModal(); return; }
+        if (act === 'trip-gap-mode') {
+            var box0 = state.root && state.root.querySelector('.cps-tripgap-modal');
+            if (box0) {
+                box0.setAttribute('data-gap-mode', el.getAttribute('data-mode') === 'ask' ? 'ask' : 'auto');
+                Array.prototype.forEach.call(box0.querySelectorAll('.cps-tripgap-modes .cps-tripgap-chip'), function (b) {
+                    b.classList.toggle('on', b === el);
+                });
+            }
+            return;
+        }
+        if (act === 'trip-gap-pick') {
+            var hv = el.getAttribute('data-h') || '';
+            var inp2 = state.root && state.root.querySelector('[data-trip-gap-input]');
+            if (inp2) inp2.value = hv;
+            if (state.root) {
+                Array.prototype.forEach.call(state.root.querySelectorAll('.cps-tripgap-chip'), function (b) {
+                    b.classList.toggle('on', b === el);
+                });
+            }
+            return;
+        }
+        if (act === 'trip-gap-save') { saveTripGap(); return; }
         if (act === 'confirm-cancel') { hideInvite(); return; }
         if (act === 'confirm-unbind') { unbind(); return; }
         if (act === 'sub-back') { closeSub(); return; }
@@ -2153,9 +2674,140 @@
         return clean;
     }
 
+    /* 聊天里问起某天行程 → 解析出是哪一天（返回负数 offset，如 -1 昨天；认不出返回 null）
+   例：「你昨天干嘛了」「前天报备一下」「12月20号那天怎么没看到行程」「你在情侣空间的行程怎么没更新」 */
+    function tripParseAskDay(text, charId, sig) {
+        var s = String(text || '').replace(/\s+/g, '');
+        if (!s) return null;
+        var hasTrip = /行程|情侣空间|轨迹|时间线|报备|行踪|动向/.test(s);
+        var hasAsk = /干嘛|干什么|做什么|干了什么|做了什么|去哪|去了哪|怎么过|忙什么|在干嘛|安排|发一下|给我看|交代/.test(s);
+        var hasMiss = /没看到|没看见|看不到|没更新|怎么没有|怎么没|怎么不见|没显示|没有行程/.test(s);
+        if (!hasTrip && !hasAsk && !hasMiss) return null;
+        /* 具体哪一天 */
+        var off = null, guess = false;
+        var today = new Date(); today.setHours(12, 0, 0, 0);
+        if (/大前天/.test(s)) off = -3;
+        else if (/前天/.test(s)) off = -2;
+        else if (/昨天|昨晚|昨日/.test(s)) off = -1;
+        if (off === null) {
+            var m = s.match(/(\d{1,2})天前/);
+            if (m) off = -Math.max(1, Math.min(30, parseInt(m[1], 10)));
+        }
+        if (off === null) {
+            var md = s.match(/(\d{1,2})月(\d{1,2})[日号]?/);
+            if (md) {
+                var mm = parseInt(md[1], 10), dd = parseInt(md[2], 10);
+                if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                    var t = new Date(today.getFullYear(), mm - 1, dd, 12, 0, 0, 0);
+                    var diff = Math.round((today - t) / 86400000);
+                    if (diff > 0 && diff <= 60) off = -diff;
+                    else if (diff <= 0) off = null;
+                }
+            }
+        }
+        if (off === null && /那天|那一天|前几天|上周|上个礼拜|上次|之前|那时候|那天晚上|那会儿/.test(s)) guess = true;
+        if (off === null && !guess) return null;
+        var keyOf = function (n) { return dayKey(tripDate(n)); };
+        if (guess) {
+            /* 「那天」没说是哪天：从昨天往前找最近一个还没有行程记录的日子（最多 14 天） */
+            for (var i = -1; i >= -14; i--) {
+                var k = keyOf(i);
+                if (charId && !tripCacheGet(charId, k, sig)) return i;
+            }
+            return null;
+        }
+        if (off >= 0) return null;
+        return off;
+    }
+    /* 在聊天里主动问「今天」的行程（主动模式用）：「你今天干嘛了」「现在在干嘛」「报备一下」 */
+    function tripAskToday(text) {
+        var s = String(text || '').replace(/\s+/g, '');
+        if (!s) return false;
+        var hasAsk = /干嘛|干什么|做什么|干了什么|做了什么|干啥|忙什么|在忙|去哪|去了哪|怎么过|安排|报备|行程|情侣空间|行踪|动向/.test(s);
+        if (!hasAsk) return false;
+        if (/今天|今日|现在|这会|这会儿|刚才|刚刚|白天|上午|下午|晚上/.test(s)) return true;
+        return /在干嘛|干嘛呢|干什么呢|在做什么|在忙什么|忙什么呢|报备|行程|情侣空间/.test(s);
+    }
+    function tripLastUserText(c) {
+        var h = (c && c.history) || [];
+        for (var i = h.length - 1; i >= 0; i--) {
+            var m = h[i];
+            if (!m || m.role !== 'user') continue;
+            var raw = typeof m.content === 'string' ? m.content : '';
+            var mm = raw.match(/^\[([^：]{1,20})的消息[：:]([\s\S]*)\]$/);
+            if (mm) raw = mm[2];
+            raw = String(raw || '').replace(/\[发送时间:[^\]]*\]/g, '').trim();
+            if (raw) return raw.slice(0, 300);
+        }
+        return '';
+    }
+
+    /* ===== 聊天触发：和绑定了情侣空间的角色聊完（TA 回复之后）调用 =====
+       - 今天还没有任何行程 → 生成「起床到现在」这一段
+       - 今天已有，但距上次覆盖到的时刻已经过了 2 小时以上 → 把中间这段续写上
+       - 聊天里问到某一天（昨天/前天/N 天前/某月某日/「那天」）去干嘛了、要看行程、怎么没看到/没报备
+         → 那天还没有记录就按问的内容生成那一天的整天
+       - 两小时内不重复调；失败按天记冷却、一天最多失败 2 次，不反复烧 API 次数 */
+    function tripNotifyChatActivity(charId) {
+        try {
+            if (!charId) return false;
+            if (!tripRouteOn()) return false;
+            var cfg = tripSecondaryConfig();
+            if (!cfg) return false;
+            var cs = cdata();
+            if (!cs.spaces || !cs.spaces[charId]) return false;
+            var c = null, arr = listChars();
+            for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id === charId) { c = arr[i]; break; } }
+            if (!c) return false;
+            var now = new Date();
+            var key = dayKey(now);
+            var nowMins = now.getHours() * 60 + now.getMinutes();
+            var sig = tripCacheSig(cfg);
+            /* 先看她刚才是不是在问某一天的行程 */
+            var askText = tripLastUserText(c);
+            var askOff = askText ? tripParseAskDay(askText, charId, sig) : null;
+            if (askOff !== null && askOff < 0) {
+                var askKey = dayKey(tripDate(askOff));
+                if (!tripCacheGet(charId, askKey, sig) && tripCanRetry(charId + '|' + askKey)) {
+                    var startedAsk = tripKickGenerate(c, askOff, cfg, { wholeDay: true, fromMins: 0, toMins: 1440 }, { silent: true, askText: askText });
+                    if (startedAsk) return true;
+                }
+                /* 主动模式：问的是过去某天，就只处理那一天，不顺带生成今天 */
+                if (tripGapMode() === 'ask') return false;
+            }
+            if (tripGapMode() === 'ask') {
+                if (!askText || !tripAskToday(askText)) return false;
+                var askItem = tripCacheGet(charId, key, sig);
+                var askTodo = null;
+                if (!askItem) {
+                    askTodo = tripPlanTodo(null, true, nowMins);
+                } else {
+                    var cov0 = Number(askItem.coveredUntil) || 0;
+                    if (cov0 >= 1440 || nowMins - cov0 < 10) return false;
+                    askTodo = { wholeDay: false, fromMins: cov0, toMins: Math.min(1439, nowMins) };
+                }
+                if (!askTodo) return false;
+                var aFailKey = charId + '|' + key;
+                if (!tripCanRetry(aFailKey)) return false;
+                var aReqId = charId + '|' + key + '|' + sig;
+                if (tripPending[aReqId]) return false;
+                return tripKickGenerate(c, 0, cfg, askTodo, { silent: true, askText: askText });
+            }
+            var item = tripCacheGet(charId, key, sig);
+            var todo = tripPlanTodo(item, true, nowMins);
+            if (!todo) return false;
+            var failKey = charId + '|' + key;
+            if (!tripCanRetry(failKey)) return false;
+            var reqId = charId + '|' + key + '|' + sig;
+            if (tripPending[reqId]) return false;
+            return tripKickGenerate(c, 0, cfg, todo, { silent: true });
+        } catch (e) { return false; }
+    }
+
     /* ---------------- 对外 ---------------- */
     window.CoupleSpace = {
         open: open,
+        notifyChatActivity: tripNotifyChatActivity,
         close: close,
         refresh: function () {
             var rt = document.getElementById(ROOT_ID);

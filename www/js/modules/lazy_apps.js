@@ -18,13 +18,13 @@
         },
         'tmoment': {
             css: [
-                'css/modules/tmoment.css?v=20261224tm101',
+                'css/modules/tmoment.css?v=20261224tm102',
                 'css/modules/tmoment_nuo.css?v=20261224tm101',
                 'css/modules/tmoment_extra.css?v=20261225fx7'
             ],
             js: [
                 'js/modules/tmoment_fx.js?v=20261225fx5',
-                'js/modules/tmoment_html.js?v=20261225fx8'
+                'js/modules/tmoment_html.js?v=20261225fx11'
             ]
         },
         'xhs': {
@@ -88,10 +88,10 @@
         },
         'xmods': {
             js: [
-                'js/modules/x_bridge.js?v=20261221xlogo2',
-                'js/modules/x_timelines.js?v=20261211fs1',
+                'js/modules/x_bridge.js?v=20261224xedit1',
+                'js/modules/x_timelines.js?v=20261224xfollow1',
                 'js/modules/x_following.js?v=20261211fs1',
-                'js/modules/x_presets.js?v=20261211fs1',
+                'js/modules/x_presets.js?v=20261224xtheme1',
                 'js/modules/x_render_fix.js?v=20261211fs1',
                 'js/modules/x_search_ui.js?v=20261211fs1',
                 'js/modules/x_tweet_detail.js?v=20261211fs1'

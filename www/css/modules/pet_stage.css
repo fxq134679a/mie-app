@@ -1970,7 +1970,7 @@
     color: #17171b;
 }
 
-/* ── 页面上的工具（可拖） ── */
+/* ── 页面上的工具：跟着手指走，不拦触摸 ── */
 #pet-screen .pet-tool-layer {
     position: absolute;
     inset: 0;
@@ -1991,12 +1991,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    pointer-events: auto;
+    pointer-events: none;
     touch-action: none;
-    cursor: grab;
+    will-change: transform;
 }
-
-#pet-screen .pet-tool:active { cursor: grabbing; }
 #pet-screen .pet-tool img {
     width: 100%;
     height: 100%;

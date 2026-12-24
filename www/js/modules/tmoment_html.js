@@ -1333,13 +1333,17 @@
         tray.style.display = pendingPhotos.length ? 'flex' : 'none';
     }
 
-    let noiseCtx = null, noiseSrc = null, noiseAudio = null;
+    let noiseCtx = null, noiseSrc = null, noiseAudio = null, noiseAudioUrl = null;
+    function isNoisePlaying() { return !!(noiseSrc || noiseAudio); }
+    function markNoiseButtons(on) {
+        document.querySelectorAll('[data-act="noise"]').forEach(b => b.classList.toggle('active', !!on));
+    }
     function stopNoiseAll() {
         if (noiseSrc) { try { noiseSrc.stop(); } catch (e) { } noiseSrc = null; }
         if (noiseCtx) { try { noiseCtx.close(); } catch (e) { } noiseCtx = null; }
         if (noiseAudio) { try { noiseAudio.pause(); } catch (e) { } noiseAudio = null; }
-        const b = document.querySelector('[data-act="noise"]');
-        if (b) b.classList.remove('active');
+        if (noiseAudioUrl) { try { URL.revokeObjectURL(noiseAudioUrl); } catch (e) { } noiseAudioUrl = null; }
+        markNoiseButtons(false);
     }
     async function playCustomNoise(id, btn) {
         try {
@@ -1349,11 +1353,12 @@
             const item = list.find(x => x.id === id);
             if (!item) { toast('找不到该音频'); return; }
             const url = URL.createObjectURL(item.blob);
+            noiseAudioUrl = url;
             noiseAudio = new Audio(url);
             noiseAudio.loop = true;
             noiseAudio.volume = typeof SET().noiseVol === 'number' ? SET().noiseVol : 0.5;
             await noiseAudio.play();
-            if (btn) btn.classList.add('active');
+            markNoiseButtons(true);
         } catch (e) { toast('白噪音开不了'); }
     }
     async function renderCustomNoises(box) {
@@ -1385,7 +1390,12 @@
         });
     }
     function toggleNoise(btn) {
-        if (noiseSrc || noiseAudio) { stopNoiseAll(); return; }
+        if (noiseSrc || noiseAudio) {
+            stopNoiseAll();
+            try { setS('noiseOn', false); } catch (e) { }
+            return;
+        }
+        try { setS('noiseOn', true); } catch (e) { }
         const nt = SET().noiseType || 'ocean';
         if (nt.indexOf('sfx:') === 0) { playCustomNoise(nt.slice(4), btn); return; }
         try {
@@ -1398,11 +1408,32 @@
             src.buffer = buf; src.loop = true;
             const gain = noiseCtx.createGain();
             const nt2 = nt;
-            const NF = { ocean: ['lowpass', 620, 0.042], cafe: ['bandpass', 1400, 0.03], night: ['lowpass', 320, 0.03], market: ['bandpass', 800, 0.035], birds: ['highpass', 1800, 0.025], none: ['lowpass', 900, 0.02] }; const nf = NF[nt2] || NF.ocean; const filter = noiseCtx.createBiquadFilter(); filter.type = nf[0]; filter.frequency.value = nf[1]; gain.gain.value = nf[2] * ((typeof SET().noiseVol === 'number' ? SET().noiseVol : 0.5) * 2);
+            /* 之前增益只有 0.02~0.04，滤完低频后手机上基本听不见；这里按各噪声实际响度重新配平 */
+            const NF = {
+                ocean: ['lowpass', 620, 0.95],
+                cafe: ['bandpass', 1400, 0.85],
+                night: ['lowpass', 320, 1.25],
+                market: ['bandpass', 900, 0.8],
+                birds: ['highpass', 1800, 0.35],
+                none: ['lowpass', 900, 0.85]
+            };
+            const nf = NF[nt2] || NF.ocean;
+            const filter = noiseCtx.createBiquadFilter();
+            filter.type = nf[0]; filter.frequency.value = nf[1]; filter.Q.value = 0.7;
+            const vol = typeof SET().noiseVol === 'number' ? SET().noiseVol : 0.5;
+            const target = Math.max(0, Math.min(2, nf[2] * vol * 2));
+            const t0 = noiseCtx.currentTime;
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(target, t0 + 0.25); // 淡入，避免爆音
             src.connect(filter); filter.connect(gain); gain.connect(noiseCtx.destination);
             src.start();
             noiseSrc = src;
-            if (btn) btn.classList.add('active');
+            // 有些 WebView（iOS WKWebView 等）创建出来是 suspended，不 resume 就没声音
+            if (noiseCtx.state === 'suspended') {
+                noiseCtx.resume().catch(() => { });
+            }
+            markNoiseButtons(true);
+            noiseCtx.onstatechange = () => { if (noiseCtx && noiseCtx.state === 'running') markNoiseButtons(true); };
         } catch (e) { toast('白噪音开不了'); }
     }
 
@@ -1562,9 +1593,9 @@
     }
 
     function panelAct(act) {
+        if (act === 'noise') { toggleNoise(document.querySelector('[data-act="noise"]')); return; }
         const sc = curScene();
         if (!sc) { toast('先新建一个分页吧'); openDrawer(); return; }
-        if (act === 'noise') { toggleNoise(document.querySelector('[data-act="noise"]')); return; }
         if (act === 'photo') { document.getElementById('tm-photo-file').click(); return; }
         if (act === 'jumptime') { openJumpModal(); return; }
         if (act === 'tts') { closePanel(); togglePlay(); return; }
@@ -1596,7 +1627,7 @@
             <button class="tm-compose-menu-item" data-act="handphone"><span class="tm-compose-menu-icon">${D.hand}</span><span class="tm-compose-menu-label">把手机递给TA</span></button>
             <button class="tm-compose-menu-item" data-act="tts"><span class="tm-compose-menu-icon" id="tm-tts-icon">${D.speak}</span><span class="tm-compose-menu-label">朗读上一段</span></button>
             <button class="tm-compose-menu-item" data-act="ttsall"><span class="tm-compose-menu-icon">${D.speak}</span><span class="tm-compose-menu-label">全部播放</span></button>
-            <button class="tm-compose-menu-item" data-act="noise"><span class="tm-compose-menu-icon">${D.mute}</span><span class="tm-compose-menu-label">白噪音</span></button>
+            <button class="tm-compose-menu-item${isNoisePlaying() ? ' active' : ''}" data-act="noise"><span class="tm-compose-menu-icon">${D.mute}</span><span class="tm-compose-menu-label">白噪音</span></button>
             <button class="tm-compose-menu-item" data-act="jumptime"><span class="tm-compose-menu-icon">${D.clock}</span><span class="tm-compose-menu-label">跳转时间</span></button>
             <button class="tm-compose-menu-item" data-act="takenow"><span class="tm-compose-menu-icon">${D.camera}</span><span class="tm-compose-menu-label">照下此时此刻</span></button>`;
     }
@@ -2748,7 +2779,7 @@
     function readCssTextForImport(file) {
         return new Promise(resolve => {
             if (!file) { resolve({ code: null, reason: '未选择文件' }); return; }
-            if (file.size > 100 * 1024) { resolve({ code: null, reason: '文件过大（上限 100KB）' }); return; }
+            if (file.size > 5 * 1024 * 1024) { resolve({ code: null, reason: '文件过大（上限 5MB）' }); return; }
             const isDocx = /\.docx$/i.test(file.name || '');
             const fr = new FileReader();
             fr.onerror = () => resolve({ code: null, reason: '读取失败' });
@@ -6856,9 +6887,9 @@
             case 'mem': {
                 const mm = SET().memMode || 'traditional';
                 const MEM_HINT = {
-                    traditional: '',
-                    summary: '先总结、再向量：照下面的总结频率定期总结，只把总结卡嵌入向量做语义召回；聊天原文不切块入库。',
-                    vector: '向量记忆：原文切块入库，聊到相关话题时把当时的原话带回来。'
+                    traditional: '<b>传统总结</b>：按设定频率把聊过的剧情自动总结成文字记忆，之后的聊天会直接带上这些总结。',
+                    summary: '<b>总结向量</b>：先总结成总结卡，再按当前话题做向量召回，聊到相关内容时才带回来；需要配好 Embedding API。',
+                    vector: '<b>向量记忆</b>：不写总结，直接把聊天原文切块入库，聊到相关话题时把当时的原话带回来；需要配好 Embedding API。'
                 };
                 html = subHead('记忆方式') + `<div class="tm-sf-card">
                     <div class="tm-options-row" style="padding:14px 16px 4px">
@@ -6866,7 +6897,26 @@
                         ${pill('summary', '总结向量', 'memMode', mm)}
                         ${pill('vector', '向量记忆', 'memMode', mm)}
                     </div>
-                    <div class="tm-sf-note">${MEM_HINT[mm] || ''}${mm === 'traditional' ? '' : (MEM_HINT[mm] ? '<br>' : '') + '配好 Embedding API 后按语义召回；没配或用不了时自动用关键词/最近总结兜底。'}</div>
+                    <div class="tm-sf-note">${MEM_HINT[mm] || ''}${mm === 'traditional' ? '' : '<br>没配 Embedding API 或调用失败时，自动用关键词/最近总结兜底。'}</div>
+                </div>
+                <div class="tm-sf-card">
+                    <div class="tm-sf-grouplabel">总结剧情</div>
+                    <div class="tm-set-row" id="tm-mem-sumcfg" style="cursor:pointer">
+                        <div class="tm-set-label">对话总结设置
+                            <div class="tm-set-hint">自动总结开关、频率、按事件拆分、总结字数、自定义总结要求</div>
+                        </div>
+                        <svg class="tm-sf-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c0c4cc" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+                    </div>
+                    <div class="tm-set-row" id="tm-mem-recs" style="cursor:pointer">
+                        <div class="tm-set-label">总结记录
+                            <div class="tm-set-hint">查看、编辑、删除已经生成的总结</div>
+                        </div>
+                        <svg class="tm-sf-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c0c4cc" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+                    </div>
+                    <div class="tm-options-row" style="padding:14px 16px 4px">
+                        <button class="tm-pill-btn" id="tm-mem-now">立即总结</button>
+                    </div>
+                    <div class="tm-sf-note">自动总结会按设定频率自己运行；想现在生成，点「立即总结」选择要总结的起止段落。</div>
                 </div>`;
                 bind.push(() => {
                     body.querySelectorAll('.tm-pill-btn[data-set="memMode"]').forEach(b => {
@@ -6877,6 +6927,12 @@
                             openSub('mem');
                         };
                     });
+                    const sumCfgRow = body.querySelector('#tm-mem-sumcfg');
+                    if (sumCfgRow) sumCfgRow.onclick = () => openSub('summary');
+                    const recsRow = body.querySelector('#tm-mem-recs');
+                    if (recsRow) recsRow.onclick = () => openSub('records');
+                    const sumNowBtn = body.querySelector('#tm-mem-now');
+                    if (sumNowBtn) sumNowBtn.onclick = () => openRangeSumModal();
                 });
                 break;
             }
@@ -7370,7 +7426,7 @@
                     if (svBtn) svBtn.onclick = () => {
                         const code = (ta.value || '').trim();
                         if (!code) { toast('先写点 CSS'); return; }
-                        if (code.length > 100 * 1024) { toast('文件过大（上限 100KB）'); return; }
+                        if (code.length > 5 * 1024 * 1024) { toast('文件过大（上限 5MB）'); return; }
                         const name = prompt('预设名称：', '我的主题 ' + ((SET().cssPresets || []).length + 1));
                         if (!name) return;
                         const ps = SET().cssPresets || [];
@@ -7569,7 +7625,7 @@
                     body.querySelector('#tm-css-save').onclick = () => {
                         const code = (ta.value || '').trim();
                         if (!code) { toast('先写点 CSS'); return; }
-                        if (code.length > 100 * 1024) { toast('文件过大（上限 100KB）'); return; }
+                        if (code.length > 5 * 1024 * 1024) { toast('文件过大（上限 5MB）'); return; }
                         const name = prompt('预设名称：', '我的主题 ' + ((SET().cssPresets || []).length + 1));
                         if (!name) return;
                         const ps = SET().cssPresets || [];

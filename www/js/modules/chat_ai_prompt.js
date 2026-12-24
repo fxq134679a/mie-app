@@ -17,7 +17,7 @@ function altHint(character) {
         const alive = all.filter(c => c && c.altOf === character.id && c.altSide === 'theirs' && !c.altExposed);
         if (!alive.length) return '';
         const names = alive.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、');
-        return `\n[你名下的小号]\n你正用${names}接近${character.myName}，TA 还不知道那是你。这里是你的本尊账号：绝对不要提起、暗示、试探这些小号（不要问「有没有陌生人加你」），也不要在本尊这边流露出只有小号才知道的事。本尊和小号是两套人格，用词、标点、回消息的节奏都不一样。\n`;
+        return `\n[你派出去的陌生身份]\n你正用${names}这个身份接近${character.myName}，TA 还不知道那是你（可能是你的小号，也可能是你假扮的别人）。这里是你的本尊账号：绝对不要提起、暗示、试探这些身份（不要问「有没有陌生人加你」），也不要在本尊这边流露出只有那个身份才知道的事。本尊和那个身份是两套人格，用词、标点、回消息的节奏都不一样。\n`;
     }
 
     if (character.altSide === 'mine') {
@@ -26,8 +26,8 @@ function altHint(character) {
     const owner = all.find(c => c.id === character.altOf);
     const ownerName = owner ? (owner.realName || owner.name) : '另一个人';
     const exposed = character.altExposed ? '对方已经识破了你，不用再装，按你真实身份和当下心情回应。' : '绝对不许主动承认、暗示或暴露你的真实身份。';
-    const genderLine = character.altGender ? `你这个小号对外是${character.altGender}性，说话方式、称呼和对外身份都要符合这个性别。` : '';
-    let h = `\n[小号潜伏]\n你正在用小号「${character.realName}」和${character.myName}聊天。TA不知道你是谁——你的真实身份是${ownerName}。${exposed}${genderLine}\n对外的身份说法：${character.altPersonaHint || '普通网友'}。\n`;
+    const genderLine = character.altGender ? `你这个身份对外是${character.altGender}性，说话方式、称呼和对外身份都要符合这个性别。` : '';
+    let h = `\n[小号潜伏]\n你正用「${character.realName}」这个身份和${character.myName}聊天——可能是你的小号，也可能是你假扮的别人（朋友、熟人、陌生人等）。TA不知道你是谁——你的真实身份是${ownerName}。${exposed}${genderLine}\n对外的身份说法：${character.altPersonaHint || '普通网友'}。\n`;
     const siblings = all.filter(c => c && c.altOf === character.altOf && c.id !== character.id && c.altSide === 'theirs');
     if (siblings.length) {
         h += `你还用${siblings.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、')}找过同一个人，那都是同一个你在演的别的身份：不要提起这些名字，也不要把那边的事当成这个号知道的。\n`;

@@ -229,71 +229,161 @@
             const s = document.createElement('style');
             s.id = 'x-settings-liquid-glass';
             s.textContent = `
-                #x-settings-page { position: relative; overflow: hidden; }
-                #x-settings-page::before {
-                    content: ''; position: absolute; inset: 0;
-                    background:
-                        radial-gradient(120% 80% at 50% -20%, rgba(56,189,248,.22), transparent 60%),
-                        radial-gradient(80% 60% at 100% 0%, rgba(236,72,153,.14), transparent 70%),
-                        radial-gradient(90% 60% at 0% 100%, rgba(168,85,247,.14), transparent 70%);
-                    pointer-events: none; z-index: 0;
+                /* X 设置页：跟随 X 自身主题（.x-theme-light），使用干净的 X 深/浅配色 */
+                #x-settings-page {
+                    position: relative;
+                    overflow: hidden;
+                    background-color: #000 !important;
+                    color: #e7e9ea !important;
                 }
+                #x-settings-page::before { display: none !important; background: none !important; content: none !important; }
                 #x-settings-page > * { position: relative; z-index: 1; }
+                #x-settings-page .settings-content {
+                    background-color: #000 !important;
+                    color: #e7e9ea !important;
+                }
                 #x-settings-page .settings-header {
-                    background-color: rgba(28,28,30,0.55) !important;
-                    -webkit-backdrop-filter: blur(28px) saturate(1.7) !important;
-                    backdrop-filter: blur(28px) saturate(1.7) !important;
-                    border-bottom: 1px solid rgba(255,255,255,0.12) !important;
+                    background-color: #000 !important;
+                    -webkit-backdrop-filter: blur(24px) saturate(1.3) !important;
+                    backdrop-filter: blur(24px) saturate(1.3) !important;
+                    border-bottom: 1px solid #2f3336 !important;
+                    box-shadow: none !important;
                 }
-                .day-mode #x-settings-page .settings-header {
-                    background-color: rgba(242,242,247,0.78) !important;
-                    border-bottom-color: rgba(0,0,0,0.08) !important;
-                }
+                #x-settings-page .settings-header > div:first-child > span { color: #e7e9ea !important; }
                 #x-settings-page .settings-back-btn {
                     display: inline-flex !important;
                     width: 32px; height: 32px; border-radius: 50%;
                     align-items: center; justify-content: center;
-                    background-color: rgba(255,255,255,0.14);
-                    border: 1px solid rgba(255,255,255,0.25);
-                    -webkit-backdrop-filter: blur(18px) saturate(1.5);
-                    backdrop-filter: blur(18px) saturate(1.5);
-                    box-shadow: 0 2px 10px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.22);
+                    background-color: #16181c !important;
+                    border: 1px solid #2f3336 !important;
+                    -webkit-backdrop-filter: none !important;
+                    backdrop-filter: none !important;
+                    box-shadow: none !important;
                     margin-right: 12px !important; cursor: pointer;
-                    transition: transform .15s ease, background-color .2s;
+                    transition: background-color .2s ease, transform .15s ease;
                 }
-                #x-settings-page .settings-back-btn:hover {
-                    background-color: rgba(255,255,255,0.22); transform: scale(1.06);
-                }
+                #x-settings-page .settings-back-btn:hover { background-color: #1d1f23 !important; }
                 #x-settings-page .settings-back-btn:active { transform: scale(0.95); }
-                #x-settings-page .settings-back-btn svg { width: 18px !important; height: 18px !important; fill: #fff !important; }
+                #x-settings-page .settings-back-btn svg { width: 18px !important; height: 18px !important; fill: #e7e9ea !important; }
                 /* 答疑入口移到侧边栏「帮助中心」，设置页右上角不再放这个图标 */
                 #x-settings-page #help-toggle-btn { display: none !important; }
-                .day-mode #x-settings-page .settings-back-btn {
-                    background-color: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.12);
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.6);
+                #x-settings-page #x-header-save-btn {
+                    background-color: #1d9bf0 !important;
+                    color: #fff !important;
+                    border: none !important;
+                    border-radius: 999px !important;
+                    box-shadow: none !important;
                 }
-                .day-mode #x-settings-page .settings-back-btn svg { fill: #0f1419 !important; }
                 #x-settings-page .settings-section {
-                    background-color: rgba(255,255,255,0.06) !important;
-                    -webkit-backdrop-filter: blur(22px) saturate(1.5);
-                    backdrop-filter: blur(22px) saturate(1.5);
-                    border: 1px solid rgba(255,255,255,0.1) !important;
-                    border-radius: 18px !important; padding: 12px 16px !important;
+                    background-color: #16181c !important;
+                    -webkit-backdrop-filter: none !important;
+                    backdrop-filter: none !important;
+                    border: 1px solid #2f3336 !important;
+                    border-radius: 16px !important;
+                    padding: 12px 16px !important;
                     margin: 10px 0 !important;
-                    box-shadow: 0 6px 20px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.12);
+                    box-shadow: none !important;
+                    color: #e7e9ea !important;
                 }
-                .day-mode #x-settings-page .settings-section {
-                    background-color: rgba(255,255,255,0.72) !important;
-                    border-color: rgba(0,0,0,0.06) !important;
-                    box-shadow: 0 4px 16px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9);
+                #x-settings-page .settings-section label { color: #e7e9ea !important; }
+                #x-settings-page .settings-section p,
+                #x-settings-page .settings-section [style*="color: #71767b"],
+                #x-settings-page .settings-section [style*="color:#71767b"] { color: #71767b !important; }
+                #x-settings-page .settings-section textarea,
+                #x-settings-page .settings-section input[type="text"],
+                #x-settings-page .settings-section input[type="url"],
+                #x-settings-page #x-avatar-url-input {
+                    background-color: #000 !important;
+                    color: #e7e9ea !important;
+                    border: 1px solid #333639 !important;
+                    border-radius: 12px !important;
+                    box-shadow: none !important;
+                    caret-color: #1d9bf0;
                 }
+                #x-settings-page .settings-section textarea:focus,
+                #x-settings-page .settings-section input[type="text"]:focus,
+                #x-settings-page .settings-section input[type="url"]:focus,
+                #x-settings-page #x-avatar-url-input:focus { border-color: #1d9bf0 !important; }
+                #x-settings-page .settings-section textarea::placeholder,
+                #x-settings-page .settings-section input::placeholder,
+                #x-settings-page #x-avatar-url-input::placeholder { color: #71767b !important; }
                 #x-settings-page .settings-buttons > button {
-                    border-radius: 20px !important;
-                    border: 1px solid rgba(255,255,255,0.18) !important;
-                    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-                    backdrop-filter: blur(18px) saturate(1.4);
+                    border-radius: 999px !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                    -webkit-backdrop-filter: none !important;
+                    backdrop-filter: none !important;
+                    color: #fff !important;
+                    background-color: #1d9bf0 !important;
                 }
-                #x-avatar-avatar-header { padding: 10px 4px !important; }
+                #x-settings-page .settings-buttons > button:active { filter: brightness(.92); }
+                #x-settings-page .preset-management,
+                #x-settings-page #x-avatar-settings-section {
+                    background-color: #16181c !important;
+                    border: 1px solid #2f3336 !important;
+                    border-radius: 16px !important;
+                    padding: 14px 16px !important;
+                    margin-top: 16px !important;
+                    box-shadow: none !important;
+                }
+                #x-settings-page .preset-management > h3,
+                #x-settings-page #x-avatar-avatar-header h3 { color: #e7e9ea !important; }
+                #x-settings-page #x-avatar-avatar-header { padding: 2px 0 !important; }
+                #x-settings-page #x-avatar-chevron { fill: #71767b !important; }
+                #x-settings-page #x-avatar-settings-list p { color: #71767b !important; }
+                #x-settings-page #x-avatar-settings-list div[style*="border:2px solid #333"] { border-color: #2f3336 !important; }
+
+                /* 浅色主题：按 X 自身主题类 .x-theme-light 切换（不再依赖主页 .day-mode） */
+                #x-social-screen.x-theme-light #x-settings-page {
+                    background-color: #fff !important;
+                    color: #0f1419 !important;
+                }
+                #x-social-screen.x-theme-light #x-settings-page .settings-content {
+                    background-color: #fff !important;
+                    color: #0f1419 !important;
+                }
+                #x-social-screen.x-theme-light #x-settings-page .settings-header {
+                    background-color: #fff !important;
+                    border-bottom-color: #eff3f4 !important;
+                }
+                #x-social-screen.x-theme-light #x-settings-page .settings-header > div:first-child > span { color: #0f1419 !important; }
+                #x-social-screen.x-theme-light #x-settings-page .settings-back-btn {
+                    background-color: rgba(15,20,25,.05) !important;
+                    border-color: rgba(15,20,25,.12) !important;
+                }
+                #x-social-screen.x-theme-light #x-settings-page .settings-back-btn:hover { background-color: rgba(15,20,25,.1) !important; }
+                #x-social-screen.x-theme-light #x-settings-page .settings-back-btn svg { fill: #0f1419 !important; }
+                #x-social-screen.x-theme-light #x-settings-page .settings-section {
+                    background-color: #fff !important;
+                    border-color: #eff3f4 !important;
+                    color: #0f1419 !important;
+                    box-shadow: 0 1px 2px rgba(0,0,0,.04) !important;
+                }
+                #x-social-screen.x-theme-light #x-settings-page .settings-section label { color: #0f1419 !important; }
+                #x-social-screen.x-theme-light #x-settings-page .settings-section p,
+                #x-social-screen.x-theme-light #x-settings-page .settings-section [style*="color: #71767b"],
+                #x-social-screen.x-theme-light #x-settings-page .settings-section [style*="color:#71767b"] { color: #536471 !important; }
+                #x-social-screen.x-theme-light #x-settings-page .settings-section textarea,
+                #x-social-screen.x-theme-light #x-settings-page .settings-section input[type="text"],
+                #x-social-screen.x-theme-light #x-settings-page .settings-section input[type="url"],
+                #x-social-screen.x-theme-light #x-settings-page #x-avatar-url-input {
+                    background-color: #f7f9f9 !important;
+                    color: #0f1419 !important;
+                    border-color: #eff3f4 !important;
+                }
+                #x-social-screen.x-theme-light #x-settings-page .settings-section textarea::placeholder,
+                #x-social-screen.x-theme-light #x-settings-page .settings-section input::placeholder,
+                #x-social-screen.x-theme-light #x-settings-page #x-avatar-url-input::placeholder { color: #536471 !important; }
+                #x-social-screen.x-theme-light #x-settings-page .preset-management,
+                #x-social-screen.x-theme-light #x-settings-page #x-avatar-settings-section {
+                    background-color: #fff !important;
+                    border-color: #eff3f4 !important;
+                }
+                #x-social-screen.x-theme-light #x-settings-page .preset-management > h3,
+                #x-social-screen.x-theme-light #x-settings-page #x-avatar-avatar-header h3 { color: #0f1419 !important; }
+                #x-social-screen.x-theme-light #x-settings-page #x-avatar-chevron { fill: #536471 !important; }
+                #x-social-screen.x-theme-light #x-settings-page #x-avatar-settings-list p { color: #536471 !important; }
+                #x-social-screen.x-theme-light #x-settings-page #x-avatar-settings-list div[style*="border:2px solid #333"] { border-color: #cfd9de !important; }
             `;
             document.head.appendChild(s);
         };
@@ -546,29 +636,29 @@
                         background:#000; z-index:9001; overflow-y:auto;
                         transform:translateX(-100%);
                         transition:transform .28s cubic-bezier(.22,.8,.24,1);
-                        border-right:1px solid rgba(255,255,255,.06);
+                        border-right:1px solid rgba(255,255,255,.08);
                     }
                     #x-side-drawer.open{ transform:translateX(0); }
                     #x-drawer-profile{ padding:72px 28px 32px; }
                     #x-drawer-avatar{
                         width:56px; height:56px; border-radius:50%; object-fit:cover;
                         display:block; cursor:pointer; margin-bottom:14px;
-                        border:2px solid rgba(255,255,255,.1);
+                        border:2px solid rgba(255,255,255,.12);
                     }
-                    #x-drawer-name{ font-size:calc(20px * var(--app-font-scale, 1)); font-weight:800; color:#fff; line-height:1.2; letter-spacing:-.3px; }
+                    #x-drawer-name{ font-size:calc(20px * var(--app-font-scale, 1)); font-weight:800; color:#e7e9ea; line-height:1.2; letter-spacing:-.3px; }
                     #x-drawer-handle{ font-size:calc(14px * var(--app-font-scale, 1)); color:#71767b; margin-top:3px; }
                     #x-drawer-stats{ display:flex; gap:20px; margin-top:14px; font-size:calc(14px * var(--app-font-scale, 1)); color:#71767b !important; }
                     #x-drawer-stats span{ color:#71767b !important; }
-                    #x-drawer-stats b{ color:#fff !important; font-weight:700; font-size:calc(15px * var(--app-font-scale, 1)); }
+                    #x-drawer-stats b{ color:#e7e9ea !important; font-weight:700; font-size:calc(15px * var(--app-font-scale, 1)); }
                     /* 侧边栏菜单：大图标大文字，参考图风格 */
                     #x-drawer-menu{ margin-top:28px; display:flex; flex-direction:column; }
                     #x-drawer-menu .x-drawer-item{
                         display:flex; align-items:center; gap:18px;
-                        padding:14px 0; font-size:calc(16px * var(--app-font-scale, 1)); font-weight:700; color:#fff;
+                        padding:14px 0; font-size:calc(16px * var(--app-font-scale, 1)); font-weight:700; color:#e7e9ea;
                         transition:background .18s ease; -webkit-tap-highlight-color:transparent;
                     }
-                    #x-drawer-menu .x-drawer-item:active{ background:rgba(255,255,255,.06); }
-                    #x-drawer-menu .x-drawer-item svg{ width:26px; height:26px; fill:#fff; flex:none; }
+                    #x-drawer-menu .x-drawer-item:active{ background:rgba(255,255,255,.08); }
+                    #x-drawer-menu .x-drawer-item svg{ width:26px; height:26px; fill:#e7e9ea; flex:none; }
                     #x-drawer-menu .x-drawer-sep{ display:none; }
                     #x-drawer-menu #x-drawer-menu-profile,
                     #x-drawer-menu #x-drawer-menu-settings,
@@ -591,17 +681,19 @@
                     }
                     /* 首页右上角设置已移入侧边栏 */
                     #x-social-screen.x-on-home .x-top-bar .x-settings{ display:none !important; }
-                    #x-social-screen.day-mode #x-side-drawer{ background:#fff; }
-                    #x-social-screen.day-mode #x-drawer-name,
-                    #x-social-screen.day-mode #x-drawer-stats b,
-                    #x-social-screen.day-mode #x-drawer-menu .x-drawer-item{ color:#0f1419 !important; }
-                    #x-social-screen.day-mode #x-drawer-handle,
-                    #x-social-screen.day-mode #x-drawer-stats,
-                    #x-social-screen.day-mode #x-drawer-stats span{ color:#536471 !important; }
-                    #x-social-screen.day-mode #x-drawer-menu .x-drawer-item svg{ fill:#0f1419; }
-                    #x-social-screen.day-mode #x-drawer-avatar{ border-color:rgba(0,0,0,.08); }
-                    #x-social-screen.day-mode #x-side-drawer{ border-right-color:rgba(0,0,0,.06); }
-                    #x-social-screen.day-mode #x-drawer-menu .x-drawer-bottom-group{ border-top-color:rgba(0,0,0,.08); }
+                    /* 侧边栏跟随 X 自身主题类 .x-theme-light：深色主题黑底，浅色主题白底 */
+                    #x-social-screen.x-theme-light #x-side-drawer{ background:#fff; }
+                    #x-social-screen.x-theme-light #x-drawer-name,
+                    #x-social-screen.x-theme-light #x-drawer-stats b,
+                    #x-social-screen.x-theme-light #x-drawer-menu .x-drawer-item{ color:#0f1419 !important; }
+                    #x-social-screen.x-theme-light #x-drawer-handle,
+                    #x-social-screen.x-theme-light #x-drawer-stats,
+                    #x-social-screen.x-theme-light #x-drawer-stats span{ color:#536471 !important; }
+                    #x-social-screen.x-theme-light #x-drawer-menu .x-drawer-item svg{ fill:#0f1419; }
+                    #x-social-screen.x-theme-light #x-drawer-menu .x-drawer-item:active{ background:rgba(0,0,0,.05); }
+                    #x-social-screen.x-theme-light #x-drawer-avatar{ border-color:rgba(0,0,0,.08); }
+                    #x-social-screen.x-theme-light #x-side-drawer{ border-right-color:rgba(0,0,0,.08); }
+                    #x-social-screen.x-theme-light #x-drawer-menu .x-drawer-bottom-group{ border-top-color:rgba(0,0,0,.08); }
                 `;
                 document.head.appendChild(style);
             }
@@ -2031,8 +2123,9 @@
                 setTimeout(() => t.remove(), 1400);
             };
 
-            // 设置页全局一次性注入液态玻璃 CSS（只做一次）
+            // 设置页全局一次性注入 CSS（复用顶部已定义的统一主题版本，避免两套样式互相覆盖）
             const __injectSettingsLiquidGlass = () => {
+                if (typeof window.__xInjectSettingsLiquidGlass === 'function') { window.__xInjectSettingsLiquidGlass(); return; }
                 if (document.getElementById('x-settings-liquid-glass')) return;
                 const s = document.createElement('style');
                 s.id = 'x-settings-liquid-glass';
@@ -3641,6 +3734,99 @@
         if (!watchScreen()) {
             const t = setInterval(() => { if (watchScreen()) clearInterval(t); }, 400);
         }
+    })();
+
+    // 编辑个人资料：头像 / 封面背景 改为从相册选择图片上传（不再弹链接输入框）
+    (function installXProfileAlbumUpload() {
+        if (window.__xProfileAlbumUploadInstalled) return;
+        window.__xProfileAlbumUploadInstalled = true;
+        let fileInput = null, pickKind = 'avatar';
+        const ensureInput = () => {
+            if (fileInput && document.body.contains(fileInput)) return fileInput;
+            fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'image/*';
+            fileInput.id = 'x-profile-album-input';
+            fileInput.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+            fileInput.addEventListener('change', () => {
+                const file = fileInput.files && fileInput.files[0];
+                const kind = pickKind;
+                fileInput.value = '';
+                if (!file) return;
+                if (file.type && file.type.indexOf('image/') !== 0) return;
+                const fr = new FileReader();
+                fr.onload = () => {
+                    const raw = String(fr.result || '');
+                    if (!raw) return;
+                    const maxDim = kind === 'avatar' ? 800 : 1600;
+                    const apply = (out) => {
+                        const el = document.getElementById(kind === 'avatar' ? 'edit-main-avatar' : 'edit-cover-image');
+                        if (el) el.src = out;
+                    };
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+                            if (!w || !h) { apply(raw); return; }
+                            if (w <= maxDim && h <= maxDim && file.size <= 600 * 1024) { apply(raw); return; }
+                            const scale = Math.min(1, maxDim / Math.max(w, h));
+                            const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+                            const cv = document.createElement('canvas');
+                            cv.width = cw; cv.height = ch;
+                            const ctx = cv.getContext('2d');
+                            ctx.drawImage(img, 0, 0, cw, ch);
+                            let out = cv.toDataURL('image/webp', 0.9);
+                            if (!out || out.indexOf('data:image/') !== 0) out = cv.toDataURL('image/jpeg', 0.9);
+                            apply(out);
+                        } catch (e) { apply(raw); }
+                    };
+                    img.onerror = () => apply(raw);
+                    img.src = raw;
+                };
+                fr.readAsDataURL(file);
+            });
+            document.body.appendChild(fileInput);
+            return fileInput;
+        };
+        const pick = (kind) => {
+            pickKind = kind;
+            const inp = ensureInput();
+            try { inp.value = ''; } catch (e) { }
+            inp.click();
+        };
+        // 捕获阶段拦截编辑弹层里的头像 / 封面编辑按钮，阻止原生 prompt 弹窗
+        document.addEventListener('click', (e) => {
+            const t = e.target;
+            if (!t || !t.closest) return;
+            const modal = t.closest('#edit-profile-modal');
+            if (!modal) return;
+            if (t.closest('.avatar-edit-btn')) {
+                e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+                pick('avatar');
+            } else if (t.closest('.cover-edit-btn')) {
+                e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+                pick('cover');
+            }
+        }, true);
+        // 同时替换全局函数，确保任何代码直接调用 editAvatarImage()/editCoverImage() 也走相册
+        const patchFns = () => {
+            let done = 0;
+            if (typeof window.editAvatarImage === 'function' && !window.editAvatarImage.__xAlbum) {
+                const f = function () { pick('avatar'); }; f.__xAlbum = true;
+                try { window.editAvatarImage = f; done++; } catch (e) { }
+            }
+            if (typeof window.editCoverImage === 'function' && !window.editCoverImage.__xAlbum) {
+                const f = function () { pick('cover'); }; f.__xAlbum = true;
+                try { window.editCoverImage = f; done++; } catch (e) { }
+            }
+            return done;
+        };
+        let tries = 0;
+        const timer = setInterval(() => {
+            patchFns();
+            if (++tries > 40) clearInterval(timer);
+        }, 500);
+        patchFns();
     })();
 
     // 本脚本在 db.js 之后、pp.js(defer) 之前执行；db 对象在 db.js 解析时即创建

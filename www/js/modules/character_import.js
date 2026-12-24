@@ -210,14 +210,155 @@ function setupAddCharModal() {
     });
 }
 
+const CARD_DEFAULT_AVATAR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==';
+
+function _readFileAsArrayBuffer(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = () => reject(new Error('读取文件失败。'));
+        reader.readAsArrayBuffer(file);
+    });
+}
+
+function _readFileAsText(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = () => reject(new Error('读取JSON文件失败。'));
+        reader.readAsText(file, 'UTF-8');
+    });
+}
+
+function _readFileAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = () => reject(new Error('读取图片失败。'));
+        reader.readAsDataURL(file);
+    });
+}
+
+/* 酒馆卡文本块：可能是裸 JSON，也可能是 UTF-8 JSON 的 base64（标准 chara/ccv3 写法） */
+function _parseCardJsonText(raw) {
+    const s = String(raw == null ? '' : raw).replace(/^\uFEFF/, '').trim();
+    if (!s) return null;
+    try {
+        const o = JSON.parse(s);
+        if (o && typeof o === 'object') return o;
+    } catch (e) { /* 继续按 base64 解 */ }
+    let b64 = s.replace(/\s+/g, '');
+    if (!b64 || !/^[A-Za-z0-9+/_\-]+=*$/.test(b64)) return null;
+    if (/[-_]/.test(b64)) b64 = b64.replace(/-/g, '+').replace(/_/g, '/');
+    b64 += '='.repeat((4 - (b64.length % 4)) % 4);
+    let bin;
+    try { bin = atob(b64); } catch (e) { return null; }
+    try {
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const txt = new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '').trim();
+        const o = JSON.parse(txt);
+        if (o && typeof o === 'object') return o;
+    } catch (e) { /* 不是有效 JSON */ }
+    return null;
+}
+
+/* zTXt / 压缩 iTXt 用：PNG 里的压缩流是 zlib 格式，浏览器自带 DecompressionStream 就能解 */
+async function _inflateCardBytes(bytes) {
+    try {
+        if (typeof DecompressionStream !== 'function' || typeof Response !== 'function') return null;
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+        const buf = await new Response(stream).arrayBuffer();
+        return new Uint8Array(buf);
+    } catch (e) {
+        return null;
+    }
+}
+
+/* 解析 PNG 的 tEXt / zTXt / iTXt 文本块，只取 chara / ccv3 两种关键字 */
+async function _parseCardTextChunk(type, chunk) {
+    let sep = -1;
+    for (let i = 0; i < chunk.length; i++) {
+        if (chunk[i] === 0) { sep = i; break; }
+    }
+    if (sep < 0) return null;
+    const keyword = new TextDecoder('utf-8').decode(chunk.slice(0, sep)).trim().toLowerCase();
+    if (keyword !== 'chara' && keyword !== 'ccv3') return null;
+    let textBytes = null;
+    if (type === 'tEXt') {
+        textBytes = chunk.slice(sep + 1);
+    } else if (type === 'zTXt') {
+        // keyword \0 compressionMethod(1) compressedText
+        textBytes = await _inflateCardBytes(chunk.slice(sep + 2));
+    } else if (type === 'iTXt') {
+        // keyword \0 compressionFlag(1) compressionMethod(1) languageTag \0 translatedKeyword \0 text
+        const compFlag = chunk[sep + 1];
+        let p = sep + 3;
+        while (p < chunk.length && chunk[p] !== 0) p++;
+        p++;
+        while (p < chunk.length && chunk[p] !== 0) p++;
+        p++;
+        if (p > chunk.length) return null;
+        const body = chunk.slice(p);
+        textBytes = compFlag === 1 ? await _inflateCardBytes(body) : body;
+    }
+    if (!textBytes || !textBytes.length) return null;
+    const rawText = new TextDecoder('utf-8').decode(textBytes);
+    const data = _parseCardJsonText(rawText);
+    if (!data) return null;
+    return { keyword, data };
+}
+
+/* 把各种酒馆卡结构统一成一张「卡面对象」：
+   - V2/V3：{ spec, data: { name, description, ... } } → 取 data
+   - 极少数导出多套了几层 data.data → 往里拆
+   - 少数混合卡外层也有 name/description，内层空字段不覆盖外层的非空字段 */
+function _resolveCharData(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+    let inner = raw.data;
+    if (!inner || typeof inner !== 'object' || Array.isArray(inner)) return raw;
+    let guard = 0;
+    while (guard++ < 3 && inner && typeof inner === 'object' && !Array.isArray(inner) &&
+        !('name' in inner) && !('description' in inner) && !('personality' in inner) &&
+        inner.data && typeof inner.data === 'object' && !Array.isArray(inner.data)) {
+        inner = inner.data;
+    }
+    if (!inner || typeof inner !== 'object' || Array.isArray(inner)) return raw;
+    const outerLooksLikeCard = ('name' in raw) || ('description' in raw) || ('personality' in raw) || ('first_mes' in raw);
+    if (!outerLooksLikeCard) return inner;
+    const merged = Object.assign({}, raw);
+    Object.keys(inner).forEach(k => {
+        const v = inner[k];
+        if (v === '' || v == null) { if (merged[k] === undefined) merged[k] = v; return; }
+        merged[k] = v;
+    });
+    return merged;
+}
+
+/* 角色人设 = description + personality + scenario 合并（酒馆里这三栏都是角色设定的一部分；
+   很多卡 description 是空的，人设写在 personality / scenario 里，之前只读 description 所以是空白的） */
+function _extractCardPersona(charData) {
+    if (!charData || typeof charData !== 'object') return '';
+    const txt = v => (typeof v === 'string' ? v.trim() : '');
+    const desc = txt(charData.description) || txt(charData.char_persona) || txt(charData.persona);
+    const personality = txt(charData.personality) || txt(charData.char_personality);
+    const scenario = txt(charData.scenario) || txt(charData.world_scenario);
+    const parts = [];
+    if (desc) parts.push(desc);
+    if (personality && (!desc || !desc.includes(personality))) parts.push('【性格】\n' + personality);
+    if (scenario && (!desc || !desc.includes(scenario))) parts.push('【场景/背景】\n' + scenario);
+    return parts.join('\n\n');
+}
+
 async function handleCharacterImport(file) {
     if (!file) return;
     showToast('正在解析角色卡...');
     try {
         let result;
-        if (file.name.endsWith('.png')) {
+        const lowerName = String(file.name || '').toLowerCase();
+        if (lowerName.endsWith('.png') || file.type === 'image/png') {
             result = await parseCharPng(file);
-        } else if (file.name.endsWith('.json')) {
+        } else if (lowerName.endsWith('.json') || file.type === 'application/json') {
             result = await parseCharJson(file);
         } else {
             throw new Error('不支持的文件格式。请选择 .png 或 .json 文件。');
@@ -232,101 +373,60 @@ async function handleCharacterImport(file) {
     }
 }
 
-function parseCharPng(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsArrayBuffer(file);
-        reader.onload = (e) => {
-            try {
-                const buffer = e.target.result;
-                const view = new DataView(buffer);
-                const signature = [137, 80, 78, 71, 13, 10, 26, 10];
-                for (let i = 0; i < signature.length; i++) {
-                    if (view.getUint8(i) !== signature[i]) {
-                        return reject(new Error('文件不是一个有效的PNG。'));
-                    }
-                }
+async function parseCharPng(file) {
+    const buffer = await _readFileAsArrayBuffer(file);
+    const view = new DataView(buffer);
+    if (view.byteLength < 8) throw new Error('文件不是一个有效的PNG。');
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    for (let i = 0; i < signature.length; i++) {
+        if (view.getUint8(i) !== signature[i]) {
+            throw new Error('文件不是一个有效的PNG。');
+        }
+    }
 
-                let offset = 8;
-                let charaData = null;
+    let offset = 8;
+    const found = {};
+    while (offset + 8 <= view.byteLength) {
+        const length = view.getUint32(offset);
+        if (length > view.byteLength - offset - 12) break; // 坏块保护
+        const type = String.fromCharCode(view.getUint8(offset + 4), view.getUint8(offset + 5), view.getUint8(offset + 6), view.getUint8(offset + 7));
+        if (type === 'tEXt' || type === 'zTXt' || type === 'iTXt') {
+            const chunk = new Uint8Array(buffer, offset + 8, length);
+            let parsed = null;
+            try { parsed = await _parseCardTextChunk(type, chunk); } catch (e) { parsed = null; }
+            if (parsed && !found[parsed.keyword]) found[parsed.keyword] = parsed.data;
+        }
+        offset += 12 + length;
+        if (type === 'IEND') break;
+    }
 
-                while (offset < view.byteLength) {
-                    const length = view.getUint32(offset);
-                    const type = String.fromCharCode(view.getUint8(offset + 4), view.getUint8(offset + 5), view.getUint8(offset + 6), view.getUint8(offset + 7));
-                    
-                    if (type === 'tEXt') {
-                        const textChunk = new Uint8Array(buffer, offset + 8, length);
-                        let separatorIndex = -1;
-                        for(let i = 0; i < textChunk.length; i++) {
-                            if (textChunk[i] === 0) {
-                                separatorIndex = i;
-                                break;
-                            }
-                        }
+    // V3 卡有的只有 ccv3 块、没有 chara 块；两个都有时优先 ccv3（字段更全）
+    const charaData = found.ccv3 || found.chara || null;
+    if (!charaData) {
+        throw new Error('在PNG中未找到有效的角色数据 (tEXt chunk not found or invalid)。');
+    }
 
-                        if (separatorIndex !== -1) {
-                            const keyword = new TextDecoder('utf-8').decode(textChunk.slice(0, separatorIndex));
-                            if (keyword === 'chara') {
-                                const base64Data = new TextDecoder('utf-8').decode(textChunk.slice(separatorIndex + 1));
-                                try {
-                                    const decodedString = atob(base64Data);
-                                    const bytes = new Uint8Array(decodedString.length);
-                                    for (let i = 0; i < decodedString.length; i++) {
-                                        bytes[i] = decodedString.charCodeAt(i);
-                                    }
-                                    const utf8Decoder = new TextDecoder('utf-8');
-                                    charaData = JSON.parse(utf8Decoder.decode(bytes));
-                                    break;
-                                } catch (decodeError) {
-                                    return reject(new Error(`解析角色数据失败: ${decodeError.message}`));
-                                }
-                            }
-                        }
-                    }
-                    offset += 12 + length;
-                }
-
-                if (charaData) {
-                    const imageReader = new FileReader();
-                    imageReader.readAsDataURL(file);
-                    imageReader.onload = (imgEvent) => {
-                        resolve({ data: charaData, avatar: imgEvent.target.result });
-                    };
-                    imageReader.onerror = () => {
-                        resolve({ data: charaData, avatar: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==' });
-                    };
-                } else {
-                    reject(new Error('在PNG中未找到有效的角色数据 (tEXt chunk not found or invalid)。'));
-                }
-            } catch (error) {
-                reject(new Error(`解析PNG失败: ${error.message}`));
-            }
-        };
-        reader.onerror = () => reject(new Error('读取PNG文件失败。'));
-    });
+    let avatar;
+    try {
+        avatar = await _readFileAsDataURL(file);
+    } catch (e) {
+        avatar = CARD_DEFAULT_AVATAR;
+    }
+    return { data: charaData, avatar };
 }
 
-function parseCharJson(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsText(file, 'UTF-8');
-        reader.onload = (e) => {
-            try {
-                const data = JSON.parse(e.target.result);
-                resolve({ data: data, avatar: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==' });
-            } catch (error) {
-                reject(new Error(`解析JSON失败: ${error.message}`));
-            }
-        };
-        reader.onerror = () => reject(new Error('读取JSON文件失败。'));
-    });
+async function parseCharJson(file) {
+    const text = await _readFileAsText(file);
+    const data = _parseCardJsonText(text);
+    if (!data) throw new Error('解析JSON失败: 内容不是有效的角色卡 JSON。');
+    return { data: data, avatar: CARD_DEFAULT_AVATAR };
 }
 
 async function createCharacterFromData(data, avatar) {
     if (typeof window.mieEnsureTableLoaded === 'function') {
         try { await window.mieEnsureTableLoaded('worldBooks'); } catch (e) { }
     }
-    const charData = data.data || data;
+    const charData = _resolveCharData(data);
 
     if (!charData || !charData.name) {
         throw new Error('角色卡数据无效，缺少角色名称。');
@@ -337,11 +437,12 @@ async function createCharacterFromData(data, avatar) {
         id: `char_${Date.now()}`,
         realName: charData.name || '未命名',
         remarkName: charData.name || '未命名',
-        persona: charData.description || charData.persona || '',
+        /* 人设：description / personality / scenario 合并（兼容 V1 的 char_persona / world_scenario） */
+        persona: _extractCardPersona(charData),
         /* 角色卡里带的开场白（第一条主开场白 + alternate_greetings），线下「此时此刻」读它当其他开场白 */
         tmCardGreetings: (() => {
-            const src = (charData.data && (charData.data.first_mes || charData.data.alternate_greetings)) ? charData.data : charData;
-            const list = [src.first_mes].concat(Array.isArray(src.alternate_greetings) ? src.alternate_greetings : []);
+            const src = (charData.data && typeof charData.data === 'object' && (charData.data.first_mes || charData.data.alternate_greetings || charData.data.char_greeting)) ? charData.data : charData;
+            const list = [src.first_mes || src.char_greeting].concat(Array.isArray(src.alternate_greetings) ? src.alternate_greetings : []);
             return list.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
         })(),
         avatar: avatar || 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==',
@@ -386,8 +487,12 @@ async function createCharacterFromData(data, avatar) {
 
     const importedWorldBookIds = [];
     
-    if (charData.character_book && Array.isArray(charData.character_book.entries)) {
-        const categoryName = data.name || charData.name;
+    const rawBook = charData.character_book || (data && data.character_book) || (data && data.data && data.data.character_book);
+    // character_book.entries 标准是数组，少数导出是 { uid: entry } 的对象
+    const bookEntries = rawBook ? (Array.isArray(rawBook.entries) ? rawBook.entries
+        : (rawBook.entries && typeof rawBook.entries === 'object' ? Object.values(rawBook.entries) : null)) : null;
+    if (bookEntries && bookEntries.length) {
+        const categoryName = charData.name || (data && data.name) || '导入的角色设定';
         
         let folderId = null;
         let folder = db.worldBooks.find(item => item.type === 'folder' && item.name === categoryName && !item.parentId);
@@ -403,10 +508,15 @@ async function createCharacterFromData(data, avatar) {
             });
         }
 
-        charData.character_book.entries.forEach(entry => {
-            const name = entry.comment;
-            const content = entry.content;
-            if (name && content) {
+        bookEntries.forEach((entry, entryIdx) => {
+            if (!entry || typeof entry !== 'object') return;
+            const content = typeof entry.content === 'string' ? entry.content : '';
+            // 有些卡条目标题(comment)是空的：用第一个关键词/序号兜底，别把整条设定丢掉
+            const _keysRaw = Array.isArray(entry.keys) ? entry.keys.join(',') : (typeof entry.keys === 'string' ? entry.keys : '');
+            const name = String(entry.comment || entry.name || entry.memo || '').trim()
+                || (_keysRaw ? String(_keysRaw).split(',')[0].trim() : '')
+                || ('设定条目' + (entryIdx + 1));
+            if (name && content && content.trim()) {
                 // 策略：内容相同则复用，内容不同则重命名导入
                 const exactMatch = db.worldBooks.find(wb => wb.name.toLowerCase() === name.toLowerCase() && wb.content === content);
                 if (exactMatch) {
@@ -581,6 +691,27 @@ async function createCharacterFromData(data, avatar) {
     // 联系人页同步刷新：酒馆卡导入的角色立刻出现在联系人卡片里
     if (typeof renderContactList === 'function') { try { renderContactList(); } catch (e) { /* 忽略 */ } }
     showToast(`角色“${newChar.remarkName}”导入成功！`);
+    if (!newChar.persona) {
+        setTimeout(() => { showToast('提示：这张卡里没写人设文字（description / personality / scenario 都为空），需要到聊天设置里手动补一下'); }, 2400);
+    }
+}
+
+/* 把用户确认后的名字写回卡片数据（兼容 V1 扁平 / V2、V3 data 嵌套 / 多层 data.data） */
+function _setCardName(raw, newName) {
+    if (!raw || typeof raw !== 'object') return;
+    if (raw.name !== undefined) raw.name = newName;
+    let inner = raw.data;
+    if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+        let guard = 0;
+        while (guard++ < 5 && inner && typeof inner === 'object' && !Array.isArray(inner)) {
+            if (inner.name !== undefined || inner.description !== undefined || inner.personality !== undefined || !inner.data) {
+                inner.name = newName;
+                break;
+            }
+            inner = inner.data;
+        }
+    }
+    if (raw.name === undefined && !raw.data) raw.name = newName;
 }
 
 function setupImportConfirmModal() {
@@ -599,13 +730,7 @@ function setupImportConfirmModal() {
         if (!newName) return showToast('请输入角色真名');
 
         // 更新名字
-        if (pendingImportData.data.data) {
-            // 适配 V2 格式 (data.data.name)
-            pendingImportData.data.data.name = newName;
-        } else {
-            // 适配 V1 格式 (data.name)
-            pendingImportData.data.name = newName;
-        }
+        _setCardName(pendingImportData.data, newName);
 
         try {
             await createCharacterFromData(pendingImportData.data, pendingImportData.avatar);
@@ -632,12 +757,8 @@ function showImportConfirmModal(data, avatar) {
     pendingImportData = { data, avatar };
     
     // 获取原始名字
-    let originalName = '';
-    if (data.data && data.data.name) {
-        originalName = data.data.name;
-    } else if (data.name) {
-        originalName = data.name;
-    }
+    const resolved = _resolveCharData(data) || {};
+    const originalName = resolved.name || (data && data.name) || '';
 
     nameInput.value = originalName;
     modal.classList.add('visible');

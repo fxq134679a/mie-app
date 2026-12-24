@@ -949,50 +949,192 @@
         }, true);
     }
 
-    // 「正在关注」只让设置里勾选的授权角色发帖：给原生请求的 system prompt 追加一条约束
-    let clauseOn = false, clauseText = '';
-    async function refreshNative(label) {
-        if (typeof window.refreshXTweets !== 'function') return;
+    // ---------- 「正在关注」只让设置里勾选的授权角色发帖（屏蔽路人/未绑定角色） ----------
+    const _normKey = (s) => String(s == null ? '' : s).trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+    const _cleanHandle = (h) => String(h == null ? '' : h).trim().replace(/^@+/, '');
+    const DEF_AVATAR = 'https://i.postimg.cc/4xmx7V4R/mmexport1759081128356.jpg';
+    async function _readXSettings() {
+        const keys = ['xSettings_' + (window.currentAccountId || 'main'), 'xSettings_main'];
+        // 优先返回带 boundCharacters 的记录；其次任意可用设置
+        for (let i = 0; i < keys.length; i++) {
+            const r = await idbGet(keys[i]);
+            if (r && Array.isArray(r.boundCharacters)) return r;
+        }
+        for (let i = 0; i < keys.length; i++) {
+            const r = await idbGet(keys[i]);
+            if (r) return r;
+        }
+        return null;
+    }
+    async function _loadCharacterMap() {
+        const map = new Map();
+        const add = (c) => {
+            if (!c || c.id == null) return;
+            const k = String(c.id);
+            const prev = map.get(k);
+            if (!prev) { map.set(k, c); return; }
+            // 合并两份来源，保留更完整的字段（如 xName/xHandle/头像）
+            const merged = Object.assign({}, prev, c);
+            Object.keys(prev).forEach((key) => {
+                if ((merged[key] == null || merged[key] === '') && prev[key] != null && prev[key] !== '') merged[key] = prev[key];
+            });
+            map.set(k, merged);
+        };
+        // 先读聊天表，再让主应用内存里的角色数组覆盖（后者通常字段更全）
         try {
-            if (label === '正在关注') {
-                const names = await allowedPosters();
-                if (names) { clauseText = names; clauseOn = true; }
+            if (window.db && window.db.chats && typeof window.db.chats.toArray === 'function') {
+                (await window.db.chats.toArray()).forEach(add);
             }
-            await window.refreshXTweets();
-        } finally { clauseOn = false; clauseText = ''; }
+        } catch (e) { }
+        try { ((window.db && Array.isArray(window.db.characters)) ? window.db.characters : []).forEach(add); } catch (e) { }
+        return map;
+    }
+    async function _loadXProfiles() {
+        const map = {};
+        try {
+            const d = await dbp();
+            if (!d || !d.objectStoreNames.contains('xCharacterProfiles')) return map;
+            const all = await new Promise((resolve) => {
+                try {
+                    const r = d.transaction('xCharacterProfiles', 'readonly').objectStore('xCharacterProfiles').getAll();
+                    r.onsuccess = () => resolve(r.result || []);
+                    r.onerror = () => resolve([]);
+                } catch (e) { resolve([]); }
+            });
+            all.forEach((p) => { if (p && (p.characterId != null || p.id != null)) map[String(p.characterId != null ? p.characterId : p.id)] = p; });
+        } catch (e) { }
+        return map;
     }
     async function allowedPosters() {
-        const r = await idbGet('xSettings_main');
-        if (!r || !r.characterBinding || !Array.isArray(r.boundCharacters) || !r.boundCharacters.length) return null;
-        const ids = r.boundCharacters;
-        const chars = ((window.db && window.db.characters) || []).filter(c => ids.indexOf(c.id) !== -1);
-        if (!chars.length) return null;
-        return chars.map(c => (c.xName || c.name || c.remarkName || '角色')
-            + (c.xHandle ? ' @' + String(c.xHandle).replace(/^@/, '') : '')).join('、');
+        const r = await _readXSettings();
+        if (!r || r.characterBinding === false) return [];
+        const ids = Array.isArray(r.boundCharacters) ? r.boundCharacters.map(String) : [];
+        if (!ids.length) return [];
+        const [cmap, pmap] = await Promise.all([_loadCharacterMap(), _loadXProfiles()]);
+        const out = [];
+        const seen = new Set();
+        for (let i = 0; i < ids.length; i++) {
+            const id = ids[i];
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const c = cmap.get(id) || {};
+            const p = pmap[id] || {};
+            const name = p.xName || c.xName || c.name || c.remarkName || '';
+            const handle = _cleanHandle(p.xHandle || c.xHandle || c.handle || '');
+            if (!name && !handle) continue;
+            const canonName = name || handle;
+            const canonHandle = handle || canonName;
+            const keys = [canonName, canonHandle, p.xName, p.xHandle, c.name, c.remarkName, c.xName, c.xHandle]
+                .map(_normKey).filter(Boolean);
+            out.push({
+                id: id,
+                name: canonName,
+                handle: canonHandle,
+                avatar: p.xAvatar || c.xAvatar || c.xAvatarUrl || (c.settings && c.settings.aiAvatar) || c.avatar || '',
+                bio: p.xBio || c.xBio || '',
+                verified: !!(p.xVerified != null ? p.xVerified : (c.xVerified != null ? c.xVerified : c.verified)),
+                keys: [...new Set(keys)]
+            });
+        }
+        return out;
+    }
+    function _posterPrompt(posters) {
+        if (!posters.length) {
+            return '\n\n【「正在关注」作者强制限制（最高优先级）】\n用户没有在设置里授权任何角色在「正在关注」发帖，因此 followingTweets 必须是空数组 []，绝对不要生成路人、网友、媒体或任何虚构账号的推文。forYouTweets 正常生成。';
+        }
+        const lines = posters.map((p, i) => (i + 1) + '. ' + p.name + (p.handle ? ' (@' + p.handle + ')' : '') + (p.bio ? ' — ' + String(p.bio).slice(0, 100) : '') + (p.avatar ? ' [avatar:' + p.avatar + ']' : '')).join('\n');
+        return '\n\n【「正在关注」作者强制限制（最高优先级，必须严格遵守）】\n「followingTweets」数组里的每一条推文，作者必须是且只能是下面这些已在设置里授权发帖的绑定角色：\n'
+            + lines + '\n'
+            + '要求：\n'
+            + '- 每条推文的 user.name 必须与上面角色名完全一致，user.handle 必须是上面给出的 @handle，user.avatar 使用上面给出的头像；\n'
+            + '- 「followingTweets」里绝对禁止出现路人、网友、媒体、匿名用户、NPC、未列出的角色或自创账号，也不要写“网友评论”式作者；\n'
+            + '- 每位授权角色可以发 1-5 条推文（若只有 1 位授权角色，可由该角色发 5 条），总条数 5-10 条，内容要贴合各自人设、口吻和近况；\n'
+            + '- 「forYouTweets」不受此限制，可以包含路人和其他账号。';
+    }
+    function _parseModelObj(txt) {
+        const raw = String(txt || '').replace(/```json/gi, '').replace(/```/g, '').trim();
+        const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+        if (a === -1 || b <= a) return null;
+        try { return JSON.parse(raw.slice(a, b + 1)); } catch (e) { return null; }
+    }
+    function _filterFollowingText(txt, posters) {
+        const obj = _parseModelObj(txt);
+        if (!obj || !Array.isArray(obj.followingTweets)) return null;
+        const map = new Map();
+        posters.forEach((p) => p.keys.forEach((k) => { if (!map.has(k)) map.set(k, p); }));
+        const out = [];
+        obj.followingTweets.forEach((t) => {
+            if (!t || typeof t !== 'object') return;
+            const u = (t.user && typeof t.user === 'object') ? t.user : {};
+            const p = map.get(_normKey(u.name)) || map.get(_normKey(u.handle));
+            if (!p) return;
+            t.user = Object.assign({}, u, {
+                name: p.name,
+                handle: '@' + _cleanHandle(p.handle),
+                avatar: p.avatar || u.avatar || DEF_AVATAR,
+                verified: !!p.verified
+            });
+            out.push(t);
+        });
+        obj.followingTweets = out;
+        return JSON.stringify(obj);
+    }
+    function _isXTweetGenBody(raw) {
+        if (typeof raw !== 'string') return null;
+        if (raw.indexOf('forYouTweets') === -1 || raw.indexOf('followingTweets') === -1) return null;
+        try {
+            const j = JSON.parse(raw);
+            if (!j || typeof j !== 'object') return null;
+            if (Array.isArray(j.messages)) {
+                const sys = j.messages.find((m) => m && m.role === 'system') || j.messages[0];
+                if (sys && typeof sys.content === 'string' && sys.content.indexOf('正在关注') !== -1 && sys.content.indexOf('为你推荐') !== -1) return j;
+            }
+        } catch (e) { }
+        return null;
+    }
+    async function refreshNative(label) {
+        // 兼容旧入口：真正的限制在 fetch 层统一拦截（包含自动生成与手动刷新）
+        if (typeof window.refreshXTweets !== 'function') return;
+        await window.refreshXTweets();
     }
     function installFetchClause() {
         if (window.__xTlFetchWrapped) return;
         window.__xTlFetchWrapped = true;
         const orig = window.fetch;
         window.fetch = function (input, init) {
-            if (clauseOn && init && typeof init.body === 'string' && init.body.indexOf('正在关注') !== -1) {
-                clauseOn = false;
+            const reqObj = (init && typeof init.body === 'string') ? _isXTweetGenBody(init.body) : null;
+            if (!reqObj) return orig.call(this, input, init);
+            return allowedPosters().catch(() => []).then((posters) => {
                 try {
-                    const j = JSON.parse(init.body);
-                    const add = '\n\n【本次追加要求（最高优先级）】：「正在关注」分组只允许由这些已授权发帖角色发布：'
-                        + clauseText + '。要贴合各自人设、说话风格与近况；「正在关注」不要出现路人账号或未授权角色的推文；「为你推荐」不受此限制。';
-                    let hit = null;
-                    if (Array.isArray(j.messages)) {
-                        hit = j.messages.filter(m => m && typeof m.content === 'string' && m.content.indexOf('正在关注') !== -1)[0] || null;
-                        if (hit) hit.content += add;
-                    } else if (Array.isArray(j.contents)) {
-                        const p = j.contents[0] && j.contents[0].parts && j.contents[0].parts[0];
-                        if (p && typeof p.text === 'string' && p.text.indexOf('正在关注') !== -1) { p.text += add; hit = p; }
+                    const msgs = Array.isArray(reqObj.messages) ? reqObj.messages : null;
+                    const sys = msgs ? (msgs.find((m) => m && m.role === 'system') || msgs[0]) : null;
+                    if (sys && typeof sys.content === 'string' && sys.content.indexOf('【「正在关注」作者强制限制') === -1) {
+                        sys.content += _posterPrompt(posters);
                     }
-                    if (hit) init = Object.assign({}, init, { body: JSON.stringify(j) });
-                } catch (err) { }
-            }
-            return orig.call(this, input, init);
+                } catch (e) { }
+                const newInit = Object.assign({}, init, { body: JSON.stringify(reqObj) });
+                return orig.call(this, input, newInit).then((res) => {
+                    if (!res || !res.ok) return res;
+                    const ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+                    if (ct && ct.indexOf('json') === -1 && ct.indexOf('event-stream') !== -1) return res;
+                    return res.clone().json().then((j) => {
+                        try {
+                            const ch = j && j.choices && j.choices[0];
+                            const msg = ch && (ch.message || ch.delta);
+                            if (msg && typeof msg.content === 'string' && msg.content.indexOf('followingTweets') !== -1) {
+                                const fixed = _filterFollowingText(msg.content, posters);
+                                if (fixed != null) {
+                                    msg.content = fixed;
+                                    const h = new Headers(res.headers);
+                                    h.delete('content-length'); h.delete('content-encoding'); h.delete('transfer-encoding');
+                                    return new Response(JSON.stringify(j), { status: res.status, statusText: res.statusText, headers: h });
+                                }
+                            }
+                        } catch (e) { }
+                        return res;
+                    }).catch(() => res);
+                });
+            });
         };
     }
 
@@ -1027,4 +1169,5 @@
     window.addEventListener('resize', () => { if (screen()) sizeAllIndicators(); });
     setInterval(ready, 1500);
     window.__xTimelinesApi = { open: openPage, close: closePage, list: () => timelines, activate, generate, load, sizeAllIndicators };
+    window.__xAllowedPosters = () => allowedPosters();
 })();

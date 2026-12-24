@@ -657,8 +657,9 @@ function setupApiSettingsApp() {
 
 function getDefaultSecondaryApiRoutes() {
     // journal = 微信底部「总结」；charProfile = 微信 Friends 页角色档案生成；
+    // coupleTrip = 情侣空间行程生成；
     // xDm/xTweets/xComments/xSearch = 推特 APP 内各生成点
-    return { journal: false, charProfile: false, xDm: false, xTweets: false, xComments: false, xSearch: false };
+    return { journal: false, charProfile: false, coupleTrip: false, xDm: false, xTweets: false, xComments: false, xSearch: false };
 }
 
 function readSecondaryApiSettings() {

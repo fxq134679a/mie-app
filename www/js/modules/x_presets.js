@@ -36,8 +36,8 @@
       }
       .preset-management.xp-manage #x-presets-list .preset-item .xp-del { display: inline-flex; }
       .preset-management.xp-manage #x-presets-list .preset-item { cursor: default; }
-      #x-social-screen.day-mode .preset-management .xp-tool { background: rgba(0,0,0,.05); color: #0f1419; }
-      #x-social-screen.day-mode #x-presets-list .preset-item { background-color: rgba(0,0,0,.04) !important; }
+      #x-social-screen.x-theme-light .preset-management .xp-tool { background: rgba(0,0,0,.05); color: #0f1419; }
+      #x-social-screen.x-theme-light #x-presets-list .preset-item { background-color: rgba(0,0,0,.04) !important; }
 
       #x-preset-mask {
         position: absolute; inset: 0; z-index: 700; background: rgba(0,0,0,.55);
@@ -62,11 +62,11 @@
       }
       #x-preset-card button.go { background: #1d9bf0; color: #fff; font-weight: 700; }
       #x-preset-card button.danger { background: #f4212e; color: #fff; font-weight: 700; }
-      #x-social-screen.day-mode #x-preset-card { background: #fff; color: #0f1419; }
-      #x-social-screen.day-mode #x-preset-card input { background: #f7f9fa; color: #0f1419; border-color: #eff3f4; }
-      #x-social-screen.day-mode #x-preset-card button { background: rgba(15,20,25,.08); color: #0f1419; }
-      #x-social-screen.day-mode #x-preset-card button.go { background: #1d9bf0; color: #fff; }
-      #x-social-screen.day-mode #x-preset-card button.danger { background: #f4212e; color: #fff; }
+      #x-social-screen.x-theme-light #x-preset-card { background: #fff; color: #0f1419; }
+      #x-social-screen.x-theme-light #x-preset-card input { background: #f7f9fa; color: #0f1419; border-color: #eff3f4; }
+      #x-social-screen.x-theme-light #x-preset-card button { background: rgba(15,20,25,.08); color: #0f1419; }
+      #x-social-screen.x-theme-light #x-preset-card button.go { background: #1d9bf0; color: #fff; }
+      #x-social-screen.x-theme-light #x-preset-card button.danger { background: #f4212e; color: #fff; }
     `;
     document.head.appendChild(style);
 
