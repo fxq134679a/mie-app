@@ -3,7 +3,8 @@
 //   osc   振荡器（新）：Web Audio 凭空发声，不靠音频文件，部分机型更不易被掐
 //   audio 静音音频循环：循环播放一段 55Hz 极低音量 WAV（经典方案）
 //   both  两者都开（最稳）
-//   pip   画中画（不占音频）：canvas 流 + PiP 小窗，小窗在系统就不挂起 App
+//   pip   画中画（不占音频）：iPhone App 里由系统原生小窗承载（原生桥 TouchBridge.pipStart），
+//         小窗在系统就不挂起 App；浏览器里仍走 canvas 流 + PiP 小窗
 // 浏览器仍可能被系统挂起；本模块负责提高存活率，并在恢复后补跑全局任务。
 (function () {
     const HEARTBEAT_INTERVAL_MS = 15000;
@@ -24,6 +25,10 @@
     let pipStream = null;
     let pipDrawTimer = null;
     let pipFallbackReason = '';
+    let pipNative = false;          // iPhone 原生画中画小窗是否正在显示
+    let pipNativeEverStarted = false;
+    let pipClosedByUser = false;    // 用户手动关掉小窗后，不自动再弹出来
+    let pipPollTimer = null;
     let wakeLock = null;
     let heartbeatTimer = null;
     let lastHeartbeatAt = Date.now();
@@ -205,10 +210,134 @@
         return typeof document.createElement('video').webkitSetPresentationMode === 'function';
     }
 
-    async function startPip() {
+    /* ---------- iPhone App 原生画中画桥（TouchBridgePlugin） ---------- */
+    function getNativePipBridge() {
+        try {
+            const bridge = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TouchBridge;
+            if (bridge && typeof bridge.pipStart === 'function'
+                && typeof bridge.pipStop === 'function' && typeof bridge.pipStatus === 'function') {
+                return bridge;
+            }
+        } catch (e) { /* 忽略 */ }
+        return null;
+    }
+
+    function nativePipAvailable() {
+        return !!getNativePipBridge();
+    }
+
+    function pipSupported() {
+        return nativePipAvailable() || supportsStandardPip() || supportsWebkitPip();
+    }
+
+    function stopNativePipWatch() {
+        if (pipPollTimer) { clearInterval(pipPollTimer); pipPollTimer = null; }
+    }
+
+    function startNativePipWatch() {
+        stopNativePipWatch();
+        const bridge = getNativePipBridge();
+        if (!bridge) return;
+        pipPollTimer = setInterval(async () => {
+            if (!enabled || mode !== 'pip' || !pipNativeEverStarted) return;
+            let st = null;
+            try { st = await bridge.pipStatus(); } catch (e) { return; }
+            if (!st) return;
+            if (st.active) {
+                if (!pipNative) { pipNative = true; pipClosedByUser = false; updateRunningStatus(); }
+                return;
+            }
+            if (pipNative) {
+                // 小窗被用户或系统关掉了：记为降级/暂停，不自动重弹，等用户点「进入画中画」
+                pipNative = false;
+                pipClosedByUser = true;
+                if (enabled && mode === 'pip') {
+                    setStatus('画中画小窗已关闭，保活已暂停；点「进入画中画」重新开启', 'partial');
+                }
+            }
+        }, 800);
+    }
+
+    async function waitNativePipActive(bridge, timeoutMs) {
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+            try {
+                const st = await bridge.pipStatus();
+                if (st && st.active) return true;
+            } catch (e) { /* 继续等 */ }
+            await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        let st = null;
+        try { st = await bridge.pipStatus(); } catch (e) { /* 忽略 */ }
+        if (st && st.reason) pipFallbackReason = st.reason;
+        return false;
+    }
+
+    async function startNativePip() {
+        const bridge = getNativePipBridge();
+        if (!bridge) return false;
+        try {
+            const res = await bridge.pipStart({});
+            if (res && res.supported === false) {
+                pipFallbackReason = res.reason || '设备不支持画中画';
+                return false;
+            }
+            if (await waitNativePipActive(bridge, 3600)) {
+                pipNative = true;
+                pipNativeEverStarted = true;
+                pipClosedByUser = false;
+                pipFallbackReason = '';
+                startNativePipWatch();
+                updateRunningStatus();
+                return true;
+            }
+            if (!pipFallbackReason) pipFallbackReason = '画中画小窗没有弹出，请保持 App 在前台再点一次';
+            return false;
+        } catch (error) {
+            console.warn('[KeepAlive] 原生画中画启动失败:', error);
+            pipFallbackReason = '原生画中画启动失败';
+            return false;
+        }
+    }
+
+    async function stopNativePip() {
+        stopNativePipWatch();
+        const bridge = getNativePipBridge();
+        if (bridge) {
+            try { await bridge.pipStop(); } catch (e) { /* 忽略 */ }
+            // 留一点时间让系统画中画控制器收尾，避免紧接着再启动时状态打架
+            await new Promise(resolve => setTimeout(resolve, 280));
+        }
+        pipNative = false;
+        pipNativeEverStarted = false;
+        pipClosedByUser = false;
+    }
+
+    async function startPip(options) {
         pipFallbackReason = '';
+        const userInitiated = !!(options && options.userInitiated);
+        if (userInitiated) pipClosedByUser = false;
+
+        // 1) iPhone App（IPA）：走原生 AVKit 小窗，不受 WKWebView 限制
+        const bridge = getNativePipBridge();
+        if (bridge) {
+            if (pipNative) {
+                try {
+                    const st = await bridge.pipStatus();
+                    if (st && st.active) return true;
+                } catch (e) { /* 转去重新启动 */ }
+                pipNative = false;
+            }
+            if (pipClosedByUser && !userInitiated) {
+                pipFallbackReason = '画中画小窗已关闭';
+                return false;
+            }
+            return await startNativePip();
+        }
+
+        // 2) 普通浏览器：保留原来的网页画中画实现
         if (!supportsStandardPip() && !supportsWebkitPip()) {
-            pipFallbackReason = '此环境不支持画中画（iOS 原生壳内 WKWebView 需系统/壳放开）';
+            pipFallbackReason = '此环境不支持画中画';
             return false;
         }
         if (document.pictureInPictureElement
@@ -229,7 +358,7 @@
                 pipVideo.style.cssText = 'position:fixed;left:-9999px;top:0;width:80px;height:80px;opacity:0.01;';
                 document.body.appendChild(pipVideo);
                 const onLeave = () => {
-                    if (enabled && mode === 'pip') setStatus('画中画小窗已关闭，保活降级；点一下页面恢复', 'partial');
+                    if (enabled && mode === 'pip') setStatus('画中画小窗已关闭，保活已暂停；点「进入画中画」重新开启', 'partial');
                     updateRunningStatus();
                 };
                 pipVideo.addEventListener('leavepictureinpicture', onLeave);
@@ -239,27 +368,31 @@
                 });
             }
             if (!pipDrawTimer) pipDrawTimer = setInterval(drawPipFrame, 500);
-            await pipVideo.play();
-            if (supportsStandardPip()) {
-                await pipVideo.requestPictureInPicture();
-            } else {
+            // 先同步触发画中画入口（留在用户点击手势内），再去等 play()
+            if (!supportsStandardPip() && supportsWebkitPip()) {
+                await pipVideo.play();
                 pipVideo.webkitSetPresentationMode('picture-in-picture');
                 if (pipVideo.webkitPresentationMode !== 'picture-in-picture') {
-                    pipFallbackReason = '画中画被系统拒绝（需要原生壳放开权限）';
+                    pipFallbackReason = '画中画被系统拒绝';
                     stopPip();
                     return false;
                 }
+            } else {
+                await pipVideo.play();
+                await pipVideo.requestPictureInPicture();
             }
+            updateRunningStatus();
             return true;
         } catch (error) {
             console.warn('[KeepAlive] 画中画启动失败:', error);
-            pipFallbackReason = '画中画被系统拒绝（需要原生壳放开权限）';
+            pipFallbackReason = '当前浏览器拦截了画中画';
             stopPip();
             return false;
         }
     }
 
-    function stopPip() {
+    async function stopPip() {
+        await stopNativePip();
         try {
             if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
         } catch (e) { /* 忽略 */ }
@@ -276,11 +409,18 @@
     }
 
     /* ---------- 媒体通道总控 ---------- */
-    async function startChannels() {
+    async function startChannels(options) {
         if (!enabled) return;
+        const userInitiated = !!(options && options.userInitiated);
         if (mode === 'pip') {
-            const ok = await startPip();
+            const ok = await startPip(options);
             if (!ok) {
+                if (nativePipAvailable() && (pipClosedByUser || !userInitiated)) {
+                    // 原生壳里没拿到小窗：不擅自占音频，提示点「进入画中画」再试
+                    setStatus(pipFallbackReason || '点「进入画中画」调出系统小窗', pipClosedByUser ? 'partial' : 'waiting');
+                    if (!pipClosedByUser) installGestureFallback();
+                    return;
+                }
                 // 降级：画中画起不来就回到静音音频，别让用户裸奔
                 await startAudioLoop();
                 installGestureFallback();
@@ -306,10 +446,10 @@
         updateRunningStatus();
     }
 
-    function stopChannels() {
+    async function stopChannels() {
         stopAudioLoop();
         stopOscillator();
-        stopPip();
+        await stopPip();
         pipFallbackReason = '';
         removeGestureFallback();
     }
@@ -318,14 +458,19 @@
         return {
             audio: !!(audio && !audio.paused),
             osc: !!(oscNode && audioCtx && audioCtx.state === 'running'),
-            pip: !!document.pictureInPictureElement
+            pip: !!pipNative
+                || !!document.pictureInPictureElement
                 || !!(pipVideo && pipVideo.webkitPresentationMode === 'picture-in-picture')
         };
     }
 
     function isRunning() {
         const ch = channelRunning();
-        return { enabled, mode, channels: ch, any: ch.audio || ch.osc || ch.pip };
+        return {
+            enabled, mode, channels: ch, pipClosedByUser,
+            nativePip: nativePipAvailable(),
+            any: ch.audio || ch.osc || ch.pip
+        };
     }
 
     function updateMediaSession(active) {
@@ -356,7 +501,7 @@
         if (gestureHandler) return;
         gestureHandler = () => {
             removeGestureFallback();
-            startChannels();
+            startChannels({ userInitiated: true });
         };
         document.addEventListener('pointerdown', gestureHandler, { capture: true, once: true });
         document.addEventListener('touchstart', gestureHandler, { capture: true, once: true });
@@ -390,7 +535,9 @@
         const ch = channelRunning();
         if (mode === 'pip') {
             if (ch.pip) setStatus('运行中：画中画小窗保活（不占音频）', 'running');
+            else if (pipClosedByUser) setStatus('画中画小窗已关闭，保活已暂停；点「进入画中画」重新开启', 'partial');
             else if (ch.audio) setStatus('画中画未进入，静音音频保活中', 'partial');
+            else if (enabled && nativePipAvailable()) setStatus('等待进入画中画：点「进入画中画」调出系统小窗', 'waiting');
             else return;
         } else if (ch.audio && ch.osc) {
             setStatus('运行中：振荡器与静音音频双通道', 'running');
@@ -436,7 +583,7 @@
         const elapsedMs = Math.max(0, now - inactiveSince);
 
         try {
-            await startChannels();
+            await startChannels({ userInitiated: false });
             await requestWakeLock();
             lastHeartbeatAt = now;
             hiddenAt = 0;
@@ -496,7 +643,7 @@
         startHeartbeat();
         mode = readMode();
         setStatus('正在启动持续运行增强…', 'starting');
-        await startChannels();
+        await startChannels(options);
         await requestWakeLock();
         updateRunningStatus();
         return isRunning().any;
@@ -513,7 +660,7 @@
         }
         wakeLock = null;
 
-        stopChannels();
+        await stopChannels();
         updateMediaSession(false);
         setStatus('未开启', 'off');
         return true;
@@ -546,8 +693,17 @@
         recover: runRecovery,
         isEnabled() { return enabled; },
         isRunning,
-        /** 给"进入画中画"按钮用：必须在用户点击手势内调用 */
-        enterPip: () => startPip()
+        pipSupported: () => pipSupported(),
+        nativePipAvailable: () => nativePipAvailable(),
+        /** 给"进入画中画"按钮用：优先走 iPhone 原生小窗，浏览器走网页画中画 */
+        enterPip: async (options) => {
+            const ok = await startPip(Object.assign({ userInitiated: true }, options || {}));
+            if (ok) updateRunningStatus();
+            else if (enabled && mode === 'pip') {
+                setStatus(pipFallbackReason || '画中画小窗没有弹出，请再点一次', 'partial');
+            }
+            return ok;
+        }
     };
 
     // 兼容旧调用入口。

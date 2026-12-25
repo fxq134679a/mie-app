@@ -29,7 +29,7 @@
         try { return localStorage.getItem(KIND_KEY) || (readBg() ? 'image' : ''); } catch (e) { return ''; }
     }
     function isVideo() { return readKind() === 'video'; }
-    function isGalaxy() { return readKind() === 'galaxy' && !!window.MenuGalaxy; }
+    function isGalaxy() { var gk = readKind(); return (gk === 'galaxy' || gk === 'lightning' || gk === 'rays' || gk === 'siderays' || gk === 'lightrays' || gk === 'particles') && !!window.MenuGalaxy; }
 
     function readRot() {
         var v = 0;
@@ -441,7 +441,9 @@
         // 内置星系预设（代码生成的 WebGL 星空，透明卡片风格）；点一下换上，再点当前预设或点右上角小笔 → 调参数
         if (window.MenuGalaxy) {
             window.MenuGalaxy.presets().forEach(function (gp) {
-                var on = (readKind() === 'galaxy') && cur === 'galaxy:' + gp.id;
+                var gkind = gp.template || 'galaxy';
+                var gcurId = gkind + ':' + gp.id;
+                var on = (readKind() === gkind) && cur === gcurId;
                 var wrap = document.createElement('div');
                 wrap.className = 'mmb-preset-chip is-galaxy' + (on ? ' on' : '');
                 wrap.dataset.gpid = gp.id;
@@ -460,7 +462,7 @@
                 nm.textContent = gp.name;
                 main.appendChild(nm);
                 main.addEventListener('click', function () {
-                    if (readKind() === 'galaxy' && readCurPreset() === 'galaxy:' + gp.id) {
+                    if (readKind() === gkind && readCurPreset() === gcurId) {
                         window.MenuGalaxy.openEditor(gp.id);
                     } else {
                         applyGalaxyPreset(gp.id);
@@ -720,17 +722,18 @@
         if (!window.MenuGalaxy) return;
         var p = window.MenuGalaxy.presets().filter(function (x) { return x.id === id; })[0];
         if (!p) return;
+        var gkind = p.template || 'galaxy';
         try {
             localStorage.removeItem(IMG_KEY);
             localStorage.removeItem(ROT_KEY);
             localStorage.removeItem(CROP_KEY);
-            localStorage.setItem(KIND_KEY, 'galaxy');
+            localStorage.setItem(KIND_KEY, gkind);
         } catch (e) { /* ignore */ }
         if (window.FrameMediaStore) {
             try { FrameMediaStore.remove(VIDEO_ID); } catch (e) { /* ignore */ }
         }
         window.MenuGalaxy.select(id);
-        writeCurPreset('galaxy:' + id);
+        writeCurPreset(gkind + ':' + id);
         apply();
         sync();
         renderPresets();

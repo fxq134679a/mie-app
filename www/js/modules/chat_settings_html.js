@@ -123,7 +123,7 @@ const chatSettingsHtml = `
                                  <div class="kkt-item-label">人设预设</div>
                                  <div class="kkt-item-control">
                                      <select id="mypersona-preset-select" style="border:none; bg:transparent; width:100px;"><option value="">选择</option></select>
-                                     <button type="button" id="mypersona-apply-btn" class="btn btn-small btn-primary" style="padding:4px 8px; margin-left:5px;">应用</button>
+                                     <button type="button" id="mypersona-apply-btn" class="btn btn-small" style="padding:4px 8px; margin-left:5px;">应用</button>
                                      <button type="button" id="mypersona-save-btn" class="btn btn-small" style="padding:4px 8px; margin-left:5px;">存</button>
                                      <button type="button" id="mypersona-manage-btn" class="btn btn-small" style="padding:4px 8px; margin-left:5px;">管</button>
                                  </div>
@@ -726,14 +726,14 @@ const chatSettingsHtml = `
                                             <label style="font-weight: bold; font-size: calc(12px * var(--app-font-scale, 1)); color: #666; display: block; margin-bottom: 5px;">发送提示音</label>
                                             <div style="display: flex; gap: 6px; align-items: center;">
                                                 <select id="char-send-sound-select" style="flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; padding: 7px 24px 7px 10px; border-radius: 8px; border: 1px solid #e3e3e3; background-color: #fff; background-image: url(&quot;data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;); background-repeat: no-repeat; background-position: right 8px center; background-size: 12px; font-size: calc(12px * var(--app-font-scale, 1)); color: #333; text-overflow: ellipsis;"></select>
-                                                <button type="button" id="char-test-send-sound-btn" class="btn btn-primary btn-small" style="margin: 0; padding: 0; width: 30px; height: 30px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;" title="试听" aria-label="试听">${CHAR_SND_PLAY_ICON}</button>
+                                                <button type="button" id="char-test-send-sound-btn" class="btn btn-small" style="margin: 0; padding: 0; width: 30px; height: 30px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;" title="试听" aria-label="试听">${CHAR_SND_PLAY_ICON}</button>
                                             </div>
                                         </div>
                                         <div style="margin-bottom: 12px;">
                                             <label style="font-weight: bold; font-size: calc(12px * var(--app-font-scale, 1)); color: #666; display: block; margin-bottom: 5px;">收到回复提示音</label>
                                             <div style="display: flex; gap: 6px; align-items: center;">
                                                 <select id="char-receive-sound-select" style="flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; padding: 7px 24px 7px 10px; border-radius: 8px; border: 1px solid #e3e3e3; background-color: #fff; background-image: url(&quot;data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;); background-repeat: no-repeat; background-position: right 8px center; background-size: 12px; font-size: calc(12px * var(--app-font-scale, 1)); color: #333; text-overflow: ellipsis;"></select>
-                                                <button type="button" id="char-test-receive-sound-btn" class="btn btn-primary btn-small" style="margin: 0; padding: 0; width: 30px; height: 30px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;" title="试听" aria-label="试听">${CHAR_SND_PLAY_ICON}</button>
+                                                <button type="button" id="char-test-receive-sound-btn" class="btn btn-small" style="margin: 0; padding: 0; width: 30px; height: 30px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;" title="试听" aria-label="试听">${CHAR_SND_PLAY_ICON}</button>
                                             </div>
                                         </div>
                                         <div style="display: flex; justify-content: space-between; align-items: center;">

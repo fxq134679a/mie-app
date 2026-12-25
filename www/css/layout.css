@@ -897,7 +897,8 @@
 .ig-story-tap.right { right:0; }
 
 /* ===== Instagram App 底部导航 ===== */
-#instagram-screen .app-header { border-bottom: none; }
+#instagram-screen .app-header { border-bottom: none; padding: calc(max(10px, env(safe-area-inset-top, 0px)) + 14px) 16px 10px 18px; }
+#instagram-screen .app-header > .title-container { top: 0; }
 /* 顶部角落空白区域：点击返回上一页（原先的右滑返回已移除；左上角同时兼容加号位置） */
 #instagram-screen .app-header > .placeholder { position: relative; z-index: 2; }
 #instagram-screen .app-header > .title-container { z-index: 2; }
@@ -917,12 +918,19 @@
 }
 #ig-topback-hotzone { right: 0; }
 #ig-topback-hotzone-left { left: 0; }
+.ig-bottom-nav { position: relative; }
+.ig-bottom-nav::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: #eeeeee; transform: scaleY(0.34); transform-origin: top; pointer-events: none; }
 .ig-nav-btn {
-    background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;
+    background:none;border:none;padding:6px;flex:1 1 0;min-width:0;height:44px;border-radius:12px;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
     transition: transform 0.15s, background 0.2s;
 }
 .ig-nav-btn:active { transform: scale(0.9); }
+/* 底栏图标：未选中＝线框，选中（.active）＝纯黑实心；双层路径由 CSS 切换，不再用外链图 */
+.ig-nav-btn svg { width:26px;height:26px;display:block;color:#1a1a1a; }
+.ig-nav-btn .ig-ic-fill { display:none; }
+.ig-nav-btn.active .ig-ic-fill { display:block; }
+.ig-nav-btn.active .ig-ic-line { display:none; }
 .ig-nav-btn img { width:26px;height:26px;object-fit:contain;opacity: 0.55; transition: opacity 0.2s; }
 .ig-nav-btn.active img { opacity: 1; }
 #airdrop-result-area .airdrop-icon-btn { color:#007AFF; display:flex; flex-direction:column; align-items:center; gap:5px; }
@@ -932,8 +940,8 @@
 /* ===== Instagram 快拍栏 ===== */
 .ig-stories-row {
     display: flex;
-    gap: 14px;
-    padding: 14px 16px;
+    gap: 11px;
+    padding: 4px 6px 10px;
     overflow-x: auto;
     background: #fff;
     -webkit-overflow-scrolling: touch;
@@ -944,9 +952,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     flex-shrink: 0;
-    width: 68px;
+    width: 93px;
     cursor: pointer;
     background: none;
     border: none;
@@ -954,39 +962,54 @@
     font: inherit;
 }
 .ig-story-ring {
-    width: 66px;
-    height: 66px;
+    width: 92px;
+    height: 92px;
     border-radius: 50%;
-    padding: 2.5px;
+    padding: 3px;
     background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7);
     display: flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
 }
-.ig-story-ring.plain { background: #e5e5e5; }
-.ig-story-ring.none { background: transparent; }
-.ig-story-ring.none img { border-color: transparent; }
+.ig-story-ring.plain,
+.ig-story-ring.none {
+    width: 80px;
+    height: 80px;
+    padding: 0;
+    background: #eceef2;
+    border: none;
+    box-shadow: inset 0 0 0 1px #d5dae0;
+}
+.ig-story-ring.none { background: #eceef2; }
+/* 快拍头像槽统一 93px：无常驻包裹层的头像用外边距补齐，保证所有昵称同一基线 */
+.ig-story-item > .ig-story-ring { margin: 6.5px 0; }
+.ig-story-item > .ig-story-ring:not(.plain):not(.none) { margin: 0.5px 0; }
+.ig-story-avatar-wrap .ig-story-ring { margin: 0; }
+.ig-story-ring.plain img,
+.ig-story-ring.none img { border: none; }
 .ig-story-ring img {
     width: 100%;
     height: 100%;
+    box-sizing: border-box;
     border-radius: 50%;
     object-fit: cover;
-    border: 2.5px solid #fff;
-    background: #f5f5f5;
+    border: 3px solid #fff;
+    background: #eceef2;
 }
-.ig-story-avatar-wrap { position: relative; width: 66px; height: 66px; }
+.ig-story-avatar-wrap { position: relative; width: 93px; height: 93px; display: flex; align-items: center; justify-content: center; }
 .ig-story-plus {
     position: absolute;
-    right: 0;
-    bottom: 2px;
-    width: 22px;
-    height: 22px;
+    right: 4px;
+    bottom: 4px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     background: #1a1a1a;
     color: #fff;
-    border: 2.5px solid #fff;
-    font-size: calc(15px * var(--app-font-scale, 1));
+    border: 2px solid #fff;
+    box-sizing: border-box;
+    font-size: calc(17px * var(--app-font-scale, 1));
     font-weight: 600;
     display: flex;
     align-items: center;
@@ -996,7 +1019,7 @@
 .ig-story-name {
     font-size: calc(11px * var(--app-font-scale, 1));
     color: #1a1a1a;
-    max-width: 68px;
+    max-width: 93px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1745,36 +1768,59 @@ var(--dot-color);
 /* APP 名字 / 首页 widget 的黑白字配色统一在上面「首页文字配色」那组规则里处理，
    这里不要再单独写，否则会跟那组规则打架。 */
 
-/* ===== Ins 通知页 ===== */
-.ig-notif-header { min-height: 52px; }
-.ig-notif-back {
-    width: 32px; height: 32px; padding: 0; margin-left: -4px;
-    background: none; border: none; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
+/* ===== Ins 通知页（对齐 IG 官方活动页排版：白底大标题 + 白分组条 + 浅蓝未读行 + 左头像/右圆角缩略图） ===== */
+#ig-notif-screen { background: #fff; }
+.ig-notif-header {
+    min-height: 0;
+    padding: calc(max(10px, env(safe-area-inset-top, 0px)) + 9px) 12px 12px 12px !important;
+    justify-content: flex-start !important;
+    gap: 2px;
+    background: #fff !important;
+    border-bottom: none !important;
+    backdrop-filter: none;
 }
-.ig-notif-back svg { width: 27px; height: 27px; }
-.ig-notif-account { display: flex; align-items: center; gap: 5px; font-size: calc(20px * var(--app-font-scale, 1)); font-weight: 600; color: #1a1a1a; letter-spacing: -0.3px; }
-.ig-notif-account svg { width: 14px; height: 14px; }
-.ig-notif-section-title { padding: 18px 14px 8px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; color: #1a1a1a; }
-.ig-notif-row { display: flex; align-items: center; gap: 11px; padding: 10px 14px; cursor: pointer; }
-.ig-notif-row.unread { background: #f7f9fc; }
-.ig-notif-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; background: #efeff4; }
-.ig-notif-ring { flex: none; display: flex; padding: 2px; border-radius: 50%; background: linear-gradient(45deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5); }
-.ig-notif-ring .ig-notif-avatar { width: 40px; height: 40px; border: 2px solid #fff; box-sizing: border-box; }
+.ig-notif-back {
+    width: 32px; height: 32px; padding: 0; margin-left: -3px;
+    background: none; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; flex: none;
+}
+.ig-notif-back svg { width: 28px; height: 28px; }
+.ig-notif-account { display: flex; align-items: center; gap: 6px; font-size: calc(24px * var(--app-font-scale, 1)); font-weight: 700; color: #000; letter-spacing: -0.3px; }
+.ig-notif-account svg { width: 14px; height: 14px; flex: none; }
+#ig-notif-list { padding-bottom: 8px; }
+.ig-notif-section-title { padding: 8px 16px 13px; font-size: calc(17px * var(--app-font-scale, 1)); font-weight: 700; color: #000; letter-spacing: -0.2px; background: #fff; }
+.ig-notif-row { display: flex; align-items: center; gap: 10px; padding: 9px 16px; min-height: 64px; box-sizing: border-box; cursor: pointer; background: #fff; }
+.ig-notif-row.unread { background: #e8f7ff; }
+.ig-notif-avatar-slot { width: 46px; min-width: 46px; height: 46px; flex: none; display: flex; align-items: center; justify-content: center; position: relative; }
+.ig-notif-avatar-slot > .ig-notif-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.ig-notif-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; background: #efeff4; display: block; }
+/* 彩色环只在角色发布了快拍时出现：外径 54px = 3px 渐变环 + 2px 白缝 + 44px 头像 */
+.ig-notif-ring { flex: none; width: 54px; height: 54px; padding: 3px; box-sizing: border-box; border-radius: 50%; background: linear-gradient(45deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5); display: flex; align-items: center; justify-content: center; }
+.ig-notif-ring .ig-notif-avatar { width: 100%; height: 100%; border: 2px solid #fff; box-sizing: border-box; }
+/* 多个角色同时发快拍：叠放两个彩环头像（左上一个、右下更大，白边分隔） */
+.ig-notif-storystack { position: relative; width: 46px; height: 46px; flex: none; }
+.ig-notif-storystack .ig-notif-ring { position: absolute; transform: none; left: auto; top: auto; width: 36px; height: 36px; padding: 2px; }
+.ig-notif-storystack .ig-notif-ring .ig-notif-avatar { border-width: 1.5px; }
+.ig-notif-storystack .ig-notif-ring.s1 { left: 0; top: 0; z-index: 1; }
+.ig-notif-storystack .ig-notif-ring.s2 { left: 12px; top: 10px; z-index: 2; box-shadow: 0 0 0 2px #fff; }
+/* 点赞行：头像叠放 + 右下角红底白心角标 */
+.ig-notif-likeavatar { position: relative; width: 46px; height: 46px; flex: none; }
+.ig-notif-likeavatar img { position: absolute; border-radius: 50%; object-fit: cover; background: #efeff4; display: block; }
+.ig-notif-likeavatar.single img.a1 { width: 44px; height: 44px; left: 0; top: 1px; }
+.ig-notif-likeavatar.double img.a1 { width: 30px; height: 30px; left: 0; top: 0; }
+.ig-notif-likeavatar.double img.a2 { width: 30px; height: 30px; left: 15px; top: 11px; box-shadow: 0 0 0 2px #fff; }
+.ig-notif-heart-badge { position: absolute; right: -1px; bottom: -1px; width: 19px; height: 19px; box-sizing: border-box; border-radius: 50%; background: #ff3040; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; }
+.ig-notif-heart-badge svg { width: 11px; height: 11px; display: block; }
 .ig-notif-body { flex: 1; min-width: 0; }
-.ig-notif-text { font-size: calc(13.5px * var(--app-font-scale, 1)); color: #1a1a1a; line-height: 1.45; white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
+.ig-notif-text { font-size: calc(15px * var(--app-font-scale, 1)); color: #000; line-height: 1.32; white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
 .ig-notif-text b { font-weight: 600; }
-.ig-notif-time { color: #b0b0b8; font-size: calc(12px * var(--app-font-scale, 1)); margin-left: 4px; white-space: nowrap; }
-.ig-notif-actions { display: flex; align-items: center; gap: 16px; margin-top: 7px; }
-.ig-notif-action { display: flex; align-items: center; gap: 4px; padding: 0; background: none; border: none; color: #8e8e8e; font-size: calc(12px * var(--app-font-scale, 1)); cursor: pointer; }
-.ig-notif-action svg { width: 16px; height: 16px; fill: none; stroke: #8e8e8e; stroke-width: 1.6; }
+.ig-notif-time { color: #737373; font-size: calc(15px * var(--app-font-scale, 1)); margin-left: 5px; white-space: nowrap; font-weight: 400; }
 .ig-notif-replybox { display: none; align-items: center; gap: 6px; margin-top: 8px; }
 .ig-notif-replybox input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid #dbdbdb; border-radius: 14px; background: #fff; color: #1a1a1a; font-size: calc(12px * var(--app-font-scale, 1)); outline: none; font-family: inherit; }
-.ig-notif-replybox button { flex: none; padding: 7px 12px; border: none; border-radius: 12px; background: #3797f0; color: #fff; font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
-.ig-notif-thumb { width: 42px; height: 42px; border-radius: 5px; object-fit: cover; flex: none; background: #f2f2f2; }
-.ig-notif-follow-btn { flex: none; padding: 8px 14px; border: none; border-radius: 8px; background: #3797f0; color: #fff; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
-.ig-notif-unread-dot { width: 8px; height: 8px; border-radius: 50%; background: #e1306c; flex: none; }
-
+.ig-notif-replybox button { flex: none; margin-top: 0; padding: 7px 12px; border: none; border-radius: 12px; background: #3797f0; color: #fff; font-size: calc(12px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
+.ig-notif-thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: #f2f2f2; }
+.ig-notif-follow-btn { flex: none; padding: 7px 12px; border: none; border-radius: 8px; background: #3797f0; color: #fff; font-size: calc(13px * var(--app-font-scale, 1)); font-weight: 600; cursor: pointer; }
+.ig-notif-unread-dot { display: none; }
 /* ===== Ins 发布页：帖子/快拍液态玻璃胶囊 ===== */
 .ig-compose-switch {
     display: flex; align-items: center; gap: 2px; padding: 3px;
@@ -1793,3 +1839,92 @@ var(--dot-color);
     background: rgba(255, 255, 255, 0.92); color: #1a1a1a;
     box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);
 }
+
+/* ===== Instagram 首页下拉刷新（催更） + 催更半屏弹窗（Instagram 风） ===== */
+#instagram-screen main.content { overscroll-behavior-y: contain; }
+#ig-pull-wrap { position: relative; z-index: 1; background: #fff; will-change: transform; }
+#ig-pull-wrap.ig-spring { transition: transform .52s cubic-bezier(.22, 1.45, .36, 1); }
+#ig-refresh-ind {
+    position: absolute; left: 0; right: 0; top: 0; height: 46px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transform: translate3d(0, -46px, 0); opacity: 0;
+    pointer-events: none; z-index: 2; box-sizing: border-box;
+}
+#ig-refresh-ind.ig-spring { transition: transform .52s cubic-bezier(.22, 1.45, .36, 1), opacity .3s ease; }
+.ig-refresh-spinner { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; flex: none; }
+.ig-refresh-spinner svg { display: block; transform-origin: 50% 50%; }
+.ig-refresh-spinner.spinning { animation: igRefreshSpin .78s linear infinite; }
+@keyframes igRefreshSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.ig-refresh-label { font-size: calc(12.5px * var(--app-font-scale, 1)); font-weight: 600; color: #8e8e8e; letter-spacing: .2px; white-space: nowrap; }
+#ig-refresh-ind.ready .ig-refresh-label { color: #262626; }
+#ig-refresh-ind.loading .ig-refresh-label { color: #e1306c; }
+
+/* 催更弹窗：IG 底部半屏 */
+.ig-boost-overlay {
+    position: absolute; inset: 0; z-index: 130;
+    background: rgba(0, 0, 0, .42);
+    display: flex; align-items: flex-end; justify-content: center;
+    opacity: 0; transition: opacity .22s ease;
+}
+.ig-boost-overlay.show { opacity: 1; }
+.ig-boost-sheet {
+    width: 100%; max-width: 100%; box-sizing: border-box;
+    background: #fff; border-radius: 24px 24px 0 0;
+    padding: 0 0 calc(10px + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, .16);
+    transform: translate3d(0, 100%, 0);
+    transition: transform .34s cubic-bezier(.32, .72, .32, 1);
+    max-height: 84vh; display: flex; flex-direction: column;
+}
+.ig-boost-overlay.show .ig-boost-sheet { transform: translate3d(0, 0, 0); }
+.ig-boost-handle { width: 36px; height: 4px; border-radius: 2px; background: #dbdbdb; margin: 10px auto 0; flex: none; }
+.ig-boost-head { padding: 14px 20px 10px; text-align: center; flex: none; }
+.ig-boost-title {
+    font-size: calc(17px * var(--app-font-scale, 1)); font-weight: 700; color: #262626; letter-spacing: .3px;
+    display: inline-flex; align-items: center; gap: 6px;
+}
+.ig-boost-title::before { content: ''; width: 16px; height: 16px; border-radius: 5px; background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7); }
+.ig-boost-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 8px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.ig-boost-row {
+    width: 100%; box-sizing: border-box; border: none; background: transparent;
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 8px; border-radius: 14px; cursor: pointer;
+    font-family: inherit; text-align: left; -webkit-tap-highlight-color: transparent;
+    transition: background .15s ease;
+}
+.ig-boost-row:active { background: #f7f7f7; }
+.ig-boost-row.on { background: #fafafa; }
+.ig-boost-ava { width: 48px; height: 48px; border-radius: 50%; box-sizing: border-box; background: transparent; flex: none; overflow: hidden; }
+
+.ig-boost-ava img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; border: none; background: #f0f0f0; }
+.ig-boost-name { flex: 1; min-width: 0; font-size: calc(14.5px * var(--app-font-scale, 1)); font-weight: 600; color: #262626; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-boost-check {
+    width: 24px; height: 24px; border-radius: 50%; box-sizing: border-box;
+    border: 1.5px solid #dbdbdb; background: transparent;
+    display: flex; align-items: center; justify-content: center; flex: none;
+    transition: background .2s ease, border-color .2s ease, transform .2s cubic-bezier(.34, 1.56, .64, 1);
+}
+.ig-boost-check svg { opacity: 0; transform: scale(.5); transition: opacity .18s ease, transform .22s cubic-bezier(.34, 1.56, .64, 1); }
+.ig-boost-row.on .ig-boost-check { border-color: transparent; background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7); transform: scale(1.04); }
+.ig-boost-row.on .ig-boost-check svg { opacity: 1; transform: scale(1); }
+.ig-boost-foot { flex: none; display: flex; gap: 10px; padding: 10px 16px 4px; border-top: 1px solid #efefef; }
+.ig-boost-btn {
+    height: 46px; border: none; border-radius: 14px; font-family: inherit;
+    font-size: calc(14.5px * var(--app-font-scale, 1)); font-weight: 700; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; transition: transform .12s ease, opacity .2s ease, box-shadow .2s ease;
+}
+.ig-boost-btn:active { transform: scale(.97); }
+.ig-boost-cancel { flex: 1; background: #efefef; color: #262626; }
+.ig-boost-go { flex: 1; background: linear-gradient(45deg, #f9ce34, #ee2a7b, #6228d7); color: #fff; box-shadow: 0 6px 16px rgba(225, 48, 108, .26); }
+.ig-boost-go:disabled { opacity: .38; box-shadow: none; cursor: default; }
+
+/* Instagram 首页 · 帖子「发布中...」行（封面缩略图 + 渐变进度条，约 2.6 秒走完） */
+#ig-uploading-row { display: none; }
+.ig-uploading { display: flex; align-items: flex-start; gap: 12px; padding: 4px 11px 8px 10px; background: #fff; }
+.ig-uploading-thumb { flex: none; width: 28px; height: 51px; border-radius: 5px; object-fit: cover; border: 1px solid rgba(0, 0, 0, .38); box-sizing: border-box; background: #eee; }
+.ig-uploading-body { flex: 1; min-width: 0; padding-top: 8px; }
+.ig-uploading-text { font-size: calc(13.5px * var(--app-font-scale, 1)); line-height: 17px; color: #636466; font-weight: 400; white-space: nowrap; }
+.ig-uploading-track { position: relative; height: 3.5px; margin-top: 6px; border-radius: 2px; background: #dcdde2; overflow: hidden; }
+.ig-uploading-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background-image: linear-gradient(90deg, #7a2cf5 0%, #a800ea 22%, #d200d2 45%, #ea00b4 55%, #f6028a 65%, #fb3a5c 78%, #ff4d3d 86%, #ff8a00 100%); background-repeat: no-repeat; background-size: 100% 100%; overflow: hidden; }
+.ig-uploading-fill::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .6) 50%, rgba(255, 255, 255, 0) 100%); animation: igUpShine 1.05s linear infinite; }
+@keyframes igUpShine { 0% { transform: translateX(-90px); } 100% { transform: translateX(360px); } }

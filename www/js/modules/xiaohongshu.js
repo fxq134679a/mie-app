@@ -311,7 +311,18 @@
         pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
         globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 3.6 9 13.5 13.5 0 0 1-3.6 9 13.5 13.5 0 0 1-3.6-9A13.5 13.5 0 0 1 12 3z"/>',
         moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-        users: '<path d="M16 20v-1.6a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20"/><circle cx="9" cy="7" r="3.2"/><path d="M22 20v-1.6a4 4 0 0 0-3-3.8"/><path d="M16.5 4.1a3.2 3.2 0 0 1 0 5.8"/>'
+        users: '<path d="M16 20v-1.6a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20"/><circle cx="9" cy="7" r="3.2"/><path d="M22 20v-1.6a4 4 0 0 0-3-3.8"/><path d="M16.5 4.1a3.2 3.2 0 0 1 0 5.8"/>',
+        menu: '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>',
+        scan: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/>',
+        shareArrow: '<path d="M14 4.6L21.4 12 14 19.4v-4.2c-5.1 0-8.6 1.8-10.6 4.8.4-6.4 3.9-10.6 10.6-10.6V4.6z"/>',
+        xhsHeart: '<path d="M12 20.4C10.9 19.5 3.2 14.1 3.2 9.1 3.2 6.4 5.3 4.3 7.9 4.3c1.6 0 3.1.8 4.1 2.2 1-1.4 2.5-2.2 4.1-2.2 2.6 0 4.7 2.1 4.7 4.8 0 5-7.7 10.4-8.8 11.3z"/>',
+        xhsStar: '<path d="M11.3 4.5Q12 3.2 12.7 4.5L14.2 7.4Q14.8 8.7 16.3 8.9L19.5 9.5Q20.9 9.7 19.9 10.7L17.6 13.1Q16.6 14.1 16.8 15.5L17.3 18.8Q17.5 20.2 16.2 19.5L13.3 18.1Q12 17.4 10.7 18.1L7.8 19.5Q6.5 20.2 6.7 18.8L7.2 15.5Q7.4 14.1 6.4 13.1L4.1 10.7Q3.1 9.7 4.5 9.5L7.7 8.9Q9.2 8.7 9.8 7.4Z"/>',
+        xhsComment: '<path d="M4.2 15.2A8.6 8.6 0 1 1 8.4 19.4L3.2 21.2Z"/><circle cx="9.1" cy="11.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="15" cy="11.6" r="1.25" fill="currentColor" stroke="none"/>',
+        qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14z"/><path d="M20 14v.01"/><path d="M14 20v.01"/><path d="M17.5 17.5h3v3h-3z"/>',
+        clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 1.9"/>',
+        codeTool: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8.5 10l-2 2 2 2"/><path d="M15.5 10l2 2-2 2"/><path d="M13.2 9l-2.4 6"/>',
+        gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+        help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 1 1 4.3 2.1c-.8.6-1.7 1.2-1.7 2.4"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/>'
     };
     function icon(name, size, strokeWidth, filled) {
         return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="'
@@ -370,6 +381,7 @@
         composeOpen: false,
         settingsOpen: false,
         profileOpen: false,
+        profileMenuOpen: false,
         deleteTarget: null,
         pendingFeedAction: null,
         pendingGenerate: null,
@@ -1597,7 +1609,7 @@
                 ? '<button type="button" class="cp-xhs-detail-follow ' + (following ? "is-following" : "") + '" data-action="detail-follow" data-note-id="' + esc(note.id) + '">'
                     + (following ? "已关注" : "关注") + '</button>'
                 : "")
-            + '<button type="button" class="cp-xhs-detail-share" aria-label="分享" data-action="detail-share" data-note-id="' + esc(note.id) + '">' + icon("share", 25, 2) + '</button>'
+            + '<button type="button" class="cp-xhs-detail-share" aria-label="分享" data-action="detail-share" data-note-id="' + esc(note.id) + '">' + icon("shareArrow", 24, 1.9) + '</button>'
             + '</div>'
             + '<article class="cp-xhs-note-detail xhs-note-detail-page">'
             + '<div class="xhs-note-detail-media">' + renderNoteImageInner(note, { detail: true }) + '</div>'
@@ -1638,11 +1650,11 @@
             + (!expanded
                 ? '<div class="cp-xhs-action-icons">'
                     + '<button type="button" class="cp-xhs-action-btn ' + (note.liked ? "is-liked" : "") + '" data-action="detail-like" data-note-id="' + esc(note.id) + '" aria-label="点赞">'
-                    + icon("heart", 24, 1.72, note.liked) + '<span>' + formatCount(note.likeCount) + '</span></button>'
+                    + icon("xhsHeart", 25, 1.95, note.liked) + '<span>' + formatCount(note.likeCount) + '</span></button>'
                     + '<button type="button" class="cp-xhs-action-btn ' + (note.saved ? "is-saved" : "") + '" data-action="detail-save" data-note-id="' + esc(note.id) + '" aria-label="收藏">'
-                    + icon("bookmark", 24, 1.72, note.saved) + '<span>' + formatCount(note.saveCount) + '</span></button>'
+                    + icon("xhsStar", 25, 1.95, note.saved) + '<span>' + formatCount(note.saveCount) + '</span></button>'
                     + '<button type="button" class="cp-xhs-action-btn" aria-label="评论">'
-                    + icon("comment", 24, 1.72) + '<span>' + formatCount(note.commentCount) + '</span></button>'
+                    + icon("xhsComment", 25, 1.95) + '<span>' + formatCount(note.commentCount) + '</span></button>'
                     + '</div>'
                 : "")
             + '</div>';
@@ -1801,8 +1813,12 @@
             ? ' style="background-image:linear-gradient(180deg, rgba(0,0,0,0.34), rgba(0,0,0,0.54)), url(' + esc(coverImage) + ')"'
             : "";
         var html = '<div class="cp-xhs-profile-topbar ' + (S.profileTopbarVisible ? "is-visible" : "") + '">'
-            + '<button type="button" class="back-btn" data-target="home-screen" aria-label="返回桌面">' + icon("chevronLeft", 24, 2.4) + '</button>'
-            + '<div><button type="button" data-action="settings-open" aria-label="设置">' + icon("more", 22, 1.5) + '</button></div>'
+            + '<button type="button" class="cp-xhs-profile-menu" data-action="profile-menu-open" aria-label="菜单">' + icon("menu", 24, 2.1) + '</button>'
+            + '<div class="cp-xhs-profile-topbar-actions">'
+            + '<button type="button" class="cp-xhs-profile-edit-home" data-action="profile-edit-open" aria-label="编辑主页">' + icon("pencil", 15, 2) + '<span>编辑主页</span></button>'
+            + '<button type="button" class="cp-xhs-profile-scan" data-action="profile-scan" aria-label="扫一扫">' + icon("scan", 24, 1.9) + '</button>'
+            + '<button type="button" class="cp-xhs-profile-share" data-action="profile-share" aria-label="分享主页">' + icon("shareArrow", 23, 1.9) + '</button>'
+            + '</div>'
             + '</div>'
             + '<div class="cp-xhs-profile-hero">'
             + '<button type="button" class="cp-xhs-profile-cover"' + coverStyle + ' aria-label="更换主页背景图" data-action="cover-change"></button>'
@@ -1812,26 +1828,25 @@
             + '</div>'
             + '<div class="cp-xhs-profile-meta">'
             + '<h3>' + esc(profile.nickname) + icon("chevronDown", 16, 2.3) + '</h3>'
-            + '<span>小红书号：' + esc(profile.handle) + '</span>'
-            + '<span>IP 属地：' + esc(profile.ipLocation) + '</span>'
+            + '<span class="cp-xhs-profile-handle">小红书号：' + esc(profile.handle) + '<i class="cp-xhs-profile-qr" aria-hidden="true">' + icon("qr", 13, 1.8) + '</i></span>'
+            + '<span>IP：' + esc(profile.ipLocation) + '</span>'
             + '</div></div>'
-            + '<div class="cp-xhs-profile-bio">'
-            + '<p>' + esc(profile.signature) + '</p>'
-            + '<em class="' + getGenderClassName(profile.gender) + '">' + esc(profile.gender || "♀") + '</em>'
-            + '</div>'
-            + '<div class="cp-xhs-profile-actions">'
             + '<div class="cp-xhs-profile-stats">'
             + '<button type="button" data-action="profile-list-open" data-list="following"><strong>' + formatCount(stats.followingCount) + '</strong><span>关注</span></button>'
             + '<button type="button" data-action="profile-list-open" data-list="followers"><strong>' + formatCount(stats.followerCount) + '</strong><span>粉丝</span></button>'
             + '<div><strong>' + formatCount(stats.likedAndSavedCount) + '</strong><span>获赞与收藏</span></div>'
             + '</div>'
-            + '<button type="button" class="cp-xhs-profile-edit" data-action="profile-edit-open">编辑资料</button>'
-            + '<button type="button" class="cp-xhs-profile-settings" aria-label="Profile settings" data-action="settings-open">' + icon("more", 22, 1.5) + '</button>'
+            + '<div class="cp-xhs-profile-bio">'
+            + '<p>' + esc(profile.signature) + '</p>'
+            + '</div>'
+            + '<div class="cp-xhs-profile-tags">'
+            + '<em class="' + getGenderClassName(profile.gender) + '">' + esc(profile.gender || "♀") + '</em>'
+            + '<span>中国</span>'
             + '</div>'
             + '<div class="cp-xhs-profile-tools">'
-            + '<div><strong>创作灵感</strong><span>学创作找灵感</span></div>'
-            + '<div><strong>RED 创作大赛</strong><span>为新生代好作品助力</span></div>'
-            + '<button type="button" data-action="profile-list-open" data-list="history"><strong>浏览记录</strong><span>看过的笔记</span></button>'
+            + '<button type="button" data-action="profile-list-open" data-list="history"><span class="cp-xhs-profile-tool-title">' + icon("clock", 15, 1.9) + '<strong>浏览记录</strong></span><span>看过的笔记</span></button>'
+            + '<button type="button" data-action="profile-tool" data-tool="tools"><span class="cp-xhs-profile-tool-title">' + icon("codeTool", 15, 1.9) + '<strong>小工具</strong></span><span>查看使用过的小工具</span></button>'
+            + '<button type="button" data-action="profile-tool" data-tool="groups"><span class="cp-xhs-profile-tool-title">' + icon("users", 15, 1.9) + '<strong>群聊</strong></span><span>查看详情</span></button>'
             + '</div></div>'
             + '<div class="cp-xhs-profile-content">'
             + '<div class="cp-xhs-profile-tabs">'
@@ -1843,6 +1858,44 @@
             + (S.profileTab === "comments" ? renderMyCommentsPane() : renderWaterfall(splitColumns(profileNotes()), {}))
             + '</div>';
         pane.innerHTML = html;
+    }
+    function renderProfileDrawer() {
+        var backdrop = el("xhs-profile-drawer");
+        if (!backdrop) return;
+        var panel = el("xhs-profile-drawer-panel");
+        if (!S.profileMenuOpen) {
+            backdrop.style.display = "none";
+            if (panel) panel.innerHTML = "";
+            return;
+        }
+        backdrop.style.display = "";
+        if (!panel) return;
+        var profile = S.state.profile;
+        panel.innerHTML = '<div class="xhs-profile-drawer-head">'
+            + avatarHtml("xhs-profile-drawer-avatar", userAvatar(), profile.nickname)
+            + '<div><strong>' + esc(profile.nickname) + '</strong><span>小红书号：' + esc(profile.handle) + '</span></div>'
+            + '</div>'
+            + '<nav class="xhs-profile-drawer-list">'
+            + '<button type="button" data-action="profile-tool" data-tool="scan">' + icon("scan", 20, 1.8) + '<span>扫一扫</span></button>'
+            + '<button type="button" data-action="profile-tool" data-tool="discover-people">' + icon("users", 20, 1.8) + '<span>发现好友</span></button>'
+            + '<button type="button" data-action="profile-menu-history">' + icon("clock", 20, 1.8) + '<span>浏览记录</span></button>'
+            + '<button type="button" data-action="profile-tool" data-tool="help">' + icon("help", 20, 1.8) + '<span>帮助与客服</span></button>'
+            + '<button type="button" data-action="profile-menu-settings">' + icon("gear", 20, 1.8) + '<span>设置</span></button>'
+            + '</nav>';
+    }
+    function shareProfile() {
+        var profile = (S.state && S.state.profile) || {};
+        var text = (profile.nickname || "我的小红书主页") + " 小红书号：" + (profile.handle || "");
+        try {
+            if (navigator && typeof navigator.share === "function") {
+                navigator.share({ title: profile.nickname || "小红书主页", text: text }).catch(function () { });
+                return;
+            }
+            if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                navigator.clipboard.writeText(text).catch(function () { });
+            }
+        } catch (err) { /* ignore */ }
+        notice("已复制主页信息");
     }
     function renderMyCommentsPane() {
         var entries = myCommentEntries();
@@ -2244,16 +2297,25 @@
                 + '<button type="button" class="xhs-settings-library-remove" data-action="settings-library-remove" data-id="' + esc(item.id) + '" aria-label="删除图片">×</button>'
                 + '</div>';
         }).join("");
-        return '<div class="xhs-settings-library-card">'
-            + '<div class="xhs-settings-library-head">'
-            + '<span class="xhs-settings-theme-icon">' + icon("imagePlus", 18, 1.8) + '</span>'
-            + '<strong class="xhs-settings-library-title">图片库</strong>'
-            + '<span class="xhs-settings-library-count">' + count + '/' + XHS_IMAGE_LIBRARY_MAX + '</span>'
+        var isOpen = Boolean(S.expandedSettingGroups && S.expandedSettingGroups.library);
+        return '<div class="xhs-settings-card xhs-settings-group xhs-settings-library-card' + (isOpen ? " is-open" : "") + '">'
+            + '<button type="button" class="xhs-settings-group-head xhs-settings-library-head" data-action="settings-group-toggle" data-group="library" aria-expanded="' + (isOpen ? "true" : "false") + '">'
+            + '<span class="xhs-settings-row-icon xhs-settings-group-icon">' + icon("imagePlus", 22, 1.7) + '</span>'
+            + '<span class="xhs-settings-group-titles"><strong class="xhs-settings-library-title">图片库</strong></span>'
+            + '<span class="xhs-settings-group-summary xhs-settings-library-count">' + count + '/' + XHS_IMAGE_LIBRARY_MAX + '</span>'
+            + '<span class="xhs-settings-group-chevron">' + icon("chevronRight", 18, 2) + '</span>'
+            + '</button>'
+            + '<div class="xhs-settings-group-collapse"' + (isOpen ? "" : " inert") + '>'
+            + '<div class="xhs-settings-group-body xhs-settings-library-body">'
+            + '<div class="xhs-settings-library-toolbar">'
             + '<button type="button" class="xhs-settings-library-upload" data-action="settings-library-pick">上传图片</button>'
             + '</div>'
             + '<div class="xhs-settings-library-grid' + (count === 0 ? " is-empty" : "") + '">'
             + (count > 0 ? thumbs : '<div class="xhs-settings-library-empty">暂无图片</div>')
-            + '</div></div>';
+            + '</div>'
+            + '</div>'
+            + '</div>'
+            + '</div>';
     }
     function renderSettingsPage() {
         var page = el("xhs-settings-page");
@@ -2269,8 +2331,8 @@
         if (page.style.display !== "none" && prevScroller) prevScroll = prevScroller.scrollTop;
 
         var currentTheme = draft.theme === "dark" ? "dark" : "light";
-        var themeCardHtml = '<div class="xhs-settings-theme-card">'
-            + '<span class="xhs-settings-theme-icon">' + icon(currentTheme === "dark" ? "moon" : "sparkles", 18, 1.8) + '</span>'
+        var themeCardHtml = '<div class="xhs-settings-card xhs-settings-theme-card">'
+            + '<span class="xhs-settings-row-icon">' + icon(currentTheme === "dark" ? "moon" : "sparkles", 22, 1.7) + '</span>'
             + '<strong class="xhs-settings-theme-title">主题模式</strong>'
             + '<div class="xhs-settings-theme-switch" role="group" aria-label="主题模式">'
             + '<button type="button" class="' + (currentTheme === "light" ? "is-active" : "") + '" data-action="settings-theme" data-theme="light" aria-pressed="' + (currentTheme === "light" ? "true" : "false") + '">日间</button>'
@@ -2439,32 +2501,41 @@
             participants: selectedCount > 0 ? "已选 " + selectedCount + " 位" : "未选择",
             prompts: prompts.length + " 项"
         };
-        var groupsHtml = SETTINGS_GROUP_DEFS.map(function (group) {
+        var SETTINGS_CARD_GROUPS = [
+            ["account", "preference", "feedcount"],
+            ["follow", "interaction", "participants"],
+            ["translation", "prompts"]
+        ];
+        var renderGroupSection = function (group) {
             var isOpen = Boolean(S.expandedSettingGroups[group.id]);
             return '<section class="xhs-settings-group' + (isOpen ? " is-open" : "") + '" data-group="' + group.id + '">'
                 + '<button type="button" class="xhs-settings-group-head" data-action="settings-group-toggle" data-group="' + group.id + '" aria-expanded="' + (isOpen ? "true" : "false") + '">'
-                + '<span class="xhs-settings-group-icon">' + icon(group.icon, 18, 1.8) + '</span>'
+                + '<span class="xhs-settings-group-icon">' + icon(group.icon, 22, 1.7) + '</span>'
                 + '<span class="xhs-settings-group-titles"><strong>' + esc(group.title) + '</strong></span>'
                 + '<span class="xhs-settings-group-summary">' + esc(summaries[group.id]) + '</span>'
-                + '<span class="xhs-settings-group-chevron">' + icon("chevronDown", 16, 2.2) + '</span>'
+                + '<span class="xhs-settings-group-chevron">' + icon("chevronRight", 18, 2) + '</span>'
                 + '</button>'
                 + '<div class="xhs-settings-group-collapse"' + (isOpen ? "" : " inert") + '><div class="xhs-settings-group-body">' + bodies[group.id] + '</div></div>'
                 + '</section>';
+        };
+        var groupsHtml = SETTINGS_CARD_GROUPS.map(function (ids) {
+            return '<div class="xhs-settings-card xhs-settings-group-card">'
+                + ids.map(function (id) {
+                    var def = SETTINGS_GROUP_DEFS.filter(function (g) { return g.id === id; })[0];
+                    return def ? renderGroupSection(def) : "";
+                }).join("")
+                + '</div>';
         }).join("");
         page.innerHTML = '<header class="xhs-settings-nav">'
-            + '<button type="button" class="xhs-settings-back" data-action="settings-close" aria-label="返回">' + icon("chevronLeft", 26, 2.2) + '</button>'
+            + '<button type="button" class="xhs-settings-back" data-action="settings-close" aria-label="返回">' + icon("chevronLeft", 26, 2) + '</button>'
             + '<strong>设置</strong>'
-            + '<span class="xhs-settings-nav-spacer" aria-hidden="true"></span>'
+            + '<button type="button" class="xhs-settings-save" data-action="settings-save">保存</button>'
             + '</header>'
             + '<div class="xhs-settings-scroll" id="xhs-settings-scroll">'
             + themeCardHtml
             + libraryCardHtml
             + groupsHtml
-            + '</div>'
-            + '<footer class="xhs-settings-footer">'
-            + '<button type="button" class="xhs-settings-footer-btn xhs-settings-footer-reset" data-action="settings-reset">恢复默认</button>'
-            + '<button type="button" class="xhs-settings-footer-btn xhs-settings-footer-save" data-action="settings-save">保存设置</button>'
-            + '</footer>';
+            + '</div>';
         page.style.display = "flex";
         var nextScroller = el("xhs-settings-scroll");
         if (nextScroller && prevScroll > 0) nextScroller.scrollTop = prevScroll;
@@ -2567,6 +2638,7 @@
         }
         if (S.profilePanel) renderProfileListSheet();
         renderConfirmSheet();
+        renderProfileDrawer();
     }
 
     // ============================================================
@@ -4095,6 +4167,7 @@
         renderModals();
     }
     function openSettings() {
+        S.profileMenuOpen = false;
         S.settingsDraft = JSON.parse(JSON.stringify(S.state.settings));
         S.expandedPrompts = {};
         S.expandedSettingGroups = {};
@@ -4283,6 +4356,11 @@
     // 返回逻辑
     // ============================================================
     function handleBackIntercept() {
+        if (S.profileMenuOpen) {
+            S.profileMenuOpen = false;
+            renderModals();
+            return true;
+        }
         if (S.selectedDmThreadId) {
             closeDmThread();
             return true;
@@ -4324,6 +4402,7 @@
             if (S.selectedTab === tab) return;
             S.selectedTab = tab;
             S.profileTopbarVisible = false;
+            S.profileMenuOpen = false;
             if (tab !== "messages") {
                 S.messagePanel = null;
                 S.selectedDmThreadId = null;
@@ -4550,6 +4629,17 @@
             if (input) input.click();
         },
         "settings-open": function () { openSettings(); },
+        "profile-menu-open": function () { S.profileMenuOpen = true; renderModals(); },
+        "profile-menu-close": function () { S.profileMenuOpen = false; renderModals(); },
+        "profile-menu-settings": function () { S.profileMenuOpen = false; renderModals(); openSettings(); },
+        "profile-menu-history": function () { S.profileMenuOpen = false; renderModals(); S.profilePanel = "history"; renderModals(); },
+        "profile-scan": function () { notice("扫一扫暂未开放"); },
+        "profile-share": function () { shareProfile(); },
+        "profile-tool": function (target) {
+            var tool = target.getAttribute("data-tool") || "";
+            var labels = { scan: "扫一扫", tools: "小工具", groups: "群聊", "discover-people": "发现好友", help: "帮助与客服" };
+            notice((labels[tool] || "该功能") + "暂未开放");
+        },
         "settings-close": function () { closeSettings(); },
         "settings-group-toggle": function (target) {
             // 折叠 / 展开一组设置：只切 class 更新 aria，不重绘，保留展开收起动画和滚动位置
@@ -4744,6 +4834,11 @@
                     handler(actionEl, event);
                     return;
                 }
+            }
+            if (event.target && event.target.id === "xhs-profile-drawer") {
+                S.profileMenuOpen = false;
+                renderModals();
+                return;
             }
             if (event.target.classList && event.target.classList.contains("xhs-modal-backdrop")) {
                 if (S.deleteTarget || S.pendingFeedAction || S.pendingGenerate || S.noteMenuNoteId) closeConfirm();
@@ -5038,9 +5133,131 @@
         }
         S.bilingualExpanded = !S.state.settings.collapseBilingualTranslation;
     }
+
+    // ============================================================
+    // 首页 / 附近 下拉刷新（对齐 Instagram / 推特）：按住内容往下拉 → 松手回弹 → 弹出「是否确定刷新」确认弹窗
+    // ============================================================
+    function installPullRefresh() {
+        var main = el("xhs-screen-main");
+        var app = el("xhs-app");
+        if (!main || !app || main.dataset.xhsPullInstalled === "1") return;
+        main.dataset.xhsPullInstalled = "1";
+
+        var MAX_PULL = 92, THRESHOLD = 56, DAMP = 0.52, SPRING_MS = 520, SWALLOW_MS = 420;
+        var startY = 0, startX = 0, tracking = false, axis = "", pulling = false, pull = 0, refreshing = false;
+        var springTimer = 0, swallowTimer = 0;
+        var cur = null;
+
+        var activeContent = function () {
+            if (S.selectedNoteId) return null;
+            var pane = null;
+            if (S.selectedTab === "home") pane = el("xhs-pane-home");
+            else if (S.selectedTab === "video") pane = el("xhs-pane-video");
+            if (!pane || getComputedStyle(pane).display === "none") return null;
+            return pane;
+        };
+        var paint = function (p) {
+            pull = p;
+            if (cur) cur.style.transform = p > 0 ? "translate3d(0," + p.toFixed(2) + "px,0)" : "";
+        };
+        var resetIdle = function () {
+            clearTimeout(springTimer); springTimer = 0;
+            refreshing = false; pulling = false; tracking = false; axis = ""; pull = 0;
+            if (cur) {
+                cur.classList.remove("xhs-pull-dragging", "xhs-pull-spring");
+                cur.style.transform = "";
+                cur = null;
+            }
+        };
+        var springBack = function () {
+            clearTimeout(springTimer); springTimer = 0;
+            if (cur) { cur.classList.remove("xhs-pull-dragging"); cur.classList.add("xhs-pull-spring"); cur.style.transform = ""; }
+            pull = 0;
+            springTimer = setTimeout(function () {
+                if (cur) { cur.classList.remove("xhs-pull-spring"); cur.style.transform = ""; }
+            }, SPRING_MS + 40);
+        };
+        var swallowClick = function () {
+            var swallow = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
+            app.addEventListener("click", swallow, true);
+            clearTimeout(swallowTimer);
+            swallowTimer = setTimeout(function () { app.removeEventListener("click", swallow, true); }, SWALLOW_MS);
+        };
+        var endPull = function (cancelled) {
+            tracking = false;
+            if (!pulling || refreshing) { pulling = false; return; }
+            pulling = false;
+            swallowClick();
+            if (!cancelled && pull >= THRESHOLD) {
+                refreshing = true;
+                springBack();
+                setTimeout(function () { refreshing = false; requestGenerateConfirm({ kind: "refresh" }); }, 90);
+            } else {
+                springBack();
+            }
+        };
+
+        app.addEventListener("touchstart", function (e) {
+            if (!e.touches || e.touches.length !== 1) return;
+            if (!app.classList.contains("active") && !document.getElementById("xiaohongshu-screen").classList.contains("active")) return;
+            if (refreshing) return;
+            if (main.scrollTop > 0) return;
+            var tgt = e.target;
+            if (!tgt || !tgt.closest) return;
+            if (tgt.closest(".cp-xhs-tabbar, .cp-xhs-home-tabs, .cp-xhs-header, .cp-xhs-appbar")) return;
+            var pane = activeContent();
+            if (!pane || !pane.contains(tgt) && tgt !== pane) return;
+            if (cur) resetIdle();
+            cur = pane;
+            cur.classList.remove("xhs-pull-spring");
+            startY = e.touches[0].clientY;
+            startX = e.touches[0].clientX;
+            tracking = true; axis = ""; pulling = false; pull = 0;
+        }, { passive: true });
+
+        app.addEventListener("touchmove", function (e) {
+            if (!tracking) return;
+            if (!e.touches || e.touches.length !== 1) { if (pulling) endPull(true); tracking = false; return; }
+            var dy = e.touches[0].clientY - startY;
+            var dx = e.touches[0].clientX - startX;
+            if (!axis) {
+                if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+                if (dy > 0 && Math.abs(dy) > Math.abs(dx) && cur && main.scrollTop <= 0) {
+                    cur.classList.remove("xhs-pull-spring");
+                    cur.classList.add("xhs-pull-dragging");
+                    axis = "v";
+                } else {
+                    tracking = false;
+                    return;
+                }
+            }
+            if (!cur) { tracking = false; return; }
+            if (main.scrollTop > 0) { endPull(true); return; }
+            if (dy <= 0) { if (pulling) paint(0); return; }
+            if (e.cancelable) e.preventDefault();
+            pulling = true;
+            paint(Math.min(MAX_PULL, dy * DAMP));
+        }, { passive: false });
+
+        app.addEventListener("touchend", function () { endPull(false); }, { passive: true });
+        app.addEventListener("touchcancel", function () { endPull(true); }, { passive: true });
+
+        // 切页 / 进详情 / 关屏时复位，避免把位移带出去
+        setInterval(function () {
+            if (!cur && !pulling && !refreshing) return;
+            var screen = document.getElementById("xiaohongshu-screen");
+            var onScreen = screen && screen.classList.contains("active");
+            var pane = activeContent();
+            if (!onScreen || !pane || pane !== cur) resetIdle();
+        }, 400);
+
+        window.__xhsPullRefresh = { MAX_PULL: MAX_PULL, THRESHOLD: THRESHOLD, reset: resetIdle };
+    }
+
     function init() {
         reloadState();
         bindEvents();
+        installPullRefresh();
         refresh();
         ensureImages();
     }

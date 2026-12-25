@@ -8,17 +8,23 @@
 (function () {
     'use strict';
 
-    // 标准画中画 API（桌面浏览器）；iOS Safari/WKWebView 走 webkitSetPresentationMode 私有入口
-    const PIP_SUPPORTED = (typeof HTMLVideoElement !== 'undefined'
-        && 'requestPictureInPicture' in HTMLVideoElement.prototype)
-        || (typeof document !== 'undefined'
-            && typeof document.createElement('video').webkitSetPresentationMode === 'function');
+    // 画中画能力：iPhone App 里看原生桥（TouchBridge.pipStart）；浏览器看标准/网页画中画 API
+    function pipSupported() {
+        const Kam = window.KeepAliveManager;
+        if (Kam && typeof Kam.pipSupported === 'function') {
+            try { return !!Kam.pipSupported(); } catch (e) { /* 走兜底 */ }
+        }
+        return (typeof HTMLVideoElement !== 'undefined'
+            && 'requestPictureInPicture' in HTMLVideoElement.prototype)
+            || (typeof document !== 'undefined'
+                && typeof document.createElement('video').webkitSetPresentationMode === 'function');
+    }
 
     const MODE_TIPS = {
         osc: '振荡器：网页自己凭空发声，完全静音、不冒锁屏播放器；但部分机型后台会被系统收回。',
         audio: '静音音频循环：循环播放一段听不见的声音，切后台/锁屏更可靠；通知栏会挂一个播放器。iOS 原生壳需在壳工程开启后台音频权限（UIBackgroundModes audio），否则一进后台就被掐。',
         both: '两者都开（最稳）：振荡器和静音音频同时跑，最不易被系统掐掉，略耗电。',
-        pip: '画中画（不占音频）：靠系统小窗保活，听歌、刷视频都不受影响；需要点「进入画中画」把小窗带出来，关掉小窗即退出。iOS 原生壳内可能被系统拒绝，失败会自动降级回静音音频。'
+        pip: '画中画（不占音频）：靠系统画中画小窗保活，听歌、刷视频都不受影响；iPhone 版由系统原生小窗承载，点「进入画中画」调出小窗，关掉小窗即暂停保活。'
     };
 
     function modeButtons() {
@@ -41,7 +47,7 @@
 
         const pipBtn = document.getElementById('ka-pip-enter');
         if (pipBtn) {
-            const show = mode === 'pip' && PIP_SUPPORTED;
+            const show = mode === 'pip' && pipSupported();
             pipBtn.style.display = show ? '' : 'none';
         }
     }
@@ -54,6 +60,11 @@
             : null;
         if (!st) return;
         if (!st.any && st.enabled) {
+            if (st.pipClosedByUser) {
+                el.textContent = '画中画小窗已关闭，保活已暂停；点「进入画中画」重新开启';
+                el.dataset.state = 'partial';
+                return;
+            }
             // 开关是开的但通道全没了：提示点一下页面恢复
             el.textContent = '通道被系统暂停，点一下页面即可恢复';
             el.dataset.state = 'waiting';
@@ -80,12 +91,24 @@
         const pipBtn = document.getElementById('ka-pip-enter');
         if (pipBtn && !pipBtn.__kaBound) {
             pipBtn.__kaBound = true;
-            // 必须在用户点击手势内同步调用，否则系统会拒绝进小窗
-            pipBtn.addEventListener('click', () => {
+            // 原生小窗不需要网页手势，但按钮仍放在点击里：用户在点，成功率高
+            pipBtn.addEventListener('click', async () => {
                 const Kam = window.KeepAliveManager;
                 if (!Kam || typeof Kam.enterPip !== 'function') return;
-                Kam.enterPip();
-                if (typeof showToast === 'function') showToast('已请求进入画中画，若没弹出请再点一次');
+                let ok = false;
+                try {
+                    if (typeof Kam.isEnabled === 'function' && !Kam.isEnabled()) {
+                        ok = await Kam.setEnabled(true, { userInitiated: true });
+                        const sw = document.getElementById('keep-alive-switch');
+                        if (sw) sw.checked = true;
+                    } else {
+                        ok = await Kam.enterPip({ userInitiated: true });
+                    }
+                } catch (e) { ok = false; }
+                syncButtons();
+                if (typeof showToast === 'function') {
+                    showToast(ok ? '已进入画中画小窗' : '画中画小窗没有弹出，请保持 App 在前台再点一次');
+                }
             });
         }
 

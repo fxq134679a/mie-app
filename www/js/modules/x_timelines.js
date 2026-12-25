@@ -369,6 +369,10 @@
         opacity: 0; transition: opacity .2s ease; pointer-events: none;
       }
       #x-tl-toast.show { opacity: 1; }
+/* ⑥ 首页下拉刷新（替代顶部 X 图标点击刷新）：无任何提示文字/图标，纯内容跟手下拉 */
+#x-home-page { position: relative; }
+#x-home-page > .tab-content.x-pull-dragging { position: relative; z-index: 1; will-change: transform; backface-visibility: hidden; }
+#x-home-page > .tab-content.x-pull-spring { position: relative; z-index: 1; transition: transform .52s cubic-bezier(.22, 1.45, .36, 1); }
     `;
     document.head.appendChild(style);
 
@@ -936,17 +940,145 @@
             if (!home || getComputedStyle(home).display === 'none') return;
             e.preventDefault();
             e.stopPropagation();
-            const tl = activeTl ? byId(activeTl) : null;
-            let label = tl ? tl.name : '';
-            if (!label) {
-                const tab = [...s.querySelectorAll('.x-home-tabs .x-tab')].find(t => t.classList.contains('active'));
-                label = ((tab && tab.textContent) || '为你推荐').trim();
-            }
-            const msg = '是否刷新「' + label + '」话题帖子';
-            const run = tl ? () => generate(tl) : () => refreshNative(label);
-            if (typeof window.__showXConfirm === 'function') window.__showXConfirm({ message: msg, okText: '刷新', onOk: run });
-            else if (window.confirm(msg)) run();
+            openRefreshConfirm();
         }, true);
+    }
+
+    // 当前分类（原生「为你推荐/正在关注」或自定义话题时间线）的刷新确认文案与执行逻辑
+    function resolveRefreshTarget() {
+        const s = screen();
+        const tl = activeTl ? byId(activeTl) : null;
+        let label = tl ? tl.name : '';
+        if (!label && s) {
+            const tab = [...s.querySelectorAll('.x-home-tabs .x-tab')].find(t => t.classList.contains('active'));
+            label = ((tab && tab.textContent) || '为你推荐').trim();
+        }
+        const msg = '是否刷新「' + label + '」话题帖子';
+        const run = tl ? () => generate(tl) : () => refreshNative(label);
+        return { msg: msg, run: run, label: label };
+    }
+    function openRefreshConfirm() {
+        const t = resolveRefreshTarget();
+        if (typeof window.__showXConfirm === 'function') window.__showXConfirm({ message: t.msg, okText: '刷新', onOk: t.run });
+        else if (window.confirm(t.msg)) t.run();
+    }
+
+    // ---------- 首页下拉刷新（替代顶部 X 图标刷新）----------
+    // 按住分类下面的内容往下拉：跟手阻尼、没有任何文字/图标提示 → 松手直接弹回原位 → 弹「是否刷新「xxx」话题帖子」确认框
+    let pullBound = false;
+    function installPullRefresh() {
+        if (pullBound) return;
+        const s = screen();
+        if (!s) return;
+        pullBound = true;
+
+        const MAX_PULL = 92, THRESHOLD = 56, DAMP = 0.52;
+        const SPRING_MS = 520, SWALLOW_MS = 420;
+
+        let startY = 0, startX = 0, tracking = false, axis = '', pulling = false, pull = 0, refreshing = false;
+        let springTimer = 0, swallowTimer = 0;
+        let cur = null;
+
+        const home = () => document.getElementById('x-home-page');
+        const activeContent = () => {
+            const h = home();
+            if (!h) return null;
+            return [...h.children].find(c => c.classList && c.classList.contains('tab-content') && getComputedStyle(c).display !== 'none') || null;
+        };
+        const paint = (p) => {
+            pull = p;
+            if (cur) cur.style.transform = p > 0 ? 'translate3d(0,' + p.toFixed(2) + 'px,0)' : '';
+        };
+        const resetIdle = () => {
+            clearTimeout(springTimer); springTimer = 0;
+            refreshing = false; pulling = false; tracking = false; axis = ''; pull = 0;
+            if (cur) {
+                cur.classList.remove('x-pull-dragging', 'x-pull-spring');
+                cur.style.transform = '';
+                cur = null;
+            }
+        };
+        const springBack = () => {
+            clearTimeout(springTimer); springTimer = 0;
+            if (cur) { cur.classList.remove('x-pull-dragging'); cur.classList.add('x-pull-spring'); cur.style.transform = ''; }
+            pull = 0;
+            springTimer = setTimeout(() => {
+                if (cur) { cur.classList.remove('x-pull-spring'); cur.style.transform = ''; }
+            }, SPRING_MS + 40);
+        };
+        const swallowClick = () => {
+            const swallow = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+            s.addEventListener('click', swallow, true);
+            clearTimeout(swallowTimer);
+            swallowTimer = setTimeout(() => s.removeEventListener('click', swallow, true), SWALLOW_MS);
+        };
+        const endPull = (cancelled) => {
+            tracking = false;
+            if (!pulling || refreshing) { pulling = false; return; }
+            pulling = false;
+            swallowClick();
+            if (!cancelled && pull >= THRESHOLD) {
+                refreshing = true;
+                springBack();
+                setTimeout(() => { refreshing = false; openRefreshConfirm(); }, 90);
+            } else {
+                springBack();
+            }
+        };
+
+        s.addEventListener('touchstart', (e) => {
+            if (!e.touches || e.touches.length !== 1) return;
+            if (!s.classList.contains('active') || !s.classList.contains('x-on-home')) return;
+            if (refreshing) return;
+            const tgt = e.target;
+            if (!tgt || !tgt.closest || !tgt.closest('#x-home-page')) return;
+            if (tgt.closest('.x-home-tabs, .compose-btn')) return;
+            const h = home();
+            if (!h || getComputedStyle(h).display === 'none') return;
+            const content = activeContent();
+            if (!content) return;
+            if (cur) resetIdle();
+            cur = content;
+            cur.classList.remove('x-pull-spring');
+            startY = e.touches[0].clientY;
+            startX = e.touches[0].clientX;
+            tracking = true; axis = ''; pulling = false; pull = 0;
+        }, { passive: true });
+
+        s.addEventListener('touchmove', (e) => {
+            if (!tracking) return;
+            if (!e.touches || e.touches.length !== 1) { if (pulling) endPull(true); tracking = false; return; }
+            const dy = e.touches[0].clientY - startY;
+            const dx = e.touches[0].clientX - startX;
+            if (!axis) {
+                if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+                if (dy > 0 && Math.abs(dy) > Math.abs(dx) && cur && cur.scrollTop <= 0) {
+                    cur.classList.remove('x-pull-spring');
+                    cur.classList.add('x-pull-dragging');
+                    axis = 'v';
+                } else {
+                    tracking = false;
+                    return;
+                }
+            }
+            if (!cur) { tracking = false; return; }
+            if (cur.scrollTop > 0) { endPull(true); return; }
+            if (dy <= 0) { if (pulling) paint(0); return; }
+            if (e.cancelable) e.preventDefault();
+            pulling = true;
+            paint(Math.min(MAX_PULL, dy * DAMP));
+        }, { passive: false });
+
+        s.addEventListener('touchend', () => endPull(false), { passive: true });
+        s.addEventListener('touchcancel', () => endPull(true), { passive: true });
+
+        // 离开首页时把没走完的动画复位
+        setInterval(() => {
+            if (!cur && !pulling && !refreshing) return;
+            if (!s.classList.contains('active') || !s.classList.contains('x-on-home')) resetIdle();
+        }, 400);
+
+        window.__xPullRefresh = { MAX_PULL: MAX_PULL, THRESHOLD: THRESHOLD, openRefreshConfirm: openRefreshConfirm, resolveRefreshTarget: resolveRefreshTarget };
     }
 
     // ---------- 「正在关注」只让设置里勾选的授权角色发帖（屏蔽路人/未绑定角色） ----------
@@ -1146,6 +1278,7 @@
         load();
         installRefreshGuard();
         installFetchClause();
+        installPullRefresh();
         // 点原生标签：等 pp.js 把切换做完，再退出自定义时间线并把 .active 归位
         s.addEventListener('click', (e) => {
             const tab = e.target.closest && e.target.closest('.x-home-tabs .x-tab');

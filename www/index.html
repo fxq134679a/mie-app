@@ -163,7 +163,7 @@
     </style>
     <!-- CSS Split: Base & Layout -->
     <link rel="stylesheet" href="css/base.css?v=20261225perf2">
-    <link rel="stylesheet" href="css/layout.css?v=20261225nb1">
+    <link rel="stylesheet" href="css/layout.css?v=20261226iglay7">
 
     <!-- CSS Split: Core Features -->
     <link rel="stylesheet" href="css/chat.css?v=20261225perf2">
@@ -171,7 +171,7 @@
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
     <link rel="stylesheet" href="css/a_mode.css?v=20261225sl15">
-    <link rel="stylesheet" href="css/c_mode.css?v=20261225ksdetail2"> <!-- C 模式：purr 微信风聊天页 -->
+    <link rel="stylesheet" href="css/c_mode.css?v=20261226afrow1"> <!-- C 模式：purr 微信风聊天页 -->
 <link rel="stylesheet" href="css/modules/chat_pat.css?v=20261223pat3"> <!-- 拍一拍（仅 WECHAT 模式） -->
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
@@ -194,7 +194,7 @@
     <link rel="stylesheet" href="css/modules/chat_feature_switches.css?v=20261211fs1">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/modules/wallet.css?v=20261225rc1">
-    <link rel="stylesheet" href="css/modules/lianhuan_home.css?v=20261211fs1">
+    <link rel="stylesheet" href="css/modules/lianhuan_home.css?v=20261226na7">
     <link rel="stylesheet" href="css/modules/widget_market.css?v=20261218wfull1">
     <link rel="stylesheet" href="css/modules/cot_settings.css">
     <link rel="stylesheet" href="css/modules/cot_glass.css?v=7">
@@ -210,7 +210,7 @@
 <link rel="stylesheet" href="css/modules/thought-line.css?v=20261225tl4"> <!-- 微信模式思维链样式 · 思考轨迹（Thought Line） -->
     <link rel="stylesheet" href="css/modules/chat_fx.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sketchbook_settings.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/liquidglass_settings.css?v=20261225glass6">
+    <link rel="stylesheet" href="css/modules/liquidglass_settings.css?v=20261226kb4">
     <link rel="stylesheet" href="css/modules/liquidglass_range.css?v=20261223bt1">
     <link rel="stylesheet" href="css/modules/storage.css?v=20261218wb1">
     <link rel="stylesheet" href="css/workshop.css">
@@ -243,7 +243,7 @@
     
     <!-- Other Styles -->
     <link rel="stylesheet" href="contacts.css?v=20261224cp1">
-    <link rel="stylesheet" href="more_menu.css?v=20261225mg2">
+    <link rel="stylesheet" href="more_menu.css?v=20261225mg3">
     <link rel="stylesheet" href="more-menu-v3.css?v=20261225mg1">
     <link rel="stylesheet" href="css/liquid-glass.css?v=20261221lg1"> <!-- iOS 液态玻璃材质（App Store 页面使用） -->
     <link rel="stylesheet" href="css/modules/app_store.css?v=20261221as9"> <!-- App Store：iOS 风格微应用商店与运行容器 -->
@@ -2029,37 +2029,38 @@ html.a-boot .phone-screen { visibility: hidden !important; }
             <button id="ig-topback-hotzone" type="button" aria-label="返回上一页" title="返回"></button>
             <button id="ig-topback-hotzone-left" type="button" aria-label="返回上一页" title="返回"></button>
             <div class="placeholder">
-                <img id="ig-open-newpost" src="https://imgbed.heliar.top/i/PAOrqvQFG8RgbRgx_IMG_8726.png" alt="相机" style="width:22px;height:22px;object-fit:contain;cursor:pointer;">
+                <img id="ig-open-newpost" src="https://imgbed.heliar.top/i/PAOrqvQFG8RgbRgx_IMG_8726.png" alt="相机" style="width:20px;height:20px;object-fit:contain;cursor:pointer;">
             </div>
             <div class="title-container" style="display:flex;align-items:center;justify-content:center;">
-                <img src="https://imgbed.heliar.top/i/Vu6zmAhUh4u6UkJM_IMG_8720.jpeg" alt="Instagram" style="height:46px;object-fit:contain;border-radius:6px;margin-top:6px;">
+                <img src="https://imgbed.heliar.top/i/Vu6zmAhUh4u6UkJM_IMG_8720.jpeg" alt="Instagram" style="height:60px;object-fit:contain;border-radius:6px;position:relative;left:3px;">
             </div>
             <div class="placeholder" style="display:flex;justify-content:flex-end;">
-                <img id="ig-heart-btn" src="https://imgbed.heliar.top/i/5_oWdVBYQUG6XSt6_%E5%96%9C%E6%AC%A2_like%203.png" alt="喜欢" style="width:26px;height:26px;object-fit:contain;cursor:pointer;">
+                <img id="ig-heart-btn" src="https://imgbed.heliar.top/i/5_oWdVBYQUG6XSt6_%E5%96%9C%E6%AC%A2_like%203.png" alt="喜欢" style="width:25px;height:25px;object-fit:contain;cursor:pointer;transform:translateY(-2px);">
             </div>
         </header>
         <main class="content" style="background:#fff;padding:0;">
             <div id="ig-stories-row" class="ig-stories-row"></div>
+<div id="ig-uploading-row"></div>
             <div id="ig-posts-feed"></div>
         </main>
-        <nav class="ig-bottom-nav" style="display:flex;justify-content:space-around;align-items:center;padding:8px 12px 14px;background:#fff;border-top:1px solid #f0f0f0;">
-            <button class="ig-nav-btn active" data-ig-nav="home" title="首页" >
-                <img src="https://imgbed.heliar.top/i/9nZyAJWnDRyjVsw0_%E9%A6%96%E9%A1%B5_home-two.png" alt="首页" >
-            </button>
-            <button class="ig-nav-btn" data-ig-nav="play" title="播放器" >
-                <img src="https://imgbed.heliar.top/i/ieQ8FXdGlk4f7SgJ_%E6%92%AD%E6%94%BE%E5%99%A8_play-two.png" alt="播放器" >
-            </button>
-            <button class="ig-nav-btn" data-ig-nav="notify" title="通知" style="position:relative;">
-                <svg viewBox="0 0 24 24" style="width:26px;height:26px;" fill="none" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
-                <span class="ig-nav-badge" style="display:none;position:absolute;top:4px;right:3px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#ff3040;color:#fff;font-size:calc(10px * var(--app-font-scale, 1));font-weight:600;line-height:16px;text-align:center;"></span>
-            </button>
-            <button class="ig-nav-btn" data-ig-nav="search" title="搜索" >
-                <img src="https://imgbed.heliar.top/i/SlYxDeZ6y-bKSJJN_%E6%90%9C%E7%B4%A2_search%202.png" alt="搜索" >
-            </button>
-            <button class="ig-nav-btn" data-ig-nav="me" title="我的" >
-                <img src="https://imgbed.heliar.top/i/z7zVaqXVs0gCNDcI_%E6%88%91%E7%9A%84_me.png" alt="我的" >
-            </button>
-        </nav>
+            <nav class="ig-bottom-nav" style="display:flex;justify-content:space-around;align-items:center;padding:1px 0 37px;background:#fff;border-top:1px solid transparent;align-items:flex-start;">
+        <button class="ig-nav-btn active" data-ig-nav="home" title="首页" aria-label="首页">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 21.5 11.1v9.6a.8.8 0 0 1-.8.8h-5.87v-5.09a2.83 2.83 0 0 0-5.66 0V21.5H3.3a.8.8 0 0 1-.8-.8v-9.6z"/></g><g class="ig-ic-fill" fill="currentColor"><path d="M11.72 1.78Q12 1.5 12.28 1.78L22.2 11.2Q22.5 11.45 22.5 11.85V21.9Q22.5 22.5 21.9 22.5H14.94V16.62A2.94 2.94 0 0 0 9.06 16.62V22.5H2.1Q1.5 22.5 1.5 21.9V11.85Q1.5 11.45 1.8 11.2Z"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="play" title="播放器" aria-label="播放器">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5.1"/><path d="M8.19 9.15A1.45 1.45 0 0 1 10.26 7.84L15.41 10.28A1.9 1.9 0 0 1 15.41 13.72L10.26 16.16A1.45 1.45 0 0 1 8.19 14.85Z"/></g><g class="ig-ic-fill"><rect x="1.5" y="1.5" width="21" height="21" rx="6.1" fill="currentColor"/><path d="M8.19 9.15A1.45 1.45 0 0 1 10.26 7.84L15.41 10.28A1.9 1.9 0 0 1 15.41 13.72L10.26 16.16A1.45 1.45 0 0 1 8.19 14.85Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="notify" title="通知" aria-label="通知" style="position:relative;">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.75h12c2.15 0 3.55 1.4 3.55 3.65 0 .65-.13 1.25-.4 1.85l-7.1 10.5c-.7 1.1-1.65 1.6-2.5 1.6-.9 0-1.6-.5-1.7-1.15L8.15 11.9C6.4 10 4.5 8.45 3 7.65c-.4-.2-.55-.7-.55-1.35 0-2.25 1.4-3.55 3.55-3.55Z"/><path d="M8.15 11.9 14.46 7.24"/></g><g class="ig-ic-fill" fill="currentColor" transform="translate(12 11.5) scale(1.105 1.114) translate(-12 -11.5)"><path d="M6 2.75h12c2.15 0 3.55 1.4 3.55 3.65 0 .65-.13 1.25-.4 1.85l-7.1 10.5c-.7 1.1-1.65 1.6-2.5 1.6-.9 0-1.6-.5-1.7-1.15L8.15 11.9C6.4 10 4.5 8.45 3 7.65c-.4-.2-.55-.7-.55-1.35 0-2.25 1.4-3.55 3.55-3.55Z"/><path d="M8.15 11.9 14.46 7.24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g></svg>
+            <span class="ig-nav-badge" style="display:none;position:absolute;top:4px;right:calc(50% - 14px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#ff3040;color:#fff;font-size:calc(10px * var(--app-font-scale, 1));font-weight:600;line-height:16px;text-align:center;"></span>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="search" title="搜索" aria-label="搜索">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.64" cy="10.64" r="7.77"/><path d="m16.13 16.13 5.32 5.32"/></g><g class="ig-ic-fill" fill="currentColor"><circle cx="10.64" cy="10.64" r="8.75"/><path d="M16.83 16.83 21.1 21.1" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="me" title="我的" aria-label="我的">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.9" r="3.62"/><path d="M4.65 18Q12 14.6 19.35 18"/></g><g class="ig-ic-fill" fill="currentColor"><circle cx="12" cy="12" r="10.5"/><circle cx="12" cy="10.1" r="3.8" fill="#fff"/><path d="M5.4 17.55C7.1 16.4 9.4 15.75 12 15.75C14.6 15.75 16.9 16.4 18.6 17.55C17 19.55 14.7 20.55 12 20.55C9.3 20.55 7 19.55 5.4 17.55Z" fill="#fff"/></g></svg>
+        </button>
+    </nav>
         <div id="ig-story-viewer" class="ig-story-viewer" style="display:none;">
             <div class="ig-story-progress" id="ig-story-progress"></div>
             <div class="ig-story-head">
@@ -2155,24 +2156,24 @@ html.a-boot .phone-screen { visibility: hidden !important; }
             </div>
             <div id="ig-profile-grid" class="ig-profile-grid"></div>
         </main>
-        <nav class="ig-bottom-nav" style="display:flex;justify-content:space-around;align-items:center;padding:8px 12px 14px;background:#fff;border-top:1px solid #f0f0f0;">
-            <button class="ig-nav-btn" data-ig-nav="home" title="首页" >
-                <img src="https://imgbed.heliar.top/i/9nZyAJWnDRyjVsw0_%E9%A6%96%E9%A1%B5_home-two.png" alt="首页" >
-            </button>
-            <button class="ig-nav-btn" data-ig-nav="play" title="播放器" >
-                <img src="https://imgbed.heliar.top/i/ieQ8FXdGlk4f7SgJ_%E6%92%AD%E6%94%BE%E5%99%A8_play-two.png" alt="播放器" >
-            </button>
-            <button class="ig-nav-btn" data-ig-nav="notify" title="通知" style="position:relative;">
-                <svg viewBox="0 0 24 24" style="width:26px;height:26px;" fill="none" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>
-                <span class="ig-nav-badge" style="display:none;position:absolute;top:4px;right:3px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#ff3040;color:#fff;font-size:calc(10px * var(--app-font-scale, 1));font-weight:600;line-height:16px;text-align:center;"></span>
-            </button>
-            <button class="ig-nav-btn" data-ig-nav="search" title="搜索" >
-                <img src="https://imgbed.heliar.top/i/SlYxDeZ6y-bKSJJN_%E6%90%9C%E7%B4%A2_search%202.png" alt="搜索" >
-            </button>
-            <button class="ig-nav-btn active" data-ig-nav="me" title="我的" >
-                <img src="https://imgbed.heliar.top/i/z7zVaqXVs0gCNDcI_%E6%88%91%E7%9A%84_me.png" alt="我的" >
-            </button>
-        </nav>
+            <nav class="ig-bottom-nav" style="display:flex;justify-content:space-around;align-items:center;padding:1px 0 37px;background:#fff;border-top:1px solid transparent;align-items:flex-start;">
+        <button class="ig-nav-btn" data-ig-nav="home" title="首页" aria-label="首页">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 21.5 11.1v9.6a.8.8 0 0 1-.8.8h-5.87v-5.09a2.83 2.83 0 0 0-5.66 0V21.5H3.3a.8.8 0 0 1-.8-.8v-9.6z"/></g><g class="ig-ic-fill" fill="currentColor"><path d="M11.72 1.78Q12 1.5 12.28 1.78L22.2 11.2Q22.5 11.45 22.5 11.85V21.9Q22.5 22.5 21.9 22.5H14.94V16.62A2.94 2.94 0 0 0 9.06 16.62V22.5H2.1Q1.5 22.5 1.5 21.9V11.85Q1.5 11.45 1.8 11.2Z"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="play" title="播放器" aria-label="播放器">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5.1"/><path d="M8.19 9.15A1.45 1.45 0 0 1 10.26 7.84L15.41 10.28A1.9 1.9 0 0 1 15.41 13.72L10.26 16.16A1.45 1.45 0 0 1 8.19 14.85Z"/></g><g class="ig-ic-fill"><rect x="1.5" y="1.5" width="21" height="21" rx="6.1" fill="currentColor"/><path d="M8.19 9.15A1.45 1.45 0 0 1 10.26 7.84L15.41 10.28A1.9 1.9 0 0 1 15.41 13.72L10.26 16.16A1.45 1.45 0 0 1 8.19 14.85Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="notify" title="通知" aria-label="通知" style="position:relative;">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.75h12c2.15 0 3.55 1.4 3.55 3.65 0 .65-.13 1.25-.4 1.85l-7.1 10.5c-.7 1.1-1.65 1.6-2.5 1.6-.9 0-1.6-.5-1.7-1.15L8.15 11.9C6.4 10 4.5 8.45 3 7.65c-.4-.2-.55-.7-.55-1.35 0-2.25 1.4-3.55 3.55-3.55Z"/><path d="M8.15 11.9 14.46 7.24"/></g><g class="ig-ic-fill" fill="currentColor" transform="translate(12 11.5) scale(1.105 1.114) translate(-12 -11.5)"><path d="M6 2.75h12c2.15 0 3.55 1.4 3.55 3.65 0 .65-.13 1.25-.4 1.85l-7.1 10.5c-.7 1.1-1.65 1.6-2.5 1.6-.9 0-1.6-.5-1.7-1.15L8.15 11.9C6.4 10 4.5 8.45 3 7.65c-.4-.2-.55-.7-.55-1.35 0-2.25 1.4-3.55 3.55-3.55Z"/><path d="M8.15 11.9 14.46 7.24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g></svg>
+            <span class="ig-nav-badge" style="display:none;position:absolute;top:4px;right:calc(50% - 14px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#ff3040;color:#fff;font-size:calc(10px * var(--app-font-scale, 1));font-weight:600;line-height:16px;text-align:center;"></span>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="search" title="搜索" aria-label="搜索">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.64" cy="10.64" r="7.77"/><path d="m16.13 16.13 5.32 5.32"/></g><g class="ig-ic-fill" fill="currentColor"><circle cx="10.64" cy="10.64" r="8.75"/><path d="M16.83 16.83 21.1 21.1" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn active" data-ig-nav="me" title="我的" aria-label="我的">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.9" r="3.62"/><path d="M4.65 18Q12 14.6 19.35 18"/></g><g class="ig-ic-fill" fill="currentColor"><circle cx="12" cy="12" r="10.5"/><circle cx="12" cy="10.1" r="3.8" fill="#fff"/><path d="M5.4 17.55C7.1 16.4 9.4 15.75 12 15.75C14.6 15.75 16.9 16.4 18.6 17.55C17 19.55 14.7 20.55 12 20.55C9.3 20.55 7 19.55 5.4 17.55Z" fill="#fff"/></g></svg>
+        </button>
+    </nav>
     </div>
     <div id="ig-comment-settings-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
@@ -2482,6 +2483,26 @@ html.a-boot .phone-screen { visibility: hidden !important; }
             </div>
         </main>
     </div>
+    <div id="ig-blank-screen" class="screen" style="background:#fff;">
+        <main class="content" style="background:#fff;padding:0;"></main>
+    <nav class="ig-bottom-nav" style="display:flex;justify-content:space-around;align-items:center;padding:1px 0 37px;background:#fff;border-top:1px solid transparent;align-items:flex-start;">
+        <button class="ig-nav-btn" data-ig-nav="home" title="首页" aria-label="首页">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 21.5 11.1v9.6a.8.8 0 0 1-.8.8h-5.87v-5.09a2.83 2.83 0 0 0-5.66 0V21.5H3.3a.8.8 0 0 1-.8-.8v-9.6z"/></g><g class="ig-ic-fill" fill="currentColor"><path d="M11.72 1.78Q12 1.5 12.28 1.78L22.2 11.2Q22.5 11.45 22.5 11.85V21.9Q22.5 22.5 21.9 22.5H14.94V16.62A2.94 2.94 0 0 0 9.06 16.62V22.5H2.1Q1.5 22.5 1.5 21.9V11.85Q1.5 11.45 1.8 11.2Z"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="play" title="播放器" aria-label="播放器">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5.1"/><path d="M8.19 9.15A1.45 1.45 0 0 1 10.26 7.84L15.41 10.28A1.9 1.9 0 0 1 15.41 13.72L10.26 16.16A1.45 1.45 0 0 1 8.19 14.85Z"/></g><g class="ig-ic-fill"><rect x="1.5" y="1.5" width="21" height="21" rx="6.1" fill="currentColor"/><path d="M8.19 9.15A1.45 1.45 0 0 1 10.26 7.84L15.41 10.28A1.9 1.9 0 0 1 15.41 13.72L10.26 16.16A1.45 1.45 0 0 1 8.19 14.85Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn active" data-ig-nav="notify" title="通知" aria-label="通知" style="position:relative;">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.75h12c2.15 0 3.55 1.4 3.55 3.65 0 .65-.13 1.25-.4 1.85l-7.1 10.5c-.7 1.1-1.65 1.6-2.5 1.6-.9 0-1.6-.5-1.7-1.15L8.15 11.9C6.4 10 4.5 8.45 3 7.65c-.4-.2-.55-.7-.55-1.35 0-2.25 1.4-3.55 3.55-3.55Z"/><path d="M8.15 11.9 14.46 7.24"/></g><g class="ig-ic-fill" fill="currentColor" transform="translate(12 11.5) scale(1.105 1.114) translate(-12 -11.5)"><path d="M6 2.75h12c2.15 0 3.55 1.4 3.55 3.65 0 .65-.13 1.25-.4 1.85l-7.1 10.5c-.7 1.1-1.65 1.6-2.5 1.6-.9 0-1.6-.5-1.7-1.15L8.15 11.9C6.4 10 4.5 8.45 3 7.65c-.4-.2-.55-.7-.55-1.35 0-2.25 1.4-3.55 3.55-3.55Z"/><path d="M8.15 11.9 14.46 7.24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="search" title="搜索" aria-label="搜索">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.64" cy="10.64" r="7.77"/><path d="m16.13 16.13 5.32 5.32"/></g><g class="ig-ic-fill" fill="currentColor"><circle cx="10.64" cy="10.64" r="8.75"/><path d="M16.83 16.83 21.1 21.1" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="me" title="我的" aria-label="我的">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.9" r="3.62"/><path d="M4.65 18Q12 14.6 19.35 18"/></g><g class="ig-ic-fill" fill="currentColor"><circle cx="12" cy="12" r="10.5"/><circle cx="12" cy="10.1" r="3.8" fill="#fff"/><path d="M5.4 17.55C7.1 16.4 9.4 15.75 12 15.75C14.6 15.75 16.9 16.4 18.6 17.55C17 19.55 14.7 20.55 12 20.55C9.3 20.55 7 19.55 5.4 17.55Z" fill="#fff"/></g></svg>
+        </button>
+            </nav>
+    </div>
     <div id="ig-notif-screen" class="screen">
         <header class="app-header ig-notif-header" style="background:#fff;border-bottom:none;justify-content:flex-start;gap:4px;padding-left:12px;padding-right:12px;">
             <button id="ig-notif-back" class="ig-notif-back" title="返回">
@@ -2492,10 +2513,28 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                 <svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
             </div>
         </header>
-        <main class="content" style="background:#fff;padding:0 0 90px;">
+        <main class="content" style="background:#fff;padding:0;">
             <div id="ig-notif-list"></div>
         </main>
-    </div>
+            <nav id="ig-notif-nav" class="ig-bottom-nav" style="display:flex;justify-content:space-around;align-items:center;padding:1px 0 37px;background:#fff;border-top:1px solid transparent;align-items:flex-start;">
+        <button class="ig-nav-btn" data-ig-nav="home" title="首页" aria-label="首页">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 21.5 11.1v9.6a.8.8 0 0 1-.8.8h-5.87v-5.09a2.83 2.83 0 0 0-5.66 0V21.5H3.3a.8.8 0 0 1-.8-.8v-9.6z"/></g><g class="ig-ic-fill" fill="currentColor"><path d="M11.72 1.78Q12 1.5 12.28 1.78L22.2 11.2Q22.5 11.45 22.5 11.85V21.9Q22.5 22.5 21.9 22.5H14.94V16.62A2.94 2.94 0 0 0 9.06 16.62V22.5H2.1Q1.5 22.5 1.5 21.9V11.85Q1.5 11.45 1.8 11.2Z"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="play" title="播放器" aria-label="播放器">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5.1"/><path d="M8.19 9.15A1.45 1.45 0 0 1 10.26 7.84L15.41 10.28A1.9 1.9 0 0 1 15.41 13.72L10.26 16.16A1.45 1.45 0 0 1 8.19 14.85Z"/></g><g class="ig-ic-fill"><rect x="1.5" y="1.5" width="21" height="21" rx="6.1" fill="currentColor"/><path d="M8.19 9.15A1.45 1.45 0 0 1 10.26 7.84L15.41 10.28A1.9 1.9 0 0 1 15.41 13.72L10.26 16.16A1.45 1.45 0 0 1 8.19 14.85Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn active" data-ig-nav="notify" title="通知" aria-label="通知" style="position:relative;">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.75h12c2.15 0 3.55 1.4 3.55 3.65 0 .65-.13 1.25-.4 1.85l-7.1 10.5c-.7 1.1-1.65 1.6-2.5 1.6-.9 0-1.6-.5-1.7-1.15L8.15 11.9C6.4 10 4.5 8.45 3 7.65c-.4-.2-.55-.7-.55-1.35 0-2.25 1.4-3.55 3.55-3.55Z"/><path d="M8.15 11.9 14.46 7.24"/></g><g class="ig-ic-fill" fill="currentColor" transform="translate(12 11.5) scale(1.105 1.114) translate(-12 -11.5)"><path d="M6 2.75h12c2.15 0 3.55 1.4 3.55 3.65 0 .65-.13 1.25-.4 1.85l-7.1 10.5c-.7 1.1-1.65 1.6-2.5 1.6-.9 0-1.6-.5-1.7-1.15L8.15 11.9C6.4 10 4.5 8.45 3 7.65c-.4-.2-.55-.7-.55-1.35 0-2.25 1.4-3.55 3.55-3.55Z"/><path d="M8.15 11.9 14.46 7.24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g></svg>
+            <span class="ig-nav-badge" style="display:none;position:absolute;top:4px;right:calc(50% - 14px);min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#ff3040;color:#fff;font-size:calc(10px * var(--app-font-scale, 1));font-weight:600;line-height:16px;text-align:center;"></span>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="search" title="搜索" aria-label="搜索">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.64" cy="10.64" r="7.77"/><path d="m16.13 16.13 5.32 5.32"/></g><g class="ig-ic-fill" fill="currentColor"><circle cx="10.64" cy="10.64" r="8.75"/><path d="M16.83 16.83 21.1 21.1" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></g></svg>
+        </button>
+        <button class="ig-nav-btn" data-ig-nav="me" title="我的" aria-label="我的">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="ig-ic-line" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.9" r="3.62"/><path d="M4.65 18Q12 14.6 19.35 18"/></g><g class="ig-ic-fill" fill="currentColor"><circle cx="12" cy="12" r="10.5"/><circle cx="12" cy="10.1" r="3.8" fill="#fff"/><path d="M5.4 17.55C7.1 16.4 9.4 15.75 12 15.75C14.6 15.75 16.9 16.4 18.6 17.55C17 19.55 14.7 20.55 12 20.55C9.3 20.55 7 19.55 5.4 17.55Z" fill="#fff"/></g></svg>
+        </button>
+            </nav>
+        </div>
     <div id="ig-post-detail-screen" class="screen">
         <header class="app-header" style="background:#fff;border-bottom:1px solid #eee;">
             <button class="back-btn ig-back-btn" data-target="ig-profile-screen">‹</button>
@@ -3988,10 +4027,10 @@ html.a-boot .phone-screen { visibility: hidden !important; }
     <div id="add-char-modal" class="modal-overlay">
         <div class="modal-window">
             <h3>创建新角色</h3>
-            <button type="button" class="addchar-txt-btn" id="addchar-txt-btn" title="上传 TXT 作为人设" aria-label="上传 TXT 人设">
+            <button type="button" class="addchar-txt-btn" id="addchar-txt-btn" title="上传 TXT / Word 作为人设" aria-label="上传 TXT / Word 人设">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
             </button>
-            <input type="file" id="addchar-txt-input" accept=".txt,text/plain" style="display:none;">
+            <input type="file" id="addchar-txt-input" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;">
             <div class="addchar-segment" id="addchar-segment">
                 <button type="button" class="addchar-seg-btn on" id="addchar-tab-manual">手动创建</button>
                 <button type="button" class="addchar-seg-btn" id="addchar-tab-import">导入酒馆卡</button>
@@ -6143,15 +6182,15 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/lib/crumple_paper.js?v=20261225ps10"></script>
 <script src="js/lib/maple-crab/crab-art.js?v=20261211fs1"></script>
 <script src="js/lib/maple-crab/maple-crab.js?v=20261211fs1"></script>
-<script src="js/modules/have_you_eaten.js?v=20261225remind1"></script> <!-- 吃了么：3D 小冰箱（peckish 无 AI 版） -->
+<script src="js/modules/have_you_eaten.js?v=20261226avoid3"></script> <!-- 吃了么：3D 小冰箱（peckish 无 AI 版） -->
 <script src="js/modules/douyin_bridge.js?v=20261225tm62"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
-<script src="js/ui.js?v=20261225ks13"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
+<script src="js/ui.js?v=20261226igpull7"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
 <!-- Chat Modules -->
 <script src="js/modules/chat_list.js?v=20261225st1"></script>
 <script src="js/modules/shuizhi_notes.js?v=20261218sz1"></script> <!-- 水枝主题增强：顶部四图点击上传 + 最近聊天角色头像 -->
 <script src="js/modules/bubble_arrival.js?v=20261211fs1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
-<script src="js/modules/character_import.js?v=20261224cimp1"></script>
+<script src="js/modules/character_import.js?v=20261226docx1"></script>
 <script src="js/modules/frame_media.js?v=20261218bak2"></script>
     <script src="js/modules/backup_extras.js?v=20261225delhy1"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
 <script src="js/modules/chat_render.js?v=20261225st1"></script>
@@ -6189,12 +6228,12 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/modules/glass_progress.js?v=20261225gp2"></script> <!-- 液态玻璃进度条：右缘滑入 --> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
 <script src="js/modules/chat_emotext.js?v=20261215fx4"></script> <!-- 情绪文字特效：冷/伤心等情绪词加动画 -->
 <script src="js/modules/auto_frame.js?v=20261211fs1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
-<script src="js/modules/chat_settings_html.js?v=20261225delhy1"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/chat_settings_html.js?v=20261226kb5"></script> <!-- 聊天设置HTML注入 -->
 <script src="js/modules/group_settings_html.js?v=20261218bdn1"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261225rc1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261225st1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261226kb2"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261216fold1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -6608,8 +6647,8 @@ export default {
 
 <script src="js/modules/notify.js?v=20261216nt1"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
 <script src="js/modules/mini_phone.js?v=20261213mp1"></script> <!-- 悬浮小手机：点击直出手机框，无动画 -->
-<script src="js/modules/keep_alive.js?v=20261211fs1"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
-<script src="js/modules/settings_background.js?v=20261212bg3"></script> <!-- 设置App「后台与保活」折叠组 -->
+<script src="js/modules/keep_alive.js?v=20261226pip1"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
+<script src="js/modules/settings_background.js?v=20261226bg4"></script> <!-- 设置App「后台与保活」折叠组 -->
 <script src="js/modules/cloud_keepalive.js?v=20261211fs1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
 <script src="js/modules/settings_api.js?v=20261224ct1"></script> <!-- API 设置与预设 -->
 <script src="js/modules/settings_chat_presets.js?v=20261224self1"></script> <!-- 聊天预设 -->
@@ -6635,8 +6674,13 @@ export default {
 <script src="js/modules/more_menu.js?v=20261220sb1"></script> <!-- 更多菜单与状态栏管理 -->
 <script src="js/modules/chat_list_bg.js?v=20261217gct1"></script> <!-- 聊天列表背景设置 -->
 <script src="js/modules/contacts_bg.js?v=20261217pp1"></script> <!-- Friends 联系人页背景设置 -->
-<script src="js/modules/menu_galaxy.js?v=20261225mg2"></script>
-    <script src="js/modules/menu_bg.js?v=20261225mg1"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
+<script src="js/modules/menu_rays.js?v=20261225mg6"></script>
+<script src="js/modules/menu_siderays.js?v=20261225mg2"></script>
+    <script src="js/modules/menu_lightrays.js?v=20261226lr2"></script>
+    <script src="js/modules/menu_particles.js?v=20261226pt2"></script>
+    <script src="js/modules/menu_lightning.js?v=20261225mg6"></script>
+<script src="js/modules/menu_galaxy.js?v=20261225mg11"></script>
+    <script src="js/modules/menu_bg.js?v=20261225mg7"></script> <!-- Menu 页背景（图片/视频）+ 磨砂卡片 -->
 <script src="js/modules/char_settings_bg.js?v=20261212csb1"></script> <!-- 角色设置页夜间背景预设（复用 Menu 预设） -->
 <script src="js/modules/char_profile.js?v=20261224cp1"></script> <!-- 角色档案自动生成 -->
 <script src="js/modules/search.js?v=20261211fs1"></script> <!-- 聊天记录搜索模块 -->
@@ -6649,7 +6693,7 @@ export default {
 <script src="js/modules/wallet.js?v=20261225rc2"></script>    <!-- 钱包模块 -->
 <script src="js/vendor/lianhuan/silk-rope.js?v=20261211fs1"></script> <!-- 桌面排法：垂丝/横渡/灯串物理（lianhuan, MIT） -->
 <script src="js/modules/home_arrange_data.js?v=20261225rm1"></script> <!-- 桌面排法：舞台 markup（lianhuan 平移） -->
-<script src="js/modules/home_arrange.js?v=20261211fs1"></script>      <!-- 桌面排法：接线与映射 -->
+<script src="js/modules/home_arrange.js?v=20261226na5"></script>      <!-- 桌面排法：接线与映射 -->
 
 <script src="js/modules/cot_settings.js?v=20261223cot1"></script> <!-- 思维链设置模块 -->
 <script src="js/modules/calendar_utils.js?v=20261211fs1"></script> <!-- 日历工具函数 -->
@@ -6659,8 +6703,8 @@ export default {
 <script src="js/modules/calendar_view.js?v=20261225rolecal1"></script> <!-- 日历主视图 -->
 <script src="js/modules/calendar_auto_notes.js?v=20261211fs1"></script> <!-- 聊天自动记事 -->
 <script src="js/modules/calendar_char_notes.js?v=20261225rolecal1"></script> <!-- 角色自己记日程 -->
-<script src="js/modules/tongye.js?v=20261211fs1"></script> <!-- 同页：手帐日记本（角色选择 + iframe） -->
-<script src="js/modules/diary_app.js?v=20261211fs1"></script> <!-- 日记 App：主屏日记入口（复用回忆日记） -->
+<script src="js/modules/tongye.js?v=20261226na1"></script> <!-- 同页：手帐日记本（角色选择 + iframe） -->
+<script src="js/modules/diary_app.js?v=20261226na1"></script> <!-- 日记 App：主屏日记入口（复用回忆日记） -->
 <script src="js/modules/blister_dropdown.js?v=20261211fs1"></script>
 <script src="js/modules/card_draw.js?v=20261211fs1"></script> <!-- 给你抽一张 · 卡片抽卡系统 -->
 <script src="js/modules/chat_note.js?v=20261225fl2"></script> <!-- 小纸条 · 纸团特效消息 -->
@@ -6716,7 +6760,7 @@ export default {
 <script src="js/modules/a_mode.js?v=20261225st1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
 <script src="js/modules/chat_pat.js?v=20261223pat3"></script> <!-- 拍一拍（仅 WECHAT 模式）：双击角色头像 -->
-<script src="js/modules/c_mode.js?v=20261225st1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/c_mode.js?v=20261226docx1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261211fs1"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/clawd400_data.js?v=20261225c400"></script> <!-- 捉宠：Clawd 400 像素动图数据（CC BY 4.0，Clawd 400 by 风花叶） -->
 <script src="js/modules/a_petx.js?v=20261225pet1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
@@ -6727,7 +6771,7 @@ export default {
     <script src="js/modules/couple_coupon_card.js?v=20261223cp16"></script> <!-- 情侣空间：聊天 H5 情侣券卡 -->
     <script src="js/modules/couple_anniv_hint.js?v=20261223ah1"></script> <!-- 情侣空间：聊天里识别纪念日并提示加入 -->
 <script src="js/modules/app_store.js?v=20261221as11"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
-<script src="js/modules/lazy_apps.js?v=20261225pk1"></script>
+<script src="js/modules/lazy_apps.js?v=20261226xhs10"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>
     <script src="js/main.js?v=20261224bootflash1"></script>
 <script src="js/modules/loading_animations.js?v=20261225clean1"></script> <!-- 全局加载动画接管器 -->

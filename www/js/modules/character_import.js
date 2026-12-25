@@ -34,12 +34,68 @@ function readTxtFile(file) {
     });
 }
 
+/* 2026-12-26：人设文件读取 —— 支持 TXT / Word .docx（mammoth 优先，失败回退 JSZip 解 word/document.xml） */
+function cleanPersonaText(text) {
+    return String(text || '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+async function readDocxPersonaText(file) {
+    const arrayBuffer = await file.arrayBuffer();
+    /* 1) mammoth（本地 libs/mammoth.browser.min.js，懒加载） */
+    try {
+        if (typeof mammoth === 'undefined' && typeof window.ensureMammothLoaded === 'function') {
+            await window.ensureMammothLoaded();
+        }
+        if (typeof mammoth !== 'undefined' && mammoth && typeof mammoth.extractRawText === 'function') {
+            const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer.slice(0) });
+            const text = cleanPersonaText(result && result.value);
+            if (text) return text;
+        }
+    } catch (e) {
+        console.warn('[Persona] mammoth 解析 docx 失败，尝试回退:', e);
+    }
+    /* 2) 回退：JSZip 解包读 word/document.xml */
+    try {
+        let JSZipLib = (typeof JSZip !== 'undefined') ? JSZip : null;
+        if (!JSZipLib && typeof window.wbEnsureJSZipLoaded === 'function') JSZipLib = await window.wbEnsureJSZipLoaded();
+        if (JSZipLib) {
+            const zip = await JSZipLib.loadAsync(arrayBuffer);
+            const doc = zip.file('word/document.xml');
+            if (doc) {
+                const xml = await doc.async('string');
+                const paras = xml.match(/<w:p[\s\S]*?<\/w:p>|<w:p[^>]*\/>/g) || [];
+                const plain = paras.map(p => {
+                    const runs = p.match(/<w:t[^>]*>[\s\S]*?<\/w:t>/g) || [];
+                    return runs.map(r => r.replace(/<[^>]+>/g, '')).join('');
+                }).join('\n');
+                const text = cleanPersonaText(plain.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'"));
+                if (text) return text;
+            }
+        }
+    } catch (e2) {
+        console.warn('[Persona] ZIP 回退解析 docx 失败:', e2);
+    }
+    throw new Error('Word 文档解析失败，请确认是 .docx 文件（旧版 .doc 请另存为 .docx）');
+}
+/* 统一入口：.txt（UTF-8 / GBK）与 .docx */
+async function readPersonaFileText(file) {
+    const name = (file && file.name) || '';
+    if (/\.docx$/i.test(name)) return cleanPersonaText(await readDocxPersonaText(file));
+    const text = (typeof readTxtFile === 'function') ? await readTxtFile(file) : await file.text();
+    return cleanPersonaText(text);
+}
+window.readPersonaFileText = readPersonaFileText;
+window.readDocxPersonaText = readDocxPersonaText;
+
 async function handleManualPersonaTxt(file) {
     if (!file) return;
-    if (!/\.txt$/i.test(file.name || '')) return showToast('只支持 .txt 文本文件');
+    if (!/\.(txt|docx)$/i.test(file.name || '')) return showToast('只支持 .txt / .docx 文件');
     try {
-        const text = await readTxtFile(file);
-        if (!text.trim()) return showToast('这个 TXT 没有内容');
+        const text = await readPersonaFileText(file);
+        if (!text.trim()) return showToast('这个文件没有内容');
         pendingManualPersona = text;
         pendingManualPersonaFile = file.name;
         renderManualPersonaState();
@@ -50,10 +106,10 @@ async function handleManualPersonaTxt(file) {
         });
         const myName = document.getElementById('my-name-for-char');
         if (myName) myName.required = false;
-        showToast('TXT 已载入，创建后自动写入人设');
+        showToast('人设已载入，创建后自动写入');
     } catch (e) {
-        console.error('TXT 读取失败', e);
-        showToast('TXT 读取失败，请重试');
+        console.error('人设文件读取失败', e);
+        showToast('人设文件读取失败（' + String(e && e.message || '请重试') + '）');
     }
 }
 

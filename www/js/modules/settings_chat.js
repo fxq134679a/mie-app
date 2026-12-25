@@ -3288,9 +3288,22 @@ async function saveSettingsFromSidebar() {
 
         e.useRealGallery = document.getElementById('setting-use-real-gallery').checked;
 
+        // 先把「已保存」提示与界面更新立刻做掉（此刻内存里的 db 已经是最新值）；
+        // 真正的落盘（saveData 有 700ms 防抖 + 分块写 IndexedDB，数据多时要好几秒）放后台跑，
+        // 不再让用户点完保存后干等好几秒才看到提示。
         console.log('[保存设置] 开始写入数据库...');
-        await saveData();
-        console.log('[保存设置] 保存成功');
+        const savePromise = saveData();
+        savePromise.then(() => {
+            console.log('[保存设置] 保存成功');
+        }).catch((err) => {
+            console.warn('[保存设置] 后台写入失败', err);
+        });
+
+        showBottomToast('已保存');
+        chatRoomTitle.textContent = e.remarkName;
+        renderChatList();
+        currentPage = 1;
+        renderMessages(false, true);
 
         /* 气泡字体/自定义气泡 CSS：保存后立刻重注入，不用退出聊天室再进才生效 */
         if (typeof updateCustomBubbleStyle === 'function' && currentChatId) {
@@ -3318,11 +3331,6 @@ async function saveSettingsFromSidebar() {
         window.__autoReplyWasOn = _autoReplyOn;
 
         if (_autoReplyMsg) showToast(_autoReplyMsg);
-        showBottomToast('已保存');
-        chatRoomTitle.textContent = e.remarkName;
-        renderChatList();
-        currentPage = 1;
-        renderMessages(false, true);
     }
 }
 

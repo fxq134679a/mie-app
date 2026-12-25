@@ -13,23 +13,22 @@
     color: #a98b78; font: 14px -apple-system, "PingFang SC", system-ui, sans-serif; pointer-events: none; transition: opacity .3s;
   }
   #mie-hye-back {
-    position: fixed; z-index: 2147483000; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%;
-    transform: translateX(-50%); height: 34px; padding: 0 13px 0 8px; border: 0; border-radius: 999px;
-    background: rgba(255, 255, 255, .84); color: #5a4636;
-    font: 600 13px/34px -apple-system, "PingFang SC", system-ui, sans-serif;
-    box-shadow: 0 2px 10px rgba(120, 80, 60, .20), inset 0 0 0 1px rgba(255, 255, 255, .55);
+    position: fixed; z-index: 2147483000; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 14px;
+    width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(255, 255, 255, .92); color: #d9608c;
+    box-shadow: 0 2px 10px rgba(120, 80, 60, .22), inset 0 0 0 1.5px rgba(255, 255, 255, .9);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    display: flex; align-items: center; gap: 1px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation;
   }
-  #mie-hye-back .arr { font-size: 22px; line-height: 1; font-weight: 400; margin-top: -2px; }
-  #mie-hye-back:active { transform: translateX(-50%) scale(.94); }
+  #mie-hye-back svg { width: 20px; height: 20px; display: block; margin-left: -2px; }
+  #mie-hye-back:active { transform: scale(.92); }
 </style>
 </head>
 <body>
 <div id="fridge"></div>
 <div id="mie-hye-loading">小冰箱开门中…</div>
-<button id="mie-hye-back" type="button" aria-label="返回首页"><span class="arr">‹</span><span>首页</span></button>
-<script src="peckish.js?v=20261225noai2"></script>
-<script src="app.js?v=20261225remind1"></script>
+<button id="mie-hye-back" type="button" aria-label="返回首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.8 5.6 8.4 12l6.4 6.4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<script src="peckish.js?v=20261226avoid3"></script>
+<script src="app.js?v=20261226avoid3"></script>
 </body>
 </html>

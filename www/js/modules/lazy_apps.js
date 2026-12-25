@@ -28,11 +28,11 @@
             ]
         },
         'xhs': {
-            css: ['css/modules/xiaohongshu.css?v=20261221xhs19'],
+            css: ['css/modules/xiaohongshu.css?v=20261226xhs30'],
             js: [
                 'js/modules/xiaohongshu_core.js?v=20261221xhs11',
-                'js/modules/xiaohongshu_html.js?v=20261221xhs8',
-                'js/modules/xiaohongshu.js?v=20261221xhs19'
+                'js/modules/xiaohongshu_html.js?v=20261226xhs9',
+                'js/modules/xiaohongshu.js?v=20261226xhs26'
             ]
         },
         'preset': {
@@ -63,13 +63,14 @@
         },
         'xmods': {
             js: [
-                'js/modules/x_bridge.js?v=20261224xedit1',
-                'js/modules/x_timelines.js?v=20261224xfollow1',
+                'js/modules/x_bridge.js?v=20261226xpull2',
+                'js/modules/x_timelines.js?v=20261226xpull3',
                 'js/modules/x_following.js?v=20261211fs1',
                 'js/modules/x_presets.js?v=20261224xtheme1',
                 'js/modules/x_render_fix.js?v=20261211fs1',
                 'js/modules/x_search_ui.js?v=20261211fs1',
-                'js/modules/x_tweet_detail.js?v=20261211fs1'
+                'js/modules/x_tweet_detail.js?v=20261211fs1',
+                'js/modules/x_mock_comments.js?v=20261226mock1'
             ]
         },
         'tables-chat': { tables: ['worldBooks', 'myStickers'] },

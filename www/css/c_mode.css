@@ -4429,10 +4429,16 @@ body.c-role-settings #chat-bg-fold { display: none !important; }
     background: rgba(0, 0, 0, 0.09);
 }
 #c-app .c-af-cell:active { background: #f2f2f2; }
-#c-app .c-af-cell-t { flex: 1; min-width: 0; }
+#c-app .c-af-cell-t {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 #c-app .c-af-cell-v {
     flex: none;
-    max-width: 46%;
+    max-width: 40%;
     color: #9a9a9a;
     font-size: calc(14px * var(--app-font-scale, 1));
     white-space: nowrap;

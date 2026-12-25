@@ -33,9 +33,45 @@
         { id: 'g_warp', name: '跃迁星流', hue: 220, sat: 0.3, params: { starSpeed: 1.15, speed: 1.8, density: 1.2, hueShift: 220, saturation: 0.3, twinkleIntensity: 0.5, glowIntensity: 0.4 } }
     ];
 
+    // 官网 Galaxy 模板的 6 个外观预设（经典 / 星尘 / 超光速 / 闪耀 / 漂移 / 星团），数值取自官网 PRESETS
+    var GALAXY_LOOKS = [
+        { value: 'classic', label: '经典', params: {} },
+        { value: 'stardust', label: '星尘', params: { hueShift: 45, saturation: 0.3, glowIntensity: 0.5, density: 1.4, twinkleIntensity: 0.6 } },
+        { value: 'hyperdrive', label: '超光速', params: { starSpeed: 3, layers: 6, density: 1.2, glowIntensity: 0.4, mouseRepulsion: false } },
+        { value: 'sparkle', label: '闪耀', params: { flareIntensity: 3, glowIntensity: 0.45, twinkleIntensity: 0.7, density: 0.8 } },
+        { value: 'drift', label: '漂移', params: { reverse: true, starSpeed: 0.3, rotationSpeed: 0.03, glowIntensity: 0.35 } },
+        { value: 'cluster', label: '星团', params: { hueShift: 36, saturation: 0.65, glowIntensity: 0.5, density: 1.6, twinkleIntensity: 0.4 } }
+    ];
+    function galaxyPresetParams(name) {
+        var out = normalize({});
+        var def = null;
+        for (var i = 0; i < GALAXY_LOOKS.length; i++) if (GALAXY_LOOKS[i].value === name) { def = GALAXY_LOOKS[i]; break; }
+        if (!def) return out;
+        for (var k in def.params) { if (Object.prototype.hasOwnProperty.call(def.params, k)) out[k] = def.params[k]; }
+        return normalize(out);
+    }
+    function galaxyMatchPreset(p) {
+        var s = normalize(p);
+        for (var i = 0; i < GALAXY_LOOKS.length; i++) {
+            var exp = galaxyPresetParams(GALAXY_LOOKS[i].value);
+            var ok = true;
+            for (var k in DEFAULTS) {
+                if (Array.isArray(DEFAULTS[k])) continue;
+                if (typeof DEFAULTS[k] === 'number' ? Math.abs(exp[k] - s[k]) > 1e-4 : exp[k] !== s[k]) { ok = false; break; }
+            }
+            if (ok) return GALAXY_LOOKS[i].value;
+        }
+        return '';
+    }
+    var galaxyPresetApi = { PRESETS: GALAXY_LOOKS, presetParams: function (name) { return galaxyPresetParams(name); }, matchPreset: galaxyMatchPreset };
+    function presetApi(tpl) {
+        if (tpl === 'galaxy') return galaxyPresetApi;
+        return templateApi(tpl);
+    }
+
     // 编辑弹窗里的滑块（和官网参数同名）
     var SLIDERS = [
-        { k: 'starSpeed', label: '星星流速', min: 0.05, max: 2, step: 0.05, fmt: 'x' },
+        { k: 'starSpeed', label: '星星流速', min: 0.05, max: 3, step: 0.05, fmt: 'x' },
         { k: 'speed', label: '飞行速度', min: 0.1, max: 3, step: 0.1, fmt: 'x' },
         { k: 'density', label: '星星密度', min: 0.3, max: 3, step: 0.05, fmt: 'x' },
         { k: 'hueShift', label: '色相偏移', min: 0, max: 360, step: 1, unit: '°' },
@@ -44,7 +80,7 @@
         { k: 'twinkleIntensity', label: '闪烁强度', min: 0, max: 1, step: 0.05, fmt: 'pct' },
         { k: 'rotationSpeed', label: '旋转速度', min: 0, max: 0.6, step: 0.02, fmt: 'x' },
         { k: 'starSize', label: '星星大小', min: 0.3, max: 3, step: 0.05, fmt: 'x' },
-        { k: 'flareIntensity', label: '十字光芒', min: 0, max: 2, step: 0.05, fmt: 'x' },
+        { k: 'flareIntensity', label: '十字光芒', min: 0, max: 3, step: 0.05, fmt: 'x' },
         { k: 'layers', label: '星星层数', min: 2, max: 8, step: 1, int: true }
     ];
     var TOGGLES = [
@@ -78,11 +114,38 @@
         catch (e) { toast('预设存不下，可能存储空间不足'); return false; }
     }
     function customToPreset(c) {
+        if (c.template === 'lightning' || c.template === 'rays' || c.template === 'siderays' || c.template === 'lightrays' || c.template === 'particles') {
+            var api = templateApi(c.template);
+            var bp = api ? api.normalize(c.params) : clone(c.params);
+            return { id: c.id, name: c.name, template: c.template, custom: true, params: clone(bp) };
+        }
         var p = normalize(c.params);
-        return { id: c.id, name: c.name, template: c.template || 'galaxy', custom: true, hue: p.hueShift, sat: p.saturation, params: clone(p) };
+        return { id: c.id, name: c.name, template: 'galaxy', custom: true, hue: p.hueShift, sat: p.saturation, params: clone(p) };
     }
     function allPresets() { return PRESETS.concat(readCustom().map(customToPreset)); }
     function findPreset(id) { var all = allPresets(); for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]; return null; }
+
+    /* ---------- 模板（目前三个：星系 galaxy / 闪电 lightning / 粒子射线 rays） ---------- */
+    var TEMPLATE_OPTIONS = [
+        { value: 'galaxy', label: '星系' },
+        { value: 'lightning', label: '闪电' },
+        { value: 'rays', label: '粒子射线' },
+        { value: 'siderays', label: '侧光' },
+        { value: 'lightrays', label: '光束' },
+        { value: 'particles', label: '粒子' }
+    ];
+    function templateApi(tpl) {
+        if (tpl === 'lightning') return window.MenuLightning || null;
+        if (tpl === 'rays') return window.MenuRays || null;
+        if (tpl === 'siderays') return window.MenuSideRays || null;
+        if (tpl === 'lightrays') return window.MenuLightRays || null;
+        if (tpl === 'particles') return window.MenuParticles || null;
+        return null;
+    }
+    function isTemplate(v) { return v === 'galaxy' || v === 'lightning' || v === 'rays' || v === 'siderays' || v === 'lightrays' || v === 'particles'; }
+    function templateOf(id) { var d = findPreset(id); return (d && d.template) || 'galaxy'; }
+    function normalizeFor(tpl, p) { var api = templateApi(tpl); return api ? api.normalize(p) : normalize(p); }
+    function defaultsForTemplate(tpl) { var api = templateApi(tpl); return api ? api.normalize({}) : normalize(clone(DEFAULTS)); }
 
     function normalize(p) {
         var out = clone(DEFAULTS);
@@ -132,6 +195,13 @@
     }
     function paramsFor(id) {
         var def = findPreset(id) || PRESETS[0];
+        var api = templateApi(def.template || 'galaxy');
+        if (api) {
+            var lb = api.normalize(clone(def.params || {}));
+            var lov = readAllOverrides()[def.id];
+            if (lov && typeof lov === 'object') { for (var lk in lov) { if (Object.prototype.hasOwnProperty.call(lov, lk)) lb[lk] = lov[lk]; } }
+            return api.normalize(lb);
+        }
         var base = clone(DEFAULTS);
         for (var k in def.params) { if (Object.prototype.hasOwnProperty.call(def.params, k)) base[k] = def.params[k]; }
         var ov = readAllOverrides()[def.id];
@@ -140,12 +210,18 @@
     }
     function hasOverride(id) { return !!readAllOverrides()[id]; }
 
-    /* ---------- 缩略图（2D 画一颗颗小星星，按预设色相着色） ---------- */
+    /* ---------- 缩略图（星系用小星星；闪电 / 粒子射线用各自模块画的缩略图） ---------- */
     var thumbCache = {};
     function hashStr(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; } return h >>> 0; }
     function thumbFor(id) {
         if (thumbCache[id]) return thumbCache[id];
         var def = findPreset(id) || PRESETS[0];
+        var tplApi = templateApi(def.template || 'galaxy');
+        if (tplApi) {
+            var turl = tplApi.thumb(paramsFor(def.id));
+            thumbCache[id] = turl;
+            return turl;
+        }
         var S = 128, c = document.createElement('canvas');
         c.width = S; c.height = S;
         var g = c.getContext('2d');
@@ -415,14 +491,28 @@
         };
     }
 
-    /* ---------- 页面主背景 / 设置页小预览 ---------- */
+    /* ---------- 页面主背景 / 设置页小预览（按当前预设的模板：星系 / 闪电） ---------- */
     var mainEngine = null, miniEngine = null, editEngine = null;
+    var mainTemplate = null, miniTemplate = null, editTemplate = null;
+
+    function createTemplateEngine(tpl, canvas, params) {
+        if (!canvas) return null;
+        // 换模板 / 重建时总用一块全新的 canvas：WebGL 上下文绑死在 canvas 上，旧引擎销毁后旧上下文已失效
+        var fresh = canvas.cloneNode(false);
+        if (canvas.parentNode) canvas.parentNode.replaceChild(fresh, canvas);
+        var api = templateApi(tpl);
+        if (api) return api.createEngine(fresh, params);
+        return createEngine(fresh, params);
+    }
+    function destroyEngine(e) { if (e) { try { e.destroy(); } catch (err) { /* ignore */ } } }
 
     function mountMain() {
         var cv = document.getElementById('more-bg-galaxy');
         if (!cv) return null;
-        var p = paramsFor(readCur());
-        if (!mainEngine) mainEngine = createEngine(cv, p);
+        var id = readCur(), tpl = templateOf(id);
+        var p = paramsFor(id);
+        if (mainEngine && mainTemplate !== tpl) { destroyEngine(mainEngine); mainEngine = null; }
+        if (!mainEngine) { mainEngine = createTemplateEngine(tpl, cv, p); mainTemplate = tpl; }
         else mainEngine.setParams(p);
         if (mainEngine) { mainEngine.setRunning(true); }
         return mainEngine;
@@ -432,8 +522,10 @@
     function mountPreview() {
         var cv = document.getElementById('mmb-preview-galaxy');
         if (!cv) return null;
-        var p = previewDraft || paramsFor(readCur());
-        if (!miniEngine) miniEngine = createEngine(cv, p);
+        var id = readCur(), tpl = templateOf(id);
+        var p = (previewDraft && !creating && editId === id && editTemplate === tpl) ? previewDraft : paramsFor(id);
+        if (miniEngine && miniTemplate !== tpl) { destroyEngine(miniEngine); miniEngine = null; }
+        if (!miniEngine) { miniEngine = createTemplateEngine(tpl, cv, p); miniTemplate = tpl; }
         else miniEngine.setParams(p);
         if (miniEngine) { miniEngine.setRunning(true); }
         return miniEngine;
@@ -486,11 +578,6 @@
         ph.id = 'mg-edit-placeholder';
         ph.textContent = '选好模板后，这里会显示预览';
         pv.appendChild(ph);
-        var hint = document.createElement('span');
-        hint.className = 'mg-edit__hint';
-        hint.id = 'mg-edit-hint';
-        hint.textContent = '点一下预览：星星会向前跃迁 ✨';
-        pv.appendChild(hint);
         panel.appendChild(pv);
 
         var body = document.createElement('div');
@@ -512,9 +599,13 @@
         tplSel.id = 'mg-tpl-select';
         var optPh = document.createElement('option');
         optPh.value = ''; optPh.textContent = '请选择模板';
-        var optGx = document.createElement('option');
-        optGx.value = 'galaxy'; optGx.textContent = '星系（Galaxy）';
-        tplSel.appendChild(optPh); tplSel.appendChild(optGx);
+        tplSel.appendChild(optPh);
+        TEMPLATE_OPTIONS.forEach(function (t) {
+            if (t.value !== 'galaxy' && !templateApi(t.value)) return;
+            var op = document.createElement('option');
+            op.value = t.value; op.textContent = t.label;
+            tplSel.appendChild(op);
+        });
         tplRow.appendChild(tplSel);
         body.appendChild(tplRow);
 
@@ -569,8 +660,149 @@
         save.addEventListener('click', function () { saveDraft(); });
         tplSel.addEventListener('change', function () { onTemplateChange(); });
 
-        // 生成滑块 + 开关
-        SLIDERS.forEach(function (def) {
+        dlgEls = { panel: panel, title: title, body: body, done: done, reset: reset, save: save, preview: pv, placeholder: ph, tplRow: tplRow, tplSel: tplSel, nameRow: nameRow, nameInp: nameInp, params: params };
+    }
+
+function activeTemplate() {
+        if (creating) return dlgEls && dlgEls.tplSel ? (dlgEls.tplSel.value || '') : '';
+        return editTemplate || 'galaxy';
+    }
+    function sliderDefsFor(tpl) { var api = templateApi(tpl); return api ? api.SLIDERS : SLIDERS; }
+    function toggleDefsFor(tpl) { var api = templateApi(tpl); return api ? api.TOGGLES : TOGGLES; }
+    function colorFieldsFor(tpl) {
+        var api = templateApi(tpl);
+        if (!api) return [];
+        if (api.COLOR_FIELDS && api.COLOR_FIELDS.length) return api.COLOR_FIELDS;
+        return api.COLOR_FIELD ? [api.COLOR_FIELD] : [];
+    }
+
+    // 三个模板的「预设」下拉：参数区最上面一行（星系：经典/星尘/超光速/闪耀/漂移/星团；闪电：闪电/风暴/电弧/宁静/细丝；粒子射线：余烬/月光/树冠/紫外线/蜂蜜/霜）
+    function buildPresetRow(tpl) {
+        var api = presetApi(tpl);
+        if (!api || !api.PRESETS || !api.PRESETS.length || !previewDraft) return null;
+        var prow = document.createElement('div');
+        prow.className = 'mg-field mg-tpl';
+        prow.id = 'mg-preset-row';
+        var plb = document.createElement('label');
+        plb.className = 'mg-field__label';
+        plb.setAttribute('for', 'mg-preset-select');
+        plb.textContent = '预设';
+        prow.appendChild(plb);
+        var psel = document.createElement('select');
+        psel.className = 'mg-field__select';
+        psel.id = 'mg-preset-select';
+        api.PRESETS.forEach(function (pr) {
+            var op = document.createElement('option');
+            op.value = pr.value; op.textContent = pr.label;
+            psel.appendChild(op);
+        });
+        psel.addEventListener('change', function () {
+            if (!previewDraft) return;
+            var v = psel.value;
+            if (!v) return;
+            // 闪电 / 侧光 / 光束的预设只管「样子」那一组参数（颜色、开关等保持不动）；
+            // 粒子（Particles）和官网一样：换预设把所有参数先恢复默认再套用预设；
+            // 星系和粒子射线整组替换（粒子射线只保留浅色模式）
+            if (tpl === 'particles') previewDraft = api.presetParams(v);
+            else previewDraft = (tpl === 'lightning' || tpl === 'siderays' || tpl === 'lightrays') ? api.presetParams(v, previewDraft) : api.presetParams(v, !!previewDraft.lightMode);
+            syncControls();
+            applyDraftToEngines();
+        });
+        prow.appendChild(psel);
+        return prow;
+    }
+
+    // 模板自带的普通下拉（侧光：光源位置 右上角 / 左上角 / 右下角 / 左下角 / 右侧 / 左侧）
+    function buildSelectRows(tpl) {
+        var api = templateApi(tpl);
+        if (!api || !api.SELECTS || !api.SELECTS.length || !previewDraft) return [];
+        var rows = [];
+        api.SELECTS.forEach(function (def) {
+            var row = document.createElement('div');
+            row.className = 'mg-field mg-tpl';
+            row.id = 'mg-select-row-' + def.k;
+            var lb = document.createElement('label');
+            lb.className = 'mg-field__label';
+            lb.setAttribute('for', 'mg-select-' + def.k);
+            lb.textContent = def.label;
+            row.appendChild(lb);
+            var sel = document.createElement('select');
+            sel.className = 'mg-field__select';
+            sel.id = 'mg-select-' + def.k;
+            (def.options || []).forEach(function (o) {
+                var op = document.createElement('option');
+                op.value = o.value; op.textContent = o.label;
+                sel.appendChild(op);
+            });
+            sel.addEventListener('change', function () {
+                if (!previewDraft) return;
+                previewDraft[def.k] = sel.value;
+                syncPresetSelect();
+                applyDraftToEngines();
+            });
+            row.appendChild(sel);
+            rows.push(row);
+        });
+        return rows;
+    }
+
+    function syncPresetSelect() {
+        if (!dlg || !previewDraft) return;
+        var tpl = activeTemplate() || 'galaxy';
+        var api = presetApi(tpl);
+        var psel = document.getElementById('mg-preset-select');
+        if (!api || !api.PRESETS || !psel || !api.matchPreset) return;
+        var mp = api.matchPreset(previewDraft);
+        var hasCustom = false;
+        for (var i = 0; i < psel.options.length; i++) { if (psel.options[i].value === '') { hasCustom = true; break; } }
+        if (!mp && !hasCustom) {
+            var opC = document.createElement('option');
+            opC.value = ''; opC.textContent = '自定义';
+            psel.insertBefore(opC, psel.firstChild);
+        }
+        psel.value = mp || '';
+    }
+
+    // 按模板生成参数控件：预设（粒子射线）+ 颜色（闪电 1 个 / 粒子射线 2 个）+ 滑块 + 开关
+    function renderParamsFor(tpl) {
+        if (!dlgEls) return;
+        var wrap = dlgEls.params;
+        wrap.innerHTML = '';
+        var prow = buildPresetRow(tpl);
+        if (prow) wrap.appendChild(prow);
+        buildSelectRows(tpl).forEach(function (r) { wrap.appendChild(r); });
+        var cfields = colorFieldsFor(tpl);
+        var singleColor = cfields.length === 1;
+        cfields.forEach(function (cf) {
+            var vid = singleColor ? 'mg-color-val' : 'mg-color-val-' + cf.k;
+            var crow = document.createElement('div');
+            crow.className = 'mg-color';
+            var clb = document.createElement('span');
+            clb.className = 'mg-slider__label';
+            clb.textContent = cf.label;
+            crow.appendChild(clb);
+            var cbox = document.createElement('span');
+            cbox.className = 'mg-color__box';
+            var ci = document.createElement('input');
+            ci.type = 'color';
+            ci.className = 'mg-color__input';
+            ci.id = 'mg-color-' + cf.k;
+            ci.addEventListener('input', function () {
+                if (!previewDraft) return;
+                previewDraft[cf.k] = ci.value;
+                var hv = document.getElementById(vid);
+                if (hv) hv.textContent = String(ci.value || '').toUpperCase();
+                applyDraftToEngines();
+            });
+            cbox.appendChild(ci);
+            var chv = document.createElement('span');
+            chv.className = 'mg-color__val';
+            chv.id = vid;
+            cbox.appendChild(chv);
+            crow.appendChild(cbox);
+            wrap.appendChild(crow);
+        });
+        sliderDefsFor(tpl).forEach(function (def) {
             var row = document.createElement('div');
             row.className = 'mg-slider';
             var top = document.createElement('div');
@@ -597,9 +829,9 @@
                 applyDraftToEngines();
             });
             row.appendChild(inp);
-            params.appendChild(row);
+            wrap.appendChild(row);
         });
-        TOGGLES.forEach(function (def) {
+        toggleDefsFor(tpl).forEach(function (def) {
             var row = document.createElement('div');
             row.className = 'mg-switch';
             var txt = document.createElement('div');
@@ -625,31 +857,53 @@
                 if (!previewDraft) return;
                 previewDraft[def.k] = !!cb.checked;
                 applyDraftToEngines();
+                // 侧光 / 光束 / 粒子：打开「进场动画」时预览立即重放一遍进场动画（侧光光束从光源长出来、粒子从远处飞进来）
+                if (def.k === 'intro' && cb.checked && (activeTemplate() === 'siderays' || activeTemplate() === 'lightrays' || activeTemplate() === 'particles') && editEngine && editEngine.restartIntro) editEngine.restartIntro();
             });
-            params.appendChild(row);
+            wrap.appendChild(row);
         });
-
-        dlgEls = { panel: panel, title: title, body: body, done: done, reset: reset, save: save, preview: pv, placeholder: ph, hint: hint, tplRow: tplRow, tplSel: tplSel, nameRow: nameRow, nameInp: nameInp, params: params };
+        syncPresetSelect();
     }
 
     function syncControls() {
         if (!dlg || !previewDraft) return;
-        SLIDERS.forEach(function (def) {
+        var tpl = activeTemplate() || 'galaxy';
+        var cfields = colorFieldsFor(tpl);
+        var singleColor = cfields.length === 1;
+        cfields.forEach(function (cf) {
+            var vid = singleColor ? 'mg-color-val' : 'mg-color-val-' + cf.k;
+            var ci = document.getElementById('mg-color-' + cf.k);
+            if (ci) ci.value = previewDraft[cf.k] || '#000000';
+            var hv = document.getElementById(vid);
+            if (hv) hv.textContent = String(previewDraft[cf.k] || '').toUpperCase();
+        });
+        sliderDefsFor(tpl).forEach(function (def) {
             var inp = document.getElementById('mg-range-' + def.k);
             var vl = document.getElementById('mg-val-' + def.k);
             if (inp) inp.value = String(previewDraft[def.k]);
             if (vl) vl.textContent = fmtVal(def, previewDraft[def.k]);
         });
-        TOGGLES.forEach(function (def) {
+        toggleDefsFor(tpl).forEach(function (def) {
             var cb = document.getElementById('mg-sw-' + def.k);
             if (cb) cb.checked = !!previewDraft[def.k];
         });
+        ((templateApi(tpl) || {}).SELECTS || []).forEach(function (def) {
+            var el = document.getElementById('mg-select-' + def.k);
+            if (el) el.value = previewDraft[def.k];
+        });
+        // 粒子模板开「浅色模式」时预览底色换成浅色（粒子会变成深色墨点，深底上看不见）
+        if (dlgEls && dlgEls.preview) dlgEls.preview.style.background = (tpl === 'particles' && previewDraft.lightMode) ? '#eef2f8' : '';
     }
 
     function applyDraftToEngines() {
         if (!previewDraft) return;
-        if (miniEngine) miniEngine.setParams(previewDraft); if (editEngine) editEngine.setParams(previewDraft);
-        if (mainEngine && editId === readCur()) mainEngine.setParams(previewDraft);
+        var tpl = activeTemplate() || 'galaxy';
+        if (editEngine && editTemplate === tpl) editEngine.setParams(previewDraft);
+        if (miniEngine && miniTemplate === tpl) miniEngine.setParams(previewDraft);
+        if (mainEngine && mainTemplate === tpl && !creating && editId === readCur()) mainEngine.setParams(previewDraft);
+        // 粒子模板开「浅色模式」时预览底色换成浅色（粒子会变成深色墨点，深底上看不见）
+        if (dlgEls && dlgEls.preview) dlgEls.preview.style.background = (tpl === 'particles' && previewDraft.lightMode) ? '#eef2f8' : '';
+        syncPresetSelect();
     }
 
     function show(el, on) { if (el) el.style.display = on ? '' : 'none'; }
@@ -658,38 +912,41 @@
     function applyDialogMode() {
         if (!dlg || !dlgEls) return;
         var isCreate = creating;
-        var hasTpl = !isCreate || (dlgEls.tplSel && dlgEls.tplSel.value === 'galaxy');
+        var tpl = dlgEls.tplSel ? dlgEls.tplSel.value : '';
+        var hasTpl = !isCreate || isTemplate(tpl);
         show(dlgEls.tplRow, isCreate);
         show(dlgEls.nameRow, isCreate && hasTpl);
         show(dlgEls.params, hasTpl);
         show(dlgEls.preview, true);
         if (dlgEls.placeholder) dlgEls.placeholder.style.display = hasTpl ? 'none' : '';
-        if (dlgEls.hint) dlgEls.hint.style.display = hasTpl ? '' : 'none';
         dlgEls.reset.textContent = isCreate ? '取消' : '恢复默认';
         dlgEls.save.textContent = isCreate ? '确定' : '保存';
         dlgEls.done.style.display = isCreate ? 'none' : '';
     }
 
     function resetDraft() {
-        var base = clone(DEFAULTS);
         if (creating) {
-            previewDraft = normalize(base);
+            var tpl = dlgEls && dlgEls.tplSel ? dlgEls.tplSel.value : 'galaxy';
+            if (!isTemplate(tpl)) return;
+            previewDraft = defaultsForTemplate(tpl);
         } else {
             var def = findPreset(editId);
-            if (def) for (var k in def.params) base[k] = def.params[k];
-            previewDraft = normalize(base);
+            previewDraft = def ? normalizeFor(def.template || 'galaxy', clone(def.params || {})) : defaultsForTemplate('galaxy');
         }
         syncControls();
         applyDraftToEngines();
         toast('已恢复默认参数（点保存生效）');
     }
 
-    function ensureEditEngine() {
+    function ensureEditEngine(tpl) {
+        tpl = tpl || 'galaxy';
         requestAnimationFrame(function () {
             if (!dlg || !dlg.classList.contains('open')) return;
             var cv = document.getElementById('mg-edit-canvas');
             if (!cv || !previewDraft) return;
-            if (!editEngine) editEngine = createEngine(cv, previewDraft);
+            if (editEngine && editTemplate !== tpl) { destroyEditEngine(); }
+            if (!editEngine) { editEngine = createTemplateEngine(tpl, cv, previewDraft); }
+            editTemplate = tpl;
             if (editEngine) { editEngine.setParams(previewDraft); editEngine.setRunning(true); }
         });
     }
@@ -698,14 +955,18 @@
     function onTemplateChange() {
         if (!dlg || !dlgEls || !creating) return;
         var tpl = dlgEls.tplSel ? dlgEls.tplSel.value : '';
-        if (tpl === 'galaxy') {
-            previewDraft = normalize(clone(DEFAULTS));
-            syncControls();
+        if (isTemplate(tpl)) {
+            destroyEditEngine();
+            editTemplate = tpl;
+            previewDraft = defaultsForTemplate(tpl);
+            renderParamsFor(tpl);
             applyDialogMode();
-            ensureEditEngine();
+            syncControls();
+            ensureEditEngine(tpl);
         } else {
             previewDraft = null;
-            if (editEngine) { try { editEngine.destroy(); } catch (e) { /* ignore */ } editEngine = null; }
+            destroyEditEngine();
+            editTemplate = null;
             applyDialogMode();
         }
     }
@@ -716,20 +977,18 @@
         buildDialog();
         creating = false;
         editId = def.id;
+        var tpl = def.template || 'galaxy';
+        editTemplate = tpl;
         previewDraft = paramsFor(def.id);
         if (dlgEls && dlgEls.title) dlgEls.title.textContent = '编辑「' + def.name + '」';
+        renderParamsFor(tpl);
         applyDialogMode();
         dlg.classList.add('open');
         dlg.setAttribute('aria-hidden', 'false');
         syncControls();
+        destroyEditEngine();
         // 挂上预览画布：等弹窗可见后再建引擎，尺寸才对
-        requestAnimationFrame(function () {
-            var cv = document.getElementById('mg-edit-canvas');
-            if (!cv) return;
-            if (editEngine) { try { editEngine.destroy(); } catch (e) { /* ignore */ } editEngine = null; }
-            editEngine = createEngine(cv, previewDraft);
-            if (editEngine) editEngine.setRunning(true);
-        });
+        ensureEditEngine(tpl);
     }
 
     // 点「+」：新建预设弹窗（先选模板，再出预览 + 参数 + 名字）
@@ -738,26 +997,29 @@
         creating = true;
         editId = null;
         previewDraft = null;
-        if (editEngine) { try { editEngine.destroy(); } catch (e) { /* ignore */ } editEngine = null; }
+        editTemplate = null;
+        destroyEditEngine();
         if (dlgEls) {
             if (dlgEls.title) dlgEls.title.textContent = '新建预设';
             if (dlgEls.tplSel) dlgEls.tplSel.value = '';
             if (dlgEls.nameInp) dlgEls.nameInp.value = '';
         }
         applyDialogMode();
+        if (dlgEls && dlgEls.preview) dlgEls.preview.style.background = '';
         dlg.classList.add('open');
         dlg.setAttribute('aria-hidden', 'false');
     }
 
     function confirmCreate() {
         if (!creating || !dlgEls) return;
-        if (!dlgEls.tplSel || dlgEls.tplSel.value !== 'galaxy' || !previewDraft) { toast('先选一个模板'); return; }
+        var tpl = dlgEls.tplSel ? dlgEls.tplSel.value : '';
+        if (!isTemplate(tpl) || !previewDraft) { toast('先选一个模板'); return; }
         var name = String(dlgEls.nameInp && dlgEls.nameInp.value || '').trim();
         if (!name) { toast('先给预设取个名字'); if (dlgEls.nameInp) dlgEls.nameInp.focus(); return; }
         if (name.length > 12) name = name.slice(0, 12);
         var id = 'gc_' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
         var list = readCustom();
-        list.push({ id: id, name: name, template: 'galaxy', params: normalize(clone(previewDraft)) });
+        list.push({ id: id, name: name, template: tpl, params: normalizeFor(tpl, clone(previewDraft)) });
         if (!writeCustom(list)) return;
         delete thumbCache[id];
         creating = false;
@@ -781,6 +1043,7 @@
         if (!editId || !previewDraft) { closeEditor(false); return; }
         var ok = writeOverride(editId, previewDraft);
         if (ok) {
+            delete thumbCache[editId];
             var wasCur = readCur() === editId;
             // 保存后直接拿这套参数用（没选中的预设顺手切过去）
             if (window.MieMenuBg && typeof window.MieMenuBg.applyGalaxyPreset === 'function') {
@@ -799,6 +1062,7 @@
         dlg.setAttribute('aria-hidden', 'true');
         destroyEditEngine();
         creating = false;
+        editTemplate = null;
         previewDraft = null; editId = null;
         if (dlgEls && dlgEls.nameInp) dlgEls.nameInp.value = '';
     }
@@ -817,12 +1081,11 @@
         CUSTOM_KEY: CUSTOM_KEY,
         presets: function () { return allPresets(); },
         customPresets: function () { return readCustom().slice(); },
+        templateOf: templateOf,
         paramsFor: paramsFor,
         defaultsFor: function (id) {
             var def = findPreset(id) || PRESETS[0];
-            var base = clone(DEFAULTS);
-            for (var k in def.params) { if (Object.prototype.hasOwnProperty.call(def.params, k)) base[k] = def.params[k]; }
-            return normalize(base);
+            return normalizeFor(def.template || 'galaxy', clone(def.params || {}));
         },
         hasOverride: hasOverride,
         curId: readCur,
@@ -842,6 +1105,7 @@
                 mini: miniEngine ? miniEngine.state() : null, edit: editEngine ? editEngine.state() : null,
                 cur: readCur(),
                 editId: editId,
+                editTemplate: editTemplate,
                 creating: creating,
                 draft: previewDraft ? clone(previewDraft) : null,
                 overrides: readAllOverrides(),

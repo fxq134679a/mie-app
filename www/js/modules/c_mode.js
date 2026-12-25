@@ -1970,10 +1970,10 @@
                 '<div class="c-af-row"><label for="c-af-my">我的姓名</label><input id="c-af-my" type="text" autocomplete="off" placeholder="你希望好友如何称呼你"></div>' +
                 '</div>' +
                 '<div class="c-af-card">' +
-                '<button type="button" class="c-af-cell" id="c-af-txt-btn"><span class="c-af-cell-t">上传 TXT 人设</span><span class="c-af-cell-v" id="c-af-txt-v">未选择</span><span class="c-chev">' + IC.chev + '</span></button>' +
+                '<button type="button" class="c-af-cell" id="c-af-txt-btn"><span class="c-af-cell-t">上传人设（TXT / Word）</span><span class="c-af-cell-v" id="c-af-txt-v">TXT / DOCX</span><span class="c-chev">' + IC.chev + '</span></button>' +
                 '<button type="button" class="c-af-cell" id="c-af-cardbtn"><span class="c-af-cell-t">导入酒馆角色卡</span><span class="c-af-cell-v">PNG / JSON</span><span class="c-chev">' + IC.chev + '</span></button>' +
                 '</div>' +
-                '<input type="file" id="c-af-txt" accept=".txt,text/plain" style="display:none">' +
+                '<input type="file" id="c-af-txt" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none">' +
                 '</div>',
             onOpen: function (body) {
                 const real = body.querySelector('#c-af-real');
@@ -1990,23 +1990,36 @@
                         const file = txtInput.files && txtInput.files[0];
                         txtInput.value = '';
                         if (!file) return;
-                        if (!/\.txt$/i.test(file.name || '')) { cToast('只支持 .txt 文本文件'); return; }
+                        if (!/\.(txt|docx)$/i.test(file.name || '')) { cToast('只支持 .txt / .docx 文件'); return; }
                         try {
                             let text = '';
-                            if (typeof readTxtFile === 'function') text = await readTxtFile(file);
+                            const isDocx = /\.docx$/i.test(file.name || '');
+                            if (isDocx) {
+                                if (typeof window.readPersonaFileText === 'function') {
+                                    if (txtVal) txtVal.textContent = '正在读取 Word…';
+                                    text = await window.readPersonaFileText(file);
+                                } else {
+                                    if (typeof window.ensureMammothLoaded === 'function') await window.ensureMammothLoaded();
+                                    if (typeof mammoth === 'undefined') throw new Error('Word 解析组件未加载');
+                                    const r = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+                                    text = String((r && r.value) || '').replace(/\n{3,}/g, '\n\n').trim();
+                                }
+                            } else if (typeof readTxtFile === 'function') text = await readTxtFile(file);
                             else text = await file.text();
-                            if (!String(text || '').trim()) { cToast('这个 TXT 没有内容'); return; }
+                            text = String(text || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+                            if (!text) { if (txtVal) { txtVal.textContent = 'TXT / DOCX'; txtVal.classList.remove('on'); } cToast('这个文件里没有文字内容'); return; }
                             cAfPersona = String(text);
                             cAfPersonaFile = file.name;
                             if (txtVal) { txtVal.textContent = file.name; txtVal.classList.add('on'); }
                             if (real && !real.value.trim()) real.value = 'char';
                             if (remark && !remark.value.trim()) remark.value = 'char';
                             if (my) my.placeholder = '可留空';
-                            cToast('TXT 已载入，创建后自动写入人设');
+                            cToast(isDocx ? 'Word 文档已载入，创建后自动写入人设' : 'TXT 已载入，创建后自动写入人设');
                             syncOK();
                         } catch (e) {
-                            console.error('[CMode] TXT read failed:', e);
-                            cToast('TXT 读取失败，请重试');
+                            console.error('[CMode] persona file read failed:', e);
+                            if (txtVal) { txtVal.textContent = 'TXT / DOCX'; txtVal.classList.remove('on'); }
+                            cToast('人设文件读取失败：' + String(e && e.message || '请重试'));
                         }
                     });
                 }
@@ -6470,6 +6483,12 @@
             cCloseMessageMenu();
             exitCMultiSelect();
             cClearQuote();
+            // iOS 点返回不会让输入框自动失焦：焦点留在隐藏的 #c-inp 上，键盘不收/视口偏移残留，
+            // 会表现为整页上移、底部露出黑块并带到其它页面。离开聊天页时主动 blur。
+            try {
+                const ci = document.getElementById('c-inp');
+                if (ci && (document.activeElement === ci || ci.contains(document.activeElement))) ci.blur();
+            } catch (e) { /* 忽略 */ }
         }
         const cv = document.getElementById('c-cv');
         const hv = document.getElementById('c-hv');

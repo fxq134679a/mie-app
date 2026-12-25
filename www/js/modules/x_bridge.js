@@ -50,6 +50,50 @@
         // 设置页补丁函数（定义在最前，switchXPage 包装器会调用）
         // ───────────────────────────────────────────────
 
+        // 将本地图片文件转为方形头像 dataURL（居中裁切、缩放 384px、优先 WebP 压缩保存）
+        window.__xAvatarFileToDataURL = function (file) {
+            return new Promise((resolve) => {
+                if (!file) return resolve('');
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const raw = reader.result;
+                    if (typeof raw !== 'string') return resolve('');
+                    if ((file.type || '').toLowerCase().indexOf('svg') >= 0) return resolve(raw);
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            const w = img.naturalWidth || img.width;
+                            const h = img.naturalHeight || img.height;
+                            if (!w || !h) return resolve(raw);
+                            const size = 384;
+                            const side = Math.min(w, h);
+                            const sx = (w - side) / 2;
+                            const sy = (h - side) / 2;
+                            const canvas = document.createElement('canvas');
+                            canvas.width = size;
+                            canvas.height = size;
+                            const ctx = canvas.getContext('2d');
+                            ctx.imageSmoothingEnabled = true;
+                            ctx.imageSmoothingQuality = 'high';
+                            ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+                            let out = '';
+                            try { out = canvas.toDataURL('image/webp', 0.86); } catch (e) { }
+                            if (!out || out.indexOf('data:image/webp') !== 0) {
+                                out = canvas.toDataURL('image/jpeg', 0.86);
+                            }
+                            resolve(out || raw);
+                        } catch (e) {
+                            resolve(raw);
+                        }
+                    };
+                    img.onerror = () => resolve(raw);
+                    img.src = raw;
+                };
+                reader.onerror = () => resolve('');
+                reader.readAsDataURL(file);
+            });
+        };
+
         // 渲染自定义头像网格
         window.__renderXAvatarSettings = function() {
             const container = document.getElementById('x-avatar-settings-list');
@@ -75,15 +119,33 @@
             if (typeof saveData === 'function') saveData();
             window.__renderXAvatarSettings();
         };
-        window.__addXAvatar = function() {
-            const input = document.getElementById('x-avatar-url-input');
-            if (!input || !input.value.trim()) return;
-            const url = input.value.trim();
-            if (!window.db.xAvatarSettings) window.db.xAvatarSettings = [];
-            window.db.xAvatarSettings.push(url);
-            if (typeof saveData === 'function') saveData();
-            input.value = '';
-            window.__renderXAvatarSettings();
+        window.__xHandleAvatarFiles = async function(input) {
+            const files = (input && input.files) ? Array.from(input.files).filter((f) => f && /^image\//i.test(f.type || '')) : [];
+            if (!files.length) { if (input) input.value = ''; return; }
+            const btn = document.getElementById('x-avatar-upload-btn');
+            const oldHTML = btn ? btn.innerHTML : '';
+            if (btn) { btn.style.pointerEvents = 'none'; btn.textContent = '上传中...'; btn.style.opacity = '0.7'; }
+            try {
+                const urls = [];
+                for (const f of files) {
+                    const data = await window.__xAvatarFileToDataURL(f);
+                    if (data) urls.push(data);
+                }
+                if (urls.length) {
+                    if (!window.db.xAvatarSettings) window.db.xAvatarSettings = [];
+                    window.db.xAvatarSettings.push(...urls);
+                    if (typeof saveData === 'function') saveData();
+                    window.__renderXAvatarSettings();
+                    if (typeof window.showXToast === 'function') {
+                        try { window.showXToast('已添加 ' + urls.length + ' 个默认头像'); } catch (e) { }
+                    }
+                } else if (typeof window.showXToast === 'function') {
+                    try { window.showXToast('图片读取失败，请换一张试试'); } catch (e) { }
+                }
+            } finally {
+                if (input) input.value = '';
+                if (btn) { btn.style.pointerEvents = ''; btn.innerHTML = oldHTML || '从本地上传图片'; btn.style.opacity = ''; }
+            }
         };
 
         // 注入默认头像管理（折叠）
@@ -104,10 +166,11 @@
                     </svg>
                 </div>
                 <div id="x-avatar-avatar-body" style="display:none;margin-top:12px;">
-                    <div style="display:flex;gap:8px;margin-bottom:15px;">
-                        <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:calc(14px * var(--app-font-scale, 1));outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
-                        <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
-                    </div>
+                    <input id="x-avatar-file-input" type="file" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="window.__xHandleAvatarFiles(this)">
+                    <label id="x-avatar-upload-btn" for="x-avatar-file-input" role="button" tabindex="0" style="width:100%;background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:11px 16px;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;cursor:pointer;margin-bottom:15px;display:flex;align-items:center;justify-content:center;gap:6px;user-select:none;-webkit-tap-highlight-color:transparent;">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:currentColor;flex-shrink:0;"><path d="M11 4v9.17l-2.59-2.58L7 12l5 5 5-5-1.41-1.41L13 13.17V4h-2zM4 19h16v2H4z"></path></svg>
+                        <span>从本地上传图片</span>
+                    </label>
                     <div id="x-avatar-settings-list"></div>
                 </div>`;
             section.querySelector('#x-avatar-avatar-header').addEventListener('click', () => {
@@ -490,6 +553,23 @@
                     background-color:#1d9bf0 !important;
                     color:#ffffff !important;
                     display:none !important;
+                    -webkit-tap-highlight-color:transparent;
+                    touch-action:manipulation;
+                    transition:transform 150ms cubic-bezier(.34,1.56,.64,1) !important;
+                    transform-origin:center center !important;
+                }
+                #x-social-screen div.compose-btn.x-compose-btn-pressed{
+                    transform:scale(.90) !important;
+                    transition:transform 70ms ease-out !important;
+                }
+                #x-social-screen div.compose-btn.x-compose-btn-bounce{
+                    animation:xComposeBtnBounce 280ms cubic-bezier(.34,1.56,.64,1) both !important;
+                }
+                @keyframes xComposeBtnBounce{
+                    0%{transform:scale(.90);}
+                    45%{transform:scale(1.07);}
+                    70%{transform:scale(.985);}
+                    100%{transform:scale(1);}
                 }
                 #x-social-screen div.compose-btn svg{
                     fill:#ffffff !important;
@@ -499,7 +579,21 @@
                 }
                 /* 发帖页全屏重构：取消/发布顶栏、正文撑满、底部回复范围+工具条两行 */
                 #compose-tweet-modal{
-                    background:#000 !important;
+                    /* 抽屉上滑时露出下方主页，由内容层黑底完成覆盖 */
+                    background:transparent !important;
+                    overscroll-behavior:contain !important;
+                    -webkit-overflow-scrolling:touch;
+                }
+                #compose-tweet-modal .compose-modal-content{
+                    transform:translate3d(0,0,0);
+                    will-change:transform;
+                }
+                #compose-tweet-modal.x-compose-opening .compose-modal-content{
+                    animation:xComposeSheetUp 200ms cubic-bezier(.16,.86,.24,1) both !important;
+                }
+                @keyframes xComposeSheetUp{
+                    0%{transform:translate3d(0,100%,0);}
+                    100%{transform:translate3d(0,0,0);}
                 }
                 #compose-tweet-modal .compose-modal-content{
                     width:100% !important;
@@ -510,16 +604,57 @@
                     border-radius:0 !important;
                     display:flex !important;
                     flex-direction:column !important;
+                    background:#000 !important;
+                    position:relative !important;
+                    overflow:hidden !important;
                 }
                 #compose-tweet-modal .compose-header{
-                    padding:55px 16px 12px !important;
-                    border-bottom:1px solid #2f3336 !important;
+                    padding:63px 24px 12px 2px !important;
+                    border-bottom:none !important;
+                    background:#000 !important;
+                    display:flex !important;
+                    align-items:center !important;
+                    justify-content:space-between !important;
+                    min-height:0 !important;
+                }
+                /* pp.js 注入的 #x-social-screen .compose-header 也是同权重 !important，且注入更晚，这里用双 ID 提权压掉底部分割线 */
+                #x-social-screen #compose-tweet-modal .compose-header{
+                    border-bottom:none !important;
+                    background:#000 !important;
+                }
+                #x-social-screen #compose-tweet-modal .compose-modal-content,
+                #x-social-screen #compose-tweet-modal .compose-body{
+                    background:#000 !important;
+                }
+                #compose-tweet-modal .compose-header > div:first-child{
+                    gap:0 !important;
+                    align-items:center !important;
                 }
                 #compose-tweet-modal .compose-header .compose-close-btn{
-                    color:#fff !important;
-                    font-size:calc(16px * var(--app-font-scale, 1)) !important;
-                    font-weight:500 !important;
+                    color:#eff3f4 !important;
+                    font-size:16px !important;
+                    font-weight:400 !important;
+                    line-height:21px !important;
+                    padding:8px !important;
+                    margin:0 !important;
+                    border-radius:50% !important;
+                    background:transparent !important;
                     cursor:pointer !important;
+                }
+                #compose-tweet-modal #compose-tweet-btn{
+                    box-sizing:border-box !important;
+                    min-width:58px !important;
+                    height:32px !important;
+                    padding:0 14px !important;
+                    border:none !important;
+                    border-radius:16px !important;
+                    font-size:15px !important;
+                    font-weight:700 !important;
+                    line-height:32px !important;
+                    display:inline-flex !important;
+                    align-items:center !important;
+                    justify-content:center !important;
+                    margin:0 !important;
                 }
                 #compose-tweet-modal .compose-body{
                     flex:1 !important;
@@ -527,59 +662,213 @@
                     overflow-y:auto !important;
                     display:flex !important;
                     flex-direction:column !important;
+                    padding:5px 16px 100px 9px !important;
+                    box-sizing:border-box !important;
                 }
                 #compose-tweet-modal #compose-char-count{
                     display:none !important;
                 }
-                /* 底部：第一行「所有人可以回复」靠左无边框，第二行工具条图标均匀铺开 */
-                #compose-tweet-modal .x-compose-foot{
-                    display:flex !important;
-                    flex-direction:column !important;
-                    align-items:stretch !important;
-                    border-top:none !important;
-                    padding:6px 16px 12px !important;
-                    /* footer 嵌在头像右侧列内：负边距拉回全宽 */
-                    margin-left:-60px !important;
-                    width:calc(100% + 60px) !important;
-                    box-sizing:border-box !important;
-                }
-                /* 头像行与右侧列撑满剩余高度，把 footer 推到屏幕底部 */
+                /* 头像与「有什么新鲜事？」首行严格同高：头像 36，输入框 28 行高，字形中心都落在 y=135 */
                 #compose-tweet-modal .compose-body > div:first-child{
                     flex:1 1 auto !important;
+                    display:flex !important;
+                    align-items:flex-start !important;
+                    gap:9px !important;
+                    margin:0 !important;
                 }
-                #compose-tweet-modal .compose-body > div:first-child > div{
+                #compose-tweet-modal #compose-user-avatar{
+                    width:36px !important;
+                    height:36px !important;
+                    min-width:36px !important;
+                    max-width:36px !important;
+                    border-radius:50% !important;
+                    object-fit:cover !important;
+                    margin:0 !important;
+                    flex:0 0 36px !important;
+                    background:#2f3336 !important;
+                }
+                #compose-tweet-modal .compose-body > div:first-child > div:nth-child(2){
+                    flex:1 !important;
+                    min-width:0 !important;
+                    width:auto !important;
                     display:flex !important;
                     flex-direction:column !important;
                 }
-                /* 列内最后一个区块（含工具条）撑满剩余高度，footer 才能贴底 */
-                #compose-tweet-modal .compose-body > div:first-child > div > div:last-child{
+                #compose-tweet-modal .compose-body > div:first-child > div:nth-child(2) > div:last-child{
                     display:flex !important;
                     flex-direction:column !important;
                     flex:1 !important;
                     margin-top:0 !important;
                 }
-                #compose-tweet-modal .x-compose-foot{
-                    margin-top:auto !important;
-                }
-                #compose-tweet-modal .x-compose-icons{
-                    order:2 !important;
-                    justify-content:space-evenly !important;
-                    width:100% !important;
-                    border-top:1px solid #2f3336 !important;
-                    padding-top:12px !important;
-                }
-                #compose-tweet-modal .x-compose-foot #privacy-setting-btn{
-                    order:1 !important;
-                    border:none !important;
-                    background:transparent !important;
-                    padding:8px 0 !important;
-                    margin:0 0 8px 0 !important;
-                    align-self:flex-start !important;
-                }
-                /* 输入框：去掉底色方框，贴合黑底 */
                 #compose-tweet-modal #compose-text-input{
                     background:transparent !important;
                     border:none !important;
+                    outline:none !important;
+                    resize:none !important;
+                    width:100% !important;
+                    margin:0 !important;
+                    padding:4px 0 0 0 !important;
+                    box-sizing:border-box !important;
+                    color:#fff !important;
+                    font-size:20px !important;
+                    line-height:28px !important;
+                    min-height:120px !important;
+                    font-family:inherit !important;
+                }
+                #compose-tweet-modal #compose-text-input::placeholder{
+                    color:#71767b !important;
+                    font-size:20px !important;
+                    font-weight:400 !important;
+                    opacity:1 !important;
+                }
+                /* 底部固定区：回复范围行 48 + 工具条行 48，共 96，贴合可视区底部（键盘弹起也不被挡） */
+                #compose-tweet-modal .x-compose-foot{
+                    position:absolute !important;
+                    left:0 !important;
+                    right:0 !important;
+                    bottom:0 !important;
+                    width:auto !important;
+                    height:96px !important;
+                    margin:0 !important;
+                    padding:0 !important;
+                    display:flex !important;
+                    flex-direction:column !important;
+                    align-items:stretch !important;
+                    border:none !important;
+                    background:#000 !important;
+                    box-sizing:border-box !important;
+                    z-index:8 !important;
+                }
+                #compose-tweet-modal .x-compose-privacy-row{
+                    order:1 !important;
+                    height:48px !important;
+                    min-height:48px !important;
+                    display:flex !important;
+                    align-items:center !important;
+                    justify-content:space-between !important;
+                    padding:0 22px 8px 17px !important;
+                    box-sizing:border-box !important;
+                }
+                #compose-tweet-modal .x-compose-foot #privacy-setting-btn{
+                    order:0 !important;
+                    display:flex !important;
+                    align-items:center !important;
+                    gap:9px !important;
+                    padding:0 !important;
+                    margin:0 !important;
+                    border:none !important;
+                    border-radius:0 !important;
+                    background:transparent !important;
+                    align-self:center !important;
+                    min-height:0 !important;
+                    cursor:pointer !important;
+                }
+                #compose-tweet-modal #privacy-icon{
+                    display:none !important;
+                }
+                #compose-tweet-modal .x-privacy-globe{
+                    width:15px !important;
+                    height:15px !important;
+                    flex:0 0 15px !important;
+                    display:inline-flex !important;
+                    align-items:center !important;
+                    justify-content:center !important;
+                }
+                #compose-tweet-modal .x-privacy-globe svg{
+                    width:15px !important;
+                    height:15px !important;
+                    display:block !important;
+                }
+                #compose-tweet-modal #privacy-text{
+                    color:#1d9bf0 !important;
+                    font-size:14px !important;
+                    font-weight:500 !important;
+                    line-height:15px !important;
+                    letter-spacing:0 !important;
+                    white-space:nowrap !important;
+                }
+                #compose-tweet-modal .x-compose-history{
+                    display:flex !important;
+                    align-items:center !important;
+                    gap:13px !important;
+                    color:#536471 !important;
+                }
+                #compose-tweet-modal .x-compose-history svg{
+                    width:24px !important;
+                    height:24px !important;
+                    display:block !important;
+                }
+                #compose-tweet-modal .x-compose-icons{
+                    order:2 !important;
+                    display:flex !important;
+                    align-items:center !important;
+                    width:100% !important;
+                    height:48px !important;
+                    flex:0 0 48px !important;
+                    padding:0 6.5px 0 6.3px !important;
+                    border-top:1px solid #2f3336 !important;
+                    background:#000 !important;
+                    box-sizing:border-box !important;
+                }
+                #compose-tweet-modal .x-ci-row{
+                    flex:1 1 auto !important;
+                    display:flex !important;
+                    align-items:center !important;
+                    justify-content:space-between !important;
+                    height:100% !important;
+                    margin-right:22.3px !important;
+                }
+                #compose-tweet-modal .x-ci{
+                    width:28px !important;
+                    height:28px !important;
+                    flex:0 0 28px !important;
+                    display:flex !important;
+                    align-items:center !important;
+                    justify-content:center !important;
+                    padding:0 !important;
+                    margin:0 !important;
+                    color:#1d9bf0 !important;
+                    background:transparent !important;
+                    border:none !important;
+                    border-radius:50% !important;
+                    cursor:pointer !important;
+                    -webkit-tap-highlight-color:transparent;
+                }
+                #compose-tweet-modal .x-ci svg{
+                    width:21px !important;
+                    height:21px !important;
+                    display:block !important;
+                }
+                #compose-tweet-modal .x-ci-row .x-ci:nth-child(1) svg{width:23px !important;height:23px !important;}
+                #compose-tweet-modal .x-ci-row .x-ci:nth-child(2) svg{width:22px !important;height:22px !important;}
+                #compose-tweet-modal .x-ci-row .x-ci:nth-child(3) svg{width:24px !important;height:24px !important;}
+                #compose-tweet-modal .x-ci-row .x-ci:nth-child(4) svg,
+                #compose-tweet-modal .x-ci-row .x-ci:nth-child(5) svg{width:21px !important;height:21px !important;}
+                #compose-tweet-modal .x-ci-row .x-ci:nth-child(7) svg{width:24px !important;height:24px !important;}
+                #compose-tweet-modal .x-ci.x-ci-circle{
+                    color:#536471 !important;
+                    position:relative !important;
+                    left:8.6px !important;
+                }
+                #compose-tweet-modal .x-ci.x-ci-circle svg{
+                    width:22px !important;
+                    height:22px !important;
+                }
+                #compose-tweet-modal .x-ci-sep{
+                    width:1px !important;
+                    height:28px !important;
+                    flex:0 0 1px !important;
+                    background:#2f3336 !important;
+                    margin:0 12px 0 0 !important;
+                }
+                #compose-tweet-modal .x-ci.x-ci-plus{
+                    width:28px !important;
+                    height:28px !important;
+                    flex:0 0 28px !important;
+                }
+                #compose-tweet-modal .x-ci.x-ci-plus svg{
+                    width:22px !important;
+                    height:22px !important;
                 }
             `;
             document.head.appendChild(style);
@@ -941,12 +1230,155 @@
                         padding:7px 18px; font-size:calc(14px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer;
                     }
                     #x-join-date-picker #x-jdp-save{ background:#fff; color:#000; border-color:#fff; }
+                    /* ===== 个人主页排版对齐参考图（430 宽手机基准） ===== */
+                    #x-social-screen #x-profile-page .profile-header .x-header-circle{
+                        width:40px !important; height:40px !important;
+                    }
+                    #x-profile-page .profile-header .x-header-circle svg{ width:21px !important; height:21px !important; }
+                    #x-social-screen #x-profile-page .profile-header .profile-back-btn.x-header-circle{
+                        left:16px !important; top:67px !important;
+                    }
+                    #x-social-screen #x-profile-page .profile-header [title="提问箱"].x-header-circle{
+                        right:16px !important; top:67px !important;
+                    }
+                    #x-profile-page .cover-section{
+                        height:172px !important;
+                        background:linear-gradient(180deg,#3a3a3a 0%,#4c4c4c 100%) !important;
+                    }
+                    #x-profile-page #x-profile-cover-image{
+                        width:100% !important; height:100% !important;
+                        color:transparent !important; font-size:0 !important;
+                    }
+                    #x-profile-page .user-info-section{
+                        display:flex !important;
+                        flex-direction:column !important;
+                        padding:0 10px 0 !important;
+                    }
+                    #x-profile-page .user-info-section > div:nth-child(1){
+                        order:1; position:relative !important;
+                        margin:0 0 82px 0 !important;
+                    }
+                    #x-profile-page .user-info-section > div:nth-child(2){
+                        order:6;
+                        margin:14px 0 0 0 !important;
+                        height:41px !important; min-height:41px !important;
+                        display:flex !important; align-items:center; justify-content:flex-end;
+                    }
+                    #x-profile-page .user-info-section > div:nth-child(3){
+                        order:2;
+                        margin:0 !important; padding:0 !important;
+                    }
+                    #x-profile-page #x-profile-bio{
+                        order:3;
+                        margin:36px 0 0 0 !important; padding:0 !important;
+                        font-size:15px !important; line-height:19.5px !important;
+                    }
+                    #x-profile-page .user-info-section > .profile-tags{
+                        order:4;
+                        margin:6px 0 0 0 !important; padding:0 !important;
+                        gap:12px !important;
+                    }
+                    #x-profile-page .user-info-section > div:nth-child(6){
+                        order:5;
+                        margin:11px 0 0 0 !important; padding:0 !important;
+                        gap:12px !important;
+                    }
+                    #x-profile-page #x-profile-main-avatar{
+                        width:88px !important; height:88px !important;
+                        border:4px solid #000 !important;
+                        top:-16px !important; left:-4.5px !important;
+                        background:#333 !important;
+                        color:transparent !important; font-size:0 !important;
+                    }
+                    #x-profile-page #x-profile-user-name{
+                        font-size:22px !important; line-height:26px !important;
+                    }
+                    #x-profile-page .user-info-section > div:nth-child(3) > div:first-child{
+                        margin-bottom:2px !important;
+                    }
+                    #x-profile-page #x-profile-user-handle{
+                        margin-bottom:0 !important;
+                    }
+                    #x-profile-page #x-profile-tag1,
+                    #x-profile-page #x-profile-tag2{ font-size:15px !important; }
+                    #x-profile-page #x-profile-tag1-icon svg,
+                    #x-profile-page #x-profile-tag2-icon svg{ width:16px !important; height:16px !important; }
+                    #x-profile-page .user-info-section > div:nth-child(6) span{ font-size:15px !important; }
+                    #x-profile-page .profile-tabs{
+                        height:52px !important; min-height:52px !important;
+                        box-sizing:border-box !important;
+                        padding:0 !important; margin:0 !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab{
+                        flex:1 1 0 !important;
+                        height:51px !important;
+                        padding:7px 0 0 !important;
+                        box-sizing:border-box !important;
+                        gap:8px !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab.active{
+                        flex:1.7 1 0 !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab .x-tab-chevron{
+                        display:none !important;
+                        width:20px !important; height:20px !important;
+                        align-items:center !important; justify-content:center !important;
+                        line-height:0 !important;
+                        color:#71767b !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab.active .x-tab-chevron{
+                        display:inline-flex !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab .x-tab-chevron svg{
+                        width:20px !important; height:20px !important;
+                        fill:none !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab .x-tab-icon{
+                        width:20px !important; height:20px !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab[data-x-tab="reposts"] .x-tab-icon{
+                        width:24px !important; height:20px !important;
+                        align-items:center !important; justify-content:center !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab[data-x-tab="reposts"] .x-tab-icon svg{
+                        width:24px !important; height:16px !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab[data-x-tab="replies"] .x-tab-icon{
+                        width:21px !important; height:21px !important;
+                        align-items:center !important; justify-content:center !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab[data-x-tab="replies"] .x-tab-icon svg{
+                        width:21px !important; height:21px !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab .x-tab-icon svg{
+                        width:20px !important; height:20px !important;
+                        fill:#71767b !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab.active .x-tab-icon svg{
+                        fill:#fff !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab .tab-indicator{
+                        height:2px !important;
+                        border-radius:1px !important;
+                    }
+                    #x-profile-page .profile-tabs .profile-tab.active .tab-indicator{
+                        width:67% !important; left:16.5% !important;
+                        height:2px !important;
+                        background-color:#eff3f4 !important;
+                        border-radius:1px !important;
+                    }
+                    #x-profile-page #x-profile-tweets-container{
+                        padding-top:12px !important;
+                    }
                 `;
                 document.head.appendChild(st);
             }
-            // 标签栏白色图标（帖子/喜欢/亮点/文章/媒体）
+            // 标签栏图标（按参考图描边复刻：帖子/回复/转帖/照片）
             const __tabIcons = {
-                posts: '<svg viewBox="0 0 24 24"><path d="M3 4.5h18v2H3v-2zm0 5h18v2H3v-2zm0 5h12v2H3v-2zm0 5h18v2H3v-2z"/></svg>',
+                posts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect fill="none" x="1.2" y="2.4" width="21.6" height="19.2" rx="4.8"/><path fill="none" d="M8 8.8h8M8 12.5h5" stroke-linecap="butt" stroke-width="2.3"/></svg>',
+                replies: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="bevel"><path fill="none" d="M10.7 16.8 C7 16.8 4.5 15.4 3.1 13.7 C1.8 12 1.4 10.5 1.4 9.2 C1.4 6.6 2.8 4.3 5.2 3 C7.4 1.8 9.8 1.2 12 1.2 C14.3 1.2 16.9 1.8 19.1 3.1 C21.7 4.6 22.9 6.9 22.9 9.4 C22.9 11.8 21.8 13.7 20.3 15 L10.7 21.4 Z"/></svg>',
+                reposts: '<svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="butt" stroke-linejoin="miter"><path fill="none" d="M0.8 5.1 L4.35 1.6 L7.9 5.1 M4.35 1.6 V12.3 C4.35 13.6 5.4 14.65 6.7 14.65 H12.7 M11 1.15 H17.1 C18.3 1.15 19.3 2.15 19.3 3.35 V14.4 M15.7 10.8 L19.3 14.4 L22.9 10.8"/></svg>',
+                photos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.4" y="0.1" width="19.2" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><rect fill="none" x="1.2" y="5.9" width="21.2" height="15" rx="3"/><path d="M9.7 9.6 L14.9 13.2 L9.7 16.8 Z" fill="currentColor" stroke="none"/></svg>',
                 likes: '<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
                 highlights: '<svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5z"/></svg>',
                 articles: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>',
@@ -955,9 +1387,65 @@
             const __PIN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z"/></svg>';
             const __CAL_SVG = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
             const __xChevronD = 'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z';
+            // 个人主页底部标签栏：固定 4 项（帖子 / 回复 / 转帖 / 照片），点击图标旁出现文字
+            const __X_PROFILE_TAB_DEFS = [
+                { key: 'posts', label: '帖子' },
+                { key: 'replies', label: '回复' },
+                { key: 'reposts', label: '转帖' },
+                { key: 'photos', label: '照片' }
+            ];
+            const __X_PROFILE_TAB_KEYS = __X_PROFILE_TAB_DEFS.map(t => t.key);
+            const __ensureXProfileTabs4 = (prof) => {
+                const tabsWrap = prof.querySelector('.profile-tabs');
+                if (!tabsWrap) return;
+                const tabsNow = [...tabsWrap.querySelectorAll('.profile-tab')];
+                const keysNow = tabsNow.map(tab => {
+                    const m = (tab.getAttribute('onclick') || '').match(/switchProfileTab\('([^']+)'\)/);
+                    return m && m[1];
+                });
+                const already4 = tabsWrap.dataset.xTabs4 === '1' && keysNow.length === 4 && keysNow.every((k, i) => k === __X_PROFILE_TAB_KEYS[i]);
+                if (!already4) {
+                    const curActive = tabsWrap.querySelector('.profile-tab.active');
+                    const curKey = curActive && (curActive.getAttribute('onclick') || '').match(/switchProfileTab\('([^']+)'\)/);
+                    let keep = curKey && curKey[1];
+                    if (!__X_PROFILE_TAB_KEYS.includes(keep)) keep = 'posts';
+                    tabsWrap.dataset.xTabs4 = '1';
+                    tabsWrap.innerHTML = __X_PROFILE_TAB_DEFS.map(def => {
+                        const on = def.key === keep;
+                        return '<div class="profile-tab' + (on ? ' active' : '') + '" data-x-tab="' + def.key + '" onclick="switchProfileTab(\'' + def.key + '\')"'
+                            + ' style="flex:1;text-align:center;padding:14px 0;font-weight:' + (on ? '600' : '500') + ';font-size:15px;cursor:pointer;position:relative;color:' + (on ? '#fff' : '#71767b') + ';">'
+                            + '<span class="x-tab-icon">' + __tabIcons[def.key] + '</span>'
+                            + '<span class="x-tab-label">' + def.label + '</span>'
+                            + (def.key === 'posts' ? '<span class="x-tab-chevron"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>' : '')
+                            + '<div class="tab-indicator" style="position:absolute;bottom:0;left:25%;width:50%;height:3px;background-color:var(--x-accent);border-radius:2px;' + (on ? '' : 'display:none;') + '"></div>'
+                            + '</div>';
+                    }).join('');
+                    const content = prof.querySelector('.profile-content');
+                    if (content) {
+                        [
+                            { id: 'profile-replies-content', title: '还没有回复', desc: '当用户回复推文时，它会显示在这里。' },
+                            { id: 'profile-reposts-content', title: '还没有转帖', desc: '当用户转帖推文时，它会显示在这里。' },
+                            { id: 'profile-photos-content', title: '还没有照片', desc: '包含照片和视频的推文会显示在这里。' }
+                        ].forEach(p => {
+                            if (document.getElementById(p.id)) return;
+                            const pane = document.createElement('div');
+                            pane.id = p.id;
+                            pane.className = 'profile-tab-content';
+                            pane.style.display = 'none';
+                            pane.innerHTML = '<div style="padding:60px 32px;text-align:center;">'
+                                + '<div style="color:#71767b;font-size:31px;font-weight:800;margin-bottom:8px;">' + p.title + '</div>'
+                                + '<div style="color:#71767b;font-size:15px;">' + p.desc + '</div>'
+                                + '</div>';
+                            content.appendChild(pane);
+                        });
+                    }
+                    if (typeof window.switchProfileTab === 'function') window.switchProfileTab(keep);
+                }
+            };
             const __decorateProfile = () => {
                 const prof = document.getElementById('x-profile-page');
                 if (!prof) return;
+                __ensureXProfileTabs4(prof);
                 // 顶栏：返回改成 chevron 小于号 + 透明圆，提问箱图标也套透明圆（幂等）
                 const hdr = prof.querySelector('.profile-header');
                 if (hdr) {
@@ -1176,21 +1664,9 @@
             window.__xComposeTextFixed = true;
             window.__fixComposeTexts = () => {
                 const close = document.querySelector('#compose-tweet-modal .compose-close-btn');
-                if (close && close.textContent !== '取消') {
-                    close.textContent = '取消';
-                    close.style.color = '#fff';
-                    close.style.fontSize = '16px';
-                    close.style.fontWeight = '500';
-                }
+                if (close && close.textContent !== '取消') close.textContent = '取消';
                 const pub = document.getElementById('compose-tweet-btn');
                 if (pub && pub.textContent.trim() !== '发布') pub.textContent = '发布';
-                /* 给底部工具条打类标记：footer = privacy 所在行，icons = 图片按钮所在行 */
-                const privacy = document.getElementById('privacy-setting-btn');
-                if (privacy && privacy.parentElement) {
-                    privacy.parentElement.classList.add('x-compose-foot');
-                    const icons = document.getElementById('image-btn');
-                    if (icons && icons.parentElement) icons.parentElement.classList.add('x-compose-icons');
-                }
             };
             const __composeFixObserver = new MutationObserver(window.__fixComposeTexts);
             const __startComposeFix = () => {
@@ -2056,16 +2532,33 @@
                 window.__renderXAvatarSettings();
             };
 
-            window.__addXAvatar = function() {
-                const input = document.getElementById('x-avatar-url-input');
-                if (!input || !input.value.trim()) return;
-
-                const url = input.value.trim();
-                if (!window.db.xAvatarSettings) window.db.xAvatarSettings = [];
-                window.db.xAvatarSettings.push(url);
-                if (typeof saveData === 'function') saveData();
-                input.value = '';
-                window.__renderXAvatarSettings();
+            window.__xHandleAvatarFiles = async function(input) {
+                const files = (input && input.files) ? Array.from(input.files).filter((f) => f && /^image\//i.test(f.type || '')) : [];
+                if (!files.length) { if (input) input.value = ''; return; }
+                const btn = document.getElementById('x-avatar-upload-btn');
+                const oldHTML = btn ? btn.innerHTML : '';
+                if (btn) { btn.style.pointerEvents = 'none'; btn.textContent = '上传中...'; btn.style.opacity = '0.7'; }
+                try {
+                    const urls = [];
+                    for (const f of files) {
+                        const data = await window.__xAvatarFileToDataURL(f);
+                        if (data) urls.push(data);
+                    }
+                    if (urls.length) {
+                        if (!window.db.xAvatarSettings) window.db.xAvatarSettings = [];
+                        window.db.xAvatarSettings.push(...urls);
+                        if (typeof saveData === 'function') saveData();
+                        window.__renderXAvatarSettings();
+                        if (typeof window.showXToast === 'function') {
+                            try { window.showXToast('已添加 ' + urls.length + ' 个默认头像'); } catch (e) { }
+                        }
+                    } else if (typeof window.showXToast === 'function') {
+                        try { window.showXToast('图片读取失败，请换一张试试'); } catch (e) { }
+                    }
+                } finally {
+                    if (input) input.value = '';
+                    if (btn) { btn.style.pointerEvents = ''; btn.innerHTML = oldHTML || '从本地上传图片'; btn.style.opacity = ''; }
+                }
             };
 
             const __injectAvatarSettings = () => {
@@ -2087,10 +2580,11 @@
                         </svg>
                     </div>
                     <div id="x-avatar-avatar-body" style="display:none;margin-top:12px;">
-                        <div style="display:flex;gap:8px;margin-bottom:15px;">
-                            <input id="x-avatar-url-input" type="text" placeholder="输入头像图片URL..." style="flex:1;background:#1a1a1a;border:1px solid #333;border-radius:8px;color:#fff;padding:10px 12px;font-size:calc(14px * var(--app-font-scale, 1));outline:none;min-width:0;" onfocus="this.style.borderColor='var(--x-accent)'" onblur="this.style.borderColor='#333'">
-                            <button onclick="window.__addXAvatar()" style="background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:10px 16px;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;">添加</button>
-                        </div>
+                        <input id="x-avatar-file-input" type="file" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="window.__xHandleAvatarFiles(this)">
+                        <label id="x-avatar-upload-btn" for="x-avatar-file-input" role="button" tabindex="0" style="width:100%;background:var(--x-accent);border:none;border-radius:8px;color:#fff;padding:11px 16px;font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;cursor:pointer;margin-bottom:15px;display:flex;align-items:center;justify-content:center;gap:6px;user-select:none;-webkit-tap-highlight-color:transparent;">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:currentColor;flex-shrink:0;"><path d="M11 4v9.17l-2.59-2.58L7 12l5 5 5-5-1.41-1.41L13 13.17V4h-2zM4 19h16v2H4z"></path></svg>
+                            <span>从本地上传图片</span>
+                        </label>
                         <div id="x-avatar-settings-list"></div>
                     </div>
                 `;
@@ -2511,15 +3005,10 @@
                             ? `<span class="x-page-title">${title}</span>`
                             : __xXLogoSvg;
                     }
-                    // 顶部中间图标点击 → 刷新（接管原右上角刷新按钮）
-                    // 首页是 X logo、通知页是「通知」标题，共用同一个元素，按当前页判断
+                    // 顶部中间图标（首页 X logo / 通知页「通知」标题）点击不再触发刷新：点了没有任何效果
+                    // 刷新/生成帖子改为在首页分类下按住往下拉（见 x_timelines.js 的 installPullRefresh）
                     if (!logo.dataset.refreshBound) {
                         logo.dataset.refreshBound = '1';
-                        logo.addEventListener('click', () => {
-                            if (screen.classList.contains('x-on-home') || screen.classList.contains('x-on-notifications')) {
-                                if (typeof window.refreshXTweets === 'function') window.refreshXTweets();
-                            }
-                        });
                     }
                 }
 
@@ -3432,27 +3921,26 @@
         const style = document.createElement('style');
         style.id = 'x-confirm-dialog-style';
         style.textContent = `
-            #x-confirm-overlay { position: fixed; inset: 0; z-index: 10060; background: rgba(10,14,20,.34); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); display: flex; align-items: center; justify-content: center; padding: 0 34px; opacity: 0; transition: opacity .2s ease; }
+            #x-confirm-overlay { position: fixed; inset: 0; z-index: 10060; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 0 34px; opacity: 0; transition: opacity .18s ease; }
             #x-confirm-overlay.open { opacity: 1; }
-            #x-confirm-card { position: relative; overflow: hidden; box-sizing: border-box; width: 100%; max-width: 300px; border-radius: 30px; padding: 24px 18px 18px; color: #fff; background-color: rgba(28,31,36,.5); background-image: radial-gradient(120% 80% at 14% -12%, rgba(255,255,255,.22), rgba(255,255,255,0) 58%), linear-gradient(155deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.05) 42%, rgba(255,255,255,.09) 100%); -webkit-backdrop-filter: blur(28px) saturate(1.85); backdrop-filter: blur(28px) saturate(1.85); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 26px 64px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(255,255,255,.08); transform: scale(.9); opacity: .4; transition: transform .3s cubic-bezier(.22,.8,.24,1), opacity .22s ease; }
-            #x-confirm-overlay.open #x-confirm-card { transform: scale(1); opacity: 1; }
-            #x-confirm-card::before { content: ""; position: absolute; left: 6%; right: 6%; top: 0; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none; }
-            #x-confirm-card .xc-msg { position: relative; margin: 0; text-align: center; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; line-height: 1.5; letter-spacing: .2px; text-shadow: 0 1px 8px rgba(0,0,0,.25); }
-            #x-confirm-card .xc-sub { position: relative; margin: 6px 0 0; text-align: center; font-size: calc(12.5px * var(--app-font-scale, 1)); line-height: 1.45; color: rgba(255,255,255,.62); }
+            #x-confirm-card { box-sizing: border-box; width: 100%; max-width: 300px; border-radius: 16px; padding: 24px 20px 18px; color: #e7e9ea; background: #16181c; transform: scale(.96); transition: transform .2s ease; }
+            #x-confirm-overlay.open #x-confirm-card { transform: scale(1); }
+            #x-confirm-card .xc-msg { margin: 0; text-align: center; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; line-height: 1.5; }
+            #x-confirm-card .xc-sub { margin: 8px 0 0; text-align: center; font-size: calc(13px * var(--app-font-scale, 1)); line-height: 1.45; color: #71767b; }
             #x-confirm-card .xc-sub:empty { display: none; }
-            #x-confirm-card .xc-topic { position: relative; display: block; margin: 14px 2px 0; padding: 9px 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); color: rgba(255,255,255,.95); font-size: calc(13.5px * var(--app-font-scale, 1)); font-weight: 600; word-break: break-all; text-align: center; }
+            #x-confirm-card .xc-topic { display: block; margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: #202327; color: #e7e9ea; font-size: calc(13.5px * var(--app-font-scale, 1)); font-weight: 600; word-break: break-all; text-align: center; }
             #x-confirm-card .xc-topic:empty { display: none; }
-            #x-confirm-card .xc-btns { position: relative; display: flex; gap: 10px; margin: 20px 0 0; border-top: none; }
-            #x-confirm-card .xc-btn { flex: 1; height: 44px; border-radius: 22px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 600; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s ease, background-color .16s ease; }
-            #x-confirm-card .xc-cancel { color: #fff; background-color: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
-            #x-confirm-card .xc-ok { color: #fff; background-color: rgba(29,155,240,.55); border: 1px solid rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 18px rgba(29,155,240,.28); }
-            #x-confirm-card .xc-btn:active { transform: scale(.955); }
-            #x-social-screen.x-theme-light #x-confirm-overlay { background: rgba(245,248,252,.3); }
-            #x-social-screen.x-theme-light #x-confirm-card { color: #0f1419; background-color: rgba(255,255,255,.6); background-image: linear-gradient(155deg, rgba(255,255,255,.85), rgba(255,255,255,.45) 40%, rgba(255,255,255,.6)); border-color: rgba(15,20,25,.1); box-shadow: 0 26px 64px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.9); }
-            #x-social-screen.x-theme-light #x-confirm-card .xc-sub { color: rgba(15,20,25,.55); }
-            #x-social-screen.x-theme-light #x-confirm-card .xc-topic { background: rgba(15,20,25,.06); border-color: rgba(15,20,25,.08); color: rgba(15,20,25,.85); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
-            #x-social-screen.x-theme-light #x-confirm-card .xc-cancel { color: #0f1419; background-color: rgba(15,20,25,.07); border-color: rgba(15,20,25,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
-            #x-social-screen.x-theme-light #x-confirm-card .xc-ok { color: #fff; background-color: rgba(29,155,240,.92); border-color: rgba(255,255,255,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 18px rgba(29,155,240,.3); }
+            #x-confirm-card .xc-btns { display: flex; gap: 10px; margin: 22px 0 0; }
+            #x-confirm-card .xc-btn { flex: 1; height: 42px; border: none; border-radius: 999px; font-size: calc(15px * var(--app-font-scale, 1)); font-weight: 700; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .15s ease; }
+            #x-confirm-card .xc-btn:active { opacity: .8; }
+            #x-confirm-card .xc-cancel { color: #e7e9ea; background: #2f3336; }
+            #x-confirm-card .xc-ok { color: #fff; background: #1d9bf0; }
+            #x-social-screen.x-theme-light #x-confirm-overlay { background: rgba(0,0,0,.4); }
+            #x-social-screen.x-theme-light #x-confirm-card { color: #0f1419; background: #fff; }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-sub { color: #536471; }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-topic { background: #eff3f4; color: #0f1419; }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-cancel { color: #0f1419; background: #eff3f4; }
+            #x-social-screen.x-theme-light #x-confirm-card .xc-ok { color: #fff; background: #1d9bf0; }
         `;
         document.head.appendChild(style);
 
@@ -3827,6 +4315,1399 @@
             if (++tries > 40) clearInterval(timer);
         }, 500);
         patchFns();
+    })();
+
+    // 发帖入口动效：加号按钮按压回弹 + 发帖页从底部极速上滑 + 同步聚焦输入框唤起手机键盘
+    (function installXComposeMotion() {
+        if (window.__xComposeMotionInstalled) return;
+        window.__xComposeMotionInstalled = true;
+
+        const btnFromEvent = (e) => {
+            const t = e.target;
+            return (t && typeof t.closest === 'function') ? t.closest('#x-social-screen div.compose-btn') : null;
+        };
+
+        const press = (e) => {
+            const btn = btnFromEvent(e);
+            if (!btn) return;
+            btn.classList.remove('x-compose-btn-bounce');
+            btn.classList.add('x-compose-btn-pressed');
+        };
+        const release = (e) => {
+            const btn = btnFromEvent(e);
+            if (!btn) return;
+            btn.classList.remove('x-compose-btn-pressed');
+        };
+        document.addEventListener('pointerdown', press, true);
+        document.addEventListener('pointerup', release, true);
+        document.addEventListener('pointercancel', release, true);
+        document.addEventListener('pointerleave', release, true);
+
+        const syncComposeViewport = () => {
+            const modal = document.getElementById('compose-tweet-modal');
+            if (!modal || getComputedStyle(modal).display === 'none') return;
+            const vv = window.visualViewport;
+            if (!vv) return;
+            // 键盘弹起时把发帖页贴合到可视区，底部工具条始终露在键盘上方
+            modal.style.top = (vv.offsetTop || 0) + 'px';
+            modal.style.height = vv.height + 'px';
+        };
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncComposeViewport);
+            window.visualViewport.addEventListener('scroll', syncComposeViewport);
+        }
+
+        const focusComposeInput = () => {
+            const input = document.getElementById('compose-text-input');
+            if (!input) return;
+            try {
+                if (input.disabled) input.disabled = false;
+                if (input.readOnly) input.readOnly = false;
+                input.focus({ preventScroll: true });
+                const len = (input.value || '').length;
+                if (typeof input.setSelectionRange === 'function') input.setSelectionRange(len, len);
+            } catch (e) {
+                try { input.focus(); } catch (e2) { }
+            }
+        };
+
+        // 按参考图重建发帖页底部：回复范围行（地球图标 + 撤销/重做）+ 工具条（8 图标 + 分隔线 + 加号）
+        const ensureComposeFooter = (modal) => {
+            let foot = modal && modal.querySelector('.x-compose-foot');
+            if (!foot && modal) {
+                // pp.js 原始模板里 footer 没有类名，用隐私按钮的父节点兜底定位
+                const privacy = modal.querySelector('#privacy-setting-btn');
+                if (privacy && privacy.parentElement && privacy.parentElement.querySelector('#image-btn')) {
+                    foot = privacy.parentElement;
+                }
+            }
+            if (!foot || foot.dataset.xRefFoot === '1') return;
+            foot.dataset.xRefFoot = '1';
+            foot.removeAttribute('style');
+            foot.classList.add('x-compose-foot');
+            const svg = {
+                globe: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1d9bf0"/><path fill="#fff" d="M4.6 8.6c1.6-.2 3 .4 3.7 1.5.5.8 1.7.9 2.1 1.7.3.7-.2 1.3-.8 1.8-.8.8-.2 1.8.6 2.4.9.7 1.9 1.2 2.1 2.2.1.5-.2.9-.7 1-2.9-1.1-5.2-3.6-6.1-6.9-.3-1-.6-2.3-.9-3.7z"/><path fill="#fff" d="M16.1 4.8c1.9.9 3.4 2.5 4.2 4.5-.9-.6-2.1-.6-2.9.1-.7.6-1.7.3-2.1-.5-.3-.8-.2-1.7.2-2.5.3-.5.4-1.1.6-1.6z"/></svg>',
+                undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 5.2 4.8 9.6l4.4 4.4"/><path d="M5.2 9.6h8.4a4.6 4.6 0 0 1 0 9.2h-3"/></svg>',
+                redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.8 5.2l4.4 4.4-4.4 4.4"/><path d="M18.8 9.6h-8.4a4.6 4.6 0 0 0 0 9.2h3"/></svg>',
+                media: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5C3 4.119 4.119 3 5.5 3h13C19.881 3 21 4.119 21 5.5v13c0 1.381-1.119 2.5-2.5 2.5h-13C4.119 21 3 19.881 3 18.5v-13zM5.5 5c-.276 0-.5.224-.5.5v9.086l3-3 3 3 5-5 3 3V5.5c0-.276-.224-.5-.5-.5h-13zM19 15.414l-3-3-5 5-3-3-3 3V18.5c0 .276.224.5.5.5h13c.276 0 .5-.224.5-.5v-3.086zM9.75 7C8.784 7 8 7.784 8 8.75s.784 1.75 1.75 1.75 1.75-.784 1.75-1.75S10.716 7 9.75 7z"/></svg>',
+                camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8.7 2.8h6.6c.5 0 .9.2 1.2.6l1.1 1.6H19c1.5 0 2.6 1.1 2.6 2.6v11.1c0 1.5-1.1 2.6-2.6 2.6H5c-1.5 0-2.6-1.1-2.6-2.6V7.6c0-1.5 1.1-2.6 2.6-2.6h2.4l1.1-1.6c.3-.4.7-.6 1.2-.6z"/><circle cx="12" cy="12.9" r="3.4"/></svg>',
+                grok: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2.1"/><path d="M20.8 3.2L3.2 20.8" stroke="#000" stroke-width="5.6" stroke-linecap="round"/><path d="M20.8 3.2L3.2 20.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>',
+                live: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.2" y="4" width="17.6" height="16" rx="2.6" stroke="currentColor" stroke-width="2"/><text x="12" y="15" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="6.8" font-weight="800" fill="currentColor">LIVE</text></svg>',
+                gif: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.2" y="4" width="17.6" height="16" rx="2.6" stroke="currentColor" stroke-width="2"/><text x="12" y="15.1" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="7.4" font-weight="800" fill="currentColor">GIF</text></svg>',
+                calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="4.8" width="17.6" height="16" rx="3"/><path d="M3.2 9.6h17.6"/><path d="M8.2 3v3.4M15.8 3v3.4"/></svg>',
+                quote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 18.5V11.4H8.9C9.3 13.8 8.6 16.6 7.55 18.5Z" fill="currentColor" stroke="none"/><circle cx="6.6" cy="9.8" r="3.25" fill="#000"/><path d="M16.3 18.5V11.4H20.3C20.7 13.8 20 16.6 18.95 18.5Z" fill="currentColor" stroke="none"/><circle cx="18" cy="9.8" r="3.25" fill="#000"/></svg>',
+                circle: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2.3"/></svg>',
+                plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#0b3a57"/><path d="M12 7.6v8.8M7.6 12h8.8" stroke="#04131d" stroke-width="2.6" stroke-linecap="round"/></svg>'
+            };
+            foot.innerHTML =
+                '<div class="x-compose-privacy-row">' +
+                    '<div id="privacy-setting-btn" onclick="togglePrivacySettings()">' +
+                        '<span class="x-privacy-globe">' + svg.globe + '</span>' +
+                        '<span id="privacy-text">所有人可以回复</span>' +
+                        '<svg id="privacy-icon" viewBox="0 0 24 24" style="display:none"><g><path id="privacy-icon-path" d=""></path></g></svg>' +
+                    '</div>' +
+                    '<div class="x-compose-history" aria-hidden="true">' + svg.undo + svg.redo + '</div>' +
+                '</div>' +
+                '<div class="x-compose-icons">' +
+                    '<div class="x-ci-row">' +
+                        '<div class="x-ci" id="image-btn" onclick="xComposeOpenAlbum(event)" aria-label="图片">' + svg.media + '</div>' +
+                        '<div class="x-ci" id="camera-btn" onclick="xComposeOpenCamera(event)" aria-label="相机">' + svg.camera + '</div>' +
+                        '<div class="x-ci" aria-label="Grok">' + svg.grok + '</div>' +
+                        '<div class="x-ci" aria-label="LIVE">' + svg.live + '</div>' +
+                        '<div class="x-ci" aria-label="GIF">' + svg.gif + '</div>' +
+                        '<div class="x-ci" aria-label="投票">' + svg.calendar + '</div>' +
+                        '<div class="x-ci" id="location-btn" onclick="toggleLocationSection()" aria-label="位置">' + svg.quote + '</div>' +
+                        '<div class="x-ci x-ci-circle" aria-label="更多">' + svg.circle + '</div>' +
+                    '</div>' +
+                    '<span class="x-ci-sep"></span>' +
+                    '<div class="x-ci x-ci-plus" id="attach-btn" onclick="toggleLinkSection()" aria-label="更多选项">' + svg.plus + '</div>' +
+                '</div>';
+        };
+
+        const playSheetIn = (modal) => {
+            ensureComposeFooter(modal);
+            modal.classList.remove('x-compose-opening');
+            modal.style.top = '0px';
+            modal.style.height = '100%';
+            void modal.offsetWidth; // 强制重排以重启动画
+            modal.classList.add('x-compose-opening');
+            const content = modal.querySelector('.compose-modal-content');
+            if (content) {
+                const cleanup = () => {
+                    modal.classList.remove('x-compose-opening');
+                    content.removeEventListener('animationend', cleanup);
+                };
+                content.addEventListener('animationend', cleanup);
+            }
+            // 必须在点击的同一次调用栈内同步 focus，手机浏览器才会拉起键盘
+            focusComposeInput();
+            syncComposeViewport();
+            if (typeof window.__xComposeOnOpen === 'function') {
+                try { window.__xComposeOnOpen(modal); } catch (e) { }
+            }
+        };
+
+        const ensureWrapped = () => {
+            const orig = window.openComposeTweetModal;
+            if (typeof orig !== 'function' || orig.__xComposeMotionWrapped) return typeof orig === 'function';
+            const wrapped = function () {
+                const ret = orig.apply(this, arguments);
+                const modal = document.getElementById('compose-tweet-modal');
+                if (modal) playSheetIn(modal);
+                return ret;
+            };
+            wrapped.__xComposeMotionWrapped = true;
+            try { window.openComposeTweetModal = wrapped; } catch (e) { }
+            return true;
+        };
+
+        // 捕获阶段给加号按钮加回弹动画，并确保包装已安装（先于 inline onclick）
+        document.addEventListener('click', (e) => {
+            const btn = btnFromEvent(e);
+            if (!btn) return;
+            btn.classList.remove('x-compose-btn-pressed');
+            btn.classList.remove('x-compose-btn-bounce');
+            void btn.offsetWidth;
+            btn.classList.add('x-compose-btn-bounce');
+            setTimeout(() => btn.classList.remove('x-compose-btn-bounce'), 320);
+            ensureWrapped();
+        }, true);
+
+        // pp.js 在本脚本之后加载，轮询等到全局函数出现后包装一次
+        let tries = 0;
+        const timer = setInterval(() => {
+            if (ensureWrapped() || ++tries > 120) clearInterval(timer);
+        }, 250);
+        ensureWrapped();
+    })();
+
+    // 发帖配图：底部图片按钮直接调起相册多选 → 参考图样式缩略图（删除/编辑/+ALT）→ ALT 描述弹窗 → 发布入库 & AI 提示词注入图片描述
+    (function installXComposeImages() {
+        if (window.__xComposeImagesInstalled) return;
+        window.__xComposeImagesInstalled = true;
+
+        const MAX_IMAGES = 4;
+        const MAX_DIM = 1440;
+        const JPEG_QUALITY = 0.86;
+        const ALT_KEY = 'xImageAltRegistry_v1';
+        const state = { items: [], seq: 0, editingId: null, legacySync: Promise.resolve(), altOverlayOpen: false };
+        let albumInput = null;
+        let cameraInput = null;
+
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const toast = (msg, type) => {
+            try {
+                if (typeof window.showXToast === 'function') return window.showXToast(msg, type || 'info');
+            } catch (e) { }
+            console.log('[x-compose-images]', msg);
+        };
+
+        // ---------- 图片描述注册表（供 AI prompt 注入用） ----------
+        const altRegistry = (() => {
+            let list = [];
+            try {
+                const raw = JSON.parse(localStorage.getItem(ALT_KEY) || '[]');
+                if (Array.isArray(raw)) list = raw.filter((e) => e && typeof e.content === 'string' && Array.isArray(e.alts));
+            } catch (e) { list = []; }
+            const save = () => { try { localStorage.setItem(ALT_KEY, JSON.stringify(list.slice(0, 200))); } catch (e) { } };
+            return {
+                all() { return list; },
+                add(content, alts, ts, pending) {
+                    content = (content || '').trim();
+                    if (!content) return;
+                    const clean = (alts || []).map((v) => String(v || '').trim());
+                    if (!clean.some(Boolean)) return;
+                    list = list.filter((e) => e.content !== content);
+                    list.unshift({ content, alts: clean, ts: ts || Date.now(), pending: !!pending });
+                    list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+                    list = list.slice(0, 200);
+                    save();
+                },
+                removePending(content, ts) {
+                    const before = list.length;
+                    list = list.filter((e) => !(e && e.content === content && e.pending && e.ts === ts));
+                    if (list.length !== before) save();
+                }
+            };
+        })();
+
+        // 将数据库中所有用户推文里的图片描述补进注册表（刷新页面后仍能识别）
+        const loadRegistryFromDB = () => new Promise((resolve) => {
+            let req;
+            try { req = indexedDB.open('XSocialDB'); } catch (e) { resolve(); return; }
+            req.onerror = () => resolve();
+            req.onsuccess = () => {
+                const db = req.result;
+                let tx;
+                try { tx = db.transaction(['xUserTweets'], 'readonly'); } catch (e) { try { db.close(); } catch (e2) { } resolve(); return; }
+                const g = tx.objectStore('xUserTweets').getAll();
+                g.onsuccess = () => {
+                    const recs = g.result || [];
+                    recs.forEach((rec) => {
+                        (rec && rec.tweets || []).forEach((t) => {
+                            if (!t || !t.content || !t.image) return;
+                            if (t.image.type === 'uploads' && Array.isArray(t.image.images)) {
+                                const alts = t.image.images.map((im) => (im && (im.description || im.alt)) || '');
+                                if (alts.some(Boolean)) {
+                                    const n = Number(String(t.id || '').replace(/^user_/, '')) || Date.now();
+                                    altRegistry.add(t.content, alts, n, false);
+                                }
+                            }
+                        });
+                    });
+                };
+                tx.oncomplete = () => { try { db.close(); } catch (e) { } resolve(); };
+                tx.onerror = () => { try { db.close(); } catch (e) { } resolve(); };
+            };
+        });
+        let altRegistryLoaded = false;
+        const ensureAltRegistryLoaded = () => {
+            if (altRegistryLoaded) return;
+            altRegistryLoaded = true;
+            loadRegistryFromDB();
+        };
+
+        // 拦截全站 fetch，把匹配到的用户配图描述追加进 AI 提示词
+        (function installAltFetchInjector() {
+            const origFetch = window.fetch;
+            if (typeof origFetch !== 'function' || origFetch.__xAltInjectWrapped) return;
+            const buildBlock = (alts, existingText) => {
+                const lines = [];
+                alts.forEach((d, i) => {
+                    const txt = String(d || '').trim();
+                    if (!txt) return;
+                    if (existingText && existingText.includes(txt)) return;
+                    lines.push('图片' + (i + 1) + '：' + txt);
+                });
+                if (!lines.length) return '';
+                return '\n\n【用户上传的图片描述】\n' + lines.join('\n') + '\n（请结合以上图片描述理解用户配图的画面内容）';
+            };
+            const injectIntoText = (text, entry) => {
+                if (typeof text !== 'string' || !text) return { text, changed: false };
+                if (!text.includes(entry.content)) return { text, changed: false };
+                const block = buildBlock(entry.alts, text);
+                if (!block) return { text, changed: false };
+                if (text.includes('【用户上传的图片描述】')) return { text, changed: false };
+                return { text: text + block, changed: true };
+            };
+            const findAndInject = (text) => {
+                const entries = altRegistry.all();
+                for (let i = 0; i < entries.length; i++) {
+                    const e = entries[i];
+                    if (!e || !e.content || !e.alts || !e.alts.some(Boolean)) continue;
+                    const res = injectIntoText(text, e);
+                    if (res.changed) return res.text;
+                }
+                return null;
+            };
+            const mutateBody = (body) => {
+                let changed = false;
+                if (!body || typeof body !== 'object') return false;
+                // OpenAI / Anthropic 风格：messages[].content
+                if (Array.isArray(body.messages)) {
+                    body.messages.forEach((msg) => {
+                        if (!msg) return;
+                        if (typeof msg.content === 'string') {
+                            const nt = findAndInject(msg.content);
+                            if (nt !== null) { msg.content = nt; changed = true; }
+                        } else if (Array.isArray(msg.content)) {
+                            msg.content.forEach((part) => {
+                                if (!part || part.type !== 'text' || typeof part.text !== 'string') return;
+                                const nt = findAndInject(part.text);
+                                if (nt !== null) { part.text = nt; changed = true; }
+                            });
+                        }
+                    });
+                }
+                // Gemini 风格：contents[].parts[].text
+                if (Array.isArray(body.contents)) {
+                    body.contents.forEach((c) => {
+                        if (!c || !Array.isArray(c.parts)) return;
+                        c.parts.forEach((part) => {
+                            if (!part || typeof part.text !== 'string') return;
+                            const nt = findAndInject(part.text);
+                            if (nt !== null) { part.text = nt; changed = true; }
+                        });
+                    });
+                }
+                return changed;
+            };
+            const wrapped = function (input, init) {
+                let nextInit = init;
+                try {
+                    if (init && typeof init.body === 'string' && init.body.trim().charAt(0) === '{') {
+                        const body = JSON.parse(init.body);
+                        if (mutateBody(body)) {
+                            nextInit = Object.assign({}, init, { body: JSON.stringify(body) });
+                        }
+                    }
+                } catch (e) { }
+                return arguments.length >= 2 ? origFetch.call(this, input, nextInit) : origFetch.call(this, input);
+            };
+            wrapped.__xAltInjectWrapped = true;
+            window.fetch = wrapped;
+        })();
+
+        // ---------- 样式 ----------
+        if (!document.getElementById('x-compose-images-style')) {
+            const style = document.createElement('style');
+            style.id = 'x-compose-images-style';
+            style.textContent = `
+                /* 旧「添加图片」面板只作为底层上传容器，界面完全隐藏 */
+                #compose-tweet-modal #compose-image-section{ display:none !important; }
+                #compose-tweet-modal.x-compose-has-media #compose-text-input{
+                    min-height:36px !important;
+                    padding-bottom:0 !important;
+                }
+                /* 图片缩略图行：紧贴输入框下方，左对齐正文列，右侧出血到屏幕边缘 */
+                #compose-tweet-modal .x-compose-media{
+                    display:none;
+                    margin:9px -16px 0 0;
+                    padding:0;
+                }
+                #compose-tweet-modal .x-compose-media.x-open{ display:block; }
+                #compose-tweet-modal .x-compose-media-row{
+                    display:flex;
+                    align-items:stretch;
+                    gap:4px;
+                    overflow-x:auto;
+                    overflow-y:hidden;
+                    -webkit-overflow-scrolling:touch;
+                    scrollbar-width:none;
+                    margin:0;
+                    padding:0;
+                }
+                #compose-tweet-modal .x-compose-media-row::-webkit-scrollbar{ display:none; }
+                #compose-tweet-modal .x-media-item{
+                    position:relative;
+                    height:220px;
+                    flex:0 0 auto;
+                    border-radius:12px;
+                    overflow:hidden;
+                    background:#16181c;
+                    -webkit-tap-highlight-color:transparent;
+                }
+                #compose-tweet-modal .x-media-item > img{
+                    height:100%;
+                    width:auto;
+                    max-width:none;
+                    display:block;
+                    object-fit:cover;
+                    user-select:none;
+                    -webkit-user-drag:none;
+                }
+                #compose-tweet-modal .x-media-del,
+                #compose-tweet-modal .x-media-edit,
+                #compose-tweet-modal .x-media-alt{
+                    position:absolute;
+                    border:none;
+                    padding:0;
+                    margin:0;
+                    cursor:pointer;
+                    -webkit-tap-highlight-color:transparent;
+                    display:flex;
+                    align-items:center;
+                    justify-content:center;
+                    font-family:inherit;
+                }
+                #compose-tweet-modal .x-media-del{
+                    top:8px;
+                    right:8px;
+                    width:36px;
+                    height:36px;
+                    border-radius:50%;
+                    background:rgba(0,0,0,.86);
+                    color:#fff;
+                }
+                #compose-tweet-modal .x-media-del svg{ width:17px; height:17px; display:block; }
+                #compose-tweet-modal .x-media-edit{
+                    right:8px;
+                    bottom:8px;
+                    width:36px;
+                    height:36px;
+                    border-radius:50%;
+                    background:rgba(47,51,54,.88);
+                    color:#fff;
+                }
+                #compose-tweet-modal .x-media-edit svg{ width:18px; height:18px; display:block; }
+                #compose-tweet-modal .x-media-alt{
+                    right:50px;
+                    bottom:8px;
+                    height:36px;
+                    padding:0 11px;
+                    border-radius:18px;
+                    background:rgba(47,51,54,.88);
+                    color:#fff;
+                    font-size:14px;
+                    font-weight:700;
+                    line-height:36px;
+                    letter-spacing:0;
+                    white-space:nowrap;
+                }
+                #compose-tweet-modal .x-media-alt.x-has-alt{
+                    padding:0 9px;
+                    font-size:12px;
+                    font-weight:800;
+                }
+                #compose-tweet-modal .x-compose-tag-row{
+                    display:flex;
+                    align-items:center;
+                    gap:6px;
+                    height:24px;
+                    margin:4px 0 0 0;
+                    padding:0;
+                    border:none;
+                    background:transparent;
+                    color:#1d9bf0;
+                    font-family:inherit;
+                    font-size:15px;
+                    font-weight:500;
+                    line-height:24px;
+                    cursor:pointer;
+                    -webkit-tap-highlight-color:transparent;
+                }
+                #compose-tweet-modal .x-compose-tag-row svg{ width:18px; height:18px; display:block; }
+
+                /* 图片描述（ALT）编辑弹窗 */
+                #x-alt-editor-overlay{
+                    position:fixed;
+                    inset:0;
+                    z-index:12050;
+                    display:none;
+                    align-items:flex-start;
+                    justify-content:center;
+                    padding:64px 20px 20px;
+                    box-sizing:border-box;
+                    background:rgba(0,0,0,.68);
+                    -webkit-tap-highlight-color:transparent;
+                }
+                #x-alt-editor-overlay.open{ display:flex; }
+                #x-alt-editor-card{
+                    width:min(370px, 100%);
+                    max-height:calc(100vh - 110px);
+                    overflow-y:auto;
+                    box-sizing:border-box;
+                    padding:16px;
+                    border-radius:16px;
+                    border:1px solid #2f3336;
+                    background:#000;
+                    color:#eff3f4;
+                    box-shadow:0 12px 48px rgba(0,0,0,.55);
+                    font-family:inherit;
+                }
+                #x-alt-editor-card .x-alt-head{
+                    display:flex;
+                    align-items:center;
+                    justify-content:space-between;
+                    margin-bottom:12px;
+                }
+                #x-alt-editor-card .x-alt-title{
+                    font-size:17px;
+                    font-weight:800;
+                    line-height:22px;
+                    color:#eff3f4;
+                }
+                #x-alt-editor-close{
+                    width:32px;
+                    height:32px;
+                    border-radius:50%;
+                    border:none;
+                    padding:0;
+                    background:transparent;
+                    color:#eff3f4;
+                    display:flex;
+                    align-items:center;
+                    justify-content:center;
+                    cursor:pointer;
+                    margin-right:-4px;
+                }
+                #x-alt-editor-close svg{ width:18px; height:18px; display:block; }
+                #x-alt-editor-thumb{
+                    display:block;
+                    width:100%;
+                    max-height:140px;
+                    object-fit:cover;
+                    border-radius:12px;
+                    background:#16181c;
+                    margin-bottom:12px;
+                }
+                #x-alt-editor-input{
+                    display:block;
+                    width:100%;
+                    min-height:104px;
+                    box-sizing:border-box;
+                    padding:11px 12px;
+                    border-radius:12px;
+                    border:1px solid #2f3336;
+                    background:#16181c;
+                    color:#eff3f4;
+                    font-family:inherit;
+                    font-size:15px;
+                    line-height:20px;
+                    resize:none;
+                    outline:none;
+                }
+                #x-alt-editor-input:focus{ border-color:#1d9bf0; }
+                #x-alt-editor-input::placeholder{ color:#71767b; }
+                #x-alt-editor-card .x-alt-tip{
+                    margin-top:7px;
+                    color:#71767b;
+                    font-size:12px;
+                    line-height:16px;
+                }
+                #x-alt-editor-card .x-alt-foot{
+                    display:flex;
+                    align-items:center;
+                    justify-content:space-between;
+                    margin-top:14px;
+                }
+                #x-alt-editor-count{ color:#71767b; font-size:12px; }
+                #x-alt-editor-card .x-alt-actions{ display:flex; align-items:center; gap:8px; }
+                #x-alt-editor-cancel,
+                #x-alt-editor-save{
+                    height:34px;
+                    border-radius:17px;
+                    border:none;
+                    padding:0 16px;
+                    font-family:inherit;
+                    font-size:14px;
+                    font-weight:700;
+                    cursor:pointer;
+                }
+                #x-alt-editor-cancel{ background:transparent; color:#eff3f4; }
+                #x-alt-editor-save{ background:#1d9bf0; color:#fff; }
+            `;
+            document.head.appendChild(style);
+        }
+
+        // ---------- 图片选择（直接调起系统相册，多选） ----------
+        const ensureInputs = () => {
+            if (!albumInput) {
+                albumInput = document.createElement('input');
+                albumInput.type = 'file';
+                albumInput.accept = 'image/*';
+                albumInput.multiple = true;
+                albumInput.id = 'x-compose-album-input';
+                albumInput.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+                albumInput.addEventListener('change', () => {
+                    const files = Array.from(albumInput.files || []);
+                    try { albumInput.value = ''; } catch (e) { }
+                    if (files.length) handlePickedFiles(files);
+                });
+                document.body.appendChild(albumInput);
+            }
+            if (!cameraInput) {
+                cameraInput = document.createElement('input');
+                cameraInput.type = 'file';
+                cameraInput.accept = 'image/*';
+                cameraInput.setAttribute('capture', 'environment');
+                cameraInput.id = 'x-compose-camera-input';
+                cameraInput.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+                cameraInput.addEventListener('change', () => {
+                    const files = Array.from(cameraInput.files || []);
+                    try { cameraInput.value = ''; } catch (e) { }
+                    if (files.length) handlePickedFiles(files);
+                });
+                document.body.appendChild(cameraInput);
+            }
+        };
+
+        window.xComposeOpenAlbum = function (event) {
+            if (event) { event.preventDefault(); event.stopPropagation(); }
+            ensureInputs();
+            try { albumInput.value = ''; } catch (e) { }
+            albumInput.click();
+        };
+        window.xComposeOpenCamera = function (event) {
+            if (event) { event.preventDefault(); event.stopPropagation(); }
+            ensureInputs();
+            try { cameraInput.value = ''; } catch (e) { }
+            cameraInput.click();
+        };
+        window.xComposeTagPeople = function (event) {
+            if (event) { event.preventDefault(); event.stopPropagation(); }
+            toast('暂时没有可以圈的人', 'info');
+        };
+
+        const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onload = () => resolve(String(fr.result || ''));
+            fr.onerror = () => reject(new Error('read failed'));
+            fr.readAsDataURL(blob);
+        });
+
+        const fileToImageItem = async (file) => {
+            const objectUrl = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const im = new Image();
+                    im.onload = () => resolve(im);
+                    im.onerror = () => reject(new Error('decode failed'));
+                    im.src = objectUrl;
+                });
+                const nw = img.naturalWidth || 1;
+                const nh = img.naturalHeight || 1;
+                const scale = Math.min(1, MAX_DIM / Math.max(nw, nh));
+                const cw = Math.max(1, Math.round(nw * scale));
+                const ch = Math.max(1, Math.round(nh * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = cw;
+                canvas.height = ch;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#111';
+                ctx.fillRect(0, 0, cw, ch);
+                ctx.drawImage(img, 0, 0, cw, ch);
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
+                if (!blob) throw new Error('toBlob failed');
+                const src = await blobToDataUrl(blob);
+                const safeName = ((file.name || 'image').replace(/\.[^.]+$/, '') || 'image') + '.jpg';
+                const newFile = new File([blob], safeName, { type: 'image/jpeg' });
+                return { id: 'ximg_' + Date.now() + '_' + (++state.seq), src, file: newFile, alt: '', width: cw, height: ch };
+            } catch (e) {
+                // 解码失败兜底：直接用原文件
+                const src = await blobToDataUrl(file);
+                return { id: 'ximg_' + Date.now() + '_' + (++state.seq), src, file, alt: '', width: 0, height: 0 };
+            } finally {
+                try { URL.revokeObjectURL(objectUrl); } catch (e) { }
+            }
+        };
+
+        const handlePickedFiles = async (files) => {
+            const room = MAX_IMAGES - state.items.length;
+            if (room <= 0) { toast('最多只能添加 4 张图片', 'error'); return; }
+            let picked = files.filter((f) => f && (!f.type || String(f.type).indexOf('image/') === 0));
+            if (picked.length > room) {
+                picked = picked.slice(0, room);
+                toast('最多只能添加 4 张图片', 'error');
+            }
+            if (!picked.length) { toast('请选择图片文件', 'error'); return; }
+            const added = [];
+            for (let i = 0; i < picked.length; i++) {
+                try {
+                    added.push(await fileToImageItem(picked[i]));
+                } catch (e) {
+                    console.warn('[x-compose-images] 处理图片失败', e);
+                }
+            }
+            if (!added.length) { toast('图片处理失败，请换一张试试', 'error'); return; }
+            state.items.push(...added);
+            renderTray();
+            syncLegacyImages();
+        };
+
+        // ---------- 同步到 pp.js 原上传链路（发布时 _0x222f99 读取它的 dataURL 数组） ----------
+        const syncLegacyImages = () => {
+            const run = async () => {
+                const section = document.getElementById('compose-image-section');
+                const preview = document.getElementById('preview-images-container');
+                const descWrap = document.getElementById('image-description-input');
+                const desc = descWrap ? descWrap.querySelector('textarea') : null;
+                try {
+                    if (typeof window.removeImage === 'function') window.removeImage(); // 清空闭包数组 _0x1bae37 与旧预览
+                } catch (e) { }
+                if (section) section.style.display = 'block'; // 仅让 _0x222f99 不提前 return，视觉由 CSS !important 隐藏
+                if (desc) desc.value = '';
+                if (descWrap) descWrap.style.display = 'none';
+                if (preview) preview.innerHTML = '';
+                if (!state.items.length) return;
+
+                const dt = new DataTransfer();
+                state.items.forEach((it) => { if (it.file) { try { dt.items.add(it.file); } catch (e) { } } });
+                if (!dt.files.length) return;
+
+                const origToast = window.showXToast;
+                let suppress = true;
+                if (typeof origToast === 'function') {
+                    window.showXToast = function (msg, type) {
+                        if (suppress && typeof msg === 'string' && msg.indexOf('成功上传') !== -1) return;
+                        return origToast.apply(this, arguments);
+                    };
+                }
+                // pp.js 内部直接调用闭包 toast，这里同时从视觉上压掉「成功上传N张图片」
+                const hideToastStyle = document.createElement('style');
+                hideToastStyle.textContent = '.x-toast{display:none !important;visibility:hidden !important;opacity:0 !important;pointer-events:none !important;}';
+                document.head.appendChild(hideToastStyle);
+                try {
+                    if (typeof window.handleImageUpload === 'function') {
+                        window.handleImageUpload({ target: { files: dt.files } });
+                    }
+                    const want = state.items.length;
+                    const t0 = Date.now();
+                    while (Date.now() - t0 < 3500) {
+                        const cnt = preview ? preview.children.length : want;
+                        if (cnt >= want) break;
+                        await sleep(30);
+                    }
+                    await sleep(40);
+                } finally {
+                    suppress = false;
+                    if (typeof origToast === 'function') window.showXToast = origToast;
+                    document.querySelectorAll('.x-toast').forEach((el) => {
+                        if (/成功上传/.test(el.textContent || '')) el.remove();
+                    });
+                    hideToastStyle.remove();
+                    if (section) section.style.display = 'block';
+                }
+            };
+            const p = run().catch((e) => console.warn('[x-compose-images] sync legacy failed', e));
+            state.legacySync = p;
+            window.__xComposeLegacySyncPromise = p;
+            return p;
+        };
+
+        // ---------- 缩略图 UI ----------
+        const SVG = {
+            x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>',
+            pencil: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.3 6.3l-3.6-3.6c-.5-.5-1.3-.5-1.8 0L4.2 14.4c-.2.2-.3.5-.3.8v4.3c0 .6.5 1.1 1.1 1.1h4.3c.3 0 .6-.1.8-.3L21.3 8.1c.5-.5.5-1.3 0-1.8zM7.9 18.6H6v-1.9l9.9-9.9 1.9 1.9-9.9 9.9zm11.2-11.2l-1.9-1.9 1.4-1.4 1.9 1.9-1.4 1.4z"/></svg>',
+            person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.2" r="3.6"/><path d="M5.2 20.2c.7-3 3.4-5 6.8-5s6.1 2 6.8 5"/></svg>'
+        };
+
+        const ensureTray = () => {
+            const ta = document.getElementById('compose-text-input');
+            if (!ta) return null;
+            let tray = document.getElementById('x-compose-media');
+            if (!tray) {
+                tray = document.createElement('div');
+                tray.id = 'x-compose-media';
+                tray.className = 'x-compose-media';
+                tray.innerHTML =
+                    '<div class="x-compose-media-row" id="x-compose-media-row"></div>' +
+                    '<button type="button" class="x-compose-tag-row" id="x-compose-tag-row" onclick="xComposeTagPeople && xComposeTagPeople(event)" aria-label="圈人">' +
+                        SVG.person + '<span>圈人</span>' +
+                    '</button>';
+                ta.insertAdjacentElement('afterend', tray);
+            }
+            return tray;
+        };
+
+        const autoGrowComposeInput = () => {
+            const modal = document.getElementById('compose-tweet-modal');
+            const ta = document.getElementById('compose-text-input');
+            if (!modal || !ta) return;
+            if (!modal.classList.contains('x-compose-has-media')) {
+                ta.style.height = '';
+                ta.removeAttribute('rows');
+                return;
+            }
+            try {
+                // 单行时严格 36px 高，让图片行紧贴占位文字下方（贴合参考图）
+                if (ta.getAttribute('rows') !== '1') ta.setAttribute('rows', '1');
+                ta.style.height = 'auto';
+                const h = Math.max(36, Math.min(300, ta.scrollHeight || 36));
+                ta.style.height = h + 'px';
+            } catch (e) { }
+        };
+
+        const renderTray = () => {
+            const modal = document.getElementById('compose-tweet-modal');
+            const tray = ensureTray();
+            if (!tray) return;
+            const row = tray.querySelector('#x-compose-media-row');
+            const has = state.items.length > 0;
+            tray.classList.toggle('x-open', has);
+            if (modal) modal.classList.toggle('x-compose-has-media', has);
+            if (row) {
+                row.innerHTML = state.items.map((it) => {
+                    const alt = String(it.alt || '').trim();
+                    return '<div class="x-media-item" data-x-img-id="' + it.id + '">' +
+                        '<img src="' + it.src + '" alt="" draggable="false">' +
+                        '<button type="button" class="x-media-del" data-x-media-act="del" aria-label="删除图片">' + SVG.x + '</button>' +
+                        '<button type="button" class="x-media-edit" data-x-media-act="edit" aria-label="编辑图片描述">' + SVG.pencil + '</button>' +
+                        '<button type="button" class="x-media-alt' + (alt ? ' x-has-alt' : '') + '" data-x-media-act="edit" aria-label="图片描述">' + (alt ? 'ALT' : '+ALT') + '</button>' +
+                        '</div>';
+                }).join('');
+            }
+            autoGrowComposeInput();
+        };
+
+        // ---------- ALT 描述弹窗 ----------
+        const ensureAltEditor = () => {
+            let overlay = document.getElementById('x-alt-editor-overlay');
+            if (overlay) return overlay;
+            overlay = document.createElement('div');
+            overlay.id = 'x-alt-editor-overlay';
+            overlay.innerHTML =
+                '<div id="x-alt-editor-card" role="dialog" aria-modal="true" aria-label="图片描述">' +
+                    '<div class="x-alt-head">' +
+                        '<div class="x-alt-title">图片描述</div>' +
+                        '<button type="button" id="x-alt-editor-close" aria-label="关闭">' + SVG.x + '</button>' +
+                    '</div>' +
+                    '<img id="x-alt-editor-thumb" alt="">' +
+                    '<textarea id="x-alt-editor-input" maxlength="1000" placeholder="描述这张图片的内容，帮助大家了解图片信息"></textarea>' +
+                    '<div class="x-alt-tip">填写后，角色和其他人会通过这段描述知道图片里是什么。</div>' +
+                    '<div class="x-alt-foot">' +
+                        '<span id="x-alt-editor-count">0 / 1000</span>' +
+                        '<div class="x-alt-actions">' +
+                            '<button type="button" id="x-alt-editor-cancel">取消</button>' +
+                            '<button type="button" id="x-alt-editor-save">完成</button>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>';
+            document.body.appendChild(overlay);
+            const textarea = overlay.querySelector('#x-alt-editor-input');
+            const counter = overlay.querySelector('#x-alt-editor-count');
+            const updateCount = () => { counter.textContent = String(textarea.value.length) + ' / 1000'; };
+            textarea.addEventListener('input', updateCount);
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) closeAltEditor();
+            });
+            overlay.querySelector('#x-alt-editor-close').addEventListener('click', closeAltEditor);
+            overlay.querySelector('#x-alt-editor-cancel').addEventListener('click', closeAltEditor);
+            overlay.querySelector('#x-alt-editor-save').addEventListener('click', saveAltEditor);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && state.altOverlayOpen) closeAltEditor();
+            });
+            return overlay;
+        };
+
+        const openAltEditor = (id) => {
+            const it = state.items.find((x) => x.id === id);
+            if (!it) return;
+            state.editingId = id;
+            const overlay = ensureAltEditor();
+            overlay.querySelector('#x-alt-editor-thumb').src = it.src;
+            const ta = overlay.querySelector('#x-alt-editor-input');
+            ta.value = it.alt || '';
+            overlay.querySelector('#x-alt-editor-count').textContent = String(ta.value.length) + ' / 1000';
+            overlay.classList.add('open');
+            state.altOverlayOpen = true;
+            // 同步 focus，手机端点击编辑按钮后可直接拉起键盘
+            try {
+                ta.focus({ preventScroll: true });
+                const len = ta.value.length;
+                if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(len, len);
+            } catch (e) { }
+            setTimeout(() => {
+                try {
+                    if (document.activeElement !== ta) {
+                        ta.focus({ preventScroll: true });
+                        const len = ta.value.length;
+                        if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(len, len);
+                    }
+                } catch (e) { }
+            }, 60);
+        };
+
+        const closeAltEditor = () => {
+            const overlay = document.getElementById('x-alt-editor-overlay');
+            if (overlay) overlay.classList.remove('open');
+            state.altOverlayOpen = false;
+            state.editingId = null;
+        };
+
+        const saveAltEditor = () => {
+            const overlay = document.getElementById('x-alt-editor-overlay');
+            if (!overlay || !state.editingId) { closeAltEditor(); return; }
+            const ta = overlay.querySelector('#x-alt-editor-input');
+            const it = state.items.find((x) => x.id === state.editingId);
+            if (it) it.alt = String(ta.value || '').trim().slice(0, 1000);
+            closeAltEditor();
+            renderTray();
+        };
+
+        // 缩略图按钮点击（删除 / 编辑）
+        document.addEventListener('click', (e) => {
+            const target = e.target;
+            if (!target || typeof target.closest !== 'function') return;
+            const actBtn = target.closest('#compose-tweet-modal [data-x-media-act]');
+            if (!actBtn) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const itemEl = actBtn.closest('.x-media-item');
+            const id = itemEl ? itemEl.getAttribute('data-x-img-id') : '';
+            const act = actBtn.getAttribute('data-x-media-act');
+            if (act === 'edit') { openAltEditor(id); return; }
+            if (act === 'del') {
+                state.items = state.items.filter((x) => x.id !== id);
+                renderTray();
+                syncLegacyImages();
+            }
+        }, true);
+
+        // 输入时保持图片行紧贴文字下方
+        document.addEventListener('input', (e) => {
+            if (e.target && e.target.id === 'compose-text-input') autoGrowComposeInput();
+        }, true);
+
+        // ---------- 打开/重置发帖页 ----------
+        const resetComposeState = () => {
+            state.items = [];
+            state.editingId = null;
+            closeAltEditor();
+            const modal = document.getElementById('compose-tweet-modal');
+            if (modal) modal.classList.remove('x-compose-has-media');
+            const row = document.querySelector('#x-compose-media-row');
+            if (row) row.innerHTML = '';
+            const tray = document.getElementById('x-compose-media');
+            if (tray) tray.classList.remove('x-open');
+            const ta = document.getElementById('compose-text-input');
+            if (ta) { ta.style.height = ''; ta.removeAttribute('rows'); }
+        };
+
+        window.__xComposeOnOpen = (modal) => {
+            ensureInputs();
+            ensureAltRegistryLoaded();
+            resetComposeState();
+            if (!modal) return;
+            // 兼容已缓存重建过的底部工具条
+            const ib = modal.querySelector('#image-btn');
+            if (ib) { ib.setAttribute('onclick', 'xComposeOpenAlbum(event)'); ib.style.color = ''; }
+            const row = modal.querySelector('.x-ci-row');
+            const cam = modal.querySelector('#camera-btn') || (row ? row.querySelector('.x-ci:nth-child(2)') : null);
+            if (cam) { cam.id = 'camera-btn'; cam.setAttribute('onclick', 'xComposeOpenCamera(event)'); }
+            const section = document.getElementById('compose-image-section');
+            if (section) section.style.display = 'block'; // inline block 但 CSS 隐藏
+            const descWrap = document.getElementById('image-description-input');
+            if (descWrap) descWrap.style.display = 'none';
+            const desc = descWrap ? descWrap.querySelector('textarea') : null;
+            if (desc) desc.value = '';
+            const preview = document.getElementById('preview-images-container');
+            if (preview) preview.innerHTML = '';
+            renderTray();
+        };
+
+        // ---------- 发布后把每张图描述写回推文记录 ----------
+        const tryPatchSavedTweet = (content, items, startTs) => new Promise((resolve) => {
+            let req;
+            try { req = indexedDB.open('XSocialDB'); } catch (e) { resolve(false); return; }
+            req.onerror = () => resolve(false);
+            req.onsuccess = () => {
+                const db = req.result;
+                let tx;
+                try { tx = db.transaction(['xUserTweets'], 'readwrite'); } catch (e) { try { db.close(); } catch (e2) { } resolve(false); return; }
+                const store = tx.objectStore('xUserTweets');
+                const g = store.getAll();
+                let flag = false;
+                let patchedTweetId = null;
+                g.onsuccess = () => {
+                    const recs = g.result || [];
+                    let best = null;
+                    recs.forEach((rec) => {
+                        (rec && rec.tweets || []).forEach((t) => {
+                            if (!t || t.content !== content) return;
+                            const n = Number(String(t.id || '').replace(/^user_/, ''));
+                            if (!isNaN(n) && n >= startTs - 1000 && (!best || n > best.n)) best = { rec, t, n };
+                        });
+                    });
+                    if (!best) return;
+                    const alts = items.map((it) => String(it.alt || '').trim());
+                    const images = items.map((it, idx) => ({
+                        content: it.src,
+                        description: alts[idx] || ''
+                    }));
+                    best.t.image = { type: 'uploads', images };
+                    best.t.media = images.map((im) => ({
+                        type: 'image',
+                        description: im.description || '用户上传的图片',
+                        sensitive: false
+                    }));
+                    best.t.imageDescriptions = alts;
+                    patchedTweetId = best.t.id;
+                    flag = true;
+                    try { store.put(best.rec); } catch (e) { flag = false; }
+                };
+                tx.oncomplete = () => {
+                    try { db.close(); } catch (e) { }
+                    if (flag && patchedTweetId) {
+                        try {
+                            const raw = sessionStorage.getItem('currentTweetData');
+                            if (raw) {
+                                const cur = JSON.parse(raw);
+                                if (cur && String(cur.id) === String(patchedTweetId)) {
+                                    const alts = items.map((it) => String(it.alt || '').trim());
+                                    const images = items.map((it, idx) => ({ content: it.src, description: alts[idx] || '' }));
+                                    cur.image = { type: 'uploads', images };
+                                    cur.media = images.map((im) => ({ type: 'image', description: im.description || '用户上传的图片', sensitive: false }));
+                                    cur.imageDescriptions = alts;
+                                    sessionStorage.setItem('currentTweetData', JSON.stringify(cur));
+                                }
+                            }
+                        } catch (e) { }
+                    }
+                    resolve(flag);
+                };
+                tx.onerror = () => { try { db.close(); } catch (e) { } resolve(false); };
+            };
+        });
+
+        const patchWhenSaved = async (content, items, startTs) => {
+            for (let i = 0; i < 50; i++) {
+                await sleep(100);
+                const ok = await tryPatchSavedTweet(content, items, startTs);
+                if (ok) {
+                    const alts = items.map((it) => String(it.alt || '').trim());
+                    if (alts.some(Boolean)) altRegistry.add(content, alts, Date.now(), false);
+                    return true;
+                }
+            }
+            altRegistry.removePending(content, startTs);
+            return false;
+        };
+
+        // ---------- 包装 publishTweet ----------
+        const ensurePublishWrapped = () => {
+            const orig = window.publishTweet;
+            if (typeof orig !== 'function') return false;
+            if (orig.__xComposeImagesWrapped) return true;
+            const wrapped = async function () {
+                const modal = document.getElementById('compose-tweet-modal');
+                const isOpen = !!modal && getComputedStyle(modal).display !== 'none';
+                if (!isOpen) return orig.apply(this, arguments);
+                try { await state.legacySync; } catch (e) { }
+                const ta = document.getElementById('compose-text-input');
+                const content = (ta ? ta.value : '').trim();
+                const items = state.items.slice();
+                const hasImages = items.length > 0;
+                if (hasImages && content) {
+                    const alts = items.map((it) => String(it.alt || '').trim());
+                    const section = document.getElementById('compose-image-section');
+                    if (section) section.style.display = 'block';
+                    const descWrap = document.getElementById('image-description-input');
+                    if (descWrap) descWrap.style.display = 'none';
+                    if (alts.some(Boolean)) altRegistry.add(content, alts, Date.now(), true);
+                }
+                const startTs = Date.now();
+                const origPromise = orig.apply(this, arguments);
+                if (hasImages && content) {
+                    patchWhenSaved(content, items, startTs).then((ok) => {
+                        if (ok) {
+                            const nowKey = state.items.map((x) => x.src).join('|');
+                            const pubKey = items.map((x) => x.src).join('|');
+                            if (nowKey === pubKey) resetComposeState();
+                        }
+                    }).catch((e) => console.warn('[x-compose-images] patch failed', e));
+                }
+                return origPromise;
+            };
+            wrapped.__xComposeImagesWrapped = true;
+            try { window.publishTweet = wrapped; } catch (e) { }
+            return true;
+        };
+
+        const ensureCloseWrapped = () => {
+            const orig = window.closeComposeTweetModal;
+            if (typeof orig !== 'function' || orig.__xComposeImagesCloseWrapped) return typeof orig === 'function';
+            const wrapped = function () {
+                closeAltEditor();
+                return orig.apply(this, arguments);
+            };
+            wrapped.__xComposeImagesCloseWrapped = true;
+            try { window.closeComposeTweetModal = wrapped; } catch (e) { }
+            return true;
+        };
+
+        // 等 pp.js 加载完成后接管旧 toggleImageSection 兜底
+        let tries = 0;
+        const timer = setInterval(() => {
+            const okPub = ensurePublishWrapped();
+            const okClose = ensureCloseWrapped();
+            if (okPub) ensureAltRegistryLoaded();
+            let okToggle = false;
+            if (typeof window.toggleImageSection === 'function' && !window.toggleImageSection.__xComposeImagesWrapped) {
+                const wrappedToggle = function (event) {
+                    if (event && event.preventDefault) { event.preventDefault(); event.stopPropagation(); }
+                    window.xComposeOpenAlbum(event);
+                };
+                wrappedToggle.__xComposeImagesWrapped = true;
+                try { window.toggleImageSection = wrappedToggle; } catch (e) { }
+            }
+            okToggle = typeof window.toggleImageSection === 'function';
+            if ((okPub && okClose && okToggle) || ++tries > 160) clearInterval(timer);
+        }, 250);
+    })();
+
+    // 帖子详情页滑动动效：点击帖子从右向左快速滑入（上一层轻微左移视差），返回向右滑出
+    (function installXDetailSlideMotion() {
+        if (window.__xDetailSlideInstalled) return;
+        window.__xDetailSlideInstalled = true;
+
+        const state = {
+            visible: false,
+            phase: null,
+            detail: null,
+            prev: null,
+            prevUnderlay: null,
+            timer: 0,
+            animTarget: null,
+            animHandler: null,
+            lastNonDetail: null
+        };
+        const ENTER_MS = 230;
+        const EXIT_MS = 220;
+
+        if (!document.getElementById('x-detail-slide-style')) {
+            const style = document.createElement('style');
+            style.id = 'x-detail-slide-style';
+            style.textContent = `
+                @keyframes xDetailSlideIn{
+                    0%{ transform:translate3d(100%,0,0); }
+                    100%{ transform:translate3d(0,0,0); }
+                }
+                @keyframes xDetailSlideOut{
+                    0%{ transform:translate3d(0,0,0); }
+                    100%{ transform:translate3d(100%,0,0); }
+                }
+                @keyframes xDetailUnderlayPush{
+                    0%{ transform:translate3d(0,0,0) scale(1); opacity:1; }
+                    100%{ transform:translate3d(-24%,0,0) scale(.98); opacity:.8; }
+                }
+                @keyframes xDetailUnderlayRestore{
+                    0%{ transform:translate3d(-24%,0,0) scale(.98); opacity:.8; }
+                    100%{ transform:translate3d(0,0,0) scale(1); opacity:1; }
+                }
+                #x-social-screen #x-tweet-detail-page.x-detail-slide-in{
+                    animation:xDetailSlideIn ${ENTER_MS}ms cubic-bezier(.22,.72,.25,1) both !important;
+                    box-shadow:-8px 0 24px rgba(0,0,0,.28) !important;
+                    will-change:transform;
+                    pointer-events:none;
+                }
+                #x-social-screen #x-tweet-detail-page.x-detail-slide-out{
+                    animation:xDetailSlideOut ${EXIT_MS}ms cubic-bezier(.4,0,.6,1) both !important;
+                    box-shadow:-8px 0 24px rgba(0,0,0,.28) !important;
+                    will-change:transform;
+                    pointer-events:none;
+                }
+                #x-social-screen .x-page.x-detail-underlay-push,
+                #x-social-screen #account-profile-page.x-detail-underlay-push{
+                    animation:xDetailUnderlayPush ${ENTER_MS}ms cubic-bezier(.22,.72,.25,1) both !important;
+                    transform-origin:50% 50%;
+                    will-change:transform, opacity;
+                }
+                #x-social-screen .x-page.x-detail-underlay-restore,
+                #x-social-screen #account-profile-page.x-detail-underlay-restore{
+                    animation:xDetailUnderlayRestore ${EXIT_MS}ms cubic-bezier(.4,0,.6,1) both !important;
+                    transform-origin:50% 50%;
+                    will-change:transform, opacity;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+
+        const clearTimer = () => { if (state.timer) { clearTimeout(state.timer); state.timer = 0; } };
+        const detachAnim = () => {
+            if (state.animTarget && state.animHandler) {
+                try { state.animTarget.removeEventListener('animationend', state.animHandler); } catch (e) { }
+            }
+            state.animTarget = null;
+            state.animHandler = null;
+        };
+        const clearUnderlay = (el) => {
+            if (!el) return;
+            el.classList.remove('x-detail-underlay-push', 'x-detail-underlay-restore');
+            el.style.animation = '';
+            el.style.transform = '';
+            el.style.opacity = '';
+        };
+        const clearDetailInline = (pg) => {
+            if (!pg) return;
+            pg.classList.remove('x-detail-slide-in', 'x-detail-slide-out');
+            pg.style.position = '';
+            pg.style.top = '';
+            pg.style.left = '';
+            pg.style.right = '';
+            pg.style.bottom = '';
+            pg.style.width = '';
+            pg.style.height = '';
+            pg.style.zIndex = '';
+            pg.style.background = '';
+            pg.style.animation = '';
+            pg.style.transform = '';
+        };
+        // 动画期间用 fixed 覆盖到视口（顶部到到底部导航上沿），避免顶栏显隐引起页面容器上下位移
+        const applyOverlay = (pg) => {
+            let navH = 68;
+            try {
+                const screen = document.getElementById('x-social-screen');
+                const nav = screen ? screen.querySelector(':scope > .x-bottom-nav') : null;
+                if (nav) {
+                    const h = Math.round(nav.getBoundingClientRect().height);
+                    if (h > 0) navH = h;
+                }
+            } catch (e) { }
+            pg.style.position = 'fixed';
+            pg.style.top = '0';
+            pg.style.left = '0';
+            pg.style.right = '0';
+            pg.style.bottom = navH + 'px';
+            pg.style.width = 'auto';
+            pg.style.height = 'auto';
+            pg.style.zIndex = '999';
+        };
+
+        const finishEnter = (pg) => {
+            clearTimer();
+            detachAnim();
+            if (state.prevUnderlay) {
+                try { state.prevUnderlay.style.display = 'none'; } catch (e) { }
+                clearUnderlay(state.prevUnderlay);
+            }
+            clearDetailInline(pg);
+            pg.style.display = 'flex';
+            state.prevUnderlay = null;
+            state.prev = null;
+            if (state.phase === 'enter') state.phase = null;
+        };
+
+        const playEnter = (pg, prev) => {
+            if (!pg) return;
+            clearTimer();
+            detachAnim();
+            state.phase = 'enter';
+            state.visible = true;
+            state.detail = pg;
+            const prevEl = (prev && prev !== pg && prev.isConnected) ? prev : null;
+            state.prev = prevEl;
+            state.prevUnderlay = prevEl;
+            if (prevEl) {
+                prevEl.classList.remove('x-detail-underlay-restore');
+                prevEl.style.display = 'flex';
+                prevEl.classList.add('x-detail-underlay-push');
+            }
+            clearDetailInline(pg);
+            applyOverlay(pg);
+            // 详情页按项目既定样式始终为黑底；强行内联保证滑入过程不透明、不闪白
+            pg.style.background = '#000';
+            void pg.offsetWidth; // 强制重排，确保从 100% 开始
+            pg.classList.add('x-detail-slide-in');
+            const onEnd = (e) => {
+                if (e && e.target !== pg) return;
+                if (state.phase !== 'enter') return;
+                finishEnter(pg);
+            };
+            state.animTarget = pg;
+            state.animHandler = onEnd;
+            pg.addEventListener('animationend', onEnd);
+            state.timer = setTimeout(() => { if (state.phase === 'enter' && state.detail === pg) finishEnter(pg); }, ENTER_MS + 70);
+        };
+
+        const playExit = (pg, orig, args, ctx) => {
+            if (!pg || state.phase === 'exit') return;
+            if (state.phase === 'enter') finishEnter(pg);
+            clearTimer();
+            detachAnim();
+            state.phase = 'exit';
+            const inputArea = pg.querySelector('.detail-comment-input-area');
+            let preBg = '';
+            let preInputBottom = '';
+            try { preBg = getComputedStyle(pg).backgroundColor; } catch (e) { }
+            if (inputArea) { try { preInputBottom = getComputedStyle(inputArea).bottom; } catch (e) { } }
+            // 先执行原返回：切换页面/顶栏/底部导航等状态，再让详情页覆盖在上面滑出
+            try { orig.apply(ctx, args); } catch (e) { setTimeout(() => { throw e; }, 0); }
+            let target = null;
+            const visPages = [...document.querySelectorAll('.x-page')].filter((p) => p !== pg && getComputedStyle(p).display !== 'none');
+            if (visPages.length) target = visPages[0];
+            if (!target) {
+                const acc = document.getElementById('account-profile-page');
+                if (acc && getComputedStyle(acc).display !== 'none') target = acc;
+            }
+            // 原返回已把详情页设为 display:none，这里临时恢复为覆盖层做滑出动画
+            pg.style.display = 'flex';
+            clearDetailInline(pg);
+            applyOverlay(pg);
+            if (preBg && preBg !== 'rgba(0, 0, 0, 0)') pg.style.background = preBg;
+            if (inputArea && preInputBottom) inputArea.style.bottom = preInputBottom; // 防止失去 x-on-tweet-detail 时输入条跳动
+            state.prevUnderlay = target;
+            if (target) {
+                target.classList.remove('x-detail-underlay-push');
+                target.classList.add('x-detail-underlay-restore');
+            }
+            void pg.offsetWidth;
+            pg.classList.add('x-detail-slide-out');
+            const finishExit = () => {
+                if (state.phase !== 'exit' || state.detail !== pg) return;
+                clearTimer();
+                detachAnim();
+                if (inputArea) inputArea.style.bottom = '';
+                clearDetailInline(pg);
+                pg.style.display = 'none';
+                if (state.prevUnderlay) clearUnderlay(state.prevUnderlay);
+                state.prevUnderlay = null;
+                state.prev = null;
+                state.detail = null;
+                state.visible = false;
+                state.phase = null;
+            };
+            const onEnd = (e) => {
+                if (e && e.target !== pg) return;
+                finishExit();
+            };
+            state.animTarget = pg;
+            state.animHandler = onEnd;
+            pg.addEventListener('animationend', onEnd);
+            state.timer = setTimeout(finishExit, EXIT_MS + 70);
+        };
+
+        const ensureBackWrapped = () => {
+            const orig = window.goBackFromTweetDetail;
+            if (typeof orig !== 'function') return false;
+            if (orig.__xDetailSlideWrapped) return true;
+            const wrapped = function () {
+                const pg = document.getElementById('x-tweet-detail-page');
+                const visible = !!pg && (pg.style.display ? pg.style.display !== 'none' : getComputedStyle(pg).display !== 'none');
+                if (!visible || !state.visible) return orig.apply(this, arguments);
+                if (state.phase === 'exit') return;
+                playExit(pg, orig, arguments, this);
+            };
+            wrapped.__xDetailSlideWrapped = true;
+            try { window.goBackFromTweetDetail = wrapped; } catch (e) { }
+            return true;
+        };
+
+        let tries = 0;
+        const timer = setInterval(() => {
+            const okBack = ensureBackWrapped();
+            const screen = document.getElementById('x-social-screen');
+            const pg = document.getElementById('x-tweet-detail-page');
+            if (screen && pg && !window.__xDetailSlideObserver) {
+                window.__xDetailSlideObserver = true;
+                const initialVisible = pg.style.display ? pg.style.display !== 'none' : getComputedStyle(pg).display !== 'none';
+                state.visible = initialVisible;
+                state.detail = initialVisible ? pg : null;
+                const initActive = [...document.querySelectorAll('.x-page')].find((p) => p !== pg && getComputedStyle(p).display !== 'none');
+                if (initActive) state.lastNonDetail = initActive;
+                const obs = new MutationObserver((muts) => {
+                    const pgNow = document.getElementById('x-tweet-detail-page');
+                    if (!pgNow) return;
+                    const visibleNow = pgNow.style.display ? pgNow.style.display !== 'none' : getComputedStyle(pgNow).display !== 'none';
+                    if (visibleNow && !state.visible) {
+                        let candidates = [];
+                        for (const m of muts) {
+                            if (m.type !== 'attributes' || !m.target || !m.target.classList) continue;
+                            if (m.target === pgNow) continue;
+                            const isPage = m.target.classList.contains('x-page') || m.target.id === 'account-profile-page';
+                            if (!isPage) continue;
+                            const nowDisp = getComputedStyle(m.target).display;
+                            const oldVal = String(m.oldValue || '');
+                            if (nowDisp === 'none' && !/display\s*:\s*none/.test(oldVal)) {
+                                candidates.push(m.target);
+                            } else if (nowDisp !== 'none') {
+                                state.lastNonDetail = m.target;
+                            }
+                        }
+                        let prev = candidates.find((el) => el.classList && el.classList.contains('active'));
+                        if (!prev) prev = candidates[candidates.length - 1];
+                        if (!prev || prev === pgNow) prev = state.lastNonDetail;
+                        playEnter(pgNow, prev);
+                    } else if (!visibleNow && state.visible && state.phase !== 'exit') {
+                        // 非返回按钮路径直接关闭时清理状态
+                        state.visible = false;
+                        state.detail = null;
+                        state.phase = null;
+                        clearTimer();
+                        detachAnim();
+                        clearDetailInline(pgNow);
+                        if (state.prevUnderlay) clearUnderlay(state.prevUnderlay);
+                        state.prevUnderlay = null;
+                    } else if (visibleNow) {
+                        const active = [...document.querySelectorAll('.x-page')].find((p) => p !== pgNow && getComputedStyle(p).display !== 'none');
+                        if (active) state.lastNonDetail = active;
+                    }
+                });
+                obs.observe(screen, { subtree: true, attributes: true, attributeFilter: ['style'], attributeOldValue: true });
+            }
+            if (okBack && window.__xDetailSlideObserver) clearInterval(timer);
+            if (++tries > 200) clearInterval(timer);
+        }, 250);
     })();
 
     // 本脚本在 db.js 之后、pp.js(defer) 之前执行；db 对象在 db.js 解析时即创建

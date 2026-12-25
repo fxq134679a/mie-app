@@ -1,7 +1,7 @@
 // 吃了么 · 宿主模块：把 3D 小冰箱（peckish 无 AI 版）装进 iframe，负责打开页面与返回主屏
 (function () {
     'use strict';
-    var V = '20261225remind1';
+    var V = '20261226avoid3';
     var PAGE = 'js/lib/have-you-eaten/index.html?v=' + V;
 
     function frame() { return document.getElementById('have-you-eaten-iframe'); }

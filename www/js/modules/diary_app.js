@@ -381,7 +381,7 @@
 
     // 每次从主屏点进日记 App 都刷新书架（日记数实时）
     document.body.addEventListener('click', (e) => {
-        if (e.target.closest('.app-icon[data-target="diary-screen"]')) {
+        if (e.target.closest('.app-icon[data-target="diary-screen"], [data-home-app][data-target="diary-screen"]')) {
             setTimeout(() => { bindShelf(); renderDiaryApp(); }, 60);
         }
     });

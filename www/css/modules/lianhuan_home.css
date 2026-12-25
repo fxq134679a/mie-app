@@ -131,7 +131,18 @@
   --shadow: 0 2px 12px rgba(0, 0, 0, .5);
   --shadow-lift: 0 10px 30px rgba(0, 0, 0, .6);
   --card-border: 1px solid rgba(255, 255, 255, .08);
+  /* 夜色画布：必须 !important 压掉 applyWallpaper 写到 #home-screen 上的内联壁纸背景图，
+     再铺几层暖灯光雾（灯串把屋子照亮的感觉） */
+  background:
+    radial-gradient(110% 46% at 50% 6%, rgba(255, 190, 118, .30), rgba(255, 172, 94, .10) 46%, transparent 72%),
+    radial-gradient(70% 34% at 12% 34%, rgba(255, 168, 88, .16), transparent 74%),
+    radial-gradient(70% 34% at 88% 58%, rgba(255, 178, 100, .15), transparent 74%),
+    radial-gradient(80% 40% at 46% 84%, rgba(255, 160, 80, .12), transparent 76%),
+    var(--card2) !important;
+  color: var(--ink);
 }
+/* 丝线卡片的字色要跟着夜色 token 走（白天继承正文色，夜里必须变浅色） */
+#home-screen.lh-active .silkcard { color: var(--ink); }
 #home-screen.lh-active .lh-mode-wrap {
   position: absolute; inset: 0; z-index: 1;
   overflow: hidden;
@@ -153,3 +164,127 @@
 #home-screen.lh-active [data-home="silk"],
 #home-screen.lh-active [data-home="paper"],
 #home-screen.lh-active [data-home="stack"] { position: absolute; inset: 0; z-index: 1; }
+/* ══════════════════════════════════════════════════════════════════
+   排法分页圆点（mie 桥接层新增）
+   App 多到一个画布放不下才出现：垂丝/横渡/灯串/散摞每页 13 个、纸夹每页 6 个；
+   一页放得下时不显示（JS 里 display:none），和以前完全一样。
+   放在底栏留白里（纸夹/散摞的 .lh-canvas-wrap 底部已经让了 46px），不压卡片。
+   ══════════════════════════════════════════════════════════════════ */
+.lh-pager {
+  position: absolute; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 5; display: flex; justify-content: center; align-items: center; gap: 2px;
+  pointer-events: none;
+}
+.lh-pager .lh-dot {
+  pointer-events: auto; -webkit-appearance: none; appearance: none;
+  width: 26px; height: 26px; padding: 0; margin: 0; border: 0; background: transparent;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lh-pager .lh-dot::before {
+  content: ''; display: block; width: 7px; height: 7px; border-radius: 99px;
+  background: var(--hint); opacity: .6;
+  transition: width .22s var(--e-out), opacity .22s var(--e-out), background .22s var(--e-out);
+}
+.lh-pager .lh-dot[aria-current="true"]::before { width: 18px; opacity: 1; background: var(--ink); }
+#home-screen.lh-active.lh-night .lh-pager .lh-dot::before { background: #a89a8a; opacity: .5; }
+#home-screen.lh-active.lh-night .lh-pager .lh-dot[aria-current="true"]::before { background: #efe6d8; opacity: 1; }
+/* ══════════════════════════════════════════════════════════════════
+   灯串发光（mie 桥接层新增）
+   silk-rope.js 的灯泡是「晕圈 + 中圈 + 灯芯」三个圆叠出来的，每帧由脚本改圆的
+   位置和透明度做呼吸/亮闪（源码一字没动）；本来只是小圆点，太暗不像灯。
+   这里给整组灯泡（svg 里唯一的 <g>，绳线 path 直接挂在 svg 下不在此列）叠三层
+   暖色 drop-shadow：drop-shadow 会顺着圆的透明度发光，所以呼吸和亮闪照旧跟着走；
+   再 Screen 叠亮一下，配合上面的夜色灯雾，就是夜里亮着的一串暖灯。
+   ══════════════════════════════════════════════════════════════════ */
+#home-screen.lh-active.lh-night svg[data-svg] > g {
+  filter: brightness(1.55) saturate(1.15)
+    drop-shadow(0 0 2.5px rgba(255, 242, 214, 1))
+    drop-shadow(0 0 8px rgba(255, 204, 132, .95))
+    drop-shadow(0 0 20px rgba(255, 164, 84, .78))
+    drop-shadow(0 0 42px rgba(255, 140, 56, .48));
+  mix-blend-mode: screen;
+}
+/* 灯串下卡片也被灯照到一点：给个暖边和一圈淡暖光 */
+#home-screen.lh-active.lh-night .silkcard {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .55), 0 0 20px rgba(255, 176, 96, .18);
+  border-color: rgba(255, 198, 132, .20);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   排法里的 App 字跟随「美化 → 字体库 → 全局字体 / 全局字体大小」
+   applyGlobalFont 的强制规则是 html body *:where(:not(i)…)，<i> 被排除；
+   丝线/纸夹/散摞里的字都在卡片上（<b>/<i>/<span>），这里显式钉一遍字体；
+   丝线卡原来的字号是写死的 clamp，也乘上 --app-font-scale（纸夹/散摞的内联
+   字号本来就是 calc(… * var(--app-font-scale,1))，不用改）。
+   ══════════════════════════════════════════════════════════════════ */
+#home-screen.lh-active .silkcard b,
+#home-screen.lh-active .silkcard i,
+#home-screen.lh-active .silkcard em,
+#home-screen.lh-active .silkhint,
+#home-screen.lh-active [data-slip] [data-body] b,
+#home-screen.lh-active [data-slip] [data-body] i,
+#home-screen.lh-active [data-slip] [data-body] span,
+#home-screen.lh-active [data-leaf] b,
+#home-screen.lh-active [data-leaf] span,
+#home-screen.lh-active .paperhint,
+#home-screen.lh-active .stackhint {
+  font-family: var(--font-family) !important;
+}
+#home-screen.lh-active .silkcard b {
+  font-size: calc(clamp(12.3px, 3.69vw, 14.5px) * var(--app-font-scale, 1));
+}
+/* ══════════════════════════════════════════════════════════════════
+   纸夹纸面辅文（纯文字，英文 / 韩文，不用日文、不用图片）
+   home_arrange.js relabelPaper 往 [data-body] 写四行：
+     ① 原眉标 span → 英文小眉标（如 PHOTO · STORY）
+     ② b           → App 名字（字重调细：500）
+     ③ .pp-ko      → 韩文一句
+     ④ .pp-line    → 英文短句
+   最下面那张大纸（data-cell="moment"）再多一行 .pp-stamp 日期（靠底）。
+   paper-clip.js 原封不动。
+   ══════════════════════════════════════════════════════════════════ */
+#home-screen.lh-active [data-paperstage] [data-body] {
+  position: absolute !important; inset: 0; box-sizing: border-box;
+  padding: 14px 13px 10px !important;
+  display: flex !important; flex-direction: column; align-items: flex-start;
+  overflow: hidden;
+}
+#home-screen.lh-active [data-paperstage] [data-body] b {
+  font-weight: 500 !important;              /* App 名字不要那么粗 */
+  margin-top: 3px !important;
+}
+#home-screen.lh-active [data-paperstage] .pp-ko {
+  display: block; margin-top: 2px; max-width: 100%;
+  font-size: calc(12.5px * var(--app-font-scale, 1)); line-height: 1.35;
+  color: var(--sub); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#home-screen.lh-active [data-paperstage] .pp-line {
+  display: block; margin-top: 5px; max-width: 100%;
+  font-size: calc(10.5px * var(--app-font-scale, 1)); line-height: 1.35;
+  color: var(--hint); font-style: italic; letter-spacing: .02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#home-screen.lh-active [data-paperstage] .pp-line::before {
+  content: ''; display: inline-block; width: 10px; height: 1px; margin-right: 5px;
+  vertical-align: middle; background: currentColor; opacity: .7;
+}
+#home-screen.lh-active [data-paperstage] .pp-stamp { display: none; }
+
+/* 大纸（moment，362×196）：空间大，字放大一号，日期压右下 */
+#home-screen.lh-active [data-paperstage] [data-cell="moment"] [data-body] { padding: 17px 16px 13px !important; }
+#home-screen.lh-active [data-paperstage] [data-cell="moment"] [data-body] b { font-size: calc(25px * var(--app-font-scale, 1)) !important; line-height: 1.25 !important; }
+#home-screen.lh-active [data-paperstage] [data-cell="moment"] .pp-ko { font-size: calc(15px * var(--app-font-scale, 1)); margin-top: 4px; }
+#home-screen.lh-active [data-paperstage] [data-cell="moment"] .pp-line { font-size: calc(12.5px * var(--app-font-scale, 1)); margin-top: 7px; }
+#home-screen.lh-active [data-paperstage] [data-cell="moment"] .pp-stamp {
+  display: block; margin-top: auto; padding-top: 6px;
+  font-size: calc(11px * var(--app-font-scale, 1)); letter-spacing: .18em;
+  color: var(--hint); font-variant-numeric: tabular-nums;
+}
+/* 大纸上的英文长句（小纸不显示） */
+#home-screen.lh-active [data-paperstage] .pp-big { display: none; }
+#home-screen.lh-active [data-paperstage] [data-cell="moment"] .pp-big {
+  display: block; margin-top: 9px; max-width: 84%;
+  font-size: calc(12px * var(--app-font-scale, 1)); line-height: 1.5;
+  color: var(--sub); font-style: italic;
+}

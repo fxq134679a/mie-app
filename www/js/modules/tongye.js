@@ -179,7 +179,7 @@
         // 注意必须同步执行：之前 setTimeout 60ms 会让屏幕先画一帧旧状态
         // （顶栏+引导页/旧本子）再翻转成正式内容，看起来就是"组件闪一下"。
         document.body.addEventListener('click', (e) => {
-            const nav = e.target.closest('.app-icon[data-target="tongye-screen"]');
+            const nav = e.target.closest('.app-icon[data-target="tongye-screen"], [data-home-app][data-target="tongye-screen"]');
             if (nav) enterScreen();
         });
     }

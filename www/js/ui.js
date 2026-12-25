@@ -223,9 +223,10 @@ async function igBatchReplyComments(items) {
         const persona = c ? String(c.persona || '').slice(0, 150) : '';
         return `${i + 1}. 角色「${name}」${persona ? '（人设：' + persona + '）' : ''} 给${g.kind === 'story' ? '快拍' : '帖子'}「${g.caption || '（无文案）'}」写 ${g.count} 条评论`;
     }).join('\n');
+    const myHandle = igGetMyHandle();
     const prompt = `以 Instagram 用户的身份，替下列角色给对方刚发的帖子/快拍写公开评论。
 ${blocks}
-要求：每条评论 1~20 字，口语化，符合各自人设，像真实好友随手评论。只输出 JSON 数组，格式：[{"i":1,"texts":["评论1","评论2"]}]，i 对应上面序号，texts 条数与要求一致，不要任何其他文字。`;
+要求：每条评论 1~20 字，口语化，符合各自人设，像真实好友随手评论。只有当内容适合公开 @ 用户时（比如帖子是在官宣、发合照、起哄调侃），才在评论里写 @${myHandle}；普通夸赞闲聊不要 @。只输出 JSON 数组，格式：[{"i":1,"texts":["评论1","评论2"]}]，i 对应上面序号，texts 条数与要求一致，不要任何其他文字。`;
 
     let results = null;
     const apiConfig = resolveAuxiliaryApiConfig('instagram');
@@ -260,9 +261,11 @@ ${blocks}
                 replyTarget: g.kind,
                 thread: [(g.kind === 'story' ? '对方快拍：' : '对方帖子：') + (g.caption || ''), '你：' + comment]
             };
+            if (g.kind === 'post' && g.refId) extra.postId = g.refId;
             // 补发时按任务本该触发的时刻作为通知时间（从发布时间起算，而不是打开 App 的时刻）
             if (g.dueAt && g.dueAt < Date.now()) extra.timestamp = g.dueAt;
             igAddNotification(g.charId, g.kind === 'story' ? 'storyComment' : 'comment', comment, extra);
+            if (comment.includes('@' + myHandle)) igAddNotification(g.charId, 'mention', '', Object.assign({}, extra, { mentionIn: g.kind === 'story' ? 'story' : 'comment' }));
         }
     });
 }
@@ -347,23 +350,28 @@ function igUpdateNotifBadge() {
 function igNotifAgo(ts) {
     const m = Math.floor((Date.now() - (ts || Date.now())) / 60000);
     if (m < 1) return '刚刚';
-    if (m < 60) return m + ' 分钟';
+    if (m < 60) return m + '分钟';
     const h = Math.floor(m / 60);
-    if (h < 24) return h + ' 小时';
+    if (h < 24) return h + '小时';
     const d = Math.floor(h / 24);
-    if (d < 7) return d + ' 天';
+    if (d < 7) return d + '天';
     const dt = new Date(ts);
     return (dt.getMonth() + 1) + '月' + dt.getDate() + '日';
 }
 
 function igNotifGroup(ts) {
-    const d = (Date.now() - (ts || Date.now())) / 86400000;
+    const now = Date.now();
+    const t = ts || now;
+    const d = (now - t) / 86400000;
+    // 自然日「昨天」：落在昨天 00:00 ~ 今天 00:00 之间
+    const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    const todayStart = today0.getTime();
+    if (t >= todayStart - 86400000 && t < todayStart) return '昨天';
     if (d < 3) return '精选动态';
     if (d < 7) return '过去 7 天';
     if (d < 30) return '过去 30 天';
     return '更早';
 }
-
 const IG_NOTIF_VERB = {
     like: '赞了你的帖子',
     comment: '评论了你的帖子',
@@ -371,8 +379,81 @@ const IG_NOTIF_VERB = {
     reply: '回复了你的评论',
     storyReply: '回复了你的快拍',
     storyComment: '评论了你的快拍',
-    storyPost: '发布了新快拍'
+    storyPost: '发布了快拍照片',
+    post: '刚刚分享了一篇帖子',
+    mention: '提到了你'
 };
+
+function igGetMyHandle() {
+    try {
+        const me = igGetMyInfo();
+        return String((me && (me.handle || me.name)) || 'uwu用户123').replace(/^@+/, '').trim() || 'uwu用户123';
+    } catch (e) { return 'uwu用户123'; }
+}
+
+// 多个角色短时间发快拍合并成一条：A 和其他 N 位用户 近期发布了快拍（2 小时内合并，24 小时内追加）
+function igAddStoryPostNotification(charId, story) {
+    const c = (db.characters || []).find(x => x.id === charId);
+    if (!c) return;
+    const list = igGetNotifications();
+    const now = Date.now();
+    const thumb = story && story.img && String(story.img).startsWith('data:') ? story.img : '';
+    const name = igCharDisplayName(c);
+    const recent = list.find(n => n.type === 'storyPost' && Array.isArray(n.users) && n.users.length && (now - (n.timestamp || 0)) < 24 * 3600000);
+    const already = recent && recent.users.some(u => u.charId === charId);
+    const hit = recent && !already && !recent.read && (now - (recent.timestamp || 0)) < 2 * 3600000 ? recent : null;
+    const bump = obj => { obj.timestamp = now; obj.read = false; if (thumb) obj.thumb = thumb; const i = list.indexOf(obj); if (i > 0) { list.splice(i, 1); list.unshift(obj); } };
+    if (hit) {
+        hit.users.push({ charId, name, avatar: c.avatar || '', thumb });
+        bump(hit);
+    } else if (already) {
+        // 这个角色已经在这条合并通知里了：只刷新时间和已读状态，不重复建一条
+        bump(recent);
+    } else {
+        list.unshift({
+            id: 'n_' + now + '_' + Math.floor(Math.random() * 100000) + 's',
+            charId, type: 'storyPost', name, avatar: c.avatar || '', text: '',
+            timestamp: now, read: false,
+            users: [{ charId, name, avatar: c.avatar || '', thumb }],
+            thumb
+        });
+        if (list.length > 200) list.length = 200;
+    }
+    if (typeof saveData === 'function') saveData();
+    if (typeof igUpdateNotifBadge === 'function') igUpdateNotifBadge();
+    const screen = document.getElementById('ig-notif-screen');
+    if (screen && screen.classList.contains('active') && typeof igRenderNotifications === 'function') igRenderNotifications();
+}
+
+function igNotifLikers(n) {
+    if (Array.isArray(n.likers) && n.likers.length) return n.likers;
+    return [{ charId: n.charId, name: n.name || '角色', avatar: n.avatar || '' }];
+}
+
+// 点赞通知合并：同一帖子 24 小时内的多个角色点赞合成一条（A、B 和其他用户赞了你的帖子）
+function igAddLikeNotification(charId, postId) {
+    const c = (db.characters || []).find(x => x.id === charId);
+    if (!c) return;
+    const list = igGetNotifications();
+    const now = Date.now();
+    const name = igCharDisplayName(c);
+    const avatar = c.avatar || '';
+    const target = postId
+        ? list.find(n => n && n.type === 'like' && n.postId === postId && (now - (n.timestamp || now)) < 86400000)
+        : null;
+    if (target) {
+        if (!Array.isArray(target.likers)) target.likers = [{ charId: target.charId, name: target.name, avatar: target.avatar }];
+        if (!target.likers.some(l => l.charId === charId)) target.likers.push({ charId, name, avatar });
+        target.read = false;
+        target.timestamp = now;
+        if (typeof saveData === 'function') saveData();
+        igUpdateNotifBadge();
+        const scr = document.getElementById('ig-notif-screen');
+        if (scr && scr.classList.contains('active') && typeof igRenderNotifications === 'function') igRenderNotifications();
+        return;
+    }
+    igAddNotification(charId, 'like', '', { postId: postId || '', likers: [{ charId, name, avatar }] });
+}
 
 function igRenderNotifications() {
     const list = document.getElementById('ig-notif-list');
@@ -387,34 +468,60 @@ function igRenderNotifications() {
         list.innerHTML = '<div style="text-align:center;color:#b0b0b8;font-size:calc(13px * var(--app-font-scale, 1));padding:60px 20px;">暂无通知</div>';
         return;
     }
-    const groupNames = ['精选动态', '过去 7 天', '过去 30 天', '更早'];
+    const groupNames = ['精选动态', '昨天', '过去 7 天', '过去 30 天', '更早'];
     const grouped = {};
     groupNames.forEach(g => { grouped[g] = []; });
-    items.forEach(n => grouped[igNotifGroup(n.timestamp)].push(n));
+    items.forEach(n => { const g = igNotifGroup(n.timestamp); (grouped[g] || grouped['更早']).push(n); });
     // 组内按时间倒序（补发多条通知时保证顺序正确）
     groupNames.forEach(g => grouped[g].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)));
+
+    const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.3-4.8-9.6-8.5C.4 9 2.1 5.5 5.6 4.8c2.2-.4 4.3.5 5.4 2.4 1.1-1.9 3.2-2.8 5.4-2.4 3.5.7 5.2 4.2 3.2 7.7C19.3 16.2 12 21 12 21z" fill="#fff"/></svg>';
+    const esc = igEscapeHtml;
 
     list.innerHTML = groupNames.map(g => {
         if (!grouped[g].length) return '';
         return `<div class="ig-notif-section-title">${g}</div>` + grouped[g].map(n => {
             const storyThread = n.type === 'storyReply' || n.type === 'storyComment';
-            const canReply = storyThread || n.type === 'comment' || n.type === 'reply';
-            const hasStory = igActiveIgStories(n.charId).length > 0;
+            const hasStoryRing = n.type === 'storyPost' && !(Array.isArray(n.users) && n.users.length > 1); // 彩色环只在角色发布快拍时显示
             const posts = (db.igCharPosts && db.igCharPosts[n.charId]) || [];
-            const postImg = (posts.find(p => p && p.img) || {}).img || '';
+            let myPosts = [];
+            try { myPosts = igGetPosts() || []; } catch (e) { myPosts = []; }
+            let allCharPosts = [];
+            try { Object.keys(db.igCharPosts || {}).forEach(k => { if (Array.isArray(db.igCharPosts[k])) allCharPosts = allCharPosts.concat(db.igCharPosts[k]); }); } catch (e) {}
+            const postObj = n.postId ? (posts.find(p => p && p.id === n.postId) || myPosts.find(p => p && p.id === n.postId) || allCharPosts.find(p => p && p.id === n.postId)) : null;
+            const postImg = (postObj && postObj.img) || (posts.find(p => p && p.img) || {}).img || '';
             const thumb = n.thumb || postImg;
-            const text = n.text ? '：' + igEscapeHtml(n.text) : '。';
+            let avatarHtml = '';
+            let textHtml = '';
+            if (n.type === 'like') {
+                const likers = igNotifLikers(n);
+                const av1 = likers[0].avatar || n.avatar || IG_DEFAULT_AVATAR;
+                const av2 = likers[1] ? (likers[1].avatar || IG_DEFAULT_AVATAR) : '';
+                avatarHtml = av2
+                    ? `<div class="ig-notif-likeavatar double"><img class="a1" src="${av1}" onerror="this.src=IG_DEFAULT_AVATAR"><img class="a2" src="${av2}" onerror="this.src=IG_DEFAULT_AVATAR"><span class="ig-notif-heart-badge">${HEART_SVG}</span></div>`
+                    : `<div class="ig-notif-likeavatar single"><img class="a1" src="${av1}" onerror="this.src=IG_DEFAULT_AVATAR"><span class="ig-notif-heart-badge">${HEART_SVG}</span></div>`;
+                const names = likers.slice(0, 2).map(l => `<b>${esc(l.name || '角色')}</b>`).join('、');
+                const tail = likers.length > 1 ? ' 和其他用户赞了你的帖子。' : ' 赞了你的帖子。';
+                textHtml = names + tail;
+            } else if (n.type === 'storyPost' && Array.isArray(n.users) && n.users.length > 1) {
+                // 多个角色同时发快拍：A 和其他 N 位用户 近期发布了快拍（叠放两个彩环头像）
+                const us = n.users;
+                const u1 = us[0], u2 = us[1];
+                avatarHtml = `<div class="ig-notif-storystack"><div class="ig-notif-ring s1"><img class="ig-notif-avatar" src="${u1.avatar || IG_DEFAULT_AVATAR}" onerror="this.src=IG_DEFAULT_AVATAR"></div><div class="ig-notif-ring s2"><img class="ig-notif-avatar" src="${u2.avatar || IG_DEFAULT_AVATAR}" onerror="this.src=IG_DEFAULT_AVATAR"></div></div>`;
+                textHtml = `<b>${esc(u1.name || '角色')}</b> 和其他 ${us.length - 1} 位用户 近期发布了快拍。`;
+            } else {
+                avatarHtml = `<div class="${hasStoryRing ? 'ig-notif-ring' : ''}"><img class="ig-notif-avatar" src="${n.avatar || IG_DEFAULT_AVATAR}" onerror="this.src=IG_DEFAULT_AVATAR"></div>`;
+                let verb = IG_NOTIF_VERB[n.type] || n.type;
+                if (n.type === 'mention') verb = n.mentionIn === 'comment' ? '在评论中提到了你' : (n.mentionIn === 'story' ? '在快拍中提到了你' : '在帖子中提到了你');
+                const noText = n.type === 'post' || n.type === 'storyPost' || n.type === 'mention';
+                const text = (!noText && n.text) ? '：' + esc(n.text) : '。';
+                textHtml = `<b>${esc(n.name || '角色')}</b> ${esc(verb)}${text}`;
+            }
             return `
-        <div class="ig-notif-row ${n.read ? '' : 'unread'}" data-notif-id="${igEscapeHtml(n.id || '')}">
-            <div class="${hasStory ? 'ig-notif-ring' : ''}">
-                <img class="ig-notif-avatar" src="${n.avatar || IG_DEFAULT_AVATAR}" onerror="this.src=IG_DEFAULT_AVATAR">
-            </div>
+        <div class="ig-notif-row ${n.read ? '' : 'unread'}" data-notif-id="${esc(n.id || '')}">
+            <div class="ig-notif-avatar-slot">${avatarHtml}</div>
             <div class="ig-notif-body">
-                <div class="ig-notif-text"><b>${igEscapeHtml(n.name || '角色')}</b> ${igEscapeHtml(IG_NOTIF_VERB[n.type] || n.type)}${text}<span class="ig-notif-time">${igNotifAgo(n.timestamp)}</span></div>
-                ${canReply ? `<div class="ig-notif-actions">
-                    <button class="ig-notif-action ig-notif-like" title="赞"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.6-9.2-8.2C0.8 8.5 2.4 5.2 5.7 4.5c2.1-.5 4.2.4 5.3 2.2 1.1-1.8 3.2-2.7 5.3-2.2 3.3.7 4.9 4 2.9 7.3C19 15.4 12 20 12 20z"/></svg></button>
-                    <button class="ig-notif-action ig-notif-reply">回复</button>
-                </div>` : ''}
+                <div class="ig-notif-text">${textHtml}<span class="ig-notif-time">${igNotifAgo(n.timestamp)}</span></div>
                 ${storyThread ? `<div class="ig-notif-replybox">
                     <input class="ig-notif-reply-input" type="text" placeholder="回复…">
                     <button class="ig-notif-reply-send">发送</button>
@@ -422,7 +529,6 @@ function igRenderNotifications() {
             </div>
             ${n.type === 'follow' && !n.followBackDone ? '<button class="ig-notif-follow-btn">回关</button>' : ''}
             ${thumb ? `<img class="ig-notif-thumb" src="${thumb}" onerror="this.style.display='none'">` : ''}
-            ${n.read ? '' : '<span class="ig-notif-unread-dot"></span>'}
         </div>`;
         }).join('');
     }).join('');
@@ -435,8 +541,15 @@ function igRenderNotifications() {
             if (typeof saveData === 'function') saveData();
             igUpdateNotifBadge();
         };
+        const replyBox = row.querySelector('.ig-notif-replybox');
         row.addEventListener('click', () => {
             markRead();
+            if (replyBox) {
+                const open = replyBox.style.display === 'flex';
+                replyBox.style.display = open ? 'none' : 'flex';
+                if (!open) replyBox.querySelector('.ig-notif-reply-input')?.focus();
+                return;
+            }
             if ((db.characters || []).some(c => c.id === n.charId)) igOpenCharProfile(n.charId);
         });
         row.querySelector('.ig-notif-follow-btn')?.addEventListener('click', e => {
@@ -448,14 +561,6 @@ function igRenderNotifications() {
             if (typeof saveData === 'function') saveData();
             igRenderNotifications();
         });
-        row.querySelector('.ig-notif-like')?.addEventListener('click', e => {
-            e.stopPropagation();
-            const btn = e.currentTarget;
-            const on = btn.classList.toggle('liked');
-            const svg = btn.querySelector('svg');
-            if (svg) { svg.style.fill = on ? '#e1306c' : 'none'; svg.style.stroke = on ? '#e1306c' : ''; }
-        });
-        const replyBox = row.querySelector('.ig-notif-replybox');
         replyBox?.addEventListener('click', e => e.stopPropagation());
         replyBox?.querySelector('.ig-notif-reply-send')?.addEventListener('click', e => {
             e.stopPropagation();
@@ -467,20 +572,8 @@ function igRenderNotifications() {
             markRead();
             igSendStoryThreadReply(n, text);
         });
-        row.querySelector('.ig-notif-reply')?.addEventListener('click', e => {
-            e.stopPropagation();
-            markRead();
-            if (replyBox) {
-                const open = replyBox.style.display === 'flex';
-                replyBox.style.display = open ? 'none' : 'flex';
-                if (!open) replyBox.querySelector('.ig-notif-reply-input')?.focus();
-                return;
-            }
-            if ((db.characters || []).some(c => c.id === n.charId)) igOpenCharProfile(n.charId);
-        });
     });
 }
-
 function igMarkAllNotifRead() {
     igGetNotifications().forEach(n => { n.read = true; });
     if (typeof saveData === 'function') saveData();
@@ -1782,7 +1875,7 @@ ${opts.chatHint ? `【本次补充情境】${String(opts.chatHint).slice(0, 300)
                 }
             }
             if (!img) img = igMakeTextImage(caption || imageDesc || 'NO PHOTO', 1080, 1920);
-            list[charId].unshift({
+            const storyObj = {
                 id: 'cs_' + timestamps[i] + '_' + i,
                 charId,
                 img,
@@ -1791,8 +1884,9 @@ ${opts.chatHint ? `【本次补充情境】${String(opts.chatHint).slice(0, 300)
                 timestamp: timestamps[i],
                 expiresAt: now + IG_STORY_TTL,
                 seen: false
-            });
-            igAddNotification(charId, 'storyPost', caption, { thumb: img && img.startsWith('data:') ? img : '' });
+            };
+            list[charId].unshift(storyObj);
+            igAddStoryPostNotification(charId, storyObj);
         }
         saveData();
         if (typeof renderInstagramStories === 'function') renderInstagramStories();
@@ -1923,72 +2017,238 @@ function igMaybeTriggerFromChat(chat) {
 window.igMaybeTriggerFromChat = igMaybeTriggerFromChat;
 window.igTriggerChatShare = igTriggerChatShare;
 
-// 爱心催更：首页右上角爱心 → 选角色 → 立即生成发布一条帖子（不受时间段限制，同样遵守图库规则与热度等级）
-function igBindHeartBoost() {
-    const btn = document.getElementById('ig-heart-btn');
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-        const chars = db.characters || [];
-        if (!chars.length) { showToast('暂无角色'); return; }
-        document.getElementById('ig-heart-pick-overlay')?.remove();
-        const ov = document.createElement('div');
-        ov.id = 'ig-heart-pick-overlay';
-        ov.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.35);z-index:130;display:flex;align-items:center;justify-content:center;';
-        const selected = new Set();
-        ov.innerHTML = `
-            <div style="width:300px;max-width:86vw;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,0.18);">
-                <div style="padding:16px 16px 4px;text-align:center;font-size:calc(15px * var(--app-font-scale, 1));font-weight:600;color:#1a1a1a;">选择催更的角色</div>
-                <div style="text-align:center;font-size:calc(11.5px * var(--app-font-scale, 1));color:#a8a8b0;padding-bottom:10px;">可多选，选中后一起生成发布</div>
-                <div style="max-height:320px;overflow-y:auto;padding:0 10px 10px;">
-                    ${chars.map(c => `
-                        <div data-boost-cid="${c.id}" style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;cursor:pointer;transition:background .15s;">
-                            <img src="${c.avatar || IG_DEFAULT_AVATAR}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;">
-                            <div style="flex:1;min-width:0;font-size:calc(14px * var(--app-font-scale, 1));font-weight:500;color:#1a1a1a;">${igEscapeHtml(igCharDisplayName(c) || '')}</div>
-                            <span data-boost-check style="width:23px;height:23px;border-radius:50%;border:1.5px solid #d6d6dc;display:flex;align-items:center;justify-content:center;flex:none;transition:all .15s;">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="opacity:0;"><polyline points="20 6 9 17 4 12"/></svg>
-                            </span>
-                        </div>`).join('')}
-                </div>
-                <div style="border-top:1px solid #f0f0f0;padding:10px;display:flex;gap:10px;">
-                    <div id="ig-heart-pick-cancel" style="flex:1;text-align:center;font-size:calc(14px * var(--app-font-scale, 1));color:#555;cursor:pointer;padding:10px;border-radius:12px;background:#f4f4f6;">取消</div>
-                    <div id="ig-heart-pick-go" style="flex:1.5;text-align:center;font-size:calc(14px * var(--app-font-scale, 1));color:#fff;font-weight:600;cursor:pointer;padding:10px;border-radius:12px;background:#e1306c;opacity:.45;transition:opacity .15s;">立即催更</div>
-                </div>
-            </div>`;
-        document.getElementById('instagram-screen').appendChild(ov);
-        const syncSelection = () => {
-            ov.querySelectorAll('[data-boost-cid]').forEach(row => {
-                const on = selected.has(row.dataset.boostCid);
-                row.style.background = on ? '#fff0f5' : '';
-                const check = row.querySelector('[data-boost-check]');
-                check.style.background = on ? '#e1306c' : 'transparent';
-                check.style.borderColor = on ? '#e1306c' : '#d6d6dc';
-                check.querySelector('svg').style.opacity = on ? '1' : '0';
-            });
-            const go = ov.querySelector('#ig-heart-pick-go');
-            go.style.opacity = selected.size ? '1' : '.45';
-            go.textContent = selected.size ? `立即催更（${selected.size}）` : '立即催更';
-        };
-        ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
-        ov.querySelector('#ig-heart-pick-cancel').addEventListener('click', () => ov.remove());
-        ov.querySelectorAll('[data-boost-cid]').forEach(row => {
-            row.addEventListener('click', () => {
-                const cid = row.dataset.boostCid;
-                if (selected.has(cid)) selected.delete(cid); else selected.add(cid);
-                syncSelection();
-            });
+// 催更弹窗（Instagram 风底部半屏）：选中角色 → 立即生成发布一条帖子（不受时间段限制，同样遵守图库规则与热度等级）
+// 入口：首页按住往下拉松手（下拉刷新）触发，右上角爱心点击不再触发
+function igOpenBoostPicker() {
+    const chars = db.characters || [];
+    if (!chars.length) { showToast('暂无角色'); return; }
+    document.getElementById('ig-heart-pick-overlay')?.remove();
+    const scr = document.getElementById('instagram-screen');
+    if (!scr) return;
+    const ov = document.createElement('div');
+    ov.id = 'ig-heart-pick-overlay';
+    ov.className = 'ig-boost-overlay';
+    const selected = new Set();
+    ov.innerHTML = `
+        <div class="ig-boost-sheet" role="dialog" aria-modal="true" aria-label="催更">
+            <div class="ig-boost-handle"></div>
+            <div class="ig-boost-head">
+                <div class="ig-boost-title">催更</div>
+            </div>
+            <div class="ig-boost-list">
+                ${chars.map(c => `
+                    <button type="button" class="ig-boost-row" data-boost-cid="${c.id}">
+                        <span class="ig-boost-ava"><img src="${c.avatar || IG_DEFAULT_AVATAR}" alt=""></span>
+                        <span class="ig-boost-name">${igEscapeHtml(igCharDisplayName(c) || '')}</span>
+                        <span class="ig-boost-check" data-boost-check>
+                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </span>
+                    </button>`).join('')}
+            </div>
+            <div class="ig-boost-foot">
+                <button type="button" class="ig-boost-btn ig-boost-cancel" id="ig-heart-pick-cancel">取消</button>
+                <button type="button" class="ig-boost-btn ig-boost-go" id="ig-heart-pick-go" disabled>立即催更</button>
+            </div>
+        </div>`;
+    scr.appendChild(ov);
+    // 强制回流后再加 show，保证底部弹入动画生效
+    void ov.offsetHeight;
+    ov.classList.add('show');
+    const close = () => {
+        if (!ov.classList.contains('show')) return;
+        ov.classList.remove('show');
+        setTimeout(() => ov.remove(), 260);
+    };
+    const syncSelection = () => {
+        ov.querySelectorAll('.ig-boost-row').forEach(row => {
+            row.classList.toggle('on', selected.has(row.dataset.boostCid));
         });
-        ov.querySelector('#ig-heart-pick-go').addEventListener('click', async () => {
-            if (!selected.size) { showToast('请至少选择一位角色'); return; }
-            const ids = [...selected];
-            ov.remove();
-            showToast(`正在催更 ${ids.length} 位角色…`);
-            const results = await Promise.allSettled(ids.map(cid => igCharAutoPost(cid)));
-            const ok = results.filter(r => r.status === 'fulfilled' && r.value !== false).length;
-            const failed = ids.length - ok;
-            renderInstagramPosts();
-            if (failed) showToast(`${ok} 位发帖成功，${failed} 位失败`);
+        const go = ov.querySelector('#ig-heart-pick-go');
+        go.disabled = selected.size === 0;
+        go.textContent = selected.size ? `立即催更（${selected.size}）` : '立即催更';
+    };
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ov.querySelector('#ig-heart-pick-cancel').addEventListener('click', close);
+    ov.querySelectorAll('.ig-boost-row').forEach(row => {
+        row.addEventListener('click', () => {
+            const cid = row.dataset.boostCid;
+            if (selected.has(cid)) selected.delete(cid); else selected.add(cid);
+            syncSelection();
         });
     });
+    ov.querySelector('#ig-heart-pick-go').addEventListener('click', async () => {
+        if (!selected.size || refreshing) { showToast('请至少选择一位角色'); return; }
+        const ids = [...selected];
+        ov.remove();
+        showToast(`正在催更 ${ids.length} 位角色…`);
+        const results = await Promise.allSettled(ids.map(cid => igCharAutoPost(cid)));
+        const ok = results.filter(r => r.status === 'fulfilled' && r.value !== false).length;
+        const failed = ids.length - ok;
+        renderInstagramPosts();
+        if (failed) showToast(`${ok} 位发帖成功，${failed} 位失败`);
+    });
+}
+window.igOpenBoostPicker = igOpenBoostPicker;
+
+// 首页下拉刷新（Q 弹回弹）：按住页面往下拖 → 松手回弹 → 弹出催更弹窗
+function igInitPullRefresh() {
+    const scr = document.getElementById('instagram-screen');
+    if (!scr) return;
+    const content = scr.querySelector('main.content');
+    if (!content) return;
+    let wrap = document.getElementById('ig-pull-wrap');
+    if (!wrap) {
+        const stories = document.getElementById('ig-stories-row');
+        const feed = document.getElementById('ig-posts-feed');
+        if (!stories || !feed) return;
+        wrap = document.createElement('div');
+        wrap.id = 'ig-pull-wrap';
+        content.insertBefore(wrap, stories);
+        wrap.appendChild(stories);
+        wrap.appendChild(feed);
+        const ind = document.createElement('div');
+        ind.id = 'ig-refresh-ind';
+        ind.setAttribute('aria-hidden', 'true');
+        ind.innerHTML = '<div class="ig-refresh-spinner"><svg viewBox="0 0 36 36" width="26" height="26"><defs><linearGradient id="igRefreshGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f9ce34"/><stop offset="0.5" stop-color="#ee2a7b"/><stop offset="1" stop-color="#6228d7"/></linearGradient></defs><circle class="ig-refresh-track" cx="18" cy="18" r="13" fill="none" stroke="#efefef" stroke-width="3"/><circle class="ig-refresh-arc" cx="18" cy="18" r="13" fill="none" stroke="url(#igRefreshGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="81.68" stroke-dashoffset="81.68"/></svg></div><div class="ig-refresh-label">下拉催更</div>';
+        content.insertBefore(ind, wrap);
+    }
+    const ind = document.getElementById('ig-refresh-ind');
+    if (!ind) return;
+    const spin = ind.querySelector('.ig-refresh-spinner');
+    const arc = ind.querySelector('.ig-refresh-arc');
+    const label = ind.querySelector('.ig-refresh-label');
+    const CIRC = 2 * Math.PI * 13;
+    const MAX_PULL = 92, THRESHOLD = 56, HOLD = 46, IND_H = 46;
+    let startY = 0, startX = 0, tracking = false, axis = '', pulling = false, pull = 0, refreshing = false, springTimer = 0;
+
+    const setPull = (p) => {
+        pull = p;
+        wrap.style.transform = p > 0 ? `translate3d(0,${p}px,0)` : '';
+        ind.style.transform = `translate3d(0,${p - IND_H}px,0)`;
+        ind.style.opacity = p > 0 ? String(Math.min(1, p / 22)) : '';
+        const prog = Math.min(1, p / THRESHOLD);
+        arc.style.strokeDashoffset = String(CIRC * (1 - prog * 0.8));
+        spin.style.transform = `rotate(${(prog * 270).toFixed(1)}deg)`;
+        ind.classList.toggle('ready', p >= THRESHOLD);
+        label.textContent = p >= THRESHOLD ? '松开催更' : '下拉催更';
+    };
+    const resetSpring = () => {
+        clearTimeout(springTimer);
+        wrap.classList.remove('ig-spring');
+        ind.classList.remove('ig-spring');
+    };
+    const springBack = (delay) => {
+        wrap.classList.add('ig-spring');
+        ind.classList.add('ig-spring');
+        wrap.style.transform = '';
+        ind.style.transform = '';
+        ind.style.opacity = '';
+        ind.classList.remove('ready', 'loading');
+        spin.classList.remove('spinning');
+        spin.style.transform = '';
+        arc.style.strokeDashoffset = '';
+        label.textContent = '下拉催更';
+        pull = 0;
+        springTimer = setTimeout(resetSpring, delay || 520);
+    };
+    const endPull = (cancelled) => {
+        if (!tracking && !pulling) return;
+        tracking = false;
+        if (!pulling) return;
+        pulling = false;
+        // 拖动后松手会误触帖子/快拍点击，短暂吞掉这次 click
+        const swallow = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+        content.addEventListener('click', swallow, true);
+        setTimeout(() => content.removeEventListener('click', swallow, true), 420);
+        const shouldOpen = !cancelled && pull >= THRESHOLD && !refreshing;
+        if (shouldOpen) {
+            refreshing = true;
+            ind.classList.add('ready', 'loading');
+            spin.classList.add('spinning');
+            arc.style.strokeDashoffset = String(CIRC * 0.2);
+            label.textContent = '正在催更…';
+            clearTimeout(springTimer);
+            wrap.classList.add('ig-spring');
+            ind.classList.add('ig-spring');
+            wrap.style.transform = `translate3d(0,${HOLD}px,0)`;
+            ind.style.transform = `translate3d(0,${HOLD - IND_H}px,0)`;
+            ind.style.opacity = '1';
+            pull = HOLD;
+            springTimer = setTimeout(() => {
+                refreshing = false;
+                springBack(520);
+                // 回弹同时弹出催更弹窗
+                try { igOpenBoostPicker(); } catch (e) { console.warn('[ig] 打开催更弹窗失败', e); }
+            }, 480);
+        } else {
+            springBack(520);
+        }
+    };
+    const canStart = () => {
+        if (refreshing) return false;
+        if (!scr.classList.contains('active')) return false;
+        if (content.scrollTop > 0) return false;
+        if (scr.querySelector('#ig-heart-pick-overlay, .ig-cmt-overlay')) return false;
+        const sv = document.getElementById('ig-story-viewer');
+        if (sv && sv.style.display !== 'none') return false;
+        if (document.getElementById('ig-new-post-screen')?.classList.contains('active')) return false;
+        return true;
+    };
+    content.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        if (!canStart()) return;
+        resetSpring();
+        startY = e.touches[0].clientY;
+        startX = e.touches[0].clientX;
+        tracking = true; axis = ''; pulling = false; pull = 0;
+        wrap.style.transform = '';
+        ind.style.opacity = '';
+        ind.style.transform = `translate3d(0,${-IND_H}px,0)`;
+    }, { passive: true });
+    content.addEventListener('touchmove', (e) => {
+        if (!tracking) return;
+        if (e.touches.length !== 1) { if (pulling) endPull(true); tracking = false; return; }
+        const dy = e.touches[0].clientY - startY;
+        const dx = e.touches[0].clientX - startX;
+        if (!axis) {
+            if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+            if (dy > 0 && Math.abs(dy) > Math.abs(dx) && content.scrollTop <= 0) {
+                axis = 'v';
+                resetSpring();
+            } else {
+                tracking = false;
+                return;
+            }
+        }
+        if (axis !== 'v') return;
+        if (content.scrollTop > 0) { endPull(true); return; }
+        if (dy <= 0) { if (pulling) setPull(0); return; }
+        if (e.cancelable) e.preventDefault();
+        pulling = true;
+        setPull(Math.min(MAX_PULL, dy * 0.52));
+    }, { passive: false });
+    content.addEventListener('touchend', () => endPull(false), { passive: true });
+    content.addEventListener('touchcancel', () => endPull(true), { passive: true });
+    // 切屏/打开快拍或新帖时复位，避免把位移带出去
+    const resetAll = () => { if (refreshing) return; tracking = false; pulling = false; resetSpring(); wrap.style.transform = ''; ind.style.opacity = ''; ind.style.transform = `translate3d(0,${-IND_H}px,0)`; };
+    window.addEventListener('ig:pull-reset', resetAll);
+}
+window.igInitPullRefresh = igInitPullRefresh;
+
+// 右上角爱心：点击进入通知页（点赞/评论/关注消息）；首页仍保留下拉刷新
+function igBindHeartBoost() {
+    const btn = document.getElementById('ig-heart-btn');
+    if (btn) {
+        btn.style.cursor = 'pointer';
+        btn.title = '通知';
+        btn.setAttribute('aria-label', '通知');
+        btn.addEventListener('click', () => {
+            igRenderNotifications();
+            igMarkAllNotifRead();
+            switchScreen('ig-notif-screen');
+        });
+    }
+    igInitPullRefresh();
 }
 
 // 角色帖子的互动数：按该角色 heatLevel 三档生成，点赞 > 转发 > 评论 > 推荐
@@ -2110,20 +2370,23 @@ async function igCharAutoPost(charId, opts) {
     const heat = (db.igCharProfiles && db.igCharProfiles[charId] && db.igCharProfiles[charId].heatLevel) || 'unknown';
     const heatDesc = heat === 'top' ? '顶流（几十万到几百万粉丝）' : heat === 'rising' ? '小红（一万到十万粉丝）' : '默默无闻（几百粉丝以内）';
 
+    const myHandle = igGetMyHandle();
     const prompt = `你正在以一位 Instagram 用户的身份发帖。
 【你的身份】${igCharDisplayName(c)}
 人设：${(c.persona || '').slice(0, 300)}
 ${wbs ? `相关设定：${wbs.slice(0, 300)}` : ''}
 ${history ? `你最近的生活/聊天记录：\n${history}` : ''}
 ${userPersona ? `【你的好友（用户）】${userPersona}` : ''}
+【用户的 Instagram 账号】@${myHandle}
 【你的热度】${heatDesc}
 ${opts.chatHint ? `【本次补充情境】${String(opts.chatHint).slice(0, 300)}` : ''}
 
 【要求】
 1. 发一条面向平台大众的帖子（不是对特定人说话），内容符合人设、像真实生活分享
 2. caption：帖子文案（可带 emoji 和 #标签，20字以内）
-3. imageDesc：配图画面描述——要具体描写这张图的样子，像给画师或摄影师的画面说明：主体是谁或什么、在做什么、周围环境和细节、光线、色调、构图、画风，40~90字；只写画面本身，不要出现文字、字幕、水印，也不要用“一张……的图片”这种笼统说法
-4. 只输出 JSON：{"caption":"...","imageDesc":"..."}，不要任何解释`;
+3. 是否 @用户：只有当这条内容本身和用户有关、适合公开点名时才 @用户——比如官宣恋情/关系、发两人的合照、一起出游/约会/纪念日/一起做的某件事、感谢或表白、给用户庆生等；这时把 @${myHandle} 自然写进 caption，并把 mentionUser 设为 true，同时 imageDesc 要按“两个人一起”的画面来写（例如合照、两人同框）；日常单人照、普通心情或与用户无关的内容不要 @，mentionUser 设为 false
+4. imageDesc：配图画面描述——要具体描写这张图的样子，像给画师或摄影师的画面说明：主体是谁或什么、在做什么、周围环境和细节、光线、色调、构图、画风，40~90字；只写画面本身，不要出现文字、字幕、水印，也不要用“一张……的图片”这种笼统说法
+5. 只输出 JSON：{"caption":"...","imageDesc":"...","mentionUser":false}，不要任何解释`;
 
     let requestBody, endpoint, headers;
     if (provider === 'gemini') {
@@ -2149,6 +2412,7 @@ ${opts.chatHint ? `【本次补充情境】${String(opts.chatHint).slice(0, 300)
         const m = content.match(/\{[\s\S]*\}/);
         const obj = JSON.parse(m ? m[0] : content);
         const caption = String(obj.caption || '').slice(0, 100);
+        const mentionMe = obj.mentionUser === true || obj.mention === true;
         let imageDesc = String(obj.imageDesc || '').slice(0, 240);
 
         // 配图：开启发帖生图 → 调绘图工坊生图 API（角色提示词/参考图取自工坊配置）；
@@ -2187,6 +2451,13 @@ ${opts.chatHint ? `【本次补充情境】${String(opts.chatHint).slice(0, 300)
         if (!db.igCharPosts) db.igCharPosts = {};
         if (!Array.isArray(db.igCharPosts[charId])) db.igCharPosts[charId] = [];
         db.igCharPosts[charId].unshift(post);
+        // 角色发帖 -> 通知（右上角爱心里的 刚刚分享了一篇帖子）
+        igAddNotification(charId, 'post', '', Object.assign({ postId: post.id }, opts.scheduledAt ? { timestamp: Number(opts.scheduledAt) } : {}));
+        // 帖子里 @ 了用户（官宣/合照等）-> 额外生成「在帖子中提到了你」通知
+        if (mentionMe || caption.includes('@' + myHandle)) {
+            if (!String(post.desc || '').includes('@' + myHandle)) post.desc = (post.desc ? post.desc + ' ' : '') + '@' + myHandle;
+            igAddNotification(charId, 'mention', '', Object.assign({ postId: post.id, mentionIn: 'post' }, opts.scheduledAt ? { timestamp: Number(opts.scheduledAt) } : {}));
+        }
 
         // 每次发帖有 50% 概率同步发一条快拍，24 小时后自动过期（主动快拍开启或聊天指定发帖时让位，避免重复）
         if (!opts.noAutoStory && !s.storyEnabled && Math.random() < 0.5) {
@@ -2211,7 +2482,7 @@ ${opts.chatHint ? `【本次补充情境】${String(opts.chatHint).slice(0, 300)
             const stories = igGetStories();
             if (!Array.isArray(stories[charId])) stories[charId] = [];
             stories[charId].unshift(story);
-            igAddNotification(charId, 'storyPost', caption, { thumb: story.img && story.img.startsWith('data:') ? story.img : '' });
+            igAddStoryPostNotification(charId, story);
         }
 
         saveData();
@@ -2630,7 +2901,8 @@ function renderInstagramPosts() {
         ...charPostList
     ].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     if (allPosts.length === 0) {
-        feed.innerHTML = '<div style="text-align:center;color:#999;font-size:calc(13px * var(--app-font-scale, 1));padding:40px 20px;">还没有帖子</div>';
+        // 正在「发布中...」时不显示空态，等帖子出来直接进信息流
+        feed.innerHTML = document.querySelector('#ig-uploading-row .ig-uploading') ? '' : '<div style="text-align:center;color:#999;font-size:calc(13px * var(--app-font-scale, 1));padding:40px 20px;">还没有帖子</div>';
         return;
     }
     feed.innerHTML = allPosts.map(post => `
@@ -3362,13 +3634,17 @@ ${dialog || '（还没有对话，我刚刚评论了）'}
 
 // 把一条 pending 角色评论正式插入 post.comments（排在路人评论块之后）
 function igInsertCharComment(post, item) {
+    const myHandle = igGetMyHandle();
+    let ctext = String(item.text || '');
+    if ((item.mentionUser === true || ctext.includes('@' + myHandle)) && !ctext.includes('@' + myHandle)) ctext = (ctext + ' @' + myHandle).trim();
+    const isMention = ctext.includes('@' + myHandle);
     const comment = {
         id: item.id,
         who: 'char',
         charId: item.charId,
         name: item.name,
         avatar: item.avatar || '',
-        text: item.text,
+        text: ctext,
         timestamp: Date.now(),
         likes: Math.floor(Math.random() * 30),
         liked: false,
@@ -3378,8 +3654,11 @@ function igInsertCharComment(post, item) {
     if (idx === -1) post.comments.push(comment);
     else post.comments.splice(idx, 0, comment);
     if (igGetPosts().some(p => p.id === post.id)) {
-        if (item.charId) igAddNotification(item.charId, 'comment', item.text);
-        if (item.charId && Math.random() < 0.5) igAddNotification(item.charId, 'like', '');
+        if (item.charId) {
+            igAddNotification(item.charId, 'comment', ctext, { postId: post.id });
+            if (isMention) igAddNotification(item.charId, 'mention', '', { postId: post.id, mentionIn: 'comment' });
+        }
+        if (item.charId && Math.random() < 0.5) igAddLikeNotification(item.charId, post.id);
     }
 }
 
@@ -3489,15 +3768,17 @@ async function igMaybeGenerateCharComments(post, listEl, rerender, save) {
 人设：${(c.persona || '').slice(0, 200)}${wbs ? `\n相关设定：${wbs.slice(0, 300)}` : ''}${history ? `\n最近聊天记录：\n${history}` : ''}`;
     }).join('\n\n');
 
+    const myHandle = igGetMyHandle();
     const prompt = `请为一条 Instagram 帖子生成角色评论。以下是你在微信聊天中认识的好友。
 【帖子内容】${post.desc ? post.desc : '（图片帖子，无文案）'}
-${userPersona ? `【用户形象】${userPersona}\n` : ''}
+${userPersona ? `【用户形象】${userPersona}\n` : ''}【用户账号】@${myHandle}
 ${charBlocks}
 
 【要求】
 1. 每个角色以自己的性格、语气和与用户的关系，给这条帖子写 1 条评论（1~20字，口语化，可以带表情符号）
 2. 评论要符合角色人设，像真实好友随手评论
-3. 只输出 JSON 数组，格式：[{"name":"角色名","text":"评论内容"}]，不要任何其他解释文字`;
+3. 是否 @用户：只有当回应本身适合公开点用户的名时才 @，比如帖子是在官宣、发合照、讲和用户有关的事，或者起哄调侃要把本人叫出来；这时把 @${myHandle} 写进评论并把 mentionUser 设为 true；普通夸赞、闲聊不要 @，mentionUser 设为 false
+4. 只输出 JSON 数组，格式：[{"name":"角色名","text":"评论内容","mentionUser":false}]，不要任何其他解释文字`;
 
     let requestBody, endpoint, headers;
     if (provider === 'gemini') {
@@ -3530,12 +3811,16 @@ ${charBlocks}
             .map((x, i) => {
                 const src = picked.find(c => (igCharDisplayName(c)) === x.name) || picked[i % picked.length];
                 const delayMs = Math.round((baseDelayH + Math.random() * spanH) * 3600000);
+                let ctext = String(x.text || x.content || '');
+                const wantMention = x.mentionUser === true || x.mention === true;
+                if (wantMention && !ctext.includes('@' + myHandle)) ctext = (ctext + ' @' + myHandle).trim();
                 return {
                     id: 'c_' + now + '_ch' + i,
                     charId: src.id,
                     name: src.remarkName || src.name,
                     avatar: src.avatar || '',
-                    text: String(x.text || x.content),
+                    text: ctext,
+                    mentionUser: wantMention || ctext.includes('@' + myHandle),
                     at: now + delayMs
                 };
             });
@@ -3676,10 +3961,13 @@ function initInstagramNewPost() {
         switchScreen('ig-profile-screen');
         window.__isBackNavigation = false;
     });
-    // 底部导航点击（首页 / 我的；其余占位）—— 绑定所有 Instagram 页面的底栏
+    // 底部导航点击：5 个图标点谁谁变黑（先切选中态，再执行对应跳转）
     document.querySelectorAll('.ig-nav-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const nav = btn.dataset.igNav;
+            const bar = btn.closest('.ig-bottom-nav');
+            if (bar) bar.querySelectorAll('.ig-nav-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
             if (nav === 'home') {
                 window.__isBackNavigation = true;
                 switchScreen('instagram-screen');
@@ -3688,9 +3976,8 @@ function initInstagramNewPost() {
                 renderInstagramProfile();
                 switchScreen('ig-profile-screen');
             } else if (nav === 'notify') {
-                igRenderNotifications();
-                igMarkAllNotifRead();
-                switchScreen('ig-notif-screen');
+                // 底栏第三个图标：页面先留空，占位不渲染任何内容
+                switchScreen('ig-blank-screen');
             } else {
                 showToast('即将上线');
             }
@@ -3736,6 +4023,46 @@ function initInstagramNewPost() {
         reader.readAsDataURL(file);
         ev.target.value = '';
     });
+    // 发帖「发布中...」行：回首页后在信息流顶部显示封面缩略图 + 渐变进度条，约 2.6 秒走完后帖子才进入信息流
+    const igStartPostUpload = (post, done) => {
+        const rowWrap = document.getElementById('ig-uploading-row');
+        if (!rowWrap) { done(); return; }
+        // 首页内容被下拉刷新包进 #ig-pull-wrap 时，把这一行挪到信息流正上方（stories 与 feed 之间）
+        const feedEl = document.getElementById('ig-posts-feed');
+        if (feedEl && feedEl.parentNode && rowWrap.nextElementSibling !== feedEl) {
+            feedEl.parentNode.insertBefore(rowWrap, feedEl);
+        }
+        rowWrap.style.display = 'block';
+        const row = document.createElement('div');
+        row.className = 'ig-uploading';
+        row.innerHTML = '<img class="ig-uploading-thumb" alt=""><div class="ig-uploading-body"><div class="ig-uploading-text">发布中...</div><div class="ig-uploading-track"><div class="ig-uploading-fill"></div></div></div>';
+        row.querySelector('.ig-uploading-thumb').src = post.img;
+        rowWrap.insertBefore(row, rowWrap.firstChild);
+        const fill = row.querySelector('.ig-uploading-fill');
+        const track = row.querySelector('.ig-uploading-track');
+        const syncGrad = () => { const w = track.clientWidth; if (w > 0) fill.style.backgroundSize = w + 'px 100%'; };
+        syncGrad();
+        const DURATION = 2600;
+        const start = performance.now();
+        let doneCalled = false;
+        const finish = () => {
+            if (doneCalled) return; doneCalled = true;
+            row.style.display = 'none';
+            row.remove();
+            if (!rowWrap.querySelector('.ig-uploading')) rowWrap.style.display = 'none';
+            done();
+        };
+        const tick = (now) => {
+            if (doneCalled) return;
+            const t = Math.min(1, (now - start) / DURATION);
+            const p = 1 - Math.pow(1 - t, 1.9); // 先快后慢，自然滑到 100%
+            syncGrad();
+            fill.style.width = (p * 100).toFixed(1) + '%';
+            if (t >= 1) { setTimeout(finish, 140); return; }
+            requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    };
     // 发布（文案取自"添加文案"输入框；展示位置待定，先存入帖子列表）
     document.getElementById('ig-newpost-publish')?.addEventListener('click', () => {
         if (!igSelectedPhoto) return showToast('请先选择一张图片');
@@ -3775,21 +4102,25 @@ function initInstagramNewPost() {
             window.__isBackNavigation = false;
             return;
         }
-        const posts = igGetPosts();
         const post = { id: 'igpost_' + Date.now(), img: igSelectedPhoto, desc, timestamp: Date.now() };
-        posts.unshift(post);
-        localStorage.setItem(IG_POSTS_KEY, JSON.stringify(posts));
-        showToast('已发布');
-        // 角色评论开启时，2秒后自动为帖子安排角色评论
-        if (igGetCommentSettings().charEnabled) setTimeout(() => igBackfillCharComments(), 2000);
-        // 路人评论开启时，发帖后后台立即生成（热度点赞 + 路人互评），不依赖打开评论区
-        if (igGetCommentSettings().strangerEnabled) igMaybeGenerateStrangers(post, null, null, () => igSavePosts(posts));
-        igQueueReplyFor('post', post);
-        (db.characters || []).forEach(c => {
-            const sp = igGetCharPostSetting(c.id);
-            if (!sp.replyEnabled && Math.random() < 0.5) {
-                setTimeout(() => igAddNotification(c.id, 'like', ''), 1500 + Math.random() * 3000);
-            }
+        // 回首页后先显示「发布中...」进度条，走完再把帖子写入信息流
+        igStartPostUpload(post, () => {
+            const posts = igGetPosts();
+            posts.unshift(post);
+            localStorage.setItem(IG_POSTS_KEY, JSON.stringify(posts));
+            showToast('已发布');
+            if (typeof renderInstagramPosts === 'function') renderInstagramPosts();
+            // 角色评论开启时，2秒后自动为帖子安排角色评论
+            if (igGetCommentSettings().charEnabled) setTimeout(() => igBackfillCharComments(), 2000);
+            // 路人评论开启时，发帖后后台立即生成（热度点赞 + 路人互评），不依赖打开评论区
+            if (igGetCommentSettings().strangerEnabled) igMaybeGenerateStrangers(post, null, null, () => igSavePosts(posts));
+            igQueueReplyFor('post', post);
+            (db.characters || []).forEach(c => {
+                const sp = igGetCharPostSetting(c.id);
+                if (!sp.replyEnabled && Math.random() < 0.5) {
+                    setTimeout(() => igAddLikeNotification(c.id, post.id), 1500 + Math.random() * 3000);
+                }
+            });
         });
         igSelectedPhoto = null;
         const captionBox = document.getElementById('ig-newpost-caption');
@@ -3969,8 +4300,15 @@ const switchScreen = (targetId) => {
     // iOS 键盘把窗口/固定容器顶出后，残留的滚动偏移与容器压缩会带进下一个页面
     // （表现为页面整体上移、底部一条黑块）。切屏时若无输入框在聚焦，一律清掉。
     try {
+        const isEditEl = (x) => !!(x && (x.tagName === 'INPUT' || x.tagName === 'TEXTAREA' || x.isContentEditable === true));
+        const ae0 = document.activeElement;
+        // iOS 点按钮不会让输入框自动失焦：焦点可能还停在上一屏（马上要隐藏）的输入框上，
+        // 键盘不收、视口偏移不散，带进后续所有页面。切屏时先把旧焦点 blur 掉再做清理。
+        if (isEditEl(ae0) && !(targetScreen && targetScreen.contains(ae0))) {
+            try { ae0.blur(); } catch (e) { /* 忽略 */ }
+        }
         const ae = document.activeElement;
-        const stillEditing = !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable === true));
+        const stillEditing = isEditEl(ae);
         if (!stillEditing) {
             if (window.scrollY || window.pageYOffset) window.scrollTo(0, 0);
             if (document.body && document.body.scrollTop) document.body.scrollTop = 0;
@@ -4043,13 +4381,24 @@ const switchScreen = (targetId) => {
         }
     }
 
-    // Instagram 底部导航选中态（目前仅首页有内容，其余页面待扩展）
+    // Instagram 底部导航选中态（首页=home / 我的=me / 通知=notify）
     if (targetId === 'instagram-screen') {
         document.querySelectorAll('#instagram-screen .ig-nav-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.igNav === 'home');
         });
         renderInstagramStories();
         renderInstagramPosts();
+    }
+    if (targetId === 'ig-profile-screen') {
+        document.querySelectorAll('#ig-profile-screen .ig-nav-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.igNav === 'me');
+        });
+    }
+    if (targetId === 'ig-notif-screen' || targetId === 'ig-blank-screen') {
+        const sc = document.getElementById(targetId);
+        if (sc) sc.querySelectorAll('.ig-nav-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.igNav === 'notify');
+        });
     }
 
     if (targetId === 'more-screen') {
@@ -5042,8 +5391,53 @@ function renderHomeMoveSlots() {
     });
 }
 
-function setupHomeScreen() {
-    currentPageIndex = 0;
+/* 桌面 App 启动统一入口：方块桌面的图标点击 + 桌面排法（垂丝/横渡/灯串/纸夹/散摞）都走这一份。
+   以前两边各写各的 —— 排法里直接 switchScreen(target)，美化/知识库/日历/吃了么/商城/钱包/情侣空间
+   这些要「先渲染/走专属 open」的 App 就漏了；后加 App 也只补了方块那边。现在统一在这儿接。 */
+function launchHomeApp(target, opts) {
+    if (!target) return;
+    opts = opts || {};
+    const microId = opts.microId || '';
+    if (microId && window.MieAppStore && typeof window.MieAppStore.openFromIcon === 'function') {
+        try { window.MieAppStore.openFromIcon(microId); return; } catch (e) { console.warn('[home] 打开微应用失败:', e); }
+    }
+    const safe = (fn) => { try { fn(); } catch (e) { console.warn('[home] 启动钩子失败:', target, e); } };
+    if (target === 'world-book-screen') {
+        safe(() => { if (typeof renderWorldBookList === 'function') renderWorldBookList(); });
+        switchScreen(target);
+    } else if (target === 'customize-screen') {
+        safe(() => { if (typeof renderCustomizeForm === 'function') renderCustomizeForm(); });
+        switchScreen(target);
+    } else if (target === 'api-settings-screen') {
+        switchScreen(target);
+    } else if (target === 'knowledge-screen') {
+        switchScreen(target);
+        safe(() => { if (window.renderKnowledge) window.renderKnowledge(); });
+    } else if (target === 'calendar-screen') {
+        window._calReturnScreen = 'home-screen';
+        switchScreen(target);
+    } else if (target === 'have-you-eaten-screen') {
+        if (window.FoodApp && typeof window.FoodApp.open === 'function') safe(() => window.FoodApp.open());
+        else switchScreen(target);
+    } else if (target === 'widget-market-screen') {
+        safe(() => { if (typeof renderWidgetMarket === 'function') renderWidgetMarket(); });
+        switchScreen(target);
+    } else if (target === 'shop-screen') {
+        if (typeof window.openShopScreen === 'function') safe(() => window.openShopScreen());
+        else switchScreen(target);
+    } else if (target === 'wallet-screen') {
+        if (typeof window.openWalletScreen === 'function') safe(() => window.openWalletScreen());
+        else switchScreen(target);
+    } else if (target === 'couple-space') {
+        if (window.CoupleSpace && typeof window.CoupleSpace.open === 'function') safe(() => window.CoupleSpace.open());
+        else safe(() => { if (typeof showToast === 'function') showToast('情侣空间暂时打不开'); });
+    } else {
+        switchScreen(target);
+    }
+}
+window.launchHomeApp = launchHomeApp;
+
+function setupHomeScreen() {    currentPageIndex = 0;
     // 一次性清理残留的「爱疯锁屏时间4×2」白色时间组件实例：
     // 旧包删除时写盘失败（DataCloneError）导致刷新后反复复活；模板本身仍保留在「我的组件」里，需要时可手动重新添加。
     try {
@@ -5127,7 +5521,7 @@ function setupHomeScreen() {
         'app-memory': `<div class="grid-item-1x1" data-id="app-memory"><a href="#" class="app-icon" data-target="memory-screen"><img src="${getIcon('memory-screen')}" alt="记忆" class="icon-img"><span class="app-name">${defaultIcons['memory-screen'].name}</span></a></div>`,
         'app-tmoment': `<div class="grid-item-1x1" data-id="app-tmoment"><a href="#" class="app-icon" data-target="tmoment-screen"><img src="${getIcon('tmoment-screen')}" alt="此时此刻" class="icon-img"><span class="app-name">${defaultIcons['tmoment-screen'].name}</span></a></div>`,
         /* 情侣空间 App：点击打开情侣空间页（无独立 screen，走 onclick） */
-        'app-couple-space': `<div class="grid-item-1x1" data-id="app-couple-space"><a href="#" class="app-icon" onclick="if(window.CoupleSpace&&CoupleSpace.open){CoupleSpace.open();}return false;"><img src="${getIcon('couple-space-screen')}" alt="情侣空间" class="icon-img"><span class="app-name">情侣空间</span></a></div>`
+        'app-couple-space': `<div class="grid-item-1x1" data-id="app-couple-space"><a href="#" class="app-icon" data-arrange="couple-space" onclick="if(window.CoupleSpace&&CoupleSpace.open){CoupleSpace.open();}return false;"><img src="${getIcon('couple-space-screen')}" alt="情侣空间" class="icon-img"><span class="app-name">情侣空间</span></a></div>`
     };
     // C 模式（微信界面）的「发现」页要列同一份桌面 APP，模板在这里挂出去给它解析
     window.__homeAppItems = allItems;
@@ -5449,14 +5843,31 @@ function setupHomeScreen() {
 
     // ── 桌面排法（lianhuan 移植）：非方块模式交给 HomeArrange 渲染画布 ──
     if ((db.homeArrange || 'grid') !== 'grid' && window.HomeArrange) {
+        // 排法里的 App 清单：先按用户自己桌面的排布顺序（首页 → 后面各页）取，没排进去的再补上，
+        // 保证方块桌面里有的 App（包括后加的知识库/日历/小红书/商城/情侣空间…）在排法里一个不少；
+        // 一页放不下由 HomeArrange 自己分页。App Store 装的微应用要带 appId（microapp::appId）；
+        // 情侣空间这类没有独立 screen 的（只写了 onclick）走 data-arrange 标记，由 launchHomeApp 统一打开。
         const arrangeApps = [];
-        allItemIds.forEach(id => {
+        const arrangedSeen = new Set();
+        const pushArrangeApp = (id) => {
+            if (arrangedSeen.has(id)) return;
             const h = allItems[id];
             if (!h) return;
-            const tm = h.match(/data-target="([^"]+)"/);
             const nm = h.match(/<span class="app-name">([^<]*)<\/span>/) || h.match(/alt="([^"]+)"/);
-            if (tm && nm) arrangeApps.push({ name: nm[1], target: tm[1] });
-        });
+            if (!nm) return;
+            const micro = h.match(/data-microapp-id="([^"]+)"/);
+            const tm = h.match(/data-target="([^"]+)"/);
+            const ar = h.match(/data-arrange="([^"]+)"/);
+            let target = '';
+            if (micro && micro[1]) target = 'microapp::' + micro[1];
+            else if (tm && tm[1]) target = tm[1];
+            else if (ar && ar[1]) target = ar[1];
+            if (!target) return;
+            arrangedSeen.add(id);
+            arrangeApps.push({ name: nm[1], target: target });
+        };
+        if (Array.isArray(db.homeLayoutPages)) db.homeLayoutPages.forEach(page => (page || []).forEach(pushArrangeApp));
+        allItemIds.forEach(pushArrangeApp);
         window.HomeArrange.setup(homeScreen, arrangeApps);
         updateClock();
         applyWallpaper(db.wallpaper);
@@ -5709,17 +6120,8 @@ function setupHomeScreen() {
                 window.MieAppStore.openFromIcon(microId);
                 return;
             }
-            if (target === 'world-book-screen') renderWorldBookList();
-            else if (target === 'customize-screen') renderCustomizeForm();
-            else if (target === 'api-settings-screen') { switchScreen(target); }
-            else if (target === 'knowledge-screen') { switchScreen(target); if (window.renderKnowledge) window.renderKnowledge(); }
-            else if (target === 'calendar-screen') { window._calReturnScreen = 'home-screen'; switchScreen(target); }
-            else if (target === 'have-you-eaten-screen') { if (window.FoodApp && typeof window.FoodApp.open === 'function') window.FoodApp.open(); else switchScreen(target); }
-            else if (target === 'widget-market-screen') {
-                if (typeof renderWidgetMarket === 'function') renderWidgetMarket();
-                switchScreen(target);
-            }
-            else switchScreen(target);
+            // 各 App 的前置渲染 / 专属打开都在 launchHomeApp 里，桌面排法也从这里走（不再两边各写一份）
+            launchHomeApp(target);
         });
     });
 
@@ -7070,7 +7472,16 @@ function initKeyboardDetection() {
     // 监听到窗口滚动立刻钉回（无输入框聚焦时；编辑态由下方 fitToVisual 专门管理）。
     const pinWindowScroll = () => {
         const ae = document.activeElement;
-        const editingNow = !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable === true));
+        let editingNow = !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable === true));
+        if (editingNow) {
+            // 焦点留在已隐藏的输入框上（iOS 点返回不自动 blur）→ 键盘不收、窗口被顶住，
+            // 整页上移 + 底部黑块会一直挂着。这种「假编辑态」主动 blur，按非编辑态钉回。
+            const sc = (ae.closest && ae.closest('.screen')) || null;
+            const hidden = (ae.offsetParent === null) || (sc && !sc.classList.contains('active'));
+            if (!hidden) return;
+            try { ae.blur(); } catch (e) { /* 忽略 */ }
+            editingNow = false;
+        }
         if (editingNow) return;
         if (window.scrollY !== 0 || (window.pageYOffset || 0) !== 0) window.scrollTo(0, 0);
         if (document.body && document.body.scrollTop !== 0) document.body.scrollTop = 0;

@@ -188,7 +188,8 @@ body.a-mode #chat-settings-screen.liquidglass-theme .settings-tab-item.active,
   font-weight: 600;
 }
 #chat-settings-screen.liquidglass-theme .btn:active { transform: scale(.96); }
-#chat-settings-screen.liquidglass-theme .btn.btn-primary { background: var(--lg-accent); color: #fff; border-color: transparent; }
+/* 2026-12-26：主按钮（.btn-primary，如人设预设旁的「应用」）不再用深色强调，统一成和「存 / 管」一样的白色玻璃胶囊 */
+#chat-settings-screen.liquidglass-theme .btn.btn-primary { background: rgba(255, 255, 255, .6); color: var(--lg-ink); border-color: rgba(255, 255, 255, .72); }
 #chat-settings-screen.liquidglass-theme .btn.btn-danger { background: #ff375f; color: #fff; border-color: transparent; }
 #chat-settings-screen.liquidglass-theme .btn .btn-text { color: inherit; }
 
@@ -526,10 +527,16 @@ html body #chat-settings-screen.liquidglass-theme .toolbar-toggle-btn {
   box-shadow: 0 3px 10px rgba(30, 45, 70, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
   color: #1c1e21 !important;
 }
+/* 2026-12-26：卡内 .btn-primary 与普通 .btn 同款白色玻璃胶囊（原为 #111 黑底白字，已去掉） */
+html body #chat-settings-screen.liquidglass-theme .btn.btn-primary,
 html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .btn.btn-primary {
-  background: #111111 !important;
-  color: #ffffff !important;
-  border-color: transparent !important;
+  background: rgba(255, 255, 255, 0.56) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+  backdrop-filter: blur(14px) saturate(170%) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 3px 10px rgba(30, 45, 70, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: #1c1e21 !important;
+  -webkit-text-fill-color: #1c1e21 !important;
 }
 html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .btn.btn-danger {
   background: rgba(255, 255, 255, 0.58) !important;
@@ -602,4 +609,22 @@ html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [d
 }
 html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card] input:checked + .kkt-slider {
   background: #111111 !important;
+}
+
+/* ============================================================
+   2026-12-26 · 修：选中「液态玻璃」后角色设置页能左右横滑
+   玻璃卡片的 WebGL 画布为盖住阴影/折射边缘，左右各外扩 36px（卡片宽 + 72）；
+   角色设置页 .content 是纵向滚动容器（overflow-y:auto → overflow-x 自动变 auto），
+   被画布撑宽约 26px → 整页可以左右拖动，滑过去左侧还会被切掉。
+   手机模式（B）下锁死横向溢出，只保留纵向滚动与卡片圆角内的正常视觉。
+   ============================================================ */
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme .content {
+  overflow-x: hidden !important;
+  overflow-x: clip !important;   /* 新内核用 clip：不生成横向滚动容器，scrollLeft 永远为 0（iOS 下 hidden 仍可能被手指拖动） */
+  overscroll-behavior-x: none;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme #chat-settings-form,
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme .settings-tab-content {
+  max-width: 100%;
+  box-sizing: border-box;
 }
