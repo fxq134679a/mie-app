@@ -1708,7 +1708,7 @@ input:checked + .kkt-slider:before {
     background: var(--gl-field) !important;
     border: 1px solid rgba(255, 255, 255, .95) !important;
     border-radius: 50% !important;
-    box-shadow: var(--gl-edge), var(--gl-raise) !important;
+    box-shadow: var(--gl-raise) !important;
     color: var(--gl-ink) !important;
     -webkit-text-fill-color: var(--gl-ink) !important;
     font-weight: 700;
@@ -1836,11 +1836,17 @@ input:checked + .kkt-slider:before {
     accent-color: #000 !important;
 }
 /* 内联白底/浅蓝边的控件：统一成白玻璃 + 黑字 */
-#api-settings-screen input[style*="background"],
-#api-settings-screen button[style*="background"] {
+#api-settings-screen input[style*="background"] {
     background: var(--gl-field) !important;
     border: 1px solid rgba(255, 255, 255, .95) !important;
     box-shadow: var(--gl-edge), var(--gl-raise) !important;
+    color: var(--gl-ink) !important;
+    -webkit-text-fill-color: var(--gl-ink) !important;
+}
+#api-settings-screen button[style*="background"] {
+    background: var(--gl-field) !important;
+    border: 1px solid rgba(255, 255, 255, .95) !important;
+    box-shadow: var(--gl-raise) !important;
     color: var(--gl-ink) !important;
     -webkit-text-fill-color: var(--gl-ink) !important;
 }
@@ -1855,7 +1861,7 @@ input:checked + .kkt-slider:before {
     border-radius: 18px;
     background: var(--gl-field) !important;
     border: 1px solid rgba(255, 255, 255, .95) !important;
-    box-shadow: var(--gl-edge), var(--gl-raise) !important;
+    box-shadow: var(--gl-raise) !important;
     color: var(--gl-ink) !important;
     -webkit-text-fill-color: var(--gl-ink) !important;
     font-weight: 600;
@@ -1918,7 +1924,7 @@ input:checked + .kkt-slider:before {
 /* 危险按钮（退出登录等）：不给红色，只用黑 */
 #api-settings-screen .kkt-danger-btn {
     background: var(--gl-field) !important;
-    box-shadow: var(--gl-edge), var(--gl-raise) !important;
+    box-shadow: var(--gl-raise) !important;
     border: 1px solid rgba(255, 255, 255, .95) !important;
     border-radius: 18px;
     color: var(--gl-ink) !important;
@@ -2938,7 +2944,7 @@ body.a-mode #chat-settings-screen .b-only-item { display: none !important; }
 #api-settings-screen .ka-mode-btn {
     border: 1px solid rgba(255, 255, 255, .95) !important;
     background: linear-gradient(145deg, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, .66) 100%) !important;
-    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .95), 0 3px 10px rgba(33, 28, 32, .07) !important;
+    box-shadow: 0 3px 10px rgba(33, 28, 32, .07) !important;
     color: #000 !important;
     -webkit-text-fill-color: #000 !important;
     font-size: calc(13px * var(--app-font-scale, 1));
@@ -4904,7 +4910,7 @@ body.a-mode #chat-settings-screen .b-only-item { display: none !important; }
     border: 1px solid rgba(255, 255, 255, .95);
     background: rgba(255, 255, 255, .72);
     color: #1a1a1a;
-    box-shadow: 0 1px 3px rgba(33, 28, 32, .1), inset 0 1px 1px rgba(255, 255, 255, .9);
+    box-shadow: 0 1px 3px rgba(33, 28, 32, .1);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
 }
@@ -5072,4 +5078,41 @@ div[onclick*="font-settings-modal"] { display: none !important; }
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     outline: none;
+}
+
+/* ===== 设置 App：去掉按钮顶部白色高光 +「进入画中画」纯黑底白字 ===== */
+#api-settings-screen #ka-pip-enter {
+    background: #000 !important;
+    background-image: none !important;
+    border: 1px solid #000 !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .18) !important;
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+}
+#api-settings-screen #ka-pip-enter .btn-text {
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+}
+#api-settings-screen #ka-pip-enter:active {
+    transform: scale(.96);
+    background: #1c1c1e !important;
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+}
+#api-settings-screen .ka-mode-btn.active {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .18) !important;
+}
+/* 顶栏「保存」按钮：去掉液态玻璃和顶部高光，保持白底黑字 */
+#api-settings-screen .app-header #save-btn.lgb-glass-button,
+#api-settings-screen .app-header #save-btn.lgb-glass-button[data-glass-ready] {
+    background: var(--gl-field) !important;
+    border: 1px solid rgba(0, 0, 0, .08) !important;
+    box-shadow: 0 3px 10px rgba(33, 28, 32, .10) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    color: var(--gl-ink) !important;
+    -webkit-text-fill-color: var(--gl-ink) !important;
+}
+#api-settings-screen .app-header #save-btn.lgb-glass-button canvas {
+    display: none !important;
 }
