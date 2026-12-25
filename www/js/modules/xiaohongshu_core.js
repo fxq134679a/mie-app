@@ -638,6 +638,7 @@ function normalizeXiaohongshuComment(raw, fallbackNoteId = "") {
         text,
         replyTo: cleanText(record.replyTo ?? record.reply_to, 80) || undefined,
         replyToCommentId: cleanText(record.replyToCommentId ?? record.reply_to_comment_id, 180) || undefined,
+        ipLocation: cleanText(record.ipLocation ?? record.ip_location ?? record.ip, 30) || undefined,
         likeCount: numberOr(record.likeCount ?? record.like_count, 0),
         dislikeCount: numberOr(record.dislikeCount ?? record.dislike_count, 0),
         liked: record.liked === true,
@@ -994,6 +995,13 @@ function createUserXiaohongshuNote(input, profile) {
     };
 }
 
+function pickGeneratedCommentIp(authorName) {
+    const list = ["江苏", "广东", "浙江", "山东", "河南", "四川", "湖北", "湖南", "北京", "上海", "安徽", "江西", "福建", "河北", "辽宁", "陕西", "重庆", "天津", "广西", "云南", "贵州", "山西", "黑龙江", "吉林", "内蒙古", "新疆", "甘肃", "海南", "加拿大", "美国", "日本", "英国", "澳大利亚"];
+    let hash = 0;
+    const str = String(authorName || "npc");
+    for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+    return list[hash % list.length];
+}
 function makeXiaohongshuComment(input) {
     return {
         id: makeId("xhs_comment"),
@@ -1004,6 +1012,7 @@ function makeXiaohongshuComment(input) {
         text: cleanMultiline(input.text, 600),
         replyTo: cleanText(input.replyTo, 80) || undefined,
         replyToCommentId: cleanText(input.replyToCommentId, 180) || undefined,
+        ipLocation: cleanText(input.ipLocation, 30) || (input.authorType === "npc" ? pickGeneratedCommentIp(input.authorName) : undefined),
         likeCount: Math.max(0, numberOr(input.likeCount, 0)),
         dislikeCount: 0,
         liked: false,
@@ -1453,6 +1462,10 @@ function parseBlocks(text) {
     return blocks;
 }
 
+function parseCommentIpField(fields, number) {
+    const raw = fields[`评论${number}属地`] ?? fields[`评论${number}IP`] ?? fields[`评论${number}ip`] ?? fields[`评论${number}地点`];
+    return cleanText(raw, 30) || undefined;
+}
 function parseBlockComments(fields, noteId, source = "npc") {
     const numbers = Object.keys(fields)
         .map(key => {
@@ -1489,6 +1502,7 @@ function parseBlockComments(fields, noteId, source = "npc") {
             text,
             replyTo: replyNumber ? undefined : (replyTarget || undefined),
             replyToCommentId: replyNumber ? `${noteId}_comment_${replyNumber}` : undefined,
+            ipLocation: parseCommentIpField(fields, number),
             likeCount: parseMetricField(fields, [`评论${number}点赞`, `评论${number}点赞数`, `评论${number}赞`], 0),
             unread: source === "npc",
         }));
@@ -1678,6 +1692,7 @@ function parseXiaohongshuNpcReaction(raw, noteId) {
         text: comment.text,
         replyTo: comment.replyTo,
         replyToCommentId: comment.replyToCommentId,
+        ipLocation: comment.ipLocation,
         likeCount: comment.likeCount || 0,
     }));
     const directMessages = blocks
@@ -1866,6 +1881,7 @@ function parseXiaohongshuCharacterActivity(raw, allowedNoteIds) {
                     likeCount: comment.likeCount || 0,
                     replyTo: comment.replyTo,
                     replyToCommentId: comment.replyToCommentId,
+                    ipLocation: comment.ipLocation,
                 }))
                 .slice(0, 12),
         }

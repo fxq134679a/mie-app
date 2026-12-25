@@ -330,6 +330,8 @@
         menu: '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>',
         scan: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/>',
         shareArrow: '<path d="M14 4.6L21.4 12 14 19.4v-4.2c-5.1 0-8.6 1.8-10.6 4.8.4-6.4 3.9-10.6 10.6-10.6V4.6z"/>',
+        mic: '<rect x="9" y="3" width="6" height="10.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/>',
+        photo: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="8.6" cy="9.6" r="1.5"/><path d="M4.5 17.2l4.8-4.6a1.4 1.4 0 0 1 1.9 0l4.3 4.2"/><path d="M13.8 15.2l1.7-1.6a1.4 1.4 0 0 1 1.9 0l2.1 2"/>',
         xhsHeart: '<path d="M12 20.4C10.9 19.5 3.2 14.1 3.2 9.1 3.2 6.4 5.3 4.3 7.9 4.3c1.6 0 3.1.8 4.1 2.2 1-1.4 2.5-2.2 4.1-2.2 2.6 0 4.7 2.1 4.7 4.8 0 5-7.7 10.4-8.8 11.3z"/>',
         xhsStar: '<path d="M11.3 4.5Q12 3.2 12.7 4.5L14.2 7.4Q14.8 8.7 16.3 8.9L19.5 9.5Q20.9 9.7 19.9 10.7L17.6 13.1Q16.6 14.1 16.8 15.5L17.3 18.8Q17.5 20.2 16.2 19.5L13.3 18.1Q12 17.4 10.7 18.1L7.8 19.5Q6.5 20.2 6.7 18.8L7.2 15.5Q7.4 14.1 6.4 13.1L4.1 10.7Q3.1 9.7 4.5 9.5L7.7 8.9Q9.2 8.7 9.8 7.4Z"/>',
         xhsComment: '<path d="M4.2 15.2A8.6 8.6 0 1 1 8.4 19.4L3.2 21.2Z"/><circle cx="9.1" cy="11.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="15" cy="11.6" r="1.25" fill="currentColor" stroke="none"/>',
@@ -380,6 +382,8 @@
         replyTarget: null,
         commentComposerFocused: false,
         commentEmojiOpen: false,
+        commentEmojiCategory: "all",
+        commentRecentEmojis: null,
         commentMentionOpen: false,
         videoCommentsOpen: false,
         videoSwipeStart: null,
@@ -1251,33 +1255,172 @@
             + '<div class="cp-xhs-waterfall-column">' + renderColumn(columns[1]) + '</div>'
             + '</div>';
     }
-    function renderCommentItem(comment, allComments) {
+    // ============================================================
+    // 小红书表情包（本地素材：assets/xhs-emoji，194 个）
+    // ============================================================
+    var XHS_EMOJI_PACK = Array.isArray(window.XHS_EMOJI_PACK) ? window.XHS_EMOJI_PACK : [];
+    var XHS_EMOJI_CATEGORIES = Array.isArray(window.XHS_EMOJI_CATEGORIES) ? window.XHS_EMOJI_CATEGORIES : [];
+    var XHS_EMOJI_DEFAULT_RECENT = Array.isArray(window.XHS_EMOJI_DEFAULT_RECENT) ? window.XHS_EMOJI_DEFAULT_RECENT : [];
+    var XHS_EMOJI_BY_ID = {};
+    XHS_EMOJI_PACK.forEach(function (item) { XHS_EMOJI_BY_ID[item.id] = item; });
+    var XHS_RECENT_EMOJI_STORAGE_KEY = "ai_phone_xhs_recent_emojis_v1";
+    var XHS_RECENT_EMOJI_LIMIT = 12;
+
+    function xhsEmojiUrl(file) {
+        return String(window.XHS_EMOJI_BASE || "assets/xhs-emoji/") + file;
+    }
+    function xhsEmojiImg(item, className) {
+        return '<img class="' + (className || "xhs-emoji-img") + '" src="' + esc(xhsEmojiUrl(item.file)) + '" data-emoji-id="' + esc(item.id) + '" alt="' + esc(item.name) + '" draggable="false">';
+    }
+    function loadRecentCommentEmojis() {
+        if (Array.isArray(S.commentRecentEmojis)) return S.commentRecentEmojis;
+        var list = null;
+        try {
+            var raw = window.localStorage ? window.localStorage.getItem(XHS_RECENT_EMOJI_STORAGE_KEY) : "";
+            if (raw) list = JSON.parse(raw);
+        } catch (error) { list = null; }
+        if (!Array.isArray(list)) list = [];
+        list = list.filter(function (id) { return Boolean(XHS_EMOJI_BY_ID[id]); });
+        XHS_EMOJI_DEFAULT_RECENT.forEach(function (id) {
+            if (list.length < XHS_RECENT_EMOJI_LIMIT && XHS_EMOJI_BY_ID[id] && list.indexOf(id) < 0) list.push(id);
+        });
+        S.commentRecentEmojis = list.slice(0, XHS_RECENT_EMOJI_LIMIT);
+        return S.commentRecentEmojis;
+    }
+    function rememberCommentEmoji(id) {
+        if (!XHS_EMOJI_BY_ID[id]) return;
+        var list = loadRecentCommentEmojis().filter(function (item) { return item !== id; });
+        list.unshift(id);
+        S.commentRecentEmojis = list.slice(0, XHS_RECENT_EMOJI_LIMIT);
+        try {
+            if (window.localStorage) window.localStorage.setItem(XHS_RECENT_EMOJI_STORAGE_KEY, JSON.stringify(S.commentRecentEmojis));
+        } catch (error) { /* ignore */ }
+    }
+    function renderCommentRichText(text) {
+        var raw = String(text || "");
+        var re = /\[([^\[\]\n]{1,24})\]/g;
+        var out = "", last = 0, match;
+        while ((match = re.exec(raw))) {
+            if (match.index > last) out += bilingualHtml(raw.slice(last, match.index), "xiaohongshu", "inline");
+            var item = XHS_EMOJI_BY_ID[match[1]];
+            if (item) out += xhsEmojiImg(item, "xhs-inline-emoji");
+            else out += esc(match[0]);
+            last = re.lastIndex;
+        }
+        if (last < raw.length) out += bilingualHtml(raw.slice(last), "xiaohongshu", "inline");
+        return out;
+    }
+    function renderCommentDraftEditorHtml(text) {
+        var raw = String(text || "");
+        var re = /\[([^\[\]\n]{1,24})\]/g;
+        var out = "", last = 0, match;
+        while ((match = re.exec(raw))) {
+            if (match.index > last) out += esc(raw.slice(last, match.index)).replace(/\n/g, "<br>");
+            var item = XHS_EMOJI_BY_ID[match[1]];
+            out += item ? xhsEmojiImg(item, "xhs-draft-emoji") : esc(match[0]);
+            last = re.lastIndex;
+        }
+        if (last < raw.length) out += esc(raw.slice(last)).replace(/\n/g, "<br>");
+        return out;
+    }
+    function serializeCommentDraft(root) {
+        var out = "";
+        function walk(node) {
+            Array.prototype.forEach.call(node.childNodes, function (child) {
+                if (child.nodeType === 3) { out += child.nodeValue || ""; return; }
+                if (child.nodeType !== 1) return;
+                var tag = child.tagName;
+                if (tag === "IMG") { out += "[" + (child.getAttribute("data-emoji-id") || "") + "]"; return; }
+                if (tag === "BR") { out += "\n"; return; }
+                if (tag === "DIV" || tag === "P") { if (out && !/\n$/.test(out)) out += "\n"; walk(child); return; }
+                if (tag === "SCRIPT" || tag === "STYLE") return;
+                walk(child);
+            });
+        }
+        walk(root);
+        return out.replace(/\u00a0/g, " ");
+    }
+    function renderCommentDraftEditor() {
+        var placeholder = S.replyTarget ? ("回复 " + S.replyTarget.authorName) : "有话要说，快来评论";
+        return '<div class="xhs-draft-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="写评论" data-field="comment-draft" data-placeholder="' + esc(placeholder) + '">'
+            + renderCommentDraftEditorHtml(S.commentDraft)
+            + '</div>';
+    }
+    function renderMentionPanel() {
+        var mentionCharacters = followedMentionCharacters();
+        return '<div class="xhs-comment-mention-panel">'
+            + (mentionCharacters.length > 0
+                ? mentionCharacters.map(function (item) {
+                    return '<button type="button" data-action="mention-pick" data-name="' + esc(item.displayName) + '"' + (S.busy !== "idle" ? " disabled" : "") + '>'
+                        + '<span>' + (item.avatar ? '<img src="' + esc(item.avatar) + '" alt="" />' : esc(item.displayName.slice(0, 1))) + '</span>'
+                        + '<em>' + esc(item.displayName) + '</em></button>';
+                }).join("")
+                : '<span class="xhs-comment-panel-empty">暂无已关注角色</span>')
+            + '</div>';
+    }
+    function renderRecentEmojiRow() {
+        var list = loadRecentCommentEmojis();
+        return '<div class="xhs-recent-emoji-row" aria-label="最近使用表情">'
+            + list.map(function (id) {
+                var item = XHS_EMOJI_BY_ID[id];
+                return '<button type="button" class="xhs-recent-emoji-btn" data-action="emoji-pick" data-emoji-id="' + esc(id) + '" aria-label="' + esc(item.name) + '">' + xhsEmojiImg(item, "xhs-recent-emoji-img") + '</button>';
+            }).join("")
+            + '</div>';
+    }
+    function renderEmojiPickerPanel() {
+        var list = XHS_EMOJI_PACK;
+        var recent = loadRecentCommentEmojis();
+        return '<div class="xhs-emoji-picker">'
+            + '<div class="xhs-emoji-scroll">'
+            + '<div class="xhs-emoji-section-title">最近使用</div>'
+            + '<div class="xhs-emoji-grid xhs-emoji-grid--recent">' + recent.map(function (id) {
+                var item = XHS_EMOJI_BY_ID[id];
+                return '<button type="button" class="xhs-emoji-cell" data-action="emoji-pick" data-emoji-id="' + esc(id) + '" aria-label="' + esc(item.name) + '">' + xhsEmojiImg(item, "xhs-emoji-img") + '</button>';
+            }).join("") + '</div>'
+            + '<div class="xhs-emoji-section-title">小红薯表情</div>'
+            + '<div class="xhs-emoji-grid">' + list.map(function (item) {
+                return '<button type="button" class="xhs-emoji-cell" data-action="emoji-pick" data-emoji-id="' + esc(item.id) + '" aria-label="' + esc(item.name) + '">' + xhsEmojiImg(item, "xhs-emoji-img") + '</button>';
+            }).join("") + '</div>'
+            + '</div></div>';
+    }
+    var XHS_COMMENT_IP_LIST = ["江苏", "广东", "浙江", "山东", "河南", "四川", "湖北", "湖南", "北京", "上海", "安徽", "江西", "福建", "河北", "辽宁", "陕西", "重庆", "天津", "广西", "云南", "贵州", "山西", "黑龙江", "吉林", "内蒙古", "新疆", "甘肃", "海南", "香港", "澳门", "台湾", "加拿大", "美国", "日本", "英国", "澳大利亚"];
+    function getCommentIpLocation(comment) {
+        if (comment && comment.ipLocation) return comment.ipLocation;
+        var seed = xhsStringHash(String((comment && (comment.authorId || comment.authorName || "")) || ""));
+        return XHS_COMMENT_IP_LIST[seed % XHS_COMMENT_IP_LIST.length];
+    }
+    function renderCommentItem(comment, allComments, options) {
+        options = options || {};
+        var isReply = Boolean(options.reply);
         var parentComment = comment.replyToCommentId
             ? allComments.find(function (item) { return item.id === comment.replyToCommentId; })
             : null;
-        var targetName = parentComment
+        var parentIsReply = Boolean(parentComment && parentComment.replyToCommentId);
+        var targetName = parentIsReply
             ? parentComment.authorName
             : (!comment.replyToCommentId ? comment.replyTo : undefined);
-        var depth = parentComment || (!comment.replyToCommentId && comment.replyTo) ? 1 : 0;
-        return '<div class="cp-xhs-comment-card cp-xhs-comment-card--depth-' + depth + '">'
-            + avatarHtml("cp-xhs-comment-avatar", getCommentAvatar(comment), comment.authorName)
+        var isOwn = comment.authorType === "user";
+        var replyPrefix = targetName
+            ? '<span class="xhs-comment-reply-to">回复 <em>' + esc(targetName) + '</em>：</span>'
+            : "";
+        return '<div class="cp-xhs-comment-card ' + (isReply ? "cp-xhs-comment-card--reply" : "cp-xhs-comment-card--root") + '">'
+            + avatarHtml(isReply ? "cp-xhs-comment-avatar cp-xhs-comment-avatar--reply" : "cp-xhs-comment-avatar", getCommentAvatar(comment), comment.authorName)
             + '<div class="cp-xhs-comment-content">'
-            + '<strong>' + esc(comment.authorName)
-            + (targetName ? '<span class="cp-xhs-comment-reply-label">回复</span>' + esc(targetName) : "")
-            + '</strong>'
-            + '<p>' + bilingualHtml(comment.text, "xiaohongshu", "inline") + '</p>'
+            + '<strong class="cp-xhs-comment-author">' + esc(comment.authorName) + '</strong>'
+            + '<p class="cp-xhs-comment-text">' + replyPrefix + renderCommentRichText(comment.text) + '</p>'
             + '<div class="xhs-comment-actions">'
             + '<div class="xhs-comment-text-actions">'
             + '<time class="xhs-comment-time" datetime="' + esc(comment.createdAt) + '">' + esc(formatTime(comment.createdAt)) + '</time>'
-            + '<button type="button" data-action="comment-reply" data-comment-id="' + esc(comment.id) + '">回复</button>'
-            + '<button type="button" data-action="comment-delete" data-comment-id="' + esc(comment.id) + '">删除</button>'
+            + '<span class="xhs-comment-ip">' + esc(getCommentIpLocation(comment)) + '</span>'
+            + '<button type="button" class="xhs-comment-reply-btn" data-action="comment-reply" data-comment-id="' + esc(comment.id) + '">回复</button>'
+            + (isOwn ? '<button type="button" class="xhs-comment-delete-btn" data-action="comment-delete" data-comment-id="' + esc(comment.id) + '">删除</button>' : "")
             + '</div>'
             + '<div class="xhs-comment-vote-actions">'
             + '<button type="button" class="xhs-comment-vote-btn ' + (comment.liked ? "is-active" : "") + '" data-action="comment-vote" data-vote="like" data-comment-id="' + esc(comment.id) + '" aria-label="点赞评论">'
-            + icon("heart", 20, 2.15, comment.liked)
+            + icon("xhsHeart", 18, 1.9, comment.liked)
             + (comment.likeCount > 0 ? '<span>' + formatCount(comment.likeCount) + '</span>' : "")
             + '</button>'
-            + '<button type="button" class="xhs-comment-vote-btn ' + (comment.disliked ? "is-active is-disliked" : "") + '" data-action="comment-vote" data-vote="dislike" data-comment-id="' + esc(comment.id) + '" aria-label="点踩评论">'
+            + '<button type="button" class="xhs-comment-vote-btn xhs-comment-vote-btn--dislike ' + (comment.disliked ? "is-active is-disliked" : "") + '" data-action="comment-vote" data-vote="dislike" data-comment-id="' + esc(comment.id) + '" aria-label="点踩评论">'
             + dislikeIcon()
             + (comment.dislikeCount > 0 ? '<span>' + formatCount(comment.dislikeCount) + '</span>' : "")
             + '</button>'
@@ -1285,9 +1428,38 @@
     }
     function renderCommentList(comments) {
         if (comments.length === 0) return '<div class="cp-xhs-mini-empty">还没有评论</div>';
-        return orderCommentsForDisplay(comments)
-            .map(function (comment) { return renderCommentItem(comment, comments); })
-            .join("");
+        if (!S.expandedCommentThreads) S.expandedCommentThreads = {};
+        var ordered = orderCommentsForDisplay(comments);
+        var byId = new Map(comments.map(function (comment) { return [comment.id, comment]; }));
+        var threads = [];
+        ordered.forEach(function (comment) {
+            var hasParent = Boolean(comment.replyToCommentId && byId.has(comment.replyToCommentId));
+            if (!hasParent) {
+                threads.push({ root: comment, replies: [] });
+            } else if (threads.length) {
+                threads[threads.length - 1].replies.push(comment);
+            }
+        });
+        return threads.map(function (thread) {
+            var expanded = Boolean(S.expandedCommentThreads[thread.root.id]);
+            var replies = thread.replies;
+            var visibleReplies = expanded ? replies : replies.slice(0, 1);
+            var items = [renderCommentItem(thread.root, comments, { reply: false })];
+            visibleReplies.forEach(function (reply) { items.push(renderCommentItem(reply, comments, { reply: true })); });
+            if (replies.length > 1) {
+                items.push('<button type="button" class="xhs-comment-expand-row" data-action="comment-thread-toggle" data-comment-id="' + esc(thread.root.id) + '"><i aria-hidden="true"></i><span>' + (expanded ? "收起回复" : "展开 " + replies.length + " 条回复") + '</span></button>');
+            }
+            return '<div class="xhs-comment-thread">' + items.join("") + '</div>';
+        }).join('');
+    }
+    function renderCommentPromptRow() {
+        var profile = (S.state && S.state.profile) || {};
+        return '<div class="xhs-comment-prompt-row" role="button" tabindex="0" data-action="comment-prompt-focus">'
+            + avatarHtml("xhs-comment-prompt-avatar", userAvatar(), profile.nickname)
+            + '<div class="xhs-comment-prompt-box">'
+            + '<span class="xhs-comment-prompt-text">有话要说，快来评论</span>'
+            + '<span class="xhs-comment-prompt-icons">' + icon("mic", 20, 1.75) + icon("photo", 20, 1.75) + '</span>'
+            + '</div></div>';
     }
     function renderLoadMoreButton(note) {
         return '<button type="button" class="xhs-load-comments-btn" data-action="load-more-comments" data-note-id="' + esc(note.id) + '"'
@@ -1330,6 +1502,27 @@
             + '<button type="button" class="xhs-comment-toolbar-send" data-action="comment-send"' + (S.busy !== "idle" || !S.commentDraft.trim() ? " disabled" : "") + '>'
             + (S.busy === "comment-reply" || S.busy === "mention-reply" ? '<span class="cp-spin"></span>' : "发送")
             + '</button>'
+            + '</div>';
+    }
+    function renderDetailComposerSheetBody(note) {
+        var draftReady = Boolean(S.commentDraft.trim());
+        var busy = S.busy !== "idle";
+        return '<div class="xhs-comment-sheet">'
+            + (S.replyTarget && S.replyTarget.noteId === note.id ? renderReplyTargetBlock("xhs-detail-reply-target") : "")
+            + '<div class="xhs-sheet-input-box">' + renderCommentDraftEditor() + '</div>'
+            + '<div class="xhs-sheet-toolbar">'
+            + '<div class="xhs-sheet-toolbar-icons">'
+            + '<button type="button" class="xhs-sheet-tool-btn" data-action="comment-sheet-tool" data-tool="mic" aria-label="语音">' + icon("mic", 24, 1.85) + '</button>'
+            + '<button type="button" class="xhs-sheet-tool-btn" data-action="comment-sheet-tool" data-tool="photo" aria-label="图片">' + icon("photo", 24, 1.85) + '</button>'
+            + '<button type="button" class="xhs-sheet-tool-btn ' + (S.commentMentionOpen ? "is-active" : "") + '" data-action="toolbar-panel" data-panel="mention" aria-label="@">' + icon("at", 24, 1.95) + '</button>'
+            + '<button type="button" class="xhs-sheet-tool-btn ' + (S.commentEmojiOpen ? "is-active" : "") + '" data-action="toolbar-panel" data-panel="emoji" aria-label="表情">' + icon("smile", 24, 1.95) + '</button>'
+            + '<button type="button" class="xhs-sheet-tool-btn" data-action="comment-sheet-tool" data-tool="plus" aria-label="更多">' + icon("plus", 24, 1.95) + '</button>'
+            + '</div>'
+            + '<button type="button" class="xhs-sheet-send-btn" data-action="comment-send"' + (busy || !draftReady ? " disabled" : "") + '>'
+            + (S.busy === "comment-reply" || S.busy === "mention-reply" ? '<span class="cp-spin"></span>' : "") + '发送</button>'
+            + '</div>'
+            + (S.commentMentionOpen ? renderMentionPanel() : "")
+            + (S.commentEmojiOpen ? renderEmojiPickerPanel() : (S.commentMentionOpen ? "" : renderRecentEmojiRow()))
             + '</div>';
     }
     function renderNotificationThumbnail(notice) {
@@ -1649,37 +1842,39 @@
             + '<div class="cp-xhs-note-detail-time">' + esc(formatTime(note.createdAt)) + '</div>'
             + '</div></div>'
             + '<div class="cp-xhs-comment-section xhs-detail-comment-section">'
-            + '<div class="cp-xhs-comment-count">共 ' + formatCount(note.commentCount) + ' 条评论</div>'
+            + renderCommentPromptRow()
             + '<div class="cp-xhs-comment-list">'
             + renderCommentList(note.comments)
             + renderLoadMoreButton(note)
             + '</div></div></article>'
-            + '<div class="cp-xhs-detail-bottom-bar xhs-detail-bottom-bar ' + (expanded ? "is-expanded" : "") + '">'
-            + '<div class="xhs-detail-comment-stack">'
-            + (S.replyTarget && S.replyTarget.noteId === note.id ? renderReplyTargetBlock("xhs-detail-reply-target") : "")
-            + '<div class="cp-xhs-input-box xhs-detail-input-box">'
-            + icon("pencil", 16, 2)
-            + '<textarea data-field="comment-draft" placeholder="' + (S.replyTarget ? "写回复" : "说点什么...") + '" rows="' + (expanded ? 3 : 1) + '">' + esc(S.commentDraft) + '</textarea>'
-            + '</div>'
-            + (expanded ? renderCommentToolbar() : "")
-            + '</div>'
-            + (!expanded && S.commentDraft.trim()
-                ? '<button type="button" class="xhs-detail-send-btn" data-action="comment-send"' + (S.busy !== "idle" ? " disabled" : "") + '>'
-                    + (S.busy === "comment-reply" || S.busy === "mention-reply" ? '<span class="cp-spin"></span>' : "发送") + '</button>'
-                : "")
-            + (!expanded
-                ? '<div class="cp-xhs-action-icons">'
+            + '<div class="cp-xhs-detail-bottom-bar xhs-detail-bottom-bar ' + (expanded ? "is-expanded " + (S.commentEmojiOpen ? "is-emoji-open" : "") : "") + '">'
+            + (expanded
+                ? renderDetailComposerSheetBody(note)
+                : '<div class="xhs-detail-comment-stack">'
+                    + '<div class="cp-xhs-input-box xhs-detail-input-box">'
+                    + icon("pencil", 16, 2)
+                    + '<textarea data-field="comment-draft" placeholder="' + (S.replyTarget ? "写回复" : "说点什么...") + '" rows="1">' + esc(S.commentDraft) + '</textarea>'
+                    + '</div></div>'
+                    + (S.commentDraft.trim()
+                        ? '<button type="button" class="xhs-detail-send-btn" data-action="comment-send"' + (S.busy !== "idle" ? " disabled" : "") + '>'
+                            + (S.busy === "comment-reply" || S.busy === "mention-reply" ? '<span class="cp-spin"></span>' : "发送") + '</button>'
+                        : "")
+                    + '<div class="cp-xhs-action-icons">'
                     + '<button type="button" class="cp-xhs-action-btn ' + (note.liked ? "is-liked" : "") + '" data-action="detail-like" data-note-id="' + esc(note.id) + '" aria-label="点赞">'
                     + icon("xhsHeart", 25, 1.95, note.liked) + '<span>' + formatCount(note.likeCount) + '</span></button>'
                     + '<button type="button" class="cp-xhs-action-btn ' + (note.saved ? "is-saved" : "") + '" data-action="detail-save" data-note-id="' + esc(note.id) + '" aria-label="收藏">'
                     + icon("xhsStar", 25, 1.95, note.saved) + '<span>' + formatCount(note.saveCount) + '</span></button>'
-                    + '<button type="button" class="cp-xhs-action-btn" aria-label="评论">'
+                    + '<button type="button" class="cp-xhs-action-btn" data-action="comment-prompt-focus" aria-label="评论">'
                     + icon("xhsComment", 25, 1.95) + '<span>' + formatCount(note.commentCount) + '</span></button>'
-                    + '</div>'
-                : "")
+                    + '</div>')
             + '</div>';
         html += renderDetailImageViewer(note);
+        var prevScrollTop = container.scrollTop;
+        var sameNote = container.dataset && container.dataset.noteId === note.id;
         container.innerHTML = html;
+        if (container.dataset) container.dataset.noteId = note.id;
+        if (sameNote) container.scrollTop = prevScrollTop;
+        else container.scrollTop = 0;
         bindDetailImageCarousel(container);
     }
     function bindDetailImageCarousel(container) {
@@ -4617,6 +4812,19 @@
             var note = findNote(target.getAttribute("data-note-id"));
             if (note) requestDeleteNote(note);
         },
+        "comment-prompt-focus": function () {
+            if (!selectedNote()) return;
+            S.commentComposerFocused = true;
+            renderScreens();
+            refocusCommentDraft();
+        },
+        "comment-thread-toggle": function (target) {
+            if (!S.expandedCommentThreads) S.expandedCommentThreads = {};
+            var threadId = target.getAttribute("data-comment-id");
+            if (!threadId) return;
+            S.expandedCommentThreads[threadId] = !S.expandedCommentThreads[threadId];
+            renderScreens();
+        },
         "comment-reply": function (target) {
             var note = selectedNote();
             if (!note) return;
@@ -4645,6 +4853,20 @@
             var note = findNote(target.getAttribute("data-note-id"));
             if (note) requestGenerateConfirm({ kind: "more-comments", noteId: note.id });
         },
+        "comment-sheet-tool": function (target) {
+            var tool = target.getAttribute("data-tool") || "";
+            if (tool === "mic") notice("语音评论暂未开放");
+            else if (tool === "photo") notice("图片评论暂未开放");
+            else notice("更多功能暂未开放");
+        },
+        "comment-emoji-search": function () { notice("搜索表情暂未开放"); },
+        "emoji-category": function (target) {
+            S.commentEmojiCategory = target.getAttribute("data-category") || "all";
+            S.commentEmojiOpen = true;
+            S.commentMentionOpen = false;
+            S.commentComposerFocused = true;
+            renderScreens();
+        },
         "toolbar-panel": function (target) {
             var panel = target.getAttribute("data-panel");
             if (panel === "mention") {
@@ -4653,8 +4875,11 @@
             } else {
                 S.commentEmojiOpen = !S.commentEmojiOpen;
                 S.commentMentionOpen = false;
+                if (S.commentEmojiOpen && !S.commentEmojiCategory) S.commentEmojiCategory = "all";
             }
+            S.commentComposerFocused = true;
             renderScreens();
+            if (S.commentEmojiOpen) refocusCommentDraft();
         },
         "toolbar-send": function () { requestCommentConfirm(); },
         "mention-pick": function (target) {
@@ -4670,6 +4895,23 @@
             refocusCommentDraft();
         },
         "emoji-pick": function (target) {
+            var emojiId = target.getAttribute("data-emoji-id");
+            if (emojiId && XHS_EMOJI_BY_ID[emojiId]) {
+                var scroller = document.querySelector("#xiaohongshu-screen .xhs-emoji-scroll");
+                var keepScrollTop = scroller ? scroller.scrollTop : 0;
+                S.commentDraft = String(S.commentDraft || "") + "[" + emojiId + "]";
+                rememberCommentEmoji(emojiId);
+                S.commentComposerFocused = true;
+                renderScreens();
+                if (keepScrollTop > 0) {
+                    requestAnimationFrame(function () {
+                        var nextScroller = document.querySelector("#xiaohongshu-screen .xhs-emoji-scroll");
+                        if (nextScroller) nextScroller.scrollTop = keepScrollTop;
+                    });
+                }
+                refocusCommentDraft();
+                return;
+            }
             S.commentDraft += target.getAttribute("data-emoji") || "";
             S.commentComposerFocused = true;
             renderScreens();
@@ -4816,12 +5058,22 @@
         requestAnimationFrame(function () {
             var screen = el("xiaohongshu-screen");
             if (!screen) return;
-            var textarea = screen.querySelector('textarea[data-field="comment-draft"]');
-            if (textarea) {
-                textarea.focus();
-                var length = textarea.value.length;
-                try { textarea.setSelectionRange(length, length); } catch (error) { /* ignore */ }
+            var input = screen.querySelector('[data-field="comment-draft"]');
+            if (!input) return;
+            input.focus();
+            if (input.tagName === "TEXTAREA") {
+                var length = input.value.length;
+                try { input.setSelectionRange(length, length); } catch (error) { /* ignore */ }
+                return;
             }
+            try {
+                var range = document.createRange();
+                range.selectNodeContents(input);
+                range.collapse(false);
+                var selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+            } catch (error) { /* ignore */ }
         });
     }
     // 首页左上角双击 → 返回主屏幕（替代原来的左上角返回按钮）
@@ -4999,7 +5251,7 @@
                     S.dmDraft = target.value;
                     break;
                 case "comment-draft":
-                    S.commentDraft = target.value;
+                    S.commentDraft = target.isContentEditable ? serializeCommentDraft(target) : target.value;
                     updateDetailSendVisibility();
                     break;
                 case "settings-probability":
@@ -5088,7 +5340,11 @@
         screen.addEventListener("focusout", function (event) {
             var target = event.target;
             if (target && target.getAttribute && target.getAttribute("data-field") === "comment-draft") {
+                var related = event.relatedTarget;
+                if (related && related.closest && related.closest(".xhs-detail-bottom-bar")) return;
                 window.setTimeout(function () {
+                    var active = document.activeElement;
+                    if (active && active.closest && active.closest(".xhs-detail-bottom-bar")) return;
                     S.commentComposerFocused = false;
                     if (!commentComposerExpanded()) renderScreens();
                 }, 120);
@@ -5165,9 +5421,12 @@
     function updateDetailSendVisibility() {
         var screen = el("xiaohongshu-screen");
         if (!screen) return;
+        var hasDraft = Boolean(S.commentDraft.trim());
+        var sheetSend = screen.querySelector(".xhs-sheet-send-btn");
+        if (sheetSend) sheetSend.disabled = S.busy !== "idle" || !hasDraft;
         var sendBtn = screen.querySelector(".xhs-detail-send-btn");
         if (sendBtn) {
-            var shouldShow = !commentComposerExpanded() && Boolean(S.commentDraft.trim());
+            var shouldShow = !commentComposerExpanded() && hasDraft;
             sendBtn.style.display = shouldShow ? "" : "none";
             if (shouldShow) sendBtn.disabled = S.busy !== "idle";
         }
