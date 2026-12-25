@@ -28,11 +28,11 @@
             ]
         },
         'xhs': {
-            css: ['css/modules/xiaohongshu.css?v=20261226xhs30'],
+            css: ['css/modules/xiaohongshu.css?v=20261226xhs32'],
             js: [
-                'js/modules/xiaohongshu_core.js?v=20261221xhs11',
+                'js/modules/xiaohongshu_core.js?v=20261226xhs12',
                 'js/modules/xiaohongshu_html.js?v=20261226xhs9',
-                'js/modules/xiaohongshu.js?v=20261226xhs26'
+                'js/modules/xiaohongshu.js?v=20261226xhs27'
             ]
         },
         'preset': {

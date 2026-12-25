@@ -714,6 +714,16 @@ function normalizeXiaohongshuCoverPalette(value, fallback = "") {
     return XHS_COVER_PALETTE_KEYS.includes(key) ? key : fallback;
 }
 
+const XHS_COVER_SHAPE_KEYS = ["portrait", "landscape", "tall", "wide", "square"];
+function normalizeXiaohongshuCoverShape(value) {
+    const key = cleanText(value, 20).toLowerCase();
+    if (XHS_COVER_SHAPE_KEYS.includes(key)) return key;
+    if (/横/.test(key) || /landscape|wide/.test(key)) return "landscape";
+    if (/方/.test(key) || /square/.test(key)) return "square";
+    if (/竖|长/.test(key) || /portrait|tall/.test(key)) return "portrait";
+    return "";
+}
+
 function normalizeXiaohongshuNoteImages(raw) {
     if (!Array.isArray(raw)) return undefined;
     const images = raw.map((item) => {
@@ -766,6 +776,7 @@ function normalizeXiaohongshuNote(raw) {
         coverType: record.coverType === "image" || record.coverType === "text" ? record.coverType : undefined,
         coverTitle: cleanText(record.coverTitle ?? record.cover_title, 28) || undefined,
         coverPalette: normalizeXiaohongshuCoverPalette(record.coverPalette ?? record.cover_palette) || undefined,
+        coverShape: normalizeXiaohongshuCoverShape(record.coverShape ?? record.cover_shape) || undefined,
         libraryImageId: cleanText(record.libraryImageId ?? record.library_image_id, 120) || undefined,
         tags: normalizeTags(record.tags),
         likeCount: numberOr(record.likeCount ?? record.like_count, 0),
@@ -1613,6 +1624,7 @@ function parseNoteBlock(block, type, index, source = "npc", authorId = "npc", fe
         coverPalette: type === "post"
             ? normalizeXiaohongshuCoverPalette(block.fields["封面配色"] ?? block.fields["封面色"], XHS_COVER_PALETTE_KEYS[index % XHS_COVER_PALETTE_KEYS.length])
             : undefined,
+        coverShape: normalizeXiaohongshuCoverShape(block.fields["封面比例"] ?? block.fields["封面方向"] ?? block.fields["封面版式"]) || undefined,
         libraryImageId: undefined,
         tags: parseTags(block.fields["标签"] ?? block.fields["TAG"]),
         likeCount: parseMetricField(block.fields, ["点赞", "点赞数", "赞"]),
@@ -1826,6 +1838,7 @@ function parseXiaohongshuCharacterActivity(raw, allowedNoteIds) {
     const postCoverPalette = postType === "post"
         ? (normalizeXiaohongshuCoverPalette(postBlock ? (postBlock.fields["封面配色"] ?? postBlock.fields["封面色"]) : "") || undefined)
         : undefined;
+    const postCoverShape = normalizeXiaohongshuCoverShape(postBlock ? (postBlock.fields["封面比例"] ?? postBlock.fields["封面方向"] ?? postBlock.fields["封面版式"]) : "") || undefined;
     const post = postBlock
         ? {
             type: postType,
@@ -1834,6 +1847,7 @@ function parseXiaohongshuCharacterActivity(raw, allowedNoteIds) {
             coverType: postCoverType,
             coverTitle: postCoverTitle,
             coverPalette: postCoverPalette,
+            coverShape: postCoverShape,
             coverIcon: cleanText(postBlock.fields["图标"], 8) || (postType === "video" ? "▶" : "✦"),
             tags: parseTags(postBlock.fields["标签"] ?? postBlock.fields["TAG"]),
             likeCount: parseMetricField(postBlock.fields, ["点赞", "点赞数", "赞"]),

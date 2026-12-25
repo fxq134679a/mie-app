@@ -154,18 +154,33 @@
         return "compact";
     }
     function aspectStyle(ratio) { return ' style="aspect-ratio:1 / ' + ratio + '"'; }
-    function defaultImageFrameStyle() { return aspectStyle("1.3333"); }
-    function textImageFrameStyle() { return aspectStyle(XHS_TEXT_IMAGE_HEIGHT_RATIO); }
-    function videoImageFrameStyle() { return aspectStyle(XHS_VIDEO_IMAGE_HEIGHT_RATIO); }
-    function iconImageFrameStyle(note) {
-        // 卡片封面更高：一屏（2 列）只完整显示约 2 行 = 4 篇帖子，其余需要往下滑（对齐真实小红书）
-        var variant = getNoteCardVariant(note);
-        if (variant === "compact") return aspectStyle("1.3");
-        if (variant === "regular") return aspectStyle("1.42");
-        return aspectStyle("1.6");
+    var XHS_COVER_SHAPES = ["portrait", "landscape", "tall", "wide", "square"];
+    function getNoteCoverShape(note) {
+        var shape = note && note.coverShape;
+        if (XHS_COVER_SHAPES.indexOf(shape) >= 0) return shape;
+        var seed = xhsStringHash(String((note && (note.id || "")) + "|" + (note && (note.title || note.coverTitle || "")) + "|" + (note && note.type || "")));
+        return XHS_COVER_SHAPES[seed % XHS_COVER_SHAPES.length];
     }
-    function getImageFrameStyleAttr(width, height) {
-        if (!width || !height || width <= 0 || height <= 0) return defaultImageFrameStyle();
+    // 返回 高/宽 比例：横图 3:2 / 4:3、方图 1:1、竖图 4:5 / 3:4
+    function getNoteCoverRatio(note) {
+        switch (getNoteCoverShape(note)) {
+            case "landscape": return 2 / 3;
+            case "wide": return 3 / 4;
+            case "square": return 1;
+            case "portrait": return 5 / 4;
+            case "tall": return 4 / 3;
+        }
+        return 1.1;
+    }
+    function defaultImageFrameStyle() { return aspectStyle("1.3333"); }
+    function textImageFrameStyle(note, detail) { return aspectStyle(detail ? XHS_TEXT_IMAGE_HEIGHT_RATIO : getNoteCoverRatio(note)); }
+    function videoImageFrameStyle(note, detail) { return aspectStyle(detail ? XHS_VIDEO_IMAGE_HEIGHT_RATIO : getNoteCoverRatio(note)); }
+    function iconImageFrameStyle(note) {
+        // 卡片封面按封面形状（横图 / 方图 / 竖图）混排，一屏只显示少量贴子（对齐真实小红书）
+        return aspectStyle(getNoteCoverRatio(note));
+    }
+    function getImageFrameStyleAttr(width, height, fallbackRatio) {
+        if (!width || !height || width <= 0 || height <= 0) return fallbackRatio ? aspectStyle(Number(fallbackRatio).toFixed(4)) : defaultImageFrameStyle();
         var heightRatio = Math.min(height / width, XHS_MAX_IMAGE_HEIGHT_RATIO);
         return aspectStyle(heightRatio.toFixed(4));
     }
@@ -460,7 +475,7 @@
     function discoverNotes() {
         var hidden = hiddenFeedNoteIds();
         return S.state.notes.filter(function (note) {
-            return note.type === "post" && note.feedScope !== "nearby" && note.feedScope !== "follow" && !hidden.has(note.id);
+            return (note.type === "post" || note.type === "video") && note.feedScope !== "nearby" && note.feedScope !== "follow" && !hidden.has(note.id);
         }).sort(byCreatedDesc);
     }
     function nearbyNotes() {
@@ -1068,11 +1083,12 @@
         }
         return Math.abs(hash);
     }
-    function renderTitleCoverInner(note) {
+    function renderTitleCoverInner(note, options) {
         var title = String(note && (note.coverTitle || note.title) || "").trim() || "今日分享";
         var palette = normalizeCoverPaletteKey(note && note.coverPalette)
             || XHS_TITLE_COVER_PALETTES[xhsStringHash(title + (note && note.id || "")) % XHS_TITLE_COVER_PALETTES.length];
-        return '<div class="cp-xhs-cover xhs-note-title-cover xhs-title-cover--' + palette + '">'
+        var ratioAttr = (options && options.detail) ? "" : aspectStyle(getNoteCoverRatio(note).toFixed(4));
+        return '<div class="cp-xhs-cover xhs-note-title-cover xhs-title-cover--' + palette + '"' + ratioAttr + '>'
             + '<span class="xhs-title-cover-quote" aria-hidden="true">“</span>'
             + '<strong class="xhs-title-cover-text">' + esc(title) + '</strong>'
             + '<span class="xhs-title-cover-spark" aria-hidden="true">✦</span>'
@@ -1145,33 +1161,35 @@
             var firstImage = entries[0];
             var badge = entries.length > 1 ? '<span class="xhs-note-images-badge">' + entries.length + ' 图</span>' : "";
             var frameAttrs = clickable ? ' data-action="detail-image-open" data-image-index="0" role="button" tabindex="0" aria-label="查看图片描述"' : "";
-            return '<div class="xhs-note-real-image-frame' + (clickable ? " is-tappable" : "") + '" style="position:relative"' + frameAttrs + getImageFrameStyleAttr(firstImage.width || note.imageWidth, firstImage.height || note.imageHeight) + '>'
+            return '<div class="xhs-note-real-image-frame' + (clickable ? " is-tappable" : "") + '" style="position:relative"' + frameAttrs + getImageFrameStyleAttr(firstImage.width || note.imageWidth, firstImage.height || note.imageHeight, options.detail ? 0 : getNoteCoverRatio(note)) + '>'
                 + '<img src="' + esc(firstImage.dataUrl) + '" alt="" class="xhs-note-real-image ' + imageEffectClass(firstImage.filter, firstImage.crop) + '" />' + badge + '</div>';
         }
         var dataUrl = S.imageMap[noteImageKey(note)] || "";
         if (note.type === "video") {
+            var videoRatioAttr = videoImageFrameStyle(note, options.detail);
+            var playBadge = '<span class="xhs-video-play-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>';
             if (note.videoDataUrl) {
-                return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoImageFrameStyle() + '>'
-                    + '<video class="xhs-video-real-video" src="' + esc(note.videoDataUrl) + '" muted playsinline preload="metadata"></video></div>';
+                return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoRatioAttr + '>'
+                    + '<video class="xhs-video-real-video" src="' + esc(note.videoDataUrl) + '" muted playsinline preload="metadata"></video>' + playBadge + '</div>';
             }
             if (dataUrl) {
-                return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoImageFrameStyle() + '>'
-                    + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-video-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" /></div>';
+                return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoRatioAttr + '>'
+                    + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-video-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" />' + playBadge + '</div>';
             }
             var desc = note.videoDescription || note.imageDescription || "";
-            return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoImageFrameStyle() + '><span>'
-                + (desc ? bilingualHtml(desc, "light") : esc(note.coverIcon)) + '</span></div>';
+            return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoRatioAttr + '><span>'
+                + (desc ? bilingualHtml(desc, "light") : esc(note.coverIcon)) + '</span>' + playBadge + '</div>';
         }
         // 生成帖子的两类封面：文字封面（纯色/彩色底 + 吸睛大字标题）/ 图片封面（图库图片，缺失时回退文字封面）
         if (note.coverType === "text" || note.coverType === "image") {
-            return renderTitleCoverInner(note);
+            return renderTitleCoverInner(note, options);
         }
         if (dataUrl) {
-            return '<div class="xhs-note-real-image-frame"' + getImageFrameStyleAttr(note.imageWidth, note.imageHeight) + '>'
+            return '<div class="xhs-note-real-image-frame"' + getImageFrameStyleAttr(note.imageWidth, note.imageHeight, options.detail ? 0 : getNoteCoverRatio(note)) + '>'
                 + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-note-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" /></div>';
         }
         if (note.imageDescription && note.imageDescription.trim() && !options.hideTextImageDescription) {
-            return '<div class="cp-xhs-cover cp-xhs-cover--' + esc(note.tone) + ' xhs-note-text-image"' + textImageFrameStyle() + '><span>'
+            return '<div class="cp-xhs-cover cp-xhs-cover--' + esc(note.tone) + ' xhs-note-text-image"' + textImageFrameStyle(note, options.detail) + '><span>'
                 + bilingualHtml(note.imageDescription, "xiaohongshu") + '</span></div>';
         }
         return '<div class="cp-xhs-cover cp-xhs-cover--' + esc(note.tone) + '"' + iconImageFrameStyle(note) + '>'
@@ -1196,7 +1214,9 @@
     function renderNoteCard(note, options) {
         options = options || {};
         var variant = getNoteCardVariant(note);
-        return '<button type="button" class="cp-xhs-note-card cp-xhs-note-card--' + variant + '" data-action="open-note" data-note-id="' + esc(note.id) + '">'
+        var coverShape = getNoteCoverShape(note);
+        var coverRatio = getNoteCoverRatio(note).toFixed(4);
+        return '<button type="button" class="cp-xhs-note-card cp-xhs-note-card--' + variant + '" data-cover-shape="' + coverShape + '" style="--xhs-cover-ratio:' + coverRatio + '" data-action="open-note" data-note-id="' + esc(note.id) + '">'
             + renderNoteImageInner(note, Object.assign({ coverOnly: true }, options))
             + '<div class="cp-xhs-note-body">'
             + '<strong>' + bilingualHtml(note.title, "xiaohongshu") + '</strong>'
@@ -1793,15 +1813,35 @@
     // ============================================================
     // 渲染：主页 / 附近 / 我的主页
     // ============================================================
+    var XHS_FEED_PAGE_SIZE = 6;
+    var XHS_FEED_MORE_STEP = 4;
+    function feedPagedNotes(key, notes) {
+        if (!S.feedVisible) S.feedVisible = {};
+        var sig = notes.length + "|" + (notes[0] ? notes[0].id : "");
+        var st = S.feedVisible[key];
+        if (!st || st.sig !== sig) st = S.feedVisible[key] = { sig: sig, count: XHS_FEED_PAGE_SIZE };
+        return { notes: notes.slice(0, st.count), hasMore: notes.length > st.count };
+    }
+    function feedLoadMore(tab) {
+        var key = tab === "video" ? "nearby" : "home";
+        var notes = key === "nearby" ? nearbyNotes() : activeHomeNotes();
+        if (!S.feedVisible || !S.feedVisible[key]) return false;
+        var st = S.feedVisible[key];
+        if (st.count >= notes.length) return false;
+        st.count = Math.min(notes.length, st.count + XHS_FEED_MORE_STEP);
+        return true;
+    }
     function renderHomePane() {
         var pane = el("xhs-pane-home");
         if (!pane) return;
-        pane.innerHTML = renderWaterfall(splitColumns(activeHomeNotes()), { showGenerateButton: true, hideCharacterTextImages: true });
+        var paged = feedPagedNotes("home", activeHomeNotes());
+        pane.innerHTML = renderWaterfall(splitColumns(paged.notes), { showGenerateButton: true, hideCharacterTextImages: true });
     }
     function renderVideoPane() {
         var pane = el("xhs-pane-video");
         if (!pane) return;
-        pane.innerHTML = renderWaterfall(splitColumns(nearbyNotes()), { showGenerateButton: true });
+        var paged = feedPagedNotes("nearby", nearbyNotes());
+        pane.innerHTML = renderWaterfall(splitColumns(paged.notes), { showGenerateButton: true });
     }
     function renderProfilePane() {
         var pane = el("xhs-pane-profile");
@@ -2745,6 +2785,11 @@
         var posts = list.filter(function (note) {
             return note && note.type === "post" && !(Array.isArray(note.images) && note.images.length > 0);
         });
+        list.forEach(function (note, index) {
+            if (note && XHS_COVER_SHAPES.indexOf(note.coverShape) < 0) {
+                note.coverShape = list.length > 1 ? XHS_COVER_SHAPES[index % XHS_COVER_SHAPES.length] : getNoteCoverShape(note);
+            }
+        });
         if (!posts.length) return notes;
         var library = (S.imageLibrary || []).filter(function (item) { return item && item.id && item.dataUrl; });
         posts.forEach(function (note) {
@@ -3003,6 +3048,7 @@
             coverType: post.type === "post" ? post.coverType : undefined,
             coverTitle: post.type === "post" ? post.coverTitle : undefined,
             coverPalette: post.type === "post" ? post.coverPalette : undefined,
+            coverShape: post.coverShape,
             coverIcon: post.coverIcon || (post.type === "video" ? "▶" : "✦"),
             tone: "blush",
             tags: post.tags,
@@ -4336,7 +4382,16 @@
         settleVideoDrag(nextVideo.id);
     }
     function handleMainScroll(event) {
-        S.mainScrollTop = event.currentTarget.scrollTop;
+        var mainEl = event.currentTarget;
+        S.mainScrollTop = mainEl.scrollTop;
+        if (!S.selectedNoteId && (S.selectedTab === "home" || S.selectedTab === "video")) {
+            if (mainEl.scrollHeight - mainEl.scrollTop - mainEl.clientHeight < 480) {
+                if (feedLoadMore(S.selectedTab === "video" ? "video" : "home")) {
+                    if (S.selectedTab === "video") renderVideoPane(); else renderHomePane();
+                }
+            }
+            return;
+        }
         if (S.selectedTab !== "profile") {
             if (S.profileTopbarVisible) {
                 S.profileTopbarVisible = false;

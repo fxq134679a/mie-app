@@ -39,6 +39,9 @@ public class TouchBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     private var pipWantsStart = false
     private var pipPossibleObservation: NSKeyValueObservation?
     private var pipAudioActive = false
+    private var pipAudioEngine: AVAudioEngine?
+    private var pipAudioPlayer: AVAudioPlayerNode?
+    private var pipAudioBuffer: AVAudioPCMBuffer?
     private var pipLastError = ""
     private var pipStopWaiters: [CAPPluginCall] = []
     private let pipWidth = 320
@@ -100,10 +103,10 @@ public class TouchBridgePlugin: CAPPlugin, CAPBridgedPlugin {
                     guard let self = self, let c = self.pipController else { return }
                     if self.pipWantsStart && !c.isPictureInPictureActive {
                         self.pipWantsStart = false
-                        self.stopPipFrameTimer()
                         if self.pipLastError.isEmpty {
                             self.pipLastError = "画中画小窗没有弹出，请保持 App 在前台再点一次"
                         }
+                        self.teardownPipAfterStop()
                         self.notifyListeners("pipStateChanged", data: [
                             "active": false,
                             "reason": self.pipLastError
@@ -237,16 +240,63 @@ public class TouchBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func activatePipAudioSession() {
-        guard !pipAudioActive else { return }
+        if pipAudioActive {
+            if pipAudioEngine == nil { startPipSilentAudio() }
+            return
+        }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
             try session.setActive(true, options: [])
             pipAudioActive = true
+            startPipSilentAudio()
         } catch {
             // 音频会话失败不直接判死，继续尝试拉起画中画小窗
             pipLastError = "后台音频会话配置失败：\(error.localizedDescription)"
         }
+    }
+
+    // 画中画小窗在后台时还需要真实的后台音频 IO，系统才不会把 App 挂起。
+    // 用一个 40Hz、几乎听不见的极小音量循环音（.mixWithOthers，不打断别家音乐，也不上锁屏播放器）。
+    private func startPipSilentAudio() {
+        if let engine = pipAudioEngine, engine.isRunning { return }
+        stopPipSilentAudio()
+        do {
+            let engine = AVAudioEngine()
+            let player = AVAudioPlayerNode()
+            let sampleRate = 44100.0
+            guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+                  let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sampleRate)) else {
+                return
+            }
+            buffer.frameLength = buffer.frameCapacity
+            if let channel = buffer.floatChannelData?[0] {
+                let frames = Int(buffer.frameLength)
+                let phaseInc = 2.0 * Double.pi * 40.0 / sampleRate
+                for i in 0..<frames {
+                    channel[i] = Float(sin(Double(i) * phaseInc) * 0.0005)
+                }
+            }
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: format)
+            engine.prepare()
+            try engine.start()
+            player.scheduleBuffer(buffer, at: nil, options: [.loops], completionHandler: nil)
+            player.play()
+            pipAudioEngine = engine
+            pipAudioPlayer = player
+            pipAudioBuffer = buffer
+        } catch {
+            stopPipSilentAudio()
+        }
+    }
+
+    private func stopPipSilentAudio() {
+        pipAudioPlayer?.stop()
+        pipAudioEngine?.stop()
+        pipAudioEngine = nil
+        pipAudioPlayer = nil
+        pipAudioBuffer = nil
     }
 
     private func startPipFrameTimer() {
@@ -370,6 +420,7 @@ public class TouchBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         pipController = nil
         pipPaused = false
         pipWantsStart = false
+        stopPipSilentAudio()
         if pipAudioActive {
             pipAudioActive = false
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
@@ -381,6 +432,8 @@ public class TouchBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         pipFrameTimer?.invalidate()
         pipPossibleObservation?.invalidate()
         pipHostView?.removeFromSuperview()
+        pipAudioPlayer?.stop()
+        pipAudioEngine?.stop()
         pipController?.stopPictureInPicture()
     }
 }
