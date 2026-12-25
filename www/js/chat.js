@@ -103,12 +103,12 @@ function setupChatRoom() {
     const statusContent = document.getElementById('char-status-content');
     let statusFav = null; // 当前打开的状态栏 { slidesData, swiper }，供收藏按钮使用
 
-    if (charStatusBtn) {
-        charStatusBtn.addEventListener('click', () => {
-            const char = db.characters.find(c => c.id === currentChatId);
-            if (!char || !char.statusPanel) return;
+    /* 聊天顶部状态栏入口：点击圆点或旁边的状态文字都能打开状态栏 */
+    const openStatusPanel = () => {
+        const char = db.characters.find(c => c.id === currentChatId);
+        if (!char || !char.statusPanel || !char.statusPanel.enabled) return;
 
-            statusContent.innerHTML = ''; // Clear previous content
+        statusContent.innerHTML = ''; // Clear previous content
 
             // Prepare data: combine history and current if needed
             let slidesData = [];
@@ -207,6 +207,24 @@ function setupChatRoom() {
             });
 
             statusOverlay.classList.add('visible');
+    };
+
+    if (charStatusBtn) {
+        charStatusBtn.addEventListener('click', openStatusPanel);
+    }
+    const chatRoomSubtitle = document.getElementById('chat-room-subtitle');
+    if (chatRoomSubtitle) {
+        chatRoomSubtitle.addEventListener('click', (e) => {
+            if (e.target.closest('button, a')) return;
+            openStatusPanel();
+        });
+        chatRoomSubtitle.setAttribute('role', 'button');
+        chatRoomSubtitle.setAttribute('tabindex', '0');
+        chatRoomSubtitle.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openStatusPanel();
+            }
         });
     }
 
@@ -531,30 +549,6 @@ function setupChatRoom() {
                 }
             }
             
-            /* 韩语学习模式下的单词点击（对所有气泡生效：双语/普通消息都能查词） */
-            const dictWordClick = e.target.closest('.dict-word');
-            if (dictWordClick) {
-                const chat = (currentChatType === 'private')
-                    ? db.characters.find(c => c.id === currentChatId)
-                    : db.groups.find(g => g.id === currentChatId);
-                if (chat && chat.koreanModeEnabled) {
-                    const ownerBubble = dictWordClick.closest('.message-bubble');
-                    /* 取消同一气泡内其他单词的选中，toggle 当前单词 */
-                    if (ownerBubble) {
-                        ownerBubble.querySelectorAll('.dict-word-selected')
-                            .forEach(function (el) { el.classList.remove('dict-word-selected'); });
-                    }
-                    dictWordClick.classList.toggle('dict-word-selected');
-                    const word = dictWordClick.dataset.word || dictWordClick.textContent.trim();
-                    if (dictWordClick.classList.contains('dict-word-selected') && window.DictCard) {
-                        window.DictCard.show(word);
-                    } else if (window.DictCard) {
-                        window.DictCard.hide();
-                    }
-                    return; /* 拦截后续的气泡点击行为 */
-                }
-            }
-
             const bilingualBubble = e.target.closest('.bilingual-bubble');
             if (bilingualBubble) {
                 const translationText = bilingualBubble.closest('.message-wrapper').querySelector('.translation-text');
@@ -607,24 +601,6 @@ function setupChatRoom() {
         //  Suppress context menu on avatar (for AvatarPuff long-press)
         if (e.target.closest('.message-avatar')) return;
 
-        /* 韩语学习模式下：右键/长按 dict-word 直接打开词典卡片 */
-        const dictWord = e.target.closest('.dict-word');
-        if (dictWord && window.DictCard) {
-            const chat = (currentChatType === 'private')
-                ? db.characters.find(c => c.id === currentChatId)
-                : db.groups.find(g => g.id === currentChatId);
-            if (chat && chat.koreanModeEnabled) {
-                dictWord.classList.toggle('dict-word-selected');
-                const word = dictWord.dataset.word || dictWord.textContent.trim();
-                if (dictWord.classList.contains('dict-word-selected')) {
-                    window.DictCard.show(word);
-                } else {
-                    window.DictCard.hide();
-                }
-                return;
-            }
-        }
-
         const messageWrapper = e.target.closest('.message-wrapper');
         if (!messageWrapper) {
             if (e.target.closest('#message-area') && typeof csOpenBgStickerPicker === 'function') {
@@ -635,32 +611,12 @@ function setupChatRoom() {
         handleMessageLongPress(messageWrapper, e.clientX, e.clientY);
     });
 
-    /* 韩语模式下 dict-word 的长按计时器（under 模式专属，500ms） */
-    let _dictWordLongPressTimer = null;
     messageArea.addEventListener('touchstart', (e) => {
         if (e.target.id === 'load-more-btn') return;
 
         //  Suppress long-press menu when touch starts on avatar (for AvatarPuff)
         if (e.target.closest('.message-avatar')) {
             return;
-        }
-
-        const dictWord = e.target.closest('.dict-word');
-        if (dictWord) {
-            const chat = (currentChatType === 'private')
-                ? db.characters.find(c => c.id === currentChatId)
-                : db.groups.find(g => g.id === currentChatId);
-            const styleMode = (chat && chat.bilingualBubbleStyle) || 'under';
-            if (chat && chat.koreanModeEnabled && styleMode === 'under') {
-                /* 拦截原有的 400ms 长按菜单 */
-                clearTimeout(longPressTimer);
-                _dictWordLongPressTimer = setTimeout(function () {
-                    const word = dictWord.dataset.word || dictWord.textContent.trim();
-                    dictWord.classList.add('dict-word-selected');
-                    if (window.DictCard) window.DictCard.show(word);
-                }, 500);
-                return;
-            }
         }
 
         const messageWrapper = e.target.closest('.message-wrapper');
@@ -681,12 +637,10 @@ function setupChatRoom() {
     });
     messageArea.addEventListener('touchend', () => {
         clearTimeout(longPressTimer);
-        clearTimeout(_dictWordLongPressTimer);
         clearTimeout(csBgLongPressTimer);
     });
     messageArea.addEventListener('touchmove', () => {
         clearTimeout(longPressTimer);
-        clearTimeout(_dictWordLongPressTimer);
         clearTimeout(csBgLongPressTimer);
     });
 
@@ -722,17 +676,6 @@ function setupChatRoom() {
         if (_mouseLPOpen) { e.stopPropagation(); e.preventDefault(); }
     }, true);
 
-    /* 点击消息区以外的地方时，清除所有单词选中 */
-    document.addEventListener('click', function (e) {
-        if (e.target.closest('.dict-overlay')) return; /* 词典卡片内部的点击不清除（遮罩点击也不清除，因为 DictCard.hide 后下一行再清） */
-        if (e.target.closest('.dict-word')) return; /* 单词本身的 toggle 不清除 */
-        const prevSelected = document.querySelector('.dict-word-selected');
-        if (prevSelected) {
-            prevSelected.classList.remove('dict-word-selected');
-            if (window.DictCard) window.DictCard.hide();
-        }
-    }, true);
-    
     const messageEditForm = document.getElementById('message-edit-form');
     if(messageEditForm) {
         messageEditForm.addEventListener('submit', (e) => {
@@ -845,18 +788,15 @@ function openChatRoom(chatId, type) {
     const subtitle = document.getElementById('chat-room-subtitle');
     if (type === 'private') {
         const isAltTheirs = !!(chat.altOf && chat.altSide === 'theirs');
+        /* 顶栏状态只认 AI 的 [角色更新状态为：…] 标记，进聊天就按记录重算一次
+           （名字/空格/冒号写歪也认，旧值卡死会被纠正）；小号也重算，但记录里没标记时保留原状态、不显示「在线」。
+           不要从状态栏卡片的 HTML 里抓文字（那会抓到模板自己的标题/预设名）。 */
+        if (typeof recalculateChatStatus === 'function') recalculateChatStatus(chat);
         const statusText = String(chat.status || '').trim();
         /* 角色小号默认顶部不显示状态栏（也不显示「在线」）；开启状态栏并生成状态后才显示 */
         const hideAltEmptyStatus = isAltTheirs && !statusText;
         subtitle.style.display = (chat.showStatus !== false && !hideAltEmptyStatus) ? 'flex' : 'none';
         chatRoomStatusText.textContent = isAltTheirs ? statusText : (statusText || '在线');
-        /* 顶栏状态只认 AI 的 [角色更新状态为：…] 标记；
-           不要从状态栏卡片的 HTML 里抓文字（那会抓到模板自己的标题/预设名）。
-           这里按聊天记录重算一次，顺带修复之前被抓成模板名的旧数据。 */
-        if (typeof recalculateChatStatus === 'function' && !isAltTheirs) {
-            recalculateChatStatus(chat);
-            chatRoomStatusText.textContent = String(chat.status || '').trim() || '在线';
-        }
         if (typeof applyStatusDotColor === 'function') applyStatusDotColor(chat.id);
     } else {
         subtitle.style.display = 'none';

@@ -219,6 +219,7 @@ function setupGroupChatSystem() {
                     if (group) {
                         group.chatBg = compressedUrl;
                         if (typeof setChatRoomBgImage === 'function') setChatRoomBgImage(compressedUrl);
+                        if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
                         await saveData();
                         showToast('聊天背景已更换');
                     }
@@ -236,6 +237,7 @@ function setupGroupChatSystem() {
             if (group) {
                 group.chatBg = '';
                 if (typeof setChatRoomBgImage === 'function') setChatRoomBgImage(null);
+                if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
                 await saveData();
                 showToast('聊天背景已恢复默认');
             }
@@ -1828,6 +1830,7 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `2. **严格遵守世界书**：世界书中的条目是你必须遵守的世界规则和背景设定。如果世界书中说”不要提到某个人”或”某个事件不能发生”，你必须严格遵守，绝对不能违反。\n`;
     prompt += `3. **严格遵守用户要求**：如果用户（${group.me.nickname}）在对话中提出任何要求（如”不要提到某个人”、”不要做某事”），你必须严格遵守，即使这与人设或世界书冲突，也以用户要求为最高优先级。\n\n`;
 
+    if (sbOn('time') && typeof todayCalendarHint === 'function') prompt += todayCalendarHint(new Date()) + '\n';
     if (worldBooksBefore) {
         prompt += `【世界书 - 背景设定】\n${worldBooksBefore}\n\n`;
     }

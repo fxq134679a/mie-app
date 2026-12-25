@@ -2,7 +2,7 @@
    A 模式 · 枫枝螃蟹：聊天页顶栏下挂一只吊在枫枝上的小蟹
    组件本体 js/lib/maple-crab/（TangfanOVO/curio，MIT；螃蟹身子来自
    clawd-tank，MIT，署名见 js/lib/maple-crab/CREDITS.md）
-   开关在捉宠面板的「桌宠设置」里，默认开；配置存 localStorage.mieMapleCrab
+   开关在捉宠面板的「桌宠设置」里，默认关；配置存 localStorage.mieMapleCrab
    ============================================================ */
 (function () {
     'use strict';
@@ -48,12 +48,14 @@
         paintOff(app);
     }
 
+    const DEF_VER = 2; // v2：枫枝螃蟹默认关（旧配置也一次性关掉，之后手动开才保留）
     function read() {
         let v = null;
         try { v = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { v = null; }
         if (!v || typeof v !== 'object') v = {};
         if (typeof v.set !== 'object' || !v.set) v.set = {};
-        if (v.on === undefined) v.on = true;
+        if (v.mv !== DEF_VER) { v.on = false; v.mv = DEF_VER; }
+        else if (typeof v.on !== 'boolean') v.on = false;
         return v;
     }
     function write(patch) {
@@ -62,7 +64,7 @@
         return v;
     }
 
-    function isOn() { return read().on !== false; }
+    function isOn() { return read().on === true; }
 
     /* 顶栏在 A 模式是绝对定位的浮层，组件按「顶栏占一行」来量位置，
        所以把量到的顶栏下沿喂给 CSS 变量，那一排才不会被顶栏盖住 */
@@ -105,7 +107,7 @@
             places: [],
             unread: [],
             hints: false,
-            shown: st.on !== false,
+            shown: st.on === true,
             sets: window.MapleCrab.defaultSets(),
             onSettings: (s) => {
                 const keep = Object.assign({}, s);

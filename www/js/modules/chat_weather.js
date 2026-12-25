@@ -139,8 +139,7 @@
         };
     }
 
-    const CALM_FLOOR = 20;   // 数值低于这档就按平静算
-
+    
     function emotions() {
         const p = prefs();
         if (!Array.isArray(p.emotions) || !p.emotions.length) {
@@ -682,24 +681,11 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
         }
     }
 
-    // ── 该画哪一档：第 3、4 步接进来 ──
+    // ── 该画哪一档：默认走平静氛围 ──
     function emotionPlan(chat) {
         const p = prefs();
         const calmLook = p.calmLook || 'calm';
-        const calm = { look: calmLook, tint: LOOK_TINT[calmLook] || 'none', value: 0, name: '' };
-        if (!chat || !window.ChatBlackbox || !ChatBlackbox.enabled(chat)) return calm;
-        let st = null;
-        try { st = ChatBlackbox.stateFor(chat); } catch (e) { return calm; }
-        if (!st || !Array.isArray(st.slots)) return calm;
-        const table = {};
-        emotions().forEach(e => { table[e.key] = e; });
-        let best = null;
-        st.slots.forEach(s => {
-            const e = table[s.key];
-            if (e && s.value >= CALM_FLOOR && (!best || s.value > best.value)) best = { e: e, value: s.value };
-        });
-        if (!best) return calm;
-        return { look: best.e.look, tint: best.e.tint, value: best.value, name: best.e.name };
+        return { look: calmLook, tint: LOOK_TINT[calmLook] || 'none', value: 0, name: '' };
     }
 
     function customPlan() {

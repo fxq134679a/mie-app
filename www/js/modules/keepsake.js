@@ -83,10 +83,18 @@
     // ══════════════ 你的手：长按消息 →「存泡泡」 ══════════════
     // 选择要封存的上下文范围 → 写标题、写前情 → 存成一颗你存的泡
     function openSaveDialog(chatId, chatType, messageId) {
+        // C（微信）模式下用 C 自己的微信风轻提示，不弹 Phone 的顶部提示条
+        const notify = (msg, dur) => {
+            if (document.body.classList.contains('c-mode') && typeof window.__cWxToast === 'function') {
+                window.__cWxToast(msg);
+            } else if (typeof showToast === 'function') {
+                showToast(msg, dur);
+            }
+        };
         const chat = chatOf(chatId, chatType);
-        if (!chat) { if (typeof showToast === 'function') showToast('找不到这个聊天'); return; }
+        if (!chat) { notify('找不到这个聊天'); return; }
         const idx = chat.history.findIndex(m => m.id === messageId);
-        if (idx < 0) { if (typeof showToast === 'function') showToast('消息不存在'); return; }
+        if (idx < 0) { notify('消息不存在'); return; }
 
         // 候选：往前 6 条 + 往后 2 条；跳过思维链和被禁上下文的消息
         const from = Math.max(0, idx - 6), to = Math.min(chat.history.length - 1, idx + 2);
@@ -105,6 +113,10 @@
             if (chatType === 'private') return chat.realName || 'Ta';
             return chat.name || '群聊';
         };
+        const isC = document.body.classList.contains('c-mode') && typeof window.__cWxToast === 'function';
+        const dlgTitle = '收藏';
+        const titleLabel = '标题';
+        const preLabel = '备注 · ' + esc(whoName('you')) + '写的';
         const preview = (t) => {
             let s = String(t || '').replace(/\s+/g, ' ').trim();
             // 去掉消息包装壳，只留正文预览
@@ -115,14 +127,14 @@
 
         overlay.innerHTML = `
             <div class="ks-save-modal">
-                <h3>存泡泡</h3>
-                <div class="ks-save-sub">勾选要封进去的那几段（含前前后文），再写一句当时怎么回事——不然过几天就想不起来这段是怎么来的。</div>
+                <h3>${dlgTitle}</h3>
+                <div class="ks-save-sub">勾选要收进去的那几段（含前前后文），再写一句当时怎么回事——不然过几天就想不起来这段是怎么来的。</div>
                 <div class="ks-save-list" id="ks-save-list"></div>
-                <div class="ks-save-field"><label>泡上写的标题</label><input id="ks-save-title" maxlength="20" placeholder="比如：那晚的雨" value="${esc(preview(tapped ? tapped.msg.content : '').slice(0, 12))}"></div>
-                <div class="ks-save-field"><label>前情 · ${esc(whoName('you'))}写的</label><textarea id="ks-save-pre" rows="2" placeholder="这段是怎么来的，写给自己看（可不写）"></textarea></div>
+                <div class="ks-save-field"><label>${titleLabel}</label><input id="ks-save-title" maxlength="20" placeholder="比如：那晚的雨" value="${esc(preview(tapped ? tapped.msg.content : '').slice(0, 12))}"></div>
+                <div class="ks-save-field"><label>${preLabel}</label><textarea id="ks-save-pre" rows="2" placeholder="这段是怎么来的，写给自己看（可不写）"></textarea></div>
                 <div class="ks-save-btns">
-                    <button class="cancel">算了</button>
-                    <button class="ok">存起来</button>
+                    <button class="cancel">取消</button>
+                    <button class="ok">收藏</button>
                 </div>
             </div>`;
         document.body.appendChild(overlay);
@@ -149,7 +161,7 @@
         overlay.querySelector('.cancel').onclick = close;
         overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
         overlay.querySelector('.ok').onclick = async () => {
-            if (!selected.size) { if (typeof showToast === 'function') showToast('至少勾一段吧'); return; }
+            if (!selected.size) { notify('至少勾一段吧'); return; }
             const title = overlay.querySelector('#ks-save-title').value.trim();
             const pre = overlay.querySelector('#ks-save-pre').value.trim();
             const chosen = candidates.filter(c => selected.has(c.msg.id));
@@ -160,12 +172,13 @@
             const charName = chatType === 'private' ? (chat.realName || 'Ta') : (chat.name || '群聊');
             await K.add({
                 charId: chatId, charName,
-                who: 'you', t: title || '未命名的一颗泡',
+                who: 'you', t: title || '未命名收藏',
                 ctx: toLines(ctxPart), lines: toLines(linesPart),
                 pre: { you: pre, ta: '' }
             });
             close();
-            if (typeof showToast === 'function') showToast('已存成一颗泡 · 到 Menu 页「收藏库」看看');
+            if (isC) window.__cWxToast('已收藏');
+            else if (typeof showToast === 'function') showToast('已收藏 · 到 Menu 页「收藏库」看看');
         };
     }
     K.openSaveDialog = openSaveDialog;
@@ -173,21 +186,33 @@
     // ══════════════ 你的手 2：多选 →「收藏」 ══════════════
     // 把多选勾中的消息按聊天顺序原封存进收藏库；角色语音条带上已固化的音频，详情页可直接回放。
     K.favoriteMessages = function (chatId, chatType, ids) {
+        const isC = document.body.classList.contains('c-mode') && typeof window.__cWxToast === 'function';
+        const notify = (msg, dur) => {
+            if (isC) window.__cWxToast(msg);
+            else if (typeof showToast === 'function') showToast(msg, dur);
+        };
         const chat = chatOf(chatId, chatType);
-        if (!chat) { if (typeof showToast === 'function') showToast('找不到这个聊天'); return; }
+        if (!chat) { notify('找不到这个聊天'); return; }
         const set = new Set(ids || []);
         const msgs = (chat.history || []).filter(m => set.has(m.id) && !m.isThinking && !m.isWithdrawn);
-        if (!msgs.length) { if (typeof showToast === 'function') showToast('没有可收藏的消息'); return; }
+        if (!msgs.length) { notify('没有可收藏的消息'); return; }
         const charName = chatType === 'private' ? (chat.realName || 'Ta') : (chat.name || '群聊');
         const lines = msgs.map(m => {
             const line = { w: m.role === 'user' ? 'you' : 'ta', text: String(m.content || '') };
-            if (m.genVoiceAudio && m.genVoiceAudio.data) line.aud = m.genVoiceAudio.data; // 语音条固化过的音频（dataURL）
+            const va = (m.voiceAudio && m.voiceAudio.data) ? m.voiceAudio : ((m.genVoiceAudio && m.genVoiceAudio.data) ? m.genVoiceAudio : null);
+            if (va) {
+                line.aud = va.data; // 语音条固化过的音频（dataURL）
+                if (va.duration) line.dur = Number(va.duration);
+            }
             return line;
         });
         const firstText = (lines[0].text || '').replace(/\s+/g, ' ').trim();
-        const title = firstText.slice(0, 12) || (fmtD(Date.now()) + '的对话');
+        const title = (msgs.length === 1 && lines[0].aud)
+            ? ('语音 ' + Math.max(1, Math.round(Number(lines[0].dur) || 1)) + '"')
+            : (firstText.slice(0, 12) || (fmtD(Date.now()) + '的对话'));
         K.add({ charId: chatId, charName, who: 'you', t: title, ctx: [], lines, pre: { you: '', ta: '' }, kind: 'chat' });
-        if (typeof showToast === 'function') showToast('已收藏 · 到 Menu 页「收藏库」看看');
+        if (isC) notify('已收藏');
+        else notify('已收藏 · 到 Menu 页「收藏库」看看');
     };
 
     // ══════════════ ta 的手：⟪封存⟫⟪泡⟫⟪前情⟫ 标记解析 ══════════════
@@ -386,8 +411,13 @@
     }
 
     function closeSheet() {
-        document.getElementById('ks-open').classList.remove('on');
-        S.screen.classList.remove('ks-opened');
+        const op = document.getElementById('ks-open');
+        if (op) {
+            op.classList.remove('on');
+            // 收起后把滚动位置归零：否则滚过一段再关，纸上沿会从屏幕底部露一截
+            setTimeout(() => { if (op && !op.classList.contains('on')) op.scrollTop = 0; }, 320);
+        }
+        if (S.screen) S.screen.classList.remove('ks-opened');
         S.REPLY = 0;
     }
 
@@ -457,12 +487,15 @@
         const hashKey = k => [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
         const wall = m.wall || WALLS[hashKey(m.key || m.id) % WALLS.length];
         const sheet = document.getElementById('ks-sheet');
+        const ctxLines = Array.isArray(m.ctx) ? m.ctx : [];
+        const bodyLines = Array.isArray(m.lines) ? m.lines : [];
+        if (!m.pre || typeof m.pre !== 'object') m.pre = { you: '', ta: '' };
         sheet.innerHTML =
             `<div class="ks-hd"><h2>${esc(m.t)}</h2><div class="r ks-mono"><span>${fmtD(m.timestamp)} · ${nameOf(m)}存的 · 和${esc(m.charName || 'Ta')}</span><span class="more" id="ks-more">···</span></div></div>`
             + `<div id="ks-presum"></div>`
-            + `<div class="ks-card${m.glass ? ' glass' : ''}" data-wall="${wall}">${m.ctx.map(x => row(x, 1)).join('')}${m.lines.map(x => row(x)).join('')}</div>`
+            + `<div class="ks-card${m.glass ? ' glass' : ''}" data-wall="${wall}">${ctxLines.map(x => row(x, 1)).join('')}${bodyLines.map(x => row(x)).join('')}</div>`
             + `<div class="ks-drawer ks-mono" id="ks-drawer"><div class="opt">壁纸 ${WALLS.map(w => `<span data-wall="${w}" class="${w == wall ? 'on' : ''}">${({ paper: '米', blue: '蓝', mist: '雾', night: '夜' })[w]}</span>`).join('')}</div>`
-            + `<div class="opt"><span id="ks-glass" class="${m.glass ? 'on' : ''}">玻璃气泡</span><span id="ks-del">删除这颗泡</span></div></div>`
+            + `<div class="opt"><span id="ks-glass" class="${m.glass ? 'on' : ''}">玻璃气泡</span><span id="ks-del">删除这条收藏</span></div></div>`
             + `<div class="ks-sec ks-mono">前情</div><div id="ks-pre"></div>`
             + `<div class="ks-sec ks-mono" id="ks-cmh">评论</div><div id="ks-notes"></div>`;
         document.getElementById('ks-more').onclick = () => document.getElementById('ks-drawer').classList.toggle('on');
@@ -489,10 +522,10 @@
                     K.remove(m.id);
                     closeSheet();
                     renderList();
-                    if (typeof showToast === 'function') showToast('泡已经破了');
+                    if (typeof showToast === 'function') showToast('收藏已删除');
                 } else {
                     e.target.dataset.armed = '1';
-                    e.target.textContent = '再点一次，泡就破了';
+                    e.target.textContent = '再点一次确认删除';
                 }
             }
         };
@@ -616,7 +649,7 @@
             <div class="ks-cell" data-cid="${esc(e.id)}">
                 <div class="ks-cover${e.custom ? ' is-custom' : ''}">${coverOf(e)}${e.n ? `<i class="num ks-mono">${e.n}</i>` : ''}</div>
                 <div class="nm">${esc(e.name)}</div>
-            </div>`).join('') || `<div class="ks-grid-empty">还没有收藏夹<small>在聊天里长按一条消息，选「存泡泡」，这里就会出现 ta 的收藏夹</small></div>`;
+            </div>`).join('') || `<div class="ks-grid-empty">还没有收藏夹<small>在聊天里长按一条消息，选「收藏」，这里就会出现 ta 的收藏夹</small></div>`;
         box.onclick = ev => {
             const cell = ev.target.closest('.ks-cell');
             if (!cell) return;
@@ -796,6 +829,7 @@
 
     // ── 列表渲染：搜索 + 按角色分组，按最近碰过排序 ──
     function renderList() {
+        if (S.screen && S.screen.classList.contains('c-wx')) { renderWxList(); return; }
         const box = document.getElementById('ks-list');
         if (!box) return;
         let L = filtered().slice().sort((a, b) => (b.touch || b.timestamp) - (a.touch || a.timestamp));
@@ -844,9 +878,563 @@
         }
     }
 
+    // ══════════════ 微信模式专用：仿微信「收藏」列表页 ══════════════
+    const WX_TABS = [
+        { id: 'all', label: '全部' },
+        { id: 'chat', label: '聊天记录' },
+        { id: 'status', label: '状态栏' },
+        { id: 'phone', label: '角色手机' }
+    ];
+    const WX_VOICE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2.6" y="9.6" width="2.2" height="4.8" rx="1.1"/><rect x="6.9" y="6.4" width="2.2" height="11.2" rx="1.1"/><rect x="11.2" y="4" width="2.2" height="16" rx="1.1"/><rect x="15.5" y="7.2" width="2.2" height="9.6" rx="1.1"/><rect x="19.8" y="9.9" width="2.2" height="4.2" rx="1.1"/></g></svg>';
+
+    function wxTime(ts) {
+        const n = Number(ts);
+        const d = new Date(isFinite(n) && n > 0 ? n : Date.now());
+        const now = new Date();
+        const dayStart = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+        const diff = Math.round((dayStart(now) - dayStart(d)) / DAY);
+        if (diff <= 0) return '今天';
+        if (diff === 1) return '昨天';
+        if (diff < 7) return '星期' + '日一二三四五六'.charAt(d.getDay());
+        if (d.getFullYear() === now.getFullYear()) return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+        return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    }
+
+    function wxCharLabel(m) {
+        try {
+            const c = ((window.db && db.characters) || []).find(x => x.id === m.charId);
+            if (c) return String(c.remarkName || '').trim() || c.realName || c.name || m.charName || 'Ta';
+        } catch (e) { /* ignore */ }
+        return m.charName || 'Ta';
+    }
+
+    // 收藏里保存的角色/用户信息（老数据用 db.characters 兜底）
+    function wxRoleInfo(m) {
+        let c = null;
+        try { c = ((window.db && db.characters) || []).find(x => x.id === m.charId) || null; } catch (e) { /* ignore */ }
+        const roleReal = String(m.roleName || (c && (c.realName || c.name)) || m.charName || 'Ta').trim();
+        const roleRemark = String(m.roleRemark != null ? m.roleRemark : ((c && c.remarkName) || '')).trim();
+        const myName = String(
+            m.myName ||
+            (c && (c.myRemarkName || c.myName)) ||
+            (window.duoC && window.duoC.myName) ||
+            window.myName || '我'
+        ).trim();
+        const myAvatar = m.myAvatar || (c && c.myAvatar) || (window.duoC && window.duoC.myAvatar) || window.myAvatar || '';
+        const roleAvatar = (c && c.avatar) || '';
+        return { roleReal, roleRemark, myName, myAvatar, roleAvatar };
+    }
+
+    // 把收藏里的每一行解析成聊天记录可用的形状（兼容老数据纯 {w,text}）
+    function wxLineInfos(m) {
+        const rawLines = Array.isArray(m.lines) ? m.lines : [];
+        const parseImgs = (raw) => {
+            const sm = String(raw || '').match(/^\[[^\[\]]*?(?:发来的照片\/视频|发送的表情包|表情包)[：:]([\s\S]*?)\]$/);
+            if (!sm) return [];
+            const found = sm[1].match(/(https?:\/\/[^\s,，\]\)]+|data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)/g) || [];
+            return found.slice(0, 4);
+        };
+        return rawLines.map((l, idx) => {
+            const obj = Array.isArray(l) ? { w: l[0], text: l[1] } : (l || {});
+            const w = obj.w === 'you' ? 'you' : 'ta';
+            const raw = String(obj.text == null ? '' : obj.text);
+            let type = String(obj.type || '');
+            const aud = obj.aud || (obj.voice && obj.voice.data) || '';
+            let dur = Number(obj.dur || obj.duration || (obj.voice && obj.voice.duration) || 0);
+            const vMatch = raw.match(/^\[(?:.*?)的语音[：:]([\s\S]*?)\]$/);
+            const transcript = String(obj.transcript || (vMatch ? vMatch[1] : '')).trim();
+            let imgs = [];
+            if (Array.isArray(obj.imgs) && obj.imgs.length) imgs = obj.imgs.filter(Boolean).slice(0, 4);
+            else if (obj.img) imgs = [obj.img];
+            if (!imgs.length) imgs = parseImgs(raw);
+            const isVoice = type === 'voice' || !!aud || !!vMatch || !!obj.voice;
+            if (isVoice) type = 'voice';
+            else if (type === 'image' || imgs.length) type = 'image';
+            else type = 'text';
+            if (type === 'voice' && !dur) {
+                dur = Math.max(1, Math.round(String(transcript || raw).replace(/\s+/g, '').length * 0.18));
+            }
+            const text = type === 'text' ? (wxStripText(raw) || String(obj.t || '')) : '';
+            let quote = null;
+            if (obj.quote) {
+                const qc = typeof obj.quote === 'string' ? obj.quote : obj.quote.content;
+                const qn = typeof obj.quote === 'object' ? (obj.quote.name || '') : '';
+                if (String(qc || '').trim()) quote = { name: String(qn || '').trim(), content: String(qc).replace(/\s+/g, ' ').trim() };
+            }
+            return {
+                idx, w, raw, type, aud,
+                dur: Math.max(1, Math.round(dur || 1)),
+                transcript, imgs, text, quote,
+                ts: Number(obj.ts || obj.timestamp || 0) || 0,
+                senderKey: String(obj.senderKey || (w === 'you' ? 'me' : ('ta:' + (obj.senderName || '')))),
+                senderName: String(obj.senderName || ''),
+                senderAvatar: String(obj.senderAvatar || '')
+            };
+        });
+    }
+
+    function wxSenderLabel(m, inf) {
+        const ri = wxRoleInfo(m);
+        if (inf.w === 'you') return inf.senderName || ri.myName || '我';
+        if (m.isGroup) return inf.senderName || ri.roleReal || m.charName || 'Ta';
+        const real = String(ri.roleReal || m.charName || 'Ta').trim();
+        const rem = String(ri.roleRemark || '').trim();
+        return (rem && rem !== real) ? (real + '（' + rem + '）') : real;
+    }
+
+    function wxSenderShort(m, inf) {
+        const ri = wxRoleInfo(m);
+        if (inf.w === 'you') return inf.senderName || ri.myName || '我';
+        if (m.isGroup) return inf.senderName || ri.roleReal || m.charName || 'Ta';
+        return ri.roleReal || ri.roleRemark || m.charName || 'Ta';
+    }
+
+    function wxLineSummary(inf) {
+        if (!inf) return '';
+        if (inf.type === 'voice') return '[语音]';
+        if (inf.type === 'image') return '[图片]';
+        return String(inf.text || inf.transcript || '').replace(/\s+/g, ' ').trim() || '[消息]';
+    }
+
+    function wxRecordTitle(m) {
+        if (m && m.recordTitle) return m.recordTitle;
+        const infos = wxLineInfos(m);
+        const ri = wxRoleInfo(m);
+        const hasMe = infos.some(x => x.w === 'you'), hasTa = infos.some(x => x.w !== 'you');
+        if (m.isGroup) return (m.charName || ri.roleReal || '群聊') + '的聊天记录';
+        if (hasMe && hasTa) return ri.myName + '和' + ri.roleReal + '的聊天记录';
+        if (hasMe) return ri.myName + '的聊天记录';
+        return ri.roleReal + '的聊天记录';
+    }
+
+    // 聊天记录详情页标题：双方都有时按微信参考图「角色和用户」（单角色时只显示角色）
+    function wxRecordDetailTitle(m) {
+        const infos = wxLineInfos(m);
+        const ri = wxRoleInfo(m);
+        const hasMe = infos.some(x => x.w === 'you'), hasTa = infos.some(x => x.w !== 'you');
+        if (!m.isGroup && hasMe && hasTa) return ri.roleReal + '和' + ri.myName + '的聊天记录';
+        return wxRecordTitle(m);
+    }
+
+    function wxRecordDate(ts) {
+        const d = new Date(Number(ts) || Date.now());
+        return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    }
+    function wxFullDate(ts) {
+        const d = new Date(Number(ts) || Date.now());
+        return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    }
+    function wxHm(ts) {
+        const d = new Date(Number(ts) || Date.now());
+        return p2(d.getHours()) + ':' + p2(d.getMinutes());
+    }
+    function wxClock(sec) {
+        const n = Math.max(0, Math.round(Number(sec) || 0));
+        return p2(Math.floor(n / 60)) + ':' + p2(n % 60);
+    }
+
+    function wxStripText(raw) {
+        let s = String(raw == null ? '' : raw).trim();
+        if (/^\[(?:.*?)的语音[：:][\s\S]*?\]$/.test(s)) return '[语音]';
+        s = s.replace(/^\[[^\[\]]*?的消息[：:]([\s\S]*?)\]$/, '$1');
+        s = s.replace(/^\[[^\[\]]*?(?:发来的照片\/视频|发送的表情包|表情包)[：:][\s\S]*?\]$/, '[图片]');
+        if (/^data:image\//i.test(s)) return '[图片]';
+        if (/^data:audio\//i.test(s)) return '[语音]';
+        return s.replace(/\s+/g, ' ').trim();
+    }
+
+    function wxPreviewOf(m) {
+        const lines = Array.isArray(m.lines) ? m.lines : [];
+        const out = [];
+        lines.forEach(l => {
+            const t = Array.isArray(l) ? l[1] : (l && l.text);
+            const c = wxStripText(t);
+            if (c) out.push(c);
+        });
+        return out.join('\n');
+    }
+
+    function wxVoiceInfo(m) {
+        if (kindOf(m) !== 'chat') return null;
+        const lines = Array.isArray(m.lines) ? m.lines : [];
+        if (lines.length !== 1) return null;
+        const inf = wxLineInfos(m)[0];
+        if (!inf || inf.type !== 'voice') return null;
+        return { dur: inf.dur, aud: inf.aud, text: inf.raw, transcript: inf.transcript, w: inf.w, senderName: inf.senderName, ts: inf.ts };
+    }
+
+    function wxCardHtml(m) {
+        const k = kindOf(m);
+        const char = wxCharLabel(m);
+        const date = wxTime(m.timestamp);
+        const voice = wxVoiceInfo(m);
+        if (voice) {
+            return `<div class="c-ks-card c-ks-voice" data-id="${esc(m.id)}" role="button">
+                <div class="c-ks-voice-dur">${String(voice.dur).padStart(2, '0')}&quot;</div>
+                <div class="c-ks-voice-tile" aria-hidden="true">${WX_VOICE_SVG}</div>
+                <div class="c-ks-meta"><span class="c-ks-who">${esc(char)}</span><span class="c-ks-time">${esc(date)}</span></div>
+            </div>`;
+        }
+        // 多选收藏的多条聊天消息 → 仿微信「A和B的聊天记录」卡片：标题 + 前两条预览 + 角色备注/日期
+        const infos = (k === 'chat') ? wxLineInfos(m) : [];
+        if (infos.length > 1) {
+            const prev = infos.slice(0, 2).map(inf => {
+                const nm = wxSenderShort(m, inf);
+                return `<div class="c-ks-rec-prev-line">${esc(nm)}：${esc(wxLineSummary(inf))}</div>`;
+            }).join('');
+            return `<div class="c-ks-card c-ks-reccard" data-id="${esc(m.id)}" role="button">
+                <div class="c-ks-rec-title">${esc(wxRecordTitle(m))}</div>
+                <div class="c-ks-rec-prev">${prev}</div>
+                <div class="c-ks-meta"><span class="c-ks-who">${esc(char)}</span><span class="c-ks-time">${esc(wxRecordDate(m.timestamp))}</span></div>
+            </div>`;
+        }
+        let main = '', sub = '';
+        if (k === 'phone' || k === 'status') {
+            main = String(m.t || (k === 'status' ? '状态栏' : '收藏'));
+            sub = k === 'phone' ? wxPreviewOf(m) : '';
+        } else {
+            main = wxPreviewOf(m) || String(m.t || '');
+        }
+        return `<div class="c-ks-card" data-id="${esc(m.id)}" role="button">
+            <div class="c-ks-title ${sub ? 'c-ks-title-1' : 'c-ks-clamp2'}">${esc(main)}</div>
+            ${sub ? `<div class="c-ks-sub c-ks-clamp2">${esc(sub)}</div>` : ''}
+            <div class="c-ks-meta"><span class="c-ks-who">${esc(char)}</span><span class="c-ks-time">${esc(date)}</span></div>
+        </div>`;
+    }
+
+    function wxHit(m, kw) {
+        if (!kw) return true;
+        const infos = wxLineInfos(m);
+        const text = [
+            m.t, m.charName, wxCharLabel(m), wxRecordTitle(m),
+            ...infos.map(inf => [wxSenderShort(m, inf), inf.text, inf.transcript, inf.quote ? inf.quote.content : ''].join(' ')),
+            ...(Array.isArray(m.lines) ? m.lines.map(l => Array.isArray(l) ? l[1] : (l && l.text)) : []),
+            m.pre && m.pre.you, m.pre && m.pre.ta,
+            ...((m.notes || []).map(n => n.t))
+        ].join(' ').toLowerCase();
+        return text.indexOf(kw) >= 0;
+    }
+
+    // ══════════════ 微信模式专用：收藏详情（语音详情 / 聊天记录 / 单条文字） ══════════════
+    const WX_VOICE_DETAIL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11.86 7.45 10.7v2.32Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.55"><path d="M10.6 8.01a6.51 6.51 0 0 1 0 7.7"/><path d="M14.51 4.19a11.95 11.95 0 0 1 0 15.35"/></g></svg>';
+    const WX_DET_DOTS = '<i></i><b></b><i></i>';
+    let wxDetAudio = null;
+
+    function wxDetToast(text) {
+        if (typeof window.__cWxToast === 'function') window.__cWxToast(text);
+        else if (typeof showToast === 'function') showToast(text);
+    }
+
+    function wxStopAud() {
+        if (wxDetAudio) {
+            try { wxDetAudio.pause(); } catch (e) { /* ignore */ }
+            wxDetAudio = null;
+        }
+        const det = document.getElementById('c-ks-detail');
+        if (det) det.querySelectorAll('.playing').forEach(el => el.classList.remove('playing'));
+    }
+
+    function wxPlayVoice(aud, el) {
+        if (!aud) { wxDetToast('这条语音没有保存原声'); return; }
+        const wasPlaying = !!(el && el.classList.contains('playing') && wxDetAudio);
+        wxStopAud();
+        if (wasPlaying) return;
+        const au = new Audio(aud);
+        wxDetAudio = au;
+        if (el) el.classList.add('playing');
+        au.onended = au.onerror = () => {
+            if (el) el.classList.remove('playing');
+            if (wxDetAudio === au) wxDetAudio = null;
+        };
+        try {
+            const p = au.play();
+            if (p && p.catch) p.catch(() => {
+                if (el) el.classList.remove('playing');
+                if (wxDetAudio === au) wxDetAudio = null;
+                wxDetToast('语音播放失败');
+            });
+        } catch (e) {
+            if (el) el.classList.remove('playing');
+            if (wxDetAudio === au) wxDetAudio = null;
+        }
+    }
+
+    function ensureWxDetail() {
+        const screen = document.getElementById('keepsake-screen');
+        if (!screen) return null;
+        let det = document.getElementById('c-ks-detail');
+        if (det) return det;
+        det = document.createElement('div');
+        det.id = 'c-ks-detail';
+        det.className = 'c-ks-detail';
+        det.innerHTML = `
+            <div class="c-ks-det-hd">
+                <button type="button" class="c-ks-det-back" id="c-ks-det-back" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5 7.5 12 15 19.5"/></svg></button>
+                <div class="c-ks-det-hw"><div class="c-ks-det-title" id="c-ks-det-title"></div><div class="c-ks-det-sub" id="c-ks-det-sub"></div></div>
+                <button type="button" class="c-ks-det-more" aria-label="更多"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></g></svg></button>
+            </div>
+            <div class="c-ks-det-scroll" id="c-ks-det-scroll"></div>`;
+        screen.appendChild(det);
+        const bk = det.querySelector('#c-ks-det-back');
+        if (bk) bk.onclick = e => { e.preventDefault(); e.stopPropagation(); closeWxDetail(); };
+        return det;
+    }
+
+    function closeWxDetail() {
+        wxStopAud();
+        const det = document.getElementById('c-ks-detail');
+        if (det) det.classList.remove('on', 'is-record', 'is-voice', 'is-text');
+    }
+
+    function wxRenderVoiceDetail(m, det) {
+        const info = wxVoiceInfo(m) || {};
+        const inf = wxLineInfos(m)[0] || { w: 'ta' };
+        const sender = wxSenderShort(m, { w: info.w || inf.w, senderName: info.senderName || inf.senderName });
+        const when = wxFullDate(info.ts || m.timestamp);
+        const scroll = det.querySelector('#c-ks-det-scroll');
+        det.querySelector('#c-ks-det-title').textContent = '详情';
+        det.querySelector('#c-ks-det-sub').textContent = '';
+        scroll.innerHTML = `
+            <div class="c-ks-det-src"><i></i><span>来自 ${esc(sender)} ${esc(when)}</span><i></i></div>
+            <div class="c-ks-voice-big" id="c-ks-voice-big" role="button" tabindex="0">
+                <span class="c-ks-voice-big-ic">${WX_VOICE_DETAIL_SVG}</span>
+                <span class="c-ks-voice-big-time">${esc(wxClock(info.dur || 1))}</span>
+            </div>
+            <div class="c-ks-det-dots">${WX_DET_DOTS}</div>`;
+        const big = scroll.querySelector('#c-ks-voice-big');
+        if (big) big.onclick = () => wxPlayVoice(info.aud || '', big);
+    }
+
+    function wxRenderTextDetail(m, det) {
+        const inf = wxLineInfos(m)[0] || { w: 'ta', type: 'text', text: '' };
+        const sender = wxSenderShort(m, inf);
+        const when = wxFullDate(inf.ts || m.timestamp);
+        const scroll = det.querySelector('#c-ks-det-scroll');
+        det.querySelector('#c-ks-det-title').textContent = '详情';
+        det.querySelector('#c-ks-det-sub').textContent = '';
+        let body = '';
+        if (inf.type === 'image' && inf.imgs.length) {
+            body = `<div class="c-ks-det-imgs">${inf.imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>`;
+        } else {
+            body = `<div class="c-ks-det-text">${esc(inf.text || wxLineSummary(inf))}</div>`;
+        }
+        if (inf.quote) body += `<div class="c-ks-rec-quote">${esc((inf.quote.name ? inf.quote.name + '：' : '') + inf.quote.content)}</div>`;
+        scroll.innerHTML = `
+            <div class="c-ks-det-src"><i></i><span>来自 ${esc(sender)} ${esc(when)}</span><i></i></div>
+            <div class="c-ks-det-card">${body}</div>
+            <div class="c-ks-det-dots">${WX_DET_DOTS}</div>`;
+    }
+
+    function wxRenderRecordDetail(m, det) {
+        const infos = wxLineInfos(m);
+        const ri = wxRoleInfo(m);
+        const firstTs = infos.map(x => x.ts).filter(Boolean).sort((a, b) => a - b)[0] || m.timestamp;
+        const distinct = new Set(infos.map(x => x.senderKey)).size;
+        const scroll = det.querySelector('#c-ks-det-scroll');
+        det.querySelector('#c-ks-det-title').textContent = wxRecordDetailTitle(m);
+        det.querySelector('#c-ks-det-sub').textContent = wxRecordDate(firstTs);
+        let lastDay = '';
+        let html = '';
+        infos.forEach((inf, i) => {
+            const ts = inf.ts || m.timestamp;
+            const dayKey = wxFullDate(ts);
+            if (lastDay && dayKey !== lastDay) html += `<div class="c-ks-rec-day">${esc(wxRecordDate(ts))}</div>`;
+            lastDay = dayKey;
+            const prev = infos[i - 1];
+            const newRun = i === 0 || inf.senderKey !== prev.senderKey;
+            const showAvatar = newRun;
+            const showName = distinct === 1 ? true : newRun;
+            const avatar = inf.senderAvatar || (inf.w === 'you' ? ri.myAvatar : ri.roleAvatar);
+            const who = wxSenderShort(m, inf);
+            const avatarHtml = showAvatar
+                ? (avatar ? `<img src="${esc(avatar)}" alt="">` : `<span class="c-ks-rec-avtx">${esc(String(who || 'T').slice(0, 1))}</span>`)
+                : '';
+            const nameHtml = showName ? `<span class="c-ks-rec-name">${esc(wxSenderLabel(m, inf))}</span>` : '<span class="c-ks-rec-name"></span>';
+            let content = '';
+            if (inf.type === 'voice') {
+                content = `<div class="c-ks-rec-voice" role="button" data-idx="${i}"><span class="c-ks-rec-vic">${WX_VOICE_DETAIL_SVG}</span><span class="c-ks-rec-vdur">${Math.max(1, Math.round(inf.dur))}&quot;</span></div>`;
+            } else if (inf.type === 'image' && inf.imgs.length) {
+                content = `<div class="c-ks-rec-imgs">${inf.imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>`;
+            } else {
+                content = `<div class="c-ks-rec-text">${esc(inf.text || wxLineSummary(inf))}</div>`;
+            }
+            if (inf.quote) {
+                content += `<div class="c-ks-rec-quote">${esc((inf.quote.name ? inf.quote.name + '：' : '') + inf.quote.content)}</div>`;
+            }
+            html += `<div class="c-ks-rec-row" data-idx="${i}">
+                <div class="c-ks-rec-av">${avatarHtml}</div>
+                <div class="c-ks-rec-body">
+                    <div class="c-ks-rec-head">${nameHtml}<span class="c-ks-rec-time">${esc(wxHm(ts))}</span></div>
+                    ${content}
+                </div>
+            </div>`;
+        });
+        scroll.innerHTML = `<div class="c-ks-rec-list">${html}</div><div class="c-ks-det-dots">${WX_DET_DOTS}</div>`;
+        scroll.querySelectorAll('.c-ks-rec-voice').forEach(el => {
+            const inf = infos[Number(el.dataset.idx)];
+            el.onclick = e => { e.stopPropagation(); wxPlayVoice(inf ? inf.aud : '', el); };
+        });
+        scroll.querySelectorAll('.c-ks-rec-imgs img').forEach(img => {
+            img.onclick = e => {
+                const src = img.getAttribute('src') || '';
+                if (src && typeof openZoom === 'function') openZoom(src);
+            };
+        });
+    }
+
+    function openWxDetail(m) {
+        if (!m) return;
+        const det = ensureWxDetail();
+        if (!det) return;
+        wxStopAud();
+        det.classList.remove('is-record', 'is-voice', 'is-text');
+        const scroll = det.querySelector('#c-ks-det-scroll');
+        if (scroll) scroll.scrollTop = 0;
+        if (wxVoiceInfo(m)) {
+            det.classList.add('is-voice');
+            wxRenderVoiceDetail(m, det);
+        } else if (kindOf(m) === 'chat' && wxLineInfos(m).length > 1) {
+            det.classList.add('is-record');
+            wxRenderRecordDetail(m, det);
+        } else {
+            det.classList.add('is-text');
+            wxRenderTextDetail(m, det);
+        }
+        det.classList.add('on');
+    }
+
+    function openWxCard(m) {
+        if (!m) return;
+        const k = kindOf(m);
+        if (k === 'status') { openStatusViewer(m); return; }
+        if (k === 'phone') { openMem(m); return; }
+        openWxDetail(m);
+    }
+
+    function ensureWxPage() {
+        const screen = document.getElementById('keepsake-screen');
+        if (!screen) return null;
+        let pg = document.getElementById('c-ks-page');
+        if (pg) return pg;
+        pg = document.createElement('div');
+        pg.id = 'c-ks-page';
+        pg.className = 'c-ks-page';
+        pg.innerHTML = `
+            <div class="c-ks-hd">
+                <button type="button" class="c-ks-back" id="c-ks-back" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5 7.5 12 15 19.5"/></svg></button>
+                <div class="c-ks-titlebar">收藏</div>
+                <button type="button" class="c-ks-plus" id="c-ks-plus" aria-label="更多"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 7.4v9.2M7.4 12h9.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="c-ks-scroll">
+                <div class="c-ks-search">
+                    <div class="c-ks-srch-ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.6"/><path d="M20 20l-4.1-4.1"/></svg><span>搜索</span></div>
+                    <input id="c-ks-search" type="text" autocomplete="off" spellcheck="false" aria-label="搜索收藏">
+                </div>
+                <div class="c-ks-tabs" id="c-ks-tabs"></div>
+                <div class="c-ks-list" id="c-ks-list"></div>
+            </div>`;
+        screen.appendChild(pg);
+        const back = pg.querySelector('#c-ks-back');
+        if (back) back.onclick = e => {
+            e.preventDefault();
+            e.stopPropagation();
+            // 微信模式：只收起收藏页，让 C 模式的借用监听把界面还回「我」页；
+            // 不走 B 模式的 switchScreen('more-screen')，避免底下的旧更多页重绘/弹旧引导。
+            if (document.body.classList.contains('c-mode')) {
+                screen.classList.remove('active');
+                screen.classList.remove('ks-opened');
+            } else if (typeof switchScreen === 'function') switchScreen('more-screen');
+            else screen.classList.remove('active');
+        };
+        const si = pg.querySelector('#c-ks-search');
+        const ph = pg.querySelector('.c-ks-srch-ph');
+        if (si) {
+            si.addEventListener('input', () => {
+                S.wxQ = si.value || '';
+                if (ph) ph.style.display = si.value ? 'none' : '';
+                renderWxList();
+            });
+            si.addEventListener('focus', () => { if (ph) ph.style.display = 'none'; });
+            si.addEventListener('blur', () => { if (ph && !si.value) ph.style.display = ''; });
+        }
+        const tb = pg.querySelector('#c-ks-tabs');
+        if (tb) tb.onclick = e => {
+            const chip = e.target.closest('.c-ks-tab');
+            if (!chip) return;
+            S.KIND = chip.dataset.kind || 'all';
+            renderWxList();
+        };
+        const ls = pg.querySelector('#c-ks-list');
+        if (ls) ls.onclick = e => {
+            const card = e.target.closest('.c-ks-card');
+            if (!card) return;
+            const m = K.items.find(x => String(x.id) === String(card.dataset.id));
+            if (m) openWxCard(m);
+        };
+        return pg;
+    }
+
+    function renderWxList() {
+        const screen = document.getElementById('keepsake-screen');
+        if (!screen || !screen.classList.contains('c-wx')) return;
+        const pg = ensureWxPage();
+        if (!pg) return;
+        const tb = pg.querySelector('#c-ks-tabs');
+        const ls = pg.querySelector('#c-ks-list');
+        const kind = WX_TABS.some(t => t.id === S.KIND) ? S.KIND : 'all';
+        if (S.KIND !== kind) S.KIND = kind;
+        if (tb) {
+            tb.innerHTML = WX_TABS.map(t => `<button type="button" class="c-ks-tab${kind === t.id ? ' on' : ''}" data-kind="${t.id}">${esc(t.label)}</button>`).join('');
+        }
+        const kw = String(S.wxQ || '').trim().toLowerCase();
+        const L = K.items
+            .filter(m => (kind === 'all' || kindOf(m) === kind) && wxHit(m, kw))
+            .slice()
+            .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+        if (ls) {
+            ls.innerHTML = L.length
+                ? L.map(wxCardHtml).join('')
+                : '<div class="c-ks-empty">' + (kw ? '没有找到相关收藏' : '暂无收藏') + '</div>';
+        }
+    }
+
+    function openWxKeepsake() {
+        S.screen = document.getElementById('keepsake-screen');
+        S.CHAR = null;
+        S.KIND = 'all';
+        S.wxQ = '';
+        hideSearch();
+        if (!S.screen) return;
+        const sb = document.getElementById('ks-back');
+        if (sb) sb.onclick = closeSheet;
+        const gap = document.getElementById('ks-gapTop');
+        if (gap) gap.onclick = closeSheet;
+        S.screen.classList.add('c-wx');
+        S.screen.classList.remove('in-char');
+        closeWxDetail();
+        const capp = document.getElementById('c-app');
+        S.screen.classList.toggle('c-ks-night', !!(capp && capp.dataset.cTheme === 'night'));
+        const pg = ensureWxPage();
+        if (pg) {
+            const si = pg.querySelector('#c-ks-search');
+            const ph = pg.querySelector('.c-ks-srch-ph');
+            if (si) si.value = '';
+            if (ph) ph.style.display = '';
+        }
+        renderWxList();
+    }
+
     // ══════════════ 对外入口：打开收藏库 ══════════════
     K.open = function () {
+        if (document.body.classList.contains('c-mode')) {
+            openWxKeepsake();
+            return;
+        }
         S.screen = document.getElementById('keepsake-screen');
+        if (S.screen) {
+            S.screen.classList.remove('c-wx');
+            S.screen.classList.remove('c-ks-night');
+        }
         S.CHAR = null;
         S.KIND = 'chat';
         if (S.screen) S.screen.classList.remove('in-char');

@@ -1,7 +1,7 @@
 /* ============================================================
    backup_extras.js — 备份补充模块
    把之前漏掉的独立 IndexedDB / localStorage 数据统一打包和恢复：
-   日历、推特 XSocialDB、吃了么、通话语音、语音接口与音效、
+   日历、推特 XSocialDB、通话语音、语音接口与音效、
    Instagram 本地相册帖子、页面背景美化、情侣空间、叽哩叽哩。
    ============================================================ */
 (function () {
@@ -18,7 +18,7 @@
         // 菜单页 / 搜索框（共用）背景
         'mie_menu_bg_v1', 'mie_menu_bg_kind', 'mie_menu_bg_rot', 'mie_menu_bg_crop',
         'mie_menu_theme', 'mie_menu_card_frost', 'mie_menu_card_blur', 'mie_menu_card_alpha',
-        'mie_menu_bg_presets', 'mie_menu_bg_preset_cur',
+        'mie_menu_bg_presets', 'mie_menu_bg_preset_cur', 'mie_menu_galaxy_cfg_v1', 'mie_menu_galaxy_custom_v1', 'mie_menu_bg_galaxy_cur',
         // 聊天列表日/夜背景
         'mie_chat_list_bg_v1', 'mie_chat_list_style_v1', 'mie_chat_list_variant_v1',
         'mie_chat_list_night_variant_v1', 'mie_chat_list_night_preset',
@@ -394,7 +394,6 @@
         const out = {};
         try { out.calendar = { local: readCalendarLocal() }; } catch (e) { out.calendar = { local: {} }; }
         try { out.xApp = { db: await dumpIdb('XSocialDB') }; } catch (e) { out.xApp = { db: null }; }
-        try { out.haveYouEaten = { db: await dumpIdb('mie-have-you-eaten') }; } catch (e) { out.haveYouEaten = { db: null }; }
         try { out.callAudio = { db: await dumpIdb('uwu_call_db') }; } catch (e) { out.callAudio = { db: null }; }
         try {
             out.voice = {
@@ -414,7 +413,6 @@
         switch (key) {
             case 'calendar': return countLocal(section.local);
             case 'xApp': return countIdbRecords(section.db);
-            case 'haveYouEaten': return countIdbRecords(section.db);
             case 'callAudio': return countIdbRecords(section.db);
             case 'voice': return countIdbRecords(section.db) + countLocal(section.local);
             case 'instagram': return countInstagram(section);
@@ -434,8 +432,6 @@
                 return writeLocalKeys(section.local, replace, CAL_PREFIX);
             case 'xApp':
                 return await restoreIdb('XSocialDB', section.db, replace);
-            case 'haveYouEaten':
-                return await restoreIdb('mie-have-you-eaten', section.db, replace);
             case 'callAudio':
                 return await restoreIdb('uwu_call_db', section.db, replace);
             case 'voice': {
@@ -465,7 +461,7 @@
     async function restoreAll(extras, opts) {
         if (!extras || typeof extras !== 'object') return 0;
         let n = 0;
-        for (const key of ['calendar', 'xApp', 'haveYouEaten', 'callAudio', 'voice', 'instagram', 'pageBackgrounds', 'coupleWidget', 'jili']) {
+        for (const key of ['calendar', 'xApp', 'callAudio', 'voice', 'instagram', 'pageBackgrounds', 'coupleWidget', 'jili']) {
             if (!extras[key]) continue;
             try { n += await restoreSection(key, extras[key], opts); } catch (e) { console.warn('[备份] 恢复扩展数据失败:', key, e); }
         }

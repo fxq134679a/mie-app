@@ -131,10 +131,10 @@
                 },
                 onBuild: function () {
                     // 自己堆好雪人后，角色在旁边也堆一只
-                    later(function () { if (snow && !snow.hasGuest) snow.receive('snowman'); }, 640);
+                    later(function () { if (snow && snow.hasLocal && !snow.hasGuest) snow.receive('snowman'); }, 640);
                 },
-                onImpact: function (el) {
-                    hitAvatar(el);
+                onImpact: function (el, incoming) {
+                    if (!incoming) hitAvatar(el);
                 },
                 onEvent: function (action) {
                     if (action === 'snowball') {

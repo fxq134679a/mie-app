@@ -44,9 +44,7 @@
             saveData().catch(function (e) { console.error('[CMode] saveData failed:', e); }),
             new Promise(function (r) { setTimeout(r, 1500); })
         ]);
-        if (typeof showToast === 'function') {
-            showToast(mode === 'mie' ? '已切换到原生模式，即将刷新' : ('已切换到 ' + mode.toUpperCase() + ' 模式，即将刷新'));
-        }
+        // 切换模式不弹底部提示（直接刷新）
         // 地址栏里的 ?mode= 优先级比数据库高，不清掉会刷新回原模式
         try {
             const u = new URL(location.href);
@@ -141,6 +139,33 @@
 
     const IMG_URL_RE = /^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/[a-z]+;base64,)/i;
 
+    // 通话时长 → 微信气泡里的 mm:ss（历史记录里是「10分36秒」「36秒」等写法）
+    function cCallDurationText(s) {
+        let t = String(s == null ? '' : s).replace(/\s+/g, '').trim();
+        if (!t) return '00:00';
+        let sec = -1, mm;
+        if ((mm = t.match(/^(?:(\d+)分(?:钟)?)?(\d+)秒$/))) sec = (parseInt(mm[1] || '0', 10) || 0) * 60 + (parseInt(mm[2], 10) || 0);
+        else if ((mm = t.match(/^(\d+):(\d{1,2})$/))) sec = (parseInt(mm[1], 10) || 0) * 60 + (parseInt(mm[2], 10) || 0);
+        else if (/^\d+$/.test(t)) sec = parseInt(t, 10) || 0;
+        if (sec < 0) return t;
+        const m = Math.floor(sec / 60), r = sec % 60;
+        return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    // 被撤回消息的原文：优先用 originalContent，兼容旧数据里包着的 [xxx的消息：…] / 语音壳
+    function cRecallOriginal(t) {
+        t = String(t == null ? '' : t).trim();
+        const wm = t.match(/^\s*\[(.+?)的消息[：:]([\s\S]+)\]\s*$/);
+        if (wm) t = wm[2].trim();
+        const vm = t.match(/^\s*\[(?:.+?)的语音[：:]([\s\S]+?)\]\s*$/);
+        if (vm) t = vm[1].trim();
+        const pm = t.match(/^\s*\[(?:.+?)发来的照片\/视频[：:]([\s\S]+?)\]\s*$/);
+        if (pm) t = '[图片]';
+        if (IMG_URL_RE.test(t) || /^data:(?:image|audio)\//i.test(t)) return /^data:audio\//i.test(t) ? '[语音]' : '[图片]';
+        if (t.length > 400 && /^[A-Za-z0-9+/=\s]+$/.test(t)) return '[图片]';
+        return t;
+    }
+
     // 消息解析（参照 a_mode 的 displayOf）→ { who: 'me'|'ai'|'sys'|'hide', text, imgs?, stk?, pk?, name? }
     function displayOf(msg, chat) {
         chat = chat || chatOf(currentChatId, currentChatType);
@@ -149,17 +174,32 @@
             const sm = raw.match(/\[system-display:([\s\S]+?)\]/);
             return { who: 'sys', text: sm ? sm[1].trim() : cleanText(raw) };
         }
-        // 角色思维链：面板开启时显示为可展开的 Thinking 条（微信模式同样可见）
+        // 微信（wechat）模式不显示思维链：思考消息一律隐藏（思维链只在 phone / Claude 模式里显示）
         if (msg.isThinking || /^\s*<(?:thinking|think)>/i.test(raw)) {
-            if (!(chat && chat.thinkingPanelMode === 'on')) return { who: 'hide', text: '' };
-            const thoughtText = thinkingTextOf(msg);
-            return thoughtText ? { who: 'thought', text: thoughtText } : { who: 'hide', text: '' };
+            return { who: 'hide', text: '' };
         }
-        if (msg.isWithdrawn) {
-            const nm = (chat && (chat.remarkName || chat.name)) || '';
-            return { who: 'sys', text: msg.role === 'user' ? '你撤回了一条消息' : (nm ? nm + '撤回了一条消息' : '对方撤回了一条消息') };
+        if (msg.isWithdrawn || /^\s*\[[\s\S]*?撤回了一条消息[：:][\s\S]*\]\s*$/.test(raw)) {
+            const rw = raw.match(/^\s*\[[\s\S]*?撤回了一条消息[：:]([\s\S]*)\]\s*$/);
+            const orig = cRecallOriginal(msg.originalContent || (rw ? rw[1] : ''));
+            const mine = msg.role === 'user';
+            let nm = '';
+            if (!mine) {
+                let mem = null;
+                if (chat && chat.members && msg.senderId) mem = (chat.members.find(x => x.id === msg.senderId) || null);
+                nm = mem ? (mem.groupNickname || mem.realName || mem.name || '') : displayName(chat);
+                nm = String(nm || '').trim();
+            }
+            return {
+                who: 'sys',
+                text: mine ? '你撤回了一条消息' : (nm ? '"' + nm + '" 撤回了一条消息' : '对方撤回了一条消息'),
+                recall: { by: mine ? 'me' : 'ai', original: orig }
+            };
         }
         let m;
+        // 小纸条：显示成纸团气泡（点开摊开看字），正文不外露
+        if (msg.isNote && msg.note && msg.note.text) {
+            return { who: msg.role === 'user' ? 'me' : 'ai', text: '', note: msg.note };
+        }
         // 小小魔法：魔法卡（谁对谁施了魔法）→ 渲染成魔法卡，不走普通气泡
         if (msg.isMagicCard && msg.magicCard) return { who: msg.role === 'user' ? 'me' : 'ai', text: '', magic: msg.magicCard };
         // 拍一拍（仅 WECHAT 模式）：我拍了拍TA / TA拍了拍我
@@ -169,9 +209,12 @@
             return { who: 'pat', text: msg.pat.by === 'me' ? ('我拍了拍' + pnm + psfx) : (pnm + '拍了拍我' + psfx), pat: { by: msg.pat.by } };
         }
         if ((m = raw.match(/\[system-display:([\s\S]+?)\]/))) return { who: 'sys', text: m[1].trim() };
-        // 通话记录 → 不在聊天页显示（角色通过历史记录仍知道通话内容/时长；详情看通话记录页）
+        // 通话记录：微信式白气泡（摄像机线稿图标 + 「通话时长 mm:ss」）
         if ((m = raw.match(/\[(视频|语音)通话记录[：:](.*?)[；;](.*?)[；;](.*?)\]/)))
-            return { who: 'hide', text: '' };
+            return {
+                who: msg.role === 'user' ? 'me' : 'ai', text: '',
+                call: { type: m[1], duration: cCallDurationText(m[3]) }
+            };
         if ((m = raw.match(/\[(.*?)邀请(.*?)加入了群聊\]/)))
             return { who: 'sys', text: m[1] + '邀请' + m[2] + '加入了群聊' };
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
@@ -285,6 +328,13 @@
     // ==================== 已读回执（C 界面内存态，不写进共享数据） ====================
     const readIds = new Set();
     const expandedStacks = new Set();   // 多图折叠：记住哪些消息处于「展开」状态，列表重建后恢复
+    // 微信风长按气泡菜单 / 绿色文字选中 / 多选（仅当前聊天、纯界面态）
+    let cMultiMode = false;
+    let cMultiSel = new Set();
+    let cMultiPrevTitle = '';   // 进入多选前的顶栏标题，退出时恢复
+    let cSelBubble = null;
+    let cCtxMask = null;
+    let cCtxMenu = null;
     function markAllRead(chat) {
         (chat && chat.history || []).forEach(msg => { if (msg.role === 'user') readIds.add(msg.id); });
     }
@@ -297,6 +347,8 @@
     let homeTabBuilt = '';        // 已建好外壳的 tab
     let homeHtml = '';            // 上一次的内容快照（变了才重绘）
     let homeTop = '';             // 上一次顶栏按钮的形态
+    const HOME_SEARCH_SHIFT = { chats: 94, contacts: 46 }; // 首页下滑后搜索框(+iPad横幅)完全滑到顶栏后的位移
+    let homePullRaf = 0;          // 首页滚动隐藏搜索栏的 rAF 句柄
     let borrowTimer = null;       // 正在借用 B 模式的某个页面（C 外壳暂时藏起来）
     let borrowBack = 'me';        // 借完回到哪一栏：「我」页的入口回我，「发现」页的 APP 回发现
     let borrowClosed = null;      // 借来的页面是不是已经关掉
@@ -306,6 +358,7 @@
     let borrowRestore = null;     // 借完不回主页、要回到原来那个界面的场景（聊天页进设置）
     let pageCfg = null;           // 子页面配置
     let pageImg = '';             // 子页面里选的图
+    let cWdraft = { cardId: '', amount: '' }; // 零钱提现草稿：选中的到账银行卡 + 键盘输入的金额（换卡时保留）
     let moSeenTs = (() => {
         try { return Number(localStorage.getItem('mie_c_mo_seen') || 0) || 0; } catch (e) { return 0; }
     })();
@@ -341,6 +394,10 @@
         del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.4 5.6h12.2v12.8H8.4L2.8 12Z"/><path d="m11.6 9.4 5 5.2M16.6 9.4l-5 5.2"/></svg>',
         // 语音气泡里的声波（不带圆圈）
         wavePlain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 7.6 5.6 12l3.8 4.4z" fill="currentColor" stroke="none"/><path d="M13 8.6a4.6 4.6 0 0 1 0 6.8"/><path d="M16.2 6a8.6 8.6 0 0 1 0 12"/></svg>',
+        // 通话气泡里的摄像机线稿（参考图 2：圆角机身 + 右侧镜头）
+        callCam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="6.7" width="12.2" height="10.6" rx="2.1"/><path d="M14.8 10.5 20.3 7.7a.7.7 0 0 1 1.1.6v7.4a.7.7 0 0 1-1.1.6l-5.5-2.8"/></svg>',
+        // 视频缩略图上的播放按钮（白圈 + 白三角）
+        play: '<svg viewBox="0 0 24 24" fill="none" stroke="none"><circle cx="12" cy="12" r="10" fill="rgba(0,0,0,.32)" stroke="#ffffff" stroke-width="1.6"/><path d="M9.8 7.8 16.6 12l-6.8 4.2z" fill="#ffffff"/></svg>',
         back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="15.5 5 8 12 15.5 19"/></svg>',
         chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9.5 5 16.5 12 9.5 19"/></svg>',
         close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
@@ -348,9 +405,12 @@
         dots3h: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5.6" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.4" cy="12" r="1.9"/></svg>',
         star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
         plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7.5v9M7.5 12h9"></path></svg>',
-        // 加号菜单两项（微信实心白图标：聊天气泡 / 人形+号）
+        check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.6 4.6 4.5L19 7.2"/></svg>',
+        // 加号菜单（微信实心白图标：聊天气泡 / 人形+号 / 扫一扫 / 收付款）
         menuGroup: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 4.4c-4.53 0-8.2 3.02-8.2 6.75 0 2.06 1.13 3.9 2.9 5.14l-.72 3.06c-.09.36.3.64.6.44l3.4-1.72c.63.14 1.3.21 2.02.21 4.53 0 8.2-3.02 8.2-6.75S16.53 4.4 12 4.4Z"/></svg>',
-        menuFriend: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="10" cy="7.9" r="3.5"/><path d="M3.4 18.9c.55-3.3 3.3-5.4 6.6-5.4 1.8 0 3.4.6 4.6 1.6v3.8H4.3c-.5 0-.95-.36-.9-.9Z"/><path d="M18.2 11.6c.28 0 .5.22.5.5v1.5h1.5c.28 0 .5.22.5.5v.8c0 .28-.22.5-.5.5h-1.5v1.5c0 .28-.22.5-.5.5h-.8c-.28 0-.5-.22-.5-.5v-1.5h-1.5c-.28 0-.5-.22-.5-.5v-.8c0-.28.22-.5.5-.5h1.5v-1.5c0-.28.22-.5.5-.5h.8Z"/></svg>',
+        menuFriend: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9.3" cy="8" r="4.2"/><path d="M1.8 20.4c.5-4.4 3.6-6.8 7.5-6.8s7 2.4 7.5 6.8Z"/><path d="M18.9 6.9v6.6M15.6 10.2h6.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+        menuScan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.8V7.5A2.5 2.5 0 0 1 7.5 5h2.3"/><path d="M14.2 19h2.3a2.5 2.5 0 0 0 2.5-2.5v-2.3"/><path d="M4.2 12h15.6" stroke-width="2.2"/></svg>',
+        menuPay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.4V5.8A1.8 1.8 0 0 1 5.8 4h2.6"/><path d="M15.6 4h2.6A1.8 1.8 0 0 1 20 5.8v2.6"/><path d="M20 15.6v2.6a1.8 1.8 0 0 1-1.8 1.8h-2.6"/><path d="M8.4 20H5.8A1.8 1.8 0 0 1 4 18.2v-2.6"/><path d="m8.2 11.9 2.6 2.8 5.1-5.6" stroke-width="2.3"/></svg>',
         search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.2"/><path d="m15.6 15.6 4 4"/></svg>',
         heart: '<svg viewBox="0 0 24 24" fill="#fa5151" stroke="none"><path d="M12 20s-7.4-4.6-7.4-9.3A4.2 4.2 0 0 1 12 8.1a4.2 4.2 0 0 1 7.4 2.6C19.4 15.4 12 20 12 20Z"/></svg>',
         cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3.6 8.2h3.1l1.5-2h7.6l1.5 2h3.1v10.4H3.6Z"/><circle cx="12" cy="13.2" r="3.4"/></svg>',
@@ -360,9 +420,11 @@
         tabMe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="8.2" r="3.6"/><path d="M5.4 19.6c.7-3.4 3.4-5.4 6.6-5.4s5.9 2 6.6 5.4"/></svg>',
         // 「我」页列表的彩色线稿图标（微信风格：单一主色描边，24 网格）
         qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.6" y="3.6" width="7" height="7" rx="1.3"/><rect x="13.4" y="3.6" width="7" height="7" rx="1.3"/><rect x="3.6" y="13.4" width="7" height="7" rx="1.3"/><path d="M13.4 13.4h3v3h-3zM18.4 13.4v3M13.4 18.4h3M18.4 18.4h2v2h-2z"/></svg>',
-        iWallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="6.6" width="18.4" height="12.8" rx="2.6"/><path d="M2.8 10.4h18.4"/><path d="M16.4 14.6h2.2"/></svg>',
-        iFav: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 4.2 14.3 9 19.4 9.6 15.7 13.1 16.6 18.2 12 15.6 7.4 18.2 8.3 13.1 4.6 9.6 9.7 9Z"/></svg>',
-        iStk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><g fill="currentColor" stroke="none"><circle cx="9.3" cy="10" r="1.05"/><circle cx="14.7" cy="10" r="1.05"/></g><path d="M8.2 14.1a4.4 3.5 0 0 0 7.6 0"/></svg>',
+        iWallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 11.4a8.2 8.2 0 1 1-2.7-5.9"/><path d="M4.3 20.5l1-4.3"/><path d="M8.2 11.8l2.7 2.6 5.2-5.5"/></svg>',
+        iFav: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 4 7.6 12 12l8-4.4Z" stroke="#4A90F2"/><path d="M4 7.6v8.8L12 21" stroke="#F4B62B"/><path d="M20 7.6v8.8L12 21" stroke="#F25C5C"/><path d="M12 12v9" stroke="#F4B62B"/></svg>',
+        iChat: '<svg viewBox="0 0 24 24" fill="none" stroke="#2F8CEB" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="4.6" width="17.2" height="14.8" rx="1.6"/><path d="M4.9 16.6l4.2-4.4 3.4 3.1 2.4-2.2 4.4 4.3"/></svg>',
+        iWorks: '<svg viewBox="0 0 24 24" fill="none" stroke="#2E8CEC" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9.2" width="11.2" height="11.2" rx="1.5"/><path d="M6.8 6.2h10.3a1.7 1.7 0 0 1 1.7 1.7v10.3"/><path d="M10 3.6h8.7a1.7 1.7 0 0 1 1.7 1.7V14"/></svg>',
+        iShop: '<svg viewBox="0 0 24 24" fill="none" stroke="#F26B4E" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 5.4h15.2l1.6 4.6a2.7 2.7 0 0 1-2.6 2.8 2.8 2.8 0 0 1-2.3-1.2 2.8 2.8 0 0 1-4.5 0 2.8 2.8 0 0 1-4.5 0 2.8 2.8 0 0 1-2.3 1.2 2.7 2.7 0 0 1-2.6-2.8Z"/><path d="M5 13.6v4.2a2.2 2.2 0 0 0 2.2 2.2h9.6a2.2 2.2 0 0 0 2.2-2.2v-4.2"/><path d="M9 19.8c.4-1.3 1.5-2 3-2s2.6.7 3 2"/></svg>',        iStk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><g fill="currentColor" stroke="none"><circle cx="9.3" cy="10" r="1.05"/><circle cx="14.7" cy="10" r="1.05"/></g><path d="M8.2 14.1a4.4 3.5 0 0 0 7.6 0"/></svg>',
         iBar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.8" y="5.4" width="18.4" height="13.2" rx="2.4"/><path d="M6.2 9.6h11.6M6.2 12.8h8"/></svg>',
         iCot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.5 2"/></svg>',
         iCal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3.4" y="5.4" width="17.2" height="15" rx="2.4"/><path d="M8 3.4v3.6M16 3.4v3.6M3.4 10h17.2"/></svg>',
@@ -371,7 +433,6 @@
         iBub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 11.8a8.4 8.4 0 0 1-8.4 8.4 8.5 8.5 0 0 1-3.6-.8L4.2 21l1.7-4.2a8.4 8.4 0 0 1-1.3-4.5 8.4 8.4 0 1 1 15.8-.5Z"/></svg>',
         iSwap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 9.2h11.2M12.2 5.8l3.4 3.4-3.4 3.4"/><path d="M19.6 14.8H8.4M11.8 11.4 8.4 14.8l3.4 3.4"/></svg>',
         iSet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
-        friendAdd: '<i class="c-friendadd-mask"></i>',
         // 朋友圈那颗是八色风车，颜色是从用户截图里逐瓣取的，所以不走 currentColor
         iMo: '<svg viewBox="0 0 24 24" stroke="none"><path fill="#E1514F" d="M12 12L5.31 4.57A10 10 0 0 1 11.65 2.01Z"/><path fill="#6C5AD8" d="M12 12L12.52 2.01A10 10 0 0 1 18.82 4.69Z"/><path fill="#3D7CC9" d="M12 12L19.43 5.31A10 10 0 0 1 21.99 11.65Z"/><path fill="#1AA0DC" d="M12 12L21.99 12.52A10 10 0 0 1 19.31 18.82Z"/><path fill="#1CB580" d="M12 12L18.69 19.43A10 10 0 0 1 12.35 21.99Z"/><path fill="#8FCC0B" d="M12 12L11.48 21.99A10 10 0 0 1 5.18 19.31Z"/><path fill="#F0C318" d="M12 12L4.57 18.69A10 10 0 0 1 2.01 12.35Z"/><path fill="#E9A83F" d="M12 12L2.01 11.48A10 10 0 0 1 4.69 5.18Z"/></svg>'
     };
@@ -387,6 +448,7 @@
                     <button class="c-hbtn" id="c-back" title="返回">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="15.5 5 8 12 15.5 19"/></svg>
                     </button>
+                    <button class="c-hbtn c-ms-hcancel" id="c-ms-hcancel" type="button">取消</button>
                     <div class="c-title"><span id="c-name">…</span><small id="c-state"></small></div>
                     <button class="c-hbtn c-right" id="c-more" title="更多">
                         <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
@@ -398,12 +460,21 @@
                 <div id="c-typing">对方正在输入…</div>
                 <footer class="c-foot">
                     <button class="c-btn" id="c-voice" title="语音">${IC.wave}</button>
-                    <div class="c-inpwrap">
-                        <div id="c-inp" contenteditable="true" role="textbox" aria-label="输入消息" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
-                        <div class="c-hold" id="c-hold">按住 说话</div>
-                        <button class="c-mic" id="c-mic" title="语音输入">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10.1" y="6.9" width="3.8" height="7.6" rx="1.9"/><path d="M7.5 12.7a4.5 4.5 0 0 0 9 0"/><path d="M12 17.2v2.6"/></svg>
-                        </button>
+                    <div class="c-inpcol">
+                        <div class="c-inpwrap">
+                            <div id="c-inp" contenteditable="true" role="textbox" aria-label="输入消息" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+                            <div class="c-hold" id="c-hold">按住 说话</div>
+                            <button class="c-mic" id="c-mic" title="语音输入">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10.1" y="6.9" width="3.8" height="7.6" rx="1.9"/><path d="M7.5 12.7a4.5 4.5 0 0 0 9 0"/><path d="M12 17.2v2.6"/></svg>
+                            </button>
+                        </div>
+                        <div class="c-quote" id="c-quote">
+                            <div class="c-quote-body">
+                                <span class="c-quote-lbl" id="c-quote-lbl"></span>
+                                <span class="c-quote-txt" id="c-quote-txt"></span>
+                            </div>
+                            <button type="button" class="c-quote-x" id="c-quote-x" aria-label="取消引用"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+                        </div>
                     </div>
                     <button class="c-btn" id="c-stk" title="表情包">${IC.smile}</button>
                     <button class="c-btn" id="c-imgbtn" title="更多">${IC.plus}</button>
@@ -469,16 +540,27 @@
 
         // --- 聊天页顶栏 ---
         document.getElementById('c-back').addEventListener('click', openCHome);
+        document.getElementById('c-ms-hcancel').addEventListener('click', exitCMultiSelect);
         // 右上角三个点＝进这个角色的设置页（原来那项「让 TA 回复」改成点自己的头像触发）
         document.getElementById('c-more').addEventListener('click', () => cOpenChatSettings());
+        // 点击顶栏角色名字：打开这个角色的状态栏页面（单聊）
+        const cChatTitle = app.querySelector('#c-cv > .c-header .c-title');
+        if (cChatTitle) {
+            cChatTitle.addEventListener('click', () => openCStatus());
+            cChatTitle.setAttribute('role', 'button');
+            cChatTitle.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCStatus(); }
+            });
+        }
 
         // --- 主页：底栏 + 顶栏加号 + 列表点击（事件委托，重绘后仍有效） ---
         document.querySelectorAll('#c-hv .c-tab').forEach(btn => btn.addEventListener('click', () => setCTab(btn.dataset.tab)));
         document.getElementById('c-addbtn').addEventListener('click', (e) => {
-            if (cTab === 'contacts') { openCAddFriend(); return; }
             openCMenu(e.currentTarget, [
                 { t: '发起群聊', ic: IC.menuGroup, f: openCGroupCreate },
-                { t: '添加朋友', ic: IC.menuFriend, f: openCAddFriend }
+                { t: '添加朋友', ic: IC.menuFriend, f: openCAddFriend },
+                { t: '扫一扫', ic: IC.menuScan, f: function () { /* 仅展示，不触发功能 */ } },
+                { t: '收付款', ic: IC.menuPay, f: function () { /* 仅展示，不触发功能 */ } }
             ]);
         });
         const homeBody = app.querySelector('#c-home-body');
@@ -540,6 +622,8 @@
             closeCPage();
         });
         document.getElementById('c-page-r').addEventListener('click', () => {
+            const rb = document.getElementById('c-page-r');
+            if (rb && rb.disabled) return;
             if (pageCfg && typeof pageCfg.onOk === 'function') {
                 try { pageCfg.onOk(document.getElementById('c-page-body')); } catch (e) { console.error('[CMode] page ok failed:', e); }
             }
@@ -553,6 +637,7 @@
         const box = app.querySelector('#c-inp');
         const send = app.querySelector('#c-send');
         send.addEventListener('click', () => cSend());
+        app.querySelector('#c-quote-x').addEventListener('click', () => cClearQuote());
         // Enter 发送（桌面端；移动端用发送键），Shift+Enter 换行；输入法组合中不触发
         box.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) {
@@ -594,24 +679,68 @@
         app.querySelector('#c-list').addEventListener('click', (e) => {
             if (e.target.closest('.c-av.me')) cTrigger();
         });
-        // 拍一拍（仅 WECHAT 模式）：双击角色头像 → 我拍了拍 TA
+        // 拍一拍（仅 WECHAT 模式）：单击角色头像打开资料卡，双击仍是「我拍了拍 TA」。
+        // 单击延迟 260ms 等第二下：第二下在双击窗口内就取消打开资料卡、改拍一拍。
         let cPatLast = { mid: '', t: 0 };
+        let cAvTapTimer = null;
         app.querySelector('#c-list').addEventListener('click', (e) => {
             const av = e.target.closest('.c-av');
-            if (!av || av.classList.contains('me')) return;
+            if (!av || av.classList.contains('me')) {
+                // 点了列表里其它地方（或自己的头像）：取消还没触发的角色资料卡
+                if (cAvTapTimer) { clearTimeout(cAvTapTimer); cAvTapTimer = null; }
+                cPatLast = { mid: '', t: 0 };
+                return;
+            }
             const row = av.closest('.c-row');
             if (!row) return;
             const now = Date.now();
             if (cPatLast.mid === row.dataset.mid && now - cPatLast.t <= 420) {
                 cPatLast = { mid: '', t: 0 };
+                if (cAvTapTimer) { clearTimeout(cAvTapTimer); cAvTapTimer = null; }
                 doCPat();
             } else {
                 cPatLast = { mid: row.dataset.mid, t: now };
+                if (currentChatType !== 'private') return;
+                if (cAvTapTimer) clearTimeout(cAvTapTimer);
+                cAvTapTimer = setTimeout(() => {
+                    cAvTapTimer = null;
+                    cPatLast = { mid: '', t: 0 };
+                    openCChatProfile(true);
+                }, 260);
             }
         });
         app.querySelector('#c-list').addEventListener('click', (e) => {
+            // 角色撤回消息：点一下展开 / 收起被撤回的原文
+            const rec = e.target.closest('.c-recall.can-open .c-recall-t');
+            if (rec) {
+                const wrap = rec.closest('.c-recall');
+                if (wrap) {
+                    const mid = wrap.dataset.mid || '';
+                    const open = !wrap.classList.contains('open');
+                    wrap.classList.toggle('open', open);
+                    rec.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    if (open) cRecallOpen.add(mid); else cRecallOpen.delete(mid);
+                }
+                return;
+            }
             const vb = e.target.closest('.c-bub.voice');
-            if (vb) { cPlayVoice(vb); return; }
+            if (vb) {
+                // 点语音：播放同时在下边展开「转文字」白色气泡（再点收起）
+                const mid = vb.dataset.mid;
+                let tEl = null;
+                if (vb.parentElement) {
+                    Array.prototype.forEach.call(vb.parentElement.querySelectorAll('.c-vtxt'), (el) => {
+                        if (el.dataset.vtxt === mid) tEl = el;
+                    });
+                }
+                if (tEl) {
+                    const open = !tEl.classList.contains('on');
+                    tEl.classList.toggle('on', open);
+                    if (open) cVoiceTxtOpen.add(mid); else cVoiceTxtOpen.delete(mid);
+                }
+                cPlayVoice(vb);
+                return;
+            }
             const sg = e.target.closest('.c-song');
             if (sg && window.Haimian) window.Haimian.togglePlay(sg);
         });
@@ -630,12 +759,10 @@
         const cList = app.querySelector('#c-list');
         let cLongPressTimer = null, cLongPressFired = false;
         const cFireLongPress = (row, x, y) => {
-            if (typeof handleMessageLongPress !== 'function' || !row || !row.dataset.mid) return;
-            const bubble = row.querySelector('.c-bub') || row;
-            bubble.dataset.id = row.dataset.mid; // handleMessageLongPress 读 dataset.id
+            if (cMultiMode || !row || !row.dataset.mid) return;
             cLongPressFired = true;
             setTimeout(() => { cLongPressFired = false; }, 600); // 吞掉长按松手的那一下 click
-            try { handleMessageLongPress(bubble, x, y); }
+            try { openCMessageMenu(row, x, y); }
             catch (e) { console.error('[CMode] long press failed:', e); }
         };
         cList.addEventListener('touchstart', (e) => {
@@ -655,6 +782,7 @@
             if (!row) return;
             e.preventDefault();
             clearTimeout(cLongPressTimer);
+            if (cCtxMenu) return; // 触摸长按已弹出菜单时，压掉紧随其后的系统 contextmenu，不重复重建
             cFireLongPress(row, e.clientX, e.clientY);
         });
         // 桌面端：鼠标左键按住 500ms 触发长按菜单（右键 contextmenu 上面已接）
@@ -681,6 +809,15 @@
             e.stopPropagation();
             e.preventDefault();
         }, true);
+        // 多选态：点任意一条消息＝勾选/取消，不再触发头像/语音/红包等点按
+        cList.addEventListener('click', (e) => {
+            if (!cMultiMode) return;
+            const row = e.target.closest('.c-row');
+            if (!row || !row.dataset.mid) return;
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            toggleCMultiMsg(row.dataset.mid);
+        }, true);
 
         // --- 拆红包弹窗：点背景关闭（purr：onclick="hide('m-pk')"） ---
         app.querySelector('#c-m-pk').addEventListener('click', () => {
@@ -703,7 +840,7 @@
         app.appendChild(menuEl);
         const ar = anchor.getBoundingClientRect();
         const mh = menuEl.offsetHeight, mw = menuEl.offsetWidth;
-        let top = ar.bottom + 6;
+        let top = ar.bottom + 10;
         if (top + mh > window.innerHeight - 8) top = Math.max(8, ar.top - mh - 6);
         menuEl.style.top = top + 'px';
         menuEl.style.left = Math.max(8, Math.min(ar.right - mw, window.innerWidth - mw - 8)) + 'px';
@@ -724,40 +861,1231 @@
         }, 0);
     }
 
-    // ==================== 加号菜单：发起群聊 / 添加朋友（复用 Phone 模式的两个弹窗） ====================
-    // 这两个弹窗在 .phone-screen（fixed 层叠上下文）里，z-index 再高也压不过 #c-app。
+    // ==================== 微信风长按气泡菜单 / 绿色选中文字 / 多选（C 专属） ====================
+    function cMsgPlainText(msg, chat) {
+        if (!msg) return '';
+        const info = displayOf(msg, chat) || {};
+        return String(info.text || '').trim();
+    }
+
+    // 微信风轻提示（居中深色小方块，和 Phone 顶部白条区分开）
+    function cWxToast(text) {
+        const app = document.getElementById('c-app');
+        if (!app) { if (typeof showToast === 'function') showToast(text); return; }
+        app.querySelectorAll('.c-wx-toast').forEach((el) => el.remove());
+        const el = document.createElement('div');
+        el.className = 'c-wx-toast';
+        el.textContent = String(text || '');
+        app.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('on'));
+        clearTimeout(cWxToast._timer);
+        cWxToast._timer = setTimeout(() => {
+            el.classList.remove('on');
+            setTimeout(() => el.remove(), 220);
+        }, 1400);
+    }
+    try { window.__cWxToast = cWxToast; } catch (e) { /* ignore */ }
+
+    // 微信风确认框（白底圆角 + 细分隔线 + 取消/红色删除）
+    function cWxConfirm(opts) {
+        opts = opts || {};
+        return new Promise((resolve) => {
+            const host = document.getElementById('c-app') || document.body;
+            const mask = document.createElement('div');
+            mask.className = 'c-wx-dlg-mask';
+            mask.innerHTML = '<div class="c-wx-dlg" role="dialog" aria-modal="true">' +
+                '<div class="c-wx-dlg-body">' +
+                '<div class="c-wx-dlg-title">' + esc(opts.title || '提示') + '</div>' +
+                (opts.text ? '<div class="c-wx-dlg-text">' + esc(opts.text) + '</div>' : '') +
+                '</div><div class="c-wx-dlg-btns">' +
+                '<button type="button" class="c-wx-dlg-btn" data-dlg="cancel">' + esc(opts.cancelText || '取消') + '</button>' +
+                '<button type="button" class="c-wx-dlg-btn ' + (opts.danger ? 'danger' : 'ok') + '" data-dlg="ok">' + esc(opts.okText || '确定') + '</button>' +
+                '</div></div>';
+            let done = false;
+            const finish = (v) => { if (done) return; done = true; mask.remove(); resolve(v); };
+            mask.addEventListener('click', (ev) => { if (ev.target === mask) finish(false); });
+            mask.querySelector('[data-dlg="cancel"]').addEventListener('click', () => finish(false));
+            mask.querySelector('[data-dlg="ok"]').addEventListener('click', () => finish(true));
+            host.appendChild(mask);
+        });
+    }
+
+    // 微信风输入框（新窗口命名等）
+    function cWxPrompt(opts) {
+        opts = opts || {};
+        return new Promise((resolve) => {
+            const host = document.getElementById('c-app') || document.body;
+            const mask = document.createElement('div');
+            mask.className = 'c-wx-dlg-mask';
+            mask.innerHTML = '<div class="c-wx-dlg c-wx-dlg-prompt" role="dialog" aria-modal="true">' +
+                '<div class="c-wx-dlg-body">' +
+                '<div class="c-wx-dlg-title">' + esc(opts.title || '') + '</div>' +
+                '<input type="text" class="c-wx-dlg-input" maxlength="24" placeholder="' + esc(opts.placeholder || '') + '" value="' + esc(opts.value || '') + '">' +
+                '</div><div class="c-wx-dlg-btns">' +
+                '<button type="button" class="c-wx-dlg-btn" data-dlg="cancel">' + esc(opts.cancelText || '取消') + '</button>' +
+                '<button type="button" class="c-wx-dlg-btn ok" data-dlg="ok">' + esc(opts.okText || '确定') + '</button>' +
+                '</div></div>';
+            const input = mask.querySelector('.c-wx-dlg-input');
+            let done = false;
+            const finish = (v) => { if (done) return; done = true; mask.remove(); resolve(v); };
+            mask.addEventListener('click', (ev) => { if (ev.target === mask) finish(null); });
+            mask.querySelector('[data-dlg="cancel"]').addEventListener('click', () => finish(null));
+            mask.querySelector('[data-dlg="ok"]').addEventListener('click', () => finish(input.value));
+            input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); finish(input.value); } });
+            host.appendChild(mask);
+            setTimeout(() => { try { input.focus(); input.select(); } catch (e) { /* ignore */ } }, 30);
+        });
+    }
+
+    function cCopyText(text) {
+        if (!text) { cWxToast('没有可复制的文字'); return; }
+        const done = () => cWxToast('已复制');
+        const fallback = () => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+                document.body.appendChild(ta);
+                ta.select();
+                ta.setSelectionRange(0, ta.value.length);
+                const ok = document.execCommand('copy');
+                ta.remove();
+                if (ok) done(); else cWxToast('复制失败');
+            } catch (e) { cWxToast('复制失败'); }
+        };
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(text).then(done).catch(fallback);
+            } else fallback();
+        } catch (e) { fallback(); }
+    }
+
+    // 微信风「翻译」：只改 C 模式当前会话的显示，不动原消息、不改设置
+    function cTranslateApiConfig(chat) {
+        let cfg = Object.assign({}, (db && db.apiSettings) || {});
+        if (chat && chat.exclusiveApiEnabled && chat.exclusiveApiPreset) {
+            const preset = ((db && db.apiPresets) || []).find((p) => p.name === chat.exclusiveApiPreset);
+            if (preset && preset.data) {
+                cfg = Object.assign({}, cfg, {
+                    url: preset.data.apiUrl || cfg.url,
+                    key: preset.data.apiKey || cfg.key,
+                    model: chat.exclusiveModel || preset.data.model || cfg.model,
+                    provider: preset.data.provider || cfg.provider
+                });
+            }
+        }
+        return cfg;
+    }
+
+    async function cRequestTranslation(text, chat) {
+        const cfg = cTranslateApiConfig(chat);
+        if (!cfg.url || !cfg.key || !cfg.model) throw new Error('请先在“api”应用中完成设置');
+        const cjkCount = (String(text).match(/[\u3400-\u9fff]/g) || []).length;
+        const target = cjkCount > 0 ? '英文' : '简体中文';
+        const sys = '你是翻译助手。请把用户发来的文字翻译成' + target + '。只输出译文，不要解释、不要加引号、不要重复原文。';
+        const key = (typeof getRandomValue === 'function') ? getRandomValue(cfg.key) : cfg.key;
+        const req = buildChatApiRequest(
+            { provider: cfg.provider || 'openai', model: cfg.model, key, url: cfg.url },
+            [{ role: 'system', content: sys }, { role: 'user', content: String(text) }],
+            { temperature: 0.2 }
+        );
+        const res = await fetch(req.endpoint, {
+            method: 'POST', headers: req.headers, body: JSON.stringify(req.requestBody)
+        });
+        if (!res.ok) throw new Error('翻译失败，请稍后再试');
+        const data = await res.json();
+        let out = '';
+        if ((cfg.provider || 'openai') === 'gemini') {
+            out = (((data.candidates || [])[0] || {}).content || {}).parts?.[0]?.text || '';
+        } else {
+            out = (((data.choices || [])[0] || {}).message || {}).content || '';
+        }
+        out = String(out).trim().replace(/^[「『"'“”]+|[」』"'“”]+$/g, '').trim();
+        if (!out) throw new Error('翻译失败，请稍后再试');
+        return out;
+    }
+
+    async function cTranslateMessage(mid) {
+        const chat = chatOf(currentChatId, currentChatType);
+        const msg = findMsgById(mid);
+        if (!chat || !msg) return;
+        const text = cMsgPlainText(msg, chat);
+        if (!text) { cWxToast('没有可翻译的文字'); return; }
+        const old = cTrans.get(mid);
+        if (old && old.open) return;
+        const token = (cTrans._seq = (cTrans._seq || 0) + 1);
+        cTrans.set(mid, { open: true, loading: true, text: '', token });
+        cSync(true);
+        try {
+            const out = await cRequestTranslation(text, chat);
+            const cur = cTrans.get(mid);
+            if (!cur || cur.token !== token || !cur.open) return;
+            cTrans.set(mid, { open: true, loading: false, text: out, token });
+            cSync(true);
+        } catch (e) {
+            const cur = cTrans.get(mid);
+            if (cur && cur.token === token) cTrans.delete(mid);
+            console.error('[CMode] translate failed:', e);
+            cWxToast((e && e.message) ? e.message : '翻译失败，请稍后再试');
+            cSync(true);
+        }
+    }
+
+    function cCancelTranslation(mid) {
+        if (!cTrans.has(mid)) return;
+        cTrans.delete(mid);
+        cSync(true);
+    }
+
+    // 收藏（直接写入 C 的收藏库，提示走微信风；不再触发 Phone 的引导 toast）
+    async function cFavoriteMessages(chat, ids) {
+        if (!chat) return false;
+        if (!(window.Keepsake && typeof window.Keepsake.add === 'function')) { cWxToast('收藏库模块未加载'); return false; }
+        const set = new Set(ids || []);
+        const msgs = (chat.history || []).filter((m) => set.has(m.id) && !m.isThinking && !m.isWithdrawn);
+        if (!msgs.length) { cWxToast('没有可收藏的消息'); return false; }
+        const isPrivate = currentChatType === 'private';
+        const myName = isPrivate
+            ? ((chat.myRemarkName && String(chat.myRemarkName).trim()) || chat.myName || '我')
+            : ((chat.me && chat.me.nickname) || '我');
+        const roleName = isPrivate ? (chat.realName || chat.remarkName || chat.name || 'Ta') : (chat.name || '群聊');
+        const roleRemark = isPrivate ? (chat.remarkName || '') : '';
+        const myAvatar = isPrivate ? (chat.myAvatar || '') : ((chat.me && chat.me.avatar) || '');
+        const lines = msgs.map((m) => {
+            const info = (typeof displayOf === 'function') ? (displayOf(m, chat) || {}) : {};
+            const line = { w: m.role === 'user' ? 'you' : 'ta', text: String(m.content || '') };
+            if (Number(m.timestamp)) line.ts = Number(m.timestamp);
+            // 聊天记录详情用：发送者、头像、消息类型、语音原声/时长、图片、引用。
+            if (m.role === 'user') {
+                line.senderName = myName;
+                line.senderAvatar = myAvatar;
+                line.senderKey = 'me';
+            } else if (isPrivate) {
+                line.senderName = roleName;
+                line.senderAvatar = chat.avatar || '';
+                line.senderKey = 'role';
+            } else {
+                const mem = (chat.members || []).find(x => x.id === m.senderId) || null;
+                const nm = mem ? (mem.groupNickname || mem.realName || mem.name || '') : '';
+                line.senderName = nm || roleName;
+                line.senderAvatar = mem ? (mem.avatar || '') : '';
+                line.senderKey = 'm:' + (m.senderId || nm || 'x');
+            }
+            const va = (m.voiceAudio && m.voiceAudio.data) ? m.voiceAudio : ((m.genVoiceAudio && m.genVoiceAudio.data) ? m.genVoiceAudio : null);
+            if (info.voice || va) {
+                line.type = 'voice';
+                const data = (info.voice && info.voice.data) || (va && va.data) || '';
+                if (data) line.aud = data;
+                const vm = String(m.content || '').match(/\[(?:.+?)的语音[：:]([\s\S]+?)\]/);
+                if (vm) line.transcript = vm[1].trim();
+                const dur = Number((info.voice && info.voice.duration) || (va && va.duration) || 0);
+                if (dur) line.dur = dur;
+            } else if (info.imgs && info.imgs.length) {
+                line.type = 'image';
+                line.imgs = info.imgs.slice(0, 4);
+            } else if (info.stk) {
+                line.type = 'image';
+                line.imgs = [info.stk];
+            } else {
+                line.type = 'text';
+            }
+            if (m.quote && m.quote.content) {
+                let qn = '';
+                if (m.quote.senderId === 'user_me') qn = myName;
+                else if (isPrivate) qn = roleName;
+                else if (typeof cQuoteSenderName === 'function') qn = cQuoteSenderName(m, chat);
+                line.quote = { name: qn, content: String(m.quote.content).replace(/\s+/g, ' ').trim().slice(0, 300) };
+            }
+            return line;
+        });
+        const firstText = (lines[0].text || '').replace(/\s+/g, ' ').trim();
+        const today = (typeof fmtD === 'function') ? fmtD(Date.now()) : new Date().toLocaleDateString('zh-CN');
+        const charName = roleName;
+        let vDur = 0;
+        if (msgs.length === 1 && lines[0].type === 'voice') {
+            vDur = Math.max(1, Math.round(Number(lines[0].dur) || Math.max(1, String(lines[0].transcript || '').replace(/\s+/g, '').length * 0.18)));
+            lines[0].dur = vDur;
+        }
+        const voiceTitle = (msgs.length === 1 && lines[0].type === 'voice') ? ('语音 ' + vDur + '"') : '';
+        const hasMe = msgs.some(m => m.role === 'user'), hasTa = msgs.some(m => m.role !== 'user');
+        const recordTitle = msgs.length > 1
+            ? (!isPrivate ? (roleName + '的聊天记录')
+                : (hasMe && hasTa ? (myName + '和' + roleName + '的聊天记录')
+                    : (hasMe ? (myName + '的聊天记录') : (roleName + '的聊天记录'))))
+            : '';
+        try {
+            await window.Keepsake.add({
+                charId: currentChatId, charName, who: 'you',
+                t: voiceTitle || firstText.slice(0, 12) || (today + '的对话'),
+                ctx: [], lines, pre: { you: '', ta: '' }, kind: 'chat',
+                recordTitle,
+                myName, roleName, roleRemark, myAvatar,
+                isGroup: !isPrivate
+            });
+            cWxToast('已收藏');
+            return true;
+        } catch (e) {
+            console.error('[CMode] favorite failed:', e);
+            cWxToast('收藏失败');
+            return false;
+        }
+    }
+
+    // 撤回（复制 Phone 的 2 分钟规则，但提示与刷新走 C）
+    async function cWithdrawMessage(mid) {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        const msg = (chat.history || []).find((m) => m.id === mid);
+        if (!msg) return;
+        if (Date.now() - (Number(msg.timestamp) || 0) > 2 * 60 * 1000) {
+            cWxToast('超过2分钟的消息无法撤回');
+            return;
+        }
+        msg.isWithdrawn = true;
+        msg.reactions = [];
+        msg.stickers = [];
+        const mm = String(msg.content || '').match(/\[.*?的消息：([\s\S]+?)\]/);
+        const original = mm ? mm[1] : String(msg.content || '');
+        msg.originalContent = original;
+        const myName = (currentChatType === 'private')
+            ? (chat.myName || '你')
+            : ((chat.me && chat.me.nickname) || '我');
+        msg.content = '[' + myName + ' 撤回了一条消息：' + original + ']';
+        readIds.delete(mid);
+        if (currentChatType === 'private' && typeof recalculateChatStatus === 'function') {
+            try { recalculateChatStatus(chat); } catch (e) { /* ignore */ }
+        }
+        try { await saveData(); } catch (e) { /* ignore */ }
+        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+        cSync(true);
+        cWxToast('消息已撤回');
+    }
+
+    // 从这条消息起开一个新窗口（原生 prompt 换成微信风输入框；切换存档后直接刷新 C 聊天）
+    async function cNewWindowAtMessage(mid) {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat || !Array.isArray(chat.history)) return;
+        const idx = chat.history.findIndex((m) => m.id === mid);
+        if (idx < 0) return;
+        try {
+            if (typeof syncChatActiveArchive === 'function') syncChatActiveArchive(chat, true);
+            const source = (typeof getActiveArchive === 'function')
+                ? getActiveArchive(chat)
+                : ((chat.archives || []).find((a) => a.id === chat.activeArchiveId) || (chat.archives || [])[0]);
+            if (!source) { cWxToast('没有可用的存档'); return; }
+            const suggested = (typeof makeArchiveName === 'function')
+                ? makeArchiveName('新窗口')
+                : ('新窗口 · ' + new Date().toLocaleDateString('zh-CN'));
+            const name = await cWxPrompt({ title: '新窗口名称', value: suggested, okText: '打开' });
+            if (name === null) return;
+            const data = (typeof cloneArchiveValue === 'function')
+                ? cloneArchiveValue(source.data)
+                : JSON.parse(JSON.stringify(source.data || {}));
+            data.history = (data.history || []).slice(0, idx + 1);
+            const included = new Set(data.history.map((m) => m.id));
+            if (Array.isArray(data.memoryJournals)) {
+                data.memoryJournals = data.memoryJournals.filter((journal) => {
+                    if (typeof journalBelongsToBranch === 'function') return journalBelongsToBranch(journal, included, idx + 1);
+                    if (journal.startMessageId && journal.endMessageId) {
+                        return included.has(journal.startMessageId) && included.has(journal.endMessageId);
+                    }
+                    return !journal.range || Number(journal.range.end) <= idx + 1;
+                });
+            }
+            if (Array.isArray(data.callHistory)) {
+                data.callHistory = data.callHistory.filter((c) => !c.timestamp || c.timestamp <= (data.history[idx].timestamp || Infinity));
+            }
+            data.lastUserMessageTimestamp = [...data.history].reverse().find((m) => m.role === 'user')?.timestamp || null;
+            const now = Date.now();
+            const archive = {
+                id: (typeof createArchiveId === 'function') ? createArchiveId() : ('archive_' + now + '_' + Math.random().toString(36).slice(2, 8)),
+                name: String(name).trim() || suggested,
+                createdAt: now, updatedAt: now,
+                origin: { archiveId: source.id, archiveName: source.name, messageId: mid, createdAt: now },
+                data
+            };
+            if (!Array.isArray(chat.archives)) chat.archives = [];
+            chat.archives.push(archive);
+            if (typeof applyArchiveData === 'function') applyArchiveData(chat, archive);
+            await saveData();
+            if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+            cSync(true);
+            cWxToast('已在新窗口打开');
+        } catch (e) {
+            console.error('[CMode] new window failed:', e);
+            cWxToast('新窗口打开失败');
+        }
+    }
+
+    // 把 Phone 的消息编辑/新增弹窗搬到 body，避免被 #c-app 压住；关闭后同步 C 聊天
+    function cOpenPhoneModalForChat(modal, successText) {
+        if (!modal) return;
+        if (!modal._cChatHome) modal._cChatHome = modal.parentElement;
+        if (modal.parentElement !== document.body) document.body.appendChild(modal);
+        const form = modal.querySelector('form');
+        if (form && !form._cChatSubmitHooked) {
+            form._cChatSubmitHooked = true;
+            form.addEventListener('submit', () => {
+                const ta = modal.querySelector('#message-edit-textarea');
+                if (ta && ta.value.trim()) modal._cChatSaved = true;
+            });
+        }
+        if (!modal._cChatBackdrop) {
+            modal._cChatBackdrop = true;
+            modal.addEventListener('click', (ev) => {
+                if (ev.target !== modal) return;
+                modal.classList.remove('visible');
+                if (typeof cancelMessageEdit === 'function') { try { cancelMessageEdit(); } catch (e) { /* ignore */ } }
+            });
+        }
+        modal.classList.add('visible');
+        clearInterval(modal._cChatWatch);
+        modal._cChatWatch = setInterval(() => {
+            if (modal.classList.contains('visible')) return;
+            clearInterval(modal._cChatWatch);
+            modal._cChatWatch = null;
+            const saved = !!modal._cChatSaved;
+            modal._cChatSaved = false;
+            if (modal._cChatHome && modal.parentElement === document.body) modal._cChatHome.appendChild(modal);
+            if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+            cSync(true);
+            if (saved && successText) cWxToast(successText);
+        }, 200);
+        setTimeout(() => {
+            if (modal._cChatWatch) { clearInterval(modal._cChatWatch); modal._cChatWatch = null; }
+        }, 120000);
+    }
+
+    function cEditMessage(mid) {
+        if (typeof startMessageEdit !== 'function') { cWxToast('编辑模块未加载'); return; }
+        startMessageEdit(mid);
+        cOpenPhoneModalForChat(document.getElementById('message-edit-modal'), '已保存');
+    }
+
+    function cAddNewMessage(mid) {
+        if (typeof startAddNewMessage !== 'function') { cWxToast('新增模块未加载'); return; }
+        startAddNewMessage(mid);
+        cOpenPhoneModalForChat(document.getElementById('message-edit-modal'), '已添加');
+    }
+
+    function cFidgetBubble(row) {
+        const bubble = row && row.querySelector('.c-bub');
+        const avatar = row && row.querySelector('.c-av');
+        if (!window.BubbleGun || !bubble || !avatar) { cWxToast(window.BubbleGun ? '找不到目标' : '趣味互动模块未加载'); return; }
+        try { window.BubbleGun.fire(bubble, avatar); } catch (e) { console.error('[CMode] bubble gun failed:', e); }
+    }
+
+    // 长按菜单图标：按微信参考图复刻（收藏=立体方块，多选=三行方块+横线+对勾，引用=白圆底双引号），其余用同套白色实心图形
+    const C_WX_CTX_IC = {
+        copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8.7 6V5.2A1.7 1.7 0 0 1 10.4 3.5h7.9A1.7 1.7 0 0 1 20 5.2v7.9a1.7 1.7 0 0 1-1.7 1.7h-.8"/><rect x="4" y="7.6" width="11.2" height="13" rx="2.4" fill="currentColor"/></svg>',
+        fav: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6 21 7.7 12 12.8 3 7.7z"/><path fill="currentColor" d="M3.7 9.6 11.2 13.9v8.5L3.7 18.1z"/><path fill="currentColor" d="M20.3 9.6 12.8 13.9v8.5l7.5-4.3z"/></svg>',
+        del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.2 4.2h5.6c.6 0 1 .4 1 1v1.4H8.2V5.2c0-.6.4-1 1-1z"/><path fill="currentColor" d="M4.4 7.4h15.2v1.9H4.4z"/><path fill="currentColor" d="M6.3 10h11.4l-.8 9.1c-.1 1-.9 1.7-1.9 1.7H9c-1 0-1.8-.7-1.9-1.7z"/><path fill="#4b4b4b" d="M10.1 12.4h1.5v6h-1.5zM12.4 12.4H14v6h-1.5z"/></svg>',
+        multi: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="3" y="3.7" width="3.4" height="3.4"/><rect x="3" y="9.3" width="3.4" height="3.4"/><rect x="3" y="14.9" width="3.4" height="3.4"/><rect x="8.6" y="4.2" width="11.6" height="2.4"/><rect x="8.6" y="9.8" width="11.6" height="2.4"/><rect x="8.6" y="15.4" width="6.4" height="2.4"/></g><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter" d="m14.7 15.9 2.5 2.5 4.6-5.8"/></svg>',
+        quote: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><g fill="#4b4b4b" transform="translate(-0.2 0)"><path d="M9.5 7.7 10.9 8.3 8.7 12h2.3v4.3H7.2v-5z"/><path transform="translate(6.7 0)" d="M9.5 7.7 10.9 8.3 8.7 12h2.3v4.3H7.2v-5z"/></g></svg>',
+        edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.9 5.1 18.9 9.1M4.5 19.5l1-4.3L16.7 4a2.1 2.1 0 0 1 3 0l.3.3a2.1 2.1 0 0 1 0 3L8.8 18.5z"/><path d="M13.4 7.2 16.8 10.6"/></svg>',
+        undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7 4.8 11.2 9 15.4"/><path d="M5 11.2h8.1a5.4 5.4 0 0 1 5.4 5.4v.8"/></svg>',
+        photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><path d="m3.5 16 4.8-4.5 4.2 4 2.8-2.5 5.2 4.6"/><circle cx="16.2" cy="9.2" r="1.4" fill="currentColor" stroke="none"/></svg>',
+        plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+        fidget: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M4 7.2A4.2 4.2 0 0 1 8.2 3h7.6A4.2 4.2 0 0 1 20 7.2v5.1a4.2 4.2 0 0 1-4.2 4.2h-4.2l-3.8 2.9c-.5.4-1.2 0-1.2-.6v-2.6A4.2 4.2 0 0 1 4 12.3zM8.3 11.4a1.15 1.15 0 1 0 0-2.3 1.15 1.15 0 0 0 0 2.3zM12 11.4a1.15 1.15 0 1 0 0-2.3 1.15 1.15 0 0 0 0 2.3zM15.7 11.4a1.15 1.15 0 1 0 0-2.3 1.15 1.15 0 0 0 0 2.3z"/><path fill="currentColor" d="M19.4 2.4l.4 1.2 1.2.4-1.2.4-.4 1.2-.4-1.2-1.2-.4 1.2-.4z"/></svg>',
+        // 复刻微信「问小微」图标：左右两枚竖向白色圆点
+        newchat: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="5.3" y="7.2" width="5.1" height="9.6" rx="2.55"/><rect x="13.6" y="7.2" width="5.1" height="9.6" rx="2.55"/></g></svg>',
+        translate: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.8" y="9" width="11.2" height="11" rx="1.8"/><rect x="9.8" y="3.8" width="11.4" height="11" rx="1.8" fill="#4b4b4b"/></g><text x="8.4" y="17.4" fill="currentColor" font-size="7.2" font-weight="600" font-family="PingFang SC,Microsoft YaHei,Arial,sans-serif" text-anchor="middle">文</text><text x="15.5" y="12" fill="currentColor" font-size="7.2" font-weight="700" font-family="Arial,sans-serif" text-anchor="middle">A</text></svg>',
+        untranslate: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.8" y="9" width="11.2" height="11" rx="1.8"/><rect x="9.8" y="3.8" width="11.4" height="11" rx="1.8" fill="#4b4b4b"/></g><text x="8.4" y="17.4" fill="currentColor" font-size="7.2" font-weight="600" font-family="PingFang SC,Microsoft YaHei,Arial,sans-serif" text-anchor="middle">文</text><text x="15.5" y="12" fill="currentColor" font-size="7.2" font-weight="700" font-family="Arial,sans-serif" text-anchor="middle">A</text><path d="M4.4 4.7 19.5 19.4" stroke="#4b4b4b" stroke-width="3.7" stroke-linecap="round"/><path d="M4.4 4.7 19.5 19.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+        debug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="4.2" width="17.6" height="15.6" rx="3.6"/><path d="M7.4 9.6l2.8 2.4-2.8 2.4M12.6 14.8h4"/></svg>'
+    };
+    function cWxCtxIcon(key) { return C_WX_CTX_IC[key] || C_WX_CTX_IC.edit; }
+
+    function cClearSelection() {
+        if (!cSelBubble) return;
+        const bubble = cSelBubble;
+        cSelBubble = null;
+        try {
+            bubble.classList.remove('c-sel-on');
+            const dots = bubble.querySelector('.c-sel-dots');
+            if (dots) dots.remove();
+            bubble.querySelectorAll('.c-sel-hl').forEach((sp) => {
+                if (!sp.parentNode) return;
+                while (sp.firstChild) sp.parentNode.insertBefore(sp.firstChild, sp);
+                sp.remove();
+            });
+            bubble.normalize();
+        } catch (e) { /* ignore */ }
+    }
+
+    // 微信式绿色文字选中：把气泡内每个文字节点包一层浅绿底，并挂首尾两个绿色圆点手柄
+    function cSelectBubbleText(bubble) {
+        cClearSelection();
+        if (!bubble || !bubble.classList.contains('c-bub')) return;
+        if (bubble.matches('.img, .stk, .voice, .call, .touch')) return;
+        const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT, null);
+        const textNodes = [];
+        while (walker.nextNode()) {
+            const n = walker.currentNode;
+            if (!n.nodeValue || !n.nodeValue.trim()) continue;
+            textNodes.push(n);
+        }
+        if (!textNodes.length) return;
+        textNodes.forEach((n) => {
+            const span = document.createElement('span');
+            span.className = 'c-sel-hl';
+            n.parentNode.insertBefore(span, n);
+            span.appendChild(n);
+        });
+        bubble.classList.add('c-sel-on');
+        cSelBubble = bubble;
+        try {
+            const spans = bubble.querySelectorAll('.c-sel-hl');
+            if (!spans.length) return;
+            const rectOf = (el, which) => {
+                const r = document.createRange();
+                r.selectNodeContents(el);
+                const rs = r.getClientRects();
+                if (!rs.length) return null;
+                return which === 'first' ? rs[0] : rs[rs.length - 1];
+            };
+            const fr = rectOf(spans[0], 'first');
+            const lr = rectOf(spans[spans.length - 1], 'last');
+            const br = bubble.getBoundingClientRect();
+            if (!fr || !lr) return;
+            const wrap = document.createElement('span');
+            wrap.className = 'c-sel-dots';
+            const mk = (x, y, cls) => {
+                const d = document.createElement('i');
+                d.className = 'c-sel-dot ' + cls;
+                d.style.left = (x - br.left) + 'px';
+                d.style.top = (y - br.top) + 'px';
+                wrap.appendChild(d);
+            };
+            mk(fr.left + 1, fr.top + 2, 'start');
+            mk(lr.right - 1, lr.bottom - 2, 'end');
+            bubble.appendChild(wrap);
+        } catch (e) { /* 手柄定位失败不影响高亮 */ }
+    }
+
+    function cCloseMessageMenu() {
+        if (cCtxMenu) { cCtxMenu.remove(); cCtxMenu = null; }
+        if (cCtxMask) { cCtxMask.remove(); cCtxMask = null; }
+        cClearSelection();
+    }
+
+    function openCMessageMenu(row, x, y) {
+        const app = document.getElementById('c-app');
+        const chat = chatOf(currentChatId, currentChatType);
+        const msg = row && row.dataset.mid ? findMsgById(row.dataset.mid) : null;
+        if (!app || !row || !chat || !msg) return;
+        // 清掉可能残留的 Phone 菜单/胶囊条，C 模式绝不展示贴表情胶囊与贴纸入口
+        if (typeof removeContextMenu === 'function') { try { removeContextMenu(); } catch (e) { /* ignore */ } }
+        cCloseMessageMenu();
+
+        const bubble = row.querySelector('.c-bub') || row.querySelector('.c-pk, .c-tr, .c-song') || row;
+        const text = cMsgPlainText(msg, chat);
+
+        // 与 Phone 长按完全同源的判定：决定哪些功能真实可用（不编造微信专属功能，也不放贴贴纸）
+        const isImageRecognitionMsg = msg.parts && msg.parts.some((p) => p.type === 'image');
+        const isVoiceMessage = /\[.*?的语音：.*?\]/.test(msg.content);
+        const isStickerMessage = /\[.*?的表情包：.*?\]|\[.*?发送的表情包：.*?\]/.test(msg.content);
+        const isPhotoVideoMessage = /\[.*?发来的照片\/视频：.*?\]/.test(msg.content);
+        const isTransferMessage = /\[.*?给你转账：.*?\]|\[.*?的转账：.*?\]|\[.*?向.*?转账：.*?\]/.test(msg.content);
+        const isGiftMessage = /\[.*?送来的礼物：.*?\]|\[.*?向.*?送来了礼物：.*?\]/.test(msg.content);
+        const invisibleRegex = chat.showStatusUpdateMsg
+            ? /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/
+            : /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
+        const isInvisibleMessage = invisibleRegex.test(msg.content || '');
+        const isWithdrawn = !!msg.isWithdrawn;
+        const canEditText = !isImageRecognitionMsg && !isVoiceMessage && !isStickerMessage && !isPhotoVideoMessage && !isTransferMessage && !isGiftMessage && !isInvisibleMessage;
+        const canFidget = !isInvisibleMessage && !isVoiceMessage && !isStickerMessage && !isPhotoVideoMessage && !isTransferMessage && !isGiftMessage;
+        const hasKeepsake = !!(window.Keepsake && typeof window.Keepsake.add === 'function');
+
+        // 第一行沿用微信长按布局（复制/收藏/删除/多选/引用），后面接 Phone 长按里真实存在的功能
+        const items = [];
+        if (!isWithdrawn && text) items.push({ t: '复制', ic: 'copy', run: () => cCopyText(text) });
+        if (!isWithdrawn && hasKeepsake) items.push({ t: '收藏', ic: 'fav', run: () => cFavoriteMessages(chat, [msg.id]) });
+        items.push({ t: '删除', ic: 'del', run: () => cDeleteSingleMessage(msg.id) });
+        items.push({ t: '多选', ic: 'multi', run: () => enterCMultiSelect(msg.id) });
+        if (!isWithdrawn && !isInvisibleMessage) items.push({ t: '引用', ic: 'quote', run: () => cStartQuoteReply(msg.id) });
+        const canTranslate = !!text && !isImageRecognitionMsg && !isVoiceMessage && !isStickerMessage && !isPhotoVideoMessage && !isTransferMessage && !isGiftMessage && !isInvisibleMessage;
+        if (!isWithdrawn && canTranslate) {
+            const tr = cTrans.get(msg.id);
+            const trOpen = !!(tr && tr.open);
+            items.push({ t: trOpen ? '取消翻译' : '翻译', ic: trOpen ? 'untranslate' : 'translate', run: () => trOpen ? cCancelTranslation(msg.id) : cTranslateMessage(msg.id) });
+        }
+        if (!isWithdrawn) {
+            if (canEditText) items.push({ t: '编辑', ic: 'edit', run: () => cEditMessage(msg.id) });
+            if (msg.role === 'user') items.push({ t: '撤回', ic: 'undo', run: () => cWithdrawMessage(msg.id) });
+            if (msg.role === 'assistant') {
+                items.push({ t: '接收照片', ic: 'photo', run: () => { if (typeof receiveAirDropPhoto === 'function') receiveAirDropPhoto(msg.id); else cWxToast('投送模块未加载'); } });
+                items.push({ t: '新增', ic: 'plus', run: () => cAddNewMessage(msg.id) });
+            }
+        }
+        // 从这条消息起开一个新窗口（复刻微信「问小微」双圆点图标）；「哒哒哒」「进入/退出调试」按需求在 C 微信风菜单中隐藏
+        items.push({ t: '新窗口', ic: 'newchat', run: () => cNewWindowAtMessage(msg.id) });
+        if (!items.length) return;
+
+        if (text) cSelectBubbleText(bubble);
+
+        const mask = document.createElement('div');
+        mask.className = 'c-wx-ctx-mask';
+        mask.addEventListener('click', cCloseMessageMenu);
+        mask.addEventListener('contextmenu', (e) => { e.preventDefault(); cCloseMessageMenu(); });
+        app.appendChild(mask);
+        cCtxMask = mask;
+
+        let gridHtml = '';
+        items.forEach((it, i) => {
+            if (i > 0 && i % 5 === 0) gridHtml += '<span class="c-wx-ctx-sep" aria-hidden="true"></span>';
+            gridHtml += '<button type="button" class="c-wx-ctx-item" data-i="' + i + '" data-ic="' + esc(it.ic) + '">' +
+                '<span class="c-wx-ctx-ic">' + cWxCtxIcon(it.ic) + '</span>' +
+                '<span class="c-wx-ctx-t">' + esc(it.t) + '</span></button>';
+        });
+        const menu = document.createElement('div');
+        menu.className = 'c-wx-ctx tail-down';
+        menu.innerHTML = '<div class="c-wx-ctx-grid">' + gridHtml + '</div><span class="c-wx-ctx-tail" aria-hidden="true"></span>';
+        app.appendChild(menu);
+        cCtxMenu = menu;
+
+        const aRect = app.getBoundingClientRect();
+        const bRect = bubble.getBoundingClientRect();
+        const appW = app.clientWidth || window.innerWidth;
+        const appH = app.clientHeight || window.innerHeight;
+        const mw = menu.offsetWidth;
+        const mh = menu.offsetHeight;
+        let left = bRect.left - aRect.left + bRect.width / 2 - mw / 2;
+        left = Math.max(12, Math.min(left, appW - mw - 12));
+        let top = bRect.top - aRect.top - mh - 14;
+        let tail = 'down';
+        if (top < 8) {
+            top = bRect.bottom - aRect.top + 14;
+            tail = 'up';
+        }
+        if (top + mh > appH - 8) top = Math.max(8, appH - mh - 8);
+        menu.style.left = Math.round(left) + 'px';
+        menu.style.top = Math.round(top) + 'px';
+        menu.classList.toggle('tail-down', tail === 'down');
+        menu.classList.toggle('tail-up', tail === 'up');
+        const tx = bRect.left - aRect.left + bRect.width / 2 - left;
+        menu.style.setProperty('--ctx-tail-x', Math.round(Math.max(22, Math.min(mw - 22, tx))) + 'px');
+
+        menu.querySelectorAll('.c-wx-ctx-item').forEach((btn) => btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const it = items[+btn.dataset.i];
+            if (!it) return;
+            cCloseMessageMenu();
+            try { it.run(); } catch (e) { console.error('[CMode] msg menu action failed:', e); }
+        }));
+        try { if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('medium'); } catch (e) { /* ignore */ }
+    }
+
+    function cDeleteSingleMessage(mid) {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) return;
+        if (typeof purgeDeletedMessages !== 'function') { cToast('删除模块未加载'); return; }
+        const removed = purgeDeletedMessages(chat, new Set([mid]));
+        if (!removed) { cToast('消息不存在'); return; }
+        readIds.delete(mid);
+        if (currentChatType === 'private' && typeof recalculateChatStatus === 'function') {
+            try { recalculateChatStatus(chat); } catch (e) { /* ignore */ }
+        }
+        Promise.resolve()
+            .then(() => saveData())
+            .catch(() => { })
+            .then(() => {
+                if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+                cSync(true);
+                cWxToast('已删除');
+            });
+    }
+
+    // ---------- 引用回复（复用 B 的 currentQuoteInfo，输入栏上方挂 C 自己的引用条） ----------
+    function cQuoteInfoFor(msg, chat) {
+        let senderName = '';
+        let senderId = '';
+        if (msg.role === 'user') {
+            senderName = (currentChatType === 'private')
+                ? ((chat.myRemarkName && chat.myRemarkName.trim()) || chat.myName || 'User')
+                : ((chat.me && chat.me.nickname) || '我');
+            senderId = 'user_me';
+        } else if (currentChatType === 'private') {
+            senderName = chat.remarkName || chat.realName || chat.name || 'TA';
+            senderId = chat.id;
+        } else {
+            const sender = (window.findGroupMember || function (c, i) { return (c.members || []).find(m => m.id === i); })(chat, msg.senderId, msg);
+            senderName = sender ? (sender.groupNickname || sender.name || '未知成员') : '未知成员';
+            senderId = sender ? sender.id : 'unknown';
+        }
+        let previewContent = String(msg.content || '');
+        const m = previewContent.match(/\[.*?的消息：([\s\S]+?)\]/);
+        if (m) previewContent = m[1];
+        else if (/\[.*?(?:发送的)?表情包：.*?\]/.test(previewContent)) previewContent = '[表情包]';
+        else if (/\[.*?的语音：.*?\]/.test(previewContent)) previewContent = '[语音]';
+        else if (/\[.*?发来的照片\/视频：.*?\]/.test(previewContent)) previewContent = '[照片/视频]';
+        else if (msg.parts && msg.parts.some(p => p.type === 'image')) previewContent = '[图片]';
+        return { id: msg.id, senderId, senderName, content: previewContent.substring(0, 100) };
+    }
+
+    // 消息气泡下方灰色引用条：解析被引用那句话的发送者名字
+    function cQuoteSenderName(msg, chat) {
+        const q = msg.quote || {};
+        const myName = (currentChatType === 'private')
+            ? ((chat.myRemarkName && String(chat.myRemarkName).trim()) || chat.myName || '我')
+            : ((chat.me && chat.me.nickname) || '我');
+        if (q.senderId === 'user_me') return myName;
+        if (currentChatType === 'private') {
+            return msg.role === 'user'
+                ? (chat.remarkName || chat.realName || chat.name || 'TA')
+                : myName;
+        }
+        if (q.senderId) {
+            const m = (chat.members || []).find(x => x.id === q.senderId);
+            if (m) return m.groupNickname || m.name || '未知成员';
+        }
+        const orig = q.messageId ? (chat.history || []).find(x => x.id === q.messageId) : null;
+        if (orig) {
+            if (orig.role === 'user') return myName;
+            const om = (chat.members || []).find(x => x.id === orig.senderId);
+            if (om) return om.groupNickname || om.name || '未知成员';
+        }
+        return msg.role === 'user' ? (chat.name || 'TA') : myName;
+    }
+
+    function cStartQuoteReply(mid) {
+        const chat = chatOf(currentChatId, currentChatType);
+        const msg = findMsgById(mid);
+        if (!chat || !msg) return;
+        const q = cQuoteInfoFor(msg, chat);
+        currentQuoteInfo = q;
+        const lbl = document.getElementById('c-quote-lbl');
+        const txt = document.getElementById('c-quote-txt');
+        const bar = document.getElementById('c-quote');
+        if (lbl) lbl.textContent = q.senderName + '：';
+        if (txt) txt.textContent = q.content;
+        if (bar) bar.classList.add('on');
+        const bbar = document.getElementById('reply-preview-bar');
+        if (bbar) bbar.classList.remove('visible');
+        try { if (typeof closeSheets === 'function') closeSheets(); } catch (e) { /* ignore */ }
+        const inp = document.getElementById('c-inp');
+        if (inp) { try { inp.focus(); } catch (e) { /* ignore */ } }
+    }
+
+    function cClearQuote() {
+        currentQuoteInfo = null;
+        const bar = document.getElementById('c-quote');
+        if (bar) bar.classList.remove('on');
+        const bbar = document.getElementById('reply-preview-bar');
+        if (bbar) bbar.classList.remove('visible');
+    }
+
+    // ---------- C 模式多选（照微信：顶栏取消 + 底部 5 个纯图标按钮；仅收藏/删除可用） ----------
+    function cMultiUpdateBar() {
+        const n = cMultiSel.size;
+        const el = document.getElementById('c-ms-n');
+        if (el) el.textContent = String(n);
+        const t = document.getElementById('c-name');
+        if (cMultiMode && t) t.textContent = '已选择 ' + n + ' 条';
+    }
+
+    function cEnsureMultiBar() {
+        const cv = document.getElementById('c-cv');
+        if (!cv) return null;
+        let bar = document.getElementById('c-msbar');
+        if (bar) { cMultiUpdateBar(); return bar; }
+        bar = document.createElement('div');
+        bar.id = 'c-msbar';
+        bar.className = 'c-msbar';
+        // 图标顺序照微信参考图：转发 / 复制 / 收藏(方块) / 删除(垃圾桶) / 更多(···)
+        const ico = {
+            fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 5.3 19.6 10.8l-6 5.5v-3.2c-4.9-.2-8.2 1.6-10.4 5.6.1-6.2 3.4-10.4 10.4-11V5.3Z"/></svg>',
+            copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.2" y="4" width="11.3" height="14" rx="1.3"/><rect x="4.5" y="7.6" width="11.3" height="12.4" rx="1.3" fill="var(--c-msbar-bg, #f7f7f7)"/></svg>',
+            fav: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.4 20 7.9v8.2L12 20.6 4 16.1V7.9z"/><path d="M4 7.9 12 12.3l8-4.4M12 12.3v8.3"/></svg>',
+            del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.3 6.8h15.4M9.2 6.8V4.5h5.6v2.3M6.4 6.8l.9 12.8h9.4l.9-12.8M10 10.4v5.6M14 10.4v5.6"/></svg>',
+            more: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="5.2" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.8" cy="12" r="1.8"/></svg>'
+        };
+        bar.innerHTML = '<div class="c-msbar-in">' +
+            '<button type="button" class="c-ms-act" data-ms="fwd" aria-label="转发"><span class="c-ms-ic">' + ico.fwd + '</span></button>' +
+            '<button type="button" class="c-ms-act" data-ms="copy" aria-label="复制"><span class="c-ms-ic">' + ico.copy + '</span></button>' +
+            '<button type="button" class="c-ms-act" data-ms="fav" aria-label="收藏"><span class="c-ms-ic">' + ico.fav + '</span></button>' +
+            '<button type="button" class="c-ms-act" data-ms="del" aria-label="删除"><span class="c-ms-ic">' + ico.del + '</span></button>' +
+            '<button type="button" class="c-ms-act" data-ms="more" aria-label="更多"><span class="c-ms-ic">' + ico.more + '</span></button>' +
+            '</div>';
+        cv.appendChild(bar);
+        bar.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-ms]');
+            if (!b) return;
+            const act = b.dataset.ms;
+            // 只有第 3 个（收藏）和第 4 个（删除）有功能，其余先不接
+            if (act === 'fav') cMultiFavorite();
+            else if (act === 'del') cMultiDelete();
+        });
+        cMultiUpdateBar();
+        return bar;
+    }
+
+    function cApplyMultiState(list) {
+        if (!cMultiMode || !list) return;
+        const ids = new Set();
+        list.querySelectorAll('.c-row[data-mid]').forEach((row) => {
+            const mid = row.dataset.mid;
+            ids.add(mid);
+            let chk = row.querySelector('.c-ms-chk');
+            if (!chk) {
+                chk = document.createElement('button');
+                chk.type = 'button';
+                chk.className = 'c-ms-chk';
+                chk.setAttribute('aria-label', '选择消息');
+                chk.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="5,12.5 10,17.5 19,7.5"/></svg>';
+                row.appendChild(chk);
+            }
+            const on = cMultiSel.has(mid);
+            chk.classList.toggle('on', on);
+            row.classList.toggle('c-ms-sel', on);
+        });
+        Array.from(cMultiSel).forEach((id) => { if (!ids.has(id)) cMultiSel.delete(id); });
+        cMultiUpdateBar();
+    }
+
+    function toggleCMultiMsg(mid) {
+        if (!cMultiMode || !mid) return;
+        if (cMultiSel.has(mid)) cMultiSel.delete(mid); else cMultiSel.add(mid);
+        const row = document.querySelector('#c-list .c-row[data-mid="' + String(mid).replace(/"/g, '\\"') + '"]');
+        if (row) {
+            const on = cMultiSel.has(mid);
+            row.classList.toggle('c-ms-sel', on);
+            const chk = row.querySelector('.c-ms-chk');
+            if (chk) chk.classList.toggle('on', on);
+        }
+        cMultiUpdateBar();
+    }
+
+    function enterCMultiSelect(mid) {
+        if (cMultiMode) exitCMultiSelect();
+        cMultiMode = true;
+        cMultiSel = new Set();
+        if (mid) cMultiSel.add(mid);
+        const cv = document.getElementById('c-cv');
+        if (cv) cv.classList.add('c-ms-on');
+        const nameEl = document.getElementById('c-name');
+        cMultiPrevTitle = nameEl ? nameEl.textContent : '';
+        cEnsureMultiBar();
+        const list = document.getElementById('c-list');
+        if (list) cApplyMultiState(list);
+        cMultiUpdateBar();
+        try { if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('light'); } catch (e) { /* ignore */ }
+    }
+
+    function exitCMultiSelect() {
+        if (!cMultiMode) return;
+        cMultiMode = false;
+        cMultiSel.clear();
+        const cv = document.getElementById('c-cv');
+        if (cv) cv.classList.remove('c-ms-on');
+        const bar = document.getElementById('c-msbar');
+        if (bar) bar.remove();
+        const nameEl = document.getElementById('c-name');
+        if (nameEl) nameEl.textContent = cMultiPrevTitle || nameEl.textContent;
+        const list = document.getElementById('c-list');
+        if (list) {
+            list.querySelectorAll('.c-ms-chk').forEach(el => el.remove());
+            list.querySelectorAll('.c-row.c-ms-sel').forEach(el => el.classList.remove('c-ms-sel'));
+        }
+    }
+
+    async function cMultiFavorite() {
+        if (!cMultiMode || !cMultiSel.size) { cWxToast('请先选择消息'); return; }
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) { exitCMultiSelect(); return; }
+        const ids = Array.from(cMultiSel);
+        exitCMultiSelect();
+        await cFavoriteMessages(chat, ids);
+    }
+
+    async function cMultiDelete() {
+        if (!cMultiMode || !cMultiSel.size) { cWxToast('请先选择消息'); return; }
+        const n = cMultiSel.size;
+        const sure = await cWxConfirm({ title: '删除消息', text: '删除选中的 ' + n + ' 条消息？', okText: '删除', danger: true });
+        if (!sure) return;
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) { exitCMultiSelect(); return; }
+        if (typeof purgeDeletedMessages !== 'function') { cWxToast('删除模块未加载'); return; }
+        const ids = new Set(cMultiSel);
+        purgeDeletedMessages(chat, ids);
+        ids.forEach((id) => readIds.delete(id));
+        if (currentChatType === 'private' && typeof recalculateChatStatus === 'function') {
+            try { recalculateChatStatus(chat); } catch (e) { /* ignore */ }
+        }
+        exitCMultiSelect();
+        Promise.resolve()
+            .then(() => saveData())
+            .catch(() => { })
+            .then(() => {
+                if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+                cSync(true);
+                cWxToast('已删除 ' + n + ' 条消息');
+            });
+    }
+
+    // ==================== C 模式内复用的 Phone 弹窗（酒馆认证等） ====================
+    // 这些弹窗在 .phone-screen（fixed 层叠上下文）里，z-index 再高也压不过 #c-app。
     // 打开时先搬到 body 直属（同一层叠上下文），关掉后搬回原位并刷新 C 主页列表。
     function watchPhoneModalClose(modal) {
+        if (!modal || modal._cWatch) return;
+        modal._cWatch = true;
         const tick = setInterval(() => {
             if (!document.body.contains(modal) || !modal.classList.contains('visible')) {
                 clearInterval(tick);
+                modal._cWatch = false;
                 if (modal._cHome && modal.parentElement === document.body) modal._cHome.appendChild(modal);
                 try { renderCHome(true); } catch (e) { /* ignore */ }
             }
         }, 400);
-        // 兜底：10 秒后无论如何停掉轮询
-        setTimeout(() => clearInterval(tick), 10000);
+        // 兜底：60 秒后无论如何停掉轮询
+        setTimeout(() => { clearInterval(tick); modal._cWatch = false; }, 60000);
     }
-    function openCGroupCreate() {
-        const modal = document.getElementById('create-group-modal');
-        if (!modal) { cToast('创建群聊弹窗不可用'); return; }
-        if (typeof renderMemberSelectionList === 'function') {
-            try { renderMemberSelectionList(); } catch (e) { console.error('[CMode] member list failed:', e); }
+    function showCPhoneModal(modal) {
+        if (!modal) return;
+        if (!modal._cBackdropBound) {
+            modal._cBackdropBound = true;
+            modal.addEventListener('click', function (ev) { if (ev.target === modal) modal.classList.remove('visible'); });
         }
         if (modal.parentElement !== document.body) { modal._cHome = modal.parentElement; document.body.appendChild(modal); }
         modal.classList.add('visible');
         watchPhoneModalClose(modal);
     }
+
+    // ==================== 发起群聊（微信风：取消 / 发起群聊 / 完成 + 分组列表 + 右侧字母索引） ====================
+    const C_GC_INDEX = 'ABCDEFGHIJKLMNOPQRSTWXYZ'.split('').concat('#');
+
+    function cGcRowHtml(x) {
+        const nm = displayName(x.chat) || x.chat.realName || '未命名';
+        return '<button type="button" class="c-gc-row" data-cgc-id="' + esc(x.id) + '" aria-pressed="false">' +
+            '<span class="c-gc-chk">' + IC.check + '</span>' +
+            av2(convAvatar(x), nm, 'c-gc-av') +
+            '<span class="c-gc-nm">' + esc(nm) + '</span></button>';
+    }
+
+    function cGcListHtml(q) {
+        const chars = (db.characters || []).map(c => ({ id: c.id, type: 'private', chat: c }))
+            .filter(x => displayName(x.chat) || x.chat.realName);
+        const query = String(q || '').trim().toLowerCase();
+        let list = chars;
+        if (query) {
+            list = chars.filter(x => [displayName(x.chat), x.chat.realName].some(s => String(s || '').toLowerCase().indexOf(query) >= 0));
+        }
+        if (!list.length) return '<div class="c-gc-none">' + (query ? '没有找到相关联系人' : '还没有可选择的联系人') + '</div>';
+        list.sort((a, b) => (displayName(a.chat) || '').localeCompare(displayName(b.chat) || '', 'zh-CN'));
+        if (query) return '<div class="c-gc-flat">' + list.map(cGcRowHtml).join('') + '</div>';
+        const groups = {};
+        list.forEach(x => {
+            const k = pinyinInitial(displayName(x.chat) || x.chat.realName || '');
+            (groups[k] || (groups[k] = [])).push(x);
+        });
+        return C_GC_INDEX.filter(k => groups[k] && groups[k].length).map(k =>
+            '<div class="c-gc-sec" data-k="' + k + '">' + k + '</div>' + groups[k].map(cGcRowHtml).join('')
+        ).join('');
+    }
+
+    function cGcIdxHtml() {
+        let h = '<div class="c-cidx c-gc-idx" id="c-gc-idx">';
+        h += '<span class="c-cidx-i c-cidx-search" data-k="search">' + IC.search + '</span>';
+        C_GC_INDEX.forEach(k => { h += '<span class="c-cidx-i" data-k="' + k + '">' + k + '</span>'; });
+        h += '</div>';
+        return h;
+    }
+
+    async function createCGroupFromSelection(ids) {
+        const chosen = (db.characters || []).filter(c => ids.indexOf(c.id) >= 0);
+        if (!chosen.length) return;
+        const names = chosen.map(c => displayName(c) || c.realName || '未命名');
+        const groupName = names.length === 1
+            ? names[0] + '的群聊'
+            : names.slice(0, 4).join('、') + (names.length > 4 ? '等' : '');
+        const firstChar = (db.characters || [])[0] || null;
+        const newGroup = {
+            id: `group_${Date.now()}`,
+            name: groupName,
+            avatar: 'https://i.postimg.cc/fTLCngk1/image.jpg',
+            me: {
+                nickname: (firstChar && firstChar.myName) ? firstChar.myName : 'user',
+                persona: firstChar ? firstChar.myPersona : '',
+                avatar: firstChar ? firstChar.myAvatar : 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg'
+            },
+            members: chosen.map(char => ({
+                id: `member_${char.id}`,
+                originalCharId: char.id,
+                realName: char.realName,
+                groupNickname: char.remarkName,
+                persona: char.persona,
+                avatar: char.avatar
+            })),
+            theme: 'white_pink',
+            maxMemory: 100,
+            chatBg: '',
+            history: [],
+            isPinned: false,
+            unreadCount: 0,
+            useCustomBubbleCss: false,
+            customBubbleCss: '',
+            worldBookIds: [],
+            allowGossip: false,
+            privateSessions: {}
+        };
+        if (!Array.isArray(db.groups)) db.groups = [];
+        db.groups.push(newGroup);
+        try { await saveData(); } catch (e) { console.error('[CMode] group save failed:', e); }
+        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+        if (typeof renderContactList === 'function') { try { renderContactList(); } catch (e) { /* ignore */ } }
+        closeCPage();
+        try { renderCHome(true); } catch (e) { /* ignore */ }
+        cToast('群聊“' + groupName + '”创建成功');
+    }
+
+    function openCGroupCreate() {
+        const selected = new Set();
+        function syncOK() {
+            const r = document.getElementById('c-page-r');
+            if (!r) return;
+            const off = selected.size === 0;
+            r.disabled = off;
+            r.classList.toggle('off', off);
+        }
+        openCPage({
+            title: '发起群聊',
+            leftText: '取消',
+            okText: '完成',
+            okDisabled: true,
+            groupCreate: true,
+            html: '<div class="c-nf-searchwrap c-gc-searchwrap"><div class="c-nf-search">' + IC.search +
+                '<input id="c-gc-q" type="text" autocomplete="off" enterkeyhint="search" placeholder="搜索"></div></div>' +
+                '<div class="c-gc-list" id="c-gc-list">' + cGcListHtml('') + '</div>' + cGcIdxHtml(),
+            onOpen: function (body) {
+                const list = body.querySelector('#c-gc-list');
+                const q = body.querySelector('#c-gc-q');
+                const sbox = body.querySelector('.c-nf-search');
+                const idx = body.querySelector('#c-gc-idx');
+                if (!list || !idx) return;
+                const updateRows = () => {
+                    list.querySelectorAll('.c-gc-row').forEach(row => {
+                        const on = selected.has(row.dataset.cgcId);
+                        row.classList.toggle('on', on);
+                        row.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    });
+                };
+                list.addEventListener('click', (e) => {
+                    const row = e.target.closest && e.target.closest('.c-gc-row');
+                    if (!row) return;
+                    const id = row.dataset.cgcId;
+                    if (selected.has(id)) selected.delete(id); else selected.add(id);
+                    updateRows();
+                    syncOK();
+                });
+                if (q) {
+                    q.addEventListener('input', () => {
+                        if (sbox) sbox.classList.toggle('has-val', !!q.value);
+                        list.innerHTML = cGcListHtml(q.value);
+                        list.scrollTop = 0;
+                        updateRows();
+                    });
+                }
+                let drag = false;
+                const mark = (it) => {
+                    idx.querySelectorAll('.c-cidx-i.on').forEach(x => { if (x !== it) x.classList.remove('on'); });
+                    if (it) it.classList.add('on');
+                };
+                const jump = (k) => {
+                    if (k === 'search') {
+                        list.scrollTop = 0;
+                        if (q) { try { q.focus(); } catch (e) { /* ignore */ } }
+                        return;
+                    }
+                    // 搜索状态下按字母：先退出搜索，再跳到对应分组
+                    if (q && q.value) {
+                        q.value = '';
+                        if (sbox) sbox.classList.remove('has-val');
+                        list.innerHTML = cGcListHtml('');
+                        updateRows();
+                    }
+                    const sec = list.querySelector('.c-gc-sec[data-k="' + k + '"]');
+                    if (!sec) return;
+                    const top = sec.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+                    list.scrollTop = Math.max(0, top);
+                };
+                const go = (it) => { if (!it) return; mark(it); jump(it.dataset.k); };
+                idx.addEventListener('pointerdown', (e) => {
+                    const it = e.target.closest && e.target.closest('.c-cidx-i');
+                    if (!it) return;
+                    drag = true;
+                    try { idx.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                    e.preventDefault();
+                    go(it);
+                });
+                idx.addEventListener('pointermove', (e) => {
+                    if (!drag) return;
+                    e.preventDefault();
+                    const el = document.elementFromPoint(e.clientX, e.clientY);
+                    const it = el && el.closest ? el.closest('.c-cidx-i') : null;
+                    if (it && idx.contains(it)) go(it);
+                });
+                ['pointerup', 'pointercancel'].forEach(ev => idx.addEventListener(ev, () => {
+                    if (!drag) return;
+                    drag = false;
+                    mark(null);
+                }));
+                updateRows();
+                syncOK();
+            },
+            onOk: async function () {
+                if (!selected.size) return;
+                await createCGroupFromSelection(Array.from(selected));
+            }
+        });
+    }
+
+    // ==================== 添加朋友（微信风创建角色页，不再借用 Phone 的白色弹窗） ====================
+    let cAfPersona = '';
+    let cAfPersonaFile = '';
+
     function openCAddFriend() {
-        const modal = document.getElementById('add-char-modal');
-        if (!modal) { cToast('添加朋友弹窗不可用'); return; }
-        // 打开时补绑分段切换（iOS WKWebView 启动期绑定可能失效，与 Phone 模式一致）
-        if (typeof ensureAddCharTabsBound === 'function') { try { ensureAddCharTabsBound(); } catch (e) { /* 忽略 */ } }
-        const form = document.getElementById('add-char-form');
-        if (form) form.reset();
-        if (modal.parentElement !== document.body) { modal._cHome = modal.parentElement; document.body.appendChild(modal); }
-        modal.classList.add('visible');
-        watchPhoneModalClose(modal);
+        cAfPersona = '';
+        cAfPersonaFile = '';
+        function syncOK() {
+            const r = document.getElementById('c-page-r');
+            if (!r) return;
+            const real = document.getElementById('c-af-real');
+            const remark = document.getElementById('c-af-remark');
+            const my = document.getElementById('c-af-my');
+            const ok = !!(real && remark && my &&
+                real.value.trim() && remark.value.trim() && (my.value.trim() || cAfPersona));
+            r.disabled = !ok;
+            r.classList.toggle('off', !ok);
+        }
+        openCPage({
+            title: '添加朋友',
+            leftText: '取消',
+            okText: '创建',
+            okDisabled: true,
+            addFriend: true,
+            html: '<div class="c-af-wrap">' +
+                '<div class="c-af-card">' +
+                '<div class="c-af-row"><label for="c-af-real">好友名字</label><input id="c-af-real" type="text" autocomplete="off" placeholder="好友的真实名字"></div>' +
+                '<div class="c-af-row"><label for="c-af-remark">好友备注</label><input id="c-af-remark" type="text" autocomplete="off" placeholder="你对好友的称呼"></div>' +
+                '<div class="c-af-row"><label for="c-af-my">我的姓名</label><input id="c-af-my" type="text" autocomplete="off" placeholder="你希望好友如何称呼你"></div>' +
+                '</div>' +
+                '<div class="c-af-card">' +
+                '<button type="button" class="c-af-cell" id="c-af-txt-btn"><span class="c-af-cell-t">上传 TXT 人设</span><span class="c-af-cell-v" id="c-af-txt-v">未选择</span><span class="c-chev">' + IC.chev + '</span></button>' +
+                '<button type="button" class="c-af-cell" id="c-af-cardbtn"><span class="c-af-cell-t">导入酒馆角色卡</span><span class="c-af-cell-v">PNG / JSON</span><span class="c-chev">' + IC.chev + '</span></button>' +
+                '</div>' +
+                '<input type="file" id="c-af-txt" accept=".txt,text/plain" style="display:none">' +
+                '</div>',
+            onOpen: function (body) {
+                const real = body.querySelector('#c-af-real');
+                const remark = body.querySelector('#c-af-remark');
+                const my = body.querySelector('#c-af-my');
+                const txtBtn = body.querySelector('#c-af-txt-btn');
+                const txtInput = body.querySelector('#c-af-txt');
+                const txtVal = body.querySelector('#c-af-txt-v');
+                const cardBtn = body.querySelector('#c-af-cardbtn');
+                [real, remark, my].forEach(el => { if (el) el.addEventListener('input', syncOK); });
+                if (txtBtn && txtInput) {
+                    txtBtn.addEventListener('click', () => txtInput.click());
+                    txtInput.addEventListener('change', async () => {
+                        const file = txtInput.files && txtInput.files[0];
+                        txtInput.value = '';
+                        if (!file) return;
+                        if (!/\.txt$/i.test(file.name || '')) { cToast('只支持 .txt 文本文件'); return; }
+                        try {
+                            let text = '';
+                            if (typeof readTxtFile === 'function') text = await readTxtFile(file);
+                            else text = await file.text();
+                            if (!String(text || '').trim()) { cToast('这个 TXT 没有内容'); return; }
+                            cAfPersona = String(text);
+                            cAfPersonaFile = file.name;
+                            if (txtVal) { txtVal.textContent = file.name; txtVal.classList.add('on'); }
+                            if (real && !real.value.trim()) real.value = 'char';
+                            if (remark && !remark.value.trim()) remark.value = 'char';
+                            if (my) my.placeholder = '可留空';
+                            cToast('TXT 已载入，创建后自动写入人设');
+                            syncOK();
+                        } catch (e) {
+                            console.error('[CMode] TXT read failed:', e);
+                            cToast('TXT 读取失败，请重试');
+                        }
+                    });
+                }
+                if (cardBtn) {
+                    cardBtn.addEventListener('click', () => {
+                        const cardInput = document.getElementById('character-card-input');
+                        if (!cardInput) { cToast('导入组件未加载，请刷新页面'); return; }
+                        closeCPage();
+                        if (db.stUnlocked) { cardInput.click(); return; }
+                        const unlockModal = document.getElementById('st-unlock-modal');
+                        if (unlockModal) showCPhoneModal(unlockModal);
+                        else cardInput.click();
+                    });
+                }
+                syncOK();
+            },
+            onOk: async function () {
+                const realEl = document.getElementById('c-af-real');
+                const remarkEl = document.getElementById('c-af-remark');
+                const myEl = document.getElementById('c-af-my');
+                if (!realEl || !remarkEl || !myEl) return;
+                const realName = realEl.value.trim();
+                const remarkName = remarkEl.value.trim();
+                const myName = myEl.value.trim();
+                if (!realName || !remarkName) { cToast('请填写好友名字和好友备注'); return; }
+                if (!myName && !cAfPersona) { cToast('请填写我的姓名'); return; }
+                const newChar = {
+                    peekData: {},
+                    id: `char_${Date.now()}`,
+                    realName: realName,
+                    remarkName: remarkName,
+                    persona: cAfPersona,
+                    avatar: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==',
+                    myName: myName || 'user',
+                    myRemarkName: '',
+                    myPersona: '',
+                    myAvatar: 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg',
+                    theme: 'white_pink',
+                    maxMemory: 100,
+                    chatBg: '',
+                    history: [],
+                    isPinned: false,
+                    status: '在线',
+                    worldBookIds: [],
+                    useCustomBubbleCss: false,
+                    customBubbleCss: '',
+                    bilingualBubbleStyle: 'under',
+                    koreanModeEnabled: false,
+                    unreadCount: 0,
+                    memoryJournals: [],
+                    journalWorldBookIds: [],
+                    peekScreenSettings: { wallpaper: '', customIcons: {}, unlockAvatar: '' },
+                    lastUserMessageTimestamp: null,
+                    statusPanel: {
+                        enabled: false,
+                        promptSuffix: '',
+                        regexPattern: '',
+                        replacePattern: '',
+                        historyLimit: 3,
+                        currentStatusRaw: '',
+                        currentStatusHtml: '',
+                        history: []
+                    },
+                    autoReply: { enabled: false, interval: 60, lastTriggerTime: 0 },
+                    communitySettings: { enabled: false, allowComment: true }
+                };
+                if (!Array.isArray(db.characters)) db.characters = [];
+                db.characters.push(newChar);
+                try { await saveData(); } catch (e) { console.error('[CMode] character save failed:', e); }
+                if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
+                if (typeof renderContactList === 'function') { try { renderContactList(); } catch (e) { /* ignore */ } }
+                closeCPage();
+                try { renderCHome(true); } catch (e) { /* ignore */ }
+                cToast('好友“' + remarkName + '”添加成功');
+                if (typeof promptForBackupIfNeeded === 'function') {
+                    try { promptForBackupIfNeeded('new_char'); } catch (e) { /* ignore */ }
+                }
+            }
+        });
     }
 
     // ==================== 发图片（走 B 的识图链路，自己带一个隐藏的选图框） ====================
@@ -842,6 +2170,9 @@
     let dict = null;          // 麦克风转文字的进行中状态
     let waveTimer = null;
     let cVoiceAudioEl = null;
+    const cVoiceTxtOpen = new Set();   // 语音点开后展开「转文字」气泡的消息 id
+    const cRecallOpen = new Set();     // 角色撤回消息点开后展开原文的消息 id
+    const cTrans = new Map();          // 微信风「翻译」：mid -> { open, loading, text, token }
 
     function setVoiceMode(on) {
         cVoiceMode = !!on;
@@ -1152,36 +2483,262 @@
     }
 
     // ==================== 转账 / 红包（沿用 B 的钱包与消息格式） ====================
+    function cChangeBal() {
+        if (window.Wallet && typeof Wallet.changeBalance === 'function') return Number(Wallet.changeBalance()) || 0;
+        return (window.Wallet && Wallet.balance) ? Number(Wallet.balance()) || 0 : 0;
+    }
     function cMoneySheet(kind) {
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) { cToast('先打开一个聊天'); return; }
-        // 多卡钱包：这里没有选卡入口，按「付款卡」（默认主卡）的余额来提示，跟 Wallet.spend 的扣款口径一致
-        const bal = (window.Wallet && typeof Wallet.payBalance === 'function')
-            ? Number(Wallet.payBalance()) || 0
-            : ((window.Wallet && Wallet.balance) ? Number(Wallet.balance()) || 0 : 0);
+        const bal = cChangeBal();
 
         if (kind === 'transfer') {
             if (currentChatType === 'group') { cToast('群聊转账要选人，请回原生模式发'); return; }
             if (typeof sendMyTransfer !== 'function') { cToast('这里暂时发不了转账'); return; }
+            cdpEnsureInfo(chat);
+            const who = chat.remarkName || displayName(chat) || '角色';
+            const realTail = Array.from(String(chat.realName || who).trim() || who).slice(-1)[0];
+            const whoTitle = who + ' (**' + realTail + ')';
+            const wx = chat.cWxid || '';
+            const delIco = '<svg viewBox="0 0 24 24" fill="none"><path d="M9.2 5.2h10.2A1.6 1.6 0 0 1 21 6.8v10.4a1.6 1.6 0 0 1-1.6 1.6H9.2L3 12z" fill="#191919"/><path d="m11 9.4 5.2 5.2M16.2 9.4 11 14.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>';
+            const closeIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg>';
+            const checkIco = '<svg viewBox="0 0 24 24" fill="none"><path d="M4.5 12.5l5 5 10-11" stroke="#07c160" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            const chevIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg>';
+            const downIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+            const bankIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18L12 4 3 10z"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>';
+            const bankTones = { paypal: '#2f74c0', wise: '#c0392b', stripe: '#2f9e68' };
+            const bankDefs = (window.Wallet && Array.isArray(Wallet.CARDS)) ? Wallet.CARDS : [];
+            const bankRows = bankDefs.map((def) =>
+                '<button type="button" class="c-tf-pmrow" data-pm="' + esc(def.id) + '">' +
+                '<span class="c-tf-pmbk" style="background:' + (bankTones[def.id] || '#2f74c0') + '">' + bankIco + '</span>' +
+                '<span class="c-tf-pmlb">' + esc(def.name) + '<small data-pm-bal="' + esc(def.id) + '"></small></span>' +
+                '<span class="c-tf-pmck">' + checkIco + '</span></button>').join('');
+            const keys = ['1','2','3','4','5','6','7','8','9'].map(k =>
+                '<button type="button" class="c-tf-k" data-k="' + k + '">' + k + '</button>').join('');
+            const pkeys = ['1','2','3','4','5','6','7','8','9'].map(k =>
+                '<button type="button" class="c-tf-pk" data-pk="' + k + '">' + k + '</button>').join('');
             openCPage({
-                title: '转账',
-                html: '<div class="c-form">' +
-                    '<div class="c-frow"><span class="c-flb">金额</span><span class="c-famt"><b>¥</b>' +
-                    '<input data-focus id="c-f-a" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></span></div>' +
-                    '<div class="c-frow"><span class="c-flb">备注</span><input id="c-f-r" maxlength="20" placeholder="转账说明（可留空）"></div>' +
-                    '<div class="c-fbal">零钱余额 ¥' + bal.toFixed(2) + '</div></div>' +
-                    '<button class="c-bigbtn" id="c-f-ok">确定转账</button>',
+                title: '', back: true, transfer: true,
+                html: '<div class="c-tf">' +
+                    '<div class="c-tf-head"><div class="c-tf-who">' +
+                    '<div class="c-tf-nm">转账给 ' + esc(whoTitle) + '</div>' +
+                    '<div class="c-tf-wx">微信号：' + esc(wx) + '</div>' +
+                    '</div>' + av2(chat.avatar, who, 'tfav') + '</div>' +
+                    '<div class="c-tf-card">' +
+                    '<div class="c-tf-lb">转账金额</div>' +
+                    '<div class="c-tf-amtrow"><span class="c-tf-yen">¥</span><span class="c-tf-amt" id="c-tf-amt"></span><span class="c-tf-cur"></span></div>' +
+                    '<div class="c-tf-line"></div>' +
+                    '<button type="button" class="c-tf-note" id="c-tf-note">添加转账说明</button>' +
+                    '</div>' +
+                    '<div class="c-tf-keys">' + keys +
+                    '<button type="button" class="c-tf-k c-tf-del" data-k="del" aria-label="删除">' + delIco + '</button>' +
+                    '<button type="button" class="c-tf-k c-tf-ok" id="c-tf-ok">转账</button>' +
+                    '<button type="button" class="c-tf-k c-tf-k0" data-k="0">0</button>' +
+                    '<button type="button" class="c-tf-k c-tf-kd" data-k=".">.</button>' +
+                    '</div>' +
+                    '<div class="c-tf-load" id="c-tf-load"><div class="c-tf-loadin">' +
+                    '<div class="c-tf-loadtxt">微信支付</div>' +
+                    '<div class="c-tf-dots"><i></i><i></i><i></i></div>' +
+                    '</div></div>' +
+                    '<div class="c-tf-pay" id="c-tf-pay"><div class="c-tf-sheet">' +
+                    '<button type="button" class="c-tf-px" id="c-tf-px" aria-label="关闭">' + closeIco + '</button>' +
+                    '<div class="c-tf-ptt">向' + esc(whoTitle) + ' 转账</div>' +
+                    '<div class="c-tf-pamt"><span class="c-tf-py">¥</span><span class="c-tf-pnum" id="c-tf-pnum">0.00</span></div>' +
+                    '<div class="c-tf-pline"></div>' +
+                    '<div class="c-tf-prow"><span class="c-tf-plb">付款方式</span><button type="button" class="c-tf-pchg" id="c-tf-pchg">更改' + chevIco + '</button></div>' +
+                    '<div class="c-tf-pcard"><span class="c-tf-coin" id="c-tf-pico">¥</span><span class="c-tf-pcn" id="c-tf-pcn">零钱</span><span class="c-tf-chk">' + checkIco + '</span></div>' +
+                    '<div class="c-tf-pw" id="c-tf-pw"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+                    '<div class="c-tf-pkeys">' + pkeys +
+                    '<span class="c-tf-pk c-tf-pspace"></span>' +
+                    '<button type="button" class="c-tf-pk c-tf-pk0" data-pk="0">0</button>' +
+                    '<button type="button" class="c-tf-pk c-tf-pdel" data-pk="del" aria-label="删除">' + delIco + '</button>' +
+                    '</div><div class="c-tf-psafe"></div>' +
+                    '</div></div>' +
+                    '<div class="c-tf-pm" id="c-tf-pm"><div class="c-tf-pmsheet">' +
+                    '<div class="c-tf-pmhead"><button type="button" class="c-tf-pmback" id="c-tf-pmback" aria-label="收起">' + downIco + '</button>' +
+                    '<div class="c-tf-pmtt">选择付款方式</div><span class="c-tf-pmsp"></span></div>' +
+                    '<div class="c-tf-pmlist">' +
+                    '<button type="button" class="c-tf-pmrow" data-pm="change"><span class="c-tf-pmcoin">¥</span>' +
+                    '<span class="c-tf-pmlb">零钱<small data-pm-bal="change"></small></span><span class="c-tf-pmck">' + checkIco + '</span></button>' +
+                    '<div class="c-tf-pmsec">银行卡</div>' + bankRows +
+                    '</div><div class="c-tf-pmsafe"></div>' +
+                    '</div></div>' +
+                    '<div class="c-tf-mask" id="c-tf-mask"><div class="c-tf-dlg">' +
+                    '<div class="c-tf-dlgtt">添加转账说明</div>' +
+                    '<input class="c-tf-dlgin" id="c-tf-nin" maxlength="20" placeholder="转账说明" autocomplete="off">' +
+                    '<div class="c-tf-dlgbt"><button type="button" id="c-tf-nc">取消</button><button type="button" id="c-tf-nk">确定</button></div>' +
+                    '</div></div><div class="c-tf-tip" id="c-tf-tip"></div></div>',
                 onOpen: (body) => {
-                    body.querySelector('#c-f-ok').addEventListener('click', () => {
-                        const a = Math.round((Number(body.querySelector('#c-f-a').value) || 0) * 100) / 100;
-                        if (!(a > 0)) { cToast('请输入有效的金额'); return; }
-                        if (window.Wallet && Wallet.canAfford && !Wallet.canAfford(a)) {
-                            cToast('零钱不够，还差 ¥' + (a - bal).toFixed(2)); return;
+                    const amtEl = body.querySelector('#c-tf-amt');
+                    const noteEl = body.querySelector('#c-tf-note');
+                    const mask = body.querySelector('#c-tf-mask');
+                    const nin = body.querySelector('#c-tf-nin');
+                    const tipEl = body.querySelector('#c-tf-tip');
+                    let amt = '';
+                    let remark = '';
+                    let tipTimer = 0;
+                    let pwd = '';
+                    let paying = false;
+                    let payAmount = 0;
+                    let payTimer = 0;
+                    let payMethod = 'change'; // 默认零钱；也可以改成某张银行卡
+                    const tfEl = body.querySelector('.c-tf');
+                    const loadEl = body.querySelector('#c-tf-load');
+                    const payEl = body.querySelector('#c-tf-pay');
+                    const pmEl = body.querySelector('#c-tf-pm');
+                    const picoEl = body.querySelector('#c-tf-pico');
+                    const pcnEl = body.querySelector('#c-tf-pcn');
+                    const pwEls = Array.from(body.querySelectorAll('#c-tf-pw i'));
+                    const payMethodDef = (id) => ((window.Wallet && Array.isArray(Wallet.CARDS)) ? Wallet.CARDS : []).find((d) => d.id === id) || null;
+                    const payMethodBal = (id) => {
+                        if (!window.Wallet) return 0;
+                        if (id === 'change') return cChangeBal();
+                        try { return Number(Wallet.cardBalance(id)) || 0; } catch (e) { return 0; }
+                    };
+                    const drawPayMethod = () => {
+                        const def = payMethod === 'change' ? null : payMethodDef(payMethod);
+                        if (picoEl) {
+                            picoEl.classList.toggle('bk', !!def);
+                            picoEl.innerHTML = def ? bankIco : '¥';
                         }
-                        const remark = body.querySelector('#c-f-r').value.trim();
-                        closeCPage();
-                        try { sendMyTransfer(a, remark); } catch (e) { console.error('[CMode] transfer failed:', e); }
-                        scheduleSync(true);
+                        if (pcnEl) pcnEl.textContent = def ? def.name : '零钱';
+                    };
+                    const drawPmList = () => {
+                        if (!pmEl) return;
+                        pmEl.querySelectorAll('[data-pm]').forEach((row) => {
+                            const id = row.getAttribute('data-pm');
+                            row.classList.toggle('on', id === payMethod);
+                            const small = row.querySelector('[data-pm-bal]');
+                            if (small) small.textContent = '(剩余 ¥' + payMethodBal(id).toFixed(2) + ')';
+                        });
+                    };
+                    const closePm = () => { if (pmEl) pmEl.classList.remove('on'); };
+                    const openPm = () => { if (!pmEl) return; drawPmList(); pmEl.classList.add('on'); };
+                    const drawPwd = () => pwEls.forEach((el, i) => el.classList.toggle('on', i < pwd.length));
+                    const resetPay = () => {
+                        clearTimeout(payTimer);
+                        paying = false;
+                        pwd = '';
+                        payMethod = 'change';
+                        drawPwd();
+                        drawPayMethod();
+                        closePm();
+                        payEl.classList.remove('on');
+                        loadEl.classList.remove('on');
+                        tfEl.classList.remove('busy');
+                        if (window.Wallet && typeof Wallet.clearPendingPayCard === 'function') Wallet.clearPendingPayCard();
+                    };
+                    const submitPay = () => {
+                        if (paying) return;
+                        if (window.Wallet && typeof Wallet.canAffordWith === 'function' && !Wallet.canAffordWith(payAmount, payMethod)) {
+                            tip('余额不足，请更换付款方式');
+                            pwd = '';
+                            drawPwd();
+                            return;
+                        }
+                        paying = true;
+                        if (window.Wallet && typeof Wallet.setPendingPayCard === 'function') Wallet.setPendingPayCard(payMethod);
+                        payTimer = setTimeout(() => {
+                            closeCPage();
+                            try { sendMyTransfer(payAmount, remark); } catch (e) { console.error('[CMode] transfer failed:', e); }
+                            if (window.Wallet && typeof Wallet.clearPendingPayCard === 'function') Wallet.clearPendingPayCard(payMethod);
+                            scheduleSync(true);
+                        }, 320);
+                    };
+                    drawPayMethod();
+                    const payPress = (k) => {
+                        if (paying) return;
+                        if (k === 'del') pwd = pwd.slice(0, -1);
+                        else if (pwd.length < 6) pwd += k;
+                        drawPwd();
+                        if (pwd.length === 6) submitPay();
+                    };
+                    const tip = (msg) => {
+                        tipEl.textContent = msg;
+                        tipEl.classList.add('on');
+                        clearTimeout(tipTimer);
+                        tipTimer = setTimeout(() => tipEl.classList.remove('on'), 1800);
+                    };
+                    const drawAmt = () => { amtEl.textContent = amt; };
+                    const press = (k) => {
+                        if (k === 'del') {
+                            amt = amt.slice(0, -1);
+                        } else if (k === '.') {
+                            if (!amt) amt = '0.';
+                            else if (amt.indexOf('.') < 0) amt += '.';
+                        } else if (amt === '0') {
+                            amt = k;
+                        } else if (amt.indexOf('.') >= 0) {
+                            if (amt.split('.')[1].length >= 2) return;
+                            amt += k;
+                        } else {
+                            if (amt.length >= 8) return;
+                            amt += k;
+                        }
+                        drawAmt();
+                    };
+                    body.querySelector('.c-tf-keys').addEventListener('click', (e) => {
+                        const key = e.target.closest('[data-k]');
+                        if (key) press(key.dataset.k);
+                    });
+                    body.querySelector('.c-tf-pkeys').addEventListener('click', (e) => {
+                        const key = e.target.closest('[data-pk]');
+                        if (key) payPress(key.dataset.pk);
+                    });
+                    body.querySelector('#c-tf-px').addEventListener('click', resetPay);
+                    const pchg = body.querySelector('#c-tf-pchg');
+                    if (pchg) pchg.addEventListener('click', openPm);
+                    const pmBack = body.querySelector('#c-tf-pmback');
+                    if (pmBack) pmBack.addEventListener('click', closePm);
+                    if (pmEl) {
+                        pmEl.addEventListener('click', (e) => {
+                            const row = e.target.closest('[data-pm]');
+                            if (row) {
+                                const id = row.getAttribute('data-pm');
+                                if (id && id !== payMethod) {
+                                    payMethod = id;
+                                    pwd = '';
+                                    drawPwd();
+                                    drawPayMethod();
+                                }
+                                closePm();
+                                return;
+                            }
+                            if (e.target === pmEl) closePm();
+                        });
+                    }
+                    const closeNote = () => mask.classList.remove('on');
+                    noteEl.addEventListener('click', () => {
+                        nin.value = remark;
+                        mask.classList.add('on');
+                        setTimeout(() => { try { nin.focus(); } catch (e) { /* ignore */ } }, 60);
+                    });
+                    body.querySelector('#c-tf-nc').addEventListener('click', closeNote);
+                    mask.addEventListener('click', (e) => { if (e.target === mask) closeNote(); });
+                    const saveNote = () => {
+                        remark = String(nin.value || '').trim().slice(0, 20);
+                        noteEl.textContent = remark || '添加转账说明';
+                        noteEl.classList.toggle('has-note', !!remark);
+                        closeNote();
+                    };
+                    body.querySelector('#c-tf-nk').addEventListener('click', saveNote);
+                    nin.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveNote(); } });
+                    body.querySelector('#c-tf-ok').addEventListener('click', () => {
+                        if (loadEl.classList.contains('on') || payEl.classList.contains('on')) return;
+                        const a = Math.round((Number(amt) || 0) * 100) / 100;
+                        if (!(a > 0)) { tip('请输入有效的金额'); return; }
+                        if (window.Wallet && typeof Wallet.canAffordAny === 'function' && !Wallet.canAffordAny(a)) {
+                            tip('余额不够，还差 ¥' + Math.max(0, a - (Number(Wallet.balance()) || 0)).toFixed(2)); return;
+                        }
+                        payAmount = a;
+                        body.querySelector('#c-tf-pnum').textContent = a.toFixed(2);
+                        tfEl.classList.add('busy');
+                        loadEl.classList.add('on');
+                        clearTimeout(payTimer);
+                        payTimer = setTimeout(() => {
+                            loadEl.classList.remove('on');
+                            payEl.classList.add('on');
+                        }, 820);
                     });
                 }
             });
@@ -1208,8 +2765,8 @@
                     const remark = body.querySelector('#c-f-r').value.trim() || '恭喜发财，大吉大利';
                     if (!(a > 0)) { cToast('请输入有效的金额'); return; }
                     if (isGroup && a < cnt * 0.01) { cToast('金额太小，不够分给 ' + cnt + ' 个人'); return; }
-                    if (window.Wallet && Wallet.canAfford && !Wallet.canAfford(a)) {
-                        cToast('零钱不够，还差 ¥' + (a - bal).toFixed(2)); return;
+                    if (!(bal + 0.001 >= a)) {
+                        cToast('零钱不够，还差 ¥' + Math.max(0, a - bal).toFixed(2)); return;
                     }
                     closeCPage();
                     cSendPacket(a, cnt, remark);
@@ -1229,7 +2786,8 @@
             Wallet.spend(amount, {
                 type: 'redpacket_out',
                 title: currentChatType === 'group' ? '群聊红包' : '发红包',
-                subtitle: count + ' 个 · ' + remark
+                subtitle: count + ' 个 · ' + remark,
+                cardId: 'change'
             });
         }
         const pool = (typeof distributeRedPacket === 'function')
@@ -1260,7 +2818,7 @@
 
     // ==================== 零钱（照真微信：黄圆 + 余额 + 充值 / 提现） ====================
     function wltBal() {
-        return (window.Wallet && Wallet.balance) ? (Number(Wallet.balance()) || 0) : 0;
+        return cChangeBal();
     }
 
     function wltTx() {
@@ -1268,9 +2826,52 @@
         return (s && Array.isArray(s.transactions)) ? s.transactions : [];
     }
 
+    // ==================== 服务（照真微信：绿卡收付款/钱包 + 白卡功能网格） ====================
+    function cService() {
+        const bal = wltBal();
+        const payIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.4V6a2 2 0 0 1 2-2h2.4"/><path d="M15.6 4H18a2 2 0 0 1 2 2v2.4"/><path d="M20 15.6V18a2 2 0 0 1-2 2h-2.4"/><path d="M8.4 20H6a2 2 0 0 1-2-2v-2.4"/><path d="m8.2 11.7 2.7 2.8 5-5.4"/></svg>';
+        const walletIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.4" width="18" height="13.2" rx="2.2"/><path d="M20.4 10.3h-4.3a1.7 1.7 0 0 0 0 3.4h4.3"/><circle cx="16.7" cy="12" r=".65" fill="currentColor" stroke="none"/></svg>';
+        const items = [
+            { k: 'calendar', l: '日历', ico: IC.iCal, tone: 'r' },
+            { k: 'calls', l: '通话记录', ico: IC.iCall, tone: 'b' },
+            { k: 'cot', l: '思维链', ico: IC.iCot, tone: 'p' },
+            { k: 'workshop', l: '绘图工坊', ico: IC.iPal, tone: 't' },
+            { k: 'status', l: '状态栏', ico: IC.iBar, tone: 'b' },
+            { k: 'bubble', l: '气泡库', ico: IC.iBub, tone: 'o' }
+        ];
+        const grid = items.map(it => '<button class="c-svc-item" data-act="go" data-go="' + it.k + '">' +
+            '<span class="c-cico ' + it.tone + '">' + it.ico + '</span>' +
+            '<span class="c-svc-nm">' + it.l + '</span></button>').join('');
+        openCPage({
+            title: '服务', back: true, service: true, okDark: true,
+            okIcon: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+            html: '<div class="c-svc">' +
+                '<div class="c-svc-hero">' +
+                '<button class="c-svc-col" id="c-svc-pay" aria-label="收付款"><span class="c-svc-big">' + payIco + '</span><span class="c-svc-lb">收付款</span></button>' +
+                '<button class="c-svc-col has-amt" id="c-svc-wlt" aria-label="钱包"><span class="c-svc-big">' + walletIco + '</span><span class="c-svc-lb">钱包</span><span class="c-svc-amt">¥' + bal.toFixed(2) + '</span></button>' +
+                '</div>' +
+                '<div class="c-svc-card">' +
+                '<div class="c-svc-cap">常用功能</div>' +
+                '<div class="c-svc-grid">' + grid + '</div>' +
+                '</div></div>',
+            onOpen: (body) => {
+                body.querySelector('#c-svc-pay').addEventListener('click', cPayCode);
+                body.querySelector('#c-svc-wlt').addEventListener('click', cWallet);
+            }
+        });
+    }
+
+    function cPayCode() {
+        openCPage({
+            title: '收付款', back: true, onBack: cService,
+            html: '<div class="c-svc-pay"><div class="c-svc-payqr">' + IC.qr + '</div>' +
+                '<div class="c-svc-paytx">向商家付款</div></div>'
+        });
+    }
+
     function cWallet() {
         openCPage({
-            title: '', back: true, plain: true, okText: '零钱明细', okDark: true, onOk: cWalletDetail,
+            title: '', back: true, plain: true, okText: '零钱明细', okDark: true, onOk: cWalletDetail, onBack: cService,
             html: '<div class="c-wlt">' +
                 '<div class="c-wlt-ico">¥</div>' +
                 '<div class="c-wlt-lb">我的零钱</div>' +
@@ -1281,7 +2882,146 @@
                 '</div></div>',
             onOpen: (body) => {
                 body.querySelector('#c-wlt-in').addEventListener('click', cRecharge);
-                // 提现故意不绑事件：点了没反应
+                body.querySelector('#c-wlt-out').addEventListener('click', cWithdraw);
+            }
+        });
+    }
+
+    // ==================== 零钱提现（照微信截图：到账银行卡 + 白卡金额 + 自绘数字键盘） ====================
+    function cWdBanks() {
+        const cards = (window.Wallet && Array.isArray(Wallet.CARDS)) ? Wallet.CARDS : [];
+        return cards.map((def) => {
+            const tail = String(def.number || '').replace(/\s+/g, '').slice(-4);
+            const short = def.short || String(def.name || '').replace(/卡$/, '');
+            const color = def.id === 'wise' ? '#e14b4b' : (def.id === 'stripe' ? '#2f9d6f' : '#2b7de0');
+            const mark = def.id === 'wise' ? '工' : (def.id === 'stripe' ? '农' : '建');
+            return { id: def.id, short: short, tail: tail, color: color, mark: mark };
+        });
+    }
+    function cWdBico(b) {
+        return '<span class="c-wdraw-bico" style="background:' + b.color + '">' + b.mark + '</span>';
+    }
+    function cWdKeypadHtml() {
+        const delIco = '<svg viewBox="0 0 24 24" fill="none"><path d="M8.7 5.2h11.9a1.9 1.9 0 0 1 1.9 1.9v9.8a1.9 1.9 0 0 1-1.9 1.9H8.7a2 2 0 0 1-1.55-.75L3.1 12l4.05-6.05A2 2 0 0 1 8.7 5.2Z" fill="#191919"/><path d="m10.7 9.1 5.6 5.8M16.3 9.1l-5.6 5.8" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round"/></svg>';
+        const key = (k, label, cls) => '<button type="button" class="c-wdraw-key' + (cls ? ' ' + cls : '') + '" data-wdk="' + k + '">' + label + '</button>';
+        return '<div class="c-wdraw-kp"><div class="c-wdraw-kpgrid">' +
+            key('1', '1') + key('2', '2') + key('3', '3') + key('del', delIco, 'del') +
+            key('4', '4') + key('5', '5') + key('6', '6') +
+            key('ok', '确定', 'ok') +
+            key('7', '7') + key('8', '8') + key('9', '9') +
+            key('0', '0', 'zero') + key('.', '.') +
+            '</div></div>';
+    }
+
+    function cWithdraw() {
+        const banks = cWdBanks();
+        if (!banks.length) { cToast('钱包里还没有银行卡'); return; }
+        const cur = banks.find((b) => b.id === cWdraft.cardId) || banks[0];
+        const bal = wltBal();
+        let amt = String(cWdraft.amount || '');
+        if (amt && !/^\d*(\.\d{0,2})?$/.test(amt)) amt = '';
+        cWdraft.amount = amt;
+        const html = '<div class="c-wdraw">' +
+            '<div class="c-wdraw-top">' +
+            '<button type="button" class="c-wdraw-bank" id="c-wdraw-bank">' +
+            '<span class="c-wdraw-blb">到账银行卡</span>' +
+            '<span class="c-wdraw-bmain">' + cWdBico(cur) + '<span class="c-wdraw-bnm" id="c-wdraw-banknm">' + esc(cur.short) + '（' + cur.tail + '）</span></span>' +
+            '<span class="c-wdraw-chev">' + IC.chev + '</span>' +
+            '<span class="c-wdraw-bsub">2小时内到账</span>' +
+            '</button></div>' +
+            '<div class="c-wdraw-sheet"><div class="c-wdraw-inner">' +
+            '<div class="c-wdraw-arow"><span class="c-wdraw-alb">提现金额</span>' +
+            '<span class="c-wdraw-free">提现免费额度¥995.00<i class="c-wdraw-info">i</i></span></div>' +
+            '<div class="c-wdraw-input"><span class="yen">¥</span><span class="val' + (amt ? '' : ' empty') + '" id="c-wdraw-val">' + esc(amt) + '</span></div>' +
+            '<div class="c-wdraw-line"></div>' +
+            '<div class="c-wdraw-balrow"><span>当前零钱余额' + bal.toFixed(2) + '元，</span><button type="button" id="c-wdraw-all">全部提现</button></div>' +
+            '<div class="c-wdraw-line"></div>' +
+            '</div></div>' +
+            cWdKeypadHtml() +
+            '</div>';
+        openCPage({
+            title: '零钱提现', back: false, withdraw: true, okIcon: IC.dots3, okDark: true,
+            onBack: () => { cWdraft = { cardId: '', amount: '' }; cWallet(); },
+            onOk: () => cToast('提现将转入所选银行卡，2小时内到账'),
+            html: html,
+            onOpen: (body) => {
+                const valEl = body.querySelector('#c-wdraw-val');
+                const okBtn = body.querySelector('.c-wdraw-key.ok');
+                const refresh = () => {
+                    const v = cWdraft.amount || '';
+                    valEl.textContent = v;
+                    valEl.classList.toggle('empty', !v);
+                    const n = Number(v || 0);
+                    okBtn.classList.toggle('on', n > 0);
+                    okBtn.setAttribute('aria-disabled', n > 0 ? 'false' : 'true');
+                };
+                const press = (k) => {
+                    let s = cWdraft.amount || '';
+                    if (k === 'del') s = s.slice(0, -1);
+                    else if (k === '.') {
+                        if (!s) s = '0.';
+                        else if (s.indexOf('.') < 0) s += '.';
+                    } else if (/^\d$/.test(k)) {
+                        if (s === '0') s = '';
+                        const dot = s.indexOf('.');
+                        if (dot >= 0) { if (s.length - dot - 1 >= 2) return; }
+                        else if (s.length >= 8) return;
+                        s += k;
+                    }
+                    cWdraft.amount = s;
+                    refresh();
+                };
+                body.querySelector('.c-wdraw-kpgrid').addEventListener('click', (e) => {
+                    const btn = e.target.closest('[data-wdk]');
+                    if (!btn) return;
+                    const k = btn.getAttribute('data-wdk') || '';
+                    if (k !== 'ok') { press(k); return; }
+                    const a = Math.round((Number(cWdraft.amount) || 0) * 100) / 100;
+                    if (!(a > 0)) { cToast('请输入提现金额'); return; }
+                    if (a > bal + 0.001) { cToast('零钱不足'); return; }
+                    const res = (window.Wallet && Wallet.withdrawToCard) ? Wallet.withdrawToCard(cur.id, a) : { ok: false };
+                    if (!res || !res.ok) {
+                        cToast(res && res.reason === 'insufficient' ? '零钱不足' : '提现失败，请检查金额');
+                        return;
+                    }
+                    cWdraft = { cardId: '', amount: '' };
+                    cToast('已提现到' + cur.short + '（' + cur.tail + '）');
+                    cWallet();
+                });
+                body.querySelector('#c-wdraw-all').addEventListener('click', () => {
+                    if (!(bal > 0)) { cToast('当前零钱余额为 0'); return; }
+                    cWdraft.amount = bal.toFixed(2);
+                    refresh();
+                });
+                body.querySelector('#c-wdraw-bank').addEventListener('click', cWithdrawBanks);
+                refresh();
+            }
+        });
+    }
+
+    // 选择到账银行卡：列出「钱包 APP」里的银行卡（余额读取 Wallet.cardBalance）
+    function cWithdrawBanks() {
+        const banks = cWdBanks();
+        const curId = banks.some((b) => b.id === cWdraft.cardId) ? cWdraft.cardId : (banks[0] ? banks[0].id : '');
+        const rows = banks.map((b) => {
+            const cb = window.Wallet ? (Number(Wallet.cardBalance(b.id)) || 0) : 0;
+            return '<button type="button" class="c-wdraw-brow' + (b.id === curId ? ' on' : '') + '" data-wd-card="' + esc(b.id) + '">' +
+                cWdBico(b) +
+                '<span class="c-wdraw-brk"><b>' + esc(b.short) + '（' + b.tail + '）</b>' +
+                '<small>储蓄卡 · 可用余额 ¥' + cb.toFixed(2) + '</small></span>' +
+                '<span class="c-wdraw-ck">' + IC.check + '</span></button>';
+        }).join('');
+        openCPage({
+            title: '选择到账银行卡', back: true, plain: true, bankPick: true,
+            onBack: cWithdraw,
+            html: '<div class="c-wdraw-blist">' + rows + '</div>',
+            onOpen: (body) => {
+                body.querySelectorAll('[data-wd-card]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        cWdraft.cardId = btn.getAttribute('data-wd-card') || '';
+                        cWithdraw();
+                    });
+                });
             }
         });
     }
@@ -1350,11 +3090,116 @@
         return chat.history.find(x => x.id === id) || null;
     }
 
+    // ==================== 状态面板（点顶栏角色名字打开） ====================
+    // 数据与 B 的 #char-status-btn 同源：历史 → 当前状态；共用 status-panel-overlay 样式。
+    function cStatusSlides(char) {
+        const sp = char.statusPanel || {};
+        if ((sp.history || []).length) return sp.history.slice().reverse();
+        if (sp.currentStatusHtml) return [{ html: sp.currentStatusHtml, timestamp: Date.now() }];
+        return [];
+    }
+
+    function cStatusOverlay() {
+        let ov = document.getElementById('c-status-overlay');
+        if (ov) return ov;
+        ov = document.createElement('div');
+        ov.id = 'c-status-overlay';
+        ov.className = 'status-panel-overlay';
+        ov.style.cssText = 'position:fixed;z-index:1600;';
+        ov.innerHTML = '<div class="status-panel-content" id="c-status-content"></div>';
+        document.body.appendChild(ov);
+        ov.addEventListener('click', e => {
+            const q = e.target.closest && e.target.closest('[data-send-msg]');
+            if (q) {
+                const text = (q.dataset.sendMsg || '').trim();
+                const inp = document.getElementById('c-inp');
+                if (text && inp) {
+                    inp.textContent = text;
+                    try { syncSendBtn(); } catch (err) { /* ignore */ }
+                    try { cSend(); } catch (err) { /* ignore */ }
+                }
+                ov.classList.remove('visible');
+                return;
+            }
+            // 状态卡片里的可点元素不算「空白」，其余点哪儿都关
+            if (e.target.closest && e.target.closest('button, a, input, iframe')) return;
+            ov.classList.remove('visible');
+        });
+        return ov;
+    }
+
+    function openCStatus() {
+        if (cMultiMode || currentChatType !== 'private') return;
+        const char = (db.characters || []).find(c => c.id === currentChatId);
+        if (!char) return;
+        const ov = cStatusOverlay();
+        const content = document.getElementById('c-status-content');
+        content.innerHTML = '';
+        const slides = cStatusSlides(char);
+        if (!slides.length) {
+            content.innerHTML = '<p style="text-align:center;color:#999;margin-top:40vh;">暂无状态信息</p>';
+            ov.classList.add('visible');
+            return;
+        }
+        const tpl = html => (typeof processTemplate === 'function' ? processTemplate(html, char) : String(html || ''));
+        const swiper = document.createElement('div');
+        swiper.className = 'status-swiper';
+        slides.forEach(() => {
+            const slide = document.createElement('div');
+            slide.className = 'status-slide';
+            const inner = document.createElement('div');
+            inner.className = 'status-slide-inner';
+            slide.appendChild(inner);
+            swiper.appendChild(slide);
+        });
+        const indicator = document.createElement('div');
+        indicator.className = 'status-indicator';
+        indicator.textContent = '1 / ' + slides.length;
+        content.appendChild(swiper);
+        content.appendChild(indicator);
+
+        const load = i => {
+            if (i < 0 || i >= slides.length) return;
+            const slide = swiper.children[i];
+            const inner = slide && slide.firstChild;
+            if (!inner || inner.hasChildNodes()) return;
+            const html = String(slides[i].html || '');
+            if (html.includes('<!DOCTYPE html>') || html.includes('<html') || html.includes('<style') || html.includes('<script')) {
+                const f = document.createElement('iframe');
+                f.setAttribute('sandbox', 'allow-scripts');
+                f.style.cssText = 'width:100%;height:100%;min-height:80vh;border:none;background:transparent;display:block;';
+                f.srcdoc = tpl(html);
+                inner.appendChild(f);
+            } else {
+                inner.innerHTML = tpl(html);
+            }
+        };
+        const last = slides.length - 1;
+        load(last);
+        if (last > 0) load(last - 1);
+        if (last > 1) load(last - 2);
+        swiper.addEventListener('scroll', () => {
+            const w = swiper.offsetWidth || 1;
+            const idx = Math.round(swiper.scrollLeft / w);
+            indicator.textContent = (idx + 1) + ' / ' + slides.length;
+            for (let i = idx - 2; i <= idx + 2; i++) load(i);
+        });
+        ov.classList.add('visible');
+        setTimeout(() => {
+            swiper.style.scrollBehavior = 'auto';
+            swiper.scrollLeft = swiper.scrollWidth;
+            indicator.textContent = slides.length + ' / ' + slides.length;
+            setTimeout(() => { swiper.style.scrollBehavior = 'smooth'; }, 50);
+        }, 0);
+    }
+
     function updateCHeader() {
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) return;
         const name = document.getElementById('c-name');
         if (name) name.textContent = displayName(chat) || '…';
+        const titleEl = document.querySelector('#c-cv > .c-header .c-title');
+        if (titleEl) titleEl.classList.toggle('c-title-clickable', currentChatType === 'private');
         document.title = displayName(chat) || 'mie';
     }
 
@@ -1873,11 +3718,11 @@
         let info = null;
         for (let i = h.length - 1; i >= 0 && i > h.length - 8; i--) {
             const it = displayOf(h[i], x.chat);
-            if (it.who !== 'hide' && (it.text || it.imgs || it.stk || it.pk || it.tr || it.voice || it.song || it.magic)) { info = it; break; }
+            if (it.who !== 'hide' && (it.text || it.imgs || it.stk || it.pk || it.tr || it.voice || it.song || it.magic || it.call)) { info = it; break; }
         }
         const ts = h[h.length - 1].timestamp || 0;
         if (!info) return { pv: x.type === 'group' ? '[' + (displayName(x.chat) || '群聊') + '] [消息]' : '[消息]', ts };
-        const t = (info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : '[消息]'))
+        const t = (info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.magic ? '[魔法卡]' : info.call ? '[通话]' : '[消息]'))
             .replace(/\[表情包[：:][^\[\]]+?\]/g, '[表情包]');
         const pre = info.who === 'sys' ? '' : (info.who === 'me' ? '我：' : (info.name ? info.name + '：' : ''));
         const grp = x.type === 'group' ? '[' + (displayName(x.chat) || '群聊') + '] ' : '';
@@ -1916,9 +3761,9 @@
             '<input id="c-q" placeholder="搜索" autocomplete="off" value="' + esc(homeQuery) + '"></div></div>';
     }
 
-    // 仿 iOS 微信主题顶部的「iPad 微信已登录」装饰条（只在微信会话列表这一栏显示）
+    // 仿 iOS 微信主题顶部的「已登录 Windows 电脑」装饰条（只在微信会话列表这一栏显示）
     function decorHtml() {
-        return '<div class="c-decor-top" aria-hidden="true"><i class="c-decor-ipad"></i><span>iPad 微信已登录</span></div>';
+        return '<div class="c-decor-top" aria-hidden="true"><i class="c-decor-ipad"></i><span>已登录 Windows 电脑</span></div>';
     }
 
     function emptyHtml() {
@@ -2009,33 +3854,816 @@
         saveData().catch(() => { });
     }
 
-    // 右上角三个点＝借 B 那边的角色设置页；返回时落回刚才那个聊天，不回列表
+    // 右上角三个点：单聊 → C 模式自己的「聊天详情」；群聊 → C 模式自己的「聊天信息」（与 PHONE 原生设置页完全分开）
     function cOpenChatSettings() {
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) { cToast('先回到一个聊天里'); return; }
-        // 单聊（角色）：WeChat 模式自己的「聊天详情」页（仿 iOS 微信）
         if (currentChatType === 'private') { openCChatDetail(); return; }
-        const isGroup = currentChatType === 'group';
-        const scr = isGroup ? 'group-settings-screen' : 'chat-settings-screen';
-        const open = () => {
-            if (isGroup) { if (typeof loadGroupSettingsToSidebar === 'function') loadGroupSettingsToSidebar(); }
-            else if (typeof loadSettingsToSidebar === 'function') loadSettingsToSidebar();
-            switchScreen(scr);
-        };
-        // 借来的设置页关掉、或者从设置里继续进到别的 B 页面时，只要还没回到当前聊天，就继续算「借用中」
-        const closed = () => {
-            const el = document.getElementById(scr);
-            if (el && el.classList.contains('active')) return false;
-            const act = document.querySelector('.screen.active');
-            return !act || act.id === 'chat-room-screen' || act.id === 'home-screen';
-        };
-        cBorrow(open, closed, 'chats', scr, () => {
-            // 设置页里把角色删掉了 → 那条聊天已经不存在，退回微信栏
-            if (!chatOf(currentChatId, currentChatType)) { openCHome(); setCTab('chats'); return; }
-            updateCHeader();
-            renderCHome(true);
-            scheduleSync(true);
+        if (currentChatType === 'group') { openCGroupSettings(); return; }
+        cToast('暂不支持这个聊天的设置');
+    }
+
+    // ==================== 群聊「聊天信息」页（WeChat 模式独立页面，仿 iOS 微信，与 PHONE 原生设置页完全分开） ====================
+    function cgsGroup() {
+        if (currentChatType !== 'group') return null;
+        const g = (db.groups || []).find(x => x.id === currentChatId);
+        if (g) {
+            if (!Array.isArray(g.members)) g.members = [];
+            if (!g.me || typeof g.me !== 'object') g.me = { nickname: '我', persona: '', avatar: '' };
+        }
+        return g || null;
+    }
+    function cgsScroll() {
+        const b = document.getElementById('c-page-body');
+        return b ? (b.scrollTop || 0) : 0;
+    }
+    function cgsSave() { try { saveData().catch(() => { }); } catch (e) { /* ignore */ } }
+    function cgsRefreshChat() {
+        try { renderCHome(true); } catch (e) { /* ignore */ }
+        try { updateCHeader(); } catch (e) { /* ignore */ }
+        try { scheduleSync(true); } catch (e) { /* ignore */ }
+    }
+    function cgsNameOf(m) { return (m && (m.groupNickname || m.realName || m.name)) || '未命名'; }
+    function cgsSwitchRow(label, on, k) {
+        return '<button type="button" class="c-gs-row c-gs-swrow" data-act="cgs-toggle" data-k="' + esc(k) + '">' +
+            '<span class="c-gs-lb">' + esc(label) + '</span><span class="c-cd-sw' + (on ? ' on' : '') + '"></span></button>';
+    }
+    function cgsLinkRow(label, value, act, extra) {
+        return '<button type="button" class="c-gs-row" data-act="' + esc(act) + '"' + (extra || '') + '>' +
+            '<span class="c-gs-lb">' + esc(label) + '</span>' +
+            '<span class="c-gs-val">' + (value == null || value === '' ? '' : value) + '</span>' +
+            '<span class="c-gs-chev">' + IC.chev + '</span></button>';
+    }
+    function cgsSelectRow(label, field, cur, opts) {
+        const options = opts.map(o => '<option value="' + esc(o[0]) + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
+        return '<div class="c-gs-row"><span class="c-gs-lb">' + esc(label) + '</span>' +
+            '<select class="c-gs-sel" data-cgs-select="' + esc(field) + '">' + options + '</select>' +
+            '<span class="c-gs-chev">' + IC.chev + '</span></div>';
+    }
+    function cGroupSettingsHtml(g) {
+        const me = g.me || {};
+        const meName = me.nickname || '我';
+        const members = g.members || [];
+        const mbMap = g.memberBubbleThemes || {};
+        const afMap = g.memberAvatarFrames || {};
+        const mbCnt = members.filter(m => mbMap[m.id]).length;
+        const afCnt = members.filter(m => afMap[m.id]).length;
+        const theme = g.theme || 'white_pink';
+        const radius = (g.avatarRadius === undefined || g.avatarRadius === null) ? 50 : (parseInt(g.avatarRadius, 10) || 0);
+        const showTimestamp = !!g.showTimestamp;
+        const dnAuto = g.bubbleDayNightAuto !== false;
+
+        // —— 成员头像网格（我 + 群成员 + 加号）——
+        let memTiles = '<button type="button" class="c-gs-mem" data-act="cgs-me">' +
+            '<span class="c-gs-av">' + av2(me.avatar, meName) + '</span><span class="c-gs-mnm">' + esc(meName) + '</span></button>';
+        members.forEach((m, i) => {
+            const nm = cgsNameOf(m);
+            memTiles += '<button type="button" class="c-gs-mem' + (i >= 15 ? ' extra' : '') + '" data-act="cgs-member" data-mid="' + esc(m.id) + '">' +
+                '<span class="c-gs-av">' + av2(m.avatar, nm) + '</span><span class="c-gs-mnm">' + esc(nm) + '</span></button>';
         });
+        memTiles += '<button type="button" class="c-gs-mem c-gs-addmem" data-act="cgs-add-member" title="添加群成员">' +
+            '<span class="c-gs-addbox"><span class="c-gs-plus"></span></span></button>';
+        let membersHtml = '<div class="c-gs-members" id="c-gs-members"><div class="c-gs-memgrid">' + memTiles + '</div>' +
+            (members.length > 15 ? '<button type="button" class="c-gs-more" data-act="cgs-more"><span class="c-gs-moret">更多群成员</span><span class="c-gs-chevd">' + IC.chev + '</span></button>' : '') +
+            '</div>';
+
+        // —— 群信息 ——
+        const noticeText = String(g.notice || '').trim();
+        let noticeBlock = '<button type="button" class="c-gs-noticerow" data-act="cgs-notice">' +
+            '<span class="c-gs-noticehd"><span class="c-gs-lb">群公告</span><span class="c-gs-chev">' + IC.chev + '</span></span>';
+        if (g.showNotice && noticeText) {
+            noticeBlock += '<span class="c-gs-noticetx">' + esc(noticeText) + '</span>';
+        } else if (noticeText) {
+            noticeBlock += '<span class="c-gs-noticeempty">已关闭群公告</span>';
+        } else {
+            noticeBlock += '<span class="c-gs-noticeempty">未设置群公告</span>';
+        }
+        noticeBlock += '</button>';
+        let infoHtml = '<div class="c-gs-grp">' +
+            cgsLinkRow('群聊名称', esc(g.name || '未命名'), 'cgs-name') +
+            cgsLinkRow('群头像', '<span class="c-gs-miniav">' + av2(g.avatar, g.name || '群') + '</span>', 'cgs-avatar') +
+            noticeBlock +
+            cgsLinkRow('查找聊天内容', '', 'cgs-search') +
+            '</div>';
+
+        // —— 消息开关 ——
+        let msgHtml = '<div class="c-gs-grp">' +
+            cgsSwitchRow('消息免打扰', !!g.muted, 'muted') +
+            cgsSwitchRow('置顶聊天', !!g.isPinned, 'isPinned') +
+            cgsSwitchRow('提醒', !!g.cRemind, 'cRemind') +
+            '</div>';
+
+        // —— 我的群信息 ——
+        const myPersonaPreview = String(me.persona || '').replace(/\s+/g, ' ').trim();
+        let meHtml = '<div class="c-gs-grp">' +
+            cgsLinkRow('我的头像', '<span class="c-gs-miniav">' + av2(me.avatar, meName) + '</span>', 'cgs-me') +
+            cgsLinkRow('我的群昵称', esc(me.nickname || '未设置'), 'cgs-me') +
+            cgsLinkRow('我的人设', myPersonaPreview ? esc(myPersonaPreview.slice(0, 16)) + (myPersonaPreview.length > 16 ? '…' : '') : '未设置', 'cgs-me') +
+            '</div>';
+
+        // —— 群聊功能 ——
+        let featHtml = '<div class="c-gs-grp">' +
+            cgsSwitchRow('使用专属模型', !!g.exclusiveApiEnabled, 'exclusiveApiEnabled');
+        if (g.exclusiveApiEnabled) {
+            const presets = db.apiPresets || [];
+            const presetOpts = '<option value="">请选择预设</option>' + presets.map(p =>
+                '<option value="' + esc(p.name) + '"' + (g.exclusiveApiPreset === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
+            featHtml += '<div class="c-gs-row"><span class="c-gs-lb">选择 API 预设</span>' +
+                '<select class="c-gs-sel" data-cgs-select="exclusiveApiPreset">' + presetOpts + '</select>' +
+                '<span class="c-gs-chev">' + IC.chev + '</span></div>';
+            const model = g.exclusiveModel || '';
+            const preset = presets.find(p => p.name === g.exclusiveApiPreset);
+            const pm = (preset && preset.data && preset.data.model) ? preset.data.model : '';
+            const modelOpts = '<option value="">请先拉取模型</option>' +
+                (model ? '<option value="' + esc(model) + '" selected>' + esc(model) + '</option>' : '') +
+                (pm && pm !== model ? '<option value="' + esc(pm) + '">' + esc(pm) + '</option>' : '');
+            featHtml += '<div class="c-gs-row c-gs-modelrow"><span class="c-gs-lb">专属模型</span>' +
+                '<select class="c-gs-sel" id="c-gs-model-sel" data-cgs-select="exclusiveModel">' + modelOpts + '</select>' +
+                '<button type="button" class="c-gs-minibtn" data-act="cgs-model-fetch">拉取</button></div>';
+        }
+        featHtml += cgsSwitchRow('开启允许群内私聊', !!g.allowGossip, 'allowGossip') +
+            cgsSwitchRow('群语音通话', !!g.groupVoiceEnabled, 'groupVoiceEnabled');
+        if (g.groupVoiceEnabled) {
+            featHtml += cgsSwitchRow('自动语音', !!g.groupAutoVoice, 'groupAutoVoice') +
+                cgsSwitchRow('我的语音', !!g.groupUserVoiceEnabled, 'groupUserVoiceEnabled');
+        }
+                featHtml += '</div>';
+
+        // —— 聊天与显示 ——
+        const themeList = (typeof colorThemes !== 'undefined' && colorThemes) ? Object.keys(colorThemes).map(k => [k, colorThemes[k].name || k]) : [['white_pink', '白/粉']];
+        let dispHtml = '<div class="c-gs-grp">' +
+            cgsSelectRow('主题颜色', 'theme', theme, themeList) +
+            cgsLinkRow('聊天背景', g.cChatBg ? '已设置' : '默认', 'cgs-bg');
+        if (g.cChatBg) dispHtml += cgsLinkRow('恢复默认背景', '', 'cgs-bg-clear');
+        dispHtml += cgsSwitchRow('显示时间戳', showTimestamp, 'showTimestamp');
+        if (showTimestamp) {
+            dispHtml += cgsSelectRow('时间戳位置', 'timestampStyle', g.timestampStyle || 'bubble', [
+                ['bubble', '跟随气泡'], ['avatar', '头像下方']
+            ]);
+        }
+        dispHtml += cgsSelectRow('顶部标题布局', 'titleLayout', g.titleLayout || 'left', [
+                ['left', '居左 (默认)'], ['center', '居中']
+            ]) +
+            '<div class="c-gs-block"><div class="c-gs-blockhd"><span class="c-gs-lb">头像圆角</span><span class="c-gs-rv" id="c-gs-radius-v">' + radius + '%</span></div>' +
+            '<input type="range" class="c-gs-range af-range" id="c-gs-radius" min="0" max="50" step="1" value="' + radius + '"></div>' +
+            '<div class="c-gs-row"><span class="c-gs-lb">最大记忆轮数</span>' +
+            '<input class="c-gs-num" type="number" inputmode="numeric" min="1" max="999" id="c-gs-maxmem" value="' + esc(String(g.maxMemory || 100)) + '"></div>';
+
+        // 表情包分组
+        let stkGroups = [];
+        try { stkGroups = [...new Set((db.myStickers || []).map(s => s.group || '未分类'))].filter(Boolean); } catch (e) { stkGroups = []; }
+        const picked = String(g.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        dispHtml += '<div class="c-gs-block"><div class="c-gs-blockhd"><span class="c-gs-lb">可用表情包分组</span></div>';
+        if (stkGroups.length) {
+            dispHtml += '<div class="c-gs-chips">' + stkGroups.map(gr =>
+                '<button type="button" class="c-gs-chip' + (picked.includes(gr) ? ' on' : '') + '" data-act="cgs-sticker" data-g="' + esc(gr) + '">' + esc(gr) + '</button>').join('') + '</div>';
+        } else {
+            dispHtml += '<span class="c-gs-muted">暂无表情包分组</span>';
+        }
+        dispHtml += '</div></div>';
+
+        // —— 世界书 / 气泡增强 ——
+        const wbBound = (g.worldBookIds || []).filter(id => {
+            const b = (db.worldBooks || []).find(x => x && x.type === 'entry' && x.id === id);
+            return !!b;
+        }).length;
+        const eff = (typeof getEffectiveBubbleTheme === 'function') ? getEffectiveBubbleTheme(g) : null;
+        const effName = (eff && eff.name) ? eff.name : '默认气泡';
+        let extHtml = '<div class="c-gs-grp">' +
+            cgsLinkRow('关联世界书', wbBound ? ('已关联 ' + wbBound + ' 条') : '未关联', 'cgs-wb') +
+            cgsLinkRow('气泡库', esc(effName), 'cgs-bubble');
+        // 成员专属气泡：折叠面板
+        extHtml += '<button type="button" class="c-gs-row c-gs-exprow" data-act="cgs-mb-toggle">' +
+            '<span class="c-gs-lb">成员专属气泡</span><span class="c-gs-val">' + mbCnt + ' 人已设置</span>' +
+            '<span class="c-gs-chev c-gs-rot">' + IC.chev + '</span></button>' +
+            '<div class="c-gs-subpanel" id="c-gs-mbpanel">' +
+            (members.length ? members.map(m => {
+                const tid = mbMap[m.id]; const th = (tid && typeof getBubbleTheme === 'function') ? getBubbleTheme(tid) : null;
+                return '<button type="button" class="c-gs-subrow" data-act="cgs-member-bubble" data-mid="' + esc(m.id) + '">' +
+                    '<span class="c-gs-subav">' + av2(m.avatar, cgsNameOf(m)) + '</span>' +
+                    '<span class="c-gs-subnm">' + esc(cgsNameOf(m)) + '</span>' +
+                    '<span class="c-gs-subval">' + esc(th ? th.name : '默认气泡') + '</span>' +
+                    '<span class="c-gs-chev">' + IC.chev + '</span></button>';
+            }).join('') : '<div class="c-gs-muted" style="padding:12px 16px;">暂无群成员</div>') + '</div>';
+        // 成员专属头像框：折叠面板
+        extHtml += '<button type="button" class="c-gs-row c-gs-exprow" data-act="cgs-maf-toggle">' +
+            '<span class="c-gs-lb">成员专属头像框</span><span class="c-gs-val">' + afCnt + ' 人已设置</span>' +
+            '<span class="c-gs-chev c-gs-rot">' + IC.chev + '</span></button>' +
+            '<div class="c-gs-subpanel" id="c-gs-mafpanel">' +
+            (members.length ? members.map(m => {
+                const has = !!afMap[m.id];
+                return '<button type="button" class="c-gs-subrow" data-act="cgs-member-af" data-mid="' + esc(m.id) + '">' +
+                    '<span class="c-gs-subav">' + av2(m.avatar, cgsNameOf(m)) + '</span>' +
+                    '<span class="c-gs-subnm">' + esc(cgsNameOf(m)) + '</span>' +
+                    '<span class="c-gs-subval">' + (has ? '已设置' : '未设置') + '</span>' +
+                    '<span class="c-gs-chev">' + IC.chev + '</span></button>';
+            }).join('') : '<div class="c-gs-muted" style="padding:12px 16px;">暂无群成员</div>') + '</div></div>';
+
+        // —— 自定义气泡样式 ——
+        let cssHtml = '<div class="c-gs-grp">' +
+            cgsSwitchRow('自定义气泡样式', !!g.useCustomBubbleCss, 'useCustomBubbleCss') +
+            cgsLinkRow('气泡样式编辑', g.useCustomBubbleCss ? '已开启' : '未开启', 'cgs-css') +
+            cgsSwitchRow('自动切换日夜主题', dnAuto, 'bubbleDayNightAuto');
+        if (!dnAuto) {
+            cssHtml += cgsSelectRow('固定主题', 'bubbleDayNightFixed', g.bubbleDayNightFixed || 'day', [['day', '日间'], ['night', '夜间']]);
+        }
+        cssHtml += '</div>';
+
+        return membersHtml + infoHtml + msgHtml + meHtml + featHtml + dispHtml + extHtml + cssHtml +
+            '<div class="c-gs-grp"><button type="button" class="c-gs-row c-gs-danger" data-act="cgs-clear">清空聊天记录</button></div>';
+    }
+    function openCGroupSettings(opts) {
+        opts = opts || {};
+        const g = cgsGroup();
+        if (!g) { cToast('当前不是群聊'); return; }
+        const scroll = typeof opts.scroll === 'number' ? opts.scroll : 0;
+        openCPage({
+            title: '聊天信息 (' + (g.members.length + 1) + ')',
+            back: true, chatInfo: true,
+            okIcon: IC.search, okDark: true, onOk: openCGSearch,
+            html: '<div class="c-gs">' + cGroupSettingsHtml(g) + '</div>',
+            onOpen: function (body) {
+                body.querySelectorAll('[data-cgs-select]').forEach(sel => {
+                    sel.addEventListener('click', e => e.stopPropagation());
+                    sel.addEventListener('change', () => {
+                        const gg = cgsGroup(); if (!gg) return;
+                        const f = sel.dataset.cgsSelect;
+                        gg[f] = sel.value;
+                        if (f === 'bubbleDayNightFixed') {
+                            try { if (typeof syncBubbleDnUI === 'function') syncBubbleDnUI('group', false, sel.value, true); } catch (e) { /* ignore */ }
+                        }
+                        cgsSave(); cgsRefreshChat();
+                    });
+                });
+                const rg = body.querySelector('#c-gs-radius');
+                if (rg) {
+                    const syncRange = () => rg.style.setProperty('--c-gs-p', (Math.max(0, Math.min(50, parseInt(rg.value, 10) || 0)) / 50 * 100) + '%');
+                    syncRange();
+                    rg.addEventListener('input', () => { syncRange(); const v = body.querySelector('#c-gs-radius-v'); if (v) v.textContent = rg.value + '%'; });
+                    rg.addEventListener('change', () => { const gg = cgsGroup(); if (!gg) return; gg.avatarRadius = parseInt(rg.value, 10) || 0; cgsSave(); cgsRefreshChat(); });
+                }
+                const mm = body.querySelector('#c-gs-maxmem');
+                if (mm) {
+                    mm.addEventListener('change', () => {
+                        const gg = cgsGroup(); if (!gg) return;
+                        let n = parseInt(mm.value, 10); if (!n || n < 1) n = 1; if (n > 999) n = 999;
+                        mm.value = String(n); gg.maxMemory = n; cgsSave();
+                    });
+                }
+                if (scroll) requestAnimationFrame(() => { try { body.scrollTop = scroll; } catch (e) { /* ignore */ } });
+            }
+        });
+    }
+
+    function cgsReadImage(file, maxW) {
+        if (typeof compressImage === 'function') return compressImage(file, { quality: 0.85, maxWidth: maxW || 600, maxHeight: maxW || 600 });
+        return new Promise((res, rej) => {
+            const fr = new FileReader();
+            fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file);
+        });
+    }
+    function cgsToggle(el) {
+        const g = cgsGroup(); const k = el && el.dataset ? el.dataset.k : '';
+        if (!g || !k) return;
+        const sc = cgsScroll();
+        const oldAllow = !!g.allowGossip;
+        if (k === 'bubbleDayNightAuto') {
+            const cur = g[k] !== false;
+            g[k] = !cur;
+            if (!g[k] && !g.bubbleDayNightFixed) {
+                g.bubbleDayNightFixed = (typeof getBubbleDnFixedMode === 'function') ? getBubbleDnFixedMode('group') : 'day';
+            }
+            try { if (typeof syncBubbleDnUI === 'function') syncBubbleDnUI('group', g[k] !== false, g.bubbleDayNightFixed || 'day', false); } catch (e) { /* ignore */ }
+        } else {
+            g[k] = !g[k];
+        }
+        if (k === 'allowGossip' && oldAllow !== !!g.allowGossip) {
+            if (!Array.isArray(g.history)) g.history = [];
+            const sysContent = g.allowGossip
+                ? '[system: 本群允许“群成员私聊”。（本条不可见，无需做出回应，请自然地继续群内聊天）]'
+                : '[system: 本群已关闭“群成员私聊”。请停止所有私聊，禁止再发送任何私聊格式的消息。（本条不可见，无需做出回应，请自然地继续群内聊天）]';
+            g.history.push({ id: 'msg_' + Date.now(), role: 'system', content: sysContent, parts: [{ type: 'text', text: sysContent }], timestamp: Date.now() });
+        }
+        if (k === 'useCustomBubbleCss') {
+            try { if (typeof updateCustomBubbleStyle === 'function') updateCustomBubbleStyle(currentChatId, g.customBubbleCss || '', !!g.useCustomBubbleCss); } catch (e) { /* ignore */ }
+        }
+        if (k === 'isPinned') { try { renderCHome(true); } catch (e) { /* ignore */ } }
+        cgsSave(); cgsRefreshChat();
+        openCGroupSettings({ scroll: sc });
+    }
+    function cgsToggleSticker(el) {
+        const g = cgsGroup(); if (!g) return;
+        const gr = el.dataset.g || '';
+        if (!gr) return;
+        const list = String(g.stickerGroups || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        const i = list.indexOf(gr);
+        if (i >= 0) list.splice(i, 1); else list.push(gr);
+        g.stickerGroups = list.join(',');
+        el.classList.toggle('on', list.includes(gr));
+        cgsSave();
+    }
+    function cgsTogglePanel(el, panelId) {
+        const p = document.getElementById(panelId);
+        if (!p) return;
+        const on = p.classList.toggle('open');
+        el.classList.toggle('open', on);
+    }
+    function cgsToggleMore(el) {
+        const box = document.getElementById('c-gs-members');
+        if (!box) return;
+        const on = box.classList.toggle('expanded');
+        el.classList.toggle('open', on);
+        const tx = el.querySelector('.c-gs-moret');
+        if (tx) tx.textContent = on ? '收起群成员' : '更多群成员';
+    }
+    async function cgsModelFetch(btn) {
+        const g = cgsGroup(); if (!g) return;
+        if (!g.exclusiveApiPreset) { cToast('请先选择 API 预设！'); return; }
+        const preset = (db.apiPresets || []).find(p => p.name === g.exclusiveApiPreset);
+        const data = (preset && preset.data) ? preset.data : {};
+        let apiUrl = (data.apiUrl || '').trim();
+        const apiKey = (data.apiKey || '').trim();
+        const provider = data.provider || 'newapi';
+        if (!apiUrl || !apiKey) { cToast('这个预设还没填 API 地址和密钥！'); return; }
+        if (apiUrl.endsWith('/')) apiUrl = apiUrl.slice(0, -1);
+        if (typeof BLOCKED_API_DOMAINS !== 'undefined' && BLOCKED_API_DOMAINS.some(domain => apiUrl.includes(domain))) {
+            cToast('该 API 站点已被屏蔽，无法使用！'); return;
+        }
+        const endpoint = provider === 'gemini'
+            ? (apiUrl + '/v1beta/models?key=' + (typeof getRandomValue === 'function' ? getRandomValue(apiKey) : apiKey))
+            : (apiUrl + '/v1/models');
+        const sel = document.getElementById('c-gs-model-sel');
+        const cur = g.exclusiveModel || '';
+        if (btn) { btn.disabled = true; btn.textContent = '拉取中'; }
+        try {
+            const headers = provider === 'gemini' ? {} : { Authorization: 'Bearer ' + apiKey };
+            const response = await fetch(endpoint, { method: 'GET', headers });
+            if (!response.ok) throw new Error('网络响应错误: ' + response.status);
+            const payload = await response.json();
+            const models = provider === 'gemini'
+                ? (payload.models || []).map(m => m.name.replace('models/', ''))
+                : (payload.data || []).map(m => m.id);
+            if (sel) {
+                sel.innerHTML = '';
+                if (!models.length) {
+                    sel.innerHTML = '<option value="">未找到可用模型</option>';
+                } else {
+                    models.forEach(m => {
+                        const opt = document.createElement('option');
+                        opt.value = m; opt.textContent = m;
+                        sel.appendChild(opt);
+                    });
+                    const keep = models.includes(cur) ? cur : (data.model || models[0]);
+                    if (keep && models.includes(keep)) sel.value = keep;
+                    g.exclusiveModel = sel.value;
+                }
+                cgsSave();
+            }
+            cToast(models.length ? '模型列表拉取成功！' : '未找到可用模型');
+        } catch (err) {
+            console.error('[CMode] group model fetch failed:', err);
+            cToast((err && err.message) ? err.message : '拉取失败');
+            if (sel) sel.innerHTML = '<option value="">拉取失败</option>';
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = '拉取'; }
+        }
+    }
+    function openCGNameEdit() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        openCPage({
+            title: '群聊名称', back: true, chatDetail: true, okText: '完成',
+            html: '<div class="c-gs-editwrap"><div class="c-gs-editcard"><input id="c-gs-name-in" type="text" maxlength="40" placeholder="输入群聊名称" value="' + esc(g.name || '') + '" autocomplete="off"></div></div>',
+            onBack: () => openCGroupSettings({ scroll: sc }),
+            onOpen: body => { const inp = body.querySelector('#c-gs-name-in'); if (inp) setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) { /* ignore */ } }, 80); },
+            onOk: body => {
+                const inp = body.querySelector('#c-gs-name-in');
+                const v = inp ? (inp.value || '').trim() : '';
+                if (!v) { cToast('群聊名称不能为空'); return; }
+                if (v !== g.name) {
+                    g.name = v;
+                    try { if (typeof sendRenameNotification === 'function') sendRenameNotification(g, v); } catch (e) { /* ignore */ }
+                    cgsSave(); cgsRefreshChat();
+                }
+                openCGroupSettings({ scroll: sc });
+            }
+        });
+    }
+    function pickCGSAvatar() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', async () => {
+            const f = inp.files && inp.files[0];
+            if (!f) { try { inp.remove(); } catch (e) { /* ignore */ } return; }
+            try {
+                const url = await cgsReadImage(f, 400);
+                g.avatar = url;
+                cgsSave(); cgsRefreshChat();
+                if (document.getElementById('c-page') && document.getElementById('c-page').classList.contains('on')) openCGroupSettings({ scroll: sc });
+                cToast('群头像已更新');
+            } catch (e) {
+                console.error('[CMode] group avatar failed:', e);
+                cToast('图片处理失败，请重试');
+            }
+            try { inp.remove(); } catch (e) { /* ignore */ }
+        });
+        inp.click();
+    }
+    function openCGNoticeEdit() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        const enabled = !!g.showNotice;
+        openCPage({
+            title: '群公告', back: true, chatDetail: true, okText: '完成',
+            html: '<div class="c-gs-editwrap">' +
+                '<div class="c-gs-grp"><button type="button" class="c-gs-row c-gs-swrow" id="c-gs-notice-en"><span class="c-gs-lb">启用群公告</span><span class="c-cd-sw' + (enabled ? ' on' : '') + '"></span></button></div>' +
+                '<div class="c-gs-editcard c-gs-noticecard"><textarea id="c-gs-notice-ta" placeholder="输入群公告"' + (enabled ? '' : ' disabled') + '>' + esc(g.notice || '') + '</textarea></div></div>',
+            onBack: () => openCGroupSettings({ scroll: sc }),
+            onOpen: body => {
+                const sw = body.querySelector('#c-gs-notice-en');
+                const ta = body.querySelector('#c-gs-notice-ta');
+                sw.dataset.on = enabled ? '1' : '0';
+                sw.addEventListener('click', () => {
+                    const on = sw.dataset.on !== '1';
+                    sw.dataset.on = on ? '1' : '0';
+                    sw.querySelector('.c-cd-sw').classList.toggle('on', on);
+                    ta.disabled = !on;
+                    if (on) setTimeout(() => { try { ta.focus(); } catch (e) { /* ignore */ } }, 50);
+                });
+            },
+            onOk: body => {
+                const on = body.querySelector('#c-gs-notice-en').dataset.on === '1';
+                const ta = body.querySelector('#c-gs-notice-ta');
+                g.showNotice = on;
+                g.notice = ta ? ta.value.trim() : '';
+                cgsSave(); cgsRefreshChat();
+                openCGroupSettings({ scroll: sc });
+                cToast('群公告已保存');
+            }
+        });
+    }
+    function openCGSearch() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        openCPage({
+            title: '查找聊天内容', back: true, chatDetail: true,
+            onBack: () => openCGroupSettings({ scroll: sc }),
+            html: '<div class="c-cds">' +
+                '<div class="c-cds-bar"><div class="c-search c-cds-in"><span class="c-sic">' + IC.search + '</span>' +
+                '<input id="c-gs-q" placeholder="搜索聊天内容" autocomplete="off"></div></div>' +
+                '<div class="c-cds-res" id="c-gs-res"></div></div>',
+            onOpen: body => {
+                const inp = body.querySelector('#c-gs-q');
+                const res = body.querySelector('#c-gs-res');
+                const draw = () => {
+                    const q = (inp.value || '').trim().toLowerCase();
+                    if (!q) { res.innerHTML = '<div class="c-cds-hint">搜索群聊记录</div>'; return; }
+                    const hits = (g.history || []).slice().reverse().filter(m => {
+                        const info = displayOf(m, g);
+                        const tx = ((info && info.text) || '') + ' ' + (m && m.content || '');
+                        return String(tx).toLowerCase().indexOf(q) >= 0;
+                    });
+                    if (!hits.length) { res.innerHTML = '<div class="c-cds-hint">没有找到相关聊天记录</div>'; return; }
+                    res.innerHTML = hits.map(m => {
+                        const info = displayOf(m, g) || {};
+                        let tx = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.call ? '[通话]' : '[消息]');
+                        const who = info.who === 'me' ? '我' : (info.who === 'sys' ? '' : (info.name || '群成员'));
+                        return '<button type="button" class="c-cdres" data-act="cd-jump" data-mid="' + esc(m.id) + '">' +
+                            '<span class="c-cdres-hd"><span>' + esc(who) + '</span><span>' + esc(fmtListTime(m.timestamp || 0)) + '</span></span>' +
+                            '<span class="c-cdres-tx">' + esc(String(tx).slice(0, 120)) + '</span></button>';
+                    }).join('');
+                };
+                inp.addEventListener('input', draw);
+                draw();
+                setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 80);
+            }
+        });
+    }
+    function openCGMeEdit() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        let tmp = g.me.avatar || '';
+        openCPage({
+            title: '我的群信息', back: true, chatDetail: true, okText: '完成',
+            html: '<div class="c-gs-editwrap">' +
+                '<div class="c-gs-editcard c-gs-meavcard"><button type="button" class="c-gs-meavbtn" id="c-gs-meav-btn" title="更换头像">' +
+                '<span class="c-gs-meav" id="c-gs-meav">' + av2(tmp, g.me.nickname || '我') + '</span>' +
+                '<span class="c-gs-meavtip">更换群头像</span></button>' +
+                '<input type="file" id="c-gs-meav-file" accept="image/*" style="display:none;"></div>' +
+                '<div class="c-gs-editcard"><div class="c-gs-editlab">我的群昵称</div><input id="c-gs-mename" type="text" maxlength="30" placeholder="输入群昵称" value="' + esc(g.me.nickname || '') + '" autocomplete="off"></div>' +
+                '<div class="c-gs-editcard"><div class="c-gs-editlab">我的人设</div><textarea id="c-gs-mepersona" placeholder="输入人设">' + esc(g.me.persona || '') + '</textarea></div></div>',
+            onBack: () => openCGroupSettings({ scroll: sc }),
+            onOpen: body => {
+                const file = body.querySelector('#c-gs-meav-file');
+                const box = body.querySelector('#c-gs-meav');
+                body.querySelector('#c-gs-meav-btn').addEventListener('click', () => file.click());
+                file.addEventListener('change', async () => {
+                    const f = file.files && file.files[0];
+                    if (!f) return;
+                    file.value = '';
+                    try {
+                        const url = await cgsReadImage(f, 400);
+                        tmp = url;
+                        const nmEl = body.querySelector('#c-gs-mename');
+                        box.innerHTML = av2(url, (nmEl && nmEl.value) || g.me.nickname || '我');
+                    } catch (e) { cToast('图片处理失败，请重试'); }
+                });
+            },
+            onOk: body => {
+                g.me.avatar = tmp;
+                g.me.nickname = (body.querySelector('#c-gs-mename').value || '').trim();
+                g.me.persona = body.querySelector('#c-gs-mepersona').value;
+                cgsSave(); cgsRefreshChat();
+                openCGroupSettings({ scroll: sc });
+                cToast('我的群信息已保存');
+            }
+        });
+    }
+    function openCGMenEdit(mid) {
+        const g = cgsGroup(); if (!g) return;
+        const m = g.members.find(x => x.id === mid);
+        if (!m) { cToast('成员不存在'); return; }
+        const sc = cgsScroll();
+        const oldNm = cgsNameOf(m);
+        let tmp = m.avatar || '';
+        openCPage({
+            title: '群成员信息', back: true, chatDetail: true, okText: '完成',
+            html: '<div class="c-gs-editwrap">' +
+                '<div class="c-gs-editcard c-gs-meavcard"><button type="button" class="c-gs-meavbtn" id="c-gs-memav-btn" title="更换头像">' +
+                '<span class="c-gs-meav" id="c-gs-memav">' + av2(tmp, oldNm) + '</span>' +
+                '<span class="c-gs-meavtip">更换成员头像</span></button>' +
+                '<input type="file" id="c-gs-memav-file" accept="image/*" style="display:none;"></div>' +
+                '<div class="c-gs-editcard"><div class="c-gs-editlab">群昵称</div><input id="c-gs-memnick" type="text" maxlength="30" placeholder="输入群昵称" value="' + esc(m.groupNickname || '') + '" autocomplete="off"></div>' +
+                '<div class="c-gs-editcard"><div class="c-gs-editlab">真实姓名 / 角色名</div><input id="c-gs-memreal" type="text" maxlength="30" placeholder="输入真实姓名或角色名" value="' + esc(m.realName || '') + '" autocomplete="off"></div>' +
+                '<div class="c-gs-editcard"><div class="c-gs-editlab">人设</div><textarea id="c-gs-mempersona" placeholder="输入人设">' + esc(m.persona || '') + '</textarea></div>' +
+                (g.members.length > 1 ? '<div class="c-gs-grp" style="margin-top:16px;"><button type="button" class="c-gs-row c-gs-danger" id="c-gs-memremove">移出群聊</button></div>' : '') +
+                '</div>',
+            onBack: () => openCGroupSettings({ scroll: sc }),
+            onOpen: body => {
+                const file = body.querySelector('#c-gs-memav-file');
+                const box = body.querySelector('#c-gs-memav');
+                body.querySelector('#c-gs-memav-btn').addEventListener('click', () => file.click());
+                file.addEventListener('change', async () => {
+                    const f = file.files && file.files[0];
+                    if (!f) return;
+                    file.value = '';
+                    try {
+                        const url = await cgsReadImage(f, 400);
+                        tmp = url;
+                        const nEl = body.querySelector('#c-gs-memnick');
+                        box.innerHTML = av2(url, (nEl && nEl.value) || oldNm);
+                    } catch (e) { cToast('图片处理失败，请重试'); }
+                });
+                const rm = body.querySelector('#c-gs-memremove');
+                if (rm) rm.addEventListener('click', () => {
+                    if (!confirm('将「' + oldNm + '」移出群聊？')) return;
+                    g.members = g.members.filter(x => x.id !== m.id);
+                    if (!Array.isArray(g.history)) g.history = [];
+                    g.history.push({ id: 'msg_' + Date.now(), role: 'system', content: '[' + (g.me.nickname || '我') + '将' + oldNm + '移出了群聊]', timestamp: Date.now() });
+                    cgsSave(); cgsRefreshChat();
+                    openCGroupSettings({ scroll: sc });
+                    cToast('已移出群聊');
+                });
+            },
+            onOk: body => {
+                m.avatar = tmp;
+                m.groupNickname = (body.querySelector('#c-gs-memnick').value || '').trim() || oldNm;
+                m.realName = (body.querySelector('#c-gs-memreal').value || '').trim() || m.realName;
+                m.persona = body.querySelector('#c-gs-mempersona').value;
+                cgsSave(); cgsRefreshChat();
+                openCGroupSettings({ scroll: sc });
+                cToast('成员信息已保存');
+            }
+        });
+    }
+    function openCGAddMembers() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        const inGroup = new Set();
+        g.members.forEach(m => {
+            if (m.originalCharId) inGroup.add(m.originalCharId);
+            if (m.id) inGroup.add(String(m.id).replace(/^member_/, ''));
+        });
+        const cands = (db.characters || []).filter(c => c && !inGroup.has(c.id));
+        const html = '<div class="c-gs-editwrap">' + (cands.length
+            ? '<div class="c-gs-pickwrap">' + cands.map(c => {
+                const nm = ((typeof displayName === 'function') ? displayName(c) : '') || c.remarkName || c.name || '未命名';
+                return '<button type="button" class="c-gs-pick" data-pick-id="' + esc(c.id) + '">' +
+                    '<span class="c-gs-pick-av">' + av2(c.avatar, nm) + '</span>' +
+                    '<span class="c-gs-pick-nm">' + esc(nm) + '</span><span class="c-gs-check"></span></button>';
+            }).join('') + '</div>'
+            : '<div class="c-none">没有可邀请的联系人</div>') + '</div>';
+        openCPage({
+            title: '添加群成员', back: true, chatDetail: true, okText: '完成',
+            html,
+            onBack: () => openCGroupSettings({ scroll: sc }),
+            onOpen: body => { body.querySelectorAll('.c-gs-pick').forEach(btn => btn.addEventListener('click', () => btn.classList.toggle('on'))); },
+            onOk: body => {
+                const ids = [...body.querySelectorAll('.c-gs-pick.on')].map(b => b.dataset.pickId);
+                if (!ids.length) { cToast('请选择要邀请的成员'); return; }
+                const names = [];
+                ids.forEach(id => {
+                    const c = (db.characters || []).find(x => x.id === id);
+                    if (!c) return;
+                    const nm = ((typeof displayName === 'function') ? displayName(c) : '') || c.remarkName || c.name || '成员';
+                    g.members.push({
+                        id: 'member_' + c.id, originalCharId: c.id,
+                        realName: c.realName || nm, groupNickname: c.remarkName || nm,
+                        persona: c.persona || '', avatar: c.avatar || ''
+                    });
+                    names.push(nm);
+                });
+                if (!names.length) return;
+                if (!Array.isArray(g.history)) g.history = [];
+                g.history.push({ id: 'msg_' + Date.now(), role: 'system', content: '[' + (g.me.nickname || '我') + '邀请' + names.join('、') + '加入了群聊]', timestamp: Date.now() });
+                cgsSave(); cgsRefreshChat();
+                openCGroupSettings({ scroll: sc });
+                cToast('已添加群成员');
+            }
+        });
+    }
+    function openCGWorldBooks() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        const entries = (db.worldBooks || []).filter(b => b && b.type === 'entry');
+        const globalIds = new Set();
+        try {
+            (db.worldBooks || []).forEach(wb => {
+                if (wb && wb.type === 'folder' && wb.global && typeof getFolderEntryIds === 'function') {
+                    getFolderEntryIds(wb.id).forEach(id => globalIds.add(id));
+                }
+            });
+        } catch (e) { /* ignore */ }
+        const sel = new Set((g.worldBookIds || []).filter(id => !globalIds.has(id)));
+        const html = '<div class="c-gs-editwrap">' + (entries.length
+            ? '<div class="c-gs-wbwrap">' + entries.map(b => {
+                const isGlob = globalIds.has(b.id);
+                const isSel = isGlob || sel.has(b.id);
+                return '<button type="button" class="c-gs-wbrow' + (isSel ? ' on' : '') + (isGlob ? ' global' : '') + '" data-wb-id="' + esc(b.id) + '"' + (isGlob ? ' disabled' : '') + '>' +
+                    '<span class="c-gs-wbnm">' + esc(b.name || '未命名条目') + '<small>' + esc(b.category || '未分类') + (isGlob ? ' · 全局自动绑定' : '') + '</small></span>' +
+                    '<span class="c-gs-check"></span></button>';
+            }).join('') + '</div>'
+            : '<div class="c-none">还没有世界书条目</div>') + '</div>';
+        openCPage({
+            title: '关联世界书', back: true, chatDetail: true, okText: '完成',
+            html,
+            onBack: () => openCGroupSettings({ scroll: sc }),
+            onOpen: body => { body.querySelectorAll('.c-gs-wbrow').forEach(row => { if (row.disabled) return; row.addEventListener('click', () => row.classList.toggle('on')); }); },
+            onOk: body => {
+                const ids = [...body.querySelectorAll('.c-gs-wbrow.on')].map(r => r.dataset.wbId);
+                let merged = ids;
+                try { if (typeof mergeGlobalWbEntryIds === 'function') merged = mergeGlobalWbEntryIds(ids); } catch (e) { /* ignore */ }
+                g.worldBookIds = merged;
+                cgsSave();
+                openCGroupSettings({ scroll: sc });
+                cToast('关联世界书已保存');
+            }
+        });
+    }
+    function openCGBubblePick() {
+        const g = cgsGroup(); if (!g) return;
+        if (typeof openBubbleLibraryOverlay !== 'function') { cToast('气泡库暂时不可用'); return; }
+        const sc = cgsScroll();
+        openBubbleLibraryOverlay({
+            current: g.bubbleThemeId || '',
+            title: '选择群聊气泡',
+            onPick: function (id) {
+                const gg = cgsGroup(); if (!gg) return;
+                gg.bubbleThemeId = id || '';
+                try {
+                    if (typeof applyBubbleThemeStyle === 'function') {
+                        const modes = (typeof chatBubbleThemeModes === 'function') ? chatBubbleThemeModes(gg) : { b: true, a: true };
+                        applyBubbleThemeStyle(currentChatId, gg.bubbleThemeId, { skipB: !modes.b, skipA: !modes.a });
+                    }
+                } catch (e) { /* ignore */ }
+                cgsSave(); cgsRefreshChat();
+                openCGroupSettings({ scroll: sc });
+            }
+        });
+    }
+    function openCGMemberBubble(mid) {
+        const g = cgsGroup(); if (!g) return;
+        const m = g.members.find(x => x.id === mid); if (!m) return;
+        if (typeof openBubbleLibraryOverlay !== 'function') { cToast('气泡库暂时不可用'); return; }
+        const sc = cgsScroll();
+        openBubbleLibraryOverlay({
+            current: (g.memberBubbleThemes || {})[mid] || '',
+            title: cgsNameOf(m) + ' 的专属气泡',
+            onPick: function (id) {
+                const gg = cgsGroup(); if (!gg) return;
+                if (!gg.memberBubbleThemes || typeof gg.memberBubbleThemes !== 'object') gg.memberBubbleThemes = {};
+                if (id) gg.memberBubbleThemes[mid] = id; else delete gg.memberBubbleThemes[mid];
+                try { if (typeof applyGroupMemberBubbleStyles === 'function') applyGroupMemberBubbleStyles(currentChatId); } catch (e) { /* ignore */ }
+                cgsSave(); cgsRefreshChat();
+                openCGroupSettings({ scroll: sc });
+            }
+        });
+    }
+    function openCGMemberAf(mid) {
+        const g = cgsGroup(); if (!g) return;
+        const m = g.members.find(x => x.id === mid); if (!m) return;
+        if (typeof openMemberAvatarFramePicker !== 'function') { cToast('头像框设置暂时不可用'); return; }
+        const sc = cgsScroll();
+        openMemberAvatarFramePicker(m);
+        const ov = document.getElementById('member-af-picker-overlay');
+        if (ov) {
+            ov.addEventListener('click', function (e) {
+                const hit = e.target.closest('#maf-save-btn,#maf-remove-btn,#maf-cancel-btn') || e.target === ov;
+                if (!hit) return;
+                setTimeout(() => {
+                    const page = document.getElementById('c-page');
+                    if (page && page.classList.contains('on') && document.body.classList.contains('c-mode')) openCGroupSettings({ scroll: sc });
+                    cgsRefreshChat();
+                }, 450);
+            });
+        }
+    }
+    function openCGCssPage() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        openCPage({
+            title: '自定义气泡样式', back: true, chatDetail: true, okText: '完成',
+            html: '<div class="c-gs-csspage">' +
+                '<div class="c-gs-csscard">' +
+                '<div class="c-gs-cssprev" id="c-gs-cssprev"></div>' +
+                '<textarea id="c-gs-css-ta" class="c-gs-cssta" placeholder="输入 CSS" autocapitalize="off" autocomplete="off" spellcheck="false">' + esc(g.customBubbleCss || '') + '</textarea>' +
+                '<div class="c-gs-cssfoot"><button type="button" class="c-gs-cssbtn" id="c-gs-css-reset">重置为空</button></div>' +
+                '</div></div>',
+            onBack: () => openCGroupSettings({ scroll: sc }),
+            onOpen: body => {
+                const ta = body.querySelector('#c-gs-css-ta');
+                const prev = body.querySelector('#c-gs-cssprev');
+                const draw = () => {
+                    if (typeof updateBubbleCssPreview !== 'function') return;
+                    const theme = ((typeof colorThemes !== 'undefined' && colorThemes) ? colorThemes[g.theme || 'white_pink'] : null) ||
+                        { sent: { bg: '#95ec69', text: '#000' }, received: { bg: '#fff', text: '#000' } };
+                    let dark = null;
+                    try { if (typeof getBubbleDnPreviewDark === 'function') dark = getBubbleDnPreviewDark('group'); } catch (e) { dark = null; }
+                    updateBubbleCssPreview(prev, ta.value, !g.useCustomBubbleCss, theme, dark);
+                };
+                let timer = 0;
+                ta.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 240); });
+                body.querySelector('#c-gs-css-reset').addEventListener('click', () => { ta.value = ''; draw(); });
+                draw();
+            },
+            onOk: body => {
+                const ta = body.querySelector('#c-gs-css-ta');
+                g.customBubbleCss = ta ? ta.value : '';
+                try { if (typeof updateCustomBubbleStyle === 'function') updateCustomBubbleStyle(currentChatId, g.customBubbleCss, !!g.useCustomBubbleCss); } catch (e) { /* ignore */ }
+                cgsSave(); cgsRefreshChat();
+                openCGroupSettings({ scroll: sc });
+                cToast('气泡样式已保存');
+            }
+        });
+    }
+    function pickCGSBg() {
+        const g = cgsGroup(); if (!g) return;
+        const sc = cgsScroll();
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', async () => {
+            const f = inp.files && inp.files[0];
+            if (!f) { try { inp.remove(); } catch (e) { /* ignore */ } return; }
+            try {
+                const url = await cgsReadImage(f, 1600);
+                g.cChatBg = url;
+                cgsSave();
+                try { applyCChatBg(); } catch (e) { /* ignore */ }
+                if (document.getElementById('c-page') && document.getElementById('c-page').classList.contains('on')) openCGroupSettings({ scroll: sc });
+                cToast('聊天背景已设置');
+            } catch (e) {
+                console.error('[CMode] group chat bg failed:', e);
+                cToast('背景图片没设置成功');
+            }
+            try { inp.remove(); } catch (e) { /* ignore */ }
+        });
+        inp.click();
+    }
+    function clearCGSBg() {
+        const g = cgsGroup(); if (!g) return;
+        if (!g.cChatBg) return;
+        const sc = cgsScroll();
+        delete g.cChatBg;
+        cgsSave();
+        try { applyCChatBg(); } catch (e) { /* ignore */ }
+        openCGroupSettings({ scroll: sc });
+        cToast('已恢复默认背景');
+    }
+    function cgsClearHistory() {
+        const g = cgsGroup(); if (!g) return;
+        if (!(g.history || []).length) { cToast('聊天记录已经是空的'); return; }
+        if (!confirm('清空「' + (g.name || '群聊') + '」的聊天记录？\n角色本身、总结和记忆都会留着。')) return;
+        g.history = [];
+        g.unreadCount = 0;
+        if (window.MieBadgeSync) { try { window.MieBadgeSync.update(); } catch (e) { /* ignore */ } }
+        if (currentChatId === g.id) readIds.clear();
+        cgsSave(); cgsRefreshChat();
+        closeCPage();
+        cToast('聊天记录已清空');
     }
 
     // ==================== 聊天详情（WeChat 模式 · 单聊角色） ====================
@@ -2045,7 +4673,10 @@
             '<span class="c-cd-sw' + (on ? ' on' : '') + '"></span></button>';
     }
 
+    let cProfileOrigin = 'detail'; // 资料卡返回去向：detail=聊天详情，chat=直接从聊天页头像打开
+
     function openCChatDetail() {
+        cProfileOrigin = 'detail';
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) { closeCPage(); return; }
         const nm = displayName(chat) || '未命名';
@@ -2097,7 +4728,229 @@
         if (changed) saveData().catch(() => { });
     }
 
-    function openCChatProfile() {
+    // ===== 角色朋友圈（WeChat 资料卡 → 朋友圈）：数据与 phone 模式动态共用 db.communityMoments =====
+    function cRoleMomentsOf(chat) {
+        if (!chat) return [];
+        const nm = String(chat.name || chat.realName || '').trim();
+        return (db.communityMoments || []).filter(m => {
+            if (!m || m.authorType !== 'character') return false;
+            if (m.authorId && chat.id) return m.authorId === chat.id;
+            return !!(nm && m.authorName === nm);
+        }).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+    }
+
+    // 视频动态字段兼容：videoDataUrl/videoPoster 为主，也兼容 moment.video（字符串或对象）
+    function cMomentVideoSrc(m) {
+        if (!m) return '';
+        if (typeof m.videoDataUrl === 'string' && m.videoDataUrl) return m.videoDataUrl;
+        if (m.video && typeof m.video === 'object') return String(m.video.src || m.video.url || m.video.data || '');
+        if (typeof m.video === 'string') return m.video;
+        return '';
+    }
+    function cMomentVideoPoster(m) {
+        if (!m) return '';
+        if (typeof m.videoPoster === 'string' && m.videoPoster) return m.videoPoster;
+        if (m.video && typeof m.video === 'object') return String(m.video.poster || '');
+        return '';
+    }
+
+    function cMomentMediaList(m) {
+        if (!m) return [];
+        const out = [];
+        (Array.isArray(m.images) ? m.images : []).forEach(src => { if (src) out.push({ type: 'image', src: src }); });
+        const vs = cMomentVideoSrc(m);
+        if (vs) out.push({ type: 'video', src: vs, poster: cMomentVideoPoster(m) });
+        return out;
+    }
+
+    // 资料卡「朋友圈」右侧预览：取最近 5 条带图/视频的动态，每条取第一张媒体；纯文字动态不占预览位
+    function cRoleMomentPreview(chat, limit) {
+        const max = limit || 5;
+        const out = [];
+        const list = cRoleMomentsOf(chat);
+        for (let i = 0; i < list.length && out.length < max; i++) {
+            const media = cMomentMediaList(list[i]);
+            if (media.length) out.push(media[0]);
+        }
+        return out;
+    }
+
+    // 个性签名：手动在「朋友资料 → 朋友圈」改过的优先 → AI 更新过的 → 角色档案生成时的个性签名；都没有就为空
+    function cMomentSignature(chat) {
+        if (!chat) return '';
+        if (typeof chat.cMomentSignature === 'string') return chat.cMomentSignature.trim();
+        if (chat.momentsSignature) return String(chat.momentsSignature).trim();
+        const q = chat.profile && chat.profile.quote;
+        return q ? String(q).trim() : '';
+    }
+
+    function cdpMomPreviewHtml(chat) {
+        const media = cRoleMomentPreview(chat, 5);
+        if (!media.length) return '';
+        return media.map(it => {
+            if (it.type === 'video') {
+                const st = it.poster ? ' style="background-image:url(&quot;' + esc(it.poster) + '&quot;)"' : '';
+                return '<span class="c-cdp-momph c-cdp-momvid"' + st + '><span class="c-playico">' + IC.play + '</span></span>';
+            }
+            return '<img class="c-cdp-momth" src="' + esc(it.src) + '" alt="">';
+        }).join('');
+    }
+
+    function cRoleMomentRow(m) {
+        const d = new Date(Number(m.timestamp) || Date.now());
+        const day = d.getDate();
+        const mon = (d.getMonth() + 1) + '月';
+        const text = m.content ? wxEm(m.content) : '';
+        const imgs = (Array.isArray(m.images) ? m.images : []).filter(Boolean);
+        const vsrc = cMomentVideoSrc(m);
+        const poster = cMomentVideoPoster(m);
+        let body = '';
+        if (imgs.length || vsrc) {
+            // 参考微信相册：媒体方图在左（多条时 2×2 小网格），文案在右侧顶部、无灰底气泡
+            const parts = [];
+            imgs.forEach(u => { parts.push('<img src="' + esc(u) + '" loading="lazy" data-act="zoom" alt="">'); });
+            if (vsrc) {
+                parts.push('<button type="button" class="c-rmo-vid" data-act="cvideo" data-src="' + esc(vsrc) + '"' +
+                    (poster ? ' style="background-image:url(&quot;' + esc(poster) + '&quot;)"' : '') +
+                    ' aria-label="播放视频"><span class="c-playico">' + IC.play + '</span></button>');
+            }
+            let mediaHtml = parts.slice(0, 4).join('');
+            if (parts.length > 4) mediaHtml += '<span class="c-rmo-more">+' + (parts.length - 4) + '</span>';
+            body = '<div class="c-rmo-post">' +
+                '<div class="c-rmo-media' + (parts.length === 1 ? ' one' : '') + '">' + mediaHtml + '</div>' +
+                (text ? '<div class="c-rmo-cap">' + text + '</div>' : '') +
+                '</div>';
+        } else if (text) {
+            body = '<div class="c-rmo-tx">' + text + '</div>';
+        }
+        return '<div class="c-rmo" data-mid="' + esc(m.id || '') + '">' +
+            '<div class="c-rmo-date"><span class="c-rmo-day">' + day + '</span><span class="c-rmo-mon">' + mon + '</span></div>' +
+            '<div class="c-rmo-bd">' + body + '</div></div>';
+    }
+
+    function roleMomentsHtml(chat) {
+        if (!chat) return '';
+        const nm = displayName(chat) || chat.name || 'TA';
+        const cover = typeof chat.cMomentCover === 'string' ? chat.cMomentCover : '';
+        const sig = cMomentSignature(chat);
+        const list = cRoleMomentsOf(chat);
+        let html = '<div class="c-rmo-hero">' +
+            (cover ? '<img class="c-rmo-coverimg" src="' + esc(cover) + '" alt="">' : '') +
+            '<div class="c-rmo-shade"></div>' +
+            '<div class="c-rmo-hname">' + esc(nm) + '</div>' +
+            '<div class="c-rmo-hav">' + av2(chat.avatar, nm, 'xl') + '</div>' +
+            '</div>' +
+            '<div class="c-rmo-sigrow">' + (sig ? '<div class="c-rmo-sig">' + esc(sig) + '</div>' : '') + '</div>';
+        if (list.length) html += '<div class="c-rmo-list">' + list.map(cRoleMomentRow).join('') + '</div>';
+        else html += '<div class="c-rmo-empty">还没有发过朋友圈</div>';
+        return html;
+    }
+
+    function openCRoleMoments() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) { closeCPage(); return; }
+        openCPage({
+            title: '', back: true, roleMom: true,
+            html: roleMomentsHtml(chat),
+            onBack: () => openCChatProfile()
+        });
+    }
+
+    function pickCMomentCover(cb) {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'image/*';
+        inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', async () => {
+            const f = inp.files && inp.files[0];
+            try { inp.remove(); } catch (e) { /* ignore */ }
+            if (!f) return;
+            try {
+                const url = (typeof compressImage === 'function')
+                    ? await compressImage(f, { quality: 0.82, maxWidth: 1280, maxHeight: 1280 })
+                    : await new Promise((res, rej) => {
+                        const fr = new FileReader();
+                        fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(f);
+                    });
+                if (url) cb(url);
+            } catch (e) {
+                console.error('[CMode] moment cover read failed:', e);
+                cToast('背景图读取失败');
+            }
+        });
+        inp.click();
+    }
+
+    // 资料卡「朋友资料」→ 朋友圈设置（展开修改个性签名 / 朋友圈背景）
+    function openCFriendInfoPage() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) { closeCPage(); return; }
+        let sig = cMomentSignature(chat);
+        let pendingCover = typeof chat.cMomentCover === 'string' ? chat.cMomentCover : '';
+        let coverTouched = false;
+        openCPage({
+            title: '朋友资料', back: true, friendInfo: true, okText: '保存',
+            onBack: () => openCChatProfile(),
+            html: '<div class="c-frinfo"><div class="c-frinfo-grp">' +
+                '<button type="button" class="c-frinfo-fold" id="c-fi-fold" aria-expanded="false">' +
+                '<span class="c-cdp-lb">朋友圈</span><span class="c-frinfo-hint">个性签名、背景图</span>' +
+                '<span class="c-frinfo-chev">' + IC.chev + '</span></button>' +
+                '<div class="c-frinfo-body" id="c-fi-body">' +
+                '<div class="c-fi-field"><span class="c-fi-lb">个性签名</span>' +
+                '<textarea class="c-fi-ta" id="c-fi-sig" maxlength="80" placeholder="未设置个性签名">' + esc(sig) + '</textarea>' +
+                '<div class="c-fi-count" id="c-fi-sigcnt">' + sig.length + '/80</div></div>' +
+                '<div class="c-fi-field"><span class="c-fi-lb">朋友圈背景</span>' +
+                '<div class="c-fi-cover" id="c-fi-cover"></div>' +
+                '<div class="c-fi-btns"><button type="button" class="c-fi-btn primary" id="c-fi-cover-pick">更换背景</button>' +
+                '<button type="button" class="c-fi-btn" id="c-fi-cover-clear">恢复默认</button></div></div>' +
+                '</div></div></div>',
+            onOpen: (body) => {
+                const grp = body.querySelector('.c-frinfo-grp');
+                const fold = body.querySelector('#c-fi-fold');
+                const ta = body.querySelector('#c-fi-sig');
+                const cnt = body.querySelector('#c-fi-sigcnt');
+                const cov = body.querySelector('#c-fi-cover');
+                const clr = body.querySelector('#c-fi-cover-clear');
+                const paintCover = () => {
+                    if (!cov) return;
+                    cov.classList.toggle('has', !!pendingCover);
+                    cov.style.backgroundImage = pendingCover ? 'url("' + pendingCover + '")' : '';
+                    cov.textContent = pendingCover ? '' : '默认背景';
+                    if (clr) clr.disabled = !pendingCover;
+                };
+                fold.addEventListener('click', () => {
+                    const open = grp.classList.toggle('open');
+                    fold.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
+                if (ta) {
+                    const syncCnt = () => { if (cnt) cnt.textContent = String(ta.value.length) + '/80'; };
+                    ta.addEventListener('input', syncCnt);
+                    syncCnt();
+                }
+                paintCover();
+                body.querySelector('#c-fi-cover-pick').addEventListener('click', () => {
+                    pickCMomentCover((url) => { pendingCover = url; coverTouched = true; paintCover(); });
+                });
+                if (clr) clr.addEventListener('click', () => { pendingCover = ''; coverTouched = true; paintCover(); });
+            },
+            onOk: (body) => {
+                const ta = body.querySelector('#c-fi-sig');
+                if (!ta) return;
+                let v = String(ta.value || '').replace(/\r\n/g, '\n').trim();
+                if (v.length > 80) v = v.slice(0, 80);
+                chat.momentsSignature = v;
+                chat.cMomentSignature = v;
+                if (coverTouched) chat.cMomentCover = pendingCover || '';
+                openCChatProfile();
+                cToast('已保存');
+                try { saveData().catch((e) => console.error('[CMode] friend info save failed:', e)); } catch (e) { console.error('[CMode] friend info save failed:', e); }
+            }
+        });
+    }
+
+    function openCChatProfile(fromChat) {
+        if (typeof fromChat === 'boolean') cProfileOrigin = fromChat ? 'chat' : 'detail';
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) { closeCPage(); return; }
         cdpEnsureInfo(chat);
@@ -2125,11 +4978,11 @@
             '<div class="c-cdp-line">地区：' + esc(region) + '</div>' +
             '</div></div></div>' +
             '<div class="c-cdp-sec">' +
-            '<div class="c-cdp-row c-cdp-friend"><span class="c-cdp-lb">朋友资料</span><span class="c-cdp-chev">' + IC.chev + '</span></div>' +
+            '<div class="c-cdp-row c-cdp-friend" role="button" tabindex="0" data-act="cdp-friend"><span class="c-cdp-lb">朋友资料</span><span class="c-cdp-chev">' + IC.chev + '</span></div>' +
             '<div class="c-cdp-row c-cdp-tagrow"><span class="c-cdp-taglb">标签</span><span class="c-cdp-tagv">' + esc(tagText) + '</span></div>' +
             '</div>' +
             '<div class="c-cdp-sec">' +
-            '<div class="c-cdp-row c-cdp-mom"><span class="c-cdp-lb">朋友圈</span><span class="c-cdp-momlist"></span><span class="c-cdp-chev">' + IC.chev + '</span></div>' +
+            '<div class="c-cdp-row c-cdp-mom" role="button" tabindex="0" data-act="cdp-mom"><span class="c-cdp-lb">朋友圈</span><span class="c-cdp-momlist">' + cdpMomPreviewHtml(chat) + '</span><span class="c-cdp-chev">' + IC.chev + '</span></div>' +
             '</div>' +
             '<div class="c-cdp-actions">' +
             '<button type="button" class="c-cdp-act" data-act="cdp-msg"><span class="c-cdp-actic">' + chatIco + '</span>发消息</button>' +
@@ -2138,7 +4991,7 @@
             '</div>';
         openCPage({
             title: '', back: true, profile: true, okIcon: dots, okDark: true, html: html,
-            onBack: openCChatDetail,
+            onBack: () => { if (cProfileOrigin === 'chat') cdpBackToChat(); else openCChatDetail(); },
             onOk: openCRoleSettings
         });
     }
@@ -2157,23 +5010,10 @@
         const foldRow = (k, label) => '<button type="button" class="c-rs-row c-rs-foldrow" data-act="rs-fold" data-k="' + k + '">' +
             '<span class="c-rs-lb">' + esc(label) + '</span><span class="c-rs-chev">' + IC.chev + '</span></button>';
 
-        const profileFold = '<div class="c-rs-foldbody">' +
-            '<label class="c-rs-frow"><span class="c-rs-flb">角色真名</span>' +
-            '<input class="c-rs-finp" data-rs-input="realName" value="' + esc(chat.realName || '') + '"></label>' +
-            '<label class="c-rs-frow"><span class="c-rs-flb">我的名字</span>' +
-            '<input class="c-rs-finp" data-rs-input="myName" value="' + esc(chat.myName || '') + '"></label>' +
-            '<label class="c-rs-frow c-rs-fcol"><span class="c-rs-flb">角色人设</span>' +
-            '<textarea class="c-rs-fta" data-rs-input="persona" rows="4">' + esc(chat.persona || '') + '</textarea></label>' +
-            '<label class="c-rs-frow"><span class="c-rs-flb">最大记忆条数</span>' +
-            '<input class="c-rs-finp" type="number" min="1" max="9999" data-rs-input="maxMemory" value="' + esc(chat.maxMemory || 100) + '"></label>' +
-            '</div>';
-
         const chatFold = '<div class="c-rs-foldbody">' +
             sw('消息免打扰', 'muted') +
             sw('置顶聊天', 'isPinned') +
             sw('提醒', 'cRemind') +
-            sw('双语模式', 'bilingualModeEnabled') +
-            sw('韩语模式', 'koreanModeEnabled') +
             '<div class="c-rs-frow"><span class="c-rs-flb">拍一拍后缀</span>' +
             '<input class="c-rs-finp" data-rs-input="myPatSuffix" maxlength="40" value="' + esc(chat.myPatSuffix || '') + '">' +
             '<button type="button" class="c-pat-em-btn" data-act="pat-em" title="表情">' + IC.smile + '</button></div>' +
@@ -2200,12 +5040,72 @@
             '<div class="c-rs-grp">' + nav('编辑备注', 'rs-remark') + nav('设置权限', 'rs-perm') + '</div>' +
             '<div class="c-rs-grp">' + nav('把他推荐给朋友', 'rs-recommend') + '</div>' +
             '<div class="c-rs-grp">' + sw('设为星标朋友', 'cStarred') + sw('加入黑名单', 'blockedByMe') + '</div>' +
-            '<div class="c-rs-grp c-rs-foldgrp" data-fold="profile">' + foldRow('profile', '角色资料') + profileFold + '</div>' +
+            '<div class="c-rs-grp">' + nav('角色资料', 'rs-profile') + '</div>' +
             '<div class="c-rs-grp c-rs-foldgrp" data-fold="chat">' + foldRow('chat', '聊天设置') + chatFold + '</div>' +
             '<div class="c-rs-grp c-rs-foldgrp" data-fold="display">' + foldRow('display', '显示与美化') + displayFold + '</div>' +
             '<div class="c-rs-grp">' + nav('投诉', 'rs-complain') + '</div>' +
             '<div class="c-rs-grp"><button type="button" class="c-rs-row c-rs-danger" data-act="rs-delete">删除联系人</button></div>' +
             '</div>';
+    }
+
+    function cRoleDataHtml(chat) {
+        return '<div class="c-rd">' +
+            '<div class="c-rd-sec"><div class="c-rd-lb">角色真名</div>' +
+            '<div class="c-rd-box"><input class="c-rd-inp" data-rsd-input="realName" placeholder="角色真名" value="' + esc(chat.realName || '') + '" autocomplete="off"></div></div>' +
+            '<div class="c-rd-sec"><div class="c-rd-lb">角色微信号</div>' +
+            '<div class="c-rd-box"><input class="c-rd-inp" data-rsd-input="cWxid" maxlength="40" placeholder="微信号" value="' + esc(chat.cWxid || '') + '" autocomplete="off"></div></div>' +
+            '<div class="c-rd-sec"><div class="c-rd-lb">角色地区</div>' +
+            '<div class="c-rd-box"><input class="c-rd-inp" data-rsd-input="cRegion" maxlength="30" placeholder="地区" value="' + esc(chat.cRegion || '') + '" autocomplete="off"></div></div>' +
+            '<div class="c-rd-sec"><div class="c-rd-lb">我的名字</div>' +
+            '<div class="c-rd-box"><input class="c-rd-inp" data-rsd-input="myName" placeholder="我的名字" value="' + esc(chat.myName || '') + '" autocomplete="off"></div></div>' +
+            '<div class="c-rd-sec"><div class="c-rd-lb">角色人设</div>' +
+            '<div class="c-rd-box c-rd-box-ta"><textarea class="c-rd-ta" data-rsd-input="persona" rows="6" placeholder="角色人设">' + esc(chat.persona || '') + '</textarea></div></div>' +
+            '<div class="c-rd-sec"><div class="c-rd-lb">最大记忆条数</div>' +
+            '<div class="c-rd-box"><input class="c-rd-inp" type="number" inputmode="numeric" min="1" max="9999" data-rsd-input="maxMemory" value="' + esc(chat.maxMemory || 100) + '"></div></div>' +
+            '</div>';
+    }
+
+    function cRoleDataCommit(body) {
+        const c = chatOf(currentChatId, currentChatType);
+        if (!c || !body) return;
+        body.querySelectorAll('[data-rsd-input]').forEach(inp => {
+            const key = inp.dataset.rsdInput;
+            if (key === 'maxMemory') {
+                const n = parseInt(inp.value, 10);
+                if (isFinite(n) && n > 0) c.maxMemory = Math.min(9999, n);
+                return;
+            }
+            if (key === 'persona') { c.persona = inp.value; return; }
+            if (key === 'cWxid') { c.cWxid = String(inp.value || '').replace(/\s+/g, '').slice(0, 40); return; }
+            if (key === 'cRegion') { c.cRegion = String(inp.value || '').trim().slice(0, 30); return; }
+            if (key === 'realName' || key === 'myName') c[key] = String(inp.value || '').trim();
+        });
+        saveData().catch(() => { });
+        renderCHome(true); updateCHeader();
+    }
+
+    function openCRoleDataPage() {
+        const chat = chatOf(currentChatId, currentChatType);
+        if (!chat) { cToast('先回到一个聊天里'); return; }
+        cdpEnsureInfo(chat);
+        openCPage({
+            title: '角色资料', back: true, chatDetail: true, roleData: true, okText: '完成',
+            html: cRoleDataHtml(chat),
+            onBack: () => {
+                cRoleDataCommit(document.getElementById('c-page-body'));
+                openCRoleSettings();
+            },
+            onOpen: body => {
+                body.querySelectorAll('[data-rsd-input]').forEach(inp => {
+                    inp.addEventListener('input', () => cRoleDataCommit(body));
+                    inp.addEventListener('change', () => cRoleDataCommit(body));
+                });
+            },
+            onOk: body => {
+                cRoleDataCommit(body);
+                openCRoleSettings();
+            }
+        });
     }
 
     function openCRoleSettings() {
@@ -2415,11 +5315,12 @@
     }
 
     // 聊天内容搜索页
-    function openCChatSearch() {
+    function openCChatSearch(prefill, fromChat) {
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) return;
+        const pre = String(prefill || '').trim();
         openCPage({
-            title: '查找聊天内容', back: true, onBack: openCChatDetail,
+            title: '查找聊天内容', back: true, onBack: fromChat ? cdpBackToChat : openCChatDetail,
             html: '<div class="c-cds">' +
                 '<div class="c-cds-bar"><div class="c-search c-cds-in"><span class="c-sic">' + IC.search + '</span>' +
                 '<input id="c-cds-q" placeholder="搜索聊天内容" autocomplete="off"></div></div>' +
@@ -2438,7 +5339,7 @@
                     if (!hits.length) { res.innerHTML = '<div class="c-cds-hint">没有找到相关聊天记录</div>'; return; }
                     res.innerHTML = hits.map(m => {
                         const info = displayOf(m, chat) || {};
-                        let tx = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : '[消息]');
+                        let tx = info.text || (info.imgs ? '[图片]' : info.stk ? '[表情包]' : info.pk ? '[红包]' : info.tr ? '[转账]' : info.voice ? '[语音]' : info.song ? '[歌曲]' : info.call ? '[通话]' : '[消息]');
                         const who = info.who === 'me' ? '我' : (info.who === 'sys' ? '' : (displayName(chat) || 'TA'));
                         return '<button type="button" class="c-cdres" data-act="cd-jump" data-mid="' + esc(m.id) + '">' +
                             '<span class="c-cdres-hd"><span>' + esc(who) + '</span><span>' + esc(fmtListTime(m.timestamp || 0)) + '</span></span>' +
@@ -2446,8 +5347,9 @@
                     }).join('');
                 };
                 inp.addEventListener('input', draw);
+                if (pre) inp.value = pre;
                 draw();
-                setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 80);
+                if (!pre) setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 80);
             }
         });
     }
@@ -2588,12 +5490,272 @@
         return r;
     }
 
+    let cNewFriendQuery = '';
+
+    function cNewFriendCount() {
+        if (!window.MieAlts || typeof window.MieAlts.pendingRequests !== 'function') return 0;
+        try { return (window.MieAlts.pendingRequests() || []).length; } catch (e) { return 0; }
+    }
+
+    function cNfDayLabel(ts) {
+        const now = new Date();
+        const d = new Date(Number(ts) || Date.now());
+        const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const days = Math.round((a - b) / 86400000);
+        if (days <= 0) return '今天';
+        const names = ['今天', '昨天', '两天前', '三天前', '四天前', '五天前', '六天前', '七天前', '八天前', '九天前', '十天前'];
+        if (days < names.length) return names[days];
+        if (days < 30) return days + '天前';
+        return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    }
+
+    function cNfEmptyHtml(msg) {
+        return '<div class="c-nf-empty">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">' +
+            '<circle cx="12" cy="8" r="3.5"/><path d="M5.4 19.6c.7-3.4 3.4-5.4 6.6-5.4s5.9 2 6.6 5.4"/></svg>' +
+            '<span>' + esc(msg) + '</span></div>';
+    }
+
+    function cNfRowHtml(r) {
+        const accepted = r.status === 'accepted';
+        const hasAlt = accepted && r.acceptedAltId && (db.characters || []).some(c => c.id === r.acceptedAltId);
+        const tag = r.isBigAccount ? '<span class="c-nf-tag">本人</span>' : '';
+        const av = '<img class="c-nf-av" src="' + esc(r.avatar || 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg') + '" alt="">';
+        const main = '<div class="c-nf-main">' +
+            '<div class="c-nf-name">' + esc(r.name || '新朋友') + tag + '</div>' +
+            '<div class="c-nf-msg">' + esc(r.intro || '请求添加你为朋友') + '</div>' +
+            '</div>';
+        if (accepted) {
+            const side = '<span class="c-nf-added">' + (r.isBigAccount ? '已解除' : '已添加') + '</span>';
+            return '<div class="c-nf-row' + (hasAlt ? ' is-link' : '') + '"' +
+                (hasAlt ? ' data-act="cf-open" data-id="' + esc(r.acceptedAltId) + '"' : '') + '>' +
+                av + main + '<div class="c-nf-side">' + side + '</div></div>';
+        }
+        const id = esc(r.id);
+        const btn = '<button type="button" class="c-nf-btn" data-act="cf-accept" data-id="' + id + '">' +
+            (r.isBigAccount ? '解除拉黑' : '接受') + '</button>';
+        return '<div class="c-nf-swipe" data-nf-swipe="' + id + '">' +
+            '<div class="c-nf-swipe-act"><button type="button" class="c-nf-ignore" data-act="cf-ignore" data-id="' + id + '">忽略</button></div>' +
+            '<div class="c-nf-row c-nf-row-pend">' + av + main + '<div class="c-nf-side">' + btn + '</div></div>' +
+            '</div>';
+    }
+
+    function cNfIgnoredRowHtml(r) {
+        return '<div class="c-nf-row c-nf-row-ign">' +
+            '<img class="c-nf-av" src="' + esc(r.avatar || 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg') + '" alt="">' +
+            '<div class="c-nf-main"><div class="c-nf-name">' + esc(r.name || '新朋友') + '</div>' +
+            '<div class="c-nf-msg">' + esc(r.intro || '请求添加你为朋友') + '</div></div></div>';
+    }
+
+    function cNewFriendsListHtml() {
+        if (!window.MieAlts || typeof window.MieAlts.requests !== 'function') {
+            return cNfEmptyHtml('小号功能还没加载');
+        }
+        const A = window.MieAlts;
+        let pend = [];
+        try { pend = A.pendingRequests() || []; } catch (e) { /* ignore */ }
+        const all = A.requests() || [];
+        const acc = all.filter(r => r && r.status === 'accepted');
+        const ign = all.filter(r => r && r.status === 'ignored');
+        const q = cNewFriendQuery.trim().toLowerCase();
+        const match = r => !q || [r.name, r.intro, r.ownerName].some(s => String(s || '').toLowerCase().indexOf(q) >= 0);
+        const main = pend.filter(match).concat(acc.filter(match)).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        const ignored = ign.filter(match);
+        let html = '';
+        if (main.length) {
+            const order = [];
+            const groups = {};
+            main.forEach(r => {
+                const label = cNfDayLabel(r.createdAt);
+                if (!groups[label]) { groups[label] = []; order.push(label); }
+                groups[label].push(r);
+            });
+            html += order.map(label => '<div class="c-nf-sec">' + esc(label) + '</div>' + groups[label].map(cNfRowHtml).join('')).join('');
+        } else {
+            html += cNfEmptyHtml(q ? '没有找到相关申请' : '暂时没有新的朋友');
+        }
+        if (ignored.length) {
+            html += '<div class="c-nf-sec c-nf-sec-sub">已忽略 · ' + ignored.length + '</div>' + ignored.map(cNfIgnoredRowHtml).join('');
+        }
+        return html;
+    }
+
+    function cNewFriendsHtml() {
+        return '<div class="c-nf-searchwrap"><div class="c-nf-search' + (cNewFriendQuery ? ' has-val' : '') + '">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+            '<circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.5 15.5 20 20"/></svg>' +
+            '<input id="c-nf-q" type="text" autocomplete="off" enterkeyhint="search" placeholder="账号/手机号" value="' + esc(cNewFriendQuery) + '">' +
+            '</div></div><div id="c-nf-list" class="c-nf-list">' + cNewFriendsListHtml() + '</div>';
+    }
+
+    function renderCNewFriendsList() {
+        const box = document.getElementById('c-nf-list');
+        if (box) box.innerHTML = cNewFriendsListHtml();
+    }
+
+    function cNfRefreshBadge() {
+        if (window.MieAltsCenter && typeof window.MieAltsCenter.refreshBadge === 'function') {
+            try { window.MieAltsCenter.refreshBadge(); return; } catch (e) { /* ignore */ }
+        }
+        const b = document.getElementById('c-newfriend-badge');
+        if (!b) return;
+        const n = cNewFriendCount();
+        b.textContent = n > 99 ? '99+' : String(n);
+        b.style.display = n > 0 ? '' : 'none';
+    }
+
+    function cNfAfterChange() {
+        renderCNewFriendsList();
+        if (cTab === 'contacts') { try { renderCHome(true); } catch (e) { /* ignore */ } }
+        cNfRefreshBadge();
+    }
+
+    function openCNewFriends() {
+        cNewFriendQuery = '';
+        openCPage({
+            title: '新的朋友',
+            back: true,
+            okIcon: IC.dots3,
+            okDark: true,
+            newFriends: true,
+            html: cNewFriendsHtml(),
+            onOpen: function (body) {
+                const inp = body.querySelector('#c-nf-q');
+                const box = body.querySelector('.c-nf-search');
+                if (!inp) return;
+                inp.addEventListener('input', function () {
+                    cNewFriendQuery = inp.value;
+                    if (box) box.classList.toggle('has-val', !!cNewFriendQuery);
+                    renderCNewFriendsList();
+                });
+                const list = body.querySelector('#c-nf-list');
+                if (!list) return;
+                const SW = 76;
+                let drag = null;
+                let suppressClickUntil = 0;
+                const closeSwipes = function (except) {
+                    list.querySelectorAll('.c-nf-swipe.is-open').forEach(function (w) {
+                        if (w === except) return;
+                        w.classList.remove('is-open');
+                        const row = w.querySelector('.c-nf-row');
+                        if (row) row.style.transform = '';
+                    });
+                };
+                const swrap = body.querySelector('.c-nf-searchwrap');
+                if (swrap) swrap.addEventListener('pointerdown', function () { closeSwipes(); });
+                inp.addEventListener('focus', function () { closeSwipes(); });
+                list.addEventListener('pointerdown', function (e) {
+                    if (e.button && e.button !== 0) return;
+                    if (e.target.closest && e.target.closest('[data-act="cf-ignore"]')) return;
+                    const wrap = e.target.closest && e.target.closest('.c-nf-swipe');
+                    if (!wrap) { closeSwipes(); return; }
+                    const row = wrap.querySelector('.c-nf-row');
+                    if (!row) return;
+                    closeSwipes(wrap);
+                    drag = {
+                        wrap: wrap,
+                        row: row,
+                        id: e.pointerId,
+                        sx: e.clientX,
+                        sy: e.clientY,
+                        base: wrap.classList.contains('is-open') ? -SW : 0,
+                        dx: wrap.classList.contains('is-open') ? -SW : 0,
+                        active: false
+                    };
+                });
+                list.addEventListener('pointermove', function (e) {
+                    if (!drag || e.pointerId !== drag.id) return;
+                    const mx = e.clientX - drag.sx;
+                    const my = e.clientY - drag.sy;
+                    if (!drag.active) {
+                        if (Math.abs(mx) < 6) return;
+                        if (Math.abs(my) > Math.abs(mx)) { drag = null; return; }
+                        drag.active = true;
+                        drag.wrap.classList.add('is-dragging');
+                        try { drag.wrap.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                    }
+                    drag.dx = Math.max(-SW, Math.min(0, drag.base + mx));
+                    drag.row.style.transform = 'translateX(' + drag.dx + 'px)';
+                });
+                const endDrag = function (e) {
+                    if (!drag || (e && e.pointerId !== drag.id)) return;
+                    const d = drag;
+                    drag = null;
+                    const moved = d.active;
+                    d.wrap.classList.remove('is-dragging');
+                    if (moved) {
+                        const open = d.dx < -SW * 0.42;
+                        d.wrap.classList.toggle('is-open', open);
+                        d.row.style.transform = '';
+                        suppressClickUntil = Date.now() + 90;
+                    }
+                };
+                list.addEventListener('pointerup', endDrag);
+                list.addEventListener('pointercancel', endDrag);
+                list.addEventListener('lostpointercapture', endDrag);
+                list.addEventListener('click', function (e) {
+                    if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); return; }
+                    const actEl = e.target.closest && e.target.closest('[data-act]');
+                    if (actEl) {
+                        if (actEl.dataset.act === 'cf-accept') closeSwipes();
+                        return;
+                    }
+                    const wrap = e.target.closest && e.target.closest('.c-nf-swipe');
+                    if (wrap && wrap.classList.contains('is-open')) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        wrap.classList.remove('is-open');
+                        const row = wrap.querySelector('.c-nf-row');
+                        if (row) row.style.transform = '';
+                    } else {
+                        closeSwipes();
+                    }
+                }, true);
+            }
+        });
+    }
+
+    function cNfAccept(id) {
+        if (!window.MieAlts) return;
+        const A = window.MieAlts;
+        const req = (A.requests() || []).find(r => r.id === id);
+        if (!req || req.status !== 'pending') return;
+        if (req.isBigAccount) {
+            const back = A.acceptBigAccountPlea(id);
+            cNfAfterChange();
+            if (back) {
+                cToast('已把「' + (back.remarkName || back.name) + '」放出黑名单');
+                if (typeof renderCHome === 'function') { try { renderCHome(true); } catch (e) { /* ignore */ } }
+                openCChat(back.id, 'private');
+            }
+            return;
+        }
+        const alt = A.acceptAltRequest(id);
+        cNfAfterChange();
+        if (alt) {
+            if (typeof renderCHome === 'function') { try { renderCHome(true); } catch (e) { /* ignore */ } }
+            openCChat(alt.id, 'private');
+        }
+    }
+
+    function cNfIgnore(id) {
+        if (!window.MieAlts || typeof window.MieAlts.ignoreAltRequest !== 'function') return;
+        if (!window.MieAlts.ignoreAltRequest(id)) return;
+        cNfAfterChange();
+        cToast('已忽略');
+    }
+
     function cFeatHtml() {
-        return '<div class="c-cfeat">' + C_FEATS.map(f =>
-            '<button class="c-cfeat-row" data-act="cfeat" data-k="' + f.k + '">' +
-            '<span class="c-cfeat-ic"><img src="assets/contacts-icons/' + f.img + '?v=20261218a" alt=""></span>' +
-            '<span class="c-cfeat-nm">' + esc(f.t) + '</span></button>'
-        ).join('') + '</div>';
+        const nfN = cNewFriendCount();
+        return '<div class="c-cfeat">' + C_FEATS.map(f => {
+            const badge = f.k === 'newfriends'
+                ? '<span class="c-cfeat-badge" id="c-newfriend-badge" style="' + (nfN > 0 ? '' : 'display:none') + '">' + (nfN > 99 ? '99+' : nfN) + '</span>'
+                : '';
+            return '<button class="c-cfeat-row" data-act="cfeat" data-k="' + f.k + '">' +
+                '<span class="c-cfeat-ic"><img src="assets/contacts-icons/' + f.img + '?v=20261218a" alt=""></span>' +
+                '<span class="c-cfeat-nm">' + esc(f.t) + '</span>' + badge + '</button>';
+        }).join('') + '</div>';
     }
 
     function cContactRow(x) {
@@ -2610,20 +5772,37 @@
         return h;
     }
 
+    // 首页：顶栏（微信/加号这一行）固定不动；搜索框和 iPad 横幅随列表上滑，滑到顶栏后面藏起来
+    function applyHomePull() {
+        homePullRaf = 0;
+        const hv = document.getElementById('c-hv');
+        if (!hv) return;
+        const host = document.getElementById('c-hl');
+        const searchable = (cTab === 'chats' || cTab === 'contacts');
+        const maxShift = searchable ? (HOME_SEARCH_SHIFT[cTab] || 0) : 0;
+        const shift = (searchable && host) ? Math.max(0, Math.min(maxShift, host.scrollTop || 0)) : 0;
+        hv.style.setProperty('--c-search-shift', shift + 'px');
+    }
+    function queueHomePull() {
+        if (homePullRaf) return;
+        homePullRaf = requestAnimationFrame(applyHomePull);
+    }
+
     function jumpCIdx(k) {
         const host = document.getElementById('c-hl');
         if (!host) return;
-        if (k === 'search') { host.scrollTop = 0; return; }
+        if (k === 'search') { host.scrollTop = 0; queueHomePull(); return; }
         const el = host.querySelector('.c-csec[data-k="' + k + '"]');
         if (!el) return;
-        const cutEl = document.querySelector('#c-home-body > .c-search-wrap');
-        const cut = cutEl ? cutEl.getBoundingClientRect().bottom - host.getBoundingClientRect().top : 90;
+        const hdEl = document.querySelector('#c-hv > .c-header');
+        // 下滑后搜索框已收进顶栏后面，字母顶栏贴在固定顶栏下沿（44 + 安全区）
+        const cut = hdEl ? hdEl.getBoundingClientRect().height : 44;
         const top = el.getBoundingClientRect().top - host.getBoundingClientRect().top + host.scrollTop;
         host.scrollTop = Math.max(0, top - cut);
     }
 
     function cFeatGo(key) {
-        if (key === 'newfriends') { openCAddFriend(); return; }
+        if (key === 'newfriends') { openCNewFriends(); return; }
         if (key === 'groups') {
             const gs = convList().filter(x => x.type === 'group');
             openCPage({
@@ -2654,9 +5833,10 @@
             (groups[k] || (groups[k] = [])).push(x);
         });
         const order = C_PY_LETTERS.split('').concat('#');
+        // 每个字母分一组包一层：组标题 sticky 常驻、下一组顶上来时把他顶走（不会多组叠在同一行）
         html += '<div class="c-clist">' + order.filter(k => groups[k] && groups[k].length).map(k => {
             groups[k].sort((a, b) => (displayName(a.chat) || '').localeCompare(displayName(b.chat) || '', 'zh-CN'));
-            return '<div class="c-csec" data-k="' + k + '">' + k + '</div>' + groups[k].map(cContactRow).join('');
+            return '<div class="c-cgrp2"><div class="c-csec" data-k="' + k + '">' + k + '</div>' + groups[k].map(cContactRow).join('') + '</div>';
         }).join('') + '</div>';
         return html;
     }
@@ -2668,13 +5848,52 @@
             '<span class="c-chev">' + IC.chev + '</span></button>';
     }
 
+    function meCatRow(cat, label, ico, tone) {
+        return '<button class="c-cell" data-act="mecat" data-cat="' + cat + '">' +
+            '<span class="c-cico ' + tone + '">' + ico + '</span>' +
+            '<span class="c-cnm3">' + esc(label) + '</span>' +
+            '<span class="c-chev">' + IC.chev + '</span></button>';
+    }
+
+    // 「我」页里的三个功能分类：点分类行进去，再选具体功能
+    const ME_CATS = {
+        moments: {
+            t: '朋友圈',
+            items: [
+                { k: 'calendar', l: '日历', ico: IC.iCal, tone: 'r' },
+                { k: 'calls', l: '通话记录', ico: IC.iCall, tone: 'b' }
+            ]
+        },
+        works: {
+            t: '作品',
+            items: [
+                { k: 'cot', l: '思维链', ico: IC.iCot, tone: 'p' },
+                { k: 'workshop', l: '绘图工坊', ico: IC.iPal, tone: 't' }
+            ]
+        },
+        shop: {
+            t: '小店与卡包',
+            items: [
+                { k: 'status', l: '状态栏', ico: IC.iBar, tone: 'b' },
+                { k: 'bubble', l: '气泡库', ico: IC.iBub, tone: 'o' }
+            ]
+        }
+    };
+
+    function openCMeCat(catKey) {
+        const cat = ME_CATS[catKey];
+        if (!cat) return;
+        const rows = cat.items.map(it => meRow(it.k, it.l, it.ico, it.tone)).join('');
+        openCPage({ title: cat.t, back: true, html: '<div class="c-grp">' + rows + '</div>' });
+    }
+
     function wxId() {
         return String(db.myWxId || '').trim() || 'Bubu12OvO';
     }
 
     // 除「零钱」是 C 自己画的微信页外，其余每一项都是 B 模式同一个动作，点进去的页面完全复用、不重画
     const ME_GO = {
-        wallet: { c: () => cWallet() },
+        wallet: { c: () => cService() },
         keepsake: { scr: 'keepsake-screen', run: () => { if (window.Keepsake) window.Keepsake.open(); switchScreen('keepsake-screen'); } },
         sticker: { scr: 'sticker-manager-screen', run: () => window.MieStickerManager.open() },
         status: { scr: 'status-bar-manager-screen', run: () => openStatusBarManager() },
@@ -2775,7 +5994,7 @@
         setCTab(borrowBack);
     }
 
-    // C 模式自己的设置页：目前只有「日间 / 夜间」开关，只作用于微信界面
+    // C 模式自己的设置页：主题模式 + 切换界面
     function cSettingsHtml() {
         const cur = cTheme();
         return '<div class="c-grp">' +
@@ -2785,45 +6004,34 @@
             '<div class="c-themeseg" id="c-themeseg" role="group" aria-label="主题模式">' +
             '<button type="button" data-act="c-theme" data-v="day" class="' + (cur === 'day' ? 'on' : '') + '">日间</button>' +
             '<button type="button" data-act="c-theme" data-v="night" class="' + (cur === 'night' ? 'on' : '') + '">夜间</button>' +
-            '</div></div></div>';
+            '</div></div></div>' +
+            '<div class="c-grp">' +
+            '<button class="c-cell" data-act="mode2"><span class="c-cico n">' + IC.iSwap + '</span>' +
+            '<span class="c-cnm3">切换界面</span><span class="c-cval">wechat</span>' +
+            '<span class="c-chev">' + IC.chev + '</span></button></div>';
     }
 
     function meHtml() {
         const me = myInfo();
-        const nFr = (db.characters || []).length;
         let html = '<div class="c-mehd"><div class="c-merow" data-act="go" data-go="profile">' + av2(me.avatar, me.name, 'xl') +
             '<div class="c-meinfo"><div class="c-mename">' + esc(me.name) + '</div>' +
-            '<div class="c-mewx">微信号：' + esc(wxId()) + '<span class="c-chev">' + IC.chev + '</span></div></div>' +
-            '<button class="c-meqr" data-act="go" data-go="profile">' + IC.qr + '</button></div>' +
+            '<div class="c-mewx"><span>微信号：' + esc(wxId()) + '</span><span class="c-chev">' + IC.chev + '</span></div>' +
             '<div class="c-mepills">' +
             '<button class="c-pill" data-act="go" data-go="status"><i>+</i>状态</button>' +
-            '<button class="c-pill" data-act="go" data-go="friends"><i>🐣</i>' + nFr + '个朋友' +
-            (unreadTotal() ? '<em class="c-pdot"></em>' : '') + '</button></div></div>';
+            '<button class="c-pill c-pill-ring" data-act="go" data-go="status" aria-label="状态"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7.7" stroke-dasharray="41.5 7" transform="rotate(-58 12 12)"/></svg></button></div></div>' +
+            '<button class="c-meqr" data-act="go" data-go="profile">' + IC.qr + '</button></div></div>';
         html += '<div class="c-grp">' +
-            meRow('wallet', '零钱', IC.iWallet, 'g') +
+            meRow('wallet', '服务', IC.iWallet, 'g') + '</div>';
+        html += '<div class="c-grp">' +
             meRow('keepsake', '收藏', IC.iFav, 'b') +
-            meRow('sticker', '表情', IC.iStk, 'o') + '</div>';
+            meRow('sticker', '表情', IC.iStk, 'y') + '</div>';
         html += '<div class="c-grp">' +
-            meRow('status', '状态栏', IC.iBar, 't') +
-            meRow('cot', '思维链', IC.iCot, 'p') +
-            meRow('calendar', '日历', IC.iCal, 'r') +
-            meRow('workshop', '绘图工坊', IC.iPal, 'k') +
-            meRow('calls', '通话记录', IC.iCall, 'b') +
-            meRow('bubble', '气泡库', IC.iBub, 'o') + '</div>';
-        html += '<div class="c-grp">' +
-            '<button class="c-cell" data-act="mode2"><span class="c-cico n">' + IC.iSwap + '</span>' +
-            '<span class="c-cnm3">切换界面</span><span class="c-cval">wechat</span>' +
-            '<span class="c-chev">' + IC.chev + '</span></button>' +
-            '<button class="c-cell" data-act="csettings"><span class="c-cico n">' + IC.iSet + '</span>' +
+            '<button class="c-cell" data-act="csettings"><span class="c-cico b">' + IC.iSet + '</span>' +
             '<span class="c-cnm3">设置</span>' +
             '<span class="c-chev">' + IC.chev + '</span></button></div>';
-        html += '<div class="c-mver">微信风界面参考开源项目 purr（MIT License）</div>';
+
         return html;
     }
-
-    // ==================== 发现（列表页） ====================
-    // 第一组只有「朋友圈」一行，点进去才是整页动态；下面那一组是 phone 模式桌面上的 APP，
-    // 名字、图标、点进去的页面全都跟桌面那一份一致（模板由 ui.js 挂成 window.__homeAppItems）
     function moFresh() {
         return (db.communityMoments || []).some(m => m.authorType !== 'user' && (m.timestamp || 0) > moSeenTs);
     }
@@ -2845,17 +6053,14 @@
         'app-customize': ['p', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 19.4l1-4L15.9 5.1a2 2 0 0 1 2.8 0l.9.9a2 2 0 0 1 0 2.8L9.3 19.1l-4.7.3Z"/><path d="M14.2 6.8l3 3"/><path d="M4.2 4.2v3.2M2.6 5.8h3.2"/></svg>'],
         'app-tutorial': ['y', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="2.8"/><path d="M4.2 7.4 12 13.2l7.8-5.8"/></svg>'],
                 'app-widget-market': ['k', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="3.4" width="7.2" height="7.2" rx="2.2"/><rect x="13.4" y="3.4" width="7.2" height="7.2" rx="2.2"/><rect x="3.4" y="13.4" width="7.2" height="7.2" rx="2.2"/><circle cx="17" cy="17" r="3.4"/></svg>'],
-        'app-reader': ['o', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 6.2a2 2 0 0 1 2-2h11.6v15.6H7.2a2 2 0 0 1-2-2Z"/><path d="M9.2 8.8h6.4M9.2 12.2h6.4"/></svg>'],
-        'app-vocab': ['g', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6"/><path d="M7.4 15.4l2.6-6.6 2.6 6.6"/><path d="M8.5 13.2h3"/><path d="M16.6 8.8v6.6"/></svg>'],
-        'app-placeholder': ['y', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="3"/><path d="M3.2 10.4h12.4a2.4 2.4 0 0 1 0 4.8H3.2"/><circle cx="15.2" cy="12.8" r=".95" fill="currentColor" stroke="none"/></svg>'],
+                'app-placeholder': ['y', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.6" width="17.6" height="12.8" rx="3"/><path d="M3.2 10.4h12.4a2.4 2.4 0 0 1 0 4.8H3.2"/><circle cx="15.2" cy="12.8" r=".95" fill="currentColor" stroke="none"/></svg>'],
         'app-x': ['d', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19" stroke-width="2.2"/></svg>'],
         'app-knowledge': ['b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.8" y="5.4" width="4.4" height="13.2" rx="1.3"/><rect x="9.4" y="5.4" width="4.4" height="13.2" rx="1.3"/><rect x="15" y="5.4" width="4.4" height="13.2" rx="1.3" transform="rotate(14 17.2 12)"/></svg>'],
         'app-calendar': ['r', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="5.4" width="17.2" height="14.6" rx="2.8"/><path d="M3.4 10h17.2"/><path d="M8 3.6v3.2M16 3.6v3.2"/><circle cx="9" cy="14" r=".95" fill="currentColor" stroke="none"/><circle cx="13.4" cy="14" r=".95" fill="currentColor" stroke="none"/></svg>'],
         'app-shop': ['o', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 8.2h14.8l1 10.4a1.6 1.6 0 0 1-1.6 1.8H5.2a1.6 1.6 0 0 1-1.6-1.8Z"/><path d="M8.8 8.2V6.6a3.2 3.2 0 0 1 6.4 0v1.6"/></svg>'],
         'app-xiaohongshu': ['r', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="5"/><path d="M12 16.6l-3.3-3.3a2.35 2.35 0 1 1 3.3-3.3 2.35 2.35 0 1 1 3.3 3.3Z"/></svg>'],
         'app-jili': ['b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="7.6" width="17.2" height="11.8" rx="3.2"/><path d="M7.4 4.6 9.8 7.6M16.6 4.6 14.2 7.6"/><path d="M9.2 11.8v3M14.8 11.8v3"/></svg>'],
-        'app-radio': ['r', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 17V6.6l7.4-1.6v10"/><circle cx="8" cy="17.2" r="2.2"/><circle cx="15.4" cy="15.2" r="2.2"/></svg>'],
-        'app-tongye': ['g', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4.4h8.2l3 3v9.4a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2V6.4a2 2 0 0 1 2-2Z"/><path d="M12.6 18.8v.8a2 2 0 0 1-2 2H5.6a2 2 0 0 1-2-2v-9.4a2 2 0 0 1 2-2h1"/></svg>'],
+                'app-tongye': ['g', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4.4h8.2l3 3v9.4a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2V6.4a2 2 0 0 1 2-2Z"/><path d="M12.6 18.8v.8a2 2 0 0 1-2 2H5.6a2 2 0 0 1-2-2v-9.4a2 2 0 0 1 2-2h1"/></svg>'],
         'app-diary': ['p', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.4" y="4" width="13.6" height="16" rx="2.4"/><path d="M9.6 4v16"/><path d="M12.2 9h5.2M12.2 12.6h5.2"/><path d="M3.6 7.6h2.8M3.6 12h2.8M3.6 16.4h2.8"/></svg>'],
         'app-memory': ['b', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 8.6a1.7 1.7 0 0 1 1.7-1.7h3.3l2 2.2h6.1a1.7 1.7 0 0 1 1.7 1.7v7.3a1.7 1.7 0 0 1-1.7 1.7H6.3a1.7 1.7 0 0 1-1.7-1.7Z"/><path d="M12 11.8l1.1 2.1 2.3.35-1.65 1.6.4 2.3-2.15-1.1-2.15 1.1.4-2.3-1.65-1.6 2.3-.35Z"/></svg>'],
         'app-have-you-eaten': ['k', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12.6h16.8c0 4-3.8 6.8-8.4 6.8s-8.4-2.8-8.4-6.8Z"/><path d="M13.4 4.6 19.8 9M16.4 4.2l3.4 2.4"/></svg>'],
@@ -2872,20 +6077,32 @@
         return '<span class="c-aico ' + C_APP_TONES[h % C_APP_TONES.length] + '">' + C_APP_DEF + '</span>';
     }
 
-    // 发现页自己的顺序：常用的排前面，工具类排最后；钱包和小组件不在这页出现
-    const C_DISC_FRONT = ['app-chat', 'app-api', 'app-worldbook', 'app-x', 'app-shop', 'app-xiaohongshu', 'app-diary', 'app-jili', 'app-have-you-eaten'];
-    const C_DISC_TAIL = ['app-vocab', 'app-knowledge'];
-    const C_DISC_HIDE = ['app-placeholder', 'app-widget-market'];
+    // 发现页一级入口：照微信「发现」页的分组与文案
+    // 朋友圈 / 视频号·直播 / 扫一扫·听一听 / 看一看·搜一搜 / 附近的人 / 游戏 / 小程序
+    // 一级页不再把所有 APP 一条条铺开；点分类进入聚合页，里面再按微信发现页这几类分成短卡片区块
+    const C_DISC_IC = {
+        channels: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5.1 6.9c-2 1.3-1.3 4.7 1.6 6.2 2 1 4 .7 5.3-1 1.3 1.7 3.3 2 5.3 1 2.9-1.5 3.6-4.9 1.6-6.2-1.8-1.2-4 .2-6.9 4.4-2.9-4.2-5.1-5.6-6.9-4.4Z"/><path d="M8.6 4.8 7.2 2.9M15.4 4.8l1.4-1.9"/></svg>',
+        live: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.1"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>',
+        scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.2V6.4A2.4 2.4 0 0 1 6.4 4h1.8M15.8 4h1.8A2.4 2.4 0 0 1 20 6.4v1.8M20 15.8v1.8a2.4 2.4 0 0 1-2.4 2.4h-1.8M8.2 20H6.4A2.4 2.4 0 0 1 4 17.6v-1.8"/><path d="M4.2 12h15.6"/></svg>',
+        listen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 17.4V6.3l8.2-1.9v11.1"/><path d="M9.2 9l8.2-1.9"/><circle cx="6.9" cy="17.5" r="2.3" fill="currentColor" stroke="none"/><circle cx="15.1" cy="15.6" r="2.3" fill="currentColor" stroke="none"/></svg>',
+        look: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4l1.9 4.1 4.5.6-3.3 3.1.8 4.5-3.9-2.1-3.9 2.1.8-4.5-3.3-3.1 4.5-.6Z"/><circle cx="12" cy="11.2" r="1.9"/></svg>',
+        search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4v17.2M4.6 7.7l14.8 8.6M19.4 7.7 4.6 16.3"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>',
+        nearby: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10.6" r="2.8"/><path d="M7.7 19c.4-2.6 2.1-4.2 4.3-4.2s3.9 1.6 4.3 4.2"/><path d="M5.2 6a8.7 8.7 0 0 1 2.7-2.2M18.8 6a8.7 8.7 0 0 0-2.7-2.2"/></svg>',
+        game: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 4.3 12 12 20.6" stroke="#fa5151"/><path d="M12 3.4 19.7 12 12 20.6" stroke="#3d8bff"/><path d="M4.3 12h15.4" stroke="#07c160"/><path d="M12 3.4v17.2" stroke="#f5b50a"/></svg>',
+        mini: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M14.7 8c-1.1-1.1-2.9-1.2-4.1-.2-1.3 1.1-1.4 3-.5 4.3.9 1.1 2.5 1.3 3.8.4"/><path d="M9.3 16c1.1 1.1 2.9 1.2 4.1.2 1.3-1.1 1.4-3 .5-4.3"/></svg>'
+    };
 
-    function discOrder(list) {
-        const named = C_DISC_FRONT.concat(C_DISC_TAIL, C_DISC_HIDE);
-        const pick = ids => ids.map(id => {
-            for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
-            return null;
-        }).filter(Boolean);
-        const rest = list.filter(a => named.indexOf(a.id) < 0);
-        return pick(C_DISC_FRONT).concat(rest, pick(C_DISC_TAIL));
-    }
+    // 点分类后的聚合页：分类名和图标沿用微信「发现」页那几类；每张卡片 2~3 个 APP
+    const C_DISC_HUB_SECTIONS = [
+        { key: 'video', name: '视频号', tone: 'o', icon: C_DISC_IC.channels, cards: [['app-douyin', 'app-jili']] },
+        { key: 'look', name: '看一看', tone: 'y', icon: C_DISC_IC.look, cards: [['app-xiaohongshu', 'app-x', 'app-api']] },
+        { key: 'nearby', name: '附近的人', tone: 'b', icon: C_DISC_IC.nearby, cards: [['app-tmoment', 'app-couple-space', 'app-have-you-eaten']] },
+        { key: 'search', name: '搜一搜', tone: 'r', icon: C_DISC_IC.search, cards: [['app-knowledge', 'app-worldbook', 'app-memory']] },
+        { key: 'tools', name: '扫一扫', tone: 'b', icon: C_DISC_IC.scan, cards: [['app-calendar', 'app-tutorial', 'app-store']] },
+        { key: 'mini', name: '小程序', tone: 'p', icon: C_DISC_IC.mini, cards: [['app-preset', 'app-alchemy', 'app-customize'], ['app-diary', 'app-tongye', 'app-shop']] }
+    ];
+    // 微信（app-chat）本身不在发现页出现；钱包、小组件也不在这页出现
+    const C_DISC_HIDE = ['app-chat', 'app-placeholder', 'app-widget-market'];
 
     function cApps() {
         const items = window.__homeAppItems;
@@ -2893,17 +6110,19 @@
         let ids = [];
         (db.homeLayoutPages || []).forEach(p => { ids = ids.concat(p || []); });
         if (!ids.length) ids = Object.keys(items);
-        const out = [];
+        const out = [], seen = {};
         ids.forEach(id => {
+            if (C_DISC_HIDE.indexOf(id) >= 0 || seen[id]) return;
             const html = items[id];
             if (!html) return;
             const nm = html.match(/<span class="app-name">([^<]*)<\/span>/);
             const ic = html.match(/<img src="([^"]*)"/);
             if (!nm || !ic) return;
             const tg = html.match(/data-target="([^"]*)"/);
+            seen[id] = 1;
             out.push({ id: id, target: tg ? tg[1] : '', name: nm[1].trim(), icon: ic[1] });
         });
-        return discOrder(out);
+        return out;
     }
 
     function discRow(attr, ico, label, tail) {
@@ -2919,16 +6138,57 @@
         if (thumb) tail = '<span class="c-dthumb"><img src="' + esc(thumb) + '" alt="" loading="lazy">' +
             (fresh ? '<i class="c-ddot"></i>' : '') + '</span>';
         else if (fresh) tail = '<i class="c-dsolo"></i>';
-        const apps = cApps();
+        const hubRow = (hub, title, tone, icon) => discRow(
+            ' data-act="dischub" data-hub="' + hub + '" data-title="' + esc(title) + '"',
+            '<span class="c-cico ' + tone + '">' + icon + '</span>', title);
         let html = '<div class="c-grp dsc">' +
             discRow(' data-act="moments"', '<span class="c-cico">' + IC.iMo + '</span>', '朋友圈', tail) +
             '</div>';
-        html += '<div class="c-grp dsc">' + (apps.length
-            ? apps.map(a => discRow(
-                ' data-act="app" data-id="' + esc(a.id) + '" data-target="' + esc(a.target) + '"',
-                appIcon(a.id, a.name), a.name)).join('')
-            : '<div class="c-none sm">桌面还没有 APP</div>') + '</div>';
+        html += '<div class="c-grp dsc">' + hubRow('video', '视频号', 'o', C_DISC_IC.channels) + hubRow('video', '直播', 'k', C_DISC_IC.live) + '</div>';
+        html += '<div class="c-grp dsc">' + hubRow('tools', '扫一扫', 'b', C_DISC_IC.scan) + hubRow('video', '听一听', 'r', C_DISC_IC.listen) + '</div>';
+        html += '<div class="c-grp dsc">' + hubRow('look', '看一看', 'y', C_DISC_IC.look) + hubRow('search', '搜一搜', 'r', C_DISC_IC.search) + '</div>';
+        html += '<div class="c-grp dsc">' + hubRow('nearby', '附近的人', 'b', C_DISC_IC.nearby) + '</div>';
+        html += '<div class="c-grp dsc">' + discRow(' data-act="app" data-id="app-games" data-target="game-lobby-screen"', '<span class="c-cico">' + C_DISC_IC.game + '</span>', '游戏') + '</div>';
+        html += '<div class="c-grp dsc">' + hubRow('mini', '小程序', 'p', C_DISC_IC.mini) + '</div>';
         return html;
+    }
+
+    function discHubHtml(firstKey) {
+        const map = {};
+        cApps().forEach(a => { map[a.id] = a; });
+        const assigned = {};
+        C_DISC_HUB_SECTIONS.forEach(sec => sec.cards.forEach(ids => ids.forEach(id => { assigned[id] = 1; })));
+        const extras = Object.keys(map).filter(id => !assigned[id] && id !== 'app-games');   // 游戏走一级入口直达 Steam，不重复放进聚合页
+        const sections = C_DISC_HUB_SECTIONS.slice();
+        if (firstKey) {
+            const idx = sections.findIndex(s => s.key === firstKey);
+            if (idx > 0) sections.unshift(sections.splice(idx, 1)[0]);
+        }
+        let any = false, html = '<div class="c-dh-wrap">';
+        sections.forEach(sec => {
+            const idsCards = sec.cards.slice();
+            if (sec.key === 'mini' && extras.length) idsCards.push(extras);
+            const cards = idsCards.map(ids => ids.map(id => map[id]).filter(Boolean)).filter(rows => rows.length);
+            if (!cards.length) return;
+            any = true;
+            html += '<div class="c-dh-sec" data-sec="' + sec.key + '">' +
+                '<div class="c-dh-hd"><span class="c-dh-ic c-cico ' + sec.tone + '">' + sec.icon + '</span><span>' + esc(sec.name) + '</span></div>' +
+                cards.map(rows => '<div class="c-grp dsc c-dh-card">' + rows.map(a => discRow(
+                    ' data-act="app" data-id="' + esc(a.id) + '" data-target="' + esc(a.target) + '"',
+                    appIcon(a.id, a.name), a.name)).join('') + '</div>').join('') +
+                '</div>';
+        });
+        html += '</div>';
+        return any ? html : '<div class="c-none sm">桌面还没有 APP</div>';
+    }
+
+    function openCDiscHub(firstKey, title) {
+        openCPage({
+            title: title || '发现',
+            back: true,
+            discHub: true,
+            html: discHubHtml(firstKey)
+        });
     }
 
     // B 模式那边是不是还开着某个 APP（开屏动画那 500ms 里桌面页也还挂着 .active，所以要扫全部）
@@ -2993,12 +6253,16 @@
 
     function moRow(m) {
         const imgs = (m.images || []).map(u => '<img src="' + esc(u) + '" loading="lazy" data-act="zoom" alt="">').join('');
+        const mVs = cMomentVideoSrc(m), mVp = cMomentVideoPoster(m);
         const likes = m.likes || [];
         const cmts = m.comments || [];
         let html = '<div class="c-mo">' + av2(m.authorAvatar, m.authorName, 'sm') + '<div class="c-mobd">' +
             '<div class="c-monm">' + esc(m.authorName || 'TA') + '</div>';
         if (m.content) html += '<div class="c-motx">' + wxEm(m.content) + '</div>';
         if (imgs) html += '<div class="c-moimgs' + ((m.images || []).length === 1 ? ' solo' : '') + '">' + imgs + '</div>';
+        if (mVs) html += '<div class="c-moimgs solo c-mo-vidwrap"><button type="button" class="c-rmo-vid" data-act="cvideo" data-src="' + esc(mVs) + '"' +
+            (mVp ? ' style="background-image:url(&quot;' + esc(mVp) + '&quot;)"' : '') +
+            ' aria-label="播放视频"><span class="c-playico">' + IC.play + '</span></button></div>';
         html += '<div class="c-moftr"><span class="c-motm">' + esc(moTime(m.timestamp)) + '</span>' +
             (m.visibility === 'private' ? '<span class="c-movis">' + (m.authorType === 'character' ? '仅你可见' : '仅自己可见') + '</span>' : '') +
             '<button class="c-moact" data-act="mk" data-id="' + esc(m.id) + '" title="更多">' + IC.dots3h + '</button></div>';
@@ -3162,6 +6426,40 @@
         z.classList.add('on');
     }
 
+    // 视频播放浮层（朋友圈/资料卡里的视频动态：点缩略图后显示并播放）
+    function ensureCVideoOverlay() {
+        let ov = document.getElementById('c-video');
+        if (ov) return ov;
+        const app = document.getElementById('c-app');
+        if (!app) return null;
+        ov = document.createElement('div');
+        ov.id = 'c-video';
+        ov.className = 'c-video';
+        ov.innerHTML = '<button type="button" class="c-video-x" aria-label="关闭">×</button><video controls playsinline preload="metadata"></video>';
+        app.appendChild(ov);
+        ov.addEventListener('click', (e) => {
+            if (e.target === ov || (e.target.closest && e.target.closest('.c-video-x'))) closeCVideo();
+        });
+        return ov;
+    }
+    function openCVideo(src) {
+        if (!src) return;
+        const ov = ensureCVideoOverlay();
+        if (!ov) return;
+        const v = ov.querySelector('video');
+        if (!v) return;
+        if (v.getAttribute('src') !== src) v.setAttribute('src', src);
+        ov.classList.add('on');
+        try { const p = v.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { /* ignore */ }
+    }
+    function closeCVideo() {
+        const ov = document.getElementById('c-video');
+        if (!ov) return;
+        const v = ov.querySelector('video');
+        try { if (v) v.pause(); } catch (e) { /* ignore */ }
+        ov.classList.remove('on');
+    }
+
     // ==================== 页面切换 / 渲染 ====================
     function showCPage(p) {
         cPage = p;
@@ -3169,6 +6467,9 @@
             if (hold) holdAbort();
             stopDictation();
             stopVoicePlay(document.querySelector('#c-list .c-bub.voice.playing'));
+            cCloseMessageMenu();
+            exitCMultiSelect();
+            cClearQuote();
         }
         const cv = document.getElementById('c-cv');
         const hv = document.getElementById('c-hv');
@@ -3196,14 +6497,11 @@
         if (star) star.style.display = cTab === 'chats' ? '' : 'none';
         const add = document.getElementById('c-addbtn');
         if (!add) return;
-        const role = cTab === 'chats' ? 'add' : (cTab === 'contacts' ? 'friend' : 'none');
+        const role = cTab === 'chats' ? 'add' : 'none';
         add.style.display = role === 'none' ? 'none' : '';
         if (role === 'add') {
             add.innerHTML = IC.plus;
             add.title = '添加';
-        } else if (role === 'friend') {
-            add.innerHTML = IC.friendAdd;
-            add.title = '添加朋友';
         }
     }
 
@@ -3219,11 +6517,16 @@
         const searchable = (cTab === 'chats' || cTab === 'contacts');
         if (homeTabBuilt !== cTab) {
             homeTabBuilt = cTab;
+            if (hv) hv.style.setProperty('--c-search-shift', '0px');
             body.dataset.tab = cTab;
             body.innerHTML = (searchable ? searchHtml() : '') + (cTab === 'chats' ? decorHtml() : '') + '<div class="c-scroll tab-' + cTab + '" id="c-hl"></div>' + (cTab === 'contacts' ? cIdxHtml() : '');
         }
         const host = document.getElementById('c-hl');
         if (!host) return;
+        if (!host._cPullBound) {
+            host._cPullBound = true;
+            host.addEventListener('scroll', queueHomePull, { passive: true });
+        }
         const html = cTab === 'chats' ? chatsHtml()
             : cTab === 'contacts' ? contactsHtml()
                 : cTab === 'discover' ? discoverHtml() : meHtml();
@@ -3231,6 +6534,7 @@
             homeHtml = html;
             host.innerHTML = html;
         }
+        queueHomePull();
         syncTabBadge();
     }
 
@@ -3260,14 +6564,19 @@
         try {
             if (act === 'open') openCChat(el.dataset.id, el.dataset.type);
             else if (act === 'mode2') modeMenu(el);
-            else if (act === 'csettings') openCPage({ title: '设置', html: cSettingsHtml() });
+            else if (act === 'csettings') openCPage({ title: '设置', back: true, html: cSettingsHtml() });
             else if (act === 'c-theme') setCTheme(el.dataset.v);
             else if (act === 'moments') openCMoments();
             else if (act === 'app') cOpenApp(el.dataset.id, el.dataset.target);
+            else if (act === 'dischub') openCDiscHub(el.dataset.hub, el.dataset.title);
             else if (act === 'go') meGo(el.dataset.go);
+            else if (act === 'mecat') openCMeCat(el.dataset.cat);
             else if (act === 'mk') momentMenu(el, el.dataset.id);
             else if (act === 'zoom') openZoom(el.getAttribute('src'));
             else if (act === 'cfeat') cFeatGo(el.dataset.k);
+            else if (act === 'cf-accept') cNfAccept(el.dataset.id);
+            else if (act === 'cf-ignore') cNfIgnore(el.dataset.id);
+            else if (act === 'cf-open') openCChat(el.dataset.id, 'private');
             else if (act === 'cd-toggle') cdToggle(el.dataset.k);
             else if (act === 'cd-search') openCChatSearch();
             else if (act === 'cd-bg') openCChatBgPage();
@@ -3278,8 +6587,33 @@
             else if (act === 'cd-bgclear') clearCChatBg();
             else if (act === 'cd-jump') cdJumpMsg(el.dataset.mid);
             else if (act === 'cd-profile') openCChatProfile();
+            else if (act === 'cgs-me') openCGMeEdit();
+            else if (act === 'cgs-member') openCGMenEdit(el.dataset.mid);
+            else if (act === 'cgs-add-member') openCGAddMembers();
+            else if (act === 'cgs-more') cgsToggleMore(el);
+            else if (act === 'cgs-name') openCGNameEdit();
+            else if (act === 'cgs-avatar') pickCGSAvatar();
+            else if (act === 'cgs-notice') openCGNoticeEdit();
+            else if (act === 'cgs-search') openCGSearch();
+            else if (act === 'cgs-toggle') cgsToggle(el);
+            else if (act === 'cgs-bg') pickCGSBg();
+            else if (act === 'cgs-bg-clear') clearCGSBg();
+            else if (act === 'cgs-bubble') openCGBubblePick();
+            else if (act === 'cgs-mb-toggle') cgsTogglePanel(el, 'c-gs-mbpanel');
+            else if (act === 'cgs-member-bubble') openCGMemberBubble(el.dataset.mid);
+            else if (act === 'cgs-maf-toggle') cgsTogglePanel(el, 'c-gs-mafpanel');
+            else if (act === 'cgs-member-af') openCGMemberAf(el.dataset.mid);
+            else if (act === 'cgs-css') openCGCssPage();
+            else if (act === 'cgs-wb') openCGWorldBooks();
+            else if (act === 'cgs-sticker') cgsToggleSticker(el);
+            else if (act === 'cgs-model-fetch') cgsModelFetch(el);
+            else if (act === 'cgs-clear') cgsClearHistory();
             else if (act === 'cdp-msg') cdpBackToChat();
             else if (act === 'cdp-call') cdpStartVoiceCall();
+            else if (act === 'cdp-friend') openCFriendInfoPage();
+            else if (act === 'cdp-mom') openCRoleMoments();
+            else if (act === 'cvideo') openCVideo(el.dataset.src);
+            else if (act === 'rs-profile') openCRoleDataPage();
             else if (act === 'rs-fold') rsToggleFold(el);
             else if (act === 'rs-toggle') rsToggleSwitch(el);
             else if (act === 'rs-remark') openCRemarkEditor();
@@ -3309,20 +6643,41 @@
         pageCfg = o;
         const body = document.getElementById('c-page-body');
         document.getElementById('c-page-title').textContent = o.title || '';
-        document.getElementById('c-page-l').innerHTML = o.back ? IC.back : IC.close;
+        const l = document.getElementById('c-page-l');
+        l.classList.toggle('c-pgtext', !!o.leftText);
+        if (o.leftText) {
+            l.textContent = o.leftText;
+            l.title = o.leftText;
+        } else {
+            l.innerHTML = o.back ? IC.back : IC.close;
+            l.title = o.back ? '返回' : '关闭';
+        }
         const r = document.getElementById('c-page-r');
         if (o.okText || o.okIcon) {
             r.style.display = 'flex';
             if (o.okIcon) r.innerHTML = o.okIcon; else r.textContent = o.okText || '';
         } else r.style.display = 'none';
         r.classList.toggle('dark', !!o.okDark);
+        r.disabled = !!o.okDisabled;
+        r.classList.toggle('off', !!o.okDisabled);
         body.innerHTML = o.html || '';
         const page = document.getElementById('c-page');
         page.classList.toggle('plain', !!o.plain);
+        page.classList.toggle('c-service', !!o.service);
+        page.classList.toggle('c-transfer', !!o.transfer);
         page.classList.toggle('c-mopage', !!o.moPage);
         page.classList.toggle('c-chatdetail', !!o.chatDetail);
+        page.classList.toggle('c-chatinfo', !!o.chatInfo);
         page.classList.toggle('c-cdprofile', !!o.profile);
         page.classList.toggle('c-rolesettings', !!o.roleSettings);
+        page.classList.toggle('c-roledata', !!o.roleData);
+        page.classList.toggle('c-newfriends', !!o.newFriends);
+        page.classList.toggle('c-groupcreate', !!o.groupCreate);
+        page.classList.toggle('c-addfriend', !!o.addFriend);
+        page.classList.toggle('c-dischub', !!o.discHub);
+        page.classList.toggle('c-frinfo', !!o.friendInfo);
+        page.classList.toggle('c-rmom', !!o.roleMom);
+        page.classList.toggle('c-withdraw', !!o.withdraw);
         page.classList.add('on');
         if (typeof o.onOpen === 'function') {
             try { o.onOpen(body); } catch (e) { console.error('[CMode] page open failed:', e); }
@@ -3341,6 +6696,9 @@
 
     // ==================== 打开聊天 ====================
     function openCChat(id, type) {
+        cCloseMessageMenu();
+        exitCMultiSelect();
+        cClearQuote();
         currentChatId = id;          // 全局变量（db.js 顶层 var），sendMessage 等都读它
         currentChatType = type;
         const _c0 = chatOf(id, type);
@@ -3361,7 +6719,7 @@
     function scheduleSync(force) { requestAnimationFrame(() => cSync(force)); }
 
     let lastSnap = '';
-    function cSync(force) {
+        function cSync(force) {
         const list = document.getElementById('c-list');
         if (!list || cPage !== 'chat' || !appVisible()) return;
         syncStickerBtn();
@@ -3386,7 +6744,13 @@
         // 快照去重：数据没变就别重建（已读数 / 红包拆开数变化也要重画）
         const lastMsg = chat.history[chat.history.length - 1];
         const openedPk = chat.history.reduce((n, m) => n + (m.type === 'red-packet' && m.isRevealed ? 1 : 0), 0);
-        const snap = chat.id + ':' + chat.history.length + ':' + (lastMsg ? lastMsg.id : '') + ':' + readIds.size + ':' + openedPk;
+        // 最近几条的撤回状态 / 内容长度也进快照：角色 2 秒后撤回时 id 不变，轮询也能及时重画
+        let recentSig = '';
+        for (let i = Math.max(0, chat.history.length - 8); i < chat.history.length; i++) {
+            const m = chat.history[i];
+            if (m) recentSig += (m.isWithdrawn ? 'w' : 'n') + String(m.content || '').length + ',';
+        }
+        const snap = chat.id + ':' + chat.history.length + ':' + (lastMsg ? lastMsg.id : '') + ':' + recentSig + ':' + readIds.size + ':' + openedPk;
         if (!force && snap === lastSnap) return;
         lastSnap = snap;
 
@@ -3394,7 +6758,7 @@
         let html = '', lastT = 0;
         chat.history.forEach((msg) => {
             const info = displayOf(msg, chat);
-            if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch && !info.magic)) return;
+            if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch && !info.magic && !info.call && !info.note)) return;
             if (msg.timestamp - lastT > 5 * 60 * 1000 ||
                 new Date(msg.timestamp).toDateString() !== new Date(lastT).toDateString()) {
                 html += '<div class="c-time">' + esc(fmtTime(msg.timestamp)) + '</div>';
@@ -3402,15 +6766,24 @@
             lastT = msg.timestamp;
 
             if (info.who === 'sys') {
-                html += '<div class="c-sys">' + esc(info.text) + '</div>';
+                if (info.recall) {
+                    const ro = info.recall;
+                    const canOpen = ro.by !== 'me' && !!ro.original;
+                    const isOpen = canOpen && cRecallOpen.has(msg.id);
+                    html += '<div class="c-recall' + (canOpen ? ' can-open' : '') + (isOpen ? ' open' : '') + '" data-mid="' + esc(msg.id) + '">' +
+                        (canOpen
+                            ? '<button type="button" class="c-recall-t" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' + esc(info.text) + '</button>'
+                            : '<span class="c-recall-t">' + esc(info.text) + '</span>') +
+                        (canOpen ? '<div class="c-recall-orig"><div class="c-recall-orig-in">' + cRichText(ro.original) + '</div></div>' : '') +
+                        '</div>';
+                } else {
+                    html += '<div class="c-sys">' + esc(info.text) + '</div>';
+                }
                 return;
             }
 
-            /* 角色思维链：居中折叠条，点开看思考内容 */
+            /* 角色思维链：微信（wechat）模式不显示（displayOf 已隐藏，这里兜底） */
             if (info.who === 'thought') {
-                html += '<div class="c-thought-row" data-mid="' + esc(msg.id) + '">' +
-                    '<details class="c-thought"><summary><span class="c-thought-caret" aria-hidden="true">▸</span><span>Thinking</span></summary>' +
-                    '<div class="c-thought-body">' + esc(info.text) + '</div></details></div>';
                 return;
             }
 
@@ -3448,7 +6821,13 @@
                 : esc(avName.charAt(0))) + '</div>';
             let body = '<div class="c-body">';
             if (!me && info.name) body += '<div class="c-who">' + esc(info.name) + '</div>';
-            if (info.magic) {
+            if (info.note) {
+                const nst = (window.CrumplePaper && window.CrumplePaper.styles && window.CrumplePaper.styles[info.note.style]) || {};
+                const nlabel = nst.label || '小纸条';
+                body += '<div class="c-note-wrap"><button type="button" class="note-ball ' + (me ? 'sent' : 'received') + '" data-note-mid="' + esc(msg.id) + '" aria-label="打开小纸条" style="--nb-paper:' + esc(nst.paper || '#f7f4ea') + ';--nb-ink:' + esc(nst.ink || '#31405c') + ';">' +
+                    '<span class="nb-face"><span class="nb-crease c1"></span><span class="nb-crease c2"></span><span class="nb-crease c3"></span><span class="nb-shine"></span></span>' +
+                    '<span class="nb-label">' + esc(nlabel) + ' · 点开</span></button></div>';
+            } else if (info.magic) {
                 body += '<div class="c-mgcard"><div class="mg-card mg-card--' + esc(info.magic.spellId || 'none') + '">' + (window.ChatMagic && typeof window.ChatMagic.cardInnerHtml === 'function' ? window.ChatMagic.cardInnerHtml(info.magic) : esc(info.magic.name || '')) + '</div></div>';
             } else if (info.pk) {
                 body += '<div class="c-pk' + (info.pk.opened ? ' opened' : '') + '" data-mid="' + esc(msg.id) + '"><div class="t"><div class="ic"></div><div>' + esc(info.pk.note) + (info.pk.opened ? '<br><small>已领取</small>' : '') + '</div></div><div class="b">红包</div></div>';
@@ -3466,10 +6845,19 @@
                     '<div class="c-song-sub">AI 翻唱 · 点按播放</div></div>' +
                     '<div class="c-song-play"></div></div>';
             } else if (info.voice) {
-                const wd = Math.min(210, 84 + info.voice.duration * 12);
+                const dur = Math.max(1, Math.round(Number(info.voice.duration) || 1));
+                const wd = Math.min(200, 80 + dur * 5);
                 body += '<div class="c-bub voice" data-mid="' + esc(msg.id) + '" style="width:' + wd + 'px">' +
-                    '<span class="vdur">' + info.voice.duration + '"</span>' +
+                    '<span class="vdur">' + esc(info.voice.duration) + '"</span>' +
                     '<span class="vic">' + IC.wavePlain + '</span></div>';
+                const vt = String(info.voice.transcript || '').trim();
+                if (vt) {
+                    body += '<div class="c-vtxt' + (cVoiceTxtOpen.has(msg.id) ? ' on' : '') + '" data-vtxt="' + esc(msg.id) + '">' + cRichText(vt) + '</div>';
+                }
+            } else if (info.call) {
+                body += '<div class="c-bub call" data-mid="' + esc(msg.id) + '">' +
+                    '<span class="call-ic">' + IC.callCam + '</span>' +
+                    '<span class="call-tx">通话时长 ' + esc(info.call.duration) + '</span></div>';
             } else if (info.stk) {
                 body += '<div class="c-bub stk"><img src="' + esc(info.stk) + '" alt="表情包"></div>';
             } else if (info.imgs) {
@@ -3489,6 +6877,22 @@
             } else {
                 body += '<div class="c-bub">' + cRichText(info.text) + '</div>';
             }
+            // 微信引用回复：气泡下方灰色引用条（发送者：被引用的那句话）
+            const mqText = (msg.quote && msg.quote.content) ? String(msg.quote.content).replace(/\s+/g, ' ').trim() : '';
+            if (mqText) {
+                const mqName = cQuoteSenderName(msg, chat);
+                body += '<div class="c-mquote">' + esc(mqName + '：' + mqText) + '</div>';
+            }
+            // 微信风翻译结果：紧跟在被翻译的气泡下面（深灰圆角卡片 + 译文 + 由微信提供翻译支持）
+            const tr = cTrans.get(msg.id);
+            if (tr && tr.open && info.text && !info.magic && !info.pk && !info.tr && !info.song && !info.voice && !info.call && !info.stk && !info.imgs && !info.touch) {
+                body += '<div class="c-trans" data-trans="' + esc(msg.id) + '">' +
+                    (tr.loading
+                        ? '<div class="c-trans-txt c-trans-loading">翻译中…</div>'
+                        : '<div class="c-trans-txt">' + esc(tr.text || '') + '</div>' +
+                          '<div class="c-trans-src"><span class="c-trans-chk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>由微信提供翻译支持</div>') +
+                    '</div>';
+            }
             body += '</div>';
             html += body;
             html += readMark;
@@ -3502,7 +6906,19 @@
                 html += '<div class="c-reject">消息已发出，但被对方拒收了</div>';
             }
         });
+        if (cCtxMenu) cCloseMessageMenu();
         list.innerHTML = html;
+        // 小纸条：点纸团 → 摊开真纸看字
+        Array.prototype.slice.call(list.querySelectorAll('.note-ball[data-note-mid]')).forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const mid = el.dataset.noteMid;
+                const m = (chat.history || []).find(function (x) { return x.id === mid; });
+                if (m && m.note && window.ChatNote && typeof window.ChatNote.openFromBubble === 'function') {
+                    try { window.ChatNote.openFromBubble(m.note, el); } catch (err) { /* ignore */ }
+                }
+            });
+        });
         // 多图折叠：把占位容器初始化成 chat-photo-stack；展开状态按消息 id 记住，列表重建后恢复
         if (typeof createPhotoStack === 'function') {
             Array.prototype.slice.call(list.querySelectorAll('.c-photo-stack')).forEach(function (host) {
@@ -3542,6 +6958,7 @@
                 }
             });
         }
+        if (cMultiMode) cApplyMultiState(list);
         if (atBottom) list.scrollTop = list.scrollHeight;
     }
 
@@ -3584,6 +7001,7 @@
         messageInput.value = touch ? (touch + (text ? '\n' + text : '')) : text;
         try {
             window.sendMessage();
+            cClearQuote();
         } catch (e) {
             console.error('[CMode] send failed:', e);
         }
@@ -3645,7 +7063,7 @@
         if (!chat) return;
         const chatName = displayName(chat) || 'TA';
         const modal = document.getElementById('c-m-pk');
-        const bal0 = (window.Wallet && Wallet.balance) ? Wallet.balance() : 0;
+        const bal0 = cChangeBal();
         // 自己发出去的红包：只看发放结果，不再领
         if (msg.role === 'user') {
             document.getElementById('c-pkfrom').textContent = '我发出的红包';
@@ -3659,7 +7077,7 @@
         if (msg.isRevealed || !Array.isArray(msg.pool) || !msg.pool.length) {
             // 已拆过 / 已被 B 侧结算：展示领取结果
             amount = (msg.distributions && msg.distributions['user_me']) || 0;
-            balance = (window.Wallet && Wallet.balance) ? Wallet.balance() : 0;
+            balance = cChangeBal();
         } else {
             amount = msg.pool.splice(Math.floor(Math.random() * msg.pool.length), 1)[0];
             if (!msg.distributions) msg.distributions = {};
@@ -3669,7 +7087,7 @@
             if (window.Wallet && Wallet.income) {
                 Wallet.income(amount, { type: 'redpacket_in', title: '收到红包', subtitle: `来自 ${chatName} 的红包` });
             }
-            balance = (window.Wallet && Wallet.balance) ? Wallet.balance() : 0;
+            balance = cChangeBal();
             saveData().then(() => scheduleSync()).catch(() => scheduleSync());
         }
         document.getElementById('c-pkfrom').textContent = chatName + '的红包';

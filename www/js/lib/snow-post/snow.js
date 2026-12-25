@@ -16,6 +16,11 @@
     let tick=0
     function snow(t){
       const dt=Math.min(.1,Math.max(0,t-tick));tick=t
+      if(motion.matches){
+        // No flying flakes in reduced motion; let a scraped bank refill quietly.
+        for(let j=0;j<pile.length;j++)pile[j]=Math.min(cap(j),pile[j]+dt*.5)
+        return
+      }
       const wind=14*Math.sin(t*.11)+9*Math.sin(t*.37+1.3)+6*Math.sin(t*.9+.4)
       const n=Math.min(320,Math.round(130*W/390))
       while(flakes.length<n){
@@ -26,8 +31,18 @@
       for(let i=0;i<n;i++){
         const f=flakes[i]
         f.x=(1+f.x+dt*(f.drift*wind+f.sway*Math.sin(t*f.freq+f.phase))/(W+20))%1
-        f.y=(f.y+dt*f.v/(H+20))%1
-        light(f.x*(W+20)-10,f.y*(H+20)-10,f.r,'#ffffff',f.alpha)
+        const x=f.x*(W+20)-10,old=f.y*(H+20)-10
+        const y=old+dt*f.v
+        if(x>=L&&x<=R){
+          const j=column(x),surface=Y-pile[j]-f.r*.55
+          if(old<=surface&&y>=surface&&y>old){
+            deposit(j,.62+.36*f.r)
+            f.x=Math.random();f.y=0
+            continue
+          }
+        }
+        f.y=((y+10)/(H+20))%1
+        light(x,y,f.r,'#ffffff',f.alpha)
       }
       c.globalAlpha=1
     }
@@ -59,6 +74,11 @@
 
     // Heights and fragment trajectories use the moving rim as their origin.
     const column=x=>clamp(Math.round((x-L)*128/(R-L)),0,128)
+    const cap=j=>Math.min(12,4+Math.min(j,128-j)*.84)+1.05*Math.sin(.34*j)+.75*Math.sin(.63*j)
+    function deposit(j,depth){
+      for(let i=Math.max(0,j-4);i<=Math.min(128,j+4);i++)
+        pile[i]=Math.min(cap(i),pile[i]+depth*(1-Math.abs(i-j)/5))
+    }
     function breakBalls(){
       const t=now()
       for(const b of balls){
@@ -76,13 +96,11 @@
         const dt=Math.max(0,(t-p.t)/1000)
         const x=clamp(p.x+p.vx*Math.min(dt,.48),L,R),j=column(x)
         const h=p.h+dt*(p.vy-370*dt)
-        if(!motion.matches&&h>5+pile[j]){
+        if(!motion.matches&&h>pile[j]){
           dot(x,Y-h,p.r,'#f8fcff',p.r*.85)
           return true
         }
-        for(let i=Math.max(0,j-4);i<=Math.min(128,j+4);i++){
-          pile[i]=Math.min(9,pile[i]+p.r*.5*(1-Math.abs(i-j)/5))
-        }
+        deposit(j,p.r*.52)
         return false
       })
     }
@@ -94,10 +112,11 @@
         rail.append(h)
       }
     }
-    function add(x,r){const b={x,r,y:r};balls.push(b);return b}
+    function add(x,r){const b={x,r,y:r,angle:0};balls.push(b);return b}
     function reset(){
       balls=[];drag=man=guest=null;shots=[];flowers=[];chips=[];look=-5000;partner=null
-      crumbs=[];pile.fill(0);restY=Y
+      crumbs=[];restY=Y
+      for(let i=0;i<pile.length;i++)pile[i]=Math.min(cap(i),5+1.12*Math.sin(i*.29)+.72*Math.cos(i*.61))
       const x=(L+R)/2
       add(x-48,13);add(x,15);add(x+48,12);hit()
     }
@@ -147,6 +166,35 @@
     function free(x,r,skip){
       return figures().every(item=>Math.abs(x-item.x)>r+20)&&balls.every(q=>q===skip||q.base||Math.abs(x-q.x)>=r+q.r+2)
     }
+    const rest=b=>b.r+Math.max(0,pile[column(b.x)]-3)
+    // Sweep the full path, even when a fast drag skips pointer samples.
+    function roll(b,to){
+      const dir=Math.sign(to-b.x)
+      if(!dir)return
+      let x=clamp(to,L+b.r,R-b.r)
+      for(const m of figures())if(dir*(m.x-b.x)>0)
+        x=b.x+dir*Math.min(dir*(x-b.x),Math.abs(m.x-b.x)-b.r-20)
+      const next=balls.filter(q=>!q.base&&dir*(q.x-b.x)>0)
+        .sort((a,z)=>dir*(a.x-z.x))[0]
+      if(next&&dir*(next.x-x)<b.r+next.r){
+        roll(next,x+dir*(b.r+next.r))
+        x=next.x-dir*(b.r+next.r)
+      }
+      const dx=x-b.x
+      if(dx*dir<=0)return
+      const span=b.r*.8,from=column(Math.min(x,b.x)-span),end=column(Math.max(x,b.x)+span)
+      const fraction=Math.min(.84,.84*Math.abs(dx)/(span*2))
+      let mass=0
+      for(let j=from;j<=end;j++){
+        const take=pile[j]*fraction
+        pile[j]-=take;mass+=take
+      }
+      b.angle+=dx/b.r;b.x=x
+      const size=Math.min(15,Math.sqrt(b.r*b.r+mass*(R-L)/128*.86/Math.PI))
+      if(free(x,size,b)&&x>=L+size&&x<=R-size)b.r=size
+      b.y=rest(b)
+      for(const q of balls)if(q.base===b)q.x+=dx
+    }
     function point(e){
       const a=root.getBoundingClientRect()
       return {x:e.clientX-a.left,y:Y-e.clientY+a.top,t:e.timeStamp}
@@ -177,12 +225,10 @@
       // Use motion samples, not a stationary pointerup as the entire throw.
       if(p.y>d.last.y && dy>=44 && (p.y-d.last.y)*1000>=280*Math.max(1,p.t-d.last.t))d.flickAt=p.t
       if(p.y<d.last.y-2)d.flickAt=-Infinity
-      if(d.rolling&&dy>12)d.rolling=false
+      if(d.rolling==null&&!b.base&&Math.abs(dx)>4&&Math.abs(dx)>Math.abs(dy))d.rolling=true
+      if(dy>12)d.rolling=false
       if(d.rolling){
-        const x=clamp(p.x,L+15,R-15),r=Math.min(15,b.r+Math.abs(x-b.x)*.085)
-        if(free(x,r,b)){b.x=x;b.r=b.y=r}
-        const j=column(b.x)
-        pile.fill(0,Math.max(0,j-5),j+6)
+        roll(b,p.x)
         d.x=b.x;d.y=b.y
       }else{
         d.x=clamp(p.x,L+b.r,R-b.r);d.y=clamp(p.y,b.r,Y-b.r)
@@ -195,7 +241,8 @@
       move(e)
       if(!drag||drag.id!==e.pointerId)return
       const {b,rub,x,y,start,last,flickAt,rolling}=drag;drag=null
-      if(!b||rub||rolling||Math.hypot(start.x-last.x,start.y-last.y)<5)return
+      if(rolling){hit();return}
+      if(!b||rub||Math.hypot(start.x-last.x,start.y-last.y)<5)return
       const under=balls.find(q=>q!==b&&q.base!==b&&!balls.some(v=>v!==b&&v.base===q)&&
         Math.abs(q.x-x)<=Math.max(6,q.r*.85)&&y-q.y>=q.r*.6&&y-q.y<=q.r+b.r+9)
       const rise=last.y-start.y
@@ -353,21 +400,36 @@
     function line(x,y,u,v,color,w){
       c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=color;c.lineWidth=w;c.lineCap='round';c.stroke()
     }
-    function ball(x,y,r){
+    function ball(x,y,r,angle,glow=0){
       const g=c.createRadialGradient(x-r*.42,y-r*.47,0,x,y,r)
       g.addColorStop(0,'#fff');g.addColorStop(.58,'#fafbff');g.addColorStop(1,'#c5d8ef')
       dot(x,y,r,g)
-      for(let j=1;j<10;j++)dot(x+r*.74*Math.sin(j*33),y+r*.54*Math.cos(j*14),r*.037,'#9ab6d355')
+      if(angle==null){
+        for(let j=1;j<10;j++)dot(x+r*.74*Math.sin(j*33),y+r*.54*Math.cos(j*14),r*.037,'#9ab6d355')
+      }else{
+        c.save();c.translate(x,y);c.rotate(angle)
+        for(let j=0;j<10;j++)dot(r*.72*Math.sin(j*33),r*.54*Math.cos(j*14),r*(j%3?.055:.093),'#92acd99e')
+        c.restore()
+      }
+      if(glow){
+        c.save();c.beginPath();c.arc(x,y,r,0,tau);c.clip()
+        light(x+.65*r,y-.62*r,1.38*r,'#ffbd69',glow)
+        c.restore()
+      }
     }
     function snowman(t,man){
       const {gift,x}=man,age=t-man.t,up=motion.matches?0:clamp((t-look)/720,0,1)*clamp((3480-t+look)/1000,0,1)
+      // Use the first shell's burst time, not the start of its flight.
+      const since=flowers.length?t-flowers[0].t:-1
+      const glow=.08+(!motion.matches&&since>=0 ? .85*Math.exp(-since*.0019) : 0)
       c.save();c.translate(x,Y);dot(0,1,23,'#7797be77',3)
       const roll=gift&&!motion.matches?ease(age/460):1
       const dx=(roll-1)*42
-      c.save();c.translate(dx,-16-3*Math.sin(Math.PI*roll));c.rotate(dx/18);ball(0,0,18);c.restore()
+      c.save();c.translate(dx,-16-3*Math.sin(Math.PI*roll));c.rotate(dx/18);ball(0,0,18,null,glow);c.restore()
       const step=gift&&!motion.matches?ease((age-410)/500):1
-      if(step>0)ball((step-1)*37,-16-26*step-24*Math.sin(Math.PI*step),15)
-      const pop=gift&&!motion.matches?ease((age-1060)/670):1
+      if(step>0)ball((step-1)*37,-16-26*step-24*Math.sin(Math.PI*step),15,null,glow)
+      const landed=age-(gift?1730:0)
+      const pop=motion.matches?1:ease(1+landed/670)
       if(pop===1){
         for(const side of [-1,1]){
           line(side*11,-43,side*30,-54-6*up,'#945b41',2.6)
@@ -376,17 +438,27 @@
         }
       }
       if(pop>0){
-        c.save();c.translate((pop-1)*42,-16-49*pop-23*Math.sin(Math.PI*pop));ball(0,0,14)
+        // Start the nod and blinks at landing, not when the first ball rolls in.
+        const awake=pop===1&&!motion.matches
+        const nod=awake&&landed<1400?Math.sin(landed*.013)*Math.exp(-landed*.004):0
+        const blink=awake&&(Math.abs(landed-290)<68||Math.abs(landed-3660)<58)
+        c.save();c.translate((pop-1)*42,-16-49*pop-23*Math.sin(Math.PI*pop)+2.4*nod)
+        c.rotate(.1*nod);ball(0,0,14,null,glow)
+        c.save()
         c.translate(0,-3*up)
         dot(-8,4,3.2,'#ffb8b0',1.9);dot(8,4,3.2,'#ffb8b0',1.9)
-        for(const i of [-5,5])dot(i,0,1.45,'#302a36',1.85)
+        for(const i of [-5,5])dot(i,0,1.45,'#302a36',blink ? .38 : 1.85)
         line(0,3,6,4-up*3,'#e67e32',2.6)
         for(let i=-1;i<=1;i++)dot(i*2.6,7-i*i,1,'#55464e')
         c.restore()
         if(pop===1){
-          c.save();c.translate(0,-65);c.scale(gift?-1:1,1)
+          c.scale(gift?-1:1,1)
           c.fillStyle='#be2335';c.beginPath();c.moveTo(-14,-9);c.bezierCurveTo(-9,-32,15,-32,20,-14);c.lineTo(11,-19);c.lineTo(14,-8);c.fill()
           line(-13,-10,13,-9,'#fffafa',6);ball(20,-14,5)
+        }
+        c.restore()
+        if(pop===1){
+          c.save();c.translate(0,-65);c.scale(gift?-1:1,1)
           const wave=motion.matches?0:Math.sin(t/350)*2
           line(-7,12,-18,26+wave,'#c82e42',6);line(-16,21+wave,-13,24+wave,'#ffd590',2)
           line(-12,11,12,12,'#da3549',6)
@@ -398,7 +470,7 @@
     function paint(t){
       scale()
       c.clearRect(0,0,W,H)
-      if(!motion.matches)snow(t/1000)
+      snow(t/1000)
       if(flowers.length){
         const age=t-look
         if(age>(motion.matches?1200:4900))flowers.length=0
@@ -408,14 +480,22 @@
       settle(t)
       // Snow follows the input's rounded top edge.
       c.fillStyle='#f8fcff';c.beginPath();c.moveTo(L-19,Y+17)
-      c.quadraticCurveTo(L-13,Y-5,L,Y-6)
-      for(let x=L;x<R;x+=2)c.lineTo(x,Y-5-pile[column(x)]+1.1*Math.sin(x*.17)+1.4*Math.cos(x*.07))
-      c.quadraticCurveTo(R+13,Y-5,R+19,Y+17);c.quadraticCurveTo(R+14,Y+2,R,Y+2)
+      c.quadraticCurveTo(L-14,Y-pile[0],L,Y-pile[0])
+      const spacing=(R-L)/128
+      for(let j=0;j<128;j++){
+        const x=L+j*spacing
+        c.quadraticCurveTo(x,Y-pile[j],x+spacing*.5,Y-(pile[j]+pile[j+1])*.5)
+      }
+      c.lineTo(R,Y-pile[128])
+      c.quadraticCurveTo(R+14,Y-pile[128],R+19,Y+17);c.quadraticCurveTo(R+14,Y+2,R,Y+2)
       c.lineTo(L,Y+2);c.quadraticCurveTo(L-14,Y+2,L-19,Y+17);c.fill()
-      for(const b of balls)if(b!==drag?.b)ball(b.x,Y-b.y,b.r)
+      for(const b of balls){
+        b.y=b.base?rest(b.base)+Math.sqrt(Math.max(0,(b.r+b.base.r-1)**2-(b.x-b.base.x)**2)):rest(b)
+        if(b!==drag?.b||drag.rolling)ball(b.x,Y-b.y,b.r,b.angle)
+      }
       if(man)snowman(t,man)
       if(guest)snowman(t,guest)
-      if(drag?.b)ball(drag.x,Y-drag.y,drag.b.r)
+      if(drag?.b&&!drag.rolling)ball(drag.x,Y-drag.y,drag.b.r,drag.b.angle)
       shots=shots.filter(s=>{
         const goal=aim(s.back)
         s.u=goal.x;s.v=goal.y

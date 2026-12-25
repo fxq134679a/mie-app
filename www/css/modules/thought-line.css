@@ -1,0 +1,212 @@
+/* ==========================================================================
+   thought-line.css — 思维链样式「思考轨迹（Thought Line）」
+   按 React Bits 官方 ThoughtLine.css 原样移植（https://reactbits.dev/micro/thought-line）
+   只保留 Thinking 头（星光 + 流光字 + 计时胶囊），不要下方可展开的步骤/任务列表
+   用在 phone 模式（手机聊天页）和 Claude 模式（角色设置 → 思维链 → 思维链样式）
+   ========================================================================== */
+
+/* React Bits 官网预览用的就是 Geist（18px / 500），本地带一份 latin 子集，只给这一行用 */
+@font-face {
+    font-family: "TL Geist";
+    src: url("../../fonts/geist-latin.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+.thought-line {
+    --tl-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --tl-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --tl-font: 18px;
+    --tl-color: #1a1a1a;
+    --tl-glyph: #1a1a1a;
+    --tl-settle: 350ms;
+    --tl-blur: 2px;
+    --tl-shimmer: 1.8s;
+    --tl-done: 0.8;
+    --tl-timer: 0.75;
+
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 100%;
+    color: var(--tl-color);
+    font-family: "TL Geist", Geist, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: var(--tl-font);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: normal;
+    text-align: left;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* 深色底：官网那套 #f5f5f5 */
+.dark-mode .thought-line,
+body.dark .thought-line,
+html[data-theme="dark"] .thought-line,
+#a-app[data-a-theme="dark"] .thought-line {
+    --tl-color: #f5f5f5;
+    --tl-glyph: #f5f5f5;
+}
+
+/* 全局「html body :where(...)」用 !important 把字体锁成系统字体栈，这里给这一行单独顶上 Geist */
+.thought-line,
+.thought-line * {
+    font-family: "TL Geist", Geist, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif !important;
+}
+
+/* phone 模式：思考消息行（沿用 .message-wrapper.cot-panel-row 的留白与左对齐） */
+.message-wrapper.cot-panel-row.cot-tl-row {
+    align-items: flex-start;
+}
+
+.message-wrapper.cot-panel-row.cot-tl-row > .thought-line {
+    max-width: 82%;
+}
+
+/* Claude 模式：挂在角色回复正文上方（.a-body 内），和原版胶囊同一位置同一留白 */
+#a-app .a-body > .thought-line {
+    max-width: 82%;
+    margin: 0 0 6px 0;
+}
+
+.thought-line__head {
+    border-radius: 6px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    outline: none;
+    cursor: default;
+}
+
+.thought-line__head:focus-visible {
+    outline: 1px solid color-mix(in srgb, var(--tl-color) 40%, transparent);
+    outline-offset: 3px;
+}
+
+.thought-line__glyph {
+    display: inline-flex;
+    flex: none;
+    width: 1.1em;
+    height: 1.1em;
+    margin-right: 0.2em;
+    color: var(--tl-glyph);
+    opacity: 1;
+    transition: opacity var(--tl-settle) var(--tl-ease-out);
+}
+
+.thought-line:not([data-working]) .thought-line__glyph {
+    opacity: 0.55;
+}
+
+.thought-line[data-working] .thought-line__glyph {
+    animation: thought-line-glyph 1.6s var(--tl-ease-in-out) infinite;
+}
+
+@keyframes thought-line-glyph {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+}
+
+.thought-line__glyph svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.thought-line__label {
+    display: inline-grid;
+}
+
+.thought-line__text {
+    grid-area: 1 / 1;
+    width: max-content;
+    opacity: 0;
+    filter: blur(var(--tl-blur));
+    transition:
+        opacity var(--tl-settle) var(--tl-ease-out),
+        filter var(--tl-settle) var(--tl-ease-out);
+}
+
+.thought-line__text[data-active] {
+    opacity: 1;
+    filter: blur(0);
+}
+
+.thought-line__text--done[data-active] {
+    opacity: var(--tl-done);
+}
+
+.thought-line__breath {
+    display: inline-block;
+}
+
+.thought-line[data-working] .thought-line__breath[data-shimmer] {
+    background: linear-gradient(
+        100deg,
+        color-mix(in srgb, var(--tl-color) 64%, transparent) 30%,
+        var(--tl-color) 50%,
+        color-mix(in srgb, var(--tl-color) 64%, transparent) 70%
+    );
+    background-size: 250% 100%;
+    background-position: 125% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: thought-line-shimmer var(--tl-shimmer) linear infinite;
+}
+
+@keyframes thought-line-shimmer {
+    to { background-position: -125% 0; }
+}
+
+.thought-line__timer {
+    padding: 0 0.48em;
+    font-size: 0.75em;
+    line-height: 1.65;
+    border-radius: 0.5em;
+    background: color-mix(in srgb, var(--tl-color) 7%, transparent);
+    font-variant-numeric: tabular-nums;
+    opacity: var(--tl-timer);
+    transition:
+        opacity var(--tl-settle) ease,
+        transform var(--tl-settle) var(--tl-ease-in-out);
+}
+
+.thought-line__timer[data-done] {
+    opacity: var(--tl-done);
+}
+
+.thought-line__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .thought-line__text {
+        filter: none !important;
+        transition: opacity var(--tl-settle) ease;
+    }
+
+    .thought-line__timer {
+        transition: opacity var(--tl-settle) ease;
+    }
+
+    .thought-line[data-working] .thought-line__glyph {
+        animation: none;
+    }
+}

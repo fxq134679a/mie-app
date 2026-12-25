@@ -924,8 +924,8 @@
 }
 .community-modal-backdrop {
     background: rgba(0, 0, 0, 0.42) !important;
-    backdrop-filter: blur(18px) saturate(1.2) !important;
-    -webkit-backdrop-filter: blur(18px) saturate(1.2) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 
 /* Header：液态胶囊按钮 */
@@ -1634,4 +1634,841 @@
 .community-delete-btn.danger {
     background: #fa5151;
     color: #fff;
+}
+
+/* =========================================================
+   PHONE 模式 · 微信朋友圈「发动态 / 角色动态设置」
+   去掉背景模糊，改为整屏页面（铺满屏幕、无圆角、无遮罩）
+   ========================================================= */
+#community-compose-modal,
+#community-settings-modal {
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    padding: 0 !important;
+    z-index: 10020 !important; /* 盖住底部悬浮 Dock（9999） */
+}
+#community-compose-modal .community-modal-backdrop,
+#community-settings-modal .community-modal-backdrop {
+    display: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+#community-compose-modal .community-modal-panel,
+#community-settings-modal .community-modal-panel {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+}
+#community-compose-modal .community-modal-panel {
+    padding: 0 0 env(safe-area-inset-bottom, 0px) !important;
+}
+#community-settings-modal .community-modal-panel {
+    padding: 0 0 calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+#community-compose-modal .community-modal-header,
+#community-settings-modal .community-modal-header {
+    flex-shrink: 0 !important;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 16px !important;
+    background: #fff !important;
+    border-bottom: none !important;
+}
+/* 发动态：输入区撑满整页，工具栏固定在最底部 */
+#community-compose-modal .community-modal-panel textarea {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    padding: 18px 20px !important;
+    font-size: calc(16px * var(--app-font-scale, 1)) !important;
+    line-height: 1.65 !important;
+    background: #fff !important;
+    color: #111 !important;
+}
+#community-compose-modal .community-modal-panel textarea::placeholder {
+    color: rgba(0, 0, 0, 0.32) !important;
+}
+#community-compose-modal .community-compose-image-area {
+    flex-shrink: 0;
+    padding: 10px 20px;
+    border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+    background: #fff;
+}
+#community-compose-modal .community-compose-toolbar {
+    flex-shrink: 0;
+    margin-top: auto;
+    padding: 12px 20px !important;
+    border-top: 0.5px solid rgba(0, 0, 0, 0.07) !important;
+    background: #fff;
+}
+#community-compose-modal .community-visibility-popup {
+    left: 20px;
+    right: 20px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+/* 角色动态设置：整页自然滚动，标题栏吸顶，设置卡片连续排列 */
+#community-settings-modal .community-modal-header {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 6 !important;
+}
+#community-settings-modal .community-settings-list {
+    flex: none !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+}
+#community-settings-modal .community-groups-section {
+    flex-shrink: 0;
+}
+/* 嵌套的小弹窗要浮在全屏页面之上 */
+#community-group-modal,
+#community-delete-modal {
+    z-index: 10040 !important;
+}
+/* =========================================================
+   角色动态设置 v5 · 分类折叠 / 搜索筛选 / 角色卡可折叠
+   ========================================================= */
+#community-settings-modal .cs-page-body {
+    padding: 0 0 20px;
+    background: #fff;
+}
+#community-settings-modal details.cs-cat {
+    margin: 0 16px 10px;
+}
+#community-settings-modal details.cs-cat:last-child {
+    margin-bottom: 0;
+}
+#community-settings-modal details.cs-cat > summary.cs-cat-head {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 2px;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#community-settings-modal details.cs-cat > summary.cs-cat-head::-webkit-details-marker { display: none; }
+#community-settings-modal .cs-cat-title {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #111;
+    letter-spacing: 0.2px;
+    flex-shrink: 0;
+}
+#community-settings-modal .cs-cat-sub {
+    margin-left: auto;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 500;
+    color: #8e8e93;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 58%;
+}
+#community-settings-modal .cs-cat-arrow {
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #a0a0a5;
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+}
+#community-settings-modal .cs-cat-arrow::before {
+    content: '';
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-right: 1.8px solid currentColor;
+    border-bottom: 1.8px solid currentColor;
+    transform: rotate(-45deg);
+    margin-left: -2px;
+}
+#community-settings-modal details.cs-cat[open] > summary.cs-cat-head .cs-cat-arrow {
+    transform: rotate(90deg);
+}
+#community-settings-modal .cs-cat-body {
+    padding-bottom: 2px;
+}
+
+/* 分类内的卡片：统一圆角、描边、留白 */
+#community-settings-modal .cs-cat-body .community-display-setting,
+#community-settings-modal .cs-cat-body .community-auto-post-interval,
+#community-settings-modal .cs-cat-body .community-groups-section {
+    margin: 0 !important;
+    padding: 14px 16px !important;
+    background: #fff !important;
+    border-radius: 18px !important;
+    box-shadow:
+        inset 0 0 0 0.5px rgba(0, 0, 0, 0.08),
+        0 1px 2px rgba(0, 0, 0, 0.03) !important;
+    box-sizing: border-box !important;
+}
+#community-settings-modal .cs-cat-body .community-display-setting {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    min-height: 64px;
+}
+#community-settings-modal .cs-cat-body .community-display-setting + .community-display-setting {
+    margin-top: 8px !important;
+}
+#community-settings-modal .community-display-setting .community-setting-name {
+    font-size: calc(14.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 650 !important;
+    color: #111 !important;
+}
+#community-settings-modal .community-display-setting .community-setting-status {
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
+    color: #8e8e93 !important;
+    margin-top: 3px !important;
+    line-height: 1.4;
+}
+
+/* 自动发动态节奏 */
+#community-settings-modal .community-interval-label {
+    font-size: calc(13.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    color: #111 !important;
+    margin-bottom: 5px !important;
+}
+#community-settings-modal .community-interval-hint {
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #8e8e93;
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
+#community-settings-modal .community-interval-inputs {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+#community-settings-modal .community-interval-inputs input {
+    flex: 1 1 0;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 44px;
+    padding: 0 10px !important;
+    border-radius: 14px !important;
+    border: 0.5px solid rgba(0, 0, 0, 0.08) !important;
+    background: #f5f5f7 !important;
+    color: #111 !important;
+    text-align: center !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    outline: none !important;
+    box-sizing: border-box !important;
+}
+#community-settings-modal .community-interval-inputs input:focus {
+    border-color: #111 !important;
+    background: #fff !important;
+}
+#community-settings-modal .community-interval-inputs span {
+    color: #9a9aa0 !important;
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+/* 角色搜索 + 分类筛选 */
+#community-settings-modal .cs-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 2px 0 10px;
+}
+#community-settings-modal .cs-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 14px;
+    background: #f5f5f7;
+    color: #8e8e93;
+    box-sizing: border-box;
+}
+#community-settings-modal .cs-search svg { flex-shrink: 0; }
+#community-settings-modal .cs-search input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    font-family: inherit;
+    font-size: calc(14.5px * var(--app-font-scale, 1)) !important;
+    color: #111 !important;
+    -webkit-appearance: none;
+    appearance: none;
+}
+#community-settings-modal .cs-search input::placeholder { color: #9a9aa0; }
+#community-settings-modal .cs-filter-chips {
+    display: flex;
+    gap: 8px;
+}
+#community-settings-modal .cs-filter-chip {
+    flex: 1;
+    height: 34px;
+    padding: 0 6px;
+    border: 0.5px solid rgba(0, 0, 0, 0.08);
+    border-radius: 999px;
+    background: #fff;
+    color: #6b6b70;
+    font-family: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#community-settings-modal .cs-filter-chip.active {
+    background: #111 !important;
+    color: #fff !important;
+    border-color: #111 !important;
+}
+
+/* 角色卡：默认只显示头像/名字/总开关，点一下展开评论与回复间隔 */
+#community-settings-modal .community-settings-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+#community-settings-modal .community-setting-item {
+    display: block !important;
+    opacity: 1 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    border-radius: 18px !important;
+    box-shadow:
+        inset 0 0 0 0.5px rgba(0, 0, 0, 0.08),
+        0 1px 2px rgba(0, 0, 0, 0.03) !important;
+    overflow: hidden !important;
+    transition: opacity 0.2s ease;
+}
+#community-settings-modal .community-setting-item.is-off {
+    opacity: 1 !important;
+}
+#community-settings-modal .community-setting-item.is-off .community-setting-avatar {
+    opacity: 0.55;
+}
+#community-settings-modal .community-setting-item .cs-main {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 13px 14px !important;
+    margin: 0 !important;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#community-settings-modal .community-setting-item .community-setting-info {
+    flex: 1;
+    min-width: 0;
+}
+#community-settings-modal .community-setting-item .community-setting-name {
+    font-size: calc(14.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 650 !important;
+    color: #111 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#community-settings-modal .community-setting-item .community-setting-status {
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
+    color: #8e8e93 !important;
+    margin-top: 2px !important;
+    margin-bottom: 0 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#community-settings-modal .community-setting-item .cs-main .community-setting-avatar {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 50% !important;
+    flex-shrink: 0 !important;
+    object-fit: cover;
+}
+#community-settings-modal .cs-expand-btn {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    margin: 0 0 0 2px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #a0a0a5;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#community-settings-modal .cs-expand-btn span {
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-right: 1.8px solid currentColor;
+    border-bottom: 1.8px solid currentColor;
+    transform: rotate(-45deg);
+    margin-left: -2px;
+    transition: transform 0.2s ease;
+}
+#community-settings-modal .community-setting-item.is-open .cs-expand-btn span {
+    transform: rotate(45deg);
+}
+#community-settings-modal .community-setting-item .cs-sub {
+    display: none !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    margin: 0 14px !important;
+    padding: 12px 0 13px !important;
+    border-top: 0.5px solid rgba(0, 0, 0, 0.07) !important;
+}
+#community-settings-modal .community-setting-item.is-open .cs-sub {
+    display: flex !important;
+}
+#community-settings-modal .community-setting-item .cs-sub .cs-row-label {
+    font-size: calc(13.5px * var(--app-font-scale, 1));
+    font-weight: 500;
+    color: rgba(0, 0, 0, 0.72);
+}
+
+/* 群组分类 */
+#community-settings-modal .cs-cat-body .community-groups-section {
+    padding: 14px 16px !important;
+}
+#community-settings-modal .community-groups-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+#community-settings-modal .community-groups-header .community-groups-desc {
+    flex: 1;
+    font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    color: #8e8e93 !important;
+    line-height: 1.45;
+    letter-spacing: 0;
+}
+#community-settings-modal #community-add-group-btn {
+    flex-shrink: 0;
+    padding: 8px 14px !important;
+    border-radius: 12px !important;
+    font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    background: #111 !important;
+    color: #fff !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18) !important;
+}
+#community-settings-modal .community-groups-list {
+    margin-top: 12px !important;
+}
+#community-settings-modal .cs-empty {
+    padding: 22px 12px;
+    text-align: center;
+    color: #9a9aa0;
+    font-size: calc(13px * var(--app-font-scale, 1));
+}
+#community-settings-modal .cs-groups-empty {
+    padding: 12px 4px 2px;
+}#community-settings-modal .community-group-item {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin-top: 8px !important;
+    padding: 11px 12px !important;
+    border: none !important;
+    border-radius: 13px !important;
+    background: #f5f5f7 !important;
+}
+#community-settings-modal .community-group-item:first-child {
+    margin-top: 0 !important;
+}
+#community-settings-modal .community-group-name {
+    flex: 0 1 auto !important;
+    min-width: 0;
+    font-size: calc(13.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    color: #111 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#community-settings-modal .community-group-chars {
+    flex: 1 1 auto !important;
+    min-width: 0;
+    margin-left: 8px !important;
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
+    color: #8e8e93 !important;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#community-settings-modal .community-group-delete {
+    flex-shrink: 0;
+    padding: 2px 4px !important;
+    font-size: calc(17px * var(--app-font-scale, 1)) !important;
+    line-height: 1;
+    color: #ff5b5b !important;
+}
+/* =========================================================
+   角色动态设置 v6 · 极简排版：只有分类标题加粗，其余常规字重
+   去掉说明文案，卡片合并成组，灰底白卡更直观
+   ========================================================= */
+#community-settings-modal .community-modal-panel {
+    background: #f5f5f7 !important;
+}
+#community-settings-modal .cs-page-body {
+    padding: 0 0 28px;
+    background: transparent;
+}
+#community-settings-modal .community-modal-header {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 10px !important;
+    background: #f5f5f7 !important;
+    min-height: 54px;
+    box-sizing: border-box;
+}
+#community-settings-modal .community-modal-header .community-modal-title {
+    font-size: calc(16px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    color: #111 !important;
+}
+#community-settings-modal .community-modal-header .community-modal-cancel,
+#community-settings-modal .community-modal-header .community-modal-submit {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 4px 0 !important;
+    min-width: 44px !important;
+    height: auto !important;
+    line-height: 1.3 !important;
+    font-family: inherit;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    color: #111 !important;
+    cursor: pointer;
+    transform: none !important;
+}
+#community-settings-modal .community-modal-header .community-modal-cancel {
+    color: #6b6b70 !important;
+    text-align: left;
+}
+#community-settings-modal .community-modal-header .community-modal-submit {
+    text-align: right;
+}
+
+/* 分类标题：唯一加粗的地方 */
+#community-settings-modal details.cs-cat {
+    margin: 0 16px 4px;
+}
+#community-settings-modal details.cs-cat > summary.cs-cat-head {
+    padding: 14px 2px 8px;
+    gap: 6px;
+}
+#community-settings-modal .cs-cat-title {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 700 !important;
+    color: #111;
+}
+#community-settings-modal .cs-cat-sub {
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    color: #8e8e93;
+    max-width: 62%;
+}
+#community-settings-modal .cs-cat-arrow {
+    margin-left: 0;
+    width: 16px;
+    height: 16px;
+    color: #c0c0c5;
+}
+#community-settings-modal details.cs-cat > summary.cs-cat-head > .cs-cat-title + .cs-cat-arrow {
+    margin-left: auto;
+}
+#community-settings-modal .cs-cat-arrow::before {
+    width: 6px;
+    height: 6px;
+    border-right-width: 1.5px;
+    border-bottom-width: 1.5px;
+}
+
+/* 显示与互动：两行合并成一张白卡，无描边 */
+#community-settings-modal .cs-card {
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+}
+#community-settings-modal .cs-cat-body .cs-card > .community-display-setting {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 13px 14px !important;
+    background: #fff !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+#community-settings-modal .cs-card > .community-display-setting + .community-display-setting {
+    border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+#community-settings-modal .cs-card .community-display-setting .community-setting-name {
+    font-size: calc(14.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    color: #111 !important;
+}
+#community-settings-modal .cs-card .community-display-setting .community-setting-status {
+    display: none !important;
+}
+
+/* 自动发动态：去掉说明，只留间隔输入 */
+#community-settings-modal .cs-cat-body .community-auto-post-interval {
+    margin: 0 !important;
+    padding: 13px 14px !important;
+    background: #fff !important;
+    border-radius: 16px !important;
+    box-shadow: none !important;
+}
+#community-settings-modal .community-interval-label {
+    font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    color: #8e8e93 !important;
+    margin-bottom: 8px !important;
+}
+#community-settings-modal .community-interval-hint {
+    display: none !important;
+}
+#community-settings-modal .community-interval-inputs {
+    gap: 8px !important;
+}
+#community-settings-modal .community-interval-inputs input {
+    height: 40px !important;
+    border: none !important;
+    border-radius: 10px !important;
+    background: #f2f2f4 !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    color: #111 !important;
+}
+#community-settings-modal .community-interval-inputs span {
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
+    color: #b0b0b5 !important;
+}
+
+/* 搜索框 + 分段筛选：去掉重黑按钮感 */
+#community-settings-modal .cs-tools {
+    gap: 8px;
+    margin: 0 0 8px;
+}
+#community-settings-modal .cs-search {
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 11px;
+    background: #fff;
+    color: #a0a0a5;
+    gap: 6px;
+}
+#community-settings-modal .cs-search svg {
+    width: 15px;
+    height: 15px;
+}
+#community-settings-modal .cs-search input {
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+}
+#community-settings-modal .cs-filter-chips {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 10px;
+    background: #e9e9ec;
+}
+#community-settings-modal .cs-filter-chip {
+    height: 30px;
+    padding: 0 4px;
+    border: none !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: #6b6b70 !important;
+    box-shadow: none !important;
+    font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+}
+#community-settings-modal .cs-filter-chip.active {
+    background: #fff !important;
+    color: #111 !important;
+    font-weight: 500 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10) !important;
+}
+
+/* 角色列表：合并成一整张白卡，行间细分隔线 */
+#community-settings-modal .community-settings-list {
+    background: #fff !important;
+    border-radius: 16px !important;
+    overflow: hidden !important;
+    gap: 0 !important;
+    box-shadow: none !important;
+}
+#community-settings-modal .community-setting-item {
+    background: #fff !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+#community-settings-modal .community-setting-item.cs-first-visible {
+    border-top: 0 !important;
+}
+#community-settings-modal .community-setting-item .cs-main {
+    padding: 11px 12px !important;
+    gap: 10px !important;
+}
+#community-settings-modal .community-setting-item .cs-main .community-setting-avatar {
+    width: 40px !important;
+    height: 40px !important;
+}
+#community-settings-modal .community-setting-item .community-setting-name {
+    font-size: calc(14.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    color: #111 !important;
+}
+#community-settings-modal .community-setting-item .community-setting-status {
+    display: none !important;
+}
+#community-settings-modal .cs-expand-btn {
+    width: 20px;
+    height: 20px;
+    margin: 0 0 0 -2px;
+    color: #bcbcc1;
+}
+#community-settings-modal .cs-expand-btn span {
+    width: 6px;
+    height: 6px;
+    border-right-width: 1.5px;
+    border-bottom-width: 1.5px;
+}
+#community-settings-modal .community-setting-item .cs-sub {
+    margin: 0 12px !important;
+    padding: 10px 0 12px !important;
+    gap: 10px !important;
+}
+#community-settings-modal .community-setting-item .cs-sub .cs-row-label {
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 400;
+    color: #6b6b70;
+}
+#community-settings-modal .community-setting-item .community-reply-timing {
+    gap: 6px !important;
+}
+#community-settings-modal .community-setting-item .community-reply-timing span {
+    color: #b0b0b5 !important;
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
+}
+#community-settings-modal .community-setting-item .community-reply-timing input {
+    width: 40px !important;
+    height: 30px !important;
+    padding: 0 2px !important;
+    border: none !important;
+    border-radius: 8px !important;
+    background: #f2f2f4 !important;
+    box-shadow: none !important;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    color: #111 !important;
+    text-align: center !important;
+}
+
+/* 角色群组：去掉说明，只留轻量按钮和群组行 */
+#community-settings-modal .cs-cat-body .community-groups-section {
+    padding: 12px 14px !important;
+    background: #fff !important;
+    border-radius: 16px !important;
+    box-shadow: none !important;
+}
+#community-settings-modal .community-groups-header {
+    display: flex !important;
+    justify-content: flex-end !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+#community-settings-modal .community-groups-desc {
+    display: none !important;
+}
+#community-settings-modal #community-add-group-btn {
+    background: #f2f2f4 !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 9px !important;
+    padding: 7px 12px !important;
+    font-family: inherit;
+    font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+}
+#community-settings-modal .community-groups-list {
+    margin-top: 0 !important;
+}
+#community-settings-modal .community-groups-list .community-group-item {
+    margin-top: 6px !important;
+    padding: 9px 10px !important;
+    border-radius: 10px !important;
+    background: #f5f5f7 !important;
+}
+#community-settings-modal .community-groups-list .community-group-item:first-child {
+    margin-top: 8px !important;
+}
+#community-settings-modal .community-groups-list .cs-groups-empty {
+    padding: 10px 2px 2px !important;
+}
+#community-settings-modal .community-group-name {
+    font-size: calc(13.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    color: #111 !important;
+}
+#community-settings-modal .community-group-chars {
+    font-size: calc(12px * var(--app-font-scale, 1)) !important;
+    color: #8e8e93 !important;
+}
+#community-settings-modal .community-group-delete {
+    color: #ff7b7b !important;
+    font-size: calc(16px * var(--app-font-scale, 1)) !important;
+}
+
+#community-settings-modal .cs-empty {
+    padding: 18px 12px;
+    color: #b0b0b5;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 400;
+}
+/* v6 补充：展开的评论设置也去掉顶部分隔线，只靠留白区分 */
+#community-settings-modal .community-setting-item .cs-sub {
+    border-top: none !important;
+    background: transparent !important;
 }

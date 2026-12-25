@@ -131,7 +131,10 @@
     color: #888;
     display: flex;
     align-items: center;
-    margin-top: 2px;
+    margin: -2px -8px 0;
+    padding: 4px 8px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
 }
 
 /* 状态栏抽出来的短状态可能偏长：单行省略，别把标题/右上按钮挤歪 */
@@ -895,6 +898,25 @@
 
 /* ===== Instagram App 底部导航 ===== */
 #instagram-screen .app-header { border-bottom: none; }
+/* 顶部角落空白区域：点击返回上一页（原先的右滑返回已移除；左上角同时兼容加号位置） */
+#instagram-screen .app-header > .placeholder { position: relative; z-index: 2; }
+#instagram-screen .app-header > .title-container { z-index: 2; }
+#ig-topback-hotzone,
+#ig-topback-hotzone-left {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 96px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    z-index: 1;
+    -webkit-tap-highlight-color: transparent;
+}
+#ig-topback-hotzone { right: 0; }
+#ig-topback-hotzone-left { left: 0; }
 .ig-nav-btn {
     background:none;border:none;padding:6px;width:44px;height:44px;border-radius:12px;cursor:pointer;
     display:flex;align-items:center;justify-content:center;

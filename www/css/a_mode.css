@@ -138,6 +138,37 @@ body.a-mode {
 }
 .glass-select-menu button.on::after { content: '✓'; font-size: calc(12px * var(--app-font-scale, 1)); }
 
+/* 切换模式：系统原生 <select>（iOS 上点击直接弹出系统自带的选择器），外观沿用玻璃药丸 */
+#customize-screen select.mode-native-select {
+    -webkit-appearance: none;
+    appearance: none;
+    flex-shrink: 0;
+    min-width: 96px;
+    padding: 7px 32px 7px 14px !important;
+    border: 1px solid rgba(255, 255, 255, 0.7) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.7) !important;
+    border-radius: 16px !important;
+    background-color: rgba(255, 255, 255, 0.55) !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%23999999' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='1 1 5 5 9 1'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 13px center !important;
+    background-size: 10px 6px !important;
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+    font-family: inherit;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    line-height: 1.2;
+    color: #333 !important;
+    -webkit-text-fill-color: #333;
+    cursor: pointer;
+    outline: none;
+}
+#customize-screen select.mode-native-select:focus {
+    border-color: rgba(255, 255, 255, 0.85) !important;
+    background-color: rgba(255, 255, 255, 0.78) !important;
+}
+
 /* ==================== 点击特效 · 样式下拉：iOS 液态玻璃（只白底 + 黑字） ==================== */
 #click-fx-select .glass-select-trigger {
     background: rgba(255, 255, 255, 0.78);
@@ -260,6 +291,8 @@ body.a-mode {
     flex: 1;
     text-align: center;
     min-width: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
 }
 #a-app .a-title h1 {
     margin: 0;
@@ -333,6 +366,36 @@ body.a-mode.a-look-glass #a-app .a-title h1 {
 }
 body.a-mode.a-look-glass #a-app .a-title .sub {
     display: none;
+}
+/* 角色设置 · 外观 · 角色名居中（默认居中，可在角色设置关闭回到左侧） */
+body.a-mode #a-app.a-title-center .a-title {
+    flex: 0 1 auto;
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
+    justify-content: center;
+}
+
+/* 角色名胶囊接上 GlassButton 引擎（与底部发送键同款液态玻璃）后，撤掉原来的 CSS 假玻璃 */
+body.a-mode.a-look-glass #a-app .a-title[data-glass-ready] {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+body.a-mode.a-look-glass #a-app .a-title[data-glass-ready]:active {
+    filter: none;
+}
+body.a-mode #a-app .a-title[data-glass-ready] h1 {
+    mix-blend-mode: normal !important;
+    text-shadow: none !important;
+}
+body.a-mode #a-app .a-title[data-glass-ready][data-glass-tone="light"] h1 {
+    color: #1b1b1d;
+}
+body.a-mode #a-app .a-title[data-glass-ready][data-glass-tone="dark"] h1 {
+    color: #ffffff;
 }
 
 /* ==================== 消息流（A 的 #log） ==================== */
@@ -506,7 +569,126 @@ body.a-mode.a-look-glass #a-app .a-title .sub {
     white-space: pre-wrap;
     word-break: break-word;
 }
-#a-app .a-row.thought { justify-content: center; }
+#a-app .a-row.thought { justify-content: flex-start; }
+/* Thinking：与 phone 模式同款液态玻璃胶囊（样式复刻 chat.css 的 .cot-think-panel） */
+#a-app .a-body > .cot-think-panel {
+    display: block;
+    max-width: 82%;
+    min-width: 0;
+    margin: 0 0 6px 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", system-ui, sans-serif;
+    --cot-pill-color: #44464d;
+    --cot-caret-color: rgba(23, 23, 26, 0.55);
+    --cot-caret-open: rgba(23, 23, 26, 0.8);
+    --cot-pill-border: rgba(255, 255, 255, 0.62);
+    --cot-pill-bg:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.26) 46%, rgba(255, 255, 255, 0.44) 100%);
+    --cot-pill-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.45),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, 0.55);
+    --cot-body-color: rgba(23, 23, 26, 0.76);
+    --cot-body-border: rgba(255, 255, 255, 0.66);
+    --cot-body-bg:
+        radial-gradient(120% 80% at 15% 0%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 55%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.62) 100%);
+    --cot-body-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+#a-app .a-body > .cot-think-panel > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+    box-sizing: border-box;
+    padding: 0 12px 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--cot-pill-border);
+    background: var(--cot-pill-bg);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    color: var(--cot-pill-color);
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    -webkit-user-select: none;
+    box-shadow: var(--cot-pill-shadow);
+    transition:
+        transform 0.16s cubic-bezier(0.3, 0.8, 0.3, 1),
+        box-shadow 0.28s ease,
+        background 0.28s ease,
+        filter 0.28s ease;
+}
+#a-app .a-body > .cot-think-panel > summary::-webkit-details-marker { display: none; }
+#a-app .a-body > .cot-think-panel > summary::before,
+#a-app .a-body > .cot-think-panel > summary::after { content: none; display: none; }
+#a-app .a-body > .cot-think-panel > summary:hover { filter: brightness(1.03); }
+#a-app .a-body > .cot-think-panel > summary:active {
+    transform: scale(0.965);
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+#a-app .a-body > .cot-think-panel .cot-think-label {
+    display: inline;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    background: none;
+}
+#a-app .a-body > .cot-think-panel .cot-think-caret {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    font-size: calc(10px * var(--app-font-scale, 1));
+    line-height: 1;
+    color: var(--cot-caret-color);
+    transform: rotate(0deg);
+    transform-origin: 50% 50%;
+    transition: transform 0.28s cubic-bezier(0.3, 0.8, 0.3, 1), color 0.28s ease;
+}
+#a-app .a-body > .cot-think-panel .cot-think-caret svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+#a-app .a-body > .cot-think-panel[open] > summary .cot-think-caret {
+    transform: rotate(90deg);
+    color: var(--cot-caret-open);
+}
+#a-app .a-body > .cot-think-panel > .cot-think-body {
+    margin-top: 6px;
+    padding: 11px 13px;
+    border-radius: 18px;
+    border: 1px solid var(--cot-body-border);
+    background: var(--cot-body-bg);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    color: var(--cot-body-color);
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.7;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    max-height: 260px;
+    overflow-y: auto;
+    box-shadow: var(--cot-body-shadow);
+}
+#a-app .a-body > .cot-think-panel[open] > .cot-think-body {
+    display: block;
+    animation: cotBodyIn 0.22s ease both;
+}
 #a-app .a-thought {
     max-width: 86%;
     border-radius: 12px;
@@ -694,8 +876,9 @@ body.a-mode.a-look-glass #a-chats .a-crow {
     flex: 1;
 }
 #a-app button.a-send {
-    width: 34px;
-    height: 34px;
+    box-sizing: border-box;
+    width: var(--a-send-size, 34px);
+    height: var(--a-send-size, 34px);
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -708,11 +891,17 @@ body.a-mode.a-look-glass #a-chats .a-crow {
     width: 18px;
     height: 18px;
 }
-/* B 的功能面板被搬进来时的高度 */
-#a-app #chat-expansion-panel.visible {
+/* B 的功能面板被搬进来时：只借用外层 .a-composer 的液态玻璃边框，
+   面板自身不再叠一层圆角/投影/底色，避免看起来套了两个框 */
+body.a-mode #a-app #chat-expansion-panel.visible {
     height: 42vh !important;
     background: transparent !important;
+    background-image: none !important;
     border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     overflow-y: auto;
 }
 
@@ -1005,7 +1194,7 @@ body.a-mode #mist-splash-overlay {
     width: 20px;
     height: 20px;
     flex: none;
-    color: #c96442;
+    color: #0b0b0c;
 }
 #a-drawer-wrap .ad-item:active {
     background: rgba(201, 100, 66, 0.12);
@@ -1079,9 +1268,25 @@ body.a-mode #mist-splash-overlay {
     color: transparent;
     box-shadow: none;
 }
-#a-drawer-wrap .ad-char .adc-name {
+#a-drawer-wrap .ad-char .adc-main {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+#a-drawer-wrap .ad-char .adc-name {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#a-drawer-wrap .ad-char .adc-prev {
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.3;
+    color: #8a867c;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1110,7 +1315,7 @@ body.a-mode #mist-splash-overlay {
     font-weight: 600;
 }
 #a-drawer-wrap .ad-foot .ad-item svg {
-    color: #c96442;
+    color: #0b0b0c;
 }
 
 /* 防御：屏蔽全局美化 CSS 对抽屉按钮/标题的污染（黑框、底色等） */
@@ -1613,25 +1818,27 @@ body.a-crab-on #pet { bottom: 204px; }
 }
 #a-app .a-mact {
     display: flex;
-    gap: 6px;
+    align-items: center;
+    gap: 4px;
     margin-top: 4px;
+    margin-left: -6px;   /* 让最左图标和上方第一个字左对齐 */
     opacity: .62;
 }
 #a-app .a-mact button {
-    width: 34px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border: 0;
     background: transparent;
     color: var(--a-dim, #8a8578);
     padding: 0;
-    border-radius: 8px;
+    border-radius: 7px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
 }
 #a-app .a-mact button:active { background: rgba(0, 0, 0, .06); }
-#a-app .a-mact svg { width: 19px; height: 19px; display: block; }
+#a-app .a-mact svg { width: 16px; height: 16px; display: block; }
 
 /* ==================== 发送按钮颜色自定义 ==================== */
 /* button. 前缀不是凑数：上面那条「A 的按钮清默认样式」是 #a-app button:not([class*=mc-])，
@@ -1660,12 +1867,12 @@ body.a-crab-on #pet { bottom: 204px; }
     z-index: 1;
 }
 
-/* 有背景图时：文字加轻描边阴影保证可读（背景本身保持完全清晰） */
+/* 有背景图时：文字不加白色发光阴影（壁纸本身保持完全清晰） */
 #a-app:has(#a-bgimg.on) .a-gu,
 #a-app:has(#a-bgimg.on) .a-nb-me,
 #a-app:has(#a-bgimg.on) .a-time,
 #a-app:has(#a-bgimg.on) .a-who {
-    text-shadow: 0 1px 3px rgba(255, 255, 255, 0.85), 0 0 8px rgba(255, 255, 255, 0.45);
+    text-shadow: none;
 }
 
 /* ==================== 有壁纸 / 开气象时：顶栏不再压白雾，背景铺满整屏 ==================== */
@@ -2443,6 +2650,668 @@ body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch .l
     isolation: isolate;
 }
 
+/* React Bits ElectricBorder：底栏输入框闪电边框（WebGL2 画布铺满 composer + 64px 发光余量） */
+#a-app .a-composer > canvas.a-eb-canvas {
+    position: absolute;
+    z-index: 4;
+    display: block;
+    max-width: none;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .22s ease;
+}
+#a-app .a-composer.a-eb-on > canvas.a-eb-canvas {
+    opacity: 1;
+}
+/* WebGL2 不可用时的降级：沿同一个 24px 圆角框呼吸的银白闪电光边 */
+@keyframes aEbFallback {
+    0%, 100% {
+        box-shadow: 0 0 0 1px rgba(228, 228, 231, .95), 0 0 10px 2px rgba(228, 228, 231, .70), inset 0 0 8px rgba(255, 255, 255, .55);
+    }
+    50% {
+        box-shadow: 0 0 0 1.6px rgba(255, 255, 255, 1), 0 0 20px 4px rgba(228, 228, 231, .95), inset 0 0 12px rgba(255, 255, 255, .8);
+    }
+}
+#a-app .a-composer.a-eb-on.a-eb-fallback {
+    animation: aEbFallback .85s ease-in-out infinite;
+}
+
+/* 闪电边框 · 折叠参数面板与实时预览（对齐 React Bits ElectricBorder Customize） */
+#a-mode-electric-row { cursor: pointer; }
+#a-mode-electric-row .kkt-item-label { user-select: none; }
+#a-mode-electric-row .kkt-item-control { gap: 6px; }
+#a-mode-electric-row .a-eb-caret {
+    display: inline-block;
+    color: #b3afa5;
+    font-size: 18px;
+    line-height: 1;
+    transition: transform .24s ease;
+}
+#a-mode-electric-row.a-eb-open .a-eb-caret { transform: rotate(90deg); }
+#a-eb-panel { display: none; padding: 2px 12px 14px; }
+#a-eb-panel.open { display: block; animation: aEbPanelIn .28s ease both; }
+@keyframes aEbPanelIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+}
+#a-eb-panel .a-eb-stage {
+    position: relative;
+    height: 206px;
+    margin: 2px 0 8px;
+    border-radius: 18px;
+    background: radial-gradient(120% 120% at 50% 0%, #26262e 0%, #101014 72%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#a-eb-preview {
+    position: relative;
+    isolation: isolate;
+    width: 180px;
+    height: 74px;
+    background: rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: #f4f4f5;
+    box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, 0.16);
+}
+#a-eb-preview > canvas.a-eb-canvas {
+    position: absolute;
+    z-index: 2;
+    display: block;
+    max-width: none;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .22s ease;
+}
+#a-eb-preview.a-eb-on > canvas.a-eb-canvas { opacity: 1; }
+#a-eb-preview.a-eb-fallback.a-eb-on { animation: aEbFallback .85s ease-in-out infinite; }
+#a-eb-preview .a-eb-preview-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    line-height: 1.25;
+}
+#a-eb-preview .a-eb-preview-sub {
+    font-size: 10px;
+    line-height: 1.2;
+    color: rgba(244, 244, 245, 0.55);
+}
+#a-eb-panel .a-eb-controls { display: flex; flex-direction: column; gap: 4px; }
+:is(#a-mode-look-group, .a-look-modal) .a-eb-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #3a3732;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-name {
+    flex: 0 0 64px;
+    color: #5f5b53;
+    white-space: nowrap;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-select {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    text-align: right;
+    font: inherit;
+    color: #2b2a28;
+    outline: none;
+    padding: 4px 0;
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-color-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+:is(#a-mode-look-group, .a-look-modal) #a-eb-color {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 28px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background: none;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) #a-eb-color::-webkit-color-swatch-wrapper { padding: 0; }
+:is(#a-mode-look-group, .a-look-modal) #a-eb-color::-webkit-color-swatch {
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 6px;
+}
+:is(#a-mode-look-group, .a-look-modal) #a-eb-color::-moz-color-swatch {
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 6px;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-hex {
+    min-width: 66px;
+    text-align: right;
+    white-space: nowrap;
+    font-size: 12px;
+    color: #8a867c;
+    font-variant-numeric: tabular-nums;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-range {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    height: 4px;
+    margin: 0;
+    padding: 0;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #2b2a28 0 var(--p, 50%), rgba(0, 0, 0, 0.12) var(--p, 50%) 100%);
+    outline: none;
+    accent-color: #c96442;
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-val {
+    flex: 0 0 46px;
+    text-align: right;
+    font-size: 12px;
+    color: #8a867c;
+    font-variant-numeric: tabular-nums;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-toggles {
+    display: flex;
+    gap: 14px;
+    padding: 8px 0 2px;
+    margin-top: 2px;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-toggle-row {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-eb-toggle-row .a-eb-name { flex: 0 0 auto; }
+@media (prefers-reduced-motion: reduce) {
+    #a-eb-panel.open { animation-duration: .01s; }
+    #a-mode-electric-row .a-eb-caret { transition: none; }
+}
+
+/* ==================== 语音图标样式 · Strands 光丝（对齐 React Bits Strands Customize） ==================== */
+:is(#a-mode-voice-row, #a-mode-send-row) { cursor: pointer; }
+:is(#a-mode-voice-row, #a-mode-send-row) .kkt-item-label { user-select: none; }
+:is(#a-mode-voice-row, #a-mode-send-row) .kkt-item-control { gap: 6px; }
+:is(#a-mode-voice-row, #a-mode-send-row) .a-vs-cur {
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #6b6f76;
+}
+:is(#a-mode-voice-row, #a-mode-send-row) .a-vs-caret {
+    display: inline-block;
+    color: #b3afa5;
+    font-size: 18px;
+    line-height: 1;
+    transition: transform .24s ease;
+}
+:is(#a-mode-voice-row, #a-mode-send-row).a-eb-open .a-vs-caret { transform: rotate(90deg); }
+#a-mode-electric-row.a-eb-open .a-eb-caret { transform: rotate(90deg); }
+#a-vs-panel, #a-send-panel { display: none; padding: 2px 12px 14px; }
+#a-vs-panel.open, #a-send-panel.open { display: block; animation: aEbPanelIn .28s ease both; }
+#a-vs-panel .a-eb-controls, #a-send-panel .a-eb-controls { display: flex; flex-direction: column; gap: 4px; }
+#a-vs-panel .a-vs-stage {
+    position: relative;
+    margin: 2px 0 10px;
+    border-radius: 18px;
+    background: radial-gradient(120% 120% at 50% 0%, #26262e 0%, #101014 72%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 0 12px;
+}
+#a-vs-panel .a-vs-preview {
+    width: 172px;
+    height: 172px;
+    max-width: 100%;
+    border-radius: 50%;
+}
+#a-vs-panel .a-vs-stage-cap {
+    margin-top: 6px;
+    font-size: 10px;
+    letter-spacing: .4px;
+    color: rgba(244, 244, 245, .55);
+}
+:is(#a-mode-look-group, .a-look-modal) .a-vs-colors-row { align-items: flex-start; }
+:is(#a-mode-look-group, .a-look-modal) .a-vs-colors-row .a-eb-name { padding-top: 5px; }
+:is(#a-mode-look-group, .a-look-modal) .a-vs-colors {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    justify-content: flex-end;
+    padding-top: 3px;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip {
+    position: relative;
+    display: inline-flex;
+    width: 26px;
+    height: 26px;
+    flex: none;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip input[type="color"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    background: none;
+    border-radius: 50%;
+    overflow: hidden;
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip input[type="color"]::-webkit-color-swatch {
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 50%;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip input[type="color"]::-moz-color-swatch {
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 50%;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip-x {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 15px;
+    height: 15px;
+    border: 0;
+    border-radius: 50%;
+    background: #2b2a28;
+    color: #fff;
+    font-size: 10px;
+    line-height: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip-x:disabled { opacity: .3; pointer-events: none; }
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip-add {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    border-radius: 50%;
+    border: 1px dashed rgba(0, 0, 0, 0.25);
+    background: transparent;
+    color: #8a867c;
+    font-size: 14px;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-vs-chip-add:disabled { opacity: .35; pointer-events: none; }
+:is(#a-mode-look-group, .a-look-modal) .a-vs-ctrl.a-vs-disabled { opacity: .4; }
+:is(#a-mode-look-group, .a-look-modal) .a-vs-ctrl.a-vs-disabled input { pointer-events: none; }
+:is(#a-mode-look-group, .a-look-modal) .a-vs-toggles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px 14px;
+}
+
+/* 语音图标弹窗：顶部「默认麦克风 / 光丝 Strands」样式切换 + 麦克风预览 */
+:is(#a-vs-panel, #a-send-panel) .a-vs-style {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 3px;
+    margin: 2px 0 12px;
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.055);
+}
+:is(#a-vs-panel, #a-send-panel) .a-vs-style-opt {
+    height: 34px;
+    border-radius: 13px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #6b6f76;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+:is(#a-vs-panel, #a-send-panel) .a-vs-style-opt.on {
+    background: #2b2a28;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+#a-vs-panel .a-vs-strands { display: none; }
+#a-vs-panel.a-vs-strands-on .a-vs-strands { display: block; }
+#a-vs-panel .a-vs-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#a-vs-panel .a-vs-mic-glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #f4f4f5;
+}
+#a-vs-panel .a-vs-mic-glyph svg {
+    display: block;
+    width: 58px;
+    height: 58px;
+}
+#a-vs-panel .a-vs-preview canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* ==================== A 外观设置 · 参数弹窗（闪电边框 / 语音图标） ==================== */
+.a-look-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2600;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 14px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+    color: #1d1c1a;
+    -webkit-tap-highlight-color: transparent;
+}
+.a-look-modal.open { display: flex; }
+.a-look-modal button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+.a-look-modal-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 15, 20, 0.3);
+    animation: aLookModalFade .2s ease both;
+}
+.a-look-modal-sheet {
+    position: relative;
+    width: min(100%, 392px);
+    max-height: min(86vh, 760px);
+    max-height: min(86dvh, 760px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    backdrop-filter: blur(30px) saturate(1.8);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 22px 70px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    animation: aLookModalIn .26s cubic-bezier(.2, .9, .3, 1.05) both;
+    overflow: hidden;
+}
+.a-look-modal-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 14px 8px 20px;
+}
+.a-look-modal-title {
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 700;
+    letter-spacing: .01em;
+}
+.a-look-modal-x {
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    line-height: 1;
+    color: #5f5b53;
+    background: rgba(0, 0, 0, 0.06);
+    cursor: pointer;
+}
+.a-look-modal-x:active { background: rgba(0, 0, 0, 0.13); }
+.a-look-modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 2px 0 8px;
+}
+/* 参数面板搬进弹窗后常显（不再受 .open 控制），去掉内联展开时的左右内边距 */
+.a-look-modal-body #a-eb-panel,
+.a-look-modal-body #a-vs-panel,
+.a-look-modal-body #a-send-panel {
+    display: block;
+    padding: 0 12px 10px;
+    animation: none;
+}
+/* 弹窗开着时锁住下面的设置页滚动 */
+body.a-look-modal-open #chat-settings-screen .content { overflow: hidden; }
+@keyframes aLookModalFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes aLookModalIn {
+    from { opacity: 0; transform: translateY(10px) scale(.97); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .a-look-modal-scrim, .a-look-modal-sheet { animation-duration: .01s; }
+}
+
+/* 底栏语音按钮：默认麦克风 ↔ Strands 光丝球 */
+#a-app #a-voice { position: relative; }
+#a-app #a-voice .a-voice-mic {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#a-app #a-voice .a-voice-orb {
+    display: none;
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+#a-app #a-voice.a-voice--strands .a-voice-mic { display: none; }
+#a-app #a-voice.a-voice--strands .a-voice-orb { display: block; }
+#a-app #a-voice .a-voice-orb canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+/* 底栏语音胶囊 · React Bits micro/voice-pill（本项目向右展开）：点击麦克风后原地展开计时/音波/停止 */
+#a-app #a-voice {
+    --vp-size: 34px;
+    --vp-reach: 8px;
+    --vp-clock-w: 34px;
+    --vp-wave-w: 58px;
+    --vp-accent: #18181b;
+    --vp-icon: #71717a;
+    --vp-bg: rgba(255, 255, 255, .94);
+    --vp-open: 200ms;
+    --vp-slide: 0px;
+    --vp-cancel: 0;
+    --vp-ease: cubic-bezier(.23, 1, .32, 1);
+    position: relative;
+    width: var(--vp-size);
+    height: var(--vp-size);
+    border-radius: 50%;
+    background: transparent;
+    overflow: visible;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition: width var(--vp-open) var(--vp-ease), transform 160ms var(--vp-ease), color 150ms ease;
+}
+#a-app #a-voice.a-vp-on {
+    width: calc(var(--vp-size) + var(--vp-clock-w) + var(--vp-wave-w) + var(--vp-reach));
+    border-radius: 17px;
+    color: var(--vp-accent);
+    touch-action: none;
+    z-index: 3;
+}
+#a-app #a-voice.a-vp-pressed { transform: scale(.97); }
+#a-app #a-voice .a-vp-capsule {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: var(--vp-bg);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+    box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, .06),
+        inset 0 1px 0 rgba(255, 255, 255, .85),
+        0 1px 2px rgba(0, 0, 0, .08),
+        0 6px 16px -6px rgba(0, 0, 0, .18);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease;
+}
+#a-app #a-voice.a-vp-on .a-vp-capsule { opacity: 1; }
+#a-app #a-voice .a-vp-glyph {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: var(--vp-size);
+    height: var(--vp-size);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease;
+}
+#a-app #a-voice.a-vp-on .a-vp-glyph { opacity: 1; }
+#a-app #a-voice .a-vp-stop {
+    display: block;
+    width: 11px;
+    height: 11px;
+    border-radius: 22%;
+    background: var(--vp-accent);
+    box-shadow: 0 0 0 5px rgba(0, 0, 0, .07);
+    transform: scale(.72);
+    transition: transform 200ms var(--vp-ease);
+}
+#a-app #a-voice.a-vp-on .a-vp-stop { transform: scale(1); }
+#a-app #a-voice .a-vp-time {
+    position: absolute;
+    left: var(--vp-size);
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: var(--vp-clock-w);
+    color: var(--vp-accent);
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateX(var(--vp-slide));
+    pointer-events: none;
+    transition: opacity 200ms ease, filter 200ms ease, transform 240ms var(--vp-ease);
+}
+#a-app #a-voice.a-vp-on .a-vp-time { opacity: 1; filter: blur(0); }
+#a-app #a-voice .a-vp-wave {
+    position: absolute;
+    left: calc(var(--vp-size) + var(--vp-clock-w));
+    top: 18%;
+    z-index: 2;
+    display: block;
+    width: var(--vp-wave-w);
+    height: 64%;
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateX(var(--vp-slide));
+    pointer-events: none;
+    transition: opacity 200ms ease, filter 200ms ease, transform 240ms var(--vp-ease);
+}
+#a-app #a-voice.a-vp-on .a-vp-wave { opacity: 1; filter: blur(0); }
+#a-app #a-voice .a-vp-cancel {
+    position: absolute;
+    left: var(--vp-size);
+    top: 0;
+    bottom: 0;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: calc(var(--vp-clock-w) + var(--vp-wave-w));
+    color: var(--vp-accent);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    opacity: var(--vp-cancel, 0);
+    pointer-events: none;
+}
+#a-app #a-voice .a-vp-cancel svg { width: 12px; height: 12px; flex: none; }
+#a-app #a-voice.a-vp-on[data-sliding] .a-vp-time,
+#a-app #a-voice.a-vp-on[data-sliding] .a-vp-wave {
+    opacity: calc(1 - var(--vp-cancel, 0));
+}
+#a-app #a-voice.a-vp-on .a-voice-mic,
+#a-app #a-voice.a-vp-on .a-voice-orb {
+    opacity: 0;
+    pointer-events: none;
+}
+#a-app #a-voice .a-voice-mic { transition: opacity 160ms ease; }
+@media (prefers-reduced-motion: reduce) {
+    #a-app #a-voice { transition: color 150ms ease; }
+    #a-app #a-voice.a-vp-pressed { transform: none; }
+    #a-app #a-voice .a-vp-time,
+    #a-app #a-voice .a-vp-wave { filter: none !important; }
+}
+
 #a-app .a-composer[data-glass-ready] {
     background: transparent !important;
     -webkit-backdrop-filter: none !important;
@@ -2500,6 +3369,118 @@ body.a-mode #chat-settings-screen .feature-card-header .lgs-switch.lgs-switch .l
     background: transparent !important;
     border-color: transparent !important;
     box-shadow: none !important;
+}
+
+/* ==================== 底栏发送键左边的「让 TA 回一句」星芒按钮 ====================
+   材质、大小、圆角与 #a-send 完全一致（同一套 GlassButton 引擎），只是图标换成星芒。 */
+/* 常驻占位：星芒没出现时先把它的 34px 位置留出来（藏在 plus 和 send 之间的空白里），
+   出现/收起时发送键位置完全不动，不会再突然弹跳一下 */
+#a-app .a-ctlrow .a-reply-reserve {
+    flex: none;
+    width: var(--a-send-size, 34px);
+    height: var(--a-send-size, 34px);
+    pointer-events: none;
+    visibility: hidden;
+}
+#a-app .a-ctlrow.has-reply-trigger .a-reply-reserve {
+    display: none;
+}
+@keyframes aReplyTriggerIn {
+    0% {
+        opacity: 0;
+        transform: translate3d(9px, 0, 0) scale(.68);
+    }
+    55% {
+        opacity: 1;
+        transform: translate3d(-1.5px, 0, 0) scale(1.05);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+@keyframes aReplyTriggerFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes aReplyStarIn {
+    0% { opacity: .25; transform: rotate(-65deg) scale(.35); }
+    55% { opacity: 1; transform: rotate(10deg) scale(1.1); }
+    100% { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+#a-app button.a-reply-trigger {
+    box-sizing: border-box;
+    position: relative;
+    isolation: isolate;
+    width: var(--a-send-size, 34px);
+    height: var(--a-send-size, 34px);
+    padding: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    border: 0;
+    cursor: pointer;
+    background: var(--a-send-bg, var(--a-accent));
+    color: #fff;
+    opacity: 0;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-app button.a-reply-trigger.a-reply-show {
+    animation: aReplyTriggerIn .38s cubic-bezier(.22, .9, .28, 1) both;
+    will-change: transform, opacity;
+}
+#a-app .a-reply-trigger svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+    pointer-events: none;
+    transform-origin: 50% 50%;
+}
+#a-app button.a-reply-trigger.a-reply-show svg {
+    animation: aReplyStarIn .44s cubic-bezier(.2, .85, .25, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    #a-app button.a-reply-trigger.a-reply-show {
+        animation: aReplyTriggerFade .16s ease both;
+    }
+    #a-app button.a-reply-trigger.a-reply-show svg {
+        animation: none;
+    }
+}
+#a-app button.a-reply-trigger[data-glass-ready] {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+#a-app button.a-reply-trigger[data-glass-ready][data-glass-tone="light"] {
+    color: #1b1b1d;
+}
+#a-app button.a-reply-trigger[data-glass-ready][data-glass-tone="dark"] {
+    color: #ffffff;
+}
+
+/* ==================== 顶栏左上 / 右上两个按钮的口径 ====================
+   与 #a-send 共用同一个 GlassButton 引擎（glass-a.js），接管后撤掉原来的 CSS 假玻璃。 */
+body.a-mode #a-app .a-header button.a-iconbtn[data-glass-ready] {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+body.a-mode #a-app .a-header button.a-iconbtn[data-glass-ready] svg {
+    mix-blend-mode: normal !important;
+}
+#a-app .a-header button.a-iconbtn[data-glass-ready][data-glass-tone="light"] {
+    color: #1b1b1d;
+}
+#a-app .a-header button.a-iconbtn[data-glass-ready][data-glass-tone="dark"] {
+    color: #ffffff;
 }
 
 /* ==================== 桌宠设置 · 输入框上方的小螃蟹（可展开勾选 44 个动作） ==================== */
@@ -2641,9 +3622,11 @@ body.a-snow-on #a-app .a-snow-sky {
     gap: 7px;
     white-space: nowrap;
 }
-#a-drawer-wrap .ad-foot #ad-theme,
-#a-drawer-wrap .ad-foot #ad-theme svg {
+#a-drawer-wrap .ad-foot #ad-theme {
     color: #2e7f9f;
+}
+#a-drawer-wrap .ad-foot #ad-theme svg {
+    color: #0b0b0c;
 }
 #a-drawer-wrap .ad-brand {
     display: flex;
@@ -2702,11 +3685,12 @@ body.a-snow-on #a-app .a-snow-sky {
     display: block;
 }
 #a-drawer-wrap.bt-on .a-drawer {
-    background: rgba(2, 9, 22, 0.58);
-    -webkit-backdrop-filter: blur(8px) saturate(1.15);
-    backdrop-filter: blur(8px) saturate(1.15);
-    border-color: rgba(120, 210, 255, 0.22);
-    box-shadow: 0 18px 60px rgba(0, 8, 20, 0.55), inset 0 1px 0 rgba(160, 230, 255, 0.15);
+    /* 抽屉本体完全透出背后的蓝眼泪海面（不再叠深色蒙版、不再模糊背景） */
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: rgba(120, 210, 255, 0.24);
+    box-shadow: 0 18px 60px rgba(0, 8, 20, 0.26), inset 0 1px 0 rgba(160, 230, 255, 0.16);
     color: #e9f7ff;
     overflow: hidden;
     isolation: isolate;
@@ -2745,7 +3729,8 @@ body.a-snow-on #a-app .a-snow-sky {
 #a-drawer-wrap.bt-on .ad-label {
     color: rgba(180, 223, 245, 0.7);
 }
-#a-drawer-wrap.bt-on .ad-char .adc-time {
+#a-drawer-wrap.bt-on .ad-char .adc-time,
+#a-drawer-wrap.bt-on .ad-char .adc-prev {
     color: rgba(180, 222, 245, 0.62);
 }
 #a-drawer-wrap.bt-on .ad-char .adc-dot {
@@ -3169,4 +4154,1671 @@ body.a-snow-on #a-app .a-snow-sky {
     flex: 1;
     min-width: 0;
     height: 22px;
+}
+
+/* ==================== A 模式：角色设置改单列分类（不再用横向 Tab 条） ==================== */
+body.a-mode #chat-settings-screen .settings-tabs { display: none !important; }
+body.a-mode #chat-settings-screen #chat-settings-form { display: flex; flex-direction: column; }
+body.a-mode #chat-settings-screen .settings-tab-content,
+body.a-mode #chat-settings-screen .settings-tab-content.active {
+    display: block !important;
+    padding: 0;
+    margin-bottom: 0 !important;
+}
+/* 分类顺序：设定 → 功能 → 美化 → 专属 */
+body.a-mode #chat-settings-screen #setting-tab-basic { order: 1; }
+body.a-mode #chat-settings-screen #setting-tab-func { order: 2; }
+body.a-mode #chat-settings-screen #setting-tab-style { order: 3; }
+body.a-mode #chat-settings-screen #setting-tab-exclusive { order: 4; }
+/* 每个分类的可折叠标题（按钮由 a_mode.js 插入） */
+body.a-mode #chat-settings-screen .a-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 18px 0 8px;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: #8a867c;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+body.a-mode #chat-settings-screen #setting-tab-basic > .a-sec-head { margin-top: 2px; }
+body.a-mode #chat-settings-screen .a-sec-head:active { opacity: 0.65; }
+body.a-mode #chat-settings-screen .a-sec-caret {
+    display: inline-block;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    line-height: 1;
+    color: #b3b7bd;
+    transform: rotate(90deg);
+    transition: transform 0.2s ease;
+}
+/* 折叠后只留下分类标题，旋转小箭头 */
+body.a-mode #chat-settings-screen .settings-tab-content.a-collapsed > .a-sec-head .a-sec-caret { transform: rotate(0deg); }
+body.a-mode #chat-settings-screen .settings-tab-content.a-collapsed > :not(.a-sec-head) { display: none !important; }
+body.a-mode #chat-settings-screen .settings-tab-content.a-collapsed { padding-bottom: 2px; }
+/* 小号聊天设置有自己的分类标题，不重复显示 A 的 */
+body.a-mode #chat-settings-screen.cs-alt-mode .a-sec-head { display: none !important; }
+/* 同一分类里的多张卡片之间留出间距 */
+body.a-mode #chat-settings-screen .settings-tab-content > * + * { margin-top: 12px !important; }
+body.a-mode #chat-settings-screen .settings-tab-content > .a-sec-head + * { margin-top: 0 !important; }
+
+/* 滑杆玻璃宿主（liquidglass-range.js 包出来的 span）：上面「开关装饰统一收掉」会把它的宽高压成 0，
+   导致滑杆跑到卡片顶部去；这里把宿主尺寸/flex 还回去 */
+body.a-mode #chat-settings-screen .kkt-item-control > [data-lgr-host] {
+    position: relative !important;
+    display: inline-flex !important;
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+}
+body.a-mode #chat-settings-screen .kkt-item-control > [data-lgr-host] > canvas {
+    position: absolute !important;
+    pointer-events: none;
+}
+
+/* ============================================================
+   Claude（A）模式角色设置页 · 全新分类与极简暖白皮肤
+   分类：角色 / 我 / 聊天 / 外观 / 模型与高级 / 数据管理
+   ============================================================ */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) {
+    background: #f7f5ef !important;
+    background-image: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header {
+    background: rgba(247, 245, 239, 0.92) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(120%) !important;
+    backdrop-filter: blur(14px) saturate(120%) !important;
+    border-bottom: 1px solid rgba(43, 42, 39, 0.07) !important;
+    box-shadow: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .title {
+    font-family: var(--a-serif, "Songti SC", "Noto Serif SC", Georgia, serif) !important;
+    font-size: calc(19px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.3px;
+    color: #26241f !important;
+    text-shadow: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .back-btn {
+    color: #26241f !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .btn-primary,
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    padding: 8px 20px !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: #c96442 !important;
+    color: #fff !important;
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+    box-shadow: 0 1px 2px rgba(120, 50, 30, 0.18) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    text-shadow: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn .lgb-label,
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn span {
+    color: #fff !important;
+    text-shadow: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn canvas {
+    display: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .content {
+    background: transparent !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .kkt-settings-container {
+    padding: 8px 14px 44px !important;
+    gap: 0 !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) #chat-settings-form {
+    display: block !important;
+}
+/* 旧四个 Tab 隐藏，内容由新分类接管 */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .settings-tabs {
+    display: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .settings-tab-content {
+    display: none !important;
+}
+
+body.a-mode #chat-settings-screen #a-claude-cats {
+    display: flex;
+    flex-direction: column;
+    padding-top: 2px;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat {
+    margin: 0 0 20px;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat:last-child {
+    margin-bottom: 0;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 !important;
+    padding: 4px 4px 10px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-family: inherit;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.5px;
+    color: #716d62 !important;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat:first-child .a-sec-head {
+    padding-top: 2px !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-head:active {
+    opacity: 0.62;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-caret {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(43, 42, 39, 0.055);
+    color: #7c786c !important;
+    font-size: calc(16px * var(--app-font-scale, 1)) !important;
+    font-weight: 400;
+    line-height: 1;
+    transform: rotate(90deg);
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat.a-collapsed .a-sec-caret {
+    transform: rotate(0deg);
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat.a-collapsed .a-cat-body {
+    display: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* 卡片：纯白/奶白平铺 + 细边框，去毛玻璃与重阴影 */
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body > .kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body > details.kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > .kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry,
+body.a-mode #chat-settings-screen #a-claude-cats #a-mode-look-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-weather-section,
+body.a-mode #chat-settings-screen #a-claude-cats #b-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-style-group {
+    margin: 0 !important;
+    background: #fffefa !important;
+    border: 1px solid rgba(43, 42, 39, 0.08) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 1px 2px rgba(43, 42, 39, 0.035) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    overflow: hidden;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 16px !important;
+    cursor: pointer;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry + #bubble-library-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #a-bubble-style-group {
+    margin: 0 !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(43, 42, 39, 0.08) !important;
+    background: #fffefa !important;
+    overflow: hidden;
+}
+/* 气泡库行本身已带 kkt-arrow，不再额外加箭头 */
+
+/* 行：统一内边距、细分隔线、字号 */
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item {
+    padding: 13px 16px !important;
+    background: transparent !important;
+    border-bottom: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item + .kkt-item {
+    border-top: 1px solid rgba(43, 42, 39, 0.06) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-label {
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    color: #25231f !important;
+    text-shadow: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-control {
+    color: #6f6b60 !important;
+    font-size: calc(13.5px * var(--app-font-scale, 1)) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-control select,
+body.a-mode #chat-settings-screen #a-claude-cats select.kkt-select {
+    background: #f5f2ea !important;
+    border: 1px solid rgba(43, 42, 39, 0.10) !important;
+    border-radius: 10px !important;
+    padding: 6px 10px !important;
+    color: #2b2a27 !important;
+    font-size: calc(13.5px * var(--app-font-scale, 1)) !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats textarea,
+body.a-mode #chat-settings-screen #a-claude-cats input[type="text"],
+body.a-mode #chat-settings-screen #a-claude-cats input[type="number"] {
+    background: #faf8f2 !important;
+    border: 1px solid rgba(43, 42, 39, 0.10) !important;
+    border-radius: 12px !important;
+    color: #2b2a27 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-arrow {
+    color: #b0aca2 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .cs-pill-btn {
+    padding: 7px 16px !important;
+    border: 1px solid rgba(43, 42, 39, 0.10) !important;
+    border-radius: 999px !important;
+    background: #f1ede4 !important;
+    color: #3a362e !important;
+    font-size: calc(13.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* 功能开关列表：整张奶白卡片 */
+body.a-mode #chat-settings-screen #a-claude-cats .feature-control-center {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .feature-grid {
+    display: block !important;
+    padding: 0 !important;
+    background: #fffefa !important;
+    border: 1px solid rgba(43, 42, 39, 0.08) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 1px 2px rgba(43, 42, 39, 0.035) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    overflow: hidden;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card {
+    padding: 13px 16px !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card + .feature-card {
+    border-top: 1px solid rgba(43, 42, 39, 0.06) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card-title {
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    color: #25231f !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card-desc {
+    color: #8a867c !important;
+}
+
+/* 模型与高级里的 details */
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section {
+    margin: 0 !important;
+    border: 1px solid rgba(43, 42, 39, 0.08) !important;
+    border-radius: 16px !important;
+    background: #fffefa !important;
+    box-shadow: 0 1px 2px rgba(43, 42, 39, 0.035) !important;
+    overflow: hidden;
+}
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary {
+    padding: 14px 16px !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    color: #25231f !important;
+    background: transparent !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary::after {
+    content: '›' !important;
+    width: auto !important;
+    height: auto !important;
+    border: none !important;
+    flex-shrink: 0;
+    float: none !important;
+    margin-left: auto !important;
+    color: #b0aca2 !important;
+    font-size: calc(18px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    line-height: 1;
+    transform: none !important;
+    transition: transform 0.2s ease;
+}
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section[open] > summary::after {
+    transform: rotate(90deg) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section[open] > summary {
+    border-bottom: 1px solid rgba(43, 42, 39, 0.06) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .exclusive-settings-body {
+    padding: 0 12px 12px !important;
+    background: transparent !important;
+}
+
+/* 数据管理：危险按钮做成安静的描边卡片 */
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-danger-btn {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 !important;
+    padding: 13px 16px !important;
+    border: 1px solid rgba(180, 69, 47, 0.18) !important;
+    border-radius: 14px !important;
+    background: #fffefa !important;
+    color: #b4452f !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    box-shadow: 0 1px 2px rgba(43, 42, 39, 0.035) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    text-shadow: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-danger-btn:active {
+    background: #fbf3ef !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-danger-btn + .kkt-danger-btn {
+    margin-top: 0 !important;
+}
+
+/* 搬出旧 Tab 后，液态玻璃开关原先写在 #setting-tab-style / #setting-tab-func 下的尺寸变量不再命中，
+   开关会缩成 0×0 看不见；在新容器里把这套变量补回来（JS 仍负责写 --lgs-pos / --lgs-press） */
+body.a-mode #chat-settings-screen #a-claude-cats .lgs-switch {
+    --lgs-h: 28px;
+    --lgs-w: calc(var(--lgs-h) * 2.28);
+    --lgs-pad: 2.4px;
+    --lgs-kh: calc(var(--lgs-h) - 2 * var(--lgs-pad));
+    --lgs-kw: calc(var(--lgs-kh) * 1.595);
+    --lgs-travel: calc(var(--lgs-w) - var(--lgs-kw) - 2 * var(--lgs-pad));
+    --lgs-lens: 1.55;
+    --lgs-accent: #111114;
+    --lgs-track-off: #c6c5c9;
+    --lgs-pos: 0;
+    --lgs-fill: 0;
+    --lgs-press: 0;
+    --lgs-p: clamp(0, var(--lgs-press), 1.15);
+    --lgs-pc: clamp(0, var(--lgs-press), 1);
+}
+/* A 模式通用 [data-a-only] 是 display:flex，会把最后一张「A模式自动回复」功能卡变成竖排；恢复成同一行网格 */
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card[data-a-only] {
+    display: grid !important;
+}
+/* Claude（A）模式角色设置：把聊天背景（含背景模糊度）直接放出来，不再折叠在（A 模式已无意义的）「角色设置风格」行里 */
+body.a-mode #chat-settings-screen #chat-bg-fold {
+    display: block !important;
+}
+body.a-mode #chat-settings-screen #setting-char-ui-style-item {
+    display: none !important;
+}
+/* 背景模糊度在 Claude 模式也能用：给 #a-bgimg 加模糊并稍微放大一点，避免边缘露白 */
+#a-app #a-bgimg.blurred { transform: scale(1.08); }
+
+/* ==================== 经典界面：纯白 · 黑字 · 极简 ==================== */
+body.a-mode:not(.a-look-glass) {
+    --a-bg: #ffffff;
+    --a-panel: #f5f5f5;
+    --a-line: #ececec;
+    --a-text: #111111;
+    --a-dim: #8a8a8a;
+    --a-accent: #111111;
+    --a-accent-soft: #333333;
+    --a-user-bubble: #f2f2f2;
+    --a-ai-bubble: #f8f8f8;
+    --a-glass: rgba(255, 255, 255, 0.86);
+    --a-serif: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+}
+body.a-mode:not(.a-look-glass) #a-app,
+body.a-mode:not(.a-look-glass) #a-chats {
+    background: #ffffff;
+    color: #111111;
+}
+body.a-mode:not(.a-look-glass) #a-app .a-header {
+    background: linear-gradient(180deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.9) 62%, rgba(255,255,255,0) 100%);
+}
+body.a-mode:not(.a-look-glass) #a-app .a-bubble,
+body.a-mode:not(.a-look-glass) #a-app .a-gu.bub {
+    border: 1px solid #ededed;
+}
+body.a-mode:not(.a-look-glass) #a-app .a-nb-me,
+body.a-mode:not(.a-look-glass) #a-app button.a-send,
+body.a-mode:not(.a-look-glass) #a-app button.a-reply-trigger {
+    box-shadow: none;
+}
+body.a-mode:not(.a-look-glass) #a-chats .a-crow {
+    background: #ffffff;
+    border: 1px solid #ececec;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+body.a-mode:not(.a-look-glass) #a-chats .a-crow:active { background: #f6f6f6; }
+body.a-mode:not(.a-look-glass) #a-lock .al-knob { box-shadow: 0 3px 12px rgba(0,0,0,.2); }
+body.a-mode:not(.a-look-glass) #a-petx-page .apx-hbtn { background: #f6f6f6; color: #111; }
+
+
+/* ==================== Claude 角色设置页 · 纯白极简皮肤 ==================== */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) {
+    background: #ffffff !important;
+    background-image: none !important;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header {
+    background: rgba(255,255,255,.94) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(120%) !important;
+    backdrop-filter: blur(14px) saturate(120%) !important;
+    border-bottom: 1px solid #ededed !important;
+    box-shadow: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .title {
+    font-family: inherit !important;
+    font-size: calc(19px * var(--app-font-scale, 1)) !important;
+    font-weight: 700 !important;
+    letter-spacing: .2px;
+    color: #111111 !important;
+    text-shadow: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .back-btn { color: #111111 !important; }
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .btn-primary,
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn {
+    background: #111111 !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn .lgb-label,
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn span {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .kkt-settings-container { padding: 10px 14px 48px !important; }
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat { margin: 0 0 22px; }
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-head {
+    padding: 4px 2px 10px !important;
+    color: #111111 !important;
+    font-weight: 700 !important;
+    letter-spacing: .3px;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-head::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 12px;
+    margin-right: 7px;
+    border-radius: 2px;
+    background: #111111;
+    vertical-align: -1px;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-label { flex: 1; }
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-caret {
+    background: #f5f5f5 !important;
+    color: #777777 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body > .kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body > details.kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > .kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry,
+body.a-mode #chat-settings-screen #a-claude-cats #a-mode-look-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-weather-section,
+body.a-mode #chat-settings-screen #a-claude-cats #b-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry + #bubble-library-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #a-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-grid {
+    background: #ffffff !important;
+    border: 1px solid #ececec !important;
+    border-radius: 14px !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item + .kkt-item,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card + .feature-card {
+    border-top: 1px solid #f0f0f0 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-label,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card-title,
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary {
+    color: #111111 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-control { color: #666666 !important; }
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-control select,
+body.a-mode #chat-settings-screen #a-claude-cats select.kkt-select {
+    background: #f6f6f6 !important;
+    border: 1px solid #e9e9e9 !important;
+    color: #111111 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats textarea,
+body.a-mode #chat-settings-screen #a-claude-cats input[type="text"],
+body.a-mode #chat-settings-screen #a-claude-cats input[type="number"] {
+    background: #fafafa !important;
+    border: 1px solid #e9e9e9 !important;
+    color: #111111 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-arrow { color: #aaaaaa !important; }
+body.a-mode #chat-settings-screen #a-claude-cats .cs-pill-btn {
+    background: #f5f5f5 !important;
+    border: 1px solid #e6e6e6 !important;
+    color: #111111 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card-desc { color: #8a8a8a !important; }
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section {
+    background: #ffffff !important;
+    border: 1px solid #ececec !important;
+    border-radius: 14px !important;
+    box-shadow: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section[open] > summary { border-bottom: 1px solid #f0f0f0 !important; }
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary::after { color: #aaaaaa !important; }
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-danger-btn {
+    background: #ffffff !important;
+    border: 1px solid rgba(210, 60, 45, 0.22) !important;
+    border-radius: 14px !important;
+    box-shadow: none !important;
+    color: #d23c2d !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-danger-btn:active { background: #fff5f4 !important; }
+
+/* ==================== 侧栏底部：去掉文字，两个图标统一黑色、靠右下角 ==================== */
+#a-drawer-wrap .ad-foot {
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px 4px;
+    border-top: none;
+}
+#a-drawer-wrap .ad-foot button.ad-item {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    min-width: 0;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+    border-radius: 50%;
+    color: #0b0b0c;
+}
+#a-drawer-wrap .ad-foot button.ad-item svg,
+#a-drawer-wrap.bt-on .ad-foot button.ad-item svg,
+#a-drawer-wrap.bt-on #ad-theme svg {
+    color: #0b0b0c !important;
+    filter: none !important;
+    text-shadow: none !important;
+}
+#a-drawer-wrap.bt-on .ad-foot #ad-theme,
+#a-drawer-wrap.bt-on .ad-foot #ad-switch {
+    background: rgba(255, 255, 255, 0.72) !important;
+    border: 1px solid rgba(255, 255, 255, 0.65) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    backdrop-filter: blur(12px) !important;
+}
+
+/* 侧栏底部两个图标统一 22px，视觉大小一致 */
+#a-drawer-wrap .ad-foot button.ad-item svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+    flex: none;
+}
+
+/* ==================== 角色设置：短文字/人设输入去框（所有模式） ==================== */
+html body #chat-settings-screen #setting-tab-basic #setting-char-realname,
+html body #chat-settings-screen #setting-tab-basic #setting-char-remark,
+html body #chat-settings-screen #setting-tab-basic #setting-my-name,
+html body #chat-settings-screen #setting-tab-basic #setting-my-remark-name,
+html body #chat-settings-screen #a-claude-cats #setting-char-realname,
+html body #chat-settings-screen #a-claude-cats #setting-char-remark,
+html body #chat-settings-screen #a-claude-cats #setting-my-name,
+html body #chat-settings-screen #a-claude-cats #setting-my-remark-name {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    line-height: 1.4 !important;
+}
+html body #chat-settings-screen #setting-tab-basic #setting-char-persona,
+html body #chat-settings-screen #setting-tab-basic #setting-my-persona,
+html body #chat-settings-screen #a-claude-cats #setting-char-persona,
+html body #chat-settings-screen #a-claude-cats #setting-my-persona {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    padding: 4px 0 !important;
+    margin: 0 !important;
+    resize: none !important;
+}
+html body #chat-settings-screen #setting-tab-basic #setting-char-persona:focus,
+html body #chat-settings-screen #setting-tab-basic #setting-my-persona:focus,
+html body #chat-settings-screen #setting-tab-basic #setting-char-realname:focus,
+html body #chat-settings-screen #setting-tab-basic #setting-char-remark:focus,
+html body #chat-settings-screen #setting-tab-basic #setting-my-name:focus,
+html body #chat-settings-screen #setting-tab-basic #setting-my-remark-name:focus,
+html body #chat-settings-screen #a-claude-cats #setting-char-persona:focus,
+html body #chat-settings-screen #a-claude-cats #setting-my-persona:focus,
+html body #chat-settings-screen #a-claude-cats #setting-char-realname:focus,
+html body #chat-settings-screen #a-claude-cats #setting-char-remark:focus,
+html body #chat-settings-screen #a-claude-cats #setting-my-name:focus,
+html body #chat-settings-screen #a-claude-cats #setting-my-remark-name:focus {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* ==================== Claude 角色设置：区块线条更柔和 ==================== */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header {
+    border-bottom-color: rgba(0, 0, 0, 0.04) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-caret {
+    background: #f8f8f8 !important;
+    color: #9a9a9a !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body > .kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body > details.kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > .kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry,
+body.a-mode #chat-settings-screen #a-claude-cats #a-mode-look-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-weather-section,
+body.a-mode #chat-settings-screen #a-claude-cats #b-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry + #bubble-library-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #a-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-grid,
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section {
+    border-color: rgba(0, 0, 0, 0.045) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item + .kkt-item,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card + .feature-card,
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section[open] > summary {
+    border-top-color: rgba(0, 0, 0, 0.028) !important;
+    border-bottom-color: rgba(0, 0, 0, 0.028) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-danger-btn {
+    border-color: rgba(210, 60, 45, 0.16) !important;
+}
+
+/* ==================== Claude 角色设置 · iOS 液态磨砂风格 ==================== */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) {
+    background:
+        radial-gradient(120% 82% at 8% 0%, rgba(126, 170, 255, 0.24) 0%, rgba(126, 170, 255, 0) 56%),
+        radial-gradient(110% 80% at 96% 8%, rgba(186, 150, 255, 0.17) 0%, rgba(186, 150, 255, 0) 55%),
+        radial-gradient(120% 86% at 74% 100%, rgba(140, 205, 255, 0.18) 0%, rgba(140, 205, 255, 0) 60%),
+        linear-gradient(180deg, #eef3fa 0%, #e8edf5 48%, #e7ebf2 100%) !important;
+    background-attachment: fixed !important;
+    background-image:
+        radial-gradient(120% 82% at 8% 0%, rgba(126, 170, 255, 0.24) 0%, rgba(126, 170, 255, 0) 56%),
+        radial-gradient(110% 80% at 96% 8%, rgba(186, 150, 255, 0.17) 0%, rgba(186, 150, 255, 0) 55%),
+        radial-gradient(120% 86% at 74% 100%, rgba(140, 205, 255, 0.18) 0%, rgba(140, 205, 255, 0) 60%),
+        linear-gradient(180deg, #eef3fa 0%, #e8edf5 48%, #e7ebf2 100%) !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header {
+    background: rgba(255, 255, 255, 0.58) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(185%) !important;
+    backdrop-filter: blur(28px) saturate(185%) !important;
+    border-bottom: 0.5px solid rgba(255, 255, 255, 0.75) !important;
+    box-shadow: 0 1px 0 rgba(28, 40, 60, 0.045), inset 0 -0.5px 0 rgba(255, 255, 255, 0.55) !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .title {
+    color: #111111 !important;
+    font-weight: 700 !important;
+    letter-spacing: .2px;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .back-btn {
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: #111111 !important;
+    background: rgba(255, 255, 255, 0.52) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.8) !important;
+    box-shadow: 0 4px 14px rgba(30, 45, 70, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+    backdrop-filter: blur(18px) saturate(180%) !important;
+}
+/* 右上角保存：与 PHONE 模式角色设置一致的玻璃按钮 */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn,
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .btn-primary {
+    width: auto !important;
+    height: 40px !important;
+    padding: 0 20px !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: 1px solid rgba(0, 0, 0, 0) !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    color: #1c1e21 !important;
+    -webkit-text-fill-color: #1c1e21 !important;
+    transform: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn .lgb-label,
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn span {
+    color: #1c1e21 !important;
+    -webkit-text-fill-color: #1c1e21 !important;
+    font-weight: 600 !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header #chat-settings-save-btn canvas {
+    display: block !important;
+}
+/* 分类标题：iOS 分组标题 + 磨砂小箭头 */
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-head {
+    color: #5f6672 !important;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
+    font-weight: 600 !important;
+    letter-spacing: .4px !important;
+    text-shadow: none !important;
+    padding: 2px 4px 10px !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-head::before {
+    display: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-caret {
+    width: 26px !important;
+    height: 26px !important;
+    background: rgba(255, 255, 255, 0.45) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.72) !important;
+    color: #7c8491 !important;
+    box-shadow: 0 2px 8px rgba(30, 45, 70, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+    backdrop-filter: blur(14px) saturate(170%) !important;
+}
+/* 磨砂卡片 */
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body > .kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body > details.kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > .kkt-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry,
+body.a-mode #chat-settings-screen #a-claude-cats #a-mode-look-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-weather-section,
+body.a-mode #chat-settings-screen #a-claude-cats #b-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #bubble-library-entry + #bubble-library-group,
+body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > #a-bubble-style-group,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-grid,
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.52) 100%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+    backdrop-filter: blur(26px) saturate(180%) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.74) !important;
+    border-radius: 22px !important;
+    box-shadow:
+        0 10px 28px rgba(31, 45, 61, 0.08),
+        0 2px 6px rgba(31, 45, 61, 0.035),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        inset 0 -0.5px 0 rgba(255, 255, 255, 0.35) !important;
+    overflow: hidden;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat { margin: 0 0 22px !important; }
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat-body { gap: 12px !important; }
+/* 行与分隔线：iOS 细线 */
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item {
+    padding: 13px 17px !important;
+    background: transparent !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item + .kkt-item,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card + .feature-card,
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section[open] > summary {
+    border-top: 0.5px solid rgba(60, 60, 67, 0.1) !important;
+    border-bottom-color: transparent !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card {
+    padding: 13px 17px !important;
+    background: transparent !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-label,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card-title,
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary {
+    color: #111111 !important;
+    font-weight: 500 !important;
+    text-shadow: none !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-control,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card-desc {
+    color: #6b7280 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-arrow,
+body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary::after {
+    color: #9aa1ad !important;
+}
+/* 选择器 / 文本域 / 按钮：玻璃小胶囊 */
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-control select,
+body.a-mode #chat-settings-screen #a-claude-cats select.kkt-select {
+    background: rgba(255, 255, 255, 0.52) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.82) !important;
+    border-radius: 12px !important;
+    color: #1c1e21 !important;
+    box-shadow: 0 2px 8px rgba(30, 45, 70, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+    backdrop-filter: blur(14px) saturate(170%) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats textarea,
+body.a-mode #chat-settings-screen #a-claude-cats input[type="text"],
+body.a-mode #chat-settings-screen #a-claude-cats input[type="number"] {
+    background: rgba(255, 255, 255, 0.48) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.75) !important;
+    border-radius: 12px !important;
+    color: #111111 !important;
+    box-shadow: inset 0 1px 2px rgba(30, 45, 70, 0.04) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+    backdrop-filter: blur(12px) saturate(160%) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .cs-pill-btn {
+    background: rgba(255, 255, 255, 0.56) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.85) !important;
+    border-radius: 999px !important;
+    color: #1c1e21 !important;
+    box-shadow: 0 3px 10px rgba(30, 45, 70, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+    backdrop-filter: blur(14px) saturate(170%) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-item:active,
+body.a-mode #chat-settings-screen #a-claude-cats .feature-card:active {
+    background: rgba(255, 255, 255, 0.32) !important;
+}
+/* 数据管理危险按钮：柔和磨砂红 */
+body.a-mode #chat-settings-screen #a-claude-cats .kkt-danger-btn {
+    background: rgba(255, 255, 255, 0.58) !important;
+    border: 0.5px solid rgba(255, 59, 48, 0.22) !important;
+    border-radius: 22px !important;
+    color: #e0352b !important;
+    box-shadow: 0 8px 24px rgba(31, 45, 61, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+    backdrop-filter: blur(22px) saturate(170%) !important;
+}
+/* 保留无框输入（优先级最高，覆盖上面的通用输入样式） */
+html body #chat-settings-screen #a-claude-cats #setting-char-realname,
+html body #chat-settings-screen #a-claude-cats #setting-char-remark,
+html body #chat-settings-screen #a-claude-cats #setting-my-name,
+html body #chat-settings-screen #a-claude-cats #setting-my-remark-name,
+html body #chat-settings-screen #a-claude-cats #setting-char-persona,
+html body #chat-settings-screen #a-claude-cats #setting-my-persona {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* ==================== Claude 角色设置：米白背景 + 行内对齐 + 头像缩略图 ==================== */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) {
+    background:
+        radial-gradient(120% 80% at 12% 0%, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0) 62%),
+        linear-gradient(180deg, #f4f2ed 0%, #edeae3 52%, #e8e4dc 100%) !important;
+    background-image:
+        radial-gradient(120% 80% at 12% 0%, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0) 62%),
+        linear-gradient(180deg, #f4f2ed 0%, #edeae3 52%, #e8e4dc 100%) !important;
+    background-attachment: fixed !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header {
+    background: rgba(250, 248, 244, 0.66) !important;
+}
+/* 行内垂直对齐：左侧标题和右侧「点击修改」/头像都居中对齐 */
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-char-avatar,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-realname,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-realname + .kkt-item,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-group-mine > .kkt-item:not([style*="column"]) {
+    align-items: center !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-char-avatar > .kkt-item-label,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-realname > .kkt-item-label,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-realname + .kkt-item > .kkt-item-label,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-group-mine > .kkt-item:not([style*="column"]) > .kkt-item-label {
+    display: flex !important;
+    align-items: center !important;
+    line-height: 1.45 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-char-avatar > .kkt-item-control,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-realname > .kkt-item-control,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-realname + .kkt-item > .kkt-item-control,
+body.a-mode #chat-settings-screen #a-claude-cats #cs-group-mine > .kkt-item:not([style*="column"]) > .kkt-item-control {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    min-height: 24px !important;
+    line-height: 1.45 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #setting-char-realname,
+body.a-mode #chat-settings-screen #a-claude-cats #setting-char-remark,
+body.a-mode #chat-settings-screen #a-claude-cats #setting-my-name,
+body.a-mode #chat-settings-screen #a-claude-cats #setting-my-remark-name {
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    line-height: 1.45 !important;
+    height: 22px !important;
+    min-height: 22px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #setting-char-realname::placeholder,
+body.a-mode #chat-settings-screen #a-claude-cats #setting-char-remark::placeholder,
+body.a-mode #chat-settings-screen #a-claude-cats #setting-my-name::placeholder,
+body.a-mode #chat-settings-screen #a-claude-cats #setting-my-remark-name::placeholder {
+    color: #8b8f97 !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    line-height: 1.45 !important;
+    opacity: 1 !important;
+}
+/* 角色头像行：右侧只显示当前头像缩略图 */
+.a-avatar-row-control {
+    flex: 0 0 auto !important;
+    gap: 0 !important;
+}
+.a-avatar-row-preview {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    background: #e6e3dd;
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(31, 45, 61, 0.08);
+}
+.a-avatar-row-preview img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+}
+.a-avatar-row-preview img:not([src]),
+.a-avatar-row-preview img[src=""] {
+    display: none;
+}
+/* 关联世界书「设置」胶囊：高度收窄一点 */
+body.a-mode #chat-settings-screen #a-claude-cats #cs-group-worldbook .cs-pill-btn,
+body.a-mode #chat-settings-screen #a-claude-cats #link-world-book-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    height: 30px !important;
+    min-height: 0 !important;
+    padding: 0 14px !important;
+    line-height: 1 !important;
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
+    border-radius: 999px !important;
+}
+
+/* 头像缩略图：覆盖 A 模式通用的 .kkt-item-control span 重置 */
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-char-avatar .kkt-item-control .a-avatar-row-preview {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    overflow: hidden !important;
+    background: #e6e3dd !important;
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(31, 45, 61, 0.08) !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-char-avatar .a-avatar-row-preview img {
+    width: 36px !important;
+    height: 36px !important;
+    max-width: 36px !important;
+    max-height: 36px !important;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+    display: block !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-char-avatar .a-avatar-row-preview img:not([src]),
+body.a-mode #chat-settings-screen #a-claude-cats #cs-row-char-avatar .a-avatar-row-preview img[src=""] {
+    display: none !important;
+}
+
+/* ==================== Claude 角色设置：冷白背景 + 玻璃返回键 + 圆心中箭头 + 紧凑世界书 ==================== */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) {
+    background:
+        radial-gradient(85% 55% at 6% 8%, rgba(147, 197, 253, 0.17) 0%, rgba(147, 197, 253, 0) 62%),
+        radial-gradient(70% 48% at 98% 34%, rgba(165, 180, 252, 0.12) 0%, rgba(165, 180, 252, 0) 64%),
+        radial-gradient(90% 52% at 46% 96%, rgba(125, 211, 252, 0.11) 0%, rgba(125, 211, 252, 0) 64%),
+        radial-gradient(120% 80% at 12% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 62%),
+        linear-gradient(180deg, #f3f5f8 0%, #ecf0f4 52%, #e6ebf1 100%) !important;
+    background-image:
+        radial-gradient(85% 55% at 6% 8%, rgba(147, 197, 253, 0.17) 0%, rgba(147, 197, 253, 0) 62%),
+        radial-gradient(70% 48% at 98% 34%, rgba(165, 180, 252, 0.12) 0%, rgba(165, 180, 252, 0) 64%),
+        radial-gradient(90% 52% at 46% 96%, rgba(125, 211, 252, 0.11) 0%, rgba(125, 211, 252, 0) 64%),
+        radial-gradient(120% 80% at 12% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 62%),
+        linear-gradient(180deg, #f3f5f8 0%, #ecf0f4 52%, #e6ebf1 100%) !important;
+    background-attachment: fixed !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header {
+    background: rgba(246, 248, 251, 0.68) !important;
+}
+/* 保存按钮稍微向右移一点 */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .placeholder {
+    padding-right: 4px !important;
+}
+/* 左上角返回：与保存按钮同一套 Liquid Glass 玻璃引擎（圆形） */
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .back-btn.lgb-glass-button {
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: rgba(255, 255, 255, 0.58) !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    box-shadow: 0 3px 10px rgba(30, 45, 70, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+    backdrop-filter: blur(14px) saturate(170%) !important;
+    color: #1c1e21 !important;
+    -webkit-text-fill-color: #1c1e21 !important;
+    font-size: calc(26px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    transform: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .back-btn.lgb-glass-button[data-glass-ready] {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .back-btn.lgb-glass-button canvas {
+    display: block !important;
+}
+body.a-mode #chat-settings-screen:not(.cs-alt-mode) .app-header .back-btn.lgb-glass-button .lgb-label {
+    display: block !important;
+    line-height: 1 !important;
+    transform: translateY(-1.5px);
+}
+/* 分类展开圆钮：箭头用 SVG 几何居中，保证在圆圈正中心 */
+body.a-mode #chat-settings-screen #a-claude-cats .a-sec-caret {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 26px !important;
+    height: 26px !important;
+    padding: 0 !important;
+    background-color: rgba(255, 255, 255, 0.50) !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.2 2.6L7.8 6l-3.6 3.4' fill='none' stroke='%237c8491' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: center center !important;
+    background-size: 11px 11px !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+    text-indent: 0 !important;
+    transform-origin: center center !important;
+    transform: rotate(90deg);
+}
+body.a-mode #chat-settings-screen #a-claude-cats .a-cat.a-collapsed .a-sec-caret {
+    transform: rotate(0deg);
+}
+/* 关联世界书卡片：整块高度压缩 */
+body.a-mode #chat-settings-screen #a-claude-cats #cs-group-worldbook {
+    margin-top: 10px !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #cs-group-worldbook > .kkt-item {
+    padding: 8px 17px !important;
+    min-height: 0 !important;
+}
+body.a-mode #chat-settings-screen #a-claude-cats #cs-group-worldbook > .kkt-item > div:first-child {
+    padding-bottom: 8px !important;
+}
+
+/* ==================== Claude 角色设置：功能卡片 · Liquid Glass（WebGL optics 共享背景） ==================== */
+html body.a-mode #chat-settings-screen#chat-settings-screen #a-claude-cats#a-claude-cats [data-a-glass-card] {
+    position: relative !important;
+    isolation: isolate !important;
+    overflow: visible !important;
+    border-radius: 22px !important;
+    border: 0 !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+/* WebGL 首帧之前的兜底外观（引擎不可用时也能读） */
+html body.a-mode #chat-settings-screen#chat-settings-screen #a-claude-cats#a-claude-cats [data-a-glass-card]:not([data-a-glass-ready]) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.70) 0%, rgba(255, 255, 255, 0.50) 100%) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.74) !important;
+    box-shadow: 0 10px 28px rgba(31, 45, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+    backdrop-filter: blur(22px) saturate(170%) !important;
+}
+html body.a-mode #chat-settings-screen#chat-settings-screen #a-claude-cats#a-claude-cats [data-a-glass-card][data-a-glass-ready] {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats [data-a-glass-card] > canvas[data-a-glass-canvas] {
+    display: block !important;
+    position: absolute !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    max-width: none !important;
+    max-height: none !important;
+}
+
+/* <details> 卡片：画布挂在 summary 里，展开/收起都能显示整卡玻璃 */
+html body.a-mode #chat-settings-screen #a-claude-cats details[data-a-glass-card] > summary {
+    position: relative !important;
+    isolation: isolate !important;
+    overflow: visible !important;
+    z-index: 1;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats details[data-a-glass-card] > summary > canvas[data-a-glass-canvas] {
+    display: block !important;
+    position: absolute !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    max-width: none !important;
+    max-height: none !important;
+}
+
+/* 展开的折叠卡片：内部直接排在整张玻璃卡片里，不再套白色小卡片 / 白框 / 横线 */
+html body.a-mode #chat-settings-screen #a-claude-cats details[data-a-glass-card] .exclusive-settings-body {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    padding-top: 6px !important;
+    border-top: 0 !important;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats details[data-a-glass-card] .exclusive-settings-body .kkt-group {
+    background: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats details[data-a-glass-card] .exclusive-settings-body .kkt-item {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+/* 气泡库 / 气泡字体：各自独立玻璃卡片，去掉卡片之间的分隔横线与内部行边线 */
+html body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > .kkt-item,
+html body.a-mode #chat-settings-screen #a-claude-cats #a-bubble-fold > .kkt-item + .kkt-item {
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+}
+
+/* Claude 角色设置：去掉卡片内部功能行之间的分隔线，只保留玻璃卡片本身边界 */
+html body.a-mode #chat-settings-screen #a-claude-cats [data-a-glass-card] .kkt-item,
+html body.a-mode #chat-settings-screen #a-claude-cats [data-a-glass-card] .kkt-item + .kkt-item,
+html body.a-mode #chat-settings-screen #a-claude-cats .kkt-item + .kkt-item,
+html body.a-mode #chat-settings-screen #a-claude-cats .feature-card + .feature-card,
+html body.a-mode #chat-settings-screen #a-claude-cats details[data-a-glass-card][open] > summary {
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+}
+
+/* 不明液体（折叠行 summary 里的开关）：和普通功能行开关同款 46×26 深色胶囊，并右对齐 */
+html body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary > .kkt-switch {
+    width: 46px !important;
+    height: 26px !important;
+    min-width: 46px !important;
+    margin: 0 0 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    flex-shrink: 0 !important;
+    position: relative !important;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary > .kkt-switch > .kkt-slider {
+    display: none !important;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary > .kkt-switch input[type="checkbox"] {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    display: inline-block !important;
+    position: relative !important;
+    box-sizing: border-box !important;
+    width: 46px !important;
+    height: 26px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    overflow: visible !important;
+    zoom: 1 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    background: rgba(28, 30, 33, 0.16) !important;
+    cursor: pointer;
+    transition: background 0.18s ease;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary > .kkt-switch input[type="checkbox"]::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform 0.18s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+html body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary > .kkt-switch input[type="checkbox"]:checked {
+    background: #1c1e21 !important;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats details.exclusive-settings-section > summary > .kkt-switch input[type="checkbox"]:checked::before {
+    transform: translate(20px, -50%);
+}
+/* 去掉箭头上的 margin-left:auto，避免左右两个 auto 把开关挤到中间 */
+html body.a-mode #chat-settings-screen #a-claude-cats #setting-liquid-fold > summary {
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    padding-right: 12px !important;
+}
+/* 带开关的摘要行不再画右侧箭头，避免把开关顶左；右缘与相邻功能行（气象等）开关对齐 */
+html body.a-mode #chat-settings-screen #a-claude-cats #setting-liquid-fold > summary::after {
+    display: none !important;
+}
+
+/* 头像大小滑杆：恢复 WebGL 滑块宿主的尺寸/定位（之前被通用 span 规则压成 0 高，轨道下沉偏位） */
+html body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-control > span[data-lgr-host] {
+    display: inline-flex !important;
+    position: relative !important;
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 33.5px !important;
+    align-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats .kkt-item-control > span[data-lgr-host] > input[type="range"] {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+}
+html body.a-mode #chat-settings-screen #a-claude-cats #setting-avatar-size-value {
+    display: inline-block !important;
+    min-width: 42px !important;
+    flex-shrink: 0 !important;
+    text-align: right !important;
+}
+/* ===== 角色设置 · 液态玻璃未就绪前的兜底卡片 =====
+   以前 a_mode 的「#fffefa 白底平铺」优先级比 liquidglass_settings.css 的兜底高，
+   WebGL 玻璃还没画出来前会先看到一屏白底平铺（像普通列表），画好后才突然变玻璃。
+   这里用同等选择器 + :not([data-a-glass-ready]) 把未就绪状态改成近似玻璃的卡片，首帧就是玻璃观感。 */
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats .a-cat-body > .kkt-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats .a-cat-body > details.kkt-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-bubble-fold > .kkt-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-bubble-fold > #bubble-library-entry:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-bubble-fold > .kkt-item:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-mode-look-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-weather-section:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #b-bubble-style-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-bubble-fold > #bubble-library-entry + #bubble-library-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-bubble-fold > #a-bubble-style-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats .feature-grid:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats details.exclusive-settings-section:not([data-a-glass-ready]) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.46) 100%) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.76) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 10px 28px rgba(31, 45, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
+    backdrop-filter: blur(12px) saturate(150%) !important;
+}
+
+/* ==================== 发送按钮样式 · Sling 吊带（对齐 React Bits micro/sling-button，MIT） ==================== */
+#a-app .a-sling-slot {
+    display: none;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+}
+#a-app.a-send-sling .a-sling-slot { display: inline-flex; }
+#a-app.a-send-sling #a-send { display: none !important; }
+
+#a-send-panel .a-sl-stage {
+    position: relative;
+    margin: 2px 0 10px;
+    border-radius: 18px;
+    /* 预览底色和聊天页输入框底栏一致（浅色玻璃），预览里看到的就是实际聊天页里的样子 */
+    background: linear-gradient(180deg, #ffffff 0%, #f4f4f2 100%);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 0 12px;
+    min-height: 158px;
+}
+#a-send-panel .a-sl-preview {
+    position: relative;
+    width: 100%;
+    height: 126px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#a-send-panel .a-sl-stage-cap {
+    margin-top: 4px;
+    font-size: 10px;
+    letter-spacing: .4px;
+    color: rgba(60, 60, 67, 0.55);
+}
+#a-send-panel .a-sl-glass-mock {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#a-send-panel .a-sl-glass-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #18181b;
+    background: radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, .92), rgba(255, 255, 255, .62) 60%, rgba(255, 255, 255, .48));
+    -webkit-backdrop-filter: blur(10px) saturate(180%);
+    backdrop-filter: blur(10px) saturate(180%);
+    border: 1px solid rgba(0, 0, 0, .06);
+    box-shadow: 0 6px 16px rgba(31, 45, 61, .12), inset 1px 1px 1px rgba(255, 255, 255, .9), inset -1px -1px 1px rgba(0, 0, 0, .04);
+}
+#a-send-panel .a-sl-glass-btn svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+}
+#a-send-panel .a-sl-sling { display: none; }
+#a-send-panel.a-sl-sling-on .a-sl-sling { display: block; }
+:is(#a-mode-look-group, .a-look-modal) .a-sl-color-row .a-eb-name { flex: 0 0 76px; }
+:is(#a-mode-look-group, .a-look-modal) .a-sl-color {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 28px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background: none;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-sl-color::-webkit-color-swatch-wrapper { padding: 0; }
+:is(#a-mode-look-group, .a-look-modal) .a-sl-color::-webkit-color-swatch {
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 6px;
+}
+:is(#a-mode-look-group, .a-look-modal) .a-sl-color::-moz-color-swatch {
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 6px;
+}
+
+/* ---- SlingButton 本体（DOM / 类名 / 数值与 React Bits 原版一致） ---- */
+.sling-button {
+    --sl-size: 34px;
+    --sl-pad-size: 30px;
+    --sl-svg: 34px;
+    --sl-pad: #f5f5f5;
+    --sl-icon: #18181b;
+    --sl-accent: #18181b;
+    --sl-well: rgba(124, 136, 152, 0.26);
+    --sl-band: #52525b;
+    --sl-stroke: 3px;
+    --sl-dot: 4.6px;
+    --sl-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: var(--sl-size);
+    height: var(--sl-size);
+    /* 整枚按钮（含外圈底座）等比缩到 --sl-size 见方：与底栏 34px 发送键 / 星芒按钮同大小 */
+    transform: scale(var(--sl-scale, 1));
+    transform-origin: 50% 50%;
+}
+.sling-button__fx {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--sl-svg);
+    height: var(--sl-svg);
+    margin: calc(var(--sl-svg) / -2) 0 0 calc(var(--sl-svg) / -2);
+    overflow: visible;
+    pointer-events: none;
+    shape-rendering: geometricPrecision;
+}
+.sling-button::before {
+    /* 底座外框：一圈 2px 的淡色玻璃边（--sl-well），只在圆钮外面露出来一圈，不垫在镜片底下——垫底会把玻璃球整颗透成灰色 */
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid var(--sl-well);
+    box-shadow: 0 1px 2px rgba(31, 45, 61, 0.08);
+    pointer-events: none;
+    transition: border-color 200ms ease, opacity 200ms ease;
+}
+.sling-button[data-held]::before { border-color: color-mix(in srgb, var(--sl-well) 55%, transparent); }
+.sling-button[data-sent]::before { border-color: var(--sl-accent); }
+.sling-button__well {
+    /* 镜片底下的托盘保持透明白：镜片会折射/模糊它下面的东西，托盘带色会把整颗球染灰 */
+    fill: rgba(255, 255, 255, 0.38);
+    stroke: rgba(255, 255, 255, 0.85);
+    stroke-width: 1px;
+    transition: fill 200ms ease;
+}
+.sling-button[data-held] .sling-button__well { fill: rgba(255, 255, 255, 0.22); }
+.sling-button[data-sent] .sling-button__well { fill: var(--sl-accent); }
+.sling-button__band {
+    fill: none;
+    stroke: var(--sl-band);
+    stroke-width: var(--sl-stroke);
+    stroke-linecap: round;
+    transition: stroke-width 160ms var(--sl-ease-out);
+}
+.sling-button[data-armed] .sling-button__band { stroke-width: calc(var(--sl-stroke) * 1.5); }
+.sling-button__band--hot { stroke: var(--sl-accent); }
+.sling-button__arc {
+    fill: none;
+    stroke: var(--sl-accent);
+    stroke-width: var(--sl-stroke);
+    stroke-linecap: round;
+    transition: stroke-width 160ms var(--sl-ease-out);
+}
+.sling-button[data-armed] .sling-button__arc { stroke-width: calc(var(--sl-stroke) * 1.5); }
+.sling-button__move {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+}
+:is(#a-app, .a-look-modal) button.sling-button__pad {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: block;
+    width: var(--sl-pad-size, calc(var(--sl-size) - 4px));
+    height: var(--sl-pad-size, calc(var(--sl-size) - 4px));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: grab;
+    transform: translate(-50%, -50%);
+    outline: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    color: var(--sl-icon);
+}
+:is(#a-app, .a-look-modal) button.sling-button__pad:focus-visible {
+    outline: 1px solid color-mix(in srgb, var(--sl-pad) 50%, transparent);
+    outline-offset: 10px;
+}
+:is(#a-app, .a-look-modal) button.sling-button__pad::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+}
+:is(#a-app, .a-look-modal) button.sling-button__pad[data-held] { cursor: grabbing; }
+:is(#a-app, .a-look-modal) button.sling-button__pad[aria-disabled='true'] { cursor: not-allowed; opacity: 0.5; }
+.sling-button__face {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--sl-pad);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.11),
+        0 1px 3px rgba(0, 0, 0, 0.2),
+        0 5px 12px -4px rgba(0, 0, 0, 0.27);
+    color: var(--sl-icon);
+    transition: transform 160ms var(--sl-ease-out);
+}
+.sling-button__pad[data-held] .sling-button__face { transform: scale(0.97); }
+/* 圆钮质感 = 触发回复星芒同款 iOS 液态玻璃（LGGlassA.button 挂载到 pad）：玻璃镜片画好后把纯色底和阴影撤掉，让镜片露出来 */
+:is(#a-app, .a-look-modal) .sling-button__pad[data-glass-ready] {
+    /* 玻璃镜片下面垫一层白底：带色底座只露在圆钮外圈那 2px 做玻璃外框，不会把整颗球染灰 */
+    background: #fcfcfd;
+}
+:is(#a-app, .a-look-modal) .sling-button__pad[data-glass-ready] .sling-button__face {
+    background: transparent;
+    box-shadow: none;
+}
+.sling-button__pad[data-armed] .sling-button__face { transform: scale(1.04); }
+@media (hover: hover) and (pointer: fine) {
+    .sling-button__pad:not([data-held]):not([aria-disabled='true']):hover .sling-button__face { transform: scale(1.02); }
+}
+.sling-button__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform;
+}
+.sling-button__icon svg {
+    display: block;
+    /* 箭头与旁边「触发回复」星芒视觉同大：星芒图形占 viewBox 的 73%，箭头的 path 只占 58%，所以 svg 盒子要放大到约 21.6px（0.635×34），视觉上才和星芒一样大 */
+    width: calc(var(--sl-size, 34px) * 0.585);
+    height: calc(var(--sl-size, 34px) * 0.585);
+}
+.sling-button__dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--sl-dot);
+    height: var(--sl-dot);
+    margin: calc(var(--sl-dot) / -2) 0 0 calc(var(--sl-dot) / -2);
+    border-radius: 50%;
+    background: var(--sl-accent);
+    opacity: 0;
+    pointer-events: none;
+}
+.sling-button__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+    .sling-button__face { transform: none !important; transition: none; }
 }

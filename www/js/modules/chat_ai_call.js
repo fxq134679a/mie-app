@@ -73,6 +73,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         
         systemPrompt += `[世界定义]\n一个真实的线上聊天软件，当前正在进行${callType === 'video' ? '视频' : '语音'}通话。\n`;
         if (sbOn('time')) systemPrompt += `当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）\n`;
+        if (sbOn('time') && typeof todayCalendarHint === 'function') systemPrompt += todayCalendarHint(now);
         systemPrompt += `当前你主控的名字是：${chat.realName}，正在与你通话的是：${chat.myName}。\n\n`;
         
         systemPrompt += `[创作要领]\n从第一性原则出发，当前为沉浸式线上rp，保持角色人格＞迎合讨好${chat.myName}。\n\n`;
@@ -160,6 +161,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         systemPrompt = `你正在一个名为“404”的线上聊天软件中扮演一个角色，正在与${chat.myName}进行${callType === 'video' ? '视频' : '语音'}通话。请严格遵守以下规则：\n`;
         systemPrompt += `核心规则：\n`;
         if (sbOn('time')) systemPrompt += `A. 当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）。\n`;
+        if (sbOn('time') && typeof todayCalendarHint === 'function') systemPrompt += todayCalendarHint(now);
         systemPrompt += `B. 纯线上互动：这是一个完全虚拟的线上聊天。你扮演的角色和我之间没有任何线下关系。严禁提出任何关于线下见面、现实世界互动或转为其他非本平台联系方式的建议。你必须始终保持在线角色的身份。\n\n`;
 
         

@@ -3263,3 +3263,131 @@
     padding: 0;
     cursor: pointer;
 }
+
+/* ── 角色手机：刷新确认弹窗 ── */
+.peek-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.32);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+.peek-confirm-overlay.show {
+    opacity: 1;
+}
+.peek-confirm-card {
+    width: min(82vw, 320px);
+    overflow: hidden;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    backdrop-filter: blur(30px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow:
+        0 22px 54px rgba(0, 0, 0, 0.24),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    transform: scale(0.96);
+    transition: transform 0.18s ease;
+}
+.peek-confirm-overlay.show .peek-confirm-card {
+    transform: scale(1);
+}
+.peek-confirm-title {
+    padding: 24px 20px 20px;
+    text-align: center;
+    color: #111;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1.45;
+    word-break: break-word;
+}
+.peek-confirm-actions {
+    display: flex;
+    border-top: 1px solid rgba(60, 60, 67, 0.12);
+}
+.peek-confirm-btn {
+    flex: 1;
+    height: 50px;
+    padding: 0 12px;
+    border: none;
+    background: transparent;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.peek-confirm-btn.cancel {
+    color: #3c3c43;
+    border-right: 1px solid rgba(60, 60, 67, 0.12);
+}
+.peek-confirm-btn.ok {
+    color: #0a84ff;
+    font-weight: 600;
+}
+.peek-confirm-btn:active {
+    background: rgba(60, 60, 67, 0.08);
+}
+
+/* ── 角色手机：外语原文 + 点击展开中文翻译 ── */
+.peek-bi {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.peek-bi-block {
+    display: inline;
+}
+.peek-bi-trans {
+    display: none;
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px dashed rgba(60, 60, 67, 0.22);
+    color: #6b6b70;
+    font-size: 0.9em;
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+}
+.peek-bi.open > .peek-bi-trans {
+    display: block;
+}
+.message-wrapper.has-peek-bi .message-bubble {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.peek-bi-bubble-trans {
+    display: none;
+    width: fit-content;
+    max-width: 72%;
+    margin: 5px 10px 3px auto;
+    padding: 5px 10px;
+    border-radius: 10px;
+    background: rgba(142, 142, 147, 0.14);
+    color: #636366;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    line-height: 1.4;
+    text-align: left;
+    word-break: break-word;
+}
+.message-wrapper.has-peek-bi.received .peek-bi-bubble-trans {
+    margin-left: 10px;
+    margin-right: auto;
+    background: rgba(10, 132, 255, 0.08);
+    color: #4a4a4f;
+}
+.message-wrapper.has-peek-bi.bi-open > .peek-bi-bubble-trans {
+    display: block;
+}
+#peek-transfer-station-screen .message-wrapper.has-peek-bi .peek-bi-bubble-trans {
+    margin-right: 10px;
+    background: rgba(60, 60, 67, 0.1);
+    color: #4a4a4f;
+}
+#peek-transfer-station-screen .message-wrapper.has-peek-bi .message-bubble {
+    cursor: pointer;
+}

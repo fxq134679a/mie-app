@@ -204,7 +204,14 @@
         }
         return `<span class="${cls} as-app-icon" style="--as-app-color:${safeColor(app.coverColor)};" aria-hidden="true">${esc(monogramOf(app.title))}</span>`;
     }
+    function isClaudeMode() {
+        try { if (window.AMode && typeof window.AMode.isEnabled === 'function') return !!window.AMode.isEnabled(); } catch (e) { }
+        try { if (document.body && document.body.classList.contains('a-mode')) return true; } catch (e) { }
+        try { return !!(typeof db !== 'undefined' && db && db.uiMode === 'a'); } catch (e) { return false; }
+    }
     function getHomeItems() {
+        // Claude（A）模式不往主屏放微应用图标，只在 App Store「我的应用」里展示和打开
+        if (isClaudeMode()) return {};
         const apps = loadApps();
         const items = {};
         apps.forEach(app => {
@@ -242,6 +249,7 @@
         }
     }
     function refreshHome() {
+        if (isClaudeMode()) return;
         if (typeof window.setupHomeScreen === 'function') {
             try { window.setupHomeScreen(); } catch (e) { console.warn('[AppStore] 刷新主屏失败:', e); }
         }
@@ -598,7 +606,7 @@
             <div class="as-modal-title">${isUpdate ? '更新' : '安装'}「${esc(app.title)}」？</div>
             <div class="as-modal-sub">${esc(app.fileName || '')} · v${esc(app.version || '1.0.0')}</div>
             ${permissionHtml(app)}
-            <div class="as-modal-tip">${isUpdate ? '更新会保留应用里已有的数据。' : '安装完成后会自动出现在主屏幕，点图标就能打开。'}</div>
+            <div class="as-modal-tip">${isUpdate ? '更新会保留应用里已有的数据。' : (isClaudeMode() ? '安装完成后会显示在「我的应用」，点开即可使用。' : '安装完成后会自动出现在主屏幕，点图标就能打开。')}</div>
             <div class="as-modal-actions">
                 <button type="button" class="lg-btn as-modal-btn cancel" id="as-modal-cancel">取消</button>
                 <button type="button" class="lg-btn lg-btn--tinted as-modal-btn primary" id="as-modal-ok">${isUpdate ? '更新' : '安装'}</button>

@@ -208,7 +208,7 @@
   })(last);
 
   /* 点第二下才进去 —— 落点走 proto 自己那套。init 之后再绑，不然 S.pa 还不存在 */
-  const GO = ['我给你留的话','一起听','共读进度','信','__moodpage','玩具厅','空间'];
+  const GO = ['我给你留的话','信','__moodpage','玩具厅','空间'];
   function wire(){
   S.qa('[data-paperstage] [data-slip]').forEach((el, i) => {
     el.addEventListener('click', (e) => {

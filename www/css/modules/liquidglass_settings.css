@@ -250,3 +250,356 @@ body.a-mode #chat-settings-screen.liquidglass-theme .settings-tab-item.active,
 #chat-settings-screen.liquidglass-theme .app-header #chat-settings-save-btn.lgb-glass-button {
   /* 由 WebGL 引擎 + settings.css 的规则渲染，这里不做任何覆盖 */
 }
+
+/* ============================================================
+   2026-12-25 · 与 Claude 角色设置统一：冷白背景 + WebGL 液态玻璃卡片
+   （原 white85 静态卡片规则保留为无 WebGL 时的环境兜底参考；实际由覆盖规则接管）
+   ============================================================ */
+html body #chat-settings-screen.liquidglass-theme {
+  background:
+    radial-gradient(85% 55% at 6% 8%, rgba(147, 197, 253, 0.17) 0%, rgba(147, 197, 253, 0) 62%),
+    radial-gradient(70% 48% at 98% 34%, rgba(165, 180, 252, 0.12) 0%, rgba(165, 180, 252, 0) 64%),
+    radial-gradient(90% 52% at 46% 96%, rgba(125, 211, 252, 0.11) 0%, rgba(125, 211, 252, 0) 64%),
+    radial-gradient(120% 80% at 12% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(180deg, #f3f5f8 0%, #ecf0f4 52%, #e6ebf1 100%) !important;
+  background-image:
+    radial-gradient(85% 55% at 6% 8%, rgba(147, 197, 253, 0.17) 0%, rgba(147, 197, 253, 0) 62%),
+    radial-gradient(70% 48% at 98% 34%, rgba(165, 180, 252, 0.12) 0%, rgba(165, 180, 252, 0) 64%),
+    radial-gradient(90% 52% at 46% 96%, rgba(125, 211, 252, 0.11) 0%, rgba(125, 211, 252, 0) 64%),
+    radial-gradient(120% 80% at 12% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(180deg, #f3f5f8 0%, #ecf0f4 52%, #e6ebf1 100%) !important;
+  background-attachment: fixed !important;
+}
+html body #chat-settings-screen.liquidglass-theme .content {
+  background: transparent !important;
+  color: #1c1e21;
+}
+html body #chat-settings-screen.liquidglass-theme .app-header {
+  background: rgba(246, 248, 251, 0.68) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+  backdrop-filter: blur(14px) saturate(150%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow: none !important;
+}
+html body #chat-settings-screen.liquidglass-theme .app-header .title {
+  color: #111111 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px;
+  text-shadow: none !important;
+}
+
+/* 资料区：冷白文字 + 柔和冷影头像 */
+html body #chat-settings-screen.liquidglass-theme .kkt-profile-name {
+  color: #111111 !important;
+}
+html body #chat-settings-screen.liquidglass-theme .kkt-profile-avatar {
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
+  box-shadow: 0 10px 26px rgba(31, 45, 61, 0.10), 0 2px 6px rgba(31, 45, 61, 0.05) !important;
+  background: rgba(255, 255, 255, 0.55) !important;
+}
+
+/* 设置 Tab：冷白半透明玻璃轨道 + 白色高亮滑块 */
+html body #chat-settings-screen.liquidglass-theme .settings-tabs {
+  background: rgba(255, 255, 255, 0.42) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 10px rgba(30, 45, 70, 0.05) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+}
+html body #chat-settings-screen.liquidglass-theme .settings-tab-item {
+  color: #6b7280 !important;
+}
+html body #chat-settings-screen.liquidglass-theme .settings-tab-item.active {
+  color: #111111 !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 10px rgba(30, 45, 70, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+/* 卡片本体：交给 WebGL canvas 渲染，这里只保留布局与首帧前兜底 */
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: visible !important;
+  border-radius: 22px !important;
+  border: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card]:not([data-a-glass-ready]) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.70) 0%, rgba(255, 255, 255, 0.50) 100%) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.74) !important;
+  box-shadow: 0 10px 28px rgba(31, 45, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+  backdrop-filter: blur(22px) saturate(170%) !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card][data-a-glass-ready] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] > canvas[data-a-glass-canvas] {
+  display: block !important;
+  position: absolute !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+/* 非液态玻璃风格时隐藏玻璃画布（切回原风格/作业本/夜间不残留） */
+html body #chat-settings-screen:not(.liquidglass-theme) [data-a-glass-canvas] {
+  display: none !important;
+}
+
+/* <details> 卡片：画布挂在 summary 里，收起/展开都能显示整卡玻璃 */
+html body #chat-settings-screen.liquidglass-theme details[data-a-glass-card] > summary {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: visible !important;
+  z-index: 1;
+  color: #111111 !important;
+  font-weight: 500 !important;
+}
+html body #chat-settings-screen.liquidglass-theme details[data-a-glass-card] > summary > canvas[data-a-glass-canvas] {
+  display: block !important;
+  position: absolute !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  max-width: none !important;
+  max-height: none !important;
+}
+/* 展开的折叠卡片：内部直接排在整张玻璃卡片里，不再套白色小卡片 / 白框 / 横线 */
+html body #chat-settings-screen.liquidglass-theme details[data-a-glass-card] .exclusive-settings-body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  padding: 6px 16px 8px 16px !important;
+  border-top: 0 !important;
+  box-sizing: border-box !important;
+}
+html body #chat-settings-screen.liquidglass-theme details[data-a-glass-card] .exclusive-settings-body .kkt-group {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+html body #chat-settings-screen.liquidglass-theme details[data-a-glass-card] .exclusive-settings-body .kkt-item {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+/* 功能卡网格：整组是一张玻璃卡片，内部小卡不再各自白底 */
+html body #chat-settings-screen.liquidglass-theme .feature-control-center {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body #chat-settings-screen.liquidglass-theme .feature-grid[data-a-glass-card] {
+  padding: 12px !important;
+  gap: 10px !important;
+  box-sizing: border-box !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .feature-card {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .feature-card.is-on {
+  background: rgba(255, 255, 255, 0.36) !important;
+}
+
+/* 去掉卡片内部功能行之间的分隔线，只保留玻璃卡片本身边界 */
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .kkt-item,
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .kkt-item + .kkt-item,
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .feature-card + .feature-card,
+html body #chat-settings-screen.liquidglass-theme details[data-a-glass-card][open] > summary {
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .kkt-item {
+  background: transparent !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .kkt-item:active,
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .feature-card:active {
+  background: rgba(255, 255, 255, 0.32) !important;
+}
+
+/* 文案：冷白深字 / 冷灰说明 */
+html body #chat-settings-screen.liquidglass-theme .kkt-item-label,
+html body #chat-settings-screen.liquidglass-theme .kkt-item-title,
+html body #chat-settings-screen.liquidglass-theme .feature-card-title {
+  color: #111111 !important;
+  font-weight: 500 !important;
+}
+html body #chat-settings-screen.liquidglass-theme .kkt-item-control,
+html body #chat-settings-screen.liquidglass-theme .kkt-item-subtitle,
+html body #chat-settings-screen.liquidglass-theme .feature-card-desc {
+  color: #6b7280 !important;
+}
+html body #chat-settings-screen.liquidglass-theme .kkt-arrow,
+html body #chat-settings-screen.liquidglass-theme details.exclusive-settings-section > summary::after {
+  color: #9aa1ad !important;
+}
+
+/* 选择器 / 文本域 / 输入框：与 Claude 模式同一套玻璃小胶囊 */
+html body #chat-settings-screen.liquidglass-theme .kkt-item-control select,
+html body #chat-settings-screen.liquidglass-theme select.kkt-select,
+html body #chat-settings-screen.liquidglass-theme select {
+  background: rgba(255, 255, 255, 0.52) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.82) !important;
+  border-radius: 12px !important;
+  color: #1c1e21 !important;
+  box-shadow: 0 2px 8px rgba(30, 45, 70, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+  backdrop-filter: blur(14px) saturate(170%) !important;
+}
+html body #chat-settings-screen.liquidglass-theme textarea,
+html body #chat-settings-screen.liquidglass-theme input[type="text"],
+html body #chat-settings-screen.liquidglass-theme input[type="number"],
+html body #chat-settings-screen.liquidglass-theme input[type="password"],
+html body #chat-settings-screen.liquidglass-theme input[type="url"] {
+  background: rgba(255, 255, 255, 0.48) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.75) !important;
+  border-radius: 12px !important;
+  color: #111111 !important;
+  box-shadow: inset 0 1px 2px rgba(30, 45, 70, 0.04) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+  backdrop-filter: blur(12px) saturate(160%) !important;
+}
+html body #chat-settings-screen.liquidglass-theme select:focus,
+html body #chat-settings-screen.liquidglass-theme textarea:focus,
+html body #chat-settings-screen.liquidglass-theme input:focus {
+  border-color: rgba(96, 165, 250, 0.65) !important;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.16) !important;
+}
+html body #chat-settings-screen.liquidglass-theme input::placeholder,
+html body #chat-settings-screen.liquidglass-theme textarea::placeholder {
+  color: rgba(107, 114, 128, 0.55) !important;
+}
+
+/* 开关：与 Claude 模式一致的深色胶囊 + 白色旋钮 */
+html body #chat-settings-screen.liquidglass-theme .kkt-switch,
+html body #chat-settings-screen.liquidglass-theme .kkt-slider,
+html body #chat-settings-screen.liquidglass-theme .a-mode-switch-slider {
+  background: rgba(0, 0, 0, 0.12) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.07) !important;
+}
+html body #chat-settings-screen.liquidglass-theme input:checked + .kkt-slider,
+html body #chat-settings-screen.liquidglass-theme .a-mode-switch input:checked + .a-mode-switch-slider {
+  background: #111111 !important;
+}
+html body #chat-settings-screen.liquidglass-theme .mono-switch .mono-track {
+  background: rgba(0, 0, 0, 0.12) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.65) !important;
+}
+html body #chat-settings-screen.liquidglass-theme .mono-switch input:checked ~ .mono-track {
+  background: #111111 !important;
+}
+
+/* 卡内按钮：同一套白色玻璃胶囊 */
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .btn,
+html body #chat-settings-screen.liquidglass-theme .toolbar-toggle-btn {
+  background: rgba(255, 255, 255, 0.56) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(170%) !important;
+  backdrop-filter: blur(14px) saturate(170%) !important;
+  border: 0.5px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 3px 10px rgba(30, 45, 70, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: #1c1e21 !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .btn.btn-primary {
+  background: #111111 !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+html body #chat-settings-screen.liquidglass-theme [data-a-glass-card] .btn.btn-danger {
+  background: rgba(255, 255, 255, 0.58) !important;
+  color: #ff3b30 !important;
+  border-color: rgba(255, 59, 48, 0.22) !important;
+}
+
+/* ============================================================
+   2026-12-25 · 液态玻璃 + 已设置聊天背景
+   把角色「聊天背景」铺到设置页最底层，玻璃卡片直接采样/折射背景；
+   上面压一层很淡的冷白柔和蒙层，保证任何背景上文字都清晰。
+   ============================================================ */
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg {
+  background-color: #e9eef4 !important;
+  background-image:
+    linear-gradient(180deg, rgba(243, 245, 248, 0.46) 0%, rgba(236, 240, 244, 0.56) 52%, rgba(230, 235, 241, 0.62) 100%),
+    var(--cs-lg-bg, none) !important;
+  background-position: center center, center center !important;
+  background-size: cover, cover !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-attachment: fixed, fixed !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg .app-header {
+  background: rgba(246, 248, 251, 0.56) !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg .settings-tabs {
+  background: rgba(255, 255, 255, 0.46) !important;
+}
+
+/* 有聊天背景时：玻璃卡片内加一层轻薄白雾（通透档稍多、磨砂档很少），
+   既保留背景折射，又保证文字/箭头/滑杆在照片上也清楚 */
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card]::before,
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg details[data-a-glass-card]:not([open]) > summary::before {
+  content: '' !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+  background: rgba(255, 255, 255, 0.20) !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg[data-lg-mode="clear"] [data-a-glass-card]::before,
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg[data-lg-mode="clear"] details[data-a-glass-card]:not([open]) > summary::before {
+  background: rgba(255, 255, 255, 0.26) !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg[data-lg-mode="frost"] [data-a-glass-card]::before,
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg[data-lg-mode="frost"] details[data-a-glass-card]:not([open]) > summary::before {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg details[data-a-glass-card][open] > summary::before {
+  display: none !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card] > canvas[data-a-glass-canvas],
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg details[data-a-glass-card] > summary > canvas[data-a-glass-canvas] {
+  z-index: -2 !important;
+}
+/* 照片背景上的次级文字/箭头加深一档，滑杆轨道更清楚 */
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card] .kkt-item-control {
+  color: #374151 !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card] .kkt-item-control span[style*="color"] {
+  color: #4b5563 !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card] .kkt-arrow {
+  color: #4b5563 !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card] .kkt-switch,
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card] .kkt-slider {
+  background: rgba(0, 0, 0, 0.22) !important;
+}
+html body:not(.a-mode) #chat-settings-screen.liquidglass-theme.cs-has-chat-bg [data-a-glass-card] input:checked + .kkt-slider {
+  background: #111111 !important;
+}

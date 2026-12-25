@@ -85,6 +85,92 @@ function voiceMarkerHint(character) {
     return line;
 }
 
+/* 今日节日提示：从日历节日库读取今天是什么节日，让角色在聊天里自然知道 */
+function todayFestivalHint(date) {
+    const d = date || new Date();
+    if (typeof calFestivalOf !== 'function') return '';
+    let name = '';
+    try { name = calFestivalOf(d) || ''; } catch (e) { name = ''; }
+    if (!name) return '';
+    return `今天是${d.getMonth() + 1}月${d.getDate()}日，节日是${name}。你知道今天是${name}，请按你的性格和你们的关系，自然地带着这个节日的氛围、常见习俗或祝福来回应；对方聊到就接上，没聊到也不用每句都刻意提，更不要把它说成别的节日。\n`;
+}
+
+/* 二十四节气：只作为季节/气候背景，不当作节日；有民俗的节气才提一句习俗 */
+const SOLAR_TERM_CLIMATE = {
+    '立春': '春天开始，天气逐渐回暖，但常有倒春寒',
+    '雨水': '降雨开始增多，天气仍偏凉',
+    '惊蛰': '天气转暖，春雷渐多，万物复苏',
+    '春分': '昼夜平分，春意正浓，天气多变',
+    '清明': '气清景明，适合踏青，但早晚仍凉',
+    '谷雨': '雨生百谷，雨水增多，正值暮春',
+    '立夏': '夏天开始，气温升高，雷雨增多',
+    '小满': '夏熟作物渐渐饱满，天气渐热、湿气渐重',
+    '芒种': '仲夏时节，梅雨和闷热增多，农事繁忙',
+    '夏至': '一年中白昼最长，之后进入炎热时段',
+    '小暑': '天气开始炎热，但还没到最热',
+    '大暑': '一年中最炎热的时段之一，湿热明显',
+    '立秋': '秋天开始，但暑热还没结束，早晚渐凉',
+    '处暑': '暑气渐退，早晚转凉，昼夜温差变大',
+    '白露': '天气转凉，早晚水汽凝露，秋意渐浓',
+    '秋分': '昼夜平分，秋高气爽，天气转凉',
+    '寒露': '气温更低，露水更凉，秋意渐深',
+    '霜降': '天气更冷，开始出现霜，正值深秋',
+    '立冬': '冬天开始，气温明显下降',
+    '小雪': '天气寒冷，北方开始降雪，南方湿冷渐重',
+    '大雪': '天气更冷，降雪范围扩大，正值仲冬',
+    '冬至': '一年中白昼最短，之后进入“数九”寒天',
+    '小寒': '天气寒冷，进入一年中最冷的时段之一',
+    '大寒': '一年中最冷的时段之一，之后天气逐渐回暖',
+};
+const SOLAR_TERM_FOLK = {
+    '立春': '有咬春、吃春饼或春卷的习俗',
+    '夏至': '有些地方吃夏至面',
+    '立秋': '有贴秋膘、吃西瓜的说法',
+    '霜降': '有些地方吃柿子',
+    '立冬': '北方有吃饺子、补冬的习俗',
+    '小雪': '有些地方腌腊肉、吃糍粑',
+    '冬至': '北方多吃饺子、南方多吃汤圆，民间有“冬至大如年”的说法',
+};
+
+/* 今日节气提示：普通节气只讲气候背景，不祝贺；冬至/清明按民俗自然处理 */
+function todaySolarTermHint(date, festivalName) {
+    const d = date || new Date();
+    if (typeof calDayInfo !== 'function') return '';
+    let term = '';
+    try { term = (calDayInfo(d) || {}).term || ''; } catch (e) { term = ''; }
+    if (!term) return '';
+    const climate = SOLAR_TERM_CLIMATE[term] || '';
+    const folk = SOLAR_TERM_FOLK[term] || '';
+    let h = `今天是${d.getMonth() + 1}月${d.getDate()}日，节气是${term}。`;
+    if (climate) h += `${term}通常意味着${climate}，这是中国大部分地区的大致规律，不是实时天气预报，不要凭空编造窗外正在下雨或下雪。`;
+    if (term === '清明') {
+        h += `清明既是节气也是传统节日，民间有扫墓、踏青的习俗，可以自然地聊到这些，但不必生硬地送上节日祝福。`;
+    } else if (term === '冬至') {
+        h += `冬至民间有“冬至大如年”的说法，北方多吃饺子、南方多吃汤圆，可以像过节一样自然地聊吃的、关心对方保暖或送上祝福。`;
+    } else if (folk) {
+        h += `这个节气有一些地方民俗：${folk}，可以顺口提一句，但不用刻意当成节日来庆祝。`;
+    }
+    if (festivalName) {
+        h += `今天同时也是${festivalName}，节气只作为季节背景补充，不用反复强调节气。\n`;
+    } else if (term === '清明' || term === '冬至') {
+        h += `不用反复把节气名挂在嘴边。\n`;
+    } else {
+        h += `节气只是季节背景，不要主动宣布今天是什么节气，也不要说“节日快乐”；只有聊到天气、季节、穿衣、吃什么或日常安排时，再自然地带一点。\n`;
+    }
+    return h;
+}
+
+/* 今日日历提示：节日优先，节气紧随其后补充 */
+function todayCalendarHint(date) {
+    const d = date || new Date();
+    let festName = '';
+    if (typeof calFestivalOf === 'function') {
+        try { festName = calFestivalOf(d) || ''; } catch (e) { festName = ''; }
+    }
+    const fest = todayFestivalHint(d);
+    const term = todaySolarTermHint(d, festName);
+    return fest + term;
+}
 function generatePrivateSystemPrompt(character, wbResult) {
     // 世界书：酒馆式引擎（关键词/范围/优先级分块）。无历史消息的调用（如商城上下文）只注入常驻条目。
     const wb = wbResult || ((typeof wbRunForChat === 'function') ? wbRunForChat(character, 'private', [], 0, { static: true }) : { jailbreak: '', high: '', medium: '', low: '', depthEntries: [] });
@@ -125,6 +211,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         
         prompt += `[世界定义]\n一个真实的线上聊天软件。\n`;
         if (sbOn('time')) prompt += `当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）\n`;
+        if (sbOn('time')) prompt += todayCalendarHint(now);
         prompt += `当前你主控的名字是：${character.realName}，正在与你聊天的是：${character.myName}。\n\n`;
         
         prompt += `[创作要领]\n从第一性原则出发，当前为沉浸式线上rp，保持角色人格＞迎合讨好${character.myName}。\n\n`;
@@ -151,9 +238,6 @@ function generatePrivateSystemPrompt(character, wbResult) {
         
         if (character.bilingualModeEnabled) {
             prompt += `6.双语消息: [${character.realName}的消息：外语原文「中文翻译」]\n  - 当${character.realName}的母语为中文以外的语言时，你的消息回复**必须**严格遵循双语消息格式，该消息等同于普通消息。⭐️此条规则的优先级最高！！⭐️\n  - 中文翻译文本视为系统自翻译，不视为角色的原话；当你的角色想要说中文时，需要根据你的角色设定自行判断对于中文的熟悉程度来造句，并使用普通消息的格式。\n`;
-            if (character.koreanModeEnabled) {
-                prompt += `  - ⭐韩语学习模式已开启：双语消息中的外语原文**必须**是韩语（한국어），禁止使用英语或其他任何外语。外语原文使用自然、日常、口语化的韩语表达，难度贴近真人日常聊天。\n`;
-            }
         }
         
         prompt += `7.转账消息: [${character.realName}的转账：金额元；备注：转账备注]\n`;
@@ -313,6 +397,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
     prompt = `你正在一个名为“404”的线上聊天软件中扮演一个角色。请严格遵守以下规则：\n`;
     prompt += `核心规则：\n`;
     if (sbOn('time')) prompt += `A. 当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）。\n`;
+    if (sbOn('time')) prompt += todayCalendarHint(now);
     prompt += `B. 纯线上互动：这是一个完全虚拟的线上聊天。你扮演的角色和我之间没有任何线下关系。严禁提出任何关于线下见面、现实世界互动或转为其他非本平台联系方式的建议。你必须始终保持在线角色的身份。\n\n`;
 
     
@@ -560,9 +645,6 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
     prompt += `</output_formats>\n`
     if (character.bilingualModeEnabled) {
     prompt += `✨双语模式特别指令✨：当你的角色的母语为中文以外的语言时，你的消息回复**必须**严格遵循双语模式下的普通消息格式：[${character.realName}的消息：{外语原文}「中文翻译」],例如: [${character.realName}的消息：Of course, I'd love to.「当然，我很乐意。」],中文翻译文本视为系统自翻译，不视为角色的原话;当你的角色想要说中文时，需要根据你的角色设定自行判断对于中文的熟悉程度来造句，并使用普通消息的标准格式: [${character.realName}的消息：{中文消息内容}] 。这条规则的优先级非常高，请务必遵守。\n`;
-    if (character.koreanModeEnabled) {
-    prompt += `✨韩语学习模式特别指令✨：韩语学习模式已开启，双语消息中的外语原文**必须**是韩语（한국어），禁止使用英语或其他任何外语。例如: [${character.realName}的消息：물론이지, 정말 좋아.「当然，我很乐意。」]。外语原文使用自然、日常、口语化的韩语表达。这条规则与双语模式规则优先级相同，请务必遵守。\n`;
-    }
 }
     let minReply = parseInt(character.replyCountMin, 10) || 3;
     let maxReply = parseInt(character.replyCountMax, 10) || 8;

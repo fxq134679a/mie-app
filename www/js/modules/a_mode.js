@@ -37,9 +37,7 @@
             saveData().catch(function (e) { console.error('[AMode] saveData failed:', e); }),
             new Promise(function (r) { setTimeout(r, 1500); })
         ]);
-        if (typeof showToast === 'function') {
-            showToast(isEnabled() ? '已切换到 A 模式，即将刷新' : '已切换到原生模式，即将刷新');
-        }
+        // 切换模式不弹底部提示（直接刷新）
         setTimeout(() => location.reload(), 600);
     }
 
@@ -139,10 +137,11 @@
             return { who: 'sys', text: m[1] + '邀请' + m[2] + '加入了群聊' };
         if ((m = raw.match(/\[(.*?)修改群名为[：:](.*?)\]/)))
             return { who: 'sys', text: m[1] + '修改群名为“' + m[2] + '”' };
-        if ((m = raw.match(/\[(.*?)更新状态为[：:](.*?)\]/))) {
-            if (chat && m[1].trim() === (chat.realName || chat.name)) chat.status = m[2].trim();
+        if ((m = raw.match(/\[(.*?)\s*更新状态为\s*[：:]\s*(.*?)\]/))) {
+            const stVal = (chat && typeof parseChatStatusUpdate === 'function') ? parseChatStatusUpdate(raw, chat) : '';
+            if (chat && stVal) chat.status = stVal;
             return (chat && chat.showStatusUpdateMsg)
-                ? { who: 'sys', text: m[1] + ' 更新状态为：' + m[2] }
+                ? { who: 'sys', text: String(m[1]).trim() + ' 更新状态为：' + String(m[2]).trim() }
                 : { who: 'hide', text: '' };
         }
         if (A_INVISIBLE_RE.test(raw)) return { who: 'hide', text: '' };
@@ -215,9 +214,13 @@
         dots: '<circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/>',
         plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
         up: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>',
-        back: '<line x1="15" y1="5" x2="8" y2="12"/><line x1="8" y1="12" x2="15" y2="19"/>'
+        stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+        back: '<line x1="15" y1="5" x2="8" y2="12"/><line x1="8" y1="12" x2="15" y2="19"/>',
+        // 与功能面板「语音」按钮同款麦克风图标（实心，不走 stroke）
+        voice: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg>'
     };
     const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+    const REPLY_TRIGGER_HTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2c.55 4.55 4.25 8.25 8.8 8.8-4.55.55-8.25 4.25-8.8 8.8-.55-4.55-4.25-8.25-8.8-8.8 4.55-.55 8.25-4.25 8.8-8.8Z"/></svg>';
 
     function buildAApp() {
         if (document.getElementById('a-app')) return;
@@ -238,13 +241,17 @@
             <textarea id="a-box" rows="1" placeholder="说点什么…" autocomplete="off"></textarea>
                     <div class="a-ctlrow">
                         <button class="a-ctl" id="a-plus" title="功能面板">${svg(ICONS.plus)}</button>
+                        <button class="a-ctl" id="a-voice" title="语音" aria-label="语音" aria-pressed="false" data-state="idle"><span class="a-voice-mic" aria-hidden="true">${ICONS.voice}</span><span class="a-voice-orb" aria-hidden="true"></span><span class="a-vp-capsule" aria-hidden="true"></span><span class="a-vp-glyph" aria-hidden="true"><span class="a-vp-stop"></span></span><span class="a-vp-time" aria-hidden="true">0:00</span><canvas class="a-vp-wave" aria-hidden="true"></canvas><span class="a-vp-cancel" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6 8.5 12l6 6"/></svg><span>取消</span></span></button>
                         <span class="a-gap"></span>
+                        <span class="a-reply-reserve" aria-hidden="true"></span>
+                        <span class="a-sling-slot" id="a-sling-slot"></span>
                         <button class="a-send" id="a-send" title="发送">${svg(ICONS.up)}</button>
                     </div>
                 </div>
             </footer>
         `;
         document.body.appendChild(app);
+        applyTitleCenter();
 
         document.getElementById('a-menu-btn').addEventListener('click', openDrawer);
         document.getElementById('a-dots-btn').addEventListener('click', (e) => {
@@ -254,7 +261,22 @@
 
         const box = document.getElementById('a-box');
         const send = document.getElementById('a-send');
-        send.addEventListener('click', () => aSend(true));
+        /* 点发送键时不抢走输入框焦点，键盘保持打开，可以接着发下一句 */
+        send.addEventListener('mousedown', (e) => e.preventDefault());
+        send.addEventListener('click', () => {
+            /* 闪电边框模式：角色回复中发送键变成停止方块，点一下暂停（中止）本轮生成 */
+            if (send.classList.contains('a-stop-mode')) {
+                if (typeof abortAiReply === 'function') {
+                    try { abortAiReply(); } catch (e) { console.error('[AMode] abort failed:', e); }
+                }
+                /* 点击瞬间就收起闪电、箭头复位；请求中止完成后 done() 再做一次兜底清理 */
+                stopAElectricRun();
+                return;
+            }
+            aSend(false);
+            const b = document.getElementById('a-box');
+            if (b) { try { b.focus({ preventScroll: true }); } catch (e) { try { b.focus(); } catch (e2) { /* ignore */ } } }
+        });
         box.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); aSend(false); }
         });
@@ -262,8 +284,21 @@
             box.style.height = 'auto';
             box.style.height = Math.min(box.scrollHeight, 120) + 'px';
         });
+        box.addEventListener('focus', () => refreshAReplyTrigger());
+        box.addEventListener('blur', () => setTimeout(refreshAReplyTrigger, 0));
+        /* 点聊天页空白处：收起键盘（输入框失焦），之后才会出现底栏的星芒回复按钮 */
+        app.addEventListener('pointerdown', (e) => {
+            const b = document.getElementById('a-box');
+            if (!b || document.activeElement !== b) return;
+            const t = e.target;
+            if (!t || typeof t.closest !== 'function') return;
+            if (t.closest('.a-composer, #chat-expansion-panel, .a-title, button, a, input, textarea, select, summary, [contenteditable="true"], .a-touch, .a-imgs, .a-mact, .cot-think-panel')) return;
+            b.blur();
+        });
         document.getElementById('a-plus').addEventListener('click', openExpansionPanel);
-        document.getElementById('a-sub').addEventListener('click', openAStatus);
+        /* 加号右边的语音快捷按钮：不再打开旧语音弹窗；点击后在原位向右展开 Voice Pill，本地识别直接写入输入框 */
+        setupAVoicePill();
+        document.querySelector('.a-title').addEventListener('click', openAStatus);
     }
 
     const displayName = (chat) => (chat && chat.remarkName) ? chat.remarkName : (chat ? chat.name : '');
@@ -385,7 +420,11 @@
         }, 0);
     }
 
-    // 聊天背景（B 的聊天设置 → 聊天背景，char.chatBg / group.chatBg）
+    // 聊天背景（B 的聊天设置 → 聊天背景，char.chatBg / group.chatBg；模糊度 char.chatBgBlur）
+    function chatBgBlurPxOf(chat) {
+        const pct = Math.max(0, Math.min(100, (chat && typeof chat.chatBgBlur === 'number') ? chat.chatBgBlur : 0));
+        return Math.round((pct / 100) * 30 * 10) / 10;
+    }
     function applyChatBg(chat) {
         const el = document.getElementById('a-bgimg');
         if (!el) return;
@@ -395,11 +434,27 @@
         el.dataset.bg = bg;
         el.style.backgroundImage = bg ? 'url("' + bg.replace(/"/g, '%22') + '")' : 'none';
         el.classList.toggle('on', !!bg);
+        const bgBlurPx = bg ? chatBgBlurPxOf(chat) : 0;
+        el.style.filter = bgBlurPx > 0 ? ('blur(' + bgBlurPx + 'px)') : '';
+        el.classList.toggle('blurred', bgBlurPx > 0);
         // 顶栏透明了，壁纸深浅决定顶栏文字用深墨还是浅墨
         sampleHeaderInk(bg);
         // 背景变了 → 重新采样玻璃三带（规范 §4）
         _lgCurrentBg = bg;
         refreshGlassSample();
+    }
+
+    /* 设置里改了聊天背景/模糊度后立刻贴到 Claude 聊天页 */
+    function refreshChatBg() {
+        try { applyChatBg(chatOf(currentChatId, currentChatType)); } catch (e) { /* ignore */ }
+    }
+    function previewChatBgBlur(percent) {
+        const el = document.getElementById('a-bgimg');
+        if (!el) return;
+        const on = el.classList.contains('on');
+        const px = on ? chatBgBlurPxOf({ chatBgBlur: Number(percent) || 0 }) : 0;
+        el.style.filter = px > 0 ? ('blur(' + px + 'px)') : '';
+        el.classList.toggle('blurred', px > 0);
     }
 
     /* 壁纸顶部一条的平均亮度决定顶栏墨色：偏暗用浅墨（加 a-head-light），偏亮用默认深墨 */
@@ -472,31 +527,8 @@
         return b;
     }
 
-    // ==================== 韩语学习模式：A 模式拆词与查词 ====================
-    /* 把 AI 文本按空格拆成 .dict-word span（用 DOM 构造，天然防注入）；
-       未开启韩语学习模式返回 null，调用方回退 textContent */
-    function wrapADictWords(chat, text) {
-        if (!chat || !chat.koreanModeEnabled) return null;
-        const parts = String(text == null ? '' : text).split(/\s+/).filter(Boolean);
-        if (!parts.length) return null;
-        const frag = document.createDocumentFragment();
-        parts.forEach((w, i) => {
-            const clean = w.replace(/^[^\uAC00-\uD7A3A-Za-z0-9]+|[^\uAC00-\uD7A3A-Za-z0-9]+$/g, '');
-            if (!clean) { frag.appendChild(document.createTextNode(w)); }
-            else {
-                const sp = document.createElement('span');
-                sp.className = 'dict-word';
-                sp.dataset.word = clean; /* 查询词干净（剥首尾标点），显示保留原文 */
-                sp.textContent = w;
-                frag.appendChild(sp);
-            }
-            if (i < parts.length - 1) frag.appendChild(document.createTextNode(' '));
-        });
-        return frag;
-    }
-
-    /* 星尘雾：dust 是相对 text 的 [起,止] 区间，把区间包成 .mie-dust span（画布引擎认这个类）。
-       区间外的文字照旧走韩语拆词；没有雾时与原来行为完全一致。
+    // ==================== 星尘雾：A 模式分段 ====================
+    /* dust 是相对 text 的 [起,止] 区间，把区间包成 .mie-dust span（画布引擎认这个类）。
        aSync 是整段 innerHTML 重建，雾的揭开状态记在 revealedDust 里（键=消息id+段序号），
        重渲染后按它恢复 .open，不然点开的句子下一帧又被雾回去 */
     const revealedDust = new Set();
@@ -511,13 +543,10 @@
                     sp.dataset.dk = dk;
                     if (revealedDust.has(dk)) sp.classList.add('open');
                 }
-                const inner = wrapADictWords(chat, str);
-                if (inner) sp.appendChild(inner); else sp.textContent = str;
+                sp.textContent = str;
                 frag.appendChild(sp);
             } else {
-                const inner = wrapADictWords(chat, str);
-                if (inner) frag.appendChild(inner);
-                else frag.appendChild(document.createTextNode(str));
+                frag.appendChild(document.createTextNode(str));
             }
         };
         const len = text.length;
@@ -540,30 +569,13 @@
         return frag;
     }
 
-    /* #a-log 事件委托（只绑一次）：点单词 toggle 查词卡片，长按直接查 */
+    /* #a-log 事件委托（只绑一次）：星尘雾点击揭开/藏回 */
     let aDictBound = false;
-    let aDictLongPress = null;
     function bindADictHandlers() {
         if (aDictBound) return;
         const log = document.getElementById('a-log');
         if (!log) return;
         aDictBound = true;
-
-        const dictChat = () => chatOf(currentChatId, currentChatType);
-
-        function showWord(el) {
-            const chat = dictChat();
-            if (!chat || !chat.koreanModeEnabled) return;
-            const owner = el.closest('.a-gu');
-            if (owner) owner.querySelectorAll('.dict-word-selected').forEach(x => x.classList.remove('dict-word-selected'));
-            el.classList.add('dict-word-selected');
-            const word = el.dataset.word || el.textContent.trim();
-            if (window.DictCard) window.DictCard.show(word);
-        }
-        function clearWord() {
-            document.querySelectorAll('.dict-word-selected').forEach(x => x.classList.remove('dict-word-selected'));
-            if (window.DictCard) window.DictCard.hide();
-        }
 
         log.addEventListener('click', (e) => {
             /* 星尘雾：点一下揭开/藏回。引擎只负责动画，这里记录揭开状态，
@@ -574,29 +586,8 @@
                 const revealing = !dust.classList.contains('open');
                 if (revealing) revealedDust.add(dust.dataset.dk);
                 else revealedDust.delete(dust.dataset.dk);
-                return;
-            }
-            const el = e.target.closest('.dict-word');
-            if (!el) return;
-            e.stopPropagation();
-            const chat = dictChat();
-            if (!chat || !chat.koreanModeEnabled) return;
-            if (el.classList.contains('dict-word-selected')) {
-                el.classList.remove('dict-word-selected');
-                if (window.DictCard) window.DictCard.hide();
-            } else {
-                showWord(el);
             }
         });
-        log.addEventListener('touchstart', (e) => {
-            const el = e.target.closest('.dict-word');
-            if (!el) return;
-            aDictLongPress = setTimeout(() => { aDictLongPress = null; showWord(el); }, 450);
-        }, { passive: true });
-        const cancelLP = () => { if (aDictLongPress) { clearTimeout(aDictLongPress); aDictLongPress = null; } };
-        log.addEventListener('touchend', cancelLP);
-        log.addEventListener('touchmove', cancelLP);
-        log.addEventListener('touchcancel', cancelLP);
     }
 
     /* aSync 快照去重：aSync 每次都 log.innerHTML='' 全量重建所有消息 DOM，
@@ -606,6 +597,11 @@
        对齐 cSync 的做法：数据快照没变就不重建；B 侧 hook（renderMessages 等）显式标脏。 */
     let aSyncSnap = '';
     let aSyncDirty = true;
+    /* 已经点了星芒 / 正在等角色回复的会话（按 chatType:chatId 记）：
+       点完星芒后就算 aSync 重建也不能把图标又画出来；换会话不互相影响 */
+    const aReplyPending = new Set();
+    /* 最近一次渲染出来的最后一条真正消息是谁说的：'me' 时（且输入框没在输入、也没在等回复）才显示星芒 */
+    let aLastTalkWho = null;
     /* 触感空间：气泡里的触摸徽章（点一下展开译文，和 C 模式同一套 .ts-chip） */
     function buildATouchBubble(info) {
         const wrap = document.createElement('div');
@@ -626,17 +622,1218 @@
         }
         return wrap;
     }
+    function buildThoughtPanel(item, chat) {
+        const t = (item && typeof item === 'object') ? item : { id: '', text: String(item == null ? '' : item), ts: 0 };
+        if (chat && chat.cotStyle === 'thoughtline' && window.ThoughtLine) {
+            const tl = document.createElement('div');
+            tl.className = 'thought-line';
+            const ts = Number(t.ts) || 0;
+            const fresh = ts > 0 && (Date.now() - ts < 6000);
+            try { window.ThoughtLine.attach(tl, t.id || ('atk' + ts), t.text || '', fresh); } catch (e) { /* ignore */ }
+            return tl;
+        }
+        const panel = document.createElement('details');
+        panel.className = 'cot-think-panel';
+        panel.innerHTML = '<summary><span class="cot-think-caret" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4 2.9 L8.9 6 L4 9.1 Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="cot-think-label">Thinking</span></summary>';
+        const tbody = document.createElement('div');
+        tbody.className = 'cot-think-body';
+        tbody.textContent = t.text || '';
+        panel.appendChild(tbody);
+        return panel;
+    }
+
+    /* 底栏发送键左边的「让 TA 回一句」星芒按钮：
+       只有输入框失焦（键盘收起）、最后一条是自己发的、且没在等回复时才出现；
+       点下去立刻收起图标并让角色回复。玻璃效果复用 #a-send 的 GlassButton 配置。 */
+    function dismissAReplyTrigger() {
+        const btn = document.querySelector('#a-app .a-reply-trigger');
+        const row = document.querySelector('#a-app .a-ctlrow');
+        if (row) row.classList.remove('has-reply-trigger');
+        if (!btn) return;
+        try {
+            if (btn.__agController && typeof btn.__agController.destroy === 'function') btn.__agController.destroy();
+        } catch (e) { /* ignore */ }
+        btn.remove();
+    }
+
+    // ==================== 闪电边框（Claude 模式 · 底栏输入框） ====================
+    // 设置开关 db.aModeElectricBorder；开启后点星芒触发回复时出现 React Bits ElectricBorder，
+    // 同时发送键箭头变停止方块；回复完成/点方块中止/开关关闭后淡出并恢复箭头。
+    let aElectricRun = false;
+    let aElectricFadeToken = 0;
+    let aElectricCtrl = null;
+    let aElectricPreviewCtrl = null;
+    let aElectricSaveTimer = 0;
+    const A_EB_DEFAULTS = Object.freeze({
+        color: '#e4e4e7', preset: 'silver', speed: 1, chaos: 0.25, spread: 0.3,
+        thickness: 1.5, strands: 2, glow: 0.4, intensity: 0.8, arcs: 0,
+        flicker: 0.15, borderRadius: 24, offset: 0, cursorRadius: 90,
+        interactive: false, intro: true
+    });
+    const A_EB_PRESETS = [
+        { id: 'silver', label: 'Silver 银色', color: '#e4e4e7' },
+        { id: 'ice', label: 'Cyan 冰蓝', color: '#7df9ff' },
+        { id: 'violet', label: 'Violet 紫电', color: '#a78bfa' },
+        { id: 'amber', label: 'Amber 琥珀', color: '#ffb347' },
+        { id: 'emerald', label: 'Emerald 翡翠', color: '#34d399' },
+        { id: 'rose', label: 'Rose 玫红', color: '#ff6b9d' }
+    ];
+    const A_EB_SLIDERS = [
+        { key: 'speed', label: '速度', min: 0.1, max: 3, step: 0.05, unit: '' },
+        { key: 'chaos', label: '混乱度', min: 0, max: 2, step: 0.01, unit: '' },
+        { key: 'spread', label: '扩散', min: 0, max: 2, step: 0.01, unit: '' },
+        { key: 'thickness', label: '粗细', min: 0.5, max: 6, step: 0.1, unit: 'px' },
+        { key: 'strands', label: '电流股数', min: 1, max: 6, step: 1, unit: '' },
+        { key: 'glow', label: '发光', min: 0, max: 3, step: 0.01, unit: '' },
+        { key: 'intensity', label: '强度', min: 0, max: 2, step: 0.01, unit: '' },
+        { key: 'arcs', label: '电弧', min: 0, max: 4, step: 0.1, unit: '' },
+        { key: 'flicker', label: '闪烁', min: 0, max: 1, step: 0.01, unit: '' },
+        { key: 'borderRadius', label: '圆角', min: 0, max: 48, step: 1, unit: 'px' },
+        { key: 'offset', label: '偏移', min: -16, max: 24, step: 1, unit: 'px' },
+        { key: 'cursorRadius', label: '光标半径', min: 30, max: 200, step: 1, unit: 'px' }
+    ];
+    const A_EB_SLIDER_MAP = {};
+    A_EB_SLIDERS.forEach(s => { A_EB_SLIDER_MAP[s.key] = s; });
+    function aEbStepDecimals(step) {
+        const t = String(step);
+        return t.indexOf('.') >= 0 ? t.split('.')[1].length : 0;
+    }
+    function aEbFormatVal(meta, v) {
+        const dec = aEbStepDecimals(meta.step);
+        const n = dec > 0 ? Number(Number(v).toFixed(dec)) : Math.round(Number(v));
+        return String(n) + (meta.unit || '');
+    }
+    function aEbNormalizeNum(key, raw) {
+        const meta = A_EB_SLIDER_MAP[key];
+        if (!meta) return Number(raw) || 0;
+        let v = Number(raw);
+        if (!isFinite(v)) v = A_EB_DEFAULTS[key];
+        v = Math.max(meta.min, Math.min(meta.max, v));
+        if (meta.step >= 1) v = Math.round(v);
+        else v = Number(v.toFixed(aEbStepDecimals(meta.step)));
+        return v;
+    }
+    function aEbPresetForColor(color) {
+        const c = String(color || '').toLowerCase();
+        const hit = A_EB_PRESETS.find(p => p.color.toLowerCase() === c);
+        return hit ? hit.id : 'custom';
+    }
+    function aElectricGetOptions() {
+        const d = A_EB_DEFAULTS;
+        const raw = (db && db.aModeElectricOptions && typeof db.aModeElectricOptions === 'object') ? db.aModeElectricOptions : {};
+        const color = /^#[0-9a-f]{6}$/i.test(raw.color || '') ? String(raw.color).toLowerCase() : d.color;
+        const preset = typeof raw.preset === 'string' && raw.preset ? raw.preset : aEbPresetForColor(color);
+        const out = { color, preset, interactive: raw.interactive === true, intro: raw.intro !== false };
+        A_EB_SLIDERS.forEach(meta => { out[meta.key] = aEbNormalizeNum(meta.key, raw[meta.key] != null ? raw[meta.key] : d[meta.key]); });
+        return out;
+    }
+    function aElectricEnabled() { return db.aModeElectricBorder === true; }
+    function aElectricSyncPreview(opts) {
+        const o = opts || aElectricGetOptions();
+        const box = document.getElementById('a-eb-preview');
+        if (box) box.style.borderRadius = o.borderRadius + 'px';
+        if (aElectricPreviewCtrl && typeof aElectricPreviewCtrl.setOptions === 'function') {
+            try { aElectricPreviewCtrl.setOptions(o); } catch (e) { /* ignore */ }
+        }
+    }
+    function aElectricEnsurePreview() {
+        const box = document.getElementById('a-eb-preview');
+        if (!box || !window.AElectricBorder || typeof window.AElectricBorder.create !== 'function') return null;
+        if (aElectricPreviewCtrl && aElectricPreviewCtrl.canvas && aElectricPreviewCtrl.canvas.isConnected && aElectricPreviewCtrl.canvas.parentNode === box) {
+            aElectricSyncPreview();
+            try { aElectricPreviewCtrl.setActive(true); } catch (e) { /* ignore */ }
+            box.classList.add('a-eb-on');
+            return aElectricPreviewCtrl;
+        }
+        const opts = Object.assign({}, aElectricGetOptions(), { active: true, intro: true, theme: 'dark', glowColor: null });
+        aElectricPreviewCtrl = window.AElectricBorder.create(box, opts);
+        if (aElectricPreviewCtrl) {
+            box.classList.add('a-eb-on');
+            try { aElectricPreviewCtrl.refresh(); } catch (e) { /* ignore */ }
+        }
+        return aElectricPreviewCtrl;
+    }
+    function aElectricPersist(immediate) {
+        if (aElectricSaveTimer) { clearTimeout(aElectricSaveTimer); aElectricSaveTimer = 0; }
+        if (immediate) {
+            try { saveData(); } catch (e) { /* ignore */ }
+        } else {
+            aElectricSaveTimer = setTimeout(() => {
+                aElectricSaveTimer = 0;
+                try { saveData(); } catch (e) { /* ignore */ }
+            }, 220);
+        }
+    }
+    function aElectricApplyOptions(patch, immediate) {
+        const next = Object.assign({}, aElectricGetOptions(), patch || {});
+        if (patch && patch.color != null && patch.preset == null) next.preset = aEbPresetForColor(next.color);
+        db.aModeElectricOptions = next;
+        if (aElectricCtrl && typeof aElectricCtrl.setOptions === 'function') {
+            try { aElectricCtrl.setOptions(next); } catch (e) { /* ignore */ }
+        }
+        aElectricSyncPreview(next);
+        aElectricPersist(!!immediate);
+        return next;
+    }
+    function aEnsureElectric() {
+        if (aElectricCtrl && aElectricCtrl.canvas && aElectricCtrl.canvas.isConnected) return aElectricCtrl;
+        const composer = document.querySelector('#a-app .a-composer');
+        if (!composer || !window.AElectricBorder || typeof window.AElectricBorder.create !== 'function') return null;
+        aElectricCtrl = window.AElectricBorder.create(composer, Object.assign({}, aElectricGetOptions(), {
+            glowColor: null, theme: 'dark'
+        }));
+        return aElectricCtrl;
+    }
+
+    // ==================== 底栏语音胶囊（React Bits micro/voice-pill，向右展开）+ 本地听写 ====================
+    // 点击 #a-voice 不再打开旧语音弹窗：按钮原地向右展开成深色胶囊（计时 + 音波 + 停止方块），
+    // 识别优先用原生壳本地 SFSpeechRecognizer（Capacitor OctoSpeech），其次 Web Speech API；
+    // 识别文字直接写进 #a-box 输入框，不自动发送，不弹任何窗。
+    let aVp = null;
+    const A_VP_LOOP = 4.8;
+    const A_VP_SYLLABLES = [
+        [0.1, 0.16, 0.9], [0.3, 0.12, 0.7], [0.5, 0.2, 1], [0.95, 0.14, 0.8],
+        [1.15, 0.1, 0.6], [1.3, 0.22, 0.95], [1.9, 0.16, 0.85], [2.12, 0.12, 0.7],
+        [2.3, 0.18, 0.9], [2.55, 0.1, 0.5], [3.05, 0.24, 1], [3.4, 0.12, 0.75], [3.6, 0.16, 0.9]
+    ];
+    const A_VP_MAX_HIST = 80;
+    const A_VP_SAMPLE_TIME = 1 / 15;
+    const A_VP_CANCEL_DIST = 64;
+    const A_VP_HOLD_AFTER = 300;
+    const A_VP_SLIDE_MIN = 4;
+
+    function aVoicePillActive() { return !!(aVp && aVp.active); }
+    function aVpToast(msg) {
+        try { if (typeof showToast === 'function') showToast(msg, 5000); } catch (e) { /* ignore */ }
+    }
+    function aVpLang() {
+        try { return localStorage.getItem('voice_lang') || 'zh-CN'; } catch (e) { return 'zh-CN'; }
+    }
+    function aVpNativeSpeech() {
+        try {
+            const Cap = window.Capacitor;
+            if (Cap && typeof Cap.isNativePlatform === 'function' && Cap.isNativePlatform()
+                && Cap.Plugins && Cap.Plugins.OctoSpeech) return Cap.Plugins.OctoSpeech;
+        } catch (e) { /* ignore */ }
+        return null;
+    }
+    function aVpSpeechErrorText(code) {
+        switch (code) {
+            case 'not-allowed':
+            case 'service-not-allowed':
+                return '麦克风权限被拒绝：请到系统设置里允许本应用使用麦克风后再试';
+            case 'audio-capture':
+                return '麦克风被占用或不可用，请关掉其他录音/通话应用后重试';
+            case 'network':
+                return '语音识别服务暂时不可用，请稍后再试';
+            case 'language-not-supported':
+                return '当前识别语言不可用，请在语音设置里换一种语言';
+            case 'native-error':
+                return '本地语音识别出错，请再试一次';
+            case 'start-failed':
+                return '语音识别启动失败，请再试一次';
+            default:
+                return '语音识别出错（' + (code || '未知') + '）';
+        }
+    }
+    function aVpSimLevel(t) {
+        const u = ((t % A_VP_LOOP) + A_VP_LOOP) % A_VP_LOOP;
+        let a = 0.06;
+        for (let i = 0; i < A_VP_SYLLABLES.length; i++) {
+            const s = A_VP_SYLLABLES[i][0], d = A_VP_SYLLABLES[i][1], p = A_VP_SYLLABLES[i][2];
+            const x = (u - s) / d;
+            if (x >= 0 && x <= 1) a = Math.max(a, p * 0.5 * (1 - Math.cos(2 * Math.PI * x)));
+        }
+        return a * (0.7 + 0.3 * Math.abs(Math.sin(2 * Math.PI * 7.1 * u)));
+    }
+    function aVpClock(ms) {
+        const s = Math.floor(Math.max(0, ms) / 1000);
+        return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+    function aVpWriteBox(value) {
+        const box = document.getElementById('a-box');
+        if (!box) return;
+        const next = String(value == null ? '' : value);
+        if (box.value === next) return;
+        box.value = next;
+        try { box.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
+    }
+    function aVpRemoveNativeHandles(s) {
+        if (!s || !s.handles || !s.handles.length) return;
+        const list = s.handles.splice(0);
+        list.forEach(h => { try { if (h && typeof h.remove === 'function') h.remove(); } catch (e) { /* ignore */ } });
+    }
+    function aVpCleanupEngine(s) {
+        if (!s) return;
+        clearTimeout(s.cleanupTimer);
+        s.cleanupTimer = 0;
+        const eng = s.engine;
+        s.engine = null;
+        if (eng && eng.type === 'web' && eng.recog) {
+            const r = eng.recog;
+            try { r.onstart = r.onresult = r.onerror = r.onend = null; } catch (e) { /* ignore */ }
+            try { if (typeof r.abort === 'function') r.abort(); else if (typeof r.stop === 'function') r.stop(); } catch (e) { /* ignore */ }
+        }
+        aVpRemoveNativeHandles(s);
+    }
+    function aVpStopEngineSoft(s) {
+        const eng = s && s.engine;
+        if (!eng) return;
+        if (eng.type === 'native') {
+            try { eng.native.stop(); } catch (e) { /* ignore */ }
+        } else if (eng.type === 'web' && eng.recog) {
+            const r = eng.recog;
+            try { r.onend = null; } catch (e) { /* ignore */ }
+            try { r.stop(); } catch (e) { /* ignore */ }
+        }
+    }
+    function aVpAbortEngine(s) {
+        if (!s) return;
+        const eng = s.engine;
+        if (eng) {
+            if (eng.type === 'native') {
+                try { eng.native.stop(); } catch (e) { /* ignore */ }
+            } else if (eng.type === 'web' && eng.recog) {
+                const r = eng.recog;
+                try { r.onstart = r.onresult = r.onerror = r.onend = null; } catch (e) { /* ignore */ }
+                try { if (typeof r.abort === 'function') r.abort(); else if (typeof r.stop === 'function') r.stop(); } catch (e) { /* ignore */ }
+            }
+        }
+        s.engine = null;
+        clearTimeout(s.cleanupTimer);
+        s.cleanupTimer = 0;
+        aVpRemoveNativeHandles(s);
+    }
+    function aVpHandleResult(s, text, isFinal, session) {
+        if (!s || session !== s.session) return;
+        if (s.active) {
+            s.lastText = String(text || '');
+            aVpWriteBox(s.baseText + s.lastText);
+            return;
+        }
+        // 停止后的 0.9 秒软收尾：原生/网页识别最后一条 final 可能晚到，用户没改过输入框就补上
+        if (s.finalizeSession === session) {
+            const t = String(text || '').trim();
+            if (!t) return;
+            const box = document.getElementById('a-box');
+            const committed = s.baseText + (s.committedText || '');
+            if (box && box.value === committed) {
+                s.committedText = t;
+                s.lastText = String(text || '');
+                aVpWriteBox(s.baseText + t);
+            }
+        }
+    }
+    function aVpFail(session, msg) {
+        const s = aVp;
+        if (!s || s.session !== session || !s.active) return;
+        const text = String(s.lastText || '').trim();
+        if (text) {
+            aVpStopCommit();
+        } else {
+            s.active = false;
+            aVpEndVisual(s);
+            aVpAbortEngine(s);
+            s.finalizeSession = 0;
+            aVpWriteBox(s.baseText);
+            refreshAReplyTrigger();
+        }
+        if (msg) aVpToast(msg);
+    }
+    function aVpStartEngine(s, session) {
+        const native = aVpNativeSpeech();
+        if (native && typeof native.start === 'function' && typeof native.addListener === 'function') {
+            s.engine = { type: 'native', native };
+            try {
+                s.handles.push(native.addListener('result', (ev) => {
+                    if (s.session !== session) return;
+                    const text = (ev && ev.text) || '';
+                    aVpHandleResult(s, text, !!(ev && ev.isFinal), session);
+                }));
+                s.handles.push(native.addListener('error', () => {
+                    if (s.session !== session || !s.active) return;
+                    aVpFail(session, aVpSpeechErrorText('native-error'));
+                }));
+                const p = native.start({ lang: aVpLang() });
+                Promise.resolve(p).catch(() => {
+                    if (s.session !== session) return;
+                    aVpFail(session, aVpSpeechErrorText('start-failed'));
+                });
+            } catch (e) {
+                s.engine = null;
+                aVpRemoveNativeHandles(s);
+                aVpToast(aVpSpeechErrorText('start-failed'));
+                return false;
+            }
+            return true;
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+            aVpToast('当前环境不支持语音识别，请用打字');
+            return false;
+        }
+        let r;
+        try { r = new SR(); } catch (e) {
+            aVpToast(aVpSpeechErrorText('start-failed'));
+            return false;
+        }
+        s.engine = { type: 'web', recog: r };
+        s.finalText = '';
+        try {
+            r.lang = aVpLang();
+            r.continuous = true;
+            r.interimResults = true;
+        } catch (e) { /* ignore */ }
+        r.onresult = (ev) => {
+            if (s.session !== session) return;
+            let fin = '', interim = '';
+            const results = ev && ev.results;
+            const start = ev && typeof ev.resultIndex === 'number' ? ev.resultIndex : 0;
+            if (results) {
+                for (let i = start; i < results.length; i++) {
+                    const res = results[i];
+                    const t = res && res[0] ? (res[0].transcript || '') : '';
+                    if (res && res.isFinal) fin += t; else interim += t;
+                }
+            }
+            if (fin) s.finalText += fin;
+            aVpHandleResult(s, (s.finalText || '') + interim, false, session);
+        };
+        r.onerror = (ev) => {
+            if (s.session !== session) return;
+            const code = (ev && ev.error) || '';
+            if (code === 'aborted' || code === 'no-speech') return;
+            aVpFail(session, aVpSpeechErrorText(code));
+        };
+        r.onend = () => {
+            if (s.session !== session) return;
+            // 部分浏览器说一段会自动结束；用户还在听写就续上
+            if (s.active && s.engine && s.engine.recog === r) {
+                setTimeout(() => {
+                    if (!s.active || s.session !== session || !s.engine || s.engine.recog !== r) return;
+                    try { r.start(); } catch (e) { /* ignore */ }
+                }, 180);
+            }
+        };
+        try {
+            r.start();
+        } catch (e) {
+            s.engine = null;
+            try { r.onresult = r.onerror = r.onend = null; } catch (e2) { /* ignore */ }
+            aVpToast(aVpSpeechErrorText('start-failed'));
+            return false;
+        }
+        return true;
+    }
+    function aVpDrawWave(s, level, dt) {
+        const canvas = s.wave;
+        if (!canvas) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const rect = canvas.getBoundingClientRect();
+        const W = Math.max(1, Math.round(rect.width * dpr));
+        const H = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== W || canvas.height !== H) {
+            canvas.width = W;
+            canvas.height = H;
+        }
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        s.acc = Math.max(s.acc, level);
+        s.tick += dt;
+        if (s.tick >= A_VP_SAMPLE_TIME) {
+            s.tick %= A_VP_SAMPLE_TIME;
+            s.hist.push(s.acc);
+            s.acc = 0;
+            if (s.hist.length > A_VP_MAX_HIST) s.hist.shift();
+        }
+        const bw = 2 * dpr;
+        const step = 3 * dpr;
+        const shift = (s.tick / A_VP_SAMPLE_TIME) * step;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = s.waveColor || '#18181b';
+        for (let i = 0; i < s.hist.length; i++) {
+            const v = s.hist[s.hist.length - 1 - i];
+            const x = i * step + shift; // 向右展开：最新音波贴着计时，旧条向右流走
+            if (x > W) break;
+            const h = Math.max(bw, (0.1 + 0.9 * v) * H);
+            const fade = 1 - Math.max(0, Math.min(1, x / Math.max(1, W)));
+            const t = Math.max(0, Math.min(1, fade / 0.55));
+            ctx.globalAlpha = (0.35 + 0.65 * v) * (t * t * (3 - 2 * t));
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(x, (H - h) / 2, bw, h, bw / 2);
+            else ctx.rect(x, (H - h) / 2, bw, h);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+    }
+    function aVpFrame(now) {
+        const s = aVp;
+        if (!s || !s.active) return;
+        const dt = Math.min((now - s.last) / 1000, 0.05);
+        s.last = now;
+        const target = aVpSimLevel((now - s.startedAt) / 1000);
+        const tau = Math.max(1, target > s.env ? 40 : 240) / 1000;
+        s.env += (target - s.env) * (1 - Math.exp(-dt / tau));
+        if (s.timeEl) {
+            const text = aVpClock(now - s.startedAt);
+            if (s.timeEl.textContent !== text) s.timeEl.textContent = text;
+        }
+        aVpDrawWave(s, s.env, dt);
+        s.raf = requestAnimationFrame(aVpFrame);
+    }
+    function aVpResetSlide() {
+        const s = aVp;
+        if (!s) return;
+        s.sliding = false;
+        try { s.btn.removeAttribute('data-sliding'); s.btn.style.setProperty('--vp-cancel', '0'); s.btn.style.setProperty('--vp-slide', '0px'); } catch (e) { /* ignore */ }
+    }
+    function aVpEndVisual(s) {
+        if (!s) return;
+        if (s.raf) cancelAnimationFrame(s.raf);
+        s.raf = 0;
+        s.pointerId = null;
+        s.sliding = false;
+        try {
+            s.btn.classList.remove('a-vp-on', 'a-vp-pressed');
+            s.btn.removeAttribute('data-sliding');
+            s.btn.style.setProperty('--vp-cancel', '0');
+            s.btn.style.setProperty('--vp-slide', '0px');
+            s.btn.setAttribute('aria-pressed', 'false');
+            s.btn.setAttribute('data-state', 'idle');
+        } catch (e) { /* ignore */ }
+    }
+    function aVpStart() {
+        const s = aVp;
+        if (!s || s.active) return;
+        aVpAbortEngine(s);
+        clearTimeout(s.cleanupTimer);
+        s.cleanupTimer = 0;
+        const box = document.getElementById('a-box');
+        s.baseText = box ? box.value : '';
+        s.lastText = '';
+        s.finalText = '';
+        s.committedText = '';
+        s.finalizeSession = 0;
+        s.session = (s.session || 0) + 1;
+        s.active = true;
+        s.startedAt = performance.now();
+        s.last = s.startedAt;
+        s.env = 0;
+        s.hist = new Array(A_VP_MAX_HIST).fill(0);
+        s.tick = 0;
+        s.acc = 0;
+        s.sliding = false;
+        const btn = s.btn;
+        btn.classList.add('a-vp-on');
+        s.waveColor = '#18181b';
+        try { s.waveColor = (getComputedStyle(btn).getPropertyValue('--vp-accent') || '').trim() || '#18181b'; } catch (e) { /* ignore */ }
+        btn.classList.remove('a-vp-pressed');
+        btn.removeAttribute('data-sliding');
+        btn.style.setProperty('--vp-cancel', '0');
+        btn.style.setProperty('--vp-slide', '0px');
+        btn.setAttribute('aria-pressed', 'true');
+        btn.setAttribute('data-state', 'listening');
+        if (s.timeEl) s.timeEl.textContent = '0:00';
+        if (s.wave) {
+            const ctx = s.wave.getContext('2d');
+            if (ctx) { try { ctx.clearRect(0, 0, s.wave.width, s.wave.height); } catch (e) { /* ignore */ } }
+        }
+        const panel = document.getElementById('chat-expansion-panel');
+        if (panel && panel.classList.contains('visible') && typeof showPanel === 'function') showPanel('none');
+        const ok = aVpStartEngine(s, s.session);
+        if (!ok) {
+            s.active = false;
+            aVpEndVisual(s);
+            aVpCleanupEngine(s);
+            refreshAReplyTrigger();
+            return;
+        }
+        s.raf = requestAnimationFrame(aVpFrame);
+        refreshAReplyTrigger(); // 录音中隐藏星芒，展开方向保持干净
+    }
+    function aVpStopCommit() {
+        const s = aVp;
+        if (!s || !s.active) return;
+        const session = s.session;
+        const text = String(s.lastText || '').trim();
+        s.active = false;
+        aVpEndVisual(s);
+        aVpStopEngineSoft(s);
+        if (text) {
+            s.committedText = text;
+            aVpWriteBox(s.baseText + text);
+            s.finalizeSession = session;
+            clearTimeout(s.cleanupTimer);
+            s.cleanupTimer = setTimeout(() => {
+                if (s.session !== session) return;
+                s.finalizeSession = 0;
+                aVpCleanupEngine(s);
+            }, 900);
+        } else {
+            s.finalizeSession = 0;
+            aVpWriteBox(s.baseText);
+            aVpCleanupEngine(s);
+            aVpToast('没有识别到语音内容，请再说一次');
+        }
+        refreshAReplyTrigger();
+    }
+    function aVpCancel() {
+        const s = aVp;
+        if (!s || !s.active) return;
+        s.active = false;
+        aVpEndVisual(s);
+        aVpAbortEngine(s);
+        s.finalizeSession = 0;
+        aVpWriteBox(s.baseText);
+        refreshAReplyTrigger();
+    }
+    function setupAVoicePill() {
+        const btn = document.getElementById('a-voice');
+        if (!btn) return;
+        const wave = btn.querySelector('.a-vp-wave');
+        if (wave) { wave.width = 1; wave.height = 1; }
+        aVp = {
+            btn, wave,
+            timeEl: btn.querySelector('.a-vp-time'),
+            active: false, session: 0, baseText: '', lastText: '', finalText: '', interimText: '',
+            committedText: '', finalizeSession: 0, engine: null, handles: [], cleanupTimer: 0,
+            pointerId: null, ownPress: false, downX: 0, downAt: 0, sliding: false, lastPointerTs: 0,
+            suppressClick: false, suppressTimer: 0,
+            raf: 0, last: 0, startedAt: 0, env: 0, hist: new Array(A_VP_MAX_HIST).fill(0), tick: 0, acc: 0
+        };
+        const s = aVp;
+
+        btn.addEventListener('pointerdown', (e) => {
+            if (e && e.isPrimary === false) return;
+            if (e && e.pointerType === 'mouse' && e.button !== 0) return;
+            s.lastPointerTs = performance.now();
+            clearTimeout(s.suppressTimer);
+            s.suppressClick = true; // 本次指针序列结束后紧跟的 click 不再二次触发
+            if (s.pointerId !== null) return;
+            s.pointerId = e.pointerId;
+            s.downX = e.clientX;
+            s.downAt = (typeof e.timeStamp === 'number' && e.timeStamp > 0) ? e.timeStamp : performance.now(); // 用事件时间戳，主线程卡顿时短按也不会被误判成长按
+            try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+            btn.classList.add('a-vp-pressed');
+            s.ownPress = !s.active;
+            if (!s.active) aVpStart();
+            if (e.cancelable) e.preventDefault();
+        });
+        btn.addEventListener('pointermove', (e) => {
+            if (!s || s.pointerId !== e.pointerId || !s.active || !s.ownPress) return;
+            const dx = e.clientX - s.downX;
+            if (!s.sliding && dx > -A_VP_SLIDE_MIN) return;
+            s.sliding = true;
+            btn.setAttribute('data-sliding', '');
+            const pull = Math.min(A_VP_CANCEL_DIST + 24, Math.max(0, -dx));
+            const progress = Math.min(1, pull / A_VP_CANCEL_DIST);
+            btn.style.setProperty('--vp-cancel', progress.toFixed(3));
+            btn.style.setProperty('--vp-slide', (-pull * 0.25).toFixed(1) + 'px');
+            if (progress >= 1) {
+                s.pointerId = null;
+                s.lastPointerTs = performance.now();
+                clearTimeout(s.suppressTimer);
+                s.suppressTimer = setTimeout(() => { s.suppressClick = false; }, 2500);
+                btn.classList.remove('a-vp-pressed');
+                aVpResetSlide();
+                try { if (btn.hasPointerCapture(e.pointerId)) btn.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                aVpCancel();
+            }
+        });
+        const onUp = (e) => {
+            if (!s || s.pointerId !== e.pointerId) return;
+            s.pointerId = null;
+            s.lastPointerTs = performance.now(); // 真实指针抬起后紧跟着的 click 一律忽略（长按后抬起也不会被误当成再点一下）
+            clearTimeout(s.suppressTimer);
+            s.suppressTimer = setTimeout(() => { s.suppressClick = false; }, 2500); // 若本次指针序列没有产生 click（滑出/取消），过一会儿恢复键盘激活
+            btn.classList.remove('a-vp-pressed');
+            const wasSliding = s.sliding;
+            if (wasSliding) aVpResetSlide();
+            try { if (btn.hasPointerCapture(e.pointerId)) btn.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+            if (e.type !== 'pointerup' && s.active) aVpCancel();
+            if (!s.active) return;
+            if (e.type !== 'pointerup') return;
+            const held = ((typeof e.timeStamp === 'number' && e.timeStamp > 0) ? e.timeStamp : performance.now()) - s.downAt;
+            if (s.ownPress) {
+                if (held >= A_VP_HOLD_AFTER) aVpStopCommit(); // 按住说话：松手结束
+                // 短按：保持听写（再点一下结束），与官网 mode=auto 一致
+            } else {
+                aVpStopCommit(); // 录音中再点一下：结束
+            }
+        };
+        btn.addEventListener('pointerup', onUp);
+        btn.addEventListener('pointercancel', onUp);
+        btn.addEventListener('lostpointercapture', onUp);
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+        btn.addEventListener('click', () => {
+            if (s.suppressClick) { s.suppressClick = false; clearTimeout(s.suppressTimer); return; } // 真实指针点击已在 pointerup 处理
+            if (performance.now() - (s.lastPointerTs || 0) < 700) return;
+            if (s.active) aVpStopCommit(); else aVpStart();
+        });
+        // 点页面其他位置 / 切后台：结束并保留已识别文字
+        document.addEventListener('pointerdown', (e) => {
+            if (!aVoicePillActive()) return;
+            const t = e.target;
+            if (t && typeof t.closest === 'function' && t.closest('#a-voice')) return;
+            aVpStopCommit();
+        }, true);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && aVoicePillActive()) {
+                e.preventDefault();
+                aVpCancel();
+            }
+        });
+        window.addEventListener('blur', () => { if (aVoicePillActive()) aVpStopCommit(); });
+        document.addEventListener('visibilitychange', () => { if (document.hidden && aVoicePillActive()) aVpStopCommit(); });
+    }
+
+    // ==================== 语音图标样式（默认麦克风 / React Bits Strands 光丝球） ====================
+    // db.aVoiceIconStyle: 'mic'（默认，麦克风图标）| 'strands'（Strands 光丝，参数面板可调 + 实时预览）
+    // db.aVoiceStrands: Strands 参数（默认 Ember 余烬配色，对齐 reactbits.dev/animations/strands?preset=ember…
+    //                   参数范围 / 预置 / 默认值全部照官网 StrandsDemo 的 Customize 面板）
+    let aVoiceOrbCtrl = null;       // 底栏语音按钮里的 Strands 实例
+    let aVoicePreviewCtrl = null;   // 设置面板里的实时预览实例
+    let aVoiceSaveTimer = 0;
+
+    const A_VS_PRESETS = [
+        { id: 'siri', label: 'Siri', patch: {} },
+        { id: 'listening', label: 'Listening 聆听', patch: { listening: true } },
+        { id: 'calm', label: 'Calm 平静', patch: { energy: 0 } },
+        { id: 'ribbon', label: 'Ribbon 光带', patch: { glass: false } },
+        { id: 'aurora', label: 'Aurora 极光', patch: { colors: ['#00e08a', '#3dffb0', '#00c2a8', '#c8fff0', '#7fe3ff', '#2f6bff', '#6a4dff'] } },
+        { id: 'ember', label: 'Ember 余烬', patch: { colors: ['#ff2a1f', '#ff5a2e', '#ff7a1a', '#ffe2a8', '#ffb37a', '#ff3d2e', '#c42a6a'] } }
+    ];
+    // LOOK：切预设时会被重置的参数（对齐官网 applyPreset）
+    const A_VS_LOOK_DEFAULTS = Object.freeze({
+        colors: ['#d95b56', '#ba5046', '#ffa24c', '#ffe0b3', '#93f1ff', '#3569fa', '#193d9b'],
+        count: 3, speed: 1, amplitude: 1, waviness: 1, energy: 0.65,
+        thickness: 1, spread: 1, glow: 1, taper: 1, intensity: 1, saturation: 1,
+        hueShift: 0, scale: 1, glass: true, glassSize: 1, refraction: 1, rim: 1, dispersion: 1,
+        listening: false
+    });
+    const A_VS_DEFAULTS = Object.freeze(Object.assign({}, A_VS_LOOK_DEFAULTS, {
+        preset: 'ember',
+        colors: ['#ff2a1f', '#ff5a2e', '#ff7a1a', '#ffe2a8', '#ffb37a', '#ff3d2e', '#c42a6a'],
+        interactive: true, clickPulse: true, intro: true
+    }));
+    const A_VS_SLIDERS = [
+        { key: 'count', label: '股数', min: 1, max: 3, step: 1 },
+        { key: 'speed', label: '速度', min: 0, max: 2.5, step: 0.05 },
+        { key: 'amplitude', label: '振幅', min: 0, max: 2, step: 0.05 },
+        { key: 'waviness', label: '波曲', min: 0.4, max: 2.5, step: 0.05 },
+        { key: 'energy', label: '活力', min: 0, max: 1, step: 0.01 },
+        { key: 'thickness', label: '粗细', min: 0.3, max: 2.5, step: 0.05 },
+        { key: 'spread', label: '展开', min: 0, max: 2.5, step: 0.05 },
+        { key: 'glow', label: '光晕', min: 0, max: 2.5, step: 0.05 },
+        { key: 'taper', label: '收束', min: 0.3, max: 3, step: 0.05 },
+        { key: 'intensity', label: '亮度', min: 0.2, max: 2, step: 0.05 },
+        { key: 'saturation', label: '饱和度', min: 0, max: 2, step: 0.05 },
+        { key: 'hueShift', label: '色相偏移', min: 0, max: 1, step: 0.01 },
+        { key: 'scale', label: '光宽', min: 0.5, max: 1.6, step: 0.05 },
+        { key: 'glassSize', label: '玻璃大小', min: 0.5, max: 1.15, step: 0.01, glassOnly: true },
+        { key: 'refraction', label: '折射', min: 0, max: 2, step: 0.05, glassOnly: true },
+        { key: 'rim', label: '边缘高光', min: 0, max: 2.5, step: 0.05, glassOnly: true },
+        { key: 'dispersion', label: '色散', min: 0, max: 2.5, step: 0.05, glassOnly: true }
+    ];
+    const A_VS_SLIDER_MAP = {};
+    A_VS_SLIDERS.forEach(s => { A_VS_SLIDER_MAP[s.key] = s; });
+    const A_VS_HEX_RE = /^#[0-9a-f]{6}$/i;
+
+    function aVoiceStyle() { return (db && db.aVoiceIconStyle === 'strands') ? 'strands' : 'mic'; }
+    function aVsFormatVal(meta, v) {
+        const dec = aEbStepDecimals(meta.step);
+        const n = dec > 0 ? Number(Number(v).toFixed(dec)) : Math.round(Number(v));
+        return String(n);
+    }
+    function aVsNormalizeNum(key, raw) {
+        const meta = A_VS_SLIDER_MAP[key];
+        if (!meta) return Number(raw) || 0;
+        let v = Number(raw);
+        if (!isFinite(v)) v = A_VS_DEFAULTS[key];
+        v = Math.max(meta.min, Math.min(meta.max, v));
+        if (meta.step >= 1) v = Math.round(v);
+        else v = Number(v.toFixed(aEbStepDecimals(meta.step)));
+        return v;
+    }
+    function aVsCleanColors(raw) {
+        if (!Array.isArray(raw)) return null;
+        const list = raw.map(c => String(c || '').trim().toLowerCase()).filter(c => A_VS_HEX_RE.test(c)).slice(0, 8);
+        return list.length ? list : null;
+    }
+    function aVsPresetByColors(colors) {
+        const key = colors.join(',');
+        const hit = A_VS_PRESETS.find(p => p.patch && p.patch.colors && p.patch.colors.join(',') === key);
+        return hit ? hit.id : 'custom';
+    }
+    function aVoiceGetOptions() {
+        const d = A_VS_DEFAULTS;
+        const raw = (db && db.aVoiceStrands && typeof db.aVoiceStrands === 'object') ? db.aVoiceStrands : {};
+        const colors = aVsCleanColors(raw.colors) || d.colors.slice();
+        const out = {
+            colors,
+            preset: (typeof raw.preset === 'string' && raw.preset) ? raw.preset : aVsPresetByColors(colors),
+            glass: raw.glass !== false,
+            listening: raw.listening === true,
+            interactive: raw.interactive !== false,
+            clickPulse: raw.clickPulse !== false,
+            intro: raw.intro !== false
+        };
+        A_VS_SLIDERS.forEach(meta => { out[meta.key] = aVsNormalizeNum(meta.key, raw[meta.key] != null ? raw[meta.key] : d[meta.key]); });
+        return out;
+    }
+    function aVoicePersist(immediate) {
+        if (aVoiceSaveTimer) { clearTimeout(aVoiceSaveTimer); aVoiceSaveTimer = 0; }
+        if (immediate) {
+            try { saveData(); } catch (e) { /* ignore */ }
+        } else {
+            aVoiceSaveTimer = setTimeout(() => {
+                aVoiceSaveTimer = 0;
+                try { saveData(); } catch (e) { /* ignore */ }
+            }, 220);
+        }
+    }
+    function aVoiceSyncInstances(next) {
+        [aVoiceOrbCtrl, aVoicePreviewCtrl].forEach(ctrl => {
+            if (!ctrl || typeof ctrl.setOptions !== 'function') return;
+            try { ctrl.setOptions(next); } catch (e) { /* ignore */ }
+        });
+    }
+    function aVoiceApplyOptions(patch, immediate) {
+        const next = Object.assign({}, aVoiceGetOptions(), patch || {});
+        if (patch && patch.colors && patch.preset == null) next.preset = aVsPresetByColors(next.colors);
+        db.aVoiceStrands = next;
+        aVoiceSyncInstances(next);
+        aVoicePersist(!!immediate);
+        return next;
+    }
+    function aVoiceApplyPreset(presetId) {
+        const p = A_VS_PRESETS.find(x => x.id === presetId);
+        if (!p) return aVoiceGetOptions();
+        const cur = aVoiceGetOptions();
+        const next = Object.assign({}, cur, A_VS_LOOK_DEFAULTS, { colors: A_VS_LOOK_DEFAULTS.colors.slice() });
+        if (p.patch && p.patch.colors) next.colors = p.patch.colors.slice();
+        Object.assign(next, p.patch || {});
+        next.preset = p.id;
+        db.aVoiceStrands = next;
+        aVoiceSyncInstances(next);
+        aVoicePersist(true);
+        return next;
+    }
+    function aVoiceDestroyOrb() {
+        if (!aVoiceOrbCtrl) return;
+        try { aVoiceOrbCtrl.destroy(); } catch (e) { /* ignore */ }
+        aVoiceOrbCtrl = null;
+    }
+    /* 按当前样式刷新底栏语音按钮：mic → 麦克风图标；strands → 挂 Strands 画布（WebGL2 不可用时仍用麦克风） */
+    function applyAVoiceIcon() {
+        const btn = document.getElementById('a-voice');
+        if (!btn) return;
+        const orb = btn.querySelector('.a-voice-orb');
+        if (aVoiceStyle() !== 'strands' || !window.MieStrands || typeof window.MieStrands.create !== 'function') {
+            btn.classList.remove('a-voice--strands');
+            aVoiceDestroyOrb();
+            return;
+        }
+        if (!aVoiceOrbCtrl || !aVoiceOrbCtrl.canvas || !aVoiceOrbCtrl.canvas.isConnected) {
+            aVoiceDestroyOrb();
+            if (!orb) return;
+            orb.innerHTML = '';
+            aVoiceOrbCtrl = window.MieStrands.create(orb, aVoiceGetOptions());
+            if (!aVoiceOrbCtrl) {
+                // 拿不到 WebGL2：保持默认麦克风图标
+                btn.classList.remove('a-voice--strands');
+                return;
+            }
+        }
+        btn.classList.add('a-voice--strands');
+        try { aVoiceOrbCtrl.setOptions(aVoiceGetOptions()); } catch (e) { /* ignore */ }
+        try { aVoiceOrbCtrl.resize(); } catch (e) { /* ignore */ }
+    }
+    function aVoiceDestroyPreview() {
+        if (!aVoicePreviewCtrl) return;
+        try { aVoicePreviewCtrl.destroy(); } catch (e) { /* ignore */ }
+        aVoicePreviewCtrl = null;
+    }
+    function aVoiceEnsurePreview() {
+        const box = document.getElementById('a-vs-preview');
+        if (!box || !window.MieStrands || typeof window.MieStrands.create !== 'function') return null;
+        if (aVoicePreviewCtrl && aVoicePreviewCtrl.canvas && aVoicePreviewCtrl.canvas.isConnected && aVoicePreviewCtrl.canvas.parentNode === box) {
+            try { aVoicePreviewCtrl.setOptions(aVoiceGetOptions()); } catch (e) { /* ignore */ }
+            return aVoicePreviewCtrl;
+        }
+        aVoiceDestroyPreview();
+        box.innerHTML = '';
+        aVoicePreviewCtrl = window.MieStrands.create(box, aVoiceGetOptions());
+        if (aVoicePreviewCtrl) {
+            try { aVoicePreviewCtrl.restart(); } catch (e) { /* ignore */ }
+        }
+        return aVoicePreviewCtrl;
+    }
+
+    // ==================== 发送按钮样式（iOS 液态玻璃 / React Bits SlingButton 吊带） ====================
+    // 默认沿用原来的液态玻璃箭头；切到 Sling 后底栏发送键换成 React Bits micro/sling-button 的圆钮：
+    // 可点击发送，也可按住拖动蓄力、松手弹射（参数全部收在弹窗里，实时预览）。
+    // 尺寸默认 34px：整枚按钮（含外圈底座）的外径，与底栏 iOS 液态玻璃发送键 / 星芒触发回复按钮（34×34）同大小
+    const A_SLING_DEFAULTS = Object.freeze({
+        padColor: '#f5f5f5', iconColor: '#18181b', accentColor: '#18181b', wellColor: 'rgba(124, 136, 152, 0.26)', bandColor: '#52525b',
+        size: 34, strokeWidth: 3, armAt: 48, maxPull: 160, launchSpeed: 2600, recoil: 0.2, flight: 120,
+        particles: 14, spread: 60, axis: 'any', tapSends: true
+    });
+    const A_SLING_COLORS = [
+        { key: 'padColor', label: '按钮底色' },
+        { key: 'iconColor', label: '图标颜色' },
+        { key: 'accentColor', label: '强调色' },
+        { key: 'wellColor', label: '底座颜色' },
+        { key: 'bandColor', label: '弹力带色' }
+    ];
+    const A_SLING_SLIDERS = [
+        { key: 'size', label: '尺寸', min: 24, max: 96, step: 1, unit: 'px' },
+        { key: 'strokeWidth', label: '描边粗细', min: 1, max: 8, step: 0.5, unit: 'px' },
+        { key: 'armAt', label: '蓄力距离', min: 12, max: 120, step: 1, unit: 'px' },
+        { key: 'maxPull', label: '最大拉伸', min: 80, max: 320, step: 5, unit: 'px' },
+        { key: 'launchSpeed', label: '弹射速度', min: 400, max: 6000, step: 100, unit: 'px/s' },
+        { key: 'recoil', label: '回弹', min: 0, max: 1, step: 0.05, unit: '' },
+        { key: 'flight', label: '飞行距离', min: 20, max: 400, step: 5, unit: 'px' },
+        { key: 'particles', label: '粒子数', min: 0, max: 28, step: 1, unit: '' },
+        { key: 'spread', label: '散射角', min: 0, max: 180, step: 5, unit: '°' }
+    ];
+    const A_SLING_SLIDER_MAP = {};
+    A_SLING_SLIDERS.forEach(s => { A_SLING_SLIDER_MAP[s.key] = s; });
+    let aSendSlingCtrl = null;
+    let aSlPreviewCtrl = null;
+    let aSlingSaveTimer = 0;
+
+    function aSendStyle() { return (db && db.aSendStyle === 'sling') ? 'sling' : 'glass'; }
+    // 一次性迁移：旧版默认尺寸 56px 对底栏来说偏大，改用 34px（与液态玻璃发送键一致）
+    function aMigrateSlingSize() {
+        if (!db || db.aSlingSizeV2 === true) return;
+        const raw = db.aSlingOptions;
+        if (raw && typeof raw === 'object' && Number(raw.size) === 56) {
+            db.aSlingOptions = Object.assign({}, raw, { size: A_SLING_DEFAULTS.size });
+            try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSlingOptions']); } catch (e) { /* ignore */ }
+        }
+        db.aSlingSizeV2 = true;
+        try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSlingSizeV2']); } catch (e) { /* ignore */ }
+    }
+    // 颜色：支持 #rrggbb 与 rgba(...)（底座默认是透明白）
+    const A_SL_RGBA_RE = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0|1|0?\.\d+))?\s*\)$/i;
+    function aSlColorValid(v) { v = String(v || '').trim(); return A_VS_HEX_RE.test(v) || A_SL_RGBA_RE.test(v); }
+    function aSlColorToHex(v) {
+        v = String(v || '').trim();
+        if (A_VS_HEX_RE.test(v)) return v.toLowerCase();
+        const m = A_SL_RGBA_RE.exec(v);
+        if (!m) return '#ffffff';
+        const h = n => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0');
+        return ('#' + h(m[1]) + h(m[2]) + h(m[3])).toLowerCase();
+    }
+    function aSlColorAlpha(v) {
+        const m = A_SL_RGBA_RE.exec(String(v || '').trim());
+        if (!m) return 1;
+        const a = m[4] === undefined ? 1 : parseFloat(m[4]);
+        return isFinite(a) ? Math.max(0, Math.min(1, a)) : 1;
+    }
+    function aSlColorLabel(v) {
+        const hex = aSlColorToHex(v).toUpperCase();
+        const a = aSlColorAlpha(v);
+        return a < 1 ? hex + ' ' + Math.round(a * 100) + '%' : hex;
+    }
+    function aSlHexToRgba(hex, a) {
+        const h = aSlColorToHex(hex);
+        const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
+        return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + Number(a.toFixed(2)) + ')';
+    }
+    // 一次性迁移：旧版默认底座是黑圈 #27272a，改成透明的白色（0.38 白）
+    function aMigrateSlingWell() {
+        if (!db || db.aSlingWellV3 === true) return;
+        const raw = db.aSlingOptions;
+        const wc = raw && typeof raw === 'object' ? String(raw.wellColor || '').trim().toLowerCase() : '';
+        if (wc === '#27272a' || wc === '#27272aee') {
+            db.aSlingOptions = Object.assign({}, raw, { wellColor: A_SLING_DEFAULTS.wellColor });
+            try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSlingOptions']); } catch (e) { /* ignore */ }
+        }
+        db.aSlingWellV3 = true;
+        try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSlingWellV3']); } catch (e) { /* ignore */ }
+    }
+    // 一次性迁移：旧版"透明白"底座 rgba(255,255,255,0.38) 在白色底栏上几乎看不见，外框显得小一圈；
+    // 换成带一点冷灰蓝的淡色玻璃底座（低饱和、同透明度级别，不会突兀），外框一眼可见
+    function aMigrateSlingWellV5() {
+        if (!db || db.aSlingWellV5 === true) return;
+        const raw = db.aSlingOptions;
+        const wc = raw && typeof raw === 'object' ? String(raw.wellColor || '').replace(/\s+/g, '').toLowerCase() : '';
+        if (wc === 'rgba(255,255,255,0.38)' || wc === 'rgb(255,255,255)') {
+            db.aSlingOptions = Object.assign({}, raw, { wellColor: A_SLING_DEFAULTS.wellColor });
+            try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSlingOptions']); } catch (e) { /* ignore */ }
+        }
+        db.aSlingWellV5 = true;
+        try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSlingWellV5']); } catch (e) { /* ignore */ }
+    }
+    // 一次性迁移：旧版默认强调色是近白 #f5f5f5（深色底上才看得见），浅色聊天底栏里拖拽时的带子/进度弧/粒子全隐身，
+    // 默认改为和图标一致的深色 #18181b，浅色底栏上清晰可见
+    function aMigrateSlingAccent() {
+        if (!db || db.aSlingAccentV4 === true) return;
+        const raw = db.aSlingOptions;
+        const ac = raw && typeof raw === 'object' ? String(raw.accentColor || '').trim().toLowerCase() : '';
+        if (ac === '#f5f5f5') {
+            db.aSlingOptions = Object.assign({}, raw, { accentColor: A_SLING_DEFAULTS.accentColor });
+            try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSlingOptions']); } catch (e) { /* ignore */ }
+        }
+        db.aSlingAccentV4 = true;
+        try { if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSlingAccentV4']); } catch (e) { /* ignore */ }
+    }
+    function aSlFormatVal(meta, v) {
+        const dec = aEbStepDecimals(meta.step);
+        const n = dec > 0 ? Number(Number(v).toFixed(dec)) : Math.round(Number(v));
+        return String(n) + (meta.unit || '');
+    }
+    function aSlNormalizeNum(key, raw) {
+        const meta = A_SLING_SLIDER_MAP[key];
+        if (!meta) return Number(raw) || 0;
+        let v = Number(raw);
+        if (!isFinite(v)) v = A_SLING_DEFAULTS[key];
+        v = Math.max(meta.min, Math.min(meta.max, v));
+        if (meta.step >= 1) v = Math.round(v);
+        else v = Number(v.toFixed(aEbStepDecimals(meta.step)));
+        return v;
+    }
+    function aSlingGetOptions() {
+        const d = A_SLING_DEFAULTS;
+        const raw = (db && db.aSlingOptions && typeof db.aSlingOptions === 'object') ? db.aSlingOptions : {};
+        const out = {};
+        A_SLING_COLORS.forEach(c => {
+            const v = String(raw[c.key] || '').trim().toLowerCase();
+            out[c.key] = aSlColorValid(v) ? v : d[c.key];
+        });
+        A_SLING_SLIDERS.forEach(meta => { out[meta.key] = aSlNormalizeNum(meta.key, raw[meta.key] != null ? raw[meta.key] : d[meta.key]); });
+        out.axis = (raw.axis === 'horizontal' || raw.axis === 'vertical') ? raw.axis : 'any';
+        out.tapSends = raw.tapSends !== false;
+        // 蓄力距离不能超过最大拉伸的 0.8 倍（原版 ARM = min(armAt, 0.8 * maxPull)）
+        const armCap = Math.max(1, Math.floor(out.maxPull * 0.8));
+        if (out.armAt > armCap) out.armAt = armCap;
+        return out;
+    }
+    // 圆钮质感：底色是默认的近白时，直接挂上顶栏/触发回复星芒同款的 iOS 液态玻璃引擎（LGGlassA.button），
+// 拿到一模一样的玻璃折射+高光；用户把「按钮底色」改成别的颜色时退回纯色，保证颜色参数仍有效
+function aSlGlassWanted(o) {
+        const pc = String((o && o.padColor) || '').trim().toLowerCase();
+        return pc === '#f5f5f5' || pc === '#ffffff';
+    }
+    function aSlSyncGlass(ctrl, o) {
+        const pad = ctrl && ctrl.pad;
+        if (!pad || !window.LGGlassA || typeof window.LGGlassA.button !== 'function') return;
+        /* 注意：玻璃引擎 destroy 后不会清 pad.__agController，是否已挂载以 dataset.agAttached + 画布为准 */
+        const attached = pad.dataset.agAttached != null && !!pad.querySelector('canvas[data-glass-canvas]');
+        if (aSlGlassWanted(o)) {
+            if (!attached) { try { window.LGGlassA.button(pad); } catch (e) { /* ignore */ } }
+        } else if (attached && pad.__agController) {
+            try { pad.__agController.destroy(); } catch (e) { /* ignore */ }
+        }
+    }
+    function aSlingSyncInstances(next) {
+        if (aSendSlingCtrl) { try { aSendSlingCtrl.setOptions(next); } catch (e) { /* ignore */ } aSlSyncGlass(aSendSlingCtrl, next); }
+        if (aSlPreviewCtrl) { try { aSlPreviewCtrl.setOptions(next); } catch (e) { /* ignore */ } aSlSyncGlass(aSlPreviewCtrl, next); }
+    }
+    function aSlingPersistNow() {
+        try {
+            if (typeof window.persistGlobalKeysNow === 'function') window.persistGlobalKeysNow(['aSendStyle', 'aSlingOptions']);
+        } catch (e) { /* ignore */ }
+    }
+    function aSlingPersist(immediate) {
+        if (aSlingSaveTimer) { clearTimeout(aSlingSaveTimer); aSlingSaveTimer = 0; }
+        if (immediate) {
+            aSlingPersistNow();   // 滑杆松手/开关切换：立刻单条落盘，马上刷新也不丢
+            try { saveData(); } catch (e) { /* ignore */ }
+        } else {
+            aSlingSaveTimer = setTimeout(() => {
+                aSlingSaveTimer = 0;
+                aSlingPersistNow();
+                try { saveData(); } catch (e) { /* ignore */ }
+            }, 220);
+        }
+    }
+    function aSlingApplyOptions(patch, immediate) {
+        const next = Object.assign({}, aSlingGetOptions(), patch || {});
+        db.aSlingOptions = next;
+        const norm = aSlingGetOptions();
+        db.aSlingOptions = norm;
+        aSlingSyncInstances(norm);
+        aSlingPersist(!!immediate);
+        return norm;
+    }
+    function aOnSlingSend() {
+        const send = document.getElementById('a-send');
+        if (send && send.classList.contains('a-stop-mode')) {
+            if (typeof abortAiReply === 'function') {
+                try { abortAiReply(); } catch (e) { console.error('[AMode] abort failed:', e); }
+            }
+            stopAElectricRun();
+            return;
+        }
+        aSend(false);
+        const b = document.getElementById('a-box');
+        if (b) { try { b.focus({ preventScroll: true }); } catch (e) { try { b.focus(); } catch (e2) { /* ignore */ } } }
+    }
+    /* 按当前样式刷新底栏发送按钮：glass → 原液态玻璃箭头；sling → 挂 MieSling 实例 */
+    function applyASendStyle() {
+        const app = document.getElementById('a-app');
+        if (!app) return;
+        const slot = document.getElementById('a-sling-slot');
+        const want = aSendStyle() === 'sling' && !!window.MieSling && !!slot;
+        app.classList.toggle('a-send-sling', want);
+        if (!want) {
+            if (aSendSlingCtrl) { try { aSendSlingCtrl.destroy(); } catch (e) { /* ignore */ } aSendSlingCtrl = null; }
+            if (slot) slot.innerHTML = '';
+        } else {
+            if (!aSendSlingCtrl || !aSendSlingCtrl.root || !aSendSlingCtrl.root.isConnected) {
+                slot.innerHTML = '';
+                aSendSlingCtrl = window.MieSling.create(slot, aSlingGetOptions(), { onSend: aOnSlingSend });
+            }
+            if (aSendSlingCtrl) {
+                try { aSendSlingCtrl.setOptions(aSlingGetOptions()); } catch (e) { /* ignore */ }
+                aSlSyncGlass(aSendSlingCtrl, aSlingGetOptions());
+                const send = document.getElementById('a-send');
+                try { aSendSlingCtrl.setIcon(send && send.classList.contains('a-stop-mode') ? 'stop' : 'up'); } catch (e) { /* ignore */ }
+            }
+        }
+        // 切回液态玻璃：#a-send 重新显形，玻璃引擎重测一次位置/尺寸
+        const sendBtn = document.getElementById('a-send');
+        if (sendBtn && sendBtn.__agController && typeof sendBtn.__agController.refresh === 'function') {
+            requestAnimationFrame(() => { try { if (sendBtn.isConnected) sendBtn.__agController.refresh(); } catch (e) { /* ignore */ } });
+        }
+    }
+    function setASendStopIcon(stop) {
+        const send = document.getElementById('a-send');
+        if (!send) return;
+        send.classList.toggle('a-stop-mode', !!stop);
+        const old = send.querySelector('svg');
+        if (old) old.outerHTML = svg(stop ? ICONS.stop : ICONS.up);
+        send.title = stop ? '暂停生成' : '发送';
+        send.setAttribute('aria-label', stop ? '暂停生成' : '发送');
+        // Sling 发送键同步换图标（回复中 → 停止方块；结束 → 箭头）
+        if (aSendSlingCtrl) { try { aSendSlingCtrl.setIcon(stop ? 'stop' : 'up'); } catch (e) { /* ignore */ } }
+    }
+    function setAElectricState(on, force) {
+        const want = !!on && (!!force || aElectricEnabled());
+        if (want) {
+            aElectricFadeToken++;
+            const ctrl = aEnsureElectric();
+            if (ctrl) {
+                try { ctrl.setActive(true); } catch (e) { /* ignore */ }
+                const composer = document.querySelector('#a-app .a-composer');
+                if (composer) composer.classList.add('a-eb-on');
+            }
+            setASendStopIcon(true);
+        } else {
+            const composer = document.querySelector('#a-app .a-composer');
+            setASendStopIcon(false);
+            const ctrl = aElectricCtrl;
+            const token = ++aElectricFadeToken;
+            const playing = !!(ctrl && (typeof ctrl.isActive === 'function' ? ctrl.isActive() : true));
+            if (!playing) {
+                if (composer) composer.classList.remove('a-eb-on');
+                return;
+            }
+            try { ctrl.setActive(false); } catch (e) { /* ignore */ }
+            /* 与 React Bits 原版一致：点停止方块 / 回复完成后不立刻把画布透明度切 0，
+               保留 .a-eb-on 让 WebGL 里的电流按原版 0.4s 指数衰减自然淡出，淡完再收起类名 */
+            let settled = false;
+            const finish = () => {
+                if (settled) return;
+                settled = true;
+                if (token !== aElectricFadeToken) return;
+                const comp = document.querySelector('#a-app .a-composer');
+                if (comp) comp.classList.remove('a-eb-on');
+            };
+            if (typeof ctrl.whenIdle === 'function') {
+                ctrl.whenIdle(finish);
+                setTimeout(finish, 3600); // 极端慢帧 / 后台标签页兜底
+            } else {
+                setTimeout(finish, 480);
+            }
+        }
+    }
+    function stopAElectricRun() {
+        if (!aElectricRun) {
+            // 兜底：即使状态标记丢了也确保按钮/画布复位
+            if (document.getElementById('a-send') && document.getElementById('a-send').classList.contains('a-stop-mode')) setAElectricState(false, true);
+            return;
+        }
+        aElectricRun = false;
+        setAElectricState(false, true);
+    }
+    function aReplyTriggerBusy() {
+        if (typeof isGenerating !== 'undefined' && isGenerating) return true;
+        if (aVoicePillActive()) return true; // 语音胶囊录音中不显示星芒，避免挤进展开区域
+        return aReplyPending.has(currentChatType + ':' + currentChatId);
+    }
+    function aChatInputFocused() {
+        const ae = document.activeElement;
+        const comp = document.querySelector('#a-app .a-composer');
+        return !!(ae && comp && comp.contains(ae));
+    }
+    function refreshAReplyTrigger() {
+        if (!isEnabled()) return;
+        const show = appVisible() && aLastTalkWho === 'me' && !aReplyTriggerBusy() && !aChatInputFocused();
+        const existing = document.querySelector('#a-app .a-reply-trigger');
+        if (show && !existing) mountAReplyTrigger();
+        else if (!show && existing) dismissAReplyTrigger();
+    }
+    function mountAReplyTrigger() {
+        const row = document.querySelector('#a-app .a-ctlrow');
+        const send = document.getElementById('a-send');
+        if (!row || !send) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'a-reply-trigger';
+        btn.title = '让 TA 回一句';
+        btn.setAttribute('aria-label', '让 TA 回一句');
+        btn.innerHTML = REPLY_TRIGGER_HTML;
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (aReplyTriggerBusy()) return;
+            if (typeof getAiReply !== 'function') return;
+            dismissAReplyTrigger();
+            aTriggerReply();
+        });
+        row.classList.add('has-reply-trigger');
+        const anchor = document.getElementById('a-sling-slot') || send;
+        row.insertBefore(btn, anchor);
+        /* 先按最终位置挂好玻璃，再用下一帧开始入场动画：避免镜片采样到缩放中的位置，
+           同时发送键位置由 .a-reply-reserve 占位保持不变，不会突然跳动 */
+        const attachGlass = () => {
+            if (!btn.isConnected) return false;
+            if (window.LGGlassA && typeof window.LGGlassA.button === 'function') {
+                window.LGGlassA.button(btn);
+                return true;
+            }
+            return false;
+        };
+        const playEnter = () => {
+            if (!btn.isConnected) return;
+            btn.classList.add('a-reply-show');
+        };
+        if (attachGlass()) {
+            requestAnimationFrame(playEnter);
+        } else {
+            requestAnimationFrame(playEnter);
+            setTimeout(attachGlass, 120);
+        }
+    }
+
     function aSync() {
         const log = document.getElementById('a-log');
         if (!log || !appVisible()) return;
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat || !chat.history) return;
+        // 背景每次都先贴一遍（设置里换了壁纸/调了模糊度、从设置返回聊天都要立刻生效，不被下面的早退挡掉）
+        applyChatBg(chat);
 
         const lastMsg = chat.history[chat.history.length - 1];
         const snap = [
             currentChatId, currentChatType, chat.history.length,
             lastMsg ? (lastMsg.id || lastMsg.timestamp || '') : '',
             chat.avatarMode || 'full',
+            chat.cotStyle === 'thoughtline' ? 1 : 0,
             bubbleOff() ? 1 : 0,
             chat.stardustEnabled === false ? 0 : 1,
             (chat.members || []).length,
@@ -649,7 +1846,25 @@
         bindADictHandlers();
         hideTypingIfReplied(chat);
         harvestSplashQuote(chat);
-        applyChatBg(chat);
+        /* 气泡进场动画（整列同推）：重建前先记下旧行位置，重建后按新旧 key 做位移/淡入 */
+        const aChatKey = currentChatId + ':' + currentChatType;
+        const aSameChat = log.dataset.aChatKey === aChatKey;
+        const aOldHistLen = parseInt(log.dataset.aHistLen || '0', 10);
+        let aOldRows = null;
+        if (aSameChat && chat.history.length > aOldHistLen) {
+            aOldRows = new Map();
+            const oldBox = log.getBoundingClientRect();
+            for (const el of log.children) {
+                const k = el.dataset.hKey;
+                if (!k) continue;
+                const r = el.getBoundingClientRect();
+                if (r.bottom < oldBox.top - 4 || r.top > oldBox.bottom + 4) continue;
+                aOldRows.set(k, r.top);
+            }
+        }
+        const aNewMsgs = (aSameChat && chat.history.length > aOldHistLen) ? chat.history.slice(aOldHistLen) : [];
+        log.dataset.aChatKey = aChatKey;
+        log.dataset.aHistLen = String(chat.history.length);
         log.innerHTML = '';
         // 头像显示模式（与 B 一致：full 全部 / merge 连续合并 / kkt 自己无头像 / hidden 隐藏）
         const avMode = chat.avatarMode || 'full';
@@ -668,16 +1883,66 @@
 
         let lastT = 0;
         let lastKey = null, lastTs = 0;
+        let lastTalkWho = null;
+        const applyAEmotext = (el) => {
+            if (el && window.MieEmoText) {
+                try { window.MieEmoText.apply(el, chat); } catch (e) { /* 忽略 */ }
+            }
+        };
+        // 操作键按「每一轮回复」挂：角色一轮里连发多条时，只挂在最后一条下面；
+// 下一轮角色回复的末条也保留自己的操作键。
+        const actEligible = new Set();
+        chat.history.forEach((m, i) => {
+            const inf = displayOf(m, chat);
+            if (inf.who !== 'ai' || !(inf.text || inf.imgs || inf.voice || inf.touch)) return;
+            let lastInRound = true;
+            for (let j = i + 1; j < chat.history.length; j++) {
+                const nf = displayOf(chat.history[j], chat);
+                if (nf.who === 'hide' || nf.who === 'thought' || nf.who === 'sys') continue;
+                if (nf.who === 'ai') lastInRound = false;
+                break;
+            }
+            if (lastInRound) actEligible.add(i);
+        });
+        // Thinking 条不单独占一行：先暂存，挂到后面那条角色回复的正文上方（第一个字上面）
+        const pendingThoughts = [];
+        const flushStandaloneThoughts = () => {
+            if (!pendingThoughts.length) return;
+            const row = document.createElement('div');
+            row.className = 'a-row thought';
+            if (avMode !== 'hidden') {
+                const sp = document.createElement('div');
+                sp.className = 'a-avatar ghost';
+                row.appendChild(sp);
+            }
+            const tbody = document.createElement('div');
+            tbody.className = 'a-body';
+            pendingThoughts.forEach(t => tbody.appendChild(buildThoughtPanel(t, chat)));
+            pendingThoughts.length = 0;
+            row.appendChild(tbody);
+            log.appendChild(row);
+        };
         chat.history.forEach((msg, index) => {
             const info = displayOf(msg, chat);
             if (info.who === 'hide' || (!info.text && !info.imgs && !info.voice && !info.touch)) return;
+            if (info.who !== 'thought' && info.who !== 'ai' && pendingThoughts.length) flushStandaloneThoughts();
             if (msg.timestamp - lastT > 10 * 60 * 1000 ||
                 new Date(msg.timestamp).toDateString() !== new Date(lastT).toDateString()) {
-                log.appendChild(timeDivider(msg.timestamp));
+                const td = timeDivider(msg.timestamp);
+                td.dataset.hKey = 't' + index;
+                log.appendChild(td);
             }
             lastT = msg.timestamp;
 
+            if (info.who === 'thought') {
+                pendingThoughts.push({ id: msg.id || '', text: info.text, ts: msg.timestamp || 0 });
+                lastKey = null;
+                lastTs = msg.timestamp;
+                return;
+            }
+
             const row = document.createElement('div');
+            row.dataset.hKey = 'm' + index;
             const senderKey = msg.role === 'user' ? 'user' : (msg.senderId || 'assistant');
 
             if (info.who === 'sys') {
@@ -687,22 +1952,6 @@
                 s.textContent = info.text;
                 row.appendChild(s);
                 lastKey = null;
-                log.appendChild(row);
-                return;
-            }
-
-            if (info.who === 'thought') {
-                row.className = 'a-row thought';
-                const panel = document.createElement('details');
-                panel.className = 'a-thought';
-                panel.innerHTML = '<summary><span class="a-thought-caret" aria-hidden="true">▸</span><span>Thinking</span></summary>';
-                const tbody = document.createElement('div');
-                tbody.className = 'a-thought-body';
-                tbody.textContent = info.text;
-                panel.appendChild(tbody);
-                row.appendChild(panel);
-                lastKey = null;
-                lastTs = msg.timestamp;
                 log.appendChild(row);
                 return;
             }
@@ -755,13 +2004,16 @@
                     const b = document.createElement('div');
                     b.className = 'a-nb-me';
                     b.textContent = info.text;
+                    applyAEmotext(b);
                     body.appendChild(b);
                 } else {
                     const b = document.createElement('div');
                     b.className = 'a-bubble';
                     b.textContent = info.text;
+                    applyAEmotext(b);
                     body.appendChild(b);
                 }
+                lastTalkWho = 'me';
                 row.appendChild(body);
             } else {
                 if (avState !== 'none') row.appendChild(avEl(avState, avatarUrlOf(msg, 'ai'), msgFrame));
@@ -770,6 +2022,10 @@
                     n.className = 'a-who';
                     n.textContent = info.name;
                     body.appendChild(n);
+                }
+                if (pendingThoughts.length) {
+                    pendingThoughts.forEach(t => body.appendChild(buildThoughtPanel(t, chat)));
+                    pendingThoughts.length = 0;
                 }
                 if (info.voice) {
                     body.appendChild(buildAVoiceBubble(info.voice, msg.id));
@@ -783,7 +2039,7 @@
                     g.classList.add('a-gu');
                     if (!bubbleOff()) g.classList.add('bub');
                     body.appendChild(g);
-                    if (bubbleOff()) body.appendChild(buildMsgActs(info.text, msg, index));
+                    if (bubbleOff() && actEligible.has(index)) body.appendChild(buildMsgActs(info.text, msg, index));
                 } else {
                     const g = document.createElement('div');
                     g.className = 'a-gu' + (bubbleOff() ? '' : ' bub');
@@ -794,24 +2050,97 @@
                     const frag = wrapAText(chat, info.text, chat.stardustEnabled === false ? null : msg.dust, msg.id || info.text);
                     if (frag.childNodes.length) g.appendChild(frag);
                     else g.textContent = info.text;
+                    applyAEmotext(g);
                     body.appendChild(g);
-                    /* 无气泡模式：每条角色回复下面挂操作键 */
-                    if (bubbleOff()) body.appendChild(buildMsgActs(info.text, msg, index));
+                    /* 无气泡模式：每一轮回复只在这一轮最后一条下面挂操作键 */
+                    if (bubbleOff() && actEligible.has(index)) body.appendChild(buildMsgActs(info.text, msg, index));
                 }
+                lastTalkWho = 'ai';
                 row.appendChild(body);
             }
             log.appendChild(row);
         });
+        flushStandaloneThoughts();
+        aLastTalkWho = lastTalkWho;
+        if (lastTalkWho === 'ai') aReplyPending.delete(currentChatType + ':' + currentChatId);
+        refreshAReplyTrigger();
         // 上面遍历历史时可能刚把「更新状态为」写进 chat.status，顶栏跟着刷新
         updateAHeader();
         log.scrollTop = log.scrollHeight;
+        if (aOldRows) animateAArrival(log, chat, aOldRows);
+        /* Claude 模式接入不明液体进度条：切换角色/开关状态时同步一次（用户从右缘滑出） */
+        const aGlassKey = aChatKey + '|' + (chat.liquidBarEnabled === true ? '1' : '0');
+        if (log.dataset.aGlassKey !== aGlassKey) {
+            log.dataset.aGlassKey = aGlassKey;
+            if (window.GlassBar && typeof window.GlassBar.sync === 'function') {
+                try { window.GlassBar.sync(chat); } catch (e) { /* 忽略 */ }
+            }
+        }
+        /* Claude 模式新消息接入聊天关键词特效 */
+        if (aNewMsgs.length && window.ChatFx && typeof window.ChatFx.onMessage === 'function') {
+            for (const nm of aNewMsgs) {
+                try { window.ChatFx.onMessage(nm, currentChatId, currentChatType); } catch (e) { /* 忽略 */ }
+            }
+        }
+    }
+
+    /* Claude 模式气泡进场动画：classic=新消息淡入；shared=整列同推（新消息从侧下方滑入并淡入） */
+    function animateAArrival(log, chat, before) {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const rows = Array.from(log.children).filter(el => el.dataset.hKey);
+        const entering = rows.filter(el => !before.has(el.dataset.hKey));
+        if (!entering.length) return;
+        const EASE = 'cubic-bezier(0.3, 0.3, 0.4, 1)';
+        const DUR = 320;
+        const shared = chat.bubbleArrivalMode === 'shared';
+        let push = 0;
+        if (shared) {
+            for (const el of rows) {
+                const wasRank = before.get(el.dataset.hKey);
+                if (wasRank == null) continue;
+                const delta = wasRank - el.getBoundingClientRect().top;
+                if (Math.abs(delta) > 0.5) { push = delta; break; }
+            }
+            if (!push && before.size === 0) {
+                push = entering.reduce((sum, el) => sum + el.getBoundingClientRect().height, 0) + 12;
+            }
+        }
+        const box = log.getBoundingClientRect();
+        for (const el of rows) {
+            const r = el.getBoundingClientRect();
+            if (r.bottom < box.top - 4 || r.top > box.bottom + 4) continue;
+            const wasTop = before.get(el.dataset.hKey);
+            if (wasTop != null) {
+                if (!shared) continue;
+                const dy = wasTop - r.top;
+                if (Math.abs(dy) < 0.5) continue;
+                el.animate(
+                    [{ transform: `translateY(${dy}px)` }, { transform: 'translate(0, 0)' }],
+                    { duration: DUR, easing: EASE }
+                );
+            } else if (shared) {
+                const isMe = el.classList.contains('me');
+                const bub = el.querySelector('.a-bubble, .a-gu');
+                const w = bub ? bub.getBoundingClientRect().width : r.width * 0.6;
+                const dx = (isMe ? 1 : -1) * w * 0.25;
+                el.animate(
+                    [
+                        { transform: `translate(${dx}px, ${push}px)`, opacity: 0.35 },
+                        { transform: 'translate(0, 0)', opacity: 1 }
+                    ],
+                    { duration: DUR, easing: EASE }
+                );
+            } else {
+                el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+            }
+        }
     }
 
     // ==================== 消息操作键（复制 / 分享 / 朗读 / 赞 / 踩 / 重新生成） ====================
     const ACT_ICONS = {
         copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
         share: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
-        voice: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>',
+        voice: '<polygon points="4 2.5 20 12 4 21.5 4 2.5"/>',
         up: '<path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>',
         down: '<path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z"/><path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/>',
         retry: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
@@ -916,9 +2245,11 @@
     }
 
     // ==================== 发送（走 B 的 sendMessage） ====================
-    // triggerReply=false：回车只把文字发出去，光标留在框里继续打字，不叫角色回话
-    // triggerReply=true ：点右下角发送图标 = 「该你回我了」
+    // triggerReply=false：只发送消息（右下角 ↑ 和回车都是这个），角色回复由消息旁的星芒按钮触发
+    // triggerReply=true ：状态卡片里的快捷回复：发完顺手叫角色回话
     function aSend(triggerReply) {
+        /* 闪电边框回复进行中：发送键此时是停止方块，键盘回车也不发送新消息 */
+        if (aElectricRun) return;
         const box = document.getElementById('a-box');
         if (!box) return;
         const text = (box.value || '').trim();
@@ -947,53 +2278,55 @@
     }
 
     function aTriggerReply() {
+        const chatId = currentChatId, chatType = currentChatType;
+        const key = chatType + ':' + chatId;
+        if (aReplyPending.has(key)) return;
         if (typeof isGenerating !== 'undefined' && isGenerating) return;
         if (typeof getAiReply !== 'function') return;
-        const key = currentChatType + ':' + currentChatId;
-        if (aDelayTimers.has(key)) { clearTimeout(aDelayTimers.get(key)); aDelayTimers.delete(key); }
-        const chat = chatOf(currentChatId, currentChatType);
-        showTyping();
-        // 开了「A模式自动回复」就按她设的秒数等一等（这期间再补消息会重新计时）
-        if (currentChatType === 'private' && aDelaySeconds(chat)) {
-            scheduleADelayedReply();
-            return;
+        if (aElectricEnabled()) {
+            aElectricRun = true;
+            setAElectricState(true, true);
         }
+        aReplyPending.add(key);
+        const done = () => {
+            aReplyPending.delete(key);
+            stopAElectricRun();
+            try {
+                /* 用户中途停止生成 / 接口失败：最后一条仍是用户消息，手动收起「正在输入」与小人打字态 */
+                const list = chatType === 'group' ? (db.groupChats || []) : (db.characters || []);
+                const chat = list.find((c) => c && c.id === chatId);
+                const h = chat && chat.history;
+                const last = h && h.length ? h[h.length - 1] : null;
+                if (!last || last.role === 'user') {
+                    hideTyping();
+                    if (petWasTyping) {
+                        petWasTyping = false;
+                        try { if (window.APetX && APetX.petSet) APetX.petSet('idle'); } catch (e) { /* ignore */ }
+                    }
+                }
+            } catch (e) { /* ignore */ }
+            try {
+                if (document.body.classList.contains('a-mode')) {
+                    aSyncDirty = true;
+                    scheduleSync();
+                }
+            } catch (e) { /* ignore */ }
+        };
+        showTyping();
         try {
-            const r = getAiReply(currentChatId, currentChatType);
-            if (r && typeof r.catch === 'function') r.catch(e => { console.error('[AMode] reply failed:', e); hideTyping(); });
+            const r = getAiReply(chatId, chatType);
+            if (r && typeof r.then === 'function') {
+                r.then(done, (e) => {
+                    console.error('[AMode] reply failed:', e);
+                    hideTyping();
+                    done();
+                });
+            } else done();
         } catch (e) {
             console.error('[AMode] reply failed:', e);
             hideTyping();
+            done();
         }
-    }
-
-    // ==================== A模式自动回复（发消息后 N 秒未再发才触发，期间再发则重新计时） ====================
-    const aDelayTimers = new Map(); // key: chatType:chatId → timer
-    function aDelaySeconds(chat) {
-        const v = parseInt(chat && chat.aReplyDelay, 10);
-        return (v > 0) ? v : 0;
-    }
-    function scheduleADelayedReply() {
-        const key = currentChatType + ':' + currentChatId;
-        const chat = chatOf(currentChatId, currentChatType);
-        const sec = (currentChatType === 'private') ? aDelaySeconds(chat) : 0;
-        if (aDelayTimers.has(key)) { clearTimeout(aDelayTimers.get(key)); aDelayTimers.delete(key); }
-        if (!sec) return;
-        const chatId = currentChatId, chatType = currentChatType;
-        const t = setTimeout(async () => {
-            aDelayTimers.delete(key);
-            try {
-                const c = db.characters.find(x => x.id === chatId);
-                if (!c || !c.history || !c.history.length) return;
-                if (c.history[c.history.length - 1].role !== 'user') return; // 已回复过，不重复触发
-                if (typeof getAiReply !== 'function') return;
-                const sameChat = (currentChatId === chatId && currentChatType === chatType);
-                await getAiReply(chatId, chatType, sameChat ? false : true);
-            } catch (e) {
-                console.error('[AMode] delayed reply failed:', e);
-            }
-        }, sec * 1000);
-        aDelayTimers.set(key, t);
     }
 
     // ==================== 「+」功能面板（复用 B 的展开面板） ====================
@@ -1034,10 +2367,206 @@
     }
 
     // ==================== 设置（B 的聊天设置页） ====================
+    /* Claude（A）模式角色设置重新归类：
+       角色 / 我 / 聊天与回复 / 外观与气泡 / 互动与特效 / 模型与高级 / 数据管理
+       把原 B 的四个 Tab 里的一块块内容搬进新分类，旧 Tab 隐藏；
+       原节点（输入框、开关、事件）原样保留，保存逻辑不变 */
+    const A_CLAUDE_CATS = [
+        { id: 'role', label: '角色' },
+        { id: 'me', label: '我' },
+        { id: 'chat', label: '聊天与回复' },
+        { id: 'look', label: '外观与气泡' },
+        { id: 'fx', label: '互动与特效' },
+        { id: 'advanced', label: '模型与高级' },
+        { id: 'data', label: '数据管理' }
+    ];
+    const A_OLD_TABS = ['setting-tab-basic', 'setting-tab-func', 'setting-tab-style', 'setting-tab-exclusive'];
+
+    /* 小号聊天（cs-alt-mode）有自己的分类，把搬走的节点按原顺序还回原 Tab */
+    function restoreASettingSections() {
+        const wrap = document.getElementById('a-claude-cats');
+        if (!wrap) return;
+        const moved = Array.from(wrap.querySelectorAll('[data-a-orig-tab]'));
+        moved.sort((a, b) => (+a.dataset.aOrigIdx || 0) - (+b.dataset.aOrigIdx || 0));
+        moved.forEach((el) => {
+            const tab = document.getElementById(el.dataset.aOrigTab);
+            if (tab) tab.appendChild(el);
+            delete el.dataset.aOrigTab;
+            delete el.dataset.aOrigIdx;
+        });
+        wrap.remove();
+        const title = document.querySelector('#chat-settings-screen .app-header .title');
+        if (title) title.textContent = '聊天设置';
+    }
+
+    function setupASettingSections() {
+        const scr = document.getElementById('chat-settings-screen');
+        if (!scr) return;
+        if (scr.classList.contains('cs-alt-mode')) { restoreASettingSections(); return; }
+
+        const title = scr.querySelector('.app-header .title');
+        if (title) title.textContent = '角色设置';
+
+        let wrap = document.getElementById('a-claude-cats');
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.id = 'a-claude-cats';
+            A_CLAUDE_CATS.forEach((cfg) => {
+                const cat = document.createElement('section');
+                cat.className = 'a-cat';
+                cat.dataset.cat = cfg.id;
+                const head = document.createElement('button');
+                head.type = 'button';
+                head.className = 'a-sec-head';
+                head.setAttribute('aria-expanded', 'true');
+                head.innerHTML = '<span class="a-sec-label">' + cfg.label + '</span><span class="a-sec-caret" aria-hidden="true">›</span>';
+                head.addEventListener('click', (ev) => {
+                    ev.preventDefault();
+                    const collapsed = cat.classList.toggle('a-collapsed');
+                    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                });
+                const body = document.createElement('div');
+                body.className = 'a-cat-body';
+                cat.appendChild(head);
+                cat.appendChild(body);
+                wrap.appendChild(cat);
+            });
+            const form = document.getElementById('chat-settings-form');
+            if (form) form.appendChild(wrap);
+            else {
+                const content = scr.querySelector('.content');
+                if (content) content.appendChild(wrap);
+            }
+        }
+
+        // 旧 Tab 都标 active：温度滑块等逻辑会检查 active 才挂载
+        A_OLD_TABS.forEach((id) => {
+            const t = document.getElementById(id);
+            if (t) t.classList.add('active');
+        });
+
+        const bodyOf = (catId) => {
+            const cat = wrap.querySelector('.a-cat[data-cat="' + catId + '"]');
+            return cat ? cat.querySelector('.a-cat-body') : null;
+        };
+        const move = (el, catId) => {
+            const body = bodyOf(catId);
+            if (!el || !body) return;
+            if (!el.dataset.aOrigTab) {
+                const parent = el.parentElement;
+                if (parent && parent.classList.contains('settings-tab-content')) {
+                    el.dataset.aOrigTab = parent.id;
+                    el.dataset.aOrigIdx = String(Array.prototype.indexOf.call(parent.children, el));
+                }
+            }
+            body.appendChild(el);
+        };
+
+        // 角色（角色头像/真名/备注/人设 + 关联世界书）→ 角色；我的资料 → 我
+        const basic = document.getElementById('setting-tab-basic');
+        if (basic) {
+            Array.from(basic.children).forEach((ch) => {
+                if (ch.classList.contains('a-sec-head')) { ch.remove(); return; }
+                move(ch, ch.id === 'cs-group-mine' ? 'me' : 'role');
+            });
+        }
+        // 功能：聊天相关 → 聊天与回复；拉黑/清空记录/删除角色 → 数据管理
+        const func = document.getElementById('setting-tab-func');
+        if (func) {
+            Array.from(func.children).forEach((ch) => {
+                if (ch.classList.contains('a-sec-head')) { ch.remove(); return; }
+                move(ch, ch.classList.contains('kkt-danger-btn') ? 'data' : 'chat');
+            });
+        }
+        // 美化：界面/气泡/头像/背景 → 外观与气泡；气象/情绪 → 互动与特效
+        const style = document.getElementById('setting-tab-style');
+        if (style) {
+            Array.from(style.children).forEach((ch) => {
+                if (ch.classList.contains('a-sec-head')) { ch.remove(); return; }
+                move(ch, ch.id === 'a-weather-section' ? 'fx' : 'look');
+            });
+        }
+        // 专属：模型与回复 → 模型与高级；气泡动画/墨水/不明液体等 → 互动与特效
+        const excl = document.getElementById('setting-tab-exclusive');
+        if (excl) {
+            Array.from(excl.children).forEach((ch) => {
+                if (ch.classList.contains('a-sec-head')) { ch.remove(); return; }
+                if (ch.id === 'a-weather-section') { move(ch, 'fx'); return; }
+                if (ch.id === 'setting-exclusive-appearance' || ch.id === 'setting-exclusive-fx' || ch.id === 'setting-liquid-fold') {
+                    move(ch, 'fx');
+                } else {
+                    move(ch, 'advanced');
+                }
+            });
+        }
+        // 动态注入的气象/情绪块（不论挂在哪个旧 Tab 下都归到互动与特效）
+        const weather = document.getElementById('a-weather-section');
+        if (weather) move(weather, 'fx');
+    }
+
+    let aSettingScreenObserved = false;
+    /* 空闲时提前把「角色设置」整页搭好（归类 + 搬行 + 挂玻璃画布），
+       这样点开设置时不用再现场归类、建 DOM，玻璃第一帧来得更快 */
+    let aWarmTimer = 0, aWarmFor = '';
+    function warmClaudeSettings() {
+        if (!isEnabled()) return;
+        const scr = document.getElementById('chat-settings-screen');
+        if (!scr || scr.classList.contains('active') || scr.classList.contains('cs-alt-mode')) return;
+        if (currentChatType !== 'private' || !currentChatId) return;
+        const key = currentChatId + ':private';
+        if (aWarmFor === key && document.getElementById('a-claude-cats')) return;
+        if (typeof loadSettingsToSidebar !== 'function') return;
+        try {
+            restoreASettingSections();
+            loadSettingsToSidebar();
+            setupASettingSections();
+            aWarmFor = key;
+            try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ }
+        } catch (e) { console.warn('[AMode] warm settings failed', e && e.message); }
+    }
+    function scheduleWarmSettings() {
+        if (aWarmTimer) clearTimeout(aWarmTimer);
+        aWarmTimer = setTimeout(() => { aWarmTimer = 0; warmClaudeSettings(); }, 600);
+    }
+
+    function watchASettingScreen() {
+        if (aSettingScreenObserved) return;
+        const scr = document.getElementById('chat-settings-screen');
+        if (!scr) return;
+        aSettingScreenObserved = true;
+        new MutationObserver(() => {
+            if (!isEnabled()) return;
+            if (!scr.classList.contains('active')) {
+                aCloseAllLookModals();
+                setTimeout(refreshChatBg, 0);
+                // 设置页关闭后聊天底栏重新可见：立刻按当前尺寸重排语音球画布（避免停在隐藏时的 1×1）
+                try { applyAVoiceIcon(); } catch (e) { /* ignore */ }
+                // 离开设置后：作废预热并稍后重新预热（把刚保存的值也带进去）
+                if (aWarmFor) { aWarmFor = ''; scheduleWarmSettings(); }
+                return;
+            }
+            setTimeout(() => {
+                try { setupASettingSections(); } catch (e) { console.warn('[AMode] settings layout failed', e); }
+                try { refreshChatBg(); } catch (e) { /* ignore */ }
+                try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ }
+            }, 0);
+        }).observe(scr, { attributes: true, attributeFilter: ['class'] });
+    }
+
     function aOpenSettings() {
         if (currentChatType === 'private' && typeof loadSettingsToSidebar === 'function') {
-            loadSettingsToSidebar();
+            const scrEl = document.getElementById('chat-settings-screen');
+            const warmed = aWarmFor === (currentChatId + ':private') && !!document.getElementById('a-claude-cats') && !(scrEl && scrEl.classList.contains('cs-alt-mode'));
+            if (!warmed) {
+                // 先还原旧 Tab：loadSettingsToSidebar 里的「小号聊天精简布局」和气泡折叠要按原结构处理
+                restoreASettingSections();
+                loadSettingsToSidebar();
+                setupASettingSections();   // 必须在 loadSettingsToSidebar（含气泡折叠/模式分流）之后
+            }
+            // 已预热过：分类 / 行 / 玻璃画布都已就绪，直接进（不再搬 DOM、不再重建）
             switchScreen('chat-settings-screen');
+            try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ }
+            setTimeout(() => { try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ } }, 80);
         } else if (currentChatType === 'group' && typeof loadGroupSettingsToSidebar === 'function') {
             loadGroupSettingsToSidebar();
             switchScreen('group-settings-screen');
@@ -1151,6 +2680,8 @@
         scheduleSync();
         // 星尘画布挂到 A 的聊天流上（openChatRoom 里 B 的挂载已按模式跳过，这里直接接手）
         if (window.MieStardust) setTimeout(() => window.MieStardust.attach('a'), 120);
+        // 空闲时把 Claude 模式的「角色设置」整页提前搭好（切到 Claude 模式 / 换角色都会走这里）
+        scheduleWarmSettings();
         // 进角色聊天不再弹开屏（#a-splash 相关代码保留但不再触发）
     }
 
@@ -1449,27 +2980,33 @@
     // ==================== 抽屉（左缘把手 / 左上角 → 功能栏） ====================
     // B 全部 APP（启动逻辑对齐 ui.js 里桌面图标的渲染钩子）
     const DRAWER_APPS = [
-        { label: '聊天', icon: 'chat', run: () => openChatsSheet() },
-        { label: '桌宠', icon: 'crab', run: () => { if (window.APetX) window.APetX.open(); } },
-        { label: '日历', icon: 'cal', target: 'calendar-screen' },
-        { label: '共读', icon: 'book', target: 'reader-bookshelf-screen' },
-        { label: '同页', icon: 'pen', run: () => { if (typeof window.TongyeOpen === 'function') window.TongyeOpen(); } },
-        { label: '朋友圈', icon: 'camera', target: 'moments-screen' },
+        { label: '推特', icon: 'x', target: 'x-social-screen' },
         { label: 'instagram', icon: 'camera', target: 'instagram-screen' },
+        { label: '日记', icon: 'note', target: 'diary-screen' },
+        { label: '抖音', icon: 'video', target: 'douyin-screen' },
         { label: '小红书', icon: 'news', target: 'xiaohongshu-screen' },
+        { label: '情侣空间', icon: 'heart', run: () => { if (window.CoupleSpace && typeof CoupleSpace.open === 'function') CoupleSpace.open(); } },
+        { label: '桌宠', icon: 'crab', run: () => { if (window.APetX) window.APetX.open(); } },
         { label: '叽哩叽哩', icon: 'play', target: 'jili-screen' },
+        { label: '此时此刻', icon: 'moon', target: 'tmoment-screen' },
+        { label: '记忆', icon: 'folder', target: 'memory-screen' },
         { label: '世界书', icon: 'globe', run: () => { if (typeof renderWorldBookList === 'function') renderWorldBookList(); switchScreen('world-book-screen'); } },
+        { label: '预设', icon: 'sliders', target: 'preset-app-screen' },
+        { label: '炼金术', icon: 'flask', target: 'alchemy-screen' },
         { label: '知识库', icon: 'box', run: () => { switchScreen('knowledge-screen'); if (typeof window.renderKnowledge === 'function') window.renderKnowledge(); } },
-                { label: '商城', icon: 'bag', target: 'shop-screen' },
-        { label: '网易云音乐', icon: 'music', target: 'radio-screen' },
-        { label: '单词本', icon: 'abc', target: 'vocab-book-screen' },
+        { label: '吃了么', icon: 'food', run: () => { if (window.FoodApp && typeof window.FoodApp.open === 'function') window.FoodApp.open(); else switchScreen('have-you-eaten-screen'); } },
+        { label: '日历', icon: 'cal', target: 'calendar-screen' },
         { label: '信箱', icon: 'mail', run: () => { if (window.Mailbox) window.Mailbox.render(); switchScreen('mailbox-screen'); } },
+        { label: '同页', icon: 'pen', run: () => { if (typeof window.TongyeOpen === 'function') window.TongyeOpen(); } },
         { label: '美化', icon: 'spark', run: () => { if (typeof renderCustomizeForm === 'function') renderCustomizeForm(); switchScreen('customize-screen'); } },
-        { label: '小组件', icon: 'grid', run: () => { if (typeof renderWidgetMarket === 'function') renderWidgetMarket(); switchScreen('widget-market-screen'); } },
+        { label: '钱包', icon: 'wallet', run: () => { if (typeof window.openWalletScreen === 'function') window.openWalletScreen(); } },
+        { label: '商城', icon: 'bag', run: () => { if (typeof window.openShopScreen === 'function') window.openShopScreen(); else switchScreen('shop-screen'); } },
+        { label: 'Steam', icon: 'gamepad', target: 'game-lobby-screen' },
         { label: '开屏语', icon: 'spark', run: () => { if (window.ASplashSet) ASplashSet.open(); } },
+        { label: 'App Store', icon: 'apps', target: 'app-store-screen' },
         { label: 'API 设置', icon: 'chip', run: () => { if (window.AApiSet) AApiSet.open(); } },
     ];
-    const DRAWER_PREVIEW_COUNT = 4;   // 默认只显示 4 个 APP，点「展开」看全部
+    const DRAWER_PREVIEW_COUNT = 6;   // 默认只显示 6 个 APP，点「展开」看全部
     let drawerExpanded = false;
     try { drawerExpanded = localStorage.getItem('a_drawer_expanded') === '1'; } catch (e) { /* ignore */ }
 
@@ -1478,7 +3015,6 @@
         island: '<rect x="3" y="9.25" width="18" height="6.5" rx="3.25"/><circle cx="8" cy="12.5" r="1.4" fill="currentColor" stroke="none"/><path d="M12.5 12.5h5"/>',
         chat: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
         cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
-        book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
         pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
         news: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9h4"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6z"/>',
         box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
@@ -1488,15 +3024,24 @@
         play: '<polygon points="5 3 19 12 5 21 5 3"/>',
         globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
         bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
-        music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
         moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+        heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+        folder: '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+        x: '<path d="M4 4l16 16M20 4L4 20"/>',
+        video: '<rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="M16.5 10l5-3v10l-5-3"/>',
+        sliders: '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="17" r="2"/>',
+        flask: '<path d="M9 3h6"/><path d="M10 3v6l-5 8a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 17l-5-8V3"/><path d="M7.5 16h9"/>',
+        food: '<path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-1.5 1-1.5 1-3M13 7c0-1.5 1-1.5 1-3"/>',
+        apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v5.5M14 16.75h5.5"/>',
+        wallet: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.2" fill="currentColor" stroke="none"/>',
+        gamepad: '<path d="M7 8h10a4 4 0 0 1 3.9 4.9l-1 4.2a2.4 2.4 0 0 1-4.4.7L14.5 16h-5l-1 1.8a2.4 2.4 0 0 1-4.4-.7l-1-4.2A4 4 0 0 1 7 8z"/><path d="M8 11.5v3M6.5 13h3"/><circle cx="15.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="14" r="1" fill="currentColor" stroke="none"/>',
         map: '<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>',
         abc: '<path d="M4 7V5h16v2M9 20h6M12 4v16"/>',
-        note: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+        note: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
         mail: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="2.5 7 12 14 21.5 7"/>',
         grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
-        swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
-        tear: '<path d="M12 3.2c3.1 3.6 5.6 6.7 5.6 10.1a5.6 5.6 0 0 1-11.2 0c0-3.4 2.5-6.5 5.6-10.1z"/><path d="M9.4 13.6c.2 1.8 1.4 2.9 3.1 3.1"/>',
+        swap: '<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/>',
+        tear: '<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.7 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.2 0-.9.7-1.7 1.7-1.7H16c3.3 0 6-2.7 6-6 0-5-4.5-8.2-10-8.2z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="6.8" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="6.8" r="1" fill="currentColor" stroke="none"/><circle cx="17.4" cy="10.5" r="1" fill="currentColor" stroke="none"/>',
         chev: '<polyline points="6 9 12 15 18 9"/>'
     };
     const drawerSvg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -1519,13 +3064,11 @@
                     <div class="ad-chars" id="ad-chars"></div>
                 </div>
                 <div class="ad-foot">
-                    <button class="ad-item" id="ad-theme" type="button" aria-pressed="false">
+                    <button class="ad-item" id="ad-theme" type="button" aria-pressed="false" aria-label="侧栏主题" title="侧栏主题">
                         ${drawerSvg(DRAWER_ICONS.tear)}
-                        <span>侧栏主题</span>
                     </button>
-                    <button class="ad-item" id="ad-switch" type="button">
+                    <button class="ad-item" id="ad-switch" type="button" aria-label="切换模式" title="切换模式">
                         ${drawerSvg(DRAWER_ICONS.swap)}
-                        <span>切换模式</span>
                     </button>
                 </div>
             </nav>
@@ -1554,7 +3097,11 @@
             closeDrawer();
             if (idx !== null) {
                 const it = DRAWER_APPS[+idx];
-                if (it && typeof it.run === 'function') setTimeout(it.run, 80);
+                if (it && typeof it.run === 'function') {
+                    setTimeout(it.run, 80);
+                } else if (it && it.target) {
+                    setTimeout(() => { if (typeof switchScreen === 'function') switchScreen(it.target); }, 80);
+                }
                 return;
             }
             if (item.id === 'ad-switch') { toggle(); return; }
@@ -1599,30 +3146,31 @@
         }
         list.forEach(({ id, type, chat }) => {
             const h = chat.history || [];
+            const lastVisible = previewMsgOf(h);
+            const last = lastVisible ? displayOf(lastVisible, chat) : null;
             const ts = h.length ? h[h.length - 1].timestamp : 0;
             const row = document.createElement('button');
             row.className = 'ad-char';
             row.dataset.id = id;
             row.dataset.type = type;
-            const dot = document.createElement('span');
-            dot.className = 'adc-dot';
-            const av = type === 'private'
-                ? (chat.avatar || '')
-                : (chat.avatar || (chat.members && chat.members[0] && chat.members[0].avatar) || '');
-            if (av) {
-                dot.classList.add('has-img');
-                dot.style.backgroundImage = `url("${String(av).replace(/"/g, '%22')}")`;
-            } else {
-                dot.textContent = (displayName(chat) || '?').charAt(0);
-            }
+            const mid = document.createElement('span');
+            mid.className = 'adc-main';
             const name = document.createElement('span');
             name.className = 'adc-name';
             name.textContent = displayName(chat) || '未命名';
+            const prev = document.createElement('span');
+            prev.className = 'adc-prev';
+            let previewText = last ? (last.text || '…') : '开始聊天吧';
+            if (last && window.MieStardust && chat.stardustEnabled !== false) {
+                previewText = window.MieStardust.redact(previewText, lastVisible.dust);
+            }
+            prev.textContent = previewText;
+            mid.appendChild(name);
+            mid.appendChild(prev);
             const time = document.createElement('span');
             time.className = 'adc-time';
             time.textContent = ts ? fmtTime(ts) : '';
-            row.appendChild(dot);
-            row.appendChild(name);
+            row.appendChild(mid);
             row.appendChild(time);
             box.appendChild(row);
         });
@@ -1758,29 +3306,210 @@
         }
     }
 
+    function aEbPanelHtml(opts) {
+        const presetHtml = A_EB_PRESETS.map(p => `<option value="${p.id}"${opts.preset === p.id ? ' selected' : ''}>${p.label}</option>`).join('')
+            + `<option value="custom"${opts.preset === 'custom' ? ' selected' : ''}>Custom 自定义</option>`;
+        const slidersHtml = A_EB_SLIDERS.map(meta => {
+            const val = opts[meta.key];
+            const pct = ((val - meta.min) / (meta.max - meta.min)) * 100;
+            return `<label class="a-eb-ctrl"><span class="a-eb-name">${meta.label}</span><input type="range" class="a-eb-range" data-eb-key="${meta.key}" min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${val}" style="--p:${pct.toFixed(1)}%" aria-label="${meta.label}"><span class="a-eb-val" data-eb-val="${meta.key}">${aEbFormatVal(meta, val)}</span></label>`;
+        }).join('');
+        return `
+        <div class="a-eb-panel" id="a-eb-panel" aria-hidden="true">
+            <div class="a-eb-stage">
+                <div class="a-eb-preview" id="a-eb-preview" style="border-radius:${opts.borderRadius}px">
+                    <div class="a-eb-preview-title">Electric Border</div>
+                    <div class="a-eb-preview-sub">实时预览</div>
+                </div>
+            </div>
+            <div class="a-eb-controls">
+                <label class="a-eb-ctrl a-eb-ctrl-select"><span class="a-eb-name">预设</span><select id="a-eb-preset" class="a-eb-select" aria-label="预设">${presetHtml}</select></label>
+                <label class="a-eb-ctrl a-eb-ctrl-color"><span class="a-eb-name">颜色</span><span class="a-eb-color-wrap"><input type="color" id="a-eb-color" value="${opts.color}" aria-label="颜色"><span class="a-eb-hex" id="a-eb-color-hex">${opts.color.toUpperCase()}</span></span></label>
+                ${slidersHtml}
+                <div class="a-eb-toggles">
+                    <div class="a-eb-toggle-row"><span class="a-eb-name">交互响应</span><label class="kkt-switch"><input type="checkbox" id="a-eb-interactive"${opts.interactive ? ' checked' : ''}><span class="kkt-slider"></span></label></div>
+                    <div class="a-eb-toggle-row"><span class="a-eb-name">入场动画</span><label class="kkt-switch"><input type="checkbox" id="a-eb-intro"${opts.intro ? ' checked' : ''}><span class="kkt-slider"></span></label></div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    function aVsColorsHtml(colors) {
+        const chips = colors.map((c, i) => `<span class="a-vs-chip"><input type="color" data-vs-color="${i}" value="${c}" aria-label="颜色 ${i + 1}"><button type="button" class="a-vs-chip-x" data-vs-color-del="${i}" aria-label="删除颜色 ${i + 1}"${colors.length <= 1 ? ' disabled' : ''}>×</button></span>`).join('');
+        return chips + `<button type="button" class="a-vs-chip-add" id="a-vs-color-add" aria-label="添加颜色"${colors.length >= 8 ? ' disabled' : ''}>＋</button>`;
+    }
+    function aVsPanelHtml(opts) {
+        const style0 = (db && db.aVoiceIconStyle === 'strands') ? 'strands' : 'mic';
+        const presetHtml = A_VS_PRESETS.map(p => `<option value="${p.id}"${opts.preset === p.id ? ' selected' : ''}>${p.label}</option>`).join('')
+            + `<option value="custom"${opts.preset === 'custom' ? ' selected' : ''}>Custom 自定义</option>`;
+        const slidersHtml = A_VS_SLIDERS.map(meta => {
+            const val = opts[meta.key];
+            const pct = ((val - meta.min) / (meta.max - meta.min)) * 100;
+            const disabled = meta.glassOnly && !opts.glass;
+            return `<label class="a-eb-ctrl a-vs-ctrl${disabled ? ' a-vs-disabled' : ''}" data-vs-row="${meta.key}"><span class="a-eb-name">${meta.label}</span><input type="range" class="a-eb-range a-vs-range" data-vs-key="${meta.key}" min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${val}" style="--p:${pct.toFixed(1)}%" aria-label="${meta.label}"${disabled ? ' disabled' : ''}><span class="a-eb-val" data-vs-val="${meta.key}">${aVsFormatVal(meta, val)}</span></label>`;
+        }).join('');
+        return `
+        <div class="a-eb-panel a-vs-panel${style0 === 'strands' ? ' a-vs-strands-on' : ''}" id="a-vs-panel" aria-hidden="true">
+            <div class="a-vs-style" role="radiogroup" aria-label="语音图标样式">
+                <button type="button" class="a-vs-style-opt${style0 === 'mic' ? ' on' : ''}" data-vs-style="mic" role="radio" aria-checked="${style0 === 'mic' ? 'true' : 'false'}">默认麦克风</button>
+                <button type="button" class="a-vs-style-opt${style0 === 'strands' ? ' on' : ''}" data-vs-style="strands" role="radio" aria-checked="${style0 === 'strands' ? 'true' : 'false'}">光丝 Strands</button>
+            </div>
+            <div class="a-vs-stage">
+                <div class="a-vs-preview" id="a-vs-preview"><span class="a-vs-mic-glyph" aria-hidden="true">${ICONS.voice}</span></div>
+                <div class="a-vs-stage-cap" id="a-vs-stage-cap">${style0 === 'strands' ? '实时预览' : '默认麦克风图标'}</div>
+            </div>
+            <div class="a-vs-strands" id="a-vs-strands">
+                <div class="a-eb-controls">
+                    <div class="a-eb-ctrl a-vs-colors-row"><span class="a-eb-name">颜色</span><div class="a-vs-colors" id="a-vs-colors">${aVsColorsHtml(opts.colors)}</div></div>
+                    <label class="a-eb-ctrl a-eb-ctrl-select"><span class="a-eb-name">预设</span><select id="a-vs-preset" class="a-eb-select" aria-label="预设">${presetHtml}</select></label>
+                    ${slidersHtml}
+                    <div class="a-eb-toggles a-vs-toggles">
+                        <div class="a-eb-toggle-row"><span class="a-eb-name">玻璃</span><label class="kkt-switch"><input type="checkbox" id="a-vs-glass"${opts.glass ? ' checked' : ''}><span class="kkt-slider"></span></label></div>
+                        <div class="a-eb-toggle-row"><span class="a-eb-name">聆听</span><label class="kkt-switch"><input type="checkbox" id="a-vs-listening"${opts.listening ? ' checked' : ''}><span class="kkt-slider"></span></label></div>
+                        <div class="a-eb-toggle-row"><span class="a-eb-name">交互</span><label class="kkt-switch"><input type="checkbox" id="a-vs-interactive"${opts.interactive ? ' checked' : ''}><span class="kkt-slider"></span></label></div>
+                        <div class="a-eb-toggle-row"><span class="a-eb-name">点击脉冲</span><label class="kkt-switch"><input type="checkbox" id="a-vs-clickpulse"${opts.clickPulse ? ' checked' : ''}><span class="kkt-slider"></span></label></div>
+                        <div class="a-eb-toggle-row"><span class="a-eb-name">入场</span><label class="kkt-switch"><input type="checkbox" id="a-vs-intro"${opts.intro ? ' checked' : ''}><span class="kkt-slider"></span></label></div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    function aSendPanelHtml(opts) {
+        const style0 = aSendStyle();
+        const colorsHtml = A_SLING_COLORS.map(c => {
+            const val = opts[c.key];
+            return `<label class="a-eb-ctrl a-sl-color-row"><span class="a-eb-name">${c.label}</span><span class="a-eb-color-wrap"><input type="color" class="a-sl-color" data-sl-color="${c.key}" value="${aSlColorToHex(val)}" aria-label="${c.label}"><span class="a-eb-hex" data-sl-hex="${c.key}">${aSlColorLabel(val)}</span></span></label>`;
+        }).join('');
+        const slidersHtml = A_SLING_SLIDERS.map(meta => {
+            const val = opts[meta.key];
+            const pct = ((val - meta.min) / (meta.max - meta.min)) * 100;
+            return `<label class="a-eb-ctrl a-sl-ctrl"><span class="a-eb-name">${meta.label}</span><input type="range" class="a-eb-range a-sl-range" data-sl-key="${meta.key}" min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${val}" style="--p:${pct.toFixed(1)}%" aria-label="${meta.label}"><span class="a-eb-val" data-sl-val="${meta.key}">${aSlFormatVal(meta, val)}</span></label>`;
+        }).join('');
+        const axis = opts.axis || 'any';
+        return `
+        <div class="a-eb-panel a-sl-panel${style0 === 'sling' ? ' a-sl-sling-on' : ''}" id="a-send-panel" aria-hidden="true">
+            <div class="a-vs-style a-sl-style" role="radiogroup" aria-label="发送按钮样式">
+                <button type="button" class="a-vs-style-opt${style0 === 'glass' ? ' on' : ''}" data-sl-style="glass" role="radio" aria-checked="${style0 === 'glass' ? 'true' : 'false'}">iOS 液态玻璃</button>
+                <button type="button" class="a-vs-style-opt${style0 === 'sling' ? ' on' : ''}" data-sl-style="sling" role="radio" aria-checked="${style0 === 'sling' ? 'true' : 'false'}">Sling 吊带</button>
+            </div>
+            <div class="a-sl-stage">
+                <div class="a-sl-preview" id="a-sl-preview"><div class="a-sl-glass-mock"><span class="a-sl-glass-btn" aria-hidden="true">${svg(ICONS.up)}</span></div></div>
+                <div class="a-sl-stage-cap" id="a-sl-stage-cap">${style0 === 'sling' ? 'Sling 吊带 · 可拖拽试一下' : '当前 · iOS 液态玻璃'}</div>
+            </div>
+            <div class="a-sl-sling" id="a-sl-sling">
+                <div class="a-eb-controls">
+                    ${colorsHtml}
+                    ${slidersHtml}
+                    <label class="a-eb-ctrl a-eb-ctrl-select"><span class="a-eb-name">轴向</span><select id="a-sl-axis" class="a-eb-select" aria-label="轴向">
+                        <option value="any"${axis === 'any' ? ' selected' : ''}>任意 Any</option>
+                        <option value="horizontal"${axis === 'horizontal' ? ' selected' : ''}>水平 Horizontal</option>
+                        <option value="vertical"${axis === 'vertical' ? ' selected' : ''}>垂直 Vertical</option>
+                    </select></label>
+                    <div class="a-eb-toggles">
+                        <div class="a-eb-toggle-row"><span class="a-eb-name">点击即发送</span><label class="kkt-switch"><input type="checkbox" id="a-sl-tapsends"${opts.tapSends ? ' checked' : ''}><span class="kkt-slider"></span></label></div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    // ==================== A 外观设置 · 参数弹窗（闪电边框 / 语音图标共用） ====================
+    // 点「闪电边框」「语音图标」两行不再在设置卡片里内联展开，而是弹出居中的玻璃弹窗：
+    // 实时预览 + 全部可调参数都在弹窗里，点遮罩 / ✕ / Esc 关闭。
+    const aLookModalHooks = new WeakMap();   // modal → { onOpen, onClose }
+    let aLookEscBound = false;
+    function aLookEscHandler(ev) {
+        if (ev.key !== 'Escape') return;
+        const cur = document.querySelector('.a-look-modal.open');
+        if (cur) { ev.preventDefault(); aLookModalSetOpen(cur, false); }
+    }
+    function aLookModalSetOpen(modal, open) {
+        if (!modal) return;
+        const wasOpen = modal.classList.contains('open');
+        const want = !!open;
+        if (wasOpen === want) return;
+        if (want) {
+            // 同一时间只留一个外观弹窗
+            document.querySelectorAll('.a-look-modal.open').forEach(m => { if (m !== modal) aLookModalSetOpen(m, false); });
+        }
+        modal.classList.toggle('open', want);
+        modal.setAttribute('aria-hidden', want ? 'false' : 'true');
+        const hooks = aLookModalHooks.get(modal);
+        if (want) modal._prevFocus = document.activeElement;
+        if (hooks) {
+            try { if (want && typeof hooks.onOpen === 'function') hooks.onOpen(); if (!want && typeof hooks.onClose === 'function') hooks.onClose(); } catch (e) { /* ignore */ }
+        }
+        if (want) {
+            const x = modal.querySelector('.a-look-modal-x');
+            if (x) { try { x.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+        } else if (modal._prevFocus && typeof modal._prevFocus.focus === 'function') {
+            try { modal._prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+            modal._prevFocus = null;
+        }
+        const anyOpen = !!document.querySelector('.a-look-modal.open');
+        document.body.classList.toggle('a-look-modal-open', anyOpen);
+        if (anyOpen && !aLookEscBound) {
+            document.addEventListener('keydown', aLookEscHandler, true);
+            aLookEscBound = true;
+        } else if (!anyOpen && aLookEscBound) {
+            document.removeEventListener('keydown', aLookEscHandler, true);
+            aLookEscBound = false;
+        }
+    }
+    function aCloseAllLookModals() {
+        document.querySelectorAll('.a-look-modal.open').forEach(m => aLookModalSetOpen(m, false));
+    }
+    function aEnsureLookModal(id, title, panelEl) {
+        let modal = document.getElementById(id);
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = id;
+            modal.className = 'a-look-modal';
+            modal.setAttribute('aria-hidden', 'true');
+            modal.innerHTML = `<div class="a-look-modal-scrim" data-look-close></div>
+                <div class="a-look-modal-sheet" role="dialog" aria-modal="true" aria-label="${title}">
+                    <div class="a-look-modal-head">
+                        <span class="a-look-modal-title">${title}</span>
+                        <button type="button" class="a-look-modal-x" data-look-close aria-label="关闭">✕</button>
+                    </div>
+                    <div class="a-look-modal-body"></div>
+                </div>`;
+            modal.addEventListener('click', (e) => {
+                const closer = e.target && e.target.closest ? e.target.closest('[data-look-close]') : null;
+                if (closer) { e.preventDefault(); aLookModalSetOpen(modal, false); }
+            });
+            document.body.appendChild(modal);
+        }
+        if (panelEl) {
+            const body = modal.querySelector('.a-look-modal-body');
+            if (panelEl.parentElement !== body) {
+                body.innerHTML = '';
+                body.appendChild(panelEl);
+            }
+        }
+        return modal;
+    }
+
     // ==================== A 外观设置注入（聊天设置 · 美化标签顶部） ====================
-    function injectALookSettings() {
+function injectALookSettings() {
         const tab = document.getElementById('setting-tab-style');
         if (!tab || document.getElementById('a-mode-look-group')) return;
+        const ebOpts = aElectricGetOptions();
+        const vsOpts = aVoiceGetOptions();
+        const slOpts = aSlingGetOptions();
         const group = document.createElement('div');
         group.className = 'kkt-group a-mode-look-group';
         group.id = 'a-mode-look-group';
         group.innerHTML = `
-            <div class="kkt-item">
-                <div class="kkt-item-label">界面风格</div>
-                <div class="kkt-item-control">
-                    <select id="a-mode-look-select" style="border:none; background:transparent; text-align:right;">
-                        <option value="classic">经典</option>
-                        <option value="glass">液态玻璃</option>
-                    </select>
-                    <span class="kkt-arrow">›</span>
-                </div>
-            </div>
-            <div class="kkt-item" id="a-mode-glass-row" style="display:none;">
+            <div class="kkt-item" id="a-mode-glass-row">
                 <div class="kkt-item-label">玻璃质感</div>
                 <div class="kkt-item-control">
-                    <input type="range" id="a-mode-glass-range" min="0" max="100" step="1" value="100">
-                    <span class="a-glass-val" id="a-mode-glass-val">透明</span>
+                    <select id="a-mode-glass-select" style="border:none; background:transparent; text-align:right;">
+                        <option value="frost">磨砂</option>
+                        <option value="clear">通透</option>
+                    </select>
+                    <span class="kkt-arrow">›</span>
                 </div>
             </div>
             <div class="kkt-item">
@@ -1793,81 +3522,496 @@
                 </div>
             </div>
             <div class="kkt-item">
-                <div class="kkt-item-label">发送键颜色</div>
+                <div class="kkt-item-label">角色名居中</div>
                 <div class="kkt-item-control">
-                    <button type="button" id="a-mode-send-reset" style="border:none;background:transparent;font-size:calc(12px * var(--app-font-scale, 1));color:inherit;opacity:.6;cursor:pointer;padding:0 2px;">默认</button>
-                    <input type="color" id="a-mode-send-color" style="width:30px;height:26px;border:none;background:transparent;padding:0;cursor:pointer;">
+                    <label class="kkt-switch">
+                        <input type="checkbox" id="a-mode-title-center">
+                        <span class="kkt-slider"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="kkt-item" id="a-mode-electric-row">
+                <div class="kkt-item-label">闪电边框</div>
+                <div class="kkt-item-control">
+                    <span class="a-eb-caret" aria-hidden="true">›</span>
+                    <label class="kkt-switch">
+                        <input type="checkbox" id="a-mode-electric-toggle">
+                        <span class="kkt-slider"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="kkt-item" id="a-mode-voice-row">
+                <div class="kkt-item-label">语音图标</div>
+                <div class="kkt-item-control">
+                    <span class="a-vs-cur" id="a-mode-voice-val">默认麦克风</span>
+                    <span class="a-vs-caret" aria-hidden="true">›</span>
+                </div>
+            </div>
+            <div class="kkt-item" id="a-mode-send-row">
+                <div class="kkt-item-label">发送按钮</div>
+                <div class="kkt-item-control">
+                    <span class="a-vs-cur" id="a-mode-send-val">iOS 液态玻璃</span>
+                    <span class="a-vs-caret" aria-hidden="true">›</span>
                 </div>
             </div>
         `;
         tab.insertBefore(group, tab.firstChild);
-        const lookSel = group.querySelector('#a-mode-look-select');
-        const glassRow = group.querySelector('#a-mode-glass-row');
-        const glassRange = group.querySelector('#a-mode-glass-range');
-        const glassValEl = group.querySelector('#a-mode-glass-val');
+
+        // 两块参数面板都搬进各自的弹窗（点设置行弹出，不再在卡片里内联展开）
+        const makePanel = (html) => { const tmp = document.createElement('div'); tmp.innerHTML = html.trim(); return tmp.firstElementChild; };
+        const ebPanel = makePanel(aEbPanelHtml(ebOpts));
+        const ebModal = aEnsureLookModal('a-eb-modal', '闪电边框', ebPanel);
+        const vsPanel = makePanel(aVsPanelHtml(vsOpts));
+        const vsModal = aEnsureLookModal('a-vs-modal', '语音图标', vsPanel);
+        const slPanel = makePanel(aSendPanelHtml(slOpts));
+        const slModal = aEnsureLookModal('a-send-modal', '发送按钮样式', slPanel);
+
+        const glassSel = group.querySelector('#a-mode-glass-select');
         const bubbleToggle = group.querySelector('#a-mode-bubble-toggle');
-        lookSel.value = db.aModeLook === 'glass' ? 'glass' : 'classic';
-        glassRow.style.display = lookSel.value === 'glass' ? '' : 'none';
-        glassRange.value = glassVal();
-        glassValEl.textContent = glassLabel(glassVal());
+        const titleCenterToggle = group.querySelector('#a-mode-title-center');
+        const electricRow = group.querySelector('#a-mode-electric-row');
+        const electricToggle = group.querySelector('#a-mode-electric-toggle');
+        const ebPreset = ebPanel.querySelector('#a-eb-preset');
+        const ebColor = ebPanel.querySelector('#a-eb-color');
+        const ebHex = ebPanel.querySelector('#a-eb-color-hex');
+        const ebInteractive = ebPanel.querySelector('#a-eb-interactive');
+        const ebIntro = ebPanel.querySelector('#a-eb-intro');
+        glassSel.value = glassVal() >= 92 ? 'clear' : 'frost';
         bubbleToggle.checked = db.aModeBubble !== 'off';
+        titleCenterToggle.checked = db.aModeTitleCenter !== false;
+        electricToggle.checked = db.aModeElectricBorder === true;
+
+        function syncEbForm(o) {
+            ebPreset.value = o.preset;
+            ebColor.value = o.color;
+            ebHex.textContent = o.color.toUpperCase();
+            ebPanel.querySelectorAll('.a-eb-range').forEach(inp => {
+                const key = inp.dataset.ebKey;
+                const meta = A_EB_SLIDER_MAP[key];
+                if (!meta) return;
+                const val = o[key];
+                if (String(inp.value) !== String(val)) inp.value = val;
+                inp.style.setProperty('--p', (((val - meta.min) / (meta.max - meta.min)) * 100).toFixed(1) + '%');
+                const out = ebPanel.querySelector(`[data-eb-val="${key}"]`);
+                if (out) out.textContent = aEbFormatVal(meta, val);
+            });
+            ebInteractive.checked = o.interactive === true;
+            ebIntro.checked = o.intro !== false;
+        }
+        aLookModalHooks.set(ebModal, {
+            onOpen() {
+                syncEbForm(aElectricGetOptions());
+                ebPanel.classList.add('open');
+                ebPanel.setAttribute('aria-hidden', 'false');
+                electricRow.classList.add('a-eb-open');
+                requestAnimationFrame(() => {
+                    aElectricEnsurePreview();
+                    try { if (aElectricPreviewCtrl) aElectricPreviewCtrl.refresh(); } catch (e) { /* ignore */ }
+                });
+            },
+            onClose() {
+                ebPanel.classList.remove('open');
+                ebPanel.setAttribute('aria-hidden', 'true');
+                electricRow.classList.remove('a-eb-open');
+                try { if (aElectricPreviewCtrl) aElectricPreviewCtrl.setActive(false); } catch (e) { /* ignore */ }
+                const pv = document.getElementById('a-eb-preview');
+                if (pv) pv.classList.remove('a-eb-on');
+            }
+        });
+        syncEbForm(ebOpts);
+        // 点「闪电边框」整行（开关以外）→ 弹出参数弹窗；开关打开时自动弹出，关闭时收起弹窗
+        electricRow.addEventListener('click', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.kkt-switch')) return;
+            aLookModalSetOpen(ebModal, true);
+        });
+        ebPreset.addEventListener('change', () => {
+            const p = A_EB_PRESETS.find(x => x.id === ebPreset.value);
+            if (!p) return;
+            const next = aElectricApplyOptions({ preset: p.id, color: p.color }, true);
+            syncEbForm(next);
+        });
+        const onEbColor = (immediate) => {
+            const col = String(ebColor.value || '').toLowerCase();
+            const next = aElectricApplyOptions({ color: col }, immediate);
+            syncEbForm(next);
+        };
+        ebColor.addEventListener('input', () => onEbColor(false));
+        ebColor.addEventListener('change', () => onEbColor(true));
+        ebPanel.querySelectorAll('.a-eb-range').forEach(inp => {
+            const key = inp.dataset.ebKey;
+            const meta = A_EB_SLIDER_MAP[key];
+            if (!meta) return;
+            const apply = (immediate) => {
+                const val = aEbNormalizeNum(key, inp.value);
+                const out = ebPanel.querySelector(`[data-eb-val="${key}"]`);
+                if (out) out.textContent = aEbFormatVal(meta, val);
+                inp.style.setProperty('--p', (((val - meta.min) / (meta.max - meta.min)) * 100).toFixed(1) + '%');
+                aElectricApplyOptions({ [key]: val }, immediate);
+            };
+            inp.addEventListener('input', () => apply(false));
+            inp.addEventListener('change', () => apply(true));
+        });
+        ebInteractive.addEventListener('change', () => aElectricApplyOptions({ interactive: ebInteractive.checked === true }, true));
+        ebIntro.addEventListener('change', () => aElectricApplyOptions({ intro: ebIntro.checked !== false }, true));
+
+        electricToggle.addEventListener('change', async () => {
+            db.aModeElectricBorder = electricToggle.checked === true;
+            if (!electricToggle.checked) {
+                stopAElectricRun();
+                aLookModalSetOpen(ebModal, false);
+            } else {
+                aLookModalSetOpen(ebModal, true);
+                if (aElectricRun) setAElectricState(true, true);
+            }
+            try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
+        });
+        titleCenterToggle.addEventListener('change', async () => {
+            db.aModeTitleCenter = titleCenterToggle.checked;
+            applyTitleCenter();
+            try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
+        });
         bubbleToggle.addEventListener('change', async () => {
             db.aModeBubble = bubbleToggle.checked ? 'on' : 'off';
             try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
             aSyncDirty = true;   // 气泡开关变了：强制重建
             scheduleSync();
         });
-        const sendColor = group.querySelector('#a-mode-send-color');
-        const sendReset = group.querySelector('#a-mode-send-reset');
-        sendColor.value = sendColorVal();
-        const applySendColorPick = async () => {
-            db.aModeSendColor = sendColor.value;
-            applySendColor();
-            try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
-        };
-        // iOS 的原生取色器拖动时不发 input，只在关掉色板那一刻发 change —— 两个都要听
-        sendColor.addEventListener('input', applySendColorPick);
-        sendColor.addEventListener('change', applySendColorPick);
-        sendReset.addEventListener('click', async () => {
-            db.aModeSendColor = '';
-            sendColor.value = '#c96442';
-            applySendColor();
-            try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
-        });
-        lookSel.addEventListener('change', async () => {
-            db.aModeLook = lookSel.value;
-            glassRow.style.display = lookSel.value === 'glass' ? '' : 'none';
-            try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
-            applyLookClasses();
-        });
-        glassRange.addEventListener('input', async () => {
-            const v = +glassRange.value;
-            db.aModeGlass = v;
-            glassValEl.textContent = glassLabel(v);
+        glassSel.addEventListener('change', async () => {
+            db.aModeGlass = glassSel.value === 'clear' ? 100 : 20;
             applyGlassTune();
-            try { await saveData(); } catch (e) { /* 拖动中静默，change 时再存 */ }
-        });
-        glassRange.addEventListener('change', async () => {
+            try { if (window.AGlassPanels) window.AGlassPanels.setMode(glassSel.value); } catch (e) { /* ignore */ }
             try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
         });
+        try { if (window.AGlassPanels) window.AGlassPanels.refresh(); } catch (e) { /* ignore */ }
+
+        // ---------- 语音图标弹窗：顶部选样式（默认麦克风 / 光丝 Strands）+ 实时预览 + Strands 参数 ----------
+        const voiceRow = group.querySelector('#a-mode-voice-row');
+        const voiceVal = group.querySelector('#a-mode-voice-val');
+        const vsColorsBox = vsPanel.querySelector('#a-vs-colors');
+        const vsStageCap = vsPanel.querySelector('#a-vs-stage-cap');
+
+        function vsSetDisabled(glassOn) {
+            vsPanel.querySelectorAll('.a-vs-ctrl').forEach(row => {
+                const meta = A_VS_SLIDER_MAP[row.dataset.vsRow];
+                if (!meta || !meta.glassOnly) return;
+                const off = !glassOn;
+                row.classList.toggle('a-vs-disabled', off);
+                const inp = row.querySelector('input');
+                if (inp) inp.disabled = off;
+            });
+        }
+        function vsRenderColors(colors) {
+            if (vsColorsBox) vsColorsBox.innerHTML = aVsColorsHtml(colors);
+        }
+        function vsSyncForm(o) {
+            const presetSel = vsPanel.querySelector('#a-vs-preset');
+            if (presetSel) presetSel.value = o.preset;
+            vsRenderColors(o.colors);
+            vsPanel.querySelectorAll('.a-vs-range').forEach(inp => {
+                const key = inp.dataset.vsKey;
+                const meta = A_VS_SLIDER_MAP[key];
+                if (!meta) return;
+                const val = o[key];
+                if (String(inp.value) !== String(val)) inp.value = val;
+                inp.style.setProperty('--p', (((val - meta.min) / (meta.max - meta.min)) * 100).toFixed(1) + '%');
+                const out = vsPanel.querySelector(`[data-vs-val="${key}"]`);
+                if (out) out.textContent = aVsFormatVal(meta, val);
+            });
+            vsSetDisabled(o.glass);
+            const setChk = (id, v) => { const el = vsPanel.querySelector('#' + id); if (el) el.checked = !!v; };
+            setChk('a-vs-glass', o.glass === true);
+            setChk('a-vs-listening', o.listening === true);
+            setChk('a-vs-interactive', o.interactive !== false);
+            setChk('a-vs-clickpulse', o.clickPulse !== false);
+            setChk('a-vs-intro', o.intro !== false);
+        }
+        function vsApplyStyleUI(style) {
+            const strands = style === 'strands';
+            vsPanel.classList.toggle('a-vs-strands-on', strands);
+            vsPanel.querySelectorAll('.a-vs-style-opt').forEach(btn => {
+                const on = (btn.dataset.vsStyle === 'strands') === strands;
+                btn.classList.toggle('on', on);
+                btn.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+            if (voiceVal) voiceVal.textContent = strands ? '光丝 Strands' : '默认麦克风';
+            if (vsStageCap) vsStageCap.textContent = strands ? '实时预览' : '默认麦克风图标';
+        }
+        // 按当前样式刷新弹窗里的预览舞台：光丝 → 挂 Strands 画布；麦克风 → 显示麦克风图标
+        function vsEnsureStage() {
+            const box = vsPanel.querySelector('#a-vs-preview');
+            if (!box) return;
+            if (aVoiceStyle() === 'strands') {
+                const glyph = box.querySelector('.a-vs-mic-glyph');
+                if (glyph) glyph.remove();
+                box.classList.add('has-canvas');
+                aVoiceEnsurePreview();
+            } else {
+                box.classList.remove('has-canvas');
+                aVoiceDestroyPreview();
+                box.innerHTML = `<span class="a-vs-mic-glyph" aria-hidden="true">${ICONS.voice}</span>`;
+            }
+        }
+        aLookModalHooks.set(vsModal, {
+            onOpen() {
+                vsSyncForm(aVoiceGetOptions());
+                vsApplyStyleUI(aVoiceStyle());
+                vsPanel.classList.add('open');
+                vsPanel.setAttribute('aria-hidden', 'false');
+                voiceRow.classList.add('a-eb-open');
+                vsEnsureStage();
+                requestAnimationFrame(() => {
+                    vsEnsureStage();
+                    try { if (aVoicePreviewCtrl) aVoicePreviewCtrl.resize(); } catch (e) { /* ignore */ }
+                });
+            },
+            onClose() {
+                vsPanel.classList.remove('open');
+                vsPanel.setAttribute('aria-hidden', 'true');
+                voiceRow.classList.remove('a-eb-open');
+                aVoiceDestroyPreview();
+            }
+        });
+        vsApplyStyleUI(aVoiceStyle());
+        // 点「语音图标」整行 → 弹出设置弹窗
+        voiceRow.addEventListener('click', () => aLookModalSetOpen(vsModal, true));
+        // 弹窗顶部：切换语音图标样式
+        vsPanel.querySelectorAll('.a-vs-style-opt').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const style = btn.dataset.vsStyle === 'strands' ? 'strands' : 'mic';
+                if (aVoiceStyle() === style) return;
+                db.aVoiceIconStyle = style;
+                applyAVoiceIcon();
+                vsApplyStyleUI(style);
+                vsEnsureStage();
+                try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
+            });
+        });
+        // 颜色 chips：改色 / 删除 / 添加（事件委托，增删会重建内部 DOM）
+        vsColorsBox.addEventListener('input', (e) => {
+            const inp = e.target && e.target.closest ? e.target.closest('input[data-vs-color]') : null;
+            if (!inp) return;
+            const cur = aVoiceGetOptions();
+            cur.colors[+inp.dataset.vsColor] = String(inp.value || '').toLowerCase();
+            const next = aVoiceApplyOptions({ colors: cur.colors }, false);
+            const presetSel = vsPanel.querySelector('#a-vs-preset');
+            if (presetSel) presetSel.value = next.preset;
+        });
+        vsColorsBox.addEventListener('change', (e) => {
+            const inp = e.target && e.target.closest ? e.target.closest('input[data-vs-color]') : null;
+            if (inp) aVoicePersist(true);
+        });
+        vsColorsBox.addEventListener('click', (e) => {
+            const t = e.target && e.target.closest ? e.target.closest('[data-vs-color-del], #a-vs-color-add') : null;
+            if (!t || t.disabled) return;
+            const cur = aVoiceGetOptions();
+            if (t.id === 'a-vs-color-add') {
+                if (cur.colors.length >= 8) return;
+                const free = A_VS_LOOK_DEFAULTS.colors.find(c => cur.colors.indexOf(c) < 0) || '#ffffff';
+                cur.colors.push(free);
+            } else {
+                if (cur.colors.length <= 1) return;
+                cur.colors.splice(+t.dataset.vsColorDel, 1);
+            }
+            const next = aVoiceApplyOptions({ colors: cur.colors }, true);
+            vsRenderColors(next.colors);
+            const presetSel = vsPanel.querySelector('#a-vs-preset');
+            if (presetSel) presetSel.value = next.preset;
+        });
+        vsPanel.querySelector('#a-vs-preset').addEventListener('change', (e) => {
+            vsSyncForm(aVoiceApplyPreset(e.target.value));
+        });
+        vsPanel.querySelectorAll('.a-vs-range').forEach(inp => {
+            const key = inp.dataset.vsKey;
+            const meta = A_VS_SLIDER_MAP[key];
+            if (!meta) return;
+            const apply = (immediate) => {
+                const val = aVsNormalizeNum(key, inp.value);
+                const out = vsPanel.querySelector(`[data-vs-val="${key}"]`);
+                if (out) out.textContent = aVsFormatVal(meta, val);
+                inp.style.setProperty('--p', (((val - meta.min) / (meta.max - meta.min)) * 100).toFixed(1) + '%');
+                aVoiceApplyOptions({ [key]: val }, immediate);
+            };
+            inp.addEventListener('input', () => apply(false));
+            inp.addEventListener('change', () => apply(true));
+        });
+        vsPanel.querySelector('#a-vs-glass').addEventListener('change', (e) => {
+            const next = aVoiceApplyOptions({ glass: e.target.checked === true }, true);
+            vsSetDisabled(next.glass);
+        });
+        vsPanel.querySelector('#a-vs-listening').addEventListener('change', (e) => aVoiceApplyOptions({ listening: e.target.checked === true }, true));
+        vsPanel.querySelector('#a-vs-interactive').addEventListener('change', (e) => aVoiceApplyOptions({ interactive: e.target.checked === true }, true));
+        vsPanel.querySelector('#a-vs-clickpulse').addEventListener('change', (e) => aVoiceApplyOptions({ clickPulse: e.target.checked === true }, true));
+        vsPanel.querySelector('#a-vs-intro').addEventListener('change', (e) => aVoiceApplyOptions({ intro: e.target.checked === true }, true));
+
+        // ---------- 发送按钮弹窗：顶部选样式（iOS 液态玻璃 / Sling 吊带）+ 实时预览 + Sling 参数 ----------
+        const sendRow = group.querySelector('#a-mode-send-row');
+        const sendVal = group.querySelector('#a-mode-send-val');
+        const slPreviewBox = slPanel.querySelector('#a-sl-preview');
+        const slStageCap = slPanel.querySelector('#a-sl-stage-cap');
+        const slRangeEls = slPanel.querySelectorAll('.a-sl-range');
+        const slColorEls = slPanel.querySelectorAll('.a-sl-color');
+        const slAxisSel = slPanel.querySelector('#a-sl-axis');
+        const slTapSends = slPanel.querySelector('#a-sl-tapsends');
+
+        function slSyncForm(o) {
+            slColorEls.forEach(inp => {
+                const key = inp.dataset.slColor;
+                const hex = aSlColorToHex(o[key]);
+                if (String(inp.value || '').toLowerCase() !== hex) inp.value = hex;
+                const lbl = slPanel.querySelector(`[data-sl-hex="${key}"]`);
+                if (lbl) lbl.textContent = aSlColorLabel(o[key]);
+            });
+            slRangeEls.forEach(inp => {
+                const key = inp.dataset.slKey;
+                const meta = A_SLING_SLIDER_MAP[key];
+                if (!meta) return;
+                const val = o[key];
+                if (String(inp.value) !== String(val)) inp.value = val;
+                inp.style.setProperty('--p', (((val - meta.min) / (meta.max - meta.min)) * 100).toFixed(1) + '%');
+                const out = slPanel.querySelector(`[data-sl-val="${key}"]`);
+                if (out) out.textContent = aSlFormatVal(meta, val);
+            });
+            slAxisSel.value = o.axis;
+            slTapSends.checked = o.tapSends !== false;
+        }
+        function slApplyStyleUI(style) {
+            const sling = style === 'sling';
+            slPanel.classList.toggle('a-sl-sling-on', sling);
+            slPanel.querySelectorAll('.a-sl-style .a-vs-style-opt').forEach(btn => {
+                const on = (btn.dataset.slStyle === 'sling') === sling;
+                btn.classList.toggle('on', on);
+                btn.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+            if (sendVal) sendVal.textContent = sling ? 'Sling 吊带' : 'iOS 液态玻璃';
+            if (slStageCap) slStageCap.textContent = sling ? 'Sling 吊带 · 可拖拽试一下' : '当前 · iOS 液态玻璃';
+        }
+        function slDestroyPreview() {
+            if (aSlPreviewCtrl) {
+                try { aSlPreviewCtrl.destroy(); } catch (e) { /* ignore */ }
+                aSlPreviewCtrl = null;
+            }
+        }
+        // 按当前样式刷新弹窗预览舞台：Sling → 挂可拖拽实例；液态玻璃 → 显示玻璃圆钮示意
+        function slEnsureStage() {
+            if (!slPreviewBox) return;
+            if (aSendStyle() === 'sling' && window.MieSling) {
+                if (aSlPreviewCtrl && aSlPreviewCtrl.root && aSlPreviewCtrl.root.isConnected && aSlPreviewCtrl.root.parentNode === slPreviewBox) {
+                    try { aSlPreviewCtrl.setOptions(aSlingGetOptions()); } catch (e) { /* ignore */ }
+                    aSlSyncGlass(aSlPreviewCtrl, aSlingGetOptions());
+                    return;
+                }
+                slDestroyPreview();
+                slPreviewBox.innerHTML = '';
+                aSlPreviewCtrl = window.MieSling.create(slPreviewBox, aSlingGetOptions(), {});
+                aSlSyncGlass(aSlPreviewCtrl, aSlingGetOptions());
+            } else {
+                slDestroyPreview();
+                slPreviewBox.innerHTML = `<div class="a-sl-glass-mock"><span class="a-sl-glass-btn" aria-hidden="true">${svg(ICONS.up)}</span></div>`;
+            }
+        }
+        aLookModalHooks.set(slModal, {
+            onOpen() {
+                slSyncForm(aSlingGetOptions());
+                slApplyStyleUI(aSendStyle());
+                slPanel.classList.add('open');
+                slPanel.setAttribute('aria-hidden', 'false');
+                sendRow.classList.add('a-eb-open');
+                slEnsureStage();
+                requestAnimationFrame(() => { slEnsureStage(); });
+            },
+            onClose() {
+                slPanel.classList.remove('open');
+                slPanel.setAttribute('aria-hidden', 'true');
+                sendRow.classList.remove('a-eb-open');
+                slDestroyPreview();
+            }
+        });
+        slApplyStyleUI(aSendStyle());
+        // 点「发送按钮」整行 → 弹出设置弹窗
+        sendRow.addEventListener('click', () => aLookModalSetOpen(slModal, true));
+        // 弹窗顶部：切换发送按钮样式
+        slPanel.querySelectorAll('.a-sl-style .a-vs-style-opt').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const style = btn.dataset.slStyle === 'sling' ? 'sling' : 'glass';
+                if (aSendStyle() === style) return;
+                db.aSendStyle = style;
+                applyASendStyle();
+                slApplyStyleUI(style);
+                slEnsureStage();
+                aSlingPersistNow();
+                try { await saveData(); } catch (e) { console.error('[AMode] save failed:', e); }
+            });
+        });
+        // 5 个颜色：按钮底色 / 图标色 / 强调色 / 底座色 / 弹力带色
+        slColorEls.forEach(inp => {
+            const key = inp.dataset.slColor;
+            const onColor = (immediate) => {
+                const cur = aSlingGetOptions()[key];
+                let val = aSlColorToHex(inp.value);
+                // 底座色默认是透明白：从拾色器改色时保留原来的透明度，仍是半透明
+                if (key === 'wellColor') {
+                    const a = aSlColorAlpha(cur);
+                    if (a < 1) val = aSlHexToRgba(val, a);
+                }
+                const next = aSlingApplyOptions({ [key]: val }, immediate);
+                slSyncForm(next);
+            };
+            inp.addEventListener('input', () => onColor(false));
+            inp.addEventListener('change', () => onColor(true));
+        });
+        // 9 个滑杆（尺寸 / 描边粗细 / 蓄力距离 / 最大拉伸 / 弹射速度 / 回弹 / 飞行距离 / 粒子数 / 散射角）
+        slRangeEls.forEach(inp => {
+            const key = inp.dataset.slKey;
+            const meta = A_SLING_SLIDER_MAP[key];
+            if (!meta) return;
+            const apply = (immediate) => {
+                const val = aSlNormalizeNum(key, inp.value);
+                const out = slPanel.querySelector(`[data-sl-val="${key}"]`);
+                if (out) out.textContent = aSlFormatVal(meta, val);
+                inp.style.setProperty('--p', (((val - meta.min) / (meta.max - meta.min)) * 100).toFixed(1) + '%');
+                const next = aSlingApplyOptions({ [key]: val }, immediate);
+                slSyncForm(next);   // 蓄力距离 ↔ 最大拉伸 互相约束时同步另一条滑杆
+            };
+            inp.addEventListener('input', () => apply(false));
+            inp.addEventListener('change', () => apply(true));
+        });
+        slAxisSel.addEventListener('change', () => {
+            const next = aSlingApplyOptions({ axis: slAxisSel.value }, true);
+            slSyncForm(next);
+        });
+        slTapSends.addEventListener('change', () => {
+            const next = aSlingApplyOptions({ tapSends: slTapSends.checked === true }, true);
+            slSyncForm(next);
+        });
+    }
+    function applyTitleCenter() {
+        const app = document.getElementById('a-app');
+        if (app) app.classList.toggle('a-title-center', db.aModeTitleCenter !== false);
+        /* 胶囊移动后玻璃镜片和背景快照要跟着重新量位置 */
+        const title = app && app.querySelector('.a-title');
+        if (title && title.__agController && typeof title.__agController.refresh === 'function') {
+            requestAnimationFrame(() => {
+                try {
+                    if (title.isConnected) title.__agController.refresh();
+                } catch (e) { /* ignore */ }
+            });
+        }
     }
 
     function applyLookClasses() {
-        document.body.classList.toggle('a-look-glass', db.aModeLook === 'glass');
+        /* Claude 模式只保留液态玻璃风格（经典/液态玻璃切换已移除） */
+        document.body.classList.add('a-look-glass');
+        applyTitleCenter();
         refreshGlassSample();
-        applySendColor();
-    }
-
-    // 发送按钮颜色：空串=回默认
-    function sendColorVal() {
-        const c = (db.aModeSendColor || '').trim();
-        return /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#c96442';
-    }
-    function applySendColor() {
-        const s = document.body.style;
-        const c = (db.aModeSendColor || '').trim();
-        if (/^#[0-9a-fA-F]{6}$/.test(c)) s.setProperty('--a-send-bg', c);
-        else s.removeProperty('--a-send-bg');
+        try {
+            if (window.LGGlassA && typeof window.LGGlassA.attachAll === 'function') window.LGGlassA.attachAll();
+        } catch (e) { /* ignore */ }
+        try {
+            if (window.AGlassPanels) {
+                window.AGlassPanels.setMode(glassVal() >= 92 ? 'clear' : 'frost');
+                window.AGlassPanels.refresh();
+            }
+        } catch (e) { /* ignore */ }
     }
 
     // 玻璃质感：0=磨砂 100=透明（滑杆 = 规范 §5 的材质强度 0→1.5，100 即规范原设计 1.0）
@@ -2045,7 +4189,10 @@
     }
 
     function init() {
-        if (!isEnabled()) return;
+        if (!isEnabled()) {
+            document.documentElement.classList.remove('a-boot');
+            return;
+        }
         mirrorMode('a');
         document.body.classList.add('a-mode');
         applyLookClasses();
@@ -2058,9 +4205,16 @@
         setupKeyboardChrome();
         ensureDrawer();
         buildAApp();
+        aMigrateSlingSize(); // 旧默认 56px → 34px 一次性迁移（与液态玻璃发送键同大小）
+        aMigrateSlingWell(); // 旧默认底座 #27272a → 淡色玻璃一次性迁移
+        aMigrateSlingWellV5(); // 旧默认透明白底座 → 带一点冷灰蓝的淡色玻璃一次性迁移
+        aMigrateSlingAccent(); // 旧默认强调色 #f5f5f5 → 深色 #18181b 一次性迁移（浅色底可见）
+        applyASendStyle();   // 底栏发送键：按设置切 液态玻璃 / Sling 吊带
+        applyAVoiceIcon();   // 底栏语音按钮：按设置挂 Strands 光丝球 / 默认麦克风
         watchExpansionPanel();
         setupPanelBlankClose();
         injectALookSettings();
+        watchASettingScreen();
         enterApp();   // 不再弹锁屏（时间页），直接进聊天
         relocatePageModals();
         try { if (window.APetX && APetX.boot) APetX.boot(); } catch (e) { /* ignore */ }
@@ -2068,6 +4222,8 @@
         try { if (window.SnowPostA && SnowPostA.boot) SnowPostA.boot(); } catch (e) { console.warn('[AMode] 圣诞雪景挂载失败', e); }
         try { if (window.AMaple && AMaple.boot) AMaple.boot(); } catch (e) { console.warn('[AMode] 螃蟹挂载失败', e); }
         updateOverlay();
+        // A 界面已搭好并显形，放开启动前对原主屏的遮挡
+        document.documentElement.classList.remove('a-boot');
     }
 
     /* A 模式下把页面级弹窗（语音/转账/礼物/剧情等）搬进 #a-app：
@@ -2087,5 +4243,6 @@
         isEnabled, toggle, init, showLockScreen, openDrawer, closeDrawer, openChatsSheet,
         get currentChatId() { return currentChatId; },
         applyAFeatureLabelColor,
+        refreshChatBg, previewChatBgBlur,
     };
 })();

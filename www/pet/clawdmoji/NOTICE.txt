@@ -1,0 +1,4 @@
+ClawdMoji — https://github.com/afspies/ClawdMoji
+代码 MIT；Clawd 形象与 Anthropic spark 属于 Anthropic，非官方同人作品。
+贡献者：afspies、victor-bajanov（Cork Hat Clawd / Clawd from Down Under）、Nitjsefnie（Moonlit Clawd / Clawd Love / Mad Clawd）。
+本目录为 emoji/<name>/ 下 128×128 透明底 GIF（+ 原版 base PNG），文件名保持原样，中文名/说明见 js/modules/a_petx.js 的 MOJI。

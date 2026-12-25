@@ -923,6 +923,58 @@ if (typeof window !== 'undefined') {
     window.statusPanelShortLabel = statusPanelShortLabel;
     window.syncChatStatusShortText = syncChatStatusShortText;
 }
+/* ===== 顶栏状态标记解析（顶栏状态字 / 状态栏共用的唯一解析口） =====
+   角色更新状态写在聊天记录里：[角色名更新状态为：新状态]
+   模型偶尔会写成 [角色名 更新状态为: 新状态]、【角色名更新状态为：新状态】、或者漏写名字。
+   以前各处用死正则 `\[真名更新状态为：(.*?)\]` 硬匹配：格式差一个空格/冒号/括号，
+   或真名为空、带正则符号，就整条匹配不到 —— 顶栏状态会永远停在旧值。
+   这里统一放宽：名字（真名/名字/备注名）含正则符号也安全；名字对不上时私聊再兜底认「任意名字」。 */
+function parseChatStatusUpdate(text, chat) {
+    if (!text || typeof text !== 'string') return '';
+    if (text.indexOf('更新状态为') < 0) return '';
+    const raw = String(text).replace(/\r/g, '');
+    const clean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    const isGroupLike = !!(chat && Array.isArray(chat.members));
+    const names = [];
+    if (chat) {
+        [chat.realName, chat.name, chat.remarkName].forEach(n => {
+            const s = clean(n);
+            if (s && names.indexOf(s) < 0) names.push(s);
+        });
+    }
+    const TAIL = '\\s*更新状态为\\s*[：:]\\s*([^\\[\\]【】]{0,60}?)[\\]】]';
+    // 1) 按这个角色的名字匹配（[] 和 【】 都认，名字两边、冒号两边的空格都认）
+    for (let i = 0; i < names.length; i++) {
+        const nm = names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        let m = null;
+        try { m = raw.match(new RegExp('[\\[【]\\s*' + nm + TAIL)); } catch (e) { m = null; }
+        if (m && clean(m[1])) return clean(m[1]);
+    }
+    // 2) 名字对不上（模型叫了昵称 / 角色没填真名 / 真名写法不同）：私聊兜底认「任意名字」
+    if (!isGroupLike) {
+        const m = raw.match(/[\[【]\s*[^\[\]【】\r\n:：]{0,30}?更新状态为\s*[：:]\s*([^\[\]【】]{0,60}?)[\]】]/);
+        if (m && clean(m[1])) return clean(m[1]);
+    }
+    return '';
+}
+
+/* 从聊天记录里倒着找最近一条（未撤回的）状态标记，找不到返回 '' */
+function findLastChatStatusUpdate(chat) {
+    if (!chat || !Array.isArray(chat.history)) return '';
+    for (let i = chat.history.length - 1; i >= 0; i--) {
+        const msg = chat.history[i];
+        if (!msg || msg.isWithdrawn) continue;
+        if (typeof msg.content !== 'string') continue;
+        if (msg.content.indexOf('更新状态为') < 0) continue;
+        const st = parseChatStatusUpdate(msg.content, chat);
+        if (st) return st;
+    }
+    return '';
+}
+if (typeof window !== 'undefined') {
+    window.parseChatStatusUpdate = parseChatStatusUpdate;
+    window.findLastChatStatusUpdate = findLastChatStatusUpdate;
+}
 
 // 预设里的正则可能写成 "/xxx/gs"，也可能直接写 xxx
 function toStatusRegex(pattern, defFlags) {
@@ -1891,6 +1943,7 @@ window.showPayPassword = function (options) {
     const close = () => {
         sheet.classList.remove('paypwd-sheet-open');
         sheet.classList.add('paypwd-sheet-leave');
+        if (picker && typeof picker.destroy === 'function') picker.destroy();
         setTimeout(() => modal.remove(), 260);
     };
     const shake = () => {
@@ -1916,7 +1969,7 @@ window.showPayPassword = function (options) {
         const pickedId = picker ? picker.getCardId() : '';
         const amountNum = Number(cfg.amount);
         if (pickedId && amountNum > 0 && window.Wallet && typeof Wallet.canAffordWith === 'function' && !Wallet.canAffordWith(amountNum, pickedId)) {
-            if (errorEl) { errorEl.textContent = '这张卡余额不足，换一张卡试试'; errorEl.style.display = 'block'; }
+            if (errorEl) { errorEl.textContent = '余额不足，换一种付款方式试试'; errorEl.style.display = 'block'; }
             shake();
             return;
         }

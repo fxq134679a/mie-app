@@ -26,140 +26,13 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="uw-wallet" id="uw-wallet">
                 <div class="uw-wallet-back"></div>
 
-                <div class="uw-card stripe" data-card="stripe">
-                    <div class="uw-tr tr-1"></div><div class="uw-tr tr-2"></div><div class="uw-tr tr-3"></div>
-                    <div class="uw-tr tr-4"></div><div class="uw-tr tr-5"></div><div class="uw-tr tr-6"></div>
-                    <div class="uw-tr tr-7"></div><div class="uw-tr tr-8"></div><div class="uw-tr tr-9"></div>
-                    <div class="uw-fc-tilt">
-                        <div class="uw-fc-glare"></div>
-                        <div class="uw-fc-front">
-                            <div class="uw-fc-header">
-                                <div class="uw-fc-logo">
-                                    <svg viewBox="0 0 100 70" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <rect x="4" y="4" width="92" height="62" rx="14" fill="#E8E8E8" stroke="#D1D1D1" stroke-width="6"></rect>
-                                        <rect x="30" y="30" width="40" height="10" rx="5" fill="#4A4A4A"></rect>
-                                        <path d="M 96 35 C 75 35 65 45 65 66 L 82 66 C 89.7 66 96 59.7 96 52 Z" fill="#F27800"></path>
-                                    </svg>
-                                </div>
-                                <div class="uw-fc-nfc">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                        <path d="M12 2v20M17 5c2.5 3 2.5 11 0 14M21 2c4 4 4 16 0 20M7 5c-2.5 3-2.5 11 0 14M3 2c-4 4-4 16 0 20"></path>
-                                    </svg>
-                                </div>
-                            </div>
-                            <div class="uw-fc-chiprow">
-                                <div class="uw-fc-chip">
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-main"></div>
-                                </div>
-                                <div class="uw-fc-type">STRIPE</div>
-                            </div>
-                            <div class="uw-fc-numbers embossed"><span>6222</span><span>0913</span><span>2026</span><span>1111</span></div>
-                            <div class="uw-fc-footer">
-                                <div class="uw-fc-col">
-                                    <div class="uw-fc-label">CARDHOLDER</div>
-                                    <div class="uw-fc-value embossed">Fanxiaoqian</div>
-                                </div>
-                                <div class="uw-fc-col">
-                                    <div class="uw-fc-label">VALID THRU</div>
-                                    <div class="uw-fc-value embossed">12/30</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <div class="uw-card stripe" data-card="stripe"></div>
 
-                <div class="uw-card wise" data-card="wise">
-                    <div class="uw-tr tr-1"></div><div class="uw-tr tr-2"></div><div class="uw-tr tr-3"></div>
-                    <div class="uw-tr tr-4"></div><div class="uw-tr tr-5"></div><div class="uw-tr tr-6"></div>
-                    <div class="uw-tr tr-7"></div><div class="uw-tr tr-8"></div><div class="uw-tr tr-9"></div>
-                    <div class="uw-fc-tilt">
-                        <div class="uw-fc-glare"></div>
-                        <div class="uw-fc-front">
-                            <div class="uw-fc-header">
-                                <div class="uw-fc-logo">
-                                    <svg viewBox="0 0 100 70" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <rect x="4" y="4" width="92" height="62" rx="14" fill="#E8E8E8" stroke="#D1D1D1" stroke-width="6"></rect>
-                                        <rect x="30" y="30" width="40" height="10" rx="5" fill="#4A4A4A"></rect>
-                                        <path d="M 96 35 C 75 35 65 45 65 66 L 82 66 C 89.7 66 96 59.7 96 52 Z" fill="#F27800"></path>
-                                    </svg>
-                                </div>
-                                <div class="uw-fc-nfc">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                        <path d="M12 2v20M17 5c2.5 3 2.5 11 0 14M21 2c4 4 4 16 0 20M7 5c-2.5 3-2.5 11 0 14M3 2c-4 4-4 16 0 20"></path>
-                                    </svg>
-                                </div>
-                            </div>
-                            <div class="uw-fc-chiprow">
-                                <div class="uw-fc-chip">
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-main"></div>
-                                </div>
-                                <div class="uw-fc-type">WISE</div>
-                            </div>
-                            <div class="uw-fc-numbers embossed"><span>9012</span><span>4432</span><span>8810</span></div>
-                            <div class="uw-fc-footer">
-                                <div class="uw-fc-col">
-                                    <div class="uw-fc-label">CARDHOLDER</div>
-                                    <div class="uw-fc-value embossed">Fanxiaoqian</div>
-                                </div>
-                                <div class="uw-fc-col">
-                                    <div class="uw-fc-label">VALID THRU</div>
-                                    <div class="uw-fc-value embossed">09/29</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <div class="uw-card wise" data-card="wise"></div>
 
-                <div class="uw-card paypal" data-card="paypal">
-                    <div class="uw-tr tr-1"></div><div class="uw-tr tr-2"></div><div class="uw-tr tr-3"></div>
-                    <div class="uw-tr tr-4"></div><div class="uw-tr tr-5"></div><div class="uw-tr tr-6"></div>
-                    <div class="uw-tr tr-7"></div><div class="uw-tr tr-8"></div><div class="uw-tr tr-9"></div>
-                    <div class="uw-fc-tilt">
-                        <div class="uw-fc-glare"></div>
-                        <div class="uw-fc-front">
-                            <div class="uw-fc-header">
-                                <div class="uw-fc-logo">
-                                    <svg viewBox="0 0 100 70" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <rect x="4" y="4" width="92" height="62" rx="14" fill="#E8E8E8" stroke="#D1D1D1" stroke-width="6"></rect>
-                                        <rect x="30" y="30" width="40" height="10" rx="5" fill="#4A4A4A"></rect>
-                                        <path d="M 96 35 C 75 35 65 45 65 66 L 82 66 C 89.7 66 96 59.7 96 52 Z" fill="#F27800"></path>
-                                    </svg>
-                                </div>
-                                <div class="uw-fc-nfc">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                                        <path d="M12 2v20M17 5c2.5 3 2.5 11 0 14M21 2c4 4 4 16 0 20M7 5c-2.5 3-2.5 11 0 14M3 2c-4 4-4 16 0 20"></path>
-                                    </svg>
-                                </div>
-                            </div>
-                            <div class="uw-fc-chiprow">
-                                <div class="uw-fc-chip">
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-line"></div>
-                                    <div class="uw-fc-chip-main"></div>
-                                </div>
-                                <div class="uw-fc-type">PAYPAL</div>
-                            </div>
-                            <div class="uw-fc-numbers embossed"><span>3312</span><span>0045</span><span>0094</span></div>
-                            <div class="uw-fc-footer">
-                                <div class="uw-fc-col">
-                                    <div class="uw-fc-label">CARDHOLDER</div>
-                                    <div class="uw-fc-value embossed">Fanxiaoqian</div>
-                                </div>
-                                <div class="uw-fc-col">
-                                    <div class="uw-fc-label">VALID THRU</div>
-                                    <div class="uw-fc-value embossed">08/31</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <div class="uw-card paypal" data-card="paypal"></div>
+
+
 
                 <div class="uw-pocket">
                     <svg class="uw-pocket-svg" viewBox="0 0 280 160" fill="none">
@@ -177,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="uw-pocket-content">
                         <div class="uw-balance-row">
                             <div class="uw-balance-stars">******</div>
-                            <div class="uw-balance-real">&yen;<span id="wallet-balance-value">0.00</span></div>
+                            <div class="uw-balance-real">&yen;<span id="wallet-total-value">0.00</span></div>
                         </div>
                         <div class="uw-balance-caption">Total Balance</div>
                         <div class="uw-eye-icon-wrapper">
@@ -216,11 +89,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <section class="wallet-balance-panel">
             <div class="wallet-balance-head">
-                <span class="wallet-balance-label">可用余额</span>
+                <span class="wallet-balance-label">零钱</span>
                 <span class="wallet-balance-badge">CNY</span>
             </div>
             <div class="wallet-balance-amount">
-                <span class="wallet-currency">¥</span><span id="wallet-balance-value">0.00</span>
+                <span class="wallet-currency">¥</span><span id="wallet-change-value">0.00</span>
             </div>
             <div class="wallet-actions">
                 <button class="wallet-action-primary" id="wallet-recharge-btn">
@@ -285,9 +158,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="wallet-sheet">
             <div class="wallet-sheet-handle"></div>
             <h2 class="wallet-sheet-title">提现</h2>
-            <p class="wallet-sheet-sub" id="wcd-sub">从主卡提现，选一张卡收进去</p>
+            <p class="wallet-sheet-sub" id="wcd-sub">从零钱提现，选一张银行卡收进去</p>
 
-            <div class="wct-label">提现到这张卡</div>
+            <div class="wct-label">提现到这张银行卡</div>
             <div class="wct-opts" id="wcd-to"></div>
 
             <div class="wallet-custom-row wct-amount-row">
@@ -302,12 +175,12 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
     </div>
 
-    <!-- 钱包设置弹层：主卡 / 副卡 / 换色 -->
+    <!-- 钱包设置弹层：我的银行卡 / 换色 -->
     <div class="wallet-sheet-overlay" id="wallet-settings-modal">
         <div class="wallet-sheet wallet-settings-sheet">
             <div class="wallet-sheet-handle"></div>
-            <h2 class="wallet-sheet-title">钱包设置</h2>
-            <p class="wallet-sheet-sub">收款都进主卡 · 主卡排最前 · 每张卡都能换颜色</p>
+            <h2 class="wallet-sheet-title">我的银行卡</h2>
+            <p class="wallet-sheet-sub">三张银行卡 · 都可提现到账 · 每张卡都能定制外观</p>
             <div class="wallet-cards-panel wallet-cards-in-sheet">
                 <div class="wallet-card-list" id="wallet-card-list"></div>
             </div>
@@ -315,34 +188,135 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
     </div>
 
-    <!-- 卡片换色弹层 -->
-    <div class="wallet-sheet-overlay" id="wallet-color-modal">
-        <div class="wallet-sheet">
+    <!-- 银行卡外观定制弹层（React Bits ReflectiveCard） -->
+    <div class="wallet-sheet-overlay wallet-look-overlay" id="wallet-color-modal">
+        <div class="wallet-sheet wallet-look-sheet">
             <div class="wallet-sheet-handle"></div>
-            <h2 class="wallet-sheet-title" id="wcc-title">换个颜色</h2>
-            <p class="wallet-sheet-sub">挑一个喜欢的颜色，卡面马上跟着变</p>
+            <h2 class="wallet-sheet-title" id="wcc-title">自定义银行卡</h2>
+            <p class="wallet-sheet-sub">金属预设、颜色、反射光效都能调，边调边看实时效果</p>
 
-            <div class="wcc-grid" id="wcc-grid"></div>
+            <div class="wcc-live">
+                <div class="wcc-live-stage" id="wcc-live-stage"></div>
+                <span class="wcc-live-badge">实时预览</span>
+            </div>
 
-            <label class="wcc-custom">
-                <span class="wcc-custom-dot" id="wcc-custom-dot"></span>
-                <span class="wcc-custom-label">自定义颜色</span>
-                <span class="wcc-custom-hex" id="wcc-custom-hex">原色</span>
-                <input type="color" id="wcc-picker" value="#f4c2d0" aria-label="自定义颜色">
-            </label>
+            <div class="wcc-scroll" id="wcc-scroll">
+                <div class="wcc-section">
+                    <div class="wcc-sec-title">金属预设</div>
+                    <div class="wcc-chips" id="wcc-presets"></div>
+                </div>
 
-            <button class="wallet-sheet-cancel wcc-reset" id="wcc-reset" type="button">恢复原色</button>
-            <button class="wallet-sheet-confirm" id="wcc-done" type="button">完成</button>
+                <div class="wcc-section">
+                    <div class="wcc-sec-title">卡面颜色</div>
+                    <div class="wcc-grid" id="wcc-grid"></div>
+                    <label class="wcc-custom">
+                        <span class="wcc-custom-dot" id="wcc-custom-dot"></span>
+                        <span class="wcc-custom-label">自定义颜色</span>
+                        <span class="wcc-custom-hex" id="wcc-custom-hex">原色</span>
+                        <input type="color" id="wcc-picker" value="#f4c2d0" aria-label="自定义颜色">
+                    </label>
+                </div>
+
+                <div class="wcc-section">
+                    <div class="wcc-sec-title">金属底色</div>
+                    <div class="wcc-chips" id="wcc-theme">
+                        <button class="wcc-chip" type="button" data-wcc-theme="light">浅银</button>
+                        <button class="wcc-chip" type="button" data-wcc-theme="dark">深墨</button>
+                    </div>
+                </div>
+
+                <div class="wcc-section">
+                    <div class="wcc-sec-title">反射画面</div>
+                    <div class="wcc-chips" id="wcc-source">
+                        <button class="wcc-chip" type="button" data-wcc-source="video">官方视频反射</button>
+                        <button class="wcc-chip" type="button" data-wcc-source="studio">静默影棚</button>
+                    </div>
+                </div>
+
+                <div class="wcc-section">
+                    <div class="wcc-sec-title">金属反射质感</div>
+                    <label class="wcc-slider-row">
+                        <span>金属感</span>
+                        <input type="range" id="wcc-metalness" class="lgr-skip" min="0" max="1" step="0.01">
+                        <b id="wcc-metalness-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>拉丝粗糙</span>
+                        <input type="range" id="wcc-roughness" class="lgr-skip" min="0" max="1" step="0.01">
+                        <b id="wcc-roughness-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>反射模糊</span>
+                        <input type="range" id="wcc-blur" class="lgr-skip" min="0" max="40" step="1">
+                        <b id="wcc-blur-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>高光眩光</span>
+                        <input type="range" id="wcc-glare" class="lgr-skip" min="0" max="1" step="0.01">
+                        <b id="wcc-glare-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>高光强度</span>
+                        <input type="range" id="wcc-shine" class="lgr-skip" min="0" max="3" step="0.05">
+                        <b id="wcc-shine-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>反射灰阶</span>
+                        <input type="range" id="wcc-grayscale" class="lgr-skip" min="0" max="1" step="0.01">
+                        <b id="wcc-grayscale-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>表面扭曲</span>
+                        <input type="range" id="wcc-warp" class="lgr-skip" min="0" max="2" step="0.05">
+                        <b id="wcc-warp-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>纹理缩放</span>
+                        <input type="range" id="wcc-warp-scale" class="lgr-skip" min="0.2" max="4" step="0.05">
+                        <b id="wcc-warp-scale-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>金属倒角</span>
+                        <input type="range" id="wcc-bevel" class="lgr-skip" min="0" max="16" step="0.5">
+                        <b id="wcc-bevel-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>倾斜幅度</span>
+                        <input type="range" id="wcc-tilt" class="lgr-skip" min="0" max="30" step="1">
+                        <b id="wcc-tilt-val"></b>
+                    </label>
+                    <label class="wcc-slider-row">
+                        <span>卡片圆角</span>
+                        <input type="range" id="wcc-corner" class="lgr-skip" min="0" max="40" step="1">
+                        <b id="wcc-corner-val"></b>
+                    </label>
+                </div>
+
+                <div class="wcc-section">
+                    <div class="wcc-sec-title">交互与动效</div>
+                    <div class="wcc-chips" id="wcc-toggles"></div>
+                </div>
+            </div>
+
+            <div class="wcc-footer">
+                <button class="wallet-sheet-cancel wcc-reset" id="wcc-reset" type="button">恢复默认外观</button>
+                <button class="wallet-sheet-confirm" id="wcc-done" type="button">完成</button>
+            </div>
         </div>
     </div>
     <!-- 卡片放大预览层 -->
     <div class="wallet-card-preview" id="wallet-card-preview" aria-hidden="true">
+        <button class="wcp-close" id="wcp-close" type="button" aria-label="关闭预览">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <div class="wcp-head">
+            <div class="wcp-kicker">WALLET PASS</div>
+            <div class="wcp-name" id="wcp-name"></div>
+        </div>
         <div class="wcp-stage" id="wcp-stage"></div>
         <div class="wcp-meta">
-            <div class="wcp-name" id="wcp-name"></div>
             <div class="wcp-balance" id="wcp-balance"></div>
         </div>
-        <div class="wcp-tip">轻点任意位置收起</div>
     </div>    `;
 
     const container = document.getElementById('wallet-screen');

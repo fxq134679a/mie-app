@@ -43,33 +43,8 @@
             css: ['css/modules/mailbox.css?v=20261211fs1'],
             js: ['js/modules/mailbox.js?v=20261212ft1']
         },
-        'radio': {
-            css: [
-                'css/modules/radio.css?v=20261219noovo'
-            ],
-            js: [
-                'js/modules/radio_html.js',
-                'js/modules/radio.js?v=20261219noovo'
-            ]
-        },
-        'reader': {
-            css: [
-                'css/modules/reader.css',
-                'css/modules/nest-bookshelf/nest-bookshelf.css'
-            ],
-            js: [
-                'js/modules/nest-bookshelf/react.min.js',
-                'js/modules/nest-bookshelf/react-dom.min.js',
-                'libs/jszip.min.js',
-                'js/modules/nest-bookshelf/nest-parsers.js',
-                'js/modules/nest-bookshelf/nest-segment-motion.js',
-                'js/modules/reader_html.js',
-                'js/modules/nest-bookshelf/nest-app.js'
-            ],
-            amdGuardCount: 3
-        },
         'worldbook': {
-            js: ['js/modules/worldbook.js?v=20261224wbmulti3'],
+            js: ['js/modules/worldbook.js?v=20261225sel2'],
             tables: ['worldBooks'],
             afterLoad: async function () {
                 if (typeof setupWorldBookApp === 'function') {
@@ -78,8 +53,8 @@
             }
         },
         'peek': {
-            css: ['css/modules/peek.css?v=20261211fs1'],
-            js: ['js/modules/peek.js?v=20261213block3'],
+            css: ['css/modules/peek.css?v=20261225pk1'],
+            js: ['js/modules/peek.js?v=20261225pk1'],
             afterLoad: function () {
                 if (typeof setupPeekFeature === 'function') {
                     try { setupPeekFeature(); } catch (e) { console.warn('[LazyApps] 偷看手机初始化失败:', e); }
@@ -108,9 +83,7 @@
         'xiaohongshu-screen': ['xhs'],
         'preset-app-screen': ['preset'],
         'mailbox-screen': ['mailbox'],
-        'radio-screen': ['radio'],
-        'reader-bookshelf-screen': ['reader'],
-        'tmoment-screen': ['tmoment'],
+                'tmoment-screen': ['tmoment'],
         'tmoment-reader-screen': ['tmoment'],
         'tmoment-settings-screen': ['tmoment'],
         'world-book-screen': ['worldbook'],

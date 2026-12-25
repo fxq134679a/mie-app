@@ -251,7 +251,10 @@ function playChatFx(fxId, hostId) {
     const now = Date.now();
     if (__fxLastPlay[fxId] && now - __fxLastPlay[fxId] < 2500) return;
     __fxLastPlay[fxId] = now;
-    const host = hostId ? document.getElementById(hostId) : document.getElementById('chat-room-screen');
+    const isAMode = document.body.classList.contains('a-mode');
+    const host = hostId
+        ? document.getElementById(hostId)
+        : document.getElementById(isAMode ? 'a-app' : 'chat-room-screen');
     if (!host) return;
     const layer = chatFxLayer(host);
     switch (fxId) {
@@ -287,8 +290,10 @@ function chatFxTextOf(message) {
 
 function chatFxOnMessage(message, chatId, chatType) {
     if (chatType !== 'private' || chatId !== window.currentChatId) return;
-    const roomEl = document.getElementById('chat-room-screen');
-    if (!roomEl || !roomEl.classList.contains('active')) return;
+    const isAMode = document.body.classList.contains('a-mode');
+    const roomEl = document.getElementById(isAMode ? 'a-app' : 'chat-room-screen');
+    if (!roomEl) return;
+    if (isAMode ? !roomEl.classList.contains('on') : !roomEl.classList.contains('active')) return;
     const chat = (typeof db !== 'undefined' && db.characters || []).find(c => c.id === chatId);
     if (!chat || chat.chatFxEnabled === false) return;
     const text = chatFxTextOf(message);

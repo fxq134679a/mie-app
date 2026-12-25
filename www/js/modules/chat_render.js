@@ -169,7 +169,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
             // 在末尾添加 |<thinking>[\s\S]*?<\/thinking>
             invisibleRegex = new RegExp([
                 /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
-                /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
+                /\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
                 /\[.*?邀请.*?加入了群聊\]/.source,
@@ -258,7 +258,8 @@ function isThinkingPanelVisible(chat) {
 }
 
 // === 思维链面板：把一条思考消息渲染成 AI 气泡上方「Thinking」液态玻璃胶囊（默认收起，点开看内容） ===
-function createThinkingPanelElement(message) {
+// 角色把「思维链样式」选成「思考轨迹（Thought Line）」时，换成星光 + 实时计时 + 步骤逐条打勾的样式
+function createThinkingPanelElement(message, chat) {
     let text = String(message.reasoning || message.content || '');
     if (typeof splitThoughtMarkers === 'function' && /\[\[\s*THOUGHT\s*[:：]/i.test(text)) {
         const parsed = splitThoughtMarkers(text);
@@ -269,6 +270,21 @@ function createThinkingPanelElement(message) {
                .replace(/<thinking>/i, '').replace(/<\/thinking>/i, '')
                .trim();
     if (!text) return null;
+
+    if (chat && chat.cotStyle === 'thoughtline' && window.ThoughtLine) {
+        const tlWrap = document.createElement('div');
+        tlWrap.dataset.id = message.id;
+        tlWrap.className = 'message-wrapper cot-panel-row cot-tl-row';
+        if (message.isContextDisabled) tlWrap.classList.add('context-disabled');
+        const tl = document.createElement('div');
+        tl.className = 'thought-line';
+        tlWrap.appendChild(tl);
+        // 刚生成的思考消息（8 秒内）播一遍推理动画；历史消息直接落定折叠
+        const ts = Number(message.timestamp) || 0;
+        const fresh = ts > 0 && (Date.now() - ts < 8000);
+        try { window.ThoughtLine.attach(tl, message.id, text, fresh); } catch (e) { /* ignore */ }
+        return tlWrap;
+    }
 
     const wrapper = document.createElement('div');
     wrapper.dataset.id = message.id;
@@ -320,7 +336,7 @@ function createMessageBubbleElement(message, isContinuous = false) {
     // 思考消息：思维链面板开着 → 渲染成可展开的「思维链」条；关着 → 不渲染（调试模式仍走下方原逻辑）
     if (isThinking && !isDebugMode) {
         if (!isThinkingPanelVisible(chat)) return null;
-        return createThinkingPanelElement(message);
+        return createThinkingPanelElement(message, chat);
     }
     // 拦截：如果是状态更新，且没开调试模式，直接不渲染
     if (isStatusUpdate && !isDebugMode) return null;
@@ -346,7 +362,6 @@ function createMessageBubbleElement(message, isContinuous = false) {
     }
 
     const isBilingualMode = chat.bilingualModeEnabled;
-    const koreanMode = !!chat.koreanModeEnabled;
     let bilingualMatch = null;
     // 增加 && !isThinking，防止思考内容被当成双语消息解析
     if (isBilingualMode && role === 'assistant' && !isThinking) {
@@ -388,20 +403,9 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         }
     }
 
-    /* 把任意一段文本按空格拆成可点击的 dict-word span（韩语学习模式开启时）
-       —— 独立于双语解析，只要是 AI 回复 + 韩语模式就拆。
-       data-word 存清洗后的词（剥首尾标点），显示保持原文，收藏/查词都不带标点 */
+    /* 净化后按原文渲染（星尘雾由外层 renderBubbleText 分段处理） */
     function wrapForeignText(text) {
-        if (!koreanMode || role !== 'assistant') {
-            return DOMPurify.sanitize(text);
-        }
-        var parts = String(text).split(/\s+/);
-        return parts.map(function (w) {
-            if (!w) return '';
-            var clean = w.replace(/^[^\uAC00-\uD7A3A-Za-z0-9]+|[^\uAC00-\uD7A3A-Za-z0-9]+$/g, '');
-            if (!clean) return DOMPurify.sanitize(w); /* 纯标点不包词块 */
-            return '<span class="dict-word" data-word="' + DOMPurify.sanitize(clean).replace(/"/g, '&quot;') + '">' + DOMPurify.sanitize(w) + '</span>';
-        }).join(' ');
+        return DOMPurify.sanitize(text);
     }
 
     /* 星尘：message.dust 是相对这段正文的 [起,止] 字符区间，把区间包成 .mie-dust，
@@ -587,7 +591,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     const timeSkipRegex = /\[system-display:([\s\S]+?)\]/;
     const inviteRegex = /\[(.*?)邀请(.*?)加入了群聊\]/;
     const renameRegex = /\[(.*?)修改群名为[：:](.*?)\]/;
-    const updateStatusRegex = /\[(.*?)更新状态为[：:](.*?)\]/;
+    const updateStatusRegex = /\[(.*?)\s*更新状态为\s*[：:]\s*(.*?)\]/;
     const callInviteRegex = /\[(.*?)向(.*?)发起了(视频|语音)通话\]/;
     const callRejectRegex = /\[(.*?)拒绝了(.*?)的(视频|语音)通话\]/;
 
@@ -629,7 +633,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         invisibleRegex = new RegExp([
             /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
             /\[.*?更换了头像\]/.source,
-            /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
+            /\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]/.source,
             /\[.*?已接收礼物\]/.source,
             /\[system:.*?\]/.source,
             /\[系统情景通知：.*?\]/.source,
@@ -691,7 +695,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         if (timeSkipMatch) bubbleText = timeSkipMatch[1];
         if (inviteMatch) bubbleText = `${inviteMatch[1]}邀请${inviteMatch[2]}加入了群聊`;
         if (renameMatch) bubbleText = `${renameMatch[1]}修改群名为“${renameMatch[2]}”`;
-        if (updateStatusMatch) bubbleText = `${updateStatusMatch[1]} 更新状态为：${updateStatusMatch[2]}`;
+        if (updateStatusMatch) bubbleText = `${String(updateStatusMatch[1]).trim()} 更新状态为：${String(updateStatusMatch[2]).trim()}`;
         if (callInviteMatch) bubbleText = `${callInviteMatch[1]}向${callInviteMatch[2]}发起了${callInviteMatch[3]}通话`;
         if (callRejectMatch) bubbleText = `${callRejectMatch[1]}拒绝了${callRejectMatch[2]}的${callRejectMatch[3]}通话`;
         wrapper.innerHTML = `<div class="system-notification-bubble">${bubbleText}</div>`;
@@ -1487,7 +1491,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             try { userText = window.Alchemy.applyText(userText, 'display', isSent ? 'user' : 'ai', chat); }
             catch (e) { /* 忽略单条 */ }
         }
-        /* 韩语学习模式下，对 AI 回复也拆词；有星尘区间时按区间分段 */
+        /* 渲染回复文本（星尘区间由 renderBubbleText 按区间分段） */
         if (userText) {
             const contentEl = document.createElement('span');
             contentEl.className = 'bubble-content';
@@ -1585,7 +1589,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             } catch (e) { /* 忽略 */ }
         }
 
-        /* 韩语学习模式下，历史消息/纯文本消息同样拆词（不依赖双语解析） */
+        /* 历史消息/纯文本消息渲染（星尘区间由 renderBubbleText 处理） */
         bubbleElement.innerHTML = `<span class="bubble-content">${renderBubbleText(displayedContent, chat.stardustEnabled === false ? null : message.dust)}</span>`;
 
         if (window.MieEmoText) {
@@ -2085,7 +2089,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 invisibleRegex = new RegExp([
                     /\[system:.*?\]/.source,
                     /\[system-display:.*?\]/.source,
-                    /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
+                    /\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
@@ -2207,7 +2211,9 @@ function addMessageBubble(message, targetChatId, targetChatType) {
 
     if (currentChatType === 'private') {
         const character = db.characters.find(c => c.id === currentChatId);
-        const updateStatusRegex = new RegExp(`\\[${character.realName}更新状态为[：:](.*?)\\]`);
+        /* 状态标记统一走 utils 里的容错解析（名字/空格/冒号/括号写歪也能认，名字带正则符号也不炸） */
+        const liveStatusUpdate = (character && typeof parseChatStatusUpdate === 'function')
+            ? parseChatStatusUpdate(message.content, character) : '';
         const transferActionRegex = new RegExp(`\\[${character.realName}(接收|退回)${character.myName}的转账\\]`);
         const giftReceivedRegex = new RegExp(`\\[${character.realName}已接收礼物\\]`);
         
@@ -2219,9 +2225,9 @@ function addMessageBubble(message, targetChatId, targetChatType) {
         const userPayAgreedRegex = new RegExp(`\\[${character.myName}同意了${character.realName}的代付请求\\]`);
         const userPayRejectedRegex = new RegExp(`\\[${character.myName}拒绝了${character.realName}的代付请求\\]`);
 
-        if (message.content.match(updateStatusRegex)) {
-            character.status = message.content.match(updateStatusRegex)[1];
-            chatRoomStatusText.textContent = character.status;
+        if (liveStatusUpdate) {
+            character.status = liveStatusUpdate;
+            chatRoomStatusText.textContent = liveStatusUpdate;
             if (!character.showStatusUpdateMsg) {
                 return;
             }
@@ -2379,7 +2385,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 // 修改：正则末尾增加了 |<thinking>[\s\S]*?<\/thinking>
                 invisibleRegex = new RegExp([
                     /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
-                    /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
+                    /\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                     /\[.*?已接收礼物\]/.source,
                     /\[.*?同意了.*?的代付请求\]/.source,
                     /\[.*?拒绝了.*?的代付请求\]/.source,
@@ -2488,7 +2494,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             // 修改：正则末尾增加了 |<thinking>[\s\S]*?<\/thinking>
             invisibleRegex = new RegExp([
                 /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]/.source,
-                /\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]/.source,
+                /\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]/.source,
                 /\[.*?已接收礼物\]/.source,
                 /\[system:.*?\]/.source,
                 /\[.*?邀请.*?加入了群聊\]/.source,

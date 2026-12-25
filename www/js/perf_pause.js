@@ -99,6 +99,8 @@
         for (var i = 0; i < vids.length; i++) {
             var v = vids[i];
             if (!v) continue;
+            // ReflectiveCard 的反射视频故意是 1px / 透明贴图源，不能按"看不见"暂停，否则金属反射会静止
+            if (v.classList && v.classList.contains('reflective-card__media')) continue;
             var vis = isVideoVisible(v);
             if (!vis) {
                 if (!v.paused && !v.ended) {

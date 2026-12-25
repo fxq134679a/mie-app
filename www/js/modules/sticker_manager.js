@@ -236,8 +236,9 @@
             ${tab === 'emoji' ? emojiPaneHTML() : kaoPaneHTML()}
             <div class="sm4-pad"></div>`;
         const title = document.getElementById(TITLE_ID);
-        /* 顶部不再重复写「表情包」三个字，只留下面的两个 Tab */
-        if (title) { title.textContent = ''; title.style.display = 'none'; }
+        /* 顶部不再重复写「表情包」三个字，只留下面的两个 Tab；微信模式保留居中标题「表情」 */
+        const cWx = document.body.classList.contains('c-mode');
+        if (title) { title.textContent = cWx ? '表情' : ''; title.style.display = cWx ? '' : 'none'; }
         mountHeader();
         syncDock();
         drawSheet();

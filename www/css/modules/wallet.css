@@ -2640,3 +2640,1348 @@
     position: relative;
     z-index: 1;
 }
+
+/* —— 2026-12-25 v11：三张默认卡配色区分 ——
+   建设银行卡浅蓝、工商银行卡浅粉、农业银行卡白色；同时覆盖旧的黑卡/银卡默认色。 */
+.uw-card.paypal .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #f8fcff 0%,
+        #e3f3fe 22%,
+        #c8e3f9 40%,
+        #b0d5f4 47%,
+        #9bc7ec 51%,
+        #91bee6 54%,
+        #a9d2f0 61%,
+        #d3eafb 76%,
+        #eff8ff 88%,
+        #bcdbf4 100%
+    );
+    border-color: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 14px 30px rgba(70, 112, 155, 0.3);
+}
+.uw-card.paypal .uw-fc-front .embossed {
+    color: #144a80;
+    text-shadow: 1px 1px 1px rgba(255, 255, 255, 0.8), -1px -1px 1px rgba(20, 70, 125, 0.35);
+}
+.uw-card.paypal .uw-fc-type { color: rgba(18, 72, 128, 0.62); }
+.uw-card.paypal .uw-fc-label { color: rgba(18, 72, 128, 0.58); }
+.uw-card.paypal .uw-fc-nfc { color: rgba(18, 72, 128, 0.55); }
+
+.uw-card.wise .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #fff9fc 0%,
+        #fde8f1 22%,
+        #fbd2e2 40%,
+        #f6bed4 47%,
+        #f0acc7 51%,
+        #eaa1be 54%,
+        #f4bad0 61%,
+        #fadce9 76%,
+        #fff2f8 88%,
+        #f5c5d9 100%
+    );
+    border-color: rgba(255, 255, 255, 0.58);
+    box-shadow: 0 14px 30px rgba(160, 92, 122, 0.28);
+}
+.uw-card.wise .uw-fc-front .embossed {
+    color: #7a3653;
+    text-shadow: 1px 1px 1px rgba(255, 255, 255, 0.85), -1px -1px 1px rgba(130, 55, 85, 0.3);
+}
+.uw-card.wise .uw-fc-type { color: rgba(122, 54, 83, 0.62); }
+.uw-card.wise .uw-fc-label { color: rgba(122, 54, 83, 0.58); }
+.uw-card.wise .uw-fc-nfc { color: rgba(122, 54, 83, 0.55); }
+
+.uw-card.stripe .uw-fc-tilt {
+    background: linear-gradient(
+        172deg,
+        #ffffff 0%,
+        #fdfefe 22%,
+        #f7f9fb 40%,
+        #eff2f6 47%,
+        #e5e9ef 50.5%,
+        #e9edf2 53%,
+        #f2f4f8 60%,
+        #fbfcfd 75%,
+        #ffffff 87%,
+        #edf0f4 100%
+    );
+    border-color: rgba(130, 140, 155, 0.3);
+    box-shadow: 0 14px 30px rgba(95, 105, 125, 0.25);
+}
+.uw-card.stripe .uw-fc-front .embossed {
+    color: #343c48;
+    text-shadow: 1px 1px 1px rgba(255, 255, 255, 0.95), -1px -1px 1px rgba(70, 80, 95, 0.2);
+}
+.uw-card.stripe .uw-fc-type { color: rgba(50, 58, 70, 0.56); }
+.uw-card.stripe .uw-fc-label { color: rgba(50, 58, 70, 0.55); }
+.uw-card.stripe .uw-fc-nfc { color: rgba(50, 58, 70, 0.58); }
+
+/* 左上角银行标志统一尺寸 */
+.uw-fc-logo {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex: none;
+}
+.uw-fc-logo svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* ============================================================
+   v12：银行卡挂绳工牌（Lanyard）放大预览 + 逐卡外观定制
+   ============================================================ */
+.wallet-look-sheet {
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    overflow-x: hidden;
+}
+
+.wallet-look-sheet .wallet-sheet-sub {
+    line-height: 1.45;
+}
+
+.wcc-section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.wallet-look-sheet .wallet-sheet-sub + .wcc-section {
+    border-top: none;
+    padding-top: 0;
+}
+
+.wcc-sec-title {
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 700;
+    color: #1c1c1e;
+}
+
+.wcc-sec-sub {
+    margin-top: 12px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 650;
+    color: #6c6c73;
+}
+
+.wallet-look-sheet .wcc-grid {
+    margin: 10px 0 10px;
+    gap: 8px;
+}
+
+.wcc-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 9px;
+}
+
+.wcc-chip {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: rgba(255, 255, 255, 0.76);
+    color: #3a3a40;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 650;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wcc-chip.active {
+    background: #1c1c1e;
+    border-color: #1c1c1e;
+    color: #ffffff;
+    box-shadow: 0 10px 20px -12px rgba(0, 0, 0, 0.5);
+}
+
+.wcc-chip-metal i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.wcc-chip-metal.silver i { background: linear-gradient(135deg, #f7f8fa, #bfc4cc); }
+.wcc-chip-metal.gold i { background: linear-gradient(135deg, #f6e2a6, #c9a24c); }
+.wcc-chip-metal.graphite i { background: linear-gradient(135deg, #62656e, #2f3238); }
+
+.wcc-strap-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.wcc-strap-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1 1 190px;
+    min-width: 0;
+}
+
+.wcc-strap-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    padding: 0;
+    border: 2px solid transparent;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+    cursor: pointer;
+}
+
+.wcc-strap-swatch.active {
+    border-color: #1c1c1e;
+    box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+.wcc-strap-custom {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    flex: none;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.wcc-strap-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.wcc-strap-custom em {
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+    color: #6c6c73;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.wcc-strap-custom input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+}
+
+.wcc-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    margin-top: 2px;
+    cursor: pointer;
+}
+
+.wcc-slider-row > span:first-child {
+    flex: none;
+    width: 70px;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #4a4a51;
+}
+
+.wcc-slider-row > span[data-lgr-host] {
+    flex: 1 1 0;
+    width: auto !important;
+    min-width: 0;
+}
+
+.wcc-slider-row input[type="range"] {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    height: 20px;
+    accent-color: #1c1c1e;
+    cursor: pointer;
+}
+
+.wcc-slider-row b {
+    flex: none;
+    width: 34px;
+    text-align: right;
+    font-size: 11px;
+    font-weight: 700;
+    color: #8e8e93;
+    font-variant-numeric: tabular-nums;
+}
+
+.wcc-reset {
+    margin-top: 8px;
+    height: 38px;
+}
+
+.wallet-look-sheet .wallet-sheet-confirm {
+    margin-top: 6px;
+}
+
+/* 放大预览：改成浅色影棚背景，整块舞台给 Three.js 画布，点卡片翻转不再关闭预览 */
+.wallet-card-preview {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 26%, #fbfcfd 0%, #eef0f3 46%, #dfe3e8 100%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+}
+
+.wallet-card-preview::before {
+    content: "WALLET";
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    transform: translate(-50%, -50%);
+    font-size: 124px;
+    font-weight: 900;
+    letter-spacing: -0.07em;
+    color: rgba(17, 24, 39, 0.045);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.wallet-card-preview.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 0.3s ease;
+}
+
+.wcp-close {
+    position: absolute;
+    z-index: 5;
+    top: max(18px, env(safe-area-inset-top, 0px));
+    left: 18px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: rgba(255, 255, 255, 0.8);
+    color: #1c1c1e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wcp-close svg {
+    width: 20px;
+    height: 20px;
+}
+
+.wcp-head {
+    position: relative;
+    z-index: 2;
+    padding: 64px 24px 0;
+    text-align: center;
+    pointer-events: none;
+}
+
+.wcp-kicker {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.34em;
+    color: rgba(17, 24, 39, 0.38);
+}
+
+.wcp-head .wcp-name {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: rgba(17, 24, 39, 0.72);
+}
+
+.wcp-stage {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    display: block;
+    perspective: none;
+    opacity: 0;
+    transform: scale(0.96) translateY(14px);
+    transition: opacity 0.36s ease, transform 0.5s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.wallet-card-preview.shown .wcp-stage {
+    opacity: 1;
+    transform: none;
+}
+
+.wcp-stage > div {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.wcp-stage canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.wcp-meta {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0 24px calc(26px + env(safe-area-inset-bottom, 0px));
+    opacity: 1;
+    transform: none;
+    text-align: center;
+    pointer-events: none;
+}
+
+.wcp-meta .wcp-balance {
+    font-size: 26px;
+    font-weight: 750;
+    color: #16181d;
+    text-shadow: none;
+    letter-spacing: 0.01em;
+}
+
+.wcp-meta .wcp-tip {
+    position: static;
+    font-size: 11.5px;
+    color: rgba(17, 24, 39, 0.46);
+    letter-spacing: 0.04em;
+}
+
+.wcp-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+}
+
+.wcp-fallback img {
+    max-width: 86%;
+    border-radius: 16px;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.18);
+}
+
+/* v13：外观定制改成固定实时预览 + 可滚动选项，去掉摆动参数和底部提示 */
+.wallet-look-overlay {
+    z-index: 34;
+}
+
+.wallet-look-sheet {
+    display: flex;
+    flex-direction: column;
+    height: 92%;
+    max-height: 92%;
+    overflow: hidden;
+    padding: 10px 20px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.wallet-look-sheet .wallet-sheet-handle {
+    flex: none;
+    margin: 4px auto 10px;
+}
+
+.wallet-look-sheet .wallet-sheet-title,
+.wallet-look-sheet .wallet-sheet-sub {
+    flex: none;
+}
+
+.wcc-live {
+    position: relative;
+    flex: none;
+    height: 174px;
+    margin-top: 10px;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, 0.05);
+    background: radial-gradient(120% 90% at 50% 26%, #fbfcfd 0%, #eef0f3 46%, #dfe3e8 100%);
+}
+
+.wcc-live-stage {
+    width: 100%;
+    height: 100%;
+}
+
+.wcc-live-stage canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.wcc-live-badge {
+    position: absolute;
+    left: 10px;
+    top: 9px;
+    z-index: 5;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.78);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #6c6c73;
+    pointer-events: none;
+}
+
+.wcc-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin: 2px -8px 0;
+    padding: 0 8px 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.wcc-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.wallet-look-sheet .wcc-scroll .wcc-section:first-child {
+    border-top: none;
+    margin-top: 6px;
+    padding-top: 6px;
+}
+
+.wcc-footer {
+    flex: none;
+    padding-top: 8px;
+    background: linear-gradient(to top, rgba(255, 255, 255, 0.94) 72%, rgba(255, 255, 255, 0));
+}
+
+.wcc-footer .wallet-sheet-cancel {
+    margin-top: 0;
+    height: 34px;
+}
+
+.wcc-footer .wallet-sheet-confirm {
+    margin-top: 4px;
+    height: 48px;
+}
+
+/* v14：深色影棚舞台，让亮面清漆、镭射箔片、拉丝金属的反射光效看得清 */
+.wallet-card-preview {
+    background:
+        radial-gradient(96% 58% at 50% 38%, rgba(104, 113, 132, 0.36) 0%, rgba(34, 37, 44, 0) 72%),
+        linear-gradient(180deg, #22252c 0%, #15171c 46%, #090a0d 100%);
+}
+
+.wallet-card-preview::before {
+    color: rgba(255, 255, 255, 0.035);
+}
+
+.wallet-card-preview .wcp-kicker {
+    color: rgba(255, 255, 255, 0.42);
+}
+
+.wallet-card-preview .wcp-name {
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.wallet-card-preview .wcp-close {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.wallet-card-preview .wcp-meta .wcp-balance {
+    color: #ffffff;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+
+.wallet-card-preview .wcp-meta .wcp-tip {
+    color: rgba(255, 255, 255, 0.48);
+}
+
+.wallet-card-preview .wcp-fallback img {
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+}
+
+.wcc-live {
+    border-color: rgba(255, 255, 255, 0.08);
+    background:
+        radial-gradient(96% 70% at 50% 36%, rgba(104, 113, 132, 0.4) 0%, rgba(34, 37, 44, 0) 72%),
+        linear-gradient(180deg, #22252c 0%, #15171c 48%, #090a0d 100%);
+    box-shadow: 0 8px 20px rgba(13, 16, 23, 0.18);
+}
+
+.wcc-live-badge {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(9, 10, 13, 0.56);
+    color: rgba(255, 255, 255, 0.76);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+/* ============================================================
+   React Bits ReflectiveCard（官方组件样式）
+   ============================================================ */
+.reflective-card {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--rc-width);
+  height: var(--rc-height);
+  max-width: 100%;
+  perspective: 900px;
+  color: var(--rc-ink);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.reflective-card__body {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--rc-radius);
+  background: var(--rc-base);
+  box-shadow: var(--rc-shadow);
+  transform: translate3d(0, var(--rc-lift, 0px), 0) rotateX(var(--rc-rotate-x, 0deg)) rotateY(var(--rc-rotate-y, 0deg));
+  opacity: var(--rc-presence, 1);
+  isolation: isolate;
+  will-change: transform;
+}
+
+.reflective-card__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.reflective-card__content {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: var(--rc-pad);
+}
+
+.reflective-card__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.reflective-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rc-ink);
+  font-weight: 500;
+}
+
+.reflective-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--rc-muted);
+}
+
+.reflective-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rc-status);
+}
+
+.reflective-card__identity {
+  margin-top: auto;
+}
+
+.reflective-card__name {
+  margin: 0;
+  color: var(--rc-ink);
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.reflective-card__role {
+  margin: 4px 0 0;
+  color: var(--rc-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.reflective-card__footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.reflective-card__id {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reflective-card__label {
+  color: var(--rc-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.reflective-card__value {
+  overflow: hidden;
+  color: var(--rc-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reflective-card__tile {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--rc-tile-radius);
+  background: var(--rc-tile);
+  box-shadow: var(--rc-tile-shadow);
+  color: var(--rc-muted);
+}
+
+.reflective-card__tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--rc-tile-edge),
+    inset 0 1px 0 var(--rc-tile-highlight);
+  pointer-events: none;
+}
+
+.reflective-card__rim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--rc-rim),
+    inset 0 1px 0 var(--rc-rim-highlight);
+  pointer-events: none;
+}
+
+.reflective-card__media {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+
+/* ============================================================
+   React Bits ReflectiveCard（官方组件样式）
+   ============================================================ */
+.reflective-card {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--rc-width);
+  height: var(--rc-height);
+  max-width: 100%;
+  perspective: 900px;
+  color: var(--rc-ink);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.reflective-card__body {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--rc-radius);
+  background: var(--rc-base);
+  box-shadow: var(--rc-shadow);
+  transform: translate3d(0, var(--rc-lift, 0px), 0) rotateX(var(--rc-rotate-x, 0deg)) rotateY(var(--rc-rotate-y, 0deg));
+  opacity: var(--rc-presence, 1);
+  isolation: isolate;
+  will-change: transform;
+}
+
+.reflective-card__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.reflective-card__content {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: var(--rc-pad);
+}
+
+.reflective-card__rim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--rc-rim),
+    inset 0 1px 0 var(--rc-rim-highlight);
+  pointer-events: none;
+}
+
+.reflective-card__media {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ============================================================
+   钱包银行卡：官方 ReflectiveCard 金属卡面 + 银行内容层
+   ============================================================ */
+.uw-card > .reflective-card {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  pointer-events: auto;
+}
+
+.uw-card .reflective-card__body {
+  box-shadow:
+    0 20px 34px -18px rgba(32, 28, 38, 0.6),
+    0 8px 18px -10px rgba(18, 18, 28, 0.32);
+}
+
+.wallet-card-preview .rc-flip .reflective-card__body {
+  box-shadow:
+    0 30px 56px -20px rgba(0, 0, 0, 0.78),
+    0 10px 24px -10px rgba(0, 0, 0, 0.48);
+}
+
+.reflective-card.rc-bank-card .reflective-card__body {
+  container-type: size;
+}
+
+.reflective-card.rc-bank-card .reflective-card__content {
+  --rc-pad-x: clamp(10px, 6cqw, 23px);
+  padding: var(--rc-pad-x);
+}
+
+.rc-bank {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--rc-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.rc-bank__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  min-width: 0;
+}
+
+.rc-bank__brand {
+  display: flex;
+  align-items: center;
+  gap: 2.1cqw;
+  min-width: 0;
+}
+
+.rc-bank__logo {
+  display: block;
+  flex: none;
+  width: 8.7cqw;
+  height: 8.7cqw;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.rc-bank__logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rc-bank__logo--mini {
+  width: 6.6cqw;
+  height: 6.6cqw;
+}
+
+.rc-bank__short {
+  font-size: 4.5cqw;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--rc-ink);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.rc-bank__nfc {
+  display: block;
+  flex: none;
+  width: 6.7cqw;
+  height: 6.7cqw;
+  color: var(--rc-ink);
+  opacity: 0.62;
+}
+
+.rc-bank__nfc svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rc-bank__mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.rc-bank__chip {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 11.4cqw;
+  height: 8.4cqw;
+  border-radius: 2cqw;
+  background:
+    linear-gradient(90deg, transparent 47%, rgba(95, 67, 22, 0.34) 47% 53%, transparent 53%),
+    linear-gradient(0deg, transparent 31%, rgba(95, 67, 22, 0.3) 31% 36%, transparent 36% 64%, rgba(95, 67, 22, 0.3) 64% 69%, transparent 69%),
+    linear-gradient(135deg, #f8e9b4 0%, #e2c173 38%, #f2d995 62%, #bd984c 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(95, 67, 22, 0.36),
+    0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.rc-bank__wordmark {
+  font-size: 4cqw;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  color: var(--rc-ink);
+  opacity: 0.64;
+  white-space: nowrap;
+}
+
+.rc-bank__numbers {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.4cqw;
+  font-family: "SF Mono", "Menlo", "Consolas", monospace;
+  font-size: 4.2cqw;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--rc-ink);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.rc-bank__numbers span {
+  flex: none;
+}
+
+.rc-bank__footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.rc-bank__col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45cqw;
+  min-width: 0;
+}
+
+.rc-bank__col--right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.rc-bank__label {
+  font-size: 2.35cqw;
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  color: var(--rc-ink);
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+.rc-bank__value {
+  font-size: 3.45cqw;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--rc-ink);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.rc-bank__value--date {
+  font-family: "SF Mono", "Menlo", "Consolas", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-theme-dark .rc-bank__short,
+.rc-theme-dark .rc-bank__numbers,
+.rc-theme-dark .rc-bank__value {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.36);
+}
+
+/* 背面：磁条 / 签名条 / CVV / 客服信息 */
+.rc-bank--back {
+  display: block;
+  width: calc(100% + 2 * var(--rc-pad-x));
+  margin-left: calc(-1 * var(--rc-pad-x));
+}
+
+.rc-bank--back .rc-bank__stripe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16%;
+  height: 15%;
+  display: block;
+  background: linear-gradient(180deg, #0a0b0e 0%, #1d1f24 46%, #0c0d10 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.rc-bank__signrow {
+  position: absolute;
+  left: 6.5cqw;
+  right: 6.5cqw;
+  top: 41%;
+  height: 13%;
+  display: flex;
+  align-items: stretch;
+  gap: 1.6cqw;
+}
+
+.rc-bank__sign {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0.9cqw 1.4cqw;
+  border-radius: 1cqw;
+  background: rgba(255, 255, 255, 0.93);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.rc-bank__sign span {
+  font-size: 1.9cqw;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(40, 48, 58, 0.56);
+  white-space: nowrap;
+}
+
+.rc-bank__cvv {
+  flex: none;
+  width: 17%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2cqw;
+  border-radius: 1cqw;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  color: #29303a;
+}
+
+.rc-bank__cvv span {
+  font-size: 1.85cqw;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(40, 48, 58, 0.56);
+}
+
+.rc-bank__cvv b {
+  font-size: 3cqw;
+  line-height: 1;
+  letter-spacing: 0.12em;
+}
+
+.rc-bank__backcopy {
+  position: absolute;
+  left: 6.5cqw;
+  right: 6.5cqw;
+  top: 57%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9cqw;
+  color: var(--rc-ink);
+}
+
+.rc-bank__backcopy strong {
+  font-size: 3.6cqw;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.rc-bank__backcopy span {
+  font-size: 2.65cqw;
+  line-height: 1.35;
+  font-weight: 500;
+  opacity: 0.68;
+  white-space: nowrap;
+}
+
+.rc-bank__backfoot {
+  position: absolute;
+  left: 6.5cqw;
+  right: 6.5cqw;
+  bottom: 6.5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  color: var(--rc-ink);
+}
+
+.rc-bank__backfoot > span:first-child {
+  font-size: 3.1cqw;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* 点击翻转（放大预览） */
+.rc-flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  perspective: 1400px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.rc-flip__inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 0.7, 0.2, 1);
+  will-change: transform;
+}
+
+.rc-flip.is-flipped .rc-flip__inner {
+  transform: rotateY(180deg);
+}
+
+.rc-flip__face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+}
+
+.rc-flip__face--back {
+  transform: rotateY(180deg);
+}
+
+.rc-flip:not(.is-flipped) .rc-flip__face--front,
+.rc-flip.is-flipped .rc-flip__face--back {
+  pointer-events: auto;
+}
+
+.rc-flip__face .reflective-card {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-flip__inner {
+    transition: none;
+  }
+}
+
+/* ===== 钱包内的 ReflectiveCard 舞台尺寸 ===== */
+.wcc-live {
+  height: 202px !important;
+}
+
+.wcc-live-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wcc-live-card {
+  flex: none;
+  width: min(72vw, 288px);
+  aspect-ratio: 1.586;
+}
+
+.wcc-live-card > .reflective-card {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+}
+
+.wcp-stage {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0 6px;
+  box-sizing: border-box;
+}
+
+.wcp-stage > .wcp-card-host {
+  position: relative;
+  flex: none;
+  width: min(84vw, 356px);
+  height: auto;
+  aspect-ratio: 1.586;
+}
+
+.wcp-card-host > .rc-flip,
+.wcp-card-host > .reflective-card {
+  width: 100%;
+  height: 100%;
+}
+
+/* 外观面板补充 */
+.wcc-slider-row b {
+  width: 40px;
+}
+
+.wcc-slider-row input[type="range"] {
+  accent-color: #1c1c1e;
+}
+
+.wcc-chips .wcc-chip em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.55;
+  letter-spacing: 0.02em;
+}
+
+.wcc-chip.active em {
+  opacity: 0.72;
+}
+
+.rc-fallback-bank {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 16px;
+  color: #1e2229;
+  background: var(--rc-fallback-bg, #e7e7ea);
+  box-shadow: 0 18px 34px -18px rgba(32, 28, 38, 0.55);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.rc-fallback-bank b {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.rc-fallback-bank span {
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}

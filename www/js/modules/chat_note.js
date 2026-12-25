@@ -6,7 +6,7 @@
 
     const BTN_ID = 'chat-note-btn';
     const OVERLAY_ID = 'chat-note-overlay';
-    const MAX_LEN = 120;
+    const MAX_LEN = 360;
     const STYLE_KEY = 'mieNoteStyle';
     const PREFS_KEY = 'mieNotePrefs';
 

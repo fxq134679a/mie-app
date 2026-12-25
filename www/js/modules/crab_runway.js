@@ -177,9 +177,9 @@
     function enabled() {
         try {
             const c = (window.APetX && typeof window.APetX.cfg === 'function') ? window.APetX.cfg() : null;
-            if (!c) return true;
-            return c.crab !== false && c.snow !== true;
-        } catch (e) { return true; }
+            if (!c) return false;
+            return c.crab === true && c.snow !== true;
+        } catch (e) { return false; }
     }
 
     function crabOff() {

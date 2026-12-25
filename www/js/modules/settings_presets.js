@@ -418,39 +418,14 @@ function _saveBubblePresetCategories(arr) {
     saveData();
 }
 
-// 同步右上角分类选择栏（标签 + 下拉列表）
+// 同步右上角分类选择栏（系统原生 select：iOS 上走系统自带选择器）
 function _bpfsUpdateCatUi() {
     const cats = _getBubblePresetCategories();
     if (_bpfsActiveCat && !cats.some(c => c.id === _bpfsActiveCat)) _bpfsActiveCat = '';
-    const label = document.getElementById('bpfs-cat-label');
-    if (label) {
-        const cur = cats.find(c => c.id === _bpfsActiveCat);
-        label.textContent = cur ? cur.name : '全部';
-    }
-    _bpfsRenderCatMenu();
-}
-
-function _bpfsRenderCatMenu() {
-    const menu = document.getElementById('bpfs-cat-menu');
-    if (!menu) return;
-    const cats = _getBubblePresetCategories();
-    if (_bpfsActiveCat && !cats.some(c => c.id === _bpfsActiveCat)) _bpfsActiveCat = '';
-    const itemCss = 'display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:9px 10px;border:none;border-radius:8px;background:transparent;font:inherit;font-size:calc(13.5px * var(--app-font-scale, 1));text-align:left;cursor:pointer;color:#111;';
-    const mk = (id, name) => '<button type="button" class="bpfs-cat-item" data-id="' + id + '" style="' + itemCss + (id === _bpfsActiveCat ? 'background:rgba(0,0,0,0.05);font-weight:600;' : '') + '">'
-        + '<span style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">' + _bppEsc(name) + '</span>'
-        + (id === _bpfsActiveCat ? '<span style="flex:none;width:13px;height:13px;display:flex;align-items:center;justify-content:center;color:#111;">' + BPFS_ICONS.check + '</span>' : '')
-        + '</button>';
-    menu.innerHTML = mk('', '全部') + cats.map(c => mk(c.id, c.name)).join('');
-    menu.querySelectorAll('.bpfs-cat-item').forEach(btn => {
-        btn.addEventListener('click', () => {
-            _bpfsActiveCat = btn.dataset.id || '';
-            menu.style.display = 'none';
-            _bpfsUpdateCatUi();
-            _renderBpfsList();
-            const list = document.getElementById('bpfs-list');
-            if (list) list.scrollTop = 0;
-        });
-    });
+    const sel = document.getElementById('bpfs-cat-select');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">全部</option>' + cats.map(c => '<option value="' + _bppEsc(c.id) + '">' + _bppEsc(c.name) + '</option>').join('');
+    sel.value = _bpfsActiveCat;
 }
 
 /* 分类弹窗：分类列表（添加 / 管理 / 重命名 / 删除）+ 勾选预设 */
@@ -585,11 +560,7 @@ function openManagePresetsModal() {
             + '<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;color:#111;">管理聊天预设</div>'
             + '<div class="bpfs-cat-wrap" style="margin-left:auto;position:relative;display:flex;align-items:center;gap:6px;">'
             + '<button type="button" id="bpfs-cat-btn" title="分类" aria-label="分类" style="width:30px;height:30px;flex:none;border:none;border-radius:50%;background:rgba(0,0,0,0.05);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:#333;">' + BPFS_ICONS.tag + '</button>'
-            + '<button type="button" id="bpfs-cat-select" style="height:30px;max-width:104px;border:none;border-radius:15px;background:rgba(0,0,0,0.05);display:flex;align-items:center;gap:3px;padding:0 8px 0 11px;cursor:pointer;color:#111;font:inherit;-webkit-tap-highlight-color:transparent;">'
-            + '<span id="bpfs-cat-label" style="min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(13px * var(--app-font-scale, 1));font-weight:600;">全部</span>'
-            + '<span style="flex:none;width:11px;height:11px;display:flex;align-items:center;justify-content:center;color:#666;">' + BPFS_CHEVRON_SVG + '</span>'
-            + '</button>'
-            + '<div id="bpfs-cat-menu" style="display:none;position:absolute;top:calc(100% + 6px);right:0;min-width:132px;max-width:200px;max-height:260px;overflow-y:auto;background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.16);padding:5px;z-index:10;"></div>'
+            + '<select id="bpfs-cat-select" class="bpfs-cat-select" aria-label="分类筛选"></select>'
             + '</div>'
             + '</div>'
             + '</div>'
@@ -597,20 +568,16 @@ function openManagePresetsModal() {
             + '<input type="file" id="bpfs-file" accept="image/*" style="display:none">';
         document.body.appendChild(ov);
         ov.querySelector('#bpfs-back').addEventListener('click', () => { ov.style.display = 'none'; });
-        const catMenu = ov.querySelector('#bpfs-cat-menu');
-        const catSelBtn = ov.querySelector('#bpfs-cat-select');
-        catSelBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const show = catMenu.style.display === 'none';
-            if (show) _bpfsRenderCatMenu();
-            catMenu.style.display = show ? 'block' : 'none';
-        });
-        ov.addEventListener('click', (e) => {
-            if (catMenu.style.display === 'none') return;
-            if (!catMenu.contains(e.target) && !catSelBtn.contains(e.target)) catMenu.style.display = 'none';
+        // 分类筛选（系统原生 select）
+        const catSel = ov.querySelector('#bpfs-cat-select');
+        catSel.addEventListener('change', () => {
+            _bpfsActiveCat = catSel.value || '';
+            _bpfsUpdateCatUi();
+            _renderBpfsList();
+            const list = document.getElementById('bpfs-list');
+            if (list) list.scrollTop = 0;
         });
         ov.querySelector('#bpfs-cat-btn').addEventListener('click', () => {
-            catMenu.style.display = 'none';
             _openBpfsCatModal();
         });
         ov.querySelector('#bpfs-file').addEventListener('change', async (e) => {

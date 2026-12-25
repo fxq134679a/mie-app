@@ -3571,6 +3571,14 @@ function initInstagramNewPost() {
         igRenderGallery();
         switchScreen('ig-new-post-screen');
     });
+    // 顶部角落空白热区 → 返回上一页（替代原来的右滑返回手势；右上角为主，左上角兼容加号上方）
+    document.querySelectorAll('#ig-topback-hotzone, #ig-topback-hotzone-left').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof goBackScreen === 'function') goBackScreen();
+        });
+    });
     // 编辑主页
     document.getElementById('ig-edit-profile-btn')?.addEventListener('click', () => {
         const info = igGetMyInfo();
@@ -3828,6 +3836,15 @@ const animateScreenSwitch = (prevScreen, targetId) => {
 
 // 屏幕切换
 const switchScreen = (targetId) => {
+    // Claude 模式：功能 APP 里的「返回 / 回主屏」统一回到 Claude 聊天页，而不是普通主屏幕
+    if (targetId === 'home-screen' && document.body.classList.contains('a-mode')) {
+        if (typeof currentChatId !== 'undefined' && currentChatId) {
+            targetId = 'chat-room-screen';
+        } else if (typeof openChatsSheet === 'function') {
+            try { openChatsSheet(); } catch (e) { /* 忽略 */ }
+            return;
+        }
+    }
     // 同一次点击会被「图标自身监听」和「全局点击委托」各触发一次，
     // 第二次会把开合动画刚加回 active 的页面瞬间藏掉（看起来就是硬切），这里去重
     const nowT = performance.now();
@@ -4082,176 +4099,13 @@ const switchScreen = (targetId) => {
     }
 };
 
-// 返回上一个页面（左滑手势调用）
+// 返回上一个页面（页面内返回按钮 / Instagram 右上角热区调用）
 const goBackScreen = () => {
     window.__isBackNavigation = true;
     const prev = screenHistory.pop();
     switchScreen(prev || 'home-screen');
 };
 window.goBackScreen = goBackScreen;
-
-// ===== 右滑返回手势（安卓边缘拖拽风：跟手但只能拖动一点点 + Q弹回弹） =====
-// 按住向右拖：页面只被拽动一小段（强阻尼，越拖越拖不动）；松手达到条件 → 页面Q弹归位并返回上一页（新页轻微滑入）
-(function () {
-    const ENGAGE = 14;          // 起手确认距离（px）
-    const MIN_TRIGGER = 90;     // 触发返回所需的手指位移（px）
-    const MAXPULL = 56;         // 页面最大被拽动距离（px，渐近值——拖不动的感觉）
-    let sx = 0, sy = 0, st = 0, tracking = false, engaged = false, curEl = null;
-
-    const canGoBack = () => {
-        const active = document.querySelector('.screen.active');
-        if (!active || active.id === 'home-screen') return false; // 主屏幕不触发
-        if (active.id === 'contacts-screen') return false; // 联系人页面（底部tab第一页）固定，不触发返回手势
-        if (active.id === 'chat-list-screen') return false; // 聊天列表页（底部tab第二页）固定，不触发返回手势
-        if (active.id === 'ig-following-screen') return false; // Instagram 关注列表固定，不触发右滑返回
-        if (active.id === 'chat-room-screen') return false; // 聊天页面不触发
-        if (active.id === 'pet-screen') return false; // 摸页面固定：拖照片/圆点、左右滑动都不当返回手势
-        if (active.id === 'x-social-screen') return false; // X社交页面不触发
-        if (active.id === 'world-book-screen') return false; // 世界书页面不触发
-        if (active.id === 'alchemy-screen') return false; // 炼金术页面不触发右滑返回
-        if (active.id === 'reader-bookshelf-screen') return false; // 阅读器书架页面不触发
-        if (active.id === 'chat-settings-screen') return false; // 聊天（角色）设置页面固定，不触发返回手势
-        if (active.id === 'api-settings-screen') return false; // 设置 APP（API 设置）固定，不触发返回手势
-        if (active.id === 'group-settings-screen') return false; // 群聊设置页面同样固定
-        if (active.id === 'chat-list-bg-screen') return false; // 微信-更多-设置 页面固定，不触发返回手势
-        if (active.id === 'customize-screen') return false; // 美化 APP 页面固定，不触发右滑返回
-        if (active.id === 'shop-screen') return false;
-        if (active.id === 'keepsake-screen') return false; // 收藏库（泡泡）页面固定，不触发返回手势（泡泡本身可横向滑动）
-        if (active.id.startsWith('peek-')) return false; // 角色手机整套页面（主屏/信息/相册/备忘录等）固定，不触发右滑返回
-        // 信箱覆盖层里右滑有自己的含义（拆信页=抽出删除/回信），不能当成返回
-        if (document.querySelector('#mailbox-screen .letter-reader-v2:not([hidden]), #mailbox-screen .mb-modal-overlay.open, #mailbox-screen .mailbox-trash-overlay:not([hidden])')) return false;
-        // 有弹窗/面板/上下文菜单打开时不触发
-        if (document.querySelector('.modal-overlay.visible, .action-sheet-overlay.visible, .context-menu')) return false;
-        const storyOv = document.getElementById('ig-story-viewer');
-        if (storyOv && storyOv.style.display !== 'none') return false;
-        // 日历日程卡片气动拖拽中不触发（向右拖动日程会被误判为右滑返回）
-        if (document.body.classList.contains('is-cal-dragging')) return false;
-        return true;
-    };
-
-    // 安卓 overscroll 阻尼：拖动越多阻力越大，页面位移渐近 MAXPULL（永远拖不满）
-    const damp = (dx) => MAXPULL * (1 - 1 / (1 + dx / MAXPULL));
-
-    const setX = (el, x, animate) => {
-        el.style.transition = animate ? 'transform .45s cubic-bezier(.22,1.35,.36,1)' : 'none';
-        el.style.transform = x ? `translateX(${x}px)` : '';
-    };
-
-    const cleanup = () => {
-        if (curEl) { curEl.style.position = ''; curEl.style.zIndex = ''; curEl.style.boxShadow = ''; }
-        document.body.style.userSelect = '';
-        curEl = null; tracking = false; engaged = false;
-    };
-
-    const start = (x, y) => { sx = x; sy = y; st = Date.now(); tracking = true; engaged = false; };
-
-    const move = (x, y) => {
-        if (!tracking) return;
-        const dx = x - sx, dy = y - sy;
-        if (!engaged) {
-            if (Math.abs(dx) < ENGAGE) return;
-            if (Math.abs(dy) > Math.abs(dx)) { tracking = false; return; } // 纵向滑动意图 → 放弃
-            if (dx <= 0 || !canGoBack()) { tracking = false; return; }
-            engaged = true;
-            curEl = document.querySelector('.screen.active');
-            curEl.style.position = 'relative';
-            curEl.style.zIndex = '60';
-            document.body.style.userSelect = 'none';
-        }
-        // 拖到一半变成纵向滚动 → 回弹取消
-        if (dy > Math.abs(dx) * 0.9) { setX(curEl, 0, true); cleanup(); return; }
-        curEl.style.boxShadow = '-10px 0 26px rgba(0,0,0,0.12)';
-        setX(curEl, damp(dx), false);
-    };
-
-    const end = (x, y) => {
-        if (!tracking) return;
-        const dx = x - sx;
-        const dt = Date.now() - st;
-        if (!engaged) {
-            tracking = false;
-            // 快速轻扫兜底：位移够 + 时间短
-            if (dx > MIN_TRIGGER && dt < 300 && canGoBack()) goBackScreen();
-            return;
-        }
-        // 触发条件：手指位移达标（页面只拖动了一点点，看手指位移判断）
-        const shouldGo = dx > MIN_TRIGGER || (dx > 55 && dt < 260);
-        if (shouldGo) {
-            // 拦截本次拖拽结尾产生的误点击
-            const kill = (e) => { e.stopPropagation(); e.preventDefault(); };
-            document.addEventListener('click', kill, { capture: true, once: true });
-            setTimeout(() => document.removeEventListener('click', kill, { capture: true }), 700);
-            const old = curEl;
-            // 页面Q弹归位
-            setX(old, 0, true);
-            old.style.opacity = '0.85';
-            setTimeout(() => {
-                goBackScreen();
-                // 开合动画已接管本次切屏（App → 主屏幕），内联 transform 会覆盖 GSAP，直接交给它
-                if (window.__appMorphing) return;
-                // 旧屏复位（已隐藏）
-                old.style.transition = ''; old.style.transform = ''; old.style.opacity = '';
-                old.style.position = ''; old.style.zIndex = ''; old.style.boxShadow = '';
-                // 新屏轻微滑入（安卓过渡感）
-                const el2 = document.querySelector('.screen.active');
-                if (el2) {
-                    el2.style.transition = 'none';
-                    el2.style.transform = 'translateX(28px)';
-                    el2.style.opacity = '0.4';
-                    requestAnimationFrame(() => {
-                        el2.style.transition = 'transform .4s cubic-bezier(.2,.9,.3,1.15), opacity .35s ease';
-                        el2.style.transform = '';
-                        el2.style.opacity = '';
-                        setTimeout(() => { el2.style.transition = ''; el2.style.transform = ''; el2.style.opacity = ''; }, 450);
-                    });
-                }
-            }, 160);
-        } else {
-            // Q弹回弹
-            setX(curEl, 0, true);
-        }
-        cleanup();
-    };
-
-    // 触摸
-    document.addEventListener('touchstart', (e) => {
-        // 起手在输入框/文本域里不追踪：长按选中文字后拖动选择条不能被当成右滑返回，
-        // 否则页面被拽动 + body.userSelect=none 会把 iOS 的选中状态搅没（拷贝变空）
-        if (e.target && e.target.closest && e.target.closest('textarea, input, [contenteditable="true"]')) { tracking = false; return; }
-        if (!canGoBack()) { tracking = false; return; }
-        const t = e.touches[0];
-        start(t.clientX, t.clientY);
-    }, { passive: true });
-    document.addEventListener('touchmove', (e) => {
-        const t = e.touches[0];
-        move(t.clientX, t.clientY);
-    }, { passive: true });
-    document.addEventListener('touchend', (e) => {
-        const t = e.changedTouches[0];
-        end(t.clientX, t.clientY);
-    }, { passive: true });
-    document.addEventListener('touchcancel', () => {
-        if (engaged && curEl) setX(curEl, 0, true);
-        cleanup();
-    }, { passive: true });
-
-    // 鼠标拖拽（桌面端）
-    document.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || !canGoBack()) { tracking = false; return; }
-        start(e.clientX, e.clientY);
-    });
-    document.addEventListener('mousemove', (e) => move(e.clientX, e.clientY));
-    document.addEventListener('mouseup', (e) => {
-        if (!tracking) return;
-        // 正在选中文字时不触发（防止选中文本被误判为滑动）
-        if (String(window.getSelection && window.getSelection())) {
-            if (engaged && curEl) setX(curEl, 0, true);
-            cleanup();
-            return;
-        }
-        end(e.clientX, e.clientY);
-    });
-})();
 
 function renderMoreScreen() {
     /* QQ 空间玻璃主题：更多页背景跟随动态页的 db.wallpaper */
@@ -4581,7 +4435,7 @@ const CTX_ICONS = [
     { re: /加载|刷新|主页/, svg: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/>' },
     { re: /复制/, svg: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>' },
     { re: /转发|发送/, svg: '<path d="M14 5l6 5-6 5v-3.5C8 11.5 5 14 4 17.5c0-6 3.5-9.5 10-9.8V5z"/>' },
-    { re: /收藏|存泡泡/, svg: '<circle cx="9.5" cy="10" r="5.5"/><circle cx="16" cy="15" r="4"/>' },
+    { re: /收藏|存泡泡/, svg: '<path fill="currentColor" stroke="none" d="M12 2.6 21 7.7 12 12.8 3 7.7z"/><path fill="currentColor" stroke="none" d="M3.7 9.6 11.2 13.9v8.5L3.7 18.1z"/><path fill="currentColor" stroke="none" d="M20.3 9.6 12.8 13.9v8.5l7.5-4.3z"/>' },
     { re: /删除/, svg: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/>' },
     { re: /多选|全选/, svg: '<rect x="3" y="4" width="8" height="8" rx="2"/><path d="M13 6h8M13 10h6"/><rect x="3" y="14" width="8" height="8" rx="2"/><path d="M13 16h8M13 20h6"/>' },
     { re: /编辑|修改/, svg: '<path d="M4 20h4l11-11a2.1 2.1 0 0 0-3-3L5 17v3z"/>' },
@@ -4848,10 +4702,11 @@ function updateCustomBubbleStyle(chatId, css, enabled) {
         ? getPresetFontFamily(chat.bubbleFont)
         : '';
     if (bubbleFontFamily) {
-        const FONT_SCOPE = '.message-bubble, #a-app .a-bubble, #a-app .a-gu';
+        const FONT_SCOPE = '.message-bubble, #a-app .a-bubble, #a-app .a-gu, #a-app .a-nb-me';
         const FONT_CHILD = '.message-bubble *:where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp)), ' +
             '#a-app .a-bubble *:where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp)), ' +
-            '#a-app .a-gu *:where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp))';
+            '#a-app .a-gu *:where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp)), ' +
+            '#a-app .a-nb-me *:where(:not(svg):not(svg *):not(i):not(.iconfont):not([class*="icon"]):not(code):not(pre):not(kbd):not(samp))';
         const fontEl = document.createElement('style');
         fontEl.id = `bubble-font-for-${chatId}`;
         fontEl.className = STYLE_TAG_CLASS;
@@ -5258,9 +5113,7 @@ function setupHomeScreen() {
         'app-tutorial': `<div class="grid-item-1x1" data-id="app-tutorial"><a href="#" class="app-icon" data-target="mailbox-screen"><img src="${getIcon('mailbox-screen')}" alt="信箱" class="icon-img"><span class="app-name">${defaultIcons['mailbox-screen'].name}</span></a></div>`,
                 'app-games': `<div class="grid-item-1x1" data-id="app-games"><a href="#" class="app-icon" data-target="game-lobby-screen"><img src="${getIcon('game-lobby-screen')}" alt="Steam" class="icon-img"><span class="app-name">${defaultIcons['game-lobby-screen'].name}</span></a></div>`,
         'app-widget-market': `<div class="grid-item-1x1" data-id="app-widget-market"><a href="#" class="app-icon" data-target="widget-market-screen"><img src="${getIcon('widget-market-screen')}" alt="小组件" class="icon-img"><span class="app-name">小组件</span></a></div>`,
-        'app-reader': `<div class="grid-item-1x1" data-id="app-reader"><a href="#" class="app-icon" data-target="reader-bookshelf-screen"><img src="${getIcon('reader-bookshelf-screen')}" alt="阅读器" class="icon-img"><span class="app-name">${defaultIcons['reader-bookshelf-screen'].name}</span></a></div>`,
-        'app-vocab': `<div class="grid-item-1x1" data-id="app-vocab"><a href="#" class="app-icon" data-target="vocab-book-screen"><img src="${getIcon('vocab-book-screen')}" alt="单词本" class="icon-img"><span class="app-name">${defaultIcons['vocab-book-screen'].name}</span></a></div>`,
-        'app-placeholder': `<div class="grid-item-1x1" data-id="app-placeholder"><a href="#" class="app-icon" data-target="wallet-screen" onclick="openWalletScreen(); return false;"><img src="${getIcon('placeholder-app')}" alt="钱包" class="icon-img"><span class="app-name">${defaultIcons['placeholder-app'].name}</span></a></div>`,
+                'app-placeholder': `<div class="grid-item-1x1" data-id="app-placeholder"><a href="#" class="app-icon" data-target="wallet-screen" onclick="openWalletScreen(); return false;"><img src="${getIcon('placeholder-app')}" alt="钱包" class="icon-img"><span class="app-name">${defaultIcons['placeholder-app'].name}</span></a></div>`,
         'app-x': `<div class="grid-item-1x1" data-id="app-x"><a href="#" class="app-icon" data-target="x-social-screen"><img src="${getIcon('x-social-screen')}" alt="X" class="icon-img"><span class="app-name">推特</span></a></div>`,
         'app-knowledge': `<div class="grid-item-1x1" data-id="app-knowledge"><a href="#" class="app-icon" data-target="knowledge-screen"><img src="${getIcon('knowledge-screen')}" alt="知识库" class="icon-img"><span class="app-name">知识库</span></a></div>`,
         'app-calendar': `<div class="grid-item-1x1" data-id="app-calendar"><a href="#" class="app-icon" data-target="calendar-screen"><img src="${getIcon('calendar-screen')}" alt="日历" class="icon-img"><span class="app-name">${defaultIcons['calendar-screen'].name}</span></a></div>`,
@@ -5269,8 +5122,7 @@ function setupHomeScreen() {
         'app-shop': `<div class="grid-item-1x1" data-id="app-shop"><a href="#" class="app-icon" data-target="shop-screen" onclick="openShopScreen(); return false;"><img src="${getIcon('shop-screen')}" alt="商城" class="icon-img"><span class="app-name">${defaultIcons['shop-screen'].name}</span></a></div>`,
         'app-xiaohongshu': `<div class="grid-item-1x1" data-id="app-xiaohongshu"><a href="#" class="app-icon" data-target="xiaohongshu-screen"><img src="${getIcon('xiaohongshu-screen')}" alt="小红书" class="icon-img"><span class="app-name">${defaultIcons['xiaohongshu-screen'].name}</span></a></div>`,
         'app-jili': `<div class="grid-item-1x1" data-id="app-jili"><a href="#" class="app-icon" data-target="jili-screen"><img src="${getIcon('jili-screen')}" alt="叽哩叽哩" class="icon-img"><span class="app-name">${defaultIcons['jili-screen'].name}</span></a></div>`,
-        'app-radio': `<div class="grid-item-1x1" data-id="app-radio"><a href="#" class="app-icon" data-target="radio-screen"><img src="${getIcon('radio-screen')}" alt="一起听电台" class="icon-img"><span class="app-name">${defaultIcons['radio-screen'].name}</span></a></div>`,
-        'app-tongye': `<div class="grid-item-1x1" data-id="app-tongye"><a href="#" class="app-icon" data-target="tongye-screen"><img src="${getIcon('tongye-screen')}" alt="同页" class="icon-img"><span class="app-name">${defaultIcons['tongye-screen'].name}</span></a></div>`,
+                'app-tongye': `<div class="grid-item-1x1" data-id="app-tongye"><a href="#" class="app-icon" data-target="tongye-screen"><img src="${getIcon('tongye-screen')}" alt="同页" class="icon-img"><span class="app-name">${defaultIcons['tongye-screen'].name}</span></a></div>`,
         'app-diary': `<div class="grid-item-1x1" data-id="app-diary"><a href="#" class="app-icon" data-target="diary-screen"><img src="${getIcon('diary-screen')}" alt="日记" class="icon-img"><span class="app-name">${defaultIcons['diary-screen'].name}</span></a></div>`,
         'app-memory': `<div class="grid-item-1x1" data-id="app-memory"><a href="#" class="app-icon" data-target="memory-screen"><img src="${getIcon('memory-screen')}" alt="记忆" class="icon-img"><span class="app-name">${defaultIcons['memory-screen'].name}</span></a></div>`,
         'app-tmoment': `<div class="grid-item-1x1" data-id="app-tmoment"><a href="#" class="app-icon" data-target="tmoment-screen"><img src="${getIcon('tmoment-screen')}" alt="此时此刻" class="icon-img"><span class="app-name">${defaultIcons['tmoment-screen'].name}</span></a></div>`,
@@ -5336,7 +5188,7 @@ function setupHomeScreen() {
     
     // 数据结构迁移与初始化
     if (!db.homeLayoutPages) {
-        const order = db.homeLayoutOrder || ['app-chat', 'app-douyin', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-widget-market', 'app-vocab', 'app-calendar', 'app-shop', 'app-xiaohongshu', 'app-jili', 'app-radio', 'app-tongye', 'app-memory', 'app-have-you-eaten', 'app-placeholder'];
+        const order = db.homeLayoutOrder || ['app-chat', 'app-douyin', 'app-api', 'app-worldbook', 'app-customize', 'app-tutorial', 'app-widget-market', 'app-calendar', 'app-shop', 'app-xiaohongshu', 'app-jili', 'app-tongye', 'app-memory', 'app-have-you-eaten', 'app-placeholder'];
         db.homeLayoutPages = calculatePagesFromIds(order, allItems);
         saveData();
     }
@@ -5347,6 +5199,26 @@ function setupHomeScreen() {
         db.homeLayoutPages = db.homeLayoutPages.map(page => (page || []).filter(id => id !== 'app-engawa'));
         saveData();
     }
+
+    // 清掉旧数据里残留的单词本 App（app-vocab，App 已移除）
+    let cleanedVocabApp = false;
+    if (Array.isArray(db.homeLayoutPages) && db.homeLayoutPages.some(page => Array.isArray(page) && page.includes('app-vocab'))) {
+        db.homeLayoutPages = db.homeLayoutPages.map(page => (page || []).filter(id => id !== 'app-vocab'));
+        cleanedVocabApp = true;
+    }
+    if (Array.isArray(db.homeLayoutOrder) && db.homeLayoutOrder.includes('app-vocab')) {
+        db.homeLayoutOrder = db.homeLayoutOrder.filter(id => id !== 'app-vocab');
+        cleanedVocabApp = true;
+    }
+    if (db.homeLayoutPins && typeof db.homeLayoutPins === 'object' && db.homeLayoutPins['app-vocab']) {
+        delete db.homeLayoutPins['app-vocab'];
+        cleanedVocabApp = true;
+    }
+    if (db.customIcons && typeof db.customIcons === 'object' && db.customIcons['vocab-book-screen']) {
+        delete db.customIcons['vocab-book-screen'];
+        cleanedVocabApp = true;
+    }
+    if (cleanedVocabApp) saveData();
 
     // 清掉旧数据里残留的藏宝地图 App（app-treasure-map）位置、图标和独立服务地址（App 已移除）
     let cleanedTreasureMap = false;
@@ -5395,6 +5267,36 @@ function setupHomeScreen() {
     }
     try { localStorage.removeItem('console_theme'); } catch (e) { }
     if (cleanedConsoleApp) {
+        if (typeof persistGlobalKeysNow === 'function') {
+            persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins', 'customIcons']).catch(() => {});
+        } else {
+            saveData();
+        }
+    }
+
+    // 清掉旧数据里残留的阅读器（app-reader）与网易云音乐（app-radio）位置、图标（App 已移除）
+    let cleanedReaderRadio = false;
+    ['app-reader', 'app-radio'].forEach(function (rid) {
+        if (Array.isArray(db.homeLayoutPages) && db.homeLayoutPages.some(page => Array.isArray(page) && page.includes(rid))) {
+            db.homeLayoutPages = db.homeLayoutPages.map(page => (page || []).filter(id => id !== rid));
+            cleanedReaderRadio = true;
+        }
+        if (Array.isArray(db.homeLayoutOrder) && db.homeLayoutOrder.includes(rid)) {
+            db.homeLayoutOrder = db.homeLayoutOrder.filter(id => id !== rid);
+            cleanedReaderRadio = true;
+        }
+        if (db.homeLayoutPins && typeof db.homeLayoutPins === 'object' && db.homeLayoutPins[rid]) {
+            delete db.homeLayoutPins[rid];
+            cleanedReaderRadio = true;
+        }
+    });
+    ['reader-bookshelf-screen', 'radio-screen'].forEach(function (sid) {
+        if (db.customIcons && typeof db.customIcons === 'object' && db.customIcons[sid]) {
+            delete db.customIcons[sid];
+            cleanedReaderRadio = true;
+        }
+    });
+    if (cleanedReaderRadio) {
         if (typeof persistGlobalKeysNow === 'function') {
             persistGlobalKeysNow(['homeLayoutPages', 'homeLayoutOrder', 'homeLayoutPins', 'customIcons']).catch(() => {});
         } else {
@@ -5812,7 +5714,7 @@ function setupHomeScreen() {
             else if (target === 'api-settings-screen') { switchScreen(target); }
             else if (target === 'knowledge-screen') { switchScreen(target); if (window.renderKnowledge) window.renderKnowledge(); }
             else if (target === 'calendar-screen') { window._calReturnScreen = 'home-screen'; switchScreen(target); }
-            else if (target === 'have-you-eaten-screen') { switchScreen(target); window.FoodApp.open(); }
+            else if (target === 'have-you-eaten-screen') { if (window.FoodApp && typeof window.FoodApp.open === 'function') window.FoodApp.open(); else switchScreen(target); }
             else if (target === 'widget-market-screen') {
                 if (typeof renderWidgetMarket === 'function') renderWidgetMarket();
                 switchScreen(target);
@@ -6823,7 +6725,7 @@ function applyGlobalFont(fontValue, isCustom = false) {
             family = `'CustomGlobalFont', ${GLOBAL_FONT_FALLBACK}`;
         }
     }
-    // 只改 --font-family 是不够的：各模块里有大量硬编码 font-family（含 nest-bookshelf 直接写 body），
+    // 只改 --font-family 是不够的：各模块里有大量硬编码 font-family（含各模块直接写 body），
     // 继承链会被它们截断。故再补一条通配规则强制套用全局字体。
     // 选择器用 html body / html body *（特异性 0,0,2）而不是 :where()（特异性 0）：
     // 这样主题 CSS、全局 CSS、状态图标 CSS 里的 * / body * 通配字体盖不掉它，

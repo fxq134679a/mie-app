@@ -1742,9 +1742,9 @@ function renderCustomizeForm() {
     const iconOrder = [
         'chat-list-screen', 'instagram-screen', 'x-social-screen',
         'world-book-screen', 'customize-screen', 'mailbox-screen', 'have-you-eaten-screen', 'douyin-screen',
-        'night-mode-btn', 'storage-analysis-screen', 'widget-market-screen', 'reader-bookshelf-screen', 'vocab-book-screen', 'placeholder-app', 'calendar-screen',
+        'night-mode-btn', 'storage-analysis-screen', 'widget-market-screen', 'placeholder-app', 'calendar-screen',
         'day-mode-btn', 'knowledge-screen',
-        'shop-screen', 'xiaohongshu-screen', 'jili-screen', 'radio-screen',
+        'shop-screen', 'xiaohongshu-screen', 'jili-screen',
         'tongye-screen', 'diary-screen',
         /* 记忆 / 情侣空间：后加的两个桌面 App，之前漏在清单外，图标改不了 */
         'memory-screen', 'couple-space-screen'
@@ -1788,7 +1788,97 @@ function renderCustomizeForm() {
     /* 点击特效（全局）：样式列表来自 click_effect.js */
     const fxState = (window.ClickEffect && window.ClickEffect.state()) || { on: false, type: 'star', scale: 1 };
     const fxList = (window.ClickEffect && window.ClickEffect.EFFECTS) || [{ id: 'star', name: '星光迸溅' }];
-    const fxName = (fxList.find(f => f.id === fxState.type) || fxList[0]).name;
+
+    /* 魔法光效（小小魔法 · 手势施法光轨）：参数来自 glow_cursor.js，存 db.magicFx */
+    const mfx = (window.GlowCursor && window.GlowCursor.settings) ? window.GlowCursor.settings() : {
+        preset: 'comet', useSpellColor: true, color: '#7b4dff', secondaryAuto: true, secondaryColor: '#5a2ce0',
+        intensity: 1.3, trailWidth: 3, linger: 1.4, glow: 1.2, hotspot: 0.8, followSpeed: 0.6, grain: 0,
+        clickBurst: true, quality: 'medium', theme: 'dark', maxDevicePixelRatio: 2, duration: 6
+    };
+    const mfxPresets = (window.GlowCursor && window.GlowCursor.PRESETS) || [{ id: 'comet', name: '流光（默认）' }, { id: 'custom', name: '自定义' }];
+    const mfxSpells = (window.ChatMagic && window.ChatMagic.spells) || [{ id: 'fanhua', name: '反话魔法' }];
+    // 实时预览框 + 魔法选择：深色小框 + GlowCursor 光轨，按住就能滑（跟施法页一样的引擎）；下面所有参数只属于选中的这个魔法
+    const mfPreviewHTML = () => '<div class="island-cfg-row" style="flex-direction:column; align-items:stretch; gap:8px;">' +
+        '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">' +
+            '<span class="island-cfg-label">实时预览（按住滑）</span>' +
+            '<select class="mode-native-select" id="mf-preview-spell" aria-label="选择魔法" style="min-width:104px;">' +
+                mfxSpells.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join('') +
+            '</select>' +
+        '</div>' +
+        '<div id="mf-preview" style="position:relative; height:150px; border-radius:14px; overflow:hidden; background:#111113; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; cursor:crosshair;">' +
+            '<span id="mf-preview-hint" style="position:absolute; left:0; right:0; bottom:12px; z-index:3; text-align:center; font-size:calc(11px * var(--app-font-scale, 1)); letter-spacing:1.5px; color:rgba(255,255,255,.5); pointer-events:none; transition:opacity .4s ease;">按住这里滑动试试</span>' +
+        '</div>' +
+        '<div style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; line-height:1.5; padding:0 2px;">每个魔法有自己专属的光效：上面选哪个魔法，下面就只改哪个魔法（每个魔法分开保存）。</div>' +
+    '</div>';
+    const mfRangeHTML = (id, label, key, min, max, step, fmt) => {
+        const v = Number(mfx[key]);
+        return '<div class="island-cfg-row">' +
+            '<span class="island-cfg-label">' + label + '</span>' +
+            '<div style="display:flex; align-items:center; gap:8px;">' +
+                '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '" style="width:120px; accent-color:#000;">' +
+                '<span id="' + id + '-val" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#888; min-width:46px; text-align:right;">' + fmt(v) + '</span>' +
+            '</div>' +
+        '</div>';
+    };
+    const mfSwitchHTML = (id, label, checked) => '<div class="island-cfg-row">' +
+        '<span class="island-cfg-label">' + label + '</span>' +
+        '<label class="a-mode-switch" onclick="event.stopPropagation();">' +
+            '<input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '>' +
+            '<span class="a-mode-switch-slider"></span>' +
+        '</label>' +
+    '</div>';
+    const mfColorHTML = (id, label, value) => '<div class="island-cfg-row">' +
+        '<span class="island-cfg-label">' + label + '</span>' +
+        '<input type="color" id="' + id + '" value="' + (value || '#7b4dff') + '" style="width:44px;height:28px;border:none;background:none;padding:0;cursor:pointer;">' +
+    '</div>';
+    const mfSelectHTML = (id, label, value, opts) => '<div class="island-cfg-row">' +
+        '<span class="island-cfg-label">' + label + '</span>' +
+        '<select class="mode-native-select" id="' + id + '" aria-label="' + label + '">' +
+            opts.map(o => '<option value="' + o[0] + '"' + (String(value) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+        '</select>' +
+    '</div>';
+
+    /* 选魔法时的晶球粒子（Crystalized Ball）：参数来自 crystal_ball.js，存 db.magicFx.perSpell[魔法id].ball（每个魔法各自一套） */
+    const CB = window.CrystalBall;
+    const cbPresets = (CB && CB.PRESET_LIST) || [{ id: 'plasma', name: '等离子（默认）' }, { id: 'custom', name: '自定义' }];
+    const mcb = (CB && mfxSpells[0]) ? CB.spellConfig(mfxSpells[0]) : {
+        preset: 'plasma', followSpellColor: true, color: '#7b4dff', size: 0.7, strands: 6, crackle: 0.85, flares: 0.65, glow: 0.9, sparks: 0.6,
+        particleCount: 900, fill: 0.5, motion: 'rise', particleShape: 'square', depth: 0.6, sway: 0.5, twinkle: 0.5, haze: 0.7, speed: 1, dustSpeed: 1, hoverStrength: 0.7
+    };
+    const mcRangeHTML = (id, label, key, min, max, step, fmt) => {
+        const v = Number(mcb[key]);
+        return '<div class="island-cfg-row">' +
+            '<span class="island-cfg-label">' + label + '</span>' +
+            '<div style="display:flex; align-items:center; gap:8px;">' +
+                '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '" style="width:120px; accent-color:#000;">' +
+                '<span id="' + id + '-val" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#888; min-width:46px; text-align:right;">' + fmt(v) + '</span>' +
+            '</div>' +
+        '</div>';
+    };
+    const mcSwitchHTML = (id, label, checked) => '<div class="island-cfg-row">' +
+        '<span class="island-cfg-label">' + label + '</span>' +
+        '<label class="a-mode-switch" onclick="event.stopPropagation();">' +
+            '<input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + '>' +
+            '<span class="a-mode-switch-slider"></span>' +
+        '</label>' +
+    '</div>';
+    const mcColorHTML = (id, label, value) => '<div class="island-cfg-row">' +
+        '<span class="island-cfg-label">' + label + '</span>' +
+        '<input type="color" id="' + id + '" value="' + (value || '#7b4dff') + '" style="width:44px;height:28px;border:none;background:none;padding:0;cursor:pointer;">' +
+    '</div>';
+    const mcSelectHTML = (id, label, value, opts) => '<div class="island-cfg-row">' +
+        '<span class="island-cfg-label">' + label + '</span>' +
+        '<select class="mode-native-select" id="' + id + '" aria-label="' + label + '">' +
+            opts.map(o => '<option value="' + o[0] + '"' + (String(value) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+        '</select>' +
+    '</div>';
+    const mcPreviewHTML = () => '<div class="island-cfg-row" style="flex-direction:column; align-items:stretch; gap:8px;">' +
+        '<span class="island-cfg-label">粒子预览（按住粒子团拨动它）</span>' +
+        '<div id="mc-preview" style="position:relative; height:170px; border-radius:14px; overflow:hidden; background:#111113; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;">' +
+            '<span id="mc-preview-hint" style="position:absolute; left:0; right:0; bottom:10px; z-index:3; text-align:center; font-size:calc(11px * var(--app-font-scale, 1)); letter-spacing:1.5px; color:rgba(255,255,255,.42); pointer-events:none; transition:opacity .4s ease;">按住粒子团拨动它</span>' +
+        '</div>' +
+        '<div style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; line-height:1.5; padding:0 2px;">选魔法界面里每个魔法就是一团这样的发光尘埃粒子（Crystalized Ball 里面那种粒子，不带球框和圆弧）：上面选哪个魔法，下面这些就只改哪一团（每个魔法分开保存）。</div>' +
+    '</div>';
 
     /* 模拟手机设置项：放在「个性化」分组、悬浮小手机下方 */
     const simPhoneItemsHTML = `
@@ -1846,35 +1936,22 @@ function renderCustomizeForm() {
             <div class="kkt-item-content">
                 <div class="kkt-item-title">切换模式</div>
             </div>
-            <div class="glass-select" id="ui-mode-select">
-                <button type="button" class="glass-select-trigger">
-                    <span class="glass-select-label">${({ mie: 'phone', a: 'Claude风', c: 'wechat' })[uiModeValue] || 'phone'}</span>
-                    <span class="glass-select-arrow">▾</span>
-                </button>
-                <div class="glass-select-menu">
-                    ${[['mie','phone'],['a','Claude风'],['c','wechat']].map(m =>
-                        `<button type="button" data-mode="${m[0]}" class="${uiModeValue === m[0] ? 'on' : ''}">${m[1]}</button>`
-                    ).join('')}
-                </div>
-            </div>
+            <!-- 系统原生下拉框（<select>）：部署成 IPA 后在 iOS 上直接调起系统自带的选择器 -->
+            <select class="mode-native-select" id="ui-mode-select" aria-label="切换模式">
+                <option value="mie"${uiModeValue === 'mie' ? ' selected' : ''}>phone</option>
+                <option value="a"${uiModeValue === 'a' ? ' selected' : ''}>Claude风</option>
+                <option value="c"${uiModeValue === 'c' ? ' selected' : ''}>wechat</option>
+            </select>
         </div>
 
-        <!-- 桌面排法 -->
+        <!-- 桌面排法（系统原生 select） -->
         <div class="kkt-item">
             <div class="kkt-item-content">
                 <div class="kkt-item-title">桌面排法</div>
             </div>
-            <div class="glass-select" id="home-arrange-select">
-                <button type="button" class="glass-select-trigger">
-                    <span class="glass-select-label">${(arrangeOptions.find(m => m[0] === arrangeValue) || arrangeOptions[0])[1]}</span>
-                    <span class="glass-select-arrow">▾</span>
-                </button>
-                <div class="glass-select-menu">
-                    ${arrangeOptions.map(m =>
-                        `<button type="button" data-arrange="${m[0]}" class="${arrangeValue === m[0] ? 'on' : ''}">${m[1]}</button>`
-                    ).join('')}
-                </div>
-            </div>
+            <select class="mode-native-select" id="home-arrange-select" aria-label="桌面排法">
+                ${arrangeOptions.map(m => `<option value="${m[0]}"${arrangeValue === m[0] ? ' selected' : ''}>${m[1]}</option>`).join('')}
+            </select>
         </div>
 
         <!-- 模拟手机（设置项移到「个性化」分组、悬浮小手机下方） -->
@@ -1893,17 +1970,9 @@ function renderCustomizeForm() {
         <div class="island-cfg" id="click-fx-cfg" style="display:${fxState.on ? '' : 'none'};">
             <div class="island-cfg-row">
                 <span class="island-cfg-label">特效样式</span>
-                <div class="glass-select" id="click-fx-select">
-                    <button type="button" class="glass-select-trigger">
-                        <span class="glass-select-label">${fxName}</span>
-                        <span class="glass-select-arrow">▾</span>
-                    </button>
-                    <div class="glass-select-menu">
-                        ${fxList.map(f =>
-                            `<button type="button" data-fx="${f.id}" class="${fxState.type === f.id ? 'on' : ''}">${f.name}</button>`
-                        ).join('')}
-                    </div>
-                </div>
+                <select class="mode-native-select" id="click-fx-select" aria-label="特效样式">
+                    ${fxList.map(f => `<option value="${f.id}"${fxState.type === f.id ? ' selected' : ''}>${f.name}</option>`).join('')}
+                </select>
             </div>
             <div class="island-cfg-row">
                 <span class="island-cfg-label">粒子大小</span>
@@ -1915,6 +1984,62 @@ function renderCustomizeForm() {
             <div class="island-cfg-row">
                 <span class="island-cfg-label">预览一下</span>
                 <button type="button" class="island-cfg-upload" id="click-fx-preview" style="border:none;">播放</button>
+            </div>
+        </div>
+
+        <!-- 魔法光效（小小魔法 · 手势施法光轨）：整行可点击展开/收起；参数存 db.magicFx -->
+        <div class="kkt-item" id="magic-fx-toggle-row" style="cursor: pointer;" onclick="if(window.MagicFxUI)MagicFxUI.toggleExpand()">
+            <div class="kkt-item-content">
+                <div class="kkt-item-title">魔法光效</div>
+            </div>
+            <span class="kkt-arrow" id="magic-fx-expand-arrow" style="transition: transform 0.2s ease, color 0.2s ease; transform: rotate(0deg); color: #bbb;">›</span>
+        </div>
+        <div class="island-cfg" id="magic-fx-cfg" style="display:none;">
+            ${mfPreviewHTML()}
+            ${mfSelectHTML('mf-preset', '预设', mfx.preset || 'comet', mfxPresets.map(p => [p.id, p.name]))}
+            ${mfRangeHTML('mf-duration', '施法时长（通用）', 'duration', 2, 15, 0.5, v => v.toFixed(1) + ' 秒')}
+            ${mfSwitchHTML('mf-follow', '光色跟随魔法', mfx.useSpellColor !== false)}
+            ${mfColorHTML('mf-color', '自选光色', mfx.color || '#7b4dff')}
+            ${mfSwitchHTML('mf-sec-auto', '冷却色跟随魔法', mfx.secondaryAuto !== false)}
+            ${mfColorHTML('mf-secondary', '自选冷却色', mfx.secondaryColor || '#5a2ce0')}
+            ${mfRangeHTML('mf-width', '光轨粗细', 'trailWidth', 0.2, 10, 0.1, v => v.toFixed(1) + 'px')}
+            ${mfRangeHTML('mf-linger', '停留时间', 'linger', 0.2, 4, 0.1, v => v.toFixed(1) + ' 秒')}
+            ${mfRangeHTML('mf-intensity', '亮度', 'intensity', 0.4, 3, 0.1, v => v.toFixed(1))}
+            ${mfRangeHTML('mf-glow', '光晕', 'glow', 0, 3, 0.1, v => v.toFixed(1))}
+            ${mfRangeHTML('mf-hotspot', '中心亮点', 'hotspot', 0, 2, 0.1, v => v.toFixed(1))}
+            ${mfRangeHTML('mf-follow-speed', '跟随速度', 'followSpeed', 0, 1, 0.05, v => v.toFixed(2))}
+            ${mfRangeHTML('mf-grain', '颗粒感', 'grain', 0, 1, 0.05, v => v.toFixed(2))}
+            ${mfSwitchHTML('mf-burst', '点击爆光', mfx.clickBurst !== false)}
+            ${mfSelectHTML('mf-quality', '画质', mfx.quality || 'medium', [['low', '省电'], ['medium', '标准'], ['high', '高清']])}
+            ${mfSelectHTML('mf-theme', '风格', mfx.theme || 'dark', [['dark', '深色发光'], ['light', '浅色墨迹']])}
+            ${mfSelectHTML('mf-dpr', '最大像素比', String(mfx.maxDevicePixelRatio || 2), [['1', '1（最省电）'], ['1.5', '1.5'], ['2', '2（最清晰）']])}
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">恢复默认（当前魔法）</span>
+                <button type="button" class="island-cfg-upload" id="mf-reset" style="border:none;">重置这个魔法</button>
+            </div>
+
+            <!-- ── 以下是「选魔法时的魔法粒子（Crystalized Ball 里的尘埃粒子，不要球框/圆弧）」：同样是每个魔法各自一套，存 db.magicFx.perSpell[魔法id].ball ── -->
+            <div style="margin:14px 0 4px; padding:10px 2px 2px; border-top:1px solid #eee;">
+                <div style="font-size:calc(13px * var(--app-font-scale, 1)); font-weight:700; color:#222;">选魔法时的魔法粒子</div>
+                <div style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin-top:3px; line-height:1.5;">跟上面一样：选哪个魔法，就只改哪一团粒子（每个魔法分开保存）。</div>
+            </div>
+            ${mcPreviewHTML()}
+            ${mcSelectHTML('mc-preset', '粒子预设', mcb.preset || 'plasma', cbPresets.map(p => [p.id, p.name]))}
+            ${mcSwitchHTML('mc-cfollow', '粒子颜色跟随魔法', mcb.followSpellColor !== false)}
+            ${mcColorHTML('mc-color', '自选粒子颜色', mcb.color || '#7b4dff')}
+            ${mcRangeHTML('mc-size', '粒子范围大小', 'size', 0.2, 1.3, 0.05, v => v.toFixed(2))}
+            ${mcRangeHTML('mc-pcount', '粒子数量', 'particleCount', 300, 4000, 100, v => v.toFixed(0))}
+            ${mcRangeHTML('mc-fill', '粒子高低', 'fill', 0, 1, 0.05, v => v.toFixed(2))}
+            ${mcSelectHTML('mc-motion', '粒子运动', mcb.motion || 'rise', [['rise', '上升（余烬）'], ['fall', '下落（飘雪）'], ['drift', '飘移'], ['orbit', '环绕']])}
+            ${mcSelectHTML('mc-shape', '粒子形状', mcb.particleShape || 'square', [['square', '方块'], ['round', '圆点']])}
+            ${mcRangeHTML('mc-depth', '立体感', 'depth', 0, 1, 0.05, v => v.toFixed(2))}
+            ${mcRangeHTML('mc-sway', '摇摆', 'sway', 0, 1, 0.05, v => v.toFixed(2))}
+            ${mcRangeHTML('mc-twinkle', '闪烁', 'twinkle', 0, 1, 0.05, v => v.toFixed(2))}
+            ${mcRangeHTML('mc-dspeed', '粒子速度', 'dustSpeed', 0.2, 3, 0.05, v => v.toFixed(2))}
+            ${mcRangeHTML('mc-hover', '触碰强度', 'hoverStrength', 0, 1, 0.05, v => v.toFixed(2))}
+            <div class="island-cfg-row">
+                <span class="island-cfg-label">恢复默认（当前魔法的粒子）</span>
+                <button type="button" class="island-cfg-upload" id="mc-reset" style="border:none;">重置这团粒子</button>
             </div>
         </div>
 
@@ -2682,58 +2807,35 @@ function renderCustomizeForm() {
         }
     });
 
-    // iOS 液态玻璃下拉（通用）：点击触发开合，点选项或点外部自动收起
-    function initGlassSelect(selectEl, onPick) {
-        if (!selectEl) return;
-        const trigger = selectEl.querySelector('.glass-select-trigger');
-        trigger.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const wasOpen = selectEl.classList.contains('open');
-            document.querySelectorAll('.glass-select.open').forEach(el => el.classList.remove('open'));
-            if (!wasOpen) selectEl.classList.add('open');
-        });
-        selectEl.querySelector('.glass-select-menu').addEventListener('click', (e) => {
-            const btn = e.target.closest('button');
-            if (!btn) return;
-            e.stopPropagation();
-            selectEl.classList.remove('open');
-            onPick(btn);
+    // 模式切换（系统原生 select：iOS 上弹出系统自带的选择器，不再用自绘下拉框）
+    const uiModeSelect = document.getElementById('ui-mode-select');
+    if (uiModeSelect) {
+        uiModeSelect.addEventListener('change', () => {
+            const mode = uiModeSelect.value;
+            const current = db.uiMode || 'mie';
+            if (mode === current) return;
+            if (typeof CMode !== 'undefined' && CMode.setMode) {
+                CMode.setMode(mode);
+            } else {
+                db.uiMode = mode;
+                try { localStorage.setItem('mie_ui_mode', mode); } catch (err) { /* ignore */ }
+                saveData().then(() => setTimeout(() => location.reload(), 600));
+            }
         });
     }
-    document.addEventListener('click', () => {
-        document.querySelectorAll('.glass-select.open').forEach(el => el.classList.remove('open'));
-    });
 
-    // 模式切换
-    const uiModeLabels = { mie: 'phone', a: 'Claude风', c: 'wechat' };
-    initGlassSelect(document.getElementById('ui-mode-select'), (btn) => {
-        const mode = btn.dataset.mode;
-        const current = db.uiMode || 'mie';
-        const selectEl = document.getElementById('ui-mode-select');
-        selectEl.querySelectorAll('.glass-select-menu button').forEach(b => b.classList.toggle('on', b === btn));
-        selectEl.querySelector('.glass-select-label').textContent = uiModeLabels[mode] || mode;
-        if (mode === current) return;
-        if (typeof CMode !== 'undefined' && CMode.setMode) {
-            CMode.setMode(mode);
-        } else {
-            db.uiMode = mode;
-            try { localStorage.setItem('mie_ui_mode', mode); } catch (err) { /* ignore */ }
-            saveData().then(() => setTimeout(() => location.reload(), 600));
-        }
-    });
-
-    // 桌面排法（六选一）：写入 db.homeArrange 并重渲桌面
-    initGlassSelect(document.getElementById('home-arrange-select'), (btn) => {
-        const mode = btn.dataset.arrange;
-        const selectEl = document.getElementById('home-arrange-select');
-        selectEl.querySelectorAll('.glass-select-menu button').forEach(b => b.classList.toggle('on', b === btn));
-        selectEl.querySelector('.glass-select-label').textContent = btn.textContent;
-        if (mode === (db.homeArrange || 'grid')) return;
-        if (window.HomeArrange) {
-            window.HomeArrange.set(mode);
-            showToast(mode === 'grid' ? '已切回原生排法' : '已切换桌面排法');
-        }
-    });
+    // 桌面排法（六选一，系统原生 select）：写入 db.homeArrange 并重渲桌面
+    const homeArrangeSelect = document.getElementById('home-arrange-select');
+    if (homeArrangeSelect) {
+        homeArrangeSelect.addEventListener('change', () => {
+            const mode = homeArrangeSelect.value;
+            if (mode === (db.homeArrange || 'grid')) return;
+            if (window.HomeArrange) {
+                window.HomeArrange.set(mode);
+                showToast(mode === 'grid' ? '已切回原生排法' : '已切换桌面排法');
+            }
+        });
+    }
 
     // 点击特效：开关 / 样式下拉 / 大小滑杆（改动即时生效并落盘）
     // 整行可点击折叠：开关打开后再次点这一行，下方的样式设置会收起来（与「灵动岛」一致）
@@ -2788,17 +2890,331 @@ function renderCustomizeForm() {
                 window.ClickEffect.preview();
             });
         }
-        initGlassSelect(document.getElementById('click-fx-select'), (btn) => {
-            const selEl = document.getElementById('click-fx-select');
-            selEl.querySelectorAll('.glass-select-menu button').forEach(b => b.classList.toggle('on', b === btn));
-            selEl.querySelector('.glass-select-label').textContent = btn.textContent;
-            window.ClickEffect.set({ type: btn.dataset.fx });
-            window.ClickEffect.preview();
-            if (!sw.checked) showToast('已选好样式，打开开关后生效');
-        });
+        // 特效样式（系统原生 select）
+        const clickFxSelect = document.getElementById('click-fx-select');
+        if (clickFxSelect) {
+            clickFxSelect.addEventListener('change', () => {
+                window.ClickEffect.set({ type: clickFxSelect.value });
+                window.ClickEffect.preview();
+                if (!sw.checked) showToast('已选好样式，打开开关后生效');
+            });
+        }
         const pv = document.getElementById('click-fx-preview');
         if (pv) pv.addEventListener('click', () => window.ClickEffect.preview());
         syncPanel(); // 首次渲染对齐箭头与面板
+    })();
+
+// === 魔法光效（小小魔法 · 手势施法光轨）：每个魔法一套自己专属的参数（db.magicFx.perSpell[魔法id]），施法时长全部魔法共用（db.magicFx.duration）===
+    (function () {
+        const GC = window.GlowCursor;
+        const cfg = document.getElementById('magic-fx-cfg');
+        const arrow = document.getElementById('magic-fx-expand-arrow');
+        if (!GC || !cfg) return;
+        if (window.__mfPreviewHandle) {
+            try { window.__mfPreviewHandle.destroy(); } catch (e) { /* ignore */ }
+            window.__mfPreviewHandle = null;
+        }
+        const $ = id => document.getElementById(id);
+        const spellList = (window.ChatMagic && window.ChatMagic.spells) || [];
+        const previewEl = $('mf-preview');
+        const spellSel = $('mf-preview-spell');
+        const previewHint = $('mf-preview-hint');
+        /* 选魔法时的晶球粒子（Crystalized Ball）预览与控件 */
+        const CBx = window.CrystalBall;
+        const cbPreviewEl = $('mc-preview');
+        const cbPreviewHint = $('mc-preview-hint');
+        let cbPreview = null;
+        let cbPreviewBound = false;
+
+        let expanded = false;
+        let previewHandle = null;
+        let previewBound = false;
+
+        function curSpell() {
+            const id = spellSel ? spellSel.value : '';
+            return spellList.find(x => x.id === id) || spellList[0] || { id: 'fanhua', name: '反话魔法', color: '#7b4dff', deep: '#5a2ce0' };
+        }
+
+        function syncPreviewSkin() {
+            if (!previewEl) return;
+            // 预览框跟施法页一样：深黑底（不透明），不加任何颜色
+            previewEl.style.background = '#111113';
+        }
+
+        // 把下面所有控件回填成「当前选中魔法」的参数（换魔法 / 改完 / 重置 都调它）
+        function syncControls() {
+            const sp = curSpell();
+            const c = GC.spellConfig(sp);
+            const setR = (id, v, fmt) => { const el = $(id), lab = $(id + '-val'); if (el) el.value = v; if (lab) lab.textContent = fmt(Number(v)); };
+            const setC = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
+            const setV = (id, v) => { const el = $(id); if (el) el.value = v; };
+            const g = GC.settings();
+            setV('mf-preset', c.preset || 'comet');
+            setR('mf-duration', g.duration, v => v.toFixed(1) + ' 秒');
+            setC('mf-follow', c.useSpellColor !== false);
+            setV('mf-color', (c.useSpellColor !== false) ? (sp.color || c.color || '#7b4dff') : (c.color || '#7b4dff'));
+            setC('mf-sec-auto', c.secondaryAuto !== false);
+            setV('mf-secondary', (c.secondaryAuto !== false) ? (sp.deep || c.secondaryColor || '#5a2ce0') : (c.secondaryColor || '#5a2ce0'));
+            setR('mf-width', c.trailWidth, v => v.toFixed(1) + 'px');
+            setR('mf-linger', c.linger, v => v.toFixed(1) + ' 秒');
+            setR('mf-intensity', c.intensity, v => v.toFixed(1));
+            setR('mf-glow', c.glow, v => v.toFixed(1));
+            setR('mf-hotspot', c.hotspot, v => v.toFixed(1));
+            setR('mf-follow-speed', c.followSpeed, v => v.toFixed(2));
+            setR('mf-grain', c.grain, v => v.toFixed(2));
+            setC('mf-burst', c.clickBurst !== false);
+            setV('mf-quality', c.quality || 'medium');
+            setV('mf-theme', c.theme || 'dark');
+            setV('mf-dpr', String(c.maxDevicePixelRatio || 2));
+            syncPreviewSkin();
+            if (previewHandle && previewHandle.setOptions) {
+                try { previewHandle.setOptions(GC.resolveFor(sp)); } catch (e) { /* ignore */ }
+            }
+            syncCrystalControls();
+        }
+
+        // 晶球粒子（选魔法界面）：把控件回填成「当前选中魔法」的晶球参数，并实时更新晶球预览
+        function syncCrystalControls() {
+            if (!cbPreviewEl) return;
+            cbPreviewEl.style.background = '#111113';
+            if (!CBx) return;
+            const sp = curSpell();
+            const c = CBx.spellConfig(sp);
+            const setR = (id, v, fmt) => { const el = $(id), lab = $(id + '-val'); if (el) el.value = v; if (lab) lab.textContent = fmt(Number(v)); };
+            const setC = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
+            const setV = (id, v) => { const el = $(id); if (el) el.value = v; };
+            setV('mc-preset', c.preset || 'plasma');
+            setC('mc-cfollow', c.followSpellColor !== false);
+            setV('mc-color', (c.followSpellColor !== false) ? (sp.color || c.color || '#7b4dff') : (c.color || '#7b4dff'));
+            setR('mc-size', c.size, v => v.toFixed(2));
+            setR('mc-pcount', c.particleCount, v => v.toFixed(0));
+            setR('mc-fill', c.fill, v => v.toFixed(2));
+            setV('mc-motion', c.motion || 'rise');
+            setV('mc-shape', c.particleShape || 'square');
+            setR('mc-depth', c.depth, v => v.toFixed(2));
+            setR('mc-sway', c.sway, v => v.toFixed(2));
+            setR('mc-twinkle', c.twinkle, v => v.toFixed(2));
+            setR('mc-dspeed', c.dustSpeed, v => v.toFixed(2));
+            setR('mc-hover', c.hoverStrength, v => v.toFixed(2));
+            if (cbPreview && cbPreview.setOptions) {
+                try { const o = CBx.resolveFor(sp); o.maxDpr = 1.5; cbPreview.setOptions(o); } catch (e) { /* ignore */ }
+            }
+        }
+        function destroyCbPreview() {
+            if (cbPreview) { try { cbPreview.destroy(); } catch (e) { /* ignore */ } cbPreview = null; }
+            if (window.__mcPreviewHandle) window.__mcPreviewHandle = null;
+        }
+        function ensureCbPreview() {
+            if (!cbPreviewEl || !CBx) return;
+            destroyCbPreview();
+            try {
+                const o = CBx.resolveFor(curSpell()); o.maxDpr = 1.5;
+                cbPreview = CBx.create(cbPreviewEl, o);
+            } catch (e) { cbPreview = null; }
+            window.__mcPreviewHandle = cbPreview;
+            if (cbPreviewHint) cbPreviewHint.style.opacity = '';
+            if (!cbPreviewBound) {
+                cbPreviewBound = true;
+                cbPreviewEl.addEventListener('pointerdown', () => { if (cbPreviewHint) cbPreviewHint.style.opacity = '0'; }, { passive: true });
+            }
+        }
+
+        function destroyPreview() {
+            if (previewHandle) { try { previewHandle.destroy(); } catch (e) { /* ignore */ } previewHandle = null; }
+            if (window.__mfPreviewHandle) window.__mfPreviewHandle = null;
+        }
+        function ensurePreview() {
+            if (!previewEl) return;
+            destroyPreview();
+            try { previewHandle = GC.create(previewEl, GC.resolveFor(curSpell())); } catch (e) { previewHandle = null; }
+            window.__mfPreviewHandle = previewHandle;
+            syncPreviewSkin();
+            if (previewHint) previewHint.style.opacity = '';
+            if (!previewBound) {
+                previewBound = true;
+                previewEl.addEventListener('pointerdown', () => { if (previewHint) previewHint.style.opacity = '0'; }, { passive: true });
+            }
+        }
+
+        const syncArrow = () => {
+            if (!arrow) return;
+            arrow.style.transform = expanded ? 'rotate(90deg)' : 'rotate(0deg)';
+            arrow.style.color = expanded ? '#000' : '#bbb';
+        };
+        window.MagicFxUI = {
+            toggleExpand: function () {
+                expanded = !expanded;
+                cfg.style.display = expanded ? '' : 'none';
+                syncArrow();
+                // 展开才建预览（省性能），收起就销毁
+                if (expanded) { syncControls(); ensurePreview(); ensureCbPreview(); } else { destroyPreview(); destroyCbPreview(); }
+            }
+        };
+        syncArrow();
+
+        // 改参数：只写进「当前选中的魔法」自己的参数里
+        const markCustom = () => {
+            GC.setSpell(curSpell(), { preset: 'custom' });
+            const p = $('mf-preset'); if (p) p.value = 'custom';
+        };
+
+        // 施法时长：全部魔法共用
+        const durEl = $('mf-duration'), durLab = $('mf-duration-val');
+        if (durEl) {
+            durEl.addEventListener('input', () => { if (durLab) durLab.textContent = Number(durEl.value).toFixed(1) + ' 秒'; });
+            durEl.addEventListener('change', () => {
+                if (durLab) durLab.textContent = Number(durEl.value).toFixed(1) + ' 秒';
+                GC.set({ duration: Number(durEl.value) });
+            });
+        }
+
+        function bindRange(id, key, fmt, isVisual) {
+            const el = $(id), lab = $(id + '-val');
+            if (!el) return;
+            el.addEventListener('input', () => { if (lab) lab.textContent = fmt(Number(el.value)); });
+            el.addEventListener('change', () => {
+                if (lab) lab.textContent = fmt(Number(el.value));
+                const patch = {}; patch[key] = Number(el.value);
+                GC.setSpell(curSpell(), patch);
+                if (isVisual) markCustom();
+                syncControls();
+            });
+        }
+        function bindCheck(id, key) {
+            const el = $(id);
+            if (!el) return;
+            el.addEventListener('change', () => {
+                const patch = {}; patch[key] = el.checked;
+                GC.setSpell(curSpell(), patch);
+                syncControls();
+            });
+        }
+        function bindSelect(id, key, num) {
+            const el = $(id);
+            if (!el) return;
+            el.addEventListener('change', () => {
+                const patch = {}; patch[key] = num ? Number(el.value) : el.value;
+                GC.setSpell(curSpell(), patch);
+            });
+        }
+
+        bindRange('mf-width', 'trailWidth', v => v.toFixed(1) + 'px', true);
+        bindRange('mf-linger', 'linger', v => v.toFixed(1) + ' 秒', true);
+        bindRange('mf-intensity', 'intensity', v => v.toFixed(1), true);
+        bindRange('mf-glow', 'glow', v => v.toFixed(1), true);
+        bindRange('mf-hotspot', 'hotspot', v => v.toFixed(1), true);
+        bindRange('mf-follow-speed', 'followSpeed', v => v.toFixed(2), true);
+        bindRange('mf-grain', 'grain', v => v.toFixed(2), true);
+        bindCheck('mf-follow', 'useSpellColor');
+        bindCheck('mf-sec-auto', 'secondaryAuto');
+        bindCheck('mf-burst', 'clickBurst');
+        bindSelect('mf-quality', 'quality', false);
+        bindSelect('mf-theme', 'theme', false);
+        bindSelect('mf-dpr', 'maxDevicePixelRatio', true);
+
+        // 自选颜色：选了就自动把该魔法的「跟随魔法」关掉，立刻用这个颜色
+        const colorIn = $('mf-color');
+        if (colorIn) colorIn.addEventListener('change', () => {
+            GC.setSpell(curSpell(), { color: colorIn.value, useSpellColor: false });
+            syncControls();
+        });
+        const secIn = $('mf-secondary');
+        if (secIn) secIn.addEventListener('change', () => {
+            GC.setSpell(curSpell(), { secondaryColor: secIn.value, secondaryAuto: false });
+            syncControls();
+        });
+
+        // 换魔法：控件 + 预览都切成这个魔法自己的参数
+        if (spellSel) spellSel.addEventListener('change', () => { syncControls(); });
+
+        const presetSel = $('mf-preset');
+        if (presetSel) {
+            presetSel.addEventListener('change', () => {
+                const p = GC.PRESETS.find(x => x.id === presetSel.value);
+                if (!p) return;
+                if (p.v) {
+                    GC.setSpell(curSpell(), Object.assign({ preset: p.id }, p.v));
+                    syncControls();
+                    showToast('「' + curSpell().name + '」已换成「' + p.name + '」');
+                } else {
+                    GC.setSpell(curSpell(), { preset: p.id });
+                }
+            });
+        }
+        const resetBtn = $('mf-reset');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                GC.resetSpell(curSpell());
+                syncControls();
+                showToast('「' + curSpell().name + '」的光效已恢复默认');
+            });
+        }
+
+        // ── 选魔法时的晶球粒子（Crystalized Ball）：每个魔法各自一套，写进 perSpell[魔法id].ball ──
+        const cbMarkCustom = () => {
+            if (!CBx) return;
+            CBx.setSpell(curSpell(), { preset: 'custom' });
+            const p = $('mc-preset'); if (p) p.value = 'custom';
+        };
+        function cbBindRange(id, key, fmt) {
+            const el = $(id), lab = $(id + '-val');
+            if (!el || !CBx) return;
+            el.addEventListener('input', () => { if (lab) lab.textContent = fmt(Number(el.value)); });
+            el.addEventListener('change', () => {
+                if (lab) lab.textContent = fmt(Number(el.value));
+                const patch = {}; patch[key] = Number(el.value);
+                CBx.setSpell(curSpell(), patch);
+                cbMarkCustom();
+                syncControls();
+            });
+        }
+        function cbBindSelect(id, key) {
+            const el = $(id);
+            if (!el || !CBx) return;
+            el.addEventListener('change', () => {
+                const patch = {}; patch[key] = el.value;
+                CBx.setSpell(curSpell(), patch);
+                cbMarkCustom();
+                syncControls();
+            });
+        }
+        cbBindRange('mc-size', 'size', v => v.toFixed(2));
+        cbBindRange('mc-pcount', 'particleCount', v => v.toFixed(0));
+        cbBindRange('mc-fill', 'fill', v => v.toFixed(2));
+        cbBindRange('mc-depth', 'depth', v => v.toFixed(2));
+        cbBindRange('mc-sway', 'sway', v => v.toFixed(2));
+        cbBindRange('mc-twinkle', 'twinkle', v => v.toFixed(2));
+        cbBindRange('mc-dspeed', 'dustSpeed', v => v.toFixed(2));
+        cbBindRange('mc-hover', 'hoverStrength', v => v.toFixed(2));
+        cbBindSelect('mc-motion', 'motion');
+        cbBindSelect('mc-shape', 'particleShape');
+
+        const cbPresetSel = $('mc-preset');
+        if (cbPresetSel && CBx) {
+            cbPresetSel.addEventListener('change', () => {
+                const val = cbPresetSel.value;
+                if (val === 'custom') { CBx.setSpell(curSpell(), { preset: 'custom' }); syncControls(); return; }
+                const p = CBx.PRESETS[val];
+                if (!p) return;
+                // 预设只换粒子的形状/动效参数（球框/电弧已去掉），颜色仍然按「粒子颜色跟随魔法」开关来（想换颜色用下面自选颜色）
+                CBx.setSpell(curSpell(), {
+                    preset: val,
+                    particleCount: Math.min(p.particleCount, 4000), fill: p.fill, motion: p.motion, particleShape: p.particleShape,
+                    depth: p.depth, sway: p.sway, twinkle: p.twinkle, dustSpeed: p.dustSpeed
+                });
+                syncControls();
+                const info = CBx.PRESET_LIST.find(x => x.id === val);
+                showToast('「' + curSpell().name + '」的粒子已换成「' + (info ? info.name : val) + '」');
+            });
+        }
+        const cbFollow = $('mc-cfollow');
+        if (cbFollow && CBx) cbFollow.addEventListener('change', () => { CBx.setSpell(curSpell(), { followSpellColor: cbFollow.checked }); syncControls(); });
+        const cbColorIn = $('mc-color');
+        if (cbColorIn && CBx) cbColorIn.addEventListener('change', () => { CBx.setSpell(curSpell(), { color: cbColorIn.value, followSpellColor: false }); syncControls(); });
+        const cbReset = $('mc-reset');
+        if (cbReset && CBx) cbReset.addEventListener('click', () => { CBx.resetSpell(curSpell()); syncControls(); showToast('「' + curSpell().name + '」的粒子已恢复默认'); });
+
+        syncControls();
     })();
 
     const globalCssTextarea = document.getElementById('global-beautification-css');
@@ -2810,6 +3226,7 @@ function renderCustomizeForm() {
     try {
         const mpAnchor = document.getElementById('mp-settings-anchor');
         window.MiniPhone && window.MiniPhone.renderSettings && window.MiniPhone.renderSettings(mpAnchor || container);
+        window.PaperSettings && window.PaperSettings.renderSettings && window.PaperSettings.renderSettings(mpAnchor || container);
     } catch (e) { /* 注入失败不影响美化页 */ }
 }
 

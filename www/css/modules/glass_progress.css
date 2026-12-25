@@ -1,10 +1,12 @@
 /* iOS 液态玻璃竖直进度条（配方对齐 liquid-glass-ui 官方静态复刻：
-   85% 白 tint / 3px frost / saturate 150% / 发丝描边 / 双层柔影 / 胶囊圆角） */
+   85% 白 tint / 3px frost / saturate 150% / 发丝描边 / 双层柔影 / 胶囊圆角）
+   液体本体由 canvas 绘制（移植 React Bits Slosh Gauge：波浪液面 + 弹簧回落），
+   条内带百分比读数 + 5 大格（每格 5 小格）分度线。 */
 
 .gpb {
     position: absolute;
-    right: 10px;
-    width: 24px;
+    right: 12px;
+    width: 46px;
     height: 42%;
     top: 40%;
     border-radius: 999px;
@@ -21,12 +23,15 @@
         inset 1px 1.5px 2px -1px rgba(255, 255, 255, .80),
         0 6px 18px rgba(20, 26, 38, .10),
         0 2px 4px rgba(20, 26, 38, .05);
-    transform: translateX(calc(100% + 20px));
+    transform: translateX(calc(100% + 24px));
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     overflow: hidden;
     z-index: 60;
+    /* 读数 / 刻度墨色：液体上 = 深色（白液底），玻璃上 = 跟随明暗主题 */
+    --gpb-on-liquid: #1a1b20;
+    --gpb-on-glass: #22242b;
     transition:
         transform .28s cubic-bezier(.3, .8, .3, 1),
         opacity .28s cubic-bezier(.3, .8, .3, 1),
@@ -63,6 +68,7 @@
     box-shadow:
         0 2px 4px rgba(0, 0, 0, .18),
         0 6px 16px rgba(0, 0, 0, .24);
+    --gpb-on-glass: #f3f4f8;
 }
 
 /* 玻璃壁厚感：斜向内侧柔光，不用光晕 */
@@ -76,26 +82,65 @@
     z-index: 2;
 }
 
-/* 白色液体填充 */
-.gpb-fill {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 0%;
-    border-radius: 999px;
-    filter: url(#gpb-goo);
-    transition: height .5s cubic-bezier(.3, .8, .3, 1);
-}
-
-/* 液体本体 + 史莱姆鼓包 */
-.gpb-liquid {
+/* 液体画布（WebGL2 / 2D 兜底共用一个 canvas） */
+.gpb-canvas {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, #ffffff, #e9ebf2);
-    background-size: 100% 130%;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* 分度线：5 大格 × 5 小格 = 24 条线，靠右内壁排列 */
+.gpb-ticks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    color: var(--gpb-on-glass);
+    transition: color .2s ease;
+}
+.gpb-ticks svg { display: block; }
+/* 液面以下：换「液上墨色」，跟着液面位置裁切 */
+.gpb-ticks-in {
+    color: var(--gpb-on-liquid);
+    clip-path: inset(var(--gpb-level, 100%) 0 0);
+}
+
+/* 百分比读数：贴在条底居中，垫一层小玻璃药丸，压住背后刻度线保证清楚 */
+.gpb-val {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: .5px;
+    padding: 2px 5px 3px;
     border-radius: 999px;
-    animation: gpb-liquid-sway 8s ease-in-out infinite;
+    background: rgba(255, 255, 255, .74);
+    box-shadow: 0 .5px 2px rgba(20, 26, 38, .12), inset 0 .5px 0 rgba(255, 255, 255, .9);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    z-index: 3;
+    pointer-events: none;
+    color: #1a1b20;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.045em;
+    line-height: 1;
+    white-space: nowrap;
+}
+.gpb-unit {
+    font-size: .60em;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    opacity: .8;
 }
 
 /* 临界乳白：≥90% 时液体变成浓稠乳白，同时壳调得更透明，白得更明显 */
@@ -106,87 +151,9 @@
         rgba(255, 255, 255, .20) 100%);
     border-color: rgba(255, 255, 255, .60);
 }
-.gpb[data-milk="1"] .gpb-liquid { background: linear-gradient(180deg, #ffffff 0%, #f4efe4 100%); background-size: 100% 130%; }
-.gpb[data-milk="1"] .gpb-blob { background: #ffffff; }
-.gpb[data-milk="1"] .gpb-surface {
-    background: radial-gradient(ellipse 50% 100% at 50% 100%, transparent 40%, rgba(255, 255, 255, 1) 41%);
-}
 
-/* 液体常态缓慢流动：左右极缓摇摆 + 明暗起伏 */
-@keyframes gpb-liquid-sway {
-    0%, 100% { transform: translateX(-1px); background-position: 0% 0%; }
-    50% { transform: translateX(1px); background-position: 0% 60%; }
-}
-
-.gpb-blob {
-    position: absolute;
-    background: #ffffff;
-    border-radius: 50%;
-}
-
-.gpb-blob.b1 { width: 16px; height: 16px; left: -5px; top: -7px; animation: gpb-bob1 7s ease-in-out infinite; }
-.gpb-blob.b2 { width: 14px; height: 14px; right: -5px; top: -9px; animation: gpb-bob2 9s ease-in-out infinite; }
-.gpb-blob.b3 { width: 10px; height: 10px; left: 7px; top: -4px; animation: gpb-bob3 11s ease-in-out infinite; }
-
-@keyframes gpb-bob1 { 0%,100% { transform: translate(0,0) scale(1); } 35% { transform: translate(3px,-2px) scale(1.15,.85); } 70% { transform: translate(-2px,1px) scale(.9,1.15); } }
-@keyframes gpb-bob2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-4px,2px) scale(1.25,.8); } }
-@keyframes gpb-bob3 { 0%,100% { transform: translate(0,0) scale(1); } 40% { transform: translate(3px,-2px) scale(1.3); } 75% { transform: translate(-2px,1px) scale(.8); } }
-
-/* 液面张力层：缓慢漂移，让液面有厚重感 */
-.gpb-surface {
-    position: absolute;
-    top: -4px;
-    left: -30%;
-    width: 160%;
-    height: 16px;
-    background: radial-gradient(ellipse 50% 100% at 50% 100%, transparent 46%, rgba(255,255,255,.98) 47%);
-    animation: gpb-sheet 9s ease-in-out infinite;
-}
-
-@keyframes gpb-sheet { 0%,100% { transform: translateX(-3px) rotate(-1.2deg); } 50% { transform: translateX(3px) rotate(1deg); } }
-
-/* 液体内侧柔光 */
-.gpb-sheen {
-    position: absolute;
-    left: 15%;
-    top: 14%;
-    width: 16%;
-    height: 58%;
-    background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.08));
-    border-radius: 99px;
-    filter: blur(1px);
-    opacity: .6;
-}
-
-/* 点击抖动：外壳纹丝不动（不 scale、不改尺寸），只抖液体 */
-.gpb.jiggle .gpb-liquid { animation: gpb-jiggle-liquid .55s cubic-bezier(.34, 1.2, .5, 1); }
-.gpb.jiggle .gpb-blob { animation: gpb-slosh .55s ease-in-out; }
-.gpb.jiggle .gpb-blob.b2 { animation-delay: .06s; }
-.gpb.jiggle .gpb-blob.b3 { animation-delay: .12s; }
-.gpb.jiggle .gpb-surface { animation: gpb-slosh-sheet .55s ease-in-out; }
-
-/* 液体整体在壳内晃，幅度大也不顶破玻璃壁（clip 由壳的 overflow:hidden 兜底） */
-@keyframes gpb-jiggle-liquid {
-    0% { transform: translate(0, 0); }
-    20% { transform: translate(-2px, 2px) scale(1.06, .96); }
-    45% { transform: translate(2px, -1px) scale(.95, 1.05); }
-    70% { transform: translate(-1px, 1px) scale(1.03, .98); }
-    100% { transform: translate(0, 0); }
-}
-
-@keyframes gpb-slosh {
-    0% { transform: translate(0, 0) scale(1); }
-    22% { transform: translate(-5px, -4px) scale(1.55, .6); }
-    45% { transform: translate(5px, 3px) scale(.62, 1.5); }
-    68% { transform: translate(-3px, -1px) scale(1.28, .8); }
-    100% { transform: translate(0, 0) scale(1); }
-}
-
-@keyframes gpb-slosh-sheet {
-    0%, 100% { transform: translateX(-3px) rotate(-1.2deg); }
-    30% { transform: translateX(-7px) rotate(-5deg) scaleY(1.4); }
-    60% { transform: translateX(6px) rotate(4.5deg) scaleY(.72); }
-}
+/* 点击抖动：只抖液体（JS 给液体一记冲量），水花见 .gpb-drop */
+.gpb.jiggle { cursor: pointer; }
 
 /* 溅起的小水花：点击时从液面上方抛出的小白滴 */
 .gpb-drop {
@@ -234,10 +201,10 @@
 
 /* 放大到屏幕中央：宽/高/位置平滑过渡，液体保持 100% */
 .gpb.expanded {
-    width: 56px;
+    width: 78px;
     height: 64%;
     top: 16%;
-    right: calc(50% - 28px);
+    right: calc(50% - 39px);
     touch-action: none;
     cursor: grab;
     transition:
@@ -249,32 +216,11 @@
         opacity .28s cubic-bezier(.3, .8, .3, 1);
 }
 
-/* 搅拌中：液体大幅快速晃动（外壳尺寸不变） */
+.gpb.expanded .gpb-val { font-size: 20px; bottom: 12px; padding: 3px 6px 4px; }
+.gpb.expanded .gpb-ticks { --ticks-scale: 1.3; }
+
+/* 搅拌中：液体由 JS 冲量驱动大幅晃动（外壳尺寸不变） */
 .gpb.churn { cursor: grabbing; }
-.gpb.churn .gpb-liquid { animation: gpb-churn-liquid .5s ease-in-out infinite; }
-.gpb.churn .gpb-blob { animation: gpb-churn-blob .45s ease-in-out infinite; }
-.gpb.churn .gpb-blob.b2 { animation-delay: .08s; }
-.gpb.churn .gpb-blob.b3 { animation-delay: .16s; }
-.gpb.churn .gpb-surface { animation: gpb-churn-sheet .5s ease-in-out infinite; }
-
-@keyframes gpb-churn-liquid {
-    0%, 100% { transform: translate(0, 0) scale(1, 1); }
-    25% { transform: translate(-3px, 3px) scale(1.06, .95); }
-    50% { transform: translate(2px, -3px) scale(.95, 1.06); }
-    75% { transform: translate(-2px, 2px) scale(1.04, .97); }
-}
-
-@keyframes gpb-churn-blob {
-    0%, 100% { transform: translate(0, 0) scale(1); }
-    30% { transform: translate(-6px, 5px) scale(1.5, .6); }
-    65% { transform: translate(6px, -5px) scale(.6, 1.5); }
-}
-
-@keyframes gpb-churn-sheet {
-    0%, 100% { transform: translateX(-3px) rotate(-1.5deg); }
-    35% { transform: translateX(-8px) rotate(-6deg) scaleY(1.45); }
-    70% { transform: translateX(7px) rotate(5.5deg) scaleY(.7); }
-}
 
 /* 爆发飞沫层：gooey 滤镜让水滴彼此黏连成一团浓稠液体 */
 .gpb-sparks {
@@ -321,19 +267,8 @@
     100% { opacity: 0; transform: translateY(66px) scale(.62, 1.55); }
 }
 
-/* 爆发瞬间液体本体涌动一下 */
-.gpb.bursting .gpb-liquid { animation: gpb-burst-slosh .55s ease-out; }
-
-@keyframes gpb-burst-slosh {
-    0% { transform: scale(1, 1); }
-    25% { transform: translate(-3px, 3px) scale(1.08, .92); }
-    55% { transform: translate(3px, -2px) scale(.94, 1.06); }
-    100% { transform: scale(1, 1); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .gpb.jiggle .gpb-liquid, .gpb.jiggle .gpb-blob, .gpb.jiggle .gpb-surface,
-    .gpb-drop, .gpb.trembling { animation: none; }
+    .gpb-drop, .gpb.trembling, .gpb-spark, .gpb-drip { animation: none; }
 }
 
 /* 顶部渐隐淡出线：填充与玻璃的分界更柔和 */
@@ -345,9 +280,4 @@
     box-shadow: inset 0 0 6px rgba(20, 26, 38, .06);
     pointer-events: none;
     z-index: 2;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .gpb-blob, .gpb-surface { animation: none; }
-    .gpb, .gpb-fill { transition-duration: .01s; }
 }

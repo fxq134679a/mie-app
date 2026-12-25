@@ -781,8 +781,6 @@ label.btn-primary {
     width: 90%;
     max-width: 380px;
     background-color: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     color: #333;
     padding: 12px;
     border-radius: 20px;
@@ -894,8 +892,6 @@ label.btn-primary {
         linear-gradient(145deg,
             rgba(255, 255, 255, .92) 0%,
             rgba(255, 255, 255, .66) 100%);
-    -webkit-backdrop-filter: blur(26px) saturate(185%) brightness(1.04);
-    backdrop-filter: blur(26px) saturate(185%) brightness(1.04);
     border: 1px solid rgba(255, 255, 255, .95);
     box-shadow:
         0 12px 30px rgba(33, 28, 32, .16),

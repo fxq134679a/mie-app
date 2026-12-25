@@ -2405,13 +2405,22 @@ body.dark-mode .odpc-save { color: #eef1f7; }
         inset 0 -1px 0 rgba(255, 255, 255, .5);
 }
 
-/* 日期框超出弹窗的修复：全局字体放大时日期输入框会被自身内容撑开，这里钳住 */
+/* 日期框超出弹窗的修复：iOS 原生日期控件（没关 -webkit-appearance）会按自身内容撑开、不认 width:100%，
+   全局字体放大时更明显；这里关掉原生外观 + 钳死盒模型宽度，和标题输入框同宽 */
 #manual-journal-modal .modal-window input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
     min-width: 0;
     width: 100%;
     max-width: 100%;
     display: block;
+    text-align: left;
     font-size: calc(14px * var(--app-font-scale, 1));
+    line-height: normal;
+}
+#manual-journal-modal .modal-window input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
 }
 
 /* ============ 总结检索条（步骤二）============

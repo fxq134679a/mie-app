@@ -98,22 +98,41 @@
     .video-item.paused .media-stage .text-player-container { opacity: 0.7; transform: scale(0.98); }
     .video-item.paused .music-disc { animation-play-state: paused; }
 
-    .float-heart { position: absolute; width: 90px; height: 90px; pointer-events: none; z-index: 100; animation: floatUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; transform: translate(-50%, -50%); }
-    .float-heart svg { width: 100%; height: 100%; fill: var(--theme-red); filter: drop-shadow(0 5px 15px rgba(254,44,85,0.6)); }
-    @keyframes floatUp { 0% { transform: translate(-50%, -50%) scale(0) rotate(-20deg); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1.2) rotate(15deg); } 100% { transform: translate(-50%, -150%) scale(1) rotate(-10deg); opacity: 0; } }
+    /* 双击点赞大爱心（可连点叠加）：动效取自 React Bits Pulse Heart —— 描边爱心收缩成点 → 翻色成红心 → 带过冲回弹（560ms，翻色点固定在 40%）；每颗随机小角度倾斜，多颗同时存在互相重叠 */
+    .float-heart { position: absolute; width: 90px; height: 90px; pointer-events: none; z-index: 100; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1)); }
+    .float-heart svg { display: block; width: 100%; height: 100%; overflow: visible; color: rgba(255,255,255,0.96); filter: drop-shadow(0 2px 6px rgba(0,0,0,0.35)); transition: color 160ms ease, filter 160ms ease; }
+    .float-heart path { fill: none; stroke: currentColor; stroke-width: 5.6px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .float-heart.liked svg { color: var(--theme-red); filter: drop-shadow(0 5px 15px rgba(254,44,85,0.6)); }
+    .float-heart.liked path { fill: currentColor; }
+    .float-heart.is-out { opacity: 0; transform: translate(-50%, calc(-50% - 24px)) rotate(var(--rot, 0deg)) scale(var(--sc-out, 0.94)); transition: opacity 420ms ease, transform 420ms cubic-bezier(0.23, 1, 0.32, 1); }
 
     /* 右侧互动栏 */
     .interaction-bar { position: absolute; right: 10px; top: 46.9%; bottom: auto; display: flex; flex-direction: column; gap: 15px; align-items: center; z-index: 12; }
     .action-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; z-index: 15; }
     .action-btn .icon-wrap { width: 38px; height: 28px; display: flex; justify-content: center; align-items: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.28)); transition: transform 0.2s; }
     .action-btn:active .icon-wrap { transform: scale(0.84); }
-    .action-btn .icon-wrap svg { width: 30px; height: 30px; fill: rgba(255,255,255,0.96); transition: fill 0.3s; }
-    .action-btn.fav-btn .icon-wrap svg { fill: currentColor; }
+    .action-btn .icon-wrap > svg { width: 30px; height: 30px; fill: rgba(255,255,255,0.96); transition: fill 0.3s; }
+    .action-btn.fav-btn .icon-wrap > svg { fill: currentColor; }
     .danmaku-btn.off { opacity: 0.55; }
     .action-btn.share-btn .icon-wrap { height: 28px; }
-    .action-btn.share-btn .icon-wrap svg { width: 34px; height: 34px; }
+    .action-btn.share-btn .icon-wrap > svg { width: 34px; height: 34px; }
     .action-text { font-size: 13px; line-height: 16px; font-weight: 500; color: #fff; text-shadow: none; letter-spacing: 0.1px; }
-    .action-btn.liked .icon-wrap svg { fill: var(--theme-red); animation: pop 0.4s cubic-bezier(0.17, 0.89, 0.32, 1.28); }
+
+    /* 右侧点赞小爱心（抖音侧栏样式）：白心轻轻一压 → 压到底时翻红 → 阻尼弹簧顺滑回弹（轻微过冲），同时小范围红色圆环 + 8 条短光芒由小到大淡出（见参考图 2） */
+    .action-btn.like-btn .icon-wrap { position: relative; }
+    .like-heart { display: block; width: 30px; height: 30px; }
+    .like-heart svg { display: block; width: 100%; height: 100%; overflow: visible; fill: rgba(255,255,255,0.96); transition: fill 160ms ease; }
+    .action-btn.like-btn.liked .like-heart svg { fill: var(--theme-red); }
+    .like-burst { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; pointer-events: none; opacity: 0; }
+    .like-burst svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .like-burst .lb-ring { fill: none; stroke: var(--theme-red); stroke-width: 0; }
+    .like-burst .lb-ring, .like-burst .lb-rays { transform-box: view-box; transform-origin: 50% 50%; }
+    .like-burst .lb-rays line { stroke: var(--theme-red); stroke-width: 3.6px; stroke-linecap: round; }
+    .like-burst.bursting { opacity: 1; }
+    .like-burst.bursting .lb-ring { animation: likeBurstRing 430ms cubic-bezier(0.24, 0.64, 0.32, 1) both; }
+    .like-burst.bursting .lb-rays { animation: likeBurstRays 430ms cubic-bezier(0.24, 0.64, 0.32, 1) both; }
+    @keyframes likeBurstRing { 0% { transform: scale(0.66); stroke-width: 0.4px; opacity: 0; } 24% { stroke-width: 3px; opacity: 0.95; } 58% { transform: scale(0.9); stroke-width: 2.2px; opacity: 0.8; } 100% { transform: scale(1); stroke-width: 0.3px; opacity: 0; } }
+    @keyframes likeBurstRays { 0% { transform: scale(0.6); opacity: 0; } 28% { opacity: 0.95; } 62% { transform: scale(0.94); opacity: 0.75; } 100% { transform: scale(1.02); opacity: 0; } }
     @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.25); } 100% { transform: scale(1); } }
 
     .avatar-box { position: relative; margin-bottom: 8px; cursor: pointer; z-index: 15; width: 50px; height: 50px; }
@@ -2444,6 +2463,11 @@ function dyUsableAvatar(url, seed) {
     return s;
 }
 const SVG_HEART = `<svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+// 双击点赞大爱心用的同款心形，多包一层 <g> 供 Pulse Heart 动效做缩放
+const SVG_PULSE_HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><g class="float-heart-glyph"><path vector-effect="non-scaling-stroke" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></g></svg>`;
+// 右侧点赞小爱心用的同款心形（多包一层 <g> 供 Pulse Heart 动效缩放），以及点赞瞬间的圆环 + 8 根放射线
+const SVG_LIKE_HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><g class="like-heart-glyph"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></g></svg>`;
+const SVG_LIKE_BURST = `<svg viewBox="0 0 72 72" aria-hidden="true"><circle class="lb-ring" cx="36" cy="36" r="19"/><g class="lb-rays">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<line x1="36" y1="17.4" x2="36" y2="11"${a ? ` transform="rotate(${a} 36 36)"` : ''}/>`).join('')}</g></svg>`;
 const SVG_MSG = `<svg viewBox="0 0 24 24"><path d="M21 11.11c0-4.97-4.03-9-9-9s-9 4.03-9 9 4.03 9 9 9c1.64 0 3.17-.44 4.51-1.19l3.96 1.06-1.06-3.96c.75-1.34 1.19-2.87 1.19-4.51zm-9 7.21c-4.02 0-7.29-3.26-7.29-7.29S7.98 3.82 12 3.82s7.29 3.26 7.29 7.29-3.27 7.29-7.29 7.29z"/><circle cx="8" cy="11.11" r="1"/><circle cx="12" cy="11.11" r="1"/><circle cx="16" cy="11.11" r="1"/></svg>`;
 const SVG_SHARE = `<svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>`;
 const SVG_PLAY = `<path d="M8 5v14l11-7z"/>`;
@@ -4017,8 +4041,8 @@ function createVideoHTML(v, context) {
                 <div class="avatar-ring"><div class="avatar-ring-inner"><div class="avatar-img" style="background-image:url('${author.avatar}')"></div></div></div>
                 <div class="btn-follow-add ${addBtnCls}" id="addbtn_${context}_${v.authorId}" onclick="event.stopPropagation(); toggleFollow('${v.authorId}')">+</div>
             </div>
-            <div class="action-btn ${v.isLiked?'liked':''}" id="likebtn_${context}_${v.id}" onclick="toggleVideoLike('${v.id}')">
-                <div class="icon-wrap">${SVG_HEART}</div>
+            <div class="action-btn like-btn ${v.isLiked?'liked':''}" id="likebtn_${context}_${v.id}" onclick="toggleVideoLike('${v.id}')">
+                <div class="icon-wrap"><span class="like-heart">${SVG_LIKE_HEART}</span><span class="like-burst">${SVG_LIKE_BURST}</span></div>
                 <span class="action-text" id="likecnt_${v.id}">${fmtNum(v.likes)}</span>
             </div>
             <div class="action-btn" onclick="openComments('${v.id}')">
@@ -4118,18 +4142,116 @@ function initVideoPlayer(vidId, lines, containerId) {
     }
 }
 
+// Pulse Heart 动效参数与曲线（与 React Bits Pulse Heart 默认值一致）：0→40% 收缩到 dot 倍大小，40% 处翻色，40%→100% 带回弹过冲地涨回 1
+// hold/fade 是大爱心在视频上停留、淡出的时长：连点时多颗爱心会同时存在、叠在一起
+const PULSE_HEART = { duration: 560, out: 0.4, dot: 0.3, overshoot: 1.7, hold: 300, fade: 420 };
+function pulseHeartBack(k, c) { const u = k - 1; return 1 + (c + 1) * u * u * u + c * u * u; }
+function pulseHeartSwell(t, c) {
+    if (t <= 0) return 0;
+    if (t < PULSE_HEART.out) { const u = 1 - t / PULSE_HEART.out; return 1 - u * u * u; }
+    return 1 - pulseHeartBack((t - PULSE_HEART.out) / (1 - PULSE_HEART.out), c);
+}
+function spawnDoubleTapHeart(clientX, clientY, wrapperEl) {
+    const rect = wrapperEl.getBoundingClientRect();
+    const heart = document.createElement('div');
+    heart.className = 'float-heart';
+    heart.style.left = (clientX - rect.left) + 'px';
+    heart.style.top = (clientY - rect.top) + 'px';
+    const sc = 0.9 + Math.random() * 0.16;
+    heart.style.setProperty('--rot', (Math.random() * 28 - 14).toFixed(1) + 'deg');
+    heart.style.setProperty('--sc', sc.toFixed(3));
+    heart.style.setProperty('--sc-out', (sc * 0.94).toFixed(3));
+    heart.innerHTML = SVG_PULSE_HEART;
+    wrapperEl.appendChild(heart);
+    const glyph = heart.querySelector('.float-heart-glyph');
+    const cfg = PULSE_HEART;
+    const finish = () => {
+        heart.classList.add('is-out');
+        setTimeout(() => heart.remove(), cfg.fade + 100);
+    };
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        heart.classList.add('liked');
+        setTimeout(finish, cfg.duration + cfg.hold);
+        return;
+    }
+    const t0 = performance.now();
+    let swapped = false, prev = 0;
+    const tick = now => {
+        const t = Math.max(0, Math.min(1, (now - t0) / cfg.duration));
+        const step = prev ? now - prev : 1000 / 60;
+        prev = now;
+        const s = pulseHeartSwell(t, cfg.overshoot);
+        const k = 1 - (1 - cfg.dot) * s;
+        if (glyph) glyph.setAttribute('transform', `translate(12 12) scale(${k}) translate(-12 -12)`);
+        if (!swapped && t + step / 2 / cfg.duration >= cfg.out) {
+            swapped = true;
+            heart.classList.add('liked');
+        }
+        if (t < 1) { requestAnimationFrame(tick); return; }
+        if (glyph) glyph.removeAttribute('transform');
+        setTimeout(finish, cfg.hold);
+    };
+    requestAnimationFrame(tick);
+}
+
+// 右侧小爱心点赞曲线（抖音侧栏样式）：先轻轻一压（1 → 0.84，缓入缓出）→ 压到底时翻色 → 阻尼弹簧顺滑回弹（约 1.05 的轻微过冲后平稳定在 1）
+const LIKE_PULSE = { duration: 560, dipAt: 0.2, dip: 0.16, lambda: 3.2, omega: 9 };
+function likePulseScale(t) {
+    if (t <= 0) return 1;
+    if (t < LIKE_PULSE.dipAt) { const u = t / LIKE_PULSE.dipAt; return 1 - LIKE_PULSE.dip * (1 - Math.cos(Math.PI * u)) / 2; }
+    if (t >= 1) return 1;
+    const u = (t - LIKE_PULSE.dipAt) / (1 - LIKE_PULSE.dipAt), L = LIKE_PULSE.lambda, W = LIKE_PULSE.omega;
+    return 1 - LIKE_PULSE.dip * Math.exp(-L * u) * (Math.cos(W * u) + (L / W) * Math.sin(W * u));
+}
+function playLikeBurst(btn) {
+    const burst = btn.querySelector('.like-burst');
+    if (!burst) return;
+    burst.classList.remove('bursting');
+    void burst.offsetWidth;
+    burst.classList.add('bursting');
+    clearTimeout(burst._burstT);
+    burst._burstT = setTimeout(() => burst.classList.remove('bursting'), 500);
+}
+// 右侧点赞小爱心：轻轻一压 → 20% 处（压到底）翻色并放出小范围圆环光芒 → 弹簧顺滑回弹
+function pulseLikeButton(btn, nextLiked) {
+    const heartSvg = btn.querySelector('.like-heart svg');
+    const glyph = btn.querySelector('.like-heart-glyph');
+    if (!heartSvg || !glyph) return;
+    if (btn._pulseRaf) { cancelAnimationFrame(btn._pulseRaf); btn._pulseRaf = 0; }
+    const cfg = LIKE_PULSE;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        heartSvg.style.fill = '';
+        glyph.removeAttribute('transform');
+        if (nextLiked) playLikeBurst(btn);
+        return;
+    }
+    heartSvg.style.fill = nextLiked ? 'rgba(255,255,255,0.96)' : 'var(--theme-red)'; // 下压阶段先保持原来的颜色，压到底再翻色
+    const t0 = performance.now();
+    let swapped = false, prev = 0;
+    const tick = now => {
+        const t = Math.max(0, Math.min(1, (now - t0) / cfg.duration));
+        const step = prev ? now - prev : 1000 / 60;
+        prev = now;
+        const k = likePulseScale(t);
+        glyph.setAttribute('transform', `translate(12 12) scale(${k}) translate(-12 -12)`);
+        if (!swapped && t + step / 2 / cfg.duration >= cfg.dipAt) {
+            swapped = true;
+            heartSvg.style.fill = ''; // 交回给 .liked 决定红/白，160ms 过渡平滑翻色
+            if (nextLiked) playLikeBurst(btn);
+        }
+        if (t < 1) { btn._pulseRaf = requestAnimationFrame(tick); return; }
+        btn._pulseRaf = 0;
+        glyph.removeAttribute('transform');
+    };
+    btn._pulseRaf = requestAnimationFrame(tick);
+}
+
 let lastTaps = {}, tapTimers = {};
 function handleVideoTap(e, vidId, wrapperEl) {
     const now = Date.now(), last = lastTaps[vidId] || 0;
     if(now - last < 300) {
         clearTimeout(tapTimers[vidId]);
-        const rect = wrapperEl.getBoundingClientRect();
-        const heart = document.createElement('div');
-        heart.className = 'float-heart';
-        heart.style.left = (e.clientX - rect.left) + 'px'; heart.style.top = (e.clientY - rect.top) + 'px';
-        heart.innerHTML = SVG_HEART;
-        wrapperEl.appendChild(heart);
-        setTimeout(() => heart.remove(), 800);
+        spawnDoubleTapHeart(e.clientX, e.clientY, wrapperEl);
         const v = STATE.videos.find(x => x.id === vidId);
         if(!v.isLiked) toggleVideoLike(vidId);
     } else {
@@ -4182,12 +4304,14 @@ function toggleVideoLike(vidId) {
     v.likes += v.isLiked ? 1 : -1;
     if (v.isLiked) v.likedAt = Date.now();
     else delete v.likedAt;
-    document.querySelectorAll(`[id^="likebtn_"][id$="_${vidId}"]`).forEach(el => el.classList.toggle('liked', v.isLiked));
+    document.querySelectorAll(`[id^="likebtn_"][id$="_${vidId}"]`).forEach(el => {
+        el.classList.toggle('liked', v.isLiked);
+        pulseLikeButton(el, v.isLiked);
+    });
     document.querySelectorAll(`[id="likecnt_${vidId}"]`).forEach(el => el.innerText = fmtNum(v.likes));
     if(window.profileActiveTab === 'likes' && $('view-profile') && $('view-profile').classList.contains('active')) {
         $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
     }
-    showToast(v.isLiked ? '已喜欢，可在「我 - 喜欢」查看' : '已取消喜欢');
     saveState();
 }
 

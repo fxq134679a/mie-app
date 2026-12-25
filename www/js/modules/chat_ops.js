@@ -27,7 +27,7 @@ function handleMessageLongPress(messageWrapper, x, y) {
     if (chat.showStatusUpdateMsg) {
         invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
     } else {
-        invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为：.*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
+        invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
     }
     const isInvisibleMessage = invisibleRegex.test(message.content);
     const isWithdrawn = message.isWithdrawn; 
@@ -47,9 +47,9 @@ function handleMessageLongPress(messageWrapper, x, y) {
             }
         }
 
-        // 存泡泡：把这段连前后文一起封进收藏库（keepsake）
+        // 收藏：把这段连前后文一起收进收藏库（keepsake）
         if (!isInvisibleMessage && typeof window.Keepsake?.openSaveDialog === 'function') {
-            menuItems.push({label: '存泡泡', action: () => window.Keepsake.openSaveDialog(currentChatId, currentChatType, messageId)});
+            menuItems.push({label: '收藏', action: () => window.Keepsake.openSaveDialog(currentChatId, currentChatType, messageId)});
         }
 
         if (message.role === 'user') {
@@ -995,38 +995,25 @@ function setupDeleteHistoryChunk() {
 // 重新计算并更新角色状态
 function recalculateChatStatus(chat) {
     if (!chat || !chat.history) return;
-    
-    // 仅针对私聊且非群聊
-    // 注意：虽然函数参数叫 chat，但在调用处需确保是 private 类型或者在这里判断
-    // 由于群聊没有状态栏，这里主要针对 private
-    // 但为了通用性，我们可以检查 chat.realName 是否存在
-    
-    if (!chat.realName) return; // 简单判断，群聊通常没有单人的 realName 用于状态更新（群聊逻辑不同）
+    // 群聊没有单人 realName，不走顶栏状态（保留原行为）
+    if (!chat.realName && Array.isArray(chat.members)) return;
 
-    const updateStatusRegex = new RegExp(`\\[${chat.realName}更新状态为：(.*?)\\]`);
-    let foundStatus = '在线'; // 默认状态
-
-    // 倒序遍历历史记录
-    for (let i = chat.history.length - 1; i >= 0; i--) {
-        const msg = chat.history[i];
-        // 忽略被撤回的消息
-        if (msg.isWithdrawn) continue;
-
-        const match = msg.content.match(updateStatusRegex);
-        if (match) {
-            foundStatus = match[1];
-            break; // 找到最近的一个状态，停止遍历
-        }
+    const isAltTheirs = !!(chat.altOf && chat.altSide === 'theirs');
+    /* 状态标记统一走容错解析（名字/空格/冒号/括号写歪也能认，名字带正则符号也不炸）。
+       记录里有标记 → 用最近一条；没有标记 → 普通角色回落「在线」，小号(theirs)没生成过状态就不显示。 */
+    const parsed = (typeof findLastChatStatusUpdate === 'function') ? findLastChatStatusUpdate(chat) : '';
+    if (parsed) {
+        chat.status = parsed;
+    } else if (!isAltTheirs) {
+        chat.status = '在线';
     }
 
-    // 更新状态
-    chat.status = foundStatus;
-    
     // 如果当前正在该聊天室，实时更新 UI
     if (currentChatId === chat.id) {
         const statusTextEl = document.getElementById('chat-room-status-text');
         if (statusTextEl) {
-            statusTextEl.textContent = foundStatus;
+            const st = String(chat.status || '').trim();
+            statusTextEl.textContent = isAltTheirs ? st : (st || '在线');
         }
     }
 }

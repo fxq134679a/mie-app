@@ -130,11 +130,7 @@ async function calculateStorageSize() {
                 snapItems.forEach(item => sizes.other += stringifySize(item));
             }
             
-            if (dexieDB.reader_comments) {
-                const comments = await dexieDB.reader_comments.toArray();
-                comments.forEach(item => sizes.other += stringifySize(item));
-            }
-            
+                        
             if (dexieDB.customFonts) {
                 const fonts = await dexieDB.customFonts.toArray();
                 fonts.forEach(font => {
@@ -321,7 +317,7 @@ function setupStorageAnalysisScreen() {
 
 // --- 导出逻辑（全量备份） ---
 // 一键导出软件内的全部数据：角色(含聊天/通话/相册)、群聊、世界书、人设、美化、
-// 设置、各APP数据、生图缓存、阅读器、收藏库、字体文件……一个不漏。
+// 设置、各APP数据、生图缓存、收藏库、字体文件……一个不漏。
 // db 对象的键通用导出——以后新增模块的数据键自动被带上，不需要改这里。
 
 // JSON 安全深拷贝；失败返回 undefined
@@ -355,8 +351,7 @@ function _bufToBase64(buf) {
 // Dexie 独有表（db 内存态之外的全部落库数据）
 const BACKUP_DEXIE_TABLES = [
     'workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps',
-    'reader_books', 'reader_chapters', 'reader_comments',
-    'cove_chapter_cache', 'cove_analysis_cache', 'keepsakes', 'customFonts'
+    'keepsakes', 'customFonts'
 ];
 
 // 导入时被专门逻辑处理的键；其余 db 键走「通用数据导入」（新模块数据自动覆盖）
@@ -402,7 +397,7 @@ async function handleExport() {
             if (v !== undefined) exportData.modules[key] = v;
         });
 
-        // 3) Dexie 独有表：生图历史/相册照片/阅读器/收藏库/字体文件……
+        // 3) Dexie 独有表：生图历史/相册照片/收藏库/字体文件……
         //    放在 modules.dexie 里，导入端从 mods.dexie 读取
         exportData.modules.dexie = {};
         if (dexieDB) {
@@ -437,7 +432,7 @@ async function handleExport() {
                 exportData.modules.avatarFrames = await window.FrameMediaStore.exportAll();
             }
         } catch (e) { console.warn('[备份] 导出头像框失败:', e); }
-        // 4) 补充数据：日历、推特、吃了么、通话录音、语音音效、IG 本地相册、页面背景、情侣空间、叽哩叽哩
+        // 4) 补充数据：日历、推特、通话录音、语音音效、IG 本地相册、页面背景、情侣空间、叽哩叽哩
         try {
             if (window.MieBackupExtras && typeof window.MieBackupExtras.exportAll === 'function') {
                 exportData.modules.appExtras = await window.MieBackupExtras.exportAll();
@@ -603,7 +598,6 @@ function detectImportItems(mods) {
         ? window.MieBackupExtras.countSection(key, ex[key]) : 0;
     const calCount = exCount('calendar');
     const xDbCount = exCount('xApp');
-    const eatenCount = exCount('haveYouEaten');
     const callAudioCount = exCount('callAudio');
     const voiceCount = exCount('voice');
     const igLocalCount = exCount('instagram');
@@ -623,12 +617,10 @@ function detectImportItems(mods) {
         { key: 'avatarFrames', icon: '🖼️', name: '头像框与媒体素材', count: avatarFrameCount, unit: '个', detected: avatarFrameCount > 0 },
         { key: 'settings', icon: '⚙️', name: '设置与其他数据', count: IMPORT_SETTINGS_KEYS.filter(has).length + genericKeyCount, unit: '项', detected: IMPORT_SETTINGS_KEYS.some(has) || genericKeyCount > 0 },
         { key: 'genimages', icon: '🖼️', name: '生图缓存与照片', count: dCount(['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps']), unit: '条', detected: dCount(['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps']) > 0 },
-        { key: 'reader', icon: '📚', name: '阅读器数据', count: dCount(['reader_books', 'reader_chapters', 'reader_comments', 'cove_chapter_cache', 'cove_analysis_cache']), unit: '条', detected: dCount(['reader_books', 'reader_chapters', 'reader_comments', 'cove_chapter_cache', 'cove_analysis_cache']) > 0 },
-        { key: 'keepsakes', icon: '🫧', name: '收藏库', count: dCount(['keepsakes']), unit: '段', detected: dCount(['keepsakes']) > 0 },
+                { key: 'keepsakes', icon: '🫧', name: '收藏库', count: dCount(['keepsakes']), unit: '段', detected: dCount(['keepsakes']) > 0 },
         { key: 'xApp', icon: '🐦', name: '推特APP', count: (has('xAvatarSettings') ? 1 : 0) + xDbCount, unit: '项', detected: has('xAvatarSettings') || xDbCount > 0 },
         { key: 'instagram', icon: '📸', name: 'Instagram', count: IMPORT_IG_KEYS.filter(has).length + igLocalCount, unit: '项', detected: IMPORT_IG_KEYS.some(has) || igLocalCount > 0 },
         { key: 'calendar', icon: '📅', name: '日历APP', count: calCount, unit: '项', detected: calCount > 0 },
-        { key: 'haveYouEaten', icon: '🍽️', name: '吃了么', count: eatenCount, unit: '条', detected: eatenCount > 0 },
         { key: 'callAudio', icon: '📞', name: '通话语音录音', count: callAudioCount, unit: '条', detected: callAudioCount > 0 },
         { key: 'voice', icon: '🔊', name: '语音接口与音效', count: voiceCount, unit: '项', detected: voiceCount > 0 },
         { key: 'pageBackgrounds', icon: '🌄', name: '页面背景与美化设置', count: bgCount, unit: '项', detected: bgCount > 0 },
@@ -860,7 +852,7 @@ async function executeImportMerge(mods, sel) {
         });
     }
 
-    // 10. Dexie 独有表：生图缓存/照片/阅读器/收藏库/字体文件
+    // 10. Dexie 独有表：生图缓存/照片/收藏库/字体文件
     if (mods.dexie) {
         const restoreTables = async (names) => {
             if (!dexieDB) return 0;
@@ -881,8 +873,7 @@ async function executeImportMerge(mods, sel) {
         };
         const tableGroups = [
             { sel: 'genimages', names: ['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps'], label: '生图缓存' },
-            { sel: 'reader', names: ['reader_books', 'reader_chapters', 'reader_comments', 'cove_chapter_cache', 'cove_analysis_cache'], label: '阅读器' },
-            { sel: 'keepsakes', names: ['keepsakes'], label: '收藏库' }
+                        { sel: 'keepsakes', names: ['keepsakes'], label: '收藏库' }
         ];
         for (const g of tableGroups) {
             if (!sel[g.sel]) continue;
@@ -942,7 +933,7 @@ async function executeImportMerge(mods, sel) {
         }
     }
 
-    // 10.6 补充数据：日历/推特独立库/吃了么/通话录音/语音音效/IG 本地相册/页面背景/情侣空间/叽哩叽哩
+    // 10.6 补充数据：日历/推特独立库/通话录音/语音音效/IG 本地相册/页面背景/情侣空间/叽哩叽哩
     {
         const ex = mods.appExtras || {};
         const restoreExtra = async (selKey, exKey, label) => {
@@ -960,7 +951,6 @@ async function executeImportMerge(mods, sel) {
         };
         await restoreExtra('calendar', 'calendar', '日历');
         await restoreExtra('xApp', 'xApp', '推特独立数据');
-        await restoreExtra('haveYouEaten', 'haveYouEaten', '吃了么');
         await restoreExtra('callAudio', 'callAudio', '通话录音');
         await restoreExtra('voice', 'voice', '语音与音效');
         await restoreExtra('instagram', 'instagram', 'Instagram本地相册');
@@ -1516,15 +1506,7 @@ function setupCleanImageCache() {
                         if (isBase64Image(item.image)) cacheSizes.generated += getStringSize(item.image);
                     });
                 }
-                if (dexieDB.reader_comments) {
-                    const comments = await dexieDB.reader_comments.toArray();
-                    comments.forEach(item => {
-                        if (item.content && item.content.startsWith('[ILLUSTRATION]')) {
-                            cacheSizes.generated += getStringSize(item.content);
-                        }
-                    });
-                }
-            } catch (e) {
+                            } catch (e) {
                 console.error("Error calculating generated images size:", e);
             }
         }
@@ -1638,14 +1620,7 @@ function setupCleanImageCache() {
                     await dexieDB.povSnaps.clear();
                 }
 
-                if (dexieDB.reader_comments) {
-                    const comments = await dexieDB.reader_comments.toArray();
-                    const commentIdsToDelete = comments.filter(item => item.content && item.content.startsWith('[ILLUSTRATION]')).map(item => item.id);
-                    if (commentIdsToDelete.length > 0) {
-                        await dexieDB.reader_comments.bulkDelete(commentIdsToDelete);
-                    }
-                }
-            }
+                            }
 
             if (selectedCategories.includes('chat')) {
                 const cleanHistory = (history) => {

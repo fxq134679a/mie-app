@@ -224,9 +224,18 @@
     padding: 24px 18px calc(env(safe-area-inset-bottom) + 60px);
     box-shadow: 0 -10px 40px rgba(90, 100, 140, .12), inset 0 1px 0 rgba(255, 255, 255, .8);
     transform: translateY(60vh);
-    transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+    opacity: 0;
+    visibility: hidden;
+    transition: transform .6s cubic-bezier(.2, .8, .2, 1), opacity .28s ease, visibility 0s linear .28s;
 }
-.ks-open.on .ks-sheet { transform: none; }
+/* 收起时必须整张彻底隐藏：只靠 translateY(60vh)，读者在详情里往下滚过之后再关，
+   滚动偏移会把纸上沿顶回屏幕底部，露出一截标题再也点不掉 */
+.ks-open.on .ks-sheet {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    transition: transform .6s cubic-bezier(.2, .8, .2, 1), opacity .22s ease .06s, visibility 0s;
+}
 
 .ks-hd { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px 14px; }
 .ks-hd h2 { font-weight: 400; font-size: calc(18px * var(--app-font-scale, 1)); letter-spacing: 3px; margin: 0; }

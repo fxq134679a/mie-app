@@ -480,6 +480,35 @@ function setupCommunityModule() {
 
     if (!db.communityMoments) db.communityMoments = [];
 
+    /* 折叠分类：记住每个分类的展开/收起状态 */
+    const CS_FOLD_KEY = 'community_settings_fold_v1';
+    let foldState = {};
+    try { foldState = JSON.parse(localStorage.getItem(CS_FOLD_KEY) || '{}') || {}; } catch (e) { foldState = {}; }
+    settingsModal?.querySelectorAll('details.cs-cat[data-cs-cat]').forEach(sec => {
+        const key = sec.dataset.csCat;
+        if (Object.prototype.hasOwnProperty.call(foldState, key)) sec.open = !!foldState[key];
+        sec.addEventListener('toggle', () => {
+            foldState[key] = sec.open;
+            try { localStorage.setItem(CS_FOLD_KEY, JSON.stringify(foldState)); } catch (e) { /* ignore */ }
+        });
+    });
+
+    /* 角色搜索 & 分类筛选 */
+    const charSearch = document.getElementById('community-character-search');
+    const charFilters = document.getElementById('community-character-filters');
+    charSearch?.addEventListener('input', () => { if (typeof applyCommunityCharacterFilter === 'function') applyCommunityCharacterFilter(); });
+    charFilters?.querySelectorAll('.cs-filter-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+            charFilters.querySelectorAll('.cs-filter-chip').forEach(b => b.classList.toggle('active', b === btn));
+            if (typeof applyCommunityCharacterFilter === 'function') applyCommunityCharacterFilter();
+        });
+    });
+    ['community-interval-min', 'community-interval-max'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', () => {
+            if (typeof updateCommunityIntervalSummary === 'function') updateCommunityIntervalSummary();
+        });
+    });
+
     renderCommunityFeed();
     /* 上次没跑完的点赞/评论，进来后重新计时接着补 */
     setTimeout(() => communityResumeMomentReactions(), 3000);
@@ -672,7 +701,12 @@ function setupCommunityModule() {
         }
     });
 
+    const resetCharacterTools = () => {
+        if (charSearch) charSearch.value = '';
+        charFilters?.querySelectorAll('.cs-filter-chip').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+    };
     settingsBtn?.addEventListener('click', () => {
+        resetCharacterTools();
         renderCommunitySettings();
         renderGroupsList();
         settingsModal.classList.add('visible');
@@ -868,8 +902,10 @@ function setupCommunityModule() {
     function renderGroupsList() {
         if (!groupsList) return;
         const groups = db.communityGroups || [];
+        const groupsSummary = document.getElementById('community-groups-summary');
+        if (groupsSummary) groupsSummary.textContent = `${groups.length} 组`;
         if (groups.length === 0) {
-            groupsList.innerHTML = '<div style="padding: 10px; text-align: center; color: #999; font-size: calc(13px * var(--app-font-scale, 1));">暂无群组</div>';
+            groupsList.innerHTML = '<div class="cs-empty cs-groups-empty">暂无群组</div>';
             return;
         }
 
@@ -939,6 +975,67 @@ async function toggleCommunityLike(momentId) {
     renderCommunityFeed();
 }
 
+function updateCommunityIntervalSummary() {
+    const minEl = document.getElementById('community-interval-min');
+    const maxEl = document.getElementById('community-interval-max');
+    const sum = document.getElementById('community-interval-summary');
+    if (!sum) return;
+    const min = parseInt(minEl?.value, 10) || 30;
+    const max = parseInt(maxEl?.value, 10) || 120;
+    sum.textContent = `${min} ~ ${max} 分钟`;
+}
+
+function updateCommunitySettingsCounts() {
+    const chars = db.characters || [];
+    const items = document.querySelectorAll('#community-settings-list .community-setting-item');
+    let total = chars.length;
+    let onCount = 0;
+    if (items.length > 0) {
+        // 以页面上的开关状态为准（未点保存前也能实时更新分类数量）
+        total = items.length;
+        items.forEach(item => {
+            const cb = item.querySelector('.cs-main > .community-setting-toggle input');
+            const enabled = cb ? cb.checked : item.dataset.enabled !== '0';
+            if (enabled) onCount++;
+        });
+    } else {
+        chars.forEach(c => { if ((c.communitySettings || {}).enabled !== false) onCount++; });
+    }
+    const offCount = Math.max(0, total - onCount);
+    const labels = { all: `全部 ${total}`, on: `已开启 ${onCount}`, off: `已关闭 ${offCount}` };
+    document.querySelectorAll('#community-character-filters .cs-filter-chip').forEach(btn => {
+        const k = btn.dataset.filter;
+        if (labels[k]) btn.textContent = labels[k];
+    });
+    const sum = document.getElementById('community-chars-summary');
+    if (sum) sum.textContent = `${total} 位 · 开启 ${onCount}`;
+}
+
+function applyCommunityCharacterFilter() {
+    const list = document.getElementById('community-settings-list');
+    if (!list) return;
+    const activeBtn = document.querySelector('#community-character-filters .cs-filter-chip.active');
+    const filter = activeBtn ? activeBtn.dataset.filter : 'all';
+    const keyword = (document.getElementById('community-character-search')?.value || '').trim().toLowerCase();
+    let shown = 0;
+    const items = list.querySelectorAll('.community-setting-item');
+    let firstShown = true;
+    items.forEach(item => {
+        const name = (item.dataset.name || item.querySelector('.community-setting-name')?.textContent || '').toLowerCase();
+        const enabled = item.dataset.enabled !== '0';
+        const matchKeyword = !keyword || name.includes(keyword);
+        const matchFilter = filter === 'all' || (filter === 'on' && enabled) || (filter === 'off' && !enabled);
+        const show = matchKeyword && matchFilter;
+        item.style.display = show ? '' : 'none';
+        item.classList.toggle('cs-first-visible', show && firstShown);
+        if (show) { shown++; firstShown = false; }
+    });
+    const empty = document.getElementById('community-character-empty');
+    if (empty) {
+        empty.style.display = (items.length > 0 && shown === 0) ? 'block' : 'none';
+    }
+}
+
 function renderCommunitySettings() {
     const list = document.getElementById('community-settings-list');
     if (!list) return;
@@ -957,35 +1054,38 @@ function renderCommunitySettings() {
     const intervalMax = document.getElementById('community-interval-max');
     if (intervalMin) intervalMin.value = db.communitySettings?.autoPostIntervalMin || 30;
     if (intervalMax) intervalMax.value = db.communitySettings?.autoPostIntervalMax || 120;
+    updateCommunityIntervalSummary();
+    updateCommunitySettingsCounts();
 
     const chars = db.characters || [];
     if (chars.length === 0) {
-        list.innerHTML = '<div style="padding: 20px; text-align: center; color: #999;">暂无角色</div>';
+        list.innerHTML = '<div class="cs-empty">暂无角色</div>';
+        applyCommunityCharacterFilter();
         return;
     }
 
     let html = '';
     chars.forEach(char => {
         const name = (char.remarkName && char.remarkName.trim()) || char.realName || char.name || '角色';
+        const safeName = String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const settings = char.communitySettings || {};
         const enabled = settings.enabled !== false;
         const allowComment = settings.allowComment !== false;
         const replyMin = communityIntervalMinutes(settings.replyIntervalMin, 5);
         const replyMax = communityIntervalMinutes(settings.replyIntervalMax, 15);
-        const statusText = enabled ? '已开启自动发动态' : '已关闭';
-
+        
         html += `
-            <div class="community-setting-item" data-char-id="${char.id}">
+            <div class="community-setting-item ${enabled ? '' : 'is-off'}" data-char-id="${char.id}" data-name="${safeName}" data-enabled="${enabled ? '1' : '0'}">
                 <div class="cs-main">
                     <img src="${char.avatar || ''}" class="community-setting-avatar" alt="">
                     <div class="community-setting-info">
                         <div class="community-setting-name">${name}</div>
-                        <div class="community-setting-status">${statusText}</div>
                     </div>
                     <label class="community-setting-toggle">
                         <input type="checkbox" ${enabled ? 'checked' : ''}>
                         <span class="toggle-slider"></span>
                     </label>
+                    <button type="button" class="cs-expand-btn" aria-label="展开角色设置" aria-expanded="false"><span></span></button>
                 </div>
 
                 <div class="cs-sub">
@@ -1010,17 +1110,39 @@ function renderCommunitySettings() {
 
     list.innerHTML = html;
 
-    // 只有总开关（cs-main 里的）才更新状态文案
+    // 点击角色卡（开关以外区域）或右侧箭头展开 / 收起详细设置
+    list.querySelectorAll('.community-setting-item').forEach(item => {
+        const main = item.querySelector('.cs-main');
+        const btn = item.querySelector('.cs-expand-btn');
+        const setOpen = (open) => {
+            item.classList.toggle('is-open', open);
+            if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        main?.addEventListener('click', (e) => {
+            if (e.target.closest('.community-setting-toggle') || e.target.closest('.cs-expand-btn')) return;
+            setOpen(!item.classList.contains('is-open'));
+        });
+        btn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setOpen(!item.classList.contains('is-open'));
+        });
+    });
+
+    // 只有总开关（cs-main 里的）才更新状态文案、启用计数和筛选结果
     list.querySelectorAll('.cs-main > .community-setting-toggle input').forEach(toggle => {
         toggle.addEventListener('change', () => {
             const item = toggle.closest('.community-setting-item');
             const statusEl = item.querySelector('.community-setting-status');
-            statusEl.textContent = toggle.checked ? '已开启自动发动态' : '已关闭';
+            if (statusEl) statusEl.textContent = toggle.checked ? '已开启自动发动态' : '已关闭';
             item.classList.toggle('is-off', !toggle.checked);
+            item.dataset.enabled = toggle.checked ? '1' : '0';
+            updateCommunitySettingsCounts();
+            applyCommunityCharacterFilter();
         });
     });
-}
 
+    applyCommunityCharacterFilter();
+}
 async function generateCharacterMoment(options = {}) {
     const { specificCharId = null, silent = false } = options;
     const chars = db.characters || [];

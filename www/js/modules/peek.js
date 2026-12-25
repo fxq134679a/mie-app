@@ -22,6 +22,145 @@ function updateBatchCount() {
     }
 }
 
+/* ── 刷新确认弹窗：所有会触发生成的入口统一先问「是否确定刷新」 ── */
+function peekRefreshConfirm(appName, onConfirm) {
+    const existing = document.getElementById('peek-refresh-confirm');
+    if (existing) existing.remove();
+
+    const name = appName == null ? '' : String(appName).trim();
+    const nameLabel = name ? (/^[A-Za-z0-9]/.test(name) ? ` ${name}` : name) : '';
+    const overlay = document.createElement('div');
+    overlay.id = 'peek-refresh-confirm';
+    overlay.className = 'peek-confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `
+        <div class="peek-confirm-card">
+            <div class="peek-confirm-title">是否确定刷新${escapePeekText(nameLabel)}？</div>
+            <div class="peek-confirm-actions">
+                <button type="button" class="peek-confirm-btn cancel">取消</button>
+                <button type="button" class="peek-confirm-btn ok">确定</button>
+            </div>
+        </div>`;
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('show'));
+
+    const close = () => {
+        overlay.classList.remove('show');
+        document.removeEventListener('keydown', onKeydown);
+        setTimeout(() => overlay.remove(), 180);
+    };
+    const onKeydown = (e) => {
+        if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKeydown);
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) close();
+    });
+    overlay.querySelector('.cancel').addEventListener('click', close);
+    overlay.querySelector('.ok').addEventListener('click', () => {
+        close();
+        if (typeof onConfirm === 'function') onConfirm();
+    });
+    setTimeout(() => overlay.querySelector('.ok')?.focus(), 30);
+}
+
+/* ── 角色手机：双语内容解析（只展示外语原文，点击原文/气泡在下方展开中文翻译） ── */
+function escapePeekText(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function splitPeekBilingualText(raw) {
+    if (raw == null) return null;
+    const text = String(raw).trim();
+    if (!text) return null;
+    const closeIdx = text.lastIndexOf('」');
+    if (closeIdx < 0) return null;
+    const openIdx = text.lastIndexOf('「', closeIdx);
+    if (openIdx < 0) return null;
+
+    let foreign = text.slice(0, openIdx).trim();
+    const translation = text.slice(openIdx + 1, closeIdx).trim();
+    if (!foreign || !translation) return null;
+
+    // 模型偶尔会把提示词里的占位花括号一起输出：{Hello}「你好」
+    const braceMatch = foreign.match(/^[｛{]([\s\S]*)[｝}]$/);
+    if (braceMatch) foreign = braceMatch[1].trim();
+    if (!foreign) return null;
+    // 译文必须含中文；原文必须含非中文语言字符，避免把普通中文引号句误判成双语
+    if (!/[\u4e00-\u9fff]/.test(translation)) return null;
+    const plainForeign = foreign.replace(/<[^>]*>/g, '');
+    if (!/[A-Za-z\u00C0-\u024F\u0400-\u04FF\uAC00-\uD7AF\u3040-\u30FF]/.test(plainForeign)) return null;
+    return { foreign, translation };
+}
+
+function stripPeekBilingualTranslation(raw) {
+    const bi = splitPeekBilingualText(raw);
+    return bi ? bi.foreign : String(raw == null ? '' : raw);
+}
+
+function peekBilingualHTML(raw, options = {}) {
+    const { allowHtml = false, multiline = false, block = false } = options;
+    const text = raw == null ? '' : String(raw);
+    const bi = splitPeekBilingualText(text);
+    if (!bi) {
+        const safe = allowHtml ? text : escapePeekText(text);
+        return multiline && !allowHtml ? safe.replace(/\n/g, '<br>') : safe;
+    }
+    const original = allowHtml ? bi.foreign : escapePeekText(bi.foreign);
+    const originalHtml = (!allowHtml && multiline) ? original.replace(/\n/g, '<br>') : original;
+    return `<span class="peek-bi${block ? ' peek-bi-block' : ''}" data-peek-bi="1" role="button" tabindex="0"><span class="peek-bi-orig">${originalHtml}</span><span class="peek-bi-trans">${escapePeekText(bi.translation)}</span></span>`;
+}
+
+function peekDraftContentHTML(content) {
+    const raw = content == null ? '' : String(content);
+    const bi = splitPeekBilingualText(raw);
+    const base = bi ? bi.foreign : raw;
+    const formatted = base.split('\n').map(line => line.trim()).join('<br>');
+    if (!bi) return formatted;
+    return `<span class="peek-bi peek-bi-block" data-peek-bi="1" role="button" tabindex="0"><span class="peek-bi-orig">${formatted}</span><span class="peek-bi-trans">${escapePeekText(bi.translation)}</span></span>`;
+}
+
+function dedupePeekDrafts(list) {
+    const out = [];
+    const seen = new Set();
+    (Array.isArray(list) ? list : []).forEach(item => {
+        if (!item) return;
+        const key = `${item.to || ''}\u0000${item.content || ''}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(item);
+    });
+    return out;
+}
+
+/* 点击双语原文/气泡展开或收起中文翻译（事件委托，各 App 渲染后自动生效） */
+document.addEventListener('click', (e) => {
+    const bubble = e.target.closest('.message-wrapper.has-peek-bi .message-bubble');
+    if (bubble) {
+        const wrapper = bubble.closest('.message-wrapper');
+        if (wrapper) wrapper.classList.toggle('bi-open');
+        return;
+    }
+    const bi = e.target.closest('.peek-bi');
+    if (!bi) return;
+    e.preventDefault();
+    e.stopPropagation();
+    bi.classList.toggle('open');
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const bi = e.target.closest && e.target.closest('.peek-bi');
+    if (!bi) return;
+    e.preventDefault();
+    bi.classList.toggle('open');
+});
+
 function setupPeekFeature() {
     const peekBtn = document.getElementById('peek-btn');
     const peekSettingsBtn = document.getElementById('peek-settings-btn');
@@ -181,7 +320,7 @@ function setupPeekFeature() {
             showToast(`应用 ${busy.map(t => peekScreenApps[t]?.name || t).join('、')} 正在生成中，请稍候...`);
             return;
         }
-        generateBatchPeekContent(allTypes);
+        peekRefreshConfirm('', () => generateBatchPeekContent(allTypes));
     });
 
     // --- 批量生成逻辑 ---
@@ -214,7 +353,11 @@ function setupPeekFeature() {
             showToast('为了保证生成质量，一次最多选择4个应用');
             return;
         }
-        generateBatchPeekContent(Array.from(selectedApps));
+        const picked = Array.from(selectedApps);
+        const label = picked.length === 1
+            ? (peekScreenApps[picked[0]]?.name || picked[0])
+            : '所选应用';
+        peekRefreshConfirm(label, () => generateBatchPeekContent(picked));
     });
 
     document.getElementById('save-peek-settings-btn')?.addEventListener('click', async () => {
@@ -1352,8 +1495,8 @@ function renderPeekAlbum(photos) {
             if (!modal || !card) return;
 
             img.src = photoEl.querySelector('img')?.src || '';
-            descEl.textContent = photo.imageDescription || '（暂无描述）';
-            annoEl.textContent = photo.description || '（暂无批注）';
+            descEl.innerHTML = peekBilingualHTML(photo.imageDescription || '（暂无描述）', { multiline: true });
+            annoEl.innerHTML = peekBilingualHTML(photo.description || '（暂无批注）', { multiline: true });
             videoBadge.style.display = photo.type === 'video' ? 'flex' : 'none';
 
             card.classList.remove('flipped');
@@ -1416,7 +1559,7 @@ function renderPeekUnlock(data) {
                         </div>
                     </div>
                     <div class="unlock-post-card-content">
-                        ${post.content.replace(/\n/g, '<br>')}
+                        ${peekBilingualHTML(post.content || '', { multiline: true })}
                     </div>
                     <div class="unlock-post-card-actions">
                         <div class="action"><svg viewBox="0 0 24 24"><path d="M18,16.08C17.24,16.08 16.56,16.38 16.04,16.85L8.91,12.7C8.96,12.47 9,12.24 9,12C9,11.76 8.96,11.53 8.91,11.3L16.04,7.15C16.56,7.62 17.24,7.92 18,7.92C19.66,7.92 21,6.58 21,5C21,3.42 19.66,2 18,2C16.34,2 15,3.42 15,5C15,5.24 15.04,5.47 15.09,5.7L7.96,9.85C7.44,9.38 6.76,9.08 6,9.08C4.34,9.08 3,10.42 3,12C3,13.58 4.34,14.92 6,14.92C6.76,14.92 7.44,14.62 7.96,14.15L15.09,18.3C15.04,18.53 15,18.76 15,19C15,20.58 16.34,22 18,22C19.66,22 21,20.58 21,19C21,17.42 19.66,16.08 18,16.08Z"></path></svg> <span>分享</span></div>
@@ -1445,7 +1588,7 @@ function renderPeekUnlock(data) {
                 </div>
             </div>
             <div class="unlock-profile-bio">
-                <p>${bio.replace(/\n/g, '<br>')}</p>
+                <p>${peekBilingualHTML(bio || '', { multiline: true })}</p>
             </div>
             <div class="unlock-profile-stats">
                 <div class="unlock-profile-stat">
@@ -1544,10 +1687,22 @@ function renderPeekConversation(history, partnerName) {
 
         const bubble = document.createElement('div');
         bubble.className = `message-bubble ${isSentByChar ? 'sent' : 'received'}${isGroupEnd[idx] ? ' group-end' : ''}`;
-        bubble.textContent = msg.content;
+        const bilingualMsg = splitPeekBilingualText(msg.content);
+        let bilingualTranslationEl = null;
+        if (bilingualMsg) {
+            wrapper.classList.add('has-peek-bi');
+            bubble.classList.add('peek-bi-bubble');
+            bubble.innerHTML = escapePeekText(bilingualMsg.foreign).replace(/\n/g, '<br>');
+            bilingualTranslationEl = document.createElement('div');
+            bilingualTranslationEl.className = 'peek-bi-bubble-trans';
+            bilingualTranslationEl.textContent = bilingualMsg.translation;
+        } else {
+            bubble.textContent = msg.content;
+        }
         bubbleRow.appendChild(bubble);
 
         wrapper.appendChild(bubbleRow);
+        if (bilingualTranslationEl) wrapper.appendChild(bilingualTranslationEl);
         messageAreaEl.appendChild(wrapper);
         prevSender = msg.sender;
         if (ts) prevTs = ts;
@@ -1658,7 +1813,9 @@ function renderPeekScreen() {
                 }
                 updateBatchCount();
             } else {
-                generateAndRenderPeekContent(id);
+                peekRefreshConfirm(iconData.name || id, () => {
+                    generateAndRenderPeekContent(id, { forceRefresh: true });
+                });
             }
         });
         appGrid.appendChild(iconEl);
@@ -1679,7 +1836,8 @@ function mergePeekData(oldData, newData, appType) {
         let oldArr = Array.isArray(oldData[key]) ? oldData[key] : [];
         if (appType === 'drafts' && oldArr.length === 0 && oldData.draft) oldArr = [oldData.draft];
         const newArr = Array.isArray(newData[key]) ? newData[key] : [];
-        return { ...newData, [key]: [...oldArr, ...newArr] };
+        const mergedArr = [...oldArr, ...newArr];
+        return { ...newData, [key]: appType === 'drafts' ? dedupePeekDrafts(mergedArr) : mergedArr };
     }
     if (appType === 'messages') {
         // 同名对话：把新生成的聊天记录追加到已有对话的 history 后面
@@ -1798,7 +1956,9 @@ function renderPeekChatList(conversations = []) {
     conversations.forEach((convo) => {
         const history = convo.history || [];
         const lastMessage = history.length > 0 ? history[history.length - 1] : null;
-        const lastMessageText = lastMessage ? (lastMessage.content || '').replace(/\[.*?的消息：([\s\S]+)\]/, '$1') : '...';
+        const lastMessageText = lastMessage
+            ? stripPeekBilingualTranslation((lastMessage.content || '').replace(/\[.*?的消息：([\s\S]+)\]/, '$1'))
+            : '...';
         
         const li = document.createElement('li');
         li.className = 'list-item chat-item';
@@ -1914,8 +2074,8 @@ function renderMemosList(memos) {
         groups.forEach(g => {
             const rows = g.items.map(it => `
                 <li class="peek-note-row memo-item" data-id="${it.id}">
-                    <div class="peek-note-title">${it.title}</div>
-                    <div class="peek-note-meta">${peekMemoDateLabel(it._d, it._days)} ${it._preview}</div>
+                    <div class="peek-note-title">${escapePeekText(stripPeekBilingualTranslation(it.title))}</div>
+                    <div class="peek-note-meta">${peekMemoDateLabel(it._d, it._days)} ${escapePeekText(stripPeekBilingualTranslation(it._preview))}</div>
                 </li>`).join('');
             listHtml += `
                 <div class="peek-note-section">
@@ -1997,7 +2157,7 @@ function renderMemoDetail(memo) {
     const lines = (memo.content || '').split('\n').map(s => s.trim());
     let bodyLines = lines;
     if (bodyLines.length && bodyLines[0] === memo.title) bodyLines = bodyLines.slice(1);
-    const bodyHtml = bodyLines.filter(s => s).map(s => `<p>${s}</p>`).join('') || '<p>无更多文本</p>';
+    const bodyHtml = bodyLines.filter(s => s).map(s => `<p>${peekBilingualHTML(s, { multiline: true })}</p>`).join('') || '<p>无更多文本</p>';
 
     screen.innerHTML = `
         <header class="app-header peek-memos-header">
@@ -2013,7 +2173,7 @@ function renderMemoDetail(memo) {
             </div>
         </header>
         <main class="content peek-note-detail-content">
-            <h1 class="peek-note-detail-title">${memo.title}</h1>
+            <h1 class="peek-note-detail-title">${peekBilingualHTML(memo.title)}</h1>
             ${bodyHtml}
         </main>
         <div class="peek-note-detail-bottombar">
@@ -2046,8 +2206,8 @@ function renderPeekCart(items) {
                 <li class="cart-item" data-id="${item.id}">
                     <img src="https://i.postimg.cc/wMbSMvR9/export202509181930036600.png" class="cart-item-image" alt="${item.title}">
                     <div class="cart-item-details">
-                        <h3 class="cart-item-title">${item.title}</h3>
-                        <p class="cart-item-spec">规格：${item.spec}</p>
+                        <h3 class="cart-item-title">${peekBilingualHTML(item.title, { multiline: true })}</h3>
+                        <p class="cart-item-spec">规格：${peekBilingualHTML(item.spec, { multiline: true })}</p>
                         <p class="cart-item-price">¥${item.price}</p>
                     </div>
                 </li>
@@ -2146,11 +2306,16 @@ function renderPeekTransferStation(entries) {
         messagesHtml = '<p class="placeholder-text">正在生成中转站内容...</p>';
     } else {
         entries.forEach(entry => {
+            const bi = splitPeekBilingualText(entry);
+            const contentHtml = bi
+                ? escapePeekText(bi.foreign).replace(/\n/g, '<br>')
+                : String(entry == null ? '' : entry).replace(/\n/g, '<br>');
             messagesHtml += `
-                <div class="message-wrapper sent">
+                <div class="message-wrapper sent${bi ? ' has-peek-bi' : ''}">
                     <div class="message-bubble-row">
-                        <div class="message-bubble sent" style="background-color: #98E165; color: #000;">${entry}</div>
+                        <div class="message-bubble sent" style="background-color: #98E165; color: #000;">${contentHtml}</div>
                     </div>
+                    ${bi ? `<div class="peek-bi-bubble-trans">${escapePeekText(bi.translation)}</div>` : ''}
                 </div>
             `;
         });
@@ -2242,9 +2407,9 @@ function renderPeekBrowser(historyItems) {
                 <li class="browser-history-item" data-idx="${it._idx}">
                     <div class="history-fav" style="background:${color}">${letter}</div>
                     <div class="history-main">
-                        <div class="history-item-title">${it.title}</div>
+                        <div class="history-item-title">${peekBilingualHTML(it.title)}</div>
                         <div class="history-item-url">${it._domain}</div>
-                        ${ann ? `<div class="history-item-annotation">${ann}</div>` : ''}
+                        ${ann ? `<div class="history-item-annotation">${peekBilingualHTML(ann, { multiline: true })}</div>` : ''}
                     </div>
                 </li>`;
             }).join('');
@@ -2303,7 +2468,22 @@ function renderPeekDrafts(drafts) {
         drafts = [drafts];
     }
 
+    // 旧数据或异常数据里可能有重复草稿：去重并写回，避免滑轨里出现大量一模一样的页面
+    if (Array.isArray(drafts) && drafts.length > 1) {
+        const cleanDrafts = dedupePeekDrafts(drafts);
+        if (cleanDrafts.length !== drafts.length) {
+            drafts = cleanDrafts;
+            const char = db.characters.find(c => c.id === currentChatId);
+            if (char?.peekData?.drafts) {
+                char.peekData.drafts.drafts = cleanDrafts;
+                delete char.peekData.drafts.draft;
+                saveData().catch(() => { });
+            }
+        }
+    }
+
     if (!drafts || drafts.length === 0) {
+        const generatingDrafts = typeof generatingPeekApps !== 'undefined' && generatingPeekApps.has('drafts');
         screen.innerHTML = `
             <header class="app-header">
                 <button class="back-btn" data-target="peek-screen">‹</button>
@@ -2311,11 +2491,13 @@ function renderPeekDrafts(drafts) {
                 <button class="action-btn"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="1.2" d="M18.6 10.03 18.58 9.37 18.51 8.77 18.39 8.18 18.16 7.49 17.92 6.94 17.57 6.31 17.22 5.82 16.83 5.36 16.4 4.93 15.94 4.55 15.33 4.15 14.8 3.87 14.24 3.64 13.67 3.46 13.08 3.34 12.36 3.26 11.64 3.26 11.04 3.32 10.45 3.44 9.76 3.64 9.2 3.87 8.67 4.15 8.16 4.48 7.6 4.93 7.08 5.45 6.7 5.91 6.37 6.41 6.08 6.94 5.84 7.49 5.61 8.18 5.49 8.77 5.42 9.38M10.29 16.23 11.16 16.4 12 16.45 12.84 16.4 13.71 16.23"/><path stroke-width="1.05" d="M9.35 14.2 4.2 14.2 3.95 14.16 3.71 14.06 3.44 13.79 3.31 13.43 3.31 12.17 3.44 11.81 3.71 11.54 3.95 11.44 4.2 11.4 7.05 11.4M16.87 11.51 20 12.8 16.6 14.2 14.65 14.2"/><path stroke-width="1.05" d="M6.2 11.4 6.2 14.2"/><circle cx="11.03" cy="12.05" r="1.16" stroke="none" class="tt-muzzle" fill="currentColor" fill-opacity=".3"/><circle cx="12.97" cy="12.05" r="1.16" stroke="none" class="tt-muzzle" fill="currentColor" fill-opacity=".3"/><circle cx="12" cy="11.22" r="0.52" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.1 10.05a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0Z"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M13.6 10.05a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0Z"/></svg></button>
             </header>
             <main class="content">
-                <p class="placeholder-text">正在生成草稿...</p>
+                <p class="placeholder-text">${generatingDrafts ? '正在生成草稿...' : '还没有草稿'}</p>
             </main>
         `;
         screen.querySelector('.action-btn').addEventListener('click', () => {
-            generateAndRenderPeekContent('drafts', { forceRefresh: true });
+            peekRefreshConfirm('草稿箱', () => {
+                generateAndRenderPeekContent('drafts', { forceRefresh: true });
+            });
         });
         return;
     }
@@ -2330,25 +2512,17 @@ function renderPeekDrafts(drafts) {
         <main class="content drafts-slider-container">
             <div class="drafts-slider-track">`;
 
-    // Add clones for infinite loop: [Last, Item1, Item2, ..., ItemN, First]
-    const items = [drafts[drafts.length - 1], ...drafts, drafts[0]];
-
-    // 长按删除用：滑轨含首尾克隆页，记录每页对应的真实草稿索引
-    const draftRealIndices = [];
+    // 只渲染真实草稿页，不再为首尾无缝循环复制克隆页（否则只有 1 页时会出现 3 张一模一样的草稿）
+    const items = drafts;
+    const draftRealIndices = drafts.map((_, i) => i);
 
     items.forEach((draft, i) => {
-        draftRealIndices.push(i === 0 ? drafts.length - 1 : (i === items.length - 1 ? 0 : i - 1));
-        // 处理换行并允许 HTML 标签（如删除线）
-        // 同时对每一行进行 trim() 处理，消除 AI 产生的多余缩进空格
-        const formattedContent = (draft.content || '')
-            .split('\n')
-            .map(line => line.trim())
-            .join('<br>');
+        const formattedContent = peekDraftContentHTML(draft.content || '');
 
         html += `
             <div class="draft-slide">
                 <div class="draft-paper">
-                    <div class="draft-to">To: ${draft.to}</div>
+                    <div class="draft-to">To: ${peekBilingualHTML(draft.to)}</div>
                     <div class="draft-content">${formattedContent}</div>
                     <button class="draft-fav-btn" aria-label="收藏" title="收藏">
                         <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>
@@ -2367,7 +2541,7 @@ function renderPeekDrafts(drafts) {
 
     screen.innerHTML = html;
 
-    // 长按删除草稿（换算滑轨克隆页的真实索引）
+    // 长按删除草稿（有界滑轨，每页对应真实草稿索引）
     screen.querySelectorAll('.draft-slide').forEach((slideEl, j) => {
         attachPeekLongPress(slideEl, async () => {
             const realIndex = draftRealIndices[j];
@@ -2381,9 +2555,10 @@ function renderPeekDrafts(drafts) {
                     char.peekData.drafts.drafts = arr;
                     delete char.peekData.drafts.draft;
                 }
-                await saveData();
+                // 先更新界面，再后台落盘：删除后立即只显示剩余草稿，不产生等待或“重新生成”的错觉
                 renderPeekDrafts(arr);
                 showToast('已删除');
+                saveData().catch(() => { });
             }
         });
     });
@@ -2397,13 +2572,15 @@ function renderPeekDrafts(drafts) {
     });
 
     screen.querySelector('.action-btn').addEventListener('click', () => {
-        generateAndRenderPeekContent('drafts', { forceRefresh: true });
+        peekRefreshConfirm('草稿箱', () => {
+            generateAndRenderPeekContent('drafts', { forceRefresh: true });
+        });
     });
 
-    // Slider Logic
+    // Slider Logic（有界滑动，不循环；单页时不会重复出现同一张草稿）
     const track = screen.querySelector('.drafts-slider-track');
     const indicators = screen.querySelectorAll('.indicator');
-    let currentIndex = 1; // Start at the first real item
+    let currentIndex = 0;
     let startX = 0;
     let currentTranslate = 0;
     let prevTranslate = 0;
@@ -2416,6 +2593,7 @@ function renderPeekDrafts(drafts) {
     };
 
     const updateTranslate = () => {
+        currentIndex = Math.max(0, Math.min(drafts.length - 1, currentIndex));
         currentTranslate = -currentIndex * screen.offsetWidth;
         prevTranslate = currentTranslate;
         setSliderPosition();
@@ -2449,9 +2627,9 @@ function renderPeekDrafts(drafts) {
 
         // Swipe detection: moved more than 1/3 width or high velocity
         if (movedBy < -screen.offsetWidth / 3 || (velocity > 0.5 && movedBy < 0)) {
-            currentIndex += 1;
+            currentIndex = Math.min(drafts.length - 1, currentIndex + 1);
         } else if (movedBy > screen.offsetWidth / 3 || (velocity > 0.5 && movedBy > 0)) {
-            currentIndex -= 1;
+            currentIndex = Math.max(0, currentIndex - 1);
         }
 
         transitionToSlide();
@@ -2459,28 +2637,16 @@ function renderPeekDrafts(drafts) {
 
     const transitionToSlide = () => {
         track.style.transition = 'transform 0.3s ease-out';
+        currentIndex = Math.max(0, Math.min(drafts.length - 1, currentIndex));
         currentTranslate = -currentIndex * screen.offsetWidth;
         prevTranslate = currentTranslate;
         setSliderPosition();
-
-        // Handle infinite loop after transition
-        setTimeout(() => {
-            if (currentIndex === 0) {
-                currentIndex = drafts.length;
-                track.style.transition = 'none';
-                updateTranslate();
-            } else if (currentIndex === drafts.length + 1) {
-                currentIndex = 1;
-                track.style.transition = 'none';
-                updateTranslate();
-            }
-            updateIndicators();
-        }, 300);
+        updateIndicators();
     };
 
     const updateIndicators = () => {
         indicators.forEach((dot, i) => {
-            dot.classList.toggle('active', i === (currentIndex - 1 + drafts.length) % drafts.length);
+            dot.classList.toggle('active', i === currentIndex);
         });
     };
 
@@ -2528,8 +2694,8 @@ function renderPeekSteps(data) {
     const percentage = (data.currentSteps / 6000) * 100;
     progressRingEl.style.setProperty('--steps-percentage', percentage);
 
-    trackListEl.innerHTML = data.trajectory.map(item => `<li class="activity-track-item">${item}</li>`).join('');
-    annotationEl.textContent = data.annotation;
+    trackListEl.innerHTML = (data.trajectory || []).map(item => `<li class="activity-track-item">${peekBilingualHTML(item, { multiline: true })}</li>`).join('');
+    annotationEl.innerHTML = peekBilingualHTML(data.annotation || '', { multiline: true });
 }
 
 function getAppPromptSnippet(char, appType, targetCount) {
@@ -2748,6 +2914,8 @@ function generatePeekContentPrompt(char, appType, mainChatContext) {
     
     if (char.bilingualModeEnabled) {
         prompt += `✨双语模式特别指令✨：当Ta的母语为中文以外的语言时，你的app内容文本**必须**遵循双语模式下的形式：{外语原文}「中文翻译」,例如: Of course, I'd love to.「当然，我很乐意。」,主要语言逻辑为角色母语，中文翻译文本视为系统自翻译，不视为原话;当需要表达中文时，需要根据角色设定自行判断对于中文的熟悉程度。这条规则的优先级非常高，请务必遵守。\n`;
+    } else {
+        prompt += `外语内容显示规则：如果某条内容本身使用非中文（外语）表达，请在原文后紧跟中文翻译，格式为“外语原文「中文翻译」”，例如：Of course, I'd love to.「当然，我很乐意。」；中文内容保持原样，不要额外添加翻译。\n`;
     }
 
     prompt += `你的输出必须是XML格式，且只包含XML内容，必须以<result>作为根节点，不要有任何额外的解释或标记。根据应用类型，XML结构如下：\n`;
@@ -2802,6 +2970,8 @@ function generateBatchPeekContentPrompt(char, appTypes, mainChatContext) {
     
     if (char.bilingualModeEnabled) {
         prompt += `✨双语模式特别指令✨：当角色的母语为中文以外的语言时，你的app内容文本**必须**遵循双语模式下的形式：{外语原文}「中文翻译」,例如: Of course, I'd love to.「当然，我很乐意。」,主要语言逻辑为角色母语，中文翻译文本视为系统自翻译，不视为原话;当角色需要表达中文时，需要根据角色设定自行判断对于中文的熟悉程度。这条规则的优先级非常高，请务必遵守。\n`;
+    } else {
+        prompt += `外语内容显示规则：如果某条内容本身使用非中文（外语）表达，请在原文后紧跟中文翻译，格式为“外语原文「中文翻译」”，例如：Of course, I'd love to.「当然，我很乐意。」；中文内容保持原样，不要额外添加翻译。\n`;
     }
 
     prompt += `你的输出必须是XML格式，且只包含XML内容，必须以<result>作为根节点，不要有任何额外的解释或标记。你需要生成的应用内容及对应格式如下：\n`;
@@ -2904,14 +3074,14 @@ function parsePeekXML(xmlString, appType, rootNode = null) {
             }));
             break;
         case 'drafts':
-            result.drafts = Array.from(targetDoc.querySelectorAll('draft')).map(draft => {
+            result.drafts = dedupePeekDrafts(Array.from(targetDoc.querySelectorAll('draft')).map(draft => {
                 const contentEl = draft.querySelector('content');
                 return {
                     to: getText(draft, 'to'),
                     // 使用 innerHTML 以保留删除线等 HTML 标签
                     content: contentEl ? contentEl.innerHTML.trim() : ''
                 };
-            });
+            }));
             break;
         case 'transfer':
             result.entries = Array.from(targetDoc.querySelectorAll('entry')).map(entry => entry.textContent.trim());
@@ -2972,7 +3142,7 @@ function renderPeekBag(data) {
                       <path d="M6.5 1A1.5 1.5 0 0 0 5 2.5V3H1.5A1.5 1.5 0 0 0 0 4.5v8A1.5 1.5 0 0 0 1.5 14h13a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 14.5 3H11v-.5A1.5 1.5 0 0 0 9.5 1h-3zm0 1h3a.5.5 0 0 1 .5.5V3H6v-.5a.5.5 0 0 1 .5-.5zm1.886 6.914L15 7.151V12.5a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5V7.15l6.614 1.764a1.5 1.5 0 0 0 .772 0zM1.5 4h13a.5.5 0 0 1 .5.5v1.616L8.129 7.948a.5.5 0 0 1-.258 0L1 6.116V4.5a.5.5 0 0 1 .5-.5z"/>
                     </svg>
                 </div>
-                <div class="bag-name-highlight">[${bagName}]</div>
+                <div class="bag-name-highlight">[${peekBilingualHTML(bagName || '')}]</div>
                 <div class="bag-hint-text" id="bag-hint-text">点击包包开始翻找...</div>
             </div>
             
@@ -3009,11 +3179,11 @@ function renderPeekBag(data) {
             itemCard.className = 'bag-item-card show';
             itemCard.innerHTML = `
                 <div class="bag-item-header">
-                    <span class="bag-item-location">📍 ${item.location}</span>
+                    <span class="bag-item-location">📍 ${peekBilingualHTML(item.location)}</span>
                     <span class="bag-item-progress">${currentItemIndex + 1}/${items.length}</span>
                 </div>
-                <div class="bag-item-name">${item.name}</div>
-                <div class="bag-item-annotation">“${item.annotation}”</div>
+                <div class="bag-item-name">${peekBilingualHTML(item.name)}</div>
+                <div class="bag-item-annotation">“${peekBilingualHTML(item.annotation)}”</div>
             `;
             
             itemsList.appendChild(itemCard);

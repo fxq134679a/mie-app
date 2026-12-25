@@ -735,3 +735,136 @@
 #more-screen .menu-item::after { font-size: calc(14px * var(--app-font-scale, 1)); }
 /* --- 4. 底部留白加大：行变高后总高增加，避免最后一项被悬浮导航条压住 --- */
 #more-screen .content.mv-content { padding-bottom: 132px; }
+
+/* ============================================================
+   Menu 页 · 星系背景（代码生成的 WebGL 星空预设）
+   纯黑星空 + 全透明卡片：不加模糊蒙版，星星直接透过卡片
+   ============================================================ */
+#more-screen.more-galaxy {
+    background-color: #000 !important;
+    background-image: none !important;
+}
+#more-screen.more-galaxy .mv-bg-layer {
+    display: block;
+    background: #000;
+}
+#more-screen.more-galaxy .mv-bg-galaxy {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 0;
+}
+#more-screen.more-galaxy .mv-bg-stage,
+#more-screen.more-galaxy .mv-bg-video,
+#more-screen.more-galaxy .mv-bg-img {
+    display: none !important;
+}
+#more-screen.more-galaxy .app-header {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+}
+#more-screen.more-galaxy .content.mv-content {
+    background: transparent !important;
+}
+#more-screen.more-galaxy.more-has-bg::before {
+    background: linear-gradient(180deg, rgba(3, 5, 14, .72) 0%, rgba(3, 5, 14, .30) 60%, rgba(3, 5, 14, 0) 100%) !important;
+}
+#more-screen.more-galaxy.more-has-bg .mv-dst b {
+    color: #fff !important;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, .6) !important;
+}
+#more-screen.more-galaxy.more-has-bg .mv-dst i,
+#more-screen.more-galaxy.more-has-bg .mv-sep {
+    color: rgba(255, 255, 255, .78) !important;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .5) !important;
+}
+#more-screen.more-galaxy.more-has-bg .mv-date {
+    color: rgba(255, 255, 255, .45) !important;
+    text-shadow: none !important;
+}
+#more-screen.more-galaxy.more-has-bg .mv-nm {
+    color: #fff !important;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .6) !important;
+}
+#more-screen.more-galaxy.more-has-bg .mv-search-btn {
+    color: #fff !important;
+    background: rgba(255, 255, 255, .12) !important;
+    border: 1px solid rgba(255, 255, 255, .22) !important;
+    border-radius: 50% !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    backdrop-filter: blur(10px) !important;
+    filter: none !important;
+    box-shadow: none !important;
+}
+#more-screen.more-galaxy.more-has-bg .mv-search-btn svg {
+    stroke: #fff !important;
+}
+#more-screen.more-galaxy.more-has-bg .mv-av {
+    background: rgba(255, 255, 255, .10) !important;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .20), 0 10px 30px rgba(0, 0, 0, .45) !important;
+}
+#more-screen.more-galaxy.more-has-bg .mv-thread path {
+    stroke: #ff6b81 !important;
+    filter: drop-shadow(0 0 6px rgba(255, 107, 129, .55)) !important;
+}
+/* 功能卡片：完全透明（无底色、无模糊），只留一圈极淡的边 */
+#more-screen.more-galaxy.more-has-bg .mv-card,
+#more-screen.more-galaxy.more-has-bg.more-flat .mv-card {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: 1px solid rgba(255, 255, 255, .16) !important;
+    box-shadow: none !important;
+}
+#more-screen.more-galaxy .mv-ch {
+    border-bottom-color: rgba(255, 255, 255, .12) !important;
+}
+#more-screen.more-galaxy .mv-ch b {
+    color: #fff !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .7) !important;
+}
+#more-screen.more-galaxy .mv-ch em {
+    color: rgba(255, 255, 255, .42) !important;
+}
+#more-screen.more-galaxy .menu-item {
+    border-top-color: rgba(255, 255, 255, .09) !important;
+}
+#more-screen.more-galaxy .menu-item-label {
+    color: #f4f6ff !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .75), 0 0 2px rgba(0, 0, 0, .6) !important;
+}
+#more-screen.more-galaxy .menu-icon-wrapper svg {
+    stroke: #e4eaff !important;
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .55));
+}
+#more-screen.more-galaxy .menu-item::after {
+    color: rgba(255, 255, 255, .42) !important;
+}
+
+/* 设置页：Menu 背景小预览里的星系画布（透明小卡片） */
+.mmb-preview-galaxy {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+    z-index: 0;
+    background: #02030a;
+}
+.mmb-preview.mmb-has-galaxy .mmb-preview-galaxy { display: block; }
+.mmb-preview.mmb-has-galaxy .mmb-preview-stage { display: none; }
+.mmb-preview.mmb-has-galaxy .mmb-card {
+    background: transparent;
+    border-color: rgba(255, 255, 255, .26);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+}
+.mmb-preview.mmb-has-galaxy .mmb-who span {
+    background: rgba(255, 255, 255, .16);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .28);
+}

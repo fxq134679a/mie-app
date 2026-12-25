@@ -1,37 +1,40 @@
 // --- 钱包 APP ---
 // 余额与明细统一存在 db.wallet（globalSettings 的 wallet 键）
 //
-// 多卡版（2026-12-23）：
-//   · 三张卡（PAYPAL / WISE / STRIPE）各自有余额，一张主卡 + 两张副卡；主卡永远排在最前面（z 最高、最靠前），
-//     收款（充值、别人转来的钱、红包、退款……）默认全部进主卡。
-//   · 「提现」：从主卡提现到任一副卡（选一张卡收进去），主卡余额减少、选中的卡增加。
+// 零钱 + 三张银行卡（2026-12-25）：
+//   · 三张卡不再分主卡 / 副卡，分别是：建设银行卡（paypal）、工商银行卡（wise）、农业银行卡（stripe）。
+//   · 所有收入（充值、角色转账、红包、退款……）默认全部进「零钱」；银行卡只有点「提现」时才会进钱。
+//   · 「提现」：从零钱提现到任意一张银行卡，零钱减少、选中的银行卡增加。
 //   · 每张卡可以自定义颜色（存 hex，卡面渐变在 JS 里算好写进内联 --uw-* 变量）。
-//   · 付款时（转账 / 付款 / 发红包）在支付密码弹层里点钱包扇开 → 点哪张卡，哪张卡跑到最前面，
-//     弹层里显示的是这张卡的余额，输完密码就从这张卡扣钱（Wallet.setPendingPayCard / payCardId）。
+//   · 付款时默认用零钱，也可以改选三张银行卡中的任意一张（Wallet.setPendingPayCard / payCardId）。
 
 const WALLET_MAX_RECORDS = 300;
+const WALLET_CHANGE_ID = 'change'; // 零钱（内部 id；旧卡 id 保持不变，兼容旧数据）
 
 let walletFilter = 'all';
 
-// 三张卡的固定身份（顺序 = 原本钱包围兜里 前 → 后 的顺序：paypal 浅蓝最前 / wise 黑 / stripe 银白）
+// 三张银行卡的固定身份（内部 id 沿用原来的 paypal / wise / stripe，只改展示名字）
 const WALLET_CARD_DEFS = [
     {
-        id: 'paypal', name: 'PAYPAL 卡', short: 'PAYPAL',
-        number: '3312 0045 0094',
-        grad: 'linear-gradient(135deg, #dceefc 0%, #a9cfef 35%, #7fb2df 65%, #c3ddf3 100%)'
+        id: 'paypal', name: '建设银行卡', short: '建设银行',
+        number: '6217 0000 0045 0094', hotline: '95533', wordmark: 'CCB',
+        baseHex: '#9fc9ee', logoColor: '#0b5ca8',
+        grad: 'linear-gradient(135deg, #eef8ff 0%, #bfdcf6 35%, #93c4ee 65%, #d9ecfb 100%)'
     },
     {
-        id: 'wise', name: 'WISE 卡', short: 'WISE',
-        number: '9012 4432 8810',
-        grad: 'linear-gradient(135deg, #2b2b2b 0%, #111111 50%, #050505 100%)'
+        id: 'wise', name: '工商银行卡', short: '工商银行',
+        number: '6222 0213 2026 8810', hotline: '95588', wordmark: 'ICBC',
+        baseHex: '#f3b5d0', logoColor: '#c8161d',
+        grad: 'linear-gradient(135deg, #fff0f6 0%, #f8c9dc 35%, #e9a6c3 65%, #fbe0ec 100%)'
     },
     {
-        id: 'stripe', name: 'STRIPE 卡', short: 'STRIPE',
-        number: '6222 0913 2026 1111',
-        grad: 'linear-gradient(135deg, #fdfdfe 0%, #eceef1 35%, #ccd1d8 65%, #f2f4f6 100%)'
+        id: 'stripe', name: '农业银行卡', short: '农业银行',
+        number: '6228 4800 2026 1111', hotline: '95599', wordmark: 'ABC',
+        baseHex: '#ffffff', logoColor: '#0b8a44',
+        grad: 'linear-gradient(135deg, #ffffff 0%, #fbfcfd 35%, #eef1f5 65%, #ffffff 100%)'
     }
 ];
-const WALLET_DEFAULT_MAIN = 'paypal'; // 原来排在最前面的那张浅蓝卡 = 默认主卡
+const WALLET_DEFAULT_FRONT = 'paypal'; // 钱包围兜里默认排最前面的那张卡（不再是「主卡」，只是展示顺序）
 
 // 换色面板里的预设色（存 hex，卡面渐变自动算）
 const WALLET_COLOR_PRESETS = [
@@ -49,19 +52,73 @@ const WALLET_COLOR_PRESETS = [
     { name: '曜石黑', hex: '#30343c' }
 ];
 
-const WALLET_COLOR_VARS = ['--uw-grad', '--uw-ink', '--uw-type', '--uw-label', '--uw-nfc', '--uw-border', '--uw-noise', '--uw-emboss', '--uw-shadow'];
+// React Bits ReflectiveCard 外观（与官方组件参数一一对应，预设同官方 demo）：
+// 默认按用户指定的 satin 预设：roughness 0.5 / blurStrength 14 / glare 0.4。
+// 每张银行卡单独保存，钱包主页、支付选卡、放大预览、外观定制实时预览全部使用这一套金属卡面。
+const WALLET_LOOK_DEFAULTS = {
+    preset: 'satin',
+    theme: 'light',
+    metalness: 1,
+    roughness: 0.5,
+    blurStrength: 14,
+    grayscale: 1,
+    warp: 0.6,
+    warpScale: 1,
+    shine: 1,
+    bevel: 3,
+    glare: 0.4,
+    enableTilt: true,
+    tiltStrength: 12,
+    intro: true,
+    radius: 24,
+    source: 'video'
+};
+// 官方 demo 的 LOOK 基准值（切换预设时先回到这里，再叠加预设参数）
+const WALLET_LOOK_BASE = {
+    metalness: 1,
+    roughness: 0.3,
+    blurStrength: 6,
+    grayscale: 1,
+    warp: 0.6,
+    warpScale: 1,
+    shine: 1,
+    bevel: 3,
+    glare: 0.5,
+    tiltStrength: 12,
+    radius: 24,
+    enableTilt: true,
+    intro: true
+};
+const WALLET_LOOK_PRESETS = [
+    { id: 'steel', name: '钢面', en: 'Steel', patch: {} },
+    { id: 'brushed', name: '拉丝', en: 'Brushed', patch: { roughness: 0.85, blurStrength: 8, shine: 1.2 } },
+    { id: 'mirror', name: '镜面', en: 'Mirror', patch: { roughness: 0, blurStrength: 1.5, warp: 0.3 } },
+    { id: 'gold', name: '金色', en: 'Gold', patch: { shine: 1.1 }, tint: '#f3cf8a' },
+    { id: 'rose', name: '玫瑰', en: 'Rose', patch: {}, tint: '#f1b9a4' },
+    { id: 'satin', name: '缎面', en: 'Satin', patch: { blurStrength: 14, roughness: 0.5, glare: 0.4 } }
+];
+const WALLET_LOOK_THEMES = [
+    { id: 'light', name: '浅银' },
+    { id: 'dark', name: '深墨' }
+];
+// 旧版 Lanyard 挂绳工牌遗留字段：读取时清掉，避免旧参数继续残留
+const WALLET_LOOK_LEGACY_KEYS = [
+    'finish', 'metal', 'strapColor', 'strapWidth', 'strapLength',
+    'cornerRadius', 'gravity', 'damping', 'elasticity', 'breeze'
+];
 
 let walletPendingPayCard = '';  // 本次付款选中的卡（只在一次付款流程里有效，不落库）
 let walletColorCardId = '';     // 换色面板当前在改哪张卡
+let walletScreenActive = false; // 钱包页当前是否处于前台显示（控制摄像头实时反射只在可见时开启）
 let walletWithdrawDraft = { to: '' }; // 提现弹层的草稿（选中的卡）
 
 function walletDefaultState() {
     return {
-        balance: 0,
+        version: 2,
+        balance: 0, // 零钱
         cards: WALLET_CARD_DEFS.map((def) => ({ id: def.id, balance: 0, color: '' })),
-        mainCardId: WALLET_DEFAULT_MAIN,
         transactions: [],
-        cardNumber: '6222 0913 2026 1111',
+        cardNumber: '6217 0000 0045 0094',
         cardholder: 'MIE MEMBER',
         updatedAt: 0
     };
@@ -80,9 +137,54 @@ function walletCardOf(state, id) {
     return state.cards.find((card) => card.id === id) || null;
 }
 
-function walletTotal(state) {
-    if (!state || !Array.isArray(state.cards)) return walletRound(state && state.balance);
+function walletClampNumber(value, min, max, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.round(Math.min(max, Math.max(min, n)) * 100) / 100;
+}
+
+// 单张卡的 ReflectiveCard 外观参数（缺字段 / 旧数据统一回落到默认值）
+function walletCardLook(card) {
+    const src = card && typeof card === 'object' ? card : {};
+    const presetOk = WALLET_LOOK_PRESETS.some((item) => item.id === src.preset);
+    return {
+        preset: presetOk ? src.preset : WALLET_LOOK_DEFAULTS.preset,
+        theme: src.theme === 'dark' ? 'dark' : (src.theme === 'light' ? 'light' : WALLET_LOOK_DEFAULTS.theme),
+        metalness: walletClampNumber(src.metalness, 0, 1, WALLET_LOOK_DEFAULTS.metalness),
+        roughness: walletClampNumber(src.roughness, 0, 1, WALLET_LOOK_DEFAULTS.roughness),
+        blurStrength: walletClampNumber(src.blurStrength, 0, 40, WALLET_LOOK_DEFAULTS.blurStrength),
+        grayscale: walletClampNumber(src.grayscale, 0, 1, WALLET_LOOK_DEFAULTS.grayscale),
+        warp: walletClampNumber(src.warp, 0, 2, WALLET_LOOK_DEFAULTS.warp),
+        warpScale: walletClampNumber(src.warpScale, 0.2, 4, WALLET_LOOK_DEFAULTS.warpScale),
+        shine: walletClampNumber(src.shine, 0, 3, WALLET_LOOK_DEFAULTS.shine),
+        bevel: walletClampNumber(src.bevel, 0, 16, WALLET_LOOK_DEFAULTS.bevel),
+        glare: walletClampNumber(src.glare, 0, 1, WALLET_LOOK_DEFAULTS.glare),
+        enableTilt: src.enableTilt !== false,
+        tiltStrength: walletClampNumber(src.tiltStrength, 0, 30, WALLET_LOOK_DEFAULTS.tiltStrength),
+        intro: src.intro !== false,
+        radius: walletClampNumber(src.radius, 0, 40, WALLET_LOOK_DEFAULTS.radius),
+        source: src.source === 'studio' ? 'studio' : (src.source === 'camera' ? 'camera' : 'video')
+    };
+}
+
+// 卡面底色：自定义色优先，没改过就用三张卡自带的浅蓝 / 浅粉 / 白
+function walletCardBaseHex(cardId, card) {
+    const custom = card && card.color ? normalizeWalletColor(card.color) : '';
+    if (custom) return custom;
+    const def = walletCardDef(cardId);
+    return def && def.baseHex ? def.baseHex : '#ffffff';
+}
+
+// 三张银行卡余额合计
+function walletCardsTotal(state) {
+    if (!state || !Array.isArray(state.cards)) return 0;
     return walletRound(state.cards.reduce((sum, card) => sum + (Number(card.balance) || 0), 0));
+}
+
+// 总资产 = 零钱 + 三张银行卡
+function walletTotal(state) {
+    if (!state) return 0;
+    return walletRound((Number(state.balance) || 0) + walletCardsTotal(state));
 }
 
 function getWalletState() {
@@ -91,15 +193,23 @@ function getWalletState() {
     const state = db.wallet;
     if (!Array.isArray(state.transactions)) state.transactions = [];
 
-    // 旧数据（只有 balance 一个总余额）→ 迁移成三张卡：原来的总余额整笔记到主卡（默认 PAYPAL 卡，原来最前面那张）
-    if (!Array.isArray(state.cards) || !state.cards.length) {
-        const oldBalance = walletRound(state.balance);
-        if (!WALLET_CARD_DEFS.some((def) => def.id === state.mainCardId)) state.mainCardId = WALLET_DEFAULT_MAIN;
-        state.cards = WALLET_CARD_DEFS.map((def) => ({
-            id: def.id,
-            balance: def.id === state.mainCardId ? oldBalance : 0,
-            color: ''
-        }));
+    // 旧数据迁移 -> 新模型（零钱 + 三张等权银行卡）：
+    //   · 更早的单余额版：原余额全部进零钱，三张卡从 0 开始；
+    //   · 多卡版（version 不存在）：原主卡的余额搬进零钱，另外两张副卡的余额保留，总资产不变。
+    if (state.version !== 2) {
+        if (!Array.isArray(state.cards) || !state.cards.length) {
+            const oldBalance = walletRound(state.balance);
+            state.cards = WALLET_CARD_DEFS.map((def) => ({ id: def.id, balance: 0, color: '' }));
+            state.balance = oldBalance;
+        } else {
+            const oldMainId = WALLET_CARD_DEFS.some((def) => def.id === state.mainCardId)
+                ? state.mainCardId : WALLET_DEFAULT_FRONT;
+            const oldMain = walletCardOf(state, oldMainId);
+            const moved = oldMain ? walletRound(oldMain.balance) : 0;
+            if (oldMain) oldMain.balance = 0;
+            state.balance = moved;
+        }
+        state.version = 2;
     }
 
     // 补齐缺的卡 / 字段（防止半截数据）
@@ -112,11 +222,13 @@ function getWalletState() {
         if (!Number.isFinite(Number(card.balance))) card.balance = 0;
         card.balance = walletRound(card.balance);
         if (typeof card.color !== 'string') card.color = '';
+        Object.assign(card, walletCardLook(card));
+        WALLET_LOOK_LEGACY_KEYS.forEach((key) => { delete card[key]; });
     });
-    if (!WALLET_CARD_DEFS.some((def) => def.id === state.mainCardId)) state.mainCardId = WALLET_DEFAULT_MAIN;
-    // 总余额始终等于三张卡之和（兼容所有还在读 Wallet.balance() / state.balance 的旧代码）
-    state.balance = walletTotal(state);
-    if (!state.cardNumber) state.cardNumber = '6222 0913 2026 1111';
+    if (!Number.isFinite(Number(state.balance))) state.balance = 0;
+    state.balance = walletRound(state.balance);
+    delete state.mainCardId; // 新模型不再有主卡 / 副卡
+    if (!state.cardNumber) state.cardNumber = '6217 0000 0045 0094';
     if (!state.cardholder) state.cardholder = 'MIE MEMBER';
     return state;
 }
@@ -208,21 +320,11 @@ function walletDetectCardId(el) {
     return '';
 }
 
-// 把某张卡的颜色写到 DOM 上（自定义色加 .uw-custom + 内联变量；恢复原色就摘掉）
+// 卡面视觉现在完全由 ReflectiveCard 金属卡面负责；这里只同步卡 id，兼容旧的调用点
 function walletApplyCardVisual(el, cardState, def) {
     if (!el) return;
     if (def) el.dataset.card = def.id;
-    const color = cardState && cardState.color ? normalizeWalletColor(cardState.color) : '';
-    if (color) {
-        const vars = walletCardColorVars(color);
-        if (vars) {
-            el.classList.add('uw-custom');
-            Object.keys(vars).forEach((key) => el.style.setProperty(key, vars[key]));
-            return;
-        }
-    }
-    el.classList.remove('uw-custom');
-    WALLET_COLOR_VARS.forEach((key) => el.style.removeProperty(key));
+    void cardState;
 }
 
 // 哪张卡排前面：主卡 = front（最前），另外两张按原始顺序依次 mid / back
@@ -256,11 +358,22 @@ function walletRecord(options) {
     const value = walletRound(options.amount);
     if (!value) return null;
 
-    // 收入（正数）默认进主卡；支出（负数）用指定卡 / 当前付款卡，兜底主卡
-    const fallbackId = value > 0 ? state.mainCardId : (walletPendingPayCard || state.mainCardId);
-    const card = walletCardOf(state, options.cardId) || walletCardOf(state, fallbackId) || state.cards[0];
-    card.balance = walletRound(Number(card.balance) + value);
-    state.balance = walletTotal(state);
+    // 收入（正数）默认进零钱；支出（负数）用指定卡 / 当前付款方式，兜底零钱
+    let targetId = options.cardId || (value > 0 ? WALLET_CHANGE_ID : (walletPendingPayCard || WALLET_CHANGE_ID));
+    let card = null;
+    if (targetId !== WALLET_CHANGE_ID) {
+        card = walletCardOf(state, targetId);
+        if (!card) {
+            targetId = WALLET_CHANGE_ID;
+            card = null;
+        }
+    }
+    if (card) {
+        card.balance = walletRound(Number(card.balance) + value);
+    } else {
+        targetId = WALLET_CHANGE_ID;
+        state.balance = walletRound((Number(state.balance) || 0) + value);
+    }
     state.updatedAt = Date.now();
 
     const record = {
@@ -269,7 +382,7 @@ function walletRecord(options) {
         title: options.title || '交易',
         subtitle: options.subtitle || '',
         amount: value,
-        cardId: card.id,
+        cardId: targetId,
         time: Date.now()
     };
     state.transactions.unshift(record);
@@ -284,54 +397,60 @@ function walletRecord(options) {
 
 /* ============ 对外 API ============ */
 
+function walletMethodValid(id, state) {
+    return id === WALLET_CHANGE_ID || !!walletCardOf(state, id);
+}
+
 const Wallet = {
     CARDS: WALLET_CARD_DEFS,
     COLOR_PRESETS: WALLET_COLOR_PRESETS,
+    CHANGE_ID: WALLET_CHANGE_ID,
     state: getWalletState,
-    // 三张卡合计（跟以前一样，所有读「钱包余额」的地方继续有效）
+    // 钱包总资产 = 零钱 + 三张银行卡（跟所有旧代码的「钱包余额够不够」口径兼容）
     balance() {
-        return getWalletState().balance;
+        return walletTotal(getWalletState());
     },
     total() {
-        return getWalletState().balance;
+        return walletTotal(getWalletState());
+    },
+    // 零钱余额（收款、红包默认都进这里；C 模式「我的零钱」也读这个）
+    changeBalance() {
+        return walletRound(getWalletState().balance);
+    },
+    cardsTotal() {
+        return walletCardsTotal(getWalletState());
     },
     cardDef: walletCardDef,
     card(id) {
         return walletCardOf(getWalletState(), id);
     },
     cardBalance(id) {
+        if (id === WALLET_CHANGE_ID) return this.changeBalance();
         return walletRound(walletCardOf(getWalletState(), id)?.balance);
     },
-    mainCardId() {
-        return getWalletState().mainCardId;
-    },
-    mainCard() {
-        const state = getWalletState();
-        return walletCardOf(state, state.mainCardId) || state.cards[0];
-    },
-    // 当前付款卡：支付弹层里选中的那张（一次付款流程内有效），没有就用主卡
+    // 当前付款方式：支付弹层 / 转账确认页里选的卡，没有就用零钱
     payCardId() {
         const state = getWalletState();
-        if (walletPendingPayCard && walletCardOf(state, walletPendingPayCard)) return walletPendingPayCard;
-        return state.mainCardId;
+        if (walletPendingPayCard && walletMethodValid(walletPendingPayCard, state)) return walletPendingPayCard;
+        return WALLET_CHANGE_ID;
     },
     payBalance() {
         return this.cardBalance(this.payCardId());
     },
     setPendingPayCard(id) {
-        walletPendingPayCard = walletCardOf(getWalletState(), id) ? id : '';
+        walletPendingPayCard = walletMethodValid(id, getWalletState()) ? id : '';
     },
     clearPendingPayCard(id) {
-        if (!id || walletPendingPayCard === id) walletPendingPayCard = '';
+        if (!id || !walletPendingPayCard || walletPendingPayCard === id) walletPendingPayCard = '';
     },
-    // 当前付款卡够不够（跟 Wallet.spend 同一个口径）
+    // 当前付款方式够不够（跟 Wallet.spend 同一个口径）
     canAfford(amount) {
         return this.payBalance() + 0.001 >= (Number(amount) || 0);
     },
     canAffordWith(amount, cardId) {
-        return this.cardBalance(cardId) + 0.001 >= (Number(amount) || 0);
+        return this.cardBalance(cardId || WALLET_CHANGE_ID) + 0.001 >= (Number(amount) || 0);
     },
-    // 三张卡合计够不够（还没选卡之前的粗检查用）
+    // 零钱 + 三张卡合计够不够（还没选付款方式之前的粗检查用）
     canAffordAny(amount) {
         return this.balance() + 0.001 >= (Number(amount) || 0);
     },
@@ -339,6 +458,7 @@ const Wallet = {
         const value = walletRound(amount);
         if (value <= 0) return true;
         const targetId = options.cardId || this.payCardId();
+        if (!walletMethodValid(targetId, getWalletState())) return false;
         if (!this.canAffordWith(value, targetId)) return false;
         walletRecord({ ...options, amount: -value, cardId: targetId });
         return true;
@@ -346,22 +466,12 @@ const Wallet = {
     income(amount, options = {}) {
         const value = walletRound(amount);
         if (value <= 0) return false;
-        // 默认收款全部进主卡
-        walletRecord({ ...options, amount: value, cardId: options.cardId || getWalletState().mainCardId });
+        // 所有收入默认全部进零钱
+        walletRecord({ ...options, amount: value, cardId: options.cardId || WALLET_CHANGE_ID });
         return true;
     },
     recharge(amount) {
-        return this.income(amount, { type: 'recharge', title: '充值', subtitle: '余额充值' });
-    },
-    // 设为主卡（原来那张自动变成副卡）；钱包里主卡永远排最前
-    setMainCard(id) {
-        const state = getWalletState();
-        if (!walletCardOf(state, id) || state.mainCardId === id) return false;
-        state.mainCardId = id;
-        state.updatedAt = Date.now();
-        persistWallet();
-        window.dispatchEvent(new CustomEvent('wallet:update'));
-        return true;
+        return this.income(amount, { type: 'recharge', title: '充值', subtitle: '充值到零钱' });
     },
     // 自定义卡片颜色（传空 = 恢复原色）
     setCardColor(id, color) {
@@ -381,22 +491,30 @@ const Wallet = {
         window.dispatchEvent(new CustomEvent('wallet:update'));
         return true;
     },
-    // 提现：从主卡提现到选中的卡，总余额不变，记两笔明细（主卡转出 / 目标卡转入）
+    // 自定义某张卡的 ReflectiveCard 外观（金属预设 / 颜色 / 反射参数）
+    setCardLook(id, patch) {
+        const state = getWalletState();
+        const card = walletCardOf(state, id);
+        if (!card || !patch || typeof patch !== 'object') return false;
+        const next = walletCardLook(Object.assign(walletCardLook(card), patch));
+        Object.assign(card, next);
+        state.updatedAt = Date.now();
+        persistWallet();
+        window.dispatchEvent(new CustomEvent('wallet:update'));
+        return true;
+    },
+    // 提现：从零钱提现到选中的银行卡，总资产不变，记两笔明细（零钱转出 / 银行卡入账）
     withdrawToCard(toId, amount) {
         const state = getWalletState();
         const value = walletRound(amount);
         if (!(value > 0)) return { ok: false, reason: 'amount' };
-        const fromId = state.mainCardId;
         if (!toId) return { ok: false, reason: 'card' };
-        if (toId === fromId) return { ok: false, reason: 'same' };
-        const from = walletCardOf(state, fromId);
         const to = walletCardOf(state, toId);
-        if (!from || !to) return { ok: false, reason: 'card' };
-        if (Number(from.balance) + 0.001 < value) return { ok: false, reason: 'insufficient' };
+        if (!to) return { ok: false, reason: 'card' };
+        if (Number(state.balance) + 0.001 < value) return { ok: false, reason: 'insufficient' };
 
-        from.balance = walletRound(Number(from.balance) - value);
+        state.balance = walletRound((Number(state.balance) || 0) - value);
         to.balance = walletRound(Number(to.balance) + value);
-        state.balance = walletTotal(state);
         state.updatedAt = Date.now();
 
         const toDef = walletCardDef(toId);
@@ -405,8 +523,8 @@ const Wallet = {
         const recordIn = {
             id: `w_${now}_win_${suffix}`,
             type: 'withdraw_in',
-            title: '主卡提现转入',
-            subtitle: '提现',
+            title: `${toDef.name}入账`,
+            subtitle: '零钱提现',
             amount: value,
             cardId: toId,
             time: now
@@ -415,9 +533,9 @@ const Wallet = {
             id: `w_${now}_wout_${suffix}`,
             type: 'withdraw',
             title: `提现到${toDef.name}`,
-            subtitle: '提现',
+            subtitle: '从零钱提现',
             amount: -value,
-            cardId: fromId,
+            cardId: WALLET_CHANGE_ID,
             time: now
         };
         state.transactions.unshift(recordIn, recordOut);
@@ -429,10 +547,11 @@ const Wallet = {
         window.dispatchEvent(new CustomEvent('wallet:update'));
         return { ok: true };
     },
-    // 支付密码弹层里的「选卡付款」：传进来的是一份 .uw-wallet 克隆，返回 { getCardId, getBalance, refresh }
+    // 支付密码弹层里的「选付款方式」：默认零钱；扇开后点某张卡选卡，点口袋选回零钱
+    // 返回 { getCardId, getBalance, refresh }
     mountPayPicker(clone, host, options = {}) {
         const state = getWalletState();
-        let pickedId = options.cardId && walletCardOf(state, options.cardId) ? options.cardId : state.mainCardId;
+        let pickedId = walletMethodValid(options.cardId, state) ? options.cardId : WALLET_CHANGE_ID;
         const cards = Array.prototype.slice.call(clone.querySelectorAll('.uw-card'));
         const captionEl = clone.querySelector('.uw-balance-caption');
         const valueEl = clone.querySelector('.uw-balance-real span') || clone.querySelector('.uw-balance-real');
@@ -441,18 +560,19 @@ const Wallet = {
         if (host) host.classList.add('uw-pay');
 
         const paint = () => {
-            if (walletRoot) walletApplySlots(walletRoot, pickedId);
+            if (walletRoot) walletApplySlots(walletRoot, pickedId === WALLET_CHANGE_ID ? WALLET_DEFAULT_FRONT : pickedId);
             cards.forEach((el) => {
                 const id = walletDetectCardId(el);
                 if (!id) return;
                 const def = walletCardDef(id);
-                walletApplyCardVisual(el, walletCardOf(state, id) || { id, balance: 0, color: '' }, def);
+                const cardState = walletCardOf(state, id) || { id, balance: 0, color: '' };
+                walletApplyCardVisual(el, cardState, def);
+                walletSyncStackCard(el, cardState);
                 el.classList.toggle('uw-picked', id === pickedId);
             });
             const def = walletCardDef(pickedId);
-            const card = walletCardOf(state, pickedId);
-            if (captionEl) captionEl.textContent = `付款卡 · ${def ? def.short : ''}`;
-            if (valueEl) valueEl.textContent = walletFormatAmount(card ? card.balance : 0);
+            if (captionEl) captionEl.textContent = pickedId === WALLET_CHANGE_ID ? '零钱' : `付款卡 · ${def ? def.short : ''}`;
+            if (valueEl) valueEl.textContent = walletFormatAmount(pickedId === WALLET_CHANGE_ID ? state.balance : (walletCardOf(state, pickedId)?.balance || 0));
         };
         paint();
 
@@ -470,10 +590,32 @@ const Wallet = {
             });
         });
 
+        // 展开后点口袋（余额那张粉卡）= 选回零钱
+        const pocket = clone.querySelector('.uw-pocket');
+        if (pocket) {
+            pocket.addEventListener('click', (e) => {
+                const open = clone.classList.contains('uw-open') || (host && host.classList.contains('fan'));
+                if (!open) return;
+                e.stopPropagation();
+                if (pickedId === WALLET_CHANGE_ID) return;
+                pickedId = WALLET_CHANGE_ID;
+                paint();
+                if (typeof options.onPick === 'function') options.onPick(pickedId);
+            });
+        }
+
         return {
             getCardId: () => pickedId,
-            getBalance: () => walletRound(walletCardOf(state, pickedId)?.balance),
-            refresh: paint
+            getBalance: () => walletRound(pickedId === WALLET_CHANGE_ID ? state.balance : (walletCardOf(state, pickedId)?.balance || 0)),
+            refresh: paint,
+            destroy() {
+                cards.forEach((el) => {
+                    if (el.__rcHandle) {
+                        try { el.__rcHandle.destroy(); } catch (e) {}
+                        el.__rcHandle = null;
+                    }
+                });
+            }
         };
     },
     open: openWalletScreen,
@@ -556,22 +698,20 @@ function renderWalletCardList(state) {
     if (!list) return;
     list.innerHTML = WALLET_CARD_DEFS.map((def) => {
         const card = walletCardOf(state, def.id) || { id: def.id, balance: 0, color: '' };
-        const isMain = state.mainCardId === def.id;
         const custom = !!(card.color && normalizeWalletColor(card.color));
+        const tail = String(def.number || '').replace(/\s+/g, '').slice(-4);
         return `
-            <div class="wcard-row${isMain ? ' is-main' : ''}" data-card-row="${def.id}">
+            <div class="wcard-row" data-card-row="${def.id}">
                 <span class="wcard-swatch" style="background:${walletCardPreview(state, def)}"></span>
                 <div class="wcard-main">
                     <div class="wcard-name-line">
                         <span class="wcard-name">${escapeWalletText(def.name)}</span>
-                        <span class="wcard-role ${isMain ? 'main' : 'sub'}">${isMain ? '主卡' : '副卡'}</span>
                     </div>
-                    <div class="wcard-sub">${isMain ? '收款默认进这张卡 · 排在最前面' : '排主卡后面'}</div>
+                    <div class="wcard-sub">储蓄卡 · 尾号 ${tail}</div>
                     <div class="wcard-tools">
                         <button class="wcard-tool" type="button" data-card-color="${def.id}">
-                            <span class="wcard-tool-dot" style="background:${walletCardPreview(state, def)}"></span>${custom ? '换色' : '换色'}
+                            <span class="wcard-tool-dot" style="background:${walletCardPreview(state, def)}"></span>定制外观
                         </button>
-                        ${isMain ? '' : `<button class="wcard-tool wcard-tool-main" type="button" data-card-main="${def.id}">设为主卡</button>`}
                     </div>
                 </div>
                 <div class="wcard-balance">¥${walletFormatAmount(card.balance)}</div>
@@ -586,7 +726,7 @@ function renderWalletScreen() {
 
     const state = getWalletState();
 
-    // 钱包页里的三张卡：主卡排最前（data-slot=front），颜色/槽位都跟着状态走
+    // 钱包页里的三张卡：固定展示顺序（建设银行排最前），颜色/槽位都跟着状态走
     const uwWallet = document.getElementById('uw-wallet');
     if (uwWallet) {
         uwWallet.classList.add('uw-slotted');
@@ -594,23 +734,26 @@ function renderWalletScreen() {
             const id = walletDetectCardId(el);
             if (!id) return;
             const def = walletCardDef(id);
-            walletApplyCardVisual(el, walletCardOf(state, id), def);
+            const cardState = walletCardOf(state, id) || { id, balance: 0, color: '' };
+            walletApplyCardVisual(el, cardState, def);
+            walletSyncStackCard(el, cardState);
         });
-        walletApplySlots(uwWallet, state.mainCardId);
+        walletApplySlots(uwWallet, WALLET_DEFAULT_FRONT);
     }
 
-    // 钱包页里有卡面余额和下方可用余额两个同 id 节点，必须一起刷新；
-    // 只更新第一个会导致充值后“可用余额”仍显示 0。
-    const balanceEls = document.querySelectorAll('#wallet-screen #wallet-balance-value');
-    balanceEls.forEach((el) => { el.textContent = walletFormatAmount(state.balance); });
+    // 粉口袋显示总资产（零钱 + 三张卡）；下方余额面板显示零钱（充值 / 提现都作用在零钱上）
+    const totalEls = document.querySelectorAll('#wallet-screen #wallet-total-value');
+    totalEls.forEach((el) => { el.textContent = walletFormatAmount(walletTotal(state)); });
+    const changeEls = document.querySelectorAll('#wallet-screen #wallet-change-value');
+    changeEls.forEach((el) => { el.textContent = walletFormatAmount(state.balance); });
 
     const numberEls = document.querySelectorAll('#wallet-screen .uw-card-number');
-    numberEls.forEach((el) => { el.textContent = state.cardNumber || '6222 0913 2026 1111'; });
+    numberEls.forEach((el) => { el.textContent = state.cardNumber || '6217 0000 0045 0094'; });
 
     const holderEls = document.querySelectorAll('#wallet-screen .uw-holder');
     holderEls.forEach((el) => { el.textContent = state.cardholder || 'MIE MEMBER'; });
 
-    // 我的卡片列表（主卡/副卡、余额、换色、设为主卡）
+    // 我的银行卡列表（名称、尾号、余额、换色）
     renderWalletCardList(state);
 
     const countEl = document.getElementById('wallet-history-count');
@@ -652,7 +795,9 @@ function renderWalletScreen() {
         const isIncome = item.amount > 0;
         const amountText = `${isIncome ? '+' : '-'}¥${walletFormatAmount(item.amount)}`;
         const cardDef = item.cardId ? walletCardDef(item.cardId) : null;
-        const cardChip = cardDef ? `<span class="wallet-record-card">${escapeWalletText(cardDef.short)}</span>` : '';
+        const cardChip = item.cardId === WALLET_CHANGE_ID
+            ? `<span class="wallet-record-card">零钱</span>`
+            : (cardDef ? `<span class="wallet-record-card">${escapeWalletText(cardDef.short)}</span>` : '');
         const subText = item.subtitle || walletTimeLabel(item.time);
 
         html += `
@@ -693,10 +838,8 @@ function openWalletRechargeSheet() {
     const modal = document.getElementById('wallet-recharge-modal');
     if (!modal) return;
 
-    const state = getWalletState();
-    const mainDef = walletCardDef(state.mainCardId);
     const subEl = document.getElementById('wallet-recharge-sub');
-    if (subEl) subEl.textContent = mainDef ? `选择金额，立即充进主卡（${mainDef.name}）` : '选择金额，立即到账';
+    if (subEl) subEl.textContent = '选择金额，立即充进零钱';
 
     walletSelectedRechargeAmount = 100;
     const customInput = document.getElementById('wallet-custom-amount');
@@ -730,28 +873,23 @@ function confirmWalletRecharge() {
     Wallet.recharge(amount);
     closeWalletRechargeSheet();
     renderWalletScreen();
-    const mainDef = walletCardDef(getWalletState().mainCardId);
-    showToast(`已充值 ¥${walletFormatAmount(amount)}${mainDef ? ` 到${mainDef.name}` : ''}`);
+    showToast(`已充值 ¥${walletFormatAmount(amount)} 到零钱`);
 }
 
-/* ---------- 提现 ---------- */
+/* ---------- 提现（零钱 → 任选一张银行卡） ---------- */
 
 function renderWalletWithdrawSheet() {
     const state = getWalletState();
-    const mainId = state.mainCardId;
-    const mainDef = walletCardDef(mainId) || WALLET_CARD_DEFS[0];
-    const mainCard = walletCardOf(state, mainId);
-    const max = mainCard ? Number(mainCard.balance) || 0 : 0;
+    const max = Number(state.balance) || 0;
 
     const toEl = document.getElementById('wcd-to');
     if (toEl) {
         toEl.innerHTML = WALLET_CARD_DEFS.map((def) => {
             const card = walletCardOf(state, def.id) || { balance: 0 };
-            const isMain = def.id === mainId;
-            const active = !isMain && def.id === walletWithdrawDraft.to;
-            return `<button class="wct-opt${active ? ' active' : ''}${isMain ? ' is-main' : ''}" type="button" data-wcd-card="${def.id}"${isMain ? ' disabled' : ''}>
+            const active = def.id === walletWithdrawDraft.to;
+            return `<button class="wct-opt${active ? ' active' : ''}" type="button" data-wcd-card="${def.id}">
                 <span class="wct-opt-top"><span class="wct-dot" style="background:${walletCardPreview(state, def)}"></span><span class="wct-opt-name">${escapeWalletText(def.short)}</span></span>
-                <span class="wct-opt-bal">${isMain ? '主卡' : '¥' + walletFormatAmount(card.balance)}</span>
+                <span class="wct-opt-bal">¥${walletFormatAmount(card.balance)}</span>
             </button>`;
         }).join('');
     }
@@ -759,8 +897,8 @@ function renderWalletWithdrawSheet() {
     const hintEl = document.getElementById('wcd-hint');
     if (hintEl) {
         hintEl.innerHTML = max > 0
-            ? `<b>主卡 ${escapeWalletText(mainDef.name)}</b> 可提现 <b>¥${walletFormatAmount(max)}</b>`
-            : `<b>主卡 ${escapeWalletText(mainDef.name)}</b> 暂无可提现余额，先充值或等收款`;
+            ? `<b>零钱</b> 可提现 <b>¥${walletFormatAmount(max)}</b>`
+            : '<b>零钱</b> 暂无可提现余额，先充值或等收款';
     }
     const amountInput = document.getElementById('wcd-amount');
     if (amountInput) amountInput.placeholder = max > 0 ? `最多 ¥${walletFormatAmount(max)}` : '提现金额';
@@ -769,9 +907,7 @@ function renderWalletWithdrawSheet() {
 function openWalletWithdrawSheet() {
     const modal = document.getElementById('wallet-withdraw-modal');
     if (!modal) return;
-    const state = getWalletState();
-    const toId = WALLET_CARD_DEFS.map((def) => def.id).find((id) => id !== state.mainCardId) || '';
-    walletWithdrawDraft = { to: toId };
+    walletWithdrawDraft = { to: WALLET_CARD_DEFS[0].id };
     const amountInput = document.getElementById('wcd-amount');
     if (amountInput) amountInput.value = '';
     renderWalletWithdrawSheet();
@@ -792,19 +928,19 @@ function confirmWalletWithdraw() {
         return;
     }
     if (!toId) {
-        showToast('请选择一张卡提现进去');
+        showToast('请选择一张银行卡');
         return;
     }
     const result = Wallet.withdrawToCard(toId, amount);
     if (!result.ok) {
-        if (result.reason === 'insufficient') showToast('主卡余额不足，先充值或等收款');
-        else showToast('提现失败，请检查卡片和金额');
+        if (result.reason === 'insufficient') showToast('零钱余额不足，先充值或等收款');
+        else showToast('提现失败，请检查银行卡和金额');
         return;
     }
     const toDef = walletCardDef(toId);
     closeWalletWithdrawSheet();
     renderWalletScreen();
-    showToast(`已从主卡提现 ¥${walletFormatAmount(amount)} 到${toDef.name}`);
+    showToast(`已从零钱提现 ¥${walletFormatAmount(amount)} 到${toDef.name}`);
 }
 
 /* ---------- 钱包设置（主卡 / 换色） ---------- */
@@ -821,7 +957,35 @@ function closeWalletSettingsSheet() {
     if (modal) modal.classList.remove('visible');
 }
 
-/* ---------- 自定义卡色 ---------- */
+/* ---------- 自定义卡面：React Bits ReflectiveCard 外观 ---------- */
+
+function walletFormatLookValue(value, digits) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '';
+    let text = n.toFixed(Math.max(0, digits || 0));
+    if (text.indexOf('.') >= 0) text = text.replace(/\.?0+$/, '');
+    return text;
+}
+
+const WALLET_LOOK_SLIDERS = [
+    { id: 'wcc-metalness', key: 'metalness', digits: 2 },
+    { id: 'wcc-roughness', key: 'roughness', digits: 2 },
+    { id: 'wcc-blur', key: 'blurStrength', digits: 0 },
+    { id: 'wcc-glare', key: 'glare', digits: 2 },
+    { id: 'wcc-shine', key: 'shine', digits: 2 },
+    { id: 'wcc-grayscale', key: 'grayscale', digits: 2 },
+    { id: 'wcc-warp', key: 'warp', digits: 2 },
+    { id: 'wcc-warp-scale', key: 'warpScale', digits: 2 },
+    { id: 'wcc-bevel', key: 'bevel', digits: 1 },
+    { id: 'wcc-tilt', key: 'tiltStrength', digits: 0 },
+    { id: 'wcc-corner', key: 'radius', digits: 0 }
+];
+
+function walletTintSwatch(hex) {
+    const base = normalizeWalletColor(hex);
+    if (!base) return '#ffffff';
+    return `linear-gradient(135deg, ${walletMixHex(base, '#ffffff', 0.46)} 0%, ${base} 48%, ${walletMixHex(base, '#000000', 0.26)} 100%)`;
+}
 
 function renderWalletColorSheet() {
     const state = getWalletState();
@@ -829,17 +993,24 @@ function renderWalletColorSheet() {
     if (!def) return;
     const card = walletCardOf(state, def.id) || { color: '' };
     const current = normalizeWalletColor(card.color);
+    const look = walletCardLook(card);
 
     const titleEl = document.getElementById('wcc-title');
-    if (titleEl) titleEl.textContent = `给 ${def.name} 换个颜色`;
+    if (titleEl) titleEl.textContent = `自定义 ${def.name}`;
+
+    const presetEl = document.getElementById('wcc-presets');
+    if (presetEl) {
+        presetEl.innerHTML = WALLET_LOOK_PRESETS.map((item) => (
+            `<button class="wcc-chip${look.preset === item.id ? ' active' : ''}" type="button" data-wcc-preset="${item.id}">${escapeWalletText(item.name)}<em>${escapeWalletText(item.en)}</em></button>`
+        )).join('');
+    }
 
     const grid = document.getElementById('wcc-grid');
     if (grid) {
         grid.innerHTML = WALLET_COLOR_PRESETS.map((preset) => {
-            const vars = walletCardColorVars(preset.hex);
-            const active = current === preset.hex;
+            const active = normalizeWalletColor(current) === preset.hex;
             return `<button class="wcc-swatch${active ? ' active' : ''}" type="button" data-wcc-color="${preset.hex}" aria-label="${escapeWalletText(preset.name)}" title="${escapeWalletText(preset.name)}">
-                <span class="wcc-swatch-inner" style="background:${vars ? vars['--uw-grad'] : preset.hex}"></span>
+                <span class="wcc-swatch-inner" style="background:${walletTintSwatch(preset.hex)}"></span>
             </button>`;
         }).join('');
     }
@@ -847,57 +1018,262 @@ function renderWalletColorSheet() {
     const picker = document.getElementById('wcc-picker');
     const hexEl = document.getElementById('wcc-custom-hex');
     const dotEl = document.getElementById('wcc-custom-dot');
-    const previewHex = current || normalizeWalletColor(def.id === 'paypal' ? '#a9cfef' : (def.id === 'wise' ? '#2b2b2b' : '#ccd1d8'));
-    if (picker) picker.value = previewHex;
-    if (hexEl) hexEl.textContent = (current || '原色').toUpperCase();
-    if (dotEl) dotEl.style.background = current ? walletCardColorVars(current)['--uw-grad'] : def.grad;
+    const baseHex = normalizeWalletColor(def.baseHex) || '#ffffff';
+    if (picker) picker.value = current || baseHex;
+    if (hexEl) hexEl.textContent = current ? current.toUpperCase() : '原色';
+    if (dotEl) dotEl.style.background = walletTintSwatch(current || baseHex);
+
+    const themeEl = document.getElementById('wcc-theme');
+    if (themeEl) {
+        themeEl.innerHTML = WALLET_LOOK_THEMES.map((item) => (
+            `<button class="wcc-chip${look.theme === item.id ? ' active' : ''}" type="button" data-wcc-theme="${item.id}">${escapeWalletText(item.name)}</button>`
+        )).join('');
+    }
+
+    const sourceEl = document.getElementById('wcc-source');
+    if (sourceEl) {
+        const sources = [
+            { id: 'video', name: '官方视频反射' },
+            { id: 'studio', name: '静默影棚' },
+            { id: 'camera', name: '摄像头' }
+        ];
+        sourceEl.innerHTML = sources.map((item) => (
+            `<button class="wcc-chip${look.source === item.id ? ' active' : ''}" type="button" data-wcc-source="${item.id}">${escapeWalletText(item.name)}</button>`
+        )).join('');
+    }
+
+    WALLET_LOOK_SLIDERS.forEach((item) => {
+        const input = document.getElementById(item.id);
+        const label = document.getElementById(item.id + '-val');
+        if (input) input.value = String(look[item.key]);
+        if (label) label.textContent = walletFormatLookValue(look[item.key], item.digits);
+    });
+
+    const togglesEl = document.getElementById('wcc-toggles');
+    if (togglesEl) {
+        const toggles = [
+            { key: 'enableTilt', name: '指针倾斜', on: look.enableTilt },
+            { key: 'intro', name: '入场扫光', on: look.intro }
+        ];
+        togglesEl.innerHTML = toggles.map((item) => (
+            `<button class="wcc-chip${item.on ? ' active' : ''}" type="button" data-wcc-toggle="${item.key}">${escapeWalletText(item.name)} · ${item.on ? '开' : '关'}</button>`
+        )).join('');
+    }
+
+    walletSyncLookPreview();
 }
 
 function openWalletColorSheet(cardId) {
     const modal = document.getElementById('wallet-color-modal');
     if (!modal || !walletCardDef(cardId)) return;
     walletColorCardId = cardId;
-    renderWalletColorSheet();
     modal.classList.add('visible');
+    renderWalletColorSheet();
 }
 
 function closeWalletColorSheet() {
+    walletDestroyLookPreview();
     const modal = document.getElementById('wallet-color-modal');
     if (modal) modal.classList.remove('visible');
     walletColorCardId = '';
 }
 
-/* ---------- 卡片放大预览 ---------- */
+/* ---------- React Bits ReflectiveCard 银行卡挂载（主页 / 支付选卡 / 放大预览 / 实时预览） ---------- */
+
+function walletBankInfo(def) {
+    return {
+        id: def.id,
+        name: def.name,
+        short: def.short,
+        number: def.number,
+        hotline: def.hotline,
+        wordmark: def.wordmark,
+        logoColor: def.logoColor
+    };
+}
+
+// 摄像头实时反射只在钱包页可见、App 在前台时才开启；离开钱包页 / 切到后台自动停掉摄像头
+function walletCameraAllowed() {
+    return walletScreenActive && !document.hidden;
+}
+
+function walletEffectiveLook(card) {
+    const look = walletCardLook(card);
+    if (look.source === 'camera' && !walletCameraAllowed()) look.source = 'video';
+    return look;
+}
+
+// 摄像头实时反射：没有权限 / 没有摄像头时回落为官方视频反射（与官方 demo 行为一致）
+function walletHandleWebcamError(cardId) {
+    const state = getWalletState();
+    const card = walletCardOf(state, cardId);
+    if (!card || walletCardLook(card).source !== 'camera') return;
+    Wallet.setCardLook(cardId, { source: 'video' });
+    if (typeof showToast === 'function') showToast('摄像头不可用，已切换为视频反射', 2200);
+    if (walletColorCardId === cardId) {
+        const modal = document.getElementById('wallet-color-modal');
+        if (modal && modal.classList.contains('visible')) renderWalletColorSheet();
+    }
+}
+
+function walletReflectiveOptions(def, card, variant, extra) {
+    return {
+        bank: walletBankInfo(def),
+        holder: 'Fanxiaoqian',
+        expiry: '09/29',
+        tint: walletCardBaseHex(def.id, card),
+        look: walletEffectiveLook(card),
+        variant: variant || 'stack',
+        flippable: !!(extra && extra.flippable),
+        onWebcamError: () => walletHandleWebcamError(def.id)
+    };
+}
+
+function walletFallbackBankMarkup(options) {
+    const bg = normalizeWalletColor(options.tint) || '#e7e7ea';
+    return `<div class="rc-fallback-bank" style="--rc-fallback-bg:${bg}">
+        <b>${escapeWalletText(options.bank.short)}</b>
+        <span>${escapeWalletText(options.bank.number)}</span>
+    </div>`;
+}
+
+function walletMountBankCard(host, options) {
+    if (!host) return null;
+    if (window.ReflectiveCardKit && typeof window.ReflectiveCardKit.mountBankCard === 'function') {
+        try {
+            return window.ReflectiveCardKit.mountBankCard(host, options);
+        } catch (err) {
+            console.warn('[wallet] ReflectiveCard 挂载失败，使用静态卡面兜底', err);
+        }
+    }
+    host.innerHTML = walletFallbackBankMarkup(options);
+    return null;
+}
+
+function walletSyncStackCard(el, cardState) {
+    if (!el || !el.isConnected) return;
+    const id = walletDetectCardId(el);
+    if (!id) return;
+    const def = walletCardDef(id);
+    if (!def) return;
+    const card = cardState || { id, balance: 0, color: '' };
+    const options = walletReflectiveOptions(def, card, 'stack');
+    if (el.__rcHandle) {
+        try {
+            el.__rcHandle.update(options);
+        } catch (err) {
+            console.warn('[wallet] 更新钱包银行卡失败', err);
+        }
+        return;
+    }
+    el.innerHTML = '';
+    el.__rcHandle = walletMountBankCard(el, options);
+}
+
+let walletPreviewHandle = null;
+let walletPreviewCardId = '';
+let walletLookPreviewHandle = null;
+
+// 钱包页可见状态变化 / App 前后台切换时，刷新所有 ReflectiveCard 实例（停止或恢复摄像头实时反射）
+function walletSyncCameraLifecycle() {
+    const state = getWalletState();
+    const uwWallet = document.getElementById('uw-wallet');
+    if (uwWallet) {
+        uwWallet.querySelectorAll('.uw-card').forEach((el) => {
+            const id = walletDetectCardId(el);
+            if (!id) return;
+            walletSyncStackCard(el, walletCardOf(state, id) || { id, balance: 0, color: '' });
+        });
+    }
+    if (walletLookPreviewHandle && walletColorCardId) {
+        const def = walletCardDef(walletColorCardId);
+        const card = walletCardOf(state, walletColorCardId);
+        if (def && card) {
+            try { walletLookPreviewHandle.update(walletReflectiveOptions(def, card, 'sheet')); } catch (e) {}
+        }
+    }
+    if (walletPreviewHandle && walletPreviewCardId) {
+        const def = walletCardDef(walletPreviewCardId);
+        const card = walletCardOf(state, walletPreviewCardId);
+        if (def && card) {
+            try { walletPreviewHandle.update(walletReflectiveOptions(def, card, 'preview', { flippable: true })); } catch (e) {}
+        }
+    }
+}
+
+function walletDestroyLookPreview() {
+    if (walletLookPreviewHandle) {
+        try { walletLookPreviewHandle.destroy(); } catch (e) {}
+        walletLookPreviewHandle = null;
+    }
+    const stage = document.getElementById('wcc-live-stage');
+    if (stage) stage.innerHTML = '';
+}
+
+function walletSyncLookPreview() {
+    if (!walletColorCardId) return;
+    const stage = document.getElementById('wcc-live-stage');
+    if (!stage) return;
+    const state = getWalletState();
+    const def = walletCardDef(walletColorCardId);
+    const card = walletCardOf(state, walletColorCardId);
+    if (!def || !card) return;
+    const options = walletReflectiveOptions(def, card, 'sheet');
+    if (!walletLookPreviewHandle) {
+        stage.innerHTML = '';
+        const host = document.createElement('div');
+        host.className = 'wcc-live-card';
+        stage.appendChild(host);
+        walletLookPreviewHandle = walletMountBankCard(host, options);
+        return;
+    }
+    try {
+        walletLookPreviewHandle.update(options);
+    } catch (err) {
+        console.warn('[wallet] 外观定制实时预览更新失败', err);
+    }
+}
+
+function walletDestroyPreviewHandle() {
+    if (walletPreviewHandle) {
+        try { walletPreviewHandle.destroy(); } catch (e) {}
+        walletPreviewHandle = null;
+    }
+    walletPreviewCardId = '';
+    const stage = document.getElementById('wcp-stage');
+    if (stage) stage.innerHTML = '';
+}
 
 function openWalletCardPreview(cardId, sourceEl) {
     const overlay = document.getElementById('wallet-card-preview');
     const stage = document.getElementById('wcp-stage');
-    if (!overlay || !stage || !sourceEl) return;
+    if (!overlay || !stage) return;
     const state = getWalletState();
     const card = walletCardOf(state, cardId);
     const def = walletCardDef(cardId);
     if (!card || !def) return;
 
-    // 克隆真实卡面（含自定义颜色的内联变量），去掉九宫格 hover 层，放大后和钱包里长得一模一样
-    const node = sourceEl.cloneNode(true);
-    node.querySelectorAll('.uw-tr').forEach((el) => el.remove());
-    node.removeAttribute('data-slot');
-    node.classList.add('wcp-card');
-    node.querySelectorAll('canvas.uw-metal-canvas').forEach((c) => c.remove());
-    node.classList.remove('uw-metal-live');
-    stage.innerHTML = '';
-    stage.appendChild(node);
-    metalInitCard(node);
+    walletDestroyPreviewHandle();
+    walletPreviewCardId = cardId;
 
     const nameEl = document.getElementById('wcp-name');
-    if (nameEl) nameEl.textContent = `${def.name} · ${state.mainCardId === cardId ? '主卡' : '副卡'}`;
+    if (nameEl) nameEl.textContent = def.name;
     const balEl = document.getElementById('wcp-balance');
     if (balEl) balEl.textContent = `¥${walletFormatAmount(card.balance)}`;
 
     overlay.classList.add('visible');
     overlay.setAttribute('aria-hidden', 'false');
-    // 双 rAF 等 display 生效后再加 .shown，让卡片从扇形里的位置弹出来放大
-    requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add('shown')));
+
+    // 立刻挂载（不等 rAF，避免部分 WebView / 后台标签页里 rAF 暂停导致一直空白）
+    const host = document.createElement('div');
+    host.className = 'wcp-card-host';
+    stage.appendChild(host);
+    walletPreviewHandle = walletMountBankCard(host, walletReflectiveOptions(def, card, 'preview', { flippable: true }));
+
+    setTimeout(() => {
+        if (overlay.classList.contains('visible')) overlay.classList.add('shown');
+    }, 30);
+    void sourceEl;
 }
 
 function closeWalletCardPreview(keepOpen) {
@@ -909,17 +1285,31 @@ function closeWalletCardPreview(keepOpen) {
     const uw = document.getElementById('uw-wallet');
     if (uw && !keepOpen) uw.classList.remove('uw-open');
     setTimeout(() => {
-        if (!overlay.classList.contains('visible')) {
-            const stage = document.getElementById('wcp-stage');
-            if (stage) stage.innerHTML = '';
-        }
-    }, 380);
+        if (overlay.classList.contains('visible')) return;
+        walletDestroyPreviewHandle();
+    }, 340);
 }
+
 /* ---------- 初始化 ---------- */
 
 function setupWalletApp() {
     if (window.__walletAppReady) return;
     window.__walletAppReady = true;
+
+    // 钱包页可见性：离开钱包页面 / App 退到后台时停掉摄像头实时反射，回来再恢复
+    const walletScreenEl = document.getElementById('wallet-screen');
+    walletScreenActive = !!(walletScreenEl && walletScreenEl.classList.contains('active'));
+    if (walletScreenEl && window.MutationObserver) {
+        new MutationObserver(() => {
+            const active = walletScreenEl.classList.contains('active');
+            if (active === walletScreenActive) return;
+            walletScreenActive = active;
+            walletSyncCameraLifecycle();
+        }).observe(walletScreenEl, { attributes: true, attributeFilter: ['class'] });
+    }
+    document.addEventListener('visibilitychange', () => {
+        walletSyncCameraLifecycle();
+    });
 
     const backBtn = document.getElementById('wallet-back-btn');
     if (backBtn) backBtn.addEventListener('click', () => switchScreen('home-screen'));
@@ -942,8 +1332,14 @@ function setupWalletApp() {
             uwWallet.classList.remove('uw-open');
         });
     }
-    const previewOverlay = document.getElementById('wallet-card-preview');
-    if (previewOverlay) previewOverlay.addEventListener('click', () => closeWalletCardPreview(false));
+    const previewClose = document.getElementById('wcp-close');
+    if (previewClose) previewClose.addEventListener('click', (event) => {
+        event.stopPropagation();
+        closeWalletCardPreview(false);
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeWalletCardPreview(false);
+    });
 
     const rechargeBtn = document.getElementById('wallet-recharge-btn');
     if (rechargeBtn) rechargeBtn.addEventListener('click', openWalletRechargeSheet);
@@ -965,7 +1361,7 @@ function setupWalletApp() {
     if (wcdTo) {
         wcdTo.addEventListener('click', (event) => {
             const btn = event.target.closest('[data-wcd-card]');
-            if (!btn || btn.disabled || btn.classList.contains('is-main')) return;
+            if (!btn || btn.disabled) return;
             const id2 = btn.dataset.wcdCard;
             if (!id2 || walletWithdrawDraft.to === id2) return;
             walletWithdrawDraft.to = id2;
@@ -977,13 +1373,12 @@ function setupWalletApp() {
         wcdAll.addEventListener('click', () => {
             const amountInput = document.getElementById('wcd-amount');
             if (!amountInput) return;
-            const mainCard = walletCardOf(getWalletState(), getWalletState().mainCardId);
-            const max = mainCard ? Number(mainCard.balance) || 0 : 0;
+            const max = Number(getWalletState().balance) || 0;
             amountInput.value = max > 0 ? String(max) : '';
         });
     }
 
-    // 右上角设置：主卡 / 副卡 / 换色
+    // 右上角设置：我的银行卡 / 换色（不再有主卡、副卡）
     const settingsBtn = document.getElementById('wallet-settings-btn');
     if (settingsBtn) settingsBtn.addEventListener('click', openWalletSettingsSheet);
     const wsetDone = document.getElementById('wset-done');
@@ -995,25 +1390,16 @@ function setupWalletApp() {
         });
     }
 
-    // 我的卡片列表：设为主卡 / 换颜色
+    // 我的银行卡列表：换颜色
     const cardList = document.getElementById('wallet-card-list');
     if (cardList) {
         cardList.addEventListener('click', (event) => {
-            const mainBtn = event.target.closest('[data-card-main]');
-            if (mainBtn) {
-                const id = mainBtn.dataset.cardMain;
-                if (Wallet.setMainCard(id)) {
-                    const def = walletCardDef(id);
-                    showToast(`已把${def ? def.name : '这张卡'}设为主卡，收款都进这张卡`);
-                }
-                return;
-            }
             const colorBtn = event.target.closest('[data-card-color]');
             if (colorBtn) openWalletColorSheet(colorBtn.dataset.cardColor);
         });
     }
 
-    // 换色面板
+    // 外观定制面板：金属预设 / 卡面颜色 / 金属底色 / 反射参数 / 交互开关
     const wccGrid = document.getElementById('wcc-grid');
     if (wccGrid) {
         wccGrid.addEventListener('click', (event) => {
@@ -1031,21 +1417,85 @@ function setupWalletApp() {
             renderWalletColorSheet();
         });
     }
-    const wccReset = document.getElementById('wcc-reset');
-    if (wccReset) {
-        wccReset.addEventListener('click', () => {
+
+    const wccModal = document.getElementById('wallet-color-modal');
+    if (wccModal) {
+        wccModal.addEventListener('click', (event) => {
+            if (event.target === wccModal) {
+                closeWalletColorSheet();
+                return;
+            }
+            if (event.target.closest('#wcc-done')) {
+                closeWalletColorSheet();
+                showToast('已保存外观');
+                return;
+            }
             if (!walletColorCardId) return;
-            Wallet.setCardColor(walletColorCardId, '');
-            renderWalletColorSheet();
-            showToast('已恢复原来的卡面颜色');
+            if (event.target.closest('#wcc-reset')) {
+                Wallet.setCardColor(walletColorCardId, '');
+                Wallet.setCardLook(walletColorCardId, Object.assign({}, WALLET_LOOK_DEFAULTS));
+                renderWalletColorSheet();
+                showToast('已恢复默认外观');
+                return;
+            }
+            const presetBtn = event.target.closest('[data-wcc-preset]');
+            if (presetBtn) {
+                const preset = WALLET_LOOK_PRESETS.find((item) => item.id === presetBtn.dataset.wccPreset);
+                if (!preset) return;
+                const state = getWalletState();
+                const current = walletCardLook(walletCardOf(state, walletColorCardId));
+                const material = Object.assign({}, WALLET_LOOK_DEFAULTS, WALLET_LOOK_BASE, preset.patch, { preset: preset.id });
+                Wallet.setCardLook(walletColorCardId, {
+                    preset: preset.id,
+                    metalness: material.metalness,
+                    roughness: material.roughness,
+                    blurStrength: material.blurStrength,
+                    grayscale: material.grayscale,
+                    warp: material.warp,
+                    warpScale: material.warpScale,
+                    shine: material.shine,
+                    bevel: material.bevel,
+                    glare: material.glare,
+                    theme: current.theme,
+                    tiltStrength: current.tiltStrength,
+                    radius: current.radius,
+                    enableTilt: current.enableTilt,
+                    intro: current.intro
+                });
+                if (preset.tint) Wallet.setCardColor(walletColorCardId, preset.tint);
+                renderWalletColorSheet();
+                return;
+            }
+            const themeBtn = event.target.closest('[data-wcc-theme]');
+            if (themeBtn) {
+                Wallet.setCardLook(walletColorCardId, { theme: themeBtn.dataset.wccTheme });
+                renderWalletColorSheet();
+                return;
+            }
+            const sourceBtn = event.target.closest('[data-wcc-source]');
+            if (sourceBtn) {
+                Wallet.setCardLook(walletColorCardId, { source: sourceBtn.dataset.wccSource });
+                renderWalletColorSheet();
+                return;
+            }
+            const toggleBtn = event.target.closest('[data-wcc-toggle]');
+            if (toggleBtn) {
+                const key = toggleBtn.dataset.wccToggle;
+                const state = getWalletState();
+                const current = walletCardLook(walletCardOf(state, walletColorCardId));
+                Wallet.setCardLook(walletColorCardId, { [key]: !current[key] });
+                renderWalletColorSheet();
+                return;
+            }
         });
-    }
-    const wccDone = document.getElementById('wcc-done');
-    if (wccDone) wccDone.addEventListener('click', closeWalletColorSheet);
-    const wccOverlay = document.getElementById('wallet-color-modal');
-    if (wccOverlay) {
-        wccOverlay.addEventListener('click', (event) => {
-            if (event.target === wccOverlay) closeWalletColorSheet();
+        wccModal.addEventListener('input', (event) => {
+            if (!walletColorCardId) return;
+            const target = event.target;
+            if (!target || !target.id) return;
+            const slider = WALLET_LOOK_SLIDERS.find((item) => item.id === target.id);
+            if (!slider) return;
+            Wallet.setCardLook(walletColorCardId, { [slider.key]: Number(target.value) });
+            renderWalletColorSheet();
         });
     }
 
@@ -1107,7 +1557,6 @@ function setupWalletApp() {
     });
 
     renderWalletScreen();
-    document.querySelectorAll('#uw-wallet .uw-card').forEach((c) => metalInitCard(c));
 }
 
 window.openWalletScreen = openWalletScreen;
@@ -1117,199 +1566,3 @@ window.Wallet = Wallet;
 document.addEventListener('DOMContentLoaded', () => {
     setupWalletApp();
 });
-
-/* ---------- 卡面金属：WebGL2 光滑卡面着色器 ----------
- * 光滑金属卡面：无拉丝纹理、无反光带，只有柔和的顶亮底沉渐变 +
- * 很克制的「追光」：一团大范围柔光跟着手指/鼠标走，没碰时自己慢慢游走。
- * 无 WebGL2 时自动退回原来的 CSS 渐变（.uw-metal-live 不会加上）。
- */
-const METAL_VERT_SRC = `#version 300 es
-in vec2 a_pos;
-void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }`;
-
-const METAL_FRAG_SRC = `#version 300 es
-precision highp float;
-uniform vec2 u_res;
-uniform vec2 u_size;
-uniform vec2 u_pointer;
-uniform float u_time;
-uniform int u_finish;
-out vec4 outColor;
-
-vec3 paint(vec2 uv){
-    float aspect = u_size.x / max(u_size.y, 1.0);
-    vec2 p = vec2((uv.x - .5) * aspect, uv.y - .5);
-
-    /* 光滑卡面：柔和的顶亮底沉渐变 */
-    float env = mix(1.06, .90, smoothstep(0., 1., uv.y));
-    env *= 1. + .035 * (-p.x);
-
-    /* 追光：一团很柔的柔光（无硬边、无光带），亮度克制 */
-    vec2 q = vec2((uv.x - u_pointer.x) * aspect, (uv.y - u_pointer.y) * 1.25);
-    float d = length(q);
-    float spot = smoothstep(.70, .0, d);
-    float core = smoothstep(.26, .0, d);
-    env += spot * .07 + core * .055;
-
-    vec3 base;
-    if (u_finish == 0) base = vec3(.775, .795, .83);
-    else if (u_finish == 2) base = vec3(.675, .82, .935);
-    else if (u_finish == 4) base = vec3(.185, .195, .22);
-    else base = vec3(.78, .78, .80);
-
-    vec3 c = base * env;
-    return c;
-}
-
-void main(){
-    vec2 uv = gl_FragCoord.xy / u_res;
-    uv.y = 1. - uv.y;
-    vec3 c = paint(uv);
-    outColor = vec4(clamp(c, 0., 1.), 1.);
-}`;
-
-const METAL_KINDS = {
-    stripe: { finish: 0, amount: 1.0 },
-    paypal: { finish: 2, amount: 1.0 },
-    wise: { finish: 4, amount: 0.95 }
-};
-
-const metalJobs = [];
-let metalRafId = 0;
-let metalOverrideTime = null;
-
-function metalCompile(gl, type, src) {
-    const sh = gl.createShader(type);
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-        gl.deleteShader(sh);
-        return null;
-    }
-    return sh;
-}
-
-function metalDispose(job) {
-    if (!job || job.dead) return;
-    job.dead = true;
-    const idx = metalJobs.indexOf(job);
-    if (idx >= 0) metalJobs.splice(idx, 1);
-    try {
-        const ext = job.gl.getExtension('WEBGL_lose_context');
-        if (ext) ext.loseContext();
-    } catch (e) { /* ignore */ }
-}
-
-function metalDraw(job, timeSec) {
-    const canvas = job.canvas;
-    if (!canvas.isConnected) { metalDispose(job); return; }
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.round(rect.width);
-    const h = Math.round(rect.height);
-    if (w < 12 || h < 12) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.6);
-    const pw = Math.round(w * dpr);
-    const ph = Math.round(h * dpr);
-    if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
-    }
-    const gl = job.gl;
-    gl.viewport(0, 0, pw, ph);
-    gl.useProgram(job.program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, job.buffer);
-    gl.enableVertexAttribArray(job.aPos);
-    gl.vertexAttribPointer(job.aPos, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(job.uRes, pw, ph);
-    gl.uniform2f(job.uSize, w, h);
-    gl.uniform1f(job.uTime, timeSec);
-    gl.uniform1i(job.uFinish, job.kind.finish);
-    // 追光位置：碰着卡面时跟手指/鼠标走，没碰时自己慢慢游走
-    const px = job.hasPointer ? job.pointerX : 0.5 + 0.30 * Math.sin(timeSec * 0.32);
-    const py = job.hasPointer ? job.pointerY : 0.46 + 0.24 * Math.cos(timeSec * 0.23);
-    gl.uniform2f(job.uPointer, px, 1 - py);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-}
-
-function metalLoop() {
-    if (metalRafId) return;
-    const tick = (now) => {
-        metalRafId = 0;
-        const frozen = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const timeSec = metalOverrideTime != null ? metalOverrideTime : (frozen ? 1.4 : now / 1000);
-        for (let i = metalJobs.length - 1; i >= 0; i--) metalDraw(metalJobs[i], timeSec);
-        if (metalJobs.length) metalRafId = requestAnimationFrame(tick);
-    };
-    metalRafId = requestAnimationFrame(tick);
-}
-
-function metalInitCard(cardEl) {
-    if (!cardEl) return null;
-    if (cardEl.classList.contains('uw-custom')) return null;
-    const kindName = cardEl.classList.contains('stripe') ? 'stripe'
-        : cardEl.classList.contains('wise') ? 'wise'
-        : cardEl.classList.contains('paypal') ? 'paypal' : null;
-    if (!kindName) return null;
-    const tilt = cardEl.querySelector('.uw-fc-tilt');
-    if (!tilt) return null;
-    const existing = tilt.querySelector(':scope > canvas.uw-metal-canvas');
-    if (existing && existing.__metalJob && !existing.__metalJob.dead) return existing.__metalJob;
-
-    let canvas = existing || document.createElement('canvas');
-    canvas.className = 'uw-metal-canvas';
-    canvas.setAttribute('aria-hidden', 'true');
-    let gl = null;
-    try { gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' }); } catch (e) { gl = null; }
-    if (!gl) { if (existing) existing.remove(); return null; }
-    if (!existing) tilt.insertBefore(canvas, tilt.firstChild);
-
-    const vs = metalCompile(gl, gl.VERTEX_SHADER, METAL_VERT_SRC);
-    const fs = metalCompile(gl, gl.FRAGMENT_SHADER, METAL_FRAG_SRC);
-    if (!vs || !fs) { if (!existing) canvas.remove(); return null; }
-    const program = gl.createProgram();
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-    gl.deleteShader(vs); gl.deleteShader(fs);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { if (!existing) canvas.remove(); return null; }
-
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-
-    const job = {
-        canvas, gl, program, buffer, kind: METAL_KINDS[kindName],
-        aPos: gl.getAttribLocation(program, 'a_pos'),
-        uRes: gl.getUniformLocation(program, 'u_res'),
-        uSize: gl.getUniformLocation(program, 'u_size'),
-        uTime: gl.getUniformLocation(program, 'u_time'),
-        uPointer: gl.getUniformLocation(program, 'u_pointer'),
-        uFinish: gl.getUniformLocation(program, 'u_finish'),
-        hasPointer: false, pointerX: 0.5, pointerY: 0.46, dead: false
-    };
-    canvas.__metalJob = job;
-    cardEl.classList.add('uw-metal-live');
-
-    // 手指/鼠标在卡面上滑动时，追光跟着走（不影响点击）
-    const onMove = (ev) => {
-        const r = canvas.getBoundingClientRect();
-        if (r.width < 1 || r.height < 1) return;
-        job.pointerX = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
-        job.pointerY = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
-        job.hasPointer = true;
-    };
-    const onLeave = () => { job.hasPointer = false; };
-    cardEl.addEventListener('pointermove', onMove, { passive: true });
-    cardEl.addEventListener('pointerleave', onLeave, { passive: true });
-    cardEl.addEventListener('pointercancel', onLeave, { passive: true });
-
-    metalJobs.push(job);
-    metalLoop();
-    return job;
-}
-
-window.__walletMetal = {
-    jobs: metalJobs,
-    setTime(sec) { metalOverrideTime = sec; },
-    clearTime() { metalOverrideTime = null; }
-};

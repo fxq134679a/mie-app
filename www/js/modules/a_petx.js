@@ -163,6 +163,209 @@
         k: 'em:' + id, n: EMN[id][0], g: 'em', f: 'emotes/' + id + '.gif', d: EMN[id][1],
     }));
 
+    /* ---------- 二·六·二、外援三包（2026-12-25 补录：本机 pet/ 原先没有的动画） ---------- */
+    /* ClawdMoji（afspies/ClawdMoji，MIT）：128×128 透明底 Slack 表情动图，24 只 */
+    const MOJI_RAW = [
+        ['base', '原版小克', '12×8 像素网格的原版 Clawdster，静态图，一切从这只开始。', 'clawd_emoji.png'],
+        ['fire', '淡定着火', '身后是 Doom-fire 实时烧出来的火，它一脸平静：没事，都挺好。', 'clawd_fire.gif'],
+        ['rain', '伦敦小克', '乌云压在头顶，斜雨和地面水花一起下，无缝循环。', 'clawd_rain.gif'],
+        ['surf', '冲浪小克', '踩着红冲浪板冲下浪头，板尾还甩出水花。', 'clawd_surf.gif'],
+        ['mariachi', '墨西哥小克', '大草帽一戴，两只沙锤摇起来，还带左右踏步。', 'clawd_mariachi.gif'],
+        ['bugcatcher', '捉蝴蝶小克', '戴探险帽、挎小包，挥着网兜追一只总差一点的蝴蝶。', 'clawd_bugcatcher.gif'],
+        ['robinhood', '罗宾汉小克', '拉满弓、放箭、再抽一支——射箭循环。', 'clawd_robinhood.gif'],
+        ['dealwithit', '墨镜小克', '墨镜啪地落下，GTA 式 Deal with it 定格。', 'clawd_dealwithit.gif'],
+        ['notclawd', '绝对不是小克', '眼镜、假鼻子、小胡子——这伪装绝对没人认得出来。', 'clawd_notclawd.gif'],
+        ['downunder', '南半球小克', '倒挂着的南半球小克，头顶是闪烁的南十字星。', 'clawd_downunder.gif'],
+        ['corkhat', '软木帽小克', '澳洲农夫软木帽，帽穗晃来晃去，苍蝇就是落不下来。', 'clawd_corkhat.gif'],
+        ['barbie', '烧烤小克', '澳洲小烧烤，翻着香肠的 Barbie 现场。', 'clawd_barbie.gif'],
+        ['moonlight', '月夜小克', '在大月牙下面的小山坡上打瞌睡。', 'clawd_moonlight.gif'],
+        ['love', '爱心小克', '头顶冒出一颗心，举手把它送走，心飘远后爆开。', 'clawd_love.gif'],
+        ['mad', '生气小克', '眼睛变成白热红缝，两道红光直接射出画面。', 'clawd_mad.gif'],
+        ['clawd9000', '小克 9000', '红色大镜头、炭黑面罩——HAL 9000，抱歉我不能那么做。', 'clawd_9000.gif'],
+        ['clown', '小丑小克', '彩虹爆炸头、波点领结、大红鼻子，一圈还捏两下。', 'clawd_clown.gif'],
+        ['melting', '融化小克', '从腿开始化掉，最后摊成一滩：没事，一切都好。', 'clawd_melting.gif'],
+        ['sushi', '寿司小克', '它不是来吃寿司的——它自己就是那贯握寿司，筷子来了。', 'clawd_sushi.gif'],
+        ['detective', '侦探小克', '猎鹿帽一戴，放大镜一抬，一只眼眯起另一只变得老大。', 'clawd_detective.gif'],
+        ['santa', '圣诞小克', '捧着圣诞礼物，盒盖弹开、金光闪闪，忍不住偷看。', 'clawd_santa.gif'],
+        ['unclesam', '山姆大叔小克', '星条旗前，燕尾服领结、伸手指着你，高帽晚半拍才落下。', 'clawd_unclesam.gif'],
+        ['birthday', '许愿小克', '对着大蛋糕深吸一口气吹灭所有蜡烛——蜡烛又自己亮回来。', 'clawd_birthday.gif'],
+        ['cakeaboo', '蛋糕惊喜小克', '从多层大蛋糕里蹦出来，彩带彩屑炸开，再沉回去来第二轮。', 'clawd_cakeaboo.gif'],
+    ];
+    const MOJI = MOJI_RAW.map((x) => ({
+        k: 'cm:' + x[0], n: x[1], g: 'moji', d: x[2], f: 'clawdmoji/' + x[3], ext: 1,
+    }));
+
+    /* Clawd Pets（abderrahimghazali/clawd-pet，MIT）：纯 CSS 动画 SVG，只收本机没有的 149 张
+       （另有 15 张与本机旧图同名，没覆盖也没重收） */
+    const CPET_CAT = { emotions: '情绪', activities: '日常活动', working: '干活', seasonal: '节日季节', 'http-status': 'HTTP 状态码' };
+    const CPET_CATS = ['emotions', 'activities', 'working', 'seasonal', 'http-status'];
+    const CPET_RAW = [
+        ['angry', '生气', '气鼓鼓地眯起眼，头顶直冒热气。', 'emotions'],
+        ['bored', '无聊', '眼神放空，慢吞吞地眨两下眼。', 'emotions'],
+        ['celebrating', '庆祝', '举起双手蹦起来，彩纸炸开。', 'emotions'],
+        ['confused', '困惑', '脑袋上冒出问号，左右张望。', 'emotions'],
+        ['cool', '耍酷', '墨镜一戴，嘴角一扬。', 'emotions'],
+        ['crying', '大哭', '眼泪像两条小河往下淌。', 'emotions'],
+        ['embarrassed', '不好意思', '脸红成一片，不敢看你。', 'emotions'],
+        ['facepalm', '捂脸', '啪地一巴掌拍在额头上。', 'emotions'],
+        ['grumpy', '不爽', '抱着胳膊，脸拉得老长。', 'emotions'],
+        ['hopeful', '期待', '眼睛亮晶晶地抬头望着你。', 'emotions'],
+        ['jealous', '吃醋', '斜眼看过去，酸味都快溢出来了。', 'emotions'],
+        ['laughing', '大笑', '笑得直不起腰，肩膀一抖一抖。', 'emotions'],
+        ['love', '喜欢', '双眼变成爱心，整个人往上飘。', 'emotions'],
+        ['mindblown', '大脑爆炸', '头顶窜起小蘑菇云，看呆了。', 'emotions'],
+        ['praying', '祈祷', '双手合十，诚心诚意。', 'emotions'],
+        ['scared', '害怕', '吓得直哆嗦，冷汗直冒。', 'emotions'],
+        ['shrug', '摊手', '钳子一摊：我也不知道啊。', 'emotions'],
+        ['sick', '生病', '脸色发青，额头冒冷汗。', 'emotions'],
+        ['sad', '难过', '耷拉着脑袋，眼泪在打转。', 'emotions'],
+        ['smile', '微笑', '眯着眼，安安静静地笑。', 'emotions'],
+        ['evil', '坏笑', '坏主意已经在心里打转了。', 'emotions'],
+        ['surprised', '吃惊', '整个人往后一仰，眼睛瞪圆。', 'emotions'],
+        ['yawning', '打哈欠', '张大嘴，伸个长长的懒腰。', 'emotions'],
+        ['hallucinating', '出现幻觉', '眼前飘着不存在的东西，看呆了。', 'emotions'],
+        ['skeptical', '怀疑', '眯起一只眼：你确定？', 'emotions'],
+        ['astronaut', '宇航员', '穿着宇航服在太空里慢慢飘。', 'activities'],
+        ['battery-low', '电量不足', '只剩一格电，走路都打晃。', 'activities'],
+        ['birthday', '生日', '头顶小蛋糕，蜡烛一闪一闪。', 'activities'],
+        ['bowling', '打保龄球', '抡圆了把球扔出去——全中！', 'activities'],
+        ['camping', '露营', '帐篷前烤着火，头顶星星在闪。', 'activities'],
+        ['charging', '充电中', '插着电线，电量一格一格往上涨。', 'activities'],
+        ['chef', '大厨', '颠锅翻菜，动作有模有样。', 'activities'],
+        ['clapping', '鼓掌', '钳子拍得啪啪响。', 'activities'],
+        ['climbing', '攀岩', '一点点往上爬，还不忘往下看。', 'activities'],
+        ['coding', '写代码', '对着笔记本噼里啪啦敲。', 'activities'],
+        ['coffee', '喝咖啡', '捧着杯子小口抿，还冒着热气。', 'activities'],
+        ['crab-walking', '横着走', '螃蟹嘛，当然是横着走。', 'activities'],
+        ['crafting', '做手工', '叮叮当当敲敲打打。', 'activities'],
+        ['dancing', '跳舞', '左右摇摆，越跳越起劲。', 'activities'],
+        ['detective', '侦探', '举着放大镜找线索。', 'activities'],
+        ['disconnected', '断线', '信号掉了，愣在原地。', 'activities'],
+        ['dj', '打碟', '戴着耳机搓碟，节奏很稳。', 'activities'],
+        ['driving', '开车', '方向盘打得飞快。', 'activities'],
+        ['drumming', '打鼓', '鼓槌上下翻飞。', 'activities'],
+        ['eating', '吃东西', '捧着饭碗吃得正香。', 'activities'],
+        ['fire', '着火', '火苗窜起来，它还在原地发愣。', 'activities'],
+        ['fishing', '钓鱼', '甩竿、等漂，一无所获。', 'activities'],
+        ['flexing', '秀肌肉', '钳子一弯：看我多壮。', 'activities'],
+        ['flying', '飞起来', '张开钳子，原地起飞。', 'activities'],
+        ['gaming', '打游戏', '手柄握得紧紧的，身体跟着晃。', 'activities'],
+        ['gardening', '做园艺', '拿着小铲子松土浇水。', 'activities'],
+        ['gift', '礼物', '捧出一个盒子：给你。', 'activities'],
+        ['going-away', '要走了', '背着包回头挥挥手。', 'activities'],
+        ['ice-cream', '吃冰淇淋', '舔得正开心。', 'activities'],
+        ['idea', '灵光一闪', '头顶灯泡亮起来。', 'activities'],
+        ['king', '国王', '王冠一戴，披风一甩。', 'activities'],
+        ['lifting', '举重', '憋红了脸，一下一下往上举。', 'activities'],
+        ['loading', '加载中', '转着圈等进度。', 'activities'],
+        ['magic', '变魔术', '魔术棒一挥，变出点什么。', 'activities'],
+        ['mail', '寄信', '抱着信封一路小跑。', 'activities'],
+        ['meditating', '冥想', '盘腿闭眼，慢慢浮起来。', 'activities'],
+        ['money', '数钱', '票子甩得哗哗响。', 'activities'],
+        ['music', '听音乐', '跟着拍子摇头晃脑。', 'activities'],
+        ['ninja', '忍者', '围巾一甩，一个闪身。', 'activities'],
+        ['painting', '画画', '拿着画笔涂抹。', 'activities'],
+        ['peeking', '偷看', '从边上探出半个脑袋。', 'activities'],
+        ['photography', '拍照', '举起相机，咔嚓一声。', 'activities'],
+        ['pirate', '海盗', '独眼罩一戴，跳上船。', 'activities'],
+        ['podcast', '录播客', '对着话筒讲得投入。', 'activities'],
+        ['rainbow', '彩虹', '头顶架起一道彩虹。', 'activities'],
+        ['reading', '看书', '捧着书一页页翻。', 'activities'],
+        ['rocket', '火箭', '坐上火箭，嗖地往上升。', 'activities'],
+        ['running', '跑步', '迈开腿一路狂奔。', 'activities'],
+        ['security', '保安', '举着盾牌四处巡逻。', 'activities'],
+        ['shipping', '发货', '把包裹推出去，船开走了。', 'activities'],
+        ['singing', '唱歌', '张嘴就唱，调还挺高。', 'activities'],
+        ['skateboard', '滑板', '踩着板左晃右晃。', 'activities'],
+        ['snow', '下雪', '雪花落下来，缩着脖子。', 'activities'],
+        ['star', '星星', '头顶一颗星闪啊闪。', 'activities'],
+        ['studying', '学习', '埋头记笔记。', 'activities'],
+        ['superhero', '超级英雄', '披风一扬，摆出起飞姿势。', 'activities'],
+        ['surfing', '冲浪', '踩着板立上浪头。', 'activities'],
+        ['swimming', '游泳', '在水里划拉，浮浮沉沉。', 'activities'],
+        ['telescope', '望远镜', '眯起眼看星星。', 'activities'],
+        ['time-travel', '时间旅行', '一阵漩涡卷过去。', 'activities'],
+        ['trophy', '奖杯', '高高举起奖杯。', 'activities'],
+        ['umbrella', '打伞', '撑开伞，雨点噼啪落。', 'activities'],
+        ['waving', '招手', '钳子举起来挥呀挥。', 'activities'],
+        ['yoga', '瑜伽', '稳稳地摆出单腿功夫。', 'activities'],
+        ['success', '成功', '打个勾，亮出闪光。', 'activities'],
+        ['warning', '警告', '警报灯一闪一闪。', 'activities'],
+        ['searching', '搜索', '举着放大镜四处找。', 'activities'],
+        ['empty', '空空如也', '什么都没有，摊在原地。', 'activities'],
+        ['downloading', '下载中', '进度一点点往下填满。', 'activities'],
+        ['uploading', '上传中', '进度一点点往上涨。', 'activities'],
+        ['locked', '已锁定', '挂着小锁，进不去。', 'activities'],
+        ['construction', '施工中', '路障一摆，正在修补。', 'activities'],
+        ['working-beacon', '旋转警灯', '头顶警灯转起来，有情况。', 'working'],
+        ['working-conducting', '指挥', '举起手打拍子，全场跟着节奏。', 'working'],
+        ['working-confused', '工位迷茫', '敲两下停一下：这代码写了啥？', 'working'],
+        ['working-deploying', '上线部署', '按下按钮，看着它飞出去。', 'working'],
+        ['working-meeting', '开会', '正襟危坐，时不时点点头。', 'working'],
+        ['working-merging', '合并代码', '两股线拧成一股，冲突要解决。', 'working'],
+        ['working-oncall', '值班', '守着电话，随时待命。', 'working'],
+        ['working-overheated', '过热', '温度爆表，头顶直冒热气。', 'working'],
+        ['working-pairing', '结对编程', '一个敲一个看。', 'working'],
+        ['working-pushing', '推送代码', '用力把代码推上去。', 'working'],
+        ['working-reviewing', '代码评审', '一字一句地看，时不时点头。', 'working'],
+        ['working-testing', '跑测试', '一条条跑，等结果别红。', 'working'],
+        ['working-context-full', '上下文爆满', '脑袋里塞满了，快装不下。', 'working'],
+        ['working-tool-calling', '调用工具', '举起工具一层层调。', 'working'],
+        ['working-rubber-duck', '小黄鸭', '对着鸭子讲思路，讲着讲着就通了。', 'working'],
+        ['working-firefighting', '救火', '拎着灭火器到处灭火。', 'working'],
+        ['working-rollback', '回滚', '一键倒回去，瞬间回到上一版。', 'working'],
+        ['working-planning', '做计划', '铺开图纸，分步骤。', 'working'],
+        ['working-streaming', '流式输出', '字一个一个往外蹦。', 'working'],
+        ['working-awaiting-approval', '等批准', '举着手等你说行。', 'working'],
+        ['working-subagents', '分派子任务', '身后跑出一群小家伙。', 'working'],
+        ['valentine', '情人节', '漫天爱心，捧到你面前。', 'seasonal'],
+        ['halloween', '万圣节', '南瓜灯一亮，披上鬼披风。', 'seasonal'],
+        ['christmas', '圣诞', '戴上圣诞帽，身边落雪。', 'seasonal'],
+        ['new-year', '新年', '烟花砰砰，给你拜年。', 'seasonal'],
+        ['spring', '春天', '花瓣飘落，探头看新芽。', 'seasonal'],
+        ['summer', '夏天', '戴着墨镜，捧着冰饮。', 'seasonal'],
+        ['autumn', '秋天', '落叶打着旋往下掉。', 'seasonal'],
+        ['winter', '冬天', '雪人戴着围巾，缩在雪里。', 'seasonal'],
+        ['thanksgiving', '感恩节', '南瓜火鸡，举杯感谢。', 'seasonal'],
+        ['200', 'HTTP 200 正常', '一切正常，开开心心。', 'http-status'],
+        ['201', 'HTTP 201 已创建', '新建成功，举起新东西。', 'http-status'],
+        ['204', 'HTTP 204 无内容', '没内容，人直接隐身。', 'http-status'],
+        ['301', 'HTTP 301 永久重定向', '箭头一指：请去别处。', 'http-status'],
+        ['302', 'HTTP 302 临时重定向', '先绕个道。', 'http-status'],
+        ['304', 'HTTP 304 未修改', '没变过，还用缓存。', 'http-status'],
+        ['400', 'HTTP 400 错误请求', '请求看不懂，歪头。', 'http-status'],
+        ['401', 'HTTP 401 未授权', '没凭证，被拦住。', 'http-status'],
+        ['402', 'HTTP 402 需要付费', '要钱，亮出发票。', 'http-status'],
+        ['403', 'HTTP 403 禁止访问', '不许进，举出禁止牌。', 'http-status'],
+        ['404', 'HTTP 404 找不到', '页面不见了，举着放大镜找。', 'http-status'],
+        ['408', 'HTTP 408 请求超时', '等太久，打瞌睡了。', 'http-status'],
+        ['409', 'HTTP 409 冲突', '撞到一起，各不相让。', 'http-status'],
+        ['410', 'HTTP 410 已消失', '东西彻底没了。', 'http-status'],
+        ['418', 'HTTP 418 我是茶壶', '我是只茶壶，壶嘴冒蒸汽。', 'http-status'],
+        ['422', 'HTTP 422 无法处理', '内容有问题，一头乱麻。', 'http-status'],
+        ['429', 'HTTP 429 请求太多', '太快了，先喘口气。', 'http-status'],
+        ['451', 'HTTP 451 因法律不可用', '被下架，抱着封条。', 'http-status'],
+        ['500', 'HTTP 500 服务器错误', '炸了，冒烟。', 'http-status'],
+        ['502', 'HTTP 502 网关错误', '中间那头没接上。', 'http-status'],
+        ['503', 'HTTP 503 服务不可用', '暂停服务，挂个牌子。', 'http-status'],
+        ['504', 'HTTP 504 网关超时', '那头等不到回应。', 'http-status'],
+    ];
+    const CPET = CPET_RAW.map((x) => ({
+        k: 'cp:' + x[0], n: x[1], g: 'cpet', cat: CPET_CAT[x[3]] || x[3], d: x[2],
+        f: 'clawdpet/clawd-' + x[0] + '.svg', ext: 1,
+    }));
+
+    /* Clawd 400（khiqwq/clawd-400，CC BY 4.0，署名「Clawd 400 by 风花叶」）：400 张 40×40 像素动图
+       数据在 js/modules/clawd400_data.js：[编号, 中文名, 英文名, 主题id, 帧数, 总时长ms, 文件名] */
+    const C400_THEME = { dev: '编程', emotions: '情绪', sports: '运动', life: '日常', costumes: '角色扮演', seasons: '节日季节', video: '视频重现', summer: '夏日篇' };
+    const C400_THEMES = ['dev', 'emotions', 'sports', 'life', 'costumes', 'seasons', 'video', 'summer'];
+    const C400 = (window.Clawd400Data || []).map((x) => ({
+        k: 'c4:' + x[0], n: x[1], g: 'c400', cat: C400_THEME[x[3]] || x[3], f: 'clawd400/' + x[6], ext: 1,
+        d: x[2] + ' · ' + x[4] + ' 帧 / ' + (x[5] >= 1000 ? (x[5] / 1000).toFixed(1) + ' 秒' : x[5] + ' 毫秒'),
+    }));
+    /* 外援三包：默认不参与随机（和图标包一个待遇），想用去「要播哪些」或状态里点名 */
+    const EXT = MOJI.concat(CPET, C400);
+
     /* ---------- 三、职业 ---------- */
     const JOBD = {
         'chef-egg': '一边翻锅，一边把蛋颠起来。',
@@ -208,7 +411,7 @@
         d: JOBD[o.id] || (o.job + '干活的样子。'),
     }));
 
-    const ALL = MOOD.concat(ICONS, ISLAND, JOBS, MINI, PX, EMOTE);
+    const ALL = MOOD.concat(ICONS, ISLAND, JOBS, MINI, PX, EMOTE, MOJI, CPET, C400);
     const BYKEY = {};
     ALL.forEach((it) => { BYKEY[it.k] = it; });
 
@@ -228,7 +431,7 @@
 
     /* ---------- 五、配置 ---------- */
     const DEFAULTS = {
-        on: true, scope: 'chat', crab: true, crabOff: {}, snow: false,
+        on: true, scope: 'chat', crab: false, crabOff: {}, snow: false, cv: 2,
         state: {
             idle: 'idle', typing: 'typing', thinking: 'thinking', replying: 'typing',
             done: 'happy', error: 'error', night: 'doze', away: 'doze',
@@ -247,6 +450,11 @@
             ICONS.forEach((it) => { if (!(it.k in C.off)) C.off[it.k] = 1; });
             C.iv = 1;
         }
+        // 外援三包（ClawdMoji / Clawd Pets / Clawd 400）也是一样：默认不进随机，图鉴里照常看
+        if (C.xv !== 1) {
+            EXT.forEach((it) => { if (!(it.k in C.off)) C.off[it.k] = 1; });
+            C.xv = 1;
+        }
         if (!C.state || typeof C.state !== 'object') C.state = Object.assign({}, DEFAULTS.state);
         else C.state = Object.assign({}, DEFAULTS.state, C.state);
         if (C.scope !== 'all') C.scope = 'chat';
@@ -255,6 +463,10 @@
         C.crabOff = Object.assign({}, (C.crabOff && typeof C.crabOff === 'object' && !Array.isArray(C.crabOff)) ? C.crabOff : {});
         // 圣诞雪景与输入框上方的小螃蟹互斥：只留一个
         C.snow = C.snow === true;
+        // v2：桌宠（输入框上方的小螃蟹）默认关；老配置里默认带出来的开启状态一次性关掉，
+        // 之后用户手动打开会写 cv:2 + crab:true，就不再被强制关（按原始存档里的 cv 判断）
+        const rawCv = (v && typeof v === 'object') ? v.cv : undefined;
+        if (rawCv !== 2) { C.crab = false; C.cv = 2; }
         if (C.snow) C.crab = false;
         return C;
     }
@@ -301,7 +513,7 @@
         'clawd-outlaw-bender.svg': 15000,
     };
     function imgTag(file) {
-        return '<img data-pet="' + file + '" src="pet/' + file + '" alt="">';
+        return '<img data-pet="' + file + '" src="pet/' + file + '" alt="" loading="lazy" decoding="async">';
     }
     function pxSprite(item, s) {
         const w = s, n = item.f || 1;
@@ -439,7 +651,20 @@
         } else if (tab === 'px') {
             h = '<div class="hsect">operit-clawd 的像素小蟹，逐帧播</div>' + grid(PX);
         } else if (tab === 'em') {
-            h = '<div class="hsect">萌萌 Clawd 的日常，拿去斗图</div>' + grid(EMOTE);
+            h = '<div class="hsect">萌萌 Clawd 的日常，拿去斗图</div>' + grid(EMOTE)
+                + '<div class="hsect">ClawdMoji · Slack 表情（' + MOJI.length + '）</div>' + grid(MOJI);
+        } else if (tab === 'cpet') {
+            CPET_CATS.forEach((cg) => {
+                const list = CPET.filter((x) => x.cat === CPET_CAT[cg]);
+                if (!list.length) return;
+                h += '<div class="hsect">Clawd Pets · ' + CPET_CAT[cg] + '（' + list.length + '）</div>' + grid(list);
+            });
+        } else if (tab === 'c400') {
+            C400_THEMES.forEach((th) => {
+                const list = C400.filter((x) => x.cat === C400_THEME[th]);
+                if (!list.length) return;
+                h += '<div class="hsect">Clawd 400 · ' + C400_THEME[th] + '（' + list.length + '）</div>' + grid(list);
+            });
         } else {
             h = '<div class="hsect">跟着大蟹混的那只</div>' + grid(MINI);
         }
@@ -461,19 +686,26 @@
         const b = panel('apxListPanel');
         if (!b) return;
         const mine = tab === 'mood' ? MOOD.length : tab === 'job' ? JOBS.length
-            : tab === 'px' ? PX.length : tab === 'em' ? EMOTE.length : MINI.length;
+            : tab === 'px' ? PX.length : tab === 'em' ? (EMOTE.length + MOJI.length)
+            : tab === 'cpet' ? CPET.length : tab === 'c400' ? C400.length : MINI.length;
         let h = '<div class="sh-head"><h1>小克</h1>'
-            + '<div class="sub">' + ALL.length + ' 个样子，全都会动 · 点开看它什么意思</div></div>'
+            + '<div class="sub">' + ALL.length + ' 个样子 · 点开看它什么意思</div></div>'
             + '<div class="px-tabs">'
             + '<button data-t="mood" class="' + (tab === 'mood' ? 'on' : '') + '">表情<span class="cnt">' + MOOD.length + '</span></button>'
             + '<button data-t="icons" class="' + (tab === 'icons' ? 'on' : '') + '">图标<span class="cnt">' + (ICONS.length + ISLAND.length) + '</span></button>'
             + '<button data-t="px" class="' + (tab === 'px' ? 'on' : '') + '">像素款<span class="cnt">' + PX.length + '</span></button>'
             + '<button data-t="job" class="' + (tab === 'job' ? 'on' : '') + '">职业<span class="cnt">' + JOBS.length + '</span></button>'
-            + '<button data-t="em" class="' + (tab === 'em' ? 'on' : '') + '">斗图<span class="cnt">' + EMOTE.length + '</span></button>'
+            + '<button data-t="em" class="' + (tab === 'em' ? 'on' : '') + '">斗图<span class="cnt">' + (EMOTE.length + MOJI.length) + '</span></button>'
             + '<button data-t="mini" class="' + (tab === 'mini' ? 'on' : '') + '">小跟班<span class="cnt">' + MINI.length + '</span></button>'
+            + '<button data-t="c400" class="' + (tab === 'c400' ? 'on' : '') + '">像素动图<span class="cnt">' + C400.length + '</span></button>'
+            + '<button data-t="cpet" class="' + (tab === 'cpet' ? 'on' : '') + '">Clawd Pets<span class="cnt">' + CPET.length + '</span></button>'
             + '</div><div id="apxList"></div>'
             + '<div class="px-tip">像素款来自 operit-clawd（AGPL-3.0），斗图那 9 张来自萌萌 Clawd 的日常；'
-            + '图标来自 TangfanOVO/clawd-icons（MIT，唐幡）。'
+            + '图标来自 TangfanOVO/clawd-icons（MIT，唐幡）；'
+            + '像素动图 400 张来自 khiqwq/clawd-400（CC BY 4.0，Clawd 400 by 风花叶）；'
+            + 'ClawdMoji 表情来自 afspies/ClawdMoji（MIT）；'
+            + 'Clawd Pets 的 149 张 SVG 来自 abderrahimghazali/clawd-pet（MIT）。'
+            + '这三包外援默认不参与随机，去「要播哪些」勾上才会轮到。'
             + 'Clawd 是 Claude Code 的吉祥物，归 Anthropic，这些都是非官方同人，请勿商用。'
             + '右上角能挑：让他只在聊天页出现，还是每个页面都跟着；也能给每个状态指定一只。</div>';
         b.innerHTML = h;
@@ -498,6 +730,9 @@
             + '<div class="nm">' + it.n + '</div>'
             + '<div class="jb">' + (it.job ? it.job : it.g === 'mini' ? '小跟班'
                 : it.g === 'px' ? '像素款' : it.g === 'em' ? '日常斗图'
+                : it.g === 'moji' ? 'ClawdMoji · Slack 表情'
+                : it.g === 'cpet' ? ('Clawd Pets · ' + (it.cat || ''))
+                : it.g === 'c400' ? ('Clawd 400 · 像素动图 · ' + (it.cat || ''))
                 : it.g === 'island' ? '灵动岛'
                 : it.g === 'icons' ? ('图标 · ' + (it.cat || '')) : '表情') + '</div>'
             + '<div class="ds">' + (it.d || '') + '</div></div>';
@@ -694,7 +929,13 @@
                 + '<div class="group-label">小跟班</div><div class="group">'
                 + MINI.map((it) => pickRow(it, isOn(it.k))).join('') + '</div>'
                 + '<div class="group-label">日常斗图</div><div class="group">'
-                + EMOTE.map((it) => pickRow(it, isOn(it.k))).join('') + '</div>';
+                + EMOTE.map((it) => pickRow(it, isOn(it.k))).join('') + '</div>'
+                + '<div class="group-label">ClawdMoji 表情</div><div class="group">'
+                + MOJI.map((it) => pickRow(it, isOn(it.k))).join('') + '</div>'
+                + '<div class="group-label">Clawd Pets · CSS 动画</div><div class="group">'
+                + CPET.map((it) => pickRow(it, isOn(it.k))).join('') + '</div>'
+                + '<div class="group-label">Clawd 400 · 像素动图</div><div class="group">'
+                + C400.map((it) => pickRow(it, isOn(it.k))).join('') + '</div>';
         }
         b.innerHTML = h;
 
@@ -721,8 +962,10 @@
             else { c.off = {}; }
             save(); renderPick('enable'); renderCfg();
         });
-        /* 挑单只的时候也让人看看动起来的样子 */
-        b.querySelectorAll('.px-pickrow .mini').forEach((m) => {
+        /* 挑单只的时候也让人看看动起来的样子（多了 570+ 只外援，滚到跟前再挂缩略图，别一口气拉 400 张 GIF） */
+        const mountMini = (m) => {
+            if (m.dataset.done) return;
+            m.dataset.done = '1';
             const it = BYKEY[m.parentNode.dataset.k];
             if (!it) return;
             if (it.px && window.ClawdPixel && window.ClawdPixel[it.px]) {
@@ -733,8 +976,21 @@
                     ? window.ClawdPool.svg(it.o, { anim: true })
                     : imgTag(it.f);
             }
-        });
-        wireImgs(b);
+            wireImgs(m);
+        };
+        const minis = b.querySelectorAll('.px-pickrow .mini');
+        if (window.IntersectionObserver) {
+            const io = new IntersectionObserver((ents) => {
+                ents.forEach((en) => {
+                    if (!en.isIntersecting) return;
+                    io.unobserve(en.target);
+                    mountMini(en.target);
+                });
+            }, { rootMargin: '320px 0px' });
+            minis.forEach((m) => io.observe(m));
+        } else {
+            minis.forEach(mountMini);
+        }
         showPanel('apx-pick-panel');
     }
 
@@ -927,7 +1183,7 @@
     /* 预取 SVG 文本：只有内联进 DOM，GSAP 才摸得到里面的呼吸/眨眼分组 */
     function prefetchPetSvg() {
         const files = new Set(Object.values(PET_MAP));
-        ALL.forEach((it) => { if (it && it.f) files.add(it.f); });
+        ALL.forEach((it) => { if (it && it.f && !it.ext) files.add(it.f); });
         files.forEach((f) => {
             if (!/\.svg$/i.test(f) || petSvgText[f]) return;
             fetch('pet/' + f)
@@ -965,7 +1221,8 @@
         // 优先用条目自己的素材（图标包也走这里），再回落到状态默认图
         const file = (it && it.f) ? it.f : (PET_MAP[key] || PET_MAP.idle);
         currentPetFile = file;
-        if (/\.svg$/i.test(file) && petSvgText[file]) {
+        // 外援 SVG（clawd-pet）走 <img>，不内联：它们自带 <style>，内联会把样式漏到整页
+        if (!(it && it.ext) && /\.svg$/i.test(file) && petSvgText[file]) {
             petSvgBox.innerHTML = petSvgText[file];
             petSvgBox.classList.add('on');
             petImg.style.display = 'none';
@@ -1084,6 +1341,7 @@
     window.APetX = {
         open, close, isOpen,
         MOOD, MINI, JOBS, PX, EMOTE, ISLAND, ALL, BYKEY, STATES,
+        MOJI, CPET, C400,
         cfg, save, pickFor, rollFor, nameOf,
         pxSprite, pxReplay, renderMainPage, renderCfg, renderPick, openOne,
         boot, petSet, petShow, buildPet, applyOn, applyScope,

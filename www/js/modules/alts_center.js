@@ -103,10 +103,17 @@
     }
 
     function refreshBadge() {
+        if (!window.MieAlts) return;
+        const n = window.MieAlts.pendingRequests().length;
+        /* WeChat 模式：通讯录「新的朋友」入口红点 */
+        const cBadge = document.getElementById('c-newfriend-badge');
+        if (cBadge) {
+            cBadge.textContent = n > 99 ? '99+' : String(n);
+            cBadge.style.display = n > 0 ? '' : 'none';
+        }
         const badge = document.getElementById('alt-req-entry-badge');
         const btn = document.getElementById('alt-req-entry-btn');
-        if (!badge || !window.MieAlts) return;
-        const n = window.MieAlts.pendingRequests().length;
+        if (!badge) return;
         if (n > 0) {
             badge.textContent = n > 99 ? '99+' : String(n);
             badge.style.display = 'block';

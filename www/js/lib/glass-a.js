@@ -20,8 +20,8 @@
   var clamp = function (v, a, b) { return E.clamp(v, a === undefined ? 0 : a, b === undefined ? 1 : b); };
   var lerp = E.lerp;
 
-  /* GlassButton 的按下 / 悬停弹簧（与液态玻璃按钮同款） */
-  var PRESS_SCALE = 1.08, HOVER_SCALE = 1.04, HOVER_GROW = 0.08;
+  /* GlassButton 的按下弹簧（与液态玻璃按钮同款）；悬停不放大，保证和发送键始终等大 */
+  var PRESS_SCALE = 1.08, HOVER_GROW = 0;
 
   /* glass-input.tsx 的 OPTICS：与 glass-search 同一套字段玻璃 */
   var FIELD_OPTICS = {
@@ -62,6 +62,18 @@
     refract: 44, dispersion: 0.12,
     bevelDesign: 0.42,
     round: true,
+    springs: true
+  };
+
+  /* 顶栏角色名胶囊：同 GlassButton 材质，只是形状按胶囊圆角走 */
+  var PILL = {
+    pad: 26, padTop: 14, padBottom: 46,
+    tint: 0, blur: 0, frostMix: 1,
+    shadow: 0.10, shadowSoft: 26, shadowOff: 12,
+    strength: 1,
+    refract: 44, dispersion: 0.12,
+    bevelDesign: 0.42,
+    round: false,
     springs: true
   };
 
@@ -478,7 +490,12 @@
     }
 
     host.__agController = {
-      refresh: measure,
+      refresh: function () {
+        measure();
+        page.stale = true;
+        view.dirty = true;
+        engine.wake();
+      },
       destroy: function () {
         if (view.__mo) view.__mo.disconnect();
         engine.remove(view);
@@ -503,12 +520,29 @@
     attach(host, BUTTON);
   }
 
+  /* 顶栏角色名胶囊：与发送键同款 GlassButton 玻璃 */
+  function pill(host) {
+    if (!host || host.dataset.agAttached != null) return;
+    attach(host, PILL);
+  }
+
   function attachAll() {
     var app = document.getElementById('a-app');
     if (!app) return;
     field(app.querySelector('.a-composer'));
     button(app.querySelector('#a-send'));
+    var reply = app.querySelector('.a-reply-trigger');
+    if (reply) button(reply);
+    var heads = app.querySelectorAll('.a-header button.a-iconbtn');
+    for (var i = 0; i < heads.length; i++) button(heads[i]);
+    /* 角色名胶囊只在液态玻璃外观下显示为胶囊；切回经典外观时摘掉，免得铺成一整条 */
+    var title = app.querySelector('.a-title');
+    if (title) {
+      if (document.body.classList.contains('a-look-glass')) pill(title);
+      else if (title.__agController) title.__agController.destroy();
+    }
   }
+  window.LGGlassA = { attachAll: attachAll, button: button, pill: pill, field: field };
 
   attachAll();
   /* a-app 是 body 的直接子节点，可能在 a_mode.js 里才建起来 */

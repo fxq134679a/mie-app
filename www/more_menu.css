@@ -2008,3 +2008,297 @@ body.contacts-night-mode .friend-search-cancel {
     background: #111827;
     color: #fff;
 }
+
+/* =========================================================
+   Menu 背景预设 · 内置星系预设芯片（点右上角小笔调参数）
+   ========================================================= */
+.mmb-preset-chip.is-galaxy { position: relative; }
+.mmb-preset-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    color: inherit;
+    -webkit-tap-highlight-color: transparent;
+}
+.mmb-preset-chip.is-galaxy .mmb-preset-thumb {
+    background-color: #070a16;
+    border-color: rgba(18, 22, 46, .6);
+}
+.mmb-galaxy-edit {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    z-index: 3;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, .4);
+    border-radius: 50%;
+    background: rgba(10, 14, 30, .66);
+    color: #fff;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    -webkit-tap-highlight-color: transparent;
+}
+.mmb-galaxy-edit:active { background: rgba(34, 40, 78, .9); }
+
+/* =========================================================
+   Menu 背景预设 · 星系参数编辑弹窗
+   ========================================================= */
+.mg-edit {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 12100;
+    background: rgba(10, 12, 20, .46);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    align-items: flex-end;
+}
+.mg-edit.open { display: flex; }
+.mg-edit__panel {
+    width: 100%;
+    max-height: 88vh;
+    background: #fff;
+    border-radius: 20px 20px 0 0;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-sizing: border-box;
+    animation: mg-edit-up .26s ease-out;
+}
+@keyframes mg-edit-up { from { transform: translateY(26px); opacity: .5; } to { transform: none; opacity: 1; } }
+.mg-edit__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.mg-edit__title {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #111;
+}
+.mg-edit__done {
+    border: none;
+    background: transparent;
+    color: #0a84ff;
+    font: inherit;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    font-weight: 600;
+    padding: 4px 2px;
+    cursor: pointer;
+}
+.mg-edit__preview {
+    position: relative;
+    height: 168px;
+    flex: 0 0 auto;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #02030a;
+}
+.mg-edit__preview canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.mg-edit__hint {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    font-size: calc(10.5px * var(--app-font-scale, 1));
+    color: rgba(255, 255, 255, .72);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .7);
+    pointer-events: none;
+}
+.mg-edit__body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 2px 2px;
+}
+.mg-slider__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+.mg-slider__label {
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    color: #444;
+}
+.mg-slider__val {
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #111;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.mg-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 26px;
+    margin: 0;
+    background: transparent;
+}
+.mg-range::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: #e6e6ea; }
+.mg-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -8px;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, .08);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+}
+.mg-range::-moz-range-track { height: 4px; border-radius: 999px; background: #e6e6ea; }
+.mg-range::-moz-range-thumb { width: 18px; height: 18px; border: none; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.mg-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 0;
+}
+.mg-switch__label {
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #222;
+}
+.mg-switch__note {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    color: #999;
+    margin-top: 2px;
+    line-height: 1.4;
+}
+.mg-edit__acts {
+    display: flex;
+    gap: 10px;
+    padding-top: 4px;
+}
+.mg-edit__btn {
+    flex: 1;
+    height: 42px;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 0, 0, .1);
+    background: #fff;
+    font: inherit;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    color: #333;
+    cursor: pointer;
+}
+.mg-edit__btn.primary {
+    background: #111;
+    color: #fff;
+    border-color: #111;
+    font-weight: 600;
+}
+
+/* ===== Menu 预设背景标题栏：管理左边的「+」（新建星系预设） ===== */
+.mmb-preset-plus {
+    margin-left: auto;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid rgba(0, 0, 0, .1);
+    background: #fff;
+    border-radius: 50%;
+    color: #333;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+.mmb-preset-plus svg { display: block; }
+.mmb-preset-plus:active { background: #f2f2f4; }
+.mmb-preset-head .mmb-preset-manage { margin-left: 0; }
+
+/* ===== 新建 / 编辑星系预设弹窗：模板下拉、名称输入、占位 ===== */
+.mg-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.mg-field__label {
+    flex: 0 0 auto;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 600;
+    color: #222;
+}
+.mg-field__select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 230px;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 30px 0 12px;
+    border: 1px solid rgba(0, 0, 0, .12);
+    border-radius: 10px;
+    background-color: #f7f7f9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 12px;
+    -webkit-appearance: none;
+    appearance: none;
+    font: inherit;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #111;
+    outline: none;
+}
+.mg-field__select:focus { border-color: #111; background-color: #fff; }
+.mg-name {
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: #f6f6f8;
+}
+.mg-field__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    border: 1px solid rgba(0, 0, 0, .12);
+    border-radius: 9px;
+    background: #fff;
+    font: inherit;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    color: #111;
+    outline: none;
+}
+.mg-field__input::placeholder { color: #aaa; }
+.mg-field__input:focus { border-color: #111; }
+.mg-params {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.mg-edit__placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: rgba(255, 255, 255, .62);
+    letter-spacing: .02em;
+    pointer-events: none;
+}

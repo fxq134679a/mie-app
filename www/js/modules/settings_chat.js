@@ -1,5 +1,13 @@
 // --- 聊天设置与管理逻辑 ---
 
+// A 模式「角色头像」行里的当前头像缩略图（与隐藏的旧预览图同步）
+function syncCharRowAvatarPreview(src) {
+    const img = document.getElementById('setting-char-avatar-row-preview');
+    if (!img) return;
+    if (src) img.src = src;
+    else img.removeAttribute('src');
+}
+
 // 角色专属提示音的下拉选项：跟随全局 + 预设库列表（当前值是没入过库的自定义 URL 时原样保留）
 function charSoundOptionsHTML(currentUrl) {
     const list = (window.SoundCenter && window.SoundCenter.presets) ? window.SoundCenter.presets() : [];
@@ -230,6 +238,23 @@ function setupChatSettings() {
         });
     }
 
+    // 玻璃质感（仅「液态玻璃」风格）：与 Claude 模式共用 db.aModeGlass，100=通透 / 20=磨砂
+    const glassModeSelect = document.getElementById('setting-glass-mode');
+    if (glassModeSelect) {
+        glassModeSelect.value = phoneGlassMode();
+        glassModeSelect.addEventListener('change', () => {
+            const mode = glassModeSelect.value === 'frost' ? 'frost' : 'clear';
+            db.aModeGlass = mode === 'clear' ? 100 : 20;
+            const sc = document.getElementById('chat-settings-screen');
+            if (sc) sc.dataset.lgMode = mode;
+            if (window.AGlassPanels) {
+                window.AGlassPanels.setMode(mode);
+                window.AGlassPanels.refresh();
+            }
+            if (typeof saveData === 'function') saveData();
+        });
+    }
+
     // 点「角色设置风格」整行展开/收起聊天背景（点下拉本身、或刚操作过下拉都不算）
     const uiStyleRow = document.getElementById('setting-char-ui-style-item');
     if (uiStyleRow) {
@@ -380,6 +405,7 @@ function setupChatSettings() {
     // 角色专属思维链：开关决定是否可用/是否请求；预设折叠在「思维链」里，只有开启后才能选
     const roleCotEnabled = document.getElementById('setting-exclusive-cot-enabled');
     const roleCotPreset = document.getElementById('setting-exclusive-cot-preset');
+    const roleCotStyle = document.getElementById('setting-exclusive-cot-style');
     const roleCotFold = document.getElementById('setting-exclusive-cot');
     if (roleCotEnabled && !roleCotEnabled._roleCotBound) {
         roleCotEnabled._roleCotBound = '1';
@@ -388,7 +414,15 @@ function setupChatSettings() {
             const ch = (db.characters || []).find(c => c.id === currentChatId);
             const keep = (roleCotPreset && roleCotPreset.dataset.lastPreset) || (ch && ch.exclusiveCotPreset) || '';
             _paintRoleCotPresetSelect(roleCotPreset, on, keep, ch);
+            _paintRoleCotStyleSelect(roleCotStyle, on, (ch && ch.cotStyle) || 'classic');
             if (roleCotFold) roleCotFold.open = on;
+        });
+    }
+    if (roleCotStyle && !roleCotStyle._roleCotBound) {
+        roleCotStyle._roleCotBound = '1';
+        roleCotStyle.addEventListener('change', () => {
+            const ch = (db.characters || []).find(c => c.id === currentChatId);
+            if (ch) ch.cotStyle = roleCotStyle.value === 'thoughtline' ? 'thoughtline' : 'classic';
         });
     }
     if (roleCotPreset && !roleCotPreset._roleCotBound) {
@@ -479,6 +513,7 @@ function setupChatSettings() {
             try {
                 const compressedUrl = await compressImage(file, {quality: 0.8, maxWidth: 400, maxHeight: 400});
                 document.getElementById('setting-char-avatar-preview').src = compressedUrl;
+                syncCharRowAvatarPreview(compressedUrl);
             } catch (error) {
                 showToast('头像压缩失败，请重试');
             }
@@ -510,6 +545,9 @@ function setupChatSettings() {
                     });
                     char.chatBg = compressedUrl;
                     setChatRoomBgImage(compressedUrl);
+                    syncPhoneGlassBg(char, effectiveCharUiStyle(char));
+                    if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
+                    if (window.AGlassPanels) window.AGlassPanels.refresh();
                     await saveData();
                     showToast('聊天背景已更换');
                 } catch (error) {
@@ -527,11 +565,14 @@ function setupChatSettings() {
                 char.chatBg = '';
                 char.chatBgBlur = 0;
                 syncChatBgBlurUI(char);
+                syncPhoneGlassBg(char, effectiveCharUiStyle(char));
+                if (window.AGlassPanels) window.AGlassPanels.refresh();
                 const chatRoomScreen = document.getElementById('chat-room-screen');
                 if (chatRoomScreen) {
                     setChatRoomBgImage(null);
                     chatRoomScreen.style.setProperty('--chat-bg-blur', '0px');
                 }
+                if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
                 await saveData();
                 showToast('聊天背景已恢复默认');
             }
@@ -546,11 +587,13 @@ function setupChatSettings() {
             updateChatBgBlurLabel(v);
             const chatRoomScreen = document.getElementById('chat-room-screen');
             if (chatRoomScreen) chatRoomScreen.style.setProperty('--chat-bg-blur', chatBgBlurPx(v) + 'px');
+            if (window.AMode && window.AMode.previewChatBgBlur) window.AMode.previewChatBgBlur(v);
         });
         bgBlurSlider.addEventListener('change', async () => {
             const char = db.characters.find(c => c.id === currentChatId);
             if (char) {
                 char.chatBgBlur = parseInt(bgBlurSlider.value, 10) || 0;
+                if (window.AMode && window.AMode.refreshChatBg) window.AMode.refreshChatBg();
                 await saveData();
             }
         });
@@ -748,15 +791,6 @@ function setupChatSettings() {
                 }
             } else if (featureId === 'auto-reply') {
                 const panel = document.getElementById('auto-reply-settings-container');
-                if (panel) {
-                    if (isChecked) {
-                        panel.classList.add('open');
-                    } else {
-                        panel.classList.remove('open');
-                    }
-                }
-            } else if (featureId === 'a-delay-reply') {
-                const panel = document.getElementById('a-delay-reply-settings-container');
                 if (panel) {
                     if (isChecked) {
                         panel.classList.add('open');
@@ -2038,6 +2072,23 @@ function applySketchbookTheme(char) {
     // 「聊天背景」折叠在「角色设置风格」里：夜间风格不可展开
     syncChatBgFold(uiStyle);
 
+    // 液态玻璃 + 已设置聊天背景：把背景铺到设置页玻璃卡片下方（没有背景时保持冷白渐变）
+    syncPhoneGlassBg(char, uiStyle);
+
+    // 液态玻璃：同步折叠区里的「玻璃质感」选项与 WebGL 材质档位
+    const glassModeSelect = document.getElementById('setting-glass-mode');
+    if (glassModeSelect) glassModeSelect.value = phoneGlassMode();
+    const chatSettingsForMode = document.getElementById('chat-settings-screen');
+    if (chatSettingsForMode) chatSettingsForMode.dataset.lgMode = phoneGlassMode();
+    if (useGlass && window.AGlassPanels) {
+        setTimeout(() => {
+            try {
+                window.AGlassPanels.setMode(phoneGlassMode());
+                window.AGlassPanels.refresh();
+            } catch (e) { /* ignore */ }
+        }, 0);
+    }
+
     // 夜间风格的「背景预设」：非夜间隐藏该行，夜间按角色恢复背景画面
     if (window.CharSettingsBg) {
         if (window.CharSettingsBg.updateRow) window.CharSettingsBg.updateRow(char);
@@ -2066,11 +2117,40 @@ function toggleChatBgFold() {
     setChatBgFoldOpen(body.style.display === 'none');
 }
 
+// 玻璃质感档位：与 Claude 模式同一份设置（db.aModeGlass >= 92 为通透，否则磨砂）
+function phoneGlassMode() {
+    const v = (typeof db !== 'undefined' && db && db.aModeGlass != null) ? +db.aModeGlass : 100;
+    return (!isNaN(v) && v >= 92) ? 'clear' : 'frost';
+}
+
+// PHONE 液态玻璃设置页：有聊天背景时铺在玻璃卡片下面（由 WebGL 玻璃采样折射）；无背景时走冷白渐变
+function syncPhoneGlassBg(char, uiStyle) {
+    const screen = document.getElementById('chat-settings-screen');
+    if (!screen) return;
+    // 仅 PHONE（B）模式使用；Claude（A）模式保持它自己的设置页背景
+    if (document.body.classList.contains('a-mode')) {
+        screen.classList.remove('cs-has-chat-bg');
+        screen.style.removeProperty('--cs-lg-bg');
+        return;
+    }
+    const url = (uiStyle === 'liquidglass' && char && char.chatBg) ? String(char.chatBg).trim() : '';
+    if (url) {
+        screen.style.setProperty('--cs-lg-bg', 'url("' + url.replace(/"/g, '%22') + '")');
+        screen.classList.add('cs-has-chat-bg');
+    } else {
+        screen.classList.remove('cs-has-chat-bg');
+        screen.style.removeProperty('--cs-lg-bg');
+    }
+}
+
 // 夜间风格也照样可以展开聊天背景：这里只负责把行恢复成可点状态
 function syncChatBgFold(uiStyle) {
     const row = document.getElementById('setting-char-ui-style-item');
     if (!row) return;
     row.classList.remove('is-disabled');
+    // 玻璃质感只在「液态玻璃」风格下出现；其它风格沿用聊天背景折叠项
+    const glassItem = document.getElementById('setting-glass-mode-item');
+    if (glassItem) glassItem.style.display = (uiStyle === 'liquidglass') ? '' : 'none';
 }
 
 // ===== 显示时间戳 → 时间戳位置折叠 =====
@@ -2230,6 +2310,15 @@ function _paintRoleCotPresetSelect(select, enabled, wantedId, char) {
     return chosen;
 }
 
+function _paintRoleCotStyleSelect(select, enabled, style) {
+    if (!select) return;
+    select.value = (style === 'thoughtline') ? 'thoughtline' : 'classic';
+    select.disabled = !enabled;
+    select.dataset.lastStyle = select.value;
+    const row = document.getElementById('setting-exclusive-cot-style-row');
+    if (row) row.style.opacity = enabled ? '' : '0.45';
+}
+
 function loadSettingsToSidebar() {
     const e = db.characters.find(e => e.id === currentChatId);
     try { applySketchbookTheme(e); } catch (err) { console.warn('[设置] 应用主题失败:', err); }
@@ -2258,6 +2347,7 @@ function loadSettingsToSidebar() {
             avPrev.src = e.avatar || '';
             try { syncProfileAvatarPreview(avPrev, e); } catch (err) { console.warn('[设置] 头像预览同步失败:', err); }
         }
+        syncCharRowAvatarPreview(e.avatar || '');
         const myAvPrev = document.getElementById('setting-my-avatar-preview');
         if (myAvPrev) myAvPrev.src = e.myAvatar || '';
         try { renderBoundWorldBooks('private', e.worldBookIds || []); } catch (err) { console.warn('[设置] 关联世界书渲染失败，已跳过:', err); }
@@ -2328,12 +2418,14 @@ function loadSettingsToSidebar() {
         const exclusiveCotDetails = document.getElementById('setting-exclusive-cot');
         const exclusiveCotSwitch = document.getElementById('setting-exclusive-cot-enabled');
         const exclusiveCotPresetSelect = document.getElementById('setting-exclusive-cot-preset');
+        const exclusiveCotStyleSelect = document.getElementById('setting-exclusive-cot-style');
         const cotOn = e.thinkingPanelMode === 'on';
         if (exclusiveCotSwitch) exclusiveCotSwitch.checked = cotOn;
         if (exclusiveCotDetails) exclusiveCotDetails.open = cotOn;
         if (exclusiveCotPresetSelect) {
             _paintRoleCotPresetSelect(exclusiveCotPresetSelect, cotOn, e.exclusiveCotPreset || '', e);
         }
+        _paintRoleCotStyleSelect(exclusiveCotStyleSelect, cotOn, e.cotStyle || 'classic');
 
         // 专属提示音
         const charSoundEnabled = document.getElementById('setting-char-sound-enabled');
@@ -2446,12 +2538,6 @@ function loadSettingsToSidebar() {
 
         document.getElementById('setting-bilingual-mode').checked = e.bilingualModeEnabled || false;
         document.getElementById('setting-bilingual-style').value = e.bilingualBubbleStyle || 'under';
-        document.getElementById('setting-korean-mode').checked = e.koreanModeEnabled || false;
-        document.getElementById('setting-korean-mode').onchange = function () {
-            if (this.checked) {
-                document.getElementById('setting-bilingual-mode').checked = true;
-            }
-        };
         
         document.getElementById('setting-avatar-mode').value = e.avatarMode || 'full';
         // 头像形状统一走「头像框设置弹窗」的圆形/方形按钮，侧栏不再放独立滑杆
@@ -2545,9 +2631,6 @@ function loadSettingsToSidebar() {
         callCheckbox.checked = e.videoCallEnabled || false;
         callCheckbox.dispatchEvent(new Event('change'));
 
-        const foodRecordCheckbox = document.getElementById('setting-food-record-enabled');
-        if (foodRecordCheckbox) foodRecordCheckbox.checked = e.foodRecordEnabled || false;
-
         const ar = e.autoReply || {};
         const autoReplyCheckbox = document.getElementById('setting-auto-reply-enabled');
         autoReplyCheckbox.checked = ar.enabled || false;
@@ -2603,7 +2686,6 @@ function loadSettingsToSidebar() {
             tab.querySelectorAll('.kkt-group .kkt-item').forEach(item => {
                 if (item.closest('details.cs-fold')) return;
                 if (item.id === 'setting-reply-count-container') return;
-                if (item.id === 'cs-row-korean') return;
                 if (item.style.display === 'none') return;
                 const label = item.querySelector('.kkt-item-label');
                 const title = label ? label.textContent.trim() : '';
@@ -2639,9 +2721,9 @@ function loadSettingsToSidebar() {
                 else if (el.dataset.altHidden === '1') { el.style.display = ''; delete el.dataset.altHidden; }
             };
             setupAltSimpleLayout(on);
-            ['cs-row-realname', 'cs-row-charpersona', 'cs-group-worldbook', 'cs-group-mine', 'island-settings-group', 'cs-row-korean', 'a-delay-reply-settings-container']
+            ['cs-row-realname', 'cs-row-charpersona', 'cs-group-worldbook', 'cs-group-mine', 'island-settings-group']
                 .forEach(id => altToggle(document.getElementById(id)));
-            ['allow-block-me', 'moments', 'shop', 'call', 'food', 'gallery', 'auto-image-gen', 'a-delay-reply']
+            ['allow-block-me', 'moments', 'shop', 'call', 'gallery', 'auto-image-gen']
                 .forEach(k => altToggle(document.querySelector('#chat-settings-screen [data-feature="' + k + '"]')));
             const blockBtn = document.getElementById('block-char-btn');
             if (blockBtn) {
@@ -2662,15 +2744,6 @@ function loadSettingsToSidebar() {
         if (autoImageGenCheckbox) {
             autoImageGenCheckbox.checked = e.autoImageGen || false;
             autoImageGenCheckbox.dispatchEvent(new Event('change'));
-        }
-
-        // A模式自动回复（发消息后 N 秒未再发才触发）
-        const aDelayCheckbox = document.getElementById('setting-a-delay-reply-enabled');
-        if (aDelayCheckbox) {
-            const hasDelay = !!(e.aReplyDelay && e.aReplyDelay > 0);
-            aDelayCheckbox.checked = hasDelay;
-            document.getElementById('setting-a-delay-reply-seconds').value = hasDelay ? e.aReplyDelay : 3;
-            aDelayCheckbox.dispatchEvent(new Event('change'));
         }
 
         // 灵动岛开关（全局设置，即时生效，不走保存按钮）
@@ -2955,8 +3028,17 @@ async function saveSettingsFromSidebar() {
 
         const exclusiveCotSwitchSave = document.getElementById('setting-exclusive-cot-enabled');
         const exclusiveCotPresetSelect = document.getElementById('setting-exclusive-cot-preset');
+        const exclusiveCotStyleSelectSave = document.getElementById('setting-exclusive-cot-style');
         const roleCotOnSave = !!(exclusiveCotSwitchSave && exclusiveCotSwitchSave.checked);
         e.thinkingPanelMode = roleCotOnSave ? 'on' : 'off';
+        if (exclusiveCotStyleSelectSave) {
+            // 关闭思维链时保留上次选的样式值（下次再打开仍记得），只亮不亮由上面控制
+            e.cotStyle = exclusiveCotStyleSelectSave.value === 'thoughtline' ? 'thoughtline' : 'classic';
+            if (roleCotOnSave) {
+                // 样式改了要让聊天流按新样式重建
+                try { if (typeof window.markChatDirty === 'function') window.markChatDirty(); } catch (err) { /* ignore */ }
+            }
+        }
         if (exclusiveCotPresetSelect) {
             if (!roleCotOnSave) {
                 e.exclusiveCotPreset = '';
@@ -3092,7 +3174,7 @@ async function saveSettingsFromSidebar() {
         }
         e.bilingualModeEnabled = document.getElementById('setting-bilingual-mode').checked;
         e.bilingualBubbleStyle = document.getElementById('setting-bilingual-style').value;
-        e.koreanModeEnabled = document.getElementById('setting-korean-mode').checked;
+        e.koreanModeEnabled = false;
         
         e.avatarMode = document.getElementById('setting-avatar-mode').value;
         // avatarRadius 不再从侧栏滑杆读取，统一由「头像框设置弹窗」的圆形/方形按钮维护
@@ -3179,9 +3261,6 @@ async function saveSettingsFromSidebar() {
 
         e.videoCallEnabled = document.getElementById('setting-video-call-enabled').checked;
 
-        const foodRecordCheckboxSave = document.getElementById('setting-food-record-enabled');
-        if (foodRecordCheckboxSave) e.foodRecordEnabled = foodRecordCheckboxSave.checked;
-
         if (!e.autoReply) e.autoReply = {};
         e.autoReply.enabled = document.getElementById('setting-auto-reply-enabled').checked;
         const autoReplyIntervalInput = parseInt(document.getElementById('setting-auto-reply-interval').value, 10);
@@ -3205,13 +3284,6 @@ async function saveSettingsFromSidebar() {
         const autoImageGenCheckboxSave = document.getElementById('setting-auto-image-gen-enabled');
         if (autoImageGenCheckboxSave) {
             e.autoImageGen = autoImageGenCheckboxSave.checked;
-        }
-
-        // A模式自动回复（发消息后 N 秒未再发才触发，0=关闭）
-        const aDelayCheckboxSave = document.getElementById('setting-a-delay-reply-enabled');
-        if (aDelayCheckboxSave) {
-            const aDelaySec = parseInt(document.getElementById('setting-a-delay-reply-seconds').value, 10);
-            e.aReplyDelay = aDelayCheckboxSave.checked ? (isNaN(aDelaySec) ? 3 : Math.max(1, aDelaySec)) : 0;
         }
 
         e.useRealGallery = document.getElementById('setting-use-real-gallery').checked;
@@ -3264,34 +3336,25 @@ function promptForBackupIfNeeded(triggerType) {
 // 重新计算并更新角色状态
 function recalculateChatStatus(chat) {
     if (!chat || !chat.history) return;
-    
-    
-    if (!chat.realName) return; // 简单判断，群聊通常没有单人的 realName 用于状态更新（群聊逻辑不同）
+    // 群聊没有单人 realName，不走顶栏状态（保留原行为）
+    if (!chat.realName && Array.isArray(chat.members)) return;
 
-    const updateStatusRegex = new RegExp(`\\[${chat.realName}更新状态为：(.*?)\\]`);
-    let foundStatus = '在线'; // 默认状态
-
-    // 倒序遍历历史记录
-    for (let i = chat.history.length - 1; i >= 0; i--) {
-        const msg = chat.history[i];
-        // 忽略被撤回的消息
-        if (msg.isWithdrawn) continue;
-
-        const match = msg.content.match(updateStatusRegex);
-        if (match) {
-            foundStatus = match[1];
-            break; // 找到最近的一个状态，停止遍历
-        }
+    const isAltTheirs = !!(chat.altOf && chat.altSide === 'theirs');
+    /* 状态标记统一走容错解析（名字/空格/冒号/括号写歪也能认，名字带正则符号也不炸）。
+       记录里有标记 → 用最近一条；没有标记 → 普通角色回落「在线」，小号(theirs)没生成过状态就不显示。 */
+    const parsed = (typeof findLastChatStatusUpdate === 'function') ? findLastChatStatusUpdate(chat) : '';
+    if (parsed) {
+        chat.status = parsed;
+    } else if (!isAltTheirs) {
+        chat.status = '在线';
     }
 
-    // 更新状态
-    chat.status = foundStatus;
-    
     // 如果当前正在该聊天室，实时更新 UI
     if (currentChatId === chat.id) {
         const statusTextEl = document.getElementById('chat-room-status-text');
         if (statusTextEl) {
-            statusTextEl.textContent = foundStatus;
+            const st = String(chat.status || '').trim();
+            statusTextEl.textContent = isAltTheirs ? st : (st || '在线');
         }
     }
 }
@@ -3601,14 +3664,15 @@ function applyStyleTabModeScope() {
     const libEntry = document.getElementById('bubble-library-entry');
     const abg = document.getElementById('a-bubble-style-group');
     const bGroup = document.getElementById('b-bubble-style-group');
+    const bubbleFontSel = document.getElementById('setting-bubble-font');
+    const bubbleFontRow = bubbleFontSel ? bubbleFontSel.closest('.kkt-item') : null;
     let fold = document.getElementById('a-bubble-fold');
 
     if (!isAMode) {
         /* PHONE 模式：气泡库入口回到「自定义气泡样式」那一块里（气泡字体之前），拆掉折叠容器 */
+        if (bubbleFontRow && bGroup && bubbleFontRow.parentNode !== bGroup) bGroup.appendChild(bubbleFontRow);
         if (libEntry && bGroup && libEntry.parentNode !== bGroup) {
-            const fontSel = document.getElementById('setting-bubble-font');
-            const fontRow = fontSel ? fontSel.closest('.kkt-item') : null;
-            if (fontRow && fontRow.parentNode === bGroup) bGroup.insertBefore(libEntry, fontRow);
+            if (bubbleFontRow && bubbleFontRow.parentNode === bGroup) bGroup.insertBefore(libEntry, bubbleFontRow);
             else bGroup.appendChild(libEntry);
         }
         if (fold) {
@@ -3628,8 +3692,9 @@ function applyStyleTabModeScope() {
         else tab.insertBefore(fold, tab.firstChild);
         fold.querySelector('#a-bubble-fold-head').addEventListener('click', () => fold.classList.toggle('open'));
     }
-    // 「气泡库」入口自带 b-only 的样式组已经被合并进 B 组，A 模式下单独挪进折叠容器
+    // 「气泡库」「气泡字体」从 B 样式组拆出来，A 模式下和整页美化 CSS 一起放进折叠容器
     if (libEntry) fold.appendChild(libEntry);
+    if (bubbleFontRow) fold.appendChild(bubbleFontRow);
     if (abg) fold.appendChild(abg);
 
     /* A 外观组里的「气泡」那一栏：点击行 = 展开/收起（点开关本体仍只切开关） */

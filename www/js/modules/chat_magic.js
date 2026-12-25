@@ -7,8 +7,7 @@
 (function () {
     'use strict';
 
-    const CAST_HOLD = 2450;    // 施法动画主体时长（ms）：先挥魔法棒，再出该魔法的专属特效
-    const CAST_FADE = 340;     // 淡出时长（需与 chat_magic.css 里 .mg-cast 的 transition 对上）
+    // 施法流程：选魔法（openPicker）→ 手势施法页（startGestureCast，手指滑动累计满「施法时长」）→ 落魔法（applySpell）
 
     // ── 图标（全部 SVG，不用 emoji）──
     // 魔法棒：细长收尖的杖身 + 握把圆头 + 白色束环 + 大四角星（内嵌白色星芯）+ 两颗小星 + 火星点
@@ -229,20 +228,11 @@
                 '</div>' +
                 '<div class="mg-dbody" id="mg-dbody"></div>' +
             '</div>' +
-            '<div class="mg-cast" id="mg-cast" aria-hidden="true">' +
-                '<div class="mg-cast-rings"><i></i><i></i><i></i></div>' +
-                '<i class="mg-cast-tap" id="mg-cast-tap"></i>' +
-                '<div class="mg-cast-wand" id="mg-cast-wand">' + WAND_SVG + '</div>' +
-                '<div class="mg-cast-icon" id="mg-cast-icon"></div>' +
-                '<div class="mg-cast-sparks" id="mg-cast-sparks"></div>' +
-                '<div class="mg-cast-name" id="mg-cast-name"></div>' +
-            '</div>' +
             '<div class="mg-notice" id="mg-notice"></div>' +
             '<button type="button" class="mg-fab" id="mg-fab" aria-label="魔法"></button>' +
             '<div class="mg-pop" id="mg-pop"></div>' +
             '<div class="mg-pick" id="mg-pick" aria-hidden="true">' +
                 '<div class="mg-pick-orbs" id="mg-pick-orbs"></div>' +
-                '<div class="mg-pick-wand" id="mg-pick-wand">' + WAND_SVG + '</div>' +
                 '<button type="button" class="mg-pick-x" id="mg-pick-x" aria-label="关闭">' + CLOSE_X + '</button>' +
             '</div>';
         document.body.appendChild(root);
@@ -254,26 +244,22 @@
             body: root.querySelector('#mg-dbody'),
             back: root.querySelector('#mg-dback'),
             close: root.querySelector('#mg-dclose'),
-            cast: root.querySelector('#mg-cast'),
-            castWand: root.querySelector('#mg-cast-wand'),
-            castIcon: root.querySelector('#mg-cast-icon'),
-            castSparks: root.querySelector('#mg-cast-sparks'),
-            castName: root.querySelector('#mg-cast-name'),
             fab: root.querySelector('#mg-fab'),
             pop: root.querySelector('#mg-pop'),
             pick: root.querySelector('#mg-pick'),
             orbs: root.querySelector('#mg-pick-orbs'),
-            pickWand: root.querySelector('#mg-pick-wand'),
             pickX: root.querySelector('#mg-pick-x')
         };
         ui.fab.innerHTML = WAND_SVG;
-        bindPicker(ui);
-        // 键盘 / 程序点击兜底 + 选魔法层关闭
+        // 选魔法层关闭
+        ui.pickX.addEventListener('click', function (e) { e.preventDefault(); closePicker(); });
+        // 点晶球 = 选中这个魔法（立刻进入手势施法页）
         ui.orbs.addEventListener('click', function (e) {
             const o = e.target && e.target.closest ? e.target.closest('.mg-orb') : null;
-            if (o && (!e.detail || e.detail === 0)) onTapSpell(o.dataset.spell);
+            if (!o || !o.dataset.spell) return;
+            e.preventDefault();
+            onTapSpell(o.dataset.spell);
         });
-        ui.pickX.addEventListener('click', function (e) { e.preventDefault(); closePicker(); });
 
         ui.mask.addEventListener('click', closeDrawer);
         ui.close.addEventListener('click', closeDrawer);
@@ -314,101 +300,51 @@
         }
     }
 
-    /* ── 选魔法 = 施法界面：背景模糊，几个会动的魔法光点，手指在屏幕上滑动就有一根魔法棒跟着，点到光点就施法 ── */
+    /* ── 选魔法界面：暗底模糊 + 五个 Crystalized Ball 晶球粒子（每个魔法一团专属晶球，WebGL2，参数在 美化 App → 魔法光效 里分魔法调）；
+          点哪个晶球就施法。不再有跟着手指的魔法棒。 ── */
     const ORB_POS = [[26, 24], [73, 22], [50, 47], [24, 68], [75, 68]];
-    // 萤火虫粒子：相对中心 (dx, dy, 直径 px)，中间一颗大的，周围 14 小粒散开
-    const FIREFLIES = [[-14, -8, 5], [12, -14, 4], [6, 14, 5.5], [-10, 15, 4], [17, 6, 4], [-30, -18, 5], [-8, -32, 6], [20, -30, 5], [34, -10, 4.5], [36, 14, 5], [14, 32, 4], [-14, 34, 5], [-34, 12, 4.5], [-38, -6, 4], [-48, -30, 4], [-22, -50, 5], [8, -52, 4], [34, -44, 5], [54, -28, 3.5], [58, 4, 4], [48, 32, 4], [28, 52, 4.5], [-2, 56, 3.5], [-32, 50, 4], [-54, 30, 4], [-58, -4, 3.5], [6, -20, 3], [-4, 6, 3.5], [18, 20, 3]];
-    function bindPicker(u) {
-        // 绑定在 document 捕获阶段，且每次按当前 DOM 取节点（防止界面重建后引用过期）
-        if (bindPicker._bound) return;
-        bindPicker._bound = true;
-        let down = false, lastTrail = 0;
-        function livePick() { return document.getElementById('mg-pick'); }
-        function liveOrbs() { return document.getElementById('mg-pick-orbs'); }
-        function liveWand() { return document.getElementById('mg-pick-wand'); }
-        function pickOpen() { const p = livePick(); return !!(p && p.classList.contains('on')); }
-        function moveWand(x, y) { const w = liveWand(); if (w) { w.style.left = x + 'px'; w.style.top = y + 'px'; } }
-        function orbAt(x, y) {
-            // 用光点的位置做判定（不受页面上其它浮层遮挡影响）
-            const ob = liveOrbs(); if (!ob) return null;
-            const els = ob.querySelectorAll('.mg-orb');
-            for (let i = els.length - 1; i >= 0; i--) {
-                const r = els[i].getBoundingClientRect();
-                const pad = 10;
-                if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) return els[i];
-            }
-            return null;
-        }
-        function markHot(orb) {
-            const ob = liveOrbs(); if (!ob) return;
-            ob.querySelectorAll('.mg-orb').forEach(function (o) { o.classList.toggle('hot', o === orb); });
-        }
-        function trail(x, y) {
-            const now = Date.now();
-            if (now - lastTrail < 55) return;
-            lastTrail = now;
-            const p = livePick(); if (!p) return;
-            const s = document.createElement('i');
-            s.className = 'mg-pick-trail';
-            s.style.left = x + 'px';
-            s.style.top = y + 'px';
-            p.appendChild(s);
-            setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 640);
-        }
-        document.addEventListener('pointerdown', function (e) {
-            if (!pickOpen()) return;
-            if (e.target && e.target.closest && e.target.closest('#mg-pick-x')) return;
-            down = true;
-            const w = liveWand(); if (w) w.classList.add('on');
-            moveWand(e.clientX, e.clientY);
-            markHot(orbAt(e.clientX, e.clientY));
-            trail(e.clientX, e.clientY);
-        }, true);
-        document.addEventListener('pointermove', function (e) {
-            if (!down || !pickOpen()) return;
-            moveWand(e.clientX, e.clientY);
-            markHot(orbAt(e.clientX, e.clientY));
-            trail(e.clientX, e.clientY);
-        }, true);
-        function endPointer(e, cancel) {
-            if (!down) return;
-            down = false;
-            const w = liveWand(); if (w) w.classList.remove('on');
-            const orb = (cancel || !pickOpen()) ? null : orbAt(e.clientX, e.clientY);
-            markHot(null);
-            if (orb) onTapSpell(orb.dataset.spell);
-        }
-        document.addEventListener('pointerup', function (e) { endPointer(e, false); }, true);
-        document.addEventListener('pointercancel', function (e) { endPointer(e, true); }, true);
+    let pickBalls = [];
+    function destroyPickBalls() {
+        pickBalls.forEach(function (h) { try { h.destroy(); } catch (e) { /* ignore */ } });
+        pickBalls = [];
     }
 
     function openPicker() {
         ensureUi();
-        // 新手引导的遮罩层级最高，会挡住施法界面，打开前先关掉
+        destroyPickBalls();
+        // 新手引导的遮罩层级最高，会挡住选魔法界面，打开前先关掉
         try { if (document.querySelector('.guide-overlay') && window.GuideSystem && window.GuideSystem.cleanup) window.GuideSystem.cleanup(); } catch (e) { /* ignore */ }
         ui.orbs.innerHTML = SPELLS.map(function (sp, i) {
             const p = ORB_POS[i % ORB_POS.length];
             const dur = (5.2 + i * 0.85).toFixed(2), del = (-(i * 1.35)).toFixed(2);
-            const flies = FIREFLIES.map(function (f, k) {
-                const dx = (((k * 7 + i * 3) % 11) - 5) * 1.8;
-                const dy = (((k * 5 + i * 5) % 11) - 5) * 1.8;
-                return '<i class="mg-fly" style="left:calc(50% + ' + f[0] + 'px);top:calc(50% + ' + f[1] + 'px);--sz:' + f[2] + 'px;--dx:' + dx.toFixed(1) + 'px;--dy:' + dy.toFixed(1) + 'px;--d:' + (2.6 + ((k * 0.37 + i * 0.21) % 2)).toFixed(2) + 's;--l:' + (-((k * 0.43 + i * 0.17) % 2.8)).toFixed(2) + 's;--gd:' + (1.3 + ((k * 0.29 + i * 0.13) % 1.3)).toFixed(2) + 's;--gl:' + (-((k * 0.61 + i * 0.11) % 1.9)).toFixed(2) + 's"></i>';
-            }).join('');
-            return '<button type="button" class="mg-orb mg-flies" data-spell="' + esc(sp.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;--dur:' + dur + 's;--del:' + del + 's;">' +
-                flies +
-                '<i class="mg-fly-big"></i>' +
+            return '<button type="button" class="mg-orb" data-spell="' + esc(sp.id) + '" aria-label="' + esc(sp.name) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;--dur:' + dur + 's;--del:' + del + 's;">' +
+                '<span class="mg-orb-cv"></span>' +
             '</button>';
         }).join('');
-        ui.pickWand.classList.remove('on');
         ui.pick.classList.add('on');
         ui.pick.setAttribute('aria-hidden', 'false');
+        // 每个晶球用「这个魔法自己」的参数（CrystalBall.resolveFor 已解析颜色/预设）
+        const CB = window.CrystalBall;
+        if (CB && CB.create) {
+            Array.prototype.forEach.call(ui.orbs.querySelectorAll('.mg-orb'), function (btn) {
+                const sp = spellOf(btn.dataset.spell);
+                const cv = btn.querySelector('.mg-orb-cv');
+                if (!sp || !cv) return;
+                try {
+                    const opts = CB.resolveFor(sp);
+                    opts.maxDpr = 1.5;
+                    const h = CB.create(cv, opts);
+                    pickBalls.push(h);
+                } catch (e) { /* ignore */ }
+            });
+        }
     }
 
     function closePicker() {
         if (!ui) return;
         ui.pick.classList.remove('on');
         ui.pick.setAttribute('aria-hidden', 'true');
-        ui.pickWand.classList.remove('on');
+        destroyPickBalls();
     }
 
     function openGames() {
@@ -452,88 +388,135 @@
         }
         closeDrawer();
         closePicker();
-        setTimeout(function () { playCast(sp, chat, function () { applySpell(sp, chat); }); }, 140);
+        setTimeout(function () { startGestureCast(sp, chat, function () { applySpell(sp, chat); }); }, 140);
     }
 
-    /* ── 施法动画：每个魔法有自己的主题色 / 中间大图标 / 粒子特效（见 chat_magic.css 的 .sp-<id>）── */
-    let castTimer1 = null, castTimer2 = null;
-    function playCast(sp, chat, done) {
-        ensureUi();
-        clearTimeout(castTimer1); clearTimeout(castTimer2);
-        const rnd = function (a, b) { return a + Math.random() * (b - a); };
-        const box = ui.castSparks;
-        box.innerHTML = '';
-        box.className = 'mg-cast-sparks m-' + sp.id;
+    /* ── 手势施法（选完魔法之后）：深色暗底全屏页，手指在屏幕上随便滑，指尖拖出光轨；
+          只算「手指在滑」的时间，累计满「施法时长」（默认 6 秒）自动施法成功；
+          右上角一条发光的白线悄悄显示进度（不显示秒数、不显示圈）；左上角 ✕ 取消 ── */
+    let gest = null;
+    function closeGestureCast(immediate) {
+        if (!gest) return;
+        const g = gest;
+        gest = null;
+        if (g.raf) cancelAnimationFrame(g.raf);
+        clearTimeout(g.timer);
+        try { if (g.glow && g.glow.destroy) g.glow.destroy(); } catch (e) { /* ignore */ }
+        if (immediate) {
+            if (g.el && g.el.parentNode) g.el.parentNode.removeChild(g.el);
+        } else {
+            g.el.classList.remove('on');
+            setTimeout(function () { if (g.el && g.el.parentNode) g.el.parentNode.removeChild(g.el); }, 380);
+        }
+    }
 
-        if (sp.id === 'fanhua') {            // 反话：左右对喷的横向星屑
-            for (let i = 0; i < 22; i++) {
-                const s = document.createElement('i');
-                const dir = (i % 2 === 0) ? 0 : 180;
-                s.style.setProperty('--a', (dir + rnd(-13, 13)).toFixed(1) + 'deg');
-                s.style.setProperty('--d', Math.round(rnd(150, 300)) + 'px');
-                s.style.setProperty('--s', rnd(0.5, 1.3).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.05, 0.4).toFixed(2) + 's');
-                box.appendChild(s);
+    function startGestureCast(sp, chat, done) {
+        closeGestureCast(true);
+        const GC = window.GlowCursor;
+        // 每个魔法一套自己专属的光效参数（美化 App → 魔法光效里分魔法设置）；resolveFor 已按该魔法解析好颜色/亮度/粗细等
+        const resolved = (GC && GC.resolveFor) ? GC.resolveFor(sp) : null;
+        const durMs = Math.max(1000, (resolved ? resolved.duration : 6) * 1000);
+
+        const el = document.createElement('div');
+        el.id = 'mg-gest';
+        el.className = 'mg-gest';
+        el.setAttribute('aria-hidden', 'false');
+        // 深黑底（比纯黑浅一点点、不透明，聊天界面不会透出来），不加任何颜色
+        el.style.backgroundColor = '#111113';
+        el.style.backgroundImage = 'none';
+        // 整页不放任何文字：只有光轨、右上角发光白线、左上角 ✕
+        el.innerHTML =
+            '<button type="button" class="mg-gest-x" id="mg-gest-x" aria-label="取消">' + CLOSE_X + '</button>' +
+            '<div class="mg-gest-line" id="mg-gest-line"><i id="mg-gest-fill"></i></div>';
+        document.body.appendChild(el);
+        void el.offsetWidth;
+        el.classList.add('on');
+
+        let glow = null;
+        try {
+            if (GC && GC.create) {
+                glow = GC.create(el, resolved ? {
+                    color: resolved.color,
+                    secondaryColor: resolved.secondaryColor,
+                    intensity: resolved.intensity, trailWidth: resolved.trailWidth, linger: resolved.linger,
+                    glow: resolved.glow, hotspot: resolved.hotspot, followSpeed: resolved.followSpeed, grain: resolved.grain,
+                    clickBurst: resolved.clickBurst, quality: resolved.quality, theme: resolved.theme,
+                    maxDevicePixelRatio: resolved.maxDevicePixelRatio
+                } : {});
             }
-        } else if (sp.id === 'gufeng') {     // 古风：花瓣从上往下飘落
-            for (let i = 0; i < 20; i++) {
-                const s = document.createElement('i');
-                s.style.setProperty('--x', Math.round(rnd(-130, 130)) + 'px');
-                s.style.setProperty('--sw', Math.round(rnd(-90, 90)) + 'px');
-                s.style.setProperty('--s', rnd(0.55, 1.15).toFixed(2));
-                s.style.setProperty('--r', Math.round(rnd(-50, 50)) + 'deg');
-                s.style.setProperty('--dl', rnd(0.05, 0.35).toFixed(2) + 's');
-                box.appendChild(s);
-            }
-        } else if (sp.id === 'zuijiu') {     // 喝醉：酒泡往上冒
-            for (let i = 0; i < 18; i++) {
-                const s = document.createElement('i');
-                s.style.setProperty('--x', Math.round(rnd(-110, 110)) + 'px');
-                s.style.setProperty('--sw', Math.round(rnd(-40, 40)) + 'px');
-                s.style.setProperty('--d', Math.round(rnd(160, 270)) + 'px');
-                s.style.setProperty('--s', rnd(0.6, 1.7).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.05, 0.35).toFixed(2) + 's');
-                box.appendChild(s);
-            }
-        } else if (sp.id === 'shiyi') {      // 失忆：旋涡打转的冷色碎光
-            for (let i = 0; i < 20; i++) {
-                const s = document.createElement('i');
-                s.style.setProperty('--a', Math.round((360 / 20) * i + rnd(-6, 6)) + 'deg');
-                s.style.setProperty('--d', Math.round(rnd(115, 195)) + 'px');
-                s.style.setProperty('--s', rnd(0.5, 1.0).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.05, 0.3).toFixed(2) + 's');
-                box.appendChild(s);
-            }
-        } else if (sp.id === 'bianda') {     // 变小：星点向中心收拢
-            for (let i = 0; i < 20; i++) {
-                const s = document.createElement('i');
-                s.style.setProperty('--a', Math.round((360 / 20) * i + rnd(-7, 7)) + 'deg');
-                s.style.setProperty('--d', Math.round(rnd(170, 285)) + 'px');
-                s.style.setProperty('--s', rnd(0.6, 1.25).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.05, 0.3).toFixed(2) + 's');
-                box.appendChild(s);
-            }
-        } else {                             // 兜底：四周炸开
-            for (let i = 0; i < 22; i++) {
-                const s = document.createElement('i');
-                s.style.setProperty('--a', Math.round((360 / 22) * i + rnd(-8, 8)) + 'deg');
-                s.style.setProperty('--d', Math.round(rnd(118, 250)) + 'px');
-                s.style.setProperty('--s', rnd(0.5, 1.15).toFixed(2));
-                s.style.setProperty('--dl', rnd(0.05, 0.4).toFixed(2) + 's');
-                box.appendChild(s);
-            }
+        } catch (e) { console.warn('[小小魔法] 光轨初始化失败', e); }
+        if (!glow) console.warn('[小小魔法] WebGL2 光轨不可用，当前用简版光轨 / 无光轨');
+
+        const g = { el: el, glow: glow, raf: 0, timer: 0, acc: 0, down: false, done: false, lastX: 0, lastY: 0, lastMove: 0, prevT: performance.now() };
+        gest = g;
+
+        const fill = el.querySelector('#mg-gest-fill');
+
+        function finish() {
+            if (g.done) return;
+            g.done = true;
+            if (g.raf) { cancelAnimationFrame(g.raf); g.raf = 0; }
+            fill.style.width = '100%';
+            el.classList.add('done');
+            const w = el.clientWidth, h = el.clientHeight;
+            try {
+                if (glow && glow.burst) {
+                    glow.burst(w * 0.5, h * 0.44);
+                    glow.burst(w * 0.5, h * 0.44);
+                    glow.burst(w * 0.5, h * 0.44);
+                }
+            } catch (e) { /* ignore */ }
+            g.timer = setTimeout(function () {
+                closeGestureCast(false);
+                if (typeof done === 'function') { try { done(); } catch (e) { console.warn('[小小魔法] 落魔法失败', e); } }
+            }, 1150);
         }
 
-        ui.castWand.innerHTML = WAND_SVG;
-        ui.castIcon.innerHTML = sp.icon || WAND_SVG;
-        ui.castName.textContent = sp.name;
-        ui.cast.className = 'mg-cast sp-' + sp.id;
-        void ui.cast.offsetWidth;      // 强制重排，让动画每次都从头放
-        ui.cast.classList.add('on');
-        castTimer1 = setTimeout(function () {
-            ui.cast.classList.remove('on');
-            castTimer2 = setTimeout(function () { if (typeof done === 'function') done(); }, CAST_FADE);
-        }, CAST_HOLD);
+        function onDown(e) {
+            if (e.target && e.target.closest && e.target.closest('#mg-gest-x')) return;
+            g.down = true;
+            g.lastX = e.clientX; g.lastY = e.clientY;
+            g.lastMove = 0;
+        }
+        function onMove(e) {
+            if (!g.down || g.done) return;
+            const dx = e.clientX - g.lastX, dy = e.clientY - g.lastY;
+            if (dx * dx + dy * dy < 0.36) return;       // 基本没动不算「在滑」
+            g.lastX = e.clientX; g.lastY = e.clientY;
+            g.lastMove = performance.now();
+        }
+        function onUp() { g.down = false; g.lastMove = 0; }
+
+        el.addEventListener('pointerdown', onDown, { passive: true });
+        el.addEventListener('pointermove', onMove, { passive: true });
+        el.addEventListener('pointerup', onUp, { passive: true });
+        el.addEventListener('pointercancel', onUp, { passive: true });
+
+        const cancelBtn = el.querySelector('#mg-gest-x');
+        cancelBtn.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            if (g.done) return;
+            g.done = true;
+            closeGestureCast(false);
+        });
+
+        g.prevT = performance.now();
+        function tick(now) {
+            if (!gest || gest !== g) return;
+            g.raf = 0;
+            if (g.done) return;
+            const dt = Math.min(80, Math.max(0, now - g.prevT));
+            g.prevT = now;
+            // 只有「手指按着，并且最近 130ms 内真的在滑」才累计时间
+            if (g.down && g.lastMove && now - g.lastMove < 130) {
+                g.acc += dt;
+                const ratio = Math.min(1, g.acc / durMs);
+                fill.style.width = (ratio * 100).toFixed(1) + '%';
+                if (g.acc >= durMs) { finish(); return; }
+            }
+            g.raf = requestAnimationFrame(tick);
+        }
+        g.raf = requestAnimationFrame(tick);
     }
 
     /* ── 落魔法：存状态 + 发魔法卡消息 + 胶囊显示 ── */
@@ -664,7 +647,7 @@
             const sp = spellOf(spellId);
             chat = chat || curChat();
             if (!sp || !chat) return false;
-            playCast(sp, chat, function () { applySpell(sp, chat); });
+            startGestureCast(sp, chat, function () { applySpell(sp, chat); });
             return true;
         }
     };

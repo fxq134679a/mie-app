@@ -43,9 +43,7 @@
             selectors: ['#airdrop-loading'], hide: ['#airdrop-loading-icon'] },
         { id: 'journal', label: '日记', size: 72, block: true,
             selectors: ['.journal-card.generating'], hide: ['.spinner'] },
-        { id: 'reader', label: '阅读器', size: 62, block: true,
-            selectors: ['.cove-ai-loading'], hide: ['.cove-spinner'] },
-        { id: 'shop', label: '商城', size: 58, block: true,
+                { id: 'shop', label: '商城', size: 58, block: true,
             selectors: ['.shop-loading-skeleton'], hide: ['[class*="skeleton-"]'] },
         { id: 'worldbook', label: '世界书', size: 56, block: true,
             selectors: ['.wb-loading'], hide: ['svg'] },
@@ -70,8 +68,6 @@
             selectors: ['#sfx-body'], matchText: /加载中|生成中/ },
         { id: 'calendar', label: '日历', size: 26,
             selectors: ['[data-loading="true"]'] },
-        { id: 'forum', label: '论坛与评论', size: 32,
-            text: { scopes: ['#forum-screen', '.forum-screen'], pattern: /生成中|正在生成|加载中/ } },
         { id: 'other', label: '其他应用', size: 34, generic: true,
             text: { scopes: ['body'], pattern: /正在生成|生成中|加载中|思考中|正在批量生成/ } }
     ];

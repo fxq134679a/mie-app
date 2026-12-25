@@ -323,6 +323,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (window.mieShowBootError) window.mieShowBootError('init 失败', (err && (err.stack || err.message)) || String(err));
         } catch (e2) { /* ignore */ }
         // 注意：这里不能 removeLoading()，否则会把刚显示的报错浮层删掉、只剩白屏
+        try { document.documentElement.classList.remove('a-boot'); } catch (e3) { /* ignore */ }
         removeLoading();
     });
 });

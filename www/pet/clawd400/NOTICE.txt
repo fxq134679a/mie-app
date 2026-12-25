@@ -1,0 +1,5 @@
+Clawd 400 — https://github.com/khiqwq/clawd-400
+动图 / artwork: CC BY 4.0，署名：Clawd 400 by 风花叶 — CC BY 4.0
+代码 / engine: MIT
+非官方同人作品；Claude、Claude Code、Clawd 形象属于 Anthropic。
+本目录只放了 400 张 GIF（按 manifest 重命名为 编号_slug.gif，原中文名见 js/modules/clawd400_data.js）。

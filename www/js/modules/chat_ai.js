@@ -24,37 +24,6 @@ function buildHeartbeatTimelineSection(tlMsgs) {
     return `\n\n【Dylan Heartbeat 时间线补充（必须参考，让 AI 有连续感）】\n下面是我们最近的一些互动和 AI 主动发来的消息，你在本次回复中要把这些当作真实发生过的对话来参考：\n${lines.join('\n')}\n（时间线结束）`;
 }
 
-// --- 一起听：把电台正在播放的歌注入私人聊天提示词 ---
-function buildListenTogetherPromptSection(chat) {
-    try {
-        if (!chat || typeof window === 'undefined') return '';
-        const app = window.RadioApp;
-        if (!app || typeof app.getListenTogetherContext !== 'function') return '';
-        const lt = app.getListenTogetherContext();
-        if (!lt || !lt.song) return '';
-
-        const cid = chat.id != null ? String(chat.id) : '';
-        const names = [chat.remarkName, chat.realName, chat.name].filter(Boolean);
-        const idMatch = !!(lt.charId && cid && String(lt.charId) === cid);
-        const nameMatch = names.indexOf(lt.charName) >= 0;
-        if (lt.charId && cid && !idMatch) return '';
-        if (!idMatch && !nameMatch) return '';
-
-        const fmt = (sec) => {
-            sec = Math.max(0, Math.floor(sec || 0));
-            const m = Math.floor(sec / 60);
-            const s = sec % 60;
-            return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-        };
-        const minutes = Math.floor((lt.elapsed || 0) / 60);
-        const elapsedText = minutes > 0 ? `${minutes} 分钟` : `${Math.max(1, lt.elapsed || 0)} 秒`;
-        const lyricLine = lt.song.lyric ? `\n当前歌词：${lt.song.lyric}` : '';
-        return `\n\n<一起听>\n${chat.myName || '我'} 现在正和你一起用「一起听电台」听歌，已经一起听了 ${elapsedText}。\n当前歌曲：《${lt.song.title}》${lt.song.artist ? ' — ' + lt.song.artist : ''}\n播放位置：${fmt(lt.song.position)} / ${lt.song.duration ? fmt(lt.song.duration) : '未知'}（${lt.playing ? '正在播放' : '已暂停'}）${lyricLine}\n规则：\n- 这是你们此刻共享的实时信息，可以自然聊到这首歌（歌手、歌词、心情），但不要每句都提，也不要复述这段系统信息。\n- 不要假装自己能听到声音，只能根据歌名、歌手和歌词来聊。\n- 歌曲或进度变了以最新信息为准。\n</一起听>`;
-    } catch (e) {
-        return '';
-    }
-}
-
 const HUMAN_RUN_PROMPT = `<角色活人运转>
 ## [PSYCHOLOGY: HEXACO-SCHEMA-ACT]
 > Personality: HEXACO-driven, dynamic traits, inner conflicts required
@@ -155,7 +124,25 @@ function notifyCoupleTripChatActivity(chat, chatType) {
     }, 1500);
 }
 
+let activeReplyAbortController = null;
+let pendingAbortReply = false;
+/* Claude 模式底栏停止方块调用：中止当前前台角色的回复请求（fetch / 流式读取会一起取消）
+   controller 还没建好（刚点星芒、前置加载中）时先记下 pending，建好后立刻 abort */
+function abortAiReply() {
+    if (activeReplyAbortController && !activeReplyAbortController.signal.aborted) {
+        pendingAbortReply = false;
+        try {
+            activeReplyAbortController.abort();
+            return true;
+        } catch (e) { /* ignore */ }
+    }
+    pendingAbortReply = true;
+    return true;
+}
+
 async function getAiReply(chatId, chatType, isBackground = false) {
+    const _replyStartedAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (!isBackground) pendingAbortReply = false;
     if (isGenerating && !isBackground) return; 
     // 世界书和表情包改为按需加载：生成回复前确保已读入（后台自动回复也会走这里）
     if (typeof window.mieEnsureTablesLoaded === 'function') {
@@ -270,6 +257,33 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     let {url, key, model, provider, streamEnabled} = apiConfig; 
     if (!url || !key || !model) {
         if (!isBackground) {
+            /* Claude 模式：没配 API 也想先试闪电边框/停止键，点星芒后保持 5 秒再提示配置；
+               这 5 秒内点停止方块会中止等待，不弹提示、不跳 API 设置页。其它模式保持立即提示 */
+            const _isAClaudeMode = !!(typeof document !== 'undefined' && document.body && document.body.classList.contains('a-mode'));
+            if (_isAClaudeMode) {
+                const _now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+                const _waitMs = Math.max(0, 5000 - (_now - _replyStartedAt));
+                const _waitCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+                if (_waitCtrl) {
+                    activeReplyAbortController = _waitCtrl;
+                    if (pendingAbortReply) {
+                        pendingAbortReply = false;
+                        try { _waitCtrl.abort(); } catch (e) { /* ignore */ }
+                    }
+                }
+                let _waitAborted = false;
+                try {
+                    await new Promise((resolve) => {
+                        if (_waitCtrl && _waitCtrl.signal.aborted) { _waitAborted = true; resolve(); return; }
+                        const timer = setTimeout(resolve, _waitMs);
+                        const onAbort = () => { _waitAborted = true; clearTimeout(timer); resolve(); };
+                        if (_waitCtrl) _waitCtrl.signal.addEventListener('abort', onAbort, { once: true });
+                    });
+                } finally {
+                    if (_waitCtrl && activeReplyAbortController === _waitCtrl) activeReplyAbortController = null;
+                }
+                if (_waitAborted || (_waitCtrl && _waitCtrl.signal.aborted)) return;
+            }
             showToast('请先在“api”应用中完成设置！');
             switchScreen('api-settings-screen');
         }
@@ -285,6 +299,16 @@ async function getAiReply(chatId, chatType, isBackground = false) {
 
     if (url.endsWith('/')) {
         url = url.slice(0, -1);
+    }
+
+    /* 支持 Claude 模式回复中点的停止方块：当前前台回复可被 abortAiReply() 中止 */
+    const _abortCtrl = (!isBackground && typeof AbortController !== 'undefined') ? new AbortController() : null;
+    if (_abortCtrl) {
+        activeReplyAbortController = _abortCtrl;
+        if (pendingAbortReply) {
+            pendingAbortReply = false;
+            try { _abortCtrl.abort(); } catch (e) { /* ignore */ }
+        }
     }
 
     if (!isBackground) {
@@ -385,6 +409,11 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             // 随机状态：本轮先挑一条状态预设，提示词与解析共用
             if (typeof pickRandomStatusPreset === 'function') pickRandomStatusPreset(chat);
             systemPrompt = generatePrivateSystemPrompt(chat, wbResult);
+            /* 角色自己记日程：有概率、且不在冷却期时才给角色开放这个能力 */
+            if (typeof buildCharCalendarWriteHint === 'function') {
+                const _calWriteHint = buildCharCalendarWriteHint(chat);
+                if (_calWriteHint) systemPrompt += '\n\n' + _calWriteHint;
+            }
         } else {
             // generateGroupSystemPrompt 应该在 group_chat.js 中定义
             if (typeof generateGroupSystemPrompt === 'function') {
@@ -505,10 +534,6 @@ async function getAiReply(chatId, chatType, isBackground = false) {
 
         if (typeof buildStickerPromptSection === 'function' && (chatType !== 'private' || chat.stickerReactionEnabled !== false)) {
             systemPrompt += buildStickerPromptSection(chat, chatType);
-        }
-
-        if (chatType === 'private') {
-            systemPrompt += buildListenTogetherPromptSection(chat);
         }
 
         if (window.CardDraw && typeof window.CardDraw.buildPromptSection === 'function') {
@@ -1060,7 +1085,8 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         const _fetchOnce = () => fetch(endpoint, {
             method: 'POST',
             headers: headers,
-            body: JSON.stringify(requestBody)
+            body: JSON.stringify(requestBody),
+            signal: _abortCtrl ? _abortCtrl.signal : undefined
         });
         // 部分接口（严格校验的 OpenAI 兼容中转 / Claude / 推理模型）不接受末尾 assistant 预填：
         // 去掉我们塞的最后一条 assistant:<thinking>，并把格式要求写回 system 里再重试一次。
@@ -1178,9 +1204,13 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
 
     } catch (error) {
-        if (!isBackground) showApiError(error);
+        const _aborted = !!(error && (error.name === 'AbortError' || (_abortCtrl && _abortCtrl.signal && _abortCtrl.signal.aborted)));
+        if (_aborted) {
+            console.log('[AI] 回复生成已被用户暂停/中止');
+        } else if (!isBackground) showApiError(error);
         else console.error("Background Auto-Reply Error:", error);
     } finally {
+        if (_abortCtrl && activeReplyAbortController === _abortCtrl) activeReplyAbortController = null;
         if (!isBackground) {
             isGenerating = false;
             if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = false;
@@ -2219,6 +2249,29 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                             id: `msg_${Date.now()}_${Math.random()}`,
                             role: 'system',
                             content: `[system-display:${diaryChar.realName || 'TA'}写了一篇日记：《${madeDiary.title}》，收进了 TA 的日记本]`,
+                            timestamp: Date.now(),
+                            isContextDisabled: true
+                        };
+                        chat.history.push(notice);
+                        addMessageBubble(notice, targetChatId, targetChatType);
+                    }
+                    if (isBareAiMsg(item.content)) continue;
+                }
+            }
+
+            // --- 角色自己记日程（私聊）：[日程：日期 时间｜地点｜事项] 记进 TA 的日历 ---
+            if (targetChatType === 'private' && typeof calConsumeCharSchedule === 'function') {
+                const calChar = db.characters.find(c => c.id === targetChatId) || chat;
+                const calRes = calConsumeCharSchedule(item.content, calChar, chat);
+                if (calRes && calRes.hadMarker) {
+                    item.content = calRes.text.trim();
+                    if (calRes.saved) {
+                        const sv = calRes.saved;
+                        const locTxt = sv.location ? ` · ${sv.location}` : '';
+                        const notice = {
+                            id: `msg_${Date.now()}_${Math.random()}`,
+                            role: 'system',
+                            content: `[system-display:🗓️ ${sv.charName}记了一笔日程：${sv.monthDay} ${sv.startTime} ${sv.title}${locTxt}]`,
                             timestamp: Date.now(),
                             isContextDisabled: true
                         };

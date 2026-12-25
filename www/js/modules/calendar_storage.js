@@ -315,7 +315,7 @@ function calBuildChatPlanContext(characterId) {
     const horizon = calAddDays(todayIso, 7);
     const seen = new Set(calLoadAiNewSeen());
     const news = calSortItems(all.filter(i => i.date >= todayIso && i.date <= horizon
-        && (i.source === "auto" || i.source === "generated") && !seen.has(i.id))).slice(0, 6);
+        && (i.source === "auto" || i.source === "generated" || i.source === "role") && !seen.has(i.id))).slice(0, 6);
 
     if (!nowItems.length && !restItems.length && !news.length) return "";
 
@@ -379,6 +379,29 @@ function calAddAutoEvent({ date, title, startTime = "09:00", endTime = "10:00", 
     });
     if (typeof calMarkDayChanged === "function") calMarkDayChanged(date);
     return plan;
+}
+
+// 角色自己记的日程：写进角色自己的日历，source="role"
+function calAddCharEvent({ ownerId, date, title, startTime = "09:00", endTime = "10:00", location = "", messageId = "" }) {
+    const cleanTitle = String(title || "").trim();
+    if (!ownerId || !/^\d{4}-\d{2}-\d{2}$/.test(date || "") || !cleanTitle) return null;
+    if (!calIsTimeRangeAllowed(startTime, endTime)) return null;
+
+    const weekStart = calGetWeekStartIso(calParseIsoDate(date));
+    const existing = calLoadWeekPlan("character", String(ownerId), weekStart);
+    const dup = (existing?.items || []).some(it =>
+        it.date === date && (it.title || "").trim() === cleanTitle
+    );
+    if (dup) return null;
+
+    const id = calGenerateId();
+    calUpsertItem("character", String(ownerId), weekStart, {
+        id, date, title: cleanTitle, startTime, endTime,
+        location: (location || "").trim(), emoji: "",
+        colorKey: calPickColorKey(startTime), source: "role", messageId,
+    });
+    if (typeof calMarkDayChanged === "function") calMarkDayChanged(date);
+    return { id, date, startTime, endTime, location: (location || "").trim(), title: cleanTitle, source: "role" };
 }
 
 // 便签：{ id, date, text, x, y, rotation, ownerType, ownerId, eventId, liked, createdAt }

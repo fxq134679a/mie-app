@@ -660,7 +660,7 @@ function calBuildDayColumnsHtml(days, itemsByDate) {
             const item = pos.item;
             const emojiPrefix = item.emoji ? `${item.emoji} ` : "";
             const locationSuffix = item.location ? ` · ${item.location}` : "";
-            const aiSuffix = item.source === "generated" ? " · 计划" : "";
+            const aiSuffix = item.source === "generated" ? " · 计划" : (item.source === "role" ? " · 自己记的" : "");
             const ownerSuffix = item.ownerType && item.ownerType !== "user" ? ` · ${escapeHtml(calOwnerNameOf(item))}` : "";
             eventsHtml += `
                 <button type="button" class="calendar-tl-event${pos.height <= 44 ? " cal-ev-short" : ""}"

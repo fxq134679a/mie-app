@@ -8,7 +8,7 @@ const chatSettingsHtml = `
             <img id="cs-bg-img" alt="">
         </div>
         <header class="app-header">
-            <button class="back-btn" data-target="chat-room-screen">‹</button>
+            <button class="back-btn lgb-glass-button" data-target="chat-room-screen"><canvas aria-hidden="true" data-glass-canvas style="position:absolute;z-index:-1;pointer-events:none;width:0;height:0"></canvas><span class="lgb-label">‹</span></button>
             <div class="title-container">
                 <h1 class="title">聊天设置</h1>
             </div>
@@ -40,11 +40,10 @@ const chatSettingsHtml = `
                     <div id="setting-tab-basic" class="settings-tab-content active">
                         <!-- 角色信息分组 -->
                         <div class="kkt-group">
-                            <div class="kkt-item" data-a-only style="cursor:pointer;" onclick="document.getElementById('setting-char-avatar-upload').click()">
+                            <div class="kkt-item a-avatar-row" id="cs-row-char-avatar" data-a-only style="cursor:pointer;" onclick="document.getElementById('setting-char-avatar-upload').click()">
                                 <div class="kkt-item-label">角色头像</div>
-                                <div class="kkt-item-control">
-                                    <span>点击更换</span>
-                                    <span class="kkt-arrow">›</span>
+                                <div class="kkt-item-control a-avatar-row-control">
+                                    <span class="a-avatar-row-preview"><img src="" alt="" id="setting-char-avatar-row-preview"></span>
                                 </div>
                             </div>
                             <div class="kkt-item" id="cs-row-realname">
@@ -194,18 +193,6 @@ const chatSettingsHtml = `
                                     </label>
                                 </div>
                             </div>
-                            <div class="kkt-item" id="cs-row-korean">
-                                <div class="kkt-item-label">韩语学习模式</div>
-                                <div class="kkt-item-control">
-                                    <label class="fc-origami" data-ios-cb-skip>
-                                        <input type="checkbox" class="origami-input" id="setting-korean-mode" data-ios-cb-skip>
-                                        <span class="origami-paper">
-                                            <span class="origami-fold"></span>
-                                            <span class="origami-knob"><span class="origami-texture"></span></span>
-                                        </span>
-                                    </label>
-                                </div>
-                            </div>
                             <div data-a-hide class="kkt-item" id="setting-bilingual-style-container">
                                 <div class="kkt-item-label">翻译显示样式</div>
                                 <div class="kkt-item-control">
@@ -290,7 +277,7 @@ const chatSettingsHtml = `
                                 </div>
 
                                 <!-- 允许 TA 拉黑我 -->
-                                <div class="feature-card" data-feature="allow-block-me">
+                                <div data-a-hide class="feature-card" data-feature="allow-block-me">
                                     <div class="feature-card-header">
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg>
@@ -365,22 +352,6 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
 
-                                <!-- 吃了么记录 -->
-                                <div data-a-hide class="feature-card" data-feature="food">
-                                    <div class="feature-card-header">
-                                        <div class="feature-card-icon">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"></path></svg>
-                                        </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
-                                            <input type="checkbox" id="setting-food-record-enabled" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
-                                    </div>
-                                    <div class="feature-card-body">
-                                        <div class="feature-card-title">吃了么记录</div>
-                                    </div>
-                                </div>
-
                                 <!-- 真实相册 -->
                                 <div class="feature-card" data-feature="gallery">
                                     <div class="feature-card-header">
@@ -413,21 +384,6 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
 
-                                <!-- A模式自动回复 -->
-                                <div class="feature-card" data-feature="a-delay-reply" data-a-only>
-                                    <div class="feature-card-header">
-                                        <div class="feature-card-icon">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                        </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
-                                            <input type="checkbox" id="setting-a-delay-reply-enabled" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
-                                    </div>
-                                    <div class="feature-card-body">
-                                        <div class="feature-card-title">A模式自动回复</div>
-                                    </div>
-                                </div>
                             </div>
 
                             <!-- 状态栏详细设置 -->
@@ -460,17 +416,6 @@ const chatSettingsHtml = `
                                 </div>
                             </div>
 
-                            <!-- A模式自动回复详细设置 -->
-                            <div id="a-delay-reply-settings-container" class="feature-details-panel" data-a-only-soft>
-                                <div class="kkt-group">
-                                    <div class="kkt-item">
-                                        <div class="kkt-item-label">发消息几秒后回复</div>
-                                        <div class="kkt-item-control">
-                                            <input type="number" id="setting-a-delay-reply-seconds" value="3" min="1" style="width:50px; text-align:right; border:none; background: #f5f5f5; border-radius: 4px; padding: 4px;">
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
 
                         <!-- 灵动岛开关（整行可点击展开/收起设置） -->
@@ -540,7 +485,7 @@ const chatSettingsHtml = `
                             </div>
                         </div>
 
-                        <button type="button" class="kkt-danger-btn" id="block-char-btn" style="display:none">拉黑好友</button>
+                        <button data-a-hide type="button" class="kkt-danger-btn" id="block-char-btn" style="display:none">拉黑好友</button>
                         <button type="button" class="kkt-danger-btn" id="clear-chat-history-btn">清空聊天记录</button>
                         <button type="button" class="kkt-danger-btn" id="delete-character-btn" style="display:none">删除角色</button>
                     </div>
@@ -631,6 +576,16 @@ const chatSettingsHtml = `
                                             <div class="kkt-item-control">
                                                 <select id="setting-exclusive-cot-preset" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;" disabled>
                                                     <option value="">关闭</option>
+                                                </select>
+                                                <span class="kkt-arrow">›</span>
+                                            </div>
+                                        </div>
+                                        <div class="kkt-item" id="setting-exclusive-cot-style-row">
+                                            <div class="kkt-item-label">思维链样式</div>
+                                            <div class="kkt-item-control">
+                                                <select id="setting-exclusive-cot-style" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;" disabled>
+                                                    <option value="classic">原版</option>
+                                                    <option value="thoughtline">思考轨迹</option>
                                                 </select>
                                                 <span class="kkt-arrow">›</span>
                                             </div>
@@ -808,7 +763,7 @@ const chatSettingsHtml = `
                                             <span class="kkt-arrow">›</span>
                                         </div>
                                     </div>
-                                    <div class="kkt-item" style="border-bottom: none;">
+                                    <div data-a-hide class="kkt-item" style="border-bottom: none;">
                                         <div class="kkt-item-label">上翻历史时显示未读</div>
                                         <div class="kkt-item-control">
                                             <label class="kkt-switch">
@@ -820,7 +775,7 @@ const chatSettingsHtml = `
                                 </div>
                                 <!-- 状态栏圆点颜色（聊天顶栏状态文字左边的小点） -->
                                 <div class="kkt-group" style="margin-top: 15px;">
-                                    <div class="kkt-item">
+                                    <div data-a-hide class="kkt-item">
                                         <div class="kkt-item-label">状态栏圆点颜色</div>
                                         <div class="kkt-item-control" style="display:flex; align-items:center; gap:8px;">
                                             <input type="color" id="setting-char-status-dot-color" value="#4CAF50" style="width:38px; height:30px; border:none; background:transparent; padding:0; cursor:pointer;">
@@ -950,7 +905,7 @@ const chatSettingsHtml = `
                     <!-- 【美化】Tab 内容 -->
                     <div id="setting-tab-style" class="settings-tab-content">
                         <!-- 自定义气泡样式（置顶 · 可折叠） -->
-                        <div class="kkt-group" id="b-bubble-style-group">
+                        <div data-a-hide class="kkt-group" id="b-bubble-style-group">
                             <div class="kkt-item" id="bubble-css-fold-head" style="cursor:pointer;">
                                 <div class="kkt-item-label">自定义气泡样式</div>
                                 <div class="kkt-item-control">
@@ -1000,7 +955,7 @@ const chatSettingsHtml = `
                                     <span class="kkt-arrow">›</span>
                                 </div>
                             </div>
-                            <div class="kkt-item b-only-item">
+                            <div class="kkt-item">
                                 <div class="kkt-item-label">气泡字体</div>
                                 <div class="kkt-item-control">
                                     <select id="setting-bubble-font" style="border:none; background:transparent; text-align:right; max-width:150px;">
@@ -1054,6 +1009,16 @@ const chatSettingsHtml = `
                             </div>
                             <!-- 聊天背景：折叠进「角色设置风格」，点这一行才展开；夜间风格不展开 -->
                             <div id="chat-bg-fold" class="kkt-fold-body" style="display:none;">
+                            <!-- 玻璃质感：仅「液态玻璃」风格时出现在折叠区内，与 Claude 模式共用材质设置 -->
+                            <div class="kkt-item b-only-item" id="setting-glass-mode-item" style="display:none;">
+                                <div class="kkt-item-label">玻璃质感</div>
+                                <div class="kkt-item-control">
+                                    <select id="setting-glass-mode" style="border:none; background:transparent; text-align:right;">
+                                        <option value="frost">磨砂</option>
+                                        <option value="clear">通透</option>
+                                    </select>
+                                </div>
+                            </div>
                             <div class="kkt-item">
                                 <div class="kkt-item-label">聊天背景</div>
                                 <div class="kkt-item-control">
@@ -1071,7 +1036,7 @@ const chatSettingsHtml = `
                                     <span class="kkt-arrow">›</span>
                                 </div>
                             </div>
-                            <div class="kkt-item b-only-item" id="setting-chat-bg-blur-item">
+                            <div class="kkt-item" id="setting-chat-bg-blur-item">
                                 <div class="kkt-item-label">背景模糊度</div>
                                 <div class="kkt-item-control" style="flex:1; align-items:center; gap:8px; max-width: 62%;">
                                     <input type="range" id="setting-chat-bg-blur" min="0" max="100" step="1" value="0" style="flex:1; accent-color: #000;">

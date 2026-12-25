@@ -29,6 +29,7 @@
         try { return localStorage.getItem(KIND_KEY) || (readBg() ? 'image' : ''); } catch (e) { return ''; }
     }
     function isVideo() { return readKind() === 'video'; }
+    function isGalaxy() { return readKind() === 'galaxy' && !!window.MenuGalaxy; }
 
     function readRot() {
         var v = 0;
@@ -154,12 +155,27 @@
         if (hasUserGlobalCss()) {
             // 用户全局 CSS 接管 Menu 页：不放背景图/视频，也不加 more-has-bg/more-has-video
             pauseBgVideo();
-            screen.classList.remove('more-has-bg', 'more-has-video');
+            screen.classList.remove('more-has-bg', 'more-has-video', 'more-galaxy');
+            if (window.MenuGalaxy) window.MenuGalaxy.unmountMain();
             if (layer) layer.style.display = 'none';
             if (vid) vid.style.display = 'none';
             if (img) { img.style.display = 'none'; img.removeAttribute('src'); }
             return;
         }
+
+        // 代码生成的星系背景（内置预设，透明卡片风格）
+        if (isGalaxy()) {
+            pauseBgVideo();
+            screen.classList.remove('more-has-video');
+            screen.classList.add('more-has-bg', 'more-galaxy');
+            if (vid) vid.style.display = 'none';
+            if (img) { img.style.display = 'none'; img.removeAttribute('src'); }
+            if (layer) layer.style.display = 'block';
+            window.MenuGalaxy.mountMain();
+            return;
+        }
+        screen.classList.remove('more-galaxy');
+        if (window.MenuGalaxy) window.MenuGalaxy.unmountMain();
 
         var kind = readKind();
         if (kind === 'video' && window.FrameMediaStore) {
@@ -229,6 +245,22 @@
         var pvImg = document.getElementById('mmb-preview-img');
         if (!preview) return;
         renderPresets();   // 顺带刷新预设高亮（进设置页 / 换过背景都会走到这里）
+
+        if (isGalaxy()) {
+            preview.classList.remove('mmb-has-video');
+            preview.classList.add('mmb-has-bg', 'mmb-has-galaxy');
+            if (pvVid) {
+                try { pvVid.pause(); } catch (e) { /* ignore */ }
+                pvVid.removeAttribute('src');
+                pvVid.style.display = 'none';
+            }
+            if (pvImg) { pvImg.style.display = 'none'; pvImg.removeAttribute('src'); }
+            window.MenuGalaxy.mountPreview();
+            toggleAdjustBtn(false);
+            return;
+        }
+        preview.classList.remove('mmb-has-galaxy');
+        if (window.MenuGalaxy) window.MenuGalaxy.unmountPreview();
 
         if (isVideo() && window.FrameMediaStore) {
             preview.classList.add('mmb-has-bg', 'mmb-has-video');
@@ -405,6 +437,52 @@
             if (inp) inp.click();
         });
         row.appendChild(add);
+
+        // 内置星系预设（代码生成的 WebGL 星空，透明卡片风格）；点一下换上，再点当前预设或点右上角小笔 → 调参数
+        if (window.MenuGalaxy) {
+            window.MenuGalaxy.presets().forEach(function (gp) {
+                var on = (readKind() === 'galaxy') && cur === 'galaxy:' + gp.id;
+                var wrap = document.createElement('div');
+                wrap.className = 'mmb-preset-chip is-galaxy' + (on ? ' on' : '');
+                wrap.dataset.gpid = gp.id;
+
+                var main = document.createElement('button');
+                main.type = 'button';
+                main.className = 'mmb-preset-main';
+                main.setAttribute('aria-label', gp.name);
+                var thumb = document.createElement('span');
+                thumb.className = 'mmb-preset-thumb';
+                var turl = window.MenuGalaxy.thumb(gp.id);
+                if (turl) thumb.style.backgroundImage = 'url("' + turl + '")';
+                main.appendChild(thumb);
+                var nm = document.createElement('span');
+                nm.className = 'mmb-preset-chipname';
+                nm.textContent = gp.name;
+                main.appendChild(nm);
+                main.addEventListener('click', function () {
+                    if (readKind() === 'galaxy' && readCurPreset() === 'galaxy:' + gp.id) {
+                        window.MenuGalaxy.openEditor(gp.id);
+                    } else {
+                        applyGalaxyPreset(gp.id);
+                    }
+                });
+                wrap.appendChild(main);
+
+                var ed = document.createElement('button');
+                ed.type = 'button';
+                ed.className = 'mmb-galaxy-edit';
+                ed.setAttribute('aria-label', '编辑「' + gp.name + '」参数');
+                ed.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+                ed.addEventListener('click', function (ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    window.MenuGalaxy.openEditor(gp.id);
+                });
+                wrap.appendChild(ed);
+
+                row.appendChild(wrap);
+            });
+        }
 
         list.forEach(function (p) {
             var chip = document.createElement('button');
@@ -637,6 +715,28 @@
         }
     }
 
+    // 选中内置星系预设 = 直接把它当成 Menu 背景（透明卡片风格）
+    function applyGalaxyPreset(id, silent) {
+        if (!window.MenuGalaxy) return;
+        var p = window.MenuGalaxy.presets().filter(function (x) { return x.id === id; })[0];
+        if (!p) return;
+        try {
+            localStorage.removeItem(IMG_KEY);
+            localStorage.removeItem(ROT_KEY);
+            localStorage.removeItem(CROP_KEY);
+            localStorage.setItem(KIND_KEY, 'galaxy');
+        } catch (e) { /* ignore */ }
+        if (window.FrameMediaStore) {
+            try { FrameMediaStore.remove(VIDEO_ID); } catch (e) { /* ignore */ }
+        }
+        window.MenuGalaxy.select(id);
+        writeCurPreset('galaxy:' + id);
+        apply();
+        sync();
+        renderPresets();
+        if (!silent) toast('已换成「' + p.name + '」');
+    }
+
     // 选中预设 = 直接把它当成 Menu 背景
     async function applyPreset(id) {
         var p = readPresets().filter(function (x) { return x.id === id; })[0];
@@ -804,11 +904,11 @@
         return !!(s && s.classList.contains('active'));
     }
 
-    // 底栏只在 Menu 页时跟随夜间，其它页面（Chats / Friends / 朋友圈）保持白色
+    // 底栏只在 Menu 页时跟随夜间 / 星系背景，其它页面（Chats / Friends / 朋友圈）保持白色
     function syncNavTheme() {
         var nav = document.getElementById('global-bottom-nav');
         if (!nav) return;
-        nav.classList.toggle('mv-night', effNight() && isMenuActive());
+        nav.classList.toggle('mv-night', (effNight() || isGalaxy()) && isMenuActive());
     }
 
     function applyTheme() {
@@ -1403,9 +1503,17 @@
         }
     }
 
-    // 切屏时控制播放：只有停留在 Menu 页才播放视频，避免后台白白解码耗电
+    // 切屏时控制播放：只有停留在 Menu 页才播放视频 / 跑星系动画，避免后台白白耗电
     function onScreenChange(active) {
         syncNavTheme();
+        if (window.MenuGalaxy) {
+            if (isGalaxy()) {
+                if (active) { window.MenuGalaxy.mountMain(); window.MenuGalaxy.restartIntro(); }
+                else window.MenuGalaxy.unmountMain();
+            } else {
+                window.MenuGalaxy.unmountMain();
+            }
+        }
         var vid = document.getElementById('more-bg-video');
         if (!vid || !isVideo()) return;
         if (active) {
@@ -1423,8 +1531,10 @@
         applyTheme: applyTheme,
         sync: sync,
         onScreenChange: onScreenChange,
-        hasBg: function () { return isVideo() || !!readBg(); },
+        hasBg: function () { return isVideo() || isGalaxy() || !!readBg(); },
         isVideo: isVideo,
+        isGalaxy: isGalaxy,
+        applyGalaxyPreset: applyGalaxyPreset,
         isNight: function () { return effNight(); },
         // 主屏日夜切换时由 ui.js 调用：夜间只在主屏为夜间时“压过”用户自己的 Menu 外观，
         // 主屏回到日间就把 Menu 还原成用户之前选的那套（不改动 THEME_KEY）。
