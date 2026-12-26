@@ -109,7 +109,7 @@ async function calculateStorageSize() {
     sizes.xApp += stringifySize(db.xAvatarSettings);
 
     // 8. instagram
-    const igKeys = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications'];
+    const igKeys = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications', 'igGrowth'];
     igKeys.forEach(key => {
         sizes.instagram += stringifySize(db[key]);
     });
@@ -541,7 +541,7 @@ const IMPORT_SETTINGS_KEYS = [
     'widgetTemplates', 'addedWidgets', 'backupReminderSettings', 'stUnlocked',
     'peekIconPresets'
 ];
-const IMPORT_IG_KEYS = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications'];
+const IMPORT_IG_KEYS = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications', 'igGrowth'];
 
 // 旧版整包备份（_exportVersion !== '3.0'）兼容转换：重组分块聊天记录 + 世界书 position 迁移
 function normalizeBackupToMods(data) {

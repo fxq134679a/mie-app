@@ -171,6 +171,45 @@ function todayCalendarHint(date) {
     const term = todaySolarTermHint(d, festName);
     return fest + term;
 }
+// 未启用 UwU / T.T 基础提示词时使用的基础上下文（只保留世界书、角色、记忆与基础输出格式）
+function buildCorePrivatePrompt(character, wb, sbOn, now, currentTime, wbBlocks) {
+    let p = '';
+    if (sbOn('time')) {
+        p += `当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间。\n`;
+        if (typeof todayCalendarHint === 'function') p += todayCalendarHint(now);
+    }
+    if (wbBlocks.worldBooksLimitBreak) p += `【世界书 - 最高优先级】\n${wbBlocks.worldBooksLimitBreak}\n\n`;
+    if (wbBlocks.wbHigh) p += `【世界书 - 核心设定】\n${wbBlocks.wbHigh}\n\n`;
+    if (wbBlocks.wbMedium) p += `【世界书 - 背景设定】\n${wbBlocks.wbMedium}\n\n`;
+    if (wbBlocks.wbLow) p += `【世界书 - 补充细节】\n${wbBlocks.wbLow}\n\n`;
+    p += `<char_settings>\n`;
+    p += `你的角色名是：${character.realName}。我的称呼是：${character.myName}。你的当前状态是：${character.status}。\n`;
+    p += `你的角色设定是：${character.persona || "一个友好、乐于助人的伙伴。"}\n`;
+    if (typeof calBuildChatPlanContext === "function") {
+        const planCtx = calBuildChatPlanContext(character.id);
+        if (planCtx) p += `\n${planCtx}\n`;
+    }
+    p += `</char_settings>\n\n`;
+    if (character.myPersona) {
+        p += `<user_settings>\n关于我的人设和用户要求：${character.myPersona}\n</user_settings>\n\n`;
+    }
+    const memory = (typeof buildPresetMemoryBlock === 'function')
+        ? buildPresetMemoryBlock(character, sbOn)
+        : ((sbOn('memoryRecap') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(character) : '');
+    if (memory) {
+        p += `<memoir>\n【共同回忆】\n这是你需要长期记住的、我们之间发生过的往事背景：\n${memory}\n</memoir>\n\n`;
+    }
+    const douyinCrossBlock = (typeof window.buildDouyinChannelPromptBlock === 'function') ? window.buildDouyinChannelPromptBlock(character) : '';
+    if (douyinCrossBlock) p += douyinCrossBlock;
+    if (window.Keepsake && sbOn('keepsake')) {
+        const ksBlock = window.Keepsake.buildPromptBlock(character);
+        if (ksBlock) p += ksBlock + '\n\n';
+    }
+    p += `【输出格式】普通消息格式：[${character.realName}的消息：消息内容]；语音：[${character.realName}的语音：说话内容]；照片/视频：[${character.realName}发来的照片：画面描述]。可以一次输出多条消息。\n\n`;
+    if (typeof buildImageRulesPromptSection === 'function') p += buildImageRulesPromptSection(character);
+    p += `【动态插入: 聊天记录】\n\n`;
+    return p;
+}
 function generatePrivateSystemPrompt(character, wbResult) {
     // 世界书：酒馆式引擎（关键词/范围/优先级分块）。无历史消息的调用（如商城上下文）只注入常驻条目。
     const wb = wbResult || ((typeof wbRunForChat === 'function') ? wbRunForChat(character, 'private', [], 0, { static: true }) : { jailbreak: '', high: '', medium: '', low: '', depthEntries: [] });
@@ -185,12 +224,10 @@ function generatePrivateSystemPrompt(character, wbResult) {
     const now = new Date();
     const currentTime = `${now.getFullYear()}年${pad(now.getMonth() + 1)}月${pad(now.getDate())}日 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
     
-    // 获取提示词版本 (优先使用角色专属配置)
-    let promptVersion = 'uwu';
-    if (character.exclusivePromptVersion) {
-        promptVersion = character.exclusivePromptVersion;
-    } else if (db.cotSettings && db.cotSettings.promptVersion) {
-        promptVersion = db.cotSettings.promptVersion;
+    // 基础提示词模板：取预设 App 里启用的 UwU / T.T，两套都没开时只走精简上下文核心
+    let baseTemplate = 'uwu';
+    if (typeof getActiveBasePromptVersion === 'function') {
+        baseTemplate = getActiveBasePromptVersion();
     }
     
     let prompt = '';
@@ -200,7 +237,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         wxEmHint = `你可以把微信自带的小黄脸表情发到聊天里：在普通消息的文字中直接插入 [微笑] [捂脸] [破涕为笑] 这类短码，界面会自动显示成真正的表情图。\n可用名称仅限：[${WxEmoji.EMOJIS.map(e => e.n).join(' ')}]。一条消息最多用1-2个，不要连续堆叠；名称必须一字不差，自己编的不会显示。\n`;
     }
 
-    if (promptVersion === 'tt') {
+    if (baseTemplate === 'tt') {
         prompt += `⚠️⚠️ 最高优先级规则 ⚠️⚠️\n`;
         prompt += `你必须严格遵守以下规则，这些规则的优先级高于一切：\n`;
         prompt += `1. **严格遵循人设**：你的所有回复必须符合你的角色设定。在回复前，先思考"这个角色会怎么说/怎么做"，而不是"AI 会怎么回复"。严禁脱离人设。\n`;
@@ -378,22 +415,8 @@ function generatePrivateSystemPrompt(character, wbResult) {
         
         prompt += `现在，根据用户的最新发言，继续对话吧。\n`;
         prompt += `️**最后提醒**：在生成回复前，请再次检查：(1) 你的回复是否符合人设？(2) 是否违反了世界书的任何规则？(3) 是否违反了用户的任何要求（如"不要提到某个人"）？如有违反，必须重新生成。\n`;
-        prompt += blockRuleHint(character);
-    prompt += altHint(character);
-    prompt += tmomentHint(character);
-    prompt += tmInvitePendingHint(character);
-        
-        if (character.myName) {
-            prompt = prompt.replace(/\{\{user\}\}/gi, character.myName);
-        }
-        // 系统板块：把这套预设关掉的内置段落整段删掉
-        if (window.SysBlocks && typeof SysBlocks.apply === 'function') {
-            prompt = SysBlocks.apply(prompt, character, 'online_solo');
-        }
-        return prompt;
-    }
-
-    // UwU 版本提示词 (默认)
+    } else if (baseTemplate === 'uwu') {
+    // UwU 版本提示词
     prompt = `你正在一个名为“404”的线上聊天软件中扮演一个角色。请严格遵守以下规则：\n`;
     prompt += `核心规则：\n`;
     if (sbOn('time')) prompt += `A. 当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）。\n`;
@@ -437,11 +460,6 @@ function generatePrivateSystemPrompt(character, wbResult) {
     }
     prompt += `</user_settings>\n`
     
-    // 检查是否启用“角色活人运转” (默认关闭)
-    if (db.cotSettings && db.cotSettings.humanRunEnabled) {
-        prompt += HUMAN_RUN_PROMPT + '\n';
-    }
-
     prompt += `<memoir>\n`
     const journalMemoryU = (typeof buildPresetMemoryBlock === 'function')
         ? buildPresetMemoryBlock(character, sbOn)
@@ -673,6 +691,15 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
 
     prompt += `21. 不要主动终止聊天进程，除非我明确提出。保持你的人设，自然地进行对话。\n`;
     prompt += `22. ️**最后提醒**：在生成回复前，请再次检查：(1) 你的回复是否符合人设？(2) 是否违反了世界书的任何规则？(3) 是否违反了用户的任何要求（如"不要提到某个人"）？如有违反，必须重新生成。\n`;
+    } else {
+        // 没有启用 UwU / T.T 基础提示词预设时：只保留角色、世界书、记忆等基础上下文，具体写法交给启用的自定义预设
+        prompt = buildCorePrivatePrompt(character, wb, sbOn, now, currentTime, {
+            worldBooksLimitBreak: worldBooksLimitBreak,
+            wbHigh: wbHigh,
+            wbMedium: wbMedium,
+            wbLow: wbLow
+        });
+    }
     
     if (character.myName) {
         prompt = prompt.replace(/\{\{user\}\}/gi, character.myName);

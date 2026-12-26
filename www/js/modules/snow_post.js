@@ -1,7 +1,7 @@
 /* ============================================================
    A 模式 · 圣诞雪景（Snow Post / little-toys）
    组件本体：js/lib/snow-post/snow.js（MIT，见 snow-post/LICENSE、NOTICE）
-   开关：桌宠设置里的「圣诞雪景」，存 localStorage.homePetX.snow，默认关
+   开关：桌宠设置里的「圣诞雪景」展开面板，开关存 localStorage.homePetX.snow，参数存 homePetX.snowOpt，默认关
    互斥：开雪景会自动关掉「输入框上方的小螃蟹」，反之亦然
 
    功能：聊天区下雪、输入框积雪；横搓滚雪球、抛向对方头像；叠三颗成雪人；
@@ -21,6 +21,14 @@
     function enabled() {
         const c = cfg();
         return !!(c && c.snow === true && c.crab === false);
+    }
+
+    function snowOpt() {
+        const c = cfg();
+        const o = (c && c.snowOpt && typeof c.snowOpt === 'object') ? c.snowOpt : {};
+        return {
+            amount: o.amount, speed: o.speed, wind: o.wind, thick: o.thick, ballMax: o.ballMax,
+        };
     }
 
     function chatVisible() {
@@ -120,6 +128,7 @@
             snow = window.SnowPost({
                 root: app,
                 ledge: composer,
+                options: snowOpt(),
                 target: '#a-log .a-row:not(.me):not(.sys) .a-avatar:not(.ghost)',
                 replyTarget: '#a-log .a-row.me .a-avatar:not(.ghost)',
                 skyTop: function () {
@@ -165,6 +174,7 @@
         }
         if (!snow) mount();
         else {
+            try { if (typeof snow.setOptions === 'function') snow.setOptions(snowOpt()); } catch (e) { /* ignore */ }
             try { snow.refresh(); } catch (e) { /* ignore */ }
         }
     }

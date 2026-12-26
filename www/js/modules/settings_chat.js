@@ -2263,11 +2263,11 @@ function bindStickerGroupModal() {
 }
 
 function _pickRoleDefaultCotPreset(char) {
-    const pv = (char && char.exclusivePromptVersion) || (db.cotSettings && db.cotSettings.promptVersion) || 'uwu';
+    const tpl = (typeof getActiveBasePromptVersion === 'function') ? getActiveBasePromptVersion() : 'uwu';
     const list = (db.cotPresets || []).filter(p => p && p.id);
-    const prefer = pv === 'tt' ? 'default_tt' : 'default_uwu';
+    const prefer = tpl === 'tt' ? 'default_tt' : 'default_uwu';
     if (list.some(p => p.id === prefer)) return prefer;
-    const alt = pv === 'tt' ? 'default_uwu' : 'default_tt';
+    const alt = tpl === 'tt' ? 'default_uwu' : 'default_tt';
     if (list.some(p => p.id === alt)) return alt;
     const firstChat = list.find(p => String(p.id).indexOf('default_call') !== 0);
     return firstChat ? firstChat.id : (list[0] ? list[0].id : '');
@@ -2393,12 +2393,6 @@ function loadSettingsToSidebar() {
         // 专属温度开关状态
         window.ClawdTemp?.paintStatus();
 
-        // 专属提示词版本
-        const exclusivePromptVersionSelect = document.getElementById('setting-exclusive-prompt-version');
-        if (exclusivePromptVersionSelect) {
-            exclusivePromptVersionSelect.value = e.exclusivePromptVersion || '';
-        }
-
         // 专属聊天预设
         const exclusiveChatPresetSelect = document.getElementById('setting-exclusive-chat-preset');
         if (exclusiveChatPresetSelect) {
@@ -2406,6 +2400,7 @@ function loadSettingsToSidebar() {
             (db.chatPresets || []).forEach(p => {
                 // 只列线上私聊那一套（其他场景的预设绑到角色身上没有意义）
                 if ((p.scope || 'online_solo') !== 'online_solo') return;
+                if (p.basePromptVersion) return;
                 const opt = document.createElement('option');
                 opt.value = p.id;
                 opt.textContent = p.name;
@@ -3013,11 +3008,6 @@ async function saveSettingsFromSidebar() {
             e.exclusiveApiPreset = document.getElementById('setting-exclusive-api-preset-select').value;
             const exclusiveModelSelect = document.getElementById('setting-exclusive-api-model');
             e.exclusiveModel = exclusiveModelSelect ? exclusiveModelSelect.value : '';
-        }
-
-        const exclusivePromptVersionSelect = document.getElementById('setting-exclusive-prompt-version');
-        if (exclusivePromptVersionSelect) {
-            e.exclusivePromptVersion = exclusivePromptVersionSelect.value;
         }
 
         const exclusiveChatPresetSelect = document.getElementById('setting-exclusive-chat-preset');

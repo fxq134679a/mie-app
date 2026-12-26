@@ -78,6 +78,8 @@ function injectXiaohongshuHTML() {
         +   '<section class="xhs-settings-page" id="xhs-settings-page" role="dialog" aria-modal="true" aria-label="小红书设置" style="display:none"></section>'
         +   '<!-- 角色个人主页：从「我的 → 关注 / 粉丝」列表点击角色进入 -->'
         +   '<section class="xhs-character-page" id="xhs-character-page" role="dialog" aria-modal="true" aria-label="角色主页" style="display:none"></section>'
+        +   '<!-- 笔记分享：底部「分享至」弹层 + 微信好友全屏选择 -->'
+        +   '<div class="xhs-share-layer" id="xhs-share-layer" style="display:none"></div>'
         +   '<div class="xhs-profile-drawer-backdrop" id="xhs-profile-drawer" style="display:none">'
         +     '<aside class="xhs-profile-drawer" id="xhs-profile-drawer-panel" role="dialog" aria-modal="true" aria-label="菜单"></aside>'
         +   '</div>'

@@ -228,6 +228,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         loadMoreButton.textContent = '加载更早的消息';
         messageArea.prepend(loadMoreButton);
     }
+    if (typeof restoreThoughtPending === 'function') restoreThoughtPending();
     if (forceScrollToBottom) {
         // 进入聊天室的首次定位：临时禁用平滑滚动，直接落在最底部，
         // 避免页面先停在顶部再平滑滚到最近的 messages（scroll-behavior: smooth 导致）
@@ -257,8 +258,106 @@ function isThinkingPanelVisible(chat) {
     return !!(chat && chat.thinkingPanelMode === 'on');
 }
 
+// === 思考轨迹（Thought Line）生成中占位：等真实 AI 回复返回后，把真实耗时写进思考消息 ===
+var thoughtPending = null;
+var thoughtPendingSeq = 0;
+
+function thoughtClockNow() {
+    return (window.performance && typeof performance.now === 'function') ? performance.now() : Date.now();
+}
+
+function thoughtPendingKey(chatId, chatType) {
+    return (chatType || 'private') + ':' + chatId;
+}
+
+function isThoughtLineStyle(chat) {
+    return !!(chat && chat.thinkingPanelMode === 'on' && chat.cotStyle === 'thoughtline' && window.ThoughtLine);
+}
+
+function findChatForThought(chatId, chatType) {
+    var list = (chatType === 'group') ? (db.groups || []) : (db.characters || []);
+    return list.find(function (c) { return c && c.id === chatId; }) || null;
+}
+
+function startThoughtPending(chatId, chatType, chat) {
+    if (thoughtPending) clearThoughtPending();
+    chatType = chatType || 'private';
+    chat = chat || findChatForThought(chatId, chatType);
+    if (!chat || typeof isDebugMode !== 'undefined' && isDebugMode) return null;
+    // Claude / C 模式不使用 phone 的 #message-area，避免在隐藏页里挂占位
+    if (document.body && (document.body.classList.contains('a-mode') || document.body.classList.contains('c-mode'))) return null;
+    if (!isThoughtLineStyle(chat) || !messageArea) return null;
+    var mid = '__tl_pending_' + (++thoughtPendingSeq) + '_' + Date.now();
+    var wrap = document.createElement('div');
+    wrap.className = 'message-wrapper cot-panel-row cot-tl-row cot-tl-pending';
+    wrap.dataset.tlPending = '1';
+    var tl = document.createElement('div');
+    tl.className = 'thought-line';
+    wrap.appendChild(tl);
+    messageArea.appendChild(wrap);
+    var startedAt = thoughtClockNow();
+    thoughtPending = {
+        key: thoughtPendingKey(chatId, chatType),
+        chatId: chatId,
+        chatType: chatType,
+        mid: mid,
+        startedAt: startedAt,
+        wrap: wrap,
+        tl: tl
+    };
+    try { window.ThoughtLine.attach(tl, mid, '', { working: true, startedAt: startedAt }); } catch (e) { /* ignore */ }
+    try { messageArea.scrollTop = messageArea.scrollHeight; } catch (e) { /* ignore */ }
+    return mid;
+}
+
+// 回复内容解析完成：停表并拿走临时占位，返回真实耗时（ms）
+function endThoughtPending(chatId, chatType) {
+    if (!thoughtPending) return 0;
+    if (chatId != null) {
+        var key = thoughtPendingKey(chatId, chatType || thoughtPending.chatType);
+        if (thoughtPending.key !== key) return 0;
+    }
+    var p = thoughtPending;
+    thoughtPending = null;
+    var elapsed = Math.max(0, thoughtClockNow() - p.startedAt);
+    try { if (window.ThoughtLine && window.ThoughtLine.forget) window.ThoughtLine.forget(p.mid); } catch (e) { /* ignore */ }
+    try { if (p.wrap && p.wrap.parentNode) p.wrap.parentNode.removeChild(p.wrap); } catch (e) { /* ignore */ }
+    return elapsed;
+}
+
+function clearThoughtPending(chatId, chatType) {
+    if (!thoughtPending) return;
+    if (chatId != null) {
+        var key = thoughtPendingKey(chatId, chatType || thoughtPending.chatType);
+        if (thoughtPending.key !== key) return;
+    }
+    endThoughtPending(null, null);
+}
+
+// renderMessages 重绘消息区后，把还在生成中的思考占位补回底部
+function restoreThoughtPending() {
+    if (!thoughtPending || !messageArea) return;
+    if (thoughtPending.key !== thoughtPendingKey(currentChatId, currentChatType)) return;
+    if (thoughtPending.wrap && thoughtPending.wrap.isConnected) {
+        messageArea.appendChild(thoughtPending.wrap);
+        return;
+    }
+    var mid = thoughtPending.mid;
+    var startedAt = thoughtPending.startedAt;
+    var wrap = document.createElement('div');
+    wrap.className = 'message-wrapper cot-panel-row cot-tl-row cot-tl-pending';
+    wrap.dataset.tlPending = '1';
+    var tl = document.createElement('div');
+    tl.className = 'thought-line';
+    wrap.appendChild(tl);
+    messageArea.appendChild(wrap);
+    thoughtPending.wrap = wrap;
+    thoughtPending.tl = tl;
+    try { window.ThoughtLine.attach(tl, mid, '', { working: true, startedAt: startedAt }); } catch (e) { /* ignore */ }
+}
+
 // === 思维链面板：把一条思考消息渲染成 AI 气泡上方「Thinking」液态玻璃胶囊（默认收起，点开看内容） ===
-// 角色把「思维链样式」选成「思考轨迹（Thought Line）」时，换成星光 + 实时计时 + 步骤逐条打勾的样式
+// 角色把「思维链样式」选成「思考轨迹（Thought Line）」时，换成星光 + 计时 + 完成后可展开正文的样式
 function createThinkingPanelElement(message, chat) {
     let text = String(message.reasoning || message.content || '');
     if (typeof splitThoughtMarkers === 'function' && /\[\[\s*THOUGHT\s*[:：]/i.test(text)) {
@@ -279,10 +378,8 @@ function createThinkingPanelElement(message, chat) {
         const tl = document.createElement('div');
         tl.className = 'thought-line';
         tlWrap.appendChild(tl);
-        // 刚生成的思考消息（8 秒内）播一遍推理动画；历史消息直接落定折叠
-        const ts = Number(message.timestamp) || 0;
-        const fresh = ts > 0 && (Date.now() - ts < 8000);
-        try { window.ThoughtLine.attach(tl, message.id, text, fresh); } catch (e) { /* ignore */ }
+        // 思考消息在回复正文输出完成后才写入 history：直接渲染完成态，点开看思维链正文
+        try { window.ThoughtLine.attach(tl, message.id, text, { working: false, elapsedMs: Number(message.thinkDurationMs) || 0 }); } catch (e) { /* ignore */ }
         return tlWrap;
     }
 

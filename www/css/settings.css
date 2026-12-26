@@ -2986,9 +2986,10 @@ body.a-mode #chat-settings-screen .b-only-item { display: none !important; }
 }
 
 
-/* ===== 美化 App：字体库 / 通知栏美化 折叠行 —— 与页面白底行统一，去掉外框 ===== */
+/* ===== 美化 App：字体库 / 通知栏美化 / 社交 APP 通知栏 折叠行 —— 与页面白底行统一，去掉外框 ===== */
 #customize-screen #font-lib-section,
-#customize-screen #notif-css-section {
+#customize-screen #notif-css-section,
+#customize-screen #social-notify-section {
     background: transparent !important;
     border: none !important;
     border-bottom: 1px solid var(--md-line) !important;
@@ -3000,27 +3001,32 @@ body.a-mode #chat-settings-screen .b-only-item { display: none !important; }
     backdrop-filter: none !important;
 }
 #customize-screen #font-lib-section .collapsible-header,
-#customize-screen #notif-css-section .collapsible-header {
+#customize-screen #notif-css-section .collapsible-header,
+#customize-screen #social-notify-section .collapsible-header {
     min-height: 56px;
     padding: 13px 16px;
     gap: 10px;
     background: transparent;
 }
 #customize-screen #font-lib-section .kkt-item-title,
-#customize-screen #notif-css-section .kkt-item-title { color: var(--md-ink); }
+#customize-screen #notif-css-section .kkt-item-title,
+#customize-screen #social-notify-section .kkt-item-title { color: var(--md-ink); }
 #customize-screen #font-lib-section .collapsible-arrow,
-#customize-screen #notif-css-section .collapsible-arrow {
+#customize-screen #notif-css-section .collapsible-arrow,
+#customize-screen #social-notify-section .collapsible-arrow {
     color: #c9c1c6;
     font-size: calc(18px * var(--app-font-scale, 1));
     font-weight: 600;
 }
 #customize-screen #font-lib-section .collapsible-content,
-#customize-screen #notif-css-section .collapsible-content {
+#customize-screen #notif-css-section .collapsible-content,
+#customize-screen #social-notify-section .collapsible-content {
     background: transparent;
     padding: 0 16px;
 }
 #customize-screen #font-lib-section.open .collapsible-content,
-#customize-screen #notif-css-section.open .collapsible-content {
+#customize-screen #notif-css-section.open .collapsible-content,
+#customize-screen #social-notify-section.open .collapsible-content {
     max-height: 1400px;
     padding: 0 16px 14px !important;
 }

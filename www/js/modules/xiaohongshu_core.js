@@ -175,8 +175,10 @@ const DEFAULT_XIAOHONGSHU_NPC_FEED_PROMPT = [
 const DEFAULT_XIAOHONGSHU_NPC_USER_POST_REACTION_PROMPT = [
     "你正在模拟小红书陌生网友对用户刚发布笔记的互动。",
     "根据用户笔记内容、TAG、图片内容、已有评论，生成自然的平台互动。",
-    "需要输出点赞数、收藏数、前两个点赞昵称、前两个收藏昵称、评论、新增关注和私信。",
-    "如果这条笔记可能吸引新粉丝，请输出 [新增关注]数字 和 [关注用户N]昵称；如果没有新增关注，可以填 0 或省略。",
+    "需要输出点赞数、收藏数、前两个点赞昵称、前两个收藏昵称、评论、内容热度、转粉倾向、关注用户候选昵称和私信。",
+    "内容热度看帖子的传播潜力：争议性强、话题性强、容易引战/吃瓜/吐槽/两极讨论，或者强共鸣强情绪的帖子热度更高；纯日常水帖热度低。",
+    "转粉倾向看内容能不能让人点关注：有干货、教程、攻略、强共鸣、独特人设、明确风格的内容更高；随手水帖更低。",
+    "关注用户只给最多 8 个候选昵称，实际新增粉丝数由系统根据互动数据计算，不要自己报新增关注数字。",
     "All generated comments and replies must come from NPC Xiaohongshu strangers, not from the post author.",
     "The post author must never appear as a generated commenter, replier, liker, saver, follower, or private-message sender.",
     "Do not use the user's nickname, Xiaohongshu ID, profile name, configured persona name, or wording such as \"楼主\", \"本人\", or \"我自己\" to imply the user is interacting with their own note.",
@@ -200,9 +202,11 @@ const DEFAULT_XIAOHONGSHU_NPC_USER_POST_REACTION_PROMPT = [
     "[收藏]数字",
     "[收藏用户1]昵称",
     "[收藏用户2]昵称",
-    "[新增关注]数字",
+    "[内容热度]高/中/低",
+    "[转粉倾向]高/中/低",
     "[关注用户1]昵称",
     "[关注用户2]昵称",
+    "[关注用户3]昵称",
     "",
     "[评论1作者]昵称",
     "[评论1点赞]数字",
@@ -556,7 +560,19 @@ function normalizeXiaohongshuSettings(raw) {
         npcFeedPrompt: npcFeedPrompt && npcFeedPrompt.includes("#附近笔记") && npcFeedPrompt.includes("[评论1点赞]") && npcFeedPrompt.includes("[封面类型]") ? npcFeedPrompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcFeedPrompt,
         npcUserPostReactionPrompt: (function () {
             var prompt = cleanMultiline(record.npcUserPostReactionPrompt, 8000);
-            return prompt && prompt.includes("[评论1点赞]") ? prompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcUserPostReactionPrompt;
+            if (!prompt || !prompt.includes("[评论1点赞]")) return DEFAULT_XIAOHONGSHU_SETTINGS.npcUserPostReactionPrompt;
+            if (!prompt.includes("[内容热度]")) {
+                // 旧版默认提示词自动升级：不再由 AI 直接报新增关注数字，改为内容热度 / 转粉倾向 + 候选人昵称
+                prompt = prompt
+                    .replace(/如果这条笔记可能吸引新粉丝[\s\S]*?省略。?/, "内容热度看帖子的传播潜力：争议性强、话题性强、容易引战/吃瓜/吐槽/两极讨论，或者强共鸣强情绪的帖子热度更高；纯日常水帖热度低。\n转粉倾向看内容能不能让人点关注：有干货、教程、攻略、强共鸣、独特人设、明确风格的内容更高；随手水帖更低。\n关注用户只给最多 8 个候选昵称，实际新增粉丝数由系统根据互动数据计算，不要自己报新增关注数字。")
+                    .replace(/需要输出点赞数、收藏数、前两个点赞昵称、前两个收藏昵称、评论、新增关注和私信。/, "需要输出点赞数、收藏数、前两个点赞昵称、前两个收藏昵称、评论、内容热度、转粉倾向、关注用户候选昵称和私信。")
+                    .replace(/\[新增关注\]数字\r?\n\[关注用户1\]昵称\r?\n\[关注用户2\]昵称/, "[内容热度]高/中/低\n[转粉倾向]高/中/低\n[关注用户1]昵称\n[关注用户2]昵称\n[关注用户3]昵称");
+                if (!prompt.includes("[内容热度]")) prompt = prompt.replace(/\[新增关注\]数字/g, "[内容热度]高/中/低\n[转粉倾向]高/中/低");
+            }
+            if (!prompt.includes("[关注用户3]昵称") && !prompt.includes("[关注用户3]")) {
+                prompt = prompt.replace(/(\[收藏用户2\]昵称[ \t]*\r?\n)/, "$1[关注用户3]昵称\n");
+            }
+            return prompt.trim() ? prompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcUserPostReactionPrompt;
         })(),
         npcCommentReplyPrompt: cleanMultiline(record.npcCommentReplyPrompt, 8000) || DEFAULT_XIAOHONGSHU_SETTINGS.npcCommentReplyPrompt,
         npcMoreCommentsPrompt: npcMoreCommentsPrompt && npcMoreCommentsPrompt.includes("[评论1点赞]") ? npcMoreCommentsPrompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcMoreCommentsPrompt,
@@ -593,6 +609,9 @@ function normalizeXiaohongshuAccount(raw) {
         name,
         avatar: cleanText(record.avatar, 500) || undefined,
         followedAt: typeof record.followedAt === "string" ? record.followedAt : new Date().toISOString(),
+        sourceNoteId: cleanText(record.sourceNoteId, 160) || undefined,
+        sourceNoteTitle: cleanText(record.sourceNoteTitle, 200) || undefined,
+        sourceType: cleanText(record.sourceType, 24) || undefined,
     };
 }
 
@@ -820,9 +839,12 @@ function normalizeNotification(raw) {
         ? record.type
         : "like";
     const createdAt = typeof record.createdAt === "string" ? record.createdAt : new Date().toISOString();
+    const followerNames = Array.isArray(record.followerNames)
+        ? Array.from(new Set(record.followerNames.map(name => cleanText(name, 60)).filter(Boolean))).slice(0, 40)
+        : [];
     const parsedCount = numberOr(
         record.count ?? record.actorCount ?? record.actor_count,
-        type === "like" || type === "save" ? parseNotificationCountFromText(text) : 1,
+        type === "like" || type === "save" || type === "follow" ? parseNotificationCountFromText(text) : 1,
     );
     return {
         id: cleanText(record.id, 160) || makeId("xhs_notice"),
@@ -830,7 +852,9 @@ function normalizeNotification(raw) {
         noteId: cleanText(record.noteId ?? record.note_id, 160) || undefined,
         actorName,
         text,
-        count: type === "like" || type === "save" ? Math.max(1, Math.round(parsedCount)) : undefined,
+        count: type === "like" || type === "save" || type === "follow" ? Math.max(1, Math.round(parsedCount)) : undefined,
+        followerNames: type === "follow" && followerNames.length ? followerNames : undefined,
+        sourceNoteTitle: cleanText(record.sourceNoteTitle ?? record.source_note_title, 120) || undefined,
         thumbnailText: cleanText(record.thumbnailText ?? record.thumbnail_text, 80) || undefined,
         direction: record.direction === "outgoing" ? "outgoing" : record.direction === "incoming" ? "incoming" : undefined,
         threadId: cleanText(record.threadId ?? record.thread_id, 180) || undefined,
@@ -871,6 +895,44 @@ function normalizeXiaohongshuPublishDrafts(raw) {
     return raw.map(normalizeXiaohongshuPublishDraft).filter(Boolean).slice(0, 20);
 }
 
+function normalizeXiaohongshuPendingGrowth(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map(item => {
+        if (!item || typeof item !== "object") return null;
+        const followers = Array.isArray(item.followers)
+            ? item.followers.map(normalizeXiaohongshuAccount).filter(account => Boolean(account))
+            : [];
+        if (!followers.length) return null;
+        return {
+            id: cleanText(item.id, 120) || makeId("xhs_growth_batch"),
+            noteId: cleanText(item.noteId, 160) || undefined,
+            noteTitle: cleanText(item.noteTitle, 200) || undefined,
+            followers,
+            delayMs: Math.max(0, Math.round(numberOr(item.delayMs, 0))),
+            dueAt: Math.max(0, Math.round(numberOr(item.dueAt, 0))),
+            createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+        };
+    }).filter(Boolean).slice(0, 30);
+}
+
+function normalizeXiaohongshuGrowthLog(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map(item => {
+        if (!item || typeof item !== "object") return null;
+        const delta = Math.max(0, Math.round(numberOr(item.delta ?? item.count, 0)));
+        if (!delta) return null;
+        return {
+            id: cleanText(item.id, 120) || makeId("xhs_growth_log"),
+            noteId: cleanText(item.noteId, 160) || undefined,
+            noteTitle: cleanText(item.noteTitle, 200) || undefined,
+            delta,
+            followerNames: Array.isArray(item.followerNames) ? item.followerNames.map(name => cleanText(name, 60)).filter(Boolean).slice(0, 30) : [],
+            kind: cleanText(item.kind, 24) || "npc",
+            createdAt: typeof item.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+        };
+    }).filter(Boolean).slice(0, 200);
+}
+
 function createDefaultXiaohongshuState() {
     return {
         profile: getDefaultXiaohongshuProfile(),
@@ -882,6 +944,8 @@ function createDefaultXiaohongshuState() {
         notifications: [],
         userInteractions: normalizeXiaohongshuUserInteractions(null),
         socialGraph: normalizeXiaohongshuSocialGraph(null),
+        pendingGrowth: [],
+        growthLog: [],
         updatedAt: new Date().toISOString(),
     };
 }
@@ -923,6 +987,8 @@ function loadXiaohongshuState() {
             notifications,
             userInteractions,
             socialGraph: normalizeXiaohongshuSocialGraph(parsed.socialGraph ?? parsed.social_graph),
+            pendingGrowth: normalizeXiaohongshuPendingGrowth(parsed.pendingGrowth ?? parsed.pending_growth),
+            growthLog: normalizeXiaohongshuGrowthLog(parsed.growthLog ?? parsed.growth_log),
             updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
         };
     } catch {
@@ -1002,14 +1068,101 @@ function pickGeneratedCommentIp(authorName) {
     for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
     return list[hash % list.length];
 }
+// ── 生成内容的小红书表情（按内容/语气克制添加，不是每条都加）──────────
+const XHS_AUTO_EMOJI_IDS = [
+    "笑哭R", "笑哭了R", "大笑R", "嘻嘻R", "捂脸R", "扶额R", "流汗R", "尬住R", "呃R",
+    "哭惹R", "泪崩R", "抽泣R", "可怜R", "叹气R", "失望R",
+    "生气R", "抓狂R", "火R", "辣椒R",
+    "心心眼R", "超喜欢R", "爱心R", "亲一个R", "色色R", "害羞R", "萌萌哒R", "哇R", "偷笑R", "坏笑R",
+    "赞R", "点赞R", "棒R", "鼓掌R", "庆祝R", "加油R",
+    "吃瓜R", "蹲后续H", "暗中观察R", "放大镜R", "黑薯问号R", "斜眼R", "doge",
+    "喝奶茶R", "咖啡R", "草莓R", "桃子R", "红薯R",
+];
+const XHS_AUTO_EMOJI_RULES = [
+    { ids: ["笑哭R", "笑哭了R", "大笑R", "嘻嘻R"], re: /哈哈|笑死|笑不活|笑疯|绷不住|太好笑|搞笑|沙雕|乐死|笑出声|笑喷/ },
+    { ids: ["生气R", "抓狂R", "火R", "辣椒R"], re: /生气|气死|气炸|火大|愤怒|抓狂|烦死|暴躁|讨厌|烦人/ },
+    { ids: ["哭惹R", "泪崩R", "抽泣R", "可怜R"], re: /想哭|哭了|哭死|到哭|泪目|破防|心碎|委屈|难过|伤心|emo|眼泪|心酸|心疼|好惨|太惨|抽泣|泪崩/ },
+    { ids: ["捂脸R", "扶额R", "流汗R", "尬住R", "呃R"], re: /无语|服了|离谱|裂开|崩溃|尴尬|社死|翻车|麻了|丢人/ },
+    { ids: ["吃瓜R", "蹲后续H", "暗中观察R", "放大镜R"], re: /吃瓜|蹲.*后续|求后续|等后续|后续呢|围观|真的假的|有瓜|等更新|求更新/ },
+    { ids: ["心心眼R", "超喜欢R", "爱心R", "亲一个R"], re: /喜欢|心动|爱了|好爱|太爱|好帅|好美|绝美|颜值|种草|安利|宝藏|爱死|好康/ },
+    { ids: ["色色R", "心心眼R"], re: /色色|馋了|流口水|斯哈/ },
+    { ids: ["赞R", "点赞R", "棒R", "鼓掌R"], re: /好吃|好香|太香|好用|推荐|干货|教程|学到了|厉害|优秀|太牛|绝绝子|必看|必收藏|成功|上岸|稳了|好看|漂亮|惊艳|yyds/i },
+    { ids: ["喝奶茶R", "咖啡R", "草莓R", "桃子R", "红薯R"], re: /奶茶|咖啡|甜品|下午茶|蛋糕|火锅|烧烤|探店|美食|零食|草莓|桃子|红薯|螺蛳粉|面包/ },
+    { ids: ["黑薯问号R", "呃R"], re: /为什么|为啥|怎么|求问|有人知道|不懂|求解|[？?]$/ },
+    { ids: ["叹气R", "失望R", "可怜R"], re: /唉|叹气|心累|好累|累死|无奈|算了|没戏|失望|可惜/ },
+    { ids: ["害羞R", "萌萌哒R", "亲一个R", "偷笑R"], re: /害羞|脸红|不好意思|么么|亲亲|贴贴|抱抱|夸夸|甜甜|甜到/ },
+    { ids: ["庆祝R", "加油R", "鼓掌R", "棒R"], re: /加油|冲鸭|冲啊|毕业|录取|通过了|生日|快乐|恭喜|庆祝|终于|胜利/ },
+    { ids: ["哇R", "萌萌哒R", "嘻嘻R", "爱心R"], re: /宝宝|猫咪|狗狗|猫|狗|萌|治愈|开心|幸福|好耶|惊喜|软乎乎|可爱/ },
+    { ids: ["偷笑R", "坏笑R", "doge", "斜眼R"], re: /嘿嘿|偷偷|坏笑|懂的都懂|暗示|调侃|^哼/ },
+];
+function hashXhsEmojiRoll(text) {
+    let hash = 2166136261;
+    const str = String(text || "");
+    for (let i = 0; i < str.length; i += 1) {
+        hash ^= str.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0) / 4294967296;
+}
+function pickXhsAutoEmojiId(text, options = {}) {
+    const raw = String(text || "").trim();
+    if (!raw) return "";
+    // 已经带有任意 [xxx] 表情或方括号占位（比如 @ 提及）就不重复添加
+    if (/\[[^\[\]\n]{1,24}\]/.test(raw)) return "";
+    if (raw.length < 4) return "";
+    const chance = Number.isFinite(options.chance) ? options.chance : 0.32;
+    const salt = options.salt || "";
+    if (hashXhsEmojiRoll("roll|" + salt + "|" + raw) >= chance) return "";
+    for (const rule of XHS_AUTO_EMOJI_RULES) {
+        if (!rule.re.test(raw)) continue;
+        const pick = hashXhsEmojiRoll("pick|" + salt + "|" + raw);
+        return rule.ids[Math.floor(pick * rule.ids.length) % rule.ids.length];
+    }
+    return "";
+}
+function decorateXhsGeneratedText(text, options = {}) {
+    const raw = String(text ?? "");
+    if (!raw.trim()) return raw;
+    const emojiId = pickXhsAutoEmojiId(raw, options);
+    if (!emojiId) return raw;
+    return raw.replace(/[ \t]+$/, "") + "[" + emojiId + "]";
+}
+function decorateXhsGeneratedNoteText(note, key) {
+    if (!note || typeof note !== "object") return note;
+    const source = key === "title" ? note.title : note.body;
+    const salt = "note-" + key + "|" + (note.authorName || note.source || "") + "|" + String(note.title || "").slice(0, 24);
+    const decorated = decorateXhsGeneratedText(source, { chance: key === "title" ? 0.35 : 0.62, salt });
+    if (decorated === source) return note;
+    return { ...note, [key]: decorated };
+}
+function decorateXhsGeneratedNote(note) {
+    if (!note || typeof note !== "object") return note;
+    return decorateXhsGeneratedNoteText(decorateXhsGeneratedNoteText(note, "title"), "body");
+}
+function buildXiaohongshuAutoEmojiPromptBlock() {
+    return [
+        "<xiaohongshu_emoji_usage>",
+        "表情使用（可选，按内容克制使用）：可以自然加入少量小红书表情，写成英文方括号包裹的表情名，例如 [笑哭R]、[赞R]、[捂脸R]、[心心眼R]、[吃瓜R]、[蹲后续H]、[哇R]、[害羞R]、[哭惹R]、[萌萌哒R]。",
+        "只能使用以下表情名：[" + XHS_AUTO_EMOJI_IDS.join("]、[") + "]。",
+        "不要用普通 emoji 字符，也不要每一条都加：评论/回复大约每 3～4 条里有 1 条带 1 个表情即可；一篇笔记的标题和正文按内容最多加 1～2 个，不要堆砌。",
+        "</xiaohongshu_emoji_usage>",
+    ].join("\n");
+}
 function makeXiaohongshuComment(input) {
+    const rawCommentText = cleanMultiline(input.text, 600);
+    const commentText = input.authorType === "user"
+        ? rawCommentText
+        : decorateXhsGeneratedText(rawCommentText, {
+            chance: 0.32,
+            salt: "comment|" + (input.noteId || "") + "|" + (input.authorName || ""),
+        });
     return {
         id: makeId("xhs_comment"),
         noteId: input.noteId,
         authorType: input.authorType,
         authorId: input.authorId || (input.authorType === "npc" ? makeXiaohongshuNpcId(input.authorName) : input.authorType),
         authorName: cleanText(input.authorName, 60) || "小红书用户",
-        text: cleanMultiline(input.text, 600),
+        text: commentText,
         replyTo: cleanText(input.replyTo, 80) || undefined,
         replyToCommentId: cleanText(input.replyToCommentId, 180) || undefined,
         ipLocation: cleanText(input.ipLocation, 30) || (input.authorType === "npc" ? pickGeneratedCommentIp(input.authorName) : undefined),
@@ -1316,7 +1469,7 @@ function buildXiaohongshuNpcPrompt(settings, prompt, context = {}) {
     const guardTemplate = ((settings && settings.npcIdentityGuardPrompt) ?? "").trim() || DEFAULT_XIAOHONGSHU_NPC_IDENTITY_GUARD_PROMPT;
     const guard = expandXiaohongshuNpcMacros(guardTemplate, context).trim();
     const body = expandXiaohongshuNpcMacros(prompt, context).trim();
-    return [guard, body].filter(Boolean).join("\n\n");
+    return [guard, body, buildXiaohongshuAutoEmojiPromptBlock()].filter(Boolean).join("\n\n");
 }
 
 // 解析层剪枝：保留名单守卫只是提示词约束，模型不听话时仍会产出冒用
@@ -1621,7 +1774,7 @@ function parseNoteBlock(block, type, index, source = "npc", authorId = "npc", fe
         ? "image"
         : (/文字|纯色|标题|大字|text/i.test(rawCoverType) ? "text" : undefined);
     const coverTitle = cleanText(block.fields["封面标题"] ?? block.fields["封面大字"], 28) || undefined;
-    return {
+    return decorateXhsGeneratedNote({
         id: noteId,
         type,
         feedScope,
@@ -1652,7 +1805,7 @@ function parseNoteBlock(block, type, index, source = "npc", authorId = "npc", fe
         imageDescription: cleanMultiline(block.fields["图片描述"] ?? block.fields["配图"], 500) || undefined,
         createdAt: new Date(Date.now() - index * 1000 * 60 * 5).toISOString(),
         updatedAt: new Date().toISOString(),
-    };
+    });
 }
 
 function parseXiaohongshuNpcFeed(raw, options = {}) {
@@ -1683,9 +1836,19 @@ function parseXiaohongshuNpcFeed(raw, options = {}) {
     return { homeNotes, videoNotes, nearbyNotes };
 }
 
+function normalizeXiaohongshuHeatLevel(value) {
+    const text = cleanText(value, 20).toLowerCase();
+    if (!text) return "";
+    if (/低|冷|弱|差|low/.test(text)) return "low";
+    if (/高|爆|强|火|热|high/.test(text)) return "high";
+    if (/中|一般|普通|mid|medium/.test(text)) return "mid";
+    return "";
+}
+
 function parseXiaohongshuNpcReaction(raw, noteId) {
     const blocks = parseBlocks(raw);
     const interaction = blocks.find(block => /用户笔记互动|互动/.test(block.title)) ?? blocks[0];
+    const interactionFields = interaction ? interaction.fields : {};
     const commentFields = blocks.reduce((acc, block) => ({ ...acc, ...block.fields }), {});
     const comments = parseBlockComments(commentFields, noteId, "npc").map((comment) => ({
         authorName: comment.authorName,
@@ -1703,18 +1866,17 @@ function parseXiaohongshuNpcReaction(raw, noteId) {
         }))
         .filter(item => item.text)
         .slice(0, 6);
-    const followerCount = parseMetric(metricField(interaction ? interaction.fields : undefined, ["新增关注", "关注", "粉丝"]));
     const followerNames = Array.from(new Set([
-        interaction ? interaction.fields["关注用户1"] : undefined,
-        interaction ? interaction.fields["关注用户2"] : undefined,
-        interaction ? interaction.fields["关注用户3"] : undefined,
-        ...Array.from({ length: Math.min(12, followerCount) }, (_, index) => (interaction ? interaction.fields[`关注用户${index + 1}`] : undefined)),
-    ].map(name => cleanText(name, 60)).filter(Boolean))).slice(0, Math.max(2, followerCount || 0));
+        ...Array.from({ length: 8 }, (_, index) => interactionFields[`关注用户${index + 1}`]),
+        interactionFields["关注用户"],
+    ].map(name => cleanText(name, 60)).filter(Boolean))).slice(0, 8);
     return {
-        likeCount: parseMetric(metricField(interaction ? interaction.fields : undefined, ["点赞", "点赞数", "赞"])),
-        saveCount: parseMetric(metricField(interaction ? interaction.fields : undefined, ["收藏", "收藏数"])),
-        recentLikeNames: [interaction ? interaction.fields["点赞用户1"] : undefined, interaction ? interaction.fields["点赞用户2"] : undefined].map(name => cleanText(name, 24)).filter(Boolean),
-        recentSaveNames: [interaction ? interaction.fields["收藏用户1"] : undefined, interaction ? interaction.fields["收藏用户2"] : undefined].map(name => cleanText(name, 24)).filter(Boolean),
+        likeCount: parseMetric(metricField(interactionFields, ["点赞", "点赞数", "赞"])),
+        saveCount: parseMetric(metricField(interactionFields, ["收藏", "收藏数"])),
+        recentLikeNames: [interactionFields["点赞用户1"], interactionFields["点赞用户2"]].map(name => cleanText(name, 24)).filter(Boolean),
+        recentSaveNames: [interactionFields["收藏用户1"], interactionFields["收藏用户2"]].map(name => cleanText(name, 24)).filter(Boolean),
+        contentHeat: normalizeXiaohongshuHeatLevel(metricField(interactionFields, ["内容热度", "帖子热度", "传播热度", "热度等级", "热度"])),
+        followTendency: normalizeXiaohongshuHeatLevel(metricField(interactionFields, ["转粉倾向", "吸粉倾向", "涨粉倾向", "吸粉能力", "转粉"])),
         comments,
         directMessages,
         followerNames,
@@ -1855,7 +2017,7 @@ function parseXiaohongshuCharacterActivity(raw, allowedNoteIds) {
         : undefined;
     const postCoverShape = normalizeXiaohongshuCoverShape(postBlock ? (postBlock.fields["封面比例"] ?? postBlock.fields["封面方向"] ?? postBlock.fields["封面版式"]) : "") || undefined;
     const post = postBlock
-        ? {
+        ? decorateXhsGeneratedNote({
             type: postType,
             title: cleanText(postBlock.fields["标题"], 80),
             body: cleanMultiline(postBlock.fields["正文"] ?? postBlock.fields["内容"], 3000),
@@ -1884,7 +2046,7 @@ function parseXiaohongshuCharacterActivity(raw, allowedNoteIds) {
                     ipLocation: comment.ipLocation,
                 }))
                 .slice(0, 12),
-        }
+        })
         : undefined;
     return { comments, post: post && (post.title || post.body) ? post : undefined };
 }
@@ -2623,6 +2785,7 @@ async function resolveCharacterAssemblerInput(characterId, appTags, context, set
         `你正在以小红书用户「${displayName}」的身份活动（角色名：${character.realName || displayName}）。请完全以该角色的口吻、性格和人设完成本次小红书任务。`,
         `角色设定（人设）：${personaText}`,
         buildXiaohongshuBilingualInstruction(settings),
+        buildXiaohongshuAutoEmojiPromptBlock(),
     ].filter(Boolean).join("\n\n");
     const userPrompt = [
         context.feedContext || "",
@@ -2918,6 +3081,7 @@ async function generateXiaohongshuCharacterFollowPost(characterId, existingNotes
         `角色设定（人设）：${personaText}`,
         profileLines ? `角色档案：\n${profileLines}` : "",
         buildXiaohongshuBilingualInstruction(settings),
+        buildXiaohongshuAutoEmojiPromptBlock(),
     ].filter(Boolean).join("\n\n");
     const recentTitles = (Array.isArray(existingNotes) ? existingNotes : [])
         .slice(0, 6)

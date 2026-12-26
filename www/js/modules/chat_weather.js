@@ -178,11 +178,17 @@
     }
 
     function prefs() {
-        const raw = (typeof db !== 'undefined' && db.weatherFx) || {};
-        const p = Object.assign({}, DEFAULTS, raw);
-        p.layers = Object.assign({}, DEFAULTS.layers, raw.layers || {});
-        db.weatherFx = p;
-        return p;
+        if (typeof db === 'undefined' || !db) return Object.assign({}, DEFAULTS, { layers: Object.assign({}, DEFAULTS.layers) });
+        // 直接用 db 里的原始对象原地补齐默认值：以前每次都复制一份再写回，
+        // 会把上一次读出来的嵌套 Proxy 又包一层，调用多了越套越深，界面越来越卡甚至栈溢出。
+        let raw = db.weatherFx;
+        if (raw && raw.__mieRaw) raw = raw.__mieRaw;
+        if (!raw || typeof raw !== 'object') raw = {};
+        for (const k in DEFAULTS) if (!(k in raw)) raw[k] = (k === 'layers') ? Object.assign({}, DEFAULTS.layers) : DEFAULTS[k];
+        if (!raw.layers || typeof raw.layers !== 'object') raw.layers = Object.assign({}, DEFAULTS.layers);
+        else for (const k in DEFAULTS.layers) if (!(k in raw.layers)) raw.layers[k] = DEFAULTS.layers[k];
+        db.weatherFx = raw;
+        return raw;
     }
 
     const NO_CHAT = { on: null, city: '' };

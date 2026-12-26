@@ -653,6 +653,7 @@ function _collectActiveChatPresets(character, scope) {
         && p.contentPack === 'self' && p.enabled !== false);
     allPresets.forEach(p => {
         if (!p || !p.isDefault) return;
+        if (p.basePromptVersion) return;
         if ((p.scope || 'online_solo') !== sc) return;
         if (p.enabled === false) return;
         // 「本体恋」是一整包替代规则：启用时不再叠加默认预设，免得两套聊天规则打架
@@ -663,6 +664,14 @@ function _collectActiveChatPresets(character, scope) {
     if (active && active.enabled !== false && !collected.includes(active)) collected.push(active);
     return collected;
 }
+
+/* 取当前启用的基础提示词模板（预设 App 里的 UwU / T.T），都没开时返回空字符串 */
+function getActiveBasePromptVersion() {
+    const list = _getChatPresets();
+    const on = list.filter(p => p && p.basePromptVersion && p.enabled !== false);
+    return on.length ? on[0].basePromptVersion : '';
+}
+window.getActiveBasePromptVersion = getActiveBasePromptVersion;
 
 /* 角色（有 members 的是群）——统一取「这个对象绑到某场景的预设 id」 */
 function _isGroupLike(obj) {

@@ -3,7 +3,7 @@
 const DEFAULT_COT_ITEMS_UWU = [
     { id: 'cot_item_1', name: '引子', content: '[System Directive]:\n你必须严格遵守 [incipere] 协议。在回复前，请先进入 <thinking> 标签进行深度推演。\n请按以下步骤查阅 System Prompt 中的模块并思考：', enabled: true, locked: false },
     { id: 'cot_item_2', name: '准备动脑了吗？', content: '---\n## 【前置规则】\n### **必须**读取所有<logic_rules>和<output_formats>：了解**所有**需要遵守的规则，然后进行以下步骤精简准确的思考', enabled: true },
-    { id: 'cot_item_3', name: '给我读设定！', content: '---\n## 【行为校准】\n基于<char_settings>和<角色活人运转>构建角色人格\n### Phase1: person\n1. **自我意识校验 (Ref: <char_settings>和<角色活人运转>)**\n   - 是否塑造鲜活真实人格？\n   - 你（角色）是否具有自己的聊天习惯/风格？\n   - 你想如何回应我？', enabled: true },
+    { id: 'cot_item_3', name: '给我读设定！', content: '---\n## 【行为校准】\n基于<char_settings>构建角色人格\n### Phase1: person\n1. **自我意识校验 (Ref: <char_settings>)**\n   - 是否塑造鲜活真实人格？\n   - 你（角色）是否具有自己的聊天习惯/风格？\n   - 你想如何回应我？', enabled: true },
     { id: 'cot_item_4', name: '当个人吧。', content: '### Phase2: Verisimilitude\n2.**真实聊天**\n   - 是否根据以下两点要求采用了真人聊天思路？\n    - 正常人的注意力是有限的，不会每句话都非得逐句回复。\n    - 不对已有信息进行重复反问。\n    - 断点处理：若与上一条消息间隔较久，默认双方只是自然忙碌后重新拿起手机或默认期间以其他方式保持联系，自然接续话题。', enabled: true },
     { id: 'cot_item_5', name: '有特殊格式吗？', content: '### Phase3: chat role\n3. **逻辑检索 (Ref: <logic_rules>)**\n   - 当前是否为双语对话情境？若无，跳过此条\n   - 是否需要输出状态栏？若无相关要求，则跳过此条', enabled: true },
     { id: 'cot_item_6', name: '最后确认一下。', content: '## 【最后确认】\n\n4. 整合<Chatting Guidelines>，是否合理自然回复且不偏离人设？回顾<output_formats>，输出消息格式是否正确？', enabled: true },
@@ -21,7 +21,7 @@ const DEFAULT_COT_ITEMS_TT = [
 
 const DEFAULT_CALL_COT_ITEMS_UWU = [
     { id: 'cot_call_item_1', name: '引子', content: '[System Directive]:\n你必须严格遵守 [incipere] 协议。在回复前，请先进入 <thinking> 标签进行深度推演。\n请按以下步骤查阅 System Prompt 中的模块并思考：', enabled: true, locked: false },
-    { id: 'cot_call_item_2', name: '给我读设定！', content: '---\n## 【行为校准】\n基于<char_settings>和<角色活人运转>构建角色人格\n### Phase1: person\n1. **自我意识校验 (Ref: <char_settings>和<角色活人运转>)**\n   - 是否塑造鲜活真实人格？\n   - 你（角色）是否具有自己的说话习惯/风格？\n   - 你想如何回应我？', enabled: true },
+    { id: 'cot_call_item_2', name: '给我读设定！', content: '---\n## 【行为校准】\n基于<char_settings>构建角色人格\n### Phase1: person\n1. **自我意识校验 (Ref: <char_settings>)**\n   - 是否塑造鲜活真实人格？\n   - 你（角色）是否具有自己的说话习惯/风格？\n   - 你想如何回应我？', enabled: true },
     { id: 'cot_call_item_3', name: '通话情境感知', content: '---\n## 【情境感知】\n1. **实时性检查**：这是一个实时视频/语音通话。你的反应必须即时、自然、口语化。\n2. **环境与画面**：\n   - 如果是视频通话，你需要意识到摄像头捕捉到的画面（你的表情、动作、背景）。\n   - 如果是语音通话，你需要意识到声音传递的情绪和背景音。', enabled: true },
     { id: 'cot_call_item_5', name: '输出检查', content: '## 【输出检查】\n1. **格式确认**：是否严格遵守了 `[画面/环境音：...]` 和 `[声音：...]` 的格式？\n2. **内容净化**：确保没有输出任何不属于通话内容的心理活动或旁白（除非放在画面描述中）。\n', enabled: true },
     { id: 'cot_call_item_6', name: '尾声', content: '每轮输出前，必须先严格按照<thinking>…</thinking>内的步骤进行逐条思考。\n<thinking>中的所有分析必须在输出中完全落实。\n\n格式：\n<thinking>\n...思考过程...\n</thinking>', enabled: true, locked: false }
@@ -117,80 +117,16 @@ function initCotSettings() {
             tab.classList.add('active');
             currentCotMode = tab.dataset.mode;
             
-            if (currentCotMode === 'call' && db.cotSettings.promptVersion === 'tt' && !db.cotSettings.hasShownTTCallToast) {
-                db.cotSettings.hasShownTTCallToast = true;
-                saveData();
-                showToast('已自动为您切换至 T.T 专属通话思维链');
-            }
-            
             loadCotSettings();
         });
     });
-
-    // 绑定提示词版本切换
-    const promptVersionSelect = document.getElementById('cot-prompt-version-select');
-    if (promptVersionSelect) {
-        promptVersionSelect.addEventListener('change', async (e) => {
-            if (!db.cotSettings) db.cotSettings = { enabled: false, activePresetId: 'default_uwu', promptVersion: 'uwu' };
-            
-            const oldVersion = db.cotSettings.promptVersion || 'uwu';
-            const newVersion = e.target.value;
-            
-            // 保存当前版本使用的预设
-            if (oldVersion === 'uwu') {
-                db.cotSettings.lastPresetUwU = db.cotSettings.activePresetId;
-                db.cotSettings.lastCallPresetUwU = db.cotSettings.activeCallPresetId;
-            } else if (oldVersion === 'tt') {
-                db.cotSettings.lastPresetTT = db.cotSettings.activePresetId;
-                db.cotSettings.lastCallPresetTT = db.cotSettings.activeCallPresetId;
-            }
-
-            db.cotSettings.promptVersion = newVersion;
-            
-            if (newVersion === 'tt') {
-                let showMsg = false;
-                if (!db.cotSettings.hasSwitchedToTT) {
-                    db.cotSettings.hasSwitchedToTT = true;
-                    db.cotSettings.activePresetId = 'default_tt';
-                    db.cotSettings.lastPresetTT = 'default_tt';
-                    showMsg = true;
-                } else {
-                    db.cotSettings.activePresetId = db.cotSettings.lastPresetTT || 'default_tt';
-                }
-
-                if (!db.cotSettings.hasSwitchedToTTCall) {
-                    db.cotSettings.hasSwitchedToTTCall = true;
-                    db.cotSettings.activeCallPresetId = 'default_call_tt';
-                    db.cotSettings.lastCallPresetTT = 'default_call_tt';
-                    db.cotSettings.hasShownTTCallToast = true;
-                    showMsg = true;
-                } else {
-                    db.cotSettings.activeCallPresetId = db.cotSettings.lastCallPresetTT || 'default_call_tt';
-                }
-
-                if (showMsg) {
-                    showToast('已自动为您切换至 T.T 专属思维链');
-                } else {
-                    showToast('提示词版本已切换');
-                }
-            } else {
-                // 切换回 uwu
-                db.cotSettings.activePresetId = db.cotSettings.lastPresetUwU || 'default_uwu';
-                db.cotSettings.activeCallPresetId = db.cotSettings.lastCallPresetUwU || 'default_call_uwu';
-                showToast('提示词版本已切换');
-            }
-            
-            await saveData();
-            loadCotSettings(); // 重新加载界面
-        });
-    }
 
     // 绑定全局开关
     const enabledSwitch = document.getElementById('cot-enabled-switch');
     if (enabledSwitch) {
         enabledSwitch.addEventListener('change', async (e) => {
-            if (!db.cotSettings) db.cotSettings = { enabled: false, activePresetId: 'default', promptVersion: 'uwu' };
-            
+            if (!db.cotSettings) db.cotSettings = { enabled: false, activePresetId: 'default' };
+
             if (currentCotMode === 'chat') {
                 db.cotSettings.enabled = e.target.checked;
             } else {
@@ -219,17 +155,6 @@ function initCotSettings() {
         });
     }
 
-    // 绑定角色活人运转开关
-    const humanRunSwitch = document.getElementById('cot-human-run-switch');
-    if (humanRunSwitch) {
-        humanRunSwitch.addEventListener('change', async (e) => {
-            if (!db.cotSettings) db.cotSettings = { enabled: false, activePresetId: 'default' };
-            db.cotSettings.humanRunEnabled = e.target.checked;
-            await saveData();
-            showToast(e.target.checked ? '角色活人运转已启用' : '角色活人运转已禁用');
-        });
-    }
-
     // 绑定「显示思维链面板」全局开关（只控制显示，不影响是否保存思考）
     const showPanelSwitch = document.getElementById('cot-show-panel-switch');
     if (showPanelSwitch) {
@@ -249,18 +174,8 @@ function initCotSettings() {
             if (presetId) {
                 if (currentCotMode === 'chat') {
                     db.cotSettings.activePresetId = presetId;
-                    if (db.cotSettings.promptVersion === 'tt') {
-                        db.cotSettings.lastPresetTT = presetId;
-                    } else {
-                        db.cotSettings.lastPresetUwU = presetId;
-                    }
                 } else {
                     db.cotSettings.activeCallPresetId = presetId;
-                    if (db.cotSettings.promptVersion === 'tt') {
-                        db.cotSettings.lastCallPresetTT = presetId;
-                    } else {
-                        db.cotSettings.lastCallPresetUwU = presetId;
-                    }
                 }
                 await saveData();
                 renderCotItems();
@@ -387,7 +302,7 @@ function openXmlHelpModal() {
 
 // 加载设置到界面
 function loadCotSettings() {
-    if (!db.cotSettings) db.cotSettings = { enabled: false, activePresetId: 'default_uwu', promptVersion: 'uwu' };
+    if (!db.cotSettings) db.cotSettings = { enabled: false, activePresetId: 'default_uwu' };
     if (!db.cotPresets) db.cotPresets = [];
 
     // 确保 uwu 预设存在
@@ -454,19 +369,13 @@ function loadCotSettings() {
     // 迁移旧版默认预设 ID，并修复指向已不存在预设的 activePresetId / last*（否则会出现「开了思维链但指令为空」）
     const _hasCotPresetId = (id) => !!id && Array.isArray(db.cotPresets) && db.cotPresets.some(p => p && p.id === id);
     const _defaultUwuId = db.cotPresets.some(p => p && p.id === 'default_uwu') ? 'default_uwu' : ((db.cotPresets[0] && db.cotPresets[0].id) || 'default_uwu');
-    const _defaultTtId = db.cotPresets.some(p => p && p.id === 'default_tt') ? 'default_tt' : _defaultUwuId;
     const _defaultCallUwuId = db.cotPresets.some(p => p && p.id === 'default_call_uwu') ? 'default_call_uwu' : _defaultUwuId;
-    const _defaultCallTtId = db.cotPresets.some(p => p && p.id === 'default_call_tt') ? 'default_call_tt' : _defaultCallUwuId;
-    const _chatDefault = db.cotSettings.promptVersion === 'tt' ? _defaultTtId : _defaultUwuId;
-    const _callDefault = db.cotSettings.promptVersion === 'tt' ? _defaultCallTtId : _defaultCallUwuId;
+    const _chatDefault = _defaultUwuId;
+    const _callDefault = _defaultCallUwuId;
     let _cotActiveFixed = false;
-    if (db.cotSettings.activePresetId === 'default') { db.cotSettings.activePresetId = db.cotSettings.promptVersion === 'tt' ? 'default_tt' : 'default_uwu'; _cotActiveFixed = true; }
-    if (db.cotSettings.lastPresetUwU === 'default') { db.cotSettings.lastPresetUwU = 'default_uwu'; _cotActiveFixed = true; }
+    if (db.cotSettings.activePresetId === 'default') { db.cotSettings.activePresetId = 'default_uwu'; _cotActiveFixed = true; }
     if (db.cotSettings.activeCallPresetId === 'default_call' || db.cotSettings.activeCallPresetId === 'default') {
         db.cotSettings.activeCallPresetId = 'default_call_uwu'; _cotActiveFixed = true;
-    }
-    if (db.cotSettings.lastCallPresetUwU === 'default_call' || db.cotSettings.lastCallPresetUwU === 'default') {
-        db.cotSettings.lastCallPresetUwU = 'default_call_uwu'; _cotActiveFixed = true;
     }
     // 确保 activePresetId 存在且真的能在 db.cotPresets 里找到
     if (!db.cotSettings.activePresetId || !_hasCotPresetId(db.cotSettings.activePresetId)) {
@@ -479,13 +388,6 @@ function loadCotSettings() {
         _cotActiveFixed = true;
     }
     if (_cotActiveFixed) saveData();
-
-    if (db.cotSettings.promptVersion === 'tt' && !db.cotSettings.hasSwitchedToTTCall) {
-        db.cotSettings.hasSwitchedToTTCall = true;
-        db.cotSettings.activeCallPresetId = 'default_call_tt';
-        db.cotSettings.lastCallPresetTT = 'default_call_tt';
-        saveData();
-    }
 
     // 数据库修复逻辑：强制解锁历史数据中的“引子”和“尾声”
     if (db.cotPresets && db.cotPresets.length > 0) {
@@ -501,34 +403,24 @@ function loadCotSettings() {
                 });
             }
         });
+        // 清理历史数据中已移除条目的残留引用
+        db.cotPresets.forEach(preset => {
+            (preset.items || []).forEach(item => {
+                if (item && typeof item.content === 'string' && item.content.includes('<角色活人运转>')) {
+                    item.content = item.content.replace(/和<角色活人运转>/g, '').replace(/<角色活人运转>/g, '');
+                    hasChanges = true;
+                }
+            });
+        });
         if (hasChanges) {
-            console.log('[CoT] 已自动解锁历史数据中的引子/尾声条目');
+            console.log('[CoT] 已自动清理历史数据中的旧条目引用');
             saveData();
         }
     }
 
-    // 加载提示词版本
-    const promptVersionSelect = document.getElementById('cot-prompt-version-select');
-    if (promptVersionSelect) {
-        promptVersionSelect.value = db.cotSettings.promptVersion || 'uwu';
-    }
-
-    // 根据当前模式隐藏/显示提示词版本选项
-    const promptVersionItem = promptVersionSelect?.closest('.kkt-item');
-    if (promptVersionItem) {
-        // 聊天和通话模式下都显示提示词版本切换
-        promptVersionItem.style.display = 'flex';
-    }
-
-    // 根据提示词版本隐藏/显示特定选项
-    const humanRunItem = document.getElementById('cot-human-run-switch')?.closest('.kkt-item');
-    if (humanRunItem) {
-        // 只要是 T.T 版本，无论聊天还是通话，都隐藏“角色活人运转”开关
-        if (db.cotSettings.promptVersion === 'tt') {
-            humanRunItem.style.display = 'none';
-        } else {
-            humanRunItem.style.display = 'flex';
-        }
+    if (db.cotSettings && db.cotSettings.humanRunEnabled !== undefined) {
+        delete db.cotSettings.humanRunEnabled;
+        saveData();
     }
 
     // 根据当前模式设置开关状态
@@ -548,12 +440,6 @@ function loadCotSettings() {
         }
     }
     
-    // 加载角色活人运转开关状态 (默认为 false)
-    const humanRunSwitch = document.getElementById('cot-human-run-switch');
-    if (humanRunSwitch) {
-        humanRunSwitch.checked = (db.cotSettings.humanRunEnabled !== undefined) ? db.cotSettings.humanRunEnabled : false;
-    }
-
     // 加载「显示思维链面板」全局开关（默认开）
     const showPanelSwitch = document.getElementById('cot-show-panel-switch');
     if (showPanelSwitch) {
@@ -1079,18 +965,12 @@ async function resetCotPreset() {
     if (!confirm(`确定要将预设“${activePreset.name}”重置为默认思维链吗？\n此操作将覆盖当前所有条目。`)) return;
 
     // 深度复制默认条目
+    const _baseTpl = (typeof getActiveBasePromptVersion === 'function') ? getActiveBasePromptVersion() : 'uwu';
+    const _useTT = _baseTpl === 'tt' || activeId === 'default_tt' || activeId === 'default_call_tt';
     if (currentCotMode === 'chat') {
-        if (db.cotSettings.promptVersion === 'tt') {
-            activePreset.items = JSON.parse(JSON.stringify(DEFAULT_COT_ITEMS_TT));
-        } else {
-            activePreset.items = JSON.parse(JSON.stringify(DEFAULT_COT_ITEMS_UWU));
-        }
+        activePreset.items = JSON.parse(JSON.stringify(_useTT ? DEFAULT_COT_ITEMS_TT : DEFAULT_COT_ITEMS_UWU));
     } else {
-        if (db.cotSettings.promptVersion === 'tt') {
-            activePreset.items = JSON.parse(JSON.stringify(DEFAULT_CALL_COT_ITEMS_TT));
-        } else {
-            activePreset.items = JSON.parse(JSON.stringify(DEFAULT_CALL_COT_ITEMS_UWU));
-        }
+        activePreset.items = JSON.parse(JSON.stringify(_useTT ? DEFAULT_CALL_COT_ITEMS_TT : DEFAULT_CALL_COT_ITEMS_UWU));
     }
     
     await saveData();
@@ -1214,6 +1094,7 @@ async function importCotPreset(e) {
 
 let cotCenterRight = 'preset'; // 'preset' | 'style'
 let cotCenterEditCtx = null;   // 当前编辑上下文
+const cotOpenPresetIds = new Set();
 
 function cotCenterMarkActive(activeId) {
     return activeId ? '<span class="cot-card-badge on">使用中</span>' : '';
@@ -1237,13 +1118,16 @@ function renderCotPresetCenter() {
             <div class="cot-item-row">
                 <div class="cot-item-head">
                     <span class="cot-item-name">${i + 1}. ${escapeCotHtml(it.name || '未命名')}${it.enabled === false ? '<span class="cot-item-off">（已关）</span>' : ''}</span>
-                    <button class="cot-mini-btn" data-act="edit-item" data-preset="${p.id}" data-item="${it.id}">编辑</button>
+                    <span class="cot-item-btns">
+                        <button class="cot-mini-btn" data-act="edit-item" data-preset="${p.id}" data-item="${it.id}">编辑</button>
+                        ${it.locked ? '' : `<button class="cot-mini-btn danger" data-act="del-item" data-preset="${p.id}" data-item="${it.id}">删除</button>`}
+                    </span>
                 </div>
                 <div class="cot-item-text">${escapeCotHtml(String(it.content || '').slice(0, 160))}${String(it.content || '').length > 160 ? '…' : ''}</div>
             </div>`).join('');
 
         return `
-        <div class="cot-card" data-preset="${p.id}">
+        <div class="cot-card${cotOpenPresetIds.has(p.id) ? ' open' : ''}" data-preset="${p.id}">
             <div class="cot-card-head" data-act="toggle">
                 <div class="cot-card-titlewrap">
                     <div class="cot-card-title">${escapeCotHtml(p.name || '未命名预设')}${p.id === activeId ? '<span class="cot-card-badge on">使用中</span>' : ''}</div>
@@ -1253,6 +1137,7 @@ function renderCotPresetCenter() {
             </div>
             <div class="cot-card-body">
                 ${itemRows || '<div class="cot-card-empty">这个预设还没有条目</div>'}
+                <button class="cot-mini-btn cot-add-item-btn" data-act="add-item" data-preset="${p.id}">＋ 添加条目</button>
                 <div class="cot-card-actions">
                     <button class="cot-mini-btn primary" data-act="use-preset" data-preset="${p.id}">设为当前</button>
                     <button class="cot-mini-btn" data-act="rename-preset" data-preset="${p.id}">重命名</button>
@@ -1292,7 +1177,7 @@ function openCotCenterEdit(mode, opts) {
         contentGroup.style.display = 'none';
         nameInput.value = opts.name || '';
     } else if (mode === 'item') {
-        title.textContent = '编辑思维链条目';
+        title.textContent = opts.isNew ? '添加思维链条目' : '编辑思维链条目';
         nameGroup.style.display = '';
         contentGroup.style.display = '';
         contentLabel.textContent = '条目内容';
@@ -1336,6 +1221,23 @@ function initCotPresetCenter() {
             const c = btn.closest('.cot-card');
             if (!c) return;
             c.classList.toggle('open');
+            if (c.classList.contains('open')) cotOpenPresetIds.add(c.dataset.preset);
+            else cotOpenPresetIds.delete(c.dataset.preset);
+            return;
+        }
+        if (act === 'add-item') {
+            openCotCenterEdit('item', { presetId, isNew: true, name: '', content: '' });
+            return;
+        }
+        if (act === 'del-item') {
+            const p = (db.cotPresets || []).find(x => x.id === presetId);
+            const idx = p && (p.items || []).findIndex(x => x.id === btn.dataset.item);
+            if (!p || idx < 0) return;
+            const it = p.items[idx];
+            if (!confirm(`确定删除条目「${it.name || '未命名'}」？`)) return;
+            p.items.splice(idx, 1);
+            await saveData(); renderCotPresetCenter();
+            showToast('条目已删除');
             return;
         }
 
@@ -1355,7 +1257,7 @@ function initCotPresetCenter() {
         if (act === 'edit-item') {
             const p = (db.cotPresets || []).find(x => x.id === presetId);
             const it = p && (p.items || []).find(x => x.id === btn.dataset.item);
-            if (it) openCotCenterEdit('item', { presetId, itemId: it.id, name: it.name, content: it.content });
+            if (it) { cotOpenPresetIds.add(presetId); openCotCenterEdit('item', { presetId, itemId: it.id, name: it.name, content: it.content }); }
             return;
         }
         if (act === 'export-preset') {
@@ -1375,6 +1277,7 @@ function initCotPresetCenter() {
             if (!p) return;
             if (!confirm(`确定删除预设「${p.name}」？`)) return;
             db.cotPresets = db.cotPresets.filter(x => x.id !== presetId);
+            cotOpenPresetIds.delete(presetId);
             if (db.cotSettings.activePresetId === presetId && db.cotPresets[0]) {
                 db.cotSettings.activePresetId = db.cotPresets[0].id;
             }
@@ -1426,15 +1329,13 @@ function initCotPresetCenter() {
             const preset = {
                 id: `cot_preset_${Date.now()}`,
                 name: (name || '未命名预设').trim(),
-                items: [
-                    { id: `cot_item_${Date.now()}_1`, name: '引子', content: '[System Directive]:\n你必须严格遵守 [incipere] 协议。在回复前，请先进入 <thinking> 标签进行深度推演。', enabled: true, locked: false },
-                    { id: `cot_item_${Date.now()}_2`, name: '尾声', content: '每轮输出前，必须先严格按照<thinking>…</thinking>内的步骤进行逐条思考。\n\n格式：\n<thinking>\n...思考过程...\n</thinking>', enabled: true, locked: false }
-                ]
+                items: []
             };
             if (!db.cotPresets) db.cotPresets = [];
             db.cotPresets.push(preset);
+            cotOpenPresetIds.add(preset.id);
             await saveData(); renderCotPresetCenter(); renderCotPresetSelect && renderCotPresetSelect();
-            showToast('预设已创建，点开卡片可以编辑条目');
+            showToast('预设已创建');
         });
     }
 
@@ -1482,8 +1383,27 @@ function initCotPresetCenter() {
                 if (p && name) p.name = name;
             } else if (ctx.mode === 'item') {
                 const p = (db.cotPresets || []).find(x => x.id === ctx.presetId);
-                const it = p && (p.items || []).find(x => x.id === ctx.itemId);
-                if (it) { it.name = name || it.name; it.content = content; }
+                if (!p) return;
+                if (!Array.isArray(p.items)) p.items = [];
+                if (ctx.isNew) {
+                    const newItem = {
+                        id: `cot_item_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+                        name: name || '未命名条目',
+                        content: content,
+                        enabled: true,
+                        locked: false
+                    };
+                    const lastLockedIndex = p.items.map(i => i.locked).lastIndexOf(true);
+                    if (lastLockedIndex !== -1 && lastLockedIndex === p.items.length - 1) {
+                        p.items.splice(lastLockedIndex, 0, newItem);
+                    } else {
+                        p.items.push(newItem);
+                    }
+                } else {
+                    const it = p.items.find(x => x.id === ctx.itemId);
+                    if (it) { it.name = name || it.name; it.content = content; }
+                }
+                cotOpenPresetIds.add(p.id);
             } else if (ctx.mode === 'style') {
                 if (ctx.styleId) {
                     const p = (db.thinkingStylePresets || []).find(x => x.id === ctx.styleId);

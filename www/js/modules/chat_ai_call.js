@@ -58,17 +58,15 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     const worldBooksAfter = '';
     const worldBooksGuidelines = '';
 
-    // 获取提示词版本 (优先使用角色专属配置)
-    let promptVersion = 'uwu';
-    if (chat.exclusivePromptVersion) {
-        promptVersion = chat.exclusivePromptVersion;
-    } else if (db.cotSettings && db.cotSettings.promptVersion) {
-        promptVersion = db.cotSettings.promptVersion;
+    // 基础提示词模板：取预设 App 里启用的 UwU / T.T，两套都没开时只走精简上下文核心
+    let baseTemplate = 'uwu';
+    if (typeof getActiveBasePromptVersion === 'function') {
+        baseTemplate = getActiveBasePromptVersion();
     }
     
     let systemPrompt = '';
 
-    if (promptVersion === 'tt') {
+    if (baseTemplate === 'tt') {
         if (worldBooksLimitBreak) systemPrompt += `${worldBooksLimitBreak}\n`;
         
         systemPrompt += `[世界定义]\n一个真实的线上聊天软件，当前正在进行${callType === 'video' ? '视频' : '语音'}通话。\n`;
@@ -157,7 +155,7 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         if (chat.myName) {
             systemPrompt = systemPrompt.replace(/\{\{user\}\}/gi, chat.myName);
         }
-    } else {
+    } else if (baseTemplate === 'uwu') {
         systemPrompt = `你正在一个名为“404”的线上聊天软件中扮演一个角色，正在与${chat.myName}进行${callType === 'video' ? '视频' : '语音'}通话。请严格遵守以下规则：\n`;
         systemPrompt += `核心规则：\n`;
         if (sbOn('time')) systemPrompt += `A. 当前时间：现在是 ${currentTime}。你应知晓当前时间，但除非对话内容明确相关，否则不要主动提及或评论时间（例如，不要催促我睡觉）。\n`;
@@ -188,11 +186,6 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
         }
         systemPrompt += `</user_settings>\n`
         
-        // 检查是否启用“角色活人运转” (默认关闭)
-        if (db.cotSettings && db.cotSettings.humanRunEnabled) {
-            systemPrompt += HUMAN_RUN_PROMPT + '\n';
-        }
-
         systemPrompt += `<memoir>\n`
         const journalMemoryU = (typeof buildPresetMemoryBlock === 'function')
             ? buildPresetMemoryBlock(chat, sbOn)
@@ -252,6 +245,22 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
             systemPrompt += `请严格按照以下格式输出（可以发送多条）：\n`;
             systemPrompt += `${callType === 'video' ? `[${chat.realName}的画面/环境音：描述画面动作或环境声音]\n[${chat.realName}的声音：${chat.realName}说话的内容]` : `[${chat.realName}的环境音：描述环境声音]\n[${chat.realName}的声音：${chat.realName}说话的内容]`}\n`;
         }
+    } else {
+        // 没有启用 UwU / T.T 基础提示词预设时：只保留通话需要的基础上下文与输出格式
+        systemPrompt = `你正在与${chat.myName}进行${callType === 'video' ? '视频' : '语音'}通话。\n`;
+        if (sbOn('time')) {
+            systemPrompt += `当前时间：现在是 ${currentTime}。\n`;
+            if (typeof todayCalendarHint === 'function') systemPrompt += todayCalendarHint(now);
+        }
+        if (worldBooksLimitBreak) systemPrompt += `【世界书 - 最高优先级】\n${worldBooksLimitBreak}\n\n`;
+        if (worldBooksBefore) systemPrompt += `【世界书】\n${worldBooksBefore}\n\n`;
+        systemPrompt += `<char_settings>\n角色名：${chat.realName}\n我的称呼：${chat.myName}\n当前状态：${chat.status}\n角色设定：${chat.persona || '无'}\n</char_settings>\n\n`;
+        if (chat.myPersona) systemPrompt += `<user_settings>\n关于我的人设：${chat.myPersona}\n</user_settings>\n\n`;
+        const coreCallMem = (typeof buildPresetMemoryBlock === 'function')
+            ? buildPresetMemoryBlock(chat, sbOn)
+            : ((sbOn('memoryRecap') && typeof buildJournalMemoryBlock === 'function') ? buildJournalMemoryBlock(chat) : '');
+        if (coreCallMem) systemPrompt += `<memoir>\n【共同回忆】\n${coreCallMem}\n</memoir>\n\n`;
+        systemPrompt += `【输出格式】\n${callType === 'video' ? `[${chat.realName}的画面/环境音：描述画面动作或环境声音]\n` : `[${chat.realName}的环境音：描述环境声音]\n`}[${chat.realName}的声音：${chat.realName}说话的内容]\n`;
     }
 
     // 聊天预设：电话场景单独一套（call_solo），和文字聊天互不干扰

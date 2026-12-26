@@ -1527,23 +1527,30 @@
 
 .translation-text {
     font-size: calc(14px * var(--app-font-scale, 1));
-    color: #555;
-    background-color: rgba(255, 255, 255, 0.7);
-    padding: 4px 10px;
-    margin-top: 5px;
-    margin-left: 44px;
+    color: #fff;
+    background-color: #111;
+    padding: 5px 12px;
+    /* 贴在气泡下沿并略压住底边，左缘与气泡文字内侧对齐 */
+    margin-top: -7px;
+    margin-left: calc(var(--chat-avatar-size, 36px) + 20px);
     margin-right: 8px;
-    border-radius: 10px;
-    max-width: calc(100% - 52px);
+    border-radius: 4px;
+    max-width: calc(100% - var(--chat-avatar-size, 36px) - 28px);
+    line-height: 1.45;
+    word-break: break-word;
     display: none;
     animation: fadeIn 0.3s ease;
     align-self: flex-start;
+    position: relative;
+    z-index: 2;
 }
 
 .message-wrapper.sent .translation-text {
     align-self: flex-end;
-    margin-right: 44px;
+    margin-top: -7px;
+    margin-right: calc(var(--chat-avatar-size, 36px) + 20px);
     margin-left: 8px;
+    max-width: calc(100% - var(--chat-avatar-size, 36px) - 28px);
 }
 
 .translation-text.active { display: block; }
@@ -1850,8 +1857,8 @@
     display: block;
 }
 
-/* 图标大小自定义 */
-#sticker-toggle-btn img { width: 24px; height: 24px; }
+/* 表情按钮：代码内联 SVG 笑脸图标（不再用外链图片） */
+#sticker-toggle-btn svg { width: 22px; height: 22px; stroke-width: 1.8px; }
 #get-reply-btn svg { width: 32px; height: 32px; stroke: none; }
 
 #toggle-expansion-btn {
@@ -4577,6 +4584,11 @@ html body #chat-room-screen#chat-room-screen .message-wrapper.cot-panel-row .cot
 }
 .cot-mini-btn.primary { border-color: rgba(0,122,255,.35); color: #0066d6; background: rgba(0,122,255,.06); }
 .cot-mini-btn.danger { border-color: rgba(255,59,48,.3); color: #d93025; background: rgba(255,59,48,.05); }
+.cot-item-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cot-add-item-btn {
+    width: 100%; margin-top: 10px; padding: 7px 10px;
+    border-style: dashed; color: #0066d6; font-weight: 500;
+}
 .cot-card-actions {
     display: flex; gap: 7px; flex-wrap: wrap; margin-top: 11px;
     padding-top: 11px; border-top: 1px solid rgba(0,0,0,.045);

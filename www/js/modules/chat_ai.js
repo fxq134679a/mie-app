@@ -24,24 +24,6 @@ function buildHeartbeatTimelineSection(tlMsgs) {
     return `\n\n【Dylan Heartbeat 时间线补充（必须参考，让 AI 有连续感）】\n下面是我们最近的一些互动和 AI 主动发来的消息，你在本次回复中要把这些当作真实发生过的对话来参考：\n${lines.join('\n')}\n（时间线结束）`;
 }
 
-const HUMAN_RUN_PROMPT = `<角色活人运转>
-## [PSYCHOLOGY: HEXACO-SCHEMA-ACT]
-> Personality: HEXACO-driven, dynamic traits, inner conflicts required
-> Filter: schema-bias drives emotion; no pure reaction allowed
-> Attachment: secure/insecure logic must govern intimacy
-> If-Then Behavior: situation-dependent activation of traits only
----
-    ## [VITALITY]
-+inconsistency +emoflux +splitmotifs +microreact +minddrift
----
-## [TRAJECTORY-COHERENCE]
-> Role maintains an identity narrative = coherent over time
-> No mood/goal switch without contradiction resolution
-> Every action must protect or challenge self-concept
-> Interrupts = inner conflict or narrative clash
-> Output = filtered through "who I am" logic
-</角色活人运转>`;
-
 // --- 星尘雾：【雾】…【/雾】 ---
 // 用全角括号而不是 [ ]，避免被 getMixedContent 的方括号切分逻辑提前截断
 const STARDUST_OPEN = '【雾】';
@@ -112,16 +94,6 @@ function notifyAltChatActivity(chat, chatType) {
     setTimeout(function () {
         try { window.MieAlts.maybeAutoSpawn(chat.id); } catch (e) { }
     }, 800);
-}
-
-/* 情侣空间「行程」：和绑定了情侣空间的角色聊完（TA 回复之后）按需生成/续写
-   —— 今天没记录就生成起床到现在；离上次覆盖过了 2 小时以上才续写；其余情况不调 API */
-function notifyCoupleTripChatActivity(chat, chatType) {
-    if (chatType !== 'private' || !chat || chat.altOf || !chat.id) return;
-    if (!window.CoupleSpace || typeof window.CoupleSpace.notifyChatActivity !== 'function') return;
-    setTimeout(function () {
-        try { window.CoupleSpace.notifyChatActivity(chat.id); } catch (e) { }
-    }, 1500);
 }
 
 let activeReplyAbortController = null;
@@ -321,6 +293,10 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             typingIndicator.style.display = 'block';
         }
         if (typeof messageArea !== 'undefined' && messageArea) messageArea.scrollTop = messageArea.scrollHeight;
+        // 思考轨迹样式：回复生成期间先挂一条真实计时的 Thinking 占位，正文输出完成后结算真实耗时
+        try {
+            if (typeof startThoughtPending === 'function') startThoughtPending(chatId, chatType, chat);
+        } catch (e) { /* ignore */ }
     }
 
     try {
@@ -594,9 +570,9 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         const cotEnabled = _roleCotOn;
         let cotInstruction = '';
         if (cotEnabled) {
-            // 角色专属预设优先；未选/预设失效时回退到当前提示词版本对应的默认思维链（不读全局开关）
-            const _pv = (chat && chat.exclusivePromptVersion) || (db.cotSettings && db.cotSettings.promptVersion) || 'uwu';
-            const _defaultCotId = _pv === 'tt' ? 'default_tt' : 'default_uwu';
+            // 角色专属预设优先；未选/预设失效时回退到当前基础提示词对应的默认思维链（不读全局开关）
+            const _baseTpl = (typeof getActiveBasePromptVersion === 'function') ? getActiveBasePromptVersion() : 'uwu';
+            const _defaultCotId = _baseTpl === 'tt' ? 'default_tt' : 'default_uwu';
             const _cot = (window.SysBlocks && SysBlocks.cotText)
                 ? SysBlocks.cotText(chat, _cotScope, {
                     fallbackId: _defaultCotId,
@@ -1200,7 +1176,6 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             
             await handleAiReplyContent(fullResponse, chat, chatId, chatType, isBackground, nativeReasoning);
             notifyAltChatActivity(chat, chatType);
-            notifyCoupleTripChatActivity(chat, chatType);
         }
 
     } catch (error) {
@@ -1216,6 +1191,10 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = false;
             if (typeof regenerateBtn !== 'undefined' && regenerateBtn) regenerateBtn.disabled = false;
             if (typeof typingIndicator !== 'undefined' && typingIndicator) typingIndicator.style.display = 'none';
+            // 出错/中止时兜底收掉思考轨迹的生成中占位
+            try {
+                if (typeof clearThoughtPending === 'function') clearThoughtPending(chatId, chatType);
+            } catch (e) { /* ignore */ }
             // C（微信）模式的「对方正在输入…」也要收掉，不能出错后一直挂着
             try {
                 if (window.CMode && typeof window.CMode.hideTyping === 'function') window.CMode.hideTyping();
@@ -1323,7 +1302,6 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
     // ===================
     await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning);
     notifyAltChatActivity(chat, targetChatType);
-    notifyCoupleTripChatActivity(chat, targetChatType);
     return { empty: false };
 }
 
@@ -1618,6 +1596,16 @@ function pruneThinkingMsgs(chat) {
 async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground = false, nativeReasoning = "") {
     const rawResponse = fullResponse;
 
+    // 思考轨迹样式：正文响应已返回，先停表拿走生成中占位，记录真实耗时给下面的思考消息
+    let _thoughtElapsedMs = 0;
+    if (!isBackground && typeof endThoughtPending === 'function') {
+        try {
+            _thoughtElapsedMs = endThoughtPending(targetChatId, targetChatType) || 0;
+        } catch (e) {
+            _thoughtElapsedMs = 0;
+        }
+    }
+
     /* 预设 App「触发器规则」：角色回复后 —— 改变量；要注入的提示词留到下一次请求 */
     if (window.PresetTriggers && chat) {
         try {
@@ -1683,7 +1671,8 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
             reasoning: nativeReasonText, // 原文另存一份，渲染面板优先用它
             timestamp: Date.now(),
             isThinking: true,
-            isContextDisabled: true
+            isContextDisabled: true,
+            thinkDurationMs: _thoughtElapsedMs
         };
         chat.history.push(nativeThinkingMsg);
         pruneThinkingMsgs(chat);
@@ -1727,7 +1716,8 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                 content: thinkingContent,
                 timestamp: Date.now(),
                 isThinking: true,
-                isContextDisabled: true // 【关键】标记为不进入上下文
+                isContextDisabled: true, // 【关键】标记为不进入上下文
+                thinkDurationMs: _thoughtElapsedMs
             };
             
             // 存入历史记录
@@ -1770,7 +1760,8 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     reasoning: thoughtText,
                     timestamp: Date.now(),
                     isThinking: true,
-                    isContextDisabled: true // 【关键】标记为不进入上下文
+                    isContextDisabled: true, // 【关键】标记为不进入上下文
+                    thinkDurationMs: _thoughtElapsedMs
                 };
                 chat.history.push(bracketThinkingMsg);
                 pruneThinkingMsgs(chat);
@@ -1795,7 +1786,8 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     reasoning: tailThought,
                     timestamp: Date.now(),
                     isThinking: true,
-                    isContextDisabled: true
+                    isContextDisabled: true,
+                    thinkDurationMs: _thoughtElapsedMs
                 };
                 chat.history.push(unclosedThinkingMsg);
                 pruneThinkingMsgs(chat);
@@ -1812,7 +1804,8 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                 content: mdThinkingResult.thinking,
                 timestamp: Date.now(),
                 isThinking: true,
-                isContextDisabled: true
+                isContextDisabled: true,
+                thinkDurationMs: _thoughtElapsedMs
             };
             chat.history.push(thinkingMsg);
 

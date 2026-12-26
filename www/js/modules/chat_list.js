@@ -493,6 +493,8 @@ function renderChatList() {
                     lastMessageText = '[转账]';
                 } else if (imageRecogRegex.test(lastMsg.content) || (lastMsg.parts && lastMsg.parts.some(p => p.type === 'image'))) {
                     lastMessageText = '[图片]';
+                } else if (typeof lastMsg.content === 'string' && lastMsg.content.indexOf('[小红书] ') === 0) {
+                    lastMessageText = lastMsg.content;
                 }else if ((lastMsg.parts && lastMsg.parts.some(p => p.type === 'html'))) {
                     lastMessageText = '[互动]';
                 } else {

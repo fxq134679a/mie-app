@@ -75,9 +75,9 @@ const defaultWidgetSettings = {
 
 const defaultIcons = {
     'have-you-eaten-screen': {name: '吃了么', url: 'js/lib/have-you-eaten/icon.svg'},
-    'douyin-screen': {name: '抖音', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#111"/><path d="M39 11v27a10 10 0 1 1-8-9.8" fill="none" stroke="#25f4ee" stroke-width="5" stroke-linecap="round"/><path d="M39 11c1 8 6 13 14 14" fill="none" stroke="#fe2c55" stroke-width="5" stroke-linecap="round"/></svg>')},
+    'douyin-screen': {name: '抖音', url: 'assets/app-icons/douyin.png'},
     'chat-list-screen': {name: '微信', url: 'https://i.postimg.cc/VvQB8dQT/chan-143.png'},
-    'instagram-screen': {name: 'instagram', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="g" cx="0.3" cy="1.1" r="1.4"><stop offset="0" stop-color="#fdf497"/><stop offset="0.4" stop-color="#fd5949"/><stop offset="0.7" stop-color="#d6249f"/><stop offset="1" stop-color="#285AEB"/></radialGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><circle cx="32" cy="32" r="11" fill="none" stroke="#fff" stroke-width="4"/><circle cx="45" cy="19" r="3.2" fill="#fff"/></svg>')},
+    'instagram-screen': {name: 'instagram', url: 'assets/app-icons/instagram.png'},
     'api-settings-screen': {name: '设置', url: 'https://i.postimg.cc/50FqT8GL/chan-125.png'},
     'world-book-screen': {name: '世界书', url: 'https://i.postimg.cc/prCWkrKT/chan-74.png'},
     /* 预设 App：浅灰底 + 三条滑杆（提示词参数感），黑白灰，不用彩色 */
@@ -94,12 +94,12 @@ const defaultIcons = {
     'storage-analysis-screen': {name: '存储分析', url: 'https://i.postimg.cc/J0F3Lt0T/chan-107.png'},
     'widget-market-screen': {name: '小组件', url: 'https://i.postimg.cc/NG2k67zS/ji-lichan-(138).png'},
     'placeholder-app': {name: '钱包', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="wBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#eaf2ff"/><stop offset="55%" stop-color="#f7f2ff"/><stop offset="100%" stop-color="#ffe9f3"/></linearGradient><linearGradient id="wCard" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#2b2f3a"/><stop offset="100%" stop-color="#14161c"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#wBg)"/><rect x="12" y="19" width="40" height="27" rx="7" fill="url(#wCard)"/><path d="M12 30 H52" stroke="#fff" stroke-opacity="0.16" stroke-width="5"/><rect x="35" y="31.5" width="17" height="9" rx="4.5" fill="#fff"/><circle cx="40" cy="36" r="2.2" fill="#bfc7d6"/><circle cx="44.8" cy="36" r="2.2" fill="#e2e8f2"/></svg>')},
-    'x-social-screen': {name: '推特', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="metalGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#e8e8e8"/><stop offset="50%" style="stop-color:#ffffff"/><stop offset="100%" style="stop-color:#c0c0c0"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="#1a1a1a"/><path d="M20 16 L44 48 M44 16 L20 48" stroke="url(#metalGrad)" stroke-width="5" stroke-linecap="round" fill="none"/></svg>')},
+    'x-social-screen': {name: '推特', url: 'assets/app-icons/x.png'},
     'knowledge-screen': {name: '知识库', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="kbBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#ffd6e2"/><stop offset="60%" style="stop-color:#ff9eb5"/><stop offset="100%" style="stop-color:#ff7fa0"/></linearGradient><linearGradient id="kbBook" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#ffffff"/><stop offset="100%" style="stop-color:#fff0f5"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#kbBg)"/><g><path d="M14 46 V22 Q22 18 30 22 Q38 18 46 22 V46 Q38 42 30 46 Q22 42 14 46 Z" fill="url(#kbBook)" stroke="#e46988" stroke-width="1.8"/><path d="M30 22 V46" stroke="#ffb6c1" stroke-width="1.2"/><path d="M19 29 H26 M19 34 H26 M38 29 H45 M38 34 H45" stroke="#e46988" stroke-width="1.5" stroke-linecap="round"/></g></svg>')},
     'calendar-screen': {name: '日历', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="calBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#ff6b6b"/><stop offset="100%" style="stop-color:#ee5a24"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#calBg)"/><rect x="12" y="16" width="40" height="36" rx="6" fill="#fff"/><rect x="12" y="16" width="40" height="12" rx="6" fill="#fff" opacity="0.5"/><rect x="20" y="12" width="4" height="10" rx="2" fill="#fff"/><rect x="40" y="12" width="4" height="10" rx="2" fill="#fff"/><text x="32" y="44" text-anchor="middle" font-size="16" font-weight="bold" fill="#ee5a24" font-family="sans-serif">13</text></svg>')},
     'shop-screen': {name: '商城', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="shopBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#667eea"/><stop offset="100%" style="stop-color:#764ba2"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#shopBg)"/><path d="M18 24 L18 46 Q18 48 20 48 L44 48 Q46 48 46 46 L46 24 Z" fill="#fff" opacity="0.95"/><path d="M16 20 L48 20 L46 24 L18 24 Z" fill="#fff"/><path d="M26 20 Q26 14 32 14 Q38 14 38 20" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="26" cy="34" r="2.5" fill="#667eea"/><circle cx="32" cy="34" r="2.5" fill="#667eea"/><circle cx="38" cy="34" r="2.5" fill="#667eea"/><circle cx="26" cy="41" r="2.5" fill="#667eea"/><circle cx="32" cy="41" r="2.5" fill="#667eea"/><circle cx="38" cy="41" r="2.5" fill="#667eea"/></svg>')},
     'xiaohongshu-screen': {name: '小红书', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#ff2442"/><text x="32" y="39" text-anchor="middle" font-size="15" font-weight="bold" fill="#fff" font-family="sans-serif" letter-spacing="0.5">小红书</text></svg>')},
-    'jili-screen': {name: '叽哩叽哩', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#00aeec"/><rect x="13" y="21" width="38" height="27" rx="7" fill="#fff"/><path d="M23 12 L31 20 M41 12 L33 20" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"/><circle cx="24" cy="34.5" r="3.6" fill="#00aeec"/><circle cx="40" cy="34.5" r="3.6" fill="#00aeec"/><path d="M29 41 Q32 43.5 35 41" stroke="#00aeec" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>')},
+    'jili-screen': {name: '叽哩叽哩', url: 'assets/app-icons/bilibili.png'},
     'tongye-screen': {name: '同页', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="tyBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#f6ead6"/><stop offset="100%" style="stop-color:#e8cfa8"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#tyBg)"/><rect x="16" y="12" width="32" height="40" rx="4" fill="#fffdf6" stroke="#c9a06a" stroke-width="1.6"/><rect x="26" y="9" width="12" height="7" rx="2" fill="#e8b4b8" transform="rotate(-4 32 12)"/><line x1="22" y1="26" x2="42" y2="26" stroke="#d9c9a8" stroke-width="1.6" stroke-linecap="round"/><line x1="22" y1="32" x2="42" y2="32" stroke="#d9c9a8" stroke-width="1.6" stroke-linecap="round"/><line x1="22" y1="38" x2="36" y2="38" stroke="#d9c9a8" stroke-width="1.6" stroke-linecap="round"/><path d="M38 44 L46 36 L49 39 L41 47 L37 48 Z" fill="#e2a2a6"/><circle cx="24" cy="45" r="3" fill="none" stroke="#c0392b" stroke-width="1.4"/><path d="M24 43.2 V46.8 M22.2 45 H25.8" stroke="#c0392b" stroke-width="1.2" stroke-linecap="round"/></svg>')},
     'diary-screen': {name: '日记', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="drBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#ffd9e2"/><stop offset="100%" style="stop-color:#f7b8cb"/></linearGradient><linearGradient id="drCover" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#a2653f"/><stop offset="100%" style="stop-color:#7c4a2c"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#drBg)"/><rect x="17" y="12" width="30" height="40" rx="5" fill="url(#drCover)"/><rect x="17" y="12" width="30" height="40" rx="5" fill="none" stroke="#5f371f" stroke-width="1.2" stroke-opacity="0.5"/><rect x="13" y="12" width="6" height="40" rx="2.5" fill="#8a5533"/><line x1="19.5" y1="20" x2="19.5" y2="44" stroke="#6b3f24" stroke-width="1" stroke-opacity="0.7"/><text x="33" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="#ffe9d2" font-family="serif">日记</text><line x1="26" y1="36" x2="40" y2="36" stroke="#ffe9d2" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.8"/><line x1="26" y1="40" x2="36" y2="40" stroke="#ffe9d2" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.6"/><rect x="29.5" y="8" width="7" height="9" rx="2.5" fill="#e05c6e"/><path d="M31.2 8 V5.8 a1.8 1.8 0 0 1 3.6 0 V8" fill="none" stroke="#c2495a" stroke-width="1.3"/></svg>')},
     /* 记忆 App：黑底白文件夹 + 金色星星（记忆档案夹） */
@@ -145,7 +145,7 @@ const DEFAULT_COT_PRESETS = [
             {
                 id: 'cot_item_3',
                 name: '给我读设定！',
-                content: '---\n## 【行为校准】\n基于<char_settings>和<角色活人运转>构建角色人格\n### Phase1: person\n1. **自我意识校验 (Ref: <char_settings>和<角色活人运转>)**\n   - 是否塑造鲜活真实人格？\n   - 你（角色）是否具有自己的聊天习惯/风格？\n   - 你想如何回应我？',
+                content: '---\n## 【行为校准】\n基于<char_settings>构建角色人格\n### Phase1: person\n1. **自我意识校验 (Ref: <char_settings>)**\n   - 是否塑造鲜活真实人格？\n   - 你（角色）是否具有自己的聊天习惯/风格？\n   - 你想如何回应我？',
                 enabled: true
             },
             {
@@ -354,6 +354,30 @@ const SCENE_DEFAULT_CHAT_PRESETS = [
 /* 可选的官方预设：不是场景默认，列在「线上 · 私聊」里，默认关着，点启用才生效 */
 const EXTRA_BUILTIN_PRESETS = [
     {
+        id: 'cp_builtin_prompt_uwu',
+        name: 'UwU',
+        isDefault: true,
+        optIn: true,
+        enabled: true,
+        version: 1,
+        scope: 'online_solo',
+        basePromptVersion: 'uwu',
+        promptEntries: [],
+        regexRules: []
+    },
+    {
+        id: 'cp_builtin_prompt_tt',
+        name: 'T.T',
+        isDefault: true,
+        optIn: true,
+        enabled: false,
+        version: 1,
+        scope: 'online_solo',
+        basePromptVersion: 'tt',
+        promptEntries: [],
+        regexRules: []
+    },
+    {
         id: 'cp_builtin_mood',
         name: '心绪版（可测试）',
         isDefault: true,
@@ -500,7 +524,7 @@ const globalSettingKeys = [
     'workshopSettings', 'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder',
     'homeLayoutPages', 'homeLayoutPins', 'widgetTemplates', 'addedWidgets', 'deletedBuiltinWidgets', 'backupReminderSettings',
     'stUnlocked', 'igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks',
-    'xAvatarSettings', 'igFollowState', 'igNotifications', 'uiMode', 'cModeTheme', 'aModeLook', 'aModeGlass', 'aModeBubble', 'aModeSendColor',
+    'xAvatarSettings', 'igFollowState', 'igNotifications', 'igGrowth', 'uiMode', 'cModeTheme', 'aModeLook', 'aModeGlass', 'aModeBubble', 'aModeSendColor',
     'aModeElectricBorder', 'aModeElectricOptions', 'aModeTitleCenter',
     'aVoiceIconStyle', 'aVoiceStrands',
     'aSendStyle', 'aSlingOptions', 'aSlingSizeV2', 'aSlingWellV3', 'aSlingAccentV4', 'aSlingWellV5',
@@ -556,7 +580,7 @@ const updateLog = [
         version: "1.8.4",
         date: "2026-02-14",
         notes: [
-            "新增卡COT思维链，原理同酒馆，部分预设条目改自吱吱的过境预设，卡cot方法原理来自KKM的预设music，非常感谢！",
+            "新增卡COT思维链，原理同酒馆，卡cot方法原理来自KKM的预设music，非常感谢！",
             "思维链目前应该仅对**Open AI**的**Gemini**模型生效，其他模型暂未测试。",
             "位置：404-Menu界面，默认为关闭状态，按需开启，内置默认思维链，支持自定义思维链，支持自定义思维链导入导出。",
             "思维链功能可能会影响AI的回复风格，但开启后在回复条数的自然程度和各特殊消息的使用上有明显进步，请根据实际情况选择开启。",
@@ -1649,6 +1673,7 @@ const loadDataOnce = async () => {
             igStories: {},
             igReplyTasks: [],
             igNotifications: [],
+            igGrowth: { pending: [], log: [] },
             wallet: { balance: 0, transactions: [], cardNumber: '6222 0913 2026 1111', cardholder: 'MIE MEMBER', updatedAt: 0 },
             communityMoments: [],
             communityGroups: [],
@@ -1721,6 +1746,7 @@ const loadDataOnce = async () => {
         cur.isDefault = true;
         cur.scope = src.scope;
         cur.optIn = !!src.optIn;
+        if (src.basePromptVersion) cur.basePromptVersion = src.basePromptVersion; else delete cur.basePromptVersion;
         if (src.contentPack) cur.contentPack = src.contentPack; else delete cur.contentPack;
         if (src.desc) cur.desc = src.desc; else delete cur.desc;
         if (src.sysBlocks) cur.sysBlocks = JSON.parse(JSON.stringify(src.sysBlocks)); else delete cur.sysBlocks;
@@ -1749,6 +1775,27 @@ const loadDataOnce = async () => {
         return 0;
     });
 
+    // 旧版「提示词版本」迁移到预设 App 的 UwU / T.T 基础提示词，然后清理版本字段
+    if (db.cotSettings && db.cotSettings.promptVersion !== undefined) {
+        const _legacyPv = db.cotSettings.promptVersion === 'tt' ? 'tt' : 'uwu';
+        db.chatPresets.forEach(p => {
+            if (p && p.basePromptVersion) p.enabled = (_legacyPv === p.basePromptVersion);
+        });
+        delete db.cotSettings.promptVersion;
+        delete db.cotSettings.hasSwitchedToTT;
+        delete db.cotSettings.hasSwitchedToTTCall;
+        delete db.cotSettings.hasShownTTCallToast;
+        delete db.cotSettings.lastPresetUwU;
+        delete db.cotSettings.lastPresetTT;
+        delete db.cotSettings.lastCallPresetUwU;
+        delete db.cotSettings.lastCallPresetTT;
+    }
+    if (db.cotSettings) {
+        delete db.cotSettings.hasSwitchedToTT;
+        delete db.cotSettings.hasSwitchedToTTCall;
+        delete db.cotSettings.hasShownTTCallToast;
+    }
+
     // Data integrity checks
     /* 预设 App：老预设没有场景字段的一律归到「线上 · 私聊」，保证原有预设和内容原样保留 */
     db.chatPresets.forEach(p => {
@@ -1760,6 +1807,7 @@ const loadDataOnce = async () => {
         db.presetApp.activeByScope.online_solo = db.cotSettings.activeChatPresetId;
     }
     db.characters.forEach(c => {
+        if (c.exclusivePromptVersion !== undefined) delete c.exclusivePromptVersion;
         if (!c.peekData) c.peekData = {}; 
         if (c.isPinned === undefined) c.isPinned = false;
         if (c.status === undefined) c.status = '在线';

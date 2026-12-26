@@ -430,8 +430,17 @@
     ];
 
     /* ---------- 五、配置 ---------- */
+    const SNOW_DEF = { amount: 1, speed: 1, wind: 1, thick: 30, ballMax: 20 };
+    const SNOW_RNG = { amount: [0.4, 2.4], speed: [0.4, 2.2], wind: [0, 2], thick: [10, 50], ballMax: [16, 30] };
+    const SNOW_CTLS = [
+        { k: 'amount', label: '落雪量', min: 0.4, max: 2.4, step: 0.1, fmt: (v) => v.toFixed(1) + '×' },
+        { k: 'speed', label: '落雪速度', min: 0.4, max: 2.2, step: 0.1, fmt: (v) => v.toFixed(1) + '×' },
+        { k: 'wind', label: '风力', min: 0, max: 2, step: 0.1, fmt: (v) => v.toFixed(1) + '×' },
+        { k: 'thick', label: '积雪厚度', min: 10, max: 50, step: 1, fmt: (v) => Math.round(v) + 'px' },
+        { k: 'ballMax', label: '雪球大小', min: 16, max: 30, step: 1, fmt: (v) => Math.round(v) + 'px' },
+    ];
     const DEFAULTS = {
-        on: true, scope: 'chat', crab: false, crabOff: {}, snow: false, cv: 2,
+        on: true, scope: 'chat', crab: false, crabOff: {}, snow: false, snowOpt: SNOW_DEF, cv: 2,
         state: {
             idle: 'idle', typing: 'typing', thinking: 'thinking', replying: 'typing',
             done: 'happy', error: 'error', night: 'doze', away: 'doze',
@@ -463,6 +472,16 @@
         C.crabOff = Object.assign({}, (C.crabOff && typeof C.crabOff === 'object' && !Array.isArray(C.crabOff)) ? C.crabOff : {});
         // 圣诞雪景与输入框上方的小螃蟹互斥：只留一个
         C.snow = C.snow === true;
+        const rawSO = (C.snowOpt && typeof C.snowOpt === 'object' && !Array.isArray(C.snowOpt)) ? C.snowOpt : {};
+        C.snowOpt = {};
+        Object.keys(SNOW_DEF).forEach((k) => {
+            let v = Number(rawSO[k]);
+            if (!Number.isFinite(v)) v = SNOW_DEF[k];
+            const rg = SNOW_RNG[k];
+            v = Math.min(rg[1], Math.max(rg[0], v));
+            if (k === 'thick' || k === 'ballMax') v = Math.round(v);
+            C.snowOpt[k] = v;
+        });
         // v2：桌宠（输入框上方的小螃蟹）默认关；老配置里默认带出来的开启状态一次性关掉，
         // 之后用户手动打开会写 cv:2 + crab:true，就不再被强制关（按原始存档里的 cv 判断）
         const rawCv = (v && typeof v === 'object') ? v.cv : undefined;
@@ -617,6 +636,7 @@
     let tab = 'mood';
     let pickFrom = 'cfg';
     let crabOpen = false;
+    let snowOpen = false;
 
     function card(item) {
         return '<button class="px-card" data-k="' + item.k + '">'
@@ -774,6 +794,24 @@
                 + '<div class="apx-crab-grid">' + grid + '</div>'
                 + '</div>';
         }
+        let snowPanel = '';
+        if (snowOpen) {
+            snowPanel = '<div class="apx-crab-panel apx-snow-panel" id="apxSnowPanel">'
+                + '<button class="grow static" id="apxSnowOnRow">圣诞雪景显示在输入框上'
+                + '<span class="px-sw ' + (c.snow ? 'on' : '') + '"></span></button>'
+                + SNOW_CTLS.map((it) => {
+                    const v = c.snowOpt[it.k];
+                    const pct = ((v - it.min) / (it.max - it.min) * 100).toFixed(1);
+                    return '<div class="apx-snow-ctl">'
+                        + '<div class="apx-snow-head"><span>' + it.label + '</span>'
+                        + '<span class="apx-snow-val" data-snow-val="' + it.k + '">' + it.fmt(v) + '</span></div>'
+                        + '<input type="range" class="apx-snow-range lgr-skip" data-snow-key="' + it.k + '" min="' + it.min
+                        + '" max="' + it.max + '" step="' + it.step + '" value="' + v + '" style="--pct:' + pct + '%">'
+                        + '</div>';
+                }).join('')
+                + '<div class="apx-snow-foot"><button type="button" id="apxSnowReset">恢复默认</button></div>'
+                + '</div>';
+        }
         let h = '<div class="group-label">桌宠</div><div class="group">'
             + '<button class="grow" id="apxOnRow">小克在页面上'
             + '<span class="px-sw ' + (c.on ? 'on' : '') + '"></span></button>'
@@ -783,9 +821,10 @@
             + '</span></div>'
             + (window.AMaple ? '<button class="grow" id="apxMapleRow">枫枝螃蟹在顶上'
                 + '<span class="px-sw ' + (window.AMaple.isOn() ? 'on' : '') + '"></span></button>' : '')
-            + '<button class="grow apx-snow-row" id="apxSnowRow"><span>圣诞雪景</span>'
-            + '<span class="px-row-val">雪球·雪人·烟花</span>'
-            + '<span class="px-sw ' + (c.snow ? 'on' : '') + '"></span></button>'
+            + '<button class="grow apx-snow-row' + (snowOpen ? ' open' : '') + '" id="apxSnowRow"><span>圣诞雪景</span>'
+            + '<span class="px-row-val" id="apxSnowSummary">' + (c.snow ? c.snowOpt.speed.toFixed(1) + '× · 厚 ' + Math.round(c.snowOpt.thick) + 'px' : '已关闭') + '</span>'
+            + '<span class="px-row-ic">›</span></button>'
+            + (snowOpen ? snowPanel : '')
             + '<button class="grow apx-crab-head' + (crabOpen ? ' open' : '') + '" id="apxCrabRow">'
             + '<span class="apx-crab-title">输入框上方的小螃蟹</span>'
             + '<span class="px-row-val">' + (c.crab ? (crabActs.length ? '已选 ' + crabOn + '/' + crabActs.length : '已开') : '已关闭') + '</span>'
@@ -819,7 +858,9 @@
         });
         const crabRow = $('apxCrabRow');
         if (crabRow) crabRow.addEventListener('click', () => {
-            crabOpen = !crabOpen; renderCfg();
+            crabOpen = !crabOpen;
+            if (crabOpen) snowOpen = false;
+            renderCfg();
         });
         const crabOnRow = $('apxCrabOnRow');
         if (crabOnRow) crabOnRow.addEventListener('click', () => {
@@ -829,9 +870,45 @@
         });
         const snowRow = $('apxSnowRow');
         if (snowRow) snowRow.addEventListener('click', () => {
+            snowOpen = !snowOpen;
+            if (snowOpen) crabOpen = false;
+            renderCfg();
+        });
+        const snowOnRow = $('apxSnowOnRow');
+        if (snowOnRow) snowOnRow.addEventListener('click', () => {
             c.snow = !c.snow;
             if (c.snow) c.crab = false;   // 与小螃蟹互斥
             save(); applyOn(); renderCfg();
+        });
+        b.querySelectorAll('.apx-snow-range').forEach((inp) => {
+            const key = inp.dataset.snowKey;
+            const spec = SNOW_CTLS.find((x) => x.k === key);
+            if (!spec) return;
+            const paintVal = () => {
+                const v = Number(inp.value);
+                const pct = ((v - spec.min) / (spec.max - spec.min) * 100).toFixed(1);
+                inp.style.setProperty('--pct', pct + '%');
+                const lab = b.querySelector('[data-snow-val="' + key + '"]');
+                if (lab) lab.textContent = spec.fmt(v);
+            };
+            inp.addEventListener('input', () => {
+                const rg = SNOW_RNG[key];
+                const v = Math.min(rg[1], Math.max(rg[0], Number(inp.value)));
+                c.snowOpt[key] = v;
+                paintVal();
+                const sum = $('apxSnowSummary');
+                if (sum) sum.textContent = c.snow ? c.snowOpt.speed.toFixed(1) + '× · 厚 ' + Math.round(c.snowOpt.thick) + 'px' : '已关闭';
+                save();
+                try { if (window.SnowPostA && window.SnowPostA.sync) window.SnowPostA.sync(); } catch (e) { /* ignore */ }
+            });
+            inp.addEventListener('change', save);
+        });
+        const snowReset = $('apxSnowReset');
+        if (snowReset) snowReset.addEventListener('click', () => {
+            c.snowOpt = Object.assign({}, SNOW_DEF);
+            save();
+            try { if (window.SnowPostA && window.SnowPostA.sync) window.SnowPostA.sync(); } catch (e) { /* ignore */ }
+            renderCfg();
         });
         b.querySelectorAll('[data-crab-act]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -873,7 +950,7 @@
         });
         $('apxEnabledRow').addEventListener('click', () => renderPick('enable'));
         $('apxResetRow').addEventListener('click', () => {
-            C = null; crabOpen = false;
+            C = null; crabOpen = false; snowOpen = false;
             try { localStorage.removeItem(KEY); } catch (e) { }
             cfg(); save(); applyOn(); applyScope();
             try { if (window.CrabRunwayA && CrabRunwayA.refreshActions) CrabRunwayA.refreshActions(); } catch (e) { /* ignore */ }

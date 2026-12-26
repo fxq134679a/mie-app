@@ -360,11 +360,13 @@
                 intro: p.intro != null ? p.intro : (p.desc || ""),
                 area: p.area || "life",
                 coverText: p.coverText != null ? p.coverText : coverTextFromTitle(p.title, p.seed),
+                coverImg: p.coverImg || "",
                 durationSec: clampNum(p.durationSec, 20, 3600, 180),
                 play: clampNum(p.play, 0, 1e8, p.play != null ? 0 : 1000),
                 likes: clampNum(p.likes, 0, 1e8, 50),
                 coins: clampNum(p.coins, 0, 1e8, 10),
                 favs: clampNum(p.favs, 0, 1e8, 10),
+                shares: clampNum(p.shares, 0, 1e8, 0),
                 danmakuCount: clampNum(p.danmakuCount, 0, 1e8, 0),
                 audio: p.audio || "voice",
                 bgm: p.bgm || "",
@@ -473,6 +475,7 @@
             coverInk: "random",
             dmReactOn: true,
             autoCover: true,
+            coverLibrary: [],
             generateCreators: false,
             dmOpacity: 1,
             dmSpeed: 1,
@@ -795,6 +798,7 @@
             bgms: [],
             screenings: [],
             feedAt: 0,
+            homeCats: { quick: ["rec", "hot", "series", "film"], custom: [] },
             settings: defaultSettings()
         };
         return state;
@@ -1527,7 +1531,10 @@
         ].filter(Boolean).join("\n");
     }
 
-    ai.generateFeed = async function (state) {
+    ai.generateFeed = async function (state, opts) {
+        opts = opts || {};
+        var cats = (Array.isArray(opts.cats) ? opts.cats : []).filter(function (c) { return c && c.id && c.name; });
+        var CAT_PER = 2;
         var count = 2 + (Date.now() % 3); /* 2-4 条 */
         var totalCreators = (state.creators || []).length;
         var allNames = (state.creators || []).map(function (c) { return c.name; });
@@ -1536,6 +1543,11 @@
         var recentTitles = (state.posts || []).filter(function (p) { return p.kind === "video"; }).slice(0, 8).map(function (p) { return p.title; });
         var aliases = [state.userName];
 
+        var catBlock = cats.length
+            ? "\nTASK 1B — pinned category videos. The viewer pinned these custom categories on the home top bar. For EACH category below, write " + CAT_PER +
+              " videos (kind \"video\") whose topic matches its description closely (same rules as TASK 1; pick creators whose style fits). Put \"cat\":\"<id>\" on each of these posts (the id before the | below), and do NOT put \"cat\" on any other post:\n" +
+              cats.map(function (c) { return "- " + c.id + " | " + String(c.name || "") + ": " + String(c.desc || "").slice(0, 250); }).join("\n") + "\n"
+            : "";
         var system = "You simulate the content feed of a Bilibili-style video & live-streaming site inside a phone-simulator app. The viewer is " + (state.userName || "the user") +
             ".\nCurrent local time: " + new Date().toLocaleString("en-US", { weekday: "long", hour: "2-digit", minute: "2-digit", hour12: false }) +
             ".\n\nCREATORS ON THE SITE:\n" + creatorsBlock +
@@ -1548,6 +1560,7 @@
             (charNames.length ? "\nThese people are the user's own characters, not site creators: " + charNames.join(", ") + ". Never invent a new creator who is one of them (same name or obviously the same person)." : "") +
             "\n\n" +
             "TASK 1 — new content. Write " + count + " items spread across creators (each creator's voice and niche must show):\n- kind \"video\": title in Bilibili style (brackets, hooks, emoji ok), desc, area (" + JILI_AREAS.join("|") + "), coverText (2-8 chars — a PUNCHY thumbnail headline like a real video-site cover: numbers, exclamations, suspense or a hot take, e.g. \"10分钟搞定\" \"翻车了\" \"负债三千\" \"全网最细\"; NEVER a plain category label like \"美食分享\" or \"深夜电台\"; may contain one \\n to split two lines), durationSec (30-600),\n  script = storyboard lines covering the whole video [{\"t\":seconds,\"k\":\"say|desc\",\"text\":\"...\"}]. \"k\":\"say\" = words the creator actually SAYS OUT LOUD at that moment — write them as real speech in first person, the way they would say it on camera (these are read aloud by the voice). \"k\":\"desc\" = what is on screen while nobody is speaking: scene descriptions, on-screen captions, section titles, lyrics (these are only shown, never read aloud). Never write a camera direction, a scene description or third-person narration as \"say\", and never write spoken words as \"desc\". A talking video is mostly \"say\" with a few \"desc\"; every line needs a \"k\". The length MUST match the content: one line per 8-15 seconds of video, so lines ≈ durationSec / 12 (60s → 5 lines, 3 min → 15, 6 min → 30). Mix lengths across the batch like a real site: some short clips (30-90s), some medium (2-4 min), and when writing 3+ videos include at least one long video (5-10 min: deep dives, full tutorials, vlogs, story episodes) with a full script that really fills it. A thin topic is a short video; a long video must have enough content. Anything the script does not cover is cut from the video,\n  audio = \"voice\" when someone talks / narrates on camera, or \"bgm\" when the video is visuals set to music with nobody talking (surgery or lab footage, edits / MADs / fan cuts, scenery, cooking or crafting without narration, timelapses…). For \"bgm\" videos every script line is \"k\":\"desc\" (on-screen captions, scene descriptions or the lyrics being played) — never speech,\n  bgm = music search keywords for fitting background music: a real song as \"title artist\", or a style such as \"lofi piano\" / \"epic orchestral\" (every video gets one; talking videos just get quiet background music),\n  danmaku = 12-24 viewer bullet comments spread over the timeline (more for longer videos) [{\"t\":seconds,\"text\":\"short\"}] in real Bilibili meme style. Like the real site, a few are special: fixed at the top (\"mode\":\"top\") for 前方高能 / 空降 x:xx / 名场面 / 完结撒花-style moments, a rare one fixed at the bottom (\"mode\":\"bottom\"), and about 1 in 8 colored (\"color\":\"#fe0302\" / \"#ffd302\" / \"#00cd00\" / \"#89d5ff\" / \"#cc0273\" …); at the single biggest moment of a video at most 1-2 may be advanced danmaku (\"mode\":\"adv\": a big glowing line that appears in place, like 名场面 / 泪目 / 神仙打架 moments), a rare one may be \"big\":true (large text, e.g. 空降成功 / 全体起立), 0-1 may be the creator's own (\"up\":true, in their voice, e.g. thanking viewers or a spoiler warning), and 1-2 popular ones carry \"likes\" (100-50000) as highly-upvoted danmaku; most are plain white scrolling comments,\n  comments = readable top comments [{\"name\":\"handle\",\"text\":\"...\",\"likes\":123}], scaled by that creator's followers: 6 comments below 1k followers, 8 at 1k-10k, 10 at 10k-100k, and 12 at 100k+. Make them varied (short reactions, timestamps, questions, observations, disagreement, longer fan comments), not a wall of repetitive praise. A creator marked CHARACTER may occasionally comment under OTHER creators' videos in their own voice (consistent with their background and memories): use their exact creator name and add \"charCreatorId\":\"<their id>\".\n  stats {\"play\",\"likes\",\"coins\",\"favs\"} realistic for the creator's fan count,\n  fanOnly true for roughly 1 in 8 videos (charge-exclusive extras).\n  Series (optional, for multi-part content like tutorials, vlogs, dramas, challenges): \"series\" = the show name only (no season / episode numbers in it), \"season\" (number), \"episode\" (number within that season), \"epTitle\" = short episode subtitle (<=12 chars). To continue a creator's Running series use the exact same series name, the same season and the next episode number; a new season starts again at episode 1. A brand-new series starts at season 1 episode 1. Keep the video title natural (it may mention the episode, e.g. \"【Series name S2E3】...\").\n- kind \"dynamic\": short text post in the creator's voice (\"text\"), with likes and 5-8 varied comments.\n" +
+            catBlock +
             "TASK 2 — who is LIVE right now. Be realistic: most creators are OFFLINE most of the time. Only creators whose usual schedule fits the current local time are live (late night / early morning usually only 0-2 people; evenings the most). It is completely fine for nobody to be live. For each live creator give durationMin = how many more minutes this stream will last (20-240).\nVary what the streams actually ARE, like a real site: \"formats\" = 1-3 of " + LIVE_FORMATS.join(", ") + " (more than one = mixed stream, e.g. chat then sing). Match the creator's niche, but don't make every stream a chit-chat.\nFor creators marked CHARACTER: only live if it truly fits their persona AND what has been going on in their recent chat/story right now; otherwise not live. Give a one-sentence reason.\nSome streams can be live shopping (直播带货) when it genuinely fits the creator (beauty, food, fashion, gadgets, lifestyle, crafts, or a persona that would sell things): add \"goods\" = 2-6 items they sell, each {\"name\",\"emoji\",\"price\" (CNY, realistic for the item),\"desc\" (one selling point),\"stock\"}. Most streams have no goods — omit the field." +
             "\n\n" + _namesRule(aliases) +
             "\nWrite every human-readable text in " + _langName() + "." + _FOREIGN_CLAUSE +
@@ -1560,8 +1573,11 @@
         (state.creators || []).forEach(function (c) { creatorMap[String(c.id)] = c; });
 
         var added = 0;
+        var catMap = {};
+        cats.forEach(function (c) { catMap[String(c.id)] = c; });
+        var maxTotal = count + cats.length * CAT_PER;
         var rawPosts = (Array.isArray(data && data.posts) ? data.posts : []);
-        for (var i = 0; i < rawPosts.length && added < count; i++) {
+        for (var i = 0; i < rawPosts.length && added < maxTotal; i++) {
             var raw = rawPosts[i];
             var creator = creatorMap[String((raw && raw.creatorId) || "")];
             if (!creator) continue;
@@ -1570,12 +1586,15 @@
                 var title = String(raw.title || "").trim();
                 if (!title) continue;
                 var stats = raw.stats || {};
+                var coverLib = (state.settings && Array.isArray(state.settings.coverLibrary)) ? state.settings.coverLibrary.filter(Boolean) : [];
+                var libCover = coverLib.length ? coverLib[Math.floor(Math.random() * coverLib.length)] : "";
                 var post = makePost({
                     id: jid("bv"), creatorId: creator.id, kind: "video",
                     title: title,
                     desc: String(raw.desc || "").trim(),
                     area: String(raw.area || creator.area || "life"),
-                    coverText: String(raw.coverText || "").replace(/\\n/g, "\n").trim().slice(0, 10) || coverTextFromTitle(title, hash(title)),
+                    coverImg: libCover,
+                    coverText: libCover ? "" : (String(raw.coverText || "").replace(/\\n/g, "\n").trim().slice(0, 10) || coverTextFromTitle(title, hash(title))),
                     durationSec: clampNum(raw.durationSec, 20, 3600, 180),
                     play: clampNum(stats.play, 10, 1e8, 1000),
                     likes: clampNum(stats.likes, 0, 1e8, 50),
@@ -1596,6 +1615,8 @@
                             return makeComment({ name: String(c.name), text: String(c.text), likes: clampNum(c.likes, 0, 1e8, 0), at: now - ci * 60000 });
                         })
                 });
+                var rawCatId = String(raw.cat || "").trim();
+                if (rawCatId && catMap[rawCatId]) post.catId = rawCatId;
                 post.commentsCount = post.comments.length;
                 post.danmakuCount = (Array.isArray(raw.danmaku) ? raw.danmaku : []).length;
                 (Array.isArray(raw.danmaku) ? raw.danmaku : []).forEach(function (d) {
@@ -2356,20 +2377,25 @@
         var commentN = myFans >= 500000 ? 28 : myFans >= 100000 ? 24 : myFans >= 10000 ? 18 : myFans >= 1000 ? 14 : 10;
         var script = (post.script || []).map(function (l) { return "[" + formatDur(l.t) + "] " + l.text; }).join("\n");
 
-        var system = "You simulate how the audience of a Bilibili-style video site reacts to a video that the user \"" + userName + "\" just uploaded (inside a phone-simulator app).\n" +
-            userName + " has " + myFans + " followers on the site. Judge the reception by how appealing the video genuinely is — a great or striking video can blow up and go viral no matter how small the account is.\n\n" +
+        var system = "You simulate how a real audience of a Bilibili-style video site reacts to a video that the user \"" + userName + "\" just uploaded (inside a phone-simulator app).\n" +
+            userName + " has " + myFans + " followers on the site.\n" +
+            "Judge the video like viewers actually scrolling the feed — NOT like a critic, teacher or moderator:\n" +
+            "- Clicks and shares come from curiosity, strong titles/hooks, relatability, emotion, humor, memes, drama/gossip, shock, controversy, thirst/guilty pleasure, and 土味 / 狗血 / 标题党 / 整活 / 抽象 / 擦边但不违法 content. Lowbrow, trashy, silly or clickbait videos can absolutely blow up and get huge play; worthy but boring videos can flop. NEVER moralize, lecture, or lower the score just because it is lowbrow, trashy, guilty-pleasure or clickbait — judge only how much the audience would click, finish and share it.\n" +
+            "- Small accounts can still go viral if the video is catchy or striking; big accounts start with a higher floor.\n" +
+            "- First-day numbers should feel like a real site: most videos are modest, occasional videos break out, and the stats must match each other (coins/favs/shares much smaller than likes, likes smaller than play).\n\n" +
             "VIDEO: \"" + (post.title || "") + "\" (" + formatDur(duration) + ")" + (post.area ? ", category " + post.area : "") + "\n" +
             (post.desc ? "Description: " + post.desc + "\n" : "") +
             (noScript ? "" : "Storyboard written by " + userName + ":\n" + script + "\n") +
             "\nProduce:\n" +
             (noScript ? "- \"script\": 5-10 short storyboard captions describing what happens, with times t (seconds, 0-" + duration + "), based ONLY on the title / description — do not invent a different video.\n" : "") +
+            "- \"appeal\": 0-100 — how appealing this video is to its target audience (click-through, watch-through, likeability). Judge purely by audience taste, not morality.\n" +
+            "- \"viral\": 0-100 — breakout/share potential: 10-30 ordinary, 40-60 solid, 70-85 breakout, 90-100 rare site-wide viral hit.\n" +
             "- \"danmaku\": 12-20 bullet comments timed across the video (t in seconds), reacting to specific moments.\n" +
-            "- \"comments\": exactly " + commentN + " readable comments from viewers. Use varied handles and lengths: quick reactions, timestamp jokes, questions, useful observations, mild disagreement, and a few longer comments. Avoid repetitive praise; some may ask " + userName + " questions.\n" +
+            "- \"comments\": exactly " + commentN + " readable comments from viewers. Use varied handles and lengths: quick reactions, timestamp jokes, questions, useful observations, mild disagreement, thirsty/meme jokes when the video invites them, and a few longer comments. Avoid repetitive praise; some may ask " + userName + " questions.\n" +
             "- \"fanMail\": 0-4 private messages viewers send " + userName + " after watching (asking for the BGM or a tutorial, urging the next upload, fan confessions, collab requests...), [{\"name\":\"handle\",\"text\":\"...\"}]. [] is fine for an unremarkable video.\n" +
-            "- \"stats\": first-day numbers {play, likes, coins, favs}; \"newFans\": followers gained.\n" +
             _namesRule([userName]) +
             "\nWrite all text in " + _langName() + ".\n" +
-            "Output JSON only: {" + (noScript ? "\"script\":[{\"t\":0,\"text\":\"...\"}]," : "") + "\"danmaku\":[{\"t\":3,\"text\":\"...\"}],\"comments\":[{\"name\":\"handle\",\"text\":\"...\",\"likes\":2}],\"fanMail\":[{\"name\":\"handle\",\"text\":\"...\"}],\"stats\":{\"play\":300,\"likes\":20,\"coins\":3,\"favs\":5},\"newFans\":4}";
+            "Output JSON only: {" + (noScript ? "\"script\":[{\"t\":0,\"text\":\"...\"}]," : "") + "\"appeal\":62,\"viral\":35,\"danmaku\":[{\"t\":3,\"text\":\"...\"}],\"comments\":[{\"name\":\"handle\",\"text\":\"...\",\"likes\":2}],\"fanMail\":[{\"name\":\"handle\",\"text\":\"...\"}]}";
 
         var data = await _askJson("jili/uploadReception", system, "JSON only.");
         var norm = function (arr) {
@@ -2380,9 +2406,21 @@
                 };
             }).filter(function (x) { return x.text; }).sort(function (a, b) { return a.t - b.t; });
         };
-        var stats = data && data.stats || {};
-        var play = clampNum(stats.play, 1, 1e8, 120);
-        var likes = clampNum(stats.likes, 0, play, Math.round(0.05 * play));
+        var appeal = clampNum(data && data.appeal, 0, 100, 50);
+        var viral = clampNum(data && data.viral, 0, 100, 30);
+        var fans = Math.max(0, myFans);
+        var q = appeal / 100, v = viral / 100;
+        var base = 80 + Math.pow(fans + 1, 0.72) * 16;
+        var play = Math.max(1, Math.round(base * (0.3 + Math.pow(q, 2) * 7 + Math.pow(v, 3) * 420) * (0.8 + Math.random() * 0.5)));
+        if (v >= 0.97) play = Math.round(play * (2 + Math.random() * 4));
+        play = clampNum(play, 1, 1e8, 120);
+        var likeRate = Math.max(0.006, Math.min(0.12, 0.015 + q * 0.06 + (Math.random() * 0.025 - 0.008)));
+        var likes = clampNum(Math.round(play * likeRate), 0, play, 0);
+        var coins = clampNum(Math.round(likes * (0.12 + Math.random() * 0.2)), 0, play, 0);
+        var favs = clampNum(Math.round(likes * (0.15 + Math.random() * 0.3)), 0, play, 0);
+        var shares = clampNum(Math.round(likes * (0.02 + Math.random() * 0.07)), 0, play, 0);
+        var fanRate = 0.0008 + q * 0.008 + v * 0.008 + Math.random() * 0.004;
+        var newFans = clampNum(Math.round(play * fanRate), 0, play, 0);
         return {
             script: noScript ? norm(data && data.script).map(function (x) { return { t: x.t, k: "desc", text: x.text }; }) : null,
             danmaku: norm(data && data.danmaku),
@@ -2402,10 +2440,11 @@
             stats: {
                 play: play,
                 likes: likes,
-                coins: clampNum(stats.coins, 0, play, Math.round(0.2 * likes)),
-                favs: clampNum(stats.favs, 0, play, Math.round(0.3 * likes))
+                coins: coins,
+                favs: favs,
+                shares: shares
             },
-            newFans: clampNum(data && data.newFans, 0, play, 0)
+            newFans: newFans
         };
     };
 

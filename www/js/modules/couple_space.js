@@ -765,6 +765,11 @@
     var tripView = 'timeline';
     var tripPending = {};
     var tripFailed = {};
+    /* 每次角色回复（手动触发 / 角色主动发消息都算）：40% 概率顺带检查要不要更新行程。
+       检查结果若需要更新，会把隐藏任务写进这一次回复的 system prompt，由同一次 API 回复带回来；
+       不再单独调用任何行程生成 API。 */
+    var TRIP_REPLY_CHECK_PROB = 0.4;
+    var tripReplyTasks = {};
     function tripHash(str) {
         var h = 2166136261;
         for (var i = 0; i < str.length; i++) {
@@ -1319,25 +1324,6 @@
             { role: 'user', content: user }
         ];
     }
-    function tripFetchAiEvents(c, offset, cfg, opts) {
-        return new Promise(function (resolve, reject) {
-            try {
-                if (typeof buildChatApiRequest !== 'function' || typeof fetchAiResponse !== 'function') {
-                    reject(new Error('缺少 API 调用组件'));
-                    return;
-                }
-                var req = buildChatApiRequest(cfg, tripBuildMessages(offset, c, opts), { temperature: 0.85 });
-                Promise.resolve(fetchAiResponse(cfg, req.requestBody, req.headers, req.endpoint)).then(function (raw) {
-                    var events = tripParseAiEvents(raw);
-                    if (!events.length) {
-                        reject(new Error('行程生成结果无法解析'));
-                        return;
-                    }
-                    resolve(events);
-                }).catch(reject);
-            } catch (err) { reject(err); }
-        });
-    }
     function tripData(offset, c, aiEvents) {
         var d = tripDate(offset);
         var key = dayKey(d);
@@ -1526,46 +1512,6 @@
         if (!cur || cur.id !== cid) return false;
         return dayKey(tripDate(tripOffset)) === key;
     }
-    /* 真正发一次请求；成功就合并进当天记录，失败按天记冷却（不反复烧 API 次数）
-       opts.silent = true 时失败不弹提示（后台续写/聊天触发时不打扰） */
-    function tripKickGenerate(c, offset, cfg, todo, opts) {
-        opts = opts || {};
-        var cid = c.id;
-        var key = dayKey(tripDate(offset));
-        var sig = tripCacheSig(cfg);
-        var reqId = cid + '|' + key + '|' + sig;
-        if (tripPending[reqId]) return false;
-        tripPending[reqId] = true;
-        var failKey = cid + '|' + key;
-        var prevItem = tripCacheGet(cid, key, sig);
-        tripFetchAiEvents(c, offset, cfg, {
-            mode: todo.wholeDay ? 'day' : 'today',
-            fromMins: todo.fromMins,
-            toMins: todo.toMins,
-            prevEvents: (prevItem && prevItem.events) || [],
-            askText: opts.askText || ''
-        }).then(function (events) {
-            delete tripPending[reqId];
-            delete tripFailed[failKey];
-            var base = (prevItem && prevItem.events) || [];
-            var merged = tripMergeEvents(base, events, todo.fromMins, todo.toMins, todo.wholeDay);
-            if (!merged.length) throw new Error('行程合并后为空');
-            tripCacheSave(cid, key, {
-                sig: sig,
-                events: merged,
-                coveredUntil: todo.wholeDay ? 1440 : todo.toMins,
-                wholeDay: !!todo.wholeDay
-            });
-            if (tripIsCurrentView(cid, key)) renderTrips();
-        }).catch(function (err) {
-            if (tripPending[reqId]) delete tripPending[reqId];
-            tripMarkFail(failKey);
-            console.warn('情侣空间行程生成失败', err);
-            if (!opts.silent) { try { toast('行程生成失败，已显示本地行程'); } catch (e) {} }
-            if (tripIsCurrentView(cid, key)) renderTrips();
-        });
-        return true;
-    }
     function tripNowMins() { var n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
     function renderTrips() {
         var sub = state.root && state.root.querySelector('[data-sub]');
@@ -1583,42 +1529,13 @@
             var item = tripCacheGet(c.id, key, sig);
             var isToday = offset === 0;
             var nowMins = tripNowMins();
-            if (isToday && tripGapMode() !== 'ask') {
-                var todo = tripPlanTodo(item, true, nowMins);
-                if (todo && tripCanRetry(c.id + '|' + key)) {
-                    var started = tripKickGenerate(c, offset, cfg, todo, { silent: !!item });
-                    if (!item && started) {
-                        sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
-                        syncChrome();
-                        return;
-                    }
-                    if (!item && !started) {
-                        /* 聊天那边刚触发过、还在生成：等它完成后自己重绘 */
-                        if (tripPending[c.id + '|' + key + '|' + sig]) {
-                            sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
-                            syncChrome();
-                            return;
-                        }
-                    }
-                }
-                aiEvents = item ? tripVisibleEvents(item, true, nowMins) : null;
-            } else if (isToday) {
-                /* 主动模式：打开行程页不自动调 API，只在聊天里问过才生成 */
-                if (!item && tripPending[c.id + '|' + key + '|' + sig]) {
-                    sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
-                    syncChrome();
-                    return;
-                }
-                aiEvents = item ? tripVisibleEvents(item, true, nowMins) : null;
-            } else {
-                /* 过去的日子不自动调 API：只有聊天里问到过、生成好了的才有记录；正在生成就转圈等它 */
-                if (!item && tripPending[c.id + '|' + key + '|' + sig]) {
-                    sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
-                    syncChrome();
-                    return;
-                }
-                aiEvents = item ? item.events : null;
+            /* 点击行程只展示已有缓存；不在这里主动调 API 生成，刷新由聊天触发 */
+            if (!item && tripPending[c.id + '|' + key + '|' + sig]) {
+                sub.innerHTML = tripLoadingHtml(tripDateLabels(offset));
+                syncChrome();
+                return;
             }
+            aiEvents = item ? (isToday ? tripVisibleEvents(item, true, nowMins) : item.events) : null;
         }
         var data = tripData(offset, c, aiEvents);
         var rows = data.events.map(function (e) {
@@ -2590,25 +2507,157 @@
         }, 340);
     }
 
-    /* 提示词注入：只有「这位角色手上有未处理的邀请」时才出现 */
+    /* 每次角色回复（手动触发 / 角色主动发消息）先掷 40% 概率，命中才检查要不要更新行程。
+       检查只产出任务对象，不调用任何 API；任务会写进本次角色回复的提示词，随同一次回复一起返回。 */
+    function tripPlanReplyTask(c) {
+        try {
+            var charId = c && c.id;
+            if (!charId || c.altOf) return null;
+            var cs = cdata();
+            if (!cs.spaces || !cs.spaces[charId]) return null;
+            if (!tripRouteOn()) return null;
+            var cfg = tripSecondaryConfig();
+            if (!cfg) return null;
+            if (!(Math.random() < TRIP_REPLY_CHECK_PROB)) return null;
+            var now = new Date();
+            var key = dayKey(now);
+            var nowMins = now.getHours() * 60 + now.getMinutes();
+            var sig = tripCacheSig(cfg);
+            var askText = tripLastUserText(c);
+            var askOff = askText ? tripParseAskDay(askText, charId, sig) : null;
+            if (askOff !== null && askOff < 0) {
+                var askKey = dayKey(tripDate(askOff));
+                var askPrev = tripCacheGet(charId, askKey, sig);
+                if (!askPrev && tripCanRetry(charId + '|' + askKey)) {
+                    return { cid: charId, offset: askOff, key: askKey, sig: sig, wholeDay: true, fromMins: 0, toMins: 1440,
+                        askText: askText, prevEvents: [] };
+                }
+                /* 主动模式：问的是过去某天，就只处理那一天，不顺带检查今天 */
+                if (tripGapMode() === 'ask') return null;
+            }
+            if (tripGapMode() === 'ask') {
+                if (!askText || !tripAskToday(askText)) return null;
+                var askItem = tripCacheGet(charId, key, sig);
+                var askTodo = null;
+                if (!askItem) {
+                    askTodo = tripPlanTodo(null, true, nowMins);
+                } else {
+                    var cov0 = Number(askItem.coveredUntil) || 0;
+                    if (cov0 >= 1440 || nowMins - cov0 < 10) return null;
+                    askTodo = { wholeDay: false, fromMins: cov0, toMins: Math.min(1439, nowMins) };
+                }
+                if (!askTodo) return null;
+                if (!tripCanRetry(charId + '|' + key)) return null;
+                return { cid: charId, offset: 0, key: key, sig: sig, wholeDay: !!askTodo.wholeDay,
+                    fromMins: askTodo.fromMins, toMins: askTodo.toMins,
+                    askText: askText, prevEvents: (askItem && askItem.events) || [] };
+            }
+            var item = tripCacheGet(charId, key, sig);
+            var todo = tripPlanTodo(item, true, nowMins);
+            if (!todo) return null;
+            if (!tripCanRetry(charId + '|' + key)) return null;
+            return { cid: charId, offset: 0, key: key, sig: sig, wholeDay: !!todo.wholeDay,
+                fromMins: todo.fromMins, toMins: todo.toMins, askText: '', prevEvents: (item && item.events) || [] };
+        } catch (e) { return null; }
+    }
+
+    function tripInlineTaskPrompt(c, task) {
+        var msgs = tripBuildMessages(task.offset, c, {
+            mode: task.wholeDay ? 'day' : 'today',
+            fromMins: task.fromMins,
+            toMins: task.toMins,
+            prevEvents: task.prevEvents || [],
+            askText: task.askText || ''
+        });
+        var body = (msgs && msgs[1] && msgs[1].content) ? String(msgs[1].content) : '';
+        body = body.replace(/8\.\s*只输出合法 JSON，不要输出任何说明文字。?/g, '').trim();
+        return '\n\n【情侣空间 · 隐藏行程同步任务（不要让对方看出来）】\n' +
+            '在完成本次正常聊天回复的同时，顺便完成下面这个隐藏的行程记录任务：\n' +
+            '- 先按你原本的人设、语气和上下文正常回复对方；不要因为下面的任务改变回复内容或只输出 JSON。\n' +
+            '- 正常回复写完之后，在整条回复的最后单独另起一行输出：\n' +
+            '<couple-trip>{"events":[...]}</couple-trip>\n' +
+            '- <couple-trip> 标签里只放合法 JSON（不要用 Markdown 代码块）；这一整行不会被展示给对方。\n' +
+            '- 不要在普通正文里提到「行程」「标签」「系统」「JSON」或这个任务，也不要输出解释。\n\n' +
+            '行程任务要求：\n' + body + '\n\n' +
+            '再次提醒：先生成正常的聊天回复正文，最后另起一行输出 <couple-trip>...</couple-trip> 隐藏标签；两者都要有。';
+    }
+
+    /* 从同一条角色回复中解析 <couple-trip> 标签并写入本地缓存（不额外调用 API） */
+    function tripApplyReplyTask(chat, rawTrip) {
+        var cid = chat && chat.id;
+        if (!cid) return false;
+        var task = tripReplyTasks[cid];
+        delete tripReplyTasks[cid];
+        if (!task) return false;
+        var events = tripParseAiEvents(rawTrip);
+        if (!events.length) {
+            console.warn('情侣空间行程：回复里的隐藏行程标签解析为空');
+            return false;
+        }
+        var prevItem = tripCacheGet(cid, task.key, task.sig);
+        var base = (prevItem && prevItem.events) || task.prevEvents || [];
+        var merged = tripMergeEvents(base, events, task.fromMins, task.toMins, task.wholeDay);
+        if (!merged.length) {
+            console.warn('情侣空间行程：合并后为空');
+            return false;
+        }
+        tripCacheSave(cid, task.key, {
+            sig: task.sig,
+            events: merged,
+            coveredUntil: task.wholeDay ? 1440 : task.toMins,
+            wholeDay: !!task.wholeDay
+        });
+        delete tripFailed[cid + '|' + task.key];
+        try { if (tripIsCurrentView(cid, task.key)) renderTrips(); } catch (e) { /* ignore */ }
+        return true;
+    }
+
+    /* 提示词注入：
+       1. 这位角色手上有未处理的情侣空间邀请时才出现邀请判断；
+       2. 已绑定角色每次回复有 40% 概率触发一次行程检查，需要更新时把隐藏行程任务塞进同一次回复请求。 */
     function buildPromptSection(chatType, chat) {
         if (chatType !== 'private' || !chat) return '';
+        var section = '';
         var inv = inviteOf();
-        if (!inv || inv.status !== 'pending' || inv.charId !== chat.id) return '';
-        return '\n\n【情侣空间邀请 · 要你自己拿主意】\n' +
-            '刚才对方在聊天里邀请你一起开「情侣空间」——这是只有彼此确定了关系的人才会开的。\n' +
-            '答不答应由你自己判断，不要因为是对方提出来的就顺着应下。按这几点想：\n' +
-            '1. 你是谁、什么性子、处在什么世界观和关系里（人设里有没有恋人、对亲密关系是什么态度）；\n' +
-            '2. 你们之前聊到哪儿了，熟到什么程度，有没有过暧昧、表白、越界的话；\n' +
-            '3. 如果你本来就不是会答应的人，就直接拒绝，别写得让人看不出是拒绝。\n' +
-            '输出：先用你平时的口气回应这句邀请，1~3 句，别写成告白小作文。然后在最后单独一行输出 ' +
-            '<couple-accept>（愿意）或 <couple-decline>（不愿意），两个只出一个，这一行不要写别的内容。';
+        if (inv && inv.status === 'pending' && inv.charId === chat.id) {
+            section += '\n\n【情侣空间邀请 · 要你自己拿主意】\n' +
+                '刚才对方在聊天里邀请你一起开「情侣空间」——这是只有彼此确定了关系的人才会开的。\n' +
+                '答不答应由你自己判断，不要因为是对方提出来的就顺着应下。按这几点想：\n' +
+                '1. 你是谁、什么性子、处在什么世界观和关系里（人设里有没有恋人、对亲密关系是什么态度）；\n' +
+                '2. 你们之前聊到哪儿了，熟到什么程度，有没有过暧昧、表白、越界的话；\n' +
+                '3. 如果你本来就不是会答应的人，就直接拒绝，别写得让人看不出是拒绝。\n' +
+                '输出：先用你平时的口气回应这句邀请，1~3 句，别写成告白小作文。然后在最后单独一行输出 ' +
+                '<couple-accept>（愿意）或 <couple-decline>（不愿意），两个只出一个，这一行不要写别的内容。';
+        }
+        try {
+            var task = tripPlanReplyTask(chat);
+            if (task) {
+                tripReplyTasks[chat.id] = task;
+                section += tripInlineTaskPrompt(chat, task);
+            } else {
+                delete tripReplyTasks[chat.id];
+            }
+        } catch (e) {
+            try { delete tripReplyTasks[chat.id]; } catch (e2) { /* ignore */ }
+        }
+        return section;
     }
 
     /* 回复解析：拿到标签就把绑定定下来，并把标签从正文里摘掉 */
     function onReply(text, chat, chatType) {
         if (!text || chatType !== 'private' || !chat) return text;
         var outText = String(text);
+        /* 情侣空间行程：同一次回复里若带 <couple-trip> 隐藏标签，摘出来写缓存，正文绝不露出 */
+        var tripTagRe = /<\s*couple[-_]trip\s*>([\s\S]*?)<\s*\/\s*couple[-_]trip\s*>/i;
+        var tm = outText.match(tripTagRe);
+        if (tm) {
+            var rawTrip = tm[1];
+            outText = outText.replace(tm[0], '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+            try { tripApplyReplyTask(chat, rawTrip); } catch (e) { console.warn('情侣空间行程写入失败', e); }
+        } else if (tripReplyTasks[chat.id]) {
+            /* 模型这次没有按要求带行程标签：丢弃任务，不额外补调 API，等下一次回复再随机检查 */
+            delete tripReplyTasks[chat.id];
+        }
         var cm = outText.match(/<couple-coupon>([\s\S]*?)<\/couple-coupon>/i) || outText.match(/\[情侣券(?:[:：]([^\[\]]{1,24}))?\]/);
         if (cm) {
             var couponBody = String(cm[1] || '').trim();
@@ -2742,72 +2791,12 @@
         return '';
     }
 
-    /* ===== 聊天触发：和绑定了情侣空间的角色聊完（TA 回复之后）调用 =====
-       - 今天还没有任何行程 → 生成「起床到现在」这一段
-       - 今天已有，但距上次覆盖到的时刻已经过了 2 小时以上 → 把中间这段续写上
-       - 聊天里问到某一天（昨天/前天/N 天前/某月某日/「那天」）去干嘛了、要看行程、怎么没看到/没报备
-         → 那天还没有记录就按问的内容生成那一天的整天
-       - 两小时内不重复调；失败按天记冷却、一天最多失败 2 次，不反复烧 API 次数 */
-    function tripNotifyChatActivity(charId) {
-        try {
-            if (!charId) return false;
-            if (!tripRouteOn()) return false;
-            var cfg = tripSecondaryConfig();
-            if (!cfg) return false;
-            var cs = cdata();
-            if (!cs.spaces || !cs.spaces[charId]) return false;
-            var c = null, arr = listChars();
-            for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id === charId) { c = arr[i]; break; } }
-            if (!c) return false;
-            var now = new Date();
-            var key = dayKey(now);
-            var nowMins = now.getHours() * 60 + now.getMinutes();
-            var sig = tripCacheSig(cfg);
-            /* 先看她刚才是不是在问某一天的行程 */
-            var askText = tripLastUserText(c);
-            var askOff = askText ? tripParseAskDay(askText, charId, sig) : null;
-            if (askOff !== null && askOff < 0) {
-                var askKey = dayKey(tripDate(askOff));
-                if (!tripCacheGet(charId, askKey, sig) && tripCanRetry(charId + '|' + askKey)) {
-                    var startedAsk = tripKickGenerate(c, askOff, cfg, { wholeDay: true, fromMins: 0, toMins: 1440 }, { silent: true, askText: askText });
-                    if (startedAsk) return true;
-                }
-                /* 主动模式：问的是过去某天，就只处理那一天，不顺带生成今天 */
-                if (tripGapMode() === 'ask') return false;
-            }
-            if (tripGapMode() === 'ask') {
-                if (!askText || !tripAskToday(askText)) return false;
-                var askItem = tripCacheGet(charId, key, sig);
-                var askTodo = null;
-                if (!askItem) {
-                    askTodo = tripPlanTodo(null, true, nowMins);
-                } else {
-                    var cov0 = Number(askItem.coveredUntil) || 0;
-                    if (cov0 >= 1440 || nowMins - cov0 < 10) return false;
-                    askTodo = { wholeDay: false, fromMins: cov0, toMins: Math.min(1439, nowMins) };
-                }
-                if (!askTodo) return false;
-                var aFailKey = charId + '|' + key;
-                if (!tripCanRetry(aFailKey)) return false;
-                var aReqId = charId + '|' + key + '|' + sig;
-                if (tripPending[aReqId]) return false;
-                return tripKickGenerate(c, 0, cfg, askTodo, { silent: true, askText: askText });
-            }
-            var item = tripCacheGet(charId, key, sig);
-            var todo = tripPlanTodo(item, true, nowMins);
-            if (!todo) return false;
-            var failKey = charId + '|' + key;
-            if (!tripCanRetry(failKey)) return false;
-            var reqId = charId + '|' + key + '|' + sig;
-            if (tripPending[reqId]) return false;
-            return tripKickGenerate(c, 0, cfg, todo, { silent: true });
-        } catch (e) { return false; }
-    }
+    /* 旧版「角色回复后再单独调一次行程 API」的入口已移除：
+       现在行程检查/生成合并进角色回复那一次 API 调用（见 buildPromptSection / onReply）。 */
 
     /* ---------------- 对外 ---------------- */
     window.CoupleSpace = {
         open: open,
-        notifyChatActivity: tripNotifyChatActivity,
         close: close,
         refresh: function () {
             var rt = document.getElementById(ROOT_ID);

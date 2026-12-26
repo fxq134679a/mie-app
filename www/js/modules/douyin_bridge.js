@@ -268,7 +268,7 @@
         var frame = document.getElementById(FRAME);
         if (!frame) return;
         if (frame.src.indexOf('douyin.html') < 0) {
-            frame.src = 'douyin.html?v=20261225dy63';
+            frame.src = 'douyin.html?v=20261226sn1';
         } else {
             send();
         }
@@ -290,6 +290,13 @@
             onDouyinSummary(e.data);
         } else if (e.data.type === 'mie-douyin-request-context') {
             ensureWorldBooksThenSend();
+        } else if (e.data.type === 'mie-douyin-social-notify') {
+            var fr = document.getElementById(FRAME);
+            if (fr && e.source && e.source !== fr.contentWindow) return;
+            var socialPayload = e.data.payload || {};
+            if (window.MieSocialNotify && socialPayload && socialPayload.app === 'douyin') {
+                window.MieSocialNotify.show(socialPayload);
+            }
         }
     });
 

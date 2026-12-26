@@ -1,216 +1,225 @@
-/* ==========================================================================
- * thought-line.js — 思维链样式「思考轨迹（Thought Line）」
- * 按 React Bits 官方 ThoughtLine（https://reactbits.dev/micro/thought-line）原样移植：
- *   - 只要官网「Thinking…」这一态：✨ 星光呼吸 + 「Thinking…」流光字 + 实时计时（0.1s 步进）
- *   - 计时走完自动停表，永远不切「Thought for」，也没有下方步骤/任务列表、不可点开
- * 用在 phone 模式（chat_render.js）和 Claude 模式（a_mode.js）
- * 用法：window.ThoughtLine.attach(el, mid, text, fresh)
- * ========================================================================== */
+/**
+ * Thought Line「思考轨迹」样式
+ * - working：角色回复生成中，显示 Thinking + 实时计时，不能展开
+ * - completed：角色内容输出完成后停表，显示 Thinking + 用时，点击展开思维链正文
+ * - 用在 phone 模式（chat_render.js）和 Claude 模式（a_mode.js）
+ */
 (function () {
-    'use strict';
-    if (typeof window === 'undefined') return;
+  'use strict';
 
-    var ICON_SPARKLE = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        '<path d="M15 2L15.5387 4.39157C15.9957 6.42015 17.5798 8.00431 19.6084 8.46127L22 9L19.6084 9.53873C17.5798 9.99569 15.9957 11.5798 15.5387 13.6084L15 16L14.4613 13.6084C14.0043 11.5798 12.4202 9.99569 10.3916 9.53873L8 9L10.3916 8.46127C12.4201 8.00431 14.0043 6.42015 14.4613 4.39158L15 2Z"/>' +
-        '<path d="M7 12L7.38481 13.7083C7.71121 15.1572 8.84275 16.2888 10.2917 16.6152L12 17L10.2917 17.3848C8.84275 17.7112 7.71121 18.8427 7.38481 20.2917L7 22L6.61519 20.2917C6.28879 18.8427 5.15725 17.7112 3.70827 17.3848L2 17L3.70827 16.6152C5.15725 16.2888 6.28879 15.1573 6.61519 13.7083L7 12Z"/>' +
-        '</svg>';
+  var states = new Map();   // mid -> { working, startedAt, elapsedMs }
+  var mounted = [];         // { mid, el, ...domRefs, alive }
+  var rafId = 0;
+  var uid = 0;
 
-    function esc(s) {
-        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
-            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
-        });
+  function nowMs() {
+    return (window.performance && typeof performance.now === 'function') ? performance.now() : Date.now();
+  }
+
+  function fmt(ds) {
+    if (!isFinite(ds) || ds < 0) ds = 0;
+    return (ds / 10).toFixed(1) + 's';
+  }
+
+  function fmtMs(ms) {
+    return fmt(Math.max(0, Math.round(Number(ms) || 0) / 100));
+  }
+
+  // 历史消息没有记录耗时：按文字长度估一个静态用时（不跳动）
+  function estimateMs(text) {
+    var n = String(text || '').length;
+    return Math.max(1200, Math.min(12000, 1200 + n * 35));
+  }
+
+  function pruneDetached() {
+    mounted.forEach(function (entry) {
+      if (entry.alive && !entry.el.isConnected) entry.alive = false;
+    });
+    mounted = mounted.filter(function (entry) { return entry.alive; });
+  }
+
+  function hasWorkingMounted() {
+    for (var i = 0; i < mounted.length; i++) {
+      var entry = mounted[i];
+      if (!entry.alive) continue;
+      var st = states.get(entry.mid);
+      if (st && st.working) return true;
+    }
+    return false;
+  }
+
+  function tick() {
+    rafId = 0;
+    var alive = [];
+    for (var i = 0; i < mounted.length; i++) {
+      var entry = mounted[i];
+      if (!entry.alive) continue;
+      if (!entry.el.isConnected) {
+        entry.alive = false;
+        continue;
+      }
+      alive.push(entry);
+      var st = states.get(entry.mid);
+      if (st && st.working) {
+        var txt = fmtMs(nowMs() - st.startedAt);
+        if (entry.timerEl.textContent !== txt) entry.timerEl.textContent = txt;
+      }
+    }
+    mounted = alive;
+    if (hasWorkingMounted()) schedule();
+  }
+
+  function schedule() {
+    if (rafId) return;
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function setOpen(el, entry, open) {
+    open = !!open;
+    if (open) {
+      el.setAttribute('data-open', '');
+      entry.chevEl.setAttribute('data-on', '');
+    } else {
+      el.removeAttribute('data-open');
+      entry.chevEl.removeAttribute('data-on');
+    }
+    entry.bodyEl.setAttribute('aria-hidden', open ? 'false' : 'true');
+    entry.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  // 对齐计时器：切换状态时把计时器贴到当前文字后面
+  function place(entry, glide) {
+    if (!entry.labelEl || !entry.workTxt || !entry.doneTxt || !entry.timerEl) return;
+    var st = states.get(entry.mid);
+    var activeTxt = st && st.working ? entry.workTxt : entry.doneTxt;
+    var sh = activeTxt.offsetWidth - entry.labelEl.offsetWidth;
+    entry.timerEl.style.transitionDuration = glide ? '' : '0s';
+    entry.timerEl.style.transform = 'translateX(' + sh + 'px)';
+  }
+
+  function paintState(el, entry, st) {
+    if (st.working) {
+      if (!el.hasAttribute('data-working')) {
+        el.setAttribute('data-working', '');
+        entry.workTxt.setAttribute('data-active', '');
+        entry.workTxt.removeAttribute('aria-hidden');
+        entry.doneTxt.removeAttribute('data-active');
+        entry.doneTxt.setAttribute('aria-hidden', 'true');
+        entry.timerEl.removeAttribute('data-done');
+        entry.chevEl.removeAttribute('data-on');
+        entry.head.disabled = true;
+        entry.head.setAttribute('aria-disabled', 'true');
+        setOpen(el, entry, false);
+      }
+      var txt = fmtMs(nowMs() - st.startedAt);
+      if (entry.timerEl.textContent !== txt) entry.timerEl.textContent = txt;
+    } else {
+      if (el.hasAttribute('data-working')) el.removeAttribute('data-working');
+      entry.workTxt.removeAttribute('data-active');
+      entry.workTxt.setAttribute('aria-hidden', 'true');
+      entry.doneTxt.setAttribute('data-active', '');
+      entry.doneTxt.removeAttribute('aria-hidden');
+      entry.timerEl.setAttribute('data-done', '');
+      entry.head.disabled = false;
+      entry.head.setAttribute('aria-disabled', 'false');
+      var finalTxt = fmtMs(st.elapsedMs);
+      if (entry.timerEl.textContent !== finalTxt) entry.timerEl.textContent = finalTxt;
+      place(entry, false);
+    }
+  }
+
+  function attach(el, mid, text, options) {
+    if (!el) return;
+    mid = String(mid == null ? '' : mid);
+    text = String(text == null ? '' : text).trim();
+    var opts = (options && typeof options === 'object') ? options : {};
+    if (options === true) opts = { working: true }; // 兼容旧的 fresh 布尔参数
+
+    pruneDetached();
+
+    var st = states.get(mid);
+    if (opts.working) {
+      if (!st || !st.working) {
+        st = { working: true, startedAt: Number(opts.startedAt) || nowMs(), elapsedMs: 0 };
+        states.set(mid, st);
+      }
+    } else {
+      var elapsed = Number(opts.elapsedMs);
+      if (!st || st.working) {
+        st = { working: false, startedAt: 0, elapsedMs: (elapsed > 0 ? elapsed : estimateMs(text)) };
+        states.set(mid, st);
+      } else if (elapsed > 0) {
+        st.elapsedMs = elapsed;
+      }
     }
 
-    function fmt(ds) {
-        return ds < 600 ? (ds / 10).toFixed(1) + 's' : Math.floor(ds / 600) + 'm ' + ((ds % 600) / 10).toFixed(1) + 's';
-    }
+    el.innerHTML = '';
+    el.setAttribute('data-tl-mid', mid);
+    if (uid >= 100000) uid = 0;
+    var bodyId = 'tl-body-' + (++uid);
+    el.innerHTML =
+      '<button type="button" class="thought-line__head" aria-expanded="false" aria-controls="' + bodyId + '">' +
+        '<span class="thought-line__glyph" aria-hidden="true">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>' +
+            '<path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>' +
+          '</svg>' +
+        '</span>' +
+        '<span class="thought-line__label">' +
+          '<span class="thought-line__text" data-work><span class="thought-line__breath" data-shimmer>Thinking</span></span>' +
+          '<span class="thought-line__text thought-line__text--done" data-doneel>Thinking</span>' +
+        '</span>' +
+        '<span class="thought-line__timer">0.0s</span>' +
+        '<span class="thought-line__chevron" aria-hidden="true">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M6 9l6 6 6-6"/>' +
+          '</svg>' +
+        '</span>' +
+      '</button>' +
+      '<div class="thought-line__body" id="' + bodyId + '" aria-hidden="true">' +
+        '<div class="thought-line__body-inner"></div>' +
+      '</div>';
+    el.querySelector('.thought-line__body-inner').textContent = text;
 
-    function spoken(ds) {
-        return ds < 600
-            ? (ds / 10).toFixed(1) + ' seconds'
-            : Math.floor(ds / 600) + ' minutes ' + ((ds % 600) / 10).toFixed(1) + ' seconds';
-    }
-
-    function prefersReduced() {
-        try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
-        catch (e) { return false; }
-    }
-
-    function histSeconds(text) {
-        var len = String(text == null ? '' : text).length;
-        var s = Math.min(12, Math.max(1.2, len / 20));
-        return Math.round(s * 10) / 10;
-    }
-
-    var states = new Map();   // mid -> { working, startedAt, elapsed, settleMs }
-    var mounted = [];
-
-    function cleanupMounted() {
-        for (var i = 0; i < mounted.length; i++) {
-            try { mounted[i].destroy(); } catch (e) { /* ignore */ }
-        }
-        mounted = [];
-    }
-
-    /* 整列表重建后旧节点已脱离文档：顺手把它们身上的计时器/监听清掉，避免越积越多 */
-    function pruneDetached() {
-        var kept = [];
-        for (var i = 0; i < mounted.length; i++) {
-            var m = mounted[i];
-            if (!m.el || !m.el.isConnected) {
-                // 还没挂进文档（同批渲染中的新节点）不动它；挂过又被换掉的才清理
-                if (m.el && m.hadConn && !m.hadConn()) { kept.push(m); continue; }
-                try { m.destroy(); } catch (e) { /* ignore */ }
-            } else {
-                kept.push(m);
-            }
-        }
-        mounted = kept;
-    }
-
-    function ensureState(mid, text, fresh) {
-        var st = states.get(mid);
-        if (!st) {
-            var settle = Math.round(histSeconds(text) * 1000);
-            if (fresh) {
-                st = { working: true, startedAt: 0, elapsed: 0, settleMs: settle };
-            } else {
-                st = { working: false, startedAt: 0, elapsed: Math.round(settle / 100) / 10, settleMs: settle };
-            }
-            states.set(mid, st);
-        }
-        return st;
-    }
-
-    function mount(el, mid, text, fresh) {
-        pruneDetached();
-        var st = ensureState(mid, text, fresh);
-        var settleMs = st.settleMs;
-        var reduce = prefersReduced();
-        if (reduce && st.working) {
-            // 减少动效：不播计时动画，直接落定
-            st.working = false;
-            st.elapsed = Math.round(settleMs / 100) / 10;
-        }
-
-        el.classList.add('thought-line');
-        el.innerHTML =
-            '<div class="thought-line__head">' +
-                '<span class="thought-line__glyph" aria-hidden="true">' + ICON_SPARKLE + '</span>' +
-                '<span class="thought-line__label" aria-hidden="true">' +
-                    '<span class="thought-line__text" data-work><span class="thought-line__breath" data-shimmer>Thinking…</span></span>' +
-                '</span>' +
-                '<span class="thought-line__timer" aria-hidden="true">0.0s</span>' +
-                '<span class="thought-line__sr" role="status"></span>' +
-            '</div>';
-
-        var workTxt = el.querySelector('[data-work]');
-        var timerEl = el.querySelector('.thought-line__timer');
-        var labelEl = el.querySelector('.thought-line__label');
-        var srEl = el.querySelector('.thought-line__sr');
-
-        /* 永远保持官网「Thinking…」这一态（星光呼吸 + 流光字 + 计时胶囊），不切「Thought for」 */
-        function applyState() {
-            var ds = Math.max(0, Math.round(st.elapsed * 10));
-            timerEl.textContent = fmt(ds);
-            el.setAttribute('data-working', '');
-            workTxt.setAttribute('data-active', '');
-            srEl.textContent = 'Thinking…';
-        }
-
-        /* 计时条对齐到当前文字右缘（官方 place() 的等价实现） */
-        function place(glide) {
-            if (!labelEl || !timerEl || !workTxt) return;
-            var shift = workTxt.offsetWidth - labelEl.offsetWidth;
-            if (!glide) timerEl.style.transition = 'none';
-            timerEl.style.transform = 'translateX(' + shift + 'px)';
-            if (!glide) { void timerEl.offsetWidth; timerEl.style.transition = ''; }
-        }
-
-        var timerId = 0;
-        var ro = null;
-        var alive = true;
-        var wasConnected = false;
-
-        function stopTimer() {
-            if (timerId) { clearInterval(timerId); timerId = 0; }
-        }
-
-        function settle() {
-            stopTimer();
-            st.working = false;
-            st.elapsed = Math.round((st.settleMs || settleMs) / 100) / 10;
-            applyState();
-        }
-
-        function tick() {
-            if (!alive) return;
-            if (el.isConnected) {
-                wasConnected = true;
-            } else if (wasConnected) {
-                // 曾经挂上过又被整体换掉：停表释放，等下次重建时按已走时间续上
-                alive = false;
-                stopTimer();
-                return;
-            }
-            var now = (window.performance && performance.now) ? performance.now() : Date.now();
-            var ds = Math.floor((now - st.startedAt) / 100);
-            st.elapsed = ds / 10;
-            timerEl.textContent = fmt(ds);
-            if (ds * 100 >= st.settleMs) settle();
-        }
-
-        if (st.working) {
-            if (!st.startedAt) st.startedAt = ((window.performance && performance.now) ? performance.now() : Date.now()) - st.elapsed * 1000;
-            applyState();
-            place(false);
-            timerId = setInterval(tick, 100);
-            tick();
-        } else {
-            applyState();
-            place(false);
-        }
-
-        // 宽度变化（缩放/字体加载）重新对齐计时条
-        try {
-            if (window.ResizeObserver) {
-                ro = new ResizeObserver(function () { place(false); });
-                ro.observe(workTxt);
-                ro.observe(labelEl);
-            }
-        } catch (e) { /* ignore */ }
-        // 中文字体晚到一帧，再对齐一次
-        try {
-            requestAnimationFrame(function () { if (alive) place(false); });
-            setTimeout(function () { if (alive) place(false); }, 60);
-        } catch (e) { /* ignore */ }
-
-        mounted.push({
-            el: el,
-            hadConn: function () { return wasConnected; },
-            destroy: function () {
-                alive = false;
-                stopTimer();
-                if (ro) { try { ro.disconnect(); } catch (e) { /* ignore */ } ro = null; }
-            }
-        });
-    }
-
-    /* 单个挂载（phone / Claude 模式逐条建 DOM 时用）：el 是空 .thought-line 容器 */
-    function attach(el, mid, text, fresh) {
-        if (!el) return;
-        try { mount(el, mid, text, fresh); }
-        catch (e) { if (window.console) console.warn('[ThoughtLine] attach failed:', e); }
-    }
-
-    function forget(mid) {
-        if (mid) states.delete(mid); else states.clear();
-    }
-
-    window.ThoughtLine = {
-        attach: attach,
-        fmt: fmt,
-        forget: forget,
-        _states: states
+    var entry = {
+      mid: mid,
+      el: el,
+      head: el.querySelector('.thought-line__head'),
+      labelEl: el.querySelector('.thought-line__label'),
+      workTxt: el.querySelector('[data-work]'),
+      doneTxt: el.querySelector('[data-doneel]'),
+      timerEl: el.querySelector('.thought-line__timer'),
+      chevEl: el.querySelector('.thought-line__chevron'),
+      bodyEl: el.querySelector('.thought-line__body'),
+      alive: true
     };
+    mounted.push(entry);
+
+    entry.head.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var cur = states.get(mid);
+      if (!cur || cur.working) return;
+      setOpen(el, entry, !el.hasAttribute('data-open'));
+      place(entry, false);
+    });
+
+    setOpen(el, entry, false);
+    paintState(el, entry, st);
+    if (st.working) schedule();
+  }
+
+  function forget(mid) {
+    mid = String(mid == null ? '' : mid);
+    states.delete(mid);
+    mounted.forEach(function (entry) {
+      if (entry.mid === mid) entry.alive = false;
+    });
+    mounted = mounted.filter(function (entry) { return entry.alive; });
+  }
+
+  window.ThoughtLine = {
+    attach: attach,
+    forget: forget
+  };
 })();

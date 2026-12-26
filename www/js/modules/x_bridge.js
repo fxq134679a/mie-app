@@ -9,29 +9,19 @@
 (function () {
     'use strict';
 
-    // 默认头像：白色人形剪影 + 随机底色（内联 SVG，无需网络）
-    // 传入 key（如昵称/dicebear seed）时颜色稳定：同一人每次渲染同色，不同人随机不同色
-    const __xAvatarColors = ['b6e3f4', 'c0aede', 'd1d4f9', 'ffd5dc', 'ffdfbf', 'c9f0d9', 'f6e3b4', 'e3d4f4', 'f4c9c1', 'd4e7c5'];
-    function __hashCode(str) {
-        let h = 0;
-        for (let i = 0; i < str.length; i++) { h = ((h << 5) - h + str.charCodeAt(i)) | 0; }
-        return Math.abs(h);
-    }
-    function __silhouetteDataUri(bg) {
+    // 默认头像：叽里叽里同款白灰色（#eef0f3 底 + 白色人形剪影，内联 SVG，无需网络）
+    function __silhouetteDataUri() {
         const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-            + '<rect width="100" height="100" fill="#' + bg + '"/>'
-            + '<circle cx="50" cy="38" r="17" fill="#f2f2f2"/>'
-            + '<path d="M50 60 C 27 60 14 74 11 100 L 89 100 C 86 74 73 60 50 60 Z" fill="#f2f2f2"/>'
+            + '<rect width="100" height="100" fill="#eef0f3"/>'
+            + '<circle cx="50" cy="35" r="19" fill="#ffffff"/>'
+            + '<path d="M50 61C28 61 14 76 11 100h78c-3-24-17-39-39-39z" fill="#ffffff"/>'
             + '</svg>';
         return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
     window.__getXRandomAvatar = function (key) {
         const custom = (window.db && window.db.xAvatarSettings) || [];
         if (custom.length > 0) return custom[Math.floor(Math.random() * custom.length)];
-        const bg = (typeof key === 'string' && key)
-            ? __xAvatarColors[__hashCode(key) % __xAvatarColors.length]
-            : __xAvatarColors[Math.floor(Math.random() * __xAvatarColors.length)];
-        return __silhouetteDataUri(bg);
+        return __silhouetteDataUri();
     };
     // 需要被替换成默认剪影头像的 URL 特征：旧默认图 + pp.js 生成的 dicebear 随机头像（seed=user 是用户自己，不替换）
     const __isStrangerAvatarSrc = (src) => {
@@ -1613,7 +1603,7 @@
             }, true);
         }
 
-        // 将路人的默认头像替换为随机推特风格头像
+        // 将路人的默认头像替换为叽里叽里同款白灰色默认头像
         // 用 MutationObserver 监听 DOM 变化，自动替换新添加的 img 元素
         if (!window.__xAvatarObserverAdded) {
             window.__xAvatarObserverAdded = true;

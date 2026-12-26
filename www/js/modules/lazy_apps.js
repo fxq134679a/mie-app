@@ -8,11 +8,11 @@
 
     var GROUPS = {
         'jili': {
-            css: ['css/modules/jili.css?v=20261213jl1'],
+            css: ['css/modules/jili.css?v=20261226jl38'],
             js: [
-                'js/modules/jili_core.js?v=20261213jl1',
+                'js/modules/jili_core.js?v=20261226jl38',
                 'js/modules/jili_html.js?v=20261211fs1',
-                'js/modules/jili.js?v=20261213jl1'
+                'js/modules/jili.js?v=20261226sn1'
             ],
             tables: ['worldBooks']
         },
@@ -28,18 +28,18 @@
             ]
         },
         'xhs': {
-            css: ['css/modules/xiaohongshu.css?v=20261226xhs39'],
+            css: ['css/modules/xiaohongshu.css?v=20261226xhs43'],
             js: [
-                'js/modules/xiaohongshu_core.js?v=20261226xhs13',
+                'js/modules/xiaohongshu_core.js?v=20261226xhs15',
 
                 'js/modules/xiaohongshu_emoji.js?v=20261226em3',
-                'js/modules/xiaohongshu_html.js?v=20261226xhs9',
-                'js/modules/xiaohongshu.js?v=20261226xhs32'
+                'js/modules/xiaohongshu_html.js?v=20261226xhs10',
+                'js/modules/xiaohongshu.js?v=20261226sn1'
             ]
         },
         'preset': {
             css: ['css/modules/preset_app.css?v=20261225notch1'],
-            js: ['js/modules/preset_app.js?v=20261225green2']
+            js: ['js/modules/preset_app.js?v=20261226cot4']
         },
         'mailbox': {
             css: ['css/modules/mailbox.css?v=20261211fs1'],
@@ -55,7 +55,7 @@
             }
         },
         'peek': {
-            css: ['css/modules/peek.css?v=20261225pk1'],
+            css: ['css/modules/peek.css?v=20261226pk3'],
             js: ['js/modules/peek.js?v=20261225pk1'],
             afterLoad: function () {
                 if (typeof setupPeekFeature === 'function') {
@@ -65,14 +65,15 @@
         },
         'xmods': {
             js: [
-                'js/modules/x_bridge.js?v=20261226xpull2',
-                'js/modules/x_timelines.js?v=20261226xpull3',
+                'js/modules/x_bridge.js?v=20261226xav1',
+                'js/modules/x_timelines.js?v=20261226sn1',
                 'js/modules/x_following.js?v=20261211fs1',
                 'js/modules/x_presets.js?v=20261224xtheme1',
                 'js/modules/x_render_fix.js?v=20261211fs1',
                 'js/modules/x_search_ui.js?v=20261211fs1',
-                'js/modules/x_tweet_detail.js?v=20261211fs1',
-                'js/modules/x_mock_comments.js?v=20261226mock1'
+                'js/modules/x_tweet_detail.js?v=20261226xd3',
+                'js/modules/x_mock_comments.js?v=20261226mock1',
+                'js/modules/x_followers.js?v=20261226xf4'
             ]
         },
         'tables-chat': { tables: ['worldBooks', 'myStickers'] },

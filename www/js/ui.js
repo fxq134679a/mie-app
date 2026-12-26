@@ -318,7 +318,7 @@ function igAddNotification(charId, type, text, extra) {
     const c = (db.characters || []).find(x => x.id === charId);
     if (!c) return;
     const list = igGetNotifications();
-    list.unshift(Object.assign({
+    const item = Object.assign({
         id: 'n_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
         charId,
         type,
@@ -327,10 +327,28 @@ function igAddNotification(charId, type, text, extra) {
         text: String(text || '').slice(0, 80),
         timestamp: Date.now(),
         read: false
-    }, extra || {}));
+    }, extra || {});
+    list.unshift(item);
     if (list.length > 200) list.length = 200;
     if (typeof saveData === 'function') saveData();
     igUpdateNotifBadge();
+    // 社交 APP 通知栏：角色关注 / 角色主动发帖 → 顶部 iOS 横幅
+    try {
+        if (window.MieSocialNotify) {
+            if (type === 'follow') {
+                MieSocialNotify.show({ app: 'instagram', lead: item.name, body: '关注了你', dedupeKey: 'ig-follow-' + charId + '-' + Math.floor(Date.now() / 4000) });
+            } else if (type === 'post') {
+                let cap = '';
+                try {
+                    const posts = (db.igCharPosts && Array.isArray(db.igCharPosts[charId])) ? db.igCharPosts[charId] : [];
+                    const post = posts.find(p => p && p.id === (extra && extra.postId)) || posts[0];
+                    cap = String((post && post.desc) || '').replace(/\s+/g, ' ').trim();
+                } catch (e) { cap = ''; }
+                if (cap.length > 36) cap = cap.slice(0, 36).replace(/[，。！？,.!?;；：:\s]+$/, '') + '…';
+                MieSocialNotify.show({ app: 'instagram', lead: item.name, body: '发布了一条新帖子' + (cap ? '：' + cap : ''), dedupeKey: 'ig-post-' + (extra && extra.postId || item.id) });
+            }
+        }
+    } catch (e) { /* 横幅异常不影响通知落库 */ }
     const screen = document.getElementById('ig-notif-screen');
     if (screen && screen.classList.contains('active') && typeof igRenderNotifications === 'function') igRenderNotifications();
 }
@@ -509,6 +527,14 @@ function igRenderNotifications() {
                 const u1 = us[0], u2 = us[1];
                 avatarHtml = `<div class="ig-notif-storystack"><div class="ig-notif-ring s1"><img class="ig-notif-avatar" src="${u1.avatar || IG_DEFAULT_AVATAR}" onerror="this.src=IG_DEFAULT_AVATAR"></div><div class="ig-notif-ring s2"><img class="ig-notif-avatar" src="${u2.avatar || IG_DEFAULT_AVATAR}" onerror="this.src=IG_DEFAULT_AVATAR"></div></div>`;
                 textHtml = `<b>${esc(u1.name || '角色')}</b> 和其他 ${us.length - 1} 位用户 近期发布了快拍。`;
+            } else if (n.type === 'followGrowth') {
+                // 发帖涨粉的路人粉丝通知：不依赖角色 charId
+                avatarHtml = `<div><img class="ig-notif-avatar" src="${n.avatar || IG_DEFAULT_AVATAR}" onerror="this.src=IG_DEFAULT_AVATAR"></div>`;
+                const cnt = Math.max(1, Number(n.count) || 1);
+                const first = esc((Array.isArray(n.names) && n.names[0]) || n.name || '新粉丝');
+                textHtml = cnt > 1
+                    ? `<b>${first}</b> 等 ${cnt.toLocaleString('en-US')} 人关注了你。`
+                    : `<b>${first}</b> 关注了你。`;
             } else {
                 avatarHtml = `<div class="${hasStoryRing ? 'ig-notif-ring' : ''}"><img class="ig-notif-avatar" src="${n.avatar || IG_DEFAULT_AVATAR}" onerror="this.src=IG_DEFAULT_AVATAR"></div>`;
                 let verb = IG_NOTIF_VERB[n.type] || n.type;
@@ -551,6 +577,7 @@ function igRenderNotifications() {
                 return;
             }
             if ((db.characters || []).some(c => c.id === n.charId)) igOpenCharProfile(n.charId);
+            else if (n.type === 'followGrowth' && n.postId && typeof igOpenPostDetail === 'function') igOpenPostDetail(n.postId);
         });
         row.querySelector('.ig-notif-follow-btn')?.addEventListener('click', e => {
             e.stopPropagation();
@@ -1034,8 +1061,17 @@ function renderInstagramProfile() {
     if (handleEl) handleEl.textContent = info.name;
     document.getElementById('ig-profile-avatar').src = info.avatar;
     document.getElementById('ig-profile-posts-n').textContent = posts.length;
-    document.getElementById('ig-profile-followers-n').textContent = info.followers;
+    document.getElementById('ig-profile-followers-n').textContent = igFmtNum(info.followers);
     document.getElementById('ig-profile-following-n').textContent = info.following;
+    const followersDeltaEl = document.getElementById('ig-profile-followers-delta');
+    if (followersDeltaEl) {
+        let delta7 = 0;
+        try {
+            const since = Date.now() - 7 * 86400000;
+            delta7 = igGetGrowthState().log.reduce((sum, x) => sum + ((x && (Number(x.createdAt) || 0) >= since) ? (Number(x.delta) || 0) : 0), 0);
+        } catch (e) { delta7 = 0; }
+        followersDeltaEl.textContent = delta7 > 0 ? '+' + igFmtNum(delta7) : '';
+    }
     document.getElementById('ig-profile-bio').textContent = info.bio || 'U W U';
     igRenderProfileGrid();
     // 主页 tab 切换（帖子 / 视频）
@@ -1113,6 +1149,624 @@ function igEnsureCounts() {
 function igFmtNum(n) {
     if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + 'w';
     return n.toLocaleString('en-US');
+}
+
+// ===== Instagram 发帖涨粉：内容评估 → 本地动态计算流量/转粉 → 分批到账 =====
+// 不在代码里写死"照片类型→流量/涨粉"映射：每次发帖让 AI 看原图+文案，现打一组连续分；
+// 本地公式只用这些分数 + 账号体量 + 随机波动算曝光、互动和转粉。没配置 API / 看不了图时，
+// 用图片像素特征 + 文案特征 + 随机波动本地兜底，依然不是固定题材查表。
+const IG_GROWTH_CONFIG = {
+    version: 1,
+    // 不同账号体量的初始探索曝光基数（后续会被内容分、粉丝量、随机波动、连发衰减大幅拉开）
+    exploreBase: { unknown: 1500, rising: 120000, top: 4000000 },
+    followerReachRate: [0.12, 0.32],      // 粉丝看到帖子的比例（随画质浮动）
+    viralChance: [0.04, 0.26],            // 基础爆款概率 → 吸睛+话题度高时最高概率
+    viralMultiplier: [2, 6],              // 爆款时曝光再乘的随机倍数
+    likeRate: [0.025, 0.13],              // 曝光→点赞率
+    commentRate: [0.012, 0.08],           // 点赞→评论率
+    repostRate: [0.015, 0.11],            // 点赞→转发率
+    sendRate: [0.008, 0.055],             // 点赞→分享率
+    profileVisitRate: [0.008, 0.05],      // 曝光→点进主页率
+    followRate: [0.025, 0.26],            // 主页访客→关注率
+    directFollowRate: [0.002, 0.008],     // 点赞者直接点关注的比例
+    recentPostPenalty: 0.78,              // 短时间连发，后续帖子探索流量衰减系数
+    recentPostWindowMs: 2 * 60 * 60 * 1000,
+    batchDelays: {                        // 分批延迟到账（毫秒）；可在 db.igGrowth.config.batchDelays 覆盖
+        first: [2200, 4800],
+        second: [16000, 42000],
+        third: [65000, 150000]
+    },
+    maxLog: 100,
+    namePools: {
+        prefixes: ['momo', 'luna', 'nini', 'sora', 'mika', 'kiwi', 'lulu', 'yuki', 'nana', 'coco', 'mimi', '阿梨', '小鹿', '七七', '栗子', '椰椰', '阿栀', '桃桃', '泡芙', '小满', '阿葵', '莓莓', '小羊', '阿圆'],
+        suffixes: ['', '_', '.jpg', 'oo', 'ing', 'daily', '酱', '同学', '日记', '0912', 'x', 'luv']
+    }
+};
+
+function igGrowthClamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+function igGrowthClamp01(v) { const n = Number(v); return isFinite(n) ? igGrowthClamp(n, 0, 1) : 0; }
+
+function igGetGrowthConfig() {
+    const base = IG_GROWTH_CONFIG;
+    const custom = (db && db.igGrowth && db.igGrowth.config && typeof db.igGrowth.config === 'object') ? db.igGrowth.config : null;
+    if (!custom) return base;
+    const cfg = Object.assign({}, base);
+    Object.keys(custom).forEach(k => {
+        const cv = custom[k];
+        const bv = base[k];
+        if (cv && typeof cv === 'object' && !Array.isArray(cv) && bv && typeof bv === 'object' && !Array.isArray(bv)) {
+            cfg[k] = Object.assign({}, bv, cv);
+        } else if (cv !== undefined) {
+            cfg[k] = cv;
+        }
+    });
+    return cfg;
+}
+
+function igGetGrowthState() {
+    if (!db.igGrowth || typeof db.igGrowth !== 'object') db.igGrowth = {};
+    const gs = db.igGrowth;
+    if (!Array.isArray(gs.pending)) gs.pending = [];
+    if (!Array.isArray(gs.log)) gs.log = [];
+    return gs;
+}
+
+function igAnalyzeImageMetrics(dataUrl) {
+    return new Promise(resolve => {
+        const fallback = { brightness: 0.5, contrast: 0.2, saturation: 0.4, sharpness: 0.1, colorfulness: 0.2, resolution: 0.5 };
+        if (!dataUrl || typeof Image === 'undefined') return resolve(fallback);
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const N = 48;
+                const canvas = document.createElement('canvas');
+                canvas.width = N; canvas.height = N;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, N, N);
+                const data = ctx.getImageData(0, 0, N, N).data;
+                const lum = new Float32Array(N * N);
+                let lumSum = 0, satSum = 0, colorSum = 0;
+                for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+                    const r = data[i], g = data[i + 1], b = data[i + 2];
+                    const l = 0.299 * r + 0.587 * g + 0.114 * b;
+                    lum[p] = l; lumSum += l;
+                    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                    satSum += mx > 0 ? (mx - mn) / mx : 0;
+                    colorSum += Math.abs(r - g) + Math.abs(g - b) + Math.abs(r - b);
+                }
+                const mean = lumSum / (N * N);
+                let varSum = 0, edgeSum = 0, edgeN = 0;
+                for (let y = 0; y < N; y++) {
+                    for (let x = 0; x < N; x++) {
+                        const p = y * N + x;
+                        varSum += (lum[p] - mean) * (lum[p] - mean);
+                        if (x < N - 1) { edgeSum += Math.abs(lum[p] - lum[p + 1]); edgeN++; }
+                        if (y < N - 1) { edgeSum += Math.abs(lum[p] - lum[p + N]); edgeN++; }
+                    }
+                }
+                resolve({
+                    brightness: igGrowthClamp01(mean / 255),
+                    contrast: igGrowthClamp01(Math.sqrt(varSum / (N * N)) / 90),
+                    saturation: igGrowthClamp01((satSum / (N * N)) / 0.75),
+                    sharpness: igGrowthClamp01((edgeSum / Math.max(1, edgeN)) / 42),
+                    colorfulness: igGrowthClamp01((colorSum / (N * N)) / 240),
+                    resolution: igGrowthClamp01(Math.max(img.width || 0, img.height || 0) / 720)
+                });
+            } catch (e) { resolve(fallback); }
+        };
+        img.onerror = () => resolve(fallback);
+        img.src = dataUrl;
+    });
+}
+
+function igLocalFanNames(list, want) {
+    const cfg = igGetGrowthConfig();
+    const pools = cfg.namePools || IG_GROWTH_CONFIG.namePools;
+    const out = [];
+    const seen = new Set();
+    (Array.isArray(list) ? list : []).forEach(n => {
+        const s = String(n || '').trim().slice(0, 20);
+        if (s && !seen.has(s) && out.length < 24) { seen.add(s); out.push(s); }
+    });
+    let guard = 0;
+    while (out.length < Math.max(1, want || 8) && guard < 200) {
+        guard++;
+        const pre = pools.prefixes[Math.floor(Math.random() * pools.prefixes.length)] || 'fan';
+        const suf = pools.suffixes[Math.floor(Math.random() * pools.suffixes.length)] || '';
+        const n = pre + suf;
+        if (!seen.has(n)) { seen.add(n); out.push(n); }
+    }
+    return out;
+}
+
+function igLocalAssessFromMetrics(metrics, caption) {
+    const m = metrics || {};
+    const brightness = Number(m.brightness) || 0.5;
+    const contrast = Number(m.contrast) || 0.2;
+    const saturation = Number(m.saturation) || 0.4;
+    const sharpness = Number(m.sharpness) || 0.1;
+    const colorfulness = Number(m.colorfulness) || 0.2;
+    const resolution = Number(m.resolution) || 0.5;
+    const cap = String(caption || '').trim();
+    const len = cap.length;
+    const hashCount = (cap.match(/#/g) || []).length;
+    const emojiCount = (cap.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length;
+    const hasQ = /[?？]/.test(cap);
+    const hasEx = /[!！]/.test(cap);
+    const wordCount = cap ? (cap.match(/[\u4e00-\u9fa5]|[A-Za-z0-9]+/g) || []).length : 0;
+    const interactionDrive = igGrowthClamp01(len / 80 * 0.35 + hashCount * 0.1 + emojiCount * 0.07 + (hasQ ? 0.16 : 0) + (hasEx ? 0.08 : 0));
+    const infoDrive = igGrowthClamp01(len / 140 * 0.45 + hashCount * 0.06 + wordCount / 36 * 0.3);
+    const rnd = () => (Math.random() * 2 - 1);
+    const penal = Math.max(0, 0.16 - brightness) * 0.55 + Math.max(0, brightness - 0.88) * 0.45;
+    const q = igGrowthClamp(0.24 + sharpness * 0.52 + contrast * 0.34 + saturation * 0.16 + colorfulness * 0.1 + resolution * 0.1 - penal, 0.12, 0.95);
+    const scores = {
+        visual: Math.round(igGrowthClamp(q * 100 + rnd() * 10, 10, 96)),
+        attention: Math.round(igGrowthClamp((q * 0.56 + 0.26 + interactionDrive * 0.08 + rnd() * 0.16) * 100, 12, 96)),
+        followValue: Math.round(igGrowthClamp((q * 0.34 + 0.24 + infoDrive * 0.26 + interactionDrive * 0.06 + rnd() * 0.13) * 100, 8, 94)),
+        buzz: Math.round(igGrowthClamp((0.24 + interactionDrive * 0.34 + rnd() * 0.24) * 100, 8, 95)),
+        captionFit: Math.round(igGrowthClamp((len ? 0.34 + interactionDrive * 0.36 + infoDrive * 0.12 + rnd() * 0.09 : 0.16 + rnd() * 0.12) * 100, 5, 95)),
+        risk: Math.round(igGrowthClamp((0.46 - q * 0.34 + (resolution < 0.25 ? 0.16 : 0) + rnd() * 0.14) * 100, 2, 88))
+    };
+    return { scores, fanNames: igLocalFanNames([], 8), vibe: '', typeDesc: '', source: 'local', visionUsed: false };
+}
+
+function igNormalizeAssessmentScore(v, def) {
+    let n = Number(v);
+    if (!isFinite(n)) n = def;
+    if (n > 0 && n <= 1) n *= 100;
+    else if (n > 1 && n <= 10) n *= 10;
+    return Math.round(igGrowthClamp(n, 0, 100));
+}
+
+function igParseAssessmentJson(text) {
+    let s = String(text || '').trim().replace(/```json/gi, '').replace(/```/g, '').trim();
+    const start = s.indexOf('{');
+    const end = s.lastIndexOf('}');
+    if (start >= 0 && end > start) s = s.slice(start, end + 1);
+    const obj = JSON.parse(s);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('not object');
+    const pick = (...keys) => { for (const k of keys) { if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') return obj[k]; } return undefined; };
+    const scores = {
+        visual: igNormalizeAssessmentScore(pick('visualQuality', 'visual', 'quality', 'beauty', 'aesthetic'), 50),
+        attention: igNormalizeAssessmentScore(pick('attention', 'eyeCatch', 'attractiveness', 'impact'), 50),
+        followValue: igNormalizeAssessmentScore(pick('followValue', 'followAppeal', 'followPotential', 'followScore'), 50),
+        buzz: igNormalizeAssessmentScore(pick('buzz', 'buzzScore', 'discussion', 'topicPower', 'controversy'), 40),
+        captionFit: igNormalizeAssessmentScore(pick('captionFit', 'caption', 'copyFit'), 45),
+        risk: igNormalizeAssessmentScore(pick('risk', 'riskScore', 'limitRisk', 'moderationRisk'), 15)
+    };
+    let fanNames = [];
+    const rawNames = pick('fanNames', 'names', 'fans');
+    if (Array.isArray(rawNames)) {
+        fanNames = rawNames.map(x => {
+            if (typeof x === 'string') return x;
+            if (x && typeof x === 'object') return x.name || x.nickname || '';
+            return '';
+        }).map(x => String(x || '').trim().slice(0, 20)).filter(Boolean);
+        fanNames = Array.from(new Set(fanNames)).slice(0, 12);
+    }
+    return { scores, fanNames, vibe: String(pick('vibe', 'summary') || '').slice(0, 100), typeDesc: String(pick('typeDesc', 'contentType', 'type') || '').slice(0, 60) };
+}
+
+function igIsVisionUnsupportedError(err) {
+    const msg = String((err && (err.message || err.body || '')) || err || '');
+    return /(vision|image_url|image input|multimodal|多模态|图片|图像|视觉).{0,40}(not\s*support|unsupported|not\s*allowed|invalid|unknown|不支持|无法|错误)|(not\s*support|unsupported|不支持|无法|cannot).{0,25}(image|vision|图片|图像|视觉)|does not support vision|image_url.*invalid/i.test(msg);
+}
+
+function igExtractPostAssessmentPrompt(post, withImage) {
+    const caption = String((post && post.desc) || '').trim();
+    const me = (function () { try { return igGetMyInfo(); } catch (e) { return {}; } })();
+    const tier = (db && db.igProfile && db.igProfile.popularity) || 'unknown';
+    return `你是 Instagram 的推荐系统内容评估器。请只根据这条帖子的真实照片画面和文案，客观预估它在 Instagram 上的内容表现。
+【账号】${me.name || '用户'}（热度等级：${tier}，现有粉丝：${me.followers || 0}）
+【文案】${caption ? caption : '（无文案）'}
+${withImage ? '【照片】见随消息附上的图片。' : '【照片】当前接口无法读取图片，只能根据文案判断。'}
+请按以下维度分别给出 0~100 的连续分数（整数，不要都给 70~80，不同内容要明显拉开差距）：
+- visualQuality 画面质量：清晰度、构图、光线、色彩、审美质感
+- attention 吸睛度：第一眼让人停留的欲望（人物颜值/身材/氛围/穿搭/光彩/表情/场景冲击等都可以体现，越强越高）
+- followValue 转粉价值：看完后让人想长期关注这个账号的程度（个人风格/持续内容价值/颜值身材一致性/实用或可模仿/人格感）
+- buzz 话题度：让人想评论、转发、争论、玩梗的潜力（明星感、热点、争议、反差、性感氛围等都可以加分）
+- captionFit 文案吸引力：文案与照片的搭配度、互动引导、信息量（无文案按偏低）
+- risk 限流风险：模糊、过暗、广告感、低质拼接、过度擦边或违规、重复图等（越高越容易被压流量）
+另外给出：
+- vibe：一句话描述这条帖子的感觉
+- typeDesc：一句话描述画面内容
+- fanNames：5~8 个可能会因此关注她的普通 Instagram 用户昵称（中英文混合、自然真实、不要明星名、不要重复）
+注意：性感/明星/高颜值可以 attention、buzz 很高，但 followValue 要结合内容是否值得长期关注来判断；普通随手拍各项应偏低；以上只是判断维度，不要套用固定题材分数。
+只输出 JSON，不要任何解释或 Markdown：
+{"vibe":"","typeDesc":"","visualQuality":0,"attention":0,"followValue":0,"buzz":0,"captionFit":0,"risk":0,"fanNames":[""]}`;
+}
+
+async function igRequestPostAssessment(apiConfig, post, withImage) {
+    const { url, key, model, provider } = apiConfig || {};
+    if (!url || !model) throw new Error('NO_API_CONFIG');
+    const baseUrl = String(url).replace(/\/+$/, '');
+    const systemPrompt = '你是一个只输出 JSON 数据的 Instagram 内容评估接口，不输出任何解释文字。';
+    const prompt = igExtractPostAssessmentPrompt(post, withImage);
+    let requestBody, endpoint, headers;
+    if (provider === 'gemini') {
+        endpoint = `${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key || '')}`;
+        headers = { 'Content-Type': 'application/json' };
+        const parts = [{ text: systemPrompt + '\n\n' + prompt }];
+        if (withImage && post && post.img) {
+            const m = /^data:([^;,]+)/.exec(post.img);
+            const mime = m ? m[1] : 'image/jpeg';
+            const b64 = String(post.img).includes(',') ? String(post.img).slice(String(post.img).indexOf(',') + 1) : '';
+            if (b64) parts.push({ inline_data: { mime_type: mime, data: b64 } });
+        }
+        requestBody = { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.65, maxOutputTokens: 600 } };
+    } else {
+        endpoint = `${baseUrl}/v1/chat/completions`;
+        headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key || ''}` };
+        let userContent = prompt;
+        if (withImage && post && post.img) {
+            userContent = [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: post.img, detail: 'low' } }
+            ];
+        }
+        requestBody = {
+            model: model,
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userContent }
+            ],
+            temperature: 0.65,
+            max_tokens: 600
+        };
+    }
+    const content = await fetchAiResponse(Object.assign({}, apiConfig, { streamEnabled: false }), requestBody, headers, endpoint, false);
+    return String(content || '');
+}
+
+async function igAssessPostContent(post) {
+    const caption = String((post && post.desc) || '').trim();
+    const metrics = await igAnalyzeImageMetrics(post && post.img);
+    const local = igLocalAssessFromMetrics(metrics, caption);
+    let apiConfig = null;
+    try { apiConfig = resolveAuxiliaryApiConfig('instagram'); } catch (e) { apiConfig = null; }
+    if (!apiConfig || !apiConfig.url || !apiConfig.model) {
+        return Object.assign({}, local, { source: 'local', visionUsed: false });
+    }
+    try {
+        const text = await igRequestPostAssessment(apiConfig, post, true);
+        const parsed = igParseAssessmentJson(text);
+        return {
+            scores: parsed.scores,
+            fanNames: parsed.fanNames.length ? parsed.fanNames : igLocalFanNames([], 8),
+            vibe: parsed.vibe, typeDesc: parsed.typeDesc,
+            source: 'ai', visionUsed: true
+        };
+    } catch (err) {
+        if (!igIsVisionUnsupportedError(err)) {
+            return Object.assign({}, local, { source: 'local-fallback', visionUsed: false });
+        }
+        // 接口不支持看图：去掉图片再试一次纯文案评估，并把本地像素特征混进去兜底
+        try {
+            const text = await igRequestPostAssessment(apiConfig, post, false);
+            const parsed = igParseAssessmentJson(text);
+            const ai = parsed.scores;
+            const blend = (a, b, w) => Math.round(igGrowthClamp(a * (1 - w) + b * w, 0, 100));
+            const scores = {
+                visual: blend(ai.visual, local.scores.visual, 0.55),
+                attention: blend(ai.attention, local.scores.attention, 0.5),
+                followValue: blend(ai.followValue, local.scores.followValue, 0.4),
+                buzz: blend(ai.buzz, local.scores.buzz, 0.35),
+                captionFit: blend(ai.captionFit, local.scores.captionFit, 0.25),
+                risk: blend(ai.risk, local.scores.risk, 0.35)
+            };
+            return {
+                scores,
+                fanNames: parsed.fanNames.length ? parsed.fanNames : local.fanNames,
+                vibe: parsed.vibe, typeDesc: parsed.typeDesc,
+                source: 'ai-text', visionUsed: false
+            };
+        } catch (e2) {
+            return Object.assign({}, local, { source: 'local-fallback', visionUsed: false });
+        }
+    }
+}
+
+// 动态公式：内容分（0~100）× 账号体量 × 随机波动 + 爆款尾部 + 连发衰减。
+// 返回互动数、主页访客和本轮预计涨粉；不在任何地方按"照片类型"写死倍率。
+function igComputePostGrowth(scores, opts) {
+    const cfg = igGetGrowthConfig();
+    const tier = (db && db.igProfile && db.igProfile.popularity) || 'unknown';
+    let followers = 0;
+    try { followers = Math.max(0, Number(igGetMyInfo().followers) || 0); } catch (e) { followers = 21; }
+    const s = scores || {};
+    const q = igGrowthClamp01((Number(s.visual) || 0) / 100);
+    const att = igGrowthClamp01((Number(s.attention) || 0) / 100);
+    const fv = igGrowthClamp01((Number(s.followValue) || 0) / 100);
+    const bz = igGrowthClamp01((Number(s.buzz) || 0) / 100);
+    const cf = igGrowthClamp01((Number(s.captionFit) || 0) / 100);
+    const risk = igGrowthClamp01((Number(s.risk) || 0) / 100);
+
+    const exploreBase = Number(cfg.exploreBase && cfg.exploreBase[tier]) || Number(cfg.exploreBase && cfg.exploreBase.unknown) || 1500;
+    const contentBoost = 0.35 + 0.75 * att + 0.55 * q + 0.25 * cf + 0.35 * bz;
+    const riskFactor = Math.max(0.15, 1 - 0.75 * risk);
+    const jitter = 0.58 + Math.random() * 1.04;
+    let reach = exploreBase * contentBoost * riskFactor * jitter;
+    const viralChance = Math.max(0, (Number(cfg.viralChance[0]) || 0.04) + ((Number(cfg.viralChance[1]) || 0.26) - (Number(cfg.viralChance[0]) || 0.04)) * (att * 0.55 + bz * 0.45)) * (1 - risk * 0.65);
+    const viral = Math.random() < viralChance;
+    if (viral) {
+        const vm0 = Number(cfg.viralMultiplier[0]) || 2;
+        const vm1 = Number(cfg.viralMultiplier[1]) || 6;
+        reach *= vm0 + Math.random() * Math.max(0, vm1 - vm0);
+    }
+    const fr0 = Number(cfg.followerReachRate[0]) || 0.12;
+    const fr1 = Number(cfg.followerReachRate[1]) || 0.32;
+    const followerReach = followers * (fr0 + (fr1 - fr0) * q);
+    // 短时间连续发帖，后面几条探索流量递减
+    let recentPosts = 0;
+    try {
+        const allPosts = Array.isArray(opts && opts.posts) ? opts.posts : igGetPosts();
+        const now = Date.now();
+        const win = Number(cfg.recentPostWindowMs) || 7200000;
+        recentPosts = allPosts.filter(p => p && p.id !== (opts && opts.currentPostId) && !p.charId && (now - (Number(p.timestamp) || 0)) >= 0 && (now - (Number(p.timestamp) || 0)) < win).length;
+    } catch (e) { recentPosts = 0; }
+    const penalty = Number(cfg.recentPostPenalty) || 0.78;
+    const frequencyFactor = Math.pow(penalty, Math.min(4, recentPosts));
+    reach = Math.max(20, Math.round(reach * frequencyFactor + followerReach));
+
+    const lr = cfg.likeRate || [0.025, 0.13];
+    const cr = cfg.commentRate || [0.012, 0.08];
+    const rr = cfg.repostRate || [0.015, 0.11];
+    const sr = cfg.sendRate || [0.008, 0.055];
+    const pr = cfg.profileVisitRate || [0.008, 0.05];
+    const followR = cfg.followRate || [0.025, 0.26];
+    const dfr = cfg.directFollowRate || [0.002, 0.008];
+
+    const likeRate = Number(lr[0]) + (Number(lr[1]) - Number(lr[0])) * (att * 0.45 + q * 0.35 + bz * 0.2);
+    const likes = Math.max(0, Math.round(reach * likeRate * (0.86 + Math.random() * 0.28)));
+    const commentRate = Number(cr[0]) + (Number(cr[1]) - Number(cr[0])) * (bz * 0.65 + att * 0.35);
+    let comments = likes > 0 ? Math.max(0, Math.round(likes * commentRate * (0.75 + Math.random() * 0.5))) : 0;
+    const repostRate = Number(rr[0]) + (Number(rr[1]) - Number(rr[0])) * (att * 0.4 + bz * 0.6);
+    const reposts = likes > 0 ? Math.max(0, Math.round(likes * repostRate * (0.75 + Math.random() * 0.5))) : 0;
+    const sendRate = Number(sr[0]) + (Number(sr[1]) - Number(sr[0])) * (att * 0.5 + cf * 0.5);
+    const recommends = likes > 0 ? Math.max(0, Math.round(likes * sendRate * (0.75 + Math.random() * 0.5))) : 0;
+
+    const profileVisitRate = Number(pr[0]) + (Number(pr[1]) - Number(pr[0])) * (att * 0.55 + q * 0.3 + cf * 0.15);
+    const profileVisits = Math.max(0, Math.round(reach * profileVisitRate * (0.72 + Math.random() * 0.56)));
+    const followRate = Number(followR[0]) + (Number(followR[1]) - Number(followR[0])) * (fv * 0.85 + cf * 0.15);
+    const followerRaw = profileVisits * followRate * (0.7 + Math.random() * 0.65)
+        + likes * (Number(dfr[0]) + (Number(dfr[1]) - Number(dfr[0])) * fv);
+    const followerGain = followerRaw < 0.9 ? 0 : Math.max(1, Math.round(followerRaw));
+
+    return {
+        tier, reach, likes, comments, reposts, recommends: recommends, profileVisits,
+        followerGain, viral, frequencyFactor, recentPosts,
+        rates: { likeRate, commentRate, repostRate, sendRate, profileVisitRate, followRate }
+    };
+}
+
+function igBuildFollowerBatches(post, totalGain, fanNames) {
+    const cfg = igGetGrowthConfig();
+    const total = Math.max(0, Math.round(Number(totalGain) || 0));
+    if (!total) return [];
+    const count = total <= 1 ? 1 : (total <= 4 ? 2 : 3);
+    let parts = [];
+    if (count === 1) {
+        parts = [total];
+    } else if (count === 2) {
+        const a = Math.max(1, Math.min(total - 1, Math.round(total * (0.32 + Math.random() * 0.16))));
+        parts = [a, total - a];
+    } else {
+        let a = Math.max(1, Math.min(total - 2, Math.round(total * (0.16 + Math.random() * 0.08))));
+        let b = Math.max(1, Math.min(total - a - 1, Math.round(total * (0.28 + Math.random() * 0.08))));
+        let c = total - a - b;
+        if (c < 1) { b = Math.max(1, total - a - 1); c = total - a - b; }
+        if (c < 1) { a = Math.max(1, total - 2); b = 1; c = 1; }
+        parts = [a, b, c];
+    }
+    const delays = cfg.batchDelays || IG_GROWTH_CONFIG.batchDelays;
+    const ranges = count === 1 ? [delays.first] : (count === 2 ? [delays.first, delays.second] : [delays.first, delays.second, delays.third]);
+    const pool = igLocalFanNames(fanNames, Math.max(8, count * 4));
+    const now = Date.now();
+    let cursor = 0;
+    return parts.map((n, i) => {
+        const r = Array.isArray(ranges[i]) ? ranges[i] : [3000, 6000];
+        const lo = Number(r[0]) || 0, hi = Math.max(lo, Number(r[1]) || lo);
+        const delay = Math.round(lo + Math.random() * (hi - lo));
+        const names = [];
+        for (let k = 0; k < 2 && cursor < pool.length; k++, cursor++) {
+            if (!names.includes(pool[cursor])) names.push(pool[cursor]);
+        }
+        if (!names.length) names.push(pool[0] || '新粉丝');
+        return {
+            id: 'igb_' + now + '_' + i + '_' + Math.floor(Math.random() * 100000),
+            postId: post && post.id ? post.id : '',
+            count: n,
+            names,
+            dueAt: now + delay,
+            createdAt: now
+        };
+    });
+}
+
+function igApplyPostGrowthAssessment(post, assessment, postsRef) {
+    if (!post || !assessment || !assessment.scores) return null;
+    if (post.igGrowth && post.igGrowth.planned) return post.igGrowth;
+    const calc = igComputePostGrowth(assessment.scores, { currentPostId: post.id });
+    post.counts = { likes: calc.likes, comments: calc.comments, reposts: calc.reposts, recommends: calc.recommends };
+    const fanNames = igLocalFanNames(assessment.fanNames && assessment.fanNames.length ? assessment.fanNames : [], 10);
+    const batches = igBuildFollowerBatches(post, calc.followerGain, fanNames);
+    const now = Date.now();
+    post.igGrowth = {
+        v: 1,
+        status: 'done',
+        planned: true,
+        assessedAt: now,
+        source: assessment.source || 'local',
+        visionUsed: !!assessment.visionUsed,
+        vibe: assessment.vibe || '',
+        typeDesc: assessment.typeDesc || '',
+        scores: assessment.scores,
+        calculation: calc,
+        expectedFollowers: calc.followerGain,
+        batchIds: batches.map(b => b.id)
+    };
+    if (batches.length) {
+        const gs = igGetGrowthState();
+        gs.pending.push(...batches);
+        if (typeof saveData === 'function') saveData();
+    }
+    // 写入最新帖子列表，避免覆盖发帖后期间产生的评论等字段
+    try {
+        const latest = igGetPosts();
+        const idx = latest.findIndex(p => p && p.id === post.id);
+        if (idx >= 0) {
+            latest[idx] = Object.assign({}, latest[idx], { counts: post.counts, igGrowth: post.igGrowth });
+            igSavePosts(latest);
+        } else if (Array.isArray(postsRef)) {
+            igSavePosts(postsRef);
+        }
+        // 同步发布回调里持有的 posts 数组引用（路人评论完成时可能拿它再保存一次）
+        if (Array.isArray(postsRef)) {
+            const i2 = postsRef.findIndex(p => p && p.id === post.id);
+            if (i2 >= 0) Object.assign(postsRef[i2], { counts: post.counts, igGrowth: post.igGrowth });
+        }
+    } catch (e) { /* 存储失败不阻塞 */ }
+    igSchedulePendingGrowth();
+    if (typeof renderInstagramPosts === 'function') {
+        const scr = document.getElementById('instagram-screen');
+        if (scr && scr.classList.contains('active')) {
+            try { renderInstagramPosts(); } catch (e) { /* 忽略渲染异常 */ }
+        }
+    }
+    return post.igGrowth;
+}
+
+let igGrowthTimers = {};
+let igGrowthFlushLock = false;
+
+function igSchedulePendingGrowth() {
+    let gs;
+    try { gs = igGetGrowthState(); } catch (e) { return; }
+    const active = new Set();
+    gs.pending.forEach(b => {
+        if (!b || !b.id) return;
+        active.add(b.id);
+        if (igGrowthTimers[b.id]) return;
+        const delay = Math.max(0, (Number(b.dueAt) || 0) - Date.now());
+        if (delay > 2147483000) return;
+        igGrowthTimers[b.id] = setTimeout(() => {
+            delete igGrowthTimers[b.id];
+            try { igFlushDueGrowth(); } catch (e) { /* 后台异常不影响页面 */ }
+        }, delay + 40);
+    });
+    Object.keys(igGrowthTimers).forEach(id => {
+        if (!active.has(id)) { clearTimeout(igGrowthTimers[id]); delete igGrowthTimers[id]; }
+    });
+}
+
+function igAddFollowerGrowthNotification(batch) {
+    const list = igGetNotifications();
+    const now = Date.now();
+    const names = Array.isArray(batch.names) ? batch.names.map(x => String(x || '').trim()).filter(Boolean) : [];
+    const count = Math.max(1, Math.floor(Number(batch.count) || 1));
+    const first = names[0] || '新粉丝';
+    const target = batch.postId ? list.find(n => n && n.type === 'followGrowth' && n.postId === batch.postId && !n.read && (now - (n.timestamp || 0)) < 86400000) : null;
+    if (target) {
+        target.count = (Number(target.count) || 0) + count;
+        target.names = Array.from(new Set((Array.isArray(target.names) ? target.names : []).concat(names))).slice(0, 6);
+        target.timestamp = now;
+        target.read = false;
+        const i = list.indexOf(target);
+        if (i > 0) { list.splice(i, 1); list.unshift(target); }
+    } else {
+        list.unshift({
+            id: 'n_' + now + '_' + Math.floor(Math.random() * 100000) + 'g',
+            charId: '', type: 'followGrowth', name: first, avatar: '', text: '',
+            names: Array.from(new Set(names)).slice(0, 6), count,
+            postId: batch.postId || '', timestamp: now, read: false
+        });
+        if (list.length > 200) list.length = 200;
+    }
+    if (typeof saveData === 'function') saveData();
+    if (typeof igUpdateNotifBadge === 'function') igUpdateNotifBadge();
+    return target || list[0];
+}
+
+function igRefreshGrowthUI(totalDelta) {
+    const isActive = id => { const el = document.getElementById(id); return !!(el && el.classList.contains('active')); };
+    if (isActive('ig-profile-screen') && typeof renderInstagramProfile === 'function') {
+        try { renderInstagramProfile(); } catch (e) { /* 忽略 */ }
+    }
+    if (isActive('ig-notif-screen') && typeof igRenderNotifications === 'function') {
+        try { igRenderNotifications(); } catch (e) { /* 忽略 */ }
+    }
+    if (totalDelta > 0 && ['instagram-screen', 'ig-profile-screen', 'ig-notif-screen', 'ig-edit-profile-screen', 'ig-following-screen', 'ig-post-detail-screen'].some(isActive)) {
+        if (typeof showToast === 'function') showToast('＋' + igFmtNum(totalDelta) + ' 粉丝');
+    }
+}
+
+function igDeliverGrowthBatch(batchId, opts) {
+    const gs = igGetGrowthState();
+    const idx = gs.pending.findIndex(b => b && b.id === batchId);
+    if (idx < 0) return 0;
+    const batch = gs.pending[idx];
+    // 帖子已被删除：直接丢弃该批，不涨粉
+    let exists = true;
+    try { exists = igGetPosts().some(p => p && p.id === batch.postId); } catch (e) { exists = true; }
+    gs.pending.splice(idx, 1);
+    if (!exists) {
+        if (typeof saveData === 'function') saveData();
+        igSchedulePendingGrowth();
+        return 0;
+    }
+    const count = Math.max(0, Math.floor(Number(batch.count) || 0));
+    if (count > 0) {
+        const info = igGetMyInfo();
+        const cur = (typeof db.igProfile.followers === 'number') ? db.igProfile.followers : info.followers;
+        db.igProfile.followers = Math.max(0, Math.round(cur + count));
+        gs.log.unshift({ id: batch.id, postId: batch.postId || '', delta: count, names: Array.isArray(batch.names) ? batch.names : [], createdAt: Date.now() });
+        const maxLog = Number(igGetGrowthConfig().maxLog) || 100;
+        if (gs.log.length > maxLog) gs.log.length = maxLog;
+        igAddFollowerGrowthNotification(batch);
+        // 社交 APP 通知栏：路人涨粉到账 → 顶部 iOS 横幅
+        try {
+            if (window.MieSocialNotify) {
+                const names = Array.isArray(batch.names) ? batch.names.map(x => String(x || '').trim()).filter(Boolean) : [];
+                const lead = names[0] || '';
+                const body = count === 1
+                    ? '关注了你'
+                    : (lead ? '等 ' + count + ' 人关注了你' : count + ' 人关注了你');
+                MieSocialNotify.show({ app: 'instagram', lead, body, dedupeKey: 'ig-growth-' + batch.id });
+            }
+        } catch (e) { /* 横幅异常不影响涨粉到账 */ }
+    }
+    if (typeof saveData === 'function') saveData();
+    if (!opts || !opts.skipRefresh) igRefreshGrowthUI(count);
+    return count;
+}
+
+function igFlushDueGrowth() {
+    if (igGrowthFlushLock) return 0;
+    let gs;
+    try { gs = igGetGrowthState(); } catch (e) { return 0; }
+    const now = Date.now();
+    const due = gs.pending.filter(b => b && Number(b.dueAt) <= now).map(b => b.id);
+    if (!due.length) {
+        igSchedulePendingGrowth();
+        return 0;
+    }
+    igGrowthFlushLock = true;
+    let total = 0;
+    try {
+        due.forEach(id => { total += igDeliverGrowthBatch(id, { skipRefresh: true }); });
+    } finally {
+        igGrowthFlushLock = false;
+    }
+    igSchedulePendingGrowth();
+    if (total > 0) igRefreshGrowthUI(total);
+    return total;
+}
+
+function igInitFollowerGrowth() {
+    const run = () => { try { igFlushDueGrowth(); } catch (e) { /* 忽略 */ } };
+    setTimeout(run, 1000);
+    setInterval(run, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
 }
 
 function igCharHash(id) {
@@ -3871,7 +4525,8 @@ function initInstagramNewPost() {
         document.getElementById('ig-edit-name').value = info.name === 'uwu用户123' ? '' : info.name;
         document.getElementById('ig-edit-handle').value = info.handle === info.name ? '' : info.handle;
         document.getElementById('ig-edit-bio').value = info.bio;
-        document.getElementById('ig-edit-followers').value = info.followers;
+        const igEditFollowersInput = document.getElementById('ig-edit-followers');
+        if (igEditFollowersInput) igEditFollowersInput.value = info.followers;
         document.getElementById('ig-edit-following').value = info.following;
         const tier = (db.igProfile && db.igProfile.popularity) || 'unknown';
         document.querySelectorAll('#ig-edit-popularity button').forEach(b => {
@@ -3934,24 +4589,27 @@ function initInstagramNewPost() {
         const avatar = document.getElementById('ig-edit-avatar-preview').src;
         const name = document.getElementById('ig-edit-name').value.trim();
         const bio = document.getElementById('ig-edit-bio').value.trim();
-        const followers = parseInt(document.getElementById('ig-edit-followers').value, 10);
+        const igEditFollowersInput = document.getElementById('ig-edit-followers');
+        const followers = igEditFollowersInput ? parseInt(igEditFollowersInput.value, 10) : NaN;
         const following = parseInt(document.getElementById('ig-edit-following').value, 10);
         const selectedTierBtn = document.querySelector('#ig-edit-popularity button[style*="background: rgb(26, 26, 26)"]');
         const newTier = selectedTierBtn ? selectedTierBtn.dataset.tier : ((db.igProfile && db.igProfile.popularity) || 'unknown');
         const oldTier = (db.igProfile && db.igProfile.popularity) || 'unknown';
         if (newTier !== oldTier) {
-            // 热度等级变了，清空旧互动数，按新等级重新生成
-            igSavePosts(igGetPosts().map(p => ({ ...p, counts: undefined })));
+            // 热度等级变了：旧帖子按新等级重算；已有发帖涨粉评估的新帖子保留当时的真实互动数据
+            igSavePosts(igGetPosts().map(p => (p && p.igGrowth) ? p : ({ ...p, counts: undefined })));
         }
         const prev = db.igProfile || {};
+        const currentInfo = igGetMyInfo();
         const handleVal = document.getElementById('ig-edit-handle').value.trim();
         db.igProfile = {
+            ...prev,
             name: name || 'uwu用户123',
             handle: handleVal || name || prev.handle || 'uwu用户123',
             avatar: avatar.startsWith('data:') ? avatar : (prev.avatar || ''),
             bio: bio,
-            followers: isNaN(followers) ? prev.followers : followers,
-            following: isNaN(following) ? prev.following : following,
+            followers: (typeof currentInfo.followers === 'number') ? currentInfo.followers : (isNaN(followers) ? (prev.followers || 0) : followers),
+            following: isNaN(following) ? (prev.following || 0) : following,
             popularity: newTier
         };
         if (typeof saveData === 'function') saveData();
@@ -3973,6 +4631,7 @@ function initInstagramNewPost() {
                 switchScreen('instagram-screen');
                 window.__isBackNavigation = false;
             } else if (nav === 'me') {
+                try { if (typeof igFlushDueGrowth === 'function') igFlushDueGrowth(); } catch (e) { /* 忽略 */ }
                 renderInstagramProfile();
                 switchScreen('ig-profile-screen');
             } else if (nav === 'notify') {
@@ -4102,7 +4761,18 @@ function initInstagramNewPost() {
             window.__isBackNavigation = false;
             return;
         }
-        const post = { id: 'igpost_' + Date.now(), img: igSelectedPhoto, desc, timestamp: Date.now() };
+        const post = {
+            id: 'igpost_' + Date.now(),
+            img: igSelectedPhoto,
+            desc,
+            timestamp: Date.now(),
+            counts: { likes: 0, comments: 0, reposts: 0, recommends: 0 },
+            igGrowth: { status: 'assessing' }
+        };
+        // 发帖时调用一次 AI 内容评估（在线上传动画期间并行跑，不阻塞帖子进入信息流）
+        const growthAssessmentPromise = igAssessPostContent(post).catch(async () => {
+            try { return igLocalAssessFromMetrics(await igAnalyzeImageMetrics(post.img), post.desc); } catch (e) { return null; }
+        });
         // 回首页后先显示「发布中...」进度条，走完再把帖子写入信息流
         igStartPostUpload(post, () => {
             const posts = igGetPosts();
@@ -4110,6 +4780,10 @@ function initInstagramNewPost() {
             localStorage.setItem(IG_POSTS_KEY, JSON.stringify(posts));
             showToast('已发布');
             if (typeof renderInstagramPosts === 'function') renderInstagramPosts();
+            // 评估返回后写入这条帖子的内容流量、互动数和后续分批涨粉
+            growthAssessmentPromise.then(assessment => {
+                if (assessment && assessment.scores) igApplyPostGrowthAssessment(post, assessment, posts);
+            });
             // 角色评论开启时，2秒后自动为帖子安排角色评论
             if (igGetCommentSettings().charEnabled) setTimeout(() => igBackfillCharComments(), 2000);
             // 路人评论开启时，发帖后后台立即生成（热度点赞 + 路人互评），不依赖打开评论区
@@ -4139,6 +4813,7 @@ igBindAutoReplyDetail();
 igInitAutoPostEngine();
 igInitAutoStoryEngine();
 igInitReplyEngine();
+igInitFollowerGrowth();
 igBindHeartBoost();
 igBindStoryViewer();
 igBindNotifications();
@@ -4383,6 +5058,7 @@ const switchScreen = (targetId) => {
 
     // Instagram 底部导航选中态（首页=home / 我的=me / 通知=notify）
     if (targetId === 'instagram-screen') {
+        try { if (typeof igFlushDueGrowth === 'function') igFlushDueGrowth(); } catch (e) { /* 忽略 */ }
         document.querySelectorAll('#instagram-screen .ig-nav-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.igNav === 'home');
         });
@@ -4390,6 +5066,7 @@ const switchScreen = (targetId) => {
         renderInstagramPosts();
     }
     if (targetId === 'ig-profile-screen') {
+        try { if (typeof igFlushDueGrowth === 'function') igFlushDueGrowth(); } catch (e) { /* 忽略 */ }
         document.querySelectorAll('#ig-profile-screen .ig-nav-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.igNav === 'me');
         });
@@ -5064,9 +5741,15 @@ function updateCustomBubbleStyle(chatId, css, enabled) {
     }
 
     // A（Claude）模式不注入 PHONE 的自定义 CSS：两个模式的整页美化各管各的页面（字体已单独注入）
-    if (isAClaudeUI()) return;
+    if (isAClaudeUI()) {
+        try { window.MiniPhone && window.MiniPhone.refreshFit && window.MiniPhone.refreshFit(); } catch (e) { /* ignore */ }
+        return;
+    }
 
-    if (!enabled || !css) return;
+    if (!enabled || !css) {
+        try { window.MiniPhone && window.MiniPhone.refreshFit && window.MiniPhone.refreshFit(); } catch (e) { /* ignore */ }
+        return;
+    }
 
     // 处理模板变量 ({{char_avatar}}, {{user_avatar}} 等)
     // processTemplate 定义在 js/utils.js 中
@@ -5079,6 +5762,7 @@ function updateCustomBubbleStyle(chatId, css, enabled) {
     styleElement.textContent = processedCss;
 
     document.head.appendChild(styleElement);
+    try { window.MiniPhone && window.MiniPhone.refreshFit && window.MiniPhone.refreshFit(); } catch (e) { /* ignore */ }
 }
 
 function updateBubbleCssPreview(previewContainer, css, useDefault, theme, darkOverride) {
@@ -7264,8 +7948,8 @@ function wrapGlobalCssInUserLayer(css, extraBeforeLayer) {
         head += m[0].trim() + '\n';
         rest = rest.slice(m[0].length);
     }
-    if (!rest.trim()) return head + '@layer mie-page-preset, mie-globalcss-user;\n' + extra;
-    return head + '@layer mie-page-preset, mie-globalcss-user;\n' + extra + '@layer mie-globalcss-user {\n' + rest + '\n}\n';
+    if (!rest.trim()) return head + '@layer mie-miniphone, mie-page-preset, mie-globalcss-user;\n' + extra;
+    return head + '@layer mie-miniphone, mie-page-preset, mie-globalcss-user;\n' + extra + '@layer mie-globalcss-user {\n' + rest + '\n}\n';
 }
 
 // 页面预设：给 FRIENDS / CHATS / MENU 的预设背景单独建一层（优先级高于全局 CSS 层），
@@ -7375,6 +8059,7 @@ function applyGlobalCss(css) {
         : '';
     ensureGlobalCssStyleLast(styleElement);
     refreshGlobalCssOwnedPages();
+    try { window.MiniPhone && window.MiniPhone.refreshFit && window.MiniPhone.refreshFit(); } catch (e) { /* ignore */ }
 }
 
 // 全局 CSS 美化：按当前日/夜模式选择生效的样式。

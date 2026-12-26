@@ -541,17 +541,6 @@ const chatSettingsHtml = `
                                 <!-- 专属提示词与思维链 -->
                                 <div class="kkt-group" style="margin-top: 15px;">
                                     <div class="kkt-item">
-                                        <div class="kkt-item-label">提示词版本</div>
-                                        <div class="kkt-item-control">
-                                            <select id="setting-exclusive-prompt-version" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px;">
-                                                <option value="">跟随全局</option>
-                                                <option value="uwu">UwU</option>
-                                                <option value="tt">T.T</option>
-                                            </select>
-                                            <span class="kkt-arrow">›</span>
-                                        </div>
-                                    </div>
-                                    <div class="kkt-item">
                                         <div class="kkt-item-label">聊天预设</div>
                                         <div class="kkt-item-control">
                                             <select id="setting-exclusive-chat-preset" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">

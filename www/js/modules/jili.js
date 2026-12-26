@@ -14,6 +14,7 @@
   var busy = false;
   var TAB = "home";
   var HOME_SEG = "rec";
+  var CAT_EDIT = false;    // 分区页是否处于编辑模式
   var SPACE_SEG = "video";
   var SPACE_SORT = "new";       // new 最新发布 / hot 最多播放
   var SPACE_FAN_OPEN = false;   // 空间页「我的粉丝牌」是否展开
@@ -67,6 +68,16 @@
   function toast(m) {
     if (typeof window.showToast === "function") window.showToast(String(m == null ? "" : m));
   }
+  /* 社交 APP 通知栏：顶部 iOS 横幅（开关与展示由 social_notify.js 统一管理） */
+  function socialNotify(lead, body, dedupeKey) {
+    try {
+      if (window.MieSocialNotify) window.MieSocialNotify.show({ app: "jili", lead: lead || "", body: body || "", dedupeKey: dedupeKey || "" });
+    } catch (e) { /* 横幅异常不影响页面 */ }
+  }
+  function socialCut(s, n) {
+    var t = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+    return t.length > n ? t.slice(0, n).replace(/[，。！？,.!?;；：:\s]+$/, "") + "…" : t;
+  }
   function save() { try { return C.save(S.state) !== false; } catch (e) { return false; } }
   /* 写失败就直说，别装成保存成功 */
   function saveOrWarn(okMsg) {
@@ -98,9 +109,9 @@
       var yes = document.createElement("button");
       yes.type = "button";
       yes.textContent = okText || "确定";
-      yes.style.cssText = "flex:1;height:42px;border-radius:12px;border:none;background:#111;color:#fff;font-size:14px;font-weight:600;";
+      yes.style.cssText = "flex:1;height:42px;border-radius:12px;border:none;background:#fb7299;color:#fff;font-size:14px;font-weight:600;";
       row.appendChild(no); row.appendChild(yes);
-      card.appendChild(t); card.appendChild(m); card.appendChild(row);
+      card.appendChild(t); if (message) card.appendChild(m); card.appendChild(row);
       ov.appendChild(card);
       document.body.appendChild(ov);
       var done = false;
@@ -173,7 +184,7 @@
     var id = pubId();
     if (String(id) === "me") return { name: S.state.userName || "我", avatarRef: S.state.userAvatar || "" };
     var cr = creatorOf(id);
-    return cr ? { name: cr.name, avatarRef: cr.avatarRef || "" } : { name: S.state.userName || "我", avatarRef: S.state.userAvatar || "" };
+    return cr ? { name: cr.name, avatarRef: cr.avatarRef || "", avatarCustom: cr.avatarCustom || "" } : { name: S.state.userName || "我", avatarRef: S.state.userAvatar || "" };
   }
 
   /* ================= 切换账号 / 共创账号 ================= */
@@ -201,7 +212,7 @@
       '<button class="jl-widetile" data-jili-action="teamNew"><b>＋ 新增共创账号</b><span>选择多名角色，共同经营一个整体账号</span></button>' +
       '<p class="jl-hint" style="padding:14px 16px">个人号和共创号只存在于当前用户内，彼此不会串数据。</p>' +
       "</div>";
-    pushOv("acct", html, 36);
+    pushOv("acct", html, 40);
   }
 
   var TEAM_EDIT_ID = null;
@@ -247,7 +258,7 @@
         '<div class="jili-btnrow" style="padding:8px 16px"><button class="jl-btn" style="flex:1" data-jili-action="teamSave">' + (isNew ? "创建账号" : "保存修改") + "</button></div>" +
         (!isNew ? '<div class="jili-btnrow" style="padding:0 16px 20px"><button class="jl-btn ghost" style="flex:1" data-jili-action="teamDel" data-id="' + esc(TEAM_EDIT_ID) + '">删除全体账号</button></div>' : "") +
         "</div>";
-      if (d) d.innerHTML = html; else pushOv("team", html, 36);
+      if (d) d.innerHTML = html; else pushOv("team", html, 41);
     } else {
       var list = teamAccounts();
       var rows = list.map(function (t2) {
@@ -263,7 +274,7 @@
         '<div class="jili-btnrow" style="padding:4px 16px"><button class="jl-btn" style="flex:1" data-jili-action="teamNewEdit">＋ 新建全体账号</button></div>' +
         '<p class="jl-hint" style="padding:14px 16px">账号与记忆只属于当前用户的世界线。</p>' +
         "</div>";
-      if (d) d.innerHTML = html2; else pushOv("team", html2, 36);
+      if (d) d.innerHTML = html2; else pushOv("team", html2, 41);
     }
   }
 
@@ -341,6 +352,7 @@
   /* 角色转来的主播：头像跟随微信 APP 里该角色当前设置的头像 */
   function avatarRefOf(o) {
     if (!o) return "";
+    if (o.avatarCustom) return o.avatarCustom;
     if (o.sourceCharId) {
       var cid = String(o.sourceCharId);
       var live = (typeof db !== "undefined" && db.characters || []).filter(function (c) { return String(c.id) === cid; })[0];
@@ -358,13 +370,13 @@
   /* 默认用户头像：白色人形剪影（圆头 + 肩部），叠在不同颜色的渐变底上 */
   var DEFAULT_AV_SVG = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
-    '<circle cx="50" cy="35" r="21" fill="#fff"/>' +
-    '<path d="M50 62C27 62 13 77 10 100h80c-3-23-17-38-40-38z" fill="#fff"/>' +
+    '<circle cx="50" cy="35" r="19" fill="#ffffff"/>' +
+    '<path d="M50 61C28 61 14 76 11 100h78c-3-24-17-39-39-39z" fill="#ffffff"/>' +
     '</svg>'
   );
 
   function defaultAvatarBG(idOrName) {
-    return "url(" + DEFAULT_AV_SVG + ") center/cover no-repeat," + C.avatarColor(idOrName);
+    return "url(" + DEFAULT_AV_SVG + ") center/cover no-repeat #eef0f3";
   }
 
   function avHTML(o, size) {
@@ -372,7 +384,7 @@
     var style = "width:" + size + "px;height:" + size + "px;flex:none;";
     var ref = avatarRefOf(o);
     if (ref && /^(data:|https?:|blob:)/i.test(String(ref))) {
-      return '<span class="jl-av" style="' + style + "background-image:url(" + ref + ')"></span>';
+      return '<span class="jl-av" style="' + style + "background-image:url(" + ref + ');background-size:cover;background-position:center"></span>';
     }
     var bg = defaultAvatarBG(o && o.id ? o.id : name);
     return '<span class="jl-av" style="' + style + "background:" + bg + '"></span>';
@@ -553,6 +565,7 @@
     vwatch: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9.5" cy="8" r="3.2"/><path d="M3 19c.7-3 3.2-4.8 6.5-4.8s5.8 1.8 6.5 4.8"/><circle cx="17" cy="9" r="2.4"/><path d="M16.7 14.2c2.3.4 4 1.9 4.6 4.3"/></svg>',
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.2 10.6 4.6a2.2 2.2 0 0 1 2.8 0L20 10.2V18a2.6 2.6 0 0 1-2.6 2.6H6.6A2.6 2.6 0 0 1 4 18z"/><path d="M9 14.6c1.7 1.6 4.3 1.6 6 0"/></svg>',
     chevleft: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+    save: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.6l4.4 4.4L19 7.4"/></svg>',
     camera: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7.6 6.4H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.4a2 2 0 0 0-2-2h-3.6L14.5 4z"/><circle cx="12" cy="13" r="3.4"/></svg>',
     expand: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
     bigplay: '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
@@ -569,6 +582,7 @@
     giftsvg: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8.2" width="18" height="4" rx="1.2"/><path d="M4.8 12.2V19a1.6 1.6 0 0 0 1.6 1.6h11.2a1.6 1.6 0 0 0 1.6-1.6v-6.8M12 8.2v12.4"/><path d="M12 8.2s-1.3-5.2-4.4-5.2a2.3 2.3 0 0 0 0 4.6H12zm0 0s1.3-5.2 4.4-5.2a2.3 2.3 0 0 1 0 4.6H12z"/></svg>',
     follow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(0 12 12)"><path d="M12 11.4V4.6c0-.5.4-.8.9-.7 3.4.9 4.9 4.6 2.7 7.3-.9 1-2.3 1.2-3.6.2z"/></g><g transform="rotate(90 12 12)"><path d="M12 11.4V4.6c0-.5.4-.8.9-.7 3.4.9 4.9 4.6 2.7 7.3-.9 1-2.3 1.2-3.6.2z"/></g><g transform="rotate(180 12 12)"><path d="M12 11.4V4.6c0-.5.4-.8.9-.7 3.4.9 4.9 4.6 2.7 7.3-.9 1-2.3 1.2-3.6.2z"/></g><g transform="rotate(270 12 12)"><path d="M12 11.4V4.6c0-.5.4-.8.9-.7 3.4.9 4.9 4.6 2.7 7.3-.9 1-2.3 1.2-3.6.2z"/></g></svg>',
     msg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8c4.6 0 8.2 3.2 8.2 7.4s-3.6 7.4-8.2 7.4c-1 0-2-.15-2.9-.45L5 19.9l1-3.6C4.7 15 3.8 13.2 3.8 11.2c0-4.2 3.6-7.4 8.2-7.4z"/><path d="M9 11.8c1.7 1.5 4.3 1.5 6 0"/></svg>',
+    spDm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.7C7.3 3.7 3.5 7 3.5 11.2c0 1.7.6 3.2 1.6 4.4-.1 1.5-.8 2.9-2 3.9 2.1-.1 4-.8 5.3-2 1.1.4 2.3.6 3.6.6 4.7 0 8.5-3.3 8.5-7.5S16.7 3.7 12 3.7z"/><circle cx="8.9" cy="11.2" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.1" cy="11.2" r="1.15" fill="currentColor" stroke="none"/></svg>',
     me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="7" width="17.6" height="13" rx="3.2"/><path d="M8.2 3.6 10.4 7M15.8 3.6 13.6 7"/><path d="M8 13.4h2.4M13.6 13.4H16"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
@@ -579,7 +593,18 @@
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
     wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 14h2"/></svg>',
     lightning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
-    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    gamepad: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.95C11.35 5.05 10.25 4.58 9.05 4.58 6.35 4.58 4.25 6.6 3.63 9.25L2.05 15.05C1.55 16.95 2.45 18.9 4.2 19.4 5.65 19.82 7.05 19.3 8.15 18.05L9.1 17C10.55 15.4 13.45 15.4 14.9 17L15.85 18.05C16.95 19.3 18.35 19.82 19.8 19.4 21.55 18.9 22.45 16.95 21.95 15.05L20.37 9.25C19.75 6.6 17.65 4.58 14.95 4.58 13.75 4.58 12.65 5.05 12 5.95Z"/><path d="M5.7 11.7h5.9M8.65 8.75v5.9" stroke-width="1.8"/><circle cx="14.85" cy="13.05" r="1.05" fill="currentColor" stroke="none"/><circle cx="17.35" cy="10.55" r="1.12" fill="currentColor" stroke="none"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.3" width="18" height="13.4" rx="2.2"/><path d="M4.1 7.9 12 13.8l7.9-5.9"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M9.8 2.5H22.4"/><path d="M1.6 12H22.4"/><path d="M1.6 21.5H22.4"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.8" stroke="currentColor" stroke-width="1.5"/><g fill="currentColor"><circle cx="22.9" cy="12" r="1.05"/><circle cx="17.45" cy="2.56" r="1.05"/><circle cx="6.55" cy="2.56" r="1.05"/><circle cx="1.1" cy="12" r="1.05"/><circle cx="6.55" cy="21.44" r="1.05"/><circle cx="17.45" cy="21.44" r="1.05"/></g></svg>',
+    upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M7.8 8.2 12 4l4.2 4.2"/><path d="M5 13v4.5A1.5 1.5 0 0 0 6.5 19h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>',
+    crlamp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M8.6 15.2a6.5 6.5 0 1 1 6.8 0c-.5.5-.9 1.2-.9 1.8h-5c0-.6-.4-1.3-.9-1.8z"/><path d="M12.9 6.6 10.3 10h2.5l-1.2 3.2 3-3.9h-2.5l.8-2.7z" fill="currentColor" stroke="none"/></svg>',
+    crdoc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 3H7a1.8 1.8 0 0 0-1.8 1.8v14.4A1.8 1.8 0 0 0 7 21h4.4"/><path d="M14.2 3 18.5 7.3V11"/><path d="M14.2 3v4.3h4.3"/><path d="M9.6 9.6 13.2 12l-3.6 2.4z" fill="currentColor" stroke="none"/><circle cx="17" cy="17.5" r="3.3"/><path d="M17 15.8v3.4M15.4 17.5h3.2"/></svg>',
+    crbag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.7 8.4C6.2 10.2 4.8 12.7 4.8 15.4c0 2.8 2.2 4.6 5.2 4.6h4c3 0 5.2-1.8 5.2-4.6 0-2.7-1.4-5.2-3.9-7"/><path d="M8.7 8.4c-.8-.6-1.1-1.4-.7-2.1.4-.7 1.5-.6 2.1.1.5.6 1.1 1.4 1.9 2.2.8-.8 1.4-1.6 1.9-2.2.6-.7 1.7-.8 2.1-.1.4.7.1 1.5-.7 2.1"/><path d="M9.6 11.2 12 13.9l2.4-2.7M12 13.9V18M9.7 14.8h4.6M9.7 16.9h4.6"/></svg>',
+    crflag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V3.6"/><circle cx="6" cy="3.9" r="1.1" fill="currentColor" stroke="none"/><path d="M6 6.2h11.4l-2.9 3.6 2.9 3.6H6"/></svg>'
   };
   var TABS = [
     { id: "home", t: "首页" },
@@ -640,6 +665,49 @@
   /* ================= 首页 Kr ================= */
 
   var HOME_SEGS = [["live", "直播"], ["rec", "推荐"], ["hot", "热门"], ["series", "追番"], ["film", "影视"]];
+
+  /* ---- 首页分区：快捷访问（= 首页顶部分类） + 全部分区（内置 + 自定义） ---- */
+  function homeCatsOf(st) {
+    st = st || S.state;
+    if (!st.homeCats || typeof st.homeCats !== "object") st.homeCats = {};
+    var hc = st.homeCats;
+    if (!Array.isArray(hc.quick)) hc.quick = ["rec", "hot", "series", "film"];
+    if (!Array.isArray(hc.custom)) hc.custom = [];
+    hc.custom = hc.custom.filter(function (c) { return c && c.id && c.name; });
+    return hc;
+  }
+  function allHomeCats() {
+    var hc = homeCatsOf();
+    var out = HOME_SEGS.map(function (s) { return { id: s[0], name: s[1], builtin: true }; });
+    hc.custom.forEach(function (c) {
+      if (out.some(function (x) { return x.id === c.id; })) return;
+      out.push({ id: String(c.id), name: String(c.name), desc: String(c.desc || ""), custom: true });
+    });
+    return out;
+  }
+  function homeCatOf(id) {
+    var list = allHomeCats();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function homeQuickIds() {
+    var hc = homeCatsOf();
+    var out = ["live"];
+    var seen = { live: 1 };
+    hc.quick.forEach(function (id) {
+      if (seen[id]) return;
+      if (!homeCatOf(id)) return;
+      seen[id] = 1;
+      out.push(id);
+    });
+    return out;
+  }
+  function homeTabs() {
+    return homeQuickIds().map(function (id) {
+      var c = homeCatOf(id);
+      return [id, c ? c.name : id];
+    });
+  }
 
   /* 封面字排版：8 种封面样式按渲染顺序轮转，保证相邻卡片样式不同、分布均匀 */
   var CTH_SEQ = 0;
@@ -811,7 +879,15 @@
     bindHomeInput();
   }
 
+  function dmUnreadCount() {
+    return (S.state.dms || []).reduce(function (n, t) { return n + (Number(t.unread) || 0); }, 0);
+  }
+
   function homeHeaderHTML() {
+    var dmUnread = dmUnreadCount();
+    var dmBadge = dmUnread > 0
+      ? '<b class="jl-hdm-badge' + (dmUnread > 9 ? " wide" : "") + '">' + (dmUnread > 99 ? "99+" : dmUnread) + '</b>'
+      : "";
     return '<div class="jl-homehead">' +
       '<div class="jl-searchrow" style="padding-left:4px">' +
         '<button data-jili-action="goMe" aria-label="我的" style="width:38px;height:38px;flex:none;padding:0;border:0;background:none">' +
@@ -820,17 +896,104 @@
             : '<span class="jl-av" style="width:38px;height:38px;flex:none;background:' + defaultAvatarBG("me") + '"></span>') +
         '</button>' +
         '<label class="jl-search"><span class="jl-searchico">' + ICONS.search + '</span><input placeholder="搜索视频、UP 主" value="' + esc(homeQ) + '"/></label>' +
-        '<button class="jl-refresh-ico" data-jili-action="refresh" aria-label="刷新生成" title="' + esc(feedAt ? "上次刷新：" + ago(feedAt) : "还没刷新过 · 点这里刷新") + '">' + ICONS.refresh + '</button>' +
-        '<button class="jl-headdm" data-jili-action="tab" data-id="msg" aria-label="私信" title="私信">' + ICONS.dm + '</button>' +
+        '<button class="jl-refresh-ico" type="button" aria-label="游戏机" title="游戏机" aria-disabled="true">' + ICONS.gamepad + '</button>' +
+        '<button class="jl-headdm" data-jili-action="tab" data-id="msg" aria-label="私信" title="' + (dmUnread > 0 ? "私信（" + dmUnread + " 条未读）" : "私信") + '">' + ICONS.mail + dmBadge + '</button>' +
       '</div>' +
-      '<div class="jl-toptabs">' + HOME_SEGS.map(function (s) {
-        return '<button class="' + (HOME_SEG === s[0] ? "on" : "") + '" data-jili-action="homeSeg" data-id="' + s[0] + '">' + s[1] + '</button>';
-      }).join("") + '</div>' +
+      '<div class="jl-toptabs">' + homeTabs().map(function (s) {
+        return '<button class="' + (HOME_SEG === s[0] ? "on" : "") + '" data-jili-action="homeSeg" data-id="' + esc(s[0]) + '">' + esc(s[1]) + '</button>';
+      }).join("") +
+      '<button class="jl-topmenu" type="button" data-jili-action="homeCats" aria-label="分区" title="分区">' + ICONS.menu + '</button></div>' +
     '</div>';
+  }
+
+  /* 分区页：快捷访问（= 首页顶部分类） + 全部分区；右上角 ＋ 新建分区，「编辑」可置顶 / 移回 */
+  function catCellHTML(c, mode, pinned) {
+    var isLive = c.id === "live";
+    var badge = "", act = "";
+    if (CAT_EDIT) {
+      if (mode === "quick") {
+        if (!isLive) {
+          badge = '<i class="jl-cat-badge minus">−</i>';
+          act = ' data-jili-action="catToggle" data-id="' + esc(c.id) + '"';
+        }
+      } else {
+        badge = '<i class="jl-cat-badge plus">＋</i>';
+        act = ' data-jili-action="catToggle" data-id="' + esc(c.id) + '"';
+      }
+    }
+    return '<button type="button" class="jl-catcell"' + act + '><span class="jl-catcell-t">' + esc(c.name) + "</span>" + badge + "</button>";
+  }
+  function catGridTextHTML(items, mode) {
+    var quick = homeQuickIds();
+    return '<div class="jl-catgrid jl-catgrid-text">' + items.map(function (c) {
+      return catCellHTML(c, mode, quick.indexOf(c.id) >= 0);
+    }).join("") + "</div>";
+  }
+  function catPageHTML() {
+    var quickIds = homeQuickIds();
+    var quick = quickIds.map(function (id) { return homeCatOf(id); }).filter(Boolean);
+    var all = allHomeCats().filter(function (c) { return quickIds.indexOf(c.id) < 0; });
+    return '<div class="jl-titlebar"><div class="jl-titlebar-in">' +
+      '<button class="jl-iconbtn" type="button" data-jili-action="back" aria-label="返回">‹</button>' +
+      '<span class="ttl jl-one">分区</span>' +
+      '<span class="r"><button class="jl-iconbtn jl-catadd" type="button" data-jili-action="catAdd" aria-label="新建分区" title="新建分区">' + ICONS.plus + "</button></span>" +
+      "</div></div>" +
+      '<div class="jl-scroll jl-catpage">' +
+        '<div class="jl-catsec"><div class="jl-catsec-h"><b>快捷访问</b>' +
+          '<button type="button" class="jl-catedit' + (CAT_EDIT ? " on" : "") + '" data-jili-action="catEdit">' + (CAT_EDIT ? "完成" : "编辑 ›") + "</button></div>" +
+          catGridTextHTML(quick, "quick") +
+        "</div>" +
+        '<div class="jl-catsec"><div class="jl-catsec-h"><b>全部分区</b></div>' +
+          catGridTextHTML(all, "all") +
+        "</div>" +
+      "</div>";
+  }
+  function renderCatPage() {
+    var d = ovEl("cats");
+    if (d) d.innerHTML = catPageHTML();
+    else pushOv("cats", catPageHTML(), 36);
+  }
+  function openHomeCats() {
+    CAT_EDIT = false;
+    renderCatPage();
+  }
+  function openCatCreate() {
+    openModal("<h3>新建分区</h3>" +
+      '<div class="jl-field"><label>分区名称</label><input id="jili-cat-name" maxlength="8" placeholder="给分区起个名字（最多 8 个字）"></div>' +
+      '<div class="jl-field"><label>内容描述</label><textarea id="jili-cat-desc" rows="3" placeholder="这个分区要生成什么内容？比如：深夜美食探店和吃播"></textarea></div>' +
+      '<div class="jili-btnrow"><button class="jl-btn sm ghost" type="button" data-jili-action="catCancel">取消</button>' +
+      '<button class="jl-btn sm" type="button" data-jili-action="catCreate">确定</button></div>');
+  }
+  function createCatFromModal() {
+    var nameEl = $("#jili-cat-name");
+    var descEl = $("#jili-cat-desc");
+    var name = String((nameEl && nameEl.value) || "").trim().slice(0, 8);
+    var desc = String((descEl && descEl.value) || "").trim().slice(0, 200);
+    if (!name) { toast("请填写分区名称"); return; }
+    if (!desc) { toast("请填写内容描述"); return; }
+    var dup = allHomeCats().some(function (c) { return c.name === name; });
+    if (dup) { toast("已有同名分区"); return; }
+    var hc = homeCatsOf();
+    hc.custom.push({ id: "cat_" + Date.now().toString(36) + String(Math.floor(Math.random() * 900 + 100)), name: name, desc: desc, at: Date.now() });
+    save();
+    closeModal();
+    renderCatPage();
   }
 
   function renderHome() {
     var st = S.state;
+    var tabs = homeTabs();
+    if (!tabs.some(function (t) { return t[0] === HOME_SEG; })) {
+      HOME_SEG = tabs.some(function (t) { return t[0] === "rec"; }) ? "rec" : (tabs[0] ? tabs[0][0] : "live");
+    }
+    if (REFRESHING) {
+      var rbody = '<div class="jl-refreshing"><div class="jl-refresh-anim"><div class="jl-refresh-tv"><span class="jl-refresh-scan"></span></div></div>' +
+        '<p class="jl-refresh-txt">AI 正在生成内容…</p>' +
+        '<p class="jl-refresh-sub">请来 UP 主、投稿和直播</p></div>';
+      ui.main.innerHTML = homeHeaderHTML() + '<div class="jl-scroll with-tabbar">' + rbody + "</div>";
+      bindHomeInput();
+      return;
+    }
     var cmap = creatorMap();
     if (HOME_SEG === "live") { renderLive(); return; }
     var allVideos = (st.posts || []).filter(function (p) { return p.kind === "video"; });
@@ -840,15 +1003,6 @@
       return (p.title || "").toLowerCase().indexOf(q) >= 0 || (cr && cr.name || "").toLowerCase().indexOf(q) >= 0;
     }) : allVideos;
     var body = "";
-
-    if (REFRESHING) {
-      body = '<div class="jl-refreshing"><div class="jl-refresh-anim"><div class="jl-refresh-tv"><span class="jl-refresh-scan"></span></div></div>' +
-        '<p class="jl-refresh-txt">AI 正在生成内容…</p>' +
-        '<p class="jl-refresh-sub">请来 UP 主、投稿和直播</p></div>';
-      ui.main.innerHTML = homeHeaderHTML() + '<div class="jl-scroll with-tabbar">' + body + "</div>";
-      bindHomeInput();
-      return;
-    }
 
     if (!feedAt) {
       body = '<div class="jl-empty"><p>' +
@@ -862,8 +1016,7 @@
     if (!(st.creators || []).length) {
       body = '<div class="jl-empty"><p>' +
         "站里还没有 UP 主。</p>" +
-        '<button class="jl-btn" data-jili-action="refresh">刷新</button>' +
-        '<button class="jl-btn ghost" data-jili-action="openWorkshop">去主播工坊</button></div>';
+        '<button class="jl-btn" data-jili-action="refresh">刷新</button></div>';
       ui.main.innerHTML = homeHeaderHTML() + '<div class="jl-scroll with-tabbar">' + body + "</div>";
       bindHomeInput();
       return;
@@ -882,8 +1035,17 @@
         '<p class="jili-subhint">还没有视频</p>';
     } else if (HOME_SEG === "series") {
       body = seriesGridHTML(cmap);
-    } else {
+    } else if (HOME_SEG === "film") {
       body = filmTabHTML();
+    } else {
+      var catId = HOME_SEG;
+      var cat = homeCatOf(catId);
+      var catVids = videos.filter(function (p) { return String(p.catId || "") === String(catId); });
+      body = catVids.length
+        ? '<div class="jl-feedgrid">' + catVids.map(function (p) {
+            return videoCardHTML(p, cmap[p.creatorId], false, feedGradientForPost(p));
+          }).join("") + "</div>"
+        : '<div class="jl-empty"><p>「' + esc(cat ? cat.name : "这个分区") + '」还没有视频</p></div>';
     }
 
     ui.main.innerHTML = homeHeaderHTML() + '<div class="jl-scroll with-tabbar">' + body + "</div>";
@@ -1538,6 +1700,8 @@
 
   /* 直播封面字段：预览 + 选图 + 恢复默认（开播控制台 / 编辑 UP 主共用） */
   var studioCoverTmp = null;   // { key, data } 待保存的封面
+  var crImgTmp = {};           // 编辑 UP 主时待保存的头像 / 个人页背景
+  var CR_FOLD = {};            // 编辑 UP 主折叠分区状态
   function liveCoverFieldHTML(cur, key) {
     var shown = studioCoverTmp && studioCoverTmp.key === key ? studioCoverTmp.data : (cur || "");
     return '<div class="jl-field lc-field"><label>直播封面</label>' +
@@ -1569,6 +1733,140 @@
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
+  }
+
+  /* 编辑 UP 主：选头像（居中裁方） / 个人页背景图（居中裁 2:1） */
+  function readCrImageFile(file, key) {
+    if (!file) return;
+    var isAv = key === "jili-cr-avatar";
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var ratio = isAv ? 1 : 2;
+        var sw = img.width || 1, sh = img.height || 1, sx = 0, sy = 0;
+        if (sw / sh > ratio) { var nw = sh * ratio; sx = (sw - nw) / 2; sw = nw; }
+        else { var nh = sw / ratio; sy = (sh - nh) / 2; sh = nh; }
+        var outW = isAv ? 256 : 720;
+        var outH = Math.max(1, Math.round(outW / ratio));
+        var cv = document.createElement("canvas");
+        cv.width = outW; cv.height = outH;
+        cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+        var data = cv.toDataURL("image/jpeg", isAv ? 0.86 : 0.8);
+        crImgTmp[key] = data;
+        var prev = $("#" + key + "-prev");
+        if (prev) prev.style.background = "url(" + data + ") center/cover no-repeat";
+        toast(isAv ? "头像已选好，保存后生效" : "背景图已选好，保存后生效");
+      };
+      img.onerror = function () { toast("图片读取失败"); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { toast("图片读取失败"); };
+    reader.readAsDataURL(file);
+  }
+
+  /* ================= 视频封面库 ================= */
+  var COVER_LIB_MAX = 20;
+
+  function coverLibrary() {
+    var st = S.state;
+    st.settings = st.settings || {};
+    if (!Array.isArray(st.settings.coverLibrary)) st.settings.coverLibrary = [];
+    return st.settings.coverLibrary;
+  }
+
+  function refreshCoverLibCount() {
+    var el = $("#jili-coverlib-count");
+    if (el) el.textContent = coverLibrary().length + " 张";
+  }
+
+  function openCoverLibrary() {
+    var lib = coverLibrary();
+    var cards = lib.map(function (src, i) {
+      return '<div class="jl-clib-item" style="background-image:url(' + src + ')">' +
+        '<button type="button" class="jl-clib-del" data-jili-action="coverLibDel" data-id="' + i + '" aria-label="删除封面">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+        "</button></div>";
+    }).join("");
+    ui.modals.innerHTML = '<div class="jl-scrim" data-jili-scrim="1"><div class="jl-sheet jl-coverlib">' +
+      '<div class="jl-clib-head">' +
+        '<button type="button" class="jl-clib-back" data-jili-action="coverLibClose" aria-label="返回">' + ICONS.back + "</button>" +
+        "<b>视频封面库</b>" +
+        '<button type="button" class="jl-clib-done" data-jili-action="coverLibClose">完成</button>' +
+      "</div>" +
+      '<div class="jl-clib-body"><div class="jl-clib-grid">' +
+        '<label class="jl-clib-add"><input type="file" id="jili-cover-lib-file" accept="image/*" multiple hidden>' +
+          '<span class="jl-clib-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>' +
+          "<span>上传图片</span></label>" +
+        cards +
+      "</div></div>" +
+    "</div></div>";
+  }
+
+  function readCoverLibraryFiles(files) {
+    if (!files || !files.length) return;
+    var lib = coverLibrary();
+    var room = COVER_LIB_MAX - lib.length;
+    if (room <= 0) { toast("最多 " + COVER_LIB_MAX + " 张封面"); return; }
+    var picked = Array.prototype.slice.call(files, 0, room);
+    if (files.length > room) toast("最多 " + COVER_LIB_MAX + " 张封面");
+    var tasks = picked.map(function (file) {
+      return new Promise(function (resolve) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var ratio = 16 / 9;
+            var sw = img.width || 1, sh = img.height || 1, sx = 0, sy = 0;
+            if (sw / sh > ratio) { var nw = sh * ratio; sx = (sw - nw) / 2; sw = nw; }
+            else { var nh = sw / ratio; sy = (sh - nh) / 2; sh = nh; }
+            var outW = 720, outH = 405;
+            var cv = document.createElement("canvas");
+            cv.width = outW; cv.height = outH;
+            cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+            resolve(cv.toDataURL("image/jpeg", 0.8));
+          };
+          img.onerror = function () { resolve(""); };
+          img.src = reader.result;
+        };
+        reader.onerror = function () { resolve(""); };
+        reader.readAsDataURL(file);
+      });
+    });
+    Promise.all(tasks).then(function (arr) {
+      var added = 0;
+      arr.forEach(function (data) { if (data) { lib.push(data); added += 1; } });
+      if (!added) { toast("图片读取失败"); return; }
+      save();
+      refreshCoverLibCount();
+      if (document.querySelector(".jl-coverlib")) openCoverLibrary();
+    });
+  }
+
+  function refreshCrPreview(kind) {
+    var d = ovEl("creditor");
+    if (!d) return;
+    var cr = creatorOf(d.getAttribute("data-cid"));
+    if (!cr) return;
+    if (kind === "avatar") {
+      var prev = $("#jili-cr-avatar-prev", d);
+      if (!prev) return;
+      var tmpAv = crImgTmp["jili-cr-avatar"];
+      var custom = tmpAv !== undefined ? tmpAv : (cr.avatarCustom || "");
+      var ref = custom || "";
+      if (!ref && tmpAv === "") {
+        var baseCr = Object.assign({}, cr);
+        delete baseCr.avatarCustom;
+        ref = avatarRefOf(baseCr) || "";
+      }
+      prev.style.background = ref ? "url(" + ref + ") center/cover no-repeat" : defaultAvatarBG(cr.id);
+    } else {
+      var prev2 = $("#jili-cr-spacecover-prev", d);
+      if (!prev2) return;
+      var tmpCv = crImgTmp["jili-cr-spacecover"];
+      var custom2 = tmpCv !== undefined ? tmpCv : (cr.spaceCover || "");
+      prev2.style.background = custom2 ? "url(" + custom2 + ") center/cover no-repeat" : coverStyle("space:" + cr.id).replace(/^background:/, "");
+    }
   }
   function liveCoverReset(key) {
     studioCoverTmp = { key: key, data: "" };
@@ -1662,6 +1960,7 @@
     p.likes = Math.max(p.likes || 0, (r.stats && r.stats.likes) || 0);
     p.coins = Math.max(p.coins || 0, (r.stats && r.stats.coins) || 0);
     p.favs = Math.max(p.favs || 0, (r.stats && r.stats.favs) || 0);
+    p.shares = Math.max(p.shares || 0, (r.stats && r.stats.shares) || 0);
     var added = (r.danmaku || []).length;
     (r.danmaku || []).forEach(function (d) {
       st.danmaku.push({ postId: p.id, time: d.t, text: d.text, mode: "scroll", color: "", big: false, up: false, likes: 0 });
@@ -1687,7 +1986,6 @@
     (r.fanMail || []).forEach(function (m) {
       st.fanMail.push(C.makeFanMail({ fanName: m.name, postId: p.id, text: m.text }));
     });
-    st.fans = (Number(st.fans) || 0) + (r.newFans || 0);
     save();
   }
 
@@ -1885,36 +2183,37 @@
   function renderFollow() {
     var st = S.state;
     var cmap = creatorMap();
+    var allIds = (st.creators || []).map(function (c) { return String(c.id); }).filter(function (id) { return !!cmap[id]; });
+    if (!allIds.length) allIds = Object.keys(cmap);
     var followIds = (st.following || []).filter(function (id) { return !!cmap[id]; });
-    var visits = st.recentVisits || {};
     var followedAt = st.followedAt || {};
-    followIds.sort(function (a, b) {
-      var av = Number(visits[a] || visits[String(a)] || 0);
-      var bv = Number(visits[b] || visits[String(b)] || 0);
-      if (av !== bv) return bv - av;
+    allIds.sort(function (a, b) {
+      var af = followIds.indexOf(a) >= 0 ? 1 : 0;
+      var bf = followIds.indexOf(b) >= 0 ? 1 : 0;
+      if (af !== bf) return bf - af;
       return (Number(followedAt[b]) || 0) - (Number(followedAt[a]) || 0);
     });
     var posts = (st.posts || []).filter(function (p) {
-      return p.kind === "video" && followIds.some(function (id) { return String(p.creatorId) === String(id); });
+      return p.kind === "video" && allIds.some(function (id) { return String(p.creatorId) === String(id); });
     }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
 
     var body;
-    if (!followIds.length) {
+    if (!allIds.length) {
       body = '<div class="jl-follow-empty"><span>' + ICONS.follow + "</span>" +
-        "<b>还没有关注 UP 主</b></div>";
+        "<b>还没有 UP 主</b></div>";
     } else {
-      var avatars = followIds.map(function (id) {
+      var avatars = allIds.map(function (id) {
         var cr = cmap[id];
         return '<button class="jl-follow-avatar" data-jili-action="openSpace" data-id="' + esc(id) + '">' +
           '<span class="jl-follow-avatarwrap">' + avHTML(cr, 58) +
             (cr.liveNow ? '<i class="jl-follow-live">直播中</i>' : "") + "</span>" +
           '<b class="jl-one">' + esc(cr.name) + "</b></button>";
       }).join("");
-      body = '<section class="jl-follow-recent"><div class="jl-follow-secthead"><b>最常访问</b><span>' + followIds.length + " 人关注</span></div>" +
+      body = '<section class="jl-follow-recent"><div class="jl-follow-secthead"><b>全部 UP 主</b><span>' + allIds.length + " 位</span></div>" +
         '<div class="jl-follow-avatars">' + avatars + "</div></section>" +
-        '<section class="jl-follow-updates"><div class="jl-follow-updatehead"><i>' + ICONS.broadcast + "</i><b>你常看的 UP 主更新了</b></div>" +
+        '<section class="jl-follow-updates"><div class="jl-follow-updatehead"><i>' + ICONS.broadcast + "</i><b>UP 主视频</b></div>" +
         (posts.length ? posts.map(function (p) { return followVideoHTML(p, cmap[p.creatorId]); }).join("")
-          : '<div class="jl-empty"><p>关注的 UP 主还没有发布视频</p></div>') + "</section>";
+          : '<div class="jl-empty"><p>UP 主还没有发布视频</p></div>') + "</section>";
     }
     ui.main.classList.add("jl-follow-main");
     ui.main.innerHTML = titlebar("关注", "manage") + '<div class="jl-scroll with-tabbar jl-follow-page">' + body + "</div>";
@@ -2297,19 +2596,29 @@
 
   function shareVideoHTML(p) {
     var by = creatorOf(p.creatorId);
-    var ct = esc(feedCoverText(p.coverText)).replace(/\n/g, "<br>");
     var cover = feedCoverStyle(p, feedGradientForPost(p));
-    return '<div style="display:flex;align-items:center;gap:10px;width:238px;padding:10px;box-sizing:border-box;background:#fff;border-radius:8px;color:#181818;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif">' +
-      '<div style="flex:1;min-width:0">' +
-        '<div style="font-size:calc(14px * var(--app-font-scale, 1));line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' + esc(p.title) + "</div>" +
-        '<div style="display:flex;align-items:center;gap:4px;margin-top:8px;font-size:calc(12px * var(--app-font-scale, 1));color:#8a8a8a;white-space:nowrap;overflow:hidden">' +
-          '<span style="display:inline-grid;place-items:center;width:14px;height:14px;border-radius:3px;background:#00aeec;color:#fff;font-size:calc(9px * var(--app-font-scale, 1))">▶</span>' +
-          '<span style="overflow:hidden;text-overflow:ellipsis">叽哩叽哩 · ' + esc(by ? by.name : "UP 主") + "</span></div>" +
+    var cov = esc(feedCoverText(p.coverText)).replace(/\n/g, "<br>");
+    return '<div style="width:250px;max-width:100%;box-sizing:border-box;padding:14px 14px 11px;border-radius:10px;background:#fff;color:#1a1a1a;box-shadow:0 1px 4px rgba(0,0,0,.06);font-family:-apple-system,BlinkMacSystemFont,\'PingFang SC\',\'Helvetica Neue\',Arial,sans-serif">' +
+      '<div style="display:flex;align-items:flex-start;gap:12px">' +
+        '<div style="flex:1;min-width:0">' +
+          '<div style="font-size:calc(16px * var(--app-font-scale, 1));line-height:1.38;font-weight:600;color:#151618;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word">' + esc(p.title) + "</div>" +
+          '<div style="margin-top:10px;font-size:calc(12.5px * var(--app-font-scale, 1));line-height:1.5;color:#8a8d92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">UP主：' + esc(by ? by.name : "UP 主") + "</div>" +
+          '<div style="margin-top:1px;font-size:calc(12.5px * var(--app-font-scale, 1));line-height:1.5;color:#8a8d92">播放：' + esc(fmtN(p.play || 0)) + "</div>" +
+        "</div>" +
+        '<div style="position:relative;width:64px;height:64px;flex:none;border-radius:5px;overflow:hidden;' + cover + '">' +
+          (cov ? '<b style="position:absolute;left:2px;right:2px;top:50%;transform:translateY(-50%);text-align:center;font-size:calc(12px * var(--app-font-scale, 1));line-height:1.18;font-weight:900;letter-spacing:.5px;color:' + coverInkOf(p.seed) + ';text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 8px rgba(0,0,0,.25);word-break:break-all">' + cov + "</b>" : "") +
+          '<span style="position:absolute;' + (cov ? "right:4px;bottom:4px" : "inset:0;display:grid;place-items:center") + '">' +
+            '<svg viewBox="0 0 36 36" width="' + (cov ? 18 : 31) + '" height="' + (cov ? 18 : 31) + '" style="display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))"><circle cx="18" cy="18" r="12.5" fill="rgba(0,0,0,.18)" stroke="#fff" stroke-width="2"/><path d="M15.3 12.2l9.4 5.8-9.4 5.8z" fill="#fff"/></svg>' +
+          "</span>" +
+        "</div>" +
       "</div>" +
-      '<div style="position:relative;width:64px;height:64px;flex:none;border-radius:6px;overflow:hidden;display:grid;place-items:center;' + cover + '">' +
-        (ct ? '<b style="max-width:100%;padding:0 4px;box-sizing:border-box;text-align:center;font-size:calc(12px * var(--app-font-scale, 1));line-height:1.2;color:#fff;text-shadow:0 1px 3px #000">' + ct + "</b>" : "") +
-        '<i style="position:absolute;left:4px;bottom:3px;font-style:normal;font-size:calc(10px * var(--app-font-scale, 1));color:#fff;text-shadow:0 1px 2px #000">' + fmtD(p.durationSec || 0) + "</i>" +
-      "</div></div>";
+      '<div style="display:flex;align-items:center;gap:5px;margin-top:10px">' +
+        '<span style="display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;background:#fb7299;flex:none">' +
+          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.3L6.2 4.1M16 6.3l1.8-2.2"/><rect x="3.5" y="6.8" width="17" height="13" rx="2.6"/><path d="M8.2 12.4v2.2M15.8 12.4v2.2"/></svg>' +
+        "</span>" +
+        '<span style="font-size:calc(11px * var(--app-font-scale, 1));line-height:1;color:#fb7299;letter-spacing:.2px">哔哩哔哩</span>' +
+      "</div>" +
+    "</div>";
   }
 
   /* 把视频的简介、台词/画面字幕整理成角色可读的内容摘要，供 AI 回复时参考 */
@@ -2337,44 +2646,156 @@
     return lines.join("\n").slice(0, 4000);
   }
 
+  var SHARE_SEL = {};
+
+  function shareCharsSorted() {
+    var list = wechatChars().slice();
+    list.sort(function (a, b) {
+      if (!!a.isPinned !== !!b.isPinned) return a.isPinned ? -1 : 1;
+      var ma = (a.history || []).reduce(function (m, x) { return Math.max(m, Number(x && x.timestamp) || 0); }, 0);
+      var mb = (b.history || []).reduce(function (m, x) { return Math.max(m, Number(x && x.timestamp) || 0); }, 0);
+      if (mb !== ma) return mb - ma;
+      return String(wechatCharName(a)).localeCompare(String(wechatCharName(b)), "zh-Hans-CN");
+    });
+    return list;
+  }
+
+  function shareWxBadge() {
+    return '<svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">' +
+      '<path d="M12.4 5.2C6.9 5.2 2.5 8.8 2.5 13.3c0 2.5 1.4 4.7 3.7 6.2l-.9 2.9 3.2-1.6c1.2.4 2.5.6 3.9.6.4 0 .8 0 1.2-.1-.3-.8-.4-1.6-.4-2.5 0-4.7 4.3-8.4 9.7-8.4.3 0 .7 0 1 .1-1.3-3.2-5.6-5.3-11.5-5.3z"/>' +
+      '<circle cx="8.9" cy="11.6" r="1.15" fill="#07c160"/><circle cx="15.6" cy="11.6" r="1.15" fill="#07c160"/>' +
+      '<path d="M29.5 18.3c0-3.8-3.6-6.8-8-6.8s-8 3-8 6.8 3.6 6.8 8 6.8c.9 0 1.8-.1 2.7-.4l2.8 1.5-.7-2.3c2-1.2 3.2-3.2 3.2-5.6z" opacity=".94"/>' +
+      '<circle cx="18.8" cy="17.5" r=".95" fill="#07c160"/><circle cx="23.9" cy="17.5" r=".95" fill="#07c160"/>' +
+    "</svg>";
+  }
+
+  function shareMoreIcon() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<circle cx="10" cy="8" r="3.1"/><path d="M3.8 19c0-3 2.8-5 6.2-5 1.2 0 2.4.3 3.3.8"/><path d="M18.5 12v6M15.5 15h6"/>' +
+    "</svg>";
+  }
+
+  function shareTargetHTML(ch) {
+    var nm = wechatCharName(ch);
+    return '<button type="button" class="jl-share-target" data-jili-action="shareToChar" data-id="' + esc(ch.id) + '">' +
+      avHTML({ id: ch.id, name: nm, avatarRef: ch.avatar }, 52) +
+      '<span class="jl-share-tname">' + esc(nm) + "</span></button>";
+  }
+
   function openShareSheet() {
     if (!player) return;
     var list = wechatChars();
-    if (!list.length) { toast("还没有可以分享的角色"); return; }
-    openModal("<h3>分享给角色</h3>" + list.map(function (ch) {
-      var nm = wechatCharName(ch);
-      return '<div class="jl-crow" data-jili-action="shareToChar" data-id="' + esc(ch.id) + '">' +
-        avHTML({ id: ch.id, name: nm, avatarRef: ch.avatar }, 40) +
-        '<span class="jili-rowb"><b class="jl-one">' + esc(nm) + "</b><span>微信 · 发给 TA</span></span>" +
-        '<span class="jl-tagline">发送</span></div>';
-    }).join(""));
+    if (!list.length) { toast("还没有可以分享的好友"); return; }
+    var sorted = shareCharsSorted();
+    var recent = sorted.slice(0, 4);
+    var targets =
+      '<button type="button" class="jl-share-target" data-jili-action="sharePickerOpen">' +
+        '<span class="jl-share-wx">' + shareWxBadge() + "</span>" +
+        '<span class="jl-share-tname">微信好友</span></button>' +
+      recent.map(shareTargetHTML).join("") +
+      (list.length > recent.length
+        ? '<button type="button" class="jl-share-target" data-jili-action="sharePickerOpen">' +
+            '<span class="jl-share-more">' + shareMoreIcon() + "</span>" +
+            '<span class="jl-share-tname">更多</span></button>'
+        : "");
+    ui.modals.innerHTML = '<div class="jl-scrim" data-jili-scrim="1"><div class="jl-sheet jl-share-sheet">' +
+      '<div class="jl-share-head"><b>分享</b>' +
+        '<button type="button" class="jl-share-close" data-jili-action="shareClose" aria-label="关闭">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+        "</button></div>" +
+      '<div class="jl-share-targets">' + targets + "</div>" +
+    "</div></div>";
   }
 
-  function shareVideoToChar(cid) {
-    if (!player) return;
-    var ch = wechatChars().filter(function (x) { return String(x.id) === String(cid); })[0];
-    if (!ch) return;
+  function openSharePicker() {
+    var list = shareCharsSorted();
+    if (!list.length) { toast("还没有可以分享的好友"); return; }
+    SHARE_SEL = {};
+    var rows = list.map(function (ch) {
+      var nm = wechatCharName(ch);
+      return '<button type="button" class="jl-spk-row" role="checkbox" aria-checked="false" data-jili-action="sharePick" data-id="' + esc(ch.id) + '">' +
+        avHTML({ id: ch.id, name: nm, avatarRef: ch.avatar }, 44) +
+        '<span class="jl-spk-name">' + esc(nm) + "</span>" +
+        '<span class="jl-spk-chk"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.4 4.4L19 7.2"/></svg></span>' +
+      "</button>";
+    }).join("");
+    ui.modals.innerHTML = '<div class="jl-scrim" data-jili-scrim="1"><div class="jl-sheet jl-share-picker">' +
+      '<div class="jl-spk-head">' +
+        '<button type="button" class="jl-spk-cancel" data-jili-action="sharePickerBack">取消</button>' +
+        "<b>选择好友</b>" +
+        '<button type="button" class="jl-spk-send" id="jili-spk-send" data-jili-action="sharePickerSend" disabled>发送</button>' +
+      "</div>" +
+      '<div class="jl-spk-list">' + rows + "</div>" +
+    "</div></div>";
+  }
+
+  function sharePickCount() {
+    var n = 0;
+    for (var k in SHARE_SEL) if (SHARE_SEL[k]) n++;
+    var b = document.getElementById("jili-spk-send");
+    if (b) { b.textContent = n ? "发送 (" + n + ")" : "发送"; b.disabled = !n; }
+    return n;
+  }
+
+  function toggleSharePick(cid, btn) {
+    if (SHARE_SEL[cid]) delete SHARE_SEL[cid]; else SHARE_SEL[cid] = 1;
+    var on = !!SHARE_SEL[cid];
+    if (btn) {
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-checked", on ? "true" : "false");
+    }
+    sharePickCount();
+  }
+
+  function sendSharePicker() {
+    var ids = Object.keys(SHARE_SEL).filter(function (k) { return SHARE_SEL[k]; });
+    if (!ids.length) return;
+    shareVideoToChars(ids);
+  }
+
+  function shareVideoToChars(ids) {
+    if (!player || !ids || !ids.length) return;
     var p = player.post;
-    var msg = {
-      id: "msg_" + Date.now(), role: "user",
-      content: "[分享视频] " + p.title,
-      parts: [{ type: "html", text: shareVideoHTML(p) }],
-      aiContext: videoSummaryForAI(p),
-      timestamp: Date.now()
-    };
-    ch.history = ch.history || [];
-    ch.history.push(msg);
+    var chars = wechatChars();
+    var sent = [];
+    var now = Date.now();
+    ids.forEach(function (cid, i) {
+      var ch = null;
+      for (var j = 0; j < chars.length; j++) {
+        if (String(chars[j].id) === String(cid)) { ch = chars[j]; break; }
+      }
+      if (!ch) return;
+      var msg = {
+        id: "msg_" + (now + i), role: "user",
+        content: "[分享视频] " + p.title,
+        parts: [{ type: "html", text: shareVideoHTML(p) }],
+        aiContext: videoSummaryForAI(p),
+        timestamp: now + i
+      };
+      ch.history = ch.history || [];
+      ch.history.push(msg);
+      sent.push(ch);
+    });
+    if (!sent.length) return;
     if (typeof saveData === "function") saveData();
     if (typeof renderChatList === "function") renderChatList();
-    p.shares = (p.shares || 0) + 1;
+    p.shares = (p.shares || 0) + sent.length;
     save();
+    SHARE_SEL = {};
     closeModal();
-    currentChatId = ch.id;
-    currentChatType = "private";
-    if (typeof openChatRoom === "function") openChatRoom(ch.id, "private");
-    toast("已分享给 " + wechatCharName(ch));
     updateActNums();
+    if (sent.length === 1) {
+      var ch0 = sent[0];
+      currentChatId = ch0.id;
+      currentChatType = "private";
+      if (typeof openChatRoom === "function") openChatRoom(ch0.id, "private");
+      toast("已分享给 " + wechatCharName(ch0));
+    } else {
+      toast("已分享给 " + sent.length + " 位好友");
+    }
   }
+
+  function shareVideoToChar(cid) { shareVideoToChars([cid]); }
 
   /* 求联系方式结果处理：give 出联系卡等用户点；ask 自动走变角色（mie 无"新的朋友"审批流） */
   function handleContactResult(cid, contact) {
@@ -2409,7 +2830,7 @@
     var stats = [
       ["动态", myPosts.length, "meDyn"],
       ["关注", (st.following || []).length, "goFollow"],
-      ["充电中", (st.charged || []).filter(function (c) { return c.until > Date.now(); }).length, "meCharged"]
+      ["粉丝", Number(st.fans) || 0, ""]
     ];
     var icons = [
       ["offline", ICONS.download, "离线缓存"],
@@ -2419,19 +2840,28 @@
     ];
     var serv = [
       ["mylive", ICONS.broadcast, "我的直播"],
-      ["manuscripts", ICONS.document, "稿件管理"],
       ["workshop", ICONS.sparkle, "主播工坊"],
-      ["dynamic", ICONS.edit, "发动态"]
+      ["charge", ICONS.lightning, "我的充电"]
     ];
     var myServ = [
       ["wallet", ICONS.wallet, "我的钱包"],
-      ["charge", ICONS.lightning, "我的充电"],
       ["settings", ICONS.gear, "设置"]
     ];
+    var crIcons = [
+      ["creator", ICONS.crlamp, "创作中心"],
+      ["manuscripts", ICONS.crdoc, "稿件管理"],
+      ["earn", ICONS.crbag, "创作激励"],
+      ["rewards", ICONS.crflag, "有奖活动"]
+    ];
     var ident = meIdentity();
-    var html = '<div class="jl-mehead"><div class="jl-meid">' + avHTML({ id: pubId(), name: ident.name, avatarRef: ident.avatarRef }, 68) +
+    var meDark = !!(st.settings && st.settings.darkMode);
+    var html = '<div class="jl-mehead">'
+      + '<div class="jl-metools">'
+      + '<button class="jl-iconbtn jl-themebtn" data-jili-action="toggleTheme" aria-label="' + (meDark ? "切换到日间" : "切换到夜间") + '">' + (meDark ? ICONS.sun : ICONS.moon) + "</button>"
+      + '</div>'
+      + '<div class="jl-meid">' + avHTML({ id: pubId(), name: ident.name, avatarRef: ident.avatarRef }, 68) +
       '<div><div class="nm"><b>' + esc(ident.name) + '</b><span class="jl-lv">LV' + lv + "</span>" +
-      '<button class="jl-switchu" data-jili-action="switchUser">切换账号</button></div>' +
+      "</div>" +
       '<div class="jl-coins"><span>叽币 <b>' + (st.jibi || 0).toLocaleString() + "</b></span><span>硬币 <b>" + (st.coin || 0) + "</b></span></div></div></div>" +
       '<div class="jl-stats">' + stats.map(function (s) {
         return '<button data-jili-action="' + s[2] + '"><b>' + s[1] + "</b><span>" + s[0] + "</span></button>";
@@ -2441,20 +2871,21 @@
       '<div class="jl-icongrid blue">' + icons.map(function (ic) {
         return '<button data-jili-action="openList" data-id="' + ic[0] + '"><span class="jl-ic-svg">' + ic[1] + "</span><span>" + ic[2] + "</span></button>";
       }).join("") + "</div>" +
-      '<div class="jl-sect"><div class="jl-secthead"><b>创作中心</b><span>数据中心</span>' +
-      '<button class="jl-btn sm" data-jili-action="openUpload">发布</button></div>' +
-      '<div class="jl-earn"><div><p>创作激励 · 可提现</p><div class="v">¥ ' + Number(st.earnings || 0).toFixed(2) + "</div><p>今日已提 ¥" + todayWithdrawOf().toFixed(2) + "</p></div>" +
-      '<button class="jl-btn sm" data-jili-action="withdraw">提现</button></div></div>' +
+      '<div class="jl-sect jl-crsect"><div class="jl-secthead jl-crhead"><b>创作中心</b>' +
+      '<button class="jl-pubbtn" data-jili-action="openUpload">' + ICONS.upload + "<span>发布</span></button></div>" +
+      '<div class="jl-icongrid jl-crgrid">' + crIcons.map(function (ic) {
+        return '<button data-jili-action="' + ({ creator: "openCreatorCenter", manuscripts: "openManuscripts", earn: "openEarnPage", rewards: "openRewardPage" }[ic[0]]) + '"><span class="jl-ic-svg">' + ic[1] + "</span><span>" + ic[2] + "</span></button>";
+      }).join("") + "</div></div>" +
       '<div class="jl-sect"><div class="jl-secthead"><b>我的服务</b></div>' +
       '<div class="jl-icongrid">' + serv.map(function (ic) {
-        return '<button data-jili-action="' + ({ mylive: "myLive", manuscripts: "openManuscripts", workshop: "openWorkshop", dynamic: "openDynModal" }[ic[0]]) + '"><span class="jl-ic-svg">' + ic[1] + "</span><span>" + ic[2] + "</span></button>";
+        return '<button data-jili-action="' + ({ mylive: "myLive", manuscripts: "openManuscripts", workshop: "openWorkshop", dynamic: "openDynModal", charge: "openChargePage" }[ic[0]]) + '"><span class="jl-ic-svg">' + ic[1] + "</span><span>" + ic[2] + "</span></button>";
       }).join("") + "</div></div>" +
       '<div class="jl-sect"><div class="jl-secthead"><b>更多服务</b></div>' +
       '<div class="jl-icongrid">' + myServ.map(function (ic) {
         return '<button data-jili-action="' + ({ wallet: "openWallet", charge: "openChargePage", settings: "openSettings" }[ic[0]]) + '"><span class="jl-ic-svg">' + ic[1] + "</span><span>" + ic[2] + "</span></button>";
       }).join("") + "</div></div>";
 
-    ui.main.innerHTML = titlebar("我的", "gear") + '<div class="jl-scroll with-tabbar">' + html + "</div>";
+    ui.main.innerHTML = '<div class="jl-scroll jl-me-scroll with-tabbar">' + html + "</div>";
   }
 
   /* ================= 列表页 sm（历史/收藏/稍后） ================= */
@@ -2497,7 +2928,7 @@
   }
   function renderSpacePage(cid) {
     var st = S.state;
-    var cr = creatorOf(cid);
+    var cr = creatorOf(cid) || (String(cid) === String(pubId()) ? meAsCreator() : null);
     if (!cr) { toast("找不到这位 UP 主"); return; }
     var followed = isFollowed(cid);
     var charged = !!C.chargedOf(st, cid);
@@ -2514,36 +2945,42 @@
     var bioShort = bio.length > 40 ? bio.slice(0, 40) + "…" : bio;
     var ipLoc = cmRegion(cr.name);
 
+    var spaceBannerStyle = cr.spaceCover ? "background:url(" + cr.spaceCover + ") center/cover no-repeat" : coverStyle("space:" + cr.id);
     var body =
-      '<div class="jlsp-banner" style="' + coverStyle("space:" + cr.id) + '">' +
-        '<button class="jlsp-back" data-jili-action="back" aria-label="返回">‹</button>' +
-        '<button class="jlsp-dm" data-jili-action="dmOpen" data-id="' + esc(cid) + '" aria-label="私信">✉</button>' +
+      '<div class="jlsp-banner" style="' + spaceBannerStyle + '">' +
+        '<button class="jlsp-icbtn jlsp-back" data-jili-action="back" aria-label="返回">' + ICONS.back + "</button>" +
+        '<div class="jlsp-topacts">' +
+          '<button class="jlsp-icbtn" data-jili-action="dmOpen" data-id="' + esc(cid) + '" aria-label="私信">' + ICONS.spDm + "</button>" +
+          '<button class="jlsp-icbtn" data-jili-action="spaceSearch" aria-label="搜索">' + ICONS.search + "</button>" +
+        "</div>" +
       "</div>" +
       '<div class="jlsp-info">' +
-        '<div class="jlsp-avrow">' +
-          avHTML(cr, 80) +
-          '<div class="jlsp-stats">' +
-            '<span><b>' + fmtN(cr.fans || 0) + '</b>粉丝</span>' +
-            '<span><b>' + fmtN(likesSum) + '</b>获赞</span>' +
-            '<span><b>' + vids.length + '</b>投稿</span>' +
+        '<div class="jlsp-top">' +
+          '<div class="jlsp-avwrap">' + avHTML(cr, 88) + "</div>" +
+          '<div class="jlsp-topright">' +
+            '<div class="jlsp-stats">' +
+              '<span><b>' + fmtN(cr.fans || 0) + '</b>粉丝</span>' +
+              '<span><b>' + fmtN(likesSum) + '</b>获赞</span>' +
+              '<span><b>' + vids.length + '</b>投稿</span>' +
+            "</div>" +
+            '<div class="jlsp-btnrow">' +
+              '<button class="jlsp-charge" data-jili-action="dmCharge" data-id="' + esc(cid) + '"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2 4.6 13.6h6l-.8 8.4 8.6-11.8h-6z"/></svg>' + (charged ? "已充电" : "充电") + "</button>" +
+              '<button class="jlsp-follow' + (followed ? " off" : "") + '" data-jili-action="followToggle" data-id="' + esc(cid) + '">' + (followed ? "已关注" : "+ 关注") + "</button>" +
+            "</div>" +
           "</div>" +
         "</div>" +
-        '<div class="jlsp-btnrow">' +
-          '<button class="jlsp-charge" data-jili-action="dmCharge" data-id="' + esc(cid) + '">' + (charged ? " 已充电" : "⚡ 充电") + "</button>" +
-          '<button class="jlsp-follow' + (followed ? " off" : "") + '" data-jili-action="followToggle" data-id="' + esc(cid) + '">' + (followed ? "已关注" : "+ 关注") + "</button>" +
-        "</div>" +
-        (contactState(cr) === "given"
-          ? '<div class="jili-btnrow" style="padding:0 16px 4px"><button class="jl-btn" style="flex:1" data-jili-action="addFriend" data-id="' + esc(cid) + '">加为聊天好友</button></div>'
-          : "") +
         '<div class="jlsp-name"><b>' + esc(cr.name) + "</b>" +
           '<span class="jlsp-lv lv' + lv + '">LV' + lv + "</span>" +
           (isYearly ? '<span class="jlsp-badge">年度大会员</span>' : "") +
         "</div>" +
         (bio ? '<div class="jlsp-bio">' + esc(bioShort) + (bio.length > 40 ? ' <a class="jlsp-biodet" data-jili-action="bioToggle">详情</a>' : "") + "</div>" : "") +
-        '<div class="jlsp-ip">IP属地：' + esc(ipLoc) + "</div>" +
-        (chargeCount ? '<div class="jlsp-chargebar"><span>⚡ 充电</span><span>' + chargeCount + "人充电</span></div>" : "") +
+        '<div class="jlsp-ip"><span class="jlsp-iplabel">IP</span>属地：' + esc(ipLoc) + "</div>" +
+        (contactState(cr) === "given"
+          ? '<div class="jili-btnrow jlsp-addfriend"><button class="jl-btn" style="flex:1" data-jili-action="addFriend" data-id="' + esc(cid) + '">加为聊天好友</button></div>'
+          : "") +
         fanStripHTML(cr) +
         fanMineHTML(cr) +
+        (chargeCount ? '<div class="jlsp-chargebar"><span>充电</span><span>' + chargeCount + "人充电</span></div>" : "") +
       "</div>" +
       '<div class="jlsp-tabs">' +
         '<button class="' + (SPACE_SEG === "home" ? "on" : "") + '" data-jili-action="spaceSeg" data-id="home">主页</button>' +
@@ -2558,8 +2995,8 @@
         : function (a, b) { return (b.at || 0) - (a.at || 0); });
       body +=
         '<div class="jlsp-sub">' +
-          '<button class="jlsp-playall" data-jili-action="spacePlayAll" data-id="' + esc(cid) + '">▶ 播放全部</button>' +
-          '<button class="jlsp-sort" data-jili-action="spaceSort">' + (SPACE_SORT === "new" ? "最新发布" : "最多播放") + " ▾</button>" +
+          '<button class="jlsp-playall" data-jili-action="spacePlayAll" data-id="' + esc(cid) + '"><span class="jlsp-playico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 5.2v13.6L19 12z"/></svg></span>播放全部</button>' +
+          '<button class="jlsp-sort" data-jili-action="spaceSort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h7"/></svg>' + (SPACE_SORT === "new" ? "最新发布" : "最多播放") + "</button>" +
         "</div>" +
         '<div class="jlsp-list">' +
         (sorted.length ? sorted.map(function (p, i) {
@@ -2571,9 +3008,10 @@
             "</span>" +
             '<div class="jlsp-vcol">' +
               '<b class="jlsp-vtitle">' + esc(p.title) + "</b>" +
-              '<div class="jlsp-vmeta"><span>' + ago(p.at) + "</span><span>▷ " + fmtN(p.play || 0) + "</span><span>💬 " + (p.comments || []).length + "</span></div>" +
+              '<div class="jlsp-vdate">' + ago(p.at) + "</div>" +
+              '<div class="jlsp-vmeta"><span>' + ICONS.vplay + fmtN(p.play || 0) + "</span><span>" + ICONS.vdm + (p.comments || []).length + "</span></div>" +
             "</div>" +
-            '<button class="jlsp-vmenu" data-jili-action="vFav" data-id="' + esc(p.id) + '" aria-label="收藏">⋮</button>' +
+            '<button class="jlsp-vmenu" data-jili-action="vFav" data-id="' + esc(p.id) + '" aria-label="收藏">' + ICONS.more + "</button>" +
           "</div>";
         }).join("") : '<div class="jl-empty"><p>还没有投稿，刷新首页看看</p></div>') +
         "</div>";
@@ -2602,7 +3040,7 @@
     if (d) { d.setAttribute("data-cid", cid); d.innerHTML = html; }
     else { d = pushOv("space", html, 36); d.setAttribute("data-cid", cid); }
     d.className = "jl-root jili-spaceov";
-    d.style.background = "#111";
+    d.style.background = "";
   }
 
   /* ================= 稿件管理 Pu / 主播工坊 vc ================= */
@@ -2627,6 +3065,69 @@
     else pushOv("manuscripts", html, 36);
   }
 
+  function openCreatorCenter() {
+    var st = S.state;
+    var posts = myPosts();
+    var plays = posts.reduce(function (s, p) { return s + (Number(p.play) || 0); }, 0);
+    var fans = Number(st.fans) || 0;
+    var earn = Number(st.earnings) || 0;
+    var rows = posts.slice(0, 3).map(function (p) {
+      return '<div class="jl-lib-row"><button class="jl-row" data-jili-action="openPost" data-id="' + esc(p.id) + '">' +
+        '<span class="jili-thumb" style="' + coverStyle(p.seed) + '"></span>' +
+        '<span class="jili-rowb"><b>' + esc(p.title) + "</b><span>" + (p.kind === "video" ? "视频" : "动态") + " · " + fmtN(p.play || 0) + "播放</span><span>" + ago(p.at) + "</span></span></button></div>";
+    }).join("");
+    var html = titlebar("创作中心") + '<div class="jl-scroll">' +
+      '<div class="jl-sect"><div class="jl-secthead"><b>数据概览</b></div><div class="jl-crstats">' +
+      '<div class="jl-crstat"><b>' + fmtN(fans) + '</b><span>粉丝</span></div>' +
+      '<div class="jl-crstat"><b>' + posts.length + '</b><span>稿件</span></div>' +
+      '<div class="jl-crstat"><b>' + fmtN(plays) + '</b><span>播放</span></div>' +
+      '<div class="jl-crstat"><b>¥' + earn.toFixed(2) + '</b><span>创作激励</span></div>' +
+      '</div></div>' +
+      '<div class="jl-sect"><div class="jl-secthead"><b>最近稿件</b><button class="more" data-jili-action="openManuscripts">全部 ›</button></div>' +
+      (rows || '<div class="jl-empty"><p>还没有稿件</p></div>') + '</div></div>';
+    var d = ovEl("creatorcenter");
+    if (d) d.innerHTML = html;
+    else pushOv("creatorcenter", html, 36);
+  }
+
+  function openEarnPage() {
+    var st = S.state;
+    var earn = Math.round((Number(st.earnings) || 0) * 100) / 100;
+    var txRows = walletTxOf().filter(function (t) { return t && String(t.title || "").indexOf("创作激励") >= 0; }).slice(0, 20).map(function (t) {
+      var d = new Date(t.time || Date.now());
+      var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+      return '<div class="jl-lib-row"><div class="jl-row"><span class="jili-rowb"><b>' + esc(t.title || "创作激励") + "</b><span>" + esc(t.subtitle || "") + "</span><span>" +
+        (d.getMonth() + 1) + "月" + d.getDate() + "日 " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + "</span></span></div>" +
+        '<b style="color:#e8841a">¥' + Math.abs(Number(t.amount) || 0).toFixed(2) + "</b></div>";
+    }).join("");
+    var html = titlebar("创作激励") + '<div class="jl-scroll">' +
+      '<div class="jl-sect"><div class="jl-secthead"><b>可提现</b></div>' +
+      '<div class="jl-earn jl-earn-lg"><div><p>创作激励 · 可提现</p><div class="v">¥ ' + earn.toFixed(2) + "</div><p>今日已提 ¥" + todayWithdrawOf().toFixed(2) + "</p></div>" +
+      '<button class="jl-btn sm" data-jili-action="withdraw">提现</button></div></div>' +
+      '<div class="jl-sect"><div class="jl-secthead"><b>提现记录</b></div>' +
+      (txRows || '<div class="jl-empty"><p>暂无提现记录</p></div>') + "</div></div>";
+    var d = ovEl("earn");
+    if (d) d.innerHTML = html;
+    else pushOv("earn", html, 36);
+  }
+
+  function openRewardPage() {
+    var acts = [
+      { t: "新人投稿激励", tag: "进行中", d: "发布首个视频稿件，最高可得 100 元创作激励", r: "最高 ¥100" },
+      { t: "热门话题创作季", tag: "进行中", d: "带话题投稿，优质稿件额外获得流量扶持", r: "流量扶持" }
+    ];
+    var html = titlebar("有奖活动") + '<div class="jl-scroll">' +
+      '<div class="jl-sect"><div class="jl-secthead"><b>进行中的活动</b></div>' +
+      acts.map(function (a) {
+        return '<div class="jl-rwitem"><div class="jl-rwtop"><b>' + esc(a.t) + '</b><span class="jl-rwtag">' + esc(a.tag) + "</span></div>" +
+          "<p>" + esc(a.d) + "</p>" +
+          '<div class="jl-rwfoot"><span class="jl-rwreward">' + esc(a.r) + '</span><button class="jl-btn sm" data-jili-action="openUpload">去投稿</button></div></div>';
+      }).join("") + "</div></div>";
+    var d = ovEl("rewards");
+    if (d) d.innerHTML = html;
+    else pushOv("rewards", html, 36);
+  }
+
   /* ================= 主播工坊（三页签） ================= */
 
   var WS_TABS = [["mine", "我的主播"], ["make", "手动捏"], ["chars", "角色"]];
@@ -2647,13 +3148,35 @@
   function wsMineHTML() {
     var st = S.state;
     var rows = (st.creators || []).map(function (cr) {
-      return '<div class="jl-lib-row"><button class="jl-row" data-jili-action="openSpace" data-id="' + esc(cr.id) + '">' +
+      return '<div class="jl-lib-row"><button class="jl-row" data-jili-action="openSpace" data-jili-longpress="creator" data-id="' + esc(cr.id) + '">' +
         avHTML(cr, 52) +
         '<span class="jili-rowb"><b>' + esc(cr.name) + "</b><span>" + fmtN(cr.fans || 0) + " 粉丝 · " + typeName(cr.type) + (cr.area ? " · " + areaName(cr.area) : "") + "</span><span>" + esc(cr.persona || "") + "</span></span></button>" +
-        '<button class="jl-btn sm ghost" data-jili-action="creatorEdit" data-id="' + esc(cr.id) + '">编辑</button>' +
-        '<button class="jl-iconbtn" data-jili-action="creatorDelete" data-id="' + esc(cr.id) + '">🗑</button></div>';
+        '<button class="jl-btn sm ghost" data-jili-action="creatorEdit" data-id="' + esc(cr.id) + '">编辑</button></div>';
     }).join("");
     return rows || '<div class="jl-empty"><p>站里还没有 UP 主。</p></div>';
+  }
+
+  function confirmDeleteCreator(id) {
+    var cr2 = creatorOf(id);
+    if (!cr2) return;
+    askCenter("删除主播", "删除「" + cr2.name + "」？TA 的视频、动态和私信会一起删掉。", "删除").then(function (yes) {
+      if (!yes) return;
+      var cid = String(id);
+      var st = S.state;
+      st.creators = (st.creators || []).filter(function (x) { return String(x.id) !== cid; });
+      st.posts = (st.posts || []).filter(function (p) { return String(p.creatorId) !== cid; });
+      st.dmMessages = (st.dmMessages || []).filter(function (m) { return String(m.threadId || "").indexOf(":" + cid) < 0; });
+      st.dms = (st.dms || []).filter(function (t) { return String(t.creatorId) !== cid; });
+      st.liveRooms = (st.liveRooms || []).filter(function (r) { return String(r.creatorId) !== cid; });
+      if (Array.isArray(st.following)) st.following = st.following.filter(function (x) { return String(x) !== cid; });
+      if (Array.isArray(st.charged)) st.charged = st.charged.filter(function (x) { return String(x.creatorId) !== cid; });
+      if (st.followedAt) delete st.followedAt[cid];
+      /* 墓碑 + 手动创建账本：主状态万一没写进去，刷新后也不会复活 */
+      try { C.tombCreator(cid); C.dropAddedCreator(cid); } catch (e) { }
+      save();
+      openWorkshop();
+      toast("已删除");
+    });
   }
 
   function wsMakeHTML() {
@@ -2711,45 +3234,89 @@
     };
   }
 
+  function crFoldOpen(key) {
+    return CR_FOLD[key] !== undefined ? !!CR_FOLD[key] : (key === "media" || key === "base");
+  }
+
+  function crSectionHTML(key, title, body) {
+    var open = crFoldOpen(key);
+    return '<section class="cr-group cr-acc' + (open ? " open" : "") + '" data-crsec="' + key + '">' +
+      '<button type="button" class="cr-acc-head" data-jili-action="crFold" data-id="' + key + '" aria-expanded="' + (open ? "true" : "false") + '">' +
+        '<span class="cr-acc-title">' + title + '</span>' +
+        '<span class="cr-acc-meta"><i class="cr-chev">▾</i></span>' +
+      '</button>' +
+      '<div class="cr-acc-body"' + (open ? "" : " hidden") + ">" + body + "</div>" +
+    "</section>";
+  }
+
   function openCreatorEditor(cid) {
     var cr = creatorOf(cid);
     if (!cr) return;
+    CR_FOLD = {};
+    crImgTmp = {};
     var isChar = !!(cr.sourceCharId && (typeof db === "undefined" || (db.characters || []).some(function (c) { return String(c.id) === String(cr.sourceCharId); })));
     var gen = isChar ? workshopGenOf(cid) : null;
 
-    var typeChips = ["real", "faceless", "virtual", "radio"].map(function (t) {
-      return '<button type="button" class="ws-type' + (cr.type === t ? " on" : "") + '" data-jili-action="crType" data-id="' + t + '">' + typeName(t) + "</button>";
+    var typeOpts = ["real", "faceless", "virtual", "radio"].map(function (t) {
+      return '<option value="' + t + '"' + (cr.type === t ? " selected" : "") + ">" + typeName(t) + "</option>";
     }).join("");
     var areaOpts = Object.keys(JILI_AREA_NAMES).map(function (a) {
       return '<option value="' + a + '"' + (cr.area === a ? " selected" : "") + ">" + JILI_AREA_NAMES[a] + "</option>";
     }).join("");
     var visual = cr.visual || { img: false, vid: false };
 
+    var avatarShown = crImgTmp["jili-cr-avatar"] !== undefined ? crImgTmp["jili-cr-avatar"] : (cr.avatarCustom || "");
+    if (!avatarShown) avatarShown = avatarRefOf(cr) || "";
+    var avatarPrevStyle = "background:" + (avatarShown ? "url(" + avatarShown + ") center/cover no-repeat" : defaultAvatarBG(cr.id));
+    var spaceShown = crImgTmp["jili-cr-spacecover"] !== undefined ? crImgTmp["jili-cr-spacecover"] : (cr.spaceCover || "");
+    var spacePrevStyle = spaceShown ? "background:url(" + spaceShown + ") center/cover no-repeat" : coverStyle("space:" + cr.id);
+
     var parts = [];
-    parts.push('<div class="jili-segs cr-tabs"><button class="on">UP 主资料</button></div>');
     parts.push('<div class="jl-scroll jl-scroll-ws cr-form ws-form">');
 
+    /* 头像与个人页：一行一个设置，右侧小预览点击直接换图 */
+    var mediaBody =
+      '<div class="cr-media-list">' +
+        '<div class="cr-media-line">' +
+          '<div class="cr-media-info"><span class="cr-media-name">UP 主头像</span></div>' +
+          '<label class="cr-pickbox cr-avatar-pick" aria-label="更换 UP 主头像">' +
+            '<span id="jili-cr-avatar-prev" class="jl-av cr-avatar-prev" style="' + avatarPrevStyle + '"></span>' +
+            '<span class="cr-pick-badge">' + ICONS.camera + '</span>' +
+            '<input type="file" accept="image/*" id="jili-cr-avatar-file" class="cr-file-input">' +
+          '</label>' +
+        '</div>' +
+        '<div class="cr-media-line">' +
+          '<div class="cr-media-info"><span class="cr-media-name">个人页背景图</span></div>' +
+          '<label class="cr-pickbox cr-cover-pick" aria-label="更换个人页背景图">' +
+            '<span id="jili-cr-spacecover-prev" class="cr-cover-prev" style="' + spacePrevStyle + '"></span>' +
+            '<span class="cr-pick-badge cr-cover-badge">' + ICONS.camera + '</span>' +
+            '<input type="file" accept="image/*" id="jili-cr-spacecover-file" class="cr-file-input">' +
+          '</label>' +
+        '</div>' +
+      '</div>';
+    parts.push(crSectionHTML("media", "头像与个人页", mediaBody));
+
     /* 基础信息 */
-    parts.push('<div class="cr-group"><div class="cr-group-title">基础信息</div>');
-    parts.push('<div class="jl-field"><label>名字</label><input id="jili-cr-name" value="' + esc(cr.name) + '"></div>');
-    parts.push('<div class="jl-field"><label>类型</label><div class="jl-chips">' + typeChips + "</div></div>");
-    parts.push('<div class="jl-field"><label>画面来源</label><div class="jl-chips">' +
+    var baseBody =
+      '<div class="jl-field"><label>名字</label><input id="jili-cr-name" value="' + esc(cr.name) + '"></div>' +
+      '<div class="jl-field"><label>类型</label><select id="jili-cr-type">' + typeOpts + "</select></div>" +
+      '<div class="jl-field"><label>分区</label><select id="jili-cr-area">' + areaOpts + "</select></div>" +
+      '<div class="jl-field"><label>粉丝数</label><input id="jili-cr-fans" type="number" min="0" value="' + (Number(cr.fans) || 0) + '"></div>';
+    parts.push(crSectionHTML("base", "基础信息", baseBody));
+
+    /* 人设与直播 */
+    var personaBody =
+      '<div class="jl-field"><label>UP 主人设 / 直播风格</label><textarea id="jili-cr-persona" rows="3">' + esc(cr.persona || "") + "</textarea></div>" +
+      '<div class="jl-field"><label>口头禅</label><input id="jili-cr-catch" value="' + esc(cr.catchphrase || "") + '"></div>' +
+      '<div class="jl-field"><label>开播时间</label><input id="jili-cr-sched" value="' + esc(cr.schedule || "") + '" placeholder="例如：每周二、五 20:00"></div>' +
+      liveCoverFieldHTML(cr.liveCover || "", "jili-cr-livecover") +
+      '<div class="jl-field"><label>关注自动回复</label><textarea id="jili-cr-follow" rows="2">' + esc(cr.followReply || "") + "</textarea></div>";
+    parts.push(crSectionHTML("persona", "人设与直播", personaBody));
+
+    /* 外观与生图：角色来源只读（来自微信绘图工坊），手动捏可改 */
+    var visualBody = '<div class="jl-field"><label>画面来源</label><div class="jl-chips">' +
       '<button type="button" class="ws-src' + (visual.img ? " on" : "") + '" data-jili-action="crSrc" data-id="img">生图</button>' +
-      '<button type="button" class="ws-src' + (visual.vid ? " on" : "") + '" data-jili-action="crSrc" data-id="vid">生成视频</button></div></div>');
-    parts.push('<div class="jl-field"><label>分区</label><select id="jili-cr-area">' + areaOpts + "</select></div>");
-    parts.push('<div class="jl-field"><label>粉丝数</label><input id="jili-cr-fans" type="number" min="0" value="' + (Number(cr.fans) || 0) + '"></div>');
-    parts.push("</div>");
-
-    /* 人设与风格 */
-    parts.push('<div class="cr-group"><div class="cr-group-title">人设与风格</div>');
-    parts.push('<div class="jl-field"><label>UP 主人设 / 直播风格</label><textarea id="jili-cr-persona" rows="3">' + esc(cr.persona || "") + "</textarea></div>");
-    parts.push('<div class="jl-field"><label>口头禅</label><input id="jili-cr-catch" value="' + esc(cr.catchphrase || "") + '"></div>');
-    parts.push('<div class="jl-field"><label>开播时间</label><input id="jili-cr-sched" value="' + esc(cr.schedule || "") + '" placeholder="例如：每周二、五 20:00"></div>');
-    parts.push(liveCoverFieldHTML(cr.liveCover || "", "jili-cr-livecover"));
-    parts.push('<div class="jl-field"><label>关注自动回复</label><textarea id="jili-cr-follow" rows="2">' + esc(cr.followReply || "") + "</textarea></div>");
-    parts.push("</div>");
-
-    /* 外观/生图：角色来源只读（来自微信绘图工坊），手动捏可改 */
+      '<button type="button" class="ws-src' + (visual.vid ? " on" : "") + '" data-jili-action="crSrc" data-id="vid">生成视频</button></div></div>';
     if (isChar) {
       var gp = gen || { positive: "", negative: "", refs: [], enabled: false };
       var refHTML = gp.refs.length
@@ -2757,43 +3324,46 @@
             return '<span class="cr-ref"><img src="' + esc(r.src || "") + '" alt=""></span>';
           }).join("") + "</div>"
         : '<div class="cr-emptyref">暂无参考图</div>';
-      parts.push('<div class="cr-group"><div class="cr-group-title">生图配置 · 来自微信绘图工坊</div>');
-      parts.push('<div class="jl-field cr-readonly"><label>正面提示词</label><div class="cr-roval">' + esc(gp.positive || "未设置") + "</div></div>");
-      parts.push('<div class="jl-field cr-readonly"><label>负面提示词</label><div class="cr-roval">' + esc(gp.negative || "未设置") + "</div></div>");
-      parts.push('<div class="jl-field cr-readonly"><label>参考图 · ' + gp.refs.length + " 张</label>" + refHTML + "</div>");
-      parts.push("</div>");
+      visualBody += '<div class="cr-subhead">生图配置 · 来自微信绘图工坊</div>' +
+        '<div class="jl-field cr-readonly"><label>正面提示词</label><div class="cr-roval">' + esc(gp.positive || "未设置") + "</div></div>" +
+        '<div class="jl-field cr-readonly"><label>负面提示词</label><div class="cr-roval">' + esc(gp.negative || "未设置") + "</div></div>" +
+        '<div class="jl-field cr-readonly"><label>参考图 · ' + gp.refs.length + " 张</label>" + refHTML + "</div>";
     } else {
-      parts.push('<div class="cr-group"><div class="cr-group-title">外观</div>');
-      parts.push('<div class="jl-field"><label>外观提示词（生图 / 视频用，建议英文）</label><textarea id="jili-cr-looks" rows="2" placeholder="English description of face, hair, outfit, room…">' + esc(cr.looks || "") + "</textarea></div>");
-      parts.push("</div>");
+      visualBody += '<div class="jl-field"><label>外观提示词（生图 / 视频用，建议英文）</label><textarea id="jili-cr-looks" rows="2" placeholder="English description of face, hair, outfit, room…">' + esc(cr.looks || "") + "</textarea></div>";
     }
+    parts.push(crSectionHTML("visual", "外观与生图", visualBody));
 
     /* 粉丝团 */
-    parts.push('<div class="cr-group"><div class="cr-group-title">粉丝团</div>');
-    parts.push('<div class="jl-field"><label>粉丝名</label><input id="jili-cr-fanname" value="' + esc(cr.fanName || "") + '"></div>');
-    parts.push('<div class="jl-field"><label>粉丝怎么称呼你</label><input id="jili-cr-upnick" value="' + esc(cr.upNickname || "") + '" placeholder="例如：老师 / 老大 / 舰长们"></div>');
-    parts.push('<div class="jl-field"><label>粉丝牌名称</label><div class="jl-fc-medalrow"><input id="jili-cr-medal" value="' + esc(cr.medalName || "") + '" placeholder="默认取粉丝名前三个字">' +
-      fanMedalHTML({ name: cr.name, fanName: cr.fanName, medalName: cr.medalName }, 12, false) + "</div></div>");
-    parts.push('<button type="button" class="jl-fc-toggle" data-jili-action="crFanTitleToggle"><span>粉丝头衔 <small>' +
-      fanTitlesOf(cr).filter(function (x, i) { return String((cr.fanTitles || [])[i] || "").trim(); }).length + "/7</small></span><span>▾</span></button>");
-    parts.push('<div class="jl-fc-titles" id="jili-cr-titles" hidden>' + FAN_TIER_LV.map(function (lv, i) {
-      return '<label class="row"><span class="lv">Lv' + lv + (FAN_TIER_LV[i + 1] ? "-" + (FAN_TIER_LV[i + 1] - 1) : "+") + '</span>' +
-        '<input id="jili-cr-title-' + i + '" value="' + esc((cr.fanTitles || [])[i] || "") + '" placeholder="' + esc(FAN_TIER_DEF[i]) + '"></label>';
-    }).join("") + "</div>");
+    var fansBody =
+      '<div class="jl-field"><label>粉丝名</label><input id="jili-cr-fanname" value="' + esc(cr.fanName || "") + '"></div>' +
+      '<div class="jl-field"><label>粉丝怎么称呼你</label><input id="jili-cr-upnick" value="' + esc(cr.upNickname || "") + '" placeholder="例如：老师 / 老大 / 舰长们"></div>' +
+      '<div class="jl-field"><label>粉丝牌名称</label><div class="jl-fc-medalrow"><input id="jili-cr-medal" value="' + esc(cr.medalName || "") + '" placeholder="默认取粉丝名前三个字">' +
+        fanMedalHTML({ name: cr.name, fanName: cr.fanName, medalName: cr.medalName }, 12, false) + "</div></div>" +
+      '<button type="button" class="jl-fc-toggle" data-jili-action="crFanTitleToggle"><span>粉丝头衔 <small>' +
+        fanTitlesOf(cr).filter(function (x, i) { return String((cr.fanTitles || [])[i] || "").trim(); }).length + "/7</small></span><span>▾</span></button>" +
+      '<div class="jl-fc-titles" id="jili-cr-titles" hidden>' + FAN_TIER_LV.map(function (lv, i) {
+        return '<label class="row"><span class="lv">Lv' + lv + (FAN_TIER_LV[i + 1] ? "-" + (FAN_TIER_LV[i + 1] - 1) : "+") + '</span>' +
+          '<input id="jili-cr-title-' + i + '" value="' + esc((cr.fanTitles || [])[i] || "") + '" placeholder="' + esc(FAN_TIER_DEF[i]) + '"></label>';
+      }).join("") + "</div>";
+    parts.push(crSectionHTML("fans", "粉丝团", fansBody));
+
     parts.push("</div>");
 
-    parts.push('<div class="jili-btnrow"><button class="jl-btn big" data-jili-action="creatorSave" data-id="' + esc(cid) + '">保存修改</button>' +
-      '<button class="jl-btn ghost" data-jili-action="back">取消</button></div>');
-    parts.push("</div>");
-
-    var html = titlebar("编辑 UP 主") + parts.join("");
+    var titlebarHTML = '<div class="jl-titlebar"><div class="jl-titlebar-in">' +
+      '<button class="jl-iconbtn" data-jili-action="back" aria-label="返回">‹</button>' +
+      '<span class="ttl jl-one">编辑 UP 主</span>' +
+      '<span class="r"><button class="jl-iconbtn jl-savebtn" data-jili-action="creatorSave" data-id="' + esc(cid) + '" aria-label="保存" title="保存">' + ICONS.save + '</button></span>' +
+      '</div></div>';
+    var html = titlebarHTML + parts.join("");
     var d = ovEl("creditor");
-    if (d) d.innerHTML = html;
-    else d = pushOv("creditor", html, 40);
+    if (d) { d.innerHTML = html; d.setAttribute("data-cid", String(cid)); }
+    else { d = pushOv("creditor", html, 40); d.setAttribute("data-cid", String(cid)); }
     if (d) d.classList.add("ws-glass");
   }
 
   /* ================= 设置页 jm ================= */
+
+  var SET_FOLD = {};   // 设置页可折叠分组的展开状态（key=折叠后为 true）
 
   /* 设置页：世界书「破限」条目勾选列表（jbEntryIds=null 表示全选） */
   function jbRowsHTML() {
@@ -2808,101 +3378,97 @@
         for (var i = 0; i < books.length; i++) {
           if (books[i] && books[i].id === b.parentId) { bookName = books[i].name || ""; break; }
         }
-        rows.push('<label class="jl-crow" style="grid-template-columns:1fr auto"><span><b class="jl-one">' + esc(b.name || "破限条目") + '</b><span>' + esc(bookName) + "</span></span>" +
-          '<input id="jili-setting-jb-' + esc(b.id) + '" type="checkbox"' + (on ? " checked" : "") + ' style="width:20px;height:20px;accent-color:#ff6699"></label>');
+        rows.push('<label class="jl-setrow"><span class="jl-sett"><b class="jl-one">' + esc(b.name || "破限条目") + "</b>" +
+          (bookName ? '<span class="jl-setd">' + esc(bookName) + "</span>" : "") + "</span>" +
+          '<input class="jl-setsw" data-ios-cb-skip id="jili-setting-jb-' + esc(b.id) + '" type="checkbox"' + (on ? " checked" : "") + "></label>");
       });
     } catch (e) { /* 主库不可用时忽略 */ }
     return rows.length
-      ? '<div style="margin:6px 0">' + rows.join("") + "</div>"
-      : '<p class="jl-hint">还没有「破限」类型的世界书条目。到主应用「世界书」新建破限条目后再来勾选。</p>';
+      ? rows.join("")
+      : '<div class="jl-setempty">还没有「破限」类型的世界书条目。到主应用「世界书」新建破限条目后再来勾选。</div>';
   }
 
   function openSettings() {
     var st = S.state;
-    function cb(key, label, desc) {
-      return '<label class="jl-crow" style="grid-template-columns:1fr auto"><span><b>' + label + "</b>" +
-        "" + "</span>" +
-        '<input id="jili-setting-' + key + '" type="checkbox" ' + (st.settings[key] ? "checked" : "") +
-        ' style="width:20px;height:20px;accent-color:#ff6699"></label>';
+    function sw(key, label) {
+      return '<label class="jl-setrow"><span class="jl-sett">' + label + "</span>" +
+        '<input class="jl-setsw" data-ios-cb-skip id="jili-setting-' + key + '" type="checkbox"' + (st.settings[key] ? " checked" : "") + "></label>";
     }
+    function grp(cap, body, fold) {
+      var folded = !!fold && !!SET_FOLD[fold];
+      var head = fold
+        ? '<button type="button" class="jl-setcap jl-setcap-btn" data-jili-action="setFold" data-id="' + fold + '"><span>' + cap + '</span><i class="jl-setfoldch"></i></button>'
+        : '<div class="jl-setcap">' + cap + "</div>";
+      return '<div class="jl-setgrp' + (folded ? " folded" : "") + '">' + head + '<div class="jl-setcard">' + body + "</div></div>";
+    }
+    var chev = '<i class="jl-setch"></i>';
     var gfx = st.settings.giftFx || "all";
     var ink = st.settings.coverInk || "random";
-    var coverInkRow = '<div class="jl-crow" style="grid-template-columns:1fr auto"><span><b>封面文字颜色</b></span>' +
+    var coverInkRow = '<div class="jl-setrow"><span class="jl-sett">封面文字颜色</span>' +
       '<span class="jili-inkrow">' +
       '<button class="jili-ink-dot' + (ink === "random" ? " on" : "") + '" data-jili-action="coverInkSet" data-id="random" aria-label="随机颜色"><i style="background:conic-gradient(#ff6699,#ffe14d,#7fd8e8,#9fe26a,#c9a5ff,#ff6699)"></i></button>' +
       COVER_INKS.map(function (c) {
         return '<button class="jili-ink-dot' + (ink === c ? " on" : "") + '" data-jili-action="coverInkSet" data-id="' + c + '" aria-label="' + c + '"><i style="background:' + c + '"></i></button>';
       }).join("") + "</span></div>";
-    var profileAv = '<span id="jili-setting-avatar-prev" class="jl-av" style="width:48px;height:48px;flex:none;' +
+    var profileAv = '<span id="jili-setting-avatar-prev" class="jl-av jl-avpick" data-jili-action="avatarPick" style="width:48px;height:48px;flex:none;' +
       (st.userAvatar ? "background-image:url(" + st.userAvatar + ")" : "background:" + defaultAvatarBG(st.userName || "我")) + '"></span>';
-    var html = titlebar("设置") + '<div class="jl-scroll">' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>外观</b></div>' +
-      cb("darkMode", "黑暗模式") +
-      coverInkRow + '</div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>我的资料</b></div>' +
-      '<div class="jl-crow" style="grid-template-columns:auto 1fr auto;align-items:center;gap:10px">' +
-      profileAv +
-      '<div class="jl-field" style="margin:0"><label>昵称</label><input id="jili-setting-username" value="' + esc(st.userName || "") + '" placeholder="给自己起个昵称"></div>' +
-      '<button class="jl-btn sm" data-jili-action="avatarPick">换头像</button></div>' +
-      '<input type="file" id="jili-setting-avatar-file" accept="image/*" style="display:none">' +
-      '<div class="jili-btnrow"><button class="jl-btn sm" data-jili-action="saveProfile">保存资料</button></div></div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>世界观</b><span class="jl-hint">' + (st.worldview ? "已生成" : "未生成") + "</span></div>" +
-      '<div class="jl-field"><textarea id="jili-setting-world" rows="5">' + esc(st.worldview || "") + "</textarea></div>" +
-      '<div class="jili-btnrow"><button class="jl-btn sm" data-jili-action="worldDraft">AI 起草</button>' +
-      '<button class="jl-btn sm ghost" data-jili-action="worldClear">清空</button></div>' +
-      '</div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>AI 接口</b></div>' +
-      '<div class="jl-field"><label>API Key</label><input id="jili-setting-apikey" type="password" value="' + esc(st.settings.apiKey || "") + '" placeholder="sk-..."></div>' +
-      '<div class="jl-field"><label>API 端点</label><input id="jili-setting-apiurl" value="' + esc(st.settings.apiUrl || "") + '" placeholder="https://api.openai.com/v1"></div>' +
-      '<div class="jl-field"><label>模型</label><input id="jili-setting-model" value="' + esc(st.settings.model || "") + '" placeholder="gpt-4"></div>' +
-      '<div class="jili-btnrow"><button class="jl-btn sm" data-jili-action="saveApiSettings">保存</button>' +
-      '<button class="jl-btn sm ghost" data-jili-action="testApi">测试连接</button></div></div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>名册角色上网</b></div>' +
-      cb("charOnline", "允许角色自动上网", "角色会浏览网页并分享见闻") +
-      '</div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>角色分享</b></div>' +
-      cb("charShare", "允许角色分享到外部", "角色内容可以分享到其他平台") +
-      '</div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>直播间设置</b></div>' +
-      cb("autoRenew", "自动续播", "直播结束后自动开始下一场") +
-      cb("giftFxOn", "礼物特效", "观众送礼物时显示特效") +
-      cb("danmakuReact", "发弹幕后观众接话", "你发弹幕后 UP 主会回应") +
-      cb("autoCover", "自动生成封面", "投稿自动配上 AI 封面文案") +
-      cb("generateCreators", "刷新时生成新 UP 主", "刷新首页时 AI 可以引入新主播") +
-      cb("autoSceneImg", "特殊情节自动配图", "视频中出现特殊情节时自动生成配图") +
-      '<div class="jl-crow" style="grid-template-columns:1fr auto"><span><b>生成画面数量</b><span>每次生成几张配图</span></span>' +
-      '<select id="jili-setting-sceneCount" style="padding:4px 8px;border:1px solid #ddd;border-radius:6px">' +
-      '<option value="1"' + (st.settings.sceneCount === 1 ? " selected" : "") + '>1 张</option>' +
-      '<option value="2"' + (!st.settings.sceneCount || st.settings.sceneCount === 2 ? " selected" : "") + '>2 张</option>' +
-      '<option value="3"' + (st.settings.sceneCount === 3 ? " selected" : "") + '>3 张</option>' +
-      '<option value="4"' + (st.settings.sceneCount === 4 ? " selected" : "") + '>4 张</option></select></div>' +
-      '<div class="jl-crow" style="grid-template-columns:1fr auto"><span><b>礼物特效</b></span><span class="jili-segs inline">' +
-      '<button class="' + (gfx === "all" ? "on" : "") + '" data-jili-action="giftFxSet" data-id="all">全部</button>' +
-      '<button class="' + (gfx === "mine" ? "on" : "") + '" data-jili-action="giftFxSet" data-id="mine">只看自己</button>' +
-      '<button class="' + (gfx === "none" ? "on" : "") + '" data-jili-action="giftFxSet" data-id="none">关闭</button></span></div></div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>声音设置</b></div>' +
-      cb("voiceOn", "语音合成", "开启后 AI 回复会生成语音") +
-      '<div class="jl-crow" style="grid-template-columns:1fr auto"><span><b>音量</b></span>' +
-      '<input type="range" min="0" max="100" value="' + (st.settings.voiceVolume || 80) + '" id="jili-setting-voiceVolume" style="width:120px"></div>' +
-      '<div class="jl-crow" style="grid-template-columns:1fr auto"><span><b>语速</b></span>' +
-      '<input type="range" min="50" max="200" value="' + (st.settings.voiceRate || 100) + '" id="jili-setting-voiceRate" style="width:120px"></div></div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>成人与破限</b></div>' +
-      cb("adult", "成人内容", "允许生成成人向主题（18+）") +
-      cb("adultSexOnly", "仅成人向生成", "更开放地生成成人向内容，不淡出") +
-      cb("breakLimit", "破限", "把勾选的世界书「破限」条目注入叽哩叽哩所有 AI 生成的最前面") +
-      jbRowsHTML() +
-      '</div>' +
-      '<div class="jl-sect"><div class="jl-secthead"><b>选项</b></div>' +
-      cb("dmReactOn", "弹幕互动", "视频播放时生成互动弹幕") +
-      "</div>" +
-      '<div class="jl-sect"><div class="jl-secthead"><b>数据</b></div>' +
-      '<div class="jili-btnrow"><button class="jl-btn ghost" data-jili-action="wipeData">清空叽哩叽哩数据</button></div>' +
-      '</div>' +
+    var setTitle = '<div class="jl-titlebar"><div class="jl-titlebar-in">' +
+      '<button class="jl-iconbtn jl-setback" type="button" data-jili-action="back" aria-label="返回">' + ICONS.back + "</button>" +
+      '<span class="ttl jl-one">设置</span>' +
+      '<span class="r"><button class="jl-set-save" type="button" data-jili-action="saveSettings">保存</button></span>' +
+      "</div></div>";
+    var html = setTitle + '<div class="jl-scroll jl-setpage">' +
+      grp("账号",
+        '<div class="jl-setrow" data-jili-action="switchUser"><span class="jl-sett">切换账号</span>' + chev + "</div>") +
+      grp("个人资料",
+        '<div class="jl-setrow"><span class="jl-sett">头像</span><span class="jl-setr">' + profileAv + "</span></div>" +
+        '<label class="jl-setrow"><span class="jl-sett">昵称</span>' +
+          '<input class="jl-setin" id="jili-setting-username" value="' + esc(st.userName || "") + '" placeholder="给自己起个昵称"></label>' +
+        '<input type="file" id="jili-setting-avatar-file" accept="image/*" style="display:none">') +
+      grp("外观", coverInkRow) +
+      grp("世界观",
+        '<div class="jl-setblock"><textarea class="jl-setta" id="jili-setting-world" rows="5">' + esc(st.worldview || "") + "</textarea></div>", "world") +
+      grp("内容生成",
+        sw("charOnline", "允许角色自动上网") +
+        sw("charShare", "允许角色分享到外部") +
+        sw("autoCover", "自动生成封面") +
+        '<button type="button" class="jl-setrow" data-jili-action="openCoverLib"><span class="jl-sett">视频封面库</span><span class="jl-setr"><span class="jl-setlibcount" id="jili-coverlib-count">' + coverLibrary().length + " 张</span>" + chev + "</span></button>" +
+        sw("generateCreators", "刷新时生成新 UP 主") +
+        sw("autoSceneImg", "特殊情节自动配图") +
+        '<div class="jl-setrow"><span class="jl-sett">生成画面数量</span><span class="jl-setr">' +
+          '<select class="jl-selsel" id="jili-setting-sceneCount">' +
+          '<option value="1"' + (st.settings.sceneCount === 1 ? " selected" : "") + '>1 张</option>' +
+          '<option value="2"' + (!st.settings.sceneCount || st.settings.sceneCount === 2 ? " selected" : "") + '>2 张</option>' +
+          '<option value="3"' + (st.settings.sceneCount === 3 ? " selected" : "") + '>3 张</option>' +
+          '<option value="4"' + (st.settings.sceneCount === 4 ? " selected" : "") + '>4 张</option></select>' + chev + "</span></div>", "gen") +
+      grp("直播间与互动",
+        sw("autoRenew", "自动续播") +
+        sw("danmakuReact", "发弹幕后观众接话") +
+        sw("dmReactOn", "弹幕互动") +
+        sw("giftFxOn", "礼物特效") +
+        '<div class="jl-setrow"><span class="jl-sett">礼物特效显示</span><span class="jl-setseg">' +
+          '<button type="button" class="' + (gfx === "all" ? "on" : "") + '" data-jili-action="giftFxSet" data-id="all">全部</button>' +
+          '<button type="button" class="' + (gfx === "mine" ? "on" : "") + '" data-jili-action="giftFxSet" data-id="mine">只看自己</button>' +
+          '<button type="button" class="' + (gfx === "none" ? "on" : "") + '" data-jili-action="giftFxSet" data-id="none">关闭</button></span></div>', "live") +
+      grp("声音",
+        sw("voiceOn", "语音合成") +
+        '<label class="jl-setrow"><span class="jl-sett">音量</span>' +
+          '<input class="jl-setrange lgr-skip" type="range" min="0" max="100" value="' + (st.settings.voiceVolume || 80) + '" id="jili-setting-voiceVolume"></label>' +
+        '<label class="jl-setrow"><span class="jl-sett">语速</span>' +
+          '<input class="jl-setrange lgr-skip" type="range" min="50" max="200" value="' + (st.settings.voiceRate || 100) + '" id="jili-setting-voiceRate"></label>', "voice") +
+      grp("成人与破限",
+        sw("adult", "成人内容") +
+        sw("adultSexOnly", "仅成人向生成") +
+        sw("breakLimit", "破限") +
+        jbRowsHTML(), "adult") +
+      grp("数据",
+        '<button class="jl-setrow jl-setdanger" type="button" data-jili-action="wipeData">清空叽哩叽哩数据</button>') +
       "</div>";
     var d = ovEl("settings");
     if (d) d.innerHTML = html;
     else pushOv("settings", html, 37);
   }
+
 
   /* ================= 投稿页 · 完整投稿流程 ================= */
 
@@ -2910,7 +3476,7 @@
     return {
       brief: "", title: "", desc: "", area: "life", durationMin: 3, scriptText: "",
       srcTab: "file", link: "", videoInfo: null, reading: false,
-      coverMode: "frame", frameIdx: 0, coverAI: "", coverCustom: "",
+      coverMode: "custom", frameIdx: 0, coverAI: "", coverCustom: "",
       bgmMode: "auto", bgmQuery: "", bgmSong: "",
       coPost: false, collaborators: [], aiCalls: 0, boardCells: []
     };
@@ -2925,11 +3491,10 @@
     var durs = [1, 3, 5, 10, 20, 40];
     var h = '<div class="up-form">';
 
-    /* AI 创作影片内容 */
-    h += '<div class="up-group"><div class="up-gt">AI 创作影片内容</div>' +
-      '<p class="up-hint">写一句方向，AI 会补齐标题、简介和完整脚本；留空也可以自由创作。</p>' +
+    /* 创作影片内容 */
+    h += '<div class="up-group"><div class="up-gt">创作影片内容</div>' +
       '<textarea id="jili-up-brief" class="up-ta" rows="3" placeholder="想拍什么？例如：大家第一次一起旅行的约会 vlog（可留空）">' + esc(u.brief || "") + "</textarea>" +
-      '<button type="button" class="jl-btn block up-ai" data-jili-action="uploadGen">✨ AI 帮我创作</button></div>';
+      '<button type="button" class="jl-btn block up-ai" data-jili-action="uploadGen">帮我创作</button></div>';
 
     /* 来源：本地影片 / 视频链接 / 图片分镜 */
     h += '<div class="up-group"><div class="jl-seg three up-seg">' +
@@ -2941,7 +3506,7 @@
       h += '<div class="up-sub">选择视频（可选）</div>' +
         '<label class="up-file"><span class="up-filebtn">选取文件</span><span class="up-fname">' + esc(u.videoInfo ? u.videoInfo.name : "未选择文件") + "</span>" +
         '<input type="file" accept="video/*" data-jili-upload="video"></label>' +
-        '<p class="up-hint">会读取时长并截几张画面做封面、让观众「看到」内容；视频文件本身不存进 App；站内以图文版展示。</p>' +
+        '<p class="up-hint">会读取时长并截几张画面，让观众「看到」内容；视频文件本身不存进 App；站内以图文版展示。</p>' +
         (u.reading ? '<p class="up-hint">正在读取视频画面…</p>' : "");
     } else if (u.srcTab === "link") {
       h += '<div class="up-sub">视频链接</div>' +
@@ -2958,17 +3523,9 @@
     }
     h += "</div>";
 
-    /* 封面 */
+    /* 封面：只支持相册上传 */
     var covers = "";
-    if (u.videoInfo && u.videoInfo.frames && u.videoInfo.frames.length) {
-      covers += u.videoInfo.frames.slice(0, 6).map(function (f, i) {
-        return '<button type="button" class="' + (u.coverMode === "frame" && u.frameIdx === i ? "on" : "") + '" data-jili-action="uploadCoverFrame" data-id="' + i + '">' +
-          '<img src="' + esc(f.dataUrl) + '"><span>' + fmtD(f.t) + "</span></button>";
-      }).join("");
-    }
-    if (u.coverAI) covers += '<button type="button" class="' + (u.coverMode === "ai" ? "on" : "") + '" data-jili-action="uploadCoverMode" data-id="ai"><img src="' + esc(u.coverAI) + '"><span>AI</span></button>';
-    if (u.coverCustom) covers += '<button type="button" class="' + (u.coverMode === "custom" ? "on" : "") + '" data-jili-action="uploadCoverMode" data-id="custom"><img src="' + esc(u.coverCustom) + '"><span>相册</span></button>';
-    covers += '<button type="button" class="jl-upcoveradd" data-jili-action="uploadCoverAI">' + ICONS.sparkle + "<span>" + (u.coverAI ? "AI 重画" : "AI 生成") + "</span></button>";
+    if (u.coverCustom) covers += '<button type="button" class="on" data-jili-action="uploadCoverMode" data-id="custom"><img src="' + esc(u.coverCustom) + '"><span>相册</span></button>';
     covers += '<label class="jl-upcoveradd">' + ICONS.camera + "<span>相册选图</span>" +
       '<input type="file" accept="image/*" data-jili-upload="cover"></label>';
     h += '<div class="up-group"><div class="up-gt">封面</div><div class="jl-upcovers">' + covers + "</div></div>";
@@ -3016,12 +3573,11 @@
           return '<button type="button" class="' + (u.bgmSong === s ? "on" : "") + '" data-jili-action="uploadSong" data-id="' + esc(s) + '">' + esc(s) + "</button>";
         }).join("") + "</div>";
     }
-    h += '<p class="up-hint">发布时自动挑一首配乐，风格：' + esc(u.bgmQuery || "lofi hip hop") + "（用 AI 创作的话会按内容选曲风）</p></div>";
+    h += "</div>";
 
     /* 发布 */
-    h += '<div class="up-cost">「发布并看观众反应」= 1 次 AI 调用，生成弹幕、评论和首日数据；按播放量算创作激励；「直接发布」不调用 AI。</div>' +
-      '<button type="button" class="jl-btn block up-pub" data-jili-action="uploadPubAI">⬆ 发布并看观众反应</button>' +
-      '<button type="button" class="jl-btn block up-pub2" data-jili-action="uploadPubPlain">⊞ 直接发布</button>';
+    h += '<button type="button" class="jl-btn block up-pub" data-jili-action="uploadPubAI">发布并看观众反应</button>' +
+      '<button type="button" class="jl-btn block up-pub2" data-jili-action="uploadPubPlain">直接发布</button>';
     h += "</div>";
     box.innerHTML = h;
   }
@@ -3151,9 +3707,38 @@
     });
   }
 
-  function uploadPublish(withAI) {
+  function localUploadReception(post) {
+    var st = S.state;
+    var fans = Math.max(0, Number(st.fans) || 0);
+    var base = 80 + Math.pow(fans + 1, 0.72) * 16;
+    var play = Math.max(1, Math.round(base * (0.8 + Math.random() * 1.6)));
+    var likes = Math.min(play, Math.round(play * (0.02 + Math.random() * 0.05)));
+    var coins = Math.min(play, Math.round(likes * (0.1 + Math.random() * 0.2)));
+    var favs = Math.min(play, Math.round(likes * (0.15 + Math.random() * 0.3)));
+    var shares = Math.min(play, Math.round(likes * (0.02 + Math.random() * 0.06)));
+    var newFans = Math.min(play, Math.round(play * (0.001 + Math.random() * 0.004)));
+    return {
+      script: null, danmaku: [], comments: [], fanMail: [],
+      stats: { play: play, likes: likes, coins: coins, favs: favs, shares: shares },
+      newFans: newFans
+    };
+  }
+
+  function finishUploadPublish(post) {
+    var st = S.state;
+    save();
+    uploadDraft = null;
+    closeOv("upload");
+    HOME_SEG = "rec";
+    renderAll();
+    toast("发布成功");
+    openPost(post.id);
+  }
+
+  function uploadPublish(withAI, btn) {
     syncUploadDraft();
     var u = uploadDraft;
+    if (!u) return;
     var title = String(u.title || "").trim();
     if (!title) { toast("先填标题"); return; }
     if (u.bgmMode === "pick" && !u.bgmSong) { toast("先选一首歌"); return; }
@@ -3170,10 +3755,7 @@
     }
     if (!scenes.length) scenes = [{ desc: title, dur: durSec }];
 
-    var coverImg = "";
-    if (u.coverMode === "custom") coverImg = u.coverCustom || "";
-    else if (u.coverMode === "ai") coverImg = u.coverAI || "";
-    else if (u.videoInfo && u.videoInfo.frames && u.videoInfo.frames[u.frameIdx]) coverImg = u.videoInfo.frames[u.frameIdx].dataUrl;
+    var coverImg = u.coverCustom || "";
 
     var bgm = u.bgmMode === "none" ? "" : (u.bgmMode === "pick" ? (u.bgmSong || "") : (u.bgmQuery || "lofi hip hop"));
 
@@ -3181,7 +3763,7 @@
       creatorId: pubId(), kind: "video", title: title,
       desc: String(u.desc || "").trim(), intro: String(u.desc || "").trim(),
       area: u.area || "life", durationSec: durSec,
-      play: 0, likes: 0, coins: 0, favs: 0, commentsCount: 0, danmakuCount: 0,
+      play: 0, likes: 0, coins: 0, favs: 0, shares: 0, commentsCount: 0, danmakuCount: 0,
       audio: u.bgmMode === "none" ? "voice" : "bgm",
       bgm: bgm, bgmQuery: u.bgmQuery || "",
       script: script, scenes: scenes,
@@ -3192,35 +3774,31 @@
       fromVideo: !!u.videoInfo, videoLink: u.link || "",
       at: Date.now()
     });
-    st.posts.unshift(post);
-    save();
-    uploadDraft = null;
-    closeOv("upload");
-    HOME_SEG = "rec";
-    renderAll();
-    toast(withAI ? "已发布，看看观众反应…" : "发布成功");
-    if (withAI) {
-      aiRun(null, function () { return C.ai.uploadReception(st, post); }).then(function (r) {
-        if (r === undefined || !r) return;
-        applyReception({ id: post.id }, r);
-        st.fans = (st.fans || 0) + (r.newFans || 0);
-        st.jibi = (st.jibi || 0) + Math.round((r.stats && r.stats.play || 0) * 0.01);
-        save();
-        renderAll();
-        toast("第一波观众反响来了");
-      });
+
+    if (!withAI) {
+      st.posts.unshift(post);
+      finishUploadPublish(post);
+      return;
     }
+
+    aiRun(btn, function () { return C.ai.uploadReception(st, post); }).then(function (r) {
+      if (!r) r = localUploadReception(post);
+      st.posts.unshift(post);
+      applyReception(post, r);
+      var newFans = Math.max(0, Number(r.newFans) || 0);
+      st.fans = (Number(st.fans) || 0) + newFans;
+      st.jibi = (Number(st.jibi) || 0) + Math.round((r.stats && r.stats.play || 0) * 0.01);
+      finishUploadPublish(post);
+      if (newFans > 0) socialNotify("", "你的视频《" + socialCut(title, 18) + "》带来了 " + newFans + " 位新粉丝", "jili-upload-" + post.id);
+    });
   }
 
   /* ================= 弹窗群（chooser / 充值 / 充电 / 发动态） ================= */
 
   function openChooser() {
-    openModal("<h3>发布</h3><div class='jl-tiles pub'>" +
+    openModal("<h3>发布</h3><div class='jl-tiles pub two'>" +
       "<button data-jili-action='openStudio'><span class='jl-ic-svg'>" + ICONS.broadcast + "</span><b>开始直播</b></button>" +
-      "<button data-jili-action='openUpload'><span class='jl-ic-svg'>" + ICONS.document + "</span><b>投稿视频</b></button>" +
-      "<button data-jili-action='openDynModal'><span class='jl-ic-svg'>" + ICONS.edit + "</span><b>发动态</b></button></div>" +
-      "<button class='jl-widetile ws' data-jili-action='openWorkshop'><span class='jl-ic-svg jl-ws-ic'>" + ICONS.sparkle + "</span>" +
-      "<span class='jili-rowb'><b style='color:var(--jl-ink,#18191c)'>主播工坊</b></span><i>›</i></button>");
+      "<button data-jili-action='openUpload'><span class='jl-ic-svg'>" + ICONS.document + "</span><b>投稿视频</b></button></div>");
   }
 
   function startLiveModal() {
@@ -3774,7 +4352,7 @@
     if (!box) return;
     var st = S.state;
     var p = player.post;
-    var cr = creatorOf(p.creatorId);
+    var cr = creatorOf(p.creatorId) || (String(p.creatorId) === String(pubId()) ? meAsCreator() : null);
     if (cmTab === "intro") {
       var vids = (st.posts || []).filter(function (x) { return x.kind === "video" && x.creatorId === p.creatorId; }).length;
       var watching = Math.max(1, Math.round((p.play || 0) / 9000));
@@ -4813,6 +5391,7 @@
     var st = S.state;
     var cid = liveP.room.creatorId;
     var newFans = 0;
+    var followerNames = [];
     lines.forEach(function (raw) {
       if (!raw || typeof raw === "string") raw = { type: "dm", text: String(raw || "") };
       var l = raw;
@@ -4858,7 +5437,7 @@
       } else if (l.type === "enter") {
         if (l.guard) entryPush(name, l.guard, me);
         chatLine(l);
-      } else if (l.type === "follow") { newFans++; chatLine(l); }
+      } else if (l.type === "follow") { newFans++; if (!me) followerNames.push(name); chatLine(l); }
       else if (l.type === "order") shopNpcOrder(l);
       else if (l.type === "like") chatLine(l);
       else if (l.type === "sys") chatLine(l);
@@ -4876,6 +5455,9 @@
       else if (l.type === "pkend") { if (liveP.pk && !liveP.pk.result) resolvePk(); }
       else if (l.type === "redpacket") { pushPacket(l); chatLine(l); }
     });
+    if (followerNames.length) {
+      socialNotify(followerNames[0], followerNames.length > 1 ? "等 " + followerNames.length + " 人关注了你的直播间" : "关注了你的直播间", "jili-live-" + cid + "-" + Math.floor(Date.now() / 3000));
+    }
     var drift = Math.round(lines.length / 3) + 2 * newFans - Math.floor(2 * Math.random());
     liveP.viewers = Math.max(5, liveP.viewers + drift);
     var on = $("#jili-online", ovEl("live"));
@@ -5664,18 +6246,42 @@
     updateActNums();
   }
 
+  function pinnedCatPrompts() {
+    return homeQuickIds().filter(function (id) { return id !== "live"; }).map(function (id) {
+      var c = homeCatOf(id);
+      return c && c.custom ? { id: c.id, name: c.name, desc: c.desc || "" } : null;
+    }).filter(Boolean);
+  }
   function doRefresh(btn) {
     var st = S.state;
     REFRESHING = true;
     renderHome();
-    aiRun(btn, function () { return C.ai.generateFeed(st); }).then(function (r) {
+    var catPrompts = pinnedCatPrompts();
+    var beforeIds = {};
+    (st.posts || []).forEach(function (p) { if (p && p.id) beforeIds[p.id] = 1; });
+    aiRun(btn, function () { return C.ai.generateFeed(st, { cats: catPrompts }); }).then(function (r) {
       REFRESHING = false;
       if (r === undefined) { renderHome(); return; }
       feedAt = Date.now();
       st.feedAt = feedAt;
       save();
-      toast("刷新完成");
       renderAll();
+      // 角色 UP 主主动更新内容 → 顶部 iOS 通知（只提示本次刷新新出现的角色投稿，最多 2 条）
+      try {
+        var shown = 0;
+        (st.posts || []).forEach(function (p) {
+          if (shown >= 2 || !p || beforeIds[p.id]) return;
+          var cr = creatorOf(p.creatorId);
+          if (!cr || !cr.sourceCharId) return;
+          var linked = (st.characters || []).some(function (ch) { return String(ch.id) === String(cr.sourceCharId); });
+          if (!linked) return;
+          var tail = p.kind === "video"
+            ? "投稿了新视频" + (p.title ? "《" + socialCut(p.title, 16) + "》" : "")
+            : "发布了一条新动态" + (p.text ? "：" + socialCut(p.text, 24) : "");
+          socialNotify(cr.name, tail, "jili-feed-" + p.id);
+          shown++;
+        });
+      } catch (e) { /* 横幅异常不影响刷新 */ }
     });
   }
 
@@ -5721,11 +6327,32 @@
       case "plus": openChooser(); break;
       case "back": {
         var ov = btn.closest("[data-ov]");
-        if (ov) closeOv(ov.getAttribute("data-ov"));
+        if (ov) {
+          var ovId = ov.getAttribute("data-ov");
+          closeOv(ovId);
+          if (ovId === "cats") { CAT_EDIT = false; if (TAB === "home") renderHome(); }
+        }
         break;
       }
       case "refresh": doRefresh(btn); break;
       case "homeSeg": HOME_SEG = id; renderHome(); break;
+      case "homeCats": openHomeCats(); break;
+      case "catEdit": CAT_EDIT = !CAT_EDIT; renderCatPage(); break;
+      case "catAdd": openCatCreate(); break;
+      case "catCreate": createCatFromModal(); break;
+      case "catCancel": closeModal(); break;
+      case "catToggle": {
+        if (id === "live") break;
+        var hc0 = homeCatsOf(st);
+        var qi = hc0.quick.indexOf(id);
+        if (qi >= 0) hc0.quick.splice(qi, 1);
+        else if (homeCatOf(id)) hc0.quick.push(id);
+        save();
+        if (TAB === "home") renderHome();
+        renderCatPage();
+        break;
+      }
+      case "homeSegPick": HOME_SEG = id; closeModal(); renderHome(); break;
       case "liveCat": LIVE_CAT = id || "all"; LIVE_CATS_OPEN = false; renderHome(); break;
       case "liveCatsToggle": LIVE_CATS_OPEN = !LIVE_CATS_OPEN; renderHome(); break;
       case "goMe": showTab("me"); break;
@@ -5744,6 +6371,15 @@
       case "openPost": if (id) openPost(id); break;
       case "openLive": openLive(id); break;
       case "openSpace": openSpace(id); break;
+      case "spaceSearch": {
+        closeOv("space");
+        showTab("home");
+        setTimeout(function () {
+          var si = document.querySelector(".jl-search input");
+          if (si) { si.focus(); }
+        }, 80);
+        break;
+      }
       case "cmTabSet": cmTab = id; var tb = $(".jlp-tabs", ovEl("post")); if (tb) $$("button", tb).forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); }); renderPostBody(); break;
       case "playToggle":
         if (player) {
@@ -5916,6 +6552,11 @@
         break;
       case "fav": favToggle(); break;
       case "share": openShareSheet(); break;
+      case "shareClose": closeModal(); break;
+      case "sharePickerOpen": openSharePicker(); break;
+      case "sharePickerBack": openShareSheet(); break;
+      case "sharePick": toggleSharePick(id, btn); break;
+      case "sharePickerSend": sendSharePicker(); break;
       case "shareToChar": shareVideoToChar(id); break;
       case "titleToggle": TITLE_OPEN = !TITLE_OPEN; if (btn) btn.classList.toggle("open", TITLE_OPEN); break;
       case "cmSortToggle": cmSort = cmSort === "hot" ? "time" : "hot"; renderPostBody(); break;
@@ -6030,7 +6671,15 @@
       }
       case "dmSpace": closeModal(); openSpace(id); break;
       case "dmCharge": closeModal(); openCharge(id); break;
+      case "toggleTheme":
+        if (!st.settings) st.settings = {};
+        st.settings.darkMode = !st.settings.darkMode;
+        save();
+        applyJiliTheme();
+        if (TAB === "me") renderMe();
+        break;
       case "openSettings": openSettings(); break;
+      case "setFold": SET_FOLD[id] = !SET_FOLD[id]; openSettings(); break;
       case "saveApiSettings": {
         var ak = $("#jili-setting-apikey", ovEl("settings"));
         var au = $("#jili-setting-apiurl", ovEl("settings"));
@@ -6084,13 +6733,40 @@
         if (af) af.click();
         break;
       }
-      case "saveProfile": {
-        var un = $("#jili-setting-username", ovEl("settings"));
-        if (un) st.userName = un.value.trim() || "阿澈";
+      case "openCoverLib": openCoverLibrary(); break;
+      case "coverLibClose": closeModal(); break;
+      case "coverLibDel": {
+        var cli = Number(id);
+        var clib = coverLibrary();
+        if (cli >= 0 && cli < clib.length) {
+          clib.splice(cli, 1);
+          save();
+          refreshCoverLibCount();
+          openCoverLibrary();
+        }
+        break;
+      }
+      case "saveSettings": {
+        var sd = ovEl("settings");
+        if (sd) {
+          var un = $("#jili-setting-username", sd);
+          if (un) st.userName = un.value.trim() || "阿澈";
+          var wd2 = $("#jili-setting-world", sd);
+          if (wd2) st.worldview = wd2.value;
+          var sc2 = $("#jili-setting-sceneCount", sd);
+          if (sc2) st.settings.sceneCount = Number(sc2.value);
+          var vv = $("#jili-setting-voiceVolume", sd);
+          if (vv) st.settings.voiceVolume = Number(vv.value);
+          var vr = $("#jili-setting-voiceRate", sd);
+          if (vr) st.settings.voiceRate = Number(vr.value);
+          $$("input.jl-setsw[id^='jili-setting-']", sd).forEach(function (el) {
+            var key = el.id.slice("jili-setting-".length);
+            if (key.indexOf("jb-") === 0) return;
+            st.settings[key] = el.checked;
+          });
+        }
         save();
-        openSettings();
         if (TAB === "me") renderMe();
-        toast("资料已保存");
         break;
       }
       case "wipeData": {
@@ -6122,6 +6798,7 @@
         closeOv("acct");
         closeOv("dm");
         renderAll();
+        if (ovEl("settings")) openSettings();
         toast("已切换为「" + acctName(id) + "」");
         break;
       }
@@ -6162,7 +6839,7 @@
         var okD = false;
         if (window.Wallet) { try { okD = window.Wallet.income(amtW, { type: "refund", title: "创作激励提现", subtitle: "转入钱包" }); } catch (e) { okD = false; } }
         if (!okD) { toast("钱包暂不可用"); break; }
-        st.earnings = 0; save(); renderMe();
+        st.earnings = 0; save(); renderMe(); if (ovEl("earn")) openEarnPage();
         toast("已提现 ¥" + amtW.toFixed(2) + " 到钱包");
         break;
       }
@@ -6189,15 +6866,33 @@
         if (spf) renderSpacePage(spf.getAttribute("data-cid"));
         break;
       }
+      case "crFold": {
+        var secAcc = btn.closest(".cr-acc");
+        if (!secAcc) break;
+        var accBody = $(".cr-acc-body", secAcc);
+        var accOpen = accBody ? accBody.hidden : !crFoldOpen(id);
+        CR_FOLD[id] = accOpen;
+        if (accBody) accBody.hidden = !accOpen;
+        secAcc.classList.toggle("open", accOpen);
+        btn.setAttribute("aria-expanded", accOpen ? "true" : "false");
+        break;
+      }
+      case "crAvatarReset": {
+        crImgTmp["jili-cr-avatar"] = "";
+        refreshCrPreview("avatar");
+        toast("已恢复默认头像，保存后生效");
+        break;
+      }
+      case "crSpaceCoverReset": {
+        crImgTmp["jili-cr-spacecover"] = "";
+        refreshCrPreview("spacecover");
+        toast("已恢复默认背景，保存后生效");
+        break;
+      }
       case "crFanTitleToggle": {
         var tbox = $("#jili-cr-titles", ovEl("creditor"));
         if (tbox) tbox.hidden = !tbox.hidden;
         btn.classList.toggle("open");
-        break;
-      }
-      case "crType": {
-        var dcr = ovEl("creditor");
-        if (dcr) $$(".ws-type", dcr).forEach(function (b) { b.classList.toggle("on", b === btn); });
         break;
       }
       case "crSrc": btn.classList.toggle("on"); break;
@@ -6227,6 +6922,9 @@
         break;
       }
       case "openManuscripts": openManuscripts(); break;
+      case "openCreatorCenter": closeModal(); openCreatorCenter(); break;
+      case "openEarnPage": closeModal(); openEarnPage(); break;
+      case "openRewardPage": closeModal(); openRewardPage(); break;
       case "openWorkshop": closeModal(); openWorkshop(); break;
       case "wsTab": openWorkshop(id); break;
       case "wsType": {
@@ -6355,7 +7053,7 @@
         renderUpload();
         break;
       }
-      case "uploadPubAI": uploadPublish(true); break;
+      case "uploadPubAI": uploadPublish(true, btn); break;
       case "uploadPubPlain": uploadPublish(false); break;
       case "postDelete": {
         st.posts = (st.posts || []).filter(function (p) { return String(p.id) !== String(id); });
@@ -6370,8 +7068,8 @@
           var nm = $("#jili-cr-name", d5).value.trim();
           if (!nm) { toast("先填名字"); break; }
           cr.name = nm;
-          var tp = $(".ws-type.on", d5);
-          if (tp) cr.type = tp.getAttribute("data-id");
+          var tpSel = $("#jili-cr-type", d5);
+          if (tpSel) cr.type = tpSel.value;
           cr.persona = $("#jili-cr-persona", d5).value.trim();
           cr.catchphrase = ($("#jili-cr-catch", d5) || {}).value.trim();
           cr.fanName = ($("#jili-cr-fanname", d5) || {}).value.trim();
@@ -6396,36 +7094,24 @@
             else delete cr.liveCover;
             studioCoverTmp = null;
           }
+          if (crImgTmp["jili-cr-avatar"] !== undefined) {
+            if (crImgTmp["jili-cr-avatar"]) cr.avatarCustom = crImgTmp["jili-cr-avatar"];
+            else delete cr.avatarCustom;
+          }
+          if (crImgTmp["jili-cr-spacecover"] !== undefined) {
+            if (crImgTmp["jili-cr-spacecover"]) cr.spaceCover = crImgTmp["jili-cr-spacecover"];
+            else delete cr.spaceCover;
+          }
+          crImgTmp = {};
           save(); toast("资料已更新");
           closeOv("creditor");
           openWorkshop();
+          var spAfterSave = ovEl("space");
+          if (spAfterSave) renderSpacePage(spAfterSave.getAttribute("data-cid"));
         }
         break;
       }
-      case "creatorDelete": {
-        var cr2 = creatorOf(id);
-        if (!cr2) break;
-        (function (target, targetId) {
-          askCenter("删除主播", "删除「" + target.name + "」？TA 的视频、动态和私信会一起删掉。", "删除").then(function (yes) {
-            if (!yes) return;
-            var cid = String(targetId);
-            st.creators = (st.creators || []).filter(function (x) { return String(x.id) !== cid; });
-            st.posts = (st.posts || []).filter(function (p) { return String(p.creatorId) !== cid; });
-            st.dmMessages = (st.dmMessages || []).filter(function (m) { return String(m.threadId || "").indexOf(":" + cid) < 0; });
-            st.dms = (st.dms || []).filter(function (t) { return String(t.creatorId) !== cid; });
-            st.liveRooms = (st.liveRooms || []).filter(function (r) { return String(r.creatorId) !== cid; });
-            if (Array.isArray(st.following)) st.following = st.following.filter(function (x) { return String(x) !== cid; });
-            if (Array.isArray(st.charged)) st.charged = st.charged.filter(function (x) { return String(x.creatorId) !== cid; });
-            if (st.followedAt) delete st.followedAt[cid];
-            /* 墓碑 + 手动创建账本：主状态万一没写进去，刷新后也不会复活 */
-            try { C.tombCreator(cid); C.dropAddedCreator(cid); } catch (e) { }
-            save();
-            openWorkshop();
-            toast("已删除");
-          });
-        })(cr2, id);
-        break;
-      }
+      case "creatorDelete": confirmDeleteCreator(id); break;
       case "followToggle": {
         st.following = st.following || [];
         var at = st.following.indexOf(id);
@@ -6861,6 +7547,21 @@
       t.value = "";
       return;
     }
+    if (t.id === "jili-cover-lib-file" && t.files && t.files.length) {
+      readCoverLibraryFiles(t.files);
+      t.value = "";
+      return;
+    }
+    if (t.id === "jili-cr-avatar-file" && t.files && t.files[0]) {
+      readCrImageFile(t.files[0], "jili-cr-avatar");
+      t.value = "";
+      return;
+    }
+    if (t.id === "jili-cr-spacecover-file" && t.files && t.files[0]) {
+      readCrImageFile(t.files[0], "jili-cr-spacecover");
+      t.value = "";
+      return;
+    }
     if (t.id === "jili-setting-avatar-file" && t.files && t.files[0]) {
       var file = t.files[0];
       var reader = new FileReader();
@@ -6877,7 +7578,6 @@
           save();
           openSettings();
           if (TAB === "me") renderMe();
-          toast("头像已更新");
         };
         img.src = reader.result;
       };
@@ -6912,8 +7612,62 @@
     }
   }
 
+  /* 主播工坊：长按主播条目弹出删除操作 */
+  var creatorLp = { timer: 0, fxTimer: 0, clearTimer: 0, row: null, x: 0, y: 0, fired: false, swallowClick: false };
+
+  function creatorLpCancel() {
+    if (creatorLp.timer) clearTimeout(creatorLp.timer);
+    if (creatorLp.fxTimer) clearTimeout(creatorLp.fxTimer);
+    creatorLp.timer = creatorLp.fxTimer = 0;
+    if (creatorLp.row) creatorLp.row.classList.remove("jl-lp-pressing");
+    creatorLp.row = null;
+  }
+
+  function creatorLpStart(e, row) {
+    creatorLpCancel();
+    if (creatorLp.clearTimer) { clearTimeout(creatorLp.clearTimer); creatorLp.clearTimer = 0; }
+    creatorLp.fired = false;
+    creatorLp.swallowClick = false;
+    creatorLp.row = row;
+    creatorLp.x = e.clientX;
+    creatorLp.y = e.clientY;
+    creatorLp.fxTimer = setTimeout(function () {
+      if (creatorLp.row === row) row.classList.add("jl-lp-pressing");
+    }, 140);
+    creatorLp.timer = setTimeout(function () {
+      var cid = row.getAttribute("data-id");
+      creatorLp.timer = 0;
+      creatorLp.row = null;
+      creatorLp.fired = true;
+      creatorLp.swallowClick = true;
+      row.classList.remove("jl-lp-pressing");
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { }
+      if (cid) confirmDeleteCreator(cid);
+    }, 500);
+  }
+
+  function creatorLpMove(e) {
+    if (!creatorLp.row) return;
+    if (Math.abs(e.clientX - creatorLp.x) > 10 || Math.abs(e.clientY - creatorLp.y) > 10) creatorLpCancel();
+  }
+
+  function creatorLpEnd() {
+    creatorLpCancel();
+    if (!creatorLp.fired) return;
+    if (creatorLp.clearTimer) clearTimeout(creatorLp.clearTimer);
+    creatorLp.clearTimer = setTimeout(function () {
+      creatorLp.fired = false;
+      creatorLp.swallowClick = false;
+      creatorLp.clearTimer = 0;
+    }, 180);
+  }
+
   /* 三连长按：pointer 事件在根上委托 */
   function onPointerDown(e) {
+    if (!e.button && e.isPrimary !== false) {
+      var lp = e.target.closest && e.target.closest('[data-jili-longpress="creator"]');
+      if (lp) creatorLpStart(e, lp);
+    }
     var btn = e.target.closest && e.target.closest('[data-tri="1"]');
     if (!btn) return;
     suppressClick = true;
@@ -6949,6 +7703,167 @@
     screen.setAttribute("data-jili-theme", S.state.settings.darkMode ? "dark" : "light");
   }
 
+  /* 下拉刷新的确认弹窗：沿用原弹窗样式，仅把「刷新」按钮换成 B 站粉色 */
+  function askBiliConfirm(title, okText) {
+    return new Promise(function (resolve) {
+      var ov = document.createElement("div");
+      ov.className = "jl-bili-confirm";
+      ov.setAttribute("data-jl-confirm", "1");
+      ov.setAttribute("role", "dialog");
+      ov.setAttribute("aria-modal", "true");
+      ov.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);padding:24px;";
+      var card = document.createElement("div");
+      card.className = "jl-bili-confirm-card";
+      card.style.cssText = "width:100%;max-width:300px;background:#fff;border-radius:18px;padding:20px 18px 16px;box-shadow:0 20px 50px rgba(0,0,0,0.25);text-align:center;";
+      var t = document.createElement("div");
+      t.className = "jl-bili-confirm-title";
+      t.textContent = title || "是否刷新？";
+      t.style.cssText = "font-size:15px;font-weight:700;color:#111;margin-bottom:8px;";
+      var row = document.createElement("div");
+      row.className = "jl-bili-confirm-row";
+      row.style.cssText = "display:flex;gap:10px;";
+      var no = document.createElement("button");
+      no.type = "button";
+      no.className = "jl-bili-confirm-cancel";
+      no.textContent = "取消";
+      no.style.cssText = "flex:1;height:42px;border-radius:12px;border:1px solid #e5e5e7;background:#f7f7f8;color:#333;font-size:14px;font-weight:600;";
+      var yes = document.createElement("button");
+      yes.type = "button";
+      yes.className = "jl-bili-confirm-ok";
+      yes.textContent = okText || "刷新";
+      yes.style.cssText = "flex:1;height:42px;border-radius:12px;border:none;background:#fb7299;color:#fff;font-size:14px;font-weight:600;";
+      row.appendChild(no); row.appendChild(yes);
+      card.appendChild(t); card.appendChild(row);
+      ov.appendChild(card);
+      document.body.appendChild(ov);
+      var done = false;
+      function finish(v) { if (done) return; done = true; try { ov.remove(); } catch (e) { } resolve(v); }
+      no.addEventListener("click", function () { finish(false); });
+      yes.addEventListener("click", function () { finish(true); });
+      ov.addEventListener("click", function (e) { if (e.target === ov) finish(false); });
+    });
+  }
+
+  /* ================= 首页下拉刷新（对齐推特 / Instagram） ================= */
+  // 在首页内容区按住往下拉：内容跟手、无任何提示文字/图标 → 松手回弹 → 弹「是否刷新？」确认框
+  function askRefreshConfirm() {
+    if (busy) return;
+    askBiliConfirm("是否刷新？", "刷新").then(function (yes) {
+      if (yes) doRefresh(null);
+    });
+  }
+
+  function installJiliPullRefresh() {
+    if (!ui.screen || ui.screen.dataset.jlPullInstalled === "1") return;
+    ui.screen.dataset.jlPullInstalled = "1";
+
+    var MAX_PULL = 92, THRESHOLD = 56, DAMP = 0.52, SPRING_MS = 520, SWALLOW_MS = 420;
+    var startY = 0, startX = 0, tracking = false, axis = "", pulling = false, pull = 0, refreshing = false;
+    var springTimer = 0, swallowTimer = 0;
+    var cur = null;
+
+    function homeScroll() {
+      if (TAB !== "home" || !ui.screen.classList.contains("active") || !ui.main) return null;
+      return ui.main.querySelector(".jl-scroll");
+    }
+    function paint(p) {
+      pull = p;
+      if (cur) cur.style.transform = p > 0 ? "translate3d(0," + p.toFixed(2) + "px,0)" : "";
+    }
+    function resetIdle() {
+      clearTimeout(springTimer); springTimer = 0;
+      refreshing = false; pulling = false; tracking = false; axis = ""; pull = 0;
+      if (cur) {
+        cur.classList.remove("jl-pull-dragging", "jl-pull-spring");
+        cur.style.transform = "";
+        cur = null;
+      }
+    }
+    function springBack() {
+      clearTimeout(springTimer); springTimer = 0;
+      if (cur) {
+        cur.classList.remove("jl-pull-dragging");
+        cur.classList.add("jl-pull-spring");
+        cur.style.transform = "";
+      }
+      pull = 0;
+      springTimer = setTimeout(function () {
+        if (cur) { cur.classList.remove("jl-pull-spring"); cur.style.transform = ""; }
+      }, SPRING_MS + 40);
+    }
+    function swallowClick() {
+      var swallow = function (ev) { ev.preventDefault(); ev.stopPropagation(); };
+      ui.screen.addEventListener("click", swallow, true);
+      clearTimeout(swallowTimer);
+      swallowTimer = setTimeout(function () { ui.screen.removeEventListener("click", swallow, true); }, SWALLOW_MS);
+    }
+    function endPull(cancelled) {
+      tracking = false;
+      if (!pulling || refreshing) { pulling = false; return; }
+      pulling = false;
+      swallowClick();
+      if (!cancelled && pull >= THRESHOLD) {
+        refreshing = true;
+        springBack();
+        setTimeout(function () { refreshing = false; askRefreshConfirm(); }, 90);
+      } else {
+        springBack();
+      }
+    }
+
+    ui.screen.addEventListener("touchstart", function (e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      if (refreshing || busy) return;
+      var tgt = e.target;
+      if (!tgt || !tgt.closest) return;
+      if (tgt.closest(".jl-homehead, .jl-toptabs, .jl-tabbar")) return;
+      var sc = homeScroll();
+      if (!sc || !sc.contains(tgt) || sc.scrollTop > 0) return;
+      if (cur) resetIdle();
+      cur = sc;
+      cur.classList.remove("jl-pull-spring");
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+      tracking = true; axis = ""; pulling = false; pull = 0;
+    }, { passive: true });
+
+    ui.screen.addEventListener("touchmove", function (e) {
+      if (!tracking) return;
+      if (!e.touches || e.touches.length !== 1) { if (pulling) endPull(true); tracking = false; return; }
+      var dy = e.touches[0].clientY - startY;
+      var dx = e.touches[0].clientX - startX;
+      if (!axis) {
+        if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+        if (dy > 0 && Math.abs(dy) > Math.abs(dx) && cur && cur.scrollTop <= 0) {
+          cur.classList.remove("jl-pull-spring");
+          cur.classList.add("jl-pull-dragging");
+          axis = "v";
+        } else {
+          tracking = false;
+          return;
+        }
+      }
+      if (!cur) { tracking = false; return; }
+      if (cur.scrollTop > 0) { endPull(true); return; }
+      if (dy <= 0) { if (pulling) paint(0); return; }
+      if (e.cancelable) e.preventDefault();
+      pulling = true;
+      paint(Math.min(MAX_PULL, dy * DAMP));
+    }, { passive: false });
+
+    ui.screen.addEventListener("touchend", function () { endPull(false); }, { passive: true });
+    ui.screen.addEventListener("touchcancel", function () { endPull(true); }, { passive: true });
+
+    // 切页 / 重新渲染 / 关屏时复位，避免把位移带出去
+    setInterval(function () {
+      if (!cur && !pulling && !refreshing) return;
+      var sc = homeScroll();
+      if (!sc || !cur || !cur.isConnected || sc !== cur) resetIdle();
+    }, 400);
+
+    window.__jiliPullRefresh = { MAX_PULL: MAX_PULL, THRESHOLD: THRESHOLD, openRefreshConfirm: askRefreshConfirm, reset: resetIdle };
+  }
+
   /* ================= 初始化 & 导出 ================= */
 
   function init() {
@@ -6970,12 +7885,28 @@
     ui.ov = document.getElementById("jili-ov");
     ui.modals = document.getElementById("jili-modals");
 
+    installJiliPullRefresh();
+
     ui.root.addEventListener("click", onClick);
     ui.root.addEventListener("change", onChange);
     ui.root.addEventListener("keydown", onKeyDown);
     ui.root.addEventListener("pointerdown", onPointerDown);
+    ui.root.addEventListener("contextmenu", function (e) {
+      if (e.target.closest && e.target.closest('[data-jili-longpress="creator"]')) e.preventDefault();
+    });
+    document.addEventListener("click", function (e) {
+      if (!creatorLp.swallowClick) return;
+      creatorLp.swallowClick = false;
+      creatorLp.fired = false;
+      if (creatorLp.clearTimer) { clearTimeout(creatorLp.clearTimer); creatorLp.clearTimer = 0; }
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
     window.addEventListener("pointermove", triMove);
+    window.addEventListener("pointermove", creatorLpMove);
+    window.addEventListener("pointercancel", creatorLpEnd);
     window.addEventListener("pointerup", function (e) {
+      creatorLpEnd();
       var btn = $('[data-tri="1"]', ovEl("post"));
       if (btn && tri.active) triUp(btn);
     });

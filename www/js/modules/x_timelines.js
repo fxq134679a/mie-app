@@ -666,6 +666,7 @@
             if (!arr.length) throw new Error('返回内容无法解析为推文');
             feeds[tl.id] = { tweets: arr.map((t, i) => Object.assign({ id: tl.id + '_' + i, liked: false, marked: false }, t)), updatedAt: Date.now() };
             saveFeeds();
+            _notifyXCharacterTweetsAuto(arr);
         } catch (e) {
             const why = (e && e.message) || String(e);
             if (prev) { feeds[tl.id] = { tweets: prev, updatedAt: st.updatedAt || Date.now() }; toast('生成失败：' + why); }
@@ -1211,6 +1212,45 @@
         obj.followingTweets = out;
         return JSON.stringify(obj);
     }
+    // ---------- 社交 APP 通知栏：绑定角色发帖 → 顶部 iOS 横幅 ----------
+    function _xSocialCut(text, max) {
+        var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+        if (s.length > max) s = s.slice(0, max).replace(/[，。！？,.!?;；：:\s]+$/, '') + '…';
+        return s;
+    }
+    function _notifyXCharacterTweets(tweets, posters) {
+        try {
+            if (!window.MieSocialNotify || !Array.isArray(tweets) || !tweets.length || !Array.isArray(posters) || !posters.length) return;
+            var map = new Map();
+            posters.forEach(function (p) { (p.keys || []).forEach(function (k) { if (k && !map.has(k)) map.set(k, p); }); });
+            var seenAuthors = Object.create(null);
+            var shown = 0;
+            for (var i = 0; i < tweets.length && shown < 2; i++) {
+                var t = tweets[i];
+                if (!t || typeof t !== 'object') continue;
+                var u = (t.user && typeof t.user === 'object') ? t.user : t;
+                var name = u.name || t.name || '';
+                var handle = u.handle || t.handle || '';
+                var p = map.get(_normKey(name)) || map.get(_normKey(handle)) || null;
+                if (!p) continue;
+                var authorKey = String(p.id || p.name);
+                if (seenAuthors[authorKey]) continue;
+                seenAuthors[authorKey] = true;
+                var content = _xSocialCut(t.content || t.text || t.full_text || t.body || '', 38);
+                window.MieSocialNotify.show({
+                    app: 'x',
+                    lead: p.name || name,
+                    body: '发布了新帖子' + (content ? '：' + content : ''),
+                    dedupeKey: 'x-post-' + authorKey + '-' + _normKey(content).slice(0, 36)
+                });
+                shown++;
+            }
+        } catch (e) { /* 横幅异常不影响时间线 */ }
+    }
+    function _notifyXCharacterTweetsAuto(tweets) {
+        if (!window.MieSocialNotify || !Array.isArray(tweets) || !tweets.length) return;
+        allowedPosters().then(function (posters) { _notifyXCharacterTweets(tweets, posters); }).catch(function () { });
+    }
     function _isXTweetGenBody(raw) {
         if (typeof raw !== 'string') return null;
         if (raw.indexOf('forYouTweets') === -1 || raw.indexOf('followingTweets') === -1) return null;
@@ -1257,6 +1297,10 @@
                                 const fixed = _filterFollowingText(msg.content, posters);
                                 if (fixed != null) {
                                     msg.content = fixed;
+                                    try {
+                                        const fx = JSON.parse(fixed);
+                                        if (fx && Array.isArray(fx.followingTweets)) _notifyXCharacterTweets(fx.followingTweets, posters);
+                                    } catch (e) { /* 忽略 */ }
                                     const h = new Headers(res.headers);
                                     h.delete('content-length'); h.delete('content-encoding'); h.delete('transfer-encoding');
                                     return new Response(JSON.stringify(j), { status: res.status, statusText: res.statusText, headers: h });

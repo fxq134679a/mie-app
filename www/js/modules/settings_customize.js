@@ -2120,6 +2120,40 @@ function renderCustomizeForm() {
             </div>
         </div>
 
+        <!-- 社交 APP 通知栏 -->
+        <div class="collapsible-section" id="social-notify-section">
+            <div class="collapsible-header">
+                <div class="kkt-item-content">
+                    <div class="kkt-item-title">社交 APP 通知栏</div>
+                </div>
+                <span class="collapsible-arrow">›</span>
+            </div>
+            <div class="collapsible-content">
+                <div class="social-notify-list">
+                    <div class="social-notify-row">
+                        <span class="social-notify-label">叽哩叽哩</span>
+                        <label class="kkt-switch"><input type="checkbox" data-social-notify-app="jili" ${(window.MieSocialNotify ? MieSocialNotify.isEnabled('jili') : true) ? 'checked' : ''}><span class="kkt-slider"></span></label>
+                    </div>
+                    <div class="social-notify-row">
+                        <span class="social-notify-label">Instagram</span>
+                        <label class="kkt-switch"><input type="checkbox" data-social-notify-app="instagram" ${(window.MieSocialNotify ? MieSocialNotify.isEnabled('instagram') : true) ? 'checked' : ''}><span class="kkt-slider"></span></label>
+                    </div>
+                    <div class="social-notify-row">
+                        <span class="social-notify-label">推特</span>
+                        <label class="kkt-switch"><input type="checkbox" data-social-notify-app="x" ${(window.MieSocialNotify ? MieSocialNotify.isEnabled('x') : true) ? 'checked' : ''}><span class="kkt-slider"></span></label>
+                    </div>
+                    <div class="social-notify-row">
+                        <span class="social-notify-label">小红书</span>
+                        <label class="kkt-switch"><input type="checkbox" data-social-notify-app="xiaohongshu" ${(window.MieSocialNotify ? MieSocialNotify.isEnabled('xiaohongshu') : true) ? 'checked' : ''}><span class="kkt-slider"></span></label>
+                    </div>
+                    <div class="social-notify-row">
+                        <span class="social-notify-label">抖音</span>
+                        <label class="kkt-switch"><input type="checkbox" data-social-notify-app="douyin" ${(window.MieSocialNotify ? MieSocialNotify.isEnabled('douyin') : true) ? 'checked' : ''}><span class="kkt-slider"></span></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- 开屏动画 -->
         <div class="kkt-item" onclick="openMieSplashSettings()" style="cursor: pointer;">
             <div class="kkt-item-content">

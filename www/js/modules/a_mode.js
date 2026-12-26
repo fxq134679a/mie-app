@@ -628,8 +628,8 @@
             const tl = document.createElement('div');
             tl.className = 'thought-line';
             const ts = Number(t.ts) || 0;
-            const fresh = ts > 0 && (Date.now() - ts < 6000);
-            try { window.ThoughtLine.attach(tl, t.id || ('atk' + ts), t.text || '', fresh); } catch (e) { /* ignore */ }
+            // 回复正文输出完成后才渲染思考消息：直接完成态，点击展开思维链正文
+            try { window.ThoughtLine.attach(tl, t.id || ('atk' + ts), t.text || '', { working: false, elapsedMs: Number(t.durationMs) || 0 }); } catch (e) { /* ignore */ }
             return tl;
         }
         const panel = document.createElement('details');
@@ -1935,7 +1935,7 @@ function aSlGlassWanted(o) {
             lastT = msg.timestamp;
 
             if (info.who === 'thought') {
-                pendingThoughts.push({ id: msg.id || '', text: info.text, ts: msg.timestamp || 0 });
+                pendingThoughts.push({ id: msg.id || '', text: info.text, ts: msg.timestamp || 0, durationMs: msg.thinkDurationMs || 0 });
                 lastKey = null;
                 lastTs = msg.timestamp;
                 return;
@@ -2664,6 +2664,7 @@ function aSlGlassWanted(o) {
     function openAChat(id, type) {
         currentChatId = id;
         currentChatType = type;
+        rememberChat(id, type);
         closeAStatus();
         try { if (window.CrabRunwayA && CrabRunwayA.resetForChat) CrabRunwayA.resetForChat(); } catch (e) { /* ignore */ }
         try { if (window.SnowPostA && SnowPostA.resetForChat) SnowPostA.resetForChat(); } catch (e) { /* ignore */ }
@@ -2695,6 +2696,25 @@ function aSlGlassWanted(o) {
         else app.style.removeProperty('--a-func-label-color');
     }
 
+    const LAST_CHAT_KEY = 'mie_a_last_chat_v1';
+    function rememberChat(id, type) {
+        if (id == null || id === '') return;
+        try {
+            localStorage.setItem(LAST_CHAT_KEY, JSON.stringify({
+                id: String(id), type: type === 'group' ? 'group' : 'private', t: Date.now(),
+            }));
+        } catch (e) { /* ignore */ }
+    }
+    function findLastChat() {
+        try {
+            const v = JSON.parse(localStorage.getItem(LAST_CHAT_KEY) || 'null');
+            if (!v || v.id == null) return null;
+            const type = v.type === 'group' ? 'group' : 'private';
+            const list = type === 'group' ? db.groups : db.characters;
+            const found = (list || []).find(c => String(c.id) === String(v.id));
+            return found ? { id: found.id, type } : null;
+        } catch (e) { return null; }
+    }
     function findMostRecentChat() {
         let best = null, bestTime = -1;
         const scan = (list, type) => (list || []).forEach((c) => {
@@ -2827,7 +2847,7 @@ function aSlGlassWanted(o) {
             lock.classList.add('hide');
             setTimeout(() => lock.remove(), 460);
         }
-        const recent = findMostRecentChat();
+        const recent = findLastChat() || findMostRecentChat();
         if (recent) {
             openAChat(recent.id, recent.type);
         } else {
@@ -2843,7 +2863,7 @@ function aSlGlassWanted(o) {
         if (lockClockTimer) { clearInterval(lockClockTimer); lockClockTimer = null; }
         const lock = document.getElementById('a-lock');
         if (lock) lock.remove();
-        const recent = findMostRecentChat();
+        const recent = findLastChat() || findMostRecentChat();
         if (recent) openAChat(recent.id, recent.type);
     }
 
@@ -2986,7 +3006,7 @@ function aSlGlassWanted(o) {
         { label: '抖音', icon: 'video', target: 'douyin-screen' },
         { label: '小红书', icon: 'news', target: 'xiaohongshu-screen' },
         { label: '情侣空间', icon: 'heart', run: () => { if (window.CoupleSpace && typeof CoupleSpace.open === 'function') CoupleSpace.open(); } },
-        { label: '桌宠', icon: 'crab', run: () => { if (window.APetX) window.APetX.open(); } },
+        { label: '桌宠', icon: 'seal', run: () => { if (window.APetX) window.APetX.open(); } },
         { label: '叽哩叽哩', icon: 'play', target: 'jili-screen' },
         { label: '此时此刻', icon: 'moon', target: 'tmoment-screen' },
         { label: '记忆', icon: 'folder', target: 'memory-screen' },
@@ -3012,6 +3032,7 @@ function aSlGlassWanted(o) {
 
     const DRAWER_ICONS = {
         crab: '<path d="M7.5 8.5C6 7 6.5 5 7.8 4.5M16.5 8.5C18 7 17.5 5 16.2 4.5"/><ellipse cx="12" cy="13" rx="4.5" ry="3.5"/><circle cx="10.3" cy="12.2" r="0.4" fill="currentColor" stroke="none"/><circle cx="13.7" cy="12.2" r="0.4" fill="currentColor" stroke="none"/><path d="M7.5 8.5c1.2 1 2.8 1.5 4.5 1.5s3.3-0.5 4.5-1.5"/><path d="M3.5 13.5h4M16.5 13.5h4M4.5 17.5l3.2-1.6M19.5 17.5l-3.2-1.6M7 20l2.6-2M17 20l-2.6-2"/>',
+        seal: '<path stroke-width="1.5" d="M3.4 12 3.45 12.96 3.64 14.02 3.92 14.94 4.3 15.82 4.84 16.76 5.41 17.53 6.16 18.31 6.9 18.92 7.8 19.51 8.67 19.93 9.57 20.25 10.51 20.47 11.46 20.58 12.54 20.58 13.49 20.47 14.43 20.25 15.33 19.93 16.2 19.51 17.01 18.99 17.84 18.31 18.59 17.53 19.16 16.76 19.65 15.93 20.04 15.05 20.33 14.14 20.52 13.2 20.6 12.24 20.56 11.16 20.39 10.09 20.12 9.17 19.76 8.28 19.27 7.4M17.33 5.25 16.3 4.55 15.22 4.03 14.08 3.66 12.9 3.45 11.7 3.41 10.51 3.53 9.34 3.82 8.23 4.27 7.19 4.87 6.25 5.61 5.41 6.47 4.71 7.44 4.14 8.5 3.73 9.63 3.48 10.8 3.4 12"/><circle cx="10.85" cy="13.4" r="1.37" stroke="none" class="tt-muzzle" fill="currentColor" fill-opacity=".3"/><circle cx="13.15" cy="13.4" r="1.37" stroke="none" class="tt-muzzle" fill="currentColor" fill-opacity=".3"/><circle cx="12" cy="12.42" r="0.62" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M7.6 11.12a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0Z"/><path stroke="none" class="tt-blush" fill="#F08AA8" fill-opacity=".85" d="M7.08 13.07A0.95 0.55 0 1 0 8.98 13.07A0.95 0.55 0 1 0 7.08 13.07Z"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M14.1 11.12a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0Z"/><path stroke="none" class="tt-blush" fill="#F08AA8" fill-opacity=".85" d="M15.02 13.07A0.95 0.55 0 1 0 16.92 13.07A0.95 0.55 0 1 0 15.02 13.07Z"/>',
         island: '<rect x="3" y="9.25" width="18" height="6.5" rx="3.25"/><circle cx="8" cy="12.5" r="1.4" fill="currentColor" stroke="none"/><path d="M12.5 12.5h5"/>',
         chat: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
         cal: '<rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
@@ -3044,7 +3065,7 @@ function aSlGlassWanted(o) {
         tear: '<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.7 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.2 0-.9.7-1.7 1.7-1.7H16c3.3 0 6-2.7 6-6 0-5-4.5-8.2-10-8.2z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="6.8" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="6.8" r="1" fill="currentColor" stroke="none"/><circle cx="17.4" cy="10.5" r="1" fill="currentColor" stroke="none"/>',
         chev: '<polyline points="6 9 12 15 18 9"/>'
     };
-    const drawerSvg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+    const drawerSvg = (p, cls) => `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 
     function ensureDrawer() {
         if (document.getElementById('a-drawer-wrap')) return;
@@ -3115,7 +3136,7 @@ function aSlGlassWanted(o) {
         const count = drawerExpanded ? DRAWER_APPS.length : Math.min(DRAWER_PREVIEW_COUNT, DRAWER_APPS.length);
         box.innerHTML = DRAWER_APPS.slice(0, count).map((it, i) => `
             <button class="ad-item" data-ad-index="${i}">
-                ${drawerSvg(DRAWER_ICONS[it.icon] || DRAWER_ICONS.box)}
+                ${drawerSvg(DRAWER_ICONS[it.icon] || DRAWER_ICONS.box, it.icon === 'seal' ? 'ad-ico-seal' : '')}
                 <span>${it.label}</span>
             </button>`).join('');
         if (expandLabel) {
@@ -3291,6 +3312,7 @@ function aSlGlassWanted(o) {
                     if (document.body.classList.contains('a-mode')) {
                         currentChatId = chatId;
                         currentChatType = type;
+                        rememberChat(chatId, type);
                         // 不管从哪儿进聊天（列表 / 通知 / 商店），A 的整页 CSS 都得跟着这套界面贴上去
                         if (typeof updateACustomBubbleStyle === 'function') {
                             const ch = chatOf(chatId, type);

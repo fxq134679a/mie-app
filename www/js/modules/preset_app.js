@@ -108,7 +108,10 @@
     }
 
     function listFor(scope) {
-        return presets().filter(p => (p.scope || 'online_solo') === scope);
+        return presets().filter(p => {
+            if (p && p.basePromptVersion) return scope === 'online_solo' || scope === 'call_solo';
+            return (p.scope || 'online_solo') === scope;
+        });
     }
 
     function isActive(p) {
@@ -120,6 +123,16 @@
         if (p.isDefault) {
             const turningOn = p.enabled === false;
             p.enabled = turningOn;
+            if (p.basePromptVersion) {
+                // 基础提示词切换：UwU / T.T 互斥，开一套就关掉另一套；也可以两套都关
+                if (turningOn) {
+                    presets().forEach(x => {
+                        if (x && x !== p && x.basePromptVersion && x.enabled !== false) x.enabled = false;
+                    });
+                }
+                persist();
+                return;
+            }
             const scope = p.scope || 'online_solo';
             const all = presets();
             if (isSelfPack(p)) {
@@ -278,7 +291,9 @@
                 const on = isActive(p);
                 const entries = (p.promptEntries || []).filter(e => e.enabled !== false).length;
                 const rules = (p.regexRules || []).filter(r => r.enabled !== false).length;
-                const meta = [`板块 ${entries}`, `正则 ${rules}`, tokenOf(p) + ' token'].join(' · ');
+                const meta = p.basePromptVersion
+                    ? '基础提示词'
+                    : [`板块 ${entries}`, `正则 ${rules}`, tokenOf(p) + ' token'].join(' · ');
                 const bc = boundCount(p);
                 const tags = [];
                 if (p.isDefault) tags.push('<span class="pa-tag">内置</span>');
@@ -301,8 +316,8 @@
     <div class="pa-card-actions">
         <button type="button" class="pa-btn is-mini${on ? ' is-on' : ''}" data-pa-toggle="${esc(p.id)}">${on ? '停用' : '启用'}</button>
         <button type="button" class="pa-btn is-mini" data-pa-edit="${esc(p.id)}">编辑</button>
-        <button type="button" class="pa-btn is-mini" data-pa-dupe="${esc(p.id)}">复制</button>
-        <button type="button" class="pa-btn is-mini" data-pa-export="${esc(p.id)}">导出</button>
+        ${p.basePromptVersion ? '' : `<button type="button" class="pa-btn is-mini" data-pa-dupe="${esc(p.id)}">复制</button>
+        <button type="button" class="pa-btn is-mini" data-pa-export="${esc(p.id)}">导出</button>`}
         <button type="button" class="pa-btn is-mini" data-pa-del="${esc(p.id)}">删除</button>
     </div>
 </div>`;
@@ -435,6 +450,7 @@
         copy.isDefault = false;
         // 副本是用户自己的普通预设，不带内置包的替代/恢复标记
         delete copy.contentPack;
+        delete copy.basePromptVersion;
         delete copy._autoDisabledDefault;
         copy.scope = p.scope || activeScope;
         // 另存副本＝署你自己的名；原预设（内置记「官方」）记进底子来源，删不掉
@@ -519,6 +535,12 @@
         const items = [];
         const isGroupScope = p.scope === 'online_group' || p.scope === 'call_group';
         const bindLabel = isGroupScope ? '指定给群…' : '指定给角色…';
+        if (p.basePromptVersion) {
+            items.push({ label: '查看基础提示词', onClick: () => openEditor(p.id) });
+            items.push({ label: '删除内置预设', danger: true, onClick: () => deletePreset(p) });
+            openSheet('内置基础提示词', items);
+            return;
+        }
         if (p.isDefault) {
             items.push({ label: '编辑板块（只读）', onClick: () => openEditor(p.id) });
             items.push({ label: '另存为副本（可自由改）', onClick: () => duplicatePreset(p) });
@@ -2553,8 +2575,21 @@
         if (!view) return;
         const p = presetById(editorId);
         if (!p) { editorId = null; showListView(); renderList(); return; }
+        if (p.basePromptVersion) {
+            view.innerHTML = `<div class="pa-header">
+    <button type="button" class="pa-back" id="pa-ed-back" aria-label="返回">‹</button>
+    <input type="text" class="pa-ed-name" id="pa-ed-name" maxlength="40" value="${esc(p.name || '')}" disabled>
+    <span class="pa-tag">内置</span>
+    <button type="button" class="pa-ed-done" id="pa-ed-done">完成</button>
+</div>
+<div class="pa-ed-scroll" id="pa-ed-scroll" style="display:flex;align-items:center;justify-content:center;padding:48px 28px;">
+    <div class="pa-empty" style="padding:0;">基础提示词模板</div>
+</div>`;
+            return;
+        }
         ensureGroups(p);
         const isSys = !!p.isDefault;
+        const isBaseTpl = !!p.basePromptVersion;
         const kw = editSearch.trim().toLowerCase();
         const match = b => !kw
             || String(b.title || '').toLowerCase().indexOf(kw) >= 0
@@ -2596,7 +2631,9 @@
         if (all.length && !ctxMarked) blocksHtml += ctxMarker();
 
         if (!all.length) {
-            blocksHtml = '<div class="pa-empty">这套预设还没有板块。<br>点下面「＋ 新建板块」写一条。</div>';
+            blocksHtml = isBaseTpl
+                ? '<div class="pa-empty">基础提示词模板（内容随角色设定、世界书、记忆动态生成）</div>'
+                : '<div class="pa-empty">这套预设还没有板块。<br>点下面「＋ 新建板块」写一条。</div>';
         } else if (kw && !blocksHtml) {
             blocksHtml = '<div class="pa-empty">没有找到相符的板块</div>';
         }
@@ -2631,7 +2668,7 @@
     </div>
 </div>`
             : `<div class="pa-ed-foot">
-    <div class="pa-foot-info">${activeCount}/${all.length} 个板块启用 · 约 ${tokenOf(p)} token</div>
+    <div class="pa-foot-info">${isBaseTpl ? '基础提示词' : `${activeCount}/${all.length} 个板块启用 · 约 ${tokenOf(p)} token`}</div>
     <button type="button" class="pa-foot-btn is-primary" id="pa-ed-save">保存</button>
 </div>`;
 

@@ -84,8 +84,12 @@ const chatRoomHtml = `
                 </button>
                 <div class="input-wrapper">
                     <input type="text" id="message-input" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" enterkeyhint="send" inputmode="text" results="off" placeholder="">
-                    <button id="sticker-toggle-btn" class="icon-btn input-inner-btn">
-                        <img src="https://i.postimg.cc/prRC31Gk/retouch-2025110902080890.png" alt="表情">
+                    <button id="sticker-toggle-btn" class="icon-btn input-inner-btn" title="表情" aria-label="表情">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path d="M8.7 9.7h.01M15.3 9.7h.01" stroke-width="2.5"/>
+                            <path d="M8.2 13.9c1 1.35 2.25 2.05 3.8 2.05s2.8-.7 3.8-2.05"/>
+                        </svg>
                     </button>
                 </div>
                 <button id="get-reply-btn" class="icon-btn">
@@ -386,35 +390,252 @@ function peekPhoneInnerKang() {
     '</span>';
 }
 
+/* 样式4：白色小海豹（悬浮小手机专用，纯 SVG 矢量微缩版，屏幕可 .lit 亮屏） */
+var _ppCaseIconSeq = 0;
+function peekPhoneInnerSeal() {
+    const u = 'ppSeal' + (++_ppCaseIconSeq) + '_';
+    const body = 'M 250 438 C 250 352 316 306 450 298 C 584 306 650 352 650 438 L 650 966 C 650 1022 606 1064 550 1064 L 350 1064 C 294 1064 250 1022 250 966 Z';
+    return '<span class="mie-case-wrap">' +
+    `<svg class="mie-case-svg" viewBox="214 286 490 794" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+            <linearGradient id="${u}body" gradientUnits="userSpaceOnUse" x1="262" y1="310" x2="652" y2="1076">
+                <stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#fbfcfd"/>
+                <stop offset=".8" stop-color="#f2f6fa"/><stop offset="1" stop-color="#e4ecf3"/>
+            </linearGradient>
+            <linearGradient id="${u}muz" x1="0" y1="0" x2=".6" y2="1">
+                <stop offset="0" stop-color="#e2deda"/><stop offset=".55" stop-color="#c9c4bf"/><stop offset="1" stop-color="#aaa49e"/>
+            </linearGradient>
+            <linearGradient id="${u}nose" x1="0" y1="0" x2=".6" y2="1">
+                <stop offset="0" stop-color="#7e6558"/><stop offset="1" stop-color="#523d34"/>
+            </linearGradient>
+            <linearGradient id="${u}bezel" x1="0" y1="0" x2=".4" y2="1">
+                <stop offset="0" stop-color="#d7e3ee"/><stop offset=".5" stop-color="#c5d4e2"/><stop offset="1" stop-color="#e9f1f7"/>
+            </linearGradient>
+            <linearGradient id="${u}screen" x1="0" y1="0" x2=".7" y2="1">
+                <stop offset="0" stop-color="#283041"/><stop offset=".22" stop-color="#111722"/>
+                <stop offset=".7" stop-color="#080c15"/><stop offset="1" stop-color="#1a2233"/>
+            </linearGradient>
+            <linearGradient id="${u}side" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#fff" stop-opacity=".17"/><stop offset=".55" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="${u}glass" cx=".5" cy=".5" r=".5">
+                <stop offset="0" stop-color="#dceeff" stop-opacity=".32"/><stop offset=".55" stop-color="#dceeff" stop-opacity=".1"/><stop offset="1" stop-color="#dceeff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="${u}lit" x1="0" y1="0" x2=".6" y2="1">
+                <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#e9f8ff"/>
+                <stop offset=".72" stop-color="#c6e8ff"/><stop offset="1" stop-color="#9fd4fb"/>
+            </linearGradient>
+            <radialGradient id="${u}litGlow" cx=".42" cy=".38" r=".65">
+                <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".55" stop-color="#eaf8ff" stop-opacity=".35"/><stop offset="1" stop-color="#bfe4ff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="${u}fish" x1="0" y1="0" x2=".8" y2="1">
+                <stop offset="0" stop-color="#b9e6ff"/><stop offset=".6" stop-color="#7cc4f1"/><stop offset="1" stop-color="#549fd6"/>
+            </linearGradient>
+            <pattern id="${u}plush" width="38" height="38" patternUnits="userSpaceOnUse" patternTransform="rotate(14)">
+                <circle cx="7" cy="9" r="2.2" fill="#a9bccf" opacity=".34"/><circle cx="24" cy="17" r="1.9" fill="#9fb4c8" opacity=".28"/>
+                <circle cx="14" cy="30" r="2" fill="#a9bccf" opacity=".3"/><circle cx="32" cy="32" r="1.7" fill="#fff" opacity=".8"/><circle cx="33" cy="6" r="2" fill="#fff" opacity=".7"/>
+            </pattern>
+            <clipPath id="${u}bodyClip">
+                <path d="${body}"/>
+                <ellipse cx="245" cy="404" rx="20" ry="22" transform="rotate(-14 245 404)"/>
+                <ellipse cx="655" cy="404" rx="20" ry="22" transform="rotate(14 655 404)"/>
+            </clipPath>
+            <clipPath id="${u}scrClip"><rect x="300" y="446" width="300" height="560" rx="44"/></clipPath>
+        </defs>
+        <g fill="#d3dee8" opacity=".95">
+            <path d="M 258 448 C 258 362 324 316 458 308 C 592 316 658 362 658 448 L 658 978 C 658 1034 614 1076 558 1076 L 358 1076 C 302 1076 258 1034 258 978 Z"/>
+            <ellipse cx="253" cy="414" rx="20" ry="22" transform="rotate(-14 253 414)"/>
+            <ellipse cx="663" cy="414" rx="20" ry="22" transform="rotate(14 663 414)"/>
+        </g>
+        <g fill="#ffffff" stroke="#c6d8e7" stroke-width="2.6">
+            <path d="M 246 438 C 246 348 314 301 450 293 C 586 301 654 348 654 438 L 654 970 C 654 1030 610 1072 550 1072 L 350 1072 C 290 1072 246 1030 246 970 Z"/>
+            <ellipse cx="245" cy="404" rx="22" ry="24" transform="rotate(-14 245 404)"/>
+            <ellipse cx="655" cy="404" rx="22" ry="24" transform="rotate(14 655 404)"/>
+        </g>
+        <g fill="url(#${u}body)">
+            <path d="${body}"/>
+            <ellipse cx="245" cy="404" rx="20" ry="22" transform="rotate(-14 245 404)"/>
+            <ellipse cx="655" cy="404" rx="20" ry="22" transform="rotate(14 655 404)"/>
+        </g>
+        <g clip-path="url(#${u}bodyClip)">
+            <rect x="220" y="290" width="460" height="785" fill="url(#${u}plush)"/>
+            <ellipse cx="322" cy="380" rx="170" ry="140" fill="#ffffff" opacity=".62"/>
+            <ellipse cx="450" cy="1064" rx="210" ry="52" fill="#9fb4c8" opacity=".16"/>
+            <path d="M 310 338 Q 450 294 590 338" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+            <path d="M 318 405 Q 450 424 582 405" fill="none" stroke="#a9bccf" stroke-width="7" stroke-linecap="round" opacity=".3"/>
+            <path d="M 260 500 C 254 660 256 850 274 978" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".65"/>
+        </g>
+        <rect x="643" y="742" width="13" height="78" rx="6.5" fill="#c7d5e2"/>
+        <rect x="646" y="746" width="7" height="70" rx="3.5" fill="#dbe6ef" opacity=".8"/>
+        <g transform="translate(450 358) scale(1.1) translate(-450 -358)">
+            <circle cx="422" cy="328" r="4.6" fill="#b3ada8"/><circle cx="478" cy="328" r="4.6" fill="#b3ada8"/>
+            <circle cx="414" cy="352" r="10.6" fill="#3d2c24"/><circle cx="414" cy="352" r="8.5" fill="#241711"/>
+            <circle cx="486" cy="352" r="10.6" fill="#3d2c24"/><circle cx="486" cy="352" r="8.5" fill="#241711"/>
+            <circle cx="410.2" cy="348" r="3.2" fill="#ffffff"/><circle cx="417.4" cy="356" r="1.5" fill="#ffffff" opacity=".8"/>
+            <circle cx="482.2" cy="348" r="3.2" fill="#ffffff"/><circle cx="489.4" cy="356" r="1.5" fill="#ffffff" opacity=".8"/>
+            <ellipse cx="435" cy="379" rx="12" ry="11.4" fill="url(#${u}muz)"/>
+            <ellipse cx="465" cy="379" rx="12" ry="11.4" fill="url(#${u}muz)"/>
+            <ellipse cx="430.6" cy="374.5" rx="4.2" ry="2.5" fill="#ffffff" opacity=".4"/>
+            <ellipse cx="469.4" cy="374.5" rx="4.2" ry="2.5" fill="#ffffff" opacity=".4"/>
+            <path d="M444.5 371.5 Q 450 366.5 455.5 371.5 Q 457.5 377.5 450 381.5 Q 442.5 377.5 444.5 371.5 Z" fill="url(#${u}nose)"/>
+            <ellipse cx="447" cy="370.2" rx="2.5" ry="1.3" fill="#ffffff" opacity=".32"/>
+            <path d="M450 381.5 L450 386.5 M450 386.5 Q 444 392.5 438 388 M450 386.5 Q 456 392.5 462 388" fill="none" stroke="#6b574c" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <g>
+            <path d="M 636 426 C 654 446 664 468 670 494" fill="none" stroke="#b7d1e6" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/>
+            <circle cx="645" cy="442" r="3.6" fill="#f7fbff" stroke="#c5d8e8" stroke-width="1.2"/>
+            <circle cx="663" cy="476" r="3.4" fill="#eaf6ff" stroke="#c5d8e8" stroke-width="1.2"/>
+            <g transform="translate(676 500) rotate(18)">
+                <path d="M-12 0 L-28 -12 Q-22 0 -28 12 Z" fill="#7fc1eb"/>
+                <ellipse cx="-1" cy="0" rx="17" ry="11" fill="url(#${u}fish)"/>
+                <path d="M-7 -9 Q 1 -15 9 -9" fill="#c9ebff" opacity=".65"/>
+                <circle cx="-9" cy="-2" r="2.6" fill="#27445c"/><circle cx="-9.8" cy="-2.8" r="1" fill="#ffffff"/>
+                <path d="M3 4 Q 8 8 13 2" fill="none" stroke="#4b8fbe" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>
+            </g>
+        </g>
+        <rect x="290" y="436" width="320" height="580" rx="52" fill="url(#${u}bezel)"/>
+        <rect x="300" y="446" width="300" height="560" rx="44" fill="url(#${u}screen)"/>
+        <g clip-path="url(#${u}scrClip)">
+            <rect x="300" y="446" width="195" height="560" fill="url(#${u}side)"/>
+            <ellipse cx="366" cy="540" rx="168" ry="132" fill="url(#${u}glass)" opacity=".75"/>
+            <g class="mie-case-lit mie-seal-lit">
+                <rect x="300" y="446" width="300" height="560" fill="url(#${u}lit)"/>
+                <ellipse cx="450" cy="618" rx="188" ry="205" fill="url(#${u}litGlow)" opacity=".95"/>
+                <rect x="388" y="548" width="124" height="20" rx="10" fill="#ffffff" opacity=".8"/>
+                <rect x="408" y="640" width="84" height="10" rx="5" fill="#ffffff" opacity=".5"/>
+                <path d="M 310 520 L 462 446 L 542 446 L 342 592 Z" fill="#ffffff" opacity=".28"/>
+            </g>
+        </g>
+        <rect x="300" y="446" width="300" height="560" rx="44" fill="none" stroke="#10141b" stroke-width="4"/>
+        <rect x="303" y="449" width="294" height="554" rx="41" fill="none" stroke="#ffffff" stroke-width="1.5" opacity=".15"/>
+        <rect class="mie-case-lit-rim" x="300" y="446" width="300" height="560" rx="44" fill="none" stroke="#ffffff" stroke-width="6"/>
+        <rect x="400" y="459" width="100" height="24" rx="12" fill="#05070c"/>
+    </svg>` + '</span>';
+}
+/* 样式5：暗夜小恶魔（悬浮小手机专用，纯 SVG 矢量微缩版，屏幕可 .lit 亮屏） */
+function peekPhoneInnerDemon() {
+    const u = 'ppDemon' + (++_ppCaseIconSeq) + '_';
+    const wing = 'M 256 706 C 200 648 136 606 68 598 C 80 636 78 668 58 706 C 92 690 128 690 158 704 C 152 740 150 770 156 800 C 184 772 214 762 240 772 C 246 790 252 806 260 820 Z';
+    const horn = 'M 346 404 C 306 354 290 288 308 230 C 316 204 331 186 352 172 C 352 214 358 256 374 298 C 388 335 406 372 424 404 Z';
+    const wingInner =
+        `<path d="${wing}" fill="url(#${u}wing)" stroke="#141217" stroke-width="4.5" stroke-linejoin="round"/>
+        <path d="M 246 690 C 198 642 138 608 82 602 C 118 624 170 660 216 706 Z" fill="#a9a4b1" opacity=".3"/>
+        <path d="M 168 718 C 162 744 160 770 164 790 C 184 768 208 758 230 766 C 206 748 186 734 168 718 Z" fill="#625d69" opacity=".26"/>
+        <path d="M 252 700 C 198 646 136 606 72 600" fill="none" stroke="#0c0b0f" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+        <path d="M 252 716 C 220 736 186 760 160 792" fill="none" stroke="#0a090d" stroke-width="4.5" stroke-linecap="round" opacity=".5"/>
+        <path d="M 88 626 C 92 650 88 674 74 696 C 100 682 126 682 148 694 C 144 722 142 750 148 776 C 174 752 202 744 228 754" fill="none" stroke="#c9c3ce" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="6 7" opacity=".45"/>`;
+    const hornInner =
+        `<path d="${horn}" fill="url(#${u}horn)" stroke="#7d0a14" stroke-width="3.4" stroke-linejoin="round"/>
+        <path d="M 318 248 C 309 288 314 332 336 368" fill="none" stroke="#ffd2cb" stroke-width="7" stroke-linecap="round" opacity=".5"/>
+        <path d="M 328 206 C 320 222 315 240 313 262" fill="none" stroke="#fff0ec" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
+        <path d="M 351 359 Q 374 347 403 356" fill="none" stroke="#8f0d18" stroke-width="3.6" stroke-linecap="round" opacity=".4"/>
+        <path d="M 344 328 Q 364 318 390 326" fill="none" stroke="#ffb3a8" stroke-width="2.4" stroke-linecap="round" opacity=".35"/>`;
+    return '<span class="mie-case-wrap">' +
+    `<svg class="mie-case-svg" viewBox="42 232 816 1012" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+            <linearGradient id="${u}body" gradientUnits="userSpaceOnUse" x1="264" y1="380" x2="650" y2="1218">
+                <stop offset="0" stop-color="#302d36"/><stop offset=".35" stop-color="#201e25"/>
+                <stop offset=".72" stop-color="#141319"/><stop offset="1" stop-color="#0a090d"/>
+            </linearGradient>
+            <linearGradient id="${u}horn" gradientUnits="userSpaceOnUse" x1="322" y1="190" x2="410" y2="400">
+                <stop offset="0" stop-color="#ff9a8f"/><stop offset=".28" stop-color="#f0343e"/>
+                <stop offset=".68" stop-color="#c81725"/><stop offset="1" stop-color="#7c0a15"/>
+            </linearGradient>
+            <linearGradient id="${u}wing" x1="0" y1="0" x2=".85" y2="1">
+                <stop offset="0" stop-color="#5b5661"/><stop offset=".35" stop-color="#3d3a43"/>
+                <stop offset=".72" stop-color="#25232a"/><stop offset="1" stop-color="#151419"/>
+            </linearGradient>
+            <linearGradient id="${u}bezel" x1="0" y1="0" x2=".45" y2="1">
+                <stop offset="0" stop-color="#3b3843"/><stop offset=".5" stop-color="#17151b"/><stop offset="1" stop-color="#34313b"/>
+            </linearGradient>
+            <linearGradient id="${u}screen" x1="0" y1="0" x2=".7" y2="1">
+                <stop offset="0" stop-color="#272432"/><stop offset=".24" stop-color="#0e0c14"/>
+                <stop offset=".72" stop-color="#07060b"/><stop offset="1" stop-color="#18141f"/>
+            </linearGradient>
+            <linearGradient id="${u}side" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#fff" stop-opacity=".11"/><stop offset=".55" stop-color="#fff" stop-opacity=".035"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="${u}glass" cx=".5" cy=".5" r=".5">
+                <stop offset="0" stop-color="#d9d0f2" stop-opacity=".26"/><stop offset=".55" stop-color="#d9d0f2" stop-opacity=".08"/><stop offset="1" stop-color="#d9d0f2" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="${u}lit" x1="0" y1="0" x2=".7" y2="1">
+                <stop offset="0" stop-color="#ffe6df"/><stop offset=".28" stop-color="#ff9a90"/>
+                <stop offset=".58" stop-color="#df3b4d"/><stop offset=".82" stop-color="#8c1a3c"/><stop offset="1" stop-color="#3a102c"/>
+            </linearGradient>
+            <radialGradient id="${u}litGlow" cx=".4" cy=".35" r=".6">
+                <stop offset="0" stop-color="#fff3ef" stop-opacity=".9"/><stop offset=".5" stop-color="#ffb0a8" stop-opacity=".35"/><stop offset="1" stop-color="#ff5b66" stop-opacity="0"/>
+            </radialGradient>
+            <pattern id="${u}fur" width="24" height="32" patternUnits="userSpaceOnUse" patternTransform="rotate(8)">
+                <path d="M 4 6 q 3 8 1 18" stroke="#7f7a8c" stroke-width="1.8" fill="none" opacity=".35" stroke-linecap="round"/>
+                <path d="M 14 2 q 3 8 1 18" stroke="#000" stroke-width="2.2" fill="none" opacity=".4" stroke-linecap="round"/>
+                <path d="M 20 16 q 2 6 0 12" stroke="#8d8799" stroke-width="1.5" fill="none" opacity=".28" stroke-linecap="round"/>
+            </pattern>
+            <clipPath id="${u}bodyClip"><rect x="250" y="380" width="400" height="838" rx="100"/></clipPath>
+            <clipPath id="${u}scrClip"><rect x="288" y="438" width="324" height="720" rx="46"/></clipPath>
+        </defs>
+        <g>
+            <g transform="translate(16 0)">${wingInner}</g>
+            <g transform="translate(884 0) scale(-1 1)">${wingInner}</g>
+        </g>
+        <g>
+            <g transform="translate(385 404) scale(0.64) translate(-385 -404)">${hornInner}</g>
+            <g transform="translate(900 0) scale(-1 1)"><g transform="translate(385 404) scale(0.64) translate(-385 -404)">${hornInner}</g></g>
+        </g>
+        <rect x="241" y="371" width="418" height="856" rx="108" fill="#18171d"/>
+        <rect x="246" y="376" width="408" height="846" rx="104" fill="#211f27"/>
+        <rect x="258" y="390" width="400" height="838" rx="100" fill="#07060a"/>
+        <rect x="250" y="380" width="400" height="838" rx="100" fill="url(#${u}body)"/>
+        <g clip-path="url(#${u}bodyClip)">
+            <rect x="235" y="365" width="430" height="870" fill="url(#${u}fur)" opacity=".8"/>
+            <ellipse cx="350" cy="450" rx="180" ry="140" fill="#8e8998" opacity=".18"/>
+            <ellipse cx="560" cy="1130" rx="170" ry="210" fill="#000" opacity=".34"/>
+            <path d="M 262 500 C 256 660 256 940 276 1100" fill="none" stroke="#9c96a6" stroke-width="4.5" stroke-linecap="round" opacity=".32"/>
+            <path d="M 342 388 Q 450 380 558 388" fill="none" stroke="#a7a1b0" stroke-width="4.5" stroke-linecap="round" opacity=".28"/>
+        </g>
+        <rect x="250" y="380" width="400" height="838" rx="100" fill="none" stroke="#2a2730" stroke-width="3.5"/>
+        <rect x="642" y="820" width="14" height="98" rx="7" fill="#0a090d"/>
+        <rect x="644" y="824" width="8" height="90" rx="4" fill="#514d5a" opacity=".4"/>
+        <rect x="642" y="944" width="13" height="56" rx="6.5" fill="#0a090d"/>
+        <rect x="278" y="428" width="344" height="740" rx="54" fill="url(#${u}bezel)"/>
+        <rect x="288" y="438" width="324" height="720" rx="46" fill="url(#${u}screen)"/>
+        <g clip-path="url(#${u}scrClip)">
+            <rect x="288" y="438" width="205" height="720" fill="url(#${u}side)"/>
+            <ellipse cx="358" cy="545" rx="180" ry="155" fill="url(#${u}glass)" opacity=".75"/>
+            <g class="mie-case-lit mie-demon-lit">
+                <rect x="288" y="438" width="324" height="720" fill="url(#${u}lit)"/>
+                <ellipse cx="445" cy="640" rx="200" ry="260" fill="url(#${u}litGlow)" opacity=".95"/>
+                <rect x="368" y="548" width="164" height="24" rx="12" fill="#ffffff" opacity=".82"/>
+                <rect x="402" y="660" width="96" height="12" rx="6" fill="#ffffff" opacity=".5"/>
+                <path d="M 300 520 L 470 438 L 560 438 L 330 600 Z" fill="#ffffff" opacity=".26"/>
+            </g>
+        </g>
+        <rect x="288" y="438" width="324" height="720" rx="46" fill="none" stroke="#050409" stroke-width="4"/>
+        <rect x="291" y="441" width="318" height="714" rx="43" fill="none" stroke="#b9b2c7" stroke-width="1.5" opacity=".18"/>
+        <rect class="mie-case-lit-rim" x="288" y="438" width="324" height="720" rx="46" fill="none" stroke="#ffd9d2" stroke-width="6"/>
+        <circle cx="450" cy="466" r="6" fill="#050409"/>
+        <circle cx="450" cy="466" r="6" fill="none" stroke="#4a4458" stroke-width="1.4" opacity=".8"/>
+        <circle cx="448.4" cy="464.4" r="1.4" fill="#8e86a3" opacity=".5"/>
+    </svg>` + '</span>';
+}
+
 function peekPhoneInner(style) {
     if (style === 'ape') return peekPhoneInnerApe();
     if (style === 'kang') return peekPhoneInnerKang();
+    if (style === 'seal') return peekPhoneInnerSeal();
+    if (style === 'demon') return peekPhoneInnerDemon();
     return peekPhoneInnerEmu();
 }
 
 /* 右上角查手机图标显隐唯一入口（openChatRoom / 设置开关 / 手机样式切换共用）
-   规则：
-   1) 自定义气泡 CSS 写了 peek 相关选择器（chatCustomCssCoversPeek）→ 这个位置归自定义 CSS 管：
-      壳子 #peek-btn 原样留着（不加 mie-peek-hidden 清除规则、opacity 保持 1），只加
-      mie-peek-css-takeover 把内置手机图形藏掉 —— 开关开着也一样，内置查手机图标必须被
-      该位置的自定义样式覆盖/隐藏；开关关掉时用户 CSS 画的东西照常显示、不能消失。
-   2) 没有自定义 CSS 接管 → 开关关掉套 mie-peek-hidden（视觉隐藏、点击保留）；开着正常显示。 */
+   2026-12-26 起：聊天页顶部「查手机」图标统一隐藏 —— 不管角色有没有开启「显示查手机图标」、
+   有没有自定义气泡 CSS 接管，图标都不显示（只隐视觉，原位置点击热区保留）。 */
 function applyPeekBtnVisibility(chat) {
     const peekBtn = document.getElementById('peek-btn');
     if (!peekBtn) return;
-    const covers = !!(chat && typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(chat));
-    if (covers) {
-        peekBtn.classList.remove('mie-peek-hidden');
-        peekBtn.classList.add('mie-peek-css-takeover');
-        peekBtn.style.setProperty('opacity', '1', 'important');
-        peekBtn.style.setProperty('pointer-events', 'auto', 'important');
-        return;
-    }
     peekBtn.classList.remove('mie-peek-css-takeover');
-    const hidden = !!(chat && chat.peekBtnHidden);
-    peekBtn.classList.toggle('mie-peek-hidden', hidden);
-    // 用 inline !important，才能压过主题里更高特异性的 opacity:1 !important
-    peekBtn.style.setProperty('opacity', hidden ? '0' : '1', 'important');
+    peekBtn.classList.add('mie-peek-hidden');
+    // 用 inline !important，压过主题里的 opacity:1 !important
+    peekBtn.style.setProperty('opacity', '0', 'important');
     peekBtn.style.setProperty('pointer-events', 'auto', 'important');   // 透明时也保持可点
 }
 

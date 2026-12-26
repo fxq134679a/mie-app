@@ -3391,3 +3391,50 @@
 #peek-transfer-station-screen .message-wrapper.has-peek-bi .message-bubble {
     cursor: pointer;
 }
+
+/* =========================================================
+   悬浮小手机专属图标样式 4/5：白色小海豹 / 暗夜小恶魔
+   纯 SVG 矢量微缩版，高度等于 --pp-h；点击 .pop 放大 + .lit 亮屏
+   ========================================================= */
+.mie-peek-phone.mie-st-seal,
+.mie-peek-phone.mie-st-demon {
+    width: auto;
+    font-size: 0;
+    line-height: 0;
+    transition: filter .32s ease;
+}
+.mie-peek-phone.mie-st-seal .mie-case-wrap,
+.mie-peek-phone.mie-st-demon .mie-case-wrap {
+    display: block;
+    line-height: 0;
+}
+.mie-peek-phone.mie-st-seal .mie-case-svg,
+.mie-peek-phone.mie-st-demon .mie-case-svg {
+    display: block;
+    width: auto;
+    height: var(--pp-h);
+    overflow: visible;
+    pointer-events: none;
+}
+.mie-peek-phone.mie-st-seal {
+    filter: drop-shadow(0 1.5px 2px rgba(70, 110, 150, .38));
+}
+.mie-peek-phone.mie-st-demon {
+    filter: drop-shadow(0 1.5px 2px rgba(42, 20, 32, .4));
+}
+.mie-peek-phone .mie-case-lit,
+.mie-peek-phone .mie-case-lit-rim {
+    opacity: 0;
+    transition: opacity .34s ease;
+}
+.mie-peek-phone.lit .mie-case-lit {
+    opacity: 1;
+}
+.mie-peek-phone.lit .mie-case-lit-rim {
+    opacity: .88;
+}
+/* 海豹/小恶魔：点亮屏幕时不向外发光，只让屏幕本身亮起来 */
+.mie-peek-phone.mie-st-seal.lit,
+.mie-peek-phone.mie-st-demon.lit {
+    filter: none;
+}

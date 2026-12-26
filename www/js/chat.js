@@ -900,15 +900,15 @@ function openChatRoom(chatId, type) {
     const peekBtn = document.getElementById('peek-btn');
     if (peekBtn) {
         if (type === 'private') {
-            // 角色设置里可关闭「显示查手机图标」；自定义气泡 CSS 写了 peek 时由 applyPeekBtnVisibility 统一处理
+            // 顶部查手机图标统一隐藏；自定义气泡 CSS 也由 applyPeekBtnVisibility 统一处理
             peekBtn.style.display = 'flex';   // 清掉群聊分支遗留的 display:none
             if (typeof applyPeekBtnVisibility === 'function') {
                 applyPeekBtnVisibility(chat);
             } else {
-                // 兜底（脚本加载顺序异常时）：保持旧逻辑
-                const hidden = !!(chat && chat.peekBtnHidden) && !(typeof chatCustomCssCoversPeek === 'function' && chatCustomCssCoversPeek(chat));
-                peekBtn.classList.toggle('mie-peek-hidden', hidden);
-                peekBtn.style.setProperty('opacity', hidden ? '0' : '1', 'important');
+                // 兜底（脚本加载顺序异常时）：同样统一隐藏，只保留点击热区
+                peekBtn.classList.remove('mie-peek-css-takeover');
+                peekBtn.classList.add('mie-peek-hidden');
+                peekBtn.style.setProperty('opacity', '0', 'important');
                 peekBtn.style.setProperty('pointer-events', 'auto', 'important');
             }
             peekBtn.classList.remove('has-unread');
