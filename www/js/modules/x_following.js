@@ -91,9 +91,15 @@
       #x-following-page .xf-mark { color: #71767b; flex: 0 0 auto; display: flex; opacity: 0; transition: opacity .18s ease; }
       #x-following-page.editing .xf-mark { opacity: 1; }
       #x-following-page .xf-empty { padding: 60px 20px; text-align: center; color: #71767b; font-size: calc(14.5px * var(--app-font-scale, 1)); }
-      #x-social-screen.day-mode #x-following-page { background: #fff; color: #0f1419; }
-      #x-social-screen.day-mode #x-following-page .xf-round { background: #eff3f4; color: #0f1419; }
-      #x-social-screen.day-mode #x-following-page .xf-name { color: #0f1419; }
+      /* 跟随 X 自身主题类 .x-theme-light（夜间模式不挂该类）；不要用全局 .day-mode，否则 X 夜间模式时会串成白底 */
+      #x-social-screen.x-theme-light #x-following-page { background: #fff; color: #0f1419; }
+      #x-social-screen.x-theme-light #x-following-page .xf-round { background: #eff3f4; color: #0f1419; }
+      #x-social-screen.x-theme-light #x-following-page .xf-round:active { background: #d6d9db; }
+      #x-social-screen.x-theme-light #x-following-page .xf-row:active { background: rgba(15,20,25,.05); }
+      #x-social-screen.x-theme-light #x-following-page .xf-avatar { background: #eff3f4; }
+      #x-social-screen.x-theme-light #x-following-page .xf-name { color: #0f1419; }
+      #x-social-screen.x-theme-light #x-following-page .xf-handle,
+      #x-social-screen.x-theme-light #x-following-page .xf-mark { color: #536471; }
     `;
     document.head.appendChild(style);
 
@@ -251,6 +257,61 @@
         }, 140);
     }
 
+    // 打开角色 X 主页：关注列表先继续盖在上面，等主页真正显示出来的同一帧再隐藏，避免中间露出首页
+    function handOffProfile(elId, run, after) {
+        const page = document.getElementById('x-following-page');
+        const el = document.getElementById(elId);
+        if (!el) { try { run(); } catch (e) { } if (after) after(); return; }
+        // 底部「已加载 xx 的主页」提示在打开期间拦掉
+        const killToast = () => {
+            document.querySelectorAll('.x-toast').forEach((t) => {
+                const txt = (t.textContent || '').replace(/\s+/g, ' ').trim();
+                if (txt.indexOf('已加载') > -1 && txt.indexOf('的主页') > -1) t.remove();
+            });
+        };
+        if (window.__xFollowToastMo) window.__xFollowToastMo.disconnect();
+        const toastMo = new MutationObserver(killToast);
+        toastMo.observe(document.body, { childList: true, subtree: true });
+        window.__xFollowToastMo = toastMo;
+        killToast();
+        let opened = false;
+        let done = false;
+        const t0 = Date.now();
+        let mo = null;
+        let iv = null;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            if (mo) mo.disconnect();
+            if (iv) clearInterval(iv);
+            if (window.__xFollowToastMo === toastMo) {
+                toastMo.disconnect();
+                window.__xFollowToastMo = null;
+            }
+            if (page && pageOpen) page.style.display = '';
+            if (after) after();
+        };
+        const check = () => {
+            if (done) return;
+            const vis = getComputedStyle(el).display !== 'none';
+            if (!opened) {
+                if (vis) {
+                    opened = true;
+                    if (page && pageOpen) page.style.display = 'none';
+                } else if (Date.now() - t0 > 1600) {
+                    finish();
+                }
+            } else if (!vis) {
+                finish();
+            }
+        };
+        mo = new MutationObserver(check);
+        mo.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+        iv = setInterval(check, 60);
+        try { run(); } catch (e) { }
+        check();
+    }
+
     // pp.js 的账户主页只认 xAccountProfiles 记录，缺了就会去走生成流程；先补一条空主页，
     // 角色的X资料由 pp.js 打开时自行从 xCharacterProfiles 同步
     async function ensureAccountRow(r) {
@@ -290,7 +351,7 @@
         }
         if (typeof window.openAccountProfile !== 'function') return;
         await ensureAccountRow(r);
-        handOff('account-profile-page', () => window.openAccountProfile(r.name, '@' + r.handle, r.avatar, { source: 'following', characterId: id }), refresh);
+        handOffProfile('account-profile-page', () => window.openAccountProfile(r.name, '@' + r.handle, r.avatar, { source: 'following', characterId: id }), refresh);
     }
 
     function boot() {

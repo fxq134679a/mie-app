@@ -2246,7 +2246,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                 addMessageBubble(notificationMsg, targetChatId, targetChatType);
             }
 
-            pushMomentToCommunity(chat, author, momentContent, null, isPrivate ? 'private' : 'public');
+            pushMomentToCommunity(chat, author, momentContent, null, isPrivate ? 'private' : 'public', imageDesc || '');
         };
         
         // --- 状态栏块整块保护：先摘出来，拆完气泡后再作为独立一条放回 ---
@@ -3192,7 +3192,7 @@ async function handleRegenerate() {
     await getAiReply(currentChatId, currentChatType);
 }
 
-function pushMomentToCommunity(chat, authorName, content, images, visibility) {
+function pushMomentToCommunity(chat, authorName, content, images, visibility, imageDescription) {
     if (!db.communityMoments) db.communityMoments = [];
     if (chat.momentsEnabled === false) return;
 
@@ -3210,6 +3210,7 @@ function pushMomentToCommunity(chat, authorName, content, images, visibility) {
         timestamp: Date.now(),
         visibility: visibility === 'private' ? 'private' : 'public'
     };
+    if (imageDescription) moment.imageDescription = String(imageDescription).trim();
     db.communityMoments.push(moment);
     saveData();
     if (typeof renderCommunityFeed === 'function') renderCommunityFeed();

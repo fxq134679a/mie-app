@@ -876,6 +876,31 @@ label.btn-primary {
     text-overflow: ellipsis;
 }
 
+/* 多行长报错详情：允许换行、显示久一点、保证可读 */
+.toast.simple.detail {
+    width: calc(100% - 56px);
+    max-width: 350px;
+    padding: 12px 14px;
+    background-color: rgba(255, 255, 255, 0.96);
+    color: #222;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.toast.simple.detail .toast-content {
+    text-align: left;
+}
+#toast-notification.simple.detail .toast-message,
+.toast.simple.detail .toast-message {
+    color: #222;
+    text-align: left;
+    white-space: pre-line !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+    font-size: calc(12px * var(--app-font-scale, 1));
+}
+
 /* ===== 底部「已保存」浮条：iOS 液态玻璃（白底 / 黑字 / 不出现其它颜色） =====
    结构属性由 js/utils.js 内联，这里只负责玻璃外观与进出动效 */
 #bottom-toast {

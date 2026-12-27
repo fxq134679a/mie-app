@@ -162,7 +162,7 @@
     }
     </style>
     <!-- CSS Split: Base & Layout -->
-    <link rel="stylesheet" href="css/base.css?v=20261227notifwhite1">
+    <link rel="stylesheet" href="css/base.css?v=20261228errdetail1">
     <link rel="stylesheet" href="css/layout.css?v=20261226swipe1">
 
     <!-- CSS Split: Core Features -->
@@ -189,10 +189,10 @@
     <link rel="stylesheet" href="css/modules/tutorial.css">
     <link rel="stylesheet" href="css/modules/knowledge.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/shop.css?v=20261227cats1">
-    <link rel="stylesheet" href="css/modules/mirror_typing.css?v=20261228mirror1">
+    <link rel="stylesheet" href="css/modules/mirror_typing.css?v=20261228mirror2">
     <link rel="stylesheet" href="css/modules/shop_order_card.css?v=20261227wm1">
     <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261211fs1">
+    <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261228simr2">
     <link rel="stylesheet" href="css/modules/chat_feature_switches.css?v=20261211fs1">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="css/modules/wallet.css?v=20261225rc1">
@@ -218,6 +218,7 @@
     <link rel="stylesheet" href="css/workshop.css">
         <link rel="stylesheet" href="css/modules/island.css?v=20261214is1">
     <link rel="stylesheet" href="css/modules/community.css?v=20261228momcont1">
+    <link rel="stylesheet" href="css/modules/community_glass.css?v=20261228cg4">
     <link rel="stylesheet" href="css/modules/function_panel_manager.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sticker_manager.css?v=20261214sm8">
     <link rel="stylesheet" href="css/modules/calendar.css?v=20261226univ1">
@@ -6239,7 +6240,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261226press1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261228errdetail1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -6281,7 +6282,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="libs/qrcode.js"></script>
 <!-- sfx_data.js（192KB 默认音效）改为启动后懒加载：见 js/modules/lazy_boot.js?v=20261217opt3，运行时经 window.MIE_SFX_DATA 访问 -->
 <script src="js/modules/binaural_voice.js?v=20261211fs1"></script>
-<script src="js/modules/minimax_voice.js?v=20261226mm1"></script>
+<script src="js/modules/minimax_voice.js?v=20261228mm4"></script>
 <script src="js/modules/haimian.js?v=20261226cp1"></script>
 <script src="js/modules/touch_translate.js?v=20261211fs1"></script>
 <script src="js/modules/touch_surface.js?v=20261211fs1"></script>
@@ -6308,16 +6309,16 @@ html.a-boot .phone-screen { visibility: hidden !important; }
     <script src="js/modules/backup_extras.js?v=20261225delhy1"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
 <script src="js/modules/glass_lazy.js?v=20261226gl2"></script>
 <script src="js/modules/shop_order_card.js?v=20261227wm1"></script>
-<script src="js/modules/mirror_typing.js?v=20261228mirror1"></script>
+<script src="js/modules/mirror_typing.js?v=20261228mirror2"></script>
 <script src="js/modules/chat_render.js?v=20261228mirror1"></script>
 <script src="js/modules/chat_archives.js?v=20261227fd3"></script>
-    <script src="js/modules/chat_ai_airdrop.js?v=20261212style2"></script>
+    <script src="js/modules/chat_ai_airdrop.js?v=20261228ratio1"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
     <script src="js/modules/jjwxc_emoji.js?v=20261223jj1"></script> <!-- 默认「晋江表情」分组素材表 + 首次安装 -->
 <script src="js/modules/chat_ai_prompt.js?v=20261227mail9"></script>
 <script src="js/modules/mailbox_role.js?v=20261227mail4"></script> <!-- 角色收信：信箱里我寄给角色的信，聊天时注入给角色 -->
 <script src="js/modules/chat_ai_call.js?v=20261226cot4"></script>
-    <script src="js/modules/chat_ai.js?v=20261228mirror1"></script>
+    <script src="js/modules/chat_ai.js?v=20261228ratio1"></script>
 <script src="js/modules/chat_features.js?v=20261226grp1"></script>
 <script src="js/modules/chat_ops.js?v=20261228mirror1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
@@ -7352,13 +7353,14 @@ export default {
 <script src="js/workshop_html.js?v=20261213clean1"></script> <!-- 绘图工坊HTML注入 -->
 <script src="js/modules/image-workshop/settings.js?v=20261213api2"></script>
 <script src="js/modules/image-workshop/prompts.js"></script>
-<script src="js/modules/image-workshop/generation.js?v=20261213clean1"></script>
+<script src="js/modules/image-workshop/generation.js?v=20261228ratio1"></script>
 <script src="js/modules/image-workshop/history.js"></script>
 <script src="js/modules/image-workshop/char.js?v=20261213alt1"></script>
 <script src="js/modules/image-workshop/styles.js?v=20261212per4"></script>
 <script src="js/modules/image-workshop/rules.js?v=20261213clean1"></script>
 <script src="js/workshop.js?v=20261213api2"></script> <!-- 绘图工坊模块 -->
-<script src="js/modules/community.js?v=20261228momcloud1"></script> <!-- 社区模块 -->
+<script src="js/modules/community.js?v=20261228cg4"></script> <!-- 社区模块 -->
+<script src="js/modules/community_glass.js?v=20261228cg2"></script> <!-- 动态页液态玻璃（焦点玻璃卡） -->
 <script src="js/modules/function_panel_manager.js?v=20261223mg2"></script> <!-- 管理功能集 -->
 <script src="js/modules/sticker_manager.js?v=20261225cwx1"></script> <!-- 表情包管理页 -->
 <script src="js/modules/game_lobby.js?v=20261226lazy1"></script> <!-- 游戏大厅：导入小游戏 + 选角色同玩 -->
@@ -7397,7 +7399,7 @@ export default {
     <script src="js/modules/couple_coupon_card.js?v=20261223cp16"></script> <!-- 情侣空间：聊天 H5 情侣券卡 -->
     <script src="js/modules/couple_anniv_hint.js?v=20261223ah1"></script> <!-- 情侣空间：聊天里识别纪念日并提示加入 -->
 <script src="js/modules/app_store.js?v=20261221as11"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
-<script src="js/modules/lazy_apps.js?v=20261227mail9"></script>
+<script src="js/modules/lazy_apps.js?v=20261228xbar1"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>
     <script src="js/main.js?v=20261227cav1"></script>
 <script src="js/modules/loading_animations.js?v=20261226ld4"></script> <!-- 全局加载动画接管器 -->

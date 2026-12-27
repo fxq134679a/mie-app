@@ -4186,10 +4186,10 @@
         document.head.appendChild(style);
 
         const TOP_ZONE = 24;   // 距列表顶部 24px 内一律展开
-        const THRESHOLD = 10;  // 方向判定的最小位移，避免抖动
-        const LOCK_MS = 320;   // 收/展动画期间重新测量 scrollTop，不再切换状态
+        const HIDE_PX = 12;    // 连续下滑累计超过 12px 才收起，避免抖动
+        const SHOW_PX = 4;     // 收起后只要往上滑 4px 就立刻展开（不再等 10px / 不再被动画锁吞掉）
 
-        let hidden = false, lastEl = null, lastY = 0, lockUntil = 0;
+        let hidden = false, lastEl = null, lastY = 0, acc = 0;
 
         const screenEl = () => document.getElementById('x-social-screen');
         // 首页真正的滚动元素：帖子容器优先，其次 tab 内容区（pp.js 两层都可能带 overflow:auto）
@@ -4211,7 +4211,8 @@
             s.style.setProperty('--x-bar-nav-h', h(':scope > .x-bottom-nav') + 'px');
             hidden = on;
             s.classList.toggle('x-bars-hidden', on);
-            lockUntil = performance.now() + LOCK_MS;
+            acc = 0;
+            if (lastEl) lastY = lastEl.scrollTop;
         };
 
         // scroll 不冒泡，用捕获阶段代理，pp.js 重渲染列表元素也不用重装
@@ -4222,14 +4223,27 @@
             const s = screenEl();
             if (!s || !s.classList.contains('x-on-home')) return;
             const y = el.scrollTop;
-            if (performance.now() < lockUntil) { lastY = y; lastEl = el; return; }
-            if (el !== lastEl) { lastEl = el; lastY = y; setBars(y > TOP_ZONE); return; }
+            const maxY = Math.max(0, el.scrollHeight - el.clientHeight);
+            // 回到列表顶部：无论之前状态如何都直接展开
+            if (y <= TOP_ZONE) { lastEl = el; lastY = y; acc = 0; setBars(false); return; }
+            if (el !== lastEl) { lastEl = el; lastY = y; acc = 0; return; } // 换滚动容器后的首帧只校准，不凭位置乱翻
             const dy = y - lastY;
-            if (Math.abs(dy) < THRESHOLD) return;
             lastY = y;
-            if (y <= TOP_ZONE) { setBars(false); return; }
-            if (y + el.clientHeight >= el.scrollHeight - 4) return; // 已触底，不再翻转
-            setBars(dy > 0);
+            if (!dy) return;
+            if (hidden) {
+                // 收起动画里顶栏/底栏让出高度会让视口变大，浏览器可能把 scrollTop 夹到新的底部；这是布局夹紧，不当成用户上滑
+                const atBottom = maxY > 0 && y >= maxY - 2;
+                if (dy < 0 && !atBottom) acc += -dy; else acc = 0;
+                if (acc >= SHOW_PX) setBars(false);
+            } else {
+                if (dy > 0) {
+                    if (maxY > 0 && y >= maxY - 4) { acc = 0; return; } // 已触底，不再收起
+                    acc += dy;
+                    if (acc >= HIDE_PX) setBars(true);
+                } else {
+                    acc = 0;
+                }
+            }
         }, true);
 
         const classSig = () => {
@@ -4247,6 +4261,7 @@
                 sig = next;
                 if (!s.classList.contains('x-on-home')) return;
                 lastEl = null;
+                acc = 0;
                 const el = activeList();
                 setBars(!!el && el.scrollTop > TOP_ZONE);
             }).observe(s, { attributes: true, attributeFilter: ['class'] });

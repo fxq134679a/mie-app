@@ -986,6 +986,13 @@
             if (!h) return null;
             return [...h.children].find(c => c.classList && c.classList.contains('tab-content') && getComputedStyle(c).display !== 'none') || null;
         };
+        // 列表真正的滚动位置：可能是 tab-content 自己，也可能是里面的 .tweets-container
+        const scrollTopOf = (content) => {
+            if (!content) return 0;
+            const inner = content.querySelector('.tweets-container');
+            if (inner && inner.scrollHeight > inner.clientHeight + 4) return inner.scrollTop;
+            return content.scrollTop;
+        };
         const paint = (p) => {
             pull = p;
             if (cur) cur.style.transform = p > 0 ? 'translate3d(0,' + p.toFixed(2) + 'px,0)' : '';
@@ -1032,8 +1039,10 @@
             if (!s.classList.contains('active') || !s.classList.contains('x-on-home')) return;
             if (refreshing) return;
             const tgt = e.target;
-            if (!tgt || !tgt.closest || !tgt.closest('#x-home-page')) return;
-            if (tgt.closest('.x-home-tabs, .compose-btn')) return;
+            if (!tgt || !tgt.closest) return;
+            // 下拉刷新手势热区放大：首页顶栏 + 分类栏 + 内容区都能按住往下拖；只排除悬浮发帖按钮
+            if (!tgt.closest('#x-home-page, #x-social-screen > .x-top-bar')) return;
+            if (tgt.closest('.compose-btn')) return;
             const h = home();
             if (!h || getComputedStyle(h).display === 'none') return;
             const content = activeContent();
@@ -1053,7 +1062,7 @@
             const dx = e.touches[0].clientX - startX;
             if (!axis) {
                 if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
-                if (dy > 0 && Math.abs(dy) > Math.abs(dx) && cur && cur.scrollTop <= 0) {
+                if (dy > 0 && Math.abs(dy) > Math.abs(dx) && cur && scrollTopOf(cur) <= 0) {
                     cur.classList.remove('x-pull-spring');
                     cur.classList.add('x-pull-dragging');
                     axis = 'v';
@@ -1063,7 +1072,7 @@
                 }
             }
             if (!cur) { tracking = false; return; }
-            if (cur.scrollTop > 0) { endPull(true); return; }
+            if (scrollTopOf(cur) > 0) { endPull(true); return; }
             if (dy <= 0) { if (pulling) paint(0); return; }
             if (e.cancelable) e.preventDefault();
             pulling = true;

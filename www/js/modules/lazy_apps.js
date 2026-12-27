@@ -68,9 +68,9 @@
         },
         'xmods': {
             js: [
-                'js/modules/x_bridge.js?v=20261226lazy1',
-                'js/modules/x_timelines.js?v=20261226loop1',
-                'js/modules/x_following.js?v=20261226loop1',
+                'js/modules/x_bridge.js?v=20261228xbar1',
+                'js/modules/x_timelines.js?v=20261228xbar1',
+                'js/modules/x_following.js?v=20261228xfol2',
                 'js/modules/x_presets.js?v=20261226loop1',
                 'js/modules/x_render_fix.js?v=20261226loop1',
                 'js/modules/x_search_ui.js?v=20261226loop1',

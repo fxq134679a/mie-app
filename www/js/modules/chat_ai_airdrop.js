@@ -429,8 +429,8 @@ async function generateImageFromTags(llmTags, chat, genMeta) {
 
     // 角色配方：正面提示词 + 造型 + 风格 + 主体。
     // 主体优先用 LLM 顺手判的，没判出来就按描述猜；物品/风景会自动跳过角色外观。
+    const subject = (genMeta && genMeta.subject) ? genMeta.subject : ((typeof wsGuessSubject === 'function') ? wsGuessSubject(llmTags) : 'person');
     if (typeof wsApplyCharRecipe === 'function') {
-        const subject = (genMeta && genMeta.subject) ? genMeta.subject : ((typeof wsGuessSubject === 'function') ? wsGuessSubject(llmTags) : 'person');
         finalSettings = wsApplyCharRecipe(finalSettings, boundChar, {
             subject: subject,
             outfitName: genMeta && genMeta.outfitName
@@ -439,6 +439,12 @@ async function generateImageFromTags(llmTags, chat, genMeta) {
         if (boundChar.imgGenPositive) finalSettings.positivePrompt = boundChar.imgGenPositive;
         if (boundChar.imgGenNegative) finalSettings.negativePrompt = boundChar.imgGenNegative;
         if (boundChar.imgGenAspectRatio) finalSettings.aspectRatio = boundChar.imgGenAspectRatio;
+    }
+
+    // 按画面内容决定出图尺寸：自拍/人物竖图 3:4，风景横图 16:9，物品/合照横图 4:3
+    if (typeof wsAspectRatioForSubject === 'function') {
+        const autoRatio = wsAspectRatioForSubject(subject, llmTags);
+        if (autoRatio) finalSettings.aspectRatio = autoRatio;
     }
 
     // 本次扩写出的画面提示词作为「角色提示词」追加到正面提示词之后

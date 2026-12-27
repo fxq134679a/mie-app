@@ -67,6 +67,26 @@ function wsGuessSubject(text) {
     return 'person';
 }
 
+// 按画面内容选生图比例：自拍/人物 3:4 竖图，风景 16:9 横图，物品/合照 4:3 横图；
+// 描述里明确写了比例（如 3:4、16:9）时优先按描述来。
+function wsAspectRatioForSubject(subject, text) {
+    const s = String(text || '').toLowerCase();
+    if (/(?:^|[^0-9])9\s*[:：]\s*16/.test(s)) return '9:16';
+    if (/(?:^|[^0-9])16\s*[:：]\s*9/.test(s)) return '16:9';
+    if (/(?:^|[^0-9])3\s*[:：]\s*4/.test(s)) return '3:4';
+    if (/(?:^|[^0-9])4\s*[:：]\s*3/.test(s)) return '4:3';
+    if (/(?:^|[^0-9])1\s*[:：]\s*1/.test(s)) return '1:1';
+    const subj = String(subject || '').toLowerCase();
+    if (subj === 'scenery') return '16:9';
+    if (subj === 'object') return '4:3';
+    if (subj === 'two') return '4:3';
+    if (subj === 'person') return '3:4';
+    if (/自拍|selfie|人像|半身|竖屏|竖图|竖版|portrait|upper body|cowboy shot|\b1girl\b|\b1boy\b|\bsolo\b/.test(s)) return '3:4';
+    if (/风景|景色|全景|风景照|scenery|landscape|no humans|panorama/.test(s)) return '16:9';
+    if (/合照|合影|双人|多人|food|still life|coffee|cake|dessert/.test(s)) return '4:3';
+    return '3:4';
+}
+
 // 把「角色配方」铺到一份 settings 上：造型、风格、主体、物品不塞角色外观
 // opts: { subject, outfitId, outfitName }
 function wsApplyCharRecipe(base, bc, opts) {

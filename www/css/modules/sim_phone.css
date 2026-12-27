@@ -12,6 +12,19 @@ body.sim-phone-on {
     background: var(--sim-outside-bg, #dcdce1);
 }
 
+/* 底部屏幕圆角外侧补成手机边框色，避免露出页面背景 */
+body.sim-phone-on::before {
+    content: '';
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 44px;
+    background: var(--sim-frame-color, #17171b);
+    pointer-events: none;
+    z-index: 0;
+}
+
 body.sim-phone-on .phone-screen {
     top: calc(var(--app-top, 0px) + var(--sim-gap-top, 68px)) !important;
     left: var(--sim-gap-side, 0px) !important;
@@ -19,7 +32,7 @@ body.sim-phone-on .phone-screen {
     bottom: var(--sim-gap-bottom, 0px) !important;
     width: auto !important;
     height: auto !important;
-    border-radius: 44px 44px 0 0;
+    border-radius: 44px;
     border: 12px solid var(--sim-frame-color, #17171b);
     background-clip: padding-box;
     box-shadow:
@@ -81,20 +94,7 @@ body.sim-phone-on .phone-screen::after {
     pointer-events: none;
 }
 
-/* 底部黑托：手机框贴到屏幕底后，圆角外侧仍会漏出框外背景色（看起来像一条白边）。
-   这里用状态栏的伪元素铺一条与手机框同宽的黑色底条，把底部缝隙和圆角缺口一起填成手机边框色。 */
-body.sim-phone-on .sim-status-bar::after {
-    content: '';
-    position: fixed;
-    left: var(--sim-gap-side, 0px);
-    right: var(--sim-gap-side, 0px);
-    bottom: 0;
-    height: 14px;
-    border-radius: 0;
-    background: var(--sim-frame-color, #17171b);
-    pointer-events: none;
-    z-index: 100001;
-}
+/* 底部圆角与顶部一致，不再用方形底托盖住圆角 */
 
 /* 刘海两侧状态栏：左时间、右信号/WiFi/电池（锚定刘海两侧，留出间距，黑色） */
 .sim-status-bar {

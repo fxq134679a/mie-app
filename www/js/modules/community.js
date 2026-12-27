@@ -283,6 +283,23 @@ function renderCommunityProfileBio(userInfoEl) {
     }
 }
 
+function _communityEscHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* 没拿到真实图片、只有画面描述时：按描述判断图幅——自拍/人物 3:4 竖图，风景 16:9 横图，物品/合照/其它 4:3 横图 */
+function communityGuessDescRatio(text) {
+    const s = String(text || '').toLowerCase();
+    if (/(?:^|[^0-9])9\s*[:：]\s*16/.test(s) || /(?:^|[^0-9])3\s*[:：]\s*4/.test(s) || /(?:^|[^0-9])4\s*[:：]\s*5/.test(s)) return 'portrait';
+    if (/(?:^|[^0-9])16\s*[:：]\s*9/.test(s)) return 'wide';
+    if (/(?:^|[^0-9])4\s*[:：]\s*3/.test(s)) return 'landscape';
+    if (/(?:^|[^0-9])1\s*[:：]\s*1/.test(s)) return 'square';
+    const portrait = /自拍|自画像|对镜|镜前|镜子|人像|肖像|半身|全身|竖屏|竖图|竖着|竖版|竖构图|写真|大头照|正脸|侧脸|脸部特写|回头|托腮|比耶|剪刀手|穿搭|ootd|selfie|portrait|headshot|vertical|\b1girl\b|\b1boy\b|\bsolo\b|upper body|cowboy shot/;
+    if (portrait.test(s)) return 'portrait';
+    if (/风景|景色|风光|山景|海景|海边|海滩|沙滩|日落|日出|夕阳|晚霞|朝霞|天空|云海|云朵|蓝天|星空|夜景|城市|街景|街道|马路|公路|全景|远景|俯瞰|航拍|田野|草原|树林|森林|花海|湖边|湖面|瀑布|雪山|岛屿|海岸|窗外|阳台|屋顶|天台|车窗外|风景照|scenery|landscape|panorama|sunset|sunrise|\bsky\b|ocean|mountain|skyline/.test(s)) return 'wide';
+    return 'landscape';
+}
+
 function renderCommunityFeed() {
     const feedContainer = document.getElementById('community-feed-container');
     if (!feedContainer) return;
@@ -313,96 +330,173 @@ function renderCommunityFeed() {
     }
 
     if (visibleMoments.length === 0) {
-        feedContainer.innerHTML = '<div style="text-align: center; padding: 50px; color: #999;">暂无动态</div>';
+        feedContainer.innerHTML = '<div class="community-feed-empty">暂无动态</div>';
+        if (window.CommunityGlass) window.CommunityGlass.refresh();
         return;
     }
 
     const sorted = [...visibleMoments].sort((a, b) => b.timestamp - a.timestamp);
     let html = '';
     const _cuName = (getCommunityUserInfo() || {}).name || '';
+    const HEART_PATH = 'M12,21.35L10.55,20.03C5.4,15.36,2,12.27,2,8.5C2,5.42,4.42,3,7.5,3c1.74,0,3.41,0.81,4.5,2.09C13.09,3.81,14.76,3,16.5,3C19.58,3,22,5.42,22,8.5c0,3.78-3.4,6.86-8.55,11.54L12,21.35z';
+    const COMMENT_PATH = 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z';
 
-    sorted.forEach(moment => {
+    function actionPopupHtml(isLiked) {
+        return `
+            <button type="button" class="community-moment-action-btn ce-dots-btn" aria-label="更多">···</button>
+            <div class="community-moment-action-popup">
+                <label class="like-wrapper community-moment-action-item like ${isLiked ? 'liked' : ''}">
+                    <input type="checkbox" class="check" ${isLiked ? 'checked' : ''} aria-hidden="true" data-ios-cb-skip>
+                    <span class="container">
+                        <svg class="icon active" viewBox="0 0 24 24"><path d="${HEART_PATH}"/></svg>
+                        <svg class="icon inactive" viewBox="0 0 24 24"><path d="${HEART_PATH}"/></svg>
+                        <span class="like-text">赞</span>
+                    </span>
+                </label>
+                <div class="community-moment-action-item comment">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M9,22A1,1 0 0,1 8,21V18H4A2,2 0 0,1 2,16V4C2,2.89 2.9,2 4,2H20A2,2 0 0,1 22,4V16A2,2 0 0,1 20,18H13.9L10.2,21.71C10,21.9 9.75,22 9.5,22V22H9Z"></path></svg>
+                    评论
+                </div>
+            </div>`;
+    }
+
+    function commentHtml(comment) {
+        if (comment.replyTo) {
+            return `<div class="community-moment-comment ce-reply"><span class="community-moment-comment-name">${comment.author}</span> 回复 <span class="community-moment-comment-name">${comment.replyTo}</span>: <span class="community-moment-comment-text">${comment.content}</span></div>`;
+        }
+        return `<div class="community-moment-comment"><span class="community-moment-comment-name">${comment.author}</span>: <span class="community-moment-comment-text">${comment.content}</span></div>`;
+    }
+
+    sorted.forEach((moment, index) => {
+        const isHero = index === 0;
         const showProfile = db.communitySettings?.showProfile !== false;
+        const likesCount = Array.isArray(moment.likes) ? moment.likes.length : 0;
+        const commentsCount = Array.isArray(moment.comments) ? moment.comments.length : 0;
         const isLiked = !!(moment.likes && _cuName && moment.likes.includes(_cuName));
 
         let imagesHtml = '';
+        const descImgText = String(moment.imageDescription || moment.imageDesc || '').trim();
         if (moment.images && moment.images.length > 0) {
             const isSingle = moment.images.length === 1;
-            imagesHtml = `<div class="community-moment-images ${isSingle ? 'single' : ''}">`;
+            imagesHtml = `<div class="community-moment-images ${isSingle ? 'single' : 'multi'} n${Math.min(moment.images.length, 9)}">`;
             moment.images.forEach(img => {
                 imagesHtml += `<img loading="lazy" decoding="async" src="${img}" class="community-moment-img" alt="配图">`;
             });
             imagesHtml += '</div>';
+        } else if (descImgText) {
+            const descRatio = communityGuessDescRatio(descImgText);
+            imagesHtml = `<div class="community-moment-images single ce-desc-images" data-ratio="${descRatio}">
+                <div class="ce-desc-photo" role="img" aria-label="${_communityEscHtml(descImgText)}">
+                    <div class="ce-desc-photo-text">${_communityEscHtml(descImgText)}</div>
+                </div>
+            </div>`;
         }
 
         let likesHtml = '';
-        if (moment.likes && moment.likes.length > 0) {
+        if (likesCount > 0) {
             likesHtml = `
                 <div class="community-moment-likes">
-                    <svg viewBox="0 0 24 24"><path d="M12,21.35L10.55,20.03C5.4,15.36,2,12.27,2,8.5C2,5.42,4.42,3,7.5,3c1.74,0,3.41,0.81,4.5,2.09C13.09,3.81,14.76,3,16.5,3C19.58,3,22,5.42,22,8.5c0,3.78-3.4,6.86-8.55,11.54L12,21.35z"></path></svg>
-                    ${moment.likes.join(', ')}
+                    <svg viewBox="0 0 24 24"><path d="${HEART_PATH}"></path></svg>
+                    <span>${moment.likes.join(', ')}</span>
                 </div>`;
         }
 
         let commentsHtml = '';
-        if (moment.comments && moment.comments.length > 0) {
-            commentsHtml = '<div class="community-moment-comments">';
-            moment.comments.forEach(c => {
-                if (c.replyTo) {
-                    commentsHtml += `<div class="community-moment-comment"><span class="community-moment-comment-name">${c.author}</span> 回复 <span class="community-moment-comment-name">${c.replyTo}</span>: <span class="community-moment-comment-text">${c.content}</span></div>`;
-                } else {
-                    commentsHtml += `<div class="community-moment-comment"><span class="community-moment-comment-name">${c.author}</span>: <span class="community-moment-comment-text">${c.content}</span></div>`;
-                }
-            });
-            commentsHtml += '</div>';
-        }
-
-        let interactionHtml = '';
-        if (likesHtml || commentsHtml) {
-            interactionHtml = `<div class="community-moment-interaction">${likesHtml}${commentsHtml}</div>`;
+        if (commentsCount > 0) {
+            commentsHtml = `<div class="community-moment-comments">${moment.comments.map(commentHtml).join('')}</div>`;
         }
 
         const timeStr = formatCommunityTime(moment.timestamp);
         const lockHtml = moment.visibility === 'private'
             ? '<span class="community-moment-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>'
             : '';
+        const contentHtml = String(moment.content || '').replace(/\n/g, '<br>');
+        const avatarHtml = `<img loading="lazy" decoding="async" src="${moment.authorAvatar}" class="community-moment-avatar" alt="">`;
+        const nameHtml = `<span class="community-moment-name">${moment.authorName}</span>`;
+        const popupHtml = actionPopupHtml(isLiked);
 
-        html += `
-            <div class="community-moment-item" data-id="${moment.id}">
-                ${showProfile ? `<img loading="lazy" decoding="async" src="${moment.authorAvatar}" class="community-moment-avatar" alt="">` : ''}
-                <div class="community-moment-main">
-                    ${showProfile ? `<div class="community-moment-header"><span class="community-moment-name">${moment.authorName}</span></div>` : ''}
-                    <div class="community-moment-text">${moment.content.replace(/\n/g, '<br>')}</div>
-                    ${imagesHtml}
-                    <div class="community-moment-footer">
-                        <div class="community-moment-foot-left">
+        if (isHero) {
+            const interactionHtml = (likesHtml || commentsHtml)
+                ? `<div class="community-moment-interaction">${likesHtml}${commentsHtml}</div>`
+                : '';
+            html += `
+            <article class="community-moment-item ce-hero" data-id="${moment.id}">
+                <div class="ce-head">
+                    ${showProfile ? avatarHtml : ''}
+                    <div class="ce-hmain community-moment-header">
+                        ${showProfile ? nameHtml : ''}
+                        <div class="ce-sub">
                             <span class="community-moment-time">${timeStr}</span>
                             ${lockHtml}
                         </div>
-                        <div style="position: relative;">
-                            <button class="community-moment-action-btn">···</button>
-                            <div class="community-moment-action-popup">
-                                <label class="like-wrapper community-moment-action-item like ${isLiked ? 'liked' : ''}">
-                                    <input type="checkbox" class="check" ${isLiked ? 'checked' : ''} aria-hidden="true" data-ios-cb-skip>
-                                    <span class="container">
-                                        <svg class="icon active" viewBox="0 0 24 24"><path d="M12,21.35L10.55,20.03C5.4,15.36,2,12.27,2,8.5C2,5.42,4.42,3,7.5,3c1.74,0,3.41,0.81,4.5,2.09C13.09,3.81,14.76,3,16.5,3C19.58,3,22,5.42,22,8.5c0,3.78-3.4,6.86-8.55,11.54L12,21.35z"/></svg>
-                                        <svg class="icon inactive" viewBox="0 0 24 24"><path d="M12,21.35L10.55,20.03C5.4,15.36,2,12.27,2,8.5C2,5.42,4.42,3,7.5,3c1.74,0,3.41,0.81,4.5,2.09C13.09,3.81,14.76,3,16.5,3C19.58,3,22,5.42,22,8.5c0,3.78-3.4,6.86-8.55,11.54L12,21.35z"/></svg>
-                                        <span class="like-text">赞</span>
-                                    </span>
-                                </label>
-                                <div class="community-moment-action-item comment">
-                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M9,22A1,1 0 0,1 8,21V18H4A2,2 0 0,1 2,16V4C2,2.89 2.9,2 4,2H20A2,2 0 0,1 22,4V16A2,2 0 0,1 20,18H13.9L10.2,21.71C10,21.9 9.75,22 9.5,22V22H9Z"></path></svg>
-                                    评论
-                                </div>
-                            </div>
-                        </div>
                     </div>
-                    ${interactionHtml}
+                    <div class="ce-head-right">${popupHtml}</div>
                 </div>
-            </div>`;
+                <div class="community-moment-text">${contentHtml}</div>
+                ${imagesHtml}
+                <div class="ce-actions">
+                    <button type="button" class="community-moment-action-item like ce-like-pill ${isLiked ? 'liked' : ''}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART_PATH}"/></svg>
+                        <span>${likesCount > 0 ? likesCount : '赞'}</span>
+                    </button>
+                    <button type="button" class="community-moment-action-item comment ce-cmt-pill">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${COMMENT_PATH}"/></svg>
+                        <span>${commentsCount > 0 ? commentsCount : '评论'}</span>
+                    </button>
+                </div>
+                ${interactionHtml}
+            </article>`;
+        } else {
+            html += `
+            <article class="community-moment-item ce-plain" data-id="${moment.id}">
+                <div class="ce-phead">
+                    ${showProfile ? avatarHtml : ''}
+                    <div class="ce-phmain">
+                        ${showProfile ? nameHtml : ''}
+                        <span class="community-moment-time">${timeStr}</span>
+                        ${lockHtml}
+                    </div>
+                    <div class="ce-head-right">${popupHtml}</div>
+                </div>
+                <div class="ce-pcontent community-moment-main">
+                    <div class="community-moment-text">${contentHtml}</div>
+                    ${imagesHtml}
+                    <div class="ce-pactions">
+                        <button type="button" class="community-moment-action-item like ce-plike ${isLiked ? 'liked' : ''}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART_PATH}"/></svg>
+                            <span>${likesCount > 0 ? likesCount : '赞'}</span>
+                        </button>
+                        <button type="button" class="community-moment-action-item comment ce-pcmt">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${COMMENT_PATH}"/></svg>
+                            <span>${commentsCount > 0 ? commentsCount : '评论'}</span>
+                        </button>
+                    </div>
+                    ${likesHtml}
+                    ${commentsHtml}
+                </div>
+            </article>`;
+        }
     });
 
     feedContainer.innerHTML = html;
+
+    // 单图按真实图幅排：自拍/竖图用窄竖幅，风景/横图用宽横幅，不再统一裁成固定横条
+    const applySingleRatio = (img) => {
+        if (!img || !img.naturalWidth || !img.naturalHeight) return;
+        const box = img.closest('.community-moment-images.single');
+        if (!box) return;
+        const r = img.naturalWidth / img.naturalHeight;
+        box.dataset.ratio = r <= 0.85 ? 'portrait' : r >= 1.45 ? 'wide' : r >= 1.05 ? 'landscape' : 'square';
+        box.style.setProperty('--ce-img-ratio', img.naturalWidth + ' / ' + img.naturalHeight);
+    };
+    feedContainer.querySelectorAll('.community-moment-images.single img').forEach(img => {
+        if (img.complete && img.naturalWidth) applySingleRatio(img);
+        else img.addEventListener('load', () => applySingleRatio(img), { once: true });
+    });
+
+    const phoneScreenEl = document.getElementById('phone-screen');
+    if (phoneScreenEl) phoneScreenEl.classList.add('ce-has-moments');
+    if (window.CommunityGlass) window.CommunityGlass.refresh();
 }
 
 /* ===== 长按动态 → 删除确认（角色和用户的动态都可删）===== */
@@ -564,8 +658,8 @@ function setupCommunityModule() {
     feedContent?.addEventListener('scroll', () => {
         if (!header) return;
         if (feedContent.scrollTop > 200) {
-            header.style.background = 'rgba(237,237,237,0.95)';
-            header.style.borderBottom = '1px solid #d9d9d9';
+            header.style.background = 'transparent';
+            header.style.borderBottom = 'none';
             header.querySelectorAll('.action-btn').forEach(btn => {
                 btn.style.background = 'rgba(0,0,0,0.06)';
                 btn.style.borderColor = 'rgba(0,0,0,0.1)';

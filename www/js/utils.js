@@ -256,6 +256,8 @@ function processToastQueue() {
     toastElement.style.opacity = '';
 
     const isRichNotification = typeof notification === 'object' && notification !== null && notification.name;
+    const isDetailToast = !isRichNotification && typeof notification === 'string' && (notification.indexOf('\n') >= 0 || notification.length > 48);
+    toastElement.classList.toggle('detail', isDetailToast);
 
     if (isRichNotification) {
         toastElement.classList.remove('simple');
@@ -275,7 +277,7 @@ function processToastQueue() {
         toastElement.dataset.chatId = '';
         avatarEl.style.display = 'none';
         nameEl.style.display = 'none';
-        messageEl.style.textAlign = 'center';
+        messageEl.style.textAlign = isDetailToast ? 'left' : 'center';
         messageEl.textContent = notification;
     }
 
@@ -283,7 +285,7 @@ function processToastQueue() {
     toastElement.classList.add('show');
 
     const showMs = (typeof notificationQueue._customDuration === 'number' && notificationQueue._customDuration > 0)
-        ? notificationQueue._customDuration : 3000;
+        ? notificationQueue._customDuration : (isDetailToast ? 9000 : 3000);
     notificationQueue._customDuration = null;
 
     autoHideToast(toastElement, showMs);

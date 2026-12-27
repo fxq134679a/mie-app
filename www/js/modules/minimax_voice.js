@@ -10,12 +10,11 @@
     }
     function save(cfg) { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); }
 
-    /* ===== MiniMax 区域域名 =====
-       国际版 platform.minimax.io → api.minimax.io；国内版 platform.minimaxi.com → api.minimaxi.com。
-       两边 API Key 不通用，而且新密钥两边都是 sk- 开头，不能靠前缀猜区域；
-       统一按顺序试所有域名，遇到鉴权失败就换下一个，成功后把可用域名记进配置。 */
+    /* ===== MiniMax 国内版域名 =====
+       只走国内版接口（platform.minimaxi.com）；音色 ID 不做地区/语言限制，原样发送。
+       新密钥都是 sk- 开头，按顺序试国内版域名，遇到鉴权失败就换下一个，成功后记进配置。 */
     const MM_DEFAULT_MODEL = 'speech-2.8-turbo';
-    const MM_HOSTS = ['https://api.minimax.io', 'https://api.minimaxi.com', 'https://api.minimax.cn', 'https://api.minimax.chat'];
+    const MM_HOSTS = ['https://api.minimax.cn', 'https://api.minimaxi.com', 'https://api.minimax.chat'];
     const MM_AUTH_CODES = [1004, 2049, 2057];
     const MM_MODEL_FALLBACKS = ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-2.6-hd', 'speech-2.6-turbo', 'speech-02-hd', 'speech-02-turbo', 'speech-01-hd', 'speech-01-turbo'];
     function mmHostOrder(cfg) {
@@ -84,7 +83,7 @@
     }
     function mmExplainError(res, fallback) {
         if (res && res.data && mmBaseMsg(res.data)) return mmBaseMsg(res.data);
-        if (res && (res.authFailed || res.anyAuth)) return 'API Key 无效或与平台区域不匹配（国际版 platform.minimax.io / 国内版 platform.minimaxi.com），请检查密钥和 Group ID';
+        if (res && (res.authFailed || res.anyAuth)) return 'API Key 无效，或 Key 和 Group ID 不匹配，请检查密钥和 Group ID';
         if (res && res.netErr) return '连不上 MiniMax（网络或跨域失败）：' + (res.netErr.message || res.netErr);
         if (res && res.status) return 'MiniMax 请求失败：HTTP ' + res.status;
         return fallback || 'MiniMax 请求失败';
@@ -94,13 +93,53 @@
         const s = String(msg || '');
         return /model|模型/i.test(s) && /(not found|not exist|invalid|unsupported|unavailable|retired|停用|下线|不存在|不支持|无效)/i.test(s);
     }
-    /* 统一走 T2A V2：自动选对国际站/国内站域名，始终带 GroupId；模型不可用时自动换一个可用模型 */
+    function mmVoiceReject(code, msg) {
+        if (code === 2042 || code === 2043) return true;
+        const s = String(msg || '');
+        return /voice_id/i.test(s) && /(access|permission|compatible|not support|无权访问|不兼容)/i.test(s);
+    }
+    function cleanVoiceId(v) {
+        return String(v == null ? '' : v).trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+    }
+    function mmHostRegion(host) {
+        const h = String(host || '').replace(/^https?:\/\//i, '').trim();
+        if (!h) return '';
+        if (/^全部站点/.test(h)) return h;
+        return h + '（国内版）';
+    }
+    function mmErrorHint(code) {
+        if (code === 1004 || code === 2049 || code === 2057) return 'API Key 无效，或 Key 和当前站点/Group ID 不匹配。';
+        if (code === 1008) return '账户余额不足，请先充值或更换 API Key。';
+        if (code === 2022 || code === 2069) return '当前账号没有可用的声音模型。';
+        if (code === 2042) return '当前 API Key 所属账号无权使用这个音色：公共系统音色正常不会报 2042；克隆/设计音色必须是当前账号创建且未过期，国际站独有音色国内站也不能用。';
+        if (code === 2043) return '这个音色和当前声音模型不兼容。';
+        if (code === 2013) return '请求参数错误，检查音色 ID 和模型名。';
+        if (code === 2038) return '账号未完成实名认证，不能使用语音克隆。';
+        if (code === 2039) return '音色 ID 已存在。';
+        if (code === 2045) return '请求太频繁，稍后再试。';
+        return '';
+    }
+    function mmDetailError(ctx, code, msg) {
+        ctx = ctx || {};
+        const lines = ['MiniMax 语音失败' + (code ? '（' + code + '）' : '')];
+        if (ctx.voiceId) lines.push('音色：' + ctx.voiceId);
+        if (ctx.model) lines.push('模型：' + ctx.model);
+        if (ctx.host) lines.push('站点：' + mmHostRegion(ctx.host));
+        if (msg) lines.push('服务端原文：' + msg);
+        const hint = mmErrorHint(code);
+        if (hint) lines.push('说明：' + hint);
+        return lines.join('\n');
+    }
+    /* 统一走 T2A V2：只走国内版域名，始终带 GroupId；模型不可用时自动换一个可用模型 */
     async function minimaxT2A(cfg, body) {
         if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
         if (!cfg.groupId) throw new Error('请先在设置中配置 Group ID');
         const wanted = body.model || cfg.voiceModel || MM_DEFAULT_MODEL;
         const models = [wanted].concat(MM_MODEL_FALLBACKS.filter(m => m !== wanted));
-        let lastCode = 0, lastMsg = '';
+        const compatModels = ['speech-02-hd', 'speech-02-turbo', 'speech-01-hd', 'speech-01-turbo'];
+        const voiceId = body && body.voice_setting ? String(body.voice_setting.voice_id || '') : '';
+        let lastCode = 0, lastMsg = '', lastVoiceId = voiceId;
+        let compatTried = 0;
         for (let mi = 0; mi < models.length; mi++) {
             const model = models[mi];
             const reqBody = Object.assign({}, body, { model: model });
@@ -109,7 +148,14 @@
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
                 body: JSON.stringify(reqBody)
             }, cfg);
-            if (!res.ok) throw new Error(mmExplainError(res));
+            if (!res.ok) {
+                const allAuth = !!(res.authFailed || res.anyAuth);
+                throw new Error(mmDetailError({
+                    voiceId: lastVoiceId,
+                    model: model,
+                    host: allAuth ? '全部站点都试过（鉴权失败）' : res.host
+                }, mmBaseCode(res.data), mmBaseMsg(res.data) || mmExplainError(res)));
+            }
             const data = res.data || {};
             const code = mmBaseCode(data);
             if (code === 0 && data.data && data.data.audio) {
@@ -126,17 +172,27 @@
             }
             lastCode = code;
             lastMsg = mmBaseMsg(data);
-            if (code === 0) throw new Error('MiniMax 未返回音频数据');
+            if (code === 0) throw new Error(mmDetailError({ voiceId: lastVoiceId, model: model, host: res.host }, 0, '接口返回成功但没有音频数据'));
             if (mmModelError(code, lastMsg) && mi < models.length - 1) continue;
-            if (code === 1008) throw new Error('MiniMax 账户余额不足，请先充值或更换 API Key');
-            throw new Error(lastMsg || ('MiniMax 错误码 ' + code));
+            if (mmVoiceReject(code, lastMsg) && compatTried < compatModels.length) {
+                /* 新模型可能不认老音色（2042/2043）：按老模型降档各试一次，仍不行才把真实原因报出来 */
+                let nextIdx = -1;
+                for (let ci = 0; ci < compatModels.length; ci++) {
+                    const cand = compatModels[ci];
+                    if (cand === wanted || cand === model) continue;
+                    const idx = models.indexOf(cand);
+                    if (idx > mi) { nextIdx = idx; break; }
+                }
+                if (nextIdx > mi) { compatTried++; mi = nextIdx - 1; continue; }
+            }
+            throw new Error(mmDetailError({ voiceId: lastVoiceId, model: model, host: res.host }, code, lastMsg));
         }
-        throw new Error(lastMsg || ('MiniMax 错误码 ' + lastCode));
+        throw new Error(mmDetailError({ voiceId: lastVoiceId, model: models[models.length - 1], host: '' }, lastCode, lastMsg));
     }
 
     function resolveVoiceId(characterId) {
         const cfg = load();
-        return (characterId && cfg.charVoices && cfg.charVoices[characterId]) || cfg.defaultVoiceId || '';
+        return cleanVoiceId((characterId && cfg.charVoices && cfg.charVoices[characterId]) || cfg.defaultVoiceId || '');
     }
 
     /* ===== 双引擎：每个角色可选 MiniMax 或 ElevenLabs（默认 MiniMax） ===== */
@@ -1241,7 +1297,7 @@
         } catch (e) { return null; }
     }
 
-    /* 拉取 MiniMax 音色列表：POST /v1/get_voice（voice_type=all），自动识别国际站/国内站并带 GroupId */
+    /* 拉取 MiniMax 音色列表：POST /v1/get_voice（voice_type=all），走国内版域名并带 GroupId */
     async function fetchMinimaxVoices() {
         const cfg = load();
         if (!cfg.apiKey) throw new Error('请先填写 API Key');
@@ -1343,7 +1399,7 @@
             if (eng === 'minimax') {
                 c.charVoices = c.charVoices || {};
                 overlay.querySelectorAll('[data-char-voice]').forEach(input => {
-                    const id = input.dataset.charVoice, val = input.value.trim();
+                    const id = input.dataset.charVoice, val = cleanVoiceId(input.value);
                     const old = c.charVoices[id] || '';
                     if (val) { c.charVoices[id] = val; delete c.charEngines[id]; }
                     else delete c.charVoices[id];
