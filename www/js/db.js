@@ -536,7 +536,9 @@ const globalSettingKeys = [
     'tmoment',
     'userBubbleThemes', 'defaultBubbleThemeId',
     /* 记忆向量：Embedding / Rerank 配置（与聊天 API 完全独立，填了才影响角色记忆） */
-    'embeddingApi'
+    'embeddingApi',
+    /* MIE × Uranus 联动：服务器地址 / 口令 / 绑定角色 / 已拉到的消息序号 */
+    'uranusBridge'
 ];
 
 
@@ -1331,6 +1333,8 @@ async function _ensureDbOpen() {
 // 解法：按 JSON 体量切成 ~1.5MB 的小块，每块独立事务写入，块间让出事件循环。
 function _mieChunkBySize(rows, maxBytes) {
     maxBytes = maxBytes || (1536 * 1024);
+    // 单条记录本来就无法再拆，省掉一次整条 JSON.stringify 量体积（大角色历史时这一下很重）
+    if (!Array.isArray(rows) || rows.length <= 1) return rows && rows.length ? [rows] : [];
     const chunks = [];
     let cur = [], sz = 0;
     for (let i = 0; i < rows.length; i++) {

@@ -6136,6 +6136,7 @@ body.c-mode #member-af-picker-overlay { z-index: 1600 !important; }
     height: 52px;
 }
 #c-app .c-ms-act {
+    position: relative;
     flex: 1;
     height: 100%;
     padding: 0;
@@ -6146,10 +6147,34 @@ body.c-mode #member-af-picker-overlay { z-index: 1600 !important; }
     justify-content: center;
     color: #191919;
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
     -webkit-tap-highlight-color: transparent;
+    transition: transform .16s cubic-bezier(.34, 1.56, .64, 1);
 }
-#c-app .c-ms-act:active { opacity: .45; }
-#c-app .c-ms-ic { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+#c-app .c-ms-act::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .065);
+    transform: scale(.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .16s ease, opacity .12s ease;
+}
+#c-app .c-ms-act:active { opacity: 1; transform: scale(.86); }
+#c-app .c-ms-act.is-pressing { opacity: 1; transform: scale(.86); }
+#c-app .c-ms-act:active::before,
+#c-app .c-ms-act.is-pressing::before { opacity: 1; transform: scale(1); }
+#c-app .c-ms-ic { position: relative; z-index: 1; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; transition: transform .14s ease; }
+#c-app .c-ms-act:active .c-ms-ic,
+#c-app .c-ms-act.is-pressing .c-ms-ic { transform: scale(.92); }
 #c-app .c-ms-ic svg { width: 100%; height: 100%; display: block; }
 /* C 模式多选：仿微信，勾选圆圈统一固定在左侧（头像左边）；选中只把圆圈变绿，整行背景与未选中一致 */
 #c-app #c-cv.c-ms-on .c-row {
@@ -6195,7 +6220,9 @@ body.c-mode #member-af-picker-overlay { z-index: 1600 !important; }
 #c-app[data-c-theme="night"] .c-mquote { background: #2c2c2c; color: #9a9a9a; }
 #c-app[data-c-theme="night"] .c-msbar { --c-msbar-bg: #1c1c1c; background: #1c1c1c; border-top-color: #2f2f2f; }
 #c-app[data-c-theme="night"] .c-ms-act { color: #e8e8e8; }
-#c-app[data-c-theme="night"] .c-ms-act:active { opacity: .5; }
+#c-app[data-c-theme="night"] .c-ms-act::before { background: rgba(255, 255, 255, .13); }
+#c-app[data-c-theme="night"] .c-ms-act:active,
+#c-app[data-c-theme="night"] .c-ms-act.is-pressing { opacity: 1; }
 #c-app[data-c-theme="night"] .c-header .c-ms-hcancel { color: #f0f0f0; }
 #c-app[data-c-theme="night"] #c-cv.c-ms-on .c-header { border-bottom-color: #2a2a2a; }
 #c-app[data-c-theme="night"] .c-ms-chk { background: #191919; border-color: #666; }
@@ -6290,12 +6317,28 @@ body.c-mode #member-af-picker-overlay { z-index: 1600 !important; }
     font-family: inherit;
     font-size: calc(16px * var(--app-font-scale, 1));
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
     -webkit-tap-highlight-color: transparent;
+    transition: background-color .12s ease, color .12s ease, box-shadow .12s ease, transform .1s ease, border-radius .1s ease;
 }
 #c-app .c-wx-dlg-btn + .c-wx-dlg-btn { border-left: 1px solid #ededed; }
-#c-app .c-wx-dlg-btn:active { background: #f5f5f5; }
+#c-app .c-wx-dlg-btn:active,
+#c-app .c-wx-dlg-btn.is-pressing {
+    background: #ececec;
+    border-radius: 8px;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, .1);
+    transform: scale(.96);
+}
 #c-app .c-wx-dlg-btn.ok { color: #07c160; font-weight: 500; }
 #c-app .c-wx-dlg-btn.danger { color: #fa5151; font-weight: 500; }
+#c-app .c-wx-dlg-btn.danger:active,
+#c-app .c-wx-dlg-btn.danger.is-pressing {
+    background: #ffe9e9;
+    color: #e33b3b;
+    box-shadow: inset 0 2px 8px rgba(250, 81, 81, .18);
+}
 
 /* Phone 编辑/新增消息弹窗：搬到 body 后按微信风白底对话框重做 */
 body.c-mode #message-edit-modal,

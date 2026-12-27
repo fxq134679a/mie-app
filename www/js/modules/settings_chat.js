@@ -2680,6 +2680,12 @@ function loadSettingsToSidebar() {
         momentsCheckbox.checked = e.momentsEnabled !== false;
         momentsCheckbox.dispatchEvent(new Event('change'));
 
+        const communityCanPostCheckbox = document.getElementById('setting-community-can-post');
+        if (communityCanPostCheckbox) {
+            communityCanPostCheckbox.checked = ((e.communitySettings || {}).enabled !== false);
+            communityCanPostCheckbox.dispatchEvent(new Event('change'));
+        }
+
         const stardustCheckbox = document.getElementById('setting-stardust-enabled');
         if (stardustCheckbox) stardustCheckbox.checked = e.stardustEnabled !== false;
         const emotextCheckbox = document.getElementById('setting-emotext-enabled');
@@ -2695,6 +2701,12 @@ function loadSettingsToSidebar() {
         }
         const snapCheckbox = document.getElementById('setting-snap-enabled');
         if (snapCheckbox) snapCheckbox.checked = e.snapEnabled !== false;
+
+        const mirrorTypingCheckbox = document.getElementById('setting-mirror-typing-enabled');
+        if (mirrorTypingCheckbox) {
+            mirrorTypingCheckbox.checked = e.mirrorTypingEnabled === true;
+            mirrorTypingCheckbox.dispatchEvent(new Event('change'));
+        }
 
         const stickerReactionCheckbox = document.getElementById('setting-sticker-reaction-enabled');
         if (stickerReactionCheckbox) stickerReactionCheckbox.checked = e.stickerReactionEnabled !== false;
@@ -2843,7 +2855,7 @@ function loadSettingsToSidebar() {
             setupAltSimpleLayout(on);
             ['cs-row-realname', 'cs-row-charpersona', 'cs-group-worldbook', 'cs-group-mine', 'island-settings-group']
                 .forEach(id => altToggle(document.getElementById(id)));
-            ['allow-block-me', 'moments', 'shop', 'call', 'gallery', 'auto-image-gen']
+            ['allow-block-me', 'moments', 'community', 'shop', 'call', 'gallery', 'auto-image-gen']
                 .forEach(k => altToggle(document.querySelector('#chat-settings-screen [data-feature="' + k + '"]')));
             const blockBtn = document.getElementById('block-char-btn');
             if (blockBtn) {
@@ -3072,6 +3084,35 @@ function initTextareaSearchReplace(toolbarId, textareaId) {
     });
 }
 
+function _chatSettingsSaveSnapshot(c) {
+    // 只取轻量字段做「保存前后是否有变化」判断，history 很大不参与；嵌套设置深比较
+    const o = {};
+    for (const k of Object.keys(c)) {
+        if (k === 'history') continue;
+        const v = c[k];
+        if (v && typeof v === 'object') {
+            if (k === 'statusPanel' || k === 'autoReply' || k === 'communitySettings' || k === 'emotextRules') {
+                try { o[k] = JSON.stringify(v); } catch (_) { o[k] = v; }
+            } else {
+                o[k] = v;
+            }
+        } else if (typeof v !== 'function') {
+            o[k] = v;
+        }
+    }
+    return o;
+}
+
+function _chatSettingsSaveDiff(a, b) {
+    if (!a || !b) return true;
+    const ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return true;
+    for (const k of ka) {
+        if (a[k] !== b[k]) return true;
+    }
+    return false;
+}
+
 async function saveSettingsFromSidebar() {
     console.log('[保存设置] 开始保存, currentChatId:', currentChatId);
     const e = db.characters.find(e => e.id === currentChatId);
@@ -3082,6 +3123,9 @@ async function saveSettingsFromSidebar() {
     }
     console.log('[保存设置] 找到角色:', e.remarkName || e.realName);
     if (e) {
+        const _deferVisual = [];
+        const _beforeSnap = _chatSettingsSaveSnapshot(e);
+        const _savedChatId = currentChatId;
         e.avatar = document.getElementById('setting-char-avatar-preview').src;
         /* 本尊换头像：用这个小号去找 TA 的聊天窗口一起换成新头像 */
         try { window.MieAlts && typeof window.MieAlts.repairMineAltAvatars === 'function' && window.MieAlts.repairMineAltAvatars(); } catch (_) { }
@@ -3213,7 +3257,7 @@ async function saveSettingsFromSidebar() {
             const styleChanged = e.phoneStyle !== newStyle;
             e.phoneStyle = newStyle;
             if (styleChanged && typeof renderPeekPhoneIcon === 'function') {
-                renderPeekPhoneIcon(e);
+                _deferVisual.push(() => renderPeekPhoneIcon(e));
             }
         }
 
@@ -3235,7 +3279,7 @@ async function saveSettingsFromSidebar() {
         const unseenSave = document.getElementById('setting-unseen-below-enabled');
         if (unseenSave) {
             e.unseenBelowEnabled = unseenSave.checked;
-            if (window.UnseenBelow) window.UnseenBelow.onScroll();
+            _deferVisual.push(() => { if (window.UnseenBelow) window.UnseenBelow.onScroll(); });
         }
 
         // 查手机图标显隐；变化时立即刷新聊天页入口
@@ -3244,7 +3288,7 @@ async function saveSettingsFromSidebar() {
             const wasHidden = !!e.peekBtnHidden;
             e.peekBtnHidden = !peekBtnEnabledSave.checked;
             if (wasHidden !== e.peekBtnHidden && typeof renderPeekPhoneIcon === 'function') {
-                renderPeekPhoneIcon(e);
+                _deferVisual.push(() => renderPeekPhoneIcon(e));
             }
         }
 
@@ -3252,16 +3296,18 @@ async function saveSettingsFromSidebar() {
         const funcLabelColorSave = document.getElementById('setting-char-func-label-color');
         if (funcLabelColorSave) {
             e.featureLabelColor = (funcLabelColorSave.dataset.isDefault === '1') ? '' : funcLabelColorSave.value;
-            if (window.AMode && typeof window.AMode.applyAFeatureLabelColor === 'function') {
-                try { window.AMode.applyAFeatureLabelColor(currentChatId); } catch (err) { console.warn('applyAFeatureLabelColor failed:', err); }
-            }
+            _deferVisual.push(() => {
+                if (window.AMode && typeof window.AMode.applyAFeatureLabelColor === 'function') {
+                    try { window.AMode.applyAFeatureLabelColor(_savedChatId); } catch (err) { console.warn('applyAFeatureLabelColor failed:', err); }
+                }
+            });
         }
 
         // 状态栏圆点颜色：存空 = 跟随默认绿色，改动立即刷新聊天页
         const statusDotColorSave = document.getElementById('setting-char-status-dot-color');
         if (statusDotColorSave) {
             e.statusDotColor = (statusDotColorSave.dataset.isDefault === '1') ? '' : statusDotColorSave.value;
-            if (typeof applyStatusDotColor === 'function') applyStatusDotColor(currentChatId);
+            _deferVisual.push(() => { if (typeof applyStatusDotColor === 'function') applyStatusDotColor(_savedChatId); });
         }
 
         e.useCustomBubbleCss = document.getElementById('setting-use-custom-css').checked;
@@ -3278,17 +3324,21 @@ async function saveSettingsFromSidebar() {
         if (aUseEl && aTaEl) {
             e.aUseCustomBubbleCss = aUseEl.checked;
             e.aCustomBubbleCss = aTaEl.value;
-            if (typeof updateACustomBubbleStyle === 'function') updateACustomBubbleStyle(currentChatId, e.aCustomBubbleCss, e.aUseCustomBubbleCss);
+            _deferVisual.push(() => {
+                if (typeof updateACustomBubbleStyle === 'function') updateACustomBubbleStyle(_savedChatId, e.aCustomBubbleCss, e.aUseCustomBubbleCss);
+            });
         }
-        if (typeof applyBubbleThemeStyle === 'function') {
-            /* 互斥：开着自定义气泡样式的模式不套气泡库 */
-            const pModes = (typeof chatBubbleThemeModes === 'function') ? chatBubbleThemeModes(e) : { b: true, a: true };
-            if (e.bubbleThemeId && (pModes.b || pModes.a)) {
-                applyBubbleThemeStyle(currentChatId, e.bubbleThemeId, { skipB: !pModes.b, skipA: !pModes.a });
-            } else {
-                applyBubbleThemeStyle(currentChatId, '');
+        _deferVisual.push(() => {
+            if (typeof applyBubbleThemeStyle === 'function') {
+                /* 互斥：开着自定义气泡样式的模式不套气泡库 */
+                const pModes = (typeof chatBubbleThemeModes === 'function') ? chatBubbleThemeModes(e) : { b: true, a: true };
+                if (e.bubbleThemeId && (pModes.b || pModes.a)) {
+                    applyBubbleThemeStyle(_savedChatId, e.bubbleThemeId, { skipB: !pModes.b, skipA: !pModes.a });
+                } else {
+                    applyBubbleThemeStyle(_savedChatId, '');
+                }
             }
-        }
+        });
         e.bilingualModeEnabled = document.getElementById('setting-bilingual-mode').checked;
         e.bilingualBubbleStyle = document.getElementById('setting-bilingual-style').value;
         /* 小号手动调过双语开关后，就不再自动跟随本尊 */
@@ -3297,42 +3347,47 @@ async function saveSettingsFromSidebar() {
         
         e.avatarMode = document.getElementById('setting-avatar-mode').value;
         // avatarRadius 不再从侧栏滑杆读取，统一由「头像框设置弹窗」的圆形/方形按钮维护
-        document.documentElement.style.setProperty('--chat-avatar-radius', (e.avatarRadius !== undefined ? e.avatarRadius : 50) + '%');
-
+        const avatarRadiusVal = (e.avatarRadius !== undefined ? e.avatarRadius : 50) + '%';
         e.bubbleBlurEnabled = document.getElementById('setting-bubble-blur').checked;
-        const chatScreen = document.getElementById('chat-room-screen');
-        if (e.bubbleBlurEnabled) {
-            chatScreen.classList.remove('disable-blur');
-        } else {
-            chatScreen.classList.add('disable-blur');
-        }
-
+        const blurEnabled = e.bubbleBlurEnabled;
         e.titleLayout = document.getElementById('setting-title-layout').value;
-        const header = document.getElementById('chat-room-header-default');
-        if (e.titleLayout === 'center') {
-            header.classList.add('title-centered');
-        } else {
-            header.classList.remove('title-centered');
-        }
-
+        const titleCenter = e.titleLayout === 'center';
         e.showTimestamp = document.getElementById('setting-show-timestamp').checked;
-        
-        if (e.showTimestamp) {
-            chatScreen.classList.add('show-timestamp');
-        } else {
-            chatScreen.classList.remove('show-timestamp');
-        }
-        chatScreen.classList.remove('timestamp-side');
-
+        const showTimestampVal = e.showTimestamp;
         e.timestampStyle = document.getElementById('setting-timestamp-style').value;
-        chatScreen.classList.remove('timestamp-style-bubble', 'timestamp-style-avatar');
-        chatScreen.classList.add(`timestamp-style-${e.timestampStyle || 'bubble'}`);
-
+        const timestampStyleVal = e.timestampStyle || 'bubble';
         e.showStatus = document.getElementById('setting-show-status').checked;
-        const subtitle = document.getElementById('chat-room-subtitle');
-        if (subtitle) {
-            subtitle.style.display = e.showStatus ? 'flex' : 'none';
-        }
+        const showStatusVal = e.showStatus;
+        _deferVisual.push(() => {
+            document.documentElement.style.setProperty('--chat-avatar-radius', avatarRadiusVal);
+            const chatScreen = document.getElementById('chat-room-screen');
+            if (chatScreen) {
+                if (blurEnabled) {
+                    chatScreen.classList.remove('disable-blur');
+                } else {
+                    chatScreen.classList.add('disable-blur');
+                }
+                if (showTimestampVal) {
+                    chatScreen.classList.add('show-timestamp');
+                } else {
+                    chatScreen.classList.remove('show-timestamp');
+                }
+                chatScreen.classList.remove('timestamp-side', 'timestamp-style-bubble', 'timestamp-style-avatar');
+                chatScreen.classList.add(`timestamp-style-${timestampStyleVal}`);
+            }
+            const header = document.getElementById('chat-room-header-default');
+            if (header) {
+                if (titleCenter) {
+                    header.classList.add('title-centered');
+                } else {
+                    header.classList.remove('title-centered');
+                }
+            }
+            const subtitle = document.getElementById('chat-room-subtitle');
+            if (subtitle) {
+                subtitle.style.display = showStatusVal ? 'flex' : 'none';
+            }
+        });
 
         e.showStatusUpdateMsg = document.getElementById('setting-show-status-update-msg').checked;
 
@@ -3351,13 +3406,21 @@ async function saveSettingsFromSidebar() {
         /* 角色小号：关闭状态栏后不再显示旧状态；没生成状态时顶部状态栏保持隐藏 */
         if (e.altOf && e.altSide === 'theirs') {
             if (!e.statusPanel.enabled) e.status = '';
-            const subEl = document.getElementById('chat-room-subtitle');
-            if (subEl) subEl.style.display = (e.showStatus && String(e.status || '').trim()) ? 'flex' : 'none';
+            _deferVisual.push(() => {
+                const subEl = document.getElementById('chat-room-subtitle');
+                if (subEl) subEl.style.display = (e.showStatus && String(e.status || '').trim()) ? 'flex' : 'none';
+            });
         }
 
         e.shopInteractionEnabled = document.getElementById('setting-shop-interaction-enabled').checked;
 
         e.momentsEnabled = document.getElementById('setting-moments-enabled').checked;
+
+        const communityCanPostCheckboxSave = document.getElementById('setting-community-can-post');
+        if (communityCanPostCheckboxSave) {
+            if (!e.communitySettings) e.communitySettings = {};
+            e.communitySettings.enabled = communityCanPostCheckboxSave.checked;
+        }
 
         const stardustCheckbox = document.getElementById('setting-stardust-enabled');
         if (stardustCheckbox) e.stardustEnabled = stardustCheckbox.checked;
@@ -3371,6 +3434,9 @@ async function saveSettingsFromSidebar() {
         if (window.MieEmoText && typeof window.MieEmoText.saveSettings === 'function') window.MieEmoText.saveSettings(e);
         const snapCheckbox = document.getElementById('setting-snap-enabled');
         if (snapCheckbox) e.snapEnabled = snapCheckbox.checked;
+
+        const mirrorTypingCheckboxSave = document.getElementById('setting-mirror-typing-enabled');
+        if (mirrorTypingCheckboxSave) e.mirrorTypingEnabled = mirrorTypingCheckboxSave.checked;
 
         const stickerReactionCheckbox = document.getElementById('setting-sticker-reaction-enabled');
         if (stickerReactionCheckbox) e.stickerReactionEnabled = stickerReactionCheckbox.checked;
@@ -3418,21 +3484,59 @@ async function saveSettingsFromSidebar() {
             console.warn('[保存设置] 后台写入失败', err);
         });
 
+        const _afterSnap = _chatSettingsSaveSnapshot(e);
+        const _visualChanged = _chatSettingsSaveDiff(_beforeSnap, _afterSnap);
+        const _listChanged = _visualChanged && (
+            _beforeSnap.avatar !== _afterSnap.avatar ||
+            _beforeSnap.remarkName !== _afterSnap.remarkName ||
+            _beforeSnap.realName !== _afterSnap.realName ||
+            _beforeSnap.showStatusUpdateMsg !== _afterSnap.showStatusUpdateMsg ||
+            _beforeSnap.bilingualModeEnabled !== _afterSnap.bilingualModeEnabled ||
+            _beforeSnap.stardustEnabled !== _afterSnap.stardustEnabled
+        );
+
+        // 立即反馈：先弹提示并让浏览器画下一帧（按钮回弹/提示先出来），再跑重渲染
         showBottomToast('已保存');
-        chatRoomTitle.textContent = e.remarkName;
-        renderChatList();
-        currentPage = 1;
-        renderMessages(false, true);
+        await new Promise(resolve => {
+            let settled = false;
+            const done = () => { if (!settled) { settled = true; resolve(); } };
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => setTimeout(done, 0));
+            } else {
+                setTimeout(done, 0);
+            }
+            // 页面暂不可见 / rAF 被挂起时的兜底
+            setTimeout(done, 120);
+        });
 
-        /* 气泡字体/自定义气泡 CSS：保存后立刻重注入，不用退出聊天室再进才生效 */
-        if (typeof updateCustomBubbleStyle === 'function' && currentChatId) {
-            try { updateCustomBubbleStyle(currentChatId, e.customBubbleCss, e.useCustomBubbleCss); } catch (err) { console.warn('气泡样式即时应用失败', err); }
+        // 轻量视觉更新
+        for (let i = 0; i < _deferVisual.length; i++) {
+            try { _deferVisual[i](); } catch (err) { console.warn('[保存设置] 视觉更新失败', err); }
         }
-        /* 自定义气泡 CSS 可能改了 peek 选择器 → 重算查手机图标显隐（自定义接管隐藏内置图形 ↔ 普通开关） */
-        if (currentChatType === 'private' && typeof applyPeekBtnVisibility === 'function') {
-            try { applyPeekBtnVisibility(e); } catch (err) { }
-        }
+        if (typeof chatRoomTitle !== 'undefined' && currentChatId === _savedChatId) chatRoomTitle.textContent = e.remarkName;
 
+        // 重渲染拆成独立任务，避免一次性堵住主线程
+        const _yieldTask = () => new Promise(resolve => setTimeout(resolve, 0));
+        if (_listChanged) {
+            await _yieldTask();
+            renderChatList();
+        }
+        if (_visualChanged) {
+            await _yieldTask();
+            if (currentChatId === _savedChatId) {
+                currentPage = 1;
+                renderMessages(false, true);
+
+                /* 气泡字体/自定义气泡 CSS：保存后立刻重注入，不用退出聊天室再进才生效 */
+                if (typeof updateCustomBubbleStyle === 'function' && currentChatId) {
+                    try { updateCustomBubbleStyle(currentChatId, e.customBubbleCss, e.useCustomBubbleCss); } catch (err) { console.warn('气泡样式即时应用失败', err); }
+                }
+                /* 自定义气泡 CSS 可能改了 peek 选择器 → 重算查手机图标显隐（自定义接管隐藏内置图形 ↔ 普通开关） */
+                if (currentChatType === 'private' && typeof applyPeekBtnVisibility === 'function') {
+                    try { applyPeekBtnVisibility(e); } catch (err) { }
+                }
+            }
+        }
 
         // 主动发消息：通知队列同步
         var _autoReplyOn = !!(e.autoReply && e.autoReply.enabled);

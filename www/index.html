@@ -171,7 +171,7 @@
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
     <link rel="stylesheet" href="css/a_mode.css?v=20261226ns1">
-    <link rel="stylesheet" href="css/c_mode.css?v=20261227rs2"> <!-- C 模式：purr 微信风聊天页 -->
+    <link rel="stylesheet" href="css/c_mode.css?v=20261228fast1"> <!-- C 模式：purr 微信风聊天页 -->
 <link rel="stylesheet" href="css/modules/chat_pat.css?v=20261223pat3"> <!-- 拍一拍（仅 WECHAT 模式） -->
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
@@ -189,6 +189,7 @@
     <link rel="stylesheet" href="css/modules/tutorial.css">
     <link rel="stylesheet" href="css/modules/knowledge.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/shop.css?v=20261227cats1">
+    <link rel="stylesheet" href="css/modules/mirror_typing.css?v=20261228mirror1">
     <link rel="stylesheet" href="css/modules/shop_order_card.css?v=20261227wm1">
     <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261211fs1">
@@ -216,7 +217,7 @@
     <link rel="stylesheet" href="css/modules/storage.css?v=20261227st1">
     <link rel="stylesheet" href="css/workshop.css">
         <link rel="stylesheet" href="css/modules/island.css?v=20261214is1">
-    <link rel="stylesheet" href="css/modules/community.css?v=20261225cs4">
+    <link rel="stylesheet" href="css/modules/community.css?v=20261228momcont1">
     <link rel="stylesheet" href="css/modules/function_panel_manager.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sticker_manager.css?v=20261214sm8">
     <link rel="stylesheet" href="css/modules/calendar.css?v=20261226univ1">
@@ -767,16 +768,69 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                 <details class="cs-cat" data-cs-cat="cadence">
                     <summary class="cs-cat-head">
                         <span class="cs-cat-title">自动发动态</span>
-                        <span class="cs-cat-sub" id="community-interval-summary">30 ~ 120 分钟</span>
+                        <span class="cs-cat-sub" id="community-interval-summary">已关闭</span>
                         <span class="cs-cat-arrow" aria-hidden="true"></span>
                     </summary>
                     <div class="cs-cat-body">
-                        <div class="community-auto-post-interval">
-                            <div class="community-interval-label">间隔（分钟）</div>
-                            <div class="community-interval-inputs">
-                                <input type="number" id="community-interval-min" min="1" max="1440" placeholder="最小" value="30">
-                                <span>~</span>
-                                <input type="number" id="community-interval-max" min="1" max="1440" placeholder="最大" value="120">
+                        <div class="cs-card">
+                            <div class="community-display-setting" id="community-auto-post-setting">
+                                <div class="community-setting-info" style="flex:1;">
+                                    <div class="community-setting-name">自动发动态</div>
+                                </div>
+                                <label class="community-setting-toggle">
+                                    <input type="checkbox" id="community-auto-post-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            <div class="community-auto-post-interval community-cadence-row">
+                                <div class="community-cadence-name">发帖间隔</div>
+                                <div class="community-cadence-val">
+                                    <input type="number" id="community-post-interval" min="5" max="1440" value="90" inputmode="numeric">
+                                    <span>分钟</span>
+                                </div>
+                            </div>
+                            <div class="community-auto-post-interval community-cadence-row">
+                                <div class="community-cadence-name">每次最多几条</div>
+                                <div class="community-cadence-val">
+                                    <input type="number" id="community-posts-per-pulse" min="1" max="3" value="1" inputmode="numeric">
+                                    <span>条</span>
+                                </div>
+                            </div>
+                            <div class="community-auto-post-interval community-cadence-row">
+                                <div class="community-cadence-name">生成方式</div>
+                                <div class="community-cadence-val">
+                                    <select id="community-post-request-mode" class="community-cadence-select" aria-label="生成方式">
+                                        <option value="batch">合并</option>
+                                        <option value="separate">分开</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="community-auto-post-interval community-cadence-row">
+                                <div class="community-cadence-name">静默时段</div>
+                                <div class="community-cadence-val community-cadence-quiet">
+                                    <input type="number" id="community-quiet-start" min="0" max="23" value="1" inputmode="numeric">
+                                    <span>至</span>
+                                    <input type="number" id="community-quiet-end" min="0" max="23" value="7" inputmode="numeric">
+                                    <span>点</span>
+                                </div>
+                            </div>
+                            <div class="community-display-setting community-cadence-switch">
+                                <div class="community-setting-info" style="flex:1;">
+                                    <div class="community-setting-name">离开后补课</div>
+                                </div>
+                                <label class="community-setting-toggle">
+                                    <input type="checkbox" id="community-catch-up-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            <div class="community-display-setting community-cadence-switch" id="community-cloud-relay-setting">
+                                <div class="community-setting-info" style="flex:1;">
+                                    <div class="community-setting-name">云端后台发动态</div>
+                                </div>
+                                <label class="community-setting-toggle">
+                                    <input type="checkbox" id="community-cloud-relay-toggle">
+                                    <span class="toggle-slider"></span>
+                                </label>
                             </div>
                         </div>
                     </div>
@@ -1793,6 +1847,49 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                     </div><!-- /#background-block -->
 
                 </form>
+
+                <!-- Uranus iMessage 联动 -->
+                <div class="kkt-group kkt-collapsible" style="margin-top: 16px;" data-collapse-key="uranusbridge">
+                    <div class="kkt-collapse-head" data-collapse-toggle="uranusbridge">
+                        <div class="kkt-item-content">
+                            <div class="kkt-item-title">Uranus iMessage 联动</div>
+                            <div class="kkt-item-subtitle" id="ub-status">未开启</div>
+                        </div>
+                        <div class="kkt-item-control" style="gap:10px;">
+                            <label class="kkt-switch" onclick="event.stopPropagation()">
+                                <input type="checkbox" id="ub-enabled">
+                                <span class="kkt-slider"></span>
+                            </label>
+                            <span class="kkt-collapse-arrow">›</span>
+                        </div>
+                    </div>
+                    <div class="kkt-collapse-body">
+                        <div class="kkt-item">
+                            <div class="kkt-item-content">
+                                <div class="kkt-item-title">服务器地址</div>
+                            </div>
+                            <div class="kkt-item-control" style="flex:1;max-width:56%;">
+                                <input type="text" id="ub-url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.10:8787" style="width:100%;border:none;background:transparent;text-align:right;outline:none;font-size:calc(14px * var(--app-font-scale, 1));color:inherit;">
+                            </div>
+                        </div>
+                        <div class="kkt-item">
+                            <div class="kkt-item-content">
+                                <div class="kkt-item-title">联动口令</div>
+                            </div>
+                            <div class="kkt-item-control" style="flex:1;max-width:56%;">
+                                <input type="text" id="ub-token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="口令" style="width:100%;border:none;background:transparent;text-align:right;outline:none;font-size:calc(14px * var(--app-font-scale, 1));color:inherit;">
+                            </div>
+                        </div>
+                        <div class="kkt-item">
+                            <div class="kkt-item-content">
+                                <div class="kkt-item-title">连接</div>
+                            </div>
+                            <div class="kkt-item-control">
+                                <button type="button" id="ub-test-btn" style="border:none;background:transparent;color:#007aff;font-size:calc(14px * var(--app-font-scale, 1));padding:0;cursor:pointer;">测试</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- MiniMax 语音设置 -->
                 <div class="kkt-group kkt-collapsible" style="margin-top: 16px;" data-collapse-key="minimax">
@@ -6177,7 +6274,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/lsdb.js?v=20261211fs1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
 <script src="js/perf_tune.js?v=20261216perf3"></script>
 <script src="js/perf_pause.js?v=20261226univ1"></script>
-<script src="js/db.js?v=20261226altbi1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/db.js?v=20261228dbsave1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261216wb3"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <script src="libs/pako.min.js"></script>
@@ -6200,18 +6297,19 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/modules/have_you_eaten.js?v=20261226fit1"></script> <!-- 吃了么：3D 小冰箱（peckish 无 AI 版） -->
 <script src="js/modules/douyin_bridge.js?v=20261227ptr2"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
-<script src="js/ui.js?v=20261227emojie2"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
+<script src="js/ui.js?v=20261228qicon1"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
 <script src="js/modules/social_notify.js?v=20261226icon2"></script> <!-- 社交 APP 通知栏：仿 iOS 顶部横幅 -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261227fd3"></script>
+<script src="js/modules/chat_list.js?v=20261228saveperf1"></script>
 <script src="js/modules/shuizhi_notes.js?v=20261226loop1"></script> <!-- 水枝主题增强：顶部四图点击上传 + 最近聊天角色头像 -->
 <script src="js/modules/bubble_arrival.js?v=20261211fs1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
-<script src="js/modules/character_import.js?v=20261227cav1"></script>
+<script src="js/modules/character_import.js?v=20261228momdef1"></script>
 <script src="js/modules/frame_media.js?v=20261218bak2"></script>
     <script src="js/modules/backup_extras.js?v=20261225delhy1"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
 <script src="js/modules/glass_lazy.js?v=20261226gl2"></script>
 <script src="js/modules/shop_order_card.js?v=20261227wm1"></script>
-<script src="js/modules/chat_render.js?v=20261227wm1"></script>
+<script src="js/modules/mirror_typing.js?v=20261228mirror1"></script>
+<script src="js/modules/chat_render.js?v=20261228mirror1"></script>
 <script src="js/modules/chat_archives.js?v=20261227fd3"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261212style2"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
@@ -6219,15 +6317,15 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/modules/chat_ai_prompt.js?v=20261227mail9"></script>
 <script src="js/modules/mailbox_role.js?v=20261227mail4"></script> <!-- 角色收信：信箱里我寄给角色的信，聊天时注入给角色 -->
 <script src="js/modules/chat_ai_call.js?v=20261226cot4"></script>
-    <script src="js/modules/chat_ai.js?v=20261227altname1"></script>
+    <script src="js/modules/chat_ai.js?v=20261228mirror1"></script>
 <script src="js/modules/chat_features.js?v=20261226grp1"></script>
-<script src="js/modules/chat_ops.js?v=20261227copy1"></script>
+<script src="js/modules/chat_ops.js?v=20261228mirror1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
 <script src="js/modules/keepsake.js?v=20261227ks3"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
 <script src="js/modules/group_voice_call.js?v=20261211fs1"></script> <!-- 群语音通话：骨架与生命周期 -->
 <script src="js/modules/group_voice_ai.js?v=20261224preset1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
 <script src="js/modules/hongbao.js?v=20261226hb18"></script>
-<script src="js/chat.js?v=20261227fd3"></script>
+<script src="js/chat.js?v=20261228qhide1"></script>
 <script src="js/alts.js?v=20261227altname1"></script>
     <script src="js/modules/block_outreach.js?v=20261226altcover2"></script>
 <script src="js/modules/friend_relation.js?v=20261227fd6"></script>
@@ -6248,12 +6346,12 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/modules/glass_progress.js?v=20261225gp2"></script> <!-- 液态玻璃进度条：右缘滑入 --> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
 <script src="js/modules/chat_emotext.js?v=20261215fx4"></script> <!-- 情绪文字特效：冷/伤心等情绪词加动画 -->
 <script src="js/modules/auto_frame.js?v=20261211fs1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
-<script src="js/modules/chat_settings_html.js?v=20261227fd2"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/chat_settings_html.js?v=20261228mirror1"></script> <!-- 聊天设置HTML注入 -->
 <script src="js/modules/group_settings_html.js?v=20261226cp1"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261227cats1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261225rc1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261227fd3"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261228mirror1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261226ord1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -6295,7 +6393,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 //   2. 编辑代码：清空默认代码，粘贴本文件全部内容 → 部署
 //   3. Worker 设置 → 绑定 → 添加 KV 命名空间绑定：变量名 MIE_KV
 //   4. Worker 设置 → Cron 触发器：添加 * * * * *（每分钟巡逻一次）→ 部署
-// 端点：/sync /pull-inbox /ack-inbox /test-push /clear-cache /status
+// 端点：/sync /pull-inbox /ack-inbox /pull-moments /ack-moments /test-push /clear-cache /status
 // ============================================================
 
 const corsHeaders = {
@@ -6312,6 +6410,7 @@ function jsonRes(data, status = 200) {
 }
 
 function getTzInfo(nowDate, tz) {
+  const weekMap = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
   try {
     const fmt = new Intl.DateTimeFormat("en-US", {
       timeZone: tz || "Asia/Shanghai",
@@ -6326,11 +6425,24 @@ function getTzInfo(nowDate, tz) {
     return {
       totalMin: h * 60 + m,
       hour: h,
+      year: parseInt(parts.year || "0", 10),
+      month: parseInt(parts.month || "0", 10),
+      day: parseInt(parts.day || "0", 10),
+      weekdayIndex: weekMap[parts.weekday] !== undefined ? weekMap[parts.weekday] : nowDate.getUTCDay(),
       nowText: `${parts.year}/${parts.month}/${parts.day} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} ${parts.weekday || ""}`.trim(),
     };
   } catch (e) {
-    const h = (nowDate.getUTCHours() + 8) % 24;
-    return { totalMin: h * 60 + nowDate.getUTCMinutes(), hour: h, nowText: nowDate.toISOString() };
+    const d = new Date(nowDate.getTime() + 8 * 3600000);
+    const h = d.getUTCHours();
+    return {
+      totalMin: h * 60 + d.getUTCMinutes(),
+      hour: h,
+      year: d.getUTCFullYear(),
+      month: d.getUTCMonth() + 1,
+      day: d.getUTCDate(),
+      weekdayIndex: d.getUTCDay(),
+      nowText: nowDate.toISOString(),
+    };
   }
 }
 
@@ -6393,6 +6505,254 @@ function periodName(h) {
   return "深夜";
 }
 
+/* ---------- 动态文案与提示词（与 App 内 community.js 保持一致） ---------- */
+
+function clipMomentText(raw, maxLen) {
+  const s = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  return s.length > maxLen ? s.slice(0, maxLen) + "…" : s;
+}
+
+function momentPeriod(h) {
+  if (h < 5) return "凌晨";
+  if (h < 9) return "早上";
+  if (h < 12) return "上午";
+  if (h < 14) return "中午";
+  if (h < 18) return "下午";
+  if (h < 23) return "晚上";
+  return "深夜";
+}
+
+function momentAgoLabel(ts, now) {
+  const t = Number(ts) || 0;
+  if (!t) return "刚刚";
+  const diff = Math.max(0, now - t);
+  if (diff < 60000) return "刚刚";
+  if (diff < 3600000) return Math.floor(diff / 60000) + "分钟前";
+  if (diff < 86400000) return Math.floor(diff / 3600000) + "小时前";
+  if (diff < 604800000) return Math.floor(diff / 86400000) + "天前";
+  const d = new Date(t);
+  return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`;
+}
+
+function momentNowLabel(now, tz) {
+  const week = ["日", "一", "二", "三", "四", "五", "六"];
+  const hh = String(tz.hour).padStart(2, "0");
+  const mm = String(Math.floor((tz.totalMin % 60 + 60) % 60)).padStart(2, "0");
+  return `${tz.year}年${tz.month}月${tz.day}日 星期${week[tz.weekdayIndex] || "一"} ${hh}:${mm}（${momentPeriod(tz.hour)}）`;
+}
+
+function buildMomentBlock(char, userInfo, now, tz) {
+  const recent = (Array.isArray(char.recentPosts) ? char.recentPosts : [])
+    .filter((p) => p && String(p.text || "").trim())
+    .slice()
+    .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+    .slice(0, 5)
+    .map((p) => {
+      const vis = p.visibility === "user_only" ? `，仅${userInfo.name}可见` : "";
+      return `- (${momentAgoLabel(p.timestamp, now)}${vis}) ${clipMomentText(p.text, 140)}`;
+    })
+    .join("\n");
+  return {
+    charName: char.name,
+    persona: char.persona || "无",
+    world: char.world || "",
+    voice: char.voice || "",
+    chatTail: char.chatTail || "",
+    chatStatus: char.chatStatus || "",
+    recentPosts: recent,
+    nowLabel: momentNowLabel(now, tz),
+  };
+}
+
+function buildMomentPrompt(targets, userInfo) {
+  const single = targets.length === 1;
+  let p = single
+    ? `你是「${targets[0].charName}」本人。你刚拿起手机，准备在自己的动态里发一条——不是写角色台词，你就是这个人在打字。\n\n`
+    : `请生成 ${targets.length} 条动态。每个角色都各写各的，语气、题材和角度不要互相串味。每个角色都当作自己本人刚拿起手机发动态，不是替角色写台词。\n\n`;
+
+  p += `# 每个角色的资料\n`;
+  targets.forEach((t, i) => {
+    p += `=== #${i + 1}: ${t.charName} ===\n`;
+    p += `[角色设定]\n${t.block.persona}\n`;
+    if (t.block.world) p += `[世界观设定]\n${t.block.world}\n`;
+    if (t.block.voice) {
+      p += `[${t.charName}平时聊天的真实语气]\n下面是你最近真正发过的话，只用来说明你的口吻、口头禅和用词习惯，不是拿来照抄的素材：\n${t.block.voice}\n`;
+    }
+    if (t.block.chatTail) p += `[最近聊天片段（只作背景和语气）]\n${t.block.chatTail}\n`;
+    p += `[最近聊天状态]\n${t.block.chatStatus}\n`;
+    if (t.block.recentPosts) p += `[你最近发过的动态（最新在前，已经发过）]\n${t.block.recentPosts}\n`;
+    p += `[现在]\n${t.block.nowLabel}\n\n`;
+  });
+
+  p += `# 任务\n写每个角色接下来的那条动态，就当他们的生活正进行到这一刻。不要重置他们的世界，接着他们现在的生活写。\n\n`;
+  p += `# 连续性（最重要）\n`;
+  p += `- 动态是角色真实生活的下一个片段，顺着最近的聊天、情绪和近况往前走；角色的生活比和${userInfo.name}的聊天大得多。\n`;
+  p += `- 上次发动态后没再聊过时，这条写角色自己的日常，不要写成回复${userInfo.name}的话。\n`;
+  p += `- 只写资料和上下文里立得住的东西，不要凭空编造大事件或没出现过的亲友。\n`;
+  p += `- 角色设定决定口吻：语速、用词、口头禅、说话习惯都要像本人在打字。\n`;
+  if (!single) p += `- 批量里的角色各写各的，题材、角度、语气都不要互相串味，不能像同一个人写的。\n`;
+
+  p += `\n# 文风\n`;
+  p += `- 第一人称、现在时，像角色拿着手机随手打出来的动态。可以碎片化，可以有省略号和语气词。\n`;
+  p += `- 长度像真实动态：经常就一句短话，有时两三句，偶尔只有几个字或一个表情。不要每条都凑成 20~100 字的小作文，不要总结腔、鸡汤、排比、文案腔，也不要解释自己在发动态。\n`;
+  p += `- 每条都要有新话题、新角度、新措辞，不能和最近发过的动态撞题、撞句、重复同一个梗；要接旧动态也得是事情真的有了新变化。\n`;
+  p += `- 话题标签、表情、标点习惯只有角色本来就会用才用。\n\n`;
+
+  p += `# 关于${userInfo.name}\n`;
+  p += `- ${userInfo.name}可以偶尔自然出现（一个“某人”、一个代词、一句只有你们懂的梗），但别每条都围着TA转、每条都硬提TA。\n`;
+  p += `- audience 只能是 "public" 或 "user_only"：\n`;
+  p += `  · 大部分动态是 "public"，给所有人看。\n`;
+  p += `  · 只有大约 10~20% 才适合 "user_only"——只敢让${userInfo.name}一个人看到、绝对不会公开发出来的真心话、吃醋、想念、脆弱或占有欲，并且要直接提到或对TA说。\n`;
+  p += `  · 普通的天气、吃饭、累了、泛泛的心情不算 user_only，一律写 "public"。\n\n`;
+
+  p += `# 输出\n只输出 JSON 数组，不要任何解释或 markdown 代码块。\n格式：\n[{"name":"角色名","text":"动态正文","audience":"public|user_only"}]\n每个角色恰好一条，name 必须和上面的角色名一致。`;
+  return p;
+}
+
+function parseMomentItems(raw) {
+  let s = String(raw == null ? "" : raw).trim();
+  if (!s) return null;
+  const fence = s.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/i);
+  if (fence) s = fence[1].trim();
+  const unwrap = (v) => {
+    if (Array.isArray(v)) return v;
+    if (v && typeof v === "object") {
+      if (Array.isArray(v.posts)) return v.posts;
+      if (Array.isArray(v.moments)) return v.moments;
+      if (v.text || v.content) return [v];
+    }
+    return null;
+  };
+  try {
+    const parsed = unwrap(JSON.parse(s));
+    if (parsed) return parsed;
+  } catch (e) { /* fall through */ }
+  try {
+    const arr = s.match(/\[[\s\S]*\]/);
+    if (arr) {
+      const parsed = unwrap(JSON.parse(arr[0]));
+      if (parsed) return parsed;
+    }
+  } catch (e) { /* fall through */ }
+  const objs = s.match(/\{[\s\S]*?"(?:text|content)"\s*:\s*"[\s\S]*?"\s*[\s\S]*?\}/g);
+  if (objs) {
+    const out = [];
+    objs.forEach((o) => { try { out.push(JSON.parse(o)); } catch (e) { /* ignore */ } });
+    if (out.length) return out;
+  }
+  return null;
+}
+
+function mapMomentItems(targets, items) {
+  const out = [];
+  const used = new Set();
+  (items || []).forEach((item) => {
+    if (!item || typeof item !== "object") return;
+    const text = String(item.text ?? item.content ?? "").trim();
+    if (!text) return;
+    const nm = String(item.name == null ? "" : item.name).trim();
+    let idx = -1;
+    if (nm) {
+      idx = targets.findIndex((t, i) => !used.has(i) && t.charName === nm);
+      if (idx < 0) idx = targets.findIndex((t, i) => !used.has(i) && t.charName.toLowerCase() === nm.toLowerCase());
+    }
+    if (idx < 0) idx = targets.findIndex((t, i) => !used.has(i));
+    if (idx < 0) return;
+    used.add(idx);
+    const aud = String(item.audience == null ? "" : item.audience).trim().toLowerCase();
+    out.push({
+      target: targets[idx],
+      text: text.replace(/^["'「『\s]+|["'」』\s]+$/g, "").trim().slice(0, 600),
+      audience: (aud === "user_only" || aud === "private" || aud === "useronly") ? "user_only" : "public",
+    });
+  });
+  return out.filter((x) => x.text);
+}
+
+function clampInt(raw, fallback, min, max) {
+  const n = parseInt(raw, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function isMomentQuiet(m, tz) {
+  const s = ((Math.trunc(Number(m.quietStart ?? 1)) % 24) + 24) % 24;
+  const e = ((Math.trunc(Number(m.quietEnd ?? 7)) % 24) + 24) % 24;
+  if (s === e) return false;
+  return s < e ? (tz.hour >= s && tz.hour < e) : (tz.hour >= s || tz.hour < e);
+}
+
+/* 平均间隔上下浮动 40%：90 分钟 → 约 54~126 分钟 */
+function momentDelayMs(intervalMs) {
+  return Math.round(intervalMs * (0.6 + 0.8 * Math.random()));
+}
+
+function sanitizeMomentSnapshot(raw, oldMoments, pendingInbox) {
+  const old = oldMoments || {};
+  const out = {
+    enabled: raw.enabled === true,
+    intervalMin: clampInt(raw.intervalMin, 90, 5, 1440),
+    postsPerPulse: clampInt(raw.postsPerPulse, 1, 1, 3),
+    requestMode: raw.requestMode === "separate" ? "separate" : "batch",
+    quietStart: clampInt(raw.quietStart, 1, 0, 23),
+    quietEnd: clampInt(raw.quietEnd, 7, 0, 23),
+    catchUp: raw.catchUp === true,
+    lastPostAt: Math.max(Number(raw.lastPostAt) || 0, Number(old.lastPostAt) || 0),
+    userInfo: { name: String((raw.userInfo && raw.userInfo.name) || "我").slice(0, 40) },
+    chars: [],
+    lastCronAt: old.lastCronAt || null,
+    lastCronInfo: old.lastCronInfo || "",
+    lastError: "",
+  };
+  const seen = new Set();
+  (Array.isArray(raw.chars) ? raw.chars : []).forEach((nc) => {
+    if (!nc || typeof nc !== "object") return;
+    const id = String(nc.id || "");
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    out.chars.push({
+      id,
+      name: String(nc.name || "角色").slice(0, 60),
+      persona: String(nc.persona || "无").slice(0, 2400),
+      world: String(nc.world || "").slice(0, 2000),
+      voice: String(nc.voice || "").slice(0, 2000),
+      chatTail: String(nc.chatTail || "").slice(0, 4000),
+      chatStatus: String(nc.chatStatus || "").slice(0, 800),
+      recentPosts: (Array.isArray(nc.recentPosts) ? nc.recentPosts : [])
+        .filter((p) => p && String(p.text || "").trim())
+        .map((p) => ({
+          text: String(p.text || "").slice(0, 200),
+          timestamp: Number(p.timestamp) || 0,
+          visibility: p.visibility === "user_only" ? "user_only" : "public",
+        }))
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .slice(0, 8),
+    });
+  });
+  if (Array.isArray(pendingInbox) && pendingInbox.length) {
+    pendingInbox.forEach((it) => {
+      if (!it || !it.charId) return;
+      const c = out.chars.find((x) => x.id === String(it.charId));
+      if (!c) return;
+      const text = String(it.text || "").trim();
+      if (!text) return;
+      if (!c.recentPosts.some((p) => p.text === text)) {
+        c.recentPosts.push({
+          text: text.slice(0, 200),
+          timestamp: Number(it.timestamp) || Date.now(),
+          visibility: it.audience === "user_only" ? "user_only" : "public",
+        });
+      }
+    });
+    out.chars.forEach((c) => {
+      c.recentPosts.sort((a, b) => b.timestamp - a.timestamp);
+      c.recentPosts = c.recentPosts.slice(0, 8);
+    });
+  }
+  return out;
+}
+
 async function generateLines(char, api, state, now) {
   const norm = normalizeApi(api);
   if (!norm) throw new Error("API 配置不完整（缺 url 或 key）");
@@ -6437,6 +6797,165 @@ ${char.lastMsgRole === "assistant" ? "注意：最后一条是你自己发的，
   return lines;
 }
 
+async function callMomentAi(api, prompt, userMsg) {
+  const cfg = api || {};
+  let url = String(cfg.url || "").trim().replace(/\/+$/, "");
+  const key = String(cfg.key || "");
+  const model = String(cfg.model || "");
+  if (!url || !key || !model) throw new Error("API 配置不完整");
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  const provider = cfg.provider === "gemini" ? "gemini" : "openai";
+  let endpoint = "";
+  let headers = {};
+  let body = null;
+
+  if (provider === "gemini") {
+    const root = url.replace(/\/(v1beta|v1)$/, "");
+    endpoint = `${root}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+    headers = { "Content-Type": "application/json" };
+    body = {
+      contents: [{ role: "user", parts: [{ text: userMsg }] }],
+      system_instruction: { parts: [{ text: prompt }] },
+      generationConfig: { temperature: 0.92, topP: 0.95 },
+    };
+  } else {
+    endpoint = url.endsWith("/chat/completions") ? url
+      : url.endsWith("/v1") ? url + "/chat/completions"
+      : url + "/v1/chat/completions";
+    headers = { "Content-Type": "application/json", Authorization: `Bearer ${key}` };
+    body = {
+      model,
+      messages: [
+        { role: "system", content: prompt },
+        { role: "user", content: userMsg },
+      ],
+      temperature: 0.92,
+      top_p: 0.95,
+    };
+  }
+
+  const res = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`API HTTP ${res.status}: ${errText.slice(0, 120)}`);
+  }
+  const data = await res.json();
+  if (provider === "gemini") {
+    return (data?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || "").join("");
+  }
+  const c = data?.choices?.[0]?.message?.content;
+  return Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : (x?.text || ""))).join("") : String(c || "");
+}
+
+async function generateCloudMomentItems(state, m, now, tz, targets) {
+  const userInfo = m.userInfo || { name: "我" };
+  const mode = m.requestMode === "separate" ? "separate" : "batch";
+  const enriched = targets.map((t) => ({
+    char: t.char,
+    charName: t.charName,
+    timestamp: t.timestamp,
+    block: buildMomentBlock(t.char, userInfo, t.timestamp, getTzInfo(new Date(t.timestamp), state.timezone)),
+  }));
+  const groups = mode === "separate" ? enriched.map((t) => [t]) : [enriched];
+  const items = [];
+  const errors = [];
+  for (const group of groups) {
+    try {
+      const prompt = buildMomentPrompt(group, userInfo);
+      const userMsg = group.length === 1 ? "写这条动态。只输出 JSON 数组。" : `写这 ${group.length} 条动态。只输出 JSON 数组。`;
+      const raw = await callMomentAi(state.apiConfig, prompt, userMsg);
+      const parsed = parseMomentItems(raw);
+      const mapped = mapMomentItems(group, parsed);
+      if (!mapped.length) throw new Error("动态 JSON 解析失败");
+      mapped.forEach((entry) => {
+        const target = entry.target;
+        items.push({
+          id: `cmo_${now}_${Math.random().toString(36).slice(2, 8)}`,
+          charId: target.char.id,
+          charName: target.charName,
+          text: entry.text,
+          audience: entry.audience,
+          timestamp: target.timestamp,
+        });
+      });
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
+  return { items, errors };
+}
+
+async function runMomentsCron(state, env, now, tz) {
+  const m = state.moments;
+  if (!m || !m.enabled) return { info: "", error: "", changed: false };
+  if (!normalizeApi(state.apiConfig)) return { info: "", error: "动态: API 配置不完整", changed: false };
+  if (!Array.isArray(m.chars) || m.chars.length === 0) return { info: "", error: "", changed: false };
+  if (isMomentQuiet(m, tz)) return { info: "静默时段，跳过", error: "", changed: false };
+
+  const intervalMs = Math.max(5, Number(m.intervalMin) || 90) * 60000;
+  const lastPostAt = Number(m.lastPostAt) || 0;
+  const elapsed = now - lastPostAt;
+  if (lastPostAt !== 0 && elapsed < momentDelayMs(intervalMs)) return { info: "", error: "", changed: false };
+
+  const perPulse = clampInt(m.postsPerPulse, 1, 1, 3);
+  const catchUp = m.catchUp === true;
+  const backlog = lastPostAt === 0 ? 1 : Math.floor(elapsed / intervalMs);
+  const count = Math.min(perPulse, Math.max(1, catchUp ? backlog : 1), 3, m.chars.length);
+  if (count <= 0) return { info: "", error: "", changed: false };
+
+  const chosen = [...m.chars].sort(() => Math.random() - 0.5).slice(0, count);
+  const spreadStepMs = lastPostAt === 0
+    ? 15 * 60000
+    : Math.min(3 * 3600000, Math.max(5 * 60000, Math.floor(elapsed / Math.max(1, count))));
+  const targets = chosen.map((char, i) => ({
+    char,
+    charName: char.name,
+    timestamp: lastPostAt === 0 ? now : now - (chosen.length - 1 - i) * spreadStepMs,
+  }));
+
+  // 先记下这次尝试的时间，和 App 内的自动发动态保持一致，失败也不每分钟重轰 API
+  m.lastPostAt = now;
+  const gen = await generateCloudMomentItems(state, m, now, tz, targets);
+  const items = gen.items;
+  if (!items.length) {
+    return { info: "", error: gen.errors.length ? ("动态: " + gen.errors[0]) : "动态生成失败", changed: true };
+  }
+
+  const raw = await env.MIE_KV.get("CLOUD_MOMENTS");
+  const inbox = raw ? JSON.parse(raw) : [];
+  inbox.push(...items);
+  if (inbox.length > 200) inbox.splice(0, inbox.length - 200);
+  await env.MIE_KV.put("CLOUD_MOMENTS", JSON.stringify(inbox));
+
+  items.forEach((it) => {
+    const c = m.chars.find((x) => x.id === it.charId);
+    if (!c) return;
+    c.recentPosts = [{
+      text: it.text,
+      timestamp: it.timestamp,
+      visibility: it.audience === "user_only" ? "user_only" : "public",
+    }, ...(c.recentPosts || [])]
+      .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+      .slice(0, 8);
+  });
+
+  let pushError = "";
+  if (barkBase(state.bark)) {
+    for (const it of items) {
+      const pushRes = await sendBark(state, `${it.charName} 发了一条动态`, clipMomentText(it.text, 90), `mie-moment-${it.charId}`);
+      if (!pushRes.ok) pushError = "Bark 推送失败: " + pushRes.detail;
+    }
+  }
+
+  m.lastCronAt = now;
+  m.lastCronInfo = `${items.length} 条动态`;
+  return {
+    info: items.map((it) => it.charName).join("、") + " · " + items.length + " 条动态",
+    error: gen.errors.length ? ("动态: " + gen.errors[0]) : pushError,
+    changed: true,
+  };
+}
+
 async function readState(env) {
   const raw = await env.MIE_KV.get("CLOUD_STATE");
   return raw ? JSON.parse(raw) : null;
@@ -6477,13 +6996,15 @@ export default {
         const old = await readState(env);
         const rawInbox = await env.MIE_KV.get("CLOUD_INBOX");
         const inbox = rawInbox ? JSON.parse(rawInbox) : [];
+        const rawMoments = await env.MIE_KV.get("CLOUD_MOMENTS");
+        const pendingMoments = rawMoments ? JSON.parse(rawMoments) : [];
         const oldMap = new Map((old && Array.isArray(old.chars) ? old.chars : []).map((c) => [c.id, c]));
 
         const chars = (Array.isArray(body.chars) ? body.chars : []).map((nc) => {
           const c = sanitizeChar(nc);
           const oc = oldMap.get(c.id);
           if (oc && Number(oc.intervalMin) === Number(c.intervalMin) && oc.proactiveNextAt) {
-            c.proactiveNextAt = Math.max(c.proactiveNextAt, Number(oc.proactiveNextAt) || 0);
+            c.proactiveNextAt = Math.max(Number(c.proactiveNextAt) || 0, Number(oc.proactiveNextAt) || 0);
           }
           // 把云端信箱里还没回填本地的消息并入流水，防止云端复读
           const pending = inbox.filter((it) => it && it.charId === c.id && Number(it.timestamp || 0) > Number(nc.lastHistoryTs || 0));
@@ -6495,13 +7016,19 @@ export default {
           return c;
         });
 
+        let moments = old && old.moments ? old.moments : null;
+        if (body.moments && typeof body.moments === "object") {
+          moments = sanitizeMomentSnapshot(body.moments, old && old.moments, pendingMoments);
+        }
+
         const state = {
-          enabled: !!body.enabled,
+          enabled: body.enabled === true,
           bark: String(body.bark || ""),
           apiConfig: body.apiConfig || (old && old.apiConfig) || null,
           dnd: body.dnd || { enabled: false, start: "23:00", end: "07:00" },
           timezone: body.timezone || "Asia/Shanghai",
           chars,
+          moments,
           lastSyncAt: Date.now(),
           sleepPaused: false,
           lastCronAt: (old && old.lastCronAt) || null,
@@ -6509,7 +7036,13 @@ export default {
           lastError: "",
         };
         await writeState(env, state);
-        return jsonRes({ ok: true, charCount: chars.length, enabled: state.enabled });
+        return jsonRes({
+          ok: true,
+          charCount: chars.length,
+          enabled: state.enabled,
+          momentsEnabled: !!(moments && moments.enabled),
+          momentCharCount: moments && Array.isArray(moments.chars) ? moments.chars.length : 0,
+        });
       } catch (e) {
         return jsonRes({ ok: false, error: e.message }, 500);
       }
@@ -6534,6 +7067,39 @@ export default {
         if (raw && ackIds.size > 0) {
           const rest = JSON.parse(raw).filter((it) => !ackIds.has(it.id));
           await env.MIE_KV.put("CLOUD_INBOX", JSON.stringify(rest));
+        }
+        const state = await readState(env);
+        if (state) { state.lastSyncAt = Date.now(); state.sleepPaused = false; await writeState(env, state); }
+        return jsonRes({ ok: true });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    // 拉取云端动态（不删除，等 App 确认入库后 ack）
+    if (url.pathname === "/pull-moments") {
+      try {
+        const raw = await env.MIE_KV.get("CLOUD_MOMENTS");
+        const state = await readState(env);
+        return jsonRes({
+          ok: true,
+          items: raw ? JSON.parse(raw) : [],
+          lastPostAt: state && state.moments ? Number(state.moments.lastPostAt) || 0 : 0,
+        });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    // 确认云端动态已入库，阅后即焚
+    if (url.pathname === "/ack-moments" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const ackIds = new Set(Array.isArray(body.ids) ? body.ids : []);
+        const raw = await env.MIE_KV.get("CLOUD_MOMENTS");
+        if (raw && ackIds.size > 0) {
+          const rest = JSON.parse(raw).filter((it) => !ackIds.has(it.id));
+          await env.MIE_KV.put("CLOUD_MOMENTS", JSON.stringify(rest));
         }
         const state = await readState(env);
         if (state) { state.lastSyncAt = Date.now(); state.sleepPaused = false; await writeState(env, state); }
@@ -6570,6 +7136,7 @@ export default {
       try {
         await env.MIE_KV.delete("CLOUD_STATE");
         await env.MIE_KV.delete("CLOUD_INBOX");
+        await env.MIE_KV.delete("CLOUD_MOMENTS");
         return jsonRes({ ok: true, msg: "云端缓存已全部清空" });
       } catch (e) {
         return jsonRes({ ok: false, error: e.message }, 500);
@@ -6588,6 +7155,9 @@ export default {
           hasBark: !!state.bark,
           hasApiConfig: !!(state.apiConfig && state.apiConfig.url && state.apiConfig.key),
           charCount: Array.isArray(state.chars) ? state.chars.length : 0,
+          momentsEnabled: !!(state.moments && state.moments.enabled),
+          momentCharCount: state.moments && Array.isArray(state.moments.chars) ? state.moments.chars.length : 0,
+          momentsLastPostAt: state.moments ? Number(state.moments.lastPostAt) || 0 : 0,
           sleepPaused: !!state.sleepPaused,
           lastCronAt: state.lastCronAt || null,
           lastCronInfo: state.lastCronInfo || "",
@@ -6605,7 +7175,10 @@ export default {
   async scheduled(event, env, ctx) {
     if (!env.MIE_KV) return;
     const state = await readState(env);
-    if (!state || !state.enabled) return;
+    if (!state) return;
+    const chatOn = !!state.enabled;
+    const momentsOn = !!(state.moments && state.moments.enabled);
+    if (!chatOn && !momentsOn) return;
     const now = Date.now();
 
     // 7 天没连过 App：自动休眠省请求，连上即恢复
@@ -6613,55 +7186,86 @@ export default {
       if (!state.sleepPaused) { state.sleepPaused = true; await writeState(env, state); }
       return;
     }
-    if (!barkBase(state.bark) || !state.apiConfig || !Array.isArray(state.chars) || state.chars.length === 0) return;
 
     const tz = getTzInfo(new Date(now), state.timezone);
-    if (isInDnd(tz.totalMin, state.dnd)) {
-      state.lastCronAt = now;
-      state.lastCronInfo = "免打扰时段，跳过";
-      await writeState(env, state);
-      return;
-    }
-
-    const rawInbox = await env.MIE_KV.get("CLOUD_INBOX");
-    const inbox = rawInbox ? JSON.parse(rawInbox) : [];
-    let fired = "";
     let lastError = "";
+    let infoParts = [];
+    let stateChanged = false;
 
-    for (const char of state.chars) {
-      if (!char.prompt) continue;
-      const intervalMs = Math.max(5, Number(char.intervalMin) || 60) * 60000;
-      if (now < (Number(char.proactiveNextAt) || 0)) continue;
-      try {
-        const lines = await generateLines(char, state.apiConfig, state, now);
-        if (lines.length === 0) {
-          char.proactiveNextAt = now + 15 * 60000;
-          continue;
+    // 聊天主动消息（原逻辑保留）
+    if (chatOn) {
+      if (!barkBase(state.bark) || !state.apiConfig || !Array.isArray(state.chars) || state.chars.length === 0) {
+        // 条件不全，跳过聊天云端保活
+      } else if (isInDnd(tz.totalMin, state.dnd)) {
+        infoParts.push("免打扰时段，跳过");
+      } else {
+        const rawInbox = await env.MIE_KV.get("CLOUD_INBOX");
+        const inbox = rawInbox ? JSON.parse(rawInbox) : [];
+        let inboxChanged = false;
+        let fired = "";
+
+        for (const char of state.chars) {
+          if (!char.prompt) continue;
+          const intervalMs = Math.max(5, Number(char.intervalMin) || 60) * 60000;
+          if (now < (Number(char.proactiveNextAt) || 0)) continue;
+          try {
+            const lines = await generateLines(char, state.apiConfig, state, now);
+            if (lines.length === 0) {
+              char.proactiveNextAt = now + 15 * 60000;
+              stateChanged = true;
+              continue;
+            }
+            const preview = lines.slice(0, 2).join(" ").slice(0, 80);
+            const pushRes = await sendBark(state, char.name, preview, "mie-" + char.id);
+            if (!pushRes.ok) {
+              lastError = "Bark 推送失败: " + pushRes.detail;
+              char.proactiveNextAt = now + 15 * 60000;
+              stateChanged = true;
+              continue;
+            }
+            inbox.push({ id: `inb_${now}_${Math.random().toString(36).slice(2, 8)}`, charId: char.id, lines, timestamp: now });
+            if (inbox.length > 200) inbox.splice(0, inbox.length - 200);
+            inboxChanged = true;
+            char.recentCtx = [...(char.recentCtx || []), ...lines.map((l) => "assistant:" + l)].slice(-40);
+            char.lastMsgRole = "assistant";
+            char.proactiveNextAt = now + intervalMs;
+            stateChanged = true;
+            fired = `${char.name} · ${lines.length} 条`;
+          } catch (e) {
+            lastError = `${char.name}: ${e.message}`;
+            char.proactiveNextAt = now + 15 * 60000;
+            stateChanged = true;
+          }
         }
-        const preview = lines.slice(0, 2).join(" ").slice(0, 80);
-        const pushRes = await sendBark(state, char.name, preview, "mie-" + char.id);
-        if (!pushRes.ok) {
-          lastError = "Bark 推送失败: " + pushRes.detail;
-          char.proactiveNextAt = now + 15 * 60000;
-          continue;
-        }
-        inbox.push({ id: `inb_${now}_${Math.random().toString(36).slice(2, 8)}`, charId: char.id, lines, timestamp: now });
-        if (inbox.length > 200) inbox.splice(0, inbox.length - 200);
-        char.recentCtx = [...(char.recentCtx || []), ...lines.map((l) => "assistant:" + l)].slice(-40);
-        char.lastMsgRole = "assistant";
-        char.proactiveNextAt = now + intervalMs;
-        fired = `${char.name} · ${lines.length} 条`;
-      } catch (e) {
-        lastError = `${char.name}: ${e.message}`;
-        char.proactiveNextAt = now + 15 * 60000;
+
+        if (fired) infoParts.push(fired);
+        // 只有真的有新消息/状态变化才写 KV，避免每分钟空写把免费额度耗光
+        if (inboxChanged) await env.MIE_KV.put("CLOUD_INBOX", JSON.stringify(inbox));
       }
     }
 
-    state.lastCronAt = now;
-    if (fired) state.lastCronInfo = fired;
-    state.lastError = lastError;
-    await env.MIE_KV.put("CLOUD_INBOX", JSON.stringify(inbox));
-    await writeState(env, state);
+    // 云端动态（与聊天保活互不影响，可单独开启）
+    if (momentsOn) {
+      try {
+        const mres = await runMomentsCron(state, env, now, tz);
+        if (mres.changed) stateChanged = true;
+        if (mres.info) infoParts.push(mres.info);
+        if (mres.error) lastError = lastError ? `${lastError}；${mres.error}` : mres.error;
+      } catch (e) {
+        lastError = lastError ? `${lastError}；动态: ${e.message}` : `动态: ${e.message}`;
+        stateChanged = true;
+      }
+    }
+
+    const prevInfo = state.lastCronInfo || "";
+    const prevError = state.lastError || "";
+    const newInfo = infoParts.length ? infoParts.join(" · ") : prevInfo;
+    if (stateChanged || newInfo !== prevInfo || lastError !== prevError) {
+      state.lastCronAt = now;
+      state.lastCronInfo = newInfo;
+      state.lastError = lastError;
+      await writeState(env, state);
+    }
   },
 }</textarea>
 
@@ -6669,8 +7273,9 @@ export default {
 <script src="js/modules/mini_phone.js?v=20261227mp93"></script> <!-- 悬浮小手机：五种样式点击均放大亮屏后展开 -->
 <script src="js/modules/keep_alive.js?v=20261226my4"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
 <script src="js/modules/settings_background.js?v=20261226my4"></script> <!-- 设置App「后台与保活」折叠组 -->
-<script src="js/modules/cloud_keepalive.js?v=20261211fs1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
+<script src="js/modules/cloud_keepalive.js?v=20261228momcloud1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
 <script src="js/modules/settings_api.js?v=20261224ct1"></script> <!-- API 设置与预设 -->
+<script src="js/modules/uranus_bridge.js?v=20261228ub3"></script> <!-- MIE × Uranus iMessage 联动 -->
 <script src="js/modules/settings_chat_presets.js?v=20261226cot4"></script> <!-- 聊天预设 -->
     <script src="js/modules/sys_blocks.js?v=20261224sb1"></script> <!-- 系统板块库：内置提示词段落按预设开关 -->
     <script src="js/modules/preset_credit.js?v=20261216cr1"></script> <!-- 预设署名 / 底子来源 / 作者锁 -->
@@ -6753,7 +7358,7 @@ export default {
 <script src="js/modules/image-workshop/styles.js?v=20261212per4"></script>
 <script src="js/modules/image-workshop/rules.js?v=20261213clean1"></script>
 <script src="js/workshop.js?v=20261213api2"></script> <!-- 绘图工坊模块 -->
-<script src="js/modules/community.js?v=20261226lazy1"></script> <!-- 社区模块 -->
+<script src="js/modules/community.js?v=20261228momcloud1"></script> <!-- 社区模块 -->
 <script src="js/modules/function_panel_manager.js?v=20261223mg2"></script> <!-- 管理功能集 -->
 <script src="js/modules/sticker_manager.js?v=20261225cwx1"></script> <!-- 表情包管理页 -->
 <script src="js/modules/game_lobby.js?v=20261226lazy1"></script> <!-- 游戏大厅：导入小游戏 + 选角色同玩 -->
@@ -6777,11 +7382,11 @@ export default {
 <script src="js/lib/strands/strands.js?v=20261225vs3"></script> <!-- React Bits Strands（MIT）：A 模式语音图标「光丝」动画 -->
 <script src="js/lib/sling-button/sling.js?v=20261225sl12"></script> <!-- React Bits SlingButton（MIT）：A 模式发送按钮「Sling 吊带」样式 -->
 <script src="js/modules/a_electric_border.js?v=20261225eb4"></script>
-<script src="js/modules/a_mode.js?v=20261227wm1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261228mirror1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
 <script src="js/modules/chat_pat.js?v=20261223pat3"></script> <!-- 拍一拍（仅 WECHAT 模式）：双击角色头像 -->
 <script src="js/modules/chat_swipe_back.js?v=20261227swipe2"></script> <!-- 聊天页左边缘右滑返回聊天列表（简化版，只滑当前页） -->
-<script src="js/modules/c_mode.js?v=20261227wm1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/c_mode.js?v=20261228mirror1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261211fs1"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/clawd400_data.js?v=20261225c400"></script> <!-- 捉宠：Clawd 400 像素动图数据（CC BY 4.0，Clawd 400 by 风花叶） -->
 <script src="js/modules/a_petx.js?v=20261226loop1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->

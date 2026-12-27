@@ -1,7 +1,7 @@
 /* ============================================================
    云端离线保活（cloud_keepalive）：彻底关掉页面/杀掉 App，也由
-   Cloudflare Worker 定时调 AI 生成主动消息，经 Bark 推到手机；
-   消息暂存云端信箱，App 下次打开拉回入库。
+   Cloudflare Worker 定时调 AI 生成主动消息/云端动态，经 Bark 推到手机；
+   消息与动态暂存云端信箱，App 下次打开拉回入库。
    配置入口：设置 App →「后台与保活」折叠组 → 云端离线保活。
    Worker 代码内置在 index.html 的 #mie-cloud-worker-code 中，
    「复制云端代码」按钮复制后按教程部署（需绑 KV：MIE_KV + 每分钟 Cron）。
@@ -32,6 +32,27 @@
 
     function workerUrl() {
         return String(cfg().workerUrl || '').trim().replace(/\/+$/, '');
+    }
+
+    /* 动态云端后台（由社区模块的「云端后台发动态」开关控制） */
+    function momentsWanted() {
+        try { return !!(typeof db !== 'undefined' && db && db.communitySettings && db.communitySettings.cloudRelay === true); }
+        catch (e) { return false; }
+    }
+    function momentsEnabled() {
+        try { return !!(momentsWanted() && db.communitySettings.autoPostEnabled === true); }
+        catch (e) { return false; }
+    }
+    function cloudActive() {
+        return !!workerUrl() && (cfg().enabled === true || momentsEnabled());
+    }
+    function momentsSnapshot() {
+        try {
+            if (window.MieCommunityCloud && typeof window.MieCommunityCloud.buildSnapshot === 'function') {
+                return window.MieCommunityCloud.buildSnapshot();
+            }
+        } catch (e) { /* ignore */ }
+        return null;
     }
 
     function timezone() {
@@ -104,23 +125,29 @@
     async function syncNow(silent) {
         const url = workerUrl();
         if (!url) {
-            if (!silent) showToast('请先填 Worker URL（点「部署教程」看步骤）');
+            if (!silent) showToast('请先在「设置 App → 后台与保活 → 云端离线保活」填 Worker URL');
             return false;
         }
         const c = cfg();
+        const apiCfg = (typeof resolveAuxiliaryApiConfig === 'function')
+            ? resolveAuxiliaryApiConfig('peek')
+            : (db.apiSettings || {});
         const payload = {
-            enabled: c.enabled !== false,
+            enabled: c.enabled === true,
             bark: barkKey(),
             apiConfig: {
-                url: db.apiSettings && db.apiSettings.url,
-                key: db.apiSettings && db.apiSettings.key,
-                model: db.apiSettings && db.apiSettings.model,
-                temperature: (db.apiSettings && db.apiSettings.temperatureEnabled) ? db.apiSettings.temperature : undefined
+                url: apiCfg.url,
+                key: apiCfg.key,
+                model: apiCfg.model,
+                provider: apiCfg.provider,
+                temperature: apiCfg.temperatureEnabled ? apiCfg.temperature : undefined
             },
             dnd: { enabled: !!c.dndEnabled, start: c.dndStart || '23:00', end: c.dndEnd || '07:00' },
             timezone: timezone(),
             chars: buildCharsPayload()
         };
+        const snap = momentsSnapshot();
+        if (snap) payload.moments = snap;
         try {
             const res = await fetch(url + '/sync', {
                 method: 'POST',
@@ -129,10 +156,23 @@
             });
             const data = await res.json();
             if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
-            saveCfg({ syncedAt: Date.now(), lastSyncMsg: '已同步 ' + data.charCount + ' 个角色' });
+            let syncParts = [];
+                if (data.charCount > 0) syncParts.push('聊天 ' + data.charCount + ' 位');
+                if (data.momentsEnabled) syncParts.push('云端动态 ' + (data.momentCharCount || 0) + ' 位');
+                saveCfg({
+                    syncedAt: Date.now(),
+                    lastSyncMsg: syncParts.length ? syncParts.join(' · ') : '已同步 0 个角色'
+                });
             refreshStatusUI();
             fetchCloudStatus();
-            if (!silent) showToast('云端同步成功：' + data.charCount + ' 个角色在云端按时跑');
+            if (!silent) {
+                let okMsg = '云端同步成功：' + data.charCount + ' 个角色在云端按时跑';
+                if (data.momentsEnabled) {
+                    okMsg = '云端同步成功：云端动态 ' + (data.momentCharCount || 0) + ' 位'
+                        + (data.charCount > 0 ? ' · 聊天 ' + data.charCount + ' 位' : '');
+                }
+                showToast(okMsg);
+            }
             return true;
         } catch (e) {
             saveCfg({ lastSyncMsg: '同步失败：' + e.message });
@@ -171,7 +211,7 @@
 
     async function pullInbox(silent) {
         const url = workerUrl();
-        if (!url || cfg().enabled === false) return 0;
+        if (!url || cfg().enabled !== true) return 0;
         try {
             const res = await fetch(url + '/pull-inbox');
             const data = await res.json();
@@ -217,6 +257,42 @@
                 }
                 if (!silent) showToast('云端保活：离线期间 TA 发来了 ' + merged + ' 条消息，已入聊天记录');
             }
+            return merged;
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    /* ---------- 云端动态拉回入库 ---------- */
+    async function pullMoments(silent) {
+        const url = workerUrl();
+        if (!url || !momentsEnabled()) return 0;
+        try {
+            const res = await fetch(url + '/pull-moments');
+            const data = await res.json();
+            if (!data.ok) return 0;
+            const items = Array.isArray(data.items) ? data.items : [];
+            let merged = 0;
+            if (items.length && window.MieCommunityCloud && typeof window.MieCommunityCloud.applyCloudMoments === 'function') {
+                merged = window.MieCommunityCloud.applyCloudMoments(items);
+                const ids = items.map(it => it && it.id).filter(Boolean);
+                if (ids.length) {
+                    fetch(url + '/ack-moments', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ids })
+                    }).catch(() => {});
+                }
+            }
+            const lastPostAt = Number(data.lastPostAt) || 0;
+            if (lastPostAt > 0 && typeof db !== 'undefined' && db) {
+                if (!db.communitySettings) db.communitySettings = {};
+                if (lastPostAt > (Number(db.communitySettings.autoPostLastAt) || 0)) {
+                    db.communitySettings.autoPostLastAt = lastPostAt;
+                    if (typeof saveData === 'function') { try { await saveData(); } catch (e) { /* ignore */ } }
+                }
+            }
+            if (merged > 0 && !silent) showToast('云端动态：收到 ' + merged + ' 条新动态');
             return merged;
         } catch (e) {
             return 0;
@@ -287,24 +363,26 @@
         const sw = document.getElementById('cloud-ka-switch');
         if (sw) sw.checked = !!c.enabled;
         const configWrap = document.getElementById('cloud-ka-config');
-        if (configWrap) configWrap.style.display = c.enabled ? 'block' : 'none';
+        if (configWrap) configWrap.style.display = (c.enabled || c.workerUrl || momentsWanted()) ? 'block' : 'none';
         const dndWrap = document.getElementById('cloud-ka-dnd-wrap');
         if (dndWrap) dndWrap.style.display = c.dndEnabled ? 'flex' : 'none';
 
         const el = document.getElementById('cloud-ka-status');
         if (!el) return;
-        if (!c.enabled) {
+        if (!c.enabled && !momentsWanted()) {
             el.textContent = '未启用';
             el.dataset.state = 'off';
             return;
         }
         if (!c.workerUrl) {
-            el.textContent = '已开启，待填 Worker URL';
+            el.textContent = (c.enabled ? '已开启' : '云端动态已开启') + '，待填 Worker URL';
             el.dataset.state = 'waiting';
             return;
         }
         const when = c.syncedAt ? new Date(c.syncedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '';
-        el.textContent = '云端已连接' + (when ? ' · ' + when + (c.lastSyncMsg ? ' · ' + c.lastSyncMsg : '') : ' · 待同步');
+        const momentsInMsg = !!(c.lastSyncMsg && c.lastSyncMsg.indexOf('云端动态') >= 0);
+        el.textContent = (c.enabled || momentsInMsg ? '云端已连接' : '云端动态已连接')
+            + (when ? ' · ' + when + (c.lastSyncMsg ? ' · ' + c.lastSyncMsg : '') : ' · 待同步');
         el.dataset.state = 'running';
     }
 
@@ -316,7 +394,10 @@
             const res = await fetch(url + '/status');
             const data = await res.json();
             if (!data.ok || !data.bound) return;
-            let extra = data.charCount + ' 个角色';
+            const extraParts = [];
+            if (data.momentsEnabled) extraParts.push('云端动态 ' + (data.momentCharCount || 0) + ' 位');
+            if (data.charCount > 0) extraParts.push('聊天 ' + data.charCount + ' 位');
+            let extra = extraParts.length ? extraParts.join(' · ') : '0 个角色';
             if (data.lastCronInfo) extra += ' · 最近触发：' + data.lastCronInfo;
             if (data.lastError) extra += ' · ⚠️ ' + data.lastError;
             el.textContent = '云端运行中 · ' + extra;
@@ -407,20 +488,25 @@
     function init() {
         bind();
         refreshStatusUI();
-        if (cfg().enabled && workerUrl()) {
-            setTimeout(() => { pullInbox(true); }, 3500);
+        if (cloudActive()) {
+            setTimeout(() => {
+                if (cfg().enabled === true) pullInbox(true);
+                pullMoments(true);
+            }, 3500);
             setTimeout(() => { syncNow(true); fetchCloudStatus(); }, 6000);
         }
         window.addEventListener('uwu:app-resume', () => {
-            pullInbox(true);
-            if (cfg().enabled && workerUrl()) syncNow(true);
+            if (cfg().enabled === true) pullInbox(true);
+            pullMoments(true);
+            if (cloudActive()) syncNow(true);
         });
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState !== 'visible') return;
             const now = Date.now();
             if (now - pullThrottledAt < 30000) return;
             pullThrottledAt = now;
-            pullInbox(true);
+            if (cfg().enabled === true) pullInbox(true);
+            pullMoments(true);
         });
     }
 
@@ -433,6 +519,7 @@
     window.MieCloudKeepAlive = {
         sync: syncNow,
         pullInbox,
+        pullMoments,
         testPush,
         refreshStatusUI,
         cfg

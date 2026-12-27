@@ -534,17 +534,25 @@ function renderChatList() {
 
     document.getElementById('no-chats-placeholder').style.display = filteredChats.length === 0 ? 'block' : 'none';
     
+    /* 排序同样按时间戳取最新消息，不信任数组顺序（最后一条未必是最新的）；从好友档案重新开启的空聊天按开启时间排 */
+    /* 缓存每个会话的 maxTs：历史很长时 sort 比较器会反复计算，缓存后只扫一遍 */
+    const _maxTsCache = new Map();
+    const chatMaxTs = (c) => {
+        let v = _maxTsCache.get(c);
+        if (v !== undefined) return v;
+        v = Math.max(
+            (c.history && c.history.length > 0) ? c.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0,
+            Number(c.chatRestoredAt) || 0
+        );
+        _maxTsCache.set(c, v);
+        return v;
+    };
     const sortedChats = filteredChats.sort((a, b) => {
         /* 置顶判断按真假值统一：旧角色没有 isPinned 字段（undefined），新小号带 false，
            直接 !== 会把 undefined 当成另一档，导致刚通过的好友没排到最上面 */
         const aPinned = !!a.isPinned, bPinned = !!b.isPinned;
         if (aPinned !== bPinned) return aPinned ? -1 : 1;
-        /* 排序同样按时间戳取最新消息，不信任数组顺序（最后一条未必是最新的）；从好友档案重新开启的空聊天按开启时间排 */
-        const maxTs = (c) => Math.max(
-            (c.history && c.history.length > 0) ? c.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0,
-            Number(c.chatRestoredAt) || 0
-        );
-        return maxTs(b) - maxTs(a);
+        return chatMaxTs(b) - chatMaxTs(a);
     });
     
     sortedChats.forEach(chat => {
@@ -557,10 +565,17 @@ function renderChatList() {
                 invisibleRegex = /\[.*?(?:(?:接收|退回).*?的转账|.*?领取了.*?的红包.*?)\]|\[.*?更换了头像\]|\[.*?更新状态为\s*[：:].*?\]|\[.*?更新开屏语[：:].*?\]|\[.*?已接收礼物\]|\[system:.*?\]|\[.*?邀请.*?加入了群聊\]|\[.*?修改群名为：.*?\]|\[system-display:.*?\]/;
             }
             /* 状态栏 / 思考过程 / 已撤回的消息聊天流里不显示，预览也跳过，取角色真正说的最后一句 */
-            const visibleHistory = chat.history.filter(msg => !msg.isStatusUpdate && !msg.isThinking && !msg.isWithdrawn && !invisibleRegex.test(msg.content));
-            if (visibleHistory.length > 0) {
+            /* 单次遍历取「可见消息里时间戳最大的一条」，不再 filter 出新数组（大历史时避免额外占用和二次遍历） */
+            let lastMsg = null;
+            let lastMsgTs = -Infinity;
+            for (let hi = 0; hi < chat.history.length; hi++) {
+                const hm = chat.history[hi];
+                if (!hm || hm.isStatusUpdate || hm.isThinking || hm.isWithdrawn || invisibleRegex.test(hm.content)) continue;
+                const hts = Number(hm.timestamp) || 0;
+                if (hts >= lastMsgTs) { lastMsgTs = hts; lastMsg = hm; }
+            }
+            if (lastMsg) {
                 /* 历史数组顺序不保证时间递增（时间跳跃/补发会把更晚消息插在前面），按时间戳取真正最新的一条 */
-                const lastMsg = visibleHistory.reduce((a, b) => ((Number(b.timestamp) || 0) >= (Number(a.timestamp) || 0) ? b : a));
                 const urlRegex = /^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/[a-z]+;base64,)/i;
                 const imageRecogRegex = /\[.*?发来了一张图片：\]/
                 const voiceRegex = /\[.*?的语音：.*?\]/;

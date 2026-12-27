@@ -1983,6 +1983,7 @@ function aSlGlassWanted(o) {
 
             const row = document.createElement('div');
             row.dataset.hKey = 'm' + index;
+            if (msg.id) row.dataset.mid = String(msg.id);
             const senderKey = msg.role === 'user' ? 'user' : (msg.senderId || 'assistant');
 
             if (info.who === 'sys') {
@@ -2103,6 +2104,12 @@ function aSlGlassWanted(o) {
                 }
                 lastTalkWho = 'ai';
                 row.appendChild(body);
+            }
+            if (info.who === 'ai' && window.MieMirrorTyping && typeof window.MieMirrorTyping.createReplayButton === 'function') {
+                try {
+                    const mirrorReplayBtn = window.MieMirrorTyping.createReplayButton(chat, msg);
+                    if (mirrorReplayBtn) body.appendChild(mirrorReplayBtn);
+                } catch (e) { /* 忽略 */ }
             }
             log.appendChild(row);
         });

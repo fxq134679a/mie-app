@@ -1236,6 +1236,9 @@ async function sendMessage() {
             senderName: currentQuoteInfo.senderName || '',
             content: currentQuoteInfo.content
         };
+        // 引用的内容已经写进消息里了，输入栏上方那条引用预览立刻收起，
+        // 不能等下面的 await saveData()（700ms 防抖 + IndexedDB 写入）回来才收，否则会挂在上面好几秒
+        cancelQuoteReply();
     }
 
     if (currentChatType === 'group') {
@@ -1264,10 +1267,6 @@ async function sendMessage() {
 
     await saveData();
     renderChatList();
-
-    if (currentQuoteInfo) {
-        cancelQuoteReply();
-    }
 }
 
 // 备份提示

@@ -453,6 +453,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
 
         let systemPrompt, requestBody;
+        let _mirrorTurn = null;          // 镜像输入框：搭本轮正常回复的车，不额外调模型
         let _cotRequestOn = false;      // 本轮请求是否实际开启并注入了 CoT
         let _cotPrefillUsed = false;    // 是否在请求末尾塞了 assistant:<thinking> 预填
         let _cotFallbackTried = false;  // 接口拒绝预填/返回空时，是否已经自动去掉预填重试过
@@ -659,6 +660,18 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 const patSection = window.ChatPat.buildPromptSection(chat, chatType);
                 if (patSection) systemPrompt += patSection;
             } catch (e) { console.warn('[拍一拍] 提示词注入失败', e); }
+        }
+
+        /* 镜像输入框：按角色开关生效，只给本轮 system prompt 追加公开演出协议，不额外请求模型 */
+        if (chatType === 'private' && chat && chat.mirrorTypingEnabled && window.MieMirrorTyping) {
+            try {
+                _mirrorTurn = window.MieMirrorTyping.createTurn({ chat, chatId, chatType, isBackground });
+                const _mirrorPrompt = window.MieMirrorTyping.buildPromptSection(chat);
+                if (_mirrorPrompt) systemPrompt += _mirrorPrompt;
+            } catch (e) {
+                console.warn('[镜像输入框] 提示词注入失败', e);
+                _mirrorTurn = null;
+            }
         }
 
         // === CoT 统一解析（OpenAI 兼容与 Gemini 两条链路共用同一套开关/文本） ===
@@ -1374,7 +1387,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
         
         if (streamEnabled) {
-            let _streamRes = await processStream(response, chat, provider, chatId, chatType, isBackground, _cotRequestOn);
+            let _streamRes = await processStream(response, chat, provider, chatId, chatType, isBackground, _cotRequestOn, _mirrorTurn);
             if (_streamRes && _streamRes.empty && !isBackground) {
                 if (_cotPrefillUsed && !_cotFallbackTried) {
                     _cotFallbackTried = true;
@@ -1382,7 +1395,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                     _stripCotPrefill();
                     const _retryResp = await _fetchOnce();
                     if (_retryResp.ok) {
-                        _streamRes = await processStream(_retryResp, chat, provider, chatId, chatType, isBackground, _cotRequestOn);
+                        _streamRes = await processStream(_retryResp, chat, provider, chatId, chatType, isBackground, _cotRequestOn, _mirrorTurn);
                     } else {
                         _streamRes = { empty: true };
                     }
@@ -1450,7 +1463,19 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             // ===================================
             
             
+            if (_mirrorTurn) {
+                try {
+                    _mirrorTurn.setCompat(true); // 非流式：整段拿到后按兼容模式加速演一遍
+                    fullResponse = _mirrorTurn.feed(fullResponse) + _mirrorTurn.finish();
+                    if (!String(fullResponse || '').trim()) {
+                        const _fb = _mirrorTurn.fallbackText();
+                        if (_fb) fullResponse = _fb;
+                    }
+                    await _mirrorTurn.beforeReplyRender();
+                } catch (mirrorErr) { console.warn('[镜像输入框] 兼容模式解析失败', mirrorErr); }
+            }
             await handleAiReplyContent(fullResponse, chat, chatId, chatType, isBackground, nativeReasoning);
+            if (_mirrorTurn) { try { _mirrorTurn.afterReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 轨迹保存失败', mirrorErr); } }
             notifyAltChatActivity(chat, chatType);
         }
 
@@ -1462,6 +1487,9 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         else console.error("Background Auto-Reply Error:", error);
     } finally {
         if (_abortCtrl && activeReplyAbortController === _abortCtrl) activeReplyAbortController = null;
+        try {
+            if (_mirrorTurn && !_mirrorTurn.isDone()) _mirrorTurn.abort();
+        } catch (mirrorErr) { /* 镜像输入框浮窗清理失败不影响正常回复收尾 */ }
         if (!isBackground) {
             isGenerating = false;
             if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = false;
@@ -1479,9 +1507,15 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     }
 }
 
-async function processStream(response, chat, apiType, targetChatId, targetChatType, isBackground = false, cotRequestOn = false) {
+async function processStream(response, chat, apiType, targetChatId, targetChatType, isBackground = false, cotRequestOn = false, mirrorTurn = null) {
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let fullResponse = "", fullReasoning = "", accumulatedChunk = "";
+    let _mirrorFinished = false;
+    const _appendContent = (text) => {
+        if (typeof text !== 'string' || !text) return;
+        if (mirrorTurn) fullResponse += mirrorTurn.feed(text);
+        else fullResponse += text;
+    };
     const _consumePayload = (data) => {
         const trimmed = String(data || '').trim();
         if (!trimmed || trimmed === '[DONE]') return;
@@ -1498,9 +1532,9 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
             // OpenAI / DeepSeek / 中转站流式 & 忽略 stream 直接返回的完整 JSON 都兼容
             const _choice = (obj.choices || [])[0] || {};
             const _delta = _choice.delta || _choice.message || {};
-            if (typeof _delta.content === 'string') fullResponse += _delta.content;
+            if (typeof _delta.content === 'string') _appendContent(_delta.content);
             else if (Array.isArray(_delta.content)) {
-                _delta.content.forEach(part => { if (part && typeof part.text === 'string') fullResponse += part.text; });
+                _delta.content.forEach(part => { if (part && typeof part.text === 'string') _appendContent(part.text); });
             }
             // === 【原生思维链】兼容各家中转站的思考字段名 ===
             // OpenAI 兼容: reasoning_content / reasoning；部分思考流: thinking_delta
@@ -1508,7 +1542,7 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
             if (typeof _rDelta === 'string') fullReasoning += _rDelta;
             // Anthropic 原生 SSE（部分 Claude 直连中转会走这个格式）
             if (obj.type === 'content_block_delta' && obj.delta) {
-                if (obj.delta.type === 'text_delta' && typeof obj.delta.text === 'string') fullResponse += obj.delta.text;
+                if (obj.delta.type === 'text_delta' && typeof obj.delta.text === 'string') _appendContent(obj.delta.text);
                 if (obj.delta.type === 'thinking_delta' && typeof obj.delta.thinking === 'string') fullReasoning += obj.delta.thinking;
             }
         };
@@ -1547,8 +1581,15 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
                     else if (typeof p.text === 'string') _textOut += p.text;
                 });
             });
-            fullResponse = _textOut;
             fullReasoning = _thoughtOut;
+            if (mirrorTurn) {
+                // Gemini 流式在结束时整段解析：按兼容模式喂给镜像输入框。
+                mirrorTurn.setCompat(true);
+                fullResponse = mirrorTurn.feed(_textOut) + mirrorTurn.finish();
+                _mirrorFinished = true;
+            } else {
+                fullResponse = _textOut;
+            }
         } catch (e) {
             console.error("Error parsing Gemini stream:", e, "Chunk:", accumulatedChunk);
             if (!isBackground) showToast("解析Gemini响应失败");
@@ -1559,6 +1600,14 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
         const _tail = accumulatedChunk.trim();
         if (/^data:/m.test(_tail)) _consumeSSEBlock(_tail);
         else _consumePayload(_tail);
+    }
+    if (mirrorTurn && !_mirrorFinished) {
+        fullResponse += mirrorTurn.finish();
+        _mirrorFinished = true;
+    }
+    if (mirrorTurn && !String(fullResponse || '').trim()) {
+        const _mirrorFallback = mirrorTurn.fallbackText();
+        if (_mirrorFallback) fullResponse = _mirrorFallback;
     }
     // 空回复（接口 200 但没有任何正文/思考内容）
     if (!String(fullResponse || '').trim() && !String(fullReasoning || '').trim()) {
@@ -1576,7 +1625,11 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
     }
 
     // ===================
+    if (mirrorTurn) {
+        try { await mirrorTurn.beforeReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 流式收尾失败', mirrorErr); }
+    }
     await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning);
+    if (mirrorTurn) { try { mirrorTurn.afterReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 轨迹保存失败', mirrorErr); } }
     notifyAltChatActivity(chat, targetChatType);
     return { empty: false };
 }
@@ -1897,6 +1950,10 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
     if (targetChatType === 'private' && chat && chat.friendRemoved) {
         if (typeof endThoughtPending === 'function') { try { endThoughtPending(targetChatId, targetChatType); } catch (e) { } }
         return;
+    }
+    /* 兜底：不管走哪条链路，镜像输入框的协议区块都不能进正常消息/触发器 */
+    if (window.MieMirrorTyping && typeof window.MieMirrorTyping.stripResidual === 'function') {
+        try { fullResponse = window.MieMirrorTyping.stripResidual(fullResponse); } catch (e) { /* 解析失败时保留原文 */ }
     }
     const rawResponse = fullResponse;
 

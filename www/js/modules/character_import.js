@@ -275,8 +275,8 @@ function setupAddCharModal() {
                 interval: 60,
                 lastTriggerTime: 0
             },
-            /* 新建角色默认关闭自动发动态（需到角色动态设置手动开启） */
-            communitySettings: { enabled: false, allowComment: true }
+            /* 新建角色默认可发动态（总开关默认关闭） */
+            communitySettings: { enabled: true, allowComment: true }
        };
         db.characters.push(newChar);
         await saveData();
@@ -561,8 +561,8 @@ async function createCharacterFromData(data, avatar) {
             interval: 60,
             lastTriggerTime: 0
         },
-        /* 新导入角色默认关闭自动发动态（需到角色动态设置手动开启） */
-        communitySettings: { enabled: false, allowComment: true }
+        /* 新导入角色默认可发动态（总开关默认关闭） */
+        communitySettings: { enabled: true, allowComment: true }
     };
 
     const importedWorldBookIds = [];

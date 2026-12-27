@@ -503,10 +503,13 @@ function setupCommunityModule() {
             if (typeof applyCommunityCharacterFilter === 'function') applyCommunityCharacterFilter();
         });
     });
-    ['community-interval-min', 'community-interval-max'].forEach(id => {
+    ['community-post-interval'].forEach(id => {
         document.getElementById(id)?.addEventListener('input', () => {
             if (typeof updateCommunityIntervalSummary === 'function') updateCommunityIntervalSummary();
         });
+    });
+    document.getElementById('community-auto-post-toggle')?.addEventListener('change', () => {
+        if (typeof updateCommunityIntervalSummary === 'function') updateCommunityIntervalSummary();
     });
 
     renderCommunityFeed();
@@ -750,16 +753,57 @@ function setupCommunityModule() {
         });
 
         if (!db.communitySettings) db.communitySettings = {};
-        const intervalMin = document.getElementById('community-interval-min');
-        const intervalMax = document.getElementById('community-interval-max');
-        if (intervalMin) db.communitySettings.autoPostIntervalMin = parseInt(intervalMin.value) || 30;
-        if (intervalMax) db.communitySettings.autoPostIntervalMax = parseInt(intervalMax.value) || 120;
+        const autoPostToggle = document.getElementById('community-auto-post-toggle');
+        if (autoPostToggle) db.communitySettings.autoPostEnabled = autoPostToggle.checked;
+        const postIntervalEl = document.getElementById('community-post-interval');
+        if (postIntervalEl) {
+            const n = parseInt(postIntervalEl.value, 10);
+            db.communitySettings.postIntervalMin = Number.isFinite(n) ? Math.min(1440, Math.max(5, n)) : 90;
+        }
+        const perPulseEl = document.getElementById('community-posts-per-pulse');
+        if (perPulseEl) {
+            const n = parseInt(perPulseEl.value, 10);
+            db.communitySettings.postsPerPulse = Number.isFinite(n) ? Math.min(3, Math.max(1, n)) : 1;
+        }
+        const requestModeEl = document.getElementById('community-post-request-mode');
+        if (requestModeEl) {
+            db.communitySettings.postRequestMode = requestModeEl.value === 'separate' ? 'separate' : 'batch';
+        }
+        const quietStartEl = document.getElementById('community-quiet-start');
+        if (quietStartEl) {
+            const n = parseInt(quietStartEl.value, 10);
+            db.communitySettings.quietStart = Number.isFinite(n) ? Math.min(23, Math.max(0, n)) : 1;
+        }
+        const quietEndEl = document.getElementById('community-quiet-end');
+        if (quietEndEl) {
+            const n = parseInt(quietEndEl.value, 10);
+            db.communitySettings.quietEnd = Number.isFinite(n) ? Math.min(23, Math.max(0, n)) : 7;
+        }
+        const catchUpEl = document.getElementById('community-catch-up-toggle');
+        if (catchUpEl) db.communitySettings.catchUp = catchUpEl.checked;
+        const cloudRelayEl = document.getElementById('community-cloud-relay-toggle');
+        if (cloudRelayEl) db.communitySettings.cloudRelay = cloudRelayEl.checked;
 
         await saveData();
         settingsModal.classList.remove('visible');
         showToast('设置已保存');
         startAutoPostTimer();
         renderGroupsList();
+        const ck = window.MieCloudKeepAlive;
+        if (ck) {
+            if (typeof ck.refreshStatusUI === 'function') {
+                try { ck.refreshStatusUI(); } catch (e) { /* ignore */ }
+            }
+            const cloudOn = db.communitySettings.cloudRelay === true;
+            if (typeof ck.sync === 'function' && (cloudOn || (typeof ck.cfg === 'function' && ck.cfg().workerUrl))) {
+                setTimeout(() => {
+                    try { ck.sync(!cloudOn); } catch (e) { /* ignore */ }
+                    if (cloudOn && typeof ck.pullMoments === 'function') {
+                        try { ck.pullMoments(true); } catch (e) { /* ignore */ }
+                    }
+                }, 0);
+            }
+        }
     });
 
     addGroupBtn?.addEventListener('click', () => {
@@ -976,13 +1020,18 @@ async function toggleCommunityLike(momentId) {
 }
 
 function updateCommunityIntervalSummary() {
-    const minEl = document.getElementById('community-interval-min');
-    const maxEl = document.getElementById('community-interval-max');
+    const masterEl = document.getElementById('community-auto-post-toggle');
+    const intervalEl = document.getElementById('community-post-interval');
     const sum = document.getElementById('community-interval-summary');
     if (!sum) return;
-    const min = parseInt(minEl?.value, 10) || 30;
-    const max = parseInt(maxEl?.value, 10) || 120;
-    sum.textContent = `${min} ~ ${max} 分钟`;
+    if (masterEl && !masterEl.checked) {
+        sum.textContent = '已关闭';
+        return;
+    }
+    let intervalMin = parseInt(intervalEl?.value, 10);
+    if (!Number.isFinite(intervalMin)) intervalMin = 90;
+    intervalMin = Math.min(1440, Math.max(5, intervalMin));
+    sum.textContent = `${intervalMin} 分钟`;
 }
 
 function updateCommunitySettingsCounts() {
@@ -1050,10 +1099,22 @@ function renderCommunitySettings() {
         syncCommentToggle.checked = db.communitySettings?.syncComment === true;
     }
 
-    const intervalMin = document.getElementById('community-interval-min');
-    const intervalMax = document.getElementById('community-interval-max');
-    if (intervalMin) intervalMin.value = db.communitySettings?.autoPostIntervalMin || 30;
-    if (intervalMax) intervalMax.value = db.communitySettings?.autoPostIntervalMax || 120;
+    const autoPostToggle = document.getElementById('community-auto-post-toggle');
+    if (autoPostToggle) autoPostToggle.checked = db.communitySettings?.autoPostEnabled === true;
+    const postIntervalEl = document.getElementById('community-post-interval');
+    if (postIntervalEl) postIntervalEl.value = communityIntInRange(db.communitySettings?.postIntervalMin, 90, 5, 1440);
+    const perPulseEl = document.getElementById('community-posts-per-pulse');
+    if (perPulseEl) perPulseEl.value = communityIntInRange(db.communitySettings?.postsPerPulse, 1, 1, 3);
+    const requestModeEl = document.getElementById('community-post-request-mode');
+    if (requestModeEl) requestModeEl.value = db.communitySettings?.postRequestMode === 'separate' ? 'separate' : 'batch';
+    const quietStartEl = document.getElementById('community-quiet-start');
+    if (quietStartEl) quietStartEl.value = communityIntInRange(db.communitySettings?.quietStart, 1, 0, 23);
+    const quietEndEl = document.getElementById('community-quiet-end');
+    if (quietEndEl) quietEndEl.value = communityIntInRange(db.communitySettings?.quietEnd, 7, 0, 23);
+    const catchUpEl = document.getElementById('community-catch-up-toggle');
+    if (catchUpEl) catchUpEl.checked = db.communitySettings?.catchUp === true;
+    const cloudRelayEl = document.getElementById('community-cloud-relay-toggle');
+    if (cloudRelayEl) cloudRelayEl.checked = db.communitySettings?.cloudRelay === true;
     updateCommunityIntervalSummary();
     updateCommunitySettingsCounts();
 
@@ -1143,8 +1204,282 @@ function renderCommunitySettings() {
 
     applyCommunityCharacterFilter();
 }
+function communityCharDisplayName(char) {
+    return (char.remarkName && char.remarkName.trim()) || char.realName || char.name || '角色';
+}
+
+function communityClipText(raw, maxLen) {
+    const s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    return s.length > maxLen ? s.slice(0, maxLen) + '…' : s;
+}
+
+function communityPostAgoLabel(ts, now) {
+    const diff = Math.max(0, now - ts);
+    if (diff < 60000) return '刚刚';
+    if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前';
+    if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
+    if (diff < 604800000) return Math.floor(diff / 86400000) + '天前';
+    const d = new Date(ts);
+    return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+function communityPostNowLabel(ts) {
+    const d = new Date(ts);
+    const week = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const h = d.getHours();
+    const period = h < 5 ? '凌晨' : h < 9 ? '早上' : h < 12 ? '上午' : h < 14 ? '中午' : h < 18 ? '下午' : h < 23 ? '晚上' : '深夜';
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${week} ${hh}:${mm}（${period}）`;
+}
+
+function communityHistoryText(m) {
+    if (!m || m.isContextDisabled) return '';
+    if (m.role !== 'user' && m.role !== 'assistant') return '';
+    const text = String(m.content == null ? '' : m.content).trim();
+    if (!text || text.startsWith('[system-display:')) return '';
+    return text;
+}
+
+function communityBuildMomentBlock(char, userInfo, targetTs) {
+    const charName = communityCharDisplayName(char);
+    const persona = communityClipText(char.persona || char.description || '无', 2200);
+    let world = '';
+    try {
+        if (typeof wbRunForChat === 'function' && typeof wbBlocksText === 'function') {
+            world = communityClipText(wbBlocksText(wbRunForChat(char, 'all', [], 0, { static: true })), 1800);
+        }
+    } catch (e) { world = ''; }
+
+    const history = Array.isArray(char.history) ? char.history.slice(-40) : [];
+    const textMsgs = history.map(m => ({ m, text: communityHistoryText(m) })).filter(x => x.text);
+    const recentMsgs = textMsgs.slice(-12);
+    const chatTail = recentMsgs.map(x => `${x.m.role === 'assistant' ? charName : userInfo.name}：${communityClipText(x.text, 160)}`).join('\n');
+    const voice = recentMsgs.filter(x => x.m.role === 'assistant').slice(-8)
+        .map(x => '- ' + communityClipText(x.text, 100)).join('\n');
+
+    const allPosts = (db.communityMoments || [])
+        .filter(m => m && m.authorType === 'character' && m.authorId === char.id && String(m.content || '').trim() && Number(m.timestamp) <= targetTs)
+        .sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
+    const recentPosts = allPosts.slice(0, 5)
+        .map(m => `- (${communityPostAgoLabel(Number(m.timestamp), targetTs)}${m.visibility === 'private' ? `，仅${userInfo.name}可见` : ''}) ${communityClipText(m.content, 140)}`)
+        .join('\n');
+
+    const lastPostAt = allPosts.length ? Number(allPosts[0].timestamp) : 0;
+    const lastMsg = textMsgs.length ? textMsgs[textMsgs.length - 1] : null;
+    const lastMsgAt = lastMsg && Number(lastMsg.m.timestamp) > 0 ? Number(lastMsg.m.timestamp) : 0;
+    let chatStatus = '';
+    if (!recentMsgs.length) {
+        chatStatus = `还没有和${userInfo.name}的聊天记录。这条完全写你自己的生活。`;
+    } else if (lastPostAt && lastMsgAt) {
+        if (lastMsgAt > lastPostAt) {
+            chatStatus = `上次发动态后你又和${userInfo.name}聊过（最近一条 ${communityPostAgoLabel(lastMsgAt, targetTs)}）。可以自然接之前没说完的小事，也可以写你自己的生活。`;
+        } else {
+            chatStatus = `上次发动态后没再和${userInfo.name}聊过（最近一条 ${communityPostAgoLabel(lastMsgAt, targetTs)}）。这条写你自己的生活，不要写成回复${userInfo.name}的话。`;
+        }
+    } else if (lastMsgAt) {
+        chatStatus = `最近和${userInfo.name}聊过（最近一条 ${communityPostAgoLabel(lastMsgAt, targetTs)}）。`;
+    } else if (lastPostAt) {
+        chatStatus = `上次发动态后没再和${userInfo.name}聊过。这条写你自己的生活。`;
+    } else {
+        chatStatus = `最近和${userInfo.name}有过聊天。`;
+    }
+
+    return {
+        charName,
+        persona,
+        world,
+        voice,
+        chatTail,
+        chatStatus,
+        recentPosts,
+        nowLabel: communityPostNowLabel(targetTs)
+    };
+}
+
+function communityBuildMomentPrompt(targets, userInfo) {
+    const single = targets.length === 1;
+    let p = single
+        ? `你是「${targets[0].charName}」本人。你刚拿起手机，准备在自己的动态里发一条——不是写角色台词，你就是这个人在打字。\n\n`
+        : `请生成 ${targets.length} 条动态。每个角色都各写各的，语气、题材和角度不要互相串味。每个角色都当作自己本人刚拿起手机发动态，不是替角色写台词。\n\n`;
+
+    p += `# 每个角色的资料\n`;
+    targets.forEach((t, i) => {
+        p += `=== #${i + 1}: ${t.charName} ===\n`;
+        p += `[角色设定]\n${t.block.persona}\n`;
+        if (t.block.world) p += `[世界观设定]\n${t.block.world}\n`;
+        if (t.block.voice) {
+            p += `[${t.charName}平时聊天的真实语气]\n下面是你最近真正发过的话，只用来说明你的口吻、口头禅和用词习惯，不是拿来照抄的素材：\n${t.block.voice}\n`;
+        }
+        if (t.block.chatTail) p += `[最近聊天片段（只作背景和语气）]\n${t.block.chatTail}\n`;
+        p += `[最近聊天状态]\n${t.block.chatStatus}\n`;
+        if (t.block.recentPosts) p += `[你最近发过的动态（最新在前，已经发过）]\n${t.block.recentPosts}\n`;
+        p += `[现在]\n${t.block.nowLabel}\n\n`;
+    });
+
+    p += `# 任务\n写每个角色接下来的那条动态，就当他们的生活正进行到这一刻。不要重置他们的世界，接着他们现在的生活写。\n\n`;
+    p += `# 连续性（最重要）\n`;
+    p += `- 动态是角色真实生活的下一个片段，顺着最近的聊天、情绪和近况往前走；角色的生活比和${userInfo.name}的聊天大得多。\n`;
+    p += `- 上次发动态后没再聊过时，这条写角色自己的日常，不要写成回复${userInfo.name}的话。\n`;
+    p += `- 只写资料和上下文里立得住的东西，不要凭空编造大事件或没出现过的亲友。\n`;
+    p += `- 角色设定决定口吻：语速、用词、口头禅、说话习惯都要像本人在打字。\n`;
+    if (!single) p += `- 批量里的角色各写各的，题材、角度、语气都不要互相串味，不能像同一个人写的。\n`;
+
+    p += `\n# 文风\n`;
+    p += `- 第一人称、现在时，像角色拿着手机随手打出来的动态。可以碎片化，可以有省略号和语气词。\n`;
+    p += `- 长度像真实动态：经常就一句短话，有时两三句，偶尔只有几个字或一个表情。不要每条都凑成 20~100 字的小作文，不要总结腔、鸡汤、排比、文案腔，也不要解释自己在发动态。\n`;
+    p += `- 每条都要有新话题、新角度、新措辞，不能和最近发过的动态撞题、撞句、重复同一个梗；要接旧动态也得是事情真的有了新变化。\n`;
+    p += `- 话题标签、表情、标点习惯只有角色本来就会用才用。\n\n`;
+
+    p += `# 关于${userInfo.name}\n`;
+    p += `- ${userInfo.name}可以偶尔自然出现（一个“某人”、一个代词、一句只有你们懂的梗），但别每条都围着TA转、每条都硬提TA。\n`;
+    p += `- audience 只能是 "public" 或 "user_only"：\n`;
+    p += `  · 大部分动态是 "public"，给所有人看。\n`;
+    p += `  · 只有大约 10~20% 才适合 "user_only"——只敢让${userInfo.name}一个人看到、绝对不会公开发出来的真心话、吃醋、想念、脆弱或占有欲，并且要直接提到或对TA说。\n`;
+    p += `  · 普通的天气、吃饭、累了、泛泛的心情不算 user_only，一律写 "public"。\n\n`;
+
+    p += `# 输出\n只输出 JSON 数组，不要任何解释或 markdown 代码块。\n格式：\n[{"name":"角色名","text":"动态正文","audience":"public|user_only"}]\n每个角色恰好一条，name 必须和上面的角色名一致。`;
+    return p;
+}
+
+function communityParseMomentItems(raw) {
+    let s = String(raw == null ? '' : raw).trim();
+    if (!s) return null;
+    const fence = s.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/i);
+    if (fence) s = fence[1].trim();
+    const unwrap = (v) => {
+        if (Array.isArray(v)) return v;
+        if (v && typeof v === 'object') {
+            if (Array.isArray(v.posts)) return v.posts;
+            if (Array.isArray(v.moments)) return v.moments;
+            if (v.text || v.content) return [v];
+        }
+        return null;
+    };
+    try {
+        const parsed = unwrap(JSON.parse(s));
+        if (parsed) return parsed;
+    } catch (e) { /* fall through */ }
+    try {
+        const arr = s.match(/\[[\s\S]*\]/);
+        if (arr) {
+            const parsed = unwrap(JSON.parse(arr[0]));
+            if (parsed) return parsed;
+        }
+    } catch (e) { /* fall through */ }
+    const objs = s.match(/\{[\s\S]*?"(?:text|content)"\s*:\s*"[\s\S]*?"\s*[\s\S]*?\}/g);
+    if (objs) {
+        const out = [];
+        objs.forEach(o => { try { out.push(JSON.parse(o)); } catch (e) { /* ignore */ } });
+        if (out.length) return out;
+    }
+    return null;
+}
+
+function communityMapMomentItems(targets, items) {
+    const out = [];
+    const used = new Set();
+    (items || []).forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const text = String(item.text ?? item.content ?? '').trim();
+        if (!text) return;
+        const nm = String(item.name == null ? '' : item.name).trim();
+        let idx = -1;
+        if (nm) {
+            idx = targets.findIndex((t, i) => !used.has(i) && t.charName === nm);
+            if (idx < 0) idx = targets.findIndex((t, i) => !used.has(i) && t.charName.toLowerCase() === nm.toLowerCase());
+        }
+        if (idx < 0) idx = targets.findIndex((t, i) => !used.has(i));
+        if (idx < 0) return;
+        used.add(idx);
+        const aud = String(item.audience == null ? '' : item.audience).trim().toLowerCase();
+        out.push({
+            target: targets[idx],
+            text: text.replace(/^["'「『\s]+|["'」』\s]+$/g, '').trim().slice(0, 600),
+            audience: (aud === 'user_only' || aud === 'private' || aud === 'useronly') ? 'user_only' : 'public'
+        });
+    });
+    return out.filter(x => x.text);
+}
+
+async function communityGenerateMomentsForTargets(targets, options = {}) {
+    if (!targets || !targets.length) return [];
+    const apiConfig = options.apiConfig || resolveAuxiliaryApiConfig('peek');
+    if (!apiConfig || !apiConfig.url || !apiConfig.key || !apiConfig.model) {
+        if (!options.silent) showToast('请先在"api"应用中完成设置！');
+        return [];
+    }
+    const userInfo = getCommunityUserInfo();
+    const mode = (db.communitySettings || {}).postRequestMode === 'separate' ? 'separate' : 'batch';
+    const enriched = targets.map(t => {
+        const ts = Number.isFinite(Number(t.timestamp)) && Number(t.timestamp) > 0 ? Number(t.timestamp) : Date.now();
+        const charName = communityCharDisplayName(t.char);
+        return {
+            char: t.char,
+            charName,
+            timestamp: ts,
+            block: communityBuildMomentBlock(t.char, userInfo, ts)
+        };
+    });
+    const groups = mode === 'separate' ? enriched.map(t => [t]) : [enriched];
+    const allAdded = [];
+
+    for (const group of groups) {
+        try {
+            const prompt = communityBuildMomentPrompt(group, userInfo);
+            const userMsg = group.length === 1 ? '写这条动态。只输出 JSON 数组。' : `写这 ${group.length} 条动态。只输出 JSON 数组。`;
+            const { requestBody, endpoint, headers } = buildChatApiRequest(
+                apiConfig,
+                [{ role: 'system', content: prompt }, { role: 'user', content: userMsg }],
+                { temperature: 0.92, topP: 0.95 }
+            );
+            const raw = await fetchAiResponse(apiConfig, requestBody, headers, endpoint);
+            const items = communityParseMomentItems(raw);
+            const mapped = communityMapMomentItems(group, items);
+            if (!mapped.length) throw new Error('invalid moment JSON');
+
+            if (!db.communityMoments) db.communityMoments = [];
+            const added = [];
+            mapped.forEach(entry => {
+                const target = entry.target;
+                const moment = {
+                    id: `cm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    authorType: 'character',
+                    authorId: target.char.id,
+                    authorName: target.charName,
+                    authorAvatar: target.char.avatar || '',
+                    content: entry.text,
+                    images: [],
+                    likes: [],
+                    comments: [],
+                    timestamp: target.timestamp,
+                    visibility: entry.audience === 'user_only' ? 'private' : 'public',
+                    partialChars: []
+                };
+                db.communityMoments.push(moment);
+                added.push(moment);
+            });
+            if (!added.length) continue;
+            await saveData();
+            renderCommunityFeed();
+            added.forEach(m => showToast(`${m.authorName} 发了一条动态`));
+            added.forEach(m => {
+                if (m.visibility !== 'private') {
+                    try { scheduleCharacterReactions(m); } catch (e) { /* ignore */ }
+                }
+            });
+            allAdded.push(...added);
+        } catch (err) {
+            console.error('Generate character moment error:', err);
+            if (!options.silent) showToast('动态生成失败');
+        }
+    }
+    return allAdded;
+}
+
 async function generateCharacterMoment(options = {}) {
-    const { specificCharId = null, silent = false } = options;
+    const { specificCharId = null, silent = false, timestamp = null } = options;
     const chars = db.characters || [];
     if (chars.length === 0) {
         if (!silent) showToast('暂无角色');
@@ -1172,89 +1507,221 @@ async function generateCharacterMoment(options = {}) {
     }
 
     const apiConfig = resolveAuxiliaryApiConfig('peek');
-    let { url, key, model } = apiConfig;
-    if (!url || !key || !model) {
+    if (!apiConfig.url || !apiConfig.key || !apiConfig.model) {
         if (!silent) showToast('请先在"api"应用中完成设置！');
         return;
     }
 
-    if (url.endsWith('/')) url = url.slice(0, -1);
+    const momentTime = Number.isFinite(Number(timestamp)) && Number(timestamp) > 0 ? Number(timestamp) : Date.now();
+    await communityGenerateMomentsForTargets([{ char: targetChar, timestamp: momentTime }], { silent, apiConfig });
+}
 
-    const charName = (targetChar.remarkName && targetChar.remarkName.trim()) || targetChar.realName || targetChar.name || '角色';
-    const recentHistory = (targetChar.history || []).slice(-20).map(m => m.content).join('\n');
+const COMMUNITY_AUTO_POST_INITIAL_DELAY_MS = 20 * 1000;
+const COMMUNITY_AUTO_POST_TICK_MS = 60 * 1000;
 
-    const systemPrompt = `你是一个角色扮演助手。请为角色"${charName}"写一条朋友圈动态。
-角色设定：${targetChar.persona || targetChar.description || '无'}
-最近的聊天内容：
-${recentHistory}
+function communityIntInRange(raw, fallback, min, max) {
+    const n = parseInt(raw, 10);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+}
 
-要求：
-1. 写一条符合角色性格的朋友圈动态（20-100字）
-2. 内容要自然、生活化，像真人发的朋友圈
-3. 可以包含心情、日常、感悟等
-4. 只输出动态内容本身，不要加任何格式标记或前缀`;
+function communityAutoPostIntervalMinutes(settings) {
+    return Math.max(5, Number(settings?.postIntervalMin) || 90);
+}
 
-    try {
-        const { requestBody, endpoint, headers } = buildChatApiRequest(
-            apiConfig,
-            [{ role: 'user', content: systemPrompt }],
-            { temperature: 0.9, topP: 0.95 }
-        );
+/* 平均间隔上下浮动 40%：90 分钟 → 约 54~126 分钟 */
+function communityAutoPostDelayMs(intervalMs) {
+    return Math.round(intervalMs * (0.6 + 0.8 * Math.random()));
+}
 
-        const contentStr = await fetchAiResponse(apiConfig, requestBody, headers, endpoint);
-        const cleanContent = contentStr.replace(/^["'「『\s]+|["'」』\s]+$/g, '').trim();
-
-        if (!db.communityMoments) db.communityMoments = [];
-
-        const moment = {
-            id: `cm_${Date.now()}`,
-            authorType: 'character',
-            authorId: targetChar.id,
-            authorName: charName,
-            authorAvatar: targetChar.avatar || '',
-            content: cleanContent,
-            images: [],
-            likes: [],
-            comments: [],
-            timestamp: Date.now()
-        };
-
-        db.communityMoments.push(moment);
-        await saveData();
-        renderCommunityFeed();
-        showToast(`${charName} 发了一条动态`);
-        scheduleCharacterReactions(moment);
-    } catch (err) {
-        console.error('Generate character moment error:', err);
-        if (!silent) showToast('动态生成失败');
-    }
+function communityIsQuietHour(settings, now) {
+    const hour = new Date(now).getHours();
+    const start = Number(settings?.quietStart ?? 1);
+    const end = Number(settings?.quietEnd ?? 7);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+    const s = ((Math.trunc(start) % 24) + 24) % 24;
+    const e = ((Math.trunc(end) % 24) + 24) % 24;
+    if (s === e) return false;
+    return s < e ? (hour >= s && hour < e) : (hour >= s || hour < e);
 }
 
 let autoPostTimerId = null;
+let autoPostTimerSeq = 0;
+let autoPostPulseBusy = false;
 
 /* 开着自动发动态的角色 */
 function communityAutoPostEligible() {
     return (db.characters || []).filter(c => (c.communitySettings || {}).enabled !== false);
 }
 
-/* 自动发动态的闹钟：页面一打开就排上，划掉网页再进来也会接着跑 */
+/* 自动发动态心跳：查静默时段 / 到期 / 补课，一次最多发 N 条，时间戳自动散开 */
+async function communityAutoPostPulse(now = Date.now()) {
+    const settings = db.communitySettings || {};
+    if (settings.autoPostEnabled !== true) return null;
+    if (settings.cloudRelay === true) return null;
+    if (communityIsQuietHour(settings, now)) return null;
+    const eligible = communityAutoPostEligible();
+    if (eligible.length === 0) return null;
+
+    const intervalMs = communityAutoPostIntervalMinutes(settings) * 60 * 1000;
+    const lastPostAt = Number(settings.autoPostLastAt) || 0;
+    const elapsed = now - lastPostAt;
+    if (lastPostAt !== 0 && elapsed < communityAutoPostDelayMs(intervalMs)) return null;
+
+    const perPulse = communityIntInRange(settings.postsPerPulse, 1, 1, 3);
+    const catchUp = settings.catchUp === true;
+    const backlog = lastPostAt === 0 ? 1 : Math.floor(elapsed / intervalMs);
+    const count = Math.min(perPulse, Math.max(1, catchUp ? backlog : 1), 3, eligible.length);
+    if (count <= 0) return null;
+
+    const chosen = [...eligible].sort(() => Math.random() - 0.5).slice(0, count);
+    const spreadStepMs = lastPostAt === 0
+        ? 15 * 60 * 1000
+        : Math.min(3 * 60 * 60 * 1000, Math.max(5 * 60 * 1000, Math.floor(elapsed / Math.max(1, count))));
+
+    settings.autoPostLastAt = now;
+    await saveData();
+
+    const targets = chosen.map((char, i) => ({
+        char,
+        timestamp: lastPostAt === 0 ? now : now - (chosen.length - 1 - i) * spreadStepMs
+    }));
+    await communityGenerateMomentsForTargets(targets, { silent: true });
+    return { count: chosen.length, charIds: chosen.map(c => c.id), spreadStepMs };
+}
+
+/* 云端后台发动态：把当前自动发动态设置和角色上下文同步给 Cloudflare Worker；
+   Worker 按同样节律生成并推 Bark，App 下次打开再把云端动态拉回来入库。 */
+function communityCloudRelayActive() {
+    const s = db.communitySettings || {};
+    return s.autoPostEnabled === true && s.cloudRelay === true;
+}
+
+function communityBuildCloudMomentsSnapshot() {
+    if (typeof db === 'undefined' || !db) return null;
+    const s = db.communitySettings || {};
+    const userInfo = getCommunityUserInfo();
+    const now = Date.now();
+    const chars = communityAutoPostEligible().map(char => {
+        const block = communityBuildMomentBlock(char, userInfo, now);
+        const recentPosts = (db.communityMoments || [])
+            .filter(m => m && m.authorType === 'character' && m.authorId === char.id && String(m.content || '').trim())
+            .sort((a, b) => Number(b.timestamp) - Number(a.timestamp))
+            .slice(0, 5)
+            .map(m => ({
+                text: communityClipText(m.content, 140),
+                timestamp: Number(m.timestamp) || 0,
+                visibility: m.visibility === 'private' ? 'user_only' : 'public'
+            }));
+        return {
+            id: char.id,
+            name: block.charName,
+            persona: block.persona,
+            world: block.world,
+            voice: block.voice,
+            chatTail: block.chatTail,
+            chatStatus: block.chatStatus,
+            recentPosts
+        };
+    });
+    return {
+        enabled: s.autoPostEnabled === true && s.cloudRelay === true,
+        intervalMin: communityAutoPostIntervalMinutes(s),
+        postsPerPulse: communityIntInRange(s.postsPerPulse, 1, 1, 3),
+        requestMode: s.postRequestMode === 'separate' ? 'separate' : 'batch',
+        quietStart: communityIntInRange(s.quietStart, 1, 0, 23),
+        quietEnd: communityIntInRange(s.quietEnd, 7, 0, 23),
+        catchUp: s.catchUp === true,
+        lastPostAt: Number(s.autoPostLastAt) || 0,
+        userInfo: { name: userInfo.name || '我' },
+        chars
+    };
+}
+
+function communityApplyCloudMoments(items) {
+    if (!Array.isArray(items) || !items.length) return 0;
+    if (!db.communityMoments) db.communityMoments = [];
+    const existingIds = new Set(db.communityMoments.map(m => m && m.id).filter(Boolean));
+    const existingCloudIds = new Set(db.communityMoments.map(m => m && m.cloudId).filter(Boolean));
+    const added = [];
+    items.forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const cloudId = String(item.id || '').trim();
+        const text = String(item.text ?? item.content ?? '').trim();
+        if (!cloudId || !text) return;
+        const momentId = 'cm_' + cloudId;
+        if (existingIds.has(momentId) || existingCloudIds.has(cloudId)) return;
+        const char = (db.characters || []).find(c => c.id === item.charId);
+        const authorName = char ? communityCharDisplayName(char) : (String(item.charName || '').trim() || '角色');
+        const aud = String(item.audience || '').trim().toLowerCase();
+        const moment = {
+            id: momentId,
+            cloudId,
+            authorType: 'character',
+            authorId: item.charId || (char && char.id) || '',
+            authorName,
+            authorAvatar: (char && char.avatar) || '',
+            content: text.slice(0, 600),
+            images: [],
+            likes: [],
+            comments: [],
+            timestamp: Number(item.timestamp) || Date.now(),
+            visibility: (aud === 'user_only' || aud === 'private' || aud === 'useronly') ? 'private' : 'public',
+            partialChars: [],
+            cloudOffline: true
+        };
+        db.communityMoments.push(moment);
+        existingIds.add(momentId);
+        existingCloudIds.add(cloudId);
+        added.push(moment);
+    });
+    if (!added.length) return 0;
+    if (typeof saveData === 'function') { try { saveData(); } catch (e) { /* ignore */ } }
+    if (typeof renderCommunityFeed === 'function') renderCommunityFeed();
+    added.forEach(m => {
+        if (typeof showToast === 'function') showToast(`${m.authorName} 发了一条动态`);
+    });
+    added.forEach(m => {
+        if (m.visibility !== 'private') {
+            try { scheduleCharacterReactions(m); } catch (e) { /* ignore */ }
+        }
+    });
+    return added.length;
+}
+
+/* 自动发动态的闹钟：启动约 20 秒后先查一次，之后每 60 秒查一次；关掉网页也不影响，重开接着算 */
 function startAutoPostTimer() {
+    const seq = ++autoPostTimerSeq;
     if (autoPostTimerId) {
         clearTimeout(autoPostTimerId);
         autoPostTimerId = null;
     }
 
     const settings = db.communitySettings || {};
-    const minMin = settings.autoPostIntervalMin || 30;
-    const maxMin = settings.autoPostIntervalMax || 120;
+    if (settings.autoPostEnabled !== true) return;
+    if (settings.cloudRelay === true) return;
 
-    const delay = (minMin + Math.random() * (maxMin - minMin)) * 60 * 1000;
+    const arm = (delay) => {
+        autoPostTimerId = setTimeout(async () => {
+            if (seq !== autoPostTimerSeq) return;
+            autoPostTimerId = null;
+            if ((db.communitySettings || {}).autoPostEnabled !== true) return;
+            if (!autoPostPulseBusy) {
+                autoPostPulseBusy = true;
+                try {
+                    await communityAutoPostPulse(Date.now());
+                } catch (err) {
+                    console.error('Auto post pulse error:', err);
+                } finally {
+                    autoPostPulseBusy = false;
+                }
+            }
+            if (seq !== autoPostTimerSeq) return;
+            if ((db.communitySettings || {}).autoPostEnabled === true) arm(COMMUNITY_AUTO_POST_TICK_MS);
+        }, delay);
+    };
 
-    autoPostTimerId = setTimeout(async () => {
-        /* 没人开着就静默跳过，不弹提示 */
-        if (communityAutoPostEligible().length > 0) await generateCharacterMoment({ silent: true });
-        startAutoPostTimer();
-    }, delay);
+    arm(COMMUNITY_AUTO_POST_INITIAL_DELAY_MS);
 }
 
 async function scheduleCharacterReply(originalMoment) {
@@ -1832,3 +2299,8 @@ function communityBuildMomentsPromptBlock(character) {
 }
 
 window.setupCommunityModule = setupCommunityModule;
+window.MieCommunityCloud = {
+    buildSnapshot: communityBuildCloudMomentsSnapshot,
+    applyCloudMoments: communityApplyCloudMoments,
+    isActive: communityCloudRelayActive
+};

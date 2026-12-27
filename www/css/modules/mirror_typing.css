@@ -1,0 +1,111 @@
+/* 镜像输入框：浮在三种聊天模式输入栏上方，不占文档流 */
+.mirror-host {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: calc(100% + 8px);
+    height: 44px;
+    display: none;
+    pointer-events: none;
+    z-index: 90;
+}
+.mirror-host.on { display: block; }
+.mirror-host[data-mode="c"] {
+    left: 10px;
+    right: 10px;
+    bottom: calc(100% + 6px);
+    z-index: 130;
+}
+.mirror-host[data-mode="a"] {
+    left: 14px;
+    right: 14px;
+    bottom: calc(100% + 4px);
+    /* 高于 A 模式桌宠（1520），避免桌宠走过来把镜像按钮挡住点不到 */
+    z-index: 1530;
+}
+/* C 模式底栏本身没有定位上下文，挂个 relative 只用于给浮窗做锚点 */
+#c-app .c-foot { position: relative; }
+#a-app .a-foot { position: relative; }
+
+/* 消息气泡下的「回放输入」小按钮 */
+.mirror-replay-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 5px;
+    padding: 4px 9px 4px 7px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(60, 60, 67, 0.055);
+    color: #8e8e93;
+    font-family: inherit;
+    font-size: calc(11px * var(--app-font-scale, 1));
+    line-height: 1.2;
+    font-weight: 500;
+    letter-spacing: .1px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .14s ease, background-color .14s ease, opacity .14s ease;
+    touch-action: manipulation;
+    user-select: none;
+}
+.mirror-replay-chip svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+    flex: none;
+    opacity: .85;
+}
+.mirror-replay-chip:active,
+.mirror-replay-chip.is-pressing {
+    transform: scale(.94);
+    background: rgba(60, 60, 67, 0.11);
+}
+.mirror-replay-chip:focus-visible {
+    outline: 2px solid rgba(120, 130, 150, .45);
+    outline-offset: 1px;
+}
+
+/* PHONE 模式：挂在 message-wrapper 底部，和角色头像后的气泡左缘对齐 */
+.message-wrapper.received > .mirror-replay-chip { margin-left: 44px; }
+.message-wrapper.no-avatar-layout > .mirror-replay-chip,
+.message-wrapper.avatar-invisible-layout > .mirror-replay-chip { margin-left: 0; }
+
+/* C 模式（微信） */
+#c-app .c-body > .mirror-replay-chip {
+    margin-top: 4px;
+    color: #8c8c8c;
+    background: rgba(0, 0, 0, .045);
+}
+#c-app[data-c-theme="night"] .c-body > .mirror-replay-chip {
+    color: #9b9b9f;
+    background: rgba(255, 255, 255, .08);
+}
+#c-app[data-c-theme="night"] .mirror-replay-chip:active,
+#c-app[data-c-theme="night"] .mirror-replay-chip.is-pressing {
+    background: rgba(255, 255, 255, .14);
+}
+
+/* A 模式（Claude 暖纸风） */
+#a-app .a-body > .mirror-replay-chip {
+    margin-top: 4px;
+    color: var(--a-dim, #938b7f);
+    background: rgba(120, 96, 66, .075);
+}
+#a-app .a-body > .mirror-replay-chip:active,
+#a-app .a-body > .mirror-replay-chip.is-pressing {
+    background: rgba(120, 96, 66, .14);
+}
+
+/* PHONE 夜间 / 全局暗色 */
+body.dark-mode .message-wrapper > .mirror-replay-chip {
+    color: #a2a6ad;
+    background: rgba(255, 255, 255, .075);
+}
+body.dark-mode .message-wrapper > .mirror-replay-chip:active,
+body.dark-mode .message-wrapper > .mirror-replay-chip.is-pressing {
+    background: rgba(255, 255, 255, .13);
+}

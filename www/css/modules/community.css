@@ -2256,6 +2256,10 @@
     border-radius: 16px !important;
     box-shadow: none !important;
 }
+#community-settings-modal .cs-card > .community-auto-post-interval {
+    border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+    border-radius: 0 !important;
+}
 #community-settings-modal .community-interval-label {
     font-size: calc(12.5px * var(--app-font-scale, 1)) !important;
     font-weight: 400 !important;
@@ -2471,4 +2475,80 @@
 #community-settings-modal .community-setting-item .cs-sub {
     border-top: none !important;
     background: transparent !important;
+}
+
+/* 自动发动态频率：发帖间隔 / 每次最多几条 / 静默时段 / 离开后补课 */
+#community-settings-modal .cs-card > .community-cadence-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    min-height: 0 !important;
+    padding: 13px 14px !important;
+    border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+    border-radius: 0 !important;
+    background: #fff !important;
+}
+#community-settings-modal .cs-card > .community-auto-post-interval + .community-display-setting,
+#community-settings-modal .cs-card > .community-display-setting + .community-auto-post-interval {
+    border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+#community-settings-modal .community-cadence-name {
+    flex: 1;
+    font-size: calc(14.5px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    color: #111 !important;
+}
+#community-settings-modal .community-cadence-val {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0;
+}
+#community-settings-modal .community-cadence-val input {
+    width: 54px !important;
+    height: 34px !important;
+    padding: 0 4px !important;
+    border: none !important;
+    border-radius: 9px !important;
+    background: #f2f2f4 !important;
+    color: #111 !important;
+    text-align: center !important;
+    font-size: calc(15px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    outline: none !important;
+    box-sizing: border-box !important;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+#community-settings-modal .community-cadence-val input:focus {
+    background: #e9e9ec !important;
+}
+#community-settings-modal .community-cadence-val input::-webkit-outer-spin-button,
+#community-settings-modal .community-cadence-val input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+#community-settings-modal .community-cadence-val span {
+    font-size: calc(13px * var(--app-font-scale, 1)) !important;
+    font-weight: 400 !important;
+    color: #8e8e93 !important;
+    flex-shrink: 0;
+}
+#community-settings-modal .community-cadence-quiet input {
+    width: 44px !important;
+}
+#community-settings-modal .community-cadence-val select.community-cadence-select {
+    appearance: auto;
+    -webkit-appearance: auto;
+    height: 34px !important;
+    padding: 0 8px !important;
+    border: none !important;
+    border-radius: 9px !important;
+    background: #f2f2f4 !important;
+    color: #111 !important;
+    font-size: calc(14px * var(--app-font-scale, 1)) !important;
+    font-weight: 500 !important;
+    outline: none !important;
+    text-align: center;
 }

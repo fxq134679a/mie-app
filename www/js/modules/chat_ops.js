@@ -689,6 +689,10 @@ function purgeDeletedMessages(chat, idSet) {
     if (!ids.size) return 0;
     const removed = chat.history.filter(m => m && ids.has(m.id));
     chat.history = chat.history.filter(m => !(m && ids.has(m.id)));
+    /* 镜像输入框：消息被删除后，对应的输入回放轨迹也一起清掉 */
+    if (window.MieMirrorTyping && typeof window.MieMirrorTyping.pruneTraces === 'function') {
+        try { window.MieMirrorTyping.pruneTraces(chat); } catch (e) { /* 忽略 */ }
+    }
 
     // 引用：被删的那条如果被谁引用过，引用块里是有原文的，必须一起清掉
     chat.history.forEach(m => {

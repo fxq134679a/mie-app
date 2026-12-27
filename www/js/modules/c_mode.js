@@ -1074,8 +1074,25 @@
             let done = false;
             const finish = (v) => { if (done) return; done = true; mask.remove(); resolve(v); };
             mask.addEventListener('click', (ev) => { if (ev.target === mask) finish(false); });
-            mask.querySelector('[data-dlg="cancel"]').addEventListener('click', () => finish(false));
-            mask.querySelector('[data-dlg="ok"]').addEventListener('click', () => finish(true));
+            const cancelBtn = mask.querySelector('[data-dlg="cancel"]');
+            const okBtn = mask.querySelector('[data-dlg="ok"]');
+            [[cancelBtn, false], [okBtn, true]].forEach(function (pair) {
+                const btn = pair[0], val = pair[1];
+                if (!btn) return;
+                // 按下去要有明确的反馈：pointerdown 加按压态（iOS WebView 的 :active 经常不触发），
+                // 松手后保留 110ms 再关闭，让「删除」这类按钮能看清按下的那一下
+                const down = () => { btn.classList.add('is-pressing'); };
+                const up = () => { btn.classList.remove('is-pressing'); };
+                btn.addEventListener('pointerdown', down, { passive: true });
+                btn.addEventListener('pointerup', up, { passive: true });
+                btn.addEventListener('pointercancel', up, { passive: true });
+                btn.addEventListener('pointerleave', up, { passive: true });
+                btn.addEventListener('click', () => {
+                    if (done) return;
+                    btn.classList.add('is-pressing');
+                    setTimeout(() => finish(val), 110);
+                });
+            });
             host.appendChild(mask);
         });
     }
@@ -1663,13 +1680,14 @@
         if (currentChatType === 'private' && typeof recalculateChatStatus === 'function') {
             try { recalculateChatStatus(chat); } catch (e) { /* ignore */ }
         }
+        // 先立即重绘聊天页，别等 saveData 的 700ms 防抖 + IndexedDB 整表写入后再消失
+        try { cSync(true); } catch (e) { console.warn('[CMode] delete render failed:', e); }
+        cWxToast('已删除');
         Promise.resolve()
             .then(() => saveData())
             .catch(() => { })
             .then(() => {
                 if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
-                cSync(true);
-                cWxToast('已删除');
             });
     }
 
@@ -1785,6 +1803,24 @@
             '<button type="button" class="c-ms-act" data-ms="more" aria-label="更多"><span class="c-ms-ic">' + ico.more + '</span></button>' +
             '</div>';
         cv.appendChild(bar);
+        // 底栏按钮按压反馈：pointerdown 立刻加 .is-pressing，松手后保留 90ms 再收起（避免 iOS 上 :active 不生效）
+        if (!window.__cMsPressBound) {
+            window.__cMsPressBound = true;
+            const clearMsPress = (delay) => {
+                clearTimeout(window.__cMsPressTimer);
+                window.__cMsPressTimer = setTimeout(() => {
+                    document.querySelectorAll('#c-msbar .c-ms-act.is-pressing').forEach((x) => x.classList.remove('is-pressing'));
+                }, delay || 0);
+            };
+            document.addEventListener('pointerdown', (e) => {
+                const btn = e.target && e.target.closest ? e.target.closest('#c-msbar .c-ms-act') : null;
+                if (!btn) return;
+                clearTimeout(window.__cMsPressTimer);
+                btn.classList.add('is-pressing');
+            }, { passive: true });
+            document.addEventListener('pointerup', () => clearMsPress(90), { passive: true });
+            document.addEventListener('pointercancel', () => clearMsPress(0), { passive: true });
+        }
         bar.addEventListener('click', (e) => {
             const b = e.target.closest('[data-ms]');
             if (!b) return;
@@ -1894,13 +1930,15 @@
             try { recalculateChatStatus(chat); } catch (e) { /* ignore */ }
         }
         exitCMultiSelect();
+        // 先把界面上的消息立即拿掉（cSync 只重画当前可见的最近 50 条）；
+        // saveData() 有 700ms 防抖且可能整表写 IndexedDB，绝不能等它回包才重绘，否则要卡好几秒
+        try { cSync(true); } catch (e) { console.warn('[CMode] multi delete render failed:', e); }
+        cWxToast('已删除 ' + n + ' 条消息');
         Promise.resolve()
             .then(() => saveData())
             .catch(() => { })
             .then(() => {
                 if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) { /* ignore */ } }
-                cSync(true);
-                cWxToast('已删除 ' + n + ' 条消息');
             });
     }
 
@@ -2265,7 +2303,7 @@
                         history: []
                     },
                     autoReply: { enabled: false, interval: 60, lastTriggerTime: 0 },
-                    communitySettings: { enabled: false, allowComment: true }
+                    communitySettings: { enabled: true, allowComment: true }
                 };
                 if (!Array.isArray(db.characters)) db.characters = [];
                 db.characters.push(newChar);
@@ -5342,6 +5380,7 @@
             '<div class="c-rs-grp">' + sw('加入黑名单', 'blockedByMe') + '</div>' +
             '<div class="c-rs-grp">' + nav('角色资料', 'rs-profile') + '</div>' +
             '<div class="c-rs-grp">' + nav('聊天设置', 'rs-chat') + '</div>' +
+            '<div class="c-rs-grp"><button type="button" class="c-rs-row" data-act="rs-imessage"><span class="c-rs-lb">iMessage 号码</span><span id="c-rs-imessage-val" style="flex:none;color:#8c8c8c;font-size:calc(14px * var(--app-font-scale, 1));max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span><span class="c-rs-chev">' + IC.chev + '</span></button></div>' +
             '<div class="c-rs-grp">' + nav('显示与美化', 'rs-display') + '</div>' +
             '<div class="c-rs-grp"><button type="button" class="c-rs-row c-rs-danger" data-act="rs-delete">删除联系人</button></div>' +
             '</div>';
@@ -5673,6 +5712,7 @@
         const statusOn = !!(chat.statusPanel && chat.statusPanel.enabled);
         const autoReplyOn = !!(chat.autoReply && chat.autoReply.enabled);
         const soundOn = !!chat.charSoundEnabled;
+        const canPostMoment = ((chat.communitySettings || {}).enabled !== false);
         const temp = tempOn ? Number(chat.charTemperature) : 1.0;
         let tIdx = 2, best = Infinity;
         CRS_TEMP_LEVELS.forEach((l, i) => { const d = Math.abs(l.temp - temp); if (d < best) { best = d; tIdx = i; } });
@@ -5736,6 +5776,7 @@
                 ['classic', '原版'], ['thoughtline', '思考轨迹']
             ]);
         }
+        ai += crsSwitchRow('镜像输入框', 'mirrorTypingEnabled', !!chat.mirrorTypingEnabled, 'chat');
         h += '<div class="c-gs-grp">' + ai + '</div>';
 
         h += crsSec('角色状态');
@@ -5746,6 +5787,7 @@
         h += crsSec('互动功能');
         let inter = '';
         inter += crsSwitchRow('朋友圈互动', 'momentsEnabled', chat.momentsEnabled !== false, 'chat');
+        inter += crsSwitchRow('可发动态', 'communitySettings.enabled', canPostMoment, 'chat');
         inter += crsSwitchRow('商城互动', 'shopInteractionEnabled', chat.shopInteractionEnabled !== false, 'chat');
         inter += crsSwitchRow('允许 TA 拉黑我', 'allowBlockMe', chat.allowBlockMe !== false, 'chat');
         inter += crsSwitchRow('主动发消息', 'autoReply.enabled', autoReplyOn, 'chat');
@@ -6377,6 +6419,9 @@
         const sc = body ? (body.scrollTop || 0) : 0;
         if (key === 'thinkingPanelMode') {
             chat.thinkingPanelMode = (chat.thinkingPanelMode === 'on') ? 'off' : 'on';
+        } else if (key === 'communitySettings.enabled') {
+            chat.communitySettings = chat.communitySettings || {};
+            chat.communitySettings.enabled = !(chat.communitySettings.enabled !== false);
         } else if (CRS_DEFAULT_TRUE.indexOf(key) >= 0) {
             chat[key] = !(chat[key] !== false);
         } else if (key.indexOf('.') >= 0) {
@@ -7962,6 +8007,7 @@
             else if (act === 'cvideo') openCVideo(el.dataset.src);
             else if (act === 'rs-profile') openCRoleDataPage();
             else if (act === 'rs-chat') openCRoleChatSettings();
+            else if (act === 'rs-imessage') { if (window.UranusBridge && typeof window.UranusBridge.openPicker === 'function') window.UranusBridge.openPicker(currentChatId); }
             else if (act === 'rs-display') openCRoleDisplayPage();
             else if (act === 'rs-fold') rsToggleFold(el);
             else if (act === 'rs-toggle') rsToggleSwitch(el);
@@ -8351,6 +8397,9 @@
                         : '<div class="c-trans-txt">' + esc(tr.text || '') + '</div>' +
                           '<div class="c-trans-src"><span class="c-trans-chk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>由微信提供翻译支持</div>') +
                     '</div>';
+            }
+            if (!me && window.MieMirrorTyping && typeof window.MieMirrorTyping.replayButtonHTML === 'function') {
+                try { body += window.MieMirrorTyping.replayButtonHTML(chat, msg); } catch (e) { /* 忽略 */ }
             }
             body += '</div>';
             html += body;

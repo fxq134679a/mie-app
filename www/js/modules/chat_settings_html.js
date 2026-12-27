@@ -276,6 +276,22 @@ const chatSettingsHtml = `
                                     </div>
                                 </div>
 
+                                <!-- 镜像输入框：角色回复前在输入栏里公开起草/删改 -->
+                                <div class="feature-card" data-feature="mirror-typing">
+                                    <div class="feature-card-header">
+                                        <div class="feature-card-icon">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="5"></rect><path d="M7.5 10.5h.01M12 10.5h.01M16.5 10.5h.01"></path><path d="M7 14.5h7"></path></svg>
+                                        </div>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-mirror-typing-enabled" data-ios-cb-skip>
+                                            <span class="kkt-slider"></span>
+                                            </label>
+                                    </div>
+                                    <div class="feature-card-body">
+                                        <div class="feature-card-title">镜像输入框</div>
+                                    </div>
+                                </div>
+
                                 <!-- 允许 TA 拉黑我 -->
                                 <div data-a-hide class="feature-card" data-feature="allow-block-me">
                                     <div class="feature-card-header">
@@ -305,6 +321,22 @@ const chatSettingsHtml = `
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">朋友圈互动</div>
+                                    </div>
+                                </div>
+
+                                <!-- 可发动态 -->
+                                <div data-a-hide class="feature-card" data-feature="community">
+                                    <div class="feature-card-header">
+                                        <div class="feature-card-icon">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+                                        </div>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
+                                            <input type="checkbox" id="setting-community-can-post" data-ios-cb-skip>
+                                            <span class="kkt-slider"></span>
+                                            </label>
+                                    </div>
+                                    <div class="feature-card-body">
+                                        <div class="feature-card-title">可发动态</div>
                                     </div>
                                 </div>
 
@@ -480,6 +512,15 @@ const chatSettingsHtml = `
 
                     <!-- 【专属】Tab 内容 -->
                     <div id="setting-tab-exclusive" class="settings-tab-content">
+                        <div class="kkt-group" id="cs-group-imessage">
+                            <div class="kkt-item" id="setting-imessage-row" role="button" tabindex="0" style="cursor: pointer;">
+                                <div class="kkt-item-label">iMessage 号码</div>
+                                <div class="kkt-item-control">
+                                    <span id="setting-imessage-value" style="color: #999;"></span>
+                                    <span class="kkt-arrow">›</span>
+                                </div>
+                            </div>
+                        </div>
                         <details id="setting-exclusive-reply" class="kkt-group exclusive-settings-section">
                             <summary>模型与回复设置</summary>
                             <div class="exclusive-settings-body">

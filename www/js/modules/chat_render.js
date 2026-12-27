@@ -1822,6 +1822,10 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             : `你已把 ${whoName} 拉黑，这条消息被拒收`;
         wrapper.appendChild(rejectTip);
     }
+    /* 镜像输入框：有历史输入轨迹的角色消息，在气泡下方挂「回放输入」 */
+    if (!isSent && window.MieMirrorTyping && typeof window.MieMirrorTyping.decorateBubble === 'function') {
+        try { window.MieMirrorTyping.decorateBubble(wrapper, chat, message); } catch (e) { /* 忽略 */ }
+    }
     return wrapper;
 }
 
