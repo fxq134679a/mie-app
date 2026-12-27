@@ -1,5 +1,29 @@
 // --- 角色导入与创建模块 ---
 
+/* 新建角色没设头像时的默认头像：白灰底 + 白色人形剪影（和角色小号/叽里叽里/X 默认头像同款），内联 SVG 不依赖网络 */
+const DEFAULT_CHAR_AVATAR = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+    + '<rect width="100" height="100" fill="#eef0f3"/>'
+    + '<circle cx="50" cy="35" r="19" fill="#ffffff"/>'
+    + '<path d="M50 61C28 61 14 76 11 100h78c-3-24-17-39-39-39z" fill="#ffffff"/>'
+    + '</svg>'
+);
+/* 旧版默认的蓝底小人头像：启动时把仍用它的角色迁移成新的灰白默认头像 */
+const LEGACY_DEFAULT_CHAR_AVATAR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==';
+function defaultCharAvatar() { return DEFAULT_CHAR_AVATAR; }
+window.defaultCharAvatar = defaultCharAvatar;
+function repairDefaultCharAvatars() {
+    if (typeof db === 'undefined' || !db || !Array.isArray(db.characters)) return 0;
+    let fixed = 0;
+    for (const c of db.characters) {
+        if (!c || c.altOf) continue;
+        if (c.avatar === LEGACY_DEFAULT_CHAR_AVATAR) { c.avatar = DEFAULT_CHAR_AVATAR; fixed++; }
+    }
+    if (fixed && typeof saveData === 'function') { try { saveData(); } catch (e) { } }
+    return fixed;
+}
+window.repairDefaultCharAvatars = repairDefaultCharAvatars;
+
 let pendingImportData = null;
 /* 手动创建：右上角上传的 TXT 正文，创建时直接写进角色人设 */
 let pendingManualPersona = '';
@@ -215,7 +239,7 @@ function setupAddCharModal() {
             realName: document.getElementById('char-real-name').value,
             remarkName: document.getElementById('char-remark-name').value,
             persona: pendingManualPersona,
-            avatar: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==',
+            avatar: DEFAULT_CHAR_AVATAR,
             myName: document.getElementById('my-name-for-char').value || 'user',
             myRemarkName: '',
             myPersona: '',
@@ -266,7 +290,7 @@ function setupAddCharModal() {
     });
 }
 
-const CARD_DEFAULT_AVATAR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==';
+const CARD_DEFAULT_AVATAR = DEFAULT_CHAR_AVATAR;
 
 function _readFileAsArrayBuffer(file) {
     return new Promise((resolve, reject) => {
@@ -501,7 +525,7 @@ async function createCharacterFromData(data, avatar) {
             const list = [src.first_mes || src.char_greeting].concat(Array.isArray(src.alternate_greetings) ? src.alternate_greetings : []);
             return list.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
         })(),
-        avatar: avatar || 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PGNpcmNsZSBjeD0iNTAiIGN5PSI1MCIgcj0iNTAiIGZpbGw9IiM0QTkwRTIiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjQwIiByPSIxNSIgZmlsbD0iI0ZGRiIvPjxwYXRoIGQ9Ik01MCA2NSBRMzUgNzUgNTAgODUgUTY1IDc1IDUwIDY1WiIgZmlsbD0iI0ZGRiIvPjwvc3ZnPg==',
+        avatar: avatar || DEFAULT_CHAR_AVATAR,
         myName: 'user',
         myRemarkName: '',
         myPersona: '',

@@ -49,8 +49,13 @@ const VideoCallModule = {
         pendingStartListening: false, // 上一次识别还没完全停掉、等它停完再重新开始
         userRecStarting: null, // startUserRecording 的进行中 Promise（避免录音还没开好就被停）
         aiTimers: [], // 通话中角色分段消息的定时器（挂断时统一清掉）
-        pendingAiTimers: 0 // 还没登场的角色分段消息数（期间不要抢麦）
-    },
+        pendingAiTimers: 0, // 还没登场的角色分段消息数（期间不要抢麦）
+        wxVoice: false, // 微信模式（C 模式）语音通话：改用真实微信通话皮肤
+        wxSpeakerOn: false, // 微信通话页：扬声器开关（仅样式状态）
+        wxMicOn: true, // 微信通话页：麦克风开关（默认显示麦克风已开，贴合真实微信）
+        wxWaitMicOn: true, // 微信通话等待页：麦克风开关（仅样式状态）
+        minimizedFromLoading: false // 是否从等待页收起为悬浮窗
+        },
     _endingCall: false,
 
     init: function() {
@@ -262,6 +267,10 @@ const VideoCallModule = {
         const vMin = document.getElementById('vc-voice-min-btn');
         if (vMin) vMin.addEventListener('click', () => this.minimizeCall());
 
+        // 微信模式等待页左上角收起按钮
+        const wxLoadMinBtn = document.getElementById('vc-wx-load-min-btn');
+        if (wxLoadMinBtn) wxLoadMinBtn.addEventListener('click', () => this.minimizeCall());
+
         const vMore = document.getElementById('vc-voice-more-btn');
         if (vMore) vMore.addEventListener('click', () => this.showVoiceBgModal());
 
@@ -269,24 +278,66 @@ const VideoCallModule = {
         if (vEnd) vEnd.addEventListener('click', () => this.endCall());
 
         const vDone = document.getElementById('vc-voice-done-btn');
-        if (vDone) vDone.addEventListener('click', () => this.openVoiceInput());
+        if (vDone) vDone.addEventListener('click', () => {
+        if (this.state.wxVoice) {
+        this.state.wxSpeakerOn = !this.state.wxSpeakerOn;
+        this.updateWechatVoiceButtons();
+        return;
+        }
+        this.openVoiceInput();
+        });
 
         const vMute = document.getElementById('vc-voice-mute-btn');
         if (vMute) {
-            let vLongPressed = false;
-            let vPress = null;
-            vMute.addEventListener('click', () => {
-                if (vLongPressed) { vLongPressed = false; return; }
-                this.toggleListening();
-            });
-            // 长按打开文字输入（与视频通话按钮一致）
-            vMute.addEventListener('touchstart', () => {
-                vLongPressed = false;
-                vPress = setTimeout(() => { vLongPressed = true; this.openVoiceInput(); }, 600);
-            }, { passive: true });
-            ['touchend', 'touchmove'].forEach(ev => vMute.addEventListener(ev, () => {
-                if (vPress) { clearTimeout(vPress); vPress = null; }
-            }, { passive: true }));
+        let vLongPressed = false;
+        let vPress = null;
+        const vStartPress = () => {
+        vLongPressed = false;
+        vPress = setTimeout(() => { vLongPressed = true; this.openVoiceInput(); }, 600);
+        };
+        const vCancelPress = () => {
+        if (vPress) { clearTimeout(vPress); vPress = null; }
+        };
+        vMute.addEventListener('click', () => {
+        if (vLongPressed) { vLongPressed = false; return; }
+        if (this.state.wxVoice) {
+        const wasOpen = this.state.realtimeMode ? !!this.state.realtimeActive : !!this.state.isListening;
+        this.state.wxMicOn = !wasOpen;
+        this.toggleListening();
+        this.updateWechatVoiceButtons();
+        return;
+        }
+        this.toggleListening();
+        });
+        // 长按打开文字输入（与视频通话按钮一致，兼容触摸与鼠标）
+        vMute.addEventListener('touchstart', vStartPress, { passive: true });
+        vMute.addEventListener('touchend', vCancelPress, { passive: true });
+        vMute.addEventListener('touchmove', vCancelPress, { passive: true });
+        vMute.addEventListener('mousedown', vStartPress);
+        vMute.addEventListener('mouseup', vCancelPress);
+        vMute.addEventListener('mouseleave', vCancelPress);
+        }
+
+        // 微信模式（C 模式）语音通话：等待接听页按钮
+        const wxLoadMicBtn = document.getElementById('vc-wx-load-mic');
+        if (wxLoadMicBtn) {
+        wxLoadMicBtn.addEventListener('click', () => {
+        const next = !(this.state.wxWaitMicOn !== false);
+        this.state.wxWaitMicOn = next;
+        this.state.wxMicOn = next;
+        this.updateWechatLoadingButtons();
+        });
+        }
+        const wxLoadCancelBtn = document.getElementById('vc-wx-load-cancel');
+        if (wxLoadCancelBtn) {
+        wxLoadCancelBtn.addEventListener('click', () => this.endCall(true));
+        }
+        const wxLoadSpkBtn = document.getElementById('vc-wx-load-spk');
+        if (wxLoadSpkBtn) {
+        wxLoadSpkBtn.addEventListener('click', () => {
+        this.state.wxSpeakerOn = !this.state.wxSpeakerOn;
+        this.updateWechatLoadingButtons();
+        });
         }
 
         const vInput = document.getElementById('vc-voice-input-text');
@@ -365,6 +416,11 @@ const VideoCallModule = {
 
         this.state.isMinimized = true;
 
+        // 记录是否在等待接听页点收起
+        const loadingScene = document.getElementById('vc-scene-loading');
+        const loadingVisible = !!(loadingScene && loadingScene.style.display !== 'none' && !loadingScene.classList.contains('vc-hidden'));
+        this.state.minimizedFromLoading = this.state.callType === 'voice' && loadingVisible;
+
         // 隐藏全屏界面（语音用可爱风场景，视频用原场景）
         const callScene = this.state.callType === 'voice'
             ? document.getElementById('vc-voice-scene')
@@ -372,6 +428,10 @@ const VideoCallModule = {
         if (callScene) {
             callScene.classList.add('vc-hidden');
             callScene.style.display = 'none';
+        }
+        if (loadingScene && this.state.callType === 'voice') {
+            loadingScene.classList.add('vc-hidden');
+            loadingScene.style.display = 'none';
         }
         
         // 显示悬浮窗
@@ -415,6 +475,14 @@ const VideoCallModule = {
 
         // 显示全屏界面（语音用可爱风场景）
         if (this.state.callType === 'voice') {
+            const loadingScene = document.getElementById('vc-scene-loading');
+            if (this.state.minimizedFromLoading && loadingScene) {
+                loadingScene.style.display = 'flex';
+                loadingScene.classList.remove('vc-hidden');
+                loadingScene.style.opacity = 1;
+                this.state.minimizedFromLoading = false;
+                return;
+            }
             const voiceScene = document.getElementById('vc-voice-scene');
             if (voiceScene) {
                 voiceScene.style.display = 'flex';
@@ -579,15 +647,24 @@ const VideoCallModule = {
         this.state.incomingChat = chat;
         this.state.callType = type;
 
-        const avatarUrl = chat.avatar || 'https://i.postimg.cc/1zsGZ85M/Camera_1040g3k831o3b7f1bkq105oaltnigkev8gp3kia8.jpg';
+        const isWxC = type === 'voice' && document.body.classList.contains('c-mode');
+        const avatarUrl = chat.avatar || (isWxC ? '' : 'https://i.postimg.cc/1zsGZ85M/Camera_1040g3k831o3b7f1bkq105oaltnigkev8gp3kia8.jpg');
         const name = chat.remarkName || chat.name;
-        const typeText = type === 'video' ? '邀请你进行视频通话...' : '邀请你进行语音通话...';
 
-        document.getElementById('vc-incoming-avatar').style.backgroundImage = `url('${avatarUrl}')`;
+        const incomingAv = document.getElementById('vc-incoming-avatar');
+        incomingAv.style.backgroundImage = avatarUrl ? `url('${avatarUrl}')` : 'linear-gradient(135deg,#7b583c,#3d2b21)';
         document.getElementById('vc-incoming-name').textContent = name;
-        document.getElementById('vc-incoming-type').textContent = typeText;
+        document.getElementById('vc-incoming-type').textContent = isWxC ? '邀请你语音通话...' : (type === 'video' ? '邀请你进行视频通话...' : '邀请你进行语音通话...');
 
         const modal = document.getElementById('vc-incoming-modal');
+        if (isWxC) {
+        modal.classList.add('vc-wx');
+        modal.style.removeProperty('--vcc-avatar');
+        try { document.body.classList.add('c-voice-front'); } catch (e) { }
+        } else {
+        modal.classList.remove('vc-wx');
+        modal.style.removeProperty('--vcc-avatar');
+        }
         modal.style.display = 'flex';
         modal.offsetHeight;
         modal.classList.add('visible');
@@ -618,8 +695,9 @@ const VideoCallModule = {
     },
 
     rejectCall: async function() {
-        const modal = document.getElementById('vc-incoming-modal');
-        modal.classList.remove('visible');
+    try { document.body.classList.remove('c-voice-front'); } catch (e) { }
+    const modal = document.getElementById('vc-incoming-modal');
+    modal.classList.remove('visible');
         setTimeout(() => {
             modal.style.display = 'none';
         }, 300);
@@ -657,6 +735,13 @@ const VideoCallModule = {
         this.hideCallTypeModal();
         this._endingCall = false;
         this.state.callType = type;
+        this.state.wxVoice = (type === 'voice' && document.body.classList.contains('c-mode'));
+        this.state.wxSpeakerOn = false;
+        this.state.wxMicOn = true;
+        this.state.wxWaitMicOn = true;
+        this.state.minimizedFromLoading = false;
+        // C 模式下 .phone-screen 是独立层叠上下文，通话时临时抬到 #c-app 之上才看得见
+        try { document.body.classList.toggle('c-voice-front', !!this.state.wxVoice); } catch (e) { }
         this.state.isCallActive = true;
         this.state.seconds = 0;
         this.state.currentCallContext = [];
@@ -729,21 +814,23 @@ const VideoCallModule = {
             }
         }
 
-        const charAvatarUrl = chat.avatar || 'https://i.postimg.cc/1zsGZ85M/Camera_1040g3k831o3b7f1bkq105oaltnigkev8gp3kia8.jpg';
+        const chatAvatarUrl = chat.avatar || '';
+        const fallbackAvatar = this.state.wxVoice ? 'linear-gradient(135deg,#7b583c,#3d2b21)' : `url('https://i.postimg.cc/1zsGZ85M/Camera_1040g3k831o3b7f1bkq105oaltnigkev8gp3kia8.jpg')`;
+        const avatarBg = chatAvatarUrl ? `url('${chatAvatarUrl}')` : fallbackAvatar;
 
-        document.getElementById('vc-loading-char-avatar').style.backgroundImage = `url('${charAvatarUrl}')`;
+        document.getElementById('vc-loading-char-avatar').style.backgroundImage = avatarBg;
         const loadBg = document.getElementById('vc-load-bg');
-        if (loadBg) loadBg.style.backgroundImage = `url('${charAvatarUrl}')`;
+        if (loadBg) loadBg.style.backgroundImage = this.state.wxVoice ? 'none' : avatarBg;
         const callBg = document.getElementById('vc-call-bg');
-        if (callBg) callBg.style.backgroundImage = `url('${charAvatarUrl}')`;
+        if (callBg) callBg.style.backgroundImage = avatarBg;
         
         // 更新加载界面名称
         const loadingNameEl = document.getElementById('vc-loading-char-name');
         if (loadingNameEl) {
-            loadingNameEl.textContent = currentChatType === 'private' ? chat.remarkName : chat.name;
+            loadingNameEl.textContent = currentChatType === 'private' ? (chat.remarkName || chat.realName || chat.name) : chat.name;
         }
 
-        document.getElementById('vc-call-avatar').style.backgroundImage = `url('${charAvatarUrl}')`;
+        document.getElementById('vc-call-avatar').style.backgroundImage = avatarBg;
         document.getElementById('vc-call-name').textContent = currentChatType === 'private' ? chat.remarkName : chat.name;
 
         // 插入缩小按钮 (如果不存在)
@@ -758,6 +845,18 @@ const VideoCallModule = {
         }
 
         const loadingScene = document.getElementById('vc-scene-loading');
+        loadingScene.classList.toggle('vc-wx-loading', !!this.state.wxVoice);
+        const voiceSceneEl = document.getElementById('vc-voice-scene');
+        if (voiceSceneEl) voiceSceneEl.classList.toggle('vc-wx', !!this.state.wxVoice);
+        if (this.state.wxVoice) {
+        const mainText = document.getElementById('vc-status-main');
+        if (mainText) {
+        mainText.textContent = isIncoming ? '正在接通...' : '等待对方接受邀请...';
+        mainText.style.color = '#fff';
+        mainText.style.opacity = 1;
+        }
+        this.updateWechatLoadingButtons();
+        }
         loadingScene.classList.remove('vc-hidden');
         loadingScene.style.display = 'flex';
         loadingScene.style.opacity = 1;
@@ -792,10 +891,31 @@ const VideoCallModule = {
     },
 
     runConnectionSequence: async function(aiPromise, isIncoming) {
-        const mainText = document.getElementById('vc-status-main');
-        const subText = document.getElementById('vc-status-sub');
-        
-        if (!isIncoming) {
+    const mainText = document.getElementById('vc-status-main');
+    const subText = document.getElementById('vc-status-sub');
+
+    // 微信模式（C 模式）语音通话：真实微信「等待对方接受邀请...」等待页
+    if (this.state.wxVoice) {
+    if (!this.state.isCallActive) return;
+    mainText.style.color = '#fff';
+    mainText.style.opacity = 1;
+    mainText.textContent = isIncoming ? '正在接通...' : '等待对方接受邀请...';
+    subText.textContent = '';
+    await new Promise(r => setTimeout(r, isIncoming ? 700 : 2200));
+    if (!this.state.isCallActive) return;
+    try {
+    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 300000));
+    const aiResponse = await Promise.race([aiPromise, timeoutPromise]);
+    this.state.initialAiResponse = aiResponse;
+    } catch (e) {
+    console.warn("AI开场白等待超时或失败，将使用默认开场白", e);
+    }
+    if (!this.state.isCallActive) return;
+    this.transitionToCallScene();
+    return;
+    }
+
+    if (!isIncoming) {
             if (!this.state.isCallActive) return;
             mainText.textContent = "接通中...";
             subText.textContent = "HANDSHAKE_INIT";
@@ -853,6 +973,19 @@ const VideoCallModule = {
             if (voiceChat) voiceChat.innerHTML = '';
             this.setupVoiceScene();
 
+            // 如果在等待页点了收起，接通后继续保持悬浮窗，不自动弹出全屏
+            if (this.state.isMinimized) {
+                loadingScene.classList.add('vc-hidden');
+                loadingScene.style.display = 'none';
+                loadingScene.style.opacity = 0;
+                voiceScene.classList.add('vc-hidden');
+                voiceScene.style.display = 'none';
+                voiceScene.style.opacity = 0;
+                this.state.minimizedFromLoading = false;
+                this.startTimer();
+                return;
+            }
+
             voiceScene.style.display = 'flex';
             voiceScene.classList.remove('vc-hidden');
             voiceScene.style.opacity = 1;
@@ -909,30 +1042,105 @@ const VideoCallModule = {
     ],
 
     setupVoiceScene: function() {
-        const chat = this.state.currentChat;
-        if (!chat) return;
-        const charAvatarUrl = chat.avatar || 'https://i.postimg.cc/1zsGZ85M/Camera_1040g3k831o3b7f1bkq105oaltnigkev8gp3kia8.jpg';
+    const chat = this.state.currentChat;
+    if (!chat) return;
+    const voiceScene = document.getElementById('vc-voice-scene');
+    if (voiceScene) voiceScene.classList.toggle('vc-wx', !!this.state.wxVoice);
+    const minBtn = document.getElementById('vc-voice-min-btn');
+    if (minBtn) {
+    if (!minBtn.dataset.origHtml) minBtn.dataset.origHtml = minBtn.innerHTML;
+    minBtn.innerHTML = this.state.wxVoice
+    ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>'
+    : minBtn.dataset.origHtml;
+    }
+    const bgModal = document.getElementById('vc-voice-bg-modal');
+    if (bgModal) {
+    bgModal.classList.toggle('vc-wx', !!this.state.wxVoice);
+    const title = bgModal.querySelector('.vc-type-title');
+    if (title) {
+    if (!title.dataset.origText) title.dataset.origText = title.textContent;
+    title.textContent = this.state.wxVoice ? '通话设置' : title.dataset.origText;
+    }
+    }
+        const charAvatarUrl = chat.avatar || '';
         const charAvatar = document.getElementById('vc-voice-char-avatar');
-        if (charAvatar) charAvatar.style.backgroundImage = `url('${charAvatarUrl}')`;
+        if (charAvatar) charAvatar.style.backgroundImage = charAvatarUrl ? `url('${charAvatarUrl}')` : (this.state.wxVoice ? 'linear-gradient(135deg,#7b583c,#3d2b21)' : `url('https://i.postimg.cc/1zsGZ85M/Camera_1040g3k831o3b7f1bkq105oaltnigkev8gp3kia8.jpg')`);
         const myAvatar = document.getElementById('vc-voice-my-avatar');
         if (myAvatar) myAvatar.style.backgroundImage = chat.myAvatar ? `url('${chat.myAvatar}')` : 'none';
         const nameEl = document.getElementById('vc-voice-name');
         if (nameEl) nameEl.textContent = currentChatType === 'private' ? (chat.remarkName || chat.realName || chat.name) : chat.name;
-        this.applyVoiceBg(localStorage.getItem('mie_voice_call_bg') || 'white');
+        if (this.state.wxVoice) this.applyWechatVoiceBg();
+        else this.applyVoiceBg(localStorage.getItem('mie_voice_call_bg') || 'white');
         this.updateVoiceStatus();
-    },
+        this.updateWechatVoiceButtons();
+        },
 
     applyVoiceBg: function(id) {
-        const bg = this.VOICE_BGS.find(b => b.id === id) || this.VOICE_BGS[0];
-        const el = document.getElementById('vc-voice-bg');
+    const bg = this.VOICE_BGS.find(b => b.id === id) || this.VOICE_BGS[0];
+    if (this.state.wxVoice) {
+    this.applyWechatVoiceBg();
+    this.state.voiceBg = bg.id;
+    return;
+    }
+    const el = document.getElementById('vc-voice-bg');
         if (el) {
             el.style.backgroundColor = bg.css;
             el.style.backgroundImage = `radial-gradient(${bg.dots} 1.3px, transparent 1.3px)`;
         }
         this.state.voiceBg = bg.id;
-    },
+        },
 
-    showVoiceBgModal: function() {
+        // 微信模式语音通话：纯 CSS 渐变深色背景（不使用图片素材）
+        applyWechatVoiceBg: function() {
+        const el = document.getElementById('vc-voice-bg');
+        if (el) {
+        el.style.backgroundColor = '#141114';
+        el.style.backgroundImage = 'none';
+        }
+        },
+
+        // 微信模式语音通话：底部 麦克风 / 挂断 / 扬声器 文案与图标状态
+        updateWechatVoiceButtons: function() {
+        const scene = document.getElementById('vc-voice-scene');
+        if (!scene || !scene.classList.contains('vc-wx')) return;
+        const micBtn = document.getElementById('vc-voice-mute-btn');
+        if (micBtn) {
+        const on = this.state.wxMicOn !== false;
+        micBtn.classList.toggle('vcv-mic-off', !on);
+        const lbl = micBtn.querySelector('.vcv-wx-label');
+        if (lbl) lbl.textContent = on ? '麦克风已开' : '麦克风已关';
+        }
+        const spkBtn = document.getElementById('vc-voice-done-btn');
+        if (spkBtn) {
+        const on = !!this.state.wxSpeakerOn;
+        spkBtn.classList.toggle('vcv-spk-on', on);
+        const lbl = spkBtn.querySelector('.vcv-wx-label');
+        if (lbl) lbl.textContent = on ? '扬声器已开' : '扬声器已关';
+        }
+        },
+
+        // 微信模式语音通话：等待页底部 麦克风 / 取消 / 扬声器 状态
+        updateWechatLoadingButtons: function() {
+        const loadScene = document.getElementById('vc-scene-loading');
+        if (!loadScene || !loadScene.classList.contains('vc-wx-loading')) return;
+        const micBtn = document.getElementById('vc-wx-load-mic');
+        if (micBtn) {
+        const on = this.state.wxWaitMicOn !== false;
+        micBtn.classList.toggle('is-off', !on);
+        const lbl = micBtn.querySelector('.vc-wx-ctl-label');
+        if (lbl) lbl.textContent = on ? '麦克风已开' : '麦克风已关';
+        }
+        const spkBtn = document.getElementById('vc-wx-load-spk');
+        if (spkBtn) {
+        const on = !!this.state.wxSpeakerOn;
+        spkBtn.classList.toggle('is-on', on);
+        spkBtn.classList.toggle('is-off', !on);
+        const lbl = spkBtn.querySelector('.vc-wx-ctl-label');
+        if (lbl) lbl.textContent = on ? '扬声器已开' : '扬声器已关';
+        }
+        },
+
+        showVoiceBgModal: function() {
         const modal = document.getElementById('vc-voice-bg-modal');
         const list = document.getElementById('vc-voice-bg-list');
         if (!modal || !list) return;
@@ -1010,7 +1218,8 @@ const VideoCallModule = {
         else if (this.state.isGenerating || this.state.isAiSpeaking || this.state.ttsBusy > 0) el.textContent = 'speaking...';
         else if (this.state.realtimeActive || this.state.pendingAiTimers > 0) el.textContent = 'listening...';
         else el.textContent = this.state.realtimeMode ? 'mic off' : 'tap mic to talk';
-    },
+        this.updateWechatVoiceButtons();
+        },
 
     // --- LivLiv 形象与自视图（语音通话） ---
 
@@ -1947,6 +2156,7 @@ const VideoCallModule = {
     endCall: async function(isLoading = false) {
         if (this._endingCall) return; // 连点挂断/关闭别重复结算出两条通话记录
         this._endingCall = true;
+        try { document.body.classList.remove('c-voice-front'); } catch (e) { }
         this.state.isCallActive = false;
         this.state.isMinimized = false;
         this.state.realtimeActive = false;

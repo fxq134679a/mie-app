@@ -213,3 +213,147 @@
     gap: 6px;
     flex: none;
 }
+
+/* 删除好友（仅断开关系）：保留聊天窗口只读，输入栏不可用 */
+#chat-room-screen.friend-removed .message-input-area {
+    pointer-events: none;
+    opacity: 0.55;
+}
+#chat-room-screen.friend-removed .message-input-area input {
+    caret-color: transparent;
+}
+
+/* 删除好友：底部双选项面板（选项无外框） */
+.friend-choice-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 10px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: rgba(22, 22, 26, .30);
+    -webkit-backdrop-filter: blur(16px) saturate(1.06);
+    backdrop-filter: blur(16px) saturate(1.06);
+    animation: friendChoiceFade .18s ease-out;
+}
+
+.friend-choice-sheet {
+    width: 100%;
+    max-width: 430px;
+    padding: 8px 12px 8px;
+    border-radius: 34px;
+    background: rgba(255, 255, 255, .95);
+    -webkit-backdrop-filter: blur(28px) saturate(1.1);
+    backdrop-filter: blur(28px) saturate(1.1);
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .22);
+    animation: friendChoiceUp .22s cubic-bezier(.22, .8, .28, 1);
+}
+
+.friend-choice-grab {
+    width: 38px;
+    height: 5px;
+    margin: 2px auto 18px;
+    border-radius: 3px;
+    background: #d7d7dc;
+}
+
+.friend-choice-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.friend-choice-option {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 4px 2px 6px;
+    min-height: 138px;
+    border-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-family: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .15s ease, background-color .15s ease;
+}
+
+.friend-choice-option:active {
+    transform: scale(.96);
+    background: rgba(0, 0, 0, .035);
+}
+
+.friend-choice-icon {
+    width: 88px;
+    height: 82px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+
+.friend-choice-icon svg {
+    width: 76px;
+    height: 76px;
+    overflow: visible;
+    fill: none;
+    stroke: #1c1c1e;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.friend-choice-icon .fc-accent {
+    stroke: #ff5a4f;
+}
+
+.friend-choice-option.is-all {
+    color: #e5483d;
+}
+
+.friend-choice-option.is-soft {
+    color: #e5483d;
+}
+
+.friend-choice-label {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.friend-choice-cancel {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    background: transparent;
+    width: 100%;
+    padding: 16px 0 4px;
+    color: #707076;
+    font-family: inherit;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 500;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity .15s ease;
+}
+
+.friend-choice-cancel:active {
+    opacity: .45;
+}
+
+@keyframes friendChoiceFade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+@keyframes friendChoiceUp {
+    from { transform: translateY(34px); opacity: .6; }
+    to   { transform: translateY(0); opacity: 1; }
+}

@@ -3952,6 +3952,15 @@
     user-select: none;
 }
 
+/* 输入框必须恢复可选中文本：继承上面的 user-select:none 会让 iOS 连续输入时
+   输入法合成态卡住，字要过几秒才显示在输入框里 */
+#chat-room-screen #message-input,
+#chat-room-screen .message-input-area input {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+}
+
 /* ===== 聊天页防横向溢出守护（自定义气泡美化 CSS 兜底） =====
    美化代码无论把气泡宽度设成多大，都不允许把聊天页撑出横向滚动：
    ① 消息区/聊天页禁止横向滚动；② 弹性行子项允许收缩（min-width:0），
@@ -4638,3 +4647,332 @@ html body #chat-room-screen#chat-room-screen .message-wrapper.cot-panel-row .cot
     background: #f2f2f2 !important;
     color: #111 !important;
 }
+
+/* =========================================================
+   PHONE 表情面板改版 · 方案 E 双耳索引浮卡（浮在输入栏上方）
+   ========================================================= */
+/* 浮卡打开时：消息区 → 表情浮卡 → 底部输入栏 */
+#chat-room-screen.sticker-above-bar .chat-input-wrapper { order: 2; }
+#chat-room-screen.sticker-above-bar #chat-expansion-panel { order: 1; }
+
+#chat-room-screen #chat-expansion-panel.sticker-float {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    border-top: none !important;
+    overflow: hidden !important;
+}
+#chat-room-screen #chat-expansion-panel.sticker-float::before { display: none; }
+#chat-room-screen #chat-expansion-panel.sticker-float.visible {
+    height: min(376px, 46%);
+    padding: 0 10px 8px;
+    box-sizing: border-box;
+}
+#chat-room-screen #chat-expansion-panel.sticker-float #panel-sticker-area {
+    background: transparent !important;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+#chat-room-screen.chat-has-wallpaper #chat-expansion-panel.sticker-float,
+#chat-room-screen.chat-has-wallpaper #chat-expansion-panel.sticker-float.visible {
+    background: transparent !important;
+    border-top: none !important;
+}
+#chat-room-screen.chat-has-wallpaper #chat-expansion-panel.sticker-float #panel-sticker-area {
+    background: transparent !important;
+}
+
+/* 顶部双耳（表情包 / 颜文字 主切换） */
+.stk-deck {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.stk-ears {
+    height: 34px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    padding-left: 15px;
+    position: relative;
+    z-index: 2;
+}
+.stk-ear {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    margin: 0;
+    width: 96px;
+    height: 32px;
+    padding: 0;
+    border-radius: 16px 16px 0 0;
+    background: #e9e7e4;
+    color: #7e7b77;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55);
+    transition: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.stk-ear svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    flex-shrink: 0;
+}
+.stk-ear .stk-ear-kao {
+    font-size: calc(9px * var(--app-font-scale, 1));
+    font-weight: 700;
+    letter-spacing: -.4px;
+    white-space: nowrap;
+}
+.stk-ear.active {
+    height: 36px;
+    background: #fff;
+    color: #1b1b1d;
+    font-weight: 700;
+    box-shadow: 0 -3px 8px rgba(0, 0, 0, .05);
+    position: relative;
+    top: 2px;
+}
+
+/* 白色卡片本体 */
+.stk-card {
+    flex: 1;
+    min-height: 0;
+    margin-top: -4px;
+    position: relative;
+    z-index: 1;
+    background: #fff;
+    border: 1px solid #efeff1;
+    border-radius: 22px;
+    box-shadow: 0 12px 30px rgba(40, 32, 24, .13);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.stk-card .sticker-nav-row {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    background: transparent;
+    padding: 10px 12px 2px;
+}
+#chat-room-screen .stk-card #sticker-category-bar {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    padding: 2px 0 4px;
+    border-bottom: none;
+    background: transparent;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+#chat-room-screen .stk-card #sticker-category-bar::-webkit-scrollbar { display: none; }
+#chat-room-screen .stk-card .sticker-category-item {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0 13px;
+    margin: 0;
+    border: none;
+    outline: none;
+    border-radius: 999px;
+    background: #f5f5f7;
+    color: #6b6b70;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 500;
+    line-height: 1;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: none;
+    -webkit-tap-highlight-color: transparent;
+}
+#chat-room-screen .stk-card .sticker-category-item::after {
+    display: none !important;
+    content: none !important;
+}
+#chat-room-screen .stk-card .sticker-category-item.active {
+    background: #1b1b1d;
+    color: #fff;
+    font-weight: 700;
+}
+#chat-room-screen .stk-card .sticker-category-item.is-fav { padding: 0 10px; }
+#chat-room-screen .stk-card .sticker-category-item.is-fav svg {
+    width: 15px;
+    height: 15px;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+#chat-room-screen .stk-card .sticker-category-item.is-fav.active svg {
+    fill: #fff;
+    stroke: #fff;
+}
+
+/* 表情包列表：直接显示表情本身，不加方框/底座 */
+#chat-room-screen #sticker-grid-container {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 8px;
+    padding: 8px 14px 16px;
+    align-content: start;
+    -webkit-overflow-scrolling: touch;
+}
+#chat-room-screen #sticker-grid-container.is-empty { display: block; }
+#chat-room-screen #sticker-grid-container .sticker-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-width: 0;
+    cursor: pointer;
+}
+#chat-room-screen #sticker-grid-container .sticker-item img {
+    width: 82px;
+    height: 82px;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    display: block;
+    transition: transform .12s ease;
+    -webkit-user-drag: none;
+}
+#chat-room-screen #sticker-grid-container .sticker-item:active img { transform: scale(.92); }
+#chat-room-screen #sticker-grid-container .sticker-item-name {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    margin-top: 3px;
+    color: #8a8a8e;
+    width: 100%;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* 晋江内置表情：小图标密排，8 个一行，不显示名字 */
+#chat-room-screen #sticker-grid-container.is-jjwxc {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px 3px;
+    padding: 8px 12px 14px;
+}
+#chat-room-screen #sticker-grid-container.is-jjwxc .sticker-item img {
+    width: 36px;
+    height: 36px;
+    max-width: 100%;
+    border-radius: 0;
+}
+#chat-room-screen #sticker-grid-container.is-jjwxc .sticker-item-name { display: none; }
+
+/* 颜文字：多列小卡，一行排多个 */
+#chat-room-screen #sticker-grid-container.kao { display: block; padding: 0; }
+#chat-room-screen #sticker-grid-container .kaomoji-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    padding: 8px 12px 16px;
+    align-content: start;
+}
+#chat-room-screen #sticker-grid-container .kaomoji-item {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    height: auto;
+    padding: 6px 4px;
+    border-radius: 14px;
+    background: #f6f6f7;
+    border: 1px solid #efeff1;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(12.5px * var(--app-font-scale, 1));
+    line-height: 1.2;
+    color: #1b1b1d;
+    font-family: -apple-system, "PingFang SC", sans-serif;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 1;
+    cursor: pointer;
+    transition: background .15s ease, transform .12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#chat-room-screen #sticker-grid-container .kaomoji-item:active {
+    background: #1b1b1d;
+    color: #fff;
+    transform: scale(.96);
+}
+
+/* 底部输入栏：只保留一个表情图标入口，颜文字在浮卡顶部右侧耳切换 */
+.message-input-area .sticker-dock {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+.message-input-area .sticker-dock-btn {
+    width: 34px;
+    height: 34px;
+    border: none;
+    background: #f2f2f2;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    color: #8d8a84;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.message-input-area .sticker-dock-btn svg {
+    width: 19px;
+    height: 19px;
+    stroke: currentColor;
+    stroke-width: 1.8px;
+    fill: none;
+    display: block;
+}
+.message-input-area .sticker-dock-btn.active {
+    background: #1b1b1d;
+    color: #fff;
+}
+.message-input-area input { padding-right: 12px; }

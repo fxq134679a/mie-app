@@ -1,5 +1,5 @@
-// --- 聊天页左边缘右滑返回聊天列表（20261226swipe1） ---
-// 仅 B（默认微信/手机）模式：在角色/群聊聊天页，从屏幕左边缘往右滑回聊天列表。
+// --- 聊天页左边缘右滑返回聊天列表（20261227swipe2） ---
+// 支持 B（PHONE）模式与 C（WECHAT）模式：在角色/群聊聊天页，从屏幕左边缘往右滑回聊天列表。
 // 简化版：只移动当前聊天页（transform），下层聊天列表固定不动；
 // 不做 60px 视差、不用 brightness/filter、不改宽高，避免 iPhone 拖动掉帧。
 (function () {
@@ -13,7 +13,20 @@
 
     let st = null;
 
+    function isCMode() {
+        return document.body.classList.contains('c-mode');
+    }
+
     function activeRoom() {
+        if (isCMode()) {
+            const app = document.getElementById('c-app');
+            if (!app || !app.classList.contains('on')) return null;
+            const pg = document.getElementById('c-page');
+            if (pg && pg.classList.contains('on')) return null;
+            const cv = document.getElementById('c-cv');
+            if (!cv || !cv.classList.contains('on')) return null;
+            return cv;
+        }
         const room = document.getElementById('chat-room-screen');
         if (!room || !room.classList.contains('active')) return null;
         if (room.closest('#miniphone-modal')) return null;
@@ -21,7 +34,12 @@
     }
 
     function isBlocked(room) {
-        if (document.body.classList.contains('a-mode') || document.body.classList.contains('c-mode')) return true;
+        if (document.body.classList.contains('a-mode')) return true;
+        if (isCMode()) {
+            if (room.classList.contains('c-ms-on')) return true;
+            if (document.querySelector('#c-panel.on, #c-fns.on, #c-rec.on, #c-zoom.on, #c-video.on, #c-page.on, .c-modal.on, .c-menu.on')) return true;
+            return false;
+        }
         if (room.classList.contains('multi-select-active')) return true;
         if (document.querySelector('.modal-overlay.visible, .action-sheet-overlay.visible, .settings-sidebar.open')) return true;
         const panel = document.getElementById('chat-expansion-panel');
@@ -65,12 +83,13 @@
 
         const room = activeRoom();
         if (!room) return;
-        const list = document.getElementById('chat-list-screen');
+        const cMode = isCMode();
+        const list = document.getElementById(cMode ? 'c-hv' : 'chat-list-screen');
         if (!list) return;
         if (isBlocked(room) || inputFocused()) return;
 
         const target = e.target;
-        if (target && target.closest && target.closest('.chat-input-wrapper, #chat-expansion-panel, .modal-overlay, .action-sheet-overlay, input, textarea, select, [contenteditable="true"]')) return;
+        if (target && target.closest && target.closest('.chat-input-wrapper, #chat-expansion-panel, .modal-overlay, .action-sheet-overlay, input, textarea, select, [contenteditable="true"], .c-foot, #c-inp, .c-sheet, #c-panel, #c-fns, .c-menu, .c-modal')) return;
 
         st = {
             room: room,
@@ -95,8 +114,12 @@
         const room = cur.room;
         const list = cur.list;
         cur.active = true;
+        const cMode = isCMode();
+        if (cMode && window.CMode && typeof window.CMode.prepareHome === 'function') {
+            try { window.CMode.prepareHome(); } catch (e) { /* ignore */ }
+        }
 
-        const nav = document.getElementById('global-bottom-nav');
+        const nav = cMode ? null : document.getElementById('global-bottom-nav');
         cur.nav = nav || null;
         cur.saved = {
             transform: room.style.transform,
@@ -244,13 +267,17 @@
         waitTransition(cur, 240, () => {
             // 先切到聊天列表，再撤掉聊天页的拖动定位，避免聊天页闪回原位
             try {
-                window.__mieSkipNextScreenPush = true;
-                window.__isBackNavigation = true;
-                if (typeof window.switchScreen === 'function') {
-                    window.switchScreen('chat-list-screen');
+                if (isCMode() && window.CMode && typeof window.CMode.openCHome === 'function') {
+                    window.CMode.openCHome();
                 } else {
-                    const btn = room.querySelector('.back-btn[data-target="chat-list-screen"]');
-                    if (btn) btn.click();
+                    window.__mieSkipNextScreenPush = true;
+                    window.__isBackNavigation = true;
+                    if (typeof window.switchScreen === 'function') {
+                        window.switchScreen('chat-list-screen');
+                    } else {
+                        const btn = room.querySelector('.back-btn[data-target="chat-list-screen"]');
+                        if (btn) btn.click();
+                    }
                 }
             } catch (e) { /* 切屏失败不影响清理 */ }
             clearRoom(cur, true);

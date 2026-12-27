@@ -419,7 +419,7 @@ function handleChatListLongPress(chatId, chatType, x, y) {
     }
     const chatItem = (chatType === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chatItem) return;
-    const itemName = chatType === 'private' ? chatItem.remarkName : chatItem.name;
+    const itemName = chatType === 'private' ? (chatItem.remarkName || chatItem.realName || chatItem.name || 'TA') : chatItem.name;
     const menuItems = [
         {
             label: chatItem.isPinned ? '取消置顶' : '置顶聊天',
@@ -439,22 +439,65 @@ function handleChatListLongPress(chatId, chatType, x, y) {
             label: '删除聊天',
             danger: true,
             action: async () => {
-                if (confirm(`确定要删除与“${itemName}”的聊天记录吗？此操作不可恢复。`)) {
-                    if (chatType === 'private') {
-                        await dexieDB.characters.delete(chatId);
-                        db.characters = db.characters.filter(c => c.id !== chatId);
-                    } else {
-                        await dexieDB.groups.delete(chatId);
-                        db.groups = db.groups.filter(g => g.id !== chatId);
+                const isPrivate = chatType === 'private';
+                const msg = isPrivate ? '' : `确定要删除群聊“${itemName}”吗？此操作不可恢复。`;
+                const ok = (typeof window.mieAskConfirm === 'function')
+                    ? await window.mieAskConfirm('删除聊天', msg, '删除')
+                    : confirm(msg || '删除聊天');
+                if (!ok) return;
+                if (isPrivate) {
+                    /* 长按删除只删聊天窗口里的记录：角色本体、设置、总结、日记、信件和记忆全部保留，
+                       之后可在 FRIENDS 的角色档案里点头像重新开启聊天窗口 */
+                    chatItem.history = [];
+                    chatItem.unreadCount = 0;
+                    chatItem.cHidden = true;
+                    if (window.readIds && typeof window.readIds.clear === 'function') {
+                        try { window.readIds.clear(); } catch (e) { }
                     }
+                    await saveData();
                     renderChatList();
-                    showToast('聊天已删除');
+                    if (window.MieBadgeSync) window.MieBadgeSync.update();
+                } else {
+                    await dexieDB.groups.delete(chatId);
+                    db.groups = db.groups.filter(g => g.id !== chatId);
+                    renderChatList();
+                    showToast('群聊已删除');
                 }
             }
         }
     ];
     createContextMenu(menuItems, x, y);
 }
+
+// 确认弹窗：优先用页面里的液态玻璃确认框（iOS WKWebView 下原生 confirm 不稳定）
+if (typeof window.mieAskConfirm !== 'function') {
+    window.mieAskConfirm = async function (title, message, okText) {
+        try {
+            if (typeof window.wbAskConfirm === 'function') {
+                return await window.wbAskConfirm(title, message, okText || '确定');
+            }
+        } catch (e) { /* 退回原生确认 */ }
+        return window.confirm(message || title || '确认');
+    };
+}
+
+// 聊天窗口：长按删除只是隐藏并清空记录；角色档案里确认开启新聊天时把窗口放回来
+window.MieChatWindow = {
+    async reopen(charId) {
+        const ch = (db.characters || []).find(c => c && String(c.id) === String(charId));
+        if (!ch) return false;
+        ch.cHidden = false;
+        ch.unreadCount = 0;
+        if (!Array.isArray(ch.history)) ch.history = [];
+        ch.chatRestoredAt = Date.now();
+        await saveData();
+        renderChatList();
+        if (window.MieBadgeSync) window.MieBadgeSync.update();
+        const box = document.getElementById('chat-list-container');
+        if (box) box.scrollTop = 0;
+        return true;
+    }
+};
 
 function renderChatList() {
     const chatListContainer = document.getElementById('chat-list-container');
@@ -474,10 +517,13 @@ function renderChatList() {
         renderChatFolders();
     }
 
-    const allChats = [...db.characters.map(c => ({...c, type: 'private'})), ...db.groups.map(g => ({
-        ...g,
-        type: 'group'
-    }))];
+    const allChats = [
+        ...(db.characters || []).filter(c => c && !c.cHidden).map(c => ({...c, type: 'private'})),
+        ...db.groups.map(g => ({
+            ...g,
+            type: 'group'
+        }))
+    ];
     
     let filteredChats;
     if (currentFolderId === 'all') {
@@ -493,8 +539,11 @@ function renderChatList() {
            直接 !== 会把 undefined 当成另一档，导致刚通过的好友没排到最上面 */
         const aPinned = !!a.isPinned, bPinned = !!b.isPinned;
         if (aPinned !== bPinned) return aPinned ? -1 : 1;
-        /* 排序同样按时间戳取最新消息，不信任数组顺序（最后一条未必是最新的） */
-        const maxTs = (c) => (c.history && c.history.length > 0) ? c.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0;
+        /* 排序同样按时间戳取最新消息，不信任数组顺序（最后一条未必是最新的）；从好友档案重新开启的空聊天按开启时间排 */
+        const maxTs = (c) => Math.max(
+            (c.history && c.history.length > 0) ? c.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0,
+            Number(c.chatRestoredAt) || 0
+        );
         return maxTs(b) - maxTs(a);
     });
     

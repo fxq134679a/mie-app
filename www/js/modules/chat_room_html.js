@@ -84,8 +84,10 @@ const chatRoomHtml = `
                 </button>
                 <div class="input-wrapper">
                     <input type="text" id="message-input" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" enterkeyhint="send" inputmode="text" results="off" placeholder="">
-                    <button id="sticker-toggle-btn" class="icon-btn input-inner-btn" title="表情" aria-label="表情">
-                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                </div>
+                <div class="sticker-dock" id="sticker-dock">
+                    <button type="button" id="sticker-toggle-btn" class="sticker-dock-btn" title="表情" aria-label="表情">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="12" cy="12" r="9"/>
                             <path d="M8.7 9.7h.01M15.3 9.7h.01" stroke-width="2.5"/>
                             <path d="M8.2 13.9c1 1.35 2.25 2.05 3.8 2.05s2.8-.7 3.8-2.05"/>
@@ -250,17 +252,32 @@ const chatRoomHtml = `
                 </div>
             </div>
 
-            <!-- 表情包区域 (原 sticker-modal 内容) -->
+            <!-- 表情包区域：浮在输入栏上方的双耳索引浮卡 -->
             <div id="panel-sticker-area" class="panel-area" style="display: none;">
-                <!-- 顶部导航行：只有分组，管理功能搬到了「更多 - 表情包」 -->
-                <div class="sticker-nav-row">
-                    <div id="sticker-category-bar">
-                        <!-- JS 动态生成分组 -->
+                <div class="stk-deck">
+                    <div class="stk-ears" id="sticker-mode-tabs">
+                        <button type="button" class="stk-ear active" data-stk-mode="sticker" aria-label="表情包">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"/>
+                                <path d="M8.7 9.7h.01M15.3 9.7h.01" stroke-width="2.5"/>
+                                <path d="M8.2 13.9c1 1.35 2.25 2.05 3.8 2.05s2.8-.7 3.8-2.05"/>
+                            </svg>
+                            <span>表情包</span>
+                        </button>
+                        <button type="button" class="stk-ear" data-stk-mode="kaomoji" aria-label="颜文字">
+                            <span class="stk-ear-kao">(^_^)</span>
+                            <span>颜文字</span>
+                        </button>
+                    </div>
+                    <div class="stk-card">
+                        <div class="sticker-nav-row">
+                            <div id="sticker-category-bar">
+                                <!-- JS 动态生成分组 -->
+                            </div>
+                        </div>
+                        <div class="sticker-grid" id="sticker-grid-container"></div>
                     </div>
                 </div>
-
-                <!-- 表情列表容器 -->
-                <div class="sticker-grid" id="sticker-grid-container"></div>
             </div>
         </div>
         

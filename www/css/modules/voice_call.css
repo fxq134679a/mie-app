@@ -369,3 +369,498 @@
     transition: left 0.2s ease;
 }
 .vcv-realtime-toggle.on .vcv-realtime-knob { left: 22px; }
+
+/* ============================================================
+   微信模式（C 模式）语音通话：全新纯代码实现
+   等待接听 / 通话中 / 全屏来电；只作用于 C 模式语音，其他模式保持原样
+   背景、图标、按钮全部由 CSS + SVG 代码生成，不使用图片素材
+   ============================================================ */
+.vc-wx-load-controls { display: none; }
+.vc-wx-load-min-btn { display: none; }
+#vc-scene-loading.vc-wx-loading .vc-wx-load-min-btn {
+    display: flex;
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 40px);
+    left: 22px;
+    z-index: 6;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: rgba(255,255,255,0.92);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#vc-scene-loading.vc-wx-loading .vc-wx-load-min-btn:active {
+    background: rgba(255,255,255,0.12);
+}
+#vc-scene-loading.vc-wx-loading .vc-wx-load-min-btn svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
+
+/* ---------- 等待对方接受邀请 ---------- */
+#vc-scene-loading.vc-wx-loading {
+    background: #120f11;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+}
+#vc-scene-loading.vc-wx-loading .vc-blur-bg {
+    background: radial-gradient(120% 78% at 50% 30%, #543a2a 0%, #37261e 30%, #1e1718 58%, #0b090b 100%) !important;
+    filter: none;
+    transform: none;
+}
+#vc-scene-loading.vc-wx-loading .vc-blur-shade {
+    background: linear-gradient(180deg, rgba(10,8,10,0.28) 0%, rgba(10,8,10,0.06) 34%, rgba(10,8,10,0.22) 70%, rgba(10,8,10,0.72) 100%);
+}
+#vc-scene-loading.vc-wx-loading .vc-corner-btn,
+#vc-scene-loading.vc-wx-loading .vc-load-controls,
+#vc-scene-loading.vc-wx-loading .vc-load-footer,
+#vc-scene-loading.vc-wx-loading .vc-sub-status {
+    display: none !important;
+}
+#vc-scene-loading.vc-wx-loading .vc-load-center {
+    justify-content: center;
+    padding-top: 12px;
+    padding-bottom: 22vh;
+}
+#vc-scene-loading.vc-wx-loading .vc-load-avatar {
+    width: 118px;
+    height: 118px;
+    border: none;
+    border-radius: 12px;
+    background-color: #2a262a;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.46);
+}
+#vc-scene-loading.vc-wx-loading .vc-load-name {
+    margin-top: 18px;
+    font-size: calc(24px * var(--app-font-scale, 1));
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: #fff;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.38);
+}
+#vc-scene-loading.vc-wx-loading .vc-status-pill {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 56px);
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    white-space: nowrap;
+}
+#vc-scene-loading.vc-wx-loading #vc-status-main {
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 400;
+    color: rgba(255,255,255,0.56);
+    letter-spacing: 0;
+}
+#vc-scene-loading.vc-wx-loading .vc-wx-load-controls {
+    position: absolute;
+    left: 52px;
+    right: 52px;
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    z-index: 3;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+.vc-wx-ctl {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    color: rgba(255,255,255,0.9);
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 400;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.vc-wx-ctl-btn {
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.38);
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.34);
+    transition: transform 0.15s ease, background 0.18s ease, color 0.18s ease;
+}
+.vc-wx-ctl:active .vc-wx-ctl-btn { transform: scale(0.92); }
+.vc-wx-ctl-btn svg { width: 26px; height: 26px; display: block; }
+#vc-wx-load-mic .vc-wx-ctl-btn { background: #fff; color: #111; }
+#vc-wx-load-cancel .vc-wx-ctl-btn { width: 66px; height: 66px; background: #f45b5b; color: #fff; }
+#vc-wx-load-spk .vc-wx-ctl-btn.is-on { background: #fff; color: #111; }
+.vc-wx-ctl-btn .vc-wx-mic-off,
+.vc-wx-ctl-btn .vc-wx-spk-on { display: none; }
+.vc-wx-ctl-btn .vc-wx-mic-on,
+.vc-wx-ctl-btn .vc-wx-spk-off { display: block; }
+.vc-wx-ctl.is-off .vc-wx-ctl-btn .vc-wx-mic-on { display: none; }
+.vc-wx-ctl.is-off .vc-wx-ctl-btn .vc-wx-mic-off { display: block; }
+.vc-wx-ctl.is-on .vc-wx-ctl-btn .vc-wx-spk-on { display: block; }
+.vc-wx-ctl.is-on .vc-wx-ctl-btn .vc-wx-spk-off { display: none; }
+.vc-wx-ctl-label { white-space: nowrap; }
+
+/* ---------- 接通后通话中 ---------- */
+#vc-voice-scene.vc-wx {
+    background: #120f11;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+}
+#vc-voice-scene.vc-wx .vcv-bg {
+    background: radial-gradient(120% 78% at 50% 30%, #543a2a 0%, #37261e 30%, #1e1718 58%, #0b090b 100%) !important;
+    filter: none;
+    transform: none;
+    transition: none;
+}
+#vc-voice-scene.vc-wx .vcv-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(10,8,10,0.28) 0%, rgba(10,8,10,0.06) 34%, rgba(10,8,10,0.22) 70%, rgba(10,8,10,0.72) 100%);
+}
+#vc-voice-scene.vc-wx .vcv-topbar {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 40px);
+    left: 0;
+    right: 0;
+    padding: 0 22px;
+    z-index: 5;
+    justify-content: flex-end;
+    pointer-events: none;
+}
+#vc-voice-scene.vc-wx .vcv-topbar > #vc-voice-close-btn { display: none; }
+#vc-voice-scene.vc-wx .vcv-topbar-right {
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+}
+#vc-voice-scene.vc-wx .vcv-topbar-right .vcv-pill-btn {
+    pointer-events: auto;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    background: transparent;
+    color: rgba(255,255,255,0.92);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-radius: 50%;
+}
+#vc-voice-scene.vc-wx .vcv-topbar-right .vcv-pill-btn:active {
+    background: rgba(255,255,255,0.12);
+    transform: none;
+}
+#vc-voice-scene.vc-wx .vcv-timer-pill {
+    position: relative;
+    z-index: 2;
+    margin: calc(env(safe-area-inset-top) + 40px) auto 0;
+    height: 34px;
+    line-height: 34px;
+    padding: 0;
+    background: none;
+    color: #fff;
+    font-size: calc(17px * var(--app-font-scale, 1));
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    text-align: center;
+}
+#vc-voice-scene.vc-wx .vcv-timer-pill::before { display: none; }
+#vc-voice-scene.vc-wx .vcv-card {
+    justify-content: flex-start;
+    align-items: center;
+    margin: 0;
+    padding: 17vh 20px 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: hidden;
+}
+#vc-voice-scene.vc-wx .vcv-avatars {
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+    width: 100%;
+}
+#vc-voice-scene.vc-wx .vcv-avatar {
+    width: 118px;
+    height: 118px;
+    border-radius: 12px;
+    background-color: #2a262a;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.46);
+}
+#vc-voice-scene.vc-wx .vcv-char { margin: 0; }
+#vc-voice-scene.vc-wx .vcv-me,
+#vc-voice-scene.vc-wx .vcv-bow { display: none; }
+#vc-voice-scene.vc-wx .vcv-name {
+    margin-top: 20px;
+    padding: 0 16px;
+    font-size: calc(24px * var(--app-font-scale, 1));
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: #fff;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.38);
+}
+#vc-voice-scene.vc-wx .vcv-status,
+#vc-voice-scene.vc-wx .vcv-chat { display: none; }
+#vc-voice-scene.vc-wx .vcv-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(98px + env(safe-area-inset-bottom));
+    z-index: 4;
+    padding: 0 52px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+#vc-voice-scene.vc-wx .vcv-ctl {
+    gap: 10px;
+    color: rgba(255,255,255,0.9);
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 400;
+}
+#vc-voice-scene.vc-wx .vcv-ctl-btn {
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: #fff;
+    color: #111;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.34);
+    transition: transform 0.15s ease;
+}
+#vc-voice-scene.vc-wx .vcv-ctl-btn.vcv-end {
+    width: 66px;
+    height: 66px;
+    background: #f45b5b;
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.34);
+}
+#vc-voice-scene.vc-wx #vc-voice-mute-btn .vcv-ctl-btn.vcv-recording {
+    animation: none;
+    filter: none;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.34), 0 0 0 4px rgba(255,255,255,0.24);
+}
+#vc-voice-scene.vc-wx #vc-voice-done-btn .vcv-ctl-btn {
+    background: rgba(0,0,0,0.38);
+    color: #fff;
+}
+#vc-voice-scene.vc-wx #vc-voice-done-btn.vcv-spk-on .vcv-ctl-btn {
+    background: #fff;
+    color: #111;
+}
+.vcv-wx-icon,
+.vcv-wx-label { display: none; }
+.vcv-orig-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#vc-voice-scene.vc-wx .vcv-orig-icon,
+#vc-voice-scene.vc-wx .vcv-orig-label { display: none; }
+#vc-voice-scene.vc-wx .vcv-wx-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#vc-voice-scene.vc-wx .vcv-wx-label {
+    display: block;
+    white-space: nowrap;
+}
+#vc-voice-scene.vc-wx .vcv-wx-icon .vc-wx-mic-off,
+#vc-voice-scene.vc-wx .vcv-wx-icon .vc-wx-spk-on { display: none; }
+#vc-voice-scene.vc-wx .vcv-wx-icon .vc-wx-mic-on,
+#vc-voice-scene.vc-wx .vcv-wx-icon .vc-wx-spk-off { display: block; }
+#vc-voice-scene.vc-wx #vc-voice-mute-btn.vcv-mic-off .vc-wx-mic-on { display: none; }
+#vc-voice-scene.vc-wx #vc-voice-mute-btn.vcv-mic-off .vc-wx-mic-off { display: block; }
+#vc-voice-scene.vc-wx #vc-voice-done-btn.vcv-spk-on .vc-wx-spk-on { display: block; }
+#vc-voice-scene.vc-wx #vc-voice-done-btn.vcv-spk-on .vc-wx-spk-off { display: none; }
+
+/* 微信模式文字输入浮层 */
+#vc-voice-scene.vc-wx .vcv-input-overlay { background: rgba(0,0,0,0.44); }
+#vc-voice-scene.vc-wx .vcv-input-box {
+    background: rgba(36,34,38,0.96);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.42);
+}
+#vc-voice-scene.vc-wx .vcv-input-box input { color: #fff; }
+#vc-voice-scene.vc-wx .vcv-input-box input::placeholder { color: rgba(255,255,255,0.45); }
+#vc-voice-scene.vc-wx .vcv-input-box button { background: #07c160; color: #fff; }
+
+/* 通话设置弹窗：深色底部面板，只保留实时通话 / 通话录音 */
+#vc-voice-bg-modal.vc-wx { background: rgba(0,0,0,0.46); }
+#vc-voice-bg-modal.vc-wx .vc-type-sheet {
+    width: 92%;
+    max-width: 390px;
+    margin-bottom: calc(14px + env(safe-area-inset-bottom));
+    padding: 0 0 6px;
+    border-radius: 16px;
+    background: #2c292e;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.46);
+    gap: 0;
+    overflow: hidden;
+}
+#vc-voice-bg-modal.vc-wx .vc-type-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+#vc-voice-bg-modal.vc-wx .vc-type-title {
+    color: #fff;
+    font-size: calc(17px * var(--app-font-scale, 1));
+    font-weight: 600;
+}
+#vc-voice-bg-modal.vc-wx .vc-type-close {
+    color: rgba(255,255,255,0.72);
+    background: rgba(255,255,255,0.1);
+}
+#vc-voice-bg-modal.vc-wx .vc-type-close:active { background: rgba(255,255,255,0.18); }
+#vc-voice-bg-modal.vc-wx .vcv-bg-list { display: none; }
+#vc-voice-bg-modal.vc-wx .vcv-realtime-row {
+    padding: 15px 20px;
+}
+#vc-voice-bg-modal.vc-wx .vcv-realtime-row + .vcv-realtime-row {
+    border-top: 1px solid rgba(255,255,255,0.08);
+}
+#vc-voice-bg-modal.vc-wx .vcv-realtime-title {
+    color: #fff;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 500;
+}
+#vc-voice-bg-modal.vc-wx .vcv-realtime-toggle {
+    background: rgba(255,255,255,0.26);
+}
+#vc-voice-bg-modal.vc-wx .vcv-realtime-toggle.on {
+    background: #e886ab;
+}
+
+/* ---------- 全屏语音来电 ---------- */
+.vc-incoming-overlay.vc-wx {
+    background: #120f11;
+    overflow: hidden;
+}
+.vc-incoming-overlay.vc-wx::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 78% at 50% 30%, #543a2a 0%, #37261e 30%, #1e1718 58%, #0b090b 100%);
+    z-index: 0;
+}
+.vc-incoming-overlay.vc-wx::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(10,8,10,0.3) 0%, rgba(10,8,10,0.06) 34%, rgba(10,8,10,0.24) 70%, rgba(10,8,10,0.74) 100%);
+    z-index: 1;
+}
+.vc-incoming-overlay.vc-wx .vcc-card {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    padding: 25vh 0 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    animation: none;
+    cursor: default;
+}
+.vc-incoming-overlay.vc-wx .vcc-card:hover { rotate: none; scale: none; }
+.vc-incoming-overlay.vc-wx .vcc-imgBox {
+    width: 118px;
+    height: 118px;
+    border-radius: 12px;
+    background-color: #2a262a;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.46);
+}
+.vc-incoming-overlay.vc-wx .vcc-name {
+    width: auto;
+    max-width: 80%;
+    margin-top: 20px;
+    padding: 0;
+    text-align: center;
+    font-weight: 500;
+}
+.vc-incoming-overlay.vc-wx .vcc-p1 {
+    font-size: calc(24px * var(--app-font-scale, 1));
+    color: #fff;
+    font-weight: 500;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.38);
+}
+.vc-incoming-overlay.vc-wx .vcc-p2 {
+    margin-top: 8px;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    color: rgba(255,255,255,0.58);
+}
+.vc-incoming-overlay.vc-wx .vcc-caller {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    width: 100%;
+    padding: 0 64px;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+.vc-incoming-overlay.vc-wx .vcc-callerBtn {
+    position: relative;
+    width: 66px;
+    height: 66px;
+    font-size: 1.5rem;
+    animation: none;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.34);
+}
+.vc-incoming-overlay.vc-wx .vcc-pick {
+    order: 2;
+    background: #07c160;
+}
+.vc-incoming-overlay.vc-wx .vcc-end {
+    order: 1;
+    background: #f45b5b;
+}
+.vc-incoming-overlay.vc-wx .vcc-callerBtn svg {
+    width: 28px;
+    height: 28px;
+}
+.vc-incoming-overlay.vc-wx .vcc-callerBtn::after {
+    position: absolute;
+    left: 50%;
+    bottom: -25px;
+    transform: translateX(-50%);
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 400;
+    color: rgba(255,255,255,0.9);
+    white-space: nowrap;
+}
+.vc-incoming-overlay.vc-wx .vcc-pick::after { content: '接听'; }
+.vc-incoming-overlay.vc-wx .vcc-end::after { content: '拒绝'; }
+
+/* C 模式通话时把底层手机容器抬到 #c-app 之上 */
+body.c-voice-front .phone-screen { z-index: 20000 !important; }

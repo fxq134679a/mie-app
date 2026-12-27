@@ -169,6 +169,16 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     const chat = (chatType === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
 
+    /* 删除好友（只删关系）：保留聊天窗口只读，双方都不再产生新的 API 回复 */
+    if (chatType === 'private' && chat.friendRemoved) return;
+
+    /* 恢复好友关系那一次触发：把事件提示取出来消费掉，拼进本轮系统提示词 */
+    let friendRelationPrompt = '';
+    if (chatType === 'private' && chat.friendRelationPrompt) {
+        friendRelationPrompt = String(chat.friendRelationPrompt);
+        chat.friendRelationPrompt = '';
+    }
+
     /* 已被我拉黑：TA 仍然会说，但这些话一句都到不了我这边
        —— 不 return，照常生成，生成完统一标成「被拒收」（见函数末尾的收尾段） */
     if (chatType === 'private' && chat.blockedByMe && !chat.blockedAt) chat.blockedAt = Date.now();
@@ -462,6 +472,13 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 const _biHint = buildBilingualPrivateHint(chat);
                 if (_biHint) systemPrompt += _biHint;
             }
+            /* 小号：只在真出现特殊情况时，在正常聊天提示词里顺带附一句可选指令；不单独调模型 */
+            if (window.MieAlts && typeof window.MieAlts.buildInlineAltPrompt === 'function') {
+                try {
+                    const _altInline = window.MieAlts.buildInlineAltPrompt(chat);
+                    if (_altInline) systemPrompt += _altInline;
+                } catch (e) { console.warn('[小号] 内联提示注入失败', e); }
+            }
         } else {
             // generateGroupSystemPrompt 应该在 group_chat.js 中定义
             if (typeof generateGroupSystemPrompt === 'function') {
@@ -544,6 +561,11 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         if (chat.blockedByCharJustFreed) {
             systemPrompt += `\n\n[system: 你刚把 TA 从黑名单里放出来。TA 在被拉黑期间发来的消息都攒在下面，先看完再回应；愿不愿意原谅、语气多冷，按你的人设和生气程度来。]`;
             chat.blockedByCharJustFreed = false;
+        }
+
+        /* 删除好友后重新加回/接受申请：本轮读取事件并自然回应 */
+        if (friendRelationPrompt) {
+            systemPrompt += `\n\n[system: ${friendRelationPrompt}]`;
         }
 
         /* 我拉黑了 TA：TA 知道自己被拉黑，也知道自己说什么都送不到 */
@@ -1871,6 +1893,11 @@ function pruneThinkingMsgs(chat) {
 }
 
 async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground = false, nativeReasoning = "") {
+    /* 生成途中被删好友：这一轮还没落地的回复直接作废，不能事后再冒出来 */
+    if (targetChatType === 'private' && chat && chat.friendRemoved) {
+        if (typeof endThoughtPending === 'function') { try { endThoughtPending(targetChatId, targetChatType); } catch (e) { } }
+        return;
+    }
     const rawResponse = fullResponse;
 
     // 思考轨迹样式：正文响应已返回，先停表拿走生成中占位，记录真实耗时给下面的思考消息
@@ -1933,6 +1960,10 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                 if (typeof renderCharBlockBanner === 'function') renderCharBlockBanner(chat);
             }
         }
+    }
+    /* 小号申请（跟正常回复搭车）：模型在回复末尾带出的隐藏 [小号申请：{...}]，摘掉并转成排期，不额外调模型 */
+    if (fullResponse && targetChatType === 'private' && chat && window.MieAlts && typeof window.MieAlts.consumeInlineAltTag === 'function') {
+        try { fullResponse = window.MieAlts.consumeInlineAltTag(chat, fullResponse); } catch (e) { console.warn('[小号] 内联申请解析失败', e); }
     }
     // === 【原生思维链】推理模型经 API 直接返回的思考流（reasoning_content / gemini thought）===
     // 优先级高于 <thinking> 标签：有原生思考时，正文里残留的思考标签视为重复内容直接剔除

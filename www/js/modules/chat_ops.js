@@ -4,6 +4,60 @@ let currentMultiSelectMode = 'delete';
 let isAddingMessageMode = false;
 let addingAfterMessageId = null;
 
+// 长按菜单「复制」：复制这条消息显示出来的那段话（有渲染好的 .bubble-content 就优先取它，去掉状态码/格式标记）
+function copyMessagePlainText(messageId, messageWrapper) {
+    let text = '';
+    try {
+        const el = messageWrapper && messageWrapper.querySelector && messageWrapper.querySelector('.message-bubble .bubble-content');
+        if (el) text = String(el.innerText || el.textContent || '').trim();
+    } catch (e) { /* ignore */ }
+    if (!text) {
+        try {
+            const chat = (currentChatType === 'private')
+                ? db.characters.find(c => c.id === currentChatId)
+                : db.groups.find(g => g.id === currentChatId);
+            const message = chat && (chat.history || []).find(m => m.id === messageId);
+            if (message) {
+                let raw = String(message.content || '');
+                const m = raw.match(/^\[.*?[：:]([\s\S]*)\]$/);
+                if (m && m[1]) raw = m[1];
+                text = raw.replace(/\[发送时间:.*?\]/g, '').trim();
+            }
+        } catch (e) { /* ignore */ }
+    }
+    return text;
+}
+
+async function copyMessageText(messageId, messageWrapper) {
+    const text = copyMessagePlainText(messageId, messageWrapper);
+    if (!text) {
+        showToast('这条消息没有可复制的文字');
+        return;
+    }
+    let ok = false;
+    try {
+        if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+        }
+    } catch (e) { /* 退回旧方式 */ }
+    if (!ok) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try { ta.setSelectionRange(0, ta.value.length); } catch (e) { /* ignore */ }
+            ok = document.execCommand('copy');
+            ta.remove();
+        } catch (e) { ok = false; }
+    }
+    if (typeof showToast === 'function') showToast(ok ? '已复制' : '复制失败，请长按文字手动复制');
+}
+
 function handleMessageLongPress(messageWrapper, x, y) {
     if (isInMultiSelectMode) return;
     clearTimeout(longPressTimer);
@@ -36,6 +90,7 @@ function handleMessageLongPress(messageWrapper, x, y) {
 
     if (!isWithdrawn) {
         if (!isImageRecognitionMsg && !isVoiceMessage && !isStickerMessage && !isPhotoVideoMessage && !isTransferMessage && !isGiftMessage && !isInvisibleMessage) {
+            menuItems.push({label: '复制', action: () => copyMessageText(messageId, messageWrapper)});
             menuItems.push({label: '编辑', action: () => startMessageEdit(messageId)});
         }
         

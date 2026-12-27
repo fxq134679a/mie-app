@@ -656,19 +656,130 @@ function setupChatSettings() {
         }
     });
 
-    // 删除角色：只有微信（C）模式的设置页露这颗按钮，删的是人本体，和上面「只清记录」分得很开
+    // 彻底删除好友：角色本体（含总结/日记/记忆/档案）+ 小号 + 信箱信件 + 照片/截图/收藏泡泡 一起清掉
+    async function deleteCharacterCompletely(charId) {
+        const id = String(charId);
+        const chars = Array.isArray(db.characters) ? db.characters : [];
+        const target = chars.find(c => c && String(c.id) === id);
+        if (!target) return false;
+
+        /* 删大号时把它名下的小号也一起带走；删的是小号时只删它自己，不动大号 */
+        const removedIds = new Set([id]);
+        let grew = true;
+        while (grew) {
+            grew = false;
+            chars.forEach(c => {
+                if (!c || removedIds.has(String(c.id))) return;
+                if (c.altOf != null && removedIds.has(String(c.altOf))) {
+                    removedIds.add(String(c.id));
+                    grew = true;
+                }
+            });
+        }
+        const ids = Array.from(removedIds);
+
+        /* IndexedDB：角色主表 + 挂在角色/聊天 id 下的照片、TA 视角截图、收藏泡泡 */
+        try {
+            if (window.dexieDB) {
+                for (const rid of ids) {
+                    try { if (dexieDB.characters) await dexieDB.characters.delete(rid); } catch (e) { }
+                }
+                try { if (dexieDB.characterPhotos) await dexieDB.characterPhotos.where('charId').anyOf(ids).delete(); } catch (e) { }
+                try { if (dexieDB.povSnaps) await dexieDB.povSnaps.where('chatId').anyOf(ids).delete(); } catch (e) { }
+                try { if (dexieDB.keepsakes) await dexieDB.keepsakes.where('charId').anyOf(ids).delete(); } catch (e) { }
+            }
+        } catch (e) { console.warn('[deleteCharacter] 清理媒体表失败:', e); }
+        try {
+            if (window.Keepsake && Array.isArray(window.Keepsake.items)) {
+                window.Keepsake.items = window.Keepsake.items.filter(x => !x || !removedIds.has(String(x.charId)));
+            }
+        } catch (e) { }
+
+        /* 角色本体直接移除：memoryJournals（总结）、roleDiaries（日记）、memoryMeta（记忆）、profile、archives 等都在角色对象里，一起删除 */
+        db.characters = chars.filter(c => !c || !removedIds.has(String(c.id)));
+
+        /* 小号申请记录 */
+        if (Array.isArray(db.altRequests)) {
+            db.altRequests = db.altRequests.filter(r => r && !removedIds.has(String(r.ownerId)) && !removedIds.has(String(r.acceptedAltId)));
+        }
+
+        /* 信箱：TA 写给我的信 + 我写给 TA 的信 */
+        if (Array.isArray(db.mailboxLetters)) {
+            db.mailboxLetters = db.mailboxLetters.filter(l => l && !removedIds.has(String(l.fromRoleId)) && !removedIds.has(String(l.toRoleId)));
+        }
+        try {
+            const prefs = JSON.parse(localStorage.getItem('whisper-mailbox-preferences-v1') || '{}') || {};
+            if (prefs.roleFonts && typeof prefs.roleFonts === 'object') {
+                let changed = false;
+                ids.forEach(rid => {
+                    if (Object.prototype.hasOwnProperty.call(prefs.roleFonts, rid)) { delete prefs.roleFonts[rid]; changed = true; }
+                });
+                if (changed) localStorage.setItem('whisper-mailbox-preferences-v1', JSON.stringify(prefs));
+            }
+        } catch (e) { }
+
+        /* 其他按角色 id 记的全局引用 */
+        try {
+            if (db.journalRoleFonts && typeof db.journalRoleFonts === 'object') {
+                const nextFonts = Object.assign({}, window.mieToRaw ? window.mieToRaw(db.journalRoleFonts) : db.journalRoleFonts);
+                ids.forEach(rid => { delete nextFonts[rid]; });
+                db.journalRoleFonts = nextFonts;
+            }
+            if (db.worldBookTimedState && typeof db.worldBookTimedState === 'object') {
+                const nextWbState = Object.assign({}, window.mieToRaw ? window.mieToRaw(db.worldBookTimedState) : db.worldBookTimedState);
+                ids.forEach(rid => { delete nextWbState[rid]; });
+                db.worldBookTimedState = nextWbState;
+            }
+            if (Array.isArray(db.myPersonaPresets)) {
+                db.myPersonaPresets.forEach(p => {
+                    if (p && p.bindings && typeof p.bindings === 'object') ids.forEach(rid => { delete p.bindings[rid]; });
+                });
+            }
+            if (removedIds.has(String(db.moreDuoCharId))) { db.moreDuoCharId = null; db.moreDuoBg = ''; }
+            if (db.coupleSpace && removedIds.has(String(db.coupleSpace.charId))) db.coupleSpace.charId = '';
+            if (db.coupleWidget && removedIds.has(String(db.coupleWidget.charId))) db.coupleWidget.charId = '';
+        } catch (e) { }
+
+        if (removedIds.has(String(typeof currentChatId !== 'undefined' ? currentChatId : ''))) {
+            try { currentChatId = null; } catch (e) { }
+        }
+        try { await saveData(); } catch (e) { console.warn('[deleteCharacter] 保存失败:', e); }
+        try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { }
+        try { if (window.MieBadgeSync) window.MieBadgeSync.update(); } catch (e) { }
+        try {
+            const box = document.getElementById('mailbox-screen');
+            if (box && box.classList.contains('active') && window.Mailbox && typeof window.Mailbox.render === 'function') window.Mailbox.render();
+        } catch (e) { }
+        try { if (window.DiaryApp && typeof window.DiaryApp.render === 'function') window.DiaryApp.render(); } catch (e) { }
+        return true;
+    }
+    window.deleteCharacterCompletely = deleteCharacterCompletely;
+
+    // 删除好友：先选「全平台删除」或「删除好友」（软删除关系）
     const deleteCharBtn = document.getElementById('delete-character-btn');
     if (deleteCharBtn) {
         deleteCharBtn.addEventListener('click', async () => {
+            if (currentChatType === 'group') return;
             const character = db.characters.find(c => c.id === currentChatId);
             if (!character) return;
-            if (!confirm(`确定要删除角色“${character.remarkName || character.name}”吗？他的聊天记录、总结、记忆会一起消失，找不回来。`)) return;
-            await dexieDB.characters.delete(character.id);
-            db.characters = db.characters.filter(c => c.id !== character.id);
-            await saveData();
-            if (typeof renderChatList === 'function') renderChatList();
-            showToast('角色已删除');
-            switchScreen('home-screen');
+            const choice = (window.MieFriendRelation && typeof window.MieFriendRelation.askDeleteChoice === 'function')
+                ? await window.MieFriendRelation.askDeleteChoice()
+                : 'all';
+            if (!choice) return;
+            const label = choice === 'all' ? '全平台删除' : '删除好友';
+            const ok = (typeof window.mieAskConfirm === 'function')
+                ? await window.mieAskConfirm(label, '', '删除')
+                : confirm(label);
+            if (!ok) return;
+            if (choice === 'all') {
+                const done = await deleteCharacterCompletely(character.id);
+                if (!done) return;
+            } else {
+                if (!window.MieFriendRelation || typeof window.MieFriendRelation.softDeleteFriend !== 'function') return;
+                const done = await window.MieFriendRelation.softDeleteFriend(character.id);
+                if (!done) return;
+            }
+            switchScreen('chat-list-screen');
         });
     }
     
@@ -2323,7 +2434,7 @@ function loadSettingsToSidebar() {
     const e = db.characters.find(e => e.id === currentChatId);
     try { applySketchbookTheme(e); } catch (err) { console.warn('[设置] 应用主题失败:', err); }
     const delCharBtn = document.getElementById('delete-character-btn');
-    if (delCharBtn) delCharBtn.style.display = (e && document.body.classList.contains('c-mode')) ? '' : 'none';
+    if (delCharBtn) delCharBtn.style.display = (e && currentChatType !== 'group') ? '' : 'none';
     const blockBtn = document.getElementById('block-char-btn');
     if (blockBtn) {
         blockBtn.style.display = (e && currentChatType === 'private') ? '' : 'none';
@@ -2972,6 +3083,8 @@ async function saveSettingsFromSidebar() {
     console.log('[保存设置] 找到角色:', e.remarkName || e.realName);
     if (e) {
         e.avatar = document.getElementById('setting-char-avatar-preview').src;
+        /* 本尊换头像：用这个小号去找 TA 的聊天窗口一起换成新头像 */
+        try { window.MieAlts && typeof window.MieAlts.repairMineAltAvatars === 'function' && window.MieAlts.repairMineAltAvatars(); } catch (_) { }
         
         const oldRealName = e.realName;
         const newRealName = document.getElementById('setting-char-realname').value.trim();

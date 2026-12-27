@@ -54,9 +54,58 @@ function kaoAllMixed() {
 
 let currentKaomojiCat = -1;   // -1 = 随机混排，其余为 kaoList() 下标
 let kaomojiMixedPool = [];    // 随机顺序定一次，翻列表时不会自己跳
+let currentStickerMode = 'sticker'; // 顶部双耳：'sticker' 表情包 / 'kaomoji' 颜文字
+
+const STK_FAV_ID = '__fav__';
+const STK_FAV_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5l-1.1-1C6 15.2 3 12.4 3 9.1 3 6.4 5.1 4.3 7.8 4.3c1.6 0 3.2.8 4.2 2 .9-1.2 2.5-2 4.2-2C18.9 4.3 21 6.4 21 9.1c0 3.3-3 6.1-7.9 10.4L12 20.5z"/></svg>';
 
 function refreshKaomojiPool() {
     kaomojiMixedPool = kaoAllMixed();
+}
+
+function jjwxcStickerGroupName() {
+    return (window.JjwxcStickers && window.JjwxcStickers.GROUP) || '晋江表情';
+}
+
+function isJjwxcStickerGroup(g) {
+    return !!g && g === jjwxcStickerGroupName();
+}
+
+function stickerGroupList() {
+    return [...new Set(db.myStickers.map(s => s.group).filter(g => g))];
+}
+
+function stickerDefaultCategory() {
+    const groups = stickerGroupList();
+    if (groups.some(isJjwxcStickerGroup)) return jjwxcStickerGroupName();
+    const firstCreated = groups.find(g => g !== '全部');
+    return firstCreated || STK_FAV_ID;
+}
+
+function renderStickerTabs() {
+    const tabs = document.getElementById('sticker-mode-tabs');
+    if (!tabs) return;
+    tabs.querySelectorAll('.stk-ear').forEach(tab => {
+        const on = tab.dataset.stkMode === currentStickerMode;
+        tab.classList.toggle('active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+}
+
+function syncStickerDock() {
+    const panel = document.getElementById('chat-expansion-panel');
+    const area = document.getElementById('panel-sticker-area');
+    const open = !!(panel && panel.classList.contains('visible') && area && area.style.display !== 'none');
+    const sBtn = document.getElementById('sticker-toggle-btn');
+    if (sBtn) sBtn.classList.toggle('active', open);
+    renderStickerTabs();
+}
+
+function setStickerMode(mode) {
+    currentStickerMode = mode === 'kaomoji' ? 'kaomoji' : 'sticker';
+    renderStickerCategories();
+    renderStickerGrid();
+    syncStickerDock();
 }
 
 function kaomojiItemsToShow() {
@@ -71,44 +120,58 @@ function kaomojiItemsToShow() {
 async function setupStickerSystem() {
     const categoryBar = document.getElementById('sticker-category-bar');
     const stickerToggleBtn = document.getElementById('sticker-toggle-btn');
+    const modeTabs = document.getElementById('sticker-mode-tabs');
 
-    categoryBar.addEventListener('click', (e) => {
-        const chip = e.target.closest('.sticker-category-item');
-        if (!chip) return;
-        const id = chip.dataset.category;
+    if (modeTabs && !modeTabs.__stkBound) {
+        modeTabs.__stkBound = true;
+        modeTabs.addEventListener('click', (e) => {
+            const ear = e.target.closest('.stk-ear');
+            if (!ear) return;
+            const mode = ear.dataset.stkMode;
+            if (!mode || mode === currentStickerMode) return;
+            setStickerMode(mode);
+        });
+    }
 
-        // 已经停在「颜文字」上再点一次 = 弹分类；从别的分类切过来则是随机混排全部
-        if (id === 'kaomoji' && currentStickerCategory === 'kaomoji') {
-            if (kaoPopIsOpen()) closeKaomojiPopup();
-            else openKaomojiPopup(chip);
-            return;
-        }
-        closeKaomojiPopup();
-        currentStickerCategory = id;
-        if (id === 'kaomoji') currentKaomojiCat = -1;
-        renderStickerCategories();
-        renderStickerGrid();
-    });
+    if (categoryBar && !categoryBar.__stkBound) {
+        categoryBar.__stkBound = true;
+        categoryBar.addEventListener('click', (e) => {
+            const chip = e.target.closest('.sticker-category-item');
+            if (!chip) return;
+            const id = chip.dataset.category || '';
+            if (currentStickerMode === 'kaomoji') {
+                const idx = parseInt(id.replace('kao:', ''), 10);
+                currentKaomojiCat = isNaN(idx) ? -1 : idx;
+            } else {
+                currentStickerCategory = id;
+            }
+            renderStickerCategories();
+            renderStickerGrid();
+        });
+    }
 
-    stickerToggleBtn.addEventListener('click', (e) => {
-        e.preventDefault();
+    const toggleStickerPanel = (ev) => {
+        if (ev) ev.preventDefault();
         const msgInput = document.getElementById('message-input');
-        const isKeyboardOpen = (document.activeElement === msgInput);
-
         if (msgInput) msgInput.blur(); // 强制收起键盘
 
-        if (isKeyboardOpen) {
-             // 键盘 -> 面板：无动画
-             showPanel('sticker', true);
-        } else {
-            if (chatExpansionPanel.classList.contains('visible') && panelStickerArea.style.display !== 'none') {
-                showPanel('none'); // 面板 -> 关闭：默认有动画
-            } else {
-                // 关闭 -> 面板 或 面板(功能) -> 面板(表情)：默认有动画
-                showPanel('sticker');
-            }
+        const panel = document.getElementById('chat-expansion-panel');
+        const area = document.getElementById('panel-sticker-area');
+        const shownSticker = !!(panel && panel.classList.contains('visible') && area && area.style.display !== 'none');
+
+        if (shownSticker) {
+            showPanel('none');           // 再点一次表情图标：收起
+            return;
         }
-    });
+        currentStickerMode = 'sticker';  // 打开先落在「表情包」，颜文字入口在面板顶部右侧
+        showPanel('sticker');            // 关闭 -> 打开 / 功能面板 -> 表情面板
+    };
+
+    if (stickerToggleBtn && !stickerToggleBtn.__stkBound) {
+        stickerToggleBtn.__stkBound = true;
+        stickerToggleBtn.addEventListener('click', toggleStickerPanel);
+    }
+    syncStickerDock();
 }
 
 // —— 颜文字分类浮层（贴在面板上方，液态玻璃）——
@@ -214,56 +277,62 @@ function renderStickerCategories() {
     if (!bar) return;
     bar.innerHTML = '';
 
-    const groups = [...new Set(db.myStickers.map(s => s.group).filter(g => g))];
+    let categories = [];
+    if (currentStickerMode === 'kaomoji') {
+        const list = kaoList();
+        if (currentKaomojiCat < -1 || currentKaomojiCat >= list.length) currentKaomojiCat = -1;
+        categories = [
+            { id: 'kao:-1', name: '全部' },
+            ...list.map((cat, idx) => ({ id: 'kao:' + idx, name: cat.name || ('分组' + (idx + 1)) }))
+        ];
+    } else {
+        const groups = stickerGroupList();
+        const jj = groups.find(isJjwxcStickerGroup);
+        const created = groups.filter(g => !isJjwxcStickerGroup(g) && g !== '全部');
+        categories.push({ id: STK_FAV_ID, name: '收藏', fav: true });
+        if (jj) categories.push({ id: jj, name: '晋江', builtin: true });
+        created.forEach(g => categories.push({ id: g, name: g }));
+        if (db.myStickers.some(s => !s.group)) categories.push({ id: 'ungrouped', name: '未分类' });
+        if (!categories.some(c => c.id === currentStickerCategory)) {
+            currentStickerCategory = stickerDefaultCategory();
+        }
+    }
 
-    const categories = [
-        { id: 'kaomoji', name: '颜文字' },
-        { id: 'all', name: '全部' },
-        ...groups.map(g => ({ id: g, name: g })),
-        { id: 'ungrouped', name: '未分类' }
-    ];
-
-    if (!categories.some(c => c.id === currentStickerCategory)) currentStickerCategory = 'all';
-
+    const activeId = currentStickerMode === 'kaomoji' ? ('kao:' + currentKaomojiCat) : currentStickerCategory;
     categories.forEach(cat => {
-        const item = document.createElement('div');
-        item.className = `sticker-category-item ${currentStickerCategory === cat.id ? 'active' : ''}`;
-        item.textContent = cat.name;
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `sticker-category-item ${activeId === cat.id ? 'active' : ''}`;
         item.dataset.category = cat.id;
+        if (cat.fav) {
+            item.classList.add('is-fav');
+            item.innerHTML = STK_FAV_SVG;
+            item.setAttribute('aria-label', '收藏');
+            item.title = '收藏';
+        } else {
+            item.textContent = cat.name;
+        }
         bar.appendChild(item);
     });
+    renderStickerTabs();
+    syncStickerDock();
 }
 
 function renderStickerGrid() {
     const container = document.getElementById('sticker-grid-container');
     if (!container) return;
     container.innerHTML = '';
+    container.className = 'sticker-grid';
 
-    if (currentStickerCategory === 'kaomoji') {
-        container.className = 'sticker-grid kao';
-
+    if (currentStickerMode === 'kaomoji') {
+        container.classList.add('kao');
         const items = kaomojiItemsToShow();
-        const line = document.createElement('div');
-        line.className = 'kao-mode-line';
-        const text = document.createElement('span');
-        text.textContent = currentKaomojiCat === -1
-            ? '全部'
-            : ((kaoList()[currentKaomojiCat] || {}).name || '该分类');
-        line.appendChild(text);
-        container.appendChild(line);
-
-        if (!items.length) {
-            const empty = document.createElement('p');
-            empty.className = 'sticker-empty';
-            empty.textContent = '这一类还没有颜文字';
-            container.appendChild(empty);
-            return;
-        }
-
+        if (!items.length) return;
         const grid = document.createElement('div');
         grid.className = 'kaomoji-grid';
         items.forEach(k => {
             const item = document.createElement('button');
+            item.type = 'button';
             item.className = 'kaomoji-item';
             item.textContent = k;
             item.addEventListener('click', () => {
@@ -282,22 +351,30 @@ function renderStickerGrid() {
         return;
     }
 
-    container.className = 'sticker-grid';
+    // 收藏：先占位，不做任何表情（空白页）
+    if (currentStickerCategory === STK_FAV_ID) {
+        container.classList.add('is-empty');
+        return;
+    }
 
     let stickersToShow = [];
-    if (currentStickerCategory === 'all') {
-        stickersToShow = [...db.myStickers];
-    } else if (currentStickerCategory === 'ungrouped') {
+    if (currentStickerCategory === 'ungrouped') {
         stickersToShow = db.myStickers.filter(s => !s.group);
     } else {
         stickersToShow = db.myStickers.filter(s => s.group === currentStickerCategory);
     }
 
-    if (stickersToShow.length === 0) {
-        const empty = document.createElement('p');
-        empty.className = 'sticker-empty';
-        empty.textContent = '这一组还没有表情';
-        container.appendChild(empty);
+    const isJj = isJjwxcStickerGroup(currentStickerCategory);
+    if (isJj) container.classList.add('is-jjwxc');
+
+    if (!stickersToShow.length) {
+        // 分组被删/失效时退回默认分组；正常空分组保持空白，不加提示文案
+        const known = stickerGroupList();
+        if (currentStickerCategory !== 'ungrouped' && !known.includes(currentStickerCategory)) {
+            currentStickerCategory = stickerDefaultCategory();
+            renderStickerCategories();
+            renderStickerGrid();
+        }
         return;
     }
 
@@ -307,10 +384,11 @@ function renderStickerGrid() {
 
         const img = document.createElement('img');
         img.src = sticker.data;
-        img.alt = sticker.name;
+        img.alt = sticker.name || '';
+        img.draggable = false;
         const name = document.createElement('span');
         name.className = 'sticker-item-name';
-        name.textContent = sticker.name;
+        name.textContent = sticker.name || '';
 
         item.appendChild(img);
         item.appendChild(name);
@@ -326,12 +404,21 @@ window.MieStickerPanel = {
         closeKaomojiPopup();
         renderStickerCategories();
         renderStickerGrid();
+        syncStickerDock();
     },
     refreshKaomoji() {
         currentKaomojiCat = -1;
         refreshKaomojiPool();
         closeKaomojiPopup();
+        renderStickerCategories();
         renderStickerGrid();
+        syncStickerDock();
+    },
+    syncDock() {
+        syncStickerDock();
+    },
+    setMode(mode) {
+        setStickerMode(mode);
     }
 };
 

@@ -475,7 +475,7 @@ const chatSettingsHtml = `
 
                         <button data-a-hide type="button" class="kkt-danger-btn" id="block-char-btn" style="display:none">拉黑好友</button>
                         <button type="button" class="kkt-danger-btn" id="clear-chat-history-btn">清空聊天记录</button>
-                        <button type="button" class="kkt-danger-btn" id="delete-character-btn" style="display:none">删除角色</button>
+                        <button type="button" class="kkt-danger-btn" id="delete-character-btn" style="display:none">删除好友</button>
                     </div>
 
                     <!-- 【专属】Tab 内容 -->

@@ -413,16 +413,36 @@ body.c-mode #mist-splash-overlay {
 }
 #c-app .c-pk.opened { background: #fbd3a3; }
 
-/* ==================== 输入中提示 ==================== */
-#c-app #c-typing {
-    color: #888;
-    font-size: calc(13px * var(--app-font-scale, 1));
-    padding: 0 0 4px 60px;
-    height: 20px;
-    flex: none;
-    visibility: hidden;
+/* ==================== 输入中提示（顶栏角色名切换成「对方正在输入中...」） ==================== */
+#c-app #c-name.c-title-typing {
+    display: inline-flex;
+    align-items: baseline;
+    max-width: 66vw;
 }
-#c-app #c-typing.on { visibility: visible; }
+#c-app .c-type-dots {
+    display: inline-flex;
+    width: 1.05em;
+    margin-left: 1px;
+    font-weight: inherit;
+    line-height: inherit;
+}
+#c-app .c-type-dots i {
+    font-style: normal;
+    opacity: 1;
+}
+#c-app .c-type-dots i:nth-child(2) { animation: cTypeDot2 1.2s infinite; }
+#c-app .c-type-dots i:nth-child(3) { animation: cTypeDot3 1.2s infinite; }
+@keyframes cTypeDot2 {
+    0%, 18% { opacity: 0; }
+    34%, 90% { opacity: 1; }
+    100% { opacity: 0; }
+}
+@keyframes cTypeDot3 {
+    0%, 44% { opacity: 0; }
+    64%, 90% { opacity: 1; }
+    100% { opacity: 0; }
+}
+#c-app .c-title small:empty { display: none; }
 
 /* ==================== 底部升起的面板（☺ 表情 / ＋ 功能集，微信同款抽屉） ==================== */
 #c-app .c-sheet {
@@ -495,7 +515,7 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-em-cat svg { width: 24px; height: 24px; }
 #c-app .c-em-kao { font-size: calc(13px * var(--app-font-scale, 1)); }
 /* --- 表情：内容（微信截图：左右 17、小标题 14px 深灰、一格 52x48、图 30） --- */
-#c-app .c-em-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 17px 60px; }
+#c-app .c-em-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 17px 54px; }
 #c-app .c-em-sec { font-size: calc(14px * var(--app-font-scale, 1)); color: #5b5b5b; padding: 14px 0 12px; }
 #c-app .c-em-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
 #c-app .c-em-grid img { width: 100%; height: 44px; object-fit: contain; cursor: pointer; }
@@ -603,7 +623,7 @@ body.c-mode #mist-splash-overlay {
 #c-app .c-fn-dots i { width: 6px; height: 6px; border-radius: 50%; background: #d0d0d0; }
 #c-app .c-fn-dots i.on { background: #111; }
 
-/* ==================== 底部输入栏（purr：footer + ☺/＋/发送） ==================== */
+/* ==================== 底部输入栏（purr：footer + ☺/＋） ==================== */
 #c-app .c-foot {
     flex: none;
     background: #f7f7f7;
@@ -691,19 +711,6 @@ body.c-mode #mist-splash-overlay {
     justify-content: center;
 }
 #c-app .c-mic svg { width: 32px; height: 32px; display: block; }
-#c-app .c-send {
-    height: 40px;
-    min-width: 56px;
-    border: none;
-    border-radius: 6px;
-    background: #07c160;
-    color: #fff;
-    font-size: calc(15px * var(--app-font-scale, 1));
-    padding: 0 14px;
-    cursor: pointer;
-    flex: none;
-    display: none;
-}
 
 /* ==================== 按住说话（语音模式） ==================== */
 #c-app .c-hold {
@@ -989,7 +996,7 @@ body.c-mode #mist-splash-overlay {
     font-family: inherit;
     cursor: pointer;
 }
-#c-app .c-lrow:active { background: #ececec; }
+#c-app .c-lrow:active { background: #efefef; }
 /* 长按弹菜单：别选中一行字、别弹系统长按菜单；按住期间给点反馈 */
 #c-app .c-lrow {
     -webkit-user-select: none;
@@ -1126,7 +1133,7 @@ body.c-mode #mist-splash-overlay {
 /* ==================== 朋友圈（发现） ==================== */
 #c-app .c-cover {
     position: relative;
-    height: 260px;
+    height: 350px;
     background: linear-gradient(160deg, #ffcf8f, #ff9a6b 60%, #c870ff) center/cover no-repeat;
 }
 #c-app .c-own {
@@ -2150,7 +2157,7 @@ body > .modal-overlay.visible { position: fixed; inset: 0; width: 100%; height: 
 }
 #c-app .c-page.c-mopage #c-page-body { padding-top: 0; }
 #c-app .c-cover {
-    height: 353px;
+    height: 350px;
     overflow: visible;
 }
 #c-app .c-cover::after {
@@ -3857,7 +3864,7 @@ body > .modal-overlay.visible { position: fixed; inset: 0; width: 100%; height: 
 }
 #c-app .c-rmo-hav {
     position: absolute; right: 16px; bottom: -23px; width: 66px; height: 66px;
-    border: 2px solid #ffffff; border-radius: 6px; overflow: hidden; background: #d8d8d8;
+    border: none; border-radius: 6px; overflow: hidden; background: #d8d8d8;
     box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
 }
 #c-app .c-rmo-hav .c-av2 { width: 100%; height: 100%; border-radius: 4px; font-size: calc(24px * var(--app-font-scale, 1)); }
@@ -5136,6 +5143,96 @@ body.c-mode #member-af-picker-overlay { z-index: 1600 !important; }
 #c-app .c-rd-ta { min-height: 120px; padding: 0; line-height: 1.55; resize: vertical; }
 #c-app .c-rd-box input[type=number]::-webkit-inner-spin-button,
 #c-app .c-rd-box input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ==================== C 角色资料 / 聊天设置 / 显示与美化（同步 PHONE 设置项） ==================== */
+#c-app .c-set-sec {
+    padding: 14px 16px 7px;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    line-height: 1.3;
+    color: #8a8a8a;
+}
+#c-app .c-set-sec:first-child { padding-top: 8px; }
+#c-app .c-rd.c-rd-ingrp { padding: 0 12px 8px; }
+#c-app .c-gs-av-thumb.c-gs-miniav {
+    width: 40px; height: 40px;
+    flex: none;
+    margin-left: auto;
+    margin-right: 4px;
+}
+#c-app .c-gs-av-thumb.c-gs-miniav .c-av2 {
+    width: 40px; height: 40px;
+    border-radius: 6px;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    overflow: hidden;
+}
+#c-app .c-gs-av-thumb.c-gs-miniav .c-av2 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#c-app .c-set-ta {
+    display: block;
+    width: 100%;
+    min-height: 84px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #191919;
+    font-family: inherit;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    line-height: 1.5;
+    resize: vertical;
+    box-sizing: border-box;
+}
+#c-app .c-set-ta-sm { min-height: 56px; }
+#c-app .c-set-ta::placeholder { color: #b2b2b2; }
+#c-app .c-set-pair {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 0 2px;
+}
+#c-app .c-set-pair input {
+    width: 66px;
+    height: 32px;
+    border: none;
+    border-radius: 6px;
+    background: #f2f2f2;
+    color: #191919;
+    font-family: inherit;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    text-align: center;
+    outline: none;
+    -webkit-appearance: none;
+}
+#c-app .c-set-pair span { font-size: calc(14px * var(--app-font-scale, 1)); color: #8a8a8a; }
+#c-app .c-gs-unit { font-size: calc(14px * var(--app-font-scale, 1)); color: #8a8a8a; flex: none; }
+#c-app .c-set-sndrow .c-set-sndsel { flex: 1 1 auto; max-width: none; min-width: 0; }
+#c-app .c-set-sndrow .c-gs-minibtn { flex: none; }
+#c-app .c-set-prow { cursor: default; }
+#c-app .c-set-prow .c-set-papply {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+}
+#c-app .c-set-prow .c-set-papply .c-gs-lb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#c-app .c-set-prow .c-gs-minibtn { flex: none; }
+#c-app .c-set-see { padding: 6px 0 18px; }
+#c-app .c-set-see > div + div { margin-top: 12px; }
+#c-app .c-gs-grp > .c-rs-frow:first-child { border-top: none; }
+#c-app[data-c-theme="night"] .c-set-sec { color: #7f7f7f; }
+#c-app[data-c-theme="night"] .c-set-ta { color: #f0f0f0; }
+#c-app[data-c-theme="night"] .c-set-ta::placeholder { color: #666666; }
+#c-app[data-c-theme="night"] .c-set-pair input { background: #242424; color: #f0f0f0; }
+#c-app[data-c-theme="night"] .c-set-pair span,
+#c-app[data-c-theme="night"] .c-gs-unit { color: #7f7f7f; }
+#c-app[data-c-theme="night"] .c-set-prow .c-set-papply { color: #f0f0f0; }
+
 #c-app[data-c-theme="night"] .c-page.c-roledata { background: #111111; }
 #c-app[data-c-theme="night"] .c-page.c-roledata .c-header { background: #111111; color: #f0f0f0; }
 #c-app[data-c-theme="night"] .c-page.c-roledata .c-title span,
@@ -7266,3 +7363,528 @@ body.c-mode #keepsake-screen.c-wx.c-ks-night .c-ks-det-dots b { background: #3a3
 body.c-mode #keepsake-screen.c-wx.c-ks-night .c-ks-rec-day { color: #8a8a8a; border-bottom-color: #2c2c2c; }
 body.c-mode #keepsake-screen.c-wx.c-ks-night .c-ks-rec-title { color: #e5e5e5; }
 body.c-mode #keepsake-screen.c-wx.c-ks-night .c-ks-rec-prev-line { color: #9a9a9a; }
+
+/* ===== 微信(C)模式聊天页左边缘右滑返回微信主页（20261227swipe2） =====
+   和 PHONE 模式同一套手势：只移动当前聊天页，下层微信主页固定不动；
+   拖动时把隐藏的 #c-hv 临时摆出来垫在下面，手势结束由 JS 立刻回收类名。 */
+#c-app #c-hv.chat-swipe-under {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 20;
+    pointer-events: none;
+}
+#c-app #c-cv.chat-swipe-dragging {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 30;
+    pointer-events: none;
+    will-change: transform;
+}
+
+/* ===== 微信(C)模式：会话列表点角色 → 聊天页推入转场（20261227push1） =====
+   新页从右侧滑入 350ms；旧页同时向左后退 90px 并压暗 25%；返回时反向。
+   只动 transform + 伪元素 opacity，动画结束由 JS 撤掉 c-route-* 类名。 */
+#c-app.c-route-anim {
+    overflow: hidden;
+}
+#c-app.c-route-anim .c-view {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+#c-app.c-route-anim #c-hv { z-index: 20; }
+#c-app.c-route-anim #c-cv { z-index: 30; }
+#c-app.c-route-anim #c-hv::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 200;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+}
+/* 初始态（未加 c-route-go） */
+#c-app.c-route-anim.c-route-fwd #c-cv { transform: translate3d(100%, 0, 0); }
+#c-app.c-route-anim.c-route-fwd #c-hv { transform: translate3d(0, 0, 0); }
+#c-app.c-route-anim.c-route-back #c-cv { transform: translate3d(0, 0, 0); }
+#c-app.c-route-anim.c-route-back #c-hv { transform: translate3d(-90px, 0, 0); }
+#c-app.c-route-anim.c-route-back #c-hv::after { opacity: .25; }
+/* 动画进行态 */
+#c-app.c-route-anim.c-route-go .c-view {
+    transition: transform 350ms cubic-bezier(.32, .72, 0, 1);
+    will-change: transform;
+}
+#c-app.c-route-anim.c-route-go #c-hv::after {
+    transition: opacity 350ms cubic-bezier(.32, .72, 0, 1);
+    will-change: opacity;
+}
+#c-app.c-route-anim.c-route-fwd.c-route-go #c-cv { transform: translate3d(0, 0, 0); }
+#c-app.c-route-anim.c-route-fwd.c-route-go #c-hv { transform: translate3d(-90px, 0, 0); }
+#c-app.c-route-anim.c-route-fwd.c-route-go #c-hv::after { opacity: .25; }
+#c-app.c-route-anim.c-route-back.c-route-go #c-cv { transform: translate3d(100%, 0, 0); }
+#c-app.c-route-anim.c-route-back.c-route-go #c-hv { transform: translate3d(0, 0, 0); }
+#c-app.c-route-anim.c-route-back.c-route-go #c-hv::after { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+    #c-app.c-route-anim.c-route-go .c-view,
+    #c-app.c-route-anim.c-route-go #c-hv::after { transition: none !important; }
+}
+/* 转场期间聊天页必须是不透明底，否则滑入时能透过它看到底下的会话列表 */
+#c-app.c-route-anim #c-cv { background-color: #ededed; }
+#c-app.c-route-anim[data-c-theme="night"] #c-cv { background-color: #111111; }
+/* ===== 朋友圈上半部分改版（20261227mom2）：封面占满顶部含顶栏，白色返回/相机叠在封面上，昵称加大放头像左侧 ===== */
+#c-app .c-page.c-mopage .c-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom: none;
+    box-shadow: none;
+    pointer-events: none;
+}
+#c-app .c-page.c-mopage .c-header .c-hbtn { pointer-events: auto; }
+#c-app .c-page.c-mopage .c-header .c-title { display: none; }
+#c-app .c-page.c-mopage #c-page-l,
+#c-app .c-page.c-mopage #c-page-r,
+#c-app .c-page.c-mopage #c-page-l svg,
+#c-app .c-page.c-mopage #c-page-r svg { color: #ffffff; }
+#c-app .c-page.c-mopage #c-page-l svg,
+#c-app .c-page.c-mopage #c-page-r svg { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .35)); }
+#c-app[data-c-theme="night"] .c-page.c-mopage .c-header {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+#c-app .c-page.c-mopage #c-page-body { padding-top: 0; }
+#c-app .c-cover-name {
+    right: 90px;
+    bottom: 14px;
+    max-width: calc(100% - 180px);
+    font-size: calc(20px * var(--app-font-scale, 1));
+    font-weight: 500;
+    color: #ffffff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+#c-app .c-cover-avatar {
+    right: 14px;
+    bottom: -22px;
+    width: 64px;
+    height: 64px;
+    transform: none;
+}
+#c-app .c-cover-avatar .c-av2 {
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    font-size: calc(26px * var(--app-font-scale, 1));
+}#c-app .c-page.c-mopage #c-page-l svg { width: 26px; height: 26px; }
+#c-app .c-page.c-mopage #c-page-l svg polyline { stroke-width: 2.4; }
+#c-app .c-page.c-mopage #c-page-r svg { width: 26px; height: 26px; }
+/* 朋友圈顶栏图标位置/尺寸对齐参考图 */
+#c-app .c-page.c-mopage #c-page-l { left: 1px; }
+#c-app .c-page.c-mopage #c-page-r { right: 5px; }
+#c-app .c-page.c-mopage #c-page-l svg { width: 28px; height: 28px; filter: none; }
+#c-app .c-page.c-mopage #c-page-l svg polyline { stroke-width: 2.6; }
+#c-app .c-page.c-mopage #c-page-r svg { width: 22px; height: 22px; filter: none; }
+/* ==========================================================================
+   朋友圈动态排版对齐参考图（C 模式）：留白 / 头像 / 字号 / 单图比例 / 两个点菜单 / 点赞评论区
+   ========================================================================== */
+#c-app .c-mlist { background: #ffffff; padding: 0 0 18px; }
+#c-app .c-mlist .c-mo {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 17px 24px 19px;
+    background: #ffffff;
+    border-bottom: none;
+}
+#c-app .c-mlist .c-mo:first-child { padding-top: 18px; }
+#c-app .c-mo > .c-av2.sm {
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    border-radius: 4px;
+    flex: none;
+    font-size: calc(16px * var(--app-font-scale, 1));
+}
+#c-app .c-mobd { flex: 1; min-width: 0; }
+#c-app .c-monm {
+    margin: 0 0 3px;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    font-weight: 600;
+    line-height: 1.32;
+    letter-spacing: 0;
+    color: #576b95;
+}
+#c-app .c-motx {
+    margin: 0;
+    font-size: calc(16px * var(--app-font-scale, 1));
+    line-height: 1.48;
+    letter-spacing: 0;
+    color: #191919;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+#c-app .c-moimgs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 9px 0 0;
+    padding: 0;
+    max-width: 240px;
+    width: auto;
+}
+#c-app .c-moimgs.solo { display: block; grid-template-columns: 1fr; max-width: 100%; width: auto; }
+#c-app .c-moimgs.solo.c-mo-vidwrap { max-width: 170px; }
+#c-app .c-moimgs img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 4px;
+    display: block;
+    cursor: pointer;
+}
+/* 单图按原图比例显示，只限制最大宽高（横图/竖图/长图都不裁切） */
+#c-app .c-moimgs.solo > img {
+    width: auto;
+    height: auto;
+    max-width: 170px;
+    max-height: 240px;
+    aspect-ratio: auto;
+    object-fit: contain;
+    border-radius: 4px;
+}
+#c-app .c-moftr {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 11px;
+    min-height: 20px;
+    transform: none;
+}
+#c-app .c-motm {
+    font-size: calc(13px * var(--app-font-scale, 1));
+    line-height: 20px;
+    color: #b2b2b2;
+    letter-spacing: 0;
+}
+#c-app .c-movis {
+    font-size: calc(11px * var(--app-font-scale, 1));
+    line-height: 1.25;
+    color: #b2b2b2;
+    border: 1px solid #e5e5e5;
+    border-radius: 3px;
+    padding: 1px 5px;
+}
+#c-app .c-moact {
+    margin-left: auto;
+    width: 38px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: #f7f7f7;
+    color: #576b95;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    cursor: pointer;
+}
+#c-app .c-moact svg { width: 20px; height: 20px; }
+#c-app .c-moeng {
+    margin: 9px 0 0;
+    width: 100%;
+    padding: 0;
+    transform: none;
+    background: #f7f7f7;
+    border-radius: 6px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+#c-app .c-moeng .c-molk,
+#c-app .c-moeng .c-mocm {
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    font-size: calc(14px * var(--app-font-scale, 1));
+    line-height: 1.56;
+    color: #576b95;
+}
+#c-app .c-moeng .c-molk { display: flex; align-items: center; gap: 6px; padding: 9px 11px; }
+#c-app .c-moeng .c-molk:not(:last-child) {
+    padding-bottom: 8px;
+    margin-bottom: 0;
+    border-bottom: 0.5px solid #ededed;
+}
+#c-app .c-moeng .c-molk svg { width: 14px; height: 14px; flex: none; color: #8793ab; }
+#c-app .c-moeng .c-molk span { color: #576b95; }
+#c-app .c-moeng .c-mocm { margin-top: 0; padding: 9px 11px 10px; }
+#c-app .c-moeng .c-mocm > div { color: #576b95; }
+#c-app .c-moeng .c-mocm > div + div { margin-top: 5px; }
+#c-app .c-moeng .c-mocm:first-child { margin-top: 0; }
+#c-app .c-moeng .c-moctx { color: #333333; }
+
+/* 朋友圈「··」操作菜单：横向深灰条（赞 / 评论），贴在按钮左侧，右侧小三角指向按钮 */
+#c-app .c-mo-menu {
+    position: fixed;
+    display: flex;
+    align-items: center;
+    height: 38px;
+    padding: 0 2px;
+    background: #4b4b4b;
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .28);
+    z-index: 80;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+#c-app .c-mo-menu::after {
+    content: '';
+    position: absolute;
+    right: -4px;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    margin-top: -4.5px;
+    background: #4b4b4b;
+    transform: rotate(45deg);
+    border-radius: 1px;
+}
+#c-app .c-mo-menu.right::after { right: auto; left: -4px; }
+#c-app .c-mo-menu button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    padding: 0 14px;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#c-app .c-mo-menu button + button::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 1px;
+    height: 18px;
+    margin-top: -9px;
+    background: rgba(255, 255, 255, .18);
+}
+#c-app .c-mo-menu button:active { background: rgba(0, 0, 0, .18); }
+#c-app .c-mo-menu .c-mo-menu-ic {
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: #ffffff;
+}
+#c-app .c-mo-menu .c-mo-menu-ic svg { width: 18px; height: 18px; display: block; }
+#c-app .c-mo-menu button.danger .c-mo-menu-t { color: #ff6b63; }
+
+/* 夜间模式对应调整 */
+#c-app[data-c-theme="night"] .c-mlist,
+#c-app[data-c-theme="night"] .c-mlist .c-mo { background-color: #1a1a1a; }
+#c-app[data-c-theme="night"] .c-mlist .c-mo { border-bottom: none; }
+#c-app[data-c-theme="night"] .c-motm { color: #888888; }
+#c-app[data-c-theme="night"] .c-moact { background: #2c2c2c; color: #8b95a1; }
+#c-app[data-c-theme="night"] .c-moeng { background-color: #2c2c2c; }
+#c-app[data-c-theme="night"] .c-moeng .c-molk:not(:last-child) { border-bottom-color: #383838; }
+#c-app[data-c-theme="night"] .c-moeng .c-molk span,
+#c-app[data-c-theme="night"] .c-moeng .c-molk svg { color: #7b90b2; }
+#c-app[data-c-theme="night"] .c-moeng .c-moctx { color: rgba(232, 232, 232, 0.85); }
+#c-app[data-c-theme="night"] .c-mo-menu { background: #3d3d3d; }
+#c-app[data-c-theme="night"] .c-mo-menu::after { background: #3d3d3d; }
+
+/* ===== 微信模式表情面板改版（20261227emo1）：去顶部分割线、分类行=搜索/表情/收藏/自建包、包内5列图文网格 ===== */
+#c-app .c-sheet { --c-sheet-h: 400px; }
+#c-app #c-panel { background: #ececec; }
+#c-app #c-panel .c-sheet-in {
+    padding-top: 0;
+    border-top: none;
+    background: #ececec;
+}
+#c-app #c-panel .c-sheet-in:before { display: none; }
+#c-app .c-em-grab {
+    flex: none;
+    position: relative;
+    height: 18px;
+    background: #ececec;
+}
+#c-app .c-em-grab:before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 38px;
+    height: 4px;
+    margin-left: -19px;
+    border-radius: 2px;
+    background: #d3d3d3;
+}
+#c-app .c-em-cats {
+    padding: 8px 8px;
+    gap: 8px;
+    background: #f6f6f6;
+    border-bottom: none;
+}
+#c-app .c-em-cat {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+}
+#c-app .c-em-cat.on { background: #ffffff; }
+#c-app .c-em-cat svg { width: 28px; height: 28px; }
+#c-app .c-em-cat img { width: 25px; height: 25px; border-radius: 5px; }
+#c-app .c-em-cat.on img { width: 26px; height: 26px; }
+#c-app .c-em-body {
+    background: #ececec;
+    padding: 0 17px 54px;
+}
+#c-app .c-em-sec { color: #666; padding: 14px 0 12px; }
+/* 自建表情包：标题 + 5 列图文网格 */
+#c-app .c-em-packhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 14px;
+}
+#c-app .c-em-packname {
+    font-size: calc(17px * var(--app-font-scale, 1));
+    color: #555555;
+    font-weight: 400;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#c-app .c-em-packgrid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    column-gap: 8px;
+    row-gap: 20px;
+    padding-bottom: 10px;
+}
+#c-app .c-em-packcell {
+    border: none;
+    background: none;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+}
+#c-app .c-em-packcell:active { opacity: .72; }
+#c-app .c-em-packcell img {
+    width: 100%;
+    height: 68px;
+    object-fit: contain;
+    pointer-events: none;
+    -webkit-user-drag: none;
+}
+#c-app .c-em-packcell span {
+    margin-top: 7px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: calc(12px * var(--app-font-scale, 1));
+    color: #666666;
+    line-height: 1.25;
+}
+/* 搜索页 */
+#c-app .c-em-searchbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    margin: 12px 0 2px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #888888;
+}
+#c-app .c-em-searchbar svg { width: 18px; height: 18px; flex: none; }
+#c-app #c-em-search-inp {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #111111;
+    font-family: inherit;
+    font-size: calc(15px * var(--app-font-scale, 1));
+}
+#c-app #c-em-search-inp::placeholder { color: #9a9a9a; }
+@media (max-height: 660px) {
+    #c-app .c-sheet { --c-sheet-h: 330px; }
+}
+
+/* 20261227emo7：按微信参考图分块设色：底栏/分类行 #f6f6f6，表情内容区 #ececec */
+#c-app .c-foot {
+    border-top: none;
+    background: #f6f6f6;
+}
+#c-app .c-em-cats {
+    border-bottom: none;
+    background: #f6f6f6;
+}
+/* 20261227pat1：双击角色头像拍一拍 · 头像往左歪再往右歪晃一下（仿微信） */
+@keyframes cPatWobble {
+    0% { transform: translateX(0) rotate(0deg) scale(1); }
+    16% { transform: translateX(-4px) rotate(-12deg) scale(.92); }
+    36% { transform: translateX(-4px) rotate(10deg) scale(.92); }
+    56% { transform: translateX(-2px) rotate(-7deg) scale(.95); }
+    76% { transform: translateX(-1px) rotate(3deg) scale(.98); }
+    100% { transform: translateX(0) rotate(0deg) scale(1); }
+}
+#c-app .c-av.c-pat-wobble {
+    transform-origin: 50% 50%;
+    animation: cPatWobble .58s ease-in-out both;
+    will-change: transform;
+}
+/* 聊天设置 · 提示音行：标签不截断，下拉自适应剩余宽度 */
+#c-app .c-set-sndrow .c-gs-lb { flex: 0 0 auto; overflow: visible; text-overflow: clip; }
+#c-app .c-set-sndrow .c-set-sndsel { padding-left: 6px; padding-right: 2px; }

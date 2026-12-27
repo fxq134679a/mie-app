@@ -1,8 +1,10 @@
 // --- 聊天存档与分支 ---
 
 const CHAT_ARCHIVE_META_KEYS = new Set([
-    'id', 'archives', 'activeArchiveId', 'isPinned', 'unreadCount', 'cHidden',
-    'realName', 'remarkName', 'name', 'avatar', 'folderId', 'folderIds', 'ksCover'
+    'id', 'archives', 'activeArchiveId', 'isPinned', 'unreadCount', 'cHidden', 'chatRestoredAt',
+    'realName', 'remarkName', 'name', 'avatar', 'folderId', 'folderIds', 'ksCover',
+    'friendRemoved', 'friendDeletedAt', 'friendDeleteToken', 'friendRequest', 'friendRelationPrompt',
+    'friendRelationLog'
 ]);
 
 function cloneArchiveValue(value) {

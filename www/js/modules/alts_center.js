@@ -32,12 +32,17 @@
         const introZh = String(req.introZh || '').trim();
         const introHtml = esc(intro) + (introZh && introZh !== intro ? `<div class="alt-req-trans">${esc(introZh)}</div>` : '');
         const isBig = !!req.isBigAccount;
+        const isFriend = req.kind === 'friend_restore';
         const tag = isBig ? '<span class="alt-req-tag">本人</span>' : '';
+        const editable = !isBig && !isFriend;
+        const acceptAct = isFriend ? 'friend-accept' : 'accept';
+        const rejectAct = isFriend ? 'friend-reject' : 'ignore';
+        const rejectText = isFriend ? '拒绝' : '忽略';
         return `
         <div class="alt-req-card" data-req="${esc(req.id)}">
-            <div class="alt-req-avwrap${isBig ? '' : ' editable'}" ${isBig ? '' : 'data-act="avatar" title="给 TA 换个头像"'}>
+            <div class="alt-req-avwrap${editable ? ' editable' : ''}" ${editable ? 'data-act="avatar" title="给 TA 换个头像"' : ''}>
                 <img class="alt-req-av" src="${esc(req.avatar || 'https://i.postimg.cc/GtbTnxhP/o-o-1.jpg')}" alt="">
-                ${isBig ? '' : '<span class="alt-req-avedit">换</span>'}
+                ${editable ? '<span class="alt-req-avedit">换</span>' : ''}
             </div>
             <div class="alt-req-main">
                 <div class="alt-req-name">${esc(req.name)}${tag}</div>
@@ -45,8 +50,8 @@
                 <div class="alt-req-meta">${esc(viaText(req))} · ${timeAgo(req.createdAt)}</div>
             </div>
             <div class="alt-req-acts">
-                <button type="button" class="alt-req-btn ok" data-act="accept">${isBig ? '解除拉黑' : '接受'}</button>
-                <button type="button" class="alt-req-btn" data-act="ignore">忽略</button>
+                <button type="button" class="alt-req-btn ok" data-act="${acceptAct}">接受</button>
+                <button type="button" class="alt-req-btn" data-act="${rejectAct}">${rejectText}</button>
             </div>
         </div>`;
     }
@@ -72,7 +77,13 @@
         const body = document.getElementById('alt-requests-body');
         if (!body || !window.MieAlts) return;
         const A = window.MieAlts;
-        const pend = A.pendingRequests();
+        if (window.MieFriendRelation && typeof window.MieFriendRelation.tickDue === 'function') {
+            try { window.MieFriendRelation.tickDue(true); } catch (e) { }
+        }
+        const pendAlt = A.pendingRequests();
+        const pendFriend = (window.MieFriendRelation && typeof window.MieFriendRelation.pendingRequests === 'function')
+            ? window.MieFriendRelation.pendingRequests() : [];
+        const pend = pendFriend.concat(pendAlt);
         const ign = A.requests().filter(r => r.status === 'ignored');
 
         let html = '';
@@ -87,11 +98,17 @@
         }
 
         body.innerHTML = html;
+        try { refreshBadge(); } catch (e) { }
     }
 
     function refreshBadge() {
         if (!window.MieAlts) return;
-        const n = window.MieAlts.pendingRequests().length;
+        if (window.MieFriendRelation && typeof window.MieFriendRelation.tickDue === 'function') {
+            try { window.MieFriendRelation.tickDue(true); } catch (e) { }
+        }
+        const friendPend = (window.MieFriendRelation && typeof window.MieFriendRelation.pendingRequests === 'function')
+            ? window.MieFriendRelation.pendingRequests().length : 0;
+        const n = window.MieAlts.pendingRequests().length + friendPend;
         /* WeChat 模式：通讯录「新的朋友」入口红点 */
         const cBadge = document.getElementById('c-newfriend-badge');
         if (cBadge) {
@@ -209,6 +226,18 @@
         const id = card && card.dataset.req;
         if (!id) return;
         const act = btn.dataset.act;
+        if (act === 'friend-accept') {
+            Promise.resolve(window.MieFriendRelation && window.MieFriendRelation.acceptRequest(id))
+                .then(() => { renderRequests(); refreshBadge(); })
+                .catch(() => { });
+            return;
+        }
+        if (act === 'friend-reject') {
+            Promise.resolve(window.MieFriendRelation && window.MieFriendRelation.rejectRequest(id))
+                .then(() => { renderRequests(); refreshBadge(); })
+                .catch(() => { });
+            return;
+        }
         if (act === 'avatar') {
             avatarReqId = id;
             ensureAvatarInput().click();

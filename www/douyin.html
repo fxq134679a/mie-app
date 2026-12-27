@@ -66,23 +66,45 @@
     .full-video-viewer .video-feed { height: 100%; } /* 独立播放器无底部栏，全高 */
     .video-item { width: 100%; height: 100%; scroll-snap-align: start; position: relative; display: flex; justify-content: center; align-items: center; overflow: hidden; background: #222021; }
 
+    /* 推荐流下拉刷新：按住顶部往下拉、松手刷新 */
+    #main-feed { transition: transform .28s cubic-bezier(.22,.61,.36,1); will-change: transform; }
+    #main-feed.dy-ptr-dragging { transition: none; }
+    .dy-ptr {
+        position: absolute;
+        top: calc(env(safe-area-inset-top, 0px) + 58px);
+        left: 50%;
+        z-index: 105;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate3d(-50%, 0, 0);
+        transition: opacity .18s ease;
+    }
+    .dy-ptr.show { opacity: 1; }
+    .dy-ptr-spin { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+    .dy-ptr-spin svg { width: 26px; height: 26px; display: block; }
+    .dy-ptr.refreshing .dy-ptr-spin { animation: dyPtrSpin .78s linear infinite; }
+    @keyframes dyPtrSpin { to { transform: rotate(360deg); } }
+
     /* 首页视频舞台：16:9 横屏画面，上下留黑灰区域 */
     .media-stage { position: absolute; top: 29.6%; left: 0; width: 100%; aspect-ratio: 16 / 9; background: #000; overflow: hidden; z-index: 1; display: flex; align-items: center; justify-content: center; }
     /* 视频背景：从背景库（上传图片 / 微信 Menu 预设）随机挑选，支持图片与视频 */
     .bg-media { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; overflow: hidden; background: #0b0b0c; }
     .bg-media .bg-media-el { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; border: 0; pointer-events: none; }
     .bg-media.bg-empty { background: radial-gradient(ellipse at 50% 42%, #1d1d21 0%, #0b0b0c 72%); }
-    .media-stage .text-player-container { position: relative; width: 82%; height: 76%; min-height: 0; padding: 12px 16px; background: linear-gradient(135deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.07) 42%, rgba(255,255,255,0.13) 100%), rgba(16,16,20,0.22); -webkit-backdrop-filter: blur(24px) saturate(165%); backdrop-filter: blur(24px) saturate(165%); border-radius: 18px; border: 1px solid rgba(255,255,255,0.34); text-align: center; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 38px rgba(0,0,0,0.36), inset 0 1px 0 rgba(255,255,255,0.48), inset 0 -1px 0 rgba(255,255,255,0.10); z-index: 2; transition: transform 0.3s, opacity 0.3s; overflow: hidden; }
-    .media-stage .text-player-container::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(118deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0) 56%); }
-    .media-stage .text-player-container::after { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; z-index: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.78), transparent); }
-    .media-stage .text-line { font-size: clamp(13px, 3.6vw, 15.5px); line-height: 1.5; font-weight: 500; letter-spacing: 0.5px; opacity: 0; transition: opacity 0.6s ease, transform 0.6s ease; transform: translateY(8px) scale(0.98); position: absolute; width: 88%; max-height: 92%; overflow: hidden; text-shadow: 0 1px 3px rgba(0,0,0,0.55), 0 4px 16px rgba(0,0,0,0.32); z-index: 1; }
+    .media-stage .text-player-container { position: relative; width: 82%; height: 76%; min-height: 0; padding: 12px 16px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; border: none; text-align: center; display: flex; align-items: center; justify-content: center; box-shadow: none; z-index: 2; transition: transform 0.3s, opacity 0.3s; overflow: visible; }
+    .media-stage .text-player-container::before,
+    .media-stage .text-player-container::after { content: none; display: none; }
+    .media-stage .text-line { color: #fff; font-size: clamp(13px, 3.6vw, 15.5px); line-height: 1.55; font-weight: 600; letter-spacing: 0.5px; opacity: 0; transition: opacity 0.6s ease, transform 0.6s ease; transform: translateY(8px) scale(0.98); position: absolute; width: 88%; max-height: 92%; overflow: hidden; text-shadow: 0 1px 4px rgba(0,0,0,0.72), 0 3px 16px rgba(0,0,0,0.55); z-index: 1; }
     .media-stage .text-line.show { opacity: 1; transform: translateY(0) scale(1); }
 
     /* 竖屏视频：全屏铺满，不再留上下深灰区域，也不显示「全屏观看」 */
     .video-item.layout-fullscreen { background: #000; }
     .video-item.layout-fullscreen .media-stage { top: 0; left: 0; width: 100%; height: 100%; aspect-ratio: auto; background: #000; }
     .video-item.layout-fullscreen .media-stage::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.55) 100%); }
-    .video-item.layout-fullscreen .media-stage .text-player-container { width: 80%; height: 46%; padding: 20px 22px; border-radius: 20px; }
+    .video-item.layout-fullscreen .media-stage .text-player-container { width: 84%; height: 48%; padding: 20px 18px; border-radius: 0; }
     .video-item.layout-fullscreen .media-stage .text-line { font-size: clamp(16px, 4.5vw, 19px); line-height: 1.65; width: 88%; }
     .video-item.layout-fullscreen .fullscreen-watch-btn { display: none; }
 
@@ -1459,14 +1481,17 @@
             <div class="dy-top-tabs" id="dy-home-tabs">
                 <span id="nav-top-live" onclick="switchHomeTab('live', this)">直播</span>
                 <span id="nav-top-fol" onclick="switchHomeTab('fol', this)">关注</span>
-                <span class="active" id="nav-top-rec" onclick="switchHomeTab('rec', this)">推荐</span>
+                <span class="active" id="nav-top-rec" onclick="onRecTabClick(this)">推荐</span>
             </div>
         </div>
         <div class="btn-search" onclick="openSearch()">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </div>
-        <!-- 推荐流 -->
-        <div class="video-feed" id="main-feed" onscroll="handleFeedScroll(this, 'rec')"></div>
+        <div class="dy-ptr" id="dy-ptr" aria-hidden="true">
+            <div class="dy-ptr-spin" id="dy-ptr-spin"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,.28)" stroke-width="2.2"/><path d="M12 3a9 9 0 0 1 9 9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+        </div>
+        <!-- 推荐流（顶部下拉刷新；滑到底部不再自动生成） -->
+        <div class="video-feed" id="main-feed"></div>
         <!-- 关注流（与推荐共用顶部频道栏） -->
         <div class="video-feed" id="follow-feed" style="display:none;" onscroll="handleFeedScroll(this, 'fol')"></div>
         <!-- 附近流 -->
@@ -3140,7 +3165,7 @@ window.onload = async () => {
 
     let recVids = STATE.videos.filter(v=>v.feedContext==='rec' || !v.feedContext);
     renderFeed('main-feed', recVids, 'rec');
-    if (recVids.length === 0) askRefresh(() => generateMoreVideos('rec'));
+    initRecPullRefresh();
     refreshSearchWords();
 
     // 生日祝福逻辑
@@ -3473,6 +3498,7 @@ function requestFeedRefresh(context, keyword = null, feedEl = null) {
     }, full ? '已满 20 条' : '');
 }
 async function handleFeedScroll(el, context) {
+    if (context === 'rec') return; // 推荐流改为顶部下拉刷新，滑到底部不再触发生成
     if(isGenerating || dyConfirmPending) return;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) {
         let kw = null;
@@ -3481,10 +3507,211 @@ async function handleFeedScroll(el, context) {
     }
 }
 
+/* ============ 推荐流：顶部按住往下滑 → 松手刷新 ============ */
+const DY_PTR_TRIGGER = 58;
+const DY_PTR_MAX = 96;
+let dyPtrRefreshing = false;
+let dyPtrDrag = null;
+let dyPtrSnapTimer = 0;
+let dyPtrSuppressClickUntil = 0;
+let dyRecTopRaf = 0;
+
+function setDyPullVisual(dist) {
+    const feed = $('main-feed');
+    const ind = $('dy-ptr');
+    const spin = $('dy-ptr-spin');
+    if (!feed || !ind) return;
+    if (dist > 0) {
+        feed.classList.add('dy-ptr-dragging');
+        feed.style.transform = `translate3d(0, ${dist.toFixed(1)}px, 0)`;
+        ind.classList.add('show');
+        ind.classList.remove('refreshing');
+        ind.style.opacity = String(Math.min(1, dist / 26));
+        if (spin) {
+            spin.style.transform = `rotate(${Math.round(dist * 4.2)}deg)`;
+            spin.style.opacity = String(Math.min(1, 0.3 + dist / DY_PTR_TRIGGER * 0.7));
+        }
+    } else {
+        feed.classList.remove('dy-ptr-dragging');
+        feed.style.transform = '';
+        ind.classList.remove('show', 'refreshing');
+        ind.style.opacity = '';
+        if (spin) { spin.style.transform = ''; spin.style.opacity = ''; }
+    }
+}
+
+function dySnapBack() {
+    const feed = $('main-feed');
+    const ind = $('dy-ptr');
+    const spin = $('dy-ptr-spin');
+    if (!feed) return;
+    clearTimeout(dyPtrSnapTimer);
+    feed.classList.remove('dy-ptr-dragging');
+    feed.style.transform = '';
+    if (ind) {
+        ind.classList.remove('show', 'refreshing');
+        ind.style.opacity = '';
+    }
+    if (spin) { spin.style.transform = ''; spin.style.opacity = ''; }
+    dyPtrSnapTimer = setTimeout(() => {
+        if (dyPtrRefreshing || dyPtrDrag) return;
+        feed.style.transform = '';
+    }, 320);
+}
+
+function startDyPullRefresh() {
+    const feed = $('main-feed');
+    const ind = $('dy-ptr');
+    const spin = $('dy-ptr-spin');
+    if (!feed || dyPtrRefreshing || isGenerating) return;
+    dyPtrRefreshing = true;
+    clearTimeout(dyPtrSnapTimer);
+    feed.classList.remove('dy-ptr-dragging');
+    feed.style.transform = 'translate3d(0, 54px, 0)';
+    if (ind) {
+        ind.classList.add('show', 'refreshing');
+        ind.style.opacity = '1';
+        ind.classList.remove('refreshing');
+        void ind.offsetWidth;
+        ind.classList.add('refreshing');
+    }
+    if (spin) { spin.style.transform = ''; spin.style.opacity = ''; }
+    (async () => {
+        try {
+            if (isFeedRefreshFull('rec')) clearFeedGeneratedVideos('rec');
+            await generateMoreVideos('rec');
+        } catch (e) {
+            console.error(e);
+        } finally {
+            dyPtrRefreshing = false;
+            dySnapBack();
+        }
+    })();
+}
+
+function scrollRecFeedToTopFast(feed) {
+    if (!feed) return;
+    const start = feed.scrollTop;
+    if (start <= 0) return;
+    if (dyRecTopRaf) cancelAnimationFrame(dyRecTopRaf);
+    const prevSnap = feed.style.scrollSnapType;
+    feed.style.scrollSnapType = 'none';
+    const t0 = performance.now();
+    const dur = Math.min(360, 200 + start / 12);
+    const ease = t => 1 - Math.pow(1 - t, 3);
+    const step = now => {
+        const k = Math.min(1, (now - t0) / dur);
+        feed.scrollTop = start * (1 - ease(k));
+        if (k < 1) {
+            dyRecTopRaf = requestAnimationFrame(step);
+        } else {
+            dyRecTopRaf = 0;
+            feed.scrollTop = 0;
+            feed.style.scrollSnapType = prevSnap;
+        }
+    };
+    dyRecTopRaf = requestAnimationFrame(step);
+}
+
+function onRecTabClick(el) {
+    const home = $('view-home');
+    const feed = $('main-feed');
+    const alreadyRec = !!(home && home.classList.contains('active') && feed && feed.style.display !== 'none');
+    switchHomeTab('rec', el);
+    if (!feed) return;
+    if (alreadyRec) scrollRecFeedToTopFast(feed);
+    else feed.scrollTop = 0;
+}
+
+function initRecPullRefresh() {
+    const feed = $('main-feed');
+    if (!feed || feed.dataset.ptrBound === '1') return;
+    feed.dataset.ptrBound = '1';
+    const canStart = () => {
+        if (dyPtrRefreshing || isGenerating) return false;
+        const home = $('view-home');
+        if (!home || !home.classList.contains('active')) return false;
+        if (feed.style.display === 'none') return false;
+        return feed.scrollTop <= 0.5;
+    };
+    const start = (y, isTouch) => {
+        if (dyRecTopRaf) {
+            cancelAnimationFrame(dyRecTopRaf);
+            dyRecTopRaf = 0;
+            feed.style.scrollSnapType = '';
+        }
+        if (!canStart()) return;
+        clearTimeout(dyPtrSnapTimer);
+        dyPtrDrag = { startY: y, dist: 0, moved: false, touch: isTouch };
+    };
+    const move = (y, ev) => {
+        if (!dyPtrDrag) return;
+        if (feed.scrollTop > 0.5) {
+            dyPtrDrag = null;
+            if (feed.classList.contains('dy-ptr-dragging')) setDyPullVisual(0);
+            return;
+        }
+        const raw = y - dyPtrDrag.startY;
+        if (raw < -3) {
+            dyPtrDrag = null;
+            if (feed.classList.contains('dy-ptr-dragging')) setDyPullVisual(0);
+            return;
+        }
+        if (raw <= 3 && !dyPtrDrag.moved) return;
+        if (!dyPtrDrag.moved) dyPtrDrag.moved = true;
+        if (ev && ev.cancelable) ev.preventDefault();
+        const dist = Math.min(DY_PTR_MAX, Math.max(0, raw) * 0.48);
+        dyPtrDrag.dist = dist;
+        setDyPullVisual(dist);
+    };
+    const end = () => {
+        if (!dyPtrDrag) return;
+        const d = dyPtrDrag.dist;
+        dyPtrDrag = null;
+        if (d >= 8) dyPtrSuppressClickUntil = Date.now() + 360;
+        if (d >= DY_PTR_TRIGGER) startDyPullRefresh();
+        else dySnapBack();
+    };
+    // 触摸手势
+    feed.addEventListener('touchstart', e => {
+        if (!e.touches || e.touches.length !== 1) { dyPtrDrag = null; return; }
+        start(e.touches[0].clientY, true);
+    }, { passive: true });
+    feed.addEventListener('touchmove', e => {
+        if (!dyPtrDrag || !dyPtrDrag.touch || !e.touches || !e.touches[0]) return;
+        move(e.touches[0].clientY, e);
+    }, { passive: false });
+    feed.addEventListener('touchend', () => {
+        if (dyPtrDrag && dyPtrDrag.touch) end();
+    }, { passive: true });
+    feed.addEventListener('touchcancel', () => {
+        if (dyPtrDrag && dyPtrDrag.touch) { dyPtrDrag = null; dySnapBack(); }
+    }, { passive: true });
+    // 鼠标（桌面预览与网页内测试）
+    feed.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
+        start(e.clientY, false);
+    });
+    window.addEventListener('mousemove', e => {
+        if (!dyPtrDrag || dyPtrDrag.touch) return;
+        move(e.clientY, e);
+    });
+    window.addEventListener('mouseup', () => {
+        if (dyPtrDrag && !dyPtrDrag.touch) end();
+    });
+    // 下拉松手后吞掉这次误触点击（避免触发视频点赞等）
+    feed.addEventListener('click', e => {
+        if (Date.now() < dyPtrSuppressClickUntil) {
+            e.preventDefault();
+            e.stopPropagation();
+            dyPtrSuppressClickUntil = 0;
+        }
+    }, true);
+}
+
 async function generateMoreVideos(context, keyword = null) {
     if(isGenerating) return;
     isGenerating = true;
-    showGenBanner("正在加载精彩内容...");
 
     let count = getVideoGenCount();
     let prompt = "";
@@ -3496,7 +3723,7 @@ async function generateMoreVideos(context, keyword = null) {
     } else if (context === 'fol') {
         const mutualUsers = getMutualFollowedWechatUsers();
         if (mutualUsers.length === 0) {
-            hideGenBanner("还没有互相关注的角色");
+            showToast('还没有互相关注的角色');
             isGenerating = false;
             return;
         }
@@ -3542,7 +3769,7 @@ async function generateMoreVideos(context, keyword = null) {
   "desc": "标题",
   "tags": "#标签1 #标签2 #标签3",
   "music": "音乐名",
-  "aspect": "landscape 或 portrait（只填其中一个词，根据视频画面内容判断：风景/远景/舞台/大场景/横屏构图选 landscape；人物近景/日常/竖屏拍摄选 portrait）",
+  "aspect": "portrait 或 landscape（只填其中一个词：约 70% 的视频填 portrait，做成全屏竖屏短视频；最多约 30% 适合横屏的大场景/长视频才填 landscape）",
   "location": "可选地点，如 '三明 | 街角面包店'；纯剧情、文字故事等不需要地点时返回空字符串，也可以只写城市",
   "lines": ["画面1", "对白2"],
   "comments": [
@@ -3573,7 +3800,7 @@ async function generateMoreVideos(context, keyword = null) {
     {"name": "前排网友", "text": "先码住，等会儿再看", "likes": 2, "time": "1小时前", "location": "福建", "replies": []}
   ]
 }]
-【字段要求】每条视频都要生成 2-4 个与内容相关的话题标签（tags）；aspect 必须按内容画面选择横屏或竖屏；location 有的可以写具体地点、有的留空不写；不同视频请自然混合横屏与竖屏，不要全部同一种。
+【字段要求】每条视频都要生成 2-4 个与内容相关的话题标签（tags）；aspect 以竖屏短视频为主：约 70%（十条约七条）填 portrait，做成全屏竖屏短视频，最多约 30% 填 landscape，而且只给大场景、长视频或深度内容用；location 有的可以写具体地点、有的留空不写。
 【评论区要求】每条视频的 comments 必须生成 5 条主评论：前 2 条是「特别多赞」的高赞评论（likes 填 5000~50000，明显高于其他评论），按点赞从高到低排列；这 2 条高赞评论下面各生成 3 条回复，回复之间要像真实抖音网友一样互相接话/互相回复：第 1 条回复主评论，后面至少 2 条要回复前面的某位网友（replyTo 填那位网友的 name），形成网友之间来回互动，不要所有回复都只对着主评论说，回复的 likes 填 20~3000。后面再生成 3 条最近刚发的低赞评论：time 填“刚刚”“5分钟前”“26分钟前”“1小时前”等接近现在的时间，likes 只填 0~60（不要高赞）；这 3 条低赞评论默认不要回复（replies 填 []），只有内容确实有讨论点时最多给其中 1 条带 1~2 条回复，不要每条都加回复。
 【抖音世界观】
 ${getDouyinWorldview()}
@@ -3584,6 +3811,9 @@ ${getDouyinWorldview()}
     if (rawItems.length > 0) {
         const folPicks = context === 'fol' ? (window._tempFolPicks || []) : [];
         const targetCount = context === 'fol' ? folPicks.length : count;
+        // 抖音帖子以全屏竖屏短视频为主：横屏最多约 30%，长视频可例外
+        const maxLandscape = targetCount <= 2 ? 0 : Math.max(1, Math.round(targetCount * 0.3));
+        let landscapeAssigned = 0;
         for (let vIdx = 0; vIdx < targetCount; vIdx++) {
             let v = rawItems[vIdx];
             if (!v && context === 'fol') {
@@ -3594,7 +3824,7 @@ ${getDouyinWorldview()}
                     desc: `${fu.name || '好友'}发了一条抖音日常`,
                     tags: '#日常 #生活碎片 #互关好友',
                     music: '轻快日常BGM',
-                    aspect: vIdx % 2 === 0 ? 'landscape' : 'portrait',
+                    aspect: 'portrait',
                     location: '',
                     lines: [`${fu.name || '好友'}发了一条新动态`, '来看看今天的生活碎片吧'],
                     comments: [{ name: '抖音用户', text: '来啦' }]
@@ -3614,7 +3844,15 @@ ${getDouyinWorldview()}
             }
 
             let vid = 'v_' + Date.now() + vIdx;
-            const aspect = isLandscapeVideo({ aspect: v.aspect || v.format || v.orientation }) ? 'landscape' : 'portrait';
+            const rawLines = Array.isArray(v.lines) ? v.lines : [];
+            const isLongVideo = rawLines.length >= 10 || rawLines.join('').length >= 260;
+            const aiWantsLandscape = isLandscapeVideo({ aspect: v.aspect || v.format || v.orientation });
+            let aspect = 'portrait';
+            const landscapeCap = isLongVideo ? Math.max(maxLandscape, Math.ceil(targetCount * 0.5)) : maxLandscape;
+            if (aiWantsLandscape && landscapeAssigned < landscapeCap) {
+                aspect = 'landscape';
+                landscapeAssigned++;
+            }
             const tags = normalizeVideoTags(v.tags, v.desc, context, keyword);
             const location = normalizeVideoLocation(v.location);
             const generatedComments = buildGeneratedComments(vid, v.comments, v.desc);
@@ -3633,8 +3871,7 @@ ${getDouyinWorldview()}
             else if (context === 'search' || context === 'tag') appendVideoHTML('search-feed', nv, 'search');
         }
         saveState();
-        hideGenBanner("加载完成");
-    } else hideGenBanner("生成似乎遇到了点阻碍，请重试");
+    } else showToast('生成似乎遇到了点阻碍，请重试');
     if (window._dyPendingFeedReset === context) {
         const fe = context === 'rec' ? $('main-feed') : context === 'fol' ? $('follow-feed') : null;
         window._dyPendingFeedReset = null;
@@ -3732,12 +3969,12 @@ function openFollowFeed() {
 function renderFeed(containerId, vids, context) {
     const container = $(containerId);
     if(vids.length === 0) {
-        const isAccum = context === 'rec' || context === 'fol';
-        const emptyMsg = context === 'fol' && getMutualFollowedWechatUsers().length === 0 ? '还没有互相关注的角色' : '空空如也，点击加载精彩内容';
-        const click = isAccum
+        const isRec = context === 'rec';
+        const emptyMsg = isRec ? '' : (context === 'fol' && getMutualFollowedWechatUsers().length === 0 ? '还没有互相关注的角色' : '空空如也，点击加载精彩内容');
+        const click = isRec ? '' : (context === 'fol'
             ? `requestFeedRefresh('${context}', null, document.getElementById('${containerId}'))`
-            : `askRefresh(function(){generateMoreVideos('${context}')})`;
-        container.innerHTML = `<div class="feed-empty" style="display:flex;justify-content:center;align-items:center;height:100%;color:var(--text-muted);cursor:pointer;" onclick="${click}">${emptyMsg}</div>`;
+            : `askRefresh(function(){generateMoreVideos('${context}')})`);
+        container.innerHTML = `<div class="feed-empty" style="display:flex;justify-content:center;align-items:center;height:100%;color:var(--text-muted);${isRec ? '' : 'cursor:pointer;'}"${click ? ` onclick="${click}"` : ''}>${emptyMsg}</div>`;
         return;
     }
     container.innerHTML = vids.map(v => createVideoHTML(v, context)).join('');

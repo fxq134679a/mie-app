@@ -104,7 +104,7 @@
 
             render('');
             try {
-                fetch('js/main.js?v=20261226push3', { cache: 'no-store' }).then(function (r) {
+                fetch('js/main.js?v=20261227cav1', { cache: 'no-store' }).then(function (r) {
                     return r.text().then(function (t) {
                         if (!r.ok || /^\s*</.test(t)) {
                             render('部署不完整：js/ 等子目录没有上传成功（服务器返回的是 HTML）');
@@ -162,16 +162,16 @@
     }
     </style>
     <!-- CSS Split: Base & Layout -->
-    <link rel="stylesheet" href="css/base.css?v=20261225perf2">
+    <link rel="stylesheet" href="css/base.css?v=20261227notifwhite1">
     <link rel="stylesheet" href="css/layout.css?v=20261226swipe1">
 
     <!-- CSS Split: Core Features -->
-    <link rel="stylesheet" href="css/chat.css?v=20261226press1">
+    <link rel="stylesheet" href="css/chat.css?v=20261227dock1">
     <link rel="stylesheet" href="css/settings.css?v=20261226grp1">
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
     <link rel="stylesheet" href="css/a_mode.css?v=20261226ns1">
-    <link rel="stylesheet" href="css/c_mode.css?v=20261226top1"> <!-- C 模式：purr 微信风聊天页 -->
+    <link rel="stylesheet" href="css/c_mode.css?v=20261227rs2"> <!-- C 模式：purr 微信风聊天页 -->
 <link rel="stylesheet" href="css/modules/chat_pat.css?v=20261223pat3"> <!-- 拍一拍（仅 WECHAT 模式） -->
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
@@ -188,7 +188,8 @@
         <link rel="stylesheet" href="css/modules/monitor.css">
     <link rel="stylesheet" href="css/modules/tutorial.css">
     <link rel="stylesheet" href="css/modules/knowledge.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/shop.css?v=20261211fs1">
+    <link rel="stylesheet" href="css/modules/shop.css?v=20261227cats1">
+    <link rel="stylesheet" href="css/modules/shop_order_card.css?v=20261227wm1">
     <link rel="stylesheet" href="css/modules/ios_checkbox.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sim_phone.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_feature_switches.css?v=20261211fs1">
@@ -202,7 +203,7 @@
     <link rel="stylesheet" href="css/modules/alts_glass.css?v=20261226altbi1">
     <link rel="stylesheet" href="css/modules/alchemy.css?v=20261215al1"> <!-- 炼金术 App（正则 / HTML 模板） -->
     <link rel="stylesheet" href="css/modules/video_call.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/voice_call.css?v=20261211fs1">
+    <link rel="stylesheet" href="css/modules/voice_call.css?v=20261227wx6">
     <link rel="stylesheet" href="css/modules/call_records.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_stickers.css?v=20261215tk1">
     <link rel="stylesheet" href="css/modules/chat_stardust.css?v=20261215fx4">
@@ -226,7 +227,7 @@
     <link rel="stylesheet" href="css/modules/card_draw.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/crumple_paper.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_note.css?v=20261225fs2">
-    <link rel="stylesheet" href="css/modules/chat_block.css?v=20261215blk4">
+    <link rel="stylesheet" href="css/modules/chat_block.css?v=20261227fd6">
         <link rel="stylesheet" href="css/modules/my_profile.css?v=20261226altexp1">
     <link rel="stylesheet" href="css/modules/chatlist_day_text.css?v=20261216clt2"> <!-- 主屏日间：Chats 文字深色（含毛玻璃材质） -->
     <link rel="stylesheet" href="css/modules/chat_toy.css?v=20261211fs1">
@@ -242,7 +243,7 @@
     <link rel="stylesheet" href="css/modules/char_settings_bg.css?v=20261212csb1">
     
     <!-- Other Styles -->
-    <link rel="stylesheet" href="contacts.css?v=20261224cp1">
+    <link rel="stylesheet" href="contacts.css?v=20261227fd2">
     <link rel="stylesheet" href="more_menu.css?v=20261225mg3">
     <link rel="stylesheet" href="more-menu-v3.css?v=20261225mg1">
     <link rel="stylesheet" href="css/liquid-glass.css?v=20261221lg1"> <!-- iOS 液态玻璃材质（App Store 页面使用） -->
@@ -4907,6 +4908,10 @@ html.a-boot .phone-screen { visibility: hidden !important; }
         <div class="vc-blur-bg" id="vc-load-bg"></div>
         <div class="vc-blur-shade"></div>
 
+        <button class="vc-wx-load-min-btn" id="vc-wx-load-min-btn" type="button" title="收起为悬浮窗" aria-label="收起">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+
         <button class="vc-corner-btn vc-corner-tl" id="vc-load-history-btn">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-clock" viewBox="0 0 16 16">
                 <path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/>
@@ -4958,7 +4963,30 @@ html.a-boot .phone-screen { visibility: hidden !important; }
             </div>
         </div>
 
-        <button class="vc-corner-btn vc-corner-br">
+        
+  <!-- 微信模式（C 模式）语音通话等待页：麦克风 / 取消 / 扬声器 -->
+  <div class="vc-wx-load-controls" id="vc-wx-load-controls">
+    <div class="vc-wx-ctl" id="vc-wx-load-mic">
+      <div class="vc-wx-ctl-btn">
+        <span class="vc-wx-mic-on"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M18 11a1 1 0 0 0-2 0 4 4 0 0 1-8 0 1 1 0 0 0-2 0 6 6 0 0 0 5 5.91V20h-2a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-3.09A6 6 0 0 0 18 11z"/></svg></span>
+        <span class="vc-wx-mic-off"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></svg></span>
+      </div>
+      <span class="vc-wx-ctl-label">麦克风已开</span>
+    </div>
+    <div class="vc-wx-ctl" id="vc-wx-load-cancel">
+      <div class="vc-wx-ctl-btn"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" style="transform:rotate(135deg)"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.36 11.36 0 0 0 .57 3.57 1 1 0 0 1-.25 1.02z"/></svg></div>
+      <span class="vc-wx-ctl-label">取消</span>
+    </div>
+    <div class="vc-wx-ctl" id="vc-wx-load-spk">
+      <div class="vc-wx-ctl-btn">
+        <span class="vc-wx-spk-on"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg></span>
+        <span class="vc-wx-spk-off"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg></span>
+      </div>
+      <span class="vc-wx-ctl-label">扬声器已关</span>
+    </div>
+  </div>
+
+<button class="vc-corner-btn vc-corner-br">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16">
                 <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
             </svg>
@@ -5069,27 +5097,39 @@ html.a-boot .phone-screen { visibility: hidden !important; }
         </div>
 
         <div class="vcv-controls">
-            <div class="vcv-ctl" id="vc-voice-mute-btn">
-                <div class="vcv-ctl-btn">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M18 11a1 1 0 0 0-2 0 4 4 0 0 1-8 0 1 1 0 0 0-2 0 6 6 0 0 0 5 5.91V20h-2a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-3.09A6 6 0 0 0 18 11z"/></svg>
-                </div>
-                <span>Mute</span>
-            </div>
-            <div class="vcv-ctl" id="vc-voice-end-btn">
-                <div class="vcv-ctl-btn vcv-end">
-                    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" style="transform:rotate(135deg)"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.36 11.36 0 0 0 .57 3.57 1 1 0 0 1-.25 1.02z"/></svg>
-                </div>
-                <span>End</span>
-            </div>
-            <div class="vcv-ctl" id="vc-voice-done-btn">
-                <div class="vcv-ctl-btn">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-                </div>
-                <span>Done</span>
-            </div>
-        </div>
+<div class="vcv-ctl" id="vc-voice-mute-btn">
+<div class="vcv-ctl-btn">
+<span class="vcv-orig-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M18 11a1 1 0 0 0-2 0 4 4 0 0 1-8 0 1 1 0 0 0-2 0 6 6 0 0 0 5 5.91V20h-2a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-3.09A6 6 0 0 0 18 11z"/></svg></span>
+<span class="vcv-wx-icon">
+<span class="vc-wx-mic-on"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M18 11a1 1 0 0 0-2 0 4 4 0 0 1-8 0 1 1 0 0 0-2 0 6 6 0 0 0 5 5.91V20h-2a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-3.09A6 6 0 0 0 18 11z"/></svg></span>
+<span class="vc-wx-mic-off"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></svg></span>
+</span>
+</div>
+<span class="vcv-orig-label">Mute</span>
+<span class="vcv-wx-label">麦克风已关</span>
+</div>
+<div class="vcv-ctl" id="vc-voice-end-btn">
+<div class="vcv-ctl-btn vcv-end">
+<span class="vcv-orig-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" style="transform:rotate(135deg)"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.36 11.36 0 0 0 .57 3.57 1 1 0 0 1-.25 1.02z"/></svg></span>
+<span class="vcv-wx-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" style="transform:rotate(135deg)"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.36 11.36 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.36 11.36 0 0 0 .57 3.57 1 1 0 0 1-.25 1.02z"/></svg></span>
+</div>
+<span class="vcv-orig-label">End</span>
+<span class="vcv-wx-label">挂断</span>
+</div>
+<div class="vcv-ctl" id="vc-voice-done-btn">
+<div class="vcv-ctl-btn">
+<span class="vcv-orig-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></span>
+<span class="vcv-wx-icon">
+<span class="vc-wx-spk-on"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg></span>
+<span class="vc-wx-spk-off"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg></span>
+</span>
+</div>
+<span class="vcv-orig-label">Done</span>
+<span class="vcv-wx-label">扬声器已关</span>
+</div>
+</div>
 
-        <!-- 语音通话：文字输入 -->
+<!-- 语音通话：文字输入 -->
         <div id="vc-voice-input-overlay" class="vcv-input-overlay" style="display:none;">
             <div class="vcv-input-box">
                 <input type="text" id="vc-voice-input-text" placeholder="输入你想说的话..." autocomplete="off">
@@ -6158,43 +6198,45 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/lib/maple-crab/crab-art.js?v=20261211fs1"></script>
 <script src="js/lib/maple-crab/maple-crab.js?v=20261211fs1"></script>
 <script src="js/modules/have_you_eaten.js?v=20261226fit1"></script> <!-- 吃了么：3D 小冰箱（peckish 无 AI 版） -->
-<script src="js/modules/douyin_bridge.js?v=20261226sn1"></script> <!-- 抖音 App：微信角色/API 桥接 -->
+<script src="js/modules/douyin_bridge.js?v=20261227ptr2"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
-<script src="js/ui.js?v=20261226push3"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
+<script src="js/ui.js?v=20261227emojie2"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
 <script src="js/modules/social_notify.js?v=20261226icon2"></script> <!-- 社交 APP 通知栏：仿 iOS 顶部横幅 -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261226altok1"></script>
+<script src="js/modules/chat_list.js?v=20261227fd3"></script>
 <script src="js/modules/shuizhi_notes.js?v=20261226loop1"></script> <!-- 水枝主题增强：顶部四图点击上传 + 最近聊天角色头像 -->
 <script src="js/modules/bubble_arrival.js?v=20261211fs1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
-<script src="js/modules/character_import.js?v=20261226my4"></script>
+<script src="js/modules/character_import.js?v=20261227cav1"></script>
 <script src="js/modules/frame_media.js?v=20261218bak2"></script>
     <script src="js/modules/backup_extras.js?v=20261225delhy1"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
 <script src="js/modules/glass_lazy.js?v=20261226gl2"></script>
-<script src="js/modules/chat_render.js?v=20261226lazy1"></script>
-<script src="js/modules/chat_archives.js?v=20261226hint1"></script>
+<script src="js/modules/shop_order_card.js?v=20261227wm1"></script>
+<script src="js/modules/chat_render.js?v=20261227wm1"></script>
+<script src="js/modules/chat_archives.js?v=20261227fd3"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261212style2"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
     <script src="js/modules/jjwxc_emoji.js?v=20261223jj1"></script> <!-- 默认「晋江表情」分组素材表 + 首次安装 -->
 <script src="js/modules/chat_ai_prompt.js?v=20261227mail9"></script>
 <script src="js/modules/mailbox_role.js?v=20261227mail4"></script> <!-- 角色收信：信箱里我寄给角色的信，聊天时注入给角色 -->
 <script src="js/modules/chat_ai_call.js?v=20261226cot4"></script>
-    <script src="js/modules/chat_ai.js?v=20261227mail9"></script>
+    <script src="js/modules/chat_ai.js?v=20261227altname1"></script>
 <script src="js/modules/chat_features.js?v=20261226grp1"></script>
-<script src="js/modules/chat_ops.js?v=20261225st1"></script>
+<script src="js/modules/chat_ops.js?v=20261227copy1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
 <script src="js/modules/keepsake.js?v=20261227ks3"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
 <script src="js/modules/group_voice_call.js?v=20261211fs1"></script> <!-- 群语音通话：骨架与生命周期 -->
 <script src="js/modules/group_voice_ai.js?v=20261224preset1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
 <script src="js/modules/hongbao.js?v=20261226hb18"></script>
-<script src="js/chat.js?v=20261226qt1"></script>
-<script src="js/alts.js?v=20261226altcover2"></script>
+<script src="js/chat.js?v=20261227fd3"></script>
+<script src="js/alts.js?v=20261227altname1"></script>
     <script src="js/modules/block_outreach.js?v=20261226altcover2"></script>
-<script src="js/modules/alts_center.js?v=20261226altcover2"></script> <!-- 陌生人与小号：总控页 -->
+<script src="js/modules/friend_relation.js?v=20261227fd6"></script>
+<script src="js/modules/alts_center.js?v=20261227fd3"></script> <!-- 陌生人与小号：总控页 -->
 <script src="js/group_chat.js?v=20261226qt1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261211fs1"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261211imp1"></script> <!-- 气泡库 -->
-<script src="js/contacts.js?v=20261221fr1"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261226grp1"></script> <!-- 聊天室HTML注入 -->
+<script src="js/contacts.js?v=20261227fd3"></script> <!-- 联系人：好友列表、名片 -->
+<script src="js/modules/chat_room_html.js?v=20261227dock1"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261211fs1"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261215tm3"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261211fs1"></script> <!-- 弹弹乐：拖拽头像 -->
@@ -6206,12 +6248,12 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/modules/glass_progress.js?v=20261225gp2"></script> <!-- 液态玻璃进度条：右缘滑入 --> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
 <script src="js/modules/chat_emotext.js?v=20261215fx4"></script> <!-- 情绪文字特效：冷/伤心等情绪词加动画 -->
 <script src="js/modules/auto_frame.js?v=20261211fs1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
-<script src="js/modules/chat_settings_html.js?v=20261226hb12"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/chat_settings_html.js?v=20261227fd2"></script> <!-- 聊天设置HTML注入 -->
 <script src="js/modules/group_settings_html.js?v=20261226cp1"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
-<script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
+<script src="js/modules/shop_html.js?v=20261227cats1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261225rc1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261226csalign1"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261227fd3"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
 <script src="js/modules/memory_vector_ui.js?v=20261226ord1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
@@ -6641,7 +6683,7 @@ export default {
 <script src="js/modules/notification_skin.js?v=20261226notif1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
-<script src="js/modules/sticker.js?v=20261211fs1"></script>   <!-- 表情包管理系统 -->
+<script src="js/modules/sticker.js?v=20261227dock1"></script>   <!-- 表情包管理系统 -->
 <script type="module" src="js/modules/worldbook_open.js?v=20261212po1"></script> <!-- 世界书：点卡片进入时的掀页动效 -->
 <script src="js/modules/journal.js?v=20261226sum1"></script>   <!-- 回忆日记生成 -->
 <script src="js/modules/storage_html.js?v=20261227st1"></script> <!-- 存储空间HTML注入 -->
@@ -6665,7 +6707,7 @@ export default {
 <script src="js/modules/search_glass.js?v=20261211fs1"></script> <!-- 搜索页：iOS 液态玻璃 + 日夜背景 -->
 <script src="js/modules/battery_interaction.js?v=20261211fs1"></script> <!-- 电量交互模块 -->
 <script src="js/modules/gallery.js"></script> <!-- 角色相册管理模块 -->
-<script src="js/modules/shop.js?v=20261223cards1"></script>    <!-- 商城模块 -->
+<script src="js/modules/shop.js?v=20261227cats1"></script>    <!-- 商城模块 -->
 <script src="js/lib/reflective-card.bundle.js?v=20261225rc2"></script>
 
 <script src="js/modules/wallet.js?v=20261225rc2"></script>    <!-- 钱包模块 -->
@@ -6700,7 +6742,7 @@ export default {
 <script src="js/modules/sound_watch.js?v=20261211fs1"></script> <!-- 通话环境音识别 -->
 <script src="js/modules/call_records.js?v=20261211fs1"></script> <!-- 通话记录模块 -->
 <script src="js/modules/call_memo.js?v=20261211fs1"></script> <!-- 通话记录·语音备忘录页面（功能集入口） -->
-<script src="js/modules/video_call.js?v=20261224vc1"></script> <!-- 视频通话模块 -->
+<script src="js/modules/video_call.js?v=20261227wx5"></script> <!-- 视频通话模块 -->
     <script type="module" src="js/modules/livliv_call.js?v=20261211fs1"></script> <!-- LivLiv 2.5D 通话形象 -->
 <script src="js/workshop_html.js?v=20261213clean1"></script> <!-- 绘图工坊HTML注入 -->
 <script src="js/modules/image-workshop/settings.js?v=20261213api2"></script>
@@ -6735,11 +6777,11 @@ export default {
 <script src="js/lib/strands/strands.js?v=20261225vs3"></script> <!-- React Bits Strands（MIT）：A 模式语音图标「光丝」动画 -->
 <script src="js/lib/sling-button/sling.js?v=20261225sl12"></script> <!-- React Bits SlingButton（MIT）：A 模式发送按钮「Sling 吊带」样式 -->
 <script src="js/modules/a_electric_border.js?v=20261225eb4"></script>
-<script src="js/modules/a_mode.js?v=20261226ns1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261227wm1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
 <script src="js/modules/chat_pat.js?v=20261223pat3"></script> <!-- 拍一拍（仅 WECHAT 模式）：双击角色头像 -->
-<script src="js/modules/chat_swipe_back.js?v=20261226swipe1"></script> <!-- 聊天页左边缘右滑返回聊天列表（简化版，只滑当前页） -->
-<script src="js/modules/c_mode.js?v=20261226chb1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/chat_swipe_back.js?v=20261227swipe2"></script> <!-- 聊天页左边缘右滑返回聊天列表（简化版，只滑当前页） -->
+<script src="js/modules/c_mode.js?v=20261227wm1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261211fs1"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/clawd400_data.js?v=20261225c400"></script> <!-- 捉宠：Clawd 400 像素动图数据（CC BY 4.0，Clawd 400 by 风花叶） -->
 <script src="js/modules/a_petx.js?v=20261226loop1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
@@ -6752,7 +6794,7 @@ export default {
 <script src="js/modules/app_store.js?v=20261221as11"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
 <script src="js/modules/lazy_apps.js?v=20261227mail9"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>
-    <script src="js/main.js?v=20261226push3"></script>
+    <script src="js/main.js?v=20261227cav1"></script>
 <script src="js/modules/loading_animations.js?v=20261226ld4"></script> <!-- 全局加载动画接管器 -->
 <script src="js/modules/lazy_boot.js?v=20261226pf1"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->

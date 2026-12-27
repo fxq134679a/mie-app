@@ -64,16 +64,61 @@ function setupContactsScreen() {
         });
     }
 
+    // 角色资料卡头像：聊天窗口被删掉（cHidden）后，点头像弹窗确认重新开启新聊天
+    const pcAvatarEl = document.getElementById('pc-avatar');
+    if (pcAvatarEl && !pcAvatarEl.dataset.reopenBound) {
+        pcAvatarEl.dataset.reopenBound = '1';
+        pcAvatarEl.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const modal = document.getElementById('profile-card-modal');
+            const charId = modal && modal.dataset.charId;
+            const char = (db.characters || []).find(c => c && c.id === charId);
+            if (!char) return;
+            const friendRemoved = !!(window.MieFriendRelation && window.MieFriendRelation.isRemoved && window.MieFriendRelation.isRemoved(char));
+            if (!char.cHidden && !friendRemoved) return;
+            const ok = (typeof window.mieAskConfirm === 'function')
+                ? await window.mieAskConfirm('开启新聊天', '', '开启')
+                : confirm('开启新聊天');
+            if (!ok) return;
+            let done = false;
+            if (friendRemoved && window.MieFriendRelation && typeof window.MieFriendRelation.restoreFromProfile === 'function') {
+                const restored = await window.MieFriendRelation.restoreFromProfile(charId);
+                done = !!restored;
+            } else if (window.MieChatWindow && typeof window.MieChatWindow.reopen === 'function') {
+                done = await window.MieChatWindow.reopen(charId);
+            } else {
+                char.cHidden = false;
+                char.unreadCount = 0;
+                if (!Array.isArray(char.history)) char.history = [];
+                char.chatRestoredAt = Date.now();
+                await saveData();
+                if (typeof renderChatList === 'function') renderChatList();
+                done = true;
+            }
+            if (!done) return;
+            if (modal) modal.classList.remove('visible');
+            if (typeof switchScreen === 'function') switchScreen('chat-list-screen');
+        });
+    }
+
     // 资料卡中的“发消息”按钮
     const pcMessageBtn = document.getElementById('pc-message-btn');
     if (pcMessageBtn) {
-        pcMessageBtn.addEventListener('click', () => {
+        pcMessageBtn.addEventListener('click', async () => {
             const charId = pcMessageBtn.dataset.charId;
             if (charId) {
+                const char = db.characters.find(c => c.id === charId);
+                if (char && window.MieFriendRelation && window.MieFriendRelation.isRemoved && window.MieFriendRelation.isRemoved(char)) {
+                    const ok = (typeof window.mieAskConfirm === 'function')
+                        ? await window.mieAskConfirm('开启新聊天', '', '开启')
+                        : confirm('开启新聊天');
+                    if (!ok) return;
+                    const restored = await window.MieFriendRelation.restoreFromProfile(charId);
+                    if (!restored) return;
+                }
                 document.getElementById('profile-card-modal').classList.remove('visible');
                 currentChatId = charId;
                 currentChatType = 'private';
-                const char = db.characters.find(c => c.id === charId);
                 if (char) {
                     updateCustomBubbleStyle(currentChatId, char.customBubbleCss, char.useCustomBubbleCss);
                 }
@@ -1108,7 +1153,15 @@ function openProfileCard(charId) {
     const modal = document.getElementById('profile-card-modal');
     modal.dataset.charId = charId;
 
-    document.getElementById('pc-avatar').src = char.avatar;
+    const pcAvatar = document.getElementById('pc-avatar');
+    if (pcAvatar) {
+        pcAvatar.src = char.avatar || (typeof window.defaultCharAvatar === 'function' ? window.defaultCharAvatar() : '');
+        const avatarWrap = pcAvatar.closest ? pcAvatar.closest('.pc2-hero-avatar-wrap') : null;
+        const friendRemoved = !!(window.MieFriendRelation && window.MieFriendRelation.isRemoved && window.MieFriendRelation.isRemoved(char));
+        const reopenable = !!(char.cHidden || friendRemoved);
+        if (avatarWrap) avatarWrap.classList.toggle('is-reopenable', reopenable);
+        pcAvatar.setAttribute('aria-label', reopenable ? '开启新聊天' : (char.remarkName || char.realName || '角色头像'));
+    }
     // 姓名：我们给他的备注名，没有就显示真名
     document.getElementById('pc-name').textContent = char.remarkName || char.realName || '未命名';
 

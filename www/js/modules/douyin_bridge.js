@@ -268,7 +268,7 @@
         var frame = document.getElementById(FRAME);
         if (!frame) return;
         if (frame.src.indexOf('douyin.html') < 0) {
-            frame.src = 'douyin.html?v=20261226sn1';
+            frame.src = 'douyin.html?v=20261227ptr2';
         } else {
             send();
         }

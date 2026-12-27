@@ -76,39 +76,6 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
     </div>
 
-    <!-- Shop Category Manage Modal -->
-    <div id="shop-category-manage-modal" class="modal-overlay">
-        <div class="modal-window" style="max-height: 85vh; overflow-y: auto;">
-            <h3>商城分类管理</h3>
-            <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #666; margin-bottom: 10px; background: #f9f9f9; padding: 8px; border-radius: 6px;">
-                添加自定义分类后，下次进货时 AI 将会根据你的提示词生成对应商品。
-            </div>
-
-            <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #eee;">
-                <label for="shop-item-count" style="margin: 0;">每个分类生成数量</label>
-                <input type="number" id="shop-item-count" value="8" min="1" max="20" style="width: 60px; text-align: center;">
-            </div>
-            
-            <div id="shop-category-list" style="margin-bottom: 15px; border: 1px solid #eee; border-radius: 8px; padding: 10px; min-height: 100px;">
-                <!-- JS populated list -->
-            </div>
-
-            <div class="form-group" style="border-top: 1px solid #eee; padding-top: 15px;">
-                <label style="font-weight: bold; margin-bottom: 10px; display: block;">添加新分类</label>
-                <div style="display: flex; gap: 10px; margin-bottom: 10px;">
-                    <input type="text" id="shop-cat-id" placeholder="英文id (如: flower)" style="flex: 1; min-width: 0;" required>
-                    <input type="text" id="shop-cat-name" placeholder="显示名称 (如: 🌸 花)" style="flex: 1; min-width: 0;" required>
-                </div>
-                <textarea id="shop-cat-prompt" rows="2" placeholder="简短的提示词：描述这个分类下应该卖什么商品..." style="width: 100%; margin-bottom: 10px;" required></textarea>
-                <button id="shop-add-category-btn" class="btn btn-secondary" style="width: 100%;">+ 添加分类</button>
-            </div>
-            
-            <div style="margin-top: 10px; text-align: right;">
-                <button id="shop-category-close-btn" class="btn btn-primary" style="width: 100%;">完成</button>
-            </div>
-        </div>
-    </div>
-
     <!-- Shop Pickup Modal -->
     <div id="shop-pickup-modal" class="modal-overlay">
         <div class="modal-window">
@@ -176,8 +143,72 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
     </div>
     `;
+
+    /* 分类管理整页：置顶预览 + 全部分类（可置顶 / 取消置顶 / 拖动排序 / 删除 / 新建） */
+    const shopCategoryPageHtml = `
+    <section class="shop-category-page" id="shop-category-page" aria-hidden="true">
+        <header class="shop-cat-header">
+            <button type="button" class="shop-cat-back" id="shop-cat-back" aria-label="返回">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <h2 class="shop-cat-title">分类管理</h2>
+            <button type="button" class="shop-cat-edit-btn" id="shop-cat-edit-btn">编辑</button>
+        </header>
+        <div class="shop-cat-body">
+            <section class="shop-cat-section">
+                <div class="shop-cat-sec-head">
+                    <h3 class="shop-cat-sec-title">置顶的分类</h3>
+                </div>
+                <div class="shop-cat-pinned-preview" id="shop-cat-pinned-preview"></div>
+                <div class="shop-cat-edit-list" id="shop-cat-pinned-list" hidden></div>
+            </section>
+            <section class="shop-cat-section">
+                <div class="shop-cat-sec-head">
+                    <h3 class="shop-cat-sec-title">全部分类</h3>
+                    <button type="button" class="shop-cat-restore-btn" id="shop-cat-restore-btn">恢复默认</button>
+                </div>
+                <div class="shop-cat-all-list" id="shop-cat-all-list"></div>
+            </section>
+            <div class="shop-cat-count-row">
+                <span>每个分区生成数量</span>
+                <input type="number" id="shop-cat-item-count" min="1" max="20" value="8" inputmode="numeric">
+            </div>
+        </div>
+        <footer class="shop-cat-footer">
+            <button type="button" class="shop-cat-new-btn" id="shop-cat-new-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                新建分类
+            </button>
+        </footer>
+    </section>
+
+    <div class="shop-cat-mask shop-cat-editor-modal" id="shop-cat-editor-modal" aria-hidden="true">
+        <div class="shop-cat-dialog" role="dialog" aria-modal="true">
+            <h3 class="shop-cat-dialog-title" id="shop-cat-editor-title">新建分类</h3>
+            <label class="shop-cat-field-label" for="shop-cat-editor-name">名称</label>
+            <input type="text" class="shop-cat-field-input" id="shop-cat-editor-name" maxlength="12" autocomplete="off">
+            <label class="shop-cat-field-label" for="shop-cat-editor-prompt">提示词</label>
+            <textarea class="shop-cat-field-textarea" id="shop-cat-editor-prompt" rows="4"></textarea>
+            <div class="shop-cat-dialog-actions">
+                <button type="button" class="shop-cat-dialog-btn is-cancel" id="shop-cat-editor-cancel">取消</button>
+                <button type="button" class="shop-cat-dialog-btn is-primary" id="shop-cat-editor-save">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="shop-cat-mask shop-cat-confirm-modal" id="shop-cat-confirm-modal" aria-hidden="true">
+        <div class="shop-cat-confirm-box" role="dialog" aria-modal="true">
+            <h3 class="shop-cat-confirm-title" id="shop-cat-confirm-title">删除分类</h3>
+            <div class="shop-cat-confirm-actions">
+                <button type="button" class="shop-cat-confirm-btn is-cancel" id="shop-cat-confirm-cancel">取消</button>
+                <button type="button" class="shop-cat-confirm-btn is-danger" id="shop-cat-confirm-ok">删除</button>
+            </div>
+        </div>
+    </div>
+    `;
+
     const container = document.getElementById('shop-screen');
     if (container) {
-        container.innerHTML = shopHtml;
+        container.innerHTML = `${shopHtml}${shopCategoryPageHtml}`;
     }
 });

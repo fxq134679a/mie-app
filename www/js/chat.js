@@ -736,6 +736,20 @@ function renderCharBlockBanner(chat) {
     const el = document.getElementById('char-block-banner');
     if (!el) return;
     const isPrivate = !!(chat && db.characters && db.characters.some(c => c.id === chat.id));
+    const isFriendRemoved = !!(isPrivate && chat.friendRemoved);
+    const room = document.getElementById('chat-room-screen');
+    if (room) room.classList.toggle('friend-removed', isFriendRemoved);
+    const mi = document.getElementById('message-input');
+    if (mi) mi.disabled = isFriendRemoved;
+    const grb = document.getElementById('get-reply-btn');
+    if (grb) grb.disabled = isFriendRemoved;
+    const sendBtn = document.getElementById('send-message-btn');
+    if (sendBtn) sendBtn.disabled = isFriendRemoved;
+    if (isFriendRemoved) {
+        el.style.display = 'none';
+        el.textContent = '';
+        return;
+    }
     if (isPrivate && chat.blockedByMe) {
         el.innerHTML = `<span class="cbb-text">你已拉黑 ${chat.remarkName || chat.name}，TA 的消息收不到</span><button type="button" class="cbb-alt-btn" onclick="event.stopPropagation();MieAltsUI.quickMineFromBanner('${chat.id}')">换个身份找好友</button>`;
         el.style.display = 'flex';
@@ -749,6 +763,8 @@ function renderCharBlockBanner(chat) {
 }
 
 function openChatRoom(chatId, type) {
+    /* 小号找本尊的聊天：进房前先把对面头像同步成本尊大号当前头像，避免旧数据空头像/失效头像 */
+    try { window.MieAlts && typeof window.MieAlts.repairMineAltAvatars === 'function' && window.MieAlts.repairMineAltAvatars(); } catch (_) { }
     const chat = (type === 'private') ? db.characters.find(c => c.id === chatId) : db.groups.find(g => g.id === chatId);
     if (!chat) return;
 
@@ -810,7 +826,7 @@ function openChatRoom(chatId, type) {
     if (typeof csRenderBgStickers === 'function') csRenderBgStickers();
     typingIndicator.style.display = 'none';
     isGenerating = false;
-    getReplyBtn.disabled = false;
+    getReplyBtn.disabled = !!(type === 'private' && chat.friendRemoved);
     currentPage = 1;
     chatRoomScreen.className = chatRoomScreen.className.replace(/\bchat-active-[^ ]+\b/g, '');
     chatRoomScreen.classList.add(`chat-active-${chatId}`);
@@ -1177,6 +1193,7 @@ async function sendMessage() {
         showToast('会话未就绪，请稍后再试');
         return;
     }
+    if (currentChatType === 'private' && chat.friendRemoved) return;
     messageInput.value = '';
     if (!chat.history) chat.history = [];
 

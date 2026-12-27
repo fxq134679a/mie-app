@@ -3236,6 +3236,16 @@ body:has(#profile-card-modal.visible) #global-bottom-nav {
     border: 0;
     display: block;
 }
+#profile-card-modal .pc2-hero-avatar-wrap.is-reopenable {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#profile-card-modal .pc2-hero-avatar-wrap.is-reopenable .pc2-hero-avatar {
+    transition: transform .16s ease;
+}
+#profile-card-modal .pc2-hero-avatar-wrap.is-reopenable:active .pc2-hero-avatar {
+    transform: scale(.94);
+}
 
 /* 简历区 */
 #profile-card-modal .pc2-per {

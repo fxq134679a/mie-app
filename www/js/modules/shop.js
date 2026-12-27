@@ -52,30 +52,119 @@ let favoriteEditIndex = -1;
 // 当前全屏详情页展示的收藏索引（-1 表示未打开）
 let favoriteDetailIndex = -1;
 
-// 商城操作的归属角色：优先当前聊天，没有活跃聊天时退回第一个角色
+// 商城分类：默认分区作为初始预设（可删除 / 可恢复），自定义分区可写提示词
+const DEFAULT_SHOP_CATEGORY_DEFS = [
+    { id: 'food', name: '美食外卖', prompt: '外卖、食物、饮料、零食。' },
+    { id: 'general', name: '生活百货', prompt: '日用品、礼物、数码、服饰。' },
+    { id: 'guess', name: '猜你喜欢', prompt: '针对用户，模拟大数据推送生成我（{{myName}}）可能会想购买的推荐商品，这些商品应该反映我的兴趣、需求或我们最近聊到的话题。' },
+    { id: 'character_choice', name: 'TA想买', prompt: '模拟 {{realName}} 最近浏览过的商品，这些商品应该反映Ta的兴趣、需求或我们最近聊到的话题。' }
+];
+const SHOP_ALL_CATEGORY = { id: 'all', name: '全部' };
+
+let shopCategoryEditing = false;
+let shopCategoryEditorId = null;
+let shopCategoryConfirmHandler = null;
+
 function getShopChat() {
     return db.characters.find((character) => character.id === currentChatId) || db.characters[0] || null;
 }
 
-// 渲染 Tabs
+function resolveShopCategoryPrompt(prompt, chat) {
+    return String(prompt == null ? '' : prompt)
+        .replace(/\{\{myName\}\}/g, (chat && chat.myName) || '我')
+        .replace(/\{\{realName\}\}/g, (chat && chat.realName) || 'TA');
+}
+
+function buildDefaultShopCategories(chat) {
+    return DEFAULT_SHOP_CATEGORY_DEFS.map(def => ({
+        id: def.id,
+        name: def.name,
+        prompt: resolveShopCategoryPrompt(def.prompt, chat),
+        builtin: true,
+        pinned: true
+    }));
+}
+
+function normalizeShopSettings(raw, chat) {
+    const settings = (raw && typeof raw === 'object') ? raw : {};
+    let count = parseInt(settings.itemCount, 10);
+    if (!Number.isFinite(count) || count < 1) count = 8;
+    if (count > 20) count = 20;
+    settings.itemCount = count;
+
+    if (!Array.isArray(settings.categories)) {
+        const defaults = buildDefaultShopCategories(chat);
+        const seen = new Set(defaults.map(c => c.id));
+        const legacy = Array.isArray(settings.customCategories) ? settings.customCategories : [];
+        legacy.forEach(c => {
+            if (!c || !c.id || !c.name) return;
+            const id = String(c.id).trim();
+            if (!id || seen.has(id)) return;
+            seen.add(id);
+            defaults.push({
+                id,
+                name: String(c.name),
+                prompt: String(c.prompt == null ? '' : c.prompt),
+                builtin: false,
+                pinned: true
+            });
+        });
+        settings.categories = defaults;
+    } else {
+        const seen = new Set();
+        settings.categories = settings.categories.map(c => {
+            if (!c || !c.id || seen.has(String(c.id))) return null;
+            const id = String(c.id);
+            seen.add(id);
+            return {
+                id,
+                name: String(c.name == null || c.name === '' ? '未命名' : c.name),
+                prompt: String(c.prompt == null ? '' : c.prompt),
+                builtin: !!c.builtin,
+                pinned: c.pinned !== false
+            };
+        }).filter(Boolean);
+    }
+
+    const pinned = settings.categories.filter(c => c.pinned);
+    const unpinned = settings.categories.filter(c => !c.pinned);
+    settings.categories = pinned.concat(unpinned);
+    return settings;
+}
+
+function getShopCategories() {
+    return getShopSettings().categories;
+}
+
+function getPinnedShopCategories() {
+    return getShopCategories().filter(c => c.pinned);
+}
+
+function getUnpinnedShopCategories() {
+    return getShopCategories().filter(c => !c.pinned);
+}
+
+function getShopCategoryById(id) {
+    return getShopCategories().find(c => c.id === id) || null;
+}
+
+function getShopTabList() {
+    return [SHOP_ALL_CATEGORY].concat(getPinnedShopCategories().map(cat => ({ id: cat.id, name: cat.name })));
+}
+
+// 渲染 Tabs（全部固定 + 置顶分区，最后是管理入口 ＋）
 function renderShopTabs() {
     const tabsContainer = document.getElementById('shop-tabs-container');
     if (!tabsContainer) return;
 
     tabsContainer.innerHTML = '';
-    
-    let tabs = [
-        { id: 'all', name: '全部' },
-        { id: 'general', name: '数码好物' },
-        { id: 'food', name: '生活家居' },
-        { id: 'character_choice', name: '穿搭配饰' },
-        { id: 'guess', name: '美妆个护' }
-    ];
-
-    const customCategories = getCustomCategories();
-    if (customCategories.length > 0) {
-        tabs = tabs.concat(customCategories);
+    const tabs = getShopTabList();
+    if (shopState.currentTab !== 'all' && !tabs.some(t => t.id === shopState.currentTab)) {
+        shopState.currentTab = 'all';
     }
+
+    const scroll = document.createElement('div');
+    scroll.className = 'shop-tabs-scroll';
 
     tabs.forEach(tab => {
         const el = document.createElement('div');
@@ -83,8 +172,21 @@ function renderShopTabs() {
         el.textContent = tab.name;
         el.dataset.id = tab.id;
         el.onclick = () => switchShopTab(tab.id);
-        tabsContainer.appendChild(el);
+        scroll.appendChild(el);
     });
+    tabsContainer.appendChild(scroll);
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'shop-tab-add';
+    addBtn.id = 'shop-tab-add-btn';
+    addBtn.setAttribute('aria-label', '分类管理');
+    addBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>';
+    addBtn.onclick = (event) => {
+        event.stopPropagation();
+        openShopCategoryPage();
+    };
+    tabsContainer.appendChild(addBtn);
 }
 
 // 商城底部玻璃标签栏实例
@@ -115,7 +217,6 @@ function mountShopGlassBar() {
         ],
         actions: [
             { id: 'pickup', label: '提取商品', icon: SHOP_BAR_ICONS.pickup },
-            { id: 'category', label: '自定义分类', icon: SHOP_BAR_ICONS.category },
             { id: 'favorite_add', label: '添加收藏', icon: SHOP_BAR_ICONS.add },
             { id: 'clear', label: '清空商品', icon: SHOP_BAR_ICONS.clear }
         ],
@@ -130,8 +231,6 @@ function mountShopGlassBar() {
 function handleShopMenuAction(id) {
     if (id === 'pickup') {
         document.getElementById('shop-pickup-modal')?.classList.add('visible');
-    } else if (id === 'category') {
-        openCategoryManager();
     } else if (id === 'favorite_add') {
         openFavoriteAddModal();
     } else if (id === 'clear') {
@@ -196,26 +295,8 @@ function initShopSystem() {
         pickupConfirmBtn.onclick = handlePickupConfirm;
     }
 
-    // 绑定分类管理模态框按钮
-    const addCategoryBtn = document.getElementById('shop-add-category-btn');
-    if (addCategoryBtn) {
-        addCategoryBtn.onclick = addCategory;
-    }
-
-    const itemCountInput = document.getElementById('shop-item-count');
-    if (itemCountInput) {
-        itemCountInput.onchange = saveItemCount;
-    }
-
-    const closeCategoryBtn = document.getElementById('shop-category-close-btn');
-    if (closeCategoryBtn) {
-        closeCategoryBtn.onclick = () => {
-            if (itemCountInput) saveItemCount();
-            document.getElementById('shop-category-manage-modal').classList.remove('visible');
-            // 关闭时刷新 Tab 显示（如果修改了分类）
-            renderShopTabs();
-        };
-    }
+    // 分类管理全屏页与弹层
+    bindShopCategoryPage();
     
     // 初始化收藏页：添加物品弹窗事件
     bindFavoriteAddModal();
@@ -303,126 +384,453 @@ function applyFavoriteMediaPreview() {
 
 // --- 自定义分类管理 ---
 
+function cloneShopPlain(value) {
+    try { return JSON.parse(JSON.stringify(value)); } catch (e) { return value; }
+}
+
 function getShopSettings() {
     const chat = getShopChat();
-    if (chat && chat.shopSettings) {
-        return chat.shopSettings;
+    if (chat) {
+        if (!chat.shopSettings || typeof chat.shopSettings !== 'object') chat.shopSettings = {};
+        return normalizeShopSettings(chat.shopSettings, chat);
     }
-    return { customCategories: [], itemCount: 8 };
+    return normalizeShopSettings({ customCategories: [], itemCount: 8 }, null);
 }
 
 async function saveShopSettings(settings) {
     const chat = getShopChat();
     if (!chat) return;
-    chat.shopSettings = settings;
-    await dexieDB.characters.update(chat.id, { shopSettings: chat.shopSettings });
+    const normalized = normalizeShopSettings(settings, chat);
+    const plain = cloneShopPlain(normalized);
+    chat.shopSettings = plain;
+    await dexieDB.characters.update(chat.id, { shopSettings: plain });
 }
 
-function getCustomCategories() {
-    const settings = getShopSettings();
-    return settings.customCategories || [];
-}
-
-async function saveShopCustomCategories(categories) {
-    const settings = getShopSettings();
-    settings.customCategories = categories;
-    await saveShopSettings(settings);
-}
-
-async function saveItemCount() {
-    const countInput = document.getElementById('shop-item-count');
+function saveItemCount() {
+    const countInput = document.getElementById('shop-cat-item-count');
     if (!countInput) return;
-    
-    let count = parseInt(countInput.value);
-    if (isNaN(count) || count < 1) count = 8;
-    if (count > 50) count = 50; // 限制最大数量
-    
+    let count = parseInt(countInput.value, 10);
+    if (!Number.isFinite(count) || count < 1) count = 8;
+    if (count > 20) count = 20;
+    countInput.value = count;
+
     const settings = getShopSettings();
     settings.itemCount = count;
-    await saveShopSettings(settings);
+    saveShopSettings(settings).catch(() => {});
 }
 
-function openCategoryManager() {
-    const modal = document.getElementById('shop-category-manage-modal');
-    modal.classList.add('visible');
-    
-    // 填充数量设置
-    const settings = getShopSettings();
-    const countInput = document.getElementById('shop-item-count');
-    if (countInput) {
-        countInput.value = settings.itemCount || 8;
+function isShopCategoryPageOpen() {
+    const page = document.getElementById('shop-category-page');
+    return !!(page && page.classList.contains('active'));
+}
+
+function syncShopAfterCategoryChange() {
+    const prevTab = shopState.currentTab;
+    renderShopTabs();
+    const tabs = getShopTabList();
+    if (shopState.currentTab !== 'all' && !tabs.some(t => t.id === shopState.currentTab)) {
+        shopState.currentTab = 'all';
     }
-    
-    renderCategoryList();
+    updateTabsUI(shopState.currentTab);
+    if (shopState.currentTab !== prevTab && shopState.bottomTab === 'home') {
+        renderShopContent();
+    }
 }
 
-function renderCategoryList() {
-    const list = document.getElementById('shop-category-list');
-    const categories = getCustomCategories();
-    
-    if (categories.length === 0) {
-        list.innerHTML = '<div style="text-align:center; color:#999; padding:20px;">暂无自定义分类</div>';
+function bindShopCategoryPage() {
+    const page = document.getElementById('shop-category-page');
+    if (!page) return;
+
+    document.getElementById('shop-cat-back')?.addEventListener('click', closeShopCategoryPage);
+    document.getElementById('shop-cat-edit-btn')?.addEventListener('click', () => {
+        shopCategoryEditing = !shopCategoryEditing;
+        renderShopCategoryPage();
+    });
+    document.getElementById('shop-cat-new-btn')?.addEventListener('click', () => openShopCategoryEditor(null));
+    document.getElementById('shop-cat-restore-btn')?.addEventListener('click', restoreDefaultShopCategories);
+    document.getElementById('shop-cat-item-count')?.addEventListener('change', saveItemCount);
+
+    document.getElementById('shop-cat-editor-cancel')?.addEventListener('click', closeShopCategoryEditor);
+    document.getElementById('shop-cat-editor-save')?.addEventListener('click', saveShopCategoryFromEditor);
+    document.getElementById('shop-cat-editor-modal')?.addEventListener('click', (event) => {
+        if (event.target.id === 'shop-cat-editor-modal') closeShopCategoryEditor();
+    });
+
+    document.getElementById('shop-cat-confirm-cancel')?.addEventListener('click', () => closeShopCategoryConfirm(false));
+    document.getElementById('shop-cat-confirm-ok')?.addEventListener('click', () => closeShopCategoryConfirm(true));
+    document.getElementById('shop-cat-confirm-modal')?.addEventListener('click', (event) => {
+        if (event.target.id === 'shop-cat-confirm-modal') closeShopCategoryConfirm(false);
+    });
+
+    page.addEventListener('click', handleShopCategoryPageClick);
+    page.addEventListener('pointerdown', handleShopCategoryPagePointerDown);
+}
+
+function openShopCategoryPage() {
+    const page = document.getElementById('shop-category-page');
+    if (!page) return;
+    shopCategoryEditing = false;
+    closeShopCategoryEditor();
+    closeShopCategoryConfirm(false);
+    shopGlassBar?.close();
+    renderShopCategoryPage();
+    page.classList.add('active');
+    page.setAttribute('aria-hidden', 'false');
+}
+
+function closeShopCategoryPage() {
+    const page = document.getElementById('shop-category-page');
+    if (!page) return;
+    page.classList.remove('active');
+    page.setAttribute('aria-hidden', 'true');
+    shopCategoryEditing = false;
+    closeShopCategoryEditor();
+    closeShopCategoryConfirm(false);
+    syncShopAfterCategoryChange();
+}
+
+function buildShopCategoryEditRow(cat, pinned) {
+    const dragBtn = pinned
+        ? `<button type="button" class="shop-cat-drag-handle" aria-label="拖动排序"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></button>`
+        : '';
+    const pinAction = pinned ? 'unpin' : 'pin';
+    const pinIcon = pinned
+        ? `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="12" x2="18" y2="12"></line></svg>`
+        : `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="6" x2="12" y2="18"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>`;
+    const pinLabel = pinned ? '取消置顶' : '置顶';
+    const trashIcon = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+    return `
+        <div class="shop-cat-edit-row" data-cat-id="${escapeShopText(cat.id)}">
+            ${dragBtn}
+            <button type="button" class="shop-cat-row-main" data-cat-action="edit">
+                <span class="shop-cat-row-name">${escapeShopText(cat.name)}</span>
+                <span class="shop-cat-row-prompt">${escapeShopText(cat.prompt)}</span>
+            </button>
+            <button type="button" class="shop-cat-round-btn ${pinned ? 'is-unpin' : 'is-pin'}" data-cat-action="${pinAction}" aria-label="${pinLabel}">${pinIcon}</button>
+            <button type="button" class="shop-cat-trash-btn" data-cat-action="delete" aria-label="删除">${trashIcon}</button>
+        </div>
+    `;
+}
+
+function renderShopCategoryPage() {
+    const page = document.getElementById('shop-category-page');
+    if (!page) return;
+
+    const settings = getShopSettings();
+    const countInput = document.getElementById('shop-cat-item-count');
+    if (countInput) countInput.value = settings.itemCount || 8;
+
+    const editBtn = document.getElementById('shop-cat-edit-btn');
+    if (editBtn) {
+        editBtn.textContent = shopCategoryEditing ? '完成' : '编辑';
+        editBtn.classList.toggle('is-editing', shopCategoryEditing);
+    }
+    page.classList.toggle('is-editing', shopCategoryEditing);
+
+    const pinned = getPinnedShopCategories();
+    const unpinned = getUnpinnedShopCategories();
+
+    const preview = document.getElementById('shop-cat-pinned-preview');
+    if (preview) {
+        preview.innerHTML = pinned.map(cat => `
+            <button type="button" class="shop-tab-item shop-cat-preview-chip" data-cat-id="${escapeShopText(cat.id)}">${escapeShopText(cat.name)}</button>
+        `).join('');
+    }
+
+    const pinnedList = document.getElementById('shop-cat-pinned-list');
+    if (pinnedList) {
+        pinnedList.hidden = !shopCategoryEditing;
+        pinnedList.innerHTML = shopCategoryEditing ? pinned.map(cat => buildShopCategoryEditRow(cat, true)).join('') : '';
+    }
+
+    const allList = document.getElementById('shop-cat-all-list');
+    if (allList) {
+        allList.classList.toggle('is-editing', shopCategoryEditing);
+        allList.innerHTML = shopCategoryEditing
+            ? unpinned.map(cat => buildShopCategoryEditRow(cat, false)).join('')
+            : unpinned.map(cat => `
+                <button type="button" class="shop-cat-all-row" data-cat-id="${escapeShopText(cat.id)}">
+                    <span class="shop-cat-row-name">${escapeShopText(cat.name)}</span>
+                    <span class="shop-cat-row-prompt">${escapeShopText(cat.prompt)}</span>
+                </button>
+            `).join('');
+    }
+}
+
+function handleShopCategoryPageClick(event) {
+    const page = event.currentTarget;
+    const actionEl = event.target.closest('[data-cat-action]');
+    if (actionEl && page.contains(actionEl)) {
+        const row = actionEl.closest('[data-cat-id]');
+        const id = row && row.dataset.catId;
+        if (!id) return;
+        const action = actionEl.dataset.catAction;
+        if (action === 'edit') openShopCategoryEditor(id);
+        else if (action === 'unpin') setShopCategoryPinned(id, false);
+        else if (action === 'pin') setShopCategoryPinned(id, true);
+        else if (action === 'delete') askShopCategoryDelete(id);
         return;
     }
 
-    list.innerHTML = categories.map((cat, index) => `
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid #eee;">
-            <div style="flex:1;">
-                <div style="font-weight:bold;">${escapeShopText(cat.name)} <span style="font-weight:normal; color:#999; font-size:calc(12px * var(--app-font-scale, 1));">(${escapeShopText(cat.id)})</span></div>
-                <div style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666;">${escapeShopText(cat.prompt)}</div>
-            </div>
-            <button class="btn btn-danger btn-small" data-category-index="${index}" style="margin-left:10px;">删除</button>
-        </div>
-    `).join('');
+    const chip = event.target.closest('.shop-cat-preview-chip[data-cat-id]');
+    if (chip && !shopCategoryEditing) {
+        openShopCategoryEditor(chip.dataset.catId);
+        return;
+    }
 
-    list.querySelectorAll('[data-category-index]').forEach((button) => {
-        button.addEventListener('click', () => deleteShopCategory(Number(button.dataset.categoryIndex)));
+    const allRow = event.target.closest('.shop-cat-all-row[data-cat-id]');
+    if (allRow) {
+        openShopCategoryEditor(allRow.dataset.catId);
+    }
+}
+
+function openShopCategoryEditor(id) {
+    const modal = document.getElementById('shop-cat-editor-modal');
+    if (!modal) return;
+    const cat = id ? getShopCategoryById(id) : null;
+    if (id && !cat) return;
+    shopCategoryEditorId = cat ? cat.id : null;
+
+    const title = document.getElementById('shop-cat-editor-title');
+    const nameInput = document.getElementById('shop-cat-editor-name');
+    const promptInput = document.getElementById('shop-cat-editor-prompt');
+    if (title) title.textContent = cat ? '编辑分类' : '新建分类';
+    if (nameInput) nameInput.value = cat ? cat.name : '';
+    if (promptInput) promptInput.value = cat ? cat.prompt : '';
+
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => {
+        try { nameInput && nameInput.focus(); } catch (e) {}
+    }, 60);
+}
+
+function closeShopCategoryEditor() {
+    const modal = document.getElementById('shop-cat-editor-modal');
+    if (modal) {
+        modal.classList.remove('active');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+    shopCategoryEditorId = null;
+}
+
+async function saveShopCategoryFromEditor() {
+    const nameInput = document.getElementById('shop-cat-editor-name');
+    const promptInput = document.getElementById('shop-cat-editor-prompt');
+    const name = nameInput ? nameInput.value.trim() : '';
+    const prompt = promptInput ? promptInput.value.trim() : '';
+
+    if (!name) {
+        showToast('请填写分类名称');
+        try { nameInput && nameInput.focus(); } catch (e) {}
+        return;
+    }
+    if (!prompt) {
+        showToast('请填写提示词');
+        try { promptInput && promptInput.focus(); } catch (e) {}
+        return;
+    }
+
+    const settings = getShopSettings();
+    if (shopCategoryEditorId) {
+        const cat = settings.categories.find(c => c.id === shopCategoryEditorId);
+        if (cat) {
+            cat.name = name;
+            cat.prompt = prompt;
+        }
+    } else {
+        let id;
+        do {
+            id = 'cat_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        } while (settings.categories.some(c => c.id === id));
+
+        const newCat = { id, name, prompt, builtin: false, pinned: true };
+        let insertAt = 0;
+        for (let i = settings.categories.length - 1; i >= 0; i--) {
+            if (settings.categories[i].pinned) { insertAt = i + 1; break; }
+        }
+        settings.categories.splice(insertAt, 0, newCat);
+    }
+
+    await saveShopSettings(settings);
+    closeShopCategoryEditor();
+    syncShopAfterCategoryChange();
+    if (isShopCategoryPageOpen()) renderShopCategoryPage();
+}
+
+async function setShopCategoryPinned(id, pinned) {
+    const settings = getShopSettings();
+    const idx = settings.categories.findIndex(c => c.id === id);
+    if (idx < 0) return;
+    const cat = settings.categories[idx];
+    if (cat.pinned === pinned) return;
+
+    const rest = settings.categories.filter(c => c.id !== id);
+    cat.pinned = pinned;
+    let insertAt;
+    if (pinned) {
+        insertAt = 0;
+        for (let i = rest.length - 1; i >= 0; i--) {
+            if (rest[i].pinned) { insertAt = i + 1; break; }
+        }
+    } else {
+        const firstUnpinned = rest.findIndex(c => !c.pinned);
+        insertAt = firstUnpinned < 0 ? rest.length : firstUnpinned;
+    }
+    rest.splice(insertAt, 0, cat);
+    settings.categories = rest;
+
+    await saveShopSettings(settings);
+    syncShopAfterCategoryChange();
+    if (isShopCategoryPageOpen()) renderShopCategoryPage();
+}
+
+async function setPinnedShopCategoryOrder(orderedIds) {
+    const settings = getShopSettings();
+    const pinned = settings.categories.filter(c => c.pinned);
+    const currentIds = pinned.map(c => c.id);
+    const same = orderedIds.length === currentIds.length && orderedIds.every((id, i) => id === currentIds[i]);
+    if (same) return;
+
+    const map = new Map(pinned.map(c => [c.id, c]));
+    const reordered = [];
+    orderedIds.forEach(id => {
+        if (map.has(id)) {
+            reordered.push(map.get(id));
+            map.delete(id);
+        }
+    });
+    map.forEach(c => reordered.push(c));
+    settings.categories = reordered.concat(settings.categories.filter(c => !c.pinned));
+
+    await saveShopSettings(settings);
+    syncShopAfterCategoryChange();
+    if (isShopCategoryPageOpen()) renderShopCategoryPage();
+}
+
+function askShopCategoryDelete(id) {
+    if (!getShopCategoryById(id)) return;
+    openShopCategoryConfirm('删除分类', async () => {
+        const settings = getShopSettings();
+        settings.categories = settings.categories.filter(c => c.id !== id);
+        await saveShopSettings(settings);
+
+        const chat = getShopChat();
+        if (chat && chat.shopData && chat.shopData.items) {
+            delete chat.shopData.items[id];
+            try { await dexieDB.characters.update(chat.id, { shopData: cloneShopPlain(chat.shopData) }); } catch (e) {}
+        }
+        if (shopState.items) delete shopState.items[id];
+
+        syncShopAfterCategoryChange();
+        if (isShopCategoryPageOpen()) renderShopCategoryPage();
     });
 }
 
-async function addCategory() {
-    const idInput = document.getElementById('shop-cat-id');
-    const nameInput = document.getElementById('shop-cat-name');
-    const promptInput = document.getElementById('shop-cat-prompt');
-    
-    const id = idInput.value.trim();
-    const name = nameInput.value.trim();
-    const prompt = promptInput.value.trim();
+async function restoreDefaultShopCategories() {
+    const settings = getShopSettings();
+    const defaults = buildDefaultShopCategories(getShopChat());
+    const existing = new Set(settings.categories.map(c => c.id));
+    let changed = false;
+    defaults.forEach(def => {
+        if (existing.has(def.id)) return;
+        let insertAt = 0;
+        for (let i = settings.categories.length - 1; i >= 0; i--) {
+            if (settings.categories[i].pinned) { insertAt = i + 1; break; }
+        }
+        settings.categories.splice(insertAt, 0, def);
+        existing.add(def.id);
+        changed = true;
+    });
+    if (!changed) return;
 
-    if (!id || !name || !prompt) {
-        showToast('请填写完整信息');
-        return;
-    }
-
-    // 检查 ID 是否冲突 (包括默认分类)
-    const defaultIds = ['recommend', 'food', 'general', 'guess', 'character_choice'];
-    const currentCategories = getCustomCategories();
-    if (defaultIds.includes(id) || currentCategories.some(c => c.id === id)) {
-        showToast('分类 ID 已存在，请更换');
-        return;
-    }
-
-    currentCategories.push({ id, name, prompt });
-    await saveShopCustomCategories(currentCategories);
-    
-    // 清空输入
-    idInput.value = '';
-    nameInput.value = '';
-    promptInput.value = '';
-    
-    renderCategoryList();
-    renderShopTabs();
-    showToast('添加成功');
+    await saveShopSettings(settings);
+    syncShopAfterCategoryChange();
+    if (isShopCategoryPageOpen()) renderShopCategoryPage();
 }
 
-async function deleteShopCategory(index) {
-    if (!confirm('确定要删除这个分类吗？')) return;
-    
-    const categories = getCustomCategories();
-    categories.splice(index, 1);
-    await saveShopCustomCategories(categories);
-    renderCategoryList();
-    renderShopTabs();
+function openShopCategoryConfirm(title, onConfirm) {
+    const modal = document.getElementById('shop-cat-confirm-modal');
+    if (!modal) return;
+    const titleEl = document.getElementById('shop-cat-confirm-title');
+    if (titleEl) titleEl.textContent = title || '删除分类';
+    shopCategoryConfirmHandler = onConfirm || null;
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+}
+
+function closeShopCategoryConfirm(ok) {
+    const modal = document.getElementById('shop-cat-confirm-modal');
+    if (modal) {
+        modal.classList.remove('active');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+    const handler = shopCategoryConfirmHandler;
+    shopCategoryConfirmHandler = null;
+    if (ok && typeof handler === 'function') handler();
+}
+
+function handleShopCategoryPagePointerDown(event) {
+    if (!shopCategoryEditing) return;
+    const handle = event.target.closest('.shop-cat-drag-handle');
+    if (!handle) return;
+    const row = handle.closest('.shop-cat-edit-row');
+    const list = row && row.parentElement;
+    if (!row || !list || list.children.length < 2) return;
+    event.preventDefault();
+    startShopCategoryDrag(event, row, list, handle);
+}
+
+function startShopCategoryDrag(startEvent, row, list, handle) {
+    let active = true;
+    let moved = false;
+    const pointerId = startEvent.pointerId;
+    row.classList.add('dragging');
+    list.classList.add('dragging');
+    try { if (handle.setPointerCapture) handle.setPointerCapture(pointerId); } catch (e) {}
+
+    const onMove = (event) => {
+        if (!active) return;
+        try { event.preventDefault(); } catch (e) {}
+        const y = event.clientY;
+        const rows = Array.from(list.querySelectorAll('.shop-cat-edit-row'));
+        let target = null;
+        for (const r of rows) {
+            if (r === row) continue;
+            const rect = r.getBoundingClientRect();
+            if (y < rect.top + rect.height / 2) { target = r; break; }
+        }
+        if (target) {
+            if (row.nextElementSibling !== target) {
+                list.insertBefore(row, target);
+                moved = true;
+            }
+        } else {
+            const last = rows[rows.length - 1];
+            if (last && last !== row) {
+                list.appendChild(row);
+                moved = true;
+            }
+        }
+    };
+
+    const finish = () => {
+        if (!active) return;
+        active = false;
+        row.classList.remove('dragging');
+        list.classList.remove('dragging');
+        try { if (handle.releasePointerCapture) handle.releasePointerCapture(pointerId); } catch (e) {}
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', finish);
+        if (!moved) return;
+        const orderedIds = Array.from(list.querySelectorAll('.shop-cat-edit-row')).map(r => r.dataset.catId).filter(Boolean);
+        setPinnedShopCategoryOrder(orderedIds);
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
 }
 
 // 处理提取商品确认
@@ -555,6 +963,12 @@ window.openCartDeliveryModal = openCartDeliveryModal;
 
 // 打开商城
 async function openShopScreen() {
+    const categoryPage = document.getElementById('shop-category-page');
+    if (categoryPage) {
+        categoryPage.classList.remove('active');
+        categoryPage.setAttribute('aria-hidden', 'true');
+    }
+    shopCategoryEditing = false;
     shopState.currentTab = 'all';
     shopState.bottomTab = 'home';
     closeFavoriteDetail();
@@ -589,17 +1003,14 @@ async function openShopScreen() {
 // 强制刷新商城
 async function forceRefreshShop() {
     if (shopState.isLoading) return; // 避免重复点击
-    
-    // 检查是否已有商品，如果有则需要确认，否则直接开始
-    const hasItems = shopState.items && Object.values(shopState.items).some(arr => arr && arr.length > 0);
 
-    if (hasItems && !confirm('确定要清空当前商品并重新进货吗？')) return;
-
+    const validTabs = getShopTabList();
+    const keepTab = shopState.currentTab && validTabs.some(t => t.id === shopState.currentTab) ? shopState.currentTab : 'all';
     shopState.isLoading = true;
-    shopState.currentTab = 'all';
-    
+    shopState.currentTab = keepTab;
+
     renderShopLoading();
-    updateTabsUI('all');
+    updateTabsUI(keepTab);
 
     try {
         // 清空数据库中的缓存
@@ -610,6 +1021,11 @@ async function forceRefreshShop() {
         }
 
         await fetchShopData();
+        if (shopState.currentTab !== 'all' && !getPinnedShopCategories().some(c => c.id === shopState.currentTab)) {
+            shopState.currentTab = 'all';
+        }
+        renderShopTabs();
+        updateTabsUI(shopState.currentTab);
         renderShopContent();
     } catch (e) {
         console.error("商城刷新失败", e);
@@ -629,31 +1045,33 @@ function switchShopTab(tabId) {
 function updateTabsUI(activeId) {
     const tabsContainer = document.getElementById('shop-tabs-container');
     if (!tabsContainer) return;
-    
-    Array.from(tabsContainer.children).forEach(el => {
+
+    let activeEl = null;
+    Array.from(tabsContainer.querySelectorAll('.shop-tab-item')).forEach(el => {
         if (el.dataset.id === activeId) {
             el.classList.add('active');
+            activeEl = el;
         } else {
             el.classList.remove('active');
         }
     });
+
+    const scroll = tabsContainer.querySelector('.shop-tabs-scroll');
+    if (activeEl && scroll) {
+        const ar = activeEl.getBoundingClientRect();
+        const sr = scroll.getBoundingClientRect();
+        if (ar.right > sr.right) {
+            scroll.scrollLeft += (ar.right - sr.right + 10);
+        } else if (ar.left < sr.left) {
+            scroll.scrollLeft -= (sr.left - ar.left + 10);
+        }
+    }
 }
 
 function getTabName(id) {
-    const map = {
-        'all': '全部',
-        'food': '生活家居',
-        'general': '数码好物',
-        'guess': '美妆个护',
-        'character_choice': '穿搭配饰'
-    };
-    
-    if (map[id]) return map[id];
-
-    // 查找自定义分类
-    const customCategories = getCustomCategories();
-    const found = customCategories.find(c => c.id === id);
-    return found ? found.name : id;
+    if (id === 'all') return '全部';
+    const cat = getShopCategoryById(id);
+    return cat ? cat.name : id;
 }
 
 // 渲染 Loading (骨架屏)
@@ -754,19 +1172,12 @@ async function fetchShopData() {
     const settings = getShopSettings();
     const itemCount = settings.itemCount || 8;
 
-    // 构建分类 Prompt
+    // 构建分类 Prompt（动态读取当前全部未删除分类）
+    const categories = getShopCategories();
     let categoryPrompt = `
-        *   **all**：综合推荐。按照当前世界观，模拟购物软件的主推送页面，包含当前热门趋势、流行商品、广告等。
-        *   **food **：外卖、食物、饮料、零食。
-        *   **general (百货市场)**：日用品、礼物、数码、服饰。
-        *   **guess (猜你喜欢)**：针对用户，模拟大数据推送生成我（${chat.myName}）可能会想购买的推荐商品，这些商品应该反映我的兴趣、需求或我们最近聊到的话题。
-        *   **character_choice (${chat.realName}想买？)**：模拟 ${chat.realName} 最近浏览过的商品，这些商品应该反映Ta的兴趣、需求或我们最近聊到的话题。
-    `;
-
-    // 添加自定义分类
-    const customCategories = getCustomCategories();
-    customCategories.forEach(cat => {
-        categoryPrompt += `\n        *   **${cat.id} (${cat.name})**：${cat.prompt}`;
+        *   **all**：综合推荐。按照当前世界观，模拟购物软件的主推送页面，包含当前热门趋势、流行商品、广告等。`;
+    categories.forEach(cat => {
+        categoryPrompt += `\n        *   **${cat.id} (${cat.name})**：${resolveShopCategoryPrompt(cat.prompt, chat)}`;
     });
 
     // 构建 XML 示例
@@ -788,21 +1199,8 @@ async function fetchShopData() {
             <isAd>false</isAd>
           </item>
           ... (共${itemCount}个)
-        </all>
-        <food>
-          ... (共${itemCount}个)
-        </food>
-        <general>
-          ... (共${itemCount}个)
-        </general>
-        <guess>
-          ... (共${itemCount}个)
-        </guess>
-        <character_choice>
-          ... (共${itemCount}个)
-        </character_choice>`;
-    
-    customCategories.forEach(cat => {
+        </all>`;
+    categories.forEach(cat => {
         xmlExample += `\n        <${cat.id}>\n          ... (共${itemCount}个)\n        </${cat.id}>`;
     });
     xmlExample += `\n      </items>\n    </shop>`;
@@ -912,30 +1310,32 @@ async function fetchShopData() {
             };
         }
 
-        // 解析 items
+        // 解析 items（按当前未删除分类动态解析）
         const itemsNode = shopNode.querySelector('items');
         const items = {};
-        
-        // 默认分类
-        const categories = ['all', 'food', 'general', 'guess', 'character_choice'];
-        // 自定义分类
-        const customCategories = getCustomCategories();
-        customCategories.forEach(cat => {
-            categories.push(cat.id);
-        });
+        const targetCategoryIds = ['all'].concat(getShopCategories().map(cat => cat.id));
+        const findChildByTag = (parent, tag) => {
+            if (!parent) return null;
+            const lower = String(tag).toLowerCase();
+            return Array.from(parent.children || []).find(el => el.tagName && el.tagName.toLowerCase() === lower) || null;
+        };
 
-        categories.forEach(catId => {
+        targetCategoryIds.forEach(catId => {
             items[catId] = [];
-            const catNode = itemsNode?.querySelector(catId);
+            const catNode = findChildByTag(itemsNode, catId);
             if (catNode) {
-                const itemNodes = catNode.querySelectorAll('item');
-                itemNodes.forEach(itemNode => {
+                Array.from(catNode.children || []).forEach(itemNode => {
+                    if (!itemNode.tagName || itemNode.tagName.toLowerCase() !== 'item') return;
+                    const getChildText = (tag) => {
+                        const node = findChildByTag(itemNode, tag);
+                        return node ? node.textContent : '';
+                    };
                     items[catId].push({
-                        name: itemNode.querySelector('name')?.textContent || '',
-                        desc: itemNode.querySelector('desc')?.textContent || '',
-                        price: itemNode.querySelector('price')?.textContent || '0',
-                        type: itemNode.querySelector('type')?.textContent || 'mystery',
-                        isAd: itemNode.querySelector('isAd')?.textContent === 'true'
+                        name: getChildText('name'),
+                        desc: getChildText('desc'),
+                        price: getChildText('price') || '0',
+                        type: getChildText('type') || 'mystery',
+                        isAd: getChildText('isAd') === 'true'
                     });
                 });
             }
@@ -950,7 +1350,7 @@ async function fetchShopData() {
             items: items,
             lastUpdated: Date.now()
         };
-        await dexieDB.characters.update(chat.id, { shopData: chat.shopData });
+        await dexieDB.characters.update(chat.id, { shopData: cloneShopPlain(chat.shopData) });
 
     } catch (e) {
         console.error("XML Parse Error", e);
@@ -1778,8 +2178,8 @@ async function clearShopData() {
         delete chat.shopData;
         await dexieDB.characters.update(chat.id, { shopData: null });
     }
-    const emptyItems = { all: [], food: [], general: [], guess: [], character_choice: [] };
-    getCustomCategories().forEach(cat => { emptyItems[cat.id] = []; });
+    const emptyItems = { all: [] };
+    getShopCategories().forEach(cat => { emptyItems[cat.id] = []; });
     shopState.items = emptyItems;
     shopState.banner = null;
     shopState.currentTab = 'all';
@@ -1791,6 +2191,7 @@ async function clearShopData() {
 window.searchShopItems = searchShopItems;
 window.handleBottomTab = handleBottomTab;
 window.clearShopData = clearShopData;
+window.openShopCategoryPage = openShopCategoryPage;
 
 // 导出供 main.js 使用
 let shopSystemInitialized = false;

@@ -1,0 +1,446 @@
+/* =========================================================
+   角色点外卖消息卡片（A / C 两套样式，随机出现）
+   纯 CSS / SVG 绘制，不依赖任何图片文件
+   ========================================================= */
+
+.shop-wm {
+    box-sizing: border-box;
+    max-width: 100%;
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: #1a1a1a;
+    line-height: 1.3;
+    text-align: left;
+    -webkit-font-smoothing: antialiased;
+}
+.shop-wm *,
+.shop-wm *::before,
+.shop-wm *::after { box-sizing: border-box; }
+.shop-wm svg { display: inline-block; vertical-align: middle; }
+
+/* 微信 C 模式：让卡片能占满除头像外的宽度（默认 c-body 70% 会把 252px 卡片挤住） */
+#c-app .c-body.c-body-card { max-width: calc(100% - 2px); }
+
+/* =========================================================
+   方案 A · 外卖平台黄卡
+   ========================================================= */
+.shop-wm.wma {
+    width: 252px;
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 7px 20px rgba(30, 22, 5, .13), 0 1px 0 rgba(0, 0, 0, .03);
+    border: 1px solid rgba(0, 0, 0, .04);
+}
+.wma-head {
+    background: #FFD100;
+    padding: 13px 14px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+}
+.wma-bag {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: #191919;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: #FFD100;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .12);
+}
+.wma-bag svg { width: 25px; height: 25px; }
+.wma-htext { flex: 1; min-width: 0; }
+.wma-h1 {
+    font-size: 16.5px;
+    font-weight: 800;
+    letter-spacing: .3px;
+    line-height: 1.15;
+    color: #171717;
+    white-space: nowrap;
+}
+.wma-h1 em {
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+    vertical-align: 2px;
+    background: #171717;
+    color: #FFD100;
+    border-radius: 999px;
+    padding: 2.5px 6px;
+    margin-left: 5px;
+    letter-spacing: .2px;
+}
+.wma-sub {
+    font-size: 10.5px;
+    color: rgba(23, 23, 23, .68);
+    margin-top: 4px;
+    font-weight: 500;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.wma-store {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 14px 6px;
+    font-size: 11.5px;
+    color: #4b4b4b;
+    min-width: 0;
+}
+.wma-store svg { width: 15px; height: 15px; color: #FF9F1C; flex: none; }
+.wma-store b { color: #1d1d1d; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.wma-store > span:not(.wma-star) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+.wma-star {
+    margin-left: auto;
+    color: #FF8A00;
+    font-size: 10.5px;
+    font-weight: 700;
+    flex: none;
+    white-space: nowrap;
+}
+.wma-star.wma-done { color: #1B9C5A; }
+.wma-items { padding: 2px 14px 2px; }
+.wma-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5.5px 0;
+    min-width: 0;
+}
+.wma-fico {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: #FFF5DB;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: #4A3220;
+}
+.wma-fico svg { width: 21px; height: 21px; }
+.wma-item .nm {
+    font-size: 12.5px;
+    color: #222;
+    font-weight: 500;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.wma-item .qt {
+    font-size: 11.5px;
+    color: #999;
+    font-variant-numeric: tabular-nums;
+    flex: none;
+}
+.wma-pickup {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 14px 8px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: #FFF6D6;
+    color: #5C4A10;
+    font-size: 11px;
+    font-weight: 600;
+}
+.wma-pickup svg { width: 14px; height: 14px; color: #8C6A12; flex: none; }
+.wma-pickup b {
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .6px;
+    color: #171717;
+    white-space: nowrap;
+}
+.wma-foot {
+    margin-top: 6px;
+    padding: 10px 14px 12px;
+    border-top: 1px dashed #e9e5d8;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #FFFDF5;
+}
+.wma-eta { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wma-eta > div { min-width: 0; }
+.wma-eta-ic {
+    width: 29px;
+    height: 29px;
+    border-radius: 50%;
+    background: #FFD100;
+    color: #171717;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+.wma-eta-ic svg { width: 19px; height: 19px; }
+.wma-eta b {
+    display: block;
+    font-size: 11.5px;
+    color: #191919;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.wma-eta small {
+    display: block;
+    font-size: 9.5px;
+    color: #8a8678;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.wma-total { text-align: right; flex: none; line-height: 1; }
+.wma-total small { display: block; font-size: 9px; color: #999; margin-bottom: 3px; }
+.wma-total b {
+    font-size: 19px;
+    font-weight: 800;
+    color: #171717;
+    letter-spacing: -.4px;
+    font-variant-numeric: tabular-nums;
+}
+.wma-total b i { font-style: normal; font-size: 12px; font-weight: 700; margin-right: 1px; }
+
+/* =========================================================
+   方案 C · 配送轨迹卡
+   ========================================================= */
+.shop-wm.wmc {
+    width: 256px;
+    background: #fff;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 8px 22px rgba(12, 62, 46, .16), 0 1px 0 rgba(0, 0, 0, .03);
+    border: 1px solid rgba(14, 110, 74, .08);
+}
+.wmc-map {
+    position: relative;
+    height: 136px;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 14% 108%, #CDEDDC 0 28%, transparent 29%),
+        radial-gradient(circle at 92% -8%, #D5F0E1 0 34%, transparent 35%),
+        linear-gradient(160deg, #F0FAF4 0%, #E7F6EE 100%);
+}
+.wmc-map::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, transparent 0 22%, rgba(255, 255, 255, .75) 22% 27%, transparent 27% 100%),
+        linear-gradient(0deg, transparent 0 62%, rgba(255, 255, 255, .7) 62% 68%, transparent 68% 100%);
+    opacity: .7;
+}
+.wmc-roads { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wmc-maphead {
+    position: absolute;
+    z-index: 4;
+    left: 11px;
+    right: 11px;
+    top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.wmc-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #0E9F6E;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    box-shadow: 0 2px 5px rgba(14, 159, 110, .25);
+    white-space: nowrap;
+}
+.wmc-status i { width: 5px; height: 5px; border-radius: 50%; background: #B9FFE1; display: block; }
+.wmc-eta {
+    background: rgba(255, 255, 255, .92);
+    color: #16382B;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(20, 70, 50, .10);
+    white-space: nowrap;
+}
+.wmc-pin {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 9px;
+    color: #365C4B;
+    font-weight: 700;
+}
+.wmc-pin .dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50% 50% 50% 4px;
+    transform: rotate(-45deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 7px rgba(20, 70, 50, .20);
+}
+.wmc-pin .dot svg { transform: rotate(45deg); width: 15px; height: 15px; }
+.wmc-pin.store { left: 22px; top: 53px; }
+.wmc-pin.store .dot { background: #FFB020; color: #4A2B00; }
+.wmc-pin.home { right: 20px; top: 54px; }
+.wmc-pin.home .dot { background: #0E9F6E; color: #fff; }
+.wmc-pin span {
+    background: rgba(255, 255, 255, .88);
+    padding: 1.5px 5px;
+    border-radius: 5px;
+    box-shadow: 0 1px 3px rgba(20, 70, 50, .08);
+    white-space: nowrap;
+}
+.wmc-scooter {
+    position: absolute;
+    z-index: 4;
+    left: 113px;
+    top: 66px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #fff;
+    color: #0E9F6E;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(14, 110, 74, .24), 0 0 0 4px rgba(14, 159, 110, .13);
+}
+.wmc-scooter svg { width: 23px; height: 23px; }
+.wmc-sheet {
+    position: relative;
+    z-index: 5;
+    margin-top: -16px;
+    background: #fff;
+    border-radius: 18px 18px 0 0;
+    padding: 13px 14px 13px;
+    box-shadow: 0 -4px 14px rgba(18, 80, 58, .06);
+}
+.wmc-sender { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wmc-av {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    flex: none;
+    background: linear-gradient(140deg, #ffb965, #f26a2e);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+}
+.wmc-sender-txt { flex: 1; min-width: 0; }
+.wmc-sender-txt b {
+    display: block;
+    font-size: 13px;
+    color: #152B22;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: normal;
+    word-break: break-word;
+}
+.wmc-sender-txt small {
+    display: block;
+    font-size: 10px;
+    color: #7C9086;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.wmc-paid {
+    font-size: 10px;
+    font-weight: 700;
+    color: #0E9F6E;
+    background: #E7F8F0;
+    padding: 3px 7px;
+    border-radius: 999px;
+    flex: none;
+    white-space: nowrap;
+}
+.wmc-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 9px; }
+.wmc-chip {
+    font-size: 11px;
+    color: #2D5443;
+    background: #F1F8F4;
+    border-radius: 7px;
+    padding: 4px 7px;
+    font-weight: 600;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.wmc-chip i { font-style: normal; color: #7B968A; margin-left: 3px; font-weight: 500; }
+.wmc-chip.wmc-code {
+    background: #FFF6D6;
+    color: #5C4A10;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.wmc-chip.wmc-code svg { width: 12px; height: 12px; color: #8C6A12; flex: none; }
+.wmc-chip.wmc-code b { font-size: 11.5px; font-weight: 800; letter-spacing: .3px; color: #2A2118; }
+.wmc-foot {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-top: 9px;
+    border-top: 1px solid #EEF4F1;
+    gap: 8px;
+}
+.wmc-rider {
+    font-size: 10px;
+    color: #7D9087;
+    line-height: 1.5;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.wmc-rider b {
+    display: block;
+    font-size: 11px;
+    color: #274A3B;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.wmc-price { text-align: right; line-height: 1; flex: none; }
+.wmc-price small { display: block; font-size: 9px; color: #8CA096; margin-bottom: 3px; }
+.wmc-price b {
+    font-size: 20px;
+    font-weight: 900;
+    color: #142C22;
+    letter-spacing: -.4px;
+    font-variant-numeric: tabular-nums;
+}
+.wmc-price b i { font-style: normal; font-size: 12px; margin-right: 1px; }

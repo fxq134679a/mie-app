@@ -1178,91 +1178,20 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         return wrapper; // 直接返回，跳过后续的气泡组装逻辑
 
     } else if (shopOrderMatchNew) {
-        // 新版小票渲染 (普通订单)
-        // [A为B下单了：配送方式|总价|商品名 x数量]
-        const deliveryType = shopOrderMatchNew[3];
-        const totalPrice = shopOrderMatchNew[4];
-        const itemsStr = shopOrderMatchNew[5];
-        
-        // 解析商品列表字符串 "汉堡 x2, 可乐 x1" -> [{name, qty}]
-        const items = itemsStr.split(/,\s*/).map(s => {
-            const parts = s.match(/(.+?)\s*x(\d+)$/);
-            if (parts) {
-                return { name: parts[1], qty: parts[2] };
-            }
-            return { name: s, qty: 1 };
-        });
-
-        const now = new Date(timestamp);
-        const orderId = `NO.${now.getTime().toString().slice(-8)}`;
-        const dateStr = `${now.getMonth()+1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-
-        bubbleElement = document.createElement('div');
-        bubbleElement.className = 'receipt-bubble';
-        
-        // 检查是否为自提订单
-        const pickupMatch = deliveryType.match(/自提口令:\s*(.*)/);
-        let isPickup = !!pickupMatch;
-        let pickupCode = pickupMatch ? pickupMatch[1] : '';
-        let isPickedUp = message.isPickedUp || false;
-
-        let itemsHtml = '';
-        let stampHtml = '';
-
-        if (isPickup && !isPickedUp) {
-            // 未自提：隐藏商品
-            itemsHtml = `
-                <div class="receipt-item-row">
-                    <span class="receipt-item-name">🎁 神秘商品</span>
-                    <span class="receipt-dots"></span>
-                    <span class="receipt-item-qty">x?</span>
-                </div>
-            `;
+        // 角色点外卖消息：[A为B下单了：配送方式|总价|商品名 x数量]
+        // 统一走 ShopOrderCard（A / C 两套样式按消息稳定随机）
+        const ocData = window.ShopOrderCard ? window.ShopOrderCard.parse(content, message) : null;
+        if (ocData && window.ShopOrderCard) {
+            bubbleElement = window.ShopOrderCard.buildElement(ocData, {
+                msg: message,
+                chat: chat,
+                isSent: isSent
+            });
         } else {
-            // 已自提或普通订单：显示商品
-            itemsHtml = items.map(item => `
-                <div class="receipt-item-row">
-                    <span class="receipt-item-name">${item.name}</span>
-                    <span class="receipt-dots"></span>
-                    <span class="receipt-item-qty">x${item.qty}</span>
-                </div>
-            `).join('');
+            bubbleElement = document.createElement('div');
+            bubbleElement.className = 'message-bubble ' + (isSent ? 'sent' : 'received');
+            bubbleElement.textContent = content;
         }
-
-        if (isPickup && isPickedUp) {
-            // 使用 SVG 图标替代印章
-            stampHtml = `
-            <svg class="receipt-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <path d="M8 12l3 3 5-5"></path>
-            </svg>`;
-        }
-
-        let pickupCodeHtml = '';
-        if (isPickup && !isPickedUp) {
-            pickupCodeHtml = `<div class="receipt-pickup-code">🔑 ${pickupCode}</div>`;
-        }
-
-        bubbleElement.innerHTML = `
-            ${stampHtml}
-            <div class="receipt-header">
-                <div class="receipt-brand">UwU MART</div>
-                <div class="receipt-id">${orderId}</div>
-            </div>
-            <div class="receipt-items">
-                ${itemsHtml}
-            </div>
-            <div class="receipt-total-section">
-                <span class="receipt-total-price">¥${totalPrice}</span>
-            </div>
-            <div class="receipt-footer">
-                ${pickupCodeHtml}
-                <div class="receipt-delivery-info">
-                    <span>${isPickup ? '门店自提' : deliveryType}</span>
-                    <span>${dateStr}</span>
-                </div>
-            </div>
-        `;
 
     } else if (shopPayRequestMatch) {
         // 代付请求 - 美团外卖风格
@@ -1785,9 +1714,9 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     const timestampStyle = chat.timestampStyle || 'bubble';
 
     // Append Time Stamp to Bubble (if style is bubble)
-    // 注意：小票气泡 (receipt-bubble) 内部自带时间，不需要外部时间戳
+    // 注意：旧小票 (receipt-bubble) 和新外卖卡片 (shop-wm) 内部自带时间/日期信息，不需要外部时间戳
     // 红包 (red-packet-card) 也不需要外部时间戳
-    if (bubbleElement && timestampStyle === 'bubble' && !bubbleElement.classList.contains('receipt-bubble') && !bubbleElement.classList.contains('red-packet-card') && !bubbleElement.classList.contains('mg-card')) {
+    if (bubbleElement && timestampStyle === 'bubble' && !bubbleElement.classList.contains('receipt-bubble') && !bubbleElement.classList.contains('shop-wm') && !bubbleElement.classList.contains('red-packet-card') && !bubbleElement.classList.contains('mg-card')) {
         bubbleElement.appendChild(timeSpan);
     }
     
@@ -2160,7 +2089,12 @@ function addMessageBubble(message, targetChatId, targetChatType) {
     const chatRoomVisible = !!(roomEl && roomEl.classList.contains('active'));
     const cView = (window.CMode && typeof window.CMode.isViewingChat === 'function')
         ? window.CMode.isViewingChat(targetChatId) : null;
+    // 自己发出的消息（role === 'user'）永远不算「收到新消息」：不涨未读红点、不弹角色通知栏。
+    // WeChat 模式（C 模式）用自己的聊天页，B 的 chat-room-screen 不是 active，
+    // 之前会把自己发的消息误判成角色发来的消息（顶栏弹出角色头像+自己的话，会话还冒出红点）。
+    const isOwnMessage = !!(message && message.role === 'user');
     if (targetChatId !== currentChatId || targetChatType !== currentChatType || !chatRoomVisible || cView === false) {
+        if (isOwnMessage) return;
         const senderChat = (targetChatType === 'private')
             ? db.characters.find(c => c.id === targetChatId)
             : db.groups.find(g => g.id === targetChatId);

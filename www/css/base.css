@@ -815,6 +815,13 @@ label.btn-primary {
     pointer-events: auto;
 }
 
+/* 角色消息顶部通知栏：纯白不透明底，不透出下方内容 */
+#toast-notification.actionable {
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
 .toast.simple {
     top: auto;
     bottom: 90px;

@@ -8217,16 +8217,35 @@ function showPanel(type) {
     if (typeof closeKaomojiPopup === 'function') closeKaomojiPopup();
     const toggleExpansionBtn = document.getElementById('toggle-expansion-btn');
     const panel = document.getElementById('chat-expansion-panel');
+    const chatScreen = document.getElementById('chat-room-screen');
+    const syncStickerDock = () => {
+        if (window.MieStickerPanel && typeof window.MieStickerPanel.syncDock === 'function') {
+            window.MieStickerPanel.syncDock();
+        }
+    };
 
     if (type === 'none') {
         chatExpansionPanel.classList.remove('visible');
         if (toggleExpansionBtn) toggleExpansionBtn.classList.remove('rotate-45');
+        syncStickerDock();
+        // 收起动画结束后再撤掉浮卡定位，避免中途跳到输入栏下方
+        if (panel.__stkCloseT) clearTimeout(panel.__stkCloseT);
+        panel.__stkCloseT = setTimeout(() => {
+            panel.__stkCloseT = null;
+            if (panel.classList.contains('visible')) return;
+            panel.classList.remove('sticker-float');
+            if (chatScreen) chatScreen.classList.remove('sticker-above-bar');
+            syncStickerDock();
+        }, 240);
         return;
     }
 
+    if (panel.__stkCloseT) { clearTimeout(panel.__stkCloseT); panel.__stkCloseT = null; }
     chatExpansionPanel.classList.add('visible');
 
     if (type === 'function') {
+        panel.classList.remove('sticker-float');
+        if (chatScreen) chatScreen.classList.remove('sticker-above-bar');
         panelFunctionArea.style.display = 'flex';
         panelStickerArea.style.display = 'none';
         
@@ -8245,12 +8264,17 @@ function showPanel(type) {
                 window.GuideSystem.check('guide_group_summary');
             }
         }
+        syncStickerDock();
     } else if (type === 'sticker') {
+        // 表情面板：浮在输入栏上方（双耳索引浮卡），功能面板仍在输入栏下方
+        panel.classList.add('sticker-float');
+        if (chatScreen) chatScreen.classList.add('sticker-above-bar');
         panelFunctionArea.style.display = 'none';
         panelStickerArea.style.display = 'flex';
         if (toggleExpansionBtn) toggleExpansionBtn.classList.remove('rotate-45');
         renderStickerCategories();
         renderStickerGrid();
+        syncStickerDock();
     }
 
     // 面板展开动画（0.22s）跑完再贴底：动画中途改 scrollTop 会再多一次大列表重排，看着更卡

@@ -17,6 +17,8 @@ const init = async () => {
     try { window.__mieBootStage = 'init: 加载数据中(loadData)'; } catch (e) { }
     await loadData();
     try { window.MieAlts && window.MieAlts.repairMineAltAvatars && window.MieAlts.repairMineAltAvatars(); } catch (e) { }
+    try { window.MieAlts && window.MieAlts.repairTheirsAltAvatars && window.MieAlts.repairTheirsAltAvatars(); } catch (e) { }
+    try { window.repairDefaultCharAvatars && window.repairDefaultCharAvatars(); } catch (e) { }
     // 默认「晋江表情」分组：首次升级安装一次；用户把分组删掉后不会再自动补回
     if (window.JjwxcStickers && typeof window.JjwxcStickers.ensureInstalled === 'function') {
         try { if (await window.JjwxcStickers.ensureInstalled()) await saveData(); } catch (e) { console.warn('[JjwxcStickers] 默认表情包安装失败', e); }

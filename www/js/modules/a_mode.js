@@ -146,6 +146,12 @@
         }
         if (A_INVISIBLE_RE.test(raw)) return { who: 'hide', text: '' };
 
+        // 角色点外卖 / 下单：[A为B下单了：配送方式|金额|商品清单] → 渲染外卖卡片（不显示原始指令）
+        if ((m = raw.match(/\[(.*?)为(.*?)下单了[：:](.*?)\|(.*?)\|(.*?)\]/))) {
+            const ocData = window.ShopOrderCard && window.ShopOrderCard.parse(raw, msg);
+            if (ocData) return { who: msg.role === 'user' ? 'me' : 'ai', text: '', orderCard: ocData };
+        }
+
         // 图片 / 表情包
         if ((m = raw.match(/\[(?:.+?)发来的照片\/视频[：:]([\s\S]+?)\]/)) ||
             (m = raw.match(/\[(?:.*?的)?表情包[：:]([\s\S]+?)\]/i)) ||
@@ -1958,7 +1964,7 @@ function aSlGlassWanted(o) {
         chat.history.forEach((msg, index) => {
             if (index < aPageFirst) return;
             const info = displayOf(msg, chat);
-            if (info.who === 'hide' || (!info.text && !info.imgs && !info.voice && !info.touch)) return;
+            if (info.who === 'hide' || (!info.text && !info.imgs && !info.voice && !info.touch && !info.orderCard)) return;
             if (info.who !== 'thought' && info.who !== 'ai' && pendingThoughts.length) flushStandaloneThoughts();
             if (msg.timestamp - lastT > 10 * 60 * 1000 ||
                 new Date(msg.timestamp).toDateString() !== new Date(lastT).toDateString()) {
@@ -2023,7 +2029,10 @@ function aSlGlassWanted(o) {
 
             if (info.who === 'me') {
                 if (avState !== 'none') row.appendChild(avEl(avState, avatarUrlOf(msg, 'me'), msgFrame));
-                if (info.voice) {
+                if (info.orderCard) {
+                    const ocEl = window.ShopOrderCard && window.ShopOrderCard.buildElement(info.orderCard, { msg: msg, chat: chat, isSent: true });
+                    if (ocEl) body.appendChild(ocEl);
+                } else if (info.voice) {
                     body.appendChild(buildAVoiceBubble(info.voice, msg.id));
                 } else if (info.imgs) {
                     const box = document.createElement('div');
@@ -2061,7 +2070,10 @@ function aSlGlassWanted(o) {
                     pendingThoughts.forEach(t => body.appendChild(buildThoughtPanel(t, chat)));
                     pendingThoughts.length = 0;
                 }
-                if (info.voice) {
+                if (info.orderCard) {
+                    const ocEl = window.ShopOrderCard && window.ShopOrderCard.buildElement(info.orderCard, { msg: msg, chat: chat, isSent: false });
+                    if (ocEl) body.appendChild(ocEl);
+                } else if (info.voice) {
                     body.appendChild(buildAVoiceBubble(info.voice, msg.id));
                 } else if (info.imgs) {
                     const box = document.createElement('div');
@@ -2701,7 +2713,7 @@ function aSlGlassWanted(o) {
             cn.textContent = displayName(chat);
             const cp = document.createElement('div');
             cp.className = 'a-cp';
-            let prev = last ? (last.text || '…') : '开始聊天吧';
+            let prev = last ? (last.orderCard ? '[外卖]' : (last.text || '…')) : '开始聊天吧';
             /* 雾住的句子不能在列表里漏出来（与 B 的聊天列表同规则） */
             if (last && window.MieStardust && chat.stardustEnabled !== false) {
                 prev = window.MieStardust.redact(prev, lastVisible.dust);
@@ -3245,7 +3257,7 @@ function aSlGlassWanted(o) {
             name.textContent = displayName(chat) || '未命名';
             const prev = document.createElement('span');
             prev.className = 'adc-prev';
-            let previewText = last ? (last.text || '…') : '开始聊天吧';
+            let previewText = last ? (last.orderCard ? '[外卖]' : (last.text || '…')) : '开始聊天吧';
             if (last && window.MieStardust && chat.stardustEnabled !== false) {
                 previewText = window.MieStardust.redact(previewText, lastVisible.dust);
             }
