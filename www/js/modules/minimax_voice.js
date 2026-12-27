@@ -10,6 +10,130 @@
     }
     function save(cfg) { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); }
 
+    /* ===== MiniMax 区域域名 =====
+       国际版 platform.minimax.io → api.minimax.io；国内版 platform.minimaxi.com → api.minimaxi.com。
+       两边 API Key 不通用，而且新密钥两边都是 sk- 开头，不能靠前缀猜区域；
+       统一按顺序试所有域名，遇到鉴权失败就换下一个，成功后把可用域名记进配置。 */
+    const MM_DEFAULT_MODEL = 'speech-2.8-turbo';
+    const MM_HOSTS = ['https://api.minimax.io', 'https://api.minimaxi.com', 'https://api.minimax.cn', 'https://api.minimax.chat'];
+    const MM_AUTH_CODES = [1004, 2049, 2057];
+    const MM_MODEL_FALLBACKS = ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-2.6-hd', 'speech-2.6-turbo', 'speech-02-hd', 'speech-02-turbo', 'speech-01-hd', 'speech-01-turbo'];
+    function mmHostOrder(cfg) {
+        const list = MM_HOSTS.slice();
+        const pref = cfg && cfg.apiHost;
+        const i = list.indexOf(pref);
+        if (i > 0) { list.splice(i, 1); list.unshift(pref); }
+        return list;
+    }
+    function mmQuery(cfg) {
+        const gid = (cfg && cfg.groupId ? String(cfg.groupId) : '').trim().replace(/^GID\s*[:：]?\s*/i, '');
+        return gid ? ('?GroupId=' + encodeURIComponent(gid)) : '';
+    }
+    function mmRememberHost(cfg, host) {
+        if (!host) return;
+        if (cfg) cfg.apiHost = host;
+        try {
+            const cur = load();
+            if (cur.apiHost !== host) { cur.apiHost = host; save(cur); }
+        } catch (e) { /* 存不下也不影响这次请求 */ }
+    }
+    function mmBaseCode(data) {
+        return (data && data.base_resp && typeof data.base_resp.status_code !== 'undefined') ? Number(data.base_resp.status_code) : 0;
+    }
+    function mmBaseMsg(data) {
+        return (data && data.base_resp && data.base_resp.status_msg) ? String(data.base_resp.status_msg) : '';
+    }
+    function mmIsAuthFail(status, data) {
+        if (status === 401 || status === 403) return true;
+        return MM_AUTH_CODES.indexOf(mmBaseCode(data)) >= 0;
+    }
+    async function mmRequest(pathWithQuery, options, cfg) {
+        const hosts = mmHostOrder(cfg);
+        let last = { ok: false, status: 0, data: null, host: '', authFailed: false, netErr: null, anyAuth: false };
+        let anyAuth = false, sawNotFound = false;
+        for (let i = 0; i < hosts.length; i++) {
+            const host = hosts[i];
+            try {
+                const resp = await fetch(host + pathWithQuery, options);
+                let data = null;
+                try { data = await resp.json(); } catch (e) { data = null; }
+                if (mmIsAuthFail(resp.status, data)) {
+                    anyAuth = true;
+                    last = { ok: false, status: resp.status, data: data, host: host, authFailed: true, netErr: null, anyAuth: true };
+                    continue;
+                }
+                if (!resp.ok) {
+                    if (resp.status === 404 || resp.status === 405) {
+                        /* 这个域名接口不存在，不代表 Key 不对；继续试下一个域名，但不记成鉴权失败 */
+                        sawNotFound = true;
+                        last = { ok: false, status: resp.status, data: data, host: host, authFailed: false, netErr: null, anyAuth: anyAuth };
+                        continue;
+                    }
+                    return { ok: false, status: resp.status, data: data, host: host, authFailed: false, netErr: null, anyAuth: anyAuth };
+                }
+                /* 能通过鉴权就记住这个区域域名；后面模型/参数错误不用再换域名重试 */
+                mmRememberHost(cfg, host);
+                return { ok: true, status: resp.status, data: data, host: host, authFailed: false, netErr: null, anyAuth: anyAuth };
+            } catch (e) {
+                last = { ok: false, status: 0, data: null, host: host, authFailed: false, netErr: e, anyAuth: anyAuth };
+            }
+        }
+        last.anyAuth = anyAuth;
+        if (sawNotFound) last.authFailed = false;
+        return last;
+    }
+    function mmExplainError(res, fallback) {
+        if (res && res.data && mmBaseMsg(res.data)) return mmBaseMsg(res.data);
+        if (res && (res.authFailed || res.anyAuth)) return 'API Key 无效或与平台区域不匹配（国际版 platform.minimax.io / 国内版 platform.minimaxi.com），请检查密钥和 Group ID';
+        if (res && res.netErr) return '连不上 MiniMax（网络或跨域失败）：' + (res.netErr.message || res.netErr);
+        if (res && res.status) return 'MiniMax 请求失败：HTTP ' + res.status;
+        return fallback || 'MiniMax 请求失败';
+    }
+    function mmModelError(code, msg) {
+        if (code === 2022 || code === 2069) return true;
+        const s = String(msg || '');
+        return /model|模型/i.test(s) && /(not found|not exist|invalid|unsupported|unavailable|retired|停用|下线|不存在|不支持|无效)/i.test(s);
+    }
+    /* 统一走 T2A V2：自动选对国际站/国内站域名，始终带 GroupId；模型不可用时自动换一个可用模型 */
+    async function minimaxT2A(cfg, body) {
+        if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
+        if (!cfg.groupId) throw new Error('请先在设置中配置 Group ID');
+        const wanted = body.model || cfg.voiceModel || MM_DEFAULT_MODEL;
+        const models = [wanted].concat(MM_MODEL_FALLBACKS.filter(m => m !== wanted));
+        let lastCode = 0, lastMsg = '';
+        for (let mi = 0; mi < models.length; mi++) {
+            const model = models[mi];
+            const reqBody = Object.assign({}, body, { model: model });
+            const res = await mmRequest('/v1/t2a_v2' + mmQuery(cfg), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+                body: JSON.stringify(reqBody)
+            }, cfg);
+            if (!res.ok) throw new Error(mmExplainError(res));
+            const data = res.data || {};
+            const code = mmBaseCode(data);
+            if (code === 0 && data.data && data.data.audio) {
+                if (model !== wanted) {
+                    /* 旧模型在新账号上不可用了：记住这次实际成功的模型，下次直接用 */
+                    cfg.voiceModel = model;
+                    try {
+                        const cur = load(); cur.voiceModel = model; save(cur);
+                        const el = document.getElementById('minimax-voice-model');
+                        if (el) el.value = model;
+                    } catch (e) { }
+                }
+                return { audioHex: data.data.audio, data: data, model: model, host: res.host };
+            }
+            lastCode = code;
+            lastMsg = mmBaseMsg(data);
+            if (code === 0) throw new Error('MiniMax 未返回音频数据');
+            if (mmModelError(code, lastMsg) && mi < models.length - 1) continue;
+            if (code === 1008) throw new Error('MiniMax 账户余额不足，请先充值或更换 API Key');
+            throw new Error(lastMsg || ('MiniMax 错误码 ' + code));
+        }
+        throw new Error(lastMsg || ('MiniMax 错误码 ' + lastCode));
+    }
+
     function resolveVoiceId(characterId) {
         const cfg = load();
         return (characterId && cfg.charVoices && cfg.charVoices[characterId]) || cfg.defaultVoiceId || '';
@@ -496,7 +620,7 @@
         if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
         const voiceId = resolveVoiceId(characterId);
         if (!voiceId) throw new Error('未设置音色ID，请在语音设置中填写');
-        const model = cfg.voiceModel || 'speech-01-turbo';
+        const model = cfg.voiceModel || MM_DEFAULT_MODEL;
         const asmr = (asmrEnabled(characterId) || _seqAsmr || asked) && !!window.BinauralVoice;
         /* 位置标签不能进 TTS：MiniMax 碰到不认识的方括号会把里头的字当正文念。
            从原文里摘（此时还没被 stripMarkers 抹掉），只有走 ASMR 时才拿来排走位。 */
@@ -511,32 +635,15 @@
         if (_currentAudio) { _currentAudio.pause(); _currentAudio = null; }
         const cached = await getCachedAudio(text, cacheVoice);
         if (cached) return playBlob(cached);
-        // sk- 新密钥（platform.minimax.cn）走新域名，无需 GroupId；老密钥走 api.minimax.chat + GroupId
-        const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
-        if (!isNewKey && !cfg.groupId) throw new Error('请先在设置中配置 Group ID');
-        const endpoint = isNewKey
-            ? 'https://api.minimax.cn/v1/t2a_v2'
-            : `https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(cfg.groupId)}`;
-        const resp = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.apiKey}` },
-            body: JSON.stringify({
-                model: model,
-                text: reqText,
-                stream: false,
-                voice_setting: { voice_id: voiceId, speed: 1.0, vol: 1.0, pitch: 0 },
-                /* ASMR 要过 48k 的 HRIR，源头就用 44.1k，别从 32k 硬撑上去 */
-                audio_setting: { sample_rate: asmr ? 44100 : 32000, bitrate: asmr ? 192000 : 128000, format: 'mp3', channel: 1 }
-            })
+        const synth = await minimaxT2A(cfg, {
+            model: model,
+            text: reqText,
+            stream: false,
+            voice_setting: { voice_id: voiceId, speed: 1.0, vol: 1.0, pitch: 0 },
+            /* ASMR 要过 48k 的 HRIR，源头就用 44.1k，别从 32k 硬撑上去 */
+            audio_setting: { sample_rate: asmr ? 44100 : 32000, bitrate: asmr ? 192000 : 128000, format: 'mp3', channel: 1 }
         });
-        if (resp.status === 401 || resp.status === 403) throw new Error('API Key 无效或已过期，请检查 API Key 和 Group ID');
-        let data = null;
-        try { data = await resp.json(); }
-        catch (e) { throw new Error('MiniMax 返回格式异常（HTTP ' + resp.status + '），请检查 API Key 和 Group ID 是否填对'); }
-        if (!resp.ok) throw new Error('MiniMax 请求失败：HTTP ' + resp.status);
-        if (data.base_resp && data.base_resp.status_code !== 0) throw new Error(data.base_resp.status_msg || ('MiniMax 错误码 ' + data.base_resp.status_code));
-        if (!data.data || !data.data.audio) throw new Error('未返回音频数据');
-        const hex = data.data.audio;
+        const hex = synth.audioHex;
         const bytes = new Uint8Array(hex.length / 2);
         for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
         let blob = new Blob([bytes], { type: 'audio/mpeg' });
@@ -790,15 +897,20 @@
         const keyEl = document.getElementById('minimax-api-key');
         const modelEl = document.getElementById('minimax-voice-model');
         const defaultVoiceEl = document.getElementById('minimax-default-voice-id');
+        const prev = load();
         const c = load();
-        c.groupId = groupEl.value.trim();
-        c.apiKey = keyEl ? keyEl.value.trim() : '';
-        c.voiceModel = (modelEl ? modelEl.value.trim() : '') || 'speech-01-turbo';
+        const groupRaw = groupEl.value.trim().replace(/^GID\s*[:：]?\s*/i, '');
+        const keyRaw = keyEl ? keyEl.value.trim() : '';
+        /* 换了 Key 或 Group ID：之前记住的区域域名可能不适用，重新自动探测 */
+        if (c.apiKey !== keyRaw || c.groupId !== groupRaw) delete c.apiHost;
+        c.groupId = groupRaw;
+        c.apiKey = keyRaw;
+        c.voiceModel = (modelEl ? modelEl.value.trim() : '') || MM_DEFAULT_MODEL;
         c.defaultVoiceId = defaultVoiceEl ? defaultVoiceEl.value.trim() : (c.defaultVoiceId || '');
         const ambEl = document.getElementById('minimax-amb-bed');
         if (ambEl) c.ambBed = ambEl.checked;
         /* 默认音色换了：旧默认音色的缓存作废（那些没单独配音色的角色会换新声重说） */
-        const oldDefault = load().defaultVoiceId || '';
+        const oldDefault = prev.defaultVoiceId || '';
         if (oldDefault && oldDefault !== c.defaultVoiceId) purgeVoiceCache(oldDefault);
         save(c);
         return { ok: true };
@@ -826,18 +938,23 @@
         return { ok: true, binaural: c.elBinaural };
     }
 
-    /* ===== 声音模型：点「拉取」取 MiniMax 国内版的可用模型名，选中即回填 ===== */
+    /* ===== 声音模型：点「拉取」取 MiniMax 当前账号可用的语音模型，选中即回填 ===== */
     const MM_MODEL_BUILTIN = [
-        { id: 'speech-2.5-hd-preview', note: '最新·高清' },
-        { id: 'speech-2.5-turbo-preview', note: '最新·快速' },
-        { id: 'speech-02-hd', note: '高清' },
-        { id: 'speech-02-turbo', note: '快速' },
-        { id: 'speech-01-turbo', note: '经典' },
-        { id: 'speech-01', note: '经典' }
+        { id: 'speech-2.8-hd', note: '最新·高清' },
+        { id: 'speech-2.8-turbo', note: '最新·快速' },
+        { id: 'speech-2.6-hd', note: '高清' },
+        { id: 'speech-2.6-turbo', note: '快速' },
+        { id: 'speech-2.5-hd-preview', note: '热门·高清' },
+        { id: 'speech-2.5-turbo-preview', note: '热门·快速' },
+        { id: 'speech-02-hd', note: '稳定·高清' },
+        { id: 'speech-02-turbo', note: '稳定·快速' },
+        { id: 'speech-01-hd', note: '经典·高清' },
+        { id: 'speech-01-turbo', note: '经典·快速' }
     ];
     function pickModelArray(data) {
         if (!data) return [];
         if (Array.isArray(data)) return data;
+        if (Array.isArray(data.data)) return data.data;   // OpenAI 兼容 /v1/models 返回 { data: [...] }
         const cand = data.models || data.model_list || data.modelList || (data.data && (data.data.models || data.data.list)) || data.list || [];
         return Array.isArray(cand) ? cand : [];
     }
@@ -851,29 +968,38 @@
     async function fetchMinimaxModels() {
         const cfg = load();
         if (!cfg.apiKey) throw new Error('请先填写 API Key');
-        const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
-        const hosts = isNewKey
-            ? ['https://api.minimax.cn', 'https://api.minimax.chat']
-            : ['https://api.minimax.chat', 'https://api.minimax.cn'];
-        const qs = cfg.groupId ? ('?GroupId=' + encodeURIComponent(cfg.groupId)) : '';
+        if (!cfg.groupId) throw new Error('请先填写 Group ID');
         const paths = ['/v1/models', '/v1/model/list', '/v1/get_model_list'];
-        const out = [];
-        for (const h of hosts) {
-            for (const p of paths) {
-                try {
-                    const resp = await fetch(h + p + qs, { headers: { Authorization: 'Bearer ' + cfg.apiKey } });
-                    if (!resp.ok) continue;
-                    const data = await resp.json();
-                    if (data && data.base_resp && data.base_resp.status_code !== 0) continue;
-                    pickModelArray(data).forEach(raw => {
-                        const m = normModel(raw);
-                        if (m && !out.some(x => x.id === m.id)) out.push(m);
-                    });
-                    if (out.length) return out;
-                } catch (e) { /* 跨域或接口不存在，继续试下一个 */ }
+        let last = null;
+        for (const p of paths) {
+            const res = await mmRequest(p + mmQuery(cfg), { headers: { Authorization: 'Bearer ' + cfg.apiKey } }, cfg);
+            last = res;
+            if (!res.ok) {
+                if (res.authFailed) throw new Error(mmExplainError(res));
+                continue;
             }
+            const data = res.data || {};
+            if (mmBaseCode(data) !== 0) {
+                last = { ok: false, status: res.status, data: data, host: res.host, authFailed: false, netErr: null };
+                continue;
+            }
+            const out = [];
+            pickModelArray(data).forEach(raw => {
+                const m = normModel(raw);
+                if (!m || out.some(x => x.id === m.id)) return;
+                /* /v1/models 可能混着文本/视频模型，只保留语音合成相关模型 */
+                if (/^speech[-_]/i.test(m.id) || /\b(tts|voice|audio|speech)\b/i.test(m.id + ' ' + m.note)) out.push(m);
+            });
+            return { models: out, connected: true, host: res.host };
         }
-        return out;
+        if (last && last.authFailed) throw new Error(mmExplainError(last));
+        /* 模型列表接口不可用时，用「查询音色」接口确认 Key 和区域是对的，再退回内置常用模型 */
+        try {
+            await fetchMinimaxVoices();
+            return { models: [], connected: true, host: cfg.apiHost || '' };
+        } catch (e2) {
+            throw new Error(e2.message || mmExplainError(last, '拉取失败'));
+        }
     }
     function openModelSheet(list, fallbackNote) {
         const old = document.getElementById('minimax-model-sheet');
@@ -909,17 +1035,20 @@
         if (btn && btn.classList.contains('is-loading')) return;
         if (btn) btn.classList.add('is-loading');
         try {
-            const list = await fetchMinimaxModels();
+            const r = await fetchMinimaxModels();
+            const list = (r && r.models) || [];
             if (list.length) {
                 openModelSheet(list, '');
-                showToast('已拉取 ' + list.length + ' 个模型');
+                showToast('已拉取 ' + list.length + ' 个语音模型');
             } else {
-                openModelSheet(MM_MODEL_BUILTIN.map(m => ({ id: m.id, note: m.note })), '接口没返回列表，下面是常用模型');
-                showToast('接口没返回模型列表，已列常用模型');
+                openModelSheet(MM_MODEL_BUILTIN.map(m => ({ id: m.id, note: m.note })), '已连接，下面是常用语音模型');
+                showToast('已连接 MiniMax，已列常用语音模型');
             }
         } catch (e) {
-            openModelSheet(MM_MODEL_BUILTIN.map(m => ({ id: m.id, note: m.note })), '接口没返回列表，下面是常用模型');
-            showToast(e.message || '拉取失败，已列常用模型');
+            const msg = e.message || '拉取失败';
+            const authLike = /API Key|Group ID|区域|余额|无效/.test(msg);
+            openModelSheet(MM_MODEL_BUILTIN.map(m => ({ id: m.id, note: m.note })), authLike ? msg : '连不上账户，下面是常用模型');
+            showToast(msg + (authLike ? '' : '，已列常用模型'));
         }
         if (btn) btn.classList.remove('is-loading');
     }
@@ -932,7 +1061,7 @@
         if (!groupEl) return;
         groupEl.value = cfg.groupId || '';
         keyEl.value = cfg.apiKey || '';
-        if (modelEl) modelEl.value = cfg.voiceModel || 'speech-01-turbo';
+        if (modelEl) modelEl.value = cfg.voiceModel || MM_DEFAULT_MODEL;
         const ambEl = document.getElementById('minimax-amb-bed');
         if (ambEl) ambEl.checked = cfg.ambBed !== false;
 
@@ -1112,23 +1241,21 @@
         } catch (e) { return null; }
     }
 
-    /* 拉取 MiniMax 音色列表：sk- 新密钥走 minimax.cn（免 GroupId），老密钥走 api.minimax.chat + GroupId */
+    /* 拉取 MiniMax 音色列表：POST /v1/get_voice（voice_type=all），自动识别国际站/国内站并带 GroupId */
     async function fetchMinimaxVoices() {
         const cfg = load();
         if (!cfg.apiKey) throw new Error('请先填写 API Key');
-        const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
-        if (!isNewKey && !cfg.groupId) throw new Error('请先填写 Group ID');
-        const url = isNewKey
-            ? 'https://api.minimax.cn/v1/get_voice'
-            : 'https://api.minimax.chat/v1/get_voice?GroupId=' + encodeURIComponent(cfg.groupId);
-        const resp = await fetch(url, { headers: { 'Authorization': 'Bearer ' + cfg.apiKey } });
-        if (resp.status === 401 || resp.status === 403) throw new Error('API Key 无效或已过期');
-        let data = null;
-        try { data = await resp.json(); }
-        catch (e) { throw new Error('返回格式异常（HTTP ' + resp.status + '）'); }
-        if (data.base_resp && data.base_resp.status_code !== 0) throw new Error(data.base_resp.status_msg || '拉取失败');
+        if (!cfg.groupId) throw new Error('请先填写 Group ID');
+        const res = await mmRequest('/v1/get_voice' + mmQuery(cfg), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+            body: JSON.stringify({ voice_type: 'all' })
+        }, cfg);
+        if (!res.ok) throw new Error(mmExplainError(res, '拉取失败'));
+        const data = res.data || {};
+        if (mmBaseCode(data) !== 0) throw new Error(mmBaseMsg(data) || mmExplainError(res, '拉取失败'));
         const list = [];
-        ['system_voice', 'voice_cloning', 'voice_cloning_repo'].forEach(k => {
+        ['system_voice', 'voice_cloning', 'voice_cloning_repo', 'voice_generation'].forEach(k => {
             (data[k] || []).forEach(v => {
                 if (v && v.voice_id && !list.some(x => x.id === v.voice_id)) list.push({ id: v.voice_id, name: v.voice_name || v.voice_id });
             });
@@ -1269,31 +1396,15 @@
         if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
         const voiceId = (opts && opts.voiceId) ? opts.voiceId : resolveVoiceId(characterId);
         if (!voiceId) throw new Error('未设置音色ID');
-        const model = cfg.voiceModel || 'speech-01-turbo';
-        const isNewKey = cfg.apiKey.indexOf('sk-') === 0;
-        if (!isNewKey && !cfg.groupId) throw new Error('请先在设置中配置 Group ID');
-        const endpoint = isNewKey
-            ? 'https://api.minimax.cn/v1/t2a_v2'
-            : `https://api.minimax.chat/v1/t2a_v2?GroupId=${encodeURIComponent(cfg.groupId)}`;
-        const resp = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.apiKey}` },
-            body: JSON.stringify({
-                model: model,
-                text: text,
-                stream: false,
-                voice_setting: { voice_id: voiceId, speed: (opts && opts.speed) ? opts.speed : 1.0, vol: 1.0, pitch: 0 },
-                audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'wav', channel: 1 }
-            })
+        const model = cfg.voiceModel || MM_DEFAULT_MODEL;
+        const synth = await minimaxT2A(cfg, {
+            model: model,
+            text: text,
+            stream: false,
+            voice_setting: { voice_id: voiceId, speed: (opts && opts.speed) ? opts.speed : 1.0, vol: 1.0, pitch: 0 },
+            audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'wav', channel: 1 }
         });
-        if (resp.status === 401 || resp.status === 403) throw new Error('API Key 无效或已过期，请检查 API Key 和 Group ID');
-        let data = null;
-        try { data = await resp.json(); }
-        catch (e) { throw new Error('MiniMax 返回格式异常（HTTP ' + resp.status + '），请检查 API Key 和 Group ID 是否填对'); }
-        if (!resp.ok) throw new Error('MiniMax 请求失败：HTTP ' + resp.status);
-        if (data.base_resp && data.base_resp.status_code !== 0) throw new Error(data.base_resp.status_msg || ('MiniMax 错误码 ' + data.base_resp.status_code));
-        if (!data.data || !data.data.audio) throw new Error('未返回音频数据');
-        const hex = data.data.audio;
+        const hex = synth.audioHex;
         const bytes = new Uint8Array(hex.length / 2);
         for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
         return new Blob([bytes], { type: 'audio/wav' });

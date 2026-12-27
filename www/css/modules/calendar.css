@@ -1815,11 +1815,14 @@
     touch-action: none;
 }
 
-body.is-cal-dragging,
-body.is-cal-dragging * {
+/* 拖拽时抓手光标/禁选字只挂在日历页上：以前 body.is-cal-dragging * 是整页 1 万多个元素一起重算 */
+body.is-cal-dragging #calendar-screen {
     cursor: grabbing !important;
     user-select: none !important;
     -webkit-user-select: none !important;
+}
+body.is-cal-dragging #calendar-screen :is(.calendar-icon-btn, .calendar-pill-btn, .calendar-owner-chip, .calendar-month-cell, .calendar-strip-cell, .calendar-tl-event, .calendar-fab, .calendar-fab-menu-item, .calendar-block-btn, .calendar-edit-modal .modal-header-btn, .calendar-delete-btn, .calendar-emoji-preset, .calendar-color-swatch, .calendar-theme-option, .calendar-days-option, .cal-switch, .calendar-fest-icon-option, .calendar-fest-icon-upload, .calendar-days-pop-item, .cal-plan-mode-btn, .cal-type-chip) {
+    cursor: grabbing !important;
 }
 
 .cal-drag-ghost {

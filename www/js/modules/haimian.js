@@ -787,10 +787,10 @@
             '<button id="hm-set-x" style="width:28px;height:28px;border:none;background:#f0f0f2;border-radius:50%;font-size:calc(13px * var(--app-font-scale, 1));color:#666;cursor:pointer;line-height:1;">✕</button>' +
             '<div style="font-size:calc(16px * var(--app-font-scale, 1));font-weight:bold;color:#1a1a1a;">海绵音乐 · 角色唱歌</div>' +
             '<button id="hm-set-save" style="border:none;background:#1a1a1a;color:#fff;border-radius:10px;padding:6px 16px;font-size:calc(13px * var(--app-font-scale, 1));cursor:pointer;">保存</button></div>' +
-            '<div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;line-height:1.6;margin-bottom:12px;">电脑浏览器登录海绵音乐 → F12 → Network → 任意请求 → 复制整串 Cookie 粘贴到下面（约能用 3 天，过期重新抓）。每天免费额度可唱约 20 首。' +
+            '<div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;line-height:1.6;margin-bottom:12px;">' +
             (native ? '' : '<b style="color:#c0392b">当前环境无原生桥，接口会被浏览器拦截，请在 App 内使用。</b>') + '</div>' +
-            '<textarea id="hm-cookie" placeholder="粘贴完整 Cookie（一行）" style="width:100%;height:70px;border:1px solid #e5e5ea;border-radius:10px;padding:8px;font-size:calc(12px * var(--app-font-scale, 1));outline:none;resize:vertical;box-sizing:border-box;"></textarea>' +
-            '<div style="font-size:calc(13px * var(--app-font-scale, 1));font-weight:bold;color:#1a1a1a;margin:14px 0 8px;">角色音色（每个角色一次性免费克隆）</div>' +
+            '<textarea id="hm-cookie" placeholder="Cookie" style="width:100%;height:70px;border:1px solid #e5e5ea;border-radius:10px;padding:8px;font-size:calc(12px * var(--app-font-scale, 1));outline:none;resize:vertical;box-sizing:border-box;"></textarea>' +
+            '<div style="font-size:calc(13px * var(--app-font-scale, 1));font-weight:bold;color:#1a1a1a;margin:14px 0 8px;">角色音色</div>' +
             '<div id="hm-char-list"></div></div>';
         const ta = ov.querySelector('#hm-cookie');
         ta.value = cfg.cookie || '';

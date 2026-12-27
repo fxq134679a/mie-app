@@ -20,32 +20,32 @@
     const SCOPES = {
         online_solo: {
             name: '私聊',
-            hint: '线上私聊预设。启用后套用到所有单聊；系统内置的默认预设始终参与，可单独关掉。',
+            hint: '',
             defaultOn: true
         },
         online_group: {
             name: '群聊',
-            hint: '群聊预设。启用后套用到所有群聊，和私聊那套互不影响。',
+            hint: '',
             defaultOn: false
         },
         call_solo: {
             name: '单人电话',
-            hint: '电话预设。启用后套用到所有语音 / 视频通话；电话的说话格式和打字不同，所以单独一套。',
+            hint: '',
             defaultOn: false
         },
         call_group: {
             name: '群聊电话',
-            hint: '群聊电话预设。好几个角色一起说话，格式和单人电话不同，所以单独一套。',
+            hint: '',
             defaultOn: false
         },
         offline_solo: {
             name: '单人',
-            hint: '线下单人预设。启用后套用到「此时此刻」单人故事。',
+            hint: '',
             defaultOn: false
         },
         offline_multi: {
             name: '多人',
-            hint: '线下多人预设。启用后套用到多人线下场景。',
+            hint: '',
             defaultOn: false
         }
     };
@@ -281,7 +281,7 @@
         // 内置默认预设置顶，其余按创建顺序
         const ordered = list.filter(p => p.isDefault).concat(list.filter(p => !p.isDefault));
 
-        let html = `<div class="pa-hint">${esc(SCOPES[activeScope].hint)}</div>`;
+        let html = SCOPES[activeScope].hint ? `<div class="pa-hint">${esc(SCOPES[activeScope].hint)}</div>` : '';
         if (!ordered.length) {
             html += (listSearch.trim() || activeFolder)
                 ? `<div class="pa-empty">没有符合的预设。<br>换个词，或点上面「全部」。</div>`
@@ -1192,7 +1192,6 @@
         partsWin.className = 'pa-mask pa-mask-center';
         partsWin.innerHTML = `<div class="pa-parts-win">
     <div class="pa-edit-head">导出板块 / 正则</div>
-    <div class="pa-parts-hint">勾选要分享的板块或正则。别人拿到文件，可以在编辑页「导入板块 / 正则」合并进自己的预设。</div>
     <div class="pa-parts-list" id="pa-parts-list"></div>
     <div class="pa-edit-actions">
         <button type="button" class="pa-dialog-btn" id="pa-parts-cancel">取消</button>
@@ -1299,7 +1298,6 @@
             copyWin.innerHTML = `<div class="pa-edit-win pa-copy-win">
     <div class="pa-edit-head" id="pa-copy-head">导出 JSON（长按复制）</div>
     <textarea class="pa-copy-text" id="pa-copy-text" readonly></textarea>
-    <div class="pa-edit-hint" id="pa-copy-hint">长按上面的文字可以全选复制；也可以直接点「复制」。</div>
     <div class="pa-edit-actions">
         <button type="button" class="pa-dialog-btn" id="pa-copy-close">关闭</button>
         <button type="button" class="pa-dialog-btn is-primary" id="pa-copy-btn">复制</button>
@@ -1655,7 +1653,7 @@
             if (!t) { bindTargetIdx = -1; return renderBindList(); }
             const ov = (t.obj.presetBlockOverrides || {})[p.id] || {};
             bindWin.querySelector('#pa-bind-head').textContent = '板块开关 · ' + t.name;
-            bindWin.querySelector('#pa-bind-hint').textContent = '关掉的板块对这个对象单独不生效，其余照旧。';
+            bindWin.querySelector('#pa-bind-hint').textContent = '';
             bindWin.querySelector('#pa-bind-list').innerHTML =
                 `<button type="button" class="pa-bind-back" id="pa-bind-back">‹ 返回</button>`
                 + (p.promptEntries || []).map((b, i) => {
@@ -1683,9 +1681,12 @@
         }
 
         // 视图 A：对象列表
-        bindWin.querySelector('#pa-bind-hint').textContent = targets.length
-            ? `选中谁，谁就用这套预设（优先于「启用中」的那套）。`
+        const bindHintA = bindWin.querySelector('#pa-bind-hint');
+        const bindHintText = targets.length
+            ? ''
             : (isG ? '还没有群，先去建一个群。' : '还没有角色，先去建一个角色。');
+        bindHintA.textContent = bindHintText;
+        bindHintA.style.display = bindHintText ? '' : 'none';
         bindWin.querySelector('#pa-bind-list').innerHTML = targets.length
             ? targets.map((t, i) => {
                 const mine = boundIdOf(t.obj, sc) === p.id;
@@ -1944,7 +1945,6 @@
         moveWin.className = 'pa-mask pa-mask-center';
         moveWin.innerHTML = `<div class="pa-parts-win pa-move-win">
     <div class="pa-edit-head" id="pa-move-title">移到…</div>
-    <div class="pa-parts-hint">点「放到这条下面」，选中的板块会整组搬过去。</div>
     <div class="pa-parts-list" id="pa-move-list"></div>
     <div class="pa-edit-actions">
         <button type="button" class="pa-dialog-btn" id="pa-move-cancel">取消</button>
@@ -2162,7 +2162,7 @@
         <input type="text" class="pa-tg-in is-wide" data-rf="name" data-i="${idx}" value="${esc(r.name || '')}" placeholder="规则名（只有你看得到）">
         <div class="pa-tg-lab">触发时机</div>
         <select class="pa-tg-sel is-wide" data-rf="event" data-i="${idx}">${opts(TRIG_EVENTS, r.event || 'beforeSend')}</select>
-        <div class="pa-tg-lab">条件 <span class="pa-tg-note">${(r.conditions || []).length ? '' : '没有条件 = 每次都执行'}</span>
+        <div class="pa-tg-lab">条件 
             <select class="pa-tg-sel is-small" data-rf="logic" data-i="${idx}"><option value="all"${r.logic !== 'any' ? ' selected' : ''}>全部满足</option><option value="any"${r.logic === 'any' ? ' selected' : ''}>任一满足</option></select>
             <button type="button" class="pa-tg-add" data-add-cond="${idx}">＋</button>
         </div>
@@ -2193,7 +2193,7 @@
     <div class="pa-title">触发器规则</div>
     <button type="button" class="pa-btn is-mini" id="pa-tg-new">＋ 新增规则</button>
 </div>
-<div class="pa-tg-hint">条件成立时自动改变量或注入提示词 · 挂在「${esc(p.name || '未命名预设')}」上，跟备份一起导出</div>
+
 <div class="pa-scroll pa-tg-scroll">${rules.length ? rules.map(ruleHtml).join('') : '<div class="pa-empty">还没有规则。<br>点右上角「＋ 新增规则」。</div>'}</div>`;
         bindTrig();
     }
@@ -2405,7 +2405,6 @@
         <span class="pa-params-caret">›</span>
     </button>
     <div class="pa-sys-body" style="display:${sysOpen ? '' : 'none'}">
-        <div class="pa-sys-hint">这些是 app 自己拼进提示词的内容，关掉就整段不发给 AI。线上私聊、群聊、电话、线下四个场景都认这套开关；只有这几个场景里真的存在的那几段才起作用。</div>
         ${body}
     </div>
 </div>`;
@@ -2423,7 +2422,7 @@
             ? `<span class="pa-author-locked">${PA_ICO.lock}${esc(a || '未署名作者')}</span>`
             : `<input type="text" class="pa-author-input" id="pa-author-input" maxlength="30" value="${esc(p.author || '')}" placeholder="写上你的署名（导出分享时会带上）">`;
         const lockHint = locked
-            ? '<div class="pa-author-hint">这是导入的别人的预设，作者署名已锁定。想改成自己的版本请「另存为副本」，原作者会一直记在底子来源里。</div>'
+            ? ''
             : '';
         const creditBlock = credits.length
             ? `<div class="pa-credit-box">
@@ -2455,7 +2454,6 @@
         <span class="pa-params-caret">›</span>
     </button>
     <div class="pa-sys-body" style="display:${thinkOpen ? '' : 'none'}">
-        <div class="pa-sys-hint">内置预设不改思维链，它跟着「思维链设置」走。想让某套预设单独换思维链，把预设另存一份副本再改。</div>
     </div>
 </div>`;
         }
@@ -2482,20 +2480,19 @@
         const extra = st.mode === 'preset'
             ? `<div class="pa-think-row"><span>聊天用</span>${optHtml('pa-think-preset', st.presetId, gChat, isSys)}</div>
         <div class="pa-think-row"><span>电话用</span>${optHtml('pa-think-call', st.callPresetId, gCall, isSys)}</div>
-        <div class="pa-sys-hint">电话那栏留空，就还是用「思维链设置」里的通话思维链。</div>`
+        `
             : (st.mode === 'custom'
                 ? `<textarea class="pa-style-text" id="pa-think-text" placeholder="直接写你想要的思考步骤，比如：先判断对方情绪，再想自己该怎么接，最后定语气。留空等于不让 AI 思考。"${isSys ? ' disabled' : ''}>${esc(st.custom || '')}</textarea>
-        <div class="pa-sys-hint">这段会整段替换掉思维链预设，聊天和电话都用它；角色在聊天设置里单独关掉了思维链时，这里不生效。</div>`
+        `
                 : (st.mode === 'off'
-                    ? `<div class="pa-sys-hint">这套预设下 AI 不再输出 &lt;thinking&gt;，直接给正文。你在聊天设置里给某个角色手动打开「显示思维链」，那个角色也会照样思考。</div>`
-                    : `<div class="pa-sys-hint">现在跟「思维链设置」里选的那套一致${gChat ? '（聊天：' + esc(gChat) + '；电话：' + esc(gCall || '未选') + '）' : ''}。</div>`));
+                    ? ``
+                    : ``));
         return `<div class="pa-sys pa-think${thinkOpen ? ' is-open' : ''}" id="pa-think">
     <button type="button" class="pa-params-head" id="pa-think-head">
         <span>思维链 · ${esc(curLabel)}</span>
         <span class="pa-params-caret">›</span>
     </button>
     <div class="pa-sys-body" style="display:${thinkOpen ? '' : 'none'}">
-        <div class="pa-sys-hint">思维链就是 AI 回答前在 &lt;thinking&gt; 里先想一遍。这里可以只改这一套预设：</div>
         <div class="pa-think-opts">${opts}</div>
         ${extra}
     </div>
@@ -2696,10 +2693,10 @@
     </div>
     <div class="pa-sec-head">
         <span>板块</span>
-        <span class="pa-sec-hint">${isSys ? '内置板块内容只读，可开关、可调顺序' : '拖动左侧 ≡ 调整顺序'}</span>
+        
     </div>
     ${blocksHtml}
-    ${isSys ? '<div class="pa-edit-hint" style="padding:2px 2px 4px;">内置预设不能加板块、改正文。想大改就点右上角 ⋯ → 另存为副本。</div>' : `<div class="pa-ed-actions">
+    ${isSys ? '' : `<div class="pa-ed-actions">
         <button type="button" class="pa-btn" id="pa-add-block">＋ 新建板块</button>
         <button type="button" class="pa-btn" id="pa-add-group">＋ 新建分组</button>
     </div>`}
@@ -2740,9 +2737,9 @@ ${foot}`;
             <input type="number" id="pa-edit-depth" min="0" max="99" step="1" value="4">
             <span>条聊天记录之前</span>
         </div>
-        <div class="pa-pos-hint" id="pa-pos-hint">按顺序＝跟在上下文之后、按列表顺序；历史深度＝插进聊天记录（0＝最新消息之后，数字越大越靠前）；尾部锁定＝整段提示词最后。</div>
+        <div class="pa-pos-hint" id="pa-pos-hint" style="display:none;"></div>
     </div>
-    <div class="pa-edit-hint" id="pa-edit-hint">变量：{角色名} {用户名}</div>
+    <div class="pa-edit-hint" id="pa-edit-hint" style="display:none;"></div>
     <div class="pa-edit-rules" id="pa-edit-rules" style="display:none;">
         <div class="pa-edit-row">
             <span>/</span><input type="text" id="pa-edit-pattern" class="pa-edit-in" placeholder="正则表达式（不含斜杠）"><span>/</span>

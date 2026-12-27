@@ -817,12 +817,6 @@ html body #my-profile-screen .mp-alt-sheet-actions .btn-danger span { color: #11
     font-weight: 500 !important;
     color: #111114 !important;
 }
-#chat-settings-screen.cs-alt-mode .feature-card[data-feature="suspect-alt"] .feature-card-body::after {
-    content: '›';
-    float: right;
-    color: rgba(17, 17, 20, .3);
-    font-size: 16px;
-}
 /* 小号聊天里不该出现的行（纯 CSS，避免被后续脚本重置） */
 #chat-settings-screen.cs-alt-mode #cs-row-korean,
 #chat-settings-screen.cs-alt-mode #cs-row-realname,

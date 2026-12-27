@@ -4839,6 +4839,95 @@ const animateScreenSwitch = (prevScreen, targetId) => {
     release(prevScreen);
 };
 
+// ===== 微信 APP 页面推入转场（20261226push1）=====
+// 只在 B（微信）模式的微信内页面切换时生效：
+// - 设置/详情等二级页：新页从右滑入，旧页左退 90px 并压暗 25%，返回反向（280ms）
+// - 聊天页进出、底部 tab 互切：只做 180ms 轻淡入，不位移不压暗，避免消息列表/壁纸重绘拖慢
+// - 其它独立 APP（桌面、小手机 peek、Ins/X/小红书/抖音/叽里叽里等）不参与
+const MIE_PUSH_SKIP_RE = /^(home-screen$|peek-|ig-|instagram-screen$|x-social-screen$|xiaohongshu-screen$|douyin-screen$|jili-screen$|tmoment-screen$|have-you-eaten-screen$|game-lobby-screen$|app-store-screen$|microapp-runner-screen$|preset-app-screen$|alchemy-screen$|shop-screen$)/;
+const MIE_PUSH_TAB_IDS = { 'chat-list-screen': 1, 'contacts-screen': 1, 'phone-screen': 1, 'more-screen': 1 };
+let __miePushCleanup = null;
+
+window.__mieFinishScreenPush = function () {
+    if (!__miePushCleanup) return;
+    const fn = __miePushCleanup;
+    __miePushCleanup = null;
+    try { fn(); } catch (e) { /* 忽略 */ }
+};
+
+window.__miePlayScreenPush = function (prev, target, isBack) {
+    // 手势已经手动演完滑动转场，切屏时不再重复播推入/淡入动画
+    if (window.__mieSkipNextScreenPush) { window.__mieSkipNextScreenPush = false; return; }
+    if (!prev || !target || prev === target) return;
+    const body = document.body;
+    if (!body || body.classList.contains('a-mode') || body.classList.contains('c-mode')) return;
+    if (prev.parentElement !== target.parentElement) return; // 同在一个容器（.phone-screen）里的顶层页面才做转场
+    const pid = prev.id || '';
+    const tid = target.id || '';
+    if (MIE_PUSH_SKIP_RE.test(pid) || MIE_PUSH_SKIP_RE.test(tid)) return;
+    try {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    } catch (e) { /* 忽略 */ }
+
+    // 只淡入的范围：底部 tab 互切、聊天页 ↔ 列表/底部 tab（消息列表和壁纸最重）；
+    // 聊天页 ↔ 设置/详情等二级页仍用完整推入，和普通页面一样
+    const isTabSwitch = !!(MIE_PUSH_TAB_IDS[pid] && MIE_PUSH_TAB_IDS[tid]);
+    const isRoomListSwitch = (pid === 'chat-room-screen' && !!MIE_PUSH_TAB_IDS[tid])
+        || (tid === 'chat-room-screen' && !!MIE_PUSH_TAB_IDS[pid]);
+    const isFade = isTabSwitch || isRoomListSwitch;
+    const dur = isFade ? 180 : 280;
+
+    const bgOf = (el) => {
+        try {
+            const c = getComputedStyle(el).backgroundColor;
+            if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c;
+            return getComputedStyle(body).backgroundColor || '#ffffff';
+        } catch (e) { return '#ffffff'; }
+    };
+
+    const oldCls = ['mie-t-old'];
+    const newCls = ['mie-t-new'];
+    if (isFade) {
+        newCls.push('mie-t-fade');
+    } else if (isBack) {
+        oldCls.push('mie-t-back');
+        newCls.push('mie-t-back', 'mie-t-dim', 'mie-t-dim-out');
+    } else {
+        oldCls.push('mie-t-fwd', 'mie-t-dim', 'mie-t-dim-in');
+        newCls.push('mie-t-fwd');
+    }
+
+    const oldBg = prev.style.backgroundColor;
+    const newBg = target.style.backgroundColor;
+    prev.style.backgroundColor = bgOf(prev);
+    target.style.backgroundColor = bgOf(target);
+    prev.style.setProperty('--mie-t-dur', dur + 'ms');
+    target.style.setProperty('--mie-t-dur', dur + 'ms');
+    oldCls.forEach(c => prev.classList.add(c));
+    newCls.forEach(c => target.classList.add(c));
+
+    let done = false;
+    let timer = 0;
+    const cleanup = () => {
+        if (done) return;
+        done = true;
+        if (timer) { clearTimeout(timer); timer = 0; }
+        target.removeEventListener('animationend', onEnd);
+        oldCls.forEach(c => prev.classList.remove(c));
+        newCls.forEach(c => target.classList.remove(c));
+        prev.style.backgroundColor = oldBg;
+        target.style.backgroundColor = newBg;
+        prev.style.removeProperty('--mie-t-dur');
+        target.style.removeProperty('--mie-t-dur');
+        if (__miePushCleanup === cleanup) __miePushCleanup = null;
+    };
+    const onEnd = (e) => { if (!e || e.target === target) cleanup(); };
+    // 新页动画结束即收尾；旧页 ::after 压暗层不冒泡，另有定时器兜底
+    target.addEventListener('animationend', onEnd);
+    __miePushCleanup = cleanup;
+    timer = setTimeout(cleanup, dur + 80);
+};
+
 
 // 屏幕切换
 const switchScreen = (targetId) => {
@@ -4864,6 +4953,9 @@ const switchScreen = (targetId) => {
     // 按 APP 懒加载：脚本 / 样式 / 大块数据没就绪时先加载，加载完再进入页面
     if (window.MieLazyApps && window.MieLazyApps.hasScreen(targetId) && !window.MieLazyApps.isLoaded(targetId)) {
         if (window.__mieLazyPendingScreen === targetId) return;
+        // 懒加载时这次切屏被推迟了：记住「是不是返回导航」，加载完再进页面时按返回播反向转场
+        const pendingBack = !!window.__isBackNavigation;
+        window.__isBackNavigation = false;
         window.__mieLazyPendingScreen = targetId;
         if (typeof showToast === 'function') showToast('正在打开…', 800);
         window.MieLazyApps.ensure(targetId).then((ok) => {
@@ -4875,6 +4967,7 @@ const switchScreen = (targetId) => {
             }
             window.__lastSwitchTarget = null;
             window.__lastSwitchAt = 0;
+            if (pendingBack) window.__isBackNavigation = true;
             switchScreen(targetId);
         });
         return;
@@ -4898,7 +4991,14 @@ const switchScreen = (targetId) => {
     }
 
     const prevScreen = document.querySelector('.screen.active');
+    // 上一次页面转场还没播完就被新切屏打断时，先把旧转场收干净
+    if (typeof window.__mieFinishScreenPush === 'function') {
+        try { window.__mieFinishScreenPush(); } catch (e) { /* 忽略 */ }
+    }
+    const __wasBackNav = !!window.__isBackNavigation;
     // 记录导航历史：进入新 screen 前把当前 screen 压栈（返回导航时不重复记录；回到主屏幕则清空）
+    // 回主屏清历史不受「返回导航」标记影响：右上角返回按钮直达主屏时也要清干净
+    if (targetId === 'home-screen') screenHistory.length = 0;
     if (!window.__isBackNavigation) {
         const activeScreen = document.querySelector('.screen.active');
         const currentId = activeScreen ? activeScreen.id : 'home-screen';
@@ -4954,6 +5054,15 @@ const switchScreen = (targetId) => {
     document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
     const targetScreen = document.getElementById(targetId);
     if (targetScreen) targetScreen.classList.add('active');
+    // 微信 APP 页面转场：挂临时类播放推入/返回/轻淡入，结束自动清理
+    if (targetScreen && typeof window.__miePlayScreenPush === 'function') {
+        try { window.__miePlayScreenPush(prevScreen, targetScreen, __wasBackNav); } catch (e) { /* 动画失败不影响切屏 */ }
+    }
+    // 切屏通知：靠轮询盯页面切换的模块（悬浮小手机、下拉刷新看门、聊天小闹钟等）改为听这一声，不用再定时空转
+    try {
+        window.switchScreen = switchScreen;
+        document.dispatchEvent(new CustomEvent('mie:screen-changed', { detail: { id: targetId, prev: prevScreen ? prevScreen.id : '' } }));
+    } catch (e) { /* 忽略 */ }
 
     // 自定义气泡日夜主题：聊天页按当前角色/群聊的固定设置，离开聊天页回到主屏模式
     try { applyEffectiveDarkMode(); } catch (e) { /* 忽略 */ }
@@ -6610,8 +6719,17 @@ function setupHomeScreen() {    currentPageIndex = 0;
     applyHomePinsToGrids();
 
     // 执行收集到的小组件 JS 代码
-    // 先清理旧的脚本标签
+    // 先清理旧的脚本标签，并顺手关掉旧小组件开过的定时器（谁开的循环谁负责关，避免组件删了闹钟还在转）
     document.querySelectorAll('.widget-dynamic-script').forEach(el => el.remove());
+    try {
+        const __wtOld = window.__mieWidgetTimers || {};
+        Object.keys(__wtOld).forEach(wid => {
+            (__wtOld[wid] || []).forEach(pair => {
+                try { if (pair[0] === 't') clearTimeout(pair[1]); else clearInterval(pair[1]); } catch (e) { /* 忽略 */ }
+            });
+        });
+    } catch (e) { /* 忽略 */ }
+    window.__mieWidgetTimers = {};
     widgetScripts.forEach(scriptData => {
         // 语法预检：语法坏掉的旧小组件代码（变量替换后可能产生非法 token）
         // 不再注入执行 —— 否则解析错误会以 Uncaught 冒到启动错误钩子上，
@@ -6626,8 +6744,16 @@ function setupHomeScreen() {    currentPageIndex = 0;
             const scriptEl = document.createElement('script');
             scriptEl.className = 'widget-dynamic-script';
             scriptEl.setAttribute('data-widget-id', scriptData.id);
-            // 使用 IIFE 包装，避免变量污染全局作用域
-            scriptEl.textContent = `(function() { \n${scriptData.code}\n })();`;
+            // 使用 IIFE 包装，避免变量污染全局作用域；顺带把组件里开的定时器记在它自己名下，桌面重画/组件删除时统一关掉
+            const widKey = JSON.stringify(String(scriptData.id));
+            scriptEl.textContent = `(function() { 
+var __mieIds = [];
+window.__mieWidgetTimers = window.__mieWidgetTimers || {};
+window.__mieWidgetTimers[${widKey}] = __mieIds;
+var setInterval = function(fn, ms) { var id = window.setInterval(fn, ms); __mieIds.push(['i', id]); return id; };
+var setTimeout = function(fn, ms) { var id = window.setTimeout(fn, ms); __mieIds.push(['t', id]); return id; };
+${scriptData.code}
+ })();`;
             document.body.appendChild(scriptEl);
         } catch (e) {
             console.error(`Error executing script for widget ${scriptData.id}:`, e);

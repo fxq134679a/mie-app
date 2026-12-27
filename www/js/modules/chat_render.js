@@ -229,6 +229,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         messageArea.prepend(loadMoreButton);
     }
     if (typeof restoreThoughtPending === 'function') restoreThoughtPending();
+    if (window.MieGlassLazy) { window.MieGlassLazy.scan(messageArea); window.MieGlassLazy.refresh(); }
     if (forceScrollToBottom) {
         // 进入聊天室的首次定位：临时禁用平滑滚动，直接落在最底部，
         // 避免页面先停在顶部再平滑滚到最近的 messages（scroll-behavior: smooth 导致）
@@ -236,11 +237,13 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
             messageArea.style.scrollBehavior = 'auto';
             messageArea.scrollTop = messageArea.scrollHeight;
             messageArea.style.scrollBehavior = '';
+            if (window.MieGlassLazy) window.MieGlassLazy.refresh();
         }, 0);
     } else if (isLoadMore) {
         // 临时禁用平滑滚动以防止位置跳动
         messageArea.style.scrollBehavior = 'auto';
         messageArea.scrollTop = messageArea.scrollHeight - oldScrollHeight;
+        if (window.MieGlassLazy) window.MieGlassLazy.refresh();
         // 恢复平滑滚动 (使用 setTimeout 确保渲染周期完成)
         setTimeout(() => {
             messageArea.style.scrollBehavior = '';
@@ -1337,7 +1340,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
                 stickerSrc = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg'; 
             }
         }
-        bubbleElement.innerHTML = `<img src="${stickerSrc}" alt="表情包">`;
+        bubbleElement.innerHTML = `<img loading="lazy" decoding="async" src="${stickerSrc}" alt="表情包">`;
     } else if (privateGiftMatch || groupGiftMatch) {
         const match = privateGiftMatch || groupGiftMatch;
         bubbleElement = document.createElement('div');
@@ -1497,7 +1500,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             if (galleryItem) {
                 bubbleElement = document.createElement('div');
                 bubbleElement.className = 'image-bubble pdf-flip';
-                bubbleElement.innerHTML = `<img class="pdf-photo" src="${galleryItem.url}" alt="${pvContent}" style="cursor: pointer;">
+                bubbleElement.innerHTML = `<img loading="lazy" decoding="async" class="pdf-photo" src="${galleryItem.url}" alt="${pvContent}" style="cursor: pointer;">
                     <div class="pdf-desc-face"><div class="pdf-desc-text">${pvContent}</div></div>`;
             } else {
                 bubbleElement = buildPvTextCardElement(pvContent, isSent);
@@ -1559,7 +1562,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     } else if (imageRecogMatch || urlRegex.test(content)) {
         bubbleElement = document.createElement('div');
         bubbleElement.className = 'image-bubble';
-        bubbleElement.innerHTML = `<img src="${content}" alt="图片消息">`;
+        bubbleElement.innerHTML = `<img loading="lazy" decoding="async" src="${content}" alt="图片消息">`;
     } else if (textMatch) {
         bubbleElement = document.createElement('div');
         bubbleElement.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
@@ -2673,4 +2676,5 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             }
         }
     }
+    if (window.MieGlassLazy) { window.MieGlassLazy.scan(messageArea); window.MieGlassLazy.refresh(); }
 }

@@ -991,6 +991,39 @@ async function sendImageForRecognition(base64Data) {
     renderChatList();
 }
 
+// 设置全屏转账页顶部的收款人姓名与头像（无头像时用姓名首字兜底）
+function setTransferRecipientUI(name, avatar) {
+    const display = document.getElementById('transfer-name-display');
+    const img = document.getElementById('transfer-avatar');
+    const fallback = document.getElementById('transfer-avatar-fallback');
+    const cleanName = ((name || 'TA') + '').trim() || 'TA';
+    if (display) display.textContent = cleanName;
+
+    if (fallback) {
+        const initial = cleanName.replace(/[（(].*$/, '').trim().charAt(0) || cleanName.charAt(0) || 'T';
+        let hue = 0;
+        for (let i = 0; i < cleanName.length; i++) hue = (hue * 31 + cleanName.charCodeAt(i)) % 360;
+        fallback.textContent = initial;
+        fallback.style.background = `hsl(${hue}, 46%, 90%)`;
+        fallback.style.color = `hsl(${hue}, 36%, 34%)`;
+        fallback.style.display = 'flex';
+    }
+
+    if (img) {
+        const url = (avatar || '').trim();
+        img.onload = () => { img.style.display = 'block'; };
+        img.onerror = () => { img.style.display = 'none'; };
+        if (url) {
+            img.style.display = 'none';
+            img.src = url;
+            if (img.complete && img.naturalWidth > 0) img.style.display = 'block';
+        } else {
+            img.removeAttribute('src');
+            img.style.display = 'none';
+        }
+    }
+}
+
 function setupWalletSystem() {
     const walletBtn = document.getElementById('wallet-btn');
     const sendTransferForm = document.getElementById('send-transfer-form');
@@ -1005,20 +1038,19 @@ function setupWalletSystem() {
             sendTransferForm.reset();
             // 全屏转账页：头像 + 收款人显示「备注(**真实姓名末字)」
             const chat = db.characters.find(c => c.id === currentChatId);
-            const transferNameDisplay = document.getElementById('transfer-name-display');
-            const transferAvatar = document.getElementById('transfer-avatar');
-            if (chat && transferNameDisplay) {
+            if (chat) {
                 const remark = (chat.remarkName && chat.remarkName.trim()) || chat.realName || 'TA';
                 const lastChar = (chat.realName || '').trim().slice(-1);
-                transferNameDisplay.textContent = `${remark}(**${lastChar})`;
+                setTransferRecipientUI(`${remark}(**${lastChar})`, chat.avatar || '');
             }
-            if (chat && transferAvatar) transferAvatar.src = chat.avatar || '';
             sendTransferModal.classList.add('visible');
         } else if (currentChatType === 'group') {
             // currentGroupAction 应该在 group_chat.js 或全局定义
             if (typeof currentGroupAction !== 'undefined') {
                 currentGroupAction.type = 'transfer';
+                currentGroupAction.recipients = [];
             }
+            if (typeof showPanel === 'function') showPanel('none');
             renderGroupRecipientSelectionList('转账给');
             document.getElementById('group-recipient-selection-modal').classList.add('visible');
         }
@@ -1146,6 +1178,9 @@ function sendMyTransfer(amount, remark) {
                 chat.history.push(message);
                 addMessageBubble(message, currentChatId, currentChatType);
             });
+            if (typeof currentGroupAction !== 'undefined' && currentGroupAction) {
+                currentGroupAction.recipients = [];
+            }
         }
         saveData();
         renderChatList();
@@ -1212,7 +1247,9 @@ function setupGiftSystem() {
         } else if (currentChatType === 'group') {
             if (typeof currentGroupAction !== 'undefined') {
                 currentGroupAction.type = 'gift';
+                currentGroupAction.recipients = [];
             }
+            if (typeof showPanel === 'function') showPanel('none');
             renderGroupRecipientSelectionList('送礼物给');
             document.getElementById('group-recipient-selection-modal').classList.add('visible');
         }

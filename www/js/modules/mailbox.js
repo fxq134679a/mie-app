@@ -24,12 +24,10 @@
     const PREFS_KEY = 'whisper-mailbox-preferences-v1';
     const DEMO_KEY = 'whisper-mailbox-demo-v1';
     const DEMO_PASSWORD_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
-    const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-
     const FOLDERS = {
-        received: { title: 'Inbox', label: '收件箱' },
-        sent: { title: 'Sent', label: '已寄出' },
-        unread: { title: 'Unread', label: '未读' }
+        received: { title: '收件箱', label: '收件箱' },
+        sent: { title: '寄出', label: '已寄出' },
+        unread: { title: '未读', label: '未读' }
     };
 
     const view = {
@@ -51,18 +49,21 @@
         tiltFrame: 0,
         trashRows: [],
         hover: null,
-        pressed: null
+        pressed: null,
+        envelopeStyle: '',
+        envStyleTouched: false
     };
 
-    /* ===== 偏好：外观 / 信纸字体 ===== */
+    /* ===== 偏好：外观 / 角色信件字体 ===== */
+    /* 内置字体栈（角色的信件字体可选） */
     const paperFonts = {
-        default: '',
         serif: 'Georgia,"Times New Roman","Songti SC",serif',
         handwriting: '"Segoe Print","KaiTi","STKaiti",cursive',
         mono: '"Cascadia Code",Consolas,"Microsoft YaHei",monospace'
     };
-    let preferences = { theme: 'system', paperFont: 'default', roleFonts: {} };
+    let preferences = { theme: 'system', roleFonts: {} };
     try { Object.assign(preferences, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}); } catch (e) { /* 忽略损坏的偏好 */ }
+    delete preferences.paperFont; // 旧版「信纸正文字体」已去掉，没给角色设字体时统一用系统字体
     if (!preferences.roleFonts || typeof preferences.roleFonts !== 'object') preferences.roleFonts = {};
 
     function savePreferences() {
@@ -71,14 +72,24 @@
 
     function customFontPresets() {
         const presets = (window.db && Array.isArray(db.fontPresets)) ? db.fontPresets : [];
-        return presets.filter((p) => p && p.isCustom && p.fontFamily);
+        return presets.filter((p) => p && ((p.isCustom && p.fontFamily) || p.url));
     }
 
     function fontFamilyFor(value) {
         if (!value || value === 'default') return '';
         if (Object.prototype.hasOwnProperty.call(paperFonts, value)) return paperFonts[value];
-        const preset = customFontPresets().find((p) => p.id === value || p.name === value);
-        return preset ? `"${preset.fontFamily}", var(--font-b)` : '';
+        const preset = customFontPresets().find((p) => p && (p.id === value || p.name === value));
+        if (!preset) return '';
+        // 上传的字体是按需注册 FontFace 的，这里先让它加载；链接字体由 getPresetFontFamily 注入 @font-face
+        if (typeof getPresetFontFamily === 'function' && preset.name) {
+            const family = getPresetFontFamily(preset.name);
+            if (family) return family;
+        }
+        if (preset.isCustom && preset.fontFamily) {
+            try { if (typeof ensureCustomFontLoaded === 'function') ensureCustomFontLoaded(preset); } catch (e) { /* 忽略 */ }
+            return `"${preset.fontFamily}", var(--font-b)`;
+        }
+        return '';
     }
 
     /* 字体库「用户字体」= 我写字用的字迹（npm 全局函数 getPresetFontFamily 解析预设名） */
@@ -96,7 +107,8 @@
         const input = $('mb-letter-content');
         const fromSel = $('mb-letter-from');
         if (!input) return;
-        const f = fromSel && fromSel.value === 'self' ? userFontFamily() : '';
+        const fromId = fromSel ? fromSel.value : '';
+        const f = fromId === 'self' ? userFontFamily() : fontFamilyFor((preferences.roleFonts || {})[String(fromId)]);
         if (f) input.style.fontFamily = f;
         else input.style.removeProperty('font-family');
     }
@@ -112,8 +124,8 @@
             const value = letter ? (preferences.roleFonts || {})[String(letter.fromRoleId)] : '';
             family = fontFamilyFor(value);
         }
-        if (family) root.style.setProperty('--font-letter-role', family);
-        else root.style.removeProperty('--font-letter-role');
+        if (family) { root.style.setProperty('--font-letter-role', family); root.classList.add('mb-letter-role-font'); }
+        else { root.style.removeProperty('--font-letter-role'); root.classList.remove('mb-letter-role-font'); }
     }
 
     function applyPreferences() {
@@ -121,37 +133,31 @@
         if (!root) return;
         const dark = preferences.theme === 'dark' || (preferences.theme === 'system' && systemDark.matches);
         root.dataset.appearance = dark ? 'dark' : 'light';
-        const family = fontFamilyFor(preferences.paperFont);
-        if (family) root.style.setProperty('--font-letter-body', family);
-        else root.style.removeProperty('--font-letter-body');
+        // 没给角色单独设字体时，信纸正文一律用系统字体（--font-cn）
+        root.style.setProperty('--font-letter-body', 'var(--font-cn)');
+        root.classList.add('mb-letter-body-font');
+        syncThemeUI(root);
+    }
+
+    function syncThemeUI(root) {
+        const scope = root || screenEl();
+        if (!scope) return;
+        const sel = $('mb-theme');
+        if (sel) sel.value = preferences.theme;
+        scope.querySelectorAll('#mb-theme-seg button[data-theme]').forEach((btn) => {
+            btn.setAttribute('aria-checked', btn.dataset.theme === preferences.theme ? 'true' : 'false');
+        });
     }
 
     systemDark.addEventListener('change', () => { if (preferences.theme === 'system') applyPreferences(); });
 
     /* ===== 角色信件字体 ===== */
     const roleFontBuiltins = [
-        ['default', '跟随默认信纸字体'],
-        ['serif', 'Serif'],
-        ['handwriting', 'Handwriting / 楷体'],
-        ['mono', 'Monospace']
+        ['default', '跟随系统字体'],
+        ['serif', '衬线体'],
+        ['handwriting', '手写体（楷体）'],
+        ['mono', '等宽体']
     ];
-
-    const paperFontBuiltins = [
-        ['default', '默认信纸字体'],
-        ['serif', 'Serif'],
-        ['handwriting', 'Handwriting / 楷体'],
-        ['mono', 'Monospace']
-    ];
-
-    // 信纸正文字体：内置 + 美化 APP 字体库里上传的字体
-    function paperFontOptions(selected) {
-        const options = paperFontBuiltins.slice();
-        for (const preset of customFontPresets()) options.push([preset.id, preset.name || '自定义字体']);
-        if (selected && !options.some(([value]) => value === selected)) {
-            options.push([selected, '（字体已删除，重选一个）']);
-        }
-        return options.map(([value, label]) => `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(label)}</option>`).join('');
-    }
 
     function roleFontOptions(selected) {
         const options = roleFontBuiltins.slice();
@@ -272,6 +278,97 @@
         if (letter[side] === 'self' || letter[side + 'RoleId'] === 'self') return '你';
         const role = roleById(letter[side + 'RoleId']);
         return role ? role.name : (letter[side + 'Name'] || 'TA');
+    }
+
+    /* ===== 信封信纸皮肤（奶油法式 / 午夜星图 / 樱花和纸 / 墨绿植物） ===== */
+    const ENV_LIB = window.MailboxEnvelopes || null;
+    const ENV_STYLES = ENV_LIB ? ENV_LIB.STYLE_IDS.slice() : ['cream', 'midnight', 'sakura', 'emerald'];
+    const ENV_META = ENV_LIB ? ENV_LIB.STYLE_META : {
+        cream: { name: '奶油法式 · 火漆', short: '奶油法式' },
+        midnight: { name: '午夜星图 · 烫金', short: '午夜星图' },
+        sakura: { name: '樱花和纸 · 水引', short: '樱花和纸' },
+        emerald: { name: '墨绿植物 · 铜版压纹', short: '墨绿植物' }
+    };
+    const ENV_DEFAULT = 'cream';
+    const ENV_STORAGE_KEY = 'whisper-mailbox-envelope-style-v1';
+    const ENV_ALIASES = { french: 'cream', wax: 'cream', gold: 'midnight', star: 'midnight', celestial: 'midnight', pink: 'sakura', sakura: 'sakura', washi: 'sakura', green: 'emerald', botanical: 'emerald', leaf: 'emerald' };
+    let envUidSeq = 0;
+
+    function normEnvStyle(value) {
+        const raw = String(value || '').trim().toLowerCase();
+        if (ENV_STYLES.includes(raw)) return raw;
+        return ENV_ALIASES[raw] || '';
+    }
+
+    function envHash(text) {
+        let h = 2166136261;
+        for (const ch of String(text || '')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+        return h;
+    }
+
+    function envelopeStyleOf(letter) {
+        const saved = normEnvStyle(letter && letter.envelopeStyle);
+        if (saved) return saved;
+        const l = letter || {};
+        const seed = `${l.fromRoleId || l.from || ''}|${l.id || ''}`;
+        return ENV_STYLES[envHash(seed) % ENV_STYLES.length] || ENV_DEFAULT;
+    }
+
+    function envStyleName(style) {
+        const meta = ENV_META[style] || ENV_META[ENV_DEFAULT] || {};
+        return meta.name || style || '';
+    }
+
+    function envStyleShort(style) {
+        const meta = ENV_META[style] || ENV_META[ENV_DEFAULT] || {};
+        return meta.short || meta.name || style || '';
+    }
+
+    function nextRoleEnvelopeStyle(roleId, avoidStyle) {
+        const role = String(roleId || '');
+        if (!ENV_STYLES.length) return ENV_DEFAULT;
+        const avoid = normEnvStyle(avoidStyle) || (() => {
+            const last = letters().find((l) => l && !l.hidden && String(l.fromRoleId) === role && l.to === 'self');
+            return last ? normEnvStyle(last.envelopeStyle) : '';
+        })();
+        const pool = ENV_STYLES.filter((s) => s !== avoid);
+        if (!pool.length) return ENV_STYLES[0];
+        const seed = envHash(`${role}|${Date.now()}|${letters().length}|${Math.random()}`);
+        return pool[seed % pool.length];
+    }
+
+    function lastSelfEnvelopeStyle() {
+        try {
+            const saved = normEnvStyle(localStorage.getItem(ENV_STORAGE_KEY));
+            if (saved) return saved;
+        } catch (e) { /* 存储不可用 */ }
+        const last = letters().find((l) => l && l.from === 'self' && normEnvStyle(l.envelopeStyle));
+        return last ? normEnvStyle(last.envelopeStyle) : ENV_DEFAULT;
+    }
+
+    function rememberSelfEnvelopeStyle(style) {
+        const s = normEnvStyle(style);
+        if (!s) return;
+        try { localStorage.setItem(ENV_STORAGE_KEY, s); } catch (e) { /* 存储不可用 */ }
+    }
+
+    function envSkinHtml(letter, side, style) {
+        if (!ENV_LIB || typeof ENV_LIB.skin !== 'function') return '';
+        const date = new Date(letter && letter.createdAt);
+        const uid = 'e' + (++envUidSeq).toString(36);
+        const svg = ENV_LIB.skin(style, side, {
+            uid: uid + (side === 'back' ? 'b' : 'f'),
+            fromName: person(letter, 'from'),
+            toName: person(letter, 'to'),
+            date: Number.isFinite(date.getTime()) ? date : new Date()
+        });
+        if (!svg) return '';
+        return `<span class="env-skin env-skin-${side}" aria-hidden="true"><svg viewBox="0 0 600 324" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${svg}</svg></span>`;
+    }
+
+    function envDefsHtml() {
+        if (!ENV_LIB || !ENV_LIB.DEFS) return '';
+        return `<svg class="env-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>${ENV_LIB.DEFS}</defs></svg>`;
     }
 
     function welcomeLetter() {
@@ -442,7 +539,7 @@
     function letterHtml(letter) {
         const date = new Date(letter.createdAt);
         const valid = Number.isFinite(date.getTime());
-        const dateText = valid ? `${pad(date.getDate())} ${MONTHS[date.getMonth()]} ${date.getFullYear()}` : '—';
+        const dateText = valid ? `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日` : '—';
         let seed = 2166136261;
         for (const ch of String(letter.id)) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
         const art = seed % stampArt.length;
@@ -457,12 +554,34 @@
         const lock = locked
             ? `<span class="envelope-lock"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2 M8 10v1.5"/></svg><span>${esc(lockMessage(letter))}</span></span>`
             : '';
+        /* 我寄给角色的信：直接在信封上显示「定时/密码锁/TA 未读/TA 已读」 */
+        const roleBadge = (window.MailboxRole && window.MailboxRole.badgeInfo) ? window.MailboxRole.badgeInfo(letter) : null;
+        const badgeHtml = roleBadge
+            ? `<span class="envelope-lock envelope-role-status" data-role-status="${esc(roleBadge.kind)}"><span>${esc(roleBadge.text)}</span></span>`
+            : lock;
         const unread = isUnread(letter);
         const clip = unread
             ? '<span class="envelope-unread-clip" data-unread-marker title="未读"><svg viewBox="0 0 24 44" aria-hidden="true"><path class="paperclip-shadow" d="M8 14v17a4 4 0 0 0 8 0V8a6 6 0 0 0-12 0v24a8 8 0 0 0 16 0V12"/><path class="paperclip-metal" d="M8 14v17a4 4 0 0 0 8 0V8a6 6 0 0 0-12 0v24a8 8 0 0 0 16 0V12"/><path class="paperclip-light" d="M8 14v17a4 4 0 0 0 8 0V8a6 6 0 0 0-12 0v24a8 8 0 0 0 16 0V12"/></svg></span>'
             : '';
-        const label = `${dateText}的信，${locked ? lockMessage(letter) : '可以阅读'}${unread ? '，未读' : ''}`;
-        return `<div class="mail-slot"><button type="button" class="mail-envelope" data-id="${esc(letter.id)}" data-direction="${letter.from === 'self' ? 'sent' : 'received'}" aria-label="${esc(label)}" aria-haspopup="dialog" style="--mail-tilt:${hand}deg"><span class="envelope-volume" aria-hidden="true"><span class="envelope-edge"></span><span class="envelope-edge envelope-edge-side"></span><span class="envelope-face envelope-front"><span class="envelope-bulge"></span>${clip}<span class="envelope-postage" data-shape="${shape}" data-art="${art}" title="${design.name}贴纸" style="--postage-bg:${color[0]};--postage-ink:${color[1]};--postage-tilt:${tilt}deg"><svg viewBox="0 0 40 52" aria-hidden="true">${design.svg}</svg></span><time class="envelope-date"${valid ? ` datetime="${esc(letter.createdAt)}"` : ''}>${dateText}</time>${lock}</span><span class="envelope-face envelope-back"><svg class="envelope-fold" viewBox="0 0 600 324" preserveAspectRatio="none"><path d="M2 322 206 126 M598 322 394 126" stroke-opacity=".42"/><path d="M2 4 280 172Q300 185 320 172L598 4" stroke-opacity=".58"/><path d="M4 2H596L320 166Q300 178 280 166Z" fill="#eeece1" stroke-opacity=".12"/><path d="M322 188 548 50" stroke-opacity=".14"/><path d="M336 204 516 96" stroke-opacity=".08"/></svg><span class="envelope-back-seal" data-inked style="--seal-hue:${sealHue}"></span><span class="envelope-sender"><small>From</small><span class="envelope-sender-name">${esc(person(letter, 'from'))}</span></span></span></span></button></div>`;
+        const label = roleBadge
+            ? `${dateText}的信，${roleBadge.text}`
+            : `${dateText}的信，${locked ? lockMessage(letter) : '可以阅读'}${unread ? '，未读' : ''}`;
+        const envStyle = envelopeStyleOf(letter);
+        const frontSkin = envSkinHtml(letter, 'front', envStyle);
+        const backSkin = envSkinHtml(letter, 'back', envStyle);
+        const skinned = !!(frontSkin && backSkin);
+        const styleAttr = skinned ? ` data-env-style="${esc(envStyle)}"` : '';
+        const senderHtml = `<span class="envelope-sender"><small>来自</small><span class="envelope-sender-name">${esc(person(letter, 'from'))}</span></span>`;
+        let frontInner;
+        let backInner;
+        if (skinned) {
+            frontInner = `${frontSkin}${clip}${badgeHtml}`;
+            backInner = `${backSkin}<span class="envelope-back-seal" data-inked data-env-seal="${esc(envStyle)}" style="--seal-hue:${sealHue}"></span>${senderHtml}`;
+        } else {
+            frontInner = `<span class="envelope-bulge"></span>${clip}<span class="envelope-postage" data-shape="${shape}" data-art="${art}" title="${design.name}贴纸" style="--postage-bg:${color[0]};--postage-ink:${color[1]};--postage-tilt:${tilt}deg"><svg viewBox="0 0 40 52" aria-hidden="true">${design.svg}</svg></span><time class="envelope-date"${valid ? ` datetime="${esc(letter.createdAt)}"` : ''}>${dateText}</time>${badgeHtml}`;
+            backInner = `<svg class="envelope-fold" viewBox="0 0 600 324" preserveAspectRatio="none"><path d="M2 322 206 126 M598 322 394 126" stroke-opacity=".42"/><path d="M2 4 280 172Q300 185 320 172L598 4" stroke-opacity=".58"/><path d="M4 2H596L320 166Q300 178 280 166Z" fill="#eeece1" stroke-opacity=".12"/><path d="M322 188 548 50" stroke-opacity=".14"/><path d="M336 204 516 96" stroke-opacity=".08"/></svg><span class="envelope-back-seal" data-inked style="--seal-hue:${sealHue}"></span>${senderHtml}`;
+        }
+        return `<div class="mail-slot"><button type="button" class="mail-envelope" data-id="${esc(letter.id)}" data-direction="${letter.from === 'self' ? 'sent' : 'received'}"${styleAttr} aria-label="${esc(label)}" aria-haspopup="dialog" style="--mail-tilt:${hand}deg"><span class="envelope-volume" aria-hidden="true"><span class="envelope-edge"></span><span class="envelope-edge envelope-edge-side"></span><span class="envelope-face envelope-front">${frontInner}</span><span class="envelope-face envelope-back">${backInner}</span></span></button></div>`;
     }
 
     const emptyHtml = (text) => `<div class="mailbox-empty"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 13h36v24H6Z M6 13l18 15 18-15 M6 37l12-13 M42 37 30 24"/></svg><p>${esc(text)}</p></div>`;
@@ -472,7 +591,7 @@
         const icons = {
             back: 'M15 6l-6 6 6 6',
             settings: 'M4 7h16M4 17h16M8 4v6M16 14v6',
-            flip: 'M4 7h16l-4-4 M20 17H4l4 4 M20 7l-4 4 M4 17l4-4',
+            tray: 'M4 13.5 6.4 5.5h11.2L20 13.5V19H4z M4 13.5h4.6l1.2 2.2h4.4l1.2-2.2H20',
             plus: 'M12 5v14 M5 12h14',
             close: 'M6 6l12 12 M18 6 6 18',
             write: 'M4 20l5-1L21 7l-5-5L4 14z M15 4l5 5',
@@ -484,23 +603,26 @@
         };
         const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
         return `
+        ${envDefsHtml()}
         <header class="mb-topbar">
             <div class="mb-topbar-left">
                 <button type="button" class="back-btn mb-back" data-target="home-screen" aria-label="返回主屏幕">${svg('back')}</button>
             </div>
-            <button type="button" class="mb-settings" id="mb-settings" aria-label="信箱设置">${svg('settings')}</button>
+            <div class="mb-topbar-right">
+                <div class="mailbox-folder-control">
+                    <button type="button" class="mailbox-folder-toggle" id="mailboxFolderButton" aria-haspopup="menu" aria-expanded="false" aria-controls="mailboxFolderMenu" aria-label="切换信箱">${svg('tray')}</button>
+                    <div class="mailbox-folder-menu" id="mailboxFolderMenu" role="menu" aria-label="切换信箱" hidden>
+                        <button type="button" data-folder="received" role="menuitemradio" aria-checked="true">收件箱<small>00</small></button>
+                        <button type="button" data-folder="sent" role="menuitemradio" aria-checked="false">寄出<small>00</small></button>
+                        <button type="button" data-folder="unread" role="menuitemradio" aria-checked="false">未读<small>00</small></button>
+                    </div>
+                </div>
+                <button type="button" class="mb-settings" id="mb-settings" aria-label="信箱设置">${svg('settings')}</button>
+            </div>
         </header>
         <main class="mb-page">
             <header class="mailbox-heading">
-                <div class="mailbox-folder-control">
-                    <h1><span id="mailboxTitle">Inbox</span><small id="mailboxCount" aria-live="polite">00</small></h1>
-                    <button type="button" class="mailbox-folder-toggle" id="mailboxFolderButton" aria-haspopup="menu" aria-expanded="false" aria-controls="mailboxFolderMenu" aria-label="切换信箱">${svg('flip')}</button>
-                    <div class="mailbox-folder-menu" id="mailboxFolderMenu" role="menu" aria-label="切换信箱" hidden>
-                        <button type="button" data-folder="received" role="menuitemradio" aria-checked="true">Inbox<small>00</small></button>
-                        <button type="button" data-folder="sent" role="menuitemradio" aria-checked="false">Sent<small>00</small></button>
-                        <button type="button" data-folder="unread" role="menuitemradio" aria-checked="false">Unread<small>00</small></button>
-                    </div>
-                </div>
+                <h1><span id="mailboxTitle">收件箱</span><small id="mailboxCount" aria-live="polite">00</small></h1>
                 <div class="mailbox-tools-control">
                     <button type="button" class="mailbox-write" id="openWrite" aria-label="信箱选项" title="信箱选项" aria-haspopup="menu" aria-expanded="false" aria-controls="mailboxToolsMenu">${svg('plus')}</button>
                     <div class="mailbox-folder-menu mailbox-tools-menu" id="mailboxToolsMenu" role="menu" aria-label="信箱选项" hidden>
@@ -531,9 +653,18 @@
         <div class="mb-modal-overlay" id="mb-write-modal">
             <div class="mb-modal" role="dialog" aria-modal="true" aria-labelledby="mb-write-title">
                 <header class="mb-modal-header">
-                    <span class="mb-modal-title" id="mb-write-title">Write a Letter</span>
-                    <button type="button" class="mb-modal-close" id="mb-close-write" aria-label="关闭写信">✕</button>
+                    <span class="mb-modal-title" id="mb-write-title">写一封信</span>
+                    <div class="mb-modal-head-actions">
+                        <button type="button" class="mb-env-picker-btn" id="mb-env-picker-btn" aria-label="切换信封样式" aria-haspopup="listbox" aria-expanded="false" aria-controls="mb-env-picker" title="切换信封样式">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 7.5l9 6 9-6"/></svg>
+                            <i class="mb-env-dot" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="mb-modal-close" id="mb-close-write" aria-label="关闭写信">✕</button>
+                    </div>
                 </header>
+                <div class="mb-env-picker" id="mb-env-picker" role="listbox" aria-label="信封样式" hidden>
+                    ${ENV_STYLES.map((id) => `<button type="button" class="mb-env-opt" role="option" data-env-style="${esc(id)}" aria-selected="false" title="${esc(envStyleName(id))}"><span class="mb-env-swatch" data-style="${esc(id)}" aria-hidden="true"></span><span class="mb-env-opt-name">${esc(envStyleShort(id))}</span></button>`).join('')}
+                </div>
                 <div class="mb-address-row">
                     <label class="mb-field"><span>寄件人</span><select class="mb-input" id="mb-letter-from"></select></label>
                     <label class="mb-field"><span>收件人</span><select class="mb-input" id="mb-letter-to"></select></label>
@@ -587,46 +718,75 @@
             </div>
         </div>
 
-        <div class="mb-modal-overlay" id="mb-settings-modal">
-            <div class="mb-modal" role="dialog" aria-modal="true" aria-labelledby="mb-settings-title">
-                <header class="mb-modal-header">
-                    <span class="mb-modal-title" id="mb-settings-title">Settings</span>
-                    <button type="button" class="mb-modal-close" id="mb-close-settings" aria-label="关闭设置">✕</button>
-                </header>
-                <label class="mb-field mb-block"><span>外观</span>
-                    <select class="mb-input" id="mb-theme">
+        <section class="mb-settings-page" id="mb-settings-page" aria-labelledby="mb-settings-title" hidden>
+            <header class="mb-settings-topbar">
+                <button type="button" class="back-btn mb-settings-back" id="mb-close-settings" aria-label="返回信箱">${svg('back')}</button>
+                <span class="mb-settings-title" id="mb-settings-title">设置</span>
+                <span class="mb-settings-topbar-gap" aria-hidden="true"></span>
+            </header>
+            <div class="mb-settings-body">
+                <p class="mb-settings-group">外观</p>
+                <div class="mb-settings-card">
+                    <div class="mb-settings-row mb-theme-row">
+                        <span class="mb-settings-label">主题</span>
+                        <div class="mb-seg" id="mb-theme-seg" role="radiogroup" aria-label="主题">
+                            <button type="button" role="radio" data-theme="system" aria-checked="false">跟随系统</button>
+                            <button type="button" role="radio" data-theme="light" aria-checked="false">浅色</button>
+                            <button type="button" role="radio" data-theme="dark" aria-checked="false">深色</button>
+                        </div>
+                    </div>
+                    <select class="mb-sr-only" id="mb-theme" tabindex="-1" aria-hidden="true">
                         <option value="system">跟随系统</option>
-                        <option value="light">Light</option>
-                        <option value="dark">Dark</option>
+                        <option value="light">浅色</option>
+                        <option value="dark">深色</option>
                     </select>
-                </label>
-                <label class="mb-field mb-block"><span>信纸正文字体</span>
-                    <select class="mb-input" id="mb-paper-font"></select>
-                </label>
-                <div class="mb-role-fonts">
-                    <div class="mb-role-fonts-head">
-                        <span>角色信件字体</span>
-                    </div>
-                    <div class="mb-role-font-list" id="mb-role-font-list"></div>
                 </div>
-                <div class="mb-role-fonts mb-decor-section">
-                    <button type="button" class="mb-role-fonts-head mb-decor-toggle" id="mb-decor-toggle" aria-expanded="false" aria-controls="mb-decor-panel">
-                        <span>信件装饰效果（按角色）</span>
-                        <span class="mb-decor-chevron" aria-hidden="true">›</span>
+
+                <p class="mb-settings-group">信件</p>
+                <div class="mb-settings-card">
+                    <button type="button" class="mb-settings-row mb-settings-nav" id="mb-role-font-toggle" aria-haspopup="dialog">
+                        <span class="mb-settings-label">角色信件字体</span>
+                        <span class="mb-settings-chevron" aria-hidden="true"></span>
                     </button>
-                    <div class="mb-decor-panel" id="mb-decor-panel" hidden>
-                        <div class="mb-decor-list" id="mb-decor-list"></div>
-                        <button type="button" class="mb-decor-test" id="mb-decor-test-btn">放一封测试信</button>
+                    <button type="button" class="mb-settings-row mb-settings-nav" id="mb-decor-toggle" aria-haspopup="dialog">
+                        <span class="mb-settings-label">信件装饰效果</span>
+                        <span class="mb-settings-value">按角色</span>
+                        <span class="mb-settings-chevron" aria-hidden="true"></span>
+                    </button>
+                </div>
+            </div>
+
+            <section class="mb-set-sub" id="mb-role-font-page" aria-labelledby="mb-role-font-title" hidden>
+                <header class="mb-settings-topbar">
+                    <button type="button" class="back-btn mb-settings-back" id="mb-role-font-back" aria-label="返回设置">${svg('back')}</button>
+                    <span class="mb-settings-title" id="mb-role-font-title">角色信件字体</span>
+                    <span class="mb-settings-topbar-gap" aria-hidden="true"></span>
+                </header>
+                <div class="mb-settings-body">
+                    <div class="mb-settings-card">
+                        <div class="mb-role-font-list" id="mb-role-font-list"></div>
                     </div>
                 </div>
-                <p class="mb-note">信件只保存在这台设备里。密码锁是本地锁，不用于保护真正机密的信息。</p>
-            </div>
-        </div>
+            </section>
+
+            <section class="mb-set-sub" id="mb-decor-page" aria-labelledby="mb-decor-title" hidden>
+                <header class="mb-settings-topbar">
+                    <button type="button" class="back-btn mb-settings-back" id="mb-decor-back" aria-label="返回设置">${svg('back')}</button>
+                    <span class="mb-settings-title" id="mb-decor-title">信件装饰效果</span>
+                    <span class="mb-settings-topbar-gap" aria-hidden="true"></span>
+                </header>
+                <div class="mb-settings-body">
+                    <div class="mb-settings-card">
+                        <div class="mb-decor-list" id="mb-decor-list" data-ios-cb-skip></div>
+                    </div>
+                </div>
+            </section>
+        </section>
 
         <section class="mailbox-trash-overlay" id="mb-trash" hidden>
             <div class="mailbox-trash-sheet" role="dialog" aria-modal="true" aria-labelledby="mb-trash-title">
                 <header>
-                    <h2 id="mb-trash-title">Recently Deleted</h2>
+                    <h2 id="mb-trash-title">最近删除</h2>
                     <button type="button" class="mailbox-trash-close" aria-label="关闭最近删除">${svg('close')}</button>
                 </header>
                 <p class="mailbox-trash-note">删除的信件保留 7 天，到期自动清理</p>
@@ -762,6 +922,7 @@
     function refresh(keepScroll) {
         loadRoles();
         normalizeLetters();
+        try { if (window.MailboxRole) window.MailboxRole.syncDeliveries(); } catch (e) { }
         renderLists(keepScroll !== false);
     }
 
@@ -881,7 +1042,7 @@
     }
 
     function autoBlocked() {
-        return view.selecting || !$('mb-trash').hidden || !!document.querySelector('#mailbox-screen .mb-modal-overlay.open') || !!document.querySelector('#mailbox-screen .letter-reader-v2:not([hidden])') || ($('openWrite') && $('openWrite').getAttribute('aria-expanded') === 'true') || ($('mailboxFolderButton') && $('mailboxFolderButton').getAttribute('aria-expanded') === 'true');
+        return view.selecting || !$('mb-trash').hidden || !!document.querySelector('#mailbox-screen .mb-modal-overlay.open') || !!($('mb-settings-page') && !$('mb-settings-page').hidden) || !!document.querySelector('#mailbox-screen .letter-reader-v2:not([hidden])') || ($('openWrite') && $('openWrite').getAttribute('aria-expanded') === 'true') || ($('mailboxFolderButton') && $('mailboxFolderButton').getAttribute('aria-expanded') === 'true');
     }
 
     function autoTick(now) {
@@ -1147,12 +1308,22 @@
         const list = $('mb-decor-list');
         if (!list) return;
         loadRoles();
+        // 每次进来默认全部折叠，点哪个角色才展开哪个的选项
+        view.decorOpenId = null;
         list.innerHTML = view.roles.length ? view.roles.map((r) => {
             const d = (r.raw && r.raw.letterDecor) || {};
+            const onCount = DECOR_EFFECTS.filter(([key]) => d[key] !== false).length;
             const opts = DECOR_EFFECTS.map(([key, label]) =>
                 `<label class="mb-decor-opt"><input type="checkbox" data-role="${esc(r.id)}" data-decor="${key}"${d[key] !== false ? ' checked' : ''}><span>${label}</span></label>`
             ).join('');
-            return `<div class="mb-decor-row"><span class="mb-decor-name">${esc(r.name)}</span>${opts}</div>`;
+            return `<div class="mb-decor-row" data-role="${esc(r.id)}">`
+                + `<button type="button" class="mb-decor-head" aria-expanded="false" aria-controls="mb-decor-body-${esc(r.id)}">`
+                + `<span class="mb-decor-name">${esc(r.name)}</span>`
+                + `<span class="mb-decor-sum">${onCount}/${DECOR_EFFECTS.length}</span>`
+                + `<span class="mb-settings-chevron" aria-hidden="true"></span>`
+                + `</button>`
+                + `<div class="mb-decor-body" id="mb-decor-body-${esc(r.id)}" hidden><div class="mb-decor-opts">${opts}</div></div>`
+                + `</div>`;
         }).join('') : '<p class="mb-note">还没有角色</p>';
     }
 
@@ -1162,6 +1333,44 @@
         const row = $('mb-ai-row');
         if (!from || !to || !row) return;
         row.hidden = from.value === 'self' || to.value !== 'self' || !roleById(from.value);
+    }
+
+    function renderEnvPicker() {
+        const btn = $('mb-env-picker-btn');
+        const panel = $('mb-env-picker');
+        const style = normEnvStyle(view.envelopeStyle) || ENV_DEFAULT;
+        view.envelopeStyle = style;
+        if (btn) {
+            btn.dataset.envStyle = style;
+            const label = `切换信封样式（当前：${envStyleName(style)}）`;
+            btn.setAttribute('aria-label', label);
+            btn.title = label;
+        }
+        if (panel) {
+            panel.querySelectorAll('[data-env-style]').forEach((option) => {
+                const active = option.dataset.envStyle === style;
+                option.classList.toggle('is-active', active);
+                option.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+        }
+    }
+
+    function toggleEnvPicker(open) {
+        const panel = $('mb-env-picker');
+        const btn = $('mb-env-picker-btn');
+        if (!panel || !btn) return;
+        const next = open == null ? panel.hidden : !!open;
+        panel.hidden = !next;
+        btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    }
+
+    function pickEnvStyle(style) {
+        const next = normEnvStyle(style);
+        if (!next) return;
+        view.envelopeStyle = next;
+        view.envStyleTouched = true;
+        renderEnvPicker();
+        toggleEnvPicker(false);
     }
 
     function openAiWrite() {
@@ -1217,9 +1426,15 @@
             const alt = view.roles.find((r) => r.id !== fromSel.value);
             toSel.value = fromSel.value === 'self' ? (alt ? alt.id : 'self') : 'self';
         }
+        view.envStyleTouched = false;
+        view.envelopeStyle = letter
+            ? envelopeStyleOf(letter)
+            : (normEnvStyle(preset.style) || (fromSel.value !== 'self' ? nextRoleEnvelopeStyle(fromSel.value) : lastSelfEnvelopeStyle()));
+        renderEnvPicker();
+        toggleEnvPicker(false);
         applyComposeFont();
 
-        $('mb-write-title').textContent = letter ? 'Edit Letter' : 'Write a Letter';
+        $('mb-write-title').textContent = letter ? '编辑信件' : '写一封信';
         $('mb-btn-del').hidden = !letter;
         $('mb-roles-note').hidden = !!letter || view.roles.length > 0;
         $('mb-roles-note').textContent = view.roles.length ? '' : '还没有角色';
@@ -1256,6 +1471,8 @@
             const text = (await llmChat(letterSystemPrompt(role), user)).trim();
             if (!text) throw new Error('没写成，再试一次');
             $('mb-letter-content').value = text;
+            view.envelopeStyle = nextRoleEnvelopeStyle(from, view.envelopeStyle);
+            renderEnvPicker();
             toast('写好了，可以改一改再寄出');
         } catch (e) {
             toast((e && e.message) || '写信失败');
@@ -1293,6 +1510,8 @@
         letter.fromName = fromSelf ? '你' : roleName(fromVal);
         letter.toName = toSelf ? '你' : roleName(toVal);
         letter.content = content;
+        letter.envelopeStyle = normEnvStyle(view.envelopeStyle) || (fromSelf ? lastSelfEnvelopeStyle() : nextRoleEnvelopeStyle(fromVal));
+        if (fromSelf) rememberSelfEnvelopeStyle(letter.envelopeStyle);
 
         const days = Math.max(0, Number($('mb-lock-days').value) || 0);
         const hours = Math.max(0, Number($('mb-lock-hours').value) || 0);
@@ -1322,6 +1541,18 @@
         }
 
         const editing = !!view.editing;
+        const toRole = !toSelf && !!letter.toRoleId;
+        /* 改了寄给角色的信：重新算送达/已读/密码状态，让 TA 重新收到这封更新后的信 */
+        if (toRole && editing) {
+            letter.roleDeliveredAt = null;
+            letter.roleReadAt = null;
+            letter.roleUnlockedAt = null;
+            letter.roleLockedNoticePending = false;
+            delete letter.roleSpontHit;
+        }
+        if (toRole && window.MailboxRole) {
+            try { window.MailboxRole.syncDeliveries(toVal); } catch (e) { }
+        }
         persist();
         generateLetterPhotos(letter);
         closeModal('mb-write-modal');
@@ -1334,7 +1565,13 @@
             refresh(true);
         }
         revealLetter(letter.id);
-        toast(editing ? '已更新' : targetFolder === 'sent' ? '信已封好 · 已放进寄件箱' : '信已封好 · 已放进收件箱');
+        let sentToast;
+        if (editing) sentToast = '已更新';
+        else if (!toRole) sentToast = targetFolder === 'sent' ? '信已封好 · 已放进寄件箱' : '信已封好 · 已放进收件箱';
+        else if (letter.unlockAt && Date.parse(letter.unlockAt) > Date.now()) sentToast = '信已封好 · 到时间才会送到 TA 信箱';
+        else if (letter.passwordHash) sentToast = '信已封好 · 已送到 TA 信箱（带密码锁）';
+        else sentToast = '信已封好 · 已送到 TA 信箱';
+        toast(sentToast);
     }
 
     /* ===== 随信照片：信里有 <<照片:描述>> 时用绘图工坊冲洗 ===== */
@@ -1437,6 +1674,7 @@
             sender: person(letter, 'from'),
             recipient: person(letter, 'to'),
             date: fmt(letter.createdAt),
+            roleStatus: (window.MailboxRole && window.MailboxRole.statusText) ? window.MailboxRole.statusText(letter) : '',
             replyDate: letter.reply ? fmt(letter.reply.createdAt) : '',
             locked: !isUnlocked(letter),
             hasPassword: hasPassword(letter),
@@ -1536,7 +1774,7 @@
             const from = letter.from === 'self' ? '你' : person(letter, 'from');
             const to = letter.to === 'self' ? '你' : person(letter, 'to');
             const preview = isUnlocked(letter) ? (letter.content || '') : '尚未解封的信件';
-            return `<article class="mailbox-trash-row"><div class="mailbox-trash-date"><b>${pad(date.getDate())}</b><span>${esc(date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}</span></div><div class="mailbox-trash-info"><strong>${esc(from)} → ${esc(to)}</strong><p>${esc(preview)}</p><small>剩余 ${days} 天</small></div><button type="button" data-restore="${esc(letter.id)}">恢复</button></article>`;
+            return `<article class="mailbox-trash-row"><div class="mailbox-trash-date"><b>${pad(date.getDate())}</b><span>${esc(date.getFullYear() + '年' + (date.getMonth() + 1) + '月')}</span></div><div class="mailbox-trash-info"><strong>${esc(from)} → ${esc(to)}</strong><p>${esc(preview)}</p><small>剩余 ${days} 天</small></div><button type="button" data-restore="${esc(letter.id)}">恢复</button></article>`;
         }).join('') : '<div class="mailbox-trash-empty">最近没有删除的信件</div>';
     }
 
@@ -1577,6 +1815,7 @@
     function closeModal(id) {
         const el = $(id);
         if (el) el.classList.remove('open');
+        if (id === 'mb-write-modal') toggleEnvPicker(false);
     }
 
     /* ===== 阅读器（移植自 whisper-mailbox reader） ===== */
@@ -1800,7 +2039,7 @@
             const page = pages[pageIndex];
             element.querySelector('.reader-page-content').innerHTML = decorateLetterHtml(page.text, model && model.photos);
             element.querySelector('.reader-page-heading strong').textContent = page.kind === 'reply' ? '回信' : model.sender + ' → ' + model.recipient;
-            element.querySelector('.reader-page-heading small').textContent = page.kind === 'reply' ? model.replyDate : model.date;
+            element.querySelector('.reader-page-heading small').textContent = page.kind === 'reply' ? model.replyDate : (model.date + (model.roleStatus ? ' · ' + model.roleStatus : ''));
             element.querySelector('.reader-page-index').textContent = `${pageIndex + 1} / ${pages.length}`;
         }
         const mix = (a, b, t) => a + (b - a) * t;
@@ -2032,6 +2271,8 @@
             envelope().focus({ preventScroll: true });
         }
         function fillEnvelope() {
+            const envEl = envelope();
+            if (envEl) envEl.dataset.envStyle = envelopeStyleOf(model && model.letter);
             const template = document.createElement('template');
             template.innerHTML = model.envelopeHtml;
             const front = q('.reader-envelope-front');
@@ -2500,6 +2741,50 @@
         return { play };
     })();
 
+    /* ===== 设置全屏页 ===== */
+    function openSettings() {
+        const page = $('mb-settings-page');
+        if (!page) return;
+        closePopover();
+        closeSettingsSub();
+        syncThemeUI();
+        renderRoleFonts();
+        renderDecorList();
+        page.hidden = false;
+        page.classList.add('open');
+        startAuto();
+    }
+
+    function closeSettings() {
+        const page = $('mb-settings-page');
+        if (!page || page.hidden) return;
+        closeSettingsSub();
+        page.classList.remove('open');
+        page.hidden = true;
+    }
+
+    /* 设置里的二级全屏页：角色信件字体 / 信件装饰效果 */
+    const SET_SUB_PAGES = { role: 'mb-role-font-page', decor: 'mb-decor-page' };
+    function openSettingsSub(name) {
+        const id = SET_SUB_PAGES[name];
+        const sub = id ? $(id) : null;
+        if (!sub) return;
+        closeSettingsSub();
+        if (name === 'role') renderRoleFonts();
+        else renderDecorList();
+        sub.hidden = false;
+        sub.classList.add('open');
+        const body = sub.querySelector('.mb-settings-body');
+        if (body) body.scrollTop = 0;
+    }
+
+    function closeSettingsSub() {
+        for (const id of Object.values(SET_SUB_PAGES)) {
+            const sub = $(id);
+            if (sub && !sub.hidden) { sub.classList.remove('open'); sub.hidden = true; }
+        }
+    }
+
     /* ===== 绑定 ===== */
     function bindShell() {
         const root = screenEl();
@@ -2665,6 +2950,17 @@
         $('mb-close-write').addEventListener('click', () => closeModal('mb-write-modal'));
         $('mb-btn-cancel').addEventListener('click', () => closeModal('mb-write-modal'));
         $('mb-btn-save').addEventListener('click', saveLetter);
+        $('mb-env-picker-btn').addEventListener('click', (event) => {
+            event.stopPropagation();
+            toggleEnvPicker();
+        });
+        $('mb-env-picker').addEventListener('click', (event) => {
+            const option = event.target.closest('.mb-env-opt');
+            if (option) pickEnvStyle(option.dataset.envStyle);
+        });
+        $('mb-write-modal').addEventListener('click', (event) => {
+            if (!event.target.closest('#mb-env-picker') && !event.target.closest('#mb-env-picker-btn')) toggleEnvPicker(false);
+        });
         /* 编辑信件选择弹窗 */
         $('mb-close-edit').addEventListener('click', () => closeModal('mb-edit-modal'));
         $('mb-edit-modal').addEventListener('click', (event) => { if (event.target === $('mb-edit-modal')) closeModal('mb-edit-modal'); });
@@ -2689,6 +2985,10 @@
             }
             applyComposeFont();
             syncAiRow();
+            if (!view.editing && !view.envStyleTouched) {
+                view.envelopeStyle = from.value === 'self' ? lastSelfEnvelopeStyle() : nextRoleEnvelopeStyle(from.value);
+                renderEnvPicker();
+            }
         });
         $('mb-letter-to').addEventListener('change', syncAiRow);
         $('mb-ai-go').addEventListener('click', aiGenerate);
@@ -2702,27 +3002,34 @@
             if (event.target === $('mb-reply-modal')) { closeModal('mb-reply-modal'); Reader.resume(); }
         });
 
-        /* 设置 */
-        $('mb-settings').addEventListener('click', () => {
-            $('mb-theme').value = preferences.theme;
-            $('mb-paper-font').innerHTML = paperFontOptions(preferences.paperFont || 'default');
-            $('mb-paper-font').value = preferences.paperFont || 'default';
-            previewRoleFont($('mb-paper-font'));
-            renderRoleFonts();
-            renderDecorList();
-            // 装饰效果默认收起，每次打开设置都先折叠
-            $('mb-decor-panel').hidden = true;
-            $('mb-decor-toggle').setAttribute('aria-expanded', 'false');
-            $('mb-settings-modal').classList.add('open');
-        });
-        // 信件装饰效果：点击标题展开/收起（展开时按最新角色数据重渲染）
-        $('mb-decor-toggle').addEventListener('click', () => {
-            const panel = $('mb-decor-panel');
-            const toggle = $('mb-decor-toggle');
-            const opening = panel.hidden;
-            panel.hidden = !opening;
-            toggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
-            if (opening) renderDecorList();
+        /* 设置（全屏页） */
+        $('mb-settings').addEventListener('click', openSettings);
+        $('mb-close-settings').addEventListener('click', () => { closeSettings(); $('mb-settings').focus({ preventScroll: true }); });
+        // 角色信件字体 / 信件装饰效果：点了进各自的全屏设置页（进入时按最新角色数据重渲染）
+        $('mb-role-font-toggle').addEventListener('click', () => openSettingsSub('role'));
+        $('mb-decor-toggle').addEventListener('click', () => openSettingsSub('decor'));
+        $('mb-role-font-back').addEventListener('click', () => { closeSettingsSub(); $('mb-role-font-toggle').focus({ preventScroll: true }); });
+        $('mb-decor-back').addEventListener('click', () => { closeSettingsSub(); $('mb-decor-toggle').focus({ preventScroll: true }); });
+        // 装饰列表：一次只展开一个角色，点角色行切换展开 / 收起
+        $('mb-decor-list').addEventListener('click', (event) => {
+            const head = event.target.closest('.mb-decor-head');
+            if (!head) return;
+            const row = head.closest('.mb-decor-row');
+            if (!row) return;
+            const body = row.querySelector('.mb-decor-body');
+            if (!body) return;
+            const opening = body.hidden;
+            for (const other of $('mb-decor-list').querySelectorAll('.mb-decor-row.open')) {
+                if (other === row) continue;
+                other.classList.remove('open');
+                const h = other.querySelector('.mb-decor-head');
+                const b = other.querySelector('.mb-decor-body');
+                if (h) h.setAttribute('aria-expanded', 'false');
+                if (b) b.hidden = true;
+            }
+            body.hidden = !opening;
+            row.classList.toggle('open', opening);
+            head.setAttribute('aria-expanded', opening ? 'true' : 'false');
         });
         $('mb-decor-list').addEventListener('change', (event) => {
             const input = event.target.closest('input[data-decor]');
@@ -2731,17 +3038,23 @@
             if (!char) return;
             if (!char.letterDecor) char.letterDecor = { strike: true, typo: true };
             char.letterDecor[input.dataset.decor] = input.checked;
+            const row = input.closest('.mb-decor-row');
+            if (row) {
+                const sum = row.querySelector('.mb-decor-sum');
+                if (sum) sum.textContent = row.querySelectorAll('input[data-decor]:checked').length + '/' + DECOR_EFFECTS.length;
+            }
             persist();
             toast(input.checked ? '已为 TA 开启' : '已为 TA 关闭');
         });
-        $('mb-decor-test-btn').addEventListener('click', () => {
-            closeModal('mb-settings-modal');
-            insertTestLetter();
-        });
-        $('mb-close-settings').addEventListener('click', () => closeModal('mb-settings-modal'));
-        $('mb-settings-modal').addEventListener('click', (event) => { if (event.target === $('mb-settings-modal')) closeModal('mb-settings-modal'); });
         $('mb-theme').addEventListener('change', (event) => { preferences.theme = event.target.value; savePreferences(); applyPreferences(); });
-        $('mb-paper-font').addEventListener('change', (event) => { preferences.paperFont = event.target.value; savePreferences(); applyPreferences(); previewRoleFont(event.target); });
+        $('mb-theme-seg').addEventListener('click', (event) => {
+            const btn = event.target.closest('button[data-theme]');
+            if (!btn) return;
+            const sel = $('mb-theme');
+            if (sel.value === btn.dataset.theme) return;
+            sel.value = btn.dataset.theme;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        });
 
         /* 最近删除 */
         const trash = $('mb-trash');
@@ -2760,13 +3073,16 @@
         document.addEventListener('keydown', (event) => {
             if (event.key !== 'Escape') return;
             if (!screenActive()) return;
-            for (const id of ['mb-write-modal', 'mb-reply-modal', 'mb-settings-modal']) {
+            for (const id of ['mb-write-modal', 'mb-reply-modal']) {
                 const el = $(id);
                 if (el && el.classList.contains('open')) {
                     el.classList.remove('open');
                     if (id === 'mb-reply-modal') Reader.resume();
                 }
             }
+            const subOpen = Object.values(SET_SUB_PAGES).some((id) => $(id) && !$(id).hidden);
+            if (subOpen) closeSettingsSub();
+            else closeSettings();
         });
 
         if (root) root.addEventListener('pointerdown', () => { /* 占位，保留事件顺序稳定 */ }, { passive: true });
@@ -2785,8 +3101,22 @@
         ensureSeed();
         const seeded = seedDemoLetters();
         normalizeLetters();
+        try { if (window.MailboxRole && window.MailboxRole.syncDeliveries()) persist(); } catch (e) { }
         renderLists(false);
         setAuto(view.auto);
+        /* 定时锁到点后，信箱列表上的「定时寄出」要自己变成「已送到 / 密码锁着」 */
+        if (!view.roleDeliveryTimer) {
+            view.roleDeliveryTimer = setInterval(() => {
+                if (!window.MailboxRole) return;
+                try {
+                    const ch = window.MailboxRole.syncDeliveries();
+                    if (ch) {
+                        persist();
+                        if (screenActive() && !view.selecting) renderLists(true);
+                    }
+                } catch (e) { }
+            }, 30000);
+        }
         if (seeded) toast('已放入 5 封示例信，点开看看');
     }
 
@@ -2795,6 +3125,7 @@
         if (!root) return;
         if (!view.mounted) mount();
         else refresh(true);
+        closeSettings();
         startAuto();
     }
 
@@ -2805,6 +3136,10 @@
             if (letter) openLetter(letter, null);
         },
         closeStage: () => Reader.close(true),
+        normalizeEnvelopeStyle: normEnvStyle,
+        envelopeStyleOf,
+        nextEnvelopeStyle: nextRoleEnvelopeStyle,
+        envelopeStyles: ENV_META,
         get folder() { return view.folder; }
     };
 

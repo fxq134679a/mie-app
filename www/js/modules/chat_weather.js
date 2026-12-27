@@ -1014,7 +1014,6 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
             '</div>' +
             '<div class="aw-pp-btns"><button type="button" id="aw-pp-cancel">取消</button>' +
             '<button type="button" id="aw-pp-ok">确定</button></div>' +
-            '<div class="aw-pp-tip">保存后可在「预设」下拉里选择</div>' +
             '</div>';
         document.body.appendChild(mask);
         presetMask = mask;
@@ -1065,7 +1064,6 @@ body.aw-look #a-app .a-bubble{color:#2b2a27;}
             '<div class="aw-preset-panel">' +
             '<div class="aw-preset-title">管理气象预设</div>' +
             '<div class="aw-mgr-list" id="aw-mgr-list"></div>' +
-            '<div class="aw-pp-tip">删除后不可恢复，正在用的预设会自动换成剩下的第一个</div>' +
             '<div class="aw-pp-btns"><button type="button" id="aw-mgr-close">关闭</button></div>' +
             '</div>';
         document.body.appendChild(mask);

@@ -1,26 +1,60 @@
 // --- 存储分析与数据管理 (js/modules/storage.js) ---
 
 const STORAGE_CATEGORIES = [
-    { key: 'chats', name: '聊天记录', desc: '所有对话历史' },
-    { key: 'contacts', name: '角色设定', desc: '联系人及角色卡片' },
-    { key: 'worldbooks', name: '世界书', desc: '世界书条目数据' },
-    { key: 'personas', name: '用户设定', desc: '用户人设数据' },
-    { key: 'wallpapers', name: '壁纸与外观', desc: '自定义壁纸、主题、表情包' },
-    { key: 'fonts', name: '字体', desc: '自定义字体文件' },
-    { key: 'settings', name: '基础设置', desc: 'API配置、UI偏好等' },
-    { key: 'xApp', name: '推特APP', desc: 'X社交应用数据（自定义头像等）' },
-    { key: 'instagram', name: 'Instagram', desc: 'Instagram应用数据（帖子、相册、评论等）' },
-    { key: 'other', name: '生图缓存', desc: '相册、工坊生图、阅读插图等' }
+    { key: 'chats', name: '聊天与信件' },
+    { key: 'chars', name: '角色与世界书' },
+    { key: 'media', name: '图片与素材' },
+    { key: 'theme', name: '美化与字体' },
+    { key: 'apps', name: '应用数据' },
+    { key: 'other', name: '设置与其他' }
 ];
+
+// db 里各个键归到哪个分类（没列到的按前缀兜底，再不行归“设置与其他”）
+const STORAGE_KEY_GROUPS = {
+    chats: ['mailboxLetters', 'mailboxDrafts', 'mailboxLettersRead', 'chatPresets'],
+    chars: ['worldBooks', 'worldBookTimedState', 'myPersonaPresets', 'activePersonaId', 'homeSignature',
+        'userProfile', 'myName', 'myNickname', 'myAvatar', 'myGender', 'myWxId', 'userName', 'userGender', 'presetGlobalVars'],
+    media: ['myStickers', 'peekImagePool', 'jjwxcStickerPack', 'stickerGroups', 'galleryPresets'],
+    theme: ['wallpaper', 'bubbleCssPresets', 'globalCss', 'globalCssPresets', 'moreProfileCardBg', 'themeSettings',
+        'themePresets', 'customIcons', 'iconPresets', 'fontUrl', 'fontPresets', 'userFont', 'journalFont',
+        'journalFontSize', 'journalPageMode', 'journalRoleFonts', 'homeArrange', 'homeLayoutOrder', 'homeLayoutPages',
+        'homeLayoutPins', 'insWidgetSettings', 'homeWidgetSettings', 'widgetTemplates', 'addedWidgets',
+        'statusBarPresets', 'statusBarCategories', 'clickEffect', 'magicFx', 'weatherFx', 'cardSkinCustom',
+        'cardDrawPrefs', 'cardPools', 'userBubbleThemes', 'bubblePresets', 'bubblePresetCategories',
+        'defaultBubbleThemeId', 'aBubbleCssPresets', 'homeScreenMode', 'cModeTheme', 'uiMode'],
+    apps: ['xAvatarSettings', 'communityGroups', 'communityMoments', 'communitySettings', 'coupleSpace',
+        'customGames', 'gameSaves', 'wallet', 'walletPassword', 'presetApp', 'tmoment', 'alchemyRules',
+        'workshopSettings', 'workshopLlmPresets', 'workshopPromptPresets']
+};
+const _STORAGE_KEY_GROUP_MAP = (() => {
+    const m = {};
+    Object.keys(STORAGE_KEY_GROUPS).forEach(g => STORAGE_KEY_GROUPS[g].forEach(k => { m[k] = g; }));
+    return m;
+})();
+
+function storageKeyGroup(key) {
+    if (_STORAGE_KEY_GROUP_MAP[key]) return _STORAGE_KEY_GROUP_MAP[key];
+    if (/^(ig[A-Z]|community|couple|simPhone|aMode|pet[A-Z]|game|alchemy|workshop|jjwxc|peckish|haveYouEaten)/.test(key)) return 'apps';
+    if (/^(hbStyle|diaryPaper|homeSkin|sticker|font|bubble|theme|card|statusBar|widget|journal|diary)/i.test(key)) return 'theme';
+    return 'other';
+}
+
+function storageLocalGroup(key) {
+    if (/^uwu_ig_|^ai_phone_jili|^peckish|^hye[_-]|^uwu_haimian|^uwu_songs/.test(key)) return 'apps';
+    if (/^uwu_avatar_frames|^afm_|^mieAutoFrame|^mie_menu_bg/.test(key)) return 'theme';
+    if (/^uwu_call|^mailbox|^mie_mail/.test(key)) return 'chats';
+    return 'other';
+}
 
 let currentStorageSizes = {};
 
 function formatBytes(bytes, decimals = 2) {
+    bytes = Number(bytes) || 0;
     if (bytes === 0) return '0 B';
     const k = 1024;
     const dm = decimals < 0 ? 0 : decimals;
     const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
@@ -32,119 +66,149 @@ function stringifySize(obj) {
     }
 }
 
+// 估算任意值的体积（字符串按字符数，Blob 按真实字节）
+function _valueBytes(v, depth) {
+    if (v == null) return 0;
+    if (typeof v === 'string') return v.length;
+    if (typeof v === 'number' || typeof v === 'boolean') return 8;
+    if (typeof Blob !== 'undefined' && v instanceof Blob) return v.size || 0;
+    if (typeof ArrayBuffer !== 'undefined' && v instanceof ArrayBuffer) return v.byteLength || 0;
+    if ((depth || 0) > 3) return 0;
+    let sum = 0;
+    try {
+        if (Array.isArray(v)) {
+            v.forEach(x => { sum += _valueBytes(x, (depth || 0) + 1); });
+        } else if (typeof v === 'object') {
+            Object.keys(v).forEach(k => { sum += k.length + _valueBytes(v[k], (depth || 0) + 1); });
+        }
+    } catch (e) { }
+    return sum;
+}
+
+function _openRawIdb(name) {
+    return new Promise((resolve, reject) => {
+        let req;
+        try { req = indexedDB.open(name); } catch (e) { reject(e); return; }
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+async function _listIdbNames() {
+    try {
+        if (typeof indexedDB !== 'undefined' && indexedDB.databases) {
+            const list = await indexedDB.databases();
+            return new Set((list || []).map(d => d && d.name).filter(Boolean));
+        }
+    } catch (e) { }
+    return null;
+}
+
+// 量一个 IndexedDB 库里每个 store 的条数和体积
+async function _measureIdbStores(name) {
+    const out = { total: 0, stores: {} };
+    if (typeof indexedDB === 'undefined') return out;
+    let conn;
+    try { conn = await _openRawIdb(name); } catch (e) { return out; }
+    try {
+        const names = Array.from(conn.objectStoreNames || []);
+        for (const sn of names) {
+            try {
+                const rows = await new Promise((resolve, reject) => {
+                    const tx = conn.transaction(sn, 'readonly');
+                    const q = tx.objectStore(sn).getAll();
+                    q.onsuccess = () => resolve(q.result || []);
+                    q.onerror = () => reject(q.error);
+                });
+                let bytes = 0;
+                rows.forEach(r => { bytes += _valueBytes(r, 0); });
+                out.stores[sn] = { count: rows.length, bytes };
+                out.total += bytes;
+            } catch (e) { }
+        }
+    } finally { try { conn.close(); } catch (e) { } }
+    return out;
+}
+
 async function calculateStorageSize() {
     if (typeof window.mieEnsureTablesLoaded === 'function') {
         try { await window.mieEnsureTablesLoaded(['worldBooks', 'myStickers']); } catch (e) { }
     }
-    let sizes = {
-        chats: 0,
-        contacts: 0,
-        worldbooks: 0,
-        personas: 0,
-        wallpapers: 0,
-        fonts: 0,
-        settings: 0,
-        xApp: 0,
-        instagram: 0,
-        other: 0,
-        total: 0
-    };
+    const sizes = { chats: 0, chars: 0, media: 0, theme: 0, apps: 0, other: 0, total: 0 };
 
     if (!db || !db.characters) await loadData();
 
-    // 1. chats & contacts & other(gallery)
+    // 1. 角色 / 群聊：拆成 聊天记录、角色设定、角色相册
     (db.characters || []).forEach(char => {
         sizes.chats += stringifySize(char.history);
         sizes.chats += stringifySize(char.callHistory);
-        sizes.other += stringifySize(char.gallery);
-        
+        sizes.media += stringifySize(char.gallery);
         const charBase = { ...char, history: undefined, callHistory: undefined, gallery: undefined };
-        sizes.contacts += stringifySize(charBase);
+        sizes.chars += stringifySize(charBase);
     });
     (db.groups || []).forEach(group => {
         sizes.chats += stringifySize(group.history);
         sizes.chats += stringifySize(group.callHistory);
-        
         const groupBase = { ...group, history: undefined, callHistory: undefined };
-        sizes.contacts += stringifySize(groupBase);
+        sizes.chars += stringifySize(groupBase);
     });
 
-    // 2. worldbooks
-    sizes.worldbooks += stringifySize(db.worldBooks);
+    // 2. 特殊 db 键
+    sizes.chars += stringifySize(db.worldBooks);
+    sizes.media += stringifySize(db.myStickers);
 
-    // 3. personas
-    sizes.personas += stringifySize(db.myPersonaPresets);
-    sizes.personas += stringifySize(db.homeSignature);
-    sizes.personas += stringifySize(db.activePersonaId);
-
-    // 4. wallpapers
-    sizes.wallpapers += stringifySize(db.wallpaper);
-    sizes.wallpapers += stringifySize(db.bubbleCssPresets);
-    sizes.wallpapers += stringifySize(db.globalCss);
-    sizes.wallpapers += stringifySize(db.globalCssPresets);
-    sizes.wallpapers += stringifySize(db.myStickers);
-    sizes.wallpapers += stringifySize(db.moreProfileCardBg);
-    sizes.wallpapers += stringifySize(db.themeSettings);
-    sizes.wallpapers += stringifySize(db.themePresets);
-
-    // 5. fonts
-    sizes.fonts += stringifySize(db.fontUrl);
-    sizes.fonts += stringifySize(db.fontPresets);
-
-    // 6. settings
-    const settingsKeys = [
-        'apiSettings', 'apiPresets', 'cotSettings', 'cotPresets', 'homeScreenMode', 'cModeTheme', 
-        'customIcons', 'iconPresets', 'insWidgetSettings', 'homeWidgetSettings', 'chatFolders', 
-        'fontSizeScale', 'savedKeyboardHeight', 'statusBarPresets', 'statusBarCategories', 'alchemyRules', 'globalSendSound', 
-        'globalReceiveSound', 'multiMsgSoundEnabled', 'soundPresets', 'galleryPresets', 
-        'hasSeenVideoCallDisclaimer', 'hasSeenVideoCallAvatarHint', 'workshopSettings', 
-        'workshopLlmPresets', 'workshopPromptPresets', 'homeLayoutOrder', 'homeLayoutPages', 'homeLayoutPins', 
-        'widgetTemplates', 'addedWidgets', 'backupReminderSettings', 'stUnlocked'
-    ];
-    settingsKeys.forEach(key => {
-        sizes.settings += stringifySize(db[key]);
+    // 3. 其余 db 键按分类归桶
+    const dbSkip = { characters: 1, groups: 1, worldBooks: 1, myStickers: 1 };
+    Object.keys(db || {}).forEach(key => {
+        if (dbSkip[key]) return;
+        sizes[storageKeyGroup(key)] += stringifySize(db[key]);
     });
 
-    // 7. xApp (推特)
-    sizes.xApp += stringifySize(db.xAvatarSettings);
-
-    // 8. instagram
-    const igKeys = ['igProfile', 'igCharProfiles', 'igCommentSettings', 'igCharPostSettings', 'igCharGalleries', 'igCharPosts', 'igStories', 'igAutoPostPlan', 'igAutoStoryPlan', 'igReplyTasks', 'igFollowState', 'igNotifications', 'igGrowth'];
-    igKeys.forEach(key => {
-        sizes.instagram += stringifySize(db[key]);
-    });
-
-    // 9. other (Dexie)
+    // 4. Dexie 表（跳过和 db 重复的）
     try {
-        if (dexieDB) {
-            const workshopItems = await dexieDB.workshopHistory.toArray();
-            workshopItems.forEach(item => sizes.other += stringifySize(item));
-            
-            const vibeItems = await dexieDB.workshopVibeGroups.toArray();
-            vibeItems.forEach(item => sizes.other += stringifySize(item));
-            
-            const photoItems = await dexieDB.characterPhotos.toArray();
-            photoItems.forEach(item => sizes.other += stringifySize(item));
-            if (dexieDB.povSnaps) {
-                const snapItems = await dexieDB.povSnaps.toArray();
-                snapItems.forEach(item => sizes.other += stringifySize(item));
-            }
-            
-                        
-            if (dexieDB.customFonts) {
-                const fonts = await dexieDB.customFonts.toArray();
-                fonts.forEach(font => {
-                    if (font.file && font.file.size) {
-                        sizes.fonts += font.file.size;
-                    } else if (font.fsPath && font.size) {
-                        sizes.fonts += font.size;
-                    }
-                });
+        if (dexieDB && Array.isArray(dexieDB.tables)) {
+            const dexieSkip = { characters: 1, groups: 1, worldBooks: 1, myStickers: 1, globalSettings: 1, storage: 1 };
+            for (const table of dexieDB.tables) {
+                const tname = table.name;
+                if (dexieSkip[tname]) continue;
+                let rows = [];
+                try { rows = await table.toArray(); } catch (e) { continue; }
+                let bytes = 0;
+                rows.forEach(r => { bytes += _valueBytes(r, 0); });
+                let group = 'apps';
+                if (['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps', 'keepsakes'].includes(tname)) group = 'media';
+                else if (tname === 'customFonts') group = 'theme';
+                else if (tname.indexOf('cove_') === 0 || tname.indexOf('reader_') === 0) group = 'other';
+                sizes[group] += bytes;
             }
         }
     } catch (e) {
-        console.warn("Could not calculate dexie data size:", e);
+        console.warn('Could not calculate dexie data size:', e);
     }
+
+    // 5. 其他 IndexedDB 库（X、通话录音、头像框素材、语音缓存、翻唱成品）
+    try {
+        const idbGroups = { XSocialDB: 'apps', uwu_call_db: 'chats', uwu_frame_media: 'media', uwu_songs_db: 'apps', uwu_tts_db: 'other' };
+        const names = await _listIdbNames();
+        for (const name of Object.keys(idbGroups)) {
+            if (names && !names.has(name)) continue;
+            if (!names && name !== 'XSocialDB' && name !== 'uwu_frame_media') continue;
+            const m = await _measureIdbStores(name);
+            sizes[idbGroups[name]] += m.total;
+        }
+    } catch (e) {
+        console.warn('Could not calculate indexeddb size:', e);
+    }
+
+    // 6. localStorage（按 UTF-16 估算 2 字节/字符）
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k) continue;
+            const v = localStorage.getItem(k) || '';
+            sizes[storageLocalGroup(k)] += (k.length + v.length) * 2;
+        }
+    } catch (e) { }
 
     sizes.total = Object.keys(sizes).reduce((sum, key) => key !== 'total' ? sum + sizes[key] : sum, 0);
     return sizes;
@@ -157,14 +221,13 @@ function renderStorageUI() {
 
     if (!totalEl || !barChart || !legendContainer) return;
 
-    totalEl.textContent = formatBytes(currentStorageSizes.total);
+    totalEl.textContent = formatBytes(currentStorageSizes.total || 0);
 
-    // Render Bar Chart
     barChart.innerHTML = '';
     STORAGE_CATEGORIES.forEach(cat => {
         const size = currentStorageSizes[cat.key] || 0;
         if (size > 0 && currentStorageSizes.total > 0) {
-            const percentage = (size / currentStorageSizes.total) * 100;
+            const percentage = Math.max(1.5, (size / currentStorageSizes.total) * 100);
             const segment = document.createElement('div');
             segment.className = `storage-segment ${cat.key}`;
             segment.style.width = `${percentage}%`;
@@ -172,16 +235,16 @@ function renderStorageUI() {
         }
     });
 
-    // Render Legend
     legendContainer.innerHTML = '';
     STORAGE_CATEGORIES.forEach(cat => {
         const size = currentStorageSizes[cat.key] || 0;
+        const pct = currentStorageSizes.total > 0 ? Math.round((size / currentStorageSizes.total) * 100) : 0;
         legendContainer.innerHTML += `
             <div class="storage-legend-item">
                 <div class="storage-legend-color ${cat.key}"></div>
                 <div class="storage-legend-info">
                     <span class="storage-legend-name">${cat.name}</span>
-                    <span class="storage-legend-size">${formatBytes(size)}</span>
+                    <span class="storage-legend-size">${formatBytes(size)}${size > 0 ? ` · ${pct}%` : ''}</span>
                 </div>
             </div>
         `;
@@ -192,18 +255,38 @@ function setupStorageAnalysisScreen() {
     const screen = document.getElementById('storage-analysis-screen');
     if (!screen) return;
 
-    // 自愈：若注入markup缺失（用户设备缓存了旧版 storage_html.js 导致元素不全），重新注入
-    if (!document.getElementById('storage-bar-chart') && typeof injectStorageHTML === 'function') {
+    // 自愈：若注入 marku 缺失（旧缓存 / 时序问题），重新注入
+    const hasNewMarkup = () => {
+        const t = document.getElementById('storage-total-size');
+        return t && t.closest && t.closest('.storage-hero-card') && document.getElementById('storage-export-btn');
+    };
+    if (!hasNewMarkup() && typeof injectStorageHTML === 'function') {
         try { injectStorageHTML(); } catch (e) { console.error('storage markup re-inject failed:', e); }
     }
 
-    // 启动即渲染备份选项列表（大小先按 0 显示，分析完成后刷新数字）。
-    // 关键：不能等存储分析完成才渲染——部分设备（iOS WKWebView / file://）分析可能
-    // 卡住或抛错，导致整个「备份选项」卡片内容空白、看起来像消失了。
-    try { renderStorageUI(); } catch (e) { console.error('storage options initial render failed:', e); }
+    try { renderStorageUI(); } catch (e) { console.error('storage initial render failed:', e); }
 
-    const observer = new MutationObserver(async (mutations) => {
+    const refreshCleanSummary = async () => {
+        const sumEl = document.getElementById('storage-clean-summary');
+        if (!sumEl) return;
+        try {
+            const snap = await computeCleanSnapshot();
+            const safeBytes = snap.filter(it => it.group === 'safe').reduce((s, it) => s + (it.size || 0), 0);
+            const allBytes = snap.reduce((s, it) => s + (it.size || 0), 0);
+            if (allBytes <= 0) sumEl.textContent = '现在没有可清理的缓存';
+            else if (safeBytes > 0) sumEl.textContent = `可安全清理 ${formatBytes(safeBytes)} · 全部可清理 ${formatBytes(allBytes)}`;
+            else sumEl.textContent = `可清理 ${formatBytes(allBytes)}（都是图片或大件，按需选）`;
+        } catch (e) {
+            sumEl.textContent = '可以安全清理的临时文件';
+        }
+    };
+
+    const observer = new MutationObserver(async () => {
         if (screen.classList.contains('active')) {
+            // 用户设备可能缓存了旧版 storage_html.js，进页面再自愈一次
+            if (!hasNewMarkup() && typeof injectStorageHTML === 'function') {
+                try { injectStorageHTML(); } catch (e) { console.error(e); }
+            }
             try {
                 showToast('正在分析存储空间...');
                 currentStorageSizes = await calculateStorageSize();
@@ -211,9 +294,9 @@ function setupStorageAnalysisScreen() {
                 console.error('storage analysis failed:', e);
                 showToast('存储分析出错：' + (e.message || '未知错误'));
             }
-            // 无论分析成功失败，都要把选项列表和持久化卡片画出来
             try { renderStorageUI(); } catch (e) { console.error('renderStorageUI failed:', e); }
             try { updatePersistenceStatus(); } catch (e) { console.error('updatePersistenceStatus failed:', e); }
+            try { refreshCleanSummary(); } catch (e) { /* ignore */ }
         }
     });
 
@@ -221,30 +304,34 @@ function setupStorageAnalysisScreen() {
 
     // Export Button
     const exportBtn = document.getElementById('storage-export-btn');
-    if (exportBtn) {
+    if (exportBtn && !exportBtn._bound) {
+        exportBtn._bound = true;
         exportBtn.addEventListener('click', handleExport);
     }
 
     // Import Input
     const importInput = document.getElementById('storage-import-file');
-    if (importInput) {
+    if (importInput && !importInput._bound) {
+        importInput._bound = true;
         importInput.addEventListener('change', handleImport);
     }
 
     // 单独备份：世界书 / 主屏幕美化
     const wbExportBtn = document.getElementById('wb-solo-export-btn');
-    if (wbExportBtn) wbExportBtn.addEventListener('click', handleWorldBookExport);
+    if (wbExportBtn && !wbExportBtn._bound) { wbExportBtn._bound = true; wbExportBtn.addEventListener('click', handleWorldBookExport); }
     const wbImportBtn = document.getElementById('wb-solo-import-btn');
     const wbImportInput = document.getElementById('wb-solo-import-file');
-    if (wbImportBtn && wbImportInput) {
+    if (wbImportBtn && wbImportInput && !wbImportBtn._bound) {
+        wbImportBtn._bound = true;
         wbImportBtn.addEventListener('click', () => wbImportInput.click());
         wbImportInput.addEventListener('change', handleWorldBookImport);
     }
     const hsExportBtn = document.getElementById('homestyle-solo-export-btn');
-    if (hsExportBtn) hsExportBtn.addEventListener('click', handleHomeStyleExport);
+    if (hsExportBtn && !hsExportBtn._bound) { hsExportBtn._bound = true; hsExportBtn.addEventListener('click', handleHomeStyleExport); }
     const hsImportBtn = document.getElementById('homestyle-solo-import-btn');
     const hsImportInput = document.getElementById('homestyle-solo-import-file');
-    if (hsImportBtn && hsImportInput) {
+    if (hsImportBtn && hsImportInput && !hsImportBtn._bound) {
+        hsImportBtn._bound = true;
         hsImportBtn.addEventListener('click', () => hsImportInput.click());
         hsImportInput.addEventListener('change', handleHomeStyleImport);
     }
@@ -253,15 +340,11 @@ function setupStorageAnalysisScreen() {
         const statusContainer = document.getElementById('storage-persistence-container');
         if (!statusContainer) return;
 
-        // 持久化卡片三种环境都要显示，不能因为 API 缺失就整卡消失：
-        // ① 原生壳（MIE-APP / OctoNative）：数据存在应用沙盒，天然受系统保护
-        // ② 浏览器且支持 navigator.storage：显示真实持久化状态，可手动申请
-        // ③ 其他环境：只显示说明信息
         const cardShell = (statusHtml, btnHtml = '') => `
-            <div style="padding: 14px 18px; background: linear-gradient(180deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.88) 100%); border-radius: 26px; margin-top: 16px; display: flex; justify-content: space-between; align-items: center; border: none; box-shadow: 0 12px 32px rgba(0,0,0,0.07), 0 2px 8px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.9);">
-                <div style="display: flex; flex-direction: column; gap: 4px;">
-                    <div style="font-weight: bold; font-size: 0.9rem; color: #000000;">持久化存储保护</div>
-                    <div style="font-size: 0.8rem; display: flex; align-items: center; gap: 4px;">${statusHtml}</div>
+            <div class="ios6-grouped-card storage-persist-card">
+                <div class="storage-persist-main">
+                    <div class="storage-persist-title">持久化存储保护</div>
+                    <div class="storage-persist-status">${statusHtml}</div>
                 </div>
                 ${btnHtml}
             </div>`;
@@ -269,7 +352,7 @@ function setupStorageAnalysisScreen() {
         // ① 原生应用（IPA）：沙盒存储，数据天然受保护
         if (window.OctoNative) {
             statusContainer.innerHTML = cardShell(
-                '<span style="color: #51cf66;">已受保护 (原生应用沙盒存储)</span>'
+                '<span style="color: #34c759;">已受保护 · 原生应用沙盒存储</span>'
             );
             return;
         }
@@ -281,9 +364,9 @@ function setupStorageAnalysisScreen() {
 
             statusContainer.innerHTML = cardShell(
                 isPersisted
-                    ? '<span style="color: #51cf66;">已开启 (数据受保护)</span>'
-                    : '<span style="color: #ff922b;">未开启 (容易被清理)</span>',
-                isPersisted ? '' : '<button id="manual-persist-btn" class="storage-action-btn" style="width: auto; padding: 8px 18px; font-size: 0.85rem; border-radius: 999px; background: linear-gradient(180deg, #ffffff 0%, #f7f7fb 100%); border: none; color: #000000; box-shadow: 0 8px 20px rgba(0,0,0,0.08), 0 2px 5px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.95);">立即开启</button>'
+                    ? '<span style="color: #34c759;">已开启 · 数据受保护</span>'
+                    : '<span style="color: #ff9f0a;">未开启 · 容易被系统清理</span>',
+                isPersisted ? '' : '<button id="manual-persist-btn" class="storage-persist-btn">立即开启</button>'
             );
 
             const btn = document.getElementById('manual-persist-btn');
@@ -311,10 +394,8 @@ function setupStorageAnalysisScreen() {
         );
     }
 
-    // 启动时也渲染一次持久化卡片（不等页面打开）
     try { updatePersistenceStatus(); } catch (e) { /* 忽略 */ }
 }
-
 // --- 导出逻辑（全量备份） ---
 // 一键导出软件内的全部数据：角色(含聊天/通话/相册)、群聊、世界书、人设、美化、
 // 设置、各APP数据、生图缓存、收藏库、字体文件……一个不漏。
@@ -1457,189 +1538,439 @@ function showPersistencePrompt() {
     });
 }
 
-// --- 清理图片缓存逻辑 ---
-function setupCleanImageCache() {
-    const openBtn = document.getElementById('open-clean-cache-btn');
-    const modal = document.getElementById('clean-image-cache-modal');
-    const form = document.getElementById('clean-image-cache-form');
-    const cancelBtn = document.getElementById('cancel-clean-btn');
-    const confirmBtn = document.getElementById('confirm-clean-btn');
-    const loadingDiv = document.getElementById('clean-cache-loading');
-    
-    // The modal might not be in DOM immediately if it's injected, but it's in index.html currently.
-    if (!modal || !form) return;
+// --- 清理缓存（分类扫描 + 清理） ---
+// 三类：
+//   safe  → 放心清，不影响任何数据（旧版阅读残留表 / 语音合成缓存 / 天气缓存 / 头像框与背景的孤立素材）
+//   media → 图片类，清掉会删原图或换成「[图片已清理]」文字
+//   heavy → 大件用户数据（翻唱成品 / 通话录音 / 收藏库泡泡），平时别清，很缺空间再选
+const LEGACY_READER_TABLES = ['cove_chapter_cache', 'cove_analysis_cache', 'reader_books', 'reader_chapters', 'reader_comments'];
+const WEATHER_CACHE_KEYS = ['mieWeatherReal', 'mieWeatherGeo'];
+// 永远在用、不能当孤立素材删的媒体 id
+const ALWAYS_USED_MEDIA_KEYS = ['mie_menu_bg_video_v1', 'mie_chat_list_night_media'];
 
-    let cacheSizes = {
-        generated: 0,
-        chat: 0,
-        gallery: 0,
-        stickers: 0
-    };
+const CLEAN_GROUPS = [
+    { id: 'safe', title: '放心清 · 不影响数据', hint: '清掉后功能照常，用到时会自动重新生成', tagClass: 'safe' },
+    { id: 'media', title: '清理图片 · 会删原图', hint: '清掉后图片会从记录里消失，聊天里替换成「[图片已清理]」', tagClass: 'warn' },
+    { id: 'heavy', title: '大件数据 · 清掉功能会残缺', hint: '属于你保存下来的内容，平时不建议清，很缺空间再选', tagClass: 'danger' }
+];
 
-    function isBase64Image(str) {
-        if (typeof str !== 'string') return false;
-        if (str.startsWith('data:image/')) return true;
-        if (str.length > 1000 && !str.startsWith('http') && !str.includes(' ')) return true;
-        return false;
+function _isBase64ImageStr(str) {
+    if (typeof str !== 'string') return false;
+    if (str.startsWith('data:image/')) return true;
+    if (str.length > 1000 && !str.startsWith('http') && !str.includes(' ')) return true;
+    return false;
+}
+
+function _hasDexieTable(name) {
+    try {
+        return !!(dexieDB && Array.isArray(dexieDB.tables) && dexieDB.tables.some(t => t && t.name === name));
+    } catch (e) { return false; }
+}
+
+// 找出 uwu_frame_media 里没有任何地方再引用的孤立素材 id
+async function _findOrphanMedia(keys) {
+    if (!Array.isArray(keys) || !keys.length) return [];
+    const ref = new Set(ALWAYS_USED_MEDIA_KEYS);
+    try {
+        const presets = JSON.parse(localStorage.getItem('mie_menu_bg_presets') || '[]');
+        if (Array.isArray(presets)) presets.forEach(p => { if (p && p.id) ref.add('mie_menu_bg_preset_' + p.id); });
+    } catch (e) { }
+    let hay = '';
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k) continue;
+            hay += k + '\u0001' + (localStorage.getItem(k) || '') + '\u0001';
+        }
+    } catch (e) { }
+    try { hay += JSON.stringify(db || {}); } catch (e) { }
+    try {
+        if (dexieDB && _hasDexieTable('globalSettings')) {
+            const gs = await dexieDB.table('globalSettings').toArray();
+            hay += JSON.stringify(gs || []);
+        }
+    } catch (e) { }
+    const out = [];
+    for (const k of keys) {
+        const key = String(k);
+        if (!key || ref.has(key)) continue;
+        if (hay.indexOf(key) >= 0) continue;
+        out.push(k);
     }
+    return out;
+}
 
-    function getStringSize(str) {
-        return typeof str === 'string' ? str.length : 0;
-    }
+async function computeCleanSnapshot() {
+    const items = [];
+    const idbNames = await _listIdbNames();
+    const idbHas = (n) => !!(idbNames && idbNames.has(n));
 
-    async function calculateCacheSizes() {
-        cacheSizes = { generated: 0, chat: 0, gallery: 0, stickers: 0 };
-
-        if (dexieDB) {
+    // ① 旧版阅读 / AI 分析残留表（db.js 里还留着 schema，但已没有任何功能在用）
+    {
+        let count = 0, bytes = 0;
+        for (const name of LEGACY_READER_TABLES) {
+            if (!_hasDexieTable(name)) continue;
             try {
-                const workshopItems = await dexieDB.workshopHistory.toArray();
-                workshopItems.forEach(item => {
-                    if (isBase64Image(item.image)) cacheSizes.generated += getStringSize(item.image);
-                });
-                const photoItems = await dexieDB.characterPhotos.toArray();
-                photoItems.forEach(item => {
-                    if (isBase64Image(item.image)) cacheSizes.generated += getStringSize(item.image);
-                });
-                if (dexieDB.povSnaps) {
-                    const snapItems = await dexieDB.povSnaps.toArray();
-                    snapItems.forEach(item => {
-                        if (isBase64Image(item.image)) cacheSizes.generated += getStringSize(item.image);
-                    });
+                const rows = await dexieDB.table(name).toArray();
+                count += rows.length;
+                rows.forEach(r => { bytes += _valueBytes(r, 0); });
+            } catch (e) { }
+        }
+        items.push({ id: 'legacy-reader', group: 'safe', name: '旧版阅读残留', desc: '已停用功能的旧数据表，清掉无影响', size: bytes, count });
+    }
+
+    // ② 语音合成缓存（uwu_tts_db / audio；自定义音效库 sfx 不动）
+    {
+        let count = 0, bytes = 0;
+        if (idbHas('uwu_tts_db')) {
+            const m = await _measureIdbStores('uwu_tts_db');
+            const st = m.stores && m.stores.audio;
+            if (st) { count = st.count; bytes = st.bytes; }
+        }
+        items.push({ id: 'tts-cache', group: 'safe', name: '语音合成缓存', desc: '角色语音的临时音频，再播会重新合成', size: bytes, count });
+    }
+
+    // ③ 天气缓存（只缓存天气和城市坐标）
+    {
+        let count = 0, bytes = 0;
+        try {
+            WEATHER_CACHE_KEYS.forEach(k => {
+                const v = localStorage.getItem(k);
+                if (v !== null) { count++; bytes += (k.length + v.length) * 2; }
+            });
+        } catch (e) { }
+        items.push({ id: 'weather-cache', group: 'safe', name: '天气缓存', desc: '实时天气和城市坐标的临时缓存', size: bytes, count });
+    }
+
+    // ④ 孤立素材（uwu_frame_media 里已经没有地方引用的 blob）
+    {
+        let count = 0, bytes = 0;
+        try {
+            if (window.FrameMediaStore && FrameMediaStore.allKeys) {
+                const keys = await FrameMediaStore.allKeys();
+                const orphans = await _findOrphanMedia(keys);
+                count = orphans.length;
+                for (const id of orphans) {
+                    try {
+                        const blob = await FrameMediaStore.getBlob(id);
+                        if (blob && blob.size) bytes += blob.size;
+                    } catch (e) { }
                 }
-                            } catch (e) {
-                console.error("Error calculating generated images size:", e);
+            }
+        } catch (e) { }
+        items.push({ id: 'orphan-media', group: 'safe', name: '头像框/背景孤立素材', desc: '换掉后残留的旧图片，没任何地方在用', size: bytes, count });
+    }
+
+    // ⑤ 图片类（和旧版口径一致）
+    let genBytes = 0, genCount = 0, chatBytes = 0, chatCount = 0, galleryBytes = 0, galleryCount = 0, stickerBytes = 0, stickerCount = 0;
+    try {
+        if (dexieDB) {
+            if (_hasDexieTable('workshopHistory')) {
+                const rows = await dexieDB.table('workshopHistory').toArray();
+                rows.forEach(it => { if (_isBase64ImageStr(it.image)) { genBytes += it.image.length; genCount++; } });
+            }
+            if (_hasDexieTable('characterPhotos')) {
+                const rows = await dexieDB.table('characterPhotos').toArray();
+                rows.forEach(it => { if (_isBase64ImageStr(it.image)) { genBytes += it.image.length; genCount++; } });
+            }
+            if (_hasDexieTable('povSnaps')) {
+                const rows = await dexieDB.table('povSnaps').toArray();
+                rows.forEach(it => { if (_isBase64ImageStr(it.image)) { genBytes += it.image.length; genCount++; } });
             }
         }
+    } catch (e) { console.error('scan generated images failed:', e); }
 
-        const processHistory = (history) => {
-            if (!history) return;
-            history.forEach(msg => {
-                if (msg.content) {
-                    if (isBase64Image(msg.content)) {
-                        cacheSizes.chat += getStringSize(msg.content);
-                    } else {
-                        const imgRegex = /!\[.*?\]\((data:image\/[^)]+)\)/g;
-                        let match;
-                        while ((match = imgRegex.exec(msg.content)) !== null) {
-                            cacheSizes.chat += getStringSize(match[1]);
-                        }
-                        const htmlImgRegex = /<img[^>]+src=["'](data:image\/[^"']+)["']/g;
-                        while ((match = htmlImgRegex.exec(msg.content)) !== null) {
-                            cacheSizes.chat += getStringSize(match[1]);
-                        }
-                    }
+    const scanHistory = (history) => {
+        if (!history) return;
+        history.forEach(msg => {
+            if (msg && msg.content) {
+                if (_isBase64ImageStr(msg.content)) { chatBytes += msg.content.length; chatCount++; }
+                else {
+                    const imgRegex = /!\[.*?\]\((data:image\/[^)]+)\)/g;
+                    let match;
+                    while ((match = imgRegex.exec(msg.content)) !== null) { chatBytes += match[1].length; chatCount++; }
+                    const htmlImgRegex = /<img[^>]+src=["'](data:image\/[^"']+)["']/g;
+                    while ((match = htmlImgRegex.exec(msg.content)) !== null) { chatBytes += match[1].length; chatCount++; }
                 }
-                if (msg.parts) {
-                    msg.parts.forEach(part => {
-                        if (part.type === 'image' && isBase64Image(part.data)) {
-                            cacheSizes.chat += getStringSize(part.data);
-                        }
-                    });
-                }
-            });
-        };
-        (db.characters || []).forEach(char => processHistory(char.history));
-        (db.groups || []).forEach(group => processHistory(group.history));
-
-        (db.characters || []).forEach(char => {
-            if (char.gallery) {
-                char.gallery.forEach(item => {
-                    if (isBase64Image(item.url)) cacheSizes.gallery += getStringSize(item.url);
+            }
+            if (msg && msg.parts) {
+                msg.parts.forEach(part => {
+                    if (part && part.type === 'image' && _isBase64ImageStr(part.data)) { chatBytes += part.data.length; chatCount++; }
                 });
             }
         });
+    };
+    (db.characters || []).forEach(c => scanHistory(c.history));
+    (db.groups || []).forEach(g => scanHistory(g.history));
 
-        (db.myStickers || []).forEach(sticker => {
-            if (isBase64Image(sticker.url)) cacheSizes.stickers += getStringSize(sticker.url);
+    (db.characters || []).forEach(char => {
+        if (char.gallery) char.gallery.forEach(item => {
+            if (item && _isBase64ImageStr(item.url)) { galleryBytes += item.url.length; galleryCount++; }
         });
+    });
 
-        document.getElementById('size-generated-images').textContent = `(${formatBytes(cacheSizes.generated)})`;
-        document.getElementById('size-chat-images').textContent = `(${formatBytes(cacheSizes.chat)})`;
-        document.getElementById('size-gallery-images').textContent = `(${formatBytes(cacheSizes.gallery)})`;
-        document.getElementById('size-sticker-images').textContent = `(${formatBytes(cacheSizes.stickers)})`;
+    (db.myStickers || []).forEach(sticker => {
+        if (sticker && _isBase64ImageStr(sticker.url)) { stickerBytes += sticker.url.length; stickerCount++; }
+    });
+
+    items.push({ id: 'generated', group: 'media', name: '生图记录', desc: '工坊 · 角色相册 · 视角快照里的生成图', size: genBytes, count: genCount, tag: '删图' });
+    items.push({ id: 'chat', group: 'media', name: '聊天记录图片', desc: '聊天里发过的图片，清掉变「[图片已清理]」', size: chatBytes, count: chatCount, tag: '删图' });
+    items.push({ id: 'gallery', group: 'media', name: '角色相册', desc: '角色相册里保存的图片会被移除', size: galleryBytes, count: galleryCount, tag: '删图' });
+    items.push({ id: 'stickers', group: 'media', name: '表情包', desc: '自定义表情包里的图片会被移除', size: stickerBytes, count: stickerCount, tag: '删图' });
+
+    // ⑥ 大件用户数据
+    {
+        let count = 0, bytes = 0;
+        if (idbHas('uwu_songs_db')) {
+            const m = await _measureIdbStores('uwu_songs_db');
+            const st = m.stores && m.stores.songs;
+            if (st) { count = st.count; bytes = st.bytes; }
+        }
+        items.push({ id: 'songs', group: 'heavy', name: '翻唱成品', desc: '海绵翻唱存的成品音频，清掉后聊天里的音乐卡片就播不了', size: bytes, count, tag: '会失效' });
+    }
+    {
+        let count = 0, bytes = 0;
+        if (idbHas('uwu_call_db')) {
+            const m = await _measureIdbStores('uwu_call_db');
+            count = Object.keys(m.stores || {}).reduce((s, k) => s + (m.stores[k].count || 0), 0);
+            bytes = m.total;
+        }
+        items.push({ id: 'call-audio', group: 'heavy', name: '通话录音', desc: '语音通话保存下来的录音，清掉后不可恢复', size: bytes, count, tag: '不可恢复' });
+    }
+    {
+        let count = 0, bytes = 0;
+        if (_hasDexieTable('keepsakes')) {
+            try {
+                const rows = await dexieDB.table('keepsakes').toArray();
+                count = rows.length;
+                rows.forEach(r => { bytes += _valueBytes(r, 0); });
+            } catch (e) { }
+        }
+        items.push({ id: 'keepsakes', group: 'heavy', name: '收藏库泡泡', desc: '收藏起来的小物件/回忆，清掉后不可恢复', size: bytes, count, tag: '不可恢复' });
     }
 
-    const getCheckboxes = () => form.querySelectorAll('input[type="checkbox"]');
+    return items;
+}
 
-    // Use event delegation for the open button since it's injected dynamically
-    document.addEventListener('click', async (e) => {
-        if (e.target && (e.target.id === 'open-clean-cache-btn' || e.target.closest('#open-clean-cache-btn'))) {
-            modal.classList.add('visible');
-            form.style.display = 'none';
-            loadingDiv.style.display = 'block';
-            // 确认按钮不再用 disabled 卡死：未勾选时点击只给提示，避免看起来"毫无反应"
-            confirmBtn.disabled = false;
-            getCheckboxes().forEach(cb => cb.checked = false);
+async function _idbClearStore(name, store) {
+    let conn;
+    try { conn = await _openRawIdb(name); } catch (e) { return false; }
+    try {
+        if (!conn.objectStoreNames || !conn.objectStoreNames.contains(store)) return false;
+        return await new Promise((resolve) => {
+            try {
+                const tx = conn.transaction(store, 'readwrite');
+                tx.objectStore(store).clear();
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+                tx.onabort = () => resolve(false);
+            } catch (e) { resolve(false); }
+        });
+    } finally { try { conn.close(); } catch (e) { } }
+}
 
-            await calculateCacheSizes();
+async function _idbClearAllStores(name) {
+    let conn;
+    try { conn = await _openRawIdb(name); } catch (e) { return false; }
+    try {
+        const names = Array.from(conn.objectStoreNames || []);
+        if (!names.length) return false;
+        return await new Promise((resolve) => {
+            try {
+                const tx = conn.transaction(names, 'readwrite');
+                names.forEach(sn => tx.objectStore(sn).clear());
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+                tx.onabort = () => resolve(false);
+            } catch (e) { resolve(false); }
+        });
+    } finally { try { conn.close(); } catch (e) { } }
+}
 
-            loadingDiv.style.display = 'none';
-            form.style.display = 'block';
+function setupCleanImageCache() {
+    const openBtnExists = () => document.getElementById('open-clean-cache-btn');
+    const modal = document.getElementById('clean-image-cache-modal');
+    const form = document.getElementById('clean-cache-body');
+    const loadingDiv = document.getElementById('clean-cache-loading');
+    if (!modal || !form || !loadingDiv) return;
+    if (modal._cleanBound) return;
+    modal._cleanBound = true;
+
+    let cleaning = false;
+    let currentItems = [];
+
+    function updateSelectedTip() {
+        const tip = document.getElementById('clean-selected-tip');
+        if (!tip) return;
+        const checked = Array.from(form.querySelectorAll('.clean-cb')).filter(cb => cb.checked);
+        const map = {};
+        currentItems.forEach(it => { map[it.id] = it; });
+        let bytes = 0, hasHeavy = false;
+        checked.forEach(cb => {
+            const it = map[cb.value];
+            if (!it) return;
+            bytes += it.size || 0;
+            if (it.group === 'heavy') hasHeavy = true;
+        });
+        if (!checked.length) {
+            tip.textContent = '还没勾选要清理的项目';
+            tip.classList.remove('warn');
+        } else {
+            tip.textContent = `已选 ${checked.length} 项 · 约 ${formatBytes(bytes)}${hasHeavy ? ' · 含会影响功能的项目' : ''}`;
+            tip.classList.toggle('warn', hasHeavy);
+        }
+    }
+
+    function renderForm(items) {
+        const map = {};
+        items.forEach(it => { map[it.id] = it; });
+        let html = '';
+        CLEAN_GROUPS.forEach(g => {
+            const list = items.filter(it => it.group === g.id);
+            if (!list.length) return;
+            const total = list.reduce((s, it) => s + (it.size || 0), 0);
+            html += `<div class="clean-group">
+                <div class="clean-group-head">
+                    <span class="clean-group-title">${g.title}</span>
+                    <span class="clean-group-sum">${formatBytes(total)}</span>
+                </div>
+                <div class="clean-group-hint">${g.hint}</div>
+                <div class="clean-list">`;
+            list.forEach(it => {
+                const empty = !it.count && !(it.size > 0);
+                html += `<label class="clean-item${empty ? ' clean-item-empty' : ''}">
+                    <span class="clean-item-main">
+                        <span class="clean-item-name">${it.name}${it.tag ? `<span class="clean-tag ${g.tagClass}">${it.tag}</span>` : ''}</span>
+                        <span class="clean-item-desc">${it.desc}</span>
+                    </span>
+                    <span class="clean-item-right">
+                        <span class="clean-item-size">${formatBytes(it.size || 0)}</span>
+                        <input type="checkbox" class="clean-cb" value="${it.id}" ${empty ? 'disabled' : ''}>
+                    </span>
+                </label>`;
+            });
+            html += `</div></div>`;
+        });
+        html += `<div class="clean-footer">
+            <div class="clean-selected" id="clean-selected-tip">还没勾选要清理的项目</div>
+            <div class="clean-btns">
+                <button type="button" id="cancel-clean-btn" class="clean-btn clean-btn-cancel">取消</button>
+                <button type="button" id="confirm-clean-btn" class="clean-btn clean-btn-danger">清理所选</button>
+            </div>
+        </div>`;
+        form.innerHTML = html;
+        form.querySelectorAll('.clean-cb').forEach(cb => cb.addEventListener('change', updateSelectedTip));
+        updateSelectedTip();
+    }
+
+    async function openModal() {
+        modal.classList.add('visible');
+        form.style.display = 'none';
+        loadingDiv.style.display = 'block';
+        try {
+            currentItems = await computeCleanSnapshot();
+        } catch (e) {
+            console.error('scan cache failed:', e);
+            currentItems = [];
+        }
+        renderForm(currentItems);
+        loadingDiv.style.display = 'none';
+        form.style.display = 'block';
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target || !e.target.closest) return;
+        if (e.target.closest('#open-clean-cache-btn')) {
+            if (cleaning) return;
+            openModal();
         }
     });
 
-    if (cancelBtn) {
-        cancelBtn.onclick = () => {
+    form.addEventListener('click', (e) => {
+        if (!e.target || !e.target.closest) return;
+        if (e.target.closest('#cancel-clean-btn')) {
             modal.classList.remove('visible');
-        };
-    }
-
-    let cleaning = false;
+        } else if (e.target.closest('#confirm-clean-btn')) {
+            e.preventDefault();
+            runClean();
+        }
+    });
 
     async function runClean() {
         if (cleaning) return;
-        // 勾选状态点击时实时从 DOM 读取（不依赖之前绑定的节点引用）
-        const selectedCategories = Array.from(getCheckboxes()).filter(cb => cb.checked).map(cb => cb.value);
-
-        if (selectedCategories.length === 0) {
-            showToast('请先勾选要清理的类型');
+        const selected = Array.from(form.querySelectorAll('.clean-cb')).filter(cb => cb.checked).map(cb => cb.value);
+        if (!selected.length) {
+            showToast('请先勾选要清理的项目');
             return;
         }
-
+        const confirmBtn = document.getElementById('confirm-clean-btn');
         cleaning = true;
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = '清理中...';
+        if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.textContent = '清理中...'; }
 
         try {
             let dataChanged = false;
 
-            if (selectedCategories.includes('generated') && dexieDB) {
-                const workshopItems = await dexieDB.workshopHistory.toArray();
-                const workshopIdsToDelete = workshopItems.filter(item => isBase64Image(item.image)).map(item => item.id);
-                if (workshopIdsToDelete.length > 0) {
-                    await dexieDB.workshopHistory.bulkDelete(workshopIdsToDelete);
+            if (selected.includes('legacy-reader')) {
+                for (const name of LEGACY_READER_TABLES) {
+                    if (!_hasDexieTable(name)) continue;
+                    try { await dexieDB.table(name).clear(); } catch (e) { console.warn('clear ' + name + ' failed', e); }
                 }
+            }
 
-                const photoItems = await dexieDB.characterPhotos.toArray();
-                const photoIdsToDelete = photoItems.filter(item => isBase64Image(item.image)).map(item => item.id);
-                if (photoIdsToDelete.length > 0) {
-                    await dexieDB.characterPhotos.bulkDelete(photoIdsToDelete);
+            if (selected.includes('tts-cache')) {
+                await _idbClearStore('uwu_tts_db', 'audio');
+            }
+
+            if (selected.includes('weather-cache')) {
+                try { WEATHER_CACHE_KEYS.forEach(k => localStorage.removeItem(k)); } catch (e) { }
+            }
+
+            if (selected.includes('orphan-media')) {
+                try {
+                    if (window.FrameMediaStore && FrameMediaStore.allKeys) {
+                        const keys = await FrameMediaStore.allKeys();
+                        const orphans = await _findOrphanMedia(keys);
+                        for (const id of orphans) {
+                            try { await FrameMediaStore.remove(id); } catch (e) { }
+                        }
+                    }
+                } catch (e) { console.warn('remove orphan media failed', e); }
+            }
+
+            if (selected.includes('generated') && dexieDB) {
+                if (_hasDexieTable('workshopHistory')) {
+                    const rows = await dexieDB.table('workshopHistory').toArray();
+                    const ids = rows.filter(it => _isBase64ImageStr(it.image)).map(it => it.id);
+                    if (ids.length) await dexieDB.table('workshopHistory').bulkDelete(ids);
                 }
-
-                if (dexieDB.povSnaps) {
-                    await dexieDB.povSnaps.clear();
+                if (_hasDexieTable('characterPhotos')) {
+                    const rows = await dexieDB.table('characterPhotos').toArray();
+                    const ids = rows.filter(it => _isBase64ImageStr(it.image)).map(it => it.id);
+                    if (ids.length) await dexieDB.table('characterPhotos').bulkDelete(ids);
                 }
+                if (_hasDexieTable('povSnaps')) {
+                    await dexieDB.table('povSnaps').clear();
+                }
+            }
 
-                            }
-
-            if (selectedCategories.includes('chat')) {
+            if (selected.includes('chat')) {
                 const cleanHistory = (history) => {
                     if (!history) return;
                     history.forEach(msg => {
-                        if (msg.content) {
-                            if (isBase64Image(msg.content)) {
+                        if (msg && msg.content) {
+                            if (_isBase64ImageStr(msg.content)) {
                                 msg.content = '[图片已清理]';
                                 dataChanged = true;
                             } else {
-                                let originalContent = msg.content;
+                                const originalContent = msg.content;
                                 msg.content = msg.content.replace(/!\[.*?\]\((data:image\/[^)]+)\)/g, '[图片已清理]');
                                 msg.content = msg.content.replace(/<img[^>]+src=["'](data:image\/[^"']+)["'][^>]*>/g, '[图片已清理]');
                                 if (originalContent !== msg.content) dataChanged = true;
                             }
                         }
-                        if (msg.parts) {
+                        if (msg && msg.parts) {
                             msg.parts.forEach(part => {
-                                if (part.type === 'image' && isBase64Image(part.data)) {
+                                if (part && part.type === 'image' && _isBase64ImageStr(part.data)) {
                                     part.data = '';
                                     part.type = 'text';
                                     part.text = '[图片已清理]';
@@ -1653,22 +1984,34 @@ function setupCleanImageCache() {
                 (db.groups || []).forEach(group => cleanHistory(group.history));
             }
 
-            if (selectedCategories.includes('gallery')) {
+            if (selected.includes('gallery')) {
                 (db.characters || []).forEach(char => {
                     if (char.gallery) {
                         const originalLength = char.gallery.length;
-                        char.gallery = char.gallery.filter(item => !isBase64Image(item.url));
+                        char.gallery = char.gallery.filter(item => !_isBase64ImageStr(item.url));
                         if (originalLength !== char.gallery.length) dataChanged = true;
                     }
                 });
             }
 
-            if (selectedCategories.includes('stickers')) {
+            if (selected.includes('stickers')) {
                 if (Array.isArray(db.myStickers)) {
                     const originalLength = db.myStickers.length;
-                    db.myStickers = db.myStickers.filter(sticker => !isBase64Image(sticker.url));
+                    db.myStickers = db.myStickers.filter(sticker => !_isBase64ImageStr(sticker.url));
                     if (originalLength !== db.myStickers.length) dataChanged = true;
                 }
+            }
+
+            if (selected.includes('songs')) {
+                await _idbClearStore('uwu_songs_db', 'songs');
+            }
+
+            if (selected.includes('call-audio')) {
+                await _idbClearAllStores('uwu_call_db');
+            }
+
+            if (selected.includes('keepsakes') && _hasDexieTable('keepsakes')) {
+                try { await dexieDB.table('keepsakes').clear(); } catch (e) { }
             }
 
             if (dataChanged) {
@@ -1682,6 +2025,16 @@ function setupCleanImageCache() {
             if (screen && screen.classList.contains('active')) {
                 currentStorageSizes = await calculateStorageSize();
                 renderStorageUI();
+                const sumEl = document.getElementById('storage-clean-summary');
+                if (sumEl) {
+                    try {
+                        const snap = await computeCleanSnapshot();
+                        const safeBytes = snap.filter(it => it.group === 'safe').reduce((s, it) => s + (it.size || 0), 0);
+                        const allBytes = snap.reduce((s, it) => s + (it.size || 0), 0);
+                        sumEl.textContent = allBytes <= 0 ? '现在没有可清理的缓存'
+                            : (safeBytes > 0 ? `可安全清理 ${formatBytes(safeBytes)} · 全部可清理 ${formatBytes(allBytes)}` : `可清理 ${formatBytes(allBytes)}（都是图片或大件，按需选）`);
+                    } catch (e) { }
+                }
             }
 
         } catch (error) {
@@ -1689,34 +2042,28 @@ function setupCleanImageCache() {
             showToast('清理过程中发生错误');
         } finally {
             cleaning = false;
-            confirmBtn.disabled = false;
-            confirmBtn.textContent = '确认清理';
+            const btn = document.getElementById('confirm-clean-btn');
+            if (btn) { btn.disabled = false; btn.textContent = '清理所选'; }
         }
     }
-
-    // 直接绑在按钮上的 click（不依赖 form submit —— 部分 WKWebView 环境下
-    // form 的 submit 事件不可靠，导致点「确认清理」毫无反应）
-    confirmBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        runClean();
-    });
-
-    // 文档级兜底委托：确认按钮节点被重注入/替换后仍然有效
-    // （confirmBtn 自身的 listener 已处理时会因 cleaning 标志去重）
-    document.addEventListener('click', (e) => {
-        if (!e.target || !e.target.closest) return;
-        if (e.target.closest('#confirm-clean-btn') && modal.classList.contains('visible') && !confirmBtn.contains(e.target)) {
-            e.preventDefault();
-            runClean();
-        }
-    });
-
-    // 表单 submit 兜底（回车提交等场景），与按钮 click 之间用 cleaning 标志去重
-    form.onsubmit = (e) => {
-        e.preventDefault();
-        runClean();
-    };
 }
+
+// 向前兼容旧名字的引用
+window.setupCleanImageCacheCompat = setupCleanImageCache;
+
+function injectStorageHTMLSafe() {
+    // 屏幕容器缺失或内容为空时兜底注入（防旧缓存/时序问题导致空白页）
+    const screen = document.getElementById('storage-analysis-screen');
+    if (!screen) return;
+    if (screen.innerHTML.trim().length < 100 && typeof injectStorageHTML === 'function') {
+        try { injectStorageHTML(); } catch (e) { console.error('injectStorageHTML fallback failed:', e); }
+    }
+}
+window.injectStorageHTMLSafe = injectStorageHTMLSafe;
+
+window.checkAndRequestPersistence = checkAndRequestPersistence;
+window.setupStorageAnalysisScreen = setupStorageAnalysisScreen;
+window.setupCleanImageCache = setupCleanImageCache;
 
 function injectStorageHTMLSafe() {
     // 屏幕容器缺失或内容为空时兜底注入（防旧缓存/时序问题导致空白页）

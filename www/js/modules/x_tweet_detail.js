@@ -532,14 +532,29 @@
         if (!ensureStyle()) { /* 样式已在，继续做状态同步 */ }
         if (!sync()) return false;
         if (!boot.__obs) {
+            const screen = document.getElementById('x-social-screen');
+            const obsOpts = { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] };
+            const runSync = () => {
+                queued = false;
+                if (boot.__obs) { try { boot.__obs.disconnect(); } catch (e) {} }
+                try { sync(); } catch (e) {}
+                if (boot.__obs && screen && screen.isConnected) {
+                    try { boot.__obs.observe(screen, obsOpts); } catch (e) {}
+                }
+            };
             boot.__obs = new MutationObserver(() => {
                 if (queued) return;
+                // 不在推文详情页、也没有残留详情态时，完全不做任何扫描
+                if (!detailPage() && !screen.classList.contains('x-on-tweet-detail')) return;
+                // 页面不可见时不跑
+                try { if (screen.getClientRects().length === 0) return; } catch (e) {}
                 queued = true;
-                requestAnimationFrame(() => { queued = false; sync(); });
+                requestAnimationFrame(runSync);
             });
-            const screen = document.getElementById('x-social-screen');
-            boot.__obs.observe(screen, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
-            setInterval(sync, 1200);
+            boot.__obs.observe(screen, obsOpts);
+            setInterval(() => {
+                if (detailPage() || screen.classList.contains('x-on-tweet-detail')) runSync();
+            }, 1200);
         }
         return true;
     }

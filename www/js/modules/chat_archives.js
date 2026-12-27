@@ -337,7 +337,6 @@ function injectArchiveUi() {
                         <h2>存档管理</h2>
                         <button type="button" id="create-chat-archive">新建</button>
                     </header>
-                    <p class="archive-help">新建存档会复用当前设置、人设和世界书绑定，但从空白聊天开始。</p>
                     <div id="chat-archive-list" class="chat-archive-list"></div>
                 </section>
             </div>`);

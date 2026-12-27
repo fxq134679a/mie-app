@@ -7,8 +7,11 @@
   var E = window.LGEngine, D = window.LGDom;
   if (!E || !D) return;
 
-  var PRESS_SCALE = 1.08;
-  var HOVER_SCALE = 1.04;
+  /* 按压回弹（参考图《按压回弹》）：按下缩到 0.94，松手用弹簧弹回 1，刚度 260 / 阻尼 12（略带过冲）；
+     悬停不再放大，保证松手后稳稳回到原大小。材质与折射参数全部保持原样。 */
+  var PRESS_SCALE = 0.94;
+  var HOVER_SCALE = 1;
+  var PRESS_SPRING = { omega: Math.sqrt(260), zeta: 12 / (2 * Math.sqrt(260)) };
   var HOVER_GROW = 0.08;
   var MAX_GROW_PX = 6;
   var DESIGN_HEIGHT = E.DESIGN_HEIGHT;
@@ -92,10 +95,10 @@
         var hov = hovered ? 1 : 0;
         var down = pressed || view.held === true;
         var target = down ? Math.min(PRESS_SCALE, maxScale()) : hov ? Math.min(HOVER_SCALE, maxScale()) : 1;
-        var a = E.stepSpring(press, down ? 1 : 0, E.SPRINGS.press, dt);
+        var a = E.stepSpring(press, down ? 1 : 0, PRESS_SPRING, dt);
         var b = E.stepSpring(growX, hov, E.SPRINGS.hoverX, dt);
         var c = E.stepSpring(growY, hov, E.SPRINGS.hoverY, dt);
-        var d = E.stepSpring(scale, target, E.SPRINGS.press, dt);
+        var d = E.stepSpring(scale, target, PRESS_SPRING, dt);
         view.grow = scale.x;
         var fading = 1 - colorT > 0.004;
         colorT = fading ? colorT + (1 - colorT) * Math.min(1, dt * 14) : 1;

@@ -216,7 +216,9 @@
     if (!boot()) {
         const t = setInterval(() => { if (boot()) clearInterval(t); }, 500);
     }
-    setInterval(() => { if (section()) decorate(); }, 1000);
+    // 只在 X 页面开着时补预设区装饰；退出 X 自动停
+    if (window.__xLoopWhenActive) window.__xLoopWhenActive(function () { if (section()) decorate(); }, 1000);
+    else setInterval(() => { if (section()) decorate(); }, 1000);
 
     window.__xPresetsApi = { save: savePreset, remove: removePreset, apply: applyPreset, setManage: setManage };
 })();

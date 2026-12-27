@@ -772,3 +772,83 @@
 #keepsake-screen.searching #ks-list,
 #keepsake-screen.searching #ks-empty { display: none !important; }
 #keepsake-screen.searching #ks-search-btn { opacity: 0; pointer-events: none; }
+
+/* 收藏详情简化：标题可点改 + 底部删除（2026-12-27） */
+.ks-hd { flex-wrap: wrap; gap: 8px 12px; }
+.ks-hd h2#ks-title { cursor: text; -webkit-user-select: text; user-select: text; }
+.ks-title-input { font: inherit; font-weight: 400; font-size: calc(18px * var(--app-font-scale, 1)); letter-spacing: 3px; color: var(--ks-ink); border: none; border-bottom: 1px solid #c4c4c6; background: transparent; outline: none; padding: 0 0 2px; margin: 0; min-width: 140px; flex: 1; -webkit-user-select: text; user-select: text; }
+.ks-del-row { margin: 26px 4px 0; text-align: center; font-size: calc(10.5px * var(--app-font-scale, 1)); letter-spacing: 2px; color: #a6a6a8; }
+.ks-del-row span { cursor: pointer; padding: 8px 14px; display: inline-block; }
+/* 2026-12-27 收藏详情改整页收藏卡：铺满整页，标题日期在上，对话卡按内容高度，少留白 */
+#keepsake-screen .ks-open { background: #f7f5f2; }
+#keepsake-screen .ks-gapTop { display: none; height: 0; }
+#keepsake-screen .ks-sheet {
+    min-height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    background: linear-gradient(180deg, #fbf9f6 0%, #f5f2ed 100%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-radius: 0;
+    padding: calc(env(safe-area-inset-top) + 58px) 20px calc(env(safe-area-inset-bottom) + 34px);
+    box-shadow: none;
+    transform: translateY(26px);
+    transition: transform .34s cubic-bezier(.2, .8, .2, 1), opacity .26s ease, visibility 0s linear .26s;
+}
+#keepsake-screen .ks-open.on .ks-sheet { transform: none; transition: transform .34s cubic-bezier(.2, .8, .2, 1), opacity .22s ease, visibility 0s; }
+#keepsake-screen .ks-hd { display: block; padding: 0 2px 16px; }
+#keepsake-screen .ks-hd h2#ks-title { font-size: calc(23px * var(--app-font-scale, 1)); line-height: 1.35; letter-spacing: 2px; margin: 0; }
+#keepsake-screen .ks-hd .r { margin-top: 8px; font-size: calc(10px * var(--app-font-scale, 1)); letter-spacing: 1.5px; }
+#keepsake-screen .ks-title-input { font-size: calc(23px * var(--app-font-scale, 1)); line-height: 1.35; letter-spacing: 2px; width: 100%; max-width: 100%; box-sizing: border-box; border-bottom-color: #c9c2b8; padding-bottom: 4px; }
+#keepsake-screen .ks-card { min-height: 0; border-radius: 22px; padding: 18px 16px; gap: 10px; box-shadow: 0 8px 26px rgba(92, 78, 60, .10), inset 0 1px 0 rgba(255, 255, 255, .65); border: .5px solid rgba(120, 100, 80, .08); }
+#keepsake-screen .ks-del-row { margin: 26px 4px 0; }
+/* 2026-12-27 整页收藏卡微调：标题贴顶，删除沉底 */
+#keepsake-screen .ks-sheet {
+    justify-content: flex-start;
+    padding-top: calc(env(safe-area-inset-top) + 84px);
+}
+#keepsake-screen .ks-del-row { margin-top: auto; padding-top: 30px; }
+/* 2026-12-27 收藏详情配色改「纯白极简」：纯白底 + 浅灰对话卡 */
+#keepsake-screen .ks-open { background: #ffffff; }
+#keepsake-screen .ks-sheet { background: #ffffff; }
+#keepsake-screen .ks-card { background: #f4f5f7; border: .5px solid rgba(0, 0, 0, .04); box-shadow: 0 2px 12px rgba(0, 0, 0, .035), inset 0 1px 0 #ffffff; }
+#keepsake-screen .ks-row.ta .ks-bub { border: .5px solid rgba(0, 0, 0, .04); box-shadow: 0 2px 6px rgba(0, 0, 0, .05); }
+/* 2026-12-27 收藏详情：对话区去掉卡片底色，与页面纯白融为一体；副标题改为「我的昵称和角色备注的聊天记录」显示在 keepsake.js */
+#keepsake-screen .ks-card { background: #ffffff; border: none; box-shadow: none; border-radius: 0; padding: 2px 0 0; }
+#keepsake-screen .ks-card::after { display: none; }
+#keepsake-screen .ks-row.ta .ks-bub { border: .5px solid rgba(0, 0, 0, .06); box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+/* 2026-12-27 收藏详情：气泡改为 shadow DOM 同步角色自定义气泡 CSS；删除移到收藏列表长按弹窗确认 */
+#keepsake-screen .ks-card.ks-card-plain { display: block; min-height: 0; }
+.ks-fb-item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.ks-confirm-overlay {
+    position: fixed; inset: 0; z-index: 2147483000;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, .28);
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+    animation: ksCfmIn .16s ease;
+}
+.ks-confirm {
+    width: min(78vw, 300px);
+    background: #ffffff; border-radius: 20px;
+    padding: 22px 18px 16px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .16);
+    text-align: center;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.ks-confirm h3 {
+    margin: 0 0 18px;
+    font-size: calc(15px * var(--app-font-scale, 1));
+    font-weight: 500; letter-spacing: .5px; color: #1a1a1c;
+}
+.ks-confirm-btns { display: flex; gap: 10px; }
+.ks-confirm-btns button {
+    flex: 1; height: 40px; border-radius: 14px; border: none;
+    font: inherit; font-size: calc(13.5px * var(--app-font-scale, 1)); font-weight: 500; letter-spacing: 1px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ks-confirm-btns .ks-cancel { background: #f2f3f5; color: #55575c; }
+.ks-confirm-btns .ks-ok { background: #19191a; color: #ffffff; }
+.ks-confirm-btns button:active { transform: scale(.97); }
+@keyframes ksCfmIn { from { opacity: 0; } to { opacity: 1; } }

@@ -24,6 +24,51 @@ function buildHeartbeatTimelineSection(tlMsgs) {
     return `\n\n【Dylan Heartbeat 时间线补充（必须参考，让 AI 有连续感）】\n下面是我们最近的一些互动和 AI 主动发来的消息，你在本次回复中要把这些当作真实发生过的对话来参考：\n${lines.join('\n')}\n（时间线结束）`;
 }
 
+// 把“引用回复”在发给 AI 的历史里写清楚：我在回复谁、引用了哪条原文。
+// 群聊必须带上被引用发送者的名字，避免 AI 把旧消息里的 @某人 当成当前回复对象。
+function formatQuotedHistoryEntry(chat, chatType, msg, normalText, prefix) {
+    if (!chat || !msg || !msg.quote || !msg.quote.content) return null;
+    const rawText = String(normalText == null ? '' : normalText).trim();
+    if (/^\[.*?引用[“"][\s\S]*["”]并回复：/.test(rawText)) return (prefix || '') + rawText;
+
+    const isGroup = chatType === 'group';
+    const myName = isGroup ? ((chat.me && chat.me.nickname) || '我') : (chat.myName || '我');
+    const quote = msg.quote;
+    const quotedSender = (typeof resolveQuoteSenderName === 'function')
+        ? resolveQuoteSenderName(chat, chatType, quote)
+        : (quote.senderName || (quote.senderId === 'user_me' ? myName : (chat.remarkName || chat.realName || 'TA')));
+
+    const unwrap = (s) => {
+        const str = String(s || '').trim();
+        const m = str.match(/^\[.*?的消息：([\s\S]*)\]$/);
+        return m ? m[1] : str;
+    };
+    const replyText = unwrap(rawText);
+    const quotedContent = String(quote.content || '').trim();
+    const pfx = prefix || '';
+
+    if (isGroup) {
+        const quotedTarget = (quotedSender === myName) ? '我的' : `${quotedSender}的`;
+        if (msg.role === 'user') {
+            return `${pfx}[${myName}引用${quotedTarget}消息“${quotedContent}”并回复：${replyText}]`;
+        }
+        let speakerName = '';
+        const sender = (chat.members || []).find(m => m.id === msg.senderId);
+        if (sender) speakerName = sender.groupNickname || sender.realName || '';
+        if (!speakerName) {
+            const sm = rawText.match(/^\[(.+?)(?:的消息|引用[“"])/);
+            speakerName = sm ? sm[1] : '某位群成员';
+        }
+        return `${pfx}[${speakerName}引用${quotedTarget}消息“${quotedContent}”并回复：${replyText}]`;
+    }
+
+    // 私聊沿用原有引用格式，不改动既有私聊提示词约定
+    if (msg.role === 'user') {
+        return `${pfx}[${myName}引用“${quotedContent}”并回复：${replyText}]`;
+    }
+    return `${pfx}[${chat.remarkName || chat.realName || 'TA'}引用“${quotedContent}”并回复：${replyText}]`;
+}
+
 // --- 星尘雾：【雾】…【/雾】 ---
 // 用全角括号而不是 [ ]，避免被 getMixedContent 的方括号切分逻辑提前截断
 const STARDUST_OPEN = '【雾】';
@@ -203,6 +248,8 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     }
 
     let apiConfig = db.apiSettings;
+    let _usingExclusiveApi = false;
+    let _exclusivePresetName = '';
     
     // 检查是否启用了专属模型
     if (chat.exclusiveApiEnabled && chat.exclusiveApiPreset) {
@@ -218,6 +265,8 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 temperatureEnabled: preset.data.temperatureEnabled !== undefined ? preset.data.temperatureEnabled : db.apiSettings.temperatureEnabled,
                 temperature: preset.data.temperature !== undefined ? preset.data.temperature : db.apiSettings.temperature
             };
+            _usingExclusiveApi = true;
+            _exclusivePresetName = chat.exclusiveApiPreset;
         }
     }
 
@@ -287,7 +336,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         isGenerating = true;
         if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = true;
         if (typeof regenerateBtn !== 'undefined' && regenerateBtn) regenerateBtn.disabled = true;
-        const typingName = chatType === 'private' ? chat.remarkName : chat.name;
+        const typingName = chatType === 'private' ? (chat.remarkName || chat.name || '') : (chat.name || '');
         if (typeof typingIndicator !== 'undefined' && typingIndicator) {
             typingIndicator.textContent = `“${typingName}”正在输入中...`;
             typingIndicator.style.display = 'block';
@@ -377,6 +426,22 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             wbResult = wbRunForChat(chat, chatType, historySlice, chat.history.length);
         }
 
+        let mailboxBlock = '';
+        if (chatType === 'private' && window.MailboxRole && typeof window.MailboxRole.prepareForChat === 'function') {
+            try {
+                let lastUserText = '';
+                for (let i = historySlice.length - 1; i >= 0; i--) {
+                    const m = historySlice[i];
+                    if (!m || m.role !== 'user') continue;
+                    if (typeof m.content === 'string') lastUserText = m.content;
+                    else if (Array.isArray(m.parts)) lastUserText = m.parts.map(p => (p && (p.type === 'text' || p.type === 'html')) ? (p.text || '') : '').join(' ');
+                    break;
+                }
+                const mailTurn = await window.MailboxRole.prepareForChat(chat, lastUserText);
+                mailboxBlock = window.MailboxRole.buildPromptBlock(chat, mailTurn) || '';
+            } catch (e) { mailboxBlock = ''; }
+        }
+
         let systemPrompt, requestBody;
         let _cotRequestOn = false;      // 本轮请求是否实际开启并注入了 CoT
         let _cotPrefillUsed = false;    // 是否在请求末尾塞了 assistant:<thinking> 预填
@@ -385,10 +450,17 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             // 随机状态：本轮先挑一条状态预设，提示词与解析共用
             if (typeof pickRandomStatusPreset === 'function') pickRandomStatusPreset(chat);
             systemPrompt = generatePrivateSystemPrompt(chat, wbResult);
+            /* 角色收信：信箱里「我 → 角色」的信在这一轮聊天里注入给角色；密码锁的信只提醒 TA 来问密码 */
+            if (mailboxBlock) systemPrompt += '\n\n' + mailboxBlock;
             /* 角色自己记日程：有概率、且不在冷却期时才给角色开放这个能力 */
             if (typeof buildCharCalendarWriteHint === 'function') {
                 const _calWriteHint = buildCharCalendarWriteHint(chat);
                 if (_calWriteHint) systemPrompt += '\n\n' + _calWriteHint;
+            }
+            /* 双语模式兜底：空模板/自定义预设也要强制注入，避免开了双语还只回外语原文 */
+            if (typeof buildBilingualPrivateHint === 'function') {
+                const _biHint = buildBilingualPrivateHint(chat);
+                if (_biHint) systemPrompt += _biHint;
             }
         } else {
             // generateGroupSystemPrompt 应该在 group_chat.js 中定义
@@ -396,6 +468,10 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 systemPrompt = generateGroupSystemPrompt(chat, wbResult);
             } else {
                 systemPrompt = "Group chat system prompt not available.";
+            }
+            // 群聊引用回复定向提示：我引用的是谁，就由谁主要回应；旧消息里的 @ 不算当前的 @
+            if (typeof buildQuoteReplyPromptHint === 'function') {
+                systemPrompt += buildQuoteReplyPromptHint(historySlice, chat, chatType);
             }
         }
 
@@ -644,6 +720,22 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                     parts = [{text: applyUserRegex(msg.content)}];
                 }
 
+                // 引用回复：把“我在回复谁 / 引用了哪条原文”带进历史，避免被旧消息里的 @ 带偏
+                if (msg.quote && typeof formatQuotedHistoryEntry === 'function') {
+                    let baseText = (msg.parts && msg.parts.length > 0)
+                        ? msg.parts.map(p => (p && (p.type === 'text' || p.type === 'html')) ? (p.type === 'html' ? (msg.content || p.text) : p.text) : '').join('')
+                        : (msg.content || '');
+                    if (msg.role === 'user') baseText = applyUserRegex(baseText);
+                    const quotedEntry = formatQuotedHistoryEntry(chat, chatType, msg, baseText, '');
+                    if (quotedEntry) {
+                        const imageParts = (msg.parts || []).filter(p => p && p.type === 'image').map(p => {
+                            const match = String(p.data || '').match(/^data:(image\/(.+));base64,(.*)$/);
+                            return match ? {inline_data: {mime_type: match[1], data: match[3]}} : null;
+                        }).filter(Boolean);
+                        parts = [{text: quotedEntry}, ...imageParts];
+                    }
+                }
+
                 if (prefix) {
                     if (parts.length > 0 && parts[0].text) {
                         parts[0].text = prefix + parts[0].text;
@@ -819,17 +911,33 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                }
                lastMsgTimeForAI = currentMsgTime;
 
-               if (msg.role === 'user' && msg.quote) {
-                   const replyTextMatch = msg.content.match(/\[.*?的消息：([\s\S]+?)\]/);
-                   let replyText = replyTextMatch ? replyTextMatch[1] : msg.content;
-                   if (typeof applyChatPresetRegex === 'function') {
-                       replyText = applyChatPresetRegex(replyText, chat, 'user');
+               let handledQuote = false;
+               if (msg.quote && typeof formatQuotedHistoryEntry === 'function') {
+                   let baseText = msg.content;
+                   if (msg.role === 'user') {
+                       const replyTextMatch = String(msg.content || '').match(/^\[.*?的消息：([\s\S]*)\]$/);
+                       let replyText = replyTextMatch ? replyTextMatch[1] : (msg.content || '');
+                       if (typeof applyChatPresetRegex === 'function') {
+                           replyText = applyChatPresetRegex(replyText, chat, 'user');
+                       }
+                       baseText = replyText;
+                   } else if (msg.parts && msg.parts.length > 0) {
+                       baseText = msg.parts.map(p => (p && (p.type === 'text' || p.type === 'html')) ? (p.type === 'html' ? (msg.content || p.text) : p.text) : '').join('');
                    }
-
-                   content = `${prefix}[${chat.myName}引用“${msg.quote.content}”并回复：${replyText}]`;
-                   pushOrMergeMessage('user', content);
-
-               } else {
+                   const quotedEntry = formatQuotedHistoryEntry(chat, chatType, msg, baseText, prefix);
+                   if (quotedEntry) {
+                       const imageParts = (msg.role === 'user' && Array.isArray(msg.parts))
+                           ? msg.parts.filter(p => p && p.type === 'image').map(p => ({type: 'image_url', image_url: {url: p.data}}))
+                           : [];
+                       if (imageParts.length) {
+                           pushOrMergeMessage(msg.role, [{type: 'text', text: quotedEntry}, ...imageParts]);
+                       } else {
+                           pushOrMergeMessage(msg.role, quotedEntry);
+                       }
+                       handledQuote = true;
+                   }
+               }
+               if (!handledQuote) {
                    const applyUserRegex = (text) => {
                     let t = text;
                     if (msg.role === 'user' && typeof applyChatPresetRegex === 'function') t = applyChatPresetRegex(t, chat, 'user');
@@ -1084,6 +1192,96 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             }
             _cotPrefillUsed = false;
         };
+        // 判断接口报错是否属于「副 API 额度/余额不足」，命中后回退主 API
+        const _isQuotaErrorMessage = (status, text) => {
+            const s = String(text || '');
+            if (status === 402) return true;
+            if (/insufficient[_\s-]*(quota|balance|credit|funds)|quota[_\s-]*(exceeded|exhausted|limit)|exceeded[\s\S]{0,24}quota|credit balance|out of credits|payment required|billing_hard_limit/i.test(s)) return true;
+            if (/余额不足|额度不足|配额不足|积分不足|余额不够|额度不够|欠费|账户余额|免费额度|额度已用完|额度用尽|配额已用完|配额用尽|使用量.{0,6}(上限|超限)/.test(s)) return true;
+            if (status === 429 && /quota|余额|额度|配额|credit/i.test(s)) return true;
+            return false;
+        };
+        // 把已经构建好的请求体转换成目标 API 的格式（OpenAI 兼容 ↔ Gemini），供回退主 API 复用同一份提示词
+        const _adaptRequestBodyForProvider = (srcBody, targetProvider) => {
+            const targetGemini = targetProvider === 'gemini';
+            const srcGemini = !!(srcBody && Array.isArray(srcBody.contents));
+            if (targetGemini) {
+                let contents, systemText = '';
+                const gen = { temperature: 1.0 };
+                if (srcGemini) {
+                    contents = srcBody.contents || [];
+                    systemText = (((srcBody.system_instruction || {}).parts) || []).map(p => p.text || '').join('\n');
+                    const og = srcBody.generationConfig || {};
+                    if (og.temperature !== undefined) gen.temperature = og.temperature;
+                    if (og.topP !== undefined) gen.topP = og.topP;
+                    if (og.maxOutputTokens !== undefined) gen.maxOutputTokens = og.maxOutputTokens;
+                } else {
+                    contents = [];
+                    (srcBody.messages || []).forEach(m => {
+                        if (m.role === 'system') {
+                            systemText += (typeof m.content === 'string' ? m.content : (Array.isArray(m.content) ? m.content.map(p => p.text || '').join('') : '')) + '\n\n';
+                            return;
+                        }
+                        const parts = [];
+                        if (typeof m.content === 'string') {
+                            parts.push({ text: m.content });
+                        } else if (Array.isArray(m.content)) {
+                            m.content.forEach(p => {
+                                if (!p) return;
+                                if (p.type === 'text') parts.push({ text: p.text || '' });
+                                else if (p.type === 'image_url' && p.image_url && p.image_url.url) {
+                                    const mm = String(p.image_url.url).match(/^data:(image\/[^;]+);base64,(.*)$/);
+                                    if (mm) parts.push({ inline_data: { mime_type: mm[1], data: mm[2] } });
+                                }
+                            });
+                        }
+                        if (parts.length) contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts });
+                    });
+                    if (srcBody.temperature !== undefined) gen.temperature = srcBody.temperature;
+                    if (srcBody.top_p !== undefined) gen.topP = srcBody.top_p;
+                    if (srcBody.max_tokens !== undefined) gen.maxOutputTokens = Math.round(srcBody.max_tokens);
+                }
+                const out = { contents, generationConfig: gen };
+                if (systemText.trim()) out.system_instruction = { parts: [{ text: systemText.trim() }] };
+                return out;
+            }
+            let messages;
+            let out;
+            if (!srcGemini) {
+                messages = srcBody.messages || [];
+                out = {
+                    model: model,
+                    messages: messages,
+                    temperature: srcBody.temperature !== undefined ? srcBody.temperature : 1.0
+                };
+                if (srcBody.top_p !== undefined) out.top_p = srcBody.top_p;
+                if (srcBody.max_tokens !== undefined) out.max_tokens = srcBody.max_tokens;
+                if (srcBody.frequency_penalty !== undefined) out.frequency_penalty = srcBody.frequency_penalty;
+                if (srcBody.presence_penalty !== undefined) out.presence_penalty = srcBody.presence_penalty;
+            } else {
+                messages = [];
+                const sysText = (((srcBody.system_instruction || {}).parts) || []).map(p => p.text || '').join('\n').trim();
+                if (sysText) messages.push({ role: 'system', content: sysText });
+                (srcBody.contents || []).forEach(c => {
+                    const arr = [];
+                    (c.parts || []).forEach(p => {
+                        if (p.text !== undefined) arr.push({ type: 'text', text: p.text });
+                        else if (p.inline_data && p.inline_data.data) {
+                            arr.push({ type: 'image_url', image_url: { url: `data:${p.inline_data.mime_type || 'image/png'};base64,${p.inline_data.data}` } });
+                        }
+                    });
+                    if (!arr.length) return;
+                    const textOnly = arr.every(x => x.type === 'text');
+                    messages.push({ role: c.role === 'model' ? 'assistant' : 'user', content: textOnly ? arr.map(x => x.text).join('') : arr });
+                });
+                const og = srcBody.generationConfig || {};
+                out = { model: model, messages: messages, temperature: og.temperature !== undefined ? og.temperature : 1.0 };
+                if (og.topP !== undefined) out.top_p = og.topP;
+                if (og.maxOutputTokens !== undefined) out.max_tokens = Math.round(og.maxOutputTokens);
+            }
+            if (streamEnabled) out.stream = true;
+            return out;
+        };
         let response = await _fetchOnce();
         if (!response.ok && _cotPrefillUsed && !_cotFallbackTried && (response.status === 400 || response.status === 422)) {
             _cotFallbackTried = true;
@@ -1092,9 +1290,65 @@ async function getAiReply(chatId, chatType, isBackground = false) {
             response = await _fetchOnce();
         }
         if (!response.ok) {
-            const error = new Error(`API Error: ${response.status} ${await response.text()}`);
-            error.response = response;
-            throw error;
+            let _errText = '';
+            try { _errText = await response.text(); } catch (e) { _errText = ''; }
+            // 角色专属「副 API」额度不足：提示并自动关闭副 API，切回主 API 继续完成这次回复
+            if (_usingExclusiveApi && _isQuotaErrorMessage(response.status, _errText)) {
+                console.warn('[副API] 额度不足，自动切换主 API 并关闭角色副 API:', _exclusivePresetName);
+                try {
+                    chat.exclusiveApiEnabled = false;
+                    const _exSw = document.getElementById('setting-exclusive-api-enabled');
+                    if (_exSw) _exSw.checked = false;
+                    const _exContainer = document.getElementById('setting-exclusive-api-container');
+                    if (_exContainer) _exContainer.style.display = 'none';
+                    if (typeof setExclusiveModelRowVisible === 'function') {
+                        try { setExclusiveModelRowVisible('private', false); } catch (e2) { /* ignore */ }
+                    }
+                    if (typeof saveData === 'function') { try { await saveData(); } catch (e2) { /* ignore */ } }
+                } catch (e2) { /* 关闭副 API 失败不阻塞主 API 重试 */ }
+                if (!isBackground) {
+                    if (typeof showBottomToast === 'function') showBottomToast('副 API 额度不足，自动切换主 API', 2600);
+                    else if (typeof showToast === 'function') showToast('副 API 额度不足，自动切换主 API');
+                }
+                const _mainCfg = db.apiSettings || {};
+                if (_mainCfg.url && _mainCfg.key && _mainCfg.model) {
+                    apiConfig = _mainCfg;
+                    url = String(_mainCfg.url).replace(/\/+$/, '');
+                    key = _mainCfg.key;
+                    model = _mainCfg.model;
+                    provider = _mainCfg.provider || provider;
+                    if (_mainCfg.streamEnabled !== undefined) streamEnabled = !!_mainCfg.streamEnabled;
+                    requestBody = _adaptRequestBodyForProvider(requestBody, provider);
+                    const _fbEndpoint = buildApiEndpoint(url, provider, model, getRandomValue(key), true);
+                    const _fbHeaders = (provider === 'gemini') ? {'Content-Type': 'application/json'} : {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${key}`
+                    };
+                    response = await fetch(_fbEndpoint, {
+                        method: 'POST',
+                        headers: _fbHeaders,
+                        body: JSON.stringify(requestBody),
+                        signal: _abortCtrl ? _abortCtrl.signal : undefined
+                    });
+                    if (response.ok) {
+                        _usingExclusiveApi = false;
+                    } else {
+                        let _fbErrText = '';
+                        try { _fbErrText = await response.text(); } catch (e) { _fbErrText = ''; }
+                        const _fbError = new Error(`API Error: ${response.status} ${_fbErrText}`);
+                        _fbError.response = response;
+                        throw _fbError;
+                    }
+                } else {
+                    const error = new Error(`API Error: ${response.status} ${_errText}`);
+                    error.response = response;
+                    throw error;
+                }
+            } else {
+                const error = new Error(`API Error: ${response.status} ${_errText}`);
+                error.response = response;
+                throw error;
+            }
         }
         
         if (streamEnabled) {
@@ -1337,7 +1591,9 @@ function extractMarkdownThinking(text) {
 }
 
 /* 角色在聊天里写信 → 落进信箱 APP（标记可以夹在普通消息里，拆掉后剩下的照常发送） */
-const CHAT_LETTER_TAG = /<letter>([\s\S]*?)<\/letter>/i;
+const CHAT_LETTER_TAG = /<letter\b([^>]*)>([\s\S]*?)<\/letter>/i;
+const CHAT_LETTER_STYLE = /style\s*=\s*["']?([a-zA-Z]+)/i;
+const CHAT_LETTER_ENV_STYLES = ['cream', 'midnight', 'sakura', 'emerald'];
 const CHAT_LETTER_GAP_MS = 20 * 60 * 1000;
 // 角色在聊天里写日记：<journal title="短标题">正文</journal> → 收进 TA 的日记本
 const CHAT_DIARY_TAG = /<journal(?:\s+title=["']([^"']*)["'])?\s*>([\s\S]*?)<\/journal>/i;
@@ -1352,7 +1608,27 @@ function isBareAiMsg(content) {
 const CHAT_NOTE_TAG = /^<note([^>]*)>([\s\S]*?)<\/note>$/i;
 const CHAT_NOTE_STYLE = /style\s*=\s*["']?([a-zA-Z]+)/i;
 
-function createMailboxLetterFromChat(character, body) {
+function pickChatEnvelopeStyle(roleId, specified) {
+    const raw = String(specified || '').trim().toLowerCase();
+    const alias = { french: 'cream', wax: 'cream', gold: 'midnight', star: 'midnight', celestial: 'midnight', pink: 'sakura', washi: 'sakura', green: 'emerald', botanical: 'emerald', leaf: 'emerald' };
+    const picked = CHAT_LETTER_ENV_STYLES.includes(raw) ? raw : (alias[raw] || '');
+    if (picked) return picked;
+    try {
+        if (window.Mailbox && typeof window.Mailbox.nextEnvelopeStyle === 'function') {
+            const next = window.Mailbox.nextEnvelopeStyle(roleId);
+            if (CHAT_LETTER_ENV_STYLES.includes(next)) return next;
+        }
+    } catch (e) { /* 信箱未加载时本地轮换 */ }
+    const list = (window.db && Array.isArray(db.mailboxLetters)) ? db.mailboxLetters : [];
+    const last = list.find((l) => l && String(l.fromRoleId) === String(roleId) && CHAT_LETTER_ENV_STYLES.includes(l.envelopeStyle));
+    const lastIdx = last ? CHAT_LETTER_ENV_STYLES.indexOf(last.envelopeStyle) : -1;
+    let h = 2166136261;
+    for (const ch of `${roleId}|${Date.now()}|${list.length}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const pool = lastIdx >= 0 ? CHAT_LETTER_ENV_STYLES.filter((_, i) => i !== lastIdx) : CHAT_LETTER_ENV_STYLES;
+    return pool[h % pool.length] || 'cream';
+}
+
+function createMailboxLetterFromChat(character, body, style) {
     if (!character || !window.db) return null;
     const text = String(body || '').replace(/\r\n/g, '\n').trim();
     if (!text) return null;
@@ -1369,6 +1645,7 @@ function createMailboxLetterFromChat(character, body) {
         toRoleId: 'self',
         fromName: character.remarkName || character.realName || character.name || 'TA',
         toName: character.myName || '你',
+        envelopeStyle: pickChatEnvelopeStyle(roleId, style),
         content: text.slice(0, 4000),
         createdAt: new Date(now).toISOString(),
         readAt: null,
@@ -2034,7 +2311,7 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
         }
 
         // --- 红包结算逻辑 ---
-        const redPacketMsg = chat.history.find(m => m.type === 'red-packet' && !m.isRevealed && !m.keepUnrevealed);
+        const redPacketMsg = [...chat.history].reverse().find(m => m.type === 'red-packet' && !m.isRevealed && !m.keepUnrevealed);
         if (redPacketMsg) {
             redPacketMsg.isRevealed = true;
             // 触发重新渲染红包消息
@@ -2208,12 +2485,13 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                 }
             }
 
-            // --- 角色写信（私聊）：<letter>正文</letter> 落进信箱 ---
+            // --- 角色写信（私聊）：<letter style="...">正文</letter> 落进信箱 ---
             if (targetChatType === 'private') {
                 const letterMatch = item.content.match(CHAT_LETTER_TAG);
                 if (letterMatch) {
                     const letterChar = db.characters.find(c => c.id === targetChatId) || chat;
-                    const letter = createMailboxLetterFromChat(letterChar, letterMatch[1]);
+                    const styleMatch = (letterMatch[1] || '').match(CHAT_LETTER_STYLE);
+                    const letter = createMailboxLetterFromChat(letterChar, letterMatch[2], styleMatch ? styleMatch[1] : '');
                     item.content = item.content.replace(letterMatch[0], '').trim();
                     if (letter) {
                         const notice = {
@@ -2664,11 +2942,16 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                             return raw === quotedText || unwrap(raw) === quotedText;
                         });
                         const replyContent = `[${senderName}的消息：${replyText}]`;
+                        let fixedReplyContent = replyContent;
+                        if (redPacketMsg && typeof window.fixGroupRedPacketReplyText === 'function') {
+                            fixedReplyContent = window.fixGroupRedPacketReplyText(replyContent, sender, redPacketMsg, group);
+                            if (fixedReplyContent === null) continue;
+                        }
                         const message = {
                             id: `msg_${Date.now()}_${Math.random()}`,
                             role: 'assistant',
-                            content: replyContent,
-                            parts: [{type: 'text', text: replyContent}],
+                            content: fixedReplyContent,
+                            parts: [{type: 'text', text: fixedReplyContent}],
                             timestamp: Date.now(),
                             senderId: sender.id
                         };
@@ -2708,11 +2991,16 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
                     const sender = group.members.find(m => (m.realName === senderName || m.groupNickname === senderName));
                     console.log(sender)
                     if (sender) {
+                        let fixedContent = item.content.trim();
+                        if (redPacketMsg && typeof window.fixGroupRedPacketReplyText === 'function') {
+                            fixedContent = window.fixGroupRedPacketReplyText(fixedContent, sender, redPacketMsg, group);
+                            if (fixedContent === null) continue;
+                        }
                         const message = {
                             id: `msg_${Date.now()}_${Math.random()}`,
                             role: 'assistant',
-                            content: item.content.trim(),
-                            parts: [{type: item.type, text: item.content.trim()}],
+                            content: fixedContent,
+                            parts: [{type: item.type, text: fixedContent}],
                             timestamp: Date.now(),
                             senderId: sender.id
                         };
@@ -2760,7 +3048,11 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
 
         // 后台/隐藏期间产生的 AI 消息 → 交给通知中心（免打扰/去重/三路投递在里面处理）
         // 拉黑期间 TA 的话是「被拒收」的，不该再推通知打扰用户
-        if ((isBackground || document.hidden) && !chat.blockedByMe && window.MieNotify && typeof window.MieNotify.message === 'function') {
+        // 画中画保活时 document.hidden 可能不准，优先用 MieAppState（原生前后台监听兜底）
+        const _appInBg = (window.MieAppState && typeof window.MieAppState.isBackground === 'function')
+            ? window.MieAppState.isBackground()
+            : (document.hidden || document.visibilityState === 'hidden');
+        if ((isBackground || _appInBg) && !chat.blockedByMe && window.MieNotify && typeof window.MieNotify.message === 'function') {
             try { window.MieNotify.message(chat, targetChatType); } catch (e) { console.error('notify failed:', e); }
         }
 

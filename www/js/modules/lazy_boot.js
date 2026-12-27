@@ -59,11 +59,13 @@
         return ppLoading;
     }
 
-    /* 启动完成后再等首屏喘口气（2.5 秒），然后空闲时拉大模块 */
+    /* 启动完成后再等首屏喘口气（2.5 秒）；只预载很小的音效数据。
+       pp.js 5.5MB 不再后台自动加载：手机上 2.5 秒后突然解析会让正在操作的界面卡一下，
+       改为第一次点 X 时再按需加载（switchScreen 守卫会显示「加载中」并自动进入）。 */
     function idleStart() {
         setTimeout(() => {
             const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200));
-            idle(() => { loadSfx(); loadPp(); });
+            idle(() => { loadSfx(); });
         }, 2500);
     }
 

@@ -80,7 +80,9 @@
 
     function boot() { sweep(); watch(); }
 
-    setInterval(boot, 1500);
+    // 只在 X 页面开着时守搜索页；退出 X 自动停
+    if (window.__xLoopWhenActive) window.__xLoopWhenActive(boot, 1500);
+    else setInterval(boot, 1500);
     boot();
     if (document.readyState !== 'loading') request();
     else document.addEventListener('DOMContentLoaded', request);

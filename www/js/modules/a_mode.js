@@ -245,7 +245,7 @@
                         <span class="a-gap"></span>
                         <span class="a-reply-reserve" aria-hidden="true"></span>
                         <span class="a-sling-slot" id="a-sling-slot"></span>
-                        <button class="a-send" id="a-send" title="发送">${svg(ICONS.up)}</button>
+                        <button class="a-send" id="a-send" title="发送" data-glass-skip>${svg(ICONS.up)}</button>
                     </div>
                 </div>
             </footer>
@@ -420,11 +420,7 @@
         }, 0);
     }
 
-    // 聊天背景（B 的聊天设置 → 聊天背景，char.chatBg / group.chatBg；模糊度 char.chatBgBlur）
-    function chatBgBlurPxOf(chat) {
-        const pct = Math.max(0, Math.min(100, (chat && typeof chat.chatBgBlur === 'number') ? chat.chatBgBlur : 0));
-        return Math.round((pct / 100) * 30 * 10) / 10;
-    }
+    // 聊天背景（只取 B 的聊天设置 → 聊天背景 char.chatBg / group.chatBg；壁纸保持清晰，不再做模糊）
     function applyChatBg(chat) {
         const el = document.getElementById('a-bgimg');
         if (!el) return;
@@ -434,9 +430,9 @@
         el.dataset.bg = bg;
         el.style.backgroundImage = bg ? 'url("' + bg.replace(/"/g, '%22') + '")' : 'none';
         el.classList.toggle('on', !!bg);
-        const bgBlurPx = bg ? chatBgBlurPxOf(chat) : 0;
-        el.style.filter = bgBlurPx > 0 ? ('blur(' + bgBlurPx + 'px)') : '';
-        el.classList.toggle('blurred', bgBlurPx > 0);
+        // Claude 模式聊天壁纸模糊已关闭：始终清晰显示
+        el.style.filter = '';
+        el.classList.remove('blurred');
         // 顶栏透明了，壁纸深浅决定顶栏文字用深墨还是浅墨
         sampleHeaderInk(bg);
         // 背景变了 → 重新采样玻璃三带（规范 §4）
@@ -444,17 +440,16 @@
         refreshGlassSample();
     }
 
-    /* 设置里改了聊天背景/模糊度后立刻贴到 Claude 聊天页 */
+    /* 设置里改了聊天背景后立刻贴到 Claude 聊天页 */
     function refreshChatBg() {
         try { applyChatBg(chatOf(currentChatId, currentChatType)); } catch (e) { /* ignore */ }
     }
-    function previewChatBgBlur(percent) {
+    /* Claude 模式不再支持聊天壁纸模糊：设置里拖动模糊度时保持壁纸清晰 */
+    function previewChatBgBlur() {
         const el = document.getElementById('a-bgimg');
         if (!el) return;
-        const on = el.classList.contains('on');
-        const px = on ? chatBgBlurPxOf({ chatBgBlur: Number(percent) || 0 }) : 0;
-        el.style.filter = px > 0 ? ('blur(' + px + 'px)') : '';
-        el.classList.toggle('blurred', px > 0);
+        el.style.filter = '';
+        el.classList.remove('blurred');
     }
 
     /* 壁纸顶部一条的平均亮度决定顶栏墨色：偏暗用浅墨（加 a-head-light），偏亮用默认深墨 */
@@ -597,6 +592,28 @@
        对齐 cSync 的做法：数据快照没变就不重建；B 侧 hook（renderMessages 等）显式标脏。 */
     let aSyncSnap = '';
     let aSyncDirty = true;
+    /* Claude 模式消息分页：与 B（phone）模式一致，默认只渲染最近 MESSAGES_PER_PAGE 条，
+       点顶部「加载更早的消息」再一页一页往前加载；换会话/重进聊天重置回第一页 */
+    let aPageFirst = -1;
+    let aPageChatKey = '';
+    let aKeepScroll = null;
+    function aPageSize() {
+        return (typeof MESSAGES_PER_PAGE !== 'undefined' && MESSAGES_PER_PAGE > 0) ? MESSAGES_PER_PAGE : 50;
+    }
+    function aResetPage() {
+        aPageFirst = -1;
+        aPageChatKey = '';
+        aKeepScroll = null;
+        aSyncDirty = true;
+    }
+    function aLoadOlder() {
+        const log = document.getElementById('a-log');
+        if (!log || aPageFirst <= 0) return;
+        aKeepScroll = { h: log.scrollHeight, top: log.scrollTop };
+        aPageFirst = Math.max(0, aPageFirst - aPageSize());
+        aSyncDirty = true;
+        scheduleSync();
+    }
     /* 已经点了星芒 / 正在等角色回复的会话（按 chatType:chatId 记）：
        点完星芒后就算 aSync 重建也不能把图标又画出来；换会话不互相影响 */
     const aReplyPending = new Set();
@@ -1784,6 +1801,7 @@ function aSlGlassWanted(o) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'a-reply-trigger';
+        btn.setAttribute('data-glass-skip', '');
         btn.title = '让 TA 回一句';
         btn.setAttribute('aria-label', '让 TA 回一句');
         btn.innerHTML = REPLY_TRIGGER_HTML;
@@ -1811,6 +1829,10 @@ function aSlGlassWanted(o) {
         const playEnter = () => {
             if (!btn.isConnected) return;
             btn.classList.add('a-reply-show');
+            /* 动画播完后把 will-change 收掉，避免手机端一直留着独立合成层出倒影/重影 */
+            setTimeout(() => {
+                if (btn.isConnected) btn.classList.add('a-reply-done');
+            }, 520);
         };
         if (attachGlass()) {
             requestAnimationFrame(playEnter);
@@ -1825,8 +1847,19 @@ function aSlGlassWanted(o) {
         if (!log || !appVisible()) return;
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat || !chat.history) return;
-        // 背景每次都先贴一遍（设置里换了壁纸/调了模糊度、从设置返回聊天都要立刻生效，不被下面的早退挡掉）
+        // 背景每次都先贴一遍（设置里换了壁纸、从设置返回聊天都要立刻生效，不被下面的早退挡掉）
         applyChatBg(chat);
+
+        /* 分页窗口：默认最近 50 条；换会话重置，历史变短时把窗口收回最后一页 */
+        const aChatKey = currentChatId + ':' + currentChatType;
+        const aTotalNow = chat.history.length;
+        if (aPageChatKey !== aChatKey) {
+            aPageChatKey = aChatKey;
+            aPageFirst = -1;
+            aKeepScroll = null;
+        }
+        if (aPageFirst < 0) aPageFirst = Math.max(0, aTotalNow - aPageSize());
+        else aPageFirst = Math.min(aPageFirst, Math.max(0, aTotalNow - aPageSize()));
 
         const lastMsg = chat.history[chat.history.length - 1];
         const snap = [
@@ -1847,11 +1880,11 @@ function aSlGlassWanted(o) {
         hideTypingIfReplied(chat);
         harvestSplashQuote(chat);
         /* 气泡进场动画（整列同推）：重建前先记下旧行位置，重建后按新旧 key 做位移/淡入 */
-        const aChatKey = currentChatId + ':' + currentChatType;
         const aSameChat = log.dataset.aChatKey === aChatKey;
         const aOldHistLen = parseInt(log.dataset.aHistLen || '0', 10);
+        const aNewMsgs = (aSameChat && chat.history.length > aOldHistLen) ? chat.history.slice(aOldHistLen) : [];
         let aOldRows = null;
-        if (aSameChat && chat.history.length > aOldHistLen) {
+        if (!aKeepScroll && aNewMsgs.length) {
             aOldRows = new Map();
             const oldBox = log.getBoundingClientRect();
             for (const el of log.children) {
@@ -1862,7 +1895,6 @@ function aSlGlassWanted(o) {
                 aOldRows.set(k, r.top);
             }
         }
-        const aNewMsgs = (aSameChat && chat.history.length > aOldHistLen) ? chat.history.slice(aOldHistLen) : [];
         log.dataset.aChatKey = aChatKey;
         log.dataset.aHistLen = String(chat.history.length);
         log.innerHTML = '';
@@ -1881,7 +1913,7 @@ function aSlGlassWanted(o) {
             return (mem && mem.avatar) || '';
         };
 
-        let lastT = 0;
+        let lastT = (aPageFirst > 0 && chat.history[aPageFirst - 1] && chat.history[aPageFirst - 1].timestamp) ? chat.history[aPageFirst - 1].timestamp : 0;
         let lastKey = null, lastTs = 0;
         let lastTalkWho = null;
         const applyAEmotext = (el) => {
@@ -1893,6 +1925,7 @@ function aSlGlassWanted(o) {
 // 下一轮角色回复的末条也保留自己的操作键。
         const actEligible = new Set();
         chat.history.forEach((m, i) => {
+            if (i < aPageFirst) return;
             const inf = displayOf(m, chat);
             if (inf.who !== 'ai' || !(inf.text || inf.imgs || inf.voice || inf.touch)) return;
             let lastInRound = true;
@@ -1923,6 +1956,7 @@ function aSlGlassWanted(o) {
             log.appendChild(row);
         };
         chat.history.forEach((msg, index) => {
+            if (index < aPageFirst) return;
             const info = displayOf(msg, chat);
             if (info.who === 'hide' || (!info.text && !info.imgs && !info.voice && !info.touch)) return;
             if (info.who !== 'thought' && info.who !== 'ai' && pendingThoughts.length) flushStandaloneThoughts();
@@ -2061,13 +2095,32 @@ function aSlGlassWanted(o) {
             log.appendChild(row);
         });
         flushStandaloneThoughts();
+        /* 顶部「加载更早的消息」：还有更早的消息时显示，点一下往前多加载一页 */
+        if (aPageFirst > 0) {
+            const loadBtn = document.createElement('button');
+            loadBtn.type = 'button';
+            loadBtn.id = 'a-load-more-btn';
+            loadBtn.className = 'a-load-more-btn';
+            loadBtn.textContent = '加载更早的消息';
+            loadBtn.addEventListener('click', aLoadOlder);
+            log.insertBefore(loadBtn, log.firstChild);
+        }
         aLastTalkWho = lastTalkWho;
         if (lastTalkWho === 'ai') aReplyPending.delete(currentChatType + ':' + currentChatId);
         refreshAReplyTrigger();
         // 上面遍历历史时可能刚把「更新状态为」写进 chat.status，顶栏跟着刷新
         updateAHeader();
-        log.scrollTop = log.scrollHeight;
+        if (aKeepScroll) {
+            // 点了「加载更早的消息」：保持当前看到的位置不跳动
+            const keep = aKeepScroll;
+            aKeepScroll = null;
+            log.scrollTop = Math.max(0, keep.top + (log.scrollHeight - keep.h));
+        } else {
+            log.scrollTop = log.scrollHeight;
+        }
         if (aOldRows) animateAArrival(log, chat, aOldRows);
+        /* 只给屏幕附近的 Thinking 面板/气泡保留背景模糊，滑远了摘掉 */
+        if (window.MieGlassLazy) { window.MieGlassLazy.scan(log); window.MieGlassLazy.refresh(); }
         /* Claude 模式接入不明液体进度条：切换角色/开关状态时同步一次（用户从右缘滑出） */
         const aGlassKey = aChatKey + '|' + (chat.liquidBarEnabled === true ? '1' : '0');
         if (log.dataset.aGlassKey !== aGlassKey) {
@@ -2534,9 +2587,15 @@ function aSlGlassWanted(o) {
         const scr = document.getElementById('chat-settings-screen');
         if (!scr) return;
         aSettingScreenObserved = true;
+        // 只响应「进入 / 离开设置页」的 active 变化；设置页内部重建时改到根节点上的其他 class
+        // （例如小号精简布局的 cs-alt-mode）不应被当成关闭设置页，否则会无限重新预热
+        let wasActive = scr.classList.contains('active');
         new MutationObserver(() => {
             if (!isEnabled()) return;
-            if (!scr.classList.contains('active')) {
+            const active = scr.classList.contains('active');
+            if (active === wasActive) return;
+            wasActive = active;
+            if (!active) {
                 aCloseAllLookModals();
                 setTimeout(refreshChatBg, 0);
                 // 设置页关闭后聊天底栏重新可见：立刻按当前尺寸重排语音球画布（避免停在隐藏时的 1×1）
@@ -2658,12 +2717,17 @@ function aSlGlassWanted(o) {
             body.appendChild(row);
         });
         document.getElementById('a-chats').classList.add('on');
+        if (window.MieGlassLazy) {
+            window.MieGlassLazy.scan(document.getElementById('a-chats'));
+            window.MieGlassLazy.refresh();
+        }
     }
 
     // ==================== 打开聊天 ====================
     function openAChat(id, type) {
         currentChatId = id;
         currentChatType = type;
+        aResetPage();
         rememberChat(id, type);
         closeAStatus();
         try { if (window.CrabRunwayA && CrabRunwayA.resetForChat) CrabRunwayA.resetForChat(); } catch (e) { /* ignore */ }
@@ -3028,7 +3092,8 @@ function aSlGlassWanted(o) {
     ];
     const DRAWER_PREVIEW_COUNT = 6;   // 默认只显示 6 个 APP，点「展开」看全部
     let drawerExpanded = false;
-    try { drawerExpanded = localStorage.getItem('a_drawer_expanded') === '1'; } catch (e) { /* ignore */ }
+    // 侧栏展开状态不跨次保留：每次收起侧栏都回到折叠，想查看更多要重新点「展开全部」
+    try { localStorage.removeItem('a_drawer_expanded'); } catch (e) { /* ignore */ }
 
     const DRAWER_ICONS = {
         crab: '<path d="M7.5 8.5C6 7 6.5 5 7.8 4.5M16.5 8.5C18 7 17.5 5 16.2 4.5"/><ellipse cx="12" cy="13" rx="4.5" ry="3.5"/><circle cx="10.3" cy="12.2" r="0.4" fill="currentColor" stroke="none"/><circle cx="13.7" cy="12.2" r="0.4" fill="currentColor" stroke="none"/><path d="M7.5 8.5c1.2 1 2.8 1.5 4.5 1.5s3.3-0.5 4.5-1.5"/><path d="M3.5 13.5h4M16.5 13.5h4M4.5 17.5l3.2-1.6M19.5 17.5l-3.2-1.6M7 20l2.6-2M17 20l-2.6-2"/>',
@@ -3096,7 +3161,7 @@ function aSlGlassWanted(o) {
         `;
         document.body.appendChild(wrap);
         if (window.BlueTearsSidebar) window.BlueTearsSidebar.attach(wrap);
-        renderDrawerApps();
+                renderDrawerApps();
         renderDrawerChars();
         wrap.addEventListener('click', (e) => {
             if (e.target.id === 'a-drawer-scrim') { closeDrawer(); return; }
@@ -3108,7 +3173,6 @@ function aSlGlassWanted(o) {
             }
             if (e.target.closest('#ad-expand')) {
                 drawerExpanded = !drawerExpanded;
-                try { localStorage.setItem('a_drawer_expanded', drawerExpanded ? '1' : '0'); } catch (err) { /* ignore */ }
                 renderDrawerApps();
                 return;
             }
@@ -3209,6 +3273,12 @@ function aSlGlassWanted(o) {
     function closeDrawer() {
         const w = document.getElementById('a-drawer-wrap');
         if (w) w.classList.remove('open');
+        // 回到角色聊天/收起侧栏后，APP 列表恢复折叠，下次打开只显示前几个
+        if (drawerExpanded) {
+            drawerExpanded = false;
+            renderDrawerApps();
+        }
+        try { localStorage.removeItem('a_drawer_expanded'); } catch (e) { /* ignore */ }
     }
 
     function ensureEdgeHandle() {
@@ -3319,6 +3389,9 @@ function aSlGlassWanted(o) {
                             updateACustomBubbleStyle(chatId, ch ? (ch.aCustomBubbleCss || '') : '', !!(ch && ch.aUseCustomBubbleCss));
                         }
                         aSyncDirty = true;   // 切换会话：强制重建
+                        aPageFirst = -1;
+                        aPageChatKey = '';
+                        aKeepScroll = null;
                         updateAHeader();
                         scheduleSync();
                     }

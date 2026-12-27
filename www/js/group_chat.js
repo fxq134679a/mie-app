@@ -22,6 +22,8 @@ function setupGroupChatSystem() {
     const groupRecipientSelectionModal = document.getElementById('group-recipient-selection-modal');
     const groupRecipientSelectionList = document.getElementById('group-recipient-selection-list');
     const confirmGroupRecipientBtn = document.getElementById('confirm-group-recipient-btn');
+    const cancelGroupRecipientBtn = document.getElementById('group-recipient-cancel-btn');
+    const closeGroupRecipientBtn = document.getElementById('group-recipient-close-btn');
     const peekBtn = document.getElementById('peek-btn');
 
     if (peekBtn) {
@@ -422,21 +424,57 @@ function setupGroupChatSystem() {
         });
     }
 
-    if (confirmGroupRecipientBtn) {
-        confirmGroupRecipientBtn.addEventListener('click', () => {
-            const selectedRecipientIds = Array.from(groupRecipientSelectionList.querySelectorAll('input:checked')).map(input => input.value);
-            if (selectedRecipientIds.length === 0) {
-                return showToast('请至少选择一个收件人。');
-            }
-            currentGroupAction.recipients = selectedRecipientIds;
-            groupRecipientSelectionModal.classList.remove('visible');
+    const closeGroupRecipientModal = () => {
+        if (!groupRecipientSelectionModal) return;
+        groupRecipientSelectionModal.classList.remove('visible');
+        if (typeof currentGroupAction !== 'undefined' && currentGroupAction) {
+            currentGroupAction.recipients = [];
+        }
+    };
 
-            if (currentGroupAction.type === 'transfer') {
-                document.getElementById('send-transfer-form').reset();
-                document.getElementById('send-transfer-modal').classList.add('visible');
-            } else if (currentGroupAction.type === 'gift') {
-                document.getElementById('send-gift-form').reset();
-                document.getElementById('send-gift-modal').classList.add('visible');
+    if (groupRecipientSelectionModal) {
+        if (confirmGroupRecipientBtn) {
+            confirmGroupRecipientBtn.addEventListener('click', () => {
+                if (!groupRecipientSelectionList) return;
+                const selectedRecipientIds = Array.from(groupRecipientSelectionList.querySelectorAll('.grp-recip-row.on'))
+                    .map(row => row.dataset.id)
+                    .filter(Boolean);
+                const actionType = (typeof currentGroupAction !== 'undefined' && currentGroupAction) ? currentGroupAction.type : 'transfer';
+                if (selectedRecipientIds.length === 0) {
+                    return showToast(actionType === 'gift' ? '请至少选择一个收件人。' : '请选择一位群成员。');
+                }
+                // 转账只转给一位群友，避免误扣 × 人数
+                if (actionType === 'transfer' && selectedRecipientIds.length > 1) {
+                    selectedRecipientIds.length = 1;
+                }
+                if (typeof currentGroupAction !== 'undefined' && currentGroupAction) {
+                    currentGroupAction.recipients = selectedRecipientIds;
+                }
+                groupRecipientSelectionModal.classList.remove('visible');
+
+                if (actionType === 'transfer') {
+                    const group = db.groups.find(g => g.id === currentChatId);
+                    const member = group ? group.members.find(m => m.id === selectedRecipientIds[0]) : null;
+                    if (member && typeof setTransferRecipientUI === 'function') {
+                        const name = member.groupNickname || member.realName || '群成员';
+                        setTransferRecipientUI(name, member.avatar || '');
+                    }
+                    document.getElementById('send-transfer-form').reset();
+                    document.getElementById('send-transfer-modal').classList.add('visible');
+                } else if (actionType === 'gift') {
+                    document.getElementById('send-gift-form').reset();
+                    document.getElementById('send-gift-modal').classList.add('visible');
+                }
+            });
+        }
+        if (cancelGroupRecipientBtn) cancelGroupRecipientBtn.addEventListener('click', closeGroupRecipientModal);
+        if (closeGroupRecipientBtn) closeGroupRecipientBtn.addEventListener('click', closeGroupRecipientModal);
+        groupRecipientSelectionModal.addEventListener('click', (e) => {
+            if (e.target === groupRecipientSelectionModal) closeGroupRecipientModal();
+        });
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && groupRecipientSelectionModal.classList.contains('visible')) {
+                closeGroupRecipientModal();
             }
         });
     }
@@ -1590,20 +1628,105 @@ function renderGroupRecipientSelectionList(actionText) {
     if (!group) return;
     const groupRecipientSelectionTitle = document.getElementById('group-recipient-selection-title');
     const groupRecipientSelectionList = document.getElementById('group-recipient-selection-list');
-    
-    groupRecipientSelectionTitle.textContent = actionText;
+    const confirmBtn = document.getElementById('confirm-group-recipient-btn');
+    if (!groupRecipientSelectionList) return;
+
+    const isTransfer = !(typeof currentGroupAction !== 'undefined' && currentGroupAction && currentGroupAction.type === 'gift');
+    if (groupRecipientSelectionTitle) {
+        groupRecipientSelectionTitle.textContent = actionText || (isTransfer ? '转账给' : '送礼物给');
+    }
     groupRecipientSelectionList.innerHTML = '';
-    group.members.forEach(member => {
-        const li = document.createElement('li');
-        li.className = 'group-recipient-select-item';
-        li.innerHTML = `
-                <input type="checkbox" id="recipient-select-${member.id}" value="${member.id}">
-                <label for="recipient-select-${member.id}">
-                    <img src="${member.avatar}" alt="${member.groupNickname}">
-                    <span>${member.groupNickname}</span>
-                </label>`;
-        groupRecipientSelectionList.appendChild(li);
+    groupRecipientSelectionList.classList.toggle('is-single', isTransfer);
+    groupRecipientSelectionList.setAttribute('role', 'listbox');
+    groupRecipientSelectionList.setAttribute('aria-multiselectable', isTransfer ? 'false' : 'true');
+    if (confirmBtn) confirmBtn.disabled = true;
+    if (typeof currentGroupAction !== 'undefined' && currentGroupAction) {
+        currentGroupAction.recipients = [];
+    }
+
+    const syncConfirmState = () => {
+        if (confirmBtn) {
+            confirmBtn.disabled = !groupRecipientSelectionList.querySelector('.grp-recip-row.on');
+        }
+    };
+
+    const members = Array.isArray(group.members) ? group.members : [];
+    if (members.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'grp-recip-empty';
+        empty.textContent = '群里还没有成员';
+        groupRecipientSelectionList.appendChild(empty);
+        return;
+    }
+
+    members.forEach((member, index) => {
+        const memberId = member.id || `member_${index}`;
+        const name = member.groupNickname || member.realName || '群成员';
+        const avatar = member.avatar || '';
+        const initial = String(name).trim().charAt(0) || '群';
+
+        let hue = 0;
+        for (let i = 0; i < name.length; i++) hue = (hue * 31 + name.charCodeAt(i)) % 360;
+        const toneBg = `hsl(${hue}, 46%, 90%)`;
+        const toneFg = `hsl(${hue}, 36%, 34%)`;
+
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'grp-recip-row';
+        row.dataset.id = memberId;
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', 'false');
+
+        const avatarEl = document.createElement('span');
+        avatarEl.className = 'grp-recip-av';
+        avatarEl.style.background = toneBg;
+        avatarEl.style.color = toneFg;
+        avatarEl.textContent = initial;
+        if (avatar) {
+            const img = document.createElement('img');
+            img.src = avatar;
+            img.alt = name;
+            img.draggable = false;
+            img.loading = 'lazy';
+            img.addEventListener('error', () => img.remove());
+            avatarEl.appendChild(img);
+        }
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'grp-recip-name';
+        nameEl.textContent = name;
+
+        const checkEl = document.createElement('span');
+        checkEl.className = 'grp-recip-check';
+        checkEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+        row.appendChild(avatarEl);
+        row.appendChild(nameEl);
+        row.appendChild(checkEl);
+
+        row.addEventListener('click', () => {
+            if (isTransfer) {
+                groupRecipientSelectionList.querySelectorAll('.grp-recip-row.on').forEach(other => {
+                    if (other !== row) {
+                        other.classList.remove('on');
+                        other.setAttribute('aria-selected', 'false');
+                    }
+                });
+                row.classList.add('on');
+                row.setAttribute('aria-selected', 'true');
+            } else {
+                const isOn = row.classList.toggle('on');
+                row.setAttribute('aria-selected', isOn ? 'true' : 'false');
+            }
+            syncConfirmState();
+            if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('light');
+        });
+
+        groupRecipientSelectionList.appendChild(row);
     });
+
+    groupRecipientSelectionList.scrollTop = 0;
+    syncConfirmState();
 }
 
 /* 手动保存：群聊设置改动先标脏，点右上角「保存」才写入 */
@@ -1844,12 +1967,45 @@ function generateGroupSystemPrompt(group, wbResult) {
     }
 
     prompt += `1. **核心任务**: 你需要同时扮演这个群聊中的 **所有** AI 成员。我会作为唯一的人类用户（“我”，昵称：${group.me.nickname}）与你们互动。\n\n`;
+
+    // --- 检查未结算红包：先把金额分配到成员，并直接写进成员档案（避免 AI 把人和金额对错） ---
+    let redPacketCtx = null;
+    const unrevealedRedPacket = [...group.history].reverse().find(m => m && m.type === 'red-packet' && !m.isRevealed);
+    if (unrevealedRedPacket) {
+        const pool = Array.isArray(unrevealedRedPacket.pool) ? unrevealedRedPacket.pool.slice() : [];
+        const distributions = (unrevealedRedPacket.distributions && typeof unrevealedRedPacket.distributions === 'object') ? unrevealedRedPacket.distributions : {};
+        const shuffledAiMembers = [...group.members].sort(() => Math.random() - 0.5);
+        shuffledAiMembers.forEach(m => {
+            if (pool.length > 0 && distributions[m.id] === undefined) {
+                const randomIndex = Math.floor(Math.random() * pool.length);
+                distributions[m.id] = pool.splice(randomIndex, 1)[0];
+            }
+        });
+        unrevealedRedPacket.pool = pool;
+        unrevealedRedPacket.distributions = distributions;
+        let luckyId = null, luckyAmt = -1;
+        Object.keys(distributions).forEach(id => {
+            const amt = Number(distributions[id]);
+            if (isFinite(amt) && amt > luckyAmt) { luckyAmt = amt; luckyId = id; }
+        });
+        redPacketCtx = { message: unrevealedRedPacket, distributions, pool, luckyId };
+    }
+
     prompt += `2. **群聊成员列表**: 以下是你要扮演的所有角色以及我的信息：\n`;
     prompt += `   - **我 (用户)**: \n     - 群内昵称: ${group.me.nickname}\n     - **我的人设（必须严格遵守）**: ${group.me.persona || '无特定人设'}\n`;
     group.members.forEach(member => {
         prompt += `   - **角色: ${member.realName} (AI)**\n`;
-        prompt += `     - 群内昵称: ${member.groupNickname}\n`;
+        prompt += `     - 群内昵称: ${member.groupNickname || member.realName}\n`;
         prompt += `     - **人设（必须严格遵守，不可偏离角色）**: ${member.persona || '无特定人设'}\n`;
+        if (redPacketCtx) {
+            const rawAmt = redPacketCtx.distributions[member.id];
+            if (rawAmt !== undefined) {
+                const amtText = Number(rawAmt).toFixed(2);
+                prompt += `     - **本轮红包（事实，不可更改）**: 抢到 ${amtText} 元${redPacketCtx.luckyId === member.id ? '（本轮手气最佳/运气王）' : ''}；只能认领这笔金额，绝对不能把别人的金额说成自己的\n`;
+            } else {
+                prompt += `     - **本轮红包（事实，不可更改）**: 没抢到；禁止说自己抢到，禁止编造金额\n`;
+            }
+        }
     });
 
     // --- 插入群公告 ---
@@ -1870,6 +2026,7 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `   - \`[${group.me.nickname} 向 {某个成员真名} 转账：...]\`: 我给某个特定成员转账了。\n`;
     prompt += `   - \`[${group.me.nickname} 向 {某个成员真名} 送来了礼物：...]\`: 我给某个特定成员送了礼物。\n`;
     prompt += `   - \`[${group.me.nickname}的表情包：...]\`, \`[${group.me.nickname}的语音：...]\`, \`[${group.me.nickname}发来的照片/视频：...]\`: 我发送了特殊类型的消息，群成员可以对此发表评论。\n`;
+    prompt += `   - \`[${group.me.nickname}引用{某个成员真名}的消息“...”并回复：...]\` / \`[${group.me.nickname}引用我的消息“...”并回复：...]\`: 我 **引用回复** 某位成员（或我自己）之前发过的消息。**谁被引用，我这句话就是在回复谁**——被引用的那位成员才是这一轮主要应该接话的人。被引用原文里如果出现 \`@某人\`，那只是那条旧消息当时的内容，**不代表我现在在 @ 或回复那个人**；被旧消息 @ 到的成员不要误以为我在问自己，也不要抢着替被引用者回答（除非确实有自然的插话理由）。\n`;
     prompt += `   - \`[system: ...]\`, \`[...邀请...加入了群聊]\`, \`[...修改群名为...]\`: 系统通知或事件，群成员应据此作出反应，例如欢迎新人、讨论新群名等。\n\n`;
 
     // --- 表情包逻辑 ---
@@ -1888,7 +2045,7 @@ function generateGroupSystemPrompt(group, wbResult) {
 
     let outputFormats = `
 - **普通消息**: \`[{成员真名}的消息：{消息内容}]\`
-- **引用回复**: \`[{成员真名}引用“{被引用的那条消息原文}”并回复：{回复内容}]\`。想针对某一条消息（我的话或其他成员说的话）单独回应/吐槽/反驳时用这个格式；引用的内容必须是那条消息的原文，尽量一字不差，方便系统定位；回复内容单独写在"并回复："后面。`;
+- **引用回复**: \`[{成员真名}引用“{被引用的那条消息原文}”并回复：{回复内容}]\`。想针对某一条消息（我的话或其他成员说的话）单独回应/吐槽/反驳时用这个格式；引用的内容必须是那条消息的原文，尽量一字不差，方便系统定位；回复内容单独写在"并回复："后面。**引用回复的指向（极其重要）**: 谁被引用，这条消息就是在回复谁，被引用的那位成员应当主要回应。如果引用原文里出现 \`@某人\`，那只是被引用那条旧消息当时的内容，不代表我现在在 @ 那个人；如果被引用的是别的成员，被旧消息 @ 到的成员不要误以为我在对自己说话，也不要抢着替他回答（除非确实有自然的插话理由）。`;
 
     if (canUseStickers) {
         outputFormats += `\n- **表情包**: \`[{成员真名}发送的表情包：{表情包名称}]\`。例如：\`[{成员真名}发送的表情包：开心]\`。`;
@@ -1918,65 +2075,17 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `   - **重要**: 群聊不支持AI成员接收/退回转账或接收礼物的特殊指令（即你不能发送[已接收]指令，但可以用语言表达感谢），也不支持更新状态。你只需要通过普通消息来回应我发送的转账或礼物即可。\n\n`;
 
     if (sbOn('humanlike')) {
-        prompt += `5. **模拟群聊氛围**: 为了让群聊看起来真实、活跃且混乱，你的每一次回复都必须遵循以下随机性要求：\n`;
-        const numMembers = group.members.length;
-        const minMessages = numMembers * 2;
-        const maxMessages = numMembers * 4;
-        prompt += `   - **消息数量**: 你的回复需要包含 **${minMessages}到${maxMessages}条** 消息 (即平均每个成员回复2-4条)。确保有足够多的互动。\n`;
-        prompt += `   - **发言者与顺序随机**: 随机选择群成员发言，顺序也必须是随机的，不要按固定顺序轮流。\n`;
+        prompt += `5. **模拟真实群聊氛围**: 让群聊像真人微信群一样自然，不要像所有人轮流发言的剧本。你的每一次回复都必须遵循以下要求：\n`;
+        prompt += `   - **发言人数自然**: 根据当前话题、成员人设以及彼此关系，决定谁开口、谁保持沉默。允许一部分成员这一轮完全不发言（比如没看到、不感兴趣、插不上话、性格本身不爱说话），不要为了凑人数强行让每个成员都出现；但每次回复至少有 1 名成员开口。\n`;
+        prompt += `   - **回复条数不平均**: 每个成员的发言条数不固定，也不平均分配——有人可能只说一句，有人可能连续发两三条，也有人一句不说。总消息数按真实聊天节奏来：冷清或简单的话题可能只有一两条到几条，普通闲聊多在几条到十几条左右，只有话题特别热闹、多人争吵或大家同时接话时才更多；不要机械凑到固定条数。\n`;
+        prompt += `   - **发言者与顺序随机**: 随机选择哪几个群成员发言，顺序随机，不要按成员列表顺序轮流；同一个人可以连续发多条消息。\n`;
         prompt += `   - **内容多样性**: 你的回复应以普通文本消息为主，但可以 **偶尔、选择性地** 让某个成员发送一条特殊消息（表情包、语音、照片/视频），以增加真实感。不要滥用特殊消息。\n`;
         prompt += `   - **对话连贯性**: 尽管发言是随机的，但对话内容应整体围绕我和其他成员的发言展开，保持一定的逻辑连贯性。\n\n`;
     }
 
-    // --- 检查未结算红包 ---
-    const unrevealedRedPacket = group.history.find(m => m.type === 'red-packet' && !m.isRevealed);
-    if (unrevealedRedPacket) {
-        // 在这里进行 AI 的分配
-        const aiMembers = group.members;
-        const pool = unrevealedRedPacket.pool || [];
-        const distributions = unrevealedRedPacket.distributions || {};
-        
-        // 随机打乱 AI 成员顺序，以便随机分配
-        const shuffledAiMembers = [...aiMembers].sort(() => Math.random() - 0.5);
-        
-        shuffledAiMembers.forEach(m => {
-            if (pool.length > 0 && !distributions[m.id]) {
-                const randomIndex = Math.floor(Math.random() * pool.length);
-                const grabbedAmount = pool.splice(randomIndex, 1)[0];
-                distributions[m.id] = grabbedAmount;
-            }
-        });
-        
-        // 更新 message 对象
-        unrevealedRedPacket.pool = pool;
-        unrevealedRedPacket.distributions = distributions;
-
-        let rpInfo = `\n【🧧 隐形红包分配提醒】\n我刚刚发出了一个总额为 ${unrevealedRedPacket.totalAmount} 元，共 ${unrevealedRedPacket.count} 个的拼手气红包。系统已自动为各成员分配了抢到的金额：\n`;
-        
-        if (distributions['user_me']) {
-            rpInfo += `- ${group.me.nickname} (我) 抢到了 ${distributions['user_me']} 元\n`;
-        }
-        
-        group.members.forEach(m => {
-            const amount = distributions[m.id];
-            if (amount !== undefined) {
-                rpInfo += `- ${m.realName} 抢到了 ${amount} 元\n`;
-            } else {
-                rpInfo += `- ${m.realName} 没抢到红包\n`;
-            }
-        });
-        
-        if (pool.length > 0) {
-            const remainingAmount = pool.reduce((a, b) => a + b, 0).toFixed(2);
-            rpInfo += `(还有 ${pool.length} 个红包未被领取，剩余总金额 ${remainingAmount} 元)\n`;
-        }
-        
-        rpInfo += `(系统提示：这是当前发生的真实事件，请各成员在接下来的回复中自然地表现出抢到红包（或没抢到）后的反应，抢到的必须提及自己抢到的具体金额，有的开心，有的嫌少，没抢到的可以抱怨，增加互动趣味性。)\n`;
-        prompt += rpInfo;
-    }
-
     prompt += `6. **行为准则**:\n`;
-    prompt += `   - **对公开事件的反应 (重要)**: 当我（用户）向群内 **某一个** 成员转账或送礼时，这是一个 **全群可见** 的事件。除了当事成员可以表示感谢外，**其他未参与的AI成员也应该注意到**，并根据各自的人设做出反应。例如，他们可能会表示羡慕、祝贺、好奇、开玩笑或者起哄。这会让群聊的氛围更真实、更热闹。\n`;
+    prompt += `   - **引用回复的归属 (重要)**: 当我引用某位成员的消息回复时，我是在对那位成员说话；被引用原文里出现的 \`@某人\` 只是旧消息内容，不算我现在 @ 或回复那个人。不要把这种话误当成是在对自己说，也不要抢着替被引用者回答。\n`;
+    prompt += `   - **对公开事件的反应 (重要)**: 当我（用户）向群内 **某一个** 成员转账或送礼时，这是一个 **全群可见** 的事件。当事成员可以表示感谢，**其他未参与的AI成员也可以按各自的人设、和当事人的关系以及当时心情选择性反应**，比如表示羡慕、祝贺、好奇、开玩笑、起哄，或者干脆不插话；不想发言、跟当事人不熟或没看到消息的成员可以不冒泡，不必人人都回应。\n`;
     
     if (group.allowGossip) {
         prompt += `   - **群内私聊会话模式**: 这是一个特殊的剧情机制。群成员之间可以发起“私聊”，这些内容**对其他群成员不可见**，也不应该干扰主群聊的时间线。
@@ -1992,7 +2101,31 @@ function generateGroupSystemPrompt(group, wbResult) {
     prompt += `   - 严格扮演每个角色的人设，不同角色之间应有明显的性格和语气差异。\n`;
     prompt += `   - 你的回复中只能包含第4点列出的合法格式的消息。绝对不能包含任何其他内容，如 \`[场景描述]\`, \`(心理活动)\`, \`*动作*\` 或任何格式之外的解释性文字。\n`;
     prompt += `   - 保持对话的持续性，不要主动结束对话。\n\n`;
-    prompt += `\n【最终合规检查】在生成回复前，请务必检查：1) 每个角色的发言是否符合其人设；2) 是否遵守了世界书中的设定；3) 是否严格遵循了用户的要求（如"不要提到某人"等指令必须被遵守）。任何违反以上规则的内容都不可出现在回复中。\n\n`;
+
+    if (redPacketCtx) {
+        const fmtAmt = v => Number(v).toFixed(2);
+        const labelOf = m => (m.groupNickname && m.groupNickname !== m.realName) ? `${m.realName}（群昵称：${m.groupNickname}）` : m.realName;
+        let rpFinal = `\n【🧧 本轮群红包事实核对表（最高优先级，必须逐字遵守）】\n我发出了一个 ${fmtAmt(redPacketCtx.message.totalAmount)} 元、共 ${redPacketCtx.message.count} 个的拼手气红包。系统已经锁定以下结果，绝对不可更改：\n`;
+        if (redPacketCtx.distributions['user_me'] !== undefined) {
+            rpFinal += `- ${group.me.nickname}（我）：抢到 ${fmtAmt(redPacketCtx.distributions['user_me'])} 元\n`;
+        }
+        group.members.forEach(m => {
+            const rawAmt = redPacketCtx.distributions[m.id];
+            if (rawAmt !== undefined) {
+                rpFinal += `- ${labelOf(m)}：抢到 ${fmtAmt(rawAmt)} 元${redPacketCtx.luckyId === m.id ? '【本轮运气王/手气最佳】' : ''}\n`;
+            } else {
+                rpFinal += `- ${labelOf(m)}：没抢到\n`;
+            }
+        });
+        if (redPacketCtx.pool && redPacketCtx.pool.length > 0) {
+            const leftAmt = redPacketCtx.pool.reduce((a, b) => a + Number(b || 0), 0);
+            rpFinal += `- 其余 ${redPacketCtx.pool.length} 个红包暂未被抢（共 ${fmtAmt(leftAmt)} 元）\n`;
+        }
+        rpFinal += `\n必须遵守的红包铁律：\n1. 每个角色只能说自己名下的金额，并把数字逐字照抄上表（保留两位小数）；绝对禁止把别人的金额安到自己或别人头上。\n2. 没抢到的人禁止说自己抢到，也禁止编造任何抢到的金额；可以吐槽手慢了/没抢到，或者不发言。\n3. 只有标了【本轮运气王/手气最佳】的角色才能自称手气最佳/运气王，其他人不能冒充。\n4. 若发言里提到别人的金额，必须和上表对应的人一致，不能张冠李戴。\n5. 输出仍必须使用 [{成员真名}的消息：...] 格式，{成员真名} 用上表的真名。\n\n`;
+        prompt += rpFinal;
+    }
+
+    prompt += `\n【最终合规检查】在生成回复前，请务必检查：1) 每个角色的发言是否符合其人设；2) 是否遵守了世界书中的设定；3) 是否严格遵循了用户的要求（如"不要提到某人"等指令必须被遵守）${redPacketCtx ? '；4) 提到红包金额的发言是否逐字对上【本轮群红包事实核对表】，有没有把金额安错人或编造金额' : ''}。任何违反以上规则的内容都不可出现在回复中。\n\n`;
     if (typeof buildChatPresetPromptSection === 'function') {
         prompt += buildChatPresetPromptSection(group, 'online_group', 'after_context');
     }
@@ -2016,6 +2149,92 @@ function generateGroupSystemPrompt(group, wbResult) {
 
     return prompt;
 }
+
+/* 红包回复兜底校正：AI 偶尔会把别人的红包金额安到自己/别人头上，或没抢到却编造金额。
+   在消息入库前按真实分配结果修正数字；实在无法修正的虚假认领直接丢弃。返回 null 表示丢弃这条。 */
+function fixGroupRedPacketReplyText(content, sender, redPacket, group) {
+    try {
+        if (!content || !sender || !redPacket) return content;
+        const dist = redPacket.distributions || {};
+        const entries = Object.keys(dist).map(id => ({ id, amt: Number(dist[id]) })).filter(e => isFinite(e.amt) && e.amt > 0);
+        if (!entries.length) return content;
+        const ownEntry = entries.find(e => e.id === sender.id);
+        const ownAmt = ownEntry ? ownEntry.amt : null;
+        const maxAmt = Math.max.apply(null, entries.map(e => e.amt));
+        const luckyEntry = entries.find(e => Math.abs(e.amt - maxAmt) < 0.0001);
+        const ownIsLucky = ownAmt !== null && luckyEntry && luckyEntry.id === sender.id;
+
+        const wrapper = String(content).match(/^\[([^\[\]]+?的消息：)([\s\S]+)\]$/);
+        if (!wrapper) return content;
+        const prefix = wrapper[1];
+        let body = wrapper[2];
+        if (!body.trim()) return content;
+
+        const otherNames = [];
+        ((group && group.members) || []).forEach(mm => {
+            if (!mm || mm.id === sender.id) return;
+            if (mm.realName) otherNames.push(mm.realName);
+            if (mm.groupNickname) otherNames.push(mm.groupNickname);
+        });
+        if (group && group.me && group.me.nickname) otherNames.push(group.me.nickname);
+        const validNames = otherNames.filter((n, i) => n && otherNames.indexOf(n) === i).sort((a, b) => b.length - a.length);
+        const escapeReg = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const nameRe = validNames.length ? new RegExp(validNames.map(escapeReg).join('|')) : null;
+
+        // 1) 金额校正：逐个数字核对，只有明确在说别人时才保留别人的金额，否则改成本人金额
+        const tokenRe = /\d+(?:\.\d+)?/g;
+        let out = '', last = 0, changed = false, falseClaim = false, tk;
+        while ((tk = tokenRe.exec(body))) {
+            const raw = tk[0];
+            const val = parseFloat(raw);
+            if (!isFinite(val)) continue;
+            const hit = entries.find(e => Math.abs(e.amt - val) < 0.005);
+            if (!hit) continue;
+            const isOwn = ownAmt !== null && Math.abs(val - ownAmt) < 0.005;
+            if (isOwn) continue;
+            const before = body.slice(Math.max(0, tk.index - 8), tk.index);
+            const after = body.slice(tokenRe.lastIndex, Math.min(body.length, tokenRe.lastIndex + 8));
+            const near = before + ' ' + after;
+            const refersToOther = (nameRe && nameRe.test(near)) || /(你|他|她|你们|他们|她们|别人|人家)/.test(near) || /(你|他|她)(?=\s*$)/.test(before);
+            if (refersToOther) continue;
+            if (ownAmt !== null) {
+                out += body.slice(last, tk.index) + Number(ownAmt).toFixed(2);
+                last = tokenRe.lastIndex;
+                changed = true;
+            } else {
+                falseClaim = true;
+            }
+        }
+        if (falseClaim) return null;
+        if (changed) body = out + body.slice(last);
+
+        // 2) 没抢到的人却用文字认领（没出现金额，或已提到别人时放行）
+        if (ownAmt === null) {
+            const cleanedClaim = body.replace(/没抢到红包|没领到红包|没抢到|没领到|没抢着|没中|没拿到|没收到|抢不到|领不到|没有红包|没红包/g, '');
+            const resemblesGrabClaim = /(抢到|领到了?|抢了|领了|手气最佳|运气王|手气王)/.test(cleanedClaim);
+            const mentionsSomeone = (nameRe && nameRe.test(body)) || /(你|他|她|你们|他们|她们)/.test(body);
+            if (resemblesGrabClaim && !mentionsSomeone) return null;
+        }
+
+        // 3) 不是运气王却自称手气最佳/运气王：仅清理明显在说自己的那部分
+        if (!ownIsLucky) {
+            body = body.replace(/(?:我(?:才|就)?是|本人是|我是)?\s*(?:手气最佳|运气王|手气王|手气最好|运气最好)/g, function (full, offset, str) {
+                const pre = str.slice(Math.max(0, offset - 12), offset);
+                const post = str.slice(offset + full.length, offset + full.length + 8);
+                if (nameRe && (nameRe.test(pre) || nameRe.test(post))) return full;
+                if (/(你|他|她)(?!们)/.test(pre.slice(-4))) return full;
+                return '';
+            });
+            body = body.replace(/\s*[，,、]\s*(?=[！!。？?]|$)/g, '').replace(/^[\s，,、]+/, '').trim();
+            if (!body) return null;
+        }
+
+        return '[' + prefix + body + ']';
+    } catch (e) {
+        return content;
+    }
+}
+window.fixGroupRedPacketReplyText = fixGroupRedPacketReplyText;
 
 function injectGossipContext(chat, historySlice) {
     if (!chat.allowGossip || !chat.privateSessions) return historySlice;

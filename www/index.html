@@ -104,7 +104,7 @@
 
             render('');
             try {
-                fetch('js/main.js?v=20261224bootflash1', { cache: 'no-store' }).then(function (r) {
+                fetch('js/main.js?v=20261226push3', { cache: 'no-store' }).then(function (r) {
                     return r.text().then(function (t) {
                         if (!r.ok || /^\s*</.test(t)) {
                             render('部署不完整：js/ 等子目录没有上传成功（服务器返回的是 HTML）');
@@ -126,9 +126,9 @@
     <!-- 关键库保持同步：Dexie 被 db.js 顶层引用，DOMPurify 被多处立即使用 -->
     <!-- 本地优先，CDN 兜底：关键库断网/CDN 抽风时应用照样能起 -->
     <script src="libs/dexie.min.js"></script>
-    <script>window.Dexie || document.write('<script src="libs/dexie.min.js"><\/script>');</script>
+    <script>window.Dexie || document.write('<script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"><\/script>');</script>
     <script src="libs/purify.min.js"></script>
-    <script>window.DOMPurify || document.write('<script src="libs/purify.min.js"><\/script>');</script>
+    <script>window.DOMPurify || document.write('<script src="https://cdn.jsdelivr.net/npm/dompurify@2.3.8/dist/purify.min.js"><\/script>');</script>
     <!-- 非关键库移到 body 末尾或按需懒加载：html2canvas/mammoth/sortablejs -->
     <!-- Google Fonts 非阻塞：media=print 先让浏览器不阻塞渲染，onload 后切换为 all -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -163,15 +163,15 @@
     </style>
     <!-- CSS Split: Base & Layout -->
     <link rel="stylesheet" href="css/base.css?v=20261225perf2">
-    <link rel="stylesheet" href="css/layout.css?v=20261226my4">
+    <link rel="stylesheet" href="css/layout.css?v=20261226swipe1">
 
     <!-- CSS Split: Core Features -->
-    <link rel="stylesheet" href="css/chat.css?v=20261226bi2">
-    <link rel="stylesheet" href="css/settings.css?v=20261226sn1">
+    <link rel="stylesheet" href="css/chat.css?v=20261226press1">
+    <link rel="stylesheet" href="css/settings.css?v=20261226grp1">
     <link rel="stylesheet" href="css/modules/gift_modal_glass.css?v=20261212gg1">
     <link rel="stylesheet" href="css/modules/menu_preset_upload.css?v=20261212pu1">
-    <link rel="stylesheet" href="css/a_mode.css?v=20261226seal4">
-    <link rel="stylesheet" href="css/c_mode.css?v=20261226my4"> <!-- C 模式：purr 微信风聊天页 -->
+    <link rel="stylesheet" href="css/a_mode.css?v=20261226ns1">
+    <link rel="stylesheet" href="css/c_mode.css?v=20261226top1"> <!-- C 模式：purr 微信风聊天页 -->
 <link rel="stylesheet" href="css/modules/chat_pat.css?v=20261223pat3"> <!-- 拍一拍（仅 WECHAT 模式） -->
     <link rel="stylesheet" href="css/modules/chat_photo_stack.css?v=20261211fs1"> <!-- 聊天多图折叠（WECHAT 识图） -->
 
@@ -199,7 +199,7 @@
     <link rel="stylesheet" href="css/modules/cot_settings.css">
     <link rel="stylesheet" href="css/modules/cot_glass.css?v=7">
     <link rel="stylesheet" href="css/modules/preset_glass.css?v=20261225pg1">
-    <link rel="stylesheet" href="css/modules/alts_glass.css?v=20261215blk4">
+    <link rel="stylesheet" href="css/modules/alts_glass.css?v=20261226altbi1">
     <link rel="stylesheet" href="css/modules/alchemy.css?v=20261215al1"> <!-- 炼金术 App（正则 / HTML 模板） -->
     <link rel="stylesheet" href="css/modules/video_call.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/voice_call.css?v=20261211fs1">
@@ -210,15 +210,15 @@
 <link rel="stylesheet" href="css/modules/thought-line.css?v=20261226tl8"> <!-- 微信模式思维链样式 · 思考轨迹（Thought Line） -->
     <link rel="stylesheet" href="css/modules/chat_fx.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sketchbook_settings.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/liquidglass_settings.css?v=20261226my4">
+    <link rel="stylesheet" href="css/modules/liquidglass_settings.css?v=20261226gp3">
     <link rel="stylesheet" href="css/modules/liquidglass_range.css?v=20261223bt1">
-    <link rel="stylesheet" href="css/modules/storage.css?v=20261218wb1">
+    <link rel="stylesheet" href="css/modules/storage.css?v=20261227st1">
     <link rel="stylesheet" href="css/workshop.css">
         <link rel="stylesheet" href="css/modules/island.css?v=20261214is1">
     <link rel="stylesheet" href="css/modules/community.css?v=20261225cs4">
     <link rel="stylesheet" href="css/modules/function_panel_manager.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/sticker_manager.css?v=20261214sm8">
-    <link rel="stylesheet" href="css/modules/calendar.css?v=20261211fs1">
+    <link rel="stylesheet" href="css/modules/calendar.css?v=20261226univ1">
         <link rel="stylesheet" href="js/lib/clawd-thinking/src/clawd-thinking.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/tongye.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/blister_dropdown.css?v=20261211fs1">
@@ -227,14 +227,14 @@
     <link rel="stylesheet" href="css/modules/crumple_paper.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_note.css?v=20261225fs2">
     <link rel="stylesheet" href="css/modules/chat_block.css?v=20261215blk4">
-        <link rel="stylesheet" href="css/modules/my_profile.css?v=20261218p39">
+        <link rel="stylesheet" href="css/modules/my_profile.css?v=20261226altexp1">
     <link rel="stylesheet" href="css/modules/chatlist_day_text.css?v=20261216clt2"> <!-- 主屏日间：Chats 文字深色（含毛玻璃材质） -->
     <link rel="stylesheet" href="css/modules/chat_toy.css?v=20261211fs1">
     <link rel="stylesheet" href="css/modules/chat_magic.css?v=20261225mg21"> <!-- 小小魔法：游戏抽屉 / 魔法卡 / 施法动画 -->
     <link rel="stylesheet" href="css/modules/pov_snap.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/maple-crab.css?v=20261211fs1">
+    <link rel="stylesheet" href="css/modules/maple-crab.css?v=20261226univ1">
     <link rel="stylesheet" href="css/modules/a_maple.css?v=20261211fs1">
-    <link rel="stylesheet" href="css/modules/keepsake.css?v=20261225ks7">
+    <link rel="stylesheet" href="css/modules/keepsake.css?v=20261227ks6">
     <link rel="stylesheet" href="css/modules/lg_pop.css?v=20261211fs1">
 <link rel="stylesheet" href="css/modules/chat_quick_menu.css?v=20261212qm3">
 <link rel="stylesheet" href="css/modules/pet_stage.css?v=20261224ph1">
@@ -247,7 +247,7 @@
     <link rel="stylesheet" href="more-menu-v3.css?v=20261225mg1">
     <link rel="stylesheet" href="css/liquid-glass.css?v=20261221lg1"> <!-- iOS 液态玻璃材质（App Store 页面使用） -->
     <link rel="stylesheet" href="css/modules/app_store.css?v=20261221as9"> <!-- App Store：iOS 风格微应用商店与运行容器 -->
-    <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261211fs1">
+    <link rel="stylesheet" href="css/modules/loading_animations.css?v=20261226ld4">
     <!-- 弹窗不再从下往上滑入，直接显示（必须放最后，覆盖各模块的入场动画） -->
     <link rel="stylesheet" href="css/modules/popup_no_slide.css?v=20261216p1">
     <!-- <link rel="stylesheet" href="style.css"> (Deprecated) -->
@@ -294,6 +294,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
     var CONFIG_KEY = 'mie_splash_config_v1';
     var DEFAULT_MS = 7000;
     var FADE_MS = 1600;     // 与 CSS transition 保持一致
+    var RIPPLE_SRC = 'mist-splash/index.html?v=21';
     var current = null;
 
     // 防止某些 SPA 重写把 index.html 套娃加载进 iframe 时无限递归
@@ -302,12 +303,11 @@ html.a-boot .phone-screen { visibility: hidden !important; }
     function readConfig() {
         var cfg = {};
         try { cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}') || {}; } catch (e) { }
-        var ms = Number(cfg.durationMs);
-        if (!isFinite(ms)) ms = DEFAULT_MS;
         return {
             enabled: cfg.enabled !== false,
-            durationMs: Math.max(0, Math.min(60000, ms)),
-            stayUntilEnter: cfg.stayUntilEnter === true,
+            durationMs: DEFAULT_MS,
+            // 开屏默认且固定不自动消失：一直停留到用户点击进入（旧配置里的 stayUntilEnter/durationMs 不再生效）
+            stayUntilEnter: true,
             bg: typeof cfg.bg === 'string' ? cfg.bg : '',
             splashStyle: cfg.splashStyle === 'ios7' ? 'ios7' : (cfg.splashStyle === 'rain' ? 'rain' : 'ripple')
         };
@@ -391,41 +391,27 @@ html.a-boot .phone-screen { visibility: hidden !important; }
         frame.scrolling = 'no';
         frame.tabIndex = -1;
         frame.style.background = splashBg;
+        // 三种样式各自独立的开屏页：涟漪 / iOS 7 锁屏 / 雨滴玻璃
         frame.src = isIos7
             ? 'mist-splash/ios7/index.html?v=1'
-            : (isRain ? 'rain-splash/index.html?v=13' : 'mist-splash/index.html?v=20');
+            : (isRain ? 'rain-splash/index.html?v=13' : RIPPLE_SRC);
 
         overlay.appendChild(frame);
         document.body.appendChild(overlay);
 
-        current = { overlay: overlay, frame: frame, timer: 0, leaving: false, chrome: chrome };
+        current = { overlay: overlay, frame: frame, timer: 0, leaving: false, chrome: chrome, style: cfg.splashStyle };
 
         frame.addEventListener('load', function () {
+            // 只补发安全区；不再用涟漪页的专属元素（mist-living-water）判断开屏是否加载成功，
+            // 否则 iOS 7 / 雨滴玻璃会被误判成加载失败、一加载完就被关掉，开屏完全不出现
             try {
-                var doc = frame.contentDocument;
-                // 开屏资源没部署上时 iframe 会是空白/整站 HTML —— 直接跳过动画，避免一片蓝屏
-                var ok = !!(doc && doc.getElementById('mist-living-water'));
-                if (current) current.loadOk = ok;
-                if (!ok) { dismiss(true); return; }
                 var a = getSafeArea();
                 a.type = 'mie-mist-insets';
                 frame.contentWindow.postMessage(a, '*');
-            } catch (e) {
-                if (current) current.loadOk = false;
-                dismiss(true);
-            }
+            } catch (e) { /* ignore */ }
         });
 
-        frame.addEventListener('error', function () { dismiss(true); });
-
-        // 兜底：4 秒内开屏没真正加载出来，跳过动画
-        setTimeout(function () {
-            if (current && current.frame === frame && !current.loadOk && !current.leaving) dismiss(true);
-        }, 4000);
-
-        if (!cfg.stayUntilEnter) {
-            current.timer = setTimeout(dismiss, cfg.durationMs);
-        }
+        // 不自动消失：不再按 durationMs 倒计时关闭，一直停留到用户点击进入
         return current;
     }
 
@@ -463,11 +449,18 @@ html.a-boot .phone-screen { visibility: hidden !important; }
         preview: preview
     };
 
-    // 开屏页里点 ENTER 可提前结束
+    // 开屏页里点进入 / 滑动解锁可结束；某个样式渲染失败时退回涟漪开屏，避免什么都不显示
     window.addEventListener('message', function (e) {
-        if (current && e.source === current.frame.contentWindow && e.data) {
-            if (e.data.type === 'mie-mist-enter') dismiss();
-            else if (e.data.type === 'mie-mist-failed') { dismiss(true); }
+        if (!current || e.source !== current.frame.contentWindow || !e.data) return;
+        if (e.data.type === 'mie-mist-enter') { dismiss(); return; }
+        if (e.data.type === 'mie-mist-failed') {
+            var c = current;
+            if (c.leaving || c.fallbackRipple || c.style === 'ripple') return;
+            c.fallbackRipple = true;
+            c.overlay.style.background = SPLASH_BG;
+            c.frame.style.background = SPLASH_BG;
+            paintPageChrome(SPLASH_BG);
+            try { c.frame.src = RIPPLE_SRC; } catch (err) { /* ignore */ }
         }
     });
 
@@ -1400,7 +1393,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                             </div>
                             <div class="kkt-item-content">
                                 <div class="kkt-item-title">API 地址</div>
-                                <div class="kkt-item-subtitle">Base URL (如 https://api.openai.com)</div>
+                                
                             </div>
                             <div class="kkt-item-control" style="flex: 1; max-width: 50%;">
                                 <input type="text" id="api-url" name="url" autocomplete="off" placeholder="https://..." style="text-align:right; border:none; background:transparent; width: 100%; font-size: calc(14px * var(--app-font-scale, 1));">
@@ -1411,8 +1404,8 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
                             </div>
                             <div class="kkt-item-content">
-                                <div class="kkt-item-title">密钥 (Key)</div>
-                                <div class="kkt-item-subtitle">API 访问凭证 (sk-...)</div>
+                                <div class="kkt-item-title">密钥</div>
+                                
                             </div>
                             <div class="kkt-item-control" style="flex: 1; max-width: 50%;">
                                 <input type="password" id="api-key" name="key" autocomplete="new-password" placeholder="sk-..." style="text-align:right; border:none; background:transparent; width: 100%; font-size: calc(14px * var(--app-font-scale, 1));">
@@ -1477,7 +1470,30 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                         </div>
                     </div>
 
-                    <div class="kkt-group" style="margin-top: 16px;">
+                    <!-- 预设管理 -->
+                <div class="kkt-group kkt-collapsible" id="api-preset-group" style="margin-top: 16px;" data-collapse-key="api-preset">
+                    <div class="kkt-collapse-head" data-collapse-toggle="api-preset">
+                        <div class="kkt-item-title" style="white-space:nowrap;flex-shrink:0;">API 预设</div>
+                        <div style="display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0;justify-content:flex-end;">
+                            <select id="api-preset-select" style="min-width:0;width:118px;max-width:118px;height:32px;box-sizing:border-box;border:1px solid #d3e3f8;border-radius:12px;background:linear-gradient(135deg, #f2f8ff, #eaf3fc);font-size:calc(13px * var(--app-font-scale, 1));padding:0 8px;outline:none;text-overflow:ellipsis;">
+                                <option value="">— 选择预设 —</option>
+                            </select>
+                            <button type="button" id="api-apply-preset" class="btn btn-primary" style="width:auto;height:32px;box-sizing:border-box;padding:0 12px;border-radius:12px;font-size:calc(13px * var(--app-font-scale, 1));white-space:nowrap;flex-shrink:0;">应用</button>
+                        </div>
+                        <span class="kkt-collapse-arrow">›</span>
+                    </div>
+                    <div class="kkt-collapse-body">
+                    <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding: 16px;">
+                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                            <button type="button" id="api-save-preset" class="btn btn-secondary" style="border-radius: 12px; padding: 10px;">另存为</button>
+                            <button type="button" id="api-manage-presets" class="btn btn-secondary" style="border-radius: 12px; padding: 10px;">管理</button>
+                            <button type="button" id="api-import-presets" class="btn btn-neutral" style="border-radius: 12px; padding: 10px; background: #eaf3fc;">导入</button>
+                            <button type="button" id="api-export-presets" class="btn btn-neutral" style="border-radius: 12px; padding: 10px; background: #eaf3fc;">导出</button>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+<div class="kkt-group" id="secondary-api-group" style="margin-top: 16px;">
                         <div class="kkt-item" id="secondary-api-toggle-row" style="cursor:pointer;user-select:none;-webkit-user-select:none;">
                             <div class="kkt-item-content">
                                 <div class="kkt-item-title">启用副 API</div>
@@ -1534,45 +1550,17 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                 <div class="kkt-item-title" style="margin-bottom:4px;">使用副 API 的功能</div>
                                 <div style="display:flex;flex-direction:column;gap:10px;">
                                     <label><input type="checkbox" data-secondary-route="journal"> 总结</label>
-                                    <label><input type="checkbox" data-secondary-route="charProfile"> 角色档案（微信 Friends 页生成档案走副 API）</label>
+                                    <label><input type="checkbox" data-secondary-route="charProfile"> 角色档案</label>
                                     <label><input type="checkbox" data-secondary-route="coupleTrip"> 情侣空间行程</label>
-                                    <div style="margin-top:2px;font-size:calc(12px * var(--app-font-scale, 1));opacity:.55;">推特 APP（勾选后相关生成走副 API）</div>
-                                    <label><input type="checkbox" data-secondary-route="xDm"> 推特私信（对话详情）</label>
-                                    <label><input type="checkbox" data-secondary-route="xTweets"> 推特帖子（首页/主页/发帖）</label>
-                                    <label><input type="checkbox" data-secondary-route="xComments"> 推特评论（回复/楼中楼）</label>
+                                    <div style="margin-top:2px;font-size:calc(12px * var(--app-font-scale, 1));opacity:.55;">推特 APP</div>
+                                    <label><input type="checkbox" data-secondary-route="xDm"> 推特私信</label>
+                                    <label><input type="checkbox" data-secondary-route="xTweets"> 推特帖子</label>
+                                    <label><input type="checkbox" data-secondary-route="xComments"> 推特评论</label>
                                     <label><input type="checkbox" data-secondary-route="xSearch"> 推特搜索结果</label>
                                 </div>
                             </div>
                         </div>
                     </div>
-
-                <!-- 预设管理 -->
-                <div class="kkt-group" style="margin-top: 16px;">
-                    <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding: 16px;">
-                        <div style="display: flex; align-items: center; margin-bottom: 16px;">
-                            <div class="kkt-item-icon">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                            </div>
-                            <div class="kkt-item-content">
-                                <div class="kkt-item-title">API 预设管理</div>
-                            </div>
-                        </div>
-                        
-                        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
-                            <select id="api-preset-select" style="flex:1; padding:10px 12px; border-radius:12px; border:1px solid #d3e3f8; background: linear-gradient(135deg, #f2f8ff, #eaf3fc); font-size: calc(14px * var(--app-font-scale, 1)); outline: none;">
-                                <option value="">— 选择预设 —</option>
-                            </select>
-                            <button type="button" id="api-apply-preset" class="btn btn-primary" style="padding: 10px 16px; border-radius: 12px; width: auto;">应用</button>
-                        </div>
-
-                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-                            <button type="button" id="api-save-preset" class="btn btn-secondary" style="border-radius: 12px; padding: 10px;">另存为</button>
-                            <button type="button" id="api-manage-presets" class="btn btn-secondary" style="border-radius: 12px; padding: 10px;">管理</button>
-                            <button type="button" id="api-import-presets" class="btn btn-neutral" style="border-radius: 12px; padding: 10px; background: #eaf3fc;">导入</button>
-                            <button type="button" id="api-export-presets" class="btn btn-neutral" style="border-radius: 12px; padding: 10px; background: #eaf3fc;">导出</button>
-                        </div>
-                    </div>
-                </div>
                     <!-- 高级设置 -->
                     <div class="kkt-group">
                         <div class="kkt-item">
@@ -1632,7 +1620,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                                 </div>
                                 <div class="kkt-item-content">
-                                    <div class="kkt-item-title">后台保活模式（防杀后台）</div>
+                                    <div class="kkt-item-title">后台保活模式</div>
                                     <div class="kkt-item-subtitle" id="keep-alive-status" data-state="off">未开启</div>
                                 </div>
                                 <div class="kkt-item-control">
@@ -1643,19 +1631,19 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                 </div>
                             </div>
                             <div class="kkt-item" style="flex-direction: column; align-items: stretch; padding-top: 14px;">
-                                <div class="kkt-item-title" style="margin-bottom: 4px;">保活方式 (iOS)</div>
+                                <div class="kkt-item-title" style="margin-bottom: 4px;">保活方式</div>
                                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                                    <button type="button" class="ka-mode-btn" data-ka-mode="osc">振荡器（新）</button>
+                                    <button type="button" class="ka-mode-btn" data-ka-mode="osc">振荡器</button>
                                     <button type="button" class="ka-mode-btn" data-ka-mode="audio">静音音频循环</button>
-                                    <button type="button" class="ka-mode-btn" data-ka-mode="both">两者都开（最稳）</button>
-                                    <button type="button" class="ka-mode-btn" data-ka-mode="pip">画中画（不占音频）</button>
+                                    <button type="button" class="ka-mode-btn" data-ka-mode="both">两者都开</button>
+                                    <button type="button" class="ka-mode-btn" data-ka-mode="pip">画中画</button>
                                 </div>
                                 <button type="button" id="ka-pip-enter" class="btn btn-secondary" style="margin-top:10px;display:none;width:auto;padding:8px 14px;border-radius:14px;">进入画中画</button>
                             </div>
                             <!-- 云端离线保活：页面/App 彻底关掉，Cloudflare Worker 定时调 AI 生成消息并经 Bark 推送 -->
                             <div class="kkt-item" style="background:rgba(167,160,148,0.08); margin-top:6px;">
                                 <div class="kkt-item-content">
-                                    <div class="kkt-item-title" style="font-size:calc(12px * var(--app-font-scale, 1));color:#8a857c;">云端离线保活（关掉页面也能发）</div>
+                                    <div class="kkt-item-title" style="font-size:calc(12px * var(--app-font-scale, 1));color:#8a857c;">云端离线保活</div>
                                 </div>
                             </div>
                             <div class="kkt-item">
@@ -1663,7 +1651,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
                                 </div>
                                 <div class="kkt-item-content">
-                                    <div class="kkt-item-title">云端保活（Cloudflare Worker）</div>
+                                    <div class="kkt-item-title">云端保活</div>
                                     <div class="kkt-item-subtitle" id="cloud-ka-status" data-state="off">未启用</div>
                                 </div>
                                 <div class="kkt-item-control">
@@ -1674,9 +1662,9 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                 </div>
                             </div>
                             <div id="cloud-ka-config" style="display:none; padding: 2px 16px 16px;">
-                                <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; margin-bottom: 6px;">Worker URL（按下面教程部署后填这里）：</div>
+                                <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; margin-bottom: 6px;">Worker URL</div>
                                 <div style="display: flex; gap: 6px; align-items: center;">
-                                    <input type="text" id="cloud-ka-url" autocomplete="off" spellcheck="false" placeholder="https://mie-keepalive.你的名字.workers.dev" style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: calc(13px * var(--app-font-scale, 1));">
+                                    <input type="text" id="cloud-ka-url" autocomplete="off" spellcheck="false" placeholder="https://..." style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: calc(13px * var(--app-font-scale, 1));">
                                     <button type="button" id="cloud-ka-connect" style="padding: 8px 14px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; color: #1a1a1a; font-size: calc(12px * var(--app-font-scale, 1)); cursor: pointer; white-space: nowrap;">连接并同步</button>
                                 </div>
                                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">
@@ -1688,7 +1676,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                 <div style="margin-top:12px; border-top:1px dashed #e5e5e5; padding-top:10px; display:flex; align-items:center; justify-content:space-between;">
                                     <div>
                                         <div style="font-size: calc(12.5px * var(--app-font-scale, 1)); color: #1a1a1a; font-weight: 600;">免打扰时段</div>
-                                        <div style="font-size: calc(11px * var(--app-font-scale, 1)); color: #999;">该时段内云端不触发主动消息</div>
+                                        
                                     </div>
                                     <label class="kkt-switch" style="flex-shrink:0;">
                                         <input type="checkbox" id="cloud-ka-dnd">
@@ -1698,9 +1686,6 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                 <div id="cloud-ka-dnd-wrap" style="display:flex; gap:8px; margin-top:8px;">
                                     <input type="time" id="cloud-ka-dnd-start" style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: calc(13px * var(--app-font-scale, 1)); text-align:center;">
                                     <input type="time" id="cloud-ka-dnd-end" style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: calc(13px * var(--app-font-scale, 1)); text-align:center;">
-                                </div>
-                                <div style="font-size: calc(11px * var(--app-font-scale, 1)); color: #999; margin-top: 10px; line-height: 1.6;">
-                                    说明：推送走下方「消息通知」里的 Bark Key（App 彻底关掉也能弹）；云端只跑开启了「自动回复」（定时主动消息）的角色，间隔用各自设置；角色快照和 API Key 会存到你自己的 Cloudflare KV 里。云端生成的消息会暂存在云端信箱，下次打开 App 自动拉回聊天记录。
                                 </div>
                             </div>
 
@@ -1750,9 +1735,9 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                 </div>
                         </div>
                         <div id="heartbeat-settings-row" style="display:none; padding: 0 16px 14px 16px;">
-                            <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; margin-bottom: 6px;">Gateway 地址（电脑局域网 IP，电脑重启后可能变）：</div>
+                            <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999; margin-bottom: 6px;">Gateway 地址</div>
                             <div style="display: flex; gap: 6px; align-items: center;">
-                                <input type="text" id="heartbeat-gateway-url" autocomplete="off" placeholder="http://192.168.1.103:3000" style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: calc(13px * var(--app-font-scale, 1));">
+                                <input type="text" id="heartbeat-gateway-url" autocomplete="off" placeholder="http://..." style="flex:1; padding: 8px 12px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; font-size: calc(13px * var(--app-font-scale, 1));">
                                 <button type="button" id="heartbeat-save-btn" style="padding: 8px 14px; border-radius: 10px; border: 1px solid #d3e3f8; background: #fff; color: #1a1a1a; font-size: calc(12px * var(--app-font-scale, 1)); cursor: pointer; white-space: nowrap;">保存并启用</button>
                             </div>
                             <div id="heartbeat-status-tip" style="font-size: calc(11px * var(--app-font-scale, 1)); color: #999; margin-top: 6px;"></div>
@@ -1760,13 +1745,13 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                             <!-- 时间线管理折叠按钮 -->
                             <div style="margin-top: 10px; border-top: 1px dashed #e5e5e5; padding-top: 10px;">
                                 <button type="button" id="heartbeat-timeline-toggle" style="width:100%; display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border-radius:10px; border:1px solid #d3e3f8; background:#fff; color:#1a1a1a; font-size:calc(12px * var(--app-font-scale, 1)); cursor:pointer;">
-                                    <span>🕒 时间线 & 记忆（对话连续感）</span>
+                                    <span>🕒 时间线 & 记忆</span>
                                     <span id="heartbeat-timeline-arrow">▾</span>
                                 </button>
                                 <div id="heartbeat-timeline-panel" style="display:none; margin-top: 8px; padding: 10px; border-radius: 10px; background:#fff; border:1px solid #f0f0f0;">
                                     <!-- 注入开关 -->
                                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-                                        <div style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666;">把 AI 主动唤醒消息注入到每次聊天，让 AI 有连续感</div>
+                                        <div style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666;">注入唤醒消息</div>
                                         <label class="kkt-switch" style="flex-shrink:0; margin-left:6px;">
                                             <input type="checkbox" id="heartbeat-inject-memory" checked>
                                             <span class="kkt-slider"></span>
@@ -1774,7 +1759,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                     </div>
                                     <!-- 阈值滑块 -->
                                     <div style="margin-bottom:10px;">
-                                        <div style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; margin-bottom:4px;">沉默多久后 AI 主动关心你</div>
+                                        <div style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; margin-bottom:4px;">唤醒间隔</div>
                                         <div style="display:flex; align-items:center; gap:8px;">
                                             <input type="range" id="heartbeat-threshold-slider" min="10" max="180" step="10" value="60" style="flex:1; accent-color: var(--primary-color);">
                                             <span id="heartbeat-threshold-label" style="font-size:calc(12px * var(--app-font-scale, 1)); color: var(--primary-color); min-width:52px; text-align:right;">60 分钟</span>
@@ -1784,7 +1769,6 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                                     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
                                         <div>
                                             <div style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; font-weight:600;">💗 心跳可视化</div>
-                                            <div style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999;">聊天页顶栏显示角色的心跳（粉球会跳动）</div>
                                         </div>
                                         <label class="kkt-switch" style="flex-shrink:0; margin-left:6px;">
                                             <input type="checkbox" id="heartbeat-visual-toggle" checked>
@@ -1839,7 +1823,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                             <div class="kkt-item-title">声音模型</div>
                         </div>
                         <div class="kkt-item-control" style="flex:1;max-width:50%;gap:6px;">
-                            <input type="text" id="minimax-voice-model" autocomplete="off" placeholder="speech-01-turbo" value="speech-01-turbo" style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
+                            <input type="text" id="minimax-voice-model" autocomplete="off" placeholder="speech-2.8-turbo" value="speech-2.8-turbo" style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
                             <button type="button" id="minimax-model-pull" title="从 MiniMax 拉取模型列表" aria-label="拉取模型">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><polyline points="21 3 21 8 16 8"/></svg>
                             </button>
@@ -1887,7 +1871,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                     <div class="kkt-item">
                         <div class="kkt-item-content">
                             <div class="kkt-item-title">ElevenLabs API Key</div>
-                            <div class="kkt-item-subtitle">以 sk_ 开头的访问密钥</div>
+                            
                         </div>
                         <div class="kkt-item-control" style="flex:1;max-width:50%;">
                             <input type="password" id="elevenlabs-api-key" autocomplete="new-password" placeholder="sk_..." style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
@@ -1898,7 +1882,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                             <div class="kkt-item-title">默认音色ID</div>
                         </div>
                         <div class="kkt-item-control" style="flex:1;max-width:50%;">
-                            <input type="text" id="elevenlabs-voice-id" autocomplete="off" placeholder="填写 voice_id" style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
+                            <input type="text" id="elevenlabs-voice-id" autocomplete="off" placeholder="voice_id" style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
                         </div>
                     </div>
                     <div class="kkt-item">
@@ -1907,10 +1891,10 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                         </div>
                         <div class="kkt-item-control" style="flex:1;max-width:50%;">
                             <select id="elevenlabs-model" style="border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));text-align:right;direction:rtl;">
-                                <option value="eleven_v4">eleven_v4（V4 情感最丰富）</option>
-                                <option value="eleven_v4_turbo">eleven_v4_turbo（V4 快速版）</option>
+                                <option value="eleven_v4">eleven_v4</option>
+                                <option value="eleven_v4_turbo">eleven_v4_turbo</option>
                                 <option value="eleven_v3">eleven_v3</option>
-                                <option value="eleven_multilingual_v2">eleven_multilingual_v2（默认稳妥）</option>
+                                <option value="eleven_multilingual_v2">eleven_multilingual_v2</option>
                                 <option value="eleven_turbo_v2_5">eleven_turbo_v2_5</option>
                             </select>
                         </div>
@@ -2008,7 +1992,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                         <div style="flex:1;min-height:0;overflow:auto;padding-right:4px;">
                             <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
                                 <label style="font-size:calc(14px * var(--app-font-scale, 1));font-weight:600;white-space:nowrap;">预设名称</label>
-                                <input type="text" id="chat-preset-editor-name" placeholder="例如：日常聊天 / 剧情向" style="flex:1;padding:8px 12px;border-radius:10px;border:1px solid #ddd;font-size:calc(14px * var(--app-font-scale, 1));">
+                                <input type="text" id="chat-preset-editor-name" placeholder="预设名称" style="flex:1;padding:8px 12px;border-radius:10px;border:1px solid #ddd;font-size:calc(14px * var(--app-font-scale, 1));">
                                 <label style="display:flex;align-items:center;gap:6px;font-size:calc(13px * var(--app-font-scale, 1));white-space:nowrap;">
                                     <input type="checkbox" id="chat-preset-editor-enabled" checked> 启用预设
                                 </label>
@@ -3270,6 +3254,17 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                 </div>
             </div>
 
+            <!-- 个人红包样式入口（我发出的红包样式） -->
+            <div id="clb-hb-style-entry" style="margin: 0 0 16px 0; cursor: pointer;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; background:#fff; border:1px solid #eee; border-radius:14px; padding:14px 16px; box-shadow:0 2px 10px rgba(0,0,0,0.04);">
+                    <div style="min-width:0;">
+                        <div style="font-size:calc(15px * var(--app-font-scale, 1)); font-weight:600; color:#1c1c1e;">个人红包样式</div>
+                        <div style="font-size:calc(11.5px * var(--app-font-scale, 1)); color:#999; margin-top:3px;">当前：<span id="clb-hb-style-cur">吉伊卡哇</span></div>
+                    </div>
+                    <span style="font-size:calc(20px * var(--app-font-scale, 1)); color:#ccc; flex-shrink:0;">›</span>
+                </div>
+            </div>
+
             <!-- ===== 分类：Chats ===== -->
             <div class="set-cat">
                 <span class="set-cat-name">Chats</span>
@@ -4182,7 +4177,10 @@ html.a-boot .phone-screen { visibility: hidden !important; }
                     <button type="button" id="transfer-back-btn" class="tf-back-btn" aria-label="返回">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                     </button>
-                    <img id="transfer-avatar" class="tf-avatar" src="" alt="">
+                    <div class="tf-avatar-wrap">
+                        <img id="transfer-avatar" class="tf-avatar" src="" alt="">
+                        <span id="transfer-avatar-fallback" class="tf-avatar-fallback" aria-hidden="true"></span>
+                    </div>
                 </div>
                 <div class="tf-title">转账给 <span id="transfer-name-display">TA</span></div>
                 <div class="tf-card">
@@ -4284,12 +4282,20 @@ html.a-boot .phone-screen { visibility: hidden !important; }
             </form>
         </div>
     </div>
-    <!-- NEW: Group Recipient Selection Modal -->
-    <div id="group-recipient-selection-modal" class="modal-overlay">
-        <div class="modal-window">
-            <h3 id="group-recipient-selection-title">选择收件人</h3>
-            <ul id="group-recipient-selection-list"></ul>
-            <button class="btn btn-primary" id="confirm-group-recipient-btn" style="margin-top: 20px;">确认</button>
+    <!-- 群聊收件人选择弹窗（转账单选 / 礼物多选） -->
+    <div id="group-recipient-selection-modal" class="modal-overlay grp-recip-modal" role="dialog" aria-modal="true" aria-labelledby="group-recipient-selection-title">
+        <div class="grp-recip-sheet">
+            <div class="grp-recip-head">
+                <h3 id="group-recipient-selection-title">选择收件人</h3>
+                <button type="button" class="grp-recip-close" id="group-recipient-close-btn" aria-label="关闭">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                </button>
+            </div>
+            <div id="group-recipient-selection-list" class="grp-recip-list" role="listbox"></div>
+            <div class="grp-recip-foot">
+                <button type="button" class="grp-recip-btn cancel" id="group-recipient-cancel-btn">取消</button>
+                <button type="button" class="grp-recip-btn ok" id="confirm-group-recipient-btn" disabled>确认</button>
+            </div>
         </div>
     </div>
 
@@ -5289,39 +5295,16 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <!-- Wallet Screen -->
 <div id="wallet-screen" class="screen"></div>
 
-<!-- Clean Image Cache Modal -->
+<!-- Clean Cache Modal -->
 <div id="clean-image-cache-modal" class="modal-overlay">
-    <div class="modal-window">
-        <h3>清理图片缓存</h3>
-        <p style="font-size: calc(12px * var(--app-font-scale, 1)); color: #666; margin-bottom: 15px;">仅清理 Base64 格式的本地图片，不影响网络图片链接。</p>
-        <div id="clean-cache-loading" style="text-align: center; padding: 20px; display: none;">
+    <div class="modal-window clean-cache-window">
+        <h3>清理缓存</h3>
+        <p class="clean-cache-tip">勾选要清理的内容，确认后立即释放空间。</p>
+        <div id="clean-cache-loading" class="clean-cache-loading" style="display: none;">
             <div class="spinner" style="display: inline-block; border-color: var(--primary-color) transparent transparent transparent;"></div>
-            <p style="margin-top: 10px; font-size: calc(14px * var(--app-font-scale, 1)); color: #666;">正在扫描缓存...</p>
+            <p>正在扫描…</p>
         </div>
-        <form id="clean-image-cache-form" style="display: none;">
-            <div class="form-group" style="display: flex; flex-direction: column; gap: 10px;">
-                <label style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: #f9f9f9; border-radius: 8px;">
-                    <span>生图记录 <span id="size-generated-images" style="color: #888; font-size: calc(12px * var(--app-font-scale, 1));">(计算中...)</span></span>
-                    <input type="checkbox" name="clean-category" value="generated" style="width: 18px; height: 18px;">
-                </label>
-                <label style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: #f9f9f9; border-radius: 8px;">
-                    <span>聊天记录图片 <span id="size-chat-images" style="color: #888; font-size: calc(12px * var(--app-font-scale, 1));">(计算中...)</span></span>
-                    <input type="checkbox" name="clean-category" value="chat" style="width: 18px; height: 18px;">
-                </label>
-                <label style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: #f9f9f9; border-radius: 8px;">
-                    <span>角色相册 <span id="size-gallery-images" style="color: #888; font-size: calc(12px * var(--app-font-scale, 1));">(计算中...)</span></span>
-                    <input type="checkbox" name="clean-category" value="gallery" style="width: 18px; height: 18px;">
-                </label>
-                <label style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: #f9f9f9; border-radius: 8px;">
-                    <span>表情包 <span id="size-sticker-images" style="color: #888; font-size: calc(12px * var(--app-font-scale, 1));">(计算中...)</span></span>
-                    <input type="checkbox" name="clean-category" value="stickers" style="width: 18px; height: 18px;">
-                </label>
-            </div>
-            <div style="display: flex; gap: 10px; margin-top: 20px;">
-                <button type="button" class="btn btn-danger" style="flex: 1;" id="confirm-clean-btn">确认清理</button>
-                <button type="button" id="cancel-clean-btn" class="btn btn-neutral" style="flex: 1;">取消</button>
-            </div>
-        </form>
+        <div id="clean-cache-body" style="display: none;"></div>
     </div>
 </div>
 
@@ -6119,7 +6102,7 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 -->
 
 <!-- [1. 基础层] -->
-<script src="js/utils.js?v=20261225st1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
+<script src="js/utils.js?v=20261226press1"></script>    <!-- 工具函数：图片压缩、Toast提示、随机数等 -->
 <!-- GSAP 动画引擎：必须放在最前面加载，后面的第三方库会定义全局 module/exports，导致 GSAP 以 CommonJS 方式导出而拿不到 window.gsap -->
 <script src="libs/gsap.min.js"></script>
 <script src="libs/Flip.min.js"></script>
@@ -6153,16 +6136,16 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/font_store.js?v=20261211fs1"></script>       <!-- 字体原生文件仓：customFonts 大文件存 Documents，LSDB 只存引用 -->
 <script src="js/lsdb.js?v=20261211fs1"></script>       <!-- LSDB：IndexedDB 不可用时（IPA打包 file://）的 localStorage 降级存储 -->
 <script src="js/perf_tune.js?v=20261216perf3"></script>
-<script src="js/perf_pause.js?v=20261225rc1"></script>
-<script src="js/db.js?v=20261226cot4"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
+<script src="js/perf_pause.js?v=20261226univ1"></script>
+<script src="js/db.js?v=20261226altbi1"></script>       <!-- 数据层：Dexie数据库配置、全局变量定义、数据存取 -->
 <script src="js/modules/worldbook_engine.js?v=20261216wb3"></script> <!-- 世界书触发引擎：关键词/范围/优先级/递归/时序 -->
 
 <script src="libs/pako.min.js"></script>
 <script src="libs/qrcode.js"></script>
 <!-- sfx_data.js（192KB 默认音效）改为启动后懒加载：见 js/modules/lazy_boot.js?v=20261217opt3，运行时经 window.MIE_SFX_DATA 访问 -->
 <script src="js/modules/binaural_voice.js?v=20261211fs1"></script>
-<script src="js/modules/minimax_voice.js?v=20261213v3"></script>
-<script src="js/modules/haimian.js?v=20261223hm1"></script>
+<script src="js/modules/minimax_voice.js?v=20261226mm1"></script>
+<script src="js/modules/haimian.js?v=20261226cp1"></script>
 <script src="js/modules/touch_translate.js?v=20261211fs1"></script>
 <script src="js/modules/touch_surface.js?v=20261211fs1"></script>
 <script src="js/modules/touch_space.js?v=20261211fs1"></script>
@@ -6174,65 +6157,67 @@ html.a-boot .phone-screen { visibility: hidden !important; }
 <script src="js/lib/crumple_paper.js?v=20261225ps10"></script>
 <script src="js/lib/maple-crab/crab-art.js?v=20261211fs1"></script>
 <script src="js/lib/maple-crab/maple-crab.js?v=20261211fs1"></script>
-<script src="js/modules/have_you_eaten.js?v=20261226my4"></script> <!-- 吃了么：3D 小冰箱（peckish 无 AI 版） -->
+<script src="js/modules/have_you_eaten.js?v=20261226fit1"></script> <!-- 吃了么：3D 小冰箱（peckish 无 AI 版） -->
 <script src="js/modules/douyin_bridge.js?v=20261226sn1"></script> <!-- 抖音 App：微信角色/API 桥接 -->
 <script src="js/modules/ios_checkbox.js?v=20261211fs1"></script>
-<script src="js/ui.js?v=20261226sn2"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
+<script src="js/ui.js?v=20261226push3"></script>       <!-- UI交互：界面切换、主屏幕逻辑、右键菜单（peek 整套页面、炼金术固定不返回） -->
 <script src="js/modules/social_notify.js?v=20261226icon2"></script> <!-- 社交 APP 通知栏：仿 iOS 顶部横幅 -->
 <!-- Chat Modules -->
-<script src="js/modules/chat_list.js?v=20261226my4"></script>
-<script src="js/modules/shuizhi_notes.js?v=20261218sz1"></script> <!-- 水枝主题增强：顶部四图点击上传 + 最近聊天角色头像 -->
+<script src="js/modules/chat_list.js?v=20261226altok1"></script>
+<script src="js/modules/shuizhi_notes.js?v=20261226loop1"></script> <!-- 水枝主题增强：顶部四图点击上传 + 最近聊天角色头像 -->
 <script src="js/modules/bubble_arrival.js?v=20261211fs1"></script> <!-- 气泡整列同推进场 + 上翻历史时的下方未读角标 -->
 <script src="js/modules/character_import.js?v=20261226my4"></script>
 <script src="js/modules/frame_media.js?v=20261218bak2"></script>
     <script src="js/modules/backup_extras.js?v=20261225delhy1"></script> <!-- 头像框媒体存储（IndexedDB，大文件不进 localStorage） -->
-<script src="js/modules/chat_render.js?v=20261226tl6"></script>
-<script src="js/modules/chat_archives.js?v=20261217opt3"></script>
+<script src="js/modules/glass_lazy.js?v=20261226gl2"></script>
+<script src="js/modules/chat_render.js?v=20261226lazy1"></script>
+<script src="js/modules/chat_archives.js?v=20261226hint1"></script>
     <script src="js/modules/chat_ai_airdrop.js?v=20261212style2"></script>
     <script src="js/modules/wx_emoji.js?v=20261211fs1"></script>
     <script src="js/modules/jjwxc_emoji.js?v=20261223jj1"></script> <!-- 默认「晋江表情」分组素材表 + 首次安装 -->
-<script src="js/modules/chat_ai_prompt.js?v=20261226cot4"></script>
+<script src="js/modules/chat_ai_prompt.js?v=20261227mail9"></script>
+<script src="js/modules/mailbox_role.js?v=20261227mail4"></script> <!-- 角色收信：信箱里我寄给角色的信，聊天时注入给角色 -->
 <script src="js/modules/chat_ai_call.js?v=20261226cot4"></script>
-    <script src="js/modules/chat_ai.js?v=20261226cot4"></script>
-<script src="js/modules/chat_features.js?v=20261223cards1"></script>
+    <script src="js/modules/chat_ai.js?v=20261227mail9"></script>
+<script src="js/modules/chat_features.js?v=20261226grp1"></script>
 <script src="js/modules/chat_ops.js?v=20261225st1"></script>
 <script src="js/modules/lg_pop.js?v=20261211fs1"></script> <!-- 液态玻璃弹出面板：面板从触发器里长出来、选项依次浮入 -->
-<script src="js/modules/keepsake.js?v=20261225ks13"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
+<script src="js/modules/keepsake.js?v=20261227ks3"></script> <!-- 收藏库：列表排版 + 搜索 + 分组；长按存泡、AI 标记封存 -->
 <script src="js/modules/group_voice_call.js?v=20261211fs1"></script> <!-- 群语音通话：骨架与生命周期 -->
 <script src="js/modules/group_voice_ai.js?v=20261224preset1"></script> <!-- 群语音 AI 引擎：轮流开口 + 自动语音 + 语音识别 -->
-<script src="js/modules/hongbao.js?v=20261223cards1"></script>
-<script src="js/chat.js?v=20261226st2"></script>
-<script src="js/alts.js?v=20261224sp8"></script>
-    <script src="js/modules/block_outreach.js?v=20261224alt4"></script>
-<script src="js/modules/alts_center.js?v=20261218cj1"></script> <!-- 陌生人与小号：总控页 -->
-<script src="js/group_chat.js?v=20261225calendar3"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
+<script src="js/modules/hongbao.js?v=20261226hb18"></script>
+<script src="js/chat.js?v=20261226qt1"></script>
+<script src="js/alts.js?v=20261226altcover2"></script>
+    <script src="js/modules/block_outreach.js?v=20261226altcover2"></script>
+<script src="js/modules/alts_center.js?v=20261226altcover2"></script> <!-- 陌生人与小号：总控页 -->
+<script src="js/group_chat.js?v=20261226qt1"></script> <!-- 群聊系统：群聊管理、设置、Prompt生成 -->
 <script src="assets/baobao-icons/icons.js?v=20261211fs1"></script> <!-- 豹宝图标清单（本地） -->
 <script src="js/modules/bubble_library.js?v=20261211imp1"></script> <!-- 气泡库 -->
 <script src="js/contacts.js?v=20261221fr1"></script> <!-- 联系人：好友列表、名片 -->
-<script src="js/modules/chat_room_html.js?v=20261226mg6"></script> <!-- 聊天室HTML注入 -->
+<script src="js/modules/chat_room_html.js?v=20261226grp1"></script> <!-- 聊天室HTML注入 -->
 <script src="js/modules/sim_phone.js?v=20261211fs1"></script> <!-- 模拟手机外框 -->
 <script src="js/modules/chat_stickers.js?v=20261215tm3"></script> <!-- 表情回应与背景贴纸 -->
 <script src="js/lib/avatar-fling.js?v=20261211fs1"></script> <!-- 弹弹乐：拖拽头像 -->
 <script src="js/lib/avatar-puff.js?v=20261211fs1"></script> <!-- 河豚：长按头像 -->
 <script src="js/lib/bubble-gun.js?v=20261211fs1"></script> <!-- 哒哒哒：字母扫射 -->
 <script src="js/modules/chat_fidget.js?v=20261211fs1"></script> <!-- 趣味互动集成（纯视觉，无提示消息） -->
-<script src="js/modules/chat_stardust.js?v=20261211fs1"></script> <!-- 聊天星尘：雾住的文字 -->
+<script src="js/modules/chat_stardust.js?v=20261226audit1"></script> <!-- 聊天星尘：雾住的文字 -->
 <script src="js/modules/chat_fx.js?v=20261225fx6"></script>
 <script src="js/modules/glass_progress.js?v=20261225gp2"></script> <!-- 液态玻璃进度条：右缘滑入 --> <!-- 聊天关键词特效：14 种演出 + 设置 + 预览 -->
 <script src="js/modules/chat_emotext.js?v=20261215fx4"></script> <!-- 情绪文字特效：冷/伤心等情绪词加动画 -->
 <script src="js/modules/auto_frame.js?v=20261211fs1"></script> <!-- 角色自动换头像框：真实时间+随机门槛 -->
-<script src="js/modules/chat_settings_html.js?v=20261226cot4"></script> <!-- 聊天设置HTML注入 -->
-<script src="js/modules/group_settings_html.js?v=20261218bdn1"></script> <!-- 群聊设置HTML注入 -->
+<script src="js/modules/chat_settings_html.js?v=20261226hb12"></script> <!-- 聊天设置HTML注入 -->
+<script src="js/modules/group_settings_html.js?v=20261226cp1"></script> <!-- 群聊设置HTML注入 -->
 <script src="js/modules/my_profile_html.js?v=20261218p18"></script> <!-- 我的档案HTML注入 -->
 <script src="js/modules/shop_html.js?v=20261211fs1"></script> <!-- 商城HTML注入 -->
 <script src="js/modules/wallet_html.js?v=20261225rc1"></script> <!-- 钱包HTML注入 -->
-<script src="js/modules/settings_chat.js?v=20261226cot4"></script> <!-- 聊天设置与管理 -->
+<script src="js/modules/settings_chat.js?v=20261226csalign1"></script> <!-- 聊天设置与管理 -->
 <script src="js/modules/lgs_switch.js?v=20261211fs1"></script> <!-- 液态玻璃开关：拖动/透镜动效 -->
 <script src="js/modules/memory_core.js?v=20261216b10"></script> <!-- 记忆核心：四层骨架 + 原文碎片（只存引用） -->
-<script src="js/modules/memory_vector_ui.js?v=20261216fold1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
-<script src="js/modules/memory_panel.js?v=20261216b10"></script> <!-- 记忆维护面板：事实 / 自我 / 档案室 / 诊断 -->
+<script src="js/modules/memory_vector_ui.js?v=20261226ord1"></script> <!-- 记忆：Embedding 配置 + 记忆方式三档 -->
+<script src="js/modules/memory_panel.js?v=20261226hint1"></script> <!-- 记忆维护面板：事实 / 自我 / 档案室 / 诊断 -->
 <script src="js/modules/memory_app.js?v=20261215mp4"></script> <!-- 记忆 App：角色记忆档案夹 -->
-<script src="js/modules/clawd_temperature.js?v=20261215t101"></script> <!-- 角色专属温度（clawd 滑块） -->
+<script src="js/modules/clawd_temperature.js?v=20261226audit2"></script> <!-- 角色专属温度（clawd 滑块） -->
 <!-- 云端离线保活：部署教程弹窗 -->
 <div id="cloud-ka-tutorial-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:14000; align-items:center; justify-content:center; padding:20px;">
     <div style="width:min(430px, 92vw); max-height:80vh; overflow-y:auto; background:#fff; border-radius:18px; padding:18px; box-shadow:0 12px 40px rgba(0,0,0,0.25);">
@@ -6638,8 +6623,8 @@ export default {
   },
 }</textarea>
 
-<script src="js/modules/notify.js?v=20261216nt1"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
-<script src="js/modules/mini_phone.js?v=20261226mp18"></script> <!-- 悬浮小手机：经典/灵动岛/霓虹直出，海豹/小恶魔点击放大亮屏后展开 -->
+<script src="js/modules/notify.js?v=20261226cp1"></script> <!-- 消息通知中心：后台消息→系统通知（免打扰/去重/Bark兜底） -->
+<script src="js/modules/mini_phone.js?v=20261227mp93"></script> <!-- 悬浮小手机：五种样式点击均放大亮屏后展开 -->
 <script src="js/modules/keep_alive.js?v=20261226my4"></script> <!-- 后台保活：振荡器/静音音频/画中画多通道 -->
 <script src="js/modules/settings_background.js?v=20261226my4"></script> <!-- 设置App「后台与保活」折叠组 -->
 <script src="js/modules/cloud_keepalive.js?v=20261211fs1"></script> <!-- 云端离线保活：Cloudflare Worker 定时生成 + Bark 推送 + 离线信箱回填 -->
@@ -6651,16 +6636,16 @@ export default {
 <script src="js/modules/alchemy.js?v=20261215al1"></script> <!-- 炼金术：正则 / HTML 模板（炼金术） -->
 <script src="js/modules/settings_presets.js?v=20261225sel2"></script> <!-- 预设管理 -->
 <script src="js/modules/click_effect.js?v=20261225cs1"></script> <!-- 全局点击特效：9 种样式（新增 ReactBits Click Spark「星芒火花」），美化 App 下拉选择 -->
-<script src="js/modules/paper_settings.js?v=20261225ps6"></script> <!-- 美化 App · 纸团设置（React Bits PaperCrumple 同款参数 + 实时预览） -->
-<script src="js/modules/settings_customize.js?v=20261226sn1"></script> <!-- 个性化与外观设置 -->
-<script src="js/modules/notification_skin.js?v=20261211fs1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
+<script src="js/modules/paper_settings.js?v=20261226hint1"></script> <!-- 美化 App · 纸团设置（React Bits PaperCrumple 同款参数 + 实时预览） -->
+<script src="js/modules/settings_customize.js?v=20261226cp2"></script> <!-- 个性化与外观设置 -->
+<script src="js/modules/notification_skin.js?v=20261226notif1"></script> <!-- 通知栏美化：自定义 CSS + 预设 -->
 
 <!-- [3. 独立功能模块 (Plugins)] -->
 <script src="js/modules/sticker.js?v=20261211fs1"></script>   <!-- 表情包管理系统 -->
 <script type="module" src="js/modules/worldbook_open.js?v=20261212po1"></script> <!-- 世界书：点卡片进入时的掀页动效 -->
-<script src="js/modules/journal.js?v=20261216b5"></script>   <!-- 回忆日记生成 -->
-<script src="js/modules/storage_html.js?v=20261218wb1"></script> <!-- 存储空间HTML注入 -->
-<script src="js/modules/storage.js?v=20261226iggrow1"></script>   <!-- 存储空间分析图表 -->
+<script src="js/modules/journal.js?v=20261226sum1"></script>   <!-- 回忆日记生成 -->
+<script src="js/modules/storage_html.js?v=20261227st1"></script> <!-- 存储空间HTML注入 -->
+<script src="js/modules/storage.js?v=20261227st1"></script>   <!-- 存储空间分析图表 -->
 <script src="js/modules/widgets.js"></script>   <!-- 桌面小组件设置 -->
 <script src="js/modules/widget_market.js?v=20261220wc1"></script> <!-- 小组件市场 -->
 <script src="js/modules/tutorial.js?v=20261218bak2"></script>  <!-- 教程、更新日志、GitHub备份 -->
@@ -6699,19 +6684,19 @@ export default {
 <script src="js/modules/tongye.js?v=20261226my4"></script> <!-- 同页：手帐日记本（角色选择 + iframe） -->
 <script src="js/modules/diary_app.js?v=20261226my4"></script> <!-- 日记 App：主屏日记入口（复用回忆日记） -->
 <script src="js/modules/blister_dropdown.js?v=20261211fs1"></script>
-<script src="js/modules/card_draw.js?v=20261211fs1"></script> <!-- 给你抽一张 · 卡片抽卡系统 -->
+<script src="js/modules/card_draw.js?v=20261226hint1"></script> <!-- 给你抽一张 · 卡片抽卡系统 -->
 <script src="js/modules/chat_note.js?v=20261225fl2"></script> <!-- 小纸条 · 纸团特效消息 -->
 <script src="js/modules/couple_widget.js?v=20261211fs1"></script> <!-- 桌面小组件 · 数据快照 -->
 <script src="js/modules/chat_toy.js?v=20261211fs1"></script> <!-- 玩具 · 功能集里的全屏老虎机 -->
 <script src="js/modules/crystal_ball.js?v=20261225cb7"></script>
 <script src="js/modules/glow_cursor.js?v=20261225mg18"></script> <!-- 光晕光标 · 魔法手势施法光轨 -->
-<script src="js/modules/chat_magic.js?v=20261225mg20"></script> <!-- 小小魔法 · 游戏抽屉 + 聊天魔法卡 -->
+<script src="js/modules/chat_magic.js?v=20261226loop1"></script> <!-- 小小魔法 · 游戏抽屉 + 聊天魔法卡 -->
 <script src="js/modules/chat_pet.js?v=20261212pt6"></script> <!-- 摸 · 功能集入口 -->
 <script src="js/modules/pet_fx.js?v=20261215phf"></script>
 <script src="js/modules/pet_stage.js?v=20261224ph1"></script> <!-- 摸 · 全屏舞台页 -->
 <script src="js/modules/pov_snap.js?v=20261211fs1"></script> <!-- TA视角截图 · 把对话打印成一张照片 --><script src="weather/corvus/weather.js?v=20261211fs1"></script> <!-- 真实天气读数：wttr.in 六态（corvus 仓库自带，未改动） -->
 <script src="js/lib/china-areas.js?v=20261211fs1"></script> <!-- 省市区三级数据（气象用，离线） -->
-<script src="js/modules/chat_weather.js?v=20261226cw1"></script> <!-- 气象功能（A/C/Phone 模式）· 天气图层与设置 · Open-Meteo 真实天气 + 城市点选 + 气象情绪独立区块 -->
+<script src="js/modules/chat_weather.js?v=20261226hint1"></script> <!-- 气象功能（A/C/Phone 模式）· 天气图层与设置 · Open-Meteo 真实天气 + 城市点选 + 气象情绪独立区块 -->
 <script src="js/modules/sound_watch.js?v=20261211fs1"></script> <!-- 通话环境音识别 -->
 <script src="js/modules/call_records.js?v=20261211fs1"></script> <!-- 通话记录模块 -->
 <script src="js/modules/call_memo.js?v=20261211fs1"></script> <!-- 通话记录·语音备忘录页面（功能集入口） -->
@@ -6726,10 +6711,10 @@ export default {
 <script src="js/modules/image-workshop/styles.js?v=20261212per4"></script>
 <script src="js/modules/image-workshop/rules.js?v=20261213clean1"></script>
 <script src="js/workshop.js?v=20261213api2"></script> <!-- 绘图工坊模块 -->
-<script src="js/modules/community.js?v=20261225cs3"></script> <!-- 社区模块 -->
+<script src="js/modules/community.js?v=20261226lazy1"></script> <!-- 社区模块 -->
 <script src="js/modules/function_panel_manager.js?v=20261223mg2"></script> <!-- 管理功能集 -->
 <script src="js/modules/sticker_manager.js?v=20261225cwx1"></script> <!-- 表情包管理页 -->
-<script src="js/modules/game_lobby.js?v=20261224gl11"></script> <!-- 游戏大厅：导入小游戏 + 选角色同玩 -->
+<script src="js/modules/game_lobby.js?v=20261226lazy1"></script> <!-- 游戏大厅：导入小游戏 + 选角色同玩 -->
 <script src="js/modules/chat_quick_menu.js?v=20261212qm3"></script> <!-- 聊天页「+」长按快捷菜单 -->
 <script src="js/modules/st_unlock.js"></script> <!-- 酒馆解锁模块 -->
 <!-- pp.js（5.4MB，占启动脚本量近 80%）改为启动后空闲时懒加载：js/modules/lazy_boot.js?v=20261217opt3；
@@ -6750,25 +6735,26 @@ export default {
 <script src="js/lib/strands/strands.js?v=20261225vs3"></script> <!-- React Bits Strands（MIT）：A 模式语音图标「光丝」动画 -->
 <script src="js/lib/sling-button/sling.js?v=20261225sl12"></script> <!-- React Bits SlingButton（MIT）：A 模式发送按钮「Sling 吊带」样式 -->
 <script src="js/modules/a_electric_border.js?v=20261225eb4"></script>
-<script src="js/modules/a_mode.js?v=20261226cot4"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
+<script src="js/modules/a_mode.js?v=20261226ns1"></script> <!-- A 模式：A 原生界面，数据走 B 链路 -->
 <script src="js/modules/chat_photo_stack.js?v=20261211fs1"></script> <!-- 聊天多图折叠组件（MIT, TheSAAADSalmon） -->
 <script src="js/modules/chat_pat.js?v=20261223pat3"></script> <!-- 拍一拍（仅 WECHAT 模式）：双击角色头像 -->
-<script src="js/modules/c_mode.js?v=20261226my4"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
+<script src="js/modules/chat_swipe_back.js?v=20261226swipe1"></script> <!-- 聊天页左边缘右滑返回聊天列表（简化版，只滑当前页） -->
+<script src="js/modules/c_mode.js?v=20261226chb1"></script> <!-- C 模式：purr 微信风聊天页，数据走 B 链路 -->
 <script src="js/modules/clawd_icons_data.js?v=20261211fs1"></script> <!-- 捉宠：clawd-icons 图标数据（MIT） -->
 <script src="js/modules/clawd400_data.js?v=20261225c400"></script> <!-- 捉宠：Clawd 400 像素动图数据（CC BY 4.0，Clawd 400 by 风花叶） -->
-<script src="js/modules/a_petx.js?v=20261226pet2"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
-<script src="js/modules/a_island.js?v=20261214is1"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
-<script src="js/modules/a_pages.js?v=20261211fs1"></script> <!-- A 模式：独立设置页 -->
-    <script src="js/modules/couple_space.js?v=20261226my4"></script> <!-- 情侣空间：邀请绑定 + 情侣券 -->
+<script src="js/modules/a_petx.js?v=20261226loop1"></script> <!-- A 模式：捉宠（小克）图鉴，依赖 pet/ 素材与 clawd-pool/pixel -->
+<script src="js/modules/a_island.js?v=20261226island3"></script> <!-- 灵动岛模拟：顶部胶囊养 island/ 六只小蟹 -->
+<script src="js/modules/a_pages.js?v=20261226hint1"></script> <!-- A 模式：独立设置页 -->
+    <script src="js/modules/couple_space.js?v=20261226lazy1"></script> <!-- 情侣空间：邀请绑定 + 情侣券 -->
     <script src="js/modules/couple_invite_card.js?v=20261222cp8"></script> <!-- 情侣空间：聊天邀请卡（待回应·已拒绝·已开通·已解绑） -->
     <script src="js/modules/couple_coupon_card.js?v=20261223cp16"></script> <!-- 情侣空间：聊天 H5 情侣券卡 -->
     <script src="js/modules/couple_anniv_hint.js?v=20261223ah1"></script> <!-- 情侣空间：聊天里识别纪念日并提示加入 -->
 <script src="js/modules/app_store.js?v=20261221as11"></script> <!-- App Store：糯叽机微应用导入/主屏/运行容器 -->
-<script src="js/modules/lazy_apps.js?v=20261226case2"></script>
+<script src="js/modules/lazy_apps.js?v=20261227mail9"></script>
 <script src="js/modules/page_presets.js?v=20261218pp5"></script>
-    <script src="js/main.js?v=20261224bootflash1"></script>
-<script src="js/modules/loading_animations.js?v=20261225clean1"></script> <!-- 全局加载动画接管器 -->
-<script src="js/modules/lazy_boot.js?v=20261224wb4"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
+    <script src="js/main.js?v=20261226push3"></script>
+<script src="js/modules/loading_animations.js?v=20261226ld4"></script> <!-- 全局加载动画接管器 -->
+<script src="js/modules/lazy_boot.js?v=20261226pf1"></script> <!-- 启动提速：pp.js/sfx_data 等大模块延后到首屏空闲时再加载 -->
      <!-- 主入口：初始化(init)、全局事件监听 -->
 
 <!-- 非关键 CDN：全部 body 末尾 defer+async，不阻塞 DOMContentLoaded 和渲染 -->
@@ -6796,17 +6782,17 @@ export default {
   })();
 "></script>
 <!-- Liquid Glass：参考站 GlassButton 原版引擎（engine.ts / dom-snapshot.ts 的浏览器版） -->
-<script src="js/lib/liquid-glass-engine.js?v=20261211fs1"></script>
+<script src="js/lib/liquid-glass-engine.js?v=20261226gp1"></script>
 <script src="js/lib/liquid-glass-dom.js?v=20261211fs1"></script>
-<script src="js/lib/liquid-glass.js?v=20261211fs1"></script>
+<script src="js/lib/liquid-glass.js?v=20261226press1"></script>
 <script src="js/lib/glass-menu.js?v=20261211fs1"></script><!-- 原版 GlassMenu（grow 型 GlassPopup）移植：玻璃按钮长成菜单 -->
 <script src="js/lib/glass-search.js?v=20261211fs1"></script>
-<script src="js/lib/glass-a.js?v=20261225white4"></script><!-- A 模式：输入条 = GlassInput 字段玻璃，发送键 = GlassButton -->
-<script src="js/lib/glass-settings.js?v=20261225lg6"></script><!-- Claude 角色设置：卡片液态玻璃（磨砂/通透） -->
+<script src="js/lib/glass-a.js?v=20261226ns1"></script><!-- A 模式：输入条 = GlassInput 字段玻璃，发送键 = GlassButton -->
+<script src="js/lib/glass-settings.js?v=20261226gp3"></script><!-- Claude 角色设置：卡片液态玻璃（磨砂/通透） -->
 <!-- 原版 GlassSearch 移植：搜索字段 + 图层水滴 + 结果长在下巴里 -->
 <script src="js/lib/liquid-glass-runtime.js?v=20261211fs1"></script>
 <script src="js/lib/liquidglass-range.js?v=20261225lgrskip2"></script>
-<script src="js/lib/wake-slider.js?v=20261225wk1"></script><!-- Claude 角色设置滑杆：Wake Slider 细条 -->
+<script src="js/lib/wake-slider.js?v=20261226pf1"></script><!-- Claude 角色设置滑杆：Wake Slider 细条 -->
 <script src="js/lib/thought-line.js?v=20261226tl8"></script><!-- 微信模式思维链样式：Thought Line -->
 <script>
 (function () {
@@ -6837,7 +6823,6 @@ export default {
     </div>
     <textarea class="wb-expand-textarea" id="wb-expand-textarea" spellcheck="false"></textarea>
 </div>
-  <script src="js/native-bridge.js"></script>
 </body>
 </html>
 

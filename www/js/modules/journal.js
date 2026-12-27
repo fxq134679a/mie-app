@@ -549,6 +549,11 @@ function setupMemoryJournalScreen() {
             if (window.MemoryCore) jrMemorySync(chat);
             await saveData();
 
+            // 先清掉加载卡片和生成状态，再重绘列表（否则 renderJournalCards 会把「正在生成总结」卡片重新插回去）
+            const gCard = document.getElementById('journal-generating-card');
+            if (gCard) gCard.remove();
+            isGenerating = false;
+            generatingChatId = null;
             renderJournalList();
             showToast('总结合并完成！');
 
@@ -2248,7 +2253,7 @@ function buildJournalCard(journal, opts = {}) {
 // 已在 renderDiaryMonthView 上方声明
 
 async function generateJournal(start, end, includeFavorited = false) {
-    showToast('正在生成日记，请稍候...');
+    showToast('正在总结，请稍候...');
     
     // 显示列表占位卡片
     const container = document.getElementById('journal-list-container');
@@ -2295,15 +2300,44 @@ async function generateJournal(start, end, includeFavorited = false) {
         // 2. 【新增】精准剔除 thinking 消息
         // 你的 chat_ai.js 中生成的思考消息带有 isThinking: true 属性
         // 即使它们包含在上下文里，我们也在生成日记前把它们扔掉
-        messagesToSummarize = messagesToSummarize.filter(m => !m.isThinking);
+        messagesToSummarize = messagesToSummarize.filter(m => !m.isThinking && !m.isStatusUpdate);
 
         // 3. 【可选保险】防止只有标签没有属性的情况（针对旧历史记录）
         // 如果你担心以前的历史记录里有 thinking 标签但没有 isThinking 属性，可以加一步正则清洗
+        // 同时把回复里残留的状态栏块也清掉：总结只读取真正的聊天对话内容
+        const _summaryStatusPatterns = [];
+        const _summaryStatusCfg = (typeof getStatusConfig === 'function') ? getStatusConfig(chat) : ((chat && chat.statusPanel) || {});
+        if (_summaryStatusCfg && _summaryStatusCfg.regexPattern) _summaryStatusPatterns.push(_summaryStatusCfg.regexPattern);
+        if (chat && chat.statusPanel && chat.statusPanel.regexPattern && !_summaryStatusPatterns.includes(chat.statusPanel.regexPattern)) {
+            _summaryStatusPatterns.push(chat.statusPanel.regexPattern);
+        }
+        const _stripSummaryStatusBlocks = (text) => {
+            let out = String(text || '');
+            _summaryStatusPatterns.forEach(rawPattern => {
+                try {
+                    let pattern = rawPattern;
+                    let flags = 'gs';
+                    const matchParts = pattern.match(/^\/(.*?)\/([a-z]*)$/);
+                    if (matchParts) {
+                        pattern = matchParts[1];
+                        flags = matchParts[2] || 'gs';
+                        if (!flags.includes('g')) flags += 'g';
+                        if (!flags.includes('s')) flags += 's';
+                    }
+                    out = out.replace(new RegExp(pattern, flags), '');
+                } catch (e) { /* 状态栏正则无效时跳过，不影响总结 */ }
+            });
+            return out.trim();
+        };
         messagesToSummarize.forEach(m => {
             if (m.content && typeof m.content === 'string') {
-               m.content = m.content.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+                let cleaned = m.content.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+                cleaned = _stripSummaryStatusBlocks(cleaned);
+                m.content = cleaned;
             }
         });
+        // 清掉状态栏后变空的消息不再塞进总结提示词
+        messagesToSummarize = messagesToSummarize.filter(m => m && (m.content === undefined || String(m.content).trim() !== ''));
 
         let worldBooksContent = '';
         let summaryPrompt = '';
@@ -2552,6 +2586,11 @@ async function generateJournal(start, end, includeFavorited = false) {
             try { window.MemoryPanel.maybeAutoReview(chat); } catch (e) { }
         }
 
+        // 先清掉加载卡片和生成状态，再重绘列表（否则 renderJournalCards 会把「正在生成总结」卡片重新插回去）
+        const gCard = document.getElementById('journal-generating-card');
+        if (gCard) gCard.remove();
+        isGenerating = false;
+        generatingChatId = null;
         renderJournalList();
         showToast('新总结已生成！');
 
@@ -2713,6 +2752,11 @@ async function generateDiary() {
         });
         await saveData();
 
+        // 先清掉加载卡片和生成状态，再重绘列表
+        const gCard = document.getElementById('journal-generating-card');
+        if (gCard) gCard.remove();
+        isGenerating = false;
+        generatingChatId = null;
         renderJournalList();
         showToast('日记写好啦！');
     } catch (error) {

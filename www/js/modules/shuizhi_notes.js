@@ -248,7 +248,17 @@
             new MutationObserver(scheduleAvatars).observe(screen, { attributes: true, attributeFilter: ['class'] });
         }
         // 兜底：头像更新后若未触发列表重绘，仍然能同步
-        setInterval(scheduleAvatars, 4000);
+        // 只在聊天列表真的在屏幕上时才开 4 秒兜底闹钟；切走就关掉，不后台空转
+        var __szTimer = 0;
+        function __szSync() {
+            var scr = document.getElementById('chat-list-screen');
+            var on = !!(scr && scr.classList.contains('active'));
+            if (on && !__szTimer) __szTimer = setInterval(scheduleAvatars, 4000);
+            else if (!on && __szTimer) { clearInterval(__szTimer); __szTimer = 0; }
+            if (on) scheduleAvatars();
+        }
+        document.addEventListener('mie:screen-changed', __szSync);
+        __szSync();
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) scheduleAvatars();
         });

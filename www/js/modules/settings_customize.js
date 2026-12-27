@@ -31,7 +31,8 @@ function getMieSplashConfig() {
     return {
         enabled: cfg.enabled !== false,
         durationMs: ms,
-        stayUntilEnter: cfg.stayUntilEnter === true,
+        // 开屏不再提供「停留时间 / 不自动消失」设置：固定为不自动消失，停留到用户点击进入
+        stayUntilEnter: true,
         bg: typeof cfg.bg === 'string' ? cfg.bg : '',
         // null 表示没自定义，界面回退到默认文案
         quotes: Array.isArray(cfg.quotes)
@@ -190,21 +191,13 @@ function refreshSplashStyleUI() {
     const cfg = getMieSplashConfig();
     const style = cfg.splashStyle === 'ios7' ? 'ios7' : (cfg.splashStyle === 'rain' ? 'rain' : 'ripple');
     document.querySelectorAll('#splash-style-seg .splash-style-btn').forEach(btn => {
-        const on = btn.dataset.style === style;
-        btn.style.background = on ? '#fff' : 'transparent';
-        btn.style.color = on ? '#111' : '#888';
-        btn.style.boxShadow = on ? '0 1px 4px rgba(0,0,0,0.16)' : 'none';
+        btn.classList.toggle('active', btn.dataset.style === style);
+    });
+    document.querySelectorAll('.splash-ripple-only-row').forEach(el => {
+        el.style.display = style === 'ripple' ? '' : 'none';
     });
     const only = document.getElementById('splash-ripple-only');
     if (only) only.style.display = style === 'ripple' ? '' : 'none';
-    const tip = document.getElementById('splash-duration-tip');
-    if (tip) {
-        tip.textContent = style === 'ios7'
-            ? '到时间后自动淡出；点开屏上的「slide to unlock」可提前进入'
-            : (style === 'rain'
-                ? '到时间后自动淡出；轻触开屏玻璃可提前进入'
-                : '到时间后自动淡出；点开屏上的 ENTER 可提前结束');
-    }
 }
 
 function fillMieSplashTextInputs() {
@@ -258,21 +251,14 @@ function saveMieSplashTextFromUI(silent) {
         introCn: cnEl ? cnEl.value.trim().slice(0, 60) : '',
         title: titleEl ? titleEl.value.trim().slice(0, 16) : ''
     });
-    if (ok && !silent) showToast('开屏文字已保存，点“预览开屏”看看');
+    if (ok && !silent) showToast('开屏文字已保存');
     return ok;
 }
 
 function openMieSplashSettings() {
     const cfg = getMieSplashConfig();
     const toggle = document.getElementById('splash-enabled-toggle');
-    const slider = document.getElementById('splash-duration-slider');
-    const label = document.getElementById('splash-duration-value');
-    const stayToggle = document.getElementById('splash-stay-toggle');
     if (toggle) toggle.checked = cfg.enabled;
-    if (slider) slider.value = String(Math.round(cfg.durationMs / 1000));
-    if (label) label.textContent = Math.round(cfg.durationMs / 1000) + ' 秒';
-    if (stayToggle) stayToggle.checked = cfg.stayUntilEnter;
-    updateSplashDurationUI(cfg.stayUntilEnter);
     const clockToggle = document.getElementById('splash-clock-toggle');
     if (clockToggle) clockToggle.checked = cfg.clockOn;
     const rippleToggle = document.getElementById('splash-ripple-toggle');
@@ -284,20 +270,10 @@ function openMieSplashSettings() {
     refreshSplashRevealUI();
     refreshSplashClockUI();
     const modal = document.getElementById('splash-settings-modal');
-    if (modal) modal.classList.add('visible');
-}
-
-function updateSplashDurationUI(stayOn) {
-    const slider = document.getElementById('splash-duration-slider');
-    const label = document.getElementById('splash-duration-value');
-    const durationGroup = slider ? slider.closest('.form-group') : null;
-    if (stayOn) {
-        if (slider) slider.disabled = true;
-        if (label) label.textContent = '—';
-        if (durationGroup) durationGroup.style.opacity = '0.45';
-    } else {
-        if (slider) slider.disabled = false;
-        if (durationGroup) durationGroup.style.opacity = '';
+    if (modal) {
+        modal.classList.add('visible');
+        const body = modal.querySelector('.mie-sp-body');
+        if (body) body.scrollTop = 0;
     }
 }
 
@@ -447,13 +423,6 @@ function setupCustomizeApp() {
             openGlobalCssManageModal();
         }
 
-        if (target.matches('#notif-css-apply-btn')) {
-            const ta = document.getElementById('notif-css-editor');
-            applyNotificationCss(ta ? ta.value : '', true);
-            showToast('通知栏样式已应用');
-            return;
-        }
-
         if (target.matches('#notif-css-save-btn')) {
             saveNotificationCssPreset();
             return;
@@ -542,6 +511,14 @@ function setupCustomizeApp() {
         }
 
         // === 开屏动画设置 ===
+        // 开屏设置页：折叠分组展开 / 收起
+        const spFoldHead = target.closest('.mie-sp-fold-head');
+        if (spFoldHead) {
+            const fold = spFoldHead.closest('.mie-sp-fold');
+            if (fold) fold.classList.toggle('open');
+            return;
+        }
+
         if (target.closest && target.closest('#splash-style-seg .splash-style-btn')) {
             const btn = target.closest('#splash-style-seg .splash-style-btn');
             const rawStyle = btn.dataset.style;
@@ -557,12 +534,12 @@ function setupCustomizeApp() {
             // 先把当前文字/滑块/开关写进去，预览才和下次打开一致
             const previewStyle = getMieSplashConfig().splashStyle;
             if (previewStyle === 'ripple' && !saveMieSplashTextFromUI(true)) return;
-            const slider = document.getElementById('splash-duration-slider');
             const toggle = document.getElementById('splash-enabled-toggle');
             const clockToggle = document.getElementById('splash-clock-toggle');
             const rippleToggle = document.getElementById('splash-ripple-toggle');
             saveMieSplashConfig({
-                durationMs: (Number(slider && slider.value) || 7) * 1000,
+                durationMs: MIE_SPLASH_DEFAULT_MS,
+                stayUntilEnter: true,
                 enabled: toggle ? toggle.checked : true,
                 clockOn: clockToggle ? clockToggle.checked : false,
                 rippleOn: rippleToggle ? rippleToggle.checked : false
@@ -645,12 +622,6 @@ function setupCustomizeApp() {
             await saveData();
             setupHomeScreen();
         }
-    });
-
-    document.body.addEventListener('input', async (e) => {
-        if (e.target.id !== 'splash-duration-slider') return;
-        const label = document.getElementById('splash-duration-value');
-        if (label) label.textContent = e.target.value + ' 秒';
     });
 
     document.body.addEventListener('change', async (e) => {
@@ -752,21 +723,9 @@ function setupCustomizeApp() {
         }
 
         // === 开屏动画设置 ===
-        if (e.target.id === 'splash-duration-slider') {
-            saveMieSplashConfig({ durationMs: (Number(e.target.value) || 7) * 1000 });
-            return;
-        }
-
         if (e.target.id === 'splash-enabled-toggle') {
             saveMieSplashConfig({ enabled: e.target.checked });
             showToast(e.target.checked ? '打开应用时会显示开屏动画' : '已关闭开屏动画');
-            return;
-        }
-
-        if (e.target.id === 'splash-stay-toggle') {
-            saveMieSplashConfig({ stayUntilEnter: e.target.checked });
-            updateSplashDurationUI(e.target.checked);
-            showToast(e.target.checked ? '开屏将一直显示，直到点击 ENTER' : '已恢复自动倒计时');
             return;
         }
 
@@ -782,7 +741,7 @@ function setupCustomizeApp() {
         if (e.target.id === 'splash-clock-toggle') {
             saveMieSplashConfig({ clockOn: e.target.checked });
             updateSplashClockGroupUI();
-            showToast(e.target.checked ? '开屏会显示锁屏时钟，点「预览开屏」看看' : '已关闭锁屏时钟');
+            showToast(e.target.checked ? '已开启锁屏时钟' : '已关闭锁屏时钟');
             return;
         }
 
@@ -817,7 +776,7 @@ function setupCustomizeApp() {
                     showToast('图片太大了，换一张小一点的吧');
                 } else if (saveMieSplashConfig({ bg: dataUrl })) {
                     refreshMieSplashBgPreview();
-                    showToast('背景图已更新，点“预览开屏”看看');
+                    showToast('背景图已更新');
                 }
             } catch (error) {
                 console.error('[Splash] 背景处理失败', error);
@@ -1004,7 +963,7 @@ window.SoundCenter = {
             html += `<option value="${csEsc(currentUrl)}" selected>当前自定义音频</option>`;
         }
         if (!list.length) {
-            html += '<option value="" disabled>先到预设库上传一个</option>';
+            html += '<option value="" disabled>暂无预设</option>';
         }
         list.forEach((p, i) => {
             html += `<option value="p:${i}"${i === idx ? ' selected' : ''}>${csEsc(p.name)}</option>`;
@@ -1045,10 +1004,8 @@ window.SoundCenter = {
         const wrap = document.getElementById('sound-preset-list');
         if (!wrap) return;
         const list = this.presets();
-        const tip = document.getElementById('sound-preset-tip');
-        if (tip) tip.style.display = list.length ? 'none' : '';
         if (!list.length) {
-            wrap.innerHTML = '<div class="ss-preset-empty">还没有预设，上传一个音频就能用了</div>';
+            wrap.innerHTML = '';
             return;
         }
         wrap.innerHTML = list.map((p, i) => `
@@ -1401,13 +1358,12 @@ function openFontUrlAddModal() {
                     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"></path><path d="M7 9l5-5 5 5"></path><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path></svg>
                 </button>
                 <h3 style="margin:0 36px 6px 0;font-size:calc(16px * var(--app-font-scale,1));color:#000;">添加字体链接</h3>
-                <div id="font-url-add-single-tip" style="font-size:calc(12px * var(--app-font-scale,1));color:#555;margin-bottom:12px;">填入字体文件链接（ttf / woff / woff2 / otf），再给它起个名字</div>
                 <div id="font-url-add-single-box">
-                    <input type="url" id="font-url-add-url" autocomplete="off" placeholder="字体链接，例如 https://.../font.woff2" style="${inputStyle}">
+                    <input type="url" id="font-url-add-url" autocomplete="off" placeholder="https://.../font.woff2" style="${inputStyle}">
                     <input type="text" id="font-url-add-name" maxlength="24" autocomplete="off" placeholder="字体名字" style="${inputStyle.replace('margin-bottom:10px;','')}">
                 </div>
                 <div id="font-url-add-batch-box" style="display:none;">
-                    <div style="font-size:calc(12px * var(--app-font-scale,1));color:#555;margin-bottom:10px;line-height:1.6;">每行一个字体，格式：字体名字紧跟字体链接（中间不用空格），例如：<br><span style="color:#000;word-break:break-all;">南瓜奶油莓莓卷https://example.com/font.ttf</span></div>
+                    <div style="font-size:calc(12px * var(--app-font-scale,1));color:#555;margin-bottom:10px;line-height:1.6;">字体名字紧跟链接，每行一个：<br><span style="color:#000;word-break:break-all;">南瓜奶油莓莓卷https://example.com/font.ttf</span></div>
                     <textarea id="font-url-add-batch-text" rows="6" autocomplete="off" spellcheck="false" placeholder="字体名字https://.../font.ttf&#10;另一个名字https://.../font2.woff2" style="${inputStyle.replace('margin-bottom:10px;','')}resize:vertical;min-height:110px;line-height:1.55;font-family:inherit;"></textarea>
                 </div>
                 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
@@ -1806,7 +1762,6 @@ function renderCustomizeForm() {
             '</select>' +
         '</div>' +
         '<div id="mf-preview" style="position:relative; height:150px; border-radius:14px; overflow:hidden; background:#111113; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; cursor:crosshair;">' +
-            '<span id="mf-preview-hint" style="position:absolute; left:0; right:0; bottom:12px; z-index:3; text-align:center; font-size:calc(11px * var(--app-font-scale, 1)); letter-spacing:1.5px; color:rgba(255,255,255,.5); pointer-events:none; transition:opacity .4s ease;">按住这里滑动试试</span>' +
         '</div>' +
         '<div style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; line-height:1.5; padding:0 2px;">每个魔法有自己专属的光效：上面选哪个魔法，下面就只改哪个魔法（每个魔法分开保存）。</div>' +
     '</div>';
@@ -1875,7 +1830,6 @@ function renderCustomizeForm() {
     const mcPreviewHTML = () => '<div class="island-cfg-row" style="flex-direction:column; align-items:stretch; gap:8px;">' +
         '<span class="island-cfg-label">粒子预览（按住粒子团拨动它）</span>' +
         '<div id="mc-preview" style="position:relative; height:170px; border-radius:14px; overflow:hidden; background:#111113; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;">' +
-            '<span id="mc-preview-hint" style="position:absolute; left:0; right:0; bottom:10px; z-index:3; text-align:center; font-size:calc(11px * var(--app-font-scale, 1)); letter-spacing:1.5px; color:rgba(255,255,255,.42); pointer-events:none; transition:opacity .4s ease;">按住粒子团拨动它</span>' +
         '</div>' +
         '<div style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; line-height:1.5; padding:0 2px;">选魔法界面里每个魔法就是一团这样的发光尘埃粒子（Crystalized Ball 里面那种粒子，不带球框和圆弧）：上面选哪个魔法，下面这些就只改哪一团（每个魔法分开保存）。</div>' +
     '</div>';
@@ -2105,15 +2059,22 @@ function renderCustomizeForm() {
                 <span class="collapsible-arrow">›</span>
             </div>
             <div class="collapsible-content">
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                    <textarea id="notif-css-editor" rows="8" placeholder="在此输入通知栏 CSS 代码，留空恢复默认..." style="width:100%; box-sizing:border-box; border:1px solid #eee; border-radius:8px; padding:9px; font-family:monospace; font-size:calc(12px * var(--app-font-scale, 1)); line-height:1.6; resize:vertical;"></textarea>
-                    <div style="display:flex;justify-content:flex-end;gap:5px;margin-top:5px;flex-wrap:wrap;">
+                <div class="notif-css-panel">
+                    <label for="notif-css-file" class="notif-css-upload" title="上传 TXT / CSS" aria-label="上传 TXT / CSS">
+                        <span class="notif-css-upload-icon"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
+                        <span class="notif-css-upload-text">
+                            <span class="notif-css-upload-title">上传 CSS 文件</span>
+                            <span class="notif-css-upload-sub">支持 .txt / .css，上传后自动应用</span>
+                        </span>
+                        <span class="notif-css-upload-arrow">›</span>
+                    </label>
+                    <input type="file" id="notif-css-file" accept=".txt,.css,text/plain,text/css" style="display:none;">
+                    <div class="notif-css-preset-row">
                         <select id="notif-css-preset-select" class="mono-select"><option value="">选择预设</option></select>
                         <button type="button" id="notif-css-manage-btn" class="mono-btn">管理</button>
-                        <button type="button" id="notif-css-save-btn" class="mono-btn">保存</button>
-                        <input type="file" id="notif-css-file" accept=".txt,.css,text/plain,text/css" style="display:none;">
-                        <label for="notif-css-file" class="mono-btn notif-css-import-icon" title="导入 TXT / CSS" aria-label="导入 TXT / CSS"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></label>
-                        <button type="button" id="notif-css-apply-btn" class="mono-btn">应用</button>
+                    </div>
+                    <div class="notif-css-actions">
+                        <button type="button" id="notif-css-save-btn" class="mono-btn">保存为预设</button>
                         <button type="button" id="notif-css-reset-btn" class="mono-btn">恢复默认</button>
                     </div>
                 </div>
@@ -2292,11 +2253,11 @@ function renderCustomizeForm() {
             this._updateArrow();
         },
         _isEnabled: function () {
-            const toggle = document.getElementById('island-toggle');
+            const toggle = container.querySelector('#island-toggle');
             return toggle ? toggle.checked : false;
         },
         _updateVisibility: function () {
-            const panel = document.getElementById('island-fake-cfg');
+            const panel = container.querySelector('#island-fake-cfg');
             if (!panel) return;
             // 开关未开时强制隐藏；开关打开才根据展开状态决定
             if (!this._isEnabled()) {
@@ -2308,7 +2269,7 @@ function renderCustomizeForm() {
             this._updateArrow();
         },
         _updateArrow: function () {
-            const arrow = document.getElementById('island-expand-arrow');
+            const arrow = container.querySelector('#island-expand-arrow');
             if (!arrow) return;
             if (!this._isEnabled()) {
                 // 开关没开：箭头淡化
@@ -2366,136 +2327,126 @@ function renderCustomizeForm() {
     if (!document.getElementById('splash-settings-modal')) {
         const modalsHTML = `
 
-        <!-- 开屏动画设置模态框 -->
-        <div id="splash-settings-modal" class="modal-overlay">
-            <div class="modal-window" style="max-height: 80vh; overflow-y: auto;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                    <h3 style="margin: 0;">开屏动画</h3>
-                    <button class="icon-btn-simple" onclick="document.getElementById('splash-settings-modal').classList.remove('visible')">✕</button>
-                </div>
-
-                <div class="form-group" style="margin-top: 2px;">
-                    <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; display:block; margin-bottom:8px;">样式</label>
-                    <div id="splash-style-seg" style="display:flex; gap:4px; background:#f2f2f4; border-radius:11px; padding:3px;">
-                        <button type="button" class="splash-style-btn" data-style="ripple" style="flex:1; border:0; border-radius:8px; padding:8px 0; font-size:calc(12px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; background:#fff; color:#111; box-shadow:0 1px 4px rgba(0,0,0,0.16); transition:all .15s;">涟漪</button>
-                        <button type="button" class="splash-style-btn" data-style="ios7" style="flex:1; border:0; border-radius:8px; padding:8px 0; font-size:calc(12px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; background:transparent; color:#888; transition:all .15s;">iOS 7</button>
-                        <button type="button" class="splash-style-btn" data-style="rain" style="flex:1; border:0; border-radius:8px; padding:8px 0; font-size:calc(12px * var(--app-font-scale, 1)); font-weight:600; cursor:pointer; background:transparent; color:#888; transition:all .15s;">雨滴玻璃</button>
-                    </div>
-                </div>
-
-                <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom: 1px solid #f5f5f5;">
-                    <div>
-                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">显示开屏动画</label>
-                        <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">关闭后打开应用不再显示</p>
-                    </div>
-                    <label class="kkt-switch">
-                        <input type="checkbox" id="splash-enabled-toggle">
-                        <span class="kkt-slider"></span>
-                    </label>
-                </div>
-
-                <div class="form-group" style="margin-top: 14px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">停留时间</label>
-                        <span id="splash-duration-value" style="color:#3d7ea6; font-weight:bold; font-size:calc(14px * var(--app-font-scale, 1));">7 秒</span>
-                    </div>
-                    <input type="range" id="splash-duration-slider" min="3" max="20" step="1" value="7" style="width:100%; accent-color: var(--primary-color);">
-                    <p id="splash-duration-tip" style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">到时间后自动淡出；点开屏上的 ENTER 可提前结束</p>
-                </div>
-
-                <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom: 1px solid #f5f5f5;">
-                    <div>
-                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">不自动消失</label>
-                    </div>
-                    <label class="kkt-switch">
-                        <input type="checkbox" id="splash-stay-toggle">
-                        <span class="kkt-slider"></span>
-                    </label>
-                </div>
-
-                <div id="splash-ripple-only">
-                <div class="form-group" style="margin-top: 16px; border-top: 1px solid #f5f5f5; padding-top: 14px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
-                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">开屏文字</label>
-                        <button type="button" id="splash-reset-text-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px;">恢复默认文字</button>
-                    </div>
-
-                    <label for="splash-quotes-input" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; display:block; margin-bottom:4px;">擦开后显示的文字</label>
-                    <textarea id="splash-quotes-input" rows="7" placeholder="起雾了。&#10;你在玻璃那边，我在这边。" style="width:100%; border:1px solid #eee; border-radius:8px; padding:10px; font-size:calc(13px * var(--app-font-scale, 1)); line-height:1.6; resize:vertical; box-sizing:border-box;"></textarea>
-                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">空一行分一段，最多 12 段；每段会散在雾后不同位置。</p>
-
-                    <div style="display:flex; gap:8px; margin-top:10px;">
-                        <div style="flex:1;">
-                            <label for="splash-intro-en" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; display:block; margin-bottom:4px;">左上角英文提示</label>
-                            <input type="text" id="splash-intro-en" maxlength="60" placeholder="TOUCH THE GLASS." style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:calc(13px * var(--app-font-scale, 1)); box-sizing:border-box;">
+<!-- 开屏动画：全屏设置页（统一白底浅粉，同「加载动画」） -->
+        <div id="splash-settings-modal" class="modal-overlay full-screen-modal">
+            <div class="modal-window mie-sp-page" role="dialog" aria-label="开屏动画">
+                <header class="app-header mie-sp-header">
+                    <button type="button" class="back-btn mie-sp-back" aria-label="返回" onclick="document.getElementById('splash-settings-modal').classList.remove('visible')">
+                        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div class="title-container"><h1 class="title">开屏动画</h1></div>
+                    <button type="button" id="splash-preview-btn" class="mie-sp-preview-btn">预览</button>
+                </header>
+                <div class="mie-sp-body">
+                    <div class="mie-sp-card">
+                        <div class="mie-sp-row">
+                            <label for="splash-enabled-toggle">显示开屏动画</label>
+                            <label class="kkt-switch">
+                                <input type="checkbox" id="splash-enabled-toggle">
+                                <span class="kkt-slider"></span>
+                            </label>
                         </div>
-                        <div style="flex:1;">
-                            <label for="splash-intro-cn" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; display:block; margin-bottom:4px;">左上角中文提示</label>
-                            <input type="text" id="splash-intro-cn" maxlength="60" placeholder="用手指擦开这层雾。" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:calc(13px * var(--app-font-scale, 1)); box-sizing:border-box;">
+                        <div class="mie-sp-row mie-sp-col">
+                            <span class="mie-sp-label">样式</span>
+                            <div id="splash-style-seg" class="mie-sp-seg">
+                                <button type="button" class="splash-style-btn active" data-style="ripple">涟漪</button>
+                                <button type="button" class="splash-style-btn" data-style="ios7">iOS 7</button>
+                                <button type="button" class="splash-style-btn" data-style="rain">雨滴玻璃</button>
+                            </div>
+                        </div>
+                        <div class="mie-sp-row splash-ripple-only-row">
+                            <label for="splash-ripple-toggle">水波纹特效</label>
+                            <label class="kkt-switch">
+                                <input type="checkbox" id="splash-ripple-toggle">
+                                <span class="kkt-slider"></span>
+                            </label>
                         </div>
                     </div>
 
-                    <div style="margin-top:10px;">
-                        <label for="splash-title-input" style="font-size:calc(12px * var(--app-font-scale, 1)); color:#666; display:block; margin-bottom:4px;">手写标题</label>
-                        <input type="text" id="splash-title-input" maxlength="16" placeholder="Mist" style="width:100%; border:1px solid #eee; border-radius:8px; padding:8px 10px; font-size:calc(13px * var(--app-font-scale, 1)); box-sizing:border-box;">
-                        <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">建议用英文；留空则不显示。</p>
+                    <div id="splash-ripple-only">
+                        <!-- 开屏文字（折叠） -->
+                        <section class="mie-sp-fold" id="splash-fold-text">
+                            <button type="button" class="mie-sp-fold-head">
+                                <span>开屏文字</span>
+                                <span class="mie-sp-fold-arrow">›</span>
+                            </button>
+                            <div class="mie-sp-fold-body">
+                                <label class="mie-sp-field-label" for="splash-quotes-input">擦开文字</label>
+                                <textarea id="splash-quotes-input" rows="6" placeholder="起雾了。&#10;你在玻璃那边，我在这边。" class="mie-sp-textarea"></textarea>
+                                <div class="mie-sp-grid2">
+                                    <div>
+                                        <label class="mie-sp-field-label" for="splash-intro-en">英文提示</label>
+                                        <input type="text" id="splash-intro-en" maxlength="60" placeholder="TOUCH THE GLASS." class="mie-sp-input">
+                                    </div>
+                                    <div>
+                                        <label class="mie-sp-field-label" for="splash-intro-cn">中文提示</label>
+                                        <input type="text" id="splash-intro-cn" maxlength="60" placeholder="用手指擦开这层雾。" class="mie-sp-input">
+                                    </div>
+                                </div>
+                                <label class="mie-sp-field-label" for="splash-title-input">手写标题</label>
+                                <input type="text" id="splash-title-input" maxlength="16" placeholder="Mist" class="mie-sp-input">
+                                <div class="mie-sp-actions">
+                                    <button type="button" id="splash-reset-text-btn" class="mie-sp-btn">恢复默认</button>
+                                    <button type="button" id="splash-save-text-btn" class="mie-sp-btn mie-sp-btn-primary">保存文字</button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- 擦开底色（折叠） -->
+                        <section class="mie-sp-fold" id="splash-fold-reveal">
+                            <button type="button" class="mie-sp-fold-head">
+                                <span>擦开底色</span>
+                                <span class="mie-sp-fold-arrow">›</span>
+                            </button>
+                            <div class="mie-sp-fold-body">
+                                <div id="splash-reveal-swatches" class="mie-sp-swatches"></div>
+                                <div class="mie-sp-actions">
+                                    <button type="button" id="splash-reset-reveal-btn" class="mie-sp-btn">恢复默认</button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- 锁屏时钟（折叠） -->
+                        <section class="mie-sp-fold" id="splash-fold-clock">
+                            <button type="button" class="mie-sp-fold-head">
+                                <span>锁屏时钟</span>
+                                <span class="mie-sp-fold-arrow">›</span>
+                            </button>
+                            <div class="mie-sp-fold-body">
+                                <div class="mie-sp-row mie-sp-row-inner">
+                                    <label for="splash-clock-toggle">显示时钟</label>
+                                    <label class="kkt-switch">
+                                        <input type="checkbox" id="splash-clock-toggle">
+                                        <span class="kkt-slider"></span>
+                                    </label>
+                                </div>
+                                <div id="splash-clock-color-group">
+                                    <div class="mie-sp-row-split" style="margin: 6px 0 10px;">
+                                        <span class="mie-sp-label">时钟颜色</span>
+                                        <button type="button" id="splash-reset-clock-btn" class="mie-sp-mini-btn">玻璃白</button>
+                                    </div>
+                                    <div id="splash-clock-swatches" class="mie-sp-swatches"></div>
+                                </div>
+                            </div>
+                        </section>
                     </div>
 
-                    <button type="button" id="splash-save-text-btn" class="btn btn-primary btn-small" style="width:100%; margin-top:10px;">保存文字</button>
-                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:6px 0 0;">换文字后会改用系统衬线字体（原字体只包含默认文案的字形）。</p>
+                    <!-- 背景图（折叠） -->
+                    <section class="mie-sp-fold" id="splash-fold-bg">
+                        <button type="button" class="mie-sp-fold-head">
+                            <span>背景图</span>
+                            <span class="mie-sp-fold-arrow">›</span>
+                        </button>
+                        <div class="mie-sp-fold-body">
+                            <div id="splash-bg-preview" class="mie-sp-bg-preview"></div>
+                            <div class="mie-sp-actions">
+                                <input type="file" id="splash-bg-upload" accept="image/*" style="display:none;">
+                                <label for="splash-bg-upload" class="mie-sp-btn mie-sp-btn-primary">上传图片</label>
+                                <button type="button" id="splash-reset-bg-btn" class="mie-sp-btn">恢复默认</button>
+                            </div>
+                        </div>
+                    </section>
                 </div>
-
-                <div class="form-group" style="margin-top: 16px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
-                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">擦开底色</label>
-                        <button type="button" id="splash-reset-reveal-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px;">恢复默认</button>
-                    </div>
-                    <div id="splash-reveal-swatches" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"></div>
-                </div>
-
-                <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom: 1px solid #f5f5f5;">
-                    <div>
-                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">锁屏时钟</label>
-                        <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:4px 0 0;">开屏背景上显示 iPhone 锁屏风格的液态玻璃大时钟，与现实时间同步</p>
-                    </div>
-                    <label class="kkt-switch">
-                        <input type="checkbox" id="splash-clock-toggle">
-                        <span class="kkt-slider"></span>
-                    </label>
-                </div>
-
-                <div class="form-group" style="display:flex; justify-content:space-between; align-items:center; padding: 12px 0; border-bottom: 1px solid #f5f5f5;">
-                    <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">水波纹特效</label>
-                    <label class="kkt-switch">
-                        <input type="checkbox" id="splash-ripple-toggle">
-                        <span class="kkt-slider"></span>
-                    </label>
-                </div>
-                <div class="form-group" style="margin-top: 16px;" id="splash-clock-color-group">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
-                        <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333; margin-bottom:0;">时钟颜色</label>
-                        <button type="button" id="splash-reset-clock-btn" class="btn btn-small btn-neutral" style="margin:0; padding:4px 10px;">玻璃白</button>
-                    </div>
-                    <div id="splash-clock-swatches" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;"></div>
-                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:8px 0 0;">时间上方还会显示「X月X日周X」；颜色会调成同色系玻璃渐变。</p>
-                </div>
-                </div>
-
-                <div class="form-group" style="margin-top: 16px;">
-                    <label style="font-weight:bold; font-size:calc(13px * var(--app-font-scale, 1)); color:#333;">背景图</label>
-                    <div id="splash-bg-preview" style="height:190px; border-radius:12px; background:#719AE0 center/cover no-repeat; margin-top:8px; border:1px solid #eee;"></div>
-                    <div style="display:flex; gap:8px; margin-top:8px;">
-                        <input type="file" id="splash-bg-upload" accept="image/*" style="display:none;">
-                        <label for="splash-bg-upload" class="btn btn-small btn-primary" style="margin:0; cursor:pointer; padding:8px 14px;">上传图片</label>
-                        <button type="button" id="splash-reset-bg-btn" class="btn btn-small btn-neutral" style="margin:0; padding:8px 14px;">恢复默认</button>
-                    </div>
-                    <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; margin:6px 0 0;">图片会压缩后保存在本机；竖图效果最好，横图会自动裁切。</p>
-                </div>
-
-                <div style="display:flex; gap:10px; margin-top:18px;">
-                    <button type="button" id="splash-preview-btn" class="btn btn-primary" style="flex:1;">预览开屏</button>
-                </div>
-                <p style="font-size:calc(11px * var(--app-font-scale, 1)); color:#999; text-align:center; margin:10px 0 0;">设置立即保存，下次打开应用生效</p>
             </div>
         </div>
 
@@ -2514,7 +2465,6 @@ function renderCustomizeForm() {
                         <div class="ss-group-head" id="global-sound-toggle">
                             <div class="ss-group-text">
                                 <div class="ss-group-title">全局提示音</div>
-                                <div class="ss-group-sub">角色没单独设置时，都用这里的</div>
                             </div>
                             <span class="ss-arrow" id="global-sound-arrow">›</span>
                         </div>
@@ -2552,7 +2502,6 @@ function renderCustomizeForm() {
                         <div class="ss-group-head" id="char-sound-toggle">
                             <div class="ss-group-text">
                                 <div class="ss-group-title">角色专属提示音</div>
-                                <div class="ss-group-sub">打开后覆盖全局，没开的角色继续用全局</div>
                             </div>
                             <span class="ss-arrow" id="char-sound-arrow">›</span>
                         </div>
@@ -2584,7 +2533,6 @@ function renderCustomizeForm() {
                             <button type="button" id="sound-preset-save-btn" class="ss-btn ss-btn-primary ss-save-btn">保存为预设</button>
                         </div>
                         <div class="ss-preset-list" id="sound-preset-list"></div>
-                        <div class="ss-preset-tip" id="sound-preset-tip">上传后即可在上面的下拉里选用</div>
                     </div>
                 </div>
 
@@ -2635,7 +2583,6 @@ function renderCustomizeForm() {
                         <div class="icg-wallpaper-row">
                             <div id="wallpaper-preview" class="icg-wallpaper-preview" role="img" aria-label="当前主屏幕壁纸"></div>
                             <div class="icg-wallpaper-info">
-                                <div class="icg-wallpaper-tip">点击下方按钮更换主屏幕背景，换完会立即生效；保存预设时会连同当前页的组件一起记住。</div>
                                 <div class="icg-chips icg-wallpaper-actions">
                                     <button type="button" id="wallpaper-change-btn" class="icg-chip icg-wallpaper-change">更换壁纸</button>
                                     <button type="button" id="wallpaper-reset-btn" class="icg-chip">恢复默认</button>
@@ -2765,8 +2712,6 @@ function renderCustomizeForm() {
     populateFontLibSelects();
     renderCharSoundList();
     if (typeof populateNotificationCssPresetSelect === 'function') populateNotificationCssPresetSelect();
-    const notifCssEditor = document.getElementById('notif-css-editor');
-    if (notifCssEditor) notifCssEditor.value = db.notificationCss || '';
 
     const fontSizeSlider = document.getElementById('font-size-slider');
     const fontSizeValue = document.getElementById('font-size-value');

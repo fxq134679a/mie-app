@@ -9,6 +9,44 @@
 (function () {
     'use strict';
 
+    // X 专用「守屏循环」管家：只在 X 主屏开着时计时，退出 X 立刻停，不再后台空转
+    (function installXActiveLoop() {
+        if (window.__xLoopWhenActive) return;
+        var subs = [];
+        function isOn() {
+            var s = document.getElementById('x-social-screen');
+            return !!(s && s.classList.contains('active'));
+        }
+        function sync() {
+            var on = isOn();
+            for (var i = 0; i < subs.length; i++) {
+                var x = subs[i];
+                if (x.done) continue;
+                if (on && !x.timer) {
+                    (function (item) {
+                        item.timer = setInterval(function () {
+                            if (item.done) return;
+                            if (!isOn()) { clearInterval(item.timer); item.timer = null; return; }
+                            var stop = false;
+                            try { stop = item.fn() === true; } catch (e) { }
+                            if (stop) { clearInterval(item.timer); item.timer = null; item.done = true; }
+                        }, item.ms);
+                    })(x);
+                } else if (!on && x.timer) {
+                    clearInterval(x.timer);
+                    x.timer = null;
+                }
+            }
+        }
+        window.__xLoopWhenActive = function (fn, ms) {
+            var item = { fn: fn, ms: ms, timer: null, done: false };
+            subs.push(item);
+            if (isOn()) sync();
+            return item;
+        };
+        document.addEventListener('mie:screen-changed', sync);
+    })();
+
     // 默认头像：叽里叽里同款白灰色（#eef0f3 底 + 白色人形剪影，内联 SVG，无需网络）
     function __silhouetteDataUri() {
         const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
@@ -96,7 +134,7 @@
             let html = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">';
             customAvatars.forEach((url, idx) => {
                 html += `<div style="position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid #333;">
-                    <img src="${url}" style="width:100%;height:100%;object-fit:cover;" alt="avatar">
+                    <img loading="lazy" decoding="async" src="${url}" style="width:100%;height:100%;object-fit:cover;" alt="avatar">
                     <div onclick="window.__removeXAvatar(${idx})" style="position:absolute;top:-2px;right:-2px;width:20px;height:20px;background:#e0245e;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:calc(12px * var(--app-font-scale, 1));color:#fff;font-weight:bold;">×</div>
                 </div>`;
             });
@@ -1504,8 +1542,8 @@
             if (!__startProfileFull()) {
                 const t = setInterval(() => { if (__startProfileFull()) clearInterval(t); }, 500);
             }
-            // 低频兜底：原生重渲染可能冲掉装饰，周期恢复（不写 DOM 时幂等）
-            setInterval(() => {
+            // 低频兜底：原生重渲染可能冲掉装饰，周期恢复（不写 DOM 时幂等）——只在 X 开着时跑
+            window.__xLoopWhenActive(function () {
                 __syncProfileFull();
                 const screen = document.getElementById('x-social-screen');
                 const prof = document.getElementById('x-profile-page');
@@ -1684,7 +1722,7 @@
                 overlay.innerHTML = `
                     <div style="width:300px;max-width:80%;background:#1c1c1e;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,0.5);text-align:center;-webkit-user-select:none;user-select:none;">
                         <div style="padding:26px 20px 20px;">
-                            <img src="${avatarSrc}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;margin-bottom:14px;background:#2c2c2e;">
+                            <img loading="lazy" decoding="async" src="${avatarSrc}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;margin-bottom:14px;background:#2c2c2e;">
                             <div style="color:#fff;font-size:calc(16px * var(--app-font-scale, 1));font-weight:600;line-height:1.5;">是否确定查看该用户的主页？</div>
                         </div>
                         <div style="display:flex;border-top:0.5px solid #3a3a3c;">
@@ -2507,7 +2545,7 @@
                 let html = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">';
                 customAvatars.forEach((url, idx) => {
                     html += `<div style="position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid #333;">
-                        <img src="${url}" style="width:100%;height:100%;object-fit:cover;" alt="avatar">
+                        <img loading="lazy" decoding="async" src="${url}" style="width:100%;height:100%;object-fit:cover;" alt="avatar">
                         <div onclick="window.__removeXAvatar(${idx})" style="position:absolute;top:-2px;right:-2px;width:20px;height:20px;background:#e0245e;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:calc(12px * var(--app-font-scale, 1));color:#fff;font-weight:bold;">×</div>
                     </div>`;
                 });
@@ -2779,8 +2817,8 @@
             };
             // 暴露给 switchXPage 包装（两者不在同一个块级作用域）
             window.__xPatchSettingsPage = __patchSettingsPageOnce;
-            // 兜底：未经 switchXPage 直接显示设置页时也补齐补丁
-            setInterval(() => {
+            // 兜底：未经 switchXPage 直接显示设置页时也补齐补丁——只在 X 开着时跑
+            window.__xLoopWhenActive(function () {
                 const page = document.getElementById('x-settings-page');
                 if (page && page.style.display !== 'none') __patchSettingsPageOnce();
             }, 700);
@@ -3318,9 +3356,10 @@
             if (!__startV2()) {
                 const __check = setInterval(() => { if (__startV2()) clearInterval(__check); }, 500);
             }
-            // 聊天详情皮肤：低频轮询（不放 MutationObserver，避免自触发死循环）
+            // 聊天详情皮肤：低频轮询（不放 MutationObserver，避免自触发死循环）——只在 X 开着时跑
             if (!window.__xMsgDetailTimer) {
-                window.__xMsgDetailTimer = setInterval(() => { try { __skinMessageDetail(); } catch(e) {} }, 600);
+                window.__xMsgDetailTimer = true;
+                window.__xLoopWhenActive(function () { try { __skinMessageDetail(); } catch(e) {} }, 600);
             }
         }
 
@@ -3895,8 +3934,8 @@
             } catch (e) { /* 读不到时间就显示「最近」 */ }
             __notifTsLoaded = true;
         };
-        // 轮询：通知条异步渲染，低频扫描（幂等）
-        setInterval(() => {
+        // 轮询：通知条异步渲染，低频扫描（幂等）——只在 X 开着时跑
+        window.__xLoopWhenActive(function () {
             const pg = document.getElementById('x-notifications-page');
             if (pg && pg.style.display !== 'none') __skinNotifications();
         }, 800);
@@ -4045,7 +4084,11 @@
             window.openMessageDetail = hooked;
         };
         // pp.js 是 defer 加载，openMessageDetail 稍后才挂到 window，低频轮询装钩
-        setInterval(() => { try { __tryHook(); } catch (e) {} }, 500);
+        // 只在 X 开着时找，钩上之后立刻收手
+        window.__xLoopWhenActive(function () {
+            try { __tryHook(); } catch (e) {}
+            return !!(window.openMessageDetail && window.openMessageDetail.__xDmConfirmHooked);
+        }, 500);
     })();
 
     /* ===================================================================
@@ -5100,7 +5143,7 @@
                 row.innerHTML = state.items.map((it) => {
                     const alt = String(it.alt || '').trim();
                     return '<div class="x-media-item" data-x-img-id="' + it.id + '">' +
-                        '<img src="' + it.src + '" alt="" draggable="false">' +
+                        '<img loading="lazy" decoding="async" src="' + it.src + '" alt="" draggable="false">' +
                         '<button type="button" class="x-media-del" data-x-media-act="del" aria-label="删除图片">' + SVG.x + '</button>' +
                         '<button type="button" class="x-media-edit" data-x-media-act="edit" aria-label="编辑图片描述">' + SVG.pencil + '</button>' +
                         '<button type="button" class="x-media-alt' + (alt ? ' x-has-alt' : '') + '" data-x-media-act="edit" aria-label="图片描述">' + (alt ? 'ALT' : '+ALT') + '</button>' +
@@ -5124,7 +5167,6 @@
                     '</div>' +
                     '<img id="x-alt-editor-thumb" alt="">' +
                     '<textarea id="x-alt-editor-input" maxlength="1000" placeholder="描述这张图片的内容，帮助大家了解图片信息"></textarea>' +
-                    '<div class="x-alt-tip">填写后，角色和其他人会通过这段描述知道图片里是什么。</div>' +
                     '<div class="x-alt-foot">' +
                         '<span id="x-alt-editor-count">0 / 1000</span>' +
                         '<div class="x-alt-actions">' +

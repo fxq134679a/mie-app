@@ -626,7 +626,22 @@
     });
 
     // 定时轻量刷新：切会话 / 离开聊天页 / 存档恢复后胶囊都能跟上（没有变化就什么都不做）
-    setInterval(refreshPill, 700);
+    // 只在实际处于聊天页（B/C/A 任一聊天界面）时才跑 700ms 闹钟；离开聊天页就停掉，不再后台空转
+    var __mgTimer = 0;
+    function __mgInChat() {
+        var room = document.getElementById('chat-room-screen');
+        if (room && room.classList.contains('active')) return true;
+        if (document.body && (document.body.classList.contains('a-chat-on') || document.body.classList.contains('c-chat-on'))) return true;
+        return false;
+    }
+    function __mgSync() {
+        var on = __mgInChat();
+        if (on && !__mgTimer) __mgTimer = setInterval(refreshPill, 700);
+        else if (!on && __mgTimer) { clearInterval(__mgTimer); __mgTimer = 0; }
+        refreshPill();
+    }
+    document.addEventListener('mie:screen-changed', __mgSync);
+    __mgSync();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { refreshPill(true); });
     else setTimeout(function () { refreshPill(true); }, 0);
 

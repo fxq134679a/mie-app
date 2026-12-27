@@ -125,6 +125,19 @@ body.c-mode #mist-splash-overlay {
     font-size: calc(12px * var(--app-font-scale, 1));
     margin: 8px 0;
 }
+/* 长聊天只画最近 50 条，顶部点一下再加载更早的消息 */
+#c-app .c-load-more {
+    display: block;
+    margin: 2px auto 10px;
+    padding: 6px 14px;
+    border: 0;
+    background: transparent;
+    color: #576b95;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#c-app[data-c-theme="night"] .c-load-more { color: #7d90b5; }
 #c-app .c-thought-row {
     display: flex;
     justify-content: center;
@@ -4116,7 +4129,17 @@ body.c-role-settings #chat-bg-fold { display: none !important; }
 #c-app #c-home-body > .c-search-wrap,
 #c-app #c-home-body > .c-decor-top {
     transform: translate3d(0, calc(-1 * var(--c-search-shift, 0px)), 0);
-    will-change: transform;
+}
+/* 悬浮的搜索底色条 / iPad 横幅只是装饰和 backdrop 模糊层，不能拦截点击：
+   只让搜索胶囊本身可点，其余区域点击直接落到下面的会话行（修 iOS 首行被毛玻璃层挡着点不开） */
+#c-app #c-home-body > .c-decor-top {
+    pointer-events: none;
+}
+#c-app #c-home-body > .c-search-wrap {
+    pointer-events: none;
+}
+#c-app #c-home-body > .c-search-wrap .c-search {
+    pointer-events: auto;
 }
 #c-app #c-home-body[data-tab="contacts"] > .c-cidx {
     transform: translate3d(0, calc(-1 * var(--c-search-shift, 0px)), 0);

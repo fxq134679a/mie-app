@@ -42,7 +42,6 @@
     <div class="kkt-collapse-head" id="emb-head" data-collapse-toggle="embedding">
         <div class="kkt-item-content" style="flex:1;min-width:0;padding-right:12px;">
             <div class="kkt-item-title">向量记忆 · Embedding API</div>
-            <div class="kkt-item-subtitle">只给角色记忆做语义检索，与聊天 API 完全独立</div>
         </div>
         <div class="kkt-item-control">
             <label class="kkt-switch">
@@ -59,7 +58,6 @@
         </div>
         <div class="kkt-item-content">
             <div class="kkt-item-title">向量 API 地址</div>
-            <div class="kkt-item-subtitle">OpenAI 兼容，填到 /v1 即可（例如 https://api.openai.com/v1）</div>
         </div>
         <div class="kkt-item-control" style="flex:1;max-width:52%;">
             <input type="text" id="emb-url" autocomplete="off" placeholder="https://.../v1" style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
@@ -71,7 +69,6 @@
         </div>
         <div class="kkt-item-content">
             <div class="kkt-item-title">向量 API 密钥</div>
-            <div class="kkt-item-subtitle">留空则不带头（本地 Ollama 这类）</div>
         </div>
         <div class="kkt-item-control" style="flex:1;max-width:52%;">
             <input type="password" id="emb-key" autocomplete="new-password" placeholder="sk-..." style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
@@ -83,7 +80,6 @@
         </div>
         <div class="kkt-item-content">
             <div class="kkt-item-title">向量模型</div>
-            <div class="kkt-item-subtitle">如 text-embedding-3-small / bge-m3</div>
         </div>
         <div class="kkt-item-control" style="flex:1;max-width:52%;">
             <input type="text" id="emb-model" autocomplete="off" placeholder="text-embedding-3-small" style="text-align:right;border:none;background:transparent;width:100%;font-size:calc(14px * var(--app-font-scale, 1));">
@@ -92,7 +88,6 @@
     <div class="kkt-item">
         <div class="kkt-item-content">
             <div class="kkt-item-title">连接测试</div>
-            <div class="kkt-item-subtitle">用上面三个值试发一条，看能不能拿到向量</div>
         </div>
         <div class="kkt-item-control">
             <button type="button" class="btn btn-small btn-secondary" id="emb-test-btn" style="margin:0;padding:6px 12px;border-radius:20px;">
@@ -103,8 +98,7 @@
     </div>
     <div class="kkt-item">
         <div class="kkt-item-content">
-            <div class="kkt-item-title">重排序（可选）</div>
-            <div class="kkt-item-subtitle">留空就不用；填了会在向量结果上再排一次序</div>
+            <div class="kkt-item-title">重排序</div>
         </div>
     </div>
     <div class="kkt-item">
@@ -125,12 +119,16 @@
     function injectEmbeddingGroup() {
         const screen = document.getElementById('api-settings-screen');
         if (!screen || document.getElementById('emb-group')) return;
+        const presetGroup = document.getElementById('api-preset-group');
+        const secGroup = document.getElementById('secondary-api-group');
         const apiGroup = screen.querySelector('.kkt-collapsible[data-collapse-key="api"]');
         const form = screen.querySelector('#api-form');
         const holder = document.createElement('div');
         holder.innerHTML = EMB_HTML;
         const node = holder.firstElementChild;
-        if (apiGroup && apiGroup.parentNode) apiGroup.parentNode.insertBefore(node, apiGroup.nextSibling);
+        if (secGroup && secGroup.parentNode) secGroup.parentNode.insertBefore(node, secGroup.nextSibling);
+        else if (presetGroup && presetGroup.parentNode) presetGroup.parentNode.insertBefore(node, presetGroup.nextSibling);
+        else if (apiGroup && apiGroup.parentNode) apiGroup.parentNode.insertBefore(node, apiGroup.nextSibling);
         else if (form) form.appendChild(node);
         bindEmbedding();
         fillEmbedding();

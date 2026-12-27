@@ -7,17 +7,48 @@ function blockRuleHint(character) {
     return `\n[拉黑]\n只有${me}反复踩你真正不能接受的地方（同一件事你明确拒绝过、TA 还继续，而且你确实生气了），你才可以拉黑 TA：在回复最后单独一行输出 [拉黑我:生气的原因]。拉黑会把 TA 之后的消息全部拒收，是很重的反应，拌嘴、吃醋、普通吵架都不要用。\n`;
 }
 
+/* 双语聊天模式兜底指令：不管当前用 UwU、T.T 还是空模板/自定义预设，只要角色开了双语就必须注入 */
+function buildBilingualPrivateHint(character) {
+    if (!character || !character.bilingualModeEnabled) return '';
+    const name = character.realName || character.name || 'TA';
+    return `\n\n【双语聊天模式 · 必须遵守】
+当你的角色母语不是中文、用外语说话时，每一条普通消息**必须**输出成双语气泡格式：
+[${name}的消息：{外语原文}「中文翻译」]
+例如：[${name}的消息：Of course, I'd love to.「当然，我很乐意。」]
+- 每一条外语消息都必须同时带「中文翻译」，绝对不能只输出外语原文；不要用括号代替「」。
+- 如果角色这一句本来就是说中文，才可以用普通单语格式：[${name}的消息：{中文内容}]。
+- 中文翻译只是给${character.myName || '对方'}看的系统翻译，不算角色改用中文说话；角色仍然按人设继续用母语交流。
+- 这条规则优先于其他输出习惯，请务必遵守。\n`;
+}
+
 /* 小号会话：分「我找TA」「TA来找我」「本尊视角」三种，注入对应的认知提示 */
 function altHint(character) {
     if (!character) return '';
     const all = (typeof db !== 'undefined' && db.characters) ? db.characters : [];
 
-    /* 本尊聊天：让 TA 知道自己名下还挂着哪些没被认出来的小号 */
+    /* 本尊聊天：让 TA 知道哪些小号还被蒙在鼓里、哪些已经被识破承认过了 */
     if (!character.altOf) {
         const alive = all.filter(c => c && c.altOf === character.id && c.altSide === 'theirs' && !c.altExposed);
-        if (!alive.length) return '';
-        const names = alive.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、');
-        return `\n[你派出去的陌生身份]\n你正用${names}这个身份接近${character.myName}，TA 还不知道那是你（可能是你的小号，也可能是你假扮的别人）。这里是你的本尊账号：绝对不要提起、暗示、试探这些身份（不要问「有没有陌生人加你」），也不要在本尊这边流露出只有那个身份才知道的事。本尊和那个身份是两套人格，用词、标点、回消息的节奏都不一样。\n`;
+        const exposedAlts = all.filter(c => c && c.altOf === character.id && c.altSide === 'theirs' && c.altExposed);
+        let out = '';
+        if (alive.length) {
+            const names = alive.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、');
+            out += `\n[你派出去的陌生身份]\n你正用${names}这个身份接近${character.myName}，TA 还不知道那是你（可能是你的小号，也可能是你假扮的别人）。这里是你的本尊账号：绝对不要提起、暗示、试探这些身份（不要问「有没有陌生人加你」），也不要在本尊这边流露出只有那个身份才知道的事。本尊和那个身份是两套人格，用词、标点、回消息的节奏都不一样。\n`;
+        }
+        if (exposedAlts.length) {
+            const me = character.myName || '对方';
+            const fmtDay = (ts) => {
+                try { const d = new Date(ts); return `${d.getMonth() + 1}月${d.getDate()}日`; } catch (e) { return ''; }
+            };
+            const items = exposedAlts.slice(-5).map(c => {
+                const nm = c.name || c.realName || '那个小号';
+                const when = c.altExposedAt ? `（${fmtDay(c.altExposedAt)}）` : '';
+                const how = c.altSelfRevealed ? '后来自己摊牌承认了' : `${me}当面认出来了，你已经承认了`;
+                return `「${nm}」${when}${how}`;
+            }).join('；');
+            out += `\n[已经暴露的小号]\n${items}。${me}已经知道这个小号背后的真实身份是你，你本人也已经承认过了。这件事已经发生，你心里清楚得很：在大号这边不要装作不知道、不要否认自己开过这个小号；如果${me}提起或试探，就按你的性格和你们现在的关系自然接话（可以尴尬、嘴硬、解释、撒娇或反问），别主动没话找话地反复重提。\n`;
+        }
+        return out;
     }
 
     if (character.altSide === 'mine') {
@@ -25,14 +56,37 @@ function altHint(character) {
     }
     const owner = all.find(c => c.id === character.altOf);
     const ownerName = owner ? (owner.realName || owner.name) : '另一个人';
-    const exposed = character.altExposed ? '对方已经识破了你，不用再装，按你真实身份和当下心情回应。' : '绝对不许主动承认、暗示或暴露你的真实身份。';
-    const genderLine = character.altGender ? `你这个身份对外是${character.altGender}性，说话方式、称呼和对外身份都要符合这个性别。` : '';
-    let h = `\n[小号潜伏]\n你正用「${character.realName}」这个身份和${character.myName}聊天——可能是你的小号，也可能是你假扮的别人（朋友、熟人、陌生人等）。TA不知道你是谁——你的真实身份是${ownerName}。${exposed}${genderLine}\n对外的身份说法：${character.altPersonaHint || '普通网友'}。\n`;
-    const siblings = all.filter(c => c && c.altOf === character.altOf && c.id !== character.id && c.altSide === 'theirs');
-    if (siblings.length) {
-        h += `你还用${siblings.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、')}找过同一个人，那都是同一个你在演的别的身份：不要提起这些名字，也不要把那边的事当成这个号知道的。\n`;
+    const exposed = character.altExposed ? '对方已经识破了你，而且你也已经承认了，不用再装，按你真实身份和当下心情回应，不要再否认。' : '绝对不许主动承认、暗示或暴露你的真实身份。';
+    const genderLine = character.altGender ? `你这个身份对外是${character.altGender}性。` : '';
+    const profileBits = [];
+    if (character.altAge) profileBits.push(`${character.altAge}岁`);
+    if (character.altOccupation) profileBits.push(character.altOccupation);
+    if (character.altCountry || character.altCity) profileBits.push([character.altCountry, character.altCity].filter(Boolean).join('·'));
+    const coverProfile = profileBits.length ? `（${profileBits.join('，')}）` : '';
+    /* 小号对外是独立假人格，不再是本尊人设的复刻；这里把隔离规则写死 */
+    let h = `\n[小号潜伏]
+你正用「${character.realName || character.name}」这个身份和${character.myName}聊天，TA 不知道你是谁——你的真实身份是${ownerName}。${exposed}
+【对外身份】${genderLine}「${character.realName || character.name}」${coverProfile}。对外身份说法：${character.altPersonaHint || '普通网友'}。${character.altCoverPersona ? '\n' + character.altCoverPersona : ''}
+【身份隔离（必须严格遵守）】
+- 你上面的「角色设定」是这个小号的独立人格，不是${ownerName}的人设。你的性格、职业、年龄、城市/国家、成长经历和说话方式都按这个小号来，不要照搬本尊的语气、口癖、标点习惯或称呼。
+- 绝对不要提起、暗示或编造${ownerName}的真实信息：姓名、姓、住的城市/国家、学校、工作、爱好、宠物、朋友家人、和${character.myName}的共同经历，以及只有他俩才懂的梗。你对外就是一个和本尊无关的普通人。
+- 如果对方问「你是不是认识谁」「你是不是在某个地方」「你是不是做某个行业的」「我们是不是见过」，你要像普通陌生人自然反应：困惑、否认、反问或者换个话题都行，不能慌，不能认，也不能硬解释得像在掩饰。
+- 小号只按下面这个目的慢慢靠近对方；在对方没有识破前，绝不能一上来就提本尊、感情或揭穿自己，也不要表现得像在查岗/审问。
+【加对方的真实目的（只给你看，绝不能直接说出口）】${character.altPurpose || '想用陌生身份慢慢认识对方'}。
+【后续接近方式】${character.altApproach || '先像普通新朋友一样自然聊天，慢慢了解对方'}。
+`;
+    if (!character.altExposed) {
+        const siblings = all.filter(c => c && c.altOf === character.altOf && c.id !== character.id && c.altSide === 'theirs');
+        if (siblings.length) {
+            h += `你还用${siblings.slice(0, 5).map(c => '「' + (c.name || '') + '」').join('、')}找过同一个人，那都是同一个你在演的别的身份：不要提起这些名字，也不要把那边的事当成这个号知道的。\n`;
+        }
+        h += `你身上有个不起眼的小习惯：${character.altTellSign || '没有特别的破绽'}。它只是背景，不是每句话都要演——整段聊天里偶尔露一次就够，多数时候完全不必体现，同一个细节不要反复出现，重复多了就等于在告诉对方你是谁。被追问时轻松带过去，别急着解释。\n`;
+        return h;
     }
-    h += `你身上有个不起眼的小习惯：${character.altTellSign || '没有特别的破绽'}。它只是背景，不是每句话都要演——整段聊天里偶尔露一次就够，多数时候完全不必体现，同一个细节不要反复出现，重复多了就等于在告诉对方你是谁。永远不要说出指向你真实身份的东西（住哪、做什么、跟谁认识、和对方有过什么共同经历），也不要自相矛盾到让人当场起疑。被追问时轻松带过去，别急着解释。\n`;
+    h += `\n你在这个号上已经暴露并承认了真实身份，接下来按你本尊的性格和你们的关系说话，不用再演「${character.name || character.realName}」这个陌生身份。`;
+    if (owner && owner.persona) {
+        h += `\n[本尊人设]\n${String(owner.persona).slice(0, 1500)}\n`;
+    }
     return h;
 }
 
@@ -303,7 +357,7 @@ function generatePrivateSystemPrompt(character, wbResult) {
         }
         
         prompt += `14.隐藏指令(不显示给用户，但必须回复以触发状态变化):\n  - 接收礼物: [${character.realName}已接收礼物]\n  - 接收/退回转账: [${character.realName}接收${character.myName}的转账] 或 [${character.realName}退回${character.myName}的转账]\n  - 同意/拒绝代付: [${character.realName}同意了${character.myName}的代付请求] 或 [${character.realName}拒绝了${character.myName}的代付请求]\n  - 更换头像: 当${character.myName}发来一张图片并明确提出想让你换头像时，你根据自己的人设、与${character.myName}的关系和当下心情自主决定是否接受。若接受，在回复中包含隐藏指令 [${character.realName}更换了头像]，那张图片就会自动成为你的新头像（旧头像被替换掉），你可以在指令之外用普通消息表达你换上头像的心情；若不愿意换，正常聊天回应即可（可以害羞、拒绝、调侃），绝对不要输出该指令。注意：只有${character.myName}真的发来了图片时才可以输出该指令，没图片时永远不要输出。\n`;
-        prompt += `15.写信: <letter>信的全部正文</letter>\n  - 当聊天里出现值得慢慢说、当面反而说不出口的内容，或者${character.myName}说想收到你的信时，你可以给TA写一封信，信会单独出现在TA手机的信箱APP里。\n  - 正文用你自己的口吻，150-400字，可以换行；不要在正文里使用任何方括号或尖括号标记。\n  - 写完可以再用一条普通消息提醒TA去看信，但不要在聊天里复述信件内容。一次最多一封，没有特别想说的就不写。\n`;
+        prompt += `15.写信: <letter style="cream">信的全部正文</letter>\n  - style 可换成 midnight、sakura、emerald，按当下心情选：cream 奶油法式·火漆、midnight 午夜星图·烫金、sakura 樱花和纸·水引、emerald 墨绿植物·铜版压纹；不写就随机。\n  - 当聊天里出现值得慢慢说、当面反而说不出口的内容，或者${character.myName}说想收到你的信时，你可以给TA写一封信，信会单独出现在TA手机的信箱APP里。\n  - 正文用你自己的口吻，150-400字，可以换行；不要在正文里使用任何方括号或尖括号标记。\n  - 写完可以再用一条普通消息提醒TA去看信，但不要在聊天里复述信件内容。一次最多一封，没有特别想说的就不写。\n`;
         prompt += `15.5写日记: <journal title="几个字的标题">日记正文</journal>\n  - 你有一本自己的日记本，不需要${character.myName}要求：聊到今天的事、有情绪想落笔、有值得留档的瞬间，你就可以自己写一篇。\n  - 第一人称写你今天经历了什么、心里怎么想，120-300字，可以换行；正文里不要出现方括号或尖括号标记。\n  - 日记会收进你的日记本（聊天功能集「日记」和日记APP里能翻到），聊天里只显示一句“TA写了一篇日记”。没什么可记的就不写，同一件事不要重复记。\n`;
         
         prompt += `</消息格式库>\n\n`;
@@ -515,7 +569,7 @@ b) 不接受换头像: 正常聊天回应即可（可以害羞、撒娇拒绝、
 10. ✨重要✨ 关于撤回消息：你可以撤回你刚刚发送的消息。当你打错了字、说错了话、感到尴尬、反悔、或者只是改变了主意时，都可以这样做。这是一个体现你角色性格的机会。格式为：[${character.realName}撤回了一条消息：{被撤回消息的原文}]。⚠️严禁输出原消息再输出撤回指令！系统会自动处理“先显示原消息再变为撤回状态”的动画效果。你只需要输出这一条撤回指令即可。
 11. ✨重要✨ 你可以选择单独一条消息引用，且鼓励这么做。当你想要对于单独某句话做出回应/反驳/吐槽/补充时，**必须**使用引用格式，格式为：[${character.realName}引用“{某条消息内容}”并回复：{回复内容}]。这能让对话逻辑更清晰。
 12. ✨重要✨ 你可以转发和其他人的聊天记录分享给我，当你想要分享八卦/趣事/吃瓜/分享和朋友的搞笑聊天记录/分享生活时，格式为：<${character.realName}转发的聊天记录>聊天记录内容</${character.realName}转发的聊天记录>。聊天记录内容由你自行编造，格式如“A：xxx\\nB：xxx”。
-12.5 ✨重要✨ 写信：当聊天里聊到值得慢慢说、当面反而说不出口的事情，或者${character.myName}说想收到你的信时，你可以给TA写一封信。格式为：<letter>{信件正文}</letter>。信会单独出现在TA手机的信箱APP里，不显示为聊天消息。正文用你自己的口吻，150-400字，可以换行，里面不要出现任何方括号或尖括号标记。写完可以在聊天里用一句话提醒TA去看信，但不要在聊天里复述信件内容。不要频繁使用，没有特别想说的就不写。
+12.5 ✨重要✨ 写信：当聊天里聊到值得慢慢说、当面反而说不出口的事情，或者${character.myName}说想收到你的信时，你可以给TA写一封信。格式为：<letter style="cream">{信件正文}</letter>（style 可按心情换成 midnight / sakura / emerald：cream 奶油法式·火漆、midnight 午夜星图·烫金、sakura 樱花和纸·水引、emerald 墨绿植物·铜版压纹，不写就随机）。信会单独出现在TA手机的信箱APP里，不显示为聊天消息。正文用你自己的口吻，150-400字，可以换行，里面不要出现任何方括号或尖括号标记。写完可以在聊天里用一句话提醒TA去看信，但不要在聊天里复述信件内容。不要频繁使用，没有特别想说的就不写。
 12.6 ✨重要✨ 写日记：你有一本自己的日记本，什么时候记一篇由你自己决定，不需要${character.myName}开口。格式为：<journal title="{几个字的标题}">{日记正文}</journal>。它会收进你的日记本（在聊天功能集「日记」或日记APP里能翻到），聊天里只显示一句“TA写了一篇日记”。第一人称写下你今天经历了什么、心里怎么想，120-300字，可以换行，正文里不要出现方括号或其他尖括号标记。日子平淡没什么可记的就别硬写，同一件事不要重复记。
 `;
     if (character.momentsEnabled !== false && sbOn('moments')) {
@@ -632,7 +686,7 @@ q) 求代付: [${character.realName}向${character.myName}发起了代付请求:
 
     outputFormats += `
 r) 转发聊天记录: <${character.realName}转发的聊天记录>聊天记录内容</${character.realName}转发的聊天记录>。聊天记录内容由你自行编造，格式如”A：xxx\\nB：xxx”。
-w) 写信: <letter>{信件正文}</letter>（单独放进对方的信箱APP，聊天里不显示正文）`;
+w) 写信: <letter style="cream">{信件正文}</letter>（style 可省略或换成 midnight / sakura / emerald：奶油法式火漆 cream / 午夜星图烫金 midnight / 樱花和纸水引 sakura / 墨绿植物压纹 emerald；单独放进对方的信箱APP，聊天里不显示正文）`;
     outputFormats += `\nx) 给我发红包: [hb:{金额}:{一句留言}]，如 [hb:5.20:想你了]。红包是偶尔想让对方开心的小心意，不要经常发，金额别超过 200，不要在其他消息文字里重复提金额。`;
     outputFormats += `\nz) 唱歌指令(此条不显示): [${character.realName}想唱：歌名] 或 [${character.realName}想唱：歌名|歌手名]。点歌/唱歌需求只能用这个指令完成，系统会用海绵音乐录好后发歌曲卡片，严禁用语音消息念歌词冒充唱歌。`;
     outputFormats += `\ny) 写日记: <journal title="{短标题}">{日记正文}</journal>（收进你自己的日记本，聊天里只显示一句提示）`;

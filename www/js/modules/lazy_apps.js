@@ -12,7 +12,7 @@
             js: [
                 'js/modules/jili_core.js?v=20261226jl38',
                 'js/modules/jili_html.js?v=20261211fs1',
-                'js/modules/jili.js?v=20261226sn1'
+                'js/modules/jili.js?v=20261226lazy1'
             ],
             tables: ['worldBooks']
         },
@@ -24,7 +24,7 @@
             ],
             js: [
                 'js/modules/tmoment_fx.js?v=20261225fx5',
-                'js/modules/tmoment_html.js?v=20261225fx11'
+                'js/modules/tmoment_html.js?v=20261226lazy1'
             ]
         },
         'xhs': {
@@ -34,19 +34,22 @@
 
                 'js/modules/xiaohongshu_emoji.js?v=20261226em3',
                 'js/modules/xiaohongshu_html.js?v=20261226xhs10',
-                'js/modules/xiaohongshu.js?v=20261226sn1'
+                'js/modules/xiaohongshu.js?v=20261226lazy1'
             ]
         },
         'preset': {
             css: ['css/modules/preset_app.css?v=20261225notch1'],
-            js: ['js/modules/preset_app.js?v=20261226cot4']
+            js: ['js/modules/preset_app.js?v=20261226hint1']
         },
         'mailbox': {
-            css: ['css/modules/mailbox.css?v=20261211fs1'],
-            js: ['js/modules/mailbox.js?v=20261212ft1']
+            css: ['css/modules/mailbox.css?v=20261227mail9'],
+            js: [
+                'js/modules/mailbox_envelopes.js?v=20261227mail9',
+                'js/modules/mailbox.js?v=20261227mail9'
+            ]
         },
         'worldbook': {
-            js: ['js/modules/worldbook.js?v=20261225sel2'],
+            js: ['js/modules/worldbook.js?v=20261226push3'],
             tables: ['worldBooks'],
             afterLoad: async function () {
                 if (typeof setupWorldBookApp === 'function') {
@@ -56,7 +59,7 @@
         },
         'peek': {
             css: ['css/modules/peek.css?v=20261226pk3'],
-            js: ['js/modules/peek.js?v=20261225pk1'],
+            js: ['js/modules/peek.js?v=20261226lazy1'],
             afterLoad: function () {
                 if (typeof setupPeekFeature === 'function') {
                     try { setupPeekFeature(); } catch (e) { console.warn('[LazyApps] 偷看手机初始化失败:', e); }
@@ -65,15 +68,16 @@
         },
         'xmods': {
             js: [
-                'js/modules/x_bridge.js?v=20261226xav1',
-                'js/modules/x_timelines.js?v=20261226sn1',
-                'js/modules/x_following.js?v=20261211fs1',
-                'js/modules/x_presets.js?v=20261224xtheme1',
-                'js/modules/x_render_fix.js?v=20261211fs1',
-                'js/modules/x_search_ui.js?v=20261211fs1',
-                'js/modules/x_tweet_detail.js?v=20261226xd3',
-                'js/modules/x_mock_comments.js?v=20261226mock1',
-                'js/modules/x_followers.js?v=20261226xf4'
+                'js/modules/x_bridge.js?v=20261226lazy1',
+                'js/modules/x_timelines.js?v=20261226loop1',
+                'js/modules/x_following.js?v=20261226loop1',
+                'js/modules/x_presets.js?v=20261226loop1',
+                'js/modules/x_render_fix.js?v=20261226loop1',
+                'js/modules/x_search_ui.js?v=20261226loop1',
+                'js/modules/x_tweet_detail.js?v=20261226pf1',
+                'js/modules/x_mock_comments.js?v=20261226loop1',
+                'js/modules/x_followers.js?v=20261226xf4',
+                'js/modules/x_tab_slide.js?v=20261226xts1'
             ]
         },
         'tables-chat': { tables: ['worldBooks', 'myStickers'] },

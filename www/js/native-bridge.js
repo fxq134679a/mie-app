@@ -284,8 +284,15 @@
     return true;
   }
 
+  function appIsBackground() {
+    if (window.MieAppState && typeof window.MieAppState.isBackground === 'function') {
+      try { return window.MieAppState.isBackground(); } catch (e) { /* ignore */ }
+    }
+    return !!(document.hidden || document.visibilityState === 'hidden');
+  }
+
   function afterReply(chatId, chatType, since) {
-    if (!document.hidden) return;             // 前台不打扰，界面上已经看到了
+    if (!appIsBackground()) return;            // 前台不打扰，界面上已经看到了（画中画时用原生前后台状态兜底）
 
     var chat;
     if (chatType === 'group') {
@@ -686,6 +693,9 @@
     }
   };
   window.OctoNative = api;
+  try {
+    if (window.MieAppState && typeof window.MieAppState.bind === 'function') window.MieAppState.bind();
+  } catch (e) { /* ignore */ }
 
   function boot() {
     hookTap();

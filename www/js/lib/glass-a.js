@@ -77,6 +77,99 @@
     springs: true
   };
 
+  /* ── 共享背景快照（20261226 液态玻璃提速）───────────────────────────────
+     以前 5 块玻璃（菜单键 / 角色名胶囊 / 更多键 / 输入栏 / 发送键）各自
+     D.drawDom(document.body, …) 把整机一万多个元素扫一遍拍一张图；进聊天、
+     换行、键盘弹起时同一帧会连拍 5 次。现在同一帧只拍一份：根只取 #a-app
+     （玻璃背后的壁纸、气泡都在这棵子树里），5 块玻璃各自按自己的位置裁一块。 */
+  var aViews = [], aEngine = null;
+  var shared = { canvas: document.createElement('canvas'), ctx: null, w: 0, h: 0, dpr: 0, ox: 0, oy: 0, at: 0, stale: true, wakeT: 0 };
+
+  function markAll() {
+    for (var i = 0; i < aViews.length; i++) { aViews[i].dirty = true; aViews[i].repaint = true; }
+    try { if (aEngine) aEngine.wake(); } catch (e) { /* ignore */ }
+  }
+
+  function sharedSnapshot() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var app = document.getElementById('a-app');
+    if (!app) return null;
+    var ar = app.getBoundingClientRect();
+    var ox = ar.left, oy = ar.top;
+    var vw = Math.max(2, ar.width), vh = Math.max(2, ar.height);
+    var cw = Math.max(2, Math.round(vw * dpr)), ch = Math.max(2, Math.round(vh * dpr));
+    if (!shared.ctx) shared.ctx = shared.canvas.getContext('2d');
+    if (!shared.ctx) return null;
+    if (shared.w !== cw || shared.h !== ch || shared.dpr !== dpr || shared.ox !== ox || shared.oy !== oy) {
+      shared.w = cw; shared.h = ch; shared.dpr = dpr; shared.ox = ox; shared.oy = oy;
+      shared.canvas.width = cw; shared.canvas.height = ch;
+      shared.stale = true;
+    }
+    if (shared.stale) {
+      shared.stale = false;
+      shared.at = performance.now();
+      var c2 = shared.ctx;
+      c2.setTransform(1, 0, 0, 1, 0, 0);
+      c2.clearRect(0, 0, cw, ch);
+      c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var region = { left: ox, top: oy, right: ox + vw, bottom: oy + vh };
+      try {
+        D.drawDom(c2, app, {
+          origin: { left: ox, top: oy },
+          region: region,
+          pinnedIn: region,
+          /* 底栏的发送键 / 触发回复星芒键永远不进背景快照：两颗玻璃只隔 6px，
+             星芒镜片不能采到相邻发送键（也不让发送键采到星芒），否则会透出邻居的月牙倒影。
+             除了 .ag-host，再按按钮类名兜底，防止挂玻璃/刷新瞬间某个键暂时还没加 ag-host。 */
+          skip: function (el) {
+            return !!(el && el.classList && (el.classList.contains('ag-host') || el.classList.contains('a-send') || el.classList.contains('a-reply-trigger') || el.hasAttribute('data-glass-canvas') || el.hasAttribute('data-glass-skip')));
+          },
+          onStale: function () {
+            shared.stale = true;
+            /* 背景一直在动（光标 / 打字点 / 粒子）时别每帧唤醒：200ms 一次够看 */
+            var t = performance.now();
+            if (t - shared.wakeT > 200) { shared.wakeT = t; markAll(); }
+          }
+        });
+      } catch (e) { /* ignore */ }
+    }
+    return shared;
+  }
+
+  /* ── 冻结（20261226）：滑聊天记录 / 玻璃滚出屏幕时先别重画，
+     停手 180ms 后再统一补一帧；画面保持最后一帧，看不出变化 ── */
+  var freezeTimer = 0, freezeUntil = 0;
+  function unfreezeAll() {
+    freezeTimer = 0;
+    var now = performance.now();
+    if (now < freezeUntil) { freezeTimer = setTimeout(unfreezeAll, Math.max(20, freezeUntil - now)); return; }
+    for (var j = 0; j < aViews.length; j++) {
+      var v = aViews[j];
+      if (v.__ioFrozen) continue;
+      v.frozen = false; v.dirty = true; v.repaint = true;
+    }
+    shared.stale = true;
+    try { if (aEngine) aEngine.wake(); } catch (e) { /* ignore */ }
+  }
+  function freezeAll(ms) {
+    freezeUntil = Math.max(freezeUntil, performance.now() + ms);
+    for (var i = 0; i < aViews.length; i++) aViews[i].frozen = true;
+    if (!freezeTimer) freezeTimer = setTimeout(unfreezeAll, ms);
+  }
+  var freezeBound = false;
+  function bindFreeze() {
+    if (freezeBound) return;
+    freezeBound = true;
+    document.addEventListener('scroll', function (e) {
+      var t = e.target;
+      if (t && t.nodeType === 1 && (t.id === 'a-log' || (t.closest && t.closest('#a-log')))) freezeAll(180);
+    }, true);
+    document.addEventListener('touchmove', function (e) {
+      var t = e.target;
+      if (t && t.nodeType === 1 && t.closest && t.closest('#a-log')) freezeAll(180);
+    }, { passive: true, capture: true });
+  }
+
   function attach(host, cfg) {
     if (!host || host.dataset.agAttached != null) return null;
     var engine = E.getGlassEngine();
@@ -98,7 +191,7 @@
     var shape = { hx: 0, hy: 0, r: 0 };
     var surface = [1, 1, 1], ink = [1, 1, 1], color = [1, 1, 1];
     var radius = 0;
-    var page = { canvas: document.createElement('canvas'), ctx: null, key: '', stale: true, uploaded: '' };
+    var page = { canvas: document.createElement('canvas'), ctx: null, key: '', uploaded: '' };
     var ready = false, snapT = 0, wakeT = 0;
     var press = { x: 0, v: 0 }, growX = { x: 0, v: 0 }, growY = { x: 0, v: 0 };
     var pressed = false, hovered = false;
@@ -114,7 +207,7 @@
       var cs = getComputedStyle(host);
       radius = parseFloat(cs.borderTopLeftRadius) || 0;
       applyShape();
-      page.stale = true;
+      /* 只是自己尺寸变了：不用重拍背景，paint 里按新框重新裁一块就够 */
       view.dirty = true;
       engine.wake();
     }
@@ -151,7 +244,7 @@
       if (framePollState.timer) return;
       framePollState.timer = setTimeout(function () {
         framePollState.timer = 0;
-        page.stale = true; view.dirty = true; engine.wake();
+        page.uploaded = ''; view.dirty = true; view.repaint = true; engine.wake();
       }, 300);
     }
 
@@ -162,8 +255,8 @@
       frameWatchEl = look;
       look.addEventListener('load', function () {
         framePollState.tries = 0;
-        setTimeout(function () { page.stale = true; view.dirty = true; engine.wake(); }, 80);
-        setTimeout(function () { page.stale = true; view.dirty = true; engine.wake(); }, 700);
+        setTimeout(function () { page.uploaded = ''; view.dirty = true; view.repaint = true; engine.wake(); }, 80);
+        setTimeout(function () { page.uploaded = ''; view.dirty = true; view.repaint = true; engine.wake(); }, 700);
       });
     }
 
@@ -208,7 +301,7 @@
         frameImg = { src: url, img: new Image(), ready: false };
         frameImg.img.onload = function () {
           frameImg.ready = true;
-          page.stale = true; view.dirty = true; engine.wake();
+          page.uploaded = ''; view.dirty = true; view.repaint = true; engine.wake();
         };
         frameImg.img.crossOrigin = 'anonymous';
         frameImg.img.src = url;
@@ -354,7 +447,8 @@
       };
     }
 
-    /* ── 背后的页面：整页快照，只有尺寸变了或内容变了才重画，且 160ms 一次 ── */
+    /* ── 背后的页面：从共享大快照里裁自己这一小块（20261226）──
+       整页只在共享快照变脏时重拍一次，这里每次只做 drawImage 裁剪 + 气象底图 */
     function paint(back) {
       frameWatch();
       var tgt = back.canvas;
@@ -362,51 +456,40 @@
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
       var pw = Math.max(2, Math.round(box.w * dpr));
       var ph = Math.max(2, Math.round(box.h * dpr));
-      var wKey = box.l + ':' + box.t + ':' + box.w + ':' + box.h + ':' + hostLeft + ':' + hostTop;
-      var sizeShift = wKey !== page.key || page.canvas.width !== pw || page.canvas.height !== ph;
-      var now = performance.now();
-      var again = !!page.ctx && (page.stale || sizeShift);
-      if (again && !sizeShift && now - snapT < 160) again = false;
-      if (again) {
-        snapT = now;
-        page.stale = false;
-        page.key = wKey;
-        if (page.canvas.width !== pw || page.canvas.height !== ph) {
-          page.canvas.width = pw;
-          page.canvas.height = ph;
-        }
-        var c2 = page.ctx;
-        c2.setTransform(1, 0, 0, 1, 0, 0);
-        c2.clearRect(0, 0, pw, ph);
-        c2.setTransform(dpr, 0, 0, dpr, 0, 0);
-        var region = {
-          left: hostLeft + box.l, top: hostTop + box.t,
-          right: hostLeft + box.l + box.w, bottom: hostTop + box.t + box.h
-        };
-        var found = { pinned: [], touched: false, loose: false };
-        D.drawDom(c2, document.body, {
-          origin: { left: region.left, top: region.top },
-          region: region,
-          pinnedIn: region,
-          skip: function (el) { return el === host || el.hasAttribute('data-glass-skip'); },
-          onStale: function () {
-            page.stale = true;
-            /* 背景一直在动（光标 / 打字点 / 粒子）时别每帧唤醒：200ms 一次够看 */
-            var t = performance.now();
-            if (t - wakeT > 200) { wakeT = t; view.dirty = true; engine.wake(); }
-          },
-          found: found
-        });
-        page.pinned = found.pinned;
+      var sh = sharedSnapshot();
+      if (page.canvas.width !== pw || page.canvas.height !== ph) {
+        page.canvas.width = pw;
+        page.canvas.height = ph;
         page.uploaded = '';
-        frameShot(c2, region);
       }
+      var c2 = page.ctx;
+      c2.setTransform(1, 0, 0, 1, 0, 0);
+      c2.clearRect(0, 0, pw, ph);
+      if (sh) {
+        var sx = Math.round((hostLeft + box.l - sh.ox) * sh.dpr);
+        var sy = Math.round((hostTop + box.t - sh.oy) * sh.dpr);
+        var dx = 0, dy = 0, cw = pw, ch = ph;
+        if (sx < 0) { dx = -sx; cw += sx; sx = 0; }
+        if (sy < 0) { dy = -sy; ch += sy; sy = 0; }
+        if (sx + cw > sh.w) cw = sh.w - sx;
+        if (sy + ch > sh.h) ch = sh.h - sy;
+        if (cw > 0 && ch > 0) {
+          try { c2.drawImage(sh.canvas, sx, sy, cw, ch, dx, dy, cw, ch); } catch (e) { /* ignore */ }
+        }
+      }
+      c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var region = {
+        left: hostLeft + box.l, top: hostTop + box.t,
+        right: hostLeft + box.l + box.w, bottom: hostTop + box.t + box.h
+      };
+      /* 气象 iframe 里的画面快照拍不到，仍由这一层自己补（没开气象时这一步直接返回） */
+      frameShot(c2, region);
       back.save();
       back.setTransform(1, 0, 0, 1, 0, 0);
       back.clearRect(0, 0, tgt.width, tgt.height);
       back.drawImage(page.canvas, 0, 0, pw, ph, 0, 0, Math.min(tgt.width, pw), Math.min(tgt.height, ph));
       back.restore();
-      var read = page.key;
+      var read = pw + 'x' + ph + '|' + (sh ? sh.at : 0) + '|' + Math.round(hostLeft) + ',' + Math.round(hostTop) + '|' + (frameImg.src || '');
       if (page.uploaded === read) return false;
       page.uploaded = read;
       return true;
@@ -417,6 +500,7 @@
       ctx: ctx,
       dirty: true,
       visible: false,
+      frozen: false,
       button: false,
       pull: false,
       step: function (dt) {
@@ -450,16 +534,27 @@
       });
     }
 
-    /* 只在真的进入视野时放行，不把它设回 false：screen 切换时会被误判不可见 */
+    /* 只在真的进入视野时放行，不把它设回 false：screen 切换时会被误判不可见
+       20261226：有正常尺寸但滚出视野的（比如聊天页被设置页盖住）先冻住不重画，回来再解冻 */
     var io = new IntersectionObserver(function (es) {
-      if (!es[0].isIntersecting) return;
-      view.visible = true; view.dirty = true; engine.wake();
+      var e0 = es[0];
+      if (e0.isIntersecting) {
+        view.__ioFrozen = false;
+        view.frozen = false;
+        view.visible = true; view.dirty = true; view.repaint = true; engine.wake();
+        return;
+      }
+      var r = e0.boundingClientRect;
+      if (r && r.width > 0 && r.height > 0) { view.__ioFrozen = true; view.frozen = true; }
     });
     io.observe(host);
     new ResizeObserver(function () { measure(); }).observe(host);
 
     measure();
     engine.add(view);
+    aEngine = engine;
+    aViews.push(view);
+    bindFreeze();
     view.visible = true;
     view.dirty = true;
     engine.wake();
@@ -471,9 +566,8 @@
         var now = onPicture();
         if (now === lastPic) return;
         lastPic = now;
-        page.stale = true;
-        view.dirty = true;
-        engine.wake();
+        shared.stale = true;
+        markAll();
       });
       mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
       var bgEl = document.getElementById('a-bgimg');
@@ -481,9 +575,8 @@
         mo.observe(bgEl, { attributes: true, attributeFilter: ['class', 'data-bg', 'style'] });
         /* 换一张壁纸：快照和镜片都得重来（不走上面那条"状态变了"的判断） */
         new MutationObserver(function () {
-          page.stale = true;
-          view.dirty = true;
-          engine.wake();
+          shared.stale = true;
+          markAll();
         }).observe(bgEl, { attributes: true, attributeFilter: ['data-bg', 'style'] });
       }
       view.__mo = mo;
@@ -492,12 +585,16 @@
     host.__agController = {
       refresh: function () {
         measure();
-        page.stale = true;
-        view.dirty = true;
+        shared.stale = true;
+        page.uploaded = '';
+        view.dirty = true; view.repaint = true;
         engine.wake();
       },
       destroy: function () {
         if (view.__mo) view.__mo.disconnect();
+        try { io.disconnect(); } catch (e) { /* ignore */ }
+        var ix = aViews.indexOf(view);
+        if (ix >= 0) aViews.splice(ix, 1);
         engine.remove(view);
         canvas.remove();
         delete host.dataset.agAttached;

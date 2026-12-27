@@ -2624,6 +2624,8 @@ async function setupWorldBookApp() {
         
         newEditBackBtn.addEventListener('click', (e) => {
             e.stopPropagation();
+            // 返回列表：标记为返回导航，页面推入转场播反向
+            window.__isBackNavigation = true;
             switchScreen('world-book-screen');
         });
     }

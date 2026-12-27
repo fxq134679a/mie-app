@@ -105,7 +105,7 @@ function createClawdThinking(mount,options={}){
     const stop=event=>{event.stopPropagation();event.preventDefault()};const biteDown=event=>{if(canBite())stop(event)};const bitePointer=event=>{if(canBite()){stop(event);bite()}};const biteKey=event=>{if(canBite()&&(event.key==='Enter'||event.key===' ')){stop(event);bite()}};
     zombie.setAttribute('role','button');zombie.removeAttribute('aria-hidden');zombie.setAttribute('aria-label','低档时让僵尸咬一口');zombie.setAttribute('tabindex','0');zombie.setAttribute('focusable','true');zombie.addEventListener('pointerdown',biteDown);zombie.addEventListener('pointerup',bitePointer);zombie.addEventListener('keydown',biteKey);
     const reduced=matchMedia('(prefers-reduced-motion:reduce)'),source=document.createElement('canvas'),engine=new Engine(source,{manual:true,width:160,mute:true,fidgets:false,snoreSound:false,reducedMotion:reduced.matches});
-    const originalCrab=engine.crab.bind(engine);let pose='',gold=false,stage,img,canvas,art,raf=0,last=0,disposed=false,lastStill='';
+    const originalCrab=engine.crab.bind(engine);let pose='',gold=false,stage,img,canvas,art,raf=0,timer=0,last=0,disposed=false,lastStill='';
     engine.crab=(x,y,options={})=>originalCrab(x,y,gold?{...options,color:'#F2C94C'}:options);
     function artwork(){
       const svg=shadow.querySelector('.eg-brain-svg');if(!svg)return;
@@ -123,21 +123,33 @@ function createClawdThinking(mount,options={}){
         img.hidden=!files[pose];canvas.hidden=!!files[pose];if(files[pose])img.src=files[pose];
         if(pose==='sleep'){engine.sleeping=true;engine.idleT=61}else if(pose==='think'||pose==='ultra'){engine.setStatus('thinking');engine.ctx=pose==='ultra'?.9:0}else if(pose==='dizzy'){engine.stop();engine.stop();engine.stop()}else if(pose==='book')engine.tool('Read');else if(pose==='startle'){engine.typLen=0;engine.typing(210)}else if(pose==='gold')engine.fidget('dance');
       }
-      if(canvas.hidden){cancelAnimationFrame(raf);raf=0}else resume();
+      if(canvas.hidden){stopLoop()}else resume();
     }
     const observer=new MutationObserver(choose);observer.observe(root,{attributes:true,attributeFilter:['class','data-egg','data-nap']});choose();
+    function stopLoop(){
+      if(timer){clearTimeout(timer);timer=0}
+      if(raf){cancelAnimationFrame(raf);raf=0}
+    }
+    function scheduleFrame(){
+      if(disposed||timer||raf||document.hidden||!canvas||canvas.hidden)return;
+      // 约30fps：先等接近下一帧的时间，再向屏幕要一帧；不再每帧醒来空问一次
+      const wait=last?Math.max(0,30-(performance.now()-last)):0;
+      timer=setTimeout(()=>{timer=0;if(disposed||document.hidden||!canvas||canvas.hidden)return;raf=requestAnimationFrame(draw)},wait);
+    }
     function draw(now){
       if(disposed)return;
       raf=0;
-      if(now-last>=33&&!document.hidden&&canvas&&!canvas.hidden&&(!reduced.matches||lastStill!==pose)){const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+      if(!document.hidden&&canvas&&!canvas.hidden&&(!reduced.matches||lastStill!==pose)){const dt=Math.min(.05,(now-(last||now))/1000);last=now;
         engine.reduced=reduced.matches;if(reduced.matches){engine.anim=null;engine.base='idle';lastStill=pose}else{lastStill='';if(!engine.anim&&pose==='book')engine.tool('Read');if(!engine.anim&&pose==='gold')engine.fidget('dance')}engine.tick(dt);
         const b=engine.crabBox;if(b){const context=canvas.getContext('2d');context.clearRect(0,0,256,256);context.imageSmoothingEnabled=false;const side=17*engine.S,dpr=engine.dpr;context.drawImage(source,(b.x+b.w/2-side/2)*dpr,(b.y+b.h/2-side/2)*dpr,side*dpr,side*dpr,0,0,256,256)}
+        try{root.dispatchEvent(new Event('clawd-frame',{bubbles:true,composed:true}))}catch(_){}
       }
-      if(!document.hidden&&!canvas.hidden&&(!reduced.matches||lastStill!==pose))raf=requestAnimationFrame(draw);
+      if(!document.hidden&&canvas&&!canvas.hidden&&(!reduced.matches||lastStill!==pose))scheduleFrame();
     }
-    function resume(){if(!disposed&&!document.hidden&&canvas&&!canvas.hidden&&!raf)raf=requestAnimationFrame(draw)}
-    const motion=()=>{lastStill='';resume()};document.addEventListener('visibilitychange',resume);reduced.addEventListener('change',motion);resume();
-    return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();zombie.removeEventListener('pointerdown',biteDown);zombie.removeEventListener('pointerup',bitePointer);zombie.removeEventListener('keydown',biteKey);document.removeEventListener('visibilitychange',resume);reduced.removeEventListener('change',motion);engine.destroy()};
+    function resume(){if(!disposed&&!document.hidden&&canvas&&!canvas.hidden)scheduleFrame()}
+    const onVisibility=()=>{if(document.hidden)stopLoop();else resume()};
+    const motion=()=>{lastStill='';resume()};document.addEventListener('visibilitychange',onVisibility);reduced.addEventListener('change',motion);resume();
+    return()=>{disposed=true;stopLoop();observer.disconnect();zombie.removeEventListener('pointerdown',biteDown);zombie.removeEventListener('pointerup',bitePointer);zombie.removeEventListener('keydown',biteKey);document.removeEventListener('visibilitychange',onVisibility);reduced.removeEventListener('change',motion);engine.destroy()};
   }
   const api={
     get value(){return value},get sound(){return sound},get element(){return wrap},

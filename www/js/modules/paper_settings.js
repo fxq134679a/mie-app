@@ -121,7 +121,7 @@
             rows += '<div class="ps-sec-title">' + g.title + '</div>' + g.keys.map(rowHTML).join('');
         }
         return rows +
-            '<div class="ps-foot"><span class="ps-tip">改动自动保存，聊天里的纸团会跟着变</span>' +
+            '<div class="ps-foot">' +
             '<button type="button" class="ps-reset" id="paper-settings-reset">恢复默认</button></div>';
     }
 
@@ -138,7 +138,7 @@
             '<div class="island-cfg ps-panel" id="paper-settings-panel" style="display:none;">' +
                 '<div class="ps-preview-wrap">' +
                     '<div id="paper-preview" class="ps-preview-host"></div>' +
-                    '<span class="ps-preview-hint" id="paper-preview-hint">点纸团可摊开预览</span>' +
+                    '<span class="ps-preview-hint" id="paper-preview-hint" style="display:none;"></span>' +
                 '</div>' +
                 panelHTML() +
             '</div>';

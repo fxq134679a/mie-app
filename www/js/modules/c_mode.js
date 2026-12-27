@@ -109,6 +109,38 @@
         return t.trim();
     }
 
+    // 状态栏正文在微信里只用于更新顶部状态栏，绝不能漏成聊天气泡：
+    // 优先按消息自带正则/当前预设正则剥离，再用心声 JSON 兜底（兼容【心声】前缀、被截断、正则未命中）。
+    function cStripStatusText(text, msg, chat) {
+        let t = String(text == null ? '' : text);
+        if (!t || !chat || !chat.statusPanel || !chat.statusPanel.enabled) return t;
+        const apply = (rawPat) => {
+            if (!rawPat) return;
+            let pattern = String(rawPat);
+            let flags = 'gs';
+            const mm = pattern.match(/^\/(.*?)\/([a-z]*)$/);
+            if (mm) {
+                pattern = mm[1];
+                flags = mm[2] || 'gs';
+            }
+            if (!flags.includes('g')) flags += 'g';
+            if (!flags.includes('s')) flags += 's';
+            try { t = t.replace(new RegExp(pattern, flags), ''); } catch (e) { /* ignore */ }
+        };
+        apply(msg && msg.statusSnapshot && msg.statusSnapshot.regex);
+        const cfg = (typeof getStatusConfig === 'function') ? getStatusConfig(chat) : null;
+        apply(cfg && cfg.regexPattern);
+        const xs = t.match(/\{\s*["']?t["']?\s*:\s*["']xinsheng["']/);
+        if (xs && xs.index !== undefined) {
+            t = t.slice(0, xs.index)
+                .replace(/```(?:json)?\s*$/i, '')
+                .replace(/【[^】]{1,16}】\s*$/, '')
+                .trim();
+        }
+        if (t && /^(?:```(?:json)?\s*)?(?:【[^】]{1,16}】|心声|状态栏?)(?:\s*```)?$/i.test(t.trim())) t = '';
+        return t;
+    }
+
     // 思维链消息：提取纯思考文本（兼容 reasoning、<thinking> 和 [[THOUGHT:...]]）
     function thinkingTextOf(msg) {
         let t = String((msg && (msg.reasoning || msg.content)) || '');
@@ -166,6 +198,38 @@
         return t;
     }
 
+    // 双语聊天模式：把「外语原文「中文翻译」」拆成气泡正文（只放外语）＋译文（长按翻译时直接用，不再调接口）
+    function cSplitBilingualText(text) {
+        const s = String(text == null ? '' : text);
+        const valid = (foreign, trans) => {
+            if (!foreign || !trans) return false;
+            if (!/[\u3400-\u9fff]/.test(trans)) return false;   // 括号里得有中文才当译文
+            return /[\u3040-\u30ff\uac00-\ud7afA-Za-z\u0400-\u04ff\u0e00-\u0e7f\u0600-\u06ff]/.test(foreign); // 正文得是外语
+        };
+        const lastCloseBracket = s.lastIndexOf('」');
+        if (lastCloseBracket > -1) {
+            const lastOpenBracket = s.lastIndexOf('「', lastCloseBracket);
+            if (lastOpenBracket > -1) {
+                const trans = s.substring(lastOpenBracket + 1, lastCloseBracket).trim();
+                const foreign = s.substring(0, lastOpenBracket).trim();
+                if (valid(foreign, trans)) return { foreign, translation: trans };
+            }
+        }
+        const lastCloseParen = Math.max(s.lastIndexOf(')'), s.lastIndexOf('）'));
+        if (lastCloseParen > -1) {
+            const lastOpenParen = Math.max(
+                s.lastIndexOf('(', lastCloseParen),
+                s.lastIndexOf('（', lastCloseParen)
+            );
+            if (lastOpenParen > -1) {
+                const trans = s.substring(lastOpenParen + 1, lastCloseParen).trim();
+                const foreign = s.substring(0, lastOpenParen).trim();
+                if (valid(foreign, trans)) return { foreign, translation: trans };
+            }
+        }
+        return null;
+    }
+
     // 消息解析（参照 a_mode 的 displayOf）→ { who: 'me'|'ai'|'sys'|'hide', text, imgs?, stk?, pk?, name? }
     function displayOf(msg, chat) {
         chat = chat || chatOf(currentChatId, currentChatType);
@@ -174,6 +238,8 @@
             const sm = raw.match(/\[system-display:([\s\S]+?)\]/);
             return { who: 'sys', text: sm ? sm[1].trim() : cleanText(raw) };
         }
+        // 状态栏更新消息整条隐藏（只留顶部状态栏，不显示成气泡）
+        if (msg.isStatusUpdate) return { who: 'hide', text: '' };
         // 微信（wechat）模式不显示思维链：思考消息一律隐藏（思维链只在 phone / Claude 模式里显示）
         if (msg.isThinking || /^\s*<(?:thinking|think)>/i.test(raw)) {
             return { who: 'hide', text: '' };
@@ -310,6 +376,11 @@
         }
         if (!text && msg.parts) text = msg.parts.filter(p => p.type === 'text').map(p => p.text).join('');
         if (msg.role === 'user') return { who: 'me', text };
+        // 历史/异常状态栏消息兜底：剥掉状态 JSON 后没有正文就整条隐藏
+        if (chat && chat.statusPanel && chat.statusPanel.enabled) {
+            text = cStripStatusText(text, msg, chat);
+            if (!text) return { who: 'hide', text: '' };
+        }
         // 开屏语指令不显示在聊天流里
         text = text.replace(/\[.*?更新开屏语[:：][\s\S]*?\]/g, '').trim();
         let name = '';
@@ -318,11 +389,17 @@
             if (mem) name = mem.groupNickname || mem.name || '';
         }
         if (!name && wrapName && chat && chat.members) name = wrapName;
+        // 双语聊天模式：微信气泡只显示外语原文，括号里的中文译文留给长按「翻译」时直接显示在气泡下方
+        let biTranslation = '';
+        if (chat && chat.bilingualModeEnabled) {
+            const bi = cSplitBilingualText(text);
+            if (bi) { text = bi.foreign; biTranslation = bi.translation; }
+        }
         // 炼金术：纯文本正则（显示前）
         if (window.Alchemy && typeof window.Alchemy.applyText === 'function') {
             try { text = window.Alchemy.applyText(text, 'display', 'ai', chat); } catch (e) { /* 忽略 */ }
         }
-        return { who: 'ai', text, name };
+        return biTranslation ? { who: 'ai', text, name, biTranslation } : { who: 'ai', text, name };
     }
 
     // ==================== 已读回执（C 界面内存态，不写进共享数据） ====================
@@ -432,6 +509,7 @@
         iCall: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12a8.4 8.4 0 1 0 8.4-8.4"/><path d="M12 7.2V12l3.2 1.9"/><path d="M3.6 4.4v3.8h3.8"/></svg>',
         iBub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 11.8a8.4 8.4 0 0 1-8.4 8.4 8.5 8.5 0 0 1-3.6-.8L4.2 21l1.7-4.2a8.4 8.4 0 0 1-1.3-4.5 8.4 8.4 0 1 1 15.8-.5Z"/></svg>',
         iSwap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 9.2h11.2M12.2 5.8l3.4 3.4-3.4 3.4"/><path d="M19.6 14.8H8.4M11.8 11.4 8.4 14.8l3.4 3.4"/></svg>',
+        iHb: '<svg viewBox="0 0 24 24" fill="none" stroke="#FA5151" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.8" y="3.2" width="14.4" height="17.6" rx="2.8"/><path d="M4.8 7.4c4.4 2.7 10 2.7 14.4 0"/><circle cx="12" cy="11.8" r="2"/></svg>',
         iSet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
         // 朋友圈那颗是八色风车，颜色是从用户截图里逐瓣取的，所以不走 currentColor
         iMo: '<svg viewBox="0 0 24 24" stroke="none"><path fill="#E1514F" d="M12 12L5.31 4.57A10 10 0 0 1 11.65 2.01Z"/><path fill="#6C5AD8" d="M12 12L12.52 2.01A10 10 0 0 1 18.82 4.69Z"/><path fill="#3D7CC9" d="M12 12L19.43 5.31A10 10 0 0 1 21.99 11.65Z"/><path fill="#1AA0DC" d="M12 12L21.99 12.52A10 10 0 0 1 19.31 18.82Z"/><path fill="#1CB580" d="M12 12L18.69 19.43A10 10 0 0 1 12.35 21.99Z"/><path fill="#8FCC0B" d="M12 12L11.48 21.99A10 10 0 0 1 5.18 19.31Z"/><path fill="#F0C318" d="M12 12L4.57 18.69A10 10 0 0 1 2.01 12.35Z"/><path fill="#E9A83F" d="M12 12L2.01 11.48A10 10 0 0 1 4.69 5.18Z"/></svg>'
@@ -1010,11 +1088,18 @@
         const chat = chatOf(currentChatId, currentChatType);
         const msg = findMsgById(mid);
         if (!chat || !msg) return;
-        const text = cMsgPlainText(msg, chat);
+        const info = displayOf(msg, chat) || {};
+        const text = String(info.text || '').trim();
         if (!text) { cWxToast('没有可翻译的文字'); return; }
         const old = cTrans.get(mid);
         if (old && old.open) return;
         const token = (cTrans._seq = (cTrans._seq || 0) + 1);
+        // 双语模式：生成时括号里已经带好中文译文 → 直接显示，不再调翻译接口（也不会翻成英文）
+        if (info.biTranslation) {
+            cTrans.set(mid, { open: true, loading: false, text: String(info.biTranslation), token });
+            cSync(true);
+            return;
+        }
         cTrans.set(mid, { open: true, loading: true, text: '', token });
         cSync(true);
         try {
@@ -1043,7 +1128,7 @@
         if (!chat) return false;
         if (!(window.Keepsake && typeof window.Keepsake.add === 'function')) { cWxToast('收藏库模块未加载'); return false; }
         const set = new Set(ids || []);
-        const msgs = (chat.history || []).filter((m) => set.has(m.id) && !m.isThinking && !m.isWithdrawn);
+        const msgs = (chat.history || []).filter((m) => set.has(m.id) && !m.isThinking && !m.isWithdrawn && !m.isStatusUpdate);
         if (!msgs.length) { cWxToast('没有可收藏的消息'); return false; }
         const isPrivate = currentChatType === 'private';
         const myName = isPrivate
@@ -2121,9 +2206,12 @@
             imgInput.style.display = 'none';
             document.body.appendChild(imgInput);
             imgInput.addEventListener('change', async () => {
-                const files = Array.prototype.slice.call(imgInput.files || []);
+                const all = Array.prototype.slice.call(imgInput.files || []);
                 imgInput.value = '';
-                if (!files.length) return;
+                if (!all.length) return;
+                // 一次最多发 9 张（微信同款上限）；多选超出的不硬塞，避免 iPhone 一口气解码太多大图卡死/闪退
+                const files = all.slice(0, 9);
+                if (all.length > files.length && typeof showToast === 'function') showToast('一次最多发 9 张，已取前 9 张');
                 try {
                     const urls = [];
                     for (const f of files) {
@@ -2134,6 +2222,8 @@
                                 fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(f);
                             });
                         urls.push(url);
+                        // 一张一张来，中间让出主线程，给上一张大图的解码内存一点回收时间
+                        await new Promise(resolve => setTimeout(resolve, 0));
                     }
                     // 多条一起发：一条消息带 N 个 image parts，聊天里叠成一摞；识图链路仍按最后一条带图处理
                     await sendCImages(urls);
@@ -3356,7 +3446,7 @@
         function tap(i) {
             const e = wx.EMOJIS[i];
             if (!e) return;
-            emInsertText('[' + e.n + ']');
+            emInsertWx(e.n);
             wxRemember(e.n);
             drawRec();
         }
@@ -3394,7 +3484,8 @@
                 if (n.nodeType === 3) { out += n.nodeValue || ''; return; }
                 if (n.nodeType !== 1) return;
                 if (n.tagName === 'IMG') {
-                    if (n.dataset && n.dataset.name) out += '[表情包：' + n.dataset.name + ']';
+                    if (n.dataset && n.dataset.wx) out += '[' + n.dataset.wx + ']';
+                    else if (n.dataset && n.dataset.name) out += '[表情包：' + n.dataset.name + ']';
                     return;
                 }
                 if (n.tagName === 'BR') { out += '\n'; return; }
@@ -3415,12 +3506,23 @@
         const t = String(s == null ? '' : s);
         box.innerHTML = '';
         cInpRange = null;
-        const re = /\[表情包[：:]([^\[\]]+?)\]/g;
+        // 表情包：[表情包：名字]；微信小黄脸：[调皮] 这类短码（回填/听写拼接时也要显示成表情图）
+        const wxNames = (window.WxEmoji && Array.isArray(window.WxEmoji.EMOJIS))
+            ? window.WxEmoji.EMOJIS.map(e => e.n).filter(n => /^[\u4e00-\u9fa5A-Za-z0-9]+$/.test(n))
+                .sort((a, b) => b.length - a.length).join('|')
+            : '';
+        const re = new RegExp('\\[表情包[：:]([^\\[\\]]+?)\\]' + (wxNames ? '|\\[(' + wxNames + ')\\]' : ''), 'g');
         let last = 0, m;
         const stickers = (typeof db !== 'undefined' && db && db.myStickers) || [];
         while ((m = re.exec(t))) {
             if (m.index > last) box.appendChild(document.createTextNode(t.slice(last, m.index)));
-            const name = m[1].trim();
+            if (m[2] !== undefined) {
+                const wxImg = cWxInpImg(m[2]);
+                box.appendChild(wxImg || document.createTextNode(m[0]));
+                last = re.lastIndex;
+                continue;
+            }
+            const name = (m[1] || '').trim();
             const st = stickers.find(x => x.name === name);
             if (st && (st.data || st.url)) {
                 const img = document.createElement('img');
@@ -3475,6 +3577,24 @@
         if (sel) { sel.removeAllRanges(); sel.addRange(range); }
         cInpRange = range.cloneRange();
         box.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function cWxInpImg(name) {
+        const wx = window.WxEmoji;
+        if (!wx || typeof wx.has !== 'function' || typeof wx.src !== 'function' || !wx.has(name)) return null;
+        const img = document.createElement('img');
+        img.className = 'c-inp-stk c-inp-wx';
+        img.dataset.wx = name;
+        img.src = wx.src(name) || '';
+        img.alt = '[' + name + ']';
+        img.title = '[' + name + ']';
+        img.draggable = false;
+        return img;
+    }
+    function emInsertWx(name) {
+        if (!name) return;
+        const img = cWxInpImg(name);
+        if (!img) { emInsertText('[' + name + ']'); return; }
+        cInpInsertNode(img);
     }
     function emInsertText(t) {
         if (!t) return;
@@ -3548,7 +3668,7 @@
         'chat-game-btn': () => { if (window.ChatMagic && typeof window.ChatMagic.openGames === 'function') window.ChatMagic.openGames(); }   // 魔法：打开顶部魔法抽屉（小小魔法）
     };
     const C_FN_ICON = {
-        'red-packet-btn': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.2 3h13.6A2.2 2.2 0 0 1 21 5.2v13.6A2.2 2.2 0 0 1 18.8 21H5.2A2.2 2.2 0 0 1 3 18.8V5.2A2.2 2.2 0 0 1 5.2 3Zm6.8 3.4a4.9 4.9 0 0 1 4.4 2.8c-1.2.8-2.7 1.2-4.4 1.2s-3.2-.4-4.4-1.2A4.9 4.9 0 0 1 12 6.4Z"/><path fill="#fff" d="M10.7 13h2.6v1.5h2v1.7h-2v2.6h-2.6v-2.6h-2v-1.7h2Z"/></svg>'
+        'red-packet-btn': '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M6.2 2.8h11.6a3.4 3.4 0 0 1 3.4 3.4v11.6a3.4 3.4 0 0 1-3.4 3.4H6.2a3.4 3.4 0 0 1-3.4-3.4V6.2a3.4 3.4 0 0 1 3.4-3.4ZM4.5 7.4c2 2.1 4.7 3.1 7.5 3.1s5.5-1 7.5-3.1c.2-.2.5-.1.5.2v1.8c0 .2-.1.3-.2.5-2.1 2.2-4.9 3.4-7.8 3.4s-5.7-1.2-7.8-3.4c-.1-.2-.2-.3-.2-.5V7.6c0-.3.3-.4.5-.2ZM12 12.2a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6ZM12 13.8a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Z"/></svg>'
     };
     function cFnItems() {
         const nodes = Array.prototype.slice.call(document.querySelectorAll('#panel-function-area .expansion-item'));
@@ -3558,7 +3678,7 @@
         const order = (cfg && Array.isArray(cfg.order)) ? cfg.order : [];
         const hidden = (cfg && Array.isArray(cfg.hidden)) ? cfg.hidden : [];
         const map = {};
-        nodes.forEach(n => { if (n.id && !map[n.id]) map[n.id] = n; });
+        nodes.forEach(n => { if (n.id && !map[n.id] && n.dataset.panelRule !== 'hide') map[n.id] = n; });
         let ids = order.filter(id => map[id] && hidden.indexOf(id) < 0);
         Object.keys(map).forEach(id => { if (ids.indexOf(id) < 0 && hidden.indexOf(id) < 0) ids.push(id); });
         // 红包在 C 模式一直发得出去，管理页里藏了也留着；点歌（海绵音乐）同
@@ -4907,7 +5027,7 @@
             onBack: () => openCChatProfile(),
             html: '<div class="c-frinfo"><div class="c-frinfo-grp">' +
                 '<button type="button" class="c-frinfo-fold" id="c-fi-fold" aria-expanded="false">' +
-                '<span class="c-cdp-lb">朋友圈</span><span class="c-frinfo-hint">个性签名、背景图</span>' +
+                '<span class="c-cdp-lb">朋友圈</span>' +
                 '<span class="c-frinfo-chev">' + IC.chev + '</span></button>' +
                 '<div class="c-frinfo-body" id="c-fi-body">' +
                 '<div class="c-fi-field"><span class="c-fi-lb">个性签名</span>' +
@@ -5257,7 +5377,7 @@
             title: '设置权限', back: true, chatDetail: true, onBack: openCRoleSettings,
             html: '<div class="c-rs"><div class="c-cd-grp">' +
                 row('不让他看我', 'cPermHideMe') + row('不看他', 'cPermHideThem') +
-                '</div><div class="c-rs-hint">仅作用于 WeChat 模式下的朋友圈与动态展示，不影响聊天。</div></div>'
+                '</div></div>'
         });
     }
 
@@ -5419,7 +5539,7 @@
                 '<button type="button" class="c-cdbg-btn" data-act="cd-bgpick">从相册选择图片</button>' +
                 '<button type="button" class="c-cdbg-btn c-cdbg-clear" data-act="cd-bgclear"' + (bg ? '' : ' disabled') + '>恢复默认背景</button>' +
                 '</div>' +
-                '<div class="c-cdbg-tip">只作用于 WeChat 模式下和「' + esc(nm) + '」的聊天，不会影响其他模式的聊天背景</div>' +
+                '' +
                 '</div>'
         });
     }
@@ -5746,10 +5866,10 @@
         }
         const alt = A.acceptAltRequest(id);
         cNfAfterChange();
-        if (alt) {
-            if (typeof renderCHome === 'function') { try { renderCHome(true); } catch (e) { /* ignore */ } }
-            openCChat(alt.id, 'private');
+        if (alt && cTab === 'chats' && typeof renderCHome === 'function') {
+            try { renderCHome(true); } catch (e) { /* ignore */ }
         }
+        // 通过好友申请只把新聊天放到聊天列表最上面，留在「新的朋友」页，不自动跳进聊天页
     }
 
     function cNfIgnore(id) {
@@ -6007,17 +6127,31 @@
         setCTab(borrowBack);
     }
 
-    // C 模式自己的设置页：主题模式 + 切换界面
+    // C 模式自己的设置页：主题模式 + 个人红包样式 + 切换界面
+    function cPersonalHbName() {
+        try {
+            if (window.Hongbao) {
+                const id = window.Hongbao.personalStyleId();
+                const st = window.Hongbao.STYLES && window.Hongbao.STYLES[id];
+                if (st && st.name) return st.name;
+            }
+        } catch (e) { /* ignore */ }
+        return '吉伊卡哇';
+    }
     function cSettingsHtml() {
         const cur = cTheme();
         return '<div class="c-grp">' +
             '<div class="c-cell c-themerow">' +
             '<div class="c-cnm3"><div class="c-themet">主题模式</div>' +
-            '<div class="c-themenote">只作用于微信界面</div></div>' +
+            '</div>' +
             '<div class="c-themeseg" id="c-themeseg" role="group" aria-label="主题模式">' +
             '<button type="button" data-act="c-theme" data-v="day" class="' + (cur === 'day' ? 'on' : '') + '">日间</button>' +
             '<button type="button" data-act="c-theme" data-v="night" class="' + (cur === 'night' ? 'on' : '') + '">夜间</button>' +
             '</div></div></div>' +
+            '<div class="c-grp">' +
+            '<button class="c-cell" data-act="chbstyle"><span class="c-cico n">' + IC.iHb + '</span>' +
+            '<span class="c-cnm3">个人红包样式</span><span class="c-cval" id="c-hbstyle-cur">' + esc(cPersonalHbName()) + '</span>' +
+            '<span class="c-chev">' + IC.chev + '</span></button></div>' +
             '<div class="c-grp">' +
             '<button class="c-cell" data-act="mode2"><span class="c-cico n">' + IC.iSwap + '</span>' +
             '<span class="c-cnm3">切换界面</span><span class="c-cval">wechat</span>' +
@@ -6577,7 +6711,17 @@
 
     function onHomeClick(e) {
         if (Date.now() - lpAt < 700) return;   // 长按弹菜单后紧跟着的那一下，别当点击
-        const el = e.target.closest('[data-act]');
+        let el = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+        // 兜底：如果点在首页上方的悬浮层（iPad 横幅 / 搜索底色条，非搜索胶囊本身），
+        // 按坐标找它下面压着的会话行，避免 iOS 毛玻璃层把首条会话的点击吃掉。
+        if (!el && cPage === 'home' && cTab === 'chats' && e.target && e.target.closest
+            && (e.target.closest('.c-decor-top') || (e.target.closest('.c-search-wrap') && !e.target.closest('.c-search')))) {
+            const rows = document.querySelectorAll('#c-hl .c-lrow');
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i].getBoundingClientRect();
+                if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { el = rows[i]; break; }
+            }
+        }
         if (!el) return;
         const act = el.dataset.act;
         try {
@@ -6585,6 +6729,7 @@
             else if (act === 'mode2') modeMenu(el);
             else if (act === 'csettings') openCPage({ title: '设置', back: true, html: cSettingsHtml() });
             else if (act === 'c-theme') setCTheme(el.dataset.v);
+            else if (act === 'chbstyle') { if (window.Hongbao && window.Hongbao.openStylePicker) window.Hongbao.openStylePicker(); }
             else if (act === 'moments') openCMoments();
             else if (act === 'app') cOpenApp(el.dataset.id, el.dataset.target);
             else if (act === 'dischub') openCDiscHub(el.dataset.hub, el.dataset.title);
@@ -6714,30 +6859,98 @@
 
 
     // ==================== 打开聊天 ====================
+    // 微信模式进聊天页：只做 C 自己需要的最小准备，不再调用 B 的 openChatRoom。
+    // B 的 openChatRoom 会整屏渲染消息、挂特效/壁纸/字体样式，在从 PHONE 模式同步过来的长聊天上
+    // 又重又容易出错；它一抛错整次点击就被外层 catch 吃掉（表现为点会话没反应），
+    // 极端长/重聊天还会把 iOS WebView 拖到闪退重载。
+    function prepareCOpenChat(chat, id, type) {
+        if (!chat) return;
+        try {
+            if (Array.isArray(chat.history)) {
+                for (const m of chat.history) {
+                    if (m && Array.isArray(m.parts) && m.parts.length === 0) delete m.parts;
+                }
+            }
+        } catch (e) { /* ignore */ }
+        // 通知栏点进来时静音该会话后续顶栏通知（和 B 逻辑一致）
+        if (window.__muteNotifyNextOpen) {
+            window.__muteNotifyNextOpen = false;
+            (window.__mutedNotifyChats = window.__mutedNotifyChats || new Set()).add(id);
+        } else if (window.__mutedNotifyChats && window.__mutedNotifyChats.has(id)) {
+            window.__mutedNotifyChats.delete(id);
+        }
+        // 群聊里旧的“私聊小窗”记录并入群聊历史（与 B 一致，出错不影响进入）
+        if (type === 'group' && chat.privateSessions && typeof migratePrivateSessionsToHistory === 'function') {
+            try {
+                migratePrivateSessionsToHistory(chat);
+                const p = saveData();
+                if (p && typeof p.catch === 'function') p.catch(function () { /* ignore */ });
+            } catch (e) { /* ignore */ }
+        }
+        if (chat.unreadCount && chat.unreadCount > 0) {
+            chat.unreadCount = 0;
+            try {
+                const p = saveData();
+                if (p && typeof p.catch === 'function') p.catch(function () { /* ignore */ });
+            } catch (e) { /* ignore */ }
+            try { if (window.MieBadgeSync) window.MieBadgeSync.update(); } catch (e) { /* ignore */ }
+        }
+        chat.lastOpenedAt = Date.now();
+        // 清掉 B 侧多选 / 编辑 / @ 待选的残留状态（有就清，没有就跳过）
+        try { if (typeof exitChatMultiSelectMode === 'function') exitChatMultiSelectMode(); } catch (e) { /* ignore */ }
+        try { if (typeof cancelMessageEdit === 'function') cancelMessageEdit(); } catch (e) { /* ignore */ }
+        try { if (typeof hideMentionPicker === 'function') hideMentionPicker(); } catch (e) { /* ignore */ }
+    }
+
     function openCChat(id, type) {
-        cCloseMessageMenu();
-        exitCMultiSelect();
-        cClearQuote();
+        const chat = chatOf(id, type);
+        if (!chat) {
+            if (typeof showToast === 'function') showToast('会话不存在');
+            return;
+        }
+        // 先把聊天页切出来：清菜单/多选/引用/背景这些收尾步骤各自包一层，
+        // 任何一步出错都不能挡住进入聊天页。
+        try { cCloseMessageMenu(); } catch (e) { /* ignore */ }
+        try { exitCMultiSelect(); } catch (e) { /* ignore */ }
+        try { cClearQuote(); } catch (e) { /* ignore */ }
         currentChatId = id;          // 全局变量（db.js 顶层 var），sendMessage 等都读它
         currentChatType = type;
-        const _c0 = chatOf(id, type);
-        if (_c0 && window.ChatPat && typeof window.ChatPat.markSeen === 'function') {
-            try { window.ChatPat.markSeen(_c0); } catch (e) { /* ignore */ }
-        }
-        if (typeof openChatRoom === 'function') {
-            openChatRoom(id, type);  // 让 B 切到聊天室 → C 覆盖层自动显示
-        }
-        closeCPage();
-        updateCHeader();
+        try { closeCPage(); } catch (e) { /* ignore */ }
+        try { closeSheets(); } catch (e) { /* ignore */ }
+        try { updateCHeader(); } catch (e) { /* ignore */ }
         showCPage('chat');
-        applyCChatBg();
+        try { if (window.ChatPat && typeof window.ChatPat.markSeen === 'function') window.ChatPat.markSeen(chat); } catch (e) { /* ignore */ }
+        try { prepareCOpenChat(chat, id, type); } catch (e) { console.warn('[CMode] prepare chat failed:', e && e.message); }
+        // 不再调用 B 的 openChatRoom：C 有自己的聊天页和渲染，B 每次进聊天都要整屏重画并挂一堆特效，
+        // 在同步过来的长聊天/带壁纸角色上既慢又可能抛错或闪退，导致点了会话没反应或整页重载。
+        try { applyCChatBg(); } catch (e) { /* ignore */ }
+        cOpenScroll = true;       // 进聊天先落到底部最新消息
         scheduleSync(true);
     }
 
     // ==================== 渲染（purr 的 bubble + render：整列表重建 + 保底滚动） ====================
-    function scheduleSync(force) { requestAnimationFrame(() => cSync(force)); }
+    // 同一帧里可能被 showCPage / openCChat / B 的 addMessageBubble 连续触发多次，
+    // 合并成一次 rAF 重绘，避免进聊天页时同一份消息连画两遍。
+    let syncRaf = 0;
+    let syncPendingForce = false;
+    function scheduleSync(force) {
+        if (force) syncPendingForce = true;
+        if (syncRaf) return;
+        syncRaf = requestAnimationFrame(() => {
+            syncRaf = 0;
+            const f = syncPendingForce;
+            syncPendingForce = false;
+            cSync(f);
+        });
+    }
 
     let lastSnap = '';
+    // 微信模式也只先画最近 50 条，点顶部「加载更早的消息」再往前加，避免长聊天每次整页重画上千条
+    const C_PAGE_SIZE = 50;
+    let cPageFirst = 0;
+    let cPageChatKey = '';
+    let cKeepScroll = null;
+    let cOpenScroll = false;
         function cSync(force) {
         const list = document.getElementById('c-list');
         if (!list || cPage !== 'chat' || !appVisible()) return;
@@ -6745,6 +6958,15 @@
         const chat = chatOf(currentChatId, currentChatType);
         if (!chat) { list.innerHTML = ''; return; }
         if (!chat.history) chat.history = [];
+
+        const cTotal = chat.history.length;
+        const cKey = chat.id + '|' + currentChatType;
+        if (cKey !== cPageChatKey) {
+            cPageChatKey = cKey;
+            cPageFirst = Math.max(0, cTotal - C_PAGE_SIZE);
+            cKeepScroll = null;
+        }
+        if (cPageFirst > cTotal) cPageFirst = Math.max(0, cTotal - C_PAGE_SIZE);
 
         const blockTip = document.getElementById('c-block-tip');
         if (blockTip) {
@@ -6769,13 +6991,17 @@
             const m = chat.history[i];
             if (m) recentSig += (m.isWithdrawn ? 'w' : 'n') + String(m.content || '').length + ',';
         }
-        const snap = chat.id + ':' + chat.history.length + ':' + (lastMsg ? lastMsg.id : '') + ':' + recentSig + ':' + readIds.size + ':' + openedPk;
+        const snap = chat.id + ':' + chat.history.length + ':' + (lastMsg ? lastMsg.id : '') + ':' + recentSig + ':' + readIds.size + ':' + openedPk + ':' + cPageFirst;
         if (!force && snap === lastSnap) return;
         lastSnap = snap;
 
         const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-        let html = '', lastT = 0;
-        chat.history.forEach((msg) => {
+        const visibleMsgs = chat.history.slice(cPageFirst);
+        let html = (cPageFirst > 0)
+            ? '<button type="button" class="c-load-more">加载更早的消息</button>'
+            : '';
+        let lastT = 0;
+        visibleMsgs.forEach((msg) => {
             const info = displayOf(msg, chat);
             if (info.who === 'hide' || (!info.text && !info.imgs && !info.stk && !info.pk && !info.tr && !info.voice && !info.song && !info.touch && !info.magic && !info.call && !info.note)) return;
             if (msg.timestamp - lastT > 5 * 60 * 1000 ||
@@ -6927,6 +7153,18 @@
         });
         if (cCtxMenu) cCloseMessageMenu();
         list.innerHTML = html;
+        // 加载更早：每次往前多放 50 条，并记住滚动锚点，别让人一下跳到最新消息
+        const olderBtn = list.querySelector('.c-load-more');
+        if (olderBtn) {
+            olderBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (cPageFirst <= 0) return;
+                cKeepScroll = { top: list.scrollTop, height: list.scrollHeight };
+                cPageFirst = Math.max(0, cPageFirst - C_PAGE_SIZE);
+                cSync(true);
+            });
+        }
         // 小纸条：点纸团 → 摊开真纸看字
         Array.prototype.slice.call(list.querySelectorAll('.note-ball[data-note-mid]')).forEach(function (el) {
             el.addEventListener('click', function (e) {
@@ -6942,7 +7180,7 @@
         if (typeof createPhotoStack === 'function') {
             Array.prototype.slice.call(list.querySelectorAll('.c-photo-stack')).forEach(function (host) {
                 const mid = host.dataset.mid;
-                const msg = chat.history.find(function (m) { return m.id === mid; });
+                const msg = visibleMsgs.find(function (m) { return m.id === mid; });
                 if (!msg || !Array.isArray(msg.parts)) return;
                 const images = msg.parts.filter(function (p) { return p.type === 'image' && p.data; })
                     .map(function (p) { return { src: p.data, alt: '' }; });
@@ -6966,7 +7204,7 @@
         }
         // 表情回应 / 贴贴纸：整列表重建后把已贴的内容挂回去（B 模式由 chat_render 负责，C 模式这里补上）
         if (typeof buildReactionRow === 'function' && typeof buildStickerRow === 'function' && typeof csStickerHostOf === 'function') {
-            chat.history.forEach((msg) => {
+            visibleMsgs.forEach((msg) => {
                 if (!msg.reactions && !msg.stickers) return;
                 const row = list.querySelector(`.c-row[data-mid="${msg.id}"]`);
                 if (!row) return;
@@ -6978,7 +7216,15 @@
             });
         }
         if (cMultiMode) cApplyMultiState(list);
-        if (atBottom) list.scrollTop = list.scrollHeight;
+        if (cOpenScroll) {
+            cOpenScroll = false;
+            cKeepScroll = null;
+            list.scrollTop = list.scrollHeight;
+        } else if (cKeepScroll) {
+            const keep = cKeepScroll;
+            cKeepScroll = null;
+            list.scrollTop = keep.top + Math.max(0, list.scrollHeight - keep.height);
+        } else if (atBottom) list.scrollTop = list.scrollHeight;
     }
 
     // ==================== 输入中提示 ====================
@@ -7164,21 +7410,19 @@
         if (typeof window.openChatRoom === 'function') {
             const _open = window.openChatRoom;
             window.openChatRoom = function (chatId, type) {
+                // C 模式整个界面由 C 覆盖层负责：所有“打开聊天”统一走 C 自己的轻量入口，
+                // 不执行 B 的整屏渲染，避免从 PHONE 同步来的长聊天点会话无反应/卡死/闪退。
+                if (document.body.classList.contains('c-mode')) {
+                    try {
+                        openCChat(chatId, type);
+                    } catch (e) {
+                        console.warn('[CMode] openChatRoom failed:', e && e.message);
+                        try { if (typeof showToast === 'function') showToast('打开聊天失败，请重试'); } catch (_) { /* ignore */ }
+                    }
+                    return;
+                }
                 try { sanitizeHistory(chatOf(chatId, type)); } catch (e) { /* ignore */ }
                 const r = _open.apply(this, arguments);
-                try {
-                    if (document.body.classList.contains('c-mode')) {
-                        currentChatId = chatId;
-                        currentChatType = type;
-                        const _c1 = chatOf(chatId, type);
-                        if (_c1 && window.ChatPat && typeof window.ChatPat.markSeen === 'function') {
-                            try { window.ChatPat.markSeen(_c1); } catch (e) { /* ignore */ }
-                        }
-                        updateCHeader();
-                        closeSheets();   // 换会话先收起底部面板
-                        scheduleSync(true);
-                    }
-                } catch (e) { /* ignore */ }
                 return r;
             };
         }

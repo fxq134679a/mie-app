@@ -141,9 +141,8 @@ body.a-mode #toast-notification.notif-custom:not(.simple) .ios-notification-bann
     }
 
     function saveNotificationCssPreset() {
-        const ta = document.getElementById('notif-css-editor');
-        const css = ta ? ta.value.trim() : '';
-        if (!css) return showToast('CSS 内容为空，无法保存');
+        const css = (typeof db !== 'undefined' && db.notificationCss) ? String(db.notificationCss).trim() : '';
+        if (!css) return showToast('还没有可保存的样式，请先上传 CSS 文件');
         openGlassNameModal({
             title: '保存通知栏预设',
             hint: '起个名字，同名预设会被覆盖',
@@ -163,16 +162,12 @@ body.a-mode #toast-notification.notif-custom:not(.simple) .ios-notification-bann
 
     function loadNotificationCssPreset(name) {
         const preset = getPresets().find(p => p.name === name);
-        if (!preset) return showToast('请选择或输入一个预设');
-        const ta = document.getElementById('notif-css-editor');
-        if (ta) ta.value = preset.css || '';
+        if (!preset) return showToast('请选择一个预设');
         applyNotificationCss(preset.css || '', true);
         showToast('通知栏样式已应用');
     }
 
     function resetNotificationCss() {
-        const ta = document.getElementById('notif-css-editor');
-        if (ta) ta.value = '';
         applyNotificationCss('', true);
         showToast('通知栏已恢复默认');
     }
@@ -182,8 +177,6 @@ body.a-mode #toast-notification.notif-custom:not(.simple) .ios-notification-bann
         const reader = new FileReader();
         reader.onload = () => {
             const text = String(reader.result || '');
-            const ta = document.getElementById('notif-css-editor');
-            if (ta) ta.value = text;
             applyNotificationCss(text, true);
             const input = document.getElementById('notif-css-file');
             if (input) input.value = '';

@@ -297,12 +297,23 @@
             if (rec) { rec.lastSeenVal = parseFloat(e.target.value); }
         }, true);
         if (window.MutationObserver) {
-            var mo = new MutationObserver(function () {
-                if (scanQueued) return;
+            var obsOpts = { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] };
+            function settingsVisible() {
+                var scr = document.getElementById('chat-settings-screen');
+                return !!(scr && scr.classList.contains('active') && accelOn());
+            }
+            wakeMo = new MutationObserver(function () {
+                if (!settingsVisible() || scanQueued) return;
                 scanQueued = true;
-                requestAnimationFrame(function () { scanQueued = false; scan(); });
+                requestAnimationFrame(function () {
+                    scanQueued = false;
+                    if (wakeMo) { try { wakeMo.disconnect(); } catch (e) { } }
+                    try { scan(); } catch (e) { }
+                    if (wakeMo) { try { wakeMo.observe(wakeRoot, obsOpts); } catch (e) { } }
+                });
             });
-            mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+            wakeRoot = document.getElementById('chat-settings-screen') || document.body;
+            wakeMo.observe(wakeRoot, obsOpts);
         }
         // 轻量兜底：只在设置页可见时每 800ms 同步一次（程序改值 / 折叠展开）
         setInterval(function () {
@@ -311,6 +322,8 @@
         }, 800);
     }
     var scanQueued = false;
+    var wakeMo = null;
+    var wakeRoot = null;
 
     function init() {
         hookStart();

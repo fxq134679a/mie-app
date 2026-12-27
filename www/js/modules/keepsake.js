@@ -116,7 +116,6 @@
         const isC = document.body.classList.contains('c-mode') && typeof window.__cWxToast === 'function';
         const dlgTitle = '收藏';
         const titleLabel = '标题';
-        const preLabel = '备注 · ' + esc(whoName('you')) + '写的';
         const preview = (t) => {
             let s = String(t || '').replace(/\s+/g, ' ').trim();
             // 去掉消息包装壳，只留正文预览
@@ -128,10 +127,8 @@
         overlay.innerHTML = `
             <div class="ks-save-modal">
                 <h3>${dlgTitle}</h3>
-                <div class="ks-save-sub">勾选要收进去的那几段（含前前后文），再写一句当时怎么回事——不然过几天就想不起来这段是怎么来的。</div>
                 <div class="ks-save-list" id="ks-save-list"></div>
                 <div class="ks-save-field"><label>${titleLabel}</label><input id="ks-save-title" maxlength="20" placeholder="比如：那晚的雨" value="${esc(preview(tapped ? tapped.msg.content : '').slice(0, 12))}"></div>
-                <div class="ks-save-field"><label>${preLabel}</label><textarea id="ks-save-pre" rows="2" placeholder="这段是怎么来的，写给自己看（可不写）"></textarea></div>
                 <div class="ks-save-btns">
                     <button class="cancel">取消</button>
                     <button class="ok">收藏</button>
@@ -163,7 +160,6 @@
         overlay.querySelector('.ok').onclick = async () => {
             if (!selected.size) { notify('至少勾一段吧'); return; }
             const title = overlay.querySelector('#ks-save-title').value.trim();
-            const pre = overlay.querySelector('#ks-save-pre').value.trim();
             const chosen = candidates.filter(c => selected.has(c.msg.id));
             const tappedIdx = chosen.findIndex(c => c.msg.id === messageId);
             const ctxPart = tappedIdx > 0 ? chosen.slice(0, tappedIdx) : [];
@@ -173,8 +169,7 @@
             await K.add({
                 charId: chatId, charName,
                 who: 'you', t: title || '未命名收藏',
-                ctx: toLines(ctxPart), lines: toLines(linesPart),
-                pre: { you: pre, ta: '' }
+                ctx: toLines(ctxPart), lines: toLines(linesPart)
             });
             close();
             if (isC) window.__cWxToast('已收藏');
@@ -233,120 +228,13 @@
     }
 
     async function runMarks(fullResponse, chat) {
-        if (!chat || !chat.history) return fullResponse;
-        try {
-            // ── ⟪封存:标题|开头|结尾|经过⟫ ──
-            const seals = [...fullResponse.matchAll(RE_SEAL)];
-            for (const m of seals.slice(0, 2)) {
-                const title = m[1].trim(), start = m[2].trim(), end = (m[3].trim() || m[2].trim()), preTa = (m[4] || '').trim();
-                let sIdx = findMsgIdx(chat, start);
-                let eIdx = sIdx >= 0 ? findMsgIdx(chat, end) : -1;
-                if (eIdx < sIdx) eIdx = sIdx;
-                if (sIdx < 0) {
-                    fullResponse = fullResponse.replace(m[0], `\n（没封上：在最近的聊天里没找到「${start.slice(0, 10)}」这一句）`);
-                    continue;
-                }
-                const ctxMsgs = chat.history.slice(Math.max(0, sIdx - 2), sIdx)
-                    .filter(x => !x.isThinking && !x.isContextDisabled)
-                    .map(x => ({ w: x.role === 'user' ? 'you' : 'ta', text: String(x.content || '') }));
-                const lineMsgs = chat.history.slice(sIdx, eIdx + 1)
-                    .filter(x => !x.isThinking && !x.isContextDisabled)
-                    .map(x => ({ w: x.role === 'user' ? 'you' : 'ta', text: String(x.content || '') }));
-                await K.add({
-                    charId: chat.id, charName: chat.realName || 'Ta',
-                    who: 'ta', t: title, ctx: ctxMsgs, lines: lineMsgs,
-                    pre: { you: '', ta: preTa }
-                });
-                fullResponse = fullResponse.replace(m[0], `\n（把这段悄悄封存进了收藏库）`);
-            }
-
-            // ── ⟪泡:k:ID[#楼层]|话⟫ ──
-            const comments = [...fullResponse.matchAll(RE_COMMENT)];
-            for (const m of comments.slice(0, 2)) {
-                const kid = parseInt(m[1], 10), re = m[2] ? parseInt(m[2], 10) : 0, text = m[3].trim();
-                const rec = K.items.find(x => String(x.id) === String(kid));
-                if (!rec) {
-                    fullResponse = fullResponse.replace(m[0], `\n（这句没写进泡里：没找到 k:${kid} 这颗泡）`);
-                    continue;
-                }
-                const note = { id: Date.now(), w: 'ta', t: text, at: Date.now(), re: re || 0 };
-                rec.notes.push(note);
-                K.update(rec.id, { notes: rec.notes, touch: Date.now() });
-                fullResponse = fullResponse.replace(m[0], `\n（在《${rec.t}》里留下了一句）`);
-            }
-
-            // ── ⟪前情:k:ID|经过⟫ ──
-            const pres = [...fullResponse.matchAll(RE_PRE)];
-            for (const m of pres.slice(0, 2)) {
-                const kid = parseInt(m[1], 10), preTa = m[2].trim();
-                const rec = K.items.find(x => String(x.id) === String(kid));
-                if (!rec) {
-                    fullResponse = fullResponse.replace(m[0], `\n（前情没写上：没找到 k:${kid} 这颗泡）`);
-                    continue;
-                }
-                K.update(rec.id, { pre: Object.assign({}, rec.pre, { ta: preTa }), askMe: 0 });
-                fullResponse = fullResponse.replace(m[0], '');
-            }
-
-            return fullResponse.replace(/\n{3,}/g, '\n\n').trim();
-        } catch (e) {
-            console.warn('[Keepsake] 标记解析失败:', e);
-            return fullResponse;
-        }
+        return fullResponse;
     }
     K.runMarks = runMarks;
 
     // ══════════════ 每轮贴给 ta 的事实 + 标记说明（拼进提示词） ══════════════
     function buildPromptBlock(character) {
-        if (!character || !character.id) return '';
-        const mine = K.items.filter(x => x.charId === character.id);
-        const now = Date.now();
-        const taName = character.realName || 'Ta';
-        const myName = character.myName || '你';
-
-        // 事实行：只摆事实，不写「觉得合适就回」——留了台阶的提醒等于永远不做
-        const facts = [];
-        const fresh = mine.filter(x => x.who === 'you' && x.kind !== 'status' && !(x.notes || []).some(n => n.w === 'ta'));
-        if (fresh.length) {
-            facts.push(`${myName}新存了泡，我还没在底下写过：` +
-                fresh.slice(0, 3).map(x => `《${x.t}》(k:${x.id})${x.lines && x.lines.length ? '：' + String(x.lines[x.lines.length - 1].text).replace(/\s+/g, ' ').slice(0, 30) : ''}`).join('；') +
-                `。想写就在回复最后写⟪泡:k:${fresh[0].id}|我的话⟫。`);
-        }
-        const her = [];
-        mine.forEach(x => {
-            (x.notes || []).forEach(n => {
-                if (n.w !== 'you') return;
-                const replied = (x.notes || []).some(r => r.w === 'ta' && r.re === n.id && r.at > n.at);
-                if (!replied) her.push({ rec: x, n });
-            });
-        });
-        if (her.length) {
-            facts.push(`${myName}在泡里写了，我还没回：` +
-                her.slice(0, 3).map(h => `《${h.rec.t}》(k:${h.rec.id}#${h.n.id})「${String(h.n.t).replace(/\s+/g, ' ').slice(0, 30)}」`).join('；') +
-                `。回就在回复最后写⟪泡:k:${her[0].rec.id}#${her[0].n.id}|我的话⟫。`);
-        }
-        const ask = mine.filter(x => x.askMe && !(x.pre && x.pre.ta));
-        if (ask.length) {
-            facts.push(`${myName}点了「叫${taName}补经过」，在等：《${ask[0].t}》(k:${ask[0].id})。这轮就在回复最后写⟪前情:k:${ask[0].id}|那天是怎么来的，几句⟫，正文照常回${myName}，不用提这件事。`);
-        }
-
-        let block = `<收藏库>\n你和${myName}有一个共同的收藏库：把聊过的某一段原封不动存起来，以后翻回来看。\n`;
-        block += `存上下文，不是存一句话——一段对话连同前后文一起封进去，两个人都能往里写「当时是怎么回事」。\n`;
-        block += `你有一只自己的手：哪一段对话你真的想留，就在回复的最后写一个标记，系统会替你封好并擦掉标记；没封上会留一行看得见的原因。\n`;
-        block += `三个标记（都写在回复正文最后，一条回复最多写两个）：\n`;
-        block += `- ⟪封存:标题|开头那句的几个字|结尾那句的几个字|经过⟫：把刚才聊的这段封成你存的泡。「开头/结尾」各写那几句里最有辨识度的几个字（原文里要真的存在），「经过」写这段是怎么来的、为什么想留。\n`;
-        block += `- ⟪泡:k:编号|想说的⟫：在编号那颗泡底下留一句话；⟪泡:k:编号#楼层号|想说的⟫是回${myName}在哪一条底下。\n`;
-        block += `- ⟪前情:k:编号|经过⟫：${myName}叫你补某颗泡的「经过」时用。\n`;
-        block += `只在你真的觉得该留的时候才封——不为讨好，也不定时交差。封了不必在聊天里宣布，标记处会留一行小字，两个人都看得见。\n`;
-        block += `目前的泡：${mine.length ? mine.length + '颗' : '还没有'}。\n`;
-        if (mine.length) {
-            const stale = mine.map(x => ({ x, days: (now - (x.touch || x.timestamp)) / DAY }))
-                .sort((a, b) => b.days - a.days)[0];
-            if (stale.days > 3) block += `最久没回来看的一颗是《${stale.x.t}》（${Math.round(stale.days)}天没碰了）。\n`;
-        }
-        if (facts.length) block += `这轮的事：${facts.join(' ')}\n`;
-        block += `</收藏库>`;
-        return block;
+        return '';
     }
     K.buildPromptBlock = buildPromptBlock;
 
@@ -468,129 +356,154 @@
         };
     }
 
+    // ── 详情气泡：复用聊天页那套「自定义气泡 CSS」（按角色读取，改了就同步）──
+    const KS_BUBBLE_BASE_CSS = `
+:host { display: block; }
+#chat-room-screen { background: transparent; padding: 0; margin: 0; }
+#message-area { display: flex; flex-direction: column; gap: 10px; padding: 0; margin: 0; }
+.message-wrapper { display: flex; width: 100%; margin: 0; }
+.message-wrapper.sent { justify-content: flex-end; }
+.message-wrapper.received { justify-content: flex-start; }
+.message-wrapper .message-bubble-row { display: flex; flex: 1; min-width: 0; max-width: 100%; margin: 0; }
+.message-wrapper.sent .message-bubble-row { justify-content: flex-start; flex-direction: row-reverse; }
+.message-wrapper.received .message-bubble-row { justify-content: flex-start; flex-direction: row; }
+.message-bubble { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: calc(15px * var(--app-font-scale, 1)); line-height: 1.55; padding: 9px 13px; border-radius: 18px; max-width: 78%; word-break: break-word; white-space: pre-wrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .06); -webkit-user-select: text; user-select: text; }
+:where(.message-bubble.sent) { background: #19191a; color: #ffffff; }
+:where(.message-bubble.received) { background: #ffffff; color: rgba(0, 0, 0, .86); border: .5px solid rgba(0, 0, 0, .06); }
+.message-wrapper.ks-ctx { opacity: .45; }
+.message-wrapper.ks-ctx .message-bubble { font-size: calc(13px * var(--app-font-scale, 1)); box-shadow: none; }
+`;
+    const KS_BUBBLE_NORMALIZE_CSS = `
+#chat-room-screen { background: transparent !important; background-image: none !important; padding: 0 !important; margin: 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; display: block !important; position: static !important; overflow: visible !important; }
+#chat-room-screen::before, #chat-room-screen::after { content: none !important; display: none !important; }
+#chat-room-screen #message-area { background: transparent !important; padding: 0 !important; margin: 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; flex: none !important; display: flex !important; flex-direction: column !important; gap: 10px !important; overflow: visible !important; position: static !important; }
+`;
+    function ksBubbleCustomCss(chat) {
+        if (!chat || !chat.useCustomBubbleCss) return '';
+        const raw = String(chat.customBubbleCss || '');
+        if (!raw.trim()) return '';
+        try {
+            if (typeof processTemplate === 'function') return processTemplate(raw, chat);
+        } catch (e) { /* 模板失败就用原文 */ }
+        return raw;
+    }
+
     function render(m) {
-        // 行数据兼容两种形状：旧数据 [w, text] 数组、新数据 {w, text} 对象；语音行带 aud（dataURL）可直接回放
+        const sheet = document.getElementById('ks-sheet');
+        const ctxLines = Array.isArray(m.ctx) ? m.ctx : [];
+        const bodyLines = Array.isArray(m.lines) ? m.lines : [];
+        // 用聊天对象：取我的昵称/角色备注，以及这个角色的自定义气泡 CSS
+        const chatObj = ((window.db && (db.characters || []).find(x => x.id === m.charId)) || (window.db && (db.groups || []).find(g => g.id === m.charId)) || null);
+        const myNick = String((chatObj && (chatObj.myRemarkName || chatObj.myName || (chatObj.me && chatObj.me.nickname))) || (window.duoC && window.duoC.myName) || window.myName || m.myName || '我').trim() || '我';
+        const roleRemark = String((chatObj && (chatObj.remarkName || chatObj.realName || chatObj.name)) || m.charName || 'Ta').trim() || 'Ta';
+        sheet.innerHTML =
+            `<div class="ks-hd"><h2 id="ks-title">${esc(m.t || '未命名收藏')}</h2><div class="r ks-mono"><span>${esc(myNick)}和${esc(roleRemark)}的聊天记录</span></div></div>`
+            + `<div class="ks-card ks-card-plain" id="ks-bubbles"></div>`;
+        // 气泡画在 shadow DOM 里：把聊天页的自定义 CSS 原样注入，只影响这颗泡泡的对话，不污染别的页面
+        const host = document.getElementById('ks-bubbles');
+        const shadow = host.attachShadow({ mode: 'open' });
+        const addStyle = (css) => { const st = document.createElement('style'); st.textContent = css; shadow.appendChild(st); };
+        addStyle(KS_BUBBLE_BASE_CSS);
+        const customCss = ksBubbleCustomCss(chatObj);
+        if (customCss) { addStyle(customCss); addStyle(KS_BUBBLE_NORMALIZE_CSS); }
+        const root = document.createElement('div');
+        root.id = 'chat-room-screen';
+        const area = document.createElement('div');
+        area.id = 'message-area';
+        root.appendChild(area);
+        shadow.appendChild(root);
+
         const VOICE_RE = /^\[.*?的语音[：:]\s*([\s\S]*?)\]$/;
-        const row = (x, c) => {
+        const addLine = (x, isCtx) => {
             const w = Array.isArray(x) ? x[0] : x.w;
             const t = Array.isArray(x) ? x[1] : x.text;
             const aud = (!Array.isArray(x) && x.aud) || '';
             const vm = String(t || '').match(VOICE_RE);
-            if (vm || aud) {
-                // 语音条：模拟聊天气泡里的语音样式，有音频的点击回放，没有的只显示文字稿
-                const txt = (vm ? vm[1] : String(t || '')).trim() || '语音';
-                return `<div class="ks-row ${w}${c ? ' ctx' : ''}"><div class="ks-bub ks-voice${aud ? ' has-aud' : ''}"${aud ? ` data-aud="${esc(aud)}"` : ''}><span class="ks-vplay">${aud ? '▶' : '♪'}</span><span class="ks-vtxt">${esc(txt)}</span></div></div>`;
+            const isVoice = !!(vm || aud);
+            const side = w === 'you' ? 'sent' : 'received';
+            const wrapper = document.createElement('div');
+            wrapper.className = `message-wrapper ${side}${isCtx ? ' ks-ctx' : ''}`;
+            const row = document.createElement('div');
+            row.className = 'message-bubble-row';
+            const bubble = document.createElement('div');
+            bubble.className = `message-bubble ${side}`;
+            if (aud) bubble.dataset.aud = aud;
+            let txt = String(t == null ? '' : t);
+            if (isVoice) txt = (aud ? '▶ ' : '♪ ') + ((vm ? vm[1] : String(t || '')).trim() || '语音');
+            const content = document.createElement('span');
+            content.className = 'bubble-content';
+            content.textContent = txt;
+            bubble.appendChild(content);
+            if (aud) {
+                bubble.style.cursor = 'pointer';
+                bubble.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (render._au) { try { render._au.pause(); } catch (err) { } render._au = null; }
+                    const au = new Audio(aud);
+                    render._au = au;
+                    au.onended = au.onerror = () => { };
+                    au.play().catch(() => { });
+                });
             }
-            return `<div class="ks-row ${w}${c ? ' ctx' : ''}"><div class="ks-bub">${esc(t)}</div></div>`;
+            row.appendChild(bubble);
+            wrapper.appendChild(row);
+            area.appendChild(wrapper);
         };
-        const WALLS = ['paper', 'blue', 'mist', 'night'];
-        const hashKey = k => [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-        const wall = m.wall || WALLS[hashKey(m.key || m.id) % WALLS.length];
-        const sheet = document.getElementById('ks-sheet');
-        const ctxLines = Array.isArray(m.ctx) ? m.ctx : [];
-        const bodyLines = Array.isArray(m.lines) ? m.lines : [];
-        if (!m.pre || typeof m.pre !== 'object') m.pre = { you: '', ta: '' };
-        sheet.innerHTML =
-            `<div class="ks-hd"><h2>${esc(m.t)}</h2><div class="r ks-mono"><span>${fmtD(m.timestamp)} · ${nameOf(m)}存的 · 和${esc(m.charName || 'Ta')}</span><span class="more" id="ks-more">···</span></div></div>`
-            + `<div id="ks-presum"></div>`
-            + `<div class="ks-card${m.glass ? ' glass' : ''}" data-wall="${wall}">${ctxLines.map(x => row(x, 1)).join('')}${bodyLines.map(x => row(x)).join('')}</div>`
-            + `<div class="ks-drawer ks-mono" id="ks-drawer"><div class="opt">壁纸 ${WALLS.map(w => `<span data-wall="${w}" class="${w == wall ? 'on' : ''}">${({ paper: '米', blue: '蓝', mist: '雾', night: '夜' })[w]}</span>`).join('')}</div>`
-            + `<div class="opt"><span id="ks-glass" class="${m.glass ? 'on' : ''}">玻璃气泡</span><span id="ks-del">删除这条收藏</span></div></div>`
-            + `<div class="ks-sec ks-mono">前情</div><div id="ks-pre"></div>`
-            + `<div class="ks-sec ks-mono" id="ks-cmh">评论</div><div id="ks-notes"></div>`;
-        document.getElementById('ks-more').onclick = () => document.getElementById('ks-drawer').classList.toggle('on');
-        // 语音条回放：点一下播放存下来的原声
-        sheet.querySelectorAll('.ks-voice.has-aud').forEach(el => {
-            el.onclick = e => {
-                e.stopPropagation();
-                const src = el.dataset.aud;
-                if (!src) return;
-                if (render._au) { render._au.pause(); render._au = null; sheet.querySelectorAll('.ks-voice.playing').forEach(x => x.classList.remove('playing')); }
-                const au = new Audio(src);
-                render._au = au;
-                el.classList.add('playing');
-                au.onended = au.onerror = () => el.classList.remove('playing');
-                au.play().catch(() => el.classList.remove('playing'));
+        ctxLines.forEach(x => addLine(x, true));
+        bodyLines.forEach(x => addLine(x, false));
+
+        // 点标题直接改标题
+        const tt = document.getElementById('ks-title');
+        tt.onclick = () => {
+            const inp = document.createElement('input');
+            inp.className = 'ks-title-input';
+            inp.type = 'text';
+            inp.maxLength = 30;
+            inp.value = m.t || '';
+            inp.placeholder = '标题';
+            tt.replaceWith(inp);
+            inp.focus();
+            try { inp.select(); } catch (e) { }
+            let done = false;
+            const commit = (save) => {
+                if (done) return; done = true;
+                const v = inp.value.trim();
+                if (save && v && v !== m.t) { m.t = v; K.update(m.id, { t: v }); }
+                render(m);
             };
-        });
-        document.getElementById('ks-drawer').onclick = e => {
-            const w = e.target.dataset && e.target.dataset.wall;
-            if (w) { m.wall = w; K.update(m.id, { wall: w }); render(m); document.getElementById('ks-drawer').classList.add('on'); }
-            if (e.target.id === 'ks-glass') { m.glass = m.glass ? 0 : 1; K.update(m.id, { glass: m.glass }); render(m); document.getElementById('ks-drawer').classList.add('on'); }
-            if (e.target.id === 'ks-del') {
-                if (e.target.dataset.armed) {
-                    K.remove(m.id);
-                    closeSheet();
-                    renderList();
-                    if (typeof showToast === 'function') showToast('收藏已删除');
-                } else {
-                    e.target.dataset.armed = '1';
-                    e.target.textContent = '再点一次确认删除';
-                }
-            }
+            inp.onblur = () => commit(true);
+            inp.onkeydown = e => {
+                if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+                else if (e.key === 'Escape') { done = true; render(m); }
+            };
         };
-        renderPre(m); renderNotes(m);
     }
 
-    // 前情两栏：你写你的，Ta 补 Ta 的
-    function renderPre(m) {
-        const pre = m.pre || {};
-        const you = `<div class="ks-pre you"><div class="w ks-mono">你</div>${pre.you ? `<p>${esc(pre.you)}</p>` : `<p class="empty">这段是怎么来的……点这里写</p>`}</div>`;
-        const ta = `<div class="ks-pre ta"><div class="w ks-mono">Ta</div>${pre.ta ? `<p>${esc(pre.ta)}</p>`
-            : m.askMe ? `<p class="empty">等 Ta 写。Ta 下一次说话的时候会看到。</p>` : `<p class="empty">还没写。<span class="ks-askme ks-mono" id="ks-askme">叫 Ta 写经过 ›</span></p>`}</div>`;
-        document.getElementById('ks-pre').innerHTML = you + ta;
-        const ak = document.getElementById('ks-askme');
-        if (ak) ak.onclick = e => { e.stopPropagation(); m.askMe = 1; K.update(m.id, { askMe: 1 }); renderPre(m); ksToast('叫了。Ta 下一次说话会看到'); };
-        const p = document.getElementById('ks-pre').querySelector('.ks-pre.you p');
-        p.onclick = () => {
-            const ta2 = document.createElement('textarea'); ta2.rows = 3; ta2.value = m.pre.you || '';
-            p.replaceWith(ta2); ta2.focus();
-            ta2.onblur = () => { m.pre.you = ta2.value.trim(); K.update(m.id, { pre: m.pre }); renderPre(m); };
+    // ── 长按收藏条目 → 弹窗确认删除 ──
+    function askDelete(m) {
+        if (!m) return;
+        document.querySelectorAll('.ks-confirm-overlay').forEach(el => el.remove());
+        const ov = document.createElement('div');
+        ov.className = 'ks-confirm-overlay';
+        ov.innerHTML = `<div class="ks-confirm" role="dialog" aria-modal="true">
+            <h3>确定删除这条收藏？</h3>
+            <div class="ks-confirm-btns">
+                <button type="button" class="ks-cancel">取消</button>
+                <button type="button" class="ks-ok">删除</button>
+            </div>
+        </div>`;
+        document.body.appendChild(ov);
+        const close = () => ov.remove();
+        ov.addEventListener('click', e => { if (e.target === ov) close(); });
+        ov.querySelector('.ks-cancel').onclick = close;
+        ov.querySelector('.ks-ok').onclick = () => {
+            K.remove(m.id);
+            close();
+            renderList();
+            if (typeof showToast === 'function') showToast('收藏已删除');
         };
-        renderPreSum(m);
     }
 
-    // 卡上面只露写过的那几栏；一栏都没写就整块不出
-    function renderPreSum(m) {
-        const pre = m.pre || {};
-        const ws = ['you', 'ta'].filter(w => pre[w]);
-        document.getElementById('ks-presum').innerHTML = ws.length
-            ? `<div class="ks-sec ks-mono first">前情</div>` + ws.map(w => `<div class="ks-pre ${w}"><div class="w ks-mono">${{ you: '你', ta: 'Ta' }[w]}</div><p>${esc(pre[w])}</p></div>`).join('') + `<div style="height:22px"></div>`
-            : '';
-    }
-
-    // 评论：楼中楼，谁都能回谁
-    function renderNotes(m) {
-        const notes = m.notes || [];
-        const one = c => {
-            const kids = notes.filter(x => x.re == c.id);
-            return `<div class="ks-cm"><div class="w ks-mono"><b class="${c.w}">${c.w === 'you' ? '你' : 'Ta'}</b><span>${fmtN(c.at)}</span></div><p>${esc(c.t)}</p>`
-                + `<span class="re ks-mono" data-id="${c.id}">回复</span>${kids.length ? `<div class="kids">${kids.map(one).join('')}</div>` : ''}</div>`;
-        };
-        const top = notes.filter(c => !c.re || !notes.some(x => x.id == c.re));
-        const tgt = S.REPLY && notes.find(c => c.id == S.REPLY);
-        document.getElementById('ks-cmh').textContent = `评论 ${notes.length || ''}`;
-        document.getElementById('ks-notes').innerHTML = (top.length ? top.map(one).join('') : `<div class="ks-empty-cm">还没人说话。</div>`)
-            + `<div class="ks-box"><textarea id="ks-ta" rows="1" placeholder="${tgt ? '回复 ' + (tgt.w === 'you' ? '你' : 'Ta') + '：' : '说点什么…'}"></textarea>`
-            + (tgt ? `<span class="x ks-mono" id="ks-nore">取消</span>` : '') + `<div class="ks-wbtn ks-mono" id="ks-wok">发</div></div>`
-            + `<div class="ks-note ks-mono">在这里写一句，Ta 下一次说话的时候会看到，可以回你。</div>`;
-        document.getElementById('ks-notes').onclick = e => {
-            const id = e.target.dataset && e.target.dataset.id;
-            if (id) { S.REPLY = +id; renderNotes(m); document.getElementById('ks-ta').focus(); }
-        };
-        const nore = document.getElementById('ks-nore');
-        if (nore) nore.onclick = () => { S.REPLY = 0; renderNotes(m); };
-        const taEl = document.getElementById('ks-ta');
-        taEl.oninput = e => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; };
-        document.getElementById('ks-wok').onclick = () => {
-            const t = taEl.value.trim();
-            if (!t) return;
-            const n = { id: Date.now(), w: 'you', t, at: Date.now(), re: S.REPLY };
-            m.notes.push(n);
-            K.update(m.id, { notes: m.notes, touch: Date.now() });
-            S.REPLY = 0; renderNotes(m);
-        };
-    }
     // ══════════════ 角色收藏夹（封面墙） ══════════════
     // 每个角色是一个「收藏夹」，露一张方形封面 + 名字；点进去才是这个角色的收藏列表。
     // 「最近一次和 ta 聊天」的时间：最后一条消息 > 上次发消息 > 上次打开聊天页
@@ -635,7 +548,7 @@
     }
 
     function coverOf(e) {
-        if (e && e.cover) return `<img src="${esc(e.cover)}" alt="">`;
+        if (e && e.cover) return `<img loading="lazy" decoding="async" src="${esc(e.cover)}" alt="">`;
         const ch = (e && e.name || '·').trim().slice(0, 1);
         return `<span class="ph">${esc(ch)}</span>`;
     }
@@ -847,9 +760,8 @@
             const first = k === 'status' ? '📊 收藏的状态栏'
                 : k === 'phone' ? '📱 ' + ((m.lines && m.lines[0] && m.lines[0].text || '').replace(/\s+/g, ' ').slice(0, 40) || '角色手机收藏')
                 : ((m.lines && m.lines[0] && m.lines[0].text || '').replace(/^\[.*?的语音[：:]/, '🎵 ').replace(/\s+/g, ' ').slice(0, 42));
-            const nN = (m.notes || []).length;
             return `<div class="ks-fb-item" data-id="${esc(m.id)}">
-                <div class="ks-fb-meta ks-mono">${fmtD(m.timestamp)} · ${nameOf(m)}存的${m.days > 3 ? ` · ${m.days} 天没回来看` : ''}${nN ? ` · ${nN} 条评论` : ''}</div>
+                <div class="ks-fb-meta ks-mono">${fmtD(m.timestamp)} · ${nameOf(m)}存的</div>
                 <h3>${esc(m.t)}</h3><p>${esc(first)}</p></div>`;
         };
         // 单角色视图里不再重复角色名，只有跨角色时才分组
@@ -857,7 +769,33 @@
         box.innerHTML = single
             ? L.map(item).join('')
             : groups.map(g => `<div class="ks-grp ks-mono">${esc(g.key)}<span>${g.items.length}</span></div>` + g.items.map(item).join('')).join('');
+        // 长按条目 → 弹窗确认删除；普通点击才打开详情
+        let _lpTimer = null, _lpStart = null, _lpFired = false;
+        const _lpCancel = () => { clearTimeout(_lpTimer); _lpTimer = null; _lpStart = null; };
+        box.onpointerdown = e => {
+            if (e.button != null && e.button !== 0) return;
+            const it = e.target.closest('.ks-fb-item');
+            if (!it) return;
+            _lpFired = false;
+            _lpStart = { x: e.clientX, y: e.clientY };
+            clearTimeout(_lpTimer);
+            _lpTimer = setTimeout(() => {
+                _lpTimer = null;
+                _lpFired = true;
+                const m = K.items.find(x => String(x.id) === it.dataset.id);
+                if (m) askDelete(m);
+            }, 550);
+        };
+        box.onpointermove = e => {
+            if (!_lpStart) return;
+            if (Math.abs(e.clientX - _lpStart.x) > 10 || Math.abs(e.clientY - _lpStart.y) > 10) _lpCancel();
+        };
+        box.onpointerup = _lpCancel;
+        box.onpointercancel = _lpCancel;
+        box.onpointerleave = _lpCancel;
+        box.oncontextmenu = e => { if (e.target.closest('.ks-fb-item')) e.preventDefault(); };
         box.onclick = e => {
+            if (_lpFired) { _lpFired = false; e.preventDefault(); e.stopPropagation(); return; }
             const it = e.target.closest('.ks-fb-item');
             if (!it) return;
             const m = K.items.find(x => String(x.id) === it.dataset.id);
@@ -1214,7 +1152,7 @@
         det.querySelector('#c-ks-det-sub').textContent = '';
         let body = '';
         if (inf.type === 'image' && inf.imgs.length) {
-            body = `<div class="c-ks-det-imgs">${inf.imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>`;
+            body = `<div class="c-ks-det-imgs">${inf.imgs.map(u => `<img loading="lazy" decoding="async" src="${esc(u)}" alt="">`).join('')}</div>`;
         } else {
             body = `<div class="c-ks-det-text">${esc(inf.text || wxLineSummary(inf))}</div>`;
         }
@@ -1254,7 +1192,7 @@
             if (inf.type === 'voice') {
                 content = `<div class="c-ks-rec-voice" role="button" data-idx="${i}"><span class="c-ks-rec-vic">${WX_VOICE_DETAIL_SVG}</span><span class="c-ks-rec-vdur">${Math.max(1, Math.round(inf.dur))}&quot;</span></div>`;
             } else if (inf.type === 'image' && inf.imgs.length) {
-                content = `<div class="c-ks-rec-imgs">${inf.imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>`;
+                content = `<div class="c-ks-rec-imgs">${inf.imgs.map(u => `<img loading="lazy" decoding="async" src="${esc(u)}" alt="">`).join('')}</div>`;
             } else {
                 content = `<div class="c-ks-rec-text">${esc(inf.text || wxLineSummary(inf))}</div>`;
             }

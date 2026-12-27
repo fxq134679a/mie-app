@@ -49,13 +49,13 @@ const chatSettingsHtml = `
                             <div class="kkt-item" id="cs-row-realname">
                                 <div class="kkt-item-label">角色真名</div>
                                 <div class="kkt-item-control">
-                                    <input type="text" id="setting-char-realname" autocomplete="off" style="text-align:right; border:none; background:transparent;" placeholder="点击修改">
+                                    <input type="text" id="setting-char-realname" autocomplete="off" style="text-align:right; border:none; background:transparent;">
                                 </div>
                             </div>
                             <div class="kkt-item">
                                 <div class="kkt-item-label">备注名</div>
                                 <div class="kkt-item-control">
-                                    <input type="text" id="setting-char-remark" autocomplete="off" style="text-align:right; border:none; background:transparent;" placeholder="点击修改">
+                                    <input type="text" id="setting-char-remark" autocomplete="off" style="text-align:right; border:none; background:transparent;">
                                 </div>
                             </div>
                             <div class="kkt-item" id="cs-row-charpersona" style="flex-direction:column; align-items:flex-start;">
@@ -105,7 +105,7 @@ const chatSettingsHtml = `
                             <div class="kkt-item">
                                 <div class="kkt-item-label">我的名字</div>
                                 <div class="kkt-item-control">
-                                    <input type="text" id="setting-my-name" autocomplete="off" style="text-align:right; border:none; background:transparent;" placeholder="点击修改">
+                                    <input type="text" id="setting-my-name" autocomplete="off" style="text-align:right; border:none; background:transparent;">
                                 </div>
                             </div>
                             <div class="kkt-item">
@@ -187,9 +187,9 @@ const chatSettingsHtml = `
                             <div data-a-hide class="kkt-item">
                                 <div class="kkt-item-label">双语聊天模式</div>
                                 <div class="kkt-item-control">
-                                    <label class="fc-bilingual-switch" data-ios-cb-skip>
+                                    <label class="kkt-switch" data-ios-cb-skip>
                                         <input type="checkbox" id="setting-bilingual-mode" data-ios-cb-skip>
-                                        <span class="fc-bilingual-track"></span>
+                                        <span class="kkt-slider"></span>
                                     </label>
                                 </div>
                             </div>
@@ -250,10 +250,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M6 12h12M6 8h12M6 16h12"></path></svg>
                                         </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-status-panel-enabled" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
+                                            <span class="kkt-slider"></span>
+                                            </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">角色状态栏</div>
@@ -266,10 +266,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M7.5 10h.01M12 10h.01M16.5 10h.01"></path></svg>
                                         </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-auto-reply-enabled" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
+                                            <span class="kkt-slider"></span>
+                                            </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">主动发消息</div>
@@ -282,25 +282,13 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg>
                                         </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-allow-block-me" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
+                                            <span class="kkt-slider"></span>
+                                            </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">允许 TA 拉黑我</div>
-                                    </div>
-                                </div>
-
-                                <!-- 我怀疑你是（小号识破） -->
-                                <div class="feature-card" data-feature="suspect-alt" id="suspect-alt-card" style="display:none">
-                                    <div class="feature-card-header">
-                                        <div class="feature-card-icon">
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8a8.5 8.5 0 0 1-7.6 4.7a8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8a8.5 8.5 0 0 1 4.7-7.6a8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                                        </div>
-                                    </div>
-                                    <div class="feature-card-body">
-                                        <div class="feature-card-title">我怀疑你是…</div>
                                     </div>
                                 </div>
 
@@ -310,10 +298,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
                                         </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-moments-enabled" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
+                                            <span class="kkt-slider"></span>
+                                            </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">朋友圈互动</div>
@@ -326,10 +314,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
                                         </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-shop-interaction-enabled" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
+                                            <span class="kkt-slider"></span>
+                                            </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">商城互动</div>
@@ -342,10 +330,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
                                         </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-video-call-enabled" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
+                                            <span class="kkt-slider"></span>
+                                            </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">主动通话</div>
@@ -358,10 +346,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                                         </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-use-real-gallery" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
+                                            <span class="kkt-slider"></span>
+                                            </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">真实相册</div>
@@ -374,10 +362,10 @@ const chatSettingsHtml = `
                                         <div class="feature-card-icon">
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.09 4.26L19 8l-3.5 3.41.83 4.82L12 14.77 7.67 16.23l.83-4.82L5 8l4.91-.74L12 3z"></path></svg>
                                         </div>
-                                        <label class="lgs-switch" data-ios-cb-skip data-native-toggle>
+                                        <label class="kkt-switch" data-ios-cb-skip data-native-toggle>
                                             <input type="checkbox" id="setting-auto-image-gen-enabled" data-ios-cb-skip>
-                                            <span class="lgs-track"><span class="lgs-knob"></span></span>
-                                        </label>
+                                            <span class="kkt-slider"></span>
+                                            </label>
                                     </div>
                                     <div class="feature-card-body">
                                         <div class="feature-card-title">自动生图</div>
@@ -534,7 +522,6 @@ const chatSettingsHtml = `
                                         </label>
                                     </summary>
                                     <div class="exclusive-sub-body">
-                                        <div id="char-temp-hint" class="char-temp-hint">未开启，当前跟随全局温度</div>
                                         <div id="char-temp-clawd"></div>
                                     </div>
                                 </details>
@@ -658,11 +645,11 @@ const chatSettingsHtml = `
                                         <div class="kkt-item-label">好友红包样式</div>
                                         <div class="kkt-item-control">
                                             <select id="setting-hb-style-friend" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
-                                                <option value="classic">经典红金</option>
-                                                <option value="dragon">鎏金龙纹</option>
-                                                <option value="guochao">国潮祥云</option>
-                                                <option value="night">暗夜黑金</option>
-                                                <option value="cute">软萌奶油</option>
+                                                <option value="classic">吉伊卡哇</option>
+                                                <option value="hashbrown">薯饼猫猫</option>
+                                                <option value="lantern">灯笼高挂</option>
+                                                <option value="koi">锦鲤送福</option>
+                                                <option value="poster">海豹海报</option>
                                                                                             </select>
                                             <span class="kkt-arrow">›</span>
                                         </div>
@@ -671,11 +658,11 @@ const chatSettingsHtml = `
                                         <div class="kkt-item-label">用户红包样式</div>
                                         <div class="kkt-item-control">
                                             <select id="setting-hb-style-user" style="border:none; background:transparent; text-align:right; direction: rtl; appearance: none; -webkit-appearance: none; padding-right: 15px; max-width: 150px;">
-                                                <option value="classic">经典红金</option>
-                                                <option value="dragon">鎏金龙纹</option>
-                                                <option value="guochao">国潮祥云</option>
-                                                <option value="night">暗夜黑金</option>
-                                                <option value="cute">软萌奶油</option>
+                                                <option value="classic">吉伊卡哇</option>
+                                                <option value="hashbrown">薯饼猫猫</option>
+                                                <option value="lantern">灯笼高挂</option>
+                                                <option value="koi">锦鲤送福</option>
+                                                <option value="poster">海豹海报</option>
                                                                                             </select>
                                             <span class="kkt-arrow">›</span>
                                         </div>
@@ -1172,7 +1159,6 @@ const chatSettingsHtml = `
                             <button type="button" id="afm-cat-create-btn">创建</button>
                         </div>
                         <div class="afm-cat-list" id="afm-cat-list"></div>
-                        <div class="afm-cat-hint" id="afm-cat-hint" style="display:none;">点一个分类，把选中的头像框放进去</div>
                         <div class="afm-cat-actions" id="afm-cat-actions">
                             <button type="button" id="afm-cat-manage-frames">管理头像框</button>
                             <button type="button" id="afm-cat-manage-assign">管理分类</button>
@@ -1259,7 +1245,6 @@ const chatSettingsHtml = `
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
                         </button>
                     </div>
-                    <div class="afm-edit-hint" id="afm-edit-hint" style="display:none;">点一个框就能调位置，改动会先攒着，改完点右下角「固定」统一保存；点「取消」退出编辑</div>
                 </div>
             </div>
             <!-- 编辑位置 / 批量删除的操作坞：fixed 悬浮在屏幕右下角，页面滚到底也一直在 -->

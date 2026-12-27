@@ -409,6 +409,23 @@ body.a-mode #a-app .a-title[data-glass-ready][data-glass-tone="dark"] h1 {
     flex-direction: column;
     gap: 18px;
 }
+/* Claude 模式分页：顶部「加载更早的消息」按钮（和 phone 模式的分页一致，样式贴合 Claude 页面） */
+#a-app #a-log .a-load-more-btn {
+    flex: 0 0 auto;
+    align-self: center;
+    margin: 0 auto;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(125, 125, 130, 0.16);
+    color: var(--a-dim, #8a867c);
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#a-app #a-log .a-load-more-btn:active { background: rgba(125, 125, 130, 0.28); }
 #a-app .a-row {
     width: 100%;
     max-width: 720px;
@@ -3417,6 +3434,7 @@ body.a-look-modal-open #chat-settings-screen .content { overflow: hidden; }
     box-sizing: border-box;
     position: relative;
     isolation: isolate;
+    z-index: 2; /* 压在右侧发送键之上：发送键的玻璃画布向左右各扩 26px，不能盖到星芒键上露边 */
     width: var(--a-send-size, 34px);
     height: var(--a-send-size, 34px);
     padding: 0;
@@ -3437,6 +3455,10 @@ body.a-look-modal-open #chat-settings-screen .content { overflow: hidden; }
 #a-app button.a-reply-trigger.a-reply-show {
     animation: aReplyTriggerIn .38s cubic-bezier(.22, .9, .28, 1) both;
     will-change: transform, opacity;
+}
+/* 入场动画结束后撤掉 will-change：不在手机 GPU 上长期保留一层独立合成层 */
+#a-app button.a-reply-trigger.a-reply-done {
+    will-change: auto;
 }
 #a-app .a-reply-trigger svg {
     width: 18px;
@@ -4683,8 +4705,8 @@ body.a-mode #chat-settings-screen #chat-bg-fold {
 body.a-mode #chat-settings-screen #setting-char-ui-style-item {
     display: none !important;
 }
-/* 背景模糊度在 Claude 模式也能用：给 #a-bgimg 加模糊并稍微放大一点，避免边缘露白 */
-#a-app #a-bgimg.blurred { transform: scale(1.08); }
+/* Claude 模式已去掉聊天壁纸模糊：不再给壁纸加滤镜，聊天设置里也不显示模糊度这一项 */
+body.a-mode #setting-chat-bg-blur-item { display: none !important; }
 
 /* ==================== 经典界面：纯白 · 黑字 · 极简 ==================== */
 body.a-mode:not(.a-look-glass) {
@@ -5432,13 +5454,16 @@ html body.a-mode #chat-settings-screen#chat-settings-screen #a-claude-cats#a-cla
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
 }
-/* WebGL 首帧之前的兜底外观（引擎不可用时也能读） */
+/* WebGL 首帧之前的兜底外观（引擎不可用时也能读）：跟最终玻璃同色，不先露白底 */
 html body.a-mode #chat-settings-screen#chat-settings-screen #a-claude-cats#a-claude-cats [data-a-glass-card]:not([data-a-glass-ready]) {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.70) 0%, rgba(255, 255, 255, 0.50) 100%) !important;
-    border: 0.5px solid rgba(255, 255, 255, 0.74) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.72) !important;
     box-shadow: 0 10px 28px rgba(31, 45, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
-    backdrop-filter: blur(22px) saturate(170%) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+html body.a-mode #chat-settings-screen#chat-settings-screen[data-a-glass-mode="frost"] #a-claude-cats#a-claude-cats [data-a-glass-card]:not([data-a-glass-ready]) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.42) 100%) !important;
 }
 html body.a-mode #chat-settings-screen#chat-settings-screen #a-claude-cats#a-claude-cats [data-a-glass-card][data-a-glass-ready] {
     background: transparent !important;
@@ -5632,12 +5657,26 @@ body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-bubble-fol
 body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats #a-bubble-fold > #a-bubble-style-group:not([data-a-glass-ready]),
 body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats .feature-grid:not([data-a-glass-ready]),
 body.a-mode #chat-settings-screen.liquidglass-theme #a-claude-cats details.exclusive-settings-section:not([data-a-glass-ready]) {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.46) 100%) !important;
-    border: 0.5px solid rgba(255, 255, 255, 0.76) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 0.5px solid rgba(255, 255, 255, 0.72) !important;
     border-radius: 22px !important;
     box-shadow: 0 10px 28px rgba(31, 45, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-    -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
-    backdrop-filter: blur(12px) saturate(150%) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats .a-cat-body > .kkt-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats .a-cat-body > details.kkt-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats #a-bubble-fold > .kkt-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats #a-bubble-fold > #bubble-library-entry:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats #a-bubble-fold > .kkt-item:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats #a-mode-look-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats #a-weather-section:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats #b-bubble-style-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats #a-bubble-fold > #bubble-library-entry + #bubble-library-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats #a-bubble-fold > #a-bubble-style-group:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats .feature-grid:not([data-a-glass-ready]),
+body.a-mode #chat-settings-screen.liquidglass-theme[data-a-glass-mode="frost"] #a-claude-cats details.exclusive-settings-section:not([data-a-glass-ready]) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.42) 100%) !important;
 }
 
 /* ==================== 发送按钮样式 · Sling 吊带（对齐 React Bits micro/sling-button，MIT） ==================== */

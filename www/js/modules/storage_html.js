@@ -8,43 +8,65 @@ function injectStorageHTML() {
         <header class="app-header">
             <button class="back-btn" data-target="home-screen">‹</button>
             <div class="title-container">
-                <h1 class="title">数据管理</h1>
+                <h1 class="title">存储空间</h1>
             </div>
             <div class="placeholder"></div>
         </header>
 
         <div class="storage-content-scroll">
-            <!-- 存储空间可视化 -->
-            <div class="storage-card ios6-grouped-card">
-                <div class="storage-group-title">存储空间使用情况</div>
-                <div class="storage-content">
-                    <div class="storage-total">
-                        <span class="storage-total-label">总占用</span>
-                        <span class="storage-total-value" id="storage-total-size">0 B</span>
-                    </div>
-                    
-                    <div class="storage-bar-container">
-                        <div class="storage-bar" id="storage-bar-chart">
-                            <!-- JS 动态注入进度条 -->
-                        </div>
-                    </div>
-
-                    <div class="storage-legend" id="storage-legend-container">
-                        <!-- JS 动态注入图例 -->
-                    </div>
-                    
-                    <div style="text-align: center; margin-top: 16px;">
-                        <button id="open-clean-cache-btn" class="storage-clean-cache-btn storage-action-btn" style="font-size: 0.9rem; padding: 8px;">🧹 清理图片缓存</button>
-                    </div>
-                </div>
+            <!-- 占用总览 -->
+            <div class="storage-hero-card ios6-grouped-card">
+                <div class="storage-hero-label">已用空间</div>
+                <div class="storage-hero-value" id="storage-total-size">计算中…</div>
+                <div class="storage-bar" id="storage-bar-chart"></div>
+                <div class="storage-legend" id="storage-legend-container"></div>
             </div>
 
-            <!-- 单独备份（合并式导入，不覆盖原有数据） -->
+            <!-- 清理缓存 -->
             <div class="ios6-grouped-card">
-                <div class="storage-group-title">单独备份</div>
+                <button id="open-clean-cache-btn" class="storage-nav-row" type="button">
+                    <span class="storage-nav-main">
+                        <span class="storage-nav-name">清理缓存</span>
+                        <span class="storage-nav-desc" id="storage-clean-summary">可以安全清理的临时文件</span>
+                    </span>
+                    <span class="storage-nav-arrow">›</span>
+                </button>
+            </div>
+
+            <!-- 备份与恢复 -->
+            <div class="ios6-grouped-card">
+                <div class="storage-group-title">备份与恢复</div>
+
                 <div class="storage-solo-row">
                     <div class="storage-solo-info">
-                        <span class="storage-solo-name">📖 世界书</span>
+                        <span class="storage-solo-name">导出备份</span>
+                        <span class="storage-solo-desc">把全部数据打包成一个备份文件</span>
+                    </div>
+                    <div class="storage-solo-btns">
+                        <button class="storage-action-btn storage-export-btn" id="storage-export-btn">
+                            <span id="storage-export-text">导出</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="storage-solo-row">
+                    <div class="storage-solo-info">
+                        <span class="storage-solo-name">导入备份</span>
+                        <span class="storage-solo-desc">从备份文件选择性恢复数据</span>
+                    </div>
+                    <div class="storage-solo-btns">
+                        <input type="file" id="storage-import-file" class="storage-hidden-input">
+                        <label for="storage-import-file" class="storage-action-btn storage-import-btn" id="storage-import-label">
+                            <span id="storage-import-text">导入</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="storage-solo-divider"></div>
+
+                <div class="storage-solo-row">
+                    <div class="storage-solo-info">
+                        <span class="storage-solo-name">单独备份 · 世界书</span>
                         <label class="storage-overwrite-switch" for="wb-solo-overwrite-toggle">
                             <input type="checkbox" id="wb-solo-overwrite-toggle">
                             <span class="storage-overwrite-track"><span class="storage-overwrite-thumb"></span></span>
@@ -56,43 +78,22 @@ function injectStorageHTML() {
                         <button class="storage-action-btn storage-import-btn" id="wb-solo-import-btn">导入</button>
                     </div>
                 </div>
+
                 <div class="storage-solo-row">
                     <div class="storage-solo-info">
-                        <span class="storage-solo-name">🎨 主屏幕美化</span>
+                        <span class="storage-solo-name">单独备份 · 主屏幕美化</span>
+                        <span class="storage-solo-desc">壁纸、图标等外观设置</span>
                     </div>
                     <div class="storage-solo-btns">
                         <button class="storage-action-btn storage-export-btn" id="homestyle-solo-export-btn">导出</button>
                         <button class="storage-action-btn storage-import-btn" id="homestyle-solo-import-btn">导入</button>
                     </div>
                 </div>
+
+                <input type="file" id="wb-solo-import-file" accept="*/*" class="storage-hidden-input">
+                <input type="file" id="homestyle-solo-import-file" accept="*/*" class="storage-hidden-input">
             </div>
 
-            <!-- 操作按钮 -->
-            <div class="storage-action-group">
-                <button class="storage-action-btn storage-export-btn" id="storage-export-btn">
-                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span id="storage-export-text">导出备份</span>
-                </button>
-
-                <div style="width: 100%;">
-                    <input type="file" id="storage-import-file" class="storage-hidden-input">
-                    <input type="file" id="wb-solo-import-file" accept="*/*" class="storage-hidden-input">
-                    <input type="file" id="homestyle-solo-import-file" accept="*/*" class="storage-hidden-input">
-                    <label for="storage-import-file" class="storage-action-btn storage-import-btn" id="storage-import-label">
-                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="17 8 12 3 7 8"></polyline>
-                            <line x1="12" y1="3" x2="12" y2="15"></line>
-                        </svg>
-                        <span id="storage-import-text">导入备份</span>
-                    </label>
-                </div>
-            </div>
-            
             <div id="storage-persistence-container"></div>
         </div>
     `;

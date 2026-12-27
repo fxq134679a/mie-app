@@ -1452,7 +1452,7 @@
                 + '<div class="xhs-note-images-scroll">'
                 + entries.map(function (img, index) {
                     var tapAttrs = clickable ? ' data-action="detail-image-open" data-image-index="' + index + '" role="button" tabindex="0" aria-label="查看图片描述"' : "";
-                    return '<div class="xhs-note-images-slide' + (clickable ? " is-tappable" : "") + '"' + tapAttrs + '><img src="' + esc(img.dataUrl) + '" alt="图' + (index + 1) + '" class="' + imageEffectClass(img.filter, img.crop) + '" /></div>';
+                    return '<div class="xhs-note-images-slide' + (clickable ? " is-tappable" : "") + '"' + tapAttrs + '><img loading="lazy" decoding="async" src="' + esc(img.dataUrl) + '" alt="图' + (index + 1) + '" class="' + imageEffectClass(img.filter, img.crop) + '" /></div>';
                 }).join("")
                 + '</div>'
                 + '<span class="xhs-note-images-counter">1/' + entries.length + '</span>'
@@ -1466,7 +1466,7 @@
             var badge = entries.length > 1 ? '<span class="xhs-note-images-badge">' + entries.length + ' 图</span>' : "";
             var frameAttrs = clickable ? ' data-action="detail-image-open" data-image-index="0" role="button" tabindex="0" aria-label="查看图片描述"' : "";
             return '<div class="xhs-note-real-image-frame' + (clickable ? " is-tappable" : "") + '" style="position:relative"' + frameAttrs + getImageFrameStyleAttr(firstImage.width || note.imageWidth, firstImage.height || note.imageHeight, options.detail ? 0 : getNoteCoverRatio(note)) + '>'
-                + '<img src="' + esc(firstImage.dataUrl) + '" alt="" class="xhs-note-real-image ' + imageEffectClass(firstImage.filter, firstImage.crop) + '" />' + badge + '</div>';
+                + '<img loading="lazy" decoding="async" src="' + esc(firstImage.dataUrl) + '" alt="" class="xhs-note-real-image ' + imageEffectClass(firstImage.filter, firstImage.crop) + '" />' + badge + '</div>';
         }
         var dataUrl = S.imageMap[noteImageKey(note)] || "";
         if (note.type === "video") {
@@ -1478,7 +1478,7 @@
             }
             if (dataUrl) {
                 return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoRatioAttr + '>'
-                    + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-video-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" />' + playBadge + '</div>';
+                    + '<img loading="lazy" decoding="async" src="' + esc(dataUrl) + '" alt="" class="xhs-video-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" />' + playBadge + '</div>';
             }
             var desc = note.videoDescription || note.imageDescription || "";
             return '<div class="cp-xhs-cover cp-xhs-cover--video cp-xhs-cover--' + esc(note.tone) + '"' + videoRatioAttr + '><span>'
@@ -1490,7 +1490,7 @@
         }
         if (dataUrl) {
             return '<div class="xhs-note-real-image-frame"' + getImageFrameStyleAttr(note.imageWidth, note.imageHeight, options.detail ? 0 : getNoteCoverRatio(note)) + '>'
-                + '<img src="' + esc(dataUrl) + '" alt="" class="xhs-note-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" /></div>';
+                + '<img loading="lazy" decoding="async" src="' + esc(dataUrl) + '" alt="" class="xhs-note-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" /></div>';
         }
         if (note.imageDescription && note.imageDescription.trim() && !options.hideTextImageDescription) {
             return '<div class="cp-xhs-cover cp-xhs-cover--' + esc(note.tone) + ' xhs-note-text-image"' + textImageFrameStyle(note, options.detail) + '><span>'
@@ -1659,7 +1659,7 @@
             + (mentionCharacters.length > 0
                 ? mentionCharacters.map(function (item) {
                     return '<button type="button" data-action="mention-pick" data-name="' + esc(item.displayName) + '"' + (S.busy !== "idle" ? " disabled" : "") + '>'
-                        + '<span>' + (item.avatar ? '<img src="' + esc(item.avatar) + '" alt="" />' : esc(item.displayName.slice(0, 1))) + '</span>'
+                        + '<span>' + (item.avatar ? '<img loading="lazy" decoding="async" src="' + esc(item.avatar) + '" alt="" />' : esc(item.displayName.slice(0, 1))) + '</span>'
                         + '<em>' + esc(item.displayName) + '</em></button>';
                 }).join("")
                 : '<span class="xhs-comment-panel-empty">暂无已关注角色</span>')
@@ -1788,7 +1788,7 @@
                 + (mentionCharacters.length > 0
                     ? mentionCharacters.map(function (item) {
                         return '<button type="button" data-action="mention-pick" data-name="' + esc(item.displayName) + '"' + (S.busy !== "idle" ? " disabled" : "") + '>'
-                            + '<span>' + (item.avatar ? '<img src="' + esc(item.avatar) + '" alt="" />' : esc(item.displayName.slice(0, 1))) + '</span>'
+                            + '<span>' + (item.avatar ? '<img loading="lazy" decoding="async" src="' + esc(item.avatar) + '" alt="" />' : esc(item.displayName.slice(0, 1))) + '</span>'
                             + '<em>' + esc(item.displayName) + '</em></button>';
                     }).join("")
                     : '<span class="xhs-comment-panel-empty">暂无已关注角色</span>')
@@ -1970,7 +1970,7 @@
         if (note.videoDataUrl) {
             frameInner = '<video class="xhs-video-real-video" src="' + esc(note.videoDataUrl) + '" controls playsinline preload="metadata"></video>';
         } else if (dataUrl) {
-            frameInner = '<img class="xhs-video-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" src="' + esc(dataUrl) + '" alt="" />';
+            frameInner = '<img loading="lazy" decoding="async" class="xhs-video-real-image ' + imageEffectClass(note.imageFilter, note.imageCrop) + '" src="' + esc(dataUrl) + '" alt="" />';
         } else if ((note.videoDescription || "").trim() || (note.imageDescription || "").trim()) {
             frameInner = '<div class="cp-xhs-video-frame-text">'
                 + bilingualHtml(note.videoDescription || note.imageDescription || "", "light") + '</div>';
@@ -2739,7 +2739,7 @@
                 + '<button type="button" data-action="publish-pick-video">' + (S.draft.videoDataUrl ? "更换视频" : "选择视频") + '</button>'
                 + (S.draft.videoDataUrl ? '<button type="button" data-action="publish-remove-video">移除</button>' : "")
                 + '</div>'
-                + '<textarea class="xhs-publish-video-desc" data-field="draft-video-desc" rows="3" maxlength="300" placeholder="描述视频内容（角色和路人会读取，不显示在画面上）">' + esc(S.draft.videoDescription || "") + '</textarea>'
+                + '<textarea class="xhs-publish-video-desc" data-field="draft-video-desc" rows="3" maxlength="300">' + esc(S.draft.videoDescription || "") + '</textarea>'
                 + '</div>';
         } else if (images.length > 0) {
             left = '<div class="xhs-publish-images">'
@@ -2755,7 +2755,7 @@
                         + '<button type="button" class="xhs-publish-chip" data-action="publish-image-filter" data-index="' + index + '">滤镜 · ' + esc(filterLabel) + '</button>'
                         + '<button type="button" class="xhs-publish-chip" data-action="publish-image-crop" data-index="' + index + '">比例 · ' + esc(cropLabel) + '</button>'
                         + '</div>'
-                        + '<textarea class="xhs-publish-image-desc" data-field="draft-image-desc" data-index="' + index + '" rows="3" maxlength="300" placeholder="描述这张图（不显示在图片上，角色和路人能读到）">' + esc(item.description || "") + '</textarea>'
+                        + '<textarea class="xhs-publish-image-desc" data-field="draft-image-desc" data-index="' + index + '" rows="3" maxlength="300">' + esc(item.description || "") + '</textarea>'
                         + '</div>';
                 }).join("")
                 + '</div>'
@@ -2911,7 +2911,7 @@
             : S.characters.map(function (character) {
                 var selected = draft.participantCharacterIds.indexOf(character.id) >= 0;
                 return '<button type="button" class="' + (selected ? "is-selected" : "") + '" data-action="settings-participant" data-id="' + esc(character.id) + '" aria-pressed="' + (selected ? "true" : "false") + '">'
-                    + '<span>' + (character.avatar ? '<img src="' + esc(character.avatar) + '" alt="" />' : esc((character.name || "?").slice(0, 1))) + '</span>'
+                    + '<span>' + (character.avatar ? '<img loading="lazy" decoding="async" src="' + esc(character.avatar) + '" alt="" />' : esc((character.name || "?").slice(0, 1))) + '</span>'
                     + '<em>' + esc(character.name) + '</em></button>';
             }).join("");
         var probabilityValue = draft.sendToCharacterProbability;
@@ -2937,7 +2937,7 @@
             var charName = (character.realName || character.name || "").trim();
             var sub = charName && charName !== displayName ? "@" + charName : "微信角色";
             return '<div class="xhs-settings-follow-row" data-character-id="' + esc(character.id) + '">'
-                + '<span class="xhs-settings-follow-avatar">' + (character.avatar ? '<img src="' + esc(character.avatar) + '" alt="" />' : esc((displayName || "?").slice(0, 1))) + '</span>'
+                + '<span class="xhs-settings-follow-avatar">' + (character.avatar ? '<img loading="lazy" decoding="async" src="' + esc(character.avatar) + '" alt="" />' : esc((displayName || "?").slice(0, 1))) + '</span>'
                 + '<span class="xhs-settings-follow-titles"><strong>' + esc(displayName) + '</strong><em>' + esc(sub) + '</em></span>'
                 + '<button type="button" class="xhs-settings-follow-btn' + stateClass + '" data-action="settings-follow-toggle" data-id="' + esc(character.id) + '" aria-pressed="' + (isFollowing ? "true" : "false") + '">' + label + '</button>'
                 + '</div>';
@@ -6373,13 +6373,20 @@
         app.addEventListener("touchcancel", function () { endPull(true); }, { passive: true });
 
         // 切页 / 进详情 / 关屏时复位，避免把位移带出去
-        setInterval(function () {
+        // 改成事件驱动：切屏、屏内切换、点 tab 时才检查一次（不再每 400ms 空转轮询）
+        var pullResetCheck = function () {
             if (!cur && !pulling && !refreshing) return;
             var screen = document.getElementById("xiaohongshu-screen");
             var onScreen = screen && screen.classList.contains("active");
             var pane = activeContent();
             if (!onScreen || !pane || pane !== cur) resetIdle();
-        }, 400);
+        };
+        document.addEventListener("mie:screen-changed", pullResetCheck);
+        var xhsScreenEl = document.getElementById("xiaohongshu-screen");
+        if (xhsScreenEl && typeof MutationObserver !== "undefined") {
+            new MutationObserver(pullResetCheck).observe(xhsScreenEl, { attributes: true, attributeFilter: ["class"] });
+        }
+        app.addEventListener("click", function () { setTimeout(pullResetCheck, 60); }, true);
 
         window.__xhsPullRefresh = { MAX_PULL: MAX_PULL, THRESHOLD: THRESHOLD, reset: resetIdle };
     }

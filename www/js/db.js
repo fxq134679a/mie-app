@@ -1860,6 +1860,15 @@ const loadDataOnce = async () => {
         }
         c.altStatusSanitizedV1 = true;
     });
+    /* 小号双语跟随本尊：TA 的小号默认沿用本尊的双语聊天模式；
+       用户在某个小号设置里手动改过之后（bilingualModeSetByUser）就不再跟随。 */
+    db.characters.forEach(c => {
+        if (!c || !c.altOf || c.altSide !== 'theirs' || c.bilingualModeSetByUser) return;
+        const _owner = db.characters.find(x => x && x.id === c.altOf);
+        if (!_owner) return;
+        c.bilingualModeEnabled = !!_owner.bilingualModeEnabled;
+        if (!c.bilingualBubbleStyle) c.bilingualBubbleStyle = _owner.bilingualBubbleStyle || 'under';
+    });
     db.groups.forEach(g => {
         if (g.isPinned === undefined) g.isPinned = false;
         if (!g.worldBookIds) g.worldBookIds = [];

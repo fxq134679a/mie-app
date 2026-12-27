@@ -2124,6 +2124,8 @@ void main() {
       let regroup = meltsChanged;
       meltsChanged = false;
       for (const v of views) {
+        /* 20261226：被冻结的玻璃（滚动中 / 滚出屏幕）先跳过，画面停在最后一帧 */
+        if (v.frozen) continue;
         const stepped = v.step(dt, still);
         const pulled = stepPull(v, dt, still);
         const moving = stepped || pulled;
@@ -2148,7 +2150,7 @@ void main() {
         for (const d of due) lensOf.set(d.v, d.v.lens(d.refresh));
         const { changed, regrouped } = cohere(lensOf);
         for (const d of due) draw(d.v, d.refresh, d.repaint || regrouped.has(d.v), lensOf.get(d.v));
-        for (const v of changed) if (v.visible && !due.some((d) => d.v === v)) draw(v, false, regrouped.has(v), lensOf.get(v));
+        for (const v of changed) if (v.visible && !v.frozen && !due.some((d) => d.v === v)) draw(v, false, regrouped.has(v), lensOf.get(v));
       }
       if (relit) running = true;
       relit = false;

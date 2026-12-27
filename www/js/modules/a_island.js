@@ -165,6 +165,11 @@
         if (C.fake.textOn) {
             if (C.fake.textSide === 'left') wL += (wL ? gapW : 0) + tw;
             else wR += (wR ? gapW : 0) + tw;
+            /* 蟹和文字在同一侧时，这一翼还要容纳蟹的宽度，否则文字会被挤得只剩一条缝 */
+            if (C.fake.crabSide === C.fake.textSide) {
+                if (C.fake.textSide === 'left') wL += gapW + crabPx;
+                else wR += gapW + crabPx;
+            }
         }
         const need = Math.max(wL, wR) + pad;
         const vw = Math.min(window.innerWidth || 430, 500);
@@ -175,7 +180,7 @@
         /* 按实际可用宽度截断文字；放不下的部分用缓慢滚动展示 */
         if (C.fake.textOn && txt) {
             const sameSide = C.fake.crabSide === C.fake.textSide;
-            const avail = Math.max(0, ext - (sameSide ? crabW + gapW : 0) - 2);
+            const avail = Math.max(0, ext - (sameSide ? crabPx + gapW : 0) - 2);
             const viewW = Math.min(tw, avail);
             txt.style.maxWidth = viewW + 'px';
             txt.style.display = viewW > 0 ? '' : 'none';
@@ -231,7 +236,7 @@
             if (root.classList.contains('ai-open') && !root.contains(e.target)) close();
         });
         window.addEventListener('resize', () => fitExt());
-        if (!REAL_ISLAND) startCycle();
+        if (!REAL_ISLAND && C.on) startCycle();
         render();
         apply();
     }
@@ -298,7 +303,9 @@
     function startCycle() {
         if (cycleTimer) return;
         cycleTimer = setInterval(() => {
-            if (document.hidden || !root || !root.isConnected) return;
+            // 岛被拆掉或关掉了，就把轮换小蟹的循环一起关掉，别空转
+            if (!root || !root.isConnected || !C.on) { clearInterval(cycleTimer); cycleTimer = null; return; }
+            if (document.hidden) return;
             if (root.classList.contains('ai-open')) return;
             /* 上传了自定义动画时，岛上固定播它，不再轮换小蟹 */
             if (C.fake.sprite) return;
@@ -342,7 +349,6 @@
                     nativeMode = !!ok;
                     if (ok) {
                         if (root) root.classList.add('ai-native');
-                        try { open(); } catch (e) {}
                         if (typeof showToast === 'function') showToast('已挂到 iPhone 灵动岛');
                     } else {
                         applyFallback();
@@ -360,8 +366,8 @@
             return;
         }
         /* 没有真灵动岛桥：刘海假岛（盖在真灵动岛/刘海上的网页胶囊，以假乱真） */
-        if (C.on) { build(); apply(); }
-        else { close(); apply(); }
+        if (C.on) { build(); apply(); startCycle(); }
+        else { if (cycleTimer) { clearInterval(cycleTimer); cycleTimer = null; } close(); apply(); }
         if (typeof showToast === 'function') {
             showToast(C.on ? ((IN_SHELL || IS_IOS) ? '刘海假岛已开启，盖在你的灵动岛上' : '灵动岛已开启（桌面模拟）')
                            : '灵动岛已关闭');
@@ -411,8 +417,10 @@
     }
     function syncCfgUI() {
         const cfg = getCfg();
-        /* 面板显隐：有真灵动岛时隐藏刘海假岛设置（聊天设置模板是加载期求值的，显隐统一在这里管） */
-        document.querySelectorAll('.island-cfg').forEach((el) => { el.style.display = REAL_ISLAND ? 'none' : ''; });
+        /* 面板显隐：有真灵动岛时隐藏聊天设置里的刘海假岛设置；美化页的假岛面板只在非真岛时渲染，且由 AIslandUI 自己管显隐 */
+        document.querySelectorAll('#chat-settings-screen .island-settings-group .island-cfg').forEach((el) => {
+            el.style.display = REAL_ISLAND ? 'none' : '';
+        });
         if (REAL_ISLAND) return;
         document.querySelectorAll('.island-cfg-seg').forEach((seg) => {
             const val = seg.dataset.kind === 'crab' ? cfg.crabSide : cfg.textSide;

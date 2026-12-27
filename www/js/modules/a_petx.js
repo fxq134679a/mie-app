@@ -547,8 +547,9 @@
     function pxReplay(el, item) {
         if (item.loop || !el) return;
         const ms = item.dur * 1000 + 1300;
-        setInterval(() => {
-            if (!el.isConnected) return;
+        const replayTimer = setInterval(() => {
+            // 谁开的循环谁负责关：小人被从页面上拿走后，把它的重播闹钟一起关掉
+            if (!el.isConnected) { clearInterval(replayTimer); return; }
             const r = el.getClientRects();
             if (!r.length) return;
             el.style.animation = 'none';

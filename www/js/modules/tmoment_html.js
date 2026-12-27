@@ -936,7 +936,7 @@
     function avatarHtml(c, cls, avOverride) {
         const av = avOverride || (c && (c.avatar || c.avatarUrl));
         // tm-avatar-clip：兼容「此时此刻」原版皮肤里给头像加圆角/裁切的写法
-        if (av) return `<img class="${cls} tm-avatar-clip" src="${esc(av)}" alt="">`;
+        if (av) return `<img loading="lazy" decoding="async" class="${cls} tm-avatar-clip" src="${esc(av)}" alt="">`;
         return `<div class="${cls} tm-avatar-clip tm-header-avatar-fallback">${D.person}</div>`;
     }
 
@@ -1045,7 +1045,7 @@
                     const ms = phMsgs(id); const last = ms[ms.length - 1];
                     const pv = last ? String(last.content || last.text || '') : '还没有线上聊天';
                     return `<button class="tm-ph-row" data-phchat="${id}">
-                        <span class="tm-ph-av">${ch.avatar || ch.avatarUrl ? `<img src="${esc(ch.avatar || ch.avatarUrl)}">` : esc(charName(ch).slice(0, 1))}</span>
+                        <span class="tm-ph-av">${ch.avatar || ch.avatarUrl ? `<img loading="lazy" decoding="async" src="${esc(ch.avatar || ch.avatarUrl)}">` : esc(charName(ch).slice(0, 1))}</span>
                         <span class="tm-ph-rowmain"><b>${esc(charName(ch))}</b><i>${esc(pv.slice(0, 7))}</i></span>
                     </button>`;
                 }).join('') : '<div class="tm-ph-empty">这个场景还没有角色</div>'}</div>
@@ -2033,7 +2033,7 @@
         if (p.cgBusy) return `<div class="tm-cg tm-cg-loading">CG 生成中…</div>`;
         if (one.err) return `<div class="tm-cg tm-cg-err">CG：${esc(one.err)}</div>`;
         if (!one.url) return '';
-        return `<div class="tm-cg"><img class="tm-cg-img" src="${esc(one.url)}" alt="${esc(one.prompt || '')}"></div>`;
+        return `<div class="tm-cg"><img loading="lazy" decoding="async" class="tm-cg-img" src="${esc(one.url)}" alt="${esc(one.prompt || '')}"></div>`;
     }
 
     function renderStory() {
@@ -5275,7 +5275,7 @@
     function paneRowHtml(it) {
         const on = paneState.cur.has(String(it.id));
         const av = it.avatar
-            ? `<img class="tm-pane-av" src="${esc(it.avatar)}" alt="">`
+            ? `<img loading="lazy" decoding="async" class="tm-pane-av" src="${esc(it.avatar)}" alt="">`
             : `<span class="tm-pane-av tm-pane-av-fb">${esc(((it.name || '?').slice(0, 1)))}</span>`;
         return `<button class="tm-pane-row${on ? ' on' : ''}" data-id="${esc(it.id)}">
             <span class="tm-pane-bar"></span>
@@ -6831,17 +6831,15 @@
                 const ta = s.api || {};
                 html = subHead('此時此刻 專屬 API') + `<div class="tm-sf-card">
                     <div class="tm-field-label">API URL</div>
-                    <input class="tm-field-input" id="tm-api-url" placeholder="API URL（如 https://api.openai.com/v1）" value="${esc(ta.url || '')}">
+                    <input class="tm-field-input" id="tm-api-url" placeholder="https://api.openai.com/v1" value="${esc(ta.url || '')}">
                     <div class="tm-field-label">Key</div>
                     <input class="tm-field-input" id="tm-api-key" type="password" placeholder="sk-..." value="${esc(ta.key || '')}">
                     <div class="tm-field-label">Model</div>
-                    <div style="display:flex;gap:6px"><input class="tm-field-input" id="tm-api-model" style="flex:1" placeholder="Model（如 gpt-4o-mini）" value="${esc(ta.model || '')}"><button class="tm-pill-btn" id="tm-api-fetch">选择模型</button></div>
+                    <div style="display:flex;gap:6px"><input class="tm-field-input" id="tm-api-model" style="flex:1" placeholder="gpt-4o-mini" value="${esc(ta.model || '')}"><button class="tm-pill-btn" id="tm-api-fetch">选择模型</button></div>
                     <div class="tm-field-label" style="margin-top:10px">此時此刻 專屬溫度</div>
                     <div class="tm-ap-slider"><span class="tm-ap-slider-label">温度 ${s.temperature !== undefined ? s.temperature : '默认 0.85'}</span><input type="range" min="0" max="2" step="0.05" value="${s.temperature !== undefined ? s.temperature : 0.85}" id="tm-temp-slider"></div>
-                    <div class="tm-sf-note">覆盖线下剧情生成的温度（不影响线上聊天），建议 0.7~0.9。</div>
                     <div class="tm-field-label" style="margin-top:10px">流式模式</div>
                     ${sfPills('streamMode', [['follow', '跟随全局'], ['auto', '自动（推荐）'], ['on', '强制流式'], ['off', '强制非流式']], s.streamMode || 'follow')}
-                    <div class="tm-sf-note">只影响线下生成。强制流式会让正文一点点冒出来，网络不稳时可以改非流式。</div>
                     <div style="margin-top:10px"><button class="tm-pill-btn" id="tm-api-clear">清除（回退全局 API）</button></div>
                 </div>`;
                 bind.push(() => {
@@ -6955,7 +6953,7 @@
                     ${sfSwitch('tm-sf-growself', '记录自我成长', '关闭后总结不再提取 [成长-自我]（角色自己生活/内心的小变化）', s.sumSelfGrow !== false)}
                     ${sfSwitch('tm-sf-facts', '记录关键事实', '开启后提取 [事实]/[事实失效]，并在下次总结时自动去重、沿用仍有效的事实', s.sumFactsOn !== false)}
                     <div class="tm-field-label">额外关注主题</div>
-                    <input class="tm-field-input" id="tm-sum-focus" placeholder="例如：事业、宠物、旅行（用逗号分隔）" value="${esc(s.sumFocusTopics || '')}">
+                    <input class="tm-field-input" id="tm-sum-focus" placeholder="用逗号分隔" value="${esc(s.sumFocusTopics || '')}">
                     <div class="tm-sf-note">固定主题：工作、感情、家庭、友情、学业、健康、情绪、日常、计划、回忆、冲突、和好、成长、兴趣、金钱、旅行、节日。写在这里的主题会追加给 AI 选用。</div>
                     ${sfSwitch('tm-sf-big', '自动二次总结', '小总结攒够指定数量、或每过完一天，就自动合成大总结', !!s.bigAuto)}
                     ${s.bigAuto ? `<div class="tm-field-label">合并依据</div>
@@ -6974,12 +6972,12 @@
                     <div class="tm-sf-note">出现重复总结或从头重总结时，改成正确条数；填 0 从第 1 条重来。</div>
                     <div class="tm-field-label">总结字数</div>
                     <div class="tm-word-row">
-                        <input class="tm-field-input" id="tm-sum-words" style="flex:1;min-width:0;text-align:left;padding-left:14px" placeholder="例如 100-150，留空按条数自动" value="${esc(s.sumWords || '')}">
+                        <input class="tm-field-input" id="tm-sum-words" style="flex:1;min-width:0;text-align:left;padding-left:14px" placeholder="100-150" value="${esc(s.sumWords || '')}">
                         <button class="tm-pill-btn" id="tm-sum-words-auto">自动</button>
                     </div>
                     <div class="tm-sf-note">条数越多给的字数越多；填「100-150」这种区间也行，留空＝按这次总结的条数自动决定。</div>
                     <div class="tm-field-label">自定义总结要求</div>
-                    ${sfTextarea('tm-sf-sumprompt', s.sumPromptText, '例如：使用第一人称叙述，重点记录情感变化，以小说风格描写……', 4)}
+                    ${sfTextarea('tm-sf-sumprompt', s.sumPromptText, '自定义总结要求', 4)}
                     <div class="tm-options-row">
                         <button class="tm-pill-btn" id="tm-sum-preset-pick">选用预设</button>
                         <button class="tm-pill-btn" id="tm-sum-preset-save">存为预设</button>

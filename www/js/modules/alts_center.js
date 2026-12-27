@@ -3,21 +3,6 @@
  * 小号设置：#alt-center-screen（我的档案 → 小号 → 右上角齿轮进入）
  */
 (function () {
-    const SRC_ITEMS = [
-        { key: 'blocked', label: '被拉黑后开小号', hint: 'TA 被你拉黑后换个身份来加你' },
-        { key: 'released', label: '被放出来后开小号', hint: '你刚把 TA 从黑名单里放出来' },
-        { key: 'hostile', label: '关系恶劣时开小号', hint: '关系跌到敌对、决裂这类时' },
-        { key: 'fight', label: '刚吵完架之后', hint: '最近聊得不愉快，TA 换个身份来试探' },
-        { key: 'ghosted', label: '被冷落后开小号', hint: '你很久没回，TA 会换身份试探' },
-        { key: 'longGap', label: '太久没联系了', hint: '两个人都安静了一周以上' },
-        { key: 'anniversary', label: '认识满一个阶段', hint: '认识满 30 天，TA 想重新认识你' },
-        { key: 'lateNight', label: '深夜情绪上头', hint: '凌晨那会儿，容易做点冲动的事' },
-        { key: 'rumor', label: '听说了关于你的事', hint: '从别人嘴里听到点什么，来看看' },
-        { key: 'curious', label: '纯好奇开小号', hint: '没别的原因，就是想看看你是谁' },
-        { key: 'contentJudge', label: 'TA 自己看聊天决定来加你', hint: '不写死条件，TA 读你们最近的聊天自己判断' },
-        { key: 'circleIntro', label: '角色的同事 / 家人来加', hint: 'TA 身边的人自己找上门' },
-        { key: 'stranger', label: '论坛网友来加', hint: '论坛上认识的人来加你' }
-    ];
     const VIA_SEARCH = '通过搜索添加';
     const VIA_PHONE = '通过手机号添加';
     const VIA_GROUP = '通过群聊添加';
@@ -44,6 +29,8 @@
 
     function reqCardHTML(req) {
         const intro = req.intro || '可以认识一下吗？';
+        const introZh = String(req.introZh || '').trim();
+        const introHtml = esc(intro) + (introZh && introZh !== intro ? `<div class="alt-req-trans">${esc(introZh)}</div>` : '');
         const isBig = !!req.isBigAccount;
         const tag = isBig ? '<span class="alt-req-tag">本人</span>' : '';
         return `
@@ -54,7 +41,7 @@
             </div>
             <div class="alt-req-main">
                 <div class="alt-req-name">${esc(req.name)}${tag}</div>
-                <div class="alt-req-msg">${esc(intro)}</div>
+                <div class="alt-req-msg">${introHtml}</div>
                 <div class="alt-req-meta">${esc(viaText(req))} · ${timeAgo(req.createdAt)}</div>
             </div>
             <div class="alt-req-acts">
@@ -133,7 +120,6 @@
         const A = window.MieAlts;
         const cfg = A.config();
         const st = A.stats();
-        const onCount = SRC_ITEMS.filter(i => cfg.sources && cfg.sources[i.key]).length;
 
         let html = '';
 
@@ -144,23 +130,6 @@
                     <div class="alt-hint">关掉之后，只有你自己建的小号才会出现</div>
                 </div>
                 ${switchHTML(cfg.enabled, 'data-cfg="enabled"')}
-            </div>
-        </div>`;
-
-        html += `<div class="kkt-group alt-fold" data-fold="src">
-            <div class="kkt-item alt-fold-head">
-                <div class="kkt-item-label">什么情况下会开小号</div>
-                <div class="kkt-item-control"><span id="alt-src-sum">${onCount} / ${SRC_ITEMS.length} 项开启</span><span class="alt-caret">›</span></div>
-            </div>
-            <div class="alt-fold-body" id="alt-fold-src" style="display:none;">
-                ${SRC_ITEMS.map(it => `
-                <div class="kkt-item">
-                    <div>
-                        <div class="kkt-item-label">${it.label}</div>
-                        <div class="alt-hint">${it.hint}</div>
-                    </div>
-                    ${switchHTML(cfg.sources && cfg.sources[it.key], `data-src="${it.key}"`)}
-                </div>`).join('')}
             </div>
         </div>`;
 
@@ -189,7 +158,7 @@
             </div>
         </div>`;
 
-        html += `<div class="alt-foot-hint">小号是谁开的，不会写在脸上 —— 觉得不对劲时，去聊天里点「我怀疑你是…」。</div>`;
+        html += `<div class="alt-foot-hint">小号是谁开的，不会写在脸上 —— 觉得不对劲时，去聊天底部功能栏点「识破」。</div>`;
 
         body.innerHTML = html;
     }
@@ -265,12 +234,8 @@
             const alt = window.MieAlts.acceptAltRequest(id);
             renderRequests(); refreshBadge();
             if (typeof renderChatList === 'function') renderChatList();
-            if (alt && typeof switchScreen === 'function' && typeof openChatRoom === 'function') {
-                currentChatId = alt.id;
-                currentChatType = 'private';
-                switchScreen('chat-room-screen');
-                openChatRoom(alt.id, 'private');
-            }
+            /* 通过小号好友申请只把新聊天放到聊天列表最上面，不自动跳进聊天页 */
+            if (!alt) return;
         } else if (act === 'ignore') {
             window.MieAlts.ignoreAltRequest(id);
             renderRequests(); refreshBadge();
@@ -294,17 +259,6 @@
             /* 申请操作 */
             const btn = e.target.closest('[data-act]');
             if (btn && btn.closest('#alt-requests-body')) { handleAct(btn); return; }
-
-            /* 折叠 */
-            const head = e.target.closest('.alt-fold-head');
-            if (head) {
-                const fold = head.closest('.alt-fold');
-                const bodyEl = fold.querySelector('.alt-fold-body');
-                const open = bodyEl.style.display !== 'none';
-                bodyEl.style.display = open ? 'none' : 'block';
-                fold.classList.toggle('is-open', !open);
-                return;
-            }
         }, true);
 
         document.addEventListener('change', (e) => {
@@ -316,15 +270,6 @@
                 patch[t.dataset.cfg] = t.type === 'checkbox' ? t.checked : (Number(t.value) || 0);
                 window.MieAlts.patchConfig(patch);
                 render();
-            } else if (t.dataset && t.dataset.src) {
-                const src = {}; src[t.dataset.src] = t.checked;
-                window.MieAlts.patchConfig({ sources: src });
-                const sum = document.getElementById('alt-src-sum');
-                if (sum) {
-                    const cfg = window.MieAlts.config();
-                    const on = SRC_ITEMS.filter(i => cfg.sources && cfg.sources[i.key]).length;
-                    sum.textContent = on + ' / ' + SRC_ITEMS.length + ' 项开启';
-                }
             }
         }, true);
 

@@ -885,7 +885,7 @@ function renderMomentsScreen() {
             imagesHtml = `
                 <div class="moment-images single">
                     <div class="moment-image-wrapper pdf-flip">
-                        <img class="pdf-photo" src="${randomPlaceholder}" alt="照片">
+                        <img loading="lazy" decoding="async" class="pdf-photo" src="${randomPlaceholder}" alt="照片">
                         <div class="pdf-desc-face"><div class="pdf-desc-text">${moment.imageDescription}</div></div>
                     </div>
                 </div>
@@ -894,7 +894,7 @@ function renderMomentsScreen() {
             const isSingle = moment.images.length === 1;
             imagesHtml = `<div class="moment-images ${isSingle ? 'single' : ''}">`;
             moment.images.forEach(img => {
-                imagesHtml += `<img src="${img}" class="moment-img" alt="配图">`;
+                imagesHtml += `<img loading="lazy" decoding="async" src="${img}" class="moment-img" alt="配图">`;
             });
             imagesHtml += `</div>`;
         }
@@ -942,7 +942,7 @@ function renderMomentsScreen() {
 
         html += `
             <div class="moment-item" data-id="${moment.id}">
-                <img src="${char.avatar}" class="moment-avatar" alt="Avatar">
+                <img loading="lazy" decoding="async" src="${char.avatar}" class="moment-avatar" alt="Avatar">
                 <div class="moment-main">
                     <div class="moment-name">${(char.remarkName && char.remarkName.trim()) || char.realName || 'Character'}</div>
                     <div class="moment-text">${moment.content.replace(/\n/g, '<br>')}</div>
@@ -1219,7 +1219,7 @@ function renderPeekPoolList() {
         const cell = document.createElement('div');
         cell.className = 'peek-pool-thumb' + (on ? '' : ' off');
         cell.innerHTML = `
-            <img src="${item.url}" alt="图片库图片">
+            <img loading="lazy" decoding="async" src="${item.url}" alt="图片库图片">
             <span class="peek-pool-check">${on ? '✓' : ''}</span>
             <button type="button" class="peek-pool-del" aria-label="删除">×</button>
         `;
@@ -1967,7 +1967,7 @@ function renderPeekChatList(conversations = []) {
         const avatarUrl = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
 
         li.innerHTML = `
-            <img src="${avatarUrl}" alt="${convo.partnerName}" class="chat-avatar">
+            <img loading="lazy" decoding="async" src="${avatarUrl}" alt="${convo.partnerName}" class="chat-avatar">
             <div class="item-details">
                 <div class="item-details-row">
                     <div class="item-name">${convo.partnerName}</div>
@@ -2005,7 +2005,7 @@ function renderPeekBlacklist() {
     }
     const myName = char.myRemarkName || char.myName || '我';
     const avatarHtml = char.myAvatar
-        ? `<img src="${char.myAvatar}" class="chat-avatar" alt="">`
+        ? `<img loading="lazy" decoding="async" src="${char.myAvatar}" class="chat-avatar" alt="">`
         : `<div class="chat-avatar peek-blacklist-avatar">${String(myName).slice(0, 1)}</div>`;
     const li = document.createElement('li');
     li.className = 'list-item chat-item';
@@ -3143,7 +3143,7 @@ function renderPeekBag(data) {
                     </svg>
                 </div>
                 <div class="bag-name-highlight">[${peekBilingualHTML(bagName || '')}]</div>
-                <div class="bag-hint-text" id="bag-hint-text">点击包包开始翻找...</div>
+                <div class="bag-hint-text" id="bag-hint-text"></div>
             </div>
             
             <div class="bag-items-list" id="bag-items-list">

@@ -293,5 +293,38 @@
     if (html) cont.insertAdjacentHTML('beforeend', html);
   }
 
-  const t0 = setInterval(() => { if (document.getElementById('x-tweet-detail-page')) { clearInterval(t0); setInterval(run, 700); run(); } }, 600);
+  // 不再每 700ms 轮询扫评论区：改成看推文详情页（出现 / 显示 / 重渲染）时才补一次，离开就什么都不做
+  (function watchDetail() {
+    var timer = 0;
+    function schedule() {
+      if (timer) return;
+      timer = setTimeout(function () { timer = 0; try { run(); } catch (e) { } }, 120);
+    }
+    function attachPage(pg, scree) {
+      if (!pg || pg.__xMockWatched) return;
+      pg.__xMockWatched = true;
+      new MutationObserver(schedule).observe(pg, { attributes: true, attributeFilter: ['style', 'class'], childList: true, subtree: true });
+      if (scree) new MutationObserver(schedule).observe(scree, { attributes: true, attributeFilter: ['class'] });
+      schedule();
+    }
+    function attachScreen(scree) {
+      if (scree.__xMockScreenObs) return;
+      scree.__xMockScreenObs = true;
+      new MutationObserver(function () {
+        var pg = document.getElementById('x-tweet-detail-page');
+        if (pg && !pg.__xMockWatched) attachPage(pg, scree);
+      }).observe(scree, { childList: true });
+    }
+    function tryAttach() {
+      var scree = document.getElementById('x-social-screen');
+      if (!scree) return false;
+      attachScreen(scree);
+      var pg = document.getElementById('x-tweet-detail-page');
+      if (pg) attachPage(pg, scree);
+      return true;
+    }
+    if (!tryAttach()) {
+      var t0 = setInterval(function () { if (tryAttach()) clearInterval(t0); }, 600);
+    }
+  })();
 })();

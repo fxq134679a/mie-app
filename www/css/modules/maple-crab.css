@@ -121,7 +121,8 @@ button.mc-it:focus-visible{background:color-mix(in srgb,var(--ink) 7%,transparen
 .mc-p{position:absolute;left:0;top:0;display:grid;place-items:center;will-change:transform}
 
 /* ── 切字 ── */
-.mc-shatter,.mc-shatter *{color:transparent!important;transition:color .5s}   /* 字都飞出去了，气泡还在 */
+.mc-shatter,.mc-shatter *{color:transparent!important}   /* 字都飞出去了，气泡还在 */
+.mc-shatter .a-bubble,.mc-shatter .a-bubble *{transition:color .5s}   /* 只给会飞出来的气泡文字做渐隐，别给聊天记录每个元素都挂 transition */
 .mc-game{position:absolute;inset:0;z-index:40;display:none;touch-action:none;cursor:crosshair}
 .mc-game.on{display:block}
 .mc-game canvas{display:block;width:100%;height:100%}

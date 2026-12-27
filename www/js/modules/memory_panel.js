@@ -157,7 +157,7 @@
             .concat(catKeys.map(k => `<button type="button" class="mem-chip ${factCat === k ? 'is-on' : ''}" data-act="fact-cat" data-cat="${k}">${CATS[k]} ${stat[k] || 0}</button>`))
             .join('');
 
-        let html = `<div class="mem-note">这里写「以后不该忘、也不该记错」的硬事实（喜好、禁忌、约定、纪念日、称呼）。点罐子标签能换分类；标了「猜测」的还没被印证，点一下就能确认。</div>
+        let html = `
         <div class="mem-chips">${chips}</div>
         <div class="mem-add"><input id="mem-fact-input" type="text" maxlength="80" placeholder="比如：她怕黑，晚上要留小夜灯"><button type="button" data-act="fact-add">添加</button></div>
         <div class="mem-add"><input id="mem-fact-q" data-act="fact-search" type="text" maxlength="40" placeholder="搜事实关键字…" value="${esc(factQuery)}"><button type="button" data-act="fact-sort">${factSort === 'old' ? '最早在前' : '最新在前'}</button></div>
@@ -247,7 +247,7 @@
         const moodC = core().moodCfg(chat);
         const auto = m.autoSelf || { on: false, every: 12 };
         const since = Math.max(0, (chat.memoryJournals || []).length - (s.journalCount || 0));
-        return `<div class="mem-note">这一层是角色的「软变化」：TA 怎么看你、TA 自己变了什么、你们走到哪了。生成时只作语气参考，不改人设。</div>
+        return `
         <div class="mem-note-sub">${meta}</div>
         <div class="mem-vers">${verChips}${hist.length ? '<span class="mem-vers-tip">点旧版可以回看</span>' : ''}</div>
         <div class="mem-field"><label>此刻的心情（两句，跟长期理解分开存）</label><textarea id="mem-mood" rows="2" maxlength="200" ${viewing ? 'readonly' : ''} placeholder="今天有点累，但一想到她说要来，又觉得还行。">${esc(mood.text || '')}</textarea></div>
@@ -280,7 +280,7 @@
         const auto = frags.filter(f => f.auto).length;
         const ext = (m.ext || []).filter(x => !x.deleted && !x.autoHidden);
         const SRC_LABEL = { call: '通话', moment: '朋友圈' };
-        let html = `<div class="mem-note">一段碎片 = 一段聊天原文。补织会把「还没总结过的聊天」也切进来，让那些话也能被想起来。</div>
+        let html = `
         <div class="mem-row-actions">
             <button type="button" data-act="backfill">补织历史</button>
             <button type="button" data-act="backfill-clear">清除补织</button>
@@ -360,7 +360,7 @@
         });
         const live = list.filter(x => x && !x.resolved && x.status !== 'resolved' && !x.disputed).length;
         const S = core().FU_STATUS || {};
-        let html = `<div class="mem-note">这里放「TA 还惦记着、但一直没答案」的事：没兑现的约定、没说完的话、想问没问出口的。角色聊天时会自然带出来，不会硬塞。</div>
+        let html = `
         <div class="mem-add"><input id="mem-fu-input" type="text" maxlength="120" placeholder="比如：答应过带她去看海，一直没去成"><button type="button" data-act="fu-add">添加</button></div>
         <div class="mem-note-sub">共 ${list.length} 条，还挂着 ${live} 条${list.length ? '（已解决 / 标不准确的不再注入）' : ''}</div>
         <div class="mem-list">`;
@@ -395,7 +395,7 @@
     function renderBygone(chat) {
         const m = core().ensure(chat);
         const list = core().bygonesOf(chat);
-        let html = `<div class="mem-note">这里写「你们在聊天之前就一起经历过的事」，或者聊天之外的经历。按故事里的时间排，角色聊天时会当成真的发生过。</div>
+        let html = `
         <div class="mem-add"><input id="mem-bg-when" type="text" maxlength="24" style="flex:0 0 92px" placeholder="时间"><input id="mem-bg-input" type="text" maxlength="200" placeholder="比如：三年前的夏天，在旧书店第一次见面"><button type="button" data-act="bg-add">添加</button></div>
         <div class="mem-note-sub">共 ${list.length} 条${list.length ? '，按时间从早到晚注入' : ''}</div>
         <div class="mem-list">`;
@@ -457,7 +457,7 @@
             ${ac.kind === 'count' ? `<span class="mem-switch">满 <input class="mem-num-input" id="mem-autosum-every" data-act="autosum-every" type="number" min="2" max="200" value="${ac.every}"> 条新消息</span>` : '<span class="mem-note-sub">新消息至少 2 条才写</span>'}
         </div>
         <div class="mem-note-sub">已总结到第 ${Math.max(0, ad.start - 1)} 条，${ad.pending ? ('还有 ' + ad.pending + ' 条新消息没总结') : '没有新消息'} · ${acState}</div>
-        <div class="mem-note">把同一段时期的好几篇小总结压成一篇「阶段回顾」，看的时候不用翻一堆；被收进去的小总结还在，只是提示词里不再重复说两遍。</div>
+        
         <div class="mem-row-actions">
             <label class="mem-switch"><input type="checkbox" id="mem-review-on" data-act="review-auto" ${rc.on ? 'checked' : ''}><span></span>自动回顾</label>
             <select class="mem-num-input" data-act="review-span" style="flex:0 0 88px">
@@ -521,7 +521,7 @@
         const now = Date.now();
         const dayOf = ts => { try { const d = new Date(ts); return (d.getMonth() + 1) + '/' + d.getDate(); } catch (e) { return ''; } };
 
-        let html = `<div class="mem-note">约定 = 明确答应过、还没兑现的事；还没兑现的会提醒角色别忘了。时间线 = 谁·何时·发生了什么，按时间排，帮角色别弄混先后。</div>
+        let html = `
         <div class="mem-note-sub">还没兑现的约定（${pend.length}）</div>
         <div class="mem-add"><input id="mem-pr-text" type="text" maxlength="120" placeholder="答应过什么，比如：周末一起去看海"><input id="mem-pr-due" type="text" maxlength="24" style="flex:0 0 82px" placeholder="说好的时间"><button type="button" data-act="pr-add">添加</button></div>
         <div class="mem-list">`;
@@ -1568,7 +1568,7 @@
         const d = m.dream || { on: false, every: 10, lastAt: 0, log: [] };
         const log = Array.isArray(d.log) ? d.log : [];
         const since = Math.max(0, (chat.memoryJournals || []).length - (d.baseJournalCount || 0));
-        let html = `<div class="mem-note">做梦 = 让角色在后台把这段关系整理一遍：补织没总结的聊天 → 提炼长期事实 → 合并重复 → 用 TA 的口吻重写长期理解 → 补齐向量 → 按容量淡忘。只有开了总结 API 的步骤才会真的跑。</div>
+        let html = `
         <div class="mem-row-actions">
             <button type="button" data-act="dream-run">做个梦（整理一次）</button>
         </div>

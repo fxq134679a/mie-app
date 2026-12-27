@@ -1928,3 +1928,143 @@ var(--dot-color);
 .ig-uploading-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background-image: linear-gradient(90deg, #7a2cf5 0%, #a800ea 22%, #d200d2 45%, #ea00b4 55%, #f6028a 65%, #fb3a5c 78%, #ff4d3d 86%, #ff8a00 100%); background-repeat: no-repeat; background-size: 100% 100%; overflow: hidden; }
 .ig-uploading-fill::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 70px; background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .6) 50%, rgba(255, 255, 255, 0) 100%); animation: igUpShine 1.05s linear infinite; }
 @keyframes igUpShine { 0% { transform: translateX(-90px); } 100% { transform: translateX(360px); } }
+
+/* ===== 被 A / C 全屏壳盖住的底层页面：别在下面白干活 =====
+   A 模式（#a-app.on → body.a-chat-on）和 C 模式（#c-app.on → body.c-chat-on）都是不透明的全屏壳，
+   盖住时底层 .screen 还留在暗处：这里统一把里面的动画暂停、毛玻璃摘掉；壳一收 class 就没了，自动恢复。
+   只处理 .screen.active 这一页（其它 .screen 是 display:none 本来就不跑动画），别再拿 * 扫全部 1 万多个元素。 */
+body.a-chat-on .screen.active,
+body.a-chat-on .screen.active *,
+body.a-chat-on .screen.active *::before,
+body.a-chat-on .screen.active *::after,
+body.c-chat-on .screen.active,
+body.c-chat-on .screen.active *,
+body.c-chat-on .screen.active *::before,
+body.c-chat-on .screen.active *::after {
+    animation-play-state: paused !important;
+    transition: none !important;
+}
+body.a-chat-on .screen.active *,
+body.a-chat-on .screen.active *::before,
+body.a-chat-on .screen.active *::after,
+body.c-chat-on .screen.active *,
+body.c-chat-on .screen.active *::before,
+body.c-chat-on .screen.active *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* ===== 微信 APP · 页面推入转场（20261226push1） =====
+   仅 B（微信）模式下由 js/ui.js 在切屏时临时挂类触发；
+   只动 transform / opacity，动画结束由 JS 立刻回收类名，平时不占渲染开销。 */
+.screen.mie-t-old,
+.screen.mie-t-new {
+    position: fixed !important;
+    top: var(--app-top, 0) !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: var(--app-vh, 100dvh) !important;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    pointer-events: none;
+    will-change: transform;
+}
+.screen.mie-t-old { z-index: 30; }
+.screen.mie-t-new { z-index: 31; pointer-events: auto; }
+/* 压暗层：用叠一层半透明黑，避免 filter:brightness 导致整页重绘 */
+.screen.mie-t-dim::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 99;
+}
+.screen.mie-t-dim.mie-t-dim-in::after {
+    animation: mie-t-dim var(--mie-t-dur, 280ms) cubic-bezier(.22, .61, .36, 1) both;
+}
+.screen.mie-t-dim.mie-t-dim-out::after {
+    animation: mie-t-undim var(--mie-t-dur, 280ms) cubic-bezier(.22, .61, .36, 1) both;
+}
+/* 前进：新页从右滑入，旧页左退 90px 并压暗 25% */
+.screen.mie-t-new.mie-t-fwd {
+    animation: mie-t-in var(--mie-t-dur, 280ms) cubic-bezier(.22, .61, .36, 1) both;
+}
+.screen.mie-t-old.mie-t-fwd {
+    animation: mie-t-old-out var(--mie-t-dur, 280ms) cubic-bezier(.22, .61, .36, 1) both;
+}
+/* 返回：当前页右滑出去，上一页从左回到原位并恢复亮度 */
+.screen.mie-t-old.mie-t-back {
+    animation: mie-t-old-back var(--mie-t-dur, 280ms) cubic-bezier(.22, .61, .36, 1) both;
+}
+.screen.mie-t-new.mie-t-back {
+    animation: mie-t-new-back var(--mie-t-dur, 280ms) cubic-bezier(.22, .61, .36, 1) both;
+}
+/* 聊天页进出 / 底部 tab 互切：只做轻淡入，不位移、不压暗 */
+.screen.mie-t-new.mie-t-fade {
+    animation: mie-t-fade 180ms ease-out both;
+}
+@keyframes mie-t-in {
+    from { transform: translate3d(100%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+}
+@keyframes mie-t-old-out {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-90px, 0, 0); }
+}
+@keyframes mie-t-old-back {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(100%, 0, 0); }
+}
+@keyframes mie-t-new-back {
+    from { transform: translate3d(-90px, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+}
+@keyframes mie-t-dim {
+    from { opacity: 0; }
+    to { opacity: .25; }
+}
+@keyframes mie-t-undim {
+    from { opacity: .25; }
+    to { opacity: 0; }
+}
+@keyframes mie-t-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .screen.mie-t-old,
+    .screen.mie-t-new,
+    .screen.mie-t-dim::after { animation: none !important; }
+}
+
+/* ===== 聊天页左边缘右滑返回聊天列表（20261226swipe1）=====
+   简化版：只移动当前聊天页，下层聊天列表固定不动；不做视差/亮度滤镜，
+   避免拖动时多层合成和重绘导致 iPhone 掉帧。手势结束由 JS 立刻回收类名。 */
+#chat-list-screen.chat-swipe-under {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 20;
+    pointer-events: none;
+}
+#chat-room-screen.chat-swipe-dragging {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 30;
+    pointer-events: none;
+    will-change: transform;
+}

@@ -330,7 +330,7 @@ function renderCommunityFeed() {
             const isSingle = moment.images.length === 1;
             imagesHtml = `<div class="community-moment-images ${isSingle ? 'single' : ''}">`;
             moment.images.forEach(img => {
-                imagesHtml += `<img src="${img}" class="community-moment-img" alt="配图">`;
+                imagesHtml += `<img loading="lazy" decoding="async" src="${img}" class="community-moment-img" alt="配图">`;
             });
             imagesHtml += '</div>';
         }
@@ -369,7 +369,7 @@ function renderCommunityFeed() {
 
         html += `
             <div class="community-moment-item" data-id="${moment.id}">
-                ${showProfile ? `<img src="${moment.authorAvatar}" class="community-moment-avatar" alt="">` : ''}
+                ${showProfile ? `<img loading="lazy" decoding="async" src="${moment.authorAvatar}" class="community-moment-avatar" alt="">` : ''}
                 <div class="community-moment-main">
                     ${showProfile ? `<div class="community-moment-header"><span class="community-moment-name">${moment.authorName}</span></div>` : ''}
                     <div class="community-moment-text">${moment.content.replace(/\n/g, '<br>')}</div>
@@ -949,7 +949,7 @@ function setupCommunityModule() {
             const checked = selectedIds.includes(char.id) ? 'checked' : '';
             html += `
                 <label class="community-group-char-item">
-                    <img src="${char.avatar || ''}" alt="">
+                    <img loading="lazy" decoding="async" src="${char.avatar || ''}" alt="">
                     <span>${name}</span>
                     <input type="checkbox" value="${char.id}" ${checked}>
                 </label>`;
@@ -1077,7 +1077,7 @@ function renderCommunitySettings() {
         html += `
             <div class="community-setting-item ${enabled ? '' : 'is-off'}" data-char-id="${char.id}" data-name="${safeName}" data-enabled="${enabled ? '1' : '0'}">
                 <div class="cs-main">
-                    <img src="${char.avatar || ''}" class="community-setting-avatar" alt="">
+                    <img loading="lazy" decoding="async" src="${char.avatar || ''}" class="community-setting-avatar" alt="">
                     <div class="community-setting-info">
                         <div class="community-setting-name">${name}</div>
                     </div>
@@ -1353,7 +1353,7 @@ function renderPartialCharList(selectedIds) {
         html += `
             <label class="community-partial-item">
                 <input type="checkbox" value="${char.id}" ${checked}>
-                <img src="${char.avatar || ''}" alt="">
+                <img loading="lazy" decoding="async" src="${char.avatar || ''}" alt="">
                 <span>${name}</span>
             </label>`;
     });

@@ -122,42 +122,48 @@
         }
     }
 
-    // 把 foreignObject 里的螃蟹 canvas 逐帧拷到普通 canvas 上（iOS 才看得见）
-    let mirrorRaf = 0;
+    // 把 foreignObject 里的螃蟹 canvas 同步拷到普通 canvas 上（iOS 才看得见）；只在组件真正画完一帧时拷，不另起循环
     let mirrorToken = -1;
+    let mirrorHost = null;
+    let mirrorHandler = null;
     function startCrabMirror(shadow, token) {
-        if (mirrorRaf && mirrorToken === token) return;
+        if (mirrorToken === token && mirrorHost === shadow.host) return;
         stopCrabMirror();
         mirrorToken = token;
-        const step = () => {
-            if (token !== mountToken) { mirrorRaf = 0; return; }
+        mirrorHost = shadow.host;
+        const copy = () => {
             const bbs = shadow.querySelector('.eg-bbs');
             const art = shadow.querySelector('.clawd-effort-stage canvas');
-            if (bbs && art) {
-                let mirror = bbs.querySelector('.mie-crab-mirror');
-                if (!mirror) {
-                    mirror = document.createElement('canvas');
-                    mirror.className = 'mie-crab-mirror';
-                    mirror.width = art.width || 256;
-                    mirror.height = art.height || 256;
-                    bbs.appendChild(mirror);
-                }
-                const ctx = mirror.getContext('2d');
-                if (ctx) {
-                    ctx.clearRect(0, 0, mirror.width, mirror.height);
-                    try { ctx.drawImage(art, 0, 0, mirror.width, mirror.height); } catch (e) { /* 忽略拷贝失败 */ }
-                }
+            if (!bbs || !art) return;
+            let mirror = bbs.querySelector('.mie-crab-mirror');
+            if (!mirror) {
+                mirror = document.createElement('canvas');
+                mirror.className = 'mie-crab-mirror';
+                mirror.width = art.width || 256;
+                mirror.height = art.height || 256;
+                bbs.appendChild(mirror);
             }
-            mirrorRaf = requestAnimationFrame(step);
+            const ctx = mirror.getContext('2d');
+            if (ctx) {
+                ctx.clearRect(0, 0, mirror.width, mirror.height);
+                try { ctx.drawImage(art, 0, 0, mirror.width, mirror.height); } catch (e) { /* 忽略拷贝失败 */ }
+            }
         };
-        mirrorRaf = requestAnimationFrame(step);
+        mirrorHandler = () => {
+            if (token !== mountToken) return;
+            copy();
+        };
+        mirrorHost.addEventListener('clawd-frame', mirrorHandler);
+        copy();
     }
 
     function stopCrabMirror() {
-        if (mirrorRaf) {
-            cancelAnimationFrame(mirrorRaf);
-            mirrorRaf = 0;
+        if (mirrorHost && mirrorHandler) {
+            try { mirrorHost.removeEventListener('clawd-frame', mirrorHandler); } catch (e) { /* 忽略 */ }
         }
+        mirrorHost = null;
+        mirrorHandler = null;
+        mirrorToken = -1;
     }
 
     async function mount() {
@@ -186,7 +192,7 @@
             await new Promise((resolve, reject) => {
                 if (window.ClawdThinking) return resolve();
                 const sc = document.createElement('script');
-                sc.src = 'js/lib/clawd-thinking/src/clawd-thinking.classic.js?v=20261113a';
+                sc.src = 'js/lib/clawd-thinking/src/clawd-thinking.classic.js?v=20261226audit2';
                 sc.onload = () => window.ClawdThinking ? resolve() : reject(new Error('组件未就绪'));
                 sc.onerror = () => { sc.remove(); reject(new Error('脚本加载失败')); };
                 document.head.appendChild(sc);

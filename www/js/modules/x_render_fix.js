@@ -194,13 +194,29 @@
         fixFabs(screenEl);
         accentCopies();
         var open = overlayVisible(screenEl);
-        if (open) screenEl.classList.add('x-overlay-open');
-        else screenEl.classList.remove('x-overlay-open');
+        // 只在状态真的变化时改 class，避免触发自身 MutationObserver 形成每帧死循环
+        if (open) {
+            if (!screenEl.classList.contains('x-overlay-open')) screenEl.classList.add('x-overlay-open');
+        } else if (screenEl.classList.contains('x-overlay-open')) {
+            screenEl.classList.remove('x-overlay-open');
+        }
+    }
+    function screenVisible() {
+        if (!screenEl || !screenEl.isConnected) return false;
+        try { return screenEl.getClientRects().length > 0 && getComputedStyle(screenEl).display !== 'none'; }
+        catch (e) { return false; }
     }
     function request() {
         if (queued) return;
+        if (!screenEl || !screenEl.isConnected) screenEl = document.getElementById('x-social-screen');
+        if (!screenEl || !screenVisible()) return;
         queued = true;
-        (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(sweep);
+        (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(function () {
+            queued = false;
+            if (!screenEl || !screenEl.isConnected) screenEl = document.getElementById('x-social-screen');
+            if (!screenEl || !screenVisible()) return;
+            sweep();
+        });
     }
 
     var mo = null;
@@ -211,13 +227,29 @@
     }
 
     function boot() {
-        screenEl = document.getElementById('x-social-screen');
+        if (!screenEl || !screenEl.isConnected) screenEl = document.getElementById('x-social-screen');
         if (screenEl) { injectStyle(); watch(); request(); }
     }
 
     window.__xRenderFix = { sweep: sweep, accent: ACCENT };
 
-    setInterval(function () { boot(); request(); }, 1500);
+    // X 模块现在是点开时才加载：screenEl 可能在脚本执行后才创建，定期补抓一次；
+    // 页面不可见时 request() 会直接返回，不跑 rAF
+    document.addEventListener('mie:pp-ready', function () {
+        boot();
+        // pp.js 里的 X 页面可能晚几十~几百毫秒才真正插进 DOM，补抓几次
+        setTimeout(boot, 120);
+        setTimeout(boot, 500);
+    });
+    // X 模块点开时才加载：只在还没找到 X 屏时低频补抓，找到后交给 MutationObserver，不再永久轮询空转
+    (function waitScreen() {
+        var tries = 0;
+        var t = setInterval(function () {
+            if (!screenEl || !screenEl.isConnected) screenEl = document.getElementById('x-social-screen');
+            if (screenEl && screenEl.isConnected) { boot(); if (screenVisible()) request(); clearInterval(t); }
+            else if (++tries > 120) clearInterval(t);
+        }, 1500);
+    })();
     boot();
     if (document.readyState !== 'loading') request();
     else document.addEventListener('DOMContentLoaded', request);

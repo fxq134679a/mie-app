@@ -745,7 +745,7 @@
         var used = cp && (cp.status === 'used' || cp.status === 'done');
         var expired = isCouponExpired(cp);
         var img = (cp && cp.image)
-            ? '<img class="cpc-img" src="' + esc(cp.image) + '" alt="" draggable="false">'
+            ? '<img loading="lazy" decoding="async" class="cpc-img" src="' + esc(cp.image) + '" alt="" draggable="false">'
             : '<span class="cpc-cover-empty" aria-hidden="true">' + IC.ticket + '</span>';
         var action = opt.action != null ? opt.action : couponAction(cp, opt.ctx || '');
         if (opt.ctx === 'chat' && opt.action == null) action = '';
@@ -1887,7 +1887,7 @@
             list.map(function (p) {
                 var on = p.image === d.image ? ' on' : '';
                 return '<button class="cps-preset' + on + '" data-act="diy-preset" data-id="' + esc(p.id) + '" aria-label="使用预设 ' + esc(p.title || '券名') + '">' +
-                    '<span class="cps-preset-img"><img src="' + esc(p.image) + '" alt="" draggable="false"></span>' +
+                    '<span class="cps-preset-img"><img loading="lazy" decoding="async" src="' + esc(p.image) + '" alt="" draggable="false"></span>' +
                     '<span class="cps-preset-name">' + esc(p.title || '券名') + '</span>' +
                     '</button>';
             }).join('') +

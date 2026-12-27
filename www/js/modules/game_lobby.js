@@ -352,7 +352,7 @@
             return `
             <div class="st-row" data-gid="${esc(g.id)}">
                 <div class="st-thumb" style="background:${gradFor(g.name)}">
-                    ${g.image ? '<img src="' + esc(g.image) + '" alt="">' : '<span class="st-glyph">🎮</span>'}
+                    ${g.image ? '<img loading="lazy" decoding="async" src="' + esc(g.image) + '" alt="">' : '<span class="st-glyph">🎮</span>'}
                 </div>
                 <div class="st-info">
                     <div class="st-rname">${esc(g.name)}</div>
@@ -438,7 +438,6 @@
     <button data-m="0">✊</button><button data-m="1">✌️</button><button data-m="2">🖐</button>
   </div>
   <div id="say">选一个出手吧</div>
-  <div class="tip">示例游戏：能读到角色，也能让角色说话</div>
 </div>
 <script>
 (function(){
@@ -538,7 +537,6 @@
         ov.innerHTML = `
             <div class="gl-sheet">
                 <h3>添加入库</h3>
-                <div class="gl-sub">都能改，留空的地方就不显示</div>
                 <div class="st-form">
                     <div>
                         <label class="st-label">游戏名字</label>
@@ -609,7 +607,6 @@
         ov.innerHTML = `
             <div class="gl-sheet gl-card">
                 <h3>删除「${esc(game.name)}」？</h3>
-                <div class="gl-sub">存档也会一起清掉</div>
                 <div class="gl-row2">
                     <button class="gl-btn" data-act="cancel">取消</button>
                     <button class="gl-btn danger" data-act="yes">删除</button>
@@ -642,7 +639,6 @@
         ov.innerHTML = `
             <div class="gl-sheet">
                 <h3>编辑游戏</h3>
-                <div class="gl-sub">留空的地方就不显示</div>
                 <div class="st-form">
                     <div>
                         <label class="st-label">游戏名字</label>
@@ -717,7 +713,6 @@
             <div class="gl-sheet gl-sheet-fixed">
                 <div class="gl-head">
                     <h3>邀请好友<span class="gl-count" id="gl-picked">已选 0/${MAX_CHARS}</span></h3>
-                    <div class="gl-sub">一起玩这局，不选就自己一个人玩</div>
                     <input class="st-input" id="gl-search" placeholder="搜索好友名字" autocomplete="off">
                 </div>
                 <div class="gl-list" id="gl-pick-list"></div>
@@ -1144,7 +1139,7 @@
         const footer = esc(result.footer || (gameName + ' · Steam 游戏厅'));
         let imgHtml = '';
         if (typeof result.image === 'string' && /^data:image\//i.test(result.image) && result.image.length <= 400000) {
-            imgHtml = '<img src="' + esc(result.image) + '" alt="" style="width:100%;display:block;border-radius:6px;margin-bottom:9px;object-fit:cover;">';
+            imgHtml = '<img loading="lazy" decoding="async" src="' + esc(result.image) + '" alt="" style="width:100%;display:block;border-radius:6px;margin-bottom:9px;object-fit:cover;">';
         }
         return '<div style="width:238px;max-width:100%;box-sizing:border-box;padding:12px 13px;border-radius:10px;'
             + 'background:#101822;color:#e6eef6;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;'

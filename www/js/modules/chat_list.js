@@ -146,7 +146,45 @@ function setupChatListScreen() {
     });
 
     const chatListContainer = document.getElementById('chat-list-container');
+    // 聊天列表条目按压反馈（方案 5：底色轻染 + 头像微亮）
+    let pressedListItem = null;
+    let pressPointerId = null;
+    let pressStartX = 0;
+    let pressStartY = 0;
+    const clearListPress = () => {
+        if (pressedListItem) pressedListItem.classList.remove('is-pressed');
+        pressedListItem = null;
+        pressPointerId = null;
+    };
+    if (!chatListContainer.dataset.pressBound) {
+        chatListContainer.dataset.pressBound = '1';
+        chatListContainer.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            const chatItem = e.target.closest('.chat-item');
+            if (!chatItem) return;
+            clearListPress();
+            pressedListItem = chatItem;
+            pressPointerId = e.pointerId;
+            pressStartX = e.clientX;
+            pressStartY = e.clientY;
+            chatItem.classList.add('is-pressed');
+        });
+        window.addEventListener('pointerup', (e) => {
+            if (pressPointerId === null || e.pointerId === pressPointerId) clearListPress();
+        }, { passive: true });
+        window.addEventListener('pointercancel', (e) => {
+            if (pressPointerId === null || e.pointerId === pressPointerId) clearListPress();
+        }, { passive: true });
+        window.addEventListener('pointermove', (e) => {
+            if (!pressedListItem || e.pointerId !== pressPointerId) return;
+            if (Math.abs(e.clientX - pressStartX) > 8 || Math.abs(e.clientY - pressStartY) > 8) clearListPress();
+        }, { passive: true });
+        window.addEventListener('blur', clearListPress);
+        document.addEventListener('visibilitychange', () => { if (document.hidden) clearListPress(); });
+        chatListContainer.addEventListener('contextmenu', clearListPress, true);
+    }
     chatListContainer.addEventListener('click', (e) => {
+        clearListPress();
         const chatItem = e.target.closest('.chat-item');
         if (chatItem) {
             currentChatId = chatItem.dataset.id;
@@ -166,6 +204,7 @@ function setupChatListScreen() {
 
     chatListContainer.addEventListener('contextmenu', (e) => {
         e.preventDefault();
+        clearListPress();
         const chatItem = e.target.closest('.chat-item');
         if (!chatItem) return;
         handleChatListLongPress(chatItem.dataset.id, chatItem.dataset.type, e.clientX, e.clientY);
@@ -174,6 +213,7 @@ function setupChatListScreen() {
         const chatItem = e.target.closest('.chat-item');
         if (!chatItem) return;
         longPressTimer = setTimeout(() => {
+            clearListPress();
             const touch = e.touches[0];
             handleChatListLongPress(chatItem.dataset.id, chatItem.dataset.type, touch.clientX, touch.clientY);
         }, 400);
@@ -449,7 +489,10 @@ function renderChatList() {
     document.getElementById('no-chats-placeholder').style.display = filteredChats.length === 0 ? 'block' : 'none';
     
     const sortedChats = filteredChats.sort((a, b) => {
-        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+        /* 置顶判断按真假值统一：旧角色没有 isPinned 字段（undefined），新小号带 false，
+           直接 !== 会把 undefined 当成另一档，导致刚通过的好友没排到最上面 */
+        const aPinned = !!a.isPinned, bPinned = !!b.isPinned;
+        if (aPinned !== bPinned) return aPinned ? -1 : 1;
         /* 排序同样按时间戳取最新消息，不信任数组顺序（最后一条未必是最新的） */
         const maxTs = (c) => (c.history && c.history.length > 0) ? c.history.reduce((m, x) => Math.max(m, Number(x.timestamp) || 0), 0) : 0;
         return maxTs(b) - maxTs(a);

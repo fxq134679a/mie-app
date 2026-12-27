@@ -348,7 +348,7 @@
             '<div class="ap-label">API 预设</div>' +
             '<div id="ap-presets"></div>' +
             '<div class="ap-btnrow"><button class="ap-btn" id="ap-new">＋ 新建预设</button></div>' +
-            '<div class="ap-hint">预设 = 一套「地址 + Key + 模型」。给角色开了「专属」并选好预设后，和 TA 聊天就走这套配置；没开的角色继续用全局 API。</div>' +
+            '' +
             '</div>' +
             '<div class="ap-card">' +
             '<div class="ap-label">角色专属模型</div>' +

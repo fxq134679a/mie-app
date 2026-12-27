@@ -1,9 +1,8 @@
 /* =========================================================
  * MieLoading · 全局生成等待动画接管器
  *
- * - 美化 App 里可给「全局」和「每个生成等待过程」分别选动画
- * - 内置：默认 / 仓鼠跑轮 / 铅笔画圈 / 拍桌手 / ZZZ / 散步鸟 / 颠勺煎锅 / 蝴蝶 /
- *         蹦跳小球 / 心形描线 / 洗衣机
+ * - 点击美化 App 的「加载动画」进入全屏设置页，可给「全局」和「每个生成等待过程」分别选动画
+ * - 内置：默认 / 仓鼠跑轮 / 拍桌手 / ZZZ / 散步鸟 / 颠勺煎锅 / 心形描线 / 洗衣机
  * - 通过 MutationObserver 自动接管各 APP 动态插入的等待节点，
  *   不需要逐个改业务模块
  * ========================================================= */
@@ -14,19 +13,16 @@
     var BUILTIN = [
         { id: 'default', label: '默认' },
         { id: 'hamster', label: '仓鼠跑轮' },
-        { id: 'pencil', label: '铅笔画圈' },
         { id: 'fish', label: '拍桌手' },
         { id: 'zzz', label: 'ZZZ' },
         { id: 'quail', label: '散步鸟' },
         { id: 'rat', label: '颠勺煎锅' },
-        { id: 'butterfly', label: '蝴蝶' },
-        { id: 'turtle', label: '蹦跳小球' },
         { id: 'heart', label: '心形描线' },
         { id: 'washer', label: '洗衣机' }
     ];
 
     /* 大尺寸动画的最小显示尺寸（小于该值会糊成一团） */
-    var MIN_SIZE = { hamster: 120, fish: 80, zzz: 80, quail: 120, rat: 80, butterfly: 60, turtle: 100, heart: 120, washer: 100 };
+    var MIN_SIZE = { hamster: 120, fish: 80, zzz: 80, quail: 120, rat: 80, heart: 120, washer: 100 };
 
     /* 兜底扫描（generic / 文本匹配）跳过区域：聊天气泡与设置页自身，避免把动画塞进正文 */
     var EXCLUDE = '#chat-room-screen, .message-wrapper, .message-bubble, ' +
@@ -75,14 +71,19 @@
     var state = { global: 'default', scenes: {} };
     var hiddenMap = new WeakMap();
     var prevHosts = {};
-    var pencilUid = 0;
 
     /* ------------------------- 配置读写 ------------------------- */
     function readCfg() {
+        state.global = 'default';
+        state.scenes = {};
         try {
             var raw = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {};
             state.global = validAnim(raw.global) ? raw.global : 'default';
-            state.scenes = (raw.scenes && typeof raw.scenes === 'object') ? raw.scenes : {};
+            if (raw.scenes && typeof raw.scenes === 'object') {
+                Object.keys(raw.scenes).forEach(function (k) {
+                    if (validAnim(raw.scenes[k])) state.scenes[k] = raw.scenes[k];
+                });
+            }
         } catch (e) { /* 配置损坏则用默认值 */ }
         return state;
     }
@@ -124,34 +125,6 @@
             '<span class="mie-ld-hlimb-br"></span><span class="mie-ld-hlimb-bl"></span>' +
             '<span class="mie-ld-htail"></span>' +
             '</span></span></span>';
-    }
-
-    function pencilMarkup() {
-        var uid = ++pencilUid;
-        var cid = 'mie-ld-eraser-' + uid;
-        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" class="mie-ld-pencil" width="100%" height="100%">' +
-            '<defs><clipPath id="' + cid + '"><rect height="30" width="30" ry="5" rx="5"></rect></clipPath></defs>' +
-            '<circle transform="rotate(-113,100,100)" stroke-linecap="round" stroke-dashoffset="439.82" ' +
-            'stroke-dasharray="439.82 439.82" stroke-width="2" stroke="currentColor" fill="none" r="70" class="mie-ld-pstroke"></circle>' +
-            '<g transform="translate(100,100)" class="mie-ld-protate"><g fill="none">' +
-            '<circle transform="rotate(-90)" stroke-dashoffset="402" stroke-dasharray="402.12 402.12" stroke-width="30" stroke="hsl(223,90%,50%)" r="64" class="mie-ld-pb1"></circle>' +
-            '<circle transform="rotate(-90)" stroke-dashoffset="465" stroke-dasharray="464.96 464.96" stroke-width="10" stroke="hsl(223,90%,60%)" r="74" class="mie-ld-pb2"></circle>' +
-            '<circle transform="rotate(-90)" stroke-dashoffset="339" stroke-dasharray="339.29 339.29" stroke-width="10" stroke="hsl(223,90%,40%)" r="54" class="mie-ld-pb3"></circle>' +
-            '</g>' +
-            '<g transform="rotate(-90) translate(49,0)" class="mie-ld-peraser"><g class="mie-ld-peraser-skew">' +
-            '<rect height="30" width="30" ry="5" rx="5" fill="hsl(223,90%,70%)"></rect>' +
-            '<rect clip-path="url(#' + cid + ')" height="30" width="5" fill="hsl(223,90%,60%)"></rect>' +
-            '<rect height="20" width="30" fill="hsl(223,10%,90%)"></rect>' +
-            '<rect height="20" width="15" fill="hsl(223,10%,70%)"></rect>' +
-            '<rect height="20" width="5" fill="hsl(223,10%,80%)"></rect>' +
-            '<rect height="2" width="30" y="6" fill="hsla(223,10%,10%,0.2)"></rect>' +
-            '<rect height="2" width="30" y="13" fill="hsla(223,10%,10%,0.2)"></rect>' +
-            '</g></g>' +
-            '<g transform="rotate(-90) translate(49,-30)" class="mie-ld-ppoint">' +
-            '<polygon points="15 0,30 30,0 30" fill="hsl(33,90%,70%)"></polygon>' +
-            '<polygon points="15 0,6 30,0 30" fill="hsl(33,90%,50%)"></polygon>' +
-            '<polygon points="15 0,20 10,10 10" fill="hsl(223,10%,10%)"></polygon>' +
-            '</g></g></svg>';
     }
 
     /* 拍桌手 (Uiverse · Pradeepsaranbishnoi tall-fish-38 原版还原)
@@ -242,45 +215,14 @@
             '</span>';
     }
 
-    /* 蝴蝶 (Uiverse · carlosepcc/tender-dog-11 原版还原，SVG 路径逐字未动) */
-    function butterflyMarkup() {
-        return '<span class="mie-ld-butterfly">' +
-            '<svg xmlns="http://www.w3.org/2000/svg" width="193" height="369" x="0" y="0" version="1.1" viewBox="0 0 18.528 35.424">' +
-            '<path fill="#000" d="M3.358 35.05c.435-.175.646-.408.861-.95.374-.94.698-1.52 1.145-2.05.78-.92 1.757-1.638 2.666-1.957.603-.212.9-.204 1.505.041.843.343 1.597.25 2.062-.254.95-1.029 3.95-6.873 5.841-11.376.869-2.07.831-1.882.797-3.962-.034-2.106-.024-2.064-.927-3.887-1.639-3.31-4.426-6.582-7.147-8.392C8.71 1.298 6.715.504 5.296.328c-.718-.09-2.465-.001-3.183.16C.943.752.279 1.268.279 1.917c0 .119.437 1.136.97 2.26.533 1.126 1.044 2.291 1.135 2.591.334 1.106.776 3.567.945 5.27.065.652.357 1.286.751 1.633.419.367 1.351.786 1.964.883.286.044.534.096.553.115.018.018-.129.128-.327.244-.761.446-1.432 1.439-1.74 2.574-.216.802-.194 2.914.045 4.121.24 1.212.575 2.318 1.031 3.403.46 1.092.535 1.458.439 2.135-.223 1.575-1.958 4.03-3.489 4.937-.693.41-.885.587-1.066.98-.173.375-.185.535-.069.953.223.802 1.206 1.326 1.937 1.033z"></path>' +
-            '</svg>' +
-            '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="150" x="0" y="0" version="1.1" viewBox="0 0 2.4 14.4">' +
-            '<path fill="#000" d="M2.2 13c0 .641-.447 1.16-1 1.16-.553 0-1-.519-1-1.16V1.4C.2.759.647.24 1.2.24c.553 0 1 .519 1 1.16z"></path>' +
-            '</svg>' +
-            '<svg xmlns="http://www.w3.org/2000/svg" width="193" height="369" x="0" y="0" version="1.1" viewBox="0 0 18.528 35.424">' +
-            '<path fill="#000" d="M15.105 35.155c-.42-.196-.627-.482-.902-1.253-.544-1.517-2.145-3.126-3.636-3.652-.69-.243-.887-.242-1.486.01-.617.26-1.342.278-1.798.045-.555-.283-1.76-2.262-3.476-5.708C2.628 22.232.984 18.575.455 17.144c-.236-.637-.237-.655-.237-2.485 0-2.164.01-2.209.9-4.013 1.011-2.049 2.53-4.189 4.185-5.9C7.679 2.293 9.783.995 12.49.313c.782-.197 1.554-.236 2.695-.137 1.619.14 2.38.38 2.882.909.21.22.246.321.243.684-.002.373-.122.67-.959 2.395-1.277 2.63-1.59 3.806-2.035 7.63-.111.951-.316 1.426-.809 1.87-.52.47-1.306.807-2.165.928l-.391.054.35.224c.897.574 1.58 1.674 1.834 2.956.193.969.12 2.791-.164 4.15-.222 1.061-.696 2.518-1.12 3.443-.336.735-.411 1.584-.203 2.3.505 1.738 2.056 3.692 3.736 4.705.693.417.938.83.874 1.476-.104 1.071-1.193 1.706-2.153 1.256z"></path>' +
-            '</svg>' +
-            '</span>';
-    }
-
-    /* 蹦跳小球 (Uiverse · mobinkakei grumpy-turtle-41 原版还原)
-       三个小球依次弹跳 + 地面投影；shadow 的 nth-child(4)(5) 位置看似
-       与 circle 错位，实际按 animation-delay 与第 2/3 颗球同步，逐字保留 */
-    function turtleMarkup() {
-        return '<span class="mie-ld-turtle">' +
-            '<span class="mie-ld-tcircle"></span>' +
-            '<span class="mie-ld-tcircle"></span>' +
-            '<span class="mie-ld-tcircle"></span>' +
-            '<span class="mie-ld-tshadow"></span>' +
-            '<span class="mie-ld-tshadow"></span>' +
-            '<span class="mie-ld-tshadow"></span>' +
-            '</span>';
-    }
-
     /* 心形描线 (Uiverse · G27XLEO spotty-chipmunk-84 原版还原)
-       原版 id=line/point/svg5 改为类名（多实例防冲突）；
-       filter 引用 url(#blur) 原样保留（与原版渲染一致） */
+       外观与原来完全一致：改成 3 秒循环的透明动图（WebP），不再在 SVG 内部逐帧描边，
+       避免每帧重算样式 / 重画整张 SVG；“减少动态效果”时显示画完的静态图 */
     function heartMarkup() {
-        var d = 'M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36';
-        return '<svg class="mie-ld-heart" viewBox="-5 -5 278 56" version="1.1" xmlns="http://www.w3.org/2000/svg">' +
-            '<filter><feGaussianBlur stdDeviation="1.6"></feGaussianBlur></filter>' +
-            '<g transform="translate(29.1 -127.42)"><path pathLength="1" d="' + d + '" class="mie-ld-hline"></path></g>' +
-            '<g transform="translate(29.1 -127.42)"><path pathLength="1" d="' + d + '" class="mie-ld-hpoint" filter="url(#blur)"></path></g>' +
-            '</svg>';
+        return '<picture class="mie-ld-heart-pic">' +
+            '<source media="(prefers-reduced-motion: reduce)" srcset="assets/loading/heart-line-still.png">' +
+            '<img class="mie-ld-heart" src="assets/loading/heart-line-loop.webp" width="834" height="168" alt="" draggable="false" decoding="async">' +
+            '</picture>';
     }
 
     /* 洗衣机 (Uiverse · Shoh2008 curvy-bulldog-27 原版还原)
@@ -291,13 +233,10 @@
 
     function buildInner(animId) {
         if (animId === 'hamster') return htmlToNode(hamsterMarkup());
-        if (animId === 'pencil') return htmlToNode(pencilMarkup());
         if (animId === 'fish') return htmlToNode(fishMarkup());
         if (animId === 'zzz') return htmlToNode(zzzMarkup());
         if (animId === 'quail') return htmlToNode(quailMarkup());
         if (animId === 'rat') return htmlToNode(ratMarkup());
-        if (animId === 'butterfly') return htmlToNode(butterflyMarkup());
-        if (animId === 'turtle') return htmlToNode(turtleMarkup());
         if (animId === 'heart') return htmlToNode(heartMarkup());
         if (animId === 'washer') return htmlToNode(washerMarkup());
         if (animId === 'default') {
@@ -408,11 +347,14 @@
     }
 
     function removeInject(host) {
+        if (!host) return;
         var node = host.querySelector(':scope > .mie-ld[data-mie-ld]');
         if (node) node.remove();
         restoreOriginals(host);
-        delete host.dataset.mieLd;
-        host.classList.remove('mie-ld-host', 'mie-ld-bare');
+        if (host.dataset.mieLd !== undefined) delete host.dataset.mieLd;
+        if (host.classList.contains('mie-ld-host') || host.classList.contains('mie-ld-bare')) {
+            host.classList.remove('mie-ld-host', 'mie-ld-bare');
+        }
     }
 
     /* 等待容器本身是「胶囊/圆形徽章」（有底色 + 圆角 ≥ 高度一半）时，
@@ -436,7 +378,10 @@
     }
 
     function ensureInject(host, scene, animId) {
-        if (animId === 'default') { removeInject(host); return; }
+        if (animId === 'default') {
+            if (host.dataset.mieLd || host.querySelector(':scope > .mie-ld[data-mie-ld]')) removeInject(host);
+            return;
+        }
         if (host.dataset.mieLd === animId && host.querySelector(':scope > .mie-ld[data-mie-ld]')) return;
         if (host.dataset.mieLd) removeInject(host);
 
@@ -449,11 +394,9 @@
         var wrap = buildNode(animId, size);
         wrap.dataset.mieLd = animId;
         if (scene.block || animId === 'hamster' || animId === 'fish' || animId === 'quail' ||
-            animId === 'rat' || animId === 'butterfly' || animId === 'turtle' ||
-            animId === 'heart' || animId === 'washer') wrap.classList.add('mie-ld--block');
+            animId === 'rat' || animId === 'heart' || animId === 'washer') wrap.classList.add('mie-ld--block');
         if (animId === 'hamster' || animId === 'fish' || animId === 'quail' ||
-            animId === 'rat' || animId === 'butterfly' || animId === 'turtle' ||
-            animId === 'heart' || animId === 'washer') wrap.classList.add('mie-ld--stack');
+            animId === 'rat' || animId === 'heart' || animId === 'washer') wrap.classList.add('mie-ld--stack');
         host.insertBefore(wrap, host.firstChild);
         host.classList.add('mie-ld-host');
         if (isBadgeBox(host)) host.classList.add('mie-ld-bare');
@@ -462,13 +405,22 @@
     }
 
     function sync() {
+        if (document.hidden || document.visibilityState === 'hidden') return;
         var claimed = new Set();
         SCENES.forEach(function (scene) {
+            var animId = resolve(scene.id);
+            var prev = prevHosts[scene.id] || new Set();
+            // 这个场景没选自定义动画：只需清掉上一次注入的节点，不再全页扫描
+            if (animId === 'default') {
+                if (prev.size) {
+                    prev.forEach(function (h) { removeInject(h); });
+                    prevHosts[scene.id] = new Set();
+                }
+                return;
+            }
             var hosts = collectHosts(scene, claimed);
             hosts.forEach(function (h) { claimed.add(h); });
-            var animId = resolve(scene.id);
             var active = new Set(hosts);
-            var prev = prevHosts[scene.id] || new Set();
             prev.forEach(function (h) { if (!active.has(h)) removeInject(h); });
             hosts.forEach(function (h) { ensureInject(h, scene, animId); });
             prevHosts[scene.id] = active;
@@ -488,17 +440,26 @@
         if (document.getElementById('mie-ld-modal')) return;
         var box = document.createElement('div');
         box.id = 'mie-ld-modal';
-        box.className = 'modal-overlay';
+        box.className = 'modal-overlay full-screen-modal';
         box.innerHTML =
-            '<div class="modal-window" style="max-height: 82vh; overflow-y: auto;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
-            '<h3 style="margin:0;">加载动画</h3>' +
-            '<button class="icon-btn-simple" data-mie-ld="close">✕</button></div>' +
-            '<div class="mie-ld-preview" id="mie-ld-preview"></div>' +
-            '<div class="mie-ld-row"><label>全局默认</label>' +
-            '<select class="mie-ld-sel" id="mie-ld-global"></select></div>' +
-            '<div class="mie-ld-subhead">各应用</div>' +
-            '<div class="mie-ld-scene-list" id="mie-ld-scenes"></div>' +
+            '<div class="modal-window mie-ld-page" role="dialog" aria-label="加载动画">' +
+                '<header class="app-header mie-ld-header">' +
+                    '<button type="button" class="back-btn mie-ld-back" data-mie-ld="close" aria-label="返回">' +
+                        '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>' +
+                    '</button>' +
+                    '<div class="title-container"><h1 class="title">加载动画</h1></div>' +
+                    '<span class="mie-ld-head-slot" aria-hidden="true"></span>' +
+                '</header>' +
+                '<div class="mie-ld-body">' +
+                    '<div class="mie-ld-preview" id="mie-ld-preview"></div>' +
+                    '<div class="mie-ld-subhead">默认</div>' +
+                    '<div class="mie-ld-card">' +
+                        '<div class="mie-ld-row"><label for="mie-ld-global">全局默认</label>' +
+                        '<select class="mie-ld-sel" id="mie-ld-global"></select></div>' +
+                    '</div>' +
+                    '<div class="mie-ld-subhead">各应用</div>' +
+                    '<div class="mie-ld-card"><div class="mie-ld-scene-list" id="mie-ld-scenes"></div></div>' +
+                '</div>' +
             '</div>';
         document.body.appendChild(box);
     }
@@ -533,7 +494,10 @@
         readCfg();
         renderModal();
         var m = document.getElementById('mie-ld-modal');
-        if (m) m.classList.add('visible');
+        if (!m) return;
+        m.classList.add('visible');
+        var body = m.querySelector('.mie-ld-body');
+        if (body) body.scrollTop = 0;
     }
 
     function close() {
@@ -549,13 +513,13 @@
                 state.global = t.value;
                 writeCfg();
                 renderPreview();
-                sync();
+                refreshWatch();
             } else if (t.dataset && t.dataset.mieLdScene) {
                 var id = t.dataset.mieLdScene;
                 if (t.value === 'follow') delete state.scenes[id];
                 else state.scenes[id] = t.value;
                 writeCfg();
-                sync();
+                refreshWatch();
             }
         });
 
@@ -570,20 +534,83 @@
     }
 
     /* ------------------------- 启动 ------------------------- */
+    var _mo = null;
+    var _timer = 0;
+    var _watching = false;
+
+    function hasCustomAnim() {
+        if (state.global && state.global !== 'default') return true;
+        var sc = state.scenes || {};
+        for (var k in sc) {
+            if (Object.prototype.hasOwnProperty.call(sc, k) && validAnim(sc[k]) && sc[k] !== 'default') return true;
+        }
+        return false;
+    }
+
+    function stopObserver() {
+        if (_mo) { try { _mo.disconnect(); } catch (e) {} }
+        _watching = false;
+        if (_timer) { clearTimeout(_timer); _timer = 0; }
+    }
+
+    function scheduleSync() {
+        if (_timer) return;
+        _timer = setTimeout(function () {
+            _timer = 0;
+            if (_mo) { try { _mo.disconnect(); } catch (e) {} }
+            try { sync(); } catch (e) {}
+            if (_watching && _mo) {
+                try {
+                    _mo.observe(document.body, {
+                        childList: true, subtree: true, attributes: true,
+                        attributeFilter: ['class', 'style']
+                    });
+                } catch (e) {}
+            }
+        }, 160);
+    }
+
+    function startObserver() {
+        if (_watching) return;
+        if (!_mo) _mo = new MutationObserver(function () {
+            if (_timer) return;
+            scheduleSync();
+        });
+        _watching = true;
+        try {
+            _mo.observe(document.body, {
+                childList: true, subtree: true, attributes: true,
+                attributeFilter: ['class', 'style']
+            });
+        } catch (e) {}
+        scheduleSync();
+    }
+
+    function refreshWatch() {
+        readCfg();
+        if (hasCustomAnim()) {
+            startObserver();
+        } else {
+            stopObserver();
+            // 配置切回默认时清理一次旧注入，之后零开销
+            try { sync(); } catch (e) {}
+        }
+    }
+
     function boot() {
         readCfg();
         buildModal();
         bindEvents();
-        sync();
 
-        var raf = 0;
-        var mo = new MutationObserver(function () {
-            if (raf) return;
-            raf = requestAnimationFrame(function () { raf = 0; sync(); });
-        });
-        mo.observe(document.body, {
-            childList: true, subtree: true, attributes: true,
-            attributeFilter: ['class', 'style']
+        if (hasCustomAnim()) {
+            startObserver();
+        } else {
+            // 默认动画不需要常驻监听：只清理一次，不挂 MutationObserver
+            try { sync(); } catch (e) {}
+        }
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) { stopObserver(); }
+            else if (hasCustomAnim()) { startObserver(); }
         });
     }
 
@@ -596,7 +623,7 @@
             if (patch.global) state.global = patch.global;
             if (patch.scenes) state.scenes = patch.scenes;
             writeCfg();
-            sync();
+            refreshWatch();
             renderModal();
         },
         options: options,

@@ -754,7 +754,7 @@ function setupChatSettings() {
     featureCards.forEach(card => {
         const checkbox = card.querySelector('input[type="checkbox"]');
         const featureId = card.dataset.feature;
-        if (!checkbox) return; // 无开关的卡片（如「我怀疑你是…」）自行绑定
+        if (!checkbox) return; // 无开关的卡片不在这里绑定
 
         card.addEventListener('click', (e) => {
             if (e.target.tagName !== 'INPUT' && !e.target.classList.contains('kkt-slider')
@@ -1154,7 +1154,7 @@ function initAvatarFrameSettings() {
         // 全部框页不再分页：页码跳转行一律隐藏
         const jumpEl = document.getElementById('afm-page-jump');
         if (jumpEl) jumpEl.style.display = 'none';
-        document.getElementById('afm-edit-hint').style.display = (editMode && !editing) ? '' : 'none';
+        const afmEditHint = document.getElementById('afm-edit-hint'); if (afmEditHint) afmEditHint.style.display = (editMode && !editing) ? '' : 'none';
 
         // 全部页右上角：只留「分类」；上传 / 删除 / 编辑位置三个图标这一页不再显示
         const editBtn = document.getElementById('afm-all-edit-btn');
@@ -2640,24 +2640,35 @@ function loadSettingsToSidebar() {
             allowBlockCb.dispatchEvent(new Event('change'));
         }
 
-        const suspectCard = document.getElementById('suspect-alt-card');
-        if (suspectCard) {
-            suspectCard.style.display = (e.altSide === 'theirs' && !e.altExposed) ? '' : 'none';
-            const scBtn = suspectCard.querySelector('.feature-card-body');
-            if (scBtn && !scBtn.dataset.bound) {
-                scBtn.dataset.bound = '1';
-                scBtn.style.cursor = 'pointer';
-                scBtn.addEventListener('click', () => {
-                    if (window.MieAltsUI) window.MieAltsUI.openSuspectModal(currentChatId);
-                });
-            }
-        }
+        /* 小号识破入口已移到底部功能栏（见 chat_room_html.js 的 alt-expose-btn） */
 
         /* 和角色开的小号聊天：TA 就是角色本人，人设 / 真名 / 世界书 / 我这边的一整套都不该在这里改 */
+        /* 把「小号精简布局」对设置页 DOM 的改动全部还原：
+           拆掉包着 kkt-item 的 details.cs-fold（把行放回原位置）、删掉各 Tab 的 .cs-alt-sec 小标题。
+           设置页是所有角色共用的一份静态 DOM，不还原的话，小号聊过再进普通角色（或反过来）
+           会留下折叠壳和小标题，样式整页错乱 */
+        const restoreAltSimpleLayoutDom = () => {
+            const scr = document.getElementById('chat-settings-screen');
+            if (!scr) return;
+            scr.querySelectorAll('details.cs-fold').forEach(d => {
+                const parent = d.parentNode;
+                if (!parent) return;
+                Array.from(d.children).forEach(ch => {
+                    if (ch.classList && ch.classList.contains('kkt-item')) parent.insertBefore(ch, d);
+                });
+                d.remove();
+            });
+            scr.querySelectorAll('.cs-alt-sec').forEach(el => el.remove());
+        };
         const setupAltSimpleLayout = (on) => {
             const scr = document.getElementById('chat-settings-screen');
             if (!scr) return;
-            scr.classList.toggle('cs-alt-mode', !!on);
+            // 先还原成干净结构，再按这次是不是小号重新铺；重复调用也不会叠壳
+            restoreAltSimpleLayoutDom();
+            // 只在类名真的变化时才写 class：无变化重写属性也会产生 mutation record，
+            // 会触发外层监听器反复重排/预热设置页
+            const wantAlt = !!on;
+            if (scr.classList.contains('cs-alt-mode') !== wantAlt) scr.classList.toggle('cs-alt-mode', wantAlt);
             if (!on) return;
             /* 去掉四个 tab，整页改成设置 App 式的一列分组列表 */
             [['setting-tab-basic', '角色'], ['setting-tab-func', '聊天'],
@@ -2681,6 +2692,9 @@ function loadSettingsToSidebar() {
             tab.querySelectorAll('.kkt-group .kkt-item').forEach(item => {
                 if (item.closest('details.cs-fold')) return;
                 if (item.id === 'setting-reply-count-container') return;
+                /* 状态栏预设整组自带展开/收起（点标题行展开下面的预设/随机/轮数），
+                   行本身和展开区里的行都保持原样，不再套一层折叠壳 */
+                if (item.id === 'status-preset-toggle-row' || item.closest('#status-preset-body')) return;
                 if (item.style.display === 'none') return;
                 const label = item.querySelector('.kkt-item-label');
                 const title = label ? label.textContent.trim() : '';
@@ -3164,6 +3178,8 @@ async function saveSettingsFromSidebar() {
         }
         e.bilingualModeEnabled = document.getElementById('setting-bilingual-mode').checked;
         e.bilingualBubbleStyle = document.getElementById('setting-bilingual-style').value;
+        /* 小号手动调过双语开关后，就不再自动跟随本尊 */
+        if (e.altOf && e.altSide === 'theirs') e.bilingualModeSetByUser = true;
         e.koreanModeEnabled = false;
         
         e.avatarMode = document.getElementById('setting-avatar-mode').value;

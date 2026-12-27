@@ -63,26 +63,45 @@
           y: -((e.clientY - rect.top) / rect.height) * 2 + 1
         };
       };
-      var lastTrail = 0;
+      // 落水参数对齐 liquid1 演示：点按 radius .03 / strength .05 水波最大最明显，滑动跟手是小波纹
+      var drop = function (x, y, radius, strength) {
+        try { app.liquidPlane.addDrop(x, y, radius, strength); } catch (err) { /* ignore */ }
+      };
+      var holdTimer = 0, holdX = 0, holdY = 0, lastTrail = 0;
+      var stopHold = function () { if (holdTimer) { clearInterval(holdTimer); holdTimer = 0; } };
       window.addEventListener('pointermove', function (e) {
         if (!root.classList.contains('mist-ripple')) return;
-        var now = performance.now();
-        if (now - lastTrail < 80) return;
-        lastTrail = now;
         var pt = pointFor(e);
-        app.liquidPlane.addDrop(pt.x, pt.y, 0.015, 0.008);
+        holdX = pt.x; holdY = pt.y;      // 按住时手指挪动，持续滴水跟着指尖走
+        var now = performance.now();
+        if (now - lastTrail < 70) return;
+        lastTrail = now;
+        drop(pt.x, pt.y, 0.025, 0.006);
       }, { passive: true });
+      // 按住屏幕：按下立刻荡开一大圈；手指不松就一直有新的水波从指尖一圈圈荡出去，松手即停
       window.addEventListener('pointerdown', function (e) {
         if (!root.classList.contains('mist-ripple')) return;
         var pt = pointFor(e);
-        app.liquidPlane.addDrop(pt.x, pt.y, 0.03, 0.02);
+        holdX = pt.x; holdY = pt.y;
+        drop(pt.x, pt.y, 0.03, 0.05);
+        stopHold();
+        holdTimer = setInterval(function () {
+          if (!root.classList.contains('mist-ripple') || document.hidden) return;
+          var jx = (Math.random() - 0.5) * 0.02, jy = (Math.random() - 0.5) * 0.02;
+          drop(holdX + jx, holdY + jy, 0.022, 0.03);
+        }, 240);
       }, { passive: true });
+      ['pointerup', 'pointercancel', 'blur'].forEach(function (k) {
+        window.addEventListener(k, stopHold, { passive: true });
+      });
       window.__mistLiquid = app;
 
       var src = prepImage(photo);
       app.loadImage(src).then(function () {
         root.dataset.liquid = '1';
         root.classList.add('mist-ripple');
+        // 接管后 splash.js 的 frame() 只让位不再画，必须这里保证开屏层可见（否则停在 opacity:0 只剩蓝底）
+        root.style.opacity = '1';
       }, function () {
         root.dataset.liquid = 'img-error';
       });

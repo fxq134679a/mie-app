@@ -1074,10 +1074,15 @@
         s.addEventListener('touchcancel', () => endPull(true), { passive: true });
 
         // 离开首页时把没走完的动画复位
-        setInterval(() => {
+        // 改成事件驱动：切屏或首页 class 变化时才检查（不再每 400ms 空转轮询）
+        const pullResetCheck = () => {
             if (!cur && !pulling && !refreshing) return;
             if (!s.classList.contains('active') || !s.classList.contains('x-on-home')) resetIdle();
-        }, 400);
+        };
+        document.addEventListener('mie:screen-changed', pullResetCheck);
+        if (typeof MutationObserver !== 'undefined') {
+            new MutationObserver(pullResetCheck).observe(s, { attributes: true, attributeFilter: ['class'] });
+        }
 
         window.__xPullRefresh = { MAX_PULL: MAX_PULL, THRESHOLD: THRESHOLD, openRefreshConfirm: openRefreshConfirm, resolveRefreshTarget: resolveRefreshTarget };
     }
@@ -1344,7 +1349,9 @@
         const t = setInterval(() => { if (boot()) clearInterval(t); }, 500);
     }
     window.addEventListener('resize', () => { if (screen()) sizeAllIndicators(); });
-    setInterval(ready, 1500);
+    // 只在 X 页面开着时才轮询补排版；退出 X 自动停（不再从打开过一次就永远 1.5s 空转）
+    if (window.__xLoopWhenActive) window.__xLoopWhenActive(ready, 1500);
+    else setInterval(ready, 1500);
     window.__xTimelinesApi = { open: openPage, close: closePage, list: () => timelines, activate, generate, load, sizeAllIndicators };
     window.__xAllowedPosters = () => allowedPosters();
 })();

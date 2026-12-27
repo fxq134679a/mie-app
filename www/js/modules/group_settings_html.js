@@ -268,9 +268,7 @@ const groupSettingsHtml = `
                             </div>
                         </div>
                         <div id="group-member-bubble-panel" style="display:none; padding: 0 15px 12px;">
-                            <div id="group-member-bubble-list"></div>
-                            <div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;margin-top:8px;line-height:1.5;">点成员选气泡库气泡；选「默认气泡」清除专属。没设专属的成员使用上方气泡库/自定义气泡样式的效果，聊天页 CSS 不受影响。</div>
-                        </div>
+                            <div id="group-member-bubble-list"></div>                        </div>
                     </div>
 
                     <!-- 成员专属头像框：默认折叠，点击标题展开后为每个群成员单独设置头像框 -->
@@ -283,9 +281,7 @@ const groupSettingsHtml = `
                             </div>
                         </div>
                         <div id="group-member-avatar-frame-panel" style="display:none; padding: 0 15px 12px;">
-                            <div id="group-member-avatar-frame-list"></div>
-                            <div style="font-size:calc(11px * var(--app-font-scale, 1));color:#999;margin-top:8px;line-height:1.5;">点成员设置专属头像框（头像框库与私聊共用，可上传）。没设的成员不套头像框。</div>
-                        </div>
+                            <div id="group-member-avatar-frame-list"></div>                        </div>
                     </div>
 
                     <!-- 气泡样式分组 -->

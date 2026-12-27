@@ -149,8 +149,50 @@
         return 'none';
     }
 
+    /* ---------- 前后台状态：原生 appStateChange + 页面可见性双重判断 ----------
+       画中画保活时，WKWebView 有可能仍把网页当成“可见”（document.hidden 一直是 false），
+       只靠 document.hidden 会以为用户还在 App 里，导致后台回复完成却不发系统通知。
+       这里额外监听原生 App 的前后台切换，给全站统一的后台判断。 */
+    const _life = { active: true, bound: false, updatedAt: Date.now() };
+    function bindAppState() {
+        if (_life.bound) return;
+        try {
+            const Cap = window.Capacitor;
+            const AppPlugin = Cap && Cap.Plugins && Cap.Plugins.App;
+            if (!AppPlugin || typeof AppPlugin.addListener !== 'function') return;
+            _life.bound = true;
+            AppPlugin.addListener('appStateChange', function (state) {
+                _life.active = !!(state && state.isActive);
+                _life.updatedAt = Date.now();
+            });
+        } catch (e) { /* 非原生环境继续用 document.hidden */ }
+    }
+    function isBackground() {
+        if (document.hidden || document.visibilityState === 'hidden') return true;
+        if (_life.active === false) return true;
+        return false;
+    }
+    window.MieAppState = {
+        isBackground,
+        isForeground: () => !isBackground(),
+        bind: bindAppState,
+        _life
+    };
+
     /* ---------- 去重状态 ---------- */
-    const _last = {}; // chatId -> { title, body, count, at }
+    const _last = {}; // chatId -> { title, body, count, at, fp }
+
+    /* 最近一条“真正说出口”的 AI 消息指纹：同一轮回调被两个入口触发时用于去重 */
+    function lastAiFingerprint(chat) {
+        const h = chat && Array.isArray(chat.history) ? chat.history : [];
+        for (let i = h.length - 1; i >= 0; i--) {
+            const msg = h[i];
+            if (!msg || msg.role !== 'assistant' || !msg.content) continue;
+            if (msg.isStatusUpdate || msg.isThinking || msg.isWithdrawn) continue;
+            return String(msg.id || msg.timestamp || '') + '|' + String(msg.content).slice(0, 60);
+        }
+        return '';
+    }
 
     /* ---------- 对外主入口：一条后台消息到达时调用 ---------- */
     async function message(chat, chatType) {
@@ -162,6 +204,9 @@
         const id = chat.id || chatName(chat, chatType);
         const now = Date.now();
         const prev = _last[id];
+        const fp = lastAiFingerprint(chat);
+        // 同一条回复被重复通知（chat_ai 与原生壳钩子都会调一次）→ 只当一次，不叠“2 条新消息”
+        if (prev && fp && prev.fp === fp && now - prev.at < 5000) return;
 
         let title, body, count = 1;
         if (prev && now - prev.at < DEDUPE_MS) {
@@ -174,7 +219,7 @@
             body = lastAiText(chat);
         }
         if (!body) body = '发来了一条新消息';
-        _last[id] = { title, body, count, at: now };
+        _last[id] = { title, body, count, at: now, fp };
 
         // 通知隐私模式：系统通知（锁屏/通知栏）只显示「你有一条新消息」，不露出消息内容；
         // 标题仍显示角色名。App 内横幅不受影响（App 内横幅不走这里）。
@@ -247,7 +292,6 @@
             + '<div class="kkt-item" id="mie-notify-badge-item" style="display:none;">'
             + '<div class="kkt-item-content">'
             + '<div class="kkt-item-title">App 图标未读红点</div>'
-            + '<div class="kkt-item-sub">在手机桌面 App 图标上显示角标数字。点「测试红点」设一个角标，回到主屏幕看图标；再点进 App 会自动清零。</div>'
             + '</div>'
             + '<div class="kkt-item-control"><button type="button" id="mie-notify-badge-test" class="btn btn-secondary notify-mini-btn">测试红点</button></div>'
             + '</div>'
@@ -260,12 +304,12 @@
             + '<div class="kkt-item">'
             + '<div class="kkt-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></div>'
             + '<div class="kkt-item-content">'
-            + '<div class="kkt-item-title">Bark 推送（兜底）</div>'
+            + '<div class="kkt-item-title">Bark 推送</div>'
             + '</div>'
             + '</div>'
             + '<div class="kkt-item" style="padding-top:0;">'
             + '<div class="kkt-item-content" style="flex:1;">'
-            + '<input type="text" id="mie-notify-bark" placeholder="https://api.day.app/你的Key（或只填Key）" style="width:100%;border:1px solid #eee;border-radius:10px;padding:9px 12px;font-size:calc(13px * var(--app-font-scale, 1));">'
+            + '<input type="text" id="mie-notify-bark" placeholder="https://api.day.app/..." style="width:100%;border:1px solid #eee;border-radius:10px;padding:9px 12px;font-size:calc(13px * var(--app-font-scale, 1));">'
             + '</div>'
             + '</div>';
         container.appendChild(group);
@@ -396,6 +440,10 @@
     }
 
     function boot() {
+        // 原生前后台监听：Capacitor 插件可能晚一点就绪，多试几次
+        bindAppState();
+        setTimeout(bindAppState, 300);
+        setTimeout(bindAppState, 1500);
         // 优先注入「后台与保活」折叠组里的宿主容器（#mie-notify-host）；
         // 折叠组脚本可能晚于本模块启动，先试一次，再延时补救搬迁。
         const mount = () => {

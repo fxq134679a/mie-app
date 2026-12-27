@@ -1832,6 +1832,8 @@ window.openGlassNameModal = openGlassNameModal;
 document.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
+    /* 液态玻璃按钮（角色设置 / 群聊设置 / 设置 APP 的保存）：按压回弹由玻璃弹簧引擎自己处理，不再叠加弹一下 */
+    if (btn.classList.contains('lgb-glass-button')) return;
     const id = btn.id || '';
     const cls = btn.className || '';
     const txt = (btn.textContent || '').trim();

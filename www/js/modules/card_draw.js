@@ -990,7 +990,7 @@
         body.innerHTML =
             '<div class="cp-meta-line"><span>点开一张卡之前的背面图案</span></div>' +
             '<div class="cp-skin-wrap">' + slots + '</div>' +
-            '<p class="cp-hint">图片会自动压缩保存在本机；两个卡背相互独立，随时可恢复默认。</p>';
+            '';
 
         body.querySelectorAll('[data-skin-upload]').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -1203,13 +1203,11 @@
         body.innerHTML =
             '<section class="ck-card">' +
                 '<div class="ck-head"><span class="ck-title">我们的卡池</span></div>' +
-                '<div class="ck-sub">抽的时候看不见，只有在这里看得见。</div>' +
                 '<div class="cards-pool-list" data-pool-list>' + (pools.length ? rows : '<div class="ck-sub">还没有卡池。下面导入第一批吧。</div>') + '</div>' +
                 '<button class="ck-row ck-add" type="button" data-pool-new><span class="ck-plus">+</span><span>新建一个空卡池</span></button>' +
             '</section>' +
             '<section class="ck-card">' +
                 '<div class="ck-head"><span class="ck-title">导入</span><button class="ck-link" type="button" data-template>下载模板</button></div>' +
-                '<div class="ck-sub">把题目粘贴进来，或者选一个 .txt / .json 文件。按模板规则一行一行认，不经过模型。</div>' +
                 '<textarea class="input-like cards-import-text" data-import-text rows="7" placeholder="# 卡池：真心话大冒险·第二批&#10;# 放回：否&#10;[真心话] 你手机里最不敢给我看的是什么？&#10;[大冒险] 用气声说一句我爱你"></textarea>' +
                 '<div class="ck-under"><button class="ck-link" type="button" data-import-file>从文件选…</button></div>' +
                 '<div class="cards-import-check" data-import-check hidden></div>' +
@@ -1459,7 +1457,7 @@
                 return '<button type="button" class="cards-card-row" data-card="' + escapeHtml(card.id) + '">' + (card.tag ? '<span class="cards-card-tag">' + escapeHtml(card.tag) + '</span>' : '') +
                     '<span class="cards-card-text">' + escapeHtml(card.front) + (card.back ? '<i>' + escapeHtml(card.back) + '</i>' : '') + '</span>' +
                     '<span class="cards-card-side">' + ((card.weight || 1) > 1 ? '×' + card.weight + ' ' : '') + (!pool.putBack && drawn.has(card.id) ? '已抽' : '') + '</span></button>';
-            }).join('') + (shown.length > 400 ? '<div class="ck-sub">只列前 400 张，搜一下更快</div>' : '');
+            }).join('');
             box.querySelectorAll('button.cards-card-row').forEach(function (b) {
                 b.addEventListener('click', function () { editing = b.getAttribute('data-card'); drawCardsList(); });
             });

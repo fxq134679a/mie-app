@@ -151,6 +151,12 @@ html body #alt-center-screen .app-header .back-btn {
     line-height: 1.45;
     word-break: break-word;
 }
+.alt-req-trans {
+    margin-top: 2px;
+    font-size: calc(11.5px * var(--app-font-scale, 1));
+    opacity: .72;
+    line-height: 1.4;
+}
 .alt-req-meta {
     margin-top: 5px;
     font-size: calc(11px * var(--app-font-scale, 1));
@@ -473,5 +479,6 @@ html body #alt-requests-screen .alt-ign-row {
 }
 html body #alt-requests-screen .alt-req-name { color: #111114; font-weight: 700; }
 html body #alt-requests-screen .alt-req-msg { color: rgba(17, 17, 20, .62); }
+html body #alt-requests-screen .alt-req-trans { color: rgba(17, 17, 20, .46); opacity: 1; }
 html body #alt-requests-screen .alt-req-meta { color: rgba(17, 17, 20, .38); }
 html body #alt-requests-screen .alt-req-hint { color: rgba(17, 17, 20, .42); }

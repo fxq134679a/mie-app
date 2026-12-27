@@ -7,16 +7,51 @@
     var hidden = false;
 
     // ---- 样式：App 在后台时暂停所有 CSS 动画/过渡 ----
-    try {
-        var st = document.createElement('style');
-        st.id = 'mie-pause-style';
-        st.textContent =
-            'html.mie-app-hidden *, html.mie-app-hidden *::before, html.mie-app-hidden *::after {' +
-            'animation-play-state: paused !important;' +
-            'transition: none !important;' +
-            '}';
-        (document.head || document.documentElement).appendChild(st);
-    } catch (e) { /* 忽略 */ }
+    // 以前是给 html 挂 mie-app-hidden 再配一条 `html.mie-app-hidden *` 通配样式，
+    // 切后台/回前台时会把全页 1 万多个元素一起重算一遍。
+    // 现在改用 Web Animations API：只暂停/恢复当时正在跑的动画，不动任何样式；
+    // 只有不支持 getAnimations 的老浏览器才退回原来的通配样式方案。
+    var canAnimApi = typeof document.getAnimations === 'function' && typeof Animation !== 'undefined';
+    if (!canAnimApi) {
+        try {
+            var st = document.createElement('style');
+            st.id = 'mie-pause-style';
+            st.textContent =
+                'html.mie-app-hidden *, html.mie-app-hidden *::before, html.mie-app-hidden *::after {' +
+                'animation-play-state: paused !important;' +
+                'transition: none !important;' +
+                '}';
+            (document.head || document.documentElement).appendChild(st);
+        } catch (e) { /* 忽略 */ }
+    }
+    var pausedAnims = [];
+    function pauseAllAnims() {
+        if (!canAnimApi) return;
+        try {
+            var list = document.getAnimations();
+            for (var i = 0; i < list.length; i++) {
+                var a = list[i];
+                try {
+                    if (a && a.playState === 'running' && !a.__mieHiddenPaused) {
+                        a.__mieHiddenPaused = true;
+                        pausedAnims.push(a);
+                        a.pause();
+                    }
+                } catch (e2) { /* 忽略 */ }
+            }
+        } catch (e) { /* 忽略 */ }
+    }
+    function resumeAllAnims() {
+        var list = pausedAnims;
+        pausedAnims = [];
+        for (var i = 0; i < list.length; i++) {
+            var a = list[i];
+            try {
+                a.__mieHiddenPaused = false;
+                if (a.playState === 'paused') a.play();
+            } catch (e) { /* 忽略 */ }
+        }
+    }
 
     // ---- 定时器：后台不执行回调（定时器本身还在，回前台继续） ----
     try {
@@ -67,7 +102,11 @@
     function setHidden(h) {
         if (hidden === h) return;
         hidden = h;
-        try { document.documentElement.classList.toggle('mie-app-hidden', h); } catch (e) { /* 忽略 */ }
+        if (canAnimApi) {
+            if (h) pauseAllAnims(); else resumeAllAnims();
+        } else {
+            try { document.documentElement.classList.toggle('mie-app-hidden', h); } catch (e) { /* 忽略 */ }
+        }
         if (h) pauseForHide();
         else resumeAfterHide();
     }
@@ -84,6 +123,11 @@
         try {
             if (!v || !v.isConnected) return false;
             if (v.getClientRects().length === 0) return false;
+            // 被 A / C 全屏壳盖住的底层 .screen：视频看不见了，也算不可见
+            if (v.closest && v.closest('.screen')) {
+                var b = document.body;
+                if (b && (b.classList.contains('a-chat-on') || b.classList.contains('c-chat-on'))) return false;
+            }
             var cs = getComputedStyle(v);
             if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
             var r = v.getBoundingClientRect();
@@ -125,6 +169,6 @@
     try {
         var _origSI = window.setInterval;
         // 用原生 setInterval，避免被上面套的"后台跳过"外壳影响（这里后台本来也不跑）
-        _origSI(function () { try { sweepVideos(); } catch (e) { } }, 1500);
+        _origSI(function () { if (hidden) pauseAllAnims(); try { sweepVideos(); } catch (e) { } }, 1500);
     } catch (e) { /* 忽略 */ }
 })();

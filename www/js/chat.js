@@ -892,6 +892,11 @@ function openChatRoom(chatId, type) {
         videoCallBtnRule.dataset.panelRule = (type === 'private') ? '' : 'hide';
     }
 
+    /* 小号识破入口：只在还没识破的「角色小号」私聊里出现 */
+    if (window.MieAltsUI && typeof window.MieAltsUI.syncSuspectEntry === 'function') {
+        try { window.MieAltsUI.syncSuspectEntry(chatId, type); } catch (_) { }
+    }
+
     /* 显隐规则随会话类型变了，让功能集重新分页，否则空出来的格子会留在页面上 */
     if (typeof window.refreshFunctionPanelSwiper === 'function') {
         try { window.refreshFunctionPanelSwiper(); } catch (_) { }
@@ -1051,6 +1056,76 @@ function buildMentionPromptHint(historySlice) {
     return `\n\n[system: 用户最近的一条消息用了 @ 提到（${names}）——这句话是特意对 ${names} 说的，请让被提到的角色优先、明确地回应这句话，其他角色可以自然接话但不要抢走话题。]`;
 }
 
+// 解析被引用那条消息的发送者显示名（群聊按成员资料，私聊按备注/真名）
+function resolveQuoteSenderName(chat, chatType, quote) {
+    if (!chat || !quote) return '';
+    const isGroup = chatType === 'group';
+    const myName = isGroup
+        ? ((chat.me && chat.me.nickname) || '我')
+        : (chat.myName || '我');
+    if (quote.senderId === 'user_me') return myName;
+    if (isGroup) {
+        const member = (typeof findGroupMember === 'function')
+            ? findGroupMember(chat, quote.senderId, null)
+            : ((chat.members || []).find(m => m.id === quote.senderId));
+        if (member) return member.groupNickname || member.realName || quote.senderName || '群成员';
+        if (quote.messageId) {
+            const orig = (chat.history || []).find(m => m.id === quote.messageId);
+            if (orig) {
+                if (orig.role === 'user') return myName;
+                const om = (typeof findGroupMember === 'function')
+                    ? findGroupMember(chat, orig.senderId, orig)
+                    : ((chat.members || []).find(m => m.id === orig.senderId));
+                if (om) return om.groupNickname || om.realName || '群成员';
+            }
+        }
+        if (quote.senderName && quote.senderName !== '未知成员') return quote.senderName;
+        return '某位群成员';
+    }
+    if (quote.senderName) return quote.senderName;
+    return chat.remarkName || chat.realName || 'TA';
+}
+
+// 用户最新一条消息是引用回复时的定向提示：
+// 引用的是谁，就由谁主要回应；不要因为被引用的旧消息里 @ 了别人，就让那个人误以为是在对自己说话。
+function buildQuoteReplyPromptHint(historySlice, chat, chatType) {
+    if (chatType !== 'group' || !chat || !Array.isArray(historySlice) || !historySlice.length) return '';
+    let lastUserMsg = null;
+    for (let i = historySlice.length - 1; i >= 0; i--) {
+        if (historySlice[i] && historySlice[i].role === 'user') { lastUserMsg = historySlice[i]; break; }
+    }
+    if (!lastUserMsg || !lastUserMsg.quote || !lastUserMsg.quote.content) return '';
+    const quote = lastUserMsg.quote;
+    const senderName = resolveQuoteSenderName(chat, chatType, quote) || '某位群成员';
+    const myName = (chat.me && chat.me.nickname) || '我';
+    const quotedText = String(quote.content || '').replace(/\s+/g, ' ').trim();
+    const quotedPreview = quotedText.length > 80 ? quotedText.slice(0, 80) + '…' : quotedText;
+
+    if (senderName === myName) {
+        return `\n\n[system: 我最新这条消息是在引用/回应我自己之前发的那条消息（原文：“${quotedPreview}”）。如果原文里出现 @某人，那只是我当时那条旧消息的内容，不代表我现在在直接对那个人说话，请不要让被 @ 的成员误以为我在点他。]`;
+    }
+
+    // 用户在这条回复里亲自 @ 的人，不该被当成“只是旧消息里的 @”
+    const replyMentionNames = new Set((lastUserMsg.mentions || []).map(mm => mm && mm.name).filter(Boolean));
+    const mentionedInQuote = [];
+    const mentionRe = /@([^\s@，。！？,.!?:：;；"'“”‘’（）()\[\]【】]+)/g;
+    let mm;
+    while ((mm = mentionRe.exec(quotedText)) !== null) {
+        const n = mm[1];
+        if (n && n !== senderName && !replyMentionNames.has(n) && !mentionedInQuote.includes(n)) mentionedInQuote.push(n);
+    }
+
+    let hint = `\n\n[system: 我最新这条消息是在【引用回复 ${senderName}】的那条消息（被引用原文：“${quotedPreview}”）。我这句话真正针对的是 ${senderName}，${senderName} 是这一轮最应该接话的人。`;
+    if (mentionedInQuote.length) {
+        const atNames = mentionedInQuote.map(n => '@' + n).join('、');
+        hint += `原文里的 ${atNames} 只是 ${senderName} 当时那条旧消息里提到的人，不是我现在在 @ 或回复的对象。${mentionedInQuote.join('、')} 不要误以为我在问自己，也不要抢着替 ${senderName} 回答（除非确实有自然的插话理由）。`;
+    } else {
+        hint += `其他成员不要误以为这句话是在对自己说，也不要抢着替 ${senderName} 回答（除非确实有自然的插话理由）。`;
+    }
+    hint += `]`;
+    return hint;
+}
+
 // 时间感知间隔条：距上一条消息（任意角色）超过 30 分钟时，插入"距离上次聊天已经过去 X"显示条。
 // 同一段时间隔只会显示一次——插入后它本身就是最后一条消息，再次检查时间差会归零，不会重复。
 // 返回值：插入了间隔条时返回格式化的间隔文本（供触发回复时给 AI 注入提示用），否则返回 null。
@@ -1140,7 +1215,8 @@ async function sendMessage() {
     if (currentQuoteInfo) {
         message.quote = {
             messageId: currentQuoteInfo.id,
-            senderId: currentQuoteInfo.senderId, 
+            senderId: currentQuoteInfo.senderId,
+            senderName: currentQuoteInfo.senderName || '',
             content: currentQuoteInfo.content
         };
     }

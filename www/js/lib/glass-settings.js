@@ -18,6 +18,11 @@
     clear: { tint: 0.015, blur: 0.3, refract: 24, dispersion: 0.16, bevel: 9, shadow: 0.08, shadowSoft: 24, shadowOff: 5 }
   };
   var currentMode = 'clear';
+  /* 让 CSS 兜底卡片知道当前是「通透」还是「磨砂」，首帧跟最终玻璃观感对齐，不先露白底 */
+  function syncModeAttr() {
+    var scr = document.getElementById('chat-settings-screen');
+    if (scr) scr.setAttribute('data-a-glass-mode', currentMode);
+  }
 
   /* 同一张全屏背景快照，所有卡片共享（PDF §02：同一背景源，按元素位置局部采样） */
   var page = { canvas: document.createElement('canvas'), ctx: null, stale: true, w: 0, h: 0 };
@@ -25,6 +30,34 @@
   var views = [];
   var refreshTimer = 0;
   var scanTimer = 0;
+
+  /* ── 冻结（20261226 液态玻璃提速）：滚动列表 / 卡片滑出屏幕时先不重画，
+     停手 150ms 后再统一补一帧；屏内画面保持最后一帧，看不出变化 ── */
+  var frozenAll = false, freezeTimer = 0, freezeUntil = 0;
+  function hasVisibleView() {
+    for (var i = 0; i < views.length; i++) { if (views[i].view && views[i].view.visible) return true; }
+    return false;
+  }
+  function unfreezeAll() {
+    freezeTimer = 0;
+    var now = performance.now();
+    if (now < freezeUntil) { freezeTimer = setTimeout(unfreezeAll, Math.max(20, freezeUntil - now)); return; }
+    frozenAll = false;
+    for (var i = 0; i < views.length; i++) {
+      var v = views[i].view;
+      if (!v || v.__ioFrozen) continue;
+      v.frozen = false;
+      if (v.visible) { v.dirty = true; v.repaint = true; }
+    }
+    page.stale = true;
+    try { engine.wake(); } catch (e) { /* ignore */ }
+  }
+  function freezeAll(ms) {
+    freezeUntil = Math.max(freezeUntil, performance.now() + ms);
+    frozenAll = true;
+    for (var i = 0; i < views.length; i++) { if (views[i].view) views[i].view.frozen = true; }
+    if (!freezeTimer) freezeTimer = setTimeout(unfreezeAll, ms);
+  }
 
   function getPageSnapshot() {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -100,9 +133,14 @@
       if (!pg || !pg.ctx) return false;
       var ox = ctrl.hostLeft + ctrl.box.l;
       var oy = ctrl.hostTop + ctrl.box.t;
+      var vw = window.innerWidth, vh = window.innerHeight;
       try {
-        backCtx.drawImage(pg.canvas, 0, 0, pg.canvas.width, pg.canvas.height,
-          -ox, -oy, window.innerWidth, window.innerHeight);
+        var pw = pg.canvas.width, ph = pg.canvas.height;
+        /* 卡片伸出视口（底部/顶部/左右留白）时，先用快照最近的一条边铺底，
+           补上背面没采到背景的区域，避免玻璃在视口边缘发白，等滚动停下才变正常 */
+        var edgeY = (oy < 0 && oy + ctrl.box.h <= vh) ? 0 : ph - 1;
+        backCtx.drawImage(pg.canvas, 0, edgeY, pw, 1, 0, 0, ctrl.box.w, ctrl.box.h);
+        backCtx.drawImage(pg.canvas, 0, 0, pw, ph, -ox, -oy, vw, vh);
       } catch (e) { /* ignore */ }
       return true;
     }
@@ -171,6 +209,7 @@
       ctx: ctx,
       dirty: true,
       visible: false,
+      frozen: false,
       button: false,
       pull: false,
       step: function () { return false; },
@@ -207,11 +246,19 @@
     ctrl.measure();
     try {
       var io = new IntersectionObserver(function (es) {
-        if (!es[0].isIntersecting) return;
-        view.visible = true;
-        page.stale = true;
-        view.dirty = true; view.repaint = true;
-        engine.wake();
+        var e0 = es[0];
+        if (e0.isIntersecting) {
+          view.__ioFrozen = false;
+          if (!frozenAll) view.frozen = false;
+          view.visible = true;
+          page.stale = true;
+          view.dirty = true; view.repaint = true;
+          engine.wake();
+          return;
+        }
+        var r = e0.boundingClientRect;
+        /* 有正常尺寸但滑出视野：先停掉这块玻璃的重画；尺寸为 0（折叠/隐藏）保持原样 */
+        if (r && r.width > 0 && r.height > 0) { view.__ioFrozen = true; view.frozen = true; }
       });
       io.observe(host);
       ctrl.io = io;
@@ -255,7 +302,7 @@
     page.stale = true;
     for (var j = 0; j < views.length; j++) {
       var v = views[j].view;
-      if (v && v.visible) { v.dirty = true; v.repaint = true; }
+      if (v && v.visible && !v.frozen) { v.dirty = true; v.repaint = true; }
     }
     try { engine.wake(); } catch (e) { /* ignore */ }
   }
@@ -323,6 +370,7 @@
   }
 
   function scan() {
+    syncModeAttr();
     var screen = document.getElementById('chat-settings-screen');
     if (!screen) return;
     if (document.body.classList.contains('a-mode')) ensureCatsObserver();
@@ -377,6 +425,7 @@
       if (!isNaN(savedGlass)) currentMode = savedGlass >= 92 ? 'clear' : 'frost';
     }
   } catch (e) { /* 首次进入无数据时沿用通透 */ }
+  syncModeAttr();
   observeScreen();
   if (!screenObs) setTimeout(observeScreen, 600);
   scan();
@@ -397,13 +446,18 @@
     }).observe(document.body, { childList: true, subtree: true });
   } catch (e) { /* ignore */ }
 
+  /* 20261226：滚动时不再每 36ms 重拍整页 + 重画全部卡片，改成冻住，停手 150ms 后统一补一帧 */
   document.addEventListener('scroll', function (e) {
     var t = e.target;
-    if (t && t.nodeType === 1 && (t.id === 'chat-settings-screen' || (t.closest && t.closest('#chat-settings-screen')))) scheduleRefresh(36);
+    if (t && t.nodeType === 1 && (t.id === 'chat-settings-screen' || (t.closest && t.closest('#chat-settings-screen')))) {
+      if (frozenAll || hasVisibleView()) freezeAll(150);
+    }
   }, true);
   window.addEventListener('scroll', function () {
     var screen = document.getElementById('chat-settings-screen');
-    if (screen && screen.classList.contains('active')) scheduleRefresh(36);
+    if (screen && screen.classList.contains('active')) {
+      if (frozenAll || hasVisibleView()) freezeAll(150);
+    }
   }, { passive: true });
   window.addEventListener('resize', function () {
     page.stale = true;
@@ -420,6 +474,7 @@
     refresh: function () { scan(); page.stale = true; scheduleRefresh(60); },
     setMode: function (mode) {
       currentMode = (mode === 'frost') ? 'frost' : 'clear';
+      syncModeAttr();
       page.stale = true;
       refreshAll(false);
     },

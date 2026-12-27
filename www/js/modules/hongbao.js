@@ -4,13 +4,18 @@
 // 角色只有在领取（隐藏指令）后才看到金额并显示在卡片上；角色也可以主动发 [hb:金额:留言]。
 (function () {
     const STYLES = {
-        classic: { id: 'classic', name: '经典红金' },
-        dragon:  { id: 'dragon',  name: '鎏金龙纹' },
-        guochao: { id: 'guochao', name: '国潮祥云' },
-        night:   { id: 'night',   name: '暗夜黑金' },
-        cute:    { id: 'cute',    name: '软萌奶油' }
+        classic: { id: 'classic', name: '吉伊卡哇' },
+        hashbrown: { id: 'hashbrown', name: '薯饼猫猫' },
+        lantern: { id: 'lantern', name: '灯笼高挂' },
+        koi:     { id: 'koi',     name: '锦鲤送福' },
+        poster:  { id: 'poster',  name: '海豹海报' }
     };
-    const STYLE_LIST = [STYLES.classic, STYLES.dragon, STYLES.guochao, STYLES.night, STYLES.cute];
+    const STYLE_LIST = [STYLES.classic, STYLES.hashbrown, STYLES.lantern, STYLES.koi, STYLES.poster];
+    /* 旧版样式 id（已删除）统一回落到默认样式，老存档/老设置不会白屏 */
+    const LEGACY_STYLE = { dragon: 'classic', guochao: 'classic', night: 'classic', cute: 'classic', mint: 'classic', firework: 'classic', papercut: 'classic' };
+    const CALLI = {
+        lantern: { ch: '吉', dy: 93, fs: 84 },
+    };
     const DEFAULT_REMARK = '恭喜发财，大吉大利';
 
     function esc(v) {
@@ -19,192 +24,308 @@
     function round2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
     function normStyle(id) { return STYLES[id] ? id : 'classic'; }
 
-    /** 读取样式：按角色设置 → 全局兜底 → 经典红金（user=用户发出的；其余=好友/对方角色发来的） */
+    /** 读取样式：user=用户发出的（全局个人红包样式优先）→ 角色设置 → 全局兜底 → 吉伊卡哇；other=好友/对方角色发来的 */
     function resolveStyle(chat, kind) {
         let id = '';
-        if (chat) {
-            if (kind === 'user') id = chat.hbStyleUser || '';
-            else id = chat.hbStyleFriend || '';
-        }
-        if (!STYLES[id]) {
-            if (kind === 'user' && db && STYLES[db.hbStyleUserGlobal]) id = db.hbStyleUserGlobal;
-            else if (db && STYLES[db.hbStyleFriendGlobal]) id = db.hbStyleFriendGlobal;
+        if (kind === 'user') {
+            if (db && STYLES[db.hbStyleUserGlobal]) id = db.hbStyleUserGlobal;
+            else if (chat) id = chat.hbStyleUser || '';
+        } else {
+            if (chat) id = chat.hbStyleFriend || '';
+            if (!STYLES[id] && db && STYLES[db.hbStyleFriendGlobal]) id = db.hbStyleFriendGlobal;
         }
         return normStyle(id);
     }
 
-    /* ============ 装饰 SVG ============ */
+    /** 个人红包样式（我发出的红包都用这一款）：全局设置 → 首个角色的旧设置 → 默认吉伊卡哇 */
+    function personalStyleId() {
+        if (db && STYLES[db.hbStyleUserGlobal]) return db.hbStyleUserGlobal;
+        const first = db && db.characters && db.characters[0];
+        if (first && STYLES[first.hbStyleUser]) return first.hbStyleUser;
+        return 'classic';
+    }
+    function setPersonalStyle(styleId) {
+        const sid = normStyle(styleId);
+        if (db) {
+            db.hbStyleUserGlobal = sid;
+            try {
+                (db.characters || []).forEach(c => { if (c) c.hbStyleUser = sid; });
+                (db.groupChats || []).forEach(g => { if (g) g.hbStyleUser = sid; });
+            } catch (e) { /* ignore */ }
+            if (typeof saveData === 'function') {
+                try { const p = saveData(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) { /* ignore */ }
+            }
+        }
+        refreshStyleSettingLabels();
+        return sid;
+    }
+    function refreshStyleSettingLabels() {
+        const name = (STYLES[personalStyleId()] || STYLES.classic).name;
+        const main = document.getElementById('clb-hb-style-cur');
+        if (main && main.textContent !== name) main.textContent = name;
+        const cm = document.getElementById('c-hbstyle-cur');
+        if (cm && cm.textContent !== name) cm.textContent = name;
+    }
+
+    /* ============ 装饰素材（5 套：吉伊卡哇 / 薯饼猫猫 / 吉 / 鱼 / 海豹海报） ============ */
     let _uid = 0;
+    function fid(prefix) { return prefix + (++_uid); }
+
+    // 四角星亮点
+    function star4(cx, cy, r, color, op) {
+        const k = r * 0.28;
+        const f = v => Number(v).toFixed(1);
+        const d = 'M' + f(cx) + ' ' + f(cy - r) + 'Q' + f(cx + k) + ' ' + f(cy - k) + ' ' + f(cx + r) + ' ' + f(cy) + 'Q' + f(cx + k) + ' ' + f(cy + k) + ' ' + f(cx) + ' ' + f(cy + r) + 'Q' + f(cx - k) + ' ' + f(cy + k) + ' ' + f(cx - r) + ' ' + f(cy) + 'Q' + f(cx - k) + ' ' + f(cy - k) + ' ' + f(cx) + ' ' + f(cy - r) + 'Z';
+        return '<path d="' + d + '" fill="' + color + '" opacity="' + op + '"/>';
+    }
+    // 祥云（线描）
+    function cloud(cx, cy, s, color, op) {
+        return '<g transform="translate(' + cx + ' ' + cy + ') scale(' + s + ')" fill="none" stroke="' + color + '" stroke-opacity="' + op + '" stroke-width="1.35" stroke-linecap="round"><path d="M-19 3h38c4 0 4-5.4 0-5.8 1.2-4-4-6.6-7.6-3.6C10.6-12.4 4.6-13.8 1.6-11.4-1.2-13.6-6.6-12.4-7.6-7-11.8-9.4-16-6.2-15.6-3.2-19-2.6-19 3-19 3z"/><path d="M-7 -3.6c-.6-3 3.4-4 4-1.2"/></g>';
+    }
+    // 爱心
+    function heart(cx, cy, s, color, op) {
+        return '<path transform="translate(' + cx + ' ' + cy + ') scale(' + s + ')" d="M0 4.2C-1.8 2.6-6 0-6-3.4-6-5.6-4.4-7-2.6-7-1.4-7-.4-6.4 0-5.4.4-6.4 1.4-7 2.6-7 4.4-7 6-5.6 6-3.4 6 0 1.8 2.6 0 4.2Z" fill="' + color + '" opacity="' + op + '"/>';
+    }
+    // 蝴蝶结
+    function bow(cx, cy, s, c1, c2) {
+        return '<g transform="translate(' + cx + ' ' + cy + ') scale(' + s + ')">' +
+            '<ellipse cx="-5.6" cy="0" rx="5.2" ry="4.1" transform="rotate(-18 -5.6 0)" fill="' + c1 + '"/>' +
+            '<ellipse cx="5.6" cy="0" rx="5.2" ry="4.1" transform="rotate(18 5.6 0)" fill="' + c1 + '"/>' +
+            '<path d="M-2 2.2L-4.8 7M2 2.2L4.8 7" stroke="' + c2 + '" stroke-width="1.5" stroke-linecap="round"/>' +
+            '<circle cx="0" cy="0" r="2" fill="' + c2 + '"/></g>';
+    }
+    // 锦鲤
+    function koi(fishTransform, body, fin, eye) {
+        let s = '<g transform="' + fishTransform + '">';
+        s += '<path d="M0 0C10-10.4 31-10.8 42-1.4 31 8 10 8.4 0 0Z" fill="' + body + '"/>';
+        s += '<path d="M42-1.4c8-8.6 15-13 22-15-5 8.2-5 17 0 25.4-7-2.4-14-5.4-22-10.4Z" fill="' + fin + '"/>';
+        s += '<path d="M13-7.6C16-15 24-15.4 27-8.6" fill="' + fin + '"/>';
+        s += '<path d="M16 5.6c3 4.6 8 5.6 12 4.6" fill="' + fin + '"/>';
+        s += '<path d="M15-5.6c3-3.4 8-3.4 11 0M17 0c3-2.4 6-2.4 8 0M15 4.6c3 2.4 7 2.4 10 0" fill="none" stroke="' + eye + '" stroke-opacity=".55" stroke-width=".9"/>';
+        s += '<circle cx="8.6" cy="-1.6" r="1.5" fill="' + eye + '"/>';
+        s += '</g>';
+        return s;
+    }
+
+    // 手绘小花
+    function flower(cx, cy, r, petal, core) {
+        let p = '';
+        for (let i = 0; i < 5; i++) {
+            const a = (i * 72 - 90) * Math.PI / 180;
+            p += '<circle cx="' + (cx + Math.cos(a) * r * 0.6).toFixed(1) + '" cy="' + (cy + Math.sin(a) * r * 0.6).toFixed(1) + '" r="' + (r * 0.48).toFixed(1) + '"/>';
+        }
+        return '<g fill="' + petal + '">' + p + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.3).toFixed(1) + '" fill="' + core + '"/></g>';
+    }
+    // 蓝色线描小鱼（额头印花）
+    function lineFish(cx, cy, s, flip) {
+        return '<g transform="translate(' + cx + ' ' + cy + ') scale(' + (flip ? -s : s) + ' ' + s + ')"><path d="M-9 0 C-5 -5.4 4 -5.6 9 -1.4 L14 -5 Q12.6 0 14 5 L9 1.4 C4 5.6 -5 5.2 -9 0 Z" fill="#d3ebfa" stroke="#7fbde8" stroke-width="1.5" stroke-linejoin="round"/><circle cx="-4.6" cy="-0.6" r="1" fill="#5d87a6"/></g>';
+    }
+    // 马卡龙小鱼
+    function pastelFish(t, body, fin, eye, stroke) {
+        return '<g transform="' + t + '">' +
+            '<path d="M13 -5 C21 -15 29 -17 34 -17 C29.4 -10 29.4 0 34 8 C26 6 18 4 11 2 Z" fill="' + fin + '" stroke="' + stroke + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+            '<path d="M-20 0 C-16 -12 4 -14 19 -3 C10 8 -4 12 -20 0 Z" fill="' + body + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+            '<path d="M-6 -9 C0 -17 10 -16 12 -7" fill="' + fin + '" stroke="' + stroke + '" stroke-width="1.4" stroke-linejoin="round"/>' +
+            '<circle cx="-11" cy="-2" r="1.9" fill="' + eye + '"/><circle cx="-11.7" cy="-2.7" r=".75" fill="#fff"/>' +
+            '<path d="M-17 2.4 Q-13 5.4 -8.6 3.4" fill="none" stroke="' + stroke + '" stroke-width="1" stroke-linecap="round" opacity=".7"/>' +
+            '</g>';
+    }
+    // 扇贝花边条（底边连续半圆）
+    function scallopBand(topY, baseY, r, x0, x1) {
+        let d = 'M' + x0 + ' ' + topY + ' H' + x1 + ' V' + baseY;
+        let x = x1;
+        while (x - r * 2 >= x0 - 0.01) { d += ' a' + r + ' ' + r + ' 0 0 1 ' + (-r * 2) + ' 0'; x -= r * 2; }
+        const rem = x - x0;
+        if (rem > 0.4) { const rr = rem / 2; d += ' a' + rr + ' ' + rr + ' 0 0 1 ' + (-rem) + ' 0'; }
+        d += ' Z';
+        return d;
+    }
+
     function decorHTML(styleId) {
-        const uid = 'hb' + (++_uid);
-        if (styleId === 'dragon') {
+        const uid = fid('hb');
+        if (styleId === 'classic') {
+            return `<img class="hb-bg-art hb-chiikawa-art" src="img/hb_chiikawa.webp" alt="" aria-hidden="true" draggable="false">`;
+        }
+        if (styleId === 'hashbrown') {
+            return `<img class="hb-bg-art hb-hashbrown-art" src="img/hb_hashbrown.webp" alt="" aria-hidden="true" draggable="false">`;
+        }
+        if (styleId === 'lantern') {
+            return `
+            <svg class="hb-bg-art" viewBox="0 0 172 214" preserveAspectRatio="none" aria-hidden="true">
+                <rect x="4.5" y="4.5" width="163" height="205" rx="11" fill="none" stroke="#f6d489" stroke-opacity=".7" stroke-width="1.2"/>
+                <g fill="#ffdc98">
+                    <circle cx="22" cy="26" r="1.5"/><circle cx="150" cy="30" r="1.3"/><circle cx="38" cy="178" r="1.2" fill-opacity=".7"/><circle cx="136" cy="170" r="1.4" fill-opacity=".7"/>
+                </g>
+                ${cloud(34, 186, .72, '#f6d489', .55)}${cloud(142, 182, .62, '#f6d489', .45)}
+            </svg>`;
+        }
+        if (styleId === 'koi') {
+            return `<img class="hb-bg-art hb-koi-art" src="img/hb_koi_caishen.webp" alt="" aria-hidden="true" draggable="false">`;
+        }
+        if (styleId === 'poster') {
             return `
             <svg class="hb-bg-art" viewBox="0 0 172 214" preserveAspectRatio="none" aria-hidden="true">
                 <defs>
-                    <pattern id="${uid}sc" width="22" height="17" patternUnits="userSpaceOnUse">
-                        <path d="M0 17 Q11 0 22 17" fill="none" stroke="#e6bb69" stroke-opacity=".2" stroke-width=".9"/>
-                        <path d="M-11 8.5 Q0 -8.5 11 8.5" fill="none" stroke="#e6bb69" stroke-opacity=".15" stroke-width=".9"/>
-                        <path d="M11 8.5 Q22 -8.5 33 8.5" fill="none" stroke="#e6bb69" stroke-opacity=".15" stroke-width=".9"/>
-                    </pattern>
+                    <radialGradient id="${uid}halo" cx="50%" cy="34%" r="62%">
+                        <stop offset="0" stop-color="#ffffff" stop-opacity=".92"/>
+                        <stop offset=".62" stop-color="#ffffff" stop-opacity=".42"/>
+                        <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+                    </radialGradient>
+                    <radialGradient id="${uid}bub" cx="35%" cy="30%" r="75%">
+                        <stop offset="0" stop-color="#ffffff" stop-opacity=".65"/>
+                        <stop offset=".55" stop-color="#ffffff" stop-opacity=".12"/>
+                        <stop offset="1" stop-color="#ffffff" stop-opacity=".35"/>
+                    </radialGradient>
                 </defs>
-                <rect width="172" height="214" fill="url(#${uid}sc)"/>
-                <rect x="5" y="5" width="162" height="204" rx="10" fill="none" stroke="#e6bd6a" stroke-opacity=".55" stroke-width="1"/>
-                <rect x="8.5" y="8.5" width="155" height="197" rx="8" fill="none" stroke="#e6bd6a" stroke-opacity=".22" stroke-width=".7"/>
+                <rect width="172" height="214" fill="url(#${uid}halo)"/>
+                <g fill="url(#${uid}bub)" stroke="#ffffff" stroke-width=".9" opacity=".9">
+                    <circle cx="20" cy="118" r="6"/><circle cx="154" cy="128" r="5"/><circle cx="14" cy="168" r="4"/><circle cx="158" cy="176" r="4.5"/><circle cx="150" cy="96" r="3.4"/>
+                </g>
+                ${star4(140, 112, 4.2, '#ffffff', .95)}${star4(16, 142, 3.4, '#ffffff', .9)}${star4(156, 158, 3, '#ffffff', .85)}
+                <g fill="#8fc6f2" fill-opacity=".7">
+                    <circle cx="128" cy="122" r="1.2"/><circle cx="32" cy="156" r="1.3"/><circle cx="148" cy="192" r="1.1"/><circle cx="22" cy="188" r="1"/>
+                </g>
             </svg>`;
         }
-        if (styleId === 'night') {
-            return `
-            <svg class="hb-bg-art" viewBox="0 0 172 214" preserveAspectRatio="none" aria-hidden="true">
-                <rect x="5.5" y="5.5" width="161" height="203" rx="10" fill="none" stroke="#e8c77d" stroke-opacity=".5" stroke-width=".9"/>
-                <rect x="9" y="9" width="154" height="196" rx="8" fill="none" stroke="#e8c77d" stroke-opacity=".16" stroke-width=".6"/>
-            </svg>`;
-        }
-        return '';
+                return '';
     }
     function flapArtHTML(styleId) {
-        const uid = 'hb' + (++_uid);
-        if (styleId === 'classic') {
+        const uid = fid('hb');
+        if (styleId === 'classic') return '';
+        if (styleId === 'hashbrown') return '';
+        if (styleId === 'lantern') {
             return `<svg viewBox="0 0 172 108" preserveAspectRatio="none" aria-hidden="true">
-                <g fill="none" stroke="#ffe1a0" stroke-opacity=".42">
-                    <circle cx="86" cy="108" r="72" stroke-width="1"/>
-                    <circle cx="86" cy="108" r="54" stroke-width=".8"/>
-                    <circle cx="86" cy="108" r="38" stroke-width=".7" stroke-opacity=".28"/>
-                </g>
-                <g fill="#ffe2a0" fill-opacity=".62">
-                    <circle cx="16" cy="16" r="1.6"/><circle cx="156" cy="18" r="1.4"/>
-                    <circle cx="34" cy="34" r="1" fill-opacity=".5"/><circle cx="140" cy="36" r="1.1" fill-opacity=".5"/>
-                </g>
-            </svg>`;
-        }
-        if (styleId === 'dragon') {
-            return `<svg viewBox="0 0 172 108" preserveAspectRatio="none" aria-hidden="true">
-                <g fill="none" stroke="#e6bd6a" stroke-opacity=".34">
-                    <circle cx="86" cy="108" r="68"/>
-                    <circle cx="86" cy="108" r="50" stroke-opacity=".2"/>
-                </g>
-                <g fill="none" stroke="#e6bd6a" stroke-opacity=".72" stroke-width="1">
-                    <path d="M7 28 V7 H28"/><path d="M12 22 V12 H22" stroke-opacity=".4"/>
-                    <path d="M165 28 V7 H144"/><path d="M160 22 V12 H150" stroke-opacity=".4"/>
-                </g>
-            </svg>`;
-        }
-        if (styleId === 'guochao') {
-            return `<svg viewBox="0 0 172 108" preserveAspectRatio="none" aria-hidden="true">
-                <circle cx="86" cy="38" r="28" fill="rgba(255,241,205,.2)" stroke="rgba(250,233,190,.75)" stroke-width="1.1"/>
-                <circle cx="86" cy="38" r="23.5" fill="none" stroke="rgba(250,233,190,.28)" stroke-width=".7"/>
-                <g transform="translate(86 39)" stroke-linecap="round" stroke-linejoin="round">
-                    <!-- 如意祥云：三瓣云头 + 内卷云纹 -->
-                    <path d="M-17 9 H17 C22 9 22 2.2 17.4 1.4 C18.5 -4 13.5 -7.6 9 -4.4 C8.2 -11.2 2.8 -13.4 0 -11.8 C-2.8 -13.4 -8.2 -11.2 -9 -4.4 C-13.5 -7.6 -18.5 -4 -17.4 1.4 C-22 2.2 -22 9 -17 9 Z" fill="rgba(252,236,196,.3)" stroke="#fbe9c4" stroke-width="1.7"/>
-                    <g fill="none" stroke="#fbe9c4" stroke-width="1.35">
-                        <path d="M-14.6 3.4 c-0.6 -4.6 5.4 -5.8 6.2 -1.9 c0.5 2.4 -2.4 3.2 -3.3 1.4 c-0.6 -1.2 0.8 -2.1 1.8 -1.3"/>
-                        <path d="M14.6 3.4 c0.6 -4.6 -5.4 -5.8 -6.2 -1.9 c-0.5 2.4 2.4 3.2 3.3 1.4 c0.6 -1.2 -0.8 -2.1 -1.8 -1.3"/>
-                        <path d="M-4.4 -4.2 c-0.2 -3.6 4.4 -4.6 4.8 -1.6 c0.3 2 -2 2.6 -2.7 1.2"/>
+                <defs>
+                    <radialGradient id="${uid}l" cx="42%" cy="32%" r="72%">
+                        <stop offset="0" stop-color="#ff7a55"/>
+                        <stop offset=".55" stop-color="#e2332a"/>
+                        <stop offset="1" stop-color="#b4171c"/>
+                    </radialGradient>
+                </defs>
+                <g stroke-linecap="round">
+                    <g>
+                        <path d="M34 -2V12" stroke="#f6d489" stroke-width="1.1"/>
+                        <rect x="27" y="12" width="14" height="5" rx="1.6" fill="#f6d489"/>
+                        <ellipse cx="34" cy="35" rx="15" ry="18" fill="url(#${uid}l)" stroke="#f6d489" stroke-width="1.4"/>
+                        <ellipse cx="34" cy="35" rx="6.4" ry="17" fill="none" stroke="#ffe4ae" stroke-opacity=".75" stroke-width=".9"/>
+                        <path d="M19 35Q34 25 49 35M19 35Q34 45 49 35" fill="none" stroke="#ffe4ae" stroke-opacity=".6" stroke-width=".9"/>
+                        <rect x="27" y="52" width="14" height="5" rx="1.6" fill="#f6d489"/>
+                        <path d="M34 57v9" stroke="#f6d489" stroke-width="1.1"/>
+                        <circle cx="34" cy="68" r="2.4" fill="#ffd98f"/>
+                        <path d="M31 71v8M34 72v10M37 71v8" stroke="#f6d489" stroke-width=".9"/>
                     </g>
-                    <g fill="#fbe9c4" fill-opacity=".85">
-                        <circle cx="-19.5" cy="5.4" r=".8"/><circle cx="19.5" cy="5.4" r=".8"/>
+                    <g>
+                        <path d="M138 -2V22" stroke="#f6d489" stroke-width="1.1"/>
+                        <rect x="131" y="22" width="14" height="5" rx="1.6" fill="#f6d489"/>
+                        <ellipse cx="138" cy="45" rx="15" ry="18" fill="url(#${uid}l)" stroke="#f6d489" stroke-width="1.4"/>
+                        <ellipse cx="138" cy="45" rx="6.4" ry="17" fill="none" stroke="#ffe4ae" stroke-opacity=".75" stroke-width=".9"/>
+                        <path d="M123 45Q138 35 153 45M123 45Q138 55 153 45" fill="none" stroke="#ffe4ae" stroke-opacity=".6" stroke-width=".9"/>
+                        <rect x="131" y="62" width="14" height="5" rx="1.6" fill="#f6d489"/>
+                        <path d="M138 67v9" stroke="#f6d489" stroke-width="1.1"/>
+                        <circle cx="138" cy="78" r="2.4" fill="#ffd98f"/>
+                        <path d="M135 81v8M138 82v10M141 81v8" stroke="#f6d489" stroke-width=".9"/>
                     </g>
                 </g>
-                <g fill="none" stroke="#f9e8bd" stroke-opacity=".85" stroke-width="1.5" stroke-linecap="round">
-                    <path d="M13 34 h30 c5 0 5 -7 0 -7 c1 -6 -8 -8 -10 -3 c-3 -5 -11 -4 -12 0 c-5 -2 -10 2 -9 6 c-5 0 -6 4 -3 4z" fill="rgba(249,232,189,.1)"/>
-                    <path d="M128 62 h24 c4 0 4 -6 0 -6 c1 -5 -7 -6 -8 -2 c-3 -4 -9 -3 -10 0 c-4 -2 -8 2 -7 5 c-4 0 -5 3 -3 3z" fill="rgba(249,232,189,.08)"/>
-                </g>
-                <g fill="#f8e5b8" fill-opacity=".55">
-                    <circle cx="20" cy="16" r="1.4"/><circle cx="152" cy="16" r="1.4"/>
-                    <circle cx="32" cy="25" r=".9" fill-opacity=".4"/><circle cx="140" cy="25" r=".9" fill-opacity=".4"/>
-                </g>
+                <path d="M0 105.6H172" stroke="#ffdf9e" stroke-opacity=".55" stroke-width="1.4"/>
+                ${star4(86, 14, 4, '#ffe9bd', .85)}
             </svg>`;
         }
-        if (styleId === 'night') {
+        if (styleId === 'koi') return '';
+        if (styleId === 'poster') {
             return `<svg viewBox="0 0 172 108" preserveAspectRatio="none" aria-hidden="true">
-                <g>
-                    <path d="M136 18 a13 13 0 1 0 7 21 a10.5 10.5 0 0 1 -7 -21z" fill="#e8c77d" fill-opacity=".9"/>
-                    <circle cx="22" cy="20" r="1.7" fill="#f3d794"/>
-                    <circle cx="42" cy="38" r="1.1" fill="#f3d794" opacity=".6"/>
-                    <circle cx="30" cy="62" r="1.1" fill="#f3d794" opacity=".5"/>
-                    <circle cx="152" cy="56" r="1" fill="#f3d794" opacity=".5"/>
-                    <circle cx="62" cy="15" r=".9" fill="#f3d794" opacity=".55"/>
+                <defs>
+                    <radialGradient id="${uid}head" cx=".42" cy=".28" r=".88">
+                        <stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fffaf5"/><stop offset="1" stop-color="#f2e2d5"/>
+                    </radialGradient>
+                    <linearGradient id="${uid}fish" x1="0" y1="0" x2=".8" y2="1">
+                        <stop offset="0" stop-color="#b9e6ff"/><stop offset=".6" stop-color="#7cc4f1"/><stop offset="1" stop-color="#549fd6"/>
+                    </linearGradient>
+                </defs>
+                <circle cx="20" cy="30" r="7" fill="#ffffff" opacity=".3" stroke="#ffffff" stroke-width=".9"/>
+                <circle cx="13" cy="52" r="3" fill="#ffffff" opacity=".3" stroke="#ffffff" stroke-width=".8"/>
+                <circle cx="25" cy="72" r="2.2" fill="#ffffff" opacity=".3" stroke="#ffffff" stroke-width=".7"/>
+                <circle cx="152" cy="26" r="6" fill="#ffffff" opacity=".3" stroke="#ffffff" stroke-width=".9"/>
+                <circle cx="160" cy="46" r="3.4" fill="#ffffff" opacity=".3" stroke="#ffffff" stroke-width=".8"/>
+                <circle cx="158" cy="72" r="2.4" fill="#ffffff" opacity=".3" stroke="#ffffff" stroke-width=".7"/>
+                ${star4(27, 13, 3.2, '#ffffff', .95)}${star4(149, 12, 2.8, '#ffffff', .9)}${star4(12, 84, 2.2, '#ffffff', .8)}
+                <!-- 海豹大头：探出袋口 -->
+                <path d="M22 114 C22 50 40 6 86 6 C132 6 150 50 150 114 Z" fill="url(#${uid}head)" stroke="#c89577" stroke-width="4.6" stroke-linejoin="round"/>
+                <ellipse cx="57" cy="51" rx="5.6" ry="3" fill="#f8cab8" opacity=".55"/>
+                <ellipse cx="115" cy="51" rx="5.6" ry="3" fill="#f8cab8" opacity=".55"/>
+                <!-- 小眉点 -->
+                <ellipse cx="76.5" cy="26.5" rx="2.8" ry="3.7" fill="#bb8a6d"/>
+                <ellipse cx="95.5" cy="26.5" rx="2.8" ry="3.7" fill="#bb8a6d"/>
+                <!-- 眼睛 -->
+                <circle cx="66" cy="37.5" r="6" fill="#6d4b3f"/>
+                <circle cx="66" cy="37.5" r="4.3" fill="#4a2f27"/>
+                <circle cx="64.1" cy="35.6" r="1.8" fill="#ffffff"/>
+                <circle cx="106" cy="37.5" r="6" fill="#6d4b3f"/>
+                <circle cx="106" cy="37.5" r="4.3" fill="#4a2f27"/>
+                <circle cx="104.1" cy="35.6" r="1.8" fill="#ffffff"/>
+                <!-- 双瓣嘴套 -->
+                <circle cx="77.6" cy="48" r="9.2" fill="#a96b4f"/>
+                <circle cx="94.4" cy="48" r="9.2" fill="#a96b4f"/>
+                <circle cx="77.6" cy="48" r="5.6" fill="#c58e6e"/>
+                <circle cx="94.4" cy="48" r="5.6" fill="#c58e6e"/>
+                <circle cx="75.8" cy="46.2" r="1.4" fill="#ffffff" opacity=".55"/>
+                <circle cx="92.6" cy="46.2" r="1.4" fill="#ffffff" opacity=".55"/>
+                <!-- 鼻子 -->
+                <ellipse cx="86" cy="42.6" rx="4.7" ry="3.7" fill="#6b493c"/>
+                <ellipse cx="84.6" cy="41.5" rx="1.4" ry=".85" fill="#ffffff" opacity=".45"/>
+                <!-- 袋口 -->
+                <path d="M-6 93 Q 86 112 178 93 L 178 120 L -6 120 Z" fill="#f4fbff"/>
+                <path d="M-6 93 Q 86 112 178 93" fill="none" stroke="#ffffff" stroke-width="2"/>
+                <!-- 两只小爪搭在袋口 -->
+                <g transform="translate(46 102)">
+                    <path d="M-8.6 0 Q-8.6 -13 0 -13 Q8.6 -13 8.6 0" fill="#fffaf6" stroke="#c89577" stroke-width="4.2" stroke-linejoin="round"/>
                 </g>
-                <g fill="none" stroke="#e8c77d" stroke-opacity=".26">
-                    <circle cx="86" cy="108" r="68"/>
-                    <circle cx="86" cy="108" r="50" stroke-opacity=".15"/>
+                <g transform="translate(126 102)">
+                    <path d="M-8.6 0 Q-8.6 -13 0 -13 Q8.6 -13 8.6 0" fill="#fffaf6" stroke="#c89577" stroke-width="4.2" stroke-linejoin="round"/>
+                </g>
+                <!-- 蓝色小鱼挂饰 -->
+                <path d="M161 58C160 68 157 78 154 86" fill="none" stroke="#b7d1e6" stroke-width=".8" stroke-linecap="round" stroke-dasharray=".4 2"/>
+                <circle cx="160.2" cy="66" r=".95" fill="#f7fbff" stroke="#c5d8e8" stroke-width=".4"/>
+                <circle cx="157.4" cy="76" r=".9" fill="#eaf6ff" stroke="#c5d8e8" stroke-width=".4"/>
+                <g transform="translate(152 92) rotate(14) scale(.3)">
+                    <path d="M-12 0 L-28 -12 Q-22 0 -28 12 Z" fill="#7fc1eb"/>
+                    <ellipse cx="-1" cy="0" rx="17" ry="11" fill="url(#${uid}fish)"/>
+                    <path d="M-7 -9 Q 1 -15 9 -9" fill="#c9ebff" opacity=".65"/>
+                    <circle cx="-9" cy="-2" r="2.4" fill="#27445c"/>
+                    <circle cx="-9.8" cy="-2.8" r=".9" fill="#ffffff"/>
+                    <path d="M3 4 Q 8 8 13 2" fill="none" stroke="#4b8fbe" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>
                 </g>
             </svg>`;
         }
-        if (styleId === 'cute') {
-            return `<svg viewBox="0 0 172 108" preserveAspectRatio="none" aria-hidden="true">
-                <g fill="#fff3f6" opacity=".92" transform="translate(20 42) rotate(-14) scale(.72)">
-                    <path d="M8 14.2C4 11 1.2 8.8 1.2 5.8 1.2 3.7 2.8 2.2 4.8 2.2c1.3 0 2.5.7 3.2 1.8.7-1.1 1.9-1.8 3.2-1.8 2 0 3.6 1.5 3.6 3.6 0 3-2.8 5.2-6.8 8.4z"/>
-                </g>
-                <g fill="none" stroke="#fff" stroke-opacity=".5">
-                    <circle cx="86" cy="108" r="68"/>
-                    <circle cx="86" cy="108" r="50" stroke-opacity=".3" stroke-dasharray="1.5 5" stroke-linecap="round"/>
-                </g>
-                <g fill="#fff7f9" opacity=".85">
-                    <circle cx="30" cy="64" r="1.6"/><circle cx="144" cy="26" r="1.4"/>
-                </g>
-                <g fill="#fff3f6" opacity=".8">
-                    <path d="M140 66c-3-2.4-5-4.2-5-6.6 0-1.6 1.2-2.8 2.8-2.8 1 0 1.9.5 2.2 1.3.4-.8 1.2-1.3 2.2-1.3 1.6 0 2.8 1.2 2.8 2.8 0 2.4-2 4.2-5 6.6z" opacity=".7"/>
-                </g>
-            </svg>`;
-        }
-        if (styleId === 'mint') {
-            return `<svg viewBox="0 0 172 108" preserveAspectRatio="none" aria-hidden="true">
-                <circle cx="86" cy="38" r="28" fill="none" stroke="rgba(245,253,248,.5)" stroke-width="1"/>
-                <circle cx="86" cy="38" r="20" fill="none" stroke="rgba(245,253,248,.3)" stroke-width=".8"/>
-                <g fill="none" stroke="#f2fdf7" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round">
-                    <path d="M19 44 C19 32 29 24 44 24 c0 14 -8 24 -21 24" fill="none"/>
-                    <path d="M23 39 C28 33 33 29 39 26"/>
-                    <path d="M148 70 C148 61 141 55 130 55 c0 10 6 17 16 17" transform="scale(-1,1) translate(-296,0)" opacity=".7"/>
-                </g>
-                <g fill="none" stroke="#f4fdf8" stroke-opacity=".4" stroke-width="1.1" stroke-linecap="round">
-                    <path d="M20 18 q6 -6 12 0 t12 0"/>
-                    <path d="M132 20 q6 -6 12 0 t12 0" stroke-opacity=".28"/>
-                </g>
-            </svg>`;
-        }
-        return '';
+                return '';
     }
     function bodyArtHTML(styleId) {
-        if (styleId === 'classic') {
-            return `<svg class="hb-body-art" viewBox="0 0 172 110" preserveAspectRatio="none" aria-hidden="true">
-                <g fill="none" stroke="#ffd88f" stroke-opacity=".2">
-                    <path d="M-8 110 A100 100 0 0 1 180 110"/>
-                    <path d="M16 110 A68 68 0 0 1 156 110"/>
-                    <path d="M40 110 A44 44 0 0 1 132 110"/>
-                </g>
-            </svg>`;
-        }
-        if (styleId === 'guochao') {
+        if (styleId === 'classic') return '';
+        if (styleId === 'hashbrown') return '';
+        if (styleId === 'lantern') {
             return `<svg class="hb-body-art" viewBox="0 0 172 46" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M0 24 Q21 10 42 24 T86 24 T128 24 T172 22 V46 H0Z" fill="#0d7068" fill-opacity=".92"/>
-                <path d="M0 34 Q24 22 47 34 T92 33 T138 35 T172 28 V46 H0Z" fill="#0a5d57" fill-opacity=".96"/>
-                <path d="M0 24 Q21 10 42 24 T86 24 T128 24 T172 22" fill="none" stroke="#f9e8bd" stroke-opacity=".65" stroke-width="1.1"/>
-            </svg>`;
-        }
-        if (styleId === 'dragon') {
-            return `<svg class="hb-body-art" viewBox="0 0 172 54" preserveAspectRatio="none" aria-hidden="true">
-                <g fill="none" stroke="#e6bd6a" stroke-opacity=".18">
-                    <path d="M-6 54 C22 38 46 44 70 34 C94 24 116 38 142 30 C156 26 166 30 178 26"/>
-                    <path d="M-6 54 C20 44 44 46 72 42 C100 38 124 46 152 40 C164 38 170 40 178 38" stroke-opacity=".12"/>
+                <g fill="none" stroke="#ffd98f" stroke-opacity=".42" stroke-width="1" stroke-linecap="round">
+                    <path d="M-4 40q10-10 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0"/>
                 </g>
-            </svg>`;
-        }
-        if (styleId === 'mint') {
-            return `<svg class="hb-body-art" viewBox="0 0 172 44" preserveAspectRatio="none" aria-hidden="true">
-                <g fill="none" stroke="#f4fdf8" stroke-linecap="round">
-                    <path d="M-4 16 Q15 6 34 16 T72 16 T110 16 T148 16 T186 16" stroke-opacity=".42" stroke-width="1.2"/>
-                    <path d="M-4 28 Q16 18 36 28 T76 28 T116 28 T156 28 T190 28" stroke-opacity=".28" stroke-width="1"/>
-                    <path d="M-4 38 Q15 29 34 38 T72 38 T110 38 T148 38 T186 38" stroke-opacity=".16" stroke-width=".9"/>
-                    <path d="M86 22 q-8 -9 0 -17 q8 8 0 17z" fill="rgba(244,253,248,.14)" stroke-opacity=".5" stroke-width="1"/>
+                <g stroke="#f6d489" stroke-opacity=".55" stroke-width="1" stroke-linecap="round">
+                    <path d="M18 46v-7M30 46v-5M52 46v-7M70 46v-5M102 46v-7M120 46v-5M142 46v-7M156 46v-5"/>
                 </g>
+                <g fill="#ffd98f" fill-opacity=".75"><circle cx="18" cy="38.5" r="1.4"/><circle cx="52" cy="38.5" r="1.4"/><circle cx="102" cy="38.5" r="1.4"/><circle cx="142" cy="38.5" r="1.4"/></g>
+                ${cloud(36, 30, .52, '#f6d489', .5)}${cloud(136, 28, .52, '#f6d489', .5)}
             </svg>`;
         }
-        if (styleId === 'cute') {
-            return `<svg class="hb-body-art" viewBox="0 0 172 30" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M40 24 h60 c4 0 4 -7 0 -7 c1 -5 -7 -7 -9 -2 c-3 -4 -9 -3 -11 0 c-5 -2 -8 2 -7 5 c-4 0 -5 4 -2 4z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/>
+        if (styleId === 'koi') return '';
+        if (styleId === 'poster') {
+            return `<svg class="hb-body-art" viewBox="0 0 172 56" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 26Q42 12 86 22T172 18V56H0Z" fill="#bfe0fa" fill-opacity=".55"/>
+                <path d="M0 38Q44 27 88 35T172 30V56H0Z" fill="#abd4f5" fill-opacity=".55"/>
+                <g fill="#ffffff" fill-opacity=".28" stroke="#ffffff" stroke-width=".8">
+                    <circle cx="26" cy="34" r="3.4"/><circle cx="148" cy="31" r="3.8"/><circle cx="160" cy="44" r="2.2"/>
+                </g>
+                ${star4(20, 12, 3, '#ffffff', .95)}${star4(154, 16, 2.8, '#ffffff', .9)}${star4(128, 46, 2, '#ffffff', .8)}
+                <g fill="#7fb9e8" fill-opacity=".7"><circle cx="60" cy="46" r="1.1"/><circle cx="112" cy="44" r="1.2"/><circle cx="140" cy="42" r=".9"/></g>
             </svg>`;
         }
-        return '';
+                return '';
     }
 
     /** 生成竖版红包 DOM（卡片 / 发送页预览 / 详情大图共用） */
@@ -217,36 +338,34 @@
         const from = esc(opts.from || '微信红包');
         const amt = opts.open && opts.amount != null ? `<div class="hb-amt"><span class="y">¥</span>${Number(opts.amount).toFixed(2)}</div>` : '';
         let calliHTML = '';
-        if (sid === 'classic' || sid === 'dragon') {
-            // 毛笔楷书 + 金描边 + 飞白墨迹（对联金字的感觉）
-            const ch = sid === 'classic' ? '福' : '龍';
-            const fid = 'hbInk' + (++_uid);
-            const dy = sid === 'classic' ? 96 : 98;
-            const fs = sid === 'classic' ? 86 : 88;
+        const calli = CALLI[sid];
+        if (calli) {
+            // 实心烫金：金色渐变填充 + 细暗金描边 + 轻微飞白 + 投影
+            const fidInk = 'hbInk' + (++_uid);
+            const gid = 'hbGold' + (++_uid);
             calliHTML = `<svg class="hb-deco-svg" viewBox="0 0 130 120" aria-hidden="true">
                 <defs>
-                    <filter id="${fid}" x="-20%" y="-20%" width="140%" height="140%">
-                        <feTurbulence type="fractalNoise" baseFrequency="0.038" numOctaves="2" seed="6" result="n"/>
-                        <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+                    <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#fffde8"/>
+                        <stop offset=".24" stop-color="#fff0b0"/>
+                        <stop offset=".48" stop-color="#ffdc7a"/>
+                        <stop offset=".7" stop-color="#f3b947"/>
+                        <stop offset=".88" stop-color="#d9972b"/>
+                        <stop offset="1" stop-color="#bd7c1d"/>
+                    </linearGradient>
+                    <filter id="${fidInk}" x="-25%" y="-25%" width="150%" height="150%">
+                        <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="6" result="n"/>
+                        <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+                        <feDropShadow in="d" dx="0" dy="1.4" stdDeviation="1.1" flood-color="#6e0d0d" flood-opacity=".5"/>
                     </filter>
                 </defs>
-                <text x="65" y="${dy}" text-anchor="middle" class="hb-deco-text" font-size="${fs}" filter="url(#${fid})">${ch}</text>
+                <text x="65" y="${calli.dy}" text-anchor="middle" class="hb-deco-text" font-size="${calli.fs}" fill="url(#${gid})" stroke="#9c5f16" stroke-width="1" stroke-opacity=".85" filter="url(#${fidInk})">${calli.ch}</text>
             </svg>`;
         }
         el.innerHTML = `
             ${decorHTML(sid)}
             <div class="hb-flap">
-                ${sid === 'cute' ? `<div class="hb-bow"><svg viewBox="0 0 70 40" aria-hidden="true">
-                    <g fill="#fff7f4" stroke="rgba(255,150,175,.55)" stroke-width="1.3" stroke-linejoin="round">
-                        <path d="M33 18 C22 4 3 4 3 17 C3 30 22 30 33 21 Z"/>
-                        <path d="M37 18 C48 4 67 4 67 17 C67 30 48 30 37 21 Z"/>
-                        <path d="M32 22 L23 37 L33 33 Z"/><path d="M38 22 L47 37 L37 33 Z"/>
-                        <path d="M14 11 C10 14 10 20 14 23" fill="none" stroke-opacity=".45"/>
-                        <path d="M56 11 C60 14 60 20 56 23" fill="none" stroke-opacity=".45"/>
-                    </g>
-                    <ellipse cx="35" cy="19.5" rx="6.4" ry="7" fill="#fff" stroke="rgba(255,150,175,.6)" stroke-width="1.3"/>
-                </svg></div>` : ''}
-                ${calliHTML}
+${calliHTML}
                 <div class="hb-flap-art">${flapArtHTML(sid)}</div>
             </div>
             <div class="hb-body">
@@ -331,9 +450,8 @@
         const isSent = !!opts.isSent;
         let styleId;
         if (isSent) {
-            styleId = (db && STYLES[db.hbStyleUserGlobal]) ? db.hbStyleUserGlobal : 'classic';
-            const first = db && db.characters && db.characters[0];
-            if (first && STYLES[first.hbStyleUser]) styleId = first.hbStyleUser;
+            // 自己发出的群红包同样跟着「个人红包样式」全局设置走
+            styleId = personalStyleId();
         } else {
             styleId = (db && STYLES[db.hbStyleFriendGlobal]) ? db.hbStyleFriendGlobal : 'classic';
             const first = db && db.characters && db.characters[0];
@@ -606,11 +724,94 @@
         return amt;
     }
 
+    /* ============ 个人红包样式选择页（主应用设置 / 微信设置共用） ============ */
+    function closeStylePicker() {
+        const old = document.getElementById('hb-style-picker-overlay');
+        if (old) old.remove();
+    }
+    function openStylePicker() {
+        closeStylePicker();
+        const ov = document.createElement('div');
+        ov.id = 'hb-style-picker-overlay';
+        ov.className = 'hb-style-picker-overlay';
+        ov.innerHTML = `
+            <div class="hb-picker-top">
+                <button type="button" class="hb-picker-back" aria-label="返回">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div class="hb-picker-title">个人红包样式</div>
+                <div class="hb-picker-top-space"></div>
+            </div>
+            <div class="hb-picker-scroll">
+                <div class="hb-picker-grid" role="radiogroup" aria-label="个人红包样式"></div>
+            </div>`;
+        document.body.appendChild(ov);
+        const grid = ov.querySelector('.hb-picker-grid');
+        function renderGrid() {
+            const active = personalStyleId();
+            grid.innerHTML = '';
+            STYLE_LIST.forEach(st => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'hb-picker-item' + (st.id === active ? ' on' : '');
+                item.dataset.styleId = st.id;
+                item.setAttribute('role', 'radio');
+                item.setAttribute('aria-checked', st.id === active ? 'true' : 'false');
+                const thumb = document.createElement('div');
+                thumb.className = 'hb-picker-thumb';
+                thumb.appendChild(buildPktEl(st.id, {
+                    from: '来自 我 的红包',
+                    remark: DEFAULT_REMARK,
+                    open: false,
+                    foot: '微信红包'
+                }));
+                const name = document.createElement('div');
+                name.className = 'hb-picker-name';
+                name.textContent = st.name;
+                const check = document.createElement('span');
+                check.className = 'hb-picker-check';
+                check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.6 4.6 4.5L19 7.2"/></svg>';
+                item.appendChild(thumb);
+                item.appendChild(name);
+                item.appendChild(check);
+                item.addEventListener('click', () => {
+                    if (item.dataset.styleId === personalStyleId()) return;
+                    const sid = setPersonalStyle(st.id);
+                    renderGrid();
+                    if (typeof showToast === 'function') {
+                        try { showToast(`已切换为「${STYLES[sid].name}」`); } catch (e) { /* ignore */ }
+                    }
+                });
+                grid.appendChild(item);
+            });
+        }
+        renderGrid();
+        ov.querySelector('.hb-picker-back').addEventListener('click', closeStylePicker);
+        ov.addEventListener('click', (ev) => { if (ev.target === ov) closeStylePicker(); });
+    }
+    let _styleEntriesBound = false;
+    function bindStyleSettingEntries() {
+        if (_styleEntriesBound) return;
+        _styleEntriesBound = true;
+        document.addEventListener('click', (ev) => {
+            const t = ev.target;
+            if (t && t.closest && t.closest('#clb-hb-style-entry')) {
+                ev.preventDefault();
+                openStylePicker();
+            }
+        }, true);
+        document.addEventListener('click', () => { setTimeout(refreshStyleSettingLabels, 30); }, true);
+    }
+
     window.Hongbao = {
         STYLES,
         STYLE_LIST,
         DEFAULT_REMARK,
         resolveStyle,
+        personalStyleId,
+        setPersonalStyle,
+        openStylePicker,
+        closeStylePicker,
         buildPktEl,
         buildPrivateCard,
         buildGroupCard,
@@ -656,63 +857,79 @@
 .hb-pkt.hb-open .hb-cover{opacity:0;transform:translateY(6px);}
 .hb-pkt.hb-open .hb-openview{opacity:1;transform:none;transition-delay:.22s;}
 
-/* 01 经典红金 */
-.hb-s-classic{background:radial-gradient(125% 95% at 50% 0%,#f35a47 0%,#dd3530 38%,#b81e22 72%,#921218 100%);box-shadow:0 10px 22px rgba(130,20,22,.28);}
-.hb-s-classic .hb-flap{background:linear-gradient(180deg,#f15c4a 0%,#dc3833 56%,#bf2326 100%);box-shadow:0 5px 12px rgba(96,8,12,.36),inset 0 1px 0 rgba(255,255,255,.25);border-bottom:1.5px solid rgba(255,221,150,.6);}
-.hb-s-classic .hb-deco-text{fill:rgba(255,224,158,.2);stroke:#ffe0a0;stroke-opacity:.62;stroke-width:1.9;}
-.hb-s-classic .hb-seal{background:radial-gradient(circle at 34% 28%,#fff3c8 0%,#f5d486 36%,#d8a746 72%,#b17d25 100%);color:#8d191b;box-shadow:0 4px 10px rgba(66,4,6,.48),inset 0 0 0 2.5px rgba(255,248,222,.44),inset 0 0 0 3.5px rgba(140,84,18,.26);}
-.hb-s-classic .hb-from{color:#ffe9c2;}.hb-s-classic .hb-wish{color:#ffd98f;}
-.hb-s-classic .hb-amt{color:#ffedc2;text-shadow:0 1px 6px rgba(90,8,8,.4);}.hb-s-classic .hb-amt .y{color:#ffd98f;}
-.hb-s-classic .hb-foot{color:#ffe3b5;}
+/* 01 吉伊卡哇（真实参考图：红底吉伊卡哇抱橙子 + 大吉大利，开启 + 開） */
+.hb-s-classic{height:286px;background:#E95641;box-shadow:0 10px 26px rgba(170,50,35,.32);color:#FFF4E6;}
+.hb-s-classic .hb-bg-art{object-fit:cover;object-position:center top;display:block;user-select:none;-webkit-user-drag:none;}
+.hb-s-classic .hb-flap{background:transparent;box-shadow:none;border-bottom:none;border-radius:16px 16px 0 0;pointer-events:none;}
+.hb-s-classic .hb-flap-art,.hb-s-classic .hb-body-art,.hb-s-classic .hb-seal{display:none;}
+.hb-s-classic .hb-cover{top:258px;left:8px;right:8px;padding:0;}
+.hb-s-classic .hb-from{color:#fff1e4;opacity:.94;font-size:7px;line-height:1.1;letter-spacing:.02em;text-shadow:0 1px 2px rgba(120,28,18,.35);}
+.hb-s-classic .hb-wish{color:#fff7ea;margin-top:1px;font-size:9px;line-height:1.15;letter-spacing:.03em;text-shadow:0 1px 2px rgba(120,28,18,.32);}
+.hb-s-classic .hb-amt{color:#fff4e4;text-shadow:none;}.hb-s-classic .hb-amt .y{color:#ffe2cc;}
+.hb-s-classic .hb-openview{top:30px;bottom:46px;left:18px;right:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 6px;border-radius:16px;background:#FFF9F2;border:2px solid #b7634d;box-shadow:0 8px 18px rgba(120,35,25,.22);}
+.hb-s-classic .hb-openview .hb-from{color:#8e5a4b;opacity:1;font-size:10px;line-height:1.3;}
+.hb-s-classic .hb-openview .hb-wish{color:#7a4438;margin-top:4px;font-size:11px;line-height:1.3;}
+.hb-s-classic .hb-openview .hb-amt{color:#d94732;}
+.hb-s-classic .hb-openview .hb-amt .y{color:#d94732;}
+.hb-s-classic .hb-foot{display:none;}
+.hb-s-classic.hb-open .hb-foot{display:block;color:#ffe6d8;bottom:7px;font-size:7.5px;line-height:1;text-shadow:0 1px 2px rgba(120,28,18,.3);}
 
-/* 02 鎏金龙纹 */
-.hb-s-dragon{background:linear-gradient(165deg,#48101b 0%,#6f131d 46%,#3a0a12 100%);box-shadow:0 10px 22px rgba(0,0,0,.42);}
-.hb-s-dragon .hb-flap{background:linear-gradient(180deg,#7f1722 0%,#5d1019 58%,#4a0b13 100%);box-shadow:0 5px 12px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,222,158,.2);border-bottom:1.5px solid rgba(230,187,104,.7);}
-.hb-s-dragon .hb-deco-text{fill:rgba(236,197,118,.18);stroke:#ecc77e;stroke-opacity:.68;stroke-width:1.9;}
-.hb-s-dragon .hb-seal{background:radial-gradient(circle at 34% 28%,#fff1c3 0%,#e8bd67 40%,#b9872f 74%,#8f6520 100%);color:#5d0c14;box-shadow:0 4px 10px rgba(0,0,0,.55),0 0 0 2px rgba(236,195,110,.55);}
-.hb-s-dragon .hb-from{color:#f5e0b2;}.hb-s-dragon .hb-wish{color:#eac680;font-family:"Songti SC","STSong",serif;letter-spacing:.1em;}
-.hb-s-dragon .hb-amt{color:#f7e3b7;text-shadow:0 1px 8px rgba(0,0,0,.45);}.hb-s-dragon .hb-amt .y{color:#eac680;}
-.hb-s-dragon .hb-foot{color:#e2c489;}
+/* 01B 薯饼猫猫（真实参考图：Hash Brown 薯饼里两只小白猫 + 開） */
+.hb-s-hashbrown{height:286px;background:#F2553F;box-shadow:0 10px 26px rgba(170,50,35,.32);color:#FFF4E6;}
+.hb-s-hashbrown .hb-bg-art{object-fit:cover;object-position:center top;display:block;user-select:none;-webkit-user-drag:none;}
+.hb-s-hashbrown .hb-flap{background:transparent;box-shadow:none;border-bottom:none;border-radius:16px 16px 0 0;pointer-events:none;}
+.hb-s-hashbrown .hb-flap-art,.hb-s-hashbrown .hb-body-art,.hb-s-hashbrown .hb-seal{display:none;}
+.hb-s-hashbrown .hb-cover{top:258px;left:8px;right:8px;padding:0;}
+.hb-s-hashbrown .hb-from{color:#fff1e4;opacity:.94;font-size:7px;line-height:1.1;letter-spacing:.02em;text-shadow:0 1px 2px rgba(120,28,18,.35);}
+.hb-s-hashbrown .hb-wish{color:#fff7ea;margin-top:1px;font-size:9px;line-height:1.15;letter-spacing:.03em;text-shadow:0 1px 2px rgba(120,28,18,.32);}
+.hb-s-hashbrown .hb-amt{color:#fff4e4;text-shadow:none;}.hb-s-hashbrown .hb-amt .y{color:#ffe2cc;}
+.hb-s-hashbrown .hb-openview{top:30px;bottom:46px;left:18px;right:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 6px;border-radius:16px;background:#FFFBF4;border:2px solid #b07a52;box-shadow:0 8px 18px rgba(120,35,25,.22);}
+.hb-s-hashbrown .hb-openview .hb-from{color:#8a5b3e;opacity:1;font-size:10px;line-height:1.3;}
+.hb-s-hashbrown .hb-openview .hb-wish{color:#74482f;margin-top:4px;font-size:11px;line-height:1.3;}
+.hb-s-hashbrown .hb-openview .hb-amt{color:#d94732;}
+.hb-s-hashbrown .hb-openview .hb-amt .y{color:#d94732;}
+.hb-s-hashbrown .hb-foot{display:none;}
+.hb-s-hashbrown.hb-open .hb-foot{display:block;color:#ffe6d8;bottom:7px;font-size:7.5px;line-height:1;text-shadow:0 1px 2px rgba(120,28,18,.3);}
 
-/* 03 国潮祥云 */
-.hb-s-guochao{background:linear-gradient(170deg,#eb4a34 0%,#cf2c22 55%,#ae1d1c 100%);box-shadow:0 10px 22px rgba(150,45,25,.26);}
-.hb-s-guochao .hb-flap{background:linear-gradient(180deg,#12887e 0%,#0c7068 60%,#0a5f59 100%);box-shadow:0 5px 12px rgba(90,30,15,.34),inset 0 1px 0 rgba(255,255,255,.2);border-bottom:1.5px solid rgba(249,230,184,.7);}
-.hb-s-guochao .hb-seal{background:radial-gradient(circle at 35% 30%,#fffbf0 0%,#f8e9c6 58%,#e7d1a0 100%);color:#c1251f;box-shadow:0 4px 10px rgba(70,20,10,.4),0 0 0 2px #0c6e66,0 0 0 3.5px rgba(247,228,184,.84);}
-.hb-s-guochao .hb-from{color:#fff1d4;}.hb-s-guochao .hb-wish{color:#fbe7b8;letter-spacing:.08em;}
-.hb-s-guochao .hb-amt{color:#fff3d6;text-shadow:0 1px 6px rgba(100,20,8,.4);}.hb-s-guochao .hb-amt .y{color:#fbe2a9;}
-.hb-s-guochao .hb-foot{color:#ffe7ba;}
-.hb-s-guochao .hb-body-art{height:44px;}
+/* 02 灯笼高挂 */
+.hb-s-lantern{background:linear-gradient(180deg,#e8432f 0%,#cb2425 54%,#a3151b 100%);box-shadow:0 10px 22px rgba(130,20,22,.28);}
+.hb-s-lantern .hb-flap{background:linear-gradient(180deg,#ee4b38 0%,#d42f2a 56%,#b51f22 100%);box-shadow:0 5px 12px rgba(92,8,12,.36),inset 0 1px 0 rgba(255,255,255,.24);border-bottom:1.5px solid rgba(255,220,150,.66);border-radius:14px 14px 46% 46% / 14px 14px 28px 28px;}
+.hb-s-lantern .hb-deco-text{stroke-width:1;}
+.hb-s-lantern .hb-seal{background:radial-gradient(circle at 34% 28%,#fff4cc 0%,#f4d386 40%,#d5a244 74%,#a97424 100%);color:#8c171a;border-radius:0;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);box-shadow:0 4px 10px rgba(66,4,6,.46),inset 0 0 0 2.5px rgba(255,248,222,.5);}
+.hb-s-lantern .hb-from{color:#ffeac6;}.hb-s-lantern .hb-wish{color:#ffda96;}
+.hb-s-lantern .hb-amt{color:#fff0cd;text-shadow:0 1px 6px rgba(90,8,8,.42);}.hb-s-lantern .hb-amt .y{color:#ffd991;}
+.hb-s-lantern .hb-foot{color:#ffe5b9;}
 
-/* 04 暗夜黑金 */
-.hb-s-night{background:linear-gradient(165deg,#26232f 0%,#17161d 55%,#0f0e13 100%);box-shadow:0 10px 22px rgba(0,0,0,.5);}
-.hb-s-night .hb-flap{background:linear-gradient(180deg,#312d3b 0%,#1e1c25 60%,#17161d 100%);box-shadow:0 5px 12px rgba(0,0,0,.58),inset 0 1px 0 rgba(240,210,140,.14);border-bottom:1.2px solid rgba(230,195,120,.6);}
-.hb-s-night .hb-seal{background:radial-gradient(circle at 35% 30%,#3d3847 0%,#1c1a22 72%);color:#f0cf86;box-shadow:0 4px 10px rgba(0,0,0,.66),inset 0 0 0 1.2px rgba(240,207,134,.86),0 0 0 2.5px rgba(240,207,134,.22);}
-.hb-s-night .hb-from{color:#d6ccb8;}.hb-s-night .hb-wish{color:#e9c97f;letter-spacing:.1em;}
-.hb-s-night .hb-amt{color:#f4d897;text-shadow:0 1px 8px rgba(0,0,0,.6);}.hb-s-night .hb-amt .y{color:#dcb96c;}
-.hb-s-night .hb-foot{color:#c7b28a;}
+/* 03 锦鲤送福（真实参考图：红底吉伊卡哇财神白团子趴云 + 红穗子 + 開） */
+.hb-s-koi{height:286px;background:#E2483A;box-shadow:0 10px 26px rgba(150,40,25,.32);color:#FFF4E6;}
+.hb-s-koi .hb-bg-art{object-fit:cover;object-position:center top;display:block;user-select:none;-webkit-user-drag:none;}
+.hb-s-koi .hb-flap{background:transparent;box-shadow:none;border-bottom:none;border-radius:16px 16px 0 0;pointer-events:none;}
+.hb-s-koi .hb-flap-art,.hb-s-koi .hb-body-art,.hb-s-koi .hb-seal{display:none;}
+.hb-s-koi .hb-cover{top:258px;left:8px;right:8px;padding:0;}
+.hb-s-koi .hb-from{color:#fff1e4;opacity:.94;font-size:7px;line-height:1.1;letter-spacing:.02em;text-shadow:0 1px 2px rgba(120,28,18,.35);}
+.hb-s-koi .hb-wish{color:#fff7ea;margin-top:1px;font-size:9px;line-height:1.15;letter-spacing:.03em;text-shadow:0 1px 2px rgba(120,28,18,.32);}
+.hb-s-koi .hb-amt{color:#fff4e4;text-shadow:none;}.hb-s-koi .hb-amt .y{color:#ffe2cc;}
+.hb-s-koi .hb-openview{top:30px;bottom:46px;left:18px;right:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 6px;border-radius:16px;background:#FFF9F2;border:2px solid #b7634d;box-shadow:0 8px 18px rgba(120,35,25,.22);}
+.hb-s-koi .hb-openview .hb-from{color:#8e5a4b;opacity:1;font-size:10px;line-height:1.3;}
+.hb-s-koi .hb-openview .hb-wish{color:#7a4438;margin-top:4px;font-size:11px;line-height:1.3;}
+.hb-s-koi .hb-openview .hb-amt{color:#d94732;}
+.hb-s-koi .hb-openview .hb-amt .y{color:#d94732;}
+.hb-s-koi .hb-foot{display:none;}
+.hb-s-koi.hb-open .hb-foot{display:block;color:#ffe6d8;bottom:7px;font-size:7.5px;line-height:1;text-shadow:0 1px 2px rgba(120,28,18,.3);}
 
-/* 05 软萌奶油 */
-.hb-s-cute{background:linear-gradient(165deg,#ffa1b2 0%,#ff8098 55%,#f56d88 100%);box-shadow:0 10px 22px rgba(220,100,130,.28);}
-.hb-s-cute .hb-flap{background:linear-gradient(180deg,#ffe1e8 0%,#ffc8d5 62%,#ffb8c8 100%);box-shadow:0 5px 12px rgba(190,70,105,.28),inset 0 1px 0 rgba(255,255,255,.7);border-bottom:1.5px solid rgba(255,255,255,.85);}
-.hb-s-cute .hb-body{background-image:radial-gradient(rgba(255,255,255,.42) 1.4px,transparent 1.8px);background-size:19px 19px;}
-.hb-s-cute .hb-bow{position:absolute;left:50%;top:5px;transform:translateX(-50%);width:62px;height:36px;z-index:2;pointer-events:none;}
-.hb-s-cute .hb-bow svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 3px rgba(210,110,135,.18));}
-.hb-s-cute .hb-seal{background:radial-gradient(circle at 35% 30%,#ffffff 0%,#fff6f7 62%,#ffe5ea 100%);color:#e8557a;box-shadow:0 4px 10px rgba(205,90,115,.32),0 0 0 2px rgba(255,255,255,.9),inset 0 0 0 1px rgba(255,170,190,.55);}
-.hb-s-cute .hb-seal span{font-family:"PingFang SC","Hiragino Sans GB",sans-serif;font-weight:800;font-size:19px;}
-.hb-s-cute .hb-from{color:#fffafb;}.hb-s-cute .hb-wish{color:#fff3f6;}
-.hb-s-cute .hb-amt{color:#fff;text-shadow:0 1px 6px rgba(200,80,110,.32);}.hb-s-cute .hb-amt .y{color:#fff0f4;}
-.hb-s-cute .hb-foot{color:#fff7f9;}
-
-/* 06 青瓷薄荷 */
-.hb-s-mint{background:linear-gradient(165deg,#3bbca9 0%,#18948e 56%,#0c7278 100%);box-shadow:0 10px 22px rgba(20,115,110,.28);}
-.hb-s-mint .hb-flap{background:linear-gradient(180deg,#58d0bc 0%,#22a49a 60%,#129089 100%);box-shadow:0 5px 12px rgba(8,85,82,.34),inset 0 1px 0 rgba(255,255,255,.3);border-bottom:1.5px solid rgba(244,252,246,.78);}
-.hb-s-mint .hb-seal{background:radial-gradient(circle at 35% 30%,#fffef8 0%,#f3f7e8 60%,#e2ecce 100%);color:#0e7674;box-shadow:0 4px 10px rgba(6,78,76,.4),0 0 0 2px rgba(255,247,224,.92),inset 0 0 0 2px rgba(226,202,140,.5);}
-.hb-s-mint .hb-from{color:#f2fdf8;}.hb-s-mint .hb-wish{color:#fff4d4;letter-spacing:.08em;}
-.hb-s-mint .hb-amt{color:#fffbe9;text-shadow:0 1px 6px rgba(5,70,70,.4);}.hb-s-mint .hb-amt .y{color:#f7edc8;}
-.hb-s-mint .hb-foot{color:#eefbf6;}
-
-/* 软萌奶油底部装饰在卡片里会压字：隐藏 */
-.hb-s-cute .hb-body-art{display:none;}
+/* 04 海豹海报（跟悬浮小手机 · 白色海豹手机壳海报同款：冰蓝底 + 白海豹 + 气泡 + 蓝小鱼） */
+.hb-s-poster{background:linear-gradient(150deg,#eaf6ff 0%,#d8efff 52%,#bfe0fa 100%);box-shadow:0 10px 22px rgba(120,170,215,.30);color:#4a6a86;}
+.hb-s-poster .hb-flap{background:linear-gradient(160deg,#f4fbff 0%,#e2f2ff 55%,#cfe9ff 100%);box-shadow:0 4px 10px rgba(120,170,215,.22);border-bottom:3px solid #ffffff;border-radius:14px 14px 48% 48% / 14px 14px 20px 20px;}
+.hb-s-poster .hb-deco-svg{display:none;}
+.hb-s-poster .hb-seal{background:radial-gradient(circle at 34% 28%,#8fd3ff 0%,#5cb4f5 48%,#3b96e6 100%);color:#ffffff;box-shadow:0 4px 12px rgba(70,140,205,.38),0 0 0 3px #ffffff,inset 0 -2px 5px rgba(30,100,170,.25),inset 0 2px 4px rgba(255,255,255,.45);}
+.hb-s-poster .hb-from{color:#5b84a6;opacity:1;}
+.hb-s-poster .hb-wish{color:#1f78c8;font-weight:700;}
+.hb-s-poster .hb-amt{color:#1f78c8;text-shadow:none;}
+.hb-s-poster .hb-amt .y{color:#1f78c8;}
+.hb-s-poster .hb-openview .hb-from{color:#5b84a6;}
+.hb-s-poster .hb-foot{left:50%;right:auto;transform:translateX(-50%);bottom:8px;padding:2.5px 9px;border-radius:999px;background:#ffffff;border:1px solid #cfe6fb;color:#4f95d1;font-size:7.5px;letter-spacing:.1em;opacity:1;white-space:nowrap;box-shadow:0 1px 4px rgba(120,170,215,.25);}
+.hb-s-poster .hb-body-art{height:56px;}
+.hb-s-poster.hb-open .hb-flap{transform:translateY(-108%);}
 
 /* ================= 拆红包 / 详情 全屏页 ================= */
 .hb-detail-overlay{position:fixed;inset:0;z-index:9600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;animation:hbFadeIn .22s ease both;}
@@ -724,13 +941,11 @@
 .hb-detail-status{font-size:calc(13px * var(--app-font-scale,1));letter-spacing:.14em;color:var(--hb-sub,#6d5a4a);}
 
 /* 全屏背景主题（发送页 / 详情页共用） */
-.hb-bg-classic{--hb-ink:#3a2418;--hb-sub:#8a6a52;--hb-accent:#c92a24;--hb-line:rgba(160,60,40,.24);--hb-input:rgba(255,255,255,.62);--hb-btn-bg:linear-gradient(135deg,#e84a3c,#c2251f);--hb-btn-fg:#fff3d6;background:radial-gradient(120% 90% at 50% 10%,#fff6ea 0%,#f6e0dc 58%,#ecd2cf 100%);}
-.hb-bg-guochao{--hb-ink:#3a2418;--hb-sub:#8a6a52;--hb-accent:#c1251f;--hb-line:rgba(160,60,40,.24);--hb-input:rgba(255,255,255,.6);--hb-btn-bg:linear-gradient(135deg,#e64a33,#c1251f);--hb-btn-fg:#fff3d6;background:linear-gradient(160deg,#fff5e2 0%,#ffe4c5 58%,#f8d6b4 100%);}
-.hb-bg-cute{--hb-ink:#5a2a38;--hb-sub:#b06a80;--hb-accent:#e8557a;--hb-line:rgba(220,110,140,.3);--hb-input:rgba(255,255,255,.62);--hb-btn-bg:linear-gradient(135deg,#ff8fa6,#ef6a8a);--hb-btn-fg:#fff;background:linear-gradient(160deg,#fff1f4 0%,#ffe0e8 58%,#ffd5e0 100%);}
-.hb-bg-mint{--hb-ink:#12403f;--hb-sub:#4d8480;--hb-accent:#0e7674;--hb-line:rgba(20,120,115,.26);--hb-input:rgba(255,255,255,.6);--hb-btn-bg:linear-gradient(135deg,#2bb3a2,#0f807e);--hb-btn-fg:#fffbe9;background:linear-gradient(160deg,#e9fbf7 0%,#d5f2ed 58%,#c5eae4 100%);}
-.hb-bg-dragon{--hb-ink:#f5e0b2;--hb-sub:#c9a56a;--hb-accent:#e6bd6a;--hb-line:rgba(230,189,106,.4);--hb-input:rgba(0,0,0,.26);--hb-btn-bg:linear-gradient(135deg,#e8bd67,#b9872f);--hb-btn-fg:#48101b;background:radial-gradient(110% 85% at 50% 14%,#5b242c 0%,#2b1218 62%,#1c0c11 100%);}
-.hb-bg-night{--hb-ink:#f4d897;--hb-sub:#c9b993;--hb-accent:#e8c77d;--hb-line:rgba(232,199,125,.36);--hb-input:rgba(0,0,0,.3);--hb-btn-bg:linear-gradient(135deg,#f0cf86,#c79f55);--hb-btn-fg:#1c1a22;background:radial-gradient(110% 85% at 50% 18%,#302d3f 0%,#15141c 62%,#0c0b10 100%);}
-.hb-detail-overlay.hb-bg-dragon,.hb-detail-overlay.hb-bg-night{z-index:9600;}
+.hb-bg-classic{--hb-ink:#5a3328;--hb-sub:#a77f6f;--hb-accent:#e2543e;--hb-line:rgba(185,115,90,.25);--hb-input:rgba(255,255,255,.72);--hb-btn-bg:linear-gradient(135deg,#f06a4b,#d9432f);--hb-btn-fg:#fff7ea;background:linear-gradient(165deg,#fff8f1 0%,#fdeee3 58%,#f9ded0 100%);}
+.hb-bg-hashbrown{--hb-ink:#5a3828;--hb-sub:#a8755a;--hb-accent:#e85a3d;--hb-line:rgba(190,110,70,.25);--hb-input:rgba(255,255,255,.72);--hb-btn-bg:linear-gradient(135deg,#f47a4f,#e2482e);--hb-btn-fg:#fff7ea;background:linear-gradient(165deg,#fffaf2 0%,#fdf0df 58%,#fbe0c9 100%);}
+.hb-bg-lantern{--hb-ink:#48221a;--hb-sub:#96705a;--hb-accent:#cb2a24;--hb-line:rgba(170,66,44,.24);--hb-input:rgba(255,255,255,.62);--hb-btn-bg:linear-gradient(135deg,#e9483a,#c2251f);--hb-btn-fg:#fff3d6;background:linear-gradient(165deg,#fff7ec 0%,#f9e3d3 58%,#f2d0be 100%);}
+.hb-bg-koi{--hb-ink:#56251c;--hb-sub:#a5685a;--hb-accent:#d8432d;--hb-line:rgba(190,80,60,.28);--hb-input:rgba(255,255,255,.66);--hb-btn-bg:linear-gradient(135deg,#ec5b42,#cf3625);--hb-btn-fg:#fff3e4;background:linear-gradient(168deg,#fff4ea 0%,#fbe0d2 56%,#f6c9b7 100%);}
+.hb-bg-poster{--hb-ink:#3f627e;--hb-sub:#7ea3c0;--hb-accent:#2f8fe0;--hb-line:rgba(110,165,210,.3);--hb-input:rgba(255,255,255,.72);--hb-btn-bg:linear-gradient(135deg,#7cc8ff,#3f9df0);--hb-btn-fg:#ffffff;background:linear-gradient(160deg,#f4fbff 0%,#e2f2ff 56%,#cfe9ff 100%);}
 
 /* ================= 发红包全屏页 ================= */
 .hb-send-overlay{position:fixed;inset:0;z-index:9500;display:flex;flex-direction:column;align-items:center;color:var(--hb-ink,#2a211b);overflow:hidden;animation:hbFadeIn .22s ease both;padding-bottom:env(safe-area-inset-bottom,0px);}
@@ -771,12 +986,38 @@
 .hb-pwd-blank{background:#f7f7f7;pointer-events:none;}
 .hb-pwd-blank:active{background:#f7f7f7;}
 .hb-pwd-del svg{display:block;color:#111;}
+
+/* ================= 个人红包样式选择页 ================= */
+.hb-style-picker-overlay{position:fixed;inset:0;z-index:9800;background:#f7f3ee;display:flex;flex-direction:column;color:#2a211b;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;animation:hbFadeIn .2s ease both;padding-bottom:env(safe-area-inset-bottom,0px);}
+.hb-picker-top{width:100%;max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px;}
+.hb-picker-back{width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,.85);color:#3a2c22;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 8px rgba(90,60,40,.08);}
+.hb-picker-back:active{transform:scale(.92);}
+.hb-picker-title{font-size:17px;font-weight:700;letter-spacing:.06em;color:#2a211b;}
+.hb-picker-top-space{width:40px;height:40px;}
+.hb-picker-scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 16px 28px;}
+.hb-picker-grid{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.hb-picker-item{position:relative;border:2px solid transparent;background:#fff;border-radius:20px;padding:12px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;box-shadow:0 4px 16px rgba(100,60,40,.08);font:inherit;color:inherit;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease;-webkit-tap-highlight-color:transparent;appearance:none;-webkit-appearance:none;}
+.hb-picker-item:active{transform:scale(.98);}
+.hb-picker-item.on{border-color:#e2543e;box-shadow:0 8px 22px rgba(226,84,62,.18);}
+.hb-picker-thumb{width:100%;height:206px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;}
+.hb-picker-thumb .hb-pkt{zoom:.68;cursor:default;pointer-events:none;box-shadow:0 8px 20px rgba(30,12,10,.2);}
+.hb-picker-thumb .hb-pkt:active{transform:none;}
+.hb-picker-name{font-size:calc(14px * var(--app-font-scale,1));font-weight:600;color:#3a2c22;line-height:1.2;}
+.hb-picker-check{position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:50%;background:#e2543e;color:#fff;display:none;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(200,60,40,.3);}
+.hb-picker-check svg{width:13px;height:13px;display:block;}
+.hb-picker-item.on .hb-picker-check{display:flex;}
+@media (min-width:520px){.hb-picker-thumb .hb-pkt{zoom:.78;}.hb-picker-thumb{height:238px;}}
 `;
         document.head.appendChild(st);
     }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', injectCss);
-    } else {
+    function initHongbao() {
         injectCss();
+        bindStyleSettingEntries();
+        refreshStyleSettingLabels();
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initHongbao);
+    } else {
+        initHongbao();
     }
 })();

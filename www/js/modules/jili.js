@@ -206,11 +206,9 @@
     var rows = [acctRowHTML("me", st.userName || "我", "个人账号", false)];
     teamAccounts().forEach(function (t) { rows.push(acctRowHTML(t.id, t.name, "全体账号", true)); });
     var html = titlebar("切换账号") + '<div class="jl-scroll">' +
-      '<p class="jl-hint" style="padding:0 16px">切换后，叽哩主页、空间、投稿、动态和直播都会使用这个账号。</p>' +
       '<div class="jl-secthead" style="padding:0 16px;margin-top:14px"><b>当前用户的叽哩账号</b></div>' +
       rows.join("") +
       '<button class="jl-widetile" data-jili-action="teamNew"><b>＋ 新增共创账号</b><span>选择多名角色，共同经营一个整体账号</span></button>' +
-      '<p class="jl-hint" style="padding:14px 16px">个人号和共创号只存在于当前用户内，彼此不会串数据。</p>' +
       "</div>";
     pushOv("acct", html, 40);
   }
@@ -253,7 +251,6 @@
         '<div class="jl-field" style="margin:0 16px 12px"><label>账号简介</label>' +
         '<textarea id="jili-team-intro" rows="3" placeholder="介绍一下这个账号">' + esc(t.persona || "") + "</textarea></div>" +
         '<div class="jl-secthead" style="padding:0 16px"><b>内部成员</b><span>' + memberIds.length + " 位角色</span></div>" +
-        '<p class="jl-hint" style="padding:0 16px">可以同时选择多名角色；你作为创建者固定在账号内。</p>' +
         '<div style="margin:8px 0">' + ownerRow + memberRows + "</div>" +
         '<div class="jili-btnrow" style="padding:8px 16px"><button class="jl-btn" style="flex:1" data-jili-action="teamSave">' + (isNew ? "创建账号" : "保存修改") + "</button></div>" +
         (!isNew ? '<div class="jili-btnrow" style="padding:0 16px 20px"><button class="jl-btn ghost" style="flex:1" data-jili-action="teamDel" data-id="' + esc(TEAM_EDIT_ID) + '">删除全体账号</button></div>' : "") +
@@ -269,10 +266,8 @@
           '<span class="jl-tagline">' + (String(t2.id) === String(pubId()) ? "当前使用中" : "管理") + "</span></div>";
       }).join("");
       var html2 = titlebar("管理账号") + '<div class="jl-scroll">' +
-        '<p class="jl-hint" style="padding:0 16px">像群聊一样选择多名成员，对外则以一个完整账号共同经营。</p>' +
         (rows ? '<div style="margin:8px 0">' + rows + "</div>" : '<p class="jl-hint" style="padding:0 16px">还没有全体账号</p>') +
         '<div class="jili-btnrow" style="padding:4px 16px"><button class="jl-btn" style="flex:1" data-jili-action="teamNewEdit">＋ 新建全体账号</button></div>' +
-        '<p class="jl-hint" style="padding:14px 16px">账号与记忆只属于当前用户的世界线。</p>' +
         "</div>";
       if (d) d.innerHTML = html2; else pushOv("team", html2, 41);
     }
@@ -1183,7 +1178,7 @@
     var tags = (s.styles || []).slice(0, 6);
     var html = titlebar("影片详情") + '<div class="jl-scroll jlb-page">' +
       '<div class="jlb-hero"><span class="jlb-poster big">' +
-      (s.cover ? '<img src="' + esc(s.cover) + '" alt="">' : "") + "</span>" +
+      (s.cover ? '<img loading="lazy" decoding="async" src="' + esc(s.cover) + '" alt="">' : "") + "</span>" +
       '<div class="jlb-heroinfo"><b class="jlb-title">' + esc(s.title) + "</b>" +
       (s.totalDesc ? '<span class="jlb-orig jl-one">' + esc(s.totalDesc) + "</span>" : "") +
       (s.score ? '<span class="jlb-score"><b>' + Number(s.score).toFixed(1) + "</b>" + (s.scoreCount ? "<span>" + fmtN(s.scoreCount) + " 人评分</span>" : "") + "</span>" : "") +
@@ -1234,18 +1229,18 @@
       ? '<p class="jl-hint">本次放映：' + esc(preset.title || "") + "</p>"
       : '<div class="jl-field" data-src="file"><label>选择视频文件</label>' +
         '<input id="jili-screening-file" type="file" accept="video/*" style="height:auto;padding:8px">' +
-        '<span class="jl-hint">只在本机播放，不会上传。</span></div>' +
+        '</div>' +
         '<div class="jl-field" data-src="link" hidden><label>视频链接</label>' +
         '<input id="jili-screening-link" type="url" placeholder="https://（支持 B 站视频 BV 链接或直链 mp4）">' +
-        '<span class="jl-hint">B 站 / YouTube 链接会内嵌播放器；mp4 直链直接播放。</span></div>';
+        '</div>';
     var titleField = preset ? "" :
       '<label class="jl-field">标题<input id="jili-screening-title" placeholder="这部片子叫什么（AI 会以此聊天）">' +
-      '<span class="jl-hint">留空则自动使用文件名或链接标题。</span></label>';
+      '</label>';
     var html = titlebar(preset ? "一起看" : "一起看 · 新的放映") + '<div class="jl-scroll" style="background:var(--jl-card)">' +
       '<div style="padding:16px var(--jl-g) 24px">' +
       (preset && preset.resume ? '<div class="jl-genbox"><span>上次看到 ' + fmtD(preset.resume) + "，这次接着聊。</span></div>" : "") +
       srcTabs + srcField + titleField +
-      '<div class="jl-field"><label>和谁一起看</label><span class="jl-hint">选 1-3 个角色，他们会边看边和你聊。</span>' +
+      '<div class="jl-field"><label>和谁一起看</label>' +
       '<div id="jili-screening-chars">' + screenCharsHTML(SCR_SEL) + "</div></div>" +
       '<label class="jl-crow" style="grid-template-columns:1fr auto;cursor:pointer;margin-bottom:12px">' +
       "<span><b>看过这部</b><span style=\"display:block;line-height:1.5;margin-top:2px\">看过的话 TA 们可以说「等这段」，但不会主动剧透。</span></span>" +
@@ -2498,8 +2493,8 @@
       }
       if (m.kind === "image") {
         parts.push(m.from === "me"
-          ? '<div class="jl-msg me"><div class="b jl-dm-imagebubble"><img class="jl-dm-image" src="' + esc(m.data) + '" alt="图片消息"></div>' + avHTML(meIdentity(), 36) + "</div>"
-          : '<div class="jl-msg">' + avHTML(cr, 36) + '<div class="b jl-dm-imagebubble"><img class="jl-dm-image" src="' + esc(m.data) + '" alt="图片消息"></div></div>');
+          ? '<div class="jl-msg me"><div class="b jl-dm-imagebubble"><img loading="lazy" decoding="async" class="jl-dm-image" src="' + esc(m.data) + '" alt="图片消息"></div>' + avHTML(meIdentity(), 36) + "</div>"
+          : '<div class="jl-msg">' + avHTML(cr, 36) + '<div class="b jl-dm-imagebubble"><img loading="lazy" decoding="async" class="jl-dm-image" src="' + esc(m.data) + '" alt="图片消息"></div></div>');
       } else if (m.kind === "video" || m.kind === "live") {
         var meta = m.meta || {};
         var cardIn = '<span class="jili-dmcard-c" style="' + coverStyle(meta.seed || cid) + '"><i class="jili-cd">' + (m.kind === "live" ? "直播" : fmtD(meta.dur || meta.durationSec || 0)) + "</i></span><span class='ttl'>" + esc(meta.title || "") + "</span>";
@@ -3506,13 +3501,12 @@
       h += '<div class="up-sub">选择视频（可选）</div>' +
         '<label class="up-file"><span class="up-filebtn">选取文件</span><span class="up-fname">' + esc(u.videoInfo ? u.videoInfo.name : "未选择文件") + "</span>" +
         '<input type="file" accept="video/*" data-jili-upload="video"></label>' +
-        '<p class="up-hint">会读取时长并截几张画面，让观众「看到」内容；视频文件本身不存进 App；站内以图文版展示。</p>' +
         (u.reading ? '<p class="up-hint">正在读取视频画面…</p>' : "");
     } else if (u.srcTab === "link") {
       h += '<div class="up-sub">视频链接</div>' +
         '<input id="jili-up-link" class="up-in" value="' + esc(u.link || "") + '" placeholder="粘贴视频直链">' +
         '<button type="button" class="jl-btn sm up-read" data-jili-action="uploadReadLink">读取画面</button>' +
-        '<p class="up-hint">' + (u.videoInfo ? "已读取 " + fmtD(u.videoInfo.durationSec) + " · " + u.videoInfo.frames.length + " 张画面" : "会尝试读取时长并截取封面画面。") + "</p>";
+        (u.videoInfo ? '<p class="up-hint">已读取 ' + fmtD(u.videoInfo.durationSec) + " · " + u.videoInfo.frames.length + " 张画面</p>" : "");
     } else {
       h += '<div class="up-sub">图片分镜</div>' +
         '<div class="up-board">' + (u.boardCells || []).map(function (c, i) {
@@ -3559,7 +3553,7 @@
     /* 分镜 / 字幕 */
     h += '<div class="up-group"><div class="up-gt">分镜 / 字幕（可选）</div>' +
       '<textarea id="jili-up-script" class="up-ta up-script" rows="5" placeholder="一行一句，按顺序平均分布在视频里">' + esc(u.scriptText || "") + "</textarea>" +
-      '<p class="up-hint">不写的话，「发布并看观众反应」会按画面和简介帮你补分镜。</p></div>';
+      '</div>';
 
     /* 背景音乐 */
     h += '<div class="up-group"><div class="up-gt">背景音乐</div>' +
@@ -5018,7 +5012,7 @@
       '<div class="jl-chips" style="margin-top:8px">佣金档：' + SHOP_COMMS.map(function (n) {
         return '<button type="button" class="jl-comm' + ((shop ? shop.commission : 20) === n ? " on" : "") + '" data-jili-action="shopCommPick" data-id="' + n + '">' + n + "%</button>";
       }).join("") + "</div>" +
-      '<p class="jl-hint">佣金 = 本场成交额 × 比例，下播后自动结算到钱包。商品库存每场重置。</p></div>';
+      '</div>';
   }
   function readLiveShopForm(root) {
     var on = $("#jili-live-shopon", root);
@@ -5959,7 +5953,7 @@
     } else if (sel.tab === "guard") {
       var f = st.fanships[cid];
       var myActive = guardActive(cid);
-      body = '<div class="jlv-ghint">开通大航海后，弹幕自带专属灯牌，主播更容易看到你，私信时 TA 也知道你是舰上的人。</div>' +
+      body = '' +
         (myActive ? '<div class="jlv-ghint">当前：「' + GUARD_NAME[myActive.guard] + '」· 剩余 ' + Math.max(1, Math.ceil(((myActive.guardUntil || Date.now()) - Date.now()) / 86400000)) + ' 天</div>' : "") +
         '<div class="jlv-gifts">' + LIVE_GUARDS.map(function (gd) {
           return '<button class="tier-big" data-jili-action="guardBuy" data-id="' + gd.id + '">' +
@@ -5968,7 +5962,7 @@
         }).join("") + '</div>' +
         '<div class="jlv-gfoot"><button class="rc" data-jili-action="rechargeOpen">充值</button><span class="bal">叽币 ' + fmtN(st.jibi || 0) + '</span><span class="jl-one" style="opacity:.7;font-size:calc(12px * var(--app-font-scale, 1))">上舰有效期 30 天</span></div>';
     } else {
-      body = '<div class="jlv-ghint">醒目留言会置顶在弹幕最上方，主播一定会看到。</div>' +
+      body = '' +
         '<div class="jl-chips">' + SC_TIERS.map(function (t) {
           return '<button class="' + (sel.scPrice === t.price ? "on" : "") + '" data-jili-action="scPrice" data-id="' + t.price + '">¥' + t.price + ' · ' + (t.price * 10) + ' 叽币</button>';
         }).join("") + '</div>' +
@@ -6071,7 +6065,6 @@
         }).join("");
       }
       body = seg +
-        '<div class="jlv-aud-tip">投喂礼物、发醒目留言、上舰都能获得贡献值；每发一条弹幕 +1。</div>' +
         '<div class="jlv-aud-list">' + rows + '</div>' +
         '<div class="jlv-aud-foot"><span class="fleet">在线 ' + fmtN(liveP.viewers) + ' 人</span><span class="slogan">点亮灯牌，成为 TA 的守护</span><button data-jili-action="audGuardGo">上船领回馈</button></div>';
     } else {

@@ -303,7 +303,9 @@
     if (!boot()) {
         const t = setInterval(() => { if (boot()) clearInterval(t); }, 500);
     }
-    setInterval(() => { if (screen()) { installBindingGuard(); stripHints(); } }, 1200);
+    // 只在 X 页面开着时守「正在关注」页；退出 X 自动停
+    if (window.__xLoopWhenActive) window.__xLoopWhenActive(function () { installBindingGuard(); stripHints(); }, 1200);
+    else setInterval(() => { if (screen()) { installBindingGuard(); stripHints(); } }, 1200);
 
     window.__xOpenFollowingPage = openPage;
     window.__xFollowingApi = { open: openPage, close: closePage, refresh, loadList };
