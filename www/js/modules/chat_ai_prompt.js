@@ -775,6 +775,11 @@ v) 更新签名：[${character.realName}更新了个性签名：xxx]。`;
         prompt = SysBlocks.apply(prompt, character, 'online_solo');
     }
 
+    // 养崽：角色在养崽功能里第一次确认「一起养崽」后，从那时起知道这是两个人共同养的电子宠物
+    if (window.CrabNurseryCore && typeof window.CrabNurseryCore.chatPromptBlock === 'function') {
+        try { prompt += window.CrabNurseryCore.chatPromptBlock(character) || ''; } catch (e) { /* ignore */ }
+    }
+
     // 尾部锁定：整段提示词的最后，模型最后看到的内容
     if (typeof buildChatPresetPromptSection === 'function') {
         prompt += buildChatPresetPromptSection(character, 'online_solo', 'tail');

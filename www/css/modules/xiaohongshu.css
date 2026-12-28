@@ -74,7 +74,7 @@
   height: 32px;
   flex: none;
   color: #1a1a1a;
-  pointer-events: none; /* 点透给顶栏：不挡左上角双击返回主屏幕 */
+  pointer-events: none; /* 点透给顶栏：不挡左上角单击返回主屏幕 */
 }
 
 /* 左上角气泡图标缩小一点（26 -> 22） */
@@ -5183,6 +5183,66 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
   opacity: 0.75;
 }
 
+/* Character emoji permission — 角色表情（设置页 · 参与角色分组内） */
+.xhs-settings-emoji-block {
+  margin-top: 16px;
+}
+.xhs-settings-emoji-list {
+  display: flex;
+  flex-direction: column;
+}
+.xhs-settings-emoji-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid #f0f1f3;
+}
+.xhs-settings-emoji-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(15px * var(--app-text-scale, 1));
+  font-weight: 500;
+  color: #14161a;
+}
+.xhs-settings-emoji-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #4a4f57;
+  font: inherit;
+  font-size: calc(13px * var(--app-text-scale, 1));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.xhs-settings-emoji-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #cfd3d9;
+  border-radius: 6px;
+  background: transparent;
+  color: transparent;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  box-sizing: border-box;
+}
+.xhs-settings-emoji-check.is-checked .xhs-settings-emoji-box {
+  background: #ff2442;
+  border-color: #ff2442;
+  color: #ffffff;
+}
+
 .xhs-settings-toggle-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -7102,6 +7162,16 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
 .xhs-image-viewer-close:active { transform: scale(0.96); }
 @keyframes xhsImageViewerFade { from { opacity: 0; } to { opacity: 1; } }
 
+/* 评论输入展开时遮住整页：点输入栏外的任意位置只收起输入，不误触图片描述 */
+.xhs-comment-dismiss-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 129;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 /* 设置页：图片库 */
 .xhs-settings-library-card {
   margin-bottom: 12px;
@@ -8204,6 +8274,7 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
 
 .xhs-settings-page .xhs-settings-toggle-row,
 .xhs-settings-page .xhs-settings-follow-row,
+.xhs-settings-page .xhs-settings-emoji-row,
 .xhs-settings-page .xhs-settings-disliked-row {
   background: transparent !important;
   border-radius: 0 !important;
@@ -8215,6 +8286,7 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
 .xhs-settings-page .xhs-settings-disliked-row { padding: 8px 0 !important; }
 .xhs-settings-page .xhs-settings-toggle-row strong,
 .xhs-settings-page .xhs-settings-follow-titles strong,
+.xhs-settings-page .xhs-settings-emoji-name,
 .xhs-settings-page .xhs-settings-disliked-text strong,
 .xhs-settings-page .xhs-settings-edit-participants button { color: var(--xhs-set-text) !important; }
 .xhs-settings-page .xhs-settings-follow-titles em,
@@ -8228,6 +8300,9 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
 .xhs-settings-page .xhs-settings-edit-participants button.is-selected > em { color: var(--xhs-set-text) !important; }
 .xhs-settings-page .xhs-settings-follow-btn.is-mutual,
 .xhs-settings-page .xhs-settings-follow-btn.is-following { background: var(--xhs-set-field) !important; color: var(--xhs-set-sub) !important; }
+.xhs-settings-page .xhs-settings-emoji-check { color: var(--xhs-set-sub) !important; }
+.xhs-settings-page .xhs-settings-emoji-box { border-color: var(--xhs-set-chevron) !important; background: transparent !important; color: transparent !important; }
+.xhs-settings-page .xhs-settings-emoji-check.is-checked .xhs-settings-emoji-box { background: #ff2442 !important; border-color: #ff2442 !important; color: #ffffff !important; }
 .xhs-settings-page .xhs-settings-disliked-remove { background: var(--xhs-set-field) !important; color: var(--xhs-set-sub) !important; }
 .xhs-settings-page .xhs-toggle { background: #d6dae0 !important; }
 .xhs-theme-dark .xhs-settings-page .xhs-toggle { background: #3a3f48 !important; }

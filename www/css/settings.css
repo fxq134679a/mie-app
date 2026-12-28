@@ -217,6 +217,11 @@ input:checked + .kkt-slider:before {
     transform: translateX(20px);
 }
 
+/* 角色设置 → 功能：开关开启态改为黑色 */
+#chat-settings-screen #setting-tab-func input:checked + .kkt-slider {
+    background-color: #111111 !important;
+}
+
 /* 小头像预览 */
 .kkt-small-avatar {
     width: 32px;
@@ -5518,93 +5523,8 @@ body.a-mode #chat-settings-screen .b-only-item { display: none !important; }
 #api-settings-screen .kkt-subgroup-head { border-bottom: 1px solid var(--gl-line, #f0f0f0) !important; }
 
 /* ============================================================
-   MiniMax 语音设置：声音模型「拉取」按钮 + 模型选择面板
+   MiniMax 语音设置：模型拉取按钮 + 系统原生下拉框（与 API 设置一致）
    ============================================================ */
-#api-settings-screen #minimax-model-pull {
-    flex: 0 0 28px;
-    width: 28px;
-    height: 28px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, .95);
-    background: rgba(255, 255, 255, .72);
-    color: #1a1a1a;
-    box-shadow: 0 1px 3px rgba(33, 28, 32, .1);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
-#api-settings-screen #minimax-model-pull svg { width: 15px; height: 15px; }
-#api-settings-screen #minimax-model-pull:active { transform: scale(.93); }
-#api-settings-screen #minimax-model-pull.is-loading svg { animation: mm-pull-spin .9s linear infinite; }
-@keyframes mm-pull-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-
-.mm-model-sheet {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    background: rgba(0, 0, 0, .26);
-}
-.mm-model-panel {
-    width: min(430px, 100%);
-    max-height: 64vh;
-    overflow-y: auto;
-    padding: 14px 14px 20px;
-    border-radius: 22px 22px 0 0;
-    background: rgba(250, 249, 251, .985);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    box-shadow: 0 -10px 34px rgba(0, 0, 0, .2);
-}
-.mm-model-panel h4 {
-    margin: 4px 4px 12px;
-    font-size: calc(15px * var(--app-font-scale, 1));
-    font-weight: 700;
-    color: #1a1a1a;
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-}
-.mm-model-panel h4 .mm-model-note {
-    font-size: calc(11px * var(--app-font-scale, 1));
-    font-weight: 400;
-    color: #8a857c;
-}
-.mm-model-item {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 12px 14px;
-    margin-bottom: 8px;
-    border-radius: 14px;
-    border: 1px solid rgba(0, 0, 0, .07);
-    background: #fff;
-    color: #1a1a1a;
-    font-size: calc(13px * var(--app-font-scale, 1));
-    text-align: left;
-    cursor: pointer;
-}
-.mm-model-item.is-cur { border-color: #111; box-shadow: inset 0 0 0 1px #111; }
-.mm-model-item .mm-model-id { font-weight: 600; }
-.mm-model-item .mm-model-tag { font-size: calc(11px * var(--app-font-scale, 1)); color: #8a857c; }
-.mm-model-cancel {
-    width: 100%;
-    margin-top: 4px;
-    padding: 12px;
-    border: none;
-    border-radius: 14px;
-    background: rgba(0, 0, 0, .06);
-    color: #1a1a1a;
-    font-size: calc(13.5px * var(--app-font-scale, 1));
-    cursor: pointer;
-}
 
 /* ============================================================
    角色语音设置：音色ID 与环境音同一行对齐 / ASMR 黑白开关

@@ -656,10 +656,10 @@ function setupApiSettingsApp() {
 }
 
 function getDefaultSecondaryApiRoutes() {
-    // journal = 微信底部「总结」；charProfile = 微信 Friends 页角色档案生成；
+    // journal = 手动/范围总结；autoJournal = 自动总结；charProfile = 微信 Friends 页角色档案生成；
     // coupleTrip = 情侣空间行程生成；
     // xDm/xTweets/xComments/xSearch = 推特 APP 内各生成点
-    return { journal: false, charProfile: false, coupleTrip: false, xDm: false, xTweets: false, xComments: false, xSearch: false };
+    return { journal: false, autoJournal: false, charProfile: false, coupleTrip: false, xDm: false, xTweets: false, xComments: false, xSearch: false };
 }
 
 function readSecondaryApiSettings() {
@@ -721,8 +721,8 @@ function setupSecondaryApiSettings() {
     const toggleRow = document.getElementById('secondary-api-toggle-row');
     const collapseArrow = document.getElementById('secondary-api-collapse-arrow');
     const COLLAPSE_KEY = 'uwu_secondary_api_panel';
-    let panelCollapsed = false;
-    try { panelCollapsed = localStorage.getItem(COLLAPSE_KEY) === '1'; } catch (e) {}
+    let panelCollapsed = true;
+    try { localStorage.removeItem(COLLAPSE_KEY); } catch (e) {}
 
     // 面板显隐 = 副 API 已启用 且 未被手动折叠（点击「启用副 API」行可切换折叠）
     const applyPanelState = () => {
@@ -731,7 +731,10 @@ function setupSecondaryApiSettings() {
     };
     window.__toggleSecondaryApiPanel = () => {
         panelCollapsed = !panelCollapsed;
-        try { localStorage.setItem(COLLAPSE_KEY, panelCollapsed ? '1' : '0'); } catch (err) {}
+        applyPanelState();
+    };
+    window.__resetSecondaryApiPanel = () => {
+        panelCollapsed = true;
         applyPanelState();
     };
     applyPanelState();
@@ -790,10 +793,9 @@ function setupSecondaryApiSettings() {
     if (enabledEl.dataset.listenerBound === 'true') return;
     enabledEl.dataset.listenerBound = 'true';
     enabledEl.addEventListener('change', () => {
-        // 打开开关时自动展开面板
+        // 打开开关时自动展开面板（只限本次，刷新/重进仍默认收起）
         if (enabledEl.checked) {
             panelCollapsed = false;
-            try { localStorage.setItem(COLLAPSE_KEY, '0'); } catch (err) {}
         }
         applyPanelState();
     });
@@ -1042,25 +1044,23 @@ function importApiPresets() {
 
 /* ===== 设置页可折叠分组 ===== */
 (function () {
-    const KEY = 'uwu_api_collapse';
+    const LEGACY_KEY = 'uwu_api_collapse';
 
-    function store() {
-        try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
-    }
-
-    function applyState() {
+    function collapseAll() {
         const screen = document.getElementById('api-settings-screen');
         if (!screen) return;
-        const state = store();
         screen.querySelectorAll('.kkt-collapsible[data-collapse-key]').forEach(group => {
-            group.classList.toggle('collapsed', state[group.dataset.collapseKey] !== true);
+            group.classList.add('collapsed');
         });
     }
 
     function init() {
-        applyState();
+        // 不跨刷新保留展开状态：每次加载/进入设置 App 都默认收起
+        try { localStorage.removeItem(LEGACY_KEY); } catch (err) {}
+        collapseAll();
         const screen = document.getElementById('api-settings-screen');
-        if (!screen) return;
+        if (!screen || screen.dataset.collapseInit === '1') return;
+        screen.dataset.collapseInit = '1';
         screen.addEventListener('click', (e) => {
             const head = e.target.closest('.kkt-collapse-head');
             if (!head) return;
@@ -1068,12 +1068,13 @@ function importApiPresets() {
             if (e.target.closest('.kkt-switch, input, button, select, textarea, a')) return;
             const group = head.closest('.kkt-collapsible');
             if (!group || !group.dataset.collapseKey) return;
-            const willOpen = group.classList.contains('collapsed');
-            group.classList.toggle('collapsed', !willOpen);
-            const s = store();
-            s[group.dataset.collapseKey] = willOpen;
-            try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (err) {}
+            group.classList.toggle('collapsed');
         });
+        new MutationObserver(() => {
+            if (!screen.classList.contains('active')) return;
+            collapseAll();
+            if (typeof window.__resetSecondaryApiPanel === 'function') window.__resetSecondaryApiPanel();
+        }).observe(screen, { attributes: true, attributeFilter: ['class'] });
     }
 
     if (document.readyState === 'loading') {
@@ -1081,6 +1082,7 @@ function importApiPresets() {
     } else {
         init();
     }
+    window.__collapseApiSettingsGroups = collapseAll;
 })();
 
 // iOS 表单提交与开关的委托兜底

@@ -376,6 +376,8 @@
         profileTab: "notes",
         selectedNoteId: null,
         busy: "idle",
+        busyLabel: "",
+        followGenProgress: null,
         imageMap: {},
         imageLibrary: [],
         imageViewerIndex: null,
@@ -387,6 +389,7 @@
         commentDraft: "",
         replyTarget: null,
         commentComposerFocused: false,
+        commentComposerDismissed: false,
         commentEmojiOpen: false,
         commentEmojiCategory: "all",
         commentRecentEmojis: null,
@@ -788,8 +791,30 @@
         };
     }
     function commentComposerExpanded() {
+        if (S.commentComposerDismissed) return false;
         return S.commentComposerFocused || Boolean(S.commentDraft.trim()) || Boolean(S.replyTarget)
             || S.commentEmojiOpen || S.commentMentionOpen;
+    }
+    function dismissCommentComposer() {
+        S.commentComposerFocused = false;
+        S.commentEmojiOpen = false;
+        S.commentMentionOpen = false;
+        S.commentComposerDismissed = true;
+        var active = document.activeElement;
+        if (active && active.getAttribute && active.getAttribute("data-field") === "comment-draft" && typeof active.blur === "function") {
+            try { active.blur(); } catch (error) { /* ignore */ }
+        }
+        renderScreens();
+    }
+    function blurCommentDraftInputs() {
+        var active = document.activeElement;
+        if (active && typeof active.blur === "function" && (!active.getAttribute || active.getAttribute("data-field") === "comment-draft" || (active.closest && active.closest(".xhs-comment-sheet")))) {
+            try { active.blur(); } catch (error) { /* ignore */ }
+        }
+        var inputs = document.querySelectorAll("#xiaohongshu-screen [data-field=\"comment-draft\"]");
+        for (var index = 0; index < inputs.length; index += 1) {
+            try { inputs[index].blur(); } catch (error) { /* ignore */ }
+        }
     }
     function getNotificationNote(notice) {
         if (!notice.noteId) return null;
@@ -1891,7 +1916,7 @@
         var visible = S.selectedTab !== "profile" && !S.selectedNoteId && !S.selectedDmThreadId;
         appbar.style.display = visible ? "" : "none";
         if (!visible) return;
-        // 首页左上角不再显示返回按钮：改为显示与图片一致的气泡图标（装饰，不可点），双击页面左上角返回主屏幕
+        // 首页左上角不再显示返回按钮：改为显示与图片一致的气泡图标（装饰，不可点），单击页面左上角返回主屏幕
         var backBtn = appbar.querySelector(".cp-float-back");
         var hideBack = S.selectedTab === "home";
         if (backBtn) {
@@ -1948,12 +1973,12 @@
             text.textContent = "";
             return;
         }
-        var label = S.busy === "npc-feed" ? "正在生成帖子内容"
+        var label = S.busyLabel || (S.busy === "npc-feed" ? "正在生成帖子内容"
             : S.busy === "character-activity" ? "正在生成角色互动内容"
             : S.busy === "publish" ? "正在发布笔记"
             : S.busy === "comment-reply" || S.busy === "mention-reply" ? "正在生成回复内容"
             : S.busy === "dm-reply" ? "正在生成私信回复"
-            : "正在生成互动内容";
+            : "正在生成互动内容");
         text.textContent = label;
         indicator.style.display = "";
     }
@@ -2124,6 +2149,8 @@
         var account = makeAccountFromNote(note);
         var following = isFollowingAccount(account);
         var expanded = commentComposerExpanded();
+        var dismissLayer = el("xhs-comment-dismiss-layer");
+        if (dismissLayer) dismissLayer.style.display = (expanded && S.imageViewerIndex == null) ? "" : "none";
         var html = '<div class="cp-xhs-note-detail-header">'
             + '<button type="button" class="cp-xhs-detail-back" data-action="detail-back" aria-label="返回">' + icon("chevronLeft", 24, 2.1) + '</button>'
             + '<div class="cp-xhs-detail-author-info">'
@@ -2914,6 +2941,25 @@
                     + '<span>' + (character.avatar ? '<img loading="lazy" decoding="async" src="' + esc(character.avatar) + '" alt="" />' : esc((character.name || "?").slice(0, 1))) + '</span>'
                     + '<em>' + esc(character.name) + '</em></button>';
             }).join("");
+        var emojiAllowedIds = Array.isArray(draft.characterEmojiAllowedIds) ? draft.characterEmojiAllowedIds : [];
+        var emojiAllowedSet = new Set(emojiAllowedIds);
+        var emojiRows = S.characters.length === 0
+            ? '<span class="xhs-settings-edit-participants-empty">暂无角色</span>'
+            : S.characters.map(function (character) {
+                var allowed = emojiAllowedSet.has(String(character.id));
+                var displayName = resolveCharacterXiaohongshuDisplayName(character);
+                return '<div class="xhs-settings-emoji-row" data-character-id="' + esc(character.id) + '">'
+                    + '<span class="xhs-settings-follow-avatar">' + (character.avatar ? '<img loading="lazy" decoding="async" src="' + esc(character.avatar) + '" alt="" />' : esc((displayName || "?").slice(0, 1))) + '</span>'
+                    + '<span class="xhs-settings-emoji-name">' + esc(displayName) + '</span>'
+                    + '<button type="button" class="xhs-settings-emoji-check' + (allowed ? " is-checked" : "") + '" data-action="settings-character-emoji" data-id="' + esc(character.id) + '" role="checkbox" aria-checked="' + (allowed ? "true" : "false") + '" aria-label="' + esc(displayName) + ' 小红书表情">'
+                    + '<span class="xhs-settings-emoji-box">' + (allowed ? '✓' : '') + '</span>'
+                    + '<span>小红书表情</span></button>'
+                    + '</div>';
+            }).join("");
+        var emojiBlock = '<div class="xhs-settings-emoji-block">'
+            + '<div class="xhs-settings-follow-label">角色表情</div>'
+            + '<div class="xhs-settings-emoji-list">' + emojiRows + '</div>'
+            + '</div>';
         var probabilityValue = draft.sendToCharacterProbability;
         var probabilityShown = (probabilityValue === "" || probabilityValue == null) ? 0 : probabilityValue;
         var bilingualOn = draft.bilingualTranslationEnabled !== false;
@@ -3021,7 +3067,7 @@
                 + toggleRow("双语翻译", bilingualOn, "bilingualTranslationEnabled")
                 + toggleRow("折叠翻译", collapseOn, "collapseBilingualTranslation")
                 + '</div>',
-            participants: '<div class="xhs-settings-edit-participants">' + participants + '</div>',
+            participants: '<div class="xhs-settings-edit-participants">' + participants + '</div>' + emojiBlock,
             prompts: '<div class="xhs-settings-prompt-list">'
                 + prompts.map(function (prompt) {
                     var isOpen = Boolean(S.expandedPrompts[prompt.key]);
@@ -3207,6 +3253,8 @@
         var note = selectedNote();
         var showVideo = Boolean(note && note.type === "video");
         var showDetail = Boolean(note && note.type !== "video");
+        var dismissLayer = el("xhs-comment-dismiss-layer");
+        if (dismissLayer) dismissLayer.style.display = (showDetail && commentComposerExpanded() && S.imageViewerIndex == null) ? "" : "none";
         var showMain = !showDm && !showVideo && !showDetail;
         if (dm) dm.style.display = showDm ? "" : "none";
         if (video) video.style.display = showVideo ? "" : "none";
@@ -3266,9 +3314,14 @@
         }
         notice(title + "：" + message);
     }
-    function setBusy(next) {
-        if (S.busy === next) return;
+    function setBusy(next, label) {
+        var nextLabel = next === "idle" ? "" : String(label || "");
+        if (S.busy === next && S.busyLabel === nextLabel) return;
         S.busy = next;
+        S.busyLabel = nextLabel;
+        if (next === "idle") {
+            S.followGenProgress = null;
+        }
         renderBusy();
         renderAppbar();
         renderTabbar();
@@ -3389,39 +3442,117 @@
         note.feedScope = "follow";
         return note;
     }
-    // 关注页刷新：只给「已关注 / 互相关注」的角色生成 TA 们自己的帖子
+    // 关注页刷新：只给「已关注 / 互相关注」的角色生成 TA 们自己的帖子。
+    // 多个角色并行生成，每完成一个立刻落库刷新，不再等全部生成完才显示。
     async function generateFollowCharacterPostsState(baseState, activeSettings) {
         var followedIds = [];
         baseState.socialGraph.following.forEach(function (account) {
             if (account && account.type === "character" && account.id && followedIds.indexOf(account.id) < 0) followedIds.push(account.id);
         });
         if (followedIds.length === 0) throw new Error("还没有关注角色，请到「我的 → 设置 → 关注角色」里关注角色。");
+        var characters = followedIds
+            .map(function (characterId) { return S.characters.find(function (item) { return item.id === characterId; }); })
+            .filter(Boolean);
+        if (characters.length === 0) throw new Error("没有找到可生成笔记的关注角色。");
+        var total = characters.length;
         var created = [];
         var lastError = null;
-        for (var index = 0; index < followedIds.length; index += 1) {
-            var characterId = followedIds[index];
-            var character = S.characters.find(function (item) { return item.id === characterId; });
-            if (!character) continue;
-            try {
-                var post = await generateXiaohongshuCharacterFollowPost(characterId, baseState.notes.slice(0, 12), activeSettings);
-                var note = post ? createCharacterFollowPost(character, post) : null;
-                if (note) {
-                    note = await enrichCharacterPostWithSameGroup(note, character);
-                    created.push(note);
-                }
-            } catch (err) {
-                lastError = err;
-                console.warn("[Xiaohongshu] Character follow post failed:", character && character.name, err);
+        var completed = 0;
+        var bannerShown = 0;
+        var nextIndex = 0;
+        var concurrency = Math.min(3, total);
+        var enrichChain = Promise.resolve();
+        var updateProgress = function () {
+            var label = "正在生成关注角色帖子 " + completed + "/" + total;
+            S.followGenProgress = { done: completed, total: total };
+            if (S.busyLabel === label) return;
+            S.busyLabel = label;
+            renderBusy();
+        };
+        var mergeEnrichedNote = function (enriched, baseNote) {
+            if (!enriched || !baseNote || !S.state || !Array.isArray(S.state.notes)) return;
+            var baseIds = {};
+            (baseNote.comments || []).forEach(function (comment) { if (comment && comment.id) baseIds[comment.id] = true; });
+            var addedComments = (enriched.comments || []).filter(function (comment) { return comment && comment.id && !baseIds[comment.id]; });
+            if (!addedComments.length) return;
+            var changed = false;
+            var notes = S.state.notes.map(function (note) {
+                if (!note || note.id !== enriched.id) return note;
+                var currentComments = Array.isArray(note.comments) ? note.comments.slice() : [];
+                var existingIds = {};
+                currentComments.forEach(function (comment) { if (comment && comment.id) existingIds[comment.id] = true; });
+                var fresh = addedComments.filter(function (comment) { return !existingIds[comment.id]; });
+                if (!fresh.length) return note;
+                changed = true;
+                var mergedComments = currentComments.concat(fresh);
+                return Object.assign({}, note, {
+                    comments: mergedComments,
+                    commentCount: Math.max(Number(note.commentCount) || 0, mergedComments.length),
+                    likeCount: (Number(note.likeCount) || 0) + Math.max(0, (Number(enriched.likeCount) || 0) - (Number(baseNote.likeCount) || 0)),
+                    saveCount: (Number(note.saveCount) || 0) + Math.max(0, (Number(enriched.saveCount) || 0) - (Number(baseNote.saveCount) || 0)),
+                    recentLikeNames: Array.isArray(enriched.recentLikeNames) ? enriched.recentLikeNames : note.recentLikeNames,
+                    recentSaveNames: Array.isArray(enriched.recentSaveNames) ? enriched.recentSaveNames : note.recentSaveNames,
+                    updatedAt: enriched.updatedAt || note.updatedAt
+                });
+            });
+            if (!changed) return;
+            persist(Object.assign({}, S.state, { notes: notes }));
+            refreshAfterStateChange();
+        };
+        var generateOne = async function (character) {
+            var post = await generateXiaohongshuCharacterFollowPost(character.id, (S.state.notes || []).slice(0, 12), activeSettings);
+            var note = post ? createCharacterFollowPost(character, post) : null;
+            if (!note) throw new Error("没有生成到角色笔记。");
+            persist(Object.assign({}, S.state, { notes: [note].concat(S.state.notes) }));
+            refreshAfterStateChange();
+            created.push(note);
+            if (bannerShown < 2) {
+                notifyXhsCharacterPostBanners([note]);
+                bannerShown += 1;
             }
-        }
+            // 同组角色互动按顺序后台补，一次只发一个同组互动请求，避免和发帖抢并发；不阻塞当前角色显示
+            enrichChain = enrichChain.then(function () {
+                return enrichCharacterPostWithSameGroup(note, character);
+            }).then(function (enriched) {
+                mergeEnrichedNote(enriched, note);
+            }).catch(function (err) {
+                console.warn("[Xiaohongshu] Same-group interaction failed:", character && character.name, err);
+            });
+            return note;
+        };
+        var generateWithRetry = async function (character) {
+            try {
+                return await generateOne(character);
+            } catch (err) {
+                console.warn("[Xiaohongshu] Character follow post failed, retrying once:", character && character.name, err);
+                lastError = err;
+                await new Promise(function (resolve) { setTimeout(resolve, 700); });
+                return await generateOne(character);
+            }
+        };
+        updateProgress();
+        var worker = async function () {
+            while (true) {
+                var idx = nextIndex;
+                nextIndex += 1;
+                if (idx >= characters.length) return;
+                var character = characters[idx];
+                try {
+                    await generateWithRetry(character);
+                } catch (err) {
+                    lastError = err;
+                    console.warn("[Xiaohongshu] Character follow post failed:", character && character.name, err);
+                } finally {
+                    completed += 1;
+                    updateProgress();
+                }
+            }
+        };
+        await Promise.all(Array.from({ length: concurrency }, function () { return worker(); }));
         if (created.length === 0) throw lastError || new Error("没有生成到关注角色的笔记。");
-        decorateGeneratedNotes(created);
-        notifyXhsCharacterPostBanners(created);
         return {
             generated: created,
-            state: saveXiaohongshuState(Object.assign({}, baseState, {
-                notes: created.concat(baseState.notes)
-            }))
+            state: S.state
         };
     }
     async function generateCharacterActivityState(baseState, activeSettings, scope) {
@@ -3558,12 +3689,15 @@
             .filter(Boolean)
             .map(function (entry, commentIndex) {
                 var comment = entry.comment;
+                var commenterEmojiAllowed = entry.isCharacterRole ? isXiaohongshuCharacterEmojiAllowed(entry.commenterId) : true;
+                var commentText = entry.isCharacterRole && !commenterEmojiAllowed ? sanitizeXiaohongshuEmojiText(comment.text) : comment.text;
                 var made = makeXiaohongshuComment({
                     noteId: noteId,
                     authorType: entry.isCharacterRole ? "character" : "npc",
                     authorId: entry.commenterId,
                     authorName: entry.commenterName,
-                    text: comment.text,
+                    text: commentText,
+                    allowEmoji: entry.isCharacterRole ? commenterEmojiAllowed : undefined,
                     likeCount: comment.likeCount || 0,
                     replyTo: comment.replyTo,
                     replyToCommentId: entry.parsedReplyIndex ? noteId + "_comment_" + Number(entry.parsedReplyIndex) : comment.replyToCommentId
@@ -3649,7 +3783,7 @@
             }
             if (scope === "follow") {
                 // 关注页只生成「已关注 / 互相关注」的角色自己的帖子
-                setBusy("character-activity");
+                setBusy("character-activity", "正在生成关注角色帖子");
                 var followResult = await generateFollowCharacterPostsState(S.state, activeSettings);
                 S.state = followResult.state;
                 refreshAfterStateChange();
@@ -3860,6 +3994,7 @@
         S.commentDraft = "";
         S.replyTarget = null;
         S.commentComposerFocused = false;
+        S.commentComposerDismissed = false;
         S.commentEmojiOpen = false;
         S.commentMentionOpen = false;
         S.videoCommentsOpen = false;
@@ -3888,6 +4023,7 @@
         S.commentDraft = "";
         S.replyTarget = null;
         S.commentComposerFocused = false;
+        S.commentComposerDismissed = false;
         S.commentEmojiOpen = false;
         S.commentMentionOpen = false;
         S.videoDragOffset = 0;
@@ -4018,6 +4154,7 @@
         S.state = current;
         S.commentDraft = "";
         S.commentComposerFocused = false;
+        S.commentComposerDismissed = false;
         S.commentEmojiOpen = false;
         S.commentMentionOpen = false;
         S.replyTarget = null;
@@ -5230,6 +5367,7 @@
                 preferencePrompt: String(draft.preferencePrompt || "").trim().slice(0, 2000),
                 discoverFeedCount: normalizeXiaohongshuFeedCount(draft.discoverFeedCount, 6),
                 videoFeedCount: normalizeXiaohongshuFeedCount(draft.videoFeedCount, 6),
+                characterEmojiAllowedIds: Array.from(new Set(Array.isArray(draft.characterEmojiAllowedIds) ? draft.characterEmojiAllowedIds : [])),
                 dislikedNotes: normalizeXiaohongshuDislikedNotes(draft.dislikedNotes)
             })
         }));
@@ -5581,7 +5719,12 @@
             renderVideoDetail();
         },
         "detail-back": function () { closeNote(); },
+        "comment-composer-dismiss": function () { dismissCommentComposer(); },
         "detail-image-open": function (target) {
+            if (commentComposerExpanded()) {
+                dismissCommentComposer();
+                return;
+            }
             S.imageViewerIndex = Math.max(0, Number(target.getAttribute("data-image-index")) || 0);
             renderDetailPage();
         },
@@ -5628,6 +5771,7 @@
         },
         "comment-prompt-focus": function () {
             if (!selectedNote()) return;
+            S.commentComposerDismissed = false;
             S.commentComposerFocused = true;
             renderScreens();
             refocusCommentDraft();
@@ -5643,7 +5787,11 @@
             var note = selectedNote();
             if (!note) return;
             var comment = note.comments.find(function (item) { return item.id === target.getAttribute("data-comment-id"); });
-            if (comment) S.replyTarget = comment;
+            if (comment) {
+                S.replyTarget = comment;
+                S.commentComposerDismissed = false;
+                S.commentComposerFocused = true;
+            }
             renderScreens();
         },
         "comment-clear-reply": function () {
@@ -5676,24 +5824,32 @@
         "comment-emoji-search": function () { notice("搜索表情暂未开放"); },
         "emoji-category": function (target) {
             S.commentEmojiCategory = target.getAttribute("data-category") || "all";
+            S.commentComposerDismissed = false;
             S.commentEmojiOpen = true;
             S.commentMentionOpen = false;
             S.commentComposerFocused = true;
+            blurCommentDraftInputs();
             renderScreens();
         },
         "toolbar-panel": function (target) {
             var panel = target.getAttribute("data-panel");
+            S.commentComposerDismissed = false;
             if (panel === "mention") {
                 S.commentMentionOpen = !S.commentMentionOpen;
                 S.commentEmojiOpen = false;
+                S.commentComposerFocused = true;
+                renderScreens();
+                refocusCommentDraft();
             } else {
-                S.commentEmojiOpen = !S.commentEmojiOpen;
+                var openingEmoji = !S.commentEmojiOpen;
+                S.commentEmojiOpen = openingEmoji;
                 S.commentMentionOpen = false;
-                if (S.commentEmojiOpen && !S.commentEmojiCategory) S.commentEmojiCategory = "all";
+                if (openingEmoji && !S.commentEmojiCategory) S.commentEmojiCategory = "all";
+                S.commentComposerFocused = true;
+                if (openingEmoji) blurCommentDraftInputs();
+                renderScreens();
+                if (!openingEmoji) refocusCommentDraft();
             }
-            S.commentComposerFocused = true;
-            renderScreens();
-            if (S.commentEmojiOpen) refocusCommentDraft();
         },
         "toolbar-send": function () { requestCommentConfirm(); },
         "mention-pick": function (target) {
@@ -5704,6 +5860,7 @@
             else S.commentDraft = base ? base + " " + mention + " " : mention + " ";
             S.commentMentionOpen = false;
             S.commentEmojiOpen = false;
+            S.commentComposerDismissed = false;
             S.commentComposerFocused = true;
             renderScreens();
             refocusCommentDraft();
@@ -5715,6 +5872,7 @@
                 var keepScrollTop = scroller ? scroller.scrollTop : 0;
                 S.commentDraft = String(S.commentDraft || "") + "[" + emojiId + "]";
                 rememberCommentEmoji(emojiId);
+                S.commentComposerDismissed = false;
                 S.commentComposerFocused = true;
                 renderScreens();
                 if (keepScrollTop > 0) {
@@ -5723,13 +5881,15 @@
                         if (nextScroller) nextScroller.scrollTop = keepScrollTop;
                     });
                 }
-                refocusCommentDraft();
+                // 表情面板打开时选表情不重新聚焦输入框，键盘保持收起；面板留到用户再点输入栏才收起
+                if (!S.commentEmojiOpen) refocusCommentDraft();
                 return;
             }
             S.commentDraft += target.getAttribute("data-emoji") || "";
+            S.commentComposerDismissed = false;
             S.commentComposerFocused = true;
             renderScreens();
-            refocusCommentDraft();
+            if (!S.commentEmojiOpen) refocusCommentDraft();
         },
         "profile-tab": function (target) {
             S.profileTab = target.getAttribute("data-tab");
@@ -5792,6 +5952,15 @@
             if (!S.settingsDraft) return;
             var list = S.settingsDraft.participantCharacterIds;
             S.settingsDraft.participantCharacterIds = list.indexOf(id) >= 0
+                ? list.filter(function (item) { return item !== id; })
+                : list.concat([id]);
+            renderSettingsPage();
+        },
+        "settings-character-emoji": function (target) {
+            var id = target.getAttribute("data-id");
+            if (!S.settingsDraft || !id) return;
+            var list = Array.isArray(S.settingsDraft.characterEmojiAllowedIds) ? S.settingsDraft.characterEmojiAllowedIds.slice() : [];
+            S.settingsDraft.characterEmojiAllowedIds = list.indexOf(id) >= 0
                 ? list.filter(function (item) { return item !== id; })
                 : list.concat([id]);
             renderSettingsPage();
@@ -5890,10 +6059,8 @@
             } catch (error) { /* ignore */ }
         });
     }
-    // 首页左上角双击 → 返回主屏幕（替代原来的左上角返回按钮）
-    var homeCornerLastTapAt = 0;
-    var HOME_CORNER_DOUBLE_TAP_MS = 420;
-    function isHomeCornerDoubleTapZone(screen, event) {
+    // 首页左上角单击 → 返回主屏幕（替代原来的左上角返回按钮）
+    function isHomeCornerTapZone(screen, event) {
         if (S.selectedTab !== "home" || S.selectedNoteId || S.settingsOpen || S.composeOpen || S.profileOpen) return false;
         if (S.deleteTarget || S.pendingFeedAction || S.pendingGenerate) return false;
         // 只认真实指针/触摸点击（键盘回车、脚本 el.click() 的 detail=0 / 坐标 0,0 不算）
@@ -5917,20 +6084,13 @@
         screen.dataset.xhsBound = "1";
 
         screen.addEventListener("click", function (event) {
-            // 首页：双击页面左上角返回主屏幕
-            if (isHomeCornerDoubleTapZone(screen, event)) {
-                var cornerNow = Date.now();
-                if (homeCornerLastTapAt && cornerNow - homeCornerLastTapAt <= HOME_CORNER_DOUBLE_TAP_MS) {
-                    homeCornerLastTapAt = 0;
-                    event.stopPropagation();
-                    event.preventDefault();
-                    leaveToHomeScreen();
-                    return;
-                }
-                homeCornerLastTapAt = cornerNow;
+            // 首页：单击页面左上角返回主屏幕
+            if (isHomeCornerTapZone(screen, event)) {
+                event.stopPropagation();
+                event.preventDefault();
+                leaveToHomeScreen();
                 return;
             }
-            homeCornerLastTapAt = 0;
             var backBtn = event.target.closest ? event.target.closest(".back-btn") : null;
             if (backBtn && backBtn.getAttribute("data-target") === "home-screen") {
                 // 子页面打开时执行内部返回并拦截冒泡；否则放行给 main.js 回桌面。
@@ -6144,6 +6304,16 @@
         screen.addEventListener("focusin", function (event) {
             var target = event.target;
             if (target && target.getAttribute && target.getAttribute("data-field") === "comment-draft") {
+                S.commentComposerDismissed = false;
+                if (S.commentEmojiOpen || S.commentMentionOpen) {
+                    // 再点输入栏：表情/提及面板收起，重新聚焦输入框弹出键盘
+                    S.commentEmojiOpen = false;
+                    S.commentMentionOpen = false;
+                    S.commentComposerFocused = true;
+                    renderScreens();
+                    refocusCommentDraft();
+                    return;
+                }
                 if (!commentComposerExpanded()) {
                     S.commentComposerFocused = true;
                     renderScreens();
@@ -6159,6 +6329,9 @@
                 window.setTimeout(function () {
                     var active = document.activeElement;
                     if (active && active.closest && active.closest(".xhs-detail-bottom-bar")) return;
+                    // 详情页评论输入展开时由全页遮罩统一收起，避免失焦先收起导致点击穿透到图片
+                    var dismissLayer = el("xhs-comment-dismiss-layer");
+                    if (dismissLayer && dismissLayer.style.display !== "none" && S.selectedNoteId) return;
                     S.commentComposerFocused = false;
                     if (!commentComposerExpanded()) renderScreens();
                 }, 120);

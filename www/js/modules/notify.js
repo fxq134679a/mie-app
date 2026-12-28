@@ -149,12 +149,35 @@
         return 'none';
     }
 
-    /* ---------- 前后台状态：原生 appStateChange + 页面可见性双重判断 ----------
+    /* ---------- 前后台状态：原生 appStateChange + pause/resume + getState 轮询 + 页面可见性 ----------
        画中画保活时，WKWebView 有可能仍把网页当成“可见”（document.hidden 一直是 false），
        只靠 document.hidden 会以为用户还在 App 里，导致后台回复完成却不发系统通知。
-       这里额外监听原生 App 的前后台切换，给全站统一的后台判断。 */
-    const _life = { active: true, bound: false, updatedAt: Date.now() };
+       这里同时监听原生前后台事件，并每秒用 App.getState() 校准一次（画中画/后台音频
+       让 JS 定时器继续跑，事件漏发也能及时纠正），给全站统一可靠的后台判断。 */
+    const _life = { active: true, bound: false, hasGetState: false, updatedAt: Date.now(), reason: 'init' };
+    function _setLife(active, reason) {
+        const v = !!active;
+        if (_life.active !== v || _life.reason !== reason) {
+            _life.active = v;
+            _life.reason = reason;
+        }
+        _life.updatedAt = Date.now();
+    }
+    function refreshAppState(reason) {
+        try {
+            const Cap = window.Capacitor;
+            const AppPlugin = Cap && Cap.Plugins && Cap.Plugins.App;
+            if (AppPlugin && typeof AppPlugin.getState === 'function') {
+                Promise.resolve(AppPlugin.getState()).then(function (st) {
+                    if (st && typeof st.isActive === 'boolean') _setLife(st.isActive, reason || 'getState');
+                }).catch(function () { /* 原生调用失败时保留事件给出的状态 */ });
+            }
+        } catch (e) { /* 非原生环境继续用 document.hidden */ }
+    }
     function bindAppState() {
+        try {
+            if (document.hidden || document.visibilityState === 'hidden') _setLife(false, 'visibility');
+        } catch (e) { /* ignore */ }
         if (_life.bound) return;
         try {
             const Cap = window.Capacitor;
@@ -162,9 +185,22 @@
             if (!AppPlugin || typeof AppPlugin.addListener !== 'function') return;
             _life.bound = true;
             AppPlugin.addListener('appStateChange', function (state) {
-                _life.active = !!(state && state.isActive);
-                _life.updatedAt = Date.now();
+                _setLife(!!(state && state.isActive), 'appStateChange');
             });
+            // iOS 切后台/回前台时 Capacitor 还会另外发 pause / resume，双保险
+            try { AppPlugin.addListener('pause', function () { _setLife(false, 'pause'); }); } catch (e) { /* ignore */ }
+            try {
+                AppPlugin.addListener('resume', function () {
+                    _setLife(true, 'resume');
+                    refreshAppState('resume');
+                });
+            } catch (e) { /* ignore */ }
+            if (typeof AppPlugin.getState === 'function') {
+                _life.hasGetState = true;
+                refreshAppState('bind');
+                // 画中画/后台保活期间 JS 定时器仍在跑：每秒校准，事件没送到也能纠正
+                setInterval(function () { refreshAppState('poll'); }, 1000);
+            }
         } catch (e) { /* 非原生环境继续用 document.hidden */ }
     }
     function isBackground() {
@@ -172,10 +208,20 @@
         if (_life.active === false) return true;
         return false;
     }
+    try {
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden || document.visibilityState === 'hidden') _setLife(false, 'visibility');
+            else refreshAppState('visibility');
+        });
+        window.addEventListener('pageshow', function () { refreshAppState('pageshow'); });
+        window.addEventListener('focus', function () { refreshAppState('focus'); });
+        window.addEventListener('pagehide', function () { _setLife(false, 'pagehide'); });
+    } catch (e) { /* ignore */ }
     window.MieAppState = {
         isBackground,
         isForeground: () => !isBackground(),
         bind: bindAppState,
+        refresh: refreshAppState,
         _life
     };
 
@@ -444,6 +490,8 @@
         bindAppState();
         setTimeout(bindAppState, 300);
         setTimeout(bindAppState, 1500);
+        setTimeout(bindAppState, 3000);
+        setTimeout(bindAppState, 6000);
         // 优先注入「后台与保活」折叠组里的宿主容器（#mie-notify-host）；
         // 折叠组脚本可能晚于本模块启动，先试一次，再延时补救搬迁。
         const mount = () => {

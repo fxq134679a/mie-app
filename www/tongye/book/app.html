@@ -95,57 +95,69 @@
       }
       return null;
     };
-    var openSwitcher = function(){
+    var openSwitcher = function(anchor){
       try {
-        var old = document.getElementById("tySwScrim");
+        var old = document.getElementById("tySwDrop");
         if (old) old.remove();
-        var buildSheet = function(L){
+        var buildMenu = function(L){
           try {
             if (!L.length) return;
-        if (!document.getElementById("tySwStyle")) {
-          var st = document.createElement("style");
-          st.id = "tySwStyle";
-          st.textContent = "@keyframes tySwFade{from{opacity:0}to{opacity:1}}@keyframes tySwUp{from{transform:translateY(46px);opacity:0}to{transform:none;opacity:1}}";
-          document.head.appendChild(st);
-        }
-        var escH = function(t){ return String(t == null ? "" : t).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-        var rows = "";
-        for (var i = 0; i < L.length; i++) {
-          var c = L[i];
-          var face = c.avatar
-            ? '<img alt="" src="' + escH(c.avatar) + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)">'
-            : '<span style="width:40px;height:40px;border-radius:50%;background:#e7e2d4;display:inline-block"></span>';
-          rows += '<button type="button" data-tyid="' + escH(c.id) + '" style="display:flex;align-items:center;gap:12px;width:100%;padding:10px;margin:2px 0;border:none;background:none;border-radius:14px;cursor:pointer;text-align:left;font-family:inherit">'
-            + face
-            + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:500;color:#2c2a24">' + escH(c.name) + '</span>'
-            + (c.current ? '<span style="font:500 10px ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#98917e">当前</span>' : "")
-            + '</button>';
-        }
-        var scrim = document.createElement("div");
-        scrim.id = "tySwScrim";
-        scrim.style.cssText = "position:fixed;inset:0;background:rgba(24,22,16,.38);backdrop-filter:blur(2px);z-index:99990;display:flex;align-items:flex-end;justify-content:center;animation:tySwFade .2s ease both";
-        scrim.innerHTML = '<div id="tySwSheet" style="width:100%;max-width:460px;background:#faf7ef;border-radius:22px 22px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.2);animation:tySwUp .3s cubic-bezier(.22,1,.36,1) both">'
-          + '<div style="width:34px;height:4px;border-radius:2px;background:rgba(0,0,0,.12);margin:0 auto 12px"></div>'
-          + '<div style="font:500 10px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:#98917e;text-align:center;margin-bottom:6px">切换本子</div>'
-          + rows + "</div>";
-        scrim.addEventListener("click", function(e){ if (e.target === scrim) scrim.remove(); });
-        scrim.addEventListener("click", function(e){
-          var b = e.target && e.target.closest ? e.target.closest("button[data-tyid]") : null;
-          if (!b) return;
-          var id = b.getAttribute("data-tyid");
-          scrim.remove();
-          tyCallParent("switch", id);
-        });
-        document.body.appendChild(scrim);
+            if (!document.getElementById("tySwStyle")) {
+              var st = document.createElement("style");
+              st.id = "tySwStyle";
+              st.textContent = "@keyframes tySwIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}";
+              document.head.appendChild(st);
+            }
+            var escH = function(t){ return String(t == null ? "" : t).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+            var rows = "";
+            for (var i = 0; i < L.length; i++) {
+              var c = L[i];
+              var face = c.avatar
+                ? '<img alt="" src="' + escH(c.avatar) + '" style="width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)">'
+                : '<span style="width:34px;height:34px;border-radius:50%;background:#e7e2d4;flex:none;display:inline-block"></span>';
+              rows += '<button type="button" data-tyid="' + escH(c.id) + '" data-tycur="' + (c.current ? "1" : "0") + '" style="display:flex;align-items:center;gap:10px;width:100%;padding:8px 9px;margin:1px 0;border:none;background:' + (c.current ? "rgba(58,56,49,.06)" : "transparent") + ';border-radius:12px;cursor:pointer;text-align:left;font-family:inherit;flex:none">'
+                + face
+                + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500;color:#2c2a24">' + escH(c.name) + '</span>'
+                + (c.current ? '<span style="flex:none;font-size:10px;color:#98917e;letter-spacing:.08em">当前</span>' : "")
+                + '</button>';
+            }
+            var menu = document.createElement("div");
+            menu.id = "tySwDrop";
+            var r = (anchor && anchor.getBoundingClientRect) ? anchor.getBoundingClientRect() : { left: 12, bottom: 54 };
+            var left = Math.max(12, Math.min(r.left || 12, window.innerWidth - 236));
+            var top = Math.max(10, (r.bottom || 54) + 6);
+            var maxH = Math.max(140, Math.min(window.innerHeight - top - 14, Math.round(window.innerHeight * 0.58)));
+            menu.style.cssText = "position:fixed;left:" + left + "px;top:" + top + "px;width:224px;max-width:calc(100vw - 24px);max-height:" + maxH + "px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:#faf7ef;border:1px solid rgba(120,100,70,.16);border-radius:16px;padding:5px;box-shadow:0 12px 32px rgba(40,30,15,.22);z-index:99990;animation:tySwIn .16s ease both;box-sizing:border-box";
+            menu.innerHTML = rows;
+            var closeMenu = function(){
+              if (menu.parentNode) menu.remove();
+              document.removeEventListener("pointerdown", onDocDown, true);
+              if (anchor && anchor.setAttribute) anchor.setAttribute("aria-expanded", "false");
+            };
+            var onDocDown = function(ev){
+              if (menu.contains(ev.target) || (anchor && anchor.contains(ev.target))) return;
+              closeMenu();
+            };
+            menu.addEventListener("click", function(e){
+              var b = e.target && e.target.closest ? e.target.closest("button[data-tyid]") : null;
+              if (!b) return;
+              var id = b.getAttribute("data-tyid");
+              var isCur = b.getAttribute("data-tycur") === "1";
+              closeMenu();
+              if (!isCur) tyCallParent("switch", id);
+            });
+            document.body.appendChild(menu);
+            if (anchor && anchor.setAttribute) anchor.setAttribute("aria-expanded", "true");
+            setTimeout(function(){ document.addEventListener("pointerdown", onDocDown, true); }, 0);
           } catch (e) {}
         };
         /* 取角色清单：先直连父页，跨源失败则 postMessage 请求父页回传（1.5s 超时放弃） */
         var L0 = tyCallParent("charList");
-        if (L0 && L0.length) { buildSheet(L0); }
+        if (L0 && L0.length) { buildMenu(L0); }
         else {
           var tyListHandler = function(ev){
             var d = ev && ev.data;
-            if (d && d.type === "ty-char-list") { window.removeEventListener("message", tyListHandler); buildSheet(d.list || []); }
+            if (d && d.type === "ty-char-list") { window.removeEventListener("message", tyListHandler); buildMenu(d.list || []); }
           };
           window.addEventListener("message", tyListHandler);
           try { parent.postMessage({ type: "ty-char-list-request" }, "*"); } catch (e2) {}
@@ -175,6 +187,8 @@
         var sw = document.createElement("button");
         sw.className = "sh-ic tap";
         sw.setAttribute("aria-label", "切换角色");
+        sw.setAttribute("aria-haspopup", "true");
+        sw.setAttribute("aria-expanded", "false");
         sw.style.cssText = "flex:none;width:auto;display:inline-flex;align-items:center;gap:3px;padding:0 6px 0 4px";
         var av = "";
         try {
@@ -184,12 +198,12 @@
           if (cur && cur.avatar) av = '<img alt="" src="' + String(cur.avatar).replace(/"/g, "&quot;") + '" style="width:22px;height:22px;border-radius:50%;object-fit:cover;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)">';
         } catch (e) {}
         sw.innerHTML = av + '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:10px;height:10px;opacity:.55"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>';
-        sw.addEventListener("click", function(e){ e.stopPropagation(); openSwitcher(); });
+        sw.addEventListener("click", function(e){ e.stopPropagation(); openSwitcher(sw); });
         left.appendChild(sw);
         var who = document.getElementById("shWho");
         if (who) {
           who.style.cursor = "pointer";
-          who.addEventListener("click", function(e){ e.stopPropagation(); openSwitcher(); });
+          who.addEventListener("click", function(e){ e.stopPropagation(); openSwitcher(sw); });
         }
         top.insertBefore(left, top.firstChild);
       } catch (e) {}

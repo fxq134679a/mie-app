@@ -106,6 +106,8 @@ const defaultIcons = {
     'memory-screen': {name: '记忆', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="memBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3d46"/><stop offset="1" stop-color="#17181d"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#memBg)"/><path d="M14 24 Q14 20 18 20 H26 L30 24 H46 Q50 24 50 28 V44 Q50 48 46 48 H18 Q14 48 14 44 Z" fill="#fff"/><path d="M32 28.5 l2.3 4.6 5 .75 -3.6 3.5 .85 5 -4.55 -2.35 -4.55 2.35 .85 -5 -3.6 -3.5 5 -.75 Z" fill="#f2b23e"/></svg>')},
     /* 此时此刻 App（线下模式）：暮色纸页 + 书页 + 月亮 */
     'tmoment-screen': {name: '此时此刻', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="tmBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e8d8"/><stop offset="0.55" stop-color="#e9c9b8"/><stop offset="1" stop-color="#b9a3c9"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#tmBg)"/><path d="M15 47 Q24 42 32 47 Q40 52 49 47 L49 22 Q40 17 32 22 Q24 27 15 22 Z" fill="#fffdf8"/><path d="M32 22 V47" stroke="#d8c3ae" stroke-width="1.1"/><path d="M19 27 H28 M19 31 H28 M36 27 H45 M36 31 H45 M19 35 H25 M36 35 H45" stroke="#c9b39a" stroke-width="1.3" stroke-linecap="round"/><path d="M44 14 l3.2 6.6 7.3 1 -5.3 5.1 1.3 7.2 -6.5 -3.4 -6.5 3.4 1.3 -7.2 -5.3 -5.1 7.3 -1 Z" fill="#8f7bb0" opacity="0.9"/></svg>')},
+    /* 桌宠 App（主屏幕）：暖桃底 + 像素小螃蟹（复用 crab-runway 的像素蟹造型） */
+    'petx-screen': {name: '桌宠', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="pxBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff5ee"/><stop offset="1" stop-color="#ffd9c9"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#pxBg)"/><ellipse cx="18" cy="12" rx="19" ry="8" fill="#ffffff" opacity="0.32" transform="rotate(-18 18 12)"/><rect x="0.5" y="0.5" width="63" height="63" rx="14.5" fill="none" stroke="#f0c7b6" stroke-opacity="0.75"/><svg x="6" y="6" width="52" height="52" viewBox="-0.5 1.3 16 16" shape-rendering="crispEdges"><g fill="#DE886D"><rect x="3" y="12" width="1" height="3"/><rect x="5" y="12" width="1" height="3"/><rect x="9" y="12" width="1" height="3"/><rect x="11" y="12" width="1" height="3"/></g><rect x="2" y="6" width="11" height="7" fill="#DE886D"/><g fill="none" stroke="#2b211d" stroke-width=".7"><polyline points="3.6,9.6 4.5,8.6 5.4,9.6"/><polyline points="9.6,9.6 10.5,8.6 11.4,9.6"/></g><rect x="0" y="7" width="2" height="4" fill="#DE886D"/><rect x="13" y="6.5" width="2" height="4" fill="#DE886D"/></svg></svg>')},
     /* 情侣空间 App（主屏幕）：雾蓝奶白底 + 两枚头像 + 心 */
     'couple-space-screen': {name: '情侣空间', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="csBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eaf1fa"/><stop offset="1" stop-color="#f9e3e6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#csBg)"/><circle cx="25" cy="29" r="11" fill="#ffffff" opacity="0.95"/><circle cx="41" cy="29" r="11" fill="#ffffff" opacity="0.95"/><path d="M33 37c-2.4-2.6-5-1-5 1.4 0 2.2 2.6 3.8 5 5.8 2.4-2 5-3.6 5-5.8 0-2.4-2.6-4-5-1.4z" fill="#df9aa6"/><rect x="16" y="49" width="32" height="3.4" rx="1.7" fill="#8fa7c9" opacity="0.5"/></svg>')},
     /* App Store（主屏幕）：蓝底 + 白色 App Store 风格 A 字 */
@@ -538,7 +540,9 @@ const globalSettingKeys = [
     /* 记忆向量：Embedding / Rerank 配置（与聊天 API 完全独立，填了才影响角色记忆） */
     'embeddingApi',
     /* MIE × Uranus 联动：服务器地址 / 口令 / 绑定角色 / 已拉到的消息序号 */
-    'uranusBridge'
+    'uranusBridge',
+    /* 养崽：每个私聊角色一只小螃蟹的本地存档 */
+    'nursery'
 ];
 
 
@@ -1679,6 +1683,7 @@ const loadDataOnce = async () => {
             igNotifications: [],
             igGrowth: { pending: [], log: [] },
             wallet: { balance: 0, transactions: [], cardNumber: '6222 0913 2026 1111', cardholder: 'MIE MEMBER', updatedAt: 0 },
+            nursery: { version: 1, pets: {} },
             communityMoments: [],
             communityGroups: [],
             communitySettings: {},

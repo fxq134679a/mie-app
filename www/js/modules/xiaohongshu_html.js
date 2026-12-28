@@ -42,7 +42,7 @@ function injectXiaohongshuHTML() {
         + '</style>'
         + '<section class="xhs-app cp-xhs-module" id="xhs-app">'
         +   '<header class="cp-xhs-appbar xhs-appbar" id="xhs-appbar">'
-        // 首页左上角：参考真实小红的「气泡」图标（仅装饰，点击穿透；首页仍靠双击左上角返回主屏幕）
+        // 首页左上角：参考真实小红的「气泡」图标（仅装饰，点击穿透；首页靠单击左上角返回主屏幕）
         +     '<span class="cp-xhs-home-bubble" id="xhs-home-bubble" aria-hidden="true">'
         +       '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.7 18.1a2.2 2.2 0 0 0 2.2 2.2H12a8.3 8.3 0 1 0-8.3-8.3z"/></svg>'
         +     '</span>'
@@ -73,6 +73,7 @@ function injectXiaohongshuHTML() {
         +       '<section class="cp-xhs-profile xhs-profile" id="xhs-pane-profile" style="display:none"></section>'
         +     '</div>'
         +   '</main>'
+        +   '<div class="xhs-comment-dismiss-layer" id="xhs-comment-dismiss-layer" data-action="comment-composer-dismiss" aria-hidden="true" style="display:none"></div>'
         +   '<nav class="cp-xhs-tabbar xhs-tabbar" id="xhs-tabbar" aria-label="小红书导航"></nav>'
         +   '<!-- 设置：整页展示（从「我的」左上角菜单 → 设置 进入），覆盖在顶栏/底栏之上 -->'
         +   '<section class="xhs-settings-page" id="xhs-settings-page" role="dialog" aria-modal="true" aria-label="小红书设置" style="display:none"></section>'

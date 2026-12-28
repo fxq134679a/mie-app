@@ -44,12 +44,15 @@ function setupVoiceMessageSystem() {
     let currentLang = localStorage.getItem('voice_lang') || 'zh-CN';
     let isAutoStart = localStorage.getItem('voice_auto_start') === 'true';
     let finalTranscript = '';
+    let liveTranscript = '';      // 实时识别最新文字（含 interim），松手时先拿它秒发语音气泡
+    let speechStartedAt = 0;      // 实时识别/录音开始时间（用于先显示语音时长）
     let pressTimer = null;
     let isPressing = false;
     // 原声模式：真实录音（MediaRecorder）
     let mediaStream = null, mediaRecorder = null, audioChunks = [];
     let recStartedAt = 0, recTimerInt = null, recDiscard = false, recMaxTimer = null;
     let lastAudioCapture = null; // stopRecording(false) 后存放 { dataUrl, blob, duration }
+    let audioCapturePromise = null; // 录音收尾 Promise，发送时直接 await，不再 100ms 轮询
     let fallbackCapture = false; // 无实时识别环境（WKWebView/IPA）：录音后走 API 转写
     let pendingStream = null, pendingStreamPromise = null, micDiag = '', warmLeakTimer = null; // 手势内预热的麦克风流 / 最近一次失败原因
 
@@ -213,6 +216,7 @@ function setupVoiceMessageSystem() {
             if (session !== recogSession) return;
             const text = (ev && ev.text) || '';
             nativeLastText = text;
+            liveTranscript = text;
             if (secondary || inputMode === 'raw') return; // 原声模式：只攒文字，不显示
             if (ev && ev.isFinal) {
                 finalTranscript = text;   // SFSpeech 结果是会话累计全文，最终结果直接覆盖
@@ -312,6 +316,7 @@ function setupVoiceMessageSystem() {
             }
             if (secondary || inputMode === 'raw') return; // 原声模式：识别只给 AI 用，不显示文字
             const full = finalTranscript + interim;
+            liveTranscript = full;
             transcriptText.innerHTML = finalTranscript + (interim ? '<span class="interim">' + interim + '</span>' : '');
             if (full) {
                 transcriptArea.classList.add('has-text');
@@ -477,7 +482,7 @@ function setupVoiceMessageSystem() {
         recMaxTimer = setTimeout(() => { // 最长 60 秒自动发送
             isPressing = false;
             stopRecording(false);
-            setTimeout(sendVoiceMessage, 300);
+            sendVoiceMessage();
         }, 60000);
     }
 
@@ -511,6 +516,8 @@ function setupVoiceMessageSystem() {
         if (isRecording) return; // 点按开始后重复触发（长按定时器/第二次点击）不叠加
         if (inputMode === 'text') return;
         finalTranscript = '';
+        liveTranscript = '';
+        speechStartedAt = Date.now();
         transcriptText.innerHTML = '';
         transcriptArea.classList.remove('has-text');
         // 立刻给反馈：以前要等 onstart 才变红，iOS 上识别起不来时看起来就像「点了没反应」
@@ -576,11 +583,15 @@ function setupVoiceMessageSystem() {
         }
         if (mediaRecorder) {
             if (discard === false) {
-                finishAudioCapture(false).then(res => { lastAudioCapture = res; });
+                lastAudioCapture = null;
+                const p = finishAudioCapture(false);
+                audioCapturePromise = p;
+                p.then(res => { lastAudioCapture = res; }).catch(() => {});
             } else {
                 recDiscard = true;
                 finishAudioCapture(true);
                 lastAudioCapture = null;
+                audioCapturePromise = null;
                 fallbackCapture = false;
             }
         }
@@ -593,6 +604,20 @@ function setupVoiceMessageSystem() {
     async function sendVoiceMessage() {
         if (inputMode === 'raw') { sendRawVoice(); return; }
         if (fallbackCapture) { sendFallbackVoice(); return; }
+        // 实时识别：有文字就立刻把语音气泡发出去，不再等最后一次 final 的 1.5 秒
+        const quickText = (finalTranscript || liveTranscript || nativeLastText || '').trim();
+        if (quickText) {
+            stopRecording();
+            sendVoiceModal.classList.remove('visible');
+            sendMyVoiceMessage(quickText);
+            finalTranscript = '';
+            liveTranscript = '';
+            nativeLastText = '';
+            transcriptText.innerHTML = '';
+            transcriptArea.classList.remove('has-text');
+            transcriptPlaceholder.style.display = '';
+            return;
+        }
         // 原生本地识别：松手后最后一次 final 可能还在路上，最多等 1.5 秒
         for (let i = 0; i < 15 && !finalTranscript.trim() && nativeLastText; i++) {
             await new Promise(r => setTimeout(r, 100));
@@ -602,47 +627,68 @@ function setupVoiceMessageSystem() {
         if (!text) { showToast('没有识别到语音内容，请再说一次'); return; }
         stopRecording();
         sendVoiceModal.classList.remove('visible');
-        setTimeout(() => {
-            sendMyVoiceMessage(text);
-            finalTranscript = '';
-            nativeLastText = '';
-            transcriptText.innerHTML = '';
-            transcriptArea.classList.remove('has-text');
-            transcriptPlaceholder.style.display = '';
-        }, 150);
+        sendMyVoiceMessage(text);
+        finalTranscript = '';
+        liveTranscript = '';
+        nativeLastText = '';
+        transcriptText.innerHTML = '';
+        transcriptArea.classList.remove('has-text');
+        transcriptPlaceholder.style.display = '';
+    }
+
+    // 等录音收尾结果：直接等 Promise，不再 100ms 轮询
+    async function waitForLastAudioCapture(timeoutMs) {
+        if (audioCapturePromise) {
+            const p = audioCapturePromise;
+            audioCapturePromise = null;
+            const res = await Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), timeoutMs))]);
+            if (res) { lastAudioCapture = null; return res; }
+        }
+        if (lastAudioCapture) { const r = lastAudioCapture; lastAudioCapture = null; return r; }
+        const t0 = Date.now();
+        while (!lastAudioCapture && Date.now() - t0 < timeoutMs) {
+            await new Promise(r => setTimeout(r, 30));
+        }
+        const r = lastAudioCapture;
+        lastAudioCapture = null;
+        return r;
+    }
+
+    function clearVoiceModalText() {
+        finalTranscript = '';
+        liveTranscript = '';
+        nativeLastText = '';
+        transcriptText.innerHTML = '';
+        transcriptArea.classList.remove('has-text');
+        transcriptPlaceholder.style.display = '';
     }
 
     async function sendRawVoice() {
-        // stopRecording(false) 已启动收尾，等录音结果就绪（最长 3 秒）
-        for (let i = 0; i < 30 && !lastAudioCapture; i++) {
-            await new Promise(r => setTimeout(r, 100));
-        }
-        const res = lastAudioCapture;
-        lastAudioCapture = null;
-        if (!res || !res.dataUrl) { showToast('没有录到声音，请再试一次'); return; } // 没录到东西
-        const transcript = finalTranscript.trim();
+        // 松手立刻先占好语音气泡，录音编码/转码在后台补进去
+        const dur0 = recStartedAt ? Math.max(1, Math.round((Date.now() - recStartedAt) / 1000)) : 1;
+        const handle = insertMyRawVoicePending(dur0, liveTranscript || finalTranscript || nativeLastText || '');
         sendVoiceModal.classList.remove('visible');
-        sendMyRawVoiceMessage(res.dataUrl, res.duration, transcript);
-        finalTranscript = '';
         transcriptText.innerHTML = '';
         transcriptArea.classList.remove('has-text');
         transcriptPlaceholder.style.display = '';
+        const res = await waitForLastAudioCapture(3000);
+        if (!res || !res.dataUrl) { dropMyVoicePending(handle); showToast('没有录到声音，请再试一次'); return; } // 没录到东西
+        const transcript = (finalTranscript || liveTranscript || nativeLastText || '').trim();
+        fillMyRawVoice(handle, res.dataUrl, res.duration || dur0, transcript);
+        clearVoiceModalText();
     }
 
-    // 无实时识别环境的兜底发送：录音 → API 转写 → 文字语音；失败则发原声
+    // 无实时识别环境的兜底发送：先立刻出语音气泡，录音 → API 转写 → 补文字；失败则发原声
     async function sendFallbackVoice() {
-        for (let i = 0; i < 30 && !lastAudioCapture; i++) {
-            await new Promise(r => setTimeout(r, 100));
-        }
-        const res = lastAudioCapture;
-        lastAudioCapture = null;
-        fallbackCapture = false;
-        if (!res || !res.blob || !res.blob.size) { showToast('没有录到声音，请再试一次'); return; } // 没录到东西
+        const dur0 = recStartedAt ? Math.max(1, Math.round((Date.now() - recStartedAt) / 1000)) : 1;
+        const handle = insertMyRawVoicePending(dur0, '');
         sendVoiceModal.classList.remove('visible');
         transcriptText.innerHTML = '';
         transcriptArea.classList.remove('has-text');
         transcriptPlaceholder.style.display = '';
-        showToast('识别中…');
+        const res = await waitForLastAudioCapture(3000);
+        fallbackCapture = false;
+        if (!res || !res.blob || !res.blob.size) { dropMyVoicePending(handle); showToast('没有录到声音，请再试一次'); return; } // 没录到东西
         let transcript = '';
         try {
             transcript = await transcribeAudioBlob(res.blob);
@@ -650,12 +696,14 @@ function setupVoiceMessageSystem() {
             console.warn('语音转写失败:', err);
         }
         if (transcript) {
-            sendMyVoiceMessage(transcript);
+            convertMyVoicePendingToText(handle, transcript);
         } else if (res.dataUrl) {
-            sendMyRawVoiceMessage(res.dataUrl, res.duration, '');
+            fillMyRawVoice(handle, res.dataUrl, res.duration || dur0, '');
             showToast('识别失败，已改为发送原声');
+        } else {
+            dropMyVoicePending(handle);
         }
-        finalTranscript = '';
+        clearVoiceModalText();
     }
 
     // 用已配置的 OpenAI 兼容接口做语音转文字（/v1/audio/transcriptions）
@@ -713,7 +761,7 @@ function setupVoiceMessageSystem() {
         if (isRecording) {
             // 长按松手发送 / 点按模式下第二次点击结束发送
             stopRecording(false);
-            setTimeout(sendVoiceMessage, 300);
+            sendVoiceMessage();
             return;
         }
         if (!wasPressing) return;
@@ -737,7 +785,7 @@ function setupVoiceMessageSystem() {
         if (isAutoStart) {
             if (isRecording) {
                 stopRecording(false);
-                setTimeout(sendVoiceMessage, 300);
+                sendVoiceMessage();
             } else {
                 startRecording();
             }
@@ -805,7 +853,7 @@ function setupVoiceMessageSystem() {
         if (inputMode === 'raw') {
             if (isRecording || mediaRecorder) {
                 stopRecording(false);
-                setTimeout(sendVoiceMessage, 300);
+                sendVoiceMessage();
             }
             return;
         }
@@ -854,53 +902,136 @@ function setupVoiceMessageSystem() {
     });
 }
 
+function _voiceCurrentTarget() {
+    if (typeof currentChatId === 'undefined' || typeof currentChatType === 'undefined') return null;
+    const chat = (currentChatType === 'private')
+        ? db.characters.find(c => c.id === currentChatId)
+        : db.groups.find(g => g.id === currentChatId);
+    if (!chat) return null;
+    const myName = (currentChatType === 'private') ? chat.myName : (chat.me && chat.me.nickname) || '我';
+    return { chat, myName, chatId: currentChatId, chatType: currentChatType };
+}
+
+function _pushMyVoiceBubble(target, message) {
+    if (target.chatType === 'group') message.senderId = 'user_me';
+    target.chat.history.push(message);
+    addMessageBubble(message, target.chatId, target.chatType);
+    saveData();
+    renderChatList();
+    return message;
+}
+
 function sendMyVoiceMessage(text) {
-    if (!text) return;
-    setTimeout(() => {
-        const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
-        const myName = (currentChatType === 'private') ? chat.myName : chat.me.nickname;
-        const content = `[${myName}的语音：${text}]`;
-        const message = {
-            id: `msg_${Date.now()}`,
-            role: 'user',
-            content: content,
-            parts: [{type: 'text', text: content}],
-            timestamp: Date.now()
-        };
-        if (currentChatType === 'group') {
-            message.senderId = 'user_me';
-        }
-        chat.history.push(message);
-        addMessageBubble(message, currentChatId, currentChatType);
-        saveData();
-        renderChatList();
-    }, 100);
+    if (!text) return null;
+    const target = _voiceCurrentTarget();
+    if (!target) return null;
+    const content = `[${target.myName}的语音：${text}]`;
+    const message = {
+        id: `msg_${Date.now()}`,
+        role: 'user',
+        content: content,
+        parts: [{type: 'text', text: content}],
+        timestamp: Date.now()
+    };
+    return _pushMyVoiceBubble(target, message);
 }
 
 // 原声语音消息：真实录音 + 后台识别的文字（文字只给 AI 看，界面不显示）
 function sendMyRawVoiceMessage(audioDataUrl, duration, transcript) {
-    if (!audioDataUrl) return;
-    setTimeout(() => {
-        const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
-        if (!chat) return;
-        const myName = (currentChatType === 'private') ? chat.myName : chat.me.nickname;
-        const content = `[${myName}的语音：${transcript || '（未识别到语音内容）'}]`;
-        const message = {
-            id: `msg_${Date.now()}`,
-            role: 'user',
-            content: content,
-            parts: [{type: 'text', text: content}],
-            voiceAudio: { data: audioDataUrl, duration: duration || 1 },
-            timestamp: Date.now()
-        };
-        if (currentChatType === 'group') {
-            message.senderId = 'user_me';
+    if (!audioDataUrl) return null;
+    const target = _voiceCurrentTarget();
+    if (!target) return null;
+    const content = `[${target.myName}的语音：${transcript || '（未识别到语音内容）'}]`;
+    const message = {
+        id: `msg_${Date.now()}`,
+        role: 'user',
+        content: content,
+        parts: [{type: 'text', text: content}],
+        voiceAudio: { data: audioDataUrl, duration: duration || 1 },
+        timestamp: Date.now()
+    };
+    return _pushMyVoiceBubble(target, message);
+}
+
+// 松手先插一条「录音补全中」的语音气泡：用户立刻看到消息，录音数据/转写结果后面补
+function insertMyRawVoicePending(duration, transcript) {
+    const target = _voiceCurrentTarget();
+    if (!target) return null;
+    const txt = (transcript || '').trim() || '（语音）';
+    const content = `[${target.myName}的语音：${txt}]`;
+    const message = {
+        id: `msg_${Date.now()}`,
+        role: 'user',
+        content: content,
+        parts: [{type: 'text', text: content}],
+        voiceAudio: { data: '', duration: duration || 1, pending: true },
+        timestamp: Date.now()
+    };
+    _pushMyVoiceBubble(target, message);
+    return { message, target };
+}
+
+function fillMyRawVoice(handle, audioDataUrl, duration, transcript) {
+    if (!handle || !handle.message || !audioDataUrl) return;
+    const { message, target } = handle;
+    const txt = (transcript || '').trim();
+    message.content = `[${target.myName}的语音：${txt || '（未识别到语音内容）'}]`;
+    message.parts = [{type: 'text', text: message.content}];
+    message.voiceAudio = {
+        data: audioDataUrl,
+        duration: duration || (message.voiceAudio && message.voiceAudio.duration) || 1
+    };
+    saveData();
+    renderChatList();
+    if (window.CMode && typeof window.CMode.refreshChat === 'function') {
+        try { window.CMode.refreshChat(); } catch (e) {}
+    }
+}
+
+function convertMyVoicePendingToText(handle, transcript) {
+    if (!handle || !handle.message || !transcript) return;
+    const { message, target } = handle;
+    message.voiceAudio = null;
+    message.content = `[${target.myName}的语音：${transcript}]`;
+    message.parts = [{type: 'text', text: message.content}];
+    // B/PHONE 页面：把占位语音条改成带转写文字的语音条
+    if (typeof currentChatId !== 'undefined' && currentChatId === target.chatId && currentChatType === target.chatType) {
+        const area = document.getElementById('message-area');
+        const wrapper = area && area.querySelector(`.message-wrapper[data-id="${message.id}"]`);
+        if (wrapper) {
+            const bub = wrapper.querySelector('.voice-bubble');
+            const durEl = bub && bub.querySelector('.duration');
+            if (durEl && typeof calculateVoiceDuration === 'function') {
+                durEl.textContent = calculateVoiceDuration(transcript) + '"';
+            }
+            if (!wrapper.querySelector('.voice-transcript')) {
+                const td = document.createElement('div');
+                td.className = 'voice-transcript';
+                td.textContent = transcript;
+                wrapper.appendChild(td);
+            }
         }
-        chat.history.push(message);
-        addMessageBubble(message, currentChatId, currentChatType);
-        saveData();
-        renderChatList();
-    }, 100);
+    }
+    saveData();
+    renderChatList();
+    if (window.CMode && typeof window.CMode.refreshChat === 'function') {
+        try { window.CMode.refreshChat(); } catch (e) {}
+    }
+}
+
+function dropMyVoicePending(handle) {
+    if (!handle || !handle.message) return;
+    const { message, target } = handle;
+    const idx = target.chat.history.indexOf(message);
+    if (idx > -1) target.chat.history.splice(idx, 1);
+    const area = document.getElementById('message-area');
+    const wrapper = area && area.querySelector(`.message-wrapper[data-id="${message.id}"]`);
+    if (wrapper) wrapper.remove();
+    saveData();
+    renderChatList();
+    if (window.CMode && typeof window.CMode.refreshChat === 'function') {
+        try { window.CMode.refreshChat(); } catch (e) {}
+    }
 }
 
 function setupPhotoVideoSystem() {

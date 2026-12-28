@@ -396,6 +396,19 @@ function setupChatRoom() {
         });
     }
 
+    const nurseryBtn = document.getElementById('chat-nursery-btn');
+    if (nurseryBtn) {
+        nurseryBtn.addEventListener('click', () => {
+            if (currentChatType !== 'private') return;
+            showPanel('none');
+            if (window.CrabNursery && typeof window.CrabNursery.open === 'function') {
+                window.CrabNursery.open(currentChatId, currentChatType);
+            } else {
+                window.dispatchEvent(new CustomEvent('mie:nursery-open', { detail: { chatId: currentChatId, chatType: currentChatType } }));
+            }
+        });
+    }
+
     const charGalleryManageBtn = document.getElementById('char-gallery-manage-btn');
     if (charGalleryManageBtn) {
         charGalleryManageBtn.addEventListener('click', () => {
@@ -643,6 +656,37 @@ function setupChatRoom() {
         clearTimeout(longPressTimer);
         clearTimeout(csBgLongPressTimer);
     });
+
+    // 滑到顶自动加载更早的消息：只认用户自己滑（触摸/滚轮/拖动），
+    // 程序把 scrollTop 设成 0 不会连环触发；rAF 节流，一帧最多检查一次。
+    (function setupChatAutoLoadOlder() {
+        if (!messageArea || messageArea.dataset.autoLoadOlderBound === '1') return;
+        messageArea.dataset.autoLoadOlderBound = '1';
+        let lastInputAt = 0;
+        let lockUntil = 0;
+        let rafId = 0;
+        const markInput = () => { lastInputAt = Date.now(); };
+        messageArea.addEventListener('touchmove', markInput, { passive: true });
+        messageArea.addEventListener('wheel', markInput, { passive: true });
+        messageArea.addEventListener('pointerdown', markInput, { passive: true });
+        messageArea.addEventListener('scroll', () => {
+            if (rafId) return;
+            rafId = requestAnimationFrame(() => {
+                rafId = 0;
+                const now = Date.now();
+                if (now - lastInputAt > 1200 || now < lockUntil) return;
+                const room = document.getElementById('chat-room-screen');
+                if (!room || !room.classList.contains('active')) return;
+                if (document.body.classList.contains('c-mode') || document.body.classList.contains('a-mode')) return;
+                if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode) return;
+                if (messageArea.scrollTop > 48) return;
+                const loadBtn = document.getElementById('load-more-btn');
+                if (!loadBtn || !messageArea.contains(loadBtn)) return;
+                lockUntil = now + 450;
+                loadMoreMessages();
+            });
+        }, { passive: true });
+    })();
 
     /* 桌面端：鼠标左键按住 500ms 触发长按菜单（右键 contextmenu 已单独处理） */
     let _mouseLPTimer = null, _mouseLPStart = null, _mouseLPOpen = false;
@@ -906,6 +950,12 @@ function openChatRoom(chatId, type) {
     const videoCallBtnRule = document.getElementById('video-call-btn');
     if (videoCallBtnRule) {
         videoCallBtnRule.dataset.panelRule = (type === 'private') ? '' : 'hide';
+    }
+
+    /* 养崽只跟角色私聊出现（每个角色各养一只） */
+    const nurseryBtnRule = document.getElementById('chat-nursery-btn');
+    if (nurseryBtnRule) {
+        nurseryBtnRule.dataset.panelRule = (type === 'private') ? '' : 'hide';
     }
 
     /* 小号识破入口：只在还没识破的「角色小号」私聊里出现 */
@@ -1321,3 +1371,369 @@ function openGroupMemberCard(chat, msg) {
     overlay.addEventListener('click', (ev) => { if (ev.target === overlay) overlay.remove(); });
 }
 window.openGroupMemberCard = openGroupMemberCard;
+
+/* ===== PHONE 模式聊天页：左滑气泡快捷引用 ===== */
+(function initPhoneBubbleSwipeQuote() {
+    if (window.__mqSwipeQuoteBound) return;
+
+    function setup() {
+        const area = document.getElementById('message-area');
+        if (!area || area.dataset.mqSwipeQuoteBound === '1') return;
+        area.dataset.mqSwipeQuoteBound = '1';
+        window.__mqSwipeQuoteBound = true;
+
+        const COMMIT_DIST = 58;
+        const FAST_FLICK_V = -0.55;
+        const MAX_DRAG = 88;
+        const TOUCH_SLOP = 6;
+
+        let gesture = null;
+        let activeVisual = null;
+        let suppressClickUntil = 0;
+        let suppressClickWrapper = null;
+
+        function isPhoneChatScreen() {
+            let mode = 'mie';
+            try {
+                if (typeof db !== 'undefined' && db) mode = db.uiMode || 'mie';
+                else if (window.db) mode = window.db.uiMode || 'mie';
+            } catch (_) { /* ignore */ }
+            if (mode === 'a' || mode === 'c') return false;
+            if (document.body.classList.contains('a-mode') || document.body.classList.contains('c-mode')) return false;
+            const screen = document.getElementById('chat-room-screen');
+            if (!screen || !screen.classList.contains('active')) return false;
+            return true;
+        }
+
+        function haptic(type) {
+            try {
+                if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback(type);
+            } catch (_) { /* ignore */ }
+        }
+
+        function prefersReducedMotion() {
+            try {
+                return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            } catch (_) { return false; }
+        }
+
+        function findSwipeContent(wrapper) {
+            if (!wrapper || wrapper.classList.contains('system-notification')) return null;
+            const bubbleRow = wrapper.querySelector(':scope > .message-bubble-row');
+            if (!bubbleRow) return null;
+            let content = null;
+            const groupContent = bubbleRow.querySelector(':scope > .group-msg-content');
+            const container = groupContent || bubbleRow;
+            for (let i = container.children.length - 1; i >= 0; i--) {
+                const child = container.children[i];
+                if (child.classList.contains('message-info') || child.classList.contains('group-nickname')) continue;
+                if (child.classList.contains('msg-rejected-bang')) continue;
+                content = child;
+                break;
+            }
+            return content;
+        }
+
+        const IGNORE_SELECTOR = 'button, a, input, textarea, select, iframe, video, audio, [contenteditable="true"], pre, table';
+
+        function shouldIgnoreTarget(target, content) {
+            if (!target || !content) return true;
+            if (!(target === content || content.contains(target))) return true;
+            if (target.closest && target.closest('.message-avatar, ' + IGNORE_SELECTOR)) return true;
+            return false;
+        }
+
+        function removeVisual(v) {
+            if (!v) return;
+            if (v.timer) { clearTimeout(v.timer); v.timer = null; }
+            try {
+                const el = v.dragEl || v.content;
+                if (el) {
+                    el.style.transition = v.origTransition || '';
+                    el.style.transform = v.origTransform || '';
+                    el.style.willChange = v.origWillChange || '';
+                }
+                if (v.wrapper) {
+                    v.wrapper.classList.remove('mq-swipe-host', 'mq-swipe-dragging', 'mq-swipe-quote-ready');
+                }
+            } catch (_) { /* ignore */ }
+            if (activeVisual === v) activeVisual = null;
+        }
+
+        function applyDrag(v, x, y, evt) {
+            const raw = Math.max(0, v.startX - x);
+            v.rawDist = raw;
+            const dist = raw <= MAX_DRAG ? raw : MAX_DRAG + (raw - MAX_DRAG) * 0.18;
+            v.dist = dist;
+
+            const now = performance.now();
+            const dt = now - (v.prevT || now);
+            let freshFlick = false;
+            if (dt > 0 && dt < 120) {
+                const instV = (x - v.prevX) / dt;
+                v.vx = v.vx * 0.55 + instV * 0.45;
+                freshFlick = dt < 80 && v.vx < FAST_FLICK_V && raw > 22;
+            }
+            v.prevX = x;
+            v.prevT = now;
+
+            const dragEl = v.dragEl || v.content;
+            dragEl.style.transition = 'none';
+            dragEl.style.transform = 'translate3d(' + (-dist).toFixed(2) + 'px,0,0)';
+
+            const ready = dist >= COMMIT_DIST || freshFlick;
+            if (ready && !v.hapticReady) {
+                v.hapticReady = true;
+                haptic('light');
+            } else if (!ready) {
+                v.hapticReady = false;
+            }
+
+            if (evt && evt.cancelable) evt.preventDefault();
+        }
+
+        function lockHorizontal(v, x, y, evt) {
+            v.locked = true;
+            v.axis = 'x';
+            v.vx = 0;
+            v.prevX = x;
+            v.prevT = performance.now();
+            v.rawDist = 0;
+            v.dist = 0;
+            v.hapticReady = false;
+
+            if (typeof longPressTimer !== 'undefined') {
+                try { clearTimeout(longPressTimer); } catch (_) { /* ignore */ }
+            }
+            try {
+                if (window.getSelection) window.getSelection().removeAllRanges();
+            } catch (_) { /* ignore */ }
+
+            if (activeVisual) removeVisual(activeVisual);
+
+            const bubbleRow = v.wrapper.querySelector(':scope > .message-bubble-row');
+            // 收到的消息整行一起跟手（头像不挡住气泡）；发出的消息只滑气泡，头像留在原位
+            v.dragEl = (v.wrapper.classList.contains('received') && bubbleRow) ? bubbleRow : v.content;
+            v.origTransform = v.dragEl.style.transform || '';
+            v.origTransition = v.dragEl.style.transition || '';
+            v.origWillChange = v.dragEl.style.willChange || '';
+            v.wrapper.classList.add('mq-swipe-dragging');
+            v.dragEl.style.transition = 'none';
+            v.dragEl.style.willChange = 'transform';
+            activeVisual = v;
+            applyDrag(v, x, y, evt);
+            haptic('light');
+        }
+
+        function startGesture(pointerType, x, y, target) {
+            if (!isPhoneChatScreen()) return;
+            try {
+                if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode) return;
+            } catch (_) { /* ignore */ }
+            if (document.querySelector('.context-menu')) return;
+
+            const wrapper = target && target.closest ? target.closest('.message-wrapper[data-id]') : null;
+            if (!wrapper) return;
+            const content = findSwipeContent(wrapper);
+            if (!content) return;
+            if (shouldIgnoreTarget(target, content)) return;
+
+            if (gesture) finishGesture(x, y, null, true);
+            if (activeVisual) removeVisual(activeVisual);
+
+            gesture = {
+                pointer: pointerType,
+                wrapper,
+                content,
+                startX: x,
+                startY: y,
+                axis: null,
+                locked: false,
+                vx: 0,
+                prevX: x,
+                prevT: performance.now(),
+                rawDist: 0,
+                dist: 0,
+                hapticReady: false,
+                timer: null
+            };
+        }
+
+        function moveGesture(x, y, evt) {
+            const v = gesture;
+            if (!v) return;
+            if (!v.axis) {
+                const dx = x - v.startX;
+                const dy = y - v.startY;
+                const slop = v.pointer === 'mouse' ? 10 : TOUCH_SLOP;
+                if (Math.abs(dx) < slop && Math.abs(dy) < slop) return;
+                if (Math.abs(dy) > Math.abs(dx) * 1.05) {
+                    // 交给列表纵向滚动
+                    gesture = null;
+                    return;
+                }
+                if (dx < -slop && Math.abs(dx) >= Math.abs(dy) * 1.15) {
+                    if (document.querySelector('.context-menu')) { gesture = null; return; }
+                    v.startX = x + slop; // 从锁定点起算，避免起手瞬跳
+                    lockHorizontal(v, x, y, evt);
+                    return;
+                }
+                if (dx > slop) { gesture = null; return; }
+                return;
+            }
+            applyDrag(v, x, y, evt);
+        }
+
+        function settleVisual(v, committed) {
+            if (!v) return;
+            const reduced = prefersReducedMotion();
+            const dur = reduced ? 160 : 420;
+            try {
+                const dragEl = v.dragEl || v.content;
+                dragEl.style.transition = reduced ? 'transform 0.16s ease-out' : 'transform 0.42s cubic-bezier(0.2, 1.35, 0.35, 1)';
+                dragEl.style.transform = 'translate3d(0,0,0)';
+            } catch (_) { /* ignore */ }
+            if (v.timer) clearTimeout(v.timer);
+            v.timer = setTimeout(function () {
+                if (activeVisual !== v) return;
+                removeVisual(v);
+            }, dur + 40);
+        }
+
+        function finishGesture(x, y, evt, cancelled) {
+            const v = gesture;
+            gesture = null;
+            if (!v) return;
+            if (!v.locked) return;
+
+            const now = performance.now();
+            const dt = now - (v.prevT || now);
+            if (dt > 0 && dt < 90) {
+                const instV = (x - v.prevX) / dt;
+                if (Math.abs(instV) > 0.05) v.vx = v.vx * 0.5 + instV * 0.5;
+            }
+            const raw = Math.max(v.rawDist || 0, v.startX - x);
+            const finalDist = raw <= MAX_DRAG ? raw : MAX_DRAG + (raw - MAX_DRAG) * 0.18;
+            const freshFlick = dt < 90 && v.vx < FAST_FLICK_V && raw > 22;
+            const commit = !cancelled && (finalDist >= COMMIT_DIST || freshFlick);
+
+            suppressClickUntil = now + 500;
+            suppressClickWrapper = v.wrapper;
+            const msgId = v.wrapper.dataset.id;
+            settleVisual(v, commit);
+            if (commit) {
+                haptic('medium');
+                try {
+                    if (typeof startQuoteReply === 'function') startQuoteReply(msgId);
+                } catch (_) { /* ignore */ }
+            }
+        }
+
+        function onTouchStart(e) {
+            if (e.touches.length !== 1) {
+                if (gesture) finishGesture(0, 0, null, true);
+                return;
+            }
+            const t = e.touches[0];
+            startGesture('touch', t.clientX, t.clientY, e.target);
+        }
+
+        function onTouchMove(e) {
+            if (!gesture || gesture.pointer !== 'touch') return;
+            if (e.touches.length !== 1) {
+                finishGesture(0, 0, null, true);
+                return;
+            }
+            const t = e.touches[0];
+            moveGesture(t.clientX, t.clientY, e);
+        }
+
+        function onTouchEnd(e) {
+            if (!gesture || gesture.pointer !== 'touch') return;
+            const t = e.changedTouches && e.changedTouches[0];
+            finishGesture(t ? t.clientX : gesture.prevX, t ? t.clientY : gesture.startY, e, false);
+        }
+
+        function onTouchCancel() {
+            if (!gesture || gesture.pointer !== 'touch') return;
+            finishGesture(gesture.prevX, gesture.startY, null, true);
+        }
+
+        function onMouseDown(e) {
+            if (e.button !== 0) return;
+            startGesture('mouse', e.clientX, e.clientY, e.target);
+        }
+
+        function onMouseMove(e) {
+            if (!gesture || gesture.pointer !== 'mouse') return;
+            if ((e.buttons & 1) === 0) {
+                finishGesture(e.clientX, e.clientY, e, true);
+                return;
+            }
+            moveGesture(e.clientX, e.clientY, e);
+        }
+
+        function onMouseUp(e) {
+            if (!gesture || gesture.pointer !== 'mouse') return;
+            finishGesture(e.clientX, e.clientY, e, false);
+        }
+
+        function onCaptureClick(e) {
+            if (!suppressClickWrapper) return;
+            if (performance.now() > suppressClickUntil) {
+                suppressClickWrapper = null;
+                return;
+            }
+            const w = suppressClickWrapper;
+            if (!w.isConnected || w.contains(e.target)) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                suppressClickWrapper = null;
+                suppressClickUntil = 0;
+            }
+        }
+
+        function onScreenChanged() {
+            if (gesture) finishGesture(gesture.prevX, gesture.startY, null, true);
+            if (activeVisual) removeVisual(activeVisual);
+        }
+
+        area.addEventListener('touchstart', onTouchStart, { passive: true });
+        area.addEventListener('touchmove', onTouchMove, { passive: false });
+        area.addEventListener('touchend', onTouchEnd, { passive: true });
+        area.addEventListener('touchcancel', onTouchCancel, { passive: true });
+        area.addEventListener('mousedown', onMouseDown);
+        area.addEventListener('click', onCaptureClick, true);
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+        window.addEventListener('blur', onScreenChanged);
+        document.addEventListener('mie:screen-changed', onScreenChanged);
+    }
+
+    function trySetup() {
+        if (window.__mqSwipeQuoteBound) return true;
+        const area = document.getElementById('message-area');
+        if (!area) return false;
+        setup();
+        return true;
+    }
+
+    if (!trySetup()) {
+        let tries = 0;
+        const retryTimer = setInterval(function () {
+            tries++;
+            if (trySetup() || tries > 100) clearInterval(retryTimer);
+        }, 100);
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', trySetup, { once: true });
+        }
+        window.addEventListener('load', trySetup, { once: true });
+        document.addEventListener('mie:screen-changed', trySetup);
+        try {
+            const obs = new MutationObserver(function () {
+                if (trySetup()) obs.disconnect();
+            });
+            obs.observe(document.documentElement, { childList: true, subtree: true });
+        } catch (_) { /* ignore */ }
+    }
+})();

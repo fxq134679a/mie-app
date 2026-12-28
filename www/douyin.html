@@ -52,12 +52,15 @@
     /* 首页顶部：左菜单 + 滚动频道栏 + 搜索 */
     #view-home { background: #222021; }
     #view-home .top-nav { top: calc(10px + env(safe-area-inset-top, 0px)); height: 44px; padding: 0 46px 0 12px; justify-content: flex-start; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; letter-spacing: 0; text-shadow: none; pointer-events: none; }
-    #view-home .dy-top-menu { width: 26px; height: 36px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; pointer-events: auto; cursor: pointer; }
+    #view-home .dy-top-menu { width: 26px; height: 36px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; pointer-events: none; cursor: default; }
     #view-home .dy-top-menu svg { width: 24px; height: 24px; stroke: #fff; stroke-width: 2.4; fill: none; stroke-linecap: round; }
     #view-home .dy-top-tabs { flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 0; overflow-x: auto; white-space: nowrap; pointer-events: auto; padding: 0 2px 0 0; }
     #view-home .dy-top-tabs span { position: relative; height: 44px; line-height: 44px; flex: 1 1 0; text-align: center; font-size: clamp(14px, 4vw, 16px); font-weight: 500; color: #8a878a; transition: color 0.2s; letter-spacing: 0; pointer-events: auto; cursor: pointer; }
     #view-home .dy-top-tabs span.active { color: #fff; font-weight: 700; }
     #view-home .dy-top-tabs span.active::after { content: ''; position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); width: 18px; height: 2.5px; background: #fff; border-radius: 2px; box-shadow: none; }
+    /* 首页左上角双击区域：单击不动作，连续点两下返回 MIE 主屏幕（避开右侧「直播」频道标签） */
+    .dy-home-corner-dbl { position: absolute; left: 0; top: 0; width: 46px; height: calc(86px + env(safe-area-inset-top, 0px)); z-index: 120; background: transparent; pointer-events: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #view-home.active .dy-home-corner-dbl { pointer-events: auto; }
     #view-home .btn-search { top: calc(19px + env(safe-area-inset-top, 0px)); right: 12px; width: 25px; height: 25px; z-index: 110; }
     #view-home .btn-search svg { stroke-width: 2.3; stroke-linecap: round; }
 
@@ -114,8 +117,8 @@
     .fullscreen-watch-btn:active { background: rgba(255,255,255,0.12); }
 
     .interact-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 5; cursor: pointer; }
-    .pause-indicator { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.5); width: 70px; height: 70px; background: rgba(0,0,0,0.4); border-radius: 50%; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); }
-    .pause-indicator svg { width: 34px; height: 34px; fill: rgba(255,255,255,0.9); margin-left: 4px; }
+    .pause-indicator { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.82); width: 56px; height: 66px; background: none; border-radius: 0; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); filter: drop-shadow(0 1px 8px rgba(0,0,0,0.22)); }
+    .pause-indicator svg { display: block; width: 100%; height: 100%; fill: rgba(255,255,255,0.34); }
     .video-item.paused .pause-indicator { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     .video-item.paused .media-stage .text-player-container { opacity: 0.7; transform: scale(0.98); }
     .video-item.paused .music-disc { animation-play-state: paused; }
@@ -158,8 +161,8 @@
     @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.25); } 100% { transform: scale(1); } }
 
     .avatar-box { position: relative; margin-bottom: 8px; cursor: pointer; z-index: 15; width: 50px; height: 50px; }
-    .avatar-ring { width: 50px; height: 50px; border-radius: 50%; padding: 2.5px; background: conic-gradient(from 210deg, #25f4ee, #22d3ee, #4ade80, #eab308, #f472b6, #25f4ee); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
-    .avatar-ring-inner { width: 100%; height: 100%; border-radius: 50%; background: #222021; padding: 2px; display: flex; align-items: center; justify-content: center; }
+    .avatar-ring { width: 50px; height: 50px; border-radius: 50%; padding: 2.5px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+    .avatar-ring-inner { width: 100%; height: 100%; border-radius: 50%; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; }
     .avatar-img { width: 100%; height: 100%; border-radius: 50%; border: none; background-size: cover; background-position: center; background-color: #333; box-shadow: none; flex-shrink: 0; }
     .btn-follow-add { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 23px; height: 23px; background: #fe2c55; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 18px; font-weight: 500; line-height: 1; padding-bottom: 2px; border: 2px solid #222021; transition: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); color: #fff; z-index: 2; }
     .btn-follow-add.hidden { transform: translateX(-50%) scale(0); opacity: 0; pointer-events: none; }
@@ -216,7 +219,7 @@
     .page-header { height: calc(75px + env(safe-area-inset-top, 30px)); display: flex; align-items: center; justify-content: space-between; padding: calc(25px + env(safe-area-inset-top, 30px)) 15px 0 15px; background: var(--bg-dark); z-index: 50; flex-shrink: 0; position: absolute; width: 100%; top: 0;}    .btn-back svg { width: 26px; height: 26px; fill: #fff; }
     .page-title { font-size: 17px; font-weight: 700; flex: 1; text-align: center; letter-spacing: 1px; }
     .header-right { width: 60px; display:flex; justify-content:flex-end; align-items:center; cursor: pointer; }
-    .page-content { flex: 1; overflow-y: auto; background: var(--bg-dark); position: relative; padding-top: calc(75px + env(safe-area-inset-top, 30px)); height: 100%; }    .list-item { display: flex; align-items: center; gap: 15px; padding: 15px 20px; cursor: pointer; transition: background 0.2s; }
+    .page-content { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-y; background: var(--bg-dark); position: relative; padding-top: calc(75px + env(safe-area-inset-top, 30px)); height: 100%; }    .list-item { display: flex; align-items: center; gap: 15px; padding: 15px 20px; cursor: pointer; transition: background 0.2s; }
     .list-item:active { background: rgba(255,255,255,0.05); }
     .item-avatar { width: 56px; height: 56px; border-radius: 50%; background-size: cover; background-position: center; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.1); }
     .item-info { flex: 1; overflow: hidden; }
@@ -454,7 +457,8 @@
     .btn-pro { padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; text-align: center; transition: 0.2s; white-space: nowrap; }
     .btn-pro.outline { border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); }
     .btn-pro.solid { background: var(--theme-red); color: #fff; border-color: transparent;}
-    .p-bio { font-size: 14px; line-height: 1.6; color: rgba(255,255,255,0.9); margin-bottom: 16px; white-space: pre-wrap; font-weight: 400; }
+    .p-bio { font-size: 14px; line-height: 1.6; color: rgba(255,255,255,0.9); margin-bottom: 16px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-weight: 400; }
+    .p-bio.is-empty { color: rgba(255,255,255,0.45); }
     .p-stats { display: flex; gap: 10px 18px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
     .p-stat { display: flex; align-items: flex-end; gap: 4px; cursor: pointer; white-space: nowrap; }
     .p-stat-val { font-size: 16px; font-weight: 700; }
@@ -669,14 +673,14 @@
     .sw-tag:active { background: rgba(255,255,255,0.15); }
 
 /* 编辑资料新样式 */
-    #view-edit-profile { background: #ffffff !important; color: #333; height: 100%; display: flex; flex-direction: column; }
+    #view-edit-profile { background: #ffffff !important; color: #333; height: 100%; display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; touch-action: pan-y; }
     .ep-bg-preview { width: 100%; height: 200px; background-size: cover; background-position: center; position: relative; flex-shrink: 0; }
     .ep-back-btn { position: absolute; top: calc(15px + env(safe-area-inset-top, 30px)); left: 15px; width: 32px; height: 32px; border-radius: 50%; background: rgba(0,0,0,0.4); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; z-index: 10; cursor: pointer; }
     .ep-back-btn svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; }
     .ep-change-bg-btn { position: absolute; top: calc(15px + env(safe-area-inset-top, 30px)); right: 15px; height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(0,0,0,0.4); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; z-index: 10; cursor: pointer; color: #fff; font-size: 13px; gap: 4px; }
     .ep-change-bg-btn svg { width: 16px; height: 16px; fill: #fff; }
 
-    .ep-white-panel { background: #fff; border-radius: 16px 16px 0 0; margin-top: -20px; position: relative; padding: 20px; flex: 1; z-index: 5; }
+    .ep-white-panel { background: #fff; border-radius: 16px 16px 0 0; margin-top: -20px; position: relative; padding: 20px 20px calc(30px + env(safe-area-inset-bottom, 0px)); z-index: 5; }
     .ep-avatar-wrap { width: 104px; height: 104px; border-radius: 50%; border: 4px solid #fff; position: absolute; top: -52px; left: 50%; transform: translateX(-50%); overflow: hidden; background: #333; cursor: pointer; box-shadow: 0 2px 15px rgba(0,0,0,0.15); }
     .ep-avatar-img { width: 100%; height: 100%; background-size: cover; background-position: center; }
     .ep-avatar-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: flex; flex-direction: column; justify-content: center; align-items: center; color: #fff; gap: 4px; }
@@ -696,6 +700,10 @@
     .ep-row-label { width: 80px; font-size: 15px; color: #999; }
     .ep-row-val { flex: 1; font-size: 15px; color: #333; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ep-row-val.empty { color: #ccc; }
+    .ep-row-bio { align-items: flex-start; cursor: text; }
+    .ep-row-bio .ep-row-label { padding-top: 2px; flex-shrink: 0; }
+    .ep-sig-input { flex: 1; min-width: 0; height: 22px; min-height: 22px; max-height: 132px; padding: 0; border: none; outline: none; background: transparent; color: #333; font-family: inherit; font-size: 15px; line-height: 22px; text-align: right; resize: none; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+    .ep-sig-input::placeholder { color: #ccc; }
     .ep-row-arrow { width: 16px; height: 16px; stroke: #ccc; fill: none; stroke-width: 2; margin-left: 5px; }
 
     .ep-toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); color: #fff; padding: 12px 24px; border-radius: 30px; font-size: 14px; z-index: 10000; opacity: 0; pointer-events: none; transition: 0.3s; white-space: nowrap; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
@@ -1474,8 +1482,9 @@
 <div class="device">
     <!-- 首页视图 -->
     <div class="view-layer base active" id="view-home">
+        <div class="dy-home-corner-dbl" id="dy-home-corner-dbl" aria-hidden="true"></div>
         <div class="top-nav">
-            <div class="dy-top-menu" onclick="if(window.parent && window.parent.postMessage) window.parent.postMessage({type:'mie-douyin-home'},'*')">
+            <div class="dy-top-menu" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h12"/></svg>
             </div>
             <div class="dy-top-tabs" id="dy-home-tabs">
@@ -2175,7 +2184,7 @@
     <!-- 编辑资料页面重构 -->
     <div class="view-layer" id="view-edit-profile">
         <div class="ep-bg-preview" id="ep-bg-preview">
-            <div class="ep-back-btn" onclick="$('view-edit-profile').classList.remove('active')">
+            <div class="ep-back-btn" onclick="closeEditProfile()">
                 <svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg>
             </div>
             <div class="ep-change-bg-btn" onclick="$('epBgInput').click()">
@@ -2207,10 +2216,9 @@
                     <div class="ep-row-val" id="ep-val-name"></div>
                     <svg class="ep-row-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
                 </div>
-                <div class="ep-row" onclick="editEpField('desc')">
-                    <div class="ep-row-label">简介</div>
-                    <div class="ep-row-val empty" id="ep-val-desc">介绍喜好、个性</div>
-                    <svg class="ep-row-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                <div class="ep-row ep-row-bio" onclick="focusEpSignature(event)">
+                    <div class="ep-row-label">签名</div>
+                    <textarea class="ep-sig-input" id="ep-val-desc" rows="1" placeholder="介绍喜好、个性" oninput="onEpSignatureInput()" onblur="saveState()"></textarea>
                 </div>
                 <div class="ep-row" onclick="openEpGender()">
                     <div class="ep-row-label">性别</div>
@@ -2475,12 +2483,9 @@ function hideGenBanner(msg = "完成") {
 
 // 统一常量
 const NPC_AVATAR = "https://files.catbox.moe/egfvnl.jpeg";
-const DY_LOCAL_AVATARS = ['livliv/characters/p01/avatar.webp','livliv/characters/q02/avatar.webp','livliv/characters/q03/avatar.webp','livliv/characters/s01/avatar.webp','livliv/characters/d01/avatar.webp','livliv/characters/d02/avatar.webp','livliv/characters/d03/avatar.webp','livliv/characters/k01/avatar.webp','livliv/characters/k02/avatar.webp'];
+const DY_DEFAULT_AVATAR = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e2e32"/><stop offset="1" stop-color="#171719"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="38" r="15.5" fill="#55555c"/><path d="M19 90c1.8-18 14.2-27.5 31-27.5S79.2 72 81 90z" fill="#55555c"/></svg>');
 function dyFallbackAvatar(seed) {
-    const s = String(seed || '抖音网友');
-    let h = 0;
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-    return DY_LOCAL_AVATARS[h % DY_LOCAL_AVATARS.length];
+    return DY_DEFAULT_AVATAR;
 }
 function dyUsableAvatar(url, seed) {
     const s = String(url || '');
@@ -2551,7 +2556,7 @@ window.lastInteractedVidId = null;
 let highestZ = 300;
 
 let STATE = {
-    me: { id: 'me', name: '我', avatar: NPC_AVATAR, bg: NPC_AVATAR, desc: '生活更新中...', ip: '未知', likes: 0, follows: 1, fans: 0 },
+    me: { id: 'me', name: '我', avatar: NPC_AVATAR, bg: NPC_AVATAR, desc: '', signature: '', ip: '未知', likes: 0, follows: 1, fans: 0 },
     users: { 'u3': { id: 'u3', name: '白茶', avatar: NPC_AVATAR, bg: NPC_AVATAR, desc: '摄影 / 生活 / 随笔\n贩卖人间的温柔。', ip: '浙江', likes: '45.1w', follows: 5, fans: '10.5w', isQQ: false } },
     follows: { 'u3': true },
     wxFollowVersion: 0,
@@ -3083,7 +3088,6 @@ function applyMiePayload(p) {
         STATE.me.name = p.me.name || STATE.me.name;
         STATE.me.avatar = p.me.avatar || STATE.me.avatar;
         STATE.me.bg = p.me.bg || STATE.me.bg;
-        STATE.me.desc = p.me.desc || STATE.me.desc;
     }
 }
 // 把旧版全局「世界观（视频评论风格提示词）」迁移到各角色自己的角色抖音页面设置里；角色列表还没到时先保留旧值，等角色到了再迁
@@ -3139,6 +3143,9 @@ window.onload = async () => {
     }
     if (!Array.isArray(STATE.watchHistory)) STATE.watchHistory = [];
     if (!Array.isArray(STATE.interactions)) STATE.interactions = [];
+    if (!STATE.me || typeof STATE.me !== 'object') STATE.me = { id: 'me', name: '我', avatar: NPC_AVATAR, bg: NPC_AVATAR, signature: '', ip: '未知', likes: 0, follows: 1, fans: 0 };
+    if (typeof STATE.me.signature !== 'string') STATE.me.signature = '';
+    STATE.me.desc = '';
     if (!STATE.fame || typeof STATE.fame !== 'object') STATE.fame = { persona: '', likes: '', comments: '' };
     STATE.fame = normalizeFameSettings(STATE.fame);
 
@@ -3559,34 +3566,75 @@ function dySnapBack() {
     }, 320);
 }
 
+function syncRecFeedFromState() {
+    const feed = $('main-feed');
+    if (!feed) return;
+    const vids = getFeedGeneratedVideos('rec');
+    const itemCount = feed.querySelectorAll('.video-item').length;
+    if (itemCount !== vids.length) renderFeed('main-feed', vids, 'rec');
+}
+
+function applyRecPullResultScroll() {
+    const idx = window._dyRecPullScrollIndex;
+    if (idx === null || idx === undefined || isGenerating) return;
+    const feed = $('main-feed');
+    if (!feed) return;
+    const items = feed.querySelectorAll('.video-item');
+    if (!items.length || idx >= items.length) {
+        window._dyRecPullScrollIndex = null;
+        return;
+    }
+    const homeVisible = $('view-home').classList.contains('active') && feed.style.display !== 'none';
+    if (!homeVisible) return;
+    const top = items[idx].offsetTop || 0;
+    const resetTop = () => { feed.scrollTop = top; };
+    resetTop();
+    requestAnimationFrame(() => { resetTop(); requestAnimationFrame(resetTop); });
+    setTimeout(resetTop, 50);
+    window._dyRecPullScrollIndex = null;
+}
+
 function startDyPullRefresh() {
     const feed = $('main-feed');
     const ind = $('dy-ptr');
     const spin = $('dy-ptr-spin');
-    if (!feed || dyPtrRefreshing || isGenerating) return;
-    dyPtrRefreshing = true;
+    if (!feed || dyPtrRefreshing || isGenerating || dyConfirmPending) return;
     clearTimeout(dyPtrSnapTimer);
     feed.classList.remove('dy-ptr-dragging');
     feed.style.transform = 'translate3d(0, 54px, 0)';
     if (ind) {
-        ind.classList.add('show', 'refreshing');
-        ind.style.opacity = '1';
+        ind.classList.add('show');
         ind.classList.remove('refreshing');
-        void ind.offsetWidth;
-        ind.classList.add('refreshing');
+        ind.style.opacity = '1';
     }
     if (spin) { spin.style.transform = ''; spin.style.opacity = ''; }
-    (async () => {
-        try {
-            if (isFeedRefreshFull('rec')) clearFeedGeneratedVideos('rec');
-            await generateMoreVideos('rec');
-        } catch (e) {
-            console.error(e);
-        } finally {
-            dyPtrRefreshing = false;
-            dySnapBack();
+    askRefresh(() => {
+        dyPtrRefreshing = true;
+        feed.style.transform = 'translate3d(0, 54px, 0)';
+        if (ind) {
+            ind.classList.add('show', 'refreshing');
+            ind.style.opacity = '1';
+            ind.classList.remove('refreshing');
+            void ind.offsetWidth;
+            ind.classList.add('refreshing');
         }
-    })();
+        if (spin) { spin.style.transform = ''; spin.style.opacity = ''; }
+        const refreshFull = isFeedRefreshFull('rec');
+        window._dyRecPullScrollIndex = refreshFull ? 0 : getFeedGeneratedVideos('rec').length;
+        (async () => {
+            try {
+                if (refreshFull) clearFeedGeneratedVideos('rec');
+                await generateMoreVideos('rec');
+            } catch (e) {
+                console.error(e);
+            } finally {
+                dyPtrRefreshing = false;
+                dySnapBack();
+                syncRecFeedFromState();
+                applyRecPullResultScroll();
+            }
+        })();
+    }, () => dySnapBack(), '', '确定刷新？');
 }
 
 function scrollRecFeedToTopFast(feed) {
@@ -3949,6 +3997,9 @@ function switchHomeTab(type, el, keepBottomTab = false) {
         prepareLiveFeed();
     } else if (type === 'rec') {
         $('main-feed').style.display = 'block';
+        syncRecFeedFromState();
+        requestAnimationFrame(() => requestAnimationFrame(applyRecPullResultScroll));
+        setTimeout(applyRecPullResultScroll, 60);
     } else if (type === 'fol') {
         $('follow-feed').style.display = 'block';
         const folVids = getFeedGeneratedVideos('fol');
@@ -4001,10 +4052,6 @@ function getVideoShareCount(v) {
     if (typeof v.shareCount === 'number' && Number.isFinite(v.shareCount)) return Math.max(0, v.shareCount);
     const likes = Number(v.likes) || 0;
     return Math.max(1, Math.floor(likes * 0.04) + 12);
-}
-function feedProgressPct(v) {
-    const seed = String(v.id || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-    return 8 + (seed % 52);
 }
 function isLandscapeVideo(v) {
     if (!v) return false;
@@ -4242,7 +4289,8 @@ function toggleDanmaku(el) {
 
 function createVideoHTML(v, context) {
     const author = STATE.users[v.authorId] || STATE.me;
-    const isFollow = STATE.follows[v.authorId];
+    const isGeneratedPasserby = String(v.authorId || '').indexOf('u_') === 0;
+    const isFollow = !!STATE.follows[v.authorId] && !isGeneratedPasserby;
     const addBtnCls = (isFollow || v.authorId === 'me') ? 'hidden' : '';
     const tagsText = normalizeVideoTags(v.tags, v.desc, context, v.searchKeyword);
     const tagsHtml = tagsText.split(' ').filter(t=>t).map(t => `<span class="feed-tag" onclick="event.stopPropagation(); window.lastInteractedVidId='${v.id}'; doSearch('${t.replace(/'/g, "\\'")}', 'tag')">${t}</span>`).join(' ');
@@ -4257,15 +4305,15 @@ function createVideoHTML(v, context) {
     const favCount = getVideoFavCount(v);
     const shareCount = getVideoShareCount(v);
     const favColor = v.isFavorited ? '#fce28b' : '#ffffff';
-    const discImg = author.avatar || NPC_AVATAR;
-    const progressPct = feedProgressPct(v);
+    const discImg = dyUsableAvatar(author.avatar, author.name || '抖音网友');
+    const progressPct = 0;
 
     return `
     <div class="video-item ${layoutCls}" id="vw_${context}_${v.id}" data-layout="${isLandscape ? 'landscape' : 'fullscreen'}">
         <div class="media-stage">
             ${bgLayerHtml}
             <div class="text-player-container" id="tc_${context}_${v.id}" style="${textPlayerStyle}"></div>
-            <div class="pause-indicator"><svg viewBox="0 0 24 24">${SVG_PLAY}</svg></div>
+            <div class="pause-indicator"><svg viewBox="0 0 64 76" aria-hidden="true"><path d="M12.2 8.8C7.5 6.3 2.4 9.6 2.4 14.8v46.4c0 5.2 5.1 8.5 9.8 6l44.1-22.8c5.6-2.9 5.6-9.9 0-12.8L12.2 8.8z"/></svg></div>
         </div>
         <div class="interact-layer" onclick="handleVideoTap(event, '${v.id}', this.parentElement)"></div>
 
@@ -4275,7 +4323,7 @@ function createVideoHTML(v, context) {
 
         <div class="interaction-bar">
             <div class="avatar-box" onclick="window.lastInteractedVidId='${v.id}'; openUserProfile('${v.authorId}')">
-                <div class="avatar-ring"><div class="avatar-ring-inner"><div class="avatar-img" style="background-image:url('${author.avatar}')"></div></div></div>
+                <div class="avatar-ring"><div class="avatar-ring-inner"><div class="avatar-img" style="background-image:url('${dyUsableAvatar(author.avatar, author.name || '抖音网友')}')"></div></div></div>
                 <div class="btn-follow-add ${addBtnCls}" id="addbtn_${context}_${v.authorId}" onclick="event.stopPropagation(); toggleFollow('${v.authorId}')">+</div>
             </div>
             <div class="action-btn like-btn ${v.isLiked?'liked':''}" id="likebtn_${context}_${v.id}" onclick="toggleVideoLike('${v.id}')">
@@ -4345,7 +4393,10 @@ window.videoObserver = window.videoObserver || new IntersectionObserver((entries
 // --- 插入结束 ---
 
 function initVideoPlayer(vidId, lines, containerId) {
-    if(STATE.videoPlayers[containerId]) clearInterval(STATE.videoPlayers[containerId].timer);
+    if(STATE.videoPlayers[containerId]) {
+        clearInterval(STATE.videoPlayers[containerId].timer);
+        if(STATE.videoPlayers[containerId].progressRaf) cancelAnimationFrame(STATE.videoPlayers[containerId].progressRaf);
+    }
     const container = $(containerId);
     if(!container || !lines || lines.length===0) return;
     container.innerHTML = `<div class="text-line show">${lines[0]}</div>`;
@@ -4356,9 +4407,10 @@ function initVideoPlayer(vidId, lines, containerId) {
         container.innerHTML = `<div class="text-line">${lines[index]}</div>`;
         setTimeout(() => { if(container.firstElementChild) container.firstElementChild.classList.add('show'); }, 50);
     }, 3000); 
-    STATE.videoPlayers[containerId] = { 
+    const player = { 
         timer, 
         isVisible: true, // 新增状态
+        progressRaf: 0,
         togglePause: function(w) {
             isPaused = !isPaused;
             w.classList.toggle('paused', isPaused);
@@ -4369,6 +4421,7 @@ function initVideoPlayer(vidId, lines, containerId) {
             }
         } 
     };
+    STATE.videoPlayers[containerId] = player;
     
     // 新增：找到这个视频最外层的框，打上标签，并让摄像头盯着它
     const wrapper = container.closest('.video-item');
@@ -4376,6 +4429,24 @@ function initVideoPlayer(vidId, lines, containerId) {
         wrapper.dataset.vid = vidId; 
         wrapper.dataset.playerId = containerId;
         window.videoObserver.observe(wrapper); 
+
+        // 底部播放进度条：跟随视频播放实时推进，暂停/离开屏幕时停住，播完从头循环
+        const progressFill = wrapper.querySelector('.feed-progress-fill');
+        const progressDuration = Math.max(9000, Math.min(60000, lines.length * 3000));
+        let progressElapsed = 0, progressLastTs = 0;
+        if (progressFill) progressFill.style.width = '0%';
+        const tickProgress = (now) => {
+            if (!container.isConnected) { player.progressRaf = 0; return; }
+            if (!progressLastTs) progressLastTs = now;
+            const dt = Math.min(250, Math.max(0, now - progressLastTs));
+            progressLastTs = now;
+            if (!isPaused && player.isVisible && !wrapper.classList.contains('paused')) {
+                progressElapsed = (progressElapsed + dt) % progressDuration;
+                if (progressFill) progressFill.style.width = ((progressElapsed / progressDuration) * 100).toFixed(2) + '%';
+            }
+            player.progressRaf = requestAnimationFrame(tickProgress);
+        };
+        player.progressRaf = requestAnimationFrame(tickProgress);
     }
 }
 
@@ -4582,7 +4653,8 @@ function toggleFollow(uid) {
     else STATE.follows[uid] = true;
     
     const isF = !!STATE.follows[uid];
-    document.querySelectorAll(`[id^="addbtn_"][id$="_${uid}"]`).forEach(el => el.classList.toggle('hidden', isF));
+    const keepPlus = String(uid || '').indexOf('u_') === 0;
+    document.querySelectorAll(`[id^="addbtn_"][id$="_${uid}"]`).forEach(el => el.classList.toggle('hidden', isF && !keepPlus));
     const btn = $(`upro-follow-btn-${uid}`);
     if(btn) { btn.innerText = isF ? '已关注' : '关注'; btn.className = isF ? 'btn-pro outline' : 'btn-pro solid'; }
     if($('sheet-following').classList.contains('open')) renderFollowing();
@@ -4653,7 +4725,8 @@ function escFansHtml(s) {
 }
 
 function fansBgStyle(url) {
-    return `background-image:url('${escFansHtml(String(url || NPC_AVATAR)).replace(/'/g, '%27')}')`;
+    const safe = dyUsableAvatar(url, '抖音网友');
+    return `background-image:url('${escFansHtml(String(safe || DY_DEFAULT_AVATAR)).replace(/'/g, '%27')}')`;
 }
 
 function getWechatUsers() {
@@ -4851,10 +4924,16 @@ function renderProfile(user, isMe) {
     let fansCount = isMe ? getWechatFansCount() : (user.fans || '0');
     let actionHtml = isMe ? `<div class="btn-pro outline" onclick="openFollowing()">关注列表</div><div class="btn-pro outline" onclick="openEditProfile()">编辑资料</div>` : `<div class="btn-pro ${STATE.follows[user.id]?'outline':'solid'}" id="upro-follow-btn-${user.id}" onclick="toggleFollow('${user.id}')">${STATE.follows[user.id]?'已关注':'关注'}</div><div class="btn-pro outline" onclick="openChat('${user.id}')">私信</div>`;
 
+    const avatarSrc = dyUsableAvatar(user.avatar, user.name || user.id);
+    const rawBg = String(user.bg || '');
+    const bgSrc = (!rawBg || rawBg === NPC_AVATAR || /catbox\.moe/i.test(rawBg)) ? avatarSrc : rawBg;
+    const bioText = isMe ? String(user.signature || '').trim() : String(user.desc || '').trim();
+    const bioShow = isMe ? (bioText || '该用户暂未设置签名') : bioText;
+
     return `
-        <div class="profile-hero" style="background-image:url('${user.bg}')"></div>
+        <div class="profile-hero" style="background-image:url('${bgSrc}')"></div>
         <div class="p-hero-head">
-            <div class="p-avatar" style="background-image:url('${user.avatar}')"></div>
+            <div class="p-avatar" style="background-image:url('${avatarSrc}')"></div>
             <div class="p-hero-meta">
                 <div class="p-name">${user.name}</div>
                 <div class="p-id"><span>抖音号: mie_${user.id}</span></div>
@@ -4869,7 +4948,7 @@ function renderProfile(user, isMe) {
                 </div>
                 <div class="p-actions">${actionHtml}</div>
             </div>
-            <div class="p-bio">${user.desc}</div>
+            <div class="p-bio${bioText ? '' : (isMe ? ' is-empty' : '')}">${dyEsc(bioShow)}</div>
             <div class="p-tabs">
                 <div class="p-tab ${activeTab==='works'?'active':''}" onclick="switchProfileTab('${user.id}', 'works', ${isMe})">作品 ${works.length}</div>
                 ${isMe ? `<div class="p-tab ${activeTab==='likes'?'active':''}" onclick="switchProfileTab('${user.id}', 'likes', true)">喜欢 ${liked.length}</div>` : ''}
@@ -5010,7 +5089,8 @@ function roleProfileStats(u) {
 }
 function roleProfSetBg(el, url) {
     if (!el) return;
-    const u = String(url || NPC_AVATAR).replace(/["\\\n\r]/g, c => encodeURIComponent(c)).replace(/'/g, '%27');
+    const safe = dyUsableAvatar(url, '角色');
+    const u = String(safe || DY_DEFAULT_AVATAR).replace(/["\\\n\r]/g, c => encodeURIComponent(c)).replace(/'/g, '%27');
     el.style.backgroundImage = `url('${u}')`;
 }
 function roleProfileHeroSrc(u) {
@@ -5528,14 +5608,37 @@ function showEpToast(msg) {
     setTimeout(() => t.classList.remove('show'), 2000);
 }
 
+function updateEpProgress() {
+    let filled = 1; // name必有
+    if(String(STATE.me.signature || '').trim()) filled++;
+    if(STATE.me.gender) filled++;
+    if(STATE.me.birthday) filled++;
+    if(STATE.me.location) filled++;
+    if(STATE.me.avatar && STATE.me.avatar !== NPC_AVATAR) filled++;
+    if(STATE.me.bg && STATE.me.bg !== NPC_AVATAR) filled++;
+    let pct = Math.round((filled / 7) * 100);
+    $('ep-progress-bar').style.width = pct + '%';
+    $('ep-progress-text').innerText = pct + '%';
+}
+
+function resizeEpSignature() {
+    const el = $('ep-val-desc');
+    if(!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(Math.max(el.scrollHeight || 22, 22), 132) + 'px';
+}
+
 function updateEpUI() {
-    $('ep-bg-preview').style.backgroundImage = `url('${STATE.me.bg}')`;
-    $('ep-avatar-preview').style.backgroundImage = `url('${STATE.me.avatar}')`;
+    $('ep-bg-preview').style.backgroundImage = `url('${dyUsableAvatar(STATE.me.bg, STATE.me.name || '我')}')`;
+    $('ep-avatar-preview').style.backgroundImage = `url('${dyUsableAvatar(STATE.me.avatar, STATE.me.name || '我')}')`;
     
     $('ep-val-name').innerText = STATE.me.name || '';
     
-    if(STATE.me.desc && STATE.me.desc !== '生活更新中...') { $('ep-val-desc').innerText = STATE.me.desc; $('ep-val-desc').classList.remove('empty'); }
-    else { $('ep-val-desc').innerText = '介绍喜好、个性'; $('ep-val-desc').classList.add('empty'); }
+    const sigInput = $('ep-val-desc');
+    if(sigInput) {
+        if(document.activeElement !== sigInput) sigInput.value = String(STATE.me.signature || '');
+        resizeEpSignature();
+    }
     
     if(STATE.me.gender) { $('ep-val-gender').innerText = STATE.me.gender; $('ep-val-gender').classList.remove('empty'); }
     else { $('ep-val-gender').innerText = '选择性别，表达自我'; $('ep-val-gender').classList.add('empty'); }
@@ -5546,18 +5649,40 @@ function updateEpUI() {
     if(STATE.me.location) { $('ep-val-location').innerText = STATE.me.location; $('ep-val-location').classList.remove('empty'); }
     else { $('ep-val-location').innerText = '填写地区，发现同乡'; $('ep-val-location').classList.add('empty'); }
 
-    let filled = 1; // name必有
-    if(STATE.me.desc && STATE.me.desc !== '生活更新中...') filled++;
-    if(STATE.me.gender) filled++;
-    if(STATE.me.birthday) filled++;
-    if(STATE.me.location) filled++;
-    if(STATE.me.avatar && STATE.me.avatar !== NPC_AVATAR) filled++;
-    if(STATE.me.bg && STATE.me.bg !== NPC_AVATAR) filled++;
-    
-    let pct = Math.round((filled / 7) * 100);
-    $('ep-progress-bar').style.width = pct + '%';
-    $('ep-progress-text').innerText = pct + '%';
-    
+    updateEpProgress();
+    $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+    saveState();
+}
+
+let epSigRenderRaf = 0;
+function focusEpSignature(e) {
+    const el = $('ep-val-desc');
+    if(!el) return;
+    if(e && e.target === el) return;
+    el.focus();
+    const len = el.value.length;
+    try { el.setSelectionRange(len, len); } catch (err) {}
+}
+
+function onEpSignatureInput() {
+    const el = $('ep-val-desc');
+    if(!el) return;
+    STATE.me.signature = el.value;
+    resizeEpSignature();
+    updateEpProgress();
+    if(!epSigRenderRaf) {
+        epSigRenderRaf = requestAnimationFrame(() => {
+            epSigRenderRaf = 0;
+            $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
+        });
+    }
+    saveState();
+}
+
+function closeEditProfile() {
+    const el = $('ep-val-desc');
+    if(el && STATE.me.signature !== el.value) STATE.me.signature = el.value;
+    $('view-edit-profile').classList.remove('active');
     $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
     saveState();
 }
@@ -5570,8 +5695,8 @@ function openEditProfile() {
 let currentEpTextField = '';
 function editEpField(field) {
     currentEpTextField = field;
-    $('ep-text-input').value = field==='name' ? STATE.me.name : (STATE.me.desc==='生活更新中...'?'':STATE.me.desc);
-    $('ep-text-input').placeholder = field==='name' ? '请输入名字' : '请输入简介';
+    $('ep-text-input').value = field==='name' ? STATE.me.name : (field==='fans' ? (STATE.me.fans || '0') : (STATE.me.signature || ''));
+    $('ep-text-input').placeholder = field==='name' ? '请输入名字' : '请输入签名';
     $('ep-overlay').classList.add('show');
     $('ep-text-sheet').classList.add('open');
     setTimeout(() => $('ep-text-input').focus(), 300);
@@ -5587,7 +5712,7 @@ function confirmEpText() {
         if($('view-profile').classList.contains('active')) $('my-profile-container').innerHTML = renderProfile(STATE.me, true);
         saveState();
     } else {
-        STATE.me.desc = val.trim() || '生活更新中...';
+        STATE.me.signature = val.trim();
     }
     updateEpUI();
     closeEpSheets();
@@ -5799,7 +5924,7 @@ function renderFollowing() {
         const isWx = String(u.id || '').indexOf('wx_') === 0;
         const openFn = isWx ? `openRoleProfile('${u.id}')` : `openUserProfile('${u.id}')`;
         const label = isWx ? '互相关注' : '已关注';
-        return `<div class="ul-item"><div class="ul-left" onclick="${openFn}; closeSheets();"><div class="ul-avatar" style="background-image:url('${u.avatar}')"></div><div class="ul-name">${u.name}</div></div><div class="ul-btn following" onclick="toggleFollow('${u.id}')">${label}</div></div>`;
+        return `<div class="ul-item"><div class="ul-left" onclick="${openFn}; closeSheets();"><div class="ul-avatar" style="background-image:url('${dyUsableAvatar(u.avatar, u.name || '抖音网友')}')"></div><div class="ul-name">${u.name}</div></div><div class="ul-btn following" onclick="toggleFollow('${u.id}')">${label}</div></div>`;
     }).join('') || '<div style="text-align:center;padding:20px;color:var(--text-muted)">你还没有关注任何人</div>';
 }
 
@@ -5882,7 +6007,7 @@ function openShare(vid) {
     currentShareVid = vid;
     const v = STATE.videos.find(x => x.id === vid);
     const list = Object.keys(STATE.follows).filter(k => STATE.follows[k]).map(k => STATE.users[k]).filter(u=>u);
-    $('share-friends-list').innerHTML = list.map(u => `<div class="sf-item" onclick="shareToUser('${u.id}')"><div class="sf-avatar" style="background-image:url('${u.avatar}')"></div><div class="sf-name">${u.name}</div></div>`).join('') || '<div style="color:var(--text-muted);font-size:12px;padding-top:15px;">暂无互关好友可分享</div>';
+    $('share-friends-list').innerHTML = list.map(u => `<div class="sf-item" onclick="shareToUser('${u.id}')"><div class="sf-avatar" style="background-image:url('${dyUsableAvatar(u.avatar, u.name || '好友')}')"></div><div class="sf-name">${u.name}</div></div>`).join('') || '<div style="color:var(--text-muted);font-size:12px;padding-top:15px;">暂无互关好友可分享</div>';
     
     // 加载高定图标分享动作栏
     $('share-actions-row').innerHTML = `
@@ -5957,7 +6082,7 @@ function renderComments() {
                 const replyToHtml = showTarget ? ` <span class="c-reply-arrow">▸</span> <span class="c-reply-target">${targetU.name}</span>` : '';
                 const loc = r.location ? ` · ${r.location}` : '';
                 return `<div class="c-reply-item">
-                    <div class="c-reply-avatar" style="background-image:url('${ru.avatar}')" onclick="openUserProfile('${ru.id}'); closeSheets();"></div>
+                    <div class="c-reply-avatar" style="background-image:url('${dyUsableAvatar(ru.avatar, ru.name || '抖音网友')}')" onclick="openUserProfile('${ru.id}'); closeSheets();"></div>
                     <div class="c-reply-body" onclick="focusCommentReply('${r.authorId}','${c.id}')">
                         <div class="c-reply-name">${ru.name}${replyToHtml}</div>
                         <div class="c-reply-text">${r.text}</div>
@@ -7274,7 +7399,7 @@ function openChat(uid) {
     if(!window.chatVisibleCounts) window.chatVisibleCounts = {};
     window.chatVisibleCounts[uid] = 50;
     $('chat-title').innerText = u.name || '好友'; 
-    $('chat-avatar').style.backgroundImage = `url('${String(u.avatar || NPC_AVATAR).replace(/'/g, '%27')}')`;
+    $('chat-avatar').style.backgroundImage = `url('${String(dyUsableAvatar(u.avatar, u.name || '好友')).replace(/'/g, '%27')}')`;
     refreshChatSparkPill(uid);
     renderChatHeaderUnread();
     renderChatHistory(); 
@@ -7913,7 +8038,7 @@ function saveFameSettings() {
 
 function openQQImport() {
     if(!STATE.qqChars || STATE.qqChars.length === 0) return showToast("QQ 里没有找到角色数据");
-    $('qq-list-container').innerHTML = STATE.qqChars.map(c => `<div class="ul-item"><div class="ul-left"><div class="ul-avatar" style="background-image:url('${c.avatar||NPC_AVATAR}')"></div><div class="ul-name">${c.name}</div></div>${Object.values(STATE.users).find(u => u.isQQ && u.qqId === c.id) ? `<div class="ul-btn disabled">已导入</div>` : `<div class="ul-btn follow" onclick="importQQChar('${c.id}')">导入</div>`}</div>`).join('');
+    $('qq-list-container').innerHTML = STATE.qqChars.map(c => `<div class="ul-item"><div class="ul-left"><div class="ul-avatar" style="background-image:url('${dyUsableAvatar(c.avatar, c.name || '角色')}')"></div><div class="ul-name">${c.name}</div></div>${Object.values(STATE.users).find(u => u.isQQ && u.qqId === c.id) ? `<div class="ul-btn disabled">已导入</div>` : `<div class="ul-btn follow" onclick="importQQChar('${c.id}')">导入</div>`}</div>`).join('');
     $('overlay').classList.add('show'); $('sheet-import-qq').classList.add('open');
 }
 
@@ -7922,7 +8047,7 @@ async function importQQChar(qid) {
     let wbText = "";
     if(q.worldBookIds && STATE.worldBooks) STATE.worldBooks.forEach(b => { if(q.worldBookIds.includes(b.id)) (b.entries||[]).forEach(e => { if(e.active) wbText += `${e.name}:${e.content}\n`; }); });
     let nid = 'qq_' + qid;
-    STATE.users[nid] = { id: nid, name: q.name, avatar: q.avatar||NPC_AVATAR, bg: q.chatBg||NPC_AVATAR, desc: '来自QQ的好友', ip: '未知', likes: 0, follows: 0, fans: 0, isQQ: true, qqId: q.id, qqPersona: q.persona||'', wbText: wbText };
+    STATE.users[nid] = { id: nid, name: q.name, avatar: q.avatar || dyFallbackAvatar(q.name), bg: q.chatBg || dyFallbackAvatar(q.name), desc: '来自QQ的好友', ip: '未知', likes: 0, follows: 0, fans: 0, isQQ: true, qqId: q.id, qqPersona: q.persona||'', wbText: wbText };
     STATE.follows[nid] = true; saveState(); openQQImport(); showToast(`已邀请 ${q.name} 加入`);
 }
 
@@ -10926,6 +11051,51 @@ async function publishVideo() {
         }
     }
 }
+</script>
+<script>
+/* 抖音首页左上角双击 → 返回 MIE 主屏幕（单击不动作，连续两下才退出） */
+(function () {
+    var lastTapAt = 0;
+    var lastTapTimer = 0;
+    var DOUBLE_TAP_MS = 420;
+
+    function isHomeCornerActive() {
+        var home = document.getElementById('view-home');
+        if (!home || !home.classList.contains('active')) return false;
+        if (document.querySelector('.view-layer.active:not(#view-home)')) return false;
+        if (document.querySelector('.full-video-viewer.open')) return false;
+        if (document.querySelector('.overlay.show')) return false;
+        return true;
+    }
+
+    function backToMainHome() {
+        try {
+            if (window.parent && window.parent !== window && window.parent.postMessage) {
+                window.parent.postMessage({ type: 'mie-douyin-home' }, '*');
+            }
+        } catch (e) { }
+    }
+
+    var zone = document.getElementById('dy-home-corner-dbl');
+    if (!zone) return;
+    zone.addEventListener('click', function (e) {
+        if (!isHomeCornerActive()) return;
+        if (!(e.detail > 0)) return;
+        e.stopPropagation();
+        var now = Date.now();
+        if (lastTapAt && now - lastTapAt <= DOUBLE_TAP_MS) {
+            clearTimeout(lastTapTimer);
+            lastTapAt = 0;
+            lastTapTimer = 0;
+            e.preventDefault();
+            backToMainHome();
+            return;
+        }
+        lastTapAt = now;
+        clearTimeout(lastTapTimer);
+        lastTapTimer = setTimeout(function () { lastTapAt = 0; lastTapTimer = 0; }, DOUBLE_TAP_MS + 20);
+    });
+})();
 </script>
 </body>
 </html>

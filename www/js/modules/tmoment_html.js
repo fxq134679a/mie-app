@@ -418,7 +418,7 @@
         if (tmLogs.length > 120) tmLogs.shift();
     }
 
-    // ---------- 时间系统（对齐糯叽叽：真实 / 跟随线上 / 关闭 / 自定义 + 跳转时间标签） ----------
+    // ---------- 时间系统（现实 / 关闭 / 自定义 + 跳转时间标签） ----------
     function tmPad2(n) { return String(n).padStart(2, '0'); }
     function tmWeekday(ms) { return '周' + '日一二三四五六'[new Date(ms).getDay()]; }
     function tmPeriodOf(ms) {
@@ -477,9 +477,8 @@
                 };
             }
         }
-        if (s.timeMode === 'real') return { mode: 'real' };
-        // follow（默认）：旧版「时间感知关闭 + 故事时间」仍按固定故事时间处理；否则按真实时间。
-        if (s.timeMode !== 'custom' && s.timeAware === false) {
+        // 现实（默认）：时间感知关闭时按固定故事时间处理，否则按现实时间；旧版 follow 同样按现实处理。
+        if (s.timeAware === false) {
             return { mode: 'manual', storyTime: String(s.storyTime || '').trim(), storyPeriod: String(s.storyPeriod || '').trim() };
         }
         return { mode: 'real' };
@@ -527,7 +526,7 @@
     }
     function tmSetCustomTimeFlow(flow) {
         const s = SET();
-        if ((s.timeMode || 'follow') !== 'custom') { setS('customTimeFlow', flow); return; }
+        if ((s.timeMode || 'real') !== 'custom') { setS('customTimeFlow', flow); return; }
         const curMs = tmClockNowMs(null);
         tmFreezeAllSceneTimes();
         setS('customTimeFlow', flow === 'frozen' ? 'frozen' : 'flow');
@@ -944,16 +943,62 @@
 
     /* ================= 小手机（线下场景里可拖动、可装扮的手机） ================= */
     const TM_PHONE_KEY = 'mieTmPhone';
-    const TM_PH_MODELS = [['iphone', 'iPhone 风'], ['android', '安卓风'], ['nokia', '诺基亚风直板机'], ['flip', '翻盖机'], ['fold', '大折叠'], ['flipz', '小折叠'], ['brick', '大哥大']];
+    const TM_PH_MODELS = [['iphone', 'iPhone 风'], ['android', '安卓风'], ['fold', '大折叠'], ['flipz', '小折叠'], ['nokia', '诺基亚风直板机'], ['flip', '翻盖机'], ['brick', '大哥大']];
     const TM_PH_CASES = [['', '裸机'], ['basic', '普通壳'], ['clear', '透明壳'], ['frosted', '磨砂糖霜'], ['ripple', '水波壳'], ['quilted', '软菱格'], ['dots', '波点'], ['gingham', '格纹'], ['fluffy', '毛绒绒'], ['folio', '翻盖皮套']];
     const TM_PH_COLORS = ['#f3a6c4', '#ffc9dc', '#c7b6f2', '#a8dcc6', '#a9cdf0', '#f1dcbc', '#ffe08a', '#e8e4dc', '#2a2830'];
     const TM_PH_EARS = [['', '不要'], ['cat', '猫耳'], ['bear', '熊耳'], ['bunny', '兔耳']];
-    const TM_PH_STRAPS = [['', '不挂'], ['beads', '糖果串珠'], ['pearl', '珍珠蝴蝶结'], ['star', '星星'], ['cherry', '樱桃'], ['bear', '小熊'], ['bell', '铃铛'], ['wristPink', '粉色手腕绳'], ['wristSilver', '银灰手腕绳'], ['wristLavender', '薰衣草手腕绳']];
-    const TM_PH_DEF = { enabled: false, model: 'iphone', caseId: 'basic', caseColor: '#f3a6c4', ears: '', strapId: 'beads', x: null, y: null };
+    const TM_PH_STRAPS = [['', '不挂'], ['windchime', '风铃'], ['bell', '铃铛'], ['moon', '月亮'], ['cloud', '云朵']];
+    const TM_PH_DEF = { enabled: false, model: 'iphone', caseId: 'basic', caseColor: '#f3a6c4', ears: '', strapId: '', x: null, y: null };
+    const TM_PH_SIZE = {
+        iphone: { w: 272, h: 560, r: 46, bezel: 8, top: 36, bottom: 18 },
+        android: { w: 272, h: 560, r: 24, bezel: 5, top: 28, bottom: 28 },
+        fold: { w: 340, h: 404, r: 20, bezel: 7, top: 28, bottom: 16 },
+        flipz: { w: 250, h: 584, r: 36, bezel: 7, top: 30, bottom: 16 },
+        nokia: { w: 208, h: 250, r: 34, bezel: 0, top: 20, bottom: 0 },
+        flip: { w: 214, h: 244, r: 22, bezel: 0, top: 20, bottom: 0 },
+        brick: { w: 196, h: 236, r: 22, bezel: 0, top: 20, bottom: 0 }
+    };
+    const phFoldUI = { model: false, case: false, color: false, ears: false };
+
+    function phHexRgb(hex) {
+        const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+        return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : [243, 166, 196];
+    }
+    function phMix(a, b, t) {
+        const A = phHexRgb(a), B = phHexRgb(b);
+        return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+    }
+    function phRgba(hex, a) {
+        const [r, g, b] = phHexRgb(hex);
+        return `rgba(${r},${g},${b},${a})`;
+    }
+    function phCaseBackground(id, color) {
+        const soft = phMix(color, '#ffffff', .35);
+        const base = `linear-gradient(150deg, ${soft}, ${color} 60%, ${phMix(color, '#ffffff', .15)})`;
+        switch (id) {
+            case 'basic': return base;
+            case 'clear': return `linear-gradient(150deg, rgba(255,255,255,.55), ${phRgba(color, .28)})`;
+            case 'frosted': return `linear-gradient(145deg, ${phRgba(phMix(color, '#ffffff', .72), .94)}, ${phRgba(color, .68)} 58%, ${phRgba(phMix(color, '#ffffff', .32), .82)})`;
+            case 'ripple': return `radial-gradient(ellipse at 50% -12%, transparent 0 29px, ${phRgba(phMix(color, '#ffffff', .72), .72)} 30px 33px, transparent 34px 43px, ${phRgba(phMix(color, '#ffffff', .82), .54)} 44px 47px, transparent 48px), ${base}`;
+            case 'quilted': return `linear-gradient(135deg, transparent 44%, ${phRgba(phMix(color, '#ffffff', .8), .52)} 47% 52%, transparent 55%) 0 0/22px 22px, linear-gradient(45deg, transparent 44%, ${phRgba(phMix(color, '#000000', .18), .22)} 47% 52%, transparent 55%) 0 0/22px 22px, ${base}`;
+            case 'dots': return `radial-gradient(${phMix(color, '#ffffff', .85)} 2px, transparent 2.4px) 0 0/11px 11px, ${base}`;
+            case 'gingham': return `repeating-linear-gradient(0deg, rgba(255,255,255,.42) 0 6px, transparent 6px 12px), repeating-linear-gradient(90deg, rgba(255,255,255,.42) 0 6px, transparent 6px 12px), ${color}`;
+            case 'fluffy': return `radial-gradient(circle at 30% 30%, rgba(255,255,255,.4) 1px, transparent 1.7px) 0 0/5px 5px, radial-gradient(circle at 70% 65%, ${phRgba(phMix(color, '#000000', .2), .35)} 1px, transparent 1.7px) 0 0/6px 6px, ${color}`;
+            case 'folio': return `repeating-linear-gradient(45deg, rgba(0,0,0,.035) 0 2px, transparent 2px 4px), linear-gradient(150deg, ${phMix(color, '#ffffff', .18)}, ${phMix(color, '#000000', .12)})`;
+            default: return '';
+        }
+    }
 
     function phCfg() {
-        try { return Object.assign({}, TM_PH_DEF, JSON.parse(localStorage.getItem(TM_PHONE_KEY) || '{}') || {}); }
-        catch (e) { return Object.assign({}, TM_PH_DEF); }
+        try {
+            const c = Object.assign({}, TM_PH_DEF, JSON.parse(localStorage.getItem(TM_PHONE_KEY) || '{}') || {});
+            if (!TM_PH_SIZE[c.model]) c.model = 'iphone';
+            if (!TM_PH_CASES.some(m => m[0] === c.caseId)) c.caseId = 'basic';
+            if (!TM_PH_EARS.some(m => m[0] === c.ears)) c.ears = '';
+            if (!TM_PH_STRAPS.some(m => m[0] === (c.strapId || ''))) c.strapId = '';
+            if (!/^#[0-9a-f]{6}$/i.test(c.caseColor || '')) c.caseColor = TM_PH_DEF.caseColor;
+            return c;
+        } catch (e) { return Object.assign({}, TM_PH_DEF); }
     }
     function phSave(patch) {
         const c = Object.assign(phCfg(), patch || {});
@@ -1009,7 +1054,8 @@
         const el = document.getElementById('tm-phone');
         if (!el) return;
         const c = phCfg();
-        el.className = 'tm-ph model-' + c.model + (c.caseId ? ' case-' + c.caseId : ' case-none') + ' strap-' + (c.strapId || 'none') + ' ears-' + (c.ears || 'none') + (c.caseId === 'fluffy' ? ' is-fluffy' : '');
+        el.className = 'tmp-root tmp-model-' + c.model + ' tmp-wp-default tmp-case-' + (c.caseId || 'none') + ' tmp-ears-' + (c.ears || 'none');
+        el.style.setProperty('--tmp-case-c', c.caseColor);
         el.style.setProperty('--ph-case', c.caseColor);
         const fab = document.getElementById('tm-phone-fab');
         if (fab) fab.style.setProperty('--ph-case', c.caseColor);
@@ -1017,6 +1063,150 @@
             el.style.left = c.x + 'px'; el.style.top = c.y + 'px';
             el.style.right = 'auto'; el.style.bottom = 'auto';
         }
+    }
+
+    function phStatusHtml(hhmm) {
+        return `<div class="tmp-status"><span>${hhmm}</span><span class="tmp-status-tools">
+            <span class="tmp-signal" aria-hidden="true"><i></i><i></i><i></i></span><span class="tmp-battery" aria-hidden="true"></span>
+            <button type="button" class="tmp-iconbtn" data-phact="decor" title="装扮" aria-label="装扮">✿</button>
+            <button type="button" class="tmp-iconbtn" data-phact="min" title="收起" aria-label="收起">×</button>
+        </span></div>`;
+    }
+    function phHeadHtml(title, backAct) {
+        return `<div class="tmp-chathead"><button type="button" class="tmp-iconbtn" data-phact="${backAct || 'home'}" aria-label="返回">‹</button><div class="tmp-chatname">${esc(title)}</div></div>`;
+    }
+    function phChipsHtml(attr, list, value) {
+        return `<div class="tmp-chips">${list.map(m => `<button type="button" class="tmp-chip${value === m[0] ? ' on' : ''}" ${attr}="${m[0]}">${m[1]}</button>`).join('')}</div>`;
+    }
+    function phDecorGroup(key, label, summary, body) {
+        const open = !!phFoldUI[key];
+        return `<section class="tmp-fold${open ? ' open' : ''}">
+            <button type="button" class="tmp-fold-head" data-phfold="${key}">
+                <span class="tmp-fold-label">${label}</span>
+                <span class="tmp-fold-right"><em>${summary}</em><i class="tmp-fold-arrow"></i></span>
+            </button>
+            <div class="tmp-fold-body"${open ? '' : ' hidden'}>${body}</div>
+        </section>`;
+    }
+    function phDecorSummary(list, value) {
+        return (list.find(m => m[0] === value) || ['', ''])[1] || '';
+    }
+    function phKeypadHtml() {
+        const nums = [['1', ''], ['2', 'abc'], ['3', 'def'], ['4', 'ghi'], ['5', 'jkl'], ['6', 'mno'], ['7', 'pqrs'], ['8', 'tuv'], ['9', 'wxyz'], ['*', ''], ['0', '+'], ['#', '']];
+        return `<div class="tmp-keypad">
+            <div class="tmp-softrow">
+                <button type="button" class="tmp-key" data-phact="decor">装扮</button>
+                <div class="tmp-dpad" data-phact="home" role="button" aria-label="主页"></div>
+                <button type="button" class="tmp-key" data-phact="back">返回</button>
+            </div>
+            <div class="tmp-softrow">
+                <button type="button" class="tmp-key tmp-key-call" data-phact="msgs" aria-label="信息">✆</button><span></span>
+                <button type="button" class="tmp-key tmp-key-end" data-phact="min" aria-label="收起">×</button>
+            </div>
+            <div class="tmp-numpad">${nums.map(([n, sub]) => `<button type="button" class="tmp-key" tabindex="-1">${n}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>
+        </div>`;
+    }
+    function phEarsHtml(c) {
+        if (!c.ears) return '';
+        const bridgeColor = phMix(c.caseColor, '#ffffff', .1);
+        const innerColor = phMix(c.caseColor, '#ffb3cc', .55);
+        if (c.ears === 'cat') {
+            return `<div class="tmp-cat-cap" style="left:4px;right:4px;top:-39px;height:58px;--tmp-cat-color:${bridgeColor};--tmp-cat-shadow:0 4px 10px ${phRgba(c.caseColor, .22)}"></div>`;
+        }
+        const ear = side => {
+            if (c.ears === 'bear') {
+                return `<div class="tmp-ear" style="${side === 'l' ? 'left:18px' : 'right:18px'};top:-25px;width:46px;height:46px;border-radius:50%;background:${bridgeColor};box-shadow:0 4px 10px ${phRgba(c.caseColor, .22)}">
+                    <div style="position:absolute;inset:24%;border-radius:50%;background:${innerColor}"></div></div>`;
+            }
+            return `<div class="tmp-ear" style="${side === 'l' ? 'left:18px;transform:rotate(-12deg)' : 'right:18px;transform:rotate(12deg)'};top:-64px;width:30px;height:78px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:${bridgeColor};box-shadow:0 4px 10px ${phRgba(c.caseColor, .22)};transform-origin:50% 100%">
+                <div style="position:absolute;left:28%;right:28%;top:14%;bottom:18%;border-radius:50%/60%;background:${innerColor}"></div></div>`;
+        };
+        return `${ear('l')}${ear('r')}`;
+    }
+    function phCaseHtml(c, body) {
+        const bg = phCaseBackground(c.caseId, c.caseColor);
+        const style = `--tmp-case-c:${c.caseColor};--tmp-case-dark:${phMix(c.caseColor, '#000000', .28)};${bg ? `background:${bg};` : ''}`;
+        const folio = c.caseId === 'folio' ? '<div class="tmp-folio-flap" aria-hidden="true"></div><div class="tmp-folio-clasp" aria-hidden="true"></div>' : '';
+        return `<div class="tmp-case tmp-case-${c.caseId || 'none'}${c.caseId === 'fluffy' ? ' tmp-case-fluffy' : ''}" style="${style}">${phEarsHtml(c)}${folio}${body}${phStrapHtml(c)}</div>`;
+    }
+    function phStrapClasp() {
+        return `<rect x="69" y="4.5" width="24" height="15" rx="7.5" fill="var(--tmp-case-c, #d9c7ee)" stroke="rgba(255,255,255,.88)" stroke-width="1.6"/>
+            <circle cx="81" cy="12" r="5.2" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+            <circle cx="81" cy="12" r="3.7" fill="rgba(69,55,88,.34)"/>`;
+    }
+    const PH_STRAP_CORD = '<path d="M81 13 V60" stroke="#c9b5c1" stroke-width="2.4" stroke-linecap="round"/>';
+    function phStrapSvg(id) {
+        if (id === 'windchime') return `${PH_STRAP_CORD}
+            <circle cx="81" cy="62" r="4.5" fill="#f4d3df" stroke="#d7a8bc" stroke-width="1.2"/>
+            <path d="M56 102 C56 80 66 66 80 66 C94 66 104 80 104 102 L98 108 H62 Z" fill="#edf8fd" stroke="#9ebccc" stroke-width="2"/>
+            <path d="M64 98 C64 85 70 76 79 72" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".95"/>
+            <path d="M70 108 V154 M80 108 V190 M90 108 V146" stroke="#c6b5bc" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="70" cy="132" r="3.2" fill="#f2b9cb"/><circle cx="80" cy="152" r="3.2" fill="#b9d9ea"/><circle cx="90" cy="134" r="3.2" fill="#f6d98c"/>
+            <g transform="rotate(7 90 122)">
+                <rect x="83" y="122" width="17" height="46" rx="3" fill="#fdf6e8" stroke="#e4d2bd" stroke-width="1.6"/>
+                <path d="M87.5 134h8M87.5 142h8M87.5 150h5.5" stroke="#d8b9aa" stroke-width="1.4" stroke-linecap="round"/>
+            </g>
+            <circle cx="80" cy="194" r="5" fill="#dceef6" stroke="#9ebccc" stroke-width="1.8"/>`;
+        if (id === 'bell') return `${PH_STRAP_CORD}
+            <circle cx="81" cy="60" r="5.5" fill="none" stroke="#cf9a36" stroke-width="2.4"/>
+            <circle cx="81" cy="92" r="26" fill="#f2c65f" stroke="#c9922f" stroke-width="2.2"/>
+            <path d="M75 69 C77 66 85 66 87 69" stroke="#c9922f" stroke-width="2" stroke-linecap="round"/>
+            <path d="M64 85 C66 76 72 70 80 68" stroke="#fff2c8" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+            <path d="M58 99 C67 104 95 104 104 99" stroke="#c2892a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <circle cx="81" cy="106" r="5" fill="#b9822d"/><circle cx="79.4" cy="104.4" r="1.4" fill="#f7dda1"/>`;
+        if (id === 'moon') return `${PH_STRAP_CORD}
+            <defs><mask id="tmpStrapMoonMask"><rect x="0" y="0" width="108" height="140" fill="#fff"/><circle cx="98" cy="84" r="23" fill="#000"/></mask></defs>
+            <circle cx="81" cy="63" r="4" fill="#f4d67c" stroke="#d6b353" stroke-width="1.4"/>
+            <circle cx="78" cy="94" r="27" fill="#f4d67c" stroke="#d6b353" stroke-width="1.8" mask="url(#tmpStrapMoonMask)"/>
+            <circle cx="61" cy="141" r="3.2" fill="#f4d67c" opacity=".8"/>
+            <circle cx="78" cy="154" r="2.6" fill="#f4d67c" opacity=".7"/>
+            <path d="M92 137 v12 M86 143 h12" stroke="#e7c66b" stroke-width="2.2" stroke-linecap="round"/>`;
+        if (id === 'cloud') return `${PH_STRAP_CORD}
+            <path d="M58 100 C50 100 44 94 44 86 C44 79 49 73 56 72 C59 62 67 56 77 56 C87 56 95 62 97 71 C102 72 106 77 106 83 C106 93 99 100 91 100 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M58 81 C60 72 67 66 76 65" stroke="#eef4fa" stroke-width="3" stroke-linecap="round"/>
+            <path d="M64 101 V121 M82 101 V130" stroke="#b9c9d8" stroke-width="2" stroke-linecap="round"/>
+            <path d="M64 123 C70 131 69.6 137 64 139 C58.4 137 58 131 64 123 Z" fill="#b6d8f2" stroke="#8db9dd" stroke-width="1.4"/>
+            <path d="M82 132 C88 140 87.6 146 82 148 C76.4 146 76 140 82 132 Z" fill="#b6d8f2" stroke="#8db9dd" stroke-width="1.4"/>`;
+        return '';
+    }
+    function phStrapHtml(c) {
+        const id = (c && c.strapId) || '';
+        const inner = phStrapSvg(id);
+        if (!inner) return '';
+        return `<div class="tmp-strap tmp-strap-${id}" aria-hidden="true"><svg viewBox="0 0 108 214" width="108" height="214" fill="none">${phStrapClasp()}<g class="tmp-strap-swing">${inner}</g></svg></div>`;
+    }
+
+    function phBodyHtml(c, page) {
+        const size = TM_PH_SIZE[c.model] || TM_PH_SIZE.iphone;
+        const screenInner = bottom => `<div class="tmp-screen"><div class="tmp-screen-inner">${page}${bottom || ''}</div></div>`;
+        if (c.model === 'nokia' || c.model === 'brick') {
+            const brick = c.model === 'brick';
+            return `<div class="tmp-body" style="width:${brick ? 196 : 208}px;padding:${brick ? '16px 12px 0' : '14px 12px 0'}">
+                ${brick ? '<div class="tmp-antenna" aria-hidden="true"></div><div class="tmp-grille" aria-hidden="true"></div>' : '<div class="tmp-earpiece"></div>'}
+                <div style="margin-top:10px">${screenInner('')}</div>
+                ${phKeypadHtml()}
+            </div>`;
+        }
+        if (c.model === 'flip') {
+            return `<div class="tmp-body" style="width:214px">
+                <div class="tmp-flip-top"><div class="tmp-earpiece"></div><div style="margin-top:8px">${screenInner('')}</div></div>
+                <div class="tmp-hinge"></div>
+                <div class="tmp-flip-bottom">${phKeypadHtml()}</div>
+            </div>`;
+        }
+        const dims = c.model === 'fold' ? { w: 340, h: 404 } : c.model === 'flipz' ? { w: 250, h: 584 } : { w: 272, h: 560 };
+        const island = c.model === 'iphone' ? '<div class="tmp-island"></div>' : '<div class="tmp-punch"></div>';
+        const keys = c.model === 'flipz'
+            ? '<span class="tmp-sidekey tmp-hinge-bump" style="left:-3px;top:48%;height:30px"></span><span class="tmp-sidekey tmp-hinge-bump" style="right:-3px;top:48%;height:30px"></span>'
+            : '<span class="tmp-sidekey" style="left:-2px;top:96px;height:26px"></span><span class="tmp-sidekey" style="left:-2px;top:130px;height:40px"></span><span class="tmp-sidekey" style="right:-2px;top:120px;height:52px"></span>';
+        const bottom = c.model === 'android'
+            ? `<div class="tmp-navbar"><button type="button" data-phact="back" aria-label="返回">◁</button><button type="button" data-phact="home" aria-label="主页">○</button><button type="button" data-phact="decor" aria-label="装扮">▢</button></div>`
+            : '<div class="tmp-homebar" data-phact="home" role="button" aria-label="主页"></div>';
+        const crease = c.model === 'fold' ? '<div class="tmp-crease-v"></div>' : c.model === 'flipz' ? '<div class="tmp-crease-h"></div>' : '';
+        return `<div class="tmp-body" style="width:${dims.w}px;height:${dims.h}px">${keys}
+            ${screenInner(bottom)}
+            ${island}${crease}
+        </div>`;
     }
 
     function phRender() {
@@ -1027,74 +1217,55 @@
         const hhmm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
         const sc = curScene();
         const ids = (sc && sc.charIds) || [];
-        let inner = '';
+        let page = '';
 
         if (phState.page === 'home') {
-            inner = `<div class="tm-ph-wall"><div class="tm-ph-status"><span>${hhmm}</span><span>▮▮▮ ⌁</span></div>
+            page = `<div class="tm-ph-wall">${phStatusHtml(hhmm)}
                 <div class="tm-ph-clock">${hhmm}</div>
                 <div class="tm-ph-apps">
                     <button class="tm-ph-app" data-phapp="msgs"><span class="tm-ph-ico">✉</span><span>信息</span></button>
                     <button class="tm-ph-app" data-phapp="decor"><span class="tm-ph-ico">✿</span><span>装扮</span></button>
                 </div>
-                <div class="tm-ph-dock-hint">按住手机边框就能拖着走</div></div>`;
+            </div>`;
         } else if (phState.page === 'msgs') {
-            inner = `<div class="tm-ph-wall"><div class="tm-ph-status"><span>${hhmm}</span><span>▮▮▮ ⌁</span></div>
-                <div class="tm-ph-bar"><button class="tm-ph-back" data-phact="back">‹</button><b>信息</b></div>
-                <div class="tm-ph-list">${ids.length ? ids.map(id => {
+            page = `${phStatusHtml(hhmm)}${phHeadHtml('信息', 'home')}
+                <div class="tm-ph-list tmp-nodrag">${ids.length ? ids.map(id => {
                     const ch = getChar(id); if (!ch) return '';
                     const ms = phMsgs(id); const last = ms[ms.length - 1];
                     const pv = last ? String(last.content || last.text || '') : '还没有线上聊天';
                     return `<button class="tm-ph-row" data-phchat="${id}">
                         <span class="tm-ph-av">${ch.avatar || ch.avatarUrl ? `<img loading="lazy" decoding="async" src="${esc(ch.avatar || ch.avatarUrl)}">` : esc(charName(ch).slice(0, 1))}</span>
-                        <span class="tm-ph-rowmain"><b>${esc(charName(ch))}</b><i>${esc(pv.slice(0, 7))}</i></span>
+                        <span class="tm-ph-rowmain"><b>${esc(charName(ch))}</b><i>${esc(pv.slice(0, 18))}</i></span>
                     </button>`;
                 }).join('') : '<div class="tm-ph-empty">这个场景还没有角色</div>'}</div>
-                <div class="tm-ph-tip">发出去的消息会直接进线上私聊</div></div>`;
+                <div class="tm-ph-tip">发出去的消息会直接进线上私聊</div>`;
         } else if (phState.page === 'chat') {
             const ch = getChar(phState.chatId);
             const ms = phMsgs(phState.chatId);
-            inner = `<div class="tm-ph-wall"><div class="tm-ph-status"><span>${hhmm}</span><span>▮▮▮ ⌁</span></div>
-                <div class="tm-ph-bar"><button class="tm-ph-back" data-phact="msgs">‹</button><b>${esc(ch ? charName(ch) : '')}</b></div>
-                <div class="tm-ph-thread">${ms.length ? ms.map(m => {
+            page = `${phStatusHtml(hhmm)}${phHeadHtml(ch ? charName(ch) : '', 'msgs')}
+                <div class="tm-ph-thread tmp-nodrag">${ms.length ? ms.map(m => {
                     const mine = m.role === 'user';
                     const txt = String(m.content || m.text || '').replace(/\[[A-Z_]+(?::[^\]]*)?\]/g, '').trim();
                     return `<div class="tm-ph-bub ${mine ? 'me' : 'ta'}">${esc(txt.slice(0, 220))}</div>`;
                 }).join('') : '<div class="tm-ph-empty">还没有消息</div>'}</div>
-                <div class="tm-ph-input"><input id="tm-ph-in" placeholder="回复 ${esc(ch ? charName(ch) : '')}…" value="${esc(phState.draft)}"><button data-phact="send">发</button></div></div>`;
+                <div class="tm-ph-input tmp-nodrag"><input id="tm-ph-in" placeholder="回复 ${esc(ch ? charName(ch) : '')}…" value="${esc(phState.draft)}"><button data-phact="send">发</button></div>`;
         } else if (phState.page === 'decor') {
-            inner = `<div class="tm-ph-wall"><div class="tm-ph-status"><span>${hhmm}</span><span>▮▮▮ ⌁</span></div>
-                <div class="tm-ph-bar"><button class="tm-ph-back" data-phact="back">‹</button><b>装扮</b></div>
-                <div class="tm-ph-decor">
-                    <div class="tm-ph-grp"><em>机型</em><div class="tm-ph-chips">${TM_PH_MODELS.map(m => `<button class="tm-ph-chip${c.model === m[0] ? ' on' : ''}" data-phmodel="${m[0]}">${m[1]}</button>`).join('')}</div></div>
-                    <div class="tm-ph-grp"><em>手机壳</em><div class="tm-ph-chips">${TM_PH_CASES.map(m => `<button class="tm-ph-chip${c.caseId === m[0] ? ' on' : ''}" data-phcase="${m[0]}">${m[1]}</button>`).join('')}</div></div>
-                    <div class="tm-ph-grp"><em>壳颜色</em><div class="tm-ph-colors">${TM_PH_COLORS.map(col => `<button class="tm-ph-color${c.caseColor.toLowerCase() === col ? ' on' : ''}" style="background:${col}" data-phcolor="${col}"></button>`).join('')}</div></div>
-                    <div class="tm-ph-grp"><em>耳朵</em><div class="tm-ph-chips">${TM_PH_EARS.map(m => `<button class="tm-ph-chip${c.ears === m[0] ? ' on' : ''}" data-ph-ears="${m[0]}">${m[1]}</button>`).join('')}</div></div>
-                    <div class="tm-ph-grp"><em>手机绳</em><div class="tm-ph-chips">${TM_PH_STRAPS.map(m => `<button class="tm-ph-chip${c.strapId === m[0] ? ' on' : ''}" data-phstrap="${m[0]}">${m[1]}</button>`).join('')}</div></div>
-                </div></div>`;
+            page = `${phStatusHtml(hhmm)}${phHeadHtml('装扮', 'home')}
+                <div class="tmp-decor tmp-nodrag">
+                    ${phDecorGroup('model', '机型', phDecorSummary(TM_PH_MODELS, c.model), phChipsHtml('data-phmodel', TM_PH_MODELS, c.model))}
+                    ${phDecorGroup('case', '手机壳', phDecorSummary(TM_PH_CASES, c.caseId), phChipsHtml('data-phcase', TM_PH_CASES, c.caseId))}
+                    ${phDecorGroup('color', '壳颜色', c.caseColor.toUpperCase(), `<div class="tmp-colorrow">
+                        <label class="tmp-colorpick" style="background:${c.caseColor}"><input type="color" data-phcolor-custom value="${c.caseColor}"></label>
+                        ${TM_PH_COLORS.map(col => `<button type="button" class="tmp-colordot${c.caseColor.toLowerCase() === col ? ' on' : ''}" style="background:${col}" data-phcolor="${col}" aria-label="${col}"></button>`).join('')}
+                    </div>`)}
+                    ${phDecorGroup('ears', '耳朵', phDecorSummary(TM_PH_EARS, c.ears), phChipsHtml('data-ph-ears', TM_PH_EARS, c.ears))}
+                    ${phDecorGroup('strap', '挂绳', phDecorSummary(TM_PH_STRAPS, c.strapId), phChipsHtml('data-phstrap', TM_PH_STRAPS, c.strapId))}
+                </div>`;
         }
 
-        el.innerHTML = `${phStrapHtml(c)}${phEarsHtml(c)}
-            <div class="tm-ph-frame"><div class="tm-ph-notch"></div><div class="tm-ph-screen">${inner}</div>
-            <button class="tm-ph-min" data-phact="min" title="收起">×</button></div>`;
+        el.innerHTML = phCaseHtml(c, phBodyHtml(c, page));
         phBindInner();
         phBindDrag();
-    }
-
-    function phStrapHtml(c) {
-        if (!c.strapId) return '';
-        const wrist = c.strapId.indexOf('wrist') === 0;
-        const beads = { beads: 4, pearl: 5, star: 3, cherry: 2, bear: 3, bell: 2 }[c.strapId] || 0;
-        let dots = '';
-        for (let i = 0; i < beads; i++) dots += '<i style="--i:' + i + '"></i>';
-        const charm = { beads: 'heart', pearl: 'bow', star: 'star', cherry: 'cherry', bear: 'bear', bell: 'bell', wristPink: 'heart', wristSilver: 'star', wristLavender: 'heart' }[c.strapId] || 'heart';
-        return `<div class="tm-ph-strap${wrist ? ' wrist' : ''} strap-${c.strapId}">
-            <div class="tm-ph-cord">${dots}</div>
-            <div class="tm-ph-charm charm-${charm}"><i></i><i></i><b></b><em></em></div>
-        </div>`;
-    }
-    function phEarsHtml(c) {
-        if (!c.ears) return '';
-        return `<div class="tm-ph-ears ears-${c.ears}"><i class="l"></i><i class="r"></i></div>`;
     }
 
     function phBindInner() {
@@ -1107,8 +1278,9 @@
         el.querySelectorAll('[data-phact]').forEach(b => b.onclick = e => {
             e.stopPropagation();
             const a = b.dataset.phact;
-            if (a === 'back') { phState.page = 'home'; phState.draft = ''; phRender(); }
+            if (a === 'back' || a === 'home') { phState.page = 'home'; phState.draft = ''; phRender(); }
             else if (a === 'msgs') { phState.page = 'msgs'; phState.draft = ''; phRender(); }
+            else if (a === 'decor') { phState.page = 'decor'; phState.draft = ''; phRender(); }
             else if (a === 'min') { phMinimize(); }
             else if (a === 'send') { phDoSend(); }
         });
@@ -1116,9 +1288,30 @@
             e.stopPropagation();
             phState.page = 'chat'; phState.chatId = b.dataset.phchat; phState.draft = ''; phRender();
         });
+        el.querySelectorAll('[data-phfold]').forEach(b => b.onclick = e => {
+            e.stopPropagation();
+            const key = b.dataset.phfold;
+            phFoldUI[key] = !phFoldUI[key];
+            phRender();
+        });
         el.querySelectorAll('[data-phmodel]').forEach(b => b.onclick = e => { e.stopPropagation(); phSave({ model: b.dataset.phmodel }); phApplyLook(); phRender(); });
         el.querySelectorAll('[data-phcase]').forEach(b => b.onclick = e => { e.stopPropagation(); phSave({ caseId: b.dataset.phcase }); phApplyLook(); phRender(); });
         el.querySelectorAll('[data-phcolor]').forEach(b => b.onclick = e => { e.stopPropagation(); phSave({ caseColor: b.dataset.phcolor }); phApplyLook(); phRender(); });
+        const customColor = el.querySelector('[data-phcolor-custom]');
+        if (customColor) customColor.oninput = e => {
+            e.stopPropagation();
+            const color = e.target.value;
+            phSave({ caseColor: color });
+            phApplyLook();
+            const caseEl = el.querySelector('.tmp-case');
+            if (caseEl) {
+                caseEl.style.setProperty('--tmp-case-c', color);
+                caseEl.style.setProperty('--tmp-case-dark', phMix(color, '#000000', .28));
+                const bg = phCaseBackground(phCfg().caseId, color);
+                if (bg) caseEl.style.background = bg;
+            }
+        };
+        if (customColor) customColor.onchange = e => { e.stopPropagation(); phRender(); };
         el.querySelectorAll('[data-ph-ears]').forEach(b => b.onclick = e => { e.stopPropagation(); phSave({ ears: b.dataset.phEars }); phApplyLook(); phRender(); });
         el.querySelectorAll('[data-phstrap]').forEach(b => b.onclick = e => { e.stopPropagation(); phSave({ strapId: b.dataset.phstrap }); phApplyLook(); phRender(); });
         const inp = el.querySelector('#tm-ph-in');
@@ -1158,7 +1351,7 @@
         const fab = document.getElementById('tm-phone-fab');
         if (fab) fab.onclick = () => phExpand();
         if (!el) return;
-        const frame = el.querySelector('.tm-ph-frame');
+        const frame = el.querySelector('.tmp-body');
         if (!frame || frame.dataset.dragBound) return;
         frame.dataset.dragBound = '1';
         let drag = null;
@@ -1166,7 +1359,7 @@
             if (Date.now() - phJustDragged < 300) { e.stopPropagation(); e.preventDefault(); }
         }, true);
         const start = e => {
-            if (e.target.closest('.tm-ph-input, input, .tm-ph-decor, .tm-ph-thread')) return;
+            if (e.target.closest('button, input, textarea, select, a, .tmp-nodrag, .tmp-keypad, .tm-ph-thread, .tm-ph-list')) return;
             const r = el.getBoundingClientRect();
             drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
             el.classList.add('dragging');
@@ -2501,6 +2694,17 @@
 #tmoment-screen .tm-history-bar-btn { border-color: #4a6b85; color: #4a6b85; }
 #tmoment-screen .tm-history-bar-btn:hover { background: #4a6b85; color: #fff; }`
     };
+    function tmHiddenThemes() {
+        const arr = SET().tmHiddenThemes;
+        if (Array.isArray(arr)) return arr.slice();
+        if (typeof arr === 'string' && arr.trim()) return arr.split(',').map(s => s.trim()).filter(Boolean);
+        if (arr && typeof arr === 'object') return Object.values(arr).filter(Boolean);
+        return [];
+    }
+    function tmVisibleThemes() {
+        const hidden = tmHiddenThemes();
+        return TM_THEMES.filter(([id]) => !hidden.includes(id));
+    }
     function applyTheme() {
         const r = screenEl(); if (!r) return;
         TM_THEMES.forEach(([id]) => r.classList.remove('theme-' + id));
@@ -3606,10 +3810,41 @@
         if (q) { try { await MemoryCore.warmRecall(book, q); } catch (e) { } }
         if (changed) { try { saveCfg(cfg()); } catch (e) { } }
     }
+    /* 此时此刻里，登场角色各自在其他场景（线上私聊 / 群聊 / 别的此时此刻）的记忆。
+       只读角色自己的共享记忆，排除当前场景自己的总结（本场景的在上面的剧情记忆里）。 */
+    function tmSharedMemoryPromptBlock(sc, query) {
+        if (!sc || typeof buildSharedMemoryBlock !== 'function') return '';
+        const chars = charsOf(sc);
+        if (!chars.length) return '';
+        const parts = [];
+        let total = 0;
+        const TOTAL_LIMIT = 3200;
+        chars.forEach(ch => {
+            if (!ch) return;
+            const block = buildSharedMemoryBlock(ch, {
+                query: query || '',
+                excludeTmScene: sc.id,
+                maxEntries: 3,
+                maxChars: 1200
+            });
+            if (!block) return;
+            const nm = charName(ch) || '角色';
+            const text = `【${nm} 自己的共享记忆（只属于TA，不是其他在场角色都知道的事）】\n${block}`;
+            if (parts.length && total + text.length > TOTAL_LIMIT) return;
+            parts.push(text);
+            total += text.length;
+        });
+        if (!parts.length) return '';
+        return `\n【跨场景共享记忆（来自线上私聊、其他此时此刻和群聊；只在自然相关时想起，不要生硬提起，也不要让一个角色说出另一个角色的记忆）】\n`
+            + parts.join('\n\n') + '\n';
+    }
+
     function tmMemoryPromptBlock(sc, query) {
         const mode = SET().memMode || 'traditional';
         if (mode === 'off') return '';
+        const shared = tmSharedMemoryPromptBlock(sc, query);
         const sums = activeSceneSummaries(sc);
+        let own = '';
         if ((mode === 'summary' || mode === 'vector') && typeof MemoryCore !== 'undefined') {
             const book = tmSceneBook(sc);
             const qs = [];
@@ -3629,13 +3864,15 @@
                 hs.forEach(h => { if (h && h.jid && !seen.has(h.jid)) { seen.add(h.jid); hits.push(h); } });
             });
             if (hits.length) {
-                return `\n【剧情记忆（按当前话题从${mode === 'vector' ? '原文片段和总结' : '总结'}中召回）】\n`
+                own = `\n【剧情记忆（按当前话题从${mode === 'vector' ? '原文片段和总结' : '总结'}中召回）】\n`
                     + hits.slice(0, 6).map(h => (h.tag ? '【' + h.tag + '】' : '') + h.text).join('\n---\n').slice(0, 5000) + '\n';
             }
         }
-        if (!sums.length) return '';
-        return `\n【剧情总结（这些总结之前的剧情不再重发，凭此保持连贯）】\n`
-            + sums.slice(-10).map(x => tmMemoryForPrev(x)).join('\n---\n').slice(0, 9000) + '\n';
+        if (!own && sums.length) {
+            own = `\n【剧情总结（这些总结之前的剧情不再重发，凭此保持连贯）】\n`
+                + sums.slice(-10).map(x => tmMemoryForPrev(x)).join('\n---\n').slice(0, 9000) + '\n';
+        }
+        return own + shared;
     }
 
     function writeBackForScene(sc, events) {
@@ -6006,11 +6243,11 @@
     function sfCard(title, rows) {
         return `<section class="tm-sf-group"><div class="tm-sf-grouplabel">${title}</div><div class="tm-sf-card">${rows.join('')}</div></section>`;
     }
-    function sfPills(key, opts, cur) {
-        return `<div class="tm-options-row">${opts.map(([v, l]) => pill(v, l, key, cur)).join('')}</div>`;
+    function sfPills(key, opts, cur, cls) {
+        return `<div class="tm-options-row${cls ? ' ' + cls : ''}">${opts.map(([v, l]) => pill(v, l, key, cur)).join('')}</div>`;
     }
-    function sfSwitch(id, label, hint, checked) {
-        return `<div class="tm-set-row"><div class="tm-set-label">${label}${hint ? `<div class="tm-set-hint">${hint}</div>` : ''}</div>
+    function sfSwitch(id, label, hint, checked, ico, grad) {
+        return `<div class="tm-set-row${ico ? ' tm-set-row-has-ico' : ''}">${ico ? `<span class="tm-sf-ico ${grad || 'bg-gray'}">${ico}</span>` : ''}<div class="tm-set-label">${label}${hint ? `<div class="tm-set-hint">${hint}</div>` : ''}</div>
         <label class="tm-switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}><span class="slider"></span></label></div>`;
     }
     function sfTextarea(id, val, ph, rows) {
@@ -6042,6 +6279,7 @@
             book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5A2.5 2.5 0 0 1 20 21.5z"/></svg>',
             globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.4"/><path d="M3.8 12h16.4M12 3.6c2.4 2.6 3.6 5.4 3.6 8.4s-1.2 5.8-3.6 8.4c-2.4-2.6-3.6-5.4-3.6-8.4S9.6 6.2 12 3.6z"/></svg>',
             star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.2l2.5 5.6 6 .6-4.6 4.1 1.4 6-5.3-3.1-5.3 3.1 1.4-6-4.6-4.1 6-.6z"/></svg>',
+            splash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="3.2"/><path d="M12 7.6l1.25 2.45 2.65.38-1.95 1.86.46 2.66L12 13.68l-2.41 1.27.46-2.66-1.95-1.86 2.65-.38z"/></svg>',
             brain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9.2 3.6A3 3 0 0 0 6 6.6a3 3 0 0 0-1.2 5.5A3 3 0 0 0 6.5 16a3 3 0 0 0 2.7 4.4V3.6z"/><path d="M14.8 3.6A3 3 0 0 1 18 6.6a3 3 0 0 1 1.2 5.5A3 3 0 0 1 17.5 16a3 3 0 0 1-2.7 4.4V3.6z"/></svg>',
             lines: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 10.5h16M4 15h10.5M4 19.5h6.5"/></svg>',
             chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20.5 11.6a8 8 0 0 1-8 8H9l-4.2 2.8v-5.1A8 8 0 0 1 8 4.1h4.5a8 8 0 0 1 8 7.5z"/></svg>',
@@ -6102,7 +6340,7 @@
                         ${TM_FX_OPTS.map(([id, label]) => `<button type="button" class="tm-pill-btn${tmFxModeOf(s.tmFx) === id ? ' active' : ''}" data-tm-fx="${id}">${label}</button>`).join('')}
                     </div>
                 </div>`,
-                sfSwitch('tm-sw-splash', '开屏', null, s.splashOn === true)
+                sfSwitch('tm-sw-splash', '开屏', null, s.splashOn === true, ICO.splash, 'bg-pink')
             ])}
             ${sfCard('其他', [
                 sfRow('pages', 'bg-gray', '分页管理', ICO.page),
@@ -6150,10 +6388,10 @@
     }
     // ---------- 故事设定预设：分组保存 / 分组套用（照原版 tm-preset） ----------
     const TM_PRESET_GROUPS = [
-        { id: 'story', label: '剧情与开场', desc: '剧情大纲、AI 自动更新大纲、开场白开关与自定义开场白、故事时钟', fields: ['scenario', 'scnAuto', 'greetingOn', 'greetingText', 'timeAware', 'storyTime', 'storyPeriod'] },
+        { id: 'story', label: '剧情与开场', desc: '剧情大纲、润色、开场白开关与全局开场白、角色开场白、故事时钟', fields: ['scenario', 'scnAuto', 'greetingOn', 'greetingText', 'timeAware', 'storyTime', 'storyPeriod'] },
         { id: 'writing', label: '文风与回应', desc: '叙事风格与视角、回应字数、重写版本、读者划线评', fields: ['style', 'stylePresets', 'narrator', 'words', 'wordsMin', 'wordsMax', 'rerollVariants', 'pcOn', 'pcDensity'] },
         { id: 'userOptions', label: 'user 回应选项', desc: '生成 user 回应选择、数量与方向', fields: ['genUserOn', 'genUser', 'genUserMode', 'genCount', 'sugDirs', 'dir', 'dirs'] },
-        { id: 'visual', label: '画面美化', desc: '主题、专属字体、背景壁纸、氛围特效、自定义 CSS、CG 插图、开屏', fields: ['theme', 'tmFontId', 'tmWallpaperGlobal', 'tmWallpapers', 'tmWallpaperBlur', 'tmWallpaperVeil', 'tmFx', 'cssCode', 'cssOn', 'cssPresets', 'cgOn', 'cgMode', 'cgMulti', 'splashOn'] },
+        { id: 'visual', label: '画面美化', desc: '主题、专属字体、背景壁纸、氛围特效、自定义 CSS、CG 插图、开屏', fields: ['theme', 'tmFontId', 'tmWallpaperGlobal', 'tmWallpapers', 'tmWallpaperBlur', 'tmWallpaperVeil', 'tmFx', 'cssCode', 'cssOn', 'cssPresets', 'tmHiddenThemes', 'cgOn', 'cgMode', 'cgMulti', 'splashOn'] },
         { id: 'voice', label: '语音与白噪音', desc: '语音生成开关、自动播放、音色模式、背景噪音', fields: ['ttsOn', 'ttsAuto', 'ttsMode', 'noiseOn', 'noiseType', 'noiseVol'] },
         { id: 'memory', label: '记忆与总结', desc: '记忆方式、上下文深度、自动总结频率、事件切分、总结提示词、自动分页', fields: ['memMode', 'ctxDepth', 'ctxMustRead', 'autoSummaryOn', 'autoSummaryEvery', 'bigAuto', 'eventSplit', 'sumPromptGlobal', 'sumPromptText', 'sumPresets', 'sumWords', 'memInjectDepth', 'onlineContent', 'autoDatePage', 'soloAutoComplete'] },
         { id: 'ai', label: 'AI 与提示词', desc: '专属 API、专属提示词、思维链风格、控制台与思维链显示、世界书', fields: ['api', 'customPrompt', 'coStyle', 'showThinking', 'consoleOn', 'worldbookOn', 'temperature'] },
@@ -6352,7 +6590,7 @@
         const listEl = body.querySelector('#tm-alt-list');
         if (!listEl) return;
         if (!cid) {
-            listEl.innerHTML = '<div class="tm-sf-note" style="padding:0 0 6px">先在顶栏选一个角色，再编辑它的其他开场白。</div>';
+            listEl.innerHTML = '';
             return;
         }
         const openSet = new Set();
@@ -6365,7 +6603,7 @@
         const renderList = () => {
             const arr = altGreetingsOf(cid).slice();
             if (!arr.length) {
-                listEl.innerHTML = '<div class="tm-sf-note" style="padding:0 0 6px">还没有其他开场白，点右上「＋ 添加」写一条。</div>';
+                listEl.innerHTML = '';
                 return;
             }
             listEl.innerHTML = arr.map((raw, i) => {
@@ -6376,12 +6614,12 @@
                         <button type="button" class="tm-alt-toggle" data-t="${i}">
                             <span class="tm-alt-caret">${open ? '▾' : '▸'}</span>
                             <span class="tm-alt-num">#${i + 2}</span>
-                            <span class="tm-alt-prev">${t.trim() ? esc(t.replace(/\s+/g, ' ')) : '输入自定义开场白...'}</span>
+                            <span class="tm-alt-prev">${t.trim() ? esc(t.replace(/\s+/g, ' ')) : ''}</span>
                             <span class="tm-alt-len">${t.length} 字</span>
                         </button>
                         <button type="button" class="tm-alt-del" data-d="${i}">删除</button>
                     </div>
-                    <textarea class="tm-alt-ta" data-ta="${i}" style="display:${open ? 'block' : 'none'}" placeholder="输入自定义开场白..." maxlength="4000">${esc(t)}</textarea>
+                    <textarea class="tm-alt-ta" data-ta="${i}" style="display:${open ? 'block' : 'none'}" maxlength="4000">${esc(t)}</textarea>
                 </div>`;
             }).join('');
             listEl.querySelectorAll('[data-t]').forEach(b => {
@@ -6408,7 +6646,7 @@
                     const row = ta.closest('.tm-alt-row');
                     if (!row) return;
                     row.querySelector('.tm-alt-len').textContent = ta.value.length + ' 字';
-                    row.querySelector('.tm-alt-prev').textContent = ta.value.trim() ? ta.value.replace(/\s+/g, ' ') : '输入自定义开场白...';
+                    row.querySelector('.tm-alt-prev').textContent = ta.value.trim() ? ta.value.replace(/\s+/g, ' ') : '';
                 };
                 ta.onblur = () => { if (saveTimer) { clearTimeout(saveTimer); flush(); } };
             });
@@ -6448,65 +6686,48 @@
             case 'scene': {
                 const gSc = curScene();
                 const gCharId = (gSc && (gSc.charIds || [])[0]) || ((db.characters || [])[0] || {}).id || '';
-                const gChar = gCharId ? getChar(gCharId) : null;
-                const gCardN = gChar && Array.isArray(gChar.tmCardGreetings)
-                    ? gChar.tmCardGreetings.filter(x => typeof x === 'string' && x.trim()).length : 0;
                 html = subHead('剧情与开场') + `<div class="tm-sf-card">
                     <div class="tm-field-label">当前剧情大纲</div>
-                    ${sfTextarea('tm-sf-scn', s.scenario || s.plotOutline, '描述目前的场景或强制环境……（例如：这是暴风雪山庄，你正在替我包扎）', 5)}
-                    ${sfSwitch('tm-sf-scn-auto', 'AI 自动更新大纲', '关闭后 AI 不会修改大纲，避免破坏你定好的剧情', s.scnAuto !== false)}
-                    <div class="tm-field-label">🎬 AI 邀请新角色加入</div>
+                    ${sfTextarea('tm-sf-scn', s.scenario || s.plotOutline, '', 5)}
+                    ${sfSwitch('tm-sf-scn-auto', '润色', '', s.scnAuto !== false)}
+                    <div class="tm-field-label">邀请新角色</div>
                     ${sfPills('soloUpgradeMode', [['off', '关闭'], ['suggest', '建议（需确认）'], ['auto', '全自动']], s.soloUpgradeMode || 'off')}
-                    <div class="tm-sf-note">AI 认为剧情需要另一个角色出场时，会邀请进场并自动升级为多人场景。候选池：本角色绑定的 NPC、跟本角色同组的主角色。</div>
                 </div>
                 <div class="tm-sf-card">
-                    <div class="tm-field-label">角色开场白</div>
-                    ${sfSwitch('tm-sf-greet', '新分页自动出现开场白', '关闭后新分页不会自动出现预设开场白；下面可以写自定义开场白', s.greetingOn !== false)}
-                    ${sfTextarea('tm-sf-greet-text', s.greetingText, '输入自定义开场白…（{char} 会替换成角色名，{user} 会替换成你）', 4)}
+                    <div class="tm-field-label">全局开场白</div>
+                    ${sfSwitch('tm-sf-greet', '新分页自动出现开场白', '', s.greetingOn !== false)}
+                    ${sfTextarea('tm-sf-greet-text', s.greetingText, '', 4)}
                 </div>
                 <div class="tm-sf-card">
                     <div class="tm-alt-head">
-                        <span class="tm-field-label" style="padding:0">其他开场白</span>
+                        <span class="tm-field-label" style="padding:0">该角色开场白</span>
                         <button type="button" class="tm-greet-add" id="tm-greet-add">＋ 添加</button>
                     </div>
-                    <div class="tm-sf-note">新分页先出现上面的主开场白，可在正文下方左右切换到这些（只剩开场白一条时才能切）。${gCardN > 1 ? ` 已从酒馆角色卡读入 ${gCardN} 条开场白。` : ''}</div>
                     <div class="tm-alt-list" id="tm-alt-list"></div>
                 </div>
-                <div class="tm-sf-card">
+                ${s.timeMode === 'custom' || s.timeMode === 'off' ? '' : `<div class="tm-sf-card">
                     <div class="tm-field-label">故事时钟</div>
-                    ${s.timeMode === 'custom'
-                        ? `<div class="tm-sf-note">当前时间模式是「自定义」，请在「叙事风格 → 时间模式」里设置时间流速（保留流动 / 完全静止）和起始时间，也可以直接在聊天里点「跳转时间」。</div>`
-                        : s.timeMode === 'off'
-                            ? `<div class="tm-sf-note">当前时间模式是「关闭」，AI 不会强调具体日期和时间。可在「叙事风格 → 时间模式」里切换。</div>`
-                            : `${sfSwitch('tm-sf-timeaware', '时间感知', '开启：AI 以真实当前时间叙事。关闭：用下方的故事时钟', s.timeAware !== false)}
+                    ${sfSwitch('tm-sf-timeaware', '时间感知', '', s.timeAware !== false)}
                     ${s.timeAware === false ? `<div class="tm-field-label">故事时间</div>
-                    <input class="tm-field-input" id="tm-sf-stime" placeholder="例：14:30 / 凌晨三点" value="${esc(s.storyTime || '')}">
+                    <input class="tm-field-input" id="tm-sf-stime" placeholder="" value="${esc(s.storyTime || '')}">
                     <div class="tm-field-label">时段</div>
-                    <input class="tm-field-input" id="tm-sf-speriod" placeholder="例：午后 / 深夜" value="${esc(s.storyPeriod || '')}">
-                    <div class="tm-sf-note">时间感知关闭时 AI 会以下方时间叙事；聊天里跳转时间会自动改用更完整的自定义时钟。</div>` : `<div class="tm-sf-note">当前按现实时间叙事，AI 会知道今天是几号几点；聊天里跳转时间后，当前分页会自动改用自定义故事时钟。</div>`}`}
-                </div>
+                    <input class="tm-field-input" id="tm-sf-speriod" placeholder="" value="${esc(s.storyPeriod || '')}">` : ''}
+                </div>`}
                 <div class="tm-sf-card">
                     <div class="tm-field-label">📱 小手机</div>
-                    ${sfSwitch('tm-sf-phone', '小手机', (gSc && (gSc.charIds || []).length > 0)
-                        ? ((gSc.charIds || []).length > 1
-                            ? '在多人线下场景里放一部可拖动、可装扮的小手机，能直接回复线上私聊；正文里在场角色发来的短信会进到各自的线上聊天'
-                            : '在线下场景里放一部可拖动、可装扮的小手机，能直接回复线上私聊；正文里角色发来的短信也会进到线上聊天')
-                        : '在线下场景里放一部可拖动、可装扮的小手机，能直接回复线上私聊', !!phCfg().enabled)}
+                    ${sfSwitch('tm-sf-phone', '小手机', '', !!phCfg().enabled)}
                 </div>
                 <div class="tm-sf-card">
                     <div class="tm-field-label">翻译（送出去）</div>
-                    ${sfSwitch('tm-sf-trout', '翻译', (gSc && (gSc.charIds || []).length > 1)
-                        ? '发送前把你的话译成目标语言再交给 AI（AI 看到的是外语），你的原文以「翻译」折叠区显示在你那段下方。只对这个场景生效'
-                        : '发送前把你的话译成目标语言再交给 AI（AI 看到的是外语），你的原文以「翻译」折叠区显示在你那段下方。只对这个角色的线下生效', !!s.translateOut)}
+                    ${sfSwitch('tm-sf-trout', '翻译', '', !!s.translateOut)}
                     ${s.translateOut ? `<div class="tm-set-row">
                         <div class="tm-set-label">目标语言</div>
                         <select class="tm-sf-sel" id="tm-trout-lang">${TM_LANGS.map(l => `<option value="${l[0]}"${(s.translateLang || 'en') === l[0] ? ' selected' : ''}>${l[1]} ${l[2]}</option>`).join('')}</select>
-                    </div>
-                    <div class="tm-sf-note">翻译会多走一次 API；翻不出来就按原文发，不会卡住。</div>` : ''}
+                    </div>` : ''}
                 </div>
                 <div class="tm-sf-card">
                     <div class="tm-field-label">💬 读者划线评</div>
-                    ${sfSwitch('tm-sf-pc', '读者划线评', '像看网文一样，段落底下会冒出一串陌生读者的划线评论，跟正文同一次生成，不额外花 API', s.pcOn !== false)}
+                    ${sfSwitch('tm-sf-pc', '读者划线评', '', s.pcOn !== false)}
                     <div class="tm-field-label">热闹程度</div>
                     ${sfPills('pcDensity', [['low', '保底（2 段 × 5 人）'], ['normal', '适中（2~3 段 × 5~7 人）'], ['high', '热闹（4~5 段 × 6~9 人）']], s.pcDensity || 'low')}
                 </div>`;
@@ -6521,7 +6742,7 @@
                     body.querySelector('#tm-sf-phone').onchange = e => {
                         phSave({ enabled: e.target.checked });
                         phMount();
-                        toast(e.target.checked ? '小手机已放进来，按住边框能拖' : '小手机收起来了');
+                        toast(e.target.checked ? '小手机已放进来' : '小手机收起来了');
                         openSub('scene');
                     };
                     body.querySelector('#tm-sf-trout').onchange = e => { setS('translateOut', e.target.checked); openSub('scene'); };
@@ -6536,65 +6757,136 @@
                 break;
             }
             case 'style': {
-                const STYLE_OPTS = [['novel', '小说体'], ['script', '剧本'], ['immerse', '第一人称'], ['translate', '翻译腔']];
-                const isCustomStyle = !STYLE_OPTS.some(([v]) => v === (s.style || 'novel'));
-                const stylePresets = s.stylePresets || [];
+                const STYLE_OPTS = [
+                    { key: 'novel', label: '小说体', desc: '细腻描写；第三人称全知视角，深入角色内心独白与感官细节。善用比喻与意象，节奏张弛有度。注重氛围营造、场景转换与情绪递进。对话与叙事自然交织，留白与节制并重。' },
+                    { key: 'script', label: '剧本', desc: '剧本体；场景描述开头（时间/地点/氛围），角色动作以简短叙述穿插，对话直接呈现。节奏明快，注重动作性与画面感，如电影分镜。少用内心独白，用行为暗示情绪。' },
+                    { key: 'immerse', label: '第一人称', desc: '第一人称沉浸；角色用「我」书写，对方称「你」——禁止用她/他/名字等第三人称指代对方。大量内心活动、感官体验与情绪波动。语言带有角色个人口癖与说话习惯。主观、私密，思绪可以跳跃、矛盾、不完整。' },
+                    { key: 'translate', label: '翻译腔', desc: '翻译文学风；模仿欧美/日本文学翻译的中文语感。句式偏长，善用「——」破折号与省略号。意识流描写，抽象比喻，冷冽而诗意。带有轻微翻译体的生硬与距离感。' }
+                ];
+                const normPresets = arr => (Array.isArray(arr) ? arr : []).map(sp => {
+                    if (typeof sp === 'string') return { name: sp, style: '' };
+                    return { name: (sp && (sp.name || sp.label)) || '未命名预设', style: (sp && sp.style != null) ? sp.style : ((sp && sp.desc) || '') };
+                });
+                const stylePresets = normPresets(s.stylePresets);
+                const rawStyle = s.style || 'novel';
+                const builtinHit = STYLE_OPTS.find(o => o.key === rawStyle);
+                const activeBuiltinKey = builtinHit ? builtinHit.key : '';
+                const activePresetIdx = builtinHit ? -1 : stylePresets.findIndex(sp => sp.style === rawStyle);
+                const styleText = builtinHit ? builtinHit.desc : (s.style || '');
                 html = subHead('叙事风格') + `<div class="tm-sf-card">
                     <div class="tm-field-label">叙事人称</div>
-                    ${sfPills('person', [['follow', '跟随文风'], ['first', '第一人称'], ['second', '第二人称'], ['third', '第三人称']], s.person || 'follow')}
-                    <div class="tm-sf-note">以最高优先级约束叙述人称。</div>
+                    ${sfPills('person', [['follow', '跟随文风'], ['first', '第一人称'], ['second', '第二人称'], ['third', '第三人称']], s.person || 'follow', 'tm-options-row-person')}
                 </div>
                 <div class="tm-sf-card">
                     <div class="tm-field-label">文风预设</div>
-                    ${sfPills('style', STYLE_OPTS, isCustomStyle ? '' : (s.style || 'novel'))}
-                    <div style="margin-top:8px;display:flex;gap:6px"><span class="tm-pill-custom-wrap" style="flex:1"><input class="tm-pill-custom-input" id="tm-style-custom" placeholder="自定义文风" value="${esc(isCustomStyle ? (s.style || '') : '')}"></span><button class="tm-pill-btn" id="tm-style-save">＋</button></div>
-                    ${stylePresets.length ? `<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${stylePresets.map((sp, k) => `<button class="tm-pill-btn" data-sp="${k}">${esc(sp.name)}</button>`).join('')}</div>` : ''}
-                    <div class="tm-sf-note">点一下切换，也能直接改下面的文字；「＋」把当前文字存成新预设。</div>
+                    <div class="tm-options-row" id="tm-style-row">
+                        ${STYLE_OPTS.map(o => `<button type="button" class="tm-pill-btn${activeBuiltinKey === o.key ? ' active' : ''}" data-style="${o.key}">${o.label}</button>`).join('')}
+                        ${stylePresets.map((sp, k) => `<span class="tm-pill-custom-wrap"><button type="button" class="tm-pill-btn tm-pill-custom${activePresetIdx === k ? ' active' : ''}" data-sp="${k}">${esc(sp.name)}</button><button type="button" class="tm-pill-delete" data-sp-del="${k}" aria-label="删除预设">×</button></span>`).join('')}
+                        <button type="button" class="tm-pill-btn tm-pill-add" id="tm-style-add" aria-label="新增文风预设">+</button>
+                    </div>
+                    <div class="tm-style-text-wrap">
+                        <textarea class="tm-sf-textarea tm-style-text" id="tm-style-text" rows="4" placeholder="输入自定义文风...">${esc(styleText)}</textarea>
+                        <button type="button" class="tm-style-expand" id="tm-style-expand" title="放大编辑" aria-label="放大编辑">⤢</button>
+                    </div>
                 </div>
                 <div class="tm-sf-card">
                     <div class="tm-field-label">时间模式</div>
-                    ${sfPills('timeMode', [['follow', '跟随线上'], ['real', '真实'], ['off', '关闭'], ['custom', '自定义']], s.timeMode || 'follow')}
-                    <div class="tm-sf-note">${(s.timeMode || 'follow') === 'follow'
-                        ? '跟随同角色「线上聊天」的时间设定；线上没有自定义时间时按现实时间。聊天里跳转时间后，当前分页会改用自己的自定义时间，不影响线上。'
-                        : s.timeMode === 'real'
-                            ? '按现实时间叙事，AI 会知道今天几号几点；聊天里跳转时间后，当前分页会改用自定义故事时钟。'
-                            : s.timeMode === 'off'
-                                ? '不强调具体日期和时间，保留故事里的相对时间。'
-                                : '自定义时间先给故事设一个起点，之后可以点聊天里的「跳转时间」随时跳转（含回到过去）。'}</div>
+                    ${sfPills('timeMode', [['real', '现实'], ['off', '关闭'], ['custom', '自定义']], s.timeMode === 'off' || s.timeMode === 'custom' ? s.timeMode : 'real')}
                     ${s.timeMode === 'custom' ? `
                     <div class="tm-field-label" style="margin-top:10px">时间流速</div>
                     ${sfPills('customTimeFlow', [['flow', '保留流动'], ['frozen', '完全静止']], s.customTimeFlow || 'flow')}
-                    <div class="tm-sf-note">${(s.customTimeFlow || 'flow') === 'frozen'
-                        ? '时间冻结在设定的时刻，只有你手动跳转才改变。'
-                        : '设一个起点，之后时间正常流动（过 10 分钟虚拟时间也走 10 分钟）。'}</div>
                     <div class="tm-field-label" style="margin-top:10px">起始时间</div>
-                    <input type="datetime-local" class="tm-field-input" id="tm-sf-custom-start" value="${esc(tmToLocalInput(Number.isFinite(Number(s.customAnchorVirtualMs)) ? Number(s.customAnchorVirtualMs) : Date.now()))}">
-                    <div class="tm-sf-note">当前虚拟时间：${esc(tmClockLabel(tmClockNowMs(null)))}。已有消息的时间会自动固化，不会跟着新起点一起变。</div>` : ''}
+                    <input type="datetime-local" class="tm-field-input" id="tm-sf-custom-start" value="${esc(tmToLocalInput(Number.isFinite(Number(s.customAnchorVirtualMs)) ? Number(s.customAnchorVirtualMs) : Date.now()))}">` : ''}
                 </div>
                 <div class="tm-sf-card">
-                    ${sfSwitch('tm-sf-reroll', '重 Roll 版本选择器', '重 Roll 时保留所有版本，可来回比较后确认', s.rerollVariants !== false)}
+                    ${sfSwitch('tm-sf-reroll', '重 Roll 版本选择器', '', s.rerollVariants !== false)}
                     <div class="tm-field-label">上下文深度</div>
                     <div class="tm-ap-slider"><span class="tm-ap-slider-label">回顾 ${s.ctxDepth || 20} 条</span><input type="range" min="4" max="40" step="2" value="${s.ctxDepth || 20}" id="tm-ctx-slider"></div>
-                    ${sfSwitch('tm-sf-mustread', '上下文深度必读（无视已总结）', '开启后，上下文深度范围内的历史即使已被总结也照原文一起发送（更连贯但更耗 token）；关闭则已总结的段落只靠摘要', !!s.ctxMustRead)}
+                    ${sfSwitch('tm-sf-mustread', '上下文深度必读（无视已总结）', '', !!s.ctxMustRead)}
                 </div>`;
                 bind.push(() => {
                     body.querySelector('#tm-ctx-slider').onchange = e => setS('ctxDepth', parseInt(e.target.value));
                     body.querySelector('#tm-sf-mustread').onchange = e => setS('ctxMustRead', e.target.checked);
                     body.querySelector('#tm-sf-reroll').onchange = e => setS('rerollVariants', e.target.checked);
-                    body.querySelector('#tm-style-custom').onchange = e => { const v = e.target.value.trim(); if (v) setS('style', v); };
-                    body.querySelector('#tm-style-save').onclick = () => {
-                        const v = body.querySelector('#tm-style-custom').value.trim();
-                        if (!v) { toast('先填自定义文风'); return; }
-                        const name = prompt('文风预设名称：', '我的文风 ' + ((SET().stylePresets || []).length + 1));
-                        if (!name) return;
-                        const ps = SET().stylePresets || [];
-                        ps.push({ name, style: v });
-                        setS('stylePresets', ps);
-                        openSub('style'); toast('已保存预设「' + name + '」');
+                    const styleTA = body.querySelector('#tm-style-text');
+                    let curBuiltin = activeBuiltinKey;
+                    let curPresetIdx = activePresetIdx;
+                    const syncStylePills = () => {
+                        body.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', b.dataset.style === curBuiltin));
+                        body.querySelectorAll('[data-sp]').forEach(b => b.classList.toggle('active', +b.dataset.sp === curPresetIdx));
                     };
-                    body.querySelectorAll('[data-sp]').forEach(b => {
-                        b.onclick = () => { const sp = (SET().stylePresets || [])[+b.dataset.sp]; if (!sp) return; setS('style', sp.style); openSub('style'); };
+                    const applyStyleText = v => {
+                        if (curPresetIdx >= 0) {
+                            const ps = normPresets(SET().stylePresets);
+                            if (ps[curPresetIdx]) {
+                                ps[curPresetIdx].style = v;
+                                setS('stylePresets', ps);
+                            }
+                        }
+                        setS('style', v);
+                    };
+                    styleTA.oninput = e => {
+                        const v = e.target.value;
+                        if (curPresetIdx < 0) curBuiltin = '';
+                        syncStylePills();
+                        applyStyleText(v);
+                    };
+                    body.querySelectorAll('[data-style]').forEach(b => {
+                        b.onclick = () => { setS('style', b.dataset.style); openSub('style'); };
                     });
+                    body.querySelectorAll('[data-sp]').forEach(b => {
+                        b.onclick = () => { const sp = normPresets(SET().stylePresets)[+b.dataset.sp]; if (!sp) return; setS('style', sp.style); openSub('style'); };
+                    });
+                    body.querySelectorAll('[data-sp-del]').forEach(b => {
+                        b.onclick = e => {
+                            e.stopPropagation();
+                            const idx = +b.dataset.spDel;
+                            const ps = normPresets(SET().stylePresets).filter((_, i) => i !== idx);
+                            setS('stylePresets', ps);
+                            openSub('style');
+                        };
+                    });
+                    body.querySelector('#tm-style-add').onclick = () => {
+                        const text = styleTA.value.trim();
+                        if (!text) { toast('先写文风内容'); return; }
+                        const ps = normPresets(SET().stylePresets);
+                        const m = sfModal(`<div class="tm-modal-title">文风预设名称</div>
+                            <input class="tm-field-input" id="tm-style-name" maxlength="20" placeholder="预设名称" value="${esc('我的文风 ' + (ps.length + 1))}">
+                            <div class="tm-modal-actions"><button type="button" class="tm-btn plain" data-a="c">取消</button><button type="button" class="tm-btn primary" data-a="ok">保存</button></div>`);
+                        const inp = m.querySelector('#tm-style-name');
+                        setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) { } }, 30);
+                        const savePreset = () => {
+                            const name = inp.value.trim();
+                            if (!name) { try { inp.focus(); } catch (e) { } return; }
+                            ps.push({ name, style: text });
+                            setS('stylePresets', ps);
+                            setS('style', text);
+                            m.remove();
+                            openSub('style');
+                        };
+                        m.addEventListener('click', e => {
+                            if (e.target.closest('[data-a="c"]') || e.target === m) { m.remove(); return; }
+                            if (e.target.closest('[data-a="ok"]')) savePreset();
+                        });
+                        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); savePreset(); } });
+                    };
+                    body.querySelector('#tm-style-expand').onclick = () => {
+                        const m = sfModal(`<div class="tm-modal-title">文风预设</div>
+                            <textarea class="tm-sf-textarea" id="tm-style-full" style="width:100%;min-height:46vh;box-sizing:border-box;line-height:1.7;font-size:14px">${esc(styleTA.value)}</textarea>
+                            <div class="tm-modal-actions"><button type="button" class="tm-btn primary" data-a="ok" style="flex:1">完成</button></div>`);
+                        const fullTA = m.querySelector('#tm-style-full');
+                        fullTA.oninput = () => {
+                            const v = fullTA.value;
+                            styleTA.value = v;
+                            if (curPresetIdx < 0) curBuiltin = '';
+                            syncStylePills();
+                            applyStyleText(v);
+                        };
+                        setTimeout(() => { try { fullTA.focus(); } catch (e) { } }, 30);
+                        m.addEventListener('click', e => {
+                            if (e.target.closest('[data-a="ok"]') || e.target === m) m.remove();
+                        });
+                    };
                     const cst = body.querySelector('#tm-sf-custom-start');
                     if (cst) cst.onchange = e => {
                         const v = tmParseLocalInput(e.target.value);
@@ -6752,12 +7044,12 @@
                 const wMin = s.wordsMin !== undefined ? s.wordsMin : 100;
                 const wMax = s.wordsMax !== undefined ? s.wordsMax : (s.words || 500);
                 html = subHead('回应字数') + `<div class="tm-sf-card">
-                    <div class="tm-field-label">每回正文的字数范围</div>
-                    <div class="tm-word-row">
-                        <span>最少字数：</span><input class="tm-field-input" id="tm-word-min" type="number" min="20" max="2000" value="${wMin}">
-                        <span>最多字数：</span><input class="tm-field-input" id="tm-word-max" type="number" min="20" max="4000" value="${wMax}">
+                    <div class="tm-word-row tm-word-range">
+                        <input class="tm-field-input" id="tm-word-min" type="number" inputmode="numeric" min="20" max="2000" value="${wMin}" aria-label="最少字数">
+                        <span class="tm-word-sep">到</span>
+                        <input class="tm-field-input" id="tm-word-max" type="number" inputmode="numeric" min="20" max="4000" value="${wMax}" aria-label="最多字数">
+                        <span class="tm-word-unit">字</span>
                     </div>
-                    <div class="tm-sf-note">AI 会照这个范围写正文，太短会接着写，太长会收住。</div>
                 </div>`;
                 bind.push(() => {
                     const commit = () => {
@@ -7242,7 +7534,6 @@
                 const wpPrev = wpNow.url || ((wpChar && (wpChar.avatar || wpChar.avatarUrl)) || '');
                 html = subHead('画面美化') + `<div class="tm-sf-card">
                     <div class="tm-field-label">线下专属字体</div>
-                    <div class="tm-sf-note">只换线下这一页的字体，小手机和其他地方不受影响；字体来自美化 App 字体库</div>
                     <div class="tm-ap-select-wrap">
                         <select class="tm-ap-select" id="tm-font-select"${tmFontStack(s.tmFontId) ? ` style="font-family:${tmFontStack(s.tmFontId)}"` : ''}>
                             <option value="default"${(s.tmFontId || 'default') === 'default' ? ' selected' : ''}>默认（跟随美化主题）</option>
@@ -7255,7 +7546,6 @@
                     <div class="tm-field-label">背景壁纸</div>
                     <div class="tm-sf-note">不设定时用角色头像做模糊背景；单角色壁纸优先于所有角色共用壁纸</div>
                     <div class="tm-ap-wp-row">
-                        <div class="tm-ap-wp-preview" id="tm-wp-preview" style="${wpPrev ? `background-image:url(&quot;${esc(wpPrev)}&quot;)` : ''}">${wpPrev ? '' : '跟随角色头像'}</div>
                         <div class="tm-ap-wp-actions">
                             ${wpCharId ? `<div class="tm-ap-wp-line">
                                 <button class="tm-ap-btn" id="tm-wp-char">${hasCharWp ? '更换此角色壁纸' : '设为此角色壁纸'}</button>
@@ -7266,6 +7556,7 @@
                                 ${hasGlobalWp ? '<button class="tm-ap-icon-btn" id="tm-wp-all-clear" aria-label="清除壁纸">✕</button>' : ''}
                             </div>
                         </div>
+                        <div class="tm-ap-wp-preview" id="tm-wp-preview" style="${wpPrev ? `background-image:url(&quot;${esc(wpPrev)}&quot;)` : ''}">${wpPrev ? '' : '跟随角色头像'}</div>
                     </div>
                     ${wpNow.url ? `<div class="tm-ap-slider"><span class="tm-ap-slider-label">模糊</span><input type="range" min="0" max="30" step="1" value="${wpBlur}" id="tm-wp-blur"><span class="tm-ap-slider-val">${wpBlur}px</span></div>
                     <div class="tm-ap-slider"><span class="tm-ap-slider-label">遮罩浓度</span><input type="range" min="0" max="1" step="0.05" value="${wpVeil}" id="tm-wp-veil"><span class="tm-ap-slider-val">${Math.round(wpVeil * 100)}%</span></div>` : ''}
@@ -7295,7 +7586,7 @@
                             return `<div class="tm-ap-select-wrap">
                             <select class="tm-ap-select" id="tm-css-preset-select">
                                 <option value=""${sel ? '' : ' selected'}>${cssOn ? '当前是手写的 CSS' : '选择预设…'}</option>
-                                ${TM_THEMES.map(([id, l]) => `<option value="theme:${id}"${sel === 'theme:' + id ? ' selected' : ''}>${l}</option>`).join('')}
+                                ${tmVisibleThemes().map(([id, l]) => `<option value="theme:${id}"${sel === 'theme:' + id ? ' selected' : ''}>${l}</option>`).join('')}
                                 ${cps.map((pr, k) => `<option value="css:${k}"${sel === 'css:' + k ? ' selected' : ''}>${esc(pr.name)}</option>`).join('')}
                             </select>
                         </div>`;
@@ -7316,8 +7607,15 @@
                     ${sfSwitch('tm-sw-jump', '快捷跳转键', null, !!s.jumpNav)}
                     ${sfSwitch('tm-sw-anim', '关闭所有动效', null, !!s.noAnim)}
                     <div class="tm-field-label">正文文字大小</div>
-                    <div class="tm-ap-slider"><span class="tm-ap-slider-label">字号 ${s.fontSize || 17}px</span><input type="range" min="14" max="24" value="${s.fontSize || 17}" id="tm-font-slider" ${s.fontLock ? 'disabled' : ''}><button class="tm-pill-btn" id="tm-font-lock">${s.fontLock ? '解锁字级' : '锁定字级'}</button></div>
-                    ${s.fontLock ? '<div style="font-size:11px;color:#999">已锁定字级</div>' : ''}
+                    <div class="tm-font-size-box${s.fontLock ? ' is-locked' : ''}">
+                        <div class="tm-font-size-head">
+                            <span class="tm-ap-slider-label" id="tm-font-size-label">字号 ${s.fontSize || 17}px</span>
+                            <button type="button" class="tm-pill-btn${s.fontLock ? ' active' : ''}" id="tm-font-lock">${s.fontLock ? '解锁字级' : '锁定字级'}</button>
+                        </div>
+                        <div class="tm-ap-slider tm-font-size-slider">
+                            <input type="range" min="14" max="24" step="1" value="${s.fontSize || 17}" id="tm-font-slider" ${s.fontLock ? 'disabled' : ''}>
+                        </div>
+                    </div>
                 </div>`;
                 bind.push(() => {
                     body.querySelectorAll('[data-theme-tile]').forEach(b => {
@@ -7390,9 +7688,10 @@
                     };
                     const rsBtn = body.querySelector('#tm-css-reset');
                     if (rsBtn) rsBtn.onclick = () => {
-                        if (!confirm('恢复默认预设？会清掉当前自定义 CSS，回到「经典」主题。')) return;
+                        if (!confirm('重置 CSS')) return;
                         setS('cssCode', ''); setS('cssOn', false); setS('theme', 'classic');
-                        applyCustomCss(); applyTheme(); applyAppearance();
+                        applyTheme();
+                        openSub('appearance');
                         toast('已恢复默认预设');
                     };
                     const svBtn = body.querySelector('#tm-css-save');
@@ -7420,7 +7719,7 @@
                     };
                     // 「管理」才走底部弹层（要删除按钮）
                     const mgBtn = body.querySelector('#tm-css-manage');
-                    if (mgBtn) mgBtn.onclick = () => tmPresetSheet('manage', () => openSub('appearance'));
+                    if (mgBtn) mgBtn.onclick = () => tmPresetManager(() => openSub('appearance'));
                     if (svBtn) svBtn.onclick = () => {
                         const code = (ta.value || '').trim();
                         if (!code) { toast('先写点 CSS'); return; }
@@ -7445,9 +7744,11 @@
                     body.querySelector('#tm-sw-anim').onchange = e => { setS('noAnim', e.target.checked); applyTheme(); };
                     body.querySelector('#tm-font-slider').oninput = e => {
                         if (SET().fontLock) return;
-                        setS('fontSize', parseInt(e.target.value));
-                        screenEl().style.setProperty('--tm-font-scale', (parseInt(e.target.value) / 14).toFixed(3));
-                        e.target.previousElementSibling.textContent = '字号 ' + e.target.value + 'px';
+                        const v = parseInt(e.target.value) || 17;
+                        setS('fontSize', v);
+                        screenEl().style.setProperty('--tm-font-scale', (v / 14).toFixed(3));
+                        const lb = body.querySelector('#tm-font-size-label');
+                        if (lb) lb.textContent = '字号 ' + v + 'px';
                     };
                     body.querySelector('#tm-font-lock').onclick = () => { setS('fontLock', !SET().fontLock); openSub('appearance'); };
 
@@ -7616,9 +7917,11 @@
                         toast('已清空，点「套用」生效');
                     };
                     body.querySelector('#tm-css-reset').onclick = () => {
-                        if (!confirm('确定要重置自定义 CSS 吗？重置后页面将恢复默认样式。')) return;
-                        setS('cssCode', ''); setS('cssOn', false); applyCustomCss();
-                        openSub('css'); toast('CSS 已重置');
+                        if (!confirm('重置 CSS')) return;
+                        setS('cssCode', ''); setS('cssOn', false); setS('theme', 'classic');
+                        applyTheme();
+                        openSub('css');
+                        toast('CSS 已重置');
                     };
                     body.querySelector('#tm-css-save').onclick = () => {
                         const code = (ta.value || '').trim();
@@ -7779,7 +8082,8 @@
                 }
                 if (b.dataset.set === 'timeMode') {
                     const nextMode = b.dataset.v;
-                    const prevMode = SET().timeMode || 'follow';
+                    const prevRaw = SET().timeMode || 'real';
+                    const prevMode = (prevRaw === 'off' || prevRaw === 'custom') ? prevRaw : 'real';
                     if (nextMode !== prevMode) tmFreezeAllSceneTimes();
                     if (nextMode === 'custom') {
                         if (!Number.isFinite(Number(SET().customAnchorVirtualMs))) {
@@ -8128,7 +8432,7 @@
         const curTheme = SET().theme || 'classic';
         const cssOn = SET().cssOn && SET().cssCode;
         const rows = [];
-        TM_THEMES.forEach(([id, label]) => {
+        tmVisibleThemes().forEach(([id, label]) => {
             const on = curTheme === id && !cssOn;
             rows.push(`<button class="tm-psheet-row${on ? ' on' : ''}" data-ps-theme="${id}">
                 <span class="tm-psheet-main"><span class="tm-psheet-name">${label}</span><span class="tm-psheet-tag">默认预设${on ? ' · 使用中' : ''}</span></span>
@@ -8178,6 +8482,183 @@
             setS('cssPresets', ps2);
             tmPresetSheet(mode, after);
         });
+    }
+
+
+    // ---------- 管理预设：全屏页面 · 每行三个 · 长按多选删除 ----------
+    function tmPresetManager(after) {
+        const old = document.getElementById('tm-psheet');
+        if (old) old.remove();
+        const mask = document.createElement('div');
+        mask.id = 'tm-psheet';
+        mask.className = 'tm-pm-screen';
+        mask.innerHTML = `<div class="tm-pm-head">
+            <button type="button" class="tm-pm-back" data-ps-close aria-label="返回"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button type="button" class="tm-pm-cancel" data-pm-cancel style="display:none">取消</button>
+            <div class="tm-pm-title">管理预设</div>
+            <button type="button" class="tm-pm-selall" data-pm-selall style="display:none">全选</button>
+        </div>
+        <div class="tm-pm-scroll"><div class="tm-pm-grid"></div></div>
+        <div class="tm-pm-bottom"><button type="button" class="tm-pm-del" data-pm-del disabled>删除</button></div>`;
+        document.body.appendChild(mask);
+
+        let selecting = false;
+        const sel = new Set();
+        let pressTimer = null, pressKey = null, pressStart = null, suppressClick = false;
+
+        const allItems = () => {
+            const out = [];
+            tmVisibleThemes().forEach(([id, label]) => {
+                const on = (SET().theme || 'classic') === id && !(SET().cssOn && SET().cssCode);
+                out.push({ key: 'theme:' + id, kind: 'theme', id, name: label, tag: '默认预设' + (on ? ' · 使用中' : ''), on });
+            });
+            (SET().cssPresets || []).forEach((pr, k) => {
+                const on = !!(SET().cssOn && SET().cssCode) && SET().cssCode === pr.code;
+                out.push({ key: 'css:' + k, kind: 'css', name: pr.name || '未命名', tag: '我的预设' + (on ? ' · 使用中' : ''), on });
+            });
+            return out;
+        };
+
+        const syncUI = () => {
+            const list = allItems();
+            const n = sel.size;
+            mask.classList.toggle('is-selecting', selecting);
+            mask.querySelector('.tm-pm-title').textContent = selecting ? '已选 ' + n + ' 项' : '管理预设';
+            mask.querySelector('[data-ps-close]').style.display = selecting ? 'none' : '';
+            mask.querySelector('[data-pm-cancel]').style.display = selecting ? '' : 'none';
+            const sa = mask.querySelector('[data-pm-selall]');
+            sa.style.display = selecting ? '' : 'none';
+            sa.textContent = list.length && n >= list.length ? '取消全选' : '全选';
+            const del = mask.querySelector('[data-pm-del]');
+            del.disabled = !n;
+            del.textContent = n ? '删除（' + n + '）' : '删除';
+            mask.querySelectorAll('.tm-pm-item').forEach(el => {
+                el.classList.toggle('is-selected', selecting && sel.has(el.dataset.pmKey));
+            });
+        };
+
+        const renderGrid = () => {
+            const grid = mask.querySelector('.tm-pm-grid');
+            const list = allItems();
+            if (!list.length) {
+                grid.innerHTML = '<div class="tm-pm-empty">还没有预设</div>';
+                syncUI();
+                return;
+            }
+            grid.innerHTML = list.map(it => `<button type="button" class="tm-pm-item${it.on ? ' is-on' : ''}" data-pm-key="${esc(it.key)}">
+                <span class="tm-pm-name">${esc(it.name)}</span>
+                <span class="tm-pm-check" aria-hidden="true">✓</span>
+            </button>`).join('');
+            syncUI();
+        };
+
+        const close = () => mask.remove();
+        const grid = mask.querySelector('.tm-pm-grid');
+        mask.querySelector('[data-ps-close]').onclick = close;
+        mask.querySelector('[data-pm-cancel]').onclick = () => { selecting = false; sel.clear(); syncUI(); };
+        mask.querySelector('[data-pm-selall]').onclick = () => {
+            const keys = allItems().map(x => x.key);
+            if (keys.length && sel.size >= keys.length) sel.clear();
+            else keys.forEach(k => sel.add(k));
+            syncUI();
+        };
+        mask.querySelector('[data-pm-del]').onclick = () => {
+            const keys = Array.from(sel);
+            if (!keys.length) return;
+            if (!confirm('删除所选 ' + keys.length + ' 个预设？')) return;
+            const hidden = tmHiddenThemes().slice();
+            const delCss = new Set();
+            keys.forEach(k => {
+                if (k.indexOf('theme:') === 0) {
+                    const id = k.slice(6);
+                    if (!hidden.includes(id)) hidden.push(id);
+                } else if (k.indexOf('css:') === 0) delCss.add(+k.slice(4));
+            });
+            const curTh = SET().theme || 'classic';
+            const curBuiltinCss = TM_BUILTIN_CSS[curTh] || '';
+            const wasBuiltinActive = !(SET().cssOn && SET().cssCode) ||
+                !!(SET().cssCode && curBuiltinCss && normalizeTmCss(SET().cssCode) === normalizeTmCss(curBuiltinCss));
+            setS('tmHiddenThemes', hidden.join(','));
+            if (delCss.size) {
+                const ps = (SET().cssPresets || []).slice();
+                setS('cssPresets', ps.filter((_, i) => !delCss.has(i)));
+            }
+            if (hidden.includes(curTh)) {
+                const vis = tmVisibleThemes();
+                const fb = vis.length ? vis[0][0] : 'classic';
+                setS('theme', fb);
+                if (wasBuiltinActive) {
+                    const fbCode = TM_BUILTIN_CSS[fb] || '';
+                    setS('cssCode', fbCode);
+                    setS('cssOn', !!fbCode.trim());
+                    applyCustomCss(); applyTheme(); applyAppearance();
+                }
+            }
+            sel.clear();
+            selecting = false;
+            renderGrid();
+            if (after) after();
+        };
+
+        // 长按进入多选；轻微移动就取消长按，不影响页面滚动。
+        grid.addEventListener('pointerdown', e => {
+            const el = e.target.closest('.tm-pm-item');
+            if (!el) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            clearTimeout(pressTimer);
+            pressKey = el.dataset.pmKey;
+            pressStart = { x: e.clientX, y: e.clientY };
+            pressTimer = setTimeout(() => {
+                pressTimer = null;
+                suppressClick = true;
+                if (!selecting) { selecting = true; sel.clear(); }
+                if (pressKey) sel.add(pressKey);
+                syncUI();
+                try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {}
+                setTimeout(() => { suppressClick = false; }, 450);
+            }, 480);
+        });
+        grid.addEventListener('pointermove', e => {
+            if (pressTimer && pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) {
+                clearTimeout(pressTimer); pressTimer = null;
+            }
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => grid.addEventListener(ev, () => {
+            if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+        }));
+        grid.addEventListener('contextmenu', e => { if (e.target.closest('.tm-pm-item')) e.preventDefault(); });
+
+        grid.addEventListener('click', e => {
+            const el = e.target.closest('.tm-pm-item');
+            if (!el) return;
+            const key = el.dataset.pmKey;
+            if (suppressClick) { suppressClick = false; return; }
+            if (selecting) {
+                if (sel.has(key)) sel.delete(key); else sel.add(key);
+                syncUI();
+                return;
+            }
+            if (key.indexOf('theme:') === 0) {
+                const id = key.slice(6);
+                const code = TM_BUILTIN_CSS[id] || '';
+                setS('theme', id);
+                setS('cssCode', code);
+                setS('cssOn', !!code.trim());
+                applyCustomCss(); applyTheme(); applyAppearance();
+                close();
+                if (after) after();
+                toast('已换成「' + ((TM_THEMES.find(t => t[0] === id) || ['', '主题'])[1]) + '」');
+            } else {
+                const pr = (SET().cssPresets || [])[+key.slice(4)];
+                if (!pr) return;
+                setS('cssCode', pr.code); setS('cssOn', true);
+                applyCustomCss(); close();
+                if (after) after();
+                toast('已套用预设「' + pr.name + '」');
+            }
+        });
+
+        renderGrid();
     }
 
 
@@ -8574,6 +9055,7 @@
         debugCompleteSolo: sid => tmCompleteSoloScene(cfg().scenes.find(s => s.id === (sid || curSceneId))),
         debugPrepareVector: sid => tmPrepareVector(cfg().scenes.find(s => s.id === (sid || curSceneId))),
         debugMemoryBlock: (sid, q) => tmMemoryPromptBlock(cfg().scenes.find(s => s.id === (sid || curSceneId)), q || ''),
+        debugSharedMemoryBlock: (sid, q) => tmSharedMemoryPromptBlock(cfg().scenes.find(s => s.id === (sid || curSceneId)), q || ''),
         debugAutoLeave: sid => (async () => {
             const sc = cfg().scenes.find(s => s.id === (sid || curSceneId));
             if (!sc || tmSoloAutoMode() !== 'leave' || !tmIsCompletableSolo(sc) || !(sc.paras || []).length) return false;

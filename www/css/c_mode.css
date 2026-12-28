@@ -209,6 +209,30 @@ body.c-mode #mist-splash-overlay {
     object-fit: cover;
     display: block;
 }
+/* 养崽小螃蟹在聊天里插话：头像直接是小螃蟹，不要圆角/底框/渐变/边框 */
+#c-app .c-row.pn-chat-row .c-av.pn-chat-av {
+    width: 44px;
+    height: 44px;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+}
+#c-app .c-row.pn-chat-row .c-av.pn-chat-av::before,
+#c-app .c-row.pn-chat-row .c-av.pn-chat-av::after { content: none !important; display: none !important; }
+#c-app .c-row.pn-chat-row .c-av.pn-chat-av img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .08));
+}
+#c-app .c-row.pn-chat-row .c-body { max-width: 74%; }
 #c-app .c-body {
     max-width: 70%;
     min-width: 0;
@@ -889,6 +913,10 @@ body.c-mode #mist-splash-overlay {
     font-family: inherit;
     font-size: calc(11px * var(--app-font-scale, 1));
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
 }
 #c-app .c-tab svg { width: 24px; height: 24px; display: block; }
 #c-app .c-tab.on { color: #07c160; }
@@ -7931,3 +7959,10 @@ body.c-mode #keepsake-screen.c-wx.c-ks-night .c-ks-rec-prev-line { color: #9a9a9
 /* 聊天设置 · 提示音行：标签不截断，下拉自适应剩余宽度 */
 #c-app .c-set-sndrow .c-gs-lb { flex: 0 0 auto; overflow: visible; text-overflow: clip; }
 #c-app .c-set-sndrow .c-set-sndsel { padding-left: 6px; padding-right: 2px; }
+
+/* ---------- 底栏切 tab 性能：四个列表常驻，只隐藏不销毁；搜索/装饰/字母栏只在对应 tab 显示 ---------- */
+#c-app #c-home-body > .c-scroll.c-pane-off { display: none; }
+#c-app #c-home-body[data-tab="discover"] > .c-search-wrap,
+#c-app #c-home-body[data-tab="me"] > .c-search-wrap,
+#c-app #c-home-body:not([data-tab="chats"]) > .c-decor-top,
+#c-app #c-home-body:not([data-tab="contacts"]) > .c-cidx { display: none; }

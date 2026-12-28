@@ -8,6 +8,8 @@ html body #preset-app-screen,
 }
 
 .pa-header {
+    position: relative;
+    z-index: 30;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -57,9 +59,50 @@ html body #preset-app-screen,
     background: rgba(0, 0, 0, 0.07);
 }
 
+/* 右上角「＋」下拉小菜单：新建预设 / 上传预设 / 新建文件夹 / 整理 */
+.pa-plus-menu {
+    position: absolute;
+    top: calc(100% - 2px);
+    right: 14px;
+    z-index: 40;
+    min-width: 140px;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: #ffffff;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.pa-plus-menu[hidden] { display: none; }
+.pa-plus-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #111114;
+    font-size: calc(13px * var(--app-font-scale, 1));
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.pa-plus-menu-item svg { flex-shrink: 0; width: 15px; height: 15px; color: #55555c; }
+.pa-plus-menu-item:active { background: #f4f4f6; }
+
 .pa-title {
     flex: 1;
     text-align: center;
+    /* 右侧两个图标比左侧返回键宽，补偿差额让标题在整条顶栏视觉居中 */
+    transform: translateX(23px);
     font-size: calc(16px * var(--app-font-scale, 1));
     font-weight: 600;
     letter-spacing: 0.01em;

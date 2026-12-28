@@ -39,6 +39,7 @@
     offMs: 620,          // balloon deflate duration
     gapMs: 420,          // gone → pop back
     haptics: true,
+    enabled: null,       // optional () => boolean; return false to ignore gestures (e.g. multi-select)
     onChange: null,
   };
   const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -161,12 +162,17 @@
     // ---- long press ---------------------------------------------------------
     function cancel() { if (press) { clearTimeout(press.timer); press = null; } }
     function onDown(e) {
+      if (typeof opts.enabled === "function" && !opts.enabled()) { cancel(); return; }
       if (e.button > 0) return;
       const av = (e.target.closest && e.target.closest(opts.avatar)) || avatarAtPoint(e.clientX, e.clientY);
       if (!av || !container.contains(av) || !av.closest(opts.row)) return;
       if (opts.latestOnly && av !== latestAvatar()) return;
       cancel();
-      press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { press = null; buzz(isOn ? 12 : [10, 40, 10]); toggle(true); }, opts.press) };
+      press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+        press = null;
+        if (typeof opts.enabled === "function" && !opts.enabled()) return;
+        buzz(isOn ? 12 : [10, 40, 10]); toggle(true);
+      }, opts.press) };
     }
     function onMove(e) { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > opts.moveTolerance) cancel(); }
     function onMenu(e) { if (e.target.closest && e.target.closest(opts.avatar) && container.contains(e.target)) e.preventDefault(); }
@@ -180,7 +186,7 @@
     }
 
     function destroy() {
-      cancel(); clearTimeout(blowTimer);
+      cancel(); clearTimeout(blowTimer); busy = false;
       container.removeEventListener("pointerdown", onDown);
       container.removeEventListener("pointermove", onMove);
       container.removeEventListener("pointerup", cancel);
@@ -188,6 +194,7 @@
       container.removeEventListener("scroll", cancel);
       container.removeEventListener("contextmenu", onMenu);
       unmark(); container.classList.remove(ON_CLS); container.style.removeProperty(VAR);
+      container.querySelectorAll(".ap-breath,.ap-off,.ap-pop").forEach((el) => el.classList.remove("ap-breath", "ap-off", "ap-pop"));
     }
     return { on: () => on(false), off: () => off(false), toggle: () => toggle(false), set, get isOn() { return isOn; }, destroy };
   }

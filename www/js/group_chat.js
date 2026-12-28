@@ -1929,6 +1929,48 @@ function sendRenameNotification(group, newName) {
     group.history.push(message);
 }
 
+/* 群聊里每个 AI 成员各自的跨场景共享记忆：只读TA自己的，不混给别人。
+   排除本群副本（群聊自己的总结已经在上面的「群聊重要回忆/总结」里）。 */
+function buildGroupSharedMemoryPrompt(group, sbOn) {
+    if (!group || !Array.isArray(group.members)) return '';
+    if (typeof buildSharedMemoryBlock !== 'function') return '';
+    if (typeof sbOn === 'function' && !sbOn('memoryRecap')) return '';
+    const history = Array.isArray(group.history) ? group.history : [];
+    let q = '';
+    for (let i = history.length - 1; i >= Math.max(0, history.length - 20); i--) {
+        const m = history[i];
+        if (!m || m.role !== 'user') continue;
+        const raw = String(m.content || '').trim();
+        if (!raw) continue;
+        q = raw.replace(/^\[[^\]]*的消息：/, '').replace(/\]$/, '').slice(0, 160);
+        break;
+    }
+    const chars = (typeof db !== 'undefined' && db && Array.isArray(db.characters)) ? db.characters : [];
+    const parts = [];
+    let total = 0;
+    const TOTAL_LIMIT = 3600;
+    group.members.forEach(member => {
+        if (!member) return;
+        const ch = chars.find(c => c && c.id === member.originalCharId);
+        if (!ch) return;
+        const block = buildSharedMemoryBlock(ch, {
+            query: q,
+            excludeGroupId: group.id,
+            maxEntries: 3,
+            maxChars: 1200
+        });
+        if (!block) return;
+        const label = member.realName || member.groupNickname || '成员';
+        const text = `【成员：${label}】\n${block}`;
+        if (parts.length && total + text.length > TOTAL_LIMIT) return;
+        parts.push(text);
+        total += text.length;
+    });
+    if (!parts.length) return '';
+    return `【各成员自己的共享记忆（只属于对应角色本人，其他成员不知道；不要当成全群公开信息）】\n`
+        + parts.join('\n\n') + '\n\n';
+}
+
 function generateGroupSystemPrompt(group, wbResult) {
     // 世界书：酒馆式引擎（关键词/范围/优先级分块）。破限块置顶，之后按高/中/低分块。
     const wb = wbResult || ((typeof wbRunForChat === 'function') ? wbRunForChat(group, 'group', [], 0, { static: true }) : { jailbreak: '', high: '', medium: '', low: '', depthEntries: [] });
@@ -1965,6 +2007,9 @@ function generateGroupSystemPrompt(group, wbResult) {
     if (journalMemoryG) {
         prompt += `【群聊重要回忆/总结】\n这是你需要记住的群聊往事背景：\n${journalMemoryG}\n\n`;
     }
+
+    const sharedMemoryG = buildGroupSharedMemoryPrompt(group, sbOn);
+    if (sharedMemoryG) prompt += sharedMemoryG;
 
     prompt += `1. **核心任务**: 你需要同时扮演这个群聊中的 **所有** AI 成员。我会作为唯一的人类用户（“我”，昵称：${group.me.nickname}）与你们互动。\n\n`;
 

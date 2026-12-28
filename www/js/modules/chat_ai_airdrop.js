@@ -141,7 +141,7 @@ async function receiveAirDropPhoto(messageId, isAuto = false) {
 async function autoGenerateChatPhoto(chat, messageId) {
     if (!chat || !messageId) return;
     const message = (chat.history || []).find(m => m.id === messageId);
-    if (!message || message.genPhotoId) return;
+    if (!message || message.genPhotoId || message.genPhotoCleared) return;
 
     const pvMatch = String(message.content || '').match(/\[(?:.+?)发来的照片\/视频[：:]([\s\S]+?)\]/);
     if (!pvMatch) return;
@@ -182,6 +182,78 @@ async function autoGenerateChatPhoto(chat, messageId) {
         showToast(`自动生图失败：${error.message}`);
     }
 }
+
+function _mieWalkGenPhotoMessages(fn) {
+    const visit = (list) => {
+        (list || []).forEach(chat => {
+            if (!chat || !Array.isArray(chat.history)) return;
+            chat.history.forEach(msg => {
+                if (msg && msg.genPhotoId !== undefined && msg.genPhotoId !== null && msg.genPhotoId !== '') fn(msg);
+            });
+        });
+    };
+    try { visit(typeof db !== 'undefined' && db ? db.characters : null); } catch (e) { }
+    try { visit(typeof db !== 'undefined' && db ? db.groups : null); } catch (e) { }
+}
+
+function clearGenPhotoRefsForIds(ids) {
+    const idSet = new Set();
+    (ids || []).forEach(id => { const n = Number(id); if (Number.isFinite(n)) idSet.add(n); });
+    if (!idSet.size) return 0;
+    let changed = 0;
+    _mieWalkGenPhotoMessages(msg => {
+        if (!idSet.has(Number(msg.genPhotoId))) return;
+        delete msg.genPhotoId;
+        msg.genPhotoCleared = true;
+        changed++;
+    });
+    return changed;
+}
+
+// 把聊天消息里指向已删除/不存在照片的 genPhotoId 标记为「图片已清理」
+async function pruneMissingGenPhotoRefs() {
+    if (typeof db === 'undefined' || !db) return 0;
+    if (typeof dexieDB === 'undefined' || !dexieDB || !dexieDB.characterPhotos) return 0;
+    const refs = new Set();
+    _mieWalkGenPhotoMessages(msg => {
+        const id = Number(msg.genPhotoId);
+        if (Number.isFinite(id)) refs.add(id);
+    });
+    if (!refs.size) return 0;
+    const existing = new Set();
+    const ids = Array.from(refs);
+    const table = dexieDB.characterPhotos;
+    if (typeof table.toCollection === 'function' && typeof table.where === 'function') {
+        for (let i = 0; i < ids.length; i += 200) {
+            const chunk = ids.slice(i, i + 200);
+            try {
+                const keys = await table.where(':id').anyOf(chunk).primaryKeys();
+                (keys || []).forEach(k => { const n = Number(k); if (Number.isFinite(n)) existing.add(n); });
+            } catch (e) {
+                for (const id of chunk) {
+                    try { const row = await table.get(id); if (row) existing.add(id); } catch (_) { }
+                }
+            }
+        }
+    } else {
+        for (const id of ids) {
+            try { const row = await table.get(id); if (row) existing.add(id); } catch (_) { }
+        }
+    }
+    let changed = 0;
+    _mieWalkGenPhotoMessages(msg => {
+        const id = Number(msg.genPhotoId);
+        if (Number.isFinite(id) && existing.has(id)) return;
+        delete msg.genPhotoId;
+        msg.genPhotoCleared = true;
+        changed++;
+    });
+    return changed;
+}
+
+window.MieChatPhotos = window.MieChatPhotos || {};
+window.MieChatPhotos.pruneMissingGenPhotoRefs = pruneMissingGenPhotoRefs;
+window.MieChatPhotos.clearRefsForDeletedIds = clearGenPhotoRefsForIds;
 
 // 聊天页里就地替换这条消息的卡片；用户不在这一页时什么都不做，进页时由渲染分支读表补齐
 function swapChatPhotoCard(messageId, cardEl) {
@@ -658,6 +730,11 @@ async function openAirDropHistory(charId) {
                 e.stopPropagation();
                 if (confirm('确定要删除这张照片吗？')) {
                     await dexieDB.characterPhotos.delete(photo.id);
+                    try {
+                        const cleared = (window.MieChatPhotos && typeof window.MieChatPhotos.clearRefsForDeletedIds === 'function')
+                            ? window.MieChatPhotos.clearRefsForDeletedIds([photo.id]) : 0;
+                        if (cleared > 0 && typeof saveData === 'function') await saveData();
+                    } catch (e) { }
                     wrapper.remove();
                     if (grid.children.length === 0) {
                         grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 20px; color: #999;">相册空空如也</div>';

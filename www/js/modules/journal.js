@@ -152,6 +152,7 @@ async function jdSaveTags() {
         topics: val('jd-topics'),
         kw: val('jd-kw')
     });
+    if (Array.isArray(chat.members) && typeof syncGroupSharedMemory === 'function') syncGroupSharedMemory(chat);
     try { await saveData(); } catch (e) { }
     jdTagEdit = false;
     jdRenderTags(journal);
@@ -928,6 +929,7 @@ function setupMemoryJournalScreen() {
                 const n = parseInt(star.dataset.jdStar, 10) || 0;
                 const cur = window.MemoryCore.journalMetaOf(journal).imp;
                 window.MemoryCore.setJournalMeta(chat, journal.id, { imp: n === cur ? 0 : n });  // 再点同一颗＝清掉
+                if (Array.isArray(chat.members) && typeof syncGroupSharedMemory === 'function') syncGroupSharedMemory(chat);
                 try { await saveData(); } catch (e) { }
                 jdRenderTags(journal);
                 return;
@@ -956,6 +958,7 @@ function setupMemoryJournalScreen() {
 
             journal.title = titleEl.textContent.trim();
             journal.content = contentEl.textContent.trim();
+            if (Array.isArray(chat.members) && typeof syncGroupSharedMemory === 'function') syncGroupSharedMemory(chat);
             await saveData();
 
             titleEl.isContentEditable = false;
@@ -1108,9 +1111,118 @@ function jrBindSearch() {
 document.addEventListener('DOMContentLoaded', jrBindSearch);
 if (document.readyState !== 'loading') jrBindSearch();
 
-/* 总结有变动 → 同步碎片；开了向量记忆的角色，顺手把新增内容在后台补算向量（不阻塞界面） */
+/* 总结有变动 → 同步碎片；群聊总结顺手同步给每个群成员的共享记忆；
+   开了向量记忆的角色，再顺手把新增内容在后台补算向量（不阻塞界面） */
+function groupSharedCopyId(groupId, journalId) {
+    return 'grpj_' + String(groupId) + '_' + String(journalId);
+}
+
+/* 群聊总结 → 每个群成员自己的 memoryJournals 副本（跨场景共享记忆）。
+   只写副本，不碰角色自己的私聊总结；没有 range，不参与私聊总结进度/自动总结。 */
+function syncGroupSharedMemory(group) {
+    if (!group || !Array.isArray(group.members) || typeof db === 'undefined' || !db) return 0;
+    const chars = Array.isArray(db.characters) ? db.characters : [];
+    const memberIds = new Set(group.members.map(m => m && m.originalCharId).filter(Boolean));
+    const valid = (group.memoryJournals || []).filter(j => j && j.id && !j.excluded && String(j.content || '').trim());
+    const srcIds = new Set(valid.map(j => j.id));
+    const prefix = '群聊·' + (group.name || '群聊') + '｜';
+    const buildCopies = () => valid.map(j => {
+        const copy = {
+            id: groupSharedCopyId(group.id, j.id),
+            title: prefix + String(j.title || '群聊总结').trim(),
+            content: String(j.content || ''),
+            createdAt: j.createdAt || j.ts || Date.now(),
+            ts: j.ts || j.createdAt || Date.now(),
+            chatId: group.id,
+            chatType: 'group',
+            sharedGroup: true,
+            sharedGroupId: group.id,
+            sharedGroupName: group.name || '群聊',
+            sharedSourceJournalId: j.id,
+            isFavorited: !!j.isFavorited
+        };
+        if (j.imp) copy.imp = Number(j.imp) || 0;
+        if (j.emo) copy.emo = String(j.emo).slice(0, 12);
+        if (Array.isArray(j.topics) && j.topics.length) copy.topics = j.topics.slice(0, 12);
+        if (Array.isArray(j.kw) && j.kw.length) copy.kw = j.kw.slice(0, 12);
+        if (j.level) copy.level = Number(j.level) || 0;
+        if (j.kind) copy.kind = j.kind;
+        if (j.period) copy.period = j.period;
+        if (j.parentId && srcIds.has(j.parentId)) copy.parentId = groupSharedCopyId(group.id, j.parentId);
+        if (Array.isArray(j.childIds) && j.childIds.length) {
+            const kids = j.childIds.filter(x => srcIds.has(x)).map(x => groupSharedCopyId(group.id, x));
+            if (kids.length) copy.childIds = kids;
+        }
+        return copy;
+    });
+    let changed = 0;
+
+    // 已经不在群里、但还留着这个群副本的角色：清掉
+    chars.forEach(ch => {
+        if (!ch || !Array.isArray(ch.memoryJournals)) return;
+        const has = ch.memoryJournals.some(j => j && j.sharedGroupId === group.id);
+        if (!has || memberIds.has(ch.id)) return;
+        ch.memoryJournals = ch.memoryJournals.filter(j => !(j && j.sharedGroupId === group.id));
+        changed++;
+        try { if (window.MemoryCore) window.MemoryCore.syncChat(ch); } catch (e) { }
+    });
+
+    // 当前成员：按群聊最新总结重建副本（删总结 / 改总结 / 删群都会跟着变）
+    chars.forEach(ch => {
+        if (!ch || !memberIds.has(ch.id)) return;
+        const arr = Array.isArray(ch.memoryJournals) ? ch.memoryJournals : [];
+        const oldCopies = arr.filter(j => j && j.sharedGroupId === group.id);
+        const keep = arr.filter(j => !(j && j.sharedGroupId === group.id));
+        const built = buildCopies().map(c => {
+            const old = oldCopies.find(x => x && x.sharedSourceJournalId === c.sharedSourceJournalId);
+            if (!old) return c;
+            c.isFavorited = old.isFavorited !== undefined ? !!old.isFavorited : c.isFavorited;
+            if (old.impManual || (old.metaUpdatedAt && old.metaUpdatedAt >= (c.createdAt || 0))) {
+                c.imp = old.imp || 0;
+                c.emo = old.emo || '';
+                c.topics = Array.isArray(old.topics) ? old.topics.slice(0, 12) : [];
+                c.kw = Array.isArray(old.kw) ? old.kw.slice(0, 12) : [];
+                c.metaUpdatedAt = old.metaUpdatedAt;
+                if (old.impManual) c.impManual = true;
+            }
+            return c;
+        });
+        if (JSON.stringify(oldCopies) === JSON.stringify(built)) return;
+        ch.memoryJournals = keep.concat(built);
+        changed++;
+        try { if (window.MemoryCore) window.MemoryCore.syncChat(ch); } catch (e) { }
+    });
+    return changed;
+}
+
+function syncAllGroupSharedMemory() {
+    if (typeof db === 'undefined' || !db) return 0;
+    let changed = 0;
+    const groups = Array.isArray(db.groups) ? db.groups : [];
+    groups.forEach(g => { changed += syncGroupSharedMemory(g); });
+    const gids = new Set(groups.map(g => g && g.id).filter(Boolean));
+    (db.characters || []).forEach(ch => {
+        if (!ch || !Array.isArray(ch.memoryJournals)) return;
+        const before = ch.memoryJournals.length;
+        ch.memoryJournals = ch.memoryJournals.filter(j => !(j && j.sharedGroupId && !gids.has(j.sharedGroupId)));
+        if (ch.memoryJournals.length !== before) {
+            changed++;
+            try { if (window.MemoryCore) window.MemoryCore.syncChat(ch); } catch (e) { }
+        }
+    });
+    return changed;
+}
+if (typeof window !== 'undefined') {
+    window.syncGroupSharedMemory = syncGroupSharedMemory;
+    window.syncAllGroupSharedMemory = syncAllGroupSharedMemory;
+}
+
 function jrMemorySync(chat) {
-    if (!chat || !window.MemoryCore) return;
+    if (!chat) return;
+    if (Array.isArray(chat.members) && typeof syncGroupSharedMemory === 'function') {
+        try { syncGroupSharedMemory(chat); } catch (e) { }
+    }
+    if (!window.MemoryCore) return;
     try { window.MemoryCore.syncChat(chat); } catch (e) { }
     try {
         if (window.MemoryCore.getMode(chat) === 'traditional') return;
@@ -2252,7 +2364,7 @@ function buildJournalCard(journal, opts = {}) {
 // Our Diaries 视图状态（odCurrentMonth / odLastChatId / odFromDiaryApp / odSuppressBookClick）
 // 已在 renderDiaryMonthView 上方声明
 
-async function generateJournal(start, end, includeFavorited = false) {
+async function generateJournal(start, end, includeFavorited = false, summaryMode = 'manual') {
     showToast('正在总结，请稍候...');
     
     // 显示列表占位卡片
@@ -2517,7 +2629,7 @@ async function generateJournal(start, end, includeFavorited = false) {
             }
         }
 
-        const apiConfig = resolveAuxiliaryApiConfig('journal');
+        const apiConfig = resolveAuxiliaryApiConfig(summaryMode === 'auto' ? 'autoJournal' : 'journal');
         let { url, key, model } = apiConfig;
         if (!url || !key || !model) {
             throw new Error("API设置不完整。");
@@ -2881,14 +2993,14 @@ async function runAutoSummaryCheck() {
         const mc = window.MemoryCore;
         if (!mc || typeof mc.autoSumDue !== 'function') return false;
         let cfg = null;
-        try { cfg = (typeof resolveAuxiliaryApiConfig === 'function') ? resolveAuxiliaryApiConfig('journal') : null; } catch (e) { cfg = null; }
+        try { cfg = (typeof resolveAuxiliaryApiConfig === 'function') ? resolveAuxiliaryApiConfig('autoJournal') : null; } catch (e) { cfg = null; }
         if (!cfg || !cfg.url || !cfg.key || !cfg.model) return false;
         const due = mc.autoSumDue(chat);
         if (!due.due || due.pending < 2) return false;
         autoSumBusy = true;
         try {
             if (typeof showToast === 'function') showToast('自动总结：正在整理 ' + due.pending + ' 条新消息…');
-            await generateJournal(due.start, due.end, false);
+            await generateJournal(due.start, due.end, false, 'auto');
             mc.setAutoSumCfg(chat, { lastAt: Date.now() });
             try { if (typeof saveData === 'function') await saveData(); } catch (e) { }
             return true;

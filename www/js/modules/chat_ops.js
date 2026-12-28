@@ -206,6 +206,9 @@ function startDebugEdit(messageId) {
         
         newDeleteBtn.addEventListener('click', async () => {
             if (confirm('【调试模式】确定要永久删除这条消息吗？')) {
+                if (typeof capturePendingChatScrollAnchor === 'function') {
+                    capturePendingChatScrollAnchor(new Set([messageId]));
+                }
                 purgeDeletedMessages(chat, new Set([messageId]));
 
                 if (currentChatType === 'private') {
@@ -591,6 +594,8 @@ function cancelMessageEdit() {
 function enterChatMultiSelectMode(initialMessageId, mode = 'delete') {
     isInMultiSelectMode = true;
     currentMultiSelectMode = mode;
+    // 进入多选先卸掉头像弹弹乐/河豚手势，避免勾选消息时误触
+    if (typeof window.fidgetDetach === 'function') { try { window.fidgetDetach(); } catch (e) {} }
 
     chatRoomHeaderDefault.style.display = 'none';
     chatRoomHeaderSelect.style.display = 'flex';
@@ -623,6 +628,10 @@ function exitChatMultiSelectMode() {
     });
     selectedMessageIds.clear();
     currentMultiSelectMode = 'delete';
+    // 退出多选后把头像互动重新接回来
+    if (typeof window.fidgetAttach === 'function' && typeof currentChatId !== 'undefined' && currentChatId && currentChatType === 'private') {
+        try { window.fidgetAttach(currentChatId); } catch (e) {}
+    }
 }
 
 function toggleMessageSelection(messageId) {
@@ -722,12 +731,14 @@ async function deleteSingleMessage(messageId) {
     removeContextMenu();
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
     if (!chat) return;
+    if (typeof capturePendingChatScrollAnchor === 'function') {
+        capturePendingChatScrollAnchor(new Set([messageId]));
+    }
     purgeDeletedMessages(chat, new Set([messageId]));
     if (currentChatType === 'private') {
         recalculateChatStatus(chat);
     }
     await saveData();
-    currentPage = 1;
     renderMessages(false, true);
     renderChatList();
     showToast('已删除 1 条消息');
@@ -739,14 +750,17 @@ async function deleteSelectedChatMessages() {
     const deletedCount = selectedMessageIds.size;
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
     if (!chat) { showToast('找不到当前聊天，无法删除'); return; }
-    purgeDeletedMessages(chat, new Set(selectedMessageIds));
+    const removeIds = new Set(selectedMessageIds);
+    if (typeof capturePendingChatScrollAnchor === 'function') {
+        capturePendingChatScrollAnchor(removeIds);
+    }
+    purgeDeletedMessages(chat, removeIds);
 
     if (currentChatType === 'private') {
         recalculateChatStatus(chat);
     }
 
     await saveData();
-    currentPage = 1;
     renderMessages(false, true);
     renderChatList();
     exitChatMultiSelectMode();

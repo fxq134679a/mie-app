@@ -10,31 +10,60 @@
     }
     function save(cfg) { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); }
 
-    /* ===== MiniMax 国内版域名 =====
-       只走国内版接口（platform.minimaxi.com）；音色 ID 不做地区/语言限制，原样发送。
-       新密钥都是 sk- 开头，按顺序试国内版域名，遇到鉴权失败就换下一个，成功后记进配置。 */
+    /* ===== MiniMax 域名与鉴权 =====
+       - 新版国内开放平台（platform.minimax.cn）：api.minimax.cn，免 GroupId
+       - 旧版国内开放平台（platform.minimaxi.com）：api.minimaxi.com / 华北备用 / api.minimax.chat，需要 GroupId
+       - 国际站（platform.minimax.io）：api.minimax.io，需要 GroupId
+       按候选依次尝试，鉴权通过后记住站点和是否带 GroupId。 */
     const MM_DEFAULT_MODEL = 'speech-2.8-turbo';
-    const MM_HOSTS = ['https://api.minimax.cn', 'https://api.minimaxi.com', 'https://api.minimax.chat'];
+    const MM_CANDIDATES = [
+        { host: 'https://api.minimax.cn', group: false },
+        { host: 'https://api.minimaxi.com', group: true },
+        { host: 'https://api-bj.minimaxi.com', group: true },
+        { host: 'https://api.minimax.chat', group: true },
+        { host: 'https://api.minimax.io', group: true },
+        { host: 'https://api.minimax.io', group: false }
+    ];
     const MM_AUTH_CODES = [1004, 2049, 2057];
-    const MM_MODEL_FALLBACKS = ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-2.6-hd', 'speech-2.6-turbo', 'speech-02-hd', 'speech-02-turbo', 'speech-01-hd', 'speech-01-turbo'];
-    function mmHostOrder(cfg) {
-        const list = MM_HOSTS.slice();
-        const pref = cfg && cfg.apiHost;
-        const i = list.indexOf(pref);
-        if (i > 0) { list.splice(i, 1); list.unshift(pref); }
-        return list;
+    const MM_MODEL_FALLBACKS = ['speech-2.8-hd', 'speech-2.8-turbo', 'speech-2.6-hd', 'speech-2.6-turbo', 'speech-2.5-hd-preview', 'speech-2.5-turbo-preview'];
+    function cleanMinimaxKey(v) {
+        let s = String(v == null ? '' : v).trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+        s = s.replace(/^(?:Authorization\s*[:：]\s*)?Bearer\s+/i, '').trim();
+        return s;
     }
-    function mmQuery(cfg) {
-        const gid = (cfg && cfg.groupId ? String(cfg.groupId) : '').trim().replace(/^GID\s*[:：]?\s*/i, '');
-        return gid ? ('?GroupId=' + encodeURIComponent(gid)) : '';
+    function cleanGroupId(v) {
+        return String(v == null ? '' : v).trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim()
+            .replace(/^[?&]?\s*(?:GroupId|Group\s*ID|GID)\s*[:：=]\s*/i, '').replace(/\s+/g, '');
     }
-    function mmRememberHost(cfg, host) {
-        if (!host) return;
-        if (cfg) cfg.apiHost = host;
+    function mmRememberHost(cfg, cand) {
+        if (!cand || !cand.host) return;
+        if (cfg) { cfg.apiHost = cand.host; cfg.apiNeedsGroup = !!cand.group; }
         try {
             const cur = load();
-            if (cur.apiHost !== host) { cur.apiHost = host; save(cur); }
+            if (cur.apiHost !== cand.host || cur.apiNeedsGroup !== !!cand.group) {
+                cur.apiHost = cand.host; cur.apiNeedsGroup = !!cand.group; save(cur);
+            }
         } catch (e) { /* 存不下也不影响这次请求 */ }
+    }
+    function mmCandidates(cfg) {
+        const gid = cleanGroupId(cfg && cfg.groupId);
+        const savedHost = cfg && cfg.apiHost;
+        const savedGroup = cfg && typeof cfg.apiNeedsGroup === 'boolean' ? cfg.apiNeedsGroup : null;
+        const list = [];
+        const push = (c) => {
+            if (!c || (c.group && !gid)) return;
+            if (list.some(x => x.host === c.host && x.group === c.group)) return;
+            list.push(c);
+        };
+        if (savedHost) {
+            const saved = MM_CANDIDATES.find(c => c.host === savedHost && (savedGroup === null ? true : c.group === savedGroup));
+            if (saved) push(saved);
+        }
+        MM_CANDIDATES.forEach(push);
+        return list;
+    }
+    function mmCandidateUrl(cand, path, gid) {
+        return cand.host + path + (cand.group && gid ? ('?GroupId=' + encodeURIComponent(gid)) : '');
     }
     function mmBaseCode(data) {
         return (data && data.base_resp && typeof data.base_resp.status_code !== 'undefined') ? Number(data.base_resp.status_code) : 0;
@@ -46,35 +75,45 @@
         if (status === 401 || status === 403) return true;
         return MM_AUTH_CODES.indexOf(mmBaseCode(data)) >= 0;
     }
-    async function mmRequest(pathWithQuery, options, cfg) {
-        const hosts = mmHostOrder(cfg);
-        let last = { ok: false, status: 0, data: null, host: '', authFailed: false, netErr: null, anyAuth: false };
+    async function mmRequest(path, options, cfg) {
+        const gid = cleanGroupId(cfg && cfg.groupId);
+        const apiKey = cleanMinimaxKey(cfg && cfg.apiKey);
+        const baseOpts = options || {};
+        const headers = Object.assign({}, baseOpts.headers || {}, { 'Authorization': 'Bearer ' + apiKey });
+        const candidates = mmCandidates(cfg);
+        let last = { ok: false, status: 0, data: null, host: '', needsGroup: false, authFailed: false, netErr: null, anyAuth: false };
         let anyAuth = false, sawNotFound = false;
-        for (let i = 0; i < hosts.length; i++) {
-            const host = hosts[i];
+        for (let i = 0; i < candidates.length; i++) {
+            const cand = candidates[i];
+            const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => { try { controller.abort(); } catch (e) { } }, 15000) : null;
             try {
-                const resp = await fetch(host + pathWithQuery, options);
+                const reqOpts = Object.assign({}, baseOpts, { headers: headers });
+                if (controller) reqOpts.signal = controller.signal;
+                const resp = await fetch(mmCandidateUrl(cand, path, gid), reqOpts);
                 let data = null;
                 try { data = await resp.json(); } catch (e) { data = null; }
                 if (mmIsAuthFail(resp.status, data)) {
                     anyAuth = true;
-                    last = { ok: false, status: resp.status, data: data, host: host, authFailed: true, netErr: null, anyAuth: true };
+                    last = { ok: false, status: resp.status, data: data, host: cand.host, needsGroup: cand.group, authFailed: true, netErr: null, anyAuth: true };
                     continue;
                 }
                 if (!resp.ok) {
                     if (resp.status === 404 || resp.status === 405) {
                         /* 这个域名接口不存在，不代表 Key 不对；继续试下一个域名，但不记成鉴权失败 */
                         sawNotFound = true;
-                        last = { ok: false, status: resp.status, data: data, host: host, authFailed: false, netErr: null, anyAuth: anyAuth };
+                        last = { ok: false, status: resp.status, data: data, host: cand.host, needsGroup: cand.group, authFailed: false, netErr: null, anyAuth: anyAuth };
                         continue;
                     }
-                    return { ok: false, status: resp.status, data: data, host: host, authFailed: false, netErr: null, anyAuth: anyAuth };
+                    return { ok: false, status: resp.status, data: data, host: cand.host, needsGroup: cand.group, authFailed: false, netErr: null, anyAuth: anyAuth };
                 }
-                /* 能通过鉴权就记住这个区域域名；后面模型/参数错误不用再换域名重试 */
-                mmRememberHost(cfg, host);
-                return { ok: true, status: resp.status, data: data, host: host, authFailed: false, netErr: null, anyAuth: anyAuth };
+                /* 能通过鉴权就记住这个域名和 GroupId 用法；后面模型/参数错误不用再换域名重试 */
+                mmRememberHost(cfg, cand);
+                return { ok: true, status: resp.status, data: data, host: cand.host, needsGroup: cand.group, authFailed: false, netErr: null, anyAuth: anyAuth };
             } catch (e) {
-                last = { ok: false, status: 0, data: null, host: host, authFailed: false, netErr: e, anyAuth: anyAuth };
+                last = { ok: false, status: 0, data: null, host: cand.host, needsGroup: cand.group, authFailed: false, netErr: e, anyAuth: anyAuth };
+            } finally {
+                if (timer) clearTimeout(timer);
             }
         }
         last.anyAuth = anyAuth;
@@ -105,10 +144,18 @@
         const h = String(host || '').replace(/^https?:\/\//i, '').trim();
         if (!h) return '';
         if (/^全部站点/.test(h)) return h;
+        if (/^api\.minimax\.io/i.test(h)) return h + '（国际版）';
+        if (/^api-bj\./i.test(h)) return h + '（国内版·华北）';
         return h + '（国内版）';
     }
-    function mmErrorHint(code) {
-        if (code === 1004 || code === 2049 || code === 2057) return 'API Key 无效，或 Key 和当前站点/Group ID 不匹配。';
+    function mmErrorHint(code, cfg) {
+        if (code === 1004 || code === 2049 || code === 2057) {
+            const key = cleanMinimaxKey(cfg && cfg.apiKey);
+            const gid = cleanGroupId(cfg && cfg.groupId);
+            if (/^sk-cp-/i.test(key)) return '这是订阅套餐密钥（sk-cp- 开头），不能调用语音合成；请到开放平台「接口密钥」创建按量付费 API Key（sk-api- 开头）。';
+            if (!gid) return 'API Key 无效、已过期，或和当前站点不匹配；新平台 platform.minimax.cn 的 Key 不需要 Group ID，旧版 platform.minimaxi.com / 国际站则需要填写对应 Group ID。';
+            return 'API Key 无效、已过期，或和当前站点/Group ID 不匹配；请确认 Key 和平台对应：platform.minimax.cn（新版免 Group ID）、platform.minimaxi.com / 国际站（需 Group ID）。';
+        }
         if (code === 1008) return '账户余额不足，请先充值或更换 API Key。';
         if (code === 2022 || code === 2069) return '当前账号没有可用的声音模型。';
         if (code === 2042) return '当前 API Key 所属账号无权使用这个音色：公共系统音色正常不会报 2042；克隆/设计音色必须是当前账号创建且未过期，国际站独有音色国内站也不能用。';
@@ -126,26 +173,25 @@
         if (ctx.model) lines.push('模型：' + ctx.model);
         if (ctx.host) lines.push('站点：' + mmHostRegion(ctx.host));
         if (msg) lines.push('服务端原文：' + msg);
-        const hint = mmErrorHint(code);
+        const hint = mmErrorHint(code, ctx.cfg);
         if (hint) lines.push('说明：' + hint);
         return lines.join('\n');
     }
-    /* 统一走 T2A V2：只走国内版域名，始终带 GroupId；模型不可用时自动换一个可用模型 */
+    /* 统一走 T2A V2：按候选站点尝试（新版国内版免 GroupId、旧版国内版/国际版带 GroupId）；模型不可用时自动换一个可用模型 */
     async function minimaxT2A(cfg, body) {
-        if (!cfg.apiKey) throw new Error('请先在设置中配置 API Key');
-        if (!cfg.groupId) throw new Error('请先在设置中配置 Group ID');
+        if (!cleanMinimaxKey(cfg.apiKey)) throw new Error('请先在设置中配置 API Key');
         const wanted = body.model || cfg.voiceModel || MM_DEFAULT_MODEL;
         const models = [wanted].concat(MM_MODEL_FALLBACKS.filter(m => m !== wanted));
-        const compatModels = ['speech-02-hd', 'speech-02-turbo', 'speech-01-hd', 'speech-01-turbo'];
+        const compatModels = ['speech-2.6-hd', 'speech-2.6-turbo', 'speech-2.5-hd-preview', 'speech-2.5-turbo-preview'];
         const voiceId = body && body.voice_setting ? String(body.voice_setting.voice_id || '') : '';
         let lastCode = 0, lastMsg = '', lastVoiceId = voiceId;
         let compatTried = 0;
         for (let mi = 0; mi < models.length; mi++) {
             const model = models[mi];
             const reqBody = Object.assign({}, body, { model: model });
-            const res = await mmRequest('/v1/t2a_v2' + mmQuery(cfg), {
+            const res = await mmRequest('/v1/t2a_v2', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(reqBody)
             }, cfg);
             if (!res.ok) {
@@ -153,7 +199,8 @@
                 throw new Error(mmDetailError({
                     voiceId: lastVoiceId,
                     model: model,
-                    host: allAuth ? '全部站点都试过（鉴权失败）' : res.host
+                    host: allAuth ? '全部站点都试过（鉴权失败）' : res.host,
+                    cfg: cfg
                 }, mmBaseCode(res.data), mmBaseMsg(res.data) || mmExplainError(res)));
             }
             const data = res.data || {};
@@ -165,7 +212,14 @@
                     try {
                         const cur = load(); cur.voiceModel = model; save(cur);
                         const el = document.getElementById('minimax-voice-model');
-                        if (el) el.value = model;
+                        if (el) {
+                            if (el.tagName === 'SELECT') {
+                                const has = Array.from(el.options || []).some(o => o.value === model);
+                                if (has) el.value = model;
+                            } else {
+                                el.value = model;
+                            }
+                        }
                     } catch (e) { }
                 }
                 return { audioHex: data.data.audio, data: data, model: model, host: res.host };
@@ -696,8 +750,8 @@
             text: reqText,
             stream: false,
             voice_setting: { voice_id: voiceId, speed: 1.0, vol: 1.0, pitch: 0 },
-            /* ASMR 要过 48k 的 HRIR，源头就用 44.1k，别从 32k 硬撑上去 */
-            audio_setting: { sample_rate: asmr ? 44100 : 32000, bitrate: asmr ? 192000 : 128000, format: 'mp3', channel: 1 }
+            /* ASMR 要过 48k 的 HRIR，源头就用 44.1k，别从 32k 硬撑上去；bitrate 只用官方支持的 256000 */
+            audio_setting: { sample_rate: asmr ? 44100 : 32000, bitrate: asmr ? 256000 : 128000, format: 'mp3', channel: 1 }
         });
         const hex = synth.audioHex;
         const bytes = new Uint8Array(hex.length / 2);
@@ -994,19 +1048,15 @@
         return { ok: true, binaural: c.elBinaural };
     }
 
-    /* ===== 声音模型：点「拉取」取 MiniMax 当前账号可用的语音模型，选中即回填 ===== */
-    const MM_MODEL_BUILTIN = [
-        { id: 'speech-2.8-hd', note: '最新·高清' },
-        { id: 'speech-2.8-turbo', note: '最新·快速' },
-        { id: 'speech-2.6-hd', note: '高清' },
-        { id: 'speech-2.6-turbo', note: '快速' },
-        { id: 'speech-2.5-hd-preview', note: '热门·高清' },
-        { id: 'speech-2.5-turbo-preview', note: '热门·快速' },
-        { id: 'speech-02-hd', note: '稳定·高清' },
-        { id: 'speech-02-turbo', note: '稳定·快速' },
-        { id: 'speech-01-hd', note: '经典·高清' },
-        { id: 'speech-01-turbo', note: '经典·快速' }
-    ];
+    /* ===== 声音模型：点「拉取」实时取 MiniMax 当前账号可用的语音模型，回填原生下拉框 ===== */
+    function voiceCfgFromUI() {
+        const cfg = load();
+        const groupEl = document.getElementById('minimax-group-id');
+        const keyEl = document.getElementById('minimax-api-key');
+        if (groupEl) cfg.groupId = groupEl.value.trim().replace(/^GID\s*[:：]?\s*/i, '');
+        if (keyEl) cfg.apiKey = keyEl.value.trim();
+        return cfg;
+    }
     function pickModelArray(data) {
         if (!data) return [];
         if (Array.isArray(data)) return data;
@@ -1021,14 +1071,59 @@
         if (!id) return null;
         return { id: String(id), note: String(m.note || m.desc || m.type || m.category || '') };
     }
+    function normalizeModelList(list) {
+        const out = [];
+        (Array.isArray(list) ? list : []).forEach(raw => {
+            const m = normModel(raw);
+            if (!m || !m.id || out.some(x => x.id === m.id)) return;
+            out.push(m);
+        });
+        return out;
+    }
+    function setModelSelectPlaceholder(text) {
+        const el = document.getElementById('minimax-voice-model');
+        if (!el) return;
+        if (el.tagName === 'SELECT') {
+            el.innerHTML = '';
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = text;
+            el.appendChild(opt);
+        } else {
+            el.value = '';
+        }
+    }
+    function renderVoiceModelSelect(list, selected) {
+        const el = document.getElementById('minimax-voice-model');
+        if (!el) return '';
+        const models = normalizeModelList(list);
+        if (!models.length) {
+            setModelSelectPlaceholder('请先拉取');
+            return '';
+        }
+        const chosen = models.some(m => m.id === selected) ? selected : models[0].id;
+        if (el.tagName === 'SELECT') {
+            el.innerHTML = '';
+            models.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m.id;
+                opt.textContent = m.id;
+                el.appendChild(opt);
+            });
+            el.value = chosen;
+        } else {
+            el.value = chosen;
+        }
+        return chosen;
+    }
     async function fetchMinimaxModels() {
-        const cfg = load();
+        const cfg = voiceCfgFromUI();
         if (!cfg.apiKey) throw new Error('请先填写 API Key');
         if (!cfg.groupId) throw new Error('请先填写 Group ID');
         const paths = ['/v1/models', '/v1/model/list', '/v1/get_model_list'];
         let last = null;
         for (const p of paths) {
-            const res = await mmRequest(p + mmQuery(cfg), { headers: { Authorization: 'Bearer ' + cfg.apiKey } }, cfg);
+            const res = await mmRequest(p, { headers: { Authorization: 'Bearer ' + cfg.apiKey }, cache: 'no-store' }, cfg);
             last = res;
             if (!res.ok) {
                 if (res.authFailed) throw new Error(mmExplainError(res));
@@ -1049,7 +1144,7 @@
             return { models: out, connected: true, host: res.host };
         }
         if (last && last.authFailed) throw new Error(mmExplainError(last));
-        /* 模型列表接口不可用时，用「查询音色」接口确认 Key 和区域是对的，再退回内置常用模型 */
+        /* 模型列表接口不可用时，用「查询音色」接口确认 Key 和区域是对的 */
         try {
             await fetchMinimaxVoices();
             return { models: [], connected: true, host: cfg.apiHost || '' };
@@ -1057,56 +1152,37 @@
             throw new Error(e2.message || mmExplainError(last, '拉取失败'));
         }
     }
-    function openModelSheet(list, fallbackNote) {
-        const old = document.getElementById('minimax-model-sheet');
-        if (old) old.remove();
-        const cur = (document.getElementById('minimax-voice-model') || {}).value || '';
-        const esc = (s) => String(s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
-        const sheet = document.createElement('div');
-        sheet.id = 'minimax-model-sheet';
-        sheet.className = 'mm-model-sheet';
-        sheet.innerHTML = `
-            <div class="mm-model-panel">
-                <h4>选择声音模型${fallbackNote ? '<span class="mm-model-note">' + esc(fallbackNote) + '</span>' : ''}</h4>
-                <div class="mm-model-list">
-                    ${list.map(m => `<button type="button" class="mm-model-item${m.id === cur ? ' is-cur' : ''}" data-model="${esc(m.id)}">
-                        <span class="mm-model-id">${esc(m.id)}</span>
-                        ${m.note ? '<span class="mm-model-tag">' + esc(m.note) + '</span>' : ''}
-                    </button>`).join('')}
-                </div>
-                <button type="button" class="mm-model-cancel">取消</button>
-            </div>`;
-        document.body.appendChild(sheet);
-        sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
-        sheet.querySelector('.mm-model-cancel').addEventListener('click', () => sheet.remove());
-        sheet.querySelectorAll('[data-model]').forEach(btn => btn.addEventListener('click', () => {
-            const el = document.getElementById('minimax-voice-model');
-            if (el) el.value = btn.dataset.model;
-            saveVoiceSettingsFromUI();
-            sheet.remove();
-            showToast('声音模型已设为 ' + btn.dataset.model);
-        }));
-    }
-    async function pullVoiceModels(btn) {
-        if (btn && btn.classList.contains('is-loading')) return;
-        if (btn) btn.classList.add('is-loading');
+    async function pullVoiceModels(btn, opts) {
+        opts = opts || {};
+        if (btn && btn.classList.contains('loading')) return;
+        if (btn) { btn.classList.add('loading'); btn.disabled = true; }
         try {
             const r = await fetchMinimaxModels();
-            const list = (r && r.models) || [];
+            const list = normalizeModelList((r && r.models) || []);
             if (list.length) {
-                openModelSheet(list, '');
-                showToast('已拉取 ' + list.length + ' 个语音模型');
+                const cfg = load();
+                const modelEl = document.getElementById('minimax-voice-model');
+                const currentVal = (modelEl && modelEl.value) || cfg.voiceModel || '';
+                const ids = list.map(m => m.id);
+                const chosen = ids.indexOf(currentVal) >= 0 ? currentVal : (ids.indexOf(cfg.voiceModel) >= 0 ? cfg.voiceModel : ids[0]);
+                renderVoiceModelSelect(list, chosen);
+                cfg.voiceModel = chosen;
+                cfg.voiceModelList = ids;
+                save(cfg);
+                if (!opts.silent) showToast('模型列表拉取成功！');
             } else {
-                openModelSheet(MM_MODEL_BUILTIN.map(m => ({ id: m.id, note: m.note })), '已连接，下面是常用语音模型');
-                showToast('已连接 MiniMax，已列常用语音模型');
+                const cfg = load();
+                cfg.voiceModelList = [];
+                save(cfg);
+                setModelSelectPlaceholder('未找到任何模型');
+                if (!opts.silent) showToast('未找到任何模型');
             }
         } catch (e) {
             const msg = e.message || '拉取失败';
-            const authLike = /API Key|Group ID|区域|余额|无效/.test(msg);
-            openModelSheet(MM_MODEL_BUILTIN.map(m => ({ id: m.id, note: m.note })), authLike ? msg : '连不上账户，下面是常用模型');
-            showToast(msg + (authLike ? '' : '，已列常用模型'));
+            setModelSelectPlaceholder('拉取失败');
+            if (!opts.silent) showToast(msg);
         }
-        if (btn) btn.classList.remove('is-loading');
+        if (btn) { btn.classList.remove('loading'); btn.disabled = false; }
     }
 
     function initSettingsUI() {
@@ -1117,7 +1193,24 @@
         if (!groupEl) return;
         groupEl.value = cfg.groupId || '';
         keyEl.value = cfg.apiKey || '';
-        if (modelEl) modelEl.value = cfg.voiceModel || MM_DEFAULT_MODEL;
+        if (modelEl) {
+            const savedList = Array.isArray(cfg.voiceModelList) ? cfg.voiceModelList : [];
+            if (savedList.length) {
+                const chosen = renderVoiceModelSelect(savedList, cfg.voiceModel || '');
+                if (chosen && chosen !== cfg.voiceModel) {
+                    cfg.voiceModel = chosen;
+                    save(cfg);
+                }
+            } else if (modelEl.tagName === 'SELECT') {
+                setModelSelectPlaceholder('请先拉取');
+            } else {
+                modelEl.value = cfg.voiceModel || MM_DEFAULT_MODEL;
+            }
+            if (!modelEl.__mmModelChangeBound) {
+                modelEl.__mmModelChangeBound = true;
+                modelEl.addEventListener('change', () => saveVoiceSettingsFromUI());
+            }
+        }
         const ambEl = document.getElementById('minimax-amb-bed');
         if (ambEl) ambEl.checked = cfg.ambBed !== false;
 
@@ -1127,6 +1220,18 @@
         if (modelPullBtn && !modelPullBtn.__mmBound) {
             modelPullBtn.__mmBound = true;
             modelPullBtn.addEventListener('click', () => pullVoiceModels(modelPullBtn));
+        }
+        /* 每次展开「MiniMax 语音设置」都静默拉一次最新模型列表，已下线的旧模型不再留在下拉框里 */
+        const mmHead = document.querySelector('.kkt-collapse-head[data-collapse-toggle="minimax"]');
+        if (mmHead && !mmHead.__mmModelRefreshBound) {
+            mmHead.__mmModelRefreshBound = true;
+            mmHead.addEventListener('click', () => {
+                const group = mmHead.closest('.kkt-collapsible');
+                if (!group || !group.classList.contains('collapsed')) return;
+                const liveCfg = voiceCfgFromUI();
+                if (!liveCfg.apiKey || !liveCfg.groupId) return;
+                pullVoiceModels(document.getElementById('minimax-model-pull'), { silent: true });
+            });
         }
 
         const elKeyEl = document.getElementById('elevenlabs-api-key');
@@ -1299,7 +1404,7 @@
 
     /* 拉取 MiniMax 音色列表：POST /v1/get_voice（voice_type=all），走国内版域名并带 GroupId */
     async function fetchMinimaxVoices() {
-        const cfg = load();
+        const cfg = voiceCfgFromUI();
         if (!cfg.apiKey) throw new Error('请先填写 API Key');
         if (!cfg.groupId) throw new Error('请先填写 Group ID');
         const res = await mmRequest('/v1/get_voice' + mmQuery(cfg), {
@@ -1458,7 +1563,7 @@
             text: text,
             stream: false,
             voice_setting: { voice_id: voiceId, speed: (opts && opts.speed) ? opts.speed : 1.0, vol: 1.0, pitch: 0 },
-            audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'wav', channel: 1 }
+            audio_setting: { sample_rate: 32000, format: 'wav', channel: 1 }
         });
         const hex = synth.audioHex;
         const bytes = new Uint8Array(hex.length / 2);

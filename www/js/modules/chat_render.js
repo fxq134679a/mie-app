@@ -38,6 +38,14 @@ function buildPvTextCardElement(desc, isSent) {
     return el;
 }
 
+// 生成图已被清理/已缺失时的占位：和普通清理图片保持一致的 [图片已清理] 气泡
+function buildPvClearedCardElement(isSent) {
+    const el = document.createElement('div');
+    el.className = 'message-bubble ' + (isSent ? 'sent' : 'received');
+    el.innerHTML = '<span class="bubble-content">[图片已清理]</span>';
+    return el;
+}
+
 // 自动生图的照片卡：尺寸沿用文字卡（出图时不会跳版），图片按 id 从隔空投送相册表异步读入
 function buildPvPhotoCardElement(desc, photoId) {
     const el = document.createElement('div');
@@ -45,12 +53,20 @@ function buildPvPhotoCardElement(desc, photoId) {
     el.innerHTML = `<img class="pv-card-photo" alt="照片">
                 <div class="pdf-desc-face"><div class="pdf-desc-text">${desc}</div></div>` +
                 (photoId ? '' : `<div class="pv-card-busy" role="status"><span class="pv-card-busy-dot"></span><span class="pv-card-busy-text">生成中</span></div>`);
-    if (!photoId || !window.dexieDB || !dexieDB.characterPhotos) return el;
+    if (!photoId) return el;
+    const downgrade = () => {
+        const fallback = buildPvClearedCardElement(false);
+        el.className = fallback.className;
+        el.innerHTML = fallback.innerHTML;
+    };
+    if (!window.dexieDB || !dexieDB.characterPhotos) { downgrade(); return el; }
     dexieDB.characterPhotos.get(Number(photoId)).then(photo => {
-        if (!photo || !photo.image) return;
-        el.querySelector('.pv-card-photo').src = `data:image/png;base64,${photo.image}`;
+        if (!photo || !photo.image) { downgrade(); return; }
+        const imgEl = el.querySelector('.pv-card-photo');
+        if (!imgEl) return;
+        imgEl.src = `data:image/png;base64,${photo.image}`;
         el.classList.remove('pv-card-pending');
-    }).catch(() => {});
+    }).catch(() => { downgrade(); });
     return el;
 }
 
@@ -78,12 +94,26 @@ function resolveQuotedSenderName(chat, quote) {
    ③ 群成员消息被错标成 user（渲染跑到右边，"角色的气泡不显示"）
    每次渲染前跑一遍，直接改写 chat.history（下次保存自然落库）
    ============================================================ */
+/* 长聊天每次重绘都全量扫 history 太重：记住已检查到的进度，只补查新追加的消息；
+   备份导入/切换会话/数组头变化时自动回退为全量检查。 */
+const _legacyNormCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
 function normalizeLegacyHistory(chat) {
     if (!chat || !Array.isArray(chat.history)) return;
+    const h = chat.history;
+    let start = 0;
+    if (_legacyNormCache) {
+        const c = _legacyNormCache.get(chat);
+        const firstId = h[0] && h[0].id;
+        const lastMsg = h.length ? h[h.length - 1] : null;
+        const lastId = lastMsg && lastMsg.id;
+        if (c && c.len === h.length && c.firstId === firstId && c.lastId === lastId) return;
+        if (c && c.firstId === firstId && h.length > c.len) start = c.len;
+    }
     const isGroup = Array.isArray(chat.members);
     const myNames = new Set(['我', chat.me && chat.me.nickname].filter(Boolean));
-    chat.history.forEach((m, i) => {
-        if (!m || typeof m !== 'object') return;
+    for (let i = start; i < h.length; i++) {
+        const m = h[i];
+        if (!m || typeof m !== 'object') continue;
         // ① 补 id（timestamp+下标保证唯一）
         if (!m.id) m.id = 'msg_legacy_' + (m.timestamp || 0) + '_' + i;
         // ② role 归一化
@@ -93,27 +123,64 @@ function normalizeLegacyHistory(chat) {
         // ④ 群聊纠偏：错标成 user 的成员消息恢复为 assistant
         if (isGroup && m.role === 'user' && m.senderId !== 'user_me') {
             const sname = m.senderName;
-            if (sname && myNames.has(sname)) return; // 明确是我本人 → 保持
+            if (sname && myNames.has(sname)) continue; // 明确是我本人 → 保持
             const mem = (window.findGroupMember || function (c, id, msg) {
                 return (c.members || []).find(x => x.id === id);
             })(chat, m.senderId, m);
             if (mem) m.role = 'assistant';
         }
-    });
+    }
+    if (_legacyNormCache) _legacyNormCache.set(chat, { len: h.length, firstId: h[0] && h[0].id, lastId: h.length ? (h[h.length - 1] && h[h.length - 1].id) : undefined });
 }
+
+/* 删除消息前记下「当前视野里第一条不会被删的气泡」的位置；
+   重绘后把它放回原来的屏幕高度，避免删掉视野上方消息时整页往上跳。 */
+let _pendingChatScrollAnchor = null;
+function capturePendingChatScrollAnchor(ids) {
+    _pendingChatScrollAnchor = null;
+    if (!messageArea) return;
+    const removeSet = (ids instanceof Set) ? ids : new Set(ids || []);
+    const areaRect = messageArea.getBoundingClientRect();
+    const rows = messageArea.querySelectorAll('.message-wrapper[data-id]');
+    for (let i = 0; i < rows.length; i++) {
+        const el = rows[i];
+        const id = el.dataset.id;
+        if (!id || removeSet.has(id)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.bottom <= areaRect.top + 1) continue;
+        _pendingChatScrollAnchor = { id: id, offset: r.top - areaRect.top };
+        return;
+    }
+}
+window.capturePendingChatScrollAnchor = capturePendingChatScrollAnchor;
 
 function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
     if (!chat || !chat.history) return;
     normalizeLegacyHistory(chat);
+    const pendingAnchor = _pendingChatScrollAnchor;
+    _pendingChatScrollAnchor = null;
     const oldScrollHeight = messageArea.scrollHeight;
+    const oldScrollTop = messageArea.scrollTop;
     const totalMessages = chat.history.length;
     
     // 确保 MESSAGES_PER_PAGE 存在
     const pageSize = (typeof MESSAGES_PER_PAGE !== 'undefined') ? MESSAGES_PER_PAGE : 20;
+    // 删除消息后总页数可能变少：把页码收回有效范围，避免停在空页
+    const maxPage = Math.max(1, Math.ceil(totalMessages / pageSize));
+    if (currentPage > maxPage) currentPage = maxPage;
+    if (currentPage < 1) currentPage = 1;
 
-    const end = totalMessages - (currentPage - 1) * pageSize;
-    const start = Math.max(0, end - pageSize);
+    // 首次/整页重绘要画出「已加载的全部页」（第 2 页＝最近 100 条），
+    // 只有 loadMore 才是单独把更早的一页 prepend 到现有列表上方。
+    let start, end;
+    if (isLoadMore) {
+        end = totalMessages - (currentPage - 1) * pageSize;
+        start = Math.max(0, end - pageSize);
+    } else {
+        start = Math.max(0, totalMessages - currentPage * pageSize);
+        end = totalMessages;
+    }
     const messagesToRender = chat.history.slice(start, end);
     if (!isLoadMore) messageArea.innerHTML = '';
     if (typeof csCloseTrashBadge === 'function') csCloseTrashBadge();
@@ -230,7 +297,24 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
     }
     if (typeof restoreThoughtPending === 'function') restoreThoughtPending();
     if (window.MieGlassLazy) { window.MieGlassLazy.scan(messageArea); window.MieGlassLazy.refresh(); }
-    if (forceScrollToBottom) {
+    let anchorApplied = false;
+    if (pendingAnchor && pendingAnchor.id) {
+        const rows = messageArea.querySelectorAll('.message-wrapper[data-id]');
+        let target = null;
+        for (let i = 0; i < rows.length; i++) {
+            if (rows[i].dataset.id === pendingAnchor.id) { target = rows[i]; break; }
+        }
+        if (target) {
+            // 先按旧屏幕位置落回去（临时关掉平滑滚动，避免动画和锚点打架）
+            messageArea.style.scrollBehavior = 'auto';
+            const delta = (target.getBoundingClientRect().top - messageArea.getBoundingClientRect().top) - pendingAnchor.offset;
+            messageArea.scrollTop += delta;
+            messageArea.style.scrollBehavior = '';
+            if (window.MieGlassLazy) window.MieGlassLazy.refresh();
+            anchorApplied = true;
+        }
+    }
+    if (!anchorApplied && forceScrollToBottom) {
         // 进入聊天室的首次定位：临时禁用平滑滚动，直接落在最底部，
         // 避免页面先停在顶部再平滑滚到最近的 messages（scroll-behavior: smooth 导致）
         setTimeout(() => {
@@ -239,10 +323,10 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
             messageArea.style.scrollBehavior = '';
             if (window.MieGlassLazy) window.MieGlassLazy.refresh();
         }, 0);
-    } else if (isLoadMore) {
-        // 临时禁用平滑滚动以防止位置跳动
+    } else if (!anchorApplied && isLoadMore) {
+        // 向上加载：保留原来的 scrollTop + 新增高度差，人在任何位置都不会跳
         messageArea.style.scrollBehavior = 'auto';
-        messageArea.scrollTop = messageArea.scrollHeight - oldScrollHeight;
+        messageArea.scrollTop = oldScrollTop + Math.max(0, messageArea.scrollHeight - oldScrollHeight);
         if (window.MieGlassLazy) window.MieGlassLazy.refresh();
         // 恢复平滑滚动 (使用 setTimeout 确保渲染周期完成)
         setTimeout(() => {
@@ -403,8 +487,49 @@ function createThinkingPanelElement(message, chat) {
     return wrapper;
 }
 
+/* 养崽小螃蟹在聊天里的插话：和角色同侧（左），头像直接用当前小螃蟹形象，不套头像框/圆框 */
+function createNurseryPetBubbleElement(message, chat) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'message-wrapper received pn-chat-row';
+    if (message.id) wrapper.dataset.id = message.id;
+    const row = document.createElement('div');
+    row.className = 'message-bubble-row';
+    const info = document.createElement('div');
+    info.className = 'message-info';
+    const avatarImg = document.createElement('img');
+    let art = message.petArt || '';
+    if (!art && window.CrabNurseryCore && chat && chat.id) {
+        try {
+            const pet = window.CrabNurseryCore.getPet(chat.id);
+            if (pet) art = (window.CrabNurseryCore.stageInfo(pet, message.timestamp || Date.now()).stage || {}).art || '';
+        } catch (e) { /* ignore */ }
+    }
+    avatarImg.src = art;
+    avatarImg.alt = message.petName || '小团子';
+    avatarImg.className = 'message-avatar pn-chat-avatar';
+    avatarImg.setAttribute('draggable', 'false');
+    info.appendChild(avatarImg);
+    const bubble = document.createElement('div');
+    bubble.className = 'message-bubble received pn-chat-bubble';
+    const textSpan = document.createElement('span');
+    textSpan.className = 'bubble-content';
+    textSpan.textContent = String(message.content || '');
+    bubble.appendChild(textSpan);
+    const timeSpan = document.createElement('span');
+    timeSpan.className = 'message-time';
+    const d = new Date(message.timestamp || Date.now());
+    timeSpan.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    if ((chat && chat.timestampStyle || 'bubble') === 'bubble') bubble.appendChild(timeSpan);
+    row.appendChild(info);
+    row.appendChild(bubble);
+    wrapper.appendChild(row);
+    return wrapper;
+}
+
 function createMessageBubbleElement(message, isContinuous = false) {
     const chat = (currentChatType === 'private') ? db.characters.find(c => c.id === currentChatId) : db.groups.find(g => g.id === currentChatId);
+    /* 养崽小螃蟹插话：独立渲染，不走角色头像框/气泡主题/回复解析 */
+    if (message && message.isNurseryPet) return createNurseryPetBubbleElement(message, chat);
     // 这里需要把 isThinking 从 message 里解构出来
     let {role, content, timestamp, id, transferStatus, giftStatus, stickerData, senderId, quote, isWithdrawn, originalContent, isStatusUpdate, isThinking} = message;
 
@@ -1292,7 +1417,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
         descriptionDiv.textContent = description;
         wrapper.appendChild(descriptionDiv);
     } else if (voiceMatch) {
-        const rawVoice = message.voiceAudio && message.voiceAudio.data;
+        const hasVoiceAudio = !!message.voiceAudio;
         bubbleElement = document.createElement('div');
         bubbleElement.className = 'voice-bubble';
         if (!chat.useCustomBubbleCss) {
@@ -1300,24 +1425,27 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
             bubbleElement.style.color = bubbleTheme.text;
         }
         const voiceTextClean = window.MinimaxVoice ? window.MinimaxVoice.stripMarkers(voiceMatch[1]) : String(voiceMatch[1]).trim();
-        const durLabel = rawVoice ? (message.voiceAudio.duration + '"') : calculateVoiceDuration(voiceTextClean) + '"';
+        const durLabel = hasVoiceAudio ? (message.voiceAudio.duration + '"') : calculateVoiceDuration(voiceTextClean) + '"';
         bubbleElement.innerHTML = `<svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg><span class="duration">${durLabel}</span>`;
         // 点击语音气泡播放
         bubbleElement.style.cursor = 'pointer';
         bubbleElement.addEventListener('click', async () => {
+            const activeRawVoice = message.voiceAudio && message.voiceAudio.data;
             if (bubbleElement.classList.contains('voice-playing')) {
-                if (rawVoice && rawVoiceAudioEl) { rawVoiceAudioEl.pause(); }
-                else if (!rawVoice && window.MinimaxVoice) window.MinimaxVoice.stop();
+                if (activeRawVoice && rawVoiceAudioEl) { rawVoiceAudioEl.pause(); }
+                else if (!message.voiceAudio && window.MinimaxVoice) window.MinimaxVoice.stop();
                 bubbleElement.classList.remove('voice-playing');
                 return;
             }
             document.querySelectorAll('.voice-bubble.voice-playing').forEach(b => b.classList.remove('voice-playing'));
-            if (rawVoice) {
+            if (message.voiceAudio) {
                 // 原声消息（不管是用户还是角色发的）：播放真实录音
+                // 录音还在后台补全时先忽略点击，补全后即可正常播放
+                if (!activeRawVoice) return;
                 if (window.MinimaxVoice) window.MinimaxVoice.stop();
-                if (!rawVoiceAudioEl || rawVoiceAudioEl.src !== message.voiceAudio.data) {
+                if (!rawVoiceAudioEl || rawVoiceAudioEl.src !== activeRawVoice) {
                     if (rawVoiceAudioEl) { rawVoiceAudioEl.pause(); rawVoiceAudioEl = null; }
-                    rawVoiceAudioEl = new Audio(message.voiceAudio.data);
+                    rawVoiceAudioEl = new Audio(activeRawVoice);
                     const bubble = bubbleElement;
                     rawVoiceAudioEl.addEventListener('ended', () => bubble.classList.remove('voice-playing'));
                     rawVoiceAudioEl.addEventListener('error', () => bubble.classList.remove('voice-playing'));
@@ -1409,7 +1537,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
                 if (typeof showToast === 'function') showToast(e.message || '语音生成失败');
             }
         });
-        if (!rawVoice) { // 原声消息不显示文字转写
+        if (!hasVoiceAudio) { // 原声消息不显示文字转写
             const transcriptDiv = document.createElement('div');
             transcriptDiv.className = 'voice-transcript';
             transcriptDiv.textContent = voiceTextClean;
@@ -1418,7 +1546,9 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     } else if (photoVideoMatch) {
         const pvContent = photoVideoMatch[1].trim();
 
-        if (currentChatType === 'private' && !isSent && message.genPhotoId) {
+        if (currentChatType === 'private' && !isSent && message.genPhotoCleared) {
+            bubbleElement = buildPvClearedCardElement(false);
+        } else if (currentChatType === 'private' && !isSent && message.genPhotoId) {
             // 自动生图已经出图：按消息上记的 id 读回真图
             bubbleElement = buildPvPhotoCardElement(pvContent, message.genPhotoId);
         } else {
@@ -2077,6 +2207,52 @@ function animateMessageIn(el) {
     );
 }
 
+/* 追加新消息后把聊天页 DOM 收在「已加载页数 × 每页 50 条」以内：
+   常驻聊天页也不会越聊越多气泡；被收掉的只是界面上最早的气泡，历史数据一条不动，
+   顶部「加载更早的消息」仍能把它们重新画出来。 */
+function pruneMessageWindowForAppend(chat) {
+    if (!messageArea || !chat || !Array.isArray(chat.history)) return;
+    const pageSize = (typeof MESSAGES_PER_PAGE !== 'undefined') ? MESSAGES_PER_PAGE : 50;
+    const maxKeep = Math.max(pageSize, (Number(currentPage) || 1) * pageSize);
+    const getBubbles = () => messageArea.querySelectorAll('.message-wrapper[data-id]');
+    const oldHeight = messageArea.scrollHeight;
+    const oldTop = messageArea.scrollTop;
+    let removed = 0;
+    let guard = 0;
+    while (getBubbles().length > maxKeep && guard++ < 2000) {
+        const first = getBubbles()[0];
+        if (!first) break;
+        let prev = first.previousElementSibling;
+        while (prev && prev.classList.contains('time-divider')) {
+            const p = prev.previousElementSibling;
+            prev.remove();
+            prev = p;
+        }
+        first.remove();
+        removed++;
+    }
+    if (removed) {
+        // 收掉的是列表最上面的旧气泡：把 scrollTop 扣掉同样的高度，正在看的位置不跳
+        const removedHeight = Math.max(0, oldHeight - messageArea.scrollHeight);
+        if (removedHeight > 0) {
+            messageArea.style.scrollBehavior = 'auto';
+            messageArea.scrollTop = Math.max(0, oldTop - removedHeight);
+            messageArea.style.scrollBehavior = '';
+        }
+    }
+    const needBtn = chat.history.length > maxKeep;
+    let btn = document.getElementById('load-more-btn');
+    if (needBtn && !btn) {
+        btn = document.createElement('button');
+        btn.id = 'load-more-btn';
+        btn.className = 'load-more-btn';
+        btn.textContent = '加载更早的消息';
+        messageArea.prepend(btn);
+    } else if (!needBtn && btn) {
+        btn.remove();
+    }
+}
+
 function addMessageBubble(message, targetChatId, targetChatType) {
     // 用户在会话里发消息 = 回复过：解除该会话的通知静音（离开聊天页后恢复弹通知）
     if (message && message.role === 'user' && window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId)) {
@@ -2235,13 +2411,19 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             if (!hiddenNotice && notifyText &&
                 !(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId)) &&
                 !/^\[system-display:距离上次聊天/.test(previewText || '')) {
-                showToast({
+                const noticePayload = {
                     avatar: senderAvatar,
                     name: senderName,
                     chatId: targetChatId,
                     chatType: targetChatType,
                     message: notifyText.substring(0, 50)
-                });
+                };
+                // 悬浮小手机功能开启且悬浮图标在屏幕上时：不弹顶部通知栏，改在悬浮图标右上角亮小感叹号
+                let onFab = false;
+                if (window.MiniPhone && typeof window.MiniPhone.notifyIncoming === 'function') {
+                    try { onFab = window.MiniPhone.notifyIncoming(noticePayload) === true; } catch (e) { onFab = false; }
+                }
+                if (!onFab) showToast(noticePayload);
             }
         }
         return; 
@@ -2499,10 +2681,12 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                 if (sharedArrival && !stayInHistory) {
                     BubbleArrival.pinToBottom(messageArea);
                     BubbleArrival.run(messageArea, beforeArrival, arriving, el => BubbleArrival.sideOf(el));
+                    pruneMessageWindowForAppend(character);
                 } else if (stayInHistory) {
                     UnseenBelow.onMessageAppended(bubbleElement);
                 } else {
                     animateMessageIn(bubbleElement);
+                    pruneMessageWindowForAppend(character);
                     messageArea.scrollTop = messageArea.scrollHeight;
                 }
             }
@@ -2606,10 +2790,12 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             if (sharedArrival && !stayInHistory) {
                 BubbleArrival.pinToBottom(messageArea);
                 BubbleArrival.run(messageArea, beforeArrival, arriving, el => BubbleArrival.sideOf(el));
+                pruneMessageWindowForAppend(group);
             } else if (stayInHistory) {
                 UnseenBelow.onMessageAppended(bubbleElement);
             } else {
                 animateMessageIn(bubbleElement);
+                pruneMessageWindowForAppend(group);
                 messageArea.scrollTop = messageArea.scrollHeight;
             }
         }

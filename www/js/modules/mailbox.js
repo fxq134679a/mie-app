@@ -1,6 +1,6 @@
 /* ============ 信箱 App（whisper-mailbox 完整移植 + 角色写信） ============
  * 入口：主屏幕「信箱」图标 → #mailbox-screen
- * 列表：Inbox / Sent / Unread，信封随滚动 3D 翻转，未读回形针
+ * 列表：Inbox / Sent / Unread，框内双列信封平铺（不随滚动做 3D 翻转），未读回形针
  * 拆信：点信封 → 翻转 → 封盖翻开 → 抽出信纸 → 分页阅读（左右滑/箭头）
  * 写信：选择寄件人/收件人（我 或 角色）；角色当寄件人时可让 AI 代写
  * 其他：回信、粉碎删除、多选删除、最近删除 7 天恢复、时间/密码锁、外观/信纸字体
@@ -39,14 +39,6 @@
         active: null,
         selecting: false,
         selected: new Set(),
-        auto: true,
-        autoFrame: 0,
-        autoLast: 0,
-        autoPos: null,
-        pauseUntil: 0,
-        autoDirection: 1,
-        items: [],
-        tiltFrame: 0,
         trashRows: [],
         hover: null,
         pressed: null,
@@ -113,6 +105,31 @@
         else input.style.removeProperty('font-family');
     }
 
+    /* 旧信的 fromRoleId 可能是旧版本/示例信的占位值，或角色重建后对不上；
+       按 id 找不到时用 fromName 对一下角色名，避免设了字体却套不上 */
+    function letterRoleFontValue(letter) {
+        if (!letter) return '';
+        const map = preferences.roleFonts || {};
+        const id = letter.fromRoleId != null ? String(letter.fromRoleId) : '';
+        if (id && map[id]) return map[id];
+        const chars = (window.db && Array.isArray(db.characters)) ? db.characters : [];
+        let role = id && id !== 'mailbox' ? chars.find((c) => c && String(c.id) === id) : null;
+        if (!role) {
+            const name = String(letter.fromName || '').trim();
+            if (name) {
+                role = chars.find((c) => c && [c.remarkName, c.realName, c.name]
+                    .some((n) => String(n || '').trim() === name));
+            }
+        }
+        if (role) {
+            const key = String(role.id);
+            if (map[key]) return map[key];
+        }
+        const fromName = String(letter.fromName || '').trim();
+        if (fromName && map[fromName]) return map[fromName];
+        return '';
+    }
+
     function applyLetterFont(letter) {
         const root = screenEl();
         if (!root) return;
@@ -121,8 +138,7 @@
             // 我写的信：用「用户字体」
             family = userFontFamily();
         } else {
-            const value = letter ? (preferences.roleFonts || {})[String(letter.fromRoleId)] : '';
-            family = fontFamilyFor(value);
+            family = fontFamilyFor(letterRoleFontValue(letter));
         }
         if (family) { root.style.setProperty('--font-letter-role', family); root.classList.add('mb-letter-role-font'); }
         else { root.style.removeProperty('--font-letter-role'); root.classList.remove('mb-letter-role-font'); }
@@ -194,7 +210,8 @@
                 else preferences.roleFonts[roleId] = select.value;
                 savePreferences();
                 previewRoleFont(select);
-                if (view.active && String(view.active.fromRoleId) === String(roleId)) applyLetterFont(view.active);
+                if (view.active && (String(view.active.fromRoleId) === String(roleId)
+                    || (String(view.active.fromName || '').trim() && String(view.active.fromName || '').trim() === roleName(roleId)))) applyLetterFont(view.active);
                 toast(`已给${roleName(roleId)}换好字体`);
             });
         });
@@ -540,6 +557,8 @@
         const date = new Date(letter.createdAt);
         const valid = Number.isFinite(date.getTime());
         const dateText = valid ? `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日` : '—';
+        const shortDate = valid ? `${pad(date.getMonth() + 1)}.${pad(date.getDate())}` : '';
+        const gridWho = letter.from === 'self' ? `寄给 ${person(letter, 'to')}` : person(letter, 'from');
         let seed = 2166136261;
         for (const ch of String(letter.id)) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
         const art = seed % stampArt.length;
@@ -547,7 +566,7 @@
         const color = palettes[design.palette];
         const shape = ['rectangle', 'arch', 'oval', 'ticket'][(seed >>> 9) % 4];
         const tilt = [-3, 1.5, -1, 3][(seed >>> 12) % 4];
-        const hand = [-1.7, 1.2, -.6, 2.1][(seed >>> 15) % 4];
+        const hand = 0;
         const locked = !isUnlocked(letter);
         /* 火漆封印按角色专属颜色上色（zk11） */
         const sealHue = [...String(letter.fromRoleId || letter.id || 'mb')].reduce((a, c) => ((a * 31 + c.charCodeAt(0)) >>> 0) % 360, 7);
@@ -560,9 +579,7 @@
             ? `<span class="envelope-lock envelope-role-status" data-role-status="${esc(roleBadge.kind)}"><span>${esc(roleBadge.text)}</span></span>`
             : lock;
         const unread = isUnread(letter);
-        const clip = unread
-            ? '<span class="envelope-unread-clip" data-unread-marker title="未读"><svg viewBox="0 0 24 44" aria-hidden="true"><path class="paperclip-shadow" d="M8 14v17a4 4 0 0 0 8 0V8a6 6 0 0 0-12 0v24a8 8 0 0 0 16 0V12"/><path class="paperclip-metal" d="M8 14v17a4 4 0 0 0 8 0V8a6 6 0 0 0-12 0v24a8 8 0 0 0 16 0V12"/><path class="paperclip-light" d="M8 14v17a4 4 0 0 0 8 0V8a6 6 0 0 0-12 0v24a8 8 0 0 0 16 0V12"/></svg></span>'
-            : '';
+        const clip = '';
         const label = roleBadge
             ? `${dateText}的信，${roleBadge.text}`
             : `${dateText}的信，${locked ? lockMessage(letter) : '可以阅读'}${unread ? '，未读' : ''}`;
@@ -581,7 +598,7 @@
             frontInner = `<span class="envelope-bulge"></span>${clip}<span class="envelope-postage" data-shape="${shape}" data-art="${art}" title="${design.name}贴纸" style="--postage-bg:${color[0]};--postage-ink:${color[1]};--postage-tilt:${tilt}deg"><svg viewBox="0 0 40 52" aria-hidden="true">${design.svg}</svg></span><time class="envelope-date"${valid ? ` datetime="${esc(letter.createdAt)}"` : ''}>${dateText}</time>${badgeHtml}`;
             backInner = `<svg class="envelope-fold" viewBox="0 0 600 324" preserveAspectRatio="none"><path d="M2 322 206 126 M598 322 394 126" stroke-opacity=".42"/><path d="M2 4 280 172Q300 185 320 172L598 4" stroke-opacity=".58"/><path d="M4 2H596L320 166Q300 178 280 166Z" fill="#eeece1" stroke-opacity=".12"/><path d="M322 188 548 50" stroke-opacity=".14"/><path d="M336 204 516 96" stroke-opacity=".08"/></svg><span class="envelope-back-seal" data-inked style="--seal-hue:${sealHue}"></span>${senderHtml}`;
         }
-        return `<div class="mail-slot"><button type="button" class="mail-envelope" data-id="${esc(letter.id)}" data-direction="${letter.from === 'self' ? 'sent' : 'received'}"${styleAttr} aria-label="${esc(label)}" aria-haspopup="dialog" style="--mail-tilt:${hand}deg"><span class="envelope-volume" aria-hidden="true"><span class="envelope-edge"></span><span class="envelope-edge envelope-edge-side"></span><span class="envelope-face envelope-front">${frontInner}</span><span class="envelope-face envelope-back">${backInner}</span></span></button></div>`;
+        return `<div class="mail-slot${unread ? ' is-unread' : ''}"><button type="button" class="mail-envelope" data-id="${esc(letter.id)}" data-direction="${letter.from === 'self' ? 'sent' : 'received'}"${styleAttr} aria-label="${esc(label)}" aria-haspopup="dialog" style="--mail-tilt:${hand}deg"><span class="envelope-volume" aria-hidden="true"><span class="envelope-edge"></span><span class="envelope-edge envelope-edge-side"></span><span class="envelope-face envelope-front">${frontInner}</span><span class="envelope-face envelope-back">${backInner}</span></span></button><div class="mail-grid-meta" aria-hidden="true"><span class="mail-grid-from">${esc(gridWho)}</span>${shortDate ? `<time class="mail-grid-date">${shortDate}</time>` : ''}</div></div>`;
     }
 
     const emptyHtml = (text) => `<div class="mailbox-empty"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 13h36v24H6Z M6 13l18 15 18-15 M6 37l12-13 M42 37 30 24"/></svg><p>${esc(text)}</p></div>`;
@@ -630,8 +647,7 @@
                         <button type="button" role="menuitem" data-mail-tool="edit">${svg('edit')}<span>编辑信件</span></button>
                         <button type="button" role="menuitem" data-mail-tool="ai">${svg('spark')}<span>让 TA 写信</span></button>
                         <button type="button" role="menuitem" data-mail-tool="trash">${svg('trash')}<span>最近删除</span></button>
-                        <button type="button" role="menuitemcheckbox" data-mail-tool="auto" aria-checked="true">${svg('auto')}<span>自动滚动</span><span class="mailbox-auto-switch" aria-hidden="true"></span></button>
-                        <button type="button" role="menuitem" data-mail-tool="check">${svg('check')}<span>选择信件</span></button>
+                                                <button type="button" role="menuitem" data-mail-tool="check">${svg('check')}<span>选择信件</span></button>
                     </div>
                 </div>
             </header>
@@ -809,80 +825,7 @@
         toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
     }
 
-    /* ===== 信封堆叠 ===== */
-    const smooth = (value) => {
-        const t = Math.max(0, Math.min(1, value));
-        return t * t * (3 - 2 * t);
-    };
-
-    function drawTilt() {
-        view.tiltFrame = 0;
-        const scroller = $('mailboxScroller');
-        if (!scroller) return;
-        const focus = Number(scroller.dataset.focus) || 0;
-        const scroll = scroller.scrollTop;
-        const distances = view.items.map((item) => (item.top + item.height / 2 - scroll - focus) / item.step);
-        for (let index = 0; index < view.items.length; index += 1) {
-            const item = view.items[index];
-            const distance = distances[index];
-            const angle = reduced.matches ? 0 : distance > .13 ? 55 * smooth((distance - .13) / 1.25) : distance < -.13 ? -166 * smooth((-distance - .13) / 1.55) : 0;
-            const closeness = Math.max(0, 1 - Math.abs(distance) / 1.6);
-            const openingShift = -(focus - item.height / 2 - 24) * (1 - smooth(scroll / item.step));
-            const packedShift = distance > 1.25 ? (1.25 + (distance - 1.25) * .45 - distance) * item.step : 0;
-            const shift = openingShift + packedShift;
-            const depth = reduced.matches ? 0 : closeness * 14 - Math.min(95, Math.abs(distance) * 18);
-            const facing = reduced.matches ? 1 : Math.max(0, Math.cos(angle * Math.PI / 180));
-            const light = Math.max(0, Math.min(.24, (facing - .42) * .42));
-            const shade = Math.min(.34, (1 - facing) * .25 + Math.min(.07, Math.abs(angle) / 1800));
-            const occlusion = index === 0 || reduced.matches ? 0 : Math.min(.34, .13 + .2 * smooth(Math.max(0, distance) / 1.1));
-            const parallax = reduced.matches ? 0 : Math.sin(angle * Math.PI / 180) * 2.4;
-            const signature = `${angle.toFixed(2)}:${shift.toFixed(1)}:${depth.toFixed(1)}:${light.toFixed(2)}:${shade.toFixed(2)}:${occlusion.toFixed(2)}`;
-            if (item.signature === signature) continue;
-            item.signature = signature;
-            item.button.style.setProperty('--mail-angle', angle.toFixed(2) + 'deg');
-            item.button.style.setProperty('--mail-lift', depth.toFixed(1) + 'px');
-            item.button.style.setProperty('--mail-shift', reduced.matches ? '0px' : shift.toFixed(1) + 'px');
-            item.button.style.setProperty('--mail-shade', shade.toFixed(3));
-            item.button.style.setProperty('--mail-light', light.toFixed(3));
-            item.button.style.setProperty('--mail-occlusion', occlusion.toFixed(3));
-            item.button.style.setProperty('--mail-parallax', parallax.toFixed(2) + 'px');
-            item.slot.style.setProperty('--mail-layer', String(10 + Math.round(90 / (1 + Math.abs(distance)))));
-            item.button.dataset.face = Math.abs(angle) > 90 ? 'back' : 'front';
-        }
-    }
-
-    function queueTilt() {
-        if (!view.tiltFrame) view.tiltFrame = requestAnimationFrame(drawTilt);
-    }
-
-    function measureTilt() {
-        const scroller = $('mailboxScroller');
-        if (!scroller) return;
-        const list = $(view.folder + 'List');
-        if (!list) return;
-        const first = list.querySelector('.mail-envelope');
-        const height = (first && first.offsetHeight) || 160;
-        const step = (first && first.parentElement && first.parentElement.offsetHeight) || 110;
-        const focus = Math.max(height / 2 + 20, scroller.clientHeight * .35);
-        scroller.dataset.focus = String(focus);
-        scroller.style.setProperty('--mail-start-space', Math.max(20, focus - height / 2) + 'px');
-        scroller.style.setProperty('--mail-end-space', Math.max(24, scroller.clientHeight - focus + height / 2 - step) + 'px');
-        view.items = [...list.querySelectorAll('.mail-slot')].map((slot) => {
-            const button = slot.querySelector('.mail-envelope');
-            return {
-                slot,
-                button,
-                top: list.offsetTop + slot.offsetTop,
-                height: button.offsetHeight,
-                step: slot.offsetHeight,
-                signature: ''
-            };
-        });
-        queueTilt();
-    }
-
-    /* ===== 渲染 ===== */
-    function renderLists(keepScroll) {
+        function renderLists(keepScroll) {
         const scroller = $('mailboxScroller');
         const scrollTop = keepScroll && scroller ? scroller.scrollTop : 0;
         const all = letters().filter((l) => l && !l.hidden);
@@ -910,7 +853,6 @@
         if (count) count.textContent = String(buckets[view.folder].length).padStart(2, '0');
         const folderBtn = $('mailboxFolderButton');
         if (folderBtn) folderBtn.setAttribute('aria-label', '切换信箱，当前' + FOLDERS[view.folder].label);
-        measureTilt();
         if (scroller) {
             const target = keepScroll ? scrollTop : (view.positions.get(view.folder) || 0);
             scroller.scrollTop = target;
@@ -929,15 +871,12 @@
     function revealLetter(id) {
         const scroller = $('mailboxScroller');
         if (!scroller) return;
-        measureTilt();
-        const item = view.items.find((entry) => entry.button && entry.button.dataset.id === String(id));
-        if (!item) return;
-        const focus = Number(scroller.dataset.focus) || 0;
-        const top = Math.max(0, item.top + item.height / 2 - focus);
-        scroller.scrollTo({ top, behavior: reduced.matches ? 'auto' : 'smooth' });
-        view.positions.set(view.folder, top);
-        item.slot.classList.add('is-fresh');
-        setTimeout(() => item.slot.classList.remove('is-fresh'), 3000);
+        const button = [...scroller.querySelectorAll('.mail-envelope')].find((el) => el.dataset.id === String(id));
+        const slot = button && button.closest('.mail-slot');
+        if (!slot) return;
+        slot.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'auto' : 'smooth' });
+        slot.classList.add('is-fresh');
+        setTimeout(() => slot.classList.remove('is-fresh'), 3000);
     }
 
     function selectFolder(name) {
@@ -951,7 +890,6 @@
         if (view.selecting) selection(false);
         closePopover();
         renderLists(false);
-        pauseAuto();
     }
 
     /* ===== 弹层（文件夹 / 工具菜单） ===== */
@@ -1033,67 +971,6 @@
         view.selecting = value;
         view.selected.clear();
         updateSelection();
-    }
-
-    /* ===== 自动滚动 ===== */
-    function screenActive() {
-        const root = screenEl();
-        return !!root && root.classList.contains('active');
-    }
-
-    function autoBlocked() {
-        return view.selecting || !$('mb-trash').hidden || !!document.querySelector('#mailbox-screen .mb-modal-overlay.open') || !!($('mb-settings-page') && !$('mb-settings-page').hidden) || !!document.querySelector('#mailbox-screen .letter-reader-v2:not([hidden])') || ($('openWrite') && $('openWrite').getAttribute('aria-expanded') === 'true') || ($('mailboxFolderButton') && $('mailboxFolderButton').getAttribute('aria-expanded') === 'true');
-    }
-
-    function autoTick(now) {
-        view.autoFrame = 0;
-        if (!view.auto || !screenActive()) return;
-        const scroller = $('mailboxScroller');
-        const dt = Math.min(40, now - (view.autoLast || now));
-        view.autoLast = now;
-        if (scroller && !document.hidden && !autoBlocked() && now > view.pauseUntil) {
-            const max = scroller.scrollHeight - scroller.clientHeight;
-            if (max > 2) {
-                view.autoPos = Math.max(0, Math.min(max, (view.autoPos == null ? scroller.scrollTop : view.autoPos) + view.autoDirection * dt * .078));
-                scroller.scrollTop = view.autoPos;
-                if ((view.autoDirection > 0 && view.autoPos >= max) || (view.autoDirection < 0 && view.autoPos <= 0)) {
-                    view.autoDirection *= -1;
-                    view.pauseUntil = now + 850;
-                }
-            }
-        } else {
-            view.autoPos = null;
-        }
-        view.autoFrame = requestAnimationFrame(autoTick);
-    }
-
-    function setAuto(value) {
-        view.auto = value;
-        const scroller = $('mailboxScroller');
-        if (scroller) scroller.classList.toggle('mailbox-auto-scroll', value);
-        const item = $('mailboxToolsMenu') && $('mailboxToolsMenu').querySelector('[data-mail-tool="auto"]');
-        if (item) item.setAttribute('aria-checked', String(value));
-        if (value) {
-            view.pauseUntil = 0;
-            view.autoPos = scroller ? scroller.scrollTop : 0;
-            pauseAuto();
-            startAuto();
-        } else if (view.autoFrame) {
-            cancelAnimationFrame(view.autoFrame);
-            view.autoFrame = 0;
-        }
-    }
-
-    function startAuto() {
-        if (view.auto && !view.autoFrame && screenActive()) {
-            view.autoLast = 0;
-            view.autoFrame = requestAnimationFrame(autoTick);
-        }
-    }
-
-    function pauseAuto() {
-        view.pauseUntil = performance.now() + 3500;
-        view.autoPos = null;
     }
 
     /* ===== 写信 / AI ===== */
@@ -2043,6 +1920,10 @@
             element.querySelector('.reader-page-index').textContent = `${pageIndex + 1} / ${pages.length}`;
         }
         const mix = (a, b, t) => a + (b - a) * t;
+        const smooth = (value) => {
+            const t = Math.max(0, Math.min(1, value));
+            return t * t * (3 - 2 * t);
+        };
         function deckPose(position) {
             const depth = Math.min(position, 3);
             return { x: depth ? (depth % 2 ? -1 : 1) * depth * 3 : 0, y: depth * 5, r: depth ? (depth % 2 ? .8 : -.65) * depth : -.2 };
@@ -2752,7 +2633,6 @@
         renderDecorList();
         page.hidden = false;
         page.classList.add('open');
-        startAuto();
     }
 
     function closeSettings() {
@@ -2785,6 +2665,11 @@
         }
     }
 
+    function screenActive() {
+        const root = screenEl();
+        return !!root && root.classList.contains('active');
+    }
+
     /* ===== 绑定 ===== */
     function bindShell() {
         const root = screenEl();
@@ -2796,11 +2681,10 @@
 
         scroller.addEventListener('scroll', () => {
             view.positions.set(view.folder, scroller.scrollTop);
-            queueTilt();
         }, { passive: true });
 
         scroller.addEventListener('click', (event) => {
-            // 信封本体 pointer-events:none（3D 翻页会越出槽位），点击落在 .mail-slot 时按槽位找回对应信封
+            // 点击落在 .mail-slot / 信封内任意元素时，按信封按钮处理
             const envelope = event.target.closest('.mail-envelope') || event.target.closest('.mail-slot')?.querySelector('.mail-envelope');
             if (!envelope) return;
             if (view.selecting) {
@@ -2818,8 +2702,7 @@
         scroller.addEventListener('focusin', (event) => {
             const button = event.target.closest('.mail-envelope');
             if (button && event.target.matches(':focus-visible')) {
-                const item = view.items.find((entry) => entry.button === button);
-                if (item) scroller.scrollTo({ top: item.top + item.height / 2 - Number(scroller.dataset.focus), behavior: reduced.matches ? 'instant' : 'smooth' });
+                button.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'auto' : 'smooth' });
             }
         });
 
@@ -2850,16 +2733,6 @@
         ['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, clearPress, { passive: true }));
         window.addEventListener('blur', clearPress);
         scroller.addEventListener('scroll', () => { setHover(null); clearPress(); }, { passive: true });
-
-        ['pointerdown', 'touchstart', 'wheel'].forEach((type) => scroller.addEventListener(type, pauseAuto, { passive: true }));
-        document.addEventListener('visibilitychange', () => { view.autoLast = 0; pauseAuto(); });
-
-        new ResizeObserver(() => measureTilt()).observe(scroller);
-        window.addEventListener('resize', measureTilt, { passive: true });
-        reduced.addEventListener('change', () => {
-            view.items.forEach((item) => { item.signature = ''; });
-            measureTilt();
-        });
 
         folderToggle.addEventListener('click', () => {
             const open = folderToggle.getAttribute('aria-expanded') !== 'true';
@@ -2899,7 +2772,6 @@
             else if (action === 'edit') openEditPicker();
             else if (action === 'ai') openAiWrite();
             else if (action === 'trash') openTrash();
-            else if (action === 'auto') setAuto(!view.auto);
             else if (action === 'check') selection(!view.selecting);
         });
         toolsMenu.addEventListener('keydown', (event) => {
@@ -3103,7 +2975,6 @@
         normalizeLetters();
         try { if (window.MailboxRole && window.MailboxRole.syncDeliveries()) persist(); } catch (e) { }
         renderLists(false);
-        setAuto(view.auto);
         /* 定时锁到点后，信箱列表上的「定时寄出」要自己变成「已送到 / 密码锁着」 */
         if (!view.roleDeliveryTimer) {
             view.roleDeliveryTimer = setInterval(() => {
@@ -3126,7 +2997,6 @@
         if (!view.mounted) mount();
         else refresh(true);
         closeSettings();
-        startAuto();
     }
 
     window.Mailbox = {

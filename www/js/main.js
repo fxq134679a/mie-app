@@ -31,6 +31,11 @@ const init = async () => {
     // 记忆核心：补齐四层骨架（mode/fragments/facts/self），把已有总结切成原文碎片；只处理差异
     if (window.MemoryCore) {
         try {
+            // 先同步群聊总结到成员的共享记忆（现有群聊总结首次升级也要补副本）
+            if (typeof syncAllGroupSharedMemory === 'function') {
+                const sharedChanged = syncAllGroupSharedMemory();
+                if (sharedChanged) await saveData();
+            }
             const memStats = window.MemoryCore.boot();
             if (memStats && memStats.changed) await saveData();
             if (memStats && (memStats.added || memStats.updated || memStats.removed)) {
@@ -39,6 +44,10 @@ const init = async () => {
         } catch (e) {
             console.warn('[MemoryCore] 初始化失败', e);
         }
+    }
+    // 清理 / 补齐已有群聊总结的共享记忆副本（即使 MemoryCore 不可用也照常工作）
+    if (!window.MemoryCore && typeof syncAllGroupSharedMemory === 'function') {
+        try { if (syncAllGroupSharedMemory()) await saveData(); } catch (e) { }
     }
     // 清理历史遗留的小功能提示消息（拉头像/弹飞/河豚/哒哒哒）
     if (typeof fidgetPurgeLegacyMessages === 'function' && fidgetPurgeLegacyMessages()) {

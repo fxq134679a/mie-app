@@ -1424,6 +1424,8 @@ textarea.mp-transparent-input {
     position: fixed; /* 面板挂在 .phone-screen 下（FRIENDS / CHATS 共用），不再局限于 contacts-screen 内 */
     inset: 0;
     z-index: 60;
+    box-sizing: border-box;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 6px); /* 整体避开刘海 / 灵动岛，再往下留一点空隙 */
     display: flex;
     flex-direction: column;
     /* iOS 液态玻璃：白色磨砂底 + 黑色文字，不用彩色 */
@@ -1458,8 +1460,8 @@ textarea.mp-transparent-input {
 }
 
 .friend-search-bar:focus-within {
-    border-color: rgba(0, 0, 0, 0.25);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 3px rgba(0, 0, 0, 0.06);
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 #friend-search-input {

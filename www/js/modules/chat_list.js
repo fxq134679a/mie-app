@@ -460,6 +460,9 @@ function handleChatListLongPress(chatId, chatType, x, y) {
                 } else {
                     await dexieDB.groups.delete(chatId);
                     db.groups = db.groups.filter(g => g.id !== chatId);
+                    if (typeof syncAllGroupSharedMemory === 'function') {
+                        try { if (syncAllGroupSharedMemory()) await saveData(); } catch (e) { }
+                    }
                     renderChatList();
                     showToast('群聊已删除');
                 }

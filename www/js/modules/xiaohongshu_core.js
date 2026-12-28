@@ -305,6 +305,7 @@ const DEFAULT_XIAOHONGSHU_SETTINGS = {
     npcMoreCommentsPrompt: DEFAULT_XIAOHONGSHU_NPC_MORE_COMMENTS_PROMPT,
     npcDmReplyPrompt: DEFAULT_XIAOHONGSHU_NPC_DM_REPLY_PROMPT,
     participantCharacterIds: [],
+    characterEmojiAllowedIds: [],
     sendToCharacterProbability: 60,
     fame: { persona: "", likesMin: "", likesMax: "", commentMin: "3", commentMax: "15" },
     preferencePrompt: "",
@@ -578,6 +579,9 @@ function normalizeXiaohongshuSettings(raw) {
         npcMoreCommentsPrompt: npcMoreCommentsPrompt && npcMoreCommentsPrompt.includes("[评论1点赞]") ? npcMoreCommentsPrompt : DEFAULT_XIAOHONGSHU_SETTINGS.npcMoreCommentsPrompt,
         npcDmReplyPrompt: cleanMultiline(record.npcDmReplyPrompt, 8000) || DEFAULT_XIAOHONGSHU_SETTINGS.npcDmReplyPrompt,
         participantCharacterIds: Array.from(new Set(participantCharacterIds)),
+        characterEmojiAllowedIds: Array.from(new Set(Array.isArray(record.characterEmojiAllowedIds)
+            ? record.characterEmojiAllowedIds.map(id => cleanText(id, 120)).filter(Boolean)
+            : [])),
         sendToCharacterProbability: Math.max(0, Math.min(100, probability)),
         fame: normalizeXiaohongshuFame(record.fame),
         preferencePrompt: cleanMultiline(record.preferencePrompt, 2000),
@@ -936,7 +940,7 @@ function normalizeXiaohongshuGrowthLog(raw) {
 function createDefaultXiaohongshuState() {
     return {
         profile: getDefaultXiaohongshuProfile(),
-        settings: { ...DEFAULT_XIAOHONGSHU_SETTINGS, participantCharacterIds: [] },
+        settings: { ...DEFAULT_XIAOHONGSHU_SETTINGS, participantCharacterIds: [], characterEmojiAllowedIds: [] },
         notes: [],
         feedHiddenNoteIds: [],
         publishDrafts: [],
@@ -1148,9 +1152,68 @@ function buildXiaohongshuAutoEmojiPromptBlock() {
         "</xiaohongshu_emoji_usage>",
     ].join("\n");
 }
+const XHS_AUTO_EMOJI_ID_SET = new Set(XHS_AUTO_EMOJI_IDS);
+function buildXiaohongshuNoEmojiPromptBlock() {
+    return [
+        "<xiaohongshu_emoji_usage>",
+        "本次禁止使用任何小红书表情或 emoji：不要输出 [笑哭R] 这类方括号表情名，也不要输出普通 emoji 字符。",
+        "</xiaohongshu_emoji_usage>",
+    ].join("\n");
+}
+function isXiaohongshuCharacterEmojiAllowed(characterId, settings) {
+    if (!characterId) return false;
+    let current = settings && typeof settings === "object" ? settings : null;
+    if (!current) {
+        try {
+            const saved = loadXiaohongshuState();
+            current = saved && saved.settings ? saved.settings : null;
+        } catch (error) { current = null; }
+    }
+    const list = current && Array.isArray(current.characterEmojiAllowedIds) ? current.characterEmojiAllowedIds : [];
+    return list.indexOf(String(characterId)) >= 0;
+}
+function buildXiaohongshuCharacterEmojiPromptBlock(characterId, settings) {
+    return isXiaohongshuCharacterEmojiAllowed(characterId, settings)
+        ? buildXiaohongshuAutoEmojiPromptBlock()
+        : buildXiaohongshuNoEmojiPromptBlock();
+}
+function sanitizeXiaohongshuEmojiText(text) {
+    let value = String(text ?? "");
+    if (!value) return value;
+    value = value.replace(/\[([^\[\]\n]{1,24})\]/g, (match, name) => (XHS_AUTO_EMOJI_ID_SET.has(name) ? "" : match));
+    value = value.replace(/[\uD83C-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]/g, "");
+    return value.replace(/[ \t]{2,}/g, " ").trim();
+}
+function sanitizeXiaohongshuCharacterPost(post, allowed) {
+    if (!post || allowed) return post;
+    return {
+        ...post,
+        title: sanitizeXiaohongshuEmojiText(post.title),
+        body: sanitizeXiaohongshuEmojiText(post.body),
+        videoDescription: post.videoDescription ? sanitizeXiaohongshuEmojiText(post.videoDescription) : post.videoDescription,
+        imageDescription: post.imageDescription ? sanitizeXiaohongshuEmojiText(post.imageDescription) : post.imageDescription,
+        coverTitle: post.coverTitle ? sanitizeXiaohongshuEmojiText(post.coverTitle) : post.coverTitle,
+    };
+}
+function sanitizeXiaohongshuCharacterReaction(reaction, allowed) {
+    if (!reaction || allowed) return reaction;
+    return {
+        ...reaction,
+        comment: sanitizeXiaohongshuEmojiText(reaction.comment),
+        thread: Array.isArray(reaction.thread)
+            ? reaction.thread.map(item => ({ ...item, text: sanitizeXiaohongshuEmojiText(item.text) }))
+            : reaction.thread,
+    };
+}
 function makeXiaohongshuComment(input) {
-    const rawCommentText = cleanMultiline(input.text, 600);
-    const commentText = input.authorType === "user"
+    const allowEmoji = input.allowEmoji === false
+        ? false
+        : (input.authorType === "character"
+            ? (input.allowEmoji === true || isXiaohongshuCharacterEmojiAllowed(input.authorId, input.settings))
+            : true);
+    const cleanedText = allowEmoji ? cleanMultiline(input.text, 600) : sanitizeXiaohongshuEmojiText(cleanMultiline(input.text, 600));
+    const rawCommentText = cleanedText;
+    const commentText = input.authorType === "user" || !allowEmoji
         ? rawCommentText
         : decorateXhsGeneratedText(rawCommentText, {
             chance: 0.32,
@@ -1704,6 +1767,7 @@ function isCharacterXiaohongshuAuthor(authorName, characterDisplayName, characte
 function appendCharacterThreadToNote(args) {
     const { note, characterDisplayName, characterName, characterId, thread, mainCommentId, shouldNotifyUser } = args;
     const appended = [];
+    const characterEmojiAllowed = isXiaohongshuCharacterEmojiAllowed(characterId);
     const numberToId = new Map();
     const userNames = buildXiaohongshuUserNameSet(getUserXiaohongshuNamesFromNote(note));
     const prunedNumbers = new Set();
@@ -1731,8 +1795,9 @@ function appendCharacterThreadToNote(args) {
             authorType: isCharacter ? "character" : "npc",
             authorId: isCharacter ? characterId : makeXiaohongshuNpcId(item.authorName),
             authorName: isCharacter ? characterDisplayName : item.authorName,
-            text: item.text,
+            text: isCharacter && !characterEmojiAllowed ? sanitizeXiaohongshuEmojiText(item.text) : item.text,
             replyToCommentId,
+            allowEmoji: isCharacter ? characterEmojiAllowed : undefined,
             unread: shouldNotifyUser,
         });
         appended.push(comment);
@@ -2785,7 +2850,7 @@ async function resolveCharacterAssemblerInput(characterId, appTags, context, set
         `你正在以小红书用户「${displayName}」的身份活动（角色名：${character.realName || displayName}）。请完全以该角色的口吻、性格和人设完成本次小红书任务。`,
         `角色设定（人设）：${personaText}`,
         buildXiaohongshuBilingualInstruction(settings),
-        buildXiaohongshuAutoEmojiPromptBlock(),
+        buildXiaohongshuCharacterEmojiPromptBlock(character.id, settings),
     ].filter(Boolean).join("\n\n");
     const userPrompt = [
         context.feedContext || "",
@@ -3057,7 +3122,20 @@ async function generateXiaohongshuCharacterActivity(characterId, notes, settings
     }, settings);
     if (!resolved || !resolved.apiConfig) return null;
     const raw = await xhsSendWithOptionalVisionFallback(resolved.apiConfig, resolved.systemPrompt, resolved.userPrompt, null);
-    return parseWithDebug(raw, output => parseXiaohongshuCharacterActivity(output, notes.map(note => note.id)), "无法解析小红书角色互动内容");
+    const parsed = parseWithDebug(raw, output => parseXiaohongshuCharacterActivity(output, notes.map(note => note.id)), "无法解析小红书角色互动内容");
+    const allowed = isXiaohongshuCharacterEmojiAllowed(characterId, settings);
+    if (allowed || !parsed) return parsed;
+    return {
+        ...parsed,
+        post: parsed.post ? sanitizeXiaohongshuCharacterPost(parsed.post, false) : parsed.post,
+        comments: Array.isArray(parsed.comments)
+            ? parsed.comments.map(comment => ({
+                ...comment,
+                text: sanitizeXiaohongshuEmojiText(comment.text),
+                thread: Array.isArray(comment.thread) ? comment.thread.map(item => ({ ...item, text: sanitizeXiaohongshuEmojiText(item.text) })) : comment.thread,
+            }))
+            : parsed.comments,
+    };
 }
 
 // 关注页生成：只给「已关注 / 互相关注」的微信角色生成 TA 自己发的小红书笔记。
@@ -3081,7 +3159,7 @@ async function generateXiaohongshuCharacterFollowPost(characterId, existingNotes
         `角色设定（人设）：${personaText}`,
         profileLines ? `角色档案：\n${profileLines}` : "",
         buildXiaohongshuBilingualInstruction(settings),
-        buildXiaohongshuAutoEmojiPromptBlock(),
+        buildXiaohongshuCharacterEmojiPromptBlock(character.id, settings),
     ].filter(Boolean).join("\n\n");
     const recentTitles = (Array.isArray(existingNotes) ? existingNotes : [])
         .slice(0, 6)
@@ -3123,7 +3201,8 @@ async function generateXiaohongshuCharacterFollowPost(characterId, existingNotes
         "[评论3内容]回复评论1的楼中楼内容",
     ].filter(Boolean).join("\n");
     const raw = await xhsSendLlmRequest(apiConfig, systemPrompt, userPrompt, null);
-    return parseWithDebug(raw, parseXiaohongshuCharacterFollowPost, "无法解析小红书角色笔记");
+    const parsed = parseWithDebug(raw, parseXiaohongshuCharacterFollowPost, "无法解析小红书角色笔记");
+    return sanitizeXiaohongshuCharacterPost(parsed, isXiaohongshuCharacterEmojiAllowed(character.id, settings));
 }
 
 // 角色是否来给用户新笔记评论：不是每次发帖都会评论，根据帖子内容（点名/人设兴趣重合）与角色关系（关注/互关）决定概率
@@ -3236,7 +3315,8 @@ async function generateXiaohongshuCharacterReactionToUserPost(characterId, note,
         : "";
     const userPrompt = resolved.userPrompt + imageNote;
     const raw = await xhsSendWithOptionalVisionFallback(resolved.apiConfig, resolved.systemPrompt, userPrompt, imageParts);
-    return parseWithDebug(raw, parseXiaohongshuCharacterReaction, "无法解析小红书角色互动内容");
+    const parsed = parseWithDebug(raw, parseXiaohongshuCharacterReaction, "无法解析小红书角色互动内容");
+    return sanitizeXiaohongshuCharacterReaction(parsed, isXiaohongshuCharacterEmojiAllowed(characterId, settings));
 }
 
 async function generateXiaohongshuCharacterReplyToUserComment(characterId, note, userComment, targetComment, settings) {
@@ -3260,7 +3340,8 @@ async function generateXiaohongshuCharacterReplyToUserComment(characterId, note,
         ? `${resolved.userPrompt}\n\n这是当前小红书笔记的配图。请结合上方的小红书上下文回复用户评论。`
         : resolved.userPrompt;
     const raw = await xhsSendWithOptionalVisionFallback(resolved.apiConfig, resolved.systemPrompt, userPrompt, imageParts);
-    return parseWithDebug(raw, parseXiaohongshuCharacterReaction, "无法解析小红书角色回复");
+    const parsed = parseWithDebug(raw, parseXiaohongshuCharacterReaction, "无法解析小红书角色回复");
+    return sanitizeXiaohongshuCharacterReaction(parsed, isXiaohongshuCharacterEmojiAllowed(characterId, settings));
 }
 
 async function generateXiaohongshuCharacterMentionReply(characterId, note, userComment, targetComment, settings) {
@@ -3286,7 +3367,8 @@ async function generateXiaohongshuCharacterMentionReply(characterId, note, userC
         ? `${resolved.userPrompt}\n\n这是当前小红书笔记的配图。请结合上方的小红书上下文回复 @ 评论。`
         : resolved.userPrompt;
     const raw = await xhsSendWithOptionalVisionFallback(resolved.apiConfig, resolved.systemPrompt, userPrompt, imageParts);
-    return parseWithDebug(raw, parseXiaohongshuCharacterMentionReply, "无法解析小红书@回复");
+    const parsed = parseWithDebug(raw, parseXiaohongshuCharacterMentionReply, "无法解析小红书@回复");
+    return sanitizeXiaohongshuCharacterReaction(parsed, isXiaohongshuCharacterEmojiAllowed(characterId, settings));
 }
 
 async function previewXiaohongshuPromptPayload(characterId, mode, notes, settings) {
@@ -3432,12 +3514,14 @@ function applyNpcReaction(note, reaction) {
 function applyCharacterReaction(note, character, reaction) {
     const shouldNotifyUser = note.source === "user";
     const displayName = resolveCharacterXiaohongshuDisplayName(character);
+    const emojiAllowed = isXiaohongshuCharacterEmojiAllowed(character.id);
     const comment = makeXiaohongshuComment({
         noteId: note.id,
         authorType: "character",
         authorId: character.id,
         authorName: displayName,
-        text: reaction.comment,
+        text: emojiAllowed ? reaction.comment : sanitizeXiaohongshuEmojiText(reaction.comment),
+        allowEmoji: emojiAllowed,
         unread: shouldNotifyUser,
     });
     const likeIncrement = reaction.liked && !note.recentLikeNames.includes(displayName) ? 1 : 0;
@@ -3564,12 +3648,14 @@ function applyNpcMoreComments(note, reaction) {
 function applyCharacterCommentReply(note, character, reaction, replyToCommentId) {
     const shouldNotifyUser = note.source === "user";
     const displayName = resolveCharacterXiaohongshuDisplayName(character);
+    const emojiAllowed = isXiaohongshuCharacterEmojiAllowed(character.id);
     const comment = makeXiaohongshuComment({
         noteId: note.id,
         authorType: "character",
         authorId: character.id,
         authorName: displayName,
-        text: reaction.comment,
+        text: emojiAllowed ? reaction.comment : sanitizeXiaohongshuEmojiText(reaction.comment),
+        allowEmoji: emojiAllowed,
         replyToCommentId,
         unread: shouldNotifyUser,
     });
@@ -3642,12 +3728,14 @@ function applyCharacterActivityComment(args) {
     const { note, character, text, liked, saved, thread } = args;
     const displayName = resolveCharacterXiaohongshuDisplayName(character);
     const shouldNotifyUser = note.source === "user";
+    const emojiAllowed = isXiaohongshuCharacterEmojiAllowed(character.id);
     const mainComment = makeXiaohongshuComment({
         noteId: note.id,
         authorType: "character",
         authorId: character.id,
         authorName: displayName,
-        text,
+        text: emojiAllowed ? text : sanitizeXiaohongshuEmojiText(text),
+        allowEmoji: emojiAllowed,
         unread: shouldNotifyUser,
     });
     let updated = {
@@ -3715,12 +3803,14 @@ function applyCharacterActivityComment(args) {
 function applyCharacterMentionReply(note, character, reaction, replyToCommentId) {
     const shouldNotifyUser = note.source === "user";
     const displayName = resolveCharacterXiaohongshuDisplayName(character);
+    const emojiAllowed = isXiaohongshuCharacterEmojiAllowed(character.id);
     const comment = makeXiaohongshuComment({
         noteId: note.id,
         authorType: "character",
         authorId: character.id,
         authorName: displayName,
-        text: reaction.comment,
+        text: emojiAllowed ? reaction.comment : sanitizeXiaohongshuEmojiText(reaction.comment),
+        allowEmoji: emojiAllowed,
         replyToCommentId,
         unread: shouldNotifyUser,
     });
@@ -3794,7 +3884,8 @@ function buildXiaohongshuSameGroupPrompt(note, author, candidates, options) {
     const candidateLines = candidates.map((character) => {
         const display = nameOf(character);
         const persona = (typeof getXiaohongshuCharacterPersonaText === "function" ? getXiaohongshuCharacterPersonaText(character) : (character.persona || "")).replace(/\s+/g, " ").slice(0, 220);
-        return `- [角色ID]${character.id} [角色名]${display}${persona ? ` [人设]${persona}` : ""}`;
+        const emojiAllowed = isXiaohongshuCharacterEmojiAllowed(character.id);
+        return `- [角色ID]${character.id} [角色名]${display}${persona ? ` [人设]${persona}` : ""} [可用表情]${emojiAllowed ? "是" : "否"}`;
     });
     const commentLines = note.comments.slice(-14).map((comment, index) => `[评论${index + 1}] [评论ID]${comment.id} [作者]${comment.authorName}${comment.replyToCommentId || comment.replyTo ? ` 回复${comment.replyTo || "他人"}` : ""}：${comment.text}`);
     const system = [
@@ -3802,6 +3893,7 @@ function buildXiaohongshuSameGroupPrompt(note, author, candidates, options) {
         `笔记作者是「${nameOf(author)}」。只有下面列出的同组角色可以互动，不要生成任何其他人的内容。`,
         "请根据每位角色的人设，以及和作者的关系、笔记内容，决定谁点赞/收藏、谁评论或回复已有评论。",
         "不是每个角色都会互动，选择 1~3 位最合适的角色即可；每条评论简短自然，符合角色口吻，不要复读别人的话，不要冒用作者。",
+        "只有标了 [可用表情]是 的角色才能在评论里使用小红书表情（只能使用以下表情名：[" + XHS_AUTO_EMOJI_IDS.join("]、[") + "]）；标了 [可用表情]否 的角色禁止使用任何小红书表情或 emoji，不要输出方括号表情名或普通 emoji 字符。",
         "只输出一个 JSON 对象，不要解释，不要 Markdown 代码块。格式：",
         '{"interactions":[{"characterId":"角色ID","liked":true,"saved":false,"comments":[{"text":"评论内容","replyToCommentId":"要回复的评论ID，不回复则留空"}]}]}',
         "可选角色：",
@@ -3898,7 +3990,9 @@ function applyXiaohongshuSameGroupInteractions(note, parsed, candidates) {
             }
         }
         for (const item of (interaction.comments || [])) {
-            const text = cleanMultiline(item && item.text, 240);
+            const emojiAllowed = isXiaohongshuCharacterEmojiAllowed(character.id);
+            const rawText = cleanMultiline(item && item.text, 240);
+            const text = emojiAllowed ? rawText : sanitizeXiaohongshuEmojiText(rawText);
             if (!text) continue;
             const target = item.replyToCommentId ? updated.comments.find(comment => comment.id === item.replyToCommentId) : null;
             const replyTo = target ? target.authorName : undefined;
@@ -3908,6 +4002,7 @@ function applyXiaohongshuSameGroupInteractions(note, parsed, candidates) {
                 authorId: character.id,
                 authorName: displayName,
                 text,
+                allowEmoji: emojiAllowed,
                 replyTo,
                 replyToCommentId: target ? target.id : undefined,
             });

@@ -187,7 +187,7 @@
                 name: (persona && persona.name) || first && first.myName || '我',
                 avatar: (persona && persona.avatar) || first && first.myAvatar || '',
                 bg: db.moreProfileCardBg || '',
-                desc: (persona && persona.persona) || first && first.myPersona || ''
+                desc: ''
             },
             myPersona: (persona && persona.persona) || first && first.myPersona || ''
         };
@@ -268,7 +268,7 @@
         var frame = document.getElementById(FRAME);
         if (!frame) return;
         if (frame.src.indexOf('douyin.html') < 0) {
-            frame.src = 'douyin.html?v=20261227ptr2';
+            frame.src = 'douyin.html?v=20261228dyprof1';
         } else {
             send();
         }

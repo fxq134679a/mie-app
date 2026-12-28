@@ -622,6 +622,36 @@
     object-fit: cover;
 }
 
+/* 养崽小螃蟹在聊天里插话：头像直接用当前小螃蟹形象，不套头像框/圆框/背景 */
+#message-area .message-wrapper.received.pn-chat-row .message-info,
+#chat-room-screen #message-area .message-wrapper.received.pn-chat-row .message-info {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+}
+#message-area .message-wrapper.received.pn-chat-row .message-info::before,
+#message-area .message-wrapper.received.pn-chat-row .message-info::after,
+#message-area .message-wrapper.received.pn-chat-row .message-avatar.pn-chat-avatar::before,
+#message-area .message-wrapper.received.pn-chat-row .message-avatar.pn-chat-avatar::after {
+    content: none !important;
+    display: none !important;
+}
+#message-area .message-wrapper.received.pn-chat-row .message-avatar.pn-chat-avatar,
+#chat-room-screen #message-area .message-wrapper.received.pn-chat-row .message-avatar.pn-chat-avatar {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    object-fit: contain !important;
+    overflow: visible !important;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .08));
+}
+
 /* 河豚效果：AvatarPuff 让位配方（左边缘为轴放大，与屏幕边缘保持距离） */
 .message-wrapper.received.ap-them .message-avatar {
     scale: var(--ap-them, 1);
@@ -1895,14 +1925,14 @@
 .reply-preview-content {
     flex-grow: 1;
     overflow: hidden;
-    border-left: 3px solid var(--primary-color);
+    border-left: 3px solid #111;
     padding-left: 8px;
 }
 
 .reply-preview-name {
     font-size: calc(13px * var(--app-font-scale, 1));
     font-weight: 600;
-    color: var(--primary-color);
+    color: #111;
     display: block;
 }
 
@@ -4976,3 +5006,10 @@ html body #chat-room-screen#chat-room-screen .message-wrapper.cot-panel-row .cot
     color: #fff;
 }
 .message-input-area input { padding-right: 12px; }
+
+/* ===== PHONE 模式聊天页：左滑气泡快捷引用 ===== */
+.message-wrapper.mq-swipe-dragging {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}

@@ -1,0 +1,394 @@
+/* MIE 此时此刻小手机：在糯叽叽机型骨架上补齐内部页面与折叠装扮面板 */
+#tmoment-screen #tm-phone.tmp-root {
+  left: auto;
+  top: auto;
+  right: 10px;
+  bottom: 118px;
+  width: max-content;
+  display: block;
+  z-index: 45;
+  pointer-events: auto;
+  touch-action: none;
+}
+#tmoment-screen #tm-phone.tmp-root.dragging .tmp-body { cursor: grabbing; }
+#tmoment-screen #tm-phone.mini { display: none; }
+
+#tmoment-screen .tmp-status-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#tmoment-screen .tmp-status .tmp-iconbtn {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+  opacity: .78;
+}
+#tmoment-screen .tmp-status .tmp-iconbtn:active { background: rgba(0,0,0,.08); }
+#tmoment-screen .tmp-chathead .tmp-iconbtn {
+  width: 24px;
+  height: 24px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+#tmoment-screen .tmp-screen-inner .tm-ph-wall {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2px 14px 12px;
+  color: var(--tmp-ink);
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-clock {
+  margin: 18px 0 18px;
+  text-align: center;
+  font-size: 38px;
+  line-height: 1;
+  font-weight: 300;
+  letter-spacing: -1px;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-apps {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-app {
+  border: 0;
+  background: none;
+  color: var(--tmp-ink);
+  font: inherit;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 21px;
+  color: #fff;
+  background: linear-gradient(145deg, var(--tmp-accent), color-mix(in srgb, var(--tmp-accent) 62%, #8d7bd8));
+  box-shadow: 0 7px 15px rgba(80, 52, 110, .22);
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-dock-hint {
+  margin-top: auto;
+  text-align: center;
+  font-size: 9px;
+  opacity: .48;
+  line-height: 1.5;
+}
+
+#tmoment-screen .tmp-screen-inner .tm-ph-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 8px 8px;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-list::-webkit-scrollbar,
+#tmoment-screen .tmp-screen-inner .tm-ph-thread::-webkit-scrollbar,
+#tmoment-screen .tmp-decor::-webkit-scrollbar { display: none; }
+#tmoment-screen .tmp-screen-inner .tm-ph-row {
+  width: 100%;
+  border: 0;
+  background: rgba(255,255,255,.58);
+  border-radius: 13px;
+  padding: 8px;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tmp-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-row:active { background: rgba(255,255,255,.86); }
+#tmoment-screen .tmp-screen-inner .tm-ph-av {
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 12px;
+  background: linear-gradient(145deg, #ffb1cf, #9b8cf0);
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-av img { width: 100%; height: 100%; object-fit: cover; }
+#tmoment-screen .tmp-screen-inner .tm-ph-rowmain { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#tmoment-screen .tmp-screen-inner .tm-ph-rowmain b { font-size: 12px; }
+#tmoment-screen .tmp-screen-inner .tm-ph-rowmain i {
+  font-style: normal;
+  font-size: 10px;
+  opacity: .58;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-tip {
+  flex-shrink: 0;
+  padding: 7px 10px 9px;
+  text-align: center;
+  font-size: 9px;
+  opacity: .5;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-empty {
+  margin: auto;
+  padding: 18px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.7;
+  opacity: .52;
+}
+
+#tmoment-screen .tmp-screen-inner .tm-ph-thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-bub {
+  max-width: 82%;
+  padding: 7px 10px;
+  border-radius: 15px;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-bub.ta {
+  align-self: flex-start;
+  background: var(--tmp-bubble-them);
+  color: var(--tmp-bubble-them-ink);
+  border-bottom-left-radius: 5px;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-bub.me {
+  align-self: flex-end;
+  background: var(--tmp-bubble-me);
+  color: var(--tmp-bubble-me-ink);
+  border-bottom-right-radius: 5px;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-input {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid rgba(0,0,0,.06);
+  background: rgba(255,255,255,.5);
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  border-radius: 14px;
+  padding: 7px 10px;
+  background: rgba(255,255,255,.92);
+  color: #222;
+  font: inherit;
+  font-size: 11px;
+}
+#tmoment-screen .tmp-screen-inner .tm-ph-input button {
+  border: 0;
+  border-radius: 14px;
+  padding: 0 12px;
+  background: var(--tmp-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#tmoment-screen .tmp-decor { padding-top: 2px; }
+#tmoment-screen .tmp-fold {
+  border-bottom: 1px solid rgba(0,0,0,.07);
+}
+#tmoment-screen .tmp-fold-head {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 10px 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tmp-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#tmoment-screen .tmp-fold-label { font-size: 11px; font-weight: 800; }
+#tmoment-screen .tmp-fold-right {
+  margin-left: auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#tmoment-screen .tmp-fold-right em {
+  max-width: 128px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 9px;
+  opacity: .5;
+}
+#tmoment-screen .tmp-fold-arrow {
+  width: 6px;
+  height: 6px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform .18s ease;
+  opacity: .58;
+}
+#tmoment-screen .tmp-fold.open .tmp-fold-arrow { transform: rotate(-135deg); }
+#tmoment-screen .tmp-fold-body { padding: 0 0 11px; }
+#tmoment-screen .tmp-fold .tmp-chips { gap: 5px; }
+#tmoment-screen .tmp-fold .tmp-chip {
+  padding: 4px 7px;
+  font-size: 10px;
+  border-radius: 9px;
+}
+#tmoment-screen .tmp-colorrow { gap: 8px; }
+
+#tmoment-screen .tmp-model-nokia .tmp-screen-inner,
+#tmoment-screen .tmp-model-brick .tmp-screen-inner,
+#tmoment-screen .tmp-model-flip .tmp-screen-inner { font-size: 10px; }
+#tmoment-screen .tmp-model-nokia .tm-ph-clock,
+#tmoment-screen .tmp-model-brick .tm-ph-clock,
+#tmoment-screen .tmp-model-flip .tm-ph-clock { font-size: 30px; margin: 12px 0; }
+#tmoment-screen .tmp-model-nokia .tm-ph-ico,
+#tmoment-screen .tmp-model-brick .tm-ph-ico,
+#tmoment-screen .tmp-model-flip .tm-ph-ico { width: 34px; height: 34px; font-size: 17px; border-radius: 10px; }
+#tmoment-screen .tmp-model-nokia .tm-ph-apps,
+#tmoment-screen .tmp-model-brick .tm-ph-apps,
+#tmoment-screen .tmp-model-flip .tm-ph-apps { gap: 16px; }
+
+#tmoment-screen #tm-phone-fab {
+  position: absolute;
+  right: 14px;
+  bottom: 132px;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--ph-case, #f3a6c4) 82%, #fff);
+  box-shadow: 0 10px 24px rgba(70, 40, 90, .28), inset 0 1px 1px rgba(255,255,255,.7);
+  z-index: 44;
+  cursor: pointer;
+}
+#tmoment-screen #tm-phone-fab.show { display: flex; }
+#tmoment-screen #tm-phone-fab .tm-ph-fabico {
+  width: 22px;
+  height: 30px;
+  border: 2.5px solid rgba(70,45,70,.72);
+  border-radius: 6px;
+  position: relative;
+}
+#tmoment-screen #tm-phone-fab .tm-ph-fabico:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 7px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(70,45,70,.72);
+  transform: translateX(-50%);
+}
+
+/* 屏幕撑满机身，避免只占上半截 */
+#tmoment-screen #tm-phone .tmp-body {
+  display: flex;
+  flex-direction: column;
+}
+#tmoment-screen #tm-phone .tmp-body > .tmp-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 信息页背景保持干净：清掉主题 CSS 可能画在屏幕上的多余伪元素/白色椭圆 */
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tmp-screen::before,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tmp-screen::after,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tmp-screen .tmp-screen-inner::before,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tmp-screen .tmp-screen-inner::after,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tm-ph-wall::before,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tm-ph-wall::after,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tm-ph-list::before,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tm-ph-list::after,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tm-ph-thread::before,
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tm-ph-thread::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+}
+#tmoment-screen #tm-phone.tmp-root .tmp-body .tmp-screen .tmp-screen-inner {
+  background: var(--tmp-screen-bg) !important;
+}
+
+/* 右上角挂绳：风铃 / 铃铛 / 月亮 / 云朵 */
+#tmoment-screen #tm-phone .tmp-strap {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  width: 108px;
+  height: 214px;
+  z-index: 6;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(60,40,80,.20));
+}
+#tmoment-screen #tm-phone .tmp-strap svg {
+  display: block;
+  width: 108px;
+  height: 214px;
+  overflow: visible;
+}
+#tmoment-screen #tm-phone .tmp-strap-swing {
+  transform-box: view-box;
+  transform-origin: 81px 12px;
+  animation: tmpStrapSway 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+#tmoment-screen.tm-no-anim #tm-phone .tmp-strap-swing { animation: none; }
+@keyframes tmpStrapSway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+#tmoment-screen .tmp-model-nokia .tmp-strap,
+#tmoment-screen .tmp-model-flip .tmp-strap,
+#tmoment-screen .tmp-model-brick .tmp-strap {
+  transform: scale(.84);
+  transform-origin: top right;
+}
+/* iPhone 刘海屏状态栏：时间和右侧信号/电量/按钮避开中间灵动岛 */
+#tmoment-screen .tmp-model-iphone .tmp-status {
+  padding: 0 12px 0 20px;
+}
+#tmoment-screen .tmp-model-iphone .tmp-status > span:first-child {
+  flex-shrink: 0;
+}
+#tmoment-screen .tmp-model-iphone .tmp-status-tools {
+  flex-shrink: 0;
+  gap: 3px;
+}
+#tmoment-screen .tmp-model-iphone .tmp-status .tmp-iconbtn {
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+}

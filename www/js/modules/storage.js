@@ -171,10 +171,10 @@ async function calculateStorageSize() {
             for (const table of dexieDB.tables) {
                 const tname = table.name;
                 if (dexieSkip[tname]) continue;
-                let rows = [];
-                try { rows = await table.toArray(); } catch (e) { continue; }
                 let bytes = 0;
-                rows.forEach(r => { bytes += _valueBytes(r, 0); });
+                try {
+                    await _forEachCleanTableRow(tname, r => { bytes += _valueBytes(r, 0); });
+                } catch (e) { continue; }
                 let group = 'apps';
                 if (['workshopHistory', 'workshopVibeGroups', 'characterPhotos', 'povSnaps', 'keepsakes'].includes(tname)) group = 'media';
                 else if (tname === 'customFonts') group = 'theme';
@@ -1567,6 +1567,57 @@ function _hasDexieTable(name) {
     } catch (e) { return false; }
 }
 
+// 兼容 IndexedDB(Dexie) 与 localStorage 降级库(LSDB) 取表
+function _storageDexieTable(name) {
+    try {
+        if (!dexieDB) return null;
+        if (dexieDB[name]) return dexieDB[name];
+        if (typeof dexieDB.table === 'function') return dexieDB.table(name);
+    } catch (e) { }
+    return null;
+}
+
+// 逐行读表（Dexie 走游标，不把整张图片表一次塞进内存；LSDB 本来就在内存里，退回 toArray）
+async function _forEachCleanTableRow(name, fn) {
+    const table = _storageDexieTable(name);
+    if (!table) return;
+    if (typeof table.toCollection === 'function') {
+        await table.toCollection().each(fn);
+    } else {
+        const rows = await table.toArray();
+        rows.forEach(fn);
+    }
+}
+
+async function _countBase64ImagesInTable(name) {
+    let bytes = 0, count = 0;
+    try {
+        await _forEachCleanTableRow(name, it => {
+            if (it && _isBase64ImageStr(it.image)) { bytes += it.image.length; count++; }
+        });
+    } catch (e) { console.warn('scan generated images failed:', name, e); }
+    return { bytes, count };
+}
+
+async function _collectBase64RowIds(name) {
+    const ids = [];
+    await _forEachCleanTableRow(name, it => {
+        if (it && it.id !== undefined && _isBase64ImageStr(it.image)) ids.push(it.id);
+    });
+    return ids;
+}
+
+async function _deleteRowIdsInChunks(name, ids) {
+    if (!ids || !ids.length) return;
+    const table = _storageDexieTable(name);
+    if (!table) return;
+    const CHUNK = 120;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+        await table.bulkDelete(ids.slice(i, i + CHUNK));
+        if (i + CHUNK < ids.length) await new Promise(r => setTimeout(r, 0));
+    }
+}
+
 // 找出 uwu_frame_media 里没有任何地方再引用的孤立素材 id
 async function _findOrphanMedia(keys) {
     if (!Array.isArray(keys) || !keys.length) return [];
@@ -1665,17 +1716,10 @@ async function computeCleanSnapshot() {
     let genBytes = 0, genCount = 0, chatBytes = 0, chatCount = 0, galleryBytes = 0, galleryCount = 0, stickerBytes = 0, stickerCount = 0;
     try {
         if (dexieDB) {
-            if (_hasDexieTable('workshopHistory')) {
-                const rows = await dexieDB.table('workshopHistory').toArray();
-                rows.forEach(it => { if (_isBase64ImageStr(it.image)) { genBytes += it.image.length; genCount++; } });
-            }
-            if (_hasDexieTable('characterPhotos')) {
-                const rows = await dexieDB.table('characterPhotos').toArray();
-                rows.forEach(it => { if (_isBase64ImageStr(it.image)) { genBytes += it.image.length; genCount++; } });
-            }
-            if (_hasDexieTable('povSnaps')) {
-                const rows = await dexieDB.table('povSnaps').toArray();
-                rows.forEach(it => { if (_isBase64ImageStr(it.image)) { genBytes += it.image.length; genCount++; } });
+            for (const name of ['workshopHistory', 'characterPhotos', 'povSnaps']) {
+                const r = await _countBase64ImagesInTable(name);
+                genBytes += r.bytes;
+                genCount += r.count;
             }
         }
     } catch (e) { console.error('scan generated images failed:', e); }
@@ -1939,18 +1983,24 @@ function setupCleanImageCache() {
 
             if (selected.includes('generated') && dexieDB) {
                 if (_hasDexieTable('workshopHistory')) {
-                    const rows = await dexieDB.table('workshopHistory').toArray();
-                    const ids = rows.filter(it => _isBase64ImageStr(it.image)).map(it => it.id);
-                    if (ids.length) await dexieDB.table('workshopHistory').bulkDelete(ids);
+                    const ids = await _collectBase64RowIds('workshopHistory');
+                    await _deleteRowIdsInChunks('workshopHistory', ids);
                 }
                 if (_hasDexieTable('characterPhotos')) {
-                    const rows = await dexieDB.table('characterPhotos').toArray();
-                    const ids = rows.filter(it => _isBase64ImageStr(it.image)).map(it => it.id);
-                    if (ids.length) await dexieDB.table('characterPhotos').bulkDelete(ids);
+                    const ids = await _collectBase64RowIds('characterPhotos');
+                    await _deleteRowIdsInChunks('characterPhotos', ids);
                 }
                 if (_hasDexieTable('povSnaps')) {
-                    await dexieDB.table('povSnaps').clear();
+                    const table = _storageDexieTable('povSnaps');
+                    if (table) await table.clear();
                 }
+                // 聊天里的 genPhotoId 如果指向已经删掉的图，同步改成「图片已清理」，避免旧照片卡空白或变默认图
+                try {
+                    if (window.MieChatPhotos && typeof window.MieChatPhotos.pruneMissingGenPhotoRefs === 'function') {
+                        const cleared = await window.MieChatPhotos.pruneMissingGenPhotoRefs();
+                        if (cleared > 0) dataChanged = true;
+                    }
+                } catch (e) { console.warn('prune missing gen photo refs failed', e); }
             }
 
             if (selected.includes('chat')) {

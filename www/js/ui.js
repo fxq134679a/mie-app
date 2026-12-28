@@ -4822,17 +4822,19 @@ igBindNotifications();
 // 仅保留清理职责：终止历史 GSAP 时间线并释放残留内联样式，
 // 防止旧版本动画半途被打断留下的缩放中间态把页面钉在窄条上
 const animateScreenSwitch = (prevScreen, targetId) => {
-    if (!window.gsap) return;
     if (window.__appMorphTl) {
         window.__appMorphTl.kill();
         window.__appMorphTl = null;
     }
     window.__appMorphing = false;
     document.body.classList.remove('morph-lean');
+    // 常规切屏没有开合动画，直接清内联样式即可；不再每次切屏都走 gsap.set(clearProps)
+    const props = ['position', 'top', 'left', 'width', 'height', 'transform', 'transformOrigin', 'opacity', 'borderRadius', 'willChange'];
     const release = (el) => {
-        if (!el) return;
-        gsap.set(el, { clearProps: 'position,top,left,width,height,transform,transformOrigin,opacity,borderRadius,willChange' });
-        el.style.transition = '';
+        if (!el || !el.style) return;
+        for (let i = 0; i < props.length; i++) {
+            if (el.style[props[i]]) el.style.removeProperty(props[i].replace(/[A-Z]/g, m => '-' + m.toLowerCase()));
+        }
     };
     release(document.getElementById('home-screen'));
     release(document.getElementById(targetId));
@@ -4847,11 +4849,19 @@ const animateScreenSwitch = (prevScreen, targetId) => {
 const MIE_PUSH_SKIP_RE = /^(home-screen$|peek-|ig-|instagram-screen$|x-social-screen$|xiaohongshu-screen$|douyin-screen$|jili-screen$|tmoment-screen$|have-you-eaten-screen$|game-lobby-screen$|app-store-screen$|microapp-runner-screen$|preset-app-screen$|alchemy-screen$|shop-screen$)/;
 const MIE_PUSH_TAB_IDS = { 'chat-list-screen': 1, 'contacts-screen': 1, 'phone-screen': 1, 'more-screen': 1 };
 let __miePushCleanup = null;
+let __mieHomeFadeCleanup = null;
 
 window.__mieFinishScreenPush = function () {
     if (!__miePushCleanup) return;
     const fn = __miePushCleanup;
     __miePushCleanup = null;
+    try { fn(); } catch (e) { /* 忽略 */ }
+};
+
+window.__mieFinishHomeFade = function () {
+    if (!__mieHomeFadeCleanup) return;
+    const fn = __mieHomeFadeCleanup;
+    __mieHomeFadeCleanup = null;
     try { fn(); } catch (e) { /* 忽略 */ }
 };
 
@@ -4865,6 +4875,8 @@ window.__miePlayScreenPush = function (prev, target, isBack) {
     const pid = prev.id || '';
     const tid = target.id || '';
     if (MIE_PUSH_SKIP_RE.test(pid) || MIE_PUSH_SKIP_RE.test(tid)) return;
+    // 角色设置页左上角返回：直接切回聊天页，不再播 280ms 反向推入，返回要立刻响应
+    if (isBack && pid === 'chat-settings-screen' && tid === 'chat-room-screen') return;
     try {
         if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     } catch (e) { /* 忽略 */ }
@@ -4872,6 +4884,8 @@ window.__miePlayScreenPush = function (prev, target, isBack) {
     // 只淡入的范围：底部 tab 互切、聊天页 ↔ 列表/底部 tab（消息列表和壁纸最重）；
     // 聊天页 ↔ 设置/详情等二级页仍用完整推入，和普通页面一样
     const isTabSwitch = !!(MIE_PUSH_TAB_IDS[pid] && MIE_PUSH_TAB_IDS[tid]);
+    // PHONE 模式底栏四个 tab 互切直接切换，不挂整屏淡入/固定定位层（重排+合成最耗时，会卡一下）
+    if (isTabSwitch) return;
     const isRoomListSwitch = (pid === 'chat-room-screen' && !!MIE_PUSH_TAB_IDS[tid])
         || (tid === 'chat-room-screen' && !!MIE_PUSH_TAB_IDS[pid]);
     const isFade = isTabSwitch || isRoomListSwitch;
@@ -4949,6 +4963,10 @@ const switchScreen = (targetId) => {
     }
     window.__lastSwitchTarget = targetId;
     window.__lastSwitchAt = nowT;
+    // 若上一次返回主屏的淡出还没播完就切去别的页面，先把旧淡出层收干净
+    if (window.__mieFinishHomeFade) {
+        try { window.__mieFinishHomeFade(); } catch (e) { /* 忽略 */ }
+    }
 
     // 按 APP 懒加载：脚本 / 样式 / 大块数据没就绪时先加载，加载完再进入页面
     if (window.MieLazyApps && window.MieLazyApps.hasScreen(targetId) && !window.MieLazyApps.isLoaded(targetId)) {
@@ -4984,6 +5002,13 @@ const switchScreen = (targetId) => {
         }
     }
 
+    // 角色设置左上角返回：页面瞬间切回聊天页，这次点击特效不清理，跟着切到新页面继续播完（和保存按钮一样立刻看到效果）
+    const __fxFrom = document.querySelector('.screen.active');
+    if (__fxFrom && __fxFrom.id === 'chat-settings-screen' && targetId === 'chat-room-screen' && window.__isBackNavigation) {
+        if (window.ClickEffect && typeof window.ClickEffect.keepThroughSwitch === 'function') {
+            try { window.ClickEffect.keepThroughSwitch(1000); } catch (e) { /* 忽略 */ }
+        }
+    }
     // 切页时整页会重排，正在播放的点击特效（爱心/花瓣等）合成层被丢弃后会卡在按钮上不消失，
     // 这里在切换前一次性收干净
     if (window.ClickEffect && typeof window.ClickEffect.clear === 'function') {
@@ -4991,6 +5016,7 @@ const switchScreen = (targetId) => {
     }
 
     const prevScreen = document.querySelector('.screen.active');
+    const tabToTab = !!(prevScreen && MIE_PUSH_TAB_IDS[prevScreen.id] && MIE_PUSH_TAB_IDS[targetId]);
     // 上一次页面转场还没播完就被新切屏打断时，先把旧转场收干净
     if (typeof window.__mieFinishScreenPush === 'function') {
         try { window.__mieFinishScreenPush(); } catch (e) { /* 忽略 */ }
@@ -5016,8 +5042,9 @@ const switchScreen = (targetId) => {
         try { window.ClawdTemp.release(); } catch (e) { /* 忽略 */ }
     }
 
-    // 离开聊天室时清理自定义样式
-    if (targetId !== 'chat-room-screen') {
+    // 离开聊天室时才清理聊天室专属样式/动效；底栏 tab 互切不做这些全 DOM 查询
+    const leavingChatRoom = !!prevScreen && prevScreen.id === 'chat-room-screen' && targetId !== 'chat-room-screen';
+    if (leavingChatRoom) {
         const customStyles = document.querySelectorAll('style[id^="custom-bubble-style-for-"]');
         customStyles.forEach(style => style.remove());
         // A 模式的整页美化 CSS 同样只在聊天页生效
@@ -5031,7 +5058,7 @@ const switchScreen = (targetId) => {
         if (window.MieStardust) {
             window.MieStardust.detach();
         }
-    } else {
+    } else if (targetId === 'chat-room-screen') {
         // 设置页的实时预览 CSS 不跟着回聊天页（没保存的代码不该继续贴在页面上）
         document.querySelectorAll('style.a-bubble-preview-style').forEach(style => style.remove());
         // 返回聊天室时重新应用样式
@@ -5051,9 +5078,44 @@ const switchScreen = (targetId) => {
     }
     
     // 修复：实时获取所有 screen 元素，确保动态创建的页面也能被正确隐藏
-    document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
+    if (tabToTab) {
+        // 底栏四个 tab 互切：只需摘掉上一页，省掉全量遍历
+        if (prevScreen) prevScreen.classList.remove('active');
+    } else {
+        document.querySelectorAll('.screen').forEach(screen => screen.classList.remove('active'));
+    }
     const targetScreen = document.getElementById(targetId);
     if (targetScreen) targetScreen.classList.add('active');
+    // 所有 APP 返回主屏幕：当前页整页轻淡出，结束立即移除类名和背景色
+    try {
+        const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prevScreen && targetId === 'home-screen' && prevScreen.id !== 'home-screen' && !reduceMotion) {
+            const oldBg = prevScreen.style.backgroundColor;
+            let fadeBg = '';
+            try {
+                const c = getComputedStyle(prevScreen).backgroundColor;
+                if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') fadeBg = c;
+                else fadeBg = getComputedStyle(document.body).backgroundColor || '#ffffff';
+            } catch (e) { fadeBg = '#ffffff'; }
+            if (fadeBg) prevScreen.style.backgroundColor = fadeBg;
+            prevScreen.classList.add('mie-close-fade');
+            let done = false;
+            let timer = 0;
+            const cleanup = () => {
+                if (done) return;
+                done = true;
+                if (timer) { clearTimeout(timer); timer = 0; }
+                prevScreen.removeEventListener('animationend', onEnd);
+                prevScreen.classList.remove('mie-close-fade');
+                prevScreen.style.backgroundColor = oldBg;
+                if (__mieHomeFadeCleanup === cleanup) __mieHomeFadeCleanup = null;
+            };
+            const onEnd = (e) => { if (!e || (e.target === prevScreen && e.animationName === 'mie-close-fade-tx')) cleanup(); };
+            prevScreen.addEventListener('animationend', onEnd);
+            __mieHomeFadeCleanup = cleanup;
+            timer = setTimeout(cleanup, 380);
+        }
+    } catch (e) { /* 淡出失败不影响切屏 */ }
     // 微信 APP 页面转场：挂临时类播放推入/返回/轻淡入，结束自动清理
     if (targetScreen && typeof window.__miePlayScreenPush === 'function') {
         try { window.__miePlayScreenPush(prevScreen, targetScreen, __wasBackNav); } catch (e) { /* 动画失败不影响切屏 */ }
@@ -5105,7 +5167,8 @@ const switchScreen = (targetId) => {
             if (rbg === 'black' || rbg === 'rgb(0, 0, 0)' || rbg === '#000' || rbg === '#000000') {
                 rs.removeProperty('background-color');
             }
-            window.dispatchEvent(new Event('resize'));
+            // 底栏四个 tab 互切时视口尺寸没变，不再同步派发 resize（会触发全站监听器对新页面强制重排/重设玻璃）
+            if (!tabToTab) window.dispatchEvent(new Event('resize'));
         }
     } catch (e) { /* 忽略 */ }
 
@@ -5141,9 +5204,8 @@ const switchScreen = (targetId) => {
     removeContextMenu();
 
     // 离开设置页面时清空CSS预览区域，防止预览样式(可能是全局的)污染其他页面
-    if (targetId !== 'chat-settings-screen' && targetId !== 'group-settings-screen') {
-        const previewContainers = document.querySelectorAll('.bubble-css-preview');
-        previewContainers.forEach(el => el.innerHTML = '');
+    if (prevScreen && (prevScreen.id === 'chat-settings-screen' || prevScreen.id === 'group-settings-screen') && targetId !== 'chat-settings-screen' && targetId !== 'group-settings-screen') {
+        document.querySelectorAll('.bubble-css-preview').forEach(el => el.innerHTML = '');
     }
 
     // 控制全局底栏显示与状态
@@ -6224,6 +6286,8 @@ function launchHomeApp(target, opts) {
     } else if (target === 'couple-space') {
         if (window.CoupleSpace && typeof window.CoupleSpace.open === 'function') safe(() => window.CoupleSpace.open());
         else safe(() => { if (typeof showToast === 'function') showToast('情侣空间暂时打不开'); });
+    } else if (target === 'petx') {
+        safe(() => { if (window.APetX && typeof window.APetX.open === 'function') window.APetX.open(); });
     } else {
         switchScreen(target);
     }
@@ -6313,6 +6377,8 @@ function setupHomeScreen() {    currentPageIndex = 0;
         'app-diary': `<div class="grid-item-1x1" data-id="app-diary"><a href="#" class="app-icon" data-target="diary-screen"><img src="${getIcon('diary-screen')}" alt="日记" class="icon-img"><span class="app-name">${defaultIcons['diary-screen'].name}</span></a></div>`,
         'app-memory': `<div class="grid-item-1x1" data-id="app-memory"><a href="#" class="app-icon" data-target="memory-screen"><img src="${getIcon('memory-screen')}" alt="记忆" class="icon-img"><span class="app-name">${defaultIcons['memory-screen'].name}</span></a></div>`,
         'app-tmoment': `<div class="grid-item-1x1" data-id="app-tmoment"><a href="#" class="app-icon" data-target="tmoment-screen"><img src="${getIcon('tmoment-screen')}" alt="此时此刻" class="icon-img"><span class="app-name">${defaultIcons['tmoment-screen'].name}</span></a></div>`,
+        /* 桌宠 App：点击打开现有桌宠页面（#a-petx-page，由 a_petx.js 构建） */
+        'app-petx': `<div class="grid-item-1x1" data-id="app-petx"><a href="#" class="app-icon" data-target="petx"><img src="${getIcon('petx-screen')}" alt="桌宠" class="icon-img"><span class="app-name">桌宠</span></a></div>`,
         /* 情侣空间 App：点击打开情侣空间页（无独立 screen，走 onclick） */
         'app-couple-space': `<div class="grid-item-1x1" data-id="app-couple-space"><a href="#" class="app-icon" data-arrange="couple-space" onclick="if(window.CoupleSpace&&CoupleSpace.open){CoupleSpace.open();}return false;"><img src="${getIcon('couple-space-screen')}" alt="情侣空间" class="icon-img"><span class="app-name">情侣空间</span></a></div>`
     };

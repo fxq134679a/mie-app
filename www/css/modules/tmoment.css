@@ -10,8 +10,11 @@
     background: #f7f9fb;
     color: #3b4550;
     font-family: CustomUserFont, Georgia, 'Noto Serif TC', 'Noto Serif SC', serif;
-    --tm-body-base: 13.5px;
+    --tm-body-base: 14px;
     --tm-font-scale: 1;
+    /* 糯叽叽主题层用 --nuo-safe-top/bottom 算顶栏、设置页和底栏安全区，MIE 里补成真实 env，避免未定义时 padding 失效顶到刘海 */
+    --nuo-safe-top: env(safe-area-inset-top, 0px);
+    --nuo-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 #tmoment-screen.active {
     display: flex;
@@ -570,6 +573,13 @@
     letter-spacing: .8px; margin: 16px 16px 9px;
 }
 #tm-settings-fs .tm-options-row { padding: 0 16px 6px; gap: 9px; }
+#tm-settings-fs .tm-options-row.tm-options-row-person {
+  flex-wrap: nowrap; gap: 8px;
+}
+#tm-settings-fs .tm-options-row.tm-options-row-person .tm-pill-btn {
+  flex: 1 1 0; min-width: 0; padding: 0 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
 #tm-settings-fs .tm-pill-btn {
     height: 34px; padding: 0 16px; border-radius: 999px;
     background: rgba(255, 255, 255, .92); color: #3a4150;
@@ -724,3 +734,4 @@
 }
 #load-spinner .tm-splash-ico { display: flex; width: 100%; height: 100%; }
 #load-spinner .tm-splash-ico svg { display: block; width: 100%; height: 100%; }
+

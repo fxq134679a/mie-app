@@ -32,6 +32,7 @@
     dimMax: 0.62,        // darkest the page scrim gets while stretching
     fallbackFill: "#5b6f80",
     haptics: true,
+    enabled: null,       // optional () => boolean; return false to ignore gestures (e.g. multi-select)
     onPull: null,
     onFly: null,
   };
@@ -252,6 +253,7 @@
       return row && container.contains(row) ? row : null;
     }
     function onDown(e) {
+      if (typeof opts.enabled === "function" && !opts.enabled()) return;
       if (st || (e.pointerType === "mouse" && e.button !== 0)) return;
       let row = rowAt(e.target);
       let av = row ? avatarOf(row) : null;
@@ -264,8 +266,15 @@
       try { av.setPointerCapture(e.pointerId); } catch (_) {}
       if (e.cancelable) e.preventDefault();
     }
+    function clearDrag() {
+      if (!st) return;
+      if (st.o) teardown(st.o);
+      if (st.av) unhideReal(st.av);
+      st = null;
+    }
     function onMove(e) {
       if (!st || e.pointerId !== st.id) return;
+      if (typeof opts.enabled === "function" && !opts.enabled()) { clearDrag(); return; }
       st.dx = e.clientX - st.x0; st.dy = e.clientY - st.y0;
       if (!st.moved && Math.hypot(st.dx, st.dy) > 6) {
         st.moved = true;
@@ -282,6 +291,7 @@
     }
     function release(e) {
       if (!st || (e && e.pointerId != null && e.pointerId !== st.id)) return;
+      if (typeof opts.enabled === "function" && !opts.enabled()) { clearDrag(); return; }
       const { dx, dy, moved, o, av } = st; st = null;
       if (!moved) return;
       const dist = Math.hypot(dx, dy);
@@ -296,6 +306,7 @@
     // iOS: a non-passive touchstart preventDefault on the avatar keeps the list from scrolling
     // (and keeps pointer events flowing) even when the element has no touch-action:none yet.
     function onTouchStart(e) {
+      if (typeof opts.enabled === "function" && !opts.enabled()) return;
       if (e.touches.length !== 1) return;
       const t = e.touches[0];
       let row = rowAt(e.target);
@@ -308,7 +319,7 @@
       }
       if (e.cancelable) e.preventDefault();
     }
-    function onTouchMove(e) { if (st && st.moved && e.cancelable) e.preventDefault(); }
+    function onTouchMove(e) { if (typeof opts.enabled === "function" && !opts.enabled()) { clearDrag(); return; } if (st && st.moved && e.cancelable) e.preventDefault(); }
 
     container.addEventListener("pointerdown", onDown);
     container.addEventListener("pointermove", onMove);
@@ -391,6 +402,7 @@
     }
 
     function destroy() {
+      clearDrag();
       container.removeEventListener("pointerdown", onDown);
       container.removeEventListener("pointermove", onMove);
       container.removeEventListener("pointerup", release);

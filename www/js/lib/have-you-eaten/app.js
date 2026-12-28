@@ -193,6 +193,21 @@
     window.navBack();
   });
 
+  /* 删除类确认弹窗（贴纸/食材/菜谱等）：点「删除」重震一下，取消不震 */
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest && e.target.closest('.cf-btns .cf-yes');
+    if (!btn) return;
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.mieDeleteConfirmHaptic === 'function') {
+        window.parent.mieDeleteConfirmHaptic();
+        return;
+      }
+    } catch (err) { /* 跨域时退回本页震动 */ }
+    try {
+      if (navigator.vibrate) navigator.vibrate(30);
+    } catch (err) { /* 忽略 */ }
+  }, true);
+
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) window.__hyeWake();
   });

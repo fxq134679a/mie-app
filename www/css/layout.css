@@ -2040,6 +2040,35 @@ body.c-chat-on .screen.active *::after {
     .screen.mie-t-dim::after { animation: none !important; }
 }
 
+/* ===== 返回主屏幕 · 整页轻淡出（20261228homefade1）=====
+   所有 APP 返回主屏幕时复用情侣空间同款效果：淡出 + 轻微下移缩小。
+   只动 opacity / transform，动画结束立即移除类名，平时不占渲染开销。 */
+.screen.mie-close-fade {
+    position: fixed !important;
+    top: var(--app-top, 0) !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: var(--app-vh, 100dvh) !important;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 45;
+    will-change: opacity, transform;
+    animation: mie-close-fade-op 260ms ease both, mie-close-fade-tx 300ms cubic-bezier(.22, .8, .28, 1) both;
+}
+@keyframes mie-close-fade-op {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+@keyframes mie-close-fade-tx {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(0, 14px, 0) scale(.995); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .screen.mie-close-fade { animation: none !important; }
+}
+
 /* ===== 聊天页左边缘右滑返回聊天列表（20261226swipe1）=====
    简化版：只移动当前聊天页，下层聊天列表固定不动；不做视差/亮度滤镜，
    避免拖动时多层合成和重绘导致 iPhone 掉帧。手势结束由 JS 立刻回收类名。 */

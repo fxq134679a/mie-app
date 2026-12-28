@@ -7,6 +7,7 @@
     var MAX_LIVE = 160;
     var live = 0;
     var actives = [];   /* { d: 节点, anim: Animation }，切换页面时统一收尾用 */
+    var preserveUntil = 0;   /* 某些立即切页的按钮（如角色设置返回）要把本次点击特效用在新页面上播完 */
 
     var HEART_PATH = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
 
@@ -129,10 +130,15 @@
         anim.oncancel = done;
     }
 
+    function _nowMs() {
+        return (typeof performance !== 'undefined' && performance && typeof performance.now === 'function') ? performance.now() : Date.now();
+    }
+
     /* 切换页面 / 切后台时把这些粒子一次收干净：
        否则点「返回」「保存」这类会立刻重排页面的按钮时，动画合成层被丢弃，
        粒子会卡在按钮上那一帧，等兜底 timeout 才消失（看起来就是"卡住几片"）。 */
-    function clearAll() {
+    function clearAll(force) {
+        if (!force && _nowMs() < preserveUntil) return;
         var list = actives.slice();
         actives.length = 0;
         for (var i = 0; i < list.length; i++) {
@@ -516,7 +522,7 @@
         }
         // 切到后台/锁屏：动画会被系统挂起，回来时残留一帧，直接收掉
         document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'hidden') clearAll();
+            if (document.visibilityState === 'hidden') clearAll(true);
         });
         /* 兜底：任何"换页"（含不走 switchScreen 的路径，如进聊天室、返回桌面）
            都把当时屏幕上的粒子立刻收干净，不让它跟着页面渲染停在半路。
@@ -547,6 +553,10 @@
         state: state,
         boot: boot,
         clear: clearAll,
+        /* 让紧接着的一次切页保留当前点击特效，在新页面上继续自然播完 */
+        keepThroughSwitch: function (ms) {
+            preserveUntil = Math.max(preserveUntil, _nowMs() + (Number(ms) || 900));
+        },
         set: function (patch) {
             var cfg = state();
             if (!cfg) return cfg;

@@ -320,9 +320,9 @@
       // 以细小凝露为主，少量中等水珠打破尺寸一致感。
       const sizeRoll = Math.random();
       let w, h;
-      if (sizeRoll < .70) { w = rand(2.3, 3.7); h = rand(3.0, 4.8); }
-      else if (sizeRoll < .96) { w = rand(3.6, 4.9); h = rand(4.5, 6.4); }
-      else { w = rand(5.0, 5.9); h = rand(6.0, 7.3); }
+      if (sizeRoll < .70) { w = rand(4.6, 7.4); h = rand(6.0, 9.6); }
+      else if (sizeRoll < .96) { w = rand(7.2, 9.8); h = rand(9.0, 12.8); }
+      else { w = rand(10.0, 11.8); h = rand(12.0, 14.6); }
 
       const bead = targetDoc.createElement('i');
       bead.className = 'stfx-dom-bead';
@@ -363,8 +363,8 @@
       const head = targetDoc.createElement('i');
       head.className = 'stfx-dom-bead';
       head.setAttribute('aria-hidden', 'true');
-      head.style.setProperty('--w', rand(3.6, 4.8).toFixed(1) + 'px');
-      head.style.setProperty('--h', rand(5.0, 6.8).toFixed(1) + 'px');
+      head.style.setProperty('--w', rand(7.2, 9.6).toFixed(1) + 'px');
+      head.style.setProperty('--h', rand(10.0, 13.6).toFixed(1) + 'px');
       head.style.setProperty('--alpha', rand(.80, .94).toFixed(2));
       head.style.setProperty('--shape', shapes[Math.floor(Math.random() * shapes.length)]);
       head.style.setProperty('--tilt', rand(-12, 12).toFixed(1) + 'deg');

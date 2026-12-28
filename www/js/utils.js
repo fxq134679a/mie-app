@@ -336,6 +336,66 @@ function triggerHapticFeedback(type = 'light') {
     }
 }
 
+/* 删除类确认弹窗的触感：只有点「删除 / 确定」那一下才重震，取消不震。
+   iOS App 里 WKWebView 没有 navigator.vibrate，直接走原生 TouchBridge（UIImpactFeedbackGenerator）；
+   安卓 / 浏览器退回 triggerHapticFeedback('heavy')。一次点击只调用一次，不碰滚动和渲染。 */
+function mieDeleteConfirmHaptic() {
+    try {
+        const bridge = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TouchBridge;
+        if (bridge && typeof bridge.vibrate === 'function') {
+            const ret = bridge.vibrate({ duration: 30 });
+            if (ret && typeof ret.catch === 'function') ret.catch(function () {});
+            return;
+        }
+    } catch (e) { /* 退回网页震动 */ }
+    try {
+        if (typeof triggerHapticFeedback === 'function') triggerHapticFeedback('heavy');
+        else if (navigator.vibrate) navigator.vibrate(30);
+    } catch (e) { /* 忽略 */ }
+}
+window.mieDeleteConfirmHaptic = mieDeleteConfirmHaptic;
+
+(function setupDeleteConfirmHaptic() {
+    function isDeleteWording(text) { return /删除|删掉|清空|移除|抹掉/.test(String(text || '')); }
+
+    /* 液态玻璃确认框（ui.js 兜底 / worldbook.js）以及各删除弹窗的确认按钮 */
+    document.addEventListener('click', function (e) {
+        const t = e.target;
+        if (!t || !t.closest) return;
+
+        /* 明确是“删除”确认的固定按钮，点下去直接震 */
+        if (t.closest('.ks-confirm-overlay .ks-ok, #community-delete-confirm-btn, #confirm-delete-chunk-btn')) {
+            mieDeleteConfirmHaptic();
+            return;
+        }
+
+        /* 通用液态玻璃确认框 / X 确认框：标题、按钮或正文带删除/清空字样才震 */
+        const btn = t.closest('.wb-prompt-overlay .wb-prompt-ok, #x-confirm-overlay .xc-ok');
+        if (!btn) return;
+        const box = btn.closest('.wb-prompt-overlay, #x-confirm-overlay');
+        const wording = [
+            btn.textContent || '',
+            box && box.querySelector('.wb-prompt-title, .xc-msg') ? box.querySelector('.wb-prompt-title, .xc-msg').textContent : '',
+            box && box.querySelector('.wb-prompt-msg, .xc-sub') ? box.querySelector('.wb-prompt-msg, .xc-sub').textContent : ''
+        ].join(' ');
+        if (isDeleteWording(wording)) mieDeleteConfirmHaptic();
+    }, true);
+
+    /* 原生 confirm 的删除文案：确认返回 true 后再补一次震动 */
+    try {
+        const nativeConfirm = window.confirm;
+        if (typeof nativeConfirm === 'function' && !nativeConfirm.__mieHapticWrapped) {
+            const wrapped = function (message) {
+                const ok = nativeConfirm.apply(window, arguments);
+                if (ok && isDeleteWording(message)) mieDeleteConfirmHaptic();
+                return ok;
+            };
+            wrapped.__mieHapticWrapped = true;
+            window.confirm = wrapped;
+        }
+    } catch (e) { /* 忽略 */ }
+})();
+
 // 从 error.message 里提取服务商返回的原始错误摘要（去掉 HTML 标签，截断）
 function extractUpstreamDetail(error) {
     let t = (error && error.message) || '';
@@ -752,9 +812,116 @@ function buildPresetMemoryBlock(char, sbOn, opts) {
     if (o.skipLong && o.skipBridge && o.skipRecap) return '';
     return buildJournalMemoryBlock(char, o);
 }
+/* ── 跨场景共享记忆 → 提示词 ─────────────────────────────
+   一个角色的记忆里除了线上私聊总结，还会挂着群聊总结副本（sharedGroupId）
+   和此时此刻总结（tmScene）。群聊 / 此时此刻读TA的共享记忆时排除当前场景，
+   只取星标 + 相关检索 + 最近提要，条数和字数都有硬上限。 */
+function buildSharedMemoryBlock(char, opts) {
+    const o = opts || {};
+    const list = (char && Array.isArray(char.memoryJournals)) ? char.memoryJournals : [];
+    if (!list.length) return '';
+    const excludeTm = o.excludeTmScene ? String(o.excludeTmScene) : '';
+    const excludeGroup = o.excludeGroupId ? String(o.excludeGroupId) : '';
+    let pool = list.filter(j => {
+        if (!j || j.excluded || j.isContextDisabled) return false;
+        if (!String(j.title || '').trim() && !String(j.content || '').trim()) return false;
+        if (excludeTm && j.tmScene === excludeTm) return false;
+        if (excludeGroup && j.sharedGroupId === excludeGroup) return false;
+        return true;
+    });
+    if (!pool.length) return '';
+    const ids = new Set(pool.map(j => j.id));
+    pool = pool.filter(j => !(j.parentId && ids.has(j.parentId)));
+    if (!pool.length) return '';
+
+    const maxEntries = Math.max(1, parseInt(o.maxEntries, 10) || 3);
+    const maxChars = Math.max(240, parseInt(o.maxChars, 10) || 1200);
+    const sourceOf = j => {
+        if (j.sharedGroupId || j.sharedGroup) return '群聊《' + (j.sharedGroupName || '群聊') + '》';
+        if (j.tmScene) return '此时此刻';
+        return '线上私聊';
+    };
+    const picked = [], seen = new Set();
+    let used = 0;
+
+    const add = (j, mode, hitText) => {
+        if (!j || seen.has(j.id) || picked.length >= maxEntries) return false;
+        const title = String(j.title || '无题').trim() || '无题';
+        const src = sourceOf(j);
+        const star = !!j.isFavorited;
+        const head = '【' + src + ' · ' + title + (star ? ' · 重点' : '') + '】';
+        let raw = '';
+        if (mode === 'full') {
+            raw = String(j.content || '').trim();
+        } else if (mode === 'hit') {
+            let ht = String(hitText || '').trim();
+            if (ht.indexOf(title + '\n') === 0) ht = ht.slice(title.length + 1).trim();
+            raw = ht;
+        } else {
+            const c = String(j.content || '').trim();
+            raw = c.length > 90 ? c.slice(0, 90) + '…' : c;
+        }
+        const sep = raw ? '\n' : '';
+        const gap = picked.length ? 2 : 0;
+        const room = maxChars - used - gap - head.length - sep.length;
+        if (room < 24) return false;
+        let body = raw;
+        if (body.length > room) body = body.slice(0, Math.max(1, room - 1)) + '…';
+        const item = head + (body ? sep + body : '');
+        picked.push(item);
+        seen.add(j.id);
+        used += item.length + gap;
+        return true;
+    };
+
+    // ① 星标优先：全文给，但照样受总字数限制
+    const starred = pool.filter(j => j.isFavorited)
+        .sort((a, b) => (b.createdAt || b.ts || 0) - (a.createdAt || a.ts || 0));
+    for (const j of starred) { if (!add(j, 'full')) break; }
+
+    // ② 相关检索：拿当前话题召回；星标已经加过的不再重复
+    const q = String(o.query || '').trim();
+    const mc = (typeof window !== 'undefined') ? window.MemoryCore : null;
+    if (q && picked.length < maxEntries && mc && typeof mc.retrieve === 'function') {
+        try {
+            const rest = pool.filter(j => !seen.has(j.id));
+            if (rest.length) {
+                const book = {
+                    id: 'shared_' + String((char && char.id) || ''),
+                    name: (char && char.name) || '',
+                    memoryJournals: rest,
+                    memoryMeta: {}
+                };
+                const hits = mc.retrieve(book, q, {
+                    maxHits: maxEntries,
+                    perChars: 220,
+                    budget: Math.max(240, Math.min(640, maxChars - used)),
+                    trace: false
+                }) || [];
+                for (const h of hits) {
+                    const j = rest.find(x => x && x.id === h.jid) || (h.journal && rest.find(x => x && x.id === h.journal.id));
+                    if (j) add(j, 'hit', h.text);
+                    if (picked.length >= maxEntries) break;
+                }
+            }
+        } catch (e) { /* 检索失败就退回最近提要 */ }
+    }
+
+    // ③ 最近提要：还没装满时补最近的，只带开头一小段
+    if (picked.length < maxEntries) {
+        const recent = pool.filter(j => !seen.has(j.id))
+            .sort((a, b) => (b.createdAt || b.ts || 0) - (a.createdAt || a.ts || 0));
+        for (const j of recent) {
+            if (picked.length >= maxEntries) break;
+            add(j, 'brief');
+        }
+    }
+    return picked.join('\n\n');
+}
 if (typeof window !== 'undefined') {
     window.buildJournalMemoryBlock = buildJournalMemoryBlock;
     window.buildPresetMemoryBlock = buildPresetMemoryBlock;
+    window.buildSharedMemoryBlock = buildSharedMemoryBlock;
 }
 
 /* ── 状态栏卡片 → 顶栏「简短状态」 ─────────────────────────────
@@ -1206,6 +1373,8 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
     if (!ignoreContextDisabled) {
         filteredHistory = filteredHistory.filter(m => !m.isContextDisabled);
     }
+    // 养崽小螃蟹在聊天里的插话：只做展示，不进入角色 AI 上下文
+    filteredHistory = filteredHistory.filter(m => !m.isNurseryPet);
 
     // 【三重保险】强制清洗所有消息内容中的 <thinking> / <think> / [[THOUGHT:...]] 标签块
     // 防止思维链内容意外混入普通消息中
@@ -1429,8 +1598,8 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
 
 function resolveAuxiliaryApiConfig(featureKey, fallbackConfig = null) {
     const primaryConfig = fallbackConfig || (db.apiSettings || {});
-    // 副 API 服务范围：微信底部「总结」（journal）+ Friends 页角色档案生成（charProfile）+ 情侣空间行程生成（coupleTrip），其他功能一律走主 API
-    if (featureKey !== 'journal' && featureKey !== 'charProfile' && featureKey !== 'coupleTrip') return primaryConfig;
+    // 副 API 服务范围：手动/范围总结（journal）、自动总结（autoJournal）、Friends 页角色档案生成（charProfile）、情侣空间行程生成（coupleTrip），其他功能一律走主 API
+    if (featureKey !== 'journal' && featureKey !== 'autoJournal' && featureKey !== 'charProfile' && featureKey !== 'coupleTrip') return primaryConfig;
     const secondary = db.apiSettings && db.apiSettings.secondary;
     const shouldUseSecondary = secondary
         && secondary.enabled

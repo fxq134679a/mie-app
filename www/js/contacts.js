@@ -513,11 +513,42 @@ function renderFriendsList() {
 
 // ================= Tinder 风格好友卡片 =================
 
+// 联系人页数据签名：数据没变时切回联系人 tab 直接复用上次 DOM，不再重建 100 多张卡片
+function contactsStrHash(s) {
+    s = String(s || '');
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(36) + ':' + s.length;
+}
+function contactsListSignature() {
+    const chars = (db.characters || []).filter(c => !c.altOf);
+    const parts = chars.map(c => {
+        const h = Array.isArray(c.history) ? c.history : [];
+        let maxTs = 0;
+        for (let i = 0; i < h.length; i++) {
+            const t = Number(h[i] && h[i].timestamp) || 0;
+            if (t > maxTs) maxTs = t;
+        }
+        return [c.id, c.remarkName || '', c.realName || '', c.name || '',
+            c.avatar ? contactsStrHash(c.avatar) : '', c.status || '', c.signature || '',
+            maxTs, recentChatTimeLabel(maxTs)].join('~');
+    });
+    return 'n' + chars.length + '\u0001' + parts.join('\u0001');
+}
+
 // 渲染联系人列表（堆叠大卡 + 顶部头像行 + 划掉切换）
 function renderContactList() {
+    const qqcTheme = isQqcContactsTheme();
+    const sig = qqcTheme ? '' : contactsListSignature();
+    const listEl = document.getElementById('friends-list');
+    const recentEl = document.getElementById('friends-recent-row');
+    if (sig && listEl && recentEl && listEl.dataset.contactsSig === sig && recentEl.dataset.contactsSig === sig) return;
+
     if (typeof renderFriendsRecentRow === 'function') { try { renderFriendsRecentRow(); } catch (e) { /* 不影响列表 */ } }
     applyFriendsBanner();
     renderFriendsList();
+    if (listEl) { if (sig) listEl.dataset.contactsSig = sig; else delete listEl.dataset.contactsSig; }
+    if (recentEl) { if (sig) recentEl.dataset.contactsSig = sig; else delete recentEl.dataset.contactsSig; }
 
     // 白纸方案（人像书架）不再使用 Tinder 卡片堆，跳过旧卡片渲染，避免隐藏元素量尺寸
     if (document.querySelector('#contacts-screen .fv2-head')) return;

@@ -315,10 +315,6 @@
     </div>
     <div class="pa-card-actions">
         <button type="button" class="pa-btn is-mini${on ? ' is-on' : ''}" data-pa-toggle="${esc(p.id)}">${on ? '停用' : '启用'}</button>
-        <button type="button" class="pa-btn is-mini" data-pa-edit="${esc(p.id)}">编辑</button>
-        ${p.basePromptVersion ? '' : `<button type="button" class="pa-btn is-mini" data-pa-dupe="${esc(p.id)}">复制</button>
-        <button type="button" class="pa-btn is-mini" data-pa-export="${esc(p.id)}">导出</button>`}
-        <button type="button" class="pa-btn is-mini" data-pa-del="${esc(p.id)}">删除</button>
     </div>
 </div>`;
             }).join('') + '</div>';
@@ -537,19 +533,19 @@
         const bindLabel = isGroupScope ? '指定给群…' : '指定给角色…';
         if (p.basePromptVersion) {
             items.push({ label: '查看基础提示词', onClick: () => openEditor(p.id) });
-            items.push({ label: '删除内置预设', danger: true, onClick: () => deletePreset(p) });
+            items.push({ label: '删除', danger: true, onClick: () => deletePreset(p) });
             openSheet('内置基础提示词', items);
             return;
         }
         if (p.isDefault) {
-            items.push({ label: '编辑板块（只读）', onClick: () => openEditor(p.id) });
-            items.push({ label: '另存为副本（可自由改）', onClick: () => duplicatePreset(p) });
-            items.push({ label: '导出这套', onClick: () => exportPresets([p]) });
-            items.push({ label: '删除内置预设', danger: true, onClick: () => deletePreset(p) });
+            items.push({ label: '编辑', onClick: () => openEditor(p.id) });
+            items.push({ label: '另存为', onClick: () => duplicatePreset(p) });
+            items.push({ label: '导出', onClick: () => exportPresets([p]) });
+            items.push({ label: '删除', danger: true, onClick: () => deletePreset(p) });
             openSheet('内置预设（内容只读）', items);
             return;
         }
-        items.push({ label: '编辑板块', onClick: () => openEditor(p.id) });
+        items.push({ label: '编辑', onClick: () => openEditor(p.id) });
         items.push({
             label: '排序（置顶 / 上移 / 下移 / 置底）…', onClick: () => openSheet('「' + (p.name || '') + '」在列表里的位置', [
                 { label: '置顶', onClick: () => movePresetOrder(p, 'top') },
@@ -569,10 +565,10 @@
             items.push({ label: '作者：' + (p.author || '未填写'), onClick: () => askName('作者署名', p.author || '', (v) => { p.author = v; persist(); render(); }) });
         }
         items.push({ label: 'token 明细', onClick: () => openTokenDetail(p) });
-        items.push({ label: '导出这套', onClick: () => exportPresets([p]) });
+        items.push({ label: '导出', onClick: () => exportPresets([p]) });
         items.push({ label: '重命名', onClick: () => renamePreset(p) });
-        items.push({ label: '另存为副本', onClick: () => duplicatePreset(p) });
-        items.push({ label: '删除预设', danger: true, onClick: () => deletePreset(p) });
+        items.push({ label: '另存为', onClick: () => duplicatePreset(p) });
+        items.push({ label: '删除', danger: true, onClick: () => deletePreset(p) });
         openSheet(p.name, items);
     }
 
@@ -1441,30 +1437,12 @@
         return n;
     }
 
-    function openLibMenu() {
-        const items = [
-            { label: '导入预设（JSON 文件）', onClick: () => ensureImportInput().click() },
-            { label: '导出当前场景全部预设', onClick: () => exportPresets(listFor(activeScope)) },
-            { label: '导出所有场景预设', onClick: () => exportPresets(presets()) },
-            { label: '按作者整理到文件夹', onClick: () => organizeByAuthor() },
-            {
-                label: '新建文件夹…', onClick: () => askName('新建文件夹', '', (name) => {
-                    const first = filteredList()[0];
-                    if (first) { first.folder = name; persist(); render(); }
-                    else if (window.showToast) showToast('先建一套预设，再归档');
-                })
-            }
-        ];
-        const folders = folderNames();
-        if (folders.length) {
-            items.push({
-                label: '管理文件夹…', onClick: () => openSheet('管理文件夹', folders.map(f => ({
-                    label: f + '（' + presets().filter(p => p.folder === f).length + ' 套）',
-                    onClick: () => openFolderMenu(f)
-                })))
-            });
-        }
-        openSheet('预设库', items);
+    function createFolderFlow() {
+        askName('新建文件夹', '', (name) => {
+            const first = filteredList()[0];
+            if (first) { first.folder = name; persist(); render(); }
+            else if (window.showToast) showToast('先建一套预设，再归档');
+        });
     }
 
     function openTokenDetail(p) {
@@ -1734,10 +1712,32 @@
         });
 
         const add = document.getElementById('pa-add');
-        if (add) add.addEventListener('click', createPreset);
-
-        const libMore = document.getElementById('pa-lib-more');
-        if (libMore) libMore.addEventListener('click', openLibMenu);
+        const plusMenu = document.getElementById('pa-plus-menu');
+        const setPlusMenu = (open) => {
+            if (!plusMenu) return;
+            plusMenu.hidden = !open;
+            if (add) add.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+        if (add) add.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            setPlusMenu(!!plusMenu && plusMenu.hidden);
+        });
+        const plusNew = document.getElementById('pa-plus-new');
+        if (plusNew) plusNew.addEventListener('click', () => { setPlusMenu(false); createPreset(); });
+        const plusImport = document.getElementById('pa-plus-import');
+        if (plusImport) plusImport.addEventListener('click', () => { setPlusMenu(false); ensureImportInput().click(); });
+        const plusFolder = document.getElementById('pa-plus-newfolder');
+        if (plusFolder) plusFolder.addEventListener('click', () => { setPlusMenu(false); createFolderFlow(); });
+        const plusOrganize = document.getElementById('pa-plus-organize');
+        if (plusOrganize) plusOrganize.addEventListener('click', () => { setPlusMenu(false); organizeByAuthor(); });
+        document.addEventListener('click', (ev) => {
+            if (!plusMenu || plusMenu.hidden) return;
+            if (ev.target.closest('#pa-plus-menu') || ev.target.closest('#pa-add')) return;
+            setPlusMenu(false);
+        });
+        document.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape' && plusMenu && !plusMenu.hidden) setPlusMenu(false);
+        });
 
         const trigBtn = document.getElementById('pa-trig-btn');
         if (trigBtn) trigBtn.addEventListener('click', () => openTriggerView());

@@ -12,12 +12,24 @@ function fidgetAttach(chatId) {
     const chat = db.characters.find(c => c.id === chatId);
     if (!chat) return;
 
+    // 多选时头像只用来勾选消息：拖拽弹弹乐 / 长按河豚都停掉，避免勾选时误触
+    const gestureEnabled = function() {
+        try {
+            if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode) return false;
+            const room = document.getElementById('chat-room-screen');
+            if (room && room.classList.contains('multi-select-active')) return false;
+            if (container.closest && container.closest('.multi-select-active')) return false;
+        } catch (e) {}
+        return true;
+    };
+
     // 弹弹乐：拖拽对方头像
     const fling = window.AvatarFling.attach({
         container: container,
         row: '.message-wrapper.received',
         avatar: '.message-avatar',
         bubble: '.message-bubble',
+        enabled: gestureEnabled,
         onPull: function(count) {
             fidgetSendReaction(chat, 'pull', count);
         },
@@ -34,6 +46,7 @@ function fidgetAttach(chatId) {
         anyRow: '.message-wrapper',
         avatar: '.message-avatar',
         scale: 2.4,
+        enabled: gestureEnabled,
         onChange: function(on, byUser) {
             if (byUser) {
                 fidgetSendReaction(chat, on ? 'puff-on' : 'puff-off', 1);

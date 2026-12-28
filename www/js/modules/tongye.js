@@ -12,6 +12,10 @@
         return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    function displayName(c) {
+        return (c && (c.remarkName || c.name || c.realName)) || '未命名';
+    }
+
     // 用户名（B 的私聊字段 myName，没有就"我"）
     function myNameFor(chat) {
         try { return (chat && chat.myName) ? String(chat.myName) : '我'; } catch (e) { return '我'; }
@@ -21,7 +25,7 @@
     function bookQueryFor(chat, charId) {
         const params = new URLSearchParams({
             char: charId,
-            her: chat.name || 'TA',
+            her: displayName(chat),
             me: myNameFor(chat),
         });
         if (chat.avatar) params.set('avatar', chat.avatar);
@@ -36,7 +40,7 @@
     window.__tyCharList = function () {
         return (db.characters || []).map(c => ({
             id: c.id,
-            name: c.name || '未命名',
+            name: displayName(c),
             avatar: c.avatar || '',
             current: c.id === currentCharId,
         }));
@@ -75,7 +79,7 @@
 
         lastBookQuery = query;
         // 只有换了角色或署名/头像变了才重设 src（接入层按最新角色名同步署名，存储前缀不变，数据不丢）
-        iframe.src = 'tongye/book/app.html?v=20261113t1&' + query;
+        iframe.src = 'tongye/book/app.html?v=20261228tydd1&' + query;
     }
 
     // 进 App：直接落到本子页（记住上次看的角色），没有角色才显示引导页
@@ -134,7 +138,7 @@
             btn.type = 'button';
             btn.className = 'ty-char-item';
             const avatar = c.avatar ? `<img class="ty-char-avatar" src="${esc(c.avatar)}" alt="">` : `<div class="ty-char-avatar"></div>`;
-            btn.innerHTML = `${avatar}<span class="ty-char-name">${esc(c.name || '未命名')}</span>`;
+            btn.innerHTML = `${avatar}<span class="ty-char-name">${esc(displayName(c))}</span>`;
             btn.addEventListener('click', () => openBook(c.id));
             grid.appendChild(btn);
         });
@@ -211,7 +215,7 @@
             const query = bookQueryFor(chat, target);
             lastBookQuery = query;
             currentCharId = target;
-            iframe.src = 'tongye/book/app.html?v=20261113t1&' + query;
+            iframe.src = 'tongye/book/app.html?v=20261228tydd1&' + query;
         } catch (e) { /* 预热失败不影响点击后再正常加载 */ }
     };
 })();

@@ -361,6 +361,24 @@
     /* ---------- 列表 ---------- */
     let activeCat = CAT_ALL;
 
+    function closeMenu() {
+        const root = $('#' + SCREEN);
+        const menu = root && $('#al-menu', root);
+        const add = root && $('#al-new', root);
+        if (menu) menu.hidden = true;
+        if (add) { add.classList.remove('is-open'); add.setAttribute('aria-expanded', 'false'); }
+    }
+    function toggleMenu() {
+        const root = $('#' + SCREEN);
+        const menu = root && $('#al-menu', root);
+        const add = root && $('#al-new', root);
+        if (!menu || !add) return;
+        const open = menu.hidden;
+        menu.hidden = !open;
+        add.classList.toggle('is-open', open);
+        add.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
     function categories() {
         const set = [];
         getRules().forEach(r => {
@@ -405,6 +423,7 @@
     function render() {
         const root = $('#' + SCREEN);
         if (!root) return;
+        closeMenu();
         const listView = $('#al-list-view', root);
         if (listView) listView.style.display = '';
         const editorView = $('#al-editor-view', root);
@@ -427,13 +446,9 @@
 
         const scroll = $('#al-scroll', root);
         if (!scroll) return;
-        scroll.innerHTML =
-            '<div class="al-hint">共 ' + rules.length + ' 条 · 启用 ' + enabledCount + ' 条' +
-                (alwaysPrompt ? '，其中 ' + alwaysPrompt + ' 条提示词每轮注入' : '') +
-                '。HTML 模板把 AI 输出里的 <code>&lt;标记&gt;</code> 块渲染成卡片；纯文本正则直接替换字词。改动即时生效，不动历史消息。</div>' +
-            (shown.length
-                ? '<div class="al-list">' + shown.map(cardHtml).join('') + '</div>'
-                : '<div class="al-empty">' + (rules.length ? '这个分类下没有规则' : '还没有规则。<br>点右上角 ＋ 新建，或用 ↑ 导入 json（糯叽机炼金术 / HTML 模板的导出文件直接认）。') + '</div>');
+        scroll.innerHTML = shown.length
+            ? '<div class="al-list">' + shown.map(cardHtml).join('') + '</div>'
+            : '<div class="al-empty">' + (rules.length ? '这个分类下没有规则' : '还没有规则') + '</div>';
     }
 
     /* ---------- 编辑页 ---------- */
@@ -618,6 +633,10 @@
         root.addEventListener('click', (ev) => {
             const t = ev.target;
 
+            if (!t.closest('#al-menu') && !t.closest('#al-new')) closeMenu();
+
+            if (t.closest('#al-new')) { toggleMenu(); return; }
+
             const catBtn = t.closest('[data-cat]');
             if (catBtn) { activeCat = catBtn.dataset.cat; render(); return; }
 
@@ -635,9 +654,10 @@
             const edit = t.closest('[data-edit]');
             if (edit) { openEditor(edit.dataset.edit); return; }
 
-            if (t.closest('#al-import')) { pickFile(); return; }
-            if (t.closest('#al-export')) { exportRules(); return; }
-            if (t.closest('#al-new')) {
+            if (t.closest('#al-import')) { closeMenu(); pickFile(); return; }
+            if (t.closest('#al-export')) { closeMenu(); exportRules(); return; }
+            if (t.closest('#al-menu-new')) {
+                closeMenu();
                 const rule = normalizeRule({ name: '新规则', category: activeCat === CAT_ALL ? '' : activeCat, pattern: '', flags: 'g', isHtmlTemplate: false, applyOnDisplay: 1, applyOnPrompt: 0, role: 'ai', order: Date.now() % 100000 }, getRules().length);
                 getRules().push(rule);
                 persist();

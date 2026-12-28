@@ -18,34 +18,36 @@
         },
         'tmoment': {
             css: [
-                'css/modules/tmoment.css?v=20261224tm102',
+                'css/modules/tmoment.css?v=20261228tmperson1',
                 'css/modules/tmoment_nuo.css?v=20261224tm101',
-                'css/modules/tmoment_extra.css?v=20261225fx7'
+                'css/modules/tmoment_extra.css?v=20261228tmstyle3',
+                'css/modules/tmoment_phone.css?v=20261228phone4',
+                'css/modules/tmoment_phone_mie.css?v=20261228tmstrap4'
             ],
             js: [
-                'js/modules/tmoment_fx.js?v=20261225fx5',
-                'js/modules/tmoment_html.js?v=20261226lazy1'
+                'js/modules/tmoment_fx.js?v=20261228fx6',
+                'js/modules/tmoment_html.js?v=20261228tmstrap4'
             ]
         },
         'xhs': {
-            css: ['css/modules/xiaohongshu.css?v=20261226xhs43'],
+            css: ['css/modules/xiaohongshu.css?v=20261228xhsfix1'],
             js: [
-                'js/modules/xiaohongshu_core.js?v=20261226xhs15',
+                'js/modules/xiaohongshu_core.js?v=20261228xhsfix1',
 
                 'js/modules/xiaohongshu_emoji.js?v=20261226em3',
-                'js/modules/xiaohongshu_html.js?v=20261226xhs10',
-                'js/modules/xiaohongshu.js?v=20261226lazy1'
+                'js/modules/xiaohongshu_html.js?v=20261228xhs11',
+                'js/modules/xiaohongshu.js?v=20261228xhsfix1'
             ]
         },
         'preset': {
-            css: ['css/modules/preset_app.css?v=20261225notch1'],
-            js: ['js/modules/preset_app.js?v=20261226hint1']
+            css: ['css/modules/preset_app.css?v=20261228presetlib2'],
+            js: ['js/modules/preset_app.js?v=20261228presetlib2']
         },
         'mailbox': {
-            css: ['css/modules/mailbox.css?v=20261227mail9'],
+            css: ['css/modules/mailbox.css?v=20261228mail3'],
             js: [
-                'js/modules/mailbox_envelopes.js?v=20261227mail9',
-                'js/modules/mailbox.js?v=20261227mail9'
+                'js/modules/mailbox_envelopes.js?v=20261228mail3',
+                'js/modules/mailbox.js?v=20261228mail4'
             ]
         },
         'worldbook': {
@@ -260,3 +262,5 @@
         ensureGroup: ensureGroup
     };
 })();
+
+
