@@ -18,15 +18,15 @@
         },
         'tmoment': {
             css: [
-                'css/modules/tmoment.css?v=20261228tmperson1',
+                'css/modules/tmoment.css?v=20261229tmpc1',
                 'css/modules/tmoment_nuo.css?v=20261224tm101',
-                'css/modules/tmoment_extra.css?v=20261228tmstyle3',
+                'css/modules/tmoment_extra.css?v=20261229tmpedit3',
                 'css/modules/tmoment_phone.css?v=20261228phone4',
                 'css/modules/tmoment_phone_mie.css?v=20261228tmstrap4'
             ],
             js: [
                 'js/modules/tmoment_fx.js?v=20261228fx6',
-                'js/modules/tmoment_html.js?v=20261228tmstrap4'
+                'js/modules/tmoment_html.js?v=20261229tmpedit3'
             ]
         },
         'xhs': {
@@ -36,12 +36,12 @@
 
                 'js/modules/xiaohongshu_emoji.js?v=20261226em3',
                 'js/modules/xiaohongshu_html.js?v=20261228xhs11',
-                'js/modules/xiaohongshu.js?v=20261228xhsfix1'
+                'js/modules/xiaohongshu.js?v=20261228xhsfix2'
             ]
         },
         'preset': {
             css: ['css/modules/preset_app.css?v=20261228presetlib2'],
-            js: ['js/modules/preset_app.js?v=20261228presetlib2']
+            js: ['js/modules/preset_app.js?v=20261229presetstay1']
         },
         'mailbox': {
             css: ['css/modules/mailbox.css?v=20261228mail3'],

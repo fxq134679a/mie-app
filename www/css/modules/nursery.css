@@ -1202,62 +1202,62 @@
 #pn-confirm-modal.open { display: flex; }
 .pn-modal-card {
     width: 100%;
-    max-width: 312px;
-    border-radius: 34px;
-    background: #FFFBF5;
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    box-shadow: 0 30px 70px -22px rgba(54, 32, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-    padding: 28px 22px 18px;
+    max-width: 300px;
+    border-radius: 22px;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+    padding: 24px 20px 20px;
     text-align: center;
     animation: pnPopIn 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 @keyframes pnPopIn {
-    from { transform: scale(0.9) translateY(8px); opacity: 0; }
+    from { transform: scale(0.94) translateY(8px); opacity: 0; }
     to { transform: scale(1) translateY(0); opacity: 1; }
 }
 .pn-modal-icon {
     width: 86px;
     height: 86px;
-    margin: 0 auto 16px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #FFF7EF 0%, #F7D2C1 55%, #EFB39C 100%);
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    box-shadow: 0 16px 30px -14px rgba(175, 105, 82, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.75);
+    margin: 0 auto 8px;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
+    overflow: visible;
 }
-.pn-modal-icon img, .pn-modal-icon svg { width: 46px; height: 46px; object-fit: contain; }
+.pn-modal-icon img, .pn-modal-icon svg { width: 112px; height: 112px; max-width: none; object-fit: contain; }
 .pn-modal-title {
-    font-size: 19px;
-    font-weight: 800;
+    font-size: 18px;
+    font-weight: 700;
     letter-spacing: -0.01em;
-    color: var(--pn-ink);
+    color: #222;
     line-height: 1.45;
-    margin-bottom: 22px;
+    margin-bottom: 20px;
     word-break: break-word;
 }
-.pn-modal-actions { display: flex; gap: 9px; }
+.pn-modal-actions { display: flex; gap: 10px; }
 .pn-modal-actions button {
     flex: 1;
-    height: 48px;
-    border-radius: 999px;
+    height: 44px;
+    border-radius: 12px;
     font-size: 15px;
-    font-weight: 700;
-    line-height: 48px;
+    font-weight: 600;
+    line-height: 1;
     box-shadow: none;
-    transition: transform 0.16s, background 0.18s;
+    transition: background 0.16s, transform 0.12s;
 }
-.pn-modal-actions button:active { transform: scale(0.95); }
-.pn-modal-cancel { background: #EFE7DD; color: #5E5046 !important; }
-.pn-modal-cancel:hover { background: #E8DDD1; }
+.pn-modal-actions button:active { transform: scale(0.98); }
+.pn-modal-cancel { background: #f3f3f5; color: #555 !important; }
+.pn-modal-cancel:hover { background: #e9e9ec; }
 .pn-modal-ok {
-    background: linear-gradient(145deg, #F07552, var(--pn-coral));
+    background: #ee6f57;
     color: #fff !important;
-    box-shadow: 0 12px 22px -10px rgba(228, 91, 59, 0.65) !important;
+    box-shadow: none !important;
 }
-.pn-modal-ok:hover { background: linear-gradient(145deg, #F58260, #E86544); }
+.pn-modal-ok:hover { background: #e25f48; }
 
 /* ============ 悬浮小崽（PHONE 模式） ============ */
 #pn-float-layer {

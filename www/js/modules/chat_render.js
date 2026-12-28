@@ -296,6 +296,7 @@ function renderMessages(isLoadMore = false, forceScrollToBottom = false) {
         messageArea.prepend(loadMoreButton);
     }
     if (typeof restoreThoughtPending === 'function') restoreThoughtPending();
+    if (window.MieUserThought) { try { window.MieUserThought.refreshPending(); } catch (e) { /* 忽略 */ } }
     if (window.MieGlassLazy) { window.MieGlassLazy.scan(messageArea); window.MieGlassLazy.refresh(); }
     let anchorApplied = false;
     if (pendingAnchor && pendingAnchor.id) {
@@ -1956,6 +1957,7 @@ const contentMatch = content.match(/^\[.*?(?:消息|回复)[：:]([\s\S]+)\]$/);
     if (!isSent && window.MieMirrorTyping && typeof window.MieMirrorTyping.decorateBubble === 'function') {
         try { window.MieMirrorTyping.decorateBubble(wrapper, chat, message); } catch (e) { /* 忽略 */ }
     }
+    /* 用户思维链：由 MieUserThought.refreshAll 统一挂在本轮最上面气泡之上（与角色同款折叠条），此处不再改气泡内部 */
     return wrapper;
 }
 
@@ -2115,7 +2117,22 @@ window.openPayDetailModal = function(message, chat, msgId, payMatch) {
         payBtn.addEventListener('click', () => {
             // 代付支付前也需要输入支付密码
             const amountNum = parseFloat(totalPrice) || 0;
+            if (amountNum > 0 && window.Wallet) {
+                const canPayAny = typeof Wallet.canAffordAny === 'function' ? Wallet.canAffordAny(amountNum) : Wallet.canAfford(amountNum);
+                if (!canPayAny) {
+                    showToast(`钱包余额不足，还差 ¥${Math.max(0, amountNum - Wallet.balance()).toFixed(2)}`);
+                    return;
+                }
+            }
             const doPay = async () => {
+                if (amountNum > 0 && window.Wallet) {
+                    const paid = Wallet.spend(amountNum, {
+                        type: 'payment',
+                        title: '代付',
+                        subtitle: `${realName} · ${String(itemsStr || '').slice(0, 28)}`
+                    });
+                    if (!paid) { showToast('钱包余额不足'); return; }
+                }
                 close();
                 if (typeof window.sendPayResponse === 'function') {
                     await window.sendPayResponse(msgId, 'pay');
@@ -2262,18 +2279,20 @@ function addMessageBubble(message, targetChatId, targetChatType) {
     if (window.ChatFx && typeof window.ChatFx.onMessage === 'function') {
         try { window.ChatFx.onMessage(message, targetChatId, targetChatType); } catch (e) { console.warn('[ChatFx]', e); }
     }
-    // 用户是否真的正在看这个聊天：聊天室屏幕处于激活状态且就是当前聊天。
-    // 注意不能只比较 chat id——AI 回复生成期间用户切去别的页面时 currentChatId 不会重置，
-    // 旧逻辑下回复落地时条件不成立 → 顶栏通知永远不弹（未读数也不涨）。
+    // 用户是否真的正在看这个聊天：B 模式看聊天室屏幕是否激活；C（微信）模式看自己的聊天页。
+    // 注意不能只比较 chat id——AI 回复生成期间用户切去别的页面时 currentChatId 不会重置。
+    // C 模式用自己的聊天页，B 的 chat-room-screen 不是 active，所以不能拿 chatRoomVisible 判 C 模式。
     const roomEl = document.getElementById('chat-room-screen');
     const chatRoomVisible = !!(roomEl && roomEl.classList.contains('active'));
     const cView = (window.CMode && typeof window.CMode.isViewingChat === 'function')
         ? window.CMode.isViewingChat(targetChatId) : null;
+    const sameChat = targetChatId === currentChatId && targetChatType === currentChatType;
+    const viewingThisChat = (cView !== null)
+        ? (cView === true && sameChat)
+        : (sameChat && chatRoomVisible);
     // 自己发出的消息（role === 'user'）永远不算「收到新消息」：不涨未读红点、不弹角色通知栏。
-    // WeChat 模式（C 模式）用自己的聊天页，B 的 chat-room-screen 不是 active，
-    // 之前会把自己发的消息误判成角色发来的消息（顶栏弹出角色头像+自己的话，会话还冒出红点）。
     const isOwnMessage = !!(message && message.role === 'user');
-    if (targetChatId !== currentChatId || targetChatType !== currentChatType || !chatRoomVisible || cView === false) {
+    if (!viewingThisChat) {
         if (isOwnMessage) return;
         const senderChat = (targetChatType === 'private')
             ? db.characters.find(c => c.id === targetChatId)
@@ -2320,7 +2339,9 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             // （顶栏通知只放角色真正说出口的话，别把状态栏内容糊上去）
             const hiddenNotice = !!(message && (message.isStatusUpdate === true || message.isThinking === true));
 
-            if (!hiddenNotice && !invisibleRegex.test(message.content)) {
+            // 这轮回复是在当前聊天页里由用户触发的：整轮拆条后续气泡都按已读处理，不涨未读、不弹顶栏通知
+            const replyBatchRead = !!(window.__mieReadReplyBatches && window.__mieReadReplyBatches.has((targetChatType || '') + ':' + targetChatId));
+            if (!hiddenNotice && !invisibleRegex.test(message.content) && !replyBatchRead) {
                 senderChat.unreadCount = (senderChat.unreadCount || 0) + 1;
                 saveData();
                 renderChatList();
@@ -2408,7 +2429,7 @@ function addMessageBubble(message, targetChatId, targetChatType) {
             // 通知静音中的会话：只累计未读，不弹这个角色的顶栏通知
             // 时间感知间隔条（距离上次聊天…）：纯视觉展示，不弹顶栏通知
             // 状态栏 / 思考过程、剥完不剩字的：也不弹，顶栏只显示角色真正说的话
-            if (!hiddenNotice && notifyText &&
+            if (!hiddenNotice && notifyText && !replyBatchRead &&
                 !(window.__mutedNotifyChats && window.__mutedNotifyChats.has(targetChatId)) &&
                 !/^\[system-display:距离上次聊天/.test(previewText || '')) {
                 const noticePayload = {
@@ -2483,6 +2504,15 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     const actions = receiptBubble.querySelector('.receipt-actions');
                     if (actions) actions.remove();
                 }
+                const payBubble = messageArea.querySelector(`.message-wrapper[data-id="${payMsg.id}"] .pay-bubble`);
+                if (payBubble) {
+                    let st = payBubble.querySelector('.pay-bubble-status');
+                    if (!st) {
+                        const bottom = payBubble.querySelector('.pay-bubble-bottom');
+                        if (bottom) { st = document.createElement('span'); bottom.appendChild(st); }
+                    }
+                    if (st) { st.className = 'pay-bubble-status paid'; st.textContent = '已支付'; }
+                }
             }
             return;
         }
@@ -2501,6 +2531,15 @@ function addMessageBubble(message, targetChatId, targetChatType) {
                     // 移除操作按钮（如果存在）
                     const actions = receiptBubble.querySelector('.receipt-actions');
                     if (actions) actions.remove();
+                }
+                const payBubble = messageArea.querySelector(`.message-wrapper[data-id="${payMsg.id}"] .pay-bubble`);
+                if (payBubble) {
+                    let st = payBubble.querySelector('.pay-bubble-status');
+                    if (!st) {
+                        const bottom = payBubble.querySelector('.pay-bubble-bottom');
+                        if (bottom) { st = document.createElement('span'); bottom.appendChild(st); }
+                    }
+                    if (st) { st.className = 'pay-bubble-status rejected'; st.textContent = '已拒绝'; }
                 }
             }
             return;

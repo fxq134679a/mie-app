@@ -5002,6 +5002,13 @@ const switchScreen = (targetId) => {
         }
     }
 
+    // 图标对应的页面可能由独立浮层/模块打开（如桌宠 #a-petx-page），并不存在同名 .screen；
+    // 盲目隐藏当前页会让返回后主屏空白。目标页面不在 DOM 时保持当前页不动。
+    if (!document.getElementById(targetId)) {
+        window.__isBackNavigation = false;
+        return;
+    }
+
     // 角色设置左上角返回：页面瞬间切回聊天页，这次点击特效不清理，跟着切到新页面继续播完（和保存按钮一样立刻看到效果）
     const __fxFrom = document.querySelector('.screen.active');
     if (__fxFrom && __fxFrom.id === 'chat-settings-screen' && targetId === 'chat-room-screen' && window.__isBackNavigation) {
@@ -8140,9 +8147,142 @@ function wrapGlobalCssInUserLayer(css, extraBeforeLayer) {
         head += m[0].trim() + '\n';
         rest = rest.slice(m[0].length);
     }
-    if (!rest.trim()) return head + '@layer mie-miniphone, mie-page-preset, mie-globalcss-user;\n' + extra;
-    return head + '@layer mie-miniphone, mie-page-preset, mie-globalcss-user;\n' + extra + '@layer mie-globalcss-user {\n' + rest + '\n}\n';
+    if (!rest.trim()) return head + '@layer mie-critical, mie-miniphone, mie-page-preset, mie-globalcss-user;\n' + extra;
+    return head + '@layer mie-critical, mie-miniphone, mie-page-preset, mie-globalcss-user;\n' + extra + '@layer mie-globalcss-user {\n' + rest + '\n}\n';
 }
+
+// 美化页里的折叠设置面板（灵动岛 / 点击特效 / 魔法光效 / 聊天设置灵动岛）：
+// 用户全局 CSS 会被自动加 !important 并放进 mie-globalcss-user 层，如果预设里写了
+// `.island-cfg { display:none }` 之类的规则，展开后内容就会被整个隐藏。
+// 这里把展开态放进比用户层更早的 mie-critical 层，用 !important 保证展开时一定可见。
+function ensureCriticalUiLayerCss() {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById('mie-critical-ui-style')) return;
+    const style = document.createElement('style');
+    style.id = 'mie-critical-ui-style';
+    style.textContent = `@layer mie-critical, mie-miniphone, mie-page-preset, mie-globalcss-user;
+@layer mie-critical {
+/* 用户全局 CSS 会被抬成 !important 并放进 mie-globalcss-user 层；预设里若有
+   .island-cfg { display:none } 之类规则，展开后的设置面板会被整体隐藏。
+   这里只在「展开态」把面板容器本身恢复到比用户层更早的 mie-critical 层，
+   内部控件继续沿用原有样式，不改动布局。 */
+#customize-screen #island-fake-cfg.is-open,
+#customize-screen #click-fx-cfg.is-open,
+#customize-screen #magic-fx-cfg.is-open,
+#chat-settings-screen .island-settings-group.is-open .island-cfg {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: relative !important;
+    z-index: 2 !important;
+    color: #333 !important;
+}
+/* 养崽首次确认弹窗：扁平简洁风；放进 mie-critical 层，避免全局 CSS 把按钮/文字颜色盖到看不见 */
+#pn-confirm-modal {
+    background: rgba(0, 0, 0, 0.42) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+}
+#pn-confirm-modal:not(.open) { display: none !important; }
+#pn-confirm-modal.open { display: flex !important; }
+#pn-confirm-modal .pn-modal-card {
+    width: 100% !important;
+    max-width: 300px !important;
+    border-radius: 22px !important;
+    background: #fff !important;
+    border: 1px solid rgba(0, 0, 0, 0.06) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14) !important;
+    padding: 24px 20px 20px !important;
+    text-align: center !important;
+    color: #222 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+#pn-confirm-modal .pn-modal-icon {
+    width: 86px !important;
+    height: 86px !important;
+    margin: 0 auto 8px !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: visible !important;
+}
+#pn-confirm-modal .pn-modal-icon img,
+#pn-confirm-modal .pn-modal-icon svg {
+    width: 112px !important;
+    height: 112px !important;
+    max-width: none !important;
+    object-fit: contain !important;
+    display: block !important;
+}
+#pn-confirm-modal .pn-modal-title {
+    font-size: 18px !important;
+    font-weight: 700 !important;
+    color: #222 !important;
+    -webkit-text-fill-color: #222 !important;
+    line-height: 1.45 !important;
+    margin: 0 0 20px !important;
+    padding: 0 !important;
+    background: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    word-break: break-word !important;
+}
+#pn-confirm-modal .pn-modal-actions {
+    display: flex !important;
+    gap: 10px !important;
+    margin: 0 !important;
+}
+#pn-confirm-modal .pn-modal-actions button {
+    flex: 1 1 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    height: 44px !important;
+    min-height: 0 !important;
+    padding: 0 12px !important;
+    border: none !important;
+    border-radius: 12px !important;
+    outline: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    font: inherit !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
+    cursor: pointer !important;
+}
+#pn-confirm-modal .pn-modal-cancel {
+    background: #f3f3f5 !important;
+    color: #555 !important;
+    -webkit-text-fill-color: #555 !important;
+}
+#pn-confirm-modal .pn-modal-cancel:hover,
+#pn-confirm-modal .pn-modal-cancel:active { background: #e9e9ec !important; }
+#pn-confirm-modal .pn-modal-ok {
+    background: #ee6f57 !important;
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+    box-shadow: none !important;
+}
+#pn-confirm-modal .pn-modal-ok:hover,
+#pn-confirm-modal .pn-modal-ok:active { background: #e25f48 !important; }
+#pn-confirm-modal .pn-modal-actions button:active { transform: scale(0.98) !important; }
+}`;
+    document.head.appendChild(style);
+}
+ensureCriticalUiLayerCss();
 
 // 页面预设：给 FRIENDS / CHATS / MENU 的预设背景单独建一层（优先级高于全局 CSS 层），
 // 这样页面预设里上传了背景图时，即使全局 CSS 预设里也画了页面背景，仍以页面预设上传的为准；

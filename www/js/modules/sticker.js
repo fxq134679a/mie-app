@@ -351,14 +351,10 @@ function renderStickerGrid() {
         return;
     }
 
-    // 收藏：先占位，不做任何表情（空白页）
-    if (currentStickerCategory === STK_FAV_ID) {
-        container.classList.add('is-empty');
-        return;
-    }
-
     let stickersToShow = [];
-    if (currentStickerCategory === 'ungrouped') {
+    if (currentStickerCategory === STK_FAV_ID) {
+        stickersToShow = db.myStickers.filter(s => s && s.fav);
+    } else if (currentStickerCategory === 'ungrouped') {
         stickersToShow = db.myStickers.filter(s => !s.group);
     } else {
         stickersToShow = db.myStickers.filter(s => s.group === currentStickerCategory);
@@ -368,9 +364,9 @@ function renderStickerGrid() {
     if (isJj) container.classList.add('is-jjwxc');
 
     if (!stickersToShow.length) {
-        // 分组被删/失效时退回默认分组；正常空分组保持空白，不加提示文案
+        // 分组被删/失效时退回默认分组；正常空分组和空收藏保持空白，不加提示文案
         const known = stickerGroupList();
-        if (currentStickerCategory !== 'ungrouped' && !known.includes(currentStickerCategory)) {
+        if (currentStickerCategory !== STK_FAV_ID && currentStickerCategory !== 'ungrouped' && !known.includes(currentStickerCategory)) {
             currentStickerCategory = stickerDefaultCategory();
             renderStickerCategories();
             renderStickerGrid();

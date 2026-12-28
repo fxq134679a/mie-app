@@ -1571,5 +1571,557 @@
         return new Blob([bytes], { type: 'audio/wav' });
     }
 
-    window.MinimaxVoice = { speak, speakSequence, playSfx, needsSequence, planVoice, bedForStore, stripMarkers, ambEnabled, stop, stopBedSoft: stopBed, playBedStored: startBed, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, purgeVoiceCache, persistToMessage, genVoiceStale, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes };
+    /* ===== 流式语音通话（参考 StarHub 实时语音通话教程） =====
+       通话时一条角色语音不再等整段合成完才播：
+       MiniMax T2A V2 用 stream:true 返回 SSE，每个事件里是 hex 编码的 32k/16bit 单声道 PCM；
+       按 0.5 秒启动缓冲攒第一块，再按 AudioContext 时间轴连续排程，句与句之间尽量不断气。 */
+    const STREAM_PCM_RATE = 32000;
+    const STREAM_PREROLL_BYTES = 32000; // 0.5 秒 @ 32kHz * 16bit
+    const STREAM_SCHEDULE_LEAD = 0.05;
+    const STREAM_MAX_LEAD_UNITS = 2; // 最多领先已播完位置两句
+    let _streamCtx = null;
+
+    function getStreamCtx() {
+        if (_streamCtx) return _streamCtx;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try { _streamCtx = new AC(); } catch (e) { _streamCtx = null; }
+        return _streamCtx;
+    }
+    function unlockStreamAudio() {
+        const ctx = getStreamCtx();
+        if (!ctx) return;
+        try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+        try {
+            const b = ctx.createBuffer(1, 1, 22050);
+            const s = ctx.createBufferSource();
+            s.buffer = b; s.connect(ctx.destination); s.start(0);
+        } catch (e) {}
+    }
+    function isAbortError(e) {
+        return !!(e && (e.__aborted || e.name === 'AbortError'));
+    }
+    function hexToPcmBytes(hex) {
+        let s = String(hex || '').replace(/[^0-9a-fA-F]/g, '');
+        if (s.length & 1) s = s.slice(0, -1); // 半个字节丢弃，完整字节照常播
+        const out = new Uint8Array(s.length / 2);
+        for (let i = 0; i < out.length; i++) out[i] = parseInt(s.substr(i * 2, 2), 16);
+        return out;
+    }
+    function pcmChunksToWavBlob(chunks, rate) {
+        let total = 0;
+        (chunks || []).forEach(c => { total += c.length; });
+        const buf = new ArrayBuffer(44 + total);
+        const view = new DataView(buf);
+        const u8 = new Uint8Array(buf);
+        const wr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+        wr(0, 'RIFF'); view.setUint32(4, 36 + total, true); wr(8, 'WAVE');
+        wr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        wr(36, 'data'); view.setUint32(40, total, true);
+        let off = 44;
+        (chunks || []).forEach(c => { u8.set(c, off); off += c.length; });
+        return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    async function minimaxT2AStream(cfg, body, onPcmBytes, signal) {
+        if (!cleanMinimaxKey(cfg.apiKey)) throw new Error('请先在设置中配置 API Key');
+        const candidates = mmCandidates(cfg);
+        if (!candidates.length) throw new Error('没有可用的 MiniMax 站点');
+        let lastError = null;
+        for (let ci = 0; ci < candidates.length; ci++) {
+            const cand = candidates[ci];
+            if (signal && signal.aborted) { const e = new Error('语音已取消'); e.__aborted = true; throw e; }
+            const controller = new AbortController();
+            let outerAborted = false;
+            const onOuterAbort = () => { outerAborted = true; try { controller.abort(); } catch (e) {} };
+            if (signal) signal.addEventListener('abort', onOuterAbort, { once: true });
+            let headerTimer = setTimeout(() => { try { controller.abort(); } catch (e) {} }, 15000);
+            let resp = null;
+            try {
+                resp = await fetch(mmCandidateUrl(cand, '/v1/t2a_v2', cleanGroupId(cfg.groupId)), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'text/event-stream',
+                        'Authorization': 'Bearer ' + cleanMinimaxKey(cfg.apiKey)
+                    },
+                    body: JSON.stringify(body),
+                    signal: controller.signal
+                });
+            } catch (e) {
+                clearTimeout(headerTimer);
+                if (signal) signal.removeEventListener('abort', onOuterAbort);
+                if (outerAborted || (signal && signal.aborted)) { const ae = new Error('语音已取消'); ae.__aborted = true; throw ae; }
+                lastError = e; continue;
+            }
+            clearTimeout(headerTimer);
+            try {
+                if (!resp.ok) {
+                    let text = ''; try { text = await resp.text(); } catch (e) {}
+                    let data = null; try { data = JSON.parse(text); } catch (e) {}
+                    if (resp.status === 401 || resp.status === 403 || (data && mmIsAuthFail(resp.status, data))) {
+                        lastError = new Error(mmExplainError({ authFailed: true, anyAuth: true, data: data, status: resp.status }, 'MiniMax 鉴权失败'));
+                        continue;
+                    }
+                    if (resp.status === 404 || resp.status === 405) {
+                        lastError = new Error('当前站点不支持流式语音接口');
+                        continue;
+                    }
+                    throw new Error((data && mmBaseMsg(data)) || ('MiniMax 请求失败：HTTP ' + resp.status));
+                }
+                mmRememberHost(cfg, cand);
+                const ctype = String((resp.headers && resp.headers.get('content-type')) || '').toLowerCase();
+                if (ctype.indexOf('application/json') >= 0) {
+                    const data = await resp.json();
+                    const code = mmBaseCode(data);
+                    if (code !== 0) throw new Error(mmBaseMsg(data) || ('MiniMax 错误 ' + code));
+                    const hex = data && data.data && data.data.audio;
+                    const bytes = hexToPcmBytes(hex);
+                    if (!bytes.length) throw new Error('接口返回成功但没有音频数据');
+                    onPcmBytes(bytes);
+                    return { bytes: bytes.length };
+                }
+                if (!resp.body || typeof resp.body.getReader !== 'function') throw new Error('当前环境不支持流式读取');
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let textBuf = '';
+                let gotAudio = false;
+                let ended = false;
+                const emitHex = (hex) => {
+                    const bytes = hexToPcmBytes(hex);
+                    if (!bytes.length) return;
+                    gotAudio = true;
+                    onPcmBytes(bytes);
+                };
+                const handleRaw = (raw) => {
+                    if (!raw) return;
+                    const dataLines = [];
+                    raw.split(/\r?\n/).forEach(line => {
+                        if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+                    });
+                    const payload = dataLines.join('\n').trim();
+                    if (!payload || payload === '[DONE]') return;
+                    let obj = null;
+                    try { obj = JSON.parse(payload); } catch (e) { return; } // 心跳/非 JSON 行直接忽略
+                    const code = mmBaseCode(obj);
+                    if (code !== 0) {
+                        const er = new Error(mmBaseMsg(obj) || ('MiniMax 流式合成失败（' + code + '）'));
+                        er.code = code;
+                        throw er;
+                    }
+                    const d = obj.data || {};
+                    const st = Number(d.status || 0);
+                    const hex = d.audio || '';
+                    if (st === 2) {
+                        // 正常最后一块是汇总整段音频：已经边收边播过了，不能再拼一遍；只有前面完全没收到时才拿来兜底
+                        if (!gotAudio && hex) emitHex(hex);
+                        ended = true;
+                    } else if (hex) {
+                        emitHex(hex);
+                    }
+                };
+                try {
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        textBuf += decoder.decode(value, { stream: true });
+                        let sep;
+                        while ((sep = textBuf.match(/\r?\n\r?\n/))) {
+                            const raw = textBuf.slice(0, sep.index);
+                            textBuf = textBuf.slice(sep.index + sep[0].length);
+                            handleRaw(raw);
+                            if (ended) break;
+                        }
+                        if (ended) break;
+                    }
+                    textBuf += decoder.decode();
+                    if (!ended && textBuf.trim()) handleRaw(textBuf);
+                    if (ended) { try { reader.cancel(); } catch (e) {} }
+                    if (!ended) { const e = new Error('语音流提前中断'); e.afterAudio = gotAudio; throw e; }
+                    if (!gotAudio) throw new Error('语音流没有返回音频');
+                    return { bytes: gotAudio };
+                } catch (e) {
+                    try { reader.cancel(); } catch (_) {}
+                    if (outerAborted || (signal && signal.aborted)) { const ae = new Error('语音已取消'); ae.__aborted = true; throw ae; }
+                    if (e && e.afterAudio === undefined) e.afterAudio = gotAudio;
+                    throw e;
+                }
+            } catch (e) {
+                if (isAbortError(e)) throw e;
+                if (e && e.afterAudio) throw e; // 已经放出过声音，不允许重试造成重复
+                if (e && e.code) throw e;
+                lastError = e;
+                // 连接过程里的网络错误/站点错误继续尝试下一个候选站点；参数类服务端错误直接抛
+                if (e && /^MiniMax 请求失败|当前站点不支持|鉴权/.test(String(e.message || ''))) continue;
+                if (e && e.name && /TypeError|Network/.test(e.name)) continue;
+                throw e;
+            } finally {
+                clearTimeout(headerTimer);
+                if (signal) signal.removeEventListener('abort', onOuterAbort);
+            }
+        }
+        throw lastError || new Error('MiniMax 流式连接失败');
+    }
+
+    function canStreamVoice(characterId) {
+        if (asmrEnabled(characterId)) return false;
+        const cfg = load();
+        if (resolveEngine(characterId) === 'elevenlabs') {
+            return !!String(cfg.elApiKey || '').trim() && !!resolveElVoiceId(characterId);
+        }
+        return !!cleanMinimaxKey(cfg.apiKey) && !!resolveVoiceId(characterId);
+    }
+
+    /* 一轮通话的流式语音播放器：
+       enqueue(台词, meta) → 文字一稳定就把这段送进合成；每段按 0.5 秒缓冲 + AudioContext 时间轴无缝接起来；
+       finish() 等最后一段真正播完才结束；cancel() 挂断/切轮时把合成、排程和声音一起停掉。 */
+    function createStreamPlayer(options) {
+        const opts = options || {};
+        const characterId = opts.characterId;
+        const onEvent = typeof opts.onEvent === 'function' ? opts.onEvent : function () {};
+        const cfg = load();
+        const engine = resolveEngine(characterId);
+        const mmReady = engine !== 'elevenlabs' && !!cleanMinimaxKey(cfg.apiKey) && !!resolveVoiceId(characterId) && !asmrEnabled(characterId);
+        const voiceId = resolveVoiceId(characterId);
+        const model = cfg.voiceModel || MM_DEFAULT_MODEL;
+        const ctx = getStreamCtx();
+        if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+
+        const units = [];
+        let nextK = 0;
+        let ack = 0;
+        let pumping = false;
+        let canceled = false;
+        let closed = false;
+        let pendingNodes = 0;
+        let nextTime = 0;
+        let waiters = [];
+        let finishWaiters = [];
+        let activeCtrl = null;
+        let legacyRunning = false;
+        let bedStarted = false;
+
+        function hasShotMarker(text) {
+            const raw = String(text || '');
+            MARKER_RE.lastIndex = 0;
+            let m;
+            while ((m = MARKER_RE.exec(raw))) {
+                if (SHOT_SFX[m[1]]) return true;
+            }
+            return false;
+        }
+        async function maybeStartBed(u) {
+            if (bedStarted) return;
+            let plan = null;
+            try { plan = planVoice(u.text, characterId); } catch (e) { plan = null; }
+            if (plan && plan.bed) {
+                bedStarted = true;
+                try { await startBed(plan.bed); } catch (e) {}
+            }
+        }
+
+        function emit(type, unit, extra) {
+            try { onEvent(Object.assign({ type: type, unit: unit }, extra || {})); } catch (e) {}
+        }
+        function wake() {
+            const ws = waiters; waiters = [];
+            ws.forEach(fn => { try { fn(); } catch (e) {} });
+        }
+        function waitWake() { return new Promise(resolve => waiters.push(resolve)); }
+        function abortedError() { const e = new Error('语音已取消'); e.__aborted = true; return e; }
+        function checkCanceled() { if (canceled) throw abortedError(); }
+        function concatBytes(a, b) {
+            if (!a || !a.length) return b;
+            if (!b || !b.length) return a;
+            const out = new Uint8Array(a.length + b.length);
+            out.set(a, 0); out.set(b, a.length);
+            return out;
+        }
+        function maybeResolveFinish() {
+            if (canceled || finishWaiters.length) {
+                const ready = canceled || (units.every(u => u.done) && pendingNodes === 0);
+                if (ready) {
+                    const ws = finishWaiters; finishWaiters = [];
+                    ws.forEach(fn => { try { fn(); } catch (e) {} });
+                }
+            }
+        }
+
+        function schedulePcmUnit(u, bytes) {
+            if (!ctx || canceled || !bytes || bytes.length < 2) return;
+            const n = bytes.length >> 1;
+            const view = new DataView(bytes.buffer, bytes.byteOffset, n * 2);
+            const buf = ctx.createBuffer(1, n, STREAM_PCM_RATE);
+            const dst = buf.getChannelData(0);
+            for (let i = 0; i < n; i++) dst[i] = view.getInt16(i * 2, true) / 32768;
+            const at = Math.max(nextTime, ctx.currentTime + STREAM_SCHEDULE_LEAD);
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(ctx.destination);
+            u.pending++; pendingNodes++;
+            u.nodes.add(src);
+            u.scheduledChunks++;
+            src.onended = () => {
+                try { u.nodes.delete(src); } catch (e) {}
+                if (canceled) return;
+                u.pending--; pendingNodes--;
+                maybeAckUnit(u);
+                maybeResolveFinish();
+                wake();
+            };
+            src.start(at);
+            nextTime = at + n / STREAM_PCM_RATE;
+            if (!u.audioStarted) {
+                u.audioStarted = true;
+                const delay = Math.max(0, (at - ctx.currentTime) * 1000);
+                u.startTimer = setTimeout(() => {
+                    if (!canceled && !u.done) emit('audioStart', u);
+                }, delay);
+            }
+        }
+        function flushPlayBuf(u) {
+            if (!u.playBuf || !u.playBuf.length) return;
+            const bytes = u.playBuf;
+            u.playBuf = new Uint8Array(0);
+            u.started = true;
+            schedulePcmUnit(u, bytes);
+        }
+        function feedUnitPcm(u, bytes, isEnd) {
+            if (canceled) return;
+            if (bytes && bytes.length) {
+                if (u.meta && u.meta.capture) u.rawChunks.push(bytes);
+                let data = u.tail ? concatBytes(u.tail, bytes) : bytes;
+                if (data.length & 1) { u.tail = data.slice(data.length - 1); data = data.slice(0, data.length - 1); }
+                else u.tail = null;
+                if (data.length) {
+                    u.byteCount += data.length;
+                    u.playBuf = concatBytes(u.playBuf, data);
+                }
+            }
+            if (isEnd) u.audioEnded = true;
+            if (!u.started) {
+                if (isEnd || u.byteCount >= STREAM_PREROLL_BYTES) flushPlayBuf(u);
+            } else {
+                flushPlayBuf(u);
+            }
+            if (isEnd) {
+                if (u.tail && u.tail.length) u.tail = null; // 最后半个采样点丢弃
+                maybeAckUnit(u);
+            }
+        }
+        function finalizeUnit(u, info) {
+            if (u.done) return;
+            u.done = true;
+            if (u.startTimer) { clearTimeout(u.startTimer); u.startTimer = null; }
+            let blob = null;
+            if (u.meta && u.meta.capture) {
+                if (u.captureBlobOverride) blob = u.captureBlobOverride;
+                else if (u.legacyBlobs && u.legacyBlobs.length) blob = new Blob(u.legacyBlobs, { type: u.legacyBlobs[0].type || 'audio/mpeg' });
+                else if (u.rawChunks && u.rawChunks.length) blob = pcmChunksToWavBlob(u.rawChunks, STREAM_PCM_RATE);
+            }
+            ack = Math.max(ack, u.k);
+            emit('end', u, { blob: blob, failed: !!(info && info.failed) });
+            maybeResolveFinish();
+            wake();
+        }
+        function maybeAckUnit(u) {
+            if (canceled || u.done) return;
+            if (u.audioEnded && u.pending === 0) finalizeUnit(u);
+        }
+
+        async function runStreamUnit(u) {
+            const text = stripMarkers(u.text);
+            if (!text) { u.audioEnded = true; finalizeUnit(u); return; }
+            await maybeStartBed(u);
+            let gotAny = false;
+            const ctrl = new AbortController();
+            activeCtrl = ctrl;
+            try {
+                await minimaxT2AStream(cfg, {
+                    model: model,
+                    text: text,
+                    stream: true,
+                    stream_options: { exclude_aggregated_audio: true },
+                    voice_setting: { voice_id: voiceId, speed: 1.0, vol: 1.0, pitch: 0 },
+                    audio_setting: { sample_rate: STREAM_PCM_RATE, bitrate: 128000, format: 'pcm', channel: 1 }
+                }, (bytes) => {
+                    if (canceled) return;
+                    gotAny = true;
+                    feedUnitPcm(u, bytes, false);
+                }, ctrl.signal);
+                checkCanceled();
+                if (!gotAny) throw new Error('语音流没有返回音频');
+                feedUnitPcm(u, new Uint8Array(0), true);
+            } catch (e) {
+                if (isAbortError(e) || canceled) return;
+                if (!gotAny && u.scheduledChunks === 0) throw e; // 还没出声：交给上层回退整句合成
+                console.warn('[stream-voice] 语音流中断，按已收部分收尾:', e);
+                u.streamIncomplete = true;
+                feedUnitPcm(u, new Uint8Array(0), true);
+            } finally {
+                if (activeCtrl === ctrl) activeCtrl = null;
+            }
+        }
+
+        async function runBlobUnit(u) {
+            const clean = stripMarkers(u.text);
+            if (!clean) { u.audioEnded = true; finalizeUnit(u); return; }
+            await maybeStartBed(u);
+            const blob = await synthBytes(clean, characterId);
+            if (canceled) return;
+            if (!blob || !blob.size) throw new Error('语音合成失败');
+            if (u.meta && u.meta.capture) u.captureBlobOverride = blob;
+            if (!ctx) throw new Error('当前环境不支持音频播放');
+            const arr = await blob.arrayBuffer();
+            const audioBuf = await new Promise((resolve, reject) => {
+                try { ctx.decodeAudioData(arr.slice(0), resolve, reject); } catch (e) { reject(e); }
+            });
+            if (canceled) return;
+            const at = Math.max(nextTime, ctx.currentTime + STREAM_SCHEDULE_LEAD);
+            const src = ctx.createBufferSource();
+            src.buffer = audioBuf; src.connect(ctx.destination);
+            u.pending++; pendingNodes++; u.nodes.add(src); u.scheduledChunks++;
+            if (!u.audioStarted) {
+                u.audioStarted = true;
+                const delay = Math.max(0, (at - ctx.currentTime) * 1000);
+                u.startTimer = setTimeout(() => { if (!canceled && !u.done) emit('audioStart', u); }, delay);
+            }
+            src.onended = () => {
+                try { u.nodes.delete(src); } catch (e) {}
+                if (canceled) return;
+                u.pending--; pendingNodes--;
+                maybeAckUnit(u); maybeResolveFinish(); wake();
+            };
+            src.start(at);
+            nextTime = at + audioBuf.duration;
+            u.audioEnded = true;
+            maybeAckUnit(u);
+        }
+
+        function waitAudioFinished(a) {
+            return new Promise(resolve => {
+                let done = false, iv = null, tm = null;
+                const fin = () => { if (done) return; done = true; if (iv) clearInterval(iv); if (tm) clearTimeout(tm); resolve(); };
+                if (!a || typeof a.addEventListener !== 'function') return fin();
+                if (a.ended) return fin();
+                try { a.addEventListener('ended', fin, { once: true }); } catch (e) {}
+                iv = setInterval(() => { if (a.ended || canceled) fin(); }, 120);
+                tm = setTimeout(fin, 180000);
+            });
+        }
+
+        async function runLegacyUnit(u) {
+            while (pendingNodes > 0 && !canceled) await waitWake();
+            checkCanceled();
+            u.legacyBlobs = [];
+            const prevHook = _captureHook;
+            if (u.meta && u.meta.capture) setCaptureHook(b => { if (b) u.legacyBlobs.push(b); });
+            legacyRunning = true;
+            try {
+                const lastAudio = await speakSequence(u.text, characterId);
+                if (!u.audioStarted) { u.audioStarted = true; emit('audioStart', u); }
+                await waitAudioFinished(lastAudio);
+            } finally {
+                legacyRunning = false;
+                bedStarted = false;
+                setCaptureHook(prevHook);
+            }
+            checkCanceled();
+            u.audioEnded = true;
+            u.pending = 0;
+            finalizeUnit(u);
+        }
+
+        async function pump() {
+            if (pumping) return;
+            pumping = true;
+            try {
+                while (!canceled) {
+                    const u = units.find(x => !x.processed);
+                    if (!u) break;
+                    if (u.k > ack + STREAM_MAX_LEAD_UNITS) { await waitWake(); continue; }
+                    u.processed = true;
+                    emit('start', u);
+                    try {
+                        if (hasShotMarker(u.text) || ASMR_MARK.test(String(u.text || ''))) {
+                            await runLegacyUnit(u);
+                        } else if (mmReady) {
+                            try {
+                                await runStreamUnit(u);
+                            } catch (e) {
+                                if (isAbortError(e) || canceled) break;
+                                console.warn('[stream-voice] 流式合成失败，改整句兜底:', e);
+                                await runBlobUnit(u);
+                            }
+                        } else {
+                            await runBlobUnit(u);
+                        }
+                    } catch (e) {
+                        if (isAbortError(e) || canceled) break;
+                        console.warn('[stream-voice] 语音合成失败:', e);
+                        emit('error', u, { error: e });
+                        u.pending = 0;
+                        finalizeUnit(u, { failed: true });
+                    }
+                    wake();
+                }
+            } finally {
+                pumping = false;
+            }
+            maybeResolveFinish();
+        }
+
+        return {
+            enqueue: function (text, meta) {
+                if (canceled) return null;
+                const unit = {
+                    k: ++nextK, text: String(text == null ? '' : text), meta: meta || {},
+                    processed: false, done: false, started: false, audioStarted: false, audioEnded: false,
+                    pending: 0, scheduledChunks: 0, byteCount: 0, nodes: new Set(),
+                    rawChunks: [], playBuf: new Uint8Array(0), tail: null, startTimer: null,
+                    captureBlobOverride: null, legacyBlobs: null
+                };
+                units.push(unit);
+                pump();
+                return unit.k;
+            },
+            finish: function () {
+                closed = true;
+                pump();
+                return new Promise(resolve => {
+                    finishWaiters.push(function () {
+                        if (bedStarted) {
+                            bedStarted = false;
+                            setTimeout(() => { if (!canceled) { try { stopBed(false); } catch (e) {} } }, 1000);
+                        }
+                        resolve();
+                    });
+                    maybeResolveFinish();
+                });
+            },
+            cancel: function () {
+                if (canceled) return;
+                canceled = true;
+                if (activeCtrl) { try { activeCtrl.abort(); } catch (e) {} activeCtrl = null; }
+                if (legacyRunning) { try { stop(); } catch (e) {} }
+                if (bedStarted) { bedStarted = false; try { stopBed(true); } catch (e) {} }
+                units.forEach(u => {
+                    if (u.startTimer) { clearTimeout(u.startTimer); u.startTimer = null; }
+                    u.nodes.forEach(src => { try { src.onended = null; src.stop(); } catch (e) {} });
+                    u.nodes.clear();
+                    u.pending = 0;
+                });
+                pendingNodes = 0;
+                const ws = waiters; waiters = [];
+                ws.forEach(fn => { try { fn(); } catch (e) {} });
+                const fw = finishWaiters; finishWaiters = [];
+                fw.forEach(fn => { try { fn(); } catch (e) {} });
+            },
+            get pendingAudio() { return pendingNodes; },
+            get acked() { return ack; }
+        };
+    }
+
+    window.MinimaxVoice = { speak, speakSequence, playSfx, needsSequence, planVoice, bedForStore, stripMarkers, ambEnabled, stop, stopBedSoft: stopBed, playBedStored: startBed, resolveVoiceId, resolveEngine, resolveElVoiceId, load, save, getCachedAudio, putCachedAudio, purgeVoiceCache, persistToMessage, genVoiceStale, listSfx, addSfx, delSfx, setCaptureHook, setPlaybackHook, saveVoiceSettingsFromUI, saveElevenLabsFromUI, synthBytes, unlockStreamAudio, canStreamVoice, createStreamPlayer, pcmChunksToWavBlob };
 })();

@@ -2396,23 +2396,29 @@
     white-space: nowrap;
 }
 
-/* 胶囊内按钮：纯图标，无底色无边框 */
+/* 胶囊内按钮：纯图标，无底色无边框；按下反馈与同页返回按钮一致（缩放 .95 + 浅灰底） */
 .ms-capsule-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     border: none;
-    border-radius: 999px;
+    border-radius: 12px;
     padding: 10px;
     background: none;
     color: #1c1c1e;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+    transition: transform 0.16s cubic-bezier(0.22, 0.9, 0.25, 1), background-color 0.16s ease, opacity 0.15s;
 }
 
 .ms-capsule-btn svg { width: 18px; height: 18px; display: block; }
-.ms-capsule-btn:active { transform: scale(0.92); }
+.ms-capsule-btn:active,
+.ms-capsule-btn.is-pressing { transform: scale(0.95); }
+#multi-select-bar .ms-capsule-btn:active,
+#multi-select-bar .ms-capsule-btn.is-pressing { background: rgba(28, 28, 30, 0.07); }
 .ms-capsule-btn:disabled { opacity: 0.4; pointer-events: none; }
 .ms-capsule-btn.ms-danger { background: none; box-shadow: none; }
 .ms-capsule-btn.ms-primary { background: none; border: none; box-shadow: none; }
@@ -3074,6 +3080,12 @@
     object-fit: cover;
     display: inline-block;
     vertical-align: middle;
+}
+
+/* AirDrop 弹窗/接收胶囊：避开顶部刘海、灵动岛安全区，整体往下挪 */
+#airdrop-modal {
+    padding-top: 64px !important;
+    padding-top: max(64px, calc(env(safe-area-inset-top, 0px) + 24px)) !important;
 }
 
 /* AirDrop 折叠状态 */

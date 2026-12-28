@@ -342,8 +342,22 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         }
     }
 
+    let _readReplyBatchKey = '';
     if (!isBackground) {
         isGenerating = true;
+        // 在前台聊天页里触发的这轮回复：整轮（含拆条延迟落地的后续气泡）都算已读，
+        // 用户中途返回列表也不会给这轮回复累计未读/弹顶栏通知。
+        const _roomEl = document.getElementById('chat-room-screen');
+        const _roomVisible = !!(_roomEl && _roomEl.classList.contains('active'));
+        const _cView = (window.CMode && typeof window.CMode.isViewingChat === 'function')
+            ? window.CMode.isViewingChat(chatId) : null;
+        const _sameChat = chatId === currentChatId && chatType === currentChatType;
+        const _viewingAtStart = (_cView !== null) ? (_cView === true && _sameChat) : (_sameChat && _roomVisible);
+        if (_viewingAtStart) {
+            _readReplyBatchKey = chatType + ':' + chatId;
+            window.__mieReadReplyBatches = window.__mieReadReplyBatches || new Set();
+            window.__mieReadReplyBatches.add(_readReplyBatchKey);
+        }
         if (typeof getReplyBtn !== 'undefined' && getReplyBtn) getReplyBtn.disabled = true;
         if (typeof regenerateBtn !== 'undefined' && regenerateBtn) regenerateBtn.disabled = true;
         const typingName = chatType === 'private' ? (chat.remarkName || chat.name || '') : (chat.name || '');
@@ -672,6 +686,17 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 console.warn('[镜像输入框] 提示词注入失败', e);
                 _mirrorTurn = null;
             }
+        }
+
+        // 用户思考（附言）：只在本轮最后一条真实用户消息后附加存在标记，正文绝不出现在初始请求里
+        let userThoughtRound = { attached: false };
+        if (chatType === 'private' && window.MieUserThought) {
+            try {
+                userThoughtRound = window.MieUserThought.attachMarkerToLastUser(historySlice) || userThoughtRound;
+                if (userThoughtRound.attached) {
+                    systemPrompt += '\n\n' + window.MieUserThought.buildSystemHint(userThoughtRound.messageId);
+                }
+            } catch (e) { console.warn('[用户思考] 本轮存在标记拼接失败', e); }
         }
 
         // === CoT 统一解析（OpenAI 兼容与 Gemini 两条链路共用同一套开关/文本） ===
@@ -1196,8 +1221,8 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         logText += "============================================";
         console.log(logText);
 
-        const endpoint = buildApiEndpoint(url, provider, model, getRandomValue(key), true);
-        const headers = (provider === 'gemini') ? {'Content-Type': 'application/json'} : {
+        let endpoint = buildApiEndpoint(url, provider, model, getRandomValue(key), true);
+        let headers = (provider === 'gemini') ? {'Content-Type': 'application/json'} : {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${key}`
         };
@@ -1359,6 +1384,9 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                         'Content-Type': 'application/json',
                         Authorization: `Bearer ${key}`
                     };
+                    // 用户思考续写循环还会复用 endpoint / headers，这里同步切到主 API
+                    endpoint = _fbEndpoint;
+                    headers = _fbHeaders;
                     response = await fetch(_fbEndpoint, {
                         method: 'POST',
                         headers: _fbHeaders,
@@ -1384,6 +1412,127 @@ async function getAiReply(chatId, chatType, isBackground = false) {
                 error.response = response;
                 throw error;
             }
+        }
+
+        // === 用户思考（附言）按需读取闭环：仅当本轮最后一条用户消息带有存在标记时进入 ===
+        // 初始请求只含存在标记，不含正文；模型输出 [[OPS_READ:...]] → 本地读取 → 结果作为工具结果续写 → 只展示最终正文
+        if (userThoughtRound && userThoughtRound.attached && window.MieUserThought) {
+            const UT = window.MieUserThought;
+            const _utRunStart = Date.now();
+            const _utMaxToolRounds = 2;      // 最多执行 2 轮工具读取（初始响应 + 2 次续写）
+            const _utMaxTotalMs = 15000;     // 工具循环总时长上限
+
+            // 只把响应解析成原始文本/原生思考，不落地成聊天气泡
+            const _utConsumeResponse = async (resp) => {
+                if (streamEnabled) {
+                    const r = await processStream(resp, chat, provider, chatId, chatType, isBackground, _cotRequestOn, null, true);
+                    return r || { empty: true, fullResponse: '', fullReasoning: '' };
+                }
+                let result;
+                try {
+                    result = await resp.json();
+                } catch (e) {
+                    const text = await resp.text().catch(() => '');
+                    console.error('Failed to parse JSON:', text ? text.substring(0, 120) : '');
+                    throw new Error(`API返回了非JSON格式数据 (可能是网页HTML)。请检查API地址是否正确。原始内容开头: ${(text || '').substring(0, 50)}...`);
+                }
+                let fr = '', nr = '';
+                if (provider === 'gemini') {
+                    const _parts = result.candidates?.[0]?.content?.parts || [];
+                    _parts.forEach(p => {
+                        if (p && p.thought && typeof p.text === 'string') nr += p.text;
+                        else if (p && typeof p.text === 'string') fr += p.text;
+                    });
+                    if (!_parts.length) fr = result.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                } else {
+                    const _msg = (result.choices || [])[0]?.message || {};
+                    fr = _msg.content || '';
+                    const _r = _msg.reasoning_content || _msg.reasoning || '';
+                    if (typeof _r === 'string') nr = _r;
+                }
+                if (_cotRequestOn && fr && !fr.trim().startsWith('<thinking>') && !fr.trim().startsWith('<think>')) {
+                    if (fr.includes('</thinking>') || fr.includes('</think>')) fr = '<thinking>' + fr;
+                }
+                return { empty: (!String(fr || '').trim() && !String(nr || '').trim()), fullResponse: fr, fullReasoning: nr };
+            };
+
+            let _utRes = await _utConsumeResponse(response);
+            if (_utRes && _utRes.empty && !isBackground) {
+                if (_cotPrefillUsed && !_cotFallbackTried) {
+                    _cotFallbackTried = true;
+                    console.warn('[CoT] 流式返回为空，去掉 assistant 预填后重试一次');
+                    _stripCotPrefill();
+                    const _retryResp = await _fetchOnce();
+                    if (_retryResp.ok) {
+                        _utRes = await _utConsumeResponse(_retryResp);
+                    } else {
+                        _utRes = { empty: true, fullResponse: '', fullReasoning: '' };
+                    }
+                }
+            }
+
+            let _utRounds = 0;
+            while (_utRes && !_utRes.empty && UT.hasToolCalls(_utRes.fullResponse)
+                && _utRounds < _utMaxToolRounds && (Date.now() - _utRunStart) < _utMaxTotalMs) {
+                _utRounds++;
+                const _utCalls = UT.extractToolCalls(_utRes.fullResponse);
+                const _utResults = UT.executeToolCalls(chat, _utCalls, {
+                    onSeen: (m) => { try { UT.refreshBubbleForMessage(m.id, m); } catch (e) { /* 忽略 */ } }
+                });
+                const _utToolText = UT.formatToolResults(_utResults);
+
+                if (Array.isArray(requestBody.messages)) {
+                    let rawAsst = _utRes.fullResponse;
+                    const _lastMsg = requestBody.messages[requestBody.messages.length - 1];
+                    if (_lastMsg && _lastMsg.role === 'assistant' && typeof _lastMsg.content === 'string' && _lastMsg.content.trim() === '<thinking>') {
+                        rawAsst = _lastMsg.content + rawAsst;
+                        requestBody.messages.pop();
+                    }
+                    requestBody.messages.push({ role: 'assistant', content: rawAsst });
+                    requestBody.messages.push({ role: 'user', content: _utToolText });
+                } else if (Array.isArray(requestBody.contents)) {
+                    requestBody.contents.push({ role: 'model', parts: [{ text: _utRes.fullResponse }] });
+                    requestBody.contents.push({ role: 'user', parts: [{ text: _utToolText }] });
+                }
+
+                // 续写请求绝不打印请求体日志，避免思考正文进入控制台
+                response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(requestBody),
+                    signal: _abortCtrl ? _abortCtrl.signal : undefined
+                });
+                if (!response.ok) {
+                    let _utErrText = '';
+                    try { _utErrText = await response.text(); } catch (e) { _utErrText = ''; }
+                    const _utError = new Error(`API Error: ${response.status} ${_utErrText}`);
+                    _utError.response = response;
+                    throw _utError;
+                }
+                _utRes = await _utConsumeResponse(response);
+            }
+
+            let _utFinal = _utRes && !_utRes.empty ? UT.sanitizeAssistantOutput(_utRes.fullResponse) : '';
+            // 本轮若因 CoT 预填吃掉了开头，补全后再做一次清理（清理不会破坏正常内容）
+            if (!String(_utFinal || '').trim()) {
+                if (typeof showToast === 'function') showToast('AI 返回了空回复，请重试或检查模型/接口');
+                return;
+            }
+            if (_mirrorTurn) {
+                try {
+                    _mirrorTurn.setCompat(true);
+                    _utFinal = _mirrorTurn.feed(_utFinal) + _mirrorTurn.finish();
+                    if (!String(_utFinal || '').trim()) {
+                        const _fb = _mirrorTurn.fallbackText();
+                        if (_fb) _utFinal = _fb;
+                    }
+                    await _mirrorTurn.beforeReplyRender();
+                } catch (mirrorErr) { console.warn('[镜像输入框] 兼容模式解析失败', mirrorErr); }
+            }
+            await handleAiReplyContent(_utFinal, chat, chatId, chatType, isBackground, (_utRes && _utRes.fullReasoning) || '');
+            if (_mirrorTurn) { try { _mirrorTurn.afterReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 轨迹保存失败', mirrorErr); } }
+            notifyAltChatActivity(chat, chatType);
+            return;
         }
         
         if (streamEnabled) {
@@ -1486,6 +1635,12 @@ async function getAiReply(chatId, chatType, isBackground = false) {
         } else if (!isBackground) showApiError(error);
         else console.error("Background Auto-Reply Error:", error);
     } finally {
+        if (_readReplyBatchKey && window.__mieReadReplyBatches) {
+            window.__mieReadReplyBatches.delete(_readReplyBatchKey);
+            if (!window.__mieReadReplyBatches.size) {
+                try { delete window.__mieReadReplyBatches; } catch (e) { /* ignore */ }
+            }
+        }
         if (_abortCtrl && activeReplyAbortController === _abortCtrl) activeReplyAbortController = null;
         try {
             if (_mirrorTurn && !_mirrorTurn.isDone()) _mirrorTurn.abort();
@@ -1507,7 +1662,7 @@ async function getAiReply(chatId, chatType, isBackground = false) {
     }
 }
 
-async function processStream(response, chat, apiType, targetChatId, targetChatType, isBackground = false, cotRequestOn = false, mirrorTurn = null) {
+async function processStream(response, chat, apiType, targetChatId, targetChatType, isBackground = false, cotRequestOn = false, mirrorTurn = null, deferFinalize = false) {
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let fullResponse = "", fullReasoning = "", accumulatedChunk = "";
     let _mirrorFinished = false;
@@ -1625,13 +1780,17 @@ async function processStream(response, chat, apiType, targetChatId, targetChatTy
     }
 
     // ===================
+    if (deferFinalize) {
+        // 用户思考工具循环：先只把原始文本交回 getAiReply，等读取/续写完成后再统一落地成聊天气泡
+        return { empty: false, fullResponse, fullReasoning };
+    }
     if (mirrorTurn) {
         try { await mirrorTurn.beforeReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 流式收尾失败', mirrorErr); }
     }
     await handleAiReplyContent(fullResponse, chat, targetChatId, targetChatType, isBackground, fullReasoning);
     if (mirrorTurn) { try { mirrorTurn.afterReplyRender(); } catch (mirrorErr) { console.warn('[镜像输入框] 轨迹保存失败', mirrorErr); } }
     notifyAltChatActivity(chat, targetChatType);
-    return { empty: false };
+    return { empty: false, fullResponse, fullReasoning };
 }
 
 // 提取 markdown 格式的思维链（**标题** 段落 模式），返回 { thinking, response } 或 null
@@ -1954,6 +2113,10 @@ async function handleAiReplyContent(fullResponse, chat, targetChatId, targetChat
     /* 兜底：不管走哪条链路，镜像输入框的协议区块都不能进正常消息/触发器 */
     if (window.MieMirrorTyping && typeof window.MieMirrorTyping.stripResidual === 'function') {
         try { fullResponse = window.MieMirrorTyping.stripResidual(fullResponse); } catch (e) { /* 解析失败时保留原文 */ }
+    }
+    /* 用户思考：工具调用标记/存在标记精确回声都不能进正文、存档或历史回放 */
+    if (window.MieUserThought && typeof window.MieUserThought.sanitizeAssistantOutput === 'function') {
+        try { fullResponse = window.MieUserThought.sanitizeAssistantOutput(fullResponse); } catch (e) { /* 忽略 */ }
     }
     const rawResponse = fullResponse;
 

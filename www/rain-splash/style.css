@@ -53,7 +53,7 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--safe-top, 0px) + env(safe-area-inset-top, 0px) + clamp(58px, 13%, 120px));
+  top: calc(var(--safe-top, 0px) + env(safe-area-inset-top, 0px) + clamp(26px, 9%, 88px));
   z-index: 3;
   pointer-events: none;
   display: flex;
@@ -79,7 +79,7 @@ body {
   line-height: 1.4;
   letter-spacing: .3px;
   color: rgba(255, 255, 255, .96);
-  text-shadow: 0 1px 14px rgba(0, 0, 0, .38);
+  text-shadow: none;
 }
 
 /* iOS 锁屏默认文字时钟：实心白色（或所选颜色）SF Pro 粗体，不使用液态玻璃 */
@@ -92,7 +92,7 @@ body {
   letter-spacing: -1px;
   color: rgba(255, 255, 255, .8);
   -webkit-text-fill-color: currentColor;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, .32);
+  text-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

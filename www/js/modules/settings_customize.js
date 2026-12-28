@@ -2261,10 +2261,13 @@ function renderCustomizeForm() {
             if (!panel) return;
             // 开关未开时强制隐藏；开关打开才根据展开状态决定
             if (!this._isEnabled()) {
-                panel.style.display = 'none';
                 this._expanded = false;
+                panel.classList.remove('is-open');
+                panel.style.display = 'none';
             } else {
-                panel.style.display = this._expanded ? '' : 'none';
+                const open = !!this._expanded;
+                panel.classList.toggle('is-open', open);
+                panel.style.display = open ? '' : 'none';
             }
             this._updateArrow();
         },
@@ -2843,7 +2846,11 @@ function renderCustomizeForm() {
             }
         };
         const syncPanel = () => {
-            if (panel) panel.style.display = (sw.checked && expanded) ? '' : 'none';
+            const open = !!(sw.checked && expanded);
+            if (panel) {
+                panel.classList.toggle('is-open', open);
+                panel.style.display = open ? '' : 'none';
+            }
             updateArrow();
         };
 
@@ -3023,7 +3030,10 @@ function renderCustomizeForm() {
         window.MagicFxUI = {
             toggleExpand: function () {
                 expanded = !expanded;
-                cfg.style.display = expanded ? '' : 'none';
+                if (cfg) {
+                    cfg.classList.toggle('is-open', expanded);
+                    cfg.style.display = expanded ? '' : 'none';
+                }
                 syncArrow();
                 // 展开才建预览（省性能），收起就销毁
                 if (expanded) { syncControls(); ensurePreview(); ensureCbPreview(); } else { destroyPreview(); destroyCbPreview(); }

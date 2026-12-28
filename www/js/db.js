@@ -531,7 +531,7 @@ const globalSettingKeys = [
     'aVoiceIconStyle', 'aVoiceStrands',
     'aSendStyle', 'aSlingOptions', 'aSlingSizeV2', 'aSlingWellV3', 'aSlingAccentV4', 'aSlingWellV5',
     'mailboxLetters', 'wallet', 'cardPools', 'cardDrawPrefs',
-    'communityMoments', 'communityGroups', 'communitySettings', 'wxEmojiRecent', 'kaomojiData', 'jjwxcStickerPack',
+    'communityMoments', 'communityGroups', 'communitySettings', 'communityWallpaper', 'wxEmojiRecent', 'kaomojiData', 'jjwxcStickerPack',
     'weatherFx', 'worldBookTimedState', 'wbCategories', 'clickEffect',
     'coupleSpace',
     'customGames', 'gameSaves',
@@ -737,6 +737,7 @@ var db = {
     customGames: [],   // 游戏大厅：导入的本地小游戏
     gameSaves: {},     // 游戏大厅：每个游戏的存档
     wallpaper: 'https://i.postimg.cc/W4Z9R9x4/ins-1.jpg',
+    communityWallpaper: '',
     myStickers: [],
     homeScreenMode: 'day',
     cModeTheme: 'day',             // WeChat(C)模式自己的日间/夜间开关，和全局 homeScreenMode 互不影响
@@ -1687,6 +1688,7 @@ const loadDataOnce = async () => {
             communityMoments: [],
             communityGroups: [],
             communitySettings: {},
+            communityWallpaper: '',
             wxEmojiRecent: [],
             kaomojiData: [],
             jjwxcStickerPack: null,

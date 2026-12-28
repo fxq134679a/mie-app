@@ -394,35 +394,33 @@ async function generateTagsFromDescription(chat, messageId) {
 
     console.log('【生图 LLM 预设请求参数】:\n' + messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n------------------------\n\n'));
 
-    const requestBody = {
-        model: model,
-        messages: messages,
-        stream: false,
-        temperature: apiConfig.temperatureEnabled !== false && Number.isFinite(Number(apiConfig.temperature))
-            ? Number(apiConfig.temperature)
-            : 0.7
-    };
-
-    if (provider === 'gemini') {
-        requestBody.contents = [{role: 'user', parts: [{text: `<参考资料>\n${contextText}\n</参考资料>\n请根据参考资料中最后一条消息的画面描述，结合前文语境，生成英文提示词标签。直接输出转换后的英文标签。` + extraAsk}]}];
-        requestBody.system_instruction = {parts: [{text: messages[0].content}]}; // Fix: use messages[0].content instead of undefined systemPrompt
-        delete requestBody.messages;
+    const requestOpts = {};
+    if (apiConfig.temperatureEnabled !== false && Number.isFinite(Number(apiConfig.temperature))) {
+        requestOpts.temperature = Number(apiConfig.temperature);
     }
-
-    const endpoint = buildApiEndpoint(url, provider, model, getRandomValue(key), false);
-    const headers = (provider === 'gemini') ? {'Content-Type': 'application/json'} : {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`
-    };
-
-    const response = await fetch(endpoint, {
+    // 复用主聊天统一的请求构造：Gemini 只传 contents/system_instruction/generationConfig，
+    // 不再把 model/stream/temperature 这些 OpenAI 字段一起塞进 Gemini 请求导致 400；
+    // 关闭温度设置时也不再强行带 temperature。
+    const req = buildChatApiRequest(apiConfig, messages, requestOpts);
+    const response = await fetch(req.endpoint, {
         method: 'POST',
-        headers: headers,
-        body: JSON.stringify(requestBody)
+        headers: req.headers,
+        body: JSON.stringify(req.requestBody)
     });
 
     if (!response.ok) {
-        throw new Error(`LLM API 请求失败 (${response.status})`);
+        let detail = '';
+        try {
+            const raw = await response.text();
+            try {
+                const errJson = JSON.parse(raw);
+                detail = (errJson && (errJson.error?.message || errJson.message || errJson.msg)) || raw;
+            } catch (_) {
+                detail = raw;
+            }
+        } catch (_) { }
+        detail = String(detail || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        throw new Error(`LLM API 请求失败 (${response.status})${detail ? '：' + detail : ''}`);
     }
 
     const data = await response.json();

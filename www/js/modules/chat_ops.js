@@ -1104,6 +1104,19 @@ function recalculateChatStatus(chat) {
 (function setupMultiSelectBarDelegation() {
     if (window.__msBarDelegation) return;
     window.__msBarDelegation = true;
+    // 多选悬浮栏按钮按下反馈：与同页左上角返回一致的按压缩放（scale .95 / .16s）
+    const msPressClear = () => {
+        const pressed = document.querySelectorAll('#multi-select-bar .is-pressing');
+        for (let i = 0; i < pressed.length; i++) pressed[i].classList.remove('is-pressing');
+    };
+    document.addEventListener('pointerdown', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('#delete-selected-btn, #favorite-selected-btn') : null;
+        if (!btn) return;
+        msPressClear();
+        btn.classList.add('is-pressing');
+    }, { passive: true });
+    document.addEventListener('pointerup', msPressClear, { passive: true });
+    document.addEventListener('pointercancel', msPressClear, { passive: true });
     // 长按计时器：pointerdown 起表，0.6s 触发真·全选
     document.addEventListener('pointerdown', (e) => {
         const t = e.target;
@@ -1128,6 +1141,7 @@ function recalculateChatStatus(chat) {
     document.addEventListener('click', (e) => {
         const t = e.target;
         if (!t || !t.closest) return;
+        msPressClear();
         if (t.closest('#delete-selected-btn')) {
             deleteSelectedChatMessages();
         } else if (t.closest('#favorite-selected-btn')) {

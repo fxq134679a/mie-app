@@ -50,6 +50,8 @@ const VideoCallModule = {
         userRecStarting: null, // startUserRecording 的进行中 Promise（避免录音还没开好就被停）
         aiTimers: [], // 通话中角色分段消息的定时器（挂断时统一清掉）
         pendingAiTimers: 0, // 还没登场的角色分段消息数（期间不要抢麦）
+        streamTurnId: 0, // 流式语音轮次号：挂断/重来后旧轮的迟到回调一律作废
+        streamSession: null, // 当前轮流式语音播放器
         wxVoice: false, // 微信模式（C 模式）语音通话：改用真实微信通话皮肤
         wxSpeakerOn: false, // 微信通话页：扬声器开关（仅样式状态）
         wxMicOn: true, // 微信通话页：麦克风开关（默认显示麦克风已开，贴合真实微信）
@@ -734,6 +736,13 @@ const VideoCallModule = {
         }
         this.hideCallTypeModal();
         this._endingCall = false;
+        // 新一轮通话：清掉上一轮可能残留的流式语音，并趁点击手势解锁 WebAudio 播放
+        if (this.state.streamSession) {
+            try { this.state.streamSession.cancel(); } catch (e) {}
+            this.state.streamSession = null;
+        }
+        this.state.streamTurnId++;
+        if (window.MinimaxVoice && window.MinimaxVoice.unlockStreamAudio) window.MinimaxVoice.unlockStreamAudio();
         this.state.callType = type;
         this.state.wxVoice = (type === 'voice' && document.body.classList.contains('c-mode'));
         this.state.wxSpeakerOn = false;
@@ -1262,6 +1271,9 @@ const VideoCallModule = {
         if (callScene && window.LivlivCall) {
             callScene.addEventListener('pointerdown', () => window.LivlivCall.unlock(), { passive: true });
         }
+        if (callScene && window.MinimaxVoice && window.MinimaxVoice.unlockStreamAudio) {
+            callScene.addEventListener('pointerdown', () => window.MinimaxVoice.unlockStreamAudio(), { passive: true });
+        }
     },
 
     toggleSelfCamera: async function(on) {
@@ -1592,6 +1604,105 @@ const VideoCallModule = {
         this.triggerAiReply();
     },
 
+    /* 把流式生成的台词按 [画面/环境/动作/声音：内容] 实时切成块；括号、冒号被网络切成两半也能等齐再发 */
+    createCallReplyParser: function(onBlock) {
+        let buf = '';
+        let emittedAny = false;
+        const emitBlock = (tag, content) => {
+            const t = String(tag || '').trim();
+            const c = String(content || '').trim();
+            if (!c) return;
+            emittedAny = true;
+            onBlock(t, c);
+        };
+        const drain = (final) => {
+            while (true) {
+                const start = buf.indexOf('[');
+                if (start === -1) {
+                    if (final) {
+                        const leftover = buf.trim();
+                        buf = '';
+                        if (leftover && !emittedAny) emitBlock('声音', leftover);
+                    } else if (buf.length > 400) {
+                        buf = buf.slice(-1); // 括号外的散字不缓存太多
+                    }
+                    return;
+                }
+                if (start > 0) buf = buf.slice(start);
+                const rest = buf.slice(1);
+                const sepM = rest.match(/[：:]/);
+                if (!sepM) {
+                    if (final) { const t = rest.trim(); buf = ''; if (t && !emittedAny) emitBlock('声音', t); }
+                    return;
+                }
+                const sep = sepM.index;
+                const close = rest.indexOf(']', sep + 1);
+                if (close === -1) {
+                    if (final) {
+                        const tag = rest.slice(0, sep);
+                        const content = rest.slice(sep + 1);
+                        buf = '';
+                        emitBlock(tag, content);
+                    }
+                    return;
+                }
+                const tag = rest.slice(0, sep);
+                const content = rest.slice(sep + 1, close);
+                buf = rest.slice(close + 1);
+                emitBlock(tag, content);
+            }
+        };
+        return {
+            feed: (delta) => { if (delta) { buf += String(delta); drain(false); } },
+            finish: () => { drain(true); }
+        };
+    },
+
+    queueStreamSpeech: function(index, msgType, content) {
+        const chat = this.state.currentChat;
+        if (!chat || msgType !== 'voice' || !content) return;
+        const session = this.state.streamSession;
+        if (!session) { this.maybeSpeakAiMessage(index, msgType, content); return; }
+        if (chat.charCallVoice && window.MinimaxVoice) {
+            this.state.ttsBusy++;
+            this.updateVoiceStatus();
+            if (window.AmbientSoundWatch) AmbientSoundWatch.pause(true);
+            const k = session.enqueue(content, {
+                index: index,
+                capture: !!(this.state.recordEnabled && this.state.callRecordId)
+            });
+            if (k == null) {
+                this.state.ttsBusy = Math.max(0, this.state.ttsBusy - 1);
+                this.updateVoiceStatus();
+            }
+        } else if (this.state.recordEnabled && this.state.callRecordId && window.MinimaxVoice) {
+            // 角色不开口但开了录音：静默合成，只存进通话记录（和旧逻辑一致）
+            window.MinimaxVoice.synthBytes(content, chat.id)
+                .then(blob => this.saveAiAudio(index, blob))
+                .catch(e => console.warn('通话录音合成失败:', e));
+        }
+    },
+
+    handleStreamVoiceEvent: function(ev, turnId) {
+        if (turnId !== this.state.streamTurnId) return;
+        const unit = ev.unit || {};
+        if (ev.type === 'end') {
+            if (unit.meta && typeof unit.meta.index === 'number') {
+                if (ev.blob) { try { this.saveAiAudio(unit.meta.index, ev.blob); } catch (e) {} }
+                this.state.ttsBusy = Math.max(0, this.state.ttsBusy - 1);
+                this.updateVoiceStatus();
+                if (this.state.ttsBusy <= 0 && this.state.isCallActive && window.AmbientSoundWatch) AmbientSoundWatch.pause(false);
+                if (this.state.ttsBusy <= 0) this.maybeResumeRealtime();
+            }
+        } else if (ev.type === 'error') {
+            console.warn('流式语音生成失败:', ev.error);
+            if (this._streamErrTurn !== turnId) {
+                this._streamErrTurn = turnId;
+                showToast('语音生成失败：' + ((ev.error && ev.error.message) || '未知错误'));
+            }
+        }
+    },
+
     triggerAiReply: async function() {
         if (!this.state.isCallActive) return;
         // 1. 检查是否正在生成 (优先提示)
@@ -1621,23 +1732,65 @@ const VideoCallModule = {
         // 添加处理中状态样式 (视觉反馈)
         avatar.classList.add('processing');
 
+        let activeSession = null;
+        let streamTurn = 0;
         try {
             if (typeof getCallReply === 'function') {
-                let fullText = "";
-                await getCallReply(this.state.currentChat, this.state.callType, this.state.currentCallContext, (chunk) => {
-                    fullText += chunk;
-                });
-                
-                if (fullText) {
-                    this.parseAndAddAiResponse(fullText);
+                const chat = this.state.currentChat;
+                const canStream = this.state.callType === 'voice' && !!chat &&
+                    window.MinimaxVoice && typeof window.MinimaxVoice.createStreamPlayer === 'function' &&
+                    typeof window.MinimaxVoice.canStreamVoice === 'function' &&
+                    window.MinimaxVoice.canStreamVoice(chat.id);
+                if (canStream) {
+                    streamTurn = ++this.state.streamTurnId;
+                    if (this._streamErrTurn !== streamTurn) this._streamErrTurn = null;
+                    let gotChunk = false;
+                    const parser = this.createCallReplyParser((tag, content) => {
+                        if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return;
+                        const msgType = (tag.includes('画面') || tag.includes('环境') || tag.includes('动作')) ? 'visual' : 'voice';
+                        const idx = this.addMessage('ai', msgType, content);
+                        this.queueStreamSpeech(idx, msgType, content);
+                    });
+                    const session = window.MinimaxVoice.createStreamPlayer({
+                        characterId: chat.id,
+                        onEvent: (ev) => this.handleStreamVoiceEvent(ev, streamTurn)
+                    });
+                    activeSession = session;
+                    this.state.streamSession = session;
+                    const returned = await getCallReply(chat, this.state.callType, this.state.currentCallContext, (chunk) => {
+                        if (streamTurn !== this.state.streamTurnId || !this.state.isCallActive) return;
+                        if (chunk) { gotChunk = true; parser.feed(chunk); }
+                    });
+                    if (streamTurn === this.state.streamTurnId && this.state.isCallActive) {
+                        if (!gotChunk && returned) parser.feed(returned);
+                        parser.finish();
+                        await session.finish(); // 等最后一句真正播完，才允许继续听/进入守夜
+                    }
+                } else {
+                    let fullText = "";
+                    await getCallReply(chat, this.state.callType, this.state.currentCallContext, (chunk) => {
+                        fullText += chunk;
+                    });
+                    if (fullText) {
+                        this.parseAndAddAiResponse(fullText);
+                    }
                 }
             }
         } catch (e) {
             console.error("AI Reply Error:", e);
+            if (activeSession) {
+                try { activeSession.cancel(); } catch (_) {}
+                if (this.state.streamSession === activeSession) this.state.streamSession = null;
+                this.state.ttsBusy = 0;
+                if (this.state.isCallActive && window.AmbientSoundWatch) AmbientSoundWatch.pause(false);
+            }
             showToast("信号连接失败");
         } finally {
             // 移除处理中状态样式
             if (avatar) avatar.classList.remove('processing');
+            if (activeSession && this.state.streamSession === activeSession) {
+                this.state.streamSession = null;
+            }
             this.state.isGenerating = false;
             this.state.isAiSpeaking = false;
             this.updateVoiceStatus();
@@ -2173,6 +2326,12 @@ const VideoCallModule = {
         (this.state.aiTimers || []).forEach(id => clearTimeout(id));
         this.state.aiTimers = [];
         this.state.pendingAiTimers = 0;
+        // 流式语音：停掉合成请求、已排程的音频块和迟到回调
+        this.state.streamTurnId++;
+        if (this.state.streamSession) {
+            try { this.state.streamSession.cancel(); } catch (e) {}
+            this.state.streamSession = null;
+        }
 
         // 等守夜原声片段写完盘（最多 3.5 秒），再停麦克风
         if (this.state.pendingClipSaves > 0) await this.waitForSoundClips();

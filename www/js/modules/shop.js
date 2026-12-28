@@ -850,38 +850,38 @@ async function handlePickupConfirm() {
     let found = false;
     let foundItemName = '';
 
-    // 遍历历史记录查找未提取的自提订单
-    // 格式: [A为B下单了：自提口令: xxx|金额|商品清单]
-    // 注意：口令匹配忽略大小写和空格
-    for (let i = chat.history.length - 1; i >= 0; i--) {
-        const msg = chat.history[i];
-        if (msg.role === 'assistant' && !msg.isPickedUp) {
-            const match = msg.content.match(/\[.*?为.*?下单了：自提口令:\s*(.*?)\|.*?\|(.*?)\]/);
-            if (match) {
-                const msgCode = match[1].trim();
-                const items = match[2].trim();
-                
-                if (msgCode.toLowerCase() === code.toLowerCase()) {
-                    // 匹配成功
-                    msg.isPickedUp = true;
-                    found = true;
-                    foundItemName = items;
-                    break; // 只提取最近的一单，或者全部提取？这里假设一次提取一单
-                }
-            }
+    // 遍历历史记录查找未提取的自提订单（TA 下的单、自己下的单都支持）
+    // 格式: [A为B下单了：自提口令: xxx|金额|商品清单]（带/不带外层消息包裹均可）
+    // 注意：口令匹配忽略大小写
+    const history = Array.isArray(chat.history) ? chat.history : [];
+    for (let i = history.length - 1; i >= 0; i--) {
+        const msg = history[i];
+        if (!msg || msg.isPickedUp || !msg.content) continue;
+        if (msg.role !== 'assistant' && msg.role !== 'user') continue;
+        const match = String(msg.content).match(/下单了[：:]\s*自提口令\s*[：:]\s*(.*?)\|.*?\|(.*?)\]/);
+        if (!match) continue;
+        const msgCode = match[1].trim();
+        const items = match[2].trim();
+        if (msgCode.toLowerCase() === code.toLowerCase()) {
+            // 匹配成功
+            msg.isPickedUp = true;
+            found = true;
+            foundItemName = items;
+            break; // 一次提取一单
         }
     }
 
     if (found) {
+        try { if (typeof syncShopOrders === 'function') syncShopOrders(); } catch (e) { console.warn('[shop] sync orders after pickup failed', e); }
         await saveData();
         document.getElementById('shop-pickup-modal').classList.remove('visible');
         input.value = '';
         
         // 刷新聊天界面以显示商品名
-        renderMessages(false, false); // 重新渲染，不强制滚动
+        if (typeof renderMessages === 'function') renderMessages(false, false); // 重新渲染，不强制滚动
         
-        // 弹窗提示成功
-        alert(`提取成功！\n你获得了：${foundItemName}`);
+        // 轻提示成功
+        showToast(`已提取：${foundItemName}`);
         
         // 可选：发送一条系统消息或用户消息确认
         // sendSystemMessage(`成功提取了 ${foundItemName}`);
@@ -1504,7 +1504,7 @@ function confirmPurchase() {
             if (!paid) { showToast('钱包余额不足'); return; }
         }
         // 创建订单记录
-        addOrder({
+        const order = addOrder({
             items: itemsStr,
             totalPrice: totalPrice.toFixed(2),
             deliveryType: deliveryName
@@ -1531,6 +1531,14 @@ function confirmPurchase() {
         if (input) {
             input.value = messageText;
             document.getElementById('send-message-btn').click();
+        }
+        // 把订单绑定到刚发出的那条聊天消息，后续代付结果/自提状态都能同步回收货页
+        const sentMsg = Array.isArray(chat.history)
+            ? [...chat.history].reverse().find(m => m && m.role === 'user' && String(m.content || '').includes(messageText))
+            : null;
+        if (sentMsg && sentMsg.id) {
+            order.sourceMsgId = sentMsg.id;
+            saveOrders();
         }
     };
 
@@ -1735,9 +1743,25 @@ function renderDeliveryPage() {
     }
     
     const ordersHtml = shopState.orders.map((order, index) => {
-        const statusIcon = order.status === 'delivered' ? '✅' : order.status === 'shipping' ? '🚚' : '📋';
-        const statusText = order.status === 'delivered' ? '已送达' : order.status === 'shipping' ? '配送中' : '待处理';
-        const statusColor = order.status === 'delivered' ? '#4CAF50' : order.status === 'shipping' ? '#2196F3' : '#FF9800';
+        const dt = String(order.deliveryType || '');
+        const isPickup = /自提/.test(dt);
+        const isPay = /代付/.test(dt);
+        let statusIcon = '📋', statusText = '待处理', statusColor = '#FF9800';
+        if (order.status === 'delivered') {
+            statusIcon = '✅'; statusText = isPickup ? '已提取' : '已送达'; statusColor = '#4CAF50';
+        } else if (order.status === 'rejected') {
+            statusIcon = '❌'; statusText = '已拒绝'; statusColor = '#E05A5A';
+        } else if (order.status === 'cancelled') {
+            statusIcon = '🚫'; statusText = '已取消'; statusColor = '#999';
+        } else if (isPay && order.status === 'pending') {
+            statusIcon = '⏳'; statusText = '等待TA付款'; statusColor = '#FF9800';
+        } else if (isPickup && order.status === 'pending') {
+            statusIcon = '📦'; statusText = '待自提'; statusColor = '#FF9800';
+        } else if (order.status === 'shipping') {
+            statusIcon = '🚚'; statusText = '配送中'; statusColor = '#2196F3';
+        }
+        const canConfirm = order.status !== 'delivered' && order.status !== 'rejected' && order.status !== 'cancelled' && !(isPay && order.status === 'pending');
+        const confirmLabel = isPickup ? '确认已提取' : '确认送达';
         
         return `
             <div class="shop-order-card" style="background: white; border-radius: 12px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
@@ -1750,8 +1774,8 @@ function renderDeliveryPage() {
                     <div style="font-size: calc(16px * var(--app-font-scale, 1)); font-weight: 600; color: #FF6B00;">¥${order.totalPrice}</div>
                     <div style="font-size: calc(12px * var(--app-font-scale, 1)); color: #999;">${order.deliveryType} · ${order.time}</div>
                 </div>
-                ${order.status !== 'delivered' ? `
-                    <button class="btn btn-secondary" style="width: 100%; margin-top: 10px; font-size: calc(13px * var(--app-font-scale, 1));" onclick="confirmOrderDelivery(${index})">确认送达</button>
+                ${canConfirm ? `
+                    <button class="btn btn-secondary" style="width: 100%; margin-top: 10px; font-size: calc(13px * var(--app-font-scale, 1));" onclick="confirmOrderDelivery(${index})">${confirmLabel}</button>
                 ` : ''}
             </div>
         `;
@@ -2110,6 +2134,7 @@ function loadFavorites() {
             list.unshift({ ...FAV_DEFAULT_HTML_ITEM });
         }
         chat.shopFavSeedPackageV1 = true;
+        chat.shopFavorites = list;
         dexieDB.characters.update(chat.id, {
             shopFavorites: list,
             shopFavSeedPackageV1: true
@@ -2128,27 +2153,191 @@ function loadFavorites() {
     }));
 }
 
+function formatShopOrderTime(ts) {
+    return new Date(ts || Date.now()).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+}
+
 // 添加订单
 function addOrder(orderData) {
     const order = {
-        orderId: 'ORD' + Date.now(),
+        orderId: 'ORD' + Date.now() + Math.floor(Math.random() * 1000),
         items: orderData.items,
         totalPrice: orderData.totalPrice,
         deliveryType: orderData.deliveryType,
-        time: new Date().toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }),
-        status: 'pending'
+        time: formatShopOrderTime(orderData.createdAt),
+        status: orderData.status || 'pending',
+        kind: orderData.kind || 'mall',
+        sourceMsgId: orderData.sourceMsgId || '',
+        createdAt: orderData.createdAt || Date.now()
     };
+    if (!Array.isArray(shopState.orders)) shopState.orders = [];
     shopState.orders.unshift(order);
     saveOrders();
     return order;
 }
 
-// 确认送达
+// 从聊天记录同步订单（TA 主动下的单 / 代付结果 / 自提提取状态 / 配送状态）
+function syncShopOrders() {
+    const chat = getShopChat();
+    if (!chat) { shopState.orders = []; return; }
+    if (!Array.isArray(chat.shopOrders)) chat.shopOrders = [];
+    const orders = chat.shopOrders;
+    const history = Array.isArray(chat.history) ? chat.history : [];
+    let changed = false;
+
+    const findOrderByMsg = (msg) => {
+        if (msg.id) {
+            const byId = orders.find(o => o && o.sourceMsgId === msg.id);
+            if (byId) return byId;
+        }
+        const raw = String(msg.content || '');
+        const om = raw.match(/下单了[：:]\s*(.*?)\|(.*?)\|(.*?)\]/);
+        if (om) {
+            const dt = om[1].trim(), price = om[2].trim(), items = om[3].trim();
+            return orders.find(o => o && !o.sourceMsgId
+                && String(o.items || '') === items
+                && String(o.totalPrice || '') === price
+                && String(o.deliveryType || '') === dt) || null;
+        }
+        const pm = raw.match(/发起了代付请求[：:]\s*(.*?)\|(.*?)\]/);
+        if (pm) {
+            const price = pm[1].trim(), items = pm[2].trim();
+            return orders.find(o => o && !o.sourceMsgId
+                && String(o.items || '') === items
+                && String(o.totalPrice || '') === price
+                && /代付/.test(String(o.deliveryType || ''))) || null;
+        }
+        return null;
+    };
+
+    // 1) 已有订单：跟着对应聊天消息更新状态；普通已付款订单自动进入配送中
+    orders.forEach(order => {
+        if (!order) return;
+        const dt = String(order.deliveryType || '');
+        const isPickup = /自提/.test(dt);
+        const isPay = /代付/.test(dt);
+        const msg = order.sourceMsgId ? history.find(m => m && m.id === order.sourceMsgId) : null;
+        if (msg) {
+            const raw = String(msg.content || '');
+            if (/发起了代付请求/.test(raw)) {
+                if (msg.payStatus === 'rejected' && order.status !== 'rejected' && order.status !== 'delivered') {
+                    order.status = 'rejected'; changed = true;
+                } else if (msg.payStatus === 'paid' && order.status === 'pending') {
+                    order.status = 'shipping'; changed = true;
+                }
+            }
+            if (isPickup && msg.isPickedUp && order.status !== 'delivered') {
+                order.status = 'delivered'; changed = true;
+            }
+        }
+        if (order.status === 'pending' && !isPickup && !isPay) {
+            order.status = 'shipping'; changed = true;
+        }
+    });
+
+    // 2) 扫描聊天记录：把还没记进收货页的订单补进来，并绑定来源消息
+    history.forEach((msg, msgIndex) => {
+        if (!msg || !msg.content || (msg.role !== 'assistant' && msg.role !== 'user')) return;
+        const raw = String(msg.content);
+        const om = raw.match(/下单了[：:]\s*(.*?)\|(.*?)\|(.*?)\]/);
+        if (om) {
+            const dt = om[1].trim(), price = om[2].trim(), items = om[3].trim();
+            const isPickup = /自提/.test(dt);
+            let order = findOrderByMsg(msg);
+            if (!order) {
+                order = {
+                    orderId: 'ORD' + (msg.timestamp || Date.now()) + '_' + msgIndex,
+                    items, totalPrice: price, deliveryType: dt,
+                    time: formatShopOrderTime(msg.timestamp || Date.now()),
+                    status: isPickup ? (msg.isPickedUp ? 'delivered' : 'pending') : 'shipping',
+                    kind: msg.role === 'assistant' ? 'role_order' : 'mall',
+                    sourceMsgId: msg.id || '',
+                    createdAt: msg.timestamp || Date.now()
+                };
+                orders.push(order);
+                changed = true;
+            } else {
+                if (msg.id && order.sourceMsgId !== msg.id) { order.sourceMsgId = msg.id; changed = true; }
+                if (isPickup && msg.isPickedUp && order.status !== 'delivered') { order.status = 'delivered'; changed = true; }
+                const isPay = /代付/.test(String(order.deliveryType || ''));
+                if (order.status === 'pending' && !isPickup && !isPay) { order.status = 'shipping'; changed = true; }
+            }
+            return;
+        }
+        const pm = raw.match(/发起了代付请求[：:]\s*(.*?)\|(.*?)\]/);
+        if (pm) {
+            const price = pm[1].trim(), items = pm[2].trim();
+            let order = findOrderByMsg(msg);
+            if (msg.role === 'assistant') {
+                // TA 发起的代付：我同意付款后才算订单
+                if (msg.payStatus === 'paid') {
+                    if (!order) {
+                        order = {
+                            orderId: 'ORD' + (msg.timestamp || Date.now()) + '_' + msgIndex,
+                            items, totalPrice: price, deliveryType: '代付订单',
+                            time: formatShopOrderTime(msg.timestamp || Date.now()),
+                            status: 'shipping', kind: 'role_pay',
+                            sourceMsgId: msg.id || '', createdAt: msg.timestamp || Date.now()
+                        };
+                        orders.push(order); changed = true;
+                    } else if (order.status !== 'shipping' && order.status !== 'delivered') {
+                        order.status = 'shipping'; changed = true;
+                    }
+                } else if (msg.payStatus === 'rejected' && order && order.status !== 'rejected' && order.status !== 'delivered') {
+                    order.status = 'rejected'; changed = true;
+                }
+            } else {
+                // 我发起的代付：下单时已有一条记录，同步等待/已付/被拒状态
+                if (!order) {
+                    order = {
+                        orderId: 'ORD' + (msg.timestamp || Date.now()) + '_' + msgIndex,
+                        items, totalPrice: price, deliveryType: '代付请求',
+                        time: formatShopOrderTime(msg.timestamp || Date.now()),
+                        status: msg.payStatus === 'rejected' ? 'rejected' : (msg.payStatus === 'paid' ? 'shipping' : 'pending'),
+                        kind: 'mall', sourceMsgId: msg.id || '',
+                        createdAt: msg.timestamp || Date.now()
+                    };
+                    orders.push(order); changed = true;
+                } else {
+                    if (msg.id && order.sourceMsgId !== msg.id) { order.sourceMsgId = msg.id; changed = true; }
+                    if (msg.payStatus === 'rejected' && order.status !== 'rejected') { order.status = 'rejected'; changed = true; }
+                    else if (msg.payStatus === 'paid' && order.status === 'pending') { order.status = 'shipping'; changed = true; }
+                }
+            }
+        }
+    });
+
+    // 新订单排前面，避免补进来的旧订单跑到下面
+    const beforeIds = orders.map(o => o && o.orderId).join('|');
+    orders.sort((a, b) => (Number(b && b.createdAt) || 0) - (Number(a && a.createdAt) || 0));
+    if (orders.map(o => o && o.orderId).join('|') !== beforeIds) changed = true;
+
+    shopState.orders = orders;
+    if (changed) {
+        chat.shopOrders = orders;
+        dexieDB.characters.update(chat.id, { shopOrders: orders });
+    }
+}
+
+// 确认送达 / 确认提取
 function confirmOrderDelivery(index) {
-    shopState.orders[index].status = 'delivered';
+    const order = shopState.orders[index];
+    if (!order || order.status === 'rejected' || order.status === 'cancelled') return;
+    const dt = String(order.deliveryType || '');
+    const isPickup = /自提/.test(dt);
+    order.status = 'delivered';
+    if (isPickup && order.sourceMsgId) {
+        const chat = getShopChat();
+        const msg = chat && Array.isArray(chat.history) ? chat.history.find(m => m && m.id === order.sourceMsgId) : null;
+        if (msg && !msg.isPickedUp) {
+            msg.isPickedUp = true;
+            try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+            try { if (typeof renderMessages === 'function') renderMessages(false, false); } catch (e) {}
+        }
+    }
     saveOrders();
     renderDeliveryPage();
-    showToast('已确认送达');
+    showToast(isPickup ? '已确认提取' : '已确认送达');
 }
 
 // 保存订单到 localStorage
@@ -2160,12 +2349,13 @@ function saveOrders() {
     }
 }
 
-// 加载订单 from localStorage
+// 加载订单（并同步聊天记录里的 TA 订单 / 代付状态）
 function loadOrders() {
     const chat = getShopChat();
-    if (chat && chat.shopOrders) {
-        shopState.orders = chat.shopOrders;
-    }
+    if (!chat) { shopState.orders = []; return; }
+    if (!Array.isArray(chat.shopOrders)) chat.shopOrders = [];
+    shopState.orders = chat.shopOrders;
+    syncShopOrders();
 }
 
 // 暴露给全局

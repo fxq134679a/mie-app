@@ -1028,6 +1028,8 @@ function openChatRoom(chatId, type) {
     requestAnimationFrame(() => {
         void document.body.offsetHeight; 
     });
+    // 切换角色私聊后，悬浮小崽只保留当前角色的那只
+    try { if (window.CrabNursery && typeof window.CrabNursery.syncFloat === 'function') window.CrabNursery.syncFloat(); } catch (e) { /* 忽略 */ }
 }
 
 /* ============================================================
@@ -1297,12 +1299,17 @@ async function sendMessage() {
         if (mentions.length) message.mentions = mentions;
         hideMentionPicker();
     }
+    // 用户思考（附言）：仅在 PHONE 私聊里，把待发送的思考挂到这条消息上（不进入正文）
+    if (currentChatType === 'private' && window.MieUserThought) {
+        try { window.MieUserThought.attachDraftToMessage(chat, message); } catch (e) { /* 附言异常不影响发消息 */ }
+    }
     chat.history.push(message);
     // 向量记忆预热：先把这句话嵌好、把最相关的旧事排好，拼提示词时直接读缓存（不阻塞发送）
     if (window.MemoryCore && typeof window.MemoryCore.warmRecall === 'function') {
         try { window.MemoryCore.warmRecall(chat, text); } catch (e) { /* 预热失败不影响发送 */ }
     }
     addMessageBubble(message, currentChatId, currentChatType);
+    if (window.MieUserThought) { try { window.MieUserThought.refreshPending(); } catch (e) { /* 忽略 */ } }
     triggerHapticFeedback('success');
 
     // 聊天自动记事（AUTO）：写进共享日历，两个日历主题都会显示

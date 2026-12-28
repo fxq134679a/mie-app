@@ -433,18 +433,73 @@
 /* 识图照片痕迹 */
 .tm-photo-chip { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 4px; padding: 3px 10px; border-radius: 999px; background: #8080801a; font-size: 11px; color: #777; opacity: .85; }
 
-/* ============ 讀者劃線評（段评） ============ */
-.tm-pc-wrap { margin: 6px 0 2px; }
-.tm-pc-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid rgba(0,0,0,.12); background: rgba(0,0,0,.04); color: inherit; opacity: .75; font-size: 11.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
-.tm-pc-chip .tm-pc-count { opacity: .7; font-variant-numeric: tabular-nums; }
-.tm-pc-list { display: none; margin-top: 6px; padding: 4px 10px; border-left: 2px solid rgba(0,0,0,.12); }
-.tm-pc-wrap.open .tm-pc-list { display: block; }
-.tm-pc-item { display: flex; align-items: flex-start; gap: 6px; padding: 5px 0; border-bottom: 1px dashed rgba(0,0,0,.08); font-size: 12.5px; line-height: 1.5; }
+/* ============ 读者划线评（段评） · 液态玻璃 ============ */
+.tm-pc-wrap { margin: 8px 0 4px; }
+.tm-pc-chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 32px; padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, .62);
+    border-radius: 999px;
+    background:
+        radial-gradient(140% 92% at 50% -32%, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, .26) 46%, rgba(255, 255, 255, .44) 100%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    backdrop-filter: blur(14px) saturate(180%);
+    color: inherit;
+    font: 600 12.5px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .95),
+        inset 0 -1px 1px rgba(255, 255, 255, .45),
+        inset 0 -14px 24px -12px rgba(255, 255, 255, .55),
+        0 2px 4px rgba(20, 26, 38, .05),
+        0 6px 16px rgba(20, 26, 38, .10);
+    transition: transform .16s cubic-bezier(.3, .8, .3, 1), box-shadow .28s ease, background .28s ease, filter .28s ease;
+}
+.tm-pc-chip:active {
+    transform: scale(.965);
+    box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, .08),
+        inset 0 -1px 1px rgba(255, 255, 255, .35),
+        0 2px 6px rgba(20, 26, 38, .10);
+}
+.tm-pc-chip .tm-pc-count { opacity: .56; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tm-pc-list {
+    display: none; margin-top: 7px; padding: 5px 14px;
+    border-radius: 28px;
+    background: rgba(255, 255, 255, .85);
+    -webkit-backdrop-filter: blur(3px) saturate(150%);
+    backdrop-filter: blur(3px) saturate(150%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .72),
+        0 6px 18px rgba(20, 26, 38, .08),
+        0 14px 30px rgba(20, 26, 38, .06);
+}
+.tm-pc-wrap.open .tm-pc-list { display: block; animation: tmPcGlassIn .28s cubic-bezier(.3, .8, .3, 1); }
+@keyframes tmPcGlassIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+.tm-pc-item { display: flex; align-items: flex-start; gap: 6px; padding: 7px 0; border-bottom: 1px dashed rgba(23, 23, 26, .10); font-size: 12.5px; line-height: 1.5; }
 .tm-pc-item:last-child { border-bottom: none; }
-.tm-pc-name { flex-shrink: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .65; font-size: 11.5px; }
+.tm-pc-name { flex-shrink: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .56; font-size: 11.5px; }
 .tm-pc-text { flex: 1; min-width: 0; word-break: break-word; }
-.tm-pc-like { flex-shrink: 0; border: none; background: none; color: inherit; opacity: .6; font-size: 11.5px; padding: 0 2px; cursor: pointer; }
+.tm-pc-like {
+    flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+    height: 24px; padding: 0 9px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .6);
+    background: rgba(255, 255, 255, .6);
+    -webkit-backdrop-filter: blur(10px) saturate(160%);
+    backdrop-filter: blur(10px) saturate(160%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85);
+    color: inherit; opacity: .7; font-size: 11px; line-height: 1; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
 .tm-pc-like.on { opacity: 1; color: #e91e63; }
+@media (prefers-reduced-motion: reduce) {
+    .tm-pc-chip, .tm-pc-wrap.open .tm-pc-list { transition: none !important; animation: none !important; }
+}
 
 /* ============ 自訂 CSS（畫面美化） ============ */
 .tm-css-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }

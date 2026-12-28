@@ -108,7 +108,8 @@
         check: '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>',
         move: '<svg viewBox="0 0 24 24"><path d="M4 6h7v5H4zM13 13h7v5h-7z"/><path d="M11 8.5h3.5a2 2 0 0 1 2 2V13"/></svg>',
         x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-        chev: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>'
+        chev: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+        heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5l-1.1-1C6 15.2 3 12.4 3 9.1 3 6.4 5.1 4.3 7.8 4.3c1.6 0 3.2.8 4.2 2 .9-1.2 2.5-2 4.2-2C18.9 4.3 21 6.4 21 9.1c0 3.3-3 6.1-7.9 10.4L12 20.5z"/></svg>'
     };
 
     // ==================== 顶栏：管理 / 选择 + 管理浮层 ====================
@@ -277,11 +278,12 @@
         h += '<div class="sm4-grid">';
         list.forEach(s => {
             const on = selectMode && picked.has(s.id);
-            h += `<button class="sm4-cell ${on ? 'on' : ''}" data-act="cell" data-id="${esc(s.id)}">
+            const favOn = !!s.fav;
+            h += `<div class="sm4-cell ${on ? 'on' : ''}" data-act="cell" data-id="${esc(s.id)}" role="button" tabindex="0">
                 <span class="sm4-pic"><img src="${esc(s.data || s.url || '')}" alt="" loading="lazy"
-                    onerror="this.style.display='none';this.parentNode.classList.add('sm4-noimg')"></span>
+                    onerror="this.style.display='none';this.parentNode.classList.add('sm4-noimg')">${selectMode ? '' : `<button type="button" class="sm4-fav${favOn ? ' on' : ''}" data-act="toggle-fav" data-id="${esc(s.id)}" aria-label="${favOn ? '取消喜爱' : '喜爱'}" aria-pressed="${favOn ? 'true' : 'false'}">${ICON.heart}</button>`}</span>
                 <span class="sm4-nm">${esc(s.name)}</span>
-            </button>`;
+            </div>`;
         });
         h += '</div>';
         return h;
@@ -770,6 +772,18 @@
             return;
         }
 
+        if (name === 'toggle-fav') {
+            const id = node.dataset.id;
+            const s = findEmojiById(id);
+            if (!s) return;
+            s.fav = !s.fav;
+            const favOn = !!s.fav;
+            node.classList.toggle('on', favOn);
+            node.setAttribute('aria-pressed', favOn ? 'true' : 'false');
+            node.setAttribute('aria-label', favOn ? '取消喜爱' : '喜爱');
+            await persistStickers();
+            return;
+        }
         if (name === 'cell') {
             if (!selectMode) return;
             const id = node.dataset.id;

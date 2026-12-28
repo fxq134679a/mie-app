@@ -33,6 +33,24 @@
         try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; }
     }
 
+    // 动态页（Moments）白底区域壁纸：应用逻辑在 community.js，这里只负责触发刷新生效
+    function applyCommunityBg() {
+        try {
+            if (window.MieCommunityBg && typeof window.MieCommunityBg.apply === 'function') {
+                window.MieCommunityBg.apply();
+            }
+        } catch (e) { /* ignore */ }
+    }
+
+    function saveCommunityWallpaper(url) {
+        try {
+            if (typeof db !== 'undefined' && db) {
+                db.communityWallpaper = url || '';
+                if (typeof saveData === 'function') saveData();
+            }
+        } catch (e) { /* ignore */ }
+    }
+
     // 主屏是否处于夜间（日夜由主屏那个开关控制）
     function isHomeNight() {
         try {
@@ -563,6 +581,44 @@
                 try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
                 apply();
                 sync();
+                toast('已恢复默认白色');
+            });
+        }
+
+        // 动态页（Moments）白底区域壁纸设置
+        var cmbUploadBtn = document.getElementById('cmb-upload-btn');
+        var cmbFileInput = document.getElementById('cmb-file-input');
+        var cmbResetBtn = document.getElementById('cmb-reset-btn');
+
+        if (cmbUploadBtn && cmbFileInput) {
+            cmbUploadBtn.addEventListener('click', function () { cmbFileInput.click(); });
+            cmbFileInput.addEventListener('change', async function (e) {
+                var file = e.target.files && e.target.files[0];
+                if (!file) return;
+                try {
+                    var url = (typeof compressImage === 'function')
+                        ? await compressImage(file, { quality: 0.82, maxWidth: 1200, maxHeight: 2400 })
+                        : await new Promise(function (resolve, reject) {
+                            var r = new FileReader();
+                            r.onload = function () { resolve(r.result); };
+                            r.onerror = reject;
+                            r.readAsDataURL(file);
+                        });
+                    saveCommunityWallpaper(url);
+                    applyCommunityBg();
+                    toast('动态页背景已更换');
+                } catch (err) {
+                    console.warn('[chat_list_bg] 动态页背景保存失败', err);
+                    toast('图片过大或保存失败，请换一张');
+                }
+                e.target.value = '';
+            });
+        }
+
+        if (cmbResetBtn) {
+            cmbResetBtn.addEventListener('click', function () {
+                saveCommunityWallpaper('');
+                applyCommunityBg();
                 toast('已恢复默认白色');
             });
         }

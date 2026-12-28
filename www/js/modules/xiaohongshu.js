@@ -3460,7 +3460,7 @@
         var completed = 0;
         var bannerShown = 0;
         var nextIndex = 0;
-        var concurrency = Math.min(3, total);
+        var concurrency = Math.max(1, total);
         var enrichChain = Promise.resolve();
         var updateProgress = function () {
             var label = "正在生成关注角色帖子 " + completed + "/" + total;

@@ -4,6 +4,8 @@
 (function () {
     'use strict';
     const MAX_LEN = 16;
+    // 很久没聊天时角色主动拍一拍：默认 3 天；触发后拍一拍本身会成为最新消息，所以不会重复刷屏，也不另设冷却。
+    const INACTIVE_PAT_MS = 3 * 24 * 60 * 60 * 1000;
 
     function isOn() {
         try {
@@ -49,15 +51,17 @@
         try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
         return msg;
     }
-    // AI 提示词：告诉角色可以回拍、可以改自己的拍一拍后缀
+    // AI 提示词：按真实微信拍一拍的轻互动语义
     function buildPromptSection(chat, chatType) {
         if (!isOn() || chatType !== 'private' || !chat) return '';
         const nm = nameOf(chat);
         const mine = taSuffix(chat);
         const theirs = mySuffix(chat);
         return '\n\n【拍一拍】\n' +
-            '- 对方可以双击你的头像拍一拍你。\n' +
-            '- 你想拍一拍对方时，在回复里写一个 [拍一拍]，会显示成“' + nm + '拍了拍我' + theirs + '”。\n' +
+            '- 拍一拍是微信里很轻的互动，像现实里拍肩膀、碰胳膊：不弹通知、不刷屏。\n' +
+            '- 适合拍一拍的情境：很久没聊天时轻轻拍对方一下，提醒对方、叫对方来找你；想找对方但不想正式开场，先拍一下探探路；怕打扰对方或不想刷屏时，拍一下当留言。\n' +
+            '- 对方双击你的头像拍了拍你时，你可以回拍一下，也可以正常接话，不用强制回拍。\n' +
+            '- 你想拍对方时，在回复里写一个 [拍一拍]，会显示成“' + nm + '拍了拍我' + theirs + '”。不用等冷却，想拍就拍；按上面的情境自然使用，不要每句都硬加。\n' +
             '- 你可以根据聊天内容/气氛随时改自己被拍时的后缀：在回复里写 [拍一拍后缀:xxx]（xxx 不超过 12 个字，不带标点），对方拍你时就会显示成“我拍了拍' + nm + 'xxx”。你现在的后缀是“' + (mine || '无') + '”。\n' +
             '- 这些方括号标记只是动作指令，对方看不到，不要解释、不要复述。';
     }
@@ -73,7 +77,7 @@
             return '';
         });
         if (/\[拍一拍\]/.test(text)) {
-            const n = Math.min(3, (text.match(/\[拍一拍\]/g) || []).length);
+            const n = (text.match(/\[拍一拍\]/g) || []).length;
             text = text.replace(/\[拍一拍\]/g, '');
             touched = true;
             const sfx = mySuffix(chat);
@@ -84,6 +88,47 @@
         try { if (typeof saveData === 'function') saveData(); } catch (e) { /* ignore */ }
         try { if (typeof window.renderMessages === 'function') window.renderMessages(false, false); } catch (e) { /* ignore */ }
         return !item.content;
+    }
+
+    // 很久没聊天：角色主动拍一拍，提醒对方、叫对方来找自己
+    async function checkInactivePat() {
+        if (!isOn()) return 0;
+        const list = (window.db && Array.isArray(window.db.characters)) ? window.db.characters : [];
+        if (!list.length) return 0;
+        const now = Date.now();
+        let count = 0;
+        for (let i = 0; i < list.length; i++) {
+            const chat = list[i];
+            if (!chat || chat.isGroup || chat.type === 'group') continue;
+            if (chat.blockedByMe || chat.blockedByChar) continue;
+            if (!Array.isArray(chat.history) || !chat.history.length) continue;
+            let last = null;
+            for (let j = chat.history.length - 1; j >= 0; j--) {
+                const m = chat.history[j];
+                if (m && Number(m.timestamp)) { last = m; break; }
+            }
+            if (!last) continue;
+            const lastTs = Number(last.timestamp) || 0;
+            if (!lastTs || now - lastTs < INACTIVE_PAT_MS) continue;
+            // 至少得真正聊过，不是只有空记录/系统提示
+            const hasRealChat = chat.history.some(function (m) {
+                return m && (m.role === 'user' || m.role === 'assistant') && !m.pat;
+            });
+            if (!hasRealChat) continue;
+            pushPat(chat, 'ta', mySuffix(chat));
+            chat.pendingTriggerInject = (chat.pendingTriggerInject || []).concat(
+                '【拍一拍】你刚刚主动拍了拍对方（显示为“' + lineText('ta', chat) + '”），没有别的消息；如果对方回应，就自然接着聊。'
+            );
+            count++;
+        }
+        if (!count) return 0;
+        try { if (typeof saveData === 'function') await saveData(); } catch (e) { /* ignore */ }
+        try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) { /* ignore */ }
+        try {
+            if (window.CMode && typeof window.CMode.isEnabled === 'function' && window.CMode.isEnabled()
+                && typeof window.CMode.refreshChat === 'function') window.CMode.refreshChat();
+        } catch (e) { /* ignore */ }
+        return count;
     }
 
     // ===== 拍一拍后缀里的「炸弹 / 便便」表情：整屏特效（仿微信） =====
@@ -165,6 +210,8 @@
         patByMe: patByMe,
         buildPromptSection: buildPromptSection,
         onReplyItem: onReplyItem,
+        checkInactivePat: checkInactivePat,
+        INACTIVE_PAT_MS: INACTIVE_PAT_MS,
         markSeen: markSeen,
         onRender: onRender,
         fxKind: fxKind,

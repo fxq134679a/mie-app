@@ -376,7 +376,7 @@
             '</div>' +
             '<div id="pn-confirm-modal">' +
             '  <div class="pn-modal-card">' +
-            '    <div class="pn-modal-icon">' + ICON.seal + '</div>' +
+            '    <div class="pn-modal-icon"><img class="pn-modal-crab" src="js/lib/crab-runway/assets/wave.svg" alt=""></div>' +
             '    <div class="pn-modal-title" id="pn-confirm-title"></div>' +
             '    <div class="pn-modal-actions"><button class="pn-modal-cancel" id="pn-confirm-cancel">取消</button><button class="pn-modal-ok" id="pn-confirm-ok">确定</button></div>' +
             '  </div>' +
@@ -486,6 +486,7 @@
 
     function showConfirm(chatId, char) {
         currentChatId = chatId;
+        currentPet = null;
         var rn = char.remarkName || char.name || char.realName || 'TA';
         $('pn-confirm-title').textContent = '和' + rn + '一起养崽？';
         confirmEl.classList.add('open');
@@ -508,6 +509,8 @@
         var char = findChar(chatId);
         if (!char) return;
         var pet = CORE.getPet(chatId);
+        currentChatId = chatId;
+        currentPet = pet || null;
         if (!pet) { showConfirm(chatId, char); return; }
         openPage(chatId);
     }
@@ -515,7 +518,8 @@
     function openPage(chatId) {
         buildDOM();
         var pet = CORE.getPet(chatId);
-        if (!pet) return;
+        if (!pet) { currentChatId = null; currentPet = null; return; }
+        hideConfirm();
         currentChatId = chatId;
         currentPet = pet;
         CORE.ensureShape(pet);
@@ -544,6 +548,9 @@
         $('pn-notebook-page').classList.remove('open');
         sheetOpen = false;
         document.body.classList.remove('pn-nursery-open');
+        hideConfirm();
+        currentChatId = null;
+        currentPet = null;
         save();
         syncFloatLayer();
     }
@@ -992,10 +999,23 @@
         var b = document.body;
         return !b.classList.contains('a-mode') && !b.classList.contains('c-mode');
     }
+    // 只认当前真正打开的私聊：不能用养崽页面自己记住的 lastChatId，否则切到别的角色会串崽
+    function activePhonePrivateChatId() {
+        try {
+            if (!phoneModeNow()) return '';
+            var room = document.getElementById('chat-room-screen');
+            if (!room || !room.classList.contains('active')) return '';
+            if (window.currentChatType !== 'private' || !window.currentChatId) return '';
+            return String(window.currentChatId);
+        } catch (e) { return ''; }
+    }
     function syncFloatLayer() {
         if (!floatLayer) buildDOM();
         if (!floatLayer) return;
-        var pets = CORE.allPets().filter(function (p) { return p && p.float && p.float.enabled && p.status !== 'graduated'; });
+        var activeId = activePhonePrivateChatId();
+        var pets = CORE.allPets().filter(function (p) {
+            return p && p.float && p.float.enabled && p.status !== 'graduated' && activeId && String(p.chatId) === activeId;
+        });
         var ids = {};
         var vw = window.innerWidth, vh = window.innerHeight;
         pets.forEach(function (p, idx) {
@@ -1117,8 +1137,7 @@
     }
     function petChatIsViewingPhone(chatId) {
         try {
-            var room = document.getElementById('chat-room-screen');
-            return !!(room && room.classList.contains('active') && currentChatId === chatId && currentChatType === 'private');
+            return activePhonePrivateChatId() === String(chatId);
         } catch (e) { return false; }
     }
     function appendPetChatMessage(pet, text, reason, now, opts) {
@@ -1313,15 +1332,15 @@
         if (!el || !CORE) return null;
         try {
             if (el.id === 'message-input') {
-                var room = document.getElementById('chat-room-screen');
-                if (!room || !room.classList.contains('active')) return null;
-                if (currentChatType !== 'private' || !currentChatId) return null;
-                var pet = CORE.getPet(currentChatId);
+                var activeId = activePhonePrivateChatId();
+                if (!activeId) return null;
+                var pet = CORE.getPet(activeId);
                 if (!pet || pet.status !== 'active' || !pet.chatSpeak || !pet.chatSpeak.enabled) return null;
                 return pet;
             }
             if (el.id === 'c-inp') {
                 if (!window.CMode || typeof window.CMode.isEnabled !== 'function' || !window.CMode.isEnabled()) return null;
+                if (window.currentChatType !== 'private') return null;
                 var cid = window.CMode.currentChatId;
                 if (!cid || typeof window.CMode.isViewingChat !== 'function' || window.CMode.isViewingChat(cid) !== true) return null;
                 var pet2 = CORE.getPet(cid);
@@ -1521,6 +1540,8 @@
     try {
         new MutationObserver(function () { syncFloatLayer(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     } catch (e) { }
+    // 切屏（进入/离开某个角色聊天）时立刻刷新悬浮小崽，保证只显示当前角色的崽
+    document.addEventListener('mie:screen-changed', function () { syncFloatLayer(); });
     // 全局心跳：让开启悬浮窗的崽在后台也活着（夜哭/来信/偷学）
     if (globalTimer) clearInterval(globalTimer);
     globalTimer = setInterval(function () {

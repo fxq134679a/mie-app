@@ -1376,6 +1376,15 @@ function filterHistoryForAI(chat, historySlice, ignoreContextDisabled = false) {
     // 养崽小螃蟹在聊天里的插话：只做展示，不进入角色 AI 上下文
     filteredHistory = filteredHistory.filter(m => !m.isNurseryPet);
 
+    // 【隔离】用户思考（附言）正文/已读状态绝不进入给 AI 的普通上下文、摘要或日志；
+    // 只保留本轮请求拼存在标记所需的安全元数据（编号、字数）
+    filteredHistory.forEach(msg => {
+        if (!msg || typeof msg !== 'object') return;
+        delete msg.userThought;
+        delete msg.userThoughtSeenAt;
+        delete msg.userThoughtCreatedAt;
+    });
+
     // 【三重保险】强制清洗所有消息内容中的 <thinking> / <think> / [[THOUGHT:...]] 标签块
     // 防止思维链内容意外混入普通消息中
     const stripAllThought = (text) => {

@@ -107,6 +107,8 @@ const init = async () => {
     updateClock();
     setInterval(updateClock, 30000);
     setInterval(checkAutoReply, 60000);
+    setTimeout(checkInactivePat, 3000);
+    setInterval(checkInactivePat, 60000);
 
     // 主动写日记调度（设置-日记设置里开启）
     if (window.OdAutoJournal && typeof window.OdAutoJournal.start === 'function') {
@@ -260,6 +262,14 @@ async function checkAutoReply() {
             }
         }
     }
+}
+
+async function checkInactivePat() {
+    try {
+        if (window.ChatPat && typeof window.ChatPat.checkInactivePat === 'function') {
+            await window.ChatPat.checkInactivePat();
+        }
+    } catch (e) { console.warn('[拍一拍] 久未聊天检查失败', e); }
 }
 
 // === 主入口 ===

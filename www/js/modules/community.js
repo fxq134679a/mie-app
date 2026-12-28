@@ -300,9 +300,31 @@ function communityGuessDescRatio(text) {
     return 'landscape';
 }
 
+function applyCommunityWallpaper() {
+    const screen = document.getElementById('phone-screen');
+    if (!screen) return;
+    const url = db && db.communityWallpaper ? String(db.communityWallpaper) : '';
+    if (url) {
+        screen.style.backgroundImage = `url("${url.replace(/["\\\n\r]/g, '')}")`;
+        screen.style.backgroundSize = 'cover';
+        screen.style.backgroundPosition = 'center center';
+        screen.style.backgroundRepeat = 'no-repeat';
+        screen.classList.add('community-has-wallpaper');
+    } else {
+        screen.style.backgroundImage = '';
+        screen.style.backgroundSize = '';
+        screen.style.backgroundPosition = '';
+        screen.style.backgroundRepeat = '';
+        screen.classList.remove('community-has-wallpaper');
+    }
+}
+
+window.MieCommunityBg = { apply: applyCommunityWallpaper };
+
 function renderCommunityFeed() {
     const feedContainer = document.getElementById('community-feed-container');
     if (!feedContainer) return;
+    applyCommunityWallpaper();
 
     const userInfo = getCommunityUserInfo();
     const coverImg = document.getElementById('community-cover-img');

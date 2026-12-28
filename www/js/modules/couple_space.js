@@ -13,7 +13,7 @@
     'use strict';
 
     var ROOT_ID = 'cps-root';
-    var VERSION = '2026.12.23-cozy19';
+    var VERSION = '2026.12.29-trip-persona1';
     var state = { root: null, diy: null, dayKey: '', visBound: false, coverCid: '' };
     var dayTimer = null;
 
@@ -55,8 +55,46 @@
     };
 
     /* ---------------- 数据 ---------------- */
-    function listChars() {
+    function rawChars() {
         try { return Array.isArray(db.characters) ? db.characters : []; } catch (e) { return []; }
+    }
+    /* 情侣空间只认大号角色：带 altOf 的小号/分身一律排除，也用来把旧引用归回大号 */
+    function mainIdOf(id) {
+        if (!id) return '';
+        var all = rawChars(), hit = null, i;
+        for (i = 0; i < all.length; i++) if (all[i] && all[i].id === id) { hit = all[i]; break; }
+        if (!hit) return '';
+        if (!hit.altOf) return hit.id;
+        for (i = 0; i < all.length; i++) {
+            if (all[i] && all[i].id === hit.altOf && !all[i].altOf) return all[i].id;
+        }
+        return '';
+    }
+    function listChars() {
+        var seen = {};
+        return rawChars().filter(function (c) {
+            if (!c || !c.id || c.altOf || seen[c.id]) return false;
+            seen[c.id] = true;
+            return true;
+        });
+    }
+    function normalizeMainRefs(cs) {
+        if (!cs) return;
+        var spaces = cs.spaces;
+        if (spaces && typeof spaces === 'object' && !Array.isArray(spaces)) {
+            Object.keys(spaces).forEach(function (k) {
+                var mid = mainIdOf(k);
+                if (!mid || mid === k) return;
+                if (!spaces[mid]) {
+                    spaces[mid] = spaces[k];
+                    if (spaces[mid] && typeof spaces[mid] === 'object') spaces[mid].charId = mid;
+                }
+                delete spaces[k];
+                if (cs.charId === k) cs.charId = mid;
+            });
+        }
+        if (cs.charId) { var cm = mainIdOf(cs.charId); if (cm) cs.charId = cm; }
+        if (cs.invite && cs.invite.charId) { var im = mainIdOf(cs.invite.charId); if (im) cs.invite.charId = im; }
     }
     function ensureSpaces(cs) {
         if (!cs.spaces || typeof cs.spaces !== 'object' || Array.isArray(cs.spaces)) cs.spaces = {};
@@ -114,6 +152,7 @@
             if (typeof cs.tripGapHours !== 'number' || !isFinite(cs.tripGapHours) || cs.tripGapHours <= 0) cs.tripGapHours = 2;
             if (cs.tripGapMode !== 'ask' && cs.tripGapMode !== 'auto') cs.tripGapMode = 'auto';
             if (!cs.tripCache || typeof cs.tripCache !== 'object' || Array.isArray(cs.tripCache)) cs.tripCache = {};
+            normalizeMainRefs(cs);
             ensureSpaces(cs);
             return cs;
         } catch (e) { return { charId: '', since: '', invite: null, spaces: {} }; }
@@ -145,6 +184,7 @@
     }
     function switchSpace(id) {
         var cs = cdata();
+        id = mainIdOf(id);
         if (!id || !cs.spaces || !cs.spaces[id] || !charById(id)) return false;
         syncActive(cs);
         if (!loadSpaceToActive(cs, id)) return false;
@@ -167,9 +207,10 @@
         return true;
     }
     function charById(id) {
-        if (!id) return null;
-        var all = listChars();
-        for (var i = 0; i < all.length; i++) if (all[i] && all[i].id === id) return all[i];
+        var mid = mainIdOf(id);
+        if (!mid) return null;
+        var all = rawChars();
+        for (var i = 0; i < all.length; i++) if (all[i] && all[i].id === mid && !all[i].altOf) return all[i];
         return null;
     }
     function findChar() { return charById(store().charId); }
@@ -850,7 +891,7 @@
     }
     function tripPersonaProfile(c) {
         var info = c || {};
-        var parts = [info.persona, info.description, info.personality, info.background, info.bio, info.identity, info.occupation, info.job, info.setting, info.relationship];
+        var parts = [info.persona, info.description, info.personality, info.background, info.bio, info.identity, info.occupation, info.job, info.setting, info.relationship, info.city, info.location, info.hometown, info.address, info.school, info.workplace, info.dailyRoutine, info.lifestyle, info.habits];
         if (Array.isArray(info.tags)) parts = parts.concat(info.tags);
         else if (info.tags) parts.push(String(info.tags));
         var text = parts.filter(Boolean).join(' ');
@@ -925,86 +966,245 @@
             music: music, reading: reading, bilibili: bilibili, weibo: weibo, xhs: xhs, photo: photo, food: food, keep: keep, shopping: shopping, video: video, work: work, pay: pay
         };
     }
-    function tripTemplate(seed, weekend, profile) {
+    function tripRng(seed) {
+        var s = (seed >>> 0) || 1;
+        return function () {
+            s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+            return s / 4294967296;
+        };
+    }
+    /* 本地兜底行程：按角色人设/职业/兴趣/世界书分型，再叠加角色 id + 日期种子，
+       让不同角色、不同日期拿到明显不同的一天，而不是同一套模板只改几个词。 */
+    function tripTemplate(seed, weekend, profile, c) {
         var p = profile || {};
-        var allGames = (p.games || []).slice();
-        var customGames = p.customGames || [];
-        var realGames = allGames.filter(function (n) { return customGames.indexOf(n) < 0; });
-        if (!allGames.length && p.gaming) realGames = ['王者荣耀', '和平精英', '蛋仔派对', '原神'];
-        var gamePool = realGames.length ? realGames : allGames;
-        var hasGame = gamePool.length > 0;
-        var gamePref = hasGame ? gamePool[seed % gamePool.length] : '';
-        var video = p.video || '', music = p.music || '', reading = p.reading || '', bilibili = p.bilibili || '';
-        var weibo = p.weibo || '', xhs = p.xhs || '', photo = p.photo || '', food = p.food || '', keep = p.keep || '', shopping = p.shopping || '';
-        var work = p.work || '', pay = p.pay || '微信', douyinApp = '抖音', wechatApp = '微信';
-        var extras = (p.extras || []).filter(function (n) { return n && n !== douyinApp && n !== wechatApp; });
-        var extraApp = extras.length ? extras[seed % extras.length] : '';
-        function mergeApps(list) {
-            var out = [], pos = {};
-            (list || []).forEach(function (a) {
-                if (!a || !a[0]) return;
-                if (pos[a[0]] != null) out[pos[a[0]]][1] += a[1];
-                else { pos[a[0]] = out.length; out.push([a[0], a[1]]); }
+        var info = c || {};
+        var rng = tripRng(seed);
+        function pick(arr) { return arr[Math.floor(rng() * arr.length) % arr.length]; }
+        function int(a, b) { return Math.round(a + rng() * (b - a)); }
+        function jit(t, span) { return Math.round(t + (rng() * 2 - 1) * span); }
+        var allText = String((p.allText || '') + ' ' + (info.name || '') + ' ' + (info.remarkName || '') + ' ' + (info.realName || '') + ' ' + (info.occupation || '') + ' ' + (info.job || ''));
+        var style = '';
+        var styleRules = [
+            ['fantasy', /修仙|仙门|宗门|灵力|法力|修士|剑修|丹药|玄幻|江湖|武林|王爷|皇子|公主|将军|皇帝|后宫|王府|侯府|古代|古风|妖|魔尊|仙尊|魔教|神殿|魔法|巫师|魔王|勇者|异世界|末世|星际|修真|道观|寺庙|灵兽/],
+            ['star', /明星|演员|爱豆|偶像|歌手|艺人|模特|网红|主播|综艺|娱乐圈|剧组|经纪|出道|粉丝|演唱会/],
+            ['medic', /医生|护士|医院|医师|手术|门诊|急诊|病人|诊所|药剂师|法医/],
+            ['teacher', /老师|教师|教授|讲师|班主任|任课/],
+            ['student', /学生|大学生|高中生|初中生|同学|宿舍|教室|上课|校园|大学|考研|学霸|图书馆|考试/],
+            ['food', /咖啡师|咖啡店|奶茶店|烘焙师|面包师|厨师|店主|老板|餐厅|小酒馆|甜品店|面馆/],
+            ['free', /自由职业|作家|小说家|画家|插画师|设计师|摄影师|剪辑师|自媒体|博主|UP主|音乐人|写手|编剧|画师/],
+            ['gamer', /电竞|职业选手|游戏主播|游戏区|游戏宅|技术宅|二次元|宅男|宅女|开黑|打游戏/],
+            ['outdoor', /运动员|健身教练|健身|跑步|马拉松|登山|户外|徒步|骑行|篮球|足球|游泳|攀岩|冲浪|滑雪/],
+            ['office', /上班|公司|职场|社畜|白领|程序员|码农|会计|律师|销售|运营|秘书|客服|银行|金融|投行|经理|总监|董事|工位|同事/],
+            ['home', /宅|居家|懒|不出门|家里蹲|社恐/]
+        ];
+        for (var ri = 0; ri < styleRules.length; ri++) {
+            if (styleRules[ri][1].test(allText)) { style = styleRules[ri][0]; break; }
+        }
+        if (!style) {
+            var fallback = ['office', 'free', 'student', 'food', 'outdoor', 'gamer', 'home', 'star', 'teacher', 'home'];
+            style = fallback[seed % fallback.length];
+        }
+        var games = (p.games || []).filter(function (n) { return n && TRIP_GAME_LIST.some(function (g) { return g.name === n; }) || (p.customGames || []).indexOf(n) >= 0; });
+        var gameApp = games.length ? pick(games) : '';
+        var videoApp = p.video || p.bilibili || '抖音';
+        var musicApp = p.music || '网易云音乐';
+        var readApp = p.reading || (p.bilibili ? p.bilibili : '番茄小说');
+        var socialApp = p.weibo || p.xhs || '小红书';
+        var shopApp = p.shopping || '淘宝';
+        var photoApp = p.photo || '醒图';
+        var foodApp = p.food || '下厨房';
+        var keepApp = p.keep || 'Keep';
+        var workApp = p.work || '钉钉';
+        var payApp = p.pay || '支付宝';
+        var extraApp = p.extras && p.extras.length ? pick(p.extras) : '';
+        var chatApp = style === 'fantasy' ? '' : '微信';
+        var ancient = style === 'fantasy';
+        function apps(names) {
+            var out = [], seen = {};
+            (names || []).forEach(function (n) {
+                if (!n || seen[n]) return;
+                seen[n] = 1;
+                out.push([n, int(4, 26)]);
             });
-            return out;
+            return out.slice(0, 4);
         }
-        var payApps = pay === wechatApp ? [[wechatApp, 4]] : [[pay, 2], [wechatApp, 4]];
-        var shift = (seed % 19) - 9;
-        var canteen = seed % 3 === 0;
-        var eveningDoing, eveningApps;
-        if (hasGame) {
-            eveningDoing = '打几局' + gamePref + '放松';
-            eveningApps = [[gamePref, 35 + (seed % 8)], [wechatApp, 8]];
-        } else if (video) {
-            eveningDoing = weekend ? '窝在沙发追剧' : '追剧放松';
-            eveningApps = [[video, 42 + (seed % 8)], [wechatApp, 8]];
-        } else if (reading) {
-            eveningDoing = '看会儿小说';
-            eveningApps = [[reading, 30 + (seed % 6)], [wechatApp, 6]];
-        } else if (bilibili) {
-            eveningDoing = '刷刷视频';
-            eveningApps = [[bilibili, 28 + (seed % 8)], [wechatApp, 6]];
+        var events = [];
+        function push(t, span, pairs, distA, distB, vias, appNames, uA, uB) {
+            if (!pairs || !pairs.length) return;
+            var pair = pairs[Math.floor(rng() * pairs.length) % pairs.length];
+            var m = Math.max(0, Math.min(1435, jit(t, span || 0)));
+            if (events.length && m <= events[events.length - 1].m + 14) m = events[events.length - 1].m + 14;
+            if (m > 1436) return;
+            var dist = distB > 0 ? int(distA, distB) : 0;
+            var via = dist > 0 ? pick(vias || ['步行', '地铁', '公交', '打车']) : '';
+            if (via === '步行' && dist > 1800) dist = int(160, 1800);
+            if ((via === '地铁' || via === '开车' || via === '打车') && dist > 0 && dist < 600) dist = int(800, 5200);
+            var appList = (typeof appNames === 'function') ? appNames() : apps(appNames);
+            if (ancient) appList = [];
+            if (!ancient && extraApp && rng() < 0.45) {
+                var hasExtra = appList.some(function (a) { return a[0] === extraApp; });
+                if (!hasExtra && appList.length < 4) appList.push([extraApp, int(3, 12)]);
+            }
+            events.push({ m: m, place: pair[0], doing: pair[1], dist: dist, via: via, apps: appList, unlocks: int(uA == null ? 1 : uA, uB == null ? 6 : uB) });
+        }
+        var addWake = weekend ? int(50, 105) : 0;
+        if (style === 'office') {
+            var wake = 7 * 60 + addWake + int(-20, 30);
+            push(wake, 12, [['家 · 卧室', '闹钟响了两遍才起来'], ['家 · 卧室', '迷迷糊糊起床洗漱'], ['家 · 卧室', '被闹钟叫醒，赖了两分钟']], 0, 0, null, [chatApp], 2, 5);
+            push(wake + 45, 10, [['楼下早餐店', '买了早餐边走边吃'], ['小区便利店', '买咖啡和三明治'], ['家里餐桌', '随便扒两口早餐']], 0, 0, null, [payApp, chatApp], 2, 4);
+            if (weekend) {
+                push(10 * 60 + int(-30, 40), 25, [['商场', '周末出来逛逛，看看新上的东西'], ['城市公园', '慢悠悠散步晒太阳'], ['街角咖啡馆', '坐着喝咖啡发呆']], 600, 2600, ['步行', '地铁', '打车'], [socialApp, chatApp], 2, 6);
+                push(12 * 60 + 20 + int(-20, 30), 20, [['商场餐厅', '吃顿不赶时间的午饭'], ['街边小馆', '点两菜一汤慢慢吃'], ['外卖到家', '在家边看剧边吃午饭']], 300, 1200, ['步行', '地铁'], [payApp, videoApp, chatApp], 2, 5);
+                push(15 * 60 + int(-30, 30), 30, [['电影院', '临时买票看一场电影'], ['展览馆', '逛了一个下午的展'], ['电玩城', '玩了几把街机'], ['朋友家', '去朋友家串门聊天']], 500, 3800, ['步行', '地铁', '打车'], [socialApp, videoApp, chatApp], 3, 7);
+            } else {
+                push(7 * 60 + 55, 15, [['路口', '去公司路上'], ['地铁站', '去公司路上'], ['公交站', '去公司路上']], 260, 900, ['步行', '公交', '地铁', '打车'], [videoApp, chatApp], 2, 5);
+                push(8 * 60 + 35, 18, [['公司 · 工位', '到公司打卡，处理上午的工作'], ['公司 · 会议室', '开早会，记了一堆待办'], ['客户公司', '出门见客户谈事情']], 1200, 5200, ['地铁', '公交', '开车', '打车'], [workApp, chatApp], 2, 5);
+                push(12 * 60 + int(-10, 25), 15, [['公司食堂', '和同事一起排队打饭'], ['公司附近小馆', '随便吃碗面当午饭'], ['工位', '点了外卖凑合一顿']], 80, 900, ['步行'], [payApp, socialApp, chatApp], 2, 5);
+                push(14 * 60 + int(-20, 20), 25, [['公司 · 工位', '下午赶方案，偶尔摸鱼'], ['公司 · 会议室', '下午连着开两个会'], ['公司 · 休息区', '接了杯咖啡缓一缓']], 0, 160, ['步行'], [workApp, chatApp, videoApp], 2, 6);
+                push(18 * 60 + 10, 20, [['路口', '下班回家'], ['地铁站', '下班回家'], ['公司楼下', '下班回家']], 1800, 6400, ['步行', '地铁', '公交', '打车'], [musicApp, chatApp], 2, 5);
+            }
+            push(19 * 60 + int(-20, 25), 20, [['家 · 厨房', '简单做顿晚饭'], ['小区附近小馆', '下楼吃碗热乎的'], ['家 · 餐桌', '点了外卖解决晚饭']], 100, 1200, ['步行'], [foodApp, payApp, chatApp], 2, 5);
+            push(21 * 60 + int(-25, 25), 30, [['家 · 沙发', gameApp ? '打几局' + gameApp + '放松' : '窝在沙发刷手机'], ['家 · 客厅', '开着电视追' + videoApp], ['家 · 书桌', '看看书或者整理明天的事']], 0, 0, null, function () { return apps([gameApp || videoApp, musicApp, chatApp]); }, 3, 8);
+            push(23 * 60 + int(-30, 10), 15, [['家 · 卧室', '洗漱完躺床上刷手机'], ['家 · 卧室', '关灯睡觉，明天还要早起']], 0, 0, null, [chatApp], 1, 3);
+        } else if (style === 'student') {
+            var wakeS = 7 * 60 + addWake + int(-10, 40);
+            push(wakeS, 10, [['宿舍', '闹钟响了才从床上爬起来'], ['家 · 卧室', '起床洗漱准备出门']], 0, 0, null, [chatApp], 2, 5);
+            push(wakeS + 40, 10, [['学校食堂', '买早餐赶去教学楼'], ['宿舍楼下', '啃个面包喝牛奶']], 150, 500, ['步行'], [payApp, musicApp], 2, 4);
+            if (weekend) {
+                push(10 * 60 + int(-20, 50), 25, [['宿舍', '周末睡到自然醒，赖在床上刷手机'], ['图书馆', '找个角落写作业看书'], ['校外奶茶店', '和同学出来喝奶茶']], 100, 1800, ['步行', '公交', '地铁'], [socialApp, readApp, chatApp], 2, 6);
+                push(13 * 60 + int(-20, 30), 25, [['学校食堂', '吃午饭'], ['校门口小吃街', '逛了一圈吃小吃'], ['宿舍', '点外卖和室友一起吃']], 200, 1000, ['步行'], [payApp, videoApp, chatApp], 2, 5);
+                push(15 * 60 + int(-20, 40), 30, [['操场', '去操场走走透透气'], ['学校体育馆', '和同学打球运动'], ['图书馆', '安静自习了一下午']], 150, 900, ['步行', '骑行'], [musicApp, keepApp, chatApp], 2, 6);
+            } else {
+                push(8 * 60 + 10, 15, [['学校食堂', '吃完早饭往教学区走'], ['教学楼', '赶早八，踩着点进教室'], ['图书馆', '先占个靠窗的位置']], 300, 1400, ['步行', '骑行'], [readApp, chatApp], 2, 5);
+                push(9 * 60 + int(-10, 20), 20, [['教学楼 · 教室', '上课记笔记，偶尔走神'], ['图书馆', '刷题写作业，一坐就是一上午'], ['实验楼', '做实验写报告']], 200, 900, ['步行'], [readApp, chatApp], 2, 5);
+                push(12 * 60 + int(-5, 25), 15, [['学校食堂', '和同学一起排队吃午饭'], ['校门口小吃街', '吃份炒饭或麻辣烫'], ['宿舍', '点外卖回宿舍吃']], 120, 800, ['步行'], [payApp, socialApp, chatApp], 2, 5);
+                push(14 * 60 + int(-20, 20), 25, [['教学楼 · 教室', '下午还有两节课'], ['图书馆', '继续自习到傍晚'], ['社团活动室', '参加社团活动']], 200, 1100, ['步行', '骑行'], [readApp, chatApp], 2, 6);
+            }
+            push(18 * 60 + int(-20, 25), 20, [['学校食堂', '晚饭随便吃点'], ['学校附近小馆', '和室友出去改善伙食'], ['宿舍', '泡面加外卖']], 150, 900, ['步行'], [foodApp, payApp, chatApp], 2, 5);
+            push(21 * 60 + int(-25, 25), 30, [['宿舍', gameApp ? '和室友开黑玩' + gameApp : '躺在床上刷手机'], ['图书馆', '晚上安静地看书自习'], ['操场', '晚饭后散步听歌']], 0, 700, ['步行'], function () { return apps([gameApp || videoApp, readApp, musicApp, chatApp]); }, 3, 8);
+            push(23 * 60 + int(-20, 15), 15, [['宿舍', '洗漱完爬上床睡觉'], ['宿舍', '熄灯后还刷了会儿手机']], 0, 0, null, [chatApp], 1, 4);
+        } else if (style === 'free' || style === 'star' || style === 'gamer') {
+            var isStar = style === 'star', isGamer = style === 'gamer';
+            var wakeF = isStar ? 8 * 60 + 40 + int(-20, 40) : (isGamer ? 10 * 60 + 30 + int(-30, 40) : 8 * 60 + 50 + int(-25, 50));
+            if (weekend && !isGamer) wakeF += int(20, 60);
+            push(wakeF, 15, isGamer ? [['家 · 卧室', '一觉睡到快中午，先看会儿手机'], ['家 · 卧室', '磨磨蹭蹭起床']] : [['家 · 卧室', '睡到自然醒，慢慢起床洗漱'], ['家 · 卧室', '起床先给自己冲了杯咖啡']], 0, 0, null, [chatApp, musicApp], 2, 6);
+            push(wakeF + 50, 15, isStar ? [['家 · 餐厅', '早餐只吃了点蔬菜和鸡蛋'], ['酒店 · 房间', '叫了份轻食早餐']] : [['家 · 厨房', '煎了个蛋烤片面包'], ['楼下咖啡店', '买咖啡和可颂'], ['家 · 餐桌', '随便弄点早餐对付一下']], 0, 700, ['步行'], [payApp, socialApp, chatApp], 2, 5);
+            var mainStart = isStar ? 10 * 60 + 30 + int(-30, 30) : (isGamer ? 13 * 60 + int(-30, 30) : 10 * 60 + int(-30, 45));
+            push(mainStart, 25, isStar
+                ? [['练习室', '排练下午要拍的舞'], ['摄影棚', '拍杂志封面，换了好几套造型'], ['录音棚', '录新歌，反复磨一句唱腔'], ['片场', '在剧组拍戏，等布景等了半天']]
+                : (isGamer
+                    ? [['训练室', '和队友打训练赛复盘战术'], ['直播间', '开播打了一上午排位'], ['家 · 电脑前', '打开' + (gameApp || '电脑') + '练操作']]
+                    : [['家 · 书房', '打开电脑写稿做事'], ['街角咖啡馆', '带着电脑在角落工作'], ['工作室', '画画/修图折腾了一上午'], ['书房', '剪视频剪到忘了时间']]),
+                150, 2200, ['步行', '地铁', '打车'], function () {
+                    return apps(isStar ? [chatApp, socialApp, musicApp] : (isGamer ? [gameApp || 'Steam', chatApp, videoApp] : [workApp, readApp, musicApp, chatApp]));
+                }, 2, 7);
+            push(12 * 60 + 20 + int(-25, 35), 20, isStar
+                ? [['剧组食堂', '和工作人员一起吃盒饭'], ['餐厅包间', '和经纪团队吃工作餐'], ['休息室', '吃减脂餐顺便看剧本']]
+                : (isGamer
+                    ? [['家 · 餐桌', '边看比赛边吃外卖'], ['楼下快餐店', '随便吃个盖饭'], ['训练室', '端着泡面看回放']]
+                    : [['家 · 厨房', '自己下厨做了顿午饭'], ['街角小馆', '找家小店吃点热的'], ['家 · 餐桌', '点外卖边看剧边吃']]),
+                0, 1100, ['步行', '地铁'], function () {
+                    return apps(isGamer ? [chatApp, videoApp] : [foodApp, videoApp, chatApp]);
+                }, 2, 6);
+            push(15 * 60 + int(-30, 35), 35, isStar
+                ? [['采访间', '接受了一个下午的采访'], ['商场中庭', '参加品牌站台活动'], ['练习室', '继续练舞和走位'], ['保姆车', '赶去下一个通告现场']]
+                : (isGamer
+                    ? [['训练室', '继续训练赛，打完开会复盘'], ['直播间', '下午场直播和弹幕聊天'], ['家 · 卧室', '补觉睡到傍晚']]
+                    : [['书店', '去书店翻翻新书'], ['公园', '带着相机出门拍照取材'], ['展览馆', '看了一场展览找灵感'], ['工作室', '把上午的稿子收尾']]),
+                400, 4200, ['步行', '地铁', '打车', '骑行'], function () {
+                    return apps(isStar ? [socialApp, photoApp, musicApp, chatApp] : (isGamer ? [gameApp || 'Steam', videoApp, chatApp] : [photoApp || socialApp, readApp, musicApp, chatApp]));
+                }, 3, 8);
+            push(18 * 60 + 20 + int(-25, 30), 25, isStar
+                ? [['健身房', '抽空练了会儿器械和拉伸'], ['保姆车', '在车上补妆吃了个三明治']]
+                : (isGamer
+                    ? [['家 · 餐桌', '吃晚饭顺便刷视频'], ['楼下便利店', '买了饭团和饮料']]
+                    : [['家 · 厨房', '做顿简单晚饭'], ['菜市场', '买了点菜回家做饭'], ['楼下小馆', '懒得做饭，下楼吃']]),
+                200, 2400, ['步行', '地铁', '打车', '骑行'], function () {
+                    return apps(isStar ? [keepApp, chatApp] : [foodApp, payApp, chatApp]);
+                }, 2, 6);
+            if (isStar) push(20 * 60 + 20 + int(-25, 25), 25, [['酒店 · 房间', '卸妆泡澡，复盘明天的行程'], ['家 · 客厅', '窝在沙发刷粉丝留言'], ['摄影棚', '夜戏补拍了几条镜头']], 300, 2500, ['打车', '开车'], [socialApp, chatApp, musicApp], 3, 8);
+            else if (isGamer) push(21 * 60 + int(-30, 30), 35, [['直播间', '晚场直播，弹幕很热闹'], ['训练室', '继续排位冲分'], ['家 · 电脑前', '单排打了几局']], 0, 400, ['步行'], function () { return apps([gameApp || 'Steam', chatApp, videoApp]); }, 3, 9);
+            else push(20 * 60 + 30 + int(-30, 30), 35, [['家 · 客厅', '开着音乐看会儿书'], ['露台', '吹吹风听歌发呆'], ['家 · 书桌', '把没做完的事收个尾'], ['朋友家', '去找朋友聊天喝茶']], 150, 2600, ['步行', '地铁', '打车'], function () { return apps([musicApp, readApp, socialApp, chatApp]); }, 3, 8);
+            push(23 * 60 + int(-25, 10), 15, [['家 · 卧室', '洗漱完躺下睡觉'], ['家 · 卧室', '关灯前又刷了会儿手机']], 0, 0, null, [chatApp], 1, 4);
+        } else if (style === 'food') {
+            var wakeFood = 6 * 60 + 35 + int(-20, 30);
+            push(wakeFood, 10, [['家 · 卧室', '天刚亮就起床准备开店'], ['家 · 卧室', '闹钟一响就爬起来']], 0, 0, null, [chatApp], 2, 5);
+            push(wakeFood + 30, 10, [['家 · 厨房', '烤两片面包带着路上吃'], ['街边早餐铺', '匆匆买了份早饭']], 0, 500, ['步行'], [payApp, chatApp], 2, 4);
+            push(8 * 60 + 5 + int(-20, 20), 15, [['咖啡店', '提前到店准备物料，擦吧台'], ['烘焙店', '把面包摆上柜，预热烤箱'], ['小餐馆', '洗菜备料，准备中午的生意']], 300, 1500, ['步行', '骑行', '地铁'], [musicApp, chatApp], 2, 6);
+            push(11 * 60 + 40 + int(-20, 30), 25, [['店里', '趁客人少，站着扒了两口午饭'], ['附近小面馆', '快速吃碗面回去看店']], 0, 700, ['步行'], [payApp, videoApp, chatApp], 2, 5);
+            push(15 * 60 + int(-20, 30), 30, [['店里', '教新来的学徒做饮品'], ['吧台', '研究新的菜单和摆盘'], ['店里', '忙完一波客人，收拾桌面']], 0, 0, null, [socialApp, musicApp, chatApp], 2, 5);
+            push(19 * 60 + 20 + int(-20, 25), 20, [['店里', '收拾干净，盘点今天的材料'], ['菜市场', '收摊顺路去买明天的食材']], 400, 2200, ['步行', '骑行', '打车'], [payApp, chatApp], 2, 5);
+            push(20 * 60 + 30 + int(-25, 25), 25, [['家 · 餐桌', '自己煮了碗面当晚饭'], ['朋友开的小酒馆', '和朋友坐下来聊聊天'], ['家 · 厨房', '随便弄点吃的']], 300, 2400, ['步行', '地铁', '打车'], [foodApp, socialApp, chatApp], 2, 6);
+            push(22 * 60 + int(-20, 30), 30, [['家 · 阳台', '吹着风听歌休息'], ['家 · 客厅', '刷会儿手机追剧'], ['家 · 厨房', '试做明天的新配方']], 0, 0, null, function () { return apps([musicApp, videoApp, socialApp, chatApp]); }, 2, 6);
+            push(23 * 60 + int(-25, 5), 15, [['家 · 卧室', '洗漱完赶紧睡觉，明天还要早起']], 0, 0, null, [chatApp], 1, 3);
+        } else if (style === 'medic') {
+            var wakeM = 6 * 60 + 10 + (weekend ? int(20, 50) : 0) + int(-20, 25);
+            push(wakeM, 10, [['家 · 卧室', '天没亮就起床，快速洗漱'], ['家 · 卧室', '闹钟刚响就条件反射坐起来']], 0, 0, null, [chatApp], 2, 5);
+            push(wakeM + 30, 10, [['医院食堂', '买早饭带去医院'], ['路边早餐车', '匆匆买了杯豆浆']], 100, 500, ['步行'], [payApp, chatApp], 2, 4);
+            push(7 * 60 + 45, 15, [['医院 · 更衣室', '换好白大褂准备交接班'], ['医院 · 护士站', '核对今天的工作安排']], 300, 1800, ['步行', '地铁', '开车'], [workApp, chatApp], 2, 5);
+            push(9 * 60 + int(-15, 20), 25, [['医院 · 查房', '跟着查房，记录每个病人的情况'], ['医院 · 门诊', '一上午看了很多号'], ['医院 · 手术室', '进去跟了一台手术']], 0, 0, null, [workApp, chatApp], 2, 5);
+            push(12 * 60 + 20 + int(-20, 20), 20, [['医院食堂', '和同事快速吃了个午饭'], ['值班室', '边吃外卖边写病历']], 100, 900, ['步行'], [payApp, chatApp], 2, 4);
+            push(14 * 60 + 20 + int(-25, 25), 30, [['医院 · 诊室', '下午继续坐诊'], ['病房', '挨个床铺量体温换药'], ['医生办公室', '埋头写病历和会诊记录']], 0, 400, ['步行'], [workApp, chatApp], 2, 5);
+            push(18 * 60 + 30 + int(-25, 20), 20, [['医院门口', '天黑了才脱下白大褂下班'], ['地铁站', '赶末班地铁回家']], 1000, 4200, ['步行', '地铁', '公交', '开车'], [musicApp, chatApp], 2, 5);
+            push(19 * 60 + 20 + int(-25, 20), 20, [['家 · 厨房', '累得不想动，煮了碗面'], ['家 · 餐桌', '点了外卖凑合一顿'], ['小区附近', '随便吃口热饭']], 100, 1100, ['步行'], [foodApp, payApp, chatApp], 2, 4);
+            push(21 * 60 + int(-20, 30), 30, [['家 · 客厅', '瘫在沙发上看会儿电视'], ['家 · 书桌', '复习专业资料准备考试'], ['家 · 卧室', '早早洗漱躺下休息']], 0, 0, null, function () { return apps([videoApp, readApp, chatApp]); }, 2, 6);
+            push(22 * 60 + 40 + int(-15, 20), 10, [['家 · 卧室', '怕明天早起，很早就关灯睡了']], 0, 0, null, [chatApp], 1, 3);
+        } else if (style === 'teacher') {
+            var wakeT = 6 * 60 + 35 + (weekend ? int(35, 75) : 0) + int(-15, 30);
+            push(wakeT, 10, [['家 · 卧室', '起床洗漱，准备去学校'], ['家 · 卧室', '被闹钟叫醒，边穿衣服边看时间']], 0, 0, null, [chatApp], 2, 5);
+            push(wakeT + 35, 10, [['家里餐桌', '吃了顿简单的早饭'], ['小区门口', '买个包子和豆浆边走边吃']], 0, 500, ['步行'], [payApp, chatApp], 2, 4);
+            if (weekend) {
+                push(10 * 60 + int(-20, 40), 25, [['书房', '周末在家备课改作业'], ['菜市场', '逛早市买点新鲜菜'], ['公园', '出去散步透透气']], 150, 1800, ['步行', '公交'], [readApp, payApp, chatApp], 2, 6);
+                push(12 * 60 + 20, 20, [['家 · 厨房', '做午饭'], ['小区附近小馆', '懒得做饭，下楼吃']], 0, 700, ['步行'], [foodApp, payApp, chatApp], 2, 5);
+                push(15 * 60 + int(-20, 30), 30, [['书店', '去书店看看新的教学资料'], ['家 · 书房', '整理下周的教案'], ['咖啡馆', '带着电脑修改课件']], 300, 2600, ['步行', '地铁', '公交'], [readApp, workApp, chatApp], 2, 6);
+            } else {
+                push(7 * 60 + 40, 15, [['学校 · 办公室', '到校先整理今天上课要用的资料'], ['教学楼', '抱着作业本往教室走']], 200, 1600, ['步行', '骑行', '公交'], [workApp, chatApp], 2, 5);
+                push(8 * 60 + 40 + int(-15, 15), 25, [['教室', '连着上了两节课，嗓子有点干'], ['教室', '上课讲到一半停下来管纪律'], ['教研室', '和同事讨论这次考试的题目']], 0, 500, ['步行'], [workApp, chatApp], 2, 5);
+                push(12 * 60 + int(-5, 15), 15, [['学校食堂', '和同事一起吃了午饭'], ['办公室', '点了外卖边改作业边吃']], 100, 800, ['步行'], [payApp, chatApp], 2, 4);
+                push(14 * 60 + int(-20, 20), 25, [['办公室', '批改了一摞作业'], ['教室', '下午继续上课'], ['教研室', '备课和准备班会材料']], 150, 900, ['步行'], [workApp, readApp, chatApp], 2, 5);
+                push(17 * 60 + 40, 15, [['学校门口', '送走学生后下班回家'], ['菜市场', '顺路买点菜']], 500, 2300, ['步行', '公交', '骑行'], [musicApp, payApp, chatApp], 2, 5);
+            }
+            push(19 * 60 + int(-20, 20), 20, [['家 · 厨房', '做了顿家常晚饭'], ['家 · 餐桌', '热了热中午的剩菜'], ['小区附近', '下楼吃碗面']], 0, 1000, ['步行'], [foodApp, payApp, chatApp], 2, 5);
+            push(20 * 60 + 45 + int(-25, 25), 30, [['家 · 书桌', '备明天的课，写教案'], ['家 · 客厅', '看会儿书或追剧放松'], ['家 · 阳台', '给花浇水，听听音乐']], 0, 0, null, function () { return apps([readApp, videoApp, musicApp, chatApp]); }, 2, 7);
+            push(23 * 60 + int(-25, 10), 12, [['家 · 卧室', '洗完澡躺下，很快就睡着了']], 0, 0, null, [chatApp], 1, 3);
+        } else if (style === 'outdoor') {
+            var wakeO = 6 * 60 + int(-10, 40) + (weekend ? int(20, 60) : 0);
+            push(wakeO, 10, [['家 · 卧室', '天刚亮就起床，换上运动服'], ['小区楼下', '起来先活动活动手脚']], 0, 0, null, [musicApp, chatApp], 2, 5);
+            push(wakeO + 35, 15, [['江边跑道', '早起跑了五公里'], ['公园', '慢跑了一圈，顺便拉伸'], ['健身房', '早上人少，先做了组热身']], 400, 2600, ['步行'], function () { return apps([keepApp, musicApp, chatApp]); }, 3, 7);
+            push(wakeO + 95, 15, [['家 · 厨房', '冲了蛋白粉，煮鸡蛋当早餐'], ['街边早餐店', '吃了顿扎实的早饭']], 0, 900, ['步行'], [payApp, chatApp], 2, 5);
+            push(10 * 60 + int(-30, 40), 25, [['健身房', '练力量和核心，出了一身汗'], ['球场', '和朋友打了场球'], ['训练场', '按计划完成今天的训练'], ['山路', '出去徒步走了一段']], 300, 3500, ['步行', '骑行', '开车', '打车'], [keepApp, musicApp, chatApp], 3, 8);
+            push(12 * 60 + 30 + int(-25, 25), 20, [['轻食店', '吃了一份鸡胸肉沙拉'], ['家里', '自己做了顿高蛋白午饭'], ['街边小馆', '运动完饿坏了，吃了不少']], 100, 1400, ['步行', '骑行'], [foodApp, payApp, chatApp], 2, 6);
+            push(15 * 60 + int(-30, 30), 30, [['户外', '去公园或江边活动了一下'], ['健身房', '下午继续练了一会儿'], ['骑行道', '骑车出去吹了吹风'], ['家里', '做拉伸和放松']], 300, 4200, ['步行', '骑行', '开车'], [keepApp, musicApp, chatApp], 3, 8);
+            push(18 * 60 + 20 + int(-20, 25), 20, [['厨房', '做了顿补充能量的晚饭'], ['小馆子', '和朋友一起吃饭聊天']], 100, 1200, ['步行'], [foodApp, payApp, chatApp], 2, 5);
+            push(20 * 60 + 30 + int(-25, 25), 30, [['家 · 客厅', '拉伸放松，看会儿比赛'], ['公园', '饭后散步，吹吹晚风'], ['家 · 阳台', '听歌整理今天的运动记录']], 0, 900, ['步行'], function () { return apps([keepApp, videoApp, musicApp, chatApp]); }, 2, 6);
+            push(22 * 60 + 50 + int(-15, 20), 10, [['家 · 卧室', '洗完澡很快睡着']], 0, 0, null, [chatApp], 1, 3);
+        } else if (style === 'fantasy') {
+            var wakeX = 5 * 60 + 40 + int(-20, 30) + (weekend ? int(20, 50) : 0);
+            push(wakeX, 10, [['房间', '天刚蒙蒙亮就起身'], ['庭院', '清晨起来先活动筋骨']], 0, 0, null, [chatApp], 1, 3);
+            push(wakeX + 35, 15, [['院中空地', '练了一套剑法/功法'], ['山间小径', '迎着晨雾走了一圈'], ['屋顶', '盘腿打坐调息']], 100, 1500, ['步行'], [chatApp], 1, 4);
+            push(8 * 60 + int(-20, 25), 20, [['膳房', '简单吃了些清粥小菜'], ['街边茶摊', '喝了碗热茶配点心'], ['集市', '买了两个热乎乎的包子']], 100, 900, ['步行'], [payApp, chatApp], 1, 4);
+            push(9 * 60 + 30 + int(-25, 25), 25, [['书房', '翻阅古籍，整理近期事务'], ['练武场', '指导后辈练功'], ['药庐', '守着炉子炼制丹药'], ['议事厅', '处理门派/府中事务'], ['街市', '出去打听消息，顺便办事']], 0, 1200, ['步行', '骑马'], [readApp, chatApp], 1, 4);
+            push(12 * 60 + 20 + int(-20, 20), 20, [['小馆', '点了两样小菜吃午饭'], ['住处', '自己动手做了顿简单的饭'], ['酒楼', '和朋友约了顿饭']], 100, 1100, ['步行'], [payApp, chatApp], 1, 4);
+            push(14 * 60 + 30 + int(-30, 30), 30, [['后山', '去后山采药/练功'], ['藏书阁', '查了一下午的资料'], ['演武场', '练到太阳偏西'], ['集市', '在集市上逛了逛，买些日用'], ['医馆', '去医馆帮了一会儿忙']], 300, 3000, ['步行', '骑马', '马车'], [readApp, chatApp], 1, 4);
+            push(18 * 60 + int(-20, 25), 20, [['庭院', '傍晚回住处吃晚饭'], ['小馆', '在外面随便吃了点']], 100, 1100, ['步行', '骑马'], [foodApp, payApp, chatApp], 1, 4);
+            push(20 * 60 + int(-30, 30), 30, [['屋顶', '坐在屋顶看月亮'], ['庭院', '泡了壶茶，听了一会儿琴'], ['书房', '点灯看书，写点东西'], ['灯会', '出门逛了逛夜市']], 0, 1500, ['步行'], function () { return apps([readApp, musicApp, chatApp]); }, 1, 4);
+            push(22 * 60 + 40 + int(-20, 20), 12, [['房间', '吹灭灯火，准备休息']], 0, 0, null, [chatApp], 1, 2);
         } else {
-            eveningDoing = '窝在沙发刷手机';
-            eveningApps = [[douyinApp, 32 + (seed % 10)], [wechatApp, 7]];
-        }
-        var raw;
-        if (weekend) {
-            raw = [
-                { m: 550, place: '家 · 卧室', doing: '自然醒，赖床刷手机', dist: 0, via: '', apps: mergeApps([[douyinApp, 8], [wechatApp, 4]]) },
-                { m: 580, place: '街角咖啡馆', doing: '喝咖啡，坐着发呆', dist: 620, via: '步行', apps: mergeApps(music ? [[music, 22], [wechatApp, 4]] : (reading ? [[reading, 18], [wechatApp, 4]] : [[douyinApp, 14], [wechatApp, 4]])) },
-                { m: 680, place: '城市公园', doing: '散步拍照，晒晒太阳', dist: 850, via: '步行', apps: mergeApps(xhs ? [[xhs, 12], [wechatApp, 5]] : (photo ? [[photo, 10], [wechatApp, 5]] : [[douyinApp, 10], [wechatApp, 5]])) },
-                { m: 780, place: '商场餐厅', doing: '吃午饭，逛一会儿', dist: 1200, via: '地铁', apps: mergeApps(xhs ? [[xhs, 9], [pay, 3], [wechatApp, 4]] : payApps) },
-                { m: 870, place: '电影院', doing: '看一场下午场电影', dist: 180, via: '步行', apps: mergeApps([[wechatApp, 4]]) },
-                { m: 1030, place: '商场步行街', doing: '随便逛逛，买点小东西', dist: 150, via: '步行', apps: mergeApps(shopping ? [[shopping, 10], [pay, 3], [wechatApp, 4]] : (xhs ? [[xhs, 9], [pay, 3], [wechatApp, 4]] : payApps)) },
-                { m: 1140, place: '回家路上', doing: '打车回家', dist: 1800, via: '打车', apps: mergeApps(music ? [[music, 16], [wechatApp, 5]] : [[douyinApp, 12], [wechatApp, 5]]) },
-                { m: 1200, place: '家 · 客厅', doing: eveningDoing, dist: 0, via: '', apps: mergeApps(eveningApps) },
-                { m: 1350, place: '家 · 卧室', doing: '洗漱睡觉', dist: 0, via: '', apps: mergeApps(music ? [[music, 12]] : [[douyinApp, 6]]) }
-            ];
-        } else {
-            var midday = video || reading || weibo || douyinApp;
-            raw = [
-                { m: 400, place: '家 · 卧室', doing: '醒来，赖床刷会儿手机', dist: 0, via: '', apps: mergeApps([[douyinApp, 5], [wechatApp, 3]]) },
-                { m: 420, place: '小区门口早餐店', doing: '买早餐，边走边吃', dist: 180, via: '步行', apps: mergeApps(payApps) },
-                { m: 440, place: '地铁站', doing: '进站等车', dist: 480, via: '步行', apps: mergeApps([[douyinApp, 7]]) },
-                { m: 455, place: '地铁 2 号线', doing: '通勤路上刷手机', dist: 2800, via: '地铁', apps: mergeApps(music ? [[music, 18], [wechatApp, 6]] : (reading ? [[reading, 14], [wechatApp, 5]] : [[douyinApp, 12], [wechatApp, 4]])) },
-                { m: 485, place: '公司 · 工位', doing: '到公司打卡，开始上午工作', dist: 420, via: '步行', apps: mergeApps(work ? [[work, 8], [wechatApp, 6]] : [[wechatApp, 8], [douyinApp, 4]]) },
-                { m: 725, place: canteen ? '公司食堂' : '公司附近小馆', doing: '吃午饭', dist: 260, via: '步行', apps: mergeApps(xhs ? [[xhs, 7], [pay, 2], [wechatApp, 4]] : payApps) },
-                { m: 770, place: '公司楼下', doing: '散步消食，午休', dist: 220, via: '步行', apps: mergeApps([[midday, 8 + (seed % 4)]]) },
-                { m: 805, place: '公司 · 工位', doing: '下午工作', dist: 220, via: '步行', apps: mergeApps(work ? [[wechatApp, 12], [work, 20]] : [[wechatApp, 12], [douyinApp, 6]]) },
-                { m: 1090, place: '公司楼下', doing: '下班，走去地铁站', dist: 420, via: '步行', apps: mergeApps([[wechatApp, 5]]) },
-                { m: 1110, place: '地铁 2 号线', doing: '坐地铁回家', dist: 2800, via: '地铁', apps: mergeApps(music ? [[music, 20], [weibo || wechatApp, 8]] : (reading ? [[reading, 16], [wechatApp, 5]] : [[douyinApp, 14], [wechatApp, 4]])) },
-                { m: 1145, place: '小区超市', doing: '买菜和水果', dist: 480, via: '步行', apps: mergeApps(payApps) },
-                { m: 1180, place: '家 · 厨房', doing: '做晚饭', dist: 430, via: '步行', apps: mergeApps(food ? [[food, 15], [wechatApp, 4]] : (music ? [[music, 15]] : [[douyinApp, 10], [wechatApp, 3]])) },
-                { m: 1230, place: '家 · 沙发', doing: eveningDoing, dist: 0, via: '', apps: mergeApps(eveningApps) },
-                { m: 1350, place: '家 · 卧室', doing: '洗漱睡觉', dist: 0, via: '', apps: mergeApps(music ? [[music, 12]] : [[douyinApp, 6]]) }
-            ];
-        }
-        if (extraApp) {
-            raw[0].apps = mergeApps(raw[0].apps.concat([[extraApp, 3 + (seed % 5)]]));
+            var wakeH = 9 * 60 + 40 + (weekend ? int(20, 60) : int(-30, 40));
+            push(wakeH, 15, [['家 · 卧室', '睡够了才慢吞吞起床'], ['家 · 卧室', '醒来先刷了半小时手机']], 0, 0, null, [chatApp], 2, 5);
+            push(wakeH + 50, 15, [['家 · 餐桌', '随便吃点东西当早午饭'], ['家 · 厨房', '煮了碗面']], 0, 0, null, [foodApp, chatApp], 2, 4);
+            push(12 * 60 + int(-20, 30), 20, [['家 · 客厅', gameApp ? '窝在沙发打' + gameApp : '窝在沙发追' + videoApp], ['家 · 卧室', '躺着看小说/刷视频'], ['家 · 书桌', '做点自己的小爱好']], 0, 0, null, function () { return apps([gameApp || videoApp, readApp, chatApp]); }, 2, 6);
+            push(13 * 60 + 30 + int(-20, 20), 15, [['家 · 餐桌', '点外卖解决午饭'], ['楼下便利店', '下楼买个便当']], 100, 700, ['步行'], [payApp, videoApp, chatApp], 2, 4);
+            push(15 * 60 + 30 + int(-30, 30), 30, [['家 · 阳台', '晒晒太阳发发呆'], ['家 · 客厅', '拼乐高/整理房间'], ['小区楼下', '难得下楼走了一圈'], ['附近书店', '出去逛了会儿书店']], 0, 1300, ['步行'], function () { return apps([musicApp, socialApp, chatApp]); }, 2, 5);
+            push(18 * 60 + 30 + int(-25, 25), 20, [['家 · 厨房', '偶尔下厨做了顿饭'], ['小区门口', '下楼买份饭带回来'], ['家 · 餐桌', '边看视频边吃晚饭']], 100, 900, ['步行'], [foodApp, payApp, videoApp, chatApp], 2, 5);
+            push(20 * 60 + 40 + int(-30, 30), 35, [['家 · 沙发', '开着剧当背景音刷手机'], ['家 · 电脑前', '和朋友联机玩' + (gameApp || '游戏')], ['家 · 书桌', '写写画画做自己的事']], 0, 0, null, function () { return apps([videoApp, gameApp || musicApp, chatApp]); }, 3, 8);
+            push(23 * 60 + 20 + int(-25, 10), 12, [['家 · 卧室', '洗漱完躺下继续刷手机'], ['家 · 卧室', '关灯睡觉']], 0, 0, null, [chatApp], 1, 3);
         }
         var unlockBase = weekend ? [4, 2, 3, 5, 5, 3, 4, 6, 2] : [3, 2, 3, 5, 6, 5, 2, 4, 3, 4, 2, 1, 5, 2];
-        return raw.map(function (x, i) { x.m += shift; x.unlocks = unlockBase[i] || 2; return x; });
+        return events.map(function (x, i) {
+            x.unlocks = Math.max(0, Math.min(8, x.unlocks != null ? x.unlocks : (unlockBase[i] || 2)));
+            return x;
+        });
     }
     function tripDateLabels(offset) {
         var d = tripDate(offset);
@@ -1091,9 +1291,8 @@
         try { return cdata().tripGapMode === 'ask' ? 'ask' : 'auto'; } catch (e) { return 'auto'; }
     }
     function tripGapLabel() {
-        if (tripGapMode() === 'ask') return '主动问才更新';
         var h = tripGapHours();
-        return '每 ' + (Math.round(h * 10) / 10) + ' 小时';
+        return '聊天时每 ' + (Math.round(h * 10) / 10) + ' 小时';
     }
     function tripPlanTodo(item, isToday, nowMins) {
         if (!item) {
@@ -1257,7 +1456,7 @@
     }
     function tripPersonaText(c) {
         var info = c || {};
-        var parts = [info.persona, info.description, info.personality, info.background, info.bio, info.identity, info.occupation, info.job, info.setting, info.relationship];
+        var parts = [info.persona, info.description, info.personality, info.background, info.bio, info.identity, info.occupation, info.job, info.setting, info.relationship, info.city, info.location, info.hometown, info.address, info.school, info.workplace, info.dailyRoutine, info.lifestyle, info.habits];
         if (Array.isArray(info.tags)) parts = parts.concat(info.tags);
         else if (info.tags) parts.push(String(info.tags));
         return parts.filter(Boolean).join('\n').slice(0, 3500);
@@ -1308,17 +1507,19 @@
             user += '\n【对方刚在聊天里问你】「' + String(opts.askText).replace(/\s+/g, ' ').slice(0, 200) + '」\n' +
                 '对方问的就是这一天的行程。请让这一天的安排跟对方问到的内容对得上（提到的人、地点、事要能在行程里体现），但要像真实的一天，别全都围着那句话转；不要写任何解释或旁白。\n';
         }
-        user += '\n输出严格 JSON，格式如下：\n' +
-            '{"events":[{"time":"07:10","place":"家 · 卧室","doing":"自然醒，赖床刷手机","dist":0,"via":"","apps":[["微信",4]],"unlocks":2}]}\n' +
+        user += '\n输出严格 JSON，格式如下（示例只演示字段格式，禁止照抄示例里的地点、活动和 App）：\n' +
+            '{"events":[{"time":"07:10","place":"房间","doing":"起床洗漱","dist":0,"via":"","apps":[["微信",4]],"unlocks":2}]}\n' +
             '\n要求：\n' +
-            '1. events 按时间升序排列；' + (mode === 'today' ? '条数按上面说的，覆盖起床到指定的结束时间。' : '8~14 条，覆盖从早上起床到晚上睡前的完整一天，包含起床、通勤/外出、吃饭、工作或周末活动、回家、睡前等日常。') + '\n' +
-            '2. time 使用 24 小时制 HH:MM。\n' +
-            '3. place 写具体地点，如「家 · 卧室」「公司 · 工位」「街角咖啡馆」「地铁 2 号线」。\n' +
-            '4. doing 用一句简短自然的中文描述在该地点的活动，不超过 24 个字。\n' +
-            '5. dist 是相对上一条地点的移动距离（整数米，原地停留为 0）；via 填「步行」「地铁」「公交」「打车」「骑行」「开车」或原地留空。\n' +
-            '6. apps 是该时段使用的手机 App 及分钟数，最多 4 个，格式 [["App名",分钟数]]；使用真实常见的中文 App 或游戏名，贴合角色的人设与偏好；没有就填 []。\n' +
-            '7. unlocks 是该时段手机解锁次数，1~8 的整数。\n' +
-            '8. 只输出合法 JSON，不要输出任何说明文字。';
+            '0. 行程必须严格属于「' + charName + '」这个角色：按角色设定判断 TA 的身份、职业、居住环境、作息、兴趣、社交圈和当天是工作日还是周末来写；不要把通用上班族/学生模板硬套到所有角色身上，也不要和别的角色用同一套流程。\n' +
+            '1. 示例只说明 JSON 字段格式，禁止照抄示例的地点、活动、时间或 App；每个角色的地点、活动、移动路线、App 偏好都要有明显个人特色。\n' +
+            '2. events 按时间升序排列；' + (mode === 'today' ? '条数按上面说的，覆盖起床到指定的结束时间。' : '8~14 条，覆盖从早上起床到晚上睡前的完整一天，包含起床、通勤/外出、吃饭、工作/学习或周末活动、回家、睡前等符合人设的日常。') + '\n' +
+            '3. time 使用 24 小时制 HH:MM。\n' +
+            '4. place 按角色真实生活圈写具体地点，不要只写「家」「外面」这种空泛词；也不要动不动就写地铁 2 号线、公司工位。\n' +
+            '5. doing 用一句简短自然的中文描述在该地点的活动，不超过 24 个字，要能看出角色的人设和当天节奏。\n' +
+            '6. dist 是相对上一条地点的移动距离（整数米，原地停留为 0）；via 填「步行」「地铁」「公交」「打车」「骑行」「开车」或原地留空，按角色所在地和距离合理选择。\n' +
+            '7. apps 是该时段使用的手机 App 及分钟数，最多 4 个，格式 [["App名",分钟数]]；使用真实常见的中文 App 或游戏名，贴合角色偏好；古代/玄幻等没有手机的世界观不要硬塞现代 App，可以填 []。\n' +
+            '8. unlocks 是该时段手机解锁次数，1~8 的整数。\n' +
+            '9. 只输出合法 JSON，不要输出任何说明文字。';
         return [
             { role: 'system', content: sys },
             { role: 'user', content: user }
@@ -1334,7 +1535,7 @@
         var nowMins = now.getHours() * 60 + now.getMinutes();
         var profile = tripPersonaProfile(c);
         var useAi = Array.isArray(aiEvents) && aiEvents.length > 0;
-        var rawEvents = useAi ? aiEvents : tripTemplate(seed, weekend, profile);
+        var rawEvents = useAi ? aiEvents : tripTemplate(seed, weekend, profile, c);
         var events = rawEvents.map(function (x) {
             return {
                 time: tripClock(x.m),
@@ -1638,20 +1839,15 @@
     }
     function openTripGapModal() {
         var cur = tripGapHours();
-        var mode = tripGapMode();
         var picks = [1, 2, 3, 4, 6, 8, 12].map(function (h) {
             return '<button class="cps-tripgap-chip' + (Math.abs(h - cur) < 0.01 ? ' on' : '') + '" data-act="trip-gap-pick" data-h="' + h + '">' + h + ' 小时</button>';
         }).join('');
-        openModal('<div class="cpsi-modal cps-cmodal cps-tripgap-modal" data-gap-mode="' + mode + '" role="dialog" aria-modal="true">' +
+        openModal('<div class="cpsi-modal cps-cmodal cps-tripgap-modal" role="dialog" aria-modal="true">' +
             '<div class="cpsi-mtop"><h1 class="cpsi-sec-t">Report</h1><span class="cpsi-kao" aria-hidden="true">行程报备</span></div>' +
             '<div class="cpsi-rule" aria-hidden="true"><span>✧</span></div>' +
             '<div class="cps-anniv-form">' +
-            '<div class="cps-tripgap-modes">' +
-            '<button class="cps-tripgap-chip' + (mode === 'auto' ? ' on' : '') + '" data-act="trip-gap-mode" data-mode="auto">定时更新</button>' +
-            '<button class="cps-tripgap-chip' + (mode === 'ask' ? ' on' : '') + '" data-act="trip-gap-mode" data-mode="ask">我主动问才更新</button>' +
-            '</div>' +
             '<div class="cps-tripgap-hours">' +
-            '<div class="cps-anniv-field"><label>间隔（小时）</label>' +
+            '<div class="cps-anniv-field"><label>聊天更新间隔（小时）</label>' +
             '<input class="cps-cmodal-inp cps-anniv-inp" type="number" inputmode="decimal" data-trip-gap-input min="0.5" max="24" step="0.5" value="' + esc(String(Math.round(cur * 10) / 10)) + '"></div>' +
             '<div class="cps-tripgap-chips">' + picks + '</div>' +
             '</div>' +
@@ -1665,20 +1861,14 @@
     function saveTripGap() {
         var root = state.root;
         if (!root) { closeModal(); return; }
-        var box = root.querySelector('.cps-tripgap-modal');
-        var mode = box && box.getAttribute('data-gap-mode') === 'ask' ? 'ask' : 'auto';
+        var inp = root.querySelector('[data-trip-gap-input]');
+        var raw = inp ? String(inp.value || '').trim() : '';
+        var v = Number(raw);
+        if (!isFinite(v) || v <= 0) { toast('0.5 ~ 24 小时'); return; }
+        v = Math.max(0.5, Math.min(24, Math.round(v * 2) / 2));
         var cs = cdata();
-        if (mode === 'ask') {
-            cs.tripGapMode = 'ask';
-        } else {
-            var inp = root.querySelector('[data-trip-gap-input]');
-            var raw = inp ? String(inp.value || '').trim() : '';
-            var v = Number(raw);
-            if (!isFinite(v) || v <= 0) { toast('0.5 ~ 24 小时'); return; }
-            v = Math.max(0.5, Math.min(24, Math.round(v * 2) / 2));
-            cs.tripGapMode = 'auto';
-            cs.tripGapHours = v;
-        }
+        cs.tripGapHours = v;
+        delete cs.tripGapMode;
         persist();
         closeModal();
         renderSettings();
@@ -2113,7 +2303,7 @@
         var inv = inviteOf();
         var isGate = !!(state.root && state.root.classList.contains('cps-gate'));
         var boundMap = store().spaces || {};
-        var pool = all.filter(function (x) { return x && !boundMap[x.id]; });
+        var pool = all.filter(function (x) { return x && x.id && !x.altOf && !boundMap[x.id]; });
         var pending = inv && inv.status === 'pending' ? inv : null;
         var declined = inv && inv.status === 'declined' ? inv : null;
         wrap.setAttribute('data-style', inviteStyle());
@@ -2140,7 +2330,8 @@
                 '<button class="cpsi-btn primary" data-act="invite-gochat">去聊天里面看看</button>' +
                 '</div>';
         } else {
-            var sel = inviteSel && charById(inviteSel) && !boundMap[inviteSel] ? inviteSel : '';
+            var selMain = mainIdOf(inviteSel);
+            var sel = selMain && charById(selMain) && !boundMap[selMain] ? selMain : '';
             inviteSel = sel;
             var rows = pool.map(function (x, i) {
                 var on = x.id === sel;
@@ -2407,6 +2598,7 @@
     }
 
     function open(charId) {
+        charId = mainIdOf(charId) || '';
         var root = document.getElementById(ROOT_ID);
         if (!root) root = build();
         state.root = root;
@@ -2460,6 +2652,7 @@
     function sendInvite(id) {
         var c = charById(id);
         if (!c) { toast('找不到这个角色'); return; }
+        id = c.id;
         var cs = cdata();
         if (cs.spaces && cs.spaces[id]) { toast('已经开通了'); return; }
         if (!Array.isArray(c.history)) c.history = [];
@@ -2507,8 +2700,10 @@
         }, 340);
     }
 
-    /* 每次角色回复（手动触发 / 角色主动发消息）先掷 40% 概率，命中才检查要不要更新行程。
-       检查只产出任务对象，不调用任何 API；任务会写进本次角色回复的提示词，随同一次回复一起返回。 */
+    /* 行程只在两种时候更新：
+       1. 用户在当前私聊里主动问这位角色（今天/昨天/某天做了什么），不受模式、间隔和概率限制；
+       2. 和这位已绑定情侣空间的大号角色正常聊天时，按 40% 概率 +「聊天更新间隔」慢慢续写。
+       不会自动定时生成，也不会因为和别的角色聊天而更新这位角色的行程。 */
     function tripPlanReplyTask(c) {
         try {
             var charId = c && c.id;
@@ -2518,13 +2713,13 @@
             if (!tripRouteOn()) return null;
             var cfg = tripSecondaryConfig();
             if (!cfg) return null;
-            if (!(Math.random() < TRIP_REPLY_CHECK_PROB)) return null;
             var now = new Date();
             var key = dayKey(now);
             var nowMins = now.getHours() * 60 + now.getMinutes();
             var sig = tripCacheSig(cfg);
             var askText = tripLastUserText(c);
             var askOff = askText ? tripParseAskDay(askText, charId, sig) : null;
+            /* 主动问过去某天：只生成那一天，命中即强制生成（未缓存且未超过重试上限） */
             if (askOff !== null && askOff < 0) {
                 var askKey = dayKey(tripDate(askOff));
                 var askPrev = tripCacheGet(charId, askKey, sig);
@@ -2532,26 +2727,26 @@
                     return { cid: charId, offset: askOff, key: askKey, sig: sig, wholeDay: true, fromMins: 0, toMins: 1440,
                         askText: askText, prevEvents: [] };
                 }
-                /* 主动模式：问的是过去某天，就只处理那一天，不顺带检查今天 */
-                if (tripGapMode() === 'ask') return null;
+                return null;
             }
-            if (tripGapMode() === 'ask') {
-                if (!askText || !tripAskToday(askText)) return null;
+            /* 主动问今天：直接按 10 分钟节流续写，不掷概率、不等报备间隔 */
+            if (askText && tripAskToday(askText)) {
                 var askItem = tripCacheGet(charId, key, sig);
                 var askTodo = null;
                 if (!askItem) {
-                    askTodo = tripPlanTodo(null, true, nowMins);
+                    askTodo = { wholeDay: false, fromMins: 0, toMins: Math.max(1, Math.min(1439, nowMins)) };
                 } else {
                     var cov0 = Number(askItem.coveredUntil) || 0;
                     if (cov0 >= 1440 || nowMins - cov0 < 10) return null;
                     askTodo = { wholeDay: false, fromMins: cov0, toMins: Math.min(1439, nowMins) };
                 }
-                if (!askTodo) return null;
                 if (!tripCanRetry(charId + '|' + key)) return null;
-                return { cid: charId, offset: 0, key: key, sig: sig, wholeDay: !!askTodo.wholeDay,
+                return { cid: charId, offset: 0, key: key, sig: sig, wholeDay: false,
                     fromMins: askTodo.fromMins, toMins: askTodo.toMins,
                     askText: askText, prevEvents: (askItem && askItem.events) || [] };
             }
+            /* 普通聊天：只有正在和这位已绑定角色聊天才可能触发，慢慢续写 */
+            if (!(Math.random() < TRIP_REPLY_CHECK_PROB)) return null;
             var item = tripCacheGet(charId, key, sig);
             var todo = tripPlanTodo(item, true, nowMins);
             if (!todo) return null;
@@ -2570,7 +2765,7 @@
             askText: task.askText || ''
         });
         var body = (msgs && msgs[1] && msgs[1].content) ? String(msgs[1].content) : '';
-        body = body.replace(/8\.\s*只输出合法 JSON，不要输出任何说明文字。?/g, '').trim();
+        body = body.replace(/9\.\s*只输出合法 JSON，不要输出任何说明文字。?/g, '').trim();
         return '\n\n【情侣空间 · 隐藏行程同步任务（不要让对方看出来）】\n' +
             '在完成本次正常聊天回复的同时，顺便完成下面这个隐藏的行程记录任务：\n' +
             '- 先按你原本的人设、语气和上下文正常回复对方；不要因为下面的任务改变回复内容或只输出 JSON。\n' +
@@ -2583,24 +2778,37 @@
     }
 
     /* 从同一条角色回复中解析 <couple-trip> 标签并写入本地缓存（不额外调用 API） */
+    function tripLocalTaskEvents(chat, task) {
+        try {
+            var d = tripDate(task.offset || 0);
+            var weekend = d.getDay() === 0 || d.getDay() === 6;
+            var seed = tripHash(String((chat && chat.id) || '') + '|' + task.key);
+            var raw = tripTemplate(seed, weekend, tripPersonaProfile(chat), chat);
+            if (task.wholeDay) return raw;
+            var slice = raw.filter(function (x) { return x.m > task.fromMins && x.m <= task.toMins; });
+            if (!slice.length) {
+                var m = Math.max((task.fromMins || 0) + 1, Math.min(1439, task.toMins || 1));
+                slice = [{ m: m, place: '家 · 卧室', doing: '还在睡，迷迷糊糊', dist: 0, via: '', apps: [], unlocks: 0 }];
+            }
+            return slice;
+        } catch (e) { return []; }
+    }
     function tripApplyReplyTask(chat, rawTrip) {
         var cid = chat && chat.id;
         if (!cid) return false;
         var task = tripReplyTasks[cid];
         delete tripReplyTasks[cid];
         if (!task) return false;
-        var events = tripParseAiEvents(rawTrip);
+        var events = rawTrip ? tripParseAiEvents(rawTrip) : [];
         if (!events.length) {
-            console.warn('情侣空间行程：回复里的隐藏行程标签解析为空');
-            return false;
+            /* 模型这次没带/带不动行程标签时，用按人设分型的本地行程兜底，保证触发后行程真的会变 */
+            events = tripLocalTaskEvents(chat, task);
+            if (!events.length) return false;
         }
         var prevItem = tripCacheGet(cid, task.key, task.sig);
         var base = (prevItem && prevItem.events) || task.prevEvents || [];
         var merged = tripMergeEvents(base, events, task.fromMins, task.toMins, task.wholeDay);
-        if (!merged.length) {
-            console.warn('情侣空间行程：合并后为空');
-            return false;
-        }
+        if (!merged.length) return false;
         tripCacheSave(cid, task.key, {
             sig: task.sig,
             events: merged,
@@ -2614,9 +2822,10 @@
 
     /* 提示词注入：
        1. 这位角色手上有未处理的情侣空间邀请时才出现邀请判断；
-       2. 已绑定角色每次回复有 40% 概率触发一次行程检查，需要更新时把隐藏行程任务塞进同一次回复请求。 */
+       2. 只在和已绑定情侣空间的大号角色私聊时，才可能触发这位角色的行程更新（悬停在小号上不触发，也不会跨角色触发）。 */
     function buildPromptSection(chatType, chat) {
         if (chatType !== 'private' || !chat) return '';
+        if (chat.altOf || mainIdOf(chat.id) !== chat.id) return '';
         var section = '';
         var inv = inviteOf();
         if (inv && inv.status === 'pending' && inv.charId === chat.id) {
@@ -2655,8 +2864,8 @@
             outText = outText.replace(tm[0], '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
             try { tripApplyReplyTask(chat, rawTrip); } catch (e) { console.warn('情侣空间行程写入失败', e); }
         } else if (tripReplyTasks[chat.id]) {
-            /* 模型这次没有按要求带行程标签：丢弃任务，不额外补调 API，等下一次回复再随机检查 */
-            delete tripReplyTasks[chat.id];
+            /* 模型这次没有按要求带行程标签：用本地兜底把本次已触发的行程更新落地 */
+            try { tripApplyReplyTask(chat, ''); } catch (e) { console.warn('情侣空间行程本地兜底失败', e); }
         }
         var cm = outText.match(/<couple-coupon>([\s\S]*?)<\/couple-coupon>/i) || outText.match(/\[情侣券(?:[:：]([^\[\]]{1,24}))?\]/);
         if (cm) {
@@ -2812,7 +3021,7 @@
         },
         bindChar: function (charId) {
             var cs = cdata();
-            var nextId = String(charId || '');
+            var nextId = mainIdOf(charId);
             if (!nextId) return;
             if (!cs.spaces[nextId]) {
                 cs.spaces[nextId] = { charId: nextId, since: dayKey(), coupons: null, couponDemoV2: false, couponPresets: null };

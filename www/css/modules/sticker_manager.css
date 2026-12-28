@@ -1055,6 +1055,51 @@
     display: block;
 }
 
+/* 表情库每格右上角：点亮喜爱爱心（点的收藏会进表情面板的爱心分类） */
+.sm4-fav {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 2;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .9);
+    color: #9a9aa0;
+    cursor: pointer;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, .16);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .16s ease, background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.sm4-fav svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+    fill: transparent;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: fill .16s ease, transform .16s ease;
+}
+.sm4-fav:active { transform: scale(.88); }
+.sm4-fav.on {
+    background: #fff;
+    color: #ff3b6b;
+    box-shadow: 0 3px 10px rgba(255, 59, 107, .28);
+}
+.sm4-fav.on svg {
+    fill: currentColor;
+    transform: scale(1.04);
+}
+
 .sm4-nm {
     width: 100%;
     min-width: 0;

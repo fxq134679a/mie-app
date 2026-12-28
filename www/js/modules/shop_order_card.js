@@ -189,7 +189,7 @@
 
     function buildA(p, o) {
         var c = ctxOf(p, o);
-        var hideItems = p.isPickup && !p.isPickedUp;
+        var hideItems = p.isPickup && !p.isPickedUp && !c.sent;
         var itemsHtml = '';
         if (hideItems) {
             itemsHtml = '<div class="wma-item">' +
@@ -256,7 +256,7 @@
 
     function buildC(p, o) {
         var c = ctxOf(p, o);
-        var hideItems = p.isPickup && !p.isPickedUp;
+        var hideItems = p.isPickup && !p.isPickedUp && !c.sent;
         var chipsHtml = '';
         if (hideItems) {
             chipsHtml += '<span class="wmc-chip">神秘商品<i>x?</i></span>';

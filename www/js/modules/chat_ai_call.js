@@ -1,5 +1,27 @@
 // --- 视频/语音通话专用 AI 逻辑 ---
 
+/* 通话流式输出：只放出已经确认、不会被撤回的可见正文。
+   CoT 开启时先等思考闭合，避免把思考过程当成台词念出来。 */
+function callStreamVisibleText(raw, cotEnabled, final) {
+    let text = String(raw == null ? '' : raw);
+    if (!cotEnabled) return text;
+    text = text.replace(/<think>/gi, '<thinking>').replace(/<\/think>/gi, '</thinking>');
+    const lastClose = text.lastIndexOf('</thinking>');
+    if (lastClose !== -1) {
+        return text.substring(lastClose + 11).replace(/\[incipere\]/g, '').replace(/^\s+/, '');
+    }
+    const trimmed = text.replace(/^\s+/, '');
+    const looksLikeAnswer = trimmed.startsWith('[') || trimmed.startsWith('(') || trimmed.startsWith('（');
+    if (final) {
+        if (/^<thinking>/i.test(trimmed)) return '';
+        return (looksLikeAnswer ? trimmed : text).replace(/\[incipere\]/g, '').replace(/^\s+/, '');
+    }
+    // 思考还没闭合：先压住；确定不是思考前缀（直接进入台词格式）才放行
+    if (/^<thinking>/i.test(trimmed)) return '';
+    if (looksLikeAnswer) return trimmed.replace(/\[incipere\]/g, '');
+    return '';
+}
+
 async function getCallReply(chat, callType, callContext, onStreamUpdate) {
     let apiConfig = db.apiSettings;
     
@@ -525,34 +547,52 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
             return text;
         } else {
             console.log('[VideoCall] Stream started (Background Mode)...');
-            // 流式处理 (照搬 processStream 逻辑)
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             let buffer = "";
-            let accumulatedChunk = ""; // 引入累积缓冲区处理跨包数据
-            
+            let accumulatedChunk = "";
+            let emittedVisible = "";
+            let sseRemainder = "";
+
+            const publishVisible = (final) => {
+                const visible = callStreamVisibleText(buffer, cotEnabled, !!final);
+                if (visible.length > emittedVisible.length && visible.startsWith(emittedVisible)) {
+                    const delta = visible.slice(emittedVisible.length);
+                    emittedVisible = visible;
+                    if (delta && typeof onStreamUpdate === 'function') onStreamUpdate(delta);
+                }
+            };
+
+            const handleSsePart = (part) => {
+                if (!part) return;
+                const lines = part.split(/\r?\n/);
+                for (const line of lines) {
+                    if (!line.startsWith('data:')) continue;
+                    const data = line.slice(5).trim();
+                    if (!data || data === '[DONE]') continue;
+                    try {
+                        const obj = JSON.parse(data);
+                        // 部分站点把 delta.content 放成数组，这里兼容取文本
+                        const dc = obj.choices && obj.choices[0] && obj.choices[0].delta && obj.choices[0].delta.content;
+                        const text = Array.isArray(dc) ? dc.map(x => x && x.text || '').join('') : (dc || '');
+                        if (text) {
+                            buffer += text;
+                            publishVisible(false);
+                        }
+                    } catch (e) { /* 半截 JSON 或心跳行，忽略 */ }
+                }
+            };
+
             while (true) {
                 const {done, value} = await reader.read();
                 if (done) break;
                 accumulatedChunk += decoder.decode(value, {stream: true});
-                
+
                 // OpenAI / DeepSeek / Claude / NewAPI 解析逻辑 (处理跨包)
                 if (provider === "openai" || provider === "deepseek" || provider === "claude" || provider === "newapi") {
                     const parts = accumulatedChunk.split("\n\n");
                     accumulatedChunk = parts.pop(); // 保留未完成的部分
-                    for (const part of parts) {
-                        if (part.startsWith("data: ")) {
-                            const data = part.substring(6);
-                            if (data.trim() !== "[DONE]") {
-                                try {
-                                    const text = JSON.parse(data).choices[0].delta?.content || "";
-                                    if (text) {
-                                        buffer += text;
-                                    }
-                                } catch (e) { }
-                            }
-                        }
-                    }
+                    for (const part of parts) handleSsePart(part);
                 }
             }
 
@@ -571,7 +611,14 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
                     // 尝试用 OpenAI 逻辑解析一下？
                     // 暂时不加，保持与 processStream 一致
                 }
+            } else {
+                // 处理最后残留的半个 SSE 事件
+                const tail = accumulatedChunk + decoder.decode();
+                if (tail.trim()) handleSsePart(tail);
             }
+
+            // 流结束后再确认一次完整可见文本（CoT 尾巴、未闭合标签等在这里定稿）
+            publishVisible(true);
 
             console.log('[VideoCall] Final Buffer:', buffer);
 
@@ -598,8 +645,6 @@ async function getCallReply(chat, callType, callContext, onStreamUpdate) {
                 buffer = buffer.replace(/\[incipere\]/g, "");
             }
 
-            // 流结束后一次性回调
-            onStreamUpdate(buffer);
             return buffer;
         }
     } catch (e) {

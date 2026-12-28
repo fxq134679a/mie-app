@@ -1807,8 +1807,13 @@
             if (toggle) {
                 const p = presets().find(x => x.id === toggle.dataset.paToggle);
                 if (!p) return;
+                const keepTop = scroll.scrollTop;
                 setActive(p);
                 renderList();
+                scroll.scrollTop = keepTop;
+                if (keepTop > 0) {
+                    requestAnimationFrame(() => { if (scroll.isConnected) scroll.scrollTop = keepTop; });
+                }
                 return;
             }
             const editBtn = ev.target.closest('[data-pa-edit]');
@@ -2567,11 +2572,24 @@
 </div>`;
     }
 
-    function renderEditor() {
+    function renderEditor(opts) {
         const view = document.getElementById('pa-editor-view');
         if (!view) return;
         const p = presetById(editorId);
         if (!p) { editorId = null; showListView(); renderList(); return; }
+        // 局部开关/展开刷新时保持当前滚动位置；只有明确打开另一份预设才回到顶部
+        const prevScroller = document.getElementById('pa-ed-scroll');
+        const keepScrollTop = (opts && opts.resetScroll) ? 0 : (prevScroller ? prevScroller.scrollTop : 0);
+        const restoreScroll = () => {
+            const scroller = document.getElementById('pa-ed-scroll');
+            if (!scroller) return;
+            scroller.scrollTop = keepScrollTop;
+            if (keepScrollTop > 0) {
+                requestAnimationFrame(() => {
+                    if (scroller.isConnected) scroller.scrollTop = keepScrollTop;
+                });
+            }
+        };
         if (p.basePromptVersion) {
             view.innerHTML = `<div class="pa-header">
     <button type="button" class="pa-back" id="pa-ed-back" aria-label="返回">‹</button>
@@ -2582,6 +2600,7 @@
 <div class="pa-ed-scroll" id="pa-ed-scroll" style="display:flex;align-items:center;justify-content:center;padding:48px 28px;">
     <div class="pa-empty" style="padding:0;">基础提示词模板</div>
 </div>`;
+            restoreScroll();
             return;
         }
         ensureGroups(p);
@@ -2710,6 +2729,7 @@
     </div>`}
 </div>
 ${foot}`;
+        restoreScroll();
     }
 
     /* ---------- 板块 / 正则 编辑弹窗 ---------- */
@@ -3554,7 +3574,7 @@ ${foot}`;
         undoStack = [];
         showEditorView();
         bindEditorOnce();
-        renderEditor();
+        renderEditor({ resetScroll: true });
     }
 
     function open() {
